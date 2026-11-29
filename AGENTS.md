@@ -1,6 +1,6 @@
 # Architecture rules
 
-- Channex proxy message POSTs send unchanged caller text in `request.payload` and use the returned `data.id` as delivery evidence; `request.params` does not carry a POST body, and fabricated IDs cannot prove delivery.
+- Channex proxy message POSTs retry up to 3 times on the same chosen channel before the caller falls back (a single blip used to sign as the listing owner); they send unchanged caller text in `request.payload` and use the returned `data.id` as delivery evidence; `request.params` does not carry a POST body, and fabricated IDs cannot prove delivery.
 
 - Microsoft OAuth uses the managed Lovable helper and returns to public `/auth` with validated `next`; navigate to protected destinations only after Auth verifies the user, preserving existing profiles and permissions.
 

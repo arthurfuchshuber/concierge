@@ -29,14 +29,28 @@ describe("envio pelo proxy da Channex (conta do seletor Assinar como)", () => {
   });
   it("resposta sem ID não fabrica confirmação de envio", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 200 }));
-    expect(await postViaChannexProxy("c", "1", "Olá", f)).toBeNull();
+    expect(await postViaChannexProxy("c", "1", "Olá", f, { delayMs: 0 })).toBeNull();
   });
   it("recusa do proxy não conta como enviado", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 422 }));
-    expect(await postViaChannexProxy("c", "1", "x", f as unknown as typeof fetch)).toBeNull();
+    expect(await postViaChannexProxy("c", "1", "x", f as unknown as typeof fetch, { delayMs: 0 })).toBeNull();
   });
   it("erro no corpo não conta como enviado", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ errors: { code: "x" } }), { status: 200 }));
-    expect(await postViaChannexProxy("c", "1", "x", f as unknown as typeof fetch)).toBeNull();
+    expect(await postViaChannexProxy("c", "1", "x", f as unknown as typeof fetch, { delayMs: 0 })).toBeNull();
+  });
+  it("oscilação na 1ª tentativa ⇒ tenta de novo pela mesma conta e entrega", async () => {
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("{}", { status: 502 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: "99" } }), { status: 200 }));
+    expect(await postViaChannexProxy("chan-sigma", "1", "x", f as unknown as typeof fetch, { delayMs: 0 })).toBe("99");
+    expect(f).toHaveBeenCalledTimes(2);
+    for (const c of f.mock.calls) expect(String(c[0])).toContain("/channels/chan-sigma/");
+  });
+  it("recusa persistente ⇒ 3 tentativas e então null", async () => {
+    const f = vi.fn(async () => new Response("{}", { status: 422 }));
+    expect(await postViaChannexProxy("c", "1", "x", f as unknown as typeof fetch, { delayMs: 0 })).toBeNull();
+    expect(f).toHaveBeenCalledTimes(3);
   });
 });

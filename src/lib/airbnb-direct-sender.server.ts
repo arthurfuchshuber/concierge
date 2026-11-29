@@ -134,6 +134,28 @@ export async function postViaChannexProxy(
   otaThreadId: string,
   text: string,
   fetchImpl: typeof fetch = fetch,
+  opts: { attempts?: number; delayMs?: number } = {},
+): Promise<string | null> {
+  // Oscilações pontuais do proxy (caso Studio 101, 29/11/2026) faziam a resposta cair na conta do anúncio:
+  // novas tentativas pela MESMA conta escolhida antes de o chamador usar a contingência.
+  const attempts = Math.max(1, opts.attempts ?? 3);
+  const delayMs = opts.delayMs ?? 800;
+  for (let i = 0; i < attempts; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, delayMs));
+    const id = await postViaChannexProxyOnce(channelId, otaThreadId, text, fetchImpl).catch((e) => {
+      console.error("[airbnb-proxy] falha de rede", e instanceof Error ? e.message : e);
+      return null;
+    });
+    if (id) return id;
+  }
+  return null;
+}
+
+async function postViaChannexProxyOnce(
+  channelId: string,
+  otaThreadId: string,
+  text: string,
+  fetchImpl: typeof fetch,
 ): Promise<string | null> {
   const res = await fetchImpl(`${CX}/channels/${encodeURIComponent(channelId)}/action/api_proxy`, {
     method: "POST",
