@@ -1819,6 +1819,57 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
   [role="dialog"].sg-tela-cheia [data-card-list] > [data-list-divider] {
     padding: 4px 0 0;
   }
+  /* A PÁGINA INTEIRA ROLA (pedido explícito, 29/11/2026, print da "Fila de Limpeza": "todas as janelas que
+     transformamos em páginas não podem ter um quadrante próprio de rolagem — a própria página rola por
+     completo, com a barra fixa"). No celular a janela de tela cheia é quem rola (como a página): as áreas
+     internas que rolavam sozinhas (WindowBody, listas com teto de cards inteiros, corpo com capa) crescem com o
+     conteúdo, a barra do sistema (menu · marca · tema) fica PARADA no topo e o rodapé de ações, quando houver,
+     fica colado embaixo. Barras que rolam de lado (filtros, abas) continuam como estão. */
+  [role="dialog"].sg-tela-cheia,
+  html[data-kb] [role="dialog"].sg-tela-cheia:not([data-page-like]) {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: auto;
+  }
+  [role="dialog"].sg-tela-cheia
+    :is([class*="overflow-y-auto"], [class*="overflow-y-scroll"], .overflow-auto, [data-window-body], [data-whole-cards-list], [data-card-list], [data-cover-body]):not(
+      [class*="overflow-x-auto"],
+      textarea
+    ) {
+    overflow: visible !important;
+    flex: none !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    margin-bottom: 0;
+    scrollbar-gutter: auto !important;
+  }
+  /* Quem embrulha uma dessas áreas também deixa de encolher (senão o `min-h-0`/`flex-1` a espremeria de novo). */
+  [role="dialog"].sg-tela-cheia > *,
+  [role="dialog"].sg-tela-cheia
+    *:has(> :is([class*="overflow-y-auto"], [class*="overflow-y-scroll"], .overflow-auto, [data-window-body], [data-whole-cards-list], [data-card-list], [data-cover-body])) {
+    flex-shrink: 0 !important;
+    max-height: none !important;
+  }
+  /* Barra do sistema parada no topo enquanto a página rola (a data e o "‹ Voltar" rolam junto, como na página). */
+  [role="dialog"].sg-tela-cheia [data-tela-cheia-top] {
+    display: contents;
+  }
+  [role="dialog"].sg-tela-cheia [data-tela-cheia-top] > :first-child {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--background);
+  }
+  /* Rodapé de ações (quando a janela tem um) colado embaixo da tela, por cima do conteúdo que rola. */
+  [role="dialog"].sg-tela-cheia > [data-window-foot] > * {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    background: var(--background);
+  }
 }
 
 /* ANTICORTE x ENCAIXE DA ROLAGEM (22/11/2026, "Mais registros do imóvel" no celular): numa lista `snap-y` em

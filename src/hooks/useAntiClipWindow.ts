@@ -123,6 +123,7 @@ function fitScroller(el: HTMLElement) {
     // continua respeitando o teto de 75%.
     el.style.flex = own.display === "flex" || el.parentElement ? "none" : "";
     el.style.height = `${Math.ceil(fit)}px`;
+    el.setAttribute("data-clip-fit", "");
     if (inTelaCheia(el) && el.parentElement && getComputedStyle(el.parentElement).display === "flex") el.style.marginBottom = "auto";
   }
   if (el.scrollTop !== keepTop) el.scrollTop = keepTop;
@@ -164,6 +165,18 @@ export function useAntiClipWindow<T extends HTMLElement>(
     const inner = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => schedule()) : null;
     const run = () => {
       raf = 0;
+      // TELA CHEIA NO CELULAR (29/11/2026): a página inteira rola (ver `.sg-tela-cheia` em styles.css) — não há
+      // área interna para recortar; limpa qualquer altura deixada por uma medição anterior.
+      if (inTelaCheia(node)) {
+        for (const el of [node, ...Array.from(node.querySelectorAll<HTMLElement>("[data-clip-fit]"))]) {
+          if (!el.hasAttribute("data-clip-fit")) continue;
+          el.removeAttribute("data-clip-fit");
+          el.style.flex = "";
+          el.style.height = "";
+          el.style.marginBottom = "";
+        }
+        return;
+      }
       for (const s of scrollersIn(node)) {
         fitScroller(s);
         if (inner) for (const c of Array.from(s.children)) inner.observe(c);
