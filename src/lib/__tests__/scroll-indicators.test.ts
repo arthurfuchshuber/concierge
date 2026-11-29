@@ -35,5 +35,7 @@ describe("scroll-indicators — fio de seda, sempre visível", () => {
     expect(thumb.style.cssText).toContain("var(--scroll-thumb)");
     expect(thumb.style.cssText).toContain("var(--scroll-thumb-glow)");
     expect(thumb.style.display).toBe("block");
+    // COLADO na borda direita (29/11/2026): 200 − 2px.
+    expect(thumb.style.transform).toContain("translate(198px");
   });
 });

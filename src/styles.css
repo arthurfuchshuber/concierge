@@ -1985,3 +1985,16 @@ html {
     padding: 2px !important;
   }
 }
+
+/* BARRA SEMPRE À MOSTRA E COLADA NA LATERAL (pedido explícito, 29/11/2026): no celular a barra nativa é
+   "overlay" (some e, quando aparece, fica recuada da borda). Com `installScrollIndicators` ativo
+   (src/lib/scroll-indicators.ts) a nativa é escondida e o traço "fio de seda" é desenhado colado na borda
+   direita (vertical) ou de baixo (horizontal) de toda janela, tooltip, quadrante e da própria página. */
+html[data-scroll-indicators-active] *,
+html[data-scroll-indicators-active] {
+  scrollbar-width: none;
+}
+html[data-scroll-indicators-active] *::-webkit-scrollbar,
+html[data-scroll-indicators-active]::-webkit-scrollbar {
+  display: none;
+}
