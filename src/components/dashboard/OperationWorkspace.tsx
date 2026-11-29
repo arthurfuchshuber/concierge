@@ -10056,6 +10056,11 @@ function ArrivalCard({
   // Concluídos e Não Compareceu passam a ter o MESMO card de Em Estadia, com o
   // ícone de previsão e a linha "Permitido…" (pedido explícito, 16/10/2026).
   const showPrediction = true;
+  // SÓ O QUE PERTENCE AO STATUS (pedido explícito, 29/11/2026): na Fila de Limpeza o hóspede já saiu — a coluna
+  // "PREVISÃO" (horário de saída informado) sai do card; a janela da limpeza ("Permitido entre…") continua. Como
+  // depende só do status, voltar o card para o status anterior traz a coluna de volta. O ajuste do horário segue
+  // pelo histórico da reserva (menu "⋮").
+  const showPredictionColumn = mode !== "cleaning";
   // CHECK-IN CONFIRMADO (pedido explícito, 26/09/2026): a previsão de
   // CHEGADA some — no card e nos campos — e só a de SAÍDA continua.
   const checkinConfirmed = done || mode === "stay" || mode === "checkout" || mode === "cleaning";
@@ -10460,7 +10465,7 @@ function ArrivalCard({
             coluna com quinze reservas eles formam uma coluna própria, que se
             lê de cima a baixo sem parar em cada card.
             Ela inteira é o botão que abre o editor. */}
-        {showPrediction && predictionPrimary && (
+        {showPrediction && showPredictionColumn && predictionPrimary && (
           <PredictedEditor
             disabled={busy}
             primary={predictionPrimary}
