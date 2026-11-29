@@ -1697,7 +1697,7 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
      sem mexer nas informações, só no layout"). O topo (barra do sistema + data + "‹ Voltar") vem do
      `TelaCheiaTop`; aqui a janela ganha o fundo da página e o MESMO ritmo do cabeçalho da página
      (`ds-page-heading`: data → 6px → título 18px/28px → 6px → subtítulo 13,5px), margens laterais de 14px,
-     o conteúdo a 24px do cabeçalho e os itens das listas como os cards da página (10px entre eles). */
+     o conteúdo a 20px do cabeçalho e os itens das listas como os cards da página (10px entre eles). */
   [role="dialog"].sg-tela-cheia {
     background: var(--background);
     gap: 0;
@@ -1737,10 +1737,10 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
   [role="dialog"].sg-tela-cheia .sg-win-head > * + * {
     margin-top: var(--ds-heading-gap, 6px);
   }
-  /* Conteúdo logo depois do cabeçalho: 24px abaixo, 14px nas laterais (a margem e não o padding de cima,
+  /* Conteúdo logo depois do cabeçalho: 20px abaixo (o mesmo `mt-5` do Dashboard: subtítulo → 1º bloco, 29/11/2026), 14px nas laterais (a margem e não o padding de cima,
      para o encaixe da rolagem não esconder o respiro). */
   [role="dialog"].sg-tela-cheia .sg-win-head + .sg-elegant-scroll {
-    margin: 24px 0 0;
+    margin: 20px 0 0;
     padding: 0 14px 16px;
     scrollbar-gutter: auto;
     background: transparent;
@@ -1749,8 +1749,12 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
   [role="dialog"].sg-tela-cheia .sg-win-head + .sg-elegant-scroll .flex-col.gap-4 {
     gap: 10px;
   }
+  /* O 1º card fica exatamente onde fica o 1º bloco da página (sem o respiro extra do grupo de atrasados). */
+  [role="dialog"].sg-tela-cheia .sg-win-head + .sg-elegant-scroll > :first-child > .flex-col.gap-4:first-child {
+    padding-top: 0;
+  }
   [role="dialog"].sg-tela-cheia .sg-win-head + .mx-4 {
-    margin: 24px 14px 0;
+    margin: 20px 14px 0;
   }
   [role="dialog"].sg-tela-cheia .sg-win-head + .mx-4 + .sg-elegant-scroll {
     margin-top: 10px;
@@ -1787,7 +1791,7 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
     padding-right: 14px;
   }
   [role="dialog"].sg-tela-cheia [data-cover-body] {
-    margin-top: 24px;
+    margin-top: 20px;
     padding: 0 14px 16px;
     scrollbar-gutter: auto;
   }
@@ -1801,7 +1805,7 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
   }
   [role="dialog"].sg-tela-cheia [data-cover-tabs] {
     border-bottom: 0;
-    padding: 24px 14px 0;
+    padding: 20px 14px 0;
   }
   [role="dialog"].sg-tela-cheia [data-card-list] {
     padding: 14px 14px 16px;
@@ -1847,7 +1851,11 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
     scrollbar-gutter: auto !important;
   }
   /* Quem embrulha uma dessas áreas também deixa de encolher (senão o `min-h-0`/`flex-1` a espremeria de novo). */
+  /* Nenhuma peça da janela encolhe para caber na tela (quem rola agora é a página): sem isto a barra do
+     sistema e a linha da data se espremiam e o cabeçalho subia ~13px em relação às páginas (print 29/11/2026). */
   [role="dialog"].sg-tela-cheia > *,
+  [role="dialog"].sg-tela-cheia > [data-tela-cheia-top] > *,
+  [role="dialog"].sg-tela-cheia > [data-window-foot] > *,
   [role="dialog"].sg-tela-cheia
     *:has(> :is([class*="overflow-y-auto"], [class*="overflow-y-scroll"], .overflow-auto, [data-window-body], [data-whole-cards-list], [data-card-list], [data-cover-body])) {
     flex-shrink: 0 !important;
