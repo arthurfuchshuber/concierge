@@ -69,6 +69,21 @@ function visibleBox(h: HTMLElement): Box | null {
     box.bottom = Math.min(box.bottom, pr.bottom);
   }
   if (box.right - box.left < 8 || box.bottom - box.top < 8) return null;
+  // COLADO NA MARGEM DO QUADRANTE (29/11/2026): a caixa que rola costuma ficar 1–4px para dentro do cartão que a
+  // contém (respiro do contorno). O traço encosta na borda do cartão, não da caixa.
+  let right = box.right;
+  let bottom = box.bottom;
+  let p = h.parentElement;
+  for (let i = 0; p && i < 4 && p !== document.body; i++, p = p.parentElement) {
+    const pr = p.getBoundingClientRect();
+    const dr = pr.right - r.right;
+    if (dr > 0 && dr <= 4 && pr.right <= (window.innerWidth || pr.right)) right = Math.max(right, pr.right);
+    const db = pr.bottom - r.bottom;
+    if (db > 0 && db <= 4 && pr.bottom <= (window.innerHeight || pr.bottom)) bottom = Math.max(bottom, pr.bottom);
+  }
+  // Só quando a borda da caixa está à vista (não recortada pela tela nem por um quadrante).
+  if (box.right >= r.right - 0.5) box.right = Math.min(right, r.right + 4);
+  if (box.bottom >= r.bottom - 0.5) box.bottom = Math.min(bottom, r.bottom + 4);
   return box;
 }
 
@@ -97,7 +112,11 @@ export function installScrollIndicators(): () => void {
   if (typeof document === "undefined") return () => {};
   // A sonda mede a barra nativa padrão (a global do styles.css é fina).
   const forced = document.documentElement.dataset.scrollIndicators === "on";
-  if (!forced && !hasOverlayScrollbars()) return () => {};
+  // Celular/tablet (toque, sem mouse) SEMPRE usa o traço desenhado (29/11/2026): no iPhone a sonda podia medir a
+  // calha de 8px do `::-webkit-scrollbar` global (que o iOS não pinta) e o módulo ficava desligado — sobrava só o
+  // indicador nativo, que some e fica recuado da borda.
+  const touch = typeof window.matchMedia === "function" && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  if (!forced && !touch && !hasOverlayScrollbars()) return () => {};
   document.documentElement.setAttribute("data-scroll-indicators-active", "");
 
   const layer = document.createElement("div");
