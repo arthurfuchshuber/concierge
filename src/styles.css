@@ -1956,8 +1956,9 @@ html {
 
 
 /* BARRAS PADRÃO NO CELULAR (mockup "Atendimento · barra de abas + busca e filtro", aprovado 27/11/2026):
-   no celular TODAS as barras de abas e TODAS as barras de busca + filtros ficam com 30px de altura (eram
-   40px), e o rótulo das abas com 12px (era 14px). Mesma altura e mesma largura nas duas barras.
+   no celular TODAS as barras de abas e TODAS as barras de busca + filtros ficam com 34px de altura (eram
+   40px; 30px em 27/11 e +4px a pedido em 29/11/2026), e o rótulo das abas com 12px (era 14px). Mesma altura
+   e mesma largura nas duas barras.
    Vale para:
    - abas: `ds-tabs` (Dashboard, Administrativo, central de atendimento), `ds-tabs-depth` (Stepper das
      páginas — Atendimento, Proprietários, Guias… — e edição em massa) e as `TabsList` roláveis
@@ -1969,8 +1970,8 @@ html {
   .ds-tabs-depth,
   [role="tablist"].ds-segmented,
   .ds-search-bar {
-    height: 30px !important;
-    min-height: 30px !important;
+    height: 34px !important;
+    min-height: 34px !important;
   }
   .ds-tabs > *,
   .ds-tabs-depth > *,
