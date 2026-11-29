@@ -4715,7 +4715,9 @@ function KpiCard({
                  um card normal com um TRAÇO âmbar na lateral; o rótulo fica
                  CENTRALIZADO (pedido explícito, com print) e a contagem à
                  direita, numa pílula neutra. */
-              className={`relative flex w-full items-center gap-3 overflow-hidden rounded-[14px] border-0 bg-card px-3.5 py-3 text-left transition hover:bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${shadowClass}${
+              /* ALTURA DA BARRA DE MENU NO CELULAR (pedido explícito, 29/11/2026): a faixa da Fila de Limpeza fica
+                 com os mesmos 34px das barras de abas e de busca (ver "BARRAS PADRÃO NO CELULAR" em styles.css). */
+              className={`relative flex w-full items-center gap-3 overflow-hidden rounded-[14px] border-0 bg-card px-3.5 py-3 text-left transition hover:bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 max-lg:h-[34px] max-lg:gap-2.5 max-lg:rounded-[10px] max-lg:py-0 max-lg:pl-3 max-lg:pr-1.5 ${shadowClass}${
                 deskTile === "stacked"
                   ? " lg:grid lg:h-full lg:grid-cols-[auto_auto] lg:grid-rows-[auto_1fr] lg:content-start lg:justify-center lg:items-center lg:gap-x-[7px] lg:gap-y-0 lg:pb-0 lg:pl-[13px] lg:pr-[14px] lg:pt-[10px] lg:border lg:border-[rgba(255,185,0,0.38)]"
                   : ""
@@ -4726,9 +4728,9 @@ function KpiCard({
                 className={`absolute inset-y-0 left-0 w-[2px] bg-gradient-to-b from-transparent via-[#c9a962] to-transparent ${deskTile === "stacked" ? "lg:hidden" : ""}`}
               />
               <span
-                className={`ds-atencao grid size-8 shrink-0 place-items-center rounded-[10px] bg-[#c9a962]/10 ${deskTile === "stacked" ? "lg:size-auto lg:rounded-none lg:bg-transparent" : ""}`}
+                className={`ds-atencao grid size-8 shrink-0 place-items-center rounded-[10px] bg-[#c9a962]/10 max-lg:size-6 max-lg:rounded-[7px] ${deskTile === "stacked" ? "lg:size-auto lg:rounded-none lg:bg-transparent" : ""}`}
               >
-                <Icon className={`size-4 ${deskTile === "stacked" ? "lg:size-[14px]" : ""}`} strokeWidth={2.2} />
+                <Icon className={`size-4 max-lg:size-3.5 ${deskTile === "stacked" ? "lg:size-[14px]" : ""}`} strokeWidth={2.2} />
               </span>
               <span
                 className={`ds-eyebrow min-w-0 flex-1 truncate text-center text-[10.5px] tracking-[0.12em] text-muted-foreground ${deskTile === "stacked" ? "lg:flex-none lg:text-[10px] lg:font-extrabold lg:tracking-[0.11em]" : ""}`}
@@ -4736,7 +4738,7 @@ function KpiCard({
                 {label}
               </span>
               <span
-                className={`grid h-[26px] min-w-[26px] shrink-0 place-items-center rounded-full bg-foreground/[0.06] px-2 font-display text-[14px] font-bold leading-none tabular-nums shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)] ${deskTile === "stacked" ? "lg:col-span-2 lg:mt-1.5 lg:self-start lg:h-[30px] lg:min-w-0 lg:justify-self-center lg:rounded-none lg:bg-transparent lg:p-0 lg:text-[27px] lg:font-bold lg:leading-[30px] lg:tracking-[-0.03em] lg:shadow-none" : ""}`}
+                className={`grid h-[26px] min-w-[26px] shrink-0 place-items-center rounded-full bg-foreground/[0.06] px-2 font-display text-[14px] font-bold max-lg:h-[22px] max-lg:min-w-[22px] max-lg:px-1.5 max-lg:text-[12.5px] leading-none tabular-nums shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)] ${deskTile === "stacked" ? "lg:col-span-2 lg:mt-1.5 lg:self-start lg:h-[30px] lg:min-w-0 lg:justify-self-center lg:rounded-none lg:bg-transparent lg:p-0 lg:text-[27px] lg:font-bold lg:leading-[30px] lg:tracking-[-0.03em] lg:shadow-none" : ""}`}
               >
                 {loading ? "—" : rows.length}
               </span>
