@@ -21,8 +21,8 @@ import {
   CARD_MUTED,
   CARD_OWNER,
   ownerLabel,
-  periodColorClass,
   stageBarClass,
+  stageTextClass,
   type CardStage,
 } from "@/components/dashboard/card-colors";
 import { ReservationJourneyDialog } from "@/components/dashboard/ReservationJourneyDialog";
@@ -9930,9 +9930,7 @@ function ArrivalCard({
   // Concluídos / Não compareceu: período e linha "Permitido" em cinza neutro
   // (padrão Kanban, 18/10/2026) — sem laranja/verde/azul de etapa.
   const neutralTone = mode === "done" || mode === "no_show";
-  const periodoColorClass = neutralTone
-    ? "text-muted-foreground"
-    : periodColorClass({ overdue: isOverdue && !visualDone, kind, done });
+
   // Trava real do botão "Check-in realizado!": usa a data CONFIRMADA da
   // reserva (`row.guestCheckin`), nunca a prevista (`row.date`, que já pode
   // estar sobrescrita pela previsão de chegada). Uma previsão pra um dia
@@ -10038,6 +10036,8 @@ function ArrivalCard({
               : mode === "checkout"
                 ? "checkout"
                 : "checkin";
+  // Período na MESMA cor da barra lateral (29/11/2026): as duas leem a etapa do card.
+  const periodoColorClass = neutralTone ? "text-muted-foreground" : stageTextClass(stage);
 
   /**
    * A PREVISÃO que este card mostra e edita — a do que vem A SEGUIR, não a da

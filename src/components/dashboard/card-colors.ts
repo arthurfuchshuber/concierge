@@ -86,6 +86,25 @@ export function stageBarClass(stage: CardStage): string {
   return STAGE_BAR[stage];
 }
 
+/**
+ * O PERÍODO NA MESMA COR DA BARRA LATERAL (pedido explícito, 29/11/2026, print da "Fila de Limpeza": a barra
+ * vinha âmbar e as datas laranja). As datas do card leem a MESMA etapa que a barra — as duas sempre com a
+ * cor do status da reserva.
+ */
+const STAGE_TEXT: Record<CardStage, string> = {
+  checkin: "text-sky-700 dark:text-sky-300",
+  stay: "text-emerald-700 dark:text-emerald-300",
+  checkout: "text-orange-600 dark:text-orange-400",
+  cleaning: "text-amber-600 dark:text-amber-400",
+  done: "text-muted-foreground",
+  no_show: "text-muted-foreground",
+  late: "text-red-800 dark:text-red-400",
+};
+
+export function stageTextClass(stage: CardStage): string {
+  return STAGE_TEXT[stage];
+}
+
 export function periodColorClass(state: {
   /** Data no passado e a ação ainda pendente. */
   overdue?: boolean;
