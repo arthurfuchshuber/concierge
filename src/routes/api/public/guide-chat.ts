@@ -117,11 +117,7 @@ async function runGuideChat(
 
     // Gate: guest chat is available from the Pro plan onwards.
     const { resolveOwnerPlanAdmin } = await import("@/lib/plan-guard.server");
-    const landing = await import("@/lib/landing-demo.server");
-    const planOwnerId = landing.isLandingCopy(body.slug)
-      ? ((await landing.landingSourceOwnerId(supabaseAdmin as SupabaseClient)) ?? prop.owner_id)
-      : prop.owner_id;
-    const ownerPlan = await resolveOwnerPlanAdmin(supabaseAdmin as SupabaseClient, planOwnerId);
+    const ownerPlan = await resolveOwnerPlanAdmin(supabaseAdmin as SupabaseClient, prop.owner_id);
     if (!ownerPlan.features.guestChat) {
       return new Response(
         JSON.stringify({ error: "O chat não está disponível neste guia." }),
@@ -200,7 +196,7 @@ async function runGuideChat(
 
     /* A PAUSA EXPIRA SOZINHA (11/09/2026). Ver `lib/chat/pause.ts`. */
     // Código da reserva é soberano: liga a conversa à reserva oficial mesmo com a IA pausada.
-    if (!body.demo && body.reservationCode && !landing.isLandingCopy(body.slug)) {
+    if (!body.demo && body.reservationCode) {
       try {
         const link = await import("@/lib/chat/conversation-link.server");
         await link.linkConversationByCode(supabaseAdmin as SupabaseClient, { conversationId, propertyId: String(prop.id), code: body.reservationCode });

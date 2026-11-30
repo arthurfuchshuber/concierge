@@ -35,9 +35,6 @@ export const getPublicGuide = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => SlugInput.parse(i))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const landing = await import("@/lib/landing-demo.server");
-    const isLandingCopy = landing.isLandingCopy(data.slug);
-    if (isLandingCopy) await landing.ensureLandingCopy(supabaseAdmin as never);
     // Pré-visualização do anfitrião: token assinado libera o guia mesmo em rascunho.
     const { verifyGuidePreviewToken } = await import("@/lib/guide-preview.server");
     const isPreview = await verifyGuidePreviewToken(data.slug, data.previewToken ?? null);
@@ -186,7 +183,7 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     // dê acesso ao imóvel real pode sair daqui — endereço, mapa, coordenadas,
     // rede de wi-fi e qualquer número longo dentro das instruções.
     const demoProp = safeProp as Record<string, unknown>;
-    if (isDemo && !isLandingCopy) {
+    if (isDemo) {
       const secrets = [wifi_password, lock_code, gate_code, credsPublic["host_phone"]]
         .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
       const scrub = (value: unknown) => {
@@ -220,10 +217,6 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     const imgOwnerIds = new Set<string>();
     {
       const ownerIds = [(prop as any).owner_id as string];
-      if (isLandingCopy) {
-        const src = await landing.landingSourceOwnerId(supabaseAdmin as never);
-        if (src) ownerIds.push(src);
-      }
       for (const id of ownerIds) if (id) imgOwnerIds.add(id);
       const { data: members } = await supabaseAdmin
         .from("account_members")
@@ -239,9 +232,7 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     });
     // Resolve owner plan to gate AI chat in the public guide UI.
     const { resolveOwnerPlanAdmin } = await import("@/lib/plan-guard.server");
-    const planOwnerId = isLandingCopy
-      ? ((await landing.landingSourceOwnerId(supabaseAdmin as never)) ?? ((prop as any).owner_id as string))
-      : ((prop as any).owner_id as string);
+    const planOwnerId = prop.owner_id;
     const ownerPlan = await resolveOwnerPlanAdmin(supabaseAdmin as any, planOwnerId);
     const aiEnabled = !!ownerPlan.features.guestChat;
 
