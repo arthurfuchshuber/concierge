@@ -42,9 +42,19 @@ function read(): Store {
   }
 }
 
-function write(s: Store) {
+/** Há algo guardado na aba? Evita ler/gravar à toa enquanto nenhuma janela está aberta. */
+let hasAny = typeof window !== "undefined" && (() => {
   try {
-    if (Object.keys(s).length) window.sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
+    return window.sessionStorage.getItem(STORE_KEY) != null;
+  } catch {
+    return false;
+  }
+})();
+
+function write(s: Store) {
+  hasAny = Object.keys(s).length > 0;
+  try {
+    if (hasAny) window.sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
     else window.sessionStorage.removeItem(STORE_KEY);
   } catch {
     /* sem sessionStorage: só não restaura */
@@ -93,6 +103,8 @@ function isPlain(v: unknown, depth = 0): boolean {
 }
 
 function save(k: string, value: unknown, initial: unknown) {
+  // Caminho rápido: valor inicial e nada guardado → nem lê a memória da aba.
+  if ((value === initial || value === undefined) && !hasAny) return;
   const s = read();
   if (!isPlain(value)) {
     // Valor que não sobrevive ao JSON: não restaura (nunca reabre uma janela quebrada).
@@ -102,8 +114,14 @@ function save(k: string, value: unknown, initial: unknown) {
     }
     return;
   }
-  if (JSON.stringify(value) === JSON.stringify(initial) || value === undefined) delete s[k];
-  else s[k] = value;
+  // Só grava quando algo muda de fato: centenas de cards montando na tela não geram escrita nenhuma.
+  if (JSON.stringify(value) === JSON.stringify(initial) || value === undefined) {
+    if (!(k in s)) return;
+    delete s[k];
+  } else {
+    if (k in s && JSON.stringify(s[k]) === JSON.stringify(value)) return;
+    s[k] = value;
+  }
   write(s);
 }
 
@@ -136,6 +154,7 @@ export function useRestorableState<T>(
     if (got.found) queueMicrotask(() => setValue(got.value as T));
     return () => {
       // Desmontou (fechou a página/componente): não reabre em navegação futura.
+      if (!hasAny) return;
       const s = read();
       if (k in s) {
         delete s[k];
