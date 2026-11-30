@@ -555,6 +555,7 @@ function RootComponent() {
    * só foi para o segundo plano continua na tela em que estava (ele não recarrega, então
    * este efeito nem roda). Recarregar a mesma aba também mantém a tela, porque a marca
    * da sessão (sessionStorage) só some quando o app/aba é fechado de vez.
+   * Toque em notificação push NÃO entra na regra: abre direto a tela da notificação.
    */
   useEffect(() => {
     let jaAberto = true;
@@ -567,6 +568,12 @@ function RootComponent() {
     if (jaAberto) return;
     const path = window.location.pathname;
     if (!path.startsWith("/admin/")) return;
+    // Toque numa notificação push abre DIRETO a tela daquela notificação (o nível mais
+    // baixo do funil: `?janela=`, `?conv=`…), mesmo com o app fechado. O SW marca `push=1`;
+    // qualquer parâmetro de destino também conta, para pushes de versões anteriores do SW.
+    const params = new URLSearchParams(window.location.search);
+    params.delete("app");
+    if ([...params.keys()].length > 0) return;
     void router.navigate({ to: "/admin", replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

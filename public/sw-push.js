@@ -115,7 +115,15 @@ self.addEventListener("notificationclick", (event) => {
           }
         } catch {}
       }
-      await self.clients.openWindow(url);
+      // App fechado: abre direto a tela da notificação; `push=1` impede a regra de
+      // "abertura nova = primeira página do menu" (__root.tsx) de desviar o destino.
+      let target = url;
+      try {
+        const u = new URL(url, self.location.origin);
+        u.searchParams.set("push", "1");
+        target = u.pathname + u.search + u.hash;
+      } catch {}
+      await self.clients.openWindow(target);
     })(),
   );
 });
