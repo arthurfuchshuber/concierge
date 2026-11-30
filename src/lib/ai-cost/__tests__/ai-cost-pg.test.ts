@@ -331,6 +331,141 @@ describe.skipIf(!PG_AVAILABLE)("Etapa Financeira 1 · PostgreSQL real", () => {
     });
   });
 
+  // ───────────────────────── dono não superusuário (como na produção) ─────────────────────────
+  describe("migrations aplicadas por um dono NÃO superusuário", () => {
+    // Na produção quem aplica as migrations é o papel `postgres`, que é dono dos objetos mas NÃO é superusuário, e os
+    // privilégios padrão dele dão SELECT+INSERT a `sandbox_exec` em toda tabela nova. Aqui o mesmo arranjo, num banco à parte.
+    const DB = "donocomum";
+    const q = (sql: string, role?: string) => pg.sql(sql, { db: DB, ...(role ? { role } : {}) });
+    const BASE = [
+      path.join(REPO, "src/lib/guest-ai/__tests__/pg/supabase-like-setup.sql"),
+      BUDGET_STUB,
+      PROD_LIKE,
+    ];
+
+    it("as três migrations rodam como o dono comum, e o resultado é o mesmo: nada para papéis de aplicação, escrita só pelas funções", async () => {
+      await pg.sql(`create database ${DB}`, { db: "postgres" });
+      await pg.sql(
+        "do $$ begin if not exists (select 1 from pg_roles where rolname = 'prod_owner') then create role prod_owner nosuperuser nologin bypassrls; end if; end $$",
+        { db: "postgres" },
+      );
+      for (const f of BASE) await q(readFileSync(f, "utf8"));
+      await q(`grant all on schema public to prod_owner; grant usage on schema cron, auth to prod_owner; grant all on all tables in schema cron to prod_owner;
+        grant all on all sequences in schema cron to prod_owner;
+        do $$ declare r record; begin
+          for r in select c.oid::regclass as t from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' loop
+            execute format('alter table %s owner to prod_owner', r.t); end loop;
+          for r in select p.oid::regprocedure as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' loop
+            execute format('alter function %s owner to prod_owner', r.f); end loop;
+        end $$;
+        alter default privileges for role prod_owner in schema public grant all on tables to anon, authenticated, service_role;
+        alter default privileges for role prod_owner in schema public grant select, insert on tables to sandbox_exec;
+        alter default privileges for role prod_owner in schema public grant execute on functions to anon, authenticated, service_role`);
+      expect(await q("select rolsuper::text from pg_roles where rolname = 'prod_owner'")).toBe(
+        "false",
+      );
+      for (const f of [MIG_TURNS, MIG_CATALOG, MIG_LEDGER])
+        await q(readFileSync(f, "utf8"), "prod_owner");
+
+      expect(
+        await q(
+          "select string_agg(distinct tableowner, ',') from pg_tables where tablename in ('ai_cost_ledger','ai_price_versions','guest_ai_turns')",
+        ),
+      ).toBe("prod_owner");
+      expect(await q("select count(*) from public.ai_price_versions")).toBe(
+        String(PRICE_CATALOG.length),
+      );
+      // o privilégio padrão deu INSERT a sandbox_exec na criação; a migration tirou
+      for (const t of ["ai_cost_ledger", "ai_price_versions"])
+        for (const role of ["anon", "authenticated", "sandbox_exec"])
+          for (const priv of ["SELECT", "INSERT", "UPDATE", "DELETE"])
+            expect(
+              await q(`select has_table_privilege('${role}','public.${t}','${priv}')`),
+              `${role} ${priv} ${t}`,
+            ).toBe("f");
+      expect(
+        await q("select has_table_privilege('sandbox_exec','public.guest_ai_turns','INSERT')"),
+      ).toBe("t"); // tabela antiga: é o que existe hoje, fora do escopo
+      for (const role of ["anon", "authenticated", "sandbox_exec"])
+        for (const fn of [
+          "ai_cost_open_attempt(jsonb)",
+          "ai_cost_settle_attempt(jsonb)",
+          "ai_cost_adjust(jsonb)",
+        ])
+          expect(await q(`select has_function_privilege('${role}','public.${fn}','EXECUTE')`)).toBe(
+            "f",
+          );
+
+      // ciclo completo pelas funções, como o servidor faz (service_role)
+      const tenant = randomUUID();
+      const prop = randomUUID();
+      const conv = randomUUID();
+      const msg = randomUUID();
+      await q(`insert into public.properties (id, owner_id) values ('${prop}','${tenant}');
+        insert into public.property_listing_raw_data (property_id, owner_id, airbnb_listing_id, airbnb_ai_enabled) values ('${prop}','${tenant}','${prop}',true);
+        insert into public.property_chat_conversations (id, property_id) values ('${conv}','${prop}');
+        insert into public.property_chat_messages (id, conversation_id, sender_type, role) values ('${msg}','${conv}','guest','user')`);
+      const call = async (fn: string, p: Record<string, unknown>) =>
+        JSON.parse(
+          await q(`select public.${fn}($j$${JSON.stringify(p)}$j$::jsonb)`, "service_role"),
+        ) as Record<string, unknown>;
+      expect(
+        await q(
+          `select (public.guest_ai_claim_turn('${tenant}','${prop}','${conv}','${msg}','airbnb',1,1))->>'result'`,
+          "service_role",
+        ),
+      ).toBe("claimed");
+      const turnId = await q(
+        `select id from public.guest_ai_turns where conversation_id = '${conv}'`,
+      );
+      const opened = await call("ai_cost_open_attempt", {
+        ai_call_id: randomUUID(),
+        attempt_no: 1,
+        origin: "guest_reply.generation",
+        turn_id: turnId,
+        route: "lovable-gateway",
+        model_id: FLASH,
+        wire: "chat",
+        price_input: "0.75",
+        price_output: "3.75",
+        reserved_cost_usd: "0.05",
+        daily_cost_limit_usd: "1",
+        turn_cost_ceiling_usd: "1",
+      });
+      expect(opened.result).toBe("opened");
+      expect(
+        await call("ai_cost_settle_attempt", {
+          attempt_id: opened.attempt_id,
+          outcome: "ok",
+          consumption: "measured",
+          usage_source: "provider",
+          input_tokens: 1000,
+          output_tokens: 500,
+        }),
+      ).toMatchObject({ result: "settled", calculated_cost_usd: 0.002625 });
+      expect(
+        await q(
+          `select account_spent::float8 from public.guest_ai_budget_state('${tenant}','${prop}',1,0.15)`,
+        ),
+      ).toBe("0.152625");
+      // o próprio dono não grava direto, e ninguém altera nem apaga
+      const direct = `insert into public.ai_cost_ledger (id, event, attempt_id, ai_call_id, attempt_no, budget_at, scope, origin, budget_domain, route, model_id, wire, unattributed_reason)
+        select g, 'attempt_open', g, gen_random_uuid(), 1, now(), 'platform', 'translation.message', 'none', 'lovable-gateway', '${FLASH}', 'chat', 'platform_shared' from gen_random_uuid() g`;
+      const accepted = (sql: string, role: string) =>
+        q(sql, role).then(
+          () => true,
+          () => false,
+        );
+      for (const role of ["prod_owner", "service_role", "sandbox_exec"])
+        expect(await accepted(direct, role), role).toBe(false);
+      expect(
+        await accepted("update public.ai_cost_ledger set reserved_cost_usd = 0", "prod_owner"),
+      ).toBe(false);
+      expect(await accepted("delete from public.ai_price_versions", "prod_owner")).toBe(false);
+      expect(await accepted("truncate public.ai_cost_ledger cascade", "prod_owner")).toBe(false);
+    }, 120_000);
+  });
+
   // ───────────────────────── livro de custos ─────────────────────────
   describe("livro de custos", () => {
     it("privilégios: aplicação não lê nem grava; service_role só lê e só grava pelas funções; funções têm search_path fixo", async () => {
