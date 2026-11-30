@@ -47,3 +47,8 @@
 
 ## Tempo real sem estado velho (09/11/2026)
 Toda ação deve refletir na hora para todos os usuários (filtros são locais de cada tela). Com internet, o app NÃO restaura dado do servidor do cache ao abrir (`semDadosVelhos` em `__root.tsx`); ao voltar de segundo plano/reconectar, `LiveSync` liga `beginResync()` e os botões de etapa ficam "Atualizando…" até a releitura terminar (`resync-state.ts`). Nova tabela editável por pessoas precisa estar em `TABLES` do `LiveSync` e na publicação `supabase_realtime`.
+
+## Catálogo de preços de IA (Etapa Financeira 1, 29/11/2026)
+- A fonte de preços de IA é `ai_price_versions` (somente acréscimo, imposto por gatilho; mudança de preço = versão nova com vigência), semeada por `BOOTSTRAP_PRICE_VERSIONS` (`src/lib/ai-pricing/catalog.ts`). Os valores são o preço de tabela oficial do provedor de origem na modalidade indicada, nunca a tarifa do gateway do Lovable; custo calculado com eles não é cobrança confirmada.
+- A consulta às fontes oficiais (`runPriceSync`, rota `/api/public/cron/sync-ai-prices`) lê as páginas oficiais em markdown de forma estrita, grava execução e versões novas numa transação (`ai_price_record_sync`) e só valida sozinha com `AI_PRICE_AUTO_APPLY=on`; falha de leitura nunca altera o catálogo. A rota NÃO está agendada (depende de autorização de custo).
+- PENDENTE de decisão do titular: `SPECS[].pricePerMTok` (`guest-ai/llm/models.ts`) e `COST_PER_MTOK` (`llm/models.ts`) ainda são os cadastros usados nos cálculos e estão defasados. Só podem ser trocados pelo catálogo junto com a decisão sobre os quatro tetos por chamada calibrados neles (memória do hóspede, aprendizado da equipe, extrator de aprendizado e extrator operacional); não criar um terceiro cadastro de preços.

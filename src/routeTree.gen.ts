@@ -90,6 +90,7 @@ import { Route as ApiPublicCronRefreshAirbnbListingsRouteImport } from './routes
 import { Route as ApiPublicCronRefreshCityNewsRouteImport } from './routes/api/public/cron.refresh-city-news'
 import { Route as ApiPublicCronRefreshRecommendationsRouteImport } from './routes/api/public/cron.refresh-recommendations'
 import { Route as ApiPublicCronReindexSystemKnowledgeRouteImport } from './routes/api/public/cron.reindex-system-knowledge'
+import { Route as ApiPublicCronSyncAiPricesRouteImport } from './routes/api/public/cron.sync-ai-prices'
 import { Route as ApiPublicIaTurnoRouteImport } from './routes/api/public/ia.turno'
 import { Route as ApiPublicWebhooksAsaasRouteImport } from './routes/api/public/webhooks.asaas'
 import { Route as ApiPublicWebhooksMalvoRouteImport } from './routes/api/public/webhooks.malvo'
@@ -550,6 +551,12 @@ const ApiPublicCronReindexSystemKnowledgeRoute =
     path: '/api/public/cron/reindex-system-knowledge',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronSyncAiPricesRoute =
+  ApiPublicCronSyncAiPricesRouteImport.update({
+    id: '/api/public/cron/sync-ai-prices',
+    path: '/api/public/cron/sync-ai-prices',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicIaTurnoRoute = ApiPublicIaTurnoRouteImport.update({
   id: '/api/public/ia/turno',
   path: '/api/public/ia/turno',
@@ -678,6 +685,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/refresh-city-news': typeof ApiPublicCronRefreshCityNewsRoute
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
+  '/api/public/cron/sync-ai-prices': typeof ApiPublicCronSyncAiPricesRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
@@ -766,6 +774,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/refresh-city-news': typeof ApiPublicCronRefreshCityNewsRoute
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
+  '/api/public/cron/sync-ai-prices': typeof ApiPublicCronSyncAiPricesRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
@@ -859,6 +868,7 @@ export interface FileRoutesById {
   '/api/public/cron/refresh-city-news': typeof ApiPublicCronRefreshCityNewsRoute
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
+  '/api/public/cron/sync-ai-prices': typeof ApiPublicCronSyncAiPricesRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
@@ -952,6 +962,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-city-news'
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
+    | '/api/public/cron/sync-ai-prices'
     | '/api/public/ia/turno'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
@@ -1040,6 +1051,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-city-news'
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
+    | '/api/public/cron/sync-ai-prices'
     | '/api/public/ia/turno'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
@@ -1132,6 +1144,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-city-news'
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
+    | '/api/public/cron/sync-ai-prices'
     | '/api/public/ia/turno'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
@@ -1196,6 +1209,7 @@ export interface RootRouteChildren {
   ApiPublicCronRefreshCityNewsRoute: typeof ApiPublicCronRefreshCityNewsRoute
   ApiPublicCronRefreshRecommendationsRoute: typeof ApiPublicCronRefreshRecommendationsRoute
   ApiPublicCronReindexSystemKnowledgeRoute: typeof ApiPublicCronReindexSystemKnowledgeRoute
+  ApiPublicCronSyncAiPricesRoute: typeof ApiPublicCronSyncAiPricesRoute
   ApiPublicIaTurnoRoute: typeof ApiPublicIaTurnoRoute
   ApiPublicWebhooksAsaasRoute: typeof ApiPublicWebhooksAsaasRoute
   ApiPublicWebhooksMalvoRoute: typeof ApiPublicWebhooksMalvoRoute
@@ -1776,6 +1790,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronReindexSystemKnowledgeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/sync-ai-prices': {
+      id: '/api/public/cron/sync-ai-prices'
+      path: '/api/public/cron/sync-ai-prices'
+      fullPath: '/api/public/cron/sync-ai-prices'
+      preLoaderRoute: typeof ApiPublicCronSyncAiPricesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ia/turno': {
       id: '/api/public/ia/turno'
       path: '/api/public/ia/turno'
@@ -2008,6 +2029,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicCronRefreshRecommendationsRoute,
   ApiPublicCronReindexSystemKnowledgeRoute:
     ApiPublicCronReindexSystemKnowledgeRoute,
+  ApiPublicCronSyncAiPricesRoute: ApiPublicCronSyncAiPricesRoute,
   ApiPublicIaTurnoRoute: ApiPublicIaTurnoRoute,
   ApiPublicWebhooksAsaasRoute: ApiPublicWebhooksAsaasRoute,
   ApiPublicWebhooksMalvoRoute: ApiPublicWebhooksMalvoRoute,
