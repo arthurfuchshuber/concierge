@@ -20,6 +20,7 @@ const REPO = path.resolve(__dirname, "../../../..");
 const MIG = (f: string) => path.join(REPO, "supabase/migrations", f);
 const HERE = (f: string) => path.join(__dirname, "pg", f);
 const MIGRATION = MIG("20261130210000_guest_ai_guest_memory.sql");
+const SCHEDULE = MIG("20261130233000_guest_memory_schedule.sql");
 let pg: PgCluster;
 
 /** Roda um arquivo SQL (com meta-comandos do psql) como o dono do banco de teste. */
@@ -53,7 +54,7 @@ const holdProfile = (canonicalId: string, seconds: number) =>
 describe.skipIf(!PG_AVAILABLE)("Memória do hóspede · migration contra PostgreSQL real", () => {
   beforeAll(async () => {
     pg = startCluster(
-      [HERE("budget-listing-stub.sql"), HERE("guest-memory-fixture.sql"), HERE("guest-memory-seed.sql"), MIGRATION],
+      [HERE("budget-listing-stub.sql"), HERE("guest-memory-fixture.sql"), HERE("guest-memory-seed.sql"), MIGRATION, SCHEDULE],
       { bin: process.env.GUEST_AI_PG_BIN },
     );
     file(HERE("guest-memory-tests.sql"));
@@ -71,8 +72,26 @@ describe.skipIf(!PG_AVAILABLE)("Memória do hóspede · migration contra Postgre
     expect(await count()).toBeGreaterThanOrEqual(287);
   });
 
-  it("a migration pode ser reaplicada sem erro", () => {
+  it("as migrations podem ser reaplicadas sem erro", () => {
     expect(() => file(MIGRATION)).not.toThrow();
+    expect(() => file(SCHEDULE)).not.toThrow();
+  });
+
+  it("relógio: um único agendamento, a cada 5 minutos, com espera de 150 s e sem limite no corpo", async () => {
+    expect(await owner(`select count(*) || '/' || max(schedule) from cron.job where jobname like 'guest-memory%'`)).toBe("1/*/5 * * * *");
+    const cmd = await pg.sql(`select command from cron.job where jobname = 'guest-memory-5min'`);
+    expect(cmd).toContain("timeout_milliseconds := 150000");
+    expect(cmd).toContain("/api/public/cron/guest-memory");
+    expect(cmd).not.toContain("'limit'");
+  });
+
+  it("fila: só o servidor consulta; até 200 por consulta; check-out mais antigo primeiro", async () => {
+    expect(await owner(`select has_function_privilege('anon', 'public.guest_ai_pending_stay_memories(integer)', 'EXECUTE')::text || '/' || has_function_privilege('authenticated', 'public.guest_ai_pending_stay_memories(integer)', 'EXECUTE')::text || '/' || has_function_privilege('sandbox_exec', 'public.guest_ai_pending_stay_memories(integer)', 'EXECUTE')::text || '/' || has_function_privilege('service_role', 'public.guest_ai_pending_stay_memories(integer)', 'EXECUTE')::text`)).toBe("false/false/false/true");
+    await pg.sql(`select t.reserva(n, 1, -9, -(n - 88), '1 hour', jsonb_build_object('ota_guest_id', 'airbnb:7' || n)) from generate_series(90, 94) n`);
+    const dates = (await pg.sql(`select checkout_date from public.guest_ai_pending_stay_memories(500)`, { role: "service_role" })).split("\n").filter(Boolean);
+    expect(dates.length).toBeGreaterThan(1);
+    expect(dates.length).toBeLessThanOrEqual(200);
+    expect([...dates].sort()).toEqual(dates);
   });
 
   it.each([

@@ -1,13 +1,13 @@
 # Memória do hóspede — ativação operacional
 
-**Nada aqui é aplicado automaticamente.** A estrutura está em
-`supabase/migrations/20261130210000_guest_ai_guest_memory.sql` e não agenda, não ativa e não executa nenhum
-processamento. Os arquivos desta pasta ficam fora de `supabase/migrations/` de propósito. Cada passo abaixo exige
-autorização específica do titular.
+Estrutura: `supabase/migrations/20261130210000_guest_ai_guest_memory.sql`. Relógio:
+`supabase/migrations/20261130233000_guest_memory_schedule.sql`. Os dois só são aplicados pelo titular. Nada processa
+enquanto o secret `GUEST_MEMORY_WORKER` não for exatamente `on`.
 
 ## O que a funcionalidade faz
 
-Depois do check-out confirmado, um processo de fundo resume a conversa da estadia e atualiza o perfil do titular:
+Às 23h do dia do check-out (no fuso do imóvel; sem fuso conhecido, Brasília), um processo de fundo resume a conversa
+da estadia e atualiza o perfil do titular:
 notas de hospitalidade (lidas pela IA de atendimento na próxima estadia) e avaliação interna (só equipe; nunca vai
 para a IA de atendimento).
 
@@ -22,7 +22,10 @@ Regras do titular que o código e o banco cumprem:
 - **Nenhum limite financeiro próprio.** O custo de cada chamada vai só para o livro financeiro
   (`ai_cost_ledger`, origem `guest_memory.stay_summary`), sob o orçamento existente da IA de atendimento (por
   anúncio e por conta). Orçamento do dia esgotado ⇒ a estadia é adiada, sem consumir tentativa.
-- **Uma chamada por ciclo, nenhuma estadia descartada.** Chamada que saiu e não gerou resumo conta tentativa e a
+- **Automático, até a fila zerar.** O relógio do banco chama o processo a cada 5 minutos. Cada execução resume o que
+  estiver pronto, até 10 estadias ao mesmo tempo, e a seguinte continua de onde parou. Não há limite de estadias por
+  execução nem janela de horário. Sem nada pronto, a execução termina sem chamar o modelo e sem custo.
+- **Uma chamada por tentativa, nenhuma estadia descartada.** Chamada que saiu e não gerou resumo conta tentativa e a
   estadia volta na próxima hora; a partir da 3ª tentativa, uma vez por dia, sem esgotamento.
 
 Variável: `GUEST_MEMORY_WORKER=on` (exatamente). Qualquer outro valor, ou ausência, mantém o processo desligado. Não
@@ -37,11 +40,10 @@ existe variável de valor em dólar.
 3. **Aplicar a migration** `20261130210000_guest_ai_guest_memory.sql`. Ela roda em uma transação e se desfaz inteira
    se a conferência final de privilégios falhar. Conferir depois:
    `select count(*) from public.guest_ai_listing_ai_periods;` (um período aberto por anúncio com a IA ligada).
-4. **Publicar o código** desta versão. O destino do agendamento (`project--c6a061b9-…lovable.app`) serve a versão
-   publicada: a rota `/api/public/cron/guest-memory` só passa a usar as funções novas depois da publicação.
-5. **Secret** `GUEST_MEMORY_WORKER=on`.
-6. **Agendamento:** `01-schedule-guest-memory-cron.sql` (a cada hora, minuto 41, até 10 estadias por ciclo, espera de
-   150 s). Antes, conferir os agendamentos existentes: `select jobname, schedule from cron.job order by 1;`.
+4. **Publicar o código** desta versão. O relógio chama o endereço publicado (`project--c6a061b9-…lovable.app`).
+5. **Aplicar a migration do relógio** `20261130233000_guest_memory_schedule.sql` (job `guest-memory-5min`, a cada 5
+   minutos, espera de 150 s). Com o secret ainda desligado, cada chamada só responde "off".
+6. **Secret** `GUEST_MEMORY_WORKER=on`. A partir daqui a memória roda sozinha.
 
 Aprendizado pós-estadia: depois de gravar o resumo, o processo aciona o extrator de aprendizado, que só roda com
 `GUEST_AI_LEARNING_EXTRACTOR=on` e segue as regras do módulo de aprendizado (`src/lib/guest-ai-learning/`). O custo
@@ -49,24 +51,26 @@ dele é registrado em origem própria e não se mistura com o da memória.
 
 ## Acompanhamento
 
-- Resposta de cada ciclo (em `net._http_response`): estadias processadas, gravadas, adiadas, com falha, não iniciadas
-  por tempo, custo técnico calculado e a situação da fila (`backlog`).
+- Resposta de cada execução (em `net._http_response`): estadias processadas, gravadas, adiadas, com falha, ainda não
+  prontas, não iniciadas, em atraso, recusadas por excesso de chamadas, alertas, custo técnico e a fila (`backlog`).
 - Fila e alertas (só `service_role`): `select * from public.guest_ai_stay_memory_backlog();`. A coluna `alert`
   marca `falhas_repetidas` (3 ou mais tentativas), `adiada_repetidamente` (24 ou mais adiamentos) e
-  `posse_abandonada` (processo interrompido no meio; recuperada no ciclo seguinte).
-- Log do servidor: `[ALERTA][guest-memory]` com o código (`repeated_failures`, `repeated_deferrals`,
-  `abandoned_leases`) e contagens, ao fim de cada ciclo em que houver pendência nessas condições.
-- Histórico de cada ciclo por estadia: `public.guest_ai_stay_memory_attempts` (se a chamada saiu e o desfecho).
+  `posse_abandonada` (processo interrompido no meio; recuperada no execução seguinte).
+- Alertas à equipe do SaaS: push aos administradores e registro em `ai_alerts` (`kind` = `guest_memory_<código>`), no
+  máximo um por tipo a cada 6 h, com contagens apenas: `overdue` (estadia pronta há mais de 6 h sem resumo),
+  `repeated_failures`, `repeated_deferrals`, `abandoned_leases`, `rate_limited` (o provedor recusou por excesso de
+  chamadas). O mesmo código vai ao log do servidor como `[ALERTA][guest-memory]`.
+- Histórico de cada tentativa por estadia: `public.guest_ai_stay_memory_attempts` (se a chamada saiu e o desfecho).
 - Custo: `ai_cost_ledger` com `origin = 'guest_memory.stay_summary'`. É custo técnico calculado, não cobrança.
 
 ## Desligar e voltar atrás
 
 - Parar na hora, sem mexer no banco: `GUEST_MEMORY_WORKER=off` (ou remover o secret).
-- Remover o agendamento: `02-unschedule-guest-memory-cron.sql`.
+- Remover o relógio: `02-unschedule-guest-memory-cron.sql` (religar: reaplicar `20261130233000_guest_memory_schedule.sql`).
 - Com o processo desligado, o que já foi gravado continua sendo lido pela IA de atendimento (notas de
   hospitalidade). Para a IA deixar de ler, é preciso publicar uma versão sem essa leitura ou retirar a estrutura.
 - Retirar a estrutura (apaga perfis e resumos gravados; exige autorização específica do titular): remover o
-  agendamento, desligar o secret e só então remover as cinco tabelas `guest_ai_guest_profiles`,
+  relógio, desligar o secret e só então remover as cinco tabelas `guest_ai_guest_profiles`,
   `guest_ai_guest_identities`, `guest_ai_stay_memory_runs`, `guest_ai_stay_memory_attempts`,
   `guest_ai_listing_ai_periods`, o gatilho `guest_ai_listing_ai_periods_track` em `property_listing_raw_data` e as
   funções `guest_ai_*` criadas pela migration. O livro financeiro não é tocado.
@@ -74,7 +78,7 @@ dele é registrado em origem própria e não se mistura com o da memória.
 ## Riscos conhecidos
 
 - **Resultado desconhecido:** se a chamada sai e a resposta não chega, o provedor pode cobrar e o sistema registra o
-  pior caso reservado. A chamada não é repetida no mesmo ciclo; a estadia volta no ciclo seguinte, e cada nova
+  pior caso reservado. A chamada não é repetida na mesma tentativa; a estadia volta na execução seguinte, e cada nova
   chamada é uma linha própria no livro. Não há garantia de limite global de cobranças repetidas: o provedor não
   oferece chave de idempotência.
 - **Folga de US$ 0,15 do orçamento existente:** o livro admite a chamada quando sobram US$ 0,15 no anúncio; uma
@@ -84,3 +88,8 @@ dele é registrado em origem própria e não se mistura com o da memória.
   limite de 200.000 caracteres do Gateway. Se não couber, saem as mensagens mais antigas.
 - **Papéis administrativos da plataforma** (os que ignoram RLS no banco) enxergam as tabelas, inclusive a avaliação
   interna. A migration não tem como restringi-los.
+- **Limite de chamadas simultâneas do gateway:** não documentado. Se o provedor recusar por excesso (429), a execução
+  para de começar estadias, emite o alerta `rate_limited` e o restante segue na execução seguinte.
+- **Orçamento compartilhado com a IA de atendimento:** cada resumo consome do orçamento do próprio anúncio (estimativa
+  de US$ 0,015 a 0,06 por resumo, contra US$ 1 a 3 por anúncio/dia). O dia do orçamento é UTC e vira às 21h de Brasília; os
+  resumos das 23h caem no começo do dia novo, quando quase nada do orçamento do anúncio foi usado.

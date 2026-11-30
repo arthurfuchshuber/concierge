@@ -14,7 +14,8 @@ const between = (a: string, b: string) => src.slice(src.indexOf(a), src.indexOf(
 describe("expansão dos cards", () => {
   it("janela (KpiCard) tem expansão própria, zerada ao fechar", () => {
     const kpi = between("function KpiCard(", "\nfunction ");
-    expect(kpi).toContain("const [windowExpandedId, setWindowExpandedId] = useState<string | null>(null)");
+    // desde 30/11/2026 o estado da janela é restaurável ao recarregar (`useRestorableState`); fechar continua zerando
+    expect(kpi).toMatch(/const \[windowExpandedId, setWindowExpandedId\] = useRestorableState<string \| null>\(`kpi:\$\{label\}:card`, null\)/);
     expect(kpi).toMatch(/if \(!open\) setWindowExpandedId\(null\)/);
     expect(kpi).toMatch(/expandedId=\{windowExpandedId\}\s+onExpandedChange=\{setWindowExpandedId\}/);
   });

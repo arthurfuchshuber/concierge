@@ -1,35 +1,40 @@
 /**
  * MEMÓRIA DO HÓSPEDE · processo ASSÍNCRONO pós-checkout (diretriz do titular, 06/11/2026; revisão de 30/11/2026).
  *
+ * QUANDO: a estadia fica PRONTA às 23h do dia do check-out, no fuso do imóvel (sem fuso conhecido, Brasília).
+ * O relógio do banco chama esta rotina a cada 5 minutos (migration `20261130233000_guest_memory_schedule.sql`);
+ * cada execução processa o que estiver pronto e a seguinte continua de onde parou, até a fila zerar. Sem nada
+ * pronto, a execução termina sem chamar o modelo e sem custo.
+ *
  * Cada execução:
  *  1. FAIL-CLOSED: só executa com `GUEST_MEMORY_WORKER=on` (exatamente); validado antes de qualquer consulta;
  *  2. lista estadias no escopo (reserva da Channex, check-out confirmado, IA do imóvel ligada, estadia dentro de
- *     um período com a IA ligada), até 10 — as nunca processadas primeiro;
- *  3. ADQUIRE cada estadia de forma exclusiva e atômica (`guest_ai_claim_stay_memory`): posse com prazo e
- *     recuperação de posse abandonada. O banco devolve os períodos com a IA ligada;
- *  4. lê a conversa da reserva SÓ dentro desses períodos (as 400 mensagens mais recentes) e os fatos de horário;
- *  5. o BANCO liga a estadia ao perfil do titular (`guest_ai_stay_memory_bind_titular`): este processo não informa
- *     conta, identidade nem perfil em nenhum momento;
- *  6. no máximo UMA chamada ao modelo por ciclo (sem repetição automática). O custo é só o do orçamento existente
- *     (livro financeiro, origem `guest_memory.stay_summary`): aqui não há teto nem contabilidade em dólar;
- *  7. grava e conclui na mesma transação (`guest_ai_record_stay_summary`), com `behavioral_notes`
- *     (hospitalidade) e `internal_assessment` (só equipe) separados.
+ *     um período com a IA ligada) e separa as que já estão prontas;
+ *  3. processa até 10 estadias AO MESMO TEMPO; cada uma é ADQUIRIDA de forma exclusiva e atômica
+ *     (`guest_ai_claim_stay_memory`), então execuções sobrepostas nunca processam a mesma estadia;
+ *  4. lê a conversa da reserva SÓ dentro dos períodos com a IA ligada (as 400 mensagens mais recentes);
+ *  5. o BANCO liga a estadia ao perfil do titular: este processo não informa conta, identidade nem perfil;
+ *  6. no máximo UMA chamada ao modelo por estadia em cada tentativa (sem repetição automática). O custo é só o do
+ *     orçamento existente (livro financeiro, origem `guest_memory.stay_summary`);
+ *  7. grava e conclui na mesma transação, com `behavioral_notes` (hospitalidade) e `internal_assessment`
+ *     (só equipe) separados.
  * TENTATIVAS: chamada que saiu e não gerou resumo conta tentativa (`failed`); sem chamada (orçamento, preço,
  * livro indisponível, falha antes do envio) é ADIAMENTO (`deferred`) e não consome nada. O banco reagenda:
  * próxima hora; a partir da 3ª tentativa, uma por dia. Nenhuma estadia é descartada para sempre.
- * TEMPO DO CICLO: a requisição do agendamento espera 150 s; uma estadia só começa nos primeiros 70 s, para a
- * mais lenta possível terminar antes disso. O que não começou nem é adquirido e volta no próximo ciclo.
- * ACOMPANHAMENTO: ao fim de cada ciclo lê `guest_ai_stay_memory_backlog` e emite `[ALERTA][guest-memory]`
- * (códigos e contagens) para falhas repetidas, adiamentos repetidos e posse abandonada.
- * Roda mesmo com a equipe no comando (`ai_paused`): é resumo, não resposta ao hóspede. Nunca envia nada a
- * ninguém. Logs só com códigos (nunca conteúdo da conversa, das notas ou da avaliação).
+ * TEMPO: a requisição do relógio espera 150 s; uma estadia só começa nos primeiros 70 s da execução.
+ * LIMITE DE TAXA: se o provedor recusar por excesso de chamadas (429), a execução para de começar estadias; as
+ * que ficaram voltam na execução seguinte.
+ * ALERTAS (para os administradores do SaaS, por push, no máximo um por tipo a cada 6 h, e no log): falhas
+ * repetidas, adiamentos repetidos, posse abandonada, limite de taxa e estadia pronta há mais de 6 h sem resumo.
+ * Roda mesmo com a equipe no comando (`ai_paused`): é resumo, não resposta ao hóspede. Nunca envia nada ao
+ * hóspede. Logs só com códigos (nunca conteúdo da conversa, das notas ou da avaliação).
  */
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { LIMITS } from "@/lib/guest-ai/llm/contracts";
 import { modelSpec } from "@/lib/guest-ai/llm/models";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
-import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
+import { propertyTimeZoneOrNull, zonedTimeToUtc } from "@/lib/property-timezone";
 import { isGuestMemoryUnavailable, throwIfGuestMemoryUnavailable } from "./unavailable";
 import {
   StayMemoryOutputError,
@@ -53,9 +58,16 @@ import {
 } from "./prompt";
 
 export const GUEST_MEMORY_MAX_OUTPUT_TOKENS = 2_048;
-/** Até 10 estadias por execução (limite homologado). */
-export const GUEST_MEMORY_DEFAULT_LIMIT = 10;
-export const GUEST_MEMORY_MAX_LIMIT = 10;
+/** Estadias processadas AO MESMO TEMPO em uma execução. */
+export const GUEST_MEMORY_CONCURRENCY = 10;
+/** Candidatas lidas por consulta à fila (o banco devolve no máximo isto). */
+export const GUEST_MEMORY_FETCH_LIMIT = 200;
+/** A estadia fica pronta às 23h do dia do check-out, no fuso do imóvel. */
+export const GUEST_MEMORY_READY_HOUR = 23;
+/** Fuso usado quando o do imóvel não é conhecido. */
+export const GUEST_MEMORY_DEFAULT_TIME_ZONE = "America/Sao_Paulo";
+/** Estadia pronta há mais do que isto sem resumo dispara alerta. */
+export const GUEST_MEMORY_OVERDUE_MS = 6 * 3_600_000;
 export const GUEST_MEMORY_MAX_MESSAGES = 400;
 /** Prazo de posse de uma estadia (s). Vencido, outro worker pode recuperar (a tentativa conta). */
 export const GUEST_MEMORY_LEASE_SECONDS = 300;
@@ -64,7 +76,7 @@ export const GUEST_MEMORY_TIMEOUT_MS = LIMITS.maxTimeoutMs;
 /** Folga técnica (tokens) para a moldura do pedido ao reservar espaço na janela de contexto. */
 export const GUEST_MEMORY_CONTEXT_MARGIN_TOKENS = 1_024;
 /**
- * Espera da requisição do agendamento (`timeout_milliseconds` em `ops/guest-memory/01-schedule-guest-memory-cron.sql`).
+ * Espera da requisição do relógio (`timeout_milliseconds` em `supabase/migrations/20261130233000_guest_memory_schedule.sql`).
  * Sem esse parâmetro o `pg_net` corta o pedido em 5 s. É o mesmo valor do disparo do turno longo da IA.
  */
 export const GUEST_MEMORY_REQUEST_WAIT_MS = 150_000;
@@ -77,7 +89,6 @@ export const GUEST_MEMORY_START_WINDOW_MS = 70_000;
 
 export interface GuestMemoryConfig {
   enabled: true;
-  limit: number;
 }
 
 /**
@@ -86,14 +97,8 @@ export interface GuestMemoryConfig {
  */
 export function guestMemoryConfig(
   env: Record<string, string | undefined>,
-  limit?: number,
 ): GuestMemoryConfig | null {
-  if (env["GUEST_MEMORY_WORKER"] !== "on") return null;
-  const want =
-    typeof limit === "number" && Number.isFinite(limit)
-      ? Math.floor(limit)
-      : GUEST_MEMORY_DEFAULT_LIMIT;
-  return { enabled: true, limit: Math.max(1, Math.min(GUEST_MEMORY_MAX_LIMIT, want)) };
+  return env["GUEST_MEMORY_WORKER"] === "on" ? { enabled: true } : null;
 }
 
 /**
@@ -141,6 +146,34 @@ export interface PendingStay {
   propertyId: string;
   tenantId: string;
   checkoutDate: string;
+  /** Fuso do imóvel (IANA); `null` ⇒ Brasília. */
+  timeZone?: string | null;
+}
+
+/** Instante em que a estadia fica pronta: 23h do dia do check-out no fuso do imóvel. `null` ⇒ data inválida. */
+export function stayReadyAt(stay: Pick<PendingStay, "checkoutDate" | "timeZone">): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(stay.checkoutDate);
+  if (!m) return null;
+  const tz = stay.timeZone || GUEST_MEMORY_DEFAULT_TIME_ZONE;
+  try {
+    return zonedTimeToUtc(
+      Number(m[1]),
+      Number(m[2]),
+      Number(m[3]),
+      GUEST_MEMORY_READY_HOUR,
+      0,
+      tz,
+    ).getTime();
+  } catch {
+    return zonedTimeToUtc(
+      Number(m[1]),
+      Number(m[2]),
+      Number(m[3]),
+      GUEST_MEMORY_READY_HOUR,
+      0,
+      GUEST_MEMORY_DEFAULT_TIME_ZONE,
+    ).getTime();
+  }
 }
 
 export interface StayMaterial {
@@ -190,6 +223,7 @@ export interface StayMemoryBacklog {
 export interface GuestMemoryStore {
   /** Leitura sem efeitos para detectar estruturas opcionais antes de adquirir itens da fila. */
   available?(): Promise<void>;
+  /** Candidatas na ordem da fila (mais antigas primeiro), até `limit`. A prontidão (23h) é decidida aqui no processo. */
   pending(limit: number): Promise<PendingStay[]>;
   /** Aquisição exclusiva e atômica. Sem valor em dólar: o orçamento é conferido no livro financeiro. */
   claim(stay: PendingStay, opts: { leaseSeconds: number }): Promise<ClaimResult>;
@@ -216,18 +250,22 @@ export interface GuestMemoryStore {
   ): Promise<"finished" | "lease_lost" | "invalid">;
   /** Acompanhamento das estadias pendentes (`guest_ai_stay_memory_backlog`). Só leitura. */
   backlog?(): Promise<StayMemoryBacklog>;
+  /**
+   * Entrega um alerta à equipe do SaaS (push aos administradores + registro em `ai_alerts`), no máximo um por tipo
+   * a cada 6 h. Devolve se entregou. Só códigos e contagens: nunca conteúdo.
+   */
+  notify?(code: GuestMemoryAlertCode, detail: Record<string, number>): Promise<boolean>;
 }
 
 export interface GuestMemoryCycleDeps {
   store: GuestMemoryStore;
   env?: Record<string, string | undefined>;
   provider?: LlmProvider;
-  limit?: number;
   modelId?: string;
   log?: (event: Record<string, unknown>) => void;
   /** Relógio (ms) para o tempo do ciclo; padrão `Date.now`. */
   now?: () => number;
-  /** Alertas operacionais (códigos fixos e contagens; nunca conteúdo). Padrão: `console.error("[ALERTA][guest-memory]", …)`. */
+  /** Alertas operacionais (códigos e contagens; nunca conteúdo). Padrão: `store.notify` (push aos administradores). */
   alert?: (code: GuestMemoryAlertCode, detail: Record<string, number>) => void;
   /**
    * Aprendizado contínuo (10/11/2026): depois que a memória da estadia é GRAVADA (uma vez por estadia, pela
@@ -237,9 +275,35 @@ export interface GuestMemoryCycleDeps {
   learning?: (input: ExtractInput) => Promise<ExtractResult>;
 }
 
-export type GuestMemoryAlertCode = "repeated_failures" | "repeated_deferrals" | "abandoned_leases";
-const defaultAlert: NonNullable<GuestMemoryCycleDeps["alert"]> = (code, detail) =>
-  console.error("[ALERTA][guest-memory]", code, JSON.stringify(detail));
+export type GuestMemoryAlertCode =
+  "repeated_failures" | "repeated_deferrals" | "abandoned_leases" | "rate_limited" | "overdue";
+
+/** Texto do alerta à equipe do SaaS (só contagens; nenhum dado de hóspede). */
+export const GUEST_MEMORY_ALERT_TEXT: Record<
+  GuestMemoryAlertCode,
+  (d: Record<string, number>) => { title: string; body: string }
+> = {
+  overdue: (d) => ({
+    title: "Memória do hóspede atrasada",
+    body: `${d["count"] ?? 0} estadia(s) prontas há mais de 6 h sem resumo. O processo segue tentando.`,
+  }),
+  repeated_failures: (d) => ({
+    title: "Memória do hóspede com falhas repetidas",
+    body: `${d["count"] ?? 0} estadia(s) com 3 ou mais tentativas sem resumo. Seguem uma vez por dia.`,
+  }),
+  repeated_deferrals: (d) => ({
+    title: "Memória do hóspede adiada repetidamente",
+    body: `${d["count"] ?? 0} estadia(s) adiadas 24 vezes ou mais (ex.: orçamento do dia esgotado).`,
+  }),
+  abandoned_leases: (d) => ({
+    title: "Memória do hóspede interrompida",
+    body: `${d["count"] ?? 0} estadia(s) interrompidas no meio. Serão retomadas na próxima execução.`,
+  }),
+  rate_limited: (d) => ({
+    title: "Memória do hóspede: limite de chamadas",
+    body: `O provedor recusou ${d["count"] ?? 0} chamada(s) por excesso. O restante continua na próxima execução.`,
+  }),
+};
 
 const LEARNING_SPEAKER: Record<StaySpeaker, TranscriptSpeaker> = {
   hospede_titular: "guest",
@@ -262,9 +326,17 @@ export interface GuestMemoryCycleResult {
   /** A posse venceu ou foi substituída durante o processamento: nada foi gravado por este ciclo. */
   leaseLost: number;
   notClaimed: number;
-  /** Estadias da lista que não chegaram a começar porque o tempo do ciclo acabou (voltam no próximo ciclo). */
+  /** Estadias prontas que não chegaram a começar (tempo da execução ou limite de taxa): voltam na próxima. */
   notStarted: number;
-  stoppedBy: "none" | "not_activated" | "time_budget";
+  /** Candidatas ainda não prontas (antes das 23h do dia do check-out). */
+  notReady: number;
+  /** Estadias prontas há mais de 6 h ainda sem resumo ao fim da execução. */
+  overdue: number;
+  /** Chamadas recusadas pelo provedor por excesso de chamadas nesta execução. */
+  rateLimited: number;
+  stoppedBy: "none" | "not_activated" | "time_budget" | "rate_limited";
+  /** Alertas emitidos nesta execução. */
+  alerts: GuestMemoryAlertCode[];
   /** Situação da fila depois do ciclo; `null` se a leitura falhou (o ciclo não depende dela). */
   backlog: StayMemoryBacklog | null;
   /** Custo técnico calculado das chamadas deste ciclo (o mesmo valor que vai ao livro financeiro; não é cobrança). */
@@ -273,7 +345,10 @@ export interface GuestMemoryCycleResult {
   learningCostUsd: number;
 }
 
-/** Processa um lote de estadias. Nunca lança por falha de uma estadia; erros viram códigos fechados. */
+/**
+ * Processa as estadias PRONTAS (23h do dia do check-out no fuso do imóvel), até 10 ao mesmo tempo, enquanto houver
+ * tempo na execução. Nunca lança por falha de uma estadia; erros viram códigos fechados.
+ */
 export async function runGuestMemoryCycle(
   deps: GuestMemoryCycleDeps,
 ): Promise<GuestMemoryCycleResult> {
@@ -287,52 +362,42 @@ export async function runGuestMemoryCycle(
     leaseLost: 0,
     notClaimed: 0,
     notStarted: 0,
+    notReady: 0,
+    overdue: 0,
+    rateLimited: 0,
     stoppedBy: "none",
+    alerts: [],
     backlog: null,
     costUsd: 0,
     learningCostUsd: 0,
   };
   // FAIL-CLOSED: nada é consultado, adquirido ou chamado sem configuração explícita e válida
-  const cfg = guestMemoryConfig(deps.env ?? process.env, deps.limit);
+  const cfg = guestMemoryConfig(deps.env ?? process.env);
   if (!cfg) return { ...result, status: "off" };
   const log = deps.log ?? ((e) => console.info("[guest-memory]", JSON.stringify(e)));
   const modelId = deps.modelId ?? GUEST_AI_RESERVE_MODEL;
   const limits = guestMemoryInputLimits(modelId);
   const now = deps.now ?? Date.now;
   const startedAt = now();
-  const notActivated = () => {
-    console.warn("[guest-memory] recurso não ativado; ciclo encerrado sem consumir a fila");
-    return { ...result, stoppedBy: "not_activated" as const };
-  };
-  let pending: PendingStay[];
-  try {
-    await deps.store.available?.();
-    pending = await deps.store.pending(cfg.limit);
-  } catch (error) {
-    if (isGuestMemoryUnavailable(error)) return notActivated();
-    throw error;
-  }
+  let unavailable = false;
+  let throttled = false;
+  const timeLeft = () => now() - startedAt <= GUEST_MEMORY_START_WINDOW_MS;
 
-  const batch = pending.slice(0, cfg.limit);
-  for (const [index, stay] of batch.entries()) {
-    if (now() - startedAt > GUEST_MEMORY_START_WINDOW_MS) {
-      // tempo do ciclo esgotado: o restante nem é adquirido (nada consome tentativa nem adia a estadia)
-      result.stoppedBy = "time_budget";
-      result.notStarted = batch.length - index;
-      log({ status: "cycle_time_budget", reason: `not_started_${result.notStarted}` });
-      break;
-    }
+  async function processStay(stay: PendingStay): Promise<void> {
     let claim: ClaimResult;
     try {
       claim = await deps.store.claim(stay, { leaseSeconds: GUEST_MEMORY_LEASE_SECONDS });
     } catch (error) {
-      if (isGuestMemoryUnavailable(error)) return notActivated();
+      if (isGuestMemoryUnavailable(error)) {
+        unavailable = true;
+        return;
+      }
       claim = { kind: "invalid" };
     }
     if (claim.kind !== "claimed") {
       result.notClaimed += 1;
       log({ reservation: stay.reservationId, status: "not_claimed", reason: claim.kind });
-      continue;
+      return;
     }
     const lease = claim;
     result.processed += 1;
@@ -364,29 +429,29 @@ export async function runGuestMemoryCycle(
       const m = await deps.store.material(stay, lease.aiOn);
       if (!m) {
         await close("skipped", "material_missing");
-        continue;
+        return;
       }
       const bound = await deps.store.bindTitular(stay.reservationId, lease.token);
       if (bound.kind === "lease_lost") {
         leaseLost("bind");
-        continue;
+        return;
       }
       if (bound.kind === "no_anchor") {
         await close("skipped", `titular_${bound.reason}`);
-        continue;
+        return;
       }
       if (bound.kind !== "bound") {
         await close("deferred", "titular_invalid");
-        continue;
+        return;
       }
       const prof = await deps.store.profile(stay.reservationId, lease.token);
       if (prof.kind === "lease_lost") {
         leaseLost("profile");
-        continue;
+        return;
       }
       if (prof.kind !== "ok") {
         await close("deferred", `profile_${prof.kind}`);
-        continue;
+        return;
       }
       const profile = prof.memory;
 
@@ -424,7 +489,7 @@ export async function runGuestMemoryCycle(
           : null;
         if (!prompt) {
           await close("deferred", limits ? "request_too_large" : "model_missing");
-          continue;
+          return;
         }
         const llm = await generateGuestLlm(
           {
@@ -445,9 +510,14 @@ export async function runGuestMemoryCycle(
         );
         callSent = llm.telemetry.attempts >= 1;
         result.costUsd += llm.telemetry.costUsd;
+        if (!llm.ok && llm.error.code === "rate_limited") {
+          // o provedor recusou por excesso de chamadas: esta execução para de começar estadias
+          result.rateLimited += 1;
+          throttled = true;
+        }
         if (!llm.ok) {
           await close("failed", `llm_${llm.error.code}`);
-          continue;
+          return;
         }
         try {
           memory = validateStayMemoryOutput(llm.json, prompt.refs);
@@ -456,7 +526,7 @@ export async function runGuestMemoryCycle(
             "failed",
             e instanceof StayMemoryOutputError ? `output_${e.code}` : "output_invalid",
           );
-          continue;
+          return;
         }
       }
       const rec = await deps.store.record({
@@ -467,11 +537,11 @@ export async function runGuestMemoryCycle(
       });
       if (rec === "lease_lost") {
         leaseLost("record");
-        continue;
+        return;
       }
       if (rec !== "recorded" && rec !== "exists") {
         await close("failed", `record_${rec}`);
-        continue;
+        return;
       }
       result.recorded += 1;
       log({ reservation: stay.reservationId, cycle: lease.cycle, status: "done", reason: rec });
@@ -504,27 +574,117 @@ export async function runGuestMemoryCycle(
         }
       }
     } catch (error) {
-      if (isGuestMemoryUnavailable(error)) return notActivated();
+      if (isGuestMemoryUnavailable(error)) {
+        unavailable = true;
+        return;
+      }
       await close("failed", "internal_error");
     }
   }
+
+  // Lê a fila, separa o que está pronto e processa em paralelo; repete enquanto houver tempo e estadia nova pronta.
+  const attempted = new Set<string>();
+  let lastCandidates: PendingStay[] = [];
+  for (;;) {
+    let candidates: PendingStay[];
+    try {
+      await deps.store.available?.();
+      candidates = await deps.store.pending(GUEST_MEMORY_FETCH_LIMIT);
+    } catch (error) {
+      if (isGuestMemoryUnavailable(error)) {
+        unavailable = true;
+        break;
+      }
+      throw error;
+    }
+    lastCandidates = candidates;
+    const t = now();
+    const ready = candidates.filter((c) => {
+      const at = stayReadyAt(c);
+      return at !== null && at <= t && !attempted.has(c.reservationId);
+    });
+    if (ready.length === 0) break;
+    let next = 0;
+    if (attempted.size === 0) {
+      // a PRIMEIRA estadia da execução vai sozinha: se faltar estrutura no banco ou o provedor recusar por
+      // excesso, a execução para antes de disparar as outras
+      const first = ready[next++]!;
+      attempted.add(first.reservationId);
+      await processStay(first);
+    }
+    const worker = async () => {
+      while (next < ready.length && !unavailable && !throttled && timeLeft()) {
+        const stay = ready[next++]!;
+        attempted.add(stay.reservationId);
+        await processStay(stay);
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(GUEST_MEMORY_CONCURRENCY, ready.length - next) }, worker),
+    );
+    if (unavailable || throttled || !timeLeft()) {
+      result.notStarted += ready.length - next;
+      break;
+    }
+  }
+  if (unavailable) {
+    console.warn("[guest-memory] recurso não ativado; execução encerrada sem consumir a fila");
+    result.stoppedBy = "not_activated";
+  } else if (throttled) {
+    result.stoppedBy = "rate_limited";
+  } else if (!timeLeft()) {
+    result.stoppedBy = "time_budget";
+  }
+  if (result.notStarted > 0)
+    log({ status: "cycle_stopped", reason: `${result.stoppedBy}_${result.notStarted}` });
+  const end = now();
+  for (const c of lastCandidates) {
+    const at = stayReadyAt(c);
+    if (at === null || at > end) result.notReady += 1;
+  }
   result.costUsd = Math.round(result.costUsd * 1e6) / 1e6;
   result.learningCostUsd = Math.round(result.learningCostUsd * 1e6) / 1e6;
-  // ACOMPANHAMENTO: nenhuma estadia é descartada, então as que insistem em falhar precisam aparecer.
+  if (result.stoppedBy === "not_activated") return result;
+
+  // ACOMPANHAMENTO: nenhuma estadia é descartada, então as que insistem em falhar ou atrasar precisam aparecer.
+  const alerts: Array<[GuestMemoryAlertCode, Record<string, number>]> = [];
+  if (result.rateLimited > 0) alerts.push(["rate_limited", { count: result.rateLimited }]);
+  try {
+    const pendingNow = await deps.store.pending(GUEST_MEMORY_FETCH_LIMIT);
+    result.overdue = pendingNow.filter((c) => {
+      const at = stayReadyAt(c);
+      return at !== null && end - at > GUEST_MEMORY_OVERDUE_MS;
+    }).length;
+    if (result.overdue > 0) alerts.push(["overdue", { count: result.overdue }]);
+  } catch {
+    /* leitura de acompanhamento: falha aqui nunca desfaz o que a execução gravou */
+  }
   try {
     const backlog = (await deps.store.backlog?.()) ?? null;
     result.backlog = backlog;
     if (backlog) {
-      const alert = deps.alert ?? defaultAlert;
       if (backlog.repeatedFailures > 0)
-        alert("repeated_failures", { count: backlog.repeatedFailures, open: backlog.open });
+        alerts.push(["repeated_failures", { count: backlog.repeatedFailures, open: backlog.open }]);
       if (backlog.repeatedDeferrals > 0)
-        alert("repeated_deferrals", { count: backlog.repeatedDeferrals, open: backlog.open });
+        alerts.push([
+          "repeated_deferrals",
+          { count: backlog.repeatedDeferrals, open: backlog.open },
+        ]);
       if (backlog.abandonedLeases > 0)
-        alert("abandoned_leases", { count: backlog.abandonedLeases, open: backlog.open });
+        alerts.push(["abandoned_leases", { count: backlog.abandonedLeases, open: backlog.open }]);
     }
   } catch {
-    /* o acompanhamento é leitura: falha aqui nunca desfaz nem repete o que o ciclo já gravou */
+    /* idem */
+  }
+  for (const [code, detail] of alerts) {
+    result.alerts.push(code);
+    console.error("[ALERTA][guest-memory]", code, JSON.stringify(detail));
+    try {
+      if (deps.alert) deps.alert(code, detail);
+      else await deps.store.notify?.(code, detail);
+    } catch {
+      /* o alerta nunca derruba a execução; o registro no log já foi feito */
+    }
   }
   return result;
 }
@@ -561,11 +721,34 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
       const { data, error } = await admin.rpc("guest_ai_pending_stay_memories", { p_limit: limit });
       throwIfGuestMemoryUnavailable(error);
       if (error || !Array.isArray(data)) throw new Error("pending_failed");
-      return (data as Array<Record<string, unknown>>).map((r) => ({
+      const rows = data as Array<Record<string, unknown>>;
+      // fuso de cada imóvel (a estadia fica pronta às 23h do dia do check-out no fuso DELE)
+      const ids = [...new Set(rows.map((r) => String(r["property_id"])))];
+      const tz = new Map<string, string | null>();
+      if (ids.length > 0) {
+        // falha nesta leitura não para a fila: sem fuso, vale o horário de Brasília
+        try {
+          const { data: props, error: tzError } = await admin
+            .from("properties")
+            .select("id, city, country")
+            .in("id", ids);
+          if (!tzError)
+            for (const pr of (props ?? []) as Array<{
+              id: string;
+              city: string | null;
+              country: string | null;
+            }>)
+              tz.set(pr.id, propertyTimeZoneOrNull(pr.city, pr.country));
+        } catch {
+          /* idem */
+        }
+      }
+      return rows.map((r) => ({
         reservationId: String(r["reservation_id"]),
         propertyId: String(r["property_id"]),
         tenantId: String(r["tenant_id"]),
         checkoutDate: String(r["checkout_date"]).slice(0, 10),
+        timeZone: tz.get(String(r["property_id"])) ?? null,
       }));
     },
 
@@ -781,6 +964,33 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
         repeatedDeferrals: count("adiada_repetidamente"),
         abandonedLeases: count("posse_abandonada"),
       };
+    },
+
+    async notify(code, detail) {
+      // no máximo um alerta do mesmo tipo a cada 6 h: o registro em `ai_alerts` serve de trava
+      const kind = `guest_memory_${code}`;
+      const since = new Date(Date.now() - GUEST_MEMORY_OVERDUE_MS).toISOString();
+      const { data: recent, error: readError } = await admin
+        .from("ai_alerts")
+        .select("id")
+        .eq("kind", kind)
+        .gte("created_at", since)
+        .limit(1);
+      if (readError) return false;
+      if (Array.isArray(recent) && recent.length > 0) return false;
+      const text = GUEST_MEMORY_ALERT_TEXT[code](detail);
+      const { error: insertError } = await admin.from("ai_alerts").insert({
+        kind,
+        severity: code === "overdue" || code === "repeated_failures" ? "critical" : "warning",
+        title: text.title,
+        detail: text.body,
+        metric_value: detail["count"] ?? null,
+        metadata: detail,
+      });
+      if (insertError) return false;
+      const { notifySaasAdmins } = await import("@/lib/saas-admin-push.server");
+      await notifySaasAdmins({ title: text.title, body: text.body, data: { tag: kind } });
+      return true;
     },
 
     async finish(reservationId, token, status, reason, callSent) {

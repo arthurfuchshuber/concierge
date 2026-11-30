@@ -6,6 +6,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+const pushed: Array<{ title: string; body: string }> = [];
+vi.mock("@/lib/saas-admin-push.server", () => ({
+  notifySaasAdmins: async (p: { title: string; body: string }) => (pushed.push(p), { sent: 1, failed: 0 }),
+}));
 import type { ExtractInput } from "@/lib/guest-ai-learning/extractor.server";
 import {
   ASSESSMENT_DIMENSIONS,
@@ -22,13 +26,17 @@ import {
   type StayMessage,
 } from "@/lib/guest-memory/prompt";
 import {
+  GUEST_MEMORY_CONCURRENCY,
   GUEST_MEMORY_CONTEXT_MARGIN_TOKENS,
+  GUEST_MEMORY_FETCH_LIMIT,
   GUEST_MEMORY_LEASE_SECONDS,
   GUEST_MEMORY_MAX_OUTPUT_TOKENS,
   GUEST_MEMORY_REQUEST_WAIT_MS,
   GUEST_MEMORY_START_WINDOW_MS,
   GUEST_MEMORY_TIMEOUT_MS,
+  createSupabaseGuestMemoryStore,
   guestMemoryConfig,
+  stayReadyAt,
   guestMemoryInputLimits,
   isCompanionSession,
   runGuestMemoryCycle,
@@ -452,8 +460,8 @@ const CONV = [
   msg(2, "equipe", "Claro!"),
   msg(3, "hospede_titular", "Obrigada"),
 ];
-const run = (s: MemoryStore, p: LlmProvider, env: Record<string, string> = ON, limit?: number, modelId?: string) =>
-  runGuestMemoryCycle({ store: s, provider: p, env, limit, modelId, log: () => {} });
+const run = (s: MemoryStore, p: LlmProvider, env: Record<string, string> = ON, modelId?: string) =>
+  runGuestMemoryCycle({ store: s, provider: p, env, modelId, log: () => {}, alert: () => {} });
 const one = (messages: StayMessage[] = CONV) => {
   const s = new MemoryStore();
   s.pendingList = [stay("r1")];
@@ -480,10 +488,8 @@ describe("Memória pós-checkout · FAIL-CLOSED (configuração validada antes d
     expect(guestMemoryConfig(env)).toBeNull();
   });
 
-  it("habilita só com GUEST_MEMORY_WORKER=on; não existe configuração financeira; máximo de 10 por execução", () => {
-    expect(guestMemoryConfig(ON)).toEqual({ enabled: true, limit: 10 });
-    expect(guestMemoryConfig(ON, 50)!.limit).toBe(10);
-    expect(guestMemoryConfig(ON, 3)).toEqual({ enabled: true, limit: 3 });
+  it("habilita só com GUEST_MEMORY_WORKER=on; não existe configuração financeira nem limite de estadias por execução", () => {
+    expect(guestMemoryConfig(ON)).toEqual({ enabled: true });
   });
 });
 
@@ -550,7 +556,7 @@ describe("Memória pós-checkout · ciclo", () => {
     const p = provider([okJson(output())]);
     expect(await run(s, p)).toMatchObject({ processed: 2, skipped: 2, recorded: 0 });
     expect(p.calls).toHaveLength(0);
-    expect(s.finishes).toEqual([
+    expect([...s.finishes].sort()).toEqual([
       ["r1", "skipped", "titular_no_anchor", false],
       ["r2", "skipped", "material_missing", false],
     ]);
@@ -598,7 +604,7 @@ describe("Memória pós-checkout · uma chamada por ciclo, tentativas e adiament
   it("sem chamada (modelo fora do catálogo) ⇒ ADIAMENTO: não conta tentativa e volta na próxima hora", async () => {
     const s = one();
     const p = provider([okJson(output())]);
-    const r = await run(s, p, ON, undefined, "modelo/inexistente");
+    const r = await run(s, p, ON, "modelo/inexistente");
     expect(p.calls).toHaveLength(0);
     expect(r).toMatchObject({ deferred: 1, failed: 0, costUsd: 0 });
     expect(s.finishes).toEqual([["r1", "deferred", "model_missing", false]]);
@@ -715,38 +721,154 @@ describe("Memória pós-checkout · acompanhamento e alertas operacionais", () =
   });
 });
 
-describe("Memória pós-checkout · tempo do ciclo (a requisição do agendamento espera 150 s)", () => {
-  const many = (n: number) => {
+describe("Memória pós-checkout · 23h do dia do check-out, paralelo, até a fila zerar", () => {
+  const many = (n: number, checkoutDate = "2026-02-04", timeZone: string | null = null) => {
     const s = new MemoryStore();
-    s.pendingList = Array.from({ length: n }, (_, i) => stay(`r${i + 1}`));
+    s.pendingList = Array.from({ length: n }, (_, i) => ({ ...stay(`r${i + 1}`), checkoutDate, timeZone }));
     for (const p of s.pendingList) s.materials.set(p.reservationId, material(CONV));
     return s;
   };
-  it("o pior caso de uma estadia iniciada no limite termina antes de a requisição ser encerrada", () => {
+  const at = (iso: string) => Date.parse(iso);
+
+  it("a estadia fica pronta às 23h do dia do check-out no fuso do IMÓVEL (sem fuso: Brasília)", () => {
+    expect(stayReadyAt({ checkoutDate: "2026-12-05", timeZone: null })).toBe(at("2026-12-06T02:00:00Z"));
+    expect(stayReadyAt({ checkoutDate: "2026-12-05", timeZone: "America/Sao_Paulo" })).toBe(at("2026-12-06T02:00:00Z"));
+    expect(stayReadyAt({ checkoutDate: "2026-12-05", timeZone: "America/Manaus" })).toBe(at("2026-12-06T03:00:00Z"));
+    expect(stayReadyAt({ checkoutDate: "2026-07-05", timeZone: "Europe/Lisbon" })).toBe(at("2026-07-05T22:00:00Z"));
+    expect(stayReadyAt({ checkoutDate: "2026-12-05", timeZone: "Fuso/Inexistente" })).toBe(at("2026-12-06T02:00:00Z"));
+    expect(stayReadyAt({ checkoutDate: "05/12/2026" })).toBeNull();
+  });
+
+  it("antes das 23h nada é adquirido nem chamado; às 23h é processada", async () => {
+    const s = many(1, "2026-12-05", "America/Sao_Paulo");
+    const p = provider([okJson(output())]);
+    const before = await runGuestMemoryCycle({ store: s, provider: p, env: ON, log: () => {}, alert: () => {}, now: () => at("2026-12-06T01:59:00Z") });
+    expect(before).toMatchObject({ processed: 0, notReady: 1, recorded: 0 });
+    expect(p.calls).toHaveLength(0);
+    expect(s.runs.size).toBe(0);
+    const after = await runGuestMemoryCycle({ store: s, provider: p, env: ON, log: () => {}, alert: () => {}, now: () => at("2026-12-06T02:00:00Z") });
+    expect(after).toMatchObject({ processed: 1, recorded: 1, notReady: 0 });
+  });
+
+  it("estadia de outro fuso respeita o horário dela: Manaus ainda não, Brasília já", async () => {
+    const s = new MemoryStore();
+    s.pendingList = [
+      { ...stay("manaus"), checkoutDate: "2026-12-05", timeZone: "America/Manaus" },
+      { ...stay("foz"), checkoutDate: "2026-12-05", timeZone: "America/Sao_Paulo" },
+    ];
+    for (const x of s.pendingList) s.materials.set(x.reservationId, material(CONV));
+    const r = await runGuestMemoryCycle({ store: s, provider: provider([okJson(output())]), env: ON, log: () => {}, alert: () => {}, now: () => at("2026-12-06T02:30:00Z") });
+    expect(r).toMatchObject({ recorded: 1, notReady: 1 });
+    expect([...s.runs.keys()]).toEqual(["foz"]);
+  });
+
+  it("até 10 ao mesmo tempo, e continua na mesma execução até a fila zerar (sem teto de 10 por execução)", async () => {
+    const s = many(25);
+    let inFlight = 0;
+    let peak = 0;
+    const p = provider([okJson(output())], 5, () => { inFlight += 1; peak = Math.max(peak, inFlight); });
+    const original = p.complete.bind(p);
+    p.complete = async (req, signal) => {
+      try { return await original(req, signal); } finally { inFlight -= 1; }
+    };
+    const r = await run(s, p);
+    expect(r).toMatchObject({ processed: 25, recorded: 25, notStarted: 0, stoppedBy: "none" });
+    expect(peak).toBe(GUEST_MEMORY_CONCURRENCY);
+    expect(p.calls).toHaveLength(25);
+  });
+
+  it("execução sem tempo: para de COMEÇAR estadias; o resto nem é adquirido e fica para a próxima", async () => {
+    const s = many(25);
+    let clock = Date.now();
+    const p = provider([okJson(output())], 0, () => { clock += 40_000; });
+    const r = await runGuestMemoryCycle({ store: s, provider: p, env: ON, log: () => {}, alert: () => {}, now: () => clock });
+    // a 1ª vai sozinha (40 s), as 10 seguintes começam juntas aos 40 s; quando terminam, passou da janela de 70 s
+    expect(r).toMatchObject({ processed: 11, recorded: 11, notStarted: 14, stoppedBy: "time_budget", failed: 0, deferred: 0 });
+    expect(s.runs.size).toBe(11);
+    expect((await s.pending(200)).map((x) => x.reservationId)).toEqual(Array.from({ length: 14 }, (_, i) => `r${i + 12}`));
+    const next = await run(s, provider([okJson(output())]));
+    expect(next).toMatchObject({ recorded: 14, notStarted: 0 });
+  });
+
+  it("o pior caso de uma estadia iniciada no limite termina antes de a requisição do relógio ser encerrada", () => {
     // resumo (45 s) + aprendizado pós-estadia (prazo padrão do Gateway, 15 s) + folga para o banco
     expect(GUEST_MEMORY_START_WINDOW_MS + GUEST_MEMORY_TIMEOUT_MS + LIMITS.defaultTimeoutMs).toBeLessThanOrEqual(GUEST_MEMORY_REQUEST_WAIT_MS - 15_000);
     expect(GUEST_MEMORY_TIMEOUT_MS).toBeLessThan(GUEST_MEMORY_LEASE_SECONDS * 1000);
-    const sql = readFileSync(path.resolve(__dirname, "../../../ops/guest-memory/01-schedule-guest-memory-cron.sql"), "utf8");
+    const sql = readFileSync(path.resolve(__dirname, "../../../supabase/migrations/20261130233000_guest_memory_schedule.sql"), "utf8");
     expect(sql).toContain(`timeout_milliseconds := ${GUEST_MEMORY_REQUEST_WAIT_MS}`);
+    expect(sql).toContain("'*/5 * * * *'");
+    expect(sql).toMatch(new RegExp(`least\\(coalesce\\(p_limit, ${GUEST_MEMORY_FETCH_LIMIT}\\), ${GUEST_MEMORY_FETCH_LIMIT}\\)`));
   });
-  it("chamadas lentas ⇒ o ciclo para de COMEÇAR estadias; as que não começaram nem são adquiridas", async () => {
-    const s = many(6);
-    let clock = 0;
-    const p = provider([okJson(output())], 0, () => { clock += 40_000; });
-    const r = await runGuestMemoryCycle({ store: s, provider: p, env: ON, log: () => {}, now: () => clock });
-    // começam em 0 s e 40 s; aos 80 s o ciclo já passou da janela de 70 s
-    expect(r).toMatchObject({ processed: 2, recorded: 2, notStarted: 4, stoppedBy: "time_budget", failed: 0, deferred: 0 });
-    expect(p.calls).toHaveLength(2);
-    expect([...s.runs.keys()]).toEqual(["r1", "r2"]); // sem aquisição: nenhuma tentativa, nenhum adiamento
-    // próximo ciclo: as quatro restantes continuam na fila, na mesma ordem
-    expect((await s.pending(10)).map((x) => x.reservationId)).toEqual(["r3", "r4", "r5", "r6"]);
+
+  it("provedor recusa por excesso de chamadas (429) ⇒ para de começar estadias, alerta, e o resto continua depois", async () => {
+    const s = many(25);
+    const limited: ProviderOutcome = { kind: "error", error: failure("rate_limited", 429), usage: null, requestId: null };
+    const alerts: string[] = [];
+    const r = await runGuestMemoryCycle({ store: s, provider: provider([limited]), env: ON, log: () => {}, alert: (c) => alerts.push(c) });
+    expect(r.stoppedBy).toBe("rate_limited");
+    expect(r.rateLimited).toBeGreaterThan(0);
+    expect(r.processed).toBeLessThanOrEqual(GUEST_MEMORY_CONCURRENCY);
+    expect(r.notStarted).toBe(25 - r.processed);
+    expect(alerts).toContain("rate_limited");
+    // nenhuma estadia foi perdida: as recusadas voltam pela cadência, as não iniciadas seguem na fila
+    s.now += HOUR;
+    const next = await run(s, provider([okJson(output())]));
+    expect(r.processed + next.recorded).toBeGreaterThanOrEqual(25);
   });
-  it("chamadas rápidas ⇒ as 10 estadias do ciclo são processadas", async () => {
-    const s = many(10);
-    let clock = 0;
-    const p = provider([okJson(output())], 0, () => { clock += 5_000; });
-    const r = await runGuestMemoryCycle({ store: s, provider: p, env: ON, log: () => {}, now: () => clock });
-    expect(r).toMatchObject({ processed: 10, recorded: 10, notStarted: 0, stoppedBy: "none" });
+
+  it("estadia pronta há mais de 6 h sem resumo ⇒ alerta de atraso", async () => {
+    const s = many(1, "2026-12-05", null);
+    s.claim = async () => ({ kind: "busy" });
+    const alerts: string[] = [];
+    const r = await runGuestMemoryCycle({ store: s, provider: provider([okJson(output())]), env: ON, log: () => {}, alert: (c) => alerts.push(c), now: () => at("2026-12-06T08:01:00Z") });
+    expect(r.overdue).toBe(1);
+    expect(alerts).toEqual(["overdue"]);
+    const early = await runGuestMemoryCycle({ store: s, provider: provider([okJson(output())]), env: ON, log: () => {}, alert: () => {}, now: () => at("2026-12-06T07:59:00Z") });
+    expect(early.overdue).toBe(0);
+  });
+});
+
+describe("Memória pós-checkout · alertas chegam à equipe (push aos administradores, um por tipo a cada 6 h)", () => {
+  function fakeAdmin(existing: boolean) {
+    const inserted: Array<Record<string, unknown>> = [];
+    const admin = {
+      from(table: string) {
+        expect(table).toBe("ai_alerts");
+        const q = {
+          select: () => q, eq: () => q, gte: () => q,
+          limit: async () => ({ data: existing ? [{ id: "a" }] : [], error: null }),
+          insert: async (row: Record<string, unknown>) => (inserted.push(row), { error: null }),
+        };
+        return q;
+      },
+      rpc: async () => ({ data: null, error: null }),
+    };
+    return { admin, inserted };
+  }
+  it.each(["overdue", "repeated_failures", "repeated_deferrals", "abandoned_leases", "rate_limited"] as const)("%s: registra e envia push, só com contagens", async (code) => {
+    pushed.length = 0;
+    const { admin, inserted } = fakeAdmin(false);
+    expect(await createSupabaseGuestMemoryStore(admin).notify!(code, { count: 3, open: 5 })).toBe(true);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ kind: `guest_memory_${code}`, metric_value: 3 });
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]!.body).toMatch(/3/);
+  });
+  it("já houve alerta do mesmo tipo nas últimas 6 h ⇒ não repete", async () => {
+    pushed.length = 0;
+    const { admin, inserted } = fakeAdmin(true);
+    expect(await createSupabaseGuestMemoryStore(admin).notify!("overdue", { count: 1 })).toBe(false);
+    expect(inserted).toHaveLength(0);
+    expect(pushed).toHaveLength(0);
+  });
+  it("sem `alert` injetado, o ciclo entrega pelo `notify` do acesso a dados", async () => {
+    const s = new MemoryStore();
+    s.pendingList = [{ ...stay("x"), checkoutDate: "2026-02-04" }];
+    s.claim = async () => ({ kind: "busy" });
+    const sent: string[] = [];
+    (s as GuestMemoryStore).notify = async (code) => (sent.push(code), true);
+    await runGuestMemoryCycle({ store: s, provider: provider([okJson(output())]), env: ON, log: () => {} });
+    expect(sent).toEqual(["overdue"]);
   });
 });
 

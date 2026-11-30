@@ -20,7 +20,8 @@ function fakeAdmin(failAt: string, error: unknown) {
   const admin = {
     from(table: string) {
       const q: any = {
-        select() { return q; }, eq() { return q; },
+        select() { return q; }, eq() { return q; }, gte() { return q; },
+        in: async () => { calls.push(`read:${table}`); return { data: [{ id: "p1", city: "Foz do Iguaçu", country: "Brasil" }], error: null }; },
         limit: async () => { calls.push(`read:${table}`); return { data: [], error: table === failAt ? error : null }; },
         maybeSingle: async () => {
           calls.push(`read:${table}`);
@@ -57,6 +58,16 @@ describe("memória não ativada", () => {
       expect(calls).not.toContain("guest_ai_record_stay_summary");
       if (target.startsWith("guest_ai_guest_")) expect(calls.every(c => c.startsWith("read:"))).toBe(true);
     } finally { warn.mockRestore(); }
+  });
+  it("falha ao ler o fuso dos imóveis não para a fila: vale o horário de Brasília", async () => {
+    const { admin } = fakeAdmin("none", null);
+    const from = admin.from.bind(admin);
+    admin.from = (table: string) => {
+      const q = from(table);
+      if (table === "properties") q.in = async () => { throw new Error("rede"); };
+      return q;
+    };
+    expect(await createSupabaseGuestMemoryStore(admin).pending(200)).toEqual([{ ...pending, timeZone: null }]);
   });
   it("pending com outro erro continua lançando pending_failed", async () => {
     const { admin } = fakeAdmin("guest_ai_pending_stay_memories", { code: "42501", message: "permission denied" });

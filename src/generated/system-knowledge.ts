@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-11-30T20:50:48.657Z";
+export const GENERATED_AT = "2026-11-30T22:56:56.139Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2700,10 +2700,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:GUEST_MEMORY_REQUEST_WAIT_MS",
     "kind": "rule",
     "title": "Regra — GUEST_MEMORY_REQUEST_WAIT_MS",
-    "content": "Espera da requisição do agendamento (`timeout_milliseconds` em `ops/guest-memory/01-schedule-guest-memory-cron.sql`).\nSem esse parâmetro o `pg_net` corta o pedido em 5 s. É o mesmo valor do disparo do turno longo da IA.",
+    "content": "Espera da requisição do relógio (`timeout_milliseconds` em `supabase/migrations/20261130233000_guest_memory_schedule.sql`).\nSem esse parâmetro o `pg_net` corta o pedido em 5 s. É o mesmo valor do disparo do turno longo da IA.",
     "source_path": "src/lib/guest-memory/worker.server.ts",
     "audience": [],
-    "content_hash": "d2193652ad07c45406fedbcb8eae737c"
+    "content_hash": "4c2f993045a24bdd8952193eec2c70ba"
   },
   {
     "doc_key": "rule:GUEST_MEMORY_START_WINDOW_MS",
@@ -5296,6 +5296,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/llm/gateway.server.ts",
     "audience": [],
     "content_hash": "a0bed2e4d568ed10bf4f9437284cf8b4"
+  },
+  {
+    "doc_key": "rule:runGuestMemoryCycle",
+    "kind": "rule",
+    "title": "Regra — runGuestMemoryCycle",
+    "content": "Processa as estadias PRONTAS (23h do dia do check-out no fuso do imóvel), até 10 ao mesmo tempo, enquanto houver\ntempo na execução. Nunca lança por falha de uma estadia; erros viram códigos fechados.",
+    "source_path": "src/lib/guest-memory/worker.server.ts",
+    "audience": [],
+    "content_hash": "8f2eee20af725eaf7e618cc8f20c30d1"
   },
   {
     "doc_key": "rule:runInBackground",
@@ -8586,13 +8595,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-memory/worker.server.ts:0",
     "kind": "rule",
     "title": "Regra em worker.server.ts",
-    "content": "MEMÓRIA DO HÓSPEDE · processo ASSÍNCRONO pós-checkout (diretriz do titular, 06/11/2026; revisão de 30/11/2026).\n\nCada execução:\n 1. FAIL-CLOSED: só executa com `GUEST_MEMORY_WORKER=on` (exatamente); validado antes de qualquer consulta;\n 2. lista estadias no escopo (reserva da Channex, check-out confirmado, IA do imóvel ligada, estadia dentro de\n um período com a IA ligada), até 10 — as nunca processadas primeiro;\n 3. ADQUIRE cada estadia de forma exclusiva e atômica (`guest_ai_claim_stay_memory`): posse com prazo e\n recuperação de posse abandonada. O banco devolve os períodos com a IA ligada;\n 4. lê a conversa da reserva SÓ dentro desses períodos (as 400 mensagens mais recentes) e os fatos de horário;\n 5. o BANCO liga a estadia ao perfil do titular (`guest_ai_stay_memory_bind_titular`): este processo não informa\n conta, identidade nem perfil em nenhum momento;\n 6. no máximo UMA chamada ao modelo por ciclo (sem repetição automática). O custo é só o do orçamento existente\n (livro financeiro, origem `guest_memory.stay_summary`): aqui não há teto nem contabilidade em dólar;\n 7. grava e conclui na mesma transação (`guest_ai_record_stay_summary`), com `behavioral_notes`\n (hospitalidade) e `internal_assessment` (só equipe) separados.\nTENTATIVAS: chamada que saiu e não gerou resumo conta tentativa (`failed`); sem chamada (orçamento, preço,\nlivro indisponível, falha antes do envio) é ADIAMENTO (`deferred`) e não consome nada. O banco reagenda:\npróxima hora; a partir da 3ª tentativa, uma por dia. Nenhuma estadia é descartada para sempre.…",
+    "content": "MEMÓRIA DO HÓSPEDE · processo ASSÍNCRONO pós-checkout (diretriz do titular, 06/11/2026; revisão de 30/11/2026).\n\nQUANDO: a estadia fica PRONTA às 23h do dia do check-out, no fuso do imóvel (sem fuso conhecido, Brasília).\nO relógio do banco chama esta rotina a cada 5 minutos (migration `20261130233000_guest_memory_schedule.sql`);\ncada execução processa o que estiver pronto e a seguinte continua de onde parou, até a fila zerar. Sem nada\npronto, a execução termina sem chamar o modelo e sem custo.\n\nCada execução:\n 1. FAIL-CLOSED: só executa com `GUEST_MEMORY_WORKER=on` (exatamente); validado antes de qualquer consulta;\n 2. lista estadias no escopo (reserva da Channex, check-out confirmado, IA do imóvel ligada, estadia dentro de\n um período com a IA ligada) e separa as que já estão prontas;\n 3. processa até 10 estadias AO MESMO TEMPO; cada uma é ADQUIRIDA de forma exclusiva e atômica\n (`guest_ai_claim_stay_memory`), então execuções sobrepostas nunca processam a mesma estadia;\n 4. lê a conversa da reserva SÓ dentro dos períodos com a IA ligada (as 400 mensagens mais recentes);\n 5. o BANCO liga a estadia ao perfil do titular: este processo não informa conta, identidade nem perfil;\n 6. no máximo UMA chamada ao modelo por estadia em cada tentativa (sem repetição automática). O custo é só o do\n orçamento existente (livro financeiro, origem `guest_memory.stay_summary`);\n 7. grava e conclui na mesma transação, com `behavioral_notes` (hospitalidade) e `internal_assessment`\n (só equipe) separados.…",
     "source_path": "src/lib/guest-memory/worker.server.ts",
     "audience": [],
-    "content_hash": "1afad92945d950360949bc081c3e34fd"
+    "content_hash": "502c360023e0d726571f9f233731296f"
   },
   {
-    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:11059",
+    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12028",
+    "kind": "rule",
+    "title": "Regra em worker.server.ts",
+    "content": "Entrega um alerta à equipe do SaaS (push aos administradores + registro em `ai_alerts`), no máximo um por tipo\na cada 6 h. Devolve se entregou. Só códigos e contagens: nunca conteúdo.",
+    "source_path": "src/lib/guest-memory/worker.server.ts",
+    "audience": [],
+    "content_hash": "c9c960aafdee92349449188573c50f4e"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12819",
     "kind": "rule",
     "title": "Regra em worker.server.ts",
     "content": "Aprendizado contínuo (10/11/2026): depois que a memória da estadia é GRAVADA (uma vez por estadia, pela\nposse exclusiva), aciona o extrator de aprendizado com a conversa. O que ele registra e como entra em uso é\nregra do módulo de aprendizado (`src/lib/guest-ai-learning/`), não deste processo. Falha aqui nunca afeta a memória.",
