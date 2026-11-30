@@ -182,10 +182,10 @@ async function runAnalytics(
           .select("id, conversation_id, role, created_at")
           .in("conversation_id", convIds)
           .gte("created_at", since.toISOString()).limit(20000),
-    (supabaseAdmin.from("guide_section_events" as never) as ReturnType<typeof supabaseAdmin.from>)
+    supabaseAdmin.from("guide_section_events")
       .select("property_id, section, guest_session_id, created_at")
       .in("property_id", filteredIds).gte("created_at", since.toISOString())
-      .order("created_at", { ascending: true }).limit(40000) as Promise<{ data: SectionEvt[] | null }>,
+      .order("created_at", { ascending: true }).limit(40000).returns<SectionEvt[]>(),
     supabase.from("poi_engagement_events")
       .select("property_id, poi_key, poi_type, event_type, created_at")
       .in("property_id", filteredIds).gte("created_at", since.toISOString()).limit(20000),
