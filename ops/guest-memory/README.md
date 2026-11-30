@@ -31,13 +31,16 @@ existe variável de valor em dólar.
 ## Ordem de ativação
 
 1. **Pré-requisito:** as migrations do catálogo de preços e do livro financeiro já aplicadas (Etapa Financeira 1).
-2. **Aplicar a migration** `20261130210000_guest_ai_guest_memory.sql`. Ela roda em uma transação e se desfaz inteira
+2. **Se a proposta v1 tiver sido aplicada** (existe a tabela `guest_ai_stay_memory_activation`), aplicar antes
+   `00-remover-proposta-v1.sql`. Ele só remove se todas as tabelas estiverem vazias. A migration recusa rodar por
+   cima da v1 e indica este arquivo.
+3. **Aplicar a migration** `20261130210000_guest_ai_guest_memory.sql`. Ela roda em uma transação e se desfaz inteira
    se a conferência final de privilégios falhar. Conferir depois:
    `select count(*) from public.guest_ai_listing_ai_periods;` (um período aberto por anúncio com a IA ligada).
-3. **Publicar o código** desta versão. O destino do agendamento (`project--c6a061b9-…lovable.app`) serve a versão
+4. **Publicar o código** desta versão. O destino do agendamento (`project--c6a061b9-…lovable.app`) serve a versão
    publicada: a rota `/api/public/cron/guest-memory` só passa a usar as funções novas depois da publicação.
-4. **Secret** `GUEST_MEMORY_WORKER=on`.
-5. **Agendamento:** `01-schedule-guest-memory-cron.sql` (a cada hora, minuto 41, até 10 estadias por ciclo, espera de
+5. **Secret** `GUEST_MEMORY_WORKER=on`.
+6. **Agendamento:** `01-schedule-guest-memory-cron.sql` (a cada hora, minuto 41, até 10 estadias por ciclo, espera de
    150 s). Antes, conferir os agendamentos existentes: `select jobname, schedule from cron.job order by 1;`.
 
 Aprendizado pós-estadia: depois de gravar o resumo, o processo aciona o extrator de aprendizado, que só roda com

@@ -35,6 +35,13 @@ begin
     raise exception 'memória do hóspede: estrutura da versão anterior encontrada; esta migration só se aplica a um banco sem ela'
       using errcode = '55000';
   end if;
+  -- proposta v1 (documento de revisão de 30/11/2026): mesmos nomes, assinaturas e tabelas diferentes
+  if pg_catalog.to_regclass('public.guest_ai_stay_memory_activation') is not null
+     or pg_catalog.to_regprocedure('public.guest_ai_stay_memory_window(uuid)') is not null
+     or pg_catalog.to_regprocedure('public.guest_ai_claim_stay_memory(uuid, uuid, integer)') is not null then
+    raise exception 'memória do hóspede: estrutura da proposta v1 encontrada; aplique antes ops/guest-memory/00-remover-proposta-v1.sql'
+      using errcode = '55000';
+  end if;
 end
 $pre$;
 
