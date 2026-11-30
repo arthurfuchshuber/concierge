@@ -34,6 +34,9 @@ import {
 import { idbLimparTudo } from "@/lib/offline/idb";
 import { SITE_ORIGIN, siteUrl } from "@/lib/site-url";
 
+/** Marca da sessão do app/aba: some quando o app é fechado por completo. */
+const SESSAO_ABERTA_KEY = "ci-sessao-aberta";
+
 /** Prefixo das chaves de cache offline (uma por usuário). */
 const CACHE_PREFIX = "cia-cache-v2:";
 
@@ -538,8 +541,35 @@ function RootComponent() {
     } catch {
       /* noop */
     }
-    window.location.replace(destino);
+    // Painel: nunca volta para a última página — a abertura cai na primeira página do menu
+    // de quem entrou (`/admin` resolve pela permissão; ver regra de 30/11/2026 abaixo).
+    window.location.replace(destino.startsWith("/admin") ? "/admin" : destino);
   }, [pathname]);
+
+  /**
+   * ABRIU O SISTEMA = PRIMEIRA PÁGINA DO MENU (pedido do titular, 30/11/2026).
+   *
+   * Toda abertura nova do painel (app fechado por completo e aberto de novo, aba ou
+   * navegador novos, link direto) cai na primeira página que o menu oferece àquele
+   * usuário — `/admin` escolhe pela permissão (`firstPage.ts`). ÚNICA exceção: o app que
+   * só foi para o segundo plano continua na tela em que estava (ele não recarrega, então
+   * este efeito nem roda). Recarregar a mesma aba também mantém a tela, porque a marca
+   * da sessão (sessionStorage) só some quando o app/aba é fechado de vez.
+   */
+  useEffect(() => {
+    let jaAberto = true;
+    try {
+      jaAberto = window.sessionStorage.getItem(SESSAO_ABERTA_KEY) === "1";
+      window.sessionStorage.setItem(SESSAO_ABERTA_KEY, "1");
+    } catch {
+      return;
+    }
+    if (jaAberto) return;
+    const path = window.location.pathname;
+    if (!path.startsWith("/admin/")) return;
+    void router.navigate({ to: "/admin", replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /**
    * O CACHE DE PÁGINAS E ARQUIVOS (11/09/2026).
