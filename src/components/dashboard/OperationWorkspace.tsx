@@ -250,6 +250,7 @@ import { ConfirmActionDialog } from "@/components/permissions/ConfirmActionDialo
 import { computePropertyCells, type CellPart, type PropertyCells } from "@/lib/occupancy-cells";
 import { barBox, computeBarSegments, edgeBox, type BarSegment } from "@/lib/occupancy-bars";
 import { usePushWindow } from "@/hooks/usePushWindow";
+import { RestoreScope, useRestorableState } from "@/lib/window-restore";
 import type { PushWindow } from "@/lib/push-format";
 
 function PhoneLink({ phone, country }: { phone: string | null; country: string | null }) {
@@ -936,9 +937,9 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   // limpeza somam só "Hoje" (mesmo padrão "tempo real" dos outros KPIs) —
   // só divergem quando o usuário escolhe um período explícito, aí os dois
   // passam a usar exatamente o intervalo escolhido.
-  const [periodRange, setPeriodRange] = useState<{ start: string; end: string } | null>(null);
-  const [ownerFilters, setOwnerFilters] = useState<string[]>([]);
-  const [cityFilters, setCityFilters] = useState<string[]>([]);
+  const [periodRange, setPeriodRange] = useRestorableState<{ start: string; end: string } | null>(`op:${view}:periodRange`, null);
+  const [ownerFilters, setOwnerFilters] = useRestorableState<string[]>(`op:${view}:ownerFilters`, []);
+  const [cityFilters, setCityFilters] = useRestorableState<string[]>(`op:${view}:cityFilters`, []);
   // Filtro de Prestador (pedido explícito, 23/09/2026) — mesmo estado
   // compartilhado do Proprietário/Cidade acima: um só, usado no Kanban, na
   // aba Limpeza e no calendário de ocupação (os 3 lugares onde o mesmo
@@ -947,12 +948,12 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   // `providerNames`), limpezas PREVISTAS (Kanban/calendário) contam pelo
   // prestador vinculado ao imóvel (`providerName` de `getOccupancyBoard`,
   // ver `propertyProviderById`/`matchesKanbanOwnerCity` mais abaixo).
-  const [providerFilters, setProviderFilters] = useState<string[]>([]);
+  const [providerFilters, setProviderFilters] = useRestorableState<string[]>(`op:${view}:providerFilters`, []);
   const cleaningBoardQ = useCleaningBoard();
   // Filtro de Imóveis (pedido explícito, 26/09/2026) — ids, aba Limpeza.
-  const [propertyFilters, setPropertyFilters] = useState<string[]>([]);
+  const [propertyFilters, setPropertyFilters] = useRestorableState<string[]>(`op:${view}:propertyFilters`, []);
   // Filtro de SITUAÇÃO da aba Serviços (23/10/2026): `null` = todas.
-  const [serviceSituation, setServiceSituation] = useState<string | null>(null);
+  const [serviceSituation, setServiceSituation] = useRestorableState<string | null>(`op:${view}:serviceSituation`, null);
   // Busca da linha "buscar + ações" (Kanban/Limpeza) — zera ao trocar de aba.
   const [opSearch, setOpSearch] = useState("");
   useEffect(() => setOpSearch(""), [view]);
@@ -4604,11 +4605,11 @@ function KpiCard({
    * função que já alimenta as colunas do Kanban. */
   cardProps: Omit<React.ComponentProps<typeof ArrivalGroup>, "title">;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState(`kpi:${label}`, false);
   // Card expandido DENTRO desta janela: estado só dela (pedido explícito, 08/11/2026: "saiu da tela já tem
   // que recolher"). Antes a janela reaproveitava o estado da coluna do Kanban, que nunca era zerado — um card
   // aberto continuava aberto ao reabrir a janela, horas depois. Fechar a janela recolhe tudo.
-  const [windowExpandedId, setWindowExpandedId] = useState<string | null>(null);
+  const [windowExpandedId, setWindowExpandedId] = useRestorableState<string | null>(`kpi:${label}:card`, null);
   useEffect(() => {
     if (!open) setWindowExpandedId(null);
   }, [open]);
@@ -4682,6 +4683,7 @@ function KpiCard({
   const dotClass = "bg-muted-foreground/50";
 
   return (
+    <RestoreScope name={`kpi:${label}`}>
     <Dialog
       open={open}
       onOpenChange={(v) => {
@@ -4904,6 +4906,7 @@ function KpiCard({
         </div>
       </DialogContent>
     </Dialog>
+    </RestoreScope>
   );
 }
 
@@ -5019,7 +5022,7 @@ function FreePropertiesCard({
   /** Dia a que o número se refere (o primeiro do período aberto). */
   day: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("imoveis-livres", false);
   // O número sempre foi o do dia ABERTO, não necessariamente o de hoje — mas
   // o título dizia "hoje" em qualquer caso. Abrir outro dia no calendário e
   // ler "Imóveis livres hoje" com o número de outro dia é o tipo de erro que
@@ -5265,10 +5268,10 @@ function StatDisplayCard({
      outros: ícone em caixinha, rótulo em caixa alta numa linha só, número
      CENTRALIZADO no meio do card e o que sobra (aviso, tendência) embaixo. É
      o que faz as três abas parecerem o mesmo produto. */
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState(`stat:${label}`, false);
   const clickable = !!breakdown && breakdown.length > 0 && !loading;
   return (
-    <>
+    <RestoreScope name={`stat:${label}`}>
     {clickable && (
       (detailItems && detailItems.length > 0) || (extraItems && extraItems.length > 0) ? (
       <CleaningDayDetailWindow
@@ -5340,7 +5343,7 @@ function StatDisplayCard({
         </div>
       ) : null}
     </button>
-    </>
+    </RestoreScope>
   );
 }
 
@@ -5553,9 +5556,9 @@ function CleaningChartFrame({
   const isLg = useIsLg();
   const chartH = isLg ? (fitH ? Math.max(110, fitH - 64) : 232) : 128;
   const anti = useAntiClipColumns(days, isLg ? CLEANING_DAY_MIN_PX_LG : CLEANING_DAY_MIN_PX);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useRestorableState<string | null>(`chart:${title}`, null);
   /** X do dia tocado, nas coordenadas do gráfico (antes da rolagem). */
-  const [pickX, setPickX] = useState<number | null>(null);
+  const [pickX, setPickX] = useRestorableState<number | null>(`chart:${title}:x`, null);
   const [scrollLeft, setScrollLeft] = useState(0);
 
   // Trocou a janela (últimos 7d ↔ próximos 7d) ou o período e o dia aberto
@@ -7248,18 +7251,18 @@ function OccupancyPanel({
     staleTime: 60_000,
   });
   const canBlock = !!blockPermQ.data?.canEdit;
-  const [blockSel, setBlockSel] = useState<{ propertyId: string; anchor: string; end: string } | null>(null);
-  const [blockOpen, setBlockOpen] = useState(false);
+  const [blockSel, setBlockSel] = useRestorableState<{ propertyId: string; anchor: string; end: string } | null>("occ:blockSel", null);
+  const [blockOpen, setBlockOpen] = useRestorableState("occ:blockOpen", false);
   const [blockBusy, setBlockBusy] = useState(false);
   /** Bloqueio manual tocado (mockups 6 e 7): barra "Bloqueado" → janela "Liberar datas". */
-  const [blockTap, setBlockTap] = useState<{ id: string; propertyId: string; from: string; to: string; note?: string | null } | null>(null);
-  const [releaseOpen, setReleaseOpen] = useState(false);
+  const [blockTap, setBlockTap] = useRestorableState<{ id: string; propertyId: string; from: string; to: string; note?: string | null } | null>("occ:blockTap", null);
+  const [releaseOpen, setReleaseOpen] = useRestorableState("occ:releaseOpen", false);
   /** Liberar só um pedaço do bloqueio manual (calendário da janela "Liberar datas"); `id` amarra ao bloqueio tocado. */
-  const [releaseSub, setReleaseSub] = useState<{ id: string; from: string; to: string } | null>(null);
+  const [releaseSub, setReleaseSub] = useRestorableState<{ id: string; from: string; to: string } | null>("occ:releaseSub", null);
   const releaseRange = blockTap ? (releaseSub && releaseSub.id === blockTap.id ? releaseSub : { id: blockTap.id, from: blockTap.from, to: blockTap.to }) : null;
   /** ALTERAR o período/motivo do bloqueio tocado (03/11/2026): toque no período da barra "Bloqueado". */
-  const [editOpen, setEditOpen] = useState(false);
-  const [editSub, setEditSub] = useState<{ id: string; from: string; to: string } | null>(null);
+  const [editOpen, setEditOpen] = useRestorableState("occ:editOpen", false);
+  const [editSub, setEditSub] = useRestorableState<{ id: string; from: string; to: string } | null>("occ:editSub", null);
   const editRange = blockTap ? (editSub && editSub.id === blockTap.id ? editSub : { id: blockTap.id, from: blockTap.from, to: blockTap.to }) : null;
   /** Célula com foco do teclado (roving tabindex: só UMA noite entra na ordem do Tab). */
   const [kbCell, setKbCell] = useState<{ propertyId: string; day: string } | null>(null);
@@ -7507,7 +7510,7 @@ function OccupancyPanel({
      hóspede e o VALOR FINAL DE PAGAMENTO da reserva (o repasse ao anfitrião,
      `amount` = "Payout Amount" da Channex; bruto = amount + comissão) —
      e tocar nela abre o histórico da reserva numa janela central. */
-  const [journeyReservationId, setJourneyReservationId] = useState<string | null>(null);
+  const [journeyReservationId, setJourneyReservationId] = useRestorableState<string | null>("occ:journey", null);
   /* COMEÇA EM HOJE: o quadro agora tem o período todo (passado e futuro), mas
      abre com o dia de hoje logo depois da coluna do nome; o usuário rola para
      os lados para ver o resto. Roda uma vez por intervalo/largura de coluna. */
@@ -9408,7 +9411,7 @@ function EngagementBreakdownDialog({
   /** Só no período "hoje" aparece a etiqueta "Entradas Pendentes de Hoje!". */
   todayOnly?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState(`eng:${label}`, false);
   const [tab, setTab] = useState<"viewed" | "notViewed">("viewed");
   // Sempre volta pra aba "Viram" ao reabrir — evita ficar preso numa aba de
   // uma consulta anterior (ex.: outro imóvel/período com "Não viram" vazio).
@@ -9666,7 +9669,7 @@ function ArrivalGroup({
   nextCheckinByProperty?: Map<string, { date: string; time: string | null }>;
 }) {
   // Somente UM card pode ficar com o quadro de detalhes aberto por vez.
-  const [localOpenId, setLocalOpenId] = useState<string | null>(null);
+  const [localOpenId, setLocalOpenId] = useRestorableState<string | null>(`group:${title}:open`, null);
   const openId = onExpandedChange ? (expandedIdProp ?? null) : localOpenId;
   const setOpenId = onExpandedChange ?? setLocalOpenId;
   // Card que SAIU desta lista (concluído, revertido, mudou de etapa) não deixa a expansão guardada
@@ -9807,10 +9810,10 @@ function ArrivalCard({
   /** propertyId -> próxima chegada do imóvel (fecha a janela da limpeza). */
   nextCheckinByProperty?: Map<string, { date: string; time: string | null }>;
 }) {
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [noteText, setNoteText] = useState(row.note ?? "");
+  const [noteOpen, setNoteOpen] = useRestorableState(`card:${row.logId}:note`, false);
+  const [noteText, setNoteText] = useRestorableState(`card:${row.logId}:noteText`, row.note ?? "");
   // Registros da reserva abertos pelo toque num item do checklist da limpeza.
-  const [recordsOpen, setRecordsOpen] = useState(false);
+  const [recordsOpen, setRecordsOpen] = useRestorableState(`card:${row.logId}:records`, false);
 
   // Silenciar alertas de atraso desta reserva (1h a 24h) — vale para a conta toda.
   const qcCard = useQueryClient();
@@ -10006,7 +10009,7 @@ function ArrivalCard({
    * outro uso e nunca tinha sido ligado aqui) — o card passa a obedecer o pai
    * quando ele controla, com o estado local como única saída de reserva para
    * quando não há pai controlando. */
-  const [localOpenFull, setLocalOpenFull] = useState(false);
+  const [localOpenFull, setLocalOpenFull] = useRestorableState(`card:${row.logId}:full`, false);
   const openFull = onToggleExpanded ? (expanded ?? false) : localOpenFull;
   const toggleOpenFull = () => {
     if (onToggleExpanded) onToggleExpanded(!openFull);
@@ -10137,8 +10140,8 @@ function ArrivalCard({
    * Só identificador real: a chave sintética "ical:<id>" não é um uuid de
    * log — nesses cards a reserva é quem identifica a estadia.
    */
-  const [journeyOpen, setJourneyOpen] = useState(false);
-  const [priceOpen, setPriceOpen] = useState(false);
+  const [journeyOpen, setJourneyOpen] = useRestorableState(`card:${row.logId}:journey`, false);
+  const [priceOpen, setPriceOpen] = useRestorableState(`card:${row.logId}:price`, false);
   const journeyLogId = /^[0-9a-f-]{36}$/i.test(row.logId) ? row.logId : null;
   const journeyReservationId = row.reservationId ?? (row.logId.startsWith("ical:") ? row.logId.slice(5) : null);
   const canOpenJourney = !!journeyLogId || !!journeyReservationId;

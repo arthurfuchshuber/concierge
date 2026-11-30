@@ -123,6 +123,7 @@ import {
   type AccountRecord,
   type RecordCategory,
 } from "@/lib/reservation-records.functions";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * ABA "REGISTROS" — mockup aprovado "filtrado por dano, agrupado por imóvel".
@@ -368,12 +369,12 @@ export function RecordsWorkspace() {
   const listFn = useServerFn(listAccountRecords);
   const optionsFn = useServerFn(listTaskLinkOptions);
 
-  const [category, setCategory] = useState<RecordCategory | null>(null);
-  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [category, setCategory] = useRestorableState<RecordCategory | null>("rec:category", null);
+  const [onlyOpen, setOnlyOpen] = useRestorableState("rec:onlyOpen", false);
   const [attentionSort] = useState<AttentionSort>("oldest");
   const [calmSort] = useState<CalmSort>("recent");
   const [groupBy, setGroupBy] = useState<GroupBy>("property");
-  const [period, setPeriod] = useState<PeriodRange | null>(null);
+  const [period, setPeriod] = useRestorableState<PeriodRange | null>("rec:period", null);
   /** Nomes (mesma chave do filtro de proprietário das outras telas). */
   const [ownerFilters, setOwnerFilters] = useState<string[]>([]);
   /** Ids de imóvel. */
@@ -384,7 +385,7 @@ export function RecordsWorkspace() {
    * miniaturas de prova ficam a um toque. E abrir um imóvel fecha o anterior,
    * senão a página volta a ser uma parede de quadradinhos.
    */
-  const [openStrip, setOpenStrip] = useState<string | null>(null);
+  const [openStrip, setOpenStrip] = useRestorableState<string | null>("rec:openStrip", null);
   /**
    * PENDÊNCIAS TAMBÉM RECOLHIDAS, PELA MESMA REGRA (pedido explícito,
    * 11/09/2026): "coloque também a linha PENDÊNCIAS recolhida seguindo as
@@ -394,7 +395,7 @@ export function RecordsWorkspace() {
    * para fazer aqui?" e "que provas existem aqui?"), e amarrar as duas faria
    * uma abrir a outra sem ninguém ter pedido.
    */
-  const [openPending, setOpenPending] = useState<string | null>(null);
+  const [openPending, setOpenPending] = useRestorableState<string | null>("rec:openPending", null);
   // Recorrências (13/11/2026): uma leitura só; o cartão de cada imóvel mostra o chip ↻ com o total.
   const recAll = useRecurrences(null);
   const recCountByProperty = useMemo(() => {
@@ -402,14 +403,14 @@ export function RecordsWorkspace() {
     for (const s of recAll.data?.series ?? []) m.set(s.propertyId, (m.get(s.propertyId) ?? 0) + 1);
     return m;
   }, [recAll.data]);
-  const [opened, setOpened] = useState<AccountRecord | null>(null);
-  const [resolving, setResolving] = useState<AccountRecord | null>(null);
+  const [opened, setOpened] = useRestorableState<AccountRecord | null>("rec:opened", null);
+  const [resolving, setResolving] = useRestorableState<AccountRecord | null>("rec:resolving", null);
   /**
    * JANELA DO CONTADOR (mockups aprovados, 06/11/2026): tocar num dos quatro
    * contadores tem o MESMO efeito dos cards do Operacional — abre a janela
    * padrão daquela categoria, com tudo o que está em aberto nela.
    */
-  const [counterOpen, setCounterOpen] = useState<RecordCategory | null>(null);
+  const [counterOpen, setCounterOpen] = useRestorableState<RecordCategory | null>("rec:counterOpen", null);
 
   // Imóveis e proprietários da conta — a MESMA função que alimenta o
   // vínculo das Pendências, já recortada por perfil.
@@ -942,8 +943,8 @@ function CategoryPendingDialog({
   onResolve: (r: AccountRecord) => void;
 }) {
   const listFn = useServerFn(listAccountRecords);
-  const [openProp, setOpenProp] = useState<string | null>(null);
-  const [openRec, setOpenRec] = useState<string | null>(null);
+  const [openProp, setOpenProp] = useRestorableState<string | null>("recprop:openProp", null);
+  const [openRec, setOpenRec] = useRestorableState<string | null>("recprop:openRec", null);
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState<PeriodRange | null>(pagePeriod);
   const [owners, setOwners] = useState<string[]>(pageOwners);

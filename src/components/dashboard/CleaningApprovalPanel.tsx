@@ -19,6 +19,7 @@ import {
   type CleaningApprovalItem,
 } from "@/lib/cleaning-approval.functions";
 import type { CleaningDayItem, CleaningDailyPoint } from "@/lib/dashboard.functions";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * "LIMPEZAS COMPLETAS PARA APROVAR" — aba Limpeza (mockup aprovado,
@@ -68,7 +69,8 @@ export function CleaningApprovalPanel({
   const qc = useQueryClient();
   /* Janela "Aprovação de limpezas" (mockups det-lanc-d/e): lista e detalhe na MESMA janela.
      Tocar num cartão abre direto o detalhe; "Voltar" mostra a lista com o cartão tocado em destaque. */
-  const [win, setWin] = useState<{ focusId: string; detail: CleaningApprovalItem | null } | null>(
+  const [win, setWin] = useRestorableState<{ focusId: string; detail: CleaningApprovalItem | null } | null>(
+    "aprov:win",
     null,
   );
   const openItem = win?.detail ?? null;

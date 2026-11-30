@@ -13,6 +13,7 @@ import { ClampName } from "@/components/ui/clamp-name";
 import { useAreaAccess } from "@/lib/permissions/useAreaAccess";
 import type { CleaningDayItem } from "@/lib/dashboard.functions";
 import type { ExtraServiceItem } from "@/lib/service-situations";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * A TABELA DO DIA (mockup aprovado, 17/09/2026).
@@ -303,7 +304,7 @@ export function CleaningDayDetailWindow({
   onOpenChange,
   ...props
 }: Parameters<typeof CleaningDayDetailContent>[0] & { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const [entry, setEntryState] = useState<FinanceEntry | null>(null);
+  const [entry, setEntryState] = useRestorableState<FinanceEntry | null>(`cdd:${props.title ?? ""}:${props.date ?? ""}:entry`, null);
   /* "‹ Voltar" de uma subtela do lançamento (Detalhes da Reserva) volta para o lançamento, não para a lista. */
   const [subBack, setSubBack] = useState<(() => void) | null>(null);
   const setEntry = (e: FinanceEntry | null) => {
