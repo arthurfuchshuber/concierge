@@ -57,3 +57,5 @@ Toda ação deve refletir na hora para todos os usuários (filtros são locais d
 - PENDENTE de decisão do titular: os quatro tetos por chamada (memória do hóspede US$ 0,02, aprendizado da equipe US$ 0,005, extrator de aprendizado US$ 0,01, leitor de sinais US$ 0,01) não foram alterados e agora são conferidos com o preço do catálogo. Com ele a memória não cabe no próprio teto (está desligada em produção) e, a partir de 01/01/2027, nenhuma das quatro chamadas cabe. O modelo de transcrição (`openai/gpt-4o-transcribe`) não tem preço conferido em fonte oficial: é registrado como "sem preço".
 
 - Public guides resolve only existing properties and their own subscription; reads must never provision demonstration users or clone production properties. This prevents deleted demo accounts from reappearing.
+
+- Keep guide_access_logs replica identity DEFAULT while its realtime publication projects only non-sensitive columns; FULL requires unpublished guest fields and prevents updates/deletes.

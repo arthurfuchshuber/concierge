@@ -9,5 +9,6 @@
 - [x] Botão "Replicar" no Dossiê para campos permitidos
 - [ ] Extrato do proprietário no Financeiro — aguarda definir regras de repasse (taxa de gestão, quem paga limpeza)
 
-- [ ] Excluir cadastros fora da Sigma e seus arquivos/dados — bloqueado por guide_access_logs (42P10: publicação parcial + replica identity FULL); aguarda autorização do titular para mudar identificação para DEFAULT. Tentativas revertidas; nenhum cadastro/arquivo removido. 14 avisos de acesso enviados.
-- [x] Remover vitrine e sua recriação automática do código; landing validada em 393/1280px, Sigma autenticada com dashboard ativo, 3 testes aprovados. Publicação deve preceder exclusão da conta técnica para impedir recriação pela versão antiga.
+- [x] Excluir cadastros fora da Sigma: 14 logins, 33 imóveis e 87 arquivos exclusivos removidos; só Sigma + Arthur/Esther/Josieli (4 usuários, 13 imóveis, 4 vínculos ativos). Migração autorizada 0026 corrige replica identity sem ampliar publicação. Verificação global: zero referências UUID aos excluídos em colunas de usuário/tenant e zero property_id órfãos. 14 avisos enviados.
+- [x] Remover vitrine e recriação automática do código/documentos internos; landing 393/1280px e Sigma autenticada após exclusão verificadas; 3 testes passaram.
+- [ ] Aplicar a remoção da vitrine à versão publicada — depende da publicação pelo titular; versão anterior pode recriar a conta técnica se o antigo link for acessado. Backups históricos e registros externos não foram apagados e não são verificáveis nesta limpeza.
