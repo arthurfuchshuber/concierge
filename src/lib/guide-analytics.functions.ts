@@ -28,7 +28,7 @@ export const trackGuideEvent = createServerFn({ method: "POST" })
       // evento entra anônimo (ninguém consegue forjar nome/telefone de hóspede).
       const { verifyGuestPass } = await import("@/lib/guest-pass.server");
       const passName = verifyGuestPass(data.guestPass ?? null, `guide:${prop.id}`);
-      await (supabaseAdmin.from("guide_section_events" as never) as ReturnType<typeof supabaseAdmin.from>)
+      await supabaseAdmin.from("guide_section_events")
         .insert({
           property_id: prop.id,
           section: data.section,
@@ -73,7 +73,7 @@ export const getLivePresence = createServerFn({ method: "GET" })
 
     const since = new Date(Date.now() - 5 * 60 * 1000).toISOString();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: events } = await (supabaseAdmin.from("guide_section_events" as never) as ReturnType<typeof supabaseAdmin.from>)
+    const { data: events } = await supabaseAdmin.from("guide_section_events")
       .select("property_id, section, guest_session_id, guest_name, guest_phone, page_path, created_at")
       .in("property_id", propertyIds)
       .gte("created_at", since)

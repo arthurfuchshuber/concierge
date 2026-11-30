@@ -52,7 +52,7 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     if (!prop) {
       // Link antigo: o anfitrião renomeou o guia. Redirecionamos para o slug atual
       // para que hóspedes que já receberam o link anterior continuem chegando.
-      const { data: hist } = await (supabaseAdmin.from("property_slug_history" as never) as ReturnType<typeof supabaseAdmin.from>)
+      const { data: hist } = await supabaseAdmin.from("property_slug_history")
         .select("property_id")
         .eq("old_slug", data.slug)
         .maybeSingle();
