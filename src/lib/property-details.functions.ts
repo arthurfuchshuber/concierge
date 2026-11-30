@@ -134,5 +134,7 @@ export const transcribeDetailAudio = createServerFn({ method: "POST" })
     await assertAccess(context.supabase, context.userId, data.propertyId);
     // Mesma transcrição das duas IAs (ver src/lib/llm/transcribe.server.ts).
     const { transcribeAudioBase64 } = await import("@/lib/llm/transcribe.server");
-    return { text: await transcribeAudioBase64(data.audioBase64, data.mimeType) };
+    return {
+      text: await transcribeAudioBase64(data.audioBase64, data.mimeType, { origin: "audio.transcription", propertyId: data.propertyId }),
+    };
   });

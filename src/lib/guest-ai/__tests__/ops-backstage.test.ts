@@ -6,6 +6,7 @@
  * falha do extrator ⇒ `null`, a geração rodando os bastidores mesmo quando a resposta falha, e a corrida
  * protegida do gerador (Titular lento ⇒ Reserva em paralelo vence; Titular rápido ⇒ Reserva nem dispara).
  */
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { describe, expect, it } from "vitest";
 import {
   buildOpsExtractorInput,
@@ -59,7 +60,7 @@ const baseInput = (over: Partial<Parameters<typeof extractOpsSignals>[0]> = {}) 
   checkInAt: "2026-11-04T18:00:00Z",
   checkOutAt: "2026-11-09T14:00:00Z",
   now: new Date("2026-11-08T23:11:00Z"),
-  traceId: "t-backstage",
+  traceId: "t-backstage", cost: TEST_COST,
   remainingMs: () => 20_000,
   signal: new AbortController().signal,
   ...over,
@@ -171,7 +172,7 @@ describe("Corrida protegida do gerador da IA", () => {
     },
   });
   const mk = (provider: ReturnType<typeof slowTitular>, remaining = 12_000) =>
-    createTurnGenerator({
+    createTurnGenerator({ cost: TEST_COST,
       modelId: GUEST_AI_DEFAULT_MODEL,
       maxOutputTokens: 1536,
       reasoningEffort: "auto",
@@ -235,7 +236,7 @@ describe("Falhas técnicas da IA (09/11/2026)", () => {
     promptVersion: "teste",
   } as unknown as ComposedPrompt;
   const mk = (provider: unknown, maxOutputTokens = 1536) =>
-    createTurnGenerator({
+    createTurnGenerator({ cost: TEST_COST,
       modelId: GUEST_AI_DEFAULT_MODEL,
       maxOutputTokens,
       reasoningEffort: "auto",
@@ -274,7 +275,7 @@ describe("IA no Gemini Flash: sem corrida paralela (10/11/2026)", () => {
     promptVersion: "teste",
   } as unknown as ComposedPrompt;
   const mkFlash = (provider: unknown) =>
-    createTurnGenerator({
+    createTurnGenerator({ cost: TEST_COST,
       modelId: GUEST_AI_RESERVE_MODEL,
       maxOutputTokens: 1536,
       reasoningEffort: "auto",

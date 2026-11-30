@@ -23,6 +23,10 @@ export interface RawUsage {
   outputTokens?: number;
   reasoningTokens?: number;
   totalTokens?: number;
+  /** Parte da entrada lida do cache, quando o provedor informa. */
+  cachedInputTokens?: number;
+  /** Custo em USD informado pelo próprio provedor na resposta, quando houver (nunca calculado aqui). */
+  providerCostUsd?: number;
 }
 
 export type ProviderOutcome =

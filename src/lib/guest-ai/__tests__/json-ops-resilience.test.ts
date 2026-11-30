@@ -7,6 +7,7 @@
  * (c) failover para o Reserva só em erro recuperável (5xx, rede, 429, 400 de formato JSON); outros 4xx fecham;
  * (d) as mensagens reais de saída da hóspede viram `checkout_done` aplicado.
  */
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -155,7 +156,7 @@ const err = (code: Parameters<typeof failure>[0], status: number): ProviderOutco
   requestId: null,
 });
 const req = (signal = new AbortController().signal) => ({
-  purpose: "guest_reply" as const,
+  purpose: "guest_reply" as const, cost: TEST_COST,
   model: "openai/gpt-6-astra",
   messages: [{ role: "user" as const, content: "Check out feito (responda em JSON)" }],
   maxOutputTokens: 500,

@@ -1,4 +1,4 @@
-// CONSULTA ÀS FONTES OFICIAIS DE PREÇO — parte PURA (sem rede nem banco). Etapa Financeira 1 (29/11/2026).
+// CONSULTA ÀS FONTES OFICIAIS DE PREÇO — parte PURA (sem rede nem banco). Etapa Financeira 1.
 //
 // Nenhum dos dois provedores publica API de preços; ambos publicam a página oficial em MARKDOWN (formato próprio
 // para leitura por máquina), que é o que se consulta aqui:
@@ -8,18 +8,22 @@
 // A leitura é ESTRITA: modelo pelo identificador exato, modalidade pelo nome exato, unidade e moeda conferidas no
 // cabeçalho, todas as categorias esperadas presentes e cada preço um decimal positivo. Qualquer desvio é falha da
 // leitura inteira daquele modelo (nada de atualização parcial, nada de valor presumido). Uma leitura que falha não
-// altera o catálogo: o último preço validado continua valendo.
+// altera o catálogo: o último preço conferido continua valendo.
+//
+// Quem executa é `scripts/ai-prices-sync.ts` (GitHub Actions, sem credencial de produção): o resultado é só uma
+// PROPOSTA revisável (entradas novas do catálogo + migration), nunca uma escrita no banco.
 
 import {
-  TOKEN_RATE_CATEGORIES,
+  RATE_CATEGORIES,
+  PRICE_ROUTE_LOVABLE_GATEWAY,
   canonicalIso,
   GOOGLE_PRICING_SOURCE_URL,
   GOOGLE_STANDARD_MODALITY,
   OPENAI_ASTRA_SOURCE_URL,
   OPENAI_TEXT_MODALITY,
+  buildPriceVersion,
   normalizeDecimal,
-  priceVersionKey,
-  resolveRate,
+  priceSlot,
   type PriceVersion,
   type RateCategory,
 } from "./catalog";
@@ -45,8 +49,6 @@ export interface PriceSource {
   allowedHosts: readonly string[];
   targets: readonly PriceTarget[];
 }
-
-export const BILLING_PROVIDER = "lovable-gateway";
 
 export const PRICE_SOURCES: readonly PriceSource[] = Object.freeze([
   {
@@ -260,7 +262,7 @@ export function observeGoogleTarget(md: string, target: PriceTarget): TargetObse
   if (rows[0]?.[0] !== "Feature" || paid < 1)
     return fail("unit_mismatch", (rows[0] ?? []).join(" / "));
   const rates: ObservedRate[] = [];
-  for (const category of TOKEN_RATE_CATEGORIES) {
+  for (const category of RATE_CATEGORIES) {
     const label = target.rows[category];
     if (!label) continue;
     const matches = rows.slice(1).filter((r) => r[0] === label);
@@ -309,7 +311,7 @@ export function observeOpenAiTarget(md: string, target: PriceTarget): TargetObse
   if (table.length < 3 || table[0]!.join("|") !== "Metric|Price|Unit")
     return fail("unit_mismatch", (table[0] ?? []).join(" / "));
   const rates: ObservedRate[] = [];
-  for (const category of TOKEN_RATE_CATEGORIES) {
+  for (const category of RATE_CATEGORIES) {
     const label = target.rows[category];
     if (!label) continue;
     const matches = table.slice(2).filter((r) => r[0] === label);
@@ -334,91 +336,101 @@ export function observeTarget(
     : observeOpenAiTarget(md, target);
 }
 
-// ───────────────────────── inventário (novos modelos e modalidades) ─────────────────────────
-
-export interface SourceInventory {
-  models: { id: string; tiers: string[] }[];
-}
-
-export function inventoryOf(adapter: SourceAdapter, md: string): SourceInventory {
-  if (adapter === "google_pricing_markdown")
-    return {
-      models: googleSections(md).map((s) => ({ id: s.id, tiers: [...googleTabs(s.body).keys()] })),
-    };
-  const pricing = sectionBody(md, "Pricing", 2) ?? "";
-  const tiers = [...pricing.matchAll(/^### (.+)$/gm)].map((m) => m[1]!.trim());
-  return {
-    models: [...md.matchAll(/^Model ID: `([^`]+)`\s*$/gm)].map((m) => ({ id: m[1]!, tiers })),
-  };
-}
-
-export interface InventoryDiff {
-  newModels: string[];
-  removedModels: string[];
-  /** "modelo:modalidade" que apareceu num modelo já conhecido. */
-  newModalities: string[];
-}
-
-/** Compara com o inventário da consulta anterior. Sem anterior, a consulta atual é só a linha de base. */
-export function diffInventory(
-  previous: SourceInventory | null,
-  current: SourceInventory,
-): InventoryDiff {
-  if (!previous) return { newModels: [], removedModels: [], newModalities: [] };
-  const before = new Map(previous.models.map((m) => [m.id, new Set(m.tiers)]));
-  const now = new Set(current.models.map((m) => m.id));
-  return {
-    newModels: current.models.filter((m) => !before.has(m.id)).map((m) => m.id),
-    removedModels: previous.models.filter((m) => !now.has(m.id)).map((m) => m.id),
-    newModalities: current.models.flatMap((m) =>
-      before.has(m.id)
-        ? m.tiers.filter((t) => !before.get(m.id)!.has(t)).map((t) => `${m.id}:${t}`)
-        : [],
-    ),
-  };
-}
-
 // ───────────────────────── comparação com o catálogo ─────────────────────────
 
-export type RateOutcome =
-  | { kind: "confirmed"; rateCategory: RateCategory; versionKey: string }
-  | {
-      kind: "proposed";
-      rateCategory: RateCategory;
-      reason: "price_changed" | "new_validity";
-      version: PriceVersion;
-      replaces: string | null;
-    }
-  | { kind: "awaiting_validation"; rateCategory: RateCategory; versionKey: string }
-  | { kind: "previously_rejected"; rateCategory: RateCategory; versionKey: string };
+export interface TargetPlanOk {
+  ok: true;
+  /** Chaves das versões do catálogo que a fonte confirmou. */
+  confirmed: string[];
+  /** Versões NOVAS a acrescentar (o catálogo existente nunca é alterado). */
+  additions: PriceVersion[];
+  /** Situações que exigem revisão humana e não geram alteração automática. */
+  divergences: string[];
+}
+export type TargetPlan = TargetPlanOk | { ok: false; reason: ObservationFailure; detail: string };
 
-export type TargetPlan =
-  { ok: true; outcomes: RateOutcome[] } | { ok: false; reason: ObservationFailure; detail: string };
+const SYNC_NOTE = {
+  changed:
+    "Preço corrente diferente do catálogo, detectado na consulta automática à fonte oficial.",
+  scheduled: "Vigência futura anunciada pela fonte oficial, detectada na consulta automática.",
+  corrected:
+    "A fonte oficial alterou o preço anunciado para esta vigência; revisão da versão anterior.",
+} as const;
 
-// Compara a leitura de um modelo com o catálogo. Preço igual ao vigente (ou ao já agendado) = confirmado. Diferença =
-// versão NOVA proposta: validada só com `autoApply`, senão pendente de validação (não entra em cálculo).
+// Compara a leitura de UM modelo com o catálogo. Tudo ou nada por modelo: qualquer ambiguidade invalida a leitura
+// inteira e nada é proposto. Preço e fim de vigência iguais aos do catálogo = confirmado. Diferença = versão nova:
+//  - preço corrente diferente ⇒ versão com vigência a partir de agora;
+//  - vigência futura anunciada e ausente do catálogo ⇒ versão com a vigência anunciada;
+//  - vigência futura já catalogada com outro preço ⇒ REVISÃO seguinte da mesma vigência, vinculada à anterior.
+// Vigência futura que está no catálogo e sumiu da fonte NÃO é desfeita sozinha: vira divergência para revisão.
 export function planTarget(
   catalog: readonly PriceVersion[],
   source: PriceSource,
   target: PriceTarget,
   observed: readonly ObservedRate[],
-  now: Date,
-  autoApply: boolean,
+  nowMs: number,
+  catalogVersion: string,
 ): TargetPlan {
-  const nowMs = now.getTime();
   const nowIso = canonicalIso(nowMs);
   const mine = catalog.filter(
-    (v) => v.modelId === target.modelId && v.modality === target.modality,
+    (v) =>
+      v.route === PRICE_ROUTE_LOVABLE_GATEWAY &&
+      v.modelId === target.modelId &&
+      v.modality === target.modality,
   );
-  const outcomes: RateOutcome[] = [];
-  for (const category of TOKEN_RATE_CATEGORIES) {
+  const latestOfSlot = (category: RateCategory, validFrom: string): PriceVersion | null =>
+    mine
+      .filter((v) => v.rateCategory === category && v.validFrom === validFrom)
+      .sort((a, b) => b.revision - a.revision)[0] ?? null;
+  const inForce = (category: RateCategory): PriceVersion | null => {
+    const started = [
+      ...new Set(
+        mine
+          .filter((v) => v.rateCategory === category && v.validFrom <= nowIso)
+          .map((v) => v.validFrom),
+      ),
+    ].sort();
+    const from = started[started.length - 1];
+    const v = from ? latestOfSlot(category, from) : null;
+    return v && (v.validTo === null || nowIso < v.validTo) ? v : null;
+  };
+  const plan: TargetPlanOk = { ok: true, confirmed: [], additions: [], divergences: [] };
+  const add = (
+    category: RateCategory,
+    r: ObservedRate,
+    validFrom: string,
+    previous: PriceVersion | null,
+    note: string,
+  ): boolean => {
+    const v = buildPriceVersion({
+      route: PRICE_ROUTE_LOVABLE_GATEWAY,
+      upstreamProvider: source.upstreamProvider,
+      modelId: target.modelId,
+      upstreamModelId: target.upstreamModelId,
+      modality: target.modality,
+      rateCategory: category,
+      price: r.price,
+      validFrom,
+      validTo: r.validTo,
+      revision: previous ? previous.revision + 1 : 1,
+      supersedes: previous ? previous.key : null,
+      sourceUrl: source.url,
+      sourceCheckedAt: nowIso,
+      catalogVersion,
+      origin: "sync",
+      note,
+    });
+    if (v) plan.additions.push(v);
+    return v !== null;
+  };
+  for (const category of RATE_CATEGORIES) {
     if (!target.rows[category]) continue;
     // frase cujo fim de vigência já passou não vale mais; "starting" já iniciado passa a ser o preço corrente
     const live = observed.filter(
-      (r) => r.rateCategory === category && !(r.validTo && Date.parse(r.validTo) <= nowMs),
+      (r) => r.rateCategory === category && !(r.validTo && r.validTo <= nowIso),
     );
-    const current = live.filter((r) => !r.validFrom || Date.parse(r.validFrom) <= nowMs);
-    const future = live.filter((r) => r.validFrom && Date.parse(r.validFrom) > nowMs);
+    const current = live.filter((r) => !r.validFrom || r.validFrom <= nowIso);
+    const future = live.filter((r) => r.validFrom && r.validFrom > nowIso);
     if (current.length !== 1)
       return {
         ok: false,
@@ -431,102 +443,121 @@ export function planTarget(
         reason: "ambiguous_price",
         detail: `${category}: vigência futura repetida`,
       };
-
-    const propose = (
-      r: ObservedRate,
-      validFrom: string,
-      reason: "price_changed" | "new_validity",
-      replaces: PriceVersion | null,
-    ): RateOutcome => {
-      const priors = mine.filter(
-        (v) =>
-          v.status !== "validated" &&
-          v.rateCategory === category &&
-          v.price === r.price &&
-          (reason === "new_validity"
-            ? v.validFrom === validFrom
-            : Date.parse(v.validFrom) > Date.parse(replaces?.validFrom ?? "1970-01-01T00:00:00Z")),
-      );
-      // recusada pesa mais que pendente: a linha pendente continua na tabela (imutável) depois de decidida
-      const prior = priors.find((v) => v.status === "rejected") ?? priors[0];
-      if (prior)
-        return {
-          kind: prior.status === "rejected" ? "previously_rejected" : "awaiting_validation",
-          rateCategory: category,
-          versionKey: prior.key,
-        };
-      const base = {
-        modelId: target.modelId,
-        modality: target.modality,
-        rateCategory: category,
-        validFrom,
-        price: r.price,
-      };
-      const version: PriceVersion = {
-        ...base,
-        key: priceVersionKey(base),
-        billingProvider: BILLING_PROVIDER,
-        upstreamProvider: source.upstreamProvider,
-        upstreamModelId: target.upstreamModelId,
-        modelVersion: null,
-        unit: "per_1m_tokens",
-        currency: "USD",
-        publishedAt: null,
-        validTo: r.validTo,
-        sourceUrl: source.url,
-        sourceCheckedAt: nowIso,
-        basis: "upstream_list_price",
-        status: autoApply ? "validated" : "pending_validation",
-        catalogVersion: `sync-${nowIso.slice(0, 10)}`,
-        origin: "sync",
-        note:
-          reason === "price_changed"
-            ? "Preço corrente diferente do catálogo, detectado na consulta automática."
-            : "Vigência futura anunciada pela fonte, detectada na consulta automática.",
-      };
-      return {
-        kind: "proposed",
-        rateCategory: category,
-        reason,
-        version,
-        replaces: replaces?.key ?? null,
-      };
-    };
-
-    const vigente = resolveRate(mine, target.modelId, category, now);
-    outcomes.push(
-      vigente && vigente.price === current[0]!.price
-        ? { kind: "confirmed", rateCategory: category, versionKey: vigente.key }
-        : propose(current[0]!, nowIso, "price_changed", vigente),
-    );
+    const now = current[0]!;
+    const vigente = inForce(category);
+    if (vigente && vigente.price === now.price && vigente.validTo === now.validTo)
+      plan.confirmed.push(vigente.key);
+    else if (!add(category, now, nowIso, null, SYNC_NOTE.changed))
+      return { ok: false, reason: "unparseable_price", detail: `${category}: ${now.price}` };
     for (const r of future) {
-      const scheduled = resolveRate(
-        mine.filter((v) => v.validFrom === r.validFrom),
-        target.modelId,
-        category,
-        new Date(r.validFrom!),
-      );
-      outcomes.push(
-        scheduled && scheduled.price === r.price
-          ? { kind: "confirmed", rateCategory: category, versionKey: scheduled.key }
-          : propose(r, r.validFrom!, "new_validity", scheduled),
-      );
+      const scheduled = latestOfSlot(category, r.validFrom!);
+      if (scheduled && scheduled.price === r.price && scheduled.validTo === r.validTo)
+        plan.confirmed.push(scheduled.key);
+      else if (
+        !add(
+          category,
+          r,
+          r.validFrom!,
+          scheduled,
+          scheduled ? SYNC_NOTE.corrected : SYNC_NOTE.scheduled,
+        )
+      )
+        return { ok: false, reason: "unparseable_price", detail: `${category}: ${r.price}` };
+    }
+    const announced = new Set(future.map((r) => r.validFrom));
+    for (const slot of new Set(
+      mine
+        .filter((v) => v.rateCategory === category && v.validFrom > nowIso)
+        .map((v) => priceSlot(v)),
+    )) {
+      const from = slot.split("|")[4]!;
+      if (!announced.has(from))
+        plan.divergences.push(
+          `${target.modelId} ${category}: vigência de ${from} está no catálogo e não aparece mais na fonte`,
+        );
     }
   }
-  return { ok: true, outcomes };
+  return plan;
 }
 
-// ───────────────────────── defasagem ─────────────────────────
+// ───────────────────────── proposta revisável (catálogo + migration) ─────────────────────────
 
-/** Duas consultas diárias seguidas sem sucesso = catálogo defasado. */
-export const PRICE_STALE_AFTER_HOURS = 48;
+const ENTRY_FIELDS = [
+  "route",
+  "upstreamProvider",
+  "modelId",
+  "upstreamModelId",
+  "modality",
+  "rateCategory",
+  "price",
+  "validFrom",
+  "validTo",
+  "revision",
+  "supersedes",
+  "sourceUrl",
+  "sourceCheckedAt",
+  "catalogVersion",
+  "origin",
+  "note",
+] as const;
 
-export function evaluateStaleness(
-  lastOkAt: string | null,
-  now: Date,
-): { stale: boolean; hoursSinceOk: number | null } {
-  const last = lastOkAt ? Date.parse(lastOkAt) : NaN;
-  if (Number.isNaN(last)) return { stale: true, hoursSinceOk: null };
-  const hours = Math.max(0, (now.getTime() - last) / 3_600_000);
-  return { stale: hours > PRICE_STALE_AFTER_HOURS, hoursSinceOk: Math.round(hours * 10) / 10 };
+/** Linha de `price-catalog.ts` para uma versão (JSON de uma linha, campos em ordem fixa). */
+export function catalogEntryLine(v: PriceVersion): string {
+  const entry: Record<string, unknown> = {};
+  for (const f of ENTRY_FIELDS) entry[f] = v[f];
+  return `  ${JSON.stringify(entry)},`;
+}
+
+const q = (s: string | null) => (s === null ? "null" : `'${s.replace(/'/g, "''")}'`);
+
+/** Tupla SQL de uma versão, na ordem de colunas de `PRICE_VERSION_SQL_COLUMNS`. */
+export function priceVersionSqlRow(v: PriceVersion): string {
+  return `  (${[
+    q(v.key),
+    q(v.route),
+    q(v.upstreamProvider),
+    q(v.modelId),
+    q(v.upstreamModelId),
+    q(v.modality),
+    q(v.rateCategory),
+    v.price,
+    q(v.validFrom),
+    q(v.validTo),
+    String(v.revision),
+    q(v.supersedes),
+    q(v.sourceUrl),
+    q(v.sourceCheckedAt),
+    q(v.catalogVersion),
+    q(v.origin),
+    q(v.note),
+  ].join(", ")})`;
+}
+
+export const PRICE_VERSION_SQL_COLUMNS =
+  "version_key, route, upstream_provider, model_id, upstream_model_id, modality, rate_category, price, valid_from, valid_to, revision, supersedes_key, source_url, source_checked_at, catalog_version, origin, note";
+
+/** Bloco de carga de uma migration: é o que o teste confere contra `price-catalog.ts`. */
+export function catalogSeedBlock(versions: readonly PriceVersion[]): string {
+  return [
+    "-- catalog:begin",
+    `insert into public.ai_price_versions (${PRICE_VERSION_SQL_COLUMNS}) values`,
+    `${versions.map(priceVersionSqlRow).join(",\n")}`,
+    "on conflict (version_key) do nothing;",
+    "-- catalog:end",
+  ].join("\n");
+}
+
+/** Migration que acrescenta versões novas ao espelho do catálogo no banco. */
+export function additionsMigrationSql(
+  versions: readonly PriceVersion[],
+  catalogVersion: string,
+): string {
+  return [
+    `-- Catálogo de preços de IA ${catalogVersion}: versões novas detectadas na consulta às fontes oficiais.`,
+    "-- Só acrescenta linhas; nenhuma versão existente é alterada (a tabela é somente de acréscimo).",
+    "begin;",
+    catalogSeedBlock(versions),
+    "commit;",
+    "",
+  ].join("\n");
 }

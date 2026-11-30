@@ -15,6 +15,9 @@ export const DECISION_REPLY_MAX_OUTPUT_TOKENS = 220;
 export const DECISION_REPLY_TIMEOUT_MS = 8_000;
 
 export interface DecisionReplyInput {
+  /** Conversa da decisão e a mensagem do hóspede que a originou (origem do custo). */
+  conversationId: string;
+  triggerMessageId: string | null;
   kind: DecisionKind;
   intent: Exclude<DecisionIntent, "assume">;
   /** Horário concedido (HH:MM), quando houver. */
@@ -134,6 +137,7 @@ export async function generateDecisionReply(
           timeoutMs: DECISION_REPLY_TIMEOUT_MS,
           forbiddenValues: forbidden,
           traceId: "guest-decision-reply",
+          cost: { origin: "guest_reply.decision_reply", conversationId: i.conversationId, ...(i.triggerMessageId ? { messageId: i.triggerMessageId } : {}) },
         });
     if (!r.ok || r.finishReason !== "stop") return fallback;
     const text = r.text.replace(/\*\*|__|`/g, "").trim();

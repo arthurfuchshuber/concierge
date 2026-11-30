@@ -407,6 +407,7 @@ describe("Decisão · clique (1 toque)", () => {
 // ─────────────── resposta única da IA ───────────────
 describe("Decisão · resposta da IA (D9)", () => {
   const input: DecisionReplyInput = {
+    conversationId: "00000000-0000-4000-8000-0000000000c1", triggerMessageId: null,
     kind: "late_checkout", intent: "approve", time: "13:00", officialCheckout: "11:00", officialCheckin: "15:00",
     guestName: "Mariana", guestMessage: "Posso sair às 13h?", propertyName: "Studio 104", forbiddenValues: ["4321", "senha-wifi-123"],
   };

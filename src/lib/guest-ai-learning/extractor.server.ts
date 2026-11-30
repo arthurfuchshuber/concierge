@@ -41,6 +41,9 @@ export interface ExtractInput {
   messages: readonly TranscriptMessage[];
   /** Correlação opaca para logs (sem dado pessoal). */
   traceId: string;
+  /** Conversa ou reserva que encerrou (origem do custo); o imóvel é sempre `propertyId`. */
+  conversationId?: string | null;
+  reservationId?: string | null;
 }
 
 export interface ExtractDeps {
@@ -95,6 +98,12 @@ export async function extractAndProposeLearnings(input: ExtractInput, deps: Extr
         reasoningEffort: "low",
         responseFormat: "json",
         traceId: `gl-${input.traceId}`.slice(0, 80),
+        cost: {
+          origin: "learning.resolved_conversation",
+          propertyId: input.propertyId,
+          ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+          ...(input.reservationId && !input.conversationId ? { reservationId: input.reservationId } : {}),
+        },
       },
       { provider: deps.provider },
     );
@@ -175,7 +184,7 @@ export async function learnFromResolvedConversation(
       .filter((r) => typeof r["content"] === "string")
       .map((r) => ({ id: String(r["id"]), speaker: speakerFromRow(r), text: String(r["content"]) }));
     return await extractAndProposeLearnings(
-      { trigger: "incident_resolved", propertyId: String(conv.property_id), messages, traceId: conversationId },
+      { trigger: "incident_resolved", propertyId: String(conv.property_id), messages, traceId: conversationId, conversationId },
       deps,
     );
   } catch {

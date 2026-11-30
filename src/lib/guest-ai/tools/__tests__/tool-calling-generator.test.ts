@@ -3,6 +3,7 @@
  * 1ª chamada pede consulta → executor (6 s, falha graciosa) → resultados como mensagens `tool` →
  * 2ª chamada só com a resposta final (ferramentas proibidas). Custo somado e conferido no teto do turno.
  */
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposedPrompt } from "@/lib/guest-ai/orchestrator/contracts";
 import {
@@ -20,7 +21,7 @@ import {
   parseChatPayload,
   parseResponsesStream,
 } from "@/lib/guest-ai/llm/providers/lovable-gateway.server";
-import { modelSpec } from "@/lib/guest-ai/llm/models";
+import { estimateCostUsd, modelSpec } from "@/lib/guest-ai/llm/models";
 import type { GuestToolContext } from "@/lib/guest-ai/tools/contracts";
 import { fakeMaps, PLACES_RESPONSE } from "./fake-maps";
 
@@ -73,7 +74,7 @@ const gen = (
   provider: LlmProvider,
   over: Partial<Parameters<typeof createTurnGenerator>[0]> = {},
 ) =>
-  createTurnGenerator({
+  createTurnGenerator({ cost: TEST_COST,
     modelId: MODEL,
     maxOutputTokens: 4_096,
     minOutputTokens: 1_536,
@@ -206,7 +207,8 @@ describe("gerador da IA com ferramentas", () => {
     const g = gen(provider, {
       loadToolContext: async () => CTX,
       toolHttp: fakeMaps({}).http,
-      maxTurnCostUsd: 0.06,
+      // UMA chamada com a saída mínima cabe com folga; duas (a 2ª com a reserva de ferramentas) não
+      maxTurnCostUsd: estimateCostUsd(modelSpec(MODEL)!, 30_000, 1_536) * 1.5,
     });
     await g.generate(big, new AbortController().signal);
     expect(seen[0]!.tools ?? []).toEqual([]);

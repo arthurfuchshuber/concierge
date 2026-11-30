@@ -5,6 +5,7 @@
  * (c) nenhuma frase robótica de recibo ("recebi sua foto");
  * (d) slot continua null e fotos nunca passam por cima da política D9.
  */
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -173,7 +174,7 @@ function capture() {
 }
 const gen = (over: Partial<Parameters<typeof createTurnGenerator>[0]>) => {
   const cap = capture();
-  const g = createTurnGenerator({
+  const g = createTurnGenerator({ cost: TEST_COST,
     modelId: MODEL,
     maxOutputTokens: 1_536,
     reasoningEffort: "auto",

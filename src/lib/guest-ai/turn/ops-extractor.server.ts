@@ -28,6 +28,7 @@ import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import { LIMITS } from "@/lib/guest-ai/llm/contracts";
 import { estimateCostUsd, modelSpec } from "@/lib/guest-ai/llm/models";
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
@@ -64,6 +65,8 @@ export interface OpsExtractorInput {
   checkOutAt: string | null;
   now: Date;
   traceId: string;
+  /** Origem do custo da leitura (o turno em curso; sem turno reivindicado, a conversa e a mensagem). */
+  cost: AiCostContext;
   remainingMs: () => number;
   signal: AbortSignal;
 }
@@ -255,6 +258,7 @@ export async function readOpsSignals(
         timeoutMs,
         signal: input.signal,
         traceId: input.traceId,
+        cost: input.cost,
       },
       { provider: deps.provider, log: deps.log },
     );

@@ -11,11 +11,23 @@ import { PG_AVAILABLE, startCluster, type PgCluster } from "./pg/pg-cluster";
 const REPO = path.resolve(__dirname, "..", "..", "..", "..");
 const STUB = path.join(__dirname, "pg", "budget-listing-stub.sql");
 const MIG = path.join(REPO, "supabase/migrations/20261117200000_guest_ai_turns.sql");
+// Etapa Financeira 1 (30/11/2026): a reivindicação passou a ler o gasto do dia pela regra única do orçamento. As MESMAS
+// regras abaixo, sem mudar uma linha, têm de valer nas duas versões da função.
+const WITH_LEDGER = [
+  STUB,
+  MIG,
+  path.join(REPO, "src/lib/ai-cost/__tests__/pg/production-like.sql"),
+  path.join(REPO, "supabase/migrations/20261129200000_ai_price_catalog.sql"),
+  path.join(REPO, "supabase/migrations/20261130100000_ai_cost_ledger.sql"),
+];
 
-describe.skipIf(!PG_AVAILABLE)("IA · teto por anúncio e conta (PostgreSQL real)", () => {
+describe.skipIf(!PG_AVAILABLE).each([
+  ["função original", [STUB, MIG]],
+  ["com o livro de custos aplicado", WITH_LEDGER],
+])("IA · teto por anúncio e conta (PostgreSQL real) · %s", (_label, migrations) => {
   let pg: PgCluster;
   beforeAll(() => {
-    pg = startCluster([STUB, MIG], { bin: process.env.GUEST_AI_PG_BIN });
+    pg = startCluster(migrations, { bin: process.env.GUEST_AI_PG_BIN });
   });
   afterAll(async () => {
     await pg?.stop();

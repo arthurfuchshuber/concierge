@@ -98,7 +98,10 @@ export async function fillFromContract(
 
   const ex = await import("@/lib/contract-extract.server");
   const page = await ex.firstPageText(url);
-  const party = await ex.parseContratante(ex.contratanteBlock(page));
+  const party = await ex.parseContratante(ex.contratanteBlock(page), {
+    origin: "document.contract_extraction",
+    tenantId: userId,
+  });
 
   const patch: Record<string, unknown> = {};
   for (const f of missing) {

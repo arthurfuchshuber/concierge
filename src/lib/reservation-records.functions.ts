@@ -943,7 +943,9 @@ export const transcribeRecordAudio = createServerFn({ method: "POST" })
     const allowed = await accessiblePropertyIds(context.supabase as never, null, context.userId);
     if (!allowed.includes(data.propertyId)) throw new Error("Sem acesso a este imóvel.");
     const { transcribeAudioBase64 } = await import("@/lib/llm/transcribe.server");
-    return { text: await transcribeAudioBase64(data.audioBase64, data.mimeType) };
+    return {
+      text: await transcribeAudioBase64(data.audioBase64, data.mimeType, { origin: "audio.transcription", propertyId: data.propertyId }),
+    };
   });
 
 /**

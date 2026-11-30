@@ -3,6 +3,7 @@
  * (a) schemas e validação; (b) sucesso com Places/rotas falsos; (c) falha/prazo sem números inventados;
  * (d) slot continua null e nada de credenciais/D9 passa pelas ferramentas.
  */
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -75,6 +76,7 @@ describe("(a) schemas das ferramentas", () => {
   it("o gateway aceita as declarações (mesmo contrato para qualquer ferramenta futura)", () => {
     const v = validateLlmRequest({
       purpose: "guest_reply",
+      cost: TEST_COST,
       model: "openai/gpt-6-astra",
       messages: [{ role: "user", content: "onde comer pizza?" }],
       maxOutputTokens: 1_000,
@@ -90,6 +92,7 @@ describe("(a) schemas das ferramentas", () => {
   it("gateway recusa ferramenta malformada, resultado órfão e escolha sem ferramentas", () => {
     const base = {
       purpose: "guest_reply" as const,
+      cost: TEST_COST,
       model: "openai/gpt-6-astra",
       maxOutputTokens: 1_000,
     };

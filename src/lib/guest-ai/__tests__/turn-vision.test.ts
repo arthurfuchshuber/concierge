@@ -7,6 +7,7 @@
  *  - gerador: fotos na última mensagem do usuário, teto de custo do turno respeitado, aviso
  *    `[imagem não carregada]` quando a foto não vai ao modelo.
  */
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { describe, expect, it } from "vitest";
 import {
   IMAGE_LIMITS,
@@ -568,6 +569,7 @@ function capturing() {
 const gen = (over: Partial<Parameters<typeof createTurnGenerator>[0]> = {}) => {
   const cap = capturing();
   const g = createTurnGenerator({
+    cost: TEST_COST,
     modelId: MODEL,
     maxOutputTokens: 1_536,
     reasoningEffort: "low",

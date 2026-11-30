@@ -59,7 +59,12 @@ export async function transcribeChatAttachment(
     if (!bytes.byteLength || bytes.byteLength > MAX_BYTES) return null;
 
     const { transcribeAudio } = await import("@/lib/llm/transcribe.server");
-    const text = (await transcribeAudio(bytes, params.mime || "audio/webm")).trim();
+    const text = (
+      await transcribeAudio(bytes, params.mime || "audio/webm", {
+        origin: "audio.transcription",
+        messageId: params.messageId,
+      })
+    ).trim();
     if (!text) return null;
 
     await admin

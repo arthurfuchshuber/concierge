@@ -33,34 +33,35 @@ const InputSchema = z.object({
     .optional(),
 });
 
-/** Sessão autenticada do painel (quem atende), quando houver. */
-async function hasStaffSession(): Promise<boolean> {
+/** Usuário da sessão autenticada do painel (quem atende), quando houver. */
+async function staffSessionUserId(): Promise<string | null> {
   try {
     const { getRequest } = await import("@tanstack/react-start/server");
     const header = getRequest()?.headers.get("authorization") ?? "";
-    if (!header.startsWith("Bearer ")) return false;
+    if (!header.startsWith("Bearer ")) return null;
     const token = header.slice(7);
-    if (!token) return false;
+    if (!token) return null;
     const { createClient } = await import("@supabase/supabase-js");
     const url = process.env["SUPABASE_URL"];
     const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-    if (!url || !key) return false;
+    if (!url || !key) return null;
     const sb = createClient(url, key, {
       auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     });
     const { data, error } = await sb.auth.getClaims(token);
-    return !error && !!data?.claims?.sub;
+    const sub = !error ? data?.claims?.sub : null;
+    return typeof sub === "string" && sub ? sub : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** O hóspede precisa ter uma conversa de verdade naquele guia publicado. */
+/** O hóspede precisa ter uma conversa de verdade naquele guia publicado. Devolve o imóvel do guia, ou `null`. */
 async function isKnownGuest(guest: {
   slug: string;
   sessionId: string;
   pass?: string | null;
-}): Promise<boolean> {
+}): Promise<string | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: prop } = await supabaseAdmin
     .from("properties")
@@ -68,11 +69,11 @@ async function isKnownGuest(guest: {
     .eq("slug", guest.slug)
     .eq("published", true)
     .maybeSingle();
-  if (!prop) return false;
+  if (!prop) return null;
   // Só hóspede identificado no guia (passe assinado pelo servidor) usa a IA paga.
   const { verifyGuestPassInfo } = await import("@/lib/guest-pass.server");
   const info = verifyGuestPassInfo(guest.pass, `guide:${(prop as { id: string }).id}`);
-  if (!info || !info.verified) return false;
+  if (!info || !info.verified) return null;
   const { data: conv } = await supabaseAdmin
     .from("property_chat_conversations")
     .select("id")
@@ -80,7 +81,7 @@ async function isKnownGuest(guest: {
     .eq("guest_session_id", guest.sessionId)
     .limit(1)
     .maybeSingle();
-  return !!conv;
+  return conv ? (prop as { id: string }).id : null;
 }
 
 /**
@@ -104,10 +105,12 @@ export const translateMessage = createServerFn({ method: "POST" })
       throw new Error("Muitas traduções em pouco tempo. Tente novamente em instantes.");
     }
 
-    const staff = await hasStaffSession();
+    const staff = await staffSessionUserId();
+    let guestPropertyId: string | null = null;
     if (!staff) {
       const guest = data.guest ?? null;
-      if (!guest || !(await isKnownGuest(guest))) {
+      guestPropertyId = guest ? await isKnownGuest(guest) : null;
+      if (!guest || !guestPropertyId) {
         throw new Error("Tradução indisponível para esta sessão.");
       }
       // Teto do dia também por origem da chamada: sem isto, alguém que copie
@@ -140,7 +143,12 @@ export const translateMessage = createServerFn({ method: "POST" })
 
     const target = data.targetLang;
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const { userCostContext } = await import("@/lib/ai-cost/tenant.server");
+    const { AI_GATEWAY_BASE_URL, meteredFetch } = await import("@/lib/ai-cost/metered-fetch.server");
+    const cost = staff
+      ? await userCostContext("translation.message", staff)
+      : ({ origin: "translation.message", propertyId: guestPropertyId } as const);
+    const { res } = await meteredFetch(`${AI_GATEWAY_BASE_URL}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey },
       body: JSON.stringify({
@@ -157,7 +165,7 @@ export const translateMessage = createServerFn({ method: "POST" })
           { role: "user", content: data.text },
         ],
       }),
-    });
+    }, { cost, model: AI_MODELS.translate, wire: "chat" });
 
     if (res.status === 429) throw new Error("Muitas traduções em pouco tempo. Tente novamente em instantes.");
     if (res.status === 402) throw new Error("Créditos de IA esgotados.");

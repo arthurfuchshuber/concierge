@@ -175,10 +175,14 @@ export async function runAssistantTurn(params: {
 
   emit({ type: "stage", label: "Lendo a documentação do sistema" });
 
+  // conta de quem pergunta (sem presunção): origem do custo do assistente e da busca na base de conhecimento
+  const { userCostContext } = await import("@/lib/ai-cost/tenant.server");
+  const assistantCost = await userCostContext("panel.assistant", userId);
   const [propertyIds, knowledge, history] = await Promise.all([
     accessiblePropertyIds(params.supabase as never, null, userId),
     retrieveSystemKnowledge({
       supabase: params.supabase as never,
+      cost: { ...assistantCost, origin: "knowledge.query_embedding" },
       query: data.message,
       limit: 6,
     }),
@@ -233,6 +237,7 @@ export async function runAssistantTurn(params: {
 
   const run = await runAgent({
     task: "internal",
+    cost: assistantCost,
     instructions: instructions({
       knowledge: renderSystemDocs(knowledge.docs),
       currentPath: data.currentPath ?? null,

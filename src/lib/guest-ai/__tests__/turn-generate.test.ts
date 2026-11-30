@@ -6,6 +6,7 @@
  * timeout, resposta inválida), controles D9 (promessa de entrada antecipada sem autorização, credenciais
  * nunca no prompt) e a pausa humana (equipe no comando NÃO impede a sugestão, só avisa).
  */
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { readdirSync, readFileSync } from "node:fs";
 import pathMod from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -727,7 +728,7 @@ describe("IA · gerador (limites próprios sobre o Gateway)", () => {
   };
   it("custo por turno acima do teto ⇒ bloqueia antes da rede", async () => {
     const p = fakeProvider(okJson(v6()));
-    const g = createTurnGenerator({
+    const g = createTurnGenerator({ cost: TEST_COST,
       modelId: GUEST_AI_DEFAULT_MODEL,
       maxOutputTokens: 1536,
       reasoningEffort: "low",
@@ -746,7 +747,7 @@ describe("IA · gerador (limites próprios sobre o Gateway)", () => {
   it("uma chamada por geração; prazo esgotado e modelo fora do registro bloqueiam antes da rede", async () => {
     const p = fakeProvider(okJson(v6()));
     const mk = (over: Record<string, unknown> = {}) =>
-      createTurnGenerator({
+      createTurnGenerator({ cost: TEST_COST,
         modelId: GUEST_AI_DEFAULT_MODEL,
         maxOutputTokens: 512,
         reasoningEffort: "low",

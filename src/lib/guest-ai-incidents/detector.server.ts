@@ -96,6 +96,7 @@ export async function runIncidentDetector(
           responseFormat: "json",
           timeoutMs: 12_000,
           traceId: "guest-incident-detector",
+          cost: { origin: "incident.detection", conversationId: input.conversationId },
         });
     if (!r.ok || r.finishReason !== "stop") return { status: "error" };
 

@@ -190,6 +190,7 @@ export async function learnFromTeamMessage(
         reasoningEffort: "low",
         responseFormat: "json",
         traceId: `gt-${input.conversationId}`.slice(0, 80),
+        cost: { origin: "learning.team_message", conversationId: input.conversationId, messageId: String(mine["id"]) },
       },
       { provider: deps.provider },
     );

@@ -393,3 +393,10 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 - DIÁRIA REAL: `fetchAirbnbNightlyPrices` (API do anfitrião, somente GET, token via `getChannelCached`, nunca gravado) ⇒ `diaria_media_real`; falha/formato desconhecido ⇒ sem preço (nada estimado; nunca a diária base do anúncio). Lida em paralelo com o portfólio.
 - NUNCA NEGAR SEM FONTE: `portfolio_consultado` (sim/nao) no fato; `text_denies_portfolio` dá nova tentativa quando a resposta nega outra acomodação sem consulta ou havendo alternativa.
 - Persona `natural_references`: depois de dito, período/imóvel/horário em forma curta; não dizer em que app ou tela o hóspede está; insistência sem novidade ⇒ uma frase.
+
+## Custo de cada chamada (Etapa Financeira 1, 30/11/2026)
+- `LlmRequest.cost` é obrigatório: origem funcional da lista fechada (`src/lib/ai-cost/origins.ts`) + os identificadores que o chamador tem (o gerador da IA passa o turno; o leitor de sinais, o turno ou a conversa e a mensagem). Sem ele, `invalid_request` antes da rede.
+- O gateway abre cada tentativa no livro de custos antes da rede e a liquida depois (porta `GatewayDeps.costLedger`; com transporte injetado, livro em memória). Falhas novas, todas fechadas e sem consumo: `price_unavailable`, `cost_ledger_unavailable`, `budget_daily_exceeded`. O gateway continua sem importar banco: quem grava é `src/lib/ai-cost/ledger.server.ts`.
+- `telemetry.costUsd` é o custo técnico de TODAS as tentativas da chamada pelo preço do catálogo (recusa sem consumo = 0; resultado incerto = pior caso reservado). O preço saiu de `llm/models.ts`; `estimateCostUsd` lê o catálogo e devolve infinito quando não há preço em vigor.
+- Teto do turno (US$ 1) cumulativo: cada rodada nova recebe `spentBeforeUsd` com o custo das anteriores, e `guest_ai_turns.gateway_cost_usd` guarda a soma das rodadas (tokens, latência e modelo seguem os da última).
+- Regras completas em `AGENTS.md` da raiz (seção "Custo da IA").

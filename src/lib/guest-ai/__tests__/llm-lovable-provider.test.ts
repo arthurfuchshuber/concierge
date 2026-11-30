@@ -1,6 +1,7 @@
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { describe, expect, it, vi } from "vitest";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
-import { modelSpec } from "@/lib/guest-ai/llm/models";
+import { estimateCostUsd, modelSpec } from "@/lib/guest-ai/llm/models";
 import {
   LOVABLE_GATEWAY_BASE_URL,
   MAX_BODY_BYTES,
@@ -225,7 +226,7 @@ describe("F2-A · ponta a ponta (gateway + transporte Lovable simulado)", () => 
       return respond(JSON.stringify(CHAT_OK), { headers: { "x-request-id": "gw-9" } });
     });
     const r = await generateGuestLlm(
-      { purpose: "guest_reply", model: "google/gemini-3.8-flash", messages: preq().messages, maxOutputTokens: 300, reasoningEffort: "low" },
+      { purpose: "guest_reply", cost: TEST_COST, model: "google/gemini-3.8-flash", messages: preq().messages, maxOutputTokens: 300, reasoningEffort: "low" },
       { provider: provider(f.fn), now: () => t, log: (e) => logs.push(e) },
     );
     expect(r).toEqual({
@@ -239,7 +240,7 @@ describe("F2-A · ponta a ponta (gateway + transporte Lovable simulado)", () => 
         latencyMs: 1234,
         attempts: 1,
         usage: { inputTokens: 210, outputTokens: 40, reasoningTokens: 12, totalTokens: 250, source: "provider" },
-        costUsd: 0.000163, // 210 × 0,30/1M + 40 × 2,50/1M
+        costUsd: estimateCostUsd(modelSpec("google/gemini-3.8-flash")!, 210, 40), // preço do catálogo em vigor
         providerRequestId: "gw-9",
         traceId: null,
       },
@@ -251,7 +252,7 @@ describe("F2-A · ponta a ponta (gateway + transporte Lovable simulado)", () => 
     let n = 0;
     const f = fakeFetch(() => (++n === 1 ? respond("x", { status: 503 }) : respond(JSON.stringify(CHAT_OK))));
     const r = await generateGuestLlm(
-      { purpose: "test", model: "google/gemini-3.8-flash", messages: preq().messages, maxOutputTokens: 300 },
+      { purpose: "test", cost: TEST_COST, model: "google/gemini-3.8-flash", messages: preq().messages, maxOutputTokens: 300 },
       { provider: provider(f.fn), log: () => undefined, schedule: (fn, ms) => {
         if (ms < 1_000) { queueMicrotask(fn); return () => undefined; } // backoff instantâneo
         const t = setTimeout(fn, ms);
@@ -267,7 +268,7 @@ describe("F2-A · ponta a ponta (gateway + transporte Lovable simulado)", () => 
     try {
       const f: FetchLike = (_u, init) =>
         new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }));
-      const p = generateGuestLlm({ purpose: "test", model: "google/gemini-3.8-flash", messages: preq().messages, maxOutputTokens: 300, timeoutMs: 2_000 }, { provider: provider(f), log: () => undefined });
+      const p = generateGuestLlm({ purpose: "test", cost: TEST_COST, model: "google/gemini-3.8-flash", messages: preq().messages, maxOutputTokens: 300, timeoutMs: 2_000 }, { provider: provider(f), log: () => undefined });
       await vi.advanceTimersByTimeAsync(2_000);
       const r = await p;
       expect(r.ok).toBe(false);

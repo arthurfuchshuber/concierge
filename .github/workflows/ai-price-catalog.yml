@@ -1,0 +1,93 @@
+# Consulta diária aos preços oficiais dos modelos de IA (Etapa Financeira 1).
+# - Não usa nenhum segredo do projeto e não tem acesso ao banco: só lê páginas públicas oficiais e o próprio repositório.
+# - Havendo preço novo, abre (ou atualiza) UM pull request com as versões novas do catálogo e a migration que só
+#   acrescenta. Nada entra em uso sem a revisão do pull request; a migration é aplicada pelo titular no Lovable.
+# - Fonte ilegível, divergência ou preço prestes a vencer sem sucessor deixam a execução vermelha (o GitHub avisa).
+# Executores hospedados padrão em repositório público: sem custo.
+name: Catálogo de preços de IA
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # todo dia, 09:17 UTC (fora da hora cheia, quando a fila do GitHub é menor)
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/lib/ai-pricing/**"
+      - "scripts/ai-prices-sync.ts"
+      - ".github/workflows/ai-price-catalog.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-price-catalog-${{ github.event_name }}
+  cancel-in-progress: false
+
+env:
+  TSX_VERSION: "4.23.15"
+
+jobs:
+  # Em pull request: só confere a leitura das fontes contra o catálogo do ramo (nenhuma escrita, permissão de leitura).
+  conferir:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Conferir preços oficiais (sem escrever)
+        run: npx --yes "tsx@${TSX_VERSION}" scripts/ai-prices-sync.ts
+
+  # Agendado ou manual: confere e, havendo diferença, propõe por pull request.
+  atualizar:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      BRANCH: automacao/catalogo-precos-ia
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Conferir preços oficiais e escrever a proposta
+        id: consulta
+        continue-on-error: true
+        run: npx --yes "tsx@${TSX_VERSION}" scripts/ai-prices-sync.ts --write
+      - name: Abrir ou atualizar o pull request da proposta
+        if: steps.consulta.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add src/lib/ai-pricing/price-catalog.ts supabase/migrations
+          git commit -m "chore(ia-precos): catálogo ${{ steps.consulta.outputs.version }} (preços oficiais novos)"
+          git push --force origin "$BRANCH"
+          {
+            cat .ai-prices-summary.md
+            echo
+            echo "Proposta gerada pela consulta automática às fontes oficiais. **Revise os valores na fonte antes de aceitar.**"
+            echo "Depois do merge, aplique no Lovable a migration nova desta proposta e publique."
+          } > /tmp/corpo.md
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --body-file /tmp/corpo.md
+          elif ! gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BRANCH" \
+                 --title "Catálogo de preços de IA ${{ steps.consulta.outputs.version }}" --body-file /tmp/corpo.md; then
+            # o repositório pode não permitir que o Actions abra pull request: a proposta fica no ramo e vira um aviso
+            gh issue create --title "Catálogo de preços de IA ${{ steps.consulta.outputs.version }}: proposta no ramo $BRANCH" --body-file /tmp/corpo.md
+          fi
+      - name: Sinalizar o que exige atenção
+        if: steps.consulta.outcome == 'failure'
+        run: |
+          echo "::error::A consulta aos preços oficiais exige atenção (veja o resumo da execução)."
+          exit 1

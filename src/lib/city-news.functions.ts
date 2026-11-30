@@ -1,3 +1,4 @@
+import { AI_GATEWAY_BASE_URL, meteredFetch } from "@/lib/ai-cost/metered-fetch.server";
 import { placePhotoUrl } from "@/lib/place-photo-sign";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -185,19 +186,24 @@ REGRA DE CALENDÁRIO (obrigatória):
 Resultados brutos (filtre agressivamente):
 ${feed}`;
 
-  const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
-    body: JSON.stringify({
-      model: AI_MODELS.cityPulse,
-      messages: [
-        { role: "system", content: sys },
-        { role: "user", content: user },
-      ],
-      response_format: { type: "json_object" },
-    }),
-    signal: AbortSignal.timeout(45000),
-  });
+  const { res: r } = await meteredFetch(
+    `${AI_GATEWAY_BASE_URL}/chat/completions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
+      body: JSON.stringify({
+        model: AI_MODELS.cityPulse,
+        messages: [
+          { role: "system", content: sys },
+          { role: "user", content: user },
+        ],
+        response_format: { type: "json_object" },
+      }),
+      signal: AbortSignal.timeout(45000),
+    },
+    // notícias por CIDADE: conteúdo compartilhado por todos os guias da cidade
+    { cost: { origin: "guide.city_news_curation", unattributedReason: "platform_shared_city_content" }, model: AI_MODELS.cityPulse, wire: "chat" },
+  );
   if (!r.ok) {
     console.error(`[city-news] AI Gateway respondeu ${r.status} (modelo ${AI_MODELS.cityPulse}): ${(await r.text().catch(() => "")).slice(0, 400)}`);
     return [];
@@ -287,7 +293,7 @@ async function verifyEventDates(items: NewsItem[], today: string): Promise<NewsI
       const page = await firecrawlScrape(it.sourceUrl);
       if (!page) return;
       try {
-        const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        const { res: r } = await meteredFetch(`${AI_GATEWAY_BASE_URL}/chat/completions`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
           body: JSON.stringify({
@@ -308,7 +314,7 @@ async function verifyEventDates(items: NewsItem[], today: string): Promise<NewsI
             response_format: { type: "json_object" },
           }),
           signal: AbortSignal.timeout(12000),
-        });
+        }, { cost: { origin: "guide.city_event_dates", unattributedReason: "platform_shared_city_content" }, model: AI_MODELS.cityPulse, wire: "chat" });
         if (!r.ok) return;
         const j = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
         const parsed = JSON.parse(j.choices?.[0]?.message?.content ?? "{}") as {

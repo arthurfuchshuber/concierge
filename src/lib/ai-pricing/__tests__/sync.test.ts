@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { BOOTSTRAP_PRICE_VERSIONS, type PriceVersion } from "../catalog";
+import {
+  PRICE_CATALOG,
+  buildPriceVersion,
+  catalogProblems,
+  resolveModelRates,
+  type PriceVersion,
+} from "../catalog";
 import {
   PRICE_SOURCES,
-  diffInventory,
-  evaluateStaleness,
-  inventoryOf,
+  additionsMigrationSql,
+  catalogEntryLine,
   observeGoogleTarget,
   observeOpenAiTarget,
   planTarget,
   type ObservedRate,
-  type PriceTarget,
+  type TargetPlanOk,
 } from "../sync";
 import { FLASH_DATED, googleMarkdown, openAiMarkdown } from "./fixtures";
 
@@ -18,7 +23,8 @@ const OPENAI = PRICE_SOURCES[1]!;
 const FLASH = GOOGLE.targets[0]!;
 const EMBED = GOOGLE.targets[1]!;
 const ASTRA = OPENAI.targets[0]!;
-const NOW = new Date("2026-11-30T10:00:00Z");
+const NOW = Date.parse("2026-11-30T10:00:00Z");
+const NEXT = "2026-11-30.2";
 const rates = (o: ReturnType<typeof observeGoogleTarget>): ObservedRate[] => {
   if (!o.ok) throw new Error(`leitura falhou: ${o.reason} ${o.detail}`);
   return o.rates;
@@ -42,9 +48,7 @@ describe("fontes oficiais cadastradas", () => {
     ).sort();
     const catalog = [
       ...new Set(
-        BOOTSTRAP_PRICE_VERSIONS.map(
-          (v) => `${v.modelId}|${v.modality}|${v.rateCategory}|${v.sourceUrl}`,
-        ),
+        PRICE_CATALOG.map((v) => `${v.modelId}|${v.modality}|${v.rateCategory}|${v.sourceUrl}`),
       ),
     ].sort();
     expect(tracked).toEqual(catalog);
@@ -209,245 +213,216 @@ describe("leitura da página da OpenAI", () => {
 
 describe("comparação com o catálogo", () => {
   const plan = (
-    catalog: readonly PriceVersion[],
     md: string,
-    target: PriceTarget = FLASH,
+    catalog: readonly PriceVersion[] = PRICE_CATALOG,
     now = NOW,
-    auto = false,
-  ) => {
-    const source = target === ASTRA ? OPENAI : GOOGLE;
-    const seen =
-      target === ASTRA ? observeOpenAiTarget(md, target) : observeGoogleTarget(md, target);
-    const p = planTarget(catalog, source, target, rates(seen), now, auto);
-    if (!p.ok) throw new Error(`plano falhou: ${p.reason} ${p.detail}`);
-    return p.outcomes;
+  ): TargetPlanOk => {
+    const o = observeGoogleTarget(md, FLASH);
+    if (!o.ok) throw new Error(o.reason);
+    const p = planTarget(catalog, GOOGLE, FLASH, o.rates, now, NEXT);
+    if (!p.ok) throw new Error(`${p.reason}: ${p.detail}`);
+    return p;
   };
+  const flat = (p: { input: string; output: string; cache: string }) => googleMarkdown(p);
 
-  it("fonte igual ao catálogo: tudo confirmado, vigente e agendado, e nenhuma versão proposta", () => {
-    expect(
-      plan(BOOTSTRAP_PRICE_VERSIONS, googleMarkdown()).map((o) => `${o.kind}:${o.rateCategory}`),
-    ).toEqual([
-      "confirmed:input",
-      "confirmed:input",
-      "confirmed:output",
-      "confirmed:output",
-      "confirmed:cache_read",
-      "confirmed:cache_read",
-    ]);
-    expect(plan(BOOTSTRAP_PRICE_VERSIONS, googleMarkdown(), EMBED).map((o) => o.kind)).toEqual([
-      "confirmed",
-    ]);
-    expect(plan(BOOTSTRAP_PRICE_VERSIONS, openAiMarkdown(), ASTRA).map((o) => o.kind)).toEqual([
-      "confirmed",
-      "confirmed",
-      "confirmed",
-      "confirmed",
-    ]);
+  it("fonte igual ao catálogo: tudo confirmado (vigente e agendado) e nada a acrescentar", () => {
+    const p = plan(googleMarkdown());
+    expect(p.additions).toEqual([]);
+    expect(p.divergences).toEqual([]);
+    expect(p.confirmed).toHaveLength(6);
+    const astra = observeOpenAiTarget(openAiMarkdown(), ASTRA);
+    const embed = observeGoogleTarget(googleMarkdown(), EMBED);
+    for (const [src, target, o] of [
+      [OPENAI, ASTRA, astra],
+      [GOOGLE, EMBED, embed],
+    ] as const) {
+      if (!o.ok) throw new Error(o.reason);
+      expect(planTarget(PRICE_CATALOG, src, target, o.rates, NOW, NEXT)).toMatchObject({
+        ok: true,
+        additions: [],
+        divergences: [],
+      });
+    }
   });
 
-  it("depois da virada, a página sem datas confirma a versão de 2027", () => {
-    const md = googleMarkdown({ input: "$1.50", output: "$7.50", cache: "$0.15" });
-    const out = plan(BOOTSTRAP_PRICE_VERSIONS, md, FLASH, new Date("2027-01-02T08:00:00Z"));
-    expect(out.map((o) => o.kind)).toEqual(["confirmed", "confirmed", "confirmed"]);
-    expect(out[0]).toMatchObject({
-      versionKey:
-        "google/gemini-3.8-flash|gemini-developer-api:paid:standard|input|2027-01-01T00:00:00Z|1.5",
-    });
-    // e a página ainda com as duas frases, já em 2027, também
-    expect(
-      plan(BOOTSTRAP_PRICE_VERSIONS, googleMarkdown(), FLASH, new Date("2027-01-02T08:00:00Z")).map(
-        (o) => o.kind,
-      ),
-    ).toEqual(["confirmed", "confirmed", "confirmed"]);
-  });
-
-  it("preço corrente diferente: versão NOVA, pendente por padrão, sem tocar a anterior", () => {
-    const out = plan(BOOTSTRAP_PRICE_VERSIONS, openAiMarkdown({ output: "$55" }), ASTRA);
-    expect(out.map((o) => o.kind)).toEqual(["confirmed", "proposed", "confirmed", "confirmed"]);
-    const proposed = out[1]!;
-    if (proposed.kind !== "proposed") throw new Error("esperava proposta");
-    expect(proposed).toMatchObject({
-      reason: "price_changed",
-      replaces: "openai/gpt-6-astra|openai-api:standard:text-tokens|output|2026-11-29T00:00:00Z|50",
-    });
-    expect(proposed.version).toMatchObject({
-      key: "openai/gpt-6-astra|openai-api:standard:text-tokens|output|2026-11-30T10:00:00Z|55",
-      modelId: "openai/gpt-6-astra",
-      upstreamModelId: "gpt-6-astra",
-      upstreamProvider: "openai",
-      billingProvider: "lovable-gateway",
-      modality: "openai-api:standard:text-tokens",
-      rateCategory: "output",
-      price: "55",
-      validFrom: "2026-11-30T10:00:00Z",
-      validTo: null,
-      status: "pending_validation",
-      origin: "sync",
-      basis: "upstream_list_price",
-      sourceUrl: "https://developers.openai.com/api/docs/models/gpt-6-astra.md",
-      sourceCheckedAt: "2026-11-30T10:00:00Z",
-      catalogVersion: "sync-2026-11-30",
-    });
-  });
-
-  it("com aplicação automática ligada a versão nova já nasce validada", () => {
-    const out = plan(BOOTSTRAP_PRICE_VERSIONS, openAiMarkdown({ input: "$11" }), ASTRA, NOW, true);
-    expect(out[0]).toMatchObject({
-      kind: "proposed",
-      version: { status: "validated", price: "11" },
-    });
-  });
-
-  it("vigência futura nova ou revista: versão com a data informada pela fonte", () => {
-    const md = googleMarkdown({
-      ...FLASH_DATED,
-      output: "$3.75 through December 31, 2026.   \n  $8.00 starting January 1, 2027.",
-    });
-    const out = plan(BOOTSTRAP_PRICE_VERSIONS, md);
-    expect(out.map((o) => o.kind)).toEqual([
-      "confirmed",
-      "confirmed",
-      "confirmed",
-      "proposed",
-      "confirmed",
-      "confirmed",
-    ]);
-    expect(out[3]).toMatchObject({
-      reason: "new_validity",
-      replaces:
-        "google/gemini-3.8-flash|gemini-developer-api:paid:standard|output|2027-01-01T00:00:00Z|7.5",
-      version: { price: "8", validFrom: "2027-01-01T00:00:00Z", status: "pending_validation" },
-    });
-    const md2 = googleMarkdown({
-      ...FLASH_DATED,
-      input: "$0.75 through June 30, 2027.   \n  $2.00 starting July 1, 2027.",
-    });
-    const out2 = plan(BOOTSTRAP_PRICE_VERSIONS, md2);
-    expect(out2[1]).toMatchObject({
-      kind: "proposed",
-      reason: "new_validity",
-      replaces: null,
-      version: { price: "2", validFrom: "2027-07-01T00:00:00Z" },
-    });
-  });
-
-  it("não repete proposta já registrada: pendente aguarda, recusada não volta", () => {
-    const first = plan(BOOTSTRAP_PRICE_VERSIONS, openAiMarkdown({ output: "$55" }), ASTRA)[1]!;
-    if (first.kind !== "proposed") throw new Error("esperava proposta");
-    const nextDay = new Date("2026-12-01T10:00:00Z");
-    const withPending = [...BOOTSTRAP_PRICE_VERSIONS, first.version];
-    expect(plan(withPending, openAiMarkdown({ output: "$55" }), ASTRA, nextDay)[1]).toEqual({
-      kind: "awaiting_validation",
-      rateCategory: "output",
-      versionKey: first.version.key,
-    });
-    const rejected: PriceVersion = { ...first.version, status: "rejected", origin: "manual" };
-    expect(
-      plan([...withPending, rejected], openAiMarkdown({ output: "$55" }), ASTRA, nextDay)[1],
-    ).toMatchObject({ kind: "previously_rejected" });
-    expect(
-      plan([rejected, ...withPending], openAiMarkdown({ output: "$55" }), ASTRA, nextDay)[1],
-    ).toMatchObject({ kind: "previously_rejected" });
-    // validada pelo titular: passa a ser a vigente e a fonte a confirma
-    const validated: PriceVersion = { ...first.version, status: "validated", origin: "manual" };
-    expect(
-      plan([...withPending, validated], openAiMarkdown({ output: "$55" }), ASTRA, nextDay)[1],
-    ).toMatchObject({ kind: "confirmed", versionKey: first.version.key });
-    // outro preço é outra proposta
-    expect(plan(withPending, openAiMarkdown({ output: "$60" }), ASTRA, nextDay)[1]).toMatchObject({
-      kind: "proposed",
-      version: { price: "60" },
-    });
-  });
-
-  it("leitura ambígua não vira versão", () => {
-    const two: ObservedRate[] = [
-      { rateCategory: "input", price: "0.75", validFrom: null, validTo: null },
-      { rateCategory: "input", price: "0.8", validFrom: null, validTo: null },
-    ];
-    expect(planTarget(BOOTSTRAP_PRICE_VERSIONS, GOOGLE, EMBED, two, NOW, true)).toMatchObject({
-      ok: false,
-      reason: "ambiguous_price",
-    });
-    const none: ObservedRate[] = [
-      { rateCategory: "input", price: "0.9", validFrom: "2027-03-01T00:00:00Z", validTo: null },
-    ];
-    expect(planTarget(BOOTSTRAP_PRICE_VERSIONS, GOOGLE, EMBED, none, NOW, true)).toMatchObject({
-      ok: false,
-      reason: "ambiguous_price",
-    });
-    const dup: ObservedRate[] = [
-      { rateCategory: "input", price: "0.2", validFrom: null, validTo: null },
-      { rateCategory: "input", price: "0.3", validFrom: "2027-03-01T00:00:00Z", validTo: null },
-      { rateCategory: "input", price: "0.4", validFrom: "2027-03-01T00:00:00Z", validTo: null },
-    ];
-    expect(planTarget(BOOTSTRAP_PRICE_VERSIONS, GOOGLE, EMBED, dup, NOW, true)).toMatchObject({
-      ok: false,
-      reason: "ambiguous_price",
-    });
-  });
-
-  it("modalidades não se misturam: versão de outra modalidade do mesmo modelo não confirma nada", () => {
-    const other = BOOTSTRAP_PRICE_VERSIONS.map((v) =>
-      v.modelId === "google/gemini-embedding-2"
-        ? { ...v, modality: "gemini-developer-api:paid:batch" }
-        : v,
+  it("depois da virada, a página sem datas confirma as versões de 2027", () => {
+    const p = plan(
+      flat({ input: "$1.50", output: "$7.50", cache: "$0.15" }),
+      PRICE_CATALOG,
+      Date.parse("2027-01-05T00:00:00Z"),
     );
-    expect(plan(other, googleMarkdown(), EMBED)[0]).toMatchObject({
-      kind: "proposed",
-      replaces: null,
-      version: { modality: "gemini-developer-api:paid:standard", price: "0.2" },
+    expect(p.additions).toEqual([]);
+    expect(p.confirmed.every((k) => k.includes("|2027-01-01T00:00:00Z|r1"))).toBe(true);
+  });
+
+  it("preço corrente diferente: versão NOVA a partir de agora, com fonte e data; nada existente é tocado", () => {
+    const before = JSON.stringify(PRICE_CATALOG);
+    const p = plan(
+      flat({
+        ...FLASH_DATED,
+        input: "$0.80 through December 31, 2026.   \n  $1.50 starting January 1, 2027.",
+      }),
+    );
+    expect(JSON.stringify(PRICE_CATALOG)).toBe(before);
+    expect(p.additions).toHaveLength(1);
+    expect(p.additions[0]).toMatchObject({
+      route: "lovable-gateway",
+      modelId: "google/gemini-3.8-flash",
+      rateCategory: "input",
+      price: "0.8",
+      validFrom: "2026-11-30T10:00:00Z",
+      validTo: "2027-01-01T00:00:00Z",
+      revision: 1,
+      supersedes: null,
+      origin: "sync",
+      sourceUrl: GOOGLE.url,
+      sourceCheckedAt: "2026-11-30T10:00:00Z",
+      catalogVersion: NEXT,
     });
+    // o catálogo acrescido continua íntegro e passa a resolver o preço novo, sem perder o histórico
+    const next = [...PRICE_CATALOG, ...p.additions];
+    expect(catalogProblems(next)).toEqual([]);
+    const price = (at: string) => {
+      const r = resolveModelRates(next, {
+        route: "lovable-gateway",
+        modelId: "google/gemini-3.8-flash",
+        at: Date.parse(at),
+      });
+      return r.ok ? r.rates.input!.price : null;
+    };
+    expect([
+      price("2026-11-30T09:59:59Z"),
+      price("2026-11-30T10:00:00Z"),
+      price("2027-01-01T00:00:00Z"),
+    ]).toEqual(["0.75", "0.8", "1.5"]);
+    // rodar de novo com o catálogo já acrescido não propõe nada (sem duplicata)
+    expect(
+      plan(
+        flat({
+          ...FLASH_DATED,
+          input: "$0.80 through December 31, 2026.   \n  $1.50 starting January 1, 2027.",
+        }),
+        next,
+        NOW + 86_400_000,
+      ).additions,
+    ).toEqual([]);
+  });
+
+  it("vigência futura nova entra com a data da fonte; vigência futura já catalogada com outro preço vira REVISÃO vinculada", () => {
+    const novo = plan(
+      flat({
+        ...FLASH_DATED,
+        output: "$3.75 through December 31, 2026.   \n  $7.50 starting January 1, 2027.",
+      }),
+      PRICE_CATALOG.filter((v) => !(v.rateCategory === "output" && v.validFrom.startsWith("2027"))),
+    );
+    expect(novo.additions).toHaveLength(1);
+    expect(novo.additions[0]).toMatchObject({
+      rateCategory: "output",
+      price: "7.5",
+      validFrom: "2027-01-01T00:00:00Z",
+      revision: 1,
+      supersedes: null,
+    });
+
+    const revisto = plan(
+      flat({
+        ...FLASH_DATED,
+        output: "$3.75 through December 31, 2026.   \n  $8.00 starting January 1, 2027.",
+      }),
+    );
+    expect(revisto.additions).toHaveLength(1);
+    const r2 = revisto.additions[0]!;
+    expect(r2).toMatchObject({
+      rateCategory: "output",
+      price: "8",
+      validFrom: "2027-01-01T00:00:00Z",
+      revision: 2,
+    });
+    expect(r2.supersedes).toBe(
+      "lovable-gateway|google/gemini-3.8-flash|gemini-developer-api:paid:standard|output|2027-01-01T00:00:00Z|r1",
+    );
+    const next = [...PRICE_CATALOG, r2];
+    expect(catalogProblems(next)).toEqual([]);
+    const r = resolveModelRates(next, {
+      route: "lovable-gateway",
+      modelId: "google/gemini-3.8-flash",
+      at: Date.parse("2027-03-01T00:00:00Z"),
+    });
+    expect(r.ok && r.rates.output!.price).toBe("8");
+  });
+
+  it("vigência futura que está no catálogo e sumiu da fonte não é desfeita sozinha: vira divergência para revisão", () => {
+    const p = plan(flat({ input: "$0.75", output: "$3.75", cache: "$0.075" }));
+    expect(p.divergences).toHaveLength(3);
+    expect(p.divergences[0]).toContain("2027-01-01T00:00:00Z");
+    // o preço corrente perdeu o fim de vigência anunciado: é versão nova (mesmo preço, sem data de fim)
+    expect(p.additions.map((v) => [v.rateCategory, v.price, v.validTo])).toEqual([
+      ["input", "0.75", null],
+      ["output", "3.75", null],
+      ["cache_read", "0.075", null],
+    ]);
+  });
+
+  it("leitura ambígua não vira versão (tudo ou nada por modelo)", () => {
+    const twice = observeGoogleTarget(googleMarkdown(), FLASH);
+    if (!twice.ok) throw new Error(twice.reason);
+    const dup: ObservedRate[] = [
+      ...twice.rates,
+      { rateCategory: "input", price: "0.9", validFrom: null, validTo: null },
+    ];
+    expect(planTarget(PRICE_CATALOG, GOOGLE, FLASH, dup, NOW, NEXT)).toMatchObject({
+      ok: false,
+      reason: "ambiguous_price",
+    });
+    const none = twice.rates.filter((r) => r.rateCategory !== "output");
+    expect(planTarget(PRICE_CATALOG, GOOGLE, FLASH, none, NOW, NEXT)).toMatchObject({
+      ok: false,
+      reason: "ambiguous_price",
+    });
+    const sameFuture: ObservedRate[] = [
+      ...twice.rates,
+      { rateCategory: "output", price: "9", validFrom: "2027-01-01T00:00:00Z", validTo: null },
+    ];
+    expect(planTarget(PRICE_CATALOG, GOOGLE, FLASH, sameFuture, NOW, NEXT)).toMatchObject({
+      ok: false,
+      reason: "ambiguous_price",
+    });
+  });
+
+  it("modalidades e rotas não se misturam: versão de outra modalidade ou rota não confirma nada", () => {
+    const other = PRICE_CATALOG.filter((v) => v.modelId === "google/gemini-3.8-flash").map((v) =>
+      buildPriceVersion({ ...v, modality: "gemini-developer-api:paid:flex" })!,
+    );
+    expect(plan(googleMarkdown(), other).additions).toHaveLength(6);
+    const otherRoute = PRICE_CATALOG.filter((v) => v.modelId === "google/gemini-3.8-flash").map(
+      (v) => buildPriceVersion({ ...v, route: "google-direct" })!,
+    );
+    expect(plan(googleMarkdown(), otherRoute).additions).toHaveLength(6);
   });
 });
 
-describe("inventário e defasagem", () => {
-  it("detecta modelo e modalidade novos em relação à consulta anterior", () => {
-    const before = inventoryOf(
-      "google_pricing_markdown",
-      googleMarkdown(FLASH_DATED, { flashTabs: ["Standard"] }),
+describe("proposta revisável", () => {
+  it("gera a linha do catálogo e a migration das versões novas, que só acrescentam", () => {
+    const o = observeGoogleTarget(
+      googleMarkdown({
+        ...FLASH_DATED,
+        input: "$0.80 through December 31, 2026.   \n  $1.50 starting January 1, 2027.",
+      }),
+      FLASH,
     );
-    expect(before.models).toEqual([
-      { id: "example-model-a", tiers: ["Standard"] },
-      { id: "gemini-3.8-flash", tiers: ["Standard"] },
-      { id: "gemini-3.8-flash-tts", tiers: ["Standard"] },
-      { id: "gemini-embedding-2", tiers: ["Standard", "Batch"] },
-    ]);
-    const after = inventoryOf(
-      "google_pricing_markdown",
-      `${googleMarkdown()}\n## Gemini 5 Novo  {% id="gemini-5-novo" %}\n\n{% tabs %}\n  {% tab title="Standard" %}\n  {% /tab %}\n{% /tabs %}\n`,
+    if (!o.ok) throw new Error(o.reason);
+    const p = planTarget(PRICE_CATALOG, GOOGLE, FLASH, o.rates, NOW, NEXT);
+    if (!p.ok) throw new Error(p.reason);
+    const line = catalogEntryLine(p.additions[0]!);
+    expect(buildPriceVersion(JSON.parse(line.trim().replace(/,$/, "")))).toEqual(p.additions[0]);
+    const sql = additionsMigrationSql(p.additions, NEXT);
+    expect(sql).toContain("begin;");
+    expect(sql).toContain("commit;");
+    expect(sql).toContain("on conflict (version_key) do nothing;");
+    expect(sql).toContain(
+      "'lovable-gateway|google/gemini-3.8-flash|gemini-developer-api:paid:standard|input|2026-11-30T10:00:00Z|r1'",
     );
-    expect(diffInventory(before, after)).toEqual({
-      newModels: ["gemini-5-novo"],
-      removedModels: [],
-      newModalities: ["gemini-3.8-flash:Flex"],
-    });
-    expect(diffInventory(after, before)).toEqual({
-      newModels: [],
-      removedModels: ["gemini-5-novo"],
-      newModalities: [],
-    });
-    expect(diffInventory(null, after)).toEqual({
-      newModels: [],
-      removedModels: [],
-      newModalities: [],
-    });
-    expect(inventoryOf("openai_model_markdown", openAiMarkdown())).toEqual({
-      models: [{ id: "gpt-6-astra", tiers: ["Text tokens"] }],
-    });
-  });
-
-  it("defasado depois de 48 h sem consulta bem-sucedida", () => {
-    expect(evaluateStaleness("2026-11-29T10:00:00Z", NOW)).toEqual({
-      stale: false,
-      hoursSinceOk: 24,
-    });
-    expect(evaluateStaleness("2026-11-28T10:00:00Z", NOW)).toEqual({
-      stale: false,
-      hoursSinceOk: 48,
-    });
-    expect(evaluateStaleness("2026-11-28T09:59:00Z", NOW).stale).toBe(true);
-    expect(evaluateStaleness(null, NOW)).toEqual({ stale: true, hoursSinceOk: null });
-    expect(evaluateStaleness("lixo", NOW)).toEqual({ stale: true, hoursSinceOk: null });
+    expect(sql).not.toMatch(/\b(update|delete|truncate|drop|alter)\b/i);
   });
 });

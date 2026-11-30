@@ -100,7 +100,7 @@ export const Route = createFileRoute("/api/public/guide-transcribe")({
 
         try {
           const { transcribeAudioBase64 } = await import("@/lib/llm/transcribe.server");
-          const text = await transcribeAudioBase64(body.audioBase64, body.mimeType);
+          const text = await transcribeAudioBase64(body.audioBase64, body.mimeType, { origin: "audio.transcription", propertyId: p.id });
           return json({ text });
         } catch (err) {
           console.error("[guide-transcribe]", err);

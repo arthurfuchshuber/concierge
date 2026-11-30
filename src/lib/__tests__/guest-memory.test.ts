@@ -29,6 +29,19 @@ import {
   type StayMaterial,
 } from "@/lib/guest-memory/worker.server";
 import { estimateCostUsd, modelSpec } from "@/lib/guest-ai/llm/models";
+
+// PREÇO DE REFERÊNCIA DESTA SUÍTE. O que se testa aqui é a LÓGICA do processo (posse, idempotência, corte da conversa
+// para caber no teto, concorrência), que não depende do nível de preço. Com o preço de tabela do catálogo, o pedido
+// mínimo da memória não cabe no teto de US$ 0,02 por chamada e nenhuma estadia chegaria ao modelo; esse fato é coberto,
+// sem preço de referência, em `guest-memory-catalog-price.test.ts`. O teto (US$ 0,02) é o de produção e não muda aqui.
+vi.mock("@/lib/guest-ai/llm/models", async (original) => {
+  const real = await original<typeof import("@/lib/guest-ai/llm/models")>();
+  return {
+    ...real,
+    estimateCostUsd: (_spec: unknown, inputTokens: number, outputTokens: number) =>
+      Math.round(((inputTokens * 0.3 + outputTokens * 2.5) / 1_000_000) * 1e8) / 1e8,
+  };
+});
 import type {
   LlmProvider,
   ProviderOutcome,

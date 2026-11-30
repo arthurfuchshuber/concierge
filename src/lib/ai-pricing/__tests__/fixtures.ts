@@ -1,8 +1,6 @@
 // Estrutura reduzida das páginas oficiais em markdown, como conferidas em 29/11/2026. Os modelos "example-*" são
 // fictícios (só exercitam a vizinhança); as linhas do Gemini 3.8 Flash, do Gemini Embedding 2 e do GPT-6 Astra
 // reproduzem as tabelas oficiais.
-import type { PriceVersion } from "../catalog";
-
 const row = (label: string, free: string, paid: string) =>
   `  * ${label}\n  * ${free}\n  * ${paid}\n`;
 const table = (rows: string[]) =>
@@ -105,16 +103,4 @@ export function openAiMarkdown(
     "- `gpt-6-astra`",
     "",
   ].join("\n");
-}
-
-const q = (s: string | null) => (s === null ? "null" : `'${s.replace(/'/g, "''")}'`);
-
-/** Bloco de carga inicial da migration, gerado das versões embarcadas (a migration tem de conter exatamente isto). */
-export function seedSqlRows(versions: readonly PriceVersion[]): string {
-  return versions
-    .map(
-      (v) =>
-        `  (${[q(v.key), q(v.billingProvider), q(v.upstreamProvider), q(v.modelId), q(v.upstreamModelId), q(v.modality), q(v.rateCategory), q(v.unit), q(v.currency), v.price, q(v.validFrom), q(v.validTo), q(v.sourceUrl), q(v.sourceCheckedAt), q(v.basis), q(v.status), q(v.catalogVersion), q(v.origin), q(v.note)].join(", ")})`,
-    )
-    .join(",\n");
 }
