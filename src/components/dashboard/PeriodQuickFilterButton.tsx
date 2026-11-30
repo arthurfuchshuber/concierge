@@ -10,6 +10,7 @@ import {
   FitPopoverContent,
 } from "@/components/dashboard/filter-panel";
 import { ACTION_BUTTON_TONE, ACTION_ICON_LABELED, ACTION_LABEL, ACTION_SEGMENT } from "@/components/dashboard/panel-chrome";
+import { useRestorableState } from "@/lib/window-restore";
 
 export type QuickPeriod = { start: string; end: string };
 
@@ -59,7 +60,7 @@ export function PeriodQuickFilterButton({
    */
   shortcut?: { label: string; active: boolean; onSelect: () => void };
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("PeriodQuickFilterButton:PeriodQuickFilterButton:open", false, { perInstance: true });
   const [anchor, setAnchor] = useState<Date | null>(null);
   const [draft, setDraft] = useState<DateRange | undefined>(
     value ? { from: toDate(value.start), to: toDate(value.end) } : undefined,

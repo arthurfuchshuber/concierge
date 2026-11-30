@@ -49,6 +49,7 @@ import {
 import { Trash2, Plus, Lock, ChevronDown, ChevronRight, Loader2, MoveRight, CheckSquare, X as XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useRestorableState } from "@/lib/window-restore";
 
 export const TAXONOMY_QUERY_KEY = ["poi-taxonomy"] as const;
 
@@ -74,7 +75,7 @@ export function TagPicker({ value, onChange, className }: Props) {
   // admin dentro de um guia, mudava o guia de todo mundo (auditoria das
   // recomendações, 24/09/2026). Admin também tem Admin → Taxonomia.
   const { isAdmin } = useIsAdmin();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("TagPicker:TagPicker:open", false, { perInstance: true });
 
   const tags = data?.tags ?? [];
   const categories = data?.categories ?? [];
@@ -122,12 +123,12 @@ function TaxonomyTree({
   allowManage?: boolean;
 }) {
   const qc = useQueryClient();
-  const [expanded, setExpanded] = useState<string | null>(null); // accordion: only one
+  const [expanded, setExpanded] = useRestorableState<string | null>("TagPicker:TaxonomyTree:expanded", null, { perInstance: true }); // accordion: only one
   const [manageMode, setManageMode] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [newTagOpen, setNewTagOpen] = useState(false);
-  const [newCatOpen, setNewCatOpen] = useState(false);
+  const [newTagOpen, setNewTagOpen] = useRestorableState("TagPicker:TaxonomyTree:newTagOpen", false, { perInstance: true });
+  const [newCatOpen, setNewCatOpen] = useRestorableState("TagPicker:TaxonomyTree:newCatOpen", false, { perInstance: true });
   const [newTagPresetCat, setNewTagPresetCat] = useState<string | null>(null);
   const [deleteCat, setDeleteCat] = useState<PoiCategory | null>(null);
 
@@ -338,7 +339,7 @@ function CategoryRow({
   onAddTag: () => void;
   onRenamed: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useRestorableState("TagPicker:CategoryRow:editing", false, { perInstance: true });
   const updateFn = useServerFn(updatePoiCategory);
 
   async function commit(newLabel: string) {
@@ -421,7 +422,7 @@ function TagRow({
   onPick: () => void;
   onChanged: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useRestorableState("TagPicker:TagRow:editing", false, { perInstance: true });
   const updateFn = useServerFn(updatePoiTag);
   const deleteFn = useServerFn(deletePoiTag);
 
@@ -555,7 +556,7 @@ function NewTagDialog({ categories, presetCategoryId, onClose, onSaved }: {
   const [places, setPlaces] = useState("");
   const [variants, setVariants] = useState("");
   const [minR, setMinR] = useState(150);
-  const [showAi, setShowAi] = useState(false);
+  const [showAi, setShowAi] = useRestorableState("TagPicker:NewTagDialog:showAi", false, { perInstance: true });
   const [saving, setSaving] = useState(false);
   const createFn = useServerFn(createPoiTag);
 

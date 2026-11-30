@@ -45,6 +45,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { readPass } from "@/lib/guest-pass-client";
 import { createContext, useContext } from "react";
 import { guideUrl } from "@/lib/site-url";
+import { useRestorableState } from "@/lib/window-restore";
 
 type EngagementCtxValue = {
   slug: string;
@@ -1029,8 +1030,8 @@ function CategoryDetail({
   // Filtros de proximidade: "pertinho" (<=1,6 km) e "refs" (rating>=4.5 e
   // user_ratings_total>=500). Podem ser combinados; quando ambos desligados,
   // mostramos todos os itens da categoria.
-  const [showNear, setShowNear] = useState(false);
-  const [showRefs, setShowRefs] = useState(false);
+  const [showNear, setShowNear] = useRestorableState("g.$slug.explorar:CategoryDetail:showNear", false, { perInstance: true });
+  const [showRefs, setShowRefs] = useRestorableState("g.$slug.explorar:CategoryDetail:showRefs", false, { perInstance: true });
   const [query, setQuery] = useState("");
 
   // Combina pertinho + cidade num único pool e deduplica por nome.
@@ -1289,7 +1290,7 @@ function CollapsibleSection({
   open?: boolean;
   onToggle?: () => void;
 }) {
-  const [localOpen, setLocalOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useRestorableState("g.$slug.explorar:CollapsibleSection:localOpen", false, { perInstance: true });
   const open = openProp ?? localOpen;
   const toggle = onToggle ?? (() => setLocalOpen((v) => !v));
   const isFiltered = items.length !== totalCount;

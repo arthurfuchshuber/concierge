@@ -41,6 +41,7 @@ import { armarSituacao, desarmarSituacao } from "@/lib/offline/situation-outbox"
 import { markDialogHandoff } from "@/lib/global-overlay-store";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * ABA SERVIÇOS — as peças de "situação" (mockups aprovados, 23/10/2026).
@@ -319,7 +320,7 @@ function SituationForm({
   onSubmit: (v: { name: string; detail: string }) => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
-  const [detail, setDetail] = useState(initial?.detail ?? "");
+  const [detail, setDetail] = useRestorableState("ServiceSituationUi:SituationForm:detail", initial?.detail ?? "", { perInstance: true });
   const normalized = titleCaseSituation(name);
   const valid = normalized.length > 0;
   return (
@@ -456,7 +457,7 @@ export function SituationFilterSegment({
   value: string | null;
   onChange: (next: string | null) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("ServiceSituationUi:SituationFilterSegment:open", false, { perInstance: true });
   const current = options.find((o) => o.id === value) ?? null;
   const label = current?.label ?? "Todos os serviços";
   return (
@@ -521,10 +522,10 @@ export function NewServiceButton() {
   const updateFn = useServerFn(updateServiceSituation);
   const deleteFn = useServerFn(deleteServiceSituation);
 
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useRestorableState("ServiceSituationUi:NewServiceButton:pickerOpen", false, { perInstance: true });
   const [form, setForm] = useState<{ initial: ServiceSituation | null } | null>(null);
   const [saving, setSaving] = useState(false);
-  const [cleaningOpen, setCleaningOpen] = useState(false);
+  const [cleaningOpen, setCleaningOpen] = useRestorableState("ServiceSituationUi:NewServiceButton:cleaningOpen", false, { perInstance: true });
   const [trail, setTrail] = useState<ServiceSituation | null>(null);
   const [serviceTrail, setServiceTrail] = useState<ServiceSituation | null>(null);
 
@@ -663,12 +664,12 @@ function ServiceRecordTrail({
   onSaved: () => void;
 }) {
   const optionsFn = useServerFn(getNewRecordOptions);
-  const [step, setStep] = useState(1);
-  const [link, setLink] = useState<"imovel" | "reserva" | null>(null);
-  const [propertyId, setPropertyId] = useState<string | null>(null);
+  const [step, setStep] = useRestorableState("ServiceSituationUi:ServiceRecordTrail:step", 1, { perInstance: true });
+  const [link, setLink] = useRestorableState<"imovel" | "reserva" | null>("ServiceSituationUi:ServiceRecordTrail:link", null, { perInstance: true });
+  const [propertyId, setPropertyId] = useRestorableState<string | null>("ServiceSituationUi:ServiceRecordTrail:propertyId", null, { perInstance: true });
   const [reservationId, setReservationId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [sheet, setSheet] = useState<{ propertyId: string; reservationId: string | null } | null>(null);
+  const [sheet, setSheet] = useRestorableState<{ propertyId: string; reservationId: string | null } | null>("ServiceSituationUi:ServiceRecordTrail:sheet", null, { perInstance: true });
 
   const q = useQuery({
     queryKey: ["new-record-options", ownerId],

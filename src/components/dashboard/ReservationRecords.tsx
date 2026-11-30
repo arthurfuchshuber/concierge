@@ -63,6 +63,7 @@ import {
 } from "@/components/dashboard/record-draft";
 import { chamarServidor, enviarMidia, garantirToken } from "@/lib/media-upload";
 import type { ArrivalRow } from "@/lib/dashboard-arrival-types";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Categoria usada como último recurso quando, por algum motivo, a escolha
@@ -516,13 +517,13 @@ function RecordBlock({
 }) {
   const head = group.items[0];
   const [viewIndex, setViewIndex] = useState<number | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useRestorableState("ReservationRecords:RecordBlock:editing", false, { perInstance: true });
 
   const mediaItems = group.items.filter((it) => it.kind !== "note" && it.url);
   const body = group.items.find((it) => it.body)?.body ?? null;
   const viewing = viewIndex != null ? (mediaItems[viewIndex] ?? null) : null;
   const total = mediaItems.length;
-  const [maxItem, setMaxItem] = useState<ReservationRecord | null>(null);
+  const [maxItem, setMaxItem] = useRestorableState<ReservationRecord | null>("ReservationRecords:RecordBlock:maxItem", null, { perInstance: true });
   const railRef = useRef<HTMLDivElement | null>(null);
   const scrollToIdx = (i: number, smooth = true) => {
     if (total === 0) return;
@@ -877,7 +878,7 @@ export function ReservationRecordsDialog({
   const [pendingAudio, setPendingAudio] = useState<RecordedAudio | null>(null);
   const [composerClear, setComposerClear] = useState(0);
   const [filter, setFilter] = useState<RecordCategory | "all">("all");
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useRestorableState("ReservationRecords:ReservationRecordsDialog:sheetOpen", false, { perInstance: true });
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [pickedCategory, setPickedCategory] = useState<RecordCategory | null>(null);
 
@@ -1196,7 +1197,7 @@ export function ReservationRecordsButton({
   mode: CardMode;
   compact?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("ReservationRecords:ReservationRecordsButton:open", false, { perInstance: true });
   return (
     <>
       <button

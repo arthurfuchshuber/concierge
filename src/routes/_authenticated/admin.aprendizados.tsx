@@ -22,6 +22,7 @@ import {
 } from "@/lib/atendimento.functions";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { LEARNING_AUDIENCE, type LearningCategory } from "@/lib/guest-ai/learning/learning";
+import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/admin/aprendizados")({
   head: () => ({ meta: [{ title: "Aprendizados da IA | ConciergeIA" }] }),
@@ -42,9 +43,9 @@ function AprendizadosPage() {
   const accountOwnerId = impersonation?.userId ?? null;
   const listFn = useServerFn(listLearnings);
   const propsFn = useServerFn(listAtendimentoProperties);
-  const [tab, setTab] = useState<Tab>("pending");
+  const [tab, setTab] = useRestorableState<Tab>("admin.aprendizados:AprendizadosPage:tab", "pending", { perInstance: true });
   const [search, setSearch] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useRestorableState("admin.aprendizados:AprendizadosPage:filterOpen", false, { perInstance: true });
   const [propFilter, setPropFilter] = useState<string[]>([]);
   const q = useQuery({
     queryKey: ["learnings", tab, accountOwnerId ?? "self"],
@@ -133,7 +134,7 @@ function LearnCard({ item, tab }: { item: LearningItem; tab: Tab }) {
   const scopeFn = useServerFn(setLearningScopeFn);
   const editFn = useServerFn(editLearning);
   const [scope, setScope] = useState(item.scope);
-  const [editOpen, setEditOpen] = useState(false);
+  const [editOpen, setEditOpen] = useRestorableState("admin.aprendizados:LearnCard:editOpen", false, { perInstance: true });
   const [text, setText] = useState(item.statement);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["learnings"] });
   const review = useMutation({

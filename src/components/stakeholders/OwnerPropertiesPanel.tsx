@@ -46,6 +46,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { copyText, hasActiveGuide, mapsLinkOf, type PropertyListItem } from "./property-actions";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * ABA "IMÓVEIS" DA FICHA DO PROPRIETÁRIO (mockups P2, P5, P6 e R1, 13/10/2026).
@@ -113,11 +114,11 @@ export function OwnerPropertiesPanel({
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<PropSort>("default");
   const [sel, setSel] = useState<Sit[]>([]);
-  const [menuId, setMenuId] = useState<string | null>(null);
+  const [menuId, setMenuId] = useRestorableState<string | null>("OwnerPropertiesPanel:OwnerPropertiesPanel:menuId", null, { perInstance: true });
   const [transferId, setTransferId] = useState<string | null>(null);
   const [transferTo, setTransferTo] = useState("");
-  const [confirm, setConfirm] = useState<{ id: string; next: boolean } | null>(null);
-  const [reimport, setReimport] = useState(false);
+  const [confirm, setConfirm] = useRestorableState<{ id: string; next: boolean } | null>("OwnerPropertiesPanel:OwnerPropertiesPanel:confirm", null, { perInstance: true });
+  const [reimport, setReimport] = useRestorableState("OwnerPropertiesPanel:OwnerPropertiesPanel:reimport", false, { perInstance: true });
   const [toggling, setToggling] = useState(false);
   const setActiveFn = useServerFn(setAirbnbListingActive);
 

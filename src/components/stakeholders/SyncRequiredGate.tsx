@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ClampName } from "@/components/ui/clamp-name";
 import { PropertyThumb } from "@/components/ui/property-thumb";
 import { AirbnbAccountFlow, type AirbnbFlowRequest } from "./AirbnbAccountFlow";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * AVISO OBRIGATÓRIO "SINCRONIZE SEUS IMÓVEIS" (mockups aprovados, 14/10/2026).
@@ -24,7 +25,7 @@ import { AirbnbAccountFlow, type AirbnbFlowRequest } from "./AirbnbAccountFlow";
 export function SyncRequiredGate() {
   const { perm, q, accountOwnerId } = useUnsyncedProperties();
   const [flow, setFlow] = useState<AirbnbFlowRequest>(null);
-  const [showPending, setShowPending] = useState(false);
+  const [showPending, setShowPending] = useRestorableState("SyncRequiredGate:SyncRequiredGate:showPending", false, { perInstance: true });
   const otherWindowOpen = useAnyWindowOpen();
   const prevFlow = useRef<AirbnbFlowRequest>(null);
 

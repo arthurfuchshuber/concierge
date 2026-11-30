@@ -44,6 +44,7 @@ import {
 } from "@/components/dashboard/panel-chrome";
 import { CARD_OWNER, ownerLabel } from "@/components/dashboard/card-colors";
 import { GroupList, GroupRow, GroupTitle, StatusTrail, CHIP_BTN } from "./owner-ui";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * IMÓVEL DENTRO DO PROPRIETÁRIO (mockups Prop3 e Prop4, 13/10/2026).
@@ -82,10 +83,10 @@ export function OwnerPropertyWindow({
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [tab, setTab] = useState("publicas");
+  const [tab, setTab] = useRestorableState("OwnerPropertyWindow:OwnerPropertyWindow:tab", "publicas", { perInstance: true });
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [reveal, setReveal] = useState<Record<string, boolean>>({});
-  const [editing, setEditing] = useState<{ slot: Slot; name: string; code: string } | null>(null);
+  const [editing, setEditing] = useRestorableState<{ slot: Slot; name: string; code: string } | null>("OwnerPropertyWindow:OwnerPropertyWindow:editing", null, { perInstance: true });
   const [saving, setSaving] = useState(false);
 
   const q = useQuery({

@@ -72,6 +72,7 @@ import { CoverImage } from "@/components/ui/cover-image";
 import { cn } from "@/lib/utils";
 import { Check as CheckIcon, CircleX, Clock } from "lucide-react";
 import type { TaskLinkProvider, TaskParty, TaskRow } from "@/lib/tasks-types";
+import { useRestorableState } from "@/lib/window-restore";
 
 /** Tudo que a janela devolve ao gatilho (Pendências ou checklist da limpeza). */
 export type ResolveValues = {
@@ -220,7 +221,7 @@ function ProviderPicker({
   onChange: (id: string | null) => void;
   allowClear?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("TaskResolveDialog:ProviderPicker:open", false, { perInstance: true });
   const selected = providers.find((p) => p.id === value) ?? null;
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -309,7 +310,7 @@ function PartyPicker({
   labels: Record<TaskParty, string>;
   available: Record<TaskParty, string | null>; // null = disponível; texto = motivo
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("TaskResolveDialog:PartyPicker:open", false, { perInstance: true });
   const order: TaskParty[] = ["owner", "guest", "company", "provider"];
   const shown = (p: TaskParty) => (p === "owner" ? "Proprietário" : p === "guest" ? "Hóspede" : p === "provider" ? "Prestador" : labels.company);
   return (

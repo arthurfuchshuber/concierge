@@ -14,6 +14,7 @@ import {
   ordinalLabel,
   sortByNearestCheckin,
 } from "@/lib/handoff-queue-order";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * AVISO FLUTUANTE DO HÓSPEDE (mockup "Playbook atual" aprovado, 27/10/2026 — Proposta A).
@@ -89,7 +90,7 @@ export function QuickChatBubbles({
 }) {
   const [mode, setMode] = useState<"card" | "chat">("card");
   const [chatId, setChatId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useRestorableState<string | null>("QuickChatBubbles:QuickChatBubbles:selectedId", null, { perInstance: true });
   const expanded = mode === "chat";
   const panelRef = useManualOverlayLayer<HTMLDivElement>(expanded, () => setMode("card"));
   const openChat = mode === "chat" ? chatId : null;

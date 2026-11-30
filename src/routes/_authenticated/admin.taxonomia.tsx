@@ -41,6 +41,7 @@ import { toast } from "sonner";
 import { usePresence, useLiveState } from "@/hooks/usePresence";
 import { PresenceAvatars } from "@/components/presence/PresenceAvatars";
 import { FieldTypingBadge } from "@/components/presence/FieldTypingBadge";
+import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/admin/taxonomia")({
   component: TaxonomyPage,
@@ -50,12 +51,12 @@ function TaxonomyPage() {
   const qc = useQueryClient();
   const { data, isLoading } = useTaxonomy();
   const [openCats, setOpenCats] = useState<Record<string, boolean>>({});
-  const [newCatOpen, setNewCatOpen] = useState(false);
+  const [newCatOpen, setNewCatOpen] = useRestorableState("admin.taxonomia:TaxonomyPage:newCatOpen", false, { perInstance: true });
   const [newTagInCat, setNewTagInCat] = useState<PoiCategory | null>(null);
   const [editTag, setEditTag] = useState<PoiTag | null>(null);
   const [editCat, setEditCat] = useState<PoiCategory | null>(null);
   const [selectedCats, setSelectedCats] = useState<Set<string>>(new Set());
-  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useRestorableState("admin.taxonomia:TaxonomyPage:mergeOpen", false, { perInstance: true });
   const [merging, setMerging] = useState(false);
 
   const createCatFn = useServerFn(createPoiCategory);
@@ -375,7 +376,7 @@ function EditTagDialog({ tag, categories, onClose, onSave, onDelete }: {
 }) {
   const [label, setLabel] = useState(tag.label);
   const [catId, setCatId] = useState(tag.category_id);
-  const [showAi, setShowAi] = useState(false);
+  const [showAi, setShowAi] = useRestorableState("admin.taxonomia:EditTagDialog:showAi", false, { perInstance: true });
   const [primary, setPrimary] = useState(tag.accepted_primary_types.join(", "));
   const [places, setPlaces] = useState(tag.places_types.join(", "));
   const [variants, setVariants] = useState(tag.query_variants.join(", "));
@@ -539,7 +540,7 @@ function NewTagDialog({ categoryId, categoryLabel, onClose, onSave }: {
   const [places, setPlaces] = useState("");
   const [variants, setVariants] = useState("");
   const [minR, setMinR] = useState(150);
-  const [showAi, setShowAi] = useState(false);
+  const [showAi, setShowAi] = useRestorableState("admin.taxonomia:NewTagDialog:showAi", false, { perInstance: true });
   const [saving, setSaving] = useState(false);
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>

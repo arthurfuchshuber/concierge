@@ -21,6 +21,7 @@ import {
   OnbStepRow,
   OnbSteps,
 } from "@/components/stakeholders/AirbnbOnboardingSteps";
+import { useRestorableState } from "@/lib/window-restore";
 
 const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
 
@@ -37,8 +38,8 @@ export function AirbnbOnboardingCard() {
   const navigate = useNavigate();
   const windowOpen = useAnyWindowOpen();
   const [flow, setFlow] = useState<AirbnbFlowRequest>(null);
-  const [allOpen, setAllOpen] = useState(false);
-  const [doneOpen, setDoneOpen] = useState(false);
+  const [allOpen, setAllOpen] = useRestorableState("AirbnbOnboarding:AirbnbOnboardingCard:allOpen", false, { perInstance: true });
+  const [doneOpen, setDoneOpen] = useRestorableState("AirbnbOnboarding:AirbnbOnboardingCard:doneOpen", false, { perInstance: true });
   const wasIncomplete = useRef(false);
 
   const accounts = useQuery({

@@ -76,6 +76,7 @@ import {
   PANEL_SHELL,
 } from "@/components/dashboard/panel-chrome";
 import { periodShort } from "@/lib/period-short";
+import { useRestorableState } from "@/lib/window-restore";
 
 export { PROVIDER_CATEGORIES };
 export type { StakeholderKind };
@@ -109,7 +110,7 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
   const { impersonation } = useImpersonation();
   const activeAccountId = impersonation?.userId ?? null;
 
-  const [view, setView] = useState<"list" | "kanban">("list");
+  const [view, setView] = useRestorableState<"list" | "kanban">("StakeholderDirectory:StakeholderDirectory:view", "list", { perInstance: true });
   const [kanbanTab, setKanbanTab] = useState("pending");
   // Barra de menus da página (novo layout): Proprietários | Imóveis.
   const [pageTab, setPageTab] = useState<"owners" | "properties">("owners");
@@ -117,10 +118,10 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [sort, setSort] = useState<OwnerSort>("default");
   const [cityFilters, setCityFilters] = useState<string[]>([]);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useRestorableState("StakeholderDirectory:StakeholderDirectory:formOpen", false, { perInstance: true });
   const [form, setForm] = useState<StakeholderFormValues>(emptyStakeholderForm);
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [createdOwner, setCreatedOwner] = useState<{ id: string; name: string } | null>(null);
+  const [detailId, setDetailId] = useRestorableState<string | null>("StakeholderDirectory:StakeholderDirectory:detailId", null, { perInstance: true });
+  const [createdOwner, setCreatedOwner] = useRestorableState<{ id: string; name: string } | null>("StakeholderDirectory:StakeholderDirectory:createdOwner", null, { perInstance: true });
 
   const queryKey = ["stakeholders", activeAccountId ?? "self", kind];
   const { data, isLoading } = useQuery({

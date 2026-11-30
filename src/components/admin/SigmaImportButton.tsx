@@ -31,6 +31,7 @@ import {
 import { Star, Loader2, Lock, Check, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useRestorableState } from "@/lib/window-restore";
 
 export function SigmaImportButton({ propertyId }: { propertyId: string }) {
   const qc = useQueryClient();
@@ -38,8 +39,8 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
   const activateFn = useServerFn(activateSigmaPackOnProperty);
   const deactivateFn = useServerFn(deactivateSigmaPackOnProperty);
 
-  const [open, setOpen] = useState(false);
-  const [confirmOff, setConfirmOff] = useState(false);
+  const [open, setOpen] = useRestorableState("SigmaImportButton:SigmaImportButton:open", false, { perInstance: true });
+  const [confirmOff, setConfirmOff] = useRestorableState("SigmaImportButton:SigmaImportButton:confirmOff", false, { perInstance: true });
   const [busy, setBusy] = useState(false);
 
   const q = useQuery({
@@ -221,7 +222,7 @@ export function SaveAsSigmaPackButton({ propertyId }: { propertyId: string }) {
   const { isAdmin } = useIsAdmin();
   const qc = useQueryClient();
   const saveFn = useServerFn(saveGuideAsSigmaPack);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useRestorableState("SigmaImportButton:SaveAsSigmaPackButton:confirm", false, { perInstance: true });
   const [busy, setBusy] = useState(false);
 
   if (!isAdmin) return null;

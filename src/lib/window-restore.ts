@@ -19,6 +19,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type Dispatch,
@@ -77,8 +78,30 @@ export function RestoreScope({ name, children }: { name: string; children: React
   return createElement(ScopeCtx.Provider, { value: parent ? `${parent}/${name}` : name }, children);
 }
 
+/** Só guarda o que volta igual do JSON (sem funções, arquivos, datas, Map/Set, elementos). */
+function isPlain(v: unknown, depth = 0): boolean {
+  if (depth > 12) return false;
+  if (v === null || typeof v === "string" || typeof v === "boolean") return true;
+  if (typeof v === "number") return Number.isFinite(v);
+  if (Array.isArray(v)) return v.every((x) => isPlain(x, depth + 1));
+  if (typeof v === "object") {
+    const proto = Object.getPrototypeOf(v);
+    if (proto !== Object.prototype && proto !== null) return false;
+    return Object.values(v as Record<string, unknown>).every((x) => x === undefined || isPlain(x, depth + 1));
+  }
+  return false;
+}
+
 function save(k: string, value: unknown, initial: unknown) {
   const s = read();
+  if (!isPlain(value)) {
+    // Valor que não sobrevive ao JSON: não restaura (nunca reabre uma janela quebrada).
+    if (k in s) {
+      delete s[k];
+      write(s);
+    }
+    return;
+  }
   if (JSON.stringify(value) === JSON.stringify(initial) || value === undefined) delete s[k];
   else s[k] = value;
   write(s);
@@ -89,8 +112,16 @@ function save(k: string, value: unknown, initial: unknown) {
  * `key` precisa ser único na página (inclua o tipo/instância da janela quando o mesmo
  * componente aparece mais de uma vez). Só aceita valores serializáveis em JSON.
  */
-export function useRestorableState<T>(key: string, initial: T): [T, Dispatch<SetStateAction<T>>] {
-  const scope = useContext(ScopeCtx);
+export function useRestorableState<T>(
+  key: string,
+  initial: T,
+  opts?: { perInstance?: boolean },
+): [T, Dispatch<SetStateAction<T>>] {
+  const ctxScope = useContext(ScopeCtx);
+  // `perInstance`: o mesmo componente aparece várias vezes na página (ex.: um por linha);
+  // o id do React é estável entre carregamentos com a mesma árvore.
+  const reactId = useId();
+  const scope = opts?.perInstance ? `${ctxScope}#${reactId}` : ctxScope;
   const [value, setValue] = useState<T>(initial);
   const initialRef = useRef(initial);
   const kRef = useRef<string | null>(null);

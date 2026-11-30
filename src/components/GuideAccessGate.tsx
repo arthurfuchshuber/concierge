@@ -47,6 +47,7 @@ import { titleCaseName } from "@/lib/masks";
 
 import PhoneInput, { isValidPhoneNumber, type Country } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
+import { useRestorableState } from "@/lib/window-restore";
 
 const STORAGE_PREFIX = "sg-access-";
 
@@ -224,7 +225,7 @@ export function GuideAccessGate({
   const checkReservation = useServerFn(checkReservationBySlug);
   const loadAvailability = useServerFn(getGuideCalendarAvailability);
   const validateCode = useServerFn(validateGuideReservationCode);
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useRestorableState<1 | 2>("GuideAccessGate:GuideAccessGate:step", 1, { perInstance: true });
   /* O ÚLTIMO PASSO: as notificações (11/09/2026).
    *
    * Pedido: pedir o push no momento em que o hóspede confirma os dados. É o
@@ -413,8 +414,8 @@ export function GuideAccessGate({
   };
 
   // Auto-pair check-out when the user picks a known reservation check-in.
-  const [checkinPopoverOpen, setCheckinPopoverOpen] = useState(false);
-  const [checkoutCalOpen, setCheckoutCalOpen] = useState(false);
+  const [checkinPopoverOpen, setCheckinPopoverOpen] = useRestorableState("GuideAccessGate:GuideAccessGate:checkinPopoverOpen", false, { perInstance: true });
+  const [checkoutCalOpen, setCheckoutCalOpen] = useRestorableState("GuideAccessGate:GuideAccessGate:checkoutCalOpen", false, { perInstance: true });
   const handleCheckinSelect = (selected: Date | undefined) => {
     if (!selected) {
       setRange(undefined);

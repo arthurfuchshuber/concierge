@@ -64,6 +64,7 @@ import {
   type DraftItem,
   type SituationTarget,
 } from "@/components/dashboard/record-draft";
+import { useRestorableState } from "@/lib/window-restore";
 
 /* Envios que continuam depois de a folha fechar (28/09/2026). */
 const progressoGlobal = new Map<string, number>();
@@ -321,14 +322,14 @@ export function RecordSituationSheet({
     cardMode === null &&
     !target.reservationId &&
     !target.logId;
-  const [view, setView] = useState<"form" | "repeat">("form");
+  const [view, setView] = useRestorableState<"form" | "repeat">("RecordSituationSheet:RecordSituationSheet:view", "form", { perInstance: true });
   type RepeatCfg = { unit: RecurrenceUnit; interval: number; start: string; startTouched: boolean; checklist: boolean };
   /* AGENDA (mockups p/q, 13/11/2026): sem série (`repeat` nulo) a situação é UMA vez só —
      "Próximo checkout" (padrão, presa ao card do próximo checkout do imóvel) ou "Personalizar…" = uma data
      específica. Com série (semana/mês/3 meses) vale o `repeat`. */
   const [repeat, setRepeat] = useState<RepeatCfg | null>(null);
   // "Começa em": calendário padrão do sistema (janela "Ir para", 18/11/2026), não o seletor nativo.
-  const [startCal, setStartCal] = useState(false);
+  const [startCal, setStartCal] = useRestorableState("RecordSituationSheet:RecordSituationSheet:startCal", false, { perInstance: true });
   const [agendaMode, setAgendaMode] = useState<"next" | "date">("next");
   const [specificDate, setSpecificDate] = useState<string>(() => todayStr());
   const [dateChecklist, setDateChecklist] = useState(category === "cleaning");

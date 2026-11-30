@@ -22,6 +22,7 @@ import { HANDOFF_DOCK_OPEN_EVENT } from "@/lib/handoff-dock";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { useLockBodyScroll, useVisualViewport, viewportOverlayStyle } from "@/hooks/useVisualViewport";
 import { useAnyWindowOpen, useManualOverlayLayer } from "@/lib/global-overlay-store";
+import { useRestorableState } from "@/lib/window-restore";
 
 const POSITION_KEY = "handoff-dock-position-v1";
 
@@ -65,8 +66,8 @@ export function FloatingDock({
   // Uma janela aberta (ex.: "Nova situação") esconde o botão: ele cobria o
   // botão de enviar no celular.
   const windowOpen = useAnyWindowOpen();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useRestorableState("FloatingDock:FloatingDock:menuOpen", false, { perInstance: true });
+  const [assistantOpen, setAssistantOpen] = useRestorableState("FloatingDock:FloatingDock:assistantOpen", false, { perInstance: true });
   const [dockBottom, setDockBottom] = useState(88);
   const [dragY, setDragY] = useState<number | null>(null);
   const viewport = useVisualViewport();

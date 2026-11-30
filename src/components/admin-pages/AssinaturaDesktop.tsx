@@ -7,6 +7,7 @@ import { PRICE_BANDS } from "@/components/pricing/ListingPricing";
 import { ImoveisCobradosDialog } from "./ImoveisCobradosDialog";
 import { brl, fmtDate, type buildAssinatura } from "./assinatura-data";
 import { CardCheckTag, IsencaoBanner, IsentaPill } from "./AssinaturaIsencao";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Assinatura no desktop (mockup aprovado "Proposta-Assinatura-Desktop", 05/11/2026): valor do mês
@@ -28,7 +29,7 @@ export function AssinaturaDesktop({
   onOpenPortal: () => void;
   busy?: boolean;
 }) {
-  const [janela, setJanela] = useState(false);
+  const [janela, setJanela] = useRestorableState("AssinaturaDesktop:AssinaturaDesktop:janela", false, { perInstance: true });
   const [faixas, setFaixas] = useState(false);
   const brand = (paymentMethod?.brand ?? "").toUpperCase();
   const pct = view.bandCap ? Math.min(100, (view.qtd / view.bandCap) * 100) : 100;

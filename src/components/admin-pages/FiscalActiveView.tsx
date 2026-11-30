@@ -11,6 +11,7 @@ import type { FiscalCompany, FiscalService, FiscalView, MainTab } from "@/compon
 import { FISCAL_STATUS_KEY } from "@/components/admin-pages/fiscal-keys";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useRestorableState } from "@/lib/window-restore";
 
 const TABS = [
   { key: "empresa", label: "Empresa" },
@@ -38,8 +39,8 @@ export function FiscalActiveView({ company, tab, setTab, setView, openService }:
   const items = services.data?.items ?? [];
   const suggestion = services.data?.suggestion ?? null;
 
-  const [toDelete, setToDelete] = useState<FiscalService | null>(null);
-  const [confirmOff, setConfirmOff] = useState(false);
+  const [toDelete, setToDelete] = useRestorableState<FiscalService | null>("FiscalActiveView:FiscalActiveView:toDelete", null, { perInstance: true });
+  const [confirmOff, setConfirmOff] = useRestorableState("FiscalActiveView:FiscalActiveView:confirmOff", false, { perInstance: true });
   const invalidateServices = () => qc.invalidateQueries({ queryKey: SERVICES_KEY(company.companyId) });
 
   const useSuggestion = useMutation({

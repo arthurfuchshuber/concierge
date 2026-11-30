@@ -22,6 +22,7 @@ import { getNewRecordOptions, type RecordCategory } from "@/lib/reservation-reco
 import { markDialogHandoff } from "@/lib/global-overlay-store";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * "+ REGISTRO" na página Registros (mockup aprovado em 04/10/2026).
@@ -60,23 +61,23 @@ type Link = "imovel" | "reserva";
 export function NewRecordButton() {
   const ownerId = useImpersonation().impersonation?.userId ?? null;
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(1);
-  const [link, setLink] = useState<Link | null>(null);
-  const [propertyId, setPropertyId] = useState<string | null>(null);
+  const [open, setOpen] = useRestorableState("NewRecordButton:NewRecordButton:open", false, { perInstance: true });
+  const [step, setStep] = useRestorableState("nr:step", 1, { perInstance: true });
+  const [link, setLink] = useRestorableState<Link | null>("nr:link", null, { perInstance: true });
+  const [propertyId, setPropertyId] = useRestorableState<string | null>("nr:propertyId", null, { perInstance: true });
   /** Imóveis marcados (só no vínculo "Imóvel"; mais de um = uma situação para cada). */
-  const [propertyIds, setPropertyIds] = useState<string[]>([]);
+  const [propertyIds, setPropertyIds] = useRestorableState<string[]>("nr:propertyIds", [], { perInstance: true });
   /** Modo de seleção em massa: liga com o toque longo num cartão (14/11/2026); desligado, tocar escolhe UM imóvel e segue. */
-  const [selecting, setSelecting] = useState(false);
-  const [reservationId, setReservationId] = useState<string | null>(null);
-  const [category, setCategory] = useState<RecordCategory | null>(null);
-  const [search, setSearch] = useState("");
-  const [sheet, setSheet] = useState<{
+  const [selecting, setSelecting] = useRestorableState("nr:selecting", false, { perInstance: true });
+  const [reservationId, setReservationId] = useRestorableState<string | null>("nr:reservationId", null, { perInstance: true });
+  const [category, setCategory] = useRestorableState<RecordCategory | null>("nr:category", null, { perInstance: true });
+  const [search, setSearch] = useRestorableState("nr:search", "", { perInstance: true });
+  const [sheet, setSheet] = useRestorableState<{
     propertyId: string;
     propertyIds: string[];
     reservationId: string | null;
     category: RecordCategory;
-  } | null>(null);
+  } | null>("nr:sheet", null, { perInstance: true });
 
   const optionsFn = useServerFn(getNewRecordOptions);
   const q = useQuery({

@@ -115,6 +115,7 @@ import { PropertyMapsButton } from "@/components/dashboard/PropertyMapsButton";
 import { normalizeParkingSpots } from "@/lib/property-location";
 import { SectionTopLineBar, type SectionTopLine } from "@/components/editor/Section";
 import { Smartphone, Monitor } from "lucide-react";
+import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/admin/properties/$id")({
   // Imóveis só nascem pela importação da conta conectada (19/10/2026):
@@ -516,11 +517,11 @@ function PropertyEditor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.property.airbnb_listing_url]);
 
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewMode, setPreviewMode] = useState<"mobile" | "desktop" | null>(null);
-  const [genCityModeOpen, setGenCityModeOpen] = useState(false);
-  const [gateOpen, setGateOpen] = useState(false);
-  const [lockOpen, setLockOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useRestorableState("admin.properties.$id:PropertyEditor:previewOpen", false, { perInstance: true });
+  const [previewMode, setPreviewMode] = useRestorableState<"mobile" | "desktop" | null>("admin.properties.$id:PropertyEditor:previewMode", null, { perInstance: true });
+  const [genCityModeOpen, setGenCityModeOpen] = useRestorableState("admin.properties.$id:PropertyEditor:genCityModeOpen", false, { perInstance: true });
+  const [gateOpen, setGateOpen] = useRestorableState("admin.properties.$id:PropertyEditor:gateOpen", false, { perInstance: true });
+  const [lockOpen, setLockOpen] = useRestorableState("admin.properties.$id:PropertyEditor:lockOpen", false, { perInstance: true });
 
   const { data, isLoading } = useQuery({
     queryKey: ["property", id],
@@ -2084,7 +2085,7 @@ export function PlaceAutocomplete({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PlaceSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("admin.properties.$id:PlaceAutocomplete:open", false, { perInstance: true });
   const wrapRef = useManualOverlayLayer<HTMLDivElement>(open, () => setOpen(false));
 
   useEffect(() => {
@@ -2479,7 +2480,7 @@ export function RecGroup({
   const [filterQuery, setFilterQuery] = useState("");
   // "Nova categoria…" do menu Mover: nome digitado para onde vão os
   // pontos selecionados (a categoria só existe neste guia).
-  const [newMoveCatOpen, setNewMoveCatOpen] = useState(false);
+  const [newMoveCatOpen, setNewMoveCatOpen] = useRestorableState("admin.properties.$id:RecGroup:newMoveCatOpen", false, { perInstance: true });
   const [newMoveCatName, setNewMoveCatName] = useState("");
   const { isAdmin } = useIsAdmin();
   const [dragCat, setDragCat] = useState<string | null>(null);
@@ -2496,7 +2497,7 @@ export function RecGroup({
     !filterActive ||
     norm(it.name ?? "").includes(norm(filterQuery)) ||
     norm(it.category ?? "").includes(norm(filterQuery));
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useRestorableState("admin.properties.$id:RecGroup:confirmDeleteOpen", false, { perInstance: true });
   const { data: taxonomy } = useTaxonomy();
 
   // Mapa slug-da-tag → label-da-categoria (fonte da verdade ao agrupar).
@@ -3087,7 +3088,7 @@ function InlineCategoryRename({
   currentLabel: string;
   onRename: (to: string) => Promise<void> | void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useRestorableState("admin.properties.$id:InlineCategoryRename:editing", false, { perInstance: true });
   const [value, setValue] = useState(currentLabel);
   const [saving, setSaving] = useState(false);
 
@@ -3198,8 +3199,8 @@ function CategoryDeleteButton({
   onMove: (to: string) => Promise<void> | void;
   onDelete: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"move" | "delete">("move");
+  const [open, setOpen] = useRestorableState("admin.properties.$id:CategoryDeleteButton:open", false, { perInstance: true });
+  const [mode, setMode] = useRestorableState<"move" | "delete">("admin.properties.$id:CategoryDeleteButton:mode", "move", { perInstance: true });
   const [targetLabel, setTargetLabel] = useState<string>("");
   const [saving, setSaving] = useState(false);
 

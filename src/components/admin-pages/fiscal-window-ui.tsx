@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, Lock, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Peças das janelas "Notas Fiscais (NFS-e)" (mockups A–R, 16/11/2026). Padrão de campo das janelas:
@@ -79,7 +80,7 @@ export function TextAreaField({ label, value, onChange, optional, maxLength }: {
 
 /** Lista suspensa no padrão das janelas: caixa com seta e lista flutuante (✓ no atual). */
 export function SelectField<V extends string | number>({ label, value, options, onChange, className }: { label: string; value: V; options: ReadonlyArray<{ value: V; label: string }>; onChange: (v: V) => void; className?: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("fiscal-window-ui:SelectField:open", false, { perInstance: true });
   const cur = options.find((o) => o.value === value);
   return (
     <Field label={label} className={className}>
@@ -112,7 +113,7 @@ export function SearchField<R extends { code: string; description: string }>({
 }: {
   label: string; value: string; onChange: (v: string) => void; results: R[]; format: (code: string) => string; onPick: (r: R) => void; optional?: boolean; placeholder?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("fiscal-window-ui:SearchField:open", false, { perInstance: true });
   return (
     <Field label={label} optional={optional}>
       <Popover open={open && results.length > 0} onOpenChange={setOpen}>

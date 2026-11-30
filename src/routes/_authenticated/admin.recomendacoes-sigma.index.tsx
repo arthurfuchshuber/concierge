@@ -16,6 +16,7 @@ import {
 import { Star, Plus, Globe2, Users, MapPin, Eye, EyeOff, Trash2, Loader2, ArrowRight, LayoutGrid, List } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, ActionBar } from "@/components/ds/PageHeader";
+import { useRestorableState } from "@/lib/window-restore";
 
 
 export const Route = createFileRoute("/_authenticated/admin/recomendacoes-sigma/")({
@@ -31,8 +32,8 @@ function SigmaPacksIndex() {
   const deleteFn = useServerFn(deleteSigmaPack);
 
   const q = useQuery({ queryKey: ["sigma-packs"], queryFn: () => listFn() });
-  const [newOpen, setNewOpen] = useState(false);
-  const [confirmDel, setConfirmDel] = useState<PackRow | null>(null);
+  const [newOpen, setNewOpen] = useRestorableState("admin.recomendacoes-sigma.index:SigmaPacksIndex:newOpen", false, { perInstance: true });
+  const [confirmDel, setConfirmDel] = useRestorableState<PackRow | null>("admin.recomendacoes-sigma.index:SigmaPacksIndex:confirmDel", null, { perInstance: true });
   // Padrão = lista (pedido do anfitrião).
   const [viewMode, setViewMode] = useState<"grid" | "list">("list");
 

@@ -3,6 +3,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Building2, ChevronDown, Check } from "lucide-react";
 import { setImpersonation } from "@/hooks/useImpersonation";
 import { useActiveAccount } from "@/hooks/useActiveAccount";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * For team members (users invited via account_members) — shows the active
@@ -14,7 +15,7 @@ import { useActiveAccount } from "@/hooks/useActiveAccount";
  */
 export function AccountSwitcher() {
   const { isAdmin, accounts, hasOwn, impersonation, query: q } = useActiveAccount();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("AccountSwitcher:AccountSwitcher:open", false, { perInstance: true });
 
   if (isAdmin) return null;
   if (!q.data) return null;

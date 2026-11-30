@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
+import { useRestorableState } from "@/lib/window-restore";
 
 export type SectionIcon = React.ComponentType<{ className?: string; strokeWidth?: number }>;
 
@@ -101,7 +102,7 @@ export function Section({
   const group = React.useContext(SectionGroupContext);
   const autoId = React.useId();
   const sid = id ?? autoId;
-  const [localOpen, setLocalOpen] = useState(defaultOpen);
+  const [localOpen, setLocalOpen] = useRestorableState("Section:Section:localOpen", defaultOpen, { perInstance: true });
   const inGroup = collapsible && !!group;
   const groupOpen = inGroup && group!.openId === sid;
   const isOpen = collapsible ? (inGroup ? groupOpen : localOpen) : true;

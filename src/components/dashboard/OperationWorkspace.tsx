@@ -266,7 +266,7 @@ function ExtraGuests({
 }: {
   guests: Array<{ logId: string; name: string; phone: string | null; phoneCountry: string | null }>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("OperationWorkspace:ExtraGuests:open", false, { perInstance: true });
   if (!guests || guests.length === 0) return null;
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -767,7 +767,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   // Qual coluna do Kanban está ativa no mobile (lá o quadro vira abas — não
   // cabem as 5 colunas lado a lado). No desktop não é usado; as 5 colunas
   // aparecem todas ao mesmo tempo.
-  const [mobileTab, setMobileTab] = useState<KanbanTab>("checkin");
+  const [mobileTab, setMobileTab] = useRestorableState<KanbanTab>("OperationWorkspace:OperationWorkspace:mobileTab", "checkin", { perInstance: true });
   // Largura das colunas do Kanban (desktop) — calculada de verdade a partir
   // do espaço disponível, não um número fixo. Cabe quantas colunas couberem
   // numa largura mínima confortável, e essas colunas esticam pra preencher o
@@ -807,7 +807,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   // totalmente diferentes (ex.: mesmo imóvel com um hóspede saindo — em
   // limpeza — e outro chegando — em check-in — ao mesmo tempo). Cada coluna
   // só fecha o que está aberto NELA MESMA ao rolar.
-  const [expandedByColumn, setExpandedByColumn] = useState<Record<KanbanTab, string | null>>({
+  const [expandedByColumn, setExpandedByColumn] = useRestorableState<Record<KanbanTab, string | null>>("kanban:expanded", {
     checkin: null,
     future: null,
     checkout: null,
@@ -815,7 +815,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     cleaning: null,
     done: null,
     no_show: null,
-  });
+  }, { perInstance: true });
   // Card em ação (para feedback imediato no toque, sem travar o quadro inteiro).
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   // Confirmação de antecipação (card com data futura).
@@ -827,7 +827,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   // (normal/completa) — feita no momento do avanço, nunca configurada antes.
   // O valor escolhido é gravado (snapshot do preço vigente do imóvel) e
   // alimenta os cards "Limpezas Realizadas"/"Custo Total Limpeza".
-  const [cleaningTypePrompt, setCleaningTypePrompt] = useState<{ row: ArrivalRow } | null>(null);
+  const [cleaningTypePrompt, setCleaningTypePrompt] = useRestorableState<{ row: ArrivalRow } | null>("OperationWorkspace:OperationWorkspace:cleaningTypePrompt", null, { perInstance: true });
   // Engagement window follows the kanban range: tomorrow/all map to 7d/30d.
   const engRange: "today" | "tomorrow" | "7d" | "30d" =
     range === "today" ? "today" : range === "tomorrow" ? "tomorrow" : range === "all" ? "30d" : "7d";
@@ -6381,7 +6381,7 @@ const FILTER_DOT = (
  * da busca e do botão FILTROS.
  */
 function CalendarPeriodButton({ onJump, bare }: { onJump: (startISO: string) => void; bare?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("OperationWorkspace:CalendarPeriodButton:open", false, { perInstance: true });
   const [draft, setDraft] = useState<DateRange | undefined>(undefined);
   // O mês abre SEMPRE no de hoje (regra de 23/09/2026).
   const [month, setMonth] = useState<Date>(() => parseISODateLocal(todayISOSaoPaulo()));
@@ -6545,8 +6545,8 @@ function CalendarFiltersButton({
   onSituationChange?: (next: string | null) => void;
 }) {
   type Screen = "root" | "period" | "city" | "owner" | "provider" | "property" | "situation";
-  const [screen, setScreen] = useState<Screen>("root");
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [screen, setScreen] = useRestorableState<Screen>("OperationWorkspace:CalendarFiltersButton:screen", "root", { perInstance: true });
+  const [filtersOpen, setFiltersOpen] = useRestorableState("OperationWorkspace:CalendarFiltersButton:filtersOpen", false, { perInstance: true });
   const [draft, setDraft] = useState<DateRange | undefined>(
     periodRange ? { from: parseISODateLocal(periodRange.start), to: parseISODateLocal(periodRange.end) } : undefined,
   );
@@ -8224,7 +8224,7 @@ function OccupancyPanel({
   /* RESULTADOS ABERTOS x FILTRO ATIVO (correção 31/10/2026): o painel flutuante e o fundo desfocado dependem de
      `resultsOpen`, NÃO de haver texto na busca. Tocar num resultado fecha o painel mas mantém o texto (o calendário
      segue filtrado); o X do campo ou o fundo limpam. */
-  const [resultsOpen, setResultsOpen] = useState(false);
+  const [resultsOpen, setResultsOpen] = useRestorableState("OperationWorkspace:OccupancyPanel:resultsOpen", false, { perInstance: true });
   /* Fundo desfocado só monta com texto digitado e painel aberto — foco sem texto nunca trava a tela. */
   const searchOpen = resultsOpen && query.trim().length > 0;
   useEffect(() => {
@@ -9295,7 +9295,7 @@ function EngagementBars({
  * espaçadas).
  */
 function GuestMarkGroup({ group, tone }: { group: GuestMark[]; tone: "ok" | "off" }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("OperationWorkspace:GuestMarkGroup:open", false, { perInstance: true });
   const [main, ...rest] = group;
   /* LINHA DA JANELA "INSTRUÇÕES CHECK-IN / SENHAS DE ACESSO" (mockup aprovado,
      29/10/2026): faixa lateral com a cor do status (sálvia = viu, rosa
@@ -9412,11 +9412,12 @@ function EngagementBreakdownDialog({
   todayOnly?: boolean;
 }) {
   const [open, setOpen] = useRestorableState(`eng:${label}`, false);
-  const [tab, setTab] = useState<"viewed" | "notViewed">("viewed");
+  const [tab, setTab] = useRestorableState<"viewed" | "notViewed">(`eng:${label}:tab`, "viewed");
   // Sempre volta pra aba "Viram" ao reabrir — evita ficar preso numa aba de
   // uma consulta anterior (ex.: outro imóvel/período com "Não viram" vazio).
+  // Zera ao FECHAR (30/11/2026): assim recarregar a página mantém a aba que estava aberta.
   useEffect(() => {
-    if (open) setTab("viewed");
+    if (!open) setTab("viewed");
   }, [open]);
   const pct = Math.min(100, Math.round((value / Math.max(total, 1)) * 100));
   const activeItems = tab === "viewed" ? breakdown.viewed : breakdown.notViewed;
@@ -10183,7 +10184,7 @@ function ArrivalCard({
   const showSkipCleaningMenuItem = !!onSkipCleaning && !awaitingCheckout;
 
   // Confirmação quando o check acontece fora do horário/data comum da esteira.
-  const [confirmMsg, setConfirmMsg] = useState<string | null>(null);
+  const [confirmMsg, setConfirmMsg] = useRestorableState<string | null>("OperationWorkspace:ArrivalCard:confirmMsg", null, { perInstance: true });
   function earlyCheckMessage(): string | null {
     if (mode === "stay" && row.guestCheckout && row.guestCheckout > todayISO) {
       return `O checkout desta reserva está previsto para ${fmtDateBR(row.guestCheckout)}. Tem certeza que deseja antecipar o checkout?`;
@@ -11161,7 +11162,7 @@ function DateEditor({
       seguir a fonte de um rótulo específico (ex.: linha "Previsto"). */
   valueClassName?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("OperationWorkspace:DateEditor:open", false, { perInstance: true });
   const shown = value;
   const blank = !shown || (!!blankWhen && shown === blankWhen);
   const selected = shown ? parseISODateLocal(shown) : undefined;
@@ -11427,11 +11428,11 @@ function PredictedEditor({
   secondary?: PredictionSide;
   disabled?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("OperationWorkspace:PredictedEditor:open", false, { perInstance: true });
   // Três telas dentro do MESMO popover: o resumo (os dois lados), o
   // calendário e a lista de horários. Trocar de tela nunca confirma nada.
-  const [view, setView] = useState<"summary" | "date" | "time">("summary");
-  const [editing, setEditing] = useState<"primary" | "secondary">("primary");
+  const [view, setView] = useRestorableState<"summary" | "date" | "time">("OperationWorkspace:PredictedEditor:view", "summary", { perInstance: true });
+  const [editing, setEditing] = useRestorableState<"primary" | "secondary">("OperationWorkspace:PredictedEditor:editing", "primary", { perInstance: true });
   const [guestAsk, setGuestAsk] = useState<{ slot: "primary" | "secondary"; field: "date" | "time" } | null>(null);
   const [guestOk, setGuestOk] = useState<Record<"primary" | "secondary", boolean>>({ primary: false, secondary: false });
   // undefined = não tocado nesta sessão (mostra o valor gravado).

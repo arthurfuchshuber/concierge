@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { FilterDateCalendar, longDatePt } from "@/components/dashboard/filter-panel";
 import { WIDE_WINDOW_CLASS } from "@/components/dashboard/wide-window";
 import { WINDOW_TITLE_CLASS } from "@/components/dashboard/window-header";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * JANELA DE CALENDÁRIO PADRÃO DO SISTEMA (regra de 18/11/2026): a janela "Ir para" da Operação é o modelo
@@ -150,7 +151,7 @@ export function DateField({
   /** Mostra "Limpar" no cabeçalho da janela. */
   clearable?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("CalendarWindow:DateField:open", false, { perInstance: true });
   const iso = value ? value.slice(0, 10) : "";
   const shown = iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "";
   return (

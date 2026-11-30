@@ -14,6 +14,7 @@ import {
 } from "@/components/dashboard/filter-panel";
 import { ChevronDown, Users, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 export function AccountMultiSelect({
   value, onChange, compact = false,
@@ -23,7 +24,7 @@ export function AccountMultiSelect({
   compact?: boolean;
 }) {
   const listFn = useServerFn(adminListCustomers);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("AccountMultiSelect:AccountMultiSelect:open", false, { perInstance: true });
   const [search, setSearch] = useState("");
 
   const q = useQuery({

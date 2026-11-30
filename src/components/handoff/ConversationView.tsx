@@ -114,6 +114,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { ABRIR_MENU_EVENT } from "@/components/ui/tela-cheia-top";
 import { isDecisionHandoffReason } from "@/lib/guest-ai-decision";
 import { conversationsLabel, regionalTitle } from "@/lib/regional-situation";
+import { useRestorableState } from "@/lib/window-restore";
 
 /** Mensagem selecionada para a janela Opções da Mensagem (as ações dependem do canal de destino). */
 type ActionMsg = {
@@ -303,17 +304,17 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
 
   const [text, setText] = useState("");
   const [note, setNote] = useState(false);
-  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useRestorableState("ConversationView:ConversationView:transferOpen", false, { perInstance: true });
   const [transferSearch, setTransferSearch] = useState("");
   const [channel, setChannel] = useState<"chat" | "whatsapp">("chat");
-  const [reopenOpen, setReopenOpen] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
-  const [reasonOpen, setReasonOpen] = useState(false);
-  const [instructOpen, setInstructOpen] = useState(false);
+  const [reopenOpen, setReopenOpen] = useRestorableState("ConversationView:ConversationView:reopenOpen", false, { perInstance: true });
+  const [notesOpen, setNotesOpen] = useRestorableState("ConversationView:ConversationView:notesOpen", false, { perInstance: true });
+  const [reasonOpen, setReasonOpen] = useRestorableState("ConversationView:ConversationView:reasonOpen", false, { perInstance: true });
+  const [instructOpen, setInstructOpen] = useRestorableState("ConversationView:ConversationView:instructOpen", false, { perInstance: true });
   const [regionalWin, setRegionalWin] = useState<null | { mode: "new" | "edit" }>(null);
   // opção da decisão clicada agora (bloqueia o campo antes mesmo do banco confirmar)
   const [pickedOption, setPickedOption] = useState<string | null>(null);
-  const [actionMsg, setActionMsg] = useState<ActionMsg | null>(null);
+  const [actionMsg, setActionMsg] = useRestorableState<ActionMsg | null>("ConversationView:ConversationView:actionMsg", null, { perInstance: true });
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startLongPress = (m: ActionMsg) => {
     if (longPressRef.current) clearTimeout(longPressRef.current);
@@ -326,8 +327,8 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
     }
   };
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingText, setEditingText] = useState("");
+  const [editingId, setEditingId] = useRestorableState<string | null>("ConversationView:ConversationView:editingId", null, { perInstance: true });
+  const [editingText, setEditingText] = useRestorableState("ConversationView:ConversationView:editingText", "", { perInstance: true });
   const editFn = useServerFn(editHandoffMessage);
   const deleteFn = useServerFn(deleteHandoffMessage);
   const reopenFn = useServerFn(reopenHandoffConversation);

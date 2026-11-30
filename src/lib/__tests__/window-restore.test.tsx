@@ -117,4 +117,16 @@ describe("useRestorableState — recarregar volta à última janela aberta", () 
     await flush();
     expect(screen.getByRole("button").textContent).toBe("true|c9");
   });
+
+  it("valor que não sobrevive ao JSON (função, Set) nunca é guardado", async () => {
+    const mod = await loadFresh();
+    function Win() {
+      const [, setV] = mod.useRestorableState<unknown>("z", null);
+      useEffect(() => setV({ fn: () => 1 }), [setV]);
+      return null;
+    }
+    render(<Win />);
+    await flush();
+    expect(window.sessionStorage.getItem("ci-janelas")).toBeNull();
+  });
 });

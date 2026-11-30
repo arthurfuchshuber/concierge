@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { activateFullMode, answerTwinPrompt, getOperationMode, getTwinSuggestions, validatePricingFn } from "@/lib/channex-mode.functions";
 import { useImpersonation } from "@/hooks/useImpersonation";
+import { useRestorableState } from "@/lib/window-restore";
 
 export function useOperationMode() {
   const { impersonation } = useImpersonation();
@@ -25,7 +26,7 @@ export function ChannexModeCard() {
   const validateFn = useServerFn(validatePricingFn);
   const activateFn = useServerFn(activateFullMode);
   const answerFn = useServerFn(answerTwinPrompt);
-  const [wizard, setWizard] = useState(false);
+  const [wizard, setWizard] = useRestorableState("ChannexModeCard:ChannexModeCard:wizard", false, { perInstance: true });
   const twins = useQuery({
     queryKey: ["twin-suggestions", ownerId],
     queryFn: () => twinsFn({ data: { ownerId } }),

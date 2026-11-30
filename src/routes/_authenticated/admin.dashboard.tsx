@@ -4,13 +4,14 @@ import { SyncAlertBanner } from "@/components/stakeholders/SyncAlertBanner";
 import { AirbnbOnboardingCard } from "@/components/stakeholders/AirbnbOnboarding";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/admin/dashboard")({
   component: OperationLayout,
 });
 
 function OperationLayout() {
-  const [returned, setReturned] = useState<null | string>(null);
+  const [returned, setReturned] = useRestorableState<null | string>("admin.dashboard:OperationLayout:returned", null, { perInstance: true });
   // Retorno da autorização do Airbnb: avisa a janela de conexão (outra aba), explica e limpa o endereço.
   useEffect(() => {
     const url = new URL(window.location.href);

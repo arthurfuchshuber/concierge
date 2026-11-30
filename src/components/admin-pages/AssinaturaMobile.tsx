@@ -7,6 +7,7 @@ import { PRICE_BANDS } from "@/components/pricing/ListingPricing";
 import { ImoveisCobradosDialog } from "./ImoveisCobradosDialog";
 import { brl, type buildAssinatura } from "./assinatura-data";
 import { CardCheckTag, IsencaoBanner, IsentaPill } from "./AssinaturaIsencao";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Assinatura no celular (mockups aprovados, 05/11/2026). Cobrança por anúncio na Stripe: todos os
@@ -30,7 +31,7 @@ export function AssinaturaMobile({
   readOnly?: boolean;
 }) {
   const [aba, setAba] = useState<Aba>("plano");
-  const [janela, setJanela] = useState(false);
+  const [janela, setJanela] = useRestorableState("AssinaturaMobile:AssinaturaMobile:janela", false, { perInstance: true });
   const { qtd, faturas } = view;
   const tierIdx = view.bandIdx;
   const cap = view.bandCap ?? Math.max(qtd, 50);

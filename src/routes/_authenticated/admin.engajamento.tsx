@@ -27,6 +27,7 @@ import { DurationBuckets, DepthCurve } from "@/components/engagement/EngagementB
 import { GuestsTable } from "@/components/engagement/GuestsTable";
 
 import { computeInsights } from "@/components/engagement/insights";
+import { useRestorableState } from "@/lib/window-restore";
 
 const searchSchema = z.object({
   period: fallback(z.string(), "30d").default("30d"),
@@ -117,7 +118,7 @@ function EngagementPage() {
     staleTime: 30_000,
   });
 
-  const [detail, setDetail] = useState<DetailTarget>(null);
+  const [detail, setDetail] = useRestorableState<DetailTarget>("admin.engajamento:EngagementPage:detail", null, { perInstance: true });
   const insights = useMemo(() => (data ? computeInsights(data) : []), [data]);
 
   function patch(p: Partial<EngagementFilters> & { tab?: string; q?: string; accountIds?: string[] }) {

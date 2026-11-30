@@ -12,6 +12,7 @@ import { useImpersonation } from "@/hooks/useImpersonation";
 import { PageHeader } from "@/components/ds/PageHeader";
 import { EmptyState } from "@/components/ds/EmptyState";
 import { LoadingListState } from "@/components/ds/LoadingState";
+import { useRestorableState } from "@/lib/window-restore";
 
 
 function fmt(iso: string) {
@@ -83,8 +84,8 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
   });
 
   const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [sendOpen, setSendOpen] = useState<Row | null>(null);
+  const [expanded, setExpanded] = useRestorableState<string | null>("HospedesPage:HospedesPage:expanded", null, { perInstance: true });
+  const [sendOpen, setSendOpen] = useRestorableState<Row | null>("HospedesPage:HospedesPage:sendOpen", null, { perInstance: true });
   const [emailField, setEmailField] = useState("");
   const [saveDefault, setSaveDefault] = useState(false);
 

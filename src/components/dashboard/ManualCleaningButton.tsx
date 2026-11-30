@@ -45,6 +45,7 @@ import {
   ddmm,
   norm,
 } from "@/components/dashboard/TrailParts";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * "NOVA LIMPEZA" — o "+" ao lado de Filtros e o quadrante em perguntas
@@ -208,7 +209,7 @@ function ManualCleaningPanel({
   /** Quantas perguntas tem a trilha (e qual é a do valor). */
   const TOTAL = isClean ? 6 : 5;
   const qc = useQueryClient();
-  const [innerOpen, setInnerOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useRestorableState("ManualCleaningButton:ManualCleaningPanel:innerOpen", false, { perInstance: true });
   const open = controlled ? controlled.open : innerOpen;
   const setOpen = controlled ? controlled.onOpenChange : setInnerOpen;
   const [step, setStep] = useState(1);

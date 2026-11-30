@@ -57,6 +57,7 @@ import {
   previewPermissionCascade,
   setSubjectPermissionLevel,
 } from "@/lib/permissions.functions";
+import { useRestorableState } from "@/lib/window-restore";
 
 type Level = "NONE" | "READ" | "WRITE";
 
@@ -136,13 +137,13 @@ export function PermissionTreeManager({ context = "account" as "account" | "saas
 
   const [targetUserId, setTargetUserId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useRestorableState<Record<string, boolean>>("PermissionTreeManager:PermissionTreeManager:expanded", {}, { perInstance: true });
   const [onlyPages, setOnlyPages] = useState(false);
   const [onlyResources, setOnlyResources] = useState(false);
   const [onlyConfigured, setOnlyConfigured] = useState(false);
   const [onlyNone, setOnlyNone] = useState(false);
   const [compareWith, setCompareWith] = useState<string | null>(null);
-  const [cascade, setCascade] = useState<{ slug: string; label: string; count: number } | null>(null);
+  const [cascade, setCascade] = useRestorableState<{ slug: string; label: string; count: number } | null>("PermissionTreeManager:PermissionTreeManager:cascade", null, { perInstance: true });
 
   const workspace = useQuery({
     queryKey: ["permission-workspace", context],

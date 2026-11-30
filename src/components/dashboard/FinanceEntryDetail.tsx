@@ -5,7 +5,7 @@
 // separados por 20px na cor do fundo da janela (tom de card do sistema + sombra leve) e a faixa
 // "VALOR" no rodapé. Sem o botão "Abrir registro completo": esta janela JÁ é o registro completo.
 // Todo campo alterável abre a janela de edição daquele campo (Fin-14 a Fin-21).
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -36,6 +36,7 @@ import {
   FIN_FOOT,
   PropertyContextCard,
 } from "@/components/dashboard/FinanceEditWindows";
+import { useRestorableState } from "@/lib/window-restore";
 
 export type FinanceEntry =
   | { kind: "extra"; item: import("@/lib/service-situations").ExtraServiceItem }
@@ -128,15 +129,20 @@ export function FinanceEntryDetail({
     description?: string | null;
     providerName?: string | null;
   }>({});
-  const [edit, setEdit] = useState<EditKind>(null);
+  const [edit, setEdit] = useRestorableState<EditKind>("FinanceEntryDetail:FinanceEntryDetail:edit", null, { perInstance: true });
   /** Subtela dentro da mesma janela: os detalhes da reserva (Fin-22). */
-  const [sub, setSubState] = useState<"reserva" | null>(null);
+  const [sub, setSubState] = useRestorableState<"reserva" | null>(`fed:${entry.item.id}:sub`, null);
   const setSub = (v: "reserva" | null) => {
     setSubState(v);
     onSubBack?.(v ? () => setSub(null) : null);
   };
+  // Subtela reaberta após recarregar: religa o "‹ Voltar" da janela para voltar ao lançamento.
+  useEffect(() => {
+    if (sub) onSubBack?.(() => setSub(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sub]);
   /** Índice da mídia aberta no visualizador (null = fechado). */
-  const [viewer, setViewer] = useState<number | null>(null);
+  const [viewer, setViewer] = useRestorableState<number | null>(`fed:${entry.item.id}:viewer`, null);
   const it = { ...base, ...(patch.priceCents !== undefined ? { priceCents: patch.priceCents } : {}) };
   const concludedAt = patch.concludedAt ?? it.concludedAt;
   const cleaningType = patch.cleaningType ?? (ext ? null : entry.item.cleaningType);

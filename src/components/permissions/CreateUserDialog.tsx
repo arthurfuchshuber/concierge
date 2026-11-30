@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { inviteTeamMember } from "@/lib/team.functions";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Convite de membro — segue o fluxo oficial de equipe: e-mail de convite,
@@ -24,7 +25,7 @@ import { inviteTeamMember } from "@/lib/team.functions";
 export function CreateUserDialog() {
   const qc = useQueryClient();
   const invite = useServerFn(inviteTeamMember);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("CreateUserDialog:CreateUserDialog:open", false, { perInstance: true });
   const [email, setEmail] = useState("");
 
   const mutation = useMutation({

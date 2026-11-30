@@ -1922,7 +1922,7 @@ function PropertyCard({
   // espera de um "+N". Recolher zera: reabrir mostrando a lista inteira, sem
   // ninguém ter pedido, é surpresa — e surpresa em tela de operação é ruído.
   const hasPending = group.pending.length > 0;
-  const [recOpen, setRecOpen] = useState(false);
+  const [recOpen, setRecOpen] = useRestorableState("RecordsWorkspace:PropertyCard:recOpen", false, { perInstance: true });
   // A CÂMERA MOSTRA TODOS OS REGISTROS (pedido explícito, 05/10/2026): com ou
   // sem pendência, ela é o HISTÓRICO inteiro do imóvel — as pendências abertas
   // também entram, e não só os já resolvidos.
@@ -1939,7 +1939,7 @@ function PropertyCard({
   const gridRef = useRef<HTMLDivElement>(null);
   const [thumbCap, setThumbCap] = useState(6);
   // "+N": abre a lista dos registros que o número representa (05/10/2026).
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useRestorableState("RecordsWorkspace:PropertyCard:moreOpen", false, { perInstance: true });
   useEffect(() => {
     const el = gridRef.current;
     if (!el || !stripOpen) return;
@@ -2807,7 +2807,7 @@ function RecordViewerBody({
   const [idx, setIdx] = useState(0);
   /* Visualizador de mídia (`MediaLightbox`, regra do sistema desde 19/11/2026). */
   const [cheia, setCheia] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useRestorableState("RecordsWorkspace:RecordViewerBody:editing", false, { perInstance: true });
   // Cor do status (rosa terroso em aberto, sálvia resolvido, neutro cancelado/sem pendência).
   const statusColor =
     record.taskStatus === "pending"
@@ -3525,7 +3525,7 @@ function RecordsFiltersButton({
   onClearAll: () => void;
 }) {
   type Screen = "root" | "category" | "group" | "period" | "owner" | "property";
-  const [screen, setScreen] = useState<Screen>("root");
+  const [screen, setScreen] = useRestorableState<Screen>("RecordsWorkspace:RecordsFiltersButton:screen", "root", { perInstance: true });
   const [draft, setDraft] = useState<DateRange | undefined>(
     period ? { from: isoToDate(period.start), to: isoToDate(period.end) } : undefined,
   );

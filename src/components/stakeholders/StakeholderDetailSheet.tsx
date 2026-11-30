@@ -108,6 +108,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CARD_OWNER, ownerLabel } from "@/components/dashboard/card-colors";
 import { Coins, StickyNote, Check, User, Activity, Filter, Trash2 } from "lucide-react";
+import { useRestorableState } from "@/lib/window-restore";
 
 /** Aba do segmented control: adapta-se à largura da tela (anti-corte), mesma altura da barra de filtros.
  *  !flex-none sobrescreve o !flex-1 padrão de TabsTrigger (ui/tabs.tsx) — aqui
@@ -274,8 +275,8 @@ export function StakeholderDetailSheet({
 
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<PreviewTarget>(null);
-  const [linkPickerOpen, setLinkPickerOpen] = useState(false);
+  const [preview, setPreview] = useRestorableState<PreviewTarget>("StakeholderDetailSheet:StakeholderDetailSheet:preview", null, { perInstance: true });
+  const [linkPickerOpen, setLinkPickerOpen] = useRestorableState("StakeholderDetailSheet:StakeholderDetailSheet:linkPickerOpen", false, { perInstance: true });
 
   const [extracting, setExtracting] = useState(false);
   const [transferPropertyId, setTransferPropertyId] = useState<string | null>(null);
@@ -284,8 +285,8 @@ export function StakeholderDetailSheet({
   // sem isso a pessoa perderia esta ficha do proprietário aberta.
   const [transferTargetId, setTransferTargetId] = useState<string>("");
   // Dados pessoais sempre começam recolhidos ao abrir a ficha.
-  const [dataOpen, setDataOpen] = useState(false);
-  const [noteOpen, setNoteOpen] = useState(false);
+  const [dataOpen, setDataOpen] = useRestorableState("StakeholderDetailSheet:StakeholderDetailSheet:dataOpen", false, { perInstance: true });
+  const [noteOpen, setNoteOpen] = useRestorableState("StakeholderDetailSheet:StakeholderDetailSheet:noteOpen", false, { perInstance: true });
   const [windowPropertyId, setWindowPropertyId] = useState<string | null>(null);
   const [ownerTab, setOwnerTab] = useState("timeline");
   // Busca/filtros de cada aba do layout novo (mockups P1–P4): ficam por aba.

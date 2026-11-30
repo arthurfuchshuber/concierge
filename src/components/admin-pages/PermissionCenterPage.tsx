@@ -37,6 +37,7 @@ import {
 } from "@/lib/permissions/permission.areas";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Info } from "lucide-react";
+import { useRestorableState } from "@/lib/window-restore";
 
 export type PermissionCenterContext = "account" | "saas";
 
@@ -546,7 +547,7 @@ export function PermissionCenterPage({
   const { impersonation } = useImpersonation();
   const accountOwnerId = impersonation?.userId ?? null;
   const areas = context === "saas" ? SAAS_AREAS : ACCOUNT_AREAS;
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useRestorableState<string | null>("PermissionCenterPage:PermissionCenterPage:selected", null, { perInstance: true });
   const fn = useServerFn(getPermissionCenterOverview);
   const resendFn = useServerFn(resendTeamInvite);
   const revokeFn = useServerFn(revokeTeamInvite);

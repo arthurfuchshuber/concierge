@@ -25,6 +25,7 @@ import { BILLING_ANCHOR_DAY } from "@/lib/billing/listing-billing";
 import { AssinaturaMobile } from "./AssinaturaMobile";
 import { AssinaturaDesktop } from "./AssinaturaDesktop";
 import { buildAssinatura } from "./assinatura-data";
+import { useRestorableState } from "@/lib/window-restore";
 
 export { AssinaturaPage };
 
@@ -46,7 +47,7 @@ function AssinaturaPage({ embedded = false, readOnly = false }: { embedded?: boo
   const qc = useQueryClient();
   const search = useSearch({ strict: false }) as { checkout?: string; card?: string };
   const [busy, setBusy] = useState(false);
-  const [cardOpen, setCardOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useRestorableState("AssinaturaPage:AssinaturaPage:cardOpen", false, { perInstance: true });
 
   useEffect(() => {
     if (search.checkout !== "success") return;

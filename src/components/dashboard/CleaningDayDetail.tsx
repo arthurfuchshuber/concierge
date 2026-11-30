@@ -227,7 +227,7 @@ function ProviderTag({
   canEdit: boolean;
 }) {
   const ctl = useCleaningProviderControl(propertyId, logId, reservationId);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("CleaningDayDetail:ProviderTag:open", false, { perInstance: true });
   /* Etiqueta neutra (22/11/2026): a cor azul saiu — quem diz que dá para trocar é o sublinhado pontilhado
      no próprio nome (`ds-editable`), o padrão único de informação editável. */
   const tag = cn(TAG, "inline-flex min-w-0 max-w-[60%] items-center");

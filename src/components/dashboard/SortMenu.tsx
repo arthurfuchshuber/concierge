@@ -13,6 +13,7 @@ import {
   ACTION_BUTTON_TONE,
   ACTION_ICON,
 } from "@/components/dashboard/panel-chrome";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * O BOTÃO DE ORDENAR: só o ícone de seta para cima e para baixo, na mesma
@@ -36,7 +37,7 @@ export function SortMenu<T extends string>({
   /** Dentro de uma barra que já tem casca (ex.: busca + ações): só o botão, sem a peça própria. */
   bare?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("SortMenu:SortMenu:open", false, { perInstance: true });
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {bare ? (

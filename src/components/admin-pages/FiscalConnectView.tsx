@@ -9,6 +9,7 @@ import { Banner, LockedField, TextField } from "@/components/admin-pages/fiscal-
 import { activationErrorText, fmtCep, fmtCnae, fmtCnpj, fmtPhone, simplesLabel } from "@/components/admin-pages/fiscal-format";
 import type { FiscalCompany, FiscalView, Prefill } from "@/components/admin-pages/fiscal-types";
 import { FISCAL_STATUS_KEY } from "@/components/admin-pages/fiscal-keys";
+import { useRestorableState } from "@/lib/window-restore";
 
 const FISCAL_SETUP_KEY = ["fiscal-setup"] as const;
 type Cert = { name: string; base64: string } | null;
@@ -88,7 +89,7 @@ export function FiscalConnectView({ view, setView, company, prefill }: { view: F
   const setupFn = useServerFn(fiscalSetupCompanyWithCertificate);
   const replace = view === "replace";
   const p = prefill;
-  const [tab, setTab] = useState<Tab>("empresa");
+  const [tab, setTab] = useRestorableState<Tab>("FiscalConnectView:FiscalConnectView:tab", "empresa", { perInstance: true });
   const [im, setIm] = useState(p?.municipalRegistration || company?.municipalRegistration || "");
   const [email, setEmail] = useState(p?.email ?? "");
   const [phone, setPhone] = useState(p?.phone ?? "");

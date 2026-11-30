@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CleaningProviderAvatar } from "@/components/dashboard/CleaningProviderAvatar";
 import { getCleaningPriceInfo, setCleaningPriceOverride } from "@/lib/cleaning-price.functions";
+import { useRestorableState } from "@/lib/window-restore";
 
 function brl(c: number | null | undefined) {
   if (c == null) return "—";
@@ -56,7 +57,7 @@ export function CleaningPriceDialog({
   const [cents, setCents] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useRestorableState("CleaningPriceDialog:CleaningPriceDialog:confirm", false, { perInstance: true });
   const qc = useQueryClient();
 
   useEffect(() => {

@@ -9,6 +9,7 @@ import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useMyPermissions } from "@/hooks/useMyPermissions";
 import { useImpersonation } from "@/hooks/useImpersonation";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Pagamento recusado (regra de 10/11/2026): verificação de cartão com problema só gera aviso, mas
@@ -22,7 +23,7 @@ export function PagamentoRecusadoGate() {
   const { impersonation } = useImpersonation();
   const portalFn = useServerFn(createPortalSession);
   const [busy, setBusy] = useState(false);
-  const [cardOpen, setCardOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useRestorableState("PagamentoRecusadoGate:PagamentoRecusadoGate:cardOpen", false, { perInstance: true });
 
   const open = info.isPastDue && info.hasStripeBilling && isOwner && !impersonation;
 

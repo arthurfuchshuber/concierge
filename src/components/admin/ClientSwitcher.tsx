@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Input } from "@/components/ui/input";
 import { ChevronDown, Search, Users, Loader2, X } from "lucide-react";
 import { useImpersonation, setImpersonation } from "@/hooks/useImpersonation";
+import { useRestorableState } from "@/lib/window-restore";
 
 type StatusFilter = "active" | "canceled";
 
@@ -24,7 +25,7 @@ export function ClientSwitcher() {
   const listFn = useServerFn(adminListCustomers);
   const navigate = useNavigate();
   const { impersonation, clear } = useImpersonation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("ClientSwitcher:ClientSwitcher:open", false, { perInstance: true });
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("active");
 

@@ -9,6 +9,7 @@ import { Banner, LockedField, SelectField, TextField } from "@/components/admin-
 import { fiscalErrorText, fmtCep, fmtCnae, fmtCnpj, fmtPhone, REGIME_OPTIONS, simplesLabel } from "@/components/admin-pages/fiscal-format";
 import type { FiscalCompany, FiscalView, Prefill } from "@/components/admin-pages/fiscal-types";
 import { FISCAL_STATUS_KEY } from "@/components/admin-pages/fiscal-keys";
+import { useRestorableState } from "@/lib/window-restore";
 
 type Tab = "empresa" | "fiscal" | "avancado";
 const TABS = [
@@ -21,7 +22,7 @@ const TABS = [
 export function FiscalEditView({ company, prefill, setView }: { company: FiscalCompany; prefill: Prefill | null; setView: (v: FiscalView) => void }) {
   const qc = useQueryClient();
   const updateFn = useServerFn(fiscalCompanyUpdate);
-  const [tab, setTab] = useState<Tab>("empresa");
+  const [tab, setTab] = useRestorableState<Tab>("FiscalEditView:FiscalEditView:tab", "empresa", { perInstance: true });
   const [im, setIm] = useState(company.municipalRegistration ?? "");
   const [email, setEmail] = useState(company.email ?? "");
   const [phone, setPhone] = useState(company.phone ?? "");

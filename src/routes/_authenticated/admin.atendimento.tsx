@@ -18,6 +18,7 @@ import { Stepper } from "@/components/editor/Stepper";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { PropertyFilterWindow } from "@/components/handoff/PropertyFilterWindow";
 import { RegionalBanner } from "@/components/handoff/RegionalWindow";
+import { useRestorableState } from "@/lib/window-restore";
 
 const searchSchema = z.object({
   conv: z.string().uuid().optional(),
@@ -73,7 +74,7 @@ function AtendimentoPage() {
   const [activeId, setActiveId] = useState<string | null>(conv ?? null);
   const stayFresh = useConversationStay(activeId);
   const [search, setSearch] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useRestorableState("admin.atendimento:AtendimentoPage:filterOpen", false, { perInstance: true });
   const [propFilter, setPropFilter] = useState<string[]>([]);
 
   useEffect(() => {

@@ -34,6 +34,7 @@ import { listActivePropertyOwnersForSelect } from "@/lib/stakeholders.functions"
 import { toast } from "sonner";
 import type { AutosaveStatus } from "@/hooks/useAutosave";
 import { AutosaveIndicator } from "@/components/ui/autosave-indicator";
+import { useRestorableState } from "@/lib/window-restore";
 
 // 30min, 1h, 1h30 ... até 8h — mesma escala usada no editor individual
 // (admin.properties.$id.tsx), duplicada aqui de propósito: é um array puro,
@@ -239,9 +240,9 @@ export function BulkEditDialog({
   const [isDirty, setIsDirty] = useState(false);
   const [saveStatus, setSaveStatus] = useState<AutosaveStatus>("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useRestorableState("BulkEditDialog:BulkEditDialog:confirmOpen", false, { perInstance: true });
   const [confirmSummary, setConfirmSummary] = useState<{ fields: number; lists: number } | null>(null);
-  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useRestorableState("BulkEditDialog:BulkEditDialog:discardConfirmOpen", false, { perInstance: true });
   // Aba atual controlada: o popup precisa lembrar onde a pessoa parou mesmo
   // que o componente pai re-renderize (refetch, troca de aba do navegador…).
   const [tab, setTab] = useState<string>(TEXT_TABS[0]?.id ?? "faq");

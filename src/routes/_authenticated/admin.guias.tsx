@@ -118,6 +118,7 @@ import { listMyAccounts } from "@/lib/active-account.functions";
 import { useAccess } from "@/lib/permissions/useAccess";
 
 import { Eye } from "lucide-react";
+import { useRestorableState } from "@/lib/window-restore";
 
 function coerceGuiaTab(v: unknown): "imoveis" | "destinos" {
   return v === "destinos" ? "destinos" : "imoveis";
@@ -187,7 +188,7 @@ function Dashboard() {
   const { isAdmin: isSaasAdmin } = useIsAdmin();
   const del = useServerFn(deleteProperty);
   const dup = useServerFn(duplicateProperty);
-  const [dupTarget, setDupTarget] = useState<{ id: string; name: string } | null>(null);
+  const [dupTarget, setDupTarget] = useRestorableState<{ id: string; name: string } | null>("admin.guias:Dashboard:dupTarget", null, { perInstance: true });
   const [dupCopies, setDupCopies] = useState<number>(1);
   const [dupBusy, setDupBusy] = useState(false);
   const navigate = useNavigate();
@@ -224,17 +225,17 @@ function Dashboard() {
   const NO_PERMISSION_MSG =
     "Você não tem permissão de acesso. Procure o administrador deste cadastro.";
 
-  const [view, setView] = useState<"split" | "grid">("split");
+  const [view, setView] = useRestorableState<"split" | "grid">("admin.guias:Dashboard:view", "split", { perInstance: true });
   const [statCard, setStatCard] = useState<"published" | "draft" | "incomplete" | null>(null);
-  const [statCardsOpen, setStatCardsOpen] = useState(false);
+  const [statCardsOpen, setStatCardsOpen] = useRestorableState("admin.guias:Dashboard:statCardsOpen", false, { perInstance: true });
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [viewSlug, setViewSlug] = useState<string | null>(null);
+  const [viewSlug, setViewSlug] = useRestorableState<string | null>("admin.guias:Dashboard:viewSlug", null, { perInstance: true });
   const viewPreviewUrl = useGuidePreviewUrl(viewSlug);
-  const [previewMode, setPreviewMode] = useState<"mobile" | "desktop" | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [previewMode, setPreviewMode] = useRestorableState<"mobile" | "desktop" | null>("admin.guias:Dashboard:previewMode", null, { perInstance: true });
+  const [deleteTarget, setDeleteTarget] = useRestorableState<{ id: string; name: string } | null>("admin.guias:Dashboard:deleteTarget", null, { perInstance: true });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const [bulkOpen, setBulkOpen] = useRestorableState("admin.guias:Dashboard:bulkOpen", false, { perInstance: true });
+  const [expandedGroup, setExpandedGroup] = useRestorableState<string | null>("admin.guias:Dashboard:expandedGroup", null, { perInstance: true });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [accessFilter, setAccessFilter] = useState<AccessFilter>("all");
@@ -297,7 +298,7 @@ function Dashboard() {
   const bulkUpdate = useServerFn(bulkUpdateProperties);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   // Guia cujo menu "⋯" está aberto (o toque no card também o abre — 10/10/2026).
-  const [menuGuideId, setMenuGuideId] = useState<string | null>(null);
+  const [menuGuideId, setMenuGuideId] = useRestorableState<string | null>("admin.guias:Dashboard:menuGuideId", null, { perInstance: true });
   const [bulkPubBusy, setBulkPubBusy] = useState(false);
 
   async function togglePublished(id: string, next: boolean) {
@@ -429,7 +430,7 @@ function Dashboard() {
     () => (data ?? []).filter((p: any) => !p.guide_created),
     [data],
   );
-  const [guidePickerOpen, setGuidePickerOpen] = useState(false);
+  const [guidePickerOpen, setGuidePickerOpen] = useRestorableState("admin.guias:Dashboard:guidePickerOpen", false, { perInstance: true });
   const [pickerSearch, setPickerSearch] = useState("");
   const filteredPropertiesWithoutGuide = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();

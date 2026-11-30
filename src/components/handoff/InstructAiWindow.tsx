@@ -29,6 +29,7 @@ import { AudioRecorderButton, type RecordedAudio } from "./AudioRecorderButton";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { joinNames } from "@/lib/regional-situation";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -74,7 +75,7 @@ export function InstructAiWindow({
   const right = useQuery({ queryKey: ["learning-right", conversationId], queryFn: () => rightFn({ data: { conversationId } }), enabled: open, staleTime: 60_000 });
 
   const others = (regional?.affected ?? []).filter((c) => c.id !== conversationId);
-  const [step, setStep] = useState<"instr" | "props">("instr");
+  const [step, setStep] = useRestorableState<"instr" | "props">("InstructAiWindow:InstructAiWindow:step", "instr", { perInstance: true });
   const [instruction, setInstruction] = useState("");
   const [teach, setTeach] = useState(true);
   const [applyAffected, setApplyAffected] = useState(true);

@@ -19,6 +19,7 @@ import {
 } from "@/components/admin-pages/integration-window";
 import { SELECTED_ITEM_BG_CLASS, SelectionBar } from "@/components/ui/selection-bar";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 const CONNECTOR_ID = "google_calendar";
 
@@ -116,7 +117,7 @@ export function GoogleCalendarPanel({
   const eventsFn = useServerFn(listMyGoogleCalendarEvents);
   const qc = useQueryClient();
 
-  const [tab, setTab] = useState<Tab>("sem");
+  const [tab, setTab] = useRestorableState<Tab>("GoogleCalendarPanel:GoogleCalendarPanel:tab", "sem", { perInstance: true });
   const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const selecting = selected.size > 0;

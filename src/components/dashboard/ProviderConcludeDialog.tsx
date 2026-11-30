@@ -7,6 +7,7 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { AttachmentPicker, type PendingAttachment } from "@/components/dashboard/TaskAttachments";
 import type { TaskRow } from "@/lib/tasks-types";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 export type ProviderReportValues = {
   outcome: "resolved" | "failed";
@@ -46,7 +47,7 @@ export function ProviderConcludeDialog({
   const original = task?.amountSpentCents ?? null;
   const [outcome, setOutcome] = useState<"resolved" | "failed">("resolved");
   const [cents, setCents] = useState<number | null>(original);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useRestorableState("ProviderConcludeDialog:ProviderConcludeDialog:editing", false, { perInstance: true });
   const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
   const [files, setFiles] = useState<PendingAttachment[]>([]);

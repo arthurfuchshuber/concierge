@@ -16,6 +16,7 @@ import {
   runAriFullSync,
   saveAriChanges,
 } from "@/lib/channex-cert.functions";
+import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/channex-certification")({
   head: () => ({
@@ -71,7 +72,7 @@ function ChannexConsole() {
   const targets = useQuery({ queryKey: ["channex-targets"], queryFn: () => targetsFn(), retry: false });
   const dash = useQuery({ queryKey: ["channex-dash"], queryFn: () => dashFn(), refetchInterval: 5000 });
 
-  const [propertyId, setPropertyId] = useState("");
+  const [propertyId, setPropertyId] = useRestorableState("channex-certification:ChannexConsole:propertyId", "", { perInstance: true });
   const [ratePlanId, setRatePlanId] = useState("");
   const property = targets.data?.find((p) => p.propertyId === propertyId);
   const ratePlan = property?.ratePlans.find((r) => r.id === ratePlanId);

@@ -18,6 +18,7 @@ import {
   saveProviderCategory,
   deleteProviderCategory,
 } from "@/lib/provider-categories.functions";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Seleção de categorias de serviço do prestador: aceita várias por cadastro e
@@ -37,9 +38,9 @@ export function CategoryPicker({
   const saveFn = useServerFn(saveProviderCategory);
   const delFn = useServerFn(deleteProviderCategory);
 
-  const [manage, setManage] = useState(false);
+  const [manage, setManage] = useRestorableState("CategoryPicker:CategoryPicker:manage", false, { perInstance: true });
   const [newLabel, setNewLabel] = useState("");
-  const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
+  const [editing, setEditing] = useRestorableState<{ id: string; label: string } | null>("CategoryPicker:CategoryPicker:editing", null, { perInstance: true });
   const [busy, setBusy] = useState(false);
 
   const { data: categories = [], isLoading } = useQuery({

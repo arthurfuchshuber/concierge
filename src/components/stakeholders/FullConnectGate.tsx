@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ClampName } from "@/components/ui/clamp-name";
 import { PropertyThumb } from "@/components/ui/property-thumb";
 import { CopyButton } from "@/components/CopyButton";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * AVISO FIXO DO MODO FULL: anúncio vinculado que ainda não está "Conectado" no Airbnb.
@@ -29,7 +30,7 @@ export function FullConnectGate() {
   const [notice, setNotice] = useState<Record<string, string>>({});
   const importFn = useServerFn(importIcalBlocksFn);
   // Bloqueios manuais: escolher anúncios → link obrigatório em cada um → "Importar agora!".
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useRestorableState("FullConnectGate:FullConnectGate:picking", false, { perInstance: true });
   const [draftPick, setDraftPick] = useState<Set<string>>(new Set());
   const [blockIds, setBlockIds] = useState<Set<string>>(new Set());
   const [icalUrl, setIcalUrl] = useState<Record<string, string>>({});
@@ -86,7 +87,7 @@ export function FullConnectGate() {
     }
   }
 
-  const [bulkError, setBulkError] = useState<string | null>(null);
+  const [bulkError, setBulkError] = useRestorableState<string | null>("FullConnectGate:FullConnectGate:bulkError", null, { perInstance: true });
   const [progress, setProgress] = useState<string | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   function closeError() {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { SlidersHorizontal, X } from "lucide-react";
+import { useRestorableState } from "@/lib/window-restore";
 
 type SortKey = "distance" | "rating" | "alpha";
 
@@ -34,7 +35,7 @@ const SORT_OPTS: { key: SortKey; label: string }[] = [
  * Mostra badge com a contagem de filtros ativos.
  */
 export function FilterSheetButton(props: FilterSheetProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("FilterSheet:FilterSheetButton:open", false, { perInstance: true });
   const activeCount =
     (props.sortBy !== "distance" ? 1 : 0) +
     (props.minReviews > 0 ? 1 : 0) +

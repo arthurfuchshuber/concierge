@@ -21,6 +21,7 @@ import {
   type RegionalValidity,
 } from "@/lib/regional-situation";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
+import { useRestorableState } from "@/lib/window-restore";
 
 const FIELD = "w-full rounded-[9px] bg-[var(--panel-well)] px-2.5 py-[9px] text-[12.5px] font-medium text-foreground placeholder:text-muted-foreground focus:outline-none";
 
@@ -127,7 +128,7 @@ export function RegionalWindow({
 export function RegionalBanner({ situation }: { situation: RegionalSituation }) {
   const qc = useQueryClient();
   const closeFn = useServerFn(closeRegionalSituation);
-  const [editOpen, setEditOpen] = useState(false);
+  const [editOpen, setEditOpen] = useRestorableState("RegionalWindow:RegionalBanner:editOpen", false, { perInstance: true });
   const end = useMutation({
     mutationFn: () => closeFn({ data: { id: situation.id, action: "end" } }),
     onSuccess: () => {

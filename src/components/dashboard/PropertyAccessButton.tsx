@@ -50,6 +50,7 @@ import {
   type ComplementKind,
 } from "@/lib/property-location";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * CHAVE DE ACESSO NO CARD "EM LIMPEZA" (mockup "Chave de acesso no card de
@@ -405,7 +406,7 @@ function AccessExtras({ videoUrl, media }: { videoUrl: string | null; media: Acc
 }
 
 export function PropertyAccessButton({ row }: { row: Row }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("PropertyAccessButton:PropertyAccessButton:open", false, { perInstance: true });
   const [view, setView] = useState<"root" | "steps">("root");
   const [stepsTab, setStepsTab] = useState<"arrival" | "gate" | "lock">("arrival");
   // Lado de abertura: o que tem MAIS espaço livre (já descontando o cabeçalho

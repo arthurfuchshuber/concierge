@@ -65,6 +65,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ClampName } from "@/components/ui/clamp-name";
 import { getPendingFullConnections } from "@/lib/channex-full-connect.functions";
 import type { PropertyConnectionRow } from "@/lib/property-connection";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * ABA "IMÓVEIS" DA PÁGINA PROPRIETÁRIOS (mockups aprovados, 13/10/2026).
@@ -92,7 +93,7 @@ export function OwnerPropertiesList({
   connections: PropertyConnectionRow[];
 }) {
   const [q, setQ] = useState("");
-  const [menuId, setMenuId] = useState<string | null>(null);
+  const [menuId, setMenuId] = useRestorableState<string | null>("OwnerPropertiesList:OwnerPropertiesList:menuId", null, { perInstance: true });
   const [infoId, setInfoId] = useState<string | null>(null);
   const [instr, setInstr] = useState<{ id: string; kind: InstructionsKind } | null>(null);
   // Filtro (mesmo modelo de Guias): só o ícone; Conta, Anúncio, Cidade e Estado, cada um com seleção múltipla.

@@ -36,6 +36,7 @@ import { classifyBulkRow } from "@/lib/playbook-bulk";
 import { ReplicateRowDialog } from "@/components/playbook/ReplicateRowDialog";
 import { PartsEditor } from "@/components/playbook/PartsEditor";
 import { partsFor } from "@/lib/playbook-parts";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * PLAYBOOK DO IMÓVEL (mockup P01 aprovado, 21/10/2026).
@@ -204,7 +205,7 @@ function ClampedValue({ text, full, className }: { text: string; full: boolean; 
 
 /** Mesmo ponto de corte do restante da página (`max-[900px]:`). Sem `matchMedia` (testes) vale o desenho do computador. */
 function useNarrow() {
-  const [narrow, setNarrow] = useState(false);
+  const [narrow, setNarrow] = useRestorableState("PlaybookPage:useNarrow:narrow", false, { perInstance: true });
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mql = window.matchMedia("(max-width: 900px)");
@@ -292,13 +293,13 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
   const [busy, setBusy] = useState(false);
   const [editAu, setEditAu] = useState<Audience | null>(null);
   const [doorName, setDoorName] = useState<string | null>(null);
-  const [toDelete, setToDelete] = useState<PlaybookRow | null>(null);
+  const [toDelete, setToDelete] = useRestorableState<PlaybookRow | null>("PlaybookPage:PlaybookPage:toDelete", null, { perInstance: true });
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState<{ section: number; label: string; value: string; note: string; au: Audience } | null>(null);
   /** CELULAR: janela "Campos Vazios" (índice da categoria) e alerta de campo que só se edita no anúncio. */
   const [pick, setPick] = useState<number | null>(null);
   const [locked, setLocked] = useState<PlaybookRow | null>(null);
-  const [audOpen, setAudOpen] = useState(false);
+  const [audOpen, setAudOpen] = useRestorableState("PlaybookPage:PlaybookPage:audOpen", false, { perInstance: true });
   /** Janela do campo (celular): o seletor de público (a etiqueta) está aberto? */
   const [audPick, setAudPick] = useState(false);
   const [replicating, setReplicating] = useState<PlaybookRow | null>(null);
@@ -362,7 +363,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
   const qq = q.trim();
   const narrow = useNarrow();
   /** CELULAR (mockup "Ver tudo B" aprovado, 25/10/2026): janela do campo com abas Texto / Nota / IA. */
-  const [view, setView] = useState<{ idx: number; id: string; tab: "texto" | "nota" | "ia" } | null>(null);
+  const [view, setView] = useRestorableState<{ idx: number; id: string; tab: "texto" | "nota" | "ia" } | null>("PlaybookPage:PlaybookPage:view", null, { perInstance: true });
   const viewRow = view ? (sections[view.idx]?.rows ?? []).find((x) => x.id === view.id) ?? null : null;
   /** JANELA ÚNICA DO CAMPO (opção B, 01/11/2026): rascunho de valor/partes/público; Salvar grava tudo de uma vez. */
   const [vd, setVd] = useState<{ id: string; draft: string; init: string; au: Audience; parts: Record<string, string>; initParts: Record<string, string> } | null>(null);

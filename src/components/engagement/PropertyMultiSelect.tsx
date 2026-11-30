@@ -11,6 +11,7 @@ import {
 } from "@/components/dashboard/filter-panel";
 import { ChevronDown, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 type Prop = { id: string; name: string };
 
@@ -22,7 +23,7 @@ export function PropertyMultiSelect({
   properties: Prop[];
   compact?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("PropertyMultiSelect:PropertyMultiSelect:open", false, { perInstance: true });
   const isAll = selected.length === 0 || selected.includes("all");
   const label = isAll
     ? `Todos os imóveis${properties.length > 0 ? ` (${properties.length})` : ""}`

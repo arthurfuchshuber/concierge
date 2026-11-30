@@ -7,6 +7,7 @@ import { AccountMultiSelect } from "./AccountMultiSelect";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 export type EngagementFilters = {
   period: "7d" | "30d" | "90d" | "all";
@@ -26,7 +27,7 @@ type Props = {
 export function FiltersIconButton({
   filters, onChange, properties, accountIds, onAccountsChange, className,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("GlobalFilters:FiltersIconButton:open", false, { perInstance: true });
   const activeCount =
     (filters.period !== "30d" ? 1 : 0) +
     (filters.propertyIds.length > 0 && !filters.propertyIds.includes("all") ? 1 : 0) +

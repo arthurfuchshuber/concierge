@@ -19,6 +19,7 @@ import {
   savePropertyType,
   deletePropertyType,
 } from "@/lib/property-types.functions";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Seleção do tipo do imóvel: dropdown de escolha única, com lista padrão
@@ -37,9 +38,9 @@ export function PropertyTypeSelect({
   const saveFn = useServerFn(savePropertyType);
   const delFn = useServerFn(deletePropertyType);
 
-  const [manage, setManage] = useState(false);
+  const [manage, setManage] = useRestorableState("PropertyTypeSelect:PropertyTypeSelect:manage", false, { perInstance: true });
   const [newLabel, setNewLabel] = useState("");
-  const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
+  const [editing, setEditing] = useRestorableState<{ id: string; label: string } | null>("PropertyTypeSelect:PropertyTypeSelect:editing", null, { perInstance: true });
   const [busy, setBusy] = useState(false);
 
   const { data: types = [], isLoading } = useQuery({

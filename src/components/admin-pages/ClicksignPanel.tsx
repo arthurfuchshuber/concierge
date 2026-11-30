@@ -32,6 +32,7 @@ import {
   StatusTag,
   Step,
 } from "@/components/admin-pages/integration-window";
+import { useRestorableState } from "@/lib/window-restore";
 
 const VINCULO: Record<string, string> = {
   owner: "Proprietário",
@@ -81,15 +82,15 @@ export function ClicksignPanel({
   const previewFn = useServerFn(previewClicksignStakeholders);
   const qc = useQueryClient();
 
-  const [view, setView] = useState<View>("webhook");
+  const [view, setView] = useRestorableState<View>("ClicksignPanel:ClicksignPanel:view", "webhook", { perInstance: true });
   const [token, setToken] = useState("");
   const [showToken, setShowToken] = useState(false);
   const [secret, setSecret] = useState("");
   const [showSecret, setShowSecret] = useState(false);
   const [updating, setUpdating] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const [disconnectOpen, setDisconnectOpen] = useState(false);
-  const [preview, setPreview] = useState<PreviewTarget>(null);
+  const [importOpen, setImportOpen] = useRestorableState("ClicksignPanel:ClicksignPanel:importOpen", false, { perInstance: true });
+  const [disconnectOpen, setDisconnectOpen] = useRestorableState("ClicksignPanel:ClicksignPanel:disconnectOpen", false, { perInstance: true });
+  const [preview, setPreview] = useRestorableState<PreviewTarget>("ClicksignPanel:ClicksignPanel:preview", null, { perInstance: true });
   const [contractStartConflicts, setContractStartConflicts] = useState<
     ClicksignContractStartConflict[]
   >([]);

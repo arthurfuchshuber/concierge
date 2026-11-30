@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { fiscalErrorText, fmtNationalCode, parsePct, pctText } from "@/components/admin-pages/fiscal-format";
 import type { FiscalCompany, FiscalService, FiscalView } from "@/components/admin-pages/fiscal-types";
 import { SERVICES_KEY } from "@/components/admin-pages/FiscalActiveView";
+import { useRestorableState } from "@/lib/window-restore";
 
 type Tab = "servico" | "retencoes" | "reforma";
 const TABS = [
@@ -25,7 +26,7 @@ export function FiscalServiceView({ company, service, setView }: { company: Fisc
   const saveFn = useServerFn(fiscalServiceSave);
   const searchFn = useServerFn(fiscalSearchServiceCodes);
   const edit = !!service;
-  const [tab, setTab] = useState<Tab>("servico");
+  const [tab, setTab] = useRestorableState<Tab>("FiscalServiceView:FiscalServiceView:tab", "servico", { perInstance: true });
   const [code, setCode] = useState(service ? fmtNationalCode(service.nationalCode) : "");
   const [serviceCode, setServiceCode] = useState(service?.serviceCode ?? "");
   const [nbs, setNbs] = useState(service?.nbsCode ?? "");

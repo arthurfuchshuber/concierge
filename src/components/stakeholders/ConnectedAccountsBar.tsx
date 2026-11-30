@@ -12,13 +12,14 @@ import {
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
 import { AirbnbAccountFlow, type AirbnbFlowRequest } from "./AirbnbAccountFlow";
+import { useRestorableState } from "@/lib/window-restore";
 
 /** Botão "Conectar Anúncios" na barra de busca de Proprietários/Imóveis → janela com Contas e Anúncios. */
 export function ConnectedAccountsBar() {
   const { impersonation } = useImpersonation();
   const accountOwnerId = impersonation?.userId ?? null;
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"accounts" | "listings">("accounts");
+  const [open, setOpen] = useRestorableState("ConnectedAccountsBar:ConnectedAccountsBar:open", false, { perInstance: true });
+  const [tab, setTab] = useRestorableState<"accounts" | "listings">("ConnectedAccountsBar:ConnectedAccountsBar:tab", "accounts", { perInstance: true });
   const [flow, setFlow] = useState<AirbnbFlowRequest>(null);
   const accountsFn = useServerFn(listAirbnbAccounts);
   const listingsFn = useServerFn(listAirbnbAccountListings);

@@ -32,6 +32,7 @@ import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { ActionButton } from "@/components/admin-pages/admin-mobile-ui";
 import { cn } from "@/lib/utils";
 import { useImpersonation } from "@/hooks/useImpersonation";
+import { useRestorableState } from "@/lib/window-restore";
 
 // ---------------------------------------------------------------------------
 // Racional importado do Orks Tech: busca + filtros com contadores, cards
@@ -197,7 +198,7 @@ export function IntegracoesPage() {
   const fiscalTitular = isOwner && (!accountOwnerId || accountOwnerId === myUserId);
   const bankRows = bankSummaryRows(banks.data?.items ?? [], banks.data?.accounts ?? []);
   // Todos os cards abrem recolhidos (pedido 10/11/2026): a lista de bancos só aparece ao tocar na seta.
-  const [bancosOpen, setBancosOpen] = useState(false);
+  const [bancosOpen, setBancosOpen] = useRestorableState("IntegracoesPage:IntegracoesPage:bancosOpen", false, { perInstance: true });
 
   // Primeira carga: até cada consulta responder não sabemos se a integração está ativa.
   // Nunca declarar "inativa"/"Conectar" nesse intervalo (evita o flash e o layout shift).
@@ -226,7 +227,7 @@ export function IntegracoesPage() {
 
   // CELULAR — mockup "Proposta · Integrações" (05/11/2026): quadradinhos compactos, sem rótulos de seção;
   // a faixa verde da esquerda marca a conectada. 
-  const [panel, setPanel] = useState<string | null>(null);
+  const [panel, setPanel] = useRestorableState<string | null>("IntegracoesPage:IntegracoesPage:panel", null, { perInstance: true });
   const mobileItems = items
         // Ativas primeiro; dentro de cada grupo, na ordem dos mockups: ClickSign, Google Agenda, Bancos, Asaas PJ.
     .sort((a, b) => STATUS_ORDER[a.statusKey] - STATUS_ORDER[b.statusKey] || INTEGRATIONS.indexOf(a.cfg) - INTEGRATIONS.indexOf(b.cfg))

@@ -21,6 +21,7 @@ import {
   type AirbnbAiToggle,
 } from "@/lib/channex.functions";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 const TOGGLES_KEY = ["airbnb-ai-toggles"] as const;
 const SENDERS_KEY = ["listing-senders"] as const;
@@ -119,7 +120,7 @@ function SenderPicker({
   disabled?: boolean;
   onPick: (channelId: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("AirbnbAiPanel:SenderPicker:open", false, { perInstance: true });
   const [q, setQ] = useState("");
   const current = sender.options.find((o) => o.channelId === sender.currentChannelId) ?? sender.options[0];
   const single = sender.options.length <= 1;

@@ -32,6 +32,7 @@ import {
   type LedgerEntry,
 } from "@/lib/owner-finance.functions";
 import { OwnerEmpty, StatsStrip } from "./owner-ui";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * ABA "FINANCEIRO" DA FICHA DO PROPRIETÁRIO (mockup P3).
@@ -95,7 +96,7 @@ export function OwnerFinancePanel({
   const [sort, setSort] = useState<Sort>("due_desc");
   const [dirs, setDirs] = useState<Dir[]>([]);
   const [sits, setSits] = useState<Sit[]>([]);
-  const [editing, setEditing] = useState<LedgerEntry | "new" | null>(null);
+  const [editing, setEditing] = useRestorableState<LedgerEntry | "new" | null>("OwnerFinancePanel:OwnerFinancePanel:editing", null, { perInstance: true });
 
   const totals = useMemo(() => {
     let rec = 0;

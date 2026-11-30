@@ -130,6 +130,7 @@ import { toast } from "sonner";
 import { UNDO_WINDOW_MS } from "@/components/UndoActionBar";
 import { cn } from "@/lib/utils";
 import { guideUrl } from "@/lib/site-url";
+import { useRestorableState } from "@/lib/window-restore";
 
 /** Contexto para que qualquer bloco de texto do guia (incluindo a lista de
  *  passos) renderize `[[tag:...]]` como link clicável e `[[info:...]]` com o
@@ -900,7 +901,7 @@ function Guide({ data }: { data: GuideOk }) {
   // mockup aprovado). NÃO só fecha, sem marcar nada; SIM segue o fluxo normal.
   // `earlyCheckinRef` é atualizado a cada render (mais abaixo, junto da regra
   // do horário) para valer também no "Consegui fazer o check-in!" do onboarding.
-  const [earlyCheckinOpen, setEarlyCheckinOpen] = useState(false);
+  const [earlyCheckinOpen, setEarlyCheckinOpen] = useRestorableState("g.$slug.index:Guide:earlyCheckinOpen", false, { perInstance: true });
   const earlyCheckinRef = useRef(false);
   useEffect(
     () => () => {
@@ -1216,7 +1217,7 @@ function Guide({ data }: { data: GuideOk }) {
 
   // Instruções de check-out abrem SOZINHAS à 00:00 do dia da saída (ou na 1ª
   // vez que o hóspede abrir o guia depois disso) — uma vez só por reserva.
-  const [checkoutTipOpen, setCheckoutTipOpen] = useState(false);
+  const [checkoutTipOpen, setCheckoutTipOpen] = useRestorableState("g.$slug.index:Guide:checkoutTipOpen", false, { perInstance: true });
   useEffect(() => {
     if (!checkoutBarDue || tourActive || needsGate || !accessRec?.checkoutDate) return;
     const k = `guide-checkout-tip:${slug}:${accessRec.checkoutDate}`;
@@ -1268,9 +1269,9 @@ function Guide({ data }: { data: GuideOk }) {
   };
 
   // Expansividade da barra "check-in libera em" — abre wi-fi/senhas
-  const [codesOpen, setCodesOpen] = useState(false);
-  const [locWifiOpen, setLocWifiOpen] = useState(false);
-  const [quickDialog, setQuickDialog] = useState<"checkin" | "saida" | null>(null);
+  const [codesOpen, setCodesOpen] = useRestorableState("g.$slug.index:Guide:codesOpen", false, { perInstance: true });
+  const [locWifiOpen, setLocWifiOpen] = useRestorableState("g.$slug.index:Guide:locWifiOpen", false, { perInstance: true });
+  const [quickDialog, setQuickDialog] = useRestorableState<"checkin" | "saida" | null>("g.$slug.index:Guide:quickDialog", null, { perInstance: true });
 
 
 
@@ -3405,7 +3406,7 @@ function ResidenciaCard({
 }: {
   item: { id: string; title: string; description?: string | null; body?: string | null };
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("g.$slug.index:ResidenciaCard:open", false, { perInstance: true });
   return (
     <>
       <button
@@ -5118,7 +5119,7 @@ function AccessBlock({
   hasPin: boolean;
   onShown?: (kind: "lock" | "gate") => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("g.$slug.index:AccessBlock:open", false, { perInstance: true });
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
   const Icon = kind === "gate" ? KeyRound : Lock;
@@ -5799,7 +5800,7 @@ function AccessCodesStrip({
   onMissingCodes?: () => void;
 }) {
   const [revealed, setRevealed] = useState(false);
-  const [instrOpen, setInstrOpen] = useState(false);
+  const [instrOpen, setInstrOpen] = useRestorableState("g.$slug.index:AccessCodesStrip:instrOpen", false, { perInstance: true });
   const isLight = theme === "light";
   const gLabel = (gateLabel || "").trim() || "Portão";
   const lLabel = (lockLabel || "").trim() || "Fechadura";
@@ -6169,7 +6170,7 @@ function AccessInstructionsSection({
   videoUrl: string;
   media: Array<{ url: string; type: "image" | "video" }>;
 }) {
-  const [preview, setPreview] = useState<{ url: string; type: "image" | "video" } | null>(null);
+  const [preview, setPreview] = useRestorableState<{ url: string; type: "image" | "video" } | null>("g.$slug.index:AccessInstructionsSection:preview", null, { perInstance: true });
   function ytEmbed(u: string): string | null {
     const m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{6,})/);
     return m ? `https://www.youtube.com/embed/${m[1]}` : null;

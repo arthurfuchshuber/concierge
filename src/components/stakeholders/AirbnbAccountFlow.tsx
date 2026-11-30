@@ -61,6 +61,7 @@ import { OnbProgress, OnbSteps } from "@/components/stakeholders/AirbnbOnboardin
 import { PhoneActionButton } from "@/components/PhoneActionButton";
 import { useUnsyncedProperties } from "./useUnsyncedProperties";
 import { StakeholderFormDialog, emptyStakeholderForm } from "./StakeholderFormDialog";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * FLUXO DAS CONTAS DO AIRBNB (mockups aprovados, 14/10/2026).
@@ -361,7 +362,7 @@ function OwnerPicker({
   /** Layout do passo "Vincular proprietários": altura 36px, placeholder próprio e realce âmbar quando falta. */
   row?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("AirbnbAccountFlow:OwnerPicker:open", false, { perInstance: true });
   const [term, setTerm] = useState("");
   const sel = owners.find((o) => o.id === value) ?? null;
   const t = term.trim().toLowerCase();
@@ -512,7 +513,7 @@ function PairPicker({
   missing?: boolean;
   footer?: { label: string; onClick: () => void };
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("AirbnbAccountFlow:PairPicker:open", false, { perInstance: true });
   const [term, setTerm] = useState("");
   const t = term.trim().toLowerCase();
   const list = options.filter((o) => !t || `${o.title} ${o.sub ?? ""}`.toLowerCase().includes(t));
@@ -697,7 +698,7 @@ function AirbnbAccountFlowInner({
   const dismissFn = useServerFn(setPropertySyncDismissed);
   const linkTwinFn = useServerFn(linkTwin);
 
-  const [step, setStep] = useState<Step>("start");
+  const [step, setStep] = useRestorableState<Step>("AirbnbAccountFlow:AirbnbAccountFlowInner:step", "start", { perInstance: true });
   const [channelId, setChannelId] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [ownerId, setOwnerId] = useState<string | null>(null);
@@ -719,7 +720,7 @@ function AirbnbAccountFlowInner({
   const [reauthId, setReauthId] = useState<string | null>(null);
   /** ReSincronizar: consulta a Channex ao vivo; no Conectar o catálogo vem do cache local. */
   const [liveCatalog, setLiveCatalog] = useState(false);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useRestorableState("AirbnbAccountFlow:AirbnbAccountFlowInner:formOpen", false, { perInstance: true });
   /** De → para: proprietário de cada anúncio escolhido (2 ou mais). */
   const [pairOwners, setPairOwners] = useState<Record<string, string>>({});
   // Gêmeos escolhidos no import: anúncio gêmeo → anúncio principal (mesmo imóvel físico).

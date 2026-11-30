@@ -56,6 +56,7 @@ import { isValidCPF, isValidCNPJ } from "@/lib/masks";
 import { type StakeholderKind } from "./constants";
 import { CategoryPicker } from "./CategoryPicker";
 import { AddressAutocomplete } from "./AddressAutocomplete";
+import { useRestorableState } from "@/lib/window-restore";
 
 export type StakeholderFormValues = {
   id: string | null;
@@ -249,7 +250,7 @@ export function StakeholderFormDialog({
   // validação abaixo precisa poder abrir a seção certa e rolar até o campo
   // inválido, o que o SectionGroup não controlado (usado no resto do app)
   // não permite de fora.
-  const [openSection, setOpenSection] = useState<string | null>(null);
+  const [openSection, setOpenSection] = useRestorableState<string | null>("StakeholderFormDialog:StakeholderFormDialog:openSection", null, { perInstance: true });
 
   // Presença em tempo real: só existe sala pra registros já salvos (com id) —
   // um cadastro novo, ainda sem id, não tem o que outra pessoa acompanhar.

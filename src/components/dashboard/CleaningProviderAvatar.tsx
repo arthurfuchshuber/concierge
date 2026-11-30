@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { getCleaningProviderBoard, setCleaningAssignment } from "@/lib/cleaning-assign.functions";
 import { EDIT_BTN } from "@/components/dashboard/edit-frame";
 import { useImpersonation } from "@/hooks/useImpersonation";
+import { useRestorableState } from "@/lib/window-restore";
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/);
@@ -161,7 +162,7 @@ export function CleaningProviderAvatar({
   const board = useCleaningBoard();
   const qc = useQueryClient();
   const setFn = useServerFn(setCleaningAssignment);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("CleaningProviderAvatar:CleaningProviderAvatar:open", false, { perInstance: true });
   const [q, setQ] = useState("");
   const b = board.data;
   const { realLog, resId, manualId, assignedId, defaultId, currentId, current } = resolveCleaningProvider(

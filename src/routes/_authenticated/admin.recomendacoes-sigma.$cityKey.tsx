@@ -23,6 +23,7 @@ import { ArrowLeft, Plus, Trash2, Loader2, Eye, EyeOff, MapPin, Link2, HelpCircl
 import { toast } from "sonner";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { PageHeader, ActionBar } from "@/components/ds/PageHeader";
+import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/admin/recomendacoes-sigma/$cityKey")({
   component: SigmaPackEditor,
@@ -98,7 +99,7 @@ function SigmaPackEditor() {
 }
 
 function ApplySigmaToGuideButton({ cityKey, disabled }: { cityKey: string; disabled?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRestorableState("admin.recomendacoes-sigma.$cityKey:ApplySigmaToGuideButton:open", false, { perInstance: true });
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const listFn = useServerFn(adminListPublishedGuidesForSigma);
   const applyFn = useServerFn(adminApplySigmaPackToProperty);
