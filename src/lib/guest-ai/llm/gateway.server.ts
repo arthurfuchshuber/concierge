@@ -175,6 +175,8 @@ export interface ValidatedRequest {
   spec: ModelSpec;
   provider: ProviderRequest;
   timeoutMs: number;
+  /** Envios ao provedor permitidos nesta chamada (1 ou 2). */
+  maxAttempts: number;
   inputChars: number;
   /** Partes de imagem da requisição (0 = só texto). */
   imageCount: number;
@@ -260,9 +262,11 @@ export function validateLlmRequest(req: LlmRequest): ValidatedRequest | null {
     if (typeof req.timeoutMs !== "number" || !Number.isFinite(req.timeoutMs)) return null;
     timeoutMs = Math.min(LIMITS.maxTimeoutMs, Math.max(LIMITS.minTimeoutMs, Math.floor(req.timeoutMs)));
   }
+  if (req.maxAttempts !== undefined && req.maxAttempts !== 1 && req.maxAttempts !== MAX_ATTEMPTS) return null;
   return {
     spec,
     timeoutMs,
+    maxAttempts: req.maxAttempts ?? MAX_ATTEMPTS,
     inputChars,
     imageCount,
     provider: {
@@ -465,7 +469,7 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
     const vFallback = fallbackId ? validateLlmRequest({ ...request, model: fallbackId }) : null;
     let cur: ValidatedRequest = v;
     try {
-      while (attempts < MAX_ATTEMPTS) {
+      while (attempts < v.maxAttempts) {
         if (deadline.firedReason) {
           // Cancelado/estourado antes de (re)tentar: nada vai à rede.
           lastError = failure(deadline.firedReason === "timeout" ? "timeout" : "aborted");
@@ -589,7 +593,7 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
         lastError = outcome.error;
         const remaining = v.timeoutMs - (now() - started);
         const canSwitch = cur === v && vFallback !== null && (isTransient(outcome.error.code) || FALLBACK_ON.has(outcome.error.code));
-        if ((!isTransient(outcome.error.code) && !canSwitch) || attempts >= MAX_ATTEMPTS || remaining < MIN_RETRY_BUDGET_MS) break;
+        if ((!isTransient(outcome.error.code) && !canSwitch) || attempts >= v.maxAttempts || remaining < MIN_RETRY_BUDGET_MS) break;
         if (canSwitch) cur = vFallback;
         try {
           await deadline.sleep(RETRY_BACKOFF_MS, schedule);

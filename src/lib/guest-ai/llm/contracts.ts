@@ -115,8 +115,14 @@ export interface LlmRequest {
   responseFormat?: LlmResponseFormat;
   /** 0–2. Omitido = padrão do provedor. Ignorado em modelos que não aceitam temperatura. */
   temperature?: number;
-  /** Prazo total da chamada (inclui nova tentativa). Padrão e máximo: 15 000 ms. */
+  /** Prazo total da chamada (inclui nova tentativa). Padrão: 15 000 ms; máximo: `LIMITS.maxTimeoutMs`. */
   timeoutMs?: number;
+  /**
+   * Máximo de envios ao provedor nesta chamada: 1 ou 2 (padrão 2, comportamento de sempre). Com 1 a chamada
+   * NUNCA é repetida sozinha: nem nova tentativa após falha transitória, nem troca para o modelo Reserva.
+   * Usado por rotinas de fundo que preferem esperar o próximo ciclo a repetir uma chamada de resultado incerto.
+   */
+  maxAttempts?: 1 | 2;
   /** Cancelamento externo (ex.: a conversa foi assumida por humano). */
   signal?: AbortSignal;
   /**

@@ -313,6 +313,28 @@ describe("F2-A · falhas: fail-closed limpo", () => {
     expect(r.error.code).toBe("provider_unavailable");
     expect(h.calls()).toBe(1);
   });
+  it("maxAttempts: 1 ⇒ a chamada nunca é repetida sozinha (5xx, rede, exceção), nem troca de modelo", async () => {
+    for (const first of [err("provider_unavailable", 503, true), err("network", null, true), new Error("ECONNRESET")]) {
+      for (const model of ["google/gemini-3.8-flash", "openai/gpt-6-astra"]) {
+        const h = harness([first, ok()]);
+        const r = failed(await generateGuestLlm(req({ model, maxAttempts: 1 }), h.deps));
+        expect(r.telemetry.attempts).toBe(1);
+        expect(h.calls()).toBe(1);
+      }
+    }
+    // sucesso na 1ª chamada continua sendo sucesso; sem a opção, o padrão segue em 2 envios
+    expect(succeeded(await generateGuestLlm(req({ maxAttempts: 1 }), harness([ok()]).deps)).telemetry.attempts).toBe(1);
+    expect(validateLlmRequest(req())?.maxAttempts).toBe(2);
+    expect(validateLlmRequest(req({ maxAttempts: 2 }))?.maxAttempts).toBe(2);
+  });
+  it("maxAttempts fora de 1 ou 2 ⇒ invalid_request, nada vai à rede", async () => {
+    for (const bad of [0, 3, 1.5, -1, Number.NaN]) {
+      const h = harness([ok()]);
+      const r = failed(await generateGuestLlm(req({ maxAttempts: bad as 1 }), h.deps));
+      expect(r.error.code).toBe("invalid_request");
+      expect(h.calls()).toBe(0);
+    }
+  });
 
   it("timeout de 15 s: o sinal entregue ao provedor é abortado e o resultado é 'timeout'", async () => {
     const h = harness(["hang"], { stepMs: 0 });
