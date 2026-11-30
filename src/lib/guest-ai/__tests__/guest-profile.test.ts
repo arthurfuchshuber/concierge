@@ -1,6 +1,6 @@
 /**
  * MEMÓRIA DO HÓSPEDE — leitura do perfil (duas portas), bloco do prompt, cadeia e extração da conta OTA.
- * Banco falso em memória; a migration é provada contra PostgreSQL real em `guest-profile-pg.test.ts`.
+ * Banco falso em memória; a migration é provada contra PostgreSQL real em `guest-memory-pg.test.ts`.
  */
 import { describe, expect, it } from "vitest";
 import {

@@ -1,27 +1,40 @@
 /**
- * MEMÓRIA DO HÓSPEDE · processo ASSÍNCRONO pós-checkout (diretriz do titular, 06/11/2026).
+ * MEMÓRIA DO HÓSPEDE · processo ASSÍNCRONO pós-checkout (diretriz do titular, 06/11/2026; revisão de 30/11/2026).
  *
- * Cada execução (o mesmo caminho idempotente serve à carga retroativa, quando autorizada):
- *  1. FAIL-CLOSED: só executa com `GUEST_MEMORY_WORKER=on` (exatamente) e teto diário válido em
- *     `GUEST_MEMORY_DAILY_COST_USD`; a configuração é validada antes de qualquer consulta ou chamada;
- *  2. lista estadias com CHECKOUT CONFIRMADO ainda sem memória (até 10, mais antigas primeiro);
- *  3. ADQUIRE cada estadia de forma exclusiva e atômica (`guest_ai_claim_stay_memory`): posse com prazo,
- *     recuperação de posse abandonada, até 3 tentativas, reserva do pior caso de custo no teto diário do
- *     banco (inclusive de tentativas concorrentes e interrompidas) e teto por execução;
- *  4. garante o perfil do TITULAR pelas identidades da Channex; reservas antigas recuperam a conta OTA do
- *     payload bruto da Channex (só o id; nada mais do payload é usado);
- *  5. lê a conversa da reserva (titular, acompanhante, equipe, notas internas) e os fatos de horário;
- *  6. UMA chamada ao modelo, com teto do pior caso conferido ANTES da rede;
- *  7. grava (só quem detém a posse vigente) o resumo da estadia e a memória consolidada, com
- *     `behavioral_notes` (hospitalidade) e `internal_assessment` (só equipe) separados.
- * Roda mesmo com a equipe no comando (`ai_paused`): é resumo, não resposta ao hóspede. Nunca envia nada a
- * ninguém. Logs só com códigos (nunca conteúdo da conversa, das notas ou da avaliação).
+ * QUANDO: a estadia fica PRONTA às 23h do dia do check-out, no fuso do imóvel (sem fuso conhecido, Brasília).
+ * O relógio do banco chama esta rotina a cada 5 minutos (migration `20261130233000_guest_memory_schedule.sql`);
+ * cada execução processa o que estiver pronto e a seguinte continua de onde parou, até a fila zerar. Sem nada
+ * pronto, a execução termina sem chamar o modelo e sem custo.
+ *
+ * Cada execução:
+ *  1. FAIL-CLOSED: só executa com `GUEST_MEMORY_WORKER=on` (exatamente); validado antes de qualquer consulta;
+ *  2. lista estadias no escopo (reserva da Channex, check-out confirmado, IA do imóvel ligada, estadia dentro de
+ *     um período com a IA ligada) e separa as que já estão prontas;
+ *  3. processa até 10 estadias AO MESMO TEMPO; cada uma é ADQUIRIDA de forma exclusiva e atômica
+ *     (`guest_ai_claim_stay_memory`), então execuções sobrepostas nunca processam a mesma estadia;
+ *  4. lê a conversa da reserva SÓ dentro dos períodos com a IA ligada (as 400 mensagens mais recentes);
+ *  5. o BANCO liga a estadia ao perfil do titular: este processo não informa conta, identidade nem perfil;
+ *  6. no máximo UMA chamada ao modelo por estadia em cada tentativa (sem repetição automática). O custo é só o do
+ *     orçamento existente (livro financeiro, origem `guest_memory.stay_summary`);
+ *  7. grava e conclui na mesma transação, com `behavioral_notes` (hospitalidade) e `internal_assessment`
+ *     (só equipe) separados.
+ * TENTATIVAS: chamada que saiu e não gerou resumo conta tentativa (`failed`); sem chamada (orçamento, preço,
+ * livro indisponível, falha antes do envio) é ADIAMENTO (`deferred`) e não consome nada. O banco reagenda:
+ * próxima hora; a partir da 3ª tentativa, uma por dia. Nenhuma estadia é descartada para sempre.
+ * TEMPO: a requisição do relógio espera 150 s; uma estadia só começa nos primeiros 70 s da execução.
+ * LIMITE DE TAXA: se o provedor recusar por excesso de chamadas (429), a execução para de começar estadias; as
+ * que ficaram voltam na execução seguinte.
+ * ALERTAS (para os administradores do SaaS, por push, no máximo um por tipo a cada 6 h, e no log): falhas
+ * repetidas, adiamentos repetidos, posse abandonada, limite de taxa e estadia pronta há mais de 6 h sem resumo.
+ * Roda mesmo com a equipe no comando (`ai_paused`): é resumo, não resposta ao hóspede. Nunca envia nada ao
+ * hóspede. Logs só com códigos (nunca conteúdo da conversa, das notas ou da avaliação).
  */
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
+import { LIMITS } from "@/lib/guest-ai/llm/contracts";
+import { modelSpec } from "@/lib/guest-ai/llm/models";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
-import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
-import { otaGuestAccountId } from "@/lib/channex-guest-identity";
+import { propertyTimeZoneOrNull, zonedTimeToUtc } from "@/lib/property-timezone";
 import { isGuestMemoryUnavailable, throwIfGuestMemoryUnavailable } from "./unavailable";
 import {
   StayMemoryOutputError,
@@ -44,49 +57,80 @@ import {
   type StaySpeaker,
 } from "./prompt";
 
-/** Teto do PIOR CASO por estadia, já contando a nova tentativa interna do Gateway (2 tentativas). */
-export const GUEST_MEMORY_MAX_CALL_COST_USD = 0.02;
-export const GUEST_MEMORY_GATEWAY_ATTEMPTS = 2;
 export const GUEST_MEMORY_MAX_OUTPUT_TOKENS = 2_048;
-/** Até 10 estadias por execução (limite homologado). */
-export const GUEST_MEMORY_DEFAULT_LIMIT = 10;
-export const GUEST_MEMORY_MAX_LIMIT = 10;
+/** Estadias processadas AO MESMO TEMPO em uma execução. */
+export const GUEST_MEMORY_CONCURRENCY = 10;
+/** Candidatas lidas por consulta à fila (o banco devolve no máximo isto). */
+export const GUEST_MEMORY_FETCH_LIMIT = 200;
+/** A estadia fica pronta às 23h do dia do check-out, no fuso do imóvel. */
+export const GUEST_MEMORY_READY_HOUR = 23;
+/** Fuso usado quando o do imóvel não é conhecido. */
+export const GUEST_MEMORY_DEFAULT_TIME_ZONE = "America/Sao_Paulo";
+/** Estadia pronta há mais do que isto sem resumo dispara alerta. */
+export const GUEST_MEMORY_OVERDUE_MS = 6 * 3_600_000;
 export const GUEST_MEMORY_MAX_MESSAGES = 400;
 /** Prazo de posse de uma estadia (s). Vencido, outro worker pode recuperar (a tentativa conta). */
 export const GUEST_MEMORY_LEASE_SECONDS = 300;
-export const GUEST_MEMORY_MAX_DAILY_CAP_USD = 10;
+/** Prazo da chamada ao modelo: o máximo do Gateway (rotina de fundo; bem menor que a posse de 300 s). */
+export const GUEST_MEMORY_TIMEOUT_MS = LIMITS.maxTimeoutMs;
+/** Folga técnica (tokens) para a moldura do pedido ao reservar espaço na janela de contexto. */
+export const GUEST_MEMORY_CONTEXT_MARGIN_TOKENS = 1_024;
+/**
+ * Espera da requisição do relógio (`timeout_milliseconds` em `supabase/migrations/20261130233000_guest_memory_schedule.sql`).
+ * Sem esse parâmetro o `pg_net` corta o pedido em 5 s. É o mesmo valor do disparo do turno longo da IA.
+ */
+export const GUEST_MEMORY_REQUEST_WAIT_MS = 150_000;
+/**
+ * Uma estadia só COMEÇA nos primeiros 70 s do ciclo: assim a mais lenta possível (45 s do resumo + 15 s do
+ * aprendizado pós-estadia + gravação) termina antes de a requisição do agendamento ser encerrada. O que não
+ * começou nem é adquirido: fica para o próximo ciclo, sem tentativa e sem adiamento.
+ */
+export const GUEST_MEMORY_START_WINDOW_MS = 70_000;
 
 export interface GuestMemoryConfig {
   enabled: true;
-  dailyCapUsd: number;
-  limit: number;
-  runBudgetUsd: number;
 }
 
 /**
- * Configuração FAIL-CLOSED: `null` ⇒ não executa. Habilita só com `GUEST_MEMORY_WORKER` exatamente `on` e
- * `GUEST_MEMORY_DAILY_COST_USD` numérico em (0, 10]. Ausente, vazio, `off`, `ON`, `true`, ` on`… ⇒ desligado.
+ * Configuração FAIL-CLOSED: `null` ⇒ não executa. Habilita só com `GUEST_MEMORY_WORKER` exatamente `on`.
+ * Ausente, vazio, `off`, `ON`, `true`, ` on`… ⇒ desligado. Não existe configuração financeira da memória.
  */
 export function guestMemoryConfig(
   env: Record<string, string | undefined>,
-  limit?: number,
 ): GuestMemoryConfig | null {
-  if (env["GUEST_MEMORY_WORKER"] !== "on") return null;
-  const rawCap = env["GUEST_MEMORY_DAILY_COST_USD"];
-  if (typeof rawCap !== "string" || !/^\d+(\.\d+)?$/.test(rawCap)) return null;
-  const cap = Number(rawCap);
-  if (!Number.isFinite(cap) || cap <= 0 || cap > GUEST_MEMORY_MAX_DAILY_CAP_USD) return null;
-  const want =
-    typeof limit === "number" && Number.isFinite(limit)
-      ? Math.floor(limit)
-      : GUEST_MEMORY_DEFAULT_LIMIT;
-  const n = Math.max(1, Math.min(GUEST_MEMORY_MAX_LIMIT, want));
-  return {
-    enabled: true,
-    dailyCapUsd: cap,
-    limit: n,
-    runBudgetUsd: Math.min(cap, n * GUEST_MEMORY_MAX_CALL_COST_USD),
-  };
+  return env["GUEST_MEMORY_WORKER"] === "on" ? { enabled: true } : null;
+}
+
+/**
+ * LIMITE TÉCNICO do tamanho do pedido (não é valor em dólar): o que cabe na janela de contexto do modelo depois
+ * de reservadas a saída e a moldura — contando cada byte como um token, que é o limite superior — e o limite de
+ * caracteres que o próprio Gateway aceita. `null` ⇒ modelo fora do catálogo.
+ */
+export function guestMemoryInputLimits(
+  modelId: string,
+): { maxInputBytes: number; maxInputChars: number } | null {
+  const spec = modelSpec(modelId);
+  if (!spec) return null;
+  const bytes =
+    spec.contextWindowTokens - GUEST_MEMORY_MAX_OUTPUT_TOKENS - GUEST_MEMORY_CONTEXT_MARGIN_TOKENS;
+  return bytes > 0 ? { maxInputBytes: bytes, maxInputChars: LIMITS.maxTotalChars } : null;
+}
+
+/** Período em que a IA esteve ligada no imóvel (`to` nulo = até agora). Vem do banco, na aquisição. */
+export interface AiOnPeriod {
+  from: string;
+  to: string | null;
+}
+
+/** A mensagem é de um período em que a IA estava ligada? Data inválida ou fora de todos os períodos ⇒ não. */
+export function withinAiOn(at: string, periods: readonly AiOnPeriod[]): boolean {
+  const t = Date.parse(at);
+  if (!Number.isFinite(t)) return false;
+  return periods.some((p) => {
+    const from = Date.parse(p.from);
+    const to = p.to === null ? Number.POSITIVE_INFINITY : Date.parse(p.to);
+    return Number.isFinite(from) && !Number.isNaN(to) && t >= from && t < to;
+  });
 }
 
 /** WhatsApp de número que não é telefone oficial do titular ⇒ acompanhante (nunca vira preferência do titular). */
@@ -102,12 +146,37 @@ export interface PendingStay {
   propertyId: string;
   tenantId: string;
   checkoutDate: string;
+  /** Fuso do imóvel (IANA); `null` ⇒ Brasília. */
+  timeZone?: string | null;
+}
+
+/** Instante em que a estadia fica pronta: 23h do dia do check-out no fuso do imóvel. `null` ⇒ data inválida. */
+export function stayReadyAt(stay: Pick<PendingStay, "checkoutDate" | "timeZone">): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(stay.checkoutDate);
+  if (!m) return null;
+  const tz = stay.timeZone || GUEST_MEMORY_DEFAULT_TIME_ZONE;
+  try {
+    return zonedTimeToUtc(
+      Number(m[1]),
+      Number(m[2]),
+      Number(m[3]),
+      GUEST_MEMORY_READY_HOUR,
+      0,
+      tz,
+    ).getTime();
+  } catch {
+    return zonedTimeToUtc(
+      Number(m[1]),
+      Number(m[2]),
+      Number(m[3]),
+      GUEST_MEMORY_READY_HOUR,
+      0,
+      GUEST_MEMORY_DEFAULT_TIME_ZONE,
+    ).getTime();
+  }
 }
 
 export interface StayMaterial {
-  otaGuestId: string | null;
-  phones: string[];
-  guestName: string | null;
   checkinDate: string | null;
   checkoutDate: string | null;
   checkinTime: string | null;
@@ -126,57 +195,115 @@ export interface ProfileMemory {
 }
 
 export type ClaimResult =
-  | { kind: "claimed"; token: string; attempt: number }
-  | { kind: "completed" | "busy" | "exhausted" | "budget_daily_exceeded" | "invalid" };
+  | { kind: "claimed"; token: string; cycle: number; attempts: number; aiOn: AiOnPeriod[] }
+  | { kind: "completed" | "busy" | "not_due" | "out_of_scope" | "invalid" };
+
+export type BindResult =
+  { kind: "bound" } | { kind: "no_anchor"; reason: string } | { kind: "lease_lost" | "invalid" };
+
+export type ProfileResult =
+  | { kind: "ok"; memory: ProfileMemory }
+  | { kind: "lease_lost" | "not_bound" | "titular_mismatch" | "invalid" };
+
+export type RecordResult =
+  "recorded" | "exists" | "lease_lost" | "not_bound" | "titular_mismatch" | "invalid";
+
+/** Estadias ainda sem resumo (aguardando nova tentativa ou em processamento) e as que pedem atenção. */
+export interface StayMemoryBacklog {
+  open: number;
+  /** 3 ou mais tentativas sem resumo: passaram para uma tentativa por dia. */
+  repeatedFailures: number;
+  /** 24 ou mais adiamentos (ex.: orçamento do dia esgotado ciclo após ciclo). */
+  repeatedDeferrals: number;
+  /** Posse vencida sem encerramento (processo interrompido no meio); será recuperada no próximo ciclo. */
+  abandonedLeases: number;
+}
 
 /** Acesso a dados do processo (Supabase em produção; memória nos testes). */
 export interface GuestMemoryStore {
   /** Leitura sem efeitos para detectar estruturas opcionais antes de adquirir itens da fila. */
   available?(): Promise<void>;
+  /** Candidatas na ordem da fila (mais antigas primeiro), até `limit`. A prontidão (23h) é decidida aqui no processo. */
   pending(limit: number): Promise<PendingStay[]>;
-  /** Aquisição exclusiva e atômica, com reserva de custo no teto diário. */
-  claim(
-    stay: PendingStay,
-    opts: { leaseSeconds: number; reserveUsd: number; dailyCapUsd: number },
-  ): Promise<ClaimResult>;
-  material(stay: PendingStay): Promise<StayMaterial | null>;
-  upsertTitular(
-    tenantId: string,
-    ota: string | null,
-    phones: string[],
-    name: string | null,
-  ): Promise<{ canonicalId: string } | { skipped: string }>;
-  profile(tenantId: string, canonicalId: string): Promise<ProfileMemory | null>;
+  /** Aquisição exclusiva e atômica. Sem valor em dólar: o orçamento é conferido no livro financeiro. */
+  claim(stay: PendingStay, opts: { leaseSeconds: number }): Promise<ClaimResult>;
+  /** Conversa e fatos da estadia; só mensagens dos períodos com a IA ligada. */
+  material(stay: PendingStay, aiOn: readonly AiOnPeriod[]): Promise<StayMaterial | null>;
+  /** O BANCO liga a estadia ao perfil do titular, a partir da reserva da Channex. */
+  bindTitular(reservationId: string, token: string): Promise<BindResult>;
+  /** Memória anterior do titular DESTA reserva (inclui a avaliação interna); só com a posse vigente. */
+  profile(reservationId: string, token: string): Promise<ProfileResult>;
+  /** Grava o resumo e conclui a estadia na mesma transação. */
   record(input: {
-    tenantId: string;
-    canonicalId: string;
     reservationId: string;
-    checkoutDate: string;
     token: string;
     result: StayMemoryResult;
-  }): Promise<"recorded" | "exists" | "lease_lost" | "invalid">;
+    callSent: boolean;
+  }): Promise<RecordResult>;
+  /** Encerra SEM resumo: `failed` exige chamada enviada; `deferred` exige nenhuma. */
   finish(
     reservationId: string,
     token: string,
-    status: "done" | "skipped" | "failed",
+    status: "skipped" | "failed" | "deferred",
     reason: string,
-    spentUsd: number,
+    callSent: boolean,
   ): Promise<"finished" | "lease_lost" | "invalid">;
+  /** Acompanhamento das estadias pendentes (`guest_ai_stay_memory_backlog`). Só leitura. */
+  backlog?(): Promise<StayMemoryBacklog>;
+  /**
+   * Entrega um alerta à equipe do SaaS (push aos administradores + registro em `ai_alerts`), no máximo um por tipo
+   * a cada 6 h. Devolve se entregou. Só códigos e contagens: nunca conteúdo.
+   */
+  notify?(code: GuestMemoryAlertCode, detail: Record<string, number>): Promise<boolean>;
 }
 
 export interface GuestMemoryCycleDeps {
   store: GuestMemoryStore;
   env?: Record<string, string | undefined>;
   provider?: LlmProvider;
-  limit?: number;
   modelId?: string;
   log?: (event: Record<string, unknown>) => void;
+  /** Relógio (ms) para o tempo do ciclo; padrão `Date.now`. */
+  now?: () => number;
+  /** Alertas operacionais (códigos e contagens; nunca conteúdo). Padrão: `store.notify` (push aos administradores). */
+  alert?: (code: GuestMemoryAlertCode, detail: Record<string, number>) => void;
   /**
    * Aprendizado contínuo (10/11/2026): depois que a memória da estadia é GRAVADA (uma vez por estadia, pela
-   * posse exclusiva), propõe candidatos `pending` a partir da conversa. Falha aqui nunca afeta a memória.
+   * posse exclusiva), aciona o extrator de aprendizado com a conversa. O que ele registra e como entra em uso é
+   * regra do módulo de aprendizado (`src/lib/guest-ai-learning/`), não deste processo. Falha aqui nunca afeta a memória.
    */
   learning?: (input: ExtractInput) => Promise<ExtractResult>;
 }
+
+export type GuestMemoryAlertCode =
+  "repeated_failures" | "repeated_deferrals" | "abandoned_leases" | "rate_limited" | "overdue";
+
+/** Texto do alerta à equipe do SaaS (só contagens; nenhum dado de hóspede). */
+export const GUEST_MEMORY_ALERT_TEXT: Record<
+  GuestMemoryAlertCode,
+  (d: Record<string, number>) => { title: string; body: string }
+> = {
+  overdue: (d) => ({
+    title: "Memória do hóspede atrasada",
+    body: `${d["count"] ?? 0} estadia(s) prontas há mais de 6 h sem resumo. O processo segue tentando.`,
+  }),
+  repeated_failures: (d) => ({
+    title: "Memória do hóspede com falhas repetidas",
+    body: `${d["count"] ?? 0} estadia(s) com 3 ou mais tentativas sem resumo. Seguem uma vez por dia.`,
+  }),
+  repeated_deferrals: (d) => ({
+    title: "Memória do hóspede adiada repetidamente",
+    body: `${d["count"] ?? 0} estadia(s) adiadas 24 vezes ou mais (ex.: orçamento do dia esgotado).`,
+  }),
+  abandoned_leases: (d) => ({
+    title: "Memória do hóspede interrompida",
+    body: `${d["count"] ?? 0} estadia(s) interrompidas no meio. Serão retomadas na próxima execução.`,
+  }),
+  rate_limited: (d) => ({
+    title: "Memória do hóspede: limite de chamadas",
+    body: `O provedor recusou ${d["count"] ?? 0} chamada(s) por excesso. O restante continua na próxima execução.`,
+  }),
+};
 
 const LEARNING_SPEAKER: Record<StaySpeaker, TranscriptSpeaker> = {
   hospede_titular: "guest",
@@ -192,15 +319,36 @@ export interface GuestMemoryCycleResult {
   processed: number;
   recorded: number;
   skipped: number;
+  /** Ciclos em que a chamada saiu e não gerou resumo: contam tentativa. */
   failed: number;
+  /** Ciclos encerrados sem chamada (orçamento, preço, livro indisponível, falha antes do envio): não contam. */
+  deferred: number;
+  /** A posse venceu ou foi substituída durante o processamento: nada foi gravado por este ciclo. */
+  leaseLost: number;
   notClaimed: number;
-  stoppedBy: "none" | "run_budget" | "daily_budget" | "not_activated";
+  /** Estadias prontas que não chegaram a começar (tempo da execução ou limite de taxa): voltam na próxima. */
+  notStarted: number;
+  /** Candidatas ainda não prontas (antes das 23h do dia do check-out). */
+  notReady: number;
+  /** Estadias prontas há mais de 6 h ainda sem resumo ao fim da execução. */
+  overdue: number;
+  /** Chamadas recusadas pelo provedor por excesso de chamadas nesta execução. */
+  rateLimited: number;
+  stoppedBy: "none" | "not_activated" | "time_budget" | "rate_limited";
+  /** Alertas emitidos nesta execução. */
+  alerts: GuestMemoryAlertCode[];
+  /** Situação da fila depois do ciclo; `null` se a leitura falhou (o ciclo não depende dela). */
+  backlog: StayMemoryBacklog | null;
+  /** Custo técnico calculado das chamadas deste ciclo (o mesmo valor que vai ao livro financeiro; não é cobrança). */
   costUsd: number;
   /** Custo das extrações de aprendizado (separado do custo da memória). */
   learningCostUsd: number;
 }
 
-/** Processa um lote de estadias. Nunca lança por falha de uma estadia; erros viram códigos fechados. */
+/**
+ * Processa as estadias PRONTAS (23h do dia do check-out no fuso do imóvel), até 10 ao mesmo tempo, enquanto houver
+ * tempo na execução. Nunca lança por falha de uma estadia; erros viram códigos fechados.
+ */
 export async function runGuestMemoryCycle(
   deps: GuestMemoryCycleDeps,
 ): Promise<GuestMemoryCycleResult> {
@@ -210,100 +358,107 @@ export async function runGuestMemoryCycle(
     recorded: 0,
     skipped: 0,
     failed: 0,
+    deferred: 0,
+    leaseLost: 0,
     notClaimed: 0,
+    notStarted: 0,
+    notReady: 0,
+    overdue: 0,
+    rateLimited: 0,
     stoppedBy: "none",
+    alerts: [],
+    backlog: null,
     costUsd: 0,
     learningCostUsd: 0,
   };
   // FAIL-CLOSED: nada é consultado, adquirido ou chamado sem configuração explícita e válida
-  const cfg = guestMemoryConfig(deps.env ?? process.env, deps.limit);
+  const cfg = guestMemoryConfig(deps.env ?? process.env);
   if (!cfg) return { ...result, status: "off" };
   const log = deps.log ?? ((e) => console.info("[guest-memory]", JSON.stringify(e)));
-  // Rotina de fundo com teto de US$ 0,01 por tentativa: roda no Reserva do catálogo (o Titular não cabe no teto).
   const modelId = deps.modelId ?? GUEST_AI_RESERVE_MODEL;
-  const notActivated = () => {
-    console.warn("[guest-memory] recurso não ativado; ciclo encerrado sem consumir a fila");
-    return { ...result, stoppedBy: "not_activated" as const };
-  };
-  let pending: PendingStay[];
-  try {
-    await deps.store.available?.();
-    pending = await deps.store.pending(cfg.limit);
-  } catch (error) {
-    if (isGuestMemoryUnavailable(error)) return notActivated();
-    throw error;
-  }
-  let reservedThisRun = 0;
+  const limits = guestMemoryInputLimits(modelId);
+  const now = deps.now ?? Date.now;
+  const startedAt = now();
+  let unavailable = false;
+  let throttled = false;
+  const timeLeft = () => now() - startedAt <= GUEST_MEMORY_START_WINDOW_MS;
 
-  for (const stay of pending.slice(0, cfg.limit)) {
-    // teto por execução: reserva o pior caso ANTES de adquirir a estadia
-    if (reservedThisRun + GUEST_MEMORY_MAX_CALL_COST_USD > cfg.runBudgetUsd + 1e-9) {
-      result.stoppedBy = "run_budget";
-      break;
-    }
+  async function processStay(stay: PendingStay): Promise<void> {
     let claim: ClaimResult;
     try {
-      claim = await deps.store.claim(stay, {
-        leaseSeconds: GUEST_MEMORY_LEASE_SECONDS,
-        reserveUsd: GUEST_MEMORY_MAX_CALL_COST_USD,
-        dailyCapUsd: cfg.dailyCapUsd,
-      });
+      claim = await deps.store.claim(stay, { leaseSeconds: GUEST_MEMORY_LEASE_SECONDS });
     } catch (error) {
-      if (isGuestMemoryUnavailable(error)) return notActivated();
+      if (isGuestMemoryUnavailable(error)) {
+        unavailable = true;
+        return;
+      }
       claim = { kind: "invalid" };
-    }
-    if (claim.kind === "budget_daily_exceeded") {
-      result.stoppedBy = "daily_budget";
-      log({ reservation: stay.reservationId, status: "not_claimed", reason: claim.kind });
-      break;
     }
     if (claim.kind !== "claimed") {
       result.notClaimed += 1;
       log({ reservation: stay.reservationId, status: "not_claimed", reason: claim.kind });
-      continue;
+      return;
     }
     const lease = claim;
-    reservedThisRun += GUEST_MEMORY_MAX_CALL_COST_USD;
     result.processed += 1;
-    let spent = 0;
-    const done = async (status: "done" | "skipped" | "failed", reason: string) => {
+    // só vira verdadeiro quando o Gateway de fato enviou a chamada ao provedor
+    let callSent = false;
+    const leaseLost = (step: string) => {
+      result.leaseLost += 1;
+      log({
+        reservation: stay.reservationId,
+        cycle: lease.cycle,
+        status: "lease_lost",
+        reason: step,
+      });
+    };
+    /** Encerra sem resumo. Falha só existe com chamada enviada; sem chamada é adiamento (não consome tentativa). */
+    const close = async (status: "skipped" | "failed" | "deferred", reason: string) => {
+      const final = status === "failed" && !callSent ? "deferred" : status;
       await deps.store
-        .finish(stay.reservationId, lease.token, status, reason, Math.round(spent * 1e6) / 1e6)
-        .catch((error: unknown) => { throwIfGuestMemoryUnavailable(error); });
-      if (status === "done") result.recorded += 1;
-      else if (status === "skipped") result.skipped += 1;
-      else result.failed += 1;
-      log({ reservation: stay.reservationId, attempt: lease.attempt, status, reason });
+        .finish(stay.reservationId, lease.token, final, reason, callSent)
+        .catch((error: unknown) => {
+          throwIfGuestMemoryUnavailable(error);
+        });
+      if (final === "skipped") result.skipped += 1;
+      else if (final === "failed") result.failed += 1;
+      else result.deferred += 1;
+      log({ reservation: stay.reservationId, cycle: lease.cycle, status: final, reason });
     };
     try {
-      const m = await deps.store.material(stay);
+      const m = await deps.store.material(stay, lease.aiOn);
       if (!m) {
-        await done("skipped", "material_missing");
-        continue;
+        await close("skipped", "material_missing");
+        return;
       }
-      const titular = await deps.store.upsertTitular(
-        stay.tenantId,
-        m.otaGuestId,
-        m.phones,
-        m.guestName,
-      );
-      if ("skipped" in titular) {
-        await done("skipped", `titular_${titular.skipped}`);
-        continue;
+      const bound = await deps.store.bindTitular(stay.reservationId, lease.token);
+      if (bound.kind === "lease_lost") {
+        leaseLost("bind");
+        return;
       }
-      const profile = await deps.store.profile(stay.tenantId, titular.canonicalId);
-      if (!profile) {
-        await done("failed", "profile_missing");
-        continue;
+      if (bound.kind === "no_anchor") {
+        await close("skipped", `titular_${bound.reason}`);
+        return;
       }
-      if (profile.reservationIds.has(stay.reservationId)) {
-        await done("done", "already_recorded");
-        continue;
+      if (bound.kind !== "bound") {
+        await close("deferred", "titular_invalid");
+        return;
       }
+      const prof = await deps.store.profile(stay.reservationId, lease.token);
+      if (prof.kind === "lease_lost") {
+        leaseLost("profile");
+        return;
+      }
+      if (prof.kind !== "ok") {
+        await close("deferred", `profile_${prof.kind}`);
+        return;
+      }
+      const profile = prof.memory;
 
       let memory: StayMemoryResult;
-      if (m.messages.length === 0) {
-        // sem conversa: registra a estadia sem chamar o modelo; a memória consolidada fica como estava
+      if (m.messages.length === 0 || profile.reservationIds.has(stay.reservationId)) {
+        // sem conversa (ou estadia já resumida): nenhuma chamada ao modelo; a memória consolidada fica como estava.
+        // Para a já resumida, a gravação devolve `exists` e só conclui a estadia.
         memory = {
           summary: {
             versao: GUEST_MEMORY_VERSION,
@@ -319,25 +474,22 @@ export async function runGuestMemoryCycle(
           },
         };
       } else {
-        const prompt = buildStayMemoryPrompt(
-          {
-            previousNotes: profile.notes,
-            previousAssessment: profile.assessment,
-            previousStays: profile.stays,
-            stay: { checkinDate: m.checkinDate, checkoutDate: m.checkoutDate },
-            facts: deriveStayFacts(m),
-            messages: m.messages.slice(-GUEST_MEMORY_MAX_MESSAGES),
-          },
-          {
-            modelId,
-            maxOutputTokens: GUEST_MEMORY_MAX_OUTPUT_TOKENS,
-            // o teto vale para o pior caso das DUAS tentativas que o Gateway pode fazer
-            maxCallCostUsd: GUEST_MEMORY_MAX_CALL_COST_USD / GUEST_MEMORY_GATEWAY_ATTEMPTS,
-          },
-        );
+        const prompt = limits
+          ? buildStayMemoryPrompt(
+              {
+                previousNotes: profile.notes,
+                previousAssessment: profile.assessment,
+                previousStays: profile.stays,
+                stay: { checkinDate: m.checkinDate, checkoutDate: m.checkoutDate },
+                facts: deriveStayFacts(m),
+                messages: m.messages.slice(-GUEST_MEMORY_MAX_MESSAGES),
+              },
+              limits,
+            )
+          : null;
         if (!prompt) {
-          await done("failed", "budget_call_exceeded");
-          continue;
+          await close("deferred", limits ? "request_too_large" : "model_missing");
+          return;
         }
         const llm = await generateGuestLlm(
           {
@@ -347,49 +499,72 @@ export async function runGuestMemoryCycle(
             maxOutputTokens: GUEST_MEMORY_MAX_OUTPUT_TOKENS,
             reasoningEffort: "low",
             responseFormat: "json",
-            traceId: `gm-${stay.reservationId}`.slice(0, 80),
+            timeoutMs: GUEST_MEMORY_TIMEOUT_MS,
+            // UMA chamada por ciclo: resultado incerto nunca é repetido na hora; a estadia volta no próximo ciclo
+            maxAttempts: 1,
+            // o rastro é a posse do ciclo: liga cada linha do livro financeiro ao ciclo que a gerou
+            traceId: `gm-${lease.token}`.slice(0, 80),
             cost: { origin: "guest_memory.stay_summary", reservationId: stay.reservationId },
           },
           { provider: deps.provider },
         );
-        spent = llm.telemetry.costUsd;
-        result.costUsd += spent;
+        callSent = llm.telemetry.attempts >= 1;
+        result.costUsd += llm.telemetry.costUsd;
+        if (!llm.ok && llm.error.code === "rate_limited") {
+          // o provedor recusou por excesso de chamadas: esta execução para de começar estadias
+          result.rateLimited += 1;
+          throttled = true;
+        }
         if (!llm.ok) {
-          await done("failed", `llm_${llm.error.code}`);
-          continue;
+          await close("failed", `llm_${llm.error.code}`);
+          return;
         }
         try {
           memory = validateStayMemoryOutput(llm.json, prompt.refs);
         } catch (e) {
-          await done(
+          await close(
             "failed",
             e instanceof StayMemoryOutputError ? `output_${e.code}` : "output_invalid",
           );
-          continue;
+          return;
         }
       }
       const rec = await deps.store.record({
-        tenantId: stay.tenantId,
-        canonicalId: titular.canonicalId,
         reservationId: stay.reservationId,
-        checkoutDate: stay.checkoutDate,
         token: lease.token,
         result: memory,
+        callSent,
       });
-      await done(rec === "recorded" || rec === "exists" ? "done" : "failed", rec);
+      if (rec === "lease_lost") {
+        leaseLost("record");
+        return;
+      }
+      if (rec !== "recorded" && rec !== "exists") {
+        await close("failed", `record_${rec}`);
+        return;
+      }
+      result.recorded += 1;
+      log({ reservation: stay.reservationId, cycle: lease.cycle, status: "done", reason: rec });
       if (rec === "recorded" && m.messages.length > 0) {
         try {
           const learn =
             deps.learning ??
             (async (i: ExtractInput) =>
-              (await import("@/lib/guest-ai-learning/extractor.server")).extractAndProposeLearnings(i, {
-                env: deps.env,
-                provider: deps.provider,
-              }));
+              (await import("@/lib/guest-ai-learning/extractor.server")).extractAndProposeLearnings(
+                i,
+                {
+                  env: deps.env,
+                  provider: deps.provider,
+                },
+              ));
           const lr = await learn({
             trigger: "checkout_done",
             propertyId: stay.propertyId,
-            messages: m.messages.map((x) => ({ id: x.id, speaker: LEARNING_SPEAKER[x.speaker] ?? "other", text: x.text })),
+            messages: m.messages.map((x) => ({
+              id: x.id,
+              speaker: LEARNING_SPEAKER[x.speaker] ?? "other",
+              text: x.text,
+            })),
             traceId: stay.reservationId,
             reservationId: stay.reservationId,
           });
@@ -399,12 +574,118 @@ export async function runGuestMemoryCycle(
         }
       }
     } catch (error) {
-      if (isGuestMemoryUnavailable(error)) return notActivated();
-      await done("failed", "internal_error");
+      if (isGuestMemoryUnavailable(error)) {
+        unavailable = true;
+        return;
+      }
+      await close("failed", "internal_error");
     }
+  }
+
+  // Lê a fila, separa o que está pronto e processa em paralelo; repete enquanto houver tempo e estadia nova pronta.
+  const attempted = new Set<string>();
+  let lastCandidates: PendingStay[] = [];
+  for (;;) {
+    let candidates: PendingStay[];
+    try {
+      await deps.store.available?.();
+      candidates = await deps.store.pending(GUEST_MEMORY_FETCH_LIMIT);
+    } catch (error) {
+      if (isGuestMemoryUnavailable(error)) {
+        unavailable = true;
+        break;
+      }
+      throw error;
+    }
+    lastCandidates = candidates;
+    const t = now();
+    const ready = candidates.filter((c) => {
+      const at = stayReadyAt(c);
+      return at !== null && at <= t && !attempted.has(c.reservationId);
+    });
+    if (ready.length === 0) break;
+    let next = 0;
+    if (attempted.size === 0) {
+      // a PRIMEIRA estadia da execução vai sozinha: se faltar estrutura no banco ou o provedor recusar por
+      // excesso, a execução para antes de disparar as outras
+      const first = ready[next++]!;
+      attempted.add(first.reservationId);
+      await processStay(first);
+    }
+    const worker = async () => {
+      while (next < ready.length && !unavailable && !throttled && timeLeft()) {
+        const stay = ready[next++]!;
+        attempted.add(stay.reservationId);
+        await processStay(stay);
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(GUEST_MEMORY_CONCURRENCY, ready.length - next) }, worker),
+    );
+    if (unavailable || throttled || !timeLeft()) {
+      result.notStarted += ready.length - next;
+      break;
+    }
+  }
+  if (unavailable) {
+    console.warn("[guest-memory] recurso não ativado; execução encerrada sem consumir a fila");
+    result.stoppedBy = "not_activated";
+  } else if (throttled) {
+    result.stoppedBy = "rate_limited";
+  } else if (!timeLeft()) {
+    result.stoppedBy = "time_budget";
+  }
+  if (result.notStarted > 0)
+    log({ status: "cycle_stopped", reason: `${result.stoppedBy}_${result.notStarted}` });
+  const end = now();
+  for (const c of lastCandidates) {
+    const at = stayReadyAt(c);
+    if (at === null || at > end) result.notReady += 1;
   }
   result.costUsd = Math.round(result.costUsd * 1e6) / 1e6;
   result.learningCostUsd = Math.round(result.learningCostUsd * 1e6) / 1e6;
+  if (result.stoppedBy === "not_activated") return result;
+
+  // ACOMPANHAMENTO: nenhuma estadia é descartada, então as que insistem em falhar ou atrasar precisam aparecer.
+  const alerts: Array<[GuestMemoryAlertCode, Record<string, number>]> = [];
+  if (result.rateLimited > 0) alerts.push(["rate_limited", { count: result.rateLimited }]);
+  try {
+    const pendingNow = await deps.store.pending(GUEST_MEMORY_FETCH_LIMIT);
+    result.overdue = pendingNow.filter((c) => {
+      const at = stayReadyAt(c);
+      return at !== null && end - at > GUEST_MEMORY_OVERDUE_MS;
+    }).length;
+    if (result.overdue > 0) alerts.push(["overdue", { count: result.overdue }]);
+  } catch {
+    /* leitura de acompanhamento: falha aqui nunca desfaz o que a execução gravou */
+  }
+  try {
+    const backlog = (await deps.store.backlog?.()) ?? null;
+    result.backlog = backlog;
+    if (backlog) {
+      if (backlog.repeatedFailures > 0)
+        alerts.push(["repeated_failures", { count: backlog.repeatedFailures, open: backlog.open }]);
+      if (backlog.repeatedDeferrals > 0)
+        alerts.push([
+          "repeated_deferrals",
+          { count: backlog.repeatedDeferrals, open: backlog.open },
+        ]);
+      if (backlog.abandonedLeases > 0)
+        alerts.push(["abandoned_leases", { count: backlog.abandonedLeases, open: backlog.open }]);
+    }
+  } catch {
+    /* idem */
+  }
+  for (const [code, detail] of alerts) {
+    result.alerts.push(code);
+    console.error("[ALERTA][guest-memory]", code, JSON.stringify(detail));
+    try {
+      if (deps.alert) deps.alert(code, detail);
+      else await deps.store.notify?.(code, detail);
+    } catch {
+      /* o alerta nunca derruba a execução; o registro no log já foi feito */
+    }
+  }
   return result;
 }
 
@@ -440,20 +721,41 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
       const { data, error } = await admin.rpc("guest_ai_pending_stay_memories", { p_limit: limit });
       throwIfGuestMemoryUnavailable(error);
       if (error || !Array.isArray(data)) throw new Error("pending_failed");
-      return (data as Array<Record<string, unknown>>).map((r) => ({
+      const rows = data as Array<Record<string, unknown>>;
+      // fuso de cada imóvel (a estadia fica pronta às 23h do dia do check-out no fuso DELE)
+      const ids = [...new Set(rows.map((r) => String(r["property_id"])))];
+      const tz = new Map<string, string | null>();
+      if (ids.length > 0) {
+        // falha nesta leitura não para a fila: sem fuso, vale o horário de Brasília
+        try {
+          const { data: props, error: tzError } = await admin
+            .from("properties")
+            .select("id, city, country")
+            .in("id", ids);
+          if (!tzError)
+            for (const pr of (props ?? []) as Array<{
+              id: string;
+              city: string | null;
+              country: string | null;
+            }>)
+              tz.set(pr.id, propertyTimeZoneOrNull(pr.city, pr.country));
+        } catch {
+          /* idem */
+        }
+      }
+      return rows.map((r) => ({
         reservationId: String(r["reservation_id"]),
         propertyId: String(r["property_id"]),
         tenantId: String(r["tenant_id"]),
         checkoutDate: String(r["checkout_date"]).slice(0, 10),
+        timeZone: tz.get(String(r["property_id"])) ?? null,
       }));
     },
 
-    async material(stay) {
+    async material(stay, aiOn) {
       const { data: res } = await admin
         .from("property_reservations")
-        .select(
-          "id, property_id, source, external_uid, checkin_date, checkout_date, guest_hint, guest_contacts",
-        )
+        .select("id, property_id, checkin_date, checkout_date, guest_contacts")
         .eq("id", stay.reservationId)
         .eq("property_id", stay.propertyId)
         .maybeSingle();
@@ -461,42 +763,11 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
       const contacts = (
         res.guest_contacts && typeof res.guest_contacts === "object" ? res.guest_contacts : {}
       ) as Record<string, unknown>;
-      let ota = str(contacts["ota_guest_id"]);
-      // reservas antigas: recupera a conta do hóspede no payload bruto da Channex e grava na reserva
-      if (!ota && res.source === "channex" && res.external_uid) {
-        const projection =
-          "ota_name:payload->attributes->>ota_name, raw_message:payload->attributes->>raw_message";
-        const bookingId = String(res.external_uid);
-        // só o id da conta é extraído do payload bruto; nada mais dele é guardado ou registrado
-        const { data: booking } = await admin
-          .from("channex_raw_records")
-          .select(projection)
-          .eq("entity_type", "booking")
-          .eq("channex_id", bookingId)
-          .limit(1)
-          .maybeSingle();
-        let raw = booking;
-        if (!raw) {
-          const { data: revision } = await admin
-            .from("channex_raw_records")
-            .select(projection)
-            .eq("entity_type", "booking_revision")
-            .eq("payload->attributes->>booking_id", bookingId)
-            .limit(1)
-            .maybeSingle();
-          raw = revision;
-        }
-        ota = raw
-          ? otaGuestAccountId({ ota_name: raw.ota_name, raw_message: raw.raw_message })
-          : null;
-        // a conta recuperada é usada só neste processamento: a reserva NÃO é regravada (evita corrida com o
-        // webhook da Channex, que já grava `ota_guest_id` nas reservas novas)
-      }
+      // telefones oficiais do titular: usados SÓ para rotular quem conversa como titular ou acompanhante.
+      // A identidade do titular e o perfil são resolvidos pelo banco (`guest_ai_stay_memory_bind_titular`).
       const phones = Array.isArray(contacts["phones"])
         ? (contacts["phones"] as unknown[]).filter((p): p is string => typeof p === "string")
         : [];
-      const names = Array.isArray(contacts["names"]) ? (contacts["names"] as unknown[]) : [];
-      const guestName = str(names[0]) ?? str(res.guest_hint);
 
       const { data: prop } = await admin
         .from("properties")
@@ -537,9 +808,13 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
             "id, conversation_id, role, sender_type, content, created_at, is_internal_note, attachment_type, attachment_transcript",
           )
           .in("conversation_id", ids)
-          .order("created_at", { ascending: true })
+          // as MAIS RECENTES primeiro (o limite corta as antigas); a ordem cronológica volta logo abaixo
+          .order("created_at", { ascending: false })
           .limit(GUEST_MEMORY_MAX_MESSAGES);
         messages = ((msgs ?? []) as Array<Record<string, unknown>>)
+          // só o que foi dito com a IA do imóvel ligada (decisão do titular de 30/11/2026)
+          .filter((r) => withinAiOn(String(r["created_at"]), aiOn))
+          .reverse()
           .map((r, i) => {
             const text = [
               str(r["content"]),
@@ -563,9 +838,6 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
           .filter((m) => m.text.length > 0);
       }
       return {
-        otaGuestId: ota,
-        phones,
-        guestName,
         checkinDate: str(res.checkin_date),
         checkoutDate: str(res.checkout_date),
         checkinTime: str(prop?.checkin_time),
@@ -577,92 +849,157 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
       };
     },
 
-    async upsertTitular(tenantId, ota, phones, name) {
-      const { data, error } = await admin.rpc("guest_ai_upsert_titular_profile", {
-        p_tenant_id: tenantId,
-        p_ota_account_id: ota,
-        p_phones: phones,
-        p_guest_name: name,
-      });
-      throwIfGuestMemoryUnavailable(error);
-      if (error || !data || typeof data !== "object") throw new Error("upsert_failed");
-      const d = data as { result?: string; canonical_id?: string; reason?: string };
-      if (d.result === "ok" && d.canonical_id) return { canonicalId: d.canonical_id };
-      return { skipped: d.reason ?? d.result ?? "unknown" };
-    },
-
-    async profile(tenantId, canonicalId) {
-      const { data, error } = await admin
-        .from("guest_ai_guest_profiles")
-        .select("canonical_id, tenant_id, behavioral_notes, internal_assessment, stay_summaries")
-        .eq("canonical_id", canonicalId)
-        .eq("tenant_id", tenantId)
-        .maybeSingle();
-      throwIfGuestMemoryUnavailable(error);
-      if (!data) return null;
-      const stays = Array.isArray(data.stay_summaries)
-        ? (data.stay_summaries as Array<Record<string, unknown>>)
-        : [];
-      return {
-        reservationIds: new Set(stays.map((s) => String(s["reservation_id"] ?? ""))),
-        notes: Array.isArray(data.behavioral_notes)
-          ? (data.behavioral_notes as HospitalityNote[])
-          : [],
-        assessment:
-          data.internal_assessment && typeof data.internal_assessment === "object"
-            ? data.internal_assessment
-            : {},
-        stays: stays as ProfileMemory["stays"],
-      };
-    },
-
     async claim(stay, opts) {
       const { data, error } = await admin.rpc("guest_ai_claim_stay_memory", {
         p_reservation_id: stay.reservationId,
-        p_tenant_id: stay.tenantId,
         p_lease_seconds: opts.leaseSeconds,
-        p_reserve_usd: opts.reserveUsd,
-        p_daily_cap_usd: opts.dailyCapUsd,
       });
       throwIfGuestMemoryUnavailable(error);
       if (error || !data || typeof data !== "object") return { kind: "invalid" };
-      const d = data as { result?: string; token?: string; attempt?: number };
-      if (d.result === "claimed" && typeof d.token === "string")
-        return { kind: "claimed", token: d.token, attempt: Number(d.attempt ?? 0) };
+      const d = data as {
+        result?: string;
+        token?: string;
+        cycle?: number;
+        attempts?: number;
+        ai_on?: unknown;
+      };
+      if (d.result === "claimed" && typeof d.token === "string") {
+        const aiOn = (Array.isArray(d.ai_on) ? d.ai_on : [])
+          .map((p) => p as { from?: unknown; to?: unknown })
+          .filter((p) => typeof p.from === "string")
+          .map((p) => ({ from: String(p.from), to: typeof p.to === "string" ? p.to : null }));
+        return {
+          kind: "claimed",
+          token: d.token,
+          cycle: Number(d.cycle ?? 0),
+          attempts: Number(d.attempts ?? 0),
+          aiOn,
+        };
+      }
       if (
         d.result === "completed" ||
         d.result === "busy" ||
-        d.result === "exhausted" ||
-        d.result === "budget_daily_exceeded"
+        d.result === "not_due" ||
+        d.result === "out_of_scope"
       )
         return { kind: d.result };
       return { kind: "invalid" };
     },
 
-    async record({ tenantId, canonicalId, reservationId, checkoutDate, token, result }) {
-      const { data, error } = await admin.rpc("guest_ai_record_stay_summary", {
-        p_tenant_id: tenantId,
-        p_canonical_id: canonicalId,
+    async bindTitular(reservationId, token) {
+      const { data, error } = await admin.rpc("guest_ai_stay_memory_bind_titular", {
         p_reservation_id: reservationId,
-        p_checkout: checkoutDate,
+        p_token: token,
+      });
+      throwIfGuestMemoryUnavailable(error);
+      if (error || !data || typeof data !== "object") return { kind: "invalid" };
+      const d = data as { result?: string; reason?: string };
+      if (d.result === "bound") return { kind: "bound" };
+      if (d.result === "no_anchor") return { kind: "no_anchor", reason: d.reason ?? "no_anchor" };
+      return { kind: d.result === "lease_lost" ? "lease_lost" : "invalid" };
+    },
+
+    async profile(reservationId, token) {
+      const { data, error } = await admin.rpc("guest_ai_stay_memory_profile", {
+        p_reservation_id: reservationId,
+        p_token: token,
+      });
+      throwIfGuestMemoryUnavailable(error);
+      if (error || !data || typeof data !== "object") return { kind: "invalid" };
+      const d = data as {
+        result?: string;
+        behavioral_notes?: unknown;
+        internal_assessment?: unknown;
+        stay_summaries?: unknown;
+      };
+      if (d.result === "lease_lost" || d.result === "not_bound" || d.result === "titular_mismatch")
+        return { kind: d.result };
+      if (d.result !== "ok") return { kind: "invalid" };
+      const stays = Array.isArray(d.stay_summaries)
+        ? (d.stay_summaries as Array<Record<string, unknown>>)
+        : [];
+      return {
+        kind: "ok",
+        memory: {
+          reservationIds: new Set(stays.map((x) => String(x["reservation_id"] ?? ""))),
+          notes: Array.isArray(d.behavioral_notes) ? (d.behavioral_notes as HospitalityNote[]) : [],
+          assessment:
+            d.internal_assessment && typeof d.internal_assessment === "object"
+              ? (d.internal_assessment as ProfileMemory["assessment"])
+              : {},
+          stays: stays as ProfileMemory["stays"],
+        },
+      };
+    },
+
+    async record({ reservationId, token, result, callSent }) {
+      const { data, error } = await admin.rpc("guest_ai_record_stay_summary", {
+        p_reservation_id: reservationId,
+        p_token: token,
         p_summary: result.summary,
         p_behavioral_notes: result.behavioralNotes,
         p_internal_assessment: result.internalAssessment,
-        p_lease_token: token,
+        p_call_sent: callSent,
       });
       throwIfGuestMemoryUnavailable(error);
       if (error || !data) return "invalid";
       const r = (data as { result?: string }).result;
-      return r === "recorded" || r === "exists" || r === "lease_lost" ? r : "invalid";
+      return r === "recorded" ||
+        r === "exists" ||
+        r === "lease_lost" ||
+        r === "not_bound" ||
+        r === "titular_mismatch"
+        ? r
+        : "invalid";
     },
 
-    async finish(reservationId, token, status, reason, spentUsd) {
+    async backlog() {
+      const { data, error } = await admin.rpc("guest_ai_stay_memory_backlog", {});
+      if (error || !Array.isArray(data)) throw new Error("backlog_failed");
+      const rows = data as Array<{ alert?: unknown }>;
+      const count = (a: string) => rows.filter((r) => r.alert === a).length;
+      return {
+        open: rows.length,
+        repeatedFailures: count("falhas_repetidas"),
+        repeatedDeferrals: count("adiada_repetidamente"),
+        abandonedLeases: count("posse_abandonada"),
+      };
+    },
+
+    async notify(code, detail) {
+      // no máximo um alerta do mesmo tipo a cada 6 h: o registro em `ai_alerts` serve de trava
+      const kind = `guest_memory_${code}`;
+      const since = new Date(Date.now() - GUEST_MEMORY_OVERDUE_MS).toISOString();
+      const { data: recent, error: readError } = await admin
+        .from("ai_alerts")
+        .select("id")
+        .eq("kind", kind)
+        .gte("created_at", since)
+        .limit(1);
+      if (readError) return false;
+      if (Array.isArray(recent) && recent.length > 0) return false;
+      const text = GUEST_MEMORY_ALERT_TEXT[code](detail);
+      const { error: insertError } = await admin.from("ai_alerts").insert({
+        kind,
+        severity: code === "overdue" || code === "repeated_failures" ? "critical" : "warning",
+        title: text.title,
+        detail: text.body,
+        metric_value: detail["count"] ?? null,
+        metadata: detail,
+      });
+      if (insertError) return false;
+      const { notifySaasAdmins } = await import("@/lib/saas-admin-push.server");
+      await notifySaasAdmins({ title: text.title, body: text.body, data: { tag: kind } });
+      return true;
+    },
+
+    async finish(reservationId, token, status, reason, callSent) {
       const { data, error } = await admin.rpc("guest_ai_finish_stay_memory", {
         p_reservation_id: reservationId,
         p_token: token,
         p_status: status,
         p_reason: reason,
-        p_spent_usd: spentUsd,
+        p_call_sent: callSent,
       });
       throwIfGuestMemoryUnavailable(error);
       if (error || !data) return "invalid";

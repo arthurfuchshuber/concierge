@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-11-30T19:09:28.648Z";
+export const GENERATED_AT = "2026-11-30T22:56:56.139Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -927,10 +927,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:buildStayMemoryPrompt",
     "kind": "rule",
     "title": "Regra — buildStayMemoryPrompt",
-    "content": "Monta o pedido dentro do teto de custo por chamada: se não couber, saem as mensagens MAIS ANTIGAS da\nconversa (os fatos e a memória anterior ficam). `null` ⇒ nem o mínimo cabe no teto.",
+    "content": "Monta o pedido dentro do LIMITE TÉCNICO de tamanho (nunca um valor em dólar): `maxInputBytes` é o que cabe na\njanela de contexto do modelo depois de reservada a saída (cada byte conta como um token, que é o limite\nsuperior) e `maxInputChars` é o limite de caracteres do Gateway. Se não couber, saem as mensagens MAIS ANTIGAS\nda conversa — as mais recentes, os fatos e a memória anterior ficam. `null` ⇒ nem sem mensagens o pedido cabe.",
     "source_path": "src/lib/guest-memory/prompt.ts",
     "audience": [],
-    "content_hash": "6f0991d2bf67ec508d656c9515f4185e"
+    "content_hash": "16e909dfbc6f00bd357cdf77a92d3017"
   },
   {
     "doc_key": "rule:CalendarFiltersButton",
@@ -2697,6 +2697,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "75e6d58672a4976a6db87e56fb1538cd"
   },
   {
+    "doc_key": "rule:GUEST_MEMORY_REQUEST_WAIT_MS",
+    "kind": "rule",
+    "title": "Regra — GUEST_MEMORY_REQUEST_WAIT_MS",
+    "content": "Espera da requisição do relógio (`timeout_milliseconds` em `supabase/migrations/20261130233000_guest_memory_schedule.sql`).\nSem esse parâmetro o `pg_net` corta o pedido em 5 s. É o mesmo valor do disparo do turno longo da IA.",
+    "source_path": "src/lib/guest-memory/worker.server.ts",
+    "audience": [],
+    "content_hash": "4c2f993045a24bdd8952193eec2c70ba"
+  },
+  {
+    "doc_key": "rule:GUEST_MEMORY_START_WINDOW_MS",
+    "kind": "rule",
+    "title": "Regra — GUEST_MEMORY_START_WINDOW_MS",
+    "content": "Uma estadia só COMEÇA nos primeiros 70 s do ciclo: assim a mais lenta possível (45 s do resumo + 15 s do\naprendizado pós-estadia + gravação) termina antes de a requisição do agendamento ser encerrada. O que não\ncomeçou nem é adquirido: fica para o próximo ciclo, sem tentativa e sem adiamento.",
+    "source_path": "src/lib/guest-memory/worker.server.ts",
+    "audience": [],
+    "content_hash": "8f12ffce030bd58cd56c85ba01d16fdd"
+  },
+  {
     "doc_key": "rule:GUEST_PROFILE_ANCHOR_COLUMNS",
     "kind": "rule",
     "title": "Regra — GUEST_PROFILE_ANCHOR_COLUMNS",
@@ -2727,10 +2745,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:guestMemoryConfig",
     "kind": "rule",
     "title": "Regra — guestMemoryConfig",
-    "content": "Configuração FAIL-CLOSED: `null` ⇒ não executa. Habilita só com `GUEST_MEMORY_WORKER` exatamente `on` e\n`GUEST_MEMORY_DAILY_COST_USD` numérico em (0, 10]. Ausente, vazio, `off`, `ON`, `true`, ` on`… ⇒ desligado.",
+    "content": "Configuração FAIL-CLOSED: `null` ⇒ não executa. Habilita só com `GUEST_MEMORY_WORKER` exatamente `on`.\nAusente, vazio, `off`, `ON`, `true`, ` on`… ⇒ desligado. Não existe configuração financeira da memória.",
     "source_path": "src/lib/guest-memory/worker.server.ts",
     "audience": [],
-    "content_hash": "04ee73465320f43903512955ffd42931"
+    "content_hash": "2053ee5230fbd05356b1ae76b9507465"
+  },
+  {
+    "doc_key": "rule:guestMemoryInputLimits",
+    "kind": "rule",
+    "title": "Regra — guestMemoryInputLimits",
+    "content": "LIMITE TÉCNICO do tamanho do pedido (não é valor em dólar): o que cabe na janela de contexto do modelo depois\nde reservadas a saída e a moldura — contando cada byte como um token, que é o limite superior — e o limite de\ncaracteres que o próprio Gateway aceita. `null` ⇒ modelo fora do catálogo.",
+    "source_path": "src/lib/guest-memory/worker.server.ts",
+    "audience": [],
+    "content_hash": "636187a5267f7a6ec6085faca222486e"
   },
   {
     "doc_key": "rule:guestMessageActionability",
@@ -5269,6 +5296,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/llm/gateway.server.ts",
     "audience": [],
     "content_hash": "a0bed2e4d568ed10bf4f9437284cf8b4"
+  },
+  {
+    "doc_key": "rule:runGuestMemoryCycle",
+    "kind": "rule",
+    "title": "Regra — runGuestMemoryCycle",
+    "content": "Processa as estadias PRONTAS (23h do dia do check-out no fuso do imóvel), até 10 ao mesmo tempo, enquanto houver\ntempo na execução. Nunca lança por falha de uma estadia; erros viram códigos fechados.",
+    "source_path": "src/lib/guest-memory/worker.server.ts",
+    "audience": [],
+    "content_hash": "8f2eee20af725eaf7e618cc8f20c30d1"
   },
   {
     "doc_key": "rule:runInBackground",
@@ -7917,7 +7953,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c482c7a82e36c25e7c0b1c2484d618d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/llm/contracts.ts:4880",
+    "doc_key": "rule:src/lib/guest-ai/llm/contracts.ts:4805",
+    "kind": "rule",
+    "title": "Regra em contracts.ts",
+    "content": "Máximo de envios ao provedor nesta chamada: 1 ou 2 (padrão 2, comportamento de sempre). Com 1 a chamada\nNUNCA é repetida sozinha: nem nova tentativa após falha transitória, nem troca para o modelo Reserva.\nUsado por rotinas de fundo que preferem esperar o próximo ciclo a repetir uma chamada de resultado incerto.",
+    "source_path": "src/lib/guest-ai/llm/contracts.ts",
+    "audience": [],
+    "content_hash": "796f0561a975799063995a22738bed3e"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/llm/contracts.ts:5266",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Valores que JAMAIS podem sair para o provedor (ex.: senha da porta, se algum dia o\nchamador os tiver em memória). Se qualquer um aparecer em qualquer mensagem, a chamada\né recusada ANTES da rede (`sensitive_content_blocked`). Nunca são registrados em log.",
@@ -7926,7 +7971,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "90b3f85dc1c175304babdc69763c2271"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/llm/contracts.ts:7704",
+    "doc_key": "rule:src/lib/guest-ai/llm/contracts.ts:8090",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Custo técnico calculado em USD: soma das tentativas da chamada pelo preço do catálogo (falha sem consumo = 0;\ntentativa de resultado incerto = pior caso reservado). É o mesmo valor que vai ao livro de custos; não é cobrança.",
@@ -7935,7 +7980,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bf49993c1b46e3389cd4950cdbf10cf7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/llm/contracts.ts:8253",
+    "doc_key": "rule:src/lib/guest-ai/llm/contracts.ts:8639",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "`tool_calls` (só quando a requisição ofereceu ferramentas): o modelo pediu consultas em vez de\nresponder; `toolCalls` traz os pedidos e `text`/`json` não são a resposta final.",
@@ -8550,19 +8595,28 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-memory/worker.server.ts:0",
     "kind": "rule",
     "title": "Regra em worker.server.ts",
-    "content": "MEMÓRIA DO HÓSPEDE · processo ASSÍNCRONO pós-checkout (diretriz do titular, 06/11/2026).\n\nCada execução (o mesmo caminho idempotente serve à carga retroativa, quando autorizada):\n 1. FAIL-CLOSED: só executa com `GUEST_MEMORY_WORKER=on` (exatamente) e teto diário válido em\n `GUEST_MEMORY_DAILY_COST_USD`; a configuração é validada antes de qualquer consulta ou chamada;\n 2. lista estadias com CHECKOUT CONFIRMADO ainda sem memória (até 10, mais antigas primeiro);\n 3. ADQUIRE cada estadia de forma exclusiva e atômica (`guest_ai_claim_stay_memory`): posse com prazo,\n recuperação de posse abandonada, até 3 tentativas, reserva do pior caso de custo no teto diário do\n banco (inclusive de tentativas concorrentes e interrompidas) e teto por execução;\n 4. garante o perfil do TITULAR pelas identidades da Channex; reservas antigas recuperam a conta OTA do\n payload bruto da Channex (só o id; nada mais do payload é usado);\n 5. lê a conversa da reserva (titular, acompanhante, equipe, notas internas) e os fatos de horário;\n 6. UMA chamada ao modelo, com teto do pior caso conferido ANTES da rede;\n 7. grava (só quem detém a posse vigente) o resumo da estadia e a memória consolidada, com\n `behavioral_notes` (hospitalidade) e `internal_assessment` (só equipe) separados.\nRoda mesmo com a equipe no comando (`ai_paused`): é resumo, não resposta ao hóspede. Nunca envia nada a\nninguém. Logs só com códigos (nunca conteúdo da conversa, das notas ou da avaliação).",
+    "content": "MEMÓRIA DO HÓSPEDE · processo ASSÍNCRONO pós-checkout (diretriz do titular, 06/11/2026; revisão de 30/11/2026).\n\nQUANDO: a estadia fica PRONTA às 23h do dia do check-out, no fuso do imóvel (sem fuso conhecido, Brasília).\nO relógio do banco chama esta rotina a cada 5 minutos (migration `20261130233000_guest_memory_schedule.sql`);\ncada execução processa o que estiver pronto e a seguinte continua de onde parou, até a fila zerar. Sem nada\npronto, a execução termina sem chamar o modelo e sem custo.\n\nCada execução:\n 1. FAIL-CLOSED: só executa com `GUEST_MEMORY_WORKER=on` (exatamente); validado antes de qualquer consulta;\n 2. lista estadias no escopo (reserva da Channex, check-out confirmado, IA do imóvel ligada, estadia dentro de\n um período com a IA ligada) e separa as que já estão prontas;\n 3. processa até 10 estadias AO MESMO TEMPO; cada uma é ADQUIRIDA de forma exclusiva e atômica\n (`guest_ai_claim_stay_memory`), então execuções sobrepostas nunca processam a mesma estadia;\n 4. lê a conversa da reserva SÓ dentro dos períodos com a IA ligada (as 400 mensagens mais recentes);\n 5. o BANCO liga a estadia ao perfil do titular: este processo não informa conta, identidade nem perfil;\n 6. no máximo UMA chamada ao modelo por estadia em cada tentativa (sem repetição automática). O custo é só o do\n orçamento existente (livro financeiro, origem `guest_memory.stay_summary`);\n 7. grava e conclui na mesma transação, com `behavioral_notes` (hospitalidade) e `internal_assessment`\n (só equipe) separados.…",
     "source_path": "src/lib/guest-memory/worker.server.ts",
     "audience": [],
-    "content_hash": "3feba9419545ea393b7c9795b8f48cf5"
+    "content_hash": "502c360023e0d726571f9f233731296f"
   },
   {
-    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:7132",
+    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12028",
     "kind": "rule",
     "title": "Regra em worker.server.ts",
-    "content": "Aprendizado contínuo (10/11/2026): depois que a memória da estadia é GRAVADA (uma vez por estadia, pela\nposse exclusiva), propõe candidatos `pending` a partir da conversa. Falha aqui nunca afeta a memória.",
+    "content": "Entrega um alerta à equipe do SaaS (push aos administradores + registro em `ai_alerts`), no máximo um por tipo\na cada 6 h. Devolve se entregou. Só códigos e contagens: nunca conteúdo.",
     "source_path": "src/lib/guest-memory/worker.server.ts",
     "audience": [],
-    "content_hash": "106339f749631f8475908598be8c8059"
+    "content_hash": "c9c960aafdee92349449188573c50f4e"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12819",
+    "kind": "rule",
+    "title": "Regra em worker.server.ts",
+    "content": "Aprendizado contínuo (10/11/2026): depois que a memória da estadia é GRAVADA (uma vez por estadia, pela\nposse exclusiva), aciona o extrator de aprendizado com a conversa. O que ele registra e como entra em uso é\nregra do módulo de aprendizado (`src/lib/guest-ai-learning/`), não deste processo. Falha aqui nunca afeta a memória.",
+    "source_path": "src/lib/guest-memory/worker.server.ts",
+    "audience": [],
+    "content_hash": "a606dd4c3c99475c77c850e90c804496"
   },
   {
     "doc_key": "rule:src/lib/guest-pass.server.ts:0",

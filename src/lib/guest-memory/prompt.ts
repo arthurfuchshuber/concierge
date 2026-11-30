@@ -8,7 +8,6 @@
  */
 import { partsInTZ, zonedTimeToUtc } from "@/lib/property-timezone";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
-import { estimateCostUsd, modelSpec } from "@/lib/guest-ai/llm/models";
 import type { LlmMessage } from "@/lib/guest-ai/llm/contracts";
 import {
   ASSESSMENT_DIMENSIONS,
@@ -228,15 +227,15 @@ export interface BuiltStayPrompt {
 }
 
 /**
- * Monta o pedido dentro do teto de custo por chamada: se não couber, saem as mensagens MAIS ANTIGAS da
- * conversa (os fatos e a memória anterior ficam). `null` ⇒ nem o mínimo cabe no teto.
+ * Monta o pedido dentro do LIMITE TÉCNICO de tamanho (nunca um valor em dólar): `maxInputBytes` é o que cabe na
+ * janela de contexto do modelo depois de reservada a saída (cada byte conta como um token, que é o limite
+ * superior) e `maxInputChars` é o limite de caracteres do Gateway. Se não couber, saem as mensagens MAIS ANTIGAS
+ * da conversa — as mais recentes, os fatos e a memória anterior ficam. `null` ⇒ nem sem mensagens o pedido cabe.
  */
 export function buildStayMemoryPrompt(
   input: StayPromptInput,
-  opts: { modelId: string; maxOutputTokens: number; maxCallCostUsd: number },
+  opts: { maxInputBytes: number; maxInputChars: number },
 ): BuiltStayPrompt | null {
-  const spec = modelSpec(opts.modelId);
-  if (!spec) return null;
   const all = input.messages.map((m) => ({
     id: m.id,
     falante: m.speaker,
@@ -286,7 +285,7 @@ export function buildStayMemoryPrompt(
   const bound = (user: string) => enc.encode(system).length + enc.encode(user).length + 128;
   let start = 0;
   let user = render(all);
-  while (estimateCostUsd(spec, bound(user), opts.maxOutputTokens) > opts.maxCallCostUsd) {
+  while (bound(user) > opts.maxInputBytes || system.length + user.length > opts.maxInputChars) {
     if (start >= all.length) return null;
     start = Math.min(all.length, start + Math.max(1, Math.ceil((all.length - start) / 5)));
     user = render(all.slice(start));

@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Cron: memória do hóspede pós-checkout (diretriz do titular, 06/11/2026). A cada hora processa até
- * `limit` estadias com checkout confirmado ainda sem memória — o mesmo caminho faz a carga retroativa.
+ * Memória do hóspede pós-checkout (diretriz do titular de 06/11/2026; revisão de 30/11/2026). O relógio do banco
+ * chama esta rota a cada 5 minutos; cada chamada processa as estadias PRONTAS (23h do dia do check-out, no fuso do
+ * imóvel), até 10 ao mesmo tempo, e a seguinte continua até a fila zerar. Sem nada pronto, termina sem custo.
  * Ver `runGuestMemoryCycle` em `src/lib/guest-memory/worker.server.ts`. Protegido por `x-cron-secret`.
- * Desligar sem mexer no banco: secret `GUEST_MEMORY_WORKER=off`.
+ * Desligar sem mexer no banco: secret `GUEST_MEMORY_WORKER=off`. Ativação: `ops/guest-memory/README.md`.
  */
 export const Route = createFileRoute("/api/public/cron/guest-memory")({
   server: {
@@ -13,15 +14,12 @@ export const Route = createFileRoute("/api/public/cron/guest-memory")({
         const { verifyCronSecret, unauthorizedCronResponse } =
           await import("@/lib/cron-auth.server");
         if (!verifyCronSecret(request)) return unauthorizedCronResponse();
-        const body = (await request.json().catch(() => ({}))) as { limit?: unknown };
-        const limit = typeof body.limit === "number" ? body.limit : undefined;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { runGuestMemoryCycle, createSupabaseGuestMemoryStore } =
           await import("@/lib/guest-memory/worker.server");
         try {
           const result = await runGuestMemoryCycle({
             store: createSupabaseGuestMemoryStore(supabaseAdmin as never),
-            limit,
           });
           return Response.json({ ok: true, ...result });
         } catch (err) {
