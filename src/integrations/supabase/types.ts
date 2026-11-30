@@ -900,6 +900,180 @@ export type Database = {
           },
         ]
       }
+      ai_cost_ledger: {
+        Row: {
+          adjustment_kind: string | null
+          ai_call_id: string
+          attempt_id: string
+          attempt_no: number
+          budget_at: string
+          budget_domain: string
+          cached_input_tokens: number | null
+          calculated_cost_usd: number | null
+          catalog_version: string | null
+          conversation_id: string | null
+          cost_basis: string | null
+          error_code: string | null
+          event: string
+          http_status: number | null
+          id: string
+          input_tokens: number | null
+          latency_ms: number | null
+          message_id: string | null
+          metadata: Json
+          missing_ids: string[]
+          model_id: string
+          occurred_at: string
+          origin: string
+          other_units: Json | null
+          outcome: string | null
+          output_tokens: number | null
+          price_cache_read: number | null
+          price_input: number | null
+          price_keys: Json | null
+          price_modality: string | null
+          price_output: number | null
+          property_id: string | null
+          provider_cost_source: string | null
+          provider_cost_usd: number | null
+          provider_request_id: string | null
+          reason: string | null
+          reasoning_tokens: number | null
+          recorded_by: unknown
+          reservation_id: string | null
+          reserved_cost_usd: number | null
+          route: string
+          scope: string
+          seq: number
+          tenant_id: string | null
+          trace_id: string | null
+          turn_id: string | null
+          unattributed_reason: string | null
+          upstream_provider: string | null
+          usage_source: string | null
+          wire: string
+        }
+        Insert: {
+          adjustment_kind?: string | null
+          ai_call_id: string
+          attempt_id: string
+          attempt_no: number
+          budget_at: string
+          budget_domain: string
+          cached_input_tokens?: number | null
+          calculated_cost_usd?: number | null
+          catalog_version?: string | null
+          conversation_id?: string | null
+          cost_basis?: string | null
+          error_code?: string | null
+          event: string
+          http_status?: number | null
+          id?: string
+          input_tokens?: number | null
+          latency_ms?: number | null
+          message_id?: string | null
+          metadata?: Json
+          missing_ids?: string[]
+          model_id: string
+          occurred_at?: string
+          origin: string
+          other_units?: Json | null
+          outcome?: string | null
+          output_tokens?: number | null
+          price_cache_read?: number | null
+          price_input?: number | null
+          price_keys?: Json | null
+          price_modality?: string | null
+          price_output?: number | null
+          property_id?: string | null
+          provider_cost_source?: string | null
+          provider_cost_usd?: number | null
+          provider_request_id?: string | null
+          reason?: string | null
+          reasoning_tokens?: number | null
+          recorded_by?: unknown
+          reservation_id?: string | null
+          reserved_cost_usd?: number | null
+          route: string
+          scope: string
+          seq?: never
+          tenant_id?: string | null
+          trace_id?: string | null
+          turn_id?: string | null
+          unattributed_reason?: string | null
+          upstream_provider?: string | null
+          usage_source?: string | null
+          wire: string
+        }
+        Update: {
+          adjustment_kind?: string | null
+          ai_call_id?: string
+          attempt_id?: string
+          attempt_no?: number
+          budget_at?: string
+          budget_domain?: string
+          cached_input_tokens?: number | null
+          calculated_cost_usd?: number | null
+          catalog_version?: string | null
+          conversation_id?: string | null
+          cost_basis?: string | null
+          error_code?: string | null
+          event?: string
+          http_status?: number | null
+          id?: string
+          input_tokens?: number | null
+          latency_ms?: number | null
+          message_id?: string | null
+          metadata?: Json
+          missing_ids?: string[]
+          model_id?: string
+          occurred_at?: string
+          origin?: string
+          other_units?: Json | null
+          outcome?: string | null
+          output_tokens?: number | null
+          price_cache_read?: number | null
+          price_input?: number | null
+          price_keys?: Json | null
+          price_modality?: string | null
+          price_output?: number | null
+          property_id?: string | null
+          provider_cost_source?: string | null
+          provider_cost_usd?: number | null
+          provider_request_id?: string | null
+          reason?: string | null
+          reasoning_tokens?: number | null
+          recorded_by?: unknown
+          reservation_id?: string | null
+          reserved_cost_usd?: number | null
+          route?: string
+          scope?: string
+          seq?: never
+          tenant_id?: string | null
+          trace_id?: string | null
+          turn_id?: string | null
+          unattributed_reason?: string | null
+          upstream_provider?: string | null
+          usage_source?: string | null
+          wire?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_cost_ledger_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "ai_cost_attempts"
+            referencedColumns: ["attempt_id"]
+          },
+          {
+            foreignKeyName: "ai_cost_ledger_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "ai_cost_ledger"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_global_intelligence: {
         Row: {
           category: string
@@ -1773,6 +1947,86 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "properties"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_price_versions: {
+        Row: {
+          basis: string
+          catalog_version: string
+          created_at: string
+          currency: string
+          modality: string
+          model_id: string
+          note: string | null
+          origin: string
+          price: number
+          rate_category: string
+          revision: number
+          route: string
+          source_checked_at: string
+          source_url: string
+          supersedes_key: string | null
+          unit: string
+          upstream_model_id: string
+          upstream_provider: string
+          valid_from: string
+          valid_to: string | null
+          version_key: string
+        }
+        Insert: {
+          basis?: string
+          catalog_version: string
+          created_at?: string
+          currency?: string
+          modality: string
+          model_id: string
+          note?: string | null
+          origin: string
+          price: number
+          rate_category: string
+          revision?: number
+          route: string
+          source_checked_at: string
+          source_url: string
+          supersedes_key?: string | null
+          unit?: string
+          upstream_model_id: string
+          upstream_provider: string
+          valid_from: string
+          valid_to?: string | null
+          version_key: string
+        }
+        Update: {
+          basis?: string
+          catalog_version?: string
+          created_at?: string
+          currency?: string
+          modality?: string
+          model_id?: string
+          note?: string | null
+          origin?: string
+          price?: number
+          rate_category?: string
+          revision?: number
+          route?: string
+          source_checked_at?: string
+          source_url?: string
+          supersedes_key?: string | null
+          unit?: string
+          upstream_model_id?: string
+          upstream_provider?: string
+          valid_from?: string
+          valid_to?: string | null
+          version_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_price_versions_supersedes_key_fkey"
+            columns: ["supersedes_key"]
+            isOneToOne: false
+            referencedRelation: "ai_price_versions"
+            referencedColumns: ["version_key"]
           },
         ]
       }
@@ -8893,7 +9147,57 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      ai_cost_attempts: {
+        Row: {
+          adjustments: number | null
+          ai_call_id: string | null
+          attempt_id: string | null
+          attempt_no: number | null
+          budget_at: string | null
+          budget_domain: string | null
+          cached_input_tokens: number | null
+          calculated_cost_usd: number | null
+          catalog_version: string | null
+          conversation_id: string | null
+          cost_basis: string | null
+          cost_status: string | null
+          error_code: string | null
+          http_status: number | null
+          input_tokens: number | null
+          latency_ms: number | null
+          message_id: string | null
+          missing_ids: string[] | null
+          model_id: string | null
+          occurred_at: string | null
+          origin: string | null
+          other_units: Json | null
+          outcome: string | null
+          output_tokens: number | null
+          price_cache_read: number | null
+          price_input: number | null
+          price_keys: Json | null
+          price_modality: string | null
+          price_output: number | null
+          property_id: string | null
+          provider_cost_source: string | null
+          provider_cost_usd: number | null
+          provider_request_id: string | null
+          reasoning_tokens: number | null
+          reservation_id: string | null
+          reserved_cost_usd: number | null
+          route: string | null
+          scope: string | null
+          settled_at: string | null
+          tenant_id: string | null
+          trace_id: string | null
+          turn_id: string | null
+          unattributed_reason: string | null
+          upstream_provider: string | null
+          usage_source: string | null
+          wire: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       _may_inspect_user: { Args: { _user_id: string }; Returns: boolean }
@@ -8904,6 +9208,45 @@ export type Database = {
       account_member_role_of: {
         Args: { _owner_id: string; _user_id: string }
         Returns: Database["public"]["Enums"]["account_member_role"]
+      }
+      ai_cost_adjust: { Args: { p: Json }; Returns: Json }
+      ai_cost_open_attempt: { Args: { p: Json }; Returns: Json }
+      ai_cost_origin_domain: { Args: { p_origin: string }; Returns: string }
+      ai_cost_rollup: {
+        Args: {
+          p_from: string
+          p_level: string
+          p_tenant_id?: string
+          p_to: string
+        }
+        Returns: {
+          attempts: number
+          calculated_cost_usd: number
+          calls: number
+          input_tokens: number
+          level_key: string
+          output_tokens: number
+          provider_cost_usd: number
+          unconfirmed_attempts: number
+          unconfirmed_reserved_usd: number
+          unpriced_attempts: number
+        }[]
+      }
+      ai_cost_settle_attempt: { Args: { p: Json }; Returns: Json }
+      ai_price_rates_at: {
+        Args: {
+          p_at: string
+          p_modality: string
+          p_model_id: string
+          p_route: string
+        }
+        Returns: {
+          price: number
+          rate_category: string
+          valid_from: string
+          valid_to: string
+          version_key: string
+        }[]
       }
       bump_memory_usage: {
         Args: { _ids: string[]; _outcome?: string }
@@ -9083,6 +9426,20 @@ export type Database = {
           p_ref: string
         }
         Returns: Json
+      }
+      guest_ai_budget_state: {
+        Args: {
+          p_daily_cost_limit_usd: number
+          p_property_id: string
+          p_reserve: number
+          p_tenant_id: string
+        }
+        Returns: {
+          account_cap: number
+          account_spent: number
+          listing_spent: number
+          unit: number
+        }[]
       }
       guest_ai_claim_turn: {
         Args: {

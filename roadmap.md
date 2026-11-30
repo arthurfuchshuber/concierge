@@ -8,3 +8,7 @@
 - [ ] (removido com a IA antiga em 01/11/2026) horário combinado pela equipe e aviso de antecipação de check-in voltam na nova arquitetura de IA
 - [x] Botão "Replicar" no Dossiê para campos permitidos
 - [ ] Extrato do proprietário no Financeiro — aguarda definir regras de repasse (taxa de gestão, quem paga limpeza)
+
+- [x] Excluir cadastros fora da Sigma: 14 logins, 33 imóveis e 87 arquivos exclusivos removidos; só Sigma + Arthur/Esther/Josieli (4 usuários, 13 imóveis, 4 vínculos ativos). Migração autorizada 0026 corrige replica identity sem ampliar publicação. Verificação global: zero referências UUID aos excluídos em colunas de usuário/tenant e zero property_id órfãos. 14 avisos enviados.
+- [x] Remover vitrine e recriação automática do código/documentos internos; landing 393/1280px e Sigma autenticada após exclusão verificadas; 3 testes passaram.
+- [ ] Aplicar a remoção da vitrine à versão publicada — depende da publicação pelo titular; versão anterior pode recriar a conta técnica se o antigo link for acessado. Backups históricos e registros externos não foram apagados e não são verificáveis nesta limpeza.

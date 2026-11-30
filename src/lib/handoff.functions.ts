@@ -144,11 +144,7 @@ export const listHandoffConversations = createServerFn({ method: "POST" })
             .in("property_id", propIds)
             .order("created_at", { ascending: false })
             .limit(5000),
-          (
-            supabaseAdmin.from("guide_section_events" as never) as ReturnType<
-              typeof supabaseAdmin.from
-            >
-          )
+          supabaseAdmin.from("guide_section_events")
             .select("property_id, guest_session_id, guest_name, guest_phone, created_at")
             .in("property_id", propIds)
             .order("created_at", { ascending: false })
@@ -766,11 +762,7 @@ export const getHandoffConversation = createServerFn({ method: "POST" })
           phone: null,
         };
         if ((!identity.name || !identity.phone) && conv.guest_session_id) {
-          const { data: events } = await (
-            supabaseAdmin.from("guide_section_events" as never) as ReturnType<
-              typeof supabaseAdmin.from
-            >
-          )
+          const { data: events } = await supabaseAdmin.from("guide_section_events")
             .select("guest_name, guest_phone, created_at")
             .eq("property_id", conv.property_id)
             .eq("guest_session_id", conv.guest_session_id)
@@ -945,11 +937,7 @@ export const getHandoffConversation = createServerFn({ method: "POST" })
           .map((r) => r.guest_session_id as string);
         const identityBySession = new Map<string, { name: string | null; phone: string | null }>();
         if (unknownSessions.length > 0) {
-          const { data: evs } = await (
-            supabaseAdmin.from("guide_section_events" as never) as ReturnType<
-              typeof supabaseAdmin.from
-            >
-          )
+          const { data: evs } = await supabaseAdmin.from("guide_section_events")
             .select("guest_session_id, guest_name, guest_phone, created_at")
             .eq("property_id", conv.property_id)
             .in("guest_session_id", unknownSessions.slice(0, 300))
@@ -1757,11 +1745,7 @@ export const resolveConversationForGuest = createServerFn({ method: "POST" })
     if (phone || nameNorm) {
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: events } = await (
-          supabaseAdmin.from("guide_section_events" as never) as ReturnType<
-            typeof supabaseAdmin.from
-          >
-        )
+        const { data: events } = await supabaseAdmin.from("guide_section_events")
           .select("guest_session_id, guest_phone, guest_name, created_at")
           .eq("property_id", data.propertyId)
           .not("guest_session_id", "is", null)

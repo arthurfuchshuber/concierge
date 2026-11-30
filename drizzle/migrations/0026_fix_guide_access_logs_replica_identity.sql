@@ -1,0 +1,1 @@
+ALTER TABLE public.guide_access_logs REPLICA IDENTITY DEFAULT;

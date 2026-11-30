@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-11-30T20:41:48.424Z";
+export const GENERATED_AT = "2026-11-30T20:50:48.657Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2517,15 +2517,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b42d5ffdaaedb982eed8e393fa86a624"
   },
   {
-    "doc_key": "rule:FRAME_ID",
-    "kind": "rule",
-    "title": "Regra — FRAME_ID",
-    "content": "POR QUE TEM UM <script> AQUI DENTRO (17/09/2026, pedido do cliente com\nprint: \"o guia não está abrindo no mockup assim que o usuário carrega a\npágina\").\n\nO guia carregava normalmente — o que faltava era deixá-lo APARECER. A\nredução (`scale`) só podia ser calculada no navegador, porque depende da\nlargura da moldura, e antes disso a moldura ficava preta de propósito, para\nninguém ver o guia no tamanho errado. Só que essa conta morava num efeito\ndo React: ela só acontecia depois da HIDRATAÇÃO da landing — que no celular\ndemora vários segundos, com a página inteira e o próprio guia disputando o\nprocessador. Resultado: retângulo preto por segundos, com o guia pronto\natrás dele.\n\nEste script roda na hora em que o navegador LÊ o HTML, antes de qualquer\nJavaScript da aplicação: mede a moldura, aplica a redução e revela o guia\nno primeiro quadro. O efeito do React abaixo faz a mesma coisa (para quando\na landing é aberta por navegação interna, sem recarregar a página) e cuida\nde continuar acompanhando quando a janela muda de tamanho.",
-    "source_path": "src/components/landing/LiveGuideFrame.tsx",
-    "audience": [],
-    "content_hash": "ff0531c69b21fc70a09e66ad6b2cd27f"
-  },
-  {
     "doc_key": "rule:freeProperties",
     "kind": "rule",
     "title": "Regra — freeProperties",
@@ -4297,15 +4288,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/PhoneActionButton.tsx",
     "audience": [],
     "content_hash": "d3b7ef85e34907c66fd245f5482bc138"
-  },
-  {
-    "doc_key": "rule:PhoneShell",
-    "kind": "rule",
-    "title": "Regra — PhoneShell",
-    "content": "Moldura do guia (17/09/2026, pedido do cliente com print): SEM carcaça de\ncelular e SEM borda — só a tela com cantos de 28 px, uma luz roxa/rosa bem\nfraca ao fundo e o neon girando no contorno. O trecho parado do contorno é\ntransparente, senão ele aparece como uma linha.\n\nA intensidade da luz de fundo fica no próprio elemento (`opacity-30`), não só\nna animação: quando a animação não roda (sistema com \"reduzir movimento\"),\na luz não pode aparecer com força total.",
-    "source_path": "src/components/landing/sections.tsx",
-    "audience": [],
-    "content_hash": "af4491ead48808dd80e140998590f3e9"
   },
   {
     "doc_key": "rule:pickCleaningDate",
@@ -6639,15 +6621,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "48c85fdbcd4ad9af327ce0d551cfc894"
   },
   {
-    "doc_key": "rule:src/components/landing/LiveGuideFrame.tsx:54",
-    "kind": "rule",
-    "title": "Regra em LiveGuideFrame.tsx",
-    "content": "Guia do hóspede REAL dentro da moldura da landing.\n\nNão é uma recriação: é a própria página do guia (`/g/<slug>`), carregada em\num iframe no modo vitrine (`?preview=1&demo=1`). O modo vitrine pula o\nformulário de acesso e mascara no servidor tudo que é sensível — senha de\nwi-fi, códigos de fechadura/portão, endereço e telefones.\n\nALTURA TRAVADA (17/09/2026, pedido do cliente com print): a moldura mostra\no guia do topo até logo abaixo do cartão \"Chegada\" — contando que a faixa\n\"check-in libera em\" e o aviso \"Importante · Check-in\" estejam visíveis —\ne, embaixo, a barra de navegação do guia. A altura é FIXA: não é medida\ndepois de carregar e não muda com a tela.\n\nComo a mesma altura vale em qualquer tela: o guia é sempre desenhado com\n375 px de largura e reduzido/ampliado para caber na moldura, então a quebra\nde linha dos textos e o ponto de corte são os mesmos em todo lugar.\n\nDe onde vem o número (medido no site publicado, em 375 px de largura, com\nduas alturas de janela diferentes — o resultado foi o mesmo nas duas):\ntopo do guia → fim do cartão \"Chegada\" = 593 px; a barra de navegação do\nmodo vitrine ocupa 59 px e encosta no rodapé da moldura. Para a barra cair\nno ESPAÇAMENTO abaixo do cartão (são 12 px até a próxima fileira), o corte\nfica 6 px depois do cartão: 593 + 6 = 599 de conteúdo + 59 da barra = 658.\n\nO valor anterior (610) foi medido quando o topo do guia era 48 px mais\ncurto; depois que ele cresceu, a barra passou a cobrir o pé do cartão\n\"Chegada\" — que é exatamente o que o cliente apontou nos prints de\n17/09/2026.…",
-    "source_path": "src/components/landing/LiveGuideFrame.tsx",
-    "audience": [],
-    "content_hash": "ebd0af9e75ce706c0360e6ec7ab11e8f"
-  },
-  {
     "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:11881",
     "kind": "rule",
     "title": "Regra em PlaybookPage.tsx",
@@ -8698,15 +8671,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ical-blocks.server.ts",
     "audience": [],
     "content_hash": "ec058cac913865a09fce1f4479d96bf5"
-  },
-  {
-    "doc_key": "rule:src/lib/landing-demo.server.ts:0",
-    "kind": "rule",
-    "title": "Regra em landing-demo.server.ts",
-    "content": "CÓPIA FIEL DO GUIA PARA A LANDING (28/09/2026).\n\nA landing não mostra mais o guia oficial: mostra uma CÓPIA (outro imóvel no\nbanco) da Casa Charmosa, com todos os dados sensíveis trocados por fictícios\n— senhas, códigos, endereço, telefones — e sem nenhum bloqueio (PIN, código\nde reserva, portaria). O lead navega por tudo.\n\nA cópia pertence a um usuário técnico próprio (\"vitrine\"), então não aparece\nnos painéis de nenhuma empresa. Ela é re-sincronizada automaticamente a partir\ndo guia oficial sempre que alguém abre a vitrine (no máximo a cada 2 min).",
-    "source_path": "src/lib/landing-demo.server.ts",
-    "audience": [],
-    "content_hash": "990d834f4f3a2772e3f77772019271cb"
   },
   {
     "doc_key": "rule:src/lib/llm/gateway.server.ts:0",

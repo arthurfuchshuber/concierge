@@ -183,6 +183,13 @@
       "when": 1795700688607,
       "tag": "0025_lock_kick_card_check",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796066195353,
+      "tag": "0026_fix_guide_access_logs_replica_identity",
+      "breakpoints": true
     }
   ]
 }

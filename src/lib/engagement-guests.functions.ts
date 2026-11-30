@@ -126,7 +126,7 @@ async function loadCommon(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const accountNameById = new Map<string, string>();
   if (ownerIds.length > 0) {
-    const { data: profiles } = await (supabaseAdmin.from("profiles") as ReturnType<typeof supabaseAdmin.from>)
+    const { data: profiles } = await supabaseAdmin.from("profiles")
       .select("id, full_name, trade_name")
       .in("id", ownerIds);
     for (const p of ((profiles ?? []) as Array<{ id: string; full_name: string | null; trade_name: string | null }>)) {
@@ -150,10 +150,10 @@ async function loadCommon(
     supabase.from("guide_access_logs")
       .select("id, property_id, guest_name, reservation_code, checkin_date, guest_phone, guest_phone_country, user_agent, created_at")
       .in("property_id", filteredIds).gte("created_at", since.toISOString()).limit(20000),
-    (supabaseAdmin.from("guide_section_events" as never) as ReturnType<typeof supabaseAdmin.from>)
+    supabaseAdmin.from("guide_section_events")
       .select("property_id, section, guest_session_id, guest_name, guest_phone, created_at")
       .in("property_id", filteredIds).gte("created_at", since.toISOString())
-      .order("created_at", { ascending: true }).limit(40000) as Promise<{ data: Evt[] | null }>,
+      .order("created_at", { ascending: true }).limit(40000).returns<Evt[]>(),
     supabase.from("property_chat_conversations")
       .select("id, property_id, guest_session_id, guest_name, created_at, last_message_at")
       .in("property_id", filteredIds).gte("created_at", since.toISOString()).limit(10000),
@@ -469,7 +469,7 @@ export const getGuestDetail = createServerFn({ method: "POST" })
     const staffNameById = new Map<string, string>();
     if (staffIds.length > 0) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: profs } = await (supabaseAdmin.from("profiles") as ReturnType<typeof supabaseAdmin.from>)
+      const { data: profs } = await supabaseAdmin.from("profiles")
         .select("id, full_name, trade_name")
         .in("id", staffIds);
       for (const p of ((profs ?? []) as Array<{ id: string; full_name: string | null; trade_name: string | null }>)) {

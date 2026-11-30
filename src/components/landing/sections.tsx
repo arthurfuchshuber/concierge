@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -13,7 +13,6 @@ import {
   Users,
 } from "lucide-react";
 import { Reveal, Section, SectionHeading } from "./primitives";
-import { LiveGuideFrame } from "./LiveGuideFrame";
 import { cn } from "@/lib/utils";
 
 /*
@@ -66,88 +65,6 @@ function Destaque({ d }: { d: (typeof DESTAQUES_ESQ)[number] }) {
       </span>
       <h3 className="mt-4 font-display text-[18px] font-bold">{d.title}</h3>
       <p className="mt-1.5 text-[14px] leading-[1.55] text-[#a9a39b]">{d.desc}</p>
-    </div>
-  );
-}
-
-/**
- * Moldura do guia (17/09/2026, pedido do cliente com print): SEM carcaça de
- * celular e SEM borda — só a tela com cantos de 28 px, uma luz roxa/rosa bem
- * fraca ao fundo e o neon girando no contorno. O trecho parado do contorno é
- * transparente, senão ele aparece como uma linha.
- *
- * A intensidade da luz de fundo fica no próprio elemento (`opacity-30`), não só
- * na animação: quando a animação não roda (sistema com "reduzir movimento"),
- * a luz não pode aparecer com força total.
- */
-function PhoneShell({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative">
-      <div
-        aria-hidden
-        className="lp-breathe pointer-events-none absolute -inset-4 rounded-[42px] opacity-30 blur-[20px] lg:-inset-5 lg:rounded-[48px] lg:blur-[24px]"
-        style={{ background: "linear-gradient(140deg, #7c1ad8, #e82dae)" }}
-      />
-      <div className="relative overflow-hidden rounded-[28px] p-[1.5px] shadow-[0_50px_100px_-40px_rgba(0,0,0,0.9)]">
-        <div
-          aria-hidden
-          className="lp-ring"
-          style={{
-            background:
-              "conic-gradient(from 0deg, rgba(139,43,226,0) 0deg, rgba(139,43,226,0) 240deg, #8b2be2 295deg, #e82dae 335deg, rgba(232,45,174,0) 360deg)",
-          }}
-        />
-        <div className="relative overflow-hidden rounded-[26.5px] bg-[#07070d]">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Seletor do mockup (17/09/2026). Hoje só existe "O Guia Digital"; outros
- * mockups (painel etc.) entram como novos botões iguais, lado a lado, e o
- * ponto de luz passa para o que estiver selecionado. Discreto de propósito:
- * contorno de 1 px, sem fundo; no hover o contorno fica rosa.
- */
-const DEMOS = [{ id: "guia", label: "O Guia Digital" }] as const;
-
-function DemoTabs() {
-  const ativo = "guia";
-  return (
-    <div className="mb-3.5 flex items-center justify-center gap-2.5 lg:gap-4">
-      <span
-        aria-hidden
-        className="h-px w-6 lg:w-14"
-        style={{
-          background: "linear-gradient(90deg, rgba(255,255,255,0), rgba(233,123,214,0.45))",
-        }}
-      />
-      <div role="tablist" aria-label="Demonstrações" className="flex items-center gap-2">
-        {DEMOS.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            role="tab"
-            aria-selected={d.id === ativo}
-            className="inline-flex h-9 cursor-pointer items-center gap-2.5 rounded-full border border-white/[0.16] px-4 font-display text-[11.5px] font-semibold tracking-[0.24em] whitespace-nowrap text-[#f6f3ef] uppercase transition-colors duration-300 hover:border-[#e82dae]/55 hover:bg-[#e82dae]/[0.06]"
-          >
-            {d.id === ativo ? (
-              <span
-                aria-hidden
-                className="lp-live size-[5px] rounded-full bg-[linear-gradient(135deg,#8b2be2,#e82dae)] shadow-[0_0_6px_rgba(232,45,174,0.8)]"
-              />
-            ) : null}
-            {d.label}
-          </button>
-        ))}
-      </div>
-      <span
-        aria-hidden
-        className="h-px w-6 lg:w-14"
-        style={{
-          background: "linear-gradient(90deg, rgba(233,123,214,0.45), rgba(255,255,255,0))",
-        }}
-      />
     </div>
   );
 }
@@ -298,41 +215,10 @@ export function Hero() {
             >
               Agendar demonstração <ArrowRight className="size-[18px]" />
             </a>
-            <a
-              href="#guia"
-              className="inline-flex h-14 items-center justify-center gap-2.5 rounded-[14px] border border-white/[0.14] bg-white/[0.04] px-6 text-[16px] font-semibold whitespace-nowrap text-[#f6f3ef] transition-colors hover:border-white/25 sm:w-[272px]"
-            >
-              <Smartphone className="size-[18px]" /> Ver o guia ao vivo
-            </a>
           </div>
         </Reveal>
 
-        {/* Palco simétrico: 2 destaques | guia real | 2 destaques */}
         <Reveal delay={0.08} className="w-full">
-          <div
-            id="guia"
-            className="mt-14 grid w-full scroll-mt-20 items-center gap-8 lg:mt-[88px] xl:grid-cols-[minmax(0,1fr)_380px_minmax(0,1fr)] xl:gap-14"
-          >
-            <div className="lp-float hidden flex-col items-end gap-6 xl:flex">
-              {DESTAQUES_ESQ.map((d) => (
-                <Destaque key={d.title} d={d} />
-              ))}
-            </div>
-
-            <div className="mx-auto w-full max-w-[380px]">
-              <DemoTabs />
-              <PhoneShell>
-                <LiveGuideFrame />
-              </PhoneShell>
-            </div>
-
-            <div className="lp-float-late hidden flex-col items-start gap-6 xl:flex">
-              {DESTAQUES_DIR.map((d) => (
-                <Destaque key={d.title} d={d} />
-              ))}
-            </div>
-          </div>
-
           {/* Telas menores que 1280 px: a constelação, 96 px abaixo do celular. */}
           <Constelacao />
         </Reveal>

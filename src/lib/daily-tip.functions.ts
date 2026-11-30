@@ -129,10 +129,6 @@ export const getDailyTip = createServerFn({ method: "POST" })
       .eq("published", true)
       .maybeSingle();
     if (!prop) return null;
-    // Cópia da landing: nunca gera custo pago.
-    const { isLandingCopy } = await import("@/lib/landing-demo.server");
-    const { data: slugRow } = await supabaseAdmin.from("properties").select("slug").eq("id", prop.id).maybeSingle();
-    const isDemo = !!slugRow?.slug && isLandingCopy(slugRow.slug);
     if (!prop.city && (prop.lat == null || prop.lng == null)) return null;
 
 
@@ -148,7 +144,7 @@ export const getDailyTip = createServerFn({ method: "POST" })
 
     // Cache vazio = geração paga: só hóspede com reserva conferida por código
     // aciona a IA. Os demais veem a dica já gerada no dia (quando houver).
-    if (!passInfo.verified || isDemo) return null;
+    if (!passInfo.verified) return null;
     // O custo só existe para imóveis cujo titular tem assinatura ativa: a
     // geração é um recurso pago do plano do anfitrião, não do visitante.
     const { data: sub } = await supabaseAdmin
