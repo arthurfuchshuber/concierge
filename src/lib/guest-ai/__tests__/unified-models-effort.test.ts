@@ -2,6 +2,7 @@
  * Diretiva Global (07/11/2026) — catálogo único de modelos, reserva automática e raciocínio elástico.
  * Nenhuma chamada externa: transporte falso injetado no gateway.
  */
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,7 +12,12 @@ import {
   FALLBACK_MODELS,
   fallbackModel,
 } from "@/lib/llm/models";
-import { GUEST_AI_MODELS, guestFallbackModel } from "@/lib/guest-ai/llm/models";
+import {
+  GUEST_AI_MODELS,
+  estimateCostUsd,
+  guestFallbackModel,
+  modelSpec,
+} from "@/lib/guest-ai/llm/models";
 import {
   GUEST_AI_DEFAULT_MODEL,
   GUEST_AI_RESERVE_MODEL,
@@ -124,6 +130,7 @@ describe("raciocínio 100% elástico (sem tabela de esforço por assunto)", () =
     for (const model of [TITULAR, RESERVA]) {
       const v = validateLlmRequest({
         purpose: "test",
+        cost: TEST_COST,
         model,
         messages: [{ role: "user", content: "oi" }],
         maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
@@ -185,6 +192,7 @@ describe("guarda-corpo financeiro externo da IA", () => {
       },
     };
     const g = createTurnGenerator({
+      cost: TEST_COST,
       modelId: TITULAR,
       maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
       minOutputTokens: TURN_MIN_OUTPUT_TOKENS,
@@ -223,13 +231,21 @@ describe("guarda-corpo financeiro externo da IA", () => {
   });
 
   it("teto cheio que não cabe no custo do turno ⇒ recua para o teto mínimo (ainda em `auto`)", async () => {
-    // US$ 0,02 comporta 1.536 tokens de saída do Titular (US$ 0,0154), mas não 4.096 (US$ 0,041)
-    const r = await run({ maxTurnCostUsd: 0.02 });
+    // teto que comporta a saída mínima do Titular com folga, mas não a saída cheia (preço do catálogo em vigor)
+    const spec = modelSpec(TITULAR)!;
+    const r = await run({
+      maxTurnCostUsd:
+        (estimateCostUsd(spec, 0, TURN_MIN_OUTPUT_TOKENS) +
+          estimateCostUsd(spec, 0, TURN_MAX_OUTPUT_TOKENS)) /
+        2,
+    });
     expect(r.seen).toEqual([{ effort: "auto", max: TURN_MIN_OUTPUT_TOKENS, model: TITULAR }]);
   });
 
   it("nem o teto mínimo cabe ⇒ bloqueia antes da rede (disjuntor financeiro)", async () => {
-    const r = await run({ maxTurnCostUsd: 0.005 });
+    const r = await run({
+      maxTurnCostUsd: estimateCostUsd(modelSpec(TITULAR)!, 0, TURN_MIN_OUTPUT_TOKENS) / 2,
+    });
     expect(r.outcome).toBe("budget_turn_exceeded");
     expect(r.seen).toEqual([]);
   });
@@ -264,6 +280,7 @@ describe("reserva automática no gateway da Guest AI", () => {
     const res = await generateGuestLlm(
       {
         purpose: "test",
+        cost: TEST_COST,
         model: TITULAR,
         messages: [{ role: "user", content: "oi" }],
         maxOutputTokens: 256,

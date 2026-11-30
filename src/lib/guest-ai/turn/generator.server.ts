@@ -26,6 +26,7 @@ import {
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import { estimateCostUsd, guestFallbackModel, modelSpec } from "@/lib/guest-ai/llm/models";
 import { TURN_MAX_COST_USD, TURN_STAGE_MAX_MS } from "./contracts";
 import type { ExternalHttp, GuestToolContext, MapsHttp, ToolAvailability } from "@/lib/guest-ai/tools/contracts";
@@ -142,7 +143,14 @@ export interface TurnGeneratorDeps {
   /** Conferido IMEDIATAMENTE antes da rede: `false` ⇒ a sugestão deixou de ser a vigente (nada é chamado). */
   beforeNetwork: () => Promise<boolean>;
   traceId: string;
+  /** Origem do custo (geração do turno): vai em toda chamada ao Gateway e, dele, ao livro de custos. */
+  cost: AiCostContext;
   maxTurnCostUsd?: number;
+  /**
+   * O que as rodadas ANTERIORES deste mesmo turno já custaram. O teto do turno é cumulativo: cada rodada nova
+   * (correção, raciocínio curto) parte do que já foi gasto, e não de um teto cheio outra vez.
+   */
+  spentBeforeUsd?: number;
   /** Transporte injetável (testes usam transporte falso; nenhuma chamada externa). */
   provider?: LlmProvider;
   log?: LlmLogger;
@@ -195,10 +203,6 @@ export const TURN_HEDGE_MIN_BUDGET_MS = 3_500;
 export const TURN_HEDGE_CEILING_FACTOR = 1.25;
 
 /** Falhas em que nada foi gerado: o custo é zero (não o pior caso reservado). */
-const NO_GENERATION_CODES: ReadonlySet<string> = new Set([
-  "bad_request", "json_format_rejected", "model_unavailable", "auth", "billing", "rate_limited",
-  "config_missing", "invalid_request", "sensitive_content_blocked",
-]);
 /** Falhas em que vale tentar o OUTRO modelo (429/402/auth e erros do próprio pedido ficam de fora). */
 const FALLBACK_AFTER_CODES: ReadonlySet<string> = new Set([
   "bad_request", "json_format_rejected", "model_unavailable", "provider_unavailable", "network",
@@ -310,7 +314,9 @@ export function turnInputTokenBound(prompt: ComposedPrompt): number {
 
 export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
   const now = deps.now ?? (() => performance.now());
-  const ceiling = deps.maxTurnCostUsd ?? TURN_MAX_COST_USD;
+  const spentBefore = Math.max(0, deps.spentBeforeUsd ?? 0);
+  // o que resta do teto do turno para ESTA rodada
+  const ceiling = (deps.maxTurnCostUsd ?? TURN_MAX_COST_USD) - spentBefore;
   let used = false;
   let t: TurnGeneratorTelemetry = Object.freeze({
     status: "idle",
@@ -405,7 +411,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
       let cost = 0;
       let lastModel: string | undefined;
       let hedged = false;
-      const account = (r: Awaited<ReturnType<typeof generateGuestLlm>>, inBound: number) => {
+      const account = (r: Awaited<ReturnType<typeof generateGuestLlm>>) => {
         const u = r.telemetry.usage;
         calls += r.telemetry.attempts;
         lastModel = r.telemetry.model;
@@ -418,9 +424,9 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
             source: u.source,
           };
         }
-        // uso desconhecido depois de chamar ⇒ custo liquidado pelo pior caso reservado
-        const nothingGenerated = !r.ok && NO_GENERATION_CODES.has(r.error.code);
-        cost += r.telemetry.attempts === 0 || nothingGenerated ? 0 : u.source === "none" ? estimateCostUsd(spec!, inBound, outputTokens) : r.telemetry.costUsd;
+        // o Gateway já devolve o custo de TODAS as tentativas da chamada pelo preço do catálogo: recusa sem consumo
+        // vale zero e resultado incerto (prazo, cancelamento, queda) vale o pior caso reservado. É o valor do livro.
+        cost += r.telemetry.costUsd;
       };
       const settle = (status: "called" | "failed", error: LlmErrorCode | null) => {
         t = Object.freeze({
@@ -449,6 +455,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
             timeoutMs: Math.max(1_000, Math.min(deps.callTimeoutMs ?? TURN_STAGE_MAX_MS, Math.floor(deps.remainingMs()))),
             signal: sg,
             traceId: deps.traceId,
+            cost: deps.cost,
             ...(tools.length > 0 && toolChoice ? { tools, toolChoice } : {}),
           },
           { provider: deps.provider, log: deps.log },
@@ -473,12 +480,12 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           if (cost + estimateCostUsd(hedgeSpec, inBound, outputTokens) > ceiling * TURN_HEDGE_CEILING_FACTOR) return failed;
           hedged = true;
           const r2 = await single(hedgeId, messages, toolChoice, signal);
-          account(r2, inBound);
+          account(r2);
           return r2.ok ? r2 : failed;
         };
         if (!hedgeFits) {
           const r = await single(deps.modelId, messages, toolChoice, signal);
-          account(r, inBound);
+          account(r);
           return fallbackAfterFailure(r);
         }
         type Run = { who: "primary" | "hedge"; r: GatewayResult; ctrl: AbortController };
@@ -501,7 +508,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           ]);
           if (waited || deps.remainingMs() < TURN_HEDGE_MIN_BUDGET_MS || signal.aborted) {
             const a = waited ?? (await pA);
-            account(a.r, inBound);
+            account(a.r);
             return fallbackAfterFailure(a.r);
           }
           hedged = true;
@@ -511,13 +518,13 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           if (usable(first.r)) {
             // vence a primeira válida; a outra é cancelada e o que ela já custou entra na conta
             (first.who === "primary" ? ctrls.hedge : ctrls.primary).abort();
-            account((await other).r, inBound);
-            account(first.r, inBound);
+            account((await other).r);
+            account(first.r);
             return first.r;
           }
           const second = await other;
-          account(first.r, inBound);
-          account(second.r, inBound);
+          account(first.r);
+          account(second.r);
           if (usable(second.r)) return second.r;
           return first.who === "primary" ? first.r : second.r;
         } finally {

@@ -1,3 +1,4 @@
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -77,7 +78,7 @@ const MSGS: LlmMessage[] = [
   { role: "user", content: "Que horas é o check-in?" },
 ];
 const req = (over: Partial<LlmRequest> = {}): LlmRequest => ({
-  purpose: "test",
+  purpose: "test", cost: TEST_COST,
   model: "google/gemini-3.8-flash",
   messages: MSGS,
   maxOutputTokens: 512,
@@ -152,13 +153,14 @@ describe("F2-A · contrato validado antes da rede", () => {
     }
   });
 
-  it("registro de modelos: só fornecedores servidos pelo gateway, preços positivos, wire coerente", () => {
+  it("registro de modelos: só fornecedores servidos pelo gateway, preço em vigor no catálogo, wire coerente", () => {
     expect(GUEST_AI_MODELS.size).toBeGreaterThanOrEqual(2);
     for (const s of GUEST_AI_MODELS.values()) {
       expect(s.provider).toBe("lovable-gateway");
       expect(s.wire).toBe(s.vendor === "openai" ? "responses" : "chat");
-      expect(s.pricePerMTok.input).toBeGreaterThan(0);
-      expect(s.pricePerMTok.output).toBeGreaterThan(0);
+      // o preço vem do catálogo versionado: todo modelo registrado tem preço em vigor na rota
+      const cost = estimateCostUsd(s, 1_000_000, 1_000_000);
+      expect(Number.isFinite(cost) && cost > 0).toBe(true);
     }
   });
 });
@@ -196,18 +198,28 @@ describe("F2-A · sucesso, normalização e telemetria", () => {
       latencyMs: 840,
       attempts: 1,
       usage: { inputTokens: 1000, outputTokens: 500, reasoningTokens: 120, totalTokens: 1500, source: "provider" },
-      costUsd: 0.00155, // 1000 × 0,30/1M + 500 × 2,50/1M
+      // custo técnico pelo catálogo: 1.000 de entrada + 500 de saída do Flash, no preço em vigor agora
+      costUsd: estimateCostUsd(modelSpec("google/gemini-3.8-flash")!, 1000, 500),
       providerRequestId: "req-1",
       traceId: "turn-123",
     });
     expect(h.seen[0]!.req.reasoningEffort).toBe("low");
   });
 
-  it("custo por modelo (tabela do registro) e arredondamento", () => {
-    expect(estimateCostUsd(modelSpec("openai/gpt-6-astra")!, 2_000_000, 1_000_000)).toBe(12.5);
-    expect(estimateCostUsd(modelSpec("google/gemini-3.8-flash")!, 1, 1)).toBe(2.8e-6);
-    expect(estimateCostUsd(modelSpec("google/gemini-3.8-flash")!, 0, 0)).toBe(0);
-    expect(estimateCostUsd(modelSpec("google/gemini-3.8-flash")!, 10_000, 10_000)).toBe(0.028);
+  it("custo por modelo vem do catálogo versionado, pela vigência do preço na data da chamada", () => {
+    const IN_2026 = Date.parse("2026-12-01T00:00:00Z");
+    const IN_2027 = Date.parse("2027-02-01T00:00:00Z");
+    const flash = modelSpec("google/gemini-3.8-flash")!;
+    expect(estimateCostUsd(modelSpec("openai/gpt-6-astra")!, 2_000_000, 1_000_000, IN_2026)).toBe(70); // 2 × 10 + 50
+    expect(estimateCostUsd(flash, 1, 1, IN_2026)).toBe(4.5e-6); // 0,75 + 3,75 por 1M
+    expect(estimateCostUsd(flash, 0, 0, IN_2026)).toBe(0);
+    expect(estimateCostUsd(flash, 10_000, 10_000, IN_2026)).toBe(0.045);
+    // a virada de preço anunciada para 01/01/2027 já está no catálogo: a mesma chamada passa a custar o dobro
+    expect(estimateCostUsd(flash, 10_000, 10_000, Date.parse("2026-12-31T23:59:59Z"))).toBe(0.045);
+    expect(estimateCostUsd(flash, 10_000, 10_000, Date.parse("2027-01-01T00:00:00Z"))).toBe(0.09);
+    expect(estimateCostUsd(flash, 1, 1, IN_2027)).toBe(9e-6);
+    // antes da vigência do primeiro preço conferido não há preço: custo desconhecido, que nenhum teto comporta
+    expect(estimateCostUsd(flash, 1, 1, Date.parse("2026-11-01T00:00:00Z"))).toBe(Number.POSITIVE_INFINITY);
     // catálogo único (07/11/2026): modelos aposentados não estão mais no registro
     expect(modelSpec("google/gemini-3.1-flash-lite")).toBeNull();
     expect(modelSpec("openai/gpt-5.6-sol")).toBeNull();
@@ -305,7 +317,8 @@ describe("F2-A · falhas: fail-closed limpo", () => {
   it("timeout de 15 s: o sinal entregue ao provedor é abortado e o resultado é 'timeout'", async () => {
     const h = harness(["hang"], { stepMs: 0 });
     const p = generateGuestLlm(req(), h.deps);
-    await Promise.resolve();
+    // a tentativa é aberta no livro de custos antes da rede: dá vez às microtarefas até o provedor ser chamado
+    for (let i = 0; i < 20 && h.seen.length === 0; i++) await Promise.resolve();
     h.advance(14_999);
     await Promise.resolve();
     expect(h.seen[0]!.signal.aborted).toBe(false);
@@ -359,7 +372,7 @@ describe("F2-A · logs estruturados sem conteúdo nem segredo", () => {
     expect(Object.keys(h.logs[0]!).sort()).toEqual(ALLOWED);
     const json = JSON.stringify(h.logs);
     for (const leak of ["123.456.789-00", "CPF", "Resposta secreta", "lk-super-secreta"]) expect(json).not.toContain(leak);
-    expect(h.logs[0]).toMatchObject({ event: "guest_ai.llm.call", outcome: "ok", code: null, outputChars: 26, inputTokens: 1000, costUsd: 0.00155 });
+    expect(h.logs[0]).toMatchObject({ event: "guest_ai.llm.call", outcome: "ok", code: null, outputChars: 26, inputTokens: 1000, costUsd: estimateCostUsd(modelSpec("google/gemini-3.8-flash")!, 1000, 500) });
   });
   it("falha também gera exatamente um evento, com código e status", async () => {
     const h = harness([err("billing", 402)]);

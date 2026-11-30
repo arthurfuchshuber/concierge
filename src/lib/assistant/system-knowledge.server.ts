@@ -19,6 +19,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { embedOne, embedTexts, EMPTY_USAGE, mergeUsage, type Usage } from "@/lib/llm/gateway.server";
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
 
 export type SystemDoc = {
   docKey: string;
@@ -66,7 +67,11 @@ export async function reindexSystemKnowledge(
     const batch = stale.slice(i, i + EMBED_BATCH);
     // O título entra no texto do embedding: "Regra — defaultShowInCleaning"
     // carrega sinal que o corpo do comentário sozinho não tem.
-    const { vectors, usage: u } = await embedTexts(batch.map((d) => `${d.title}\n\n${d.content}`));
+    const { vectors, usage: u } = await embedTexts(
+      batch.map((d) => `${d.title}\n\n${d.content}`),
+      // base de conhecimento do sistema: conteúdo da plataforma, não pertence a nenhuma conta
+      { origin: "knowledge.index_embedding", unattributedReason: "platform_shared_knowledge" },
+    );
     usage = mergeUsage(usage, u);
     const rows = batch.map((d, idx) => ({
       doc_key: d.doc_key,
@@ -98,6 +103,8 @@ export async function reindexSystemKnowledge(
 // ───────────────────────────── recuperação ─────────────────────────────
 
 export async function retrieveSystemKnowledge(params: {
+  /** Origem do custo da busca (quem perguntou). */
+  cost: AiCostContext;
   supabase: SupabaseClient;
   query: string;
   limit?: number;
@@ -138,7 +145,7 @@ export async function retrieveSystemKnowledge(params: {
   };
 
   try {
-    const { vector, usage: u } = await embedOne(params.query);
+    const { vector, usage: u } = await embedOne(params.query, params.cost);
     usage = mergeUsage(usage, u);
     if (vector?.length) {
       const { data } = await db.rpc("match_ai_system_docs", {

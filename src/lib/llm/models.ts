@@ -10,6 +10,10 @@
  * foi removida em 01/11/2026 e será reconstruída do zero. Toda escolha de
  * modelo continua passando por aqui.
  */
+import { calculatedCostUsd, pricingFor } from "@/lib/ai-cost/ledger";
+
+/** Rota de todas as chamadas das funcionalidades convencionais (quem atende e cobra). */
+export const AI_GATEWAY_ROUTE = "lovable-gateway";
 
 export const AI_MODELS = {
   /** Tradução bidirecional de mensagens (Atendimento, chat do guia). */
@@ -82,14 +86,16 @@ export function isResponsesModel(model: string): boolean {
   return model.startsWith("openai/");
 }
 
-/** Custo estimado em USD por 1M de tokens (aproximado, apenas para observabilidade). */
-const COST_PER_MTOK: Record<string, { input: number; output: number }> = {
-  "openai/gpt-6-astra": { input: 1.25, output: 10 },
-  "google/gemini-3.8-flash": { input: 0.3, output: 2.5 },
-  "google/gemini-embedding-2": { input: 0.15, output: 0 },
-};
-
+/**
+ * Custo técnico em USD pelo preço do catálogo versionado (`src/lib/ai-pricing/`) em vigor agora. Modelo sem preço no
+ * catálogo devolve 0 AQUI (o valor em memória é só observabilidade); o livro de custos registra a chamada como
+ * "sem preço", nunca com valor presumido.
+ */
 export function estimateCostUsd(model: string, inputTokens: number, outputTokens: number): number {
-  const table = COST_PER_MTOK[model] ?? { input: 0.3, output: 2.5 };
-  return (inputTokens / 1_000_000) * table.input + (outputTokens / 1_000_000) * table.output;
+  return (
+    calculatedCostUsd(pricingFor(AI_GATEWAY_ROUTE, model, Date.now()), {
+      inputTokens,
+      outputTokens,
+    }) ?? 0
+  );
 }

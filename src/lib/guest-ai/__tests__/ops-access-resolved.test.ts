@@ -7,6 +7,7 @@
  *  3. toda leitura que NÃO avança o card deixa o motivo exato na auditoria (`guest_ai_ops_actions`);
  *  4. os prazos do leitor respeitam o teto do Gateway (PR #86).
  */
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { describe, expect, it } from "vitest";
 import {
   buildOpsExtractorInput,
@@ -206,7 +207,7 @@ describe("leitor: nunca perde a mensagem inteira por causa de número ou código
     checkInAt: "2026-11-10T18:00:00Z",
     checkOutAt: "2026-11-11T14:00:00Z",
     now: NOW,
-    traceId: "t",
+    traceId: "t", cost: TEST_COST,
     remainingMs: () => 20_000,
     signal: new AbortController().signal,
     ...over,
@@ -256,7 +257,7 @@ describe("leitor: o motivo de cada saída sem sinal", () => {
     checkInAt: "2026-11-10T18:00:00Z",
     checkOutAt: "2026-11-11T14:00:00Z",
     now: NOW,
-    traceId: "t",
+    traceId: "t", cost: TEST_COST,
     remainingMs: () => 20_000,
     signal: new AbortController().signal,
     ...over,
@@ -317,7 +318,7 @@ describe("PR #86: prazos do leitor dentro do teto do Gateway", () => {
     const spy = { ...p, complete: async (req: never, s: AbortSignal) => ((seen = req), p.complete(req, s)) };
     const t0 = Date.now();
     await readOpsSignals(
-      { history: hist(), phase: "in_stay", timezone: TZ, checkInAt: null, checkOutAt: null, now: NOW, traceId: "t", remainingMs: () => 600_000, signal: new AbortController().signal },
+      { history: hist(), phase: "in_stay", timezone: TZ, checkInAt: null, checkOutAt: null, now: NOW, traceId: "t", cost: TEST_COST, remainingMs: () => 600_000, signal: new AbortController().signal },
       { provider: spy as never, log: () => {} },
     );
     expect(Date.now() - t0).toBeLessThan(LIMITS.maxTimeoutMs);

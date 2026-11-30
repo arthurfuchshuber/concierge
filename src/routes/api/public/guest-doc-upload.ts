@@ -32,11 +32,12 @@ function extFromMime(mime: string): string {
   return map[mime] ?? "bin";
 }
 
-async function checkLegibilityWithGemini(base64: string, mime: string): Promise<{ legible: boolean; reason: string }> {
+async function checkLegibilityWithGemini(base64: string, mime: string, propertyId: string): Promise<{ legible: boolean; reason: string }> {
   const apiKey = process.env.LOVABLE_API_KEY;
   if (!apiKey) return { legible: true, reason: "" };
   try {
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const { AI_GATEWAY_BASE_URL, meteredFetch } = await import("@/lib/ai-cost/metered-fetch.server");
+    const { res } = await meteredFetch(`${AI_GATEWAY_BASE_URL}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
@@ -57,7 +58,7 @@ async function checkLegibilityWithGemini(base64: string, mime: string): Promise<
         ],
         temperature: 0.1,
       }),
-    });
+    }, { cost: { origin: "document.guest_document_check", propertyId }, model: AI_MODELS.documents, wire: "chat" });
     if (!res.ok) return { legible: true, reason: "" };
     const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
     const raw = json.choices?.[0]?.message?.content ?? "";
@@ -176,7 +177,7 @@ export const Route = createFileRoute("/api/public/guest-doc-upload")({
             bin += String.fromCharCode(...buffer.subarray(i, i + chunk));
           }
           const base64 = btoa(bin);
-          legibility = await checkLegibilityWithGemini(base64, mime);
+          legibility = await checkLegibilityWithGemini(base64, mime, prop.id);
         }
 
         return new Response(

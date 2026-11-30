@@ -1,3 +1,4 @@
+import { AI_GATEWAY_BASE_URL, meteredFetch } from "@/lib/ai-cost/metered-fetch.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { AI_MODELS } from "@/lib/llm/models";
@@ -50,6 +51,7 @@ async function fetchWeather(lat: number, lng: number): Promise<DailyTip["weather
 }
 
 async function generateWithAi(params: {
+  propertyId: string;
   propertyName: string;
   city: string | null;
   country: string | null;
@@ -77,18 +79,22 @@ Retorne JSON estrito no formato: {"greeting":"...","title":"...","body":"..."}.
 - title: manchete curta com no máximo 8 palavras, sugerindo o clima do dia (não repita a temperatura).
 - body: 1-2 frases sugerindo o que fazer HOJE dado o clima/período. Se chove: dica indoor/aconchego. Se sol: dica outdoor. Nada genérico como "aproveite sua estadia".`;
 
-  const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
-    body: JSON.stringify({
-      model: AI_MODELS.content,
-      messages: [
-        { role: "system", content: sys },
-        { role: "user", content: user },
-      ],
-      response_format: { type: "json_object" },
-    }),
-  });
+  const { res: r } = await meteredFetch(
+    `${AI_GATEWAY_BASE_URL}/chat/completions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
+      body: JSON.stringify({
+        model: AI_MODELS.content,
+        messages: [
+          { role: "system", content: sys },
+          { role: "user", content: user },
+        ],
+        response_format: { type: "json_object" },
+      }),
+    },
+    { cost: { origin: "guide.daily_tip", propertyId: params.propertyId }, model: AI_MODELS.content, wire: "chat" },
+  );
   if (!r.ok) throw new Error(`AI ${r.status}`);
   const j = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
   const raw = j.choices?.[0]?.message?.content ?? "{}";
@@ -168,6 +174,7 @@ export const getDailyTip = createServerFn({ method: "POST" })
     let content: DailyTip;
     try {
       const ai = await generateWithAi({
+        propertyId: prop.id,
         propertyName: prop.name,
         city: prop.city,
         country: prop.country,

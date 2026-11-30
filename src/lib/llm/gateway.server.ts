@@ -7,11 +7,14 @@
  * round-trip de tool calling. Nenhum outro arquivo deve chamar o gateway
  * diretamente. NÃO faz parte da IA de atendimento ao hóspede (removida em
  * 01/11/2026); a nova arquitetura de atendimento não deve nascer daqui.
+ *
+ * CUSTO (Etapa Financeira 1): toda chamada declara a origem do custo (`cost`) e sai por `meteredFetch`, que abre
+ * cada tentativa HTTP no livro de custos antes da rede e a liquida com o consumo informado. Sem registro, não sai.
  */
 import { estimateCostUsd, fallbackModel, isResponsesModel, modelFor, shouldFallback, type AiTask } from "./models";
 import { cached, cacheKeyOf } from "./cache.server";
-
-const BASE = "https://ai.gateway.lovable.dev/v1";
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
+import { AI_GATEWAY_BASE_URL as BASE, AiCostLedgerError, meteredFetch, readUsageFromBody, requestBytes } from "@/lib/ai-cost/metered-fetch.server";
 
 export type Usage = { inputTokens: number; outputTokens: number; costUsd: number };
 
@@ -48,38 +51,8 @@ function throwForStatus(status: number, body: string): never {
   throw new AiGatewayError(status, "Serviço de IA indisponível no momento.");
 }
 
-/**
- * fetch com um retry curto para falhas transitórias (5xx ou erro de rede).
- * NUNCA retenta se o cancelamento veio do próprio signal do caller (timeout
- * intencional) — nesse caso, insistir só atrasaria uma resposta que já vai
- * ser abandonada. 429/402 não são retentados aqui: já têm tratamento próprio
- * em `throwForStatus` e retry imediato só pioraria rate limit/billing.
- */
-async function fetchWithRetry(
-  url: string,
-  init: RequestInit,
-  opts?: { retries?: number; backoffMs?: number },
-): Promise<Response> {
-  const retries = opts?.retries ?? 1;
-  const backoffMs = opts?.backoffMs ?? 400;
-  let lastErr: unknown;
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    try {
-      const res = await fetch(url, init);
-      if (res.status >= 500 && attempt < retries) {
-        lastErr = new Error(`HTTP ${res.status}`);
-        await new Promise((r) => setTimeout(r, backoffMs));
-        continue;
-      }
-      return res;
-    } catch (err) {
-      if (init.signal?.aborted || attempt >= retries) throw err;
-      lastErr = err;
-      await new Promise((r) => setTimeout(r, backoffMs));
-    }
-  }
-  throw lastErr;
-}
+/** Uma nova tentativa curta em falha transitória (5xx ou queda de rede); cada tentativa vai ao livro de custos. */
+const RETRY = { retries: 1, backoffMs: 400 } as const;
 
 // ───────────────────────── Chat completions (modelos não-OpenAI) ─────────────────────────
 
@@ -88,9 +61,9 @@ export type ChatMessage = { role: "system" | "user" | "assistant"; content: stri
 async function chatTextOnce(
   task: AiTask,
   messages: ChatMessage[],
-  opts?: { json?: boolean; signal?: AbortSignal; modelOverride?: string },
+  opts: { json?: boolean; signal?: AbortSignal; modelOverride?: string; cost: AiCostContext },
 ): Promise<{ text: string; usage: Usage; model: string }> {
-  const model = opts?.modelOverride ?? modelFor(task);
+  const model = opts.modelOverride ?? modelFor(task);
 
   // Modelos OpenAI são servidos pela Responses API (streaming obrigatório).
   if (isResponsesModel(model)) {
@@ -100,7 +73,7 @@ async function chatTextOnce(
       .join("\n\n");
     const run = await runAgent({
       task,
-      instructions: opts?.json
+      instructions: opts.json
         ? `${system}\n\nResponda APENAS com JSON válido, sem cercas de código.`
         : system,
       input: messages
@@ -115,26 +88,32 @@ async function chatTextOnce(
       tools: [],
       maxSteps: 1,
       reasoningEffort: "auto",
-      signal: opts?.signal,
+      signal: opts.signal,
       modelOverride: model,
+      cost: opts.cost,
     });
     return { text: run.text, usage: run.usage, model: run.model };
   }
 
-  const res = await fetchWithRetry(`${BASE}/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey() },
-    // Classificação/validação são curtas por natureza, mas o corte não pode
-    // ser apertado: um pico do provedor virava resposta perdida para o
-    // hóspede. 120s é folga larga, não um relógio disputando com o modelo.
-    signal: opts?.signal ?? AbortSignal.timeout(120_000),
-
-    body: JSON.stringify({
-      model,
-      messages,
-      ...(opts?.json ? { response_format: { type: "json_object" } } : {}),
-    }),
+  const body = JSON.stringify({
+    model,
+    messages,
+    ...(opts.json ? { response_format: { type: "json_object" } } : {}),
   });
+  const { res } = await meteredFetch(
+    `${BASE}/chat/completions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey() },
+      // Classificação/validação são curtas por natureza, mas o corte não pode
+      // ser apertado: um pico do provedor virava resposta perdida para o
+      // hóspede. 120s é folga larga, não um relógio disputando com o modelo.
+      signal: opts.signal ?? AbortSignal.timeout(120_000),
+      body,
+    },
+    { cost: opts.cost, model, wire: "chat", inputTokenBound: requestBytes(body) },
+    RETRY,
+  );
   if (!res.ok) throwForStatus(res.status, await res.text().catch(() => ""));
 
   const json = (await res.json()) as {
@@ -158,14 +137,16 @@ async function chatTextOnce(
 export async function chatText(
   task: AiTask,
   messages: ChatMessage[],
-  opts?: { json?: boolean; signal?: AbortSignal },
+  opts: { json?: boolean; signal?: AbortSignal; cost: AiCostContext },
 ): Promise<{ text: string; usage: Usage; model: string }> {
   try {
     return await chatTextOnce(task, messages, opts);
   } catch (err) {
+    // sem registro no livro não há chamada: trocar de modelo não muda isso
+    if (err instanceof AiCostLedgerError) throw err;
     const status = err instanceof AiGatewayError ? err.status : undefined;
     const backup = fallbackModel(modelFor(task));
-    if (!backup || opts?.signal?.aborted || !shouldFallback(status)) throw err;
+    if (!backup || opts.signal?.aborted || !shouldFallback(status)) throw err;
     console.error("[ai-gateway] modelo principal falhou, usando reserva", modelFor(task), "→", backup);
     return chatTextOnce(task, messages, { ...opts, modelOverride: backup });
   }
@@ -175,11 +156,12 @@ export async function chatText(
 export async function chatJson<T>(
   task: AiTask,
   messages: ChatMessage[],
-  opts?: { signal?: AbortSignal },
+  opts: { signal?: AbortSignal; cost: AiCostContext },
 ): Promise<{ data: T | null; usage: Usage; model: string }> {
   const { text, usage, model } = await chatText(task, messages, {
     json: true,
-    signal: opts?.signal,
+    signal: opts.signal,
+    cost: opts.cost,
   });
   try {
     const cleaned = text
@@ -200,17 +182,20 @@ export async function chatJson<T>(
  */
 const EMBED_CONCURRENCY = 6;
 
-export async function embedTexts(texts: string[]): Promise<{ vectors: number[][]; usage: Usage }> {
+export async function embedTexts(texts: string[], cost: AiCostContext): Promise<{ vectors: number[][]; usage: Usage }> {
   const model = modelFor("embeddings");
   const vectors: number[][] = new Array(texts.length).fill(null).map(() => [] as number[]);
   let usage = EMPTY_USAGE;
 
   async function embedAt(index: number): Promise<void> {
-    const res = await fetchWithRetry(`${BASE}/embeddings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey() },
-      body: JSON.stringify({ model, input: texts[index] }),
-    });
+    const body = JSON.stringify({ model, input: texts[index] });
+    const { res } = await meteredFetch(
+      `${BASE}/embeddings`,
+      { method: "POST", headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey() }, body },
+      // embedding não gera saída: o pior caso é a própria entrada
+      { cost, model, wire: "embeddings", inputTokenBound: requestBytes(body), maxOutputTokens: 0 },
+      RETRY,
+    );
     if (!res.ok) throwForStatus(res.status, await res.text().catch(() => ""));
     const json = (await res.json()) as {
       data?: Array<{ embedding?: number[] }>;
@@ -236,14 +221,14 @@ export async function embedTexts(texts: string[]): Promise<{ vectors: number[][]
 /** Validade do embedding em cache: a mesma frase gera sempre o mesmo vetor. */
 const EMBED_CACHE_TTL_MS = 30 * 60 * 1000;
 
-export async function embedOne(text: string): Promise<{ vector: number[] | null; usage: Usage }> {
+export async function embedOne(text: string, cost: AiCostContext): Promise<{ vector: number[] | null; usage: Usage }> {
   // Perguntas frequentes chegam repetidas palavra por palavra de hóspedes
   // diferentes. O vetor de uma frase é determinístico — recalcular é pagar de
   // novo pelo mesmo resultado. O custo só é contabilizado na primeira vez.
   const key = `embed:${cacheKeyOf(text)}`;
   let missUsage = EMPTY_USAGE;
   const vector = await cached(key, EMBED_CACHE_TTL_MS, async () => {
-    const { vectors, usage } = await embedTexts([text]);
+    const { vectors, usage } = await embedTexts([text], cost);
     missUsage = usage;
     return vectors[0] ?? null;
   });
@@ -283,23 +268,54 @@ type ResponsesPayload = {
  * pode cair no meio (o hóspede fecha a aba). Por isso o try/catch mudo.
  */
 async function postResponses(
-  body: unknown,
+  body: { model: string } & Record<string, unknown>,
+  cost: AiCostContext,
   signal?: AbortSignal,
   onTextDelta?: (delta: string) => void,
 ): Promise<ResponsesPayload> {
-  const res = await fetchWithRetry(`${BASE}/responses`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey() },
-    signal,
-    body: JSON.stringify(body),
-  });
+  const payload = JSON.stringify(body);
+  // resposta em fluxo: o consumo só chega no evento final, então a liquidação é feita aqui, depois de ler tudo
+  const { res, settle } = await meteredFetch(
+    `${BASE}/responses`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey() },
+      signal,
+      body: payload,
+    },
+    { cost, model: body.model, wire: "responses", inputTokenBound: requestBytes(payload) },
+    { ...RETRY, deferSettle: true },
+  );
   if (!res.ok) throwForStatus(res.status, await res.text().catch(() => ""));
-  if (!res.body) throw new AiGatewayError(502, "Resposta vazia do serviço de IA.");
+  if (!res.body) {
+    await settle({ outcome: "error", consumption: "unknown", errorCode: "empty_body" });
+    throw new AiGatewayError(502, "Resposta vazia do serviço de IA.");
+  }
+  try {
+    const completed = await readResponsesStream(res.body, onTextDelta);
+    const read = completed.payload ? readUsageFromBody(completed.payload, "responses") : null;
+    await settle(
+      read
+        ? { outcome: "ok", consumption: "measured", usageSource: "provider", usage: read.usage, providerCostUsd: read.providerCostUsd, providerCostSource: read.providerCostUsd ? "gateway_response_usage" : null }
+        : // o fluxo terminou sem o evento final com o consumo: custo desconhecido, nunca estimado por fora
+          { outcome: "ok", consumption: "unknown", errorCode: "usage_not_reported" },
+    );
+    return completed.payload ?? { output: [], output_text: completed.text };
+  } catch (err) {
+    await settle({ outcome: signal?.aborted ? "aborted" : "error", consumption: "unknown", errorCode: signal?.aborted ? "aborted" : "stream_failed" });
+    throw err;
+  }
+}
+
+async function readResponsesStream(
+  stream: ReadableStream<Uint8Array>,
+  onTextDelta?: (delta: string) => void,
+): Promise<{ payload: ResponsesPayload | null; text: string }> {
 
   // A Responses API sempre roda em streaming (runs de raciocínio estouram o
   // timeout de request quando bufferizadas). Acumulamos os eventos SSE e
   // usamos o payload terminal `response.completed`.
-  const reader = res.body.getReader();
+  const reader = stream.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   let completed: ResponsesPayload | null = null;
@@ -342,8 +358,7 @@ async function postResponses(
     }
   }
 
-  if (completed) return completed;
-  return { output: [], output_text: textFallback };
+  return { payload: completed, text: textFallback };
 }
 
 export type AgentToolCall = {
@@ -375,6 +390,8 @@ async function runAgentOnce(params: {
   input: ResponsesItem[];
   tools: AgentTool[];
   maxSteps?: number;
+  /** Origem do custo (vai ao livro de custos em cada passo do agente). */
+  cost: AiCostContext;
   /** `auto` = não fixa o esforço: o modelo dosa o raciocínio sozinho. Ausente = `max` (assistente do painel). */
   reasoningEffort?: "auto" | "low" | "medium" | "high" | "xhigh" | "max";
   signal?: AbortSignal;
@@ -438,6 +455,7 @@ async function runAgentOnce(params: {
             : { effort: params.reasoningEffort ?? "max", summary: "auto" },
         include: ["reasoning.encrypted_content"],
       },
+      params.cost,
       signal,
       params.onTextDelta ? (d) => params.onTextDelta?.(d, steps) : undefined,
     );
@@ -543,6 +561,7 @@ async function runAgentOnce(params: {
           reasoning: { effort: "low", summary: "auto" },
           include: ["reasoning.encrypted_content"],
         },
+        params.cost,
         signal,
         params.onTextDelta ? (d) => params.onTextDelta?.(d, finalStep) : undefined,
       );
@@ -590,6 +609,7 @@ export async function runAgent(params: Parameters<typeof runAgentOnce>[0]): Prom
     const status = err instanceof AiGatewayError ? err.status : undefined;
     const primary = params.modelOverride ?? modelFor(params.task ?? "internal");
     const backup = fallbackModel(primary);
+    if (err instanceof AiCostLedgerError) throw err;
     if (!backup || !isResponsesModel(backup) || streamed || params.signal?.aborted || !shouldFallback(status)) throw err;
     console.error("[ai-gateway] agente principal falhou, usando reserva", primary, "→", backup);
     return runAgentOnce({ ...params, modelOverride: backup });

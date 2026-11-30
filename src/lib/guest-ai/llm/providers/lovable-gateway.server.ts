@@ -184,6 +184,8 @@ export function parseChatPayload(payload: unknown): Omit<Extract<ProviderOutcome
         outputTokens: num(u["completion_tokens"]),
         reasoningTokens: num(details?.["reasoning_tokens"]) ?? num(u["reasoning_tokens"]),
         totalTokens: num(u["total_tokens"]),
+        cachedInputTokens: num(obj(u["prompt_tokens_details"])?.["cached_tokens"]),
+        providerCostUsd: num(u["cost"]),
       }
     : null;
   if (toolCalls.length > 0) return { kind: "ok", text, finishReason: "tool_calls", toolCalls, usage };
@@ -253,6 +255,8 @@ function responsesUsage(response: Json | null): RawUsage | null {
     outputTokens: num(u["output_tokens"]),
     reasoningTokens: num(details?.["reasoning_tokens"]),
     totalTokens: num(u["total_tokens"]),
+    cachedInputTokens: num(obj(u["input_tokens_details"])?.["cached_tokens"]),
+    providerCostUsd: num(u["cost"]),
   };
 }
 

@@ -214,9 +214,16 @@ export const transcribeAssistantAudio = createServerFn({ method: "POST" })
       })
       .parse(i),
   )
-  .handler(async ({ data }): Promise<{ text: string }> => {
+  .handler(async ({ data, context }): Promise<{ text: string }> => {
     const { transcribeAudioBase64 } = await import("@/lib/llm/transcribe.server");
-    return { text: await transcribeAudioBase64(data.audioBase64, data.mimeType) };
+    const { userCostContext } = await import("@/lib/ai-cost/tenant.server");
+    return {
+      text: await transcribeAudioBase64(
+        data.audioBase64,
+        data.mimeType,
+        await userCostContext("audio.transcription", context.userId),
+      ),
+    };
   });
 
 /** Começa uma conversa nova, deixando a anterior no histórico. */

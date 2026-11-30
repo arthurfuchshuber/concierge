@@ -478,6 +478,8 @@ export async function decideHumanDecision(
     const burstTexts = await loadGuestBurst(db, d.conversation_id, d.trigger_message_id).catch(() => [] as string[]);
     const guestText = burstTexts.length > 0 ? burstTexts.join("\n") : typeof msg?.content === "string" ? msg.content : "";
     const replyInput: DecisionReplyInput = {
+      conversationId: d.conversation_id,
+      triggerMessageId: d.trigger_message_id ?? null,
       kind: d.kind,
       intent: option.ai_intent,
       time: option.time ?? null,
@@ -577,6 +579,7 @@ export async function teamAlreadyAnswered(
     // Ninguém da equipe falou com o hóspede depois do pedido: não há o que conferir (e nenhuma chamada ao modelo).
     if (team.length === 0) return { verdict: "not_answered", assumeId };
     const input = {
+      conversationId: r.conversation_id,
       decisionText: r.question_text,
       guestMessage: String((trig as { content?: string | null } | null)?.content ?? ""),
       teamMessages: team,

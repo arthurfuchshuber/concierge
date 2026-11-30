@@ -2,13 +2,14 @@
  * F2-A — Registro de modelos do Guest AI (próprio; NÃO usa `src/lib/llm/models.ts`).
  *
  * Só modelos registrados podem ser chamados: modelo desconhecido = custo desconhecido =
- * recusa (`invalid_request`). Preços em USD por 1M de tokens, para OBSERVABILIDADE
- * (estimativa; a cobrança real é a do saldo de IA do Lovable). Revisar ao trocar de modelo.
+ * recusa (`invalid_request`). O PREÇO não fica aqui: vem do catálogo versionado
+ * (`src/lib/ai-pricing/`), pela rota (`provider`) e pelo identificador do modelo.
  *
  * `wire` diz como o gateway do Lovable serve o modelo:
  *  - `chat`      → POST /chat/completions (Google), `reasoning_effort`
  *  - `responses` → POST /responses em streaming (OpenAI), `reasoning.effort`
  */
+import { calculatedCostUsd, pricingFor } from "@/lib/ai-cost/ledger";
 import type { ReasoningEffort } from "./contracts";
 
 export type WireFormat = "chat" | "responses";
@@ -33,7 +34,6 @@ export interface ModelSpec {
    * pelo fornecedor: a sonda D14 confirma os limites reais antes de qualquer ajuste para cima.
    */
   contextWindowTokens: number;
-  pricePerMTok: { input: number; output: number };
 }
 
 /** Piso conservador provisório da janela de contexto (ver `contextWindowTokens`). */
@@ -51,7 +51,6 @@ const SPECS: readonly ModelSpec[] = [
     supportsImages: true,
     maxOutputTokens: 8_192,
     contextWindowTokens: CONSERVATIVE_CONTEXT_WINDOW,
-    pricePerMTok: { input: 0.3, output: 2.5 },
   },
   {
     id: "openai/gpt-6-astra",
@@ -65,7 +64,6 @@ const SPECS: readonly ModelSpec[] = [
     supportsImages: true,
     maxOutputTokens: 8_192,
     contextWindowTokens: CONSERVATIVE_CONTEXT_WINDOW,
-    pricePerMTok: { input: 1.25, output: 10 },
   },
 ];
 
@@ -88,10 +86,14 @@ export function modelSpec(id: string): ModelSpec | null {
   return GUEST_AI_MODELS.get(id) ?? null;
 }
 
-/** Custo estimado (USD), arredondado a 1e-8. Tokens de raciocínio já estão em `outputTokens`. */
-export function estimateCostUsd(spec: ModelSpec, inputTokens: number, outputTokens: number): number {
-  const raw = (inputTokens / 1_000_000) * spec.pricePerMTok.input + (outputTokens / 1_000_000) * spec.pricePerMTok.output;
-  return Math.round(raw * 1e8) / 1e8;
+/**
+ * Custo técnico (USD) pelo preço do catálogo em vigor no instante dado, arredondado a 1e-8. Tokens de raciocínio já
+ * estão em `outputTokens`. Sem preço em vigor para o modelo devolve infinito: nenhum teto comporta um custo
+ * desconhecido, então quem confere teto antes da rede recusa a chamada.
+ */
+export function estimateCostUsd(spec: ModelSpec, inputTokens: number, outputTokens: number, atMs: number = Date.now()): number {
+  const cost = calculatedCostUsd(pricingFor(spec.provider, spec.id, atMs), { inputTokens, outputTokens });
+  return cost === null ? Number.POSITIVE_INFINITY : Math.round(cost * 1e8) / 1e8;
 }
 
 /** Estimativa grosseira (≈4 caracteres por token) só quando o provedor não informa uso. */

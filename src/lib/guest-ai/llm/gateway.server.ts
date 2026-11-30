@@ -13,6 +13,9 @@
  *    suportado, `forbiddenValues` ausentes das mensagens.
  *  - Resposta truncada, filtrada, vazia ou com JSON inválido = falha (nada parcial sai daqui).
  *  - Telemetria completa (tokens, raciocínio, latência, tentativas, custo) e log por lista branca.
+ *  - CUSTO (Etapa Financeira 1): cada tentativa é aberta no livro de custos ANTES da rede (origem, preço do catálogo,
+ *    pior caso reservado) e liquidada depois (consumo e desfecho). Sem origem válida, sem preço em vigor, sem registro
+ *    ou com o orçamento diário esgotado, nada sai para a rede.
  *
  * Nada aqui é chamado pelo `slot.server.ts` (continua devolvendo fallback humano) nem envia
  * mensagens a canais. Não usa `src/lib/llm/`.
@@ -35,8 +38,16 @@ import {
   type LlmUsage,
   type ReasoningEffort,
 } from "./contracts";
+import {
+  calculatedCostUsd,
+  isValidCostContext,
+  pricingFor,
+  worstCaseCost,
+  type AiCostLedger,
+  type AttemptSettleInput,
+} from "@/lib/ai-cost/ledger";
 import { failure, isTransient, type ClassifiedError } from "./errors";
-import { estimateCostUsd, estimateTokensFromChars, guestFallbackModel, modelSpec, type ModelSpec } from "./models";
+import { estimateTokensFromChars, guestFallbackModel, modelSpec, type ModelSpec } from "./models";
 import { createLovableGatewayProvider } from "./providers/lovable-gateway.server";
 import type { LlmProvider, ProviderOutcome, ProviderRequest, RawUsage } from "./providers/types";
 import { buildLogEvent, defaultLlmLogger, type LlmLogger } from "./telemetry";
@@ -53,6 +64,54 @@ export interface GatewayDeps {
   /** Agenda `fn` em `ms`; devolve o cancelador (padrão setTimeout). */
   schedule?: (fn: () => void, ms: number) => () => void;
   log?: LlmLogger;
+  /** Livro de custos. Padrão: o do banco quando o transporte é o real; com transporte injetado, o livro em memória. */
+  costLedger?: AiCostLedger;
+  /** Relógio de parede em ms (vigência do preço). Padrão `Date.now`. */
+  wallClock?: () => number;
+}
+
+/** Falhas em que o provedor recusou o pedido sem processá-lo: nenhum consumo. */
+const NO_CONSUMPTION_CODES: ReadonlySet<LlmErrorCode> = new Set<LlmErrorCode>([
+  "rate_limited",
+  "billing",
+  "auth",
+  "model_unavailable",
+  "bad_request",
+  "json_format_rejected",
+  "config_missing",
+]);
+/** Valor que o próprio provedor informou na resposta (fica ao lado do custo calculado, nunca no lugar dele). */
+const providerCost = (u: RawUsage | null) =>
+  u?.providerCostUsd !== undefined ? { providerCostUsd: String(u.providerCostUsd), providerCostSource: "gateway_response_usage" } : {};
+/** Espera máxima pela liquidação depois do desfecho; passou disso, a tentativa fica aberta (conta pelo pior caso). */
+export const SETTLE_MAX_WAIT_MS = 2_000;
+
+// Transporte injetado = nenhuma chamada real ao provedor (testes e simulações): não há o que registrar no banco.
+const DETACHED_LEDGER: AiCostLedger = {
+  open: async (i) => ({ kind: "opened", attemptId: `${i.callId}:${i.attemptNo}` }),
+  settle: async () => {},
+};
+
+async function resolveLedger(deps: GatewayDeps): Promise<AiCostLedger> {
+  if (deps.costLedger) return deps.costLedger;
+  if (deps.provider) return DETACHED_LEDGER;
+  const { getAiCostLedger } = await import("@/lib/ai-cost/ledger.server");
+  return getAiCostLedger();
+}
+
+/**
+ * Limite SUPERIOR de tokens de entrada de um pedido (em BPE cada token cobre ≥ 1 byte): bytes de todo o texto, dos
+ * argumentos e da declaração das ferramentas, mais a estimativa por imagem e a moldura. Base do pior caso reservado.
+ */
+export function requestInputTokenBound(v: ValidatedRequest): number {
+  const enc = new TextEncoder();
+  let bytes = 0;
+  for (const m of v.provider.messages) {
+    bytes += enc.encode(llmMessageText(m.content)).length;
+    for (const c of m.toolCalls ?? []) bytes += enc.encode(c.arguments).length + c.name.length;
+  }
+  if (v.provider.tools) bytes += enc.encode(JSON.stringify(v.provider.tools)).length;
+  return bytes + v.imageCount * ESTIMATED_TOKENS_PER_IMAGE + 64 + 8 * v.provider.messages.length;
 }
 
 const ROLES = new Set(["system", "user", "assistant", "tool"]);
@@ -131,6 +190,7 @@ function validImageUrl(url: unknown): url is string {
 /** Validação pura do contrato. `null` ⇒ `invalid_request` (motivo não é exposto: código fixo). */
 export function validateLlmRequest(req: LlmRequest): ValidatedRequest | null {
   if (!req || typeof req !== "object") return null;
+  if (!isValidCostContext(req.cost)) return null;
   const spec = typeof req.model === "string" ? modelSpec(req.model) : null;
   if (!spec) return null;
   if (!Array.isArray(req.messages) || req.messages.length === 0 || req.messages.length > LIMITS.maxMessages) return null;
@@ -239,6 +299,7 @@ export function normalizeUsage(raw: RawUsage | null, inputChars: number, outputC
       outputTokens: raw.outputTokens,
       reasoningTokens: reasoning,
       totalTokens: raw.totalTokens ?? raw.inputTokens + raw.outputTokens,
+      ...(raw.cachedInputTokens ? { cachedInputTokens: Math.min(raw.cachedInputTokens, raw.inputTokens) } : {}),
       source: "provider",
     };
   }
@@ -255,6 +316,9 @@ function addUsage(a: LlmUsage, b: LlmUsage): LlmUsage {
     outputTokens: a.outputTokens + b.outputTokens,
     reasoningTokens: a.reasoningTokens + b.reasoningTokens,
     totalTokens: a.totalTokens + b.totalTokens,
+    ...((a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0) > 0
+      ? { cachedInputTokens: (a.cachedInputTokens ?? 0) + (b.cachedInputTokens ?? 0) }
+      : {}),
     source: a.source === "provider" && b.source === "provider" ? "provider" : "estimated",
   };
 }
@@ -317,15 +381,18 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
   const started = now();
   const traceId = typeof request?.traceId === "string" && TRACE_ID.test(request.traceId) ? request.traceId : null;
   const purpose = request?.purpose ?? "test";
+  const wallClock = deps.wallClock ?? (() => Date.now());
+  /** Custo técnico acumulado das tentativas desta chamada (o mesmo que vai ao livro). */
+  let costUsd = 0;
 
-  const telemetryBase = (provider: string, model: string, attempts: number, usage: LlmUsage, spec: ModelSpec | null, requestId: string | null): LlmTelemetry => ({
+  const telemetryBase = (provider: string, model: string, attempts: number, usage: LlmUsage, _spec: ModelSpec | null, requestId: string | null): LlmTelemetry => ({
     provider,
     model,
     purpose,
     latencyMs: Math.max(0, Math.round(now() - started)),
     attempts,
     usage,
-    costUsd: spec ? estimateCostUsd(spec, usage.inputTokens, usage.outputTokens) : 0,
+    costUsd: Math.round(costUsd * 1e8) / 1e8,
     providerRequestId: requestId,
     traceId,
   });
@@ -369,7 +436,23 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
     }
 
     const provider = deps.provider ?? getDefaultProvider();
+    const ledger = await resolveLedger(deps);
+    const callId = crypto.randomUUID();
     const deadline = new Deadline(v.timeoutMs, schedule, request.signal);
+    // Liquida a tentativa no livro e soma o custo dela à chamada. A espera é limitada: se o banco demorar, a tentativa
+    // fica aberta e conta pelo pior caso (o lado seguro), sem segurar a resposta.
+    const settle = async (attemptId: string | null, reservedUsd: number, measuredUsd: number | null, input: Omit<AttemptSettleInput, "attemptId">) => {
+      costUsd += input.consumption === "measured" ? (measuredUsd ?? reservedUsd) : input.consumption === "unknown" ? reservedUsd : 0;
+      if (!attemptId) return;
+      let cancel: () => void = () => {};
+      await Promise.race([
+        ledger.settle({ attemptId, ...input }),
+        new Promise<void>((resolve) => {
+          cancel = schedule(resolve, SETTLE_MAX_WAIT_MS);
+        }),
+      ]);
+      cancel();
+    };
     let usage: LlmUsage = ZERO_USAGE;
     let attempts = 0;
     let requestId: string | null = null;
@@ -388,43 +471,121 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
           lastError = failure(deadline.firedReason === "timeout" ? "timeout" : "aborted");
           break;
         }
+        // preço do catálogo e registro da tentativa ANTES da rede; qualquer recusa aqui encerra sem consumo
+        const pricing = pricingFor(cur.spec.provider, cur.spec.id, wallClock());
+        const reserved = worstCaseCost(pricing, requestInputTokenBound(cur), cur.provider.maxOutputTokens);
+        if (!pricing.priced || !reserved) {
+          lastError = failure("price_unavailable");
+          break;
+        }
+        let attemptId: string | null = null;
+        const opening = ledger.open({
+          callId,
+          attemptNo: attempts + 1,
+          cost: request.cost,
+          route: cur.spec.provider,
+          modelId: cur.spec.id,
+          wire: cur.spec.wire,
+          pricing,
+          reservedCostUsd: reserved.text,
+          traceId,
+        });
+        try {
+          const opened = await deadline.race(opening);
+          if (opened.kind === "budget_daily_exceeded") {
+            lastError = failure("budget_daily_exceeded");
+            break;
+          }
+          if (opened.kind === "invalid" || opened.kind === "error") {
+            lastError = failure("cost_ledger_unavailable");
+            break;
+          }
+          attemptId = opened.kind === "opened" ? opened.attemptId : null;
+        } catch {
+          lastError = failure(deadline.firedReason === "aborted" ? "aborted" : deadline.firedReason === "timeout" ? "timeout" : "cost_ledger_unavailable");
+          // o prazo venceu enquanto a tentativa era aberta: nada foi à rede. Se a abertura ainda se completar, a
+          // tentativa é liquidada sem consumo, para não ficar contando como resultado incerto.
+          void opening.then(
+            (o) => (o.kind === "opened" ? ledger.settle({ attemptId: o.attemptId, outcome: "aborted", consumption: "none", errorCode: "not_sent" }) : undefined),
+            () => undefined,
+          );
+          break;
+        }
         attempts += 1;
+        const attemptStarted = now();
+        const elapsed = () => Math.max(0, Math.round(now() - attemptStarted));
         let outcome: ProviderOutcome;
         try {
           outcome = await deadline.race(provider.complete(cur.provider, deadline.controller.signal));
         } catch {
           const reason = deadline.firedReason;
           lastError = failure(reason === "timeout" ? "timeout" : reason === "aborted" ? "aborted" : "network");
+          // prazo, cancelamento ou queda sem resposta: não dá para saber o que o provedor processou ⇒ pior caso
+          await settle(attemptId, reserved.usd, null, {
+            outcome: reason === "timeout" ? "timeout" : reason === "aborted" ? "aborted" : "error",
+            consumption: "unknown",
+            errorCode: lastError.code,
+            latencyMs: elapsed(),
+          });
           if (reason) break;
           outcome = { kind: "error", error: lastError, usage: null, requestId: null };
+          attemptId = null; // já liquidada acima
         }
         requestId = outcome.requestId ?? requestId;
 
         if (outcome.kind === "ok") {
           const text = outcome.text;
-          usage = addUsage(usage, normalizeUsage(outcome.usage, cur.inputChars, text.length, cur.imageCount));
-          const t = () => telemetryBase(provider.id, cur.spec.id, attempts, usage, cur.spec, requestId);
+          const attemptUsage = normalizeUsage(outcome.usage, cur.inputChars, text.length, cur.imageCount);
+          usage = addUsage(usage, attemptUsage);
+          // o que o gateway faz com a resposta (aceita ou recusa por formato) não muda o que o provedor processou
+          type Verdict = { error: ClassifiedError } | { ok: Omit<Extract<LlmResult, { ok: true }>, "telemetry"> };
+          const verdict = ((): Verdict => {
+            if (outcome.finishReason === "tool_calls") {
+              // só vale se a requisição ofereceu ferramentas e permitiu chamá-las; nomes fora da lista são descartados
+              const declared = new Set((cur.provider.tools ?? []).map((x) => x.name));
+              const calls = (cur.provider.toolChoice ?? "auto") === "auto" ? (outcome.toolCalls ?? []).filter((c) => validToolCall(c) && declared.has(c.name)) : [];
+              if (calls.length === 0) return { error: failure("invalid_response") };
+              return { ok: { ok: true, text: text.trim(), finishReason: "tool_calls", toolCalls: calls } };
+            }
+            if (outcome.finishReason === "length") return { error: failure("truncated_response") };
+            if (outcome.finishReason === "content_filter") return { error: failure("content_filtered") };
+            if (outcome.finishReason !== "stop") return { error: failure("invalid_response") };
+            if (!text.trim()) return { error: failure("empty_response") };
+            if (cur.provider.responseFormat === "json") {
+              const parsed = parseJsonText(text);
+              if (!parsed.ok) return { error: failure("invalid_response") };
+              return { ok: { ok: true, text: text.trim(), json: parsed.value, finishReason: "stop" } };
+            }
+            return { ok: { ok: true, text: text.trim(), finishReason: "stop" } };
+          })();
+          await settle(attemptId, reserved.usd, calculatedCostUsd(pricing, attemptUsage), {
+            outcome: "ok" in verdict ? "ok" : "error",
+            consumption: "measured",
+            usageSource: attemptUsage.source === "provider" ? "provider" : "estimated",
+            usage: attemptUsage,
+            errorCode: "error" in verdict ? verdict.error.code : null,
+            providerRequestId: outcome.requestId,
+            latencyMs: elapsed(),
+            ...providerCost(outcome.usage),
+          });
+          const telemetry = telemetryBase(provider.id, cur.spec.id, attempts, usage, cur.spec, requestId);
           const extra = { ...extraBase, outputChars: text.length };
-          if (outcome.finishReason === "tool_calls") {
-            // só vale se a requisição ofereceu ferramentas e permitiu chamá-las; nomes fora da lista são descartados
-            const declared = new Set((cur.provider.tools ?? []).map((x) => x.name));
-            const calls = (cur.provider.toolChoice ?? "auto") === "auto" ? (outcome.toolCalls ?? []).filter((c) => validToolCall(c) && declared.has(c.name)) : [];
-            if (calls.length === 0) return emit(fail(failure("invalid_response"), t()), extra);
-            return emit({ ok: true, text: text.trim(), finishReason: "tool_calls", toolCalls: calls, telemetry: t() }, extra);
-          }
-          if (outcome.finishReason === "length") return emit(fail(failure("truncated_response"), t()), extra);
-          if (outcome.finishReason === "content_filter") return emit(fail(failure("content_filtered"), t()), extra);
-          if (outcome.finishReason !== "stop") return emit(fail(failure("invalid_response"), t()), extra);
-          if (!text.trim()) return emit(fail(failure("empty_response"), t()), extra);
-          if (cur.provider.responseFormat === "json") {
-            const parsed = parseJsonText(text);
-            if (!parsed.ok) return emit(fail(failure("invalid_response"), t()), extra);
-            return emit({ ok: true, text: text.trim(), json: parsed.value, finishReason: "stop", telemetry: t() }, extra);
-          }
-          return emit({ ok: true, text: text.trim(), finishReason: "stop", telemetry: t() }, extra);
+          return emit("ok" in verdict ? { ...verdict.ok, telemetry } : fail(verdict.error, telemetry), extra);
         }
 
-        if (outcome.usage) usage = addUsage(usage, normalizeUsage(outcome.usage, cur.inputChars, 0, cur.imageCount));
+        const failedUsage = outcome.usage ? normalizeUsage(outcome.usage, cur.inputChars, 0, cur.imageCount) : null;
+        if (failedUsage) usage = addUsage(usage, failedUsage);
+        if (attemptId !== null || outcome.error !== lastError)
+          await settle(attemptId, reserved.usd, failedUsage ? calculatedCostUsd(pricing, failedUsage) : null, {
+            outcome: outcome.error.code === "timeout" ? "timeout" : outcome.error.code === "aborted" ? "aborted" : "error",
+            consumption: failedUsage ? "measured" : NO_CONSUMPTION_CODES.has(outcome.error.code) ? "none" : "unknown",
+            ...(failedUsage ? { usageSource: failedUsage.source === "provider" ? ("provider" as const) : ("estimated" as const), usage: failedUsage } : {}),
+            errorCode: outcome.error.code,
+            httpStatus: outcome.error.httpStatus,
+            providerRequestId: outcome.requestId,
+            latencyMs: elapsed(),
+            ...providerCost(outcome.usage),
+          });
         lastError = outcome.error;
         const remaining = v.timeoutMs - (now() - started);
         const canSwitch = cur === v && vFallback !== null && (isTransient(outcome.error.code) || FALLBACK_ON.has(outcome.error.code));

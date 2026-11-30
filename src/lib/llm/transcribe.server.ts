@@ -16,6 +16,9 @@
  * mensagem vazia com um anexo e literalmente não sabia o que tinha sido dito.
  */
 
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
+import { AI_GATEWAY_BASE_URL, meteredFetch } from "@/lib/ai-cost/metered-fetch.server";
+
 /** Extensão a partir do mime — o endpoint de transcrição usa o nome do arquivo. */
 function extFor(mimeType: string): string {
   const base = mimeType.split(";")[0];
@@ -33,6 +36,8 @@ function extFor(mimeType: string): string {
 
 export class TranscriptionError extends Error {}
 
+export const TRANSCRIPTION_MODEL = "openai/gpt-4o-transcribe";
+
 /**
  * Converte áudio em texto. Recebe bytes, não base64: quem chama já tem o
  * formato mais barato à mão (o guia tem o arquivo, o painel decodifica uma
@@ -40,20 +45,23 @@ export class TranscriptionError extends Error {}
  */
 export async function transcribeAudio(
   bytes: Uint8Array,
-  mimeType = "audio/webm",
+  mimeType: string,
+  cost: AiCostContext,
 ): Promise<string> {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new TranscriptionError("IA não configurada.");
 
   const form = new FormData();
-  form.append("model", "openai/gpt-4o-transcribe");
+  form.append("model", TRANSCRIPTION_MODEL);
   form.append("file", new Blob([bytes as unknown as BlobPart], { type: mimeType }), `audio.${extFor(mimeType)}`);
 
-  const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}` },
-    body: form,
-  });
+  // O modelo de transcrição ainda não tem preço conferido em fonte oficial no catálogo: a chamada é registrada no
+  // livro de custos com o consumo que a resposta informar e marcada "sem preço" (nunca com valor presumido).
+  const { res } = await meteredFetch(
+    `${AI_GATEWAY_BASE_URL}/audio/transcriptions`,
+    { method: "POST", headers: { Authorization: `Bearer ${apiKey}` }, body: form },
+    { cost, model: TRANSCRIPTION_MODEL, wire: "audio_transcription" },
+  );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.error("[transcribe] falhou", res.status, body.slice(0, 300));
@@ -68,7 +76,7 @@ export async function transcribeAudio(
 }
 
 /** Variante para quem só tem o base64 (o navegador manda assim). */
-export async function transcribeAudioBase64(base64: string, mimeType = "audio/webm"): Promise<string> {
+export async function transcribeAudioBase64(base64: string, mimeType: string, cost: AiCostContext): Promise<string> {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  return transcribeAudio(bytes, mimeType);
+  return transcribeAudio(bytes, mimeType, cost);
 }

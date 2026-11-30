@@ -94,7 +94,7 @@ export async function processHostMilestone(p: { conversationId: string; hostText
           `Marcos possíveis agora: ${allowed.join(", ")}. Responda só JSON: {"milestone":"checkin_done|checkout_done|none","confidence":0..1}.`,
       },
       { role: "user", content: `Conversa (mais antiga → mais recente):\n${transcript}\n\nÚltima mensagem do anfitrião${p.automated ? " (programada)" : ""}:\n${p.hostText.replace(SCRUB, "[código]").slice(0, 800)}\n\nResponda em JSON.` },
-    ] as never);
+    ] as never, { cost: { origin: "ops.host_milestone", conversationId: p.conversationId } });
     reading = parseHostReading(data);
     }
     const decision = decideHostMilestone({ ...base, reading });

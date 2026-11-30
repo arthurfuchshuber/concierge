@@ -1,3 +1,4 @@
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
 // Extração de dados cadastrais a partir do contrato (server-only).
 // Lê apenas a PRIMEIRA página do PDF e isola o bloco "CONTRATANTE",
 // depois estrutura os campos com o modelo de IA.
@@ -69,7 +70,7 @@ function toIsoDate(v: unknown): string | null {
 }
 
 /** Usa o modelo de IA para estruturar o bloco em JSON. */
-export async function parseContratante(block: string): Promise<ContractParty> {
+export async function parseContratante(block: string, cost: AiCostContext): Promise<ContractParty> {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key || !block.trim()) return { ...EMPTY };
 
@@ -88,7 +89,7 @@ export async function parseContratante(block: string): Promise<ContractParty> {
       },
       { role: "user", content: block },
     ],
-    { json: true, signal: AbortSignal.timeout(120_000) },
+    { json: true, signal: AbortSignal.timeout(120_000), cost },
   );
 
   const match = raw.match(/\{[\s\S]*\}/);

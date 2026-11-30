@@ -627,7 +627,8 @@ Responda APENAS com JSON válido (sem markdown) no formato:
 {"restaurant": ["Nome 1", "Nome 2"], "bar": [...], "cafe": [...], "beach": [...], "attraction": [...], "market": [...], "pharmacy": [...], "park": [...], "nightlife": [...], "shopping": [...]}`;
 
   try {
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const { AI_GATEWAY_BASE_URL, meteredFetch } = await import("@/lib/ai-cost/metered-fetch.server");
+    const { res } = await meteredFetch(`${AI_GATEWAY_BASE_URL}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -641,6 +642,11 @@ Responda APENAS com JSON válido (sem markdown) no formato:
         ],
         response_format: { type: "json_object" },
       }),
+    }, {
+      // curadoria por CIDADE: serve a todos os guias da cidade, não pertence a um imóvel nem a uma conta
+      cost: { origin: "guide.recommendations_curation", unattributedReason: "platform_shared_city_content" },
+      model: AI_MODELS.recommendations,
+      wire: "chat",
     });
     if (!res.ok) {
       console.error("[Gemini] gateway error", res.status, await res.text().catch(() => ""));

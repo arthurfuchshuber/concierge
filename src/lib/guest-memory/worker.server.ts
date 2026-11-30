@@ -348,6 +348,7 @@ export async function runGuestMemoryCycle(
             reasoningEffort: "low",
             responseFormat: "json",
             traceId: `gm-${stay.reservationId}`.slice(0, 80),
+            cost: { origin: "guest_memory.stay_summary", reservationId: stay.reservationId },
           },
           { provider: deps.provider },
         );
@@ -390,6 +391,7 @@ export async function runGuestMemoryCycle(
             propertyId: stay.propertyId,
             messages: m.messages.map((x) => ({ id: x.id, speaker: LEARNING_SPEAKER[x.speaker] ?? "other", text: x.text })),
             traceId: stay.reservationId,
+            reservationId: stay.reservationId,
           });
           result.learningCostUsd += lr.costUsd;
         } catch {

@@ -757,6 +757,9 @@ export async function generateGuestAiTurn(
           checkOutAt: opsCheckOutAt,
           now: new Date(now()),
           traceId: claimed?.suggestionId ?? turn.messageId,
+          cost: claimed
+            ? { origin: "guest_reply.ops_signals", turnId: claimed.suggestionId }
+            : { origin: "guest_reply.ops_signals", conversationId: turn.conversationId, messageId: turn.messageId },
           remainingMs,
           signal: controller.signal,
         });
@@ -813,10 +816,14 @@ export async function generateGuestAiTurn(
       if (!o) return null;
       return { origin: o.origin, city: o.city, region: o.region, country: o.country, surface: turn.surface };
     };
+    // custo das rodadas já encerradas deste turno: entra no teto da rodada seguinte e no total gravado no turno
+    let spentInTurnUsd = 0;
     const makeGenerator = (effort?: "low") =>
       deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
         : createTurnGenerator({
+            cost: { origin: "guest_reply.generation", turnId: claimed!.suggestionId },
+            spentBeforeUsd: spentInTurnUsd,
             modelId: turnModelId(env),
             maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
             minOutputTokens: TURN_MIN_OUTPUT_TOKENS,
@@ -893,6 +900,7 @@ export async function generateGuestAiTurn(
       remainingMs() > Math.max(TRUNCATED_RETRY_MIN_MS, retryMinMs)
     ) {
       // turno longo: a nova tentativa segue em `auto` (o titular não quer raciocínio limitado); no curto, `low`
+      spentInTurnUsd += generator.telemetry().costUsd;
       generator = timings.timeoutRetryEffort === "auto" ? makeGenerator() : makeGenerator("low");
       chainRuns += 1;
       retryUsed = "model_truncated_or_timeout";
@@ -911,6 +919,7 @@ export async function generateGuestAiTurn(
       if (!reason || generator.telemetry().status === "blocked" || remainingMs() <= retryMinMs) break;
       if (!seen.includes(reason)) seen.push(reason);
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
+      spentInTurnUsd += generator.telemetry().costUsd;
       generator = makeGenerator();
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
@@ -973,7 +982,9 @@ export async function generateGuestAiTurn(
         modelId: g.model ?? generator.modelId,
         inputTokens: g.calls > 0 ? g.inputTokens : null,
         outputTokens: g.calls > 0 ? g.outputTokens : null,
-        costUsd: g.costUsd,
+        // custo de TODAS as rodadas do turno (tokens, latência e modelo seguem os da última); o detalhe por
+        // tentativa está no livro de custos
+        costUsd: Math.round((spentInTurnUsd + g.costUsd) * 1e8) / 1e8,
         latencyMs: g.calls > 0 ? g.latencyMs : null,
         error: g.error,
       },

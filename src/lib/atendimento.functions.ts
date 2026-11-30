@@ -199,7 +199,7 @@ export const reviewInstructionScope = createServerFn({ method: "POST" })
         .slice(0, 1400),
     }));
     const { instructionScopeWarning } = await import("@/lib/atendimento-ai.server");
-    return { warning: await instructionScopeWarning({ instruction: data.instruction, properties }) };
+    return { warning: await instructionScopeWarning({ conversationId: data.conversationId, instruction: data.instruction, properties }) };
   });
 
 /** Pode aprovar aprendizado direto (dono, admin do SaaS ou membro com `ai_train`). */
@@ -248,6 +248,7 @@ async function instructOne(p: {
     .limit(1);
   const { composeInstructedReply } = await import("@/lib/atendimento-ai.server");
   const r = await composeInstructedReply({
+    conversationId: p.conversationId,
     propertyName: prop?.name ?? "",
     guestName: conv.guest_name ?? null,
     history: history as never,

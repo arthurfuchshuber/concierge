@@ -15,10 +15,14 @@
  */
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmMessage } from "@/lib/guest-ai/llm/contracts";
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { LEARNING_CATEGORIES, type LearningCategory } from "@/lib/guest-ai/learning/learning";
 
-type Llm = (messages: LlmMessage[], opts: { maxOutputTokens: number; forbidden?: readonly string[] }) => Promise<{ ok: boolean; json?: unknown }>;
+type Llm = (
+  messages: LlmMessage[],
+  opts: { maxOutputTokens: number; forbidden?: readonly string[]; cost: AiCostContext },
+) => Promise<{ ok: boolean; json?: unknown }>;
 
 const defaultLlm: Llm = async (messages, opts) => {
   const r = await generateGuestLlm({
@@ -31,6 +35,7 @@ const defaultLlm: Llm = async (messages, opts) => {
     timeoutMs: 20_000,
     forbiddenValues: opts.forbidden ?? [],
     traceId: "atendimento-ai",
+    cost: opts.cost,
   });
   return r.ok ? { ok: true, json: (r as { json?: unknown }).json } : { ok: false };
 };
@@ -42,6 +47,8 @@ export interface HistoryLine {
 }
 
 export interface InstructInput {
+  /** Conversa em que a equipe escreveu a instrução (origem do custo). */
+  conversationId: string;
   propertyName: string;
   guestName: string | null;
   history: readonly HistoryLine[];
@@ -91,7 +98,11 @@ export function buildInstructPrompt(i: InstructInput): LlmMessage[] {
 export async function composeInstructedReply(i: InstructInput, deps: { llm?: Llm } = {}): Promise<InstructResult | null> {
   try {
     const forbidden = i.forbidden.filter((v) => v.trim().length >= 3 && !i.instruction.includes(v.trim()));
-    const r = await (deps.llm ?? defaultLlm)(buildInstructPrompt(i), { maxOutputTokens: 700, forbidden });
+    const r = await (deps.llm ?? defaultLlm)(buildInstructPrompt(i), {
+      maxOutputTokens: 700,
+      forbidden,
+      cost: { origin: "team_assist.instructed_reply", conversationId: i.conversationId },
+    });
     if (!r.ok || !r.json || typeof r.json !== "object") return null;
     const j = r.json as { needs_reply?: unknown; reply?: unknown; learning?: unknown };
     const reply = typeof j.reply === "string" ? j.reply.replace(/\*\*|__|`/g, "").trim() : "";
@@ -115,7 +126,7 @@ export interface ScopeProperty {
 }
 
 export async function instructionScopeWarning(
-  i: { instruction: string; properties: readonly ScopeProperty[] },
+  i: { conversationId: string; instruction: string; properties: readonly ScopeProperty[] },
   deps: { llm?: Llm } = {},
 ): Promise<string | null> {
   if (i.properties.length < 2 || i.instruction.trim().length < 8) return null;
@@ -135,7 +146,7 @@ export async function instructionScopeWarning(
         { role: "system", content: system },
         { role: "user", content: user },
       ],
-      { maxOutputTokens: 300 },
+      { maxOutputTokens: 300, cost: { origin: "team_assist.scope_warning", conversationId: i.conversationId } },
     );
     if (!r.ok || !r.json || typeof r.json !== "object") return null;
     const w = (r.json as { warning?: unknown }).warning;
@@ -151,7 +162,7 @@ export interface RegionalGuess {
 }
 
 export async function classifyRegional(
-  i: { teamText: string; guestContext: string; city: string },
+  i: { conversationId: string; teamText: string; guestContext: string; city: string },
   deps: { llm?: Llm } = {},
 ): Promise<RegionalGuess | null> {
   if (i.teamText.trim().length < 12) return null;
@@ -168,7 +179,7 @@ export async function classifyRegional(
         { role: "system", content: system },
         { role: "user", content: user },
       ],
-      { maxOutputTokens: 260 },
+      { maxOutputTokens: 260, cost: { origin: "team_assist.regional_classification", conversationId: i.conversationId } },
     );
     if (!r.ok || !r.json || typeof r.json !== "object") return null;
     const j = r.json as { regional?: unknown; kind?: unknown; ai_text?: unknown };

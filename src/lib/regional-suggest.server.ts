@@ -42,7 +42,7 @@ export async function suggestRegionalFromTeamMessage(p: { conversationId: string
       .limit(4);
     const guestContext = ((guestMsgs ?? []) as Array<{ content?: string | null }>).map((m) => String(m.content ?? "")).reverse().join("\n");
     const { classifyRegional } = await import("@/lib/atendimento-ai.server");
-    const guess = await classifyRegional({ teamText: p.text, guestContext, city: prop.city });
+    const guess = await classifyRegional({ conversationId: p.conversationId, teamText: p.text, guestContext, city: prop.city });
     if (!guess) return;
     await anyDb.from("guest_ai_regional_situations").insert({
       owner_id: prop.owner_id,

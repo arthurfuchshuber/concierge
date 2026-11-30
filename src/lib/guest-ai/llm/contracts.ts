@@ -8,6 +8,7 @@
  *
  * Independente de `src/lib/llm/` (gateway das funcionalidades convencionais do SaaS).
  */
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
 
 /**
  * Papéis aceitos. `tool` (07/11/2026) carrega o RESULTADO de uma ferramenta de consulta executada fora do
@@ -100,6 +101,11 @@ export type LlmPurpose = "guest_reply" | "guest_classification" | "evaluation" |
 
 export interface LlmRequest {
   purpose: LlmPurpose;
+  /**
+   * Origem do custo desta chamada (Etapa Financeira 1): origem funcional da lista fechada e os identificadores que o
+   * chamador tem. Obrigatório: sem ele a chamada é recusada ANTES da rede (`invalid_request`).
+   */
+  cost: AiCostContext;
   /** Identificador do modelo no registro (`llm/models.ts`). Modelo fora do registro é recusado. */
   model: string;
   messages: readonly LlmMessage[];
@@ -163,6 +169,8 @@ export interface LlmUsage {
   /** Parte de `outputTokens` gasta em raciocínio (0 quando o provedor não informa). */
   reasoningTokens: number;
   totalTokens: number;
+  /** Parte de `inputTokens` lida do cache do provedor, quando ele informa. */
+  cachedInputTokens?: number;
   /** `provider` = contagem do provedor; `estimated` = provedor não informou (estimativa por caracteres). */
   source: "provider" | "estimated" | "none";
 }
@@ -178,7 +186,10 @@ export interface LlmTelemetry {
   latencyMs: number;
   attempts: number;
   usage: LlmUsage;
-  /** Custo estimado em USD (tabela do registro de modelos; observabilidade, não cobrança). */
+  /**
+   * Custo técnico calculado em USD: soma das tentativas da chamada pelo preço do catálogo (falha sem consumo = 0;
+   * tentativa de resultado incerto = pior caso reservado). É o mesmo valor que vai ao livro de custos; não é cobrança.
+   */
   costUsd: number;
   /** Id de requisição devolvido pelo provedor, se houver. */
   providerRequestId: string | null;
@@ -199,7 +210,7 @@ export interface LlmSuccess {
   telemetry: LlmTelemetry;
 }
 
-/** Os 18 códigos de erro do Gateway (lista em tempo de execução: permite verificar compatibilidade exaustiva). */
+/** Os códigos de erro do Gateway (lista em tempo de execução: permite verificar compatibilidade exaustiva). */
 export const LLM_ERROR_CODES = [
   "invalid_request", // contrato violado (modelo fora do registro, limites, esforço não suportado…)
   "sensitive_content_blocked", // valor proibido detectado nas mensagens; nada saiu para a rede
@@ -219,6 +230,9 @@ export const LLM_ERROR_CODES = [
   "truncated_response", // cortada por limite de tokens ou fluxo interrompido
   "content_filtered", // bloqueada pelo filtro do provedor
   "internal_error", // falha inesperada no próprio gateway (capturada; nunca propaga exceção)
+  "price_unavailable", // o catálogo não tem preço em vigor para o modelo: sem custo conhecido, nada sai para a rede
+  "cost_ledger_unavailable", // a tentativa não pôde ser registrada no livro de custos: nada sai para a rede
+  "budget_daily_exceeded", // o orçamento diário existente (anúncio/conta) recusou a chamada: nada sai para a rede
 ] as const;
 export type LlmErrorCode = (typeof LLM_ERROR_CODES)[number];
 

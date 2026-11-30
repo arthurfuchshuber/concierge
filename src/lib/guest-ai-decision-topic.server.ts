@@ -14,6 +14,8 @@ import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 export type TopicVerdict = "answered" | "not_answered" | "unknown";
 
 export interface TopicInput {
+  /** Conversa da decisão (origem do custo). */
+  conversationId: string;
   /** Texto da faixa (o pedido em questão). */
   decisionText: string;
   /** O que o hóspede pediu. */
@@ -58,6 +60,7 @@ export async function teamAnsweredTopic(
           responseFormat: "json",
           timeoutMs: 8_000,
           traceId: "decision-topic",
+          cost: { origin: "guest_reply.decision_topic", conversationId: i.conversationId },
         });
     if (!r.ok) return "unknown";
     const v = (r as { json?: { answered?: unknown } }).json?.answered;
