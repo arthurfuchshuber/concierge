@@ -85,11 +85,14 @@ describe("caminhos de chamada à IA", () => {
   });
 
   it("só a porta do livro grava nele, e toda origem declarada no código existe na lista fechada (e vice-versa)", () => {
-    expect(using(/ai_cost_(open|settle)_attempt/)).toEqual([
+    // `integrations/supabase/types.ts` é o espelho de tipos GERADO a partir do banco: declara o nome de toda função
+    // que existe lá (as do livro inclusive, desde que as migrations foram aplicadas) e não chama nenhuma.
+    const callers = (re: RegExp) => using(re).filter((f) => f !== "integrations/supabase/types.ts");
+    expect(callers(/ai_cost_(open|settle)_attempt/)).toEqual([
       "lib/ai-cost/ledger.server.ts",
       "lib/ai-cost/ledger.ts",
     ]);
-    expect(using(/ai_cost_adjust\b/)).toEqual([]); // ajustes são operação administrativa, fora do caminho das chamadas
+    expect(callers(/ai_cost_adjust\b/)).toEqual([]); // ajustes são operação administrativa, fora do caminho das chamadas
     const used = new Set<string>();
     for (const f of files)
       for (const m of code(f).matchAll(/(?:origin: |userCostContext\()"([a-z_]+\.[a-z_]+)"/g))
