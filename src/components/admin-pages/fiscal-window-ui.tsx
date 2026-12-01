@@ -6,7 +6,7 @@ import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Peças das janelas "Notas Fiscais (NFS-e)" (mockups A–R, 16/11/2026). Padrão de campo das janelas:
- * rótulo 12/16px em uma linha só, caixa de 36px com cantos de 10px, adornos à direita de 34px
+ * rótulo 12/16px em uma linha só, caixa de 36px com cantos de 10px, adornos colados ao valor (regra de 01/12/2026)
  * (cadeado = dado da Receita, seta = lista, lupa = busca, "%" = percentual).
  */
 export const BOX =
@@ -31,8 +31,8 @@ export function LockedField({ label, value, className, style, optional }: { labe
   return (
     <Field label={label} optional={optional} className={className} style={style}>
       <span className={BOX}>
-        <input readOnly tabIndex={-1} value={value} aria-readonly="true" className={cn(INPUT, "text-muted-foreground/80")} />
-        <span className={ADORN} aria-hidden><Lock /></span>
+        <span aria-readonly="true" className="min-w-0 truncate pl-3 text-[13px] text-muted-foreground/80">{value}</span>
+        <span className={cn(ADORN, "w-auto pl-2")} aria-hidden><Lock /></span>
       </span>
     </Field>
   );
@@ -87,8 +87,8 @@ export function SelectField<V extends string | number>({ label, value, options, 
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button type="button" className={cn(BOX, "w-full text-left")}>
-            <span className="min-w-0 flex-1 truncate px-3 text-[13px]">{cur?.label ?? ""}</span>
-            <span className={ADORN}><ChevronDown /></span>
+            <span className="min-w-0 truncate pl-3 text-[13px]">{cur?.label ?? ""}</span>
+            <span className={cn(ADORN, "w-auto pl-2")}><ChevronDown /></span>
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1">

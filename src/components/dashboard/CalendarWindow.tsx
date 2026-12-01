@@ -163,7 +163,7 @@ export function DateField({
         aria-label={ariaLabel ?? title}
         onClick={() => setOpen(true)}
         className={cn(
-          "flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-left text-sm tabular-nums shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-9 w-full min-w-0 items-center justify-start gap-2 rounded-md border border-input bg-transparent px-3 text-left text-sm tabular-nums shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
           className,
         )}
       >

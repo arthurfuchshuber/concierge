@@ -569,7 +569,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
             {phase === "ok" && readOnly ? (
               <UField label="Inscrição municipal" required>
                 <div aria-disabled="true" className={`${UROW} cursor-not-allowed text-muted-foreground`}>
-                  <span className="min-w-0 flex-1 truncate">{form.municipalRegistration || "—"}</span>
+                  <span className="min-w-0 truncate">{form.municipalRegistration || "—"}</span>
                   <Lock className="size-3.5 text-[var(--faint)]" />
                 </div>
               </UField>

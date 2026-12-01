@@ -324,7 +324,7 @@ function PartyPicker({
             {label}
           </span>
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold">{shown(value)}</span>
+            <span className="min-w-0 truncate text-[12.5px] font-bold">{shown(value)}</span>
             <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
           </span>
         </button>
@@ -359,7 +359,7 @@ function LockedField({ label, value }: { label: string; value: string }) {
   return (
     <Field label={label} locked>
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold">{value}</span>
+        <span className="min-w-0 truncate text-[12.5px] font-bold">{value}</span>
         <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Não editável" />
       </span>
     </Field>

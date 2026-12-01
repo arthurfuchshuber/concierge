@@ -286,7 +286,7 @@ export function InstructAiWindow({
               className="ds-well flex h-10 items-center gap-2 pl-3 pr-2.5 text-left"
             >
               <House className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{selectorLabel}</span>
+              <span className="min-w-0 truncate text-[12.5px] font-semibold">{selectorLabel}</span>
               <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
             </button>
           ) : null}

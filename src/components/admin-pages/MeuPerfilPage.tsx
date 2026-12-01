@@ -260,10 +260,10 @@ export function MeuPerfilPage() {
             />
           </UField>
           <div className="grid grid-cols-1 gap-[18px]">
-            {/* Mockup adm-d-perfil-assinatura: o cadeado fica DENTRO da linha, à direita do valor. */}
+            {/* Mockup adm-d-perfil-assinatura: o cadeado fica DENTRO da linha, colado ao valor (regra de 01/12/2026: ícone junto do dado). */}
             <UField label="Número do CPF">
               <div aria-disabled="true" className={`${UROW} cursor-not-allowed text-muted-foreground`}>
-                <span className="min-w-0 flex-1 truncate">{cpfDigits ? formatCPF(cpfDigits) : "—"}</span>
+                <span className="min-w-0 truncate">{cpfDigits ? formatCPF(cpfDigits) : "—"}</span>
                 <span
                   role="button"
                   aria-label="Alteração apenas via suporte"
