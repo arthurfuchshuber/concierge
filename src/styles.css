@@ -1980,6 +1980,20 @@ html {
     min-height: 0 !important;
     font-size: 12px !important;
   }
+  /* MESMA LETRA E MESMOS ÍCONES DA BARRA DE MENU NA BARRA DE BUSCA + FILTROS (pedido explícito, 01/12/2026, print
+     do Kanban: "Check-ins" e o texto da busca vinham maiores que o rótulo das abas). Em TODO o sistema, no
+     celular: texto da busca, rótulos dos botões ("Hoje", "Check-ins"…) com 12px como as abas; ícones com 14px;
+     a pílula de contagem continua com a medida dela. */
+  .ds-search-bar input,
+  .ds-search-bar input::placeholder,
+  .ds-search-bar .ds-icon-actions > *,
+  .ds-search-bar .ds-icon-actions > * :is(span, div):not([class*="rounded-full"]) {
+    font-size: 12px !important;
+  }
+  .ds-search-bar svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
   /* As TabsList com recuo interno (pílula dentro da barra) perdem parte do recuo para a pílula caber. */
   [role="tablist"].ds-segmented:not(.p-0) {
     padding: 2px !important;
