@@ -40,14 +40,16 @@ import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
 import { fetchCityEvents } from "@/lib/guest-ai/data/city-events.server";
 import { fetchLivingDocument } from "@/lib/guest-ai/data/living-document.server";
 import { fetchPropertyOrigin, type PropertyOrigin } from "@/lib/guest-ai/data/property-origin.server";
-import type { GuestToolContext, MapsHttp } from "@/lib/guest-ai/tools/contracts";
+import type { GuestToolContext, MapsHttp, PortfolioListing, PortfolioQuery } from "@/lib/guest-ai/tools/contracts";
 import { hasNewerGuestMessage } from "@/lib/guest-ai/data/newer-guest-message.server";
 import { formatForChannel } from "./channel-format";
 import { diagnosisNeedsTeam, diagnosisUrgency, reconcileVisualDiagnosis, stripRoboticAck } from "@/lib/guest-ai/vision/analyzer";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import { fetchPropertyDossier } from "@/lib/guest-ai/data/property-dossier.server";
 import { ALTERNATIVE_PURPOSE, authorizeCandidateProperty, primaryDossierTarget } from "@/lib/guest-ai/data/property-access.server";
-import { portfolioCandidateIds, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy";
+import { localDate, portfolioCandidateIds, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy";
+import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
+import { fetchPortfolioListings } from "@/lib/guest-ai/data/property-calendar.server";
 import { loadStayAuthorizationSource } from "@/lib/guest-ai/data/stay-authorization.server";
 import { loadSenderIdentitySource } from "@/lib/guest-ai/data/sender-identity.server";
 import {
@@ -145,6 +147,8 @@ export interface TurnGenerateDeps {
   loadPropertyOrigin?: (turn: ValidatedTurn, db: GuestAiDb, signal: AbortSignal) => Promise<PropertyOrigin | null>;
   /** Transporte do Google Maps das ferramentas (testes: falso, sem rede). */
   toolHttp?: MapsHttp;
+  /** Porta do portfólio para `query_portfolio` (produção: `fetchPortfolioListings`; testes: falso em memória). */
+  loadPortfolio?: (turn: ValidatedTurn, q: PortfolioQuery, today: string, db: GuestAiDb, signal: AbortSignal) => Promise<PortfolioListing[] | null>;
   provider?: LlmProvider;
   log?: LlmLogger;
   /** Relógio de parede em ms desde a época (padrão `Date.now`). */
@@ -840,7 +844,26 @@ export async function generateGuestAiTurn(
         ? await deps.loadPropertyOrigin(turn, db, controller.signal)
         : await fetchPropertyOrigin(turn, { db: abortableDb(db, controller.signal), signal: controller.signal });
       if (!o) return null;
-      return { origin: o.origin, city: o.city, region: o.region, country: o.country, surface: turn.surface };
+      // Frente 2 (01/12/2026): data de hoje no fuso do imóvel (portfólio e "consultado em" da busca web), termos
+      // privados que nunca saem numa busca externa (nome do hóspede) e a porta do portfólio presa a ESTE turno.
+      const tz = o.city || o.country ? propertyTimeZoneOrNull(o.city, o.country) : null;
+      const today = tz ? localDate(new Date(now()).toISOString(), tz) : null;
+      const portfolio = today
+        ? (q: PortfolioQuery, signal: AbortSignal) =>
+            deps.loadPortfolio
+              ? deps.loadPortfolio(turn, q, today, db, signal)
+              : fetchPortfolioListings(turn, q, { today }, { db: abortableDb(db, controller.signal), signal })
+        : null;
+      return {
+        origin: o.origin,
+        city: o.city,
+        region: o.region,
+        country: o.country,
+        surface: turn.surface,
+        today,
+        privateTerms: guestPrivateTerms(turn.guestName),
+        portfolio,
+      };
     };
     // custo das rodadas já encerradas deste turno: entra no teto da rodada seguinte e no total gravado no turno
     let spentInTurnUsd = 0;
@@ -1191,4 +1214,15 @@ export async function recordGenerationTrace(write: (row: GenerationTrace) => Pro
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/**
+ * Termos privados do hóspede que nunca saem numa busca externa (Frente 2, 01/12/2026): o nome completo e cada
+ * parte com 3+ letras. Pura.
+ */
+export function guestPrivateTerms(name: string | null | undefined): string[] {
+  const full = (name ?? "").replace(/\s+/g, " ").trim();
+  if (!full) return [];
+  const parts = full.split(" ").filter((p) => p.replace(/[^\p{L}]/gu, "").length >= 3);
+  return [...new Set([full, ...parts])];
 }

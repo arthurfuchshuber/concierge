@@ -48,12 +48,14 @@ const noTime = (s: string) =>
 // ───────────── (a) schemas ─────────────
 
 describe("(a) schemas das ferramentas", () => {
-  it("registro tem exatamente as quatro ferramentas, com schema de objeto e nomes válidos", () => {
+  it("registro tem exatamente as seis ferramentas, com schema de objeto e nomes válidos", () => {
     expect([...GUEST_TOOLS.keys()].sort()).toEqual([
       "calculate_property_distance",
       "get_flight_status",
       "get_weather_forecast",
+      "query_portfolio",
       "search_city_places",
+      "search_web",
     ]);
     for (const t of GUEST_TOOLS.values()) {
       expect(t.spec.name).toMatch(/^[a-z][a-z0-9_]{0,63}$/);
@@ -490,16 +492,19 @@ describe("(d) slot continua null; D9 e credenciais fora das ferramentas", () => 
     ).resolves.toBeNull();
   });
 
-  it("o contexto das ferramentas só tem origem e localidade (nada de reserva, hóspede ou credencial)", () => {
+  it("o contexto das ferramentas: origem, localidade, data, termos a esconder e a porta do portfólio (nada de reserva ou credencial)", () => {
     const src = readFileSync(path.join(ROOT, "tools", "contracts.ts"), "utf8");
     const start = src.indexOf("{", src.indexOf("export interface GuestToolContext")) + 1;
     const iface = src.slice(start, src.indexOf("\n}", start));
     expect(iface).toMatch(/origin/);
     expect(iface).not.toMatch(/reserv|guest|credential|senha|wifi|pin|lock|gate/i);
     const gen = readFileSync(path.join(ROOT, "turn", "generate.server.ts"), "utf8");
-    expect(gen).toMatch(
-      /return \{ origin: o\.origin, city: o\.city, region: o\.region, country: o\.country, surface: turn\.surface \};/,
-    );
+    // Frente 2 (01/12/2026): o nome do hóspede entra SÓ como termo a esconder da busca web; a porta do portfólio
+    // é presa ao turno validado (a ferramenta nunca vê conta, imóvel ou reserva)
+    expect(gen).toMatch(/privateTerms: guestPrivateTerms\(turn\.guestName\)/);
+    expect(gen).toMatch(/fetchPortfolioListings\(turn, q, \{ today \}/);
+    const block = gen.slice(gen.indexOf("const loadToolContext"), gen.indexOf("let spentInTurnUsd"));
+    expect(block).not.toMatch(/reservationId|credential|wifi|lock_code|gate_code|pin_code/i);
   });
 
   it("política D9 não é tocada pelas ferramentas", () => {

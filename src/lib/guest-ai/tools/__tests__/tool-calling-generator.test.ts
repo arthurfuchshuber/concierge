@@ -95,7 +95,10 @@ const PLACES_CALL = {
 
 describe("gerador da IA com ferramentas", () => {
   // Voos só são oferecidos com a chave da AviationStack; o teste não pode depender do ambiente.
-  beforeEach(() => vi.stubEnv("AVIATIONSTACK_API_KEY", ""));
+  beforeEach(() => {
+    vi.stubEnv("AVIATIONSTACK_API_KEY", "");
+    vi.stubEnv("FIRECRAWL_API_KEY", ""); // busca web só com o conector configurado (Frente 2)
+  });
   afterEach(() => vi.unstubAllEnvs());
   it("consulta real ⇒ 2ª chamada recebe os resultados (distância de trajeto) e devolve a resposta final", async () => {
     const { seen, provider } = scripted([

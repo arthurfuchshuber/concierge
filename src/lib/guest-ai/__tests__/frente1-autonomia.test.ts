@@ -269,7 +269,8 @@ describe("E · roteiro da Frente 1", () => {
     expect(p).toMatch(/Pedido de desconto, sem encaminhar: tarifa dinâmica/);
     expect(p).toMatch(/Encaminhe só se a pessoa insistir em tratar valores com o proprietário/);
     expect(p).toMatch(/Dúvida sobre regras .* é informação: responda com os fatos, sem formalChangeRequests e sem encaminhar/);
-    expect(p).toMatch(/Não reembolsável: nenhuma das duas/);
+    expect(p).toMatch(/inclusive na carência da plataforma: ainda está no prazo/);
+    expect(p).toMatch(/encerrado, também no Não reembolsável: nem cancelar sem custo nem alterar/);
     expect(p).toMatch(/depois, o caminho no aplicativo da plataforma, que avisa o anfitrião/);
     expect(p).toMatch(/a equipe é avisada em paralelo/);
     expect(p).toMatch(/dúvida sobre regras é informational_query/);

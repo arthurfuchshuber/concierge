@@ -20,7 +20,7 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-01.4");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-01.6");
     expect(PERSONA_VERSION).toBe("persona.2026-12-01.2");
   });
   it("roteiro enxuto: até 30 mil caracteres em qualquer canal, e cada fase recebe só o que é dela", () => {
@@ -62,8 +62,8 @@ describe("Pilar 1 · segurança de acesso e credenciais (D9/D13)", () => {
       /Portaria, recepção ou câmeras do anúncio descrevem o prédio, nunca o método de entrada/,
     );
   });
-  it("ferramentas só para lugares, trajetos, clima e voos; nunca afirmar sem o retorno", () => {
-    has(/ferramentas só consultam lugares, trajetos, clima e voos/, /sem o retorno delas, não afirme nada disso/);
+  it("ferramentas só para lugares, trajetos, clima, voos, web e portfólio; nunca afirmar sem o retorno", () => {
+    has(/ferramentas só consultam lugares, trajetos, clima, voos, a web e o portfólio/, /sem o retorno delas, não afirme nada disso/);
   });
 });
 
@@ -135,7 +135,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
     );
   });
   it("cancelamento e alterações: dúvida é informação; pedido real com fatos, caminho no app e equipe em paralelo", () => {
-    has(/Dúvida sobre regras .* é informação/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /Não reembolsável: nenhuma das duas/, /nós não temos autonomia/);
+    has(/Dúvida sobre regras .* é informação/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /nós não temos autonomia/);
   });
 });
 

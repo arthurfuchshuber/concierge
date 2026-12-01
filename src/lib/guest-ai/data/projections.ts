@@ -161,6 +161,8 @@ export const RESERVATION_COLUMNS = ["id", "property_id", "status", "source", "ch
  * nada de mensagem de boas-vindas, preços, taxas ou dados de conta.
  */
 export const PORTFOLIO_PROPERTY_COLUMNS = ["id", "name", "city", "owner_id", "owner_contact_id", "archived_at", "airbnb_listing_url", "airbnb_guest_count", "airbnb_bedroom_count"] as const;
+/** Detalhe PÚBLICO do anúncio para a ferramenta de portfólio (Frente 2, 01/12/2026): banheiros e comodidades. */
+export const PORTFOLIO_DETAIL_COLUMNS = ["id", "owner_id", "airbnb_bathroom_count", "airbnb_amenities"] as const;
 export const LISTING_STAY_RULE_COLUMNS = [
   "property_id",
   "airbnb_listing_id",
