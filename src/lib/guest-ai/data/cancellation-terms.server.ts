@@ -6,6 +6,7 @@
 import { assertIssued } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
+import { sanitizePlatformFacts } from "@/lib/reservation-dynamic-facts";
 import { RESERVATION_CANCELLATION_COLUMNS, RESERVATION_CARD_COLUMNS, cols } from "./projections";
 
 export interface CancellationTerms {
@@ -15,9 +16,17 @@ export interface CancellationTerms {
   /** Melhor dado disponível de quando a reserva foi confirmada (chegada ao sistema). */
   bookedAt: string | null;
   /** Ocupação da reserva (16/11/2026: concordância de número). Opcional: `null`/ausente = não informada. */
-  guests?: { adults: number; children: number; infants: number } | null;
+  guests?: { adults: number; children: number; infants: number; pets?: number | null } | null;
   /** Dados da reserva para a IA (23/11/2026, titular: "absolutamente tudo precisa chegar"): canal, titular, idioma. */
-  details?: { channel: string | null; holderName: string | null; language: string | null; nights: number | null; bookedAt: string | null } | null;
+  details?: {
+    channel: string | null;
+    holderName: string | null;
+    language: string | null;
+    nights: number | null;
+    bookedAt: string | null;
+    /** Todos os demais campos da reserva (Channex + Airbnb), já classificados na importação. */
+    platformFacts?: Array<{ key: string; title: string; value: string; source: "channex" | "airbnb" }>;
+  } | null;
   /** Cards de entrada/saída: status e previsões informadas (hóspede, IA ou equipe). */
   cards?: Array<{ kind: string; status: string | null; time: string | null; date: string | null; source: string | null; lateCheckout: string | null }>;
   /**
@@ -115,14 +124,16 @@ export async function fetchCancellationTerms(turn: ValidatedTurn, deps?: { db?: 
     internalOps = null;
   }
   const co = isoDate(r["checkout_date"]);
+  const platform = sanitizePlatformFacts(r["platform_facts"]);
   const category = typeof r["cancellation_policy_category"] === "string" && r["cancellation_policy_category"].trim() ? r["cancellation_policy_category"].trim() : null;
   return {
     category,
     isNonRefundable: typeof r["is_non_refundable"] === "boolean" ? r["is_non_refundable"] : null,
     nights: ci !== null && co !== null && co > ci ? Math.round((co - ci) / DAY_MS) : null,
     bookedAt: typeof r["created_at"] === "string" ? r["created_at"] : null,
-    guests: occupancyOf(r["occupancy"]),
+    guests: withPets(occupancyOf(r["occupancy"]), platform.occupancy),
     details: {
+      platformFacts: platform.facts,
       channel: txt(r["ota_name"], 40),
       holderName: txt(r["guest_hint"], 80),
       language: txt(r["language"], 10),
@@ -132,6 +143,20 @@ export async function fetchCancellationTerms(turn: ValidatedTurn, deps?: { db?: 
     cards,
     internalOps,
   };
+}
+
+/**
+ * Pets (01/12/2026): a Channex não manda; a reserva do Airbnb (`guest_details.number_of_pets`) sim. Sem a ocupação
+ * da Channex, usa a do Airbnb inteira.
+ */
+export function withPets(
+  base: { adults: number; children: number; infants: number; pets?: number | null } | null,
+  airbnb: { adults: number | null; children: number | null; infants: number | null; pets: number | null } | null,
+): { adults: number; children: number; infants: number; pets: number | null } | null {
+  if (base) return { ...base, pets: airbnb?.pets ?? null };
+  if (airbnb && airbnb.adults && airbnb.adults >= 1)
+    return { adults: airbnb.adults, children: airbnb.children ?? 0, infants: airbnb.infants ?? 0, pets: airbnb.pets };
+  return null;
 }
 
 /** Ocupação da reserva (Channex): adultos, crianças e bebês. Só números; ausente ou inválida ⇒ `null`. */

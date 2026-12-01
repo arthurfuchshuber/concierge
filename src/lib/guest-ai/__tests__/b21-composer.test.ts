@@ -321,10 +321,45 @@ describe("Nome e gênero do hóspede no contexto (11/11/2026)", () => {
     const stay = { reservationId: "r1", phase: "pre_stay" as const, status: "confirmed", checkInAt: "2026-11-04T18:00:00.000Z", checkOutAt: "2026-11-07T14:00:00.000Z", timezone: "America/Sao_Paulo" };
     const withGuests = prompt(compose({ stay: { ...stay, guests: { adults: 2, children: 1, infants: 0 } } }));
     const d = JSON.parse(block(withGuests.prompt.messages[0]!.content, CONTEXT_TAG));
-    expect(d.fatos.find((x: { id: string }) => x.id === "ctx:hospedes_da_reserva").valor).toEqual({ adultos: 2, criancas: 1, bebes: 0, total: 3 });
+    expect(d.fatos.find((x: { id: string }) => x.id === "ctx:hospedes_da_reserva").valor).toEqual({ adultos: 2, criancas: 1, bebes: 0, total: 3, pets: "nao_informado" });
     const none = prompt(compose({ stay }));
     const d2 = JSON.parse(block(none.prompt.messages[0]!.content, CONTEXT_TAG));
     expect(d2.fatos.find((x: { id: string }) => x.id === "ctx:hospedes_da_reserva").valor).toEqual({ status: "nao_informado" });
+  });
+
+  it("100% da reserva (01/12/2026): pets do Airbnb e TODOS os campos extras da plataforma chegam ao modelo, cada um pelo guard", () => {
+    const stay = {
+      reservationId: "r1",
+      phase: "pre_stay" as const,
+      status: "confirmed",
+      checkInAt: "2026-11-04T18:00:00.000Z",
+      checkOutAt: "2026-11-07T14:00:00.000Z",
+      timezone: "America/Sao_Paulo",
+      guests: { adults: 2, children: 0, infants: 0, pets: 1 },
+      details: {
+        channel: "AirBNB",
+        holderName: null,
+        language: null,
+        nights: 3,
+        bookedAt: null,
+        platformFacts: [
+          { key: "extra_estimated_flight_number", title: "Estimated flight number (Airbnb)", value: "G3 1450", source: "airbnb" as const },
+          { key: "extra_check_in_datetime", title: "Entrada prevista pelo Airbnb", value: "2026-11-04T15:00:00-03:00", source: "airbnb" as const },
+        ],
+      },
+    };
+    const out = prompt(compose({ stay }));
+    const d = JSON.parse(block(out.prompt.messages[0]!.content, CONTEXT_TAG));
+    const f = (id: string) => d.fatos.find((x: { id: string }) => x.id === id)?.valor;
+    expect(f("ctx:hospedes_da_reserva")).toMatchObject({ adultos: 2, pets: 1 });
+    expect(f("ctx:reserva_dados_plataforma").campos).toEqual([
+      { campo: "extra_estimated_flight_number", titulo: "Estimated flight number (Airbnb)", valor: "G3 1450", fonte: "airbnb" },
+      { campo: "extra_check_in_datetime", titulo: "Entrada prevista pelo Airbnb", valor: "2026-11-04T15:00:00-03:00", fonte: "airbnb" },
+    ]);
+    // sem campos extras, o fato não aparece
+    const none = prompt(compose({ stay: { ...stay, details: { ...stay.details, platformFacts: [] } } }));
+    const d2 = JSON.parse(block(none.prompt.messages[0]!.content, CONTEXT_TAG));
+    expect(d2.fatos.some((x: { id: string }) => x.id === "ctx:reserva_dados_plataforma")).toBe(false);
   });
 
   it("ctx:hospede_nome vai ao modelo com origem do cadastro; sem nome, tudo nulo e gênero indeterminado", () => {

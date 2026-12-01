@@ -216,9 +216,10 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
     { onConflict: "property_id,source,external_uid" },
   );
   if (error) throw new Error(error.message);
-  // Sem identificador do hóspede no payload: busca pelo proxy da Channex (falha não bloqueia a gravação; o reparo
-  // contínuo da memória tenta de novo depois).
-  if (!guestContacts.ota_guest_id && a.status !== "cancelled") {
+  // Toda revisão relê a reserva completa do Airbnb pelo proxy da Channex (01/12/2026, 100% dos dados): identificador,
+  // telefone e TODOS os campos viram fatos do Dossiê da estadia na hora (alteração ou cancelamento incluídos). Falha
+  // não bloqueia a gravação; o reparo contínuo da memória tenta de novo depois.
+  {
     try {
       let gravadaId = (anterior as { id?: string } | null)?.id ?? null;
       if (!gravadaId) {
@@ -231,7 +232,7 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
           .maybeSingle();
         gravadaId = (nova as { id?: string } | null)?.id ?? null;
       }
-      if (gravadaId) await ensureReservationGuestId(admin, gravadaId);
+      if (gravadaId) await ensureReservationGuestId(admin, gravadaId, { force: true });
     } catch {
       console.error("[channex] identificador do hóspede");
     }
