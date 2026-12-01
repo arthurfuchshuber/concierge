@@ -41,7 +41,7 @@ import type { CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import type { StayPhase } from "@/lib/guest-ai/types";
 import type { HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
-import { TEXT_BLOCKS, checkReplyAgainstDecision, type TextCheck, type TextContext } from "./commitment-text";
+import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type TextCheck, type TextContext } from "./commitment-text";
 
 /**
  * Contrato mínimo do guard usado na SAÍDA (estruturalmente igual ao `FreeTextGuard` do composer;
@@ -330,7 +330,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   }
 
   // 6c) B2.5 — o TEXTO confrontado com a estrutura e com a evidência do sistema (fail-closed).
-  const text = checkReplyAgainstDecision(d, { ...(input.officialTimes ?? { officialCheckin: null, officialCheckout: null }), inquiry: ctx.guest.phase === "inquiry", hasStay: !!ctx.guest.stay && !newInquiryOf(ctx) }, {
+  const text = checkReplyAgainstDecision(d, { ...(input.officialTimes ?? { officialCheckin: null, officialCheckout: null }), inquiry: ctx.guest.phase === "inquiry", hasStay: !!ctx.guest.stay && !newInquiryOf(ctx), ...extensionHistoryOf(ctx) }, {
     credentialReleaseAllowed: auth.credentialRelease === "allow",
     lateCheckoutAuthorizedTime: auth.lateCheckout.status === "authorized" ? auth.lateCheckout.time : null,
     humanOwnershipActive: !!own?.active || ctx.humanOwnership.openCaseCount > 0,
@@ -361,4 +361,22 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
 function newInquiryOf(ctx: { guest: { calendar?: unknown } }): boolean {
   const cal = ctx.guest.calendar as { status?: string; newInquiry?: boolean } | null | undefined;
   return !!cal && cal.status === "available" && cal.newInquiry === true;
+}
+
+/**
+ * Extensão sem repetição (01/12/2026, GOVERNANCE.md Pilar 3.3): a conta (IA anterior ou equipe) já sugeriu estender
+ * a estadia nesta conversa? E o turno atual do hóspede (mensagens dele depois da última de outro falante) pede, ele
+ * mesmo, para ficar mais? Pura; histórico indisponível ⇒ nada a afirmar (sem bloqueio).
+ */
+export function extensionHistoryOf(ctx: Pick<ConversationContext, "history">): { extensionAlreadySuggested: boolean; guestAsksExtension: boolean } {
+  if (ctx.history.status !== "available") return { extensionAlreadySuggested: false, guestAsksExtension: false };
+  const msgs = ctx.history.messages;
+  let i = msgs.length;
+  while (i > 0 && msgs[i - 1]!.speaker === "guest") i -= 1;
+  const batch = msgs.slice(i);
+  const earlier = msgs.slice(0, i);
+  return {
+    extensionAlreadySuggested: earlier.some((m) => (m.speaker === "previous_ai" || m.speaker === "team") && suggestsStayExtension(m.text)),
+    guestAsksExtension: batch.some((m) => asksToExtendStay(m.text)),
+  };
 }

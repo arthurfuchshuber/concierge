@@ -30,6 +30,11 @@ import {
   type OpsRefusalCode,
 } from "./contracts";
 import { evaluateOpsSignals, type OpsHistoryEntry } from "./policy";
+import {
+  evaluateDeferredMaintenance,
+  type DeferredMaintenanceRefusal,
+  type DeferredMaintenanceTask,
+} from "./deferred-maintenance";
 
 type Env = Record<string, string | undefined>;
 
@@ -297,6 +302,76 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
     return { status: "done", mode, ...summary };
   } catch {
     console.error("[guest-ai:ops] falha interna");
+    return { status: "error" };
+  }
+}
+
+// ───────────── Manutenção adiável (01/12/2026): pendência de prioridade baixa para o próximo checkout ─────────────
+
+export interface DeferredMaintenanceWriteRequest {
+  /** Conta dona do imóvel (`properties.owner_id`, derivada do turno validado). */
+  accountOwnerId: string;
+  propertyId: string;
+  task: DeferredMaintenanceTask;
+}
+export type DeferredMaintenanceWriteResult =
+  | { ok: true; status: "created" | "exists" | "limit_reached" }
+  | { ok: false; code: string };
+export type DeferredMaintenanceWritePort = (req: DeferredMaintenanceWriteRequest) => Promise<DeferredMaintenanceWriteResult>;
+
+export interface DeferredMaintenanceRunInput {
+  turn: ValidatedTurn;
+  decision: Pick<ModelDecision, "handoff"> & Partial<ModelDecision>;
+  history: HistoryResult | null;
+  phase: StayPhase;
+}
+export interface DeferredMaintenanceRunDeps {
+  env?: Env;
+  loadState?: (turn: ValidatedTurn) => Promise<OpsState>;
+  write?: DeferredMaintenanceWritePort;
+}
+export type DeferredMaintenanceRunResult =
+  | { status: "no_signal" | "off" | "shadow" | "property_not_in_pilot" }
+  | { status: "refused"; code: DeferredMaintenanceRefusal }
+  | { status: "written"; result: DeferredMaintenanceWriteResult }
+  | { status: "error" };
+
+async function defaultMaintenanceWrite(req: DeferredMaintenanceWriteRequest): Promise<DeferredMaintenanceWriteResult> {
+  const { writeDeferredMaintenanceTask } = await import("@/lib/guest-ai-maintenance-task.server");
+  return await writeDeferredMaintenanceTask(req);
+}
+
+/**
+ * Registra NA HORA a pendência de um detalhe menor relatado pelo hóspede (lâmpada, torneira pingando), presa ao
+ * checkout desta reserva e visível no checklist da limpeza. Segue o modo dos bastidores (`GUEST_AI_OPS_MODE`): só
+ * escreve em `live`. Nunca lança; a escrita acontece FORA deste módulo (somente leitura), pela porta `write`.
+ */
+export async function runDeferredMaintenance(
+  input: DeferredMaintenanceRunInput,
+  deps: DeferredMaintenanceRunDeps = {},
+): Promise<DeferredMaintenanceRunResult> {
+  try {
+    const signal = input.decision.deferredMaintenance;
+    if (!signal) return { status: "no_signal" };
+    const env = deps.env ?? process.env;
+    const mode = opsMode(env);
+    if (mode === "off") return { status: "off" };
+    if (!opsPropertyAllowed(input.turn.propertyId, env)) return { status: "property_not_in_pilot" };
+    const state = await (deps.loadState ?? ((t) => fetchOpsState(t)))(input.turn);
+    const ev = evaluateDeferredMaintenance({
+      signal,
+      handoffUrgency: input.decision.handoff?.urgency ?? null,
+      phase: input.phase,
+      reservation: state.reservation,
+      history: historyEntries(input.history),
+    });
+    if (!ev.ok) return { status: "refused", code: ev.code };
+    if (mode === "shadow") return { status: "shadow" };
+    const write = deps.write ?? defaultMaintenanceWrite;
+    const result = await write({ accountOwnerId: input.turn.tenantId, propertyId: input.turn.propertyId, task: ev.task });
+    return { status: "written", result };
+  } catch {
+    console.error("[guest-ai:ops] manutenção adiável falhou");
     return { status: "error" };
   }
 }

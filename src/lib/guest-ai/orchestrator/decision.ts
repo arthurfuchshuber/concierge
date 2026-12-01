@@ -20,6 +20,7 @@ import {
   type PromisedTime,
   GUEST_ETA_CARDS,
   type GuestEta,
+  type DeferredMaintenanceSignal,
   CREDENTIAL_MARKER,
   FORMAL_CHANGE_KINDS,
   HANDOFF_URGENCIES,
@@ -58,7 +59,11 @@ const V4_KEYS = ["promisedTimes"] as const;
 const V5_KEYS = ["guestEtas", "milestoneQuote"] as const;
 /** Visão de incidentes (decisão v6, 07/11/2026): exige TODAS as chaves v5 + esta. */
 const V6_KEYS = ["visualDiagnosis"] as const;
-const KNOWN_KEYS: readonly string[] = [...TOP_KEYS, ...V2_KEYS, ...V3_KEYS, ...V4_KEYS, ...V5_KEYS, ...V6_KEYS];
+/** Chave OPCIONAL da v6 (01/12/2026): não define versão; ausente ou malformada ⇒ `null` (enriquecimento). */
+const V6_OPTIONAL_KEYS = ["deferredMaintenance"] as const;
+const KNOWN_KEYS: readonly string[] = [...TOP_KEYS, ...V2_KEYS, ...V3_KEYS, ...V4_KEYS, ...V5_KEYS, ...V6_KEYS, ...V6_OPTIONAL_KEYS];
+const DEFERRED_MAINTENANCE_KEYS = ["item", "evidence", "quote"] as const;
+const DEFERRED_ITEM_MAX_CHARS = 120;
 const GUEST_ETA_KEYS = ["card", "date", "time", "evidence", "quote"] as const;
 const PROMISED_TIME_KEYS = ["kind", "date", "time", "timezone"] as const;
 const DATE_ISO = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -70,7 +75,7 @@ const HANDOFF_KEYS = ["needed", "question", "urgency"] as const;
 const NEED_KEYS = ["capability", "reason"] as const;
 
 /** Versão do parser (registrada na auditoria da cadeia). */
-export const DECISION_PARSER_VERSION = "decision-parser.2026-11-07.6";
+export const DECISION_PARSER_VERSION = "decision-parser.2026-12-01.1";
 /** Teto do texto bruto aceito em `parseDecisionText` (a saída do turno tem teto de 1.024 tokens). */
 export const DECISION_TEXT_MAX_CHARS = 32_000;
 
@@ -125,6 +130,7 @@ export type DecisionField =
   | (typeof V4_KEYS)[number]
   | (typeof V5_KEYS)[number]
   | (typeof V6_KEYS)[number]
+  | (typeof V6_OPTIONAL_KEYS)[number]
   | null;
 
 export interface DecisionParseError {
@@ -233,6 +239,18 @@ function parseGuestEtas(v: unknown): GuestEta[] | null {
   return out;
 }
 
+/** Manutenção adiável (01/12/2026): `null` quando ausente, nula ou malformada. */
+function parseDeferredMaintenance(v: unknown): DeferredMaintenanceSignal | null {
+  if (!isObj(v) || !exactKeys(v, DEFERRED_MAINTENANCE_KEYS)) return null;
+  const item = typeof v["item"] === "string" ? v["item"].replace(/\s+/g, " ").trim() : "";
+  if (!item || item.length > DEFERRED_ITEM_MAX_CHARS) return null;
+  const evidence = stringList(v["evidence"], DECISION_LIMITS.milestoneEvidenceMaxItems, 130, DECISION_LIMITS.sourceIdPattern);
+  if (!evidence || evidence.length === 0) return null;
+  const quote = typeof v["quote"] === "string" ? v["quote"].trim() : "";
+  if (!quote || quote.length > DECISION_LIMITS.quoteMaxChars) return null;
+  return { item, evidence: [...new Set(evidence)], quote };
+}
+
 /** Procura chave de escopo em qualquer objeto da decisão (topo e aninhados). */
 function findScopeKey(v: unknown, depth = 0): boolean {
   if (depth > 4 || !v || typeof v !== "object") return false;
@@ -338,6 +356,8 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   // Visão é enriquecimento: diagnóstico malformado vira `null` (a resposta em texto segue normalmente).
   let visualDiagnosis: VisualDiagnosis | null = null;
   if (version === 6) visualDiagnosis = parseVisualDiagnosis(raw["visualDiagnosis"]) ?? null;
+  if (has(raw, "deferredMaintenance") && version !== 6) return fail("mixed_version", "deferredMaintenance");
+  const deferredMaintenance = version === 6 ? parseDeferredMaintenance(raw["deferredMaintenance"]) : null;
 
   const decision: ModelDecision = {
     strategy: raw["strategy"],
@@ -357,7 +377,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(commitmentKinds ? { commitmentKinds } : {}),
     ...(promisedTimes ? { promisedTimes } : {}),
     ...(guestEtas ? { guestEtas, milestoneQuote: milestoneQuote ?? null } : {}),
-    ...(version === 6 ? { visualDiagnosis } : {}),
+    ...(version === 6 ? { visualDiagnosis, deferredMaintenance } : {}),
   };
   return { ok: true, decision, version };
 }
@@ -432,5 +452,6 @@ export const DECISION_FORMAT_SPEC = `Responda APENAS com um objeto JSON com exat
  "promisedTimes": [{"kind": ${q(TEMPORAL_COMMITMENT_KINDS)}, "date": "AAAA-MM-DD", "time": "HH:MM", "timezone": fuso IANA do imóvel}] (todo horário que a resposta prometer para um compromisso temporal; vazio se nenhum),
  "guestEtas": [{"card": ${q(GUEST_ETA_CARDS)}, "date": "AAAA-MM-DD", "time": "HH:MM", "evidence": [ids das mensagens do hóspede com a previsão], "quote": trecho literal da mensagem do hóspede com a previsão, até ${DECISION_LIMITS.quoteMaxChars} caracteres}] (previsão de horário de chegada ou de saída que o PRÓPRIO hóspede informou; no máximo uma por card; vazio se nenhuma),
  "milestoneQuote": string|null (com hospitalityMilestone, o trecho literal da mensagem do hóspede que confirma a entrada ou a saída, até ${DECISION_LIMITS.quoteMaxChars} caracteres; null sem marco),
- ${VISUAL_DIAGNOSIS_SPEC}}
+ ${VISUAL_DIAGNOSIS_SPEC},
+ "deferredMaintenance": null | {"item": string até ${DEFERRED_ITEM_MAX_CHARS} caracteres, "evidence": [ids das mensagens do hóspede], "quote": trecho literal} (só detalhe menor que não impede o uso; null nos demais casos)}
 Listas com no máximo ${DECISION_LIMITS.listMaxItems} itens.`;

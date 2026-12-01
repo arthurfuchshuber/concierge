@@ -85,6 +85,8 @@ export const OPS_REFUSAL_CODES = [
   "eta_date_mismatch",
   "eta_phase_mismatch",
   "eta_out_of_bounds",
+  // madrugada no PRÓPRIO dia da entrada, antes do check-in oficial: é chegar na noite anterior (diária de véspera, 01/12/2026)
+  "eta_madrugada_before_checkin",
   // card
   "card_done",
   "card_muted",

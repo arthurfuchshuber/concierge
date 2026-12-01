@@ -58,7 +58,14 @@ import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
-import { recordOpsNoAdvance, runOps, type OpsNoAdvanceInput, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
+import {
+  recordOpsNoAdvance,
+  runDeferredMaintenance,
+  runOps,
+  type DeferredMaintenanceRunInput,
+  type OpsNoAdvanceInput,
+  type OpsRunInput,
+} from "@/lib/guest-ai/ops/executor.server";
 import type { OpsRefusalCode } from "@/lib/guest-ai/ops/contracts";
 import {
   hasOpsSignal,
@@ -159,6 +166,8 @@ export interface TurnGenerateDeps {
    * sugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.
    */
   ops?: (input: OpsRunInput) => Promise<unknown>;
+  /** Manutenção adiável (01/12/2026): pendência baixa para o próximo checkout. Padrão: `runDeferredMaintenance`. */
+  deferredMaintenance?: (input: DeferredMaintenanceRunInput) => Promise<unknown>;
   /**
    * Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).
    * Roda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.
@@ -1058,6 +1067,15 @@ export async function generateGuestAiTurn(
         });
       } catch {
         console.error("[ia-turno] ações operacionais falharam");
+      }
+      // Detalhe menor relatado (lâmpada, torneira pingando): pendência baixa no checklist do próximo checkout.
+      const maintenance = deps.deferredMaintenance ?? (deps.ops ? null : (i: DeferredMaintenanceRunInput) => runDeferredMaintenance(i, { env }));
+      if (maintenance && decided.deferredMaintenance) {
+        try {
+          await maintenance({ turn, decision: decided, history, phase: opsPhase });
+        } catch {
+          console.error("[ia-turno] manutenção adiável falhou");
+        }
       }
       if (!opsEvaluated && opsReadPhase) noAdvanceReason = "response_no_signal";
     } else {
