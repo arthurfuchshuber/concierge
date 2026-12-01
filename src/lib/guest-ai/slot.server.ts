@@ -271,6 +271,8 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     //     nenhum texto fixo vai ao hóspede (diretiva de 11/11/2026, caso Ary).
     let decisionReason: string | null = null;
     let decisionUrgency: string = DECISION_HANDOFF_URGENCY;
+    // Pilar 4.4 (01/12/2026): chegada tardia com acesso autônomo não é pedido à equipe; `other_conditions` sai.
+    let autonomousLateArrival = false;
     if ((res.formalChangeRequests ?? []).length > 0) {
       const open = deps.openDecision
         ? await deps.openDecision({
@@ -294,15 +296,18 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
         decisionReason = open.reason ?? null;
         decisionUrgency = "normal";
         if (!(r.state === "available" && (res.text ?? "").trim())) return toHandoff("", decisionReason, decisionUrgency);
+      } else if (open.code === "autonomous_late_arrival") {
+        autonomousLateArrival = true;
       } else if (open.code === "pending_exists" || open.code === "exists") {
         // já há decisão aberta para este assunto: o texto validado (as demais respostas) segue ao hóspede
         decisionReason = open.reason ?? null;
         if (!(r.state === "available" && (res.text ?? "").trim())) return toHandoff("", open.reason, DECISION_HANDOFF_URGENCY);
       }
     }
-    // 4b) ALTERAÇÃO FORMAL (titular, 10/11/2026): cancelamento, datas, valor, nº de hóspedes ou condições
-    //     NUNCA ficam só com a IA: a resposta ao hóspede segue, mas a equipe é SEMPRE avisada (push).
-    const formal = res.formalChangeRequests ?? [];
+    // 4b) ALTERAÇÃO FORMAL (titular, 10/11/2026, reafirmado em 01/12/2026, Pilar 4.5): pedido real de mudar datas,
+    //     hóspedes, valor ou condições, ou de cancelar, NUNCA fica só com a IA: a resposta segue e a equipe é SEMPRE
+    //     avisada em paralelo (push), para assumir se quiser. Chegada tardia com acesso autônomo não conta (4.4).
+    const formal = (res.formalChangeRequests ?? []).filter((k) => !(autonomousLateArrival && k === "other_conditions"));
     const mustHandoff = res.handoffNeeded || formal.length > 0 || decisionReason !== null;
     const reason = decisionReason ?? (res.internalQuestion?.trim() || (formal.length > 0 ? formalChangeReason(formal) : null));
     const urgency = decisionReason !== null ? decisionUrgency : res.handoffUrgency;

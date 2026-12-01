@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T22:04:51.899Z";
+export const GENERATED_AT = "2026-12-01T22:55:17.354Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -850,6 +850,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/CleaningDayDetail.tsx",
     "audience": [],
     "content_hash": "cc720b1bf1b1a381e7f25d37af4461e5"
+  },
+  {
+    "doc_key": "rule:BOX",
+    "kind": "rule",
+    "title": "Regra — BOX",
+    "content": "Peças das janelas \"Notas Fiscais (NFS-e)\" (mockups A–R, 16/11/2026). Padrão de campo das janelas:\nrótulo 12/16px em uma linha só, caixa de 36px com cantos de 10px, adornos colados ao valor (regra de 01/12/2026)\n(cadeado = dado da Receita, seta = lista, lupa = busca, \"%\" = percentual).",
+    "source_path": "src/components/admin-pages/fiscal-window-ui.tsx",
+    "audience": [],
+    "content_hash": "9589a4a910e0cad3da8041a307b8581a"
   },
   {
     "doc_key": "rule:BR",
@@ -6576,7 +6585,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8d3f18e2c6903bd49d0d42ecb7202428"
   },
   {
-    "doc_key": "rule:src/components/dashboard/TaskResolveDialog.tsx:21021",
+    "doc_key": "rule:src/components/dashboard/TaskResolveDialog.tsx:21007",
     "kind": "rule",
     "title": "Regra em TaskResolveDialog.tsx",
     "content": "Prestador do destino da diferença — só pedido quando nenhum prestador foi\nescolhido antes (nem em \"Quem resolveu\", nem em \"Quem deve pagar\").",
@@ -7503,6 +7512,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4569",
+    "kind": "rule",
+    "title": "Regra em guest-ai-decision.server.ts",
+    "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
+    "source_path": "src/lib/guest-ai-decision.server.ts",
+    "audience": [],
+    "content_hash": "d31154ffdd07ffee1a60241e4e096038"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai-decision.ts:14922",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.ts",
@@ -8385,7 +8403,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:19238",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:19697",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",

@@ -53,7 +53,7 @@ describe("prompt por fase (16/11/2026)", () => {
       expect(s).toMatch(/Saída tardia: não é possível estender/);
       expect(s).toMatch(/Chegada dentro da janela de check-in é previsão normal/);
       expect(s).toMatch(/Quando não cabe aqui, seja consultora/);
-      expect(s).toMatch(/Pedido de desconto: o valor já tem o desconto máximo/);
+      expect(s).toMatch(/Pedido de desconto, sem encaminhar/);
       expect(s).toMatch(/Portaria, recepção ou câmeras do anúncio descrevem o prédio, nunca o método de entrada/);
       expect(s).toContain(renderPersona());
     }
