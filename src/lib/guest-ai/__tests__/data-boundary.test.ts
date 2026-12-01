@@ -158,8 +158,10 @@ describe("F0 · fronteira de dados (varredura estática do módulo guest-ai/)", 
       "tools/google-maps.server.ts",
       "tools/google-places.ts",
       "tools/google-routes.ts",
+      "tools/portfolio-search.ts",
       "tools/registry.ts",
       "tools/weather.ts",
+      "tools/web-search.ts",
     ]);
     for (const f of tools) {
       const c = code(f);

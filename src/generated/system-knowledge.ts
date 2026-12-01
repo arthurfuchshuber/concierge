@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T22:55:17.354Z";
+export const GENERATED_AT = "2026-12-01T23:25:33.781Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2353,6 +2353,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
     "audience": [],
     "content_hash": "019de3d811d3285af5cc38ff09cc6ae2"
+  },
+  {
+    "doc_key": "rule:fetchPortfolioListings",
+    "kind": "rule",
+    "title": "Regra — fetchPortfolioListings",
+    "content": "PORTA DA FERRAMENTA `query_portfolio` (Frente 2, 01/12/2026). Mesmas regras do portfólio do calendário\n(`fetchPortfolioAlternatives`: mesma conta e cidade do turno validado, noites livres, mínimo do anúncio,\ncapacidade para o grupo, link oficial, período exato ou aproximado), mais o detalhe público do anúncio\n(banheiros e comodidades). Conta e imóvel vêm SEMPRE do turno; o modelo só escolhe datas e tamanho do grupo.\nFalha de leitura ⇒ `null` (a IA não nega alternativa por isso).",
+    "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
+    "audience": [],
+    "content_hash": "b97326f9d33d97e10d5566fc11a2dc74"
   },
   {
     "doc_key": "rule:fetchThreadRawMeta",
@@ -4999,6 +5008,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/generate.server.ts",
     "audience": [],
     "content_hash": "5685241ed50129e76deb200b69bc365a"
+  },
+  {
+    "doc_key": "rule:refuseWebQuery",
+    "kind": "rule",
+    "title": "Regra — refuseWebQuery",
+    "content": "A consulta pode sair para o buscador? Pura. `null` = pode. Termos privados com menos de 3 letras são ignorados\n(não identificam ninguém e travariam buscas comuns).",
+    "source_path": "src/lib/guest-ai/tools/web-search.ts",
+    "audience": [],
+    "content_hash": "28c404cd77b4de539b3a894d9c70d63a"
   },
   {
     "doc_key": "rule:REGIONAL_VALIDITY_HOURS",
@@ -8433,10 +8451,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:0",
     "kind": "rule",
     "title": "Regra em contracts.ts",
-    "content": "TOOL CALLING da ConciergeIA Guest — contrato comum das ferramentas de CONSULTA (07/11/2026).\n\nEsteira extensível: toda ferramenta (lugares, rotas, clima, voos) segue o mesmo\ncontrato — schema JSON para o modelo, validação dos argumentos, execução com prazo e resultado em JSON.\n\nInvariantes (iguais para qualquer ferramenta nova):\n - Só CONSULTA: nenhuma ferramenta escreve no banco, envia mensagem, altera reserva, card ou chamado.\n - Nunca lê nem devolve credenciais: o contexto da ferramenta (`GuestToolContext`) só tem a origem\n geográfica do imóvel e a cidade; a política D9 não passa por aqui.\n - Argumentos vêm do modelo ⇒ são DADO NÃO CONFIÁVEL: `parse` valida tudo e recusa o resto.\n - Falha, prazo ou dado incompleto ⇒ resultado `{ ok: false }`; o turno nunca quebra por causa disso.\n - Resultado nunca traz tempo de deslocamento (regra permanente: tempo só se o hóspede insistir, e o\n sistema não tem como estimá-lo com segurança).",
+    "content": "TOOL CALLING da ConciergeIA Guest — contrato comum das ferramentas de CONSULTA (07/11/2026).\n\nEsteira extensível: toda ferramenta (lugares, rotas, clima, voos) segue o mesmo\ncontrato — schema JSON para o modelo, validação dos argumentos, execução com prazo e resultado em JSON.\n\nInvariantes (iguais para qualquer ferramenta nova):\n - Só CONSULTA: nenhuma ferramenta escreve no banco, envia mensagem, altera reserva, card ou chamado.\n - Nenhuma ferramenta lê o banco: dado interno (portfólio) chega só por PORTA injetada no contexto, montada fora\n de `tools/` com o turno validado (`data/`), e só traz o que é público no anúncio.\n - Nunca lê nem devolve credenciais: o contexto da ferramenta (`GuestToolContext`) só tem a origem\n geográfica do imóvel e a cidade; a política D9 não passa por aqui.\n - Argumentos vêm do modelo ⇒ são DADO NÃO CONFIÁVEL: `parse` valida tudo e recusa o resto.\n - Falha, prazo ou dado incompleto ⇒ resultado `{ ok: false }`; o turno nunca quebra por causa disso.\n - Resultado nunca traz tempo de deslocamento (regra permanente: tempo só se o hóspede insistir, e o\n sistema não tem como estimá-lo com segurança).",
     "source_path": "src/lib/guest-ai/tools/contracts.ts",
     "audience": [],
-    "content_hash": "67570964d3f070c92b8a96b0f7bd0c2d"
+    "content_hash": "8087f880a0a1d8dd785ee524f2318f78"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:1822",
+    "kind": "rule",
+    "title": "Regra em contracts.ts",
+    "content": "Termos privados do turno que NUNCA saem numa busca externa (nome do hóspede, por exemplo). Comparação sem\nacento e sem caixa; a consulta que contém algum é recusada (`argumentos_invalidos`).",
+    "source_path": "src/lib/guest-ai/tools/contracts.ts",
+    "audience": [],
+    "content_hash": "8a2d73937308e4a2116d28a4da992a4a"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/tools/executor.ts:0",
@@ -8451,10 +8478,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/tools/external-http.server.ts:0",
     "kind": "rule",
     "title": "Regra em external-http.server.ts",
-    "content": "Transporte dos provedores externos das ferramentas da IA Guest (Etapa 3, 08/11/2026): clima (Open-Meteo,\npúblico, sem chave) e voos (AviationStack, `AVIATIONSTACK_API_KEY`). Junto com `google-maps.server.ts`, é\no único ponto de rede de `guest-ai/tools/`. Mesmo padrão de Places/Routes, mais:\n - chave só no pedido (AviationStack exige `access_key` na consulta): nunca em log, erro ou resultado;\n - corpo de resposta de erro nunca lido (só o status);\n - CACHE CURTO em memória por consulta (clima 10 min, voos 2 min; até 200 entradas);\n - DISJUNTOR por provedor: 3 falhas seguidas abrem por 60 s (nesse tempo a ferramenta responde\n `indisponivel` sem ir à rede);\n - sem segredo configurado, a ferramenta de voos nem é oferecida ao modelo (`externalToolAvailability`) e,\n se chamada, responde `indisponivel` (sem quebrar o turno);\n - todo pedido carrega o `signal` (o executor corta em 6 s).",
+    "content": "Transporte dos provedores externos das ferramentas da IA Guest (Etapa 3, 08/11/2026): clima (Open-Meteo,\npúblico, sem chave), voos (AviationStack, `AVIATIONSTACK_API_KEY`) e busca web (Firecrawl pelo conector do\nLovable, `LOVABLE_API_KEY` + `FIRECRAWL_API_KEY`, só nos cabeçalhos; Frente 2, 01/12/2026). Junto com `google-maps.server.ts`, é\no único ponto de rede de `guest-ai/tools/`. Mesmo padrão de Places/Routes, mais:\n - chave só no pedido (AviationStack exige `access_key` na consulta): nunca em log, erro ou resultado;\n - corpo de resposta de erro nunca lido (só o status);\n - CACHE CURTO em memória por consulta (clima 10 min, voos 2 min; até 200 entradas);\n - DISJUNTOR por provedor: 3 falhas seguidas abrem por 60 s (nesse tempo a ferramenta responde\n `indisponivel` sem ir à rede);\n - sem segredo configurado, a ferramenta de voos nem é oferecida ao modelo (`externalToolAvailability`) e,\n se chamada, responde `indisponivel` (sem quebrar o turno);\n - todo pedido carrega o `signal` (o executor corta em 6 s).",
     "source_path": "src/lib/guest-ai/tools/external-http.server.ts",
     "audience": [],
-    "content_hash": "e1e58453f9b6a303398f41685555c50a"
+    "content_hash": "e4451f5e6d774609c979e7a665faacc3"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/tools/flights.ts:0",
@@ -8493,6 +8520,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "40f7db5709923db079924841a305b676"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/tools/portfolio-search.ts:0",
+    "kind": "rule",
+    "title": "Regra em portfolio-search.ts",
+    "content": "Ferramenta `query_portfolio` — outros imóveis do PORTFÓLIO livres num período (Frente 2, 01/12/2026).\n\nQuando o imóvel da conversa não serve (indisponível, grupo maior, outro perfil, outras datas), a IA consulta os\nimóveis da MESMA conta, na mesma cidade. A leitura acontece FORA de `tools/` (porta `ctx.portfolio`, montada em\n`data/` com o turno validado: conta e imóvel nunca vêm do modelo) e aplica as mesmas regras do portfólio do\ncalendário (noites livres, mínimo de noites do anúncio, capacidade para o grupo, anúncio ativo com link\noficial, gêmeos como uma opção só). Esta ferramenta só valida o pedido e projeta o resultado.\n\nSó dado PÚBLICO do anúncio: nome público, capacidade, quartos, banheiros, comodidades principais, link oficial\n(`airbnb.com/rooms/<id>`) e a diária real quando o calendário do anúncio a informa. Nada de hóspede, reserva\nalheia, repasse ou acesso.",
+    "source_path": "src/lib/guest-ai/tools/portfolio-search.ts",
+    "audience": [],
+    "content_hash": "6ef357dc0138f2c12806d270390eabe3"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/tools/weather.ts:0",
     "kind": "rule",
     "title": "Regra em weather.ts",
@@ -8500,6 +8536,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/tools/weather.ts",
     "audience": [],
     "content_hash": "db6baad64925be399a6f26238a9411a3"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/tools/web-search.ts:0",
+    "kind": "rule",
+    "title": "Regra em web-search.ts",
+    "content": "Ferramenta `search_web` — busca web em TEMPO REAL (Frente 2, 01/12/2026).\n\nPara o que vai além do dossiê e das outras ferramentas: trânsito em rodovias perto do imóvel, notícia urgente\nda cidade, maré, condição de praia ou trilha, funcionamento de um serviço público. Provedor: Firecrawl pelo\nconector do Lovable (POST `/v2/search`), mesmo transporte das demais (`external-http.server.ts`: chave só no\ncabeçalho, cache curto, disjuntor, corpo de erro nunca lido).\n\nPRIVACIDADE (a consulta sai do sistema para um buscador de terceiros):\n - a consulta é texto do modelo ⇒ DADO NÃO CONFIÁVEL. É recusada (`argumentos_invalidos`) se tiver e-mail,\n link, sequência de 5+ dígitos (telefone, CPF, código de reserva, senha numérica), qualquer trecho que a\n varredura de segredos não aprove, ou um termo privado do turno (nome do hóspede, `privateTerms`);\n - o resultado volta sintetizado: título, trecho, data quando o provedor informa e só o domínio da fonte (sem\n link nem HTML), dentro do teto de caracteres do executor.\n\nVERDADE: cada item traz `data` (ou `sem_data`) e o resultado traz `consultado_em`. A descrição da ferramenta\nmanda tratar como atual só o que tem data recente; notícia antiga nunca é apresentada como presente.",
+    "source_path": "src/lib/guest-ai/tools/web-search.ts",
+    "audience": [],
+    "content_hash": "1033b8a62baaec3584a6782d9691ad46"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:0",
@@ -8574,7 +8619,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7286",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7748",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -8583,7 +8628,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7780",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8242",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -8592,7 +8637,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8245",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8707",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -8601,7 +8646,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8551",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9013",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",

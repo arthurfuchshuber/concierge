@@ -34,10 +34,12 @@ import {
   type StayEdgeNight,
   type StayRules,
 } from "@/lib/guest-ai/calendar-occupancy";
-import { getGuestAiDb, type GuestAiDb } from "./client.server";
+import { abortableDb, getGuestAiDb, type GuestAiDb } from "./client.server";
+import type { PortfolioListing, PortfolioQuery } from "@/lib/guest-ai/tools/contracts";
 import {
   CALENDAR_GUEST_TEXT_COLUMNS,
   LISTING_STAY_RULE_COLUMNS,
+  PORTFOLIO_DETAIL_COLUMNS,
   PORTFOLIO_PROPERTY_COLUMNS,
   RESERVATION_COLUMNS,
   cols,
@@ -223,6 +225,76 @@ async function fetchPortfolioAlternatives(
       .sort((x, y) => priceGap(x) - priceGap(y) || Number(!x.exact) - Number(!y.exact) || shift(x) - shift(y) || sizeGap(x) - sizeGap(y));
     const strip = ({ channelId: _c, listingId: _l, guests: _g, rooms: _r, ...alt }: Found): PortfolioAlternative => alt;
     return [...sameOwner.slice(0, PORTFOLIO_MAX_ALTERNATIVES), ...others.slice(0, PORTFOLIO_MAX_ALTERNATIVES)].map(strip);
+  } catch {
+    return null;
+  }
+}
+
+/** Comodidades principais devolvidas por imóvel na ferramenta de portfólio. */
+export const PORTFOLIO_TOOL_MAX_AMENITIES = 8;
+
+/** Nomes das comodidades DISPONÍVEIS do anúncio (formato `{ name, available }` do cadastro). Pura. */
+export function availableAmenities(raw: unknown, max = PORTFOLIO_TOOL_MAX_AMENITIES): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const a of raw) {
+    const r = a as Record<string, unknown> | null;
+    const name = r && typeof r["name"] === "string" ? r["name"].replace(/\s+/g, " ").trim().slice(0, 60) : "";
+    if (!name || r?.["available"] === false || out.includes(name)) continue;
+    out.push(name);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/**
+ * PORTA DA FERRAMENTA `query_portfolio` (Frente 2, 01/12/2026). Mesmas regras do portfólio do calendário
+ * (`fetchPortfolioAlternatives`: mesma conta e cidade do turno validado, noites livres, mínimo do anúncio,
+ * capacidade para o grupo, link oficial, período exato ou aproximado), mais o detalhe público do anúncio
+ * (banheiros e comodidades). Conta e imóvel vêm SEMPRE do turno; o modelo só escolhe datas e tamanho do grupo.
+ * Falha de leitura ⇒ `null` (a IA não nega alternativa por isso).
+ */
+export async function fetchPortfolioListings(
+  turn: ValidatedTurn,
+  q: PortfolioQuery,
+  opts: { today: string },
+  deps?: { db?: GuestAiDb; prices?: NightlyPriceFetcher | null; signal?: AbortSignal },
+): Promise<PortfolioListing[] | null> {
+  assertIssued("turn", turn, "data_requires_validated_turn");
+  try {
+    const base = deps?.db ?? (await getGuestAiDb());
+    const db = deps?.signal ? abortableDb(base, deps.signal) : base;
+    const prices: NightlyPriceFetcher | null = deps?.prices !== undefined ? deps.prices : deps?.db ? null : defaultPrices;
+    const nights = Math.round((Date.parse(q.checkout) - Date.parse(q.checkin)) / 86_400_000);
+    const alts = await fetchPortfolioAlternatives(db, turn, { checkin: q.checkin, checkout: q.checkout, nights }, opts.today, { partySize: q.guests, prices });
+    if (alts === null) return null;
+    if (alts.length === 0) return [];
+    const det = await db
+      .from("properties")
+      .select(cols(PORTFOLIO_DETAIL_COLUMNS))
+      .eq("owner_id", turn.tenantId)
+      .in("id", alts.map((a) => a.propertyId).filter((id): id is string => !!id))
+      .limit(50);
+    const rows = det.error || !Array.isArray(det.data) ? [] : (det.data as Array<{ id: string; owner_id?: string | null; airbnb_bathroom_count?: number | null; airbnb_amenities?: unknown }>);
+    const byId = new Map(rows.filter((r) => r.owner_id === turn.tenantId).map((r) => [r.id, r]));
+    return alts.map((a) => {
+      const d = a.propertyId ? byId.get(a.propertyId) : undefined;
+      return {
+        name: a.name,
+        url: a.url,
+        checkin: a.checkin,
+        checkout: a.checkout,
+        nights: a.nights,
+        exactPeriod: a.exact !== false,
+        minNights: a.minNights,
+        maxGuests: a.maxGuests ?? null,
+        bedrooms: a.bedrooms ?? null,
+        bathrooms: typeof d?.airbnb_bathroom_count === "number" ? d.airbnb_bathroom_count : null,
+        amenities: availableAmenities(d?.airbnb_amenities),
+        sameOwner: a.tier === "mesmo_proprietario",
+        avgNightly: typeof a.avgNightly === "number" ? a.avgNightly : null,
+      };
+    });
   } catch {
     return null;
   }

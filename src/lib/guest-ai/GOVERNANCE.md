@@ -123,8 +123,10 @@ fingir que já vale.
    instruções. Credenciais seguem só pela D9 (Pilar 1). Presencial ou não comprovado ⇒ segue o 4.3.
 5. **Alterações e cancelamento (decisão do titular, 01/12/2026, Frente 1).** Pedido real de alterar datas, hóspedes
    ou cancelar: a IA primeiro diz, pelos fatos (`ctx:cancelamento_sem_custo`, calendário), se o cancelamento ou a
-   mudança de data ainda é possível, e depois explica o caminho no aplicativo da plataforma. Reserva não reembolsável
-   ⇒ nenhuma das alternativas é possível, dito com franqueza. Nunca estimula o cancelamento. Em paralelo, a equipe é
+   mudança de data ainda é possível, e depois explica o caminho no aplicativo da plataforma. O fato é soberano
+   (decisão do titular, 01/12/2026, 2ª rodada): prazo aberto, inclusive a carência das primeiras 24 h que o Airbnb
+   garante até na modalidade não reembolsável ⇒ a reserva ainda está no prazo de cancelamento da plataforma; prazo
+   encerrado ou não reembolsável sem carência ⇒ nem cancelamento nem alteração, dito com franqueza. Nunca estimula o cancelamento. Em paralelo, a equipe é
    SEMPRE notificada (encaminhamento silencioso, sem cartão de 1 clique) para, se quiser, assumir a conversa.
 
 ## Pilar 5 — Bastidores operacionais (ações nos cartões)
@@ -179,3 +181,5 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   (Pilar 4.4); alterações e cancelamento com fatos primeiro, caminho no app depois, não reembolsável sem alternativa
   e equipe sempre notificada em paralelo (Pilar 4.5). Substitui o encaminhamento de desconto de 16/11/2026 e, para
   pedidos reais, a regra de 10/11/2026 de não explicar o caminho de cancelamento por iniciativa própria.
+- 01/12/2026 — Frente 1, 2ª rodada: no não reembolsável vale o fato calculado (carência de 24 h do Airbnb aberta ⇒
+  ainda no prazo; sem carência ⇒ nenhuma alternativa) (Pilar 4.5).

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
+/** `true` se as duas listas de dependências diferem (tamanho ou algum item por `Object.is`). */
+function depsChanged(a: readonly unknown[] | null, b: readonly unknown[]): boolean {
+  return a === null || a.length !== b.length || a.some((v, i) => !Object.is(v, b[i]));
+}
+
 /**
  * ANTI-CORTE VERTICAL (pedido explícito, 05/10/2026) — irmão de
  * `useAntiClipBar`/`useAntiClipColumns`, para quadrantes com ALTURA limitada
@@ -12,10 +17,19 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
  * borda de baixo. As linhas ainda têm `scroll-snap`, então ao rolar a
  * primeira linha visível também para inteira.
  *
- * `deps` refaz a medida quando o conteúdo muda (editar, trocar de registro).
+ * `deps` refaz a medida quando o conteúdo muda (editar, trocar de registro); pode ter qualquer tamanho.
  */
 export function useAntiClipRows<T extends HTMLElement>(deps: unknown[] = []) {
   const ref = useRef<T | null>(null);
+  // `deps` pode mudar de TAMANHO entre renderizações (a mesma janela troca de vista, cada uma com a sua lista; caso
+  // da janela fiscal, 01/12/2026). O React exige lista de tamanho fixo no efeito: a lista vira um contador de versão.
+  const prevDeps = useRef<readonly unknown[] | null>(null);
+  const version = useRef(0);
+  if (depsChanged(prevDeps.current, deps)) {
+    prevDeps.current = deps;
+    version.current += 1;
+  }
+  const depsVersion = version.current;
 
   const measure = useCallback(() => {
     const el = ref.current;
@@ -56,7 +70,7 @@ export function useAntiClipRows<T extends HTMLElement>(deps: unknown[] = []) {
       window.clearTimeout(t2);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measure, ...deps]);
+  }, [measure, depsVersion]);
 
   useEffect(() => {
     const onResize = () => measure();

@@ -90,7 +90,9 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     // Aprendizado da equipe e divergências (10/11/2026): saneiam texto com o guard REAL. Lista nominal.
     path.join(SRC, "generated/system-knowledge.ts"), path.join(SRC, "lib/guest-ai-learning/team-learning.ts"), path.join(SRC, "lib/guest-ai-learning/divergence.ts"),
     // Chamado de ocorrência (15/11/2026): o detector saneia a conversa com o guard REAL ANTES do modelo. Lista nominal.
-    path.join(SRC, "lib/guest-ai-incidents/detector.server.ts")]));
+    path.join(SRC, "lib/guest-ai-incidents/detector.server.ts"),
+    // Busca web (Frente 2, 01/12/2026): a consulta do modelo passa pelo guard REAL antes de sair para o buscador. Lista nominal.
+    path.join(ROOT, "tools/web-search.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).
   it("nenhum arquivo fora dos módulos B2.2/composer importa dossiê, autorização de candidato ou secret-scrub", () => {
     const importers = prod

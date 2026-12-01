@@ -31,7 +31,17 @@ export function LockedField({ label, value, className, style, optional }: { labe
   return (
     <Field label={label} optional={optional} className={className} style={style}>
       <span className={BOX}>
-        <span aria-readonly="true" className="min-w-0 truncate pl-3 text-[13px] text-muted-foreground/80">{value}</span>
+        {/* Continua sendo um campo somente leitura (selecionável, lido por leitor de tela e pelos testes), mas na
+            largura do próprio valor (`field-sizing: content`; `size` é o recuo em navegador antigo), para o cadeado
+            ficar colado ao dado (regra de 01/12/2026). */}
+        <input
+          readOnly
+          tabIndex={-1}
+          value={value}
+          size={Math.max(1, value.length)}
+          aria-readonly="true"
+          className="min-w-0 max-w-full truncate bg-transparent pl-3 text-[13px] text-muted-foreground/80 outline-none [field-sizing:content]"
+        />
         <span className={cn(ADORN, "w-auto pl-2")} aria-hidden><Lock /></span>
       </span>
     </Field>

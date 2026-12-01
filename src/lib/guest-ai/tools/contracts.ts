@@ -6,6 +6,8 @@
  *
  * Invariantes (iguais para qualquer ferramenta nova):
  *  - Só CONSULTA: nenhuma ferramenta escreve no banco, envia mensagem, altera reserva, card ou chamado.
+ *  - Nenhuma ferramenta lê o banco: dado interno (portfólio) chega só por PORTA injetada no contexto, montada fora
+ *    de `tools/` com o turno validado (`data/`), e só traz o que é público no anúncio.
  *  - Nunca lê nem devolve credenciais: o contexto da ferramenta (`GuestToolContext`) só tem a origem
  *    geográfica do imóvel e a cidade; a política D9 não passa por aqui.
  *  - Argumentos vêm do modelo ⇒ são DADO NÃO CONFIÁVEL: `parse` valida tudo e recusa o resto.
@@ -24,7 +26,44 @@ export interface GuestToolContext {
   country: string | null;
   /** Canal do turno (o Airbnb não recebe links). */
   surface: "airbnb" | "whatsapp" | "guide_chat";
+  /** Data de hoje no fuso do imóvel (AAAA-MM-DD). `null`/ausente ⇒ portfólio indisponível. */
+  today?: string | null;
+  /**
+   * Termos privados do turno que NUNCA saem numa busca externa (nome do hóspede, por exemplo). Comparação sem
+   * acento e sem caixa; a consulta que contém algum é recusada (`argumentos_invalidos`).
+   */
+  privateTerms?: readonly string[];
+  /** Porta do portfólio (imóveis da mesma conta). Ausente ⇒ `query_portfolio` não é oferecida. */
+  portfolio?: PortfolioPort | null;
 }
+
+/** Pedido do modelo ao portfólio (já validado pela ferramenta). */
+export interface PortfolioQuery {
+  checkin: string;
+  checkout: string;
+  guests: number | null;
+  minBedrooms: number | null;
+}
+
+/** Imóvel do portfólio livre no período: só dado público do anúncio (nada de hóspede, valor de repasse ou acesso). */
+export interface PortfolioListing {
+  name: string;
+  url: string;
+  checkin: string;
+  checkout: string;
+  nights: number;
+  exactPeriod: boolean;
+  minNights: number | null;
+  maxGuests: number | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  amenities: readonly string[];
+  sameOwner: boolean;
+  avgNightly: number | null;
+}
+
+/** `null` = leitura falhou (a IA não nega alternativa por causa disso). */
+export type PortfolioPort = (q: PortfolioQuery, signal: AbortSignal) => Promise<PortfolioListing[] | null>;
 
 /** Transporte HTTP injetável (produção: gateway do Google Maps; testes: falso, sem rede). */
 export type MapsHttp = (
@@ -38,7 +77,7 @@ export type MapsHttp = (
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 /** Provedores externos além do Google Maps (Etapa 3, 08/11/2026). */
-export type ExternalProvider = "open_meteo" | "aviationstack";
+export type ExternalProvider = "open_meteo" | "aviationstack" | "firecrawl";
 
 /**
  * Transporte HTTP injetável dos provedores externos (produção: `external-http.server.ts`, com cache curto,
@@ -47,13 +86,16 @@ export type ExternalProvider = "open_meteo" | "aviationstack";
 export type ExternalHttp = (
   provider: ExternalProvider,
   path: string,
-  init: { signal: AbortSignal },
+  /** `body` presente ⇒ POST com JSON (busca web); ausente ⇒ GET. */
+  init: { signal: AbortSignal; body?: string },
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 /** Ferramentas cujo provedor está configurado no ambiente (sem segredo ⇒ não é oferecida). */
 export interface ToolAvailability {
   weather: boolean;
   flights: boolean;
+  /** Busca web (Firecrawl pelo conector do Lovable): só com os dois segredos configurados. */
+  webSearch?: boolean;
 }
 
 export interface ToolExecDeps {
