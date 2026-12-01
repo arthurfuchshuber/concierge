@@ -8,7 +8,9 @@ import {
   fetchAirbnbGuestIdViaProxy,
   GUEST_ID_ABSENT_RETRY_MS,
   GUEST_ID_ERROR_RETRY_MS,
+  GUEST_LOOKUP_VERSION,
   guestIdFromProxyResponse,
+  guestPhoneDigits,
   keepKnownGuestId,
   repairMissingGuestIds,
 } from "@/lib/channex-guest-identity.server";
@@ -36,19 +38,44 @@ describe("leitura da resposta do proxy", () => {
     [{ data: { data: { reservation: { guest_id: "313538293" } } } }, "airbnb:313538293"],
     [{ reservation: { guest_id: 42 } }, "airbnb:42"],
   ])("guest_id oficial ⇒ found (%#)", (body, id) => {
-    expect(guestIdFromProxyResponse(body)).toEqual({ kind: "found", otaGuestId: id });
+    expect(guestIdFromProxyResponse(body)).toMatchObject({ kind: "found", otaGuestId: id, phone: null });
   });
   it("reserva sem guest_id ⇒ absent; erro ou formato desconhecido ⇒ error", () => {
     expect(
       guestIdFromProxyResponse({ data: { reservation: { confirmation_code: "HMX" } } }),
-    ).toEqual({ kind: "absent" });
-    expect(guestIdFromProxyResponse({ data: { reservation: { guest_id: -1 } } })).toEqual({
+    ).toEqual({ kind: "absent", phone: null, fields: ["confirmation_code"] });
+    expect(guestIdFromProxyResponse({ data: { reservation: { guest_id: -1 } } })).toMatchObject({
       kind: "absent",
     });
     expect(guestIdFromProxyResponse({ errors: [{ title: "x" }] })).toEqual({ kind: "error" });
     expect(guestIdFromProxyResponse({ data: { error: "nope" } })).toEqual({ kind: "error" });
     expect(guestIdFromProxyResponse({ data: {} })).toEqual({ kind: "error" });
     expect(guestIdFromProxyResponse(null)).toEqual({ kind: "error" });
+  });
+});
+
+describe("telefone do hóspede e nomes dos campos (01/12/2026)", () => {
+  const res = (reservation: Record<string, unknown>) =>
+    guestIdFromProxyResponse({ data: { reservation: { guest_id: 5, ...reservation } } });
+  it("telefone só de campo do próprio hóspede, em dígitos", () => {
+    expect(res({ guest_phone: "+55 (45) 99876-5432" })).toMatchObject({ phone: "5545998765432" });
+    expect(res({ guest_phone_number: "0055 45 99876 5432" })).toMatchObject({ phone: "5545998765432" });
+    expect(res({ guest: { phone: "+1 415 555 0100" } })).toMatchObject({ phone: "14155550100" });
+    expect(res({ guest_details: { phone_number: 5545998765432 } })).toMatchObject({ phone: "5545998765432" });
+  });
+  it("phone solto da reserva (pode ser de outra pessoa), mascarado ou curto ⇒ sem telefone", () => {
+    expect(res({ phone: "+55 45 99876-5432" })).toMatchObject({ phone: null });
+    expect(res({ host: { phone: "+55 45 99876-5432" } })).toMatchObject({ phone: null });
+    expect(res({ guest_phone: "+55 45 9****-5432" })).toMatchObject({ phone: null });
+    expect(res({ guest_phone: "1234" })).toMatchObject({ phone: null });
+    expect(guestPhoneDigits("xxx-xxx")).toBeNull();
+  });
+  it("nomes dos campos (1º nível e um nível dentro de objetos), nunca valores", () => {
+    const out = res({ guest_phone: "+55 45 99876-5432", guest: { first_name: "Ana", phone: "x" }, list: [1] });
+    expect(out).toMatchObject({
+      fields: ["guest", "guest.first_name", "guest.phone", "guest_id", "guest_phone", "list"],
+    });
+    expect(JSON.stringify((out as { fields: string[] }).fields)).not.toContain("Ana");
   });
 });
 
@@ -61,9 +88,10 @@ describe("chamada ao proxy", () => {
         data: { reservation: { guest_id: 313538293, guest: { phone: "+55..." } } },
       });
     }) as unknown as typeof fetch;
-    expect(await fetchAirbnbGuestIdViaProxy(CHANNEL, "hmabc12345", fetchImpl)).toEqual({
+    expect(await fetchAirbnbGuestIdViaProxy(CHANNEL, "hmabc12345", fetchImpl)).toMatchObject({
       kind: "found",
       otaGuestId: "airbnb:313538293",
+      phone: null, // "+55..." não é telefone válido
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(
@@ -141,10 +169,21 @@ describe("revisão mascarada não apaga o identificador conhecido", () => {
     expect(keepKnownGuestId({ code: "HM1", ota_guest_id: "airbnb:2" }, prev)).toEqual({
       code: "HM1",
       ota_guest_id: "airbnb:2",
+      ota_guest_lookup: prev.ota_guest_lookup,
     });
     expect(keepKnownGuestId({ code: "HM1", ota_guest_id: null }, null)).toEqual({
       code: "HM1",
       ota_guest_id: null,
+    });
+  });
+  it("revisão sem telefone (mascarada) não apaga o telefone já conhecido; telefone novo prevalece", () => {
+    const prev = { ota_guest_id: "airbnb:1", phones: ["5545998765432"] };
+    expect(keepKnownGuestId({ ota_guest_id: null, phones: [] }, prev)).toMatchObject({
+      ota_guest_id: "airbnb:1",
+      phones: ["5545998765432"],
+    });
+    expect(keepKnownGuestId({ ota_guest_id: null, phones: ["5511999990000"] }, prev)).toMatchObject({
+      phones: ["5511999990000"],
     });
   });
 });
@@ -165,7 +204,21 @@ function fakeDb(rows: Array<Record<string, unknown>>) {
       const q = {
         select: () => q,
         update: (p: Record<string, unknown>) => ((patch = p), q),
-        eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
+        eq: (c: string, v: unknown) =>
+          (filters.push((r) =>
+            c.includes("->>")
+              ? (r[c.split("->>")[0]!] as Record<string, unknown> | null)?.[c.split("->>")[1]!] === v
+              : r[c] === v,
+          ),
+          q),
+        // única expressão usada pelo reparo: sem identificador OU leitura de versão anterior
+        or: () =>
+          (filters.push((r) => {
+            const g = (r["guest_contacts"] ?? {}) as Record<string, unknown>;
+            const l = g["ota_guest_lookup"] as Record<string, unknown> | undefined;
+            return !g["ota_guest_id"] || !l || Number(l["v"] ?? 0) < GUEST_LOOKUP_VERSION;
+          }),
+          q),
         ilike: (c: string) => (filters.push((r) => /airbnb/i.test(String(r[c] ?? ""))), q),
         is: (c: string) => (filters.push(jsonNull(c)), q),
         not: (c: string) => (filters.push((r) => !jsonNull(c)(r)), q),
@@ -217,7 +270,7 @@ describe("garante o identificador de uma reserva", () => {
     const row = reservation();
     const { admin } = fakeDb([row]);
     const { fetchImpl } = proxyReturning({ data: { reservation: { guest_id: 313538293 } } });
-    expect(await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW })).toEqual({
+    expect(await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW })).toMatchObject({
       kind: "found",
       otaGuestId: "airbnb:313538293",
     });
@@ -225,8 +278,57 @@ describe("garante o identificador de uma reserva", () => {
       code: "HMABC12345",
       names: ["Ana"],
       ota_guest_id: "airbnb:313538293",
-      ota_guest_lookup: { at: new Date(NOW).toISOString(), result: "found" },
+      ota_guest_lookup: {
+        at: new Date(NOW).toISOString(),
+        result: "found",
+        v: GUEST_LOOKUP_VERSION,
+        fields: ["guest_id"],
+      },
     });
+  });
+  it("telefone do hóspede na resposta ⇒ gravado em phones na MESMA leitura (sem chamada extra)", async () => {
+    const row = reservation();
+    const { admin } = fakeDb([row]);
+    const { fetchImpl, calls } = proxyReturning({
+      data: { reservation: { guest_id: 8, guest_phone: "+55 45 99876-5432" } },
+    });
+    await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW });
+    expect(calls).toHaveLength(1);
+    expect(row.guest_contacts).toMatchObject({ ota_guest_id: "airbnb:8", phones: ["5545998765432"] });
+  });
+  it("reserva com identificador mas sem telefone (leitura antiga) é lida UMA vez para buscar o telefone", async () => {
+    const row = reservation({
+      guest_contacts: {
+        code: "HMABC12345",
+        ota_guest_id: "airbnb:8",
+        ota_guest_lookup: { at: new Date(NOW - 60_000).toISOString(), result: "found" },
+      },
+    });
+    const { admin } = fakeDb([row]);
+    const { fetchImpl, calls } = proxyReturning({
+      data: { reservation: { guest_id: 8, guest: { phone: "+55 45 99876-5432" } } },
+    });
+    expect(await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW })).toMatchObject({
+      kind: "found",
+      otaGuestId: "airbnb:8",
+    });
+    expect(row.guest_contacts).toMatchObject({
+      ota_guest_id: "airbnb:8",
+      phones: ["5545998765432"],
+      ota_guest_lookup: { v: GUEST_LOOKUP_VERSION, result: "found" },
+    });
+    await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW + 1000 });
+    expect(calls).toHaveLength(1);
+  });
+  it("sem telefone na resposta: lida uma vez na versão atual e não repete; identificador nunca é trocado", async () => {
+    const row = reservation({ guest_contacts: { code: "HMABC12345", ota_guest_id: "airbnb:8" } });
+    const { admin } = fakeDb([row]);
+    const { fetchImpl, calls } = proxyReturning({ data: { reservation: { guest_id: 999 } } });
+    expect((await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW })).kind).toBe("found");
+    await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW + 1000 });
+    expect(calls).toHaveLength(1);
+    expect(row.guest_contacts).toMatchObject({ ota_guest_id: "airbnb:8" });
+    expect((row.guest_contacts as Record<string, unknown>)["phones"]).toBeUndefined();
   });
   it("carga do histórico (`{ attributes }`) também tem canal e OTA", async () => {
     const row = reservation({
@@ -243,9 +345,11 @@ describe("garante o identificador de uma reserva", () => {
       "found",
     );
   });
-  it("já tem identificador, não é do Airbnb ou não é da Channex ⇒ não chama o proxy", async () => {
+  it("já tem identificador e telefone, não é do Airbnb ou não é da Channex ⇒ não chama o proxy", async () => {
     for (const row of [
-      reservation({ guest_contacts: { code: "HMABC12345", ota_guest_id: "airbnb:9" } }),
+      reservation({
+        guest_contacts: { code: "HMABC12345", ota_guest_id: "airbnb:9", phones: ["5545998765432"] },
+      }),
       reservation({
         ota_name: "Booking.com",
         raw_payload: { channel_id: CHANNEL, ota_name: "Booking.com" },
@@ -267,7 +371,11 @@ describe("garante o identificador de uma reserva", () => {
         guest_contacts: {
           code: "HMABC12345",
           ota_guest_id: null,
-          ota_guest_lookup: { at: new Date(NOW - wait + 1000).toISOString(), result },
+          ota_guest_lookup: {
+            at: new Date(NOW - wait + 1000).toISOString(),
+            result,
+            v: GUEST_LOOKUP_VERSION,
+          },
         },
       });
       const { admin } = fakeDb([row]);
@@ -307,9 +415,13 @@ describe("reparo contínuo", () => {
     rows[0]!.guest_contacts = {
       code: "HMABC12340",
       ota_guest_id: null,
-      ota_guest_lookup: { at: new Date(NOW).toISOString(), result: "absent" },
+      ota_guest_lookup: { at: new Date(NOW).toISOString(), result: "absent", v: GUEST_LOOKUP_VERSION },
     };
-    rows[1]!.guest_contacts = { code: "HMABC12341", ota_guest_id: "airbnb:1" };
+    rows[1]!.guest_contacts = {
+      code: "HMABC12341",
+      ota_guest_id: "airbnb:1",
+      ota_guest_lookup: { at: new Date(NOW).toISOString(), result: "found", v: GUEST_LOOKUP_VERSION },
+    };
     const { admin } = fakeDb(rows);
     const { fetchImpl, calls } = proxyReturning({ data: { reservation: { guest_id: 99 } } });
     const out = await repairMissingGuestIds(admin, { limit: 10, fetchImpl, nowMs: NOW });
@@ -320,7 +432,15 @@ describe("reparo contínuo", () => {
   });
   it("nada a reparar ⇒ nenhuma chamada à Channex", async () => {
     const { admin } = fakeDb([
-      reservation({ guest_contacts: { code: "HMABC12345", ota_guest_id: "airbnb:1" } }),
+      reservation({ guest_contacts: { code: "HMABC12345", ota_guest_id: "airbnb:1", phones: ["5545998765432"] } }),
+      reservation({
+        id: "r2",
+        guest_contacts: {
+          code: "HMABC12346",
+          ota_guest_id: "airbnb:2",
+          ota_guest_lookup: { at: new Date(NOW).toISOString(), result: "found", v: GUEST_LOOKUP_VERSION },
+        },
+      }),
     ]);
     const { fetchImpl, calls } = proxyReturning({});
     expect(await repairMissingGuestIds(admin, { fetchImpl, nowMs: NOW })).toEqual({

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T12:22:25.275Z";
+export const GENERATED_AT = "2026-12-01T13:14:28.879Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1701,10 +1701,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:CX",
     "kind": "rule",
     "title": "Regra — CX",
-    "content": "Conta do hóspede no Airbnb pelo PROXY da Channex (01/12/2026).\n\nDesde 16/11/2026 a Channex entrega a reserva com `raw_message` mascarado (\"***\") e sem telefone: a Porta 1 da\nmemória do hóspede (`otaGuestAccountId`, que lia `reservation.guest_id` no payload bruto) passou a devolver nada,\ne o hóspede recorrente deixou de ser reconhecido. O proxy da Channex\n(`POST /channels/:channel_id/action/api_proxy`, o mesmo do envio de mensagens) responde à leitura\n`reservations/<código HM…>` com o objeto `reservation` do Airbnb, que traz o `guest_id` oficial.\n\nRegras:\n · só reserva da Channex vinda do Airbnb, com código oficial (`HM…`) e canal conhecido;\n · só o `guest_id` é lido da resposta (nada mais do Airbnb sai daqui; nada é registrado em log além de códigos);\n · o identificador gravado NUNCA é sobrescrito nem apagado por uma revisão posterior mascarada;\n · resultado da busca: `found` (gravado), `absent` (o Airbnb respondeu e não há identificador: definitivo) ou\n `error` (rede, proxy, prazo: tentar de novo depois). Quem chama decide o que fazer com cada um.",
+    "content": "Conta do hóspede no Airbnb pelo PROXY da Channex (01/12/2026).\n\nDesde 16/11/2026 a Channex entrega a reserva com `raw_message` mascarado (\"***\") e sem telefone: a Porta 1 da\nmemória do hóspede (`otaGuestAccountId`, que lia `reservation.guest_id` no payload bruto) passou a devolver nada,\ne o hóspede recorrente deixou de ser reconhecido. O proxy da Channex\n(`POST /channels/:channel_id/action/api_proxy`, o mesmo do envio de mensagens) responde à leitura\n`reservations/<código HM…>` com o objeto `reservation` do Airbnb, que traz o `guest_id` oficial.\n\nRegras:\n · só reserva da Channex vinda do Airbnb, com código oficial (`HM…`) e canal conhecido;\n · da resposta saem só o `guest_id`, o TELEFONE do hóspede quando vier num campo do próprio hóspede (lista\n fechada `GUEST_PHONE_KEYS`, nunca um `phone` solto da reserva, nunca valor mascarado) e os NOMES dos campos\n (sem valores, para conferir a estrutura real da resposta); nada é registrado em log além de códigos;\n · o identificador gravado NUNCA é sobrescrito nem apagado por uma revisão posterior mascarada;\n · resultado da busca: `found` (gravado), `absent` (o Airbnb respondeu e não há identificador: definitivo) ou\n `error` (rede, proxy, prazo: tentar de novo depois). Quem chama decide o que fazer com cada um.",
     "source_path": "src/lib/channex-guest-identity.server.ts",
     "audience": [],
-    "content_hash": "5fd5ba4cbb32bcf5ecc0653a8d61360b"
+    "content_hash": "2812edfb32b1861167f1e24faa9fee25"
   },
   {
     "doc_key": "rule:DateEditor",
@@ -2097,10 +2097,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ensureReservationGuestId",
     "kind": "rule",
     "title": "Regra — ensureReservationGuestId",
-    "content": "Garante o identificador do hóspede de UMA reserva: se já existe, devolve; senão busca pelo proxy e grava em\n`guest_contacts.ota_guest_id` (sem tocar nos outros campos e só se ainda estiver vazio). O desfecho da busca fica\nem `guest_contacts.ota_guest_lookup` para não repetir chamadas à Channex: `absent` espera 7 dias, `error` 1 hora.",
+    "content": "Garante identificador e telefone do hóspede de UMA reserva: busca pelo proxy quando falta algo e grava em\n`guest_contacts` (sem tocar nos outros campos). Identificador só é gravado se ainda estiver vazio (ou igual);\ntelefone só se a reserva não tiver nenhum. O desfecho fica em `guest_contacts.ota_guest_lookup`\n({ at, result, v, fields }) para não repetir chamadas à Channex.",
     "source_path": "src/lib/channex-guest-identity.server.ts",
     "audience": [],
-    "content_hash": "68c7c4d3fa2503340ad566e9e69ce4aa"
+    "content_hash": "d7b8b6933791892df4ad3af638c78fde"
   },
   {
     "doc_key": "rule:ensureTenantWebhook",
@@ -2733,6 +2733,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8f12ffce030bd58cd56c85ba01d16fdd"
   },
   {
+    "doc_key": "rule:GUEST_PHONE_KEYS",
+    "kind": "rule",
+    "title": "Regra — GUEST_PHONE_KEYS",
+    "content": "Onde o telefone do HÓSPEDE pode vir na reserva do Airbnb. Lista fechada e só de campos do próprio hóspede: um\n`phone` solto na reserva poderia ser de outra pessoa (anfitrião, anúncio) e nunca é lido. Os nomes dos campos\nda resposta real ficam gravados em `ota_guest_lookup.fields` para conferir esta lista.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "6282625112c4fd5a1a1b551492255018"
+  },
+  {
     "doc_key": "rule:GUEST_PROFILE_ANCHOR_COLUMNS",
     "kind": "rule",
     "title": "Regra — GUEST_PROFILE_ANCHOR_COLUMNS",
@@ -3255,6 +3264,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6c15e8f35fb6d3b3b9159134b7e579b5"
   },
   {
+    "doc_key": "rule:keepKnownGuestId",
+    "kind": "rule",
+    "title": "Regra — keepKnownGuestId",
+    "content": "Mantém o que já se sabe do hóspede quando a revisão nova chega mascarada: o identificador, os telefones (o\nwebhook manda `phones: []` desde 16/11, e o telefone vindo do proxy não pode ser apagado por isso) e o\nregistro da última leitura pelo proxy.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "b5915c5b70cc218bcd7e0d6b4c8fa6e9"
+  },
+  {
     "doc_key": "rule:Key",
     "kind": "rule",
     "title": "Regra — Key",
@@ -3712,6 +3730,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
     "audience": [],
     "content_hash": "b5f0e56ab482bfe5c95c60b5a6da048c"
+  },
+  {
+    "doc_key": "rule:needsGuestLookup",
+    "kind": "rule",
+    "title": "Regra — needsGuestLookup",
+    "content": "Precisa ler a reserva pelo proxy? Não, se já tem identificador E telefone. Não, se a leitura na versão atual\njá foi feita e achou o identificador (o proxy não tem mais nada a dar), ou se ainda está no intervalo de espera\n(`absent` 7 dias, `error` 1 hora). Leitura de versão anterior (sem telefone nem campos) é refeita uma vez.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "ef3f2eb43b391d5286a45f3541224629"
   },
   {
     "doc_key": "rule:NEW_INFO_AUD",
@@ -4986,10 +5013,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:repairMissingGuestIds",
     "kind": "rule",
     "title": "Regra — repairMissingGuestIds",
-    "content": "Reparo contínuo: completa o identificador das reservas do Airbnb que ainda não o têm (as mais recentes primeiro),\naté `limit` por chamada. Roda a cada execução do relógio da memória; quando não há o que reparar, não chama a\nChannex. Devolve quantas foram completadas e quantas falharam por instabilidade.",
+    "content": "Reparo contínuo: completa identificador e telefone das reservas do Airbnb que ainda não os têm (as mais\nrecentes primeiro), até `limit` por chamada. Roda a cada execução do relógio da memória; quando não há o que\nreparar, não chama a Channex. `found` conta as leituras que acharam o hóspede.",
     "source_path": "src/lib/channex-guest-identity.server.ts",
     "audience": [],
-    "content_hash": "2d2415234b03a3fb95a932d9efbd37bb"
+    "content_hash": "7a5af191558b4442bb94cd5d204eef19"
   },
   {
     "doc_key": "rule:replaceList",

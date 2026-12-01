@@ -694,9 +694,26 @@ export async function generateGuestAiTurn(
     const ports = (deps.ports ?? productionPorts)(turn, abortableDb(db, controller.signal), meta);
     const s = store;
     const c = claimed;
+    // RAJADA ANTES DA REDE (01/12/2026): além do estado do turno, confere se o hóspede já mandou mensagem mais
+    // nova. Assim a geração desta é dispensada ANTES de gastar a chamada (sem custo: nada sai para o provedor),
+    // em vez de esperar o turno da mensagem nova ser reivindicado e jogar fora uma resposta já paga. Não cancela
+    // chamada em andamento: cancelada no meio, o livro registra o pior caso reservado (resultado incerto), que é
+    // maior que o custo real de terminar. Leitura incerta ⇒ segue (nunca perder a resposta por erro de leitura).
+    let newerBeforeNetwork = false;
     const beforeNetwork = async () => {
       const st = await s.state(c.suggestionId);
-      return !!st && st.state === "generating" && st.attempt === c.attempt;
+      if (!st || st.state !== "generating" || st.attempt !== c.attempt) return false;
+      const newer = deps.checkNewerGuestMessage
+        ? await deps.checkNewerGuestMessage(turn, db).catch(() => "unknown" as const)
+        : await hasNewerGuestMessage(turn, {
+            db: abortableDb(db, controller.signal),
+            signal: controller.signal,
+          }).catch(() => "unknown" as const);
+      if (newer === "newer") {
+        newerBeforeNetwork = true;
+        return false;
+      }
+      return true;
     };
     // visão: só consulta fotos se o histórico do turno tiver imagem do hóspede; ids citáveis vêm do histórico
     let history: HistoryResult | null = null;
@@ -1064,6 +1081,10 @@ export async function generateGuestAiTurn(
         if (timer) clearTimeout(timer);
       }
     }
+    // dispensada antes da rede porque o hóspede já mandou outra mensagem: a geração da mais nova responde o
+    // conjunto (o slot fica em silêncio, sem contingência); o registro desta já foi gravado acima
+    if (newerBeforeNetwork && outcome.kind === "technical_error" && g.status === "blocked" && g.blockCode === "superseded")
+      return { status: "skipped", code: "superseded_by_newer_message", detail: null };
     if (stored.kind === "stored")
       return {
         status: "stored",

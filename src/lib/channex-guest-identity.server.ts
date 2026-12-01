@@ -9,7 +9,9 @@
  *
  * Regras:
  *  · só reserva da Channex vinda do Airbnb, com código oficial (`HM…`) e canal conhecido;
- *  · só o `guest_id` é lido da resposta (nada mais do Airbnb sai daqui; nada é registrado em log além de códigos);
+ *  · da resposta saem só o `guest_id`, o TELEFONE do hóspede quando vier num campo do próprio hóspede (lista
+ *    fechada `GUEST_PHONE_KEYS`, nunca um `phone` solto da reserva, nunca valor mascarado) e os NOMES dos campos
+ *    (sem valores, para conferir a estrutura real da resposta); nada é registrado em log além de códigos;
  *  · o identificador gravado NUNCA é sobrescrito nem apagado por uma revisão posterior mascarada;
  *  · resultado da busca: `found` (gravado), `absent` (o Airbnb respondeu e não há identificador: definitivo) ou
  *    `error` (rede, proxy, prazo: tentar de novo depois). Quem chama decide o que fazer com cada um.
@@ -23,12 +25,70 @@ export const GUEST_ID_ABSENT_RETRY_MS = 7 * 24 * 3_600_000;
 /** Busca que falhou por instabilidade (`error`) é refeita depois deste intervalo. */
 export const GUEST_ID_ERROR_RETRY_MS = 60 * 60_000;
 
+/** Versão da leitura gravada em `ota_guest_lookup.v`: 2 = também telefone e nomes dos campos (01/12/2026). */
+export const GUEST_LOOKUP_VERSION = 2;
+
 export type GuestIdLookup =
-  { kind: "found"; otaGuestId: string } | { kind: "absent" } | { kind: "error" };
+  | { kind: "found"; otaGuestId: string; phone?: string | null; fields?: string[] }
+  | { kind: "absent"; phone?: string | null; fields?: string[] }
+  | { kind: "error" };
+
+/**
+ * Onde o telefone do HÓSPEDE pode vir na reserva do Airbnb. Lista fechada e só de campos do próprio hóspede: um
+ * `phone` solto na reserva poderia ser de outra pessoa (anfitrião, anúncio) e nunca é lido. Os nomes dos campos
+ * da resposta real ficam gravados em `ota_guest_lookup.fields` para conferir esta lista.
+ */
+export const GUEST_PHONE_KEYS = {
+  reservation: ["guest_phone", "guest_phone_number"],
+  guestObjects: ["guest", "guest_details", "guest_info", "primary_guest"],
+  inGuestObject: ["phone", "phone_number"],
+} as const;
+
+const FIELD_SEGMENT = /^[A-Za-z0-9_]{1,40}$/;
+const MAX_FIELDS = 120;
+
+/** Telefone em dígitos (8 a 15, sem `00` inicial); mascarado ou malformado ⇒ null. Mesmo formato do webhook. */
+export function guestPhoneDigits(raw: unknown): string | null {
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
+  const s = String(raw).trim();
+  if (!s || /[*xX•]/.test(s)) return null;
+  const d = s.replace(/\D/g, "").replace(/^00/, "");
+  return /^[1-9]\d{7,14}$/.test(d) ? d : null;
+}
+
+/** Nomes dos campos da reserva (1º nível e 1 nível dentro de objetos), sem valores. */
+export function reservationFieldNames(reservation: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(reservation)) {
+    if (!FIELD_SEGMENT.test(k)) continue;
+    out.push(k);
+    if (v && typeof v === "object" && !Array.isArray(v))
+      for (const k2 of Object.keys(v as Record<string, unknown>))
+        if (FIELD_SEGMENT.test(k2)) out.push(`${k}.${k2}`);
+  }
+  return [...new Set(out)].sort().slice(0, MAX_FIELDS);
+}
+
+/** Telefone do hóspede só dos campos do próprio hóspede (`GUEST_PHONE_KEYS`). */
+export function guestPhoneFromReservation(reservation: Record<string, unknown>): string | null {
+  for (const k of GUEST_PHONE_KEYS.reservation) {
+    const p = guestPhoneDigits(reservation[k]);
+    if (p) return p;
+  }
+  for (const o of GUEST_PHONE_KEYS.guestObjects) {
+    const g = reservation[o];
+    if (!g || typeof g !== "object" || Array.isArray(g)) continue;
+    for (const k of GUEST_PHONE_KEYS.inGuestObject) {
+      const p = guestPhoneDigits((g as Record<string, unknown>)[k]);
+      if (p) return p;
+    }
+  }
+  return null;
+}
 
 type FetchLike = typeof fetch;
 
-/** Lê `guest_id` da resposta do proxy; aceita a reserva no topo ou dentro de `data`. */
+/** Lê `guest_id`, telefone do hóspede e nomes dos campos da resposta do proxy; reserva no topo ou em `data`. */
 export function guestIdFromProxyResponse(body: unknown): GuestIdLookup {
   const b = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
   if (!b || b["errors"] || b["error"]) return { kind: "error" };
@@ -52,9 +112,11 @@ export function guestIdFromProxyResponse(body: unknown): GuestIdLookup {
       : typeof id === "string"
         ? id.trim()
         : "";
+  const phone = guestPhoneFromReservation(reservation);
+  const fields = reservationFieldNames(reservation);
   return /^[A-Za-z0-9_-]{1,64}$/.test(s)
-    ? { kind: "found", otaGuestId: `airbnb:${s.toLowerCase()}` }
-    : { kind: "absent" };
+    ? { kind: "found", otaGuestId: `airbnb:${s.toLowerCase()}`, phone, fields }
+    : { kind: "absent", phone, fields };
 }
 
 /** Uma leitura `reservations/<código>` pelo proxy do canal. Nunca lança. */
@@ -104,20 +166,27 @@ export async function fetchAirbnbGuestIdViaProxy(
   }
 }
 
-/** Mantém o identificador já gravado quando a revisão nova não traz um (payload mascarado). */
-export function keepKnownGuestId<T extends { ota_guest_id?: string | null }>(
+/**
+ * Mantém o que já se sabe do hóspede quando a revisão nova chega mascarada: o identificador, os telefones (o
+ * webhook manda `phones: []` desde 16/11, e o telefone vindo do proxy não pode ser apagado por isso) e o
+ * registro da última leitura pelo proxy.
+ */
+export function keepKnownGuestId<T extends { ota_guest_id?: string | null; phones?: unknown }>(
   incoming: T,
   previous: unknown,
 ): T {
-  if (incoming.ota_guest_id) return incoming;
   const prev =
     previous && typeof previous === "object" ? (previous as Record<string, unknown>) : null;
+  if (!prev) return incoming;
   const known =
-    typeof prev?.["ota_guest_id"] === "string" ? (prev["ota_guest_id"] as string) : null;
-  const lookup = prev?.["ota_guest_lookup"];
+    typeof prev["ota_guest_id"] === "string" && prev["ota_guest_id"] ? (prev["ota_guest_id"] as string) : null;
+  const knownPhones = Array.isArray(prev["phones"]) ? (prev["phones"] as unknown[]) : [];
+  const incomingPhones = Array.isArray(incoming.phones) ? (incoming.phones as unknown[]) : [];
+  const lookup = prev["ota_guest_lookup"];
   return {
     ...incoming,
-    ota_guest_id: known,
+    ota_guest_id: incoming.ota_guest_id || known,
+    ...(incomingPhones.length === 0 && knownPhones.length > 0 ? { phones: knownPhones } : {}),
     ...(lookup && typeof lookup === "object" ? { ota_guest_lookup: lookup } : {}),
   };
 }
@@ -130,21 +199,35 @@ interface ReservationRow {
   raw_payload: Record<string, unknown> | null;
 }
 
-/** Busca já registrada e ainda dentro do intervalo de espera ⇒ não repete. */
-function lookupIsFresh(contacts: Record<string, unknown> | null, nowMs: number): boolean {
-  const l = contacts?.["ota_guest_lookup"];
-  if (!l || typeof l !== "object") return false;
-  const at = Date.parse(String((l as Record<string, unknown>)["at"] ?? ""));
-  const result = (l as Record<string, unknown>)["result"];
-  if (!Number.isFinite(at)) return false;
-  const wait = result === "absent" ? GUEST_ID_ABSENT_RETRY_MS : GUEST_ID_ERROR_RETRY_MS;
-  return nowMs - at < wait;
+function hasPhones(contacts: Record<string, unknown> | null): boolean {
+  return Array.isArray(contacts?.["phones"]) && (contacts!["phones"] as unknown[]).length > 0;
 }
 
 /**
- * Garante o identificador do hóspede de UMA reserva: se já existe, devolve; senão busca pelo proxy e grava em
- * `guest_contacts.ota_guest_id` (sem tocar nos outros campos e só se ainda estiver vazio). O desfecho da busca fica
- * em `guest_contacts.ota_guest_lookup` para não repetir chamadas à Channex: `absent` espera 7 dias, `error` 1 hora.
+ * Precisa ler a reserva pelo proxy? Não, se já tem identificador E telefone. Não, se a leitura na versão atual
+ * já foi feita e achou o identificador (o proxy não tem mais nada a dar), ou se ainda está no intervalo de espera
+ * (`absent` 7 dias, `error` 1 hora). Leitura de versão anterior (sem telefone nem campos) é refeita uma vez.
+ */
+export function needsGuestLookup(contacts: Record<string, unknown> | null, nowMs: number): boolean {
+  const known = typeof contacts?.["ota_guest_id"] === "string" && !!contacts["ota_guest_id"];
+  if (known && hasPhones(contacts)) return false;
+  const l = contacts?.["ota_guest_lookup"];
+  if (!l || typeof l !== "object") return true;
+  const rec = l as Record<string, unknown>;
+  if (Number(rec["v"] ?? 1) < GUEST_LOOKUP_VERSION) return true;
+  const result = rec["result"];
+  if (result === "found") return false;
+  const at = Date.parse(String(rec["at"] ?? ""));
+  if (!Number.isFinite(at)) return true;
+  const wait = result === "absent" ? GUEST_ID_ABSENT_RETRY_MS : GUEST_ID_ERROR_RETRY_MS;
+  return nowMs - at >= wait;
+}
+
+/**
+ * Garante identificador e telefone do hóspede de UMA reserva: busca pelo proxy quando falta algo e grava em
+ * `guest_contacts` (sem tocar nos outros campos). Identificador só é gravado se ainda estiver vazio (ou igual);
+ * telefone só se a reserva não tiver nenhum. O desfecho fica em `guest_contacts.ota_guest_lookup`
+ * ({ at, result, v, fields }) para não repetir chamadas à Channex.
  */
 export async function ensureReservationGuestId(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -162,8 +245,8 @@ export async function ensureReservationGuestId(
   const r = data as ReservationRow | null;
   if (!r || r.source !== "channex") return { kind: "absent" };
   const contacts = r.guest_contacts && typeof r.guest_contacts === "object" ? r.guest_contacts : {};
-  const known = contacts["ota_guest_id"];
-  if (typeof known === "string" && known) return { kind: "found", otaGuestId: known };
+  const knownRaw = contacts["ota_guest_id"];
+  const known = typeof knownRaw === "string" && knownRaw ? knownRaw : null;
   // a revisão gravada pelo webhook é plana; a carga do histórico guarda `{ id, type, attributes }`
   const top = r.raw_payload && typeof r.raw_payload === "object" ? r.raw_payload : {};
   const raw =
@@ -172,33 +255,41 @@ export async function ensureReservationGuestId(
       : top;
   const otaName =
     r.ota_name ?? (typeof raw["ota_name"] === "string" ? (raw["ota_name"] as string) : "");
-  if (!/airbnb/i.test(otaName)) return { kind: "absent" };
   const code = String(contacts["code"] ?? raw["ota_reservation_code"] ?? "");
   const channelId = String(raw["channel_id"] ?? "");
-  if (!code || !channelId) return { kind: "absent" };
-  if (!opts.force && lookupIsFresh(contacts, nowMs)) {
-    const last = (contacts["ota_guest_lookup"] as Record<string, unknown>)["result"];
+  if (!/airbnb/i.test(otaName) || !code || !channelId)
+    return known ? { kind: "found", otaGuestId: known } : { kind: "absent" };
+  if (!opts.force && !needsGuestLookup(contacts, nowMs)) {
+    if (known) return { kind: "found", otaGuestId: known };
+    const last = (contacts["ota_guest_lookup"] as Record<string, unknown> | undefined)?.["result"];
     return last === "absent" ? { kind: "absent" } : { kind: "error" };
   }
   const found = await fetchAirbnbGuestIdViaProxy(channelId, code, opts.fetchImpl);
+  const phone = found.kind !== "error" ? (found.phone ?? null) : null;
   const next: Record<string, unknown> = {
     ...contacts,
-    ota_guest_lookup: { at: new Date(nowMs).toISOString(), result: found.kind },
-    ...(found.kind === "found" ? { ota_guest_id: found.otaGuestId } : {}),
+    ota_guest_lookup: {
+      at: new Date(nowMs).toISOString(),
+      result: found.kind,
+      v: GUEST_LOOKUP_VERSION,
+      ...(found.kind !== "error" && found.fields ? { fields: found.fields } : {}),
+    },
+    ...(found.kind === "found" && !known ? { ota_guest_id: found.otaGuestId } : {}),
+    ...(phone && !hasPhones(contacts) ? { phones: [phone] } : {}),
   };
-  const { error: updateError } = await admin
-    .from("property_reservations")
-    .update({ guest_contacts: next })
-    .eq("id", reservationId)
-    .is("guest_contacts->>ota_guest_id", null);
+  // nunca troca um identificador gravado por outro: só grava se continuar vazio (ou o mesmo)
+  let q = admin.from("property_reservations").update({ guest_contacts: next }).eq("id", reservationId);
+  q = known ? q.eq("guest_contacts->>ota_guest_id", known) : q.is("guest_contacts->>ota_guest_id", null);
+  const { error: updateError } = await q;
   if (updateError) return found.kind === "found" ? { kind: "error" } : found;
+  if (known) return { kind: "found", otaGuestId: known, phone, ...(found.kind !== "error" && found.fields ? { fields: found.fields } : {}) };
   return found;
 }
 
 /**
- * Reparo contínuo: completa o identificador das reservas do Airbnb que ainda não o têm (as mais recentes primeiro),
- * até `limit` por chamada. Roda a cada execução do relógio da memória; quando não há o que reparar, não chama a
- * Channex. Devolve quantas foram completadas e quantas falharam por instabilidade.
+ * Reparo contínuo: completa identificador e telefone das reservas do Airbnb que ainda não os têm (as mais
+ * recentes primeiro), até `limit` por chamada. Roda a cada execução do relógio da memória; quando não há o que
+ * reparar, não chama a Channex. `found` conta as leituras que acharam o hóspede.
  */
 export async function repairMissingGuestIds(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -212,13 +303,13 @@ export async function repairMissingGuestIds(
     .select("id, guest_contacts")
     .eq("source", "channex")
     .ilike("ota_name", "%airbnb%")
-    .is("guest_contacts->>ota_guest_id", null)
     .not("guest_contacts->>code", "is", null)
+    .or(`guest_contacts->>ota_guest_id.is.null,guest_contacts->ota_guest_lookup->>v.is.null,guest_contacts->ota_guest_lookup->>v.lt.${GUEST_LOOKUP_VERSION}`)
     .order("created_at", { ascending: false })
     .limit(200);
   if (error || !Array.isArray(data)) return out;
   const due = (data as Array<{ id: string; guest_contacts: Record<string, unknown> | null }>)
-    .filter((r) => !lookupIsFresh(r.guest_contacts, nowMs))
+    .filter((r) => needsGuestLookup(r.guest_contacts, nowMs))
     .slice(0, opts.limit ?? 10);
   // até 5 leituras ao mesmo tempo: o reparo nunca segura a execução por mais que alguns segundos
   for (let i = 0; i < due.length; i += 5) {
