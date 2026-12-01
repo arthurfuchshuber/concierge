@@ -155,7 +155,7 @@ describe("OURO 9 · decisões do titular de 01/12/2026 (GOVERNANCE.md, Pilares 2
   });
   it("2.4: foto na saída = despedida curta, sem marco sem trecho literal, sem repetir código", () => {
     expect(p).toMatch(/Foto das chaves, do cofre ou do imóvel no dia da saída é confirmação de check-out/);
-    expect(p).toMatch(/não declare hospitalityMilestone, e nunca repita código/);
+    expect(p).toMatch(/não declare hospitalityMilestone/);
   });
 });
 

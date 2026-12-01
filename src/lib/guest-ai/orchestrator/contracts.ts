@@ -111,6 +111,22 @@ export interface ModelDecision {
   // ── Visão de incidentes (decisão v6 = v5 + `visualDiagnosis`, 07/11/2026). Aditivo: v1–v5 seguem válidas.
   /** Diagnóstico da foto do hóspede anexada ao turno (`guest-ai/vision/analyzer.ts`); `null` sem foto. */
   visualDiagnosis?: VisualDiagnosis | null;
+  /**
+   * Manutenção adiável (01/12/2026, roteiro: nível (c) dos incidentes). Chave OPCIONAL da v6 (aditiva; ausente =
+   * `null`): o hóspede relatou um detalhe menor que não impede o uso (lâmpada secundária, torneira pingando, detalhe
+   * estético). O modelo só DECLARA; a política `ops/deferred-maintenance.ts` decide e os bastidores registram uma
+   * pendência de prioridade baixa no checklist do próximo checkout. Nunca aciona prestador nem a equipe.
+   */
+  deferredMaintenance?: DeferredMaintenanceSignal | null;
+}
+
+export interface DeferredMaintenanceSignal {
+  /** O detalhe, curto e sem dado pessoal (ex.: "lâmpada do banheiro queimada"). */
+  item: string;
+  /** Ids das mensagens do hóspede com o relato. */
+  evidence: string[];
+  /** Trecho LITERAL da mensagem do hóspede com o relato. */
+  quote: string;
 }
 
 // ─────────────────────────── G2 — previsão informada pelo hóspede (decisão v5) ───────────────────────────

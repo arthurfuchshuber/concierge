@@ -53,6 +53,10 @@ export interface TextContext {
   inquiry?: boolean;
   /** Há reserva feita (17/11/2026): convidar a concluir/garantir reserva é erro de fase. */
   hasStay?: boolean;
+  /** A conta (IA ou equipe) já sugeriu estender a estadia nesta conversa (01/12/2026, GOVERNANCE.md Pilar 3.3). */
+  extensionAlreadySuggested?: boolean;
+  /** O turno atual do hóspede pede, ele mesmo, para ficar mais (aí falar da extensão é responder, não repetir). */
+  guestAsksExtension?: boolean;
 }
 
 /**
@@ -86,6 +90,34 @@ const BOOKING_INVITE = new RegExp(
 );
 export function invitesToBook(reply: string): boolean {
   return BOOKING_INVITE.test(strip(String(reply ?? "")));
+}
+
+/**
+ * Sugestão de extensão da estadia (01/12/2026, GOVERNANCE.md Pilar 3.3): "incluir a diária/noite", "estender a
+ * estadia", "ficar mais uma noite". Negativa ("não é possível estender a estadia") não é sugestão.
+ */
+const EXTENSION_SUGGESTION = new RegExp(
+  [
+    "\\b(incluir|inclua|incluam|acrescentar|acrescente|adicionar|adicione)\\s+(a\\s+|essa\\s+|esta\\s+|mais\\s+)?(uma\\s+)?(diaria|noite)(?!\\s+(de\\s+vespera|anterior|antes))",
+    "\\b(estender|estenda|prorrogar|prorrogue|esticar|estique)\\s+(a\\s+)?(sua\\s+)?(estadia|hospedagem|reserva|permanencia)",
+    "\\bficar\\s+mais\\s+(uma\\s+noite|um\\s+dia|uma\\s+diaria|alguns\\s+dias|uns\\s+dias)",
+  ].join("|"),
+  "g",
+);
+const NEGATED_BEFORE = /\b(nao|sem|nem)\b[^.!?]{0,30}$/;
+export function suggestsStayExtension(text: string): boolean {
+  const t = strip(String(text ?? ""));
+  for (const m of t.matchAll(EXTENSION_SUGGESTION)) {
+    if (!NEGATED_BEFORE.test(t.slice(0, m.index ?? 0))) return true;
+  }
+  return false;
+}
+
+/** O próprio hóspede pede para ficar mais (noites, dias, estender, prorrogar). */
+const GUEST_EXTENSION_REQUEST =
+  /\b(mais\s+uma\s+noite|mais\s+um\s+dia|mais\s+uma\s+diaria|mais\s+noites|mais\s+dias|(estender|prorrogar|esticar|aumentar)\s+(a\s+)?(nossa\s+|minha\s+)?(estadia|hospedagem|reserva))\b/;
+export function asksToExtendStay(text: string): boolean {
+  return GUEST_EXTENSION_REQUEST.test(strip(String(text ?? "")));
 }
 
 /**
@@ -131,7 +163,7 @@ export interface TextEvidence {
   calendarAvailability?: boolean;
 }
 
-export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_denies_portfolio"] as const;
+export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_denies_portfolio", "text_extension_repeated"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
 
 export interface TextCheck {
@@ -370,6 +402,9 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   // Consulta: nunca mandar o hóspede selecionar/informar as datas que ele já escolheu (caso Lauriete, 15/11/2026).
   if (ctx.inquiry === true && asksForKnownDates(reply)) blocks.add("text_asks_known_dates");
   if (ctx.hasStay === true && invitesToBook(reply)) blocks.add("text_booking_invite_with_stay");
+  // Extensão consultiva no máximo UMA vez por conversa (01/12/2026, GOVERNANCE.md Pilar 3.3), salvo o hóspede pedir.
+  if (ctx.hasStay === true && ctx.extensionAlreadySuggested === true && ctx.guestAsksExtension !== true && suggestsStayExtension(reply))
+    blocks.add("text_extension_repeated");
   // Portfólio (26/11/2026, caso Izabela): negar "outra acomodação" sem ter consultado o portfólio, ou havendo
   // alternativa livre no contexto, é afirmação sem fonte (uma nova tentativa).
   if (deniesOtherAccommodation(reply) && ctx.calendar && (ctx.calendar.alternatives == null || ctx.calendar.alternatives.length > 0))

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T18:32:05.334Z";
+export const GENERATED_AT = "2026-12-01T19:03:50.256Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -598,6 +598,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ops-push.server.ts",
     "audience": [],
     "content_hash": "02f96812ec3dd38df70dec74f9296bbd"
+  },
+  {
+    "doc_key": "rule:arrivesBeforeCheckinDay",
+    "kind": "rule",
+    "title": "Regra — arrivesBeforeCheckinDay",
+    "content": "DIÁRIA DE VÉSPERA (01/12/2026, decisão do titular; GOVERNANCE.md Pilar 4.2). Por convenção, madrugada pertence à\nnoite da data de entrada (02h = madrugada do dia seguinte ao check-in). Mas, quando a mensagem do hóspede foi\nescrita na véspera ou no próprio dia da entrada ANTES daquele horário, a próxima ocorrência do horário cai no\nPRÓPRIO dia da entrada (ou antes), horas antes do check-in oficial: é chegar na noite anterior à reserva, o que\nexige a diária de véspera. Nesse caso a previsão nunca entra no card. Determinístico: data e hora LOCAIS da\nmensagem de evidência (fuso do imóvel) e o horário previsto. Mensagem escrita antes da véspera é ambígua e segue a\nconvenção; sem instante da mensagem ou sem fuso, também (o resto da política continua valendo).",
+    "source_path": "src/lib/guest-ai/ops/policy.ts",
+    "audience": [],
+    "content_hash": "0c211c718c3a0ca67dafd27a17eb26f9"
   },
   {
     "doc_key": "rule:askAssistant",
@@ -2236,6 +2245,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/decide.ts",
     "audience": [],
     "content_hash": "66c1041c6420412fcd44d5bde1e95ad3"
+  },
+  {
+    "doc_key": "rule:EXTENSION_SUGGESTION",
+    "kind": "rule",
+    "title": "Regra — EXTENSION_SUGGESTION",
+    "content": "Sugestão de extensão da estadia (01/12/2026, GOVERNANCE.md Pilar 3.3): \"incluir a diária/noite\", \"estender a\nestadia\", \"ficar mais uma noite\". Negativa (\"não é possível estender a estadia\") não é sugestão.",
+    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
+    "audience": [],
+    "content_hash": "7f68cbabd36f710d9c88bb81dd27e33f"
   },
   {
     "doc_key": "rule:extractRequestedPeriod",
@@ -5388,6 +5406,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a0bed2e4d568ed10bf4f9437284cf8b4"
   },
   {
+    "doc_key": "rule:runDeferredMaintenance",
+    "kind": "rule",
+    "title": "Regra — runDeferredMaintenance",
+    "content": "Registra NA HORA a pendência de um detalhe menor relatado pelo hóspede (lâmpada, torneira pingando), presa ao\ncheckout desta reserva e visível no checklist da limpeza. Segue o modo dos bastidores (`GUEST_AI_OPS_MODE`): só\nescreve em `live`. Nunca lança; a escrita acontece FORA deste módulo (somente leitura), pela porta `write`.",
+    "source_path": "src/lib/guest-ai/ops/executor.server.ts",
+    "audience": [],
+    "content_hash": "6cae014812a08c5b1f5fa76a88e80cfe"
+  },
+  {
     "doc_key": "rule:runGuestMemoryCycle",
     "kind": "rule",
     "title": "Regra — runGuestMemoryCycle",
@@ -7593,6 +7620,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c0a6a38cdeaf557f951eb61b7d7bdb19"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai-maintenance-task.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-ai-maintenance-task.server.ts",
+    "content": "MANUTENÇÃO ADIÁVEL · ESCRITA (01/12/2026, pedido do titular). Só servidor; nunca lança.\n\nFica FORA de `src/lib/guest-ai/` de propósito: aquele módulo é somente leitura. A decisão é da política pura\n`guest-ai/ops/deferred-maintenance.ts`; aqui só se grava, na MESMA tabela das pendências do painel (`tasks`):\ncategoria manutenção, prioridade BAIXA, presa ao checkout desta reserva (`reservation_id` + `due_date` = data da\nsaída) e visível no checklist da limpeza (`show_in_cleaning`). Nada de prestador, push ou texto ao hóspede.\nIdempotente: mesma reserva + mesmo título pendente ⇒ `exists`; no máximo\n`DEFERRED_MAINTENANCE_MAX_PER_RESERVATION` pendências da IA por reserva ⇒ `limit_reached`.",
+    "source_path": "src/lib/guest-ai-maintenance-task.server.ts",
+    "audience": [],
+    "content_hash": "45a6e7160c5f51135073ea09aba89317"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai-ops-apply.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-ops-apply.server.ts",
@@ -8160,6 +8196,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1833f7e4dcc6d19e2e3472ac7876fb47"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/ops/deferred-maintenance.ts:0",
+    "kind": "rule",
+    "title": "Regra em deferred-maintenance.ts",
+    "content": "MANUTENÇÃO ADIÁVEL (01/12/2026, pedido do titular; roteiro: nível (c) dos incidentes). Política PURA.\n\nQuando o hóspede relata um detalhe menor que não impede o uso (lâmpada secundária, torneira pingando, detalhe\nestético), a IA pergunta com tato se incomoda e se ele prefere ajuste durante o dia ou depois do checkout, sem\nmandar ninguém. Para o defeito não cair no esquecimento (o hóspede pode nem responder), os bastidores registram NA\nHORA uma pendência de prioridade BAIXA no imóvel, presa ao checkout desta reserva e visível no checklist da limpeza\n(\"verificar no próximo checkout\"). Nunca aciona prestador, nunca avisa a equipe com urgência, nunca fala com o\nhóspede. O modelo só DECLARA o sinal (`deferredMaintenance`); esta política decide e a escrita é do executor.",
+    "source_path": "src/lib/guest-ai/ops/deferred-maintenance.ts",
+    "audience": [],
+    "content_hash": "03a885ec8011b54b9879f4c56e7baf9a"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/ops/early-checkin.ts:0",
     "kind": "rule",
     "title": "Regra em early-checkin.ts",
@@ -8214,7 +8259,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:12668",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:13491",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -8239,6 +8284,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/orchestrator/contracts.ts",
     "audience": [],
     "content_hash": "ef586923924f97175d2f0abde31150e8"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:6791",
+    "kind": "rule",
+    "title": "Regra em contracts.ts",
+    "content": "Manutenção adiável (01/12/2026, roteiro: nível (c) dos incidentes). Chave OPCIONAL da v6 (aditiva; ausente =\n`null`): o hóspede relatou um detalhe menor que não impede o uso (lâmpada secundária, torneira pingando, detalhe\nestético). O modelo só DECLARA; a política `ops/deferred-maintenance.ts` decide e os bastidores registram uma\npendência de prioridade baixa no checklist do próximo checkout. Nunca aciona prestador nem a equipe.",
+    "source_path": "src/lib/guest-ai/orchestrator/contracts.ts",
+    "audience": [],
+    "content_hash": "2e889f825bcca81fa39a1249fb475528"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:0",
@@ -8511,7 +8565,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7215",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7286",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -8520,7 +8574,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7709",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7780",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -8529,7 +8583,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7975",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8245",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -8538,7 +8592,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8281",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8551",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -8673,7 +8727,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "753549686c2f24a298795ef6ed96b345"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6351",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6392",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "O calendário consultado pelo SISTEMA neste turno mostra noites livres e reserváveis (período pedido, datas\npróximas neste imóvel ou imóveis do portfólio). 16/11/2026, caso Pamela: sem isso, dizer ao hóspede que um\nperíodo está disponível era sempre recusado. Dizer que uma noite ocupada está livre segue barrado por\n`text_calendar_collision`.",

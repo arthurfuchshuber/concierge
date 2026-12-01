@@ -319,6 +319,34 @@ function evaluateDone(input: OpsPolicyInput, kind: "checkin" | "checkout"): OpsE
   return evaluation(action, null, ev.messageId, card, { date: proposedDate, time: null });
 }
 
+/**
+ * DIÁRIA DE VÉSPERA (01/12/2026, decisão do titular; GOVERNANCE.md Pilar 4.2). Por convenção, madrugada pertence à
+ * noite da data de entrada (02h = madrugada do dia seguinte ao check-in). Mas, quando a mensagem do hóspede foi
+ * escrita na véspera ou no próprio dia da entrada ANTES daquele horário, a próxima ocorrência do horário cai no
+ * PRÓPRIO dia da entrada (ou antes), horas antes do check-in oficial: é chegar na noite anterior à reserva, o que
+ * exige a diária de véspera. Nesse caso a previsão nunca entra no card. Determinístico: data e hora LOCAIS da
+ * mensagem de evidência (fuso do imóvel) e o horário previsto. Mensagem escrita antes da véspera é ambígua e segue a
+ * convenção; sem instante da mensagem ou sem fuso, também (o resto da política continua valendo).
+ */
+function arrivesBeforeCheckinDay(input: OpsPolicyInput, messageId: string | null, time: string): boolean {
+  const checkinDate = input.reservation?.checkinDate;
+  const tz = input.timezone;
+  const at = messageId ? input.history.find((e) => e.messageId === messageId)?.at : undefined;
+  if (!checkinDate || !tz || !at) return false;
+  const instant = new Date(at);
+  if (Number.isNaN(instant.getTime())) return false;
+  const msgDate = localDate(instant, tz);
+  const msgMin = minutes(localHm(instant, tz));
+  const etaMin = minutes(time);
+  if (!msgDate || msgMin === null || etaMin === null) return false;
+  const eve = addDaysIso(checkinDate, -1);
+  if (!eve || msgDate < eve) return false;
+  const nextOccurrence = msgMin < etaMin ? msgDate : addDaysIso(msgDate, 1);
+  if (!nextOccurrence || nextOccurrence > checkinDate) return false;
+  const start = minutes(input.property?.checkinTime ?? null);
+  return start === null || etaMin < start;
+}
+
 function evaluateEta(input: OpsPolicyInput, eta: GuestEta): OpsEvaluation {
   const action: OpsAction = eta.card === "checkin" ? "eta_checkin" : "eta_checkout";
   const card = input.cards ? input.cards[eta.card] : null;
@@ -335,6 +363,7 @@ function evaluateEta(input: OpsPolicyInput, eta: GuestEta): OpsEvaluation {
   const fail = (code: OpsRefusalCode) => evaluation(action, code, ev.messageId, card, proposed);
   if (ev.code) return fail(ev.code);
   if (!timeAppearsInQuote(eta.quote, eta.time)) return fail("time_not_in_quote");
+  if (madrugada && arrivesBeforeCheckinDay(input, ev.messageId, eta.time)) return fail("eta_madrugada_before_checkin");
   const res = reservationBlock(input);
   if (res) return fail(res);
   if (!input.cards || !input.property) return fail("state_unavailable");
