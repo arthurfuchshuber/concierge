@@ -16,6 +16,7 @@ import {
   Loader2,
   Mic,
   LayoutGrid,
+  List,
   SlidersHorizontal,
   Filter,
   StickyNote,
@@ -46,9 +47,10 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { hojeExtenso } from "@/components/ui/tela-cheia-top";
 import { PropertyPendingWindow, RecurrenceChip, useRecurrences } from "@/components/dashboard/RecurrencePanels";
-import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -2130,7 +2132,7 @@ function PropertyCard({
               volta para esta lista. */}
           <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
             <DialogContent cover
-              className={cn("flex max-h-[90dvh] w-[min(372px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0", TELA_CHEIA_CLASS)}
+              className={cn("sg-hero-top flex max-h-[90dvh] w-[min(520px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0", TELA_CHEIA_CLASS)}
               aria-describedby={undefined}
             >
               <MoreRecordsBody
@@ -2146,11 +2148,61 @@ function PropertyCard({
   );
 }
 
+/** Faixa da categoria SÓLIDA (galeria "Mais registros", mockup MaisReg-B de 27/11/2026): texto branco por cima. */
+const CATEGORY_SOLID: Record<RecordCategory, string> = {
+  forgotten: "bg-[#c9a962]/80",
+  damage: "bg-[#c98c8c]/80",
+  incident: "bg-[#c98c8c]/80",
+  cleaning: "bg-[#7fb79a]/80",
+  cleaning_audit: "bg-[#6fa8b5]/80",
+  maintenance: "bg-[#c98c8c]/80",
+  other: "bg-muted-foreground/70",
+};
+
+/** Registro concluído: esmaecido, mas continua clicável (abre a resolução). */
+const CONCLUDED_CLASS = "opacity-50 [filter:grayscale(.9)_saturate(.6)]";
+
+/** "Outubro de 2026" — o rótulo do mês na janela "Mais registros do imóvel". */
+function monthLabel(iso: string): string {
+  const s = new Date(iso).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Miniatura do registro (foto, quadro do vídeo ou ícone) com a contagem de mídias. */
+function MoreRecordMedia({ record, badgeClass }: { record: AccountRecord; badgeClass: string }) {
+  const visual = (record.media ?? []).filter((m) => m.url && (m.kind === "photo" || m.kind === "video"));
+  const m = visual[0];
+  return (
+    <>
+      {m?.kind === "photo" ? (
+        <img src={m.url!} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+      ) : m?.kind === "video" ? (
+        <VideoFrame url={m.url!} />
+      ) : (
+        <RecordCover record={record} size="sm" />
+      )}
+      {visual.length > 1 && (
+        <span
+          className={cn(
+            "absolute z-[1] grid h-[16px] min-w-[16px] place-items-center rounded-full bg-black/55 px-1 text-[10px] font-bold leading-none tabular-nums text-white",
+            badgeClass,
+          )}
+          aria-label={`${visual.length} mídias`}
+        >
+          {visual.length}
+        </span>
+      )}
+    </>
+  );
+}
+
 /**
- * Corpo da janela "Mais registros do imóvel": capa, proprietário com o ícone
- * de mensagem, pílula com a quantidade e as linhas por categoria. Cabeçalho
- * fixo; só a lista rola, e a rolagem para antes de uma linha ficar cortada
- * (`useAntiClipRows`), dentro do limite de 75% da altura da tela.
+ * JANELA "MAIS REGISTROS DO IMÓVEL" (mockups MaisReg-A lista e MaisReg-B galeria, ajustados em 27/11/2026;
+ * pedido explícito, 01/12/2026: "as duas, com um botão para mudar entre uma e outra na barra de filtros").
+ * Capa com a foto desfocada, título e o nome do proprietário (sem rótulo e sem ícone); barra de busca com o
+ * botão lista/galeria e UM filtro de categorias; registros agrupados por mês, pendentes no topo e concluídos
+ * esmaecidos (continuam clicáveis). No celular a data e o "‹ Voltar" ficam sobre a foto e a página inteira
+ * rola; no desktop é janela, com anticorte para baixo (a lista termina na última linha inteira).
  */
 function MoreRecordsBody({
   group,
@@ -2166,74 +2218,267 @@ function MoreRecordsBody({
     ...(group.coverUrls ?? first?.propertyCoverUrls ?? []),
     group.coverUrl ?? first?.propertyCoverUrl,
   ];
-  const sections: { key: string; label: string; dot: string; items: AccountRecord[] }[] = [];
-  for (const r of records) {
-    let sec = sections.find((x) => x.key === r.category);
-    if (!sec) {
-      const meta = CATEGORY_BY_KEY.get(r.category);
-      sec = {
-        key: r.category,
-        label: meta?.label ?? "Registro",
-        dot: meta?.dot ?? "bg-muted-foreground/60",
-        items: [],
-      };
-      sections.push(sec);
+  const [view, setView] = useRestorableState<"list" | "grid">("RecordsWorkspace:MoreRecords:view", "list");
+  const [q, setQ] = useState("");
+  const [cats, setCats] = useState<string[]>([]);
+  const catOptions = useMemo(() => {
+    const out: { key: string; label: string; dot: string; n: number }[] = [];
+    for (const r of records) {
+      let o = out.find((x) => x.key === r.category);
+      if (!o) {
+        const meta = CATEGORY_BY_KEY.get(r.category);
+        o = { key: r.category, label: meta?.label ?? "Registro", dot: meta?.dot ?? "bg-muted-foreground/60", n: 0 };
+        out.push(o);
+      }
+      o.n++;
     }
-    sec.items.push(r);
-  }
-  const bodyRef = useAntiClipRows<HTMLDivElement>([records.length]);
+    return out;
+  }, [records]);
+  const months = useMemo(() => {
+    const list = records
+      .filter((r) => !cats.length || cats.includes(r.category))
+      .filter(
+        (r) =>
+          searchScore(q, [
+            [hasTitle(r) ? recordTitle(r) : null, 3],
+            [r.createdByName, 2],
+            [CATEGORY_BY_KEY.get(r.category)?.label, 1],
+          ]) > 0,
+      )
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+    const out: { key: string; label: string; items: AccountRecord[] }[] = [];
+    for (const r of list) {
+      const d = new Date(r.createdAt);
+      const key = `${d.getFullYear()}-${d.getMonth()}`;
+      let m = out.find((x) => x.key === key);
+      if (!m) {
+        m = { key, label: monthLabel(r.createdAt), items: [] };
+        out.push(m);
+      }
+      m.items.push(r);
+    }
+    // Pendentes no topo do mês; a ordem por data continua dentro de cada bloco.
+    for (const m of out) {
+      m.items = [
+        ...m.items.filter((r) => r.taskStatus === "pending"),
+        ...m.items.filter((r) => r.taskStatus !== "pending"),
+      ];
+    }
+    return out;
+  }, [records, cats, q]);
+  const shown = months.reduce((n, m) => n + m.items.length, 0);
+  const bodyRef = useAntiClipRows<HTMLDivElement>([shown, view]);
+  const allCats = cats.length === 0;
+  const toggleCat = (k: string) => setCats((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
+  const box = (on: boolean) => (
+    <span
+      aria-hidden
+      className={`grid size-[16px] shrink-0 place-items-center rounded-[5px] border-[1.5px] ${
+        on ? "border-foreground bg-foreground text-background" : "border-foreground/25"
+      }`}
+    >
+      {on ? <Check className="size-3" strokeWidth={3} /> : null}
+    </span>
+  );
+  const optRow = (key: string, text: string, n: number, on: boolean, onClick: () => void, dot?: string) => (
+    <button
+      key={key}
+      type="button"
+      onClick={onClick}
+      className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-lg px-2.5 text-[12.5px] font-semibold transition-colors ${
+        on ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.04]"
+      }`}
+    >
+      {box(on)}
+      {dot ? <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", dot)} /> : null}
+      {text}
+      <em className="ml-auto text-[11px] font-bold not-italic tabular-nums text-muted-foreground">{n}</em>
+    </button>
+  );
+  const isGrid = view === "grid";
+  const viewLabel = isGrid ? "Ver em lista" : "Ver em galeria";
   return (
     <>
-      <div className="relative h-[140px] shrink-0 overflow-hidden bg-secondary/60">
-        <div className="absolute inset-0 origin-center scale-[1.04] [filter:blur(1.5px)_brightness(.9)]">
+      <div className="relative flex h-[184px] shrink-0 flex-col justify-end overflow-hidden bg-secondary/60 px-[14px] pb-[30px] [--more-fade:var(--background)] lg:h-[176px] lg:px-5 lg:pb-7 lg:[--more-fade:var(--panel)]">
+        <div aria-hidden className="absolute inset-0 origin-center scale-[1.04] [filter:blur(1.5px)_brightness(.9)]">
           <CoverImage urls={covers} empty={false} />
         </div>
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/60 to-[var(--panel)]" />
-        <div className="absolute bottom-2.5 left-4 right-12 min-w-0">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80">
-            Mais registros do imóvel
-          </div>
-          <DialogTitle className="mt-1 block truncate text-sm font-bold leading-tight text-white" title={group.label}>
-            {group.label}
-          </DialogTitle>
-          {group.sublabel ? (
-            <OwnerLine
-              name={group.sublabel}
-              phone={group.ownerPhone}
-              country={group.ownerPhoneCountry}
-              phonePosition="adjacent"
-              className="mt-0.5 [&>span:first-child]:text-white"
-            />
-          ) : null}
+        <div
+          aria-hidden
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg,rgba(20,14,8,.55) 0%,rgba(20,14,8,.12) 32%,rgba(20,14,8,.10) 50%,rgba(20,14,8,.62) 82%,var(--more-fade) 100%)",
+          }}
+        />
+        {/* Celular: a data e o "‹ Voltar" sobre a foto, nos mesmos lugares da página. */}
+        <p className="absolute left-[14px] right-24 top-5 z-[1] truncate text-[10.5px] font-bold uppercase leading-[13px] tracking-[0.2em] text-[#ecd9a6] lg:hidden">
+          {hojeExtenso()}
+        </p>
+        <DialogClose className="absolute right-[14px] top-[13px] z-[1] inline-flex h-[26px] items-center gap-0.5 rounded-[8px] bg-black/35 pl-1.5 pr-2.5 text-[12px] font-bold text-white/90 backdrop-blur-[6px] transition-colors hover:bg-black/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+          <ChevronLeft className="size-[15px]" strokeWidth={2.4} />
+          Voltar
+        </DialogClose>
+        <div className="relative z-[1] hidden text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80 lg:block">
+          Mais registros do imóvel
         </div>
+        <DialogTitle
+          className="relative z-[1] mt-[5.5px] block truncate font-display text-[18px] font-bold leading-[28px] text-white lg:mt-1 lg:text-[17px] lg:leading-[24px]"
+          title={group.label}
+        >
+          {group.label}
+        </DialogTitle>
+        {group.sublabel ? (
+          <div className="relative z-[1] mt-1.5 truncate text-[13.5px] font-bold leading-[19.5px] text-white/90 lg:mt-0.5 lg:text-[12.5px] lg:leading-[18px]">
+            {group.sublabel}
+          </div>
+        ) : null}
       </div>
-      <div className="flex shrink-0 items-center justify-end gap-3 px-4 pb-3.5 pt-2.5 max-lg:px-[14px]">
-        {/* Mesma etiqueta do chip de registros do cartão (câmera + número). */}
-        <span className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-full border border-foreground/25 bg-foreground/[0.11] px-2.5 text-[12px] font-bold tabular-nums text-foreground">
-          <Camera className="size-3.5 text-foreground/70" />
-          {records.length} {records.length === 1 ? "registro" : "registros"}
-        </span>
+      <div className="shrink-0 px-[14px] pb-3 lg:px-5">
+        <SearchActionRow
+          value={q}
+          onChange={setQ}
+          placeholder="Buscar registro"
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={() => setView(isGrid ? "list" : "grid")}
+                aria-label={viewLabel}
+                title={viewLabel}
+                className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE}`}
+              >
+                {isGrid ? <List className={ACTION_ICON} /> : <LayoutGrid className={ACTION_ICON} />}
+              </button>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Filtrar por categoria"
+                    title="Filtrar por categoria"
+                    className={`${ACTION_SEGMENT} ${allCats ? ACTION_BUTTON_TONE : "text-foreground"} data-[state=open]:bg-foreground/[0.06]`}
+                  >
+                    <Filter className={ACTION_ICON} />
+                    {!allCats ? (
+                      <span aria-hidden className="absolute right-2 top-2 size-1.5 rounded-full bg-foreground" />
+                    ) : null}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-[240px] p-2" onOpenAutoFocus={(e) => e.preventDefault()}>
+                  <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1.5">
+                    <span className="ds-eyebrow">Categoria</span>
+                    {!allCats ? (
+                      <button
+                        type="button"
+                        onClick={() => setCats([])}
+                        className="text-[11px] text-muted-foreground hover:text-foreground"
+                      >
+                        Limpar
+                      </button>
+                    ) : null}
+                  </div>
+                  {optRow("all", "Todos", records.length, allCats, () => setCats([]))}
+                  {catOptions.map((o) => optRow(o.key, o.label, o.n, cats.includes(o.key), () => toggleCat(o.key), o.dot))}
+                </PopoverContent>
+              </Popover>
+            </>
+          }
+        />
       </div>
       <div
         ref={bodyRef}
-        className="sg-elegant-scroll grid min-h-0 min-w-0 flex-1 snap-y snap-proximity grid-cols-[minmax(0,1fr)] content-start gap-2 overflow-y-auto overscroll-contain px-3.5 pb-4"
+        className="sg-elegant-scroll grid min-h-0 min-w-0 flex-1 snap-y snap-proximity grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto overscroll-contain px-[14px] pb-4 lg:px-5"
       >
-        {sections.map((sec, i) => (
-          <div key={sec.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-            <div
-              className={`flex items-center gap-2.5 px-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground ${i ? "pt-2" : ""}`}
-            >
-              <span className={`size-[7px] rounded-full ${sec.dot}`} />
-              {sec.label}
-              <em className="not-italic tracking-[0.04em] text-muted-foreground/60">
-                · {sec.items.length}
-              </em>
-              <i className="h-px flex-1 bg-foreground/[0.08]" />
+        {months.length === 0 ? (
+          <p data-clip-row className="px-1 py-6 text-center text-[12.5px] text-muted-foreground">
+            Nenhum registro encontrado.
+          </p>
+        ) : null}
+        {months.map((m) => (
+          <section key={m.key} className="min-w-0">
+            <div className="flex items-center gap-2 px-1 pb-2 pt-1">
+              <span className="text-[12px] font-bold text-foreground">{m.label}</span>
+              <span className="text-[11.5px] tabular-nums text-muted-foreground">· {m.items.length}</span>
             </div>
-            {sec.items.map((r) => (
-              <PendingCard key={r.id} record={r} onOpen={() => onOpen(r)} />
-            ))}
-          </div>
+            {isGrid ? (
+              <div className="grid grid-cols-3 gap-x-2 gap-y-3">
+                {m.items.map((r) => {
+                  const done = r.taskStatus !== "pending";
+                  const meta = CATEGORY_BY_KEY.get(r.category);
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      data-clip-row
+                      onClick={() => onOpen(r)}
+                      title={done ? "Concluído · toque para ver a resolução" : recordTitle(r)}
+                      className={cn("min-w-0 snap-start text-left transition-opacity hover:opacity-80", done && CONCLUDED_CLASS)}
+                    >
+                      <span className="relative grid aspect-square place-items-center overflow-hidden rounded-[12px] bg-gradient-to-br from-secondary/80 to-secondary/40">
+                        <MoreRecordMedia record={r} badgeClass="bottom-1.5 right-1.5" />
+                        <span
+                          className={cn(
+                            "absolute inset-x-0 top-0 z-[1] truncate px-1.5 py-[3px] text-center text-[9.5px] font-bold uppercase tracking-[0.06em] text-white",
+                            CATEGORY_SOLID[r.category] ?? CATEGORY_SOLID.other,
+                          )}
+                        >
+                          {meta?.short ?? "Registro"}
+                        </span>
+                      </span>
+                      <span className="mt-1 block truncate text-[11px] font-semibold leading-tight text-foreground">
+                        {done ? (r.createdByName ?? "Equipe") : hasTitle(r) ? recordTitle(r) : (meta?.label ?? "Registro")}
+                      </span>
+                      <span className="block text-[10.5px] tabular-nums text-muted-foreground">
+                        {fmtShortDate(r.createdAt)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+                {m.items.map((r) => {
+                  const done = r.taskStatus !== "pending";
+                  const meta = CATEGORY_BY_KEY.get(r.category);
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      data-clip-row
+                      onClick={() => onOpen(r)}
+                      title={done ? "Concluído · toque para ver a resolução" : undefined}
+                      className={cn(
+                        "flex w-full min-w-0 snap-start items-center gap-3 rounded-[14px] bg-foreground/[0.04] p-2 pr-3 text-left transition-colors hover:bg-foreground/[0.07]",
+                        done && CONCLUDED_CLASS,
+                      )}
+                    >
+                      <span className="relative grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-[10px] bg-gradient-to-br from-secondary/80 to-secondary/40">
+                        <MoreRecordMedia record={r} badgeClass="bottom-1 right-1" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-semibold leading-tight text-foreground">
+                          {hasTitle(r) ? recordTitle(r) : (meta?.label ?? "Registro")}
+                        </span>
+                        <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+                          <span className={cn("size-[6px] shrink-0 rounded-full", meta?.dot ?? "bg-muted-foreground/60")} />
+                          {!done ? (
+                            <>
+                              <span className="truncate">{meta?.label ?? "Registro"}</span>
+                              <span className="shrink-0 text-muted-foreground/60">·</span>
+                            </>
+                          ) : null}
+                          <span className="truncate">{r.createdByName ?? "Equipe"}</span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">
+                        {fmtShortDate(r.createdAt)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         ))}
       </div>
     </>

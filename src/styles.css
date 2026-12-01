@@ -1790,6 +1790,16 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
     padding-left: 14px;
     padding-right: 14px;
   }
+  /* Capa que ENCOSTA na barra do sistema ("Mais registros do imóvel", mockups MaisReg-A/B de 27/11/2026): a
+     data e o "‹ Voltar" ficam sobre a foto (o próprio corpo os desenha), então a linha da data do topo some e a
+     capa não vira card. */
+  [role="dialog"].sg-tela-cheia.sg-hero-top [data-tela-cheia-top] > :nth-child(2) {
+    display: none;
+  }
+  [role="dialog"].sg-tela-cheia.sg-hero-top[data-cover] [data-tela-cheia-top] + * {
+    margin: 0;
+    border-radius: 0;
+  }
   [role="dialog"].sg-tela-cheia [data-cover-body] {
     margin-top: 20px;
     padding: 0 14px 16px;
