@@ -364,7 +364,7 @@ describe("aviso de chegada coerente com canal e dossiê (system.2026-11-11.3)", 
   const arrival = sys.slice(sys.indexOf("Aviso de deslocamento"), sys.indexOf("Continue declarando guestEtas"));
 
   it("versão do roteiro", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-11-28.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-01.1");
   });
 
   it("corrobora o histórico em vez de vetar a palavra guia", () => {
@@ -420,7 +420,8 @@ describe("defeito e manutenção: o anfitrião assume, o hóspede não vira zela
 
   it("separa risco real (contenção de segurança) de defeito de conforto", () => {
     expect(sys).toMatch(/\(a\) Risco real/);
-    expect(sys).toMatch(/\(b\) Defeito ou desconforto em aparelho ou comodidade/);
+    expect(sys).toMatch(/\(b\) Defeito que tira o conforto/);
+    expect(sys).toMatch(/\(c\) Detalhe menor que não impede o uso/);
     expect(sys).toMatch(/o conforto do hóspede é intocável/);
   });
 
