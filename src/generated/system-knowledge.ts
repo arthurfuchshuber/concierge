@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T13:40:18.084Z";
+export const GENERATED_AT = "2026-12-01T14:19:22.831Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4317,6 +4317,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f5d7259007ffa518f4c6674dea75685f"
   },
   {
+    "doc_key": "rule:persistPlatformData",
+    "kind": "rule",
+    "title": "Regra — persistPlatformData",
+    "content": "Guarda a reserva do Airbnb (bruta, em `ota_reservation` e em `channex_raw_records`) e recalcula os fatos da\nestadia com `buildReservationPlatformData`: `ota_reservation_facts` (o que a IA lê: sem credencial, valor\nfinanceiro ou contato) e `ota_reservation_restricted` (credenciais para a equipe, valores para o financeiro).\n`airbnb === undefined` ⇒ reaproveita a última reserva do Airbnb guardada. Campo nunca visto ⇒ registro em\n`channex_raw_records` (`discovery:reservation_field`, só o NOME) + log estruturado. Nunca lança; sem as colunas\n(migration ainda não aplicada) só registra o aviso e segue.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "c531a3290e15b8e921637af929754aa3"
+  },
+  {
     "doc_key": "rule:PERSONA_VERSION",
     "kind": "rule",
     "title": "Regra — PERSONA_VERSION",
@@ -5073,6 +5082,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "34718595fda1ce181918a2f905baad62"
   },
   {
+    "doc_key": "rule:RESERVATION_PLATFORM_FORBIDDEN_COLUMNS",
+    "kind": "rule",
+    "title": "Regra — RESERVATION_PLATFORM_FORBIDDEN_COLUMNS",
+    "content": "Dados da plataforma (01/12/2026): a IA lê SÓ `ota_reservation_facts`, já classificado na importação\n(`reservation-dynamic-facts.ts`). A reserva bruta do Airbnb (`ota_reservation`) e o restrito\n(`ota_reservation_restricted`: credenciais e valores) NUNCA entram em projeção deste módulo.",
+    "source_path": "src/lib/guest-ai/data/projections.ts",
+    "audience": [],
+    "content_hash": "9271c10f8ec78fbc826dc8873b55356a"
+  },
+  {
     "doc_key": "rule:RESERVATION_WAIT_MAX_MS",
     "kind": "rule",
     "title": "Regra — RESERVATION_WAIT_MAX_MS",
@@ -5080,6 +5098,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/chat/reservation-wait.ts",
     "audience": [],
     "content_hash": "3cddfa35c845cc78f6d619af13008426"
+  },
+  {
+    "doc_key": "rule:ReservationFactSource",
+    "kind": "rule",
+    "title": "Regra — ReservationFactSource",
+    "content": "AUTO-DESCOBERTA DE CAMPOS DA RESERVA (PURO, 01/12/2026, diretiva do titular: \"ABSOLUTAMENTE 100% dos dados\nprecisam ser mapeados e aproveitados; cada campo novo da Channex ou do Airbnb entra sozinho no Dossiê\").\n\nEspelha `discoverDynamicHostFacts` (anúncio) para a RESERVA. Fontes:\n - `channex`: a revisão da reserva (webhook/histórico; `raw_payload`, plana ou `{ attributes }`);\n - `airbnb`: a reserva completa do Airbnb lida pelo proxy da Channex (`reservations/<código HM>`).\n\nToda chave é varrida (objetos aninhados até `MAX_DEPTH`, listas de primitivos e de objetos). Cada caminho cai\nem UM destino, nesta ordem (nada some sem destino):\n 1. `fixed` — já tem fluxo próprio (datas, ocupação/pets, canal, idioma, identificador, telefone…);\n 2. `credential` — termo de senha/código na chave (code, pin, password, passcode, secret, senha, token, door…):\n NUNCA vira fato para a IA; vai para `restricted.credential` (visão interna da equipe);\n 3. `financial` — repasse, taxa, comissão, preço, imposto, promoção…: vai para `restricted.financial`\n (módulo financeiro), bloqueio permanente para a IA;\n 4. `contact` — telefone, e-mail, endereço, sobrenome, documento: só no bruto e em `guest_contacts`;\n 5. `technical` — ids, carimbos de sistema, versões, flags de confirmação da Channex: ruído para o Dossiê;\n 6. `masked` — valor mascarado (`***`) ou vazio: não há o que mostrar;\n 7. `fact` — TODO o resto vira o fato `extra_<caminho>` do Dossiê da estadia.…",
+    "source_path": "src/lib/reservation-dynamic-facts.ts",
+    "audience": [],
+    "content_hash": "484ab77f40a7c885d866fea6b64a0c3f"
   },
   {
     "doc_key": "rule:reservationGuestLine",
@@ -5431,6 +5458,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guide-access.functions.ts",
     "audience": [],
     "content_hash": "7653a715e186ab2ef67e8031dd0a1ced"
+  },
+  {
+    "doc_key": "rule:sanitizePlatformFacts",
+    "kind": "rule",
+    "title": "Regra — sanitizePlatformFacts",
+    "content": "LEITURA (IA): revalida o que veio do banco antes de entrar no prompt — formato, tamanho e, de novo, a trava de\ncredencial/financeiro/contato pela CHAVE (defesa em profundidade: o banco nunca deveria ter isso aqui).",
+    "source_path": "src/lib/reservation-dynamic-facts.ts",
+    "audience": [],
+    "content_hash": "d56770ac267035469ed150fb02ed7216"
   },
   {
     "doc_key": "rule:savePlaybookAudience",
@@ -7710,7 +7746,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f3144265dde51f1e6db5600806337b7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/cancellation-terms.server.ts:1527",
+    "doc_key": "rule:src/lib/guest-ai/data/cancellation-terms.server.ts:1846",
     "kind": "rule",
     "title": "Regra em cancellation-terms.server.ts",
     "content": "Conhecimento interno da operação (titular, 23/11/2026): só para a IA entender e falar com a equipe, nunca muda\nhorário de entrada/saída. Limpeza da saída anterior no dia da entrada e manutenções/ocorrências recentes do imóvel.",
@@ -8538,7 +8574,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8f4ad04aa1b4556c1e605931fe140646"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:10702",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:10724",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -8547,7 +8583,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:11110",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:11132",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (14/11/2026): `autonomous` = há credencial de acesso cadastrada; `in_person` = nenhuma\n(entrega presencial de chaves é o padrão); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -10264,6 +10300,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ops/policy.ts",
     "audience": [],
     "content_hash": "221a0b2591bda3c8f1b316dc797510b7"
+  },
+  {
+    "doc_key": "rule:withPets",
+    "kind": "rule",
+    "title": "Regra — withPets",
+    "content": "Pets (01/12/2026): a Channex não manda; a reserva do Airbnb (`guest_details.number_of_pets`) sim. Sem a ocupação\nda Channex, usa a do Airbnb inteira.",
+    "source_path": "src/lib/guest-ai/data/cancellation-terms.server.ts",
+    "audience": [],
+    "content_hash": "8f6d07ef77f65a1a8f791c64d4537391"
   },
   {
     "doc_key": "rule:WORDS",

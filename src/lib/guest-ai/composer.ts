@@ -367,6 +367,24 @@ function buildContextData(ctx: ConversationContext, guarded: Guarded, unavailabl
         },
         origem: "reserva",
       });
+      // 100% DA RESERVA (01/12/2026): todo campo da Channex/Airbnb sem fluxo próprio, já classificado na
+      // importação (sem credencial, valor financeiro ou contato). Campo novo da plataforma entra sozinho.
+      // cada valor passa pelo guard de segredos; recusado ⇒ só aquele campo sai
+      const extras = optionalItems(d.platformFacts ?? [], (f) => ({
+        campo: f.key,
+        titulo: f.title,
+        valor: guarded(f.value, "reserva.dados_plataforma"),
+        fonte: f.source,
+      }));
+      if (extras.length)
+        facts.push({
+          id: "ctx:reserva_dados_plataforma",
+          valor: {
+            uso: "contexto da estadia; dados de avaliação, verificação ou reputação do hóspede são internos e nunca citados a ele",
+            campos: extras,
+          },
+          origem: "reserva",
+        });
     }
     for (const c of g.stay.cards ?? []) {
       facts.push({
@@ -413,6 +431,8 @@ function buildContextData(ctx: ConversationContext, guarded: Guarded, unavailabl
               criancas: g.stay.guests.children,
               bebes: g.stay.guests.infants,
               total: g.stay.guests.adults + g.stay.guests.children + g.stay.guests.infants,
+              // pets vêm da reserva do Airbnb (01/12/2026); ausente = a plataforma não informou
+              pets: typeof g.stay.guests.pets === "number" ? g.stay.guests.pets : "nao_informado",
             }
           : { status: "nao_informado" },
         origem: "reserva",

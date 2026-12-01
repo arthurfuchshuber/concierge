@@ -43,7 +43,7 @@ describe("leitura da resposta do proxy", () => {
   it("reserva sem guest_id ⇒ absent; erro ou formato desconhecido ⇒ error", () => {
     expect(
       guestIdFromProxyResponse({ data: { reservation: { confirmation_code: "HMX" } } }),
-    ).toEqual({ kind: "absent", phone: null, fields: ["confirmation_code"], temporaryPhone: null });
+    ).toEqual({ kind: "absent", phone: null, fields: ["confirmation_code"], temporaryPhone: null, reservation: { confirmation_code: "HMX" } });
     expect(guestIdFromProxyResponse({ data: { reservation: { guest_id: -1 } } })).toMatchObject({
       kind: "absent",
     });
@@ -424,6 +424,47 @@ describe("garante o identificador de uma reserva", () => {
       ota_guest_id: null,
       ota_guest_lookup: { result: "error" },
     });
+  });
+});
+
+describe("100% da reserva do Airbnb (01/12/2026)", () => {
+  it("guarda a reserva bruta e grava fatos do Dossiê classificados; senha e repasse vão só ao restrito", async () => {
+    const row = reservation();
+    const { admin } = fakeDb([row]);
+    const { fetchImpl } = proxyReturning({
+      data: {
+        reservation: {
+          guest_id: 8,
+          confirmation_code: "HMABC12345",
+          guest_details: { number_of_adults: 2, number_of_pets: 1 },
+          check_in_datetime: "2026-12-10T15:00:00-03:00",
+          estimated_flight_number: "G3 1450",
+          suggested_door_code: "4321",
+          payout_amount: 380,
+        },
+      },
+    });
+    await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW });
+    expect(row["ota_reservation"]).toMatchObject({ suggested_door_code: "4321", payout_amount: 380 });
+    expect(row["ota_reservation_at"]).toBe(new Date(NOW).toISOString());
+    const facts = row["ota_reservation_facts"] as { facts: Array<{ key: string; value: string }>; occupancy: unknown };
+    expect(facts.facts.map((f) => f.key)).toEqual(expect.arrayContaining(["extra_check_in_datetime", "extra_estimated_flight_number"]));
+    expect(JSON.stringify(facts)).not.toContain("4321");
+    expect(JSON.stringify(facts)).not.toContain("380");
+    expect(facts.occupancy).toMatchObject({ adults: 2, pets: 1 });
+    expect(row["ota_reservation_restricted"]).toMatchObject({
+      credential: { "airbnb.suggested_door_code": "4321" },
+      financial: { "airbnb.payout_amount": 380 },
+    });
+  });
+  it("instabilidade do proxy: os fatos são refeitos com a última reserva do Airbnb já guardada", async () => {
+    const row = reservation({ ota_reservation: { guest_id: 8, status_type: "accept" } });
+    const { admin } = fakeDb([row]);
+    const { fetchImpl } = proxyReturning({}, 503);
+    await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW, force: true });
+    const facts = row["ota_reservation_facts"] as { facts: Array<{ key: string }> };
+    expect(facts.facts.map((f) => f.key)).toContain("extra_status_type");
+    expect(row["ota_reservation"]).toEqual({ guest_id: 8, status_type: "accept" });
   });
 });
 

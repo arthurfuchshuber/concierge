@@ -198,7 +198,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     until: null,
     policyLabel: null,
   };
-  let guests: { adults: number; children: number; infants: number } | null = null;
+  let guests: { adults: number; children: number; infants: number; pets?: number | null } | null = null;
   let bookedMinutesAgo: number | null = null;
   let stayDetails: import("@/lib/guest-ai/data/cancellation-terms.server").CancellationTerms["details"] = null;
   let stayCards: import("@/lib/guest-ai/data/cancellation-terms.server").CancellationTerms["cards"] = [];

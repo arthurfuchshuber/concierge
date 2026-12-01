@@ -27,13 +27,28 @@ export const GUEST_ID_ERROR_RETRY_MS = 60 * 60_000;
 
 /**
  * Versão da leitura gravada em `ota_guest_lookup.v`: 2 = também telefone e nomes dos campos; 3 = telefone pelo
- * campo REAL da resposta (`guest_phone_numbers`, conferido em produção em 01/12/2026 pelos nomes gravados).
+ * campo REAL da resposta (`guest_phone_numbers`, conferido em produção em 01/12/2026 pelos nomes gravados);
+ * 4 = a reserva completa do Airbnb é guardada (`ota_reservation`) e vira fatos do Dossiê da estadia.
  */
-export const GUEST_LOOKUP_VERSION = 3;
+export const GUEST_LOOKUP_VERSION = 4;
 
 export type GuestIdLookup =
-  | { kind: "found"; otaGuestId: string; phone?: string | null; fields?: string[]; temporaryPhone?: boolean | null }
-  | { kind: "absent"; phone?: string | null; fields?: string[]; temporaryPhone?: boolean | null }
+  | {
+      kind: "found";
+      otaGuestId: string;
+      phone?: string | null;
+      fields?: string[];
+      temporaryPhone?: boolean | null;
+      /** Reserva completa do Airbnb como veio (bruta); só quem grava a usa, nunca a IA. */
+      reservation?: Record<string, unknown>;
+    }
+  | {
+      kind: "absent";
+      phone?: string | null;
+      fields?: string[];
+      temporaryPhone?: boolean | null;
+      reservation?: Record<string, unknown>;
+    }
   | { kind: "error" };
 
 /**
@@ -146,8 +161,8 @@ export function guestIdFromProxyResponse(body: unknown): GuestIdLookup {
   const fields = reservationFieldNames(reservation);
   const temporaryPhone = temporaryPhoneFlag(reservation);
   return /^[A-Za-z0-9_-]{1,64}$/.test(s)
-    ? { kind: "found", otaGuestId: `airbnb:${s.toLowerCase()}`, phone, fields, temporaryPhone }
-    : { kind: "absent", phone, fields, temporaryPhone };
+    ? { kind: "found", otaGuestId: `airbnb:${s.toLowerCase()}`, phone, fields, temporaryPhone, reservation }
+    : { kind: "absent", phone, fields, temporaryPhone, reservation };
 }
 
 /** Uma leitura `reservations/<código>` pelo proxy do canal. Nunca lança. */
@@ -288,8 +303,11 @@ export async function ensureReservationGuestId(
     r.ota_name ?? (typeof raw["ota_name"] === "string" ? (raw["ota_name"] as string) : "");
   const code = String(contacts["code"] ?? raw["ota_reservation_code"] ?? "");
   const channelId = String(raw["channel_id"] ?? "");
-  if (!/airbnb/i.test(otaName) || !code || !channelId)
+  if (!/airbnb/i.test(otaName) || !code || !channelId) {
+    // sem leitura do Airbnb: os fatos da estadia saem só da revisão da Channex
+    await persistPlatformData(admin, reservationId, top, null, nowMs);
     return known ? { kind: "found", otaGuestId: known } : { kind: "absent" };
+  }
   if (!opts.force && !needsGuestLookup(contacts, nowMs)) {
     if (known) return { kind: "found", otaGuestId: known };
     const last = (contacts["ota_guest_lookup"] as Record<string, unknown> | undefined)?.["result"];
@@ -314,9 +332,71 @@ export async function ensureReservationGuestId(
   let q = admin.from("property_reservations").update({ guest_contacts: next }).eq("id", reservationId);
   q = known ? q.eq("guest_contacts->>ota_guest_id", known) : q.is("guest_contacts->>ota_guest_id", null);
   const { error: updateError } = await q;
+  // 100% da reserva (01/12/2026): bruto guardado + fatos do Dossiê da estadia; instabilidade ⇒ refaz os fatos com
+  // a última reserva do Airbnb já guardada (a revisão nova da Channex nunca fica de fora)
+  await persistPlatformData(admin, reservationId, top, found.kind !== "error" ? (found.reservation ?? null) : undefined, nowMs);
   if (updateError) return found.kind === "found" ? { kind: "error" } : found;
   if (known) return { kind: "found", otaGuestId: known, phone, ...(found.kind !== "error" && found.fields ? { fields: found.fields } : {}) };
   return found;
+}
+
+/**
+ * Guarda a reserva do Airbnb (bruta, em `ota_reservation` e em `channex_raw_records`) e recalcula os fatos da
+ * estadia com `buildReservationPlatformData`: `ota_reservation_facts` (o que a IA lê: sem credencial, valor
+ * financeiro ou contato) e `ota_reservation_restricted` (credenciais para a equipe, valores para o financeiro).
+ * `airbnb === undefined` ⇒ reaproveita a última reserva do Airbnb guardada. Campo nunca visto ⇒ registro em
+ * `channex_raw_records` (`discovery:reservation_field`, só o NOME) + log estruturado. Nunca lança; sem as colunas
+ * (migration ainda não aplicada) só registra o aviso e segue.
+ */
+export async function persistPlatformData(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  admin: any,
+  reservationId: string,
+  revision: Record<string, unknown> | null,
+  airbnb: Record<string, unknown> | null | undefined,
+  nowMs: number,
+): Promise<{ ok: boolean; newKeys: number }> {
+  try {
+    let ota: Record<string, unknown> | null = airbnb ?? null;
+    if (airbnb === undefined) {
+      const prev = await admin.from("property_reservations").select("ota_reservation").eq("id", reservationId).maybeSingle();
+      const v = prev?.data?.ota_reservation;
+      ota = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+    }
+    const { buildReservationPlatformData } = await import("@/lib/reservation-dynamic-facts");
+    const nowIso = new Date(nowMs).toISOString();
+    const built = buildReservationPlatformData(revision, ota, nowIso);
+    const patch: Record<string, unknown> = {
+      ota_reservation_facts: built.facts,
+      ota_reservation_restricted: built.restricted,
+      ...(airbnb ? { ota_reservation: airbnb, ota_reservation_at: nowIso } : {}),
+    };
+    const { error } = await admin.from("property_reservations").update(patch).eq("id", reservationId);
+    if (error) {
+      console.error("[reserva-plataforma] fatos não gravados", error.code ?? "erro");
+      return { ok: false, newKeys: 0 };
+    }
+    const { saveRawRecords } = await import("@/lib/channex-raw.server");
+    const records: Array<{ entity_type: string; channex_id: string; payload: unknown; source: string }> = [];
+    if (airbnb) {
+      const code = typeof airbnb["confirmation_code"] === "string" ? airbnb["confirmation_code"] : reservationId;
+      records.push({ entity_type: "airbnb_reservation", channex_id: code, payload: airbnb, source: "proxy" });
+    }
+    for (const n of built.newKeys) {
+      console.info("[channex-discovery] campo novo na reserva", n.source, n.key);
+      records.push({
+        entity_type: "discovery:reservation_field",
+        channex_id: `${n.source}:${n.key}`,
+        payload: { source: n.source, key: n.key, first_reservation_id: reservationId, seen_at: nowIso },
+        source: "discovery",
+      });
+    }
+    if (records.length) await saveRawRecords(records as never).catch(() => 0);
+    return { ok: true, newKeys: built.newKeys.length };
+  } catch {
+    console.error("[reserva-plataforma] falha ao gravar fatos");
+    return { ok: false, newKeys: 0 };
+  }
 }
 
 /**
