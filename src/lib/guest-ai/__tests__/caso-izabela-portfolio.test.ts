@@ -15,7 +15,6 @@ import {
 } from "@/lib/guest-ai/calendar-occupancy";
 import { fetchPropertyOccupancy } from "@/lib/guest-ai/data/property-calendar.server";
 import { parseAirbnbCalendarPrices } from "@/lib/airbnb-host-api.server";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 
@@ -177,14 +176,6 @@ describe("caso Izabela", () => {
     ]);
     expect([...parseAirbnbCalendarPrices({ calendar_days: [{ date: "2026-11-27", price: { native_price: "153" } }] })!]).toEqual([["2026-11-27", 153]]);
     expect(parseAirbnbCalendarPrices({ foo: 1 })).toBeNull();
-  });
-
-  it("prompt: nova consulta, camadas, nunca negar sem consulta, referências curtas e sem 'aqui no Airbnb'", () => {
-    const sys = buildSystemPrompt("airbnb", undefined, { phase: "post_checkout" });
-    expect(sys).toMatch(/Nova consulta de quem já se hospedou/);
-    expect(sys).toMatch(/camada mesmo_proprietario/);
-    expect(sys).toMatch(/portfolio_consultado sim e nenhuma alternativa/);
-    expect(sys).not.toMatch(/calendário da plataforma/);
   });
 });
 

@@ -6,7 +6,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CONTINGENCY_REASON, GENERATION_FALLBACK_MS, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { TURN_AUTO_CALL_MAX_MS } from "@/lib/guest-ai/turn/generate.server";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 
 const REQ = { surface: "airbnb" as const, conversationId: "c1", messageId: "m1" };
 const deps = (over: Record<string, unknown>) => ({
@@ -54,18 +53,5 @@ describe("dúvida operacional com o modelo fora do ar", () => {
       expect(r?.reply).toBe("");
       expect(JSON.stringify(r)).not.toMatch(/acionei|nossa equipe|já acionei/i);
     }
-  });
-});
-
-describe("cinco pilares da verdade no roteiro", () => {
-  const sys = buildSystemPrompt("airbnb");
-  it("dossiê, documento vivo, reserva, calendário e fontes integradas, cada um soberano no seu assunto", () => {
-    expect(sys).toMatch(/Cinco pilares da verdade/);
-    for (const p of ["(1) Dossiê do imóvel", "(2) Documento vivo", "(3) Detalhes da reserva", "(4) Calendário de ocupação", "(5) Fontes integradas"]) expect(sys).toContain(p);
-    expect(sys).toMatch(/nunca vale contra ele em senhas, liberação de credenciais, valores, horários oficiais ou exceções/);
-  });
-  it("dúvida de acesso: responde do dossiê; credenciais liberadas vão pelo marcador, sem rodeios", () => {
-    expect(sys).toMatch(/Dúvida operacional ou de acesso durante a estadia ou no check-in/);
-    expect(sys).toMatch(/entregue o que o hóspede precisa pelo marcador de credenciais, sem rodeios/);
   });
 });

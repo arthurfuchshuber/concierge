@@ -158,7 +158,7 @@ describe("CENÁRIO 3 · hóspede manda foto da chave na mesa ao sair", () => {
     const p = buildSystemPrompt("airbnb");
     expect(p).toMatch(/Foto das chaves, do cofre ou do imóvel no dia da saída é confirmação de check-out/);
     expect(p).toMatch(/não declare hospitalityMilestone/);
-    expect(p).toMatch(/nunca repete códigos que apareçam em fotos/);
+    expect(p).toMatch(/código visto em foto nunca é repetido/);
   });
 });
 

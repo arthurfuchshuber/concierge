@@ -250,13 +250,4 @@ describe("B2.2 · composição recusada: guard ausente/inválido/falho e dossiê
     expect(dos[0].disponibilidade.status).toBe("nao_consultada");
     expect(dos[2].disponibilidade.status).toBe("nao_consultada");
   });
-
-  it("System Prompt orienta separação, disponibilidade não inferida e nada de troca de imóvel prometida", () => {
-    const sys = buildSystemPrompt("guide_chat");
-    expect(sys).toContain(`<${DOSSIER_TAG}>`);
-    expect(sys).toMatch(/nunca atribua a um imóvel uma característica, regra, localização ou disponibilidade de outro/);
-    expect(sys).toMatch(/nao_consultada significa desconhecida/);
-    expect(sys).toMatch(/nunca prometa troca de imóvel, transferência ou nova reserva/);
-    expect(sys).toMatch(/Tempo de deslocamento: não ofereça por iniciativa própria/);
-  });
 });

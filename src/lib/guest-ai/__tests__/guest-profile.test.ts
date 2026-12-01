@@ -17,7 +17,7 @@ import {
 } from "@/lib/guest-ai/data/projections";
 import { buildGuestProfileContext } from "@/lib/guest-ai/context/guest-profile";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
-import { GUEST_PROFILE_TAG, buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
+import { GUEST_PROFILE_TAG } from "@/lib/guest-ai/system-prompt";
 import { issue, GuestAiSecurityError } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { otaGuestAccountId } from "@/lib/channex-guest-identity";
@@ -413,14 +413,6 @@ describe("Memória do hóspede · bloco do prompt", () => {
     const none = composeTurnPrompt({ context: ctx(), history: history() }, { guard: TEST_GUARD });
     if (none.kind !== "prompt") throw new Error(none.kind);
     expect(none.prompt.messages[0]!.content).not.toContain(GUEST_PROFILE_TAG);
-  });
-
-  it("system prompt: acolhimento do recorrente, discrição e notas sem valor de autorização", () => {
-    const sys = buildSystemPrompt("airbnb");
-    expect(sys).toContain(`<${GUEST_PROFILE_TAG}>`);
-    expect(sys).toMatch(/recorrente/);
-    expect(sys).toMatch(/nunca concedem horário, desconto, credencial ou exceção/);
-    expect(sys).toMatch(/status acompanhante, quem escreve não é o titular/);
   });
 });
 

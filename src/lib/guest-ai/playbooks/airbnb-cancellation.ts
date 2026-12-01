@@ -7,7 +7,8 @@
  *     cancelamento SEM CUSTO está aberto, encerrado ou é desconhecido. Regras do titular: alteração de datas,
  *     redução de período e cancelamento sem ônus nunca são possíveis com o prazo encerrado; a modalidade NUNCA é
  *     presumida — sem certeza ⇒ `unknown`.
- *  2. `CANCELLATION_PLAYBOOK_TEXT`: resumo das modalidades para o roteiro (a IA explica a regra, não decide).
+ *  O roteiro não carrega mais a tabela de modalidades (reestruturação de 01/12/2026): a IA explica a partir do fato
+ *  `ctx:cancelamento_sem_custo` (prazo, data e modalidade calculados aqui).
  * Puro: sem banco, rede ou relógio (o instante chega por parâmetro).
  */
 
@@ -119,13 +120,3 @@ export function freeCancellationStatus(i: FreeCancellationInput): FreeCancellati
   if (until !== null && now < until && now < checkIn) return { status: "open", until: new Date(until), ...base };
   return { status: "closed", until: null, ...base };
 }
-
-/** Resumo das modalidades para o roteiro (fonte: Airbnb, artigo 475, 10/11/2026). */
-export const CANCELLATION_PLAYBOOK_TEXT =
-  "Modalidades de cancelamento do Airbnb (referência; a modalidade e o prazo DESTA reserva vêm só do fato ctx:cancelamento_sem_custo, nunca presuma): " +
-  "Flexível = reembolso integral até 24 horas antes do check-in. Moderada = até 5 dias antes. Limitada = até 14 dias antes. " +
-  "Restrita = até 30 dias antes. Rigorosa e Super Rigorosa (30 ou 60 dias) = sem reembolso integral, só parcial conforme a antecedência. " +
-  "Não reembolsável = tarifa com desconto escolhida pelo hóspede, sem reembolso. " +
-  "Nas estadias de menos de 28 noites há ainda cancelamento gratuito nas primeiras 24 horas após a confirmação, se a reserva foi feita com pelo menos 7 dias de antecedência. " +
-  "Estadias de 28 noites ou mais seguem a Restrita (integral até 30 dias antes) ou a Rigorosa de longa duração (integral só em até 48 horas da confirmação e com pelo menos 28 dias de antecedência). " +
-  "Depois do check-in não há cancelamento sem custo. Exceções por grandes eventos ou problemas cobertos pelo Airbnb são decididas pela plataforma, nunca por você.";

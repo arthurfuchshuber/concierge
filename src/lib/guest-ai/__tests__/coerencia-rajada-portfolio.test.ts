@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { isDuplicateRecentReply } from "@/lib/chat/burst-guard";
 import { toAirbnbPlainText } from "@/lib/channex-messages.server";
 import { formatForChannel } from "@/lib/guest-ai/turn/channel-format";
-import { isCheckoutDoneNotice, isFarewell, isPureGreeting, shouldSilenceBareAck } from "@/lib/guest-ai/ack-silence";
+import { isPureGreeting, shouldSilenceBareAck } from "@/lib/guest-ai/ack-silence";
 import type { HistoryEntry } from "@/lib/guest-ai/history";
 import {
   assessPeriod,
@@ -22,7 +22,7 @@ import {
 } from "@/lib/guest-ai/calendar-occupancy";
 import { fetchPropertyOccupancy, listingUrl } from "@/lib/guest-ai/data/property-calendar.server";
 import { COMMERCIAL_CONTINGENCY_REASON, isCommercialQuestion, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
-import { buildSystemPrompt, SYSTEM_PROMPT_VERSION } from "@/lib/guest-ai/system-prompt";
+import { SYSTEM_PROMPT_VERSION } from "@/lib/guest-ai/system-prompt";
 import { PERSONA_VERSION } from "@/lib/guest-ai/persona";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -100,39 +100,6 @@ describe("saudação isolada e anti-eco (caso Tais)", () => {
     const h = [H("ai", "Bom dia, Tais!", "2026-11-12T14:33:49Z", 1), H("guest", "Dia 18 vc tem disponibilidade?", "2026-11-12T14:34:17Z", 2)];
     expect(shouldSilenceBareAck(h)).toBe(false);
     expect(isPureGreeting("Bom dia, tem vaga?")).toBe(false);
-  });
-});
-
-describe("despedidas e check-out concluído (casos Carlos Eduardo e Juan)", () => {
-  it.each([
-    "Olá, bom dia!\nEstimo que esteja bem.\n\nAgradeço pelas informações.\n\nAbraço ",
-    "muitíssimo obrigado pelo guia digital, até mais",
-    "obrigado por tudo",
-    "Boa viagem!",
-    "Bom retorno",
-    "Até a próxima",
-  ])("despedida pura ⇒ silêncio: %s", (t) => {
-    expect(isFarewell(t)).toBe(true);
-    expect(shouldSilenceBareAck([H("team", "Senhas no guia.", "2026-11-12T11:02:00Z", 1), H("guest", t, "2026-11-12T11:20:34Z", 2)])).toBe(true);
-  });
-  it.each(["Check out feito ", "check out feito, obrigado por tudo, deu tudo certo", "já saímos do apartamento", "Deixamos as chaves no cofre", "Acabamos de sair, as chaves ficaram no cofre"])(
-    "check-out concluído ⇒ silêncio mesmo com pergunta nossa pendente: %s",
-    (t) => {
-      expect(isCheckoutDoneNotice(t)).toBe(true);
-      const h = [H("team", "Qual é o seu horário estimado de saída?", "2026-11-11T22:01:36Z", 1), H("guest", t, "2026-11-12T05:06:38Z", 2)];
-      expect(shouldSilenceBareAck(h)).toBe(true);
-    },
-  );
-  it.each([
-    "Obrigado, que horas é o checkout?",
-    "Obrigado, mas o chuveiro não esquenta",
-    "obrigado, até amanhã",
-    "Check out feito, mas esqueci meu carregador",
-    "já saímos, onde deixo a chave?",
-    "Acabamos de sair, o carregador ficou no quarto",
-    "Acabamos de sair, as chaves ficaram no carro",
-  ])("com pergunta, pedido ou ressalva ⇒ vai ao modelo: %s", (t) => {
-    expect(isFarewell(t) || isCheckoutDoneNotice(t)).toBe(false);
   });
 });
 
@@ -354,26 +321,10 @@ describe("sugestão de portfólio", () => {
 });
 
 // ─────────────── roteiro ───────────────
-describe("roteiro e persona (system.2026-12-01.2 / persona.2026-12-01.1)", () => {
-  const sys = buildSystemPrompt("airbnb");
+describe("roteiro e persona (system.2026-12-01.3 / persona.2026-12-01.2)", () => {
   it("versões", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-01.2");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-01.1");
-  });
-  it("período consultado: resposta comercial direta, mínimo de noites e sem promessa vazia", () => {
-    expect(sys).toMatch(/Período consultado \(ctx:calendario_ocupacao\.periodo_consultado\)/);
-    expect(sys).toMatch(/responda de imediato, em uma ou duas frases claras e comerciais/);
-    expect(sys).toMatch(/aceita reservas a partir do mínimo indicado/);
-  });
-  it("portfólio: nome, datas exatas e link do anúncio; nunca sugestão cega", () => {
-    expect(sys).toMatch(/o link_airbnb exatamente como veio/);
-    expect(sys).toMatch(/Sem alternativas_portfolio, não sugira outro imóvel/);
-    expect(sys).toMatch(/É proibido responder com promessa vazia/);
-  });
-  it("saudação isolada, anti-eco, sem repetir oferta; despedida sem tréplica", () => {
-    expect(sys).toMatch(/Saudação isolada e anti-eco/);
-    expect(sys).toMatch(/Nunca repita o mesmo parágrafo, oferta ou conselho/);
-    expect(sys).toMatch(/Despedida e saída concluída/);
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-01.3");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-01.2");
   });
 });
 
@@ -416,10 +367,6 @@ describe("consultora do portfólio: dossiês públicos dos imóveis livres", () 
       }),
     ).toEqual(["a", "b"]);
     expect(portfolioCandidateIds(null)).toEqual([]);
-  });
-  it("o prompt manda agir como consultora pelo dossiê alternativo e conduzir à reserva pelo link", () => {
-    expect(buildSystemPrompt("airbnb")).toMatch(/aja como consultora/);
-    expect(buildSystemPrompt("airbnb")).toMatch(/o dossiê alternativo \(ref alt\) responde o que ela quiser saber/);
   });
 });
 
@@ -464,31 +411,5 @@ describe("não cabe aqui (16/11/2026, caso José): datas próximas neste imóvel
     expect(partySizeOf({ guests: 4, adults: null, children: null }, null)).toBe(4);
     expect(partySizeOf(null, { adults: 2, children: 2 })).toBe(4);
     expect(partySizeOf(null, null)).toBeNull();
-  });
-
-  it("roteiro: próprio imóvel primeiro, portfólio com link se a pessoa não aceitar; desconto vai à equipe; chegada sem reforço de material", () => {
-    const sys = buildSystemPrompt("airbnb");
-    // 26/11/2026 (caso Izabela): o próprio imóvel e, na mesma resposta, a opção do MESMO proprietário; outros
-    // proprietários da conta só sem opção do mesmo ou com recusa; nunca negar sem ter consultado
-    expect(sys).toMatch(/Quando o período pedido não cabe neste imóvel, aja como consultora e conduza em etapas/);
-    expect(sys).toMatch(/datas_aproximadas_neste_imovel e datas_livres_mais_proximas_neste_imovel/);
-    expect(sys).toMatch(/camada mesmo_proprietario que mais combina/);
-    expect(sys).toMatch(/As da camada outro_proprietario só entram quando não houver nenhuma do mesmo proprietário ou quando a pessoa recusar/);
-    expect(sys).toMatch(/Nunca diga que não há outra acomodação, outra opção ou outro imóvel livre sem que o contexto mostre portfolio_consultado sim/);
-    expect(sys).toMatch(/Pedido de desconto, valor especial ou negociação: explique com naturalidade que o valor já está com o desconto máximo aplicado/);
-    expect(sys).toMatch(/um ou dois benefícios reais do imóvel \(só do dossiê\)/);
-    expect(sys).toMatch(/avise a equipe \(strategy answer_and_handoff, urgência normal\), que pode intervir na negociação/);
-    expect(sys).not.toMatch(/cite e reforce com naturalidade o material enviado/);
-    expect(sys).not.toMatch(/as instruções que te passamos por aqui/);
-  });
-});
-
-describe("consulta: sem repetir o período e fechando com pergunta (caso Xiaoling, 27/11/2026)", () => {
-  it("o roteiro manda não repetir período/grupo e fechar com pergunta curta e persuasiva", async () => {
-    const { buildSystemPrompt } = await import("@/lib/guest-ai/system-prompt");
-    const sys = buildSystemPrompt("airbnb", undefined, { phase: "inquiry" } as never);
-    expect(sys).toMatch(/não repita de volta o período, o grupo ou a disponibilidade/);
-    expect(sys).toMatch(/O fechamento é uma pergunta curta e persuasiva, com as suas palavras/);
-    expect(sys).not.toMatch(/acolha o hóspede citando o período e o grupo/);
   });
 });

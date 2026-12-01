@@ -9,10 +9,6 @@ import { addDays, buildOccupancy, findCalendarCollisions, isNightOccupied, local
 import { fetchPropertyOccupancy } from "@/lib/guest-ai/data/property-calendar.server";
 import { RESERVATION_COLUMNS } from "@/lib/guest-ai/data/projections";
 import { checkReplyAgainstDecision } from "@/lib/guest-ai/validation/commitment-text";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
-import { personaPrinciples, renderPersona } from "@/lib/guest-ai/persona";
-import { issue } from "@/lib/guest-ai/trust";
-import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { v3 } from "./helpers/b23-chain";
 
 const P = "prop-casa";
@@ -92,22 +88,5 @@ describe("trava do texto: sugerir noite ocupada ⇒ text_calendar_collision", ()
     expect(collides("Você pode reservar a partir de 20 de novembro.")).toEqual(["2026-11-20"]);
     expect(collides("Pode reservar o dia 25.")).toEqual([]);
     expect(findCalendarCollisions("Pode reservar até o dia 21.", null)).toEqual([]);
-  });
-});
-
-describe("roteiro e persona", () => {
-  const sys = buildSystemPrompt("airbnb");
-  it("consulta obrigatória, extensão só alterando a reserva, virada no mesmo dia e data bloqueada", () => {
-    expect(sys).toMatch(/Consulta obrigatória do calendário/);
-    expect(sys).toMatch(/ctx:calendario_ocupacao/);
-    expect(sys).toMatch(/inclua formalmente a diária correspondente na própria reserva/);
-    expect(sys).toMatch(/naquela data já há outro check-in programado na casa/);
-    expect(sys).toMatch(/nunca ensine a tocar no aplicativo antes disso/);
-    expect(sys).toMatch(/text_calendar_collision/);
-    expect(sys).toMatch(/nunca garanta disponibilidade/);
-  });
-  it("persona: calendar_rigor", () => {
-    expect(personaPrinciples().map((p) => p.id)).toContain("calendar_rigor");
-    expect(renderPersona()).toMatch(/base estrita no calendário real/);
   });
 });

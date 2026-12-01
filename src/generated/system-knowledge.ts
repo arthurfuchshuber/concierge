@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T19:03:50.256Z";
+export const GENERATED_AT = "2026-12-01T22:04:51.899Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1017,10 +1017,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:CancellationPolicyKey",
     "kind": "rule",
     "title": "Regra — CancellationPolicyKey",
-    "content": "PLAYBOOK · MODALIDADES DE CANCELAMENTO DO AIRBNB (titular, 10/11/2026).\nFonte: Central de Ajuda do Airbnb, artigo 475 (\"Políticas de cancelamento para anfitriões\"), lido em 10/11/2026.\n\nServe a duas coisas:\n 1. `freeCancellationStatus`: o SISTEMA (nunca o modelo) calcula, para a reserva do turno, se o prazo de\n cancelamento SEM CUSTO está aberto, encerrado ou é desconhecido. Regras do titular: alteração de datas,\n redução de período e cancelamento sem ônus nunca são possíveis com o prazo encerrado; a modalidade NUNCA é\n presumida — sem certeza ⇒ `unknown`.\n 2. `CANCELLATION_PLAYBOOK_TEXT`: resumo das modalidades para o roteiro (a IA explica a regra, não decide).\nPuro: sem banco, rede ou relógio (o instante chega por parâmetro).",
+    "content": "PLAYBOOK · MODALIDADES DE CANCELAMENTO DO AIRBNB (titular, 10/11/2026).\nFonte: Central de Ajuda do Airbnb, artigo 475 (\"Políticas de cancelamento para anfitriões\"), lido em 10/11/2026.\n\nServe a duas coisas:\n 1. `freeCancellationStatus`: o SISTEMA (nunca o modelo) calcula, para a reserva do turno, se o prazo de\n cancelamento SEM CUSTO está aberto, encerrado ou é desconhecido. Regras do titular: alteração de datas,\n redução de período e cancelamento sem ônus nunca são possíveis com o prazo encerrado; a modalidade NUNCA é\n presumida — sem certeza ⇒ `unknown`.\n O roteiro não carrega mais a tabela de modalidades (reestruturação de 01/12/2026): a IA explica a partir do fato\n `ctx:cancelamento_sem_custo` (prazo, data e modalidade calculados aqui).\nPuro: sem banco, rede ou relógio (o instante chega por parâmetro).",
     "source_path": "src/lib/guest-ai/playbooks/airbnb-cancellation.ts",
     "audience": [],
-    "content_hash": "7a8cde11d039d4e5b76eb82750201964"
+    "content_hash": "ed174875c90ece224dcc27cdbb9072e8"
   },
   {
     "doc_key": "rule:CancellationReviewDialog",
@@ -2160,10 +2160,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ESCOPO_CONSULTA",
     "kind": "rule",
     "title": "Regra — ESCOPO_CONSULTA",
-    "content": "PROMPT POR FASE (16/11/2026, pedido do titular): regras que só fazem sentido numa fase levam uma marca de escopo no\ninício da linha. `buildSystemPrompt` recebe a fase do contexto (calculada pelo backend, nunca pelo modelo) e deixa de\nfora as regras de outros escopos; o que não tem marca vale em todas as fases. Fase ausente ou `unknown` ⇒ prompt\ninteiro (nunca falta regra por dúvida). As marcas são caracteres de controle: nunca chegam ao modelo.",
+    "content": "PROMPT POR FASE (16/11/2026): linha com marca de escopo só entra nas fases dela; sem marca, vale em todas. Fase\nausente ou `unknown` ⇒ prompt inteiro (nunca falta regra por dúvida). As marcas são caracteres de controle e nunca\nchegam ao modelo.",
     "source_path": "src/lib/guest-ai/system-prompt.ts",
     "audience": [],
-    "content_hash": "af7afc7c2ea90e1672fb70d7245c88be"
+    "content_hash": "d96ef9d6468393b371ff9bff326471c4"
   },
   {
     "doc_key": "rule:estimateCostUsd",
@@ -2695,15 +2695,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/GlobalOverlayScrim.tsx",
     "audience": [],
     "content_hash": "6aa2df938706bbc76f29a6ee6b3860d4"
-  },
-  {
-    "doc_key": "rule:GOLDEN_TONE_EXAMPLES",
-    "kind": "rule",
-    "title": "Regra — GOLDEN_TONE_EXAMPLES",
-    "content": "Exemplos de ouro de TOM (10/11/2026, pedido do titular): o modelo aprende ritmo e calor por imitação. São só\nreferência de postura; nada destes exemplos é fato do imóvel e nada deve ser copiado literalmente.",
-    "source_path": "src/lib/guest-ai/system-prompt.ts",
-    "audience": [],
-    "content_hash": "f4198b39a75cb8c2a55feff70dd30a19"
   },
   {
     "doc_key": "rule:GroupBy",
@@ -4398,15 +4389,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7b3ef0c156118800ae1f8b9d12881553"
   },
   {
-    "doc_key": "rule:PLACES_AND_EVENTS",
-    "kind": "rule",
-    "title": "Regra — PLACES_AND_EVENTS",
-    "content": "Recomendações, distâncias e eventos da cidade. Estratégia consultiva (07/11/2026) + ferramentas de consulta\nem tempo real (Google Places e rotas, 07/11/2026). O Explorar do anfitrião não entra no prompt.",
-    "source_path": "src/lib/guest-ai/system-prompt.ts",
-    "audience": [],
-    "content_hash": "4014523b880401b4aad00aa939548a77"
-  },
-  {
     "doc_key": "rule:plainGuideTags",
     "kind": "rule",
     "title": "Regra — plainGuideTags",
@@ -5287,6 +5269,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/listing-writeback.server.ts",
     "audience": [],
     "content_hash": "8b2e622ad35c0bb26d74f7015abb08ff"
+  },
+  {
+    "doc_key": "rule:RETRY_CODE_HINTS",
+    "kind": "rule",
+    "title": "Regra — RETRY_CODE_HINTS",
+    "content": "Significado dos códigos de bloqueio da validação. Vivem aqui, fora do prompt principal: só o código que barrou a\ntentativa anterior entra na correção (a regra é aplicada em código; o modelo só precisa saber o que corrigir).",
+    "source_path": "src/lib/guest-ai/system-prompt.ts",
+    "audience": [],
+    "content_hash": "5975bf9c1ca4393855636e4235efa790"
   },
   {
     "doc_key": "rule:retrySection",
@@ -8406,10 +8397,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/system-prompt.ts:0",
     "kind": "rule",
     "title": "Regra em system-prompt.ts",
-    "content": "F2-B · B2.1 — SYSTEM PROMPT da ConciergeIA Guest (puro, determinístico, versionado).\n\nO System Prompt NUNCA contém dado vindo do banco, do hóspede, do anúncio ou de qualquer fonte\nexterna: só texto fixo deste módulo, a persona (`persona.ts`), o formato da decisão gerado das\nconstantes do parser (B1) e regras de canal escolhidas por um enum validado no backend\n(`GuestSurface`). Todo dado variável vai na mensagem de usuário, dentro de blocos delimitados e\ndeclarados como DADOS (`composer.ts`). Um teste prova: dois contextos diferentes com o mesmo\ncanal produzem o MESMO System Prompt.\n\nHierarquia de instruções (diretriz B2.1 §10), em ordem de precedência:\n 1. instruções de sistema e limites de segurança;\n 2. identidade e personalidade;\n 3. regras operacionais e permissões;\n 4. política de silêncio e discriminação de intenções;\n 5. distinção entre interlocutor e titular da reserva;\n 6. rituais de hospitalidade (marcos de check-in e checkout);\n 7. contexto estruturado e validado;\n 8. histórico da conversa;\n 9. conteúdo externo ou fornecido por usuários (sempre dado não confiável).\n\nCOMPORTAMENTO NÃO É ROTEIRO: cada nível descreve objetivos, princípios e limites. Não há frase\nobrigatória, resposta pronta, catálogo de respostas nem lista de palavras proibidas; os exemplos\ndas diretrizes servem só para cenários de teste e não estão aqui. A única rigidez é a de segurança,\nautorização, integridade dos dados e regras operacionais (aplicada por campos estruturados).",
+    "content": "SYSTEM PROMPT da ConciergeIA Guest (puro, determinístico, versionado).\n\nO System Prompt NUNCA contém dado vindo do banco, do hóspede, do anúncio ou de qualquer fonte externa: só texto\nfixo deste módulo, a persona (`persona.ts`), o formato da decisão gerado das constantes do parser e a regra do\ncanal (enum validado no backend). Todo dado variável vai na mensagem de usuário, em blocos declarados como DADOS\n(`composer.ts`). Mesmo canal + mesma fase ⇒ mesmo texto.\n\nREESTRUTURAÇÃO COGNITIVA (01/12/2026, PROMPT 2 do titular): o roteiro deixou de ser uma coleção de casos\n(\"se disser X, faça Y\") e passou a ser PERSONA + CONTEXTO + PRINCÍPIOS. O que precisa ser garantido não depende\nmais de o modelo obedecer a uma frase: vive em código determinístico e auditado —\n - silêncio em cortesia, despedida, saída concluída, checagem satisfeita, cumprimento repetido e nota no ato da\n reserva (`ack-silence.ts`, `validation/booking-note.ts`, `stripOpeningGreeting`, `stripRoboticAck`);\n - credenciais (D9/D13, marcador resolvido só no despacho, `outbound-text.ts`);\n - compromissos, jargão de SAC, convite a reservar com reserva feita, datas já conhecidas, colisão de calendário,\n negar portfólio sem fonte, extensão repetida, falta de acentos (`validation/`);\n - formatação por canal e links (`turn/channel-format.ts`);\n - cards de entrada e saída, véspera, previsões e manutenção adiável (`ops/`);\n - pausa humana e barreira pré-envio (`policy/human-pause.ts`, `send-barrier.ts`).…",
     "source_path": "src/lib/guest-ai/system-prompt.ts",
     "audience": [],
-    "content_hash": "69c92fa10b6f760514485d0fcbb6f264"
+    "content_hash": "cb149495246b25b9c49d90bc95227aab"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/time-anchor.ts:0",

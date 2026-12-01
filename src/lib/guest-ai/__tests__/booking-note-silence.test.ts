@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import { bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 
 const reply = (over: Partial<ModelDecision> = {}): ModelDecision =>
   ({
@@ -82,18 +81,6 @@ describe("nota no ato da reserva vira silêncio (casos Simone e Felipe, 17/11/20
 
   it("rajada: qualquer mensagem do turno com pergunta mantém a resposta", () => {
     expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 2, history: hist(NOTA, "Tem garagem?") }).strategy).toBe("answer");
-  });
-});
-
-describe("roteiro: pré-estadia sem pergunta não pede resposta", () => {
-  const sys = buildSystemPrompt("airbnb");
-  it("padrão de responder a apresentações vale para consulta, não para reserva confirmada", () => {
-    expect(sys).toMatch(/Em consulta \(inquiry\), cumprimento, apresentação/);
-    expect(sys).not.toMatch(/pré-estadia e primeiro contato: ali uma mensagem sem resposta/);
-    expect(sys).toMatch(/Com a reserva já confirmada \(pre_stay\)/);
-    expect(sys).toMatch(/responda apenas a esse ponto/);
-    expect(sys).toMatch(/inclusive um cumprimento como 'tudo bem\?', pede resposta/);
-    expect(sys).toMatch(/Tempo verbal, em toda e qualquer situação: situe cada fato no tempo pelo ctx:agora/);
   });
 });
 

@@ -93,8 +93,8 @@ describe("OURO 6 · invariantes do roteiro (todas as superfícies)", () => {
   for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const) {
     it(`${surface}: humano prevalece, portaria não é método, sem SAC, sem credencial no texto`, () => {
       const p = buildSystemPrompt(surface);
-      expect(p).toMatch(/orientação humana PREVALECE categoricamente/);
-      expect(p).toMatch(/Comodidades do condomínio .* não definem o método de entrada/);
+      expect(p).toMatch(/Fala humana recente prevalece: o que a equipe combinou é a verdade da conversa/);
+      expect(p).toMatch(/Portaria, recepção ou câmeras do anúncio descrevem o prédio, nunca o método de entrada/);
       expect(p).toContain("ctx:metodo_de_acesso");
       expect(p).not.toMatch(/se houver portaria presencial.{0,40}cite a portaria/i);
       expect(p).not.toMatch(/já acionei nossa equipe/i);
@@ -107,9 +107,9 @@ describe("OURO 7 · emergência de pessoas (números oficiais, gov.br/Anatel)", 
     it(`${surface}: protocolo presente com os números oficiais e handoff alto`, () => {
       const p = buildSystemPrompt(surface);
       for (const n of ["SAMU 192", "Bombeiros 193", "Polícia Militar 190", "Defesa Civil 199", "180", "188"]) expect(p).toContain(n);
-      expect(p).toMatch(/EMERGÊNCIA DE PESSOAS tem prioridade/);
-      expect(p).toMatch(/handoff com urgência alta/);
-      expect(p).toMatch(/nunca fica em silêncio/);
+      expect(p).toMatch(/EMERGÊNCIA DE PESSOAS vem antes de qualquer outra regra/);
+      expect(p).toMatch(/marque handoff com urgência alta/);
+      expect(p).toMatch(/nunca fique em silêncio/);
       expect(p).not.toMatch(/diga (em primeira pessoa )?que (está|vai) avisando? a equipe/);
     });
   }
@@ -123,14 +123,16 @@ describe("OURO 8 · prazo de geração", () => {
 
 describe("OURO 9 · decisões do titular de 01/12/2026 (GOVERNANCE.md, Pilares 2.4, 3.3, 3.5, 4.1, 4.2)", () => {
   const p = buildSystemPrompt("airbnb");
-  it("4.1: entrada antecipada e saída tardia seguem 100% autônomas (sem 1 clique, sem formalChangeRequests)", () => {
-    expect(p).toMatch(/Entrada antecipada e saída tardia: você trata esses pedidos do início ao fim, sem decisão da equipe, sem formalChangeRequests/);
+  it("4.1: entrada antecipada e saída tardia seguem 100% autônomas (sem 1 clique)", () => {
+    expect(p).toMatch(/você trata sozinha os pedidos de horário/);
+    expect(p).toMatch(/Entrada antecipada: vale o horário oficial/);
+    expect(p).toMatch(/Saída tardia: não é possível estender, nem com cobrança/);
   });
   it("4.2: madrugada antes do check-in pede diária de véspera, checada no calendário, sem ETA e perguntando na dúvida", () => {
     expect(p).toMatch(/exige reservar também a diária de véspera/);
     expect(p).toContain("antecipar_ou_prorrogar.noite_antes_da_entrada.livre_neste_imovel");
     expect(p).toMatch(/sem handoff e sem guestEtas/);
-    expect(p).toMatch(/pergunte qual das duas antes de orientar/);
+    expect(p).toMatch(/pergunte qual antes de orientar/);
   });
   it("3.3: extensão consultiva só com sinal do hóspede, noite livre, uma vez e nunca depois da despedida", () => {
     expect(p).toMatch(/Extensão consultiva, sem insistência/);
@@ -151,7 +153,7 @@ describe("OURO 9 · decisões do titular de 01/12/2026 (GOVERNANCE.md, Pilares 2
   });
   it("3.5: valor total = simulação de datas no anúncio; nunca total calculado nem repasse", () => {
     expect(p).toMatch(/total consolidado, já com as taxas de serviço da plataforma, aparece na simulação de datas direto no anúncio/);
-    expect(p).toMatch(/Nunca calcule nem estime total, nunca some taxas e nunca cite repasse/);
+    expect(p).toMatch(/nunca calcule nem estime total, nunca some taxas e nunca cite repasse/);
   });
   it("2.4: foto na saída = despedida curta, sem marco sem trecho literal, sem repetir código", () => {
     expect(p).toMatch(/Foto das chaves, do cofre ou do imóvel no dia da saída é confirmação de check-out/);
@@ -163,23 +165,18 @@ describe("OURO 10 · PROMPT 2 (reestruturação cognitiva, 01/12/2026)", () => {
   const p = buildSystemPrompt("airbnb");
   it("manutenção com tato: detalhe menor pergunta se incomoda e oferece deixar para depois do checkout", () => {
     expect(p).toMatch(/pese a gravidade e a privacidade do hóspede/);
-    expect(p).toMatch(/prefere manter a privacidade e deixar o reparo para depois do checkout/);
-    expect(p).toMatch(/nesse primeiro momento, sem handoff/);
+    expect(p).toMatch(/manter a privacidade e deixar para depois do checkout/);
+    expect(p).toMatch(/nesse primeiro momento, sem handoff, e declare deferredMaintenance/);
   });
   it("incidente grave continua com contenção e equipe acionada já", () => {
-    expect(p).toMatch(/fechadura travada que impede entrar ou sair/);
-    expect(p).toMatch(/acione a equipe já \(strategy answer_and_handoff, handoff.needed true, urgência high\)/);
+    expect(p).toMatch(/fechadura travada/);
+    expect(p).toMatch(/contenção de segurança primeiro \(registro geral, disjuntor\) e equipe já \(answer_and_handoff, urgência high\)/);
   });
-  it("desculpas só com critério (persona + tom)", () => {
+  it("desculpas só com critério (persona)", () => {
     expect(p).toMatch(/item que funciona normalmente não pedem desculpa/);
     expect(p).toMatch(/barulho de vizinho de madrugada, falta de água ou de luz, falha de limpeza na entrada/);
   });
-  it("sem regra duplicada: culpa formal e resposta objetiva vivem num lugar só", () => {
-    expect(p.match(/a culpa foi nossa/g)?.length ?? 0).toBe(1);
-    expect(p).not.toMatch(/Uma pergunta objetiva do hóspede merece/);
-    expect(p).not.toMatch(/Nesses casos, nunca assuma culpa/);
-  });
   it("conduz sozinha: complexidade ou insistência não é motivo para chamar a equipe", () => {
-    expect(p).toMatch(/dúvida, reclamação, insistência ou pedir para falar com alguém não é motivo para chamar a equipe/);
+    expect(p).toMatch(/complexidade, insistência ou pedido para falar com alguém não são motivo para chamar a equipe/);
   });
 });
