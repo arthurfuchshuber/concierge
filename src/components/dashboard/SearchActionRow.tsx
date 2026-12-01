@@ -82,7 +82,9 @@ export function SearchActionRow({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={`h-full w-full bg-transparent ${bleed ? "pl-10" : "pl-9"} pr-9 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none`}
+          // MESMA FOLGA NOS DOIS LADOS (pedido explícito, 01/12/2026): o texto termina à mesma distância da borda direita
+          // que a lupa fica da esquerda (12px; 16px no modo `bleed`); só com algo digitado reserva o espaço do "×".
+          className={`h-full w-full bg-transparent ${bleed ? "pl-10" : "pl-9"} ${value ? "pr-9" : bleed ? "pr-4" : "pr-3"} text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none`}
         />
         {value && (
           <button

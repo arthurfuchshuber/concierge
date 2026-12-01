@@ -748,7 +748,7 @@ function ReimportWindow({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Buscar anúncio ou proprietário…"
-            className="h-full w-full bg-transparent pl-9 pr-9 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className={`h-full w-full bg-transparent pl-9 ${q ? "pr-9" : "pr-3"} text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none`}
           />
           {q ? (
             <button
