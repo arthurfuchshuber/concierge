@@ -120,3 +120,66 @@ describe("OURO 8 · prazo de geração", () => {
     expect(GENERATION_FALLBACK_MS).toBe(30_000);
   });
 });
+
+describe("OURO 9 · decisões do titular de 01/12/2026 (GOVERNANCE.md, Pilares 2.4, 3.3, 3.5, 4.1, 4.2)", () => {
+  const p = buildSystemPrompt("airbnb");
+  it("4.1: entrada antecipada e saída tardia seguem 100% autônomas (sem 1 clique, sem formalChangeRequests)", () => {
+    expect(p).toMatch(/Entrada antecipada e saída tardia: você trata esses pedidos do início ao fim, sem decisão da equipe, sem formalChangeRequests/);
+  });
+  it("4.2: madrugada antes do check-in pede diária de véspera, checada no calendário, sem ETA e perguntando na dúvida", () => {
+    expect(p).toMatch(/exige reservar também a diária de véspera/);
+    expect(p).toContain("antecipar_ou_prorrogar.noite_antes_da_entrada.livre_neste_imovel");
+    expect(p).toMatch(/sem handoff e sem guestEtas/);
+    expect(p).toMatch(/pergunte qual das duas antes de orientar/);
+  });
+  it("3.3: extensão consultiva só com sinal do hóspede, noite livre, uma vez e nunca depois da despedida", () => {
+    expect(p).toMatch(/Extensão consultiva, sem insistência/);
+    expect(p).toMatch(/uma única vez na conversa/);
+    expect(p).toMatch(/nunca depois de despedida ou de saída concluída/);
+    // o roteiro só cita campos que o fato do calendário realmente traz
+    expect(p).not.toContain("noite_seguinte_a_saida_livre");
+    expect(p).toContain("estadia.prorrogacao_livre");
+  });
+  it("3.3: a frase de extensão orientada pelo roteiro não cai na trava de convite a reservar", async () => {
+    const { invitesToBook } = await import("@/lib/guest-ai/validation/commitment-text");
+    for (const s of [
+      "Que bom que está gostando! A noite seguinte está livre: se quiser ficar mais, dá para incluir essa diária na sua reserva pela plataforma.",
+      "Se quiser aproveitar mais um dia, é só incluir a diária de sábado na sua reserva pelo aplicativo.",
+      "Para chegar às 2h, seria preciso incluir a diária de véspera na sua reserva pela plataforma.",
+    ])
+      expect(invitesToBook(s), s).toBe(false);
+  });
+  it("3.5: valor total = simulação de datas no anúncio; nunca total calculado nem repasse", () => {
+    expect(p).toMatch(/total consolidado, já com as taxas de serviço da plataforma, aparece na simulação de datas direto no anúncio/);
+    expect(p).toMatch(/Nunca calcule nem estime total, nunca some taxas e nunca cite repasse/);
+  });
+  it("2.4: foto na saída = despedida curta, sem marco sem trecho literal, sem repetir código", () => {
+    expect(p).toMatch(/Foto das chaves, do cofre ou do imóvel no dia da saída é confirmação de check-out/);
+    expect(p).toMatch(/não declare hospitalityMilestone, e nunca repita código/);
+  });
+});
+
+describe("OURO 10 · PROMPT 2 (reestruturação cognitiva, 01/12/2026)", () => {
+  const p = buildSystemPrompt("airbnb");
+  it("manutenção com tato: detalhe menor pergunta se incomoda e oferece deixar para depois do checkout", () => {
+    expect(p).toMatch(/pese a gravidade e a privacidade do hóspede/);
+    expect(p).toMatch(/prefere manter a privacidade e deixar o reparo para depois do checkout/);
+    expect(p).toMatch(/nesse primeiro momento, sem handoff/);
+  });
+  it("incidente grave continua com contenção e equipe acionada já", () => {
+    expect(p).toMatch(/fechadura travada que impede entrar ou sair/);
+    expect(p).toMatch(/acione a equipe já \(strategy answer_and_handoff, handoff.needed true, urgência high\)/);
+  });
+  it("desculpas só com critério (persona + tom)", () => {
+    expect(p).toMatch(/item que funciona normalmente não pedem desculpa/);
+    expect(p).toMatch(/barulho de vizinho de madrugada, falta de água ou de luz, falha de limpeza na entrada/);
+  });
+  it("sem regra duplicada: culpa formal e resposta objetiva vivem num lugar só", () => {
+    expect(p.match(/a culpa foi nossa/g)?.length ?? 0).toBe(1);
+    expect(p).not.toMatch(/Uma pergunta objetiva do hóspede merece/);
+    expect(p).not.toMatch(/Nesses casos, nunca assuma culpa/);
+  });
+  it("conduz sozinha: complexidade ou insistência não é motivo para chamar a equipe", () => {
+    expect(p).toMatch(/dúvida, reclamação, insistência ou pedir para falar com alguém não é motivo para chamar a equipe/);
+  });
+});

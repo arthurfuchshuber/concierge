@@ -504,10 +504,11 @@ describe("System Prompt e persona: Google Maps, distância, eventos, formataçã
     expect(sys).toMatch(
       /Nunca diga que recebeu a foto, a imagem ou o vídeo, nem agradeça pelo envio/,
     );
-    // 11/11/2026: urgência pela gravidade (high em risco real ou comodidade essencial inutilizável)
-    expect(sys).toMatch(/strategy answer_and_handoff, handoff\.needed true, handoff\.urgency pela gravidade \(high em risco real/);
-    expect(sys).toMatch(/nunca assuma culpa ou responsabilidade formal/);
-    expect(sys).toMatch(/nunca prometa prazos de terceiros/);
+    // 11/11/2026: urgência pela gravidade (high em risco real ou comodidade essencial inutilizável); 01/12/2026: 3 níveis
+    expect(sys).toMatch(/acione a equipe já \(strategy answer_and_handoff, handoff\.needed true, urgência high\)/);
+    expect(sys).toMatch(/high quando a comodidade essencial ficou inutilizável/);
+    expect(sys).toMatch(/não assuma culpa formal \(como 'a culpa foi nossa'\)/);
+    expect(sys).toMatch(/nunca dizer quando o técnico chega nem quando fica pronto/);
     expect(sys).toMatch(/Chame a pessoa pelo nome de quem está escrevendo agora/);
     const persona = renderPersona(GUEST_PERSONA);
     expect(persona).toMatch(/não confirme o recebimento de mensagens, fotos ou áudios/);

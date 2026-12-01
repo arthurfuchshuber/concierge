@@ -8,8 +8,9 @@ remover ou relaxar um pilar deste contrato. Mudar um pilar exige decisão expres
 data, ANTES do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGENTS.md`, comentário), vale
 este arquivo; o detalhamento operacional de cada regra está em `src/lib/guest-ai/AGENTS.md`.
 
-**Estado de cada regra.** Toda regra abaixo foi conferida contra o código em 01/12/2026. As que o titular pediu mas
-que o código ainda não faz (ou faz de outro jeito) estão na seção "Divergências registradas", sem fingir que já valem.
+**Estado de cada regra.** Toda regra abaixo foi conferida contra o código em 01/12/2026. Quando o titular pedir algo
+que o código ainda não faz (ou faz de outro jeito), o item entra em "Divergências registradas" até ser decidido, sem
+fingir que já vale.
 
 ---
 
@@ -49,6 +50,10 @@ que o código ainda não faz (ou faz de outro jeito) estão na seção "Divergê
 4. **Encerramento sóbrio.** Despedida pura e aviso de saída concluída ("check out feito", "deixamos as chaves no
    cofre") ⇒ silêncio, sem tréplica nem roteiro turístico; checagem da acomodação respondida com satisfação ⇒ sem
    tréplica. Os bastidores continuam lendo o fato (baixa do checkout).
+   **Fotos na saída (decisão do titular, 01/12/2026).** Foto das chaves, do cofre ou do imóvel no dia da saída é
+   confirmação de check-out: no máximo uma despedida curta e cordial, sem comentar detalhes da foto, sem perguntas,
+   sem ofertas e sem prolongar; se a despedida já foi feita, silêncio. Foto sozinha não baixa o cartão de check-out
+   (o encerramento automático da rotina de checkout cobre isso) e código visto na foto nunca é repetido (Pilar 1.6).
 5. **Anti-eco.** Cumprimento puro até 30 min depois de mensagem nossa ⇒ silêncio; sem segundo cumprimento na mesma
    conversa recente (`stripOpeningGreeting`).
 
@@ -66,23 +71,40 @@ que o código ainda não faz (ou faz de outro jeito) estão na seção "Divergê
    mesma conta e cidade; capacidade para o grupo), sempre com o link oficial `airbnb.com/rooms/<id>`. Nunca negar
    alternativa sem ter consultado (`text_denies_portfolio`). Ficar além do checkout só incluindo a diária na
    reserva, e só com a noite seguinte livre.
+   **Extensão consultiva oportuna (decisão do titular, 01/12/2026).** Sem spam: só quando o hóspede, durante a
+   estadia ativa, elogia a estadia, pergunta sobre saída tardia ou sinaliza querer mais tempo. Aí a IA consulta o
+   calendário e, com a noite seguinte livre, sugere incluir essa diária na própria reserva pela plataforma, uma vez
+   por conversa, sem insistir. Noite ocupada ou bloqueada ⇒ nenhuma sugestão (anti-colisão). Nunca depois de saída
+   concluída ou de despedida (Pilar 2.4).
 4. **Nova consulta em estadia encerrada (`newInquiry`).** Conversa de estadia já encerrada (ou reserva cancelada)
    com datas novas ⇒ a estadia antiga sai do calendário e a consulta roda inteira (período, portfólio, convite a
    reservar liberado). Com reserva ATIVA nada muda.
-5. **Links por canal.** Airbnb: nenhum link externo; só o link oficial de anúncio `airbnb.com/rooms/<id>`
+5. **Valor total na tela do anúncio (decisão do titular, 01/12/2026).** Pergunta sobre valor total, taxas ou "quanto
+   fica" ⇒ a IA explica que o total consolidado, com as taxas de serviço da plataforma, aparece na simulação de datas
+   direto no anúncio. Nunca calcula total, nunca soma taxas e nunca usa o repasse (3.1).
+6. **Links por canal.** Airbnb: nenhum link externo; só o link oficial de anúncio `airbnb.com/rooms/<id>`
    (`toAirbnbPlainText`, `formatForChannel`); lugares e distâncias só com nome e dados reais das ferramentas
    (Google). WhatsApp e Guia: links permitidos.
 
 ## Pilar 4 — Horários oficiais, madrugada e decisões da equipe
 
-1. **Sem promessa autônoma de horário.** Entrada antecipada e saída tardia nunca são prometidas sem autorização
-   formal no sistema. A IA trata o pedido com o horário oficial como padrão ("faremos o possível… a equipe entra
-   em contato no próprio dia"), sem prometer e sem negar; com texto explícito no dossiê ou autorização formal, vale
-   o dossiê.
+1. **Entrada antecipada e saída tardia: IA 100% autônoma (regra de 15/11/2026, mantida pelo titular em 01/12/2026).**
+   A IA trata esses pedidos do início ao fim, sem decisão de 1 clique e sem acionar a equipe sem necessidade. Nunca
+   promete horário sem autorização formal no sistema: entrada antecipada ⇒ horário oficial como padrão ("faremos o
+   possível… a equipe entra em contato no próprio dia"), sem prometer e sem negar; saída tardia ⇒ saída no horário
+   oficial, sem taxa nem exceção, com a extensão consultiva do Pilar 3.3 quando couber. Texto explícito no dossiê ou
+   autorização formal prevalece. Única exceção de encaminhamento: hóspede já no local com a limpeza anterior
+   concluída (a equipe decide a liberação).
 2. **Madrugada.** Chegada entre 00:00 e 04:59 no fuso do imóvel pertence à noite da data de entrada ("nesta
    madrugada"), nunca "amanhã". Horários sempre os do imóvel (`properties.checkin_time`/`checkout_time`), nunca
    um horário fixo.
-3. **Decisão humana com 1 clique.** Pedido formal que só a equipe pode conceder (chegada depois do limite da
+   **Diária de véspera (decisão do titular, 01/12/2026).** Chegada de madrugada ANTES do início oficial do check-in no
+   próprio dia de entrada (ex.: 02h do dia da entrada, com check-in às 15h) é outra coisa: entrar nesse horário exige
+   reservar a noite anterior. A IA explica com gentileza e, com a véspera livre em `ctx:calendario_ocupacao`, orienta
+   incluir essa diária na reserva pela plataforma; véspera ocupada ⇒ diz com franqueza que não é possível. Na dúvida
+   entre a madrugada que antecede o check-in e a da noite seguinte, a IA pergunta qual é antes de orientar.
+3. **Decisão humana com 1 clique.** Exceto entrada antecipada e saída tardia (4.1), pedido formal que só a equipe
+   pode conceder (chegada depois do limite da
    janela, outras condições, alteração formal) abre a decisão no painel (`guest_ai_human_decisions`, `openHumanDecision`)
    e avisa a equipe; a IA acolhe com base nos horários oficiais, sem prometer nem recusar o que está pendente.
    Decisão pendente não cala o resto da conversa.
@@ -119,23 +141,18 @@ que o código ainda não faz (ou faz de outro jeito) estão na seção "Divergê
 
 ---
 
-## Divergências registradas (pedidas pelo titular em 01/12/2026, ainda NÃO são o comportamento do código)
+## Divergências registradas
 
-Cada item abaixo precisa de decisão do titular antes de virar regra: ou o código passa a fazer, ou o item sai daqui.
-
-1. **Decisão de 1 clique para entrada antecipada/saída tardia.** Pedido: abrir solicitação formal no painel.
-   Código atual (decisão de 15/11/2026, "8ª rodada"): a IA trata esses dois pedidos sozinha, sem cartão de decisão;
-   o cartão abre para os demais pedidos formais (Pilar 4.3).
-2. **Madrugada antes do horário oficial exige diária de véspera.** Pedido: chegada de madrugada antes do início
-   oficial obriga contratar a noite anterior. Código atual: não existe essa regra; o horário de referência é sempre
-   o do imóvel (nunca um "15h" fixo).
-3. **Sugerir extensão proativamente.** Pedido: sugerir extensão quando a noite seguinte estiver livre. Código atual:
-   orienta incluir a diária só quando o hóspede pede para ficar além do checkout (Pilar 3.3).
-4. **Orientar que o valor total aparece na tela do anúncio.** Pedido: a IA explica que o total com taxas é calculado
-   no anúncio. Código atual: o repasse não chega ao modelo (Pilar 3.1), mas o roteiro não tem essa orientação.
-5. **Fotos de vistoria encerram a conversa.** Pedido: foto de vistoria encerra sem insistência. Código atual: não há
-   tratamento de foto de vistoria (registrado como etapa própria em `AGENTS.md`).
+Nenhuma em aberto. As 5 registradas em 01/12/2026 foram decididas pelo titular no mesmo dia e incorporadas aos
+pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
 
 ## Histórico de decisões deste contrato
 
 - 01/12/2026 — criação, com os 7 pilares do titular conferidos contra o código e as divergências acima.
+- 01/12/2026 — decisões do titular sobre as 5 divergências: (1) entrada antecipada/saída tardia continuam 100%
+  autônomas, sem 1 clique (Pilar 4.1); (2) diária de véspera para madrugada antes do check-in (Pilar 4.2);
+  (3) extensão consultiva oportuna, sem spam (Pilar 3.3); (4) valor total na simulação de datas do anúncio
+  (Pilar 3.5); (5) fotos na saída = confirmação de check-out com encerramento cordial (Pilar 2.4).
+- 01/12/2026 — PROMPT 2 (reestruturação cognitiva de persona, roteiro e compositor) aplicado sem relaxar pilar:
+  manutenção com tato e privacidade (pequeno reparo pode esperar o checkout, por escolha do hóspede), desculpas só
+  diante de falha material real, roteiro consolidado sem regras duplicadas.

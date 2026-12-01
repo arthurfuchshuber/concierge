@@ -8,7 +8,8 @@ import { buildSystemPrompt } from "../system-prompt";
  * o que já está dito em outro lugar. O limite abaixo é só um alarme contra inchaço; se disparar, a saída é fundir
  * texto repetido, e subi-lo exige decisão explícita do dono do produto, registrada no AGENTS.md.
  */
-const MAX_TOTAL_CHARS = 85_000;
+/** 01/12/2026: 85.000 → 86.000 (PROMPT 2 do titular; registro no AGENTS.md). */
+const MAX_TOTAL_CHARS = 86_000;
 const MAX_PARAGRAPH_CHARS = 2_800;
 
 describe("orçamento do system prompt", () => {
