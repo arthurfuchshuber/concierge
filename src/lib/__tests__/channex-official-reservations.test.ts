@@ -115,6 +115,28 @@ describe("revisão recebida pelo feed de webhooks", () => {
     expect(raw).toBeGreaterThan(official);
     expect(ack).toBeGreaterThan(raw);
   });
+  it("revisão mascarada não apaga o identificador do hóspede já conhecido (e não chama o proxy)", async () => {
+    mockNetwork();
+    state.rows.property_reservations = [{ id: "res-1", guest_contacts: { code: "CODE-1", ota_guest_id: "airbnb:5" } }];
+    await puxarFeedReservas();
+    const write = state.calls.find(c => c.table === "property_reservations" && c.op === "upsert");
+    expect(write?.payload.guest_contacts.ota_guest_id).toBe("airbnb:5");
+    const urls = (fetch as unknown as { mock: { calls: Array<[string]> } }).mock.calls.map((c) => c[0]);
+    expect(urls.some((u) => u.includes("api_proxy"))).toBe(false);
+  });
+  it("reserva do Airbnb sem identificador ⇒ busca pelo proxy da Channex com o código e o canal da reserva", async () => {
+    mockNetwork();
+    state.rows.property_reservations = [{
+      id: "res-1", source: "channex", ota_name: "AirBNB",
+      guest_contacts: { code: "HMABC12345", ota_guest_id: null },
+      raw_payload: { channel_id: "0f6c2a55-1b7e-4c11-9a3e-2d4f5b6c7d8e" },
+    }];
+    await puxarFeedReservas();
+    const calls = (fetch as unknown as { mock: { calls: Array<[string, RequestInit?]> } }).mock.calls;
+    const proxy = calls.find((c) => c[0].includes("/channels/0f6c2a55-1b7e-4c11-9a3e-2d4f5b6c7d8e/action/api_proxy"));
+    expect(proxy).toBeDefined();
+    expect(JSON.parse(String(proxy![1]!.body))).toEqual({ request: { endpoint: "reservations/HMABC12345", method: "get" } });
+  });
   it("não envia ACK se a gravação oficial falhar", async () => {
     mockNetwork();
     state.errors.property_reservations = "write failed";

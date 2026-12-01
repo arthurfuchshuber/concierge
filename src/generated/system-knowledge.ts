@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-11-30T22:56:56.139Z";
+export const GENERATED_AT = "2026-12-01T12:22:25.275Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1698,6 +1698,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a4cbf4041070df14943a1116464db51b"
   },
   {
+    "doc_key": "rule:CX",
+    "kind": "rule",
+    "title": "Regra — CX",
+    "content": "Conta do hóspede no Airbnb pelo PROXY da Channex (01/12/2026).\n\nDesde 16/11/2026 a Channex entrega a reserva com `raw_message` mascarado (\"***\") e sem telefone: a Porta 1 da\nmemória do hóspede (`otaGuestAccountId`, que lia `reservation.guest_id` no payload bruto) passou a devolver nada,\ne o hóspede recorrente deixou de ser reconhecido. O proxy da Channex\n(`POST /channels/:channel_id/action/api_proxy`, o mesmo do envio de mensagens) responde à leitura\n`reservations/<código HM…>` com o objeto `reservation` do Airbnb, que traz o `guest_id` oficial.\n\nRegras:\n · só reserva da Channex vinda do Airbnb, com código oficial (`HM…`) e canal conhecido;\n · só o `guest_id` é lido da resposta (nada mais do Airbnb sai daqui; nada é registrado em log além de códigos);\n · o identificador gravado NUNCA é sobrescrito nem apagado por uma revisão posterior mascarada;\n · resultado da busca: `found` (gravado), `absent` (o Airbnb respondeu e não há identificador: definitivo) ou\n `error` (rede, proxy, prazo: tentar de novo depois). Quem chama decide o que fazer com cada um.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "5fd5ba4cbb32bcf5ecc0653a8d61360b"
+  },
+  {
     "doc_key": "rule:DateEditor",
     "kind": "rule",
     "title": "Regra — DateEditor",
@@ -2083,6 +2092,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/permissions/permission.admin.server.ts",
     "audience": [],
     "content_hash": "93b52049708bd617f4de5b64dd9fd744"
+  },
+  {
+    "doc_key": "rule:ensureReservationGuestId",
+    "kind": "rule",
+    "title": "Regra — ensureReservationGuestId",
+    "content": "Garante o identificador do hóspede de UMA reserva: se já existe, devolve; senão busca pelo proxy e grava em\n`guest_contacts.ota_guest_id` (sem tocar nos outros campos e só se ainda estiver vazio). O desfecho da busca fica\nem `guest_contacts.ota_guest_lookup` para não repetir chamadas à Channex: `absent` espera 7 dias, `error` 1 hora.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "68c7c4d3fa2503340ad566e9e69ce4aa"
   },
   {
     "doc_key": "rule:ensureTenantWebhook",
@@ -4963,6 +4981,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/learning/learning.ts",
     "audience": [],
     "content_hash": "208a7665064fb267f52c446fb2dea7fa"
+  },
+  {
+    "doc_key": "rule:repairMissingGuestIds",
+    "kind": "rule",
+    "title": "Regra — repairMissingGuestIds",
+    "content": "Reparo contínuo: completa o identificador das reservas do Airbnb que ainda não o têm (as mais recentes primeiro),\naté `limit` por chamada. Roda a cada execução do relógio da memória; quando não há o que reparar, não chama a\nChannex. Devolve quantas foram completadas e quantas falharam por instabilidade.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "2d2415234b03a3fb95a932d9efbd37bb"
   },
   {
     "doc_key": "rule:replaceList",
@@ -8604,13 +8631,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12028",
     "kind": "rule",
     "title": "Regra em worker.server.ts",
+    "content": "Reserva sem identificador do hóspede (payload mascarado pela Channex desde 16/11/2026): busca pelo proxy e grava.\n`found` ⇒ o vínculo pode ser refeito; `absent` ⇒ o Airbnb não tem identificador (definitivo); `error` ⇒ instável.",
+    "source_path": "src/lib/guest-memory/worker.server.ts",
+    "audience": [],
+    "content_hash": "5516881c3cc7189bc417416e8577c117"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12574",
+    "kind": "rule",
+    "title": "Regra em worker.server.ts",
     "content": "Entrega um alerta à equipe do SaaS (push aos administradores + registro em `ai_alerts`), no máximo um por tipo\na cada 6 h. Devolve se entregou. Só códigos e contagens: nunca conteúdo.",
     "source_path": "src/lib/guest-memory/worker.server.ts",
     "audience": [],
     "content_hash": "c9c960aafdee92349449188573c50f4e"
   },
   {
-    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12819",
+    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:13365",
     "kind": "rule",
     "title": "Regra em worker.server.ts",
     "content": "Aprendizado contínuo (10/11/2026): depois que a memória da estadia é GRAVADA (uma vez por estadia, pela\nposse exclusiva), aciona o extrator de aprendizado com a conversa. O que ele registra e como entra em uso é\nregra do módulo de aprendizado (`src/lib/guest-ai-learning/`), não deste processo. Falha aqui nunca afeta a memória.",

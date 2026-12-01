@@ -49,6 +49,12 @@ Aprendizado pós-estadia: depois de gravar o resumo, o processo aciona o extrato
 `GUEST_AI_LEARNING_EXTRACTOR=on` e segue as regras do módulo de aprendizado (`src/lib/guest-ai-learning/`). O custo
 dele é registrado em origem própria e não se mistura com o da memória.
 
+Identificação do hóspede: o perfil é ligado pela conta do hóspede no Airbnb. Desde 16/11/2026 a Channex entrega a
+reserva mascarada; o identificador vem do proxy da Channex (`reservations/<código>`), buscado na entrada da reserva,
+pelo próprio processo antes de pular uma estadia, e por um reparo contínuo a cada execução (até 10 reservas). Migration
+`20261201120000_guest_memory_titular_identity.sql`: corrige a leitura do registro bruto e devolve à fila as estadias
+puladas por falta de identificação.
+
 ## Acompanhamento
 
 - Resposta de cada execução (em `net._http_response`): estadias processadas, gravadas, adiadas, com falha, ainda não

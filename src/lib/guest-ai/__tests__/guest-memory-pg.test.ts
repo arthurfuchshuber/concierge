@@ -21,6 +21,7 @@ const MIG = (f: string) => path.join(REPO, "supabase/migrations", f);
 const HERE = (f: string) => path.join(__dirname, "pg", f);
 const MIGRATION = MIG("20261130210000_guest_ai_guest_memory.sql");
 const SCHEDULE = MIG("20261130233000_guest_memory_schedule.sql");
+const IDENTITY = MIG("20261201120000_guest_memory_titular_identity.sql");
 let pg: PgCluster;
 
 /** Roda um arquivo SQL (com meta-comandos do psql) como o dono do banco de teste. */
@@ -54,7 +55,7 @@ const holdProfile = (canonicalId: string, seconds: number) =>
 describe.skipIf(!PG_AVAILABLE)("Memória do hóspede · migration contra PostgreSQL real", () => {
   beforeAll(async () => {
     pg = startCluster(
-      [HERE("budget-listing-stub.sql"), HERE("guest-memory-fixture.sql"), HERE("guest-memory-seed.sql"), MIGRATION, SCHEDULE],
+      [HERE("budget-listing-stub.sql"), HERE("guest-memory-fixture.sql"), HERE("guest-memory-seed.sql"), MIGRATION, SCHEDULE, IDENTITY],
       { bin: process.env.GUEST_AI_PG_BIN },
     );
     file(HERE("guest-memory-tests.sql"));
@@ -75,6 +76,37 @@ describe.skipIf(!PG_AVAILABLE)("Memória do hóspede · migration contra Postgre
   it("as migrations podem ser reaplicadas sem erro", () => {
     expect(() => file(MIGRATION)).not.toThrow();
     expect(() => file(SCHEDULE)).not.toThrow();
+    expect(() => file(IDENTITY)).not.toThrow();
+  });
+
+  it("titular de reserva antiga: lê o identificador na revisão PLANA da Channex, ignorando a revisão mascarada", async () => {
+    await pg.sql(`select t.reserva(96, 1, -4, -1, '2 hours', '{"names":["Diego Prado Alves"]}');
+      insert into public.channex_raw_records (entity_type, channex_id, payload) values
+        ('booking_revision', 'rev-96a', jsonb_build_object('booking_id', 'bk-96', 'ota_name', 'AirBNB', 'raw_message', '***')),
+        ('booking_revision', 'rev-96b', jsonb_build_object('booking_id', 'bk-96', 'ota_name', 'AirBNB', 'raw_message', '{"reservation":{"guest_id":313538293}}'));`);
+    expect(await owner(`select ota from public.guest_ai_stay_memory_titular('${R(96)}')`)).toBe("airbnb:313538293");
+    expect(await owner(`select t.claim('k96', '${R(96)}')`)).toBe("claimed");
+    expect(await server(`select public.guest_ai_stay_memory_bind_titular('${R(96)}', '${await token("k96")}') ->> 'result'`)).toBe("bound");
+    expect(await owner(`select count(*) from public.guest_ai_guest_identities where value = 'airbnb:313538293'`)).toBe("1");
+  });
+
+  it("a função de titular continua interna: nenhum papel de aplicação executa", async () => {
+    for (const role of ["anon", "authenticated", "service_role", "sandbox_exec"])
+      expect(await owner(`select has_function_privilege('${role}', 'public.guest_ai_stay_memory_titular(uuid)', 'EXECUTE')::text`)).toBe("false");
+  });
+
+  it("estadia pulada por falta de identificação volta para a fila; as demais puladas não", async () => {
+    await pg.sql(`select t.reserva(97, 1, -4, -1, '2 hours', '{"names":["Elisa Moura Reis"]}');
+      select t.reserva(98, 1, -4, -1, '2 hours', '{"ota_guest_id":"airbnb:9898","names":["Fabio Lins Rocha"]}');
+      insert into public.guest_ai_stay_memory_runs (reservation_id, tenant_id, status, reason)
+        select t.res(97), p.owner_id, 'skipped', 'titular_no_anchor' from public.properties p where p.id = 'a0000000-0000-0000-0000-000000000001'
+        union all
+        select t.res(98), p.owner_id, 'skipped', 'material_missing' from public.properties p where p.id = 'a0000000-0000-0000-0000-000000000001';`);
+    file(IDENTITY);
+    expect(await owner(`select status || '/' || reason from public.guest_ai_stay_memory_runs where reservation_id = '${R(97)}'`)).toBe("waiting/reopened_identity");
+    expect(await owner(`select status || '/' || reason from public.guest_ai_stay_memory_runs where reservation_id = '${R(98)}'`)).toBe("skipped/material_missing");
+    const pending = await pg.sql(`select reservation_id from public.guest_ai_pending_stay_memories(200)`, { role: "service_role" });
+    expect(pending).toContain(R(97));
   });
 
   it("relógio: um único agendamento, a cada 5 minutos, com espera de 150 s e sem limite no corpo", async () => {
