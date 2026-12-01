@@ -828,6 +828,62 @@ describe("Memória pós-checkout · 23h do dia do check-out, paralelo, até a fi
   });
 });
 
+describe("Memória pós-checkout · reserva mascarada: identificador pelo proxy da Channex", () => {
+  const masked = () => {
+    const s = one();
+    s.bind = { kind: "no_anchor", reason: "no_anchor" };
+    return s;
+  };
+  it("identificador encontrado ⇒ vincula de novo e grava o resumo", async () => {
+    const s = masked();
+    const asked: string[] = [];
+    (s as GuestMemoryStore).resolveGuestIdentity = async (id) => {
+      asked.push(id);
+      s.bind = { kind: "bound" };
+      return "found";
+    };
+    const p = provider([okJson(output())]);
+    expect(await run(s, p)).toMatchObject({ recorded: 1, skipped: 0, deferred: 0 });
+    expect(asked).toEqual(["r1"]);
+  });
+  it("instabilidade na busca ⇒ ADIA (volta à fila, sem tentativa, sem chamada ao modelo); nunca descarta", async () => {
+    const s = masked();
+    (s as GuestMemoryStore).resolveGuestIdentity = async () => "error";
+    const p = provider([okJson(output())]);
+    expect(await run(s, p)).toMatchObject({ deferred: 1, skipped: 0, recorded: 0 });
+    expect(p.calls).toHaveLength(0);
+    expect(s.finishes).toEqual([["r1", "deferred", "titular_lookup_failed", false]]);
+    expect(s.runs.get("r1")).toMatchObject({ status: "waiting", attempts: 0, deferrals: 1 });
+  });
+  it("busca que lança também adia", async () => {
+    const s = masked();
+    (s as GuestMemoryStore).resolveGuestIdentity = async () => { throw new Error("x"); };
+    expect(await run(s, provider([okJson(output())]))).toMatchObject({ deferred: 1, skipped: 0 });
+  });
+  it("o Airbnb não tem identificador ⇒ pula (definitivo), sem chamar o modelo", async () => {
+    const s = masked();
+    (s as GuestMemoryStore).resolveGuestIdentity = async () => "absent";
+    const p = provider([okJson(output())]);
+    expect(await run(s, p)).toMatchObject({ skipped: 1, deferred: 0 });
+    expect(p.calls).toHaveLength(0);
+  });
+  it("reparo contínuo roda antes dos resumos e conta o que completou; falha no reparo não para a execução", async () => {
+    const s = one();
+    (s as GuestMemoryStore).repairGuestIdentities = async () => ({ checked: 3, found: 2, absent: 1, errors: 0 });
+    expect(await run(s, provider([okJson(output())]))).toMatchObject({ identitiesRepaired: 2, recorded: 1 });
+    const t = one();
+    (t as GuestMemoryStore).repairGuestIdentities = async () => { throw new Error("rede"); };
+    expect(await run(t, provider([okJson(output())]))).toMatchObject({ identitiesRepaired: 0, recorded: 1 });
+  });
+  it("desligado (sem GUEST_MEMORY_WORKER=on) ⇒ nem o reparo roda", async () => {
+    const s = one();
+    let repaired = 0;
+    (s as GuestMemoryStore).repairGuestIdentities = async () => (repaired++, { checked: 0, found: 0, absent: 0, errors: 0 });
+    expect((await run(s, provider([okJson(output())]), {})).status).toBe("off");
+    expect(repaired).toBe(0);
+  });
+});
+
 describe("Memória pós-checkout · alertas chegam à equipe (push aos administradores, um por tipo a cada 6 h)", () => {
   function fakeAdmin(existing: boolean) {
     const inserted: Array<Record<string, unknown>> = [];

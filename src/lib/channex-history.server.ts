@@ -1,5 +1,6 @@
 import { richReservationFields } from "@/lib/reservation-rich";
 import { otaGuestAccountId } from "@/lib/channex-guest-identity";
+import { keepKnownGuestId } from "@/lib/channex-guest-identity.server";
 /**
  * Carga retroativa (backfill) de tudo que a Channex expõe do passado para os
  * imóveis piloto: reservas (com contatos do hóspede), conversas + mensagens do
@@ -118,6 +119,15 @@ export async function backfillChannexHistory(): Promise<BackfillResult> {
     };
     if (contacts.ota_thread_id) threadToBooking.set(contacts.ota_thread_id, contacts);
     const rooms = (a.rooms ?? []) as any[];
+    // o identificador do hóspede já descoberto nunca é apagado por um payload mascarado (01/12/2026)
+    const { data: anterior } = await admin
+      .from("property_reservations")
+      .select("guest_contacts")
+      .eq("property_id", propertyId)
+      .eq("source", "channex")
+      .eq("external_uid", String(a.booking_id ?? b.id))
+      .maybeSingle();
+    const guestContacts = keepKnownGuestId(contacts, (anterior as { guest_contacts?: unknown } | null)?.guest_contacts);
     const { error } = await admin.from("property_reservations").upsert(
       {
         property_id: propertyId,
@@ -129,7 +139,7 @@ export async function backfillChannexHistory(): Promise<BackfillResult> {
         raw_summary: contacts.code ? `Reserva ${contacts.code}` : null,
         status: a.status === "cancelled" ? "cancelled" : "confirmed",
         synced_at: new Date().toISOString(),
-        guest_contacts: contacts as never,
+        guest_contacts: guestContacts as never,
         amount: num(a.amount),
         currency: clean(a.currency),
         ota_commission: num(a.ota_commission),

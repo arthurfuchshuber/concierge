@@ -1,5 +1,6 @@
 import { richReservationFields } from "@/lib/reservation-rich";
 import { otaGuestAccountId } from "@/lib/channex-guest-identity";
+import { ensureReservationGuestId, keepKnownGuestId } from "@/lib/channex-guest-identity.server";
 /**
  * Processamento da fila de webhooks do Channex.
  *
@@ -180,11 +181,14 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
   // do Airbnb não chegam como mensagem).
   const { data: anterior } = await admin
     .from("property_reservations")
-    .select("id, checkin_date, checkout_date, occupancy, status")
+    .select("id, checkin_date, checkout_date, occupancy, status, guest_contacts")
     .eq("property_id", propertyId)
     .eq("source", "channex")
     .eq("external_uid", String(bookingId))
     .maybeSingle();
+  // Desde 16/11/2026 a Channex mascara o payload bruto: o identificador já descoberto (por revisão anterior ou
+  // pelo proxy) nunca é apagado por uma revisão nova sem ele.
+  const guestContacts = keepKnownGuestId(contacts, (anterior as { guest_contacts?: unknown } | null)?.guest_contacts);
   const { error } = await admin.from("property_reservations").upsert(
     {
       property_id: propertyId,
@@ -196,7 +200,7 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
       raw_summary: contacts.code ? `Reserva ${contacts.code}` : null,
       status: a.status === "cancelled" ? "cancelled" : "confirmed",
       synced_at: new Date().toISOString(),
-      guest_contacts: contacts,
+      guest_contacts: guestContacts,
       amount: numero(a.amount),
       currency: txt(a.currency),
       ota_commission: numero(a.ota_commission),
@@ -212,6 +216,26 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
     { onConflict: "property_id,source,external_uid" },
   );
   if (error) throw new Error(error.message);
+  // Sem identificador do hóspede no payload: busca pelo proxy da Channex (falha não bloqueia a gravação; o reparo
+  // contínuo da memória tenta de novo depois).
+  if (!guestContacts.ota_guest_id && a.status !== "cancelled") {
+    try {
+      let gravadaId = (anterior as { id?: string } | null)?.id ?? null;
+      if (!gravadaId) {
+        const { data: nova } = await admin
+          .from("property_reservations")
+          .select("id")
+          .eq("property_id", propertyId)
+          .eq("source", "channex")
+          .eq("external_uid", String(bookingId))
+          .maybeSingle();
+        gravadaId = (nova as { id?: string } | null)?.id ?? null;
+      }
+      if (gravadaId) await ensureReservationGuestId(admin, gravadaId);
+    } catch {
+      console.error("[channex] identificador do hóspede");
+    }
+  }
   if (anterior && a.status !== "cancelled") {
     const nota = reservationChangeNote(anterior as never, {
       checkin_date: a.arrival_date,

@@ -251,6 +251,18 @@ export interface GuestMemoryStore {
   /** Acompanhamento das estadias pendentes (`guest_ai_stay_memory_backlog`). Só leitura. */
   backlog?(): Promise<StayMemoryBacklog>;
   /**
+   * Reserva sem identificador do hóspede (payload mascarado pela Channex desde 16/11/2026): busca pelo proxy e grava.
+   * `found` ⇒ o vínculo pode ser refeito; `absent` ⇒ o Airbnb não tem identificador (definitivo); `error` ⇒ instável.
+   */
+  resolveGuestIdentity?(reservationId: string): Promise<"found" | "absent" | "error">;
+  /** Reparo contínuo das reservas ainda sem identificador (poucas por execução). */
+  repairGuestIdentities?(): Promise<{
+    checked: number;
+    found: number;
+    absent: number;
+    errors: number;
+  }>;
+  /**
    * Entrega um alerta à equipe do SaaS (push aos administradores + registro em `ai_alerts`), no máximo um por tipo
    * a cada 6 h. Devolve se entregou. Só códigos e contagens: nunca conteúdo.
    */
@@ -334,6 +346,8 @@ export interface GuestMemoryCycleResult {
   overdue: number;
   /** Chamadas recusadas pelo provedor por excesso de chamadas nesta execução. */
   rateLimited: number;
+  /** Reservas que ganharam o identificador do hóspede pelo reparo contínuo nesta execução. */
+  identitiesRepaired: number;
   stoppedBy: "none" | "not_activated" | "time_budget" | "rate_limited";
   /** Alertas emitidos nesta execução. */
   alerts: GuestMemoryAlertCode[];
@@ -365,6 +379,7 @@ export async function runGuestMemoryCycle(
     notReady: 0,
     overdue: 0,
     rateLimited: 0,
+    identitiesRepaired: 0,
     stoppedBy: "none",
     alerts: [],
     backlog: null,
@@ -431,7 +446,19 @@ export async function runGuestMemoryCycle(
         await close("skipped", "material_missing");
         return;
       }
-      const bound = await deps.store.bindTitular(stay.reservationId, lease.token);
+      let bound = await deps.store.bindTitular(stay.reservationId, lease.token);
+      if (bound.kind === "no_anchor" && deps.store.resolveGuestIdentity) {
+        // sem identificador: busca pelo proxy da Channex; instabilidade ⇒ volta à fila, nunca descarta
+        const found = await deps.store
+          .resolveGuestIdentity(stay.reservationId)
+          .catch(() => "error" as const);
+        if (found === "error") {
+          await close("deferred", "titular_lookup_failed");
+          return;
+        }
+        if (found === "found")
+          bound = await deps.store.bindTitular(stay.reservationId, lease.token);
+      }
       if (bound.kind === "lease_lost") {
         leaseLost("bind");
         return;
@@ -580,6 +607,21 @@ export async function runGuestMemoryCycle(
       }
       await close("failed", "internal_error");
     }
+  }
+
+  // Reparo contínuo do identificador do hóspede (reservas recebidas mascaradas): poucas por execução, em paralelo.
+  try {
+    const repaired = await deps.store.repairGuestIdentities?.();
+    if (repaired) {
+      result.identitiesRepaired = repaired.found;
+      if (repaired.checked > 0)
+        log({
+          status: "identity_repair",
+          reason: `found_${repaired.found}_absent_${repaired.absent}_errors_${repaired.errors}`,
+        });
+    }
+  } catch {
+    /* o reparo nunca impede os resumos */
   }
 
   // Lê a fila, separa o que está pronto e processa em paralelo; repete enquanto houver tempo e estadia nova pronta.
@@ -964,6 +1006,16 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
         repeatedDeferrals: count("adiada_repetidamente"),
         abandonedLeases: count("posse_abandonada"),
       };
+    },
+
+    async resolveGuestIdentity(reservationId) {
+      const { ensureReservationGuestId } = await import("@/lib/channex-guest-identity.server");
+      return (await ensureReservationGuestId(admin, reservationId)).kind;
+    },
+
+    async repairGuestIdentities() {
+      const { repairMissingGuestIds } = await import("@/lib/channex-guest-identity.server");
+      return repairMissingGuestIds(admin, { limit: 10 });
     },
 
     async notify(code, detail) {
