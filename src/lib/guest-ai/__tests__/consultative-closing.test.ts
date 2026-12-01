@@ -94,7 +94,8 @@ describe("Condução consultiva · cenários (o que o modelo recebe para decidir
       ),
     );
     expect(p.user).toContain("Vou conversar com minha esposa");
-    expect(p.system).toMatch(/quem vai pensar recebe gentileza e a porta aberta/);
+    expect(p.system).toMatch(/respeitando quem precisa de tempo/);
+    expect(p.system).toMatch(/sem urgência artificial nem convite em resposta a cortesia/);
   });
 
   it("sem falsa urgência nem promessa: proibição explícita de escassez, prazo, procura e condição não declarada", () => {

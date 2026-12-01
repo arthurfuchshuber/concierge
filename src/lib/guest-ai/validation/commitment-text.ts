@@ -25,7 +25,7 @@
 import type { CommitmentKind, ModelDecision, PromisedTime } from "@/lib/guest-ai/orchestrator/contracts";
 import { findCalendarCollisions, type PropertyCalendarOccupancy } from "@/lib/guest-ai/calendar-occupancy";
 
-export const TEXT_COMMITMENT_VERSION = "text-commitment.2026-11-17.1";
+export const TEXT_COMMITMENT_VERSION = "text-commitment.2026-12-01.1";
 
 export type TextClaimModality = "promise" | "completed";
 export interface TextClaim {
@@ -57,6 +57,11 @@ export interface TextContext {
   extensionAlreadySuggested?: boolean;
   /** O turno atual do hóspede pede, ele mesmo, para ficar mais (aí falar da extensão é responder, não repetir). */
   guestAsksExtension?: boolean;
+  /**
+   * O imóvel tem acesso autônomo (`ctx:metodo_de_acesso`, 01/12/2026, GOVERNANCE.md Pilar 4.4): chegada tardia é
+   * orientada pela IA; dizer que vai verificar com a equipe ⇒ `text_late_arrival_relay`.
+   */
+  autonomousAccess?: boolean;
 }
 
 /**
@@ -163,7 +168,7 @@ export interface TextEvidence {
   calendarAvailability?: boolean;
 }
 
-export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_denies_portfolio", "text_extension_repeated"] as const;
+export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
 
 export interface TextCheck {
@@ -226,6 +231,21 @@ const ACTION = new RegExp(`\\b((${STEMS})\\w*|guarante\\w*|book\\w*|chang\\w*|ex
 const FIRST_PERSON_DONE = new RegExp(`\\b((${STEMS}|resolv|fi[zc]|consegu)\\w*(ei|amos|emos|imos|i)\\b|consegui|i have|i've|we have|we've|he (liberado|confirmado|enviado|avisado|resuelto)|hemos)\\b`);
 const RELAY = /\b(avis\w*|notif\w*|acion\w*|repass\w*|encaminh\w*|forward\w*|escalat\w*|contat\w*|contact\w*|ped\w* (a|para|a la) (equipe|anfitri\w*|equipo)|falar com|chamar|let (the )?(team|host) know|tell (the )?(team|host)|avisar al|contactar)\b/;
 const ASK_TEAM_TO_EVALUATE = /\b(avali\w*|verific\w*|consult\w*|ver se|check (with|if|whether)|evaluat\w*|review|revis\w*)\b/;
+
+/** Horário de chegada/recepção na mesma frase de um repasse à equipe (Pilar 4.4). */
+const ARRIVAL_TOPIC = /\b(receb\w*|chegada|chegar|chegue\w*|horario|arrival|arrive)\b/;
+/**
+ * "Vou verificar com a equipe a possibilidade de receber vocês nesse horário": repasse da chegada tardia à equipe.
+ * Com acesso autônomo isso é proibido (decisão do titular, 01/12/2026, GOVERNANCE.md Pilar 4.4). Pura.
+ */
+export function relaysLateArrivalToTeam(text: string): boolean {
+  return strip(String(text ?? ""))
+    .split(/[.!?\n]+/)
+    .some((sentence) => TEAM.test(sentence) && (RELAY.test(sentence) || ASK_TEAM_TO_EVALUATE.test(sentence)) && ARRIVAL_TOPIC.test(sentence));
+}
+
+/** Voz de compromisso: 1ª pessoa, destinatário do benefício ou futuro passivo (a oração fala de NÓS fazermos algo). */
+const COMMITMENT_VOICE = /\b(eu|nos|a gente|posso|podemos|consigo|conseguimos|te|lhe|para (voce|voces|vc|vcs)|pra (voce|voces|vc|vcs)|sera|serao|vai ser|vao ser|meu|minha|nosso|nossa|nossos|nossas|i|we|us|our|for you|yo|nosotros|para usted|para ti|le|les)\b/;
 
 const PROMISE = /\b(vou|vamos|irei|iremos|pode deixar|garanto|garantimos|fica (garantid|confirmad|liberad|reservad|combinad|aprovad)\w*|i will|i'll|we will|we'll|i guarantee|voy a|vamos a|le garantizo|queda (confirmad|garantizad|reservad)\w*)\b/;
 const COMPLETED_STATE = /\b(ja (foi|foram|esta|estao|ficou|ficaram)|foi (liberad|confirmad|aprovad|autorizad|resolvid|consertad|enviad|reservad|alterad|providenciad)\w*|(esta|estao) (liberad|confirmad|aprovad|autorizad|resolvid|consertad|garantid|reservad)\w*|has been|have been|was (released|confirmed|approved|fixed|resolved|sent|arranged)|(is|are) (confirmed|approved|authorized|guaranteed|booked|fixed|resolved|released)|already|ya (esta|fue)|(esta|estan) (confirmad|aprobad|autorizad)\w*)\b/;
@@ -339,7 +359,10 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
       // Credencial (17/11/2026, caso Marcela "tem porteiro?"): descrever como funciona a entrada ("o código do cofre é
       // liberado no dia da entrada") é informação; só promessa ou entrega em 1ª pessoa conta (acima). Mostrar o
       // código em si é barrado pelo guard de saída, que não muda.
-      else if (action && (strong || kind === "reservation_change")) unclassifiable += 1;
+      // Regra da plataforma descrita sem voz de compromisso (Frente 1, 01/12/2026, GOVERNANCE.md Pilar 3.7/4.5):
+      // "o cancelamento sem custo vale até 10/12", "toque em Alterar ou cancelar" é informação. Só a oração com
+      // 1ª pessoa, destinatário ("para você") ou futuro passivo ("será alterada") continua não classificável.
+      else if (action && (strong || kind === "reservation_change") && has(c, COMMITMENT_VOICE)) unclassifiable += 1;
     }
     // 4) Execução concluída em 1ª pessoa sem objeto reconhecido ("já providenciei", "i've sent it").
     if (!objectHit && firstDone && action) found.add("action_completed");
@@ -405,6 +428,8 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   // Extensão consultiva no máximo UMA vez por conversa (01/12/2026, GOVERNANCE.md Pilar 3.3), salvo o hóspede pedir.
   if (ctx.hasStay === true && ctx.extensionAlreadySuggested === true && ctx.guestAsksExtension !== true && suggestsStayExtension(reply))
     blocks.add("text_extension_repeated");
+  // Chegada tardia com acesso autônomo (01/12/2026, GOVERNANCE.md Pilar 4.4): a IA orienta, nunca repassa à equipe.
+  if (ctx.autonomousAccess === true && relaysLateArrivalToTeam(reply)) blocks.add("text_late_arrival_relay");
   // Portfólio (26/11/2026, caso Izabela): negar "outra acomodação" sem ter consultado o portfólio, ou havendo
   // alternativa livre no contexto, é afirmação sem fonte (uma nova tentativa).
   if (deniesOtherAccommodation(reply) && ctx.calendar && (ctx.calendar.alternatives == null || ctx.calendar.alternatives.length > 0))

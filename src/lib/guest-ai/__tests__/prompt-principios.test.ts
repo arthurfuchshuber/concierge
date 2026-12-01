@@ -20,7 +20,7 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-01.3");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-01.4");
     expect(PERSONA_VERSION).toBe("persona.2026-12-01.2");
   });
   it("roteiro enxuto: até 30 mil caracteres em qualquer canal, e cada fase recebe só o que é dela", () => {
@@ -63,7 +63,7 @@ describe("Pilar 1 · segurança de acesso e credenciais (D9/D13)", () => {
     );
   });
   it("ferramentas só para lugares, trajetos, clima e voos; nunca afirmar sem o retorno", () => {
-    has(/ferramentas só consultam lugares e trajetos da cidade, a previsão do tempo no imóvel e a situação de voos/, /sem o retorno delas, não afirme voo, clima, distância/);
+    has(/ferramentas só consultam lugares, trajetos, clima e voos/, /sem o retorno delas, não afirme nada disso/);
   });
 });
 
@@ -109,7 +109,7 @@ describe("Pilar 3 · comercial, preços e calendário", () => {
     );
   });
   it("valores: total na simulação do anúncio, nunca calculado, nunca repasse; desconto com benefícios reais e equipe", () => {
-    has(/simulação de datas direto no anúncio/, /nunca cite repasse ao anfitrião/, /diaria_media_real/, /Pedido de desconto: o valor já tem o desconto máximo/);
+    has(/simulação de datas direto no anúncio/, /nunca cite repasse ao anfitrião/, /diaria_media_real/, /Pedido de desconto, sem encaminhar: tarifa dinâmica/, /Encaminhe só se a pessoa insistir em tratar valores com o proprietário/);
   });
   it("extensão consultiva só com sinal do hóspede, noite livre, uma vez", () => {
     has(/Extensão consultiva, sem insistência/, /uma única vez na conversa, incluir essa diária na reserva dele/, /estadia\.prorrogacao_livre/);
@@ -117,12 +117,13 @@ describe("Pilar 3 · comercial, preços e calendário", () => {
 });
 
 describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
-  it("entrada antecipada e saída tardia autônomas; chegada depois do limite com verificação interna", () => {
+  it("entrada antecipada e saída tardia autônomas; chegada depois do limite: autônomo orienta, presencial verifica", () => {
     has(
       /você trata sozinha os pedidos de horário/,
       /a equipe entra em contato no próprio dia, sem prometer nem negar/,
       /Saída tardia: não é possível estender, nem com cobrança/,
-      /verificar internamente com a equipe a possibilidade de receber nesse horário e marque handoff com urgência alta, team_relay e other_conditions/,
+      /Com ctx:metodo_de_acesso autonomo, sem equipe nem encaminhamento/,
+      /Presencial ou nao_comprovado: diga que vai verificar internamente com a equipe a possibilidade de receber nesse horário e marque handoff com urgência alta, team_relay e other_conditions/,
     );
   });
   it("madrugada, véspera e previsões", () => {
@@ -133,8 +134,8 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
       /declare-a em guestEtas com o horário de chegada ao imóvel \(não o do voo\)/,
     );
   });
-  it("cancelamento e alterações: nunca decididos na conversa; postura fixa pelo fato calculado", () => {
-    has(/registre em formalChangeRequests/, /você nunca estimula, facilita nem é permissiva/, /ctx:cancelamento_sem_custo/, /nós não temos autonomia/);
+  it("cancelamento e alterações: dúvida é informação; pedido real com fatos, caminho no app e equipe em paralelo", () => {
+    has(/Dúvida sobre regras .* é informação/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /Não reembolsável: nenhuma das duas/, /nós não temos autonomia/);
   });
 });
 
@@ -151,7 +152,7 @@ describe("Pilar 6 · soberania da equipe", () => {
     has(
       /Encaminhamento silencioso/,
       /o reparo de algo com defeito .* a verificação interna de um pedido fora das regras da casa e o pedido para conferirem um objeto esquecido/,
-      /O que você pergunta à equipe em handoff\.question não é respondido antes ao hóspede/,
+      /O que você pergunta à equipe em handoff\.question não se antecipa ao hóspede/,
       /complexidade, insistência ou pedido para falar com alguém não são motivo para chamar a equipe/,
     );
   });

@@ -54,7 +54,7 @@ export interface OutputScanner {
 /** Estados de disponibilidade (espelho de `AvailabilityState["status"]`; conferido no `turn-chain.ts`). */
 export type AvailabilityStatus = "not_consulted" | "confirmed_available" | "confirmed_unavailable";
 
-export const SEMANTIC_VALIDATOR_VERSION = "semantic.2026-11-03.3";
+export const SEMANTIC_VALIDATOR_VERSION = "semantic.2026-12-01.1";
 
 export const SEMANTIC_BLOCKS = [
   "commitment_kinds_undeclared",
@@ -330,7 +330,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   }
 
   // 6c) B2.5 — o TEXTO confrontado com a estrutura e com a evidência do sistema (fail-closed).
-  const text = checkReplyAgainstDecision(d, { ...(input.officialTimes ?? { officialCheckin: null, officialCheckout: null }), inquiry: ctx.guest.phase === "inquiry", hasStay: !!ctx.guest.stay && !newInquiryOf(ctx), ...extensionHistoryOf(ctx) }, {
+  const text = checkReplyAgainstDecision(d, { ...(input.officialTimes ?? { officialCheckin: null, officialCheckout: null }), inquiry: ctx.guest.phase === "inquiry", hasStay: !!ctx.guest.stay && !newInquiryOf(ctx), ...extensionHistoryOf(ctx), autonomousAccess: ctx.guest.access?.accessMethod === "autonomous" }, {
     credentialReleaseAllowed: auth.credentialRelease === "allow",
     lateCheckoutAuthorizedTime: auth.lateCheckout.status === "authorized" ? auth.lateCheckout.time : null,
     humanOwnershipActive: !!own?.active || ctx.humanOwnership.openCaseCount > 0,

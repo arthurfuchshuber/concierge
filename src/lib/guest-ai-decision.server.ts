@@ -94,7 +94,12 @@ export type OpenDecisionResult =
   | { opened: true; id: string; kind: DecisionKind; reason: string }
   | { opened: false; code: "not_an_exception" | "already_authorized" | "pending_exists" | "exists" | "invalid" | "error"; reason?: string }
   /** Saída tardia com OUTRO check-in no dia da saída: não há o que decidir; a saída é pontual (aviso à equipe). */
-  | { opened: false; code: "same_day_turnover"; reason: string };
+  | { opened: false; code: "same_day_turnover"; reason: string }
+  /**
+   * Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md
+   * Pilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.
+   */
+  | { opened: false; code: "autonomous_late_arrival" };
 
 
 /**
@@ -175,7 +180,10 @@ export async function loadGuestBurst(
 }
 
 /** Abre a decisão pendente para um pedido de exceção do hóspede. Nunca lança. */
-export async function openHumanDecision(input: OpenDecisionInput, deps: { db?: DecisionDb } = {}): Promise<OpenDecisionResult> {
+export async function openHumanDecision(
+  input: OpenDecisionInput,
+  deps: { db?: DecisionDb; accessMethod?: (propertyId: string) => Promise<"autonomous" | "in_person" | "unknown"> } = {},
+): Promise<OpenDecisionResult> {
   const modelKind = decisionKindFromRequests(input.formalChangeRequests);
   if (!modelKind) return { opened: false, code: "not_an_exception" };
   try {
@@ -260,6 +268,18 @@ export async function openHumanDecision(input: OpenDecisionInput, deps: { db?: D
       officialCheckinMax: prop.checkin_time_max ?? null,
     });
     const lateArrivalCard = kind === "operational_concession" && !both && !!burst.lateArrival;
+    // Pilar 4.4 (01/12/2026): acesso autônomo ⇒ a chegada tardia é orientada pela IA, sem cartão. Só a EXISTÊNCIA de
+    // credencial cadastrada é lida (nunca o valor); leitura incerta ⇒ `unknown` ⇒ segue o cartão (padrão seguro).
+    if (lateArrivalCard) {
+      const method = await (deps.accessMethod
+        ? deps.accessMethod(conv.property_id)
+        : (async () => {
+            const { fetchAccessMethod } = await import("@/lib/guest-ai/data/credentials.server");
+            return fetchAccessMethod({ propertyId: conv.property_id }, { db: db as never });
+          })()
+      ).catch(() => "unknown" as const);
+      if (method === "autonomous") return { opened: false, code: "autonomous_late_arrival" };
+    }
     const options = lateArrivalCard
       ? buildDecisionOptions("operational_concession", null).map((o) =>
           o.id === "approve" ? { ...o, label: "Receber Mais Tarde" } : o,
