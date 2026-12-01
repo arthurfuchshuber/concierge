@@ -25,21 +25,25 @@ export const GUEST_ID_ABSENT_RETRY_MS = 7 * 24 * 3_600_000;
 /** Busca que falhou por instabilidade (`error`) é refeita depois deste intervalo. */
 export const GUEST_ID_ERROR_RETRY_MS = 60 * 60_000;
 
-/** Versão da leitura gravada em `ota_guest_lookup.v`: 2 = também telefone e nomes dos campos (01/12/2026). */
-export const GUEST_LOOKUP_VERSION = 2;
+/**
+ * Versão da leitura gravada em `ota_guest_lookup.v`: 2 = também telefone e nomes dos campos; 3 = telefone pelo
+ * campo REAL da resposta (`guest_phone_numbers`, conferido em produção em 01/12/2026 pelos nomes gravados).
+ */
+export const GUEST_LOOKUP_VERSION = 3;
 
 export type GuestIdLookup =
-  | { kind: "found"; otaGuestId: string; phone?: string | null; fields?: string[] }
-  | { kind: "absent"; phone?: string | null; fields?: string[] }
+  | { kind: "found"; otaGuestId: string; phone?: string | null; fields?: string[]; temporaryPhone?: boolean | null }
+  | { kind: "absent"; phone?: string | null; fields?: string[]; temporaryPhone?: boolean | null }
   | { kind: "error" };
 
 /**
  * Onde o telefone do HÓSPEDE pode vir na reserva do Airbnb. Lista fechada e só de campos do próprio hóspede: um
  * `phone` solto na reserva poderia ser de outra pessoa (anfitrião, anúncio) e nunca é lido. Os nomes dos campos
- * da resposta real ficam gravados em `ota_guest_lookup.fields` para conferir esta lista.
+ * da resposta real ficam gravados em `ota_guest_lookup.fields`; em 01/12/2026 eles mostraram que o campo real é
+ * `guest_phone_numbers` (lista), acompanhado de `has_temporary_phone_numbers`.
  */
 export const GUEST_PHONE_KEYS = {
-  reservation: ["guest_phone", "guest_phone_number"],
+  reservation: ["guest_phone_numbers", "guest_phone", "guest_phone_number"],
   guestObjects: ["guest", "guest_details", "guest_info", "primary_guest"],
   inGuestObject: ["phone", "phone_number"],
 } as const;
@@ -69,10 +73,36 @@ export function reservationFieldNames(reservation: Record<string, unknown>): str
   return [...new Set(out)].sort().slice(0, MAX_FIELDS);
 }
 
-/** Telefone do hóspede só dos campos do próprio hóspede (`GUEST_PHONE_KEYS`). */
+/**
+ * Número TEMPORÁRIO do Airbnb (`has_temporary_phone_numbers`): é um número de repasse da plataforma, que pode ser
+ * reaproveitado para outro hóspede e nunca é o WhatsApp da pessoa. Só `false` explícito libera o telefone;
+ * `true` ou ausente ⇒ nenhum telefone é gravado (nunca ligar um perfil por número que não é do titular).
+ */
+export function temporaryPhoneFlag(reservation: Record<string, unknown>): boolean | null {
+  const t = reservation["has_temporary_phone_numbers"];
+  return typeof t === "boolean" ? t : null;
+}
+
+/** Primeiro telefone válido de um valor que pode ser texto, número ou lista (o Airbnb manda lista). */
+function firstPhone(v: unknown): string | null {
+  if (Array.isArray(v)) {
+    for (const x of v) {
+      const p =
+        x && typeof x === "object" && !Array.isArray(x)
+          ? guestPhoneDigits((x as Record<string, unknown>)["number"] ?? (x as Record<string, unknown>)["phone"])
+          : guestPhoneDigits(x);
+      if (p) return p;
+    }
+    return null;
+  }
+  return guestPhoneDigits(v);
+}
+
+/** Telefone do hóspede só dos campos do próprio hóspede (`GUEST_PHONE_KEYS`) e só se não for temporário. */
 export function guestPhoneFromReservation(reservation: Record<string, unknown>): string | null {
+  if (temporaryPhoneFlag(reservation) !== false) return null;
   for (const k of GUEST_PHONE_KEYS.reservation) {
-    const p = guestPhoneDigits(reservation[k]);
+    const p = firstPhone(reservation[k]);
     if (p) return p;
   }
   for (const o of GUEST_PHONE_KEYS.guestObjects) {
@@ -114,9 +144,10 @@ export function guestIdFromProxyResponse(body: unknown): GuestIdLookup {
         : "";
   const phone = guestPhoneFromReservation(reservation);
   const fields = reservationFieldNames(reservation);
+  const temporaryPhone = temporaryPhoneFlag(reservation);
   return /^[A-Za-z0-9_-]{1,64}$/.test(s)
-    ? { kind: "found", otaGuestId: `airbnb:${s.toLowerCase()}`, phone, fields }
-    : { kind: "absent", phone, fields };
+    ? { kind: "found", otaGuestId: `airbnb:${s.toLowerCase()}`, phone, fields, temporaryPhone }
+    : { kind: "absent", phone, fields, temporaryPhone };
 }
 
 /** Uma leitura `reservations/<código>` pelo proxy do canal. Nunca lança. */
@@ -273,6 +304,8 @@ export async function ensureReservationGuestId(
       result: found.kind,
       v: GUEST_LOOKUP_VERSION,
       ...(found.kind !== "error" && found.fields ? { fields: found.fields } : {}),
+      // só o booleano (sem número): quantas reservas o Airbnb entrega com número temporário
+      ...(found.kind !== "error" && typeof found.temporaryPhone === "boolean" ? { temp_phone: found.temporaryPhone } : {}),
     },
     ...(found.kind === "found" && !known ? { ota_guest_id: found.otaGuestId } : {}),
     ...(phone && !hasPhones(contacts) ? { phones: [phone] } : {}),
