@@ -2,6 +2,8 @@
 
 Leia antes de mudar qualquer arquivo desta pasta. Vale para pessoas e agentes.
 
+**Contrato imutável:** `GOVERNANCE.md` (7 pilares do titular, 01/12/2026). Nenhuma mudança de prompt, persona, raciocínio, validação, dados ou canais pode violar, remover ou relaxar um pilar; mudar um pilar exige decisão expressa do titular registrada lá ANTES do código. Este arquivo detalha a operação; em conflito, vale o `GOVERNANCE.md`.
+
 ## Limites de responsabilidade
 - `slot.server.ts` é o ÚNICO ponto que os canais chamam. Contrato: só identificadores (`surface`, `conversationId`, `messageId`, `expectedOwnerId?`). Nunca cliente de banco, imóvel, dono, nome ou texto vindos do canal. Hoje devolve `null` (fallback humano); o Context Engine ainda não é chamado daqui.
 - `data/` RECUPERA dados. `context/` ORGANIZA o `GuestContext`. `policy/` DECIDE o que é permitido. Nenhuma camada faz o trabalho da outra.
