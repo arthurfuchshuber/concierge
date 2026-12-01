@@ -149,6 +149,27 @@ const TITLES: Record<string, string> = {
   "exclusive_for_airbnb_booking_snapshot.activations": "Ativações de exclusividade do Airbnb",
 };
 
+/**
+ * VALOR com dado financeiro em texto livre (caso real de 01/12/2026: `notes` da Channex trazia "Listing Base Price:
+ * 450.00 … Cohost Payout: … Cleaning Fee: …"). A trava pela CHAVE não pega isso; esta pega pelo conteúdo.
+ */
+const FINANCIAL_TEXT =
+  /\b(payout|payouts|fee|fees|price|prices|commission|tax|taxes|vat|repasse|taxa|taxas|comiss[aã]o|pre[cç]o|di[aá]ria|valor|amount|paid|cost|r\$|us\$|usd|brl|eur)\b|\b(r\$|us\$)/i;
+export function valueLooksFinancial(text: string): boolean {
+  return FINANCIAL_TEXT.test(text);
+}
+/** "Rótulo: valor Rótulo: valor" ⇒ pares (rótulo em snake_case). Sem o padrão ⇒ null. */
+export function labeledPairs(text: string): Array<{ label: string; value: string }> | null {
+  const re = /([A-Za-zÀ-ú][A-Za-zÀ-ú ]{1,60}?):\s*(.*?)(?=\s+[A-ZÀ-Ú][A-Za-zÀ-ú ]{1,60}?:|$)/g;
+  const out: Array<{ label: string; value: string }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const label = m[1]!.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    if (label) out.push({ label, value: m[2]!.trim() });
+  }
+  return out.length >= 2 ? out : null;
+}
+
 const isMasked = (s: string) => /^[*•x\s.-]*$/i.test(s) && /[*•]/.test(s);
 
 function primitiveText(v: unknown): string | null {
@@ -259,6 +280,38 @@ export function discoverDynamicReservationFacts(
         out.routes[path] = "masked";
         continue;
       }
+      // texto livre "Rótulo: valor …": cada rótulo segue a regra de chave (financeiro/credencial ao restrito)
+      const pairs = typeof v === "string" ? labeledPairs(text) : null;
+      if (pairs) {
+        for (const pr of pairs) {
+          const sub = `${path}.${pr.label}`;
+          const r2 = routeOfKey(source, sub);
+          const val = primitiveText(pr.value);
+          if (r2 === "credential" || r2 === "financial") {
+            out.routes[sub] = r2;
+            out.restricted[r2][sub] = pr.value;
+          } else if (val === null || /^n\/?a$/i.test(val)) {
+            out.routes[sub] = "masked";
+          } else if (valueLooksFinancial(`${pr.label} ${val}`)) {
+            out.routes[sub] = "financial";
+            out.restricted.financial[sub] = pr.value;
+          } else if (r2 === "contact" || r2 === "technical") {
+            out.routes[sub] = r2;
+          } else {
+            out.routes[sub] = "fact";
+            if (out.facts.length < MAX_FACTS)
+              out.facts.push({ key: `extra_${sub.replace(/\./g, "_").toLowerCase()}`, title: titleOf(sub, source), value: val, source });
+          }
+        }
+        out.routes[path] = "fact";
+        continue;
+      }
+      // valor solto com termo financeiro ⇒ restrito (nunca a IA), mesmo com chave neutra
+      if (valueLooksFinancial(text)) {
+        out.routes[path] = "financial";
+        out.restricted.financial[path] = v;
+        continue;
+      }
       out.routes[path] = "fact";
       if (out.facts.length < MAX_FACTS)
         out.facts.push({ key: `extra_${path.replace(/\./g, "_").toLowerCase()}`, title: titleOf(path, source), value: text, source });
@@ -340,6 +393,8 @@ export function sanitizePlatformFacts(raw: unknown): { facts: ReservationDynamic
     if (!/^extra_[a-z0-9_]{1,120}$/.test(key) || !title || !value || !source) continue;
     const bare = key.slice("extra_".length);
     if (CREDENTIAL.test(bare) || FINANCIAL.test(bare) || CONTACT.test(bare)) continue;
+    // defesa na leitura: valor com termo financeiro nunca entra (fatos gravados antes desta trava inclusive)
+    if (valueLooksFinancial(value) || valueLooksFinancial(title)) continue;
     facts.push({ key, title, value, source });
   }
   const occ = o["occupancy"] && typeof o["occupancy"] === "object" ? (o["occupancy"] as Record<string, unknown>) : null;

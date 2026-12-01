@@ -28,9 +28,10 @@ export const GUEST_ID_ERROR_RETRY_MS = 60 * 60_000;
 /**
  * Versão da leitura gravada em `ota_guest_lookup.v`: 2 = também telefone e nomes dos campos; 3 = telefone pelo
  * campo REAL da resposta (`guest_phone_numbers`, conferido em produção em 01/12/2026 pelos nomes gravados);
- * 4 = a reserva completa do Airbnb é guardada (`ota_reservation`) e vira fatos do Dossiê da estadia.
+ * 4 = a reserva completa do Airbnb é guardada (`ota_reservation`) e vira fatos do Dossiê da estadia;
+ * 5 = fatos refeitos com a trava financeira pelo CONTEÚDO (texto livre de `notes` com valores).
  */
-export const GUEST_LOOKUP_VERSION = 4;
+export const GUEST_LOOKUP_VERSION = 5;
 
 export type GuestIdLookup =
   | {
