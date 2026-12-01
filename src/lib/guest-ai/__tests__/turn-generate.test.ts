@@ -415,6 +415,34 @@ describe("IA · geração com a cadeia real e o Gateway real (transporte falso)"
     expect(dup.state).toBe("available");
   });
 
+  it("rajada antes da rede (01/12/2026): mensagem nova chega durante o preparo ⇒ nenhuma chamada ao modelo, slot em silêncio", async () => {
+    const p = fakeProvider(okJson(v6()));
+    const store = new MemoryTurnStore();
+    let checks = 0;
+    // 1ª conferência (entrada) não vê nada; a do momento da rede já vê a mensagem nova
+    const d = deps(p, { store, checkNewerGuestMessage: async () => (++checks === 1 ? "none" : "newer") });
+    expect(await generateGuestAiTurn(REQ, d)).toEqual({
+      status: "skipped",
+      code: "superseded_by_newer_message",
+      detail: null,
+    });
+    expect(p.calls).toBe(0);
+    expect(checks).toBeGreaterThanOrEqual(2);
+    // o turno não fica "gerando": registro fechado, sem custo (a reivindicação da mensagem nova o marca substituído)
+    const row = store.only();
+    expect(row.state).toBe("generation_failed");
+    expect(row.result?.outcomeCode).toBe("superseded");
+    expect(row.result?.gateway.costUsd).toBe(0);
+  });
+
+  it("rajada antes da rede: leitura incerta no momento da rede ⇒ gera normalmente", async () => {
+    const p = fakeProvider(okJson(v6()));
+    let checks = 0;
+    const d = deps(p, { checkNewerGuestMessage: async () => (++checks === 1 ? "none" : "unknown") });
+    expect((await generateGuestAiTurn(REQ, d)).status).toBe("stored");
+    expect(p.calls).toBeGreaterThan(0);
+  });
+
   it("rajada: com mensagem mais nova do hóspede, esta é dispensada (a mais nova responde ao conjunto); incerto ⇒ gera", async () => {
     const p = fakeProvider(okJson(v6()));
     const d = deps(p, { checkNewerGuestMessage: async () => "newer" });
