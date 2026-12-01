@@ -448,7 +448,7 @@ export async function runGuestMemoryCycle(
       }
       let bound = await deps.store.bindTitular(stay.reservationId, lease.token);
       if (bound.kind === "no_anchor" && deps.store.resolveGuestIdentity) {
-        // sem identificador: busca pelo proxy da Channex; instabilidade ⇒ volta à fila, nunca descarta
+        // sem identificador: confere só o banco (leitura pelo proxy proibida, 01/12/2026); erro de leitura ⇒ volta à fila
         const found = await deps.store
           .resolveGuestIdentity(stay.reservationId)
           .catch(() => "error" as const);
@@ -1014,12 +1014,11 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
     },
 
     async repairGuestIdentities() {
-      const { repairMissingGuestIds } = await import("@/lib/channex-guest-identity.server");
-      const out = await repairMissingGuestIds(admin, { limit: 10 });
-      // autocura dos eventos da plataforma (avaliações de webhook perdido): só banco, nenhuma chamada à Channex
+      // nenhuma leitura de reserva pela Channex (diretiva de 01/12/2026). Só a autocura dos eventos da plataforma
+      // (avaliações de webhook perdido), que roda apenas no banco.
       const { syncPendingPlatformEvents } = await import("@/lib/channex-platform-events.server");
       await syncPendingPlatformEvents(admin).catch(() => undefined);
-      return out;
+      return { checked: 0, found: 0, absent: 0, errors: 0 };
     },
 
     async notify(code, detail) {
