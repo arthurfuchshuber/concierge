@@ -140,6 +140,27 @@ describe("auto-descoberta de campos da reserva", () => {
     expect(routeOfKey("airbnb", "estimated_commission")).toBe("financial");
   });
 
+  it("caso real (01/12/2026): `notes` em texto livre com valores ⇒ cada rótulo pela sua regra; nenhum valor vai à IA", () => {
+    const notes =
+      "Listing Base Price: 450.00 Transient Occupancy Tax Paid Amount: N/A Listing Cancellation Payout: 450.00 Listing Cancellation Host Fee: 67.50 Occupancy Tax Amount Paid To Host: N/A Extra Guest Fee: 0.00 Cohost Payout: 120.00 Number Of Pets: 1 Cleaning Fee: 80.00";
+    const d = discoverDynamicReservationFacts("channex", { notes });
+    expect(d.facts).toEqual([
+      { key: "extra_notes_number_of_pets", title: "Notes number of pets (Channex)", value: "1", source: "channex" },
+    ]);
+    for (const v of ["450.00", "67.50", "120.00", "80.00"]) expect(JSON.stringify(d.facts)).not.toContain(v);
+    expect(Object.keys(d.restricted.financial)).toEqual(
+      expect.arrayContaining(["notes.listing_base_price", "notes.listing_cancellation_payout", "notes.cohost_payout", "notes.cleaning_fee", "notes.extra_guest_fee"]),
+    );
+    // valor solto com termo financeiro, mesmo com chave neutra
+    const e = discoverDynamicReservationFacts("airbnb", { remark: "Repasse de R$ 300 ao anfitrião" });
+    expect(e.facts).toEqual([]);
+    expect(e.restricted.financial).toEqual({ remark: "Repasse de R$ 300 ao anfitrião" });
+    // e o que já estava gravado antes da trava é barrado na leitura
+    expect(
+      sanitizePlatformFacts({ facts: [{ key: "extra_notes", title: "Notes (Channex)", value: notes, source: "channex" }] }).facts,
+    ).toEqual([]);
+  });
+
   it("valor mascarado ou vazio não vira fato (a Channex mascara desde 16/11)", () => {
     const d = discoverDynamicReservationFacts("channex", { notes: "***", arrival_hour: "", agent: "Airbnb" });
     expect(d.facts.map((f) => f.key)).toEqual(["extra_agent"]);

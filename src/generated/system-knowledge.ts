@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T14:33:51.615Z";
+export const GENERATED_AT = "2026-12-01T15:11:37.023Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2434,6 +2434,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/wide-window.ts",
     "audience": [],
     "content_hash": "c3fa117bc43dfa4a0c076eb1f1518ac3"
+  },
+  {
+    "doc_key": "rule:FINANCIAL_TEXT",
+    "kind": "rule",
+    "title": "Regra — FINANCIAL_TEXT",
+    "content": "VALOR com dado financeiro em texto livre (caso real de 01/12/2026: `notes` da Channex trazia \"Listing Base Price:\n450.00 … Cohost Payout: … Cleaning Fee: …\"). A trava pela CHAVE não pega isso; esta pega pelo conteúdo.",
+    "source_path": "src/lib/reservation-dynamic-facts.ts",
+    "audience": [],
+    "content_hash": "2b9affb68a44699bd686b0962afebf53"
   },
   {
     "doc_key": "rule:findCalendarCollisions",
