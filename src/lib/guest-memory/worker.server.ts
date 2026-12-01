@@ -1015,7 +1015,11 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
 
     async repairGuestIdentities() {
       const { repairMissingGuestIds } = await import("@/lib/channex-guest-identity.server");
-      return repairMissingGuestIds(admin, { limit: 10 });
+      const out = await repairMissingGuestIds(admin, { limit: 10 });
+      // autocura dos eventos da plataforma (avaliações de webhook perdido): só banco, nenhuma chamada à Channex
+      const { syncPendingPlatformEvents } = await import("@/lib/channex-platform-events.server");
+      await syncPendingPlatformEvents(admin).catch(() => undefined);
+      return out;
     },
 
     async notify(code, detail) {

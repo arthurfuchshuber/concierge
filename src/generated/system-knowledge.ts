@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T14:19:22.831Z";
+export const GENERATED_AT = "2026-12-01T14:33:51.615Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -501,6 +501,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d55e9a1a9530b8f795f100ead60fc4d"
   },
   {
+    "doc_key": "rule:alterationRequestNote",
+    "kind": "rule",
+    "title": "Regra — alterationRequestNote",
+    "content": "Registro do sistema na conversa: o que mudaria (datas, hóspedes), sem valores. Só o anfitrião aceita ou recusa\nna plataforma; a IA lê isto como fala do sistema e não promete nem nega o pedido.",
+    "source_path": "src/lib/channex-platform-events.ts",
+    "audience": [],
+    "content_hash": "75086023745bf53cd4b98e914f4f08eb"
+  },
+  {
     "doc_key": "rule:amenityDetails",
     "kind": "rule",
     "title": "Regra — amenityDetails",
@@ -823,6 +832,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/CleaningDayDetail.tsx",
     "audience": [],
     "content_hash": "cc720b1bf1b1a381e7f25d37af4461e5"
+  },
+  {
+    "doc_key": "rule:BR",
+    "kind": "rule",
+    "title": "Regra — BR",
+    "content": "Núcleo PURO dos eventos da plataforma (01/12/2026): texto do pedido de alteração e registro da avaliação.\nSem banco, rede ou relógio. Ver `channex-platform-events.server.ts`.",
+    "source_path": "src/lib/channex-platform-events.ts",
+    "audience": [],
+    "content_hash": "6bef01ee8d0a845b44c6dcfb89641b80"
   },
   {
     "doc_key": "rule:brl",
@@ -7287,6 +7305,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "16990cfbdec38ae3631d1198e3a5df7a"
   },
   {
+    "doc_key": "rule:src/lib/channex-platform-events.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em channex-platform-events.server.ts",
+    "content": "EVENTOS DA PLATAFORMA QUE AINDA NÃO TINHAM DESTINO (01/12/2026, diretiva \"100% dos dados da Channex\").\n\nAntes, `alteration_request`, `review`, `published_review` e `rate_error` só ficavam no bruto\n(`channex_raw_records`) e disparavam a releitura de entidades. Agora cada um tem destino:\n - PEDIDO DE ALTERAÇÃO (`alteration_request`): registro do sistema na conversa da reserva (a IA e a equipe leem:\n o Airbnb não manda o cartão \"Alteração solicitada\" como mensagem) + encaminhamento e push à equipe, porque\n só o anfitrião aceita ou recusa na plataforma. Quando a alteração é aplicada, a revisão da reserva já grava\n \"antes → agora\" (`reservationChangeNote`).\n - AVALIAÇÃO (`review` / `published_review`): o objeto inteiro fica na reserva (`ota_reviews`, por id; equipe e\n memória, nunca a IA de atendimento); a do HÓSPEDE sobre a estadia, se não estiver oculta, entra também nas\n avaliações do anúncio (`normalized.reviews`, mesmo formato da carga do histórico, de onde o Dossiê tira só o\n \"Public review\").\n - ERRO DE TARIFA/CALENDÁRIO (`rate_error`): alerta em `ai_alerts` + push aos administradores, no máximo um por\n imóvel e tipo a cada 6 h.\nTudo idempotente; `syncPendingPlatformEvents` (relógio da memória do hóspede, a cada 5 min) reaplica o que um\nwebhook perdido deixou para trás. Nunca lança para quem chama; logs só com códigos.",
+    "source_path": "src/lib/channex-platform-events.server.ts",
+    "audience": [],
+    "content_hash": "e263b349c26c3a57de6289f39596f589"
+  },
+  {
     "doc_key": "rule:src/lib/channex-sender.server.ts:0",
     "kind": "rule",
     "title": "Regra em channex-sender.server.ts",
@@ -9616,6 +9643,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/OperationWorkspace.tsx",
     "audience": [],
     "content_hash": "543521cbc2636015c7611f3452c2b283"
+  },
+  {
+    "doc_key": "rule:syncPendingPlatformEvents",
+    "kind": "rule",
+    "title": "Regra — syncPendingPlatformEvents",
+    "content": "Autocura: reaplica as avaliações recebidas por webhook que ainda não estão na reserva (webhook perdido, ou\nrecebidas antes desta versão). Barato: só banco, nenhuma chamada à Channex.",
+    "source_path": "src/lib/channex-platform-events.server.ts",
+    "audience": [],
+    "content_hash": "aa0128c5645f2f372368216b29ec689b"
   },
   {
     "doc_key": "rule:syncPilotAvailability",

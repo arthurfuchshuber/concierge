@@ -340,6 +340,14 @@ export async function puxarFeedReservas(): Promise<{ recebidas: number; processa
 }
 
 /** Processa os itens pendentes da fila. Seguro para rodar em paralelo/repetidamente. */
+/** Eventos do webhook da Channex conhecidos em 01/12/2026; fora daqui = novidade registrada. */
+export const KNOWN_CHANNEX_EVENTS: ReadonlySet<string> = new Set([
+  "ari", "message", "new_message", "inquiry", "alteration_request", "review", "published_review", "rate_error",
+  "message_thread_booking_assigned", "reservation_request", "accepted_reservation", "declined_reservation",
+  "updated_channel", "new_channel", "activate_channel", "deactivate_channel", "disconnect_channel", "sync_error",
+  "booking_unmapped_room", "booking_unmapped_rate",
+]);
+
 export async function processarFilaChannex(limite = 20): Promise<{ processados: number; falhas: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: pendentes } = await supabaseAdmin
@@ -364,7 +372,21 @@ export async function processarFilaChannex(limite = 20): Promise<{ processados: 
         await importAriWebhook(item.payload);
       } else if (!evento || evento.startsWith("booking")) {
         await aplicarReserva(supabaseAdmin, item.payload);
+      } else if (evento === "alteration_request" || evento === "review" || evento === "published_review" || evento === "rate_error") {
+        // 100% dos dados (01/12/2026): eventos que antes só ficavam no bruto agora têm destino próprio
+        const ev = await import("@/lib/channex-platform-events.server");
+        if (evento === "alteration_request") await ev.applyAlterationRequest(supabaseAdmin, item.payload);
+        else if (evento === "rate_error") await ev.alertRateError(supabaseAdmin, item.payload);
+        else await ev.applyReviewWebhook(supabaseAdmin, item.payload);
       } else {
+        // Tipo de evento nunca visto (01/12/2026): registra a novidade (só o nome) para a administração saber
+        if (evento && !KNOWN_CHANNEX_EVENTS.has(evento)) {
+          console.info("[channex-discovery] evento novo do webhook", evento);
+          const { saveRawRecords } = await import("@/lib/channex-raw.server");
+          await saveRawRecords([
+            { entity_type: "discovery:webhook_event", channex_id: evento, payload: { event: evento, seen_at: new Date().toISOString() }, source: "discovery" },
+          ]).catch(() => 0);
+        }
         // Qualquer outro evento (quarto, propriedade, tarifa, canal, anúncio...):
         // relê as entidades da Channex e grava tudo (throttle de 5 min no banco).
         const { syncChannexEntities } = await import("@/lib/channex-entity-sync.server");
