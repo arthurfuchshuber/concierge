@@ -15,7 +15,6 @@ import {
   externalToolAvailability,
 } from "../external-http.server";
 import { TOOL_MAX_CALLS_PER_TURN, type ExternalHttp, type GuestToolContext } from "../contracts";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 
 const CTX: GuestToolContext = {
   origin: { lat: -25.5163, lng: -54.5854 },
@@ -211,12 +210,5 @@ describe("teto de custo por turno", () => {
     expect(out.filter((o) => o.ok)).toHaveLength(TOOL_MAX_CALLS_PER_TURN);
     expect(out.filter((o) => o.error === "limite_atingido")).toHaveLength(2);
     expect(e).toHaveBeenCalledTimes(TOOL_MAX_CALLS_PER_TURN);
-  });
-});
-
-describe("prompt: nunca afirmar voo ou tempo sem retorno da consulta", () => {
-  it("regra presente", () => {
-    const sys = buildSystemPrompt("whatsapp");
-    expect(sys).toMatch(/Nunca afirme horário de voo nem previsão do tempo sem o retorno da consulta/);
   });
 });

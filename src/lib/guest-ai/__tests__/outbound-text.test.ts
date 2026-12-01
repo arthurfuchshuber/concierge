@@ -17,7 +17,6 @@ import {
   type OutboundContext,
 } from "@/lib/guest-ai/outbound-text";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 
 const CREDS = { lockCode: "2610", gateCode: "4455", pinCode: null, wifiPassword: "praia2026", accessInstructions: "O cofre fica à direita da porta." };
 const PROP = { checkin_time: "15:00", checkout_time: "11:00", host_name: "Arthur", wifi_ssid: "Casa_Praia", marketplace_links: [{ label: "Mercado", url: "https://loja.exemplo/m" }] };
@@ -168,20 +167,5 @@ describe("slot autônomo · nenhuma tag crua e credencial real antes do envio", 
   it("encaminhamento pedido pela decisão também sai sem tag crua", async () => {
     const r = await requestGuestAiReply(REQ, deps("Já avisei a equipe {{handoff}}.", async () => ctx(), { handoffNeeded: true, internalQuestion: "Verificar cofre" }));
     expect(r).toMatchObject({ handoff: true, reply: "Já avisei a equipe." });
-  });
-});
-
-describe("roteiro · sem jargão de SAC e com exemplos de ouro", () => {
-  const p = buildSystemPrompt("airbnb");
-  it("a frase de exemplo copiada pelo modelo saiu do prompt e as frases passivas estão proibidas", () => {
-    expect(p).not.toContain("o problema vai ser verificado o quanto antes");
-    expect(p).toMatch(/Estilo: nada de clichês de SAC/);
-    expect(p).toContain("seu relato foi registrado");
-    expect(p).toMatch(/Encaminhamento 100% silencioso/);
-  });
-  it("quatro exemplos de tom: acesso, consulta, aparelho e indicação local, avisando para não copiar fatos", () => {
-    expect(p).not.toMatch(/Exemplo \d \(/);
-    expect(p).toMatch(/não existe frase certa para reproduzir/);
-    expect(p).toMatch(/dossiê, da reserva, do anúncio e das fontes integradas/);
   });
 });

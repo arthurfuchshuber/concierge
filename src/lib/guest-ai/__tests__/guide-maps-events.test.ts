@@ -10,13 +10,7 @@ import { buildPlaybook } from "@/lib/playbook-build";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory, parseGuideContext } from "@/lib/guest-ai/history";
 import { SECRET_MARKER, SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
-import {
-  CITY_EVENTS_TAG,
-  DOSSIER_TAG,
-  HISTORY_TAG,
-  buildSystemPrompt,
-} from "@/lib/guest-ai/system-prompt";
-import { GUEST_PERSONA, renderPersona } from "@/lib/guest-ai/persona";
+import { CITY_EVENTS_TAG, DOSSIER_TAG, HISTORY_TAG } from "@/lib/guest-ai/system-prompt";
 import { primaryDossierTarget } from "@/lib/guest-ai/data/property-access.server";
 import { fetchPropertyDossier } from "@/lib/guest-ai/data/property-dossier.server";
 import {
@@ -467,53 +461,6 @@ describe("formatação por canal", () => {
 // ─────────────────────────── prompts (Pilares 1–3 + refinamento) ───────────────────────────
 
 describe("System Prompt e persona: Google Maps, distância, eventos, formatação e hospitalidade", () => {
-  const sys = buildSystemPrompt("guide_chat");
-  it("lugares: conhecimento amplo + consultas em tempo real, refletindo a fonte; Explorar fora", () => {
-    expect(sys).not.toContain("recomendacoes_google_maps");
-    expect(sys).toMatch(/Google Maps \/ Google Meu Negócio/);
-    expect(sys).toMatch(/nota no Google com o total de avaliações quando constar e se está aberto agora/);
-    expect(sys).toMatch(/O dossiê descreve só o imóvel/);
-  });
-  it("distância só do trajeto real consultado; tempo nunca escrito", () => {
-    expect(sys).toMatch(/informe sempre a distância física do trajeto/);
-    expect(sys).toMatch(/usando somente distancia_m \(ou distancia_texto\) devolvida pelas consultas/);
-    expect(sys).toMatch(/Quando a consulta não trouxer distância .* não informe distância nenhuma/);
-    expect(sys).toMatch(/Nunca calcule nem estime distância por conta própria/);
-    expect(sys).toMatch(/Tempo de deslocamento: não ofereça por iniciativa própria/);
-    expect(sys).toMatch(/varia com o trânsito, os semáforos, o horário e o ritmo da caminhada/);
-    expect(sys).toMatch(/Nunca escreva minutos ou horas de deslocamento/);
-  });
-  it("eventos só do bloco; desconhecido ⇒ admite que não sabe", () => {
-    expect(sys).toContain(`<${CITY_EVENTS_TAG}>`);
-    expect(sys).toMatch(/diga com franqueza que não tem informações sobre ele/);
-    expect(sys).toMatch(/contexto_do_guia/);
-  });
-  it("estrutura arejada e sem letras estilizadas em qualquer canal", () => {
-    for (const ch of ["airbnb", "whatsapp", "guide_chat"] as const) {
-      const s = buildSystemPrompt(ch);
-      expect(s).toMatch(/parágrafos curtos e objetivos/);
-      expect(s).toMatch(/nunca use letras estilizadas/);
-    }
-  });
-  it("mapas nunca justificam revelar credenciais", () => {
-    expect(sys).toMatch(/Mapas e rotas nunca justificam revelar senhas/);
-  });
-  it("refinamento: sem saudação repetida, sem ping-pong, visão natural, avarias com urgência alta e sem culpa", () => {
-    expect(sys).toMatch(/não reabra a resposta com 'Olá', 'Oi de novo'/);
-    expect(sys).toMatch(/Resolva por completo em uma resposta/);
-    expect(sys).toMatch(
-      /Nunca diga que recebeu a foto, a imagem ou o vídeo, nem agradeça pelo envio/,
-    );
-    // 11/11/2026: urgência pela gravidade (high em risco real ou comodidade essencial inutilizável); 01/12/2026: 3 níveis
-    expect(sys).toMatch(/acione a equipe já \(strategy answer_and_handoff, handoff\.needed true, urgência high\)/);
-    expect(sys).toMatch(/high quando a comodidade essencial ficou inutilizável/);
-    expect(sys).toMatch(/não assuma culpa formal \(como 'a culpa foi nossa'\)/);
-    expect(sys).toMatch(/nunca dizer quando o técnico chega nem quando fica pronto/);
-    expect(sys).toMatch(/Chame a pessoa pelo nome de quem está escrevendo agora/);
-    const persona = renderPersona(GUEST_PERSONA);
-    expect(persona).toMatch(/não confirme o recebimento de mensagens, fotos ou áudios/);
-    expect(persona).toMatch(/parágrafos curtos, com quebras de linha naturais/);
-  });
   it("o cabeçalho das fotos para o modelo também pede resposta natural", () => {
     const src = readFileSync(
       path.resolve(__dirname, "..", "turn", "generator.server.ts"),

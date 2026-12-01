@@ -60,8 +60,8 @@ describe("refusalCodeWithReason", () => {
 describe("roteiro da IA", () => {
   const SYSTEM_PROMPT_TEXT_FOR_TESTS = buildSystemPrompt("airbnb");
   it("padrão é responder; silêncio é exceção; primeira pessoa", () => {
-    expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).toMatch(/padrão é RESPONDER/);
-    expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).toMatch(/silêncio é a exceção/i);
+    expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).toMatch(/Seu padrão é responder/);
+    expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).toMatch(/O silêncio \(shouldReply false, strategy silence, reply vazio\) é para quando nada resta a dizer/);
     expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).toMatch(/primeira pessoa/);
     expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).not.toMatch(/Silêncio é um resultado legítimo/);
   });
@@ -81,41 +81,11 @@ describe("nova tentativa", () => {
   });
 });
 
-describe("retomada depois de atendimento humano", () => {
-  it("o prompt manda seguir o contexto, sem responder às cegas", () => {
-    for (const sys of [buildSystemPrompt("airbnb")]) {
-      expect(sys).toMatch(/Retomada depois de atendimento humano/);
-      expect(sys).toMatch(/Reconstrua o estado real/);
-      expect(sys).toMatch(/perguntas feitas durante a pausa que ninguém respondeu/);
-    }
-  });
-});
-
 describe("responder só ao que foi dito e fatos sem fonte (16/11/2026, caso Ilizandra)", () => {
-  it("vale para qualquer assunto, sem virar obrigação de ampliar", () => {
-    for (const sys of [buildSystemPrompt("airbnb")]) {
-      expect(sys).toMatch(/Responda ao que a pessoa disse ou perguntou e nada além/);
-      expect(sys).toMatch(/Ampliar a orientação só vale quando, naquele contexto, ajuda de verdade/);
-      expect(sys).toMatch(/nunca é obrigação/);
-      expect(sys).toMatch(/Também não afirme o contrário sem fonte/);
-    }
-  });
   it("as regras de abertura não mandam mais 'convite para ajudar' nem 'ficar à disposição' num cumprimento", () => {
     const sys = buildSystemPrompt("airbnb");
     expect(sys).not.toMatch(/simpatia e um convite para ajudar/);
     expect(sys).not.toMatch(/fique à disposição de forma natural/);
-  });
-});
-
-describe("aviso de chegada sem despejo (16/11/2026, caso Ricardo)", () => {
-  it("acolhe e confirma a previsão, sem casa pronta, instruções já passadas nem pedido de aviso", () => {
-    const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/frase curta de agradecimento pelo aviso, e só/);
-    expect(sys).not.toMatch(/confirmando a previsão/);
-    expect(sys).toMatch(/Previsão de saída informada pelo hóspede/);
-    expect(sys).toMatch(/não acrescente o que não foi pedido \(casa pronta, instruções já passadas, pedido de aviso ao entrar, votos de viagem\)/);
-    expect(sys).toMatch(/Oriente o acesso só se ele perguntar ou se o histórico mostrar que ainda não tem o que precisa para entrar/);
-    expect(sys).not.toMatch(/deixando claro que a casa está esperando por eles/);
   });
 });
 

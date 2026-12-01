@@ -19,43 +19,42 @@ describe("prompt por fase (16/11/2026)", () => {
 
   it("consulta: regras de venda e calendário entram; marcos, chegada, acesso e avarias ficam de fora", () => {
     const s = sys("inquiry");
-    expect(s).toMatch(/Condução ao fechamento em consultas/);
-    expect(s).toMatch(/Período consultado/);
-    expect(s).toMatch(/Data que não dá para selecionar/);
-    expect(s).not.toMatch(/Os marcos da estadia merecem atenção/);
-    expect(s).not.toMatch(/Aviso de deslocamento ou de chegada/);
-    expect(s).not.toMatch(/DIÁLOGO INVESTIGATIVO/);
-    expect(s).not.toMatch(/Ciclo de uma checagem/);
+    expect(s).toMatch(/Consulta: no Airbnb a pessoa só escreve depois de escolher período e hóspedes/);
+    expect(s).toMatch(/periodo_consultado: reservavel_neste_anuncio/);
+    expect(s).not.toMatch(/Marcos: na primeira confirmação de que entraram/);
+    expect(s).not.toMatch(/Chegou não é entrou/);
+    expect(s).not.toMatch(/Problemas no imóvel: pese a gravidade/);
+    expect(s).not.toMatch(/Acesso: ctx:metodo_de_acesso/);
   });
 
   it("reserva antes da chegada e estadia: chegada, acesso, marcos e avarias entram; regras de consulta ficam de fora", () => {
     for (const phase of ["pre_stay", "in_stay"] as const) {
       const s = sys(phase);
-      expect(s).toMatch(/Aviso de deslocamento ou de chegada/);
-      expect(s).toMatch(/Tipo de acesso \(verdade do cadastro/);
-      expect(s).toMatch(/Os marcos da estadia merecem atenção/);
-      expect(s).toMatch(/DIÁLOGO INVESTIGATIVO/);
-      expect(s).not.toMatch(/Condução ao fechamento em consultas/);
-      expect(s).not.toMatch(/Período consultado/);
+      expect(s).toMatch(/Chegou não é entrou/);
+      expect(s).toMatch(/Acesso: ctx:metodo_de_acesso é a única verdade/);
+      expect(s).toMatch(/Marcos: na primeira confirmação de que entraram/);
+      expect(s).toMatch(/Problemas no imóvel: pese a gravidade/);
+      expect(s).not.toMatch(/Consulta: no Airbnb a pessoa só escreve/);
     }
   });
 
   it("depois da saída: marcos de saída e avarias ficam; chegada e acesso saem", () => {
     const s = sys("post_checkout");
-    expect(s).toMatch(/Despedida e saída concluída/);
-    expect(s).toMatch(/Incidentes, avarias e problemas físicos/);
-    expect(s).not.toMatch(/Aviso de deslocamento ou de chegada/);
-    expect(s).not.toMatch(/Saudação pura no dia do check-in/);
+    expect(s).toMatch(/Foto das chaves, do cofre ou do imóvel no dia da saída/);
+    expect(s).toMatch(/Problemas no imóvel: pese a gravidade/);
+    expect(s).not.toMatch(/Chegou não é entrou/);
+    expect(s).not.toMatch(/Acesso: ctx:metodo_de_acesso/);
   });
 
   it("regras que hóspede de consulta também aciona continuam em todas as fases", () => {
     for (const phase of PHASES) {
       const s = sys(phase);
-      expect(s).toMatch(/Entrada antecipada e saída tardia/);
-      expect(s).toMatch(/Chegada fora da janela de check-in/);
-      expect(s).toMatch(/Quando o período pedido não cabe neste imóvel/);
-      expect(s).toMatch(/Pedido de desconto, valor especial ou negociação/);
-      expect(s).toMatch(/Comodidades do condomínio \(ex: portaria 24h\) não definem o método de entrada/);
+      expect(s).toMatch(/Entrada antecipada: vale o horário oficial/);
+      expect(s).toMatch(/Saída tardia: não é possível estender/);
+      expect(s).toMatch(/Chegada dentro da janela de check-in é previsão normal/);
+      expect(s).toMatch(/Quando não cabe aqui, seja consultora/);
+      expect(s).toMatch(/Pedido de desconto: o valor já tem o desconto máximo/);
+      expect(s).toMatch(/Portaria, recepção ou câmeras do anúncio descrevem o prédio, nunca o método de entrada/);
       expect(s).toContain(renderPersona());
     }
   });

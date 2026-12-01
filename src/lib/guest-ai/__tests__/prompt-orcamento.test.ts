@@ -8,12 +8,17 @@ import { buildSystemPrompt } from "../system-prompt";
  * o que já está dito em outro lugar. O limite abaixo é só um alarme contra inchaço; se disparar, a saída é fundir
  * texto repetido, e subi-lo exige decisão explícita do dono do produto, registrada no AGENTS.md.
  */
-/** 01/12/2026: 85.000 → 86.000 (PROMPT 2 do titular; registro no AGENTS.md). */
-const MAX_TOTAL_CHARS = 86_000;
-const MAX_PARAGRAPH_CHARS = 2_800;
+/**
+ * 01/12/2026 — reestruturação cognitiva (PROMPT 2 do titular): o roteiro virou persona + contexto + princípios e caiu
+ * de ~88 mil para ~30 mil caracteres (meta do titular: 20 a 30 mil). O que antes era regra escrita para o modelo
+ * obedecer vive em código determinístico (validadores, `ack-silence.ts`, `ops/`, D9). Este é o novo teto: crescer
+ * acima dele volta a acumular casos no lugar de princípios.
+ */
+const MAX_TOTAL_CHARS = 30_000;
+const MAX_PARAGRAPH_CHARS = 1_400;
 
 describe("orçamento do system prompt", () => {
-  for (const surface of ["airbnb", "whatsapp"] as const) {
+  for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const) {
     it(`${surface}: tamanho total e maior parágrafo dentro do orçamento`, () => {
       const prompt = buildSystemPrompt(surface as never);
       const longest = Math.max(...prompt.split("\n").map((l) => l.length));

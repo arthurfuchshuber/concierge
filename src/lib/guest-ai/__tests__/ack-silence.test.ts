@@ -9,7 +9,6 @@ import { isAccommodationCheck, isAffirmativeStatement, isBareAcknowledgment, isS
 import type { HistoryEntry } from "@/lib/guest-ai/history";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { waitForReservationCode } from "@/lib/chat/reservation-wait";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 
 const SRC = path.resolve(__dirname, "../../..");
 const e = (speaker: string, text: string, media: unknown = null): HistoryEntry =>
@@ -88,11 +87,6 @@ describe("Reserva que chega depois da mensagem", () => {
 });
 
 describe("Roteiro e raciocínio", () => {
-  it("travas: nunca \"formalizar a reserva\" em resposta curta ou a quem já reservou; sem contexto, não presumir", () => {
-    const p = JSON.stringify(buildSystemPrompt("airbnb" as never));
-    expect(p).toMatch(/nunca sugira formalizar ou concluir a reserva em resposta a uma mensagem curta/);
-    expect(p).toMatch(/Sem contexto, não presuma/);
-  });
   it("saída truncada pelo raciocínio ⇒ UMA nova tentativa com raciocínio low (padrão segue auto)", () => {
     const g = readFileSync(path.join(SRC, "lib/guest-ai/turn/generate.server.ts"), "utf8");
     expect(g).toMatch(/error === "truncated_response" \|\| generator\.telemetry\(\)\.error === "timeout"/);

@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from "vitest";
 import { freeCancellationStatus, resolveCancellationPolicy } from "@/lib/guest-ai/playbooks/airbnb-cancellation";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 
 const d = (s: string) => new Date(s);
 const CHECKIN = d("2026-11-22T18:00:00Z"); // 15:00 em São Paulo
@@ -57,26 +56,5 @@ describe("Playbook de cancelamento · cálculo do prazo sem custo", () => {
     expect(resolveCancellationPolicy("alguma_politica_nova", false, 2)).toBeNull();
     expect(freeCancellationStatus({ ...base, category: null, now: d("2026-11-01T00:00:00Z") })).toMatchObject({ status: "unknown", policyLabel: null });
     expect(freeCancellationStatus({ ...base, category: "moderate", checkInAt: null, now: d("2026-11-01T00:00:00Z") }).status).toBe("unknown");
-  });
-});
-
-describe("Playbook de cancelamento · roteiro", () => {
-  const p = JSON.stringify(buildSystemPrompt("airbnb" as never));
-it("postura fixa: nunca estimula nem é permissiva; a responsabilidade é das regras da plataforma (titular, 10/11/2026)", () => {
-    expect(p).toMatch(/ctx:cancelamento_sem_custo/);
-    expect(p).toMatch(/NUNCA estimula, facilita, sugere nem é permissivo com cancelamento ou alteração/);
-    expect(p).toMatch(/definido exclusivamente pelas regras da plataforma/);
-    expect(p).toMatch(/não temos autonomia para alterar, cancelar, abrir exceção ou reembolsar/);
-    expect(p).toMatch(/não ensine o passo a passo por iniciativa própria/);
-  });
-  it("encerrado ⇒ não é possível; aberto ⇒ só o fato, sem incentivar; desconhecido ⇒ nunca presume", () => {
-    expect(p).toMatch(/prazo encerrado: diga com clareza que, pelas regras da plataforma/);
-    expect(p).toMatch(/só se a pessoa insistir, diga que ela pode procurar o suporte da plataforma/);
-    expect(p).toMatch(/prazo aberto: informe apenas o fato/);
-    expect(p).toMatch(/nunca presuma a modalidade nem o prazo/);
-  });
-  it("traz o resumo das modalidades do Airbnb", () => {
-    expect(p).toMatch(/Moderada = até 5 dias antes/);
-    expect(p).toMatch(/Não reembolsável = tarifa com desconto/);
   });
 });

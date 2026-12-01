@@ -23,7 +23,6 @@ describe("mensagem que chega antes da reserva", () => {
 
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory } from "@/lib/guest-ai/history";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { conversationContext, CONV, MSG, row, TEST_GUARD } from "./helpers/b21-fixtures";
 
 describe("mensagem escrita no ato da reserva", () => {
@@ -39,14 +38,6 @@ describe("mensagem escrita no ato da reserva", () => {
   it("reserva recém-gravada ⇒ fato com os minutos; reserva antiga ⇒ sem fato", () => {
     expect(compose(1)).toContain('"id":"ctx:reserva_feita_ha_minutos","valor":1');
     expect(compose(null)).not.toContain("ctx:reserva_feita_ha_minutos");
-  });
-  it("prompt: afirmação no ato da reserva sem pergunta ⇒ silêncio; inquiry que só conta a viagem ⇒ resposta curta, sem vender", () => {
-    const pre = buildSystemPrompt("airbnb", undefined, { phase: "pre_stay" });
-    expect(pre).toMatch(/mensagem escrita no ato da reserva \(ctx:reserva_feita_ha_minutos/);
-    expect(pre).toMatch(/fique em silêncio/);
-    const inq = buildSystemPrompt("airbnb", undefined, { phase: "inquiry" });
-    expect(inq).toMatch(/só se apresenta ou conta o motivo da viagem, sem sinal de dúvida ou pergunta, ainda não pede condução/);
-    expect(inq).toMatch(/entram quando ela trouxer uma dúvida, um interesse ou uma necessidade/);
   });
 });
 

@@ -13,7 +13,7 @@ import { buildGuestContext, type BuilderDeps } from "@/lib/guest-ai/context/buil
 import { fetchDossierKnowledge, type BuildPlaybookFn } from "@/lib/guest-ai/data/dossier.server";
 import { validateTurnScope } from "@/lib/guest-ai/data/scope.server";
 import { checkContextIntegrity } from "@/lib/guest-ai/turn-chain";
-import { CITY_EVENTS_TAG, CONTEXT_TAG, buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
+import { CITY_EVENTS_TAG, CONTEXT_TAG } from "@/lib/guest-ai/system-prompt";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ConversationContext } from "@/lib/guest-ai/orchestrator/contracts";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -244,41 +244,6 @@ describe("D · seção opcional com texto inseguro é isolada, a sugestão segue
 // ─────────────────────────── C. verdade estrita e fim das muletas ───────────────────────────
 
 describe("C · verdade estrita do dossiê, check-in antecipado/malas e fim das muletas", () => {
-  const sys = buildSystemPrompt("airbnb");
-  it("comodidade só existe se declarada no dossiê", () => {
-    expect(sys).toMatch(
-      /Só afirme que existe uma comodidade, serviço ou instalação \(guarda-volumes, maleiro/,
-    );
-    expect(sys).toMatch(/O que não estiver declarado não existe para você/);
-  });
-  it("auditoria 24/11 (caso Felipe): o texto não responde antes da equipe o que se pergunta a ela", () => {
-    expect(sys).toMatch(/Coerência com o encaminhamento: se a pergunta que você faz à equipe em handoff\.question/);
-    expect(sys).toMatch(/nunca afirma a resposta antes da equipe \(nem que não existe, nem que existe\)/);
-  });
-  it("pedido de check-in antecipado/malas: horário oficial com franqueza, sem inventar maleiro, sem pergunta burocrática", () => {
-    expect(sys).toMatch(/o horário oficial de check-in é o padrão; diga que faremos o possível para liberar o acesso antes/); // diretiva 11/11/2026
-    expect(sys).toMatch(/a acomodação não dispõe de local para deixar as malas antes da liberação/);
-    // malas só se o hóspede perguntar; nunca recusar a antecipação (caso Xiaoling, 27/11/2026)
-    expect(sys).toMatch(/Malas só se o hóspede perguntar/);
-    expect(sys).toMatch(/nunca diga que não é possível antecipar, nem com outra saída no mesmo dia/);
-    expect(sys).toMatch(
-      /não faça perguntas que não mudam a resposta \(como quantas malas a pessoa tem\)/,
-    );
-    // a pergunta "você combinou com a equipe?" fica só para quem JÁ chegou
-    expect(sys).toMatch(/Se o hóspede disser que JÁ chegou e quer entrar antes do horário oficial/);
-  });
-  it("sem muletas de transferência no texto ao hóspede (o encaminhamento é estruturado)", () => {
-    for (const phrase of [
-      "'vou avisar a equipe'",
-      "'transferindo para o time humano'",
-      "'nossa equipe já foi acionada'",
-    ])
-      expect(sys).toContain(phrase);
-    expect(sys).toMatch(
-      /O encaminhamento à equipe é feito pelos campos estruturados \(handoff, formalChangeRequests\), que o hóspede não vê/,
-    );
-    expect(sys).not.toMatch(/Você pode dizer que a equipe vai verificar/);
-  });
 
   it("cenário Gustavo: imóvel com check-in às 15h e sem maleiro — o prompt leva o horário oficial e nenhum guarda-volumes", () => {
     const h = normalizeHistory(
@@ -315,6 +280,6 @@ describe("C · verdade estrita do dossiê, check-in antecipado/malas e fim das m
     const data = user.slice(user.indexOf(`<${CONTEXT_TAG}>`), user.indexOf(`</${CONTEXT_TAG}>`));
     expect(data).toContain("2026-11-10T18:00:00.000Z"); // 15:00 em São Paulo
     expect(user).not.toMatch(/guarda-volumes|maleiro|bagage/i);
-    expect(r.prompt.system).toMatch(/a acomodação não dispõe de local para deixar as malas/);
+    expect(r.prompt.system).toMatch(/sem guarda-volumes no dossiê, não há onde deixar malas/);
   });
 });

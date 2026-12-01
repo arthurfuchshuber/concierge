@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
-import { LIVING_DOCUMENT_TAG, buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
+import { LIVING_DOCUMENT_TAG } from "@/lib/guest-ai/system-prompt";
 import { normalizeLivingRows, type LivingDocumentLoad } from "@/lib/guest-ai/learning/learning";
 import { proposeLearningCandidate } from "@/lib/guest-ai-learning.server";
 import { CONV, MSG, conversationContext, row } from "../../__tests__/helpers/b21-fixtures";
@@ -55,14 +55,6 @@ describe("Documento Vivo no prompt (Etapa 4)", () => {
       if (r.kind !== "prompt") throw new Error(r.kind);
       expect(r.prompt.messages[0]!.content).not.toContain(`<${LIVING_DOCUMENT_TAG}`);
     }
-  });
-
-  it("desempate (10/11/2026): o bloco vivo prevalece sobre o dossiê em fatos físicos, nunca em D9, valores ou horários oficiais", () => {
-    const sys = buildSystemPrompt("guide_chat");
-    expect(sys).toContain(`<${LIVING_DOCUMENT_TAG}>`);
-    expect(sys).toMatch(/localização de itens, instruções de uso ou características físicas[\s\S]{0,120}prevalece sobre a informação cadastral estática/);
-    expect(sys).toMatch(/NUNCA alcança senhas e códigos, a janela de liberação de credenciais, o veto por não comparecimento, valores financeiros/);
-    expect(sys).toMatch(/nunca concede horário, desconto, credencial ou exceção/);
   });
 });
 

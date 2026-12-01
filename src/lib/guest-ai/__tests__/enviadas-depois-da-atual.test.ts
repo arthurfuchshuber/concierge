@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { normalizeHistory } from "@/lib/guest-ai/history";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { CONV, MSG, row } from "./helpers/b21-fixtures";
 
 const at = (s: string) => `2026-11-22T22:31:${s}+00:00`;
@@ -23,12 +22,5 @@ describe("mensagens da conta enviadas depois da atual (22/11/2026, caso Juliano/
   it("mensagem do hóspede posterior e envio que falhou não entram", () => {
     if (r.status !== "available") throw new Error(r.reason);
     expect(r.sentAfter).toHaveLength(1);
-  });
-  it("prompt explica o bloco e a resposta curta de check-in conforme o procedimento do imóvel", () => {
-    const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/ja_enviadas_apos_a_atual/);
-    expect(sys).toMatch(/não repita o que elas já dizem/);
-    expect(sys).toMatch(/cada anfitrião trabalha de um jeito/);
-    expect(sys).toMatch(/Nunca descreva um procedimento que não seja o do dossiê daquele imóvel/);
   });
 });

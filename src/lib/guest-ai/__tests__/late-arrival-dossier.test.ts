@@ -13,8 +13,6 @@ import { describe, expect, it, vi } from "vitest";
 import { buildDecisionQuestion, parseBurstRequests, parseExceptionRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
 import { openHumanDecision, type DecisionDb } from "@/lib/guest-ai-decision.server";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
-import { renderPersona } from "@/lib/guest-ai/persona";
 import { checkReplyAgainstDecision } from "@/lib/guest-ai/validation/commitment-text";
 import { v3 } from "./helpers/b23-chain";
 
@@ -127,21 +125,5 @@ describe("validador: 'vou verificar internamente com a equipe' com encaminhament
   it("sem encaminhamento: continua bloqueado (promessa de repasse sem ação estruturada)", () => {
     const d = v3({ reply: ARY_REPLY, handoff: { needed: false, question: null, urgency: null }, commitmentKinds: [] });
     expect(checkReplyAgainstDecision(d as never, ctx, ev).blocks).toContain("text_commitment_undeclared");
-  });
-});
-
-describe("roteiro e persona", () => {
-  const sys = buildSystemPrompt("airbnb");
-  it("chegada fora da janela: acolhe, cita o horário do dossiê, verifica com a equipe, sem permissividade nem limpeza", () => {
-    expect(sys).toMatch(/Chegada fora da janela de check-in/);
-    expect(sys).toMatch(/Chegada dentro da janela é previsão normal/);
-    expect(sys).toMatch(/nunca diga que não há problema, que pode vir com calma/);
-    expect(sys).toMatch(/vai verificar internamente com a equipe a possibilidade de viabilizar a recepção/);
-    expect(sys).toMatch(/handoff\.needed true com urgência alta, declare team_relay e registre other_conditions/);
-    expect(sys).toMatch(/Não fale em limpeza ou preparação do imóvel para quem vai chegar tarde/);
-  });
-  it("exceção calibrada à proibição de muletas: verificação interna sóbria em pedidos de exceção", () => {
-    expect(sys).toMatch(/Exceção calibrada: diante de um pedido de exceção ou de um imprevisto fora das regras da casa/);
-    expect(renderPersona()).toMatch(/Chegada depois do limite de check-in pede acolhimento sóbrio/);
   });
 });

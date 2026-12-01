@@ -58,17 +58,14 @@ describe("Condução consultiva · cenários (o que o modelo recebe para decidir
       ),
     );
     expect(p.user).toContain('"id":"ctx:fase","valor":"inquiry"');
-    expect(p.system).toMatch(/fase do contexto for inquiry/);
-    expect(p.system).toMatch(
-      /dúvidas principais do hóspede sobre o imóvel, as comodidades ou a localização já estiverem esclarecidas/,
-    );
+    expect(p.system).toMatch(/Esclarecidas as dúvidas, conduza com naturalidade a reservar/);
   });
 
   it("fora da consulta (pre_stay): a fase enviada não é inquiry e a regra de condução ao fechamento nem entra no prompt (16/11/2026)", () => {
     const p = compose(preStay(), hist([], "Que horas posso chegar?"));
     expect(p.user).toContain('"id":"ctx:fase","valor":"pre_stay"');
     expect(p.user).not.toContain('"valor":"inquiry"');
-    expect(p.system).not.toMatch(/Condução ao fechamento em consultas/);
+    expect(p.system).not.toMatch(/Esclarecidas as dúvidas, conduza com naturalidade a reservar/);
   });
 
   it("uma única vez: o histórico completo vai ao modelo, e a regra manda não repetir se a condução já foi feita", () => {
@@ -85,9 +82,7 @@ describe("Condução consultiva · cenários (o que o modelo recebe para decidir
       ),
     );
     expect(p.user).toContain("é só reservar pela plataforma");
-    expect(p.system).toMatch(
-      /acontece uma única vez na conversa: se o histórico mostrar que ela já foi feita, não repita/,
-    );
+    expect(p.system).toMatch(/conduza com naturalidade a reservar, uma única vez na conversa/);
   });
 
   it("respeito ao tempo e sem insistência: hesitação do hóspede está no histórico e a regra manda não voltar a insistir", () => {
@@ -99,18 +94,14 @@ describe("Condução consultiva · cenários (o que o modelo recebe para decidir
       ),
     );
     expect(p.user).toContain("Vou conversar com minha esposa");
-    expect(p.system).toMatch(
-      /vai pensar, avaliar ou consultar outras pessoas, respeite com gentileza/,
-    );
-    expect(p.system).toMatch(/não volte a insistir/);
+    expect(p.system).toMatch(/quem vai pensar recebe gentileza e a porta aberta/);
   });
 
   it("sem falsa urgência nem promessa: proibição explícita de escassez, prazo, procura e condição não declarada", () => {
     const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/nunca crie urgência artificial \(escassez, prazo ou procura inventados\)/);
-    expect(sys).toMatch(
-      /nem prometa preço, desconto, disponibilidade ou condição que o contexto validado não declare/,
-    );
+    expect(sys).toMatch(/sem urgência artificial/);
+    expect(sys).toMatch(/nunca garanta/);
+    expect(sys).toMatch(/sem prometer valor/);
   });
 
   it("sem frases prontas: nem a persona nem a regra trazem texto entre aspas para reproduzir", () => {
@@ -118,7 +109,7 @@ describe("Condução consultiva · cenários (o que o modelo recebe para decidir
     expect(closing).not.toMatch(/["“”']/);
     const rules = buildSystemPrompt("airbnb")
       .split("\n")
-      .filter((l) => /Condução ao fechamento|Essa condução|Na condução/.test(l));
+      .filter((l) => /conduza com naturalidade a reservar/.test(l));
     expect(rules).toHaveLength(1);
     for (const l of rules) expect(l).not.toMatch(/["“”]/);
     expect(renderPersona()).toMatch(/não são frases a reproduzir/);

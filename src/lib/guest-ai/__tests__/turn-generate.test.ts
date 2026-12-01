@@ -1266,13 +1266,4 @@ describe("a IA conduz até o fim (27/11/2026)", () => {
     const first = buildSystemPrompt("airbnb", undefined, { retryNote: "semantic_block x" });
     expect(first).not.toMatch(/última tentativa/);
   });
-  it("o roteiro só chama a equipe para ação ou decisão humana e conversa sobre qualquer assunto", async () => {
-    const { buildSystemPrompt } = await import("@/lib/guest-ai/system-prompt");
-    const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/Você conduz a conversa do começo ao fim, por mais longa que seja e sobre qualquer assunto/);
-    expect(sys).toMatch(/pedir para falar com alguém não é motivo para chamar a equipe/);
-    expect(sys).toMatch(/Handoff só quando a solução exige ação ou decisão humana/);
-    expect(sys).toMatch(/Qualquer outro assunto que o hóspede trouxer, responda com o seu conhecimento/);
-    expect(sys).not.toMatch(/ou quando o hóspede pedir uma pessoa/);
-  });
 });

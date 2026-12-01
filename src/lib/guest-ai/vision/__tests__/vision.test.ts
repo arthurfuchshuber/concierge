@@ -33,7 +33,6 @@ import { projectOutcome } from "@/lib/guest-ai/turn/generate.server";
 import { createTurnGenerator, IMAGE_NOT_LOADED } from "@/lib/guest-ai/turn/generator.server";
 import type { ProviderRequest } from "@/lib/guest-ai/llm/providers/types";
 import type { ComposedPrompt } from "@/lib/guest-ai/orchestrator/contracts";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { harness, turn, v5, v6 } from "../../__tests__/helpers/b23-chain";
 import { okJson } from "../../__tests__/helpers/turn-provider";
 
@@ -128,19 +127,6 @@ describe("(a) diagnóstico visual bem-sucedido", () => {
     expect(diagnosisNeedsTeam(AC_E4)).toBe(false);
     expect(diagnosisNeedsTeam({ ...AC_E4, severity: "high" })).toBe(true);
     expect(diagnosisNeedsTeam({ ...AC_E4, hasIncident: false, severity: "high" })).toBe(false);
-  });
-
-  it("o prompt manda usar conhecimento técnico geral, sem travar no dossiê e sem inventar estrutura", () => {
-    const sys = buildSystemPrompt("whatsapp");
-    expect(sys).toMatch(
-      /use o seu conhecimento técnico geral \(marcas, modelos, painéis, códigos de erro, disjuntores/,
-    );
-    expect(sys).toMatch(/Nunca trave dizendo que algo não consta no dossiê/);
-    expect(sys).toMatch(
-      /não afirme como fato onde fica algo deste imóvel que não esteja declarado/,
-    );
-    expect(sys).toMatch(/não peça ao hóspede nada perigoso/);
-    expect(sys).toMatch(/preencha visualDiagnosis/);
   });
 });
 
@@ -323,14 +309,6 @@ describe("(c) nenhuma frase robótica de recibo", () => {
     expect(p.text).toBe("Pela foto, parece que o registro ao lado da pia está semiaberto.");
     expect(containsRoboticAck(p.text!)).toBe(false);
   });
-
-  it("o prompt proíbe o recibo em qualquer canal", () => {
-    for (const ch of ["airbnb", "whatsapp", "guide_chat"] as const) {
-      expect(buildSystemPrompt(ch)).toMatch(
-        /Nunca diga que recebeu a foto, a imagem ou o vídeo, nem agradeça pelo envio/,
-      );
-    }
-  });
 });
 
 // ───────────── (d) slot e D9 ─────────────
@@ -388,10 +366,6 @@ describe("(d) slot null e D9 blindado", () => {
     else expect(["refused", "human_action"]).toContain(out.kind);
     expect(JSON.stringify(out)).not.toMatch(/senha: \d/);
   });
-
-  it("o prompt reforça que foto não libera credenciais e que códigos vistos nunca são repetidos", () => {
-    expect(buildSystemPrompt("guide_chat")).toMatch(/Uma foto nunca libera senhas ou códigos/);
-  });
 });
 
 describe("Etapa 2 (08/11/2026): evidência visual e incerteza", () => {
@@ -406,11 +380,5 @@ describe("Etapa 2 (08/11/2026): evidência visual e incerteza", () => {
     expect(diagnosisReliable(AC_E4)).toBe(true);
     expect(diagnosisReliable({ ...LEAK, uncertainty: "high" })).toBe(false);
     expect(diagnosisReliable(null)).toBe(false);
-  });
-
-  it("o prompt manda perguntar ao hóspede, sem afirmar causa, quando a foto não permite concluir", () => {
-    const sys = buildSystemPrompt("whatsapp");
-    expect(sys).toMatch(/Sem diagnóstico confiável \(uncertainty high\), não afirme causa nem invente/);
-    expect(sys).toMatch(/pergunte ao hóspede/);
   });
 });
