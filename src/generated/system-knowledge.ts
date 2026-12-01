@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T13:14:28.879Z";
+export const GENERATED_AT = "2026-12-01T13:40:18.084Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2736,10 +2736,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:GUEST_PHONE_KEYS",
     "kind": "rule",
     "title": "Regra — GUEST_PHONE_KEYS",
-    "content": "Onde o telefone do HÓSPEDE pode vir na reserva do Airbnb. Lista fechada e só de campos do próprio hóspede: um\n`phone` solto na reserva poderia ser de outra pessoa (anfitrião, anúncio) e nunca é lido. Os nomes dos campos\nda resposta real ficam gravados em `ota_guest_lookup.fields` para conferir esta lista.",
+    "content": "Onde o telefone do HÓSPEDE pode vir na reserva do Airbnb. Lista fechada e só de campos do próprio hóspede: um\n`phone` solto na reserva poderia ser de outra pessoa (anfitrião, anúncio) e nunca é lido. Os nomes dos campos\nda resposta real ficam gravados em `ota_guest_lookup.fields`; em 01/12/2026 eles mostraram que o campo real é\n`guest_phone_numbers` (lista), acompanhado de `has_temporary_phone_numbers`.",
     "source_path": "src/lib/channex-guest-identity.server.ts",
     "audience": [],
-    "content_hash": "6282625112c4fd5a1a1b551492255018"
+    "content_hash": "32eaa9bce8462b343babbd40be6976a9"
   },
   {
     "doc_key": "rule:GUEST_PROFILE_ANCHOR_COLUMNS",
@@ -9769,6 +9769,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-messages.server.ts",
     "audience": [],
     "content_hash": "709408a123a0bf87a3c168c3bddfb02f"
+  },
+  {
+    "doc_key": "rule:temporaryPhoneFlag",
+    "kind": "rule",
+    "title": "Regra — temporaryPhoneFlag",
+    "content": "Número TEMPORÁRIO do Airbnb (`has_temporary_phone_numbers`): é um número de repasse da plataforma, que pode ser\nreaproveitado para outro hóspede e nunca é o WhatsApp da pessoa. Só `false` explícito libera o telefone;\n`true` ou ausente ⇒ nenhum telefone é gravado (nunca ligar um perfil por número que não é do titular).",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "5e64da78e4d847699156083572455c09"
   },
   {
     "doc_key": "rule:ThemeToggle",

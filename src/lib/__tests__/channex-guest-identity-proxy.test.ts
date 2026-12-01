@@ -43,7 +43,7 @@ describe("leitura da resposta do proxy", () => {
   it("reserva sem guest_id ⇒ absent; erro ou formato desconhecido ⇒ error", () => {
     expect(
       guestIdFromProxyResponse({ data: { reservation: { confirmation_code: "HMX" } } }),
-    ).toEqual({ kind: "absent", phone: null, fields: ["confirmation_code"] });
+    ).toEqual({ kind: "absent", phone: null, fields: ["confirmation_code"], temporaryPhone: null });
     expect(guestIdFromProxyResponse({ data: { reservation: { guest_id: -1 } } })).toMatchObject({
       kind: "absent",
     });
@@ -56,7 +56,26 @@ describe("leitura da resposta do proxy", () => {
 
 describe("telefone do hóspede e nomes dos campos (01/12/2026)", () => {
   const res = (reservation: Record<string, unknown>) =>
-    guestIdFromProxyResponse({ data: { reservation: { guest_id: 5, ...reservation } } });
+    guestIdFromProxyResponse({
+      data: { reservation: { guest_id: 5, has_temporary_phone_numbers: false, ...reservation } },
+    });
+  it("campo real do Airbnb: guest_phone_numbers (lista), número definitivo", () => {
+    expect(res({ guest_phone_numbers: ["+55 45 99876-5432", "+1 415 555 0100"] })).toMatchObject({
+      phone: "5545998765432",
+      temporaryPhone: false,
+    });
+    expect(res({ guest_phone_numbers: [{ number: "+55 45 99876-5432" }] })).toMatchObject({ phone: "5545998765432" });
+    expect(res({ guest_phone_numbers: [] })).toMatchObject({ phone: null });
+  });
+  it("número TEMPORÁRIO do Airbnb ou sem a marca ⇒ nenhum telefone (pode ser de repasse e reaproveitado)", () => {
+    expect(res({ guest_phone_numbers: ["+55 45 99876-5432"], has_temporary_phone_numbers: true })).toMatchObject({
+      phone: null,
+      temporaryPhone: true,
+    });
+    expect(
+      guestIdFromProxyResponse({ data: { reservation: { guest_id: 5, guest_phone_numbers: ["+55 45 99876-5432"] } } }),
+    ).toMatchObject({ phone: null, temporaryPhone: null });
+  });
   it("telefone só de campo do próprio hóspede, em dígitos", () => {
     expect(res({ guest_phone: "+55 (45) 99876-5432" })).toMatchObject({ phone: "5545998765432" });
     expect(res({ guest_phone_number: "0055 45 99876 5432" })).toMatchObject({ phone: "5545998765432" });
@@ -73,7 +92,7 @@ describe("telefone do hóspede e nomes dos campos (01/12/2026)", () => {
   it("nomes dos campos (1º nível e um nível dentro de objetos), nunca valores", () => {
     const out = res({ guest_phone: "+55 45 99876-5432", guest: { first_name: "Ana", phone: "x" }, list: [1] });
     expect(out).toMatchObject({
-      fields: ["guest", "guest.first_name", "guest.phone", "guest_id", "guest_phone", "list"],
+      fields: ["guest", "guest.first_name", "guest.phone", "guest_id", "guest_phone", "has_temporary_phone_numbers", "list"],
     });
     expect(JSON.stringify((out as { fields: string[] }).fields)).not.toContain("Ana");
   });
@@ -290,11 +309,15 @@ describe("garante o identificador de uma reserva", () => {
     const row = reservation();
     const { admin } = fakeDb([row]);
     const { fetchImpl, calls } = proxyReturning({
-      data: { reservation: { guest_id: 8, guest_phone: "+55 45 99876-5432" } },
+      data: { reservation: { guest_id: 8, guest_phone_numbers: ["+55 45 99876-5432"], has_temporary_phone_numbers: false } },
     });
     await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW });
     expect(calls).toHaveLength(1);
-    expect(row.guest_contacts).toMatchObject({ ota_guest_id: "airbnb:8", phones: ["5545998765432"] });
+    expect(row.guest_contacts).toMatchObject({
+      ota_guest_id: "airbnb:8",
+      phones: ["5545998765432"],
+      ota_guest_lookup: { temp_phone: false },
+    });
   });
   it("reserva com identificador mas sem telefone (leitura antiga) é lida UMA vez para buscar o telefone", async () => {
     const row = reservation({
@@ -306,7 +329,7 @@ describe("garante o identificador de uma reserva", () => {
     });
     const { admin } = fakeDb([row]);
     const { fetchImpl, calls } = proxyReturning({
-      data: { reservation: { guest_id: 8, guest: { phone: "+55 45 99876-5432" } } },
+      data: { reservation: { guest_id: 8, guest_phone_numbers: ["+55 45 99876-5432"], has_temporary_phone_numbers: false } },
     });
     expect(await ensureReservationGuestId(admin, "r1", { fetchImpl, nowMs: NOW })).toMatchObject({
       kind: "found",
