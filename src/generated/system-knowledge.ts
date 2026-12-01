@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T15:11:37.023Z";
+export const GENERATED_AT = "2026-12-01T16:48:42.678Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -445,6 +445,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/stakeholders/AirbnbAccountFlow.tsx",
     "audience": [],
     "content_hash": "89a01e5d945cac4077751de1060cf3c2"
+  },
+  {
+    "doc_key": "rule:airbnbFromRevision",
+    "kind": "rule",
+    "title": "Regra — airbnbFromRevision",
+    "content": "Reserva do Airbnb que vem DENTRO do próprio payload da revisão (`raw_message`, JSON com `reservation`), quando a\nChannex não a mascara (mascarada desde 16/11/2026). Nenhuma requisição: só o que já chegou pelo webhook.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "4913a06c9a06251b272b75221d53ad62"
   },
   {
     "doc_key": "rule:AirbnbOnboardingCard",
@@ -1716,15 +1725,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a4cbf4041070df14943a1116464db51b"
   },
   {
-    "doc_key": "rule:CX",
-    "kind": "rule",
-    "title": "Regra — CX",
-    "content": "Conta do hóspede no Airbnb pelo PROXY da Channex (01/12/2026).\n\nDesde 16/11/2026 a Channex entrega a reserva com `raw_message` mascarado (\"***\") e sem telefone: a Porta 1 da\nmemória do hóspede (`otaGuestAccountId`, que lia `reservation.guest_id` no payload bruto) passou a devolver nada,\ne o hóspede recorrente deixou de ser reconhecido. O proxy da Channex\n(`POST /channels/:channel_id/action/api_proxy`, o mesmo do envio de mensagens) responde à leitura\n`reservations/<código HM…>` com o objeto `reservation` do Airbnb, que traz o `guest_id` oficial.\n\nRegras:\n · só reserva da Channex vinda do Airbnb, com código oficial (`HM…`) e canal conhecido;\n · da resposta saem só o `guest_id`, o TELEFONE do hóspede quando vier num campo do próprio hóspede (lista\n fechada `GUEST_PHONE_KEYS`, nunca um `phone` solto da reserva, nunca valor mascarado) e os NOMES dos campos\n (sem valores, para conferir a estrutura real da resposta); nada é registrado em log além de códigos;\n · o identificador gravado NUNCA é sobrescrito nem apagado por uma revisão posterior mascarada;\n · resultado da busca: `found` (gravado), `absent` (o Airbnb respondeu e não há identificador: definitivo) ou\n `error` (rede, proxy, prazo: tentar de novo depois). Quem chama decide o que fazer com cada um.",
-    "source_path": "src/lib/channex-guest-identity.server.ts",
-    "audience": [],
-    "content_hash": "2812edfb32b1861167f1e24faa9fee25"
-  },
-  {
     "doc_key": "rule:DateEditor",
     "kind": "rule",
     "title": "Regra — DateEditor",
@@ -2110,15 +2110,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/permissions/permission.admin.server.ts",
     "audience": [],
     "content_hash": "93b52049708bd617f4de5b64dd9fd744"
-  },
-  {
-    "doc_key": "rule:ensureReservationGuestId",
-    "kind": "rule",
-    "title": "Regra — ensureReservationGuestId",
-    "content": "Garante identificador e telefone do hóspede de UMA reserva: busca pelo proxy quando falta algo e grava em\n`guest_contacts` (sem tocar nos outros campos). Identificador só é gravado se ainda estiver vazio (ou igual);\ntelefone só se a reserva não tiver nenhum. O desfecho fica em `guest_contacts.ota_guest_lookup`\n({ at, result, v, fields }) para não repetir chamadas à Channex.",
-    "source_path": "src/lib/channex-guest-identity.server.ts",
-    "audience": [],
-    "content_hash": "d7b8b6933791892df4ad3af638c78fde"
   },
   {
     "doc_key": "rule:ensureTenantWebhook",
@@ -2760,15 +2751,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8f12ffce030bd58cd56c85ba01d16fdd"
   },
   {
-    "doc_key": "rule:GUEST_PHONE_KEYS",
-    "kind": "rule",
-    "title": "Regra — GUEST_PHONE_KEYS",
-    "content": "Onde o telefone do HÓSPEDE pode vir na reserva do Airbnb. Lista fechada e só de campos do próprio hóspede: um\n`phone` solto na reserva poderia ser de outra pessoa (anfitrião, anúncio) e nunca é lido. Os nomes dos campos\nda resposta real ficam gravados em `ota_guest_lookup.fields`; em 01/12/2026 eles mostraram que o campo real é\n`guest_phone_numbers` (lista), acompanhado de `has_temporary_phone_numbers`.",
-    "source_path": "src/lib/channex-guest-identity.server.ts",
-    "audience": [],
-    "content_hash": "32eaa9bce8462b343babbd40be6976a9"
-  },
-  {
     "doc_key": "rule:GUEST_PROFILE_ANCHOR_COLUMNS",
     "kind": "rule",
     "title": "Regra — GUEST_PROFILE_ANCHOR_COLUMNS",
@@ -2785,6 +2767,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
     "audience": [],
     "content_hash": "83fe426bf303fc8ec0d9243d19315198"
+  },
+  {
+    "doc_key": "rule:GuestIdLookup",
+    "kind": "rule",
+    "title": "Regra — GuestIdLookup",
+    "content": "Identidade do hóspede e dados da reserva — SEM LEITURA PELO PROXY (diretiva urgente de 01/12/2026).\n\nAlerta oficial da Channex (Andrew Yudin, 01/12/2026): o uso intenso de `action/api_proxy` não é correto e pode\nlevar ao bloqueio de contas; o Airbnb monitora leituras repetidas de reservas pelo token da Channex. Por isso:\n · o proxy da Channex é usado EXCLUSIVAMENTE para ENVIAR mensagens de coanfitrião\n (`request.endpoint = \"messages\"`, método POST, em `airbnb-direct-sender.server.ts`);\n · é PROIBIDO ler reservas (`reservations/<código>`) ou qualquer outro endpoint da OTA pelo proxy;\n · telefone do hóspede: a Channex confirmou que Airbnb e Booking.com deixaram de entregá-lo por decisão de\n segurança da OTA (antes de 16/11/2026). Não há busca por API; ele só existe quando o próprio hóspede informa\n (Guia/check-in web ou conversa).\n\nO que permanece aqui, tudo só com o banco e o payload do próprio webhook:\n · `keepKnownGuestId`: revisão mascarada nunca apaga identificador, telefone ou registro histórico já gravados;\n · `ensureReservationGuestId`: diz se a reserva já tem identificador (sem rede);\n · `persistPlatformData`: fatos do Dossiê da estadia a partir da REVISÃO da Channex (`reservation-dynamic-facts`).\n`fetchAirbnbGuestIdViaProxy` e `repairMissingGuestIds` ficam como contratos inertes (sem rede), exigidos pela\ndiretiva para que nenhum chamador antigo volte a ler pelo proxy.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "758178290c06b5b3c7f62683173a48a8"
   },
   {
     "doc_key": "rule:GuestMarkGroup",
@@ -3294,10 +3285,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:keepKnownGuestId",
     "kind": "rule",
     "title": "Regra — keepKnownGuestId",
-    "content": "Mantém o que já se sabe do hóspede quando a revisão nova chega mascarada: o identificador, os telefones (o\nwebhook manda `phones: []` desde 16/11, e o telefone vindo do proxy não pode ser apagado por isso) e o\nregistro da última leitura pelo proxy.",
+    "content": "Mantém o que já se sabe do hóspede quando a revisão nova chega mascarada: o identificador, os telefones e o\nregistro histórico da última leitura (nada disso é buscado de novo; só preservado).",
     "source_path": "src/lib/channex-guest-identity.server.ts",
     "audience": [],
-    "content_hash": "b5915c5b70cc218bcd7e0d6b4c8fa6e9"
+    "content_hash": "5c41c120b0dc791df0353df32e8f4c3a"
   },
   {
     "doc_key": "rule:Key",
@@ -3723,6 +3714,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d9afaeb82a5cd169f635492905df8951"
   },
   {
+    "doc_key": "rule:MoreRecordsBody",
+    "kind": "rule",
+    "title": "Regra — MoreRecordsBody",
+    "content": "JANELA \"MAIS REGISTROS DO IMÓVEL\" (mockups MaisReg-A lista e MaisReg-B galeria, ajustados em 27/11/2026;\npedido explícito, 01/12/2026: \"as duas, com um botão para mudar entre uma e outra na barra de filtros\").\nCapa com a foto desfocada, título e o nome do proprietário (sem rótulo e sem ícone); barra de busca com o\nbotão lista/galeria e UM filtro de categorias; registros agrupados por mês, pendentes no topo e concluídos\nesmaecidos (continuam clicáveis). No celular a data e o \"‹ Voltar\" ficam sobre a foto e a página inteira\nrola; no desktop é janela, com anticorte para baixo (a lista termina na última linha inteira).",
+    "source_path": "src/components/dashboard/RecordsWorkspace.tsx",
+    "audience": [],
+    "content_hash": "afd8a16a1012a86677887a9b4aa399d8"
+  },
+  {
     "doc_key": "rule:MultiLinkPicker",
     "kind": "rule",
     "title": "Regra — MultiLinkPicker",
@@ -3757,15 +3757,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
     "audience": [],
     "content_hash": "b5f0e56ab482bfe5c95c60b5a6da048c"
-  },
-  {
-    "doc_key": "rule:needsGuestLookup",
-    "kind": "rule",
-    "title": "Regra — needsGuestLookup",
-    "content": "Precisa ler a reserva pelo proxy? Não, se já tem identificador E telefone. Não, se a leitura na versão atual\njá foi feita e achou o identificador (o proxy não tem mais nada a dar), ou se ainda está no intervalo de espera\n(`absent` 7 dias, `error` 1 hora). Leitura de versão anterior (sem telefone nem campos) é refeita uma vez.",
-    "source_path": "src/lib/channex-guest-identity.server.ts",
-    "audience": [],
-    "content_hash": "ef3f2eb43b391d5286a45f3541224629"
   },
   {
     "doc_key": "rule:NEW_INFO_AUD",
@@ -4347,10 +4338,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:persistPlatformData",
     "kind": "rule",
     "title": "Regra — persistPlatformData",
-    "content": "Guarda a reserva do Airbnb (bruta, em `ota_reservation` e em `channex_raw_records`) e recalcula os fatos da\nestadia com `buildReservationPlatformData`: `ota_reservation_facts` (o que a IA lê: sem credencial, valor\nfinanceiro ou contato) e `ota_reservation_restricted` (credenciais para a equipe, valores para o financeiro).\n`airbnb === undefined` ⇒ reaproveita a última reserva do Airbnb guardada. Campo nunca visto ⇒ registro em\n`channex_raw_records` (`discovery:reservation_field`, só o NOME) + log estruturado. Nunca lança; sem as colunas\n(migration ainda não aplicada) só registra o aviso e segue.",
+    "content": "Fatos do Dossiê da estadia a partir da REVISÃO da Channex (payload do próprio webhook), com\n`buildReservationPlatformData`: `ota_reservation_facts` (o que a IA lê: sem credencial, valor ou contato) e\n`ota_reservation_restricted` (credenciais para a equipe, valores para o financeiro). A reserva do Airbnb só entra\nse vier dentro do próprio payload (`airbnbFromRevision`); nunca é buscada nem reaproveitada de leitura antiga. Campo nunca visto ⇒ registro em `channex_raw_records` (`discovery:reservation_field`,\nsó o NOME) + log estruturado. Nunca lança.",
     "source_path": "src/lib/channex-guest-identity.server.ts",
     "audience": [],
-    "content_hash": "c531a3290e15b8e921637af929754aa3"
+    "content_hash": "93bc6e0c46ad348d962a135fa6546ca6"
   },
   {
     "doc_key": "rule:PERSONA_VERSION",
@@ -5044,15 +5035,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/learning/learning.ts",
     "audience": [],
     "content_hash": "208a7665064fb267f52c446fb2dea7fa"
-  },
-  {
-    "doc_key": "rule:repairMissingGuestIds",
-    "kind": "rule",
-    "title": "Regra — repairMissingGuestIds",
-    "content": "Reparo contínuo: completa identificador e telefone das reservas do Airbnb que ainda não os têm (as mais\nrecentes primeiro), até `limit` por chamada. Roda a cada execução do relógio da memória; quando não há o que\nreparar, não chama a Channex. `found` conta as leituras que acharam o hóspede.",
-    "source_path": "src/lib/channex-guest-identity.server.ts",
-    "audience": [],
-    "content_hash": "7a5af191558b4442bb94cd5d204eef19"
   },
   {
     "doc_key": "rule:replaceList",
@@ -6486,7 +6468,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bb858acdfcfe0c71275a4ebad074241a"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:13613",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:13712",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "Capa do imóvel (04/10/2026, proposta A). `undefined` = \"Por data\": o\ncartão reúne vários imóveis e não mostra foto. `null` = imóvel sem capa.",
@@ -6495,7 +6477,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a36d540280566cf3f361f2e1a5bba3c"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:15043",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:15142",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "ACERVO RECOLHIDO POR PADRÃO, UM DE CADA VEZ (pedido explícito,\n10/09/2026). A tela abre mostrando só o que há para EXECUTAR; as\nminiaturas de prova ficam a um toque. E abrir um imóvel fecha o anterior,\nsenão a página volta a ser uma parede de quadradinhos.",
@@ -6504,7 +6486,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "da56a7e41911b71c751dc4fed78c2097"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:15426",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:15525",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "PENDÊNCIAS TAMBÉM RECOLHIDAS, PELA MESMA REGRA (pedido explícito,\n11/09/2026): \"coloque também a linha PENDÊNCIAS recolhida seguindo as\nmesmas regras da linha REGISTROS\". Mesma mecânica, estado separado — a\nlinha inteira é o botão, sem seta, e abrir um imóvel fecha o anterior.\nSeparado do acervo de propósito: são duas perguntas diferentes (\"o que há\npara fazer aqui?\" e \"que provas existem aqui?\"), e amarrar as duas faria\numa abrir a outra sem ninguém ter pedido.",
@@ -6513,7 +6495,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "921b94e2b28e53f61ef460f4945f7be2"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:60329",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:60428",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "Contador/filtro de uma categoria. Mesma casca dos KPIs da Operacional.\n\nA COR DO NÚMERO É UM SEMÁFORO, NÃO UMA ETIQUETA (pedido explícito,\n10/09/2026): zerado é BRANCO em todas as categorias — não há nada ali, nada\na sinalizar. Acima de zero, a cor diz o quanto aquilo pesa: manutenção e\ndano em vermelho (é trabalho parado), esquecidos e outros em âmbar (é\natenção), auditoria de limpeza no violeta de sempre (é rotina, não alarme)\ne \"Todos\" sempre branco, porque somar tudo não é sinal de nada.\n\nCartão zerado NÃO é mais esmaecido — todos têm a mesma tonalidade.",
@@ -6522,7 +6504,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0d8acd5693abba2abe9b8f2962b36ba3"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:67543",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:67642",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "O CARTÃO DO IMÓVEL EM DOIS ANDARES (mockup B, aprovado 10/09/2026).\n\nAntes era uma fileira de quadrados cinzentos com um ponto de 6px: um dano\nsem conserto e uma foto de auditoria eram visualmente o mesmo quadrado. O\ncartão passa a admitir que há duas naturezas ali dentro —\n\n A RESOLVER o que abriu pendência e ela ainda está de pé (dano,\n manutenção, objeto esquecido). Vira LINHA, com título\n legível, porque é trabalho e trabalho precisa de nome.\n REGISTROS o resto. Continua miniatura, porque é prova.\n\nSem nada em aberto o primeiro andar não existe e o cartão fica igual ao de\nantes — a mesma regra de sempre: o aviso só aparece quando há aviso.",
@@ -6531,7 +6513,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1bede5e40def9ea40c009fa805397bcc"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:68270",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:68369",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "A FAIXA LATERAL DO CARTÃO DO IMÓVEL (pedido explícito, 10/09/2026).\n\nMesma barra de 3px dos cards do Kanban, mas dizendo outra coisa: aqui ela\nresponde \"o que mais tem neste imóvel?\" antes de a pessoa ler qualquer\nlinha. A cor é a da CATEGORIA MAIS FREQUENTE entre os registros daquele\nimóvel, com UMA exceção pedida pelo cliente:\n\n \"só nunca usar a cor da auditoria de limpeza quando tiver registro de\n outras categorias junto. só usar a cor da auditoria da limpeza quando só\n tiver isso no imóvel\"\n\nFaz sentido: auditoria é ROTINA — todo imóvel limpo gera vídeo, então ela\nganharia quase sempre na contagem e a faixa viraria uma fileira roxa que não\ninforma nada. Tirando-a da disputa, a faixa passa a mostrar o que exige\natenção; roxo então significa exatamente \"aqui só há prova de limpeza, nada\npendente\".\n\nEmpate: vence a mais grave — dano, depois manutenção, depois esquecidos,\ndepois outros.",
@@ -6540,7 +6522,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ac3013773b1e44cf4e096d38a8c66d5a"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:69236",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:69335",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "O DEGRADÊ MORA DENTRO DA BARRA (pedido explícito, 10/09/2026).\n\nA primeira tentativa deixava a cor sangrar para dentro do cartão e o\ncliente cortou na hora: \"eu não quero que a cor vaze para o quadrante, eu\nsó quero que o efeito da barra conceda uma leveza na cor, sem torná-la\ngritante\".\n\nEntão a faixa continua sendo SÓ a faixa — nada invade o conteúdo. O que\nmudou é que ela deixou de ser um bloco chapado: cheia na quina de fora e\ndissolvendo até quase transparente do lado de dentro. De longe continua\ndizendo a cor; de perto é um fio de luz, não um adesivo.\n\nDois botões de ajuste, se quiser calibrar: a LARGURA (`w-[4px]`) e a\nOPACIDADE das duas pontas do degradê.",
@@ -9850,15 +9832,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-messages.server.ts",
     "audience": [],
     "content_hash": "709408a123a0bf87a3c168c3bddfb02f"
-  },
-  {
-    "doc_key": "rule:temporaryPhoneFlag",
-    "kind": "rule",
-    "title": "Regra — temporaryPhoneFlag",
-    "content": "Número TEMPORÁRIO do Airbnb (`has_temporary_phone_numbers`): é um número de repasse da plataforma, que pode ser\nreaproveitado para outro hóspede e nunca é o WhatsApp da pessoa. Só `false` explícito libera o telefone;\n`true` ou ausente ⇒ nenhum telefone é gravado (nunca ligar um perfil por número que não é do titular).",
-    "source_path": "src/lib/channex-guest-identity.server.ts",
-    "audience": [],
-    "content_hash": "5e64da78e4d847699156083572455c09"
   },
   {
     "doc_key": "rule:ThemeToggle",

@@ -1,6 +1,6 @@
 import { richReservationFields } from "@/lib/reservation-rich";
 import { otaGuestAccountId } from "@/lib/channex-guest-identity";
-import { ensureReservationGuestId, keepKnownGuestId } from "@/lib/channex-guest-identity.server";
+import { keepKnownGuestId, persistPlatformData } from "@/lib/channex-guest-identity.server";
 /**
  * Processamento da fila de webhooks do Channex.
  *
@@ -216,9 +216,9 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
     { onConflict: "property_id,source,external_uid" },
   );
   if (error) throw new Error(error.message);
-  // Toda revisão relê a reserva completa do Airbnb pelo proxy da Channex (01/12/2026, 100% dos dados): identificador,
-  // telefone e TODOS os campos viram fatos do Dossiê da estadia na hora (alteração ou cancelamento incluídos). Falha
-  // não bloqueia a gravação; o reparo contínuo da memória tenta de novo depois.
+  // Fatos do Dossiê da estadia a partir do PRÓPRIO payload da revisão (100% dos campos, classificados). Nenhuma
+  // leitura pelo proxy da Channex (proibida pela diretiva de 01/12/2026: risco de bloqueio da conta). Falha não
+  // bloqueia a gravação.
   {
     try {
       let gravadaId = (anterior as { id?: string } | null)?.id ?? null;
@@ -232,9 +232,9 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
           .maybeSingle();
         gravadaId = (nova as { id?: string } | null)?.id ?? null;
       }
-      if (gravadaId) await ensureReservationGuestId(admin, gravadaId, { force: true });
+      if (gravadaId) await persistPlatformData(admin, gravadaId, booking as unknown as Record<string, unknown>);
     } catch {
-      console.error("[channex] identificador do hóspede");
+      console.error("[channex] fatos da reserva");
     }
   }
   if (anterior && a.status !== "cancelled") {
