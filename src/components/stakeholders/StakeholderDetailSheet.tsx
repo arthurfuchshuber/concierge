@@ -3,7 +3,7 @@ import { PhoneActionButton } from "@/components/PhoneActionButton";
 import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -86,7 +86,6 @@ import { humanizeEventMessage } from "@/lib/stakeholder-event-message";
 import { describeRecord } from "@/lib/owner-timeline-record";
 import { MultiLinkPicker } from "./MultiLinkPicker";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
-import { OwnerPropertyWindow } from "./OwnerPropertyWindow";
 import { OwnerAccessList } from "./OwnerAccessList";
 import {
   ACTION_SEGMENT,
@@ -275,7 +274,9 @@ export function StakeholderDetailSheet({
   // Dados pessoais sempre começam recolhidos ao abrir a ficha.
   const [dataOpen, setDataOpen] = useRestorableState("StakeholderDetailSheet:StakeholderDetailSheet:dataOpen", false, { perInstance: true });
   const [noteOpen, setNoteOpen] = useRestorableState("StakeholderDetailSheet:StakeholderDetailSheet:noteOpen", false, { perInstance: true });
-  const [windowPropertyId, setWindowPropertyId] = useState<string | null>(null);
+  // "Abrir imóvel" leva direto ao Dossiê (Playbook) do imóvel.
+  const navigate = useNavigate();
+  const openDossie = (pid: string) => navigate({ to: "/admin/playbook/$id", params: { id: pid } });
   const [ownerTab, setOwnerTab] = useState("timeline");
   // Busca/filtros de cada aba do layout novo (mockups P1–P4): ficam por aba.
   const [tlQ, setTlQ] = useState("");
@@ -1238,7 +1239,7 @@ export function StakeholderDetailSheet({
               owner={{ name: row.name, phone: ownerPhone, phone_country: ownerCountry }}
               busy={busy}
               otherOwners={otherOwnersQuery.data}
-              onOpen={(pid) => setWindowPropertyId(pid)}
+              onOpen={openDossie}
               onTransfer={(pid, target) => handleTransfer(pid, target)}
               accountOwnerId={accountOwnerId}
               onChanged={() => {
@@ -1617,11 +1618,6 @@ export function StakeholderDetailSheet({
         </div>
 
         <DocPreviewDialog doc={preview} onClose={() => setPreview(null)} />
-        <OwnerPropertyWindow
-          propertyId={windowPropertyId}
-          onClose={() => setWindowPropertyId(null)}
-          owner={{ name: row.name, phone: ownerPhone, country: ownerCountry }}
-        />
       </div>
     );
   }
@@ -2155,7 +2151,7 @@ export function StakeholderDetailSheet({
                           {newLayout && kind === "owner" ? (
                             <button
                               type="button"
-                              onClick={() => setWindowPropertyId(p.id)}
+                              onClick={() => openDossie(p.id)}
                               className="ds-card-title min-w-0 max-w-full truncate text-left hover:underline"
                             >
                               {p.name}
