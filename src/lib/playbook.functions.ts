@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mergeHostFacts, type HostListing } from "@/lib/airbnb-host-api";
-import { COLUMN_FIELDS, ENTRY_FIELDS, LIST_FIELDS, type PlaybookSource } from "@/lib/playbook-build";
+import { COLUMN_FIELDS, CREDENTIAL_ENTRY_KEY_PREFIX, ENTRY_FIELDS, LIST_FIELDS, type PlaybookSource } from "@/lib/playbook-build";
 import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
 import { partsFor, partsToColumns } from "@/lib/playbook-parts";
 
@@ -309,7 +309,8 @@ export const savePlaybookRow = createServerFn({ method: "POST" })
     // Visibilidade escolhida pelo usuário (nunca para campos secretos: códigos ficam só na reserva ativa).
     if (data.audience && (kind === "f" || kind === "custom")) {
       const meta = kind === "f" ? PLAYBOOK_FIELDS.find((f) => f.key === key) : null;
-      if (!meta?.secret) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
+      const secretCustom = kind === "custom" && data.rowId.startsWith(CREDENTIAL_ENTRY_KEY_PREFIX);
+      if (!meta?.secret && !secretCustom) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
     }
     if (kind === "f" && COLUMN_FIELDS[key]) {
       const { column, kind: type } = COLUMN_FIELDS[key];

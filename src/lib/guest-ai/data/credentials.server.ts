@@ -12,7 +12,7 @@
 import type { GuestCredentials } from "@/lib/guest-ai/types";
 import { assertGrantUsable, type CredentialGrant } from "@/lib/guest-ai/policy/grants";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
-import { PROPERTY_CREDENTIAL_COLUMNS, cols } from "./projections";
+import { ACCESS_EXISTENCE_COLUMNS, CREDENTIAL_ENTRY_COLUMNS, CREDENTIAL_ENTRY_PREFIX, PROPERTY_CREDENTIAL_COLUMNS, cols } from "./projections";
 
 const s = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 
@@ -37,6 +37,22 @@ export async function fetchSensitiveCredentials(
   }
   if (!row) return null;
 
+  // credenciais personalizadas do Dossiê (Pilar 8): mesma concessão, mesma D9; falha ⇒ só as colunas fixas
+  let extras: Array<{ label: string; value: string }> = [];
+  try {
+    const { data, error } = await db
+      .from("property_playbook_entries")
+      .select(cols(CREDENTIAL_ENTRY_COLUMNS))
+      .eq("property_id", grant.propertyId)
+      .like("field_key", `${CREDENTIAL_ENTRY_PREFIX}%`);
+    if (!error && Array.isArray(data)) {
+      extras = (data as Array<Record<string, unknown>>)
+        .map((r) => ({ label: s(r["custom_label"]) ?? "", value: s(r["value"]) ?? "" }))
+        .filter((r) => r.label && r.value);
+    }
+  } catch {
+    extras = [];
+  }
   const instructions = [s(row["gate_instructions"]), s(row["lock_instructions"])].filter(Boolean).join("\n\n");
   // `pin_code` é o PIN do GUIA: só tem sentido quando o imóvel é de acesso por PIN.
   const pin = row["access_mode"] === "pin" ? s(row["pin_code"]) : null;
@@ -46,6 +62,7 @@ export async function fetchSensitiveCredentials(
     pinCode: pin,
     wifiPassword: s(row["wifi_password"]),
     accessInstructions: instructions || null,
+    ...(extras.length ? { extras } : {}),
   };
 }
 
@@ -62,7 +79,6 @@ export async function fetchSensitiveCredentials(
  */
 export type AccessMethod = "autonomous" | "in_person" | "unknown";
 
-const ACCESS_EXISTENCE_COLUMNS = ["lock_code", "gate_code", "pin_code", "lock_instructions", "gate_instructions"] as const;
 
 export async function fetchAccessMethod(
   turn: { propertyId: string },

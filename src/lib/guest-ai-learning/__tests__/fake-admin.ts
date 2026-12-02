@@ -21,6 +21,7 @@ export function fakeAdmin(seed: { owner: string; ai_train?: string[]; admins?: s
     guest_ai_learning_events: [],
     audit_logs: [],
     ai_system_events: [],
+    property_playbook_entries: [],
   };
   let seq = 0;
   const query = (table: string) => {
@@ -42,6 +43,13 @@ export function fakeAdmin(seed: { owner: string; ai_train?: string[]; admins?: s
       select: () => ((wantSelect = true), b),
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), b),
+      like: (c: string, pattern: string) => (filters.push((r) => String(r[c] ?? "").startsWith(pattern.replace(/%$/, ""))), b),
+      upsert: async (row: Row) => {
+        const ex = t[table]!.find((r) => r["property_id"] === row["property_id"] && r["field_key"] === row["field_key"]);
+        if (ex) Object.assign(ex, row);
+        else t[table]!.push({ id: `pe${++seq}`, ...row });
+        return { error: null };
+      },
       contains: (c: string, v: unknown[]) => (filters.push((r) => v.every((x) => (r[c] as unknown[] | undefined)?.includes(x))), b),
       order: (c: string, o: { ascending: boolean }) => ((order = { col: c, asc: o.ascending }), b),
       limit: (n: number) => ((lim = n), b),

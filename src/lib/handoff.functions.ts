@@ -1357,11 +1357,11 @@ export const sendHandoffMessage = createServerFn({ method: "POST" })
         await suggestRegionalFromTeamMessage(sug);
       });
     }
-    // AUTO-APRENDIZADO (10/11/2026): fato do imóvel dito pela equipe ao hóspede entra no Documento Vivo (governança
-    // por exceção). Segundo plano: nunca atrasa nem derruba o envio. Nota interna não ensina nada.
+    // AUTO-APRENDIZADO (10/11/2026; Dossiê dinâmico 02/12/2026): dado cadastral dito pela equipe vai ao Dossiê e dica
+    // prática ao Documento Vivo (o anfitrião escrevendo direto no Airbnb segue o mesmo caminho, em channex-messages). Segundo plano: nunca atrasa nem derruba o envio. Nota interna não ensina nada.
     if (!data.internalNote && process.env["GUEST_AI_LEARNING_EXTRACTOR"] === "on") {
       const { runInBackground } = await import("@/lib/background.server");
-      const input = { conversationId: data.conversationId, userId, content: data.content };
+      const input = { conversationId: data.conversationId, userId, content: data.content, messageId: sent?.messageId ?? null, channel: sent?.channel ?? null };
       await runInBackground(async () => {
         const { learnFromTeamMessage } = await import("@/lib/guest-ai-learning/silent.server");
         await learnFromTeamMessage(input);

@@ -9,7 +9,7 @@
  */
 import type { DossierItem, DossierKnowledge, GuestAudience } from "@/lib/guest-ai/types";
 import { plainGuideTags } from "@/lib/guide-tags";
-import { CREDENTIAL_ROW_KEYS } from "./projections";
+import { CREDENTIAL_ENTRY_PREFIX, CREDENTIAL_ROW_KEYS } from "./projections";
 
 /** Subconjunto estrutural de `PlaybookRow` (evita acoplar o teste ao módulo da UI). */
 export interface DossierRowLike {
@@ -27,6 +27,10 @@ function isCredentialRow(id: string): boolean {
   return id.startsWith("f:") && CREDENTIAL_ROW_KEYS.has(id.slice(2));
 }
 
+/** O que o modelo lê no lugar do valor de uma credencial personalizada. */
+export const CUSTOM_CREDENTIAL_PLACEHOLDER =
+  "credencial cadastrada; o valor nunca aparece aqui: é entregue ao hóspede pelo marcador de credenciais, só quando a liberação (D9) permitir";
+
 export function projectDossier(
   rows: DossierRowLike[],
   audiences: ReadonlySet<GuestAudience>,
@@ -36,6 +40,16 @@ export function projectDossier(
   let withheld = 0;
   for (const r of rows) {
     if (r.empty) continue;
+    // credencial personalizada do Dossiê (02/12/2026): o modelo sabe que ela EXISTE (para usar o marcador), nunca o
+    // valor; só com audiência G concedida
+    if (r.id.startsWith(CREDENTIAL_ENTRY_PREFIX)) {
+      if (!audiences.has("G")) {
+        withheld += 1;
+        continue;
+      }
+      items.push({ id: r.id, label: r.label, value: CUSTOM_CREDENTIAL_PLACEHOLDER, audience: "G", note: null });
+      continue;
+    }
     if (r.secret || isCredentialRow(r.id) || r.au === "I" || !audiences.has(r.au)) {
       withheld += 1;
       continue;

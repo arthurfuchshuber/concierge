@@ -164,25 +164,28 @@ fingir que já vale.
 
 ---
 
-## Pilar 8 — Dossiê soberano × Documento Vivo (decisão do titular, 02/12/2026)
+## Pilar 8 — Dossiê soberano × Documento Vivo (decisões do titular, 02/12/2026)
 
-1. **Dossiê é a verdade cadastral.** Todo dado que tem campo próprio em `properties` mora lá: hoje o extrator grava
-   rede e senha do Wi-Fi, código da fechadura, código do portão, horários oficiais de check-in e check-out e a vaga
-   (`DOSSIER_FIELDS`, `learning/dossier-fields.ts`). Etiqueta G (credenciais, entregues só pela D9) ou P.
-2. **Extração universal das mensagens da equipe.** A mensagem da equipe vai inteira ao extrator, sem varredura de
-   segredos; o valor informado preenche o campo vazio ou substitui o anterior na hora (o mais recente da equipe
-   vale), pelo cliente de serviço. Código só desta estadia não muda o cadastro. Ficam fora: `pin_code` (vale por
-   reserva), endereço (anda com coordenadas e mapa) e regras da casa (texto livre inteiro).
-3. **Rastro e aviso.** Cada troca grava `cadastral_dossier_promoted` em `audit_logs` e `ai_system_events` (imóvel,
-   campo, etiqueta, valor antigo e novo, autor, conversa, mensagem) e uma nota interna na conversa. Segredo aparece
-   como `[protegido]` (Pilar 1.6). Código gravado em imóvel sem acesso autônomo muda a modalidade para autônoma, e a
-   nota diz isso à equipe.
-4. **Documento Vivo só com o que não tem campo.** Fato promovido ao Dossiê encerra ali: nenhuma linha em
-   `guest_ai_learning_entries`. `evaluateCandidate` recusa valor cadastral (`dossier_value`) em qualquer origem e a
-   projeção suprime entrada histórica que afirme valor do cadastro. Dica prática que só cita portão, cofre, check-in
-   ou vaga (onde fica, como funciona) continua no Documento Vivo.
-5. **Reparo retroativo permanente.** A cada mensagem da equipe, o Documento Vivo do imóvel é varrido
-   (`repairLivingDocument`, idempotente): duplicata cadastral é revogada e, com o campo vazio, o valor é promovido.
+1. **Dossiê é a verdade cadastral.** Todo dado cadastral do imóvel mora no Dossiê: nos campos editáveis do Playbook
+   (colunas de `properties` ou linhas de `property_playbook_entries`) ou, sem campo, numa linha estruturada nova com
+   chave semântica, rótulo, valor, seção e audiência. Credencial sem campo próprio (`custom:cred:*`) é sempre G,
+   mascarada na tela e entregue ao hóspede só pela D9; o modelo de atendimento só sabe que ela existe.
+2. **Catálogo dinâmico, extração universal e semântica.** O extrator das mensagens da equipe recebe o catálogo
+   gravável derivado do Playbook (nenhum campo fixo no código) e a mensagem inteira, sem varredura de segredos;
+   correlaciona o que foi dito com os campos e valida só a integridade do valor. O valor preenche o campo vazio,
+   substitui o anterior (o mais recente da equipe vale) ou complementa texto longo. Valor só desta estadia não muda
+   o cadastro. Fica fora o que vem do anúncio, listas inteiras e o modo de acesso.
+3. **Rastro e aviso.** Cada mudança grava `cadastral_dossier_promoted` em `audit_logs` e `ai_system_events` (imóvel,
+   campo, rótulo, etiqueta, operação, valor antigo e novo, autor, conversa, mensagem, canal) e uma nota interna na
+   conversa. Segredo aparece como `[protegido]` (Pilar 1.6). Código gravado em imóvel sem acesso autônomo muda a
+   modalidade para autônoma, e a nota diz isso à equipe.
+4. **Documento Vivo só com o que não tem campo.** Dado cadastral encerra no Dossiê: nenhuma linha em
+   `guest_ai_learning_entries`. Dica prática (onde fica, como funciona) continua no Documento Vivo.
+5. **Reparo retroativo semântico e permanente.** A cada mensagem da equipe, o extrator lê também o Documento Vivo do
+   imóvel e aponta a entrada que só repete dado cadastral: ela é revogada e, com o campo vazio, o valor é promovido.
+6. **Todos os canais da equipe.** Painel (guia e Airbnb) e anfitrião escrevendo direto no Airbnb; WhatsApp entra pelo
+   mesmo caminho quando o envio sair do standby.
+7. **Custo.** Sem teto próprio por chamada; só o orçamento diário do anúncio (a origem já pertence a ele).
 
 ## Divergências registradas
 
@@ -208,3 +211,6 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   ainda no prazo; sem carência ⇒ nenhuma alternativa) (Pilar 4.5).
 - 02/12/2026 — Dossiê soberano × Documento Vivo (Pilar 8) e exceção do Pilar 1.4 para o extrator de cadastro das
   mensagens da equipe. Pilar 1.6 (nada de credencial em log) mantido; D9 e D13 intocadas.
+- 02/12/2026 — Pilar 8 revisto: catálogo dinâmico derivado do Playbook (sem campos fixos), linhas estruturadas novas
+  (credencial personalizada pela D9), extração e reparo semânticos sem regex, todos os canais da equipe e fim do teto
+  próprio por chamada do aprendizado da equipe.

@@ -45,7 +45,7 @@ describe("auto-aprendizado: mensagem da equipe", () => {
   it("senha (extração universal, 02/12/2026): vai ao modelo e ao Dossiê, nunca ao Documento Vivo", async () => {
     const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
     a.t.property_chat_messages![1]!["content"] = "A senha do Wi-Fi é Corredor#2024 e o roteador fica na sala.";
-    const p = provider({ cadastro: [{ campo: "wifi_password", valor: "Corredor#2024", temporalidade: "permanente" }], fatos: [{ ...FERRO, fato: "A senha do Wi-Fi da casa é Corredor#2024 para todos." }] });
+    const p = provider({ cadastro: [{ campo: "f:senha_do_wi_fi", valor: "Corredor#2024", temporalidade: "permanente" }], fatos: [{ ...FERRO, fato: "A senha do Wi-Fi da casa é Corredor#2024 para todos." }] });
     const r = await learnFromTeamMessage({ ...INPUT, content: "A senha do Wi-Fi é Corredor#2024 e o roteador fica na sala." }, { env: ON, admin: a, provider: p, propose: (c) => proposeLearningCandidate(c, { db: a as never }), log: () => {} });
     expect(JSON.stringify(p.seen[0]!.messages)).toContain("Corredor#2024");
     expect(a.t.properties![0]!["wifi_password"]).toBe("Corredor#2024");
