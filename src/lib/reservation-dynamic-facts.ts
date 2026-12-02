@@ -350,6 +350,8 @@ export function discoverDynamicReservationFacts(
 /** Fatos da reserva gravados para a IA: revisão da Channex + reserva do Airbnb (Airbnb vence chave repetida). */
 export interface ReservationPlatformFacts {
   v: 1;
+  /** Marca da autocura (02/12/2026): a gravação já passou pela cadeia de recomposição. */
+  heal_v?: 1;
   at: string;
   facts: ReservationDynamicFact[];
   occupancy: ReservationOccupancy | null;
@@ -390,7 +392,7 @@ export function buildReservationPlatformData(
     byKey.set(key, { key, title: titleOf(h.path, "channex"), value: text, source: "channex", healed: true, healed_from: h.healed_from });
   }
   return {
-    facts: { v: 1, at: nowIso, facts: [...byKey.values()].slice(0, MAX_FACTS), occupancy: b.occupancy },
+    facts: { v: 1, heal_v: 1, at: nowIso, facts: [...byKey.values()].slice(0, MAX_FACTS), occupancy: b.occupancy },
     restricted: {
       credential: { ...a.restricted.credential, ...prefixKeys("airbnb", b.restricted.credential) },
       financial: { ...prefixKeys("channex", a.restricted.financial), ...prefixKeys("airbnb", b.restricted.financial), ...healedFinancial },
@@ -440,8 +442,9 @@ export function sanitizePlatformFacts(raw: unknown): { facts: ReservationDynamic
 
 /**
  * BACKFILL (02/12/2026, regra permanente: correção sempre com reparo retroativo). Escolhe, de forma determinística,
- * as reservas que ainda precisam dos fatos do Dossiê: Channex com bruto guardado e `ota_reservation_facts` nulo.
- * Rodar de novo depois do reparo não seleciona nada (idempotente); a ordem é cronológica.
+ * as reservas que ainda precisam dos fatos do Dossiê: Channex com bruto guardado e `ota_reservation_facts` nulo, ou
+ * com campo mascarado e ainda sem a marca da autocura (`heal_v`). Rodar de novo depois do reparo não seleciona nada
+ * (idempotente: toda gravação nova leva a marca, mesmo quando não havia o que recompor); a ordem é cronológica.
  */
 export interface BackfillCandidate {
   id: string;
@@ -451,9 +454,21 @@ export interface BackfillCandidate {
   raw_payload: unknown;
   ota_reservation_facts: unknown;
 }
+/** Payload com algum campo mascarado ("***"), inclusive dentro do envelope antigo `{ attributes }`. */
+function hasMaskedField(raw: unknown): boolean {
+  return /":\s*"\*{3,}"/.test(JSON.stringify(raw ?? null));
+}
 export function planPlatformBackfill(rows: BackfillCandidate[]): BackfillCandidate[] {
+  const healed = (f: unknown) => !!f && typeof f === "object" && (f as Record<string, unknown>)["heal_v"] === 1;
   return rows
-    .filter((r) => r.source === "channex" && r.raw_payload && typeof r.raw_payload === "object" && (r.ota_reservation_facts === null || r.ota_reservation_facts === undefined))
+    .filter(
+      (r) =>
+        r.source === "channex" &&
+        r.raw_payload &&
+        typeof r.raw_payload === "object" &&
+        // sem fatos, ou mascarada e ainda não passou pela autocura (marca `heal_v`)
+        (r.ota_reservation_facts === null || r.ota_reservation_facts === undefined || (hasMaskedField(r.raw_payload) && !healed(r.ota_reservation_facts))),
+    )
     .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1));
 }
 

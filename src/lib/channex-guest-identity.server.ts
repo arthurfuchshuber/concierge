@@ -183,15 +183,17 @@ export async function backfillReservationPlatformFacts(
   opts: { limit?: number } = {},
 ): Promise<{ checked: number; repaired: number }> {
   const { planPlatformBackfill } = await import("@/lib/reservation-dynamic-facts");
-  const { data } = await admin
-    .from("property_reservations")
-    .select("id, property_id, source, created_at, raw_payload, ota_reservation_facts")
-    .eq("source", "channex")
-    .is("ota_reservation_facts", null)
-    .not("raw_payload", "is", null)
-    .order("created_at", { ascending: true })
-    .limit(opts.limit ?? 200);
-  const plan = planPlatformBackfill((data ?? []) as never);
+  // sem fatos + mascaradas ainda sem a marca da autocura (o filtro fino é o `planPlatformBackfill`)
+  const cols = "id, property_id, source, created_at, raw_payload, ota_reservation_facts";
+  const [semFatos, semMarca] = await Promise.all([
+    admin.from("property_reservations").select(cols).eq("source", "channex").is("ota_reservation_facts", null).not("raw_payload", "is", null)
+      .order("created_at", { ascending: true }).limit(opts.limit ?? 200),
+    admin.from("property_reservations").select(cols).eq("source", "channex").not("raw_payload", "is", null).is("ota_reservation_facts->heal_v", null)
+      .not("ota_reservation_facts", "is", null).order("created_at", { ascending: true }).limit(opts.limit ?? 200),
+  ]);
+  const byId = new Map<string, unknown>();
+  for (const r of [...((semFatos.data ?? []) as Array<{ id: string }>), ...((semMarca.data ?? []) as Array<{ id: string }>)]) byId.set(r.id, r);
+  const plan = planPlatformBackfill([...byId.values()] as never);
   let repaired = 0;
   for (const r of plan) {
     const res = await persistPlatformData(admin, r.id, r.raw_payload as Record<string, unknown>, Date.now(), { propertyId: r.property_id, sentinel: false });
@@ -202,14 +204,22 @@ export async function backfillReservationPlatformFacts(
 
 /**
  * Semeadura do Schema Sentinel com o histórico (02/12/2026): percorre os brutos da Channex em ordem cronológica
- * só APRENDENDO (sem alertas) quando o registro está vazio. Depois disso, só o webhook alimenta o registro.
+ * só APRENDENDO (sem alertas). Abre o envelope antigo `{ type, attributes }` (58 brutos de outubro), para o
+ * histórico cair nos mesmos caminhos do webhook. Versionada pela marca `schema:seed` (v2): roda uma vez por versão,
+ * apaga os caminhos do envelope e regrava os contadores a partir do histórico, preservando os alertas já dados.
  */
+const SEED_VERSION = 2;
 export async function seedSchemaRegistryFromHistory(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   admin: any,
 ): Promise<{ seeded: boolean; payloads: number; paths: number }> {
-  const { count } = await admin.from("channex_schema_registry").select("path", { count: "exact", head: true }).eq("source", "channex");
-  if ((count ?? 0) > 0) return { seeded: false, payloads: 0, paths: count ?? 0 };
+  const { data: marker } = await admin
+    .from("channex_raw_records")
+    .select("payload")
+    .eq("entity_type", "schema:seed")
+    .eq("channex_id", "channex")
+    .maybeSingle();
+  if (Number((marker as { payload?: { version?: number } } | null)?.payload?.version ?? 0) >= SEED_VERSION) return { seeded: false, payloads: 0, paths: 0 };
   const { flattenPayload, observeSchema } = await import("@/lib/channex-schema-sentinel");
   const { saveSchemaEntries } = await import("@/lib/channex-schema-sentinel.server");
   const registry = new Map<string, import("@/lib/channex-schema-sentinel").SchemaEntry>();
@@ -224,13 +234,18 @@ export async function seedSchemaRegistryFromHistory(
       .range(from, from + 199);
     const rows = (data ?? []) as Array<{ created_at: string; raw_payload: Record<string, unknown> }>;
     for (const r of rows) {
-      const { updates } = observeSchema("channex", registry, flattenPayload(r.raw_payload), r.created_at, { alerts: false });
+      const raw = r.raw_payload;
+      const rev = raw && typeof raw["attributes"] === "object" && raw["attributes"] ? (raw["attributes"] as Record<string, unknown>) : raw;
+      const { updates } = observeSchema("channex", registry, flattenPayload(rev), r.created_at, { alerts: false });
       for (const u of updates) registry.set(u.path, u);
       payloads++;
     }
     if (rows.length < 200) break;
   }
+  // caminhos do envelope antigo nunca foram campos da reserva
+  await admin.from("channex_schema_registry").delete().eq("source", "channex").or("path.eq.type,path.eq.attributes,path.like.attributes.%");
   if (registry.size) await saveSchemaEntries(admin, [...registry.values()]);
+  const { saveRawRecords } = await import("@/lib/channex-raw.server");
+  await saveRawRecords([{ entity_type: "schema:seed", channex_id: "channex", payload: { version: SEED_VERSION, payloads, paths: registry.size, at: new Date().toISOString() }, source: "sentinel" }] as never).catch(() => 0);
   return { seeded: true, payloads, paths: registry.size };
 }
-

@@ -127,12 +127,21 @@ describe("Backfill retroativo — idempotente", () => {
   const rows = [
     { id: "b", property_id: "p", source: "channex", created_at: T(2), raw_payload: masked, ota_reservation_facts: null },
     { id: "a", property_id: "p", source: "channex", created_at: T(1), raw_payload: before, ota_reservation_facts: null },
-    { id: "c", property_id: "p", source: "channex", created_at: T(3), raw_payload: masked, ota_reservation_facts: { v: 1, facts: [] } },
+    { id: "c", property_id: "p", source: "channex", created_at: T(3), raw_payload: masked, ota_reservation_facts: { v: 1, heal_v: 1, facts: [] } },
     { id: "d", property_id: "p", source: "airbnb", created_at: T(1), raw_payload: null, ota_reservation_facts: null },
   ];
 
   it("seleciona só Channex com bruto e sem fatos, em ordem cronológica", () => {
     expect(planPlatformBackfill(rows).map((r) => r.id)).toEqual(["a", "b"]);
+  });
+
+  it("mascarada com fatos antigos (sem a marca da autocura) também é reparada; com a marca, não", () => {
+    const antiga = { id: "e", property_id: "p", source: "channex", created_at: T(4), raw_payload: masked, ota_reservation_facts: { v: 1, facts: [] } };
+    const marcada = { ...antiga, id: "f", ota_reservation_facts: { v: 1, heal_v: 1, facts: [] } };
+    const limpa = { ...antiga, id: "g", raw_payload: before };
+    expect(planPlatformBackfill([antiga, marcada, limpa]).map((r) => r.id)).toEqual(["e"]);
+    // envelope antigo { attributes } também é reconhecido
+    expect(planPlatformBackfill([{ ...antiga, id: "h", raw_payload: { type: "booking_revision", attributes: masked } }]).map((r) => r.id)).toEqual(["h"]);
   });
 
   it("rodar de novo depois do reparo não seleciona nada; mesma entrada ⇒ mesmos fatos", () => {
