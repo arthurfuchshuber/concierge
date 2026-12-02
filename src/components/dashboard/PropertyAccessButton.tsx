@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { WindowTabs } from "@/components/ds/WindowTabs";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -728,38 +729,14 @@ export function PropertyAccessButton({ row }: { row: Row }) {
               }
             />
             {tabs.length > 1 && (
-              <div role="tablist" className="flex border-b border-[var(--panel-div)] px-2.5">
-                {tabs.map((t) => {
-                  const on = activeTab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={on}
-                      onClick={() => setStepsTab(t.id)}
-                      className={cn(
-                        "relative flex h-[38px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap text-[12px] transition-colors",
-                        on
-                          ? "font-bold text-foreground"
-                          : "font-semibold text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <span className="min-w-0 truncate">{t.label}</span>
-                      {t.count > 0 && (
-                        <i className="rounded-full bg-foreground/[0.07] px-1.5 py-px text-[9.5px] font-extrabold not-italic text-muted-foreground">
-                          {t.count}
-                        </i>
-                      )}
-                      {on && (
-                        <span
-                          aria-hidden
-                          className="absolute inset-x-2.5 -bottom-px h-0.5 rounded-sm bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
+              <div className="border-b border-[var(--panel-div)] px-2.5 py-2">
+                {/* Abas de janela (regra de 02/12/2026). */}
+                <WindowTabs
+                  ariaLabel="Passo a passo"
+                  value={activeTab}
+                  onChange={(id) => setStepsTab(id)}
+                  items={tabs.map((t) => ({ value: t.id, label: t.label, count: t.count > 0 ? t.count : undefined }))}
+                />
               </div>
             )}
             {info && activeTab === "arrival" && hasArrival && (
