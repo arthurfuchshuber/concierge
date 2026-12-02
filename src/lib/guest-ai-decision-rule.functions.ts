@@ -17,6 +17,7 @@ const Input = z.object({
 
 export type ConsolidateResponse = { ok: boolean; message: string };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function audit(db: any, userId: string, decisionId: string, action: string, metadata: Record<string, unknown>) {
   try {
     await db.from("audit_logs").insert({ user_id: userId, action, entity_type: "guest_ai_human_decision", entity_id: decisionId, metadata });
@@ -51,6 +52,7 @@ export const consolidateDecisionFn = createServerFn({ method: "POST" })
     if (!origin?.owner_id) return { ok: false, message: "Imóvel não encontrado." };
 
     const { createClient } = await import("@/integrations/supabase/client.server").then((m) => ({ createClient: () => m.supabaseAdmin }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const admin = createClient() as any;
     const { canApprove } = await import("@/lib/guest-ai-learning/silent.server");
     const approve = await canApprove(admin, userId, origin.owner_id);

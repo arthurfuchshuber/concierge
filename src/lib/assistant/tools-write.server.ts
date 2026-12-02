@@ -7,6 +7,7 @@ import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { COLUMN_FIELDS, ENTRY_FIELDS } from "@/lib/playbook-build";
 import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
+import { buildPdf, buildXlsx, type Cell } from "./export-files";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -36,6 +37,22 @@ const LISTING_SOURCED = /maps_url|address_note|checkin|checkout|parking|elevator
 export function dossierWillBeOverwritten(key: string): boolean {
   const col = COLUMN_FIELDS[key]?.column ?? "";
   return LISTING_SOURCED.test(col);
+}
+
+const cellsSchema = { type: "array", items: { type: ["string", "number", "null"] } };
+
+// Sobe o arquivo na pasta da PRÓPRIA pessoa (bucket privado) e devolve um link temporário de 24 h.
+async function storeExport(ctx: AssistantToolContext, ext: "xlsx" | "pdf", bytes: Uint8Array, titulo: string) {
+  const slug = titulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "relatorio";
+  const path = `${ctx.userId}/${new Date().toISOString().slice(0, 10)}-${slug}-${Date.now().toString(36)}.${ext}`;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const st = (ctx.supabase as any).storage.from("assistant-exports");
+  const mime = ext === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf";
+  const up = await st.upload(path, bytes, { contentType: mime, upsert: false });
+  if (up.error) return { erro: "Não consegui guardar o arquivo agora. Tente de novo em instantes." };
+  const { data } = await st.createSignedUrl(path, 24 * 3600, { download: path.split("/").pop() });
+  if (!data?.signedUrl) return { erro: "O arquivo foi gerado, mas não consegui criar o link de download." };
+  return { arquivo: path.split("/").pop(), formato: ext, tamanhoKB: Math.max(1, Math.round(bytes.length / 1024)), link: data.signedUrl, validoPor: "24 horas" };
 }
 
 export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[] {
@@ -188,6 +205,69 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
           preview,
         };
         return { pronto: true, resumo: preview };
+      },
+    },
+    {
+      name: "exportar_relatorio_excel",
+      description:
+        "Gera um arquivo .xlsx REAL para download a partir de dados que você JÁ consultou (nunca invente número). Cada aba tem colunas e linhas (texto ou número; valores em reais como número, não como texto). Devolve um link de 24 h: entregue-o como link em Markdown `[nome do arquivo](link)` e diga em uma linha o que há dentro.",
+      parameters: schema(
+        {
+          titulo: { type: "string", description: "Título do relatório (vira o nome do arquivo)." },
+          abas: {
+            type: "array",
+            description: "Planilhas do arquivo (até 20).",
+            items: schema(
+              { nome: { type: "string" }, colunas: { type: "array", items: { type: "string" } }, linhas: { type: "array", items: cellsSchema } },
+              ["nome", "colunas", "linhas"],
+            ),
+          },
+        },
+        ["titulo", "abas"],
+      ),
+      execute: async (args) => {
+        const abas = Array.isArray(args.abas) ? (args.abas as Array<{ nome?: unknown; colunas?: unknown; linhas?: unknown }>) : [];
+        if (!abas.length) return { erro: "Informe ao menos uma aba com colunas e linhas." };
+        const sheets = abas.slice(0, 20).map((a) => ({
+          nome: String(a.nome ?? "Planilha"),
+          colunas: (Array.isArray(a.colunas) ? a.colunas : []).map((c) => String(c)),
+          linhas: (Array.isArray(a.linhas) ? a.linhas : []).map((l) => (Array.isArray(l) ? (l as Cell[]) : [])),
+        }));
+        const out = await storeExport(ctx, "xlsx", buildXlsx(sheets), String(args.titulo ?? "relatorio"));
+        return out;
+      },
+    },
+    {
+      name: "exportar_relatorio_pdf",
+      description:
+        "Gera um arquivo .pdf REAL para download a partir de dados que você JÁ consultou (nunca invente número). Seções com título, texto corrido e/ou tabela (colunas + linhas). Só texto: sem imagens ou gráficos. Devolve um link de 24 h: entregue-o como link em Markdown `[nome do arquivo](link)`.",
+      parameters: schema(
+        {
+          titulo: { type: "string", description: "Título do relatório." },
+          secoes: {
+            type: "array",
+            description: "Seções do documento (até 60).",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                titulo: { type: "string" },
+                texto: { type: "string" },
+                colunas: { type: "array", items: { type: "string" } },
+                linhas: { type: "array", items: cellsSchema },
+              },
+              required: [],
+            },
+          },
+        },
+        ["titulo", "secoes"],
+      ),
+      execute: async (args) => {
+        const secoes = Array.isArray(args.secoes) ? (args.secoes as Array<{ titulo?: string; texto?: string; colunas?: string[]; linhas?: Cell[][] }>) : [];
+        if (!secoes.length) return { erro: "Informe ao menos uma seção." };
+        const titulo = String(args.titulo ?? "Relatório");
+        const quando = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date());
+        return storeExport(ctx, "pdf", buildPdf(titulo, secoes, quando), titulo);
       },
     },
   ];
