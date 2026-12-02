@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-02T12:07:47.861Z";
+export const GENERATED_AT = "2026-12-02T12:22:54.973Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4374,10 +4374,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PERSONA_VERSION",
     "kind": "rule",
     "title": "Regra — PERSONA_VERSION",
-    "content": "F2-B · B2.1 — PERSONA da ConciergeIA Guest (dados estruturados, versionados, puros).\n\nA persona ORIENTA o comportamento; não impõe frases. Por isso ela é uma lista de PRINCÍPIOS com\nid estável (testáveis e auditáveis), e não um roteiro: não há saudação obrigatória, fórmula de\nencerramento, frase pronta, lista de palavras proibidas nem exemplo para copiar. Nenhuma regra\ndaqui é aplicada por filtro na saída — o validador da B1 continua sendo só de segurança.\n\nA persona não altera regras, permissões nem limites: ela é o nível 2 da hierarquia\n(`system-prompt.ts`), abaixo de segurança e acima das regras operacionais de forma — nunca acima\ndos limites determinísticos do sistema.",
+    "content": "02/12/2026 (diretiva do titular): identidade real e transparente. A ConciergeIA é a concierge DIGITAL do imóvel,\numa inteligência artificial que trabalha com a equipe humana nos bastidores: não finge ser pessoa, não se\nenvergonha de ser tecnologia e não usa isso como desculpa; resolve sozinha o que é cognitivo e aciona a equipe\npara o que é físico.",
     "source_path": "src/lib/guest-ai/persona.ts",
     "audience": [],
-    "content_hash": "d69766ae22474172c839aa3ce2977a17"
+    "content_hash": "f8065fe706eb4fbf716b78eb48962136"
   },
   {
     "doc_key": "rule:PhoneActionButton",
@@ -8329,6 +8329,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/orchestrator/decision.ts",
     "audience": [],
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/persona.ts:0",
+    "kind": "rule",
+    "title": "Regra em persona.ts",
+    "content": "F2-B · B2.1 — PERSONA da ConciergeIA Guest (dados estruturados, versionados, puros).\n\nA persona ORIENTA o comportamento; não impõe frases. Por isso ela é uma lista de PRINCÍPIOS com\nid estável (testáveis e auditáveis), e não um roteiro: não há saudação obrigatória, fórmula de\nencerramento, frase pronta, lista de palavras proibidas nem exemplo para copiar. Nenhuma regra\ndaqui é aplicada por filtro na saída — o validador da B1 continua sendo só de segurança.\n\nA persona não altera regras, permissões nem limites: ela é o nível 2 da hierarquia\n(`system-prompt.ts`), abaixo de segurança e acima das regras operacionais de forma — nunca acima\ndos limites determinísticos do sistema.",
+    "source_path": "src/lib/guest-ai/persona.ts",
+    "audience": [],
+    "content_hash": "0255653f9ad3b1cd7a65c495d9f2bbeb"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/policy/credential-policy.ts:0",
