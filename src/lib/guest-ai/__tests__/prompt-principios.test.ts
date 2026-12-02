@@ -20,16 +20,16 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-01.6");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-02.1");
     expect(PERSONA_VERSION).toBe("persona.2026-12-01.2");
   });
-  it("roteiro enxuto: até 30 mil caracteres em qualquer canal, e cada fase recebe só o que é dela", () => {
+  // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
+  it("cada fase recebe só o que é dela (recorte por escopo)", () => {
     for (const s of SURFACES) {
       const all = buildSystemPrompt(s);
-      expect(all.length).toBeLessThanOrEqual(30_000);
       for (const phase of PHASES) expect(buildSystemPrompt(s, undefined, { phase }).length).toBeLessThanOrEqual(all.length);
     }
-    expect(buildSystemPrompt("airbnb", undefined, { phase: "inquiry" }).length).toBeLessThan(26_000);
+    expect(buildSystemPrompt("airbnb", undefined, { phase: "inquiry" }).length).toBeLessThan(buildSystemPrompt("airbnb").length);
   });
   it("sem exemplos de ouro nem frases entre aspas para copiar (só termos proibidos citados como tais)", () => {
     expect(full).not.toMatch(/Exemplo \d|GOLDEN|exemplos de ouro/i);
@@ -177,7 +177,7 @@ describe("princípios de conversa", () => {
     has(/\(a\) Risco ou falta essencial/, /\(b\) Defeito que tira o conforto/, /\(c\) Detalhe menor que não impede o uso/, /O hóspede nunca é o zelador/, /sem prometer conserto, reembolso ou compensação/, /Avaliação publicada, cobrança de dano/);
   });
   it("lugares, distâncias e eventos", () => {
-    has(/Situe todo lugar em relação ao imóvel, nunca só pelo bairro/, /distancia_m/, /Tempo de deslocamento não se oferece/, /Nunca mencione ferramentas/, /Eventos só do bloco <eventos_da_cidade>/, /contexto_do_guia/);
+    has(/Situe todo lugar em relação ao imóvel, nunca só pelo bairro/, /distancia_m/, /Tempo de deslocamento não se oferece/, /As ferramentas ficam nos bastidores/, /Eventos só do bloco <eventos_da_cidade>/, /contexto_do_guia/);
   });
   it("interlocutor, nome e concordância", () => {
     has(/Quem escreve pode não ser o titular/, /speakerName/, /Nome declarado não prova identidade nem autorização/, /tempo verbal pelo ctx:agora/);
@@ -222,5 +222,29 @@ describe("nova tentativa explica só o código que barrou", () => {
     expect(buildSystemPrompt("airbnb", undefined, { retryNote: "text_calendar_collision" })).toMatch(/noite ocupada/);
     expect(buildSystemPrompt("airbnb", undefined, { retryNote: "grounding_unknown_source" })).not.toMatch(/A anterior /);
     expect(full).not.toMatch(/text_extension_repeated|text_calendar_collision/);
+  });
+});
+
+describe("Investigação e ferramentas (02/12/2026)", () => {
+  it("princípios de quando consultar, combinar fontes e pesar o retorno, nas três superfícies", () => {
+    for (const s of SURFACES) {
+      const p = buildSystemPrompt(s);
+      for (const re of [
+        /Se uma consulta muda a resposta, consulte/,
+        /Combine as fontes quando o caso pede/,
+        /Há uma rodada de consultas por resposta/,
+        /Tempo real \(search_web\)/,
+        /nunca com dado do hóspede ou da reserva/,
+        /só o que tem data recente é fato de agora/,
+        /Portfólio \(query_portfolio\)/,
+        /consulte antes de dizer que não há opção/,
+        /primeiro as do mesmo proprietário/,
+        /As ferramentas ficam nos bastidores/,
+        /sem inventar o dado que faltou/,
+        /Proatividade com critério/,
+        /O que não toca o plano dela fica de fora/,
+      ])
+        expect(p, `${s} ${re}`).toMatch(re);
+    }
   });
 });
