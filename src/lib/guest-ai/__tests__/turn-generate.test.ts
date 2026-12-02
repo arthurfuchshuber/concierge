@@ -1267,3 +1267,46 @@ describe("a IA conduz até o fim (27/11/2026)", () => {
     expect(first).not.toMatch(/última tentativa/);
   });
 });
+
+describe("roteamento por criticidade no turno (02/12/2026)", () => {
+  const capture = () => {
+    const seen: ProviderRequest[] = [];
+    const p = fakeProvider(okJson(v6()));
+    const orig = p.complete.bind(p);
+    p.complete = async (req: ProviderRequest, s?: AbortSignal) => {
+      seen.push(req);
+      return orig(req as never, s as never);
+    };
+    return { p, seen };
+  };
+  const withGuestText = (text: string) => {
+    const h = history();
+    if (h.status !== "available") throw new Error("histórico indisponível");
+    const last = h.entries[h.entries.length - 1]!;
+    return { ...h, entries: [...h.entries.slice(0, -1), { ...last, text }] };
+  };
+
+  it("mensagem crítica do hóspede ⇒ a chamada sai no GPT-6 Astra e o turno grava esse modelo", async () => {
+    const { p, seen } = capture();
+    const d = deps(p, { ports: ports({ loadHistory: async () => withGuestText("Deu curto-circuito na tomada e saiu fumaça") }) as never });
+    const r = await generateGuestAiTurn(REQ, d);
+    expect(r).toMatchObject({ status: "stored" });
+    expect(seen[0]!.spec.id).toBe(GUEST_AI_DEFAULT_MODEL);
+    expect(d.store.only().result!.gateway.modelId).toBe(GUEST_AI_DEFAULT_MODEL);
+  });
+
+  it("mensagem de rotina ⇒ Flash (o dossiê e o contexto do prompt não acionam o roteamento)", async () => {
+    const { p, seen } = capture();
+    const d = deps(p, { ports: ports({ loadHistory: async () => withGuestText("Qual a senha do Wi-Fi?") }) as never });
+    await generateGuestAiTurn(REQ, d);
+    expect(seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
+    expect(d.store.only().result!.gateway.modelId).toBe(GUEST_AI_RESERVE_MODEL);
+  });
+
+  it("GUEST_AI_MODEL explícito manda mesmo em mensagem crítica", async () => {
+    const { p, seen } = capture();
+    const d = deps(p, { env: { ...ON, GUEST_AI_MODEL: GUEST_AI_RESERVE_MODEL }, ports: ports({ loadHistory: async () => withGuestText("Cheiro de gás na cozinha") }) as never });
+    await generateGuestAiTurn(REQ, d);
+    expect(seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
+  });
+});

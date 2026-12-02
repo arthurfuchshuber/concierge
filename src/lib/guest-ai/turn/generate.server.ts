@@ -86,7 +86,7 @@ import {
   TURN_MIN_OUTPUT_TOKENS,
   TURN_REASONING_EFFORT,
   turnListingDailyCostUsd,
-  turnModelId,
+  selectTurnModel,
   type TurnGenerationRequest,
   type TurnWarning,
 } from "./contracts";
@@ -867,13 +867,17 @@ export async function generateGuestAiTurn(
     };
     // custo das rodadas já encerradas deste turno: entra no teto da rodada seguinte e no total gravado no turno
     let spentInTurnUsd = 0;
+    // Roteamento por criticidade (02/12/2026): o modelo sai do texto do HÓSPEDE no turno atual (rajada no fim do
+    // histórico), conhecido só depois que a cadeia lê o histórico; até lá vale o modelo de rotina. Escolhido o
+    // modelo, as novas tentativas do turno usam o mesmo.
+    let turnModel = selectTurnModel(null, env);
     const makeGenerator = (effort?: "low") =>
       deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
         : createTurnGenerator({
             cost: { origin: "guest_reply.generation", turnId: claimed!.suggestionId },
             spentBeforeUsd: spentInTurnUsd,
-            modelId: turnModelId(env),
+            modelId: turnModel,
             maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
             minOutputTokens: TURN_MIN_OUTPUT_TOKENS,
             // elasticidade nativa: sem tabela por assunto; o modelo dosa o raciocínio, o custo é contido por fora
@@ -912,7 +916,15 @@ export async function generateGuestAiTurn(
       loadGuestProfile: ports.loadGuestProfile,
       loadCityEvents: ports.loadCityEvents,
       loadLivingDocument: ports.loadLivingDocument,
-      generate: (prompt, sg) => generator.generate(prompt, sg), // `generator` é trocado na nova tentativa (cada um serve a 1 chamada)
+      generate: (prompt, sg) => {
+        // 1ª chamada do turno: com o histórico lido, escolhe o modelo pela criticidade da mensagem do hóspede
+        const wanted = selectTurnModel(currentGuestText(history), env);
+        if (wanted !== turnModel && generator.telemetry().calls === 0 && !deps.generator) {
+          turnModel = wanted;
+          generator = makeGenerator();
+        }
+        return generator.generate(prompt, sg); // `generator` é trocado na nova tentativa (cada um serve a 1 chamada)
+      },
       guard: SECRET_SCRUBBER,
       stageTimeoutMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
       turnDeadlineMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
@@ -1225,4 +1237,19 @@ export function guestPrivateTerms(name: string | null | undefined): string[] {
   if (!full) return [];
   const parts = full.split(" ").filter((p) => p.replace(/[^\p{L}]/gu, "").length >= 3);
   return [...new Set([full, ...parts])];
+}
+
+/**
+ * Texto do turno atual do hóspede (as mensagens dele no fim do histórico, a rajada), para o roteamento por
+ * criticidade. Sem histórico ⇒ `null` (fica o modelo de rotina). Pura.
+ */
+export function currentGuestText(history: { status: string; entries?: ReadonlyArray<{ speaker: string; text: string }> } | null | undefined): string | null {
+  if (!history || history.status !== "available" || !history.entries) return null;
+  const parts: string[] = [];
+  for (let i = history.entries.length - 1; i >= 0; i--) {
+    const e = history.entries[i]!;
+    if (e.speaker !== "guest") break;
+    parts.unshift(e.text);
+  }
+  return parts.length ? parts.join("\n") : null;
 }
