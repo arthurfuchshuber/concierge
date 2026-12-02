@@ -34,5 +34,42 @@ describe("campos ricos da reserva", () => {
     expect(g.host_net_payout).toBe(900);
     expect(richReservationFields({ amount: "0", notes: "" }).net_total).toBeNull();
   });
-});
 
+  it("payload pós-16/11 (notes mascaradas \"***\"): lê limpeza, co-anfitrião e diárias do JSON", () => {
+    const f = richReservationFields({
+      notes: "***",
+      amount: "341.86",
+      ota_commission: "76.14",
+      meta: { amount_type: "Payout Amount", cohost_payout: "113.30" },
+      rooms: [{ amount: "341.86", days: { "2026-12-03": "161.86" }, services: [{ type: "Cleaning Fee", name: "Cleaning Fee", total_price: "180.00", price_per_unit: "180.00" }] }],
+    });
+    expect(f.cleaning_fee).toBe(180);
+    expect(f.cohost_payout).toBe(113.3);
+    expect(f.host_net_payout).toBe(228.56);
+    expect(f.net_total).toBe(341.86);
+    expect(f.channel_host_fee).toBe(76.14);
+    // Mesmo significado do antigo "Listing Base Price": diárias líquidas + taxa do canal.
+    expect(f.listing_base_price).toBe(238);
+    expect(f.financial_breakdown?.["Cleaning Fee"]).toBe(180);
+  });
+  it("diária-base estruturada bate com a das notes em reserva real anterior ao mascaramento", () => {
+    const f = richReservationFields({
+      notes: "Listing Base Price: 460.00\nListing Cancellation Host Fee: 107.46\nCohost Payout: 211.09\nCleaning Fee: 130.00\n",
+      amount: "482.54",
+      ota_commission: "107.46",
+      meta: { cohost_payout: "211.09" },
+      rooms: [{ days: { a: "176.27", b: "176.27" }, services: [{ type: "Cleaning Fee", total_price: "130.00" }] }],
+    });
+    expect(f.listing_base_price).toBe(460);
+    expect(f.cleaning_fee).toBe(130);
+    expect(f.cohost_payout).toBe(211.09);
+    expect(f.host_net_payout).toBe(271.45);
+  });
+  it("só price_per_unit na limpeza e sem days: usa os fallbacks", () => {
+    const f = richReservationFields({ notes: "***", amount: "300", ota_commission: "50", rooms: [{ services: [{ name: "Cleaning Fee", price_per_unit: "100" }] }] });
+    expect(f.cleaning_fee).toBe(100);
+    expect(f.listing_base_price).toBe(250);
+    expect(f.cohost_payout).toBeNull();
+    expect(f.host_net_payout).toBe(300);
+  });
+});
