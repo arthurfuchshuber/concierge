@@ -14,7 +14,6 @@ const FN_LABELS: Record<string, string> = {
   updateGuestStayDates: "Alterou as datas da estadia",
   markPendingReservationStatus: "Marcou o status de uma reserva pendente",
   upsertProperty: "Salvou um imóvel/guia",
-  deleteProperty: "Excluiu um imóvel",
   deleteGuides: "Excluiu guias",
   bulkUpdateProperties: "Editou imóveis em massa",
   inviteTeamMember: "Convidou um membro para a equipe",

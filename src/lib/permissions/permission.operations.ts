@@ -27,7 +27,6 @@ const PROTECTED_OPERATIONS = {
   "imoveis.read": { permission: "tenant.guias", required: "READ", domain: "imoveis" },
   "imoveis.editor.read": { permission: "tenant.guias.editor", required: "READ", domain: "imoveis" },
   "imoveis.editor.write": { permission: "tenant.guias.editor", required: "WRITE", domain: "imoveis" },
-  "imoveis.delete": { permission: "tenant.guias.editor", required: "WRITE", domain: "imoveis" },
   "imoveis.bulk-edit": { permission: "tenant.guias.imoveis.edicao-massa", required: "WRITE", domain: "imoveis" },
 
   /* -------------------------------------------------------- stakeholders */

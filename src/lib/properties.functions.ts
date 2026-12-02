@@ -1108,17 +1108,6 @@ export const transferPropertyOwner = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const deleteProperty = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { enforce } = await import("@/lib/permissions/permission.enforce.server");
-    await enforce(context.userId, "imoveis.delete", { propertyId: data.id });
-    const { error } = await context.supabase.from("properties").delete().eq("id", data.id);
-    if (error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", error);
-    return { ok: true };
-  });
-
 // ---- COPY CITY RECS TO OTHER PROPERTIES --------------------------------
 // Copia recomendações "Pela cidade" (scope=city) de um imóvel para outros
 // imóveis do mesmo usuário. Substitui apenas as recs de scope "city" nos
