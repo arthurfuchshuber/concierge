@@ -174,7 +174,7 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
     {
       name: "compilar_dossie_disputa",
       description:
-        "Compila (SÓ LEITURA) o dossiê de disputa de UMA estadia: fotos/vídeos do check-in e do check-out/limpeza (com link temporário de 1 hora), anotações da equipe, pendências, despesas do imóvel no período da estadia e um rascunho para a Central de Resolução do Airbnb. Aponta lacunas (ex.: sem foto de check-in). Não envia nada ao Airbnb. Use `listar_reservas` para achar o id da reserva.",
+        "Compila (SÓ LEITURA) o dossiê de disputa de UMA estadia: fotos/vídeos do check-in e do check-out/limpeza (com link temporário de 1 hora), anotações da equipe, pendências, despesas do imóvel no período da estadia e um rascunho para a Central de Resolução do Airbnb. Aponta lacunas (ex.: sem foto de check-in). Não envia nada ao Airbnb. Use `reservas_do_imovel` para achar o id da reserva.",
       parameters: schema(
         {
           reservationId: { type: "string", description: "Id da reserva." },
