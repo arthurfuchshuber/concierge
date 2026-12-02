@@ -1,0 +1,194 @@
+// FERRAMENTAS DE ESCRITA DO COPILOTO (02/12/2026, fase 2): bloqueio manual, despesa no livro-caixa e edição do Dossiê.
+// Todas só PREPARAM: montam um `PendingAction` (cartão de confirmação) e nada é gravado aqui. Quem grava é a tela, na
+// confirmação, pelas MESMAS server functions dos botões (permissão, Modo Full e RLS valem iguais).
+// Nenhuma importa o cliente administrativo (`assistant-governance.test.ts` confere).
+// (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import type { AgentTool } from "@/lib/llm/gateway.server";
+import type { AssistantToolContext } from "./tools.server";
+import { COLUMN_FIELDS, ENTRY_FIELDS } from "@/lib/playbook-build";
+import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+const schema = (props: Record<string, unknown>, required: string[]) => ({
+  type: "object",
+  additionalProperties: false,
+  properties: props,
+  required,
+});
+
+// Campos do Dossiê que a IA pode propor alterar: editáveis pela tela, nunca secretos e nunca de acesso
+// (código, senha, PIN, Wi-Fi). Quem quiser mexer em segredo faz pela tela.
+const SECRET_COLUMN = /code|pass|senha|pin|wifi|wi_fi|token|key/i;
+
+export function editableDossierFields() {
+  return PLAYBOOK_FIELDS.filter((f) => {
+    if (f.secret) return false;
+    const col = COLUMN_FIELDS[f.key];
+    if (col) return !SECRET_COLUMN.test(col.column);
+    return ENTRY_FIELDS.has(f.key);
+  }).map((f) => ({ key: f.key, label: f.label }));
+}
+
+// Campos que o anúncio manda: a próxima sincronização com o Airbnb pode sobrescrever a edição.
+const LISTING_SOURCED = /maps_url|address_note|checkin|checkout|parking|elevator|apartment|in_condominium/i;
+
+export function dossierWillBeOverwritten(key: string): boolean {
+  const col = COLUMN_FIELDS[key]?.column ?? "";
+  return LISTING_SOURCED.test(col);
+}
+
+export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[] {
+  const visible = new Set(ctx.propertyIds);
+  const notVisible = { erro: "Imóvel não encontrado ou sem acesso." };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = ctx.supabase as unknown as { from: (t: string) => any };
+
+  async function property(id: string) {
+    const { data } = await db
+      .from("properties")
+      .select("id, name, owner_contact_id")
+      .eq("id", id)
+      .maybeSingle();
+    return data as { id: string; name: string | null; owner_contact_id: string | null } | null;
+  }
+
+  return [
+    {
+      name: "preparar_bloqueio_manual",
+      description:
+        "Monta (SEM gravar) um bloqueio manual de datas num imóvel (origem manual, status bloqueado). Na confirmação o sistema grava e envia a disponibilidade ao Channex na hora. Só existe no Modo Full. Datas YYYY-MM-DD; `ate` é a última noite bloqueada. Conflito com reserva é recusado pelo sistema.",
+      parameters: schema(
+        {
+          propertyId: { type: "string", description: "Id do imóvel." },
+          de: { type: "string", description: "Primeira data bloqueada, YYYY-MM-DD." },
+          ate: { type: "string", description: "Última data bloqueada, YYYY-MM-DD." },
+          motivo: { type: "string", description: "Motivo curto (opcional, até 200 caracteres)." },
+        },
+        ["propertyId", "de", "ate"],
+      ),
+      execute: async (args) => {
+        const id = String(args.propertyId ?? "");
+        const de = String(args.de ?? "");
+        const ate = String(args.ate ?? "");
+        if (!visible.has(id)) return notVisible;
+        if (!ISO.test(de) || !ISO.test(ate) || de > ate)
+          return { erro: "Período inválido: use YYYY-MM-DD, com 'de' não depois de 'ate'." };
+        const p = await property(id);
+        if (!p) return notVisible;
+        const note = String(args.motivo ?? "").trim().slice(0, 200) || null;
+        const name = p.name ?? "Imóvel";
+        const preview = [
+          { label: "Imóvel", value: name },
+          { label: "Bloquear", value: de === ate ? de : `${de} até ${ate}` },
+          ...(note ? [{ label: "Motivo", value: note }] : []),
+          { label: "Efeito", value: "Datas fechadas no calendário e enviadas ao Channex/Airbnb agora." },
+        ];
+        ctx.prepared.current = {
+          action: { kind: "manual_block", payload: { propertyId: id, propertyName: name, from: de, to: ate, note } },
+          confirmLabel: "Bloquear datas",
+          preview,
+        };
+        return { pronto: true, resumo: preview };
+      },
+    },
+    {
+      name: "preparar_lancar_despesa",
+      description:
+        "Monta (SEM gravar) um lançamento no livro-caixa do proprietário do imóvel: despesa a pagar (padrão) ou valor a receber. A tabela não tem colunas de categoria nem fornecedor: eles vão escritos na descrição. Informe valor em reais, vencimento YYYY-MM-DD, categoria e fornecedor.",
+      parameters: schema(
+        {
+          propertyId: { type: "string", description: "Id do imóvel." },
+          valor: { type: "number", description: "Valor em reais (positivo)." },
+          vencimento: { type: "string", description: "Vencimento, YYYY-MM-DD." },
+          categoria: { type: "string", description: "Ex.: manutenção, limpeza, enxoval." },
+          fornecedor: { type: "string", description: "Quem recebe (opcional)." },
+          descricao: { type: "string", description: "Detalhe curto (opcional)." },
+          tipo: { type: "string", enum: ["a_pagar", "a_receber"], description: "Padrão: a_pagar." },
+        },
+        ["propertyId", "valor", "vencimento", "categoria"],
+      ),
+      execute: async (args) => {
+        const id = String(args.propertyId ?? "");
+        if (!visible.has(id)) return notVisible;
+        const amount = Number(args.valor);
+        const dueDate = String(args.vencimento ?? "");
+        if (!Number.isFinite(amount) || amount <= 0) return { erro: "Informe um valor maior que zero." };
+        if (!ISO.test(dueDate)) return { erro: "Vencimento inválido: use YYYY-MM-DD." };
+        const p = await property(id);
+        if (!p) return notVisible;
+        if (!p.owner_contact_id)
+          return { erro: "Este imóvel não tem proprietário vinculado; o lançamento é feito no livro do proprietário. Vincule um proprietário primeiro." };
+        const categoria = String(args.categoria ?? "").trim();
+        const fornecedor = String(args.fornecedor ?? "").trim();
+        const detalhe = String(args.descricao ?? "").trim();
+        const description = [categoria, fornecedor && `fornecedor ${fornecedor}`, detalhe]
+          .filter(Boolean)
+          .join(" · ")
+          .slice(0, 160);
+        const direction = args.tipo === "a_receber" ? "receivable" : "payable";
+        const name = p.name ?? "Imóvel";
+        const preview = [
+          { label: "Imóvel", value: name },
+          { label: direction === "payable" ? "A pagar" : "A receber", value: `R$ ${amount.toFixed(2).replace(".", ",")}` },
+          { label: "Vencimento", value: dueDate },
+          { label: "Descrição", value: description },
+        ];
+        ctx.prepared.current = {
+          action: {
+            kind: "ledger_expense",
+            payload: { ownerId: p.owner_contact_id, propertyId: id, propertyName: name, direction, description, amount, dueDate },
+          },
+          confirmLabel: direction === "payable" ? "Lançar despesa" : "Lançar a receber",
+          preview,
+        };
+        return { pronto: true, resumo: preview };
+      },
+    },
+    {
+      name: "preparar_atualizacao_dossie",
+      description:
+        "Monta (SEM gravar) a alteração de UM campo do Dossiê do imóvel. Só campos não secretos: senha, código e Wi-Fi ficam de fora (peça para a pessoa fazer pela tela). Chave inválida devolve erro com a lista de campos permitidos. Campos vindos do anúncio podem ser sobrescritos na próxima sincronização com o Airbnb: o cartão avisa.",
+      parameters: schema(
+        {
+          propertyId: { type: "string", description: "Id do imóvel." },
+          campo: { type: "string", description: "Chave do campo do Dossiê (ex.: como_chegar, link_do_mapa)." },
+          valor: { type: "string", description: "Novo valor (texto)." },
+        },
+        ["propertyId", "campo", "valor"],
+      ),
+      execute: async (args) => {
+        const id = String(args.propertyId ?? "");
+        if (!visible.has(id)) return notVisible;
+        const key = String(args.campo ?? "");
+        const value = String(args.valor ?? "").slice(0, 20000);
+        const allowed = editableDossierFields();
+        const field = allowed.find((f) => f.key === key);
+        if (!field)
+          return {
+            erro: "Esse campo não pode ser alterado por aqui (secreto, inexistente ou só editável pela tela).",
+            campos_permitidos: allowed.slice(0, 60),
+          };
+        const p = await property(id);
+        if (!p) return notVisible;
+        const name = p.name ?? "Imóvel";
+        const preview = [
+          { label: "Imóvel", value: name },
+          { label: "Campo", value: field.label },
+          { label: "Novo valor", value: value.length > 300 ? `${value.slice(0, 300)}…` : value || "(vazio)" },
+        ];
+        if (dossierWillBeOverwritten(key))
+          preview.push({
+            label: "Atenção",
+            value: "Este dado também vem do anúncio no Airbnb; a próxima sincronização pode substituir a edição.",
+          });
+        ctx.prepared.current = {
+          action: { kind: "dossier_update", payload: { propertyId: id, propertyName: name, rowId: `f:${key}`, label: field.label, value } },
+          confirmLabel: "Atualizar Dossiê",
+          preview,
+        };
+        return { pronto: true, resumo: preview };
+      },
+    },
+  ];
+}

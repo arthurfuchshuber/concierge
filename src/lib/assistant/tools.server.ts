@@ -19,6 +19,7 @@ import type { AgentTool } from "@/lib/llm/gateway.server";
 import { scorePropertyMatch } from "@/lib/fuzzy-match";
 import type { AssistantAction, PendingAction } from "@/lib/assistant-types";
 import { buildReadOnlyAssistantTools } from "./tools-readonly.server";
+import { buildWriteAssistantTools } from "./tools-write.server";
 import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/lib/tasks-types";
 
 type AnyClient = { from: (t: string) => any };
@@ -1428,5 +1429,6 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     },
     // fase 1 do Copiloto (02/12/2026): consultas de Dossiê, Channex, fiscal, clima e agenda pessoal
     ...buildReadOnlyAssistantTools(ctx),
+    ...buildWriteAssistantTools(ctx),
   ];
 }
