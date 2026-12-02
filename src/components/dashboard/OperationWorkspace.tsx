@@ -5087,7 +5087,7 @@ function FreePropertiesCard({
       {/* JANELA "IMÓVEIS LIVRES" (mockup C aprovado, 09/10/2026): cresce com o
           conteúdo até 75% da tela; passando disso, o cabeçalho fica fixo, só a
           lista rola e o anticorte global (`useAntiClipWindow`) encolhe a área
-          até o último cartão inteiro. Cada imóvel leva "Proprietário: nome" +
+          até o último cartão inteiro. Cada imóvel leva só o nome do proprietário +
           mensagem e o botão do Maps (regra de todo lugar que cita um anúncio). */}
       <DialogContent className={cn(WIDE_WINDOW_CLASS, TELA_CHEIA_CLASS)}>
         {/* JANELA PADRÃO (29/10/2026): título 14px negrito com iniciais
@@ -9318,12 +9318,14 @@ function GuestMarkGroup({ group, tone }: { group: GuestMark[]; tone: "ok" | "off
             </span>
           ) : null}
           <OwnerLine name={main.owner ?? null} phone={main.ownerPhone} country={main.ownerCountry} phonePosition="adjacent" />
-          <OwnerLine
-            name={main.name}
-            phone={main.guestPhone}
-            label="Hóspede:"
-            phonePosition="adjacent"
-          />
+          {main.name?.trim() ? (
+            <div className="flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-xs">
+              <span className="shrink-0 text-muted-foreground">Hóspede:</span>
+              <span className="shrink min-w-0 truncate font-semibold text-foreground" title={main.name.trim()}>
+                {main.name.trim()}
+              </span>
+            </div>
+          ) : null}
         </div>
         {rest.length > 0 && (
           <button

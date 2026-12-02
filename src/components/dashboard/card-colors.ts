@@ -30,20 +30,12 @@
 export const CARD_OWNER = "text-foreground font-semibold";
 
 /**
- * O RÓTULO "Proprietário: " + só o primeiro nome.
- *
- * Pedido explícito (25/09/2026): "coloque a palavra 'Proprietário: ' ao lado
- * esquerdo do nome do proprietário em TODOS OS LUGARES. E o nome do
- * proprietário precisa ser mostrado apenas com o primeiro [nome]".
- *
- * Único lugar que decide o texto — quem usa `CARD_OWNER` para pintar o nome
- * do proprietário chama isto para formatá-lo, em vez de escrever o rótulo à
- * mão em cada tela.
+ * Nome do dono do imóvel: SÓ o nome inteiro, sem rótulo nenhum antes e sem
+ * ícone de chat (padrão global de 16/11/2026).
  */
 export function ownerLabel(name: string | null | undefined): string | null {
   const full = name?.trim();
   if (!full) return null;
-  // Padrão atual (01/11/2026): SÓ o nome inteiro, sem rótulo.
   return full;
 }
 

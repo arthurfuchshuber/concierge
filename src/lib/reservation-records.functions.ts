@@ -1410,7 +1410,7 @@ export type PendingItem = {
   category: RecordCategory;
   title: string;
   createdAt: string;
-  /** Proprietário do imóvel (para a linha "Proprietário(a): nome" + mensagem). */
+  /** Proprietário do imóvel (para a linha com só o nome do proprietário). */
   ownerName: string | null;
   ownerPhone: string | null;
   ownerPhoneCountry: string | null;

@@ -2638,7 +2638,7 @@ export const getOccupancyBoard = createServerFn({ method: "GET" })
         .map((s) => s.propertyId),
     );
     // IMÓVEIS LIVRES COM PROPRIETÁRIO E MAPS (pedido explícito, 09/10/2026,
-    // mockup C aprovado): a janela mostra "Proprietário: nome" + mensagem e o
+    // mockup C aprovado): a janela mostra só o nome do proprietário e o
     // botão do Maps em cada imóvel (regra de todo lugar que cita um anúncio).
     const rawById = new Map(propsRaw.map((r) => [r.id, r]));
     const freeToday: FreeProperty[] = properties

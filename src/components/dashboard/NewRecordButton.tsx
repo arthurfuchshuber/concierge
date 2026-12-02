@@ -40,7 +40,7 @@ import { useRestorableState } from "@/lib/window-restore";
  * Ao continuar, abre a MESMA folha "Nova situação" que o prestador já usa nos
  * cards de limpeza (`RecordSituationSheet`) — nada de janela nova: mídias,
  * título, descrição, ditado, envio em segundo plano e rascunho são os de
- * sempre. O cabeçalho ganha "Proprietário: nome" com o ícone de contato e,
+ * sempre. O cabeçalho ganha só o nome do proprietário e,
  * quando há reserva, a linha dela.
  *
  * Quem vê: qualquer pessoa da equipe e o prestador vinculado ao imóvel (o

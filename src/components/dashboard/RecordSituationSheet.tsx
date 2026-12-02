@@ -281,7 +281,7 @@ export function RecordSituationSheet({
   /** Vazio quando o registro nasce no "+" da página Registros (sem coluna). */
   cardMode: CardMode | null;
   category: RecordCategory;
-  /** Proprietário do imóvel (cabeçalho do "+ Registro"): "Proprietário: nome" + contato. */
+  /** Proprietário do imóvel (cabeçalho do "+ Registro"): só o nome do proprietário. */
   owner?: { name: string | null; phone: string | null; country: string | null } | null;
   /** Linha extra do cabeçalho — a reserva, quando o registro é ligado a uma. */
   contextLine?: string | null;
