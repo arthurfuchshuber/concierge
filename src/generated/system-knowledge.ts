@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-02T15:39:38.120Z";
+export const GENERATED_AT = "2026-12-02T16:04:37.752Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -729,10 +729,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:BackfillCandidate",
     "kind": "rule",
     "title": "Regra — BackfillCandidate",
-    "content": "BACKFILL (02/12/2026, regra permanente: correção sempre com reparo retroativo). Escolhe, de forma determinística,\nas reservas que ainda precisam dos fatos do Dossiê: Channex com bruto guardado e `ota_reservation_facts` nulo.\nRodar de novo depois do reparo não seleciona nada (idempotente); a ordem é cronológica.",
+    "content": "BACKFILL (02/12/2026, regra permanente: correção sempre com reparo retroativo). Escolhe, de forma determinística,\nas reservas que ainda precisam dos fatos do Dossiê: Channex com bruto guardado e `ota_reservation_facts` nulo, ou\ncom campo mascarado e ainda sem a marca da autocura (`heal_v`). Rodar de novo depois do reparo não seleciona nada\n(idempotente: toda gravação nova leva a marca, mesmo quando não havia o que recompor); a ordem é cronológica.",
     "source_path": "src/lib/reservation-dynamic-facts.ts",
     "audience": [],
-    "content_hash": "b05b2d0ec793ff99d7add2ed04b0536a"
+    "content_hash": "44baafb178cb64b862cbd18acb9ad5e0"
   },
   {
     "doc_key": "rule:backfillReservationPlatformFacts",
@@ -2578,6 +2578,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/service.server.ts",
     "audience": [],
     "content_hash": "6425ff82c2319510e6dab50bf300b767"
+  },
+  {
+    "doc_key": "rule:fold",
+    "kind": "rule",
+    "title": "Regra — fold",
+    "content": "ROTEAMENTO POR CRITICIDADE (02/12/2026, diretiva do titular). O Flash atende a rotina (latência ~2 s, custo de\nfrações de centavo); o modelo de fronteira (`GUEST_AI_DEFAULT_MODEL`, GPT-6 Astra) entra quando a mensagem do\nhóspede traz sinal de incidente, risco à segurança, dano ou atrito sério (litígio, ameaça de cancelamento,\nreclamação grave). Leitura léxica do texto do HÓSPEDE (nunca do prompt composto, que traz o dossiê), sem acento\ne sem caixa. Sinais de propósito específicos: termo comum (\"processo de check-in\", \"vazamento na pia\") não\naciona o Astra. Com o Astra, a corrida protegida do gerador põe o Flash em paralelo se ele demorar; teto do turno,\nteto diário e limites de tokens valem iguais.",
+    "source_path": "src/lib/guest-ai/turn/contracts.ts",
+    "audience": [],
+    "content_hash": "c8a3c43ed2ca2e0bc01800eab68e3e84"
   },
   {
     "doc_key": "rule:forecastDiffLabel",
@@ -5676,15 +5685,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "baf516c682795f9341b312d6bf9ced20"
   },
   {
-    "doc_key": "rule:seedSchemaRegistryFromHistory",
-    "kind": "rule",
-    "title": "Regra — seedSchemaRegistryFromHistory",
-    "content": "Semeadura do Schema Sentinel com o histórico (02/12/2026): percorre os brutos da Channex em ordem cronológica\nsó APRENDENDO (sem alertas) quando o registro está vazio. Depois disso, só o webhook alimenta o registro.",
-    "source_path": "src/lib/channex-guest-identity.server.ts",
-    "audience": [],
-    "content_hash": "2635e1be88b6098a3203f8c5c22253c4"
-  },
-  {
     "doc_key": "rule:seedUnitCalendar",
     "kind": "rule",
     "title": "Regra — seedUnitCalendar",
@@ -5710,6 +5710,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/admin-pages/integration-window.tsx",
     "audience": [],
     "content_hash": "6389d7caf2425319977d2c24a42fa7d6"
+  },
+  {
+    "doc_key": "rule:selectTurnModel",
+    "kind": "rule",
+    "title": "Regra — selectTurnModel",
+    "content": "Modelo do turno: `GUEST_AI_MODEL` válido no catálogo sempre manda (inclusive para fixar um modelo só);\n`GUEST_AI_MODEL_TIERING=off` desliga o roteamento (fica o Flash); senão, crítico ⇒ Astra, resto ⇒ Flash.",
+    "source_path": "src/lib/guest-ai/turn/contracts.ts",
+    "audience": [],
+    "content_hash": "ea1344b5b44adf105ecb00c023825b14"
   },
   {
     "doc_key": "rule:sendAppEmail",
@@ -8664,7 +8673,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d2a9877697bdba3313691e04c9f8b926"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:5376",
+    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:8096",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Teto diário POR ANÚNCIO (15/11/2026; substitui o teto global único). O teto da CONTA é a soma dos tetos dos anúncios\ndela com a IA ligada (calculada no banco, `guest_ai_claim_turn`); um anúncio pode passar do próprio teto\nenquanto a conta tiver folga, até `TURN_LISTING_BURST_FACTOR`× o teto dele. Contas nunca dividem orçamento.\nExceção por anúncio: `property_listing_raw_data.ai_daily_cost_limit_usd`.",
@@ -8682,7 +8691,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7748",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:7752",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -8691,7 +8700,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8242",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8246",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -8700,7 +8709,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8707",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8711",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -8709,7 +8718,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9013",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9017",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
