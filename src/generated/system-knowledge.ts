@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-02T22:37:18.446Z";
+export const GENERATED_AT = "2026-12-02T22:39:22.335Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1498,15 +1498,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-sorting.ts",
     "audience": [],
     "content_hash": "7bb57d8ce7d452ae85a0bb5a3783d3ff"
-  },
-  {
-    "doc_key": "rule:COLS",
-    "kind": "rule",
-    "title": "Regra — COLS",
-    "content": "IMÓVEL DENTRO DO PROPRIETÁRIO (mockups Prop3 e Prop4, 13/10/2026).\n\nRegra: o que PODEMOS informar no guia do hóspede é PÚBLICO; o que não\npodemos é CONFIDENCIAL. Cada linha mostra a situação do preenchimento; as\nlinhas abrem o Playbook do imóvel (`/admin/playbook/:id`) ou, nas Senhas,\nexpandem aqui mesmo para nomear e editar cada uma.",
-    "source_path": "src/components/stakeholders/OwnerPropertyWindow.tsx",
-    "audience": [],
-    "content_hash": "fa1c99f87a575a7bcc33afbeb63caebf"
   },
   {
     "doc_key": "rule:COMMERCIAL_QUESTION",
