@@ -47,7 +47,18 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
           } catch (err) {
             console.error("[cron:refresh-airbnb-listings] api do anfitrião", err);
           }
-          return Response.json({ ok: true, ...covers, listingsChanged, channex, hostApi });
+          // Schema Sentinel + reparo retroativo dos fatos da estadia (02/12/2026): semeia o registro com o histórico
+          // (só na primeira vez) e preenche reservas da Channex sem fatos. Só banco, nenhuma chamada à Channex.
+          let reservationFacts: { checked: number; repaired: number } | null = null;
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { seedSchemaRegistryFromHistory, backfillReservationPlatformFacts } = await import("@/lib/channex-guest-identity.server");
+            await seedSchemaRegistryFromHistory(supabaseAdmin).catch(() => null);
+            reservationFacts = await backfillReservationPlatformFacts(supabaseAdmin);
+          } catch (err) {
+            console.error("[cron:refresh-airbnb-listings] fatos da estadia", err);
+          }
+          return Response.json({ ok: true, ...covers, listingsChanged, channex, hostApi, reservationFacts });
         } catch (err) {
           console.error("[cron:refresh-airbnb-listings]", err);
           return Response.json({ ok: false }, { status: 500 });

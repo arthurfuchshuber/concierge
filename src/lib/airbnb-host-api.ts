@@ -778,12 +778,19 @@ export const KNOWN_HOST_KEYS: ReadonlySet<string> = new Set([
 const KNOWN_PROPERTY_DETAILS: ReadonlySet<string> = new Set(["listing_floor", "listing_size", "number_of_floors", "year_built"]);
 
 /** Chaves técnicas ou de operação interna do Airbnb: não são informação para o hóspede. */
-const NOISE_HOST_KEY = /(^|_)(id|ids|uuid|hash|token|tokens|user|created|updated|deleted|tracking|track|utm|pixel|click|redirect|signature|etag|cursor)(_|$)|_at$/i;
+/**
+ * Ingestão universal (02/12/2026, titular: "todo nó do payload vira fato"): ids, datas de sistema, estado
+ * operacional e rastreio deixaram de ser descartados. Só fica fora o que é da classe das CREDENCIAIS
+ * (token, assinatura, hash): segredo de sistema nunca vai ao Dossiê.
+ */
+const NOISE_HOST_KEY = /(^|_)(token|tokens|signature|signatures|hash|hashes|secret|secrets)(_|$)/i;
 /** Estado interno de operação/sincronização do Airbnb (sem valor para o hóspede). */
 const OPERATIONAL_HOST_KEYS: ReadonlySet<string> = new Set([
   "has_availability", "has_active_disaster", "reservation_issues", "synchronization_category", "tier", "locked_attributes",
 ]);
-const isNoiseKey = (k: string) => OPERATIONAL_HOST_KEYS.has(k.toLowerCase()) || NOISE_HOST_KEY.test(k);
+// `OPERATIONAL_HOST_KEYS` segue documentado acima, mas não exclui mais nada (ingestão universal de 02/12/2026).
+void OPERATIONAL_HOST_KEYS;
+const isNoiseKey = (k: string) => NOISE_HOST_KEY.test(k);
 
 /** Termos de acesso/trajeto na CHAVE: o fato dinâmico só vale com reserva (G). */
 const SENSITIVE_TOKENS: ReadonlySet<string> = new Set([
@@ -847,8 +854,28 @@ function renderPrimitive(v: unknown): string | null {
   return /^[A-Z][A-Z0-9_]+$/.test(t) ? valuePt(t) : t.slice(0, 5000);
 }
 
+/** Lista de objetos ⇒ "chave: valor, …; …" (só primitivos; chave de credencial/segredo fica de fora). */
+function renderObjectList(v: unknown[]): string | null {
+  const parts: string[] = [];
+  for (const x of v.slice(0, 30)) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) continue;
+    const inner = Object.entries(x as Record<string, unknown>)
+      .filter(([k]) => !isCredentialKey(k) && !isNoiseKey(k))
+      .map(([k, val]) => {
+        const t = renderPrimitive(val);
+        return t ? `${k}: ${t}` : null;
+      })
+      .filter((t): t is string => !!t);
+    if (inner.length) parts.push(inner.join(", "));
+  }
+  if (!parts.length) return null;
+  const out = parts.join("; ");
+  return out.length > 5000 ? `${out.slice(0, 4999)}…` : out;
+}
+
 function renderValue(v: unknown): string | null {
   if (Array.isArray(v)) {
+    if (v.length && v.every((x) => x !== null && typeof x === "object" && !Array.isArray(x))) return renderObjectList(v);
     if (!v.length || v.length > 30 || v.some((x) => x !== null && typeof x === "object")) return null;
     const items = v.map(renderPrimitive).filter((x): x is string => !!x);
     return items.length ? items.join(", ") : null;
@@ -873,19 +900,17 @@ export function discoverDynamicHostFacts(rawListing: Record<string, unknown> | n
     seen.add(key);
     out.push({ key, title: `${humanizeDynamicTitle(key)} (Airbnb)`, content });
   };
-  const walk = (obj: Record<string, unknown>, prefix: string, known: ReadonlySet<string>) => {
+  // Recursivo até 5 níveis (antes: só 2); listas de objetos viram texto "chave: valor".
+  const walk = (obj: Record<string, unknown>, prefix: string, known: ReadonlySet<string> | null, depth: number) => {
     for (const [k, v] of Object.entries(obj)) {
-      if (known.has(k) || isCredentialKey(k) || isNoiseKey(k)) continue;
+      if ((known && known.has(k)) || isCredentialKey(k) || isNoiseKey(k)) continue;
       const path = prefix ? `${prefix}_${k}` : k;
       if (v && typeof v === "object" && !Array.isArray(v)) {
-        for (const [k2, v2] of Object.entries(v as Record<string, unknown>)) {
-          if (v2 && typeof v2 === "object" && !Array.isArray(v2)) continue; // só até o segundo nível
-          add(`${path}_${k2}`, v2);
-        }
+        if (depth < 5) walk(v as Record<string, unknown>, path, null, depth + 1);
       } else add(path, v);
     }
   };
-  walk(rawListing, "", KNOWN_HOST_KEYS);
+  walk(rawListing, "", KNOWN_HOST_KEYS, 1);
   const pd = rawListing.property_details;
   if (pd && typeof pd === "object" && !Array.isArray(pd)) {
     for (const [k, v] of Object.entries(pd as Record<string, unknown>)) {
@@ -937,7 +962,7 @@ export function discoverChannexFacts(
       if (CHANNEX_MAPPED.has(k) || isCredentialKey(k) || isNoiseKey(k)) continue;
       const path = prefix ? `${prefix}_${k}` : k;
       if (v && typeof v === "object" && !Array.isArray(v)) {
-        if (depth < 3) walk(v, path, depth + 1);
+        if (depth < 5) walk(v, path, depth + 1);
       } else add(path, v);
     }
   };

@@ -30,6 +30,9 @@ export interface ReservationDynamicFact {
   title: string;
   value: string;
   source: ReservationFactSource;
+  /** Autocura (02/12/2026): o dado veio mascarado/ausente e foi recomposto por outra fonte. */
+  healed?: true;
+  healed_from?: string;
 }
 
 export interface ReservationOccupancy {
@@ -54,7 +57,7 @@ export type RouteKind = "fixed" | "credential" | "financial" | "contact" | "tech
 const MAX_DEPTH = 3;
 const MAX_VALUE_CHARS = 500;
 const MAX_LIST_ITEMS = 20;
-const MAX_FACTS = 150;
+const MAX_FACTS = 300;
 
 const seg = (re: string) => new RegExp(`(^|_)(${re})(_|$)`);
 /** Termos de credencial. Vale para QUALQUER segmento do caminho. */
@@ -255,6 +258,16 @@ export function discoverDynamicReservationFacts(
         out.restricted[route][path] = v;
         continue;
       }
+      // Ingestão universal (02/12/2026): campo técnico também vira fato; só `raw_message` fica de fora, porque é a
+      // reserva do Airbnb inteira em texto e já é lida como a fonte "airbnb" (`airbnbFromRevision`).
+      if (route === "technical" && path !== "raw_message") {
+        out.routes[path] = "fact";
+        const text = Array.isArray(v) ? listText(v) : v && typeof v === "object" ? listText([v]) : primitiveText(v);
+        if (text !== null && out.facts.length < MAX_FACTS)
+          out.facts.push({ key: `extra_${path.replace(/\./g, "_").toLowerCase()}`, title: titleOf(path, source), value: text, source });
+        else if (text === null) out.routes[path] = "masked";
+        continue;
+      }
       if (route === "fixed" || route === "contact" || route === "technical") {
         out.routes[path] = route;
         // objeto com fluxo próprio: os filhos seguem a regra de cada um (filho novo vira fato, nunca some)
@@ -346,6 +359,7 @@ export function buildReservationPlatformData(
   revision: Record<string, unknown> | null,
   airbnb: Record<string, unknown> | null,
   nowIso: string,
+  healed: Array<{ path: string; value: unknown; healed_from: string }> = [],
 ): {
   facts: ReservationPlatformFacts;
   restricted: ReservationDiscovery["restricted"];
@@ -358,11 +372,28 @@ export function buildReservationPlatformData(
   const b = discoverDynamicReservationFacts("airbnb", airbnb);
   const byKey = new Map<string, ReservationDynamicFact>();
   for (const f of [...a.facts, ...b.facts]) byKey.set(f.key, f);
+  // Autocura: o recomposto segue a MESMA classificação pela chave (credencial nunca vira fato; financeiro vai ao
+  // restrito; contato fica no bruto); o que é fato entra marcado `healed` com a fonte anotada e nunca sobrescreve
+  // um fato lido diretamente.
+  const healedFinancial: Record<string, unknown> = {};
+  for (const h of healed) {
+    const r = routeOfKey("channex", h.path);
+    if (r === "credential" || r === "contact") continue;
+    const text = primitiveText(h.value);
+    if (text === null) continue;
+    if (r === "financial" || valueLooksFinancial(`${h.path} ${text}`)) {
+      healedFinancial[`channex.${h.path}`] = { value: h.value, healed: true, healed_from: h.healed_from };
+      continue;
+    }
+    const key = `extra_${h.path.replace(/[.\[\]]+/g, "_").replace(/_+$/, "").toLowerCase()}`;
+    if (byKey.has(key)) continue;
+    byKey.set(key, { key, title: titleOf(h.path, "channex"), value: text, source: "channex", healed: true, healed_from: h.healed_from });
+  }
   return {
     facts: { v: 1, at: nowIso, facts: [...byKey.values()].slice(0, MAX_FACTS), occupancy: b.occupancy },
     restricted: {
       credential: { ...a.restricted.credential, ...prefixKeys("airbnb", b.restricted.credential) },
-      financial: { ...prefixKeys("channex", a.restricted.financial), ...prefixKeys("airbnb", b.restricted.financial) },
+      financial: { ...prefixKeys("channex", a.restricted.financial), ...prefixKeys("airbnb", b.restricted.financial), ...healedFinancial },
     },
     newKeys: [
       ...a.newKeys.map((key) => ({ source: "channex" as const, key })),
@@ -395,7 +426,8 @@ export function sanitizePlatformFacts(raw: unknown): { facts: ReservationDynamic
     if (CREDENTIAL.test(bare) || FINANCIAL.test(bare) || CONTACT.test(bare)) continue;
     // defesa na leitura: valor com termo financeiro nunca entra (fatos gravados antes desta trava inclusive)
     if (valueLooksFinancial(value) || valueLooksFinancial(title)) continue;
-    facts.push({ key, title, value, source });
+    const healedFrom = r?.["healed"] === true && typeof r?.["healed_from"] === "string" ? r["healed_from"].slice(0, 200) : null;
+    facts.push(healedFrom ? { key, title, value, source, healed: true, healed_from: healedFrom } : { key, title, value, source });
   }
   const occ = o["occupancy"] && typeof o["occupancy"] === "object" ? (o["occupancy"] as Record<string, unknown>) : null;
   return {
@@ -405,3 +437,23 @@ export function sanitizePlatformFacts(raw: unknown): { facts: ReservationDynamic
       : null,
   };
 }
+
+/**
+ * BACKFILL (02/12/2026, regra permanente: correção sempre com reparo retroativo). Escolhe, de forma determinística,
+ * as reservas que ainda precisam dos fatos do Dossiê: Channex com bruto guardado e `ota_reservation_facts` nulo.
+ * Rodar de novo depois do reparo não seleciona nada (idempotente); a ordem é cronológica.
+ */
+export interface BackfillCandidate {
+  id: string;
+  property_id: string | null;
+  source: string;
+  created_at: string;
+  raw_payload: unknown;
+  ota_reservation_facts: unknown;
+}
+export function planPlatformBackfill(rows: BackfillCandidate[]): BackfillCandidate[] {
+  return rows
+    .filter((r) => r.source === "channex" && r.raw_payload && typeof r.raw_payload === "object" && (r.ota_reservation_facts === null || r.ota_reservation_facts === undefined))
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1));
+}
+

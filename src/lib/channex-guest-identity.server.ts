@@ -110,18 +110,47 @@ export async function persistPlatformData(
   reservationId: string,
   revision: Record<string, unknown> | null,
   nowMs: number = Date.now(),
-): Promise<{ ok: boolean; newKeys: number }> {
+  opts: { propertyId?: string | null; sentinel?: boolean } = {},
+): Promise<{ ok: boolean; newKeys: number; healed: number; drift: number }> {
   try {
     const { buildReservationPlatformData } = await import("@/lib/reservation-dynamic-facts");
     const nowIso = new Date(nowMs).toISOString();
-    const built = buildReservationPlatformData(revision, airbnbFromRevision(revision), nowIso);
+    const rev = revision && typeof revision === "object"
+      ? (revision["attributes"] && typeof revision["attributes"] === "object" ? (revision["attributes"] as Record<string, unknown>) : revision)
+      : null;
+    // Schema Sentinel (02/12/2026): campo novo / desvio + lista do que precisa de autocura. Webhook = com alertas;
+    // backfill = só aprende (`sentinel: false` desliga tudo, inclusive o registro).
+    let toHeal: string[] = [];
+    let driftCount = 0;
+    if (rev && opts.sentinel !== false) {
+      const { runSchemaSentinel } = await import("@/lib/channex-schema-sentinel.server");
+      const r = await runSchemaSentinel(admin, { source: "channex", payload: rev, reservationId, propertyId: opts.propertyId ?? null, nowIso });
+      toHeal = r.toHeal;
+      driftCount = r.drift.length;
+    } else if (rev) {
+      const { flattenPayload } = await import("@/lib/channex-schema-sentinel");
+      toHeal = [...flattenPayload(rev)].filter(([, st]) => st === "masked").map(([p]) => p);
+    }
+    // Autocura em cadeia: nós irmãos do payload → cadastro do anúncio (`raw_settings`).
+    let healed: Array<{ path: string; value: unknown; healed_from: string }> = [];
+    if (rev && toHeal.length) {
+      const { healMissing } = await import("@/lib/channex-schema-sentinel");
+      let settings: Record<string, unknown> | null = null;
+      if (opts.propertyId) {
+        const { data } = await admin.from("property_listing_raw_data").select("raw_settings").eq("property_id", opts.propertyId).maybeSingle();
+        settings = ((data as { raw_settings?: Record<string, unknown> } | null)?.raw_settings ?? null) as Record<string, unknown> | null;
+      }
+      healed = healMissing(rev, toHeal, settings);
+      if (healed.length) console.info("[channex-sentinel] autocura", JSON.stringify({ reservation_id: reservationId, fields: healed.map((h) => h.path) }));
+    }
+    const built = buildReservationPlatformData(revision, airbnbFromRevision(revision), nowIso, healed);
     const { error } = await admin
       .from("property_reservations")
       .update({ ota_reservation_facts: built.facts, ota_reservation_restricted: built.restricted })
       .eq("id", reservationId);
     if (error) {
       console.error("[reserva-plataforma] fatos não gravados", error.code ?? "erro");
-      return { ok: false, newKeys: 0 };
+      return { ok: false, newKeys: 0, healed: 0, drift: driftCount };
     }
     if (built.newKeys.length) {
       const { saveRawRecords } = await import("@/lib/channex-raw.server");
@@ -136,9 +165,72 @@ export async function persistPlatformData(
       });
       await saveRawRecords(records as never).catch(() => 0);
     }
-    return { ok: true, newKeys: built.newKeys.length };
+    return { ok: true, newKeys: built.newKeys.length, healed: healed.length, drift: driftCount };
   } catch {
     console.error("[reserva-plataforma] falha ao gravar fatos");
-    return { ok: false, newKeys: 0 };
+    return { ok: false, newKeys: 0, healed: 0, drift: 0 };
   }
 }
+
+/**
+ * REPARO RETROATIVO dos fatos da estadia (02/12/2026): reservas da Channex com bruto e sem `ota_reservation_facts`
+ * passam pela MESMA gravação do webhook (`persistPlatformData`, com autocura), sem alertas (o histórico não é
+ * novidade). Idempotente: só pega quem ainda está nulo. Roda no cron de 4x/dia; também usada no reparo manual.
+ */
+export async function backfillReservationPlatformFacts(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  admin: any,
+  opts: { limit?: number } = {},
+): Promise<{ checked: number; repaired: number }> {
+  const { planPlatformBackfill } = await import("@/lib/reservation-dynamic-facts");
+  const { data } = await admin
+    .from("property_reservations")
+    .select("id, property_id, source, created_at, raw_payload, ota_reservation_facts")
+    .eq("source", "channex")
+    .is("ota_reservation_facts", null)
+    .not("raw_payload", "is", null)
+    .order("created_at", { ascending: true })
+    .limit(opts.limit ?? 200);
+  const plan = planPlatformBackfill((data ?? []) as never);
+  let repaired = 0;
+  for (const r of plan) {
+    const res = await persistPlatformData(admin, r.id, r.raw_payload as Record<string, unknown>, Date.now(), { propertyId: r.property_id, sentinel: false });
+    if (res.ok) repaired++;
+  }
+  return { checked: plan.length, repaired };
+}
+
+/**
+ * Semeadura do Schema Sentinel com o histórico (02/12/2026): percorre os brutos da Channex em ordem cronológica
+ * só APRENDENDO (sem alertas) quando o registro está vazio. Depois disso, só o webhook alimenta o registro.
+ */
+export async function seedSchemaRegistryFromHistory(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  admin: any,
+): Promise<{ seeded: boolean; payloads: number; paths: number }> {
+  const { count } = await admin.from("channex_schema_registry").select("path", { count: "exact", head: true }).eq("source", "channex");
+  if ((count ?? 0) > 0) return { seeded: false, payloads: 0, paths: count ?? 0 };
+  const { flattenPayload, observeSchema } = await import("@/lib/channex-schema-sentinel");
+  const { saveSchemaEntries } = await import("@/lib/channex-schema-sentinel.server");
+  const registry = new Map<string, import("@/lib/channex-schema-sentinel").SchemaEntry>();
+  let payloads = 0;
+  for (let from = 0; ; from += 200) {
+    const { data } = await admin
+      .from("property_reservations")
+      .select("created_at, raw_payload")
+      .eq("source", "channex")
+      .not("raw_payload", "is", null)
+      .order("created_at", { ascending: true })
+      .range(from, from + 199);
+    const rows = (data ?? []) as Array<{ created_at: string; raw_payload: Record<string, unknown> }>;
+    for (const r of rows) {
+      const { updates } = observeSchema("channex", registry, flattenPayload(r.raw_payload), r.created_at, { alerts: false });
+      for (const u of updates) registry.set(u.path, u);
+      payloads++;
+    }
+    if (rows.length < 200) break;
+  }
+  if (registry.size) await saveSchemaEntries(admin, [...registry.values()]);
+  return { seeded: true, payloads, paths: registry.size };
+}
+

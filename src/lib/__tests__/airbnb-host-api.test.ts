@@ -350,10 +350,10 @@ describe("API do anfitrião — auto-descoberta de fatos novos (extra_*)", () =>
     expect(by("extra_pool_hours")!.content).toBe("08:00–20:00");
   });
 
-  it("segundo nível: campos primitivos do objeto entram; mais fundo que isso fica de fora", () => {
+  it("ingestão universal (02/12/2026): todo nível do objeto entra, inclusive o mais fundo", () => {
     expect(by("extra_parking_rules_guest_spots")!.content).toBe("2");
     expect(by("extra_parking_rules_visitors_allowed")!.content).toBe("Não");
-    expect(found.some((f) => f.key.includes("nested") || f.key.includes("deep"))).toBe(false);
+    expect(by("extra_parking_rules_nested_deep")!.content).toBe("x");
   });
 
   it("campo novo dentro de property_details também é descoberto; os conhecidos não", () => {
@@ -365,10 +365,16 @@ describe("API do anfitrião — auto-descoberta de fatos novos (extra_*)", () =>
     expect(found.some((f) => /street|city|amenities|quiet_hours/.test(f.key))).toBe(false);
   });
 
-  it("ruído técnico, vazios e estruturas complexas ficam de fora", () => {
-    for (const k of ["user_id", "listing_id", "updated_at", "host_token", "hash_ref", "promo_link", "reservation_issues", "has_availability", "empty_text", "empty_list", "objeto_em_lista"]) {
-      expect(found.some((f) => f.key === `extra_${k}`), k).toBe(false);
+  it("ingestão universal: ids, datas de sistema, estado operacional e listas de objetos entram", () => {
+    for (const k of ["user_id", "listing_id", "updated_at", "reservation_issues", "has_availability", "objeto_em_lista"]) {
+      expect(found.some((f) => f.key === `extra_${k}`), k).toBe(true);
     }
+    expect(by("extra_objeto_em_lista")!.content).toBe("a: 1");
+  });
+
+  it("segredo de sistema (token, hash) e campo vazio continuam fora", () => {
+    for (const k of ["host_token", "hash_ref", "empty_text", "empty_list"]) expect(found.some((f) => f.key === `extra_${k}`), k).toBe(false);
+    expect(JSON.stringify(found)).not.toContain("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08");
   });
 
   it("credencial (código, PIN, senha) nunca vira fato, nem como G", () => {
@@ -445,8 +451,9 @@ describe("auto-descoberta Channex", () => {
     expect(keys).toContain("extra_channex_availability_rule_gap_nights");
     expect(facts.find((f) => f.key.endsWith("parking_available"))?.content).toBe("Sim");
   });
-  it("mapeados, credenciais e ruído ficam de fora", () => {
-    expect(keys.join()).not.toMatch(/check_in_time_start|default_min_nights|smart_lock_code|rate_plan_id|token|meta_title/);
+  it("mapeados, credenciais e tokens ficam de fora; id técnico entra (ingestão universal)", () => {
+    expect(keys.join()).not.toMatch(/check_in_time_start|default_min_nights|smart_lock_code|token|meta_title/);
+    expect(keys).toContain("extra_channex_rate_plan_id");
   });
 });
 

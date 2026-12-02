@@ -232,7 +232,7 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
           .maybeSingle();
         gravadaId = (nova as { id?: string } | null)?.id ?? null;
       }
-      if (gravadaId) await persistPlatformData(admin, gravadaId, booking as unknown as Record<string, unknown>);
+      if (gravadaId) await persistPlatformData(admin, gravadaId, booking as unknown as Record<string, unknown>, Date.now(), { propertyId });
     } catch {
       console.error("[channex] fatos da reserva");
     }

@@ -114,6 +114,7 @@ describe("fatos da estadia só do payload da revisão", () => {
       "r1",
       { arrival_date: "2026-12-10", agent: "Airbnb", amount: "500.00", notes: "***" },
       Date.parse("2026-12-01T12:00:00Z"),
+      { sentinel: false },
     );
     expect(res.ok).toBe(true);
     const facts = row["ota_reservation_facts"] as { facts: Array<{ key: string }> };
@@ -128,7 +129,7 @@ describe("fatos da estadia só do payload da revisão", () => {
     const row: Record<string, unknown> = { id: "r1" };
     const { admin } = fakeDb([row]);
     const raw = JSON.stringify({ reservation: { guest_id: 8, status_type: "accept", suggested_door_code: "4321", guest_details: { number_of_adults: 2, number_of_pets: 1 } } });
-    await persistPlatformData(admin, "r1", { attributes: { arrival_date: "2026-12-10", raw_message: raw } });
+    await persistPlatformData(admin, "r1", { attributes: { arrival_date: "2026-12-10", raw_message: raw } }, Date.now(), { sentinel: false });
     const facts = row["ota_reservation_facts"] as { facts: Array<{ key: string }>; occupancy: { pets: number } };
     expect(facts.facts.map((f) => f.key)).toContain("extra_status_type");
     expect(facts.occupancy.pets).toBe(1);

@@ -14,6 +14,10 @@ vi.mock("@/lib/cron-auth.server", () => ({ verifyCronSecret: () => true, unautho
 vi.mock("@/lib/channex-entity-sync.server", () => ({ syncChannexEntities: sync }));
 vi.mock("@/lib/airbnb-cover.server", () => ({ refreshAllListingCovers: covers }));
 vi.mock("@/lib/channex-listing.server", () => ({ scrapePublicListingForProperty: scrape, backfillHostListings: hostApi }));
+vi.mock("@/lib/channex-guest-identity.server", () => ({
+  seedSchemaRegistryFromHistory: vi.fn(async () => ({ seeded: false, payloads: 0, paths: 0 })),
+  backfillReservationPlatformFacts: vi.fn(async () => ({ checked: 0, repaired: 0 })),
+}));
 vi.mock("@/integrations/supabase/client.server", () => {
   const q = { select: () => q, not: () => q, is: async () => ({ data: [{ property_id: "p1" }] }) };
   return { supabaseAdmin: { from: () => q } };
