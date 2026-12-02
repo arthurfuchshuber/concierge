@@ -12,12 +12,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   listMyProperties,
   deleteProperty,
-  duplicateProperty,
   listPropertiesForAccount,
   bulkUpdateProperties,
-  countAccountGuides,
 } from "@/lib/properties.functions";
-import { useMyPermissions } from "@/hooks/useMyPermissions";
 import { SITE_ORIGIN } from "@/lib/site-url";
 
 import { WorkspaceHeader } from "@/components/ds/WorkspaceHeader";
@@ -33,16 +30,8 @@ import { LoadingState } from "@/components/ds/LoadingState";
 
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import {
   ExternalLink,
   Trash2,
@@ -61,7 +50,6 @@ import {
   PenSquare,
   Search,
   X,
-  Copy,
   Filter,
   Columns2,
   Users,
@@ -105,7 +93,6 @@ import {
 } from "@/components/dashboard/panel-chrome";
 type StatusFilter = "all" | "published" | "draft";
 type AccessFilter = "all" | "public" | "pin";
-import { useSubscription } from "@/hooks/useSubscription";
 import { BulkEditDialog } from "@/components/BulkEditDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminListUserPropertiesFull } from "@/lib/admin-subs.functions";
@@ -182,10 +169,6 @@ function Dashboard() {
   const listForAccount = useServerFn(listPropertiesForAccount);
   const { isAdmin: isSaasAdmin } = useIsAdmin();
   const del = useServerFn(deleteProperty);
-  const dup = useServerFn(duplicateProperty);
-  const [dupTarget, setDupTarget] = useRestorableState<{ id: string; name: string } | null>("admin.guias:Dashboard:dupTarget", null, { perInstance: true });
-  const [dupCopies, setDupCopies] = useState<number>(1);
-  const [dupBusy, setDupBusy] = useState(false);
   const navigate = useNavigate();
   const { impersonation, clear: clearImpersonation } = useImpersonation();
   // Hierarquia: a instância mais próxima (membership na conta) prevalece sobre a
@@ -212,7 +195,6 @@ function Dashboard() {
     !!impersonation &&
     isSaasAdmin &&
     !isMemberOfImpersonated;
-
 
   const [view, setView] = useRestorableState<"split" | "grid">("admin.guias:Dashboard:view", "split", { perInstance: true });
   const [statCard, setStatCard] = useState<"published" | "draft" | "incomplete" | null>(null);
@@ -347,9 +329,6 @@ function Dashboard() {
       setBulkPubBusy(false);
     }
   }
-  const { info: sub } = useSubscription({
-    impersonateUserId: impersonation && isSaasAdmin ? impersonation.userId : null,
-  });
 
   // Admin sem guias próprios e SEM impersonação: nada de auto-redirect agora —
   // ele pode escolher manualmente um cliente pelo dropdown da sidebar.
@@ -366,45 +345,6 @@ function Dashboard() {
     }
   }
 
-  async function handleConfirmDuplicate() {
-    if (!dupTarget) return;
-    setDupBusy(true);
-    try {
-      const res = await dup({ data: { id: dupTarget.id, copies: dupCopies } });
-      if (res.created > 0) {
-        toast.success(
-          res.skipped > 0
-            ? `${res.created} cópia(s) criada(s). ${res.skipped} não coube(ram) no limite da conta.`
-            : `${res.created} cópia(s) criada(s) como rascunho.`,
-        );
-      } else {
-        toast.error("Nenhuma cópia criada — limite de guias da conta atingido.");
-      }
-      setDupTarget(null);
-      setDupCopies(1);
-      refetch();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao duplicar");
-    } finally {
-      setDupBusy(false);
-    }
-  }
-
-  // Uso do plano é informação GLOBAL da conta: nunca depende de quantos
-  // imóveis o usuário atual enxerga.
-  const countGuidesFn = useServerFn(countAccountGuides);
-  const { data: guidesCountData } = useQuery({
-    queryKey: ["account-guides-count", impersonation?.userId ?? "self"],
-    queryFn: () => countGuidesFn({ data: { ownerId: impersonation?.userId ?? null } }),
-    staleTime: 30_000,
-  });
-  const count = guidesCountData?.count ?? data?.length ?? 0;
-  // Dados de plano/assinatura só para o titular da conta (ou admin SaaS).
-  const { isOwner } = useMyPermissions();
-  const canSeePlan = isOwner || isSaasAdmin;
-
-  const planLimit = sub.maxGuides;
-  const remaining = Math.max(0, planLimit - count);
   // Todo imóvel nasce da conexão com o Airbnb já com o guia digital.
   const guideRows = data ?? [];
 
@@ -915,16 +855,6 @@ function Dashboard() {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setDupTarget({ id: p.id, name: p.name });
-                                      setDupCopies(1);
-                                    }}
-                                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] hover:bg-secondary transition-colors text-left"
-                                  >
-                                    <Copy className="size-3.5 text-muted-foreground" /> Duplicar
-                                  </button>
-                                  <button
-                                    type="button"
                                     onClick={() => setDeleteTarget({ id: p.id, name: p.name })}
                                     className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-destructive hover:bg-destructive/10 transition-colors text-left"
                                   >
@@ -963,68 +893,6 @@ function Dashboard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <Dialog
-        open={dupTarget !== null}
-        onOpenChange={(o) => {
-          if (!o && !dupBusy) {
-            setDupTarget(null);
-            setDupCopies(1);
-          }
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Duplicar Guia</DialogTitle>
-            <DialogDescription>
-              Vamos criar cópias de{" "}
-              <span className="font-medium text-foreground">{dupTarget?.name}</span> com todas as
-              configurações, mídias, recomendações, FAQs e contatos. As cópias são criadas como{" "}
-              <span className="font-medium">rascunhos</span> para você revisar antes de publicar.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Quantas cópias?</label>
-            <Input
-              type="number"
-              min={1}
-              max={Math.max(1, remaining)}
-              value={dupCopies}
-              onChange={(e) => {
-                const n = parseInt(e.target.value, 10);
-                if (Number.isNaN(n)) setDupCopies(1);
-                else setDupCopies(Math.max(1, Math.min(20, n)));
-              }}
-              disabled={dupBusy}
-            />
-            <p className="text-xs text-muted-foreground">
-              {planLimit >= 9999
-                ? "Sua conta não tem limite de guias."
-                : `Você tem ${remaining} guia(s) disponíveis nesta conta.`}
-            </p>
-            {planLimit < 9999 && dupCopies > remaining && (
-              <p className="text-xs text-amber-500">
-                Apenas {remaining} cópia(s) serão criadas — o restante excede o limite da conta.
-              </p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setDupTarget(null);
-                setDupCopies(1);
-              }}
-              disabled={dupBusy}
-            >
-              Cancelar
-            </Button>
-            <Button onClick={handleConfirmDuplicate} disabled={dupBusy || remaining <= 0}>
-              {dupBusy ? "Duplicando…" : "Duplicar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <BulkEditDialog
         open={bulkOpen}

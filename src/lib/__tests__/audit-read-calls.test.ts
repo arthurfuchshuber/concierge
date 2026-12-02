@@ -11,7 +11,6 @@ import { isReadCall } from "@/lib/audit-fn-middleware";
  */
 const REVIEWED_READS_WITH_SIDE_EFFECTS = new Set([
   "checkIsAdmin",
-  "countAccountGuides",
   "getAtendimentoAccess",
   "getClicksignDocumentUrl",
   "getDailyTip",
