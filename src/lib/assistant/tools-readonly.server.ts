@@ -5,6 +5,7 @@
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
+import { buildDisputeDossier } from "./dispute-dossier";
 import { ledgerTotals, reconcileProperty, repasseLiquido, type ReconcileReservation } from "./finance-reconcile";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -168,6 +169,69 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
           ],
           orientacao: rec.estadias ? undefined : NO_ACCESS_HINT,
         };
+      },
+    },
+    {
+      name: "compilar_dossie_disputa",
+      description:
+        "Compila (SÓ LEITURA) o dossiê de disputa de UMA estadia: fotos/vídeos do check-in e do check-out/limpeza (com link temporário de 1 hora), anotações da equipe, pendências, despesas do imóvel no período da estadia e um rascunho para a Central de Resolução do Airbnb. Aponta lacunas (ex.: sem foto de check-in). Não envia nada ao Airbnb. Use `listar_reservas` para achar o id da reserva.",
+      parameters: schema(
+        {
+          reservationId: { type: "string", description: "Id da reserva." },
+          motivo: { type: "string", description: "Motivo da disputa, nas palavras da pessoa (ex.: dano no sofá)." },
+          valorReivindicado: { type: "number", description: "Valor pedido em reais (opcional)." },
+        },
+        ["reservationId", "motivo"],
+      ),
+      execute: async (args) => {
+        const rid = String(args.reservationId ?? "");
+        const { data: res } = await db
+          .from("property_reservations")
+          .select("id, property_id, checkin_date, checkout_date, guest_hint")
+          .eq("id", rid)
+          .maybeSingle();
+        if (!res || !visible.has(res.property_id)) return notVisible;
+        const [prop, recs, tks, exps] = await Promise.all([
+          db.from("properties").select("name").eq("id", res.property_id).maybeSingle(),
+          db
+            .from("reservation_records")
+            .select("id, kind, card_mode, file_name, body, storage_path, created_at, created_by_name")
+            .eq("reservation_id", rid)
+            .order("created_at", { ascending: true })
+            .limit(200),
+          db
+            .from("tasks")
+            .select("id, title, status, category, due_date")
+            .eq("reservation_id", rid)
+            .limit(50),
+          db
+            .from("owner_ledger_entries")
+            .select("description, amount, due_date, direction")
+            .eq("property_id", res.property_id)
+            .gte("due_date", res.checkin_date)
+            .lte("due_date", res.checkout_date)
+            .limit(100),
+        ]);
+        const rows = (recs.data ?? []) as Array<{ id: string; kind: string; card_mode: string; file_name: string | null; body: string | null; storage_path: string | null; created_at: string; created_by_name: string | null }>;
+        const paths = rows.filter((r) => r.storage_path && (r.kind === "photo" || r.kind === "video")).map((r) => r.storage_path as string);
+        const urlByPath = new Map<string, string>();
+        if (paths.length) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const storage = (ctx.supabase as any).storage;
+          const { data: signed } = await storage.from("reservation-records").createSignedUrls(paths, 3600);
+          for (const s of (signed ?? []) as Array<{ path: string | null; signedUrl: string | null }>)
+            if (s.path && s.signedUrl) urlByPath.set(s.path, s.signedUrl);
+        }
+        const dossie = buildDisputeDossier({
+          propertyName: (prop.data as { name: string | null } | null)?.name ?? "Imóvel",
+          reservation: { checkin_date: res.checkin_date, checkout_date: res.checkout_date, guest_hint: res.guest_hint ?? null },
+          records: rows.map((r) => ({ ...r, url: r.storage_path ? (urlByPath.get(r.storage_path) ?? null) : null })),
+          tasks: (tks.data ?? []) as never,
+          expenses: ((exps.data ?? []) as Array<{ description: string; amount: number | string; due_date: string; direction: string }>).map((e) => ({ ...e, amount: Number(e.amount) })),
+          motivo: String(args.motivo ?? "").trim() || "[PREENCHER]",
+          valorReivindicado: Number.isFinite(Number(args.valorReivindicado)) && Number(args.valorReivindicado) > 0 ? Number(args.valorReivindicado) : null,
+        });
+        return { ...dossie, orientacao: "Apresente as lacunas antes do rascunho. O envio é feito pela pessoa na Central de Resolução do Airbnb." };
       },
     },
     {
