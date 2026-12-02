@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-02T13:03:09.264Z";
+export const GENERATED_AT = "2026-12-02T14:04:04.992Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1773,10 +1773,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ddmmyyyy",
     "kind": "rule",
     "title": "Regra — ddmmyyyy",
-    "content": "CARD DE UMA LIMPEZA CRIADA MANUALMENTE (mockup \"Nova limpeza\", aprovado\n02/10/2026: nome do imóvel + \"Proprietário:\", selo \"Manual\" e a linha\n\"Sem reserva · Limpeza normal · R$ 150,00\").\n\nPOR QUE É UM CARD PRÓPRIO, e não o `ArrivalCard` da esteira: aquele card é\ntodo construído em volta de uma estadia — previsão de chegada/saída,\nengajamento do hóspede, registros e histórico da reserva, \"voltar ao status\nanterior\". Nada disso existe numa limpeza avulsa, e ligar cada peça com um\n\"se for manual, esconde\" espalharia a exceção por mil linhas. Aqui fica só\no que a limpeza manual tem.\n\nO que ele reaproveita, sem redesenhar:\n · a casca dos cards da fila (mesmo raio, borda e fundo do `ArrivalCard`);\n · o botão \"Finalizar Limpeza\" (mesmas classes; o texto corta com\n reticências, nunca os ícones — regra de 30/09/2026);\n · o quadrado do prestador (`CleaningProviderAvatar`), que troca o\n responsável só desta limpeza;\n · a chave de acesso (`PropertyAccessButton`), que é onde mora o botão do\n Maps desde 01/10/2026 — então a regra \"nome do imóvel sempre com\n proprietário e Maps\" continua valendo;\n · \"Limpeza não será realizada\" no menu \"⋮\", com a mesma confirmação.\n\nTipo e valor foram definidos na criação: finalizar NÃO pergunta o tipo de\nnovo. O \"Desfazer\" de 5 s devolve a limpeza para a fila.",
+    "content": "CARD DE UMA LIMPEZA CRIADA MANUALMENTE (mockup \"Nova limpeza\", aprovado\n02/10/2026: nome do imóvel + nome do proprietário, selo \"Manual\" e a linha\n\"Sem reserva · Limpeza normal · R$ 150,00\").\n\nPOR QUE É UM CARD PRÓPRIO, e não o `ArrivalCard` da esteira: aquele card é\ntodo construído em volta de uma estadia — previsão de chegada/saída,\nengajamento do hóspede, registros e histórico da reserva, \"voltar ao status\nanterior\". Nada disso existe numa limpeza avulsa, e ligar cada peça com um\n\"se for manual, esconde\" espalharia a exceção por mil linhas. Aqui fica só\no que a limpeza manual tem.\n\nO que ele reaproveita, sem redesenhar:\n · a casca dos cards da fila (mesmo raio, borda e fundo do `ArrivalCard`);\n · o botão \"Finalizar Limpeza\" (mesmas classes; o texto corta com\n reticências, nunca os ícones — regra de 30/09/2026);\n · o quadrado do prestador (`CleaningProviderAvatar`), que troca o\n responsável só desta limpeza;\n · a chave de acesso (`PropertyAccessButton`), que é onde mora o botão do\n Maps desde 01/10/2026 — então a regra \"nome do imóvel sempre com\n proprietário e Maps\" continua valendo;\n · \"Limpeza não será realizada\" no menu \"⋮\", com a mesma confirmação.\n\nTipo e valor foram definidos na criação: finalizar NÃO pergunta o tipo de\nnovo. O \"Desfazer\" de 5 s devolve a limpeza para a fila.",
     "source_path": "src/components/dashboard/ManualCleaningCard.tsx",
     "audience": [],
-    "content_hash": "f75fab221fda5a5f1df28dd73f104c1f"
+    "content_hash": "8667bdf5dc2b1e2f3339eef3db2351f2"
   },
   {
     "doc_key": "rule:decide",
@@ -4101,15 +4101,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "41de04fe58496c5c97ddd80d912e025f"
   },
   {
-    "doc_key": "rule:ownerLabel",
-    "kind": "rule",
-    "title": "Regra — ownerLabel",
-    "content": "O RÓTULO \"Proprietário: \" + só o primeiro nome.\n\nPedido explícito (25/09/2026): \"coloque a palavra 'Proprietário: ' ao lado\nesquerdo do nome do proprietário em TODOS OS LUGARES. E o nome do\nproprietário precisa ser mostrado apenas com o primeiro [nome]\".\n\nÚnico lugar que decide o texto — quem usa `CARD_OWNER` para pintar o nome\ndo proprietário chama isto para formatá-lo, em vez de escrever o rótulo à\nmão em cada tela.",
-    "source_path": "src/components/dashboard/card-colors.ts",
-    "audience": [],
-    "content_hash": "25751681c3d1df5164a6ec61c4159cb7"
-  },
-  {
     "doc_key": "rule:PagamentoRecusadoGate",
     "kind": "rule",
     "title": "Regra — PagamentoRecusadoGate",
@@ -5685,22 +5676,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "98ae3a9e82667d348d790837cf4d7a81"
   },
   {
-    "doc_key": "rule:SEG_TAB",
-    "kind": "rule",
-    "title": "Regra — SEG_TAB",
-    "content": "Aba do segmented control: adapta-se à largura da tela (anti-corte), mesma altura da barra de filtros.\n !flex-none sobrescreve o !flex-1 padrão de TabsTrigger (ui/tabs.tsx) — aqui\n cada aba precisa manter a largura do próprio rótulo (min-w-max) e deixar o\n ds-segmented rolar na horizontal quando não couberem todas, em vez de\n espremer/cortar \"Acessos\" tentando dividir a largura em partes iguais.",
-    "source_path": "src/components/stakeholders/StakeholderDetailSheet.tsx",
-    "audience": [],
-    "content_hash": "87a18930f27fb14be63bec15a3e90be3"
-  },
-  {
     "doc_key": "rule:SegmentedToggle",
     "kind": "rule",
     "title": "Regra — SegmentedToggle",
-    "content": "Alternância segmentada das janelas (padrão aprovado em 16/11/2026, vale para TODA janela com visões):\ntrilho de 3px com fundo suave, segmentos de 24px sem bordas e o ativo \"elevado\" (superfície do cartão + sombra leve).\nNão é a barra de abas das páginas e não leva legenda abaixo.",
+    "content": "Alternância de visões das janelas de integração. Desde 02/12/2026 segue a regra única das abas de janela\n(`WindowTabs`, pílula em largura total) — substitui o trilho de 24px aprovado em 16/11/2026.",
     "source_path": "src/components/admin-pages/integration-window.tsx",
     "audience": [],
-    "content_hash": "248c55b98583e2b444f9c5d6beaef37d"
+    "content_hash": "6389d7caf2425319977d2c24a42fa7d6"
   },
   {
     "doc_key": "rule:sendAppEmail",
@@ -5955,7 +5937,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "53401a752a89efe452ab180ea8b746a8"
   },
   {
-    "doc_key": "rule:src/components/admin-pages/integration-window.tsx:388",
+    "doc_key": "rule:src/components/admin-pages/integration-window.tsx:445",
     "kind": "rule",
     "title": "Regra em integration-window.tsx",
     "content": "JANELAS DAS INTEGRAÇÕES (mockups aprovados, 08/11/2026 — ClickSign e Google Agenda).\nPeças comuns às duas janelas, no padrão das janelas do sistema: título 14px e subtitulo 12px\nà esquerda (com respiro para o X de canto), botões suaves para alternar visões, corpo que rola\ncom a regra anticorte (`data-clip-row`) e rodapé com o botão verde principal + quadrados de 28px.\n\n`inWindow`: dentro da janela (celular) as peças levam os recuos de 16px da janela e o cabeçalho;\nfora dela (cartão expandido no computador) ficam sem cabeçalho e sem recuo próprio.",
@@ -6054,7 +6036,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5659909501ffd7e0b67da654b7615957"
   },
   {
-    "doc_key": "rule:src/components/dashboard/card-colors.ts:2343",
+    "doc_key": "rule:src/components/dashboard/card-colors.ts:1957",
     "kind": "rule",
     "title": "Regra em card-colors.ts",
     "content": "Cor do PERÍODO/data conforme o estado da estadia.\n\n`overdue` vence tudo: uma data que já passou sem a ação feita é o único\nestado que precisa gritar. Depois disso, a cor diz em que ponto da esteira\no card está.",
@@ -6180,7 +6162,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dfd7cbf815d96bcf7c9214257a5e2387"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:242736",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:242741",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "FONTE DOS BIG NUMBERS SINCRONIZADA (pedido explícito, 10/10/2026): se um\nvalor ficar longo demais para o card, a fonte encolhe — e TODOS os cards\nirmãos do grupo adotam o mesmo tamanho, para manter a simetria.",
@@ -6189,7 +6171,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1804255060906762133d8593d4e32bfa"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:244772",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:244777",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Linha de aviso embaixo do número (ex.: \"+2 aguardando aprovação\"). No\nperíodo misto (23/09/2026) vem com as PARCELAS coloridas — verde\nrealizado, laranja fraco previsto — então aceita nó React, não só\ntexto puro.",
@@ -6198,7 +6180,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f8fd62250f3451a100ad8fa9969fb024"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:255504",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:255509",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Moldura comum dos dois gráficos de previsão (pedido explícito, 08/09/2026).\n\nDuas decisões moram aqui:\n\n · NÃO existe mais eixo vertical. A grandeza é lida no rótulo em cima de\n cada marca e no tooltip — a \"legenda vertical\" saiu a pedido, e sair\n sem colocar nada no lugar deixaria o gráfico ilegível.\n\n · TODO dia do filtro aparece rotulado (`interval={0}`), nunca \"um sim,\n outro não\". Quando os dias não cabem, quem cede é a largura da vista,\n não o rótulo: a faixa passa a rolar para a direita e a janela visível\n encolhe até o último dia INTEIRO (regra anti-corte, ver\n useAntiClipColumns). Sem degradê nas bordas — proibido pelo cliente.",
@@ -6207,7 +6189,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c23d9dc332db9651f5914a38d8521d62"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:280913",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:280918",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "A janela \"Concluir pendência\" (com a prestação de contas da despesa) mora em\n`TaskResolveDialog.tsx` desde 23/10/2026 (mockups 0i/0j/0k). O nome continua\nexportado DAQUI para que os gatilhos existentes (Pendências e o checklist\nda limpeza) não precisem mudar de import.",
@@ -6216,7 +6198,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28f13b2bb753def38161fcc1a18ec461"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:281282",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:281287",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Rótulo de seção do formulário de pendência — dá hierarquia ao que antes\nera uma pilha de campos do mesmo tamanho (pedido explícito, 07/09/2026).",
@@ -6225,7 +6207,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "56b708e624e12bb9a26b2593234ea4c6"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:296656",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:296661",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Limite do calendário de \"Período\" (pedido explícito, 23/09/2026: só\ndeixar escolher datas que tenham demanda real de limpeza por trás).\nOpcionais e de uso pontual — quando não informados (todos os outros\nusos deste botão, fora a aba Limpeza) o calendário continua livre,\nexatamente como sempre foi.",
@@ -6234,7 +6216,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "921d4fd959b37a8bef68c9e16fe9519b"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:297665",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:297670",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Filtro de Situação (aba Serviços, 23/10/2026). No celular é a PRIMEIRA\nlinha deste menu; no computador o mesmo filtro mora num segmento ao lado\ndo \"+\", então a linha some (`lg:hidden`).",
@@ -6243,7 +6225,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d3d7ba5624f3b9e67b9e2687ab30b2f6"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:313190",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:313195",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Agenda macro: ocupação de todos os imóveis nos próximos dias.\n\nOs filtros de Período/Proprietário/Cidade não vivem mais aqui como\nbotões separados — viraram um botão único (`CalendarFiltersButton`, ao\nlado do título) dentro do cabeçalho deste painel. O ESTADO continua\nvivendo no OperationWorkspace (o pai), porque também precisa afetar os\ncards \"Limpezas Realizadas\"/\"Custo Total Limpeza\" (que são irmãos deste\npainel, na aba \"Limpeza\") — por isso os valores/opções e os callbacks de\nmudança chegam tudo via props. `properties` já chega FILTRADA.",
@@ -6252,7 +6234,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8d33ed005e451cb14ae1e9daf6895ef8"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:314640",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:314645",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Id da linha cuja prévia está aberta agora — vive no painel pai\n(`OccupancyPanel`), não aqui, para garantir que só uma exista por vez\n(ver comentário no `useState` do painel).",
@@ -6261,7 +6243,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6833c0512f776ac8ab40e1e426b0d068"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:322339",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:322344",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Pedido explícito: os filtros (Período/Cidade/Proprietário) que antes\nficavam numa linha própria acima deste card viraram um botão único\n(`CalendarFiltersButton`) dentro do cabeçalho, ao lado do título — por\nisso o estado/opções continuam vindo do pai (`OperationWorkspace`),\nque é quem também usa esses mesmos filtros pros cards de limpeza.",
@@ -6270,7 +6252,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "67345afec21e651284020dbb8b2f7803"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:323085",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:323090",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Filtro de Prestador (pedido explícito, 23/09/2026) — também no\ncalendário de ocupação, por vínculo do imóvel (ver `calendarProperties`\nno pai).",
@@ -6279,7 +6261,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1c84a2b6c06fa53c4fb989dd109f449d"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:323472",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:323477",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Mobile: exatamente 5 dias inteiros no visor.\nDesktop: o máximo de dias inteiros que couber na largura do quadrante,\nsem nunca cortar a bolinha do último dia.",
@@ -6288,7 +6270,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bc5ec68f4eb684360832917721f34380"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:324606",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:324611",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "FIXO (pedido explícito, 16/10/2026: \"FIXO é para que não seja mais\npossível RECOLHER ou EXPANDIR\"): o calendário está sempre aberto, no\ncomputador e no celular — sem estado, sem setinha.",
@@ -6297,7 +6279,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bc52028762b8e4ef22421f5a7d3540d6"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:441527",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:441532",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Dialog de detalhe (quem viu / quem não viu) — extraído do BarRow original\npra poder ser reaproveitado também pelo EngagementCard (cards separados do\ndesktop), sem duplicar esse JSX nos dois lugares.",
@@ -6306,7 +6288,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "191a73d470b9e71e3339a0db344ffb5a"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:441743",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:441748",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Redesign aprovado (Opção C): abas \"Viram\"/\"Não viram\" em vez das 2 listas\nempilhadas — só um grupo por vez, com mais respiro por linha (avatar de\niniciais + nome + imóvel), melhor pra quando a lista de hóspedes cresce.",
@@ -6315,7 +6297,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c550415d35f53c1c826967eef111ae42"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:452823",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:452828",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Controlado de fora (pela coluna do Kanban) quando presente — permite\nrecolher os \"Detalhes da operação\" ao rolar a coluna. Sem isso, cai de\nvolta pro estado local de sempre.",
@@ -6324,7 +6306,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1420a71a82d71664b9b9257192bc6178"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:458243",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:458248",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Marca este card (Check-ins) como \"Não Compareceu\" — pedido explícito,\n05/09/2026: opção no menu \"⋮\", só nos cards de check-in ainda pendentes.",
@@ -6333,7 +6315,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b858b5d3155e42847ae34a889b4053e2"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:459244",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:459249",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Modo \"Lista\" (pedido explícito): mostra só proprietário, imóvel e os\n botões de ação (bem menores) — some com nome do hóspede, código,\n período, previsto e alertas de reserva. Reaproveita o mesmo card e os\n mesmos handlers; só a apresentação muda.",
@@ -6342,7 +6324,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d6c6050f20d5a028bf2a73ac79c87ba"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:468619",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:468624",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Lista + Concluídos/Não Compareceu = card mínimo (pedido explícito,\n08/09/2026): \"não deve ser apresentada qualquer info que não seja o nome\ndo proprietário, título do anúncio e botões\".\n\nSão as duas listas de ARQUIVO do quadro. Ali ninguém está operando nada:\nestá procurando um card específico para desfazer ou conferir. Período,\nprevisão, nota e alertas de reserva só alongam a linha e atrasam a busca —\no histórico completo continua a um clique (ver o popup de histórico).\n\nA etiqueta ALERTA é a exceção deliberada, por pedido explícito no mesmo\ndia: ela aparece em todo e qualquer card, inclusive aqui.",
@@ -6351,7 +6333,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a7746aeeb81e8c14f77af57b08c454f2"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:469291",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:469296",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "CARD SEMPRE COMPACTO, QUE ABRE NO TOQUE (pedido explícito, 09/09/2026,\nmockup aprovado).\n\nO botão de trocar visualização saiu do sistema. No lugar de uma escolha\nglobal entre \"Completo\" e \"Lista\" — que obrigava a pessoa a decidir de\nantemão, para TODOS os cards, quanta informação queria ver —, cada card\nnasce compacto e abre sozinho quando você toca nele. A escolha deixa de\nser uma configuração e passa a ser um gesto, card a card.\n\n`compact` continua sendo a mesma variável de antes e continua governando o\nmesmo conjunto de detalhes; o que mudou é quem a define. A prop recebida\n(`compactProp`) segue valendo como PADRÃO, e o estado local só a sobrepõe\nquando a pessoa abre aquele card.\n\nO estado NÃO é lembrado entre aberturas da tela: tudo volta compacto.\nLembrar significaria reabrir o quadro com metade dos cards expandidos, o\nque desfaz exatamente o ganho de espaço que motivou a mudança.\n\nSÓ 1 CARD ABERTO POR VEZ (pedido explícito, 25/09/2026: \"a expansividade\npode ser apenas 1 de cada vez, e nao mais de 1 card expandido\nsimultaneamente\") — antes cada card guardava seu `openFull` sozinho, sem\nnenhum dos dois saber do outro, e vários abriam ao mesmo tempo na mesma\nlista. As props `expanded`/`onToggleExpanded` já existiam prontas (vêm\nde `ArrivalGroup`, que já tinha o \"só 1 por coluna\" implementado para\noutro uso e nunca tinha sido ligado aqui) — o card passa a obedecer o pai\nquando ele controla, com o estado local como única saída de reserva para\nquando não há pai controlando.",
@@ -6360,7 +6342,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4994a052e01d25afc8e1c8ede0e52559"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:472427",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:472432",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "A PREVISÃO que este card mostra e edita — a do que vem A SEGUIR, não a da\nlista de origem (pedido explícito, 08/09/2026).\n\nA diferença aparece em \"Em Estadia\": o card vem da lista de CHEGADAS, mas\na chegada já aconteceu. Editar ali a previsão de check-in de quem já fez\ncheck-in não serve para nada — e o caso mais comum da operação é\nexatamente o oposto: o hóspede está dentro do imóvel e avisa a que horas\nvai sair. Por isso Em Estadia, Checkouts e Fila de Limpeza mostram a\nprevisão de SAÍDA, e só Chegadas mostra a de chegada.\n\nConcluído e Não Compareceu não têm previsão a exibir: não há próxima ação\npara prever.",
@@ -6369,7 +6351,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ff40685cfe573d82481eb7ac39c54e77"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:476792",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:476797",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "HISTÓRICO DA RESERVA (pedido explícito, 08/09/2026).\n\nNa visão Lista, o clique no próprio card abre a jornada completa — é o\ngesto natural quando o card mostra pouca coisa. No modo Completo o card\nestá cheio de controles e um clique global roubaria o clique de todos\neles, então ali o caminho é o item do menu \"⋮\". Os dois abrem exatamente\na mesma tela.\n\nSó identificador real: a chave sintética \"ical:<id>\" não é um uuid de\nlog — nesses cards a reserva é quem identifica a estadia.",
@@ -6387,7 +6369,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbd77003e82cc32fac6076e0787b7170"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:531867",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:531872",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Restringe de verdade os horários selecionáveis (inclusive) ao horário\n configurado do imóvel — pedido explícito do cliente (04/09/2026): antes\n só existia um aviso visual (âmbar) depois de já ter escolhido um\n horário fora da janela; agora o horário nem aparece como opção. `null`/\n omitido = sem limite (imóvel sem esse horário configurado).",
@@ -6396,7 +6378,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ebe1ab97a0756cd4e0279b3025812c8"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:536528",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:536533",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Data e horário previstos são dois campos SEPARADOS de novo (pedido\nexplícito, 05/09/2026: \"quero que fiquem separados como antes, porém\nambos no layout padrão dos tooltips\") — cada botão abre seu próprio\ntooltip (só calendário / só horário, cada um com o mesmo visual dos\ntooltips padrão do sistema), não mais um painel único com os dois juntos.\n\nMas por baixo dos panos continua sendo UMA ÚNICA sessão de edição\n(`open`/pendingDate/pendingTime compartilhados): os dois botões só trocam\nQUAL conteúdo aparece dentro do mesmo Popover (ver `openField`), sem abrir\ne fechar de verdade um popover por vez. Isso é o que preserva o ajuste\nanterior (pedido explícito, mesma data): \"não é mover depois de fechar o\ncalendário, é mover depois de fechar o TOOLTIP inteiro\" — se cada campo\ntivesse seu próprio Popover independente, fechar o de Data já confirmaria\ne moveria o card antes do usuário conseguir abrir o de Horário, voltando\nao bug original. Nada é gravado (nem o card se move) enquanto QUALQUER um\ndos dois estiver \"aberto\" — só quando o usuário clica fora dos dois\nbotões (ou aperta \"Concluir\"/Esc) é que a data e o horário pendentes são\nconfirmados juntos, numa única leva.\n\nO piso/teto do horário reage à data QUE ESTÁ SENDO escolhida (ainda não\nconfirmada) — mesma regra de \"dia mudou → sem piso/teto\" do card, só que\ncalculada aqui em cima do valor pendente, senão a lista de horários\nficaria com a janela do dia errado enquanto o usuário ainda decide.",
@@ -6405,7 +6387,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2b5d3cc828947c9353140290107ef27c"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:561619",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:561624",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "O DIA da previsão, em palavra quando dá — \"hoje\", \"amanhã\", \"ontem\" — e na\ndata cheia quando não dá.\n\nExiste porque um horário sozinho é ambíguo: \"20:00\" de que dia? A previsão\ntem data própria (`arrival_date_override`), separada do horário, e ela pode\ncair num dia diferente do da reserva — o hóspede avisa que só chega amanhã,\na saída é antecipada. Sem esta linha, o card mostraria um horário sem dizer\nde quando ele é.\n\nPedido explícito (08/09/2026): quando é HOJE — o caso da maioria dos cards —\na palavra fica apagada, porque uma informação que se repete em quinze cards\nseguidos deixa de ser lida. Qualquer outro dia ganha destaque, e um dia que\njá passou fica vermelho: é exceção, e é o que precisa ser visto.",
@@ -6414,7 +6396,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "56203b557168af116ea5761629c41dc5"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:563469",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:563474",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "MESMA virada de noite do seletor de horário logo abaixo (corrigido\n24/09/2026): no checkout, `min` (horário de abertura, ex.: 23:00) pode\nser MAIOR que `max` (horário limite, ex.: 15:00) em minutos-desde-meia-\nnoite. Sem tratar a virada, `a > b` fazia esta função devolver `false`\npara QUALQUER horário informado pelo hóspede — todo checkout com janela\nvirada acendia o aviso \"Horário divergente do padrão\" mesmo quando o\nhorário estava certinho dentro da janela.",
@@ -6477,13 +6459,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "05fd261f4ae164f5bc57d5b24c3b4443"
   },
   {
-    "doc_key": "rule:src/components/dashboard/PropertyAccessButton.tsx:1534",
+    "doc_key": "rule:src/components/dashboard/PropertyAccessButton.tsx:1591",
     "kind": "rule",
     "title": "Regra em PropertyAccessButton.tsx",
-    "content": "CHAVE DE ACESSO NO CARD \"EM LIMPEZA\" (mockup \"Chave de acesso no card de\nlimpeza · v2\", aprovado 30/09/2026 — \"eu quero o ícone da chave + 1 tooltip\nestilo da opção C\").\n\nPor que é assim:\n · A chave fica AO LADO do pino do Maps, nunca no lugar dele: a regra de\n 23/09/2026 diz que o botão do Maps é sempre o mesmo, em todo lugar.\n · O quadrante é o mesmo do editor de Previsão do card: casca Grafite\n Quente (`FILTER_PANEL_CLASS_ELEVATED`, 300px), 16px de folga lateral\n (`FILTER_PANEL_COLLISION`) e 8px do botão. Véu com desfoque, limite de\n 75% da altura, abrir para o lado oposto quando não cabe e \"clicar fora\n só fecha a janela do topo\" vêm do `PopoverContent` base — pedido do\n cliente nesta entrega: \"TODO E QUALQUER AJUSTE EM LAYOUT precisa seguir\n as regras que já implantamos, anti corte, clique ao fundo retorna à\n página anterior, desfoque\".\n · \"Clique ao fundo retorna à página anterior\": com a tela interna \"Passo a\n passo\" aberta, tocar fora VOLTA para \"Acesso\" em vez de fechar — mesmo\n padrão do editor de Previsão (`onOpenChange` intercepta o fechamento).\n · O quadrante mostra o nome do anúncio em largura total, com \"Proprietário: <primeiro nome>\"; o pino do\n Maps saiu daqui (board de 08/11/2026) — o do card continua ao lado da chave.\n · O detalhamento (portão, fechadura, rede, senha) aparece sempre; campo vazio = \"Não cadastrado\".\n · Senhas começam DESFOCADAS; \"Mostrar\" revela todas, e elas voltam a ficar\n ocultas sempre que o quadrante fecha. Copiar funciona oculto ou não.…",
+    "content": "CHAVE DE ACESSO NO CARD \"EM LIMPEZA\" (mockup \"Chave de acesso no card de\nlimpeza · v2\", aprovado 30/09/2026 — \"eu quero o ícone da chave + 1 tooltip\nestilo da opção C\").\n\nPor que é assim:\n · A chave fica AO LADO do pino do Maps, nunca no lugar dele: a regra de\n 23/09/2026 diz que o botão do Maps é sempre o mesmo, em todo lugar.\n · O quadrante é o mesmo do editor de Previsão do card: casca Grafite\n Quente (`FILTER_PANEL_CLASS_ELEVATED`, 300px), 16px de folga lateral\n (`FILTER_PANEL_COLLISION`) e 8px do botão. Véu com desfoque, limite de\n 75% da altura, abrir para o lado oposto quando não cabe e \"clicar fora\n só fecha a janela do topo\" vêm do `PopoverContent` base — pedido do\n cliente nesta entrega: \"TODO E QUALQUER AJUSTE EM LAYOUT precisa seguir\n as regras que já implantamos, anti corte, clique ao fundo retorna à\n página anterior, desfoque\".\n · \"Clique ao fundo retorna à página anterior\": com a tela interna \"Passo a\n passo\" aberta, tocar fora VOLTA para \"Acesso\" em vez de fechar — mesmo\n padrão do editor de Previsão (`onOpenChange` intercepta o fechamento).\n · O quadrante mostra o nome do anúncio em largura total, com só o nome do proprietário; o pino do\n Maps saiu daqui (board de 08/11/2026) — o do card continua ao lado da chave.\n · O detalhamento (portão, fechadura, rede, senha) aparece sempre; campo vazio = \"Não cadastrado\".\n · Senhas começam DESFOCADAS; \"Mostrar\" revela todas, e elas voltam a ficar\n ocultas sempre que o quadrante fecha. Copiar funciona oculto ou não.…",
     "source_path": "src/components/dashboard/PropertyAccessButton.tsx",
     "audience": [],
-    "content_hash": "5649f622ad6bb39584606b4e976d0510"
+    "content_hash": "a45c2ee607d55a7a91fae22410b187e6"
   },
   {
     "doc_key": "rule:src/components/dashboard/PropertyMapsButton.tsx:1559",
@@ -6504,7 +6486,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1b50fd69dd824cce84da89a6a3bd6fb7"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordSituationSheet.tsx:14209",
+    "doc_key": "rule:src/components/dashboard/RecordSituationSheet.tsx:14204",
     "kind": "rule",
     "title": "Regra em RecordSituationSheet.tsx",
     "content": "Erro do último envio, MOSTRADO NA FOLHA. Um toast some em quatro\n segundos e não deixa rastro nenhum — foi por isso que ninguém soube\n dizer o que tinha acontecido.",
@@ -6619,6 +6601,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/TrailParts.tsx",
     "audience": [],
     "content_hash": "09891d3d05a2d9ab51fa9ad3a925779d"
+  },
+  {
+    "doc_key": "rule:src/components/editor/Stepper.tsx:629",
+    "kind": "rule",
+    "title": "Regra em Stepper.tsx",
+    "content": "\"window\": locais internos (janelas, seções dentro de páginas) usam as abas em pílula (regra de 02/12/2026);\n \"page\": só o menu das páginas principais mantém a barra `ds-tabs`.",
+    "source_path": "src/components/editor/Stepper.tsx",
+    "audience": [],
+    "content_hash": "1f2a462b1a5301dc3312e84e941f00ab"
   },
   {
     "doc_key": "rule:src/components/FloatingDock.tsx:0",
@@ -6774,7 +6765,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "48c85fdbcd4ad9af327ce0d551cfc894"
   },
   {
-    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:11881",
+    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:11938",
     "kind": "rule",
     "title": "Regra em PlaybookPage.tsx",
     "content": "DOSSIÊ SEM CAMPOS VAZIOS (24/10/2026): campo manual opcional sem valor não aparece.\nSó os campos-padrão abaixo ficam sempre visíveis; os demais entram pelo\n\"Adicionar campo\" da seção e somem de novo quando o valor é excluído.",
@@ -9051,15 +9042,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "117645ff95ca0b14462c4a64b68c8157"
   },
   {
-    "doc_key": "rule:src/lib/owner-gender.ts:0",
-    "kind": "rule",
-    "title": "Regra em owner-gender.ts",
-    "content": "Rótulo do proprietário: sempre \"Pr:\" (padrão global, 04/11/2026). A\ninferência de gênero pelo primeiro nome (\"Proprietário\"/\"Proprietária\") foi\nremovida junto com os rótulos por extenso.",
-    "source_path": "src/lib/owner-gender.ts",
-    "audience": [],
-    "content_hash": "774d2500498bbd7a1bb256975d55691d"
-  },
-  {
     "doc_key": "rule:src/lib/permissions/feature.access.ts:1318",
     "kind": "rule",
     "title": "Regra em feature.access.ts",
@@ -9402,7 +9384,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9107dae32eda662cf6cded7aa55ac39c"
   },
   {
-    "doc_key": "rule:src/lib/reservation-records.functions.ts:58365",
+    "doc_key": "rule:src/lib/reservation-records.functions.ts:58360",
     "kind": "rule",
     "title": "Regra em reservation-records.functions.ts",
     "content": "PENDÊNCIAS EM ABERTO (dano + manutenção + incidente, ver `record-pending`)\ne em quantos imóveis. É o número da faixa de alerta da tela — sai da MESMA\nleitura dos contadores, sem depender do que coube na lista (teto de 300\nlinhas, categoria selecionada ou busca) e, por isso, sempre fecha com a\nsoma das \"em aberto\" dos cartões.",
@@ -10408,6 +10390,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/window-header.ts",
     "audience": [],
     "content_hash": "702cf1361db5f60a108de20cee15b82a"
+  },
+  {
+    "doc_key": "rule:WINDOW_TABS_TRACK",
+    "kind": "rule",
+    "title": "Regra — WINDOW_TABS_TRACK",
+    "content": "ABAS DE JANELA — regra do sistema inteiro (aprovada em 02/12/2026, \"Proposta F\" da ficha do proprietário).\n\nDentro de janelas (fichas, diálogos, telas cheias abertas por cima de uma página) as abas NÃO usam a barra de\nmenu das páginas (`ds-tabs` / `ds-segmented`). Usam este modelo: trilho arredondado cinza-claro de ponta a\nponta, abas divididas por igual e a aba ativa como uma pílula clara com leve relevo (`ds-3d` + `bg-card`).\nContadores ficam numa pílula pequena ao lado do rótulo. As páginas continuam com a barra própria delas.\n\nAnti-corte: as abas dividem a largura quando cabem; quando não cabem, o trilho rola na horizontal (com encaixe\nno início de cada aba), sem espremer nem cortar rótulos.",
+    "source_path": "src/components/ds/WindowTabs.tsx",
+    "audience": [],
+    "content_hash": "ac18a91e21b60da09d33918bda949b8d"
   },
   {
     "doc_key": "rule:WindowBody",

@@ -94,9 +94,4 @@ describe("OwnerLine", () => {
     rerender(<OwnerLine name="  " />);
     expect(container.innerHTML).toBe("");
   });
-
-  it("rótulo alternativo vira prefixo terminado em dois-pontos", () => {
-    render(<OwnerLine name="Carlos" label="Proprietária do Imóvel: lixo" />);
-    expect(screen.getByText("Proprietária do Imóvel:")).toBeTruthy();
-  });
 });

@@ -8,7 +8,6 @@ export function OwnerLine({
   phone,
   country,
   phonePosition = "end",
-  label: labelOverride,
   size = 12,
   className = "",
 }: {
@@ -18,18 +17,13 @@ export function OwnerLine({
   phone?: string | null;
   country?: string | null;
   phonePosition?: "adjacent" | "end";
-  /** Rótulo alternativo (ex.: "Proprietária do Imóvel:"); o nome vem depois. */
-  label?: string | null;
   size?: number;
   className?: string;
 }) {
   const full = name?.trim();
   if (!full) return null;
-  const prefix = labelOverride ? labelOverride.replace(/:\s*.*$/, ":") : null;
-
   return (
     <div className={`flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-xs ${className}`}>
-      {prefix && <span className="shrink-0 text-muted-foreground">{prefix}</span>}
       <span
         className={`${phonePosition === "end" ? "flex-1" : "shrink"} min-w-0 truncate font-semibold text-foreground`}
         title={full}
