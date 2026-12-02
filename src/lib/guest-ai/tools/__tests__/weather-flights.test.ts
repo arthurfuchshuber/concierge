@@ -113,7 +113,10 @@ describe("oferta das ferramentas e segredo", () => {
 
   it("sem AVIATIONSTACK_API_KEY a ferramenta de voos nem é oferecida; clima precisa das coordenadas", () => {
     vi.stubEnv("AVIATIONSTACK_API_KEY", "");
-    expect(externalToolAvailability()).toMatchObject({ weather: true, flights: false });
+    // a busca web (Frente 2) depende de outros segredos; o teste não pode herdá-los do ambiente real
+    vi.stubEnv("FIRECRAWL_API_KEY", "");
+    vi.stubEnv("LOVABLE_API_KEY", "");
+    expect(externalToolAvailability()).toEqual({ weather: true, flights: false, webSearch: false });
     expect(toolSpecsFor(CTX, externalToolAvailability()).map((t) => t.name)).toEqual([
       "search_city_places",
       "calculate_property_distance",

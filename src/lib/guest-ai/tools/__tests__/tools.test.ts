@@ -488,7 +488,8 @@ describe("(d) slot continua null; D9 e credenciais fora das ferramentas", () => 
     expect(slot).not.toMatch(/tools|executeToolCalls|google/i);
     const { requestGuestAiReply } = await import("@/lib/guest-ai/slot.server");
     await expect(
-      requestGuestAiReply({ surface: "guide_chat" as never, conversationId: "c", messageId: "m" }),
+      // IA autônoma DESLIGADA explícita: o teste não pode herdar `GUEST_AI_AUTONOMOUS=on` do ambiente real
+      requestGuestAiReply({ surface: "guide_chat" as never, conversationId: "c", messageId: "m" }, { env: {} }),
     ).resolves.toBeNull();
   });
 

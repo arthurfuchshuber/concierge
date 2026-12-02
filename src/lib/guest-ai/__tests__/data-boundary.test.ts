@@ -181,7 +181,8 @@ describe("F0 · fronteira de dados (varredura estática do módulo guest-ai/)", 
     const slot = code(path.join(ROOT, "slot.server.ts"));
     expect(slot).not.toMatch(/llm|generateGuestLlm|buildGuestContext/);
     const { requestGuestAiReply } = await import("@/lib/guest-ai/slot.server");
-    await expect(requestGuestAiReply({ surface: "guide_chat" as never, conversationId: "c", messageId: "m" })).resolves.toBeNull();
+    // IA autônoma DESLIGADA explícita: o teste não pode herdar `GUEST_AI_AUTONOMOUS=on` do ambiente real
+    await expect(requestGuestAiReply({ surface: "guide_chat" as never, conversationId: "c", messageId: "m" }, { env: {} })).resolves.toBeNull();
   });
 
   it("o slot não importa nem expõe cliente de banco", () => {
