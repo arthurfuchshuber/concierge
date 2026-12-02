@@ -11,7 +11,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   listMyProperties,
-  deleteProperty,
   listPropertiesForAccount,
   bulkUpdateProperties,
 } from "@/lib/properties.functions";
@@ -34,7 +33,6 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   ExternalLink,
-  Trash2,
   Lock,
   Globe,
   BookOpen,
@@ -66,17 +64,6 @@ import {
   FilterScreenHeader,
 } from "@/components/dashboard/filter-panel";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { useState, useMemo, useEffect } from "react";
 import { PageShell } from "@/components/ds/PageShell";
@@ -168,7 +155,6 @@ function Dashboard() {
   const listAsUser = useServerFn(adminListUserPropertiesFull);
   const listForAccount = useServerFn(listPropertiesForAccount);
   const { isAdmin: isSaasAdmin } = useIsAdmin();
-  const del = useServerFn(deleteProperty);
   const navigate = useNavigate();
   const { impersonation, clear: clearImpersonation } = useImpersonation();
   // Hierarquia: a instância mais próxima (membership na conta) prevalece sobre a
@@ -203,7 +189,6 @@ function Dashboard() {
   const [viewSlug, setViewSlug] = useRestorableState<string | null>("admin.guias:Dashboard:viewSlug", null, { perInstance: true });
   const viewPreviewUrl = useGuidePreviewUrl(viewSlug);
   const [previewMode, setPreviewMode] = useRestorableState<"mobile" | "desktop" | null>("admin.guias:Dashboard:previewMode", null, { perInstance: true });
-  const [deleteTarget, setDeleteTarget] = useRestorableState<{ id: string; name: string } | null>("admin.guias:Dashboard:deleteTarget", null, { perInstance: true });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useRestorableState("admin.guias:Dashboard:bulkOpen", false, { perInstance: true });
   const [expandedGroup, setExpandedGroup] = useRestorableState<string | null>("admin.guias:Dashboard:expandedGroup", null, { perInstance: true });
@@ -335,15 +320,6 @@ function Dashboard() {
   const { isAdmin } = useIsAdmin();
   void isAdmin;
 
-  async function handleDelete(id: string, name: string) {
-    try {
-      await del({ data: { id } });
-      toast.success("Guia excluído");
-      refetch();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao excluir");
-    }
-  }
 
   // Todo imóvel nasce da conexão com o Airbnb já com o guia digital.
   const guideRows = data ?? [];
@@ -853,13 +829,6 @@ function Dashboard() {
                                     )}
                                     {copiedId === p.id ? "Link copiado" : "Copiar link público"}
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setDeleteTarget({ id: p.id, name: p.name })}
-                                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-destructive hover:bg-destructive/10 transition-colors text-left"
-                                  >
-                                    <Trash2 className="size-3.5" /> Excluir guia
-                                  </button>
                                 </PopoverContent>
                               </Popover>
                             </>
@@ -874,25 +843,6 @@ function Dashboard() {
         </div>
       )}
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir guia?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Isso removerá permanentemente "{deleteTarget?.name}" e não poderá ser desfeito.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => deleteTarget && handleDelete(deleteTarget.id, deleteTarget.name)}
-              className="border border-destructive/40 bg-destructive/15 text-destructive hover:bg-destructive/25"
-            >
-              Excluir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <BulkEditDialog
         open={bulkOpen}

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-02T14:55:49.455Z";
+export const GENERATED_AT = "2026-12-02T15:39:38.120Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -724,6 +724,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
     "content_hash": "ccc704bf95548feb813f110967b77c62"
+  },
+  {
+    "doc_key": "rule:BackfillCandidate",
+    "kind": "rule",
+    "title": "Regra — BackfillCandidate",
+    "content": "BACKFILL (02/12/2026, regra permanente: correção sempre com reparo retroativo). Escolhe, de forma determinística,\nas reservas que ainda precisam dos fatos do Dossiê: Channex com bruto guardado e `ota_reservation_facts` nulo.\nRodar de novo depois do reparo não seleciona nada (idempotente); a ordem é cronológica.",
+    "source_path": "src/lib/reservation-dynamic-facts.ts",
+    "audience": [],
+    "content_hash": "b05b2d0ec793ff99d7add2ed04b0536a"
+  },
+  {
+    "doc_key": "rule:backfillReservationPlatformFacts",
+    "kind": "rule",
+    "title": "Regra — backfillReservationPlatformFacts",
+    "content": "REPARO RETROATIVO dos fatos da estadia (02/12/2026): reservas da Channex com bruto e sem `ota_reservation_facts`\npassam pela MESMA gravação do webhook (`persistPlatformData`, com autocura), sem alertas (o histórico não é\nnovidade). Idempotente: só pega quem ainda está nulo. Roda no cron de 4x/dia; também usada no reparo manual.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "2f5a4aec75271fdcb40ad34f123a6a41"
   },
   {
     "doc_key": "rule:BANCO",
@@ -3849,6 +3867,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "34edf7db5720d6903716a58d09010255"
   },
   {
+    "doc_key": "rule:NOISE_HOST_KEY",
+    "kind": "rule",
+    "title": "Regra — NOISE_HOST_KEY",
+    "content": "Ingestão universal (02/12/2026, titular: \"todo nó do payload vira fato\"): ids, datas de sistema, estado\noperacional e rastreio deixaram de ser descartados. Só fica fora o que é da classe das CREDENCIAIS\n(token, assinatura, hash): segredo de sistema nunca vai ao Dossiê.",
+    "source_path": "src/lib/airbnb-host-api.ts",
+    "audience": [],
+    "content_hash": "8447458c8bc681fe5b3091134aee1fa3"
+  },
+  {
     "doc_key": "rule:normalizeForScan",
     "kind": "rule",
     "title": "Regra — normalizeForScan",
@@ -3946,6 +3973,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ops-push.server.ts",
     "audience": [],
     "content_hash": "2c0ded8a03376e0dbf70769602085464"
+  },
+  {
+    "doc_key": "rule:observeSchema",
+    "kind": "rule",
+    "title": "Regra — observeSchema",
+    "content": "Confronta um payload com o registro. `alerts: false` (backfill/semeadura) só aprende, nunca gera desvio.\nAusência só conta quando o PAI existe e está preenchido (lista vazia de serviços não acusa os filhos).",
+    "source_path": "src/lib/channex-schema-sentinel.ts",
+    "audience": [],
+    "content_hash": "9999dc405c3779b9a901222cd3efa003"
   },
   {
     "doc_key": "rule:occDays",
@@ -5640,6 +5676,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "baf516c682795f9341b312d6bf9ced20"
   },
   {
+    "doc_key": "rule:seedSchemaRegistryFromHistory",
+    "kind": "rule",
+    "title": "Regra — seedSchemaRegistryFromHistory",
+    "content": "Semeadura do Schema Sentinel com o histórico (02/12/2026): percorre os brutos da Channex em ordem cronológica\nsó APRENDENDO (sem alertas) quando o registro está vazio. Depois disso, só o webhook alimenta o registro.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "2635e1be88b6098a3203f8c5c22253c4"
+  },
+  {
     "doc_key": "rule:seedUnitCalendar",
     "kind": "rule",
     "title": "Regra — seedUnitCalendar",
@@ -7321,6 +7366,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-platform-events.server.ts",
     "audience": [],
     "content_hash": "e263b349c26c3a57de6289f39596f589"
+  },
+  {
+    "doc_key": "rule:src/lib/channex-schema-sentinel.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em channex-schema-sentinel.server.ts",
+    "content": "SCHEMA SENTINEL DA CHANNEX — lado servidor (02/12/2026). Roda a cada revisão de reserva recebida pelo webhook,\nANTES da gravação dos fatos do Dossiê:\n - lê o registro de caminhos (`channex_schema_registry`), confronta com o retrato do payload (`observeSchema`) e\n grava os contadores;\n - CAMPO NOVO ⇒ log estruturado `[channex-sentinel] campo novo` + registro `discovery:reservation_field` (só o nome);\n o fato entra no Dossiê na mesma gravação (auto-descoberta de `reservation-dynamic-facts`);\n - DESVIO (vinha preenchido e veio mascarado/vazio/ausente) ⇒ `ai_alerts` crítico (`channex_schema_drift`) + push\n aos admins do SaaS com o nome do campo. Um alerta por campo até ele voltar a vir preenchido (reivindicado no\n banco: `alerted_at is null`, então dois webhooks simultâneos não alertam duas vezes);\n - devolve a lista de caminhos mascarados/vazios/ausentes para a AUTOCURA (`healMissing`).\nNunca lança: falha do sentinela não impede a gravação da reserva.",
+    "source_path": "src/lib/channex-schema-sentinel.server.ts",
+    "audience": [],
+    "content_hash": "42895713e55ebd97ef8d1e4aa35faa89"
+  },
+  {
+    "doc_key": "rule:src/lib/channex-schema-sentinel.ts:0",
+    "kind": "rule",
+    "title": "Regra em channex-schema-sentinel.ts",
+    "content": "SCHEMA SENTINEL DA CHANNEX (PURO, 02/12/2026, diretiva do titular: \"100% dos dados entram; qualquer campo que\ndeixar de vir ou vier mascarado alerta a equipe na hora; autocura em cadeia\").\n\nTrês peças puras, usadas pelo webhook, pelo backfill e pelos testes:\n 1. `flattenPayload` — todo nó do payload vira um caminho (`a.b`, listas de objetos como `a[].b`) com o estado\n `filled` | `masked` (\"***\") | `empty` (null, \"\", [], {}). Só nomes e estados: nenhum valor sai daqui.\n 2. `observeSchema` — confronta o retrato com o registro de caminhos já vistos (`channex_schema_registry`):\n devolve as linhas atualizadas, os caminhos INÉDITOS e os DESVIOS (drift) — caminho que vinha preenchido e\n agora veio mascarado, vazio ou ausente. Cada desvio é alertado uma vez; volta a valer quando o campo\n reaparece preenchido.\n 3. `healMissing` — autocura: para cada caminho mascarado/ausente, procura o dado (a) nos nós irmãos do próprio\n payload (mesma chave em outro ramo ou apelido conhecido) e (b) no cadastro do anúncio (`raw_settings`). O que\n for recomposto sai marcado `healed: true` com a fonte anotada. Financeiro com `notes` mascaradas é recomposto\n pelo payload estruturado (`richReservationFields`).",
+    "source_path": "src/lib/channex-schema-sentinel.ts",
+    "audience": [],
+    "content_hash": "5797d6076fe823bd8f8bd24eb8a5e75b"
   },
   {
     "doc_key": "rule:src/lib/channex-sender.server.ts:0",
