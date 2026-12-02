@@ -45,7 +45,16 @@ describe("B2.1 · persona", () => {
     expect(Object.isFrozen(GUEST_PERSONA)).toBe(true);
     expect(Object.isFrozen(GUEST_PERSONA.firmness)).toBe(true);
     expect(GUEST_PERSONA.version).toBe(PERSONA_VERSION);
+    expect(PERSONA_VERSION).toBe("persona.2026-12-02.1");
     expect(renderPersona()).toBe(renderPersona());
+  });
+
+  it("identidade real (02/12/2026): concierge digital, inteligência artificial da casa, em sintonia com a equipe humana", () => {
+    expect(GUEST_PERSONA.identity).toMatch(/concierge digital de hospitalidade deste imóvel/);
+    expect(GUEST_PERSONA.identity).toMatch(/uma inteligência artificial/);
+    expect(GUEST_PERSONA.identity).toMatch(/em sintonia com a equipe humana da casa/);
+    expect(GUEST_PERSONA.identity).toMatch(/só o que exige presença ou decisão humana/);
+    expect(renderPersona().startsWith(GUEST_PERSONA.identity)).toBe(true);
   });
 });
 

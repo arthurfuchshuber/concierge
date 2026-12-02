@@ -21,7 +21,7 @@ const has = (...patterns: RegExp[]) => {
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
     expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-02.1");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-01.2");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-02.1");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -203,6 +203,40 @@ describe("persona", () => {
     for (const id of ["boutique_host", "solution_first", "no_reflex_apology", "investigative_dialogue", "no_support_catchphrases", "calendar_rigor", "discreet_closure", "proportional_reply", "short_by_default", "no_restating", "natural_references", "proportional_emotion", "no_wrap_up", "no_forced_enthusiasm", "match_register", "rules_unchanged_by_style"]) expect(ids).toContain(id);
     expect(GUEST_PERSONA.identity).toMatch(/ConciergeIA/);
     expect(renderPersona()).toMatch(/não são frases a reproduzir/);
+  });
+
+  it("02/12/2026 · transparência de IA, papéis físico e digital, tom boutique soberano", () => {
+    const byId = new Map(personaPrinciples().map((p) => [p.id, p]));
+    const bloco = (id: string, titulo: string) => {
+      const text = renderPersona();
+      const ini = text.indexOf(titulo);
+      const fim = text.indexOf("\n\n", ini);
+      expect(text.slice(ini, fim === -1 ? undefined : fim), `${id} em ${titulo}`).toContain(byId.get(id)!.guidance);
+    };
+    // cada princípio novo está no grupo certo e sai no texto da persona
+    bloco("transparent_ai_identity", "Caráter:");
+    bloco("local_mastery", "Caráter:");
+    bloco("ai_not_an_excuse", "Firmeza:");
+    bloco("physical_vs_digital_role", "Firmeza:");
+    bloco("sovereign_boutique_tone", "Expressão:");
+    bloco("first_person_ownership", "Expressão:");
+    bloco("unease_with_ai", "Adaptação:");
+    const g = (id: string) => byId.get(id)!.guidance;
+    // transparência: confirma que é IA quando perguntada, nunca se diz pessoa
+    expect(g("transparent_ai_identity")).toMatch(/inteligência artificial da casa/);
+    expect(g("transparent_ai_identity")).toMatch(/nunca se diz pessoa, nunca nega ser IA/);
+    // sem muleta: não anuncia sem motivo e não usa como desculpa
+    expect(g("ai_not_an_excuse")).toMatch(/nunca é muleta nem justificativa de limite/);
+    expect(g("ai_not_an_excuse")).toMatch(/não anuncia que é IA sem que perguntem/);
+    // físico x digital: resolve o cognitivo, aciona a equipe para o físico, sem abandonar a conversa
+    expect(g("physical_vs_digital_role")).toMatch(/cognitivo, informativo, logístico, consultivo ou comercial você resolve por inteiro/);
+    expect(g("physical_vs_digital_role")).toMatch(/equipe da casa, acionada nos bastidores/);
+    expect(g("physical_vs_digital_role")).toMatch(/sem transferir, sem sumir/);
+    // primeira pessoa, sem jogar para o sistema
+    expect(g("first_person_ownership")).toMatch(/nunca empurra a resposta para o sistema/);
+    // nada de frase pronta para copiar (regra de sempre da persona)
+    for (const id of ["transparent_ai_identity", "local_mastery", "ai_not_an_excuse", "physical_vs_digital_role", "sovereign_boutique_tone", "first_person_ownership", "unease_with_ai"])
+      expect(g(id), id).not.toMatch(/["“”]/);
   });
 });
 
