@@ -320,7 +320,8 @@ describe("(d) slot null e D9 blindado", () => {
     expect(readFileSync(path.join(ROOT, "slot.server.ts"), "utf8")).not.toMatch(/vision|analyzer/i);
     const { requestGuestAiReply } = await import("@/lib/guest-ai/slot.server");
     await expect(
-      requestGuestAiReply({ surface: "whatsapp" as never, conversationId: "c", messageId: "m" }),
+      // IA autônoma DESLIGADA explícita: o teste não pode herdar `GUEST_AI_AUTONOMOUS=on` do ambiente real
+      requestGuestAiReply({ surface: "whatsapp" as never, conversationId: "c", messageId: "m" }, { env: {} }),
     ).resolves.toBeNull();
   });
 

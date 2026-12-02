@@ -17,7 +17,7 @@ describe("guest-ai slot (sem implementação instalada)", () => {
         conversationId: "00000000-0000-4000-8000-000000000001",
         messageId: "00000000-0000-4000-8000-000000000002",
         expectedOwnerId: null,
-      });
+      }, { env: {} }); // IA autônoma DESLIGADA explícita: não herda `GUEST_AI_AUTONOMOUS=on` do ambiente real
       expect(r).toBeNull();
     }
   });

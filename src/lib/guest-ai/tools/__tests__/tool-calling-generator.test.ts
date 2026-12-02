@@ -98,6 +98,7 @@ describe("gerador da IA com ferramentas", () => {
   beforeEach(() => {
     vi.stubEnv("AVIATIONSTACK_API_KEY", "");
     vi.stubEnv("FIRECRAWL_API_KEY", ""); // busca web só com o conector configurado (Frente 2)
+    vi.stubEnv("LOVABLE_API_KEY", "");
   });
   afterEach(() => vi.unstubAllEnvs());
   it("consulta real ⇒ 2ª chamada recebe os resultados (distância de trajeto) e devolve a resposta final", async () => {
