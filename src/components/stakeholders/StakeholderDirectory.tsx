@@ -581,6 +581,7 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
           return (
             <div className="ds-card-grid grid-cols-[minmax(0,1fr)]">
               <Stepper
+                variant="window"
                 steps={(cols.length ? cols : kanbanColumns).map((c) => ({
                   value: c.key,
                   label: c.label,

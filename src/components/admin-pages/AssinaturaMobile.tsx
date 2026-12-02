@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WindowTabs } from "@/components/ds/WindowTabs";
 import { CreditCard, FileText, Info, Lock } from "lucide-react";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
 import type { PaymentMethodSummary } from "@/lib/billing/billing.functions";
@@ -80,26 +81,8 @@ export function AssinaturaMobile({
           </div>
         </div>
 
-        <div role="tablist" className={`flex border-b ${HAIR}`}>
-          {abas.map((a) => {
-            const on = aba === a.key;
-            return (
-              <button
-                key={a.key}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => setAba(a.key)}
-                className={`relative flex h-10 min-w-0 flex-1 cursor-pointer items-center justify-center whitespace-nowrap text-[13px] ${
-                  on ? "font-bold text-foreground" : "font-semibold text-[var(--faint)]"
-                }`}
-              >
-                {a.label}
-                {on ? <span aria-hidden="true" className="absolute inset-x-0 -bottom-px h-0.5 rounded-sm bg-foreground" /> : null}
-              </button>
-            );
-          })}
-        </div>
+        {/* Abas internas (regra de 02/12/2026): pílula em largura total. */}
+        <WindowTabs ariaLabel="Assinatura" value={aba} onChange={setAba} items={abas.map((a) => ({ value: a.key, label: a.label }))} />
 
         <div className="pt-0.5">
       {aba === "plano" && view.custom && (

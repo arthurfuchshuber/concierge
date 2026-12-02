@@ -22,7 +22,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent} from "@/components/ui/tabs";
+import { WindowTabsList as TabsList, WindowTabsTrigger as TabsTrigger } from "@/components/ds/WindowTabs";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -396,7 +397,7 @@ export function PermissionTreeManager({ context = "account" as "account" | "saas
         )}
 
         <Tabs defaultValue="tree">
-          <TabsList className="ds-segmented">
+          <TabsList>
             <TabsTrigger value="tree" className="gap-1">
               <ListTree className="h-4 w-4" /> Árvore
             </TabsTrigger>

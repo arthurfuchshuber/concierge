@@ -464,6 +464,7 @@ export function OwnerPropertyWindow({
 
               <div>
                 <Stepper
+                  variant="window"
                   current={tab}
                   onChange={(v) => {
                     setTab(v);
