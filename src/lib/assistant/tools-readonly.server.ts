@@ -5,7 +5,7 @@
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
-import { ledgerTotals, reconcileProperty, type ReconcileReservation } from "./finance-reconcile";
+import { ledgerTotals, reconcileProperty, repasseLiquido, type ReconcileReservation } from "./finance-reconcile";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyClient = { from: (t: string) => any };
@@ -107,12 +107,13 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
     {
       name: "conciliar_financeiro_imovel",
       description:
-        "Concilia o financeiro de UM imóvel num período (check-in entre as datas): faturamento bruto, comissão do canal, taxa de limpeza, repasse do co-anfitrião, líquido do anfitrião e lançamentos locais a pagar/receber; aponta reservas que não fecham. Só leitura. NÃO aplica taxa de gestão e NÃO desconta lançamentos locais por conta própria: entregue os componentes e diga que o repasse final depende dessa regra.",
+        "Concilia o financeiro de UM imóvel num período (check-in entre as datas): faturamento bruto, comissão do canal, taxa de limpeza, repasse do co-anfitrião, líquido do anfitrião e lançamentos locais a pagar/receber; aponta reservas que não fecham. Só leitura. Aplica a fórmula aprovada: Repasse Líquido = Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão (%) − Despesas a Pagar + Recebíveis (livro-caixa). Passe `taxaGestaoPct` quando a pessoa informar; sem ele a gestão não é descontada e isso vira pendência. Liste SEMPRE as discrepâncias quando houver.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
           de: { type: "string", description: "Início do período, YYYY-MM-DD." },
           ate: { type: "string", description: "Fim do período (inclusive), YYYY-MM-DD." },
+          taxaGestaoPct: { type: "number", description: "Taxa de gestão em % sobre as diárias brutas (opcional)." },
         },
         ["propertyId", "de", "ate"],
       ),
@@ -145,19 +146,24 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
         ]);
         if (res.error) return { erro: "Não consegui ler as reservas agora." };
         const rec = reconcileProperty((res.data ?? []) as ReconcileReservation[]);
+        const lanc = ledgerTotals(
+          (led.data ?? []) as Array<{ direction: string; amount: number; paid_at: string | null }>,
+        );
+        const pctRaw = args.taxaGestaoPct;
+        const pct =
+          pctRaw == null || pctRaw === "" || !Number.isFinite(Number(pctRaw)) || Number(pctRaw) < 0 || Number(pctRaw) > 100
+            ? null
+            : Number(pctRaw);
+        const repasse = repasseLiquido(rec.totais, lanc, pct);
         return {
           periodo: { de, ate },
           ...rec,
-          lancamentosLocais: ledgerTotals(
-            (led.data ?? []) as Array<{
-              direction: string;
-              amount: number;
-              paid_at: string | null;
-            }>,
-          ),
+          lancamentosLocais: lanc,
+          repasse,
+          fechaSemDiscrepancia: rec.discrepancias.length === 0 && repasse.pendencias.length === 0,
           premissas: [
-            "líquido do anfitrião = valor da reserva − repasse do co-anfitrião (regra de composição do sistema)",
-            "taxa de gestão e o sinal de cada lançamento local no repasse ao proprietário NÃO foram aplicados",
+            "diárias brutas = valor da reserva gravado (confirmadas e concluídas, check-in no período)",
+            "taxa de gestão incide sobre as diárias brutas; livro-caixa filtrado por vencimento no período",
             "valores em BRL, como gravados nas reservas",
           ],
           orientacao: rec.estadias ? undefined : NO_ACCESS_HINT,

@@ -58,3 +58,20 @@ describe("conciliação financeira", () => {
     ).toEqual({ aReceberAberto: 10, aPagarAberto: 100.5, aReceberQuitado: 0, aPagarQuitado: 40 });
   });
 });
+
+import { repasseLiquido } from "../finance-reconcile";
+describe("repasse líquido (fórmula aprovada)", () => {
+  const t = { faturamentoBruto: 1000, comissaoCanal: 30, taxaLimpeza: 100 };
+  const l = { aPagarAberto: 50, aPagarQuitado: 20, aReceberAberto: 10, aReceberQuitado: 0 };
+  it("aplica gestão %, despesas e recebíveis", () => {
+    const r = repasseLiquido(t, l, 10);
+    expect(r.componentes.taxaGestao).toBe(100);
+    expect(r.repasseLiquido).toBe(1000 - 30 - 100 - 100 - 70 + 10);
+    expect(r.pendencias).toEqual([]);
+  });
+  it("sem percentual não desconta gestão e avisa", () => {
+    const r = repasseLiquido(t, l, null);
+    expect(r.repasseLiquido).toBe(1000 - 30 - 100 - 70 + 10);
+    expect(r.pendencias.length).toBe(1);
+  });
+});
