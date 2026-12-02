@@ -44,6 +44,11 @@ export interface ExecuteDeps {
   remainingMs: () => number;
   now?: () => number;
   schedule?: (fn: () => void, ms: number) => () => void;
+  /**
+   * Contagem de chamadas por ferramenta no TURNO (multi-hop, 02/12/2026): o gerador passa o mesmo mapa em todas as
+   * rodadas, para o teto de `TOOL_MAX_CALLS_PER_TURN` valer no turno inteiro. Ausente ⇒ conta só esta rodada.
+   */
+  callCounts?: Map<string, number>;
 }
 
 const defaultSchedule = (fn: () => void, ms: number) => {
@@ -141,7 +146,7 @@ export async function executeToolCalls(
   ctx: GuestToolContext,
   deps: ExecuteDeps,
 ): Promise<ToolCallOutcome[]> {
-  const seen = new Map<string, number>();
+  const seen = deps.callCounts ?? new Map<string, number>();
   return Promise.all(
     calls.map((c) => {
       const n = (seen.get(c.name) ?? 0) + 1;
