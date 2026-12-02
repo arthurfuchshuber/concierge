@@ -23,6 +23,7 @@
  * data e evidência de origem.
  */
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
+import { statesDossierValue } from "./dossier-overlap";
 
 export const LEARNING_SOURCES = ["checkout_done", "incident_resolved", "guest_confirmation", "team_instruction"] as const;
 export type LearningSource = (typeof LEARNING_SOURCES)[number];
@@ -80,7 +81,9 @@ export type CandidateRefusal =
   | "category_invalid"
   | "statement_length"
   | "one_off_fact"
-  | "contains_secret";
+  | "contains_secret"
+  /** Afirma um valor que tem campo próprio no Dossiê (02/12/2026): vai ao cadastro, nunca ao Documento Vivo. */
+  | "dossier_value";
 
 export type CandidateEvaluation =
   | { ok: true; candidate: Readonly<LearningCandidateInput & { category: LearningCategory; statement: string }> }
@@ -117,6 +120,7 @@ export function evaluateCandidate(input: LearningCandidateInput): CandidateEvalu
   if (statement.length < LEARNING_STATEMENT_MIN || statement.length > LEARNING_STATEMENT_MAX)
     return { ok: false, code: "statement_length" };
   if (SECRET_SCRUBBER.scan(statement).status !== "safe") return { ok: false, code: "contains_secret" };
+  if (statesDossierValue(statement)) return { ok: false, code: "dossier_value" };
   if (isOneOff(statement)) return { ok: false, code: "one_off_fact" };
   return {
     ok: true,
@@ -292,6 +296,9 @@ export function normalizeLivingRows(propertyId: string, rows: readonly unknown[]
     const statement = typeof r["statement"] === "string" ? norm(r["statement"]) : "";
     if (statement.length < LEARNING_STATEMENT_MIN || statement.length > LEARNING_STATEMENT_MAX) continue;
     if (SECRET_SCRUBBER.scan(statement).status !== "safe") continue;
+    // DOSSIÊ SOBERANO (02/12/2026): entrada que afirma um valor cadastral (horário oficial, rede/senha do Wi-Fi,
+    // código) nunca chega ao modelo; a dica prática que só cita portão, cofre ou check-in continua.
+    if (statesDossierValue(statement)) continue;
     valid.push({
       id: r["id"],
       category: category as LearningCategory,

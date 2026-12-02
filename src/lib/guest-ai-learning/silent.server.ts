@@ -1,7 +1,8 @@
 /**
  * AUTO-APRENDIZADO SILENCIOSO · governança por exceção (10/11/2026) — servidor.
  *
- * - `learnFromTeamMessage`: depois que um atendente envia uma mensagem ao hóspede, extrai fatos duradouros
+ * - `learnFromTeamMessage`: depois que um atendente envia uma mensagem ao hóspede, varre o Documento Vivo do imóvel
+ *   (reparo retroativo), grava no Dossiê o que tem campo próprio (02/12/2026, `dossier.server.ts`) e extrai fatos duradouros
  *   (Gemini Flash, ≤ US$ 0,005), propõe pela RPC de sempre e APROVA NA HORA em nome do atendente (governança por
  *   exceção, 10/11/2026: 100% automático, sem fila nem aprovação manual; quem discorda clica em Desfazer).
  *   Escopo cidade/conta ⇒ réplica aprovada nos imóveis do MESMO dono. Fato de estadia ⇒ não vira regra.
@@ -129,6 +130,10 @@ async function replicate(
 export interface TeamLearningResult {
   status: "off" | "skipped" | "failed" | "done";
   reason: string | null;
+  /** Campos do Dossiê preenchidos ou substituídos pela mensagem (02/12/2026). */
+  dossier: number;
+  /** Entradas do Documento Vivo revogadas pelo reparo retroativo (valor cadastral). */
+  repaired: number;
   approved: number;
   pending: number;
   replicated: number;
@@ -142,12 +147,12 @@ export async function learnFromTeamMessage(
   input: { conversationId: string; userId: string; content: string },
   deps: SilentDeps = {},
 ): Promise<TeamLearningResult> {
-  const res: TeamLearningResult = { status: "done", reason: null, approved: 0, pending: 0, replicated: 0, ephemeral: 0, refused: 0, costUsd: 0 };
+  const res: TeamLearningResult = { status: "done", reason: null, dossier: 0, repaired: 0, approved: 0, pending: 0, replicated: 0, ephemeral: 0, refused: 0, costUsd: 0 };
   const log = deps.log ?? ((e) => console.info("[guest-ai-learning:team]", JSON.stringify(e)));
   const end = (status: TeamLearningResult["status"], reason: string | null) => {
     res.status = status;
     res.reason = reason;
-    log({ conv: input.conversationId, status, reason, approved: res.approved, pending: res.pending, replicated: res.replicated, ephemeral: res.ephemeral, refused: res.refused, costUsd: res.costUsd });
+    log({ conv: input.conversationId, status, reason, dossier: res.dossier, repaired: res.repaired, approved: res.approved, pending: res.pending, replicated: res.replicated, ephemeral: res.ephemeral, refused: res.refused, costUsd: res.costUsd });
     return res;
   };
   try {
@@ -157,6 +162,10 @@ export async function learnFromTeamMessage(
     if (!conv?.property_id) return end("skipped", "no_property");
     const { data: prop } = await admin.from("properties").select("id, owner_id").eq("id", conv.property_id).maybeSingle();
     if (!prop) return end("skipped", "no_property");
+    // REPARO RETROATIVO (regra permanente do projeto): o Documento Vivo do imóvel nunca guarda valor cadastral.
+    // Idempotente; sem duplicata é só uma leitura.
+    const { repairLivingDocument, applyDossierUpdates } = await import("./dossier.server");
+    res.repaired = (await repairLivingDocument(admin, { propertyId: String(conv.property_id), userId: input.userId, now: deps.now?.() })).revoked;
 
     // a mensagem que acabou de ser gravada (evidência) e a conversa recente (contexto)
     const { data: rows } = await admin
@@ -199,7 +208,20 @@ export async function learnFromTeamMessage(
     const parsed = parseTeamLearningOutput(llm.json);
     res.ephemeral = parsed.ephemeral;
     res.refused = parsed.dropped;
-    if (parsed.facts.length === 0) return end("done", null);
+    // DOSSIÊ SOBERANO: valor com campo próprio vai ao cadastro e o fluxo desse fato termina aqui (nunca ao
+    // Documento Vivo).
+    if (parsed.dossier.length) {
+      const d = await applyDossierUpdates(admin, {
+        propertyId: String(conv.property_id),
+        conversationId: input.conversationId,
+        messageId: String(mine["id"]),
+        userId: input.userId,
+        updates: parsed.dossier,
+      });
+      res.dossier = d.changes.length;
+      if (d.error) res.reason = `dossier_${d.error}`;
+    }
+    if (parsed.facts.length === 0) return end("done", res.reason);
 
     const propose = deps.propose ?? ((c: LearningCandidateInput) => proposeLearningCandidate(c, { db: admin }));
     const now = (deps.now ?? (() => new Date()))();

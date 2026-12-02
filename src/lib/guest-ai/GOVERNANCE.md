@@ -26,10 +26,13 @@ fingir que já vale.
    de check-in (`credentials_released_at` + `credentials_released_by`), gravada pelo gatilho do banco.
 3. **Dados de tempo não comprovados ⇒ negar.** Sem fuso IANA comprovado do imóvel, sem horários oficiais ou sem o
    "agora", a D9 nega.
-4. **A IA nunca vê senhas.** O contexto do modelo é montado sem credenciais (projeção sem colunas secretas); o
-   modelo escreve o marcador `[[CREDENCIAIS]]`, resolvido só no despacho final (`outbound-text.ts`) com uma
-   concessão NOVA (30 s, mesma reserva/imóvel/conversa) e a D9 reavaliada naquele instante. Sem credencial ⇒
-   silêncio ao hóspede + encaminhamento de urgência alta; nenhum marcador cru sai (`sanitizeResidualTags`).
+4. **A IA de atendimento nunca vê senhas.** O contexto do modelo que conversa com o hóspede é montado sem
+   credenciais (projeção sem colunas secretas); o modelo escreve o marcador `[[CREDENCIAIS]]`, resolvido só no
+   despacho final (`outbound-text.ts`) com uma concessão NOVA (30 s, mesma reserva/imóvel/conversa) e a D9
+   reavaliada naquele instante. Sem credencial ⇒ silêncio ao hóspede + encaminhamento de urgência alta; nenhum
+   marcador cru sai (`sanitizeResidualTags`). **Exceção do titular (02/12/2026):** o extrator de cadastro das
+   mensagens da EQUIPE lê a mensagem inteira, com senhas e códigos, e grava o valor direto no Dossiê (Pilar 8). Isso
+   não muda a entrega: o valor gravado só chega ao hóspede pela D9.
 5. **Soberania do método de acesso.** `ctx:metodo_de_acesso` é a única verdade sobre como se entra. Imóvel sem
    credencial autônoma cadastrada = `presencial`: a IA nunca insinua fechadura eletrônica, cofre ou entrada
    autônoma, e "portaria 24h" do anúncio é característica do prédio, nunca método de acesso.
@@ -161,6 +164,26 @@ fingir que já vale.
 
 ---
 
+## Pilar 8 — Dossiê soberano × Documento Vivo (decisão do titular, 02/12/2026)
+
+1. **Dossiê é a verdade cadastral.** Todo dado que tem campo próprio em `properties` mora lá: hoje o extrator grava
+   rede e senha do Wi-Fi, código da fechadura, código do portão, horários oficiais de check-in e check-out e a vaga
+   (`DOSSIER_FIELDS`, `learning/dossier-fields.ts`). Etiqueta G (credenciais, entregues só pela D9) ou P.
+2. **Extração universal das mensagens da equipe.** A mensagem da equipe vai inteira ao extrator, sem varredura de
+   segredos; o valor informado preenche o campo vazio ou substitui o anterior na hora (o mais recente da equipe
+   vale), pelo cliente de serviço. Código só desta estadia não muda o cadastro. Ficam fora: `pin_code` (vale por
+   reserva), endereço (anda com coordenadas e mapa) e regras da casa (texto livre inteiro).
+3. **Rastro e aviso.** Cada troca grava `cadastral_dossier_promoted` em `audit_logs` e `ai_system_events` (imóvel,
+   campo, etiqueta, valor antigo e novo, autor, conversa, mensagem) e uma nota interna na conversa. Segredo aparece
+   como `[protegido]` (Pilar 1.6). Código gravado em imóvel sem acesso autônomo muda a modalidade para autônoma, e a
+   nota diz isso à equipe.
+4. **Documento Vivo só com o que não tem campo.** Fato promovido ao Dossiê encerra ali: nenhuma linha em
+   `guest_ai_learning_entries`. `evaluateCandidate` recusa valor cadastral (`dossier_value`) em qualquer origem e a
+   projeção suprime entrada histórica que afirme valor do cadastro. Dica prática que só cita portão, cofre, check-in
+   ou vaga (onde fica, como funciona) continua no Documento Vivo.
+5. **Reparo retroativo permanente.** A cada mensagem da equipe, o Documento Vivo do imóvel é varrido
+   (`repairLivingDocument`, idempotente): duplicata cadastral é revogada e, com o campo vazio, o valor é promovido.
+
 ## Divergências registradas
 
 Nenhuma em aberto. As 5 registradas em 01/12/2026 foram decididas pelo titular no mesmo dia e incorporadas aos
@@ -183,3 +206,5 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   pedidos reais, a regra de 10/11/2026 de não explicar o caminho de cancelamento por iniciativa própria.
 - 01/12/2026 — Frente 1, 2ª rodada: no não reembolsável vale o fato calculado (carência de 24 h do Airbnb aberta ⇒
   ainda no prazo; sem carência ⇒ nenhuma alternativa) (Pilar 4.5).
+- 02/12/2026 — Dossiê soberano × Documento Vivo (Pilar 8) e exceção do Pilar 1.4 para o extrator de cadastro das
+  mensagens da equipe. Pilar 1.6 (nada de credencial em log) mantido; D9 e D13 intocadas.
