@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, CircleCheck, LoaderCircle } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import {
   decideHumanDecisionFn,
@@ -17,6 +17,9 @@ import {
 } from "@/lib/guest-ai-decision";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { toast } from "sonner";
+import { listConversationAccountProperties } from "@/lib/atendimento.functions";
+import { consolidateDecisionFn } from "@/lib/guest-ai-decision-rule.functions";
+import { decisionOptionChosen, RULE_SCOPE_LABEL, type RuleScope } from "@/lib/guest-ai-decision-rule";
 
 /** Decisões da conversa, por mensagem do hóspede que as originou. Falha de leitura ⇒ nenhuma. */
 export function useConversationDecisions(conversationId: string): {
@@ -180,6 +183,7 @@ export function DecisionRecord({ decision }: { decision: ConversationDecision })
           {tail}
         </span>
       </div>
+      <DecisionConsolidation decision={decision} />
       {decision.status === "decided" && decision.ai_reply_status === "error" ? (
         <span className="text-[11px] font-semibold" style={{ color: "#c98c8c" }}>
           A IA não enviou a resposta: responda manualmente.
@@ -202,5 +206,88 @@ function RecordRich({ text }: { text: string }) {
         ),
       )}
     </>
+  );
+}
+
+// Cartão de consolidação (02/12/2026): depois que a IA respondeu ao hóspede pelo canal oficial, a equipe diz se a
+// decisão vale só para esta reserva ou vira Regra da IA (e onde). Visual reaproveita os botões da faixa; o refinamento
+// de layout segue o fluxo de mockups. Some depois da escolha (guardada no aparelho e na trilha de auditoria).
+const DONE_KEY = "decision-consolidated:";
+const isDone = (id: string) => {
+  try {
+    return window.localStorage.getItem(DONE_KEY + id) === "1";
+  } catch {
+    return false;
+  }
+};
+
+function DecisionConsolidation({ decision }: { decision: ConversationDecision }) {
+  const fn = useServerFn(consolidateDecisionFn);
+  const propsFn = useServerFn(listConversationAccountProperties);
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const props = useQuery({
+    queryKey: ["conv-account-props", decision.conversation_id],
+    queryFn: () => propsFn({ data: { conversationId: String(decision.conversation_id) } }),
+    enabled: picking,
+    staleTime: 60_000,
+  });
+  const [hidden, setHidden] = useState(() => (typeof window === "undefined" ? false : isDone(decision.id)));
+  const fresh = decision.decided_at ? Date.now() - new Date(decision.decided_at).getTime() < 24 * 3600_000 : false;
+  const save = useMutation({
+    mutationFn: (v: { choice: "once" | "rule"; scope?: RuleScope; propertyIds?: string[] }) => fn({ data: { decisionId: decision.id, ...v } }),
+    onSuccess: (r) => {
+      if (!r.ok) return void toast.error(r.message);
+      toast(r.message);
+      try {
+        window.localStorage.setItem(DONE_KEY + decision.id, "1");
+      } catch {
+        /* sem armazenamento: o cartão volta no próximo carregamento */
+      }
+      setHidden(true);
+    },
+    onError: (e) => toast.error(friendlyErrorMessage(e, "Não foi possível salvar.")),
+  });
+  if (hidden || !fresh || decision.ai_reply_status === "error" || decision.ai_reply_status === "pending") return null;
+  if (!decisionOptionChosen(decision)) return null;
+  return (
+    <div data-testid="decision-consolidation" className="mt-1 w-full max-w-[420px] rounded-[10px] bg-sky-50 px-3 py-2 text-[12px] text-sky-950 dark:bg-sky-400/[0.08] dark:text-sky-100">
+      <p className="leading-[1.4]">A IA já respondeu o hóspede. Esta decisão vale:</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <button type="button" className={SEC} disabled={save.isPending} onClick={() => save.mutate({ choice: "once" })}>
+          Pontual para esta reserva
+        </button>
+        <button type="button" className={PRI} disabled={save.isPending} onClick={() => setOpen((v) => !v)}>
+          Salvar como Regra da IA
+        </button>
+      </div>
+      {open ? (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {(["property", "multiple", "city", "account"] as RuleScope[]).map((s) => (
+            <button key={s} type="button" className={SEC} disabled={save.isPending} onClick={() => (s === "multiple" ? setPicking((v) => !v) : save.mutate({ choice: "rule", scope: s }))}>
+              {RULE_SCOPE_LABEL[s]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {open && picking ? (
+        <div className="mt-1.5 max-h-40 overflow-y-auto rounded-[8px] bg-white/60 p-1.5 dark:bg-white/5">
+          {(props.data ?? []).map((p) => (
+            <label key={p.id} className="flex items-center gap-1.5 py-0.5 text-[12px]">
+              <input
+                type="checkbox"
+                checked={chosen.includes(p.id)}
+                onChange={(e) => setChosen((c) => (e.target.checked ? [...c, p.id] : c.filter((x) => x !== p.id)))}
+              />
+              <span className="truncate">{p.name}</span>
+            </label>
+          ))}
+          <button type="button" className={`${PRI} mt-1.5`} disabled={save.isPending || !chosen.length} onClick={() => save.mutate({ choice: "rule", scope: "multiple", propertyIds: chosen })}>
+            Salvar nos selecionados
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }

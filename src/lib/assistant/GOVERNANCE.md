@@ -74,6 +74,14 @@ da pessoa (`definir_confirmacao_automatica`), nunca da IA.
 
 ---
 
+## Fase 2 (02/12/2026): escrita, aprendizado e arquivos
+- Ferramentas `preparar_*` novas (`tools-write.server.ts`): `preparar_bloqueio_manual` (`createManualBlockFn` + `syncBlockAvailabilityFn`, fila `channex_ari_outbox`), `preparar_lancar_despesa` (`owner_ledger_entries`: o nome `financial_ledger_entries` do pedido não existe; categoria e fornecedor vão na descrição, sem coluna própria) e `preparar_atualizacao_dossie` (`savePlaybookRow`; campos secretos fora). Todas só montam o cartão; a tela grava pelas mesmas funções dos botões.
+- Conciliação: fórmula aprovada em `finance-reconcile.ts#repasseLiquido`; a taxa de gestão (%) não tem coluna cadastrada e entra como parâmetro.
+- `compilar_dossie_disputa` (só leitura; links de mídia de 1 h pelo cliente da pessoa).
+- Exportação: `exportar_relatorio_excel` / `exportar_relatorio_pdf` geram o arquivo sem dependência nova (`export-files.ts`), sobem em `assistant-exports` (privado, pasta = id do usuário; migration `20261202190000`) e devolvem link de 24 h.
+- Consolidação da decisão humana: `guest-ai-decision-rule.functions.ts` (pontual x regra; escopo imóvel / vários / cidade / conta pelo caminho oficial do aprendizado). Trilha: `decision_saved_as_rule`, `decision_consolidated_once`.
+- Adiados: `gerar_imagem`, gráficos em imagem, `consultar_voo_hospede`, `buscar_locais_rotas`, `remover_bloqueio_manual`.
+
 ## Divergências registradas
 
 - **Livro de custos sem coluna `user_id` (02/12/2026).** `ai_cost_ledger` identifica conta/imóvel mas não a pessoa; o

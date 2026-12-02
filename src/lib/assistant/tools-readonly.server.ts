@@ -5,7 +5,8 @@
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
-import { ledgerTotals, reconcileProperty, type ReconcileReservation } from "./finance-reconcile";
+import { buildDisputeDossier } from "./dispute-dossier";
+import { ledgerTotals, reconcileProperty, repasseLiquido, type ReconcileReservation } from "./finance-reconcile";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyClient = { from: (t: string) => any };
@@ -107,12 +108,13 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
     {
       name: "conciliar_financeiro_imovel",
       description:
-        "Concilia o financeiro de UM imóvel num período (check-in entre as datas): faturamento bruto, comissão do canal, taxa de limpeza, repasse do co-anfitrião, líquido do anfitrião e lançamentos locais a pagar/receber; aponta reservas que não fecham. Só leitura. NÃO aplica taxa de gestão e NÃO desconta lançamentos locais por conta própria: entregue os componentes e diga que o repasse final depende dessa regra.",
+        "Concilia o financeiro de UM imóvel num período (check-in entre as datas): faturamento bruto, comissão do canal, taxa de limpeza, repasse do co-anfitrião, líquido do anfitrião e lançamentos locais a pagar/receber; aponta reservas que não fecham. Só leitura. Aplica a fórmula aprovada: Repasse Líquido = Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão (%) − Despesas a Pagar + Recebíveis (livro-caixa). Passe `taxaGestaoPct` quando a pessoa informar; sem ele a gestão não é descontada e isso vira pendência. Liste SEMPRE as discrepâncias quando houver.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
           de: { type: "string", description: "Início do período, YYYY-MM-DD." },
           ate: { type: "string", description: "Fim do período (inclusive), YYYY-MM-DD." },
+          taxaGestaoPct: { type: "number", description: "Taxa de gestão em % sobre as diárias brutas (opcional)." },
         },
         ["propertyId", "de", "ate"],
       ),
@@ -145,23 +147,91 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
         ]);
         if (res.error) return { erro: "Não consegui ler as reservas agora." };
         const rec = reconcileProperty((res.data ?? []) as ReconcileReservation[]);
+        const lanc = ledgerTotals(
+          (led.data ?? []) as Array<{ direction: string; amount: number; paid_at: string | null }>,
+        );
+        const pctRaw = args.taxaGestaoPct;
+        const pct =
+          pctRaw == null || pctRaw === "" || !Number.isFinite(Number(pctRaw)) || Number(pctRaw) < 0 || Number(pctRaw) > 100
+            ? null
+            : Number(pctRaw);
+        const repasse = repasseLiquido(rec.totais, lanc, pct);
         return {
           periodo: { de, ate },
           ...rec,
-          lancamentosLocais: ledgerTotals(
-            (led.data ?? []) as Array<{
-              direction: string;
-              amount: number;
-              paid_at: string | null;
-            }>,
-          ),
+          lancamentosLocais: lanc,
+          repasse,
+          fechaSemDiscrepancia: rec.discrepancias.length === 0 && repasse.pendencias.length === 0,
           premissas: [
-            "líquido do anfitrião = valor da reserva − repasse do co-anfitrião (regra de composição do sistema)",
-            "taxa de gestão e o sinal de cada lançamento local no repasse ao proprietário NÃO foram aplicados",
+            "diárias brutas = valor da reserva gravado (confirmadas e concluídas, check-in no período)",
+            "taxa de gestão incide sobre as diárias brutas; livro-caixa filtrado por vencimento no período",
             "valores em BRL, como gravados nas reservas",
           ],
           orientacao: rec.estadias ? undefined : NO_ACCESS_HINT,
         };
+      },
+    },
+    {
+      name: "compilar_dossie_disputa",
+      description:
+        "Compila (SÓ LEITURA) o dossiê de disputa de UMA estadia: fotos/vídeos do check-in e do check-out/limpeza (com link temporário de 1 hora), anotações da equipe, pendências, despesas do imóvel no período da estadia e um rascunho para a Central de Resolução do Airbnb. Aponta lacunas (ex.: sem foto de check-in). Não envia nada ao Airbnb. Use `reservas_do_imovel` para achar o id da reserva.",
+      parameters: schema(
+        {
+          reservationId: { type: "string", description: "Id da reserva." },
+          motivo: { type: "string", description: "Motivo da disputa, nas palavras da pessoa (ex.: dano no sofá)." },
+          valorReivindicado: { type: "number", description: "Valor pedido em reais (opcional)." },
+        },
+        ["reservationId", "motivo"],
+      ),
+      execute: async (args) => {
+        const rid = String(args.reservationId ?? "");
+        const { data: res } = await db
+          .from("property_reservations")
+          .select("id, property_id, checkin_date, checkout_date, guest_hint")
+          .eq("id", rid)
+          .maybeSingle();
+        if (!res || !visible.has(res.property_id)) return notVisible;
+        const [prop, recs, tks, exps] = await Promise.all([
+          db.from("properties").select("name").eq("id", res.property_id).maybeSingle(),
+          db
+            .from("reservation_records")
+            .select("id, kind, card_mode, file_name, body, storage_path, created_at, created_by_name")
+            .eq("reservation_id", rid)
+            .order("created_at", { ascending: true })
+            .limit(200),
+          db
+            .from("tasks")
+            .select("id, title, status, category, due_date")
+            .eq("reservation_id", rid)
+            .limit(50),
+          db
+            .from("owner_ledger_entries")
+            .select("description, amount, due_date, direction")
+            .eq("property_id", res.property_id)
+            .gte("due_date", res.checkin_date)
+            .lte("due_date", res.checkout_date)
+            .limit(100),
+        ]);
+        const rows = (recs.data ?? []) as Array<{ id: string; kind: string; card_mode: string; file_name: string | null; body: string | null; storage_path: string | null; created_at: string; created_by_name: string | null }>;
+        const paths = rows.filter((r) => r.storage_path && (r.kind === "photo" || r.kind === "video")).map((r) => r.storage_path as string);
+        const urlByPath = new Map<string, string>();
+        if (paths.length) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const storage = (ctx.supabase as any).storage;
+          const { data: signed } = await storage.from("reservation-records").createSignedUrls(paths, 3600);
+          for (const s of (signed ?? []) as Array<{ path: string | null; signedUrl: string | null }>)
+            if (s.path && s.signedUrl) urlByPath.set(s.path, s.signedUrl);
+        }
+        const dossie = buildDisputeDossier({
+          propertyName: (prop.data as { name: string | null } | null)?.name ?? "Imóvel",
+          reservation: { checkin_date: res.checkin_date, checkout_date: res.checkout_date, guest_hint: res.guest_hint ?? null },
+          records: rows.map((r) => ({ ...r, url: r.storage_path ? (urlByPath.get(r.storage_path) ?? null) : null })),
+          tasks: (tks.data ?? []) as never,
+          expenses: ((exps.data ?? []) as Array<{ description: string; amount: number | string; due_date: string; direction: string }>).map((e) => ({ ...e, amount: Number(e.amount) })),
+          motivo: String(args.motivo ?? "").trim() || "[PREENCHER]",
+          valorReivindicado: Number.isFinite(Number(args.valorReivindicado)) && Number(args.valorReivindicado) > 0 ? Number(args.valorReivindicado) : null,
+        });
+        return { ...dossie, orientacao: "Apresente as lacunas antes do rascunho. O envio é feito pela pessoa na Central de Resolução do Airbnb." };
       },
     },
     {

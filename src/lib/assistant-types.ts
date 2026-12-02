@@ -207,6 +207,41 @@ export type AssistantAction =
         fields: Record<string, number | boolean | null>;
         allowPricing: boolean;
       };
+    }
+  | {
+      // Bloqueio manual de datas (Modo Full): grava e empurra a disponibilidade ao Channex (`channex_ari_outbox`).
+      kind: "manual_block";
+      payload: {
+        propertyId: string;
+        propertyName: string;
+        from: string;
+        to: string;
+        note: string | null;
+      };
+    }
+  | {
+      // Lançamento no livro-caixa do proprietário (`owner_ledger_entries`).
+      kind: "ledger_expense";
+      payload: {
+        ownerId: string;
+        propertyId: string;
+        propertyName: string;
+        direction: "payable" | "receivable";
+        description: string;
+        amount: number;
+        dueDate: string;
+      };
+    }
+  | {
+      // Edição de UM campo do Dossiê pela mesma função da tela (`savePlaybookRow`).
+      kind: "dossier_update";
+      payload: {
+        propertyId: string;
+        propertyName: string;
+        rowId: string;
+        label: string;
+        value: string;
+      };
     };
 
 export type PendingAction = {

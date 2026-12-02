@@ -38,6 +38,9 @@ import { createTask, deleteTasks, setTaskStatus, setTasksStatusBulk } from "@/li
 import { advanceArrival, markNoShow, upsertArrivalStatus } from "@/lib/dashboard.functions";
 import { createRecordSituation } from "@/lib/reservation-records.functions";
 import { pushCalendarFn, pushListingSettingsFn } from "@/lib/listing-writeback.functions";
+import { createManualBlockFn, syncBlockAvailabilityFn } from "@/lib/manual-blocks.functions";
+import { saveOwnerLedgerEntry } from "@/lib/owner-finance.functions";
+import { savePlaybookRow } from "@/lib/playbook.functions";
 import { extFor, inferKind } from "@/components/dashboard/record-draft";
 import { enviarMidia } from "@/lib/media-upload";
 import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assistant-types";
@@ -94,6 +97,10 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const advanceFn = useServerFn(advanceArrival);
   const transcribeFn = useServerFn(transcribeAssistantAudio);
   const createRecordSituationFn = useServerFn(createRecordSituation);
+  const createBlockFn = useServerFn(createManualBlockFn);
+  const syncBlockFn = useServerFn(syncBlockAvailabilityFn);
+  const ledgerFn = useServerFn(saveOwnerLedgerEntry);
+  const dossierFn = useServerFn(savePlaybookRow);
 
   const [threadId, setThreadId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -518,6 +525,34 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
               } as never);
         const res = r as { ok: boolean; errors: string[] };
         if (!res.ok) throw new Error(res.errors?.[0] ?? "Não foi possível enviar ao Airbnb.");
+        return;
+      }
+      if (a.kind === "manual_block") {
+        // Mesmo caminho do botão da tela: grava o bloqueio e depois empurra a disponibilidade (fila ARI).
+        await createBlockFn({
+          data: { propertyId: a.payload.propertyId, from: a.payload.from, to: a.payload.to, note: a.payload.note },
+        } as never);
+        await syncBlockFn({ data: { propertyId: a.payload.propertyId } } as never);
+        return;
+      }
+      if (a.kind === "ledger_expense") {
+        await ledgerFn({
+          data: {
+            ownerId: a.payload.ownerId,
+            propertyId: a.payload.propertyId,
+            direction: a.payload.direction,
+            description: a.payload.description,
+            amount: a.payload.amount,
+            dueDate: a.payload.dueDate,
+            paid: false,
+          },
+        } as never);
+        return;
+      }
+      if (a.kind === "dossier_update") {
+        await dossierFn({
+          data: { propertyId: a.payload.propertyId, rowId: a.payload.rowId, value: a.payload.value },
+        } as never);
         return;
       }
       if (a.kind === "set_prediction") {

@@ -1,6 +1,6 @@
 // CONCILIAÇÃO FINANCEIRA POR IMÓVEL (02/12/2026, parte PURA): cruza o que as reservas dizem ter rendido com a regra de
 // composição já documentada (líquido do anfitrião = valor da reserva − repasse do co-anfitrião) e aponta o que não fecha.
-// Não aplica taxa de gestão nem sinal dos lançamentos locais: isso depende de decisão do titular (premissas na saída).
+// Fórmula aprovada pelo titular (02/12/2026): Repasse Líquido = Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão (%) − Despesas a Pagar (livro-caixa) + Recebíveis (livro-caixa). Se a conta não fecha, as discrepâncias são listadas.
 // (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 
 export type ReconcileReservation = {
@@ -82,4 +82,36 @@ export function ledgerTotals(
     else if (e.direction === "payable") t[open ? "aPagarAberto" : "aPagarQuitado"] += v;
   }
   return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, round2(v)])) as typeof t;
+}
+
+// Fórmula do repasse líquido ao proprietário. A taxa de gestão (%) incide sobre as diárias brutas e vem de quem pergunta:
+// não existe coluna cadastrada para ela. Sem o percentual, o cálculo sai SEM gestão e isso é dito como pendência.
+export function repasseLiquido(
+  totais: { faturamentoBruto: number; comissaoCanal: number; taxaLimpeza: number },
+  ledger: { aPagarAberto: number; aPagarQuitado: number; aReceberAberto: number; aReceberQuitado: number },
+  taxaGestaoPct: number | null,
+) {
+  const gestao = taxaGestaoPct == null ? 0 : round2((totais.faturamentoBruto * taxaGestaoPct) / 100);
+  const despesas = round2(ledger.aPagarAberto + ledger.aPagarQuitado);
+  const recebiveis = round2(ledger.aReceberAberto + ledger.aReceberQuitado);
+  const liquido = round2(
+    totais.faturamentoBruto - totais.comissaoCanal - totais.taxaLimpeza - gestao - despesas + recebiveis,
+  );
+  const pendencias: string[] = [];
+  if (taxaGestaoPct == null)
+    pendencias.push("taxa de gestão (%) não informada: o repasse acima NÃO desconta gestão. Peça o percentual ao gestor.");
+  return {
+    formula: "Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão − Despesas a Pagar + Recebíveis",
+    componentes: {
+      diariasBrutas: totais.faturamentoBruto,
+      comissaoOta: totais.comissaoCanal,
+      taxaLimpeza: totais.taxaLimpeza,
+      taxaGestao: gestao,
+      taxaGestaoPct,
+      despesasAPagar: despesas,
+      recebiveis,
+    },
+    repasseLiquido: liquido,
+    pendencias,
+  };
 }
