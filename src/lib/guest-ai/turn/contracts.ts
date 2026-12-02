@@ -123,14 +123,16 @@ export function turnModelId(env: Record<string, string | undefined> = process.en
  * enquanto a conta tiver folga, até `TURN_LISTING_BURST_FACTOR`× o teto dele. Contas nunca dividem orçamento.
  * Exceção por anúncio: `property_listing_raw_data.ai_daily_cost_limit_usd`.
  */
-export const TURN_DEFAULT_LISTING_DAILY_COST_USD = 1;
+// 02/12/2026 (diretiva de robustez para a ativação nos 13 imóveis): US$ 1,00 → US$ 2,50 por anúncio, para dias de
+// movimento com consultas em várias rodadas (busca web, lugares, rotas). Elasticidade inalterada: até 3× (US$ 7,50).
+export const TURN_DEFAULT_LISTING_DAILY_COST_USD = 2.5;
 /** Limite superior aceito na variável (proteção contra erro de digitação, ex. "100" em vez de "1.00"). */
 export const TURN_LISTING_DAILY_COST_MAX_USD = 50;
 /** Máximo que UM anúncio pode gastar por dia, em múltiplos do próprio teto (fixo na função do banco). */
 export const TURN_LISTING_BURST_FACTOR = 3;
 
 /**
- * Teto padrão POR ANÚNCIO: `GUEST_AI_LISTING_DAILY_COST_USD` positivo (≤ US$ 50); senão US$ 1,00. Nunca `null`.
+ * Teto padrão POR ANÚNCIO: `GUEST_AI_LISTING_DAILY_COST_USD` positivo (≤ US$ 50); senão US$ 2,50. Nunca `null`.
  */
 export function turnListingDailyCostUsd(
   env: Record<string, string | undefined> = process.env,

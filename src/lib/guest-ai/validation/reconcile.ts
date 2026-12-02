@@ -31,7 +31,17 @@ export function reconcileDecision(d: ModelDecision): ModelDecision {
     }
   }
 
-  // 3) Encaminhamento declarado (com pergunta) mas estratégia sem encaminhamento.
+  // 3) Dúvida não é pedido formal (02/12/2026, diretiva de robustez; GOVERNANCE.md Pilar 3.7): turno que o próprio
+  //    modelo classificou SÓ como dúvida (`informational_query`) não carrega alteração formal de reserva, horário,
+  //    valor ou cancelamento; a lista é esvaziada para não abrir cartão nem encaminhar por um "tem como entrar
+  //    antes?". `other_conditions` fica (chegada tardia presencial, Pilar 4.3), e turnos com qualquer outra intenção
+  //    seguem como o modelo declarou.
+  const onlyQuestion = !!r.intents && r.intents.length > 0 && r.intents.every((i) => i === "informational_query");
+  if (onlyQuestion && r.formalChangeRequests && r.formalChangeRequests.some((k) => k !== "other_conditions")) {
+    r = { ...r, formalChangeRequests: r.formalChangeRequests.filter((k) => k === "other_conditions") };
+  }
+
+  // 4) Encaminhamento declarado (com pergunta) mas estratégia sem encaminhamento.
   const wants = r.strategy === "handoff" || r.strategy === "answer_and_handoff";
   if (r.handoff.needed && r.handoff.question && !wants && r.strategy !== "silence") {
     r = { ...r, strategy: r.reply.trim() ? "answer_and_handoff" : "handoff" };

@@ -375,7 +375,7 @@ describe("IA · geração com a cadeia real e o Gateway real (transporte falso)"
       tenantId: "t1",
       propertyId: "p1",
       conversationId: CONV,
-      dailyCostLimitUsd: 1,
+      dailyCostLimitUsd: 2.5, // padrão por anúncio desde 02/12/2026
       turnCostCeilingUsd: 1,
     });
   });
@@ -462,26 +462,26 @@ describe("IA · geração com a cadeia real e o Gateway real (transporte falso)"
     }
   });
 
-  it("teto diário POR ANÚNCIO (15/11/2026): sem variável ou inválida ⇒ US$ 1,00; válida ⇒ respeitada até US$ 50", async () => {
-    expect(TURN_DEFAULT_LISTING_DAILY_COST_USD).toBe(1);
-    expect(turnListingDailyCostUsd({})).toBe(1);
-    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "" })).toBe(1);
-    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "   " })).toBe(1);
-    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "0" })).toBe(1);
-    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "-1" })).toBe(1);
-    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "abc" })).toBe(1);
-    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "Infinity" })).toBe(1);
+  it("teto diário POR ANÚNCIO (15/11/2026; padrão US$ 2,50 desde 02/12/2026): sem variável ou inválida ⇒ US$ 2,50; válida ⇒ respeitada até US$ 50", async () => {
+    expect(TURN_DEFAULT_LISTING_DAILY_COST_USD).toBe(2.5);
+    expect(turnListingDailyCostUsd({})).toBe(2.5);
+    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "" })).toBe(2.5);
+    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "   " })).toBe(2.5);
+    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "0" })).toBe(2.5);
+    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "-1" })).toBe(2.5);
+    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "abc" })).toBe(2.5);
+    expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "Infinity" })).toBe(2.5);
     expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "5" })).toBe(5);
     expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "0.25" })).toBe(0.25);
     expect(turnListingDailyCostUsd({ GUEST_AI_LISTING_DAILY_COST_USD: "300" })).toBe(50);
-    // sem variável: o teto de US$ 1,00 vai ao banco e bloqueia o gasto alto (nenhuma chamada ao modelo)
+    // sem variável: o teto de US$ 2,50 vai ao banco e bloqueia o gasto alto (nenhuma chamada ao modelo)
     {
       const p = fakeProvider(okJson(v6()));
       const store = new MemoryTurnStore();
       store.spentUsd = 50;
       const d = deps(p, { store, env: {} });
       expect((await generateGuestAiTurn(REQ, d)).status).toBe("daily_budget_exceeded");
-      expect(store.claims[0]).toMatchObject({ dailyCostLimitUsd: 1 });
+      expect(store.claims[0]).toMatchObject({ dailyCostLimitUsd: 2.5 });
       expect(p.calls).toBe(0);
     }
     // sem variável e abaixo do teto padrão ⇒ gera normalmente
@@ -491,7 +491,7 @@ describe("IA · geração com a cadeia real e o Gateway real (transporte falso)"
       store.spentUsd = 0;
       const d = deps(p, { store, env: {} });
       expect((await generateGuestAiTurn(REQ, d)).status).toBe("stored");
-      expect(store.claims[0]).toMatchObject({ dailyCostLimitUsd: 1 });
+      expect(store.claims[0]).toMatchObject({ dailyCostLimitUsd: 2.5 });
     }
     // com teto configurado: atingido ⇒ nenhuma chamada
     {
@@ -842,7 +842,7 @@ describe("IA · porta fechada, adaptador e disparo", () => {
       conversationId: "c",
       triggerMessageId: "m",
       surface: "airbnb",
-      dailyCostLimitUsd: 1,
+      dailyCostLimitUsd: 2.5, // padrão por anúncio desde 02/12/2026
       turnCostCeilingUsd: 1,
     };
     expect(

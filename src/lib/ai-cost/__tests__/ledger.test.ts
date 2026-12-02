@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { PRICE_CATALOG_VERSION } from "@/lib/ai-pricing/catalog";
-import { TURN_MAX_COST_USD } from "@/lib/guest-ai/turn/contracts";
+import { TURN_DEFAULT_LISTING_DAILY_COST_USD, TURN_MAX_COST_USD } from "@/lib/guest-ai/turn/contracts";
 import {
   calculatedCostUsd,
   isValidCostContext,
@@ -204,7 +204,7 @@ describe("porta do livro para o banco", () => {
     expect(await h.ledger.open(input())).toEqual({ kind: "opened", attemptId: "att-1" });
     expect(h.calls[0]).toMatchObject({
       fn: "ai_cost_open_attempt",
-      p: { daily_cost_limit_usd: "1", turn_cost_ceiling_usd: String(TURN_MAX_COST_USD) },
+      p: { daily_cost_limit_usd: "2.5", turn_cost_ceiling_usd: String(TURN_MAX_COST_USD) },
     });
     await h.ledger.open(input({ cost: { origin: "translation.message", propertyId: C1 } }));
     expect(h.calls[1]!.p).toMatchObject({

@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-02.2");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-02.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-02.3");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-02.2");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -135,7 +135,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
     );
   });
   it("cancelamento e alterações: dúvida é informação; pedido real com fatos, caminho no app e equipe em paralelo", () => {
-    has(/Dúvida sobre regras .* é informação/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /nós não temos autonomia/);
+    has(/Dúvida sobre regras .* são informação: intenção informational_query/, /sondagem sobre flexibilidade de horário/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /nós não temos autonomia/);
   });
 });
 
@@ -148,10 +148,10 @@ describe("Pilar 6 · soberania da equipe", () => {
       /Ao retomar depois da equipe, reconstrua o que ficou em aberto/,
     );
   });
-  it("encaminhamento silencioso com três exceções em primeira pessoa; coerência com a pergunta à equipe; autonomia", () => {
+  it("encaminhamento silencioso com quatro exceções em primeira pessoa; coerência com a pergunta à equipe; autonomia", () => {
     has(
       /Encaminhamento silencioso/,
-      /o reparo de algo com defeito .* a verificação interna de um pedido fora das regras da casa e o pedido para conferirem um objeto esquecido/,
+      /Quatro exceções/, /o reparo de algo com defeito .* a verificação interna de um pedido fora das regras da casa, o pedido para conferirem um objeto esquecido e o pedido para conferirem um item da casa que a pessoa precisa/,
       /O que você pergunta à equipe em handoff\.question não se antecipa ao hóspede/,
       /complexidade, insistência ou pedido para falar com alguém não são motivo para chamar a equipe/,
     );
@@ -162,7 +162,7 @@ describe("princípios de conversa", () => {
   it("verdade, resolução e voz", () => {
     has(
       /nunca invente horários, distâncias, tempos de deslocamento, prazos, decisões, comodidades ou fatos sobre a equipe \(expediente, escala, motivo de uma demora\)/,
-      /Comodidade, serviço ou instalação só existe se declarada, e também não negue algo sem fonte/,
+      /Comodidade, serviço ou instalação só se afirma se declarada, e também não se nega sem fonte/,
       /padrões locais como voltagem e plugue/,
       /abra pela resposta objetiva/,
       /quem pergunta de pet quer saber da taxa/,
