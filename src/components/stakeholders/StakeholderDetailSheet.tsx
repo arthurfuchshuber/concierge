@@ -27,7 +27,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WindowTabs, WindowTabsList, WindowTabsTrigger } from "@/components/ds/WindowTabs";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -87,7 +88,6 @@ import { MultiLinkPicker } from "./MultiLinkPicker";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
 import { OwnerPropertyWindow } from "./OwnerPropertyWindow";
 import { OwnerAccessList } from "./OwnerAccessList";
-import { Stepper } from "@/components/editor/Stepper";
 import {
   ACTION_SEGMENT,
   ACTION_BUTTON_TONE,
@@ -109,18 +109,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { CARD_OWNER, ownerLabel } from "@/components/dashboard/card-colors";
 import { Coins, StickyNote, Check, User, Activity, Filter, Trash2 } from "lucide-react";
 import { useRestorableState } from "@/lib/window-restore";
-
-/** Aba do segmented control: adapta-se à largura da tela (anti-corte), mesma altura da barra de filtros.
- *  !flex-none sobrescreve o !flex-1 padrão de TabsTrigger (ui/tabs.tsx) — aqui
- *  cada aba precisa manter a largura do próprio rótulo (min-w-max) e deixar o
- *  ds-segmented rolar na horizontal quando não couberem todas, em vez de
- *  espremer/cortar "Acessos" tentando dividir a largura em partes iguais. */
-const SEG_TAB =
-  "h-10 lg:h-[var(--ds-action-h-lg)] !flex-none !rounded-[0.3rem] text-[12px] font-semibold data-[state=active]:bg-[linear-gradient(135deg,#7C1AD8,#E82DAE)] data-[state=active]:text-white data-[state=active]:shadow-none";
-
-/** Abas do layout novo (mockup aprovado): sem rosa, aba ativa neutra com fio de marca. */
-const SEG_TAB_NEW =
-  "h-10 lg:h-[var(--ds-action-h-lg)] !flex-none !rounded-[0.3rem] text-[12px] font-semibold data-[state=active]:bg-foreground/10 data-[state=active]:text-foreground data-[state=active]:shadow-none";
 
 const MONTHS_PT = [
   "janeiro",
@@ -969,22 +957,17 @@ export function StakeholderDetailSheet({
           </DialogContent>
         </Dialog>
 
-        {/* Abas (mockup `.tabs`): a mesma barra do Dashboard, só abas inteiras (anti-corte). */}
+        {/* Abas de janela (regra de 02/12/2026): pílula em largura total, não a barra de menu das páginas. */}
         <div className="mt-6">
-          <Stepper
-            compact
-            current={ownerTab}
+          <WindowTabs<string>
+            ariaLabel="Seções da ficha"
+            value={ownerTab}
             onChange={setOwnerTab}
-            steps={[
-              { value: "timeline", label: "Timeline", icon: Pin },
-              { value: "imoveis", label: "Imóveis", icon: Home, count: properties.length },
+            items={[
+              { value: "timeline", label: "Timeline" },
+              { value: "imoveis", label: "Imóveis", count: properties.length },
               // Financeiro, Acessos e Log ocultos temporariamente (pedido 19/10/2026).
-              {
-                value: "documentos",
-                label: "Documentos",
-                icon: FileText,
-                count: feedDocs.length + looseDocs.length,
-              },
+              { value: "documentos", label: "Documentos", count: feedDocs.length + looseDocs.length },
             ]}
           />
         </div>
@@ -1832,36 +1815,34 @@ export function StakeholderDetailSheet({
       )}
 
       <Tabs defaultValue="visao" className="min-w-0 max-w-full">
-        <TabsList
-          className={`ds-segmented w-full max-w-full !rounded-[0.3rem] border-0 p-0 ${newLayout ? "bg-card shadow-[inset_0_0_0_1px_var(--border)]" : "bg-foreground/5"}`}
-        >
-          <TabsTrigger className={newLayout ? SEG_TAB_NEW : SEG_TAB} value="visao">
+        <WindowTabsList aria-label="Seções da ficha">
+          <WindowTabsTrigger value="visao">
             Timeline
-          </TabsTrigger>
+          </WindowTabsTrigger>
           {(kind === "owner" || kind === "provider") && (
-            <TabsTrigger className={newLayout ? SEG_TAB_NEW : SEG_TAB} value="imoveis">
+            <WindowTabsTrigger value="imoveis">
               Imóveis
-            </TabsTrigger>
+            </WindowTabsTrigger>
           )}
           {kind !== "owner" && (
-            <TabsTrigger className={newLayout ? SEG_TAB_NEW : SEG_TAB} value="financeiro">
+            <WindowTabsTrigger value="financeiro">
               Financeiro
-            </TabsTrigger>
+            </WindowTabsTrigger>
           )}
-          <TabsTrigger className={newLayout ? SEG_TAB_NEW : SEG_TAB} value="documentos">
+          <WindowTabsTrigger value="documentos">
             Documentos
-          </TabsTrigger>
+          </WindowTabsTrigger>
           {kind !== "owner" && (
             <>
-              <TabsTrigger className={newLayout ? SEG_TAB_NEW : SEG_TAB} value="acessos">
+              <WindowTabsTrigger value="acessos">
                 Acessos
-              </TabsTrigger>
-              <TabsTrigger className={newLayout ? SEG_TAB_NEW : SEG_TAB} value="log">
+              </WindowTabsTrigger>
+              <WindowTabsTrigger value="log">
                 Log
-              </TabsTrigger>
+              </WindowTabsTrigger>
             </>
           )}
-        </TabsList>
+        </WindowTabsList>
 
         {/* -------------------- Acessos -------------------- */}
         <TabsContent value="acessos" className="mt-5 space-y-4">

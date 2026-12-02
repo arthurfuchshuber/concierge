@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { WindowTabs } from "@/components/ds/WindowTabs";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -441,31 +442,26 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
               </div>
             </div>
 
-            {/* Abas no padrão `ds-tabs`, na largura inteira da janela. */}
+            {/* Abas de janela (regra de 02/12/2026): pílula em largura total. */}
             <div className="shrink-0 border-b border-foreground/[0.065] px-4 py-2.5">
-              <div className="ds-tabs flex w-full overflow-hidden">
-                {QUEUES.map((q) => {
-                  const active = queue === q.key;
-                  return (
-                    <button
-                      key={q.key}
-                      type="button"
-                      onClick={() => setQueue(q.key)}
-                      title={q.label}
-                      className={`relative inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 text-sm font-semibold transition-colors ${
-                        active ? "ds-tab-active text-foreground" : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <span className="truncate">{q.short}</span>
+              <WindowTabs
+                ariaLabel="Filas de atendimento"
+                value={queue}
+                onChange={(k) => setQueue(k)}
+                items={QUEUES.map((q) => ({
+                  value: q.key,
+                  label: (
+                    <>
+                      <span className="truncate" title={q.label}>{q.short}</span>
                       {q.key === "all_active" && count > 0 && (
                         <span className="grid min-w-[18px] place-items-center rounded-full bg-gradient-to-br from-[#7c1ad8] to-[#e82dae] px-1 text-[10px] font-bold leading-[18px] text-white">
                           {count}
                         </span>
                       )}
-                    </button>
-                  );
-                })}
-              </div>
+                    </>
+                  ),
+                }))}
+              />
             </div>
 
             <div className="flex min-h-0 flex-1">
@@ -618,23 +614,13 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
               ) : (
                 <>
                   <div className="px-2 py-2 border-b border-border">
-                    <div className="flex w-full items-center gap-1 overflow-x-auto whitespace-nowrap rounded-xl border border-border bg-muted/40 p-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                      {QUEUES.map((q) => {
-                        const Icon = q.icon;
-                        const active = queue === q.key;
-                        return (
-                          <button
-                            key={q.key}
-                            onClick={() => setQueue(q.key)}
-                            className={`inline-flex flex-1 min-w-fit items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-all ${
-                              active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                            }`}
-                          >
-                            <Icon className="size-3" /> {q.short}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {/* Abas de janela (regra de 02/12/2026). */}
+                    <WindowTabs
+                      ariaLabel="Filas de atendimento"
+                      value={queue}
+                      onChange={(k) => setQueue(k)}
+                      items={QUEUES.map((q) => ({ value: q.key, label: q.short }))}
+                    />
                   </div>
                   <div ref={listRefB} className="flex-1 min-h-0 snap-y snap-proximity overflow-y-auto scroll-pt-2">
                     <div className="flex flex-col gap-[var(--ds-grid-gap)] p-3">

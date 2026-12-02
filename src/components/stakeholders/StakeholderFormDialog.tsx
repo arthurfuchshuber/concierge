@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { WindowTabs } from "@/components/ds/WindowTabs";
 import { DateField } from "@/components/dashboard/CalendarWindow";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Building2,
   UserRound,
   Check,
   Loader2,
@@ -43,7 +43,6 @@ import { PresenceAvatars } from "@/components/presence/PresenceAvatars";
 import { FieldTypingBadge } from "@/components/presence/FieldTypingBadge";
 import { GroupList, GroupRow, StatusTrail } from "./owner-ui";
 import { ShieldCheck } from "lucide-react";
-import { Stepper } from "@/components/editor/Stepper";
 import { ACTION_BAR, ACTION_SEGMENT } from "@/components/dashboard/panel-chrome";
 import {
   getStakeholderAccess,
@@ -766,58 +765,22 @@ export function StakeholderFormDialog({
         <div
           className={`max-h-[65vh] overflow-y-auto overflow-x-hidden pr-1 ${newLayout ? "flex flex-col gap-6 max-lg:max-h-none max-lg:min-h-0" : "space-y-3"}`}
         >
-          {/* Tipo — só na criação; ao editar, o tipo já está definido.
-              Sempre só 2 opções fixas (não rola/varia como uma barra de
-              abas), então usa flex comum com flex-1 em cada botão para
-              preencher a largura toda meio a meio — ds-segmented força
-              flex:0 auto nos filhos (pensado para abas que rolam), o que
-              deixava os 2 botões encolhidos ao conteúdo e o quadro sem
-              borda, parecendo "desenquadrado". */}
-          {newLayout && (
-            <div>
-              <Stepper
-                current={form.person_type}
-                onChange={(v) => {
-                  if (form.id || v === form.person_type) return;
-                  set({ person_type: v as "pf" | "pj", doc: "" });
-                  clearError("doc");
-                }}
-                lockedValues={form.id ? [form.person_type === "pf" ? "pj" : "pf"] : undefined}
-                lockedTitle="O tipo não muda depois de criado"
-                steps={[
-                  { value: "pf", label: "Pessoa física", icon: UserRound },
-                  { value: "pj", label: "Pessoa jurídica", icon: Building2 },
-                ]}
-              />
-            </div>
-          )}
-          {!newLayout && !form.id && (
-            <div className="flex gap-0.5 rounded-[0.3rem] border border-border bg-muted/40 p-0.5">
-              {[
-                { key: "pf" as const, label: "Pessoa Física", icon: UserRound },
-                { key: "pj" as const, label: "Pessoa Jurídica", icon: Building2 },
-              ].map(({ key, label, icon: Icon }) => {
-                const on = form.person_type === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => {
-                      set({ person_type: key, doc: "" });
-                      clearError("doc");
-                    }}
-                    className={`min-h-[46px] flex-1 flex items-center justify-center gap-2 rounded-[0.3rem] text-[13px] font-semibold transition-colors ${
-                      on
-                        ? "bg-[linear-gradient(135deg,#7C1AD8,#E82DAE)] text-white"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <Icon className="size-4 shrink-0" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
+          {/* Tipo (Pessoa física / jurídica): abas de janela (regra de 02/12/2026). Ao editar, o tipo
+              já está definido e a outra opção fica travada. */}
+          {(newLayout || !form.id) && (
+            <WindowTabs<"pf" | "pj">
+              ariaLabel="Tipo de cadastro"
+              value={form.person_type as "pf" | "pj"}
+              onChange={(v) => {
+                if (form.id || v === form.person_type) return;
+                set({ person_type: v, doc: "" });
+                clearError("doc");
+              }}
+              items={[
+                { value: "pf", label: "Pessoa física", disabled: !!form.id && form.person_type !== "pf" },
+                { value: "pj", label: "Pessoa jurídica", disabled: !!form.id && form.person_type !== "pj" },
+              ]}
+            />
           )}
 
           {/* Mesmo componente/padrão "quadrantes expansivos" usado no editor

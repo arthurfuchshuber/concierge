@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { WindowTabs } from "@/components/ds/WindowTabs";
 import { PageDateRow, PAGE_BACK_CLASS } from "@/components/ds/PageDateRow";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -964,29 +965,18 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                     {PLAYBOOK_SECTIONS[view.idx]?.num} · {PLAYBOOK_SECTIONS[view.idx]?.title}
                   </div>
                 </div>
-                <div role="tablist" className="mt-2.5 flex h-10 shrink-0 border-b border-[var(--panel-div)]">
-                  {(
-                    [
-                      ["texto", "Texto"],
-                      ["nota", "Nota"],
-                      ["ia", "IA"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      role="tab"
-                      aria-selected={view.tab === key}
-                      onClick={() => setView({ ...view, tab: key })}
-                      className={`relative h-10 flex-1 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-                        view.tab === key
-                          ? "text-foreground after:absolute after:inset-x-[13px] after:bottom-[-1px] after:h-0.5 after:rounded-sm after:bg-[linear-gradient(120deg,#7c1ad8,#e82dae)] after:content-['']"
-                          : "text-muted-foreground"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                {/* Abas de janela (regra de 02/12/2026). */}
+                <div className="mt-2.5 shrink-0 border-b border-[var(--panel-div)] px-4 pb-2.5">
+                  <WindowTabs
+                    ariaLabel="Conteúdo do item"
+                    value={view.tab}
+                    onChange={(key) => setView({ ...view, tab: key })}
+                    items={[
+                      { value: "texto", label: "Texto" },
+                      { value: "nota", label: "Nota" },
+                      { value: "ia", label: "IA" },
+                    ]}
+                  />
                 </div>
                 <div className="sg-elegant-scroll flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pb-4 pt-4">
                   {view.tab === "texto" && unified && vd ? (

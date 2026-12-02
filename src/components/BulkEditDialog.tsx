@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WindowTabsList, WindowTabsTrigger } from "@/components/ds/WindowTabs";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter,
@@ -650,22 +651,14 @@ export function BulkEditDialog({
         ) : (
         <DenseSections variant="presence">
         <Tabs value={tab} onValueChange={setTab} className="w-full min-w-0">
-          {/* Mesmo padrão usado no resto do sistema (ds-scroll-x): os itens
-              mantêm o tamanho natural (flex: none) e a barra inteira rola por
-              baixo em telas estreitas, em vez de espremer tudo (flex-1) num
-              container de largura fixa (w-max) — isso cortava a última aba
-              em celulares mais estreitos. */}
-          <TabsList className="ds-segmented mb-2.5 w-full rounded-[9px] bg-card p-0 ds-tabs-depth lg:rounded-[13px]">
+          {/* Abas de janela (regra de 02/12/2026): pílula em largura total; rola sem cortar quando não cabem. */}
+          <WindowTabsList className="mb-2.5" aria-label="Seções">
             {TEXT_TABS.map((t) => (
-              <TabsTrigger
-                key={t.id}
-                value={t.id}
-                className="relative flex h-10 items-center justify-center whitespace-nowrap px-3 text-center text-sm lg:h-[var(--ds-action-h-lg)] leading-none transition-colors hover:text-foreground data-[state=active]:ds-tab-active data-[state=active]:font-bold data-[state=inactive]:font-semibold data-[state=inactive]:text-muted-foreground"
-              >
+              <WindowTabsTrigger key={t.id} value={t.id}>
                 {t.label}
-              </TabsTrigger>
+              </WindowTabsTrigger>
             ))}
-          </TabsList>
+          </WindowTabsList>
 
 
           {TEXT_TABS.map((tab) => (
