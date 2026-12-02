@@ -48,6 +48,17 @@ function wantsWifi(reply: string, guestText: string): { wifi: boolean; access: b
   return { wifi, access: access || !wifi };
 }
 
+const foldText = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Rótulo que nomeia um ponto de entrada (sem "código"/"senha", que qualquer credencial tem). */
+const ACCESS_PLACE = /porta|portao|cofre|cadeado|fechadura|chave|entrada|lockbox|portaria/;
+const LABEL_STOP = new Set(["senha", "codigo", "code", "pin", "do", "da", "de", "dos", "das", "the", "of", "para", "acesso"]);
+/** O rótulo da credencial personalizada aparece na conversa? (termos próprios do rótulo, sem "senha", "código"…) */
+function labelInTalk(label: string, talk: string): boolean {
+  const t = foldText(talk);
+  const terms = foldText(label).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !LABEL_STOP.has(w));
+  return terms.length > 0 && terms.some((w) => t.includes(w));
+}
+
 /** Destaque do valor por canal: negrito nativo no WhatsApp (`*x*`), Markdown no guia (`**x**`), limpo no Airbnb. */
 export function emphasize(value: string, surface: GuestSurface | undefined): string {
   if (surface === "whatsapp") return `*${value}*`;
@@ -61,6 +72,7 @@ export function renderCredentialBlock(
   ctx: { reply: string; guestText?: string; surface?: GuestSurface },
 ): string | null {
   if (!creds) return null;
+  const talk = `${ctx.reply.split(CREDENTIAL_MARKER).join(" ")}\n${ctx.guestText ?? ""}`;
   const want = wantsWifi(ctx.reply.split(CREDENTIAL_MARKER).join(" "), ctx.guestText ?? "");
   const b = (v: string) => emphasize(v, ctx.surface);
   const lines: string[] = [];
@@ -70,6 +82,11 @@ export function renderCredentialBlock(
     if (creds.pinCode) lines.push(`• PIN de acesso: ${b(creds.pinCode)}`);
   }
   if (want.wifi && creds.wifiPassword) lines.push(`• Senha do Wi-Fi: ${b(creds.wifiPassword)}`);
+  // credenciais personalizadas do Dossiê (02/12/2026): entram quando o assunto cita o rótulo (alarme, portão dos
+  // fundos) ou, se o rótulo é de acesso, no bloco de acesso
+  for (const x of creds.extras ?? []) {
+    if (labelInTalk(x.label, talk) || (want.access && ACCESS_PLACE.test(foldText(x.label)))) lines.push(`• ${x.label}: ${b(x.value)}`);
+  }
   if (want.access && creds.accessInstructions && HOW_OR_TROUBLE.test(ctx.guestText ?? "")) lines.push(creds.accessInstructions.trim());
   return lines.length > 0 ? lines.join("\n") : null;
 }

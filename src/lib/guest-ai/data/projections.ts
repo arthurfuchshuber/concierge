@@ -112,6 +112,20 @@ export const PROPERTY_CREDENTIAL_COLUMNS = [
   "gate_instructions",
 ] as const;
 
+/**
+ * Modalidade de acesso (`fetchAccessMethod`): só EXISTÊNCIA destas colunas decide se o imóvel tem entrada autônoma.
+ * O extrator de cadastro da equipe usa a mesma lista para avisar quando um código novo muda a modalidade.
+ */
+export const ACCESS_EXISTENCE_COLUMNS = ["lock_code", "gate_code", "pin_code", "lock_instructions", "gate_instructions"] as const;
+
+/**
+ * CREDENCIAIS PERSONALIZADAS DO DOSSIÊ (02/12/2026, GOVERNANCE.md Pilar 8): linha de `property_playbook_entries` com
+ * chave `custom:cred:<chave>` guarda um segredo sem coluna própria (código do alarme, senha do portão dos fundos).
+ * Nunca entra no conhecimento do modelo (só a existência); o valor só sai por `fetchSensitiveCredentials` (D9).
+ */
+export const CREDENTIAL_ENTRY_PREFIX = "custom:cred:";
+export const CREDENTIAL_ENTRY_COLUMNS = ["field_key", "value", "custom_label"] as const;
+
 export const CONVERSATION_COLUMNS = ["id", "property_id", "guest_session_id", "guest_name", "status", "reservation_id"] as const;
 /**
  * B2.4 — estado do atendimento humano da conversa (só leitura; preparado para integração, sem

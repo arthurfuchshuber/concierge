@@ -1047,6 +1047,7 @@ export async function pauseOnHostMessage(m: Inbound, automated = false): Promise
       // leitura falhou: segue como fala humana (pausa), o lado seguro
     }
   }
+  let learnedFromHost = false;
   for (const c of (convs ?? []) as Array<{ id: string }>) {
     // Eco das próprias respostas da IA (enviadas pela API) não conta como anfitrião.
     const since = new Date(Date.now() - 10 * 60_000).toISOString();
@@ -1108,6 +1109,21 @@ export async function pauseOnHostMessage(m: Inbound, automated = false): Promise
         });
       } catch (e) {
         console.warn("[channex-messages] sugestão de situação regional falhou", e);
+      }
+      // APRENDIZADO MULTICANAL (02/12/2026): o anfitrião escrevendo direto no Airbnb também ensina o Dossiê e o
+      // Documento Vivo, como a equipe no painel. Uma vez por mensagem (a 1ª conversa do thread); autor = dono do imóvel.
+      if (!learnedFromHost && process.env["GUEST_AI_LEARNING_EXTRACTOR"] === "on") {
+        learnedFromHost = true;
+        try {
+          const { runInBackground } = await import("@/lib/background.server");
+          const input = { conversationId: c.id, userId: null, content: m.text, externalId: m.messageId ?? null, channel: "airbnb" };
+          await runInBackground(async () => {
+            const { learnFromTeamMessage } = await import("@/lib/guest-ai-learning/silent.server");
+            await learnFromTeamMessage(input);
+          });
+        } catch (e) {
+          console.warn("[channex-messages] aprendizado da mensagem do anfitrião falhou", e);
+        }
       }
     }
   }

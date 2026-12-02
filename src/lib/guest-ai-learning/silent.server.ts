@@ -16,19 +16,18 @@
  */
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
-import { estimateCostUsd, modelSpec } from "@/lib/guest-ai/llm/models";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { proposeLearningCandidate, type ProposeResult } from "@/lib/guest-ai-learning.server";
 import type { LearningCandidateInput } from "@/lib/guest-ai/learning/learning";
 import {
   buildTeamLearningPrompt,
   parseTeamLearningOutput,
+  TEAM_LEARNING_MAX_LIVING,
   TEAM_LEARNING_MAX_OUTPUT_TOKENS,
   type TeamContextMessage,
 } from "./team-learning";
 import { planQualification, type LearningScope, type PropertyRef } from "./qualify";
 
-export const TEAM_LEARNING_MAX_ATTEMPT_COST_USD = 0.005;
 export const AUTO_APPROVED_NOTE = "Aprendido automaticamente da mensagem da equipe";
 export const SOURCE_DELETED_NOTE = "Mensagem de origem apagada";
 export const UNDO_NOTE = "Desfeito pela equipe";
@@ -142,17 +141,28 @@ export interface TeamLearningResult {
   costUsd: number;
 }
 
-/** Após uma mensagem da equipe ao hóspede (não nota interna). Nunca lança. */
-export async function learnFromTeamMessage(
-  input: { conversationId: string; userId: string; content: string },
-  deps: SilentDeps = {},
-): Promise<TeamLearningResult> {
+export interface TeamMessageInput {
+  conversationId: string;
+  /** Autor no ConciergeIA (painel). Mensagem do anfitrião vinda do canal (Airbnb) não tem: vale o dono do imóvel. */
+  userId: string | null;
+  content: string;
+  /** Linha da mensagem, quando o chamador a conhece (id ou id externo do canal); senão, busca por conteúdo. */
+  messageId?: string | null;
+  externalId?: string | null;
+  channel?: string | null;
+}
+
+/**
+ * Após uma mensagem da equipe ao hóspede (não nota interna), em QUALQUER canal: painel (guia e Airbnb), anfitrião
+ * escrevendo direto no app do Airbnb (via Channex) e, quando o envio voltar, WhatsApp. Nunca lança.
+ */
+export async function learnFromTeamMessage(input: TeamMessageInput, deps: SilentDeps = {}): Promise<TeamLearningResult> {
   const res: TeamLearningResult = { status: "done", reason: null, dossier: 0, repaired: 0, approved: 0, pending: 0, replicated: 0, ephemeral: 0, refused: 0, costUsd: 0 };
   const log = deps.log ?? ((e) => console.info("[guest-ai-learning:team]", JSON.stringify(e)));
   const end = (status: TeamLearningResult["status"], reason: string | null) => {
     res.status = status;
     res.reason = reason;
-    log({ conv: input.conversationId, status, reason, dossier: res.dossier, repaired: res.repaired, approved: res.approved, pending: res.pending, replicated: res.replicated, ephemeral: res.ephemeral, refused: res.refused, costUsd: res.costUsd });
+    log({ conv: input.conversationId, channel: input.channel ?? null, status, reason, dossier: res.dossier, repaired: res.repaired, approved: res.approved, pending: res.pending, replicated: res.replicated, ephemeral: res.ephemeral, refused: res.refused, costUsd: res.costUsd });
     return res;
   };
   try {
@@ -160,23 +170,26 @@ export async function learnFromTeamMessage(
     const admin = await getAdmin(deps);
     const { data: conv } = await admin.from("property_chat_conversations").select("id, property_id").eq("id", input.conversationId).maybeSingle();
     if (!conv?.property_id) return end("skipped", "no_property");
-    const { data: prop } = await admin.from("properties").select("id, owner_id").eq("id", conv.property_id).maybeSingle();
+    const propertyId = String(conv.property_id);
+    const { data: prop } = await admin.from("properties").select("id, owner_id").eq("id", propertyId).maybeSingle();
     if (!prop) return end("skipped", "no_property");
-    // REPARO RETROATIVO (regra permanente do projeto): o Documento Vivo do imóvel nunca guarda valor cadastral.
-    // Idempotente; sem duplicata é só uma leitura.
-    const { repairLivingDocument, applyDossierUpdates } = await import("./dossier.server");
-    res.repaired = (await repairLivingDocument(admin, { propertyId: String(conv.property_id), userId: input.userId, now: deps.now?.() })).revoked;
+    // autor: quem escreveu no painel; mensagem do anfitrião pelo canal ⇒ o dono do imóvel
+    const actor = input.userId ?? ((prop.owner_id as string | null) ?? null);
+    if (!actor) return end("skipped", "no_actor");
 
     // a mensagem que acabou de ser gravada (evidência) e a conversa recente (contexto)
     const { data: rows } = await admin
       .from("property_chat_messages")
-      .select("id, role, sender_type, sender_user_id, content, is_internal_note, created_at")
+      .select("id, role, sender_type, sender_user_id, content, is_internal_note, external_id, created_at")
       .eq("conversation_id", input.conversationId)
       .order("created_at", { ascending: false })
       .limit(12);
     const list = ((rows ?? []) as Array<Record<string, unknown>>).filter((r) => !r["is_internal_note"]);
-    const mine = list.find((r) => r["sender_type"] === "human" && r["sender_user_id"] === input.userId && r["content"] === input.content);
-    if (!mine) return end("skipped", "message_not_found");
+    const mine =
+      (input.messageId && list.find((r) => r["id"] === input.messageId)) ||
+      (input.externalId && list.find((r) => r["external_id"] === input.externalId)) ||
+      list.find((r) => r["sender_type"] === "human" && (input.userId == null || r["sender_user_id"] === input.userId) && r["content"] === input.content);
+    if (!mine || mine["sender_type"] !== "human") return end("skipped", "message_not_found");
     const context: TeamContextMessage[] = list
       .filter((r) => r !== mine && typeof r["content"] === "string")
       .reverse()
@@ -184,17 +197,28 @@ export async function learnFromTeamMessage(
         speaker: r["sender_type"] === "guest" ? "guest" : r["sender_type"] === "human" ? "team" : "ai",
         text: String(r["content"]),
       }));
-    const messages = buildTeamLearningPrompt(input.content, context);
-    if (!messages) return end("skipped", "too_short");
 
-    const spec = modelSpec(GUEST_AI_RESERVE_MODEL);
-    const bound = messages.reduce((n, m) => n + new TextEncoder().encode(String(m.content)).length, 16);
-    if (!spec || estimateCostUsd(spec, bound, TEAM_LEARNING_MAX_OUTPUT_TOKENS) > TEAM_LEARNING_MAX_ATTEMPT_COST_USD) return end("skipped", "budget_call_exceeded");
+    // CATÁLOGO DINÂMICO do Dossiê + Documento Vivo atual (reparo semântico na mesma leitura)
+    const { loadDossierCatalog, applyDossierUpdates, retireLivingDuplicates } = await import("./dossier.server");
+    const catalog = await loadDossierCatalog(admin, propertyId);
+    const { data: livingRows } = await admin
+      .from("guest_ai_learning_entries")
+      .select("id, statement")
+      .eq("property_id", propertyId)
+      .eq("status", "approved")
+      .order("decided_at", { ascending: false })
+      .limit(TEAM_LEARNING_MAX_LIVING);
+    const living = ((livingRows ?? []) as Array<{ id: string; statement: string }>).filter((e) => e && typeof e.statement === "string");
+    const prompt = buildTeamLearningPrompt(input.content, context, { catalog, living });
+    if (!prompt) return end("skipped", "too_short");
+
+    // Sem teto próprio por chamada (decisão do titular, 02/12/2026): o custo vai ao livro e ao orçamento diário do
+    // anúncio (origem `learning.team_message`, domínio guest_ai); recusa do orçamento ⇒ nada vai à rede.
     const llm = await generateGuestLlm(
       {
         purpose: "evaluation",
         model: GUEST_AI_RESERVE_MODEL,
-        messages,
+        messages: prompt.messages,
         maxOutputTokens: TEAM_LEARNING_MAX_OUTPUT_TOKENS,
         reasoningEffort: "low",
         responseFormat: "json",
@@ -205,21 +229,27 @@ export async function learnFromTeamMessage(
     );
     res.costUsd = llm.telemetry.costUsd;
     if (!llm.ok) return end("failed", `llm_${llm.error.code}`);
-    const parsed = parseTeamLearningOutput(llm.json);
+    const parsed = parseTeamLearningOutput(llm.json, catalog, prompt.livingAliases);
     res.ephemeral = parsed.ephemeral;
     res.refused = parsed.dropped;
-    // DOSSIÊ SOBERANO: valor com campo próprio vai ao cadastro e o fluxo desse fato termina aqui (nunca ao
-    // Documento Vivo).
-    if (parsed.dossier.length) {
+    // DOSSIÊ SOBERANO: dado cadastral vai ao Dossiê e o fluxo desse fato termina aqui (nunca ao Documento Vivo)
+    if (parsed.dossier.length || parsed.newFields.length) {
       const d = await applyDossierUpdates(admin, {
-        propertyId: String(conv.property_id),
+        propertyId,
         conversationId: input.conversationId,
         messageId: String(mine["id"]),
-        userId: input.userId,
+        userId: actor,
         updates: parsed.dossier,
+        newFields: parsed.newFields,
+        catalog,
+        channel: input.channel ?? null,
       });
       res.dossier = d.changes.length;
       if (d.error) res.reason = `dossier_${d.error}`;
+    }
+    // REPARO RETROATIVO semântico (regra permanente do projeto): duplicata cadastral sai do Documento Vivo
+    if (parsed.livingDuplicates.length) {
+      res.repaired = (await retireLivingDuplicates(admin, { propertyId, userId: actor, duplicates: parsed.livingDuplicates, now: deps.now?.() })).revoked;
     }
     if (parsed.facts.length === 0) return end("done", res.reason);
 
@@ -228,29 +258,29 @@ export async function learnFromTeamMessage(
     for (const f of parsed.facts) {
       // o imóvel vem da conversa (banco), nunca do modelo; evidência = a mensagem da equipe
       const r = await propose({
-        propertyId: String(conv.property_id),
+        propertyId,
         category: f.category,
         statement: f.statement,
-        evidence: { source: "incident_resolved", propertyId: String(conv.property_id), refs: [String(mine["id"])], closed: true },
+        evidence: { source: "incident_resolved", propertyId, refs: [String(mine["id"])], closed: true },
       });
       if (!r.ok) {
         res.refused += 1;
         continue;
       }
       if (!r.id) continue; // duplicata (já existe pendente/aprovado igual)
-      if (await decideAs(admin, r.id, "pending", "approved", input.userId, AUTO_APPROVED_NOTE, now)) {
+      if (await decideAs(admin, r.id, "pending", "approved", actor, AUTO_APPROVED_NOTE, now)) {
         res.approved += 1;
         res.replicated += await replicate(
           admin,
-          { id: r.id, property_id: String(conv.property_id), category: f.category, statement: f.statement, source: "incident_resolved" },
+          { id: r.id, property_id: propertyId, category: f.category, statement: f.statement, source: "incident_resolved" },
           f.scope,
-          input.userId,
+          actor,
           true,
           deps,
         );
       } else res.pending += 1;
     }
-    return end("done", null);
+    return end("done", res.reason);
   } catch {
     return end("failed", "internal_error");
   }

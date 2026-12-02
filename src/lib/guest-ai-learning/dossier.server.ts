@@ -1,31 +1,45 @@
 /**
- * DOSSIÊ SOBERANO (02/12/2026, decisão do titular; GOVERNANCE.md Pilar 1.4 e Pilar 8) — servidor.
+ * DOSSIÊ DINÂMICO (02/12/2026, decisão do titular; GOVERNANCE.md Pilar 8) — servidor.
  *
- * - `applyDossierUpdates`: grava em `properties`, pelo cliente de serviço (nunca barrado por RLS nem por falta de
- *   sessão em segundo plano), o valor que a equipe informou: campo vazio ⇒ preenche; campo com outro valor ⇒
- *   substitui (o mais recente da equipe vale). Cada troca deixa rastro em `audit_logs` e `ai_system_events`
- *   (`cadastral_dossier_promoted`: imóvel, campo, etiqueta, valor antigo e novo, autor, conversa, mensagem) e uma
- *   nota interna na conversa avisando a equipe. Segredo (senha, código) NUNCA aparece em log, evento nem nota:
- *   fica `[protegido]` (Pilar 1.6); o valor existe só no cadastro.
- * - `repairLivingDocument`: reparo retroativo idempotente do imóvel. Entrada aprovada do Documento Vivo que afirma
- *   um valor cadastral é revogada; se o campo do Dossiê estiver vazio e a frase trouxer o valor (horário oficial,
- *   nome da rede), ele é promovido antes. Roda a cada mensagem da equipe do imóvel; sem duplicata, só lê.
+ * - `loadDossierCatalog`: catálogo gravável do imóvel (campos editáveis do Playbook + linhas personalizadas).
+ * - `applyDossierUpdates`: grava, pelo cliente de serviço (nunca barrado por RLS nem por falta de sessão em segundo
+ *   plano), o que a equipe informou: coluna de `properties` ou linha de `property_playbook_entries`, preenchendo,
+ *   substituindo ou (texto longo) acrescentando; dado sem campo vira linha nova com chave semântica
+ *   (`custom:<chave>`, segredo `custom:cred:<chave>`). Cada mudança deixa `cadastral_dossier_promoted` em
+ *   `audit_logs` e `ai_system_events` (imóvel, campo, rótulo, etiqueta, operação, antigo e novo, autor, conversa,
+ *   mensagem, canal) e uma nota interna na conversa. Segredo nunca aparece em log, evento nem nota: `[protegido]`.
+ * - `retireLivingDuplicates`: reparo retroativo SEMÂNTICO (o extrator aponta as entradas do Documento Vivo que só
+ *   repetem dado cadastral): promove o valor se o campo estiver vazio e revoga a entrada. Idempotente.
  *
  * Nunca lança: falha vira código no resultado.
  */
-import { DOSSIER_FIELDS, auditValue, type DossierField } from "./dossier-fields";
-import { dossierValueFromStatement, statesDossierValue } from "@/lib/guest-ai/learning/dossier-overlap";
 import { logSystemEvent } from "@/lib/audit/events.server";
+import { ACCESS_EXISTENCE_COLUMNS } from "@/lib/guest-ai/data/projections";
+import type { PlaybookEntry } from "@/lib/playbook-build";
+import { auditValue, buildDossierCatalog, customKeyFor, sameLabel, type DossierSlot } from "./dossier-catalog";
 import type { Admin } from "./silent.server";
-import type { DossierUpdate } from "./team-learning";
+import type { NewDossierField, SlotUpdate } from "./team-learning";
 
 export const DOSSIER_EVENT = "cadastral_dossier_promoted";
 export const DOSSIER_REPAIR_NOTE = "Dado cadastral: pertence ao Dossiê";
-const ACCESS_COLUMNS = ["lock_code", "gate_code", "pin_code", "lock_instructions", "gate_instructions"] as const;
+
+export async function loadDossierCatalog(admin: Admin, propertyId: string): Promise<DossierSlot[]> {
+  try {
+    const { data } = await admin
+      .from("property_playbook_entries")
+      .select("id, field_key, value, note, custom_label, custom_audience, section_num")
+      .eq("property_id", propertyId)
+      .like("field_key", "custom:%");
+    return buildDossierCatalog((data ?? []) as PlaybookEntry[]);
+  } catch {
+    return buildDossierCatalog([]);
+  }
+}
 
 export interface DossierChange {
-  field: DossierField;
-  kind: "inserted" | "replaced";
+  id: string;
+  label: string;
+  kind: "inserted" | "replaced" | "appended" | "created";
 }
 
 export interface DossierApplyResult {
@@ -37,81 +51,134 @@ export interface DossierApplyResult {
   error: string | null;
 }
 
-const present = (v: unknown) => (Array.isArray(v) ? v.length > 0 : typeof v === "string" ? v.trim() !== "" : v != null);
-const asText = (field: DossierField, v: unknown): string | null =>
-  field === "parking_spots" ? (Array.isArray(v) && v.length ? v.map(String).join(", ") : null) : present(v) ? String(v) : null;
-
 export interface DossierApplyInput {
   propertyId: string;
   conversationId: string | null;
   messageId: string | null;
   userId: string;
-  updates: readonly DossierUpdate[];
-  /** Origem do valor: mensagem da equipe (padrão) ou reparo do Documento Vivo. */
+  updates: readonly SlotUpdate[];
+  newFields?: readonly NewDossierField[];
+  /** Catálogo do imóvel (para casar linha nova com linha personalizada de mesmo rótulo). */
+  catalog?: readonly DossierSlot[];
   origin?: "team_message" | "living_document_repair";
+  channel?: string | null;
   /** Nota interna na conversa avisando a equipe (padrão: sim quando há conversa). */
   notify?: boolean;
   /** Reparo: só preenche campo vazio, nunca substitui. */
   onlyEmpty?: boolean;
 }
 
+const text = (v: unknown): string | null => (v == null || v === "" ? null : String(v));
+const present = (v: unknown) => text(v) != null && String(v).trim() !== "";
+
 export async function applyDossierUpdates(admin: Admin, input: DossierApplyInput): Promise<DossierApplyResult> {
   const res: DossierApplyResult = { changes: [], unchanged: 0, skipped: 0, becameAutonomous: false, error: null };
-  if (input.updates.length === 0) return res;
+  // linha nova com o mesmo rótulo de uma linha personalizada existente = atualização daquela linha
+  const updates: SlotUpdate[] = [...input.updates];
+  const creations: Array<NewDossierField & { key: string }> = [];
+  for (const n of input.newFields ?? []) {
+    const existing = (input.catalog ?? []).find((s) => s.id.startsWith("custom:") && sameLabel(s.label, n.label) && s.secret === n.secret);
+    if (existing) updates.push({ slot: existing, value: n.value, op: "replace" });
+    else creations.push({ ...n, key: customKeyFor(n.label, n.secret) });
+  }
+  if (updates.length === 0 && creations.length === 0) return res;
   try {
-    const cols = [...new Set<string>(["id", "owner_id", ...ACCESS_COLUMNS, ...input.updates.map((u) => u.field)])];
-    const { data: prop, error } = await admin.from("properties").select(cols.join(", ")).eq("id", input.propertyId).maybeSingle();
+    const columns = updates.flatMap((u) => (u.slot.target.table === "properties" ? [u.slot.target.column] : []));
+    const { data: prop, error } = await admin
+      .from("properties")
+      .select(["id", "owner_id", ...new Set<string>([...ACCESS_EXISTENCE_COLUMNS, ...columns])].join(", "))
+      .eq("id", input.propertyId)
+      .maybeSingle();
     if (error || !prop) return { ...res, error: "property_not_found" };
     const row = prop as Record<string, unknown>;
-    const hadAccess = ACCESS_COLUMNS.some((c) => present(row[c]));
+    const entryKeys = [...updates.flatMap((u) => (u.slot.target.table === "entries" ? [u.slot.target.fieldKey] : [])), ...creations.map((c) => c.key)];
+    const current = new Map<string, Record<string, unknown>>();
+    if (entryKeys.length) {
+      const { data: rows } = await admin.from("property_playbook_entries").select("field_key, value").eq("property_id", input.propertyId).in("field_key", entryKeys);
+      for (const r of (rows ?? []) as Array<Record<string, unknown>>) current.set(String(r["field_key"]), r);
+    }
+    const hadAccess = ACCESS_EXISTENCE_COLUMNS.some((c) => present(row[c]));
+
+    type Audit = { id: string; label: string; audience: string; secret: boolean; old: unknown; neu: unknown; kind: DossierChange["kind"] };
+    const audits: Audit[] = [];
     const patch: Record<string, unknown> = {};
-    const audits: Array<{ field: DossierField; old: string | null; neu: string; kind: DossierChange["kind"] }> = [];
-    for (const u of input.updates) {
-      const cur = row[u.field];
-      const curText = asText(u.field, cur);
-      if (u.field === "parking_spots") {
-        const list = Array.isArray(cur) ? cur.map(String) : [];
-        if (list.includes(u.value)) {
+    const entryWrites: Array<Record<string, unknown>> = [];
+    for (const u of updates) {
+      const target = u.slot.target;
+      const cur = target.table === "properties" ? row[target.column] : current.get(target.fieldKey)?.["value"];
+      const curText = present(cur) ? text(cur) : null;
+      let next: unknown = u.value;
+      if (u.op === "append" && curText) {
+        if (curText.toLowerCase().includes(String(u.value).toLowerCase())) {
           res.unchanged += 1;
           continue;
         }
-        // vaga: lista com várias vagas não é substituída por uma só (perderia as demais)
-        if (list.length > 1 || (input.onlyEmpty && list.length > 0)) {
-          res.skipped += 1;
-          continue;
-        }
-        patch[u.field] = [u.value];
-      } else {
-        if (curText === u.value) {
-          res.unchanged += 1;
-          continue;
-        }
-        if (input.onlyEmpty && curText != null) {
-          res.skipped += 1;
-          continue;
-        }
-        patch[u.field] = u.value;
+        next = `${curText}\n${u.value}`;
       }
-      audits.push({ field: u.field, old: curText, neu: u.value, kind: curText == null ? "inserted" : "replaced" });
+      if (curText === text(next)) {
+        res.unchanged += 1;
+        continue;
+      }
+      if (input.onlyEmpty && curText != null) {
+        res.skipped += 1;
+        continue;
+      }
+      if (target.table === "properties") patch[target.column] = next;
+      else entryWrites.push({ property_id: input.propertyId, field_key: target.fieldKey, value: next, created_by: input.userId });
+      audits.push({
+        id: u.slot.id,
+        label: u.slot.label,
+        audience: u.slot.audience,
+        secret: u.slot.secret,
+        old: curText,
+        neu: next,
+        kind: curText == null ? "inserted" : u.op === "append" ? "appended" : "replaced",
+      });
+    }
+    for (const c of creations) {
+      const curText = text(current.get(c.key)?.["value"]);
+      if (curText === c.value) {
+        res.unchanged += 1;
+        continue;
+      }
+      entryWrites.push({
+        property_id: input.propertyId,
+        field_key: c.key,
+        value: c.value,
+        custom_label: c.label,
+        custom_audience: c.audience,
+        section_num: c.section,
+        created_by: input.userId,
+      });
+      audits.push({ id: c.key, label: c.label, audience: c.audience, secret: c.secret, old: curText, neu: c.value, kind: curText == null ? "created" : "replaced" });
     }
     if (audits.length === 0) return res;
-    const { error: upErr } = await admin.from("properties").update(patch).eq("id", input.propertyId);
-    if (upErr) return { ...res, error: "update_failed" };
-    res.changes = audits.map((a) => ({ field: a.field, kind: a.kind }));
-    res.becameAutonomous = !hadAccess && audits.some((a) => DOSSIER_FIELDS[a.field].access);
+    if (Object.keys(patch).length) {
+      const { error: upErr } = await admin.from("properties").update(patch).eq("id", input.propertyId);
+      if (upErr) return { ...res, error: "update_failed" };
+    }
+    for (const w of entryWrites) {
+      const { error: eErr } = await admin.from("property_playbook_entries").upsert(w, { onConflict: "property_id,field_key" });
+      if (eErr) return { ...res, error: "entry_write_failed" };
+    }
+    res.changes = audits.map((a) => ({ id: a.id, label: a.label, kind: a.kind }));
+    res.becameAutonomous = !hadAccess && Object.keys(patch).some((c) => (ACCESS_EXISTENCE_COLUMNS as readonly string[]).includes(c));
 
     const origin = input.origin ?? "team_message";
     for (const a of audits) {
       const metadata = {
         property_id: input.propertyId,
-        campo: a.field,
-        etiqueta: DOSSIER_FIELDS[a.field].audience,
+        campo: a.id,
+        rotulo: a.label,
+        etiqueta: a.audience,
+        segredo: a.secret,
         operacao: a.kind,
-        old_value: auditValue(a.field, a.old),
-        new_value: auditValue(a.field, a.neu),
+        old_value: auditValue(a.secret, a.old),
+        new_value: auditValue(a.secret, a.neu),
         user_id: input.userId,
         conversation_id: input.conversationId,
         message_id: input.messageId,
+        canal: input.channel ?? null,
         origem: origin,
       };
       try {
@@ -129,8 +196,9 @@ export async function applyDossierUpdates(admin: Admin, input: DossierApplyInput
         entityType: "property",
         entityId: input.propertyId,
         action: a.kind,
-        description: `${DOSSIER_FIELDS[a.field].label} ${a.kind === "inserted" ? "preenchido" : "atualizado"} no Dossiê`,
+        description: `${a.label}: ${a.kind === "created" ? "nova linha" : a.kind === "inserted" ? "preenchido" : a.kind === "appended" ? "complementado" : "atualizado"} no Dossiê`,
         source: "guest-ai-learning",
+        channel: input.channel ?? null,
         metadata,
         conversationId: input.conversationId,
         propertyId: input.propertyId,
@@ -138,13 +206,13 @@ export async function applyDossierUpdates(admin: Admin, input: DossierApplyInput
     }
 
     if ((input.notify ?? true) && input.conversationId) {
-      const labels = audits.map((a) => DOSSIER_FIELDS[a.field].label).join(", ");
+      const labels = audits.map((a) => a.label).join(", ");
       const access = res.becameAutonomous ? " O imóvel passa a ter entrada autônoma: o código é liberado ao hóspede pela janela de 24 h." : "";
       try {
         await admin.from("property_chat_messages").insert({
           conversation_id: input.conversationId,
           role: "assistant",
-          content: `🗂️ Cadastro do imóvel atualizado pela mensagem da equipe: ${labels}.${access}`,
+          content: `🗂️ Dossiê do imóvel atualizado pela mensagem da equipe: ${labels}.${access}`,
           sender_type: "human",
           sender_user_id: input.userId,
           is_internal_note: true,
@@ -166,35 +234,25 @@ export interface LivingRepairResult {
 }
 
 /**
- * Reparo retroativo (idempotente) do Documento Vivo de um imóvel: entrada aprovada que afirma valor cadastral sai
- * (revogada, com evento no histórico); valor que o Dossiê ainda não tem é promovido antes. Segunda execução: nada.
+ * Reparo retroativo SEMÂNTICO (idempotente): entradas que o extrator apontou como duplicata cadastral saem do
+ * Documento Vivo (revogadas, com evento no histórico); o valor afirmado é promovido só se o campo estiver vazio.
+ * Entrada já revogada não muda (a decisão só parte de `approved`).
  */
-export async function repairLivingDocument(
+export async function retireLivingDuplicates(
   admin: Admin,
-  input: { propertyId: string; userId: string; now?: Date },
+  input: { propertyId: string; userId: string; duplicates: ReadonlyArray<{ entryId: string; update: SlotUpdate | null }>; now?: Date },
 ): Promise<LivingRepairResult> {
   const out: LivingRepairResult = { revoked: 0, promoted: 0, error: null };
+  if (input.duplicates.length === 0) return out;
   try {
-    const { data, error } = await admin
-      .from("guest_ai_learning_entries")
-      .select("id, statement, status")
-      .eq("property_id", input.propertyId)
-      .eq("status", "approved")
-      .order("decided_at", { ascending: true })
-      .limit(500);
-    if (error) return { ...out, error: "lookup_failed" };
-    const dup = ((data ?? []) as Array<{ id: string; statement: string }>).filter((e) => typeof e.statement === "string" && statesDossierValue(e.statement));
-    if (dup.length === 0) return out;
-    // mais antiga primeiro: a mais recente que trouxer o mesmo campo prevalece entre as promovidas
-    const values = new Map<DossierField, string>();
-    for (const e of dup) for (const [f, v] of Object.entries(dossierValueFromStatement(e.statement))) values.set(f as DossierField, v as string);
-    if (values.size) {
+    const promote = input.duplicates.flatMap((d) => (d.update ? [d.update] : []));
+    if (promote.length) {
       const r = await applyDossierUpdates(admin, {
         propertyId: input.propertyId,
         conversationId: null,
         messageId: null,
         userId: input.userId,
-        updates: [...values].map(([field, value]) => ({ field, value })),
+        updates: promote,
         origin: "living_document_repair",
         notify: false,
         onlyEmpty: true,
@@ -203,7 +261,7 @@ export async function repairLivingDocument(
     }
     const { decideAs } = await import("./silent.server");
     const now = input.now ?? new Date();
-    for (const e of dup) if (await decideAs(admin, e.id, "approved", "revoked", input.userId, DOSSIER_REPAIR_NOTE, now)) out.revoked += 1;
+    for (const d of input.duplicates) if (await decideAs(admin, d.entryId, "approved", "revoked", input.userId, DOSSIER_REPAIR_NOTE, now)) out.revoked += 1;
     return out;
   } catch {
     return { ...out, error: "internal_error" };

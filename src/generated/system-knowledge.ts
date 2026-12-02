@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-02T22:39:22.335Z";
+export const GENERATED_AT = "2026-12-02T23:41:41.398Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -247,6 +247,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/reservation-records.functions.ts",
     "audience": [],
     "content_hash": "01d444953dcf5e7fce254d2e3265a71b"
+  },
+  {
+    "doc_key": "rule:ACCESS_EXISTENCE_COLUMNS",
+    "kind": "rule",
+    "title": "Regra — ACCESS_EXISTENCE_COLUMNS",
+    "content": "Modalidade de acesso (`fetchAccessMethod`): só EXISTÊNCIA destas colunas decide se o imóvel tem entrada autônoma.\nO extrator de cadastro da equipe usa a mesma lista para avisar quando um código novo muda a modalidade.",
+    "source_path": "src/lib/guest-ai/data/projections.ts",
+    "audience": [],
+    "content_hash": "9b68b42a9059697cfcac453f6ca76b73"
   },
   {
     "doc_key": "rule:ACCESS_RESOLVED",
@@ -1732,6 +1741,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/service-situations.functions.ts",
     "audience": [],
     "content_hash": "489ba8cf43b801dc3d78af3ffa5a7514"
+  },
+  {
+    "doc_key": "rule:CREDENTIAL_ENTRY_PREFIX",
+    "kind": "rule",
+    "title": "Regra — CREDENTIAL_ENTRY_PREFIX",
+    "content": "CREDENCIAIS PERSONALIZADAS DO DOSSIÊ (02/12/2026, GOVERNANCE.md Pilar 8): linha de `property_playbook_entries` com\nchave `custom:cred:<chave>` guarda um segredo sem coluna própria (código do alarme, senha do portão dos fundos).\nNunca entra no conhecimento do modelo (só a existência); o valor só sai por `fetchSensitiveCredentials` (D9).",
+    "source_path": "src/lib/guest-ai/data/projections.ts",
+    "audience": [],
+    "content_hash": "b4a33015413d5b706043cbc954715791"
   },
   {
     "doc_key": "rule:CREDENTIAL_TOKENS",
@@ -3372,6 +3390,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0b9d01c18d84048bc69b0ffbfa7e2081"
   },
   {
+    "doc_key": "rule:learnFromTeamMessage",
+    "kind": "rule",
+    "title": "Regra — learnFromTeamMessage",
+    "content": "Após uma mensagem da equipe ao hóspede (não nota interna), em QUALQUER canal: painel (guia e Airbnb), anfitrião\nescrevendo direto no app do Airbnb (via Channex) e, quando o envio voltar, WhatsApp. Nunca lança.",
+    "source_path": "src/lib/guest-ai-learning/silent.server.ts",
+    "audience": [],
+    "content_hash": "867f0eae304f65459a7c3e03d184713f"
+  },
+  {
     "doc_key": "rule:learningOrigins",
     "kind": "rule",
     "title": "Regra — learningOrigins",
@@ -4230,10 +4257,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:parseTeamLearningOutput",
     "kind": "rule",
     "title": "Regra — parseTeamLearningOutput",
-    "content": "Cadastro: só campo conhecido, valor válido e permanente (o último valor de cada campo vale). Fatos: só\npermanentes, categoria válida, escopo desconhecido ⇒ só o imóvel; fato que repete um valor do cadastro é\ndescartado (o Documento Vivo nunca duplica o Dossiê).",
+    "content": "Validação de integridade, nunca de formato: campo precisa existir no catálogo, valor não vazio e convertível ao\ntipo do campo; o último valor de cada campo vale. Linha nova: rótulo e valor não vazios; segredo é sempre G.\nFato que repete um valor que foi ao cadastro é descartado (o Documento Vivo nunca duplica o Dossiê).",
     "source_path": "src/lib/guest-ai-learning/team-learning.ts",
     "audience": [],
-    "content_hash": "d721c03e7fcb99c49a91de7461e50849"
+    "content_hash": "4714fe38b4567223c8e9d595a6c40e7c"
   },
   {
     "doc_key": "rule:parseVisualDiagnosis",
@@ -5082,15 +5109,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "208a7665064fb267f52c446fb2dea7fa"
   },
   {
-    "doc_key": "rule:repairLivingDocument",
-    "kind": "rule",
-    "title": "Regra — repairLivingDocument",
-    "content": "Reparo retroativo (idempotente) do Documento Vivo de um imóvel: entrada aprovada que afirma valor cadastral sai\n(revogada, com evento no histórico); valor que o Dossiê ainda não tem é promovido antes. Segunda execução: nada.",
-    "source_path": "src/lib/guest-ai-learning/dossier.server.ts",
-    "audience": [],
-    "content_hash": "1e471d3b1772574ea81f4ea9332f4fd3"
-  },
-  {
     "doc_key": "rule:replaceList",
     "kind": "rule",
     "title": "Regra — replaceList",
@@ -5323,6 +5341,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/listing-writeback.server.ts",
     "audience": [],
     "content_hash": "8b2e622ad35c0bb26d74f7015abb08ff"
+  },
+  {
+    "doc_key": "rule:retireLivingDuplicates",
+    "kind": "rule",
+    "title": "Regra — retireLivingDuplicates",
+    "content": "Reparo retroativo SEMÂNTICO (idempotente): entradas que o extrator apontou como duplicata cadastral saem do\nDocumento Vivo (revogadas, com evento no histórico); o valor afirmado é promovido só se o campo estiver vazio.\nEntrada já revogada não muda (a decisão só parte de `approved`).",
+    "source_path": "src/lib/guest-ai-learning/dossier.server.ts",
+    "audience": [],
+    "content_hash": "9a880a9c01b2e0da414251e20e13f6c8"
   },
   {
     "doc_key": "rule:RETRY_CODE_HINTS",
@@ -7665,22 +7692,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5f028a25d75c7642acce0bb421235778"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-learning/dossier-fields.ts:0",
+    "doc_key": "rule:src/lib/guest-ai-learning/dossier-catalog.ts:0",
     "kind": "rule",
-    "title": "Regra em dossier-fields.ts",
-    "content": "DOSSIÊ × DOCUMENTO VIVO (02/12/2026, decisão do titular; GOVERNANCE.md Pilar 1.4 e Pilar 8) — PURO.\n\nO Dossiê (`properties`) é o cadastro oficial e soberano. Todo dado que tem campo próprio vai para ele, e o\nDocumento Vivo (`guest_ai_learning_entries`) nunca o guarda nem o duplica: ali só ficam observações práticas sem\ncampo cadastral (onde fica o cofre, como o trinco funciona, qual filtro a cafeteira usa).\n\nEste módulo define:\n - `DOSSIER_FIELDS`: os campos que o extrator da equipe pode gravar no Dossiê, com etiqueta de audiência\n (`G` hóspede ativo, entregue só pela D9; `P` público) e se o valor é segredo (nunca vai a log);\n - `normalizeDossierValue`: valida e normaliza o valor que o modelo devolveu (código, rede, horário HH:MM);\n - `auditValue`: o valor como aparece na auditoria (segredo ⇒ `[protegido]`).\nA detecção de duplicata (frase que afirma valor cadastral) é pura e vive no módulo da IA,\n`guest-ai/learning/dossier-overlap.ts`, sem nome de coluna secreta.\n\nFora do escopo de propósito: `pin_code` (vale por reserva, tem validade), endereço (coordenadas e mapa andam\njuntos) e regras da casa (texto livre inteiro: substituir apagaria as demais regras).",
-    "source_path": "src/lib/guest-ai-learning/dossier-fields.ts",
+    "title": "Regra em dossier-catalog.ts",
+    "content": "CATÁLOGO DINÂMICO DO DOSSIÊ (02/12/2026, diretiva do titular; GOVERNANCE.md Pilar 8) — PURO.\n\nO extrator das mensagens da equipe não conhece campos fixos: o que ele pode gravar é derivado, a cada mensagem, do\nMESMO catálogo que a equipe edita na tela do Dossiê (`playbook-catalog.ts` + `COLUMN_FIELDS`/`ENTRY_FIELDS`/\n`PLAYBOOK_PARTS` de `playbook-build.ts`/`playbook-parts.ts`) e das linhas personalizadas do imóvel\n(`property_playbook_entries`, `custom:*`). Campo novo no Playbook ⇒ entra sozinho no catálogo do extrator.\n\nRegra de fronteira: a IA grava exatamente o que um humano pode editar no Dossiê. Fica fora o que vem do anúncio\n(o anúncio é soberano e só leitura), as listas inteiras (checklist, contatos: trocar a lista apagaria itens) e o\nmodo de acesso (escolha de sistema, não dado informado na conversa).\n\nDado cadastral legítimo sem campo (código do alarme, senha do portão dos fundos, ramal da portaria) vira LINHA\nESTRUTURADA nova (`novos_campos`): chave semântica `custom:<chave>` (segredo: `custom:cred:<chave>`, entregue só\npela D9), rótulo, valor, audiência e seção. A mesma chave numa mensagem futura atualiza a mesma linha.\n\nValidação só de integridade: valor não vazio e de tamanho plausível; tipos do banco (hora HH:MM, inteiro, sim/não,\ncentavos, minutos) convertidos como a própria tela converte. Nada presume como uma senha ou código é escrito.",
+    "source_path": "src/lib/guest-ai-learning/dossier-catalog.ts",
     "audience": [],
-    "content_hash": "2184d0f4233f5ffa828f68c6f4f1ab38"
+    "content_hash": "d0b72b7807a0b7d0c858df47cbd0bf00"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-learning/dossier.server.ts:0",
     "kind": "rule",
     "title": "Regra em dossier.server.ts",
-    "content": "DOSSIÊ SOBERANO (02/12/2026, decisão do titular; GOVERNANCE.md Pilar 1.4 e Pilar 8) — servidor.\n\n- `applyDossierUpdates`: grava em `properties`, pelo cliente de serviço (nunca barrado por RLS nem por falta de\n sessão em segundo plano), o valor que a equipe informou: campo vazio ⇒ preenche; campo com outro valor ⇒\n substitui (o mais recente da equipe vale). Cada troca deixa rastro em `audit_logs` e `ai_system_events`\n (`cadastral_dossier_promoted`: imóvel, campo, etiqueta, valor antigo e novo, autor, conversa, mensagem) e uma\n nota interna na conversa avisando a equipe. Segredo (senha, código) NUNCA aparece em log, evento nem nota:\n fica `[protegido]` (Pilar 1.6); o valor existe só no cadastro.\n- `repairLivingDocument`: reparo retroativo idempotente do imóvel. Entrada aprovada do Documento Vivo que afirma\n um valor cadastral é revogada; se o campo do Dossiê estiver vazio e a frase trouxer o valor (horário oficial,\n nome da rede), ele é promovido antes. Roda a cada mensagem da equipe do imóvel; sem duplicata, só lê.\n\nNunca lança: falha vira código no resultado.",
+    "content": "DOSSIÊ DINÂMICO (02/12/2026, decisão do titular; GOVERNANCE.md Pilar 8) — servidor.\n\n- `loadDossierCatalog`: catálogo gravável do imóvel (campos editáveis do Playbook + linhas personalizadas).\n- `applyDossierUpdates`: grava, pelo cliente de serviço (nunca barrado por RLS nem por falta de sessão em segundo\n plano), o que a equipe informou: coluna de `properties` ou linha de `property_playbook_entries`, preenchendo,\n substituindo ou (texto longo) acrescentando; dado sem campo vira linha nova com chave semântica\n (`custom:<chave>`, segredo `custom:cred:<chave>`). Cada mudança deixa `cadastral_dossier_promoted` em\n `audit_logs` e `ai_system_events` (imóvel, campo, rótulo, etiqueta, operação, antigo e novo, autor, conversa,\n mensagem, canal) e uma nota interna na conversa. Segredo nunca aparece em log, evento nem nota: `[protegido]`.\n- `retireLivingDuplicates`: reparo retroativo SEMÂNTICO (o extrator aponta as entradas do Documento Vivo que só\n repetem dado cadastral): promove o valor se o campo estiver vazio e revoga a entrada. Idempotente.\n\nNunca lança: falha vira código no resultado.",
     "source_path": "src/lib/guest-ai-learning/dossier.server.ts",
     "audience": [],
-    "content_hash": "fb854f91bb22ccc3f9e46172021f5466"
+    "content_hash": "872c30dc1685db84ec060e4f2e3c6648"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-learning/extractor.server.ts:0",
@@ -7713,10 +7740,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-learning/team-learning.ts:0",
     "kind": "rule",
     "title": "Regra em team-learning.ts",
-    "content": "AUTO-APRENDIZADO SILENCIOSO a partir de mensagens da EQUIPE (10/11/2026, governança por exceção) — PURO.\n\nQuando um atendente informa ao hóspede um fato do imóvel (onde fica algo, regra da casa, como usar um\naparelho), a IA extrai o fato e ele entra no Documento Vivo na hora (aprovado em nome do atendente, se ele\ntiver permissão); a equipe desfaz ou ajusta o escopo se discordar.\n\nO modelo também classifica:\n - TEMPORALIDADE: `permanente` (instalação, infraestrutura, regra geral) vira regra; `estadia` (lâmpada\n queimada hoje, malas extras deste hóspede) NÃO vira regra do imóvel — fica só no histórico da conversa;\n - ESCOPO: `imovel`, `cidade` (coleta de lixo, voltagem regional) ou `conta` (diretriz da empresa).\nSó o fato que está NA MENSAGEM DA EQUIPE conta (a conversa anterior é contexto).\n\nEXTRAÇÃO UNIVERSAL E DOSSIÊ SOBERANO (02/12/2026, decisão do titular; GOVERNANCE.md Pilar 1.4 e Pilar 8): a\nmensagem da equipe vai ao modelo INTEIRA, com senhas e códigos. O modelo separa dois destinos:\n - `cadastro`: valor de um campo próprio do Dossiê (`DOSSIER_FIELDS`: Wi-Fi, fechadura, portão, horários\n oficiais, vaga) ⇒ gravado em `properties` por `applyDossierUpdates`, nunca no Documento Vivo;\n - `fatos`: observação prática SEM campo cadastral ⇒ Documento Vivo (todo candidato ainda passa por\n `evaluateCandidate`, que recusa segredo e valor cadastral).\nO contexto (falas anteriores, inclusive do hóspede) continua varrido pelo `SECRET_SCRUBBER`: só o que a equipe\nacabou de escrever é fonte.",
+    "content": "AUTO-APRENDIZADO SILENCIOSO a partir de mensagens da EQUIPE (10/11/2026, governança por exceção) — PURO.\n\nQuando a equipe informa ao hóspede algo do imóvel, a IA extrai e grava na hora; a equipe desfaz ou ajusta se\ndiscordar. Só o que está NA MENSAGEM DA EQUIPE conta (a conversa anterior é contexto).\n\nDOSSIÊ DINÂMICO (02/12/2026, decisão do titular; GOVERNANCE.md Pilares 1.4 e 8): a mensagem da equipe vai ao\nmodelo INTEIRA, com senhas e códigos, junto com o CATÁLOGO do Dossiê do imóvel (`dossier-catalog.ts`, derivado do\nPlaybook e das linhas personalizadas; nenhum campo fixo no código) e as entradas atuais do Documento Vivo. O\nmodelo correlaciona semanticamente e devolve quatro destinos:\n - `cadastro`: valor de um campo do catálogo (substituir ou, em texto longo, acrescentar);\n - `novos_campos`: dado cadastral legítimo sem campo no catálogo ⇒ linha estruturada nova no Dossiê;\n - `vivo_duplicado`: entrada do Documento Vivo que só repete um dado cadastral ⇒ sai (reparo retroativo);\n - `fatos`: observação prática sem campo cadastral ⇒ Documento Vivo (todo candidato passa por\n `evaluateCandidate`).\nTemporalidade em tudo: `estadia` (vale só para esta hospedagem) nunca muda o cadastro nem vira regra. O\ncontexto anterior (falas do hóspede, da IA e da equipe) continua varrido pelo `SECRET_SCRUBBER`.",
     "source_path": "src/lib/guest-ai-learning/team-learning.ts",
     "audience": [],
-    "content_hash": "40865713346b59c5fe8d8f4ee8e952a3"
+    "content_hash": "005de25ae89edf64ad41de5e5034f138"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-maintenance-task.server.ts:0",
@@ -8034,7 +8061,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e3743ba1a60f8b20bc41f53cf00e6585"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/projections.ts:3962",
+    "doc_key": "rule:src/lib/guest-ai/data/projections.ts:4826",
     "kind": "rule",
     "title": "Regra em projections.ts",
     "content": "IA · VISÃO — mensagens do hóspede com IMAGEM. Única projeção do módulo com o caminho do anexo no\nstorage: usada só por `data/guest-images.server.ts`, que baixa a foto pelo acesso de leitura restrito ao\nbucket `chat-attachments` (`client.server.ts`). O caminho nunca vai ao prompt, a log nem ao resultado.",
@@ -8176,15 +8203,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/history.ts",
     "audience": [],
     "content_hash": "9a87b81b2548336723df0def8b3a938b"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai/learning/dossier-overlap.ts:0",
-    "kind": "rule",
-    "title": "Regra em dossier-overlap.ts",
-    "content": "DOSSIÊ × DOCUMENTO VIVO (02/12/2026, decisão do titular; GOVERNANCE.md Pilar 8) — PURO, sem nome de coluna\nsecreta (a especificação dos campos graváveis fica fora do módulo, em `guest-ai-learning/dossier-fields.ts`).\n\n - `statesDossierValue`: a frase AFIRMA um valor do cadastro (horário de check-in/out, nome ou senha do Wi-Fi,\n código numérico de acesso)? Dica prática que só cita portão, cofre ou check-in NÃO é duplicata. Usada por\n `evaluateCandidate` (recusa `dossier_value`) e `normalizeLivingRows` (supressão na projeção);\n - `dossierValueFromStatement`: para o reparo retroativo, o valor cadastral NÃO secreto que uma frase antiga\n afirma (horários oficiais e nome da rede);\n - `normalizeTime`: \"15h\", \"15:00\", \"15h30\" ⇒ \"HH:MM\".",
-    "source_path": "src/lib/guest-ai/learning/dossier-overlap.ts",
-    "audience": [],
-    "content_hash": "70f39a77ec6d66f47430837a1257458c"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/learning/learning.ts:0",
@@ -8808,7 +8826,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8f4ad04aa1b4556c1e605931fe140646"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:10724",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:10891",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -8817,7 +8835,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:11132",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:11299",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (14/11/2026): `autonomous` = há credencial de acesso cadastrada; `in_person` = nenhuma\n(entrega presencial de chaves é o padrão); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -8835,7 +8853,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "42e2c0b8e3aeab1684a6b4d548d7fb1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:9364",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:9531",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Prazo de cancelamento SEM CUSTO desta reserva, calculado pelo sistema (playbook de cancelamento,\n10/11/2026). `unknown` = modalidade não comprovada (nunca presumir).",
@@ -9697,15 +9715,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/OperationWorkspace.tsx",
     "audience": [],
     "content_hash": "545c4cb92effd8e79a487b3b34f797a6"
-  },
-  {
-    "doc_key": "rule:statesDossierValue",
-    "kind": "rule",
-    "title": "Regra — statesDossierValue",
-    "content": "A frase afirma um VALOR que pertence ao Dossiê? (só então ela é duplicata e sai da projeção do Documento Vivo).\nCitar portão, cofre, check-in ou vaga sem afirmar o valor cadastral é dica prática e continua valendo.",
-    "source_path": "src/lib/guest-ai/learning/dossier-overlap.ts",
-    "audience": [],
-    "content_hash": "290f357e7e1a150d0381d8b9f99cdc85"
   },
   {
     "doc_key": "rule:StatHead",

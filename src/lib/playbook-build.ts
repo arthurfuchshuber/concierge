@@ -83,6 +83,10 @@ export type PlaybookSectionData = { id: string; num: number; rows: PlaybookRow[]
 
 export const EMPTY_TEXT = "não cadastrado";
 
+/** Linha personalizada que guarda credencial (mesmo prefixo de `CREDENTIAL_ENTRY_PREFIX` da IA; teste confere). */
+export const CREDENTIAL_ENTRY_KEY_PREFIX = "custom:cred:";
+const CUSTOM_SECRET_OBS = "Credencial cadastrada pela equipe. A IA nunca lê o valor: só sabe que existe e o entrega ao hóspede pela janela de 24 h antes do check-in até a saída, com os mesmos vetos das demais senhas.";
+
 /** Colunas do imóvel que o Playbook edita (manual) — chave do campo → coluna. */
 export const COLUMN_FIELDS: Record<string, { column: string; kind: EditKind }> = {
   link_do_mapa: { column: "maps_url", kind: "text" },
@@ -547,16 +551,19 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
     .filter((e) => e.field_key.startsWith("custom:"))
     .forEach((e) => {
       const raw = s(e.value);
+      // credencial personalizada (`custom:cred:*`, 02/12/2026): mascarada na tela, sempre Reserva Ativa, entregue
+      // ao hóspede só pela D9 (o modelo vê apenas que ela existe)
+      const secret = e.field_key.startsWith(CREDENTIAL_ENTRY_KEY_PREFIX);
       put(e.section_num && e.section_num >= 1 && e.section_num <= 6 ? e.section_num : 5, {
         id: e.field_key,
         label: s(e.custom_label) || "Novo campo",
-        value: raw || EMPTY_TEXT,
+        value: !raw ? EMPTY_TEXT : secret ? MASK : raw,
         raw,
         empty: !raw,
-        secret: false,
+        secret,
         copy: !!raw,
-        obs: CUSTOM_OBS,
-        au: e.custom_audience ?? "I",
+        obs: secret ? CUSTOM_SECRET_OBS : CUSTOM_OBS,
+        au: secret ? "G" : (e.custom_audience ?? "I"),
         note: s(e.note),
         edit: "textarea",
         deletable: true,
