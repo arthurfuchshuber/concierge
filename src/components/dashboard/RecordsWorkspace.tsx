@@ -3352,14 +3352,8 @@ function PayerButtonGroup({
                 : "bg-foreground/[0.04] text-foreground hover:bg-foreground/[0.08]"
             }`}
           >
-            {o.key === "owner" && who ? (
-              <span className="min-w-0 truncate">{who}</span>
-            ) : (
-              <>
-                <span className="shrink-0">{o.label}</span>
-                {who && <span className="min-w-0 truncate opacity-75">· {who}</span>}
-              </>
-            )}
+            <span className="shrink-0">{o.label}</span>
+            {who && <span className="min-w-0 truncate opacity-75">· {who}</span>}
           </button>
         );
       })}
