@@ -32,7 +32,6 @@ describe("política de raciocínio", () => {
     }
   });
 
-
   /**
    * 20/09/2026 — "não pode demorar tanto para responder". Pergunta de como o
    * sistema funciona não manda fazer nada e não pede julgamento: responde no
