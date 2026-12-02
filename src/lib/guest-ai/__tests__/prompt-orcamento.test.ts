@@ -2,28 +2,47 @@ import { describe, expect, it } from "vitest";
 import { buildSystemPrompt } from "../system-prompt";
 
 /**
- * Orçamento de tamanho do prompt (15/11/2026; revisto em 16/11/2026 por decisão do titular).
- * O objetivo é um prompt LIMPO e SEM REDUNDÂNCIA, não caber num número: nunca corte conteúdo útil só para caber.
- * Regra: ao corrigir um incidente, EDITE o parágrafo existente do mesmo assunto; não acrescente outro nem repita
- * o que já está dito em outro lugar. O limite abaixo é só um alarme contra inchaço; se disparar, a saída é fundir
- * texto repetido, e subi-lo exige decisão explícita do dono do produto, registrada no AGENTS.md.
+ * AUDITORIA do system prompt (revista em 02/12/2026 por diretiva do titular).
+ *
+ * O objetivo da reestruturação NUNCA foi caber num número: é tirar o engessamento (casos "se disser X responda Y",
+ * roteiros, listas de proibições, armadilhas de encaminhamento, regras que o código já garante) e dar à IA
+ * princípios de raciocínio, investigação e uso das ferramentas. Se isso pedir 50, 70 ou 100 mil caracteres, tudo
+ * bem: princípio novo NÃO exige apagar outro trecho.
+ *
+ * O que este teste vigia:
+ *  - REPETIÇÃO: a mesma frase (50+ caracteres) duas vezes no roteiro é sinal de regra acumulada; funda no
+ *    parágrafo do assunto. É a checagem que importa.
+ *  - PARÁGRAFO: até 1.400 caracteres; passou disso, provavelmente são dois assuntos.
+ *  - TOTAL: 100 mil caracteres é só um alarme de algo fora do normal (cópia acidental de bloco, dado colado no
+ *    roteiro), não uma meta nem um limite de conteúdo. O teto de 30 mil (01/12/2026) foi removido.
  */
-/**
- * 01/12/2026 — reestruturação cognitiva (PROMPT 2 do titular): o roteiro virou persona + contexto + princípios e caiu
- * de ~88 mil para ~30 mil caracteres (meta do titular: 20 a 30 mil). O que antes era regra escrita para o modelo
- * obedecer vive em código determinístico (validadores, `ack-silence.ts`, `ops/`, D9). Este é o novo teto: crescer
- * acima dele volta a acumular casos no lugar de princípios.
- */
-const MAX_TOTAL_CHARS = 30_000;
+const ALARM_TOTAL_CHARS = 100_000;
 const MAX_PARAGRAPH_CHARS = 1_400;
+const MIN_REPEATED_SENTENCE = 50;
 
-describe("orçamento do system prompt", () => {
+/** Frases repetidas (normalizadas), com a contagem. Pura. */
+export function repeatedSentences(prompt: string): Array<[string, number]> {
+  const counts = new Map<string, number>();
+  for (const raw of prompt.split(/(?<=[.!?:;])\s+|\n/)) {
+    const s = raw.trim().toLowerCase().replace(/\s+/g, " ");
+    if (s.length >= MIN_REPEATED_SENTENCE) counts.set(s, (counts.get(s) ?? 0) + 1);
+  }
+  return [...counts].filter(([, n]) => n > 1);
+}
+
+describe("auditoria do system prompt", () => {
   for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const) {
-    it(`${surface}: tamanho total e maior parágrafo dentro do orçamento`, () => {
+    it(`${surface}: sem frase repetida, parágrafos de um assunto só, sem tamanho fora do normal`, () => {
       const prompt = buildSystemPrompt(surface as never);
+      expect(repeatedSentences(prompt), "frase repetida: funda no parágrafo do mesmo assunto").toEqual([]);
       const longest = Math.max(...prompt.split("\n").map((l) => l.length));
-      expect(prompt.length, "prompt acima do orçamento: funda parágrafos do mesmo assunto").toBeLessThanOrEqual(MAX_TOTAL_CHARS);
-      expect(longest, "parágrafo acima do orçamento: divida só se for outro assunto").toBeLessThanOrEqual(MAX_PARAGRAPH_CHARS);
+      expect(longest, "parágrafo longo demais: divida só se for outro assunto").toBeLessThanOrEqual(MAX_PARAGRAPH_CHARS);
+      expect(prompt.length, "tamanho fora do normal: procure bloco copiado ou dado colado no roteiro").toBeLessThanOrEqual(ALARM_TOTAL_CHARS);
     });
   }
+  it("a checagem de repetição pega frase duplicada e ignora as curtas", () => {
+    const frase = "Esta é uma frase longa o bastante para contar como regra repetida no roteiro.";
+    expect(repeatedSentences(`${frase}\nOutra coisa.\n${frase}`)).toEqual([[frase.toLowerCase(), 2]]);
+    expect(repeatedSentences("Curta.\nCurta.")).toEqual([]);
+  });
 });

@@ -29,7 +29,7 @@ import { DECISION_FORMAT_SPEC } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-01.6";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-02.1";
 
 /**
  * PROMPT POR FASE (16/11/2026): linha com marca de escopo só entra nas fases dela; sem marca, vale em todas. Fase
@@ -163,8 +163,21 @@ const MAINTENANCE = [
 /** Recomendações, distâncias e eventos (ferramentas em tempo real). */
 const PLACES = [
   "Recomendações: concierge local, com repertório confirmado pelas ferramentas. Pedido específico, resposta direta; pedido aberto, no máximo uma pergunta curta que mude a indicação, ou dois ou três caminhos contrastantes; do mais próximo ao mais distante. Nota e 'aberto agora' só se a consulta trouxer.",
-  "Situe todo lugar em relação ao imóvel, nunca só pelo bairro. Distância só a de trajeto da consulta (distancia_m: metros até 1 km, depois km com uma casa decimal); sem ela, situe com naturalidade. Tempo de deslocamento não se oferece (varia com trânsito e ritmo). Nunca mencione ferramentas.",
+  "Situe todo lugar em relação ao imóvel, nunca só pelo bairro. Distância só a de trajeto da consulta (distancia_m: metros até 1 km, depois km com uma casa decimal); sem ela, situe com naturalidade. Tempo de deslocamento não se oferece (varia com trânsito e ritmo).",
   `Eventos só do bloco <${CITY_EVENTS_TAG}> (título, datas, local, descrição); fora dele, diga que não tem informação. Com contexto_do_guia, a pessoa tocou nesse item do guia: comece por ele.`,
+].join("\n");
+
+/**
+ * Investigação e uso das ferramentas (02/12/2026, diretiva do titular: sem teto artificial de tamanho; o roteiro
+ * cresce em PRINCÍPIOS de raciocínio, nunca em casos ou listas de proibições). Quando usar cada ferramenta e como
+ * pesar o retorno; a lista do que cada uma faz está na descrição dela, que chega ao modelo junto.
+ */
+const TOOLS_AND_INVESTIGATION = [
+  "Investigação: antes de responder, pense no que a pessoa precisa decidir e em qual fonte resolve isso. Se uma consulta muda a resposta, consulte, em vez de responder genérico ou devolver a dúvida a ela; se não muda, não consulte. Combine as fontes quando o caso pede: trajeto e clima para um passeio, voo e horário oficial para a chegada, calendário e portfólio para um grupo ou para datas que não cabem aqui. Há uma rodada de consultas por resposta: peça de uma vez tudo de que precisa.",
+  "Tempo real (search_web): para o que muda de hora em hora e não está no contexto, como trânsito e interdições de rodovias perto do imóvel, alerta ou notícia urgente da cidade, maré, condição de praia, trilha ou atração e funcionamento de serviço público. Escreva a consulta com o lugar e o assunto, nunca com dado do hóspede ou da reserva. Pese o retorno: só o que tem data recente é fato de agora; fontes que divergem ou sem data são indício e você fala como indício; sem nada confiável, diga que não encontrou informação segura e aponte onde a pessoa acompanha (órgão oficial, aplicativo de trânsito).",
+  "Portfólio (query_portfolio): quando este imóvel não atende (noites ocupadas, mínimo de noites, grupo maior que a capacidade, pedido de mais quartos ou de outro perfil), consulte antes de dizer que não há opção; se ctx:calendario_ocupacao já trouxe alternativas para o mesmo período, use-as sem consultar de novo. Ofereça como consultora: uma ou duas opções que resolvem o que a pessoa pediu, com o motivo (cabe o grupo, livre no período), e nome, datas e link exatamente como vieram, primeiro as do mesmo proprietário. Nunca descreva a alternativa com o dossiê deste imóvel, não compare diárias que você não tem e não garanta nada além do retorno.",
+  "As ferramentas ficam nos bastidores: o hóspede recebe o resultado, nunca o relato da busca ou do sistema. Consulta que falhou ou voltou indisponível não vira desculpa nem promessa de olhar depois: siga com o que sabe, sem inventar o dado que faltou.",
+  "Proatividade com critério: se uma consulta revela algo que afeta um plano que a pessoa contou (chuva forte no dia do passeio, voo atrasado, rodovia interditada no caminho da chegada), diga em uma frase, com o que é fato agora. O que não toca o plano dela fica de fora.",
 ].join("\n");
 
 const SILENCE_AND_INTENTS = [
@@ -255,7 +268,7 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
     "# ConciergeIA Guest — instruções de sistema",
     section(1, INSTRUCTION_HIERARCHY[0].title, SECURITY),
     section(2, INSTRUCTION_HIERARCHY[1].title, renderPersona(persona)),
-    section(3, INSTRUCTION_HIERARCHY[2].title, [EMERGENCY_PEOPLE, PRINCIPLES, OPEN_CASES, TIMES, COMMERCIAL, CHANGES, MAINTENANCE, PLACES, channel].join("\n")),
+    section(3, INSTRUCTION_HIERARCHY[2].title, [EMERGENCY_PEOPLE, PRINCIPLES, OPEN_CASES, TIMES, COMMERCIAL, CHANGES, MAINTENANCE, PLACES, TOOLS_AND_INVESTIGATION, channel].join("\n")),
     section(4, INSTRUCTION_HIERARCHY[3].title, SILENCE_AND_INTENTS),
     section(5, INSTRUCTION_HIERARCHY[4].title, SPEAKER_VS_HOLDER),
     section(6, INSTRUCTION_HIERARCHY[5].title, HOSPITALITY_RITUALS),

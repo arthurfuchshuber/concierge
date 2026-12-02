@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-01T23:25:33.781Z";
+export const GENERATED_AT = "2026-12-02T12:07:47.861Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -9985,6 +9985,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/admin-ia-telemetry.ts",
     "audience": [],
     "content_hash": "877d5ad92232c6f8e672042116dc5cdb"
+  },
+  {
+    "doc_key": "rule:TOOLS_AND_INVESTIGATION",
+    "kind": "rule",
+    "title": "Regra — TOOLS_AND_INVESTIGATION",
+    "content": "Investigação e uso das ferramentas (02/12/2026, diretiva do titular: sem teto artificial de tamanho; o roteiro\ncresce em PRINCÍPIOS de raciocínio, nunca em casos ou listas de proibições). Quando usar cada ferramenta e como\npesar o retorno; a lista do que cada uma faz está na descrição dela, que chega ao modelo junto.",
+    "source_path": "src/lib/guest-ai/system-prompt.ts",
+    "audience": [],
+    "content_hash": "e6e7d0e3b0a7ca22dfa1f7d4718cd35e"
   },
   {
     "doc_key": "rule:toolSpecsFor",
