@@ -217,10 +217,12 @@ export function hedgeDelayMs(remainingMs: number): number {
 export const TURN_FINAL_CALL_RESERVE_MS = 6_000;
 
 /**
- * MULTI-HOP (02/12/2026): até 2 rodadas de ferramentas por turno (ex.: portfólio ou busca web, depois a distância até
- * o lugar encontrado). Atingido o teto, a chamada seguinte é obrigatoriamente a resposta final, sem ferramentas.
+ * MULTI-HOP ELÁSTICO (02/12/2026; 3 rodadas na diretiva de robustez do mesmo dia): até 3 rodadas de ferramentas por
+ * turno (ex.: portfólio → distância até o imóvel encontrado → clima ou busca web do dia). Cada rodada extra só é
+ * oferecida com tempo e custo para ela E para a resposta final; atingido o teto, a chamada seguinte é
+ * obrigatoriamente a resposta final, sem ferramentas.
  */
-export const MAX_TOOL_ROUNDS = 2;
+export const MAX_TOOL_ROUNDS = 3;
 /** Tempo mínimo, além da reserva da resposta final, para oferecer mais uma rodada de consultas. */
 export const TURN_EXTRA_ROUND_MIN_MS = 4_000;
 

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-02T13:03:09.264Z";
+export const GENERATED_AT = "2026-12-02T14:05:41.080Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4371,15 +4371,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "93bc6e0c46ad348d962a135fa6546ca6"
   },
   {
-    "doc_key": "rule:PERSONA_VERSION",
-    "kind": "rule",
-    "title": "Regra — PERSONA_VERSION",
-    "content": "02/12/2026 (diretiva do titular): identidade real e transparente. A ConciergeIA é a concierge DIGITAL do imóvel,\numa inteligência artificial que trabalha com a equipe humana nos bastidores: não finge ser pessoa, não se\nenvergonha de ser tecnologia e não usa isso como desculpa; resolve sozinha o que é cognitivo e aciona a equipe\npara o que é físico.",
-    "source_path": "src/lib/guest-ai/persona.ts",
-    "audience": [],
-    "content_hash": "f8065fe706eb4fbf716b78eb48962136"
-  },
-  {
     "doc_key": "rule:PhoneActionButton",
     "kind": "rule",
     "title": "Regra — PhoneActionButton",
@@ -5685,22 +5676,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "98ae3a9e82667d348d790837cf4d7a81"
   },
   {
-    "doc_key": "rule:SEG_TAB",
-    "kind": "rule",
-    "title": "Regra — SEG_TAB",
-    "content": "Aba do segmented control: adapta-se à largura da tela (anti-corte), mesma altura da barra de filtros.\n !flex-none sobrescreve o !flex-1 padrão de TabsTrigger (ui/tabs.tsx) — aqui\n cada aba precisa manter a largura do próprio rótulo (min-w-max) e deixar o\n ds-segmented rolar na horizontal quando não couberem todas, em vez de\n espremer/cortar \"Acessos\" tentando dividir a largura em partes iguais.",
-    "source_path": "src/components/stakeholders/StakeholderDetailSheet.tsx",
-    "audience": [],
-    "content_hash": "87a18930f27fb14be63bec15a3e90be3"
-  },
-  {
     "doc_key": "rule:SegmentedToggle",
     "kind": "rule",
     "title": "Regra — SegmentedToggle",
-    "content": "Alternância segmentada das janelas (padrão aprovado em 16/11/2026, vale para TODA janela com visões):\ntrilho de 3px com fundo suave, segmentos de 24px sem bordas e o ativo \"elevado\" (superfície do cartão + sombra leve).\nNão é a barra de abas das páginas e não leva legenda abaixo.",
+    "content": "Alternância de visões das janelas de integração. Desde 02/12/2026 segue a regra única das abas de janela\n(`WindowTabs`, pílula em largura total) — substitui o trilho de 24px aprovado em 16/11/2026.",
     "source_path": "src/components/admin-pages/integration-window.tsx",
     "audience": [],
-    "content_hash": "248c55b98583e2b444f9c5d6beaef37d"
+    "content_hash": "6389d7caf2425319977d2c24a42fa7d6"
   },
   {
     "doc_key": "rule:sendAppEmail",
@@ -5955,7 +5937,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "53401a752a89efe452ab180ea8b746a8"
   },
   {
-    "doc_key": "rule:src/components/admin-pages/integration-window.tsx:388",
+    "doc_key": "rule:src/components/admin-pages/integration-window.tsx:445",
     "kind": "rule",
     "title": "Regra em integration-window.tsx",
     "content": "JANELAS DAS INTEGRAÇÕES (mockups aprovados, 08/11/2026 — ClickSign e Google Agenda).\nPeças comuns às duas janelas, no padrão das janelas do sistema: título 14px e subtitulo 12px\nà esquerda (com respiro para o X de canto), botões suaves para alternar visões, corpo que rola\ncom a regra anticorte (`data-clip-row`) e rodapé com o botão verde principal + quadrados de 28px.\n\n`inWindow`: dentro da janela (celular) as peças levam os recuos de 16px da janela e o cabeçalho;\nfora dela (cartão expandido no computador) ficam sem cabeçalho e sem recuo próprio.",
@@ -6477,7 +6459,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "05fd261f4ae164f5bc57d5b24c3b4443"
   },
   {
-    "doc_key": "rule:src/components/dashboard/PropertyAccessButton.tsx:1534",
+    "doc_key": "rule:src/components/dashboard/PropertyAccessButton.tsx:1591",
     "kind": "rule",
     "title": "Regra em PropertyAccessButton.tsx",
     "content": "CHAVE DE ACESSO NO CARD \"EM LIMPEZA\" (mockup \"Chave de acesso no card de\nlimpeza · v2\", aprovado 30/09/2026 — \"eu quero o ícone da chave + 1 tooltip\nestilo da opção C\").\n\nPor que é assim:\n · A chave fica AO LADO do pino do Maps, nunca no lugar dele: a regra de\n 23/09/2026 diz que o botão do Maps é sempre o mesmo, em todo lugar.\n · O quadrante é o mesmo do editor de Previsão do card: casca Grafite\n Quente (`FILTER_PANEL_CLASS_ELEVATED`, 300px), 16px de folga lateral\n (`FILTER_PANEL_COLLISION`) e 8px do botão. Véu com desfoque, limite de\n 75% da altura, abrir para o lado oposto quando não cabe e \"clicar fora\n só fecha a janela do topo\" vêm do `PopoverContent` base — pedido do\n cliente nesta entrega: \"TODO E QUALQUER AJUSTE EM LAYOUT precisa seguir\n as regras que já implantamos, anti corte, clique ao fundo retorna à\n página anterior, desfoque\".\n · \"Clique ao fundo retorna à página anterior\": com a tela interna \"Passo a\n passo\" aberta, tocar fora VOLTA para \"Acesso\" em vez de fechar — mesmo\n padrão do editor de Previsão (`onOpenChange` intercepta o fechamento).\n · O quadrante mostra o nome do anúncio em largura total, com \"Proprietário: <primeiro nome>\"; o pino do\n Maps saiu daqui (board de 08/11/2026) — o do card continua ao lado da chave.\n · O detalhamento (portão, fechadura, rede, senha) aparece sempre; campo vazio = \"Não cadastrado\".\n · Senhas começam DESFOCADAS; \"Mostrar\" revela todas, e elas voltam a ficar\n ocultas sempre que o quadrante fecha. Copiar funciona oculto ou não.…",
@@ -6619,6 +6601,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/TrailParts.tsx",
     "audience": [],
     "content_hash": "09891d3d05a2d9ab51fa9ad3a925779d"
+  },
+  {
+    "doc_key": "rule:src/components/editor/Stepper.tsx:629",
+    "kind": "rule",
+    "title": "Regra em Stepper.tsx",
+    "content": "\"window\": locais internos (janelas, seções dentro de páginas) usam as abas em pílula (regra de 02/12/2026);\n \"page\": só o menu das páginas principais mantém a barra `ds-tabs`.",
+    "source_path": "src/components/editor/Stepper.tsx",
+    "audience": [],
+    "content_hash": "1f2a462b1a5301dc3312e84e941f00ab"
   },
   {
     "doc_key": "rule:src/components/FloatingDock.tsx:0",
@@ -6774,7 +6765,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "48c85fdbcd4ad9af327ce0d551cfc894"
   },
   {
-    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:11881",
+    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:11938",
     "kind": "rule",
     "title": "Regra em PlaybookPage.tsx",
     "content": "DOSSIÊ SEM CAMPOS VAZIOS (24/10/2026): campo manual opcional sem valor não aparece.\nSó os campos-padrão abaixo ficam sempre visíveis; os demais entram pelo\n\"Adicionar campo\" da seção e somem de novo quando o valor é excluído.",
@@ -8340,6 +8331,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0255653f9ad3b1cd7a65c495d9f2bbeb"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/persona.ts:719",
+    "kind": "rule",
+    "title": "Regra em persona.ts",
+    "content": "02/12/2026 (diretiva do titular): identidade real e transparente. A ConciergeIA é a concierge DIGITAL do imóvel,\numa inteligência artificial que trabalha com a equipe humana nos bastidores: não finge ser pessoa, não se\nenvergonha de ser tecnologia e não usa isso como desculpa; resolve sozinha o que é cognitivo e aciona a equipe\npara o que é físico.",
+    "source_path": "src/lib/guest-ai/persona.ts",
+    "audience": [],
+    "content_hash": "163dc896383eb6de6df258dd720d04fc"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/policy/credential-policy.ts:0",
     "kind": "rule",
     "title": "Regra em credential-policy.ts",
@@ -8617,6 +8617,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/contracts.ts",
     "audience": [],
     "content_hash": "d2a9877697bdba3313691e04c9f8b926"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:5376",
+    "kind": "rule",
+    "title": "Regra em contracts.ts",
+    "content": "Teto diário POR ANÚNCIO (15/11/2026; substitui o teto global único). O teto da CONTA é a soma dos tetos dos anúncios\ndela com a IA ligada (calculada no banco, `guest_ai_claim_turn`); um anúncio pode passar do próprio teto\nenquanto a conta tiver folga, até `TURN_LISTING_BURST_FACTOR`× o teto dele. Contas nunca dividem orçamento.\nExceção por anúncio: `property_listing_raw_data.ai_daily_cost_limit_usd`.",
+    "source_path": "src/lib/guest-ai/turn/contracts.ts",
+    "audience": [],
+    "content_hash": "0f6cb984859ca2f49af11709de23cd24"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:0",
@@ -10086,15 +10095,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7181e6a6cde2de6bf8c65aab7efa6234"
   },
   {
-    "doc_key": "rule:TURN_DEFAULT_LISTING_DAILY_COST_USD",
-    "kind": "rule",
-    "title": "Regra — TURN_DEFAULT_LISTING_DAILY_COST_USD",
-    "content": "Teto diário POR ANÚNCIO (15/11/2026; substitui o teto global único). O teto da CONTA é a soma dos tetos dos anúncios\ndela com a IA ligada (calculada no banco, `guest_ai_claim_turn`); um anúncio pode passar do próprio teto\nenquanto a conta tiver folga, até `TURN_LISTING_BURST_FACTOR`× o teto dele. Contas nunca dividem orçamento.\nExceção por anúncio: `property_listing_raw_data.ai_daily_cost_limit_usd`.",
-    "source_path": "src/lib/guest-ai/turn/contracts.ts",
-    "audience": [],
-    "content_hash": "2e1af3e999f792717703e9b3e802f974"
-  },
-  {
     "doc_key": "rule:TURN_HEDGE_CEILING_FACTOR",
     "kind": "rule",
     "title": "Regra — TURN_HEDGE_CEILING_FACTOR",
@@ -10408,6 +10408,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/window-header.ts",
     "audience": [],
     "content_hash": "702cf1361db5f60a108de20cee15b82a"
+  },
+  {
+    "doc_key": "rule:WINDOW_TABS_TRACK",
+    "kind": "rule",
+    "title": "Regra — WINDOW_TABS_TRACK",
+    "content": "ABAS DE JANELA — regra do sistema inteiro (aprovada em 02/12/2026, \"Proposta F\" da ficha do proprietário).\n\nDentro de janelas (fichas, diálogos, telas cheias abertas por cima de uma página) as abas NÃO usam a barra de\nmenu das páginas (`ds-tabs` / `ds-segmented`). Usam este modelo: trilho arredondado cinza-claro de ponta a\nponta, abas divididas por igual e a aba ativa como uma pílula clara com leve relevo (`ds-3d` + `bg-card`).\nContadores ficam numa pílula pequena ao lado do rótulo. As páginas continuam com a barra própria delas.\n\nAnti-corte: as abas dividem a largura quando cabem; quando não cabem, o trilho rola na horizontal (com encaixe\nno início de cada aba), sem espremer nem cortar rótulos.",
+    "source_path": "src/components/ds/WindowTabs.tsx",
+    "audience": [],
+    "content_hash": "ac18a91e21b60da09d33918bda949b8d"
   },
   {
     "doc_key": "rule:WindowBody",
