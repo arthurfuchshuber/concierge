@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposedPrompt } from "@/lib/guest-ai/orchestrator/contracts";
 import {
   createTurnGenerator,
+  MAX_TOOL_ROUNDS,
+  TURN_EXTRA_ROUND_MIN_MS,
+  TURN_FINAL_CALL_RESERVE_MS,
   TurnGeneratorStop,
 } from "@/lib/guest-ai/turn/generator.server";
 import type {
@@ -22,7 +25,7 @@ import {
   parseResponsesStream,
 } from "@/lib/guest-ai/llm/providers/lovable-gateway.server";
 import { estimateCostUsd, modelSpec } from "@/lib/guest-ai/llm/models";
-import type { GuestToolContext } from "@/lib/guest-ai/tools/contracts";
+import type { ExternalHttp, GuestToolContext } from "@/lib/guest-ai/tools/contracts";
 import { fakeMaps, PLACES_RESPONSE } from "./fake-maps";
 
 const MODEL = "openai/gpt-6-astra";
@@ -122,7 +125,8 @@ describe("gerador da IA com ferramentas", () => {
       "get_weather_forecast", // clima entra com as coordenadas do imóvel (Etapa 3); voos só com o segredo
     ]);
     expect(seen[0]!.toolChoice).toBe("auto");
-    // 2ª: chamada do modelo + resultado real; ferramentas proibidas (força a resposta final), JSON exigido
+    // 2ª: chamada do modelo + resultado real; multi-hop (02/12/2026): ainda pode consultar (sobra rodada, tempo e
+    // teto), e aqui o modelo já responde; JSON exigido
     const msgs = seen[1]!.messages;
     expect(msgs.at(-2)).toMatchObject({ role: "assistant", toolCalls: [PLACES_CALL] });
     const tool = msgs.at(-1)!;
@@ -133,7 +137,7 @@ describe("gerador da IA com ferramentas", () => {
       distancia_m: 420,
       distancia_texto: "420 m",
     });
-    expect(seen[1]!.toolChoice).toBe("none");
+    expect(seen[1]!.toolChoice).toBe("auto");
     expect(seen[1]!.responseFormat).toBe("json");
     const t = g.telemetry();
     expect(t).toMatchObject({
@@ -233,8 +237,8 @@ describe("gerador da IA com ferramentas", () => {
     expect(seen).toHaveLength(1);
   });
 
-  it("2ª chamada que insiste em ferramenta (ou falha) ⇒ gateway_failed, nada parcial", async () => {
-    const { provider } = scripted([toolTurn([PLACES_CALL]), toolTurn([PLACES_CALL])]);
+  it("resposta final (depois de 2 rodadas) que insiste em ferramenta ⇒ gateway_failed, nada parcial", async () => {
+    const { seen, provider } = scripted([toolTurn([PLACES_CALL]), toolTurn([{ ...PLACES_CALL, id: "call_p2" }]), toolTurn([{ ...PLACES_CALL, id: "call_p3" }])]);
     const g = gen(provider, {
       loadToolContext: async () => CTX,
       toolHttp: fakeMaps({ places: PLACES_RESPONSE }).http,
@@ -245,8 +249,10 @@ describe("gerador da IA com ferramentas", () => {
     expect(g.telemetry()).toMatchObject({
       status: "failed",
       error: "invalid_response",
-      toolRounds: 1,
+      toolRounds: 2,
     });
+    expect(seen).toHaveLength(3);
+    expect(seen[2]!.toolChoice).toBe("none");
   });
 
   it("pedido de ferramenta sem ferramentas oferecidas é recusado pelo gateway", async () => {
@@ -393,5 +399,96 @@ describe("tempo da resposta final protegido", () => {
       erro: "tempo_esgotado",
     });
     expect(g.telemetry()).toMatchObject({ status: "called", toolFailures: 1 });
+  });
+});
+
+describe("multi-hop: até 2 rodadas de ferramentas (02/12/2026)", () => {
+  beforeEach(() => {
+    vi.stubEnv("AVIATIONSTACK_API_KEY", "");
+    vi.stubEnv("FIRECRAWL_API_KEY", "");
+    vi.stubEnv("LOVABLE_API_KEY", "");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  const WEB_CALL = { id: "call_w", name: "search_web", arguments: JSON.stringify({ query: "feira gastronômica Foz do Iguaçu hoje", recency: "semana" }) };
+  const ROUTE_CALL = { id: "call_r", name: "calculate_property_distance", arguments: JSON.stringify({ destination_address_or_coords: "Marco das Três Fronteiras, Foz do Iguaçu" }) };
+  const web: ExternalHttp = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ success: true, data: { web: [{ url: "https://pmfi.pr.gov.br/feira", title: "Feira gastronômica no Marco das Três Fronteiras", description: "De sexta a domingo, das 18h às 23h.", date: "há 1 dia" }] } }),
+  });
+  const withWeb = { toolAvailability: { weather: true, flights: false, webSearch: true }, toolExternal: web } as const;
+
+  it("teto exportado: 2 rodadas", () => {
+    expect(MAX_TOOL_ROUNDS).toBe(2);
+  });
+
+  it("2 rodadas completas: busca web → distância até o lugar achado → resposta final com o histórico inteiro", async () => {
+    const { seen, provider } = scripted([toolTurn([WEB_CALL]), toolTurn([ROUTE_CALL]), finalTurn("A feira é no Marco das Três Fronteiras, a 2,6 km daqui.")]);
+    const maps = fakeMaps({ walk: () => ({ meters: 2_600 }), drive: () => ({ meters: 2_600 }) });
+    const g = gen(provider, { loadToolContext: async () => CTX, toolHttp: maps.http, ...withWeb });
+    const text = await g.generate(prompt(), new AbortController().signal);
+    expect(JSON.parse(text).reply).toMatch(/2,6 km/);
+    expect(seen.map((r) => r.toolChoice)).toEqual(["auto", "auto", "none"]);
+    // a 3ª chamada leva as DUAS rodadas, em ordem: pedido 1, resultado 1, pedido 2, resultado 2
+    const tail = seen[2]!.messages.slice(-4);
+    expect(tail[0]).toMatchObject({ role: "assistant", toolCalls: [WEB_CALL] });
+    expect(tail[1]).toMatchObject({ role: "tool", toolCallId: "call_w" });
+    expect(JSON.parse(tail[1]!.content as string)).toMatchObject({ ok: true, fonte: "busca_web" });
+    expect(tail[2]).toMatchObject({ role: "assistant", toolCalls: [ROUTE_CALL] });
+    expect(tail[3]).toMatchObject({ role: "tool", toolCallId: "call_r" });
+    expect(JSON.parse(tail[3]!.content as string)).toMatchObject({ ok: true, distancia_m: 2_600 });
+    expect(g.telemetry()).toMatchObject({ status: "called", toolRounds: 2, toolCalls: 2, toolFailures: 0, calls: 3 });
+  });
+
+  it("sem tempo para a 2ª rodada (restante < reserva da final + 4 s) ⇒ a 2ª chamada já é a resposta final", async () => {
+    let remaining = 20_000;
+    const { seen, provider } = scripted([toolTurn([WEB_CALL]), finalTurn("Achei a feira no Marco das Três Fronteiras.")]);
+    const timed: LlmProvider = {
+      id: "timed",
+      async complete(...args: Parameters<LlmProvider["complete"]>) {
+        const out = await provider.complete(...args);
+        remaining = TURN_FINAL_CALL_RESERVE_MS + TURN_EXTRA_ROUND_MIN_MS - 1_000; // a 1ª chamada consumiu o turno
+        return out;
+      },
+    };
+    const g = gen(timed, { loadToolContext: async () => CTX, remainingMs: () => remaining, ...withWeb });
+    const text = await g.generate(prompt(), new AbortController().signal);
+    expect(JSON.parse(text).reply).toMatch(/feira/);
+    expect(seen.map((r) => r.toolChoice)).toEqual(["auto", "none"]);
+    expect(g.telemetry()).toMatchObject({ status: "called", toolRounds: 1, toolCalls: 1, calls: 2 });
+  });
+
+  it("sem orçamento para mais uma rodada ⇒ a 2ª chamada já é a resposta final", async () => {
+    const { seen, provider } = scripted([toolTurn([WEB_CALL]), finalTurn("Achei a feira.")]);
+    // teto que cabe a oferta inicial (2 chamadas) mas não 3 chamadas com a reserva de mais resultados
+    const spec = modelSpec(MODEL)!;
+    const twoCalls = estimateCostUsd(spec, 30, 4_096) + estimateCostUsd(spec, 30 + 8_000, 4_096);
+    const g = gen(provider, { loadToolContext: async () => CTX, maxTurnCostUsd: twoCalls * 1.05, ...withWeb } as never);
+    const text = await g.generate(prompt(), new AbortController().signal);
+    expect(JSON.parse(text).reply).toMatch(/feira/);
+    expect(seen.map((r) => r.toolChoice)).toEqual(["auto", "none"]);
+    expect(g.telemetry().toolRounds).toBe(1);
+  });
+
+  it("teto de 2 rodadas: o modelo pede ferramenta de novo na 2ª ⇒ executa, e a 3ª chamada é forçada sem ferramentas", async () => {
+    const { seen, provider } = scripted([toolTurn([WEB_CALL]), toolTurn([ROUTE_CALL]), finalTurn("Pronto.")]);
+    const maps = fakeMaps({ walk: () => ({ meters: 900 }) });
+    const g = gen(provider, { loadToolContext: async () => CTX, toolHttp: maps.http, ...withWeb });
+    await g.generate(prompt(), new AbortController().signal);
+    expect(seen).toHaveLength(3); // nunca uma 4ª chamada
+    expect(seen[2]!.toolChoice).toBe("none");
+    expect(g.telemetry()).toMatchObject({ toolRounds: 2, calls: 3 });
+  });
+
+  it("o teto de chamadas por ferramenta vale no TURNO inteiro, somando as rodadas", async () => {
+    const p = (id: string) => ({ ...PLACES_CALL, id });
+    const { seen, provider } = scripted([toolTurn([p("a"), p("b"), p("c")]), toolTurn([p("d")]), finalTurn("ok")]);
+    const g = gen(provider, { loadToolContext: async () => CTX, toolHttp: fakeMaps({ places: PLACES_RESPONSE }).http });
+    await g.generate(prompt(), new AbortController().signal);
+    const last = seen[2]!.messages.at(-1)!;
+    expect(last).toMatchObject({ role: "tool", toolCallId: "d" });
+    expect(JSON.parse(last.content as string)).toMatchObject({ ok: false, erro: "limite_atingido" });
+    expect(g.telemetry()).toMatchObject({ toolRounds: 2, toolCalls: 4, toolFailures: 1 });
   });
 });

@@ -408,7 +408,8 @@ describe("6 · tool calling integrado", () => {
     const portfolio = JSON.parse(toolMsgs[1]!.content as string);
     expect(web).toMatchObject({ ok: true, fonte: "busca_web", consultado_em: TODAY });
     expect(portfolio.resultados[0]).toMatchObject({ nome: "Casa 3 quartos", capacidade_hospedes: 8, link_airbnb: expect.stringMatching(/airbnb\.com\.br\/rooms\//) });
-    expect(seen[1]!.toolChoice).toBe("none");
+    // multi-hop (02/12/2026): a 2ª chamada ainda poderia consultar; o modelo já respondeu
+    expect(seen[1]!.toolChoice).toBe("auto");
     expect(g.telemetry()).toMatchObject({ toolRounds: 1, toolCalls: 2, toolFailures: 0 });
   });
 

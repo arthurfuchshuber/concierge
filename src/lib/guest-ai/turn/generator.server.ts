@@ -216,6 +216,14 @@ export function hedgeDelayMs(remainingMs: number): number {
 /** Tempo do prazo do turno guardado para a 2ª chamada (resposta final) enquanto as ferramentas rodam. */
 export const TURN_FINAL_CALL_RESERVE_MS = 6_000;
 
+/**
+ * MULTI-HOP (02/12/2026): até 2 rodadas de ferramentas por turno (ex.: portfólio ou busca web, depois a distância até
+ * o lugar encontrado). Atingido o teto, a chamada seguinte é obrigatoriamente a resposta final, sem ferramentas.
+ */
+export const MAX_TOOL_ROUNDS = 2;
+/** Tempo mínimo, além da reserva da resposta final, para oferecer mais uma rodada de consultas. */
+export const TURN_EXTRA_ROUND_MIN_MS = 4_000;
+
 /** Limite SUPERIOR de tokens de entrada de mensagens já montadas (texto, chamadas e resultados de ferramenta). */
 export function messagesTokenBound(messages: readonly LlmMessage[]): number {
   const enc = new TextEncoder();
@@ -533,63 +541,83 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
         }
       };
 
-      // 1ª chamada: o modelo responde direto ou pede consultas
-      const first = await call(attached.messages, "auto", bound);
-      if (!first.ok) {
-        settle("failed", first.error.code);
-        throw new TurnGeneratorStop("gateway_failed");
-      }
-      if (first.finishReason !== "tool_calls" || !first.toolCalls || first.toolCalls.length === 0) {
-        settle("called", null);
-        return first.text;
-      }
-
-      // ferramentas: executadas com prazo de 6 s cada, falha nunca derruba o turno
-      // as ferramentas nunca comem o tempo da resposta final: sobra sempre `TURN_FINAL_CALL_RESERVE_MS`
-      const outcomes: ToolCallOutcome[] = await executeToolCalls(first.toolCalls, toolCtx!, {
-        http: deps.toolHttp ?? productionMapsHttp,
-        external: deps.toolExternal ?? productionExternalHttp,
-        signal,
-        remainingMs: () => deps.remainingMs() - TURN_FINAL_CALL_RESERVE_MS,
-      });
-      t = Object.freeze({
-        ...t,
-        toolRounds: 1,
-        toolCalls: outcomes.length,
-        toolFailures: outcomes.filter((o) => !o.ok).length,
-      });
-      if (signal.aborted || deps.remainingMs() <= 0) {
-        settle("failed", null);
-        block("deadline_expired");
-      }
-      const assistant: LlmMessage = { role: "assistant", content: first.text, toolCalls: first.toolCalls };
-      const withResults = (contentOf: (o: ToolCallOutcome) => string): LlmMessage[] => [
-        ...attached.messages,
-        assistant,
-        ...outcomes.map((o): LlmMessage => ({ role: "tool", toolCallId: o.callId, content: contentOf(o) })),
-      ];
-      let second = withResults((o) => o.content);
-      // custo EXATO da 2ª chamada; se não couber no que resta do teto, os resultados viram `indisponivel`
+      // MULTI-HOP (02/12/2026): até `MAX_TOOL_ROUNDS` rodadas de consulta. A 1ª chamada oferece as ferramentas; cada
+      // rodada executa os pedidos e decide se a chamada seguinte ainda pode consultar (`auto`) ou é a resposta final
+      // (`none`): há rodada sobrando, sobra tempo para ela E para a resposta final, e o custo de mais uma consulta e
+      // da final cabe no teto. Atingido o teto de rodadas, a chamada seguinte é sempre a final, sem ferramentas.
+      let messages: LlmMessage[] = attached.messages;
+      let choice: "auto" | "none" = "auto";
+      let rounds = 0;
+      let totalCalls = 0;
+      let totalFailures = 0;
+      const callCounts = new Map<string, number>(); // teto de chamadas por ferramenta vale no TURNO
+      // custo EXATO da próxima chamada final com estas mensagens
       const fitsRest = (msgs: LlmMessage[]) => cost + estimateCostUsd(spec!, messagesTokenBound(msgs), outputTokens) <= ceiling;
-      if (!fitsRest(second)) {
-        second = withResults(() => JSON.stringify({ ok: false, erro: "indisponivel" }));
-        if (!fitsRest(second)) {
-          settle("failed", null);
-          block("budget_turn_exceeded");
+      // mais uma rodada: a chamada com ferramentas E, depois dela, a final com a reserva de mais resultados
+      const fitsAnotherRound = (msgs: LlmMessage[]) => {
+        const b = messagesTokenBound(msgs);
+        return cost + estimateCostUsd(spec!, b, outputTokens) + estimateCostUsd(spec!, b + TURN_TOOL_ROUND_RESERVE_TOKENS, outputTokens) <= ceiling;
+      };
+      let res = await call(messages, choice, bound);
+      for (;;) {
+        if (!res.ok) {
+          settle("failed", res.error.code);
+          throw new TurnGeneratorStop("gateway_failed");
         }
+        const asksTools = res.finishReason === "tool_calls" && !!res.toolCalls && res.toolCalls.length > 0;
+        if (choice === "none" || !asksTools) {
+          // resposta final: na chamada sem ferramentas só vale término normal (como antes)
+          if (choice === "none" && rounds > 0 && res.finishReason !== "stop") {
+            settle("failed", "invalid_response");
+            throw new TurnGeneratorStop("gateway_failed");
+          }
+          settle("called", null);
+          return res.text;
+        }
+
+        // ferramentas: executadas em paralelo com prazo próprio, falha nunca derruba o turno; nunca comem o tempo
+        // da resposta final (sobra sempre `TURN_FINAL_CALL_RESERVE_MS`)
+        const outcomes: ToolCallOutcome[] = await executeToolCalls(res.toolCalls!, toolCtx!, {
+          http: deps.toolHttp ?? productionMapsHttp,
+          external: deps.toolExternal ?? productionExternalHttp,
+          signal,
+          remainingMs: () => deps.remainingMs() - TURN_FINAL_CALL_RESERVE_MS,
+          callCounts,
+        });
+        rounds += 1;
+        totalCalls += outcomes.length;
+        totalFailures += outcomes.filter((o) => !o.ok).length;
+        t = Object.freeze({ ...t, toolRounds: rounds, toolCalls: totalCalls, toolFailures: totalFailures });
+        if (signal.aborted || deps.remainingMs() <= 0) {
+          settle("failed", null);
+          block("deadline_expired");
+        }
+        const assistant: LlmMessage = { role: "assistant", content: res.text, toolCalls: res.toolCalls };
+        const base = [...messages, assistant];
+        const withResults = (contentOf: (o: ToolCallOutcome) => string): LlmMessage[] => [
+          ...base,
+          ...outcomes.map((o): LlmMessage => ({ role: "tool", toolCallId: o.callId, content: contentOf(o) })),
+        ];
+        let next = withResults((o) => o.content);
+        choice =
+          rounds < MAX_TOOL_ROUNDS && deps.remainingMs() >= TURN_FINAL_CALL_RESERVE_MS + TURN_EXTRA_ROUND_MIN_MS && fitsAnotherRound(next)
+            ? "auto"
+            : "none";
+        if (choice === "none" && !fitsRest(next)) {
+          // a final não cabe no que resta do teto: os resultados DESTA rodada viram `indisponivel`
+          next = withResults(() => JSON.stringify({ ok: false, erro: "indisponivel" }));
+          if (!fitsRest(next)) {
+            settle("failed", null);
+            block("budget_turn_exceeded");
+          }
+        }
+        if (!(await deps.beforeNetwork())) {
+          settle("failed", null);
+          block("superseded");
+        }
+        messages = next;
+        res = await call(messages, choice, messagesTokenBound(messages));
       }
-      if (!(await deps.beforeNetwork())) {
-        settle("failed", null);
-        block("superseded");
-      }
-      // 2ª chamada: só a resposta final (ferramentas proibidas), com os dados reais consultados
-      const final = await call(second, "none", messagesTokenBound(second));
-      if (!final.ok || final.finishReason !== "stop") {
-        settle("failed", final.ok ? "invalid_response" : final.error.code);
-        throw new TurnGeneratorStop("gateway_failed");
-      }
-      settle("called", null);
-      return final.text;
     },
     telemetry: () => t,
   };
