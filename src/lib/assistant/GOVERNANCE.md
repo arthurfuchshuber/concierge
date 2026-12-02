@@ -1,0 +1,83 @@
+# Assistente do Painel (Copiloto Operacional) — GOVERNANÇA (contrato imutável)
+
+Criado em 02/12/2026 por decisão do titular. Este arquivo é o CONTRATO de arquitetura e de regras de negócio do
+Assistente do Painel (`src/lib/assistant/`, `src/lib/assistant-run.server.ts`, `src/components/assistant/`). Vale para
+pessoas e agentes. É o análogo, para quem OPERA o sistema, do contrato da IA de atendimento ao hóspede
+(`src/lib/guest-ai/GOVERNANCE.md`); os dois não se misturam: regra do hóspede não vale aqui e vice-versa.
+
+**Regra de mudança.** Nenhuma refatoração de prompt, persona, ferramentas, custo ou interface pode violar, remover ou
+relaxar um pilar deste contrato. Mudar um pilar exige decisão expressa do titular, registrada aqui com a data, ANTES
+do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGENTS.md`, comentário), vale este arquivo.
+
+**Estado de cada regra.** O que o código ainda não cumpre fica em "Divergências registradas", sem fingir que já vale.
+
+---
+
+## Pilar 1 — Soberania de dados por origem
+
+1. **Canais externos (Channex, Airbnb, OTAs): somente LEITURA e AUDITORIA.** A IA nunca altera datas de reservas
+   oficiais, nome de hóspede nem tarifa externa por escrita direta no banco. Qualquer sincronização de volta passa
+   pelos endpoints e webhooks oficiais da integração (fila ARI, `src/lib/channex-ari.server.ts`).
+2. **Operação do SaaS (soberania local): mutação plena permitida** — Dossiê, tarefas e esteira, bloqueios manuais
+   (`source='manual'`), previsões de chegada e saída, registros de mídia, despesas e faturas locais.
+
+## Pilar 2 — Identidade e não-repúdio
+
+1. Toda ação que muda dado, preparada ou executada pela IA, fica gravada com o `user_id` do operador logado, carimbo
+   de data e hora do servidor e trilha em `audit_logs` (`assistant_action_prepared` / `assistant_action_executed`).
+2. A IA nunca age como "sistema" anônimo quando atua em nome de uma pessoa: sem `user_id`, não há gravação.
+
+## Pilar 3 — Isolamento de acesso por construção (RLS)
+
+1. O assistente NUNCA usa o cliente administrativo (`supabaseAdmin`) para leitura de negócio nem para decidir nada. Toda
+   ferramenta recebe o cliente autenticado da pessoa (`ctx.supabase`); o que o RLS não deixa ver, a IA não vê, e diz isso
+   com naturalidade em vez de afirmar que o dado não existe (consulta vazia pode ser falta de acesso).
+2. Exceções fechadas, nenhuma de negócio: (a) atribuição do custo à conta (`tenantOfUser`, só ids); (b) gravação do
+   livro de custos (RPC `service_role`, só acréscimo); (c) leitura da credencial da conexão do PRÓPRIO usuário na
+   agenda pessoal (`getConnectionKeyForUser(ctx.userId)`).
+3. Teste de arquitetura (`__tests__/assistant-governance.test.ts`) quebra o build se um arquivo do assistente importar
+   o cliente administrativo fora dessas exceções.
+
+## Pilar 4 — Credenciais e dados pessoais (D9/D13 no painel)
+
+1. Segredos (senha de fechadura, Wi-Fi, portaria) só chegam a quem tem permissão operacional no imóvel (RLS) e nunca
+   entram em log, métrica, telemetria, resultado de ferramenta guardado ou texto de auditoria.
+2. Nesta etapa as ferramentas de consulta NÃO devolvem segredos ao modelo (campos de senha ficam fora das colunas
+   lidas); entregar segredo ao operador continua sendo função das telas com a política D9/D13 já existente.
+
+## Pilar 5 — Autonomia sem fragmentação
+
+Ação em lote é UM preview e UMA confirmação (`preparar_criar_pendencia_em_lote`, `preparar_acao_em_lote_pendencias`).
+É proibido transformar um pedido que cobre vários itens em um diálogo "um por um". A confirmação automática é decisão
+da pessoa (`definir_confirmacao_automatica`), nunca da IA.
+
+## Pilar 6 — Transparência financeira
+
+1. Sem registro prévio no livro de custos (`ai_cost_ledger`) nenhuma chamada sai para a rede (`meteredFetch`, já
+   garantido por `ai-call-paths.test.ts`).
+2. A origem `panel.assistant` tem orçamento próprio (domínio `panel_assistant`): teto diário base por conta
+   (`assistant_budget_settings.daily_assistant_cost_limit_usd`, padrão US$ 2,50), elástico até 3x (US$ 7,50 no
+   padrão) para fechamento de mês, auditoria pesada ou crise. Esgotado o teto elástico, o turno NÃO chama o modelo e a
+   pessoa recebe, na própria conversa, a situação do orçamento — sem erro, sem travar o painel nem o streaming.
+3. Cada turno grava em `assistant_turn_costs`: `user_id`, `account_id`, `property_id` (quando houver), tokens de
+   entrada e saída, modelo, latência e custo técnico em USD. Custo calculado nunca é apresentado como cobrança.
+4. Os tetos por chamada e o orçamento da IA de atendimento ao hóspede não mudam por causa deste pilar.
+
+## Pilar 7 — Resiliência e reparo retroativo
+
+1. O streaming (`/api/assistant-stream`) e a server function `askAssistant` rodam o MESMO `runAssistantTurn`: todo
+   comportamento novo (orçamento, contexto, ferramentas) vale nos dois caminhos.
+2. Regra permanente do titular (02/12/2026): ajuste de extrator, classificador ou parser acompanha migration idempotente
+   que repare 100% dos registros históricos afetados, aplicada e não só escrita.
+3. Testes automatizados cobrem: isolamento por usuário, agenda alheia inalcançável, livro de custos com os
+   identificadores do operador e comportamento no estouro do teto.
+
+---
+
+## Divergências registradas
+
+- **Livro de custos sem coluna `user_id` (02/12/2026).** `ai_cost_ledger` identifica conta/imóvel mas não a pessoa; o
+  `user_id` do turno fica em `assistant_turn_costs`. Alterar a tabela do livro exige decisão própria (é só acréscimo).
+- **Fatia de entrega.** Fase 1: pilares 1, 2, 3 (sem credenciais), 6 e 7, mais as ferramentas de consulta. Ferramentas de
+  escrita novas (bloqueio manual, despesa, dossiê, minuta de disputa) e os artefatos multimodais do chat (gráfico,
+  arquivo, imagem) seguem em fases próprias; os de interface só depois de mockup aprovado pelo titular.

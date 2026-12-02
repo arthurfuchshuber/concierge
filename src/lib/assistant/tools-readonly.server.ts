@@ -1,0 +1,339 @@
+// FERRAMENTAS DE CONSULTA DO COPILOTO (02/12/2026, fase 1): Dossiê, Channex, fiscal, clima, agenda pessoal.
+// Todas só LEEM e usam o cliente DA PESSOA (RLS): o que o acesso dela não alcança volta vazio e com a orientação de
+// que pode ser falta de acesso. Nenhuma devolve segredo (senha de fechadura, portão, Wi-Fi, PIN): essas colunas nem são
+// selecionadas. Nenhuma importa o cliente administrativo (`assistant-governance.test.ts` confere).
+// (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import type { AgentTool } from "@/lib/llm/gateway.server";
+import type { AssistantToolContext } from "./tools.server";
+import { ledgerTotals, reconcileProperty, type ReconcileReservation } from "./finance-reconcile";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyClient = { from: (t: string) => any };
+
+const schema = (props: Record<string, unknown>, required: string[]) => ({
+  type: "object",
+  additionalProperties: false,
+  properties: props,
+  required,
+});
+
+const NO_ACCESS_HINT =
+  "Vazio pode ser falta de acesso desta pessoa a esse dado, não ausência dele: diga isso com naturalidade.";
+
+// Colunas do Dossiê que NÃO são segredo. Senha, código de portão/fechadura, PIN e Wi-Fi ficam de fora de propósito.
+export const DOSSIER_SAFE_COLUMNS = [
+  "id",
+  "name",
+  "address",
+  "address_note",
+  "city",
+  "state",
+  "apartment_number",
+  "apartment_floor",
+  "in_condominium",
+  "has_elevator",
+  "parking_spots",
+  "maps_url",
+  "host_name",
+  "checkin_time",
+  "checkin_time_max",
+  "checkout_time",
+  "checkout_time_min",
+  "checkin_instructions",
+  "checkin_note",
+  "checkout_instructions",
+  "checkout_note",
+  "house_rules",
+  "wifi_ssid",
+  "gate_label",
+  "lock_label",
+  "access_mode",
+  "cleaning_duration_minutes",
+].join(", ");
+
+export function wmoLabel(code: number | null | undefined): string {
+  if (code == null) return "—";
+  if (code === 0) return "céu limpo";
+  if (code <= 3) return "parcialmente nublado";
+  if (code <= 48) return "neblina";
+  if (code <= 57) return "garoa";
+  if (code <= 67) return "chuva";
+  if (code <= 77) return "neve";
+  if (code <= 82) return "pancadas de chuva";
+  return "tempestade";
+}
+
+// Regras operacionais simples e explícitas sobre o clima (limiares conservadores, informados na resposta).
+export function weatherAlerts(day: {
+  precipMm: number;
+  windKmh: number;
+  code: number | null;
+}): string[] {
+  const out: string[] = [];
+  if (day.precipMm >= 5) out.push("chuva relevante: evite serviço externo, telhado e piscina");
+  if (day.windKmh >= 40) out.push("vento forte: evite trabalho em altura e áreas abertas");
+  if ((day.code ?? 0) >= 95) out.push("tempestade prevista: reagende vistoria externa");
+  return out;
+}
+
+export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentTool[] {
+  const db = ctx.supabase as unknown as AnyClient;
+  const visible = new Set(ctx.propertyIds);
+  const notVisible = {
+    erro: "Imóvel fora do alcance desta pessoa (ou inexistente).",
+    orientacao: NO_ACCESS_HINT,
+  };
+
+  return [
+    {
+      name: "consultar_dossie",
+      description:
+        "Lê o Dossiê (cadastro) de UM imóvel: endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso (só rótulos). NÃO devolve senhas nem códigos. Use `listar_imoveis` antes para achar o id.",
+      parameters: schema({ propertyId: { type: "string", description: "Id do imóvel." } }, [
+        "propertyId",
+      ]),
+      execute: async (args) => {
+        const id = String(args.propertyId ?? "");
+        if (!visible.has(id)) return notVisible;
+        const { data, error } = await db
+          .from("properties")
+          .select(DOSSIER_SAFE_COLUMNS)
+          .eq("id", id)
+          .maybeSingle();
+        if (error) return { erro: "Não consegui ler o cadastro agora." };
+        return data ? { dossie: data } : notVisible;
+      },
+    },
+    {
+      name: "conciliar_financeiro_imovel",
+      description:
+        "Concilia o financeiro de UM imóvel num período (check-in entre as datas): faturamento bruto, comissão do canal, taxa de limpeza, repasse do co-anfitrião, líquido do anfitrião e lançamentos locais a pagar/receber; aponta reservas que não fecham. Só leitura. NÃO aplica taxa de gestão e NÃO desconta lançamentos locais por conta própria: entregue os componentes e diga que o repasse final depende dessa regra.",
+      parameters: schema(
+        {
+          propertyId: { type: "string", description: "Id do imóvel." },
+          de: { type: "string", description: "Início do período, YYYY-MM-DD." },
+          ate: { type: "string", description: "Fim do período (inclusive), YYYY-MM-DD." },
+        },
+        ["propertyId", "de", "ate"],
+      ),
+      execute: async (args) => {
+        const id = String(args.propertyId ?? "");
+        const de = String(args.de ?? "");
+        const ate = String(args.ate ?? "");
+        if (!visible.has(id)) return notVisible;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate) || de > ate)
+          return {
+            erro: "Período inválido: informe de/até em YYYY-MM-DD, com 'de' antes de 'até'.",
+          };
+        const [res, led] = await Promise.all([
+          db
+            .from("property_reservations")
+            .select(
+              "id, checkin_date, checkout_date, status, source, amount, ota_commission, cleaning_fee, cohost_payout, host_net_payout",
+            )
+            .eq("property_id", id)
+            .gte("checkin_date", de)
+            .lte("checkin_date", ate)
+            .limit(1000),
+          db
+            .from("owner_ledger_entries")
+            .select("direction, amount, paid_at")
+            .eq("property_id", id)
+            .gte("due_date", de)
+            .lte("due_date", ate)
+            .limit(1000),
+        ]);
+        if (res.error) return { erro: "Não consegui ler as reservas agora." };
+        const rec = reconcileProperty((res.data ?? []) as ReconcileReservation[]);
+        return {
+          periodo: { de, ate },
+          ...rec,
+          lancamentosLocais: ledgerTotals(
+            (led.data ?? []) as Array<{
+              direction: string;
+              amount: number;
+              paid_at: string | null;
+            }>,
+          ),
+          premissas: [
+            "líquido do anfitrião = valor da reserva − repasse do co-anfitrião (regra de composição do sistema)",
+            "taxa de gestão e o sinal de cada lançamento local no repasse ao proprietário NÃO foram aplicados",
+            "valores em BRL, como gravados nas reservas",
+          ],
+          orientacao: rec.estadias ? undefined : NO_ACCESS_HINT,
+        };
+      },
+    },
+    {
+      name: "consultar_status_channex",
+      description:
+        "Audita as contas do Airbnb conectadas via Channex (status, quando conectou) e quantos anúncios estão com a IA de atendimento ligada nos imóveis visíveis. Só leitura: não altera nada no canal.",
+      parameters: schema({}, []),
+      execute: async () => {
+        const [accounts, listings] = await Promise.all([
+          db
+            .from("airbnb_accounts")
+            .select("id, title, status, connected_at, disconnected_at")
+            .limit(50),
+          ctx.propertyIds.length
+            ? db
+                .from("property_listing_raw_data")
+                .select("property_id, airbnb_ai_enabled")
+                .in("property_id", ctx.propertyIds)
+                .limit(500)
+            : Promise.resolve({ data: [] }),
+        ]);
+        const acc = (accounts.data ?? []) as Array<{
+          status: string;
+          disconnected_at: string | null;
+        }>;
+        const lst = (listings.data ?? []) as Array<{ airbnb_ai_enabled: boolean | null }>;
+        return {
+          contas: accounts.data ?? [],
+          resumo: {
+            contasAtivas: acc.filter((a) => !a.disconnected_at).length,
+            contasDesconectadas: acc.filter((a) => a.disconnected_at).length,
+            anuncios: lst.length,
+            anunciosComIaLigada: lst.filter((l) => l.airbnb_ai_enabled).length,
+          },
+          orientacao: acc.length ? undefined : NO_ACCESS_HINT,
+        };
+      },
+    },
+    {
+      name: "consultar_fiscal_nfe",
+      description:
+        "Consulta notas fiscais emitidas ou recebidas via Focus NFe (tipo, status, data de autorização) e as que ainda não foram autorizadas. Só leitura.",
+      parameters: schema(
+        {
+          limite: {
+            type: ["integer", "null"],
+            description: "Quantas notas trazer (1 a 50, padrão 20).",
+          },
+        },
+        ["limite"],
+      ),
+      execute: async (args) => {
+        const lim = Math.min(50, Math.max(1, Number(args.limite) || 20));
+        const { data, error } = await db
+          .from("fiscal_documents")
+          .select("ref, document_kind, direction, status, authorized_at, created_at")
+          .order("created_at", { ascending: false })
+          .limit(lim);
+        if (error) return { erro: "Não consegui ler as notas agora." };
+        const rows = (data ?? []) as Array<{ status: string }>;
+        const pendentes = rows.filter(
+          (r) => r.status !== "authorized" && r.status !== "autorizado" && r.status !== "cancelled",
+        );
+        return {
+          notas: rows,
+          total: rows.length,
+          naoAutorizadas: pendentes.length,
+          orientacao: rows.length ? undefined : NO_ACCESS_HINT,
+        };
+      },
+    },
+    {
+      name: "consultar_clima_operacional",
+      description:
+        "Previsão (Open-Meteo) para a cidade/coordenadas de um imóvel, com alertas para manutenção externa, piscina e telhado (chuva, vento, tempestade). Máx. 7 dias.",
+      parameters: schema(
+        {
+          propertyId: { type: "string", description: "Id do imóvel." },
+          dias: {
+            type: ["integer", "null"],
+            description: "Quantos dias à frente (1 a 7, padrão 3).",
+          },
+        },
+        ["propertyId", "dias"],
+      ),
+      execute: async (args) => {
+        const id = String(args.propertyId ?? "");
+        if (!visible.has(id)) return notVisible;
+        const days = Math.min(7, Math.max(1, Number(args.dias) || 3));
+        const { data } = await db
+          .from("properties")
+          .select("name, lat, lng")
+          .eq("id", id)
+          .maybeSingle();
+        const p = data as { name: string; lat: number | null; lng: number | null } | null;
+        if (!p) return notVisible;
+        if (p.lat == null || p.lng == null)
+          return { erro: "O imóvel não tem coordenadas cadastradas." };
+        try {
+          const url =
+            `https://api.open-meteo.com/v1/forecast?latitude=${Number(p.lat)}&longitude=${Number(p.lng)}` +
+            `&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,windspeed_10m_max` +
+            `&timezone=America%2FSao_Paulo&forecast_days=${days}`;
+          const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+          if (!res.ok) return { erro: "O serviço de clima não respondeu agora." };
+          const j = (await res.json()) as { daily?: Record<string, Array<number | string>> };
+          const d = j.daily;
+          if (!d?.["time"]) return { erro: "O serviço de clima voltou sem previsão." };
+          const dias = d["time"].map((date, i) => {
+            const precipMm = Number(d["precipitation_sum"]?.[i] ?? 0);
+            const windKmh = Number(d["windspeed_10m_max"]?.[i] ?? 0);
+            const code = d["weathercode"]?.[i] != null ? Number(d["weathercode"][i]) : null;
+            return {
+              data: date,
+              condicao: wmoLabel(code),
+              minC: d["temperature_2m_min"]?.[i] ?? null,
+              maxC: d["temperature_2m_max"]?.[i] ?? null,
+              chuvaMm: precipMm,
+              ventoMaxKmh: windKmh,
+              alertas: weatherAlerts({ precipMm, windKmh, code }),
+            };
+          });
+          return {
+            imovel: p.name,
+            dias,
+            criterios: "alerta de chuva ≥ 5 mm, vento ≥ 40 km/h, tempestade",
+          };
+        } catch {
+          return { erro: "O serviço de clima não respondeu agora." };
+        }
+      },
+    },
+    {
+      name: "consultar_agenda_pessoal_google",
+      description:
+        "Lê os compromissos da agenda Google de QUEM ESTÁ CONVERSANDO (conexão pessoal). Não aceita outra pessoa: a agenda de um operador nunca é exposta a outro.",
+      parameters: schema(
+        {
+          dias: {
+            type: ["integer", "null"],
+            description: "Janela a partir de hoje (1 a 30, padrão 7).",
+          },
+        },
+        ["dias"],
+      ),
+      execute: async (args) => {
+        const days = Math.min(30, Math.max(1, Number(args.dias) || 7));
+        try {
+          const { fetchAllEvents } = await import("@/lib/google-calendar.server");
+          // o id vem SEMPRE do contexto autenticado, nunca dos argumentos do modelo
+          const events = await fetchAllEvents(ctx.supabase, ctx.userId);
+          const from = Date.now() - 3_600_000;
+          const to = Date.now() + days * 86_400_000;
+          const list = events
+            .filter((e) => e.start && Date.parse(e.start) >= from && Date.parse(e.start) <= to)
+            .sort((a, b) => Date.parse(a.start!) - Date.parse(b.start!))
+            .slice(0, 40)
+            .map((e) => ({
+              titulo: e.summary,
+              inicio: e.start,
+              fim: e.end,
+              local: e.location,
+              agenda: e.calendarName,
+              vinculo: e.link?.label ?? null,
+            }));
+          return { eventos: list, total: list.length };
+        } catch {
+          return {
+            erro: "Sua agenda Google não está conectada (ou não respondeu). A conexão é feita em Integrações.",
+          };
+        }
+      },
+    },
+  ];
+}

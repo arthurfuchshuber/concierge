@@ -16,6 +16,7 @@ const PROD_LIKE = path.join(__dirname, "pg", "production-like.sql");
 const MIG_TURNS = mig("20261117200000_guest_ai_turns.sql");
 const MIG_CATALOG = mig("20261129200000_ai_price_catalog.sql");
 const MIG_LEDGER = mig("20261130100000_ai_cost_ledger.sql");
+const MIG_ASSISTANT = mig("20261202180000_assistant_budget_governance.sql");
 
 const FLASH = "google/gemini-3.8-flash";
 const T1 = "a1000000-0000-4000-8000-000000000001";
@@ -25,7 +26,7 @@ describe.skipIf(!PG_AVAILABLE)("Etapa Financeira 1 · PostgreSQL real", () => {
   let pg: PgCluster;
   let old: PgCluster;
   beforeAll(() => {
-    pg = startCluster([BUDGET_STUB, MIG_TURNS, PROD_LIKE, MIG_CATALOG, MIG_LEDGER], {
+    pg = startCluster([BUDGET_STUB, MIG_TURNS, PROD_LIKE, MIG_CATALOG, MIG_LEDGER, MIG_ASSISTANT], {
       bin: process.env.GUEST_AI_PG_BIN,
     });
     old = startCluster([BUDGET_STUB, MIG_TURNS], { bin: process.env.GUEST_AI_PG_BIN });

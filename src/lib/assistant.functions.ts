@@ -189,6 +189,18 @@ export const recordAssistantAction = createServerFn({ method: "POST" })
       .from("assistant_threads")
       .update({ updated_at: new Date().toISOString() })
       .eq("id", data.threadId);
+    // Não-repúdio (GOVERNANCE.md, Pilar 2): ação confirmada pela pessoa fica na trilha com o usuário logado.
+    try {
+      await db.from("audit_logs").insert({
+        user_id: context.userId,
+        action: "assistant_action_executed",
+        entity_type: "assistant_thread",
+        entity_id: data.threadId,
+        metadata: { label: data.label },
+      });
+    } catch {
+      /* auditoria nunca derruba a conversa */
+    }
     return { ok: true };
   });
 

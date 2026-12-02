@@ -5,13 +5,15 @@
 // `domain` diz a que orçamento o custo pertence:
 //  - `guest_ai`: IA de atendimento ao hóspede. É o orçamento diário que já existe (teto por anúncio, elástico até 3x,
 //    compartilhado dentro da conta). Toda chamada feita pelo gateway da IA de atendimento entra aqui.
+//  - `panel_assistant`: Assistente do Painel. Orçamento próprio por conta (teto diário base, elástico até 3x), decisão do
+//    titular de 02/12/2026; a regra está em `src/lib/assistant/budget.ts` e no banco (`assistant_budget_state`).
 //  - `none`: funcionalidade convencional. O custo é registrado e consolidado, mas nenhuma regra aprovada o coloca sob
 //    o orçamento da IA de atendimento, e esta etapa não cria orçamento novo.
 // Mudar o domínio de uma origem existente muda uma regra financeira: só com decisão do titular.
 //
 // (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 
-export type AiCostDomain = "guest_ai" | "none";
+export type AiCostDomain = "guest_ai" | "panel_assistant" | "none";
 
 export const AI_COST_ORIGINS = {
   "guest_reply.generation": { domain: "guest_ai", label: "Resposta ao hóspede (geração do turno)" },
@@ -66,7 +68,7 @@ export const AI_COST_ORIGINS = {
     domain: "none",
     label: "Leitura de mensagem do anfitrião (entrada e saída)",
   },
-  "panel.assistant": { domain: "none", label: "Assistente do painel" },
+  "panel.assistant": { domain: "panel_assistant", label: "Assistente do painel" },
   "knowledge.index_embedding": {
     domain: "none",
     label: "Indexação da base de conhecimento do sistema",
