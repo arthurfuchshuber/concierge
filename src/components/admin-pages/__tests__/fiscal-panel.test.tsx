@@ -63,7 +63,7 @@ describe("janela Notas Fiscais (NFS-e)", () => {
     render(<Host />);
     await screen.findByDisplayValue("ACME LTDA");
     expect(screen.getByText("Financeiro · Não conectado")).toBeTruthy();
-    for (const t of ["Empresa", "Fiscal", "Certificado"]) expect(screen.getByRole("button", { name: t })).toBeTruthy();
+    for (const t of ["Empresa", "Fiscal", "Certificado"]) expect(screen.getByRole("tab", { name: t })).toBeTruthy();
     const locked = (v: string) => (screen.getByDisplayValue(v) as HTMLInputElement).readOnly;
     expect(locked("11.222.333/0001-81")).toBe(true);
     expect(locked("ACME LTDA")).toBe(true);
@@ -113,7 +113,7 @@ describe("janela Notas Fiscais (NFS-e)", () => {
     fns.fiscalServiceSave.mockResolvedValue({});
     render(<Host />);
     await screen.findByText("Financeiro · Conectado");
-    fireEvent.click(screen.getByRole("button", { name: "Serviços" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Serviços" }));
     expect(await screen.findByText("Falta o serviço padrão. Sem ele não é possível emitir notas.")).toBeTruthy();
     expect(screen.getByText("Sugestão pelo seu CNAE")).toBeTruthy();
     expect(screen.getByText("10.05.01 · ISS pelo Simples Nacional")).toBeTruthy();
@@ -129,7 +129,7 @@ describe("janela Notas Fiscais (NFS-e)", () => {
     fns.fiscalServiceDelete.mockResolvedValue({ ok: true });
     render(<Host />);
     await screen.findByText("Financeiro · Conectado");
-    fireEvent.click(screen.getByRole("button", { name: "Serviços" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Serviços" }));
     expect(await screen.findByText("1 a 2 do total de 2 itens")).toBeTruthy();
     expect(screen.getAllByText("10.05.01 · ISS Simples").length).toBe(2);
     expect(screen.getByLabelText("Serviço padrão")).toBeTruthy();
@@ -145,7 +145,7 @@ describe("janela Notas Fiscais (NFS-e)", () => {
     fns.fiscalPreferencesSave.mockResolvedValue({ ok: true });
     render(<Host />);
     await screen.findByText("Financeiro · Conectado");
-    fireEvent.click(screen.getByRole("button", { name: "Preferências" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Preferências" }));
     expect(screen.getByText("Não incluir tributos aproximados")).toBeTruthy();
     for (const l of ["Observação nas notas fiscais", "Texto quando houver retenção de IR", "Texto quando houver retenção de CSRF", "Texto quando houver retenção de INSS"]) expect(screen.getByText(l)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
@@ -159,7 +159,7 @@ describe("janela Notas Fiscais (NFS-e)", () => {
     render(<Host initial="edit" />);
     expect(await screen.findByText("Editar dados")).toBeTruthy();
     expect(screen.getByText("Notas Fiscais (NFS-e) · Financeiro")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Avançado" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Avançado" }));
     expect(screen.getByText("Nenhum (padrão)")).toBeTruthy();
     expect(screen.getByText("Próximo número do DPS")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
@@ -174,10 +174,10 @@ describe("janela Notas Fiscais (NFS-e)", () => {
     expect(await screen.findByRole("button", { name: "Adicionar serviço" })).toBeTruthy();
     expect(screen.getAllByText("Adicionar serviço").length).toBe(2); // título + botão do rodapé
     expect((screen.getByRole("button", { name: "Adicionar serviço" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Retenções" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Retenções" }));
     expect(screen.getByText(/optante pelo Simples Nacional: o ISS é calculado pelo Simples/)).toBeTruthy();
     expect(screen.getByText("INSS retido")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Reforma" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Reforma" }));
     for (const l of ["CST", "cClassTrib", "Indicador da operação"]) expect(screen.getByText(l)).toBeTruthy();
   });
 
