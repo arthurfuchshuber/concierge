@@ -98,10 +98,10 @@ describe("ClickSign — janela refeita", () => {
   it("abre em Webhook com passo a passo e o ⋯ só com Desconectar; sem data do último evento", async () => {
     wrap(<ClicksignPanel />);
     expect(await screen.findByText("Vá ao ClickSign e siga o passo a passo:")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Webhook" }).getAttribute("aria-pressed")).toBe(
+    expect(screen.getByRole("tab", { name: "Webhook" }).getAttribute("aria-selected")).toBe(
       "true",
     );
-    expect(screen.getByRole("button", { name: "Contratos (3)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Contratos (3)" })).toBeTruthy();
     expect(screen.queryByText(/Último Evento/i)).toBeNull();
     expect(screen.queryByText(/Importar contratos/i)).toBeNull();
     expect(screen.queryByText(/Importar cadastros/i)).toBeNull();
@@ -181,9 +181,9 @@ describe("ClickSign — janela refeita", () => {
 
   it("Contratos: sem 'Última Importação', etiqueta ao lado do nome e sem botão de abrir", async () => {
     wrap(<ClicksignPanel />);
-    fireEvent.click(await screen.findByRole("button", { name: "Contratos (3)" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Contratos (3)" }));
     expect(await screen.findByText("a-new")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Contratos (3)" }).getAttribute("aria-pressed")).toBe(
+    expect(screen.getByRole("tab", { name: "Contratos (3)" }).getAttribute("aria-selected")).toBe(
       "true",
     );
     expect(screen.queryByText(/Última Importação/)).toBeNull();
@@ -233,11 +233,11 @@ describe("Google Agenda — janela refeita", () => {
 
   it("abre em Sem Vínculo, sem filtros de agenda; Vinculados mostra só o nome (sem 'Proprietário(a):')", async () => {
     wrap(<GoogleCalendarPanel />);
-    expect(await screen.findByRole("button", { name: "Sem Vínculo (2)" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Sem Vínculo (2)" })).toBeTruthy();
     expect(screen.queryByText("Todas as agendas")).toBeNull();
     expect(screen.getByText("beto@x.com")).toBeTruthy();
     expect(screen.getByText("Sem e-mail")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Vinculados (1)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Vinculados (1)" }));
     expect(await screen.findByText("Marcos Prado")).toBeTruthy();
     expect(screen.queryByText(/Proprietário\(a\)/)).toBeNull();
   });
@@ -260,7 +260,7 @@ describe("Google Agenda — janela refeita", () => {
     fireEvent.click(await screen.findByText("Marcos Prado"));
     await waitFor(() => expect(fns.saveStakeholderAlias).toHaveBeenCalledTimes(2));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /^Vinculados/ }).getAttribute("aria-pressed")).toBe(
+      expect(screen.getByRole("tab", { name: /^Vinculados/ }).getAttribute("aria-selected")).toBe(
         "true",
       ),
     );

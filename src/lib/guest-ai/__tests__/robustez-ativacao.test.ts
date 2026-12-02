@@ -49,6 +49,12 @@ describe("1 · dúvida casual de horário não vira pedido formal", () => {
     const d = reconcileDecision(dec({ reply: FLEX, intents: ["informational_query"], formalChangeRequests: ["late_checkout", "dates", "cancellation", "price"] }));
     expect(d.formalChangeRequests).toEqual([]);
   });
+  it("intenções compostas sem formal_change_request (cortesia + dúvida, dúvida + outro) também esvaziam (auditoria 02/12)", () => {
+    for (const intents of [["acknowledgment", "informational_query"], ["informational_query", "other"], ["acknowledgment"], ["other"]]) {
+      const d = reconcileDecision(dec({ reply: FLEX, intents, formalChangeRequests: ["early_checkin", "late_checkout"] }));
+      expect(d.formalChangeRequests, intents.join("+")).toEqual([]);
+    }
+  });
   it("chegada tardia presencial (other_conditions) é preservada mesmo em turno informativo", () => {
     const d = reconcileDecision(dec({ reply: FLEX, intents: ["informational_query"], formalChangeRequests: ["other_conditions", "early_checkin"] }));
     expect(d.formalChangeRequests).toEqual(["other_conditions"]);

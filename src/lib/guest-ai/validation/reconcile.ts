@@ -31,13 +31,15 @@ export function reconcileDecision(d: ModelDecision): ModelDecision {
     }
   }
 
-  // 3) Dúvida não é pedido formal (02/12/2026, diretiva de robustez; GOVERNANCE.md Pilar 3.7): turno que o próprio
-  //    modelo classificou SÓ como dúvida (`informational_query`) não carrega alteração formal de reserva, horário,
-  //    valor ou cancelamento; a lista é esvaziada para não abrir cartão nem encaminhar por um "tem como entrar
-  //    antes?". `other_conditions` fica (chegada tardia presencial, Pilar 4.3), e turnos com qualquer outra intenção
-  //    seguem como o modelo declarou.
-  const onlyQuestion = !!r.intents && r.intents.length > 0 && r.intents.every((i) => i === "informational_query");
-  if (onlyQuestion && r.formalChangeRequests && r.formalChangeRequests.some((k) => k !== "other_conditions")) {
+  // 3) Dúvida não é pedido formal (02/12/2026, diretiva de robustez; GOVERNANCE.md Pilar 3.7; revisto no mesmo dia
+  //    após auditoria): alteração formal de reserva, horário, valor ou cancelamento só vale com a intenção
+  //    `formal_change_request` declarada no turno. Sem ela, a lista é esvaziada, inclusive em intenções compostas
+  //    (cortesia + dúvida: ["acknowledgment", "informational_query"]), para não abrir cartão nem encaminhar por um
+  //    "tem como entrar antes?". `other_conditions` fica (chegada tardia presencial, Pilar 4.3). Decisão sem a lista
+  //    de intenções (contratos antigos) segue como veio.
+  const hasIntents = Array.isArray(r.intents) && r.intents.length > 0;
+  const hasFormalIntent = hasIntents && r.intents!.includes("formal_change_request");
+  if (hasIntents && !hasFormalIntent && r.formalChangeRequests && r.formalChangeRequests.some((k) => k !== "other_conditions")) {
     r = { ...r, formalChangeRequests: r.formalChangeRequests.filter((k) => k === "other_conditions") };
   }
 
