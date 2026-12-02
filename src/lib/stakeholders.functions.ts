@@ -923,7 +923,7 @@ export const listActivePropertyOwnersForSelect = createServerFn({ method: "GET" 
     const { data, error } = await supabase
       .from("property_owners")
       // phone/phone_country: dado de EXIBIÇÃO (01/10/2026) — o cabeçalho do
-      // editor de guia mostra "Proprietário: <nome>" com o botão de contato,
+      // editor de guia mostra só o nome do proprietário,
       // pela regra "nome do imóvel sempre com o proprietário".
       .select("id, name, trade_name, phone, phone_country")
       .eq("account_owner_id", accountId)

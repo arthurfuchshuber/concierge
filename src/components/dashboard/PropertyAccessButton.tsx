@@ -72,7 +72,7 @@ import { useRestorableState } from "@/lib/window-restore";
  *  · "Clique ao fundo retorna à página anterior": com a tela interna "Passo a
  *    passo" aberta, tocar fora VOLTA para "Acesso" em vez de fechar — mesmo
  *    padrão do editor de Previsão (`onOpenChange` intercepta o fechamento).
- *  · O quadrante mostra o nome do anúncio em largura total, com "Proprietário: <primeiro nome>"; o pino do
+ *  · O quadrante mostra o nome do anúncio em largura total, com só o nome do proprietário; o pino do
  *    Maps saiu daqui (board de 08/11/2026) — o do card continua ao lado da chave.
  *  · O detalhamento (portão, fechadura, rede, senha) aparece sempre; campo vazio = "Não cadastrado".
  *  · Senhas começam DESFOCADAS; "Mostrar" revela todas, e elas voltam a ficar

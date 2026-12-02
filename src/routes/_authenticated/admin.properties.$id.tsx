@@ -1553,7 +1553,7 @@ function PropertyEditor() {
       <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
         {/* CABEÇALHO NO MOLDE DO DASHBOARD (mockup "Editar guia — padrão
             Presença", aprovado em 01/10/2026): data por extenso, título numa
-            linha com reticências, "Proprietário: <nome>" logo abaixo (regra de
+            linha com reticências, só o nome do proprietário logo abaixo (regra de
             17/09 e 23/09: nome do imóvel SEMPRE com o proprietário e o Maps) e
             o subtítulo. Os vãos saem de `ds-page-heading`, como no Dashboard.
 

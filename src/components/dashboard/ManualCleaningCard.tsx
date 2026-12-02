@@ -22,7 +22,7 @@ import type { ArrivalRow } from "@/lib/dashboard-arrival-types";
 
 /**
  * CARD DE UMA LIMPEZA CRIADA MANUALMENTE (mockup "Nova limpeza", aprovado
- * 02/10/2026: nome do imóvel + "Proprietário:", selo "Manual" e a linha
+ * 02/10/2026: nome do imóvel + nome do proprietário, selo "Manual" e a linha
  * "Sem reserva · Limpeza normal · R$ 150,00").
  *
  * POR QUE É UM CARD PRÓPRIO, e não o `ArrivalCard` da esteira: aquele card é
