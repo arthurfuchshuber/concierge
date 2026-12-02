@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent} from "@/components/ui/tabs";
+import { WindowTabsList as TabsList, WindowTabsTrigger as TabsTrigger } from "@/components/ds/WindowTabs";
 import {
   adminGetSigmaPack, updateSigmaPack,
   addSigmaRec, updateSigmaRec, deleteSigmaRecs,
@@ -70,7 +71,7 @@ function SigmaPackEditor() {
         actions={
           <>
             <ApplySigmaToGuideButton cityKey={cityKey} disabled={!pack.is_published} />
-            <Button variant="outline" onClick={togglePublish} className="rounded-full">
+            <Button variant="outline" onClick={togglePublish}>
               {pack.is_published ? <><EyeOff className="size-3.5" /> Despublicar</> : <><Eye className="size-3.5" /> Publicar</>}
             </Button>
           </>
@@ -78,10 +79,10 @@ function SigmaPackEditor() {
       />
 
       <Tabs defaultValue="recs">
-        <TabsList className="ds-segmented rounded-full">
-          <TabsTrigger value="recs" className="rounded-full"><MapPin className="size-3.5" /> Pontos ({recs.length})</TabsTrigger>
-          <TabsTrigger value="mkt" className="rounded-full"><Link2 className="size-3.5" /> Marketplace ({marketplace.length})</TabsTrigger>
-          <TabsTrigger value="faqs" className="rounded-full"><HelpCircle className="size-3.5" /> FAQs ({faqs.length})</TabsTrigger>
+        <TabsList>
+          <TabsTrigger value="recs"><MapPin className="size-3.5" /> Pontos ({recs.length})</TabsTrigger>
+          <TabsTrigger value="mkt"><Link2 className="size-3.5" /> Marketplace ({marketplace.length})</TabsTrigger>
+          <TabsTrigger value="faqs"><HelpCircle className="size-3.5" /> FAQs ({faqs.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="recs" className="mt-4">
@@ -124,7 +125,7 @@ function ApplySigmaToGuideButton({ cityKey, disabled }: { cityKey: string; disab
 
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)} disabled={disabled} className="rounded-full" title={disabled ? "Publique antes de aplicar" : "Aplicar em um Guia"}>
+      <Button variant="secondary" onClick={() => setOpen(true)} disabled={disabled} title={disabled ? "Publique antes de aplicar" : "Aplicar em um Guia"}>
         <Send className="size-3.5" /> Aplicar em um Guia
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -153,7 +154,7 @@ function ApplySigmaToGuideButton({ cityKey, disabled }: { cityKey: string; disab
                     </div>
                     <p className="ds-meta truncate">{g.city}{g.state ? `/${g.state}` : ""} · {g.owner_email ?? "sem e-mail"}</p>
                   </div>
-                  <Button size="sm" className="rounded-full" onClick={() => apply(g.id)} disabled={!sameCity || applyingId === g.id}>
+                  <Button size="sm" onClick={() => apply(g.id)} disabled={!sameCity || applyingId === g.id}>
                     {applyingId === g.id && <Loader2 className="size-3.5 animate-spin" />} Aplicar
                   </Button>
                 </div>

@@ -2,6 +2,7 @@ import type * as React from "react";
 import { Lock } from "lucide-react";
 import { CountPill } from "@/components/dashboard/panel-chrome";
 import { useAntiClipBar } from "@/hooks/useAntiClipBar";
+import { WindowTabs } from "@/components/ds/WindowTabs";
 export type StepDef = {
   value: string;
   label: string;
@@ -18,7 +19,11 @@ export function Stepper({
   lockedTitle,
   withIcons = false,
   compact = false,
+  variant = "page",
 }: {
+  /** "window": locais internos (janelas, seções dentro de páginas) usam as abas em pílula (regra de 02/12/2026);
+   *  "page": só o menu das páginas principais mantém a barra `ds-tabs`. */
+  variant?: "page" | "window";
   /** Mostra o ícone de cada aba (mockup "Públicas | Confidenciais"). */
   withIcons?: boolean;
   /** Rótulo 12px e vão de 5px (mockups da ficha do proprietário, 13/10/2026): quatro abas cabem no celular. */
@@ -43,6 +48,30 @@ export function Stepper({
   // INTEIRAS na vista, e a sobra é dividida entre elas (nunca um vão vazio no
   // fim — pedido explícito, "replicar a regra dos quadrantes do Dashboard").
   const navRef = useAntiClipBar<HTMLElement>({ stretch: true });
+
+  if (variant === "window") {
+    return (
+      <WindowTabs<string>
+        value={current}
+        onChange={onChange}
+        items={steps.map((s) => {
+          const locked = lockedValues?.includes(s.value) ?? false;
+          const Icon = s.icon;
+          return {
+            value: s.value,
+            disabled: locked,
+            count: s.count,
+            label: (
+              <>
+                {locked ? <Lock className="size-3" /> : withIcons ? <Icon className="size-3.5" /> : null}
+                {s.label}
+              </>
+            ),
+          };
+        })}
+      />
+    );
+  }
 
   return (
     <nav

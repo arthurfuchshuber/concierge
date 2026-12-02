@@ -1,4 +1,5 @@
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs} from "@/components/ui/tabs";
+import { WindowTabsList as TabsList, WindowTabsTrigger as TabsTrigger } from "@/components/ds/WindowTabs";
 import { OwnerLine } from "@/components/dashboard/OwnerLine";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
 import {

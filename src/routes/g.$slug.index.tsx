@@ -30,7 +30,7 @@ import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { WindowTabsList, WINDOW_TAB_TRIGGER } from "@/components/ds/WindowTabs";
 import {
   Accordion,
   AccordionItem,
@@ -2546,21 +2546,21 @@ function Guide({ data }: { data: GuideOk }) {
                                   {/* Duas opções apenas: grade de 2 colunas iguais
                                       (inline style vence o `ds-segmented`, que é
                                       pensado para barras longas e roláveis). */}
-                                  <TabsPrimitive.List className="mb-4 grid w-full grid-cols-2 gap-1 rounded-[0.3rem] border border-border/25 bg-foreground/[0.04] p-1 text-muted-foreground">
+                                  <WindowTabsList className="mb-4">
                                     <TabsTrigger
                                       value="passos"
-                                      className="grid h-[38px] w-full !min-w-0 place-items-center rounded-[0.3rem] text-[13px] font-semibold"
+                                      className={WINDOW_TAB_TRIGGER}
                                     >
                                       Passo a passo
                                     </TabsTrigger>
                                     <TabsTrigger
                                       value="senhas"
                                       data-tour="senhas-tab"
-                                      className="grid h-[38px] w-full !min-w-0 place-items-center rounded-[0.3rem] text-[13px] font-semibold"
+                                      className={WINDOW_TAB_TRIGGER}
                                     >
                                       Senhas
                                     </TabsTrigger>
-                                  </TabsPrimitive.List>
+                                  </WindowTabsList>
                                   <TabsContent value="passos">{stepsContent}</TabsContent>
                                   <TabsContent value="senhas" data-tour="senhas-panel">
                                     {passwordsContent}
