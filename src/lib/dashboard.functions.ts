@@ -584,7 +584,7 @@ export const getGuideEngagement = createServerFn({ method: "GET" })
         context.supabase
           .from("properties")
           .select(
-            "id, name, lock_code, gate_code, owner_contact_id, guide_created, checkin_instructions",
+            "id, name, lock_code, gate_code, owner_contact_id, checkin_instructions",
           )
           .in("id", propIds),
         context.supabase
@@ -676,11 +676,10 @@ export const getGuideEngagement = createServerFn({ method: "GET" })
       (
         (props ?? []) as Array<{
           id: string;
-          guide_created?: boolean | null;
           checkin_instructions?: string | null;
         }>
       )
-        .filter((p) => !!p.guide_created && !!p.checkin_instructions?.trim())
+        .filter((p) => !!p.checkin_instructions?.trim())
         .map((p) => p.id),
     );
 
@@ -815,12 +814,11 @@ export const getGuideEngagement = createServerFn({ method: "GET" })
       (
         (props ?? []) as Array<{
           id: string;
-          guide_created?: boolean | null;
           lock_code: string | null;
           gate_code: string | null;
         }>
       )
-        .filter((p) => !!p.guide_created && !!(p.lock_code?.trim() || p.gate_code?.trim()))
+        .filter((p) => !!(p.lock_code?.trim() || p.gate_code?.trim()))
         .map((p) => p.id),
     );
     const codeEntries = entries.filter((e) => codesProps.has(e.property_id));

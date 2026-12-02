@@ -148,27 +148,6 @@ export async function resolveEffectivePlan(
 
 const NO_PLAN_MESSAGE = "Você precisa de uma assinatura ativa para usar este recurso. Assine em Administrativo › Assinatura.";
 
-export async function assertCanCreateGuide(
-  supabase: SupabaseClient,
-  userId: string,
-  opts?: { ownerId?: string | null },
-): Promise<void> {
-  const targetOwner = opts?.ownerId ?? userId;
-  const plan = await resolveEffectivePlan(supabase, userId, { ownerId: targetOwner });
-  if (!plan.hasAccess) throw new Error(NO_PLAN_MESSAGE);
-  if (plan.maxGuides >= UNLIMITED_GUIDES) return;
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const client = targetOwner !== userId ? supabaseAdmin : supabase;
-  const { count, error } = await client
-    .from("properties")
-    .select("id", { count: "exact", head: true })
-    .eq("owner_id", targetOwner);
-  if (error) return; // soft-fail on count errors
-  if ((count ?? 0) >= plan.maxGuides) {
-    throw new Error(`Limite de ${plan.maxGuides} guias definido para esta conta foi atingido. Fale com o suporte.`);
-  }
-}
-
 export async function assertFeature(
   supabase: SupabaseClient,
   userId: string,

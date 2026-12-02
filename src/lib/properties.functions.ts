@@ -144,7 +144,6 @@ const PropertyInput = z.object({
   document_scope: z.enum(["main", "all"]).default("main"),
   airbnb_listing_url: HttpsUrl,
   property_type_id: z.string().uuid().optional().nullable(),
-  guide_created: z.boolean().default(false),
   // Proprietário (property_owners) ao qual este imóvel pertence — regra:
   // "sem imóvel [vinculado a um proprietário], sem guia". Validado no
   // handler de upsertProperty (ver checagem abaixo).
@@ -245,7 +244,7 @@ export const listMyProperties = createServerFn({ method: "GET" })
     // contas quando nenhum "cliente" está selecionado no switcher.
     const { data, error } = await context.supabase
       .from("properties")
-      .select("id, slug, name, tagline, hero_image_url, gallery_images, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id, guide_created")
+      .select("id, slug, name, tagline, hero_image_url, gallery_images, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
       .eq("owner_id", userId)
       .is("archived_at", null)
       .order("updated_at", { ascending: false });
@@ -274,7 +273,7 @@ export const listPropertiesForAccount = createServerFn({ method: "POST" })
     );
     const { data: rows, error } = await context.supabase
       .from("properties")
-      .select("id, slug, name, tagline, hero_image_url, gallery_images, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id, guide_created")
+      .select("id, slug, name, tagline, hero_image_url, gallery_images, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
       .eq("owner_id", accountId)
       .is("archived_at", null)
       .order("updated_at", { ascending: false });
@@ -764,8 +763,9 @@ export const getMyProperty = createServerFn({ method: "POST" })
   });
 
 const SavePropertyInput = z.object({
-  id: z.string().uuid().optional().nullable(),
-  ownerId: z.string().uuid().optional().nullable(),
+  // Imóveis só nascem pela conexão com o Airbnb (já com o guia digital):
+  // aqui só se EDITA um imóvel existente.
+  id: z.string().uuid(),
   property: PropertyInput,
   recommendations: z.array(RecInput).max(2000).default([]),
   manual: z.array(z.object({
@@ -820,48 +820,21 @@ export const upsertProperty = createServerFn({ method: "POST" })
     let airbnbSync: { ok: boolean; errors: string[] } | undefined;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     const enforcing = enforce(userId, "imoveis.editor.write", { propertyId: data.id ?? null });
-    const { resolveEffectivePlan, assertCanCreateGuide } = await import("@/lib/plan-guard.server");
-    let propertyId = data.id ?? null;
+    const { resolveEffectivePlan } = await import("@/lib/plan-guard.server");
+    const propertyId = data.id;
 
     // Descobre o dono efetivo (para membros de equipe editando propriedades
     // do dono da conta, o plano relevante é o do DONO — não do caller).
     // A checagem de permissão roda em paralelo com esta consulta.
     let effectiveOwnerId: string = userId;
-    if (propertyId) {
+    {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [{ data: existing }] = await Promise.all([
         supabaseAdmin.from("properties").select("owner_id").eq("id", propertyId).maybeSingle(),
         enforcing,
       ]);
-      if (existing?.owner_id) effectiveOwnerId = existing.owner_id as string;
-    } else if (data.ownerId && data.ownerId !== userId) {
-      effectiveOwnerId = data.ownerId;
-    } else if (!data.ownerId) {
-      // Fallback para membros puros de equipe: se o usuário não possui guias
-      // próprios e tem permissão explícita de criar/editar em exatamente uma
-      // conta, a criação deve cair nessa conta. Isso evita que um admin SaaS
-      // que também é membro fique preso na regra global de somente leitura.
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const [{ data: ownedProps }, { data: memberships }] = await Promise.all([
-        supabaseAdmin.from("properties").select("id").eq("owner_id", userId).limit(1),
-        supabaseAdmin
-          .from("account_members")
-          .select("owner_id")
-          .eq("member_user_id", userId)
-          .eq("status", "active"),
-      ]);
-      const ownerIds = Array.from(new Set((memberships ?? []).map((m) => m.owner_id as string)));
-      if ((ownedProps ?? []).length === 0 && ownerIds.length > 0) {
-        const { data: editRows } = await supabaseAdmin
-          .from("account_member_permissions")
-          .select("owner_id")
-          .eq("member_user_id", userId)
-          .eq("permission", "library_edit")
-          .eq("granted", true)
-          .in("owner_id", ownerIds);
-        const editableOwnerIds = Array.from(new Set((editRows ?? []).map((r) => r.owner_id as string)));
-        if (editableOwnerIds.length === 1) effectiveOwnerId = editableOwnerIds[0];
-      }
+      if (!existing) throw new Error("Imóvel não encontrado.");
+      if (existing.owner_id) effectiveOwnerId = existing.owner_id as string;
     }
 
     await enforcing;
@@ -922,16 +895,13 @@ export const upsertProperty = createServerFn({ method: "POST" })
     // silêncio por um salvamento comum (isso derrubaria o link público sem
     // nenhum aviso ao anfitrião) — despublicar é sempre uma ação explícita.
     if (propertyData.published === true) {
-      let alreadyPublished = false;
-      if (propertyId) {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: current } = await supabaseAdmin
-          .from("properties")
-          .select("published")
-          .eq("id", propertyId)
-          .maybeSingle();
-        alreadyPublished = current?.published === true;
-      }
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: current } = await supabaseAdmin
+        .from("properties")
+        .select("published")
+        .eq("id", propertyId)
+        .maybeSingle();
+      const alreadyPublished = current?.published === true;
       if (!alreadyPublished) {
         const { missingPublishFields } = await import("@/lib/publish-requirements");
         if (missingPublishFields(propertyData as Record<string, unknown>).length > 0) {
@@ -955,11 +925,9 @@ export const upsertProperty = createServerFn({ method: "POST" })
 
     const sec = data.sections ?? null;
     const want = (k: "property" | "recommendations" | "manual" | "emergency" | "faqs" | "checkout") =>
-      !propertyId || !sec || sec[k] === true;
+      !sec || sec[k] === true;
 
-    if (propertyId && !want("property")) {
-      // nada a gravar na linha do imóvel nesta rodada
-    } else if (propertyId) {
+    if (want("property")) {
       // O update da linha do imóvel dispara gatilhos pesados (reindexação da
       // base da IA). Sob carga, o banco corta a instrução por timeout (57014)
       // e o salvamento falhava de vez. Tentamos de novo com espera curta.
@@ -1009,36 +977,12 @@ export const upsertProperty = createServerFn({ method: "POST" })
           console.warn("[properties] envio ao Airbnb falhou", e);
         }
       }
-    } else {
-      await assertCanCreateGuide(supabase, userId, { ownerId: effectiveOwnerId });
-      const { data: inserted, error } = await writeClient
-        .from("properties")
-        .insert({ ...propertyData, owner_id: effectiveOwnerId })
-        .select("id")
-        .single();
-      if (error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", error);
-      propertyId = inserted.id;
-
-      // Auto-generate default FAQs on first creation when the user didn't
-      // provide any. Only fields that are actually filled produce a question.
-      if (!data.faqs.length) {
-        const { buildDefaultFaqs } = await import("@/lib/default-faqs");
-        const defaults = buildDefaultFaqs(propertyData);
-        if (defaults.length) {
-          data.faqs = defaults.map((f) => ({
-            question: f.question,
-            answer: f.answer,
-            tags: f.tags,
-          }));
-        }
-      }
     }
 
     // Replace child tables wholesale (simpler than diff).
     // As listas rodam em sequência. Executá-las em paralelo saturava o pool do
     // Data API e devolvia PGRST002, sobretudo enquanto os gatilhos do imóvel e
     // a reindexação da IA ainda estavam terminando.
-    if (!propertyId) throw new Error("Não foi possível salvar o guia.");
     const id = propertyId;
     const { safeDbError, isTemporaryDbError } = await import("@/lib/db-errors.server");
     // 57014 é timeout da instrução; PGRST002 é indisponibilidade temporária do

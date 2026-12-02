@@ -51,7 +51,7 @@ export const listStakeholders = createServerFn({ method: "GET" })
         ? await supabase
             .from("properties")
             .select(
-              "id, name, slug, city, state, owner_contact_id, hero_image_url, gallery_images, address, lat, lng, maps_url, wifi_ssid, wifi_password, lock_code, lock_label, gate_code, gate_label, checkin_instructions, checkin_note, checkout_instructions, checkout_note, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_listing_url, published, guide_created",
+              "id, name, slug, city, state, owner_contact_id, hero_image_url, gallery_images, address, lat, lng, maps_url, wifi_ssid, wifi_password, lock_code, lock_label, gate_code, gate_label, checkin_instructions, checkin_note, checkout_instructions, checkout_note, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_listing_url, published",
             )
             .eq("owner_id", accountId)
             .is("archived_at", null)
@@ -457,7 +457,6 @@ export const getStakeholderDetail = createServerFn({ method: "GET" })
       name: string;
       slug: string;
       published: boolean;
-      guide_created: boolean;
       city: string | null;
       state: string | null;
       owner_contact_id: string | null;
@@ -480,44 +479,13 @@ export const getStakeholderDetail = createServerFn({ method: "GET" })
     > = {};
 
     if (data.kind === "owner") {
-      // `guide_created` só existe depois da migration 20260814180000. Se ela
-      // ainda não rodou no banco, o select abaixo falha (coluna inexistente)
-      // e o Supabase devolve `data: null` — sem isto, o código antigo fazia
-      // `all ?? []` silenciosamente e a lista de imóveis vinculados sumia
-      // por inteiro, para QUALQUER proprietário, sem erro visível em lugar
-      // nenhum. Agora falha "alto": loga o motivo e cai para o select antigo
-      // (sem guide_created) em vez de mostrar "nenhuma residência" errado.
-      let all: Array<Record<string, unknown>> | null = null;
       const first = await supabase
         .from("properties")
-        .select(
-          "id, name, slug, published, guide_created, city, state, owner_contact_id, hero_image_url, gallery_images",
-        )
+        .select("id, name, slug, published, city, state, owner_contact_id, hero_image_url, gallery_images")
         .eq("owner_id", accountId)
         .order("name");
-      if (first.error) {
-        console.error(
-          "[stakeholders] select com guide_created falhou — migration 20260814180000 já rodou no banco? " +
-            first.error.message,
-        );
-        const fallback = await supabase
-          .from("properties")
-          .select(
-            "id, name, slug, published, city, state, owner_contact_id, hero_image_url, gallery_images",
-          )
-          .eq("owner_id", accountId)
-          .order("name");
-        if (fallback.error) {
-          console.error(
-            "[stakeholders] select de properties falhou mesmo sem guide_created: " +
-              fallback.error.message,
-          );
-        }
-        all = (fallback.data ?? []).map((p) => ({ ...p, guide_created: false }));
-      } else {
-        all = first.data;
-      }
-      const rows = (all ?? []) as unknown as PropRow[];
+      if (first.error) console.error("[stakeholders] select de properties falhou: " + first.error.message);
+      const rows = (first.data ?? []) as unknown as PropRow[];
       properties = rows.filter((p) => p.owner_contact_id === data.id);
       availableProperties = rows.filter((p) => !p.owner_contact_id);
       accountProperties = rows;
@@ -565,7 +533,7 @@ export const getStakeholderDetail = createServerFn({ method: "GET" })
           .eq("account_owner_id", accountId),
         supabase
           .from("properties")
-          .select("id, name, slug, published, guide_created, city, state")
+          .select("id, name, slug, published, city, state")
           .eq("owner_id", accountId)
           .order("name"),
       ]);
@@ -897,23 +865,8 @@ export const deleteStakeholderActivity = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// Usado pela página de Guias: bloqueia a criação de guia sem proprietário.
-export const countPropertyOwners = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context;
-    const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
-    const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
-    const { count } = await supabase
-      .from("property_owners")
-      .select("id", { count: "exact", head: true })
-      .eq("account_owner_id", accountId)
-      .eq("status", "active");
-    return { count: count ?? 0 };
-  });
-
 // Lista enxuta de proprietários ativos, para o seletor obrigatório na
-// criação/edição de imóvel (sem imóvel vinculado a um proprietário, sem guia).
+// edição de imóvel (sem imóvel vinculado a um proprietário, sem guia).
 export const listActivePropertyOwnersForSelect = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

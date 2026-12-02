@@ -1,5 +1,5 @@
 import { SelectionBar } from "@/components/ui/selection-bar";
-import { createFileRoute, useNavigate, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { PageDateRow, PAGE_BACK_CLASS } from "@/components/ds/PageDateRow";
 import { useGuidePreviewUrl } from "@/hooks/useGuidePreviewUrl";
 import { useServerFn } from "@tanstack/react-start";
@@ -99,7 +99,6 @@ import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { SigmaImportButton, SigmaActiveBanner, SaveAsSigmaPackButton } from "@/components/admin/SigmaImportButton";
 import { getMyPropertySigmaState } from "@/lib/sigma-recommendations.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { useImpersonation } from "@/hooks/useImpersonation";
 import { useAccess } from "@/lib/permissions/useAccess";
 import {
   PANEL_SHELL,
@@ -126,12 +125,8 @@ export const Route = createFileRoute("/_authenticated/admin/properties/$id")({
   // `returnTo`: para onde volta o link "Voltar" — sem ele, cai no padrão
   // (/admin/guias). Esta rota é SÓ a Curadoria & Dicas locais; os dados do
   // imóvel moram no Playbook (/admin/playbook/:id).
-  validateSearch: (s: Record<string, unknown>): { returnTo?: string; ownerId?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { returnTo?: string } => ({
     ...(typeof s.returnTo === "string" && s.returnTo ? { returnTo: s.returnTo } : {}),
-    // Quando "Novo imóvel" é aberto de dentro de um proprietário específico
-    // (Stakeholders → Proprietário → "Criar nova residência"), o campo
-    // Proprietário já chega preenchido e travado — ver renderOwnerFields().
-    ...(typeof s.ownerId === "string" && s.ownerId ? { ownerId: s.ownerId } : {}),
   }),
   component: PropertyEditor,
 });
@@ -247,7 +242,6 @@ type FormState = {
     airbnb_cancellation_policy: string | null;
     airbnb_safety_info: string | null;
     property_type_id: string | null;
-    guide_created: boolean;
     /** Proprietário (property_owners) — regra: sem imóvel vinculado a um
      * proprietário cadastrado, sem guia. */
     owner_contact_id: string | null;
@@ -348,7 +342,6 @@ function emptyForm(): FormState {
       airbnb_cancellation_policy: null,
       airbnb_safety_info: null,
       property_type_id: null,
-      guide_created: false,
       owner_contact_id: null,
       cleaning_price_normal_cents: null,
       cleaning_price_full_cents: null,
@@ -378,35 +371,30 @@ function slugify(s: string) {
 
 function PropertyEditor() {
   const { id } = Route.useParams();
-  const isNew = id === "new";
-  const navigate = useNavigate();
   const search = Route.useSearch();
   const backTo = search.returnTo || "/admin/guias";
   // Detalhamento do imóvel já vem carregado em segundo plano: abrir a seção
   // é instantâneo, sem "Carregando…".
-  usePrefetchPropertyDetails(isNew ? null : id);
+  usePrefetchPropertyDetails(id);
   // Presença em tempo real: quem mais está nesta mesma tela agora, e o que
   // está digitando (piloto — ver usePresence.ts para estender a outras telas).
-  const presence = usePresence(!isNew ? `property:${id}` : null);
+  const presence = usePresence(`property:${id}`);
   // Instantâneo de verdade pra QUALQUER escrita neste imóvel — não só a de
   // quem está com a tela aberta. Antes, um "Salvar" só refletia na mesma
   // aba/sessão que salvou; outro usuário com este mesmo imóvel aberto em
   // outro navegador só via a mudança se desse refresh manual.
   useRealtimeInvalidate(
     `property-live:${id}`,
-    !isNew
-      ? [
-          { table: "properties", filter: `id=eq.${id}` },
-          { table: "property_manual_items", filter: `property_id=eq.${id}` },
-          { table: "property_faqs", filter: `property_id=eq.${id}` },
-          { table: "property_checkout_items", filter: `property_id=eq.${id}` },
-          { table: "property_emergency_contacts", filter: `property_id=eq.${id}` },
-          { table: "property_recommendations", filter: `property_id=eq.${id}` },
-        ]
-      : [],
+    [
+      { table: "properties", filter: `id=eq.${id}` },
+      { table: "property_manual_items", filter: `property_id=eq.${id}` },
+      { table: "property_faqs", filter: `property_id=eq.${id}` },
+      { table: "property_checkout_items", filter: `property_id=eq.${id}` },
+      { table: "property_emergency_contacts", filter: `property_id=eq.${id}` },
+      { table: "property_recommendations", filter: `property_id=eq.${id}` },
+    ],
     [["property", id]],
     {
-      enabled: !isNew,
       // Se você tem edição local não salva, recarregar agora apagaria o que
       // está digitando — nesse caso só avisamos, sem sobrescrever sozinho.
       shouldRefetch: () => !dirtyRef.current,
@@ -418,7 +406,6 @@ function PropertyEditor() {
 
   const fetchProp = useServerFn(getMyProperty);
   const save = useServerFn(upsertProperty);
-  const { impersonation } = useImpersonation();
   const enrich = useServerFn(enrichFromMapsLink);
   const generateCityRefs = useServerFn(generateCityReferences);
   const listGeneratedCityRefs = useServerFn(listCityReferences);
@@ -430,14 +417,12 @@ function PropertyEditor() {
   const { data: poiCountsData } = useQuery({
     queryKey: ["admin", "poi-counts", id],
     queryFn: () => fetchPoiCounts({ data: { property_id: id } }),
-    enabled: !isNew,
     staleTime: 30_000,
   });
   const poiCounts = poiCountsData?.counts;
   const { data: marketplaceClicksData } = useQuery({
     queryKey: ["admin", "marketplace-clicks", id],
     queryFn: () => fetchMarketplaceClicks({ data: { property_id: id } }),
-    enabled: !isNew,
     staleTime: 30_000,
   });
   const marketplaceClicks = marketplaceClicksData?.counts ?? {};
@@ -452,7 +437,6 @@ function PropertyEditor() {
   const { data: sigmaState } = useQuery({
     queryKey: ["sigma-pack-state", id],
     queryFn: () => sigmaStateFn({ data: { property_id: id } }),
-    enabled: !isNew,
   });
   const sigmaLocked = !!sigmaState?.active_city_key;
 
@@ -471,15 +455,10 @@ function PropertyEditor() {
   const { data: providersData } = useQuery({
     queryKey: ["property-providers", id],
     queryFn: () => listProvidersFn({ data: { propertyId: id } }),
-    enabled: !isNew,
     staleTime: 30_000,
   });
 
-  const [form, setForm] = useState<FormState>(() => {
-    const base = emptyForm();
-    if (isNew && search.ownerId) base.property.owner_contact_id = search.ownerId;
-    return base;
-  });
+  const [form, setForm] = useState<FormState>(() => emptyForm());
   const formRef = useRef(form);
   formRef.current = form;
 
@@ -500,7 +479,7 @@ function PropertyEditor() {
   // rodapé, com a mensagem real do erro ao passar o mouse.
   const [autoSaveError, setAutoSaveError] = useState<string | null>(null);
   // Snapshot (JSON) do último `property` confirmado como salvo — usado só
-  // pela tela enxuta "editar propriedade" (!isNew) pra decidir se a barra de
+  // pela tela enxuta "editar propriedade" pra decidir se a barra de
   // Cancelar/Salvar alterações aparece: precisa ser estado (não ref, como o
   // `dirtyRef` acima) porque um ref não dispara re-render — ficaria
   // "grudado" mostrando a barra até algum outro campo mudar por acaso.
@@ -526,7 +505,6 @@ function PropertyEditor() {
   const { data, isLoading } = useQuery({
     queryKey: ["property", id],
     queryFn: () => fetchProp({ data: { id } }),
-    enabled: !isNew,
   });
 
   // Realtime: quando outro guia vinculado altera o "Aqui pertinho", o trigger
@@ -534,7 +512,7 @@ function PropertyEditor() {
   // `recommendations` do form — jamais reidratamos o form inteiro, para não
   // sobrescrever edições não salvas em outras abas (nome, wifi, host, faqs...).
   useEffect(() => {
-    if (isNew || !id) return;
+    if (!id) return;
     let debounce: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
     async function refreshRecsOnly() {
@@ -592,10 +570,10 @@ function PropertyEditor() {
       if (debounce) clearTimeout(debounce);
       void supabase.removeChannel(channel);
     };
-  }, [id, isNew]);
+  }, [id]);
 
   useEffect(() => {
-    if (!data || isNew) return;
+    if (!data) return;
     const p = data.property as Record<string, unknown> | null;
     if (!p) return;
     // O link do Maps que já veio salvo do banco NUNCA re-dispara enriquecimento:
@@ -708,7 +686,6 @@ function PropertyEditor() {
         ((p as Record<string, unknown>).airbnb_cancellation_policy as string | null) ?? null,
       airbnb_safety_info: ((p as Record<string, unknown>).airbnb_safety_info as string | null) ?? null,
       property_type_id: ((p as Record<string, unknown>).property_type_id as string | null) ?? null,
-      guide_created: ((p as Record<string, unknown>).guide_created as boolean) ?? false,
       owner_contact_id: ((p as Record<string, unknown>).owner_contact_id as string | null) ?? null,
       cleaning_price_normal_cents:
         ((p as Record<string, unknown>).cleaning_price_normal_cents as number | null) ?? null,
@@ -768,7 +745,7 @@ function PropertyEditor() {
         (data.recommendations ?? []).filter((r: Record<string, unknown>) => r.scope === "nearby"),
       );
     }, 0);
-  }, [data, isNew]);
+  }, [data]);
 
   // Marca se há edição local ainda não salva — usado pra decidir se uma
   // atualização em tempo real vinda de outra pessoa pode recarregar a tela
@@ -838,7 +815,7 @@ function PropertyEditor() {
     }
     setEnriching(true);
     try {
-      const r = await enrich({ data: { mapsUrl: form.property.maps_url, propertyId: id !== "new" ? id : undefined } });
+      const r = await enrich({ data: { mapsUrl: form.property.maps_url, propertyId: id } });
       // O endereço aparece na hora: aplicamos o resultado imediatamente e só
       // depois disparamos a geração das referências da cidade em segundo plano.
       setForm((f) => ({
@@ -1031,7 +1008,6 @@ function PropertyEditor() {
   }
 
   async function handleSave(
-    overrides?: Partial<FormState["property"]>,
     opts?: { silent?: boolean; snapshot?: FormState; editVersion?: number },
   ) {
     const silent = opts?.silent === true;
@@ -1076,12 +1052,8 @@ function PropertyEditor() {
     if (silent) setAutoSaving(true);
     else setSaving(true);
     try {
-      // `overrides` existe para casos como "Criar guia": precisamos gravar
-      // guide_created=true NA MESMA chamada de save, sem esperar um ciclo de
-      // render (setForm/update() é assíncrono — chamar handleSave logo depois
-      // de um update() leria form.property desatualizado).
-      const propertySource = overrides ? { ...formToSave.property, ...overrides } : formToSave.property;
-      // Ver comentário acima: sem campo "Nome" em "A casa", um imóvel novo
+      const propertySource = formToSave.property;
+      // Ver comentário acima: sem campo "Nome" em "A casa", um imóvel
       // (ou qualquer imóvel que ainda não tenha ganhado um nome pela aba "O
       // guia") é salvo com um nome provisório derivado do endereço — nunca
       // vazio, pois o banco exige `name` preenchido. A pessoa troca por um
@@ -1095,7 +1067,7 @@ function PropertyEditor() {
       const galleryImages = propertySource.gallery_images.filter((u) => u.trim()).slice(0, 4);
       const currentSections = sectionSnapshots({ ...formToSave, property: propertySource });
       let sections: Record<string, boolean> | null = null;
-      if (silent && !isNew && savedSectionsRef.current && !overrides) {
+      if (silent && savedSectionsRef.current) {
         const prev = savedSectionsRef.current;
         sections = {
           property: prev.p !== currentSections.p,
@@ -1112,8 +1084,7 @@ function PropertyEditor() {
       }
       const payload = {
         sections,
-        id: isNew ? null : id,
-        ownerId: isNew ? (impersonation?.userId ?? null) : null,
+        id,
         property: {
           ...propertySource,
           name: derivedName,
@@ -1212,7 +1183,7 @@ function PropertyEditor() {
         queryClient.invalidateQueries({ queryKey: ["property", id] });
       }
       savedSectionsRef.current = { ...(savedSectionsRef.current ?? {}), ...currentSections };
-      if (!silent) toast.success(isNew ? "Imóvel criado" : "Guia salvo");
+      if (!silent) toast.success("Guia salvo");
       setAutoSaveError(null);
       if (editVersionRef.current === saveVersion) dirtyRef.current = false;
       // Atualiza o snapshot usado pela barra de Cancelar/Salvar alterações de
@@ -1230,12 +1201,6 @@ function PropertyEditor() {
       // Bidirecional: a ficha do proprietário (Stakeholders) lê os mesmos
       // campos direto da tabela "properties" — mas fica em cache próprio.
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "stakeholder-detail", ...mode });
-      if (isNew)
-        navigate({
-          to: "/admin/properties/$id",
-          params: { id: r.id },
-          search: search.returnTo ? { returnTo: search.returnTo } : undefined,
-        });
     } catch (e) {
       const msg = friendlyErrorMessage(e, "Erro ao salvar");
       if (!silent) toast.error(msg);
@@ -1254,7 +1219,7 @@ function PropertyEditor() {
   // alteração enquanto o usuário está na aba "recs". "Pela cidade" já é
   // persistido inline em city_references via mutations próprias.
   useEffect(() => {
-    if (!hydratedRef.current || isNew || saving || readOnly) return;
+    if (!hydratedRef.current || saving || readOnly) return;
     const nearby = form.recommendations.filter((r) => r.scope === "nearby");
     const snapshot = JSON.stringify(nearby);
     if (snapshot === lastSavedRecsRef.current) return;
@@ -1304,12 +1269,12 @@ function PropertyEditor() {
       if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.recommendations, isNew]);
+  }, [form.recommendations]);
 
   // ---- Sincronização instantânea entre quem está nesta tela (estilo Miro) ----
   // Cada seção é transmitida na hora para os outros navegadores; quem recebe
   // só exibe (não regrava) — a gravação é feita por quem editou.
-  const liveEnabled = !isNew && hydratedRef.current;
+  const liveEnabled = hydratedRef.current;
   const applyRemote = (key: "property" | "manual" | "emergency" | "faqs" | "checkout", snap: string) =>
     (v: unknown) => {
       suppressHydrationAutosaveRef.current = true;
@@ -1357,7 +1322,7 @@ function PropertyEditor() {
       suppressHydrationAutosaveRef.current = false;
       return;
     }
-    if (!hydratedRef.current || isNew || readOnly || saving) {
+    if (!hydratedRef.current || readOnly || saving) {
       globalSnapshotRef.current = formKey;
       return;
     }
@@ -1369,7 +1334,7 @@ function PropertyEditor() {
     if (globalTimerRef.current) clearTimeout(globalTimerRef.current);
     globalTimerRef.current = setTimeout(() => {
       globalSnapshotRef.current = formKey;
-      void handleSave(undefined, {
+      void handleSave({
         silent: true,
         snapshot: formRef.current,
         editVersion: editVersionRef.current,
@@ -1379,7 +1344,7 @@ function PropertyEditor() {
       if (globalTimerRef.current) clearTimeout(globalTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formKey, isNew, readOnly, saving]);
+  }, [formKey, readOnly, saving]);
 
   // Precisa ser calculado e chamado ANTES do "return" de carregamento abaixo:
   // hooks não podem ser condicionais. Chamar useGuidePreviewUrl depois do
@@ -1390,13 +1355,11 @@ function PropertyEditor() {
   // "Editar guia" pela primeira vez (e que some ao clicar em "Tentar de novo",
   // pois a 2ª tentativa já reaproveita os dados em cache e nunca passa pelo
   // estado isLoading=true).
-  const savedSlug = !isNew
-    ? ((data?.property as Record<string, unknown> | undefined)?.slug as string | undefined)
-    : undefined;
+  const savedSlug = (data?.property as Record<string, unknown> | undefined)?.slug as string | undefined;
   const previewSlug = savedSlug || form.property.slug;
   const previewUrl = useGuidePreviewUrl(previewOpen ? previewSlug : null);
 
-  if (!isNew && isLoading) {
+  if (isLoading) {
     return <div className="max-w-4xl mx-auto px-6 py-10 text-sm text-muted-foreground">Carregando…</div>;
   }
 
@@ -1539,7 +1502,7 @@ function PropertyEditor() {
   );
   const currentOwner = propertyOwnerOptions.find((o) => o.id === form.property.owner_contact_id);
   const showPreview = !!previewSlug;
-  const showPlaybook = !isNew && !!id;
+  const showPlaybook = !!id;
   const showMaps = !!(form.property.garage_maps_url || form.property.maps_url || form.property.address);
   const propertyAddressLine = [form.property.address, form.property.city].filter((v) => (v ?? "").trim()).join(", ") || null;
 
@@ -1583,11 +1546,9 @@ function PropertyEditor() {
               <p className="ds-page-subtitle">
                 Monte a curadoria de dicas locais deste imóvel.
               </p>
-              {!isNew ? (
-                <div className="ds-scroll-x items-center gap-2">
-                  <PresenceAvatars users={presence.users} />
-                </div>
-              ) : null}
+              <div className="ds-scroll-x items-center gap-2">
+                <PresenceAvatars users={presence.users} />
+              </div>
             </div>
 
             {(showPreview || showMaps || showPlaybook) && (
@@ -1658,7 +1619,7 @@ function PropertyEditor() {
           <div>
             {/* ================= RECOMENDAÇÕES ================= */}
             <div className={TAB_CONTENT}>
-              {!isNew && <SigmaActiveBanner propertyId={id} />}
+              <SigmaActiveBanner propertyId={id} />
               <div className={SECTION_LIST}>
               <SectionGroup defaultOpenId="marketplace">
                 {marketplaceNode}
@@ -1916,7 +1877,7 @@ function PropertyEditor() {
           className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/85 px-4 pt-3 pb-3.5 backdrop-blur-[10px]"
         >
           <div className="mx-auto flex max-w-[420px] flex-col items-center gap-2">
-            {!readOnly && !isNew && (
+            {!readOnly && (
               <p
                 className={`text-center text-[11px] inline-flex w-full items-center justify-center gap-1.5 ${
                   autoSaveError ? "ds-falta" : "ds-faint"

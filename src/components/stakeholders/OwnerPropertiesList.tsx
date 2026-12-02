@@ -14,7 +14,6 @@ import {
   LogOut,
   MapPin,
   MoreHorizontal,
-  Plus,
   Link2,
   RefreshCw,
   Users,
@@ -664,15 +663,7 @@ export function OwnerPropertiesList({
                             <BookOpen className="size-3.5 text-muted-foreground" /> Ver o Guia
                             Digital
                           </button>
-                        ) : (
-                          <Link
-                            to="/admin/properties/$id"
-                            params={{ id: p.id }}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
-                          >
-                            <Plus className="size-3.5 text-muted-foreground" /> Criar Guia Digital
-                          </Link>
-                        )}
+                        ) : null}
                         <button
                           type="button"
                           disabled={!mapsLinkOf(p)}
