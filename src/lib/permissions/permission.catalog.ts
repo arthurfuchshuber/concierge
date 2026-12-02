@@ -109,7 +109,6 @@ const GUIAS: Def[] = [
     "Residências, guias públicos e conteúdo do hóspede."),
 
   tab("tenant.guias.imoveis", "Imóveis", 10),
-  act("tenant.guias.imoveis.criar", "Criar guia", 10),
   act("tenant.guias.imoveis.duplicar", "Duplicar guia", 20),
   act("tenant.guias.imoveis.publicar", "Publicar / despublicar", 30),
   act("tenant.guias.imoveis.excluir", "Excluir guia", 40),
@@ -287,7 +286,7 @@ const RAW_CATALOG: Def[] = [
 
 /**
  * Deriva o pai de um slug quando ele não foi informado explicitamente:
- * `tenant.guias.imoveis.criar` → `tenant.guias.imoveis`.
+ * `tenant.guias.imoveis.publicar` → `tenant.guias.imoveis`.
  */
 function parentFromSlug(slug: string): string | null {
   const parts = slug.split(".");

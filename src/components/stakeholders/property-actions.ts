@@ -30,7 +30,6 @@ export type PropertyListItem = {
   airbnb_bed_count?: number | null;
   airbnb_listing_url?: string | null;
   published?: boolean | null;
-  guide_created?: boolean | null;
   slug: string;
   /** Preenchido pela lista: id do anúncio na conexão com o Airbnb. */
   airbnbListingId?: string | null;
@@ -60,9 +59,9 @@ export function airbnbUrlOf(p: PropertyListItem): string | null {
   return null;
 }
 
-/** "Guia ativo" = guia criado e publicado. Sem ele o menu oferece "Criar Guia Digital". */
+/** "Guia ativo" = guia publicado (todo imóvel nasce da conexão com o Airbnb já com o guia). */
 export function hasActiveGuide(p: PropertyListItem): boolean {
-  return !!p.guide_created && !!p.published && !!p.slug;
+  return !!p.published && !!p.slug;
 }
 
 export function openPublicGuide(slug: string) {

@@ -5,9 +5,6 @@ import { CARD_OWNER, ownerLabel } from "@/components/dashboard/card-colors";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Compass, Home } from "lucide-react";
 import { useSearch } from "@tanstack/react-router";
-import { useServerFn as useServerFnGuias } from "@tanstack/react-start";
-import { useQuery as useQueryGuias } from "@tanstack/react-query";
-import { countPropertyOwners } from "@/lib/stakeholders.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useGuidePreviewUrl } from "@/hooks/useGuidePreviewUrl";
 import { useServerFn } from "@tanstack/react-start";
@@ -47,7 +44,6 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
-  Plus,
   ExternalLink,
   Trash2,
   Lock,
@@ -115,7 +111,6 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminListUserPropertiesFull } from "@/lib/admin-subs.functions";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { listMyAccounts } from "@/lib/active-account.functions";
-import { useAccess } from "@/lib/permissions/useAccess";
 
 import { Eye } from "lucide-react";
 import { useRestorableState } from "@/lib/window-restore";
@@ -218,12 +213,6 @@ function Dashboard() {
     isSaasAdmin &&
     !isMemberOfImpersonated;
 
-  // Permissão de criação de guias — vale para a conta inteira.
-  const createAccess = useAccess("tenant.guias.imoveis.criar", "criar");
-  // Enquanto carrega, tratamos como "sem permissão" para nunca exibir UI de criação indevidamente.
-  const canCreate = createAccess.loading ? false : createAccess.allowed;
-  const NO_PERMISSION_MSG =
-    "Você não tem permissão de acesso. Procure o administrador deste cadastro.";
 
   const [view, setView] = useRestorableState<"split" | "grid">("admin.guias:Dashboard:view", "split", { perInstance: true });
   const [statCard, setStatCard] = useState<"published" | "draft" | "incomplete" | null>(null);
@@ -416,38 +405,8 @@ function Dashboard() {
 
   const planLimit = sub.maxGuides;
   const remaining = Math.max(0, planLimit - count);
-  const reachedLimit = planLimit > 0 && count >= planLimit;
-  // Só entram na aba Guias os imóveis que já têm um guia efetivamente criado
-  // (guide_created) — um imóvel recém-cadastrado via "Criar nova residência"
-  // (Proprietários) fica de fora desta lista até alguém clicar
-  // em "Criar guia" para ele. Ele continua existindo normalmente (dashboard,
-  // calendário, kanban funcionam sem guia) — só não aparece aqui.
-  const guideRows = useMemo(() => (data ?? []).filter((p: any) => !!p.guide_created), [data]);
-  // Candidatos para o picker do "Novo guia": imóveis já cadastrados que ainda
-  // não têm guia. "Novo guia" nunca cria um imóvel do zero — isso só acontece
-  // em "Criar nova residência", dentro do proprietário em Proprietários.
-  const propertiesWithoutGuide = useMemo(
-    () => (data ?? []).filter((p: any) => !p.guide_created),
-    [data],
-  );
-  const [guidePickerOpen, setGuidePickerOpen] = useRestorableState("admin.guias:Dashboard:guidePickerOpen", false, { perInstance: true });
-  const [pickerSearch, setPickerSearch] = useState("");
-  const filteredPropertiesWithoutGuide = useMemo(() => {
-    const q = pickerSearch.trim().toLowerCase();
-    if (!q) return propertiesWithoutGuide;
-    return propertiesWithoutGuide.filter((p: any) =>
-      [p.name, p.address, p.city, p.country].filter(Boolean).join(" ").toLowerCase().includes(q),
-    );
-  }, [propertiesWithoutGuide, pickerSearch]);
-
-  function openGuidePicker() {
-    if (!canCreate) {
-      toast.error(NO_PERMISSION_MSG);
-      return;
-    }
-    setPickerSearch("");
-    setGuidePickerOpen(true);
-  }
+  // Todo imóvel nasce da conexão com o Airbnb já com o guia digital.
+  const guideRows = data ?? [];
 
   const filtered = useMemo(() => {
     const q = search.trim();
@@ -504,30 +463,6 @@ function Dashboard() {
   );
   const readyList = filtered.filter((p) => p.published && guideCompleteness(p as any).score >= 100);
   const groupCount = [draftList, attentionList, readyList].filter((l) => l.length > 0).length;
-
-  // Trava: nenhum guia pode ser criado sem um proprietário cadastrado em
-  // Proprietários (fonte da verdade das propriedades).
-  const ownersCountFn = useServerFnGuias(countPropertyOwners);
-  const ownersCount = useQueryGuias({
-    queryKey: ["property-owners-count", impersonation?.userId ?? "self"],
-    queryFn: async () => {
-      try {
-        return await ownersCountFn();
-      } catch {
-        return { count: 0 };
-      }
-    },
-    staleTime: 30_000,
-    retry: false,
-  });
-  // isSuccess (não só "tem data?") importa aqui: antes disso, ownersCount.data
-  // é `undefined` e `?? 0` fazia noOwners virar `true` por um instante em
-  // TODA carga da página — mesmo para conta com proprietário cadastrado —
-  // porque a query ainda não tinha resolvido. Resultado: o aviso amarelo
-  // piscava no topo por uns milissegundos e sumia assim que a contagem real
-  // chegava. Só decidimos "sem proprietário" depois que a contagem realmente
-  // veio.
-  const noOwners = ownersCount.isSuccess && (ownersCount.data?.count ?? 0) === 0;
 
   const panelFiltersActive =
     statusFilter !== "all" ||
@@ -605,19 +540,6 @@ function Dashboard() {
         </div>
       )}
 
-      {noOwners && !readOnly && (
-        <div className="ds-surface border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm flex items-center gap-3">
-          <AlertTriangle className="size-4 text-amber-500 shrink-0" />
-          <span className="flex-1">
-            Cadastre ao menos um proprietário em{" "}
-            <Link to="/admin/proprietarios" className="underline underline-offset-2 font-medium">
-              Proprietários
-            </Link>{" "}
-            para liberar a criação de novos guias.
-          </span>
-        </div>
-      )}
-
       <PageShell title={pageTitle} subtitle={pageSubtitle} />
 
       <div className="ds-card-grid grid-cols-3">
@@ -658,26 +580,6 @@ function Dashboard() {
                   <LayoutGrid className={ACTION_ICON} />
                 )}
               </button>
-              {!readOnly && canCreate && (
-                <button
-                  type="button"
-                  onClick={openGuidePicker}
-                  disabled={reachedLimit || !sub.plan || noOwners}
-                  aria-label="Novo guia"
-                  title={
-                    !sub.plan
-                      ? "Assine o ConciergeIA para criar guias"
-                      : noOwners
-                        ? "Cadastre um proprietário em Proprietários antes de criar guias"
-                        : reachedLimit
-                          ? "Limite de guias desta conta atingido."
-                          : "Novo guia"
-                  }
-                  className={`${ACTION_SEGMENT} text-accent disabled:opacity-40`}
-                >
-                  <Plus className={ACTION_ICON} />
-                </button>
-              )}
               <Popover onOpenChange={(o) => !o && setFilterScreen("root")}>
                 <PopoverTrigger asChild>
                   <button
@@ -867,70 +769,11 @@ function Dashboard() {
       {isLoading ? (
         <LoadingState count={3} />
       ) : !guideRows.length ? (
-        !canCreate || readOnly ? (
-          <EmptyState
-            icon={Home}
-            title="Nenhum guia disponível"
-            description="Não há guias vinculados ao seu acesso nesta conta."
-          />
-        ) : (
-          <div className="ds-surface border border-accent/20 bg-card p-6">
-            <div className="flex items-center justify-between mb-5">
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-accent font-semibold mb-1">
-                  Primeiros passos
-                </p>
-                <h3 className="ds-section-title">Crie seu primeiro guia em minutos</h3>
-              </div>
-              <div className="text-right">
-                <span className="text-2xl font-display text-accent">01</span>
-                <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                  / 05
-                </p>
-              </div>
-            </div>
-            <div className="space-y-3">
-              {(
-                [
-                  { n: "01", label: "Cole o link do Google Maps da sua propriedade", done: false },
-                  { n: "02", label: "Confira o endereço e adicione Wi-Fi", done: false },
-                  { n: "03", label: "Configure os horários de check-in e check-out", done: false },
-                  {
-                    n: "04",
-                    label: "Adicione recomendações de restaurantes e atrações",
-                    done: false,
-                  },
-                  { n: "05", label: "Publique e compartilhe o link com o hóspede", done: false },
-                ] as { n: string; label: string; done: boolean }[]
-              ).map((step) => (
-                <div key={step.n} className="flex items-center gap-3">
-                  <span className="size-7 rounded-full border border-border text-[10px] font-mono text-muted-foreground grid place-items-center shrink-0">
-                    {step.n}
-                  </span>
-                  <span className="text-[13.5px] text-foreground/80">{step.label}</span>
-                </div>
-              ))}
-            </div>
-            <div className={`${ACTION_BAR} mt-5 !w-auto`}>
-              <button
-                type="button"
-                onClick={openGuidePicker}
-                disabled={!sub.plan || noOwners}
-                title={
-                  !sub.plan
-                    ? "Assine o ConciergeIA para criar guias"
-                    : noOwners
-                      ? "Cadastre um proprietário em Proprietários antes de criar guias"
-                      : "Criar meu primeiro guia"
-                }
-                className={`${ACTION_SEGMENT} gap-2 text-accent disabled:opacity-40 lg:w-auto lg:gap-2 lg:px-4`}
-              >
-                <Plus className={ACTION_ICON} />
-                <span>Criar meu primeiro guia</span>
-              </button>
-            </div>
-          </div>
-        )
+        <EmptyState
+          icon={Home}
+          title="Nenhum guia disponível"
+          description="Os guias nascem automaticamente ao conectar os anúncios do Airbnb."
+        />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Search}
@@ -1120,106 +963,6 @@ function Dashboard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* "Novo guia" nunca cria um imóvel novo — só vincula um guia a um
-          imóvel já cadastrado (via "Criar nova residência", em Proprietários)
-          que ainda não tem guia. */}
-      <Dialog open={guidePickerOpen} onOpenChange={setGuidePickerOpen}>
-        {/* rounded-lg (8px) — mesmo raio de "diálogo de formulário" (ds-form-dialog,
-            usado em StakeholderFormDialog) em vez do balão rounded-3xl padrão do
-            componente Dialog. Só o raio do próprio diálogo é ajustado aqui — os
-            cards da lista e a busca já seguem, cada um, seu próprio padrão
-            estabelecido (ds-surface nos cards, cantos retos na busca). */}
-        <DialogContent
-          className="max-w-md rounded-[var(--win-radius)]"
-          // Sem subtítulo (economiza altura) e sem autofoco no campo de busca —
-          // abrir o diálogo já puxando o teclado no mobile atrapalha a
-          // visualização da lista.
-          onOpenAutoFocus={(e) => e.preventDefault()}
-        >
-          <DialogHeader>
-            <DialogTitle>Novo Guia</DialogTitle>
-          </DialogHeader>
-          {/* Mesmo padrão da barra de busca da página (cantos retos, fundo
-              secondary/50, 36px de altura) — sempre visível, igual à barra
-              de ações da própria tela de Guias. */}
-          <div className="relative">
-            <Search className="size-3.5 opacity-60 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              value={pickerSearch}
-              onChange={(e) => setPickerSearch(e.target.value)}
-              placeholder="Buscar por nome, endereço, cidade…"
-              className="h-9 w-full box-border rounded-none border-0 bg-secondary/50 pl-9 pr-8 text-xs font-normal leading-none text-foreground/80 placeholder:text-muted-foreground focus:outline-none focus:bg-secondary transition-colors"
-            />
-            {pickerSearch && (
-              <button
-                type="button"
-                onClick={() => setPickerSearch("")}
-                className="absolute right-2 top-1/2 z-10 -translate-y-1/2 size-6 grid place-items-center rounded-none text-muted-foreground hover:text-foreground"
-                aria-label="Limpar busca"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
-
-          {propertiesWithoutGuide.length === 0 ? (
-            <EmptyState
-              icon={Home}
-              title="Nenhuma residência sem guia"
-              description={
-                "Todas as residências já têm guia. Para cadastrar uma residência nova, use “Criar nova residência” dentro do proprietário, em Proprietários."
-              }
-              action={
-                <Button variant="outline" asChild onClick={() => setGuidePickerOpen(false)}>
-                  <Link to="/admin/proprietarios">Ir para Proprietários</Link>
-                </Button>
-              }
-            />
-          ) : filteredPropertiesWithoutGuide.length === 0 ? (
-            <EmptyState
-              icon={Search}
-              title="Nenhuma residência encontrada"
-              description={`Nenhum resultado para "${pickerSearch}". Tente outro termo.`}
-              action={
-                <Button variant="outline" onClick={() => setPickerSearch("")}>
-                  Limpar busca
-                </Button>
-              }
-            />
-          ) : (
-            <div className="max-h-80 overflow-y-auto -mx-1 px-1 space-y-1.5">
-              {filteredPropertiesWithoutGuide.map((p: any) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    setGuidePickerOpen(false);
-                    navigate({ to: "/admin/properties/$id", params: { id: p.id } });
-                  }}
-                  className="w-full flex items-center gap-3 ds-surface border border-border bg-card px-3 py-2.5 text-left hover:border-foreground/30 hover:bg-secondary/40 transition-colors"
-                >
-                  <div className="size-9 rounded-[0.3rem] bg-secondary overflow-hidden shrink-0">
-                    {p.hero_image_url ? (
-                      <img src={p.hero_image_url} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full grid place-items-center text-muted-foreground">
-                        <Home className="size-4" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-medium truncate">{p.name}</p>
-                    <p className="ds-meta truncate">
-                      {[p.city, p.country].filter(Boolean).join(", ") || "Sem localização"}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       <Dialog
         open={dupTarget !== null}

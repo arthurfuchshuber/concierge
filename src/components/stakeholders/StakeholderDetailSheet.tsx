@@ -2129,7 +2129,7 @@ export function StakeholderDetailSheet({
                 title="Nenhuma residência vinculada"
                 desc={
                   kind === "owner"
-                    ? "Vincule uma residência existente acima ou crie uma nova para este proprietário."
+                    ? "Os imóveis deste proprietário chegam pela conexão com o Airbnb."
                     : "Vincule uma residência existente acima para que este prestador passe a atendê-la."
                 }
               />
@@ -2141,12 +2141,10 @@ export function StakeholderDetailSheet({
                         label: "Publicado",
                         cls: "border-emerald-500/25 bg-emerald-500/10 text-emerald-500",
                       }
-                    : p.guide_created
-                      ? {
-                          label: "Pendente",
-                          cls: "border-amber-500/25 bg-amber-500/10 text-amber-500",
-                        }
-                      : { label: "Sem guia", cls: "border-border text-muted-foreground" };
+                    : {
+                        label: "Pendente",
+                        cls: "border-amber-500/25 bg-amber-500/10 text-amber-500",
+                      };
                   return (
                     <div
                       key={p.id}
