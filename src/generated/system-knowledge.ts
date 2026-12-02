@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-02T14:46:53.946Z";
+export const GENERATED_AT = "2026-12-02T14:55:49.455Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1660,15 +1660,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/ui/corner-close.ts",
     "audience": [],
     "content_hash": "318a89189982f033b02d66ac95c60b11"
-  },
-  {
-    "doc_key": "rule:countAccountGuides",
-    "kind": "rule",
-    "title": "Regra — countAccountGuides",
-    "content": "Contagem GLOBAL de guias da conta (número total de imóveis do titular),\nindependente do recorte de residências visíveis para o caller. Serve para\nindicadores de plano (\"X/900\"), que são informação da conta, não do escopo.",
-    "source_path": "src/lib/properties.functions.ts",
-    "audience": [],
-    "content_hash": "c22a95b71b33ecdaba9ecb14d005de44"
   },
   {
     "doc_key": "rule:COUNTRY_ALIASES",

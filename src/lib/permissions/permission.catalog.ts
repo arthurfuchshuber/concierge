@@ -109,7 +109,6 @@ const GUIAS: Def[] = [
     "Residências, guias públicos e conteúdo do hóspede."),
 
   tab("tenant.guias.imoveis", "Imóveis", 10),
-  act("tenant.guias.imoveis.duplicar", "Duplicar guia", 20),
   act("tenant.guias.imoveis.publicar", "Publicar / despublicar", 30),
   act("tenant.guias.imoveis.excluir", "Excluir guia", 40),
   act("tenant.guias.imoveis.edicao-massa", "Edição em massa", 50),

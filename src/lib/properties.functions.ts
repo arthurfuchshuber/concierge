@@ -34,7 +34,6 @@ const HttpsUrl = z.preprocess(
   z.string().trim().url().max(2048).refine(isHttpsUrl, "Use um link HTTPS válido").optional().nullable(),
 );
 
-
 // Aceita URL HTTPS absoluta OU caminho relativo interno (ex.: /api/public/place-photo?...)
 // usado para fotos do Google Places servidas via proxy do próprio app.
 const ImageUrl = z.preprocess(
@@ -50,8 +49,6 @@ const ImageUrl = z.preprocess(
     .optional()
     .nullable(),
 );
-
-
 
 const PropertyInput = z.object({
   name: z.string().trim().min(1).max(120),
@@ -196,8 +193,6 @@ const PropertyInput = z.object({
   airbnb_safety_info: z.string().max(10_000).optional().nullable(),
 });
 
-
-
 // Recomendações chegam de várias fontes (Google, IA, Airbnb, edição manual).
 // Um número com casas decimais, um texto longo demais ou um tipo novo não
 // podem travar o salvamento do guia inteiro: normaliza antes de validar.
@@ -230,7 +225,6 @@ const RecInput = z.object({
   maps_url: z.preprocess((v) => { const r = HttpsUrl.safeParse(v); return r.success ? v : null; }, HttpsUrl),
   place_id: z.preprocess(clip(200), z.string().max(200).optional().nullable()),
 });
-
 
 export const listMyProperties = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -288,47 +282,6 @@ export const listPropertiesForAccount = createServerFn({ method: "POST" })
     const { attachOwnerNames } = await import("@/lib/property-owner-names.server");
     return await attachOwnerNames(context.supabase as never, signed);
   });
-
-
-
-/**
- * Contagem GLOBAL de guias da conta (número total de imóveis do titular),
- * independente do recorte de residências visíveis para o caller. Serve para
- * indicadores de plano ("X/900"), que são informação da conta, não do escopo.
- */
-export const countAccountGuides = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {}),
-  )
-  .handler(async ({ data, context }) => {
-    const { userId } = context;
-    const target = data.ownerId ?? userId;
-    if (target !== userId) {
-      // Só conta a conta de terceiros se o caller for membro ativo ou admin SaaS.
-      const { data: isMember } = await context.supabase.rpc("is_account_member", {
-        _user_id: userId,
-        _owner_id: target,
-      });
-      if (!isMember) {
-        const { data: isAdmin } = await context.supabase.rpc("has_role", {
-          _user_id: userId,
-          _role: "admin",
-        });
-        if (!isAdmin) return { count: 0 };
-      }
-    }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { count, error } = await supabaseAdmin
-      .from("properties")
-      .select("id", { count: "exact", head: true })
-      .eq("owner_id", target);
-    if (error) return { count: 0 };
-    return { count: count ?? 0 };
-  });
-
-
-
 
 // Versão leve: apenas os campos necessários para seleção de imóveis em UIs
 // como o CopyRecsDialog. Não carrega imagens assinadas, reduz payload.
@@ -426,8 +379,6 @@ export const PER_PROPERTY_FIELDS = [
   "address", "maps_url", "garage_maps_url",
 ] as const;
 
-
-
 const BulkListsInput = z.object({
   manual: z.array(z.object({
     title: z.string().min(1).max(120),
@@ -508,7 +459,6 @@ export const bulkFetchProperties = createServerFn({ method: "POST" })
       },
     };
   });
-
 
 export const bulkUpdateProperties = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -598,8 +548,6 @@ export const bulkUpdateProperties = createServerFn({ method: "POST" })
         });
       }
     }
-
-
 
     function isEmpty(v: unknown): boolean {
       return v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
@@ -726,7 +674,6 @@ export const bulkUpdateProperties = createServerFn({ method: "POST" })
     return { updated: updatedSet.size };
   });
 
-
 export const getMyProperty = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
@@ -797,7 +744,6 @@ const SavePropertyInput = z.object({
     checkout: z.boolean().optional(),
   }).optional().nullable(),
 });
-
 
 export const upsertProperty = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -910,8 +856,6 @@ export const upsertProperty = createServerFn({ method: "POST" })
       }
     }
 
-
-
     // Quando o operador é membro atuando dentro de outra conta, valida a
     // permissão `library_edit` e escreve com o cliente admin (as policies
     // RLS de properties/child tables permitem apenas o titular ou admin).
@@ -1011,7 +955,6 @@ export const upsertProperty = createServerFn({ method: "POST" })
       if (insErr) throw safeDbError("properties", insErr);
     };
 
-
     if (want("recommendations")) {
       // Um mesmo lugar do Google só entra UMA vez por quadrante. Trocar o
       // link do Maps somava a lista nova à antiga sem conferir o place_id, e
@@ -1091,7 +1034,6 @@ export const upsertProperty = createServerFn({ method: "POST" })
 
     return { id, airbnb: airbnbSync };
   });
-
 
 /**
  * Transferência DELIBERADA do proprietário (property_owners) de um imóvel —
@@ -1266,153 +1208,4 @@ export const copyCityRecsToProperties = createServerFn({ method: "POST" })
     }
 
     return { copied, total: targets.length };
-  });
-
-// ---- DUPLICATE PROPERTY -------------------------------------------------
-// Duplicates a property (and all its child tables) N times for the same owner.
-// Enforces the plan's max-guides quota — refuses to create more copies than
-// the remaining allowance and reports how many were created vs. skipped.
-export const duplicateProperty = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({
-      id: z.string().uuid(),
-      copies: z.number().int().min(1).max(20),
-    }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { resolveEffectivePlan } = await import("@/lib/plan-guard.server");
-
-    // Load source first — the effective owner may be the account owner (not the caller).
-    const { data: src, error: srcErr } = await supabase
-      .from("properties")
-      .select("*")
-      .eq("id", data.id)
-      .maybeSingle();
-    if (srcErr) throw (await import("@/lib/db-errors.server")).safeDbError("properties", srcErr);
-    if (!src) throw new Error("Guia de origem não encontrado.");
-    // Regra: "sem imóvel [vinculado a um proprietário], sem guia" — a cópia
-    // herda o mesmo proprietário do original, então o original precisa ter um.
-    if (!(src as { owner_contact_id?: string | null }).owner_contact_id) {
-      throw new Error(
-        "Vincule um proprietário a este imóvel antes de duplicá-lo (abra o imóvel e vincule em Proprietários).",
-      );
-    }
-    const sourceOwnerId = (src as { owner_id: string }).owner_id;
-
-    // Plan gate — usa o plano do DONO da propriedade fonte (para membros de equipe).
-    const plan = await resolveEffectivePlan(supabase, userId, { ownerId: sourceOwnerId });
-    if (!plan.hasAccess) {
-      throw new Error("Você precisa de uma assinatura ativa para duplicar guias.");
-    }
-    const { count: currentCount, error: countErr } = await supabaseAdmin
-      .from("properties")
-      .select("id", { count: "exact", head: true })
-      .eq("owner_id", sourceOwnerId);
-    if (countErr) throw new Error("Não foi possível verificar seu limite de guias.");
-    const used = currentCount ?? 0;
-    const remaining = Math.max(0, plan.maxGuides - used);
-    if (remaining <= 0) {
-      throw new Error(
-        `Limite de ${plan.maxGuides} guias definido para esta conta foi atingido. Fale com o suporte.`,
-      );
-    }
-    const toCreate = Math.min(data.copies, remaining);
-    const skipped = data.copies - toCreate;
-
-
-    const [manual, recs, emerg, faqs, checkout] = await Promise.all([
-      supabaseAdmin.from("property_manual_items").select("*").eq("property_id", data.id).order("position"),
-      supabaseAdmin.from("property_recommendations").select("*").eq("property_id", data.id).order("position"),
-      supabaseAdmin.from("property_emergency_contacts").select("*").eq("property_id", data.id).order("position"),
-      supabaseAdmin.from("property_faqs").select("*").eq("property_id", data.id).order("position"),
-      supabaseAdmin.from("property_checkout_items").select("*").eq("property_id", data.id).order("position"),
-    ]);
-
-    // Strip fields that must NOT be copied verbatim.
-    const stripped = { ...(src as Record<string, unknown>) };
-    delete stripped.id;
-    delete stripped.created_at;
-    delete stripped.updated_at;
-    delete stripped.slug;
-    delete stripped.name;
-    delete stripped.owner_id;
-
-    const baseSlug = (src as { slug: string }).slug;
-    const baseName = (src as { name: string }).name;
-    const createdIds: string[] = [];
-
-    // Fetch existing slugs starting with baseSlug once, to find free suffixes.
-    // Use admin client to bypass RLS — the `slug` uniqueness constraint is
-    // global across all owners, so we must see slugs owned by other users too.
-    const { data: existing } = await supabaseAdmin
-      .from("properties")
-      .select("slug")
-      .like("slug", `${baseSlug}-copia%`);
-    const taken = new Set<string>(((existing ?? []) as Array<{ slug: string }>).map((r) => r.slug));
-
-
-    function nextSlug(): string {
-      let n = 1;
-      while (true) {
-        const candidate = n === 1 ? `${baseSlug}-copia` : `${baseSlug}-copia-${n}`;
-        if (!taken.has(candidate)) {
-          taken.add(candidate);
-          return candidate;
-        }
-        n += 1;
-      }
-    }
-
-    for (let i = 0; i < toCreate; i++) {
-      const newSlug = nextSlug();
-      const suffix = createdIds.length === 0 ? " (cópia)" : ` (cópia ${createdIds.length + 1})`;
-      const newName = `${baseName}${suffix}`;
-
-      const { data: inserted, error: insErr } = await supabase
-        .from("properties")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .insert({ ...(stripped as any), owner_id: sourceOwnerId, slug: newSlug, name: newName, published: false })
-        .select("id")
-        .single();
-      if (insErr) throw (await import("@/lib/db-errors.server")).safeDbError("properties", insErr);
-      const newId = (inserted as { id: string }).id;
-      createdIds.push(newId);
-
-      // Copy child tables via admin (owner_id is inherited via property_id + RLS).
-      const cloneRows = (
-        rows: unknown[] | null | undefined,
-      ): Array<Record<string, unknown>> =>
-        (rows ?? []).map((r) => {
-          const row = { ...(r as Record<string, unknown>) };
-          delete row.id;
-          delete row.created_at;
-          delete row.updated_at;
-          row.property_id = newId;
-          return row;
-        });
-
-      const manualRows = cloneRows(manual.data);
-      const recsRows = cloneRows(recs.data);
-      const emergRows = cloneRows(emerg.data);
-      const faqsRows = cloneRows(faqs.data);
-      const checkoutRows = cloneRows(checkout.data);
-
-      await Promise.all([
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        manualRows.length ? supabaseAdmin.from("property_manual_items").insert(manualRows as any) : Promise.resolve(),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        recsRows.length ? supabaseAdmin.from("property_recommendations").insert(recsRows as any) : Promise.resolve(),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        emergRows.length ? supabaseAdmin.from("property_emergency_contacts").insert(emergRows as any) : Promise.resolve(),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        faqsRows.length ? supabaseAdmin.from("property_faqs").insert(faqsRows as any) : Promise.resolve(),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        checkoutRows.length ? supabaseAdmin.from("property_checkout_items").insert(checkoutRows as any) : Promise.resolve(),
-      ]);
-    }
-
-    return { created: createdIds.length, skipped, requested: data.copies, remainingBefore: remaining };
   });
