@@ -169,3 +169,58 @@ describe("slot autônomo · nenhuma tag crua e credencial real antes do envio", 
     expect(r).toMatchObject({ handoff: true, reply: "Já avisei a equipe." });
   });
 });
+
+// ───────────── CASO CAROLINA (Studio 105, 03/12/2026 15:59): ponto órfão e bullet no Airbnb ─────────────
+describe("[[CREDENCIAIS]] · pontuação e formatação no canal (caso Carolina)", () => {
+  const ORPHAN = /^[ \t]*[.,;:!?…]+[ \t]*$/m;
+  const GATE = { lockCode: null, gateCode: "2610", pinCode: null, wifiPassword: null, accessInstructions: null };
+
+  it("mensagem real: 'A senha para abrir o cadeado é [[CREDENCIAIS]].' não gera linha só com '.' nem bullet", () => {
+    const reply =
+      "Carolina, o portãozinho de pedestres abre com a tag que fica guardada dentro do cadeado-cofre de número 02, fixado no próprio portão.\n\nA senha para abrir o cadeado é [[CREDENCIAIS]].\n\nDentro dele você encontrará a tag para encostar no leitor do portão e a chave do studio. Você já conseguiu abrir o cadeado-cofre e retirar a tag?";
+    const r = resolveOutboundText(reply, ctx({ credentials: GATE, guestText: "Como abro o portão?" }));
+    expect(r.text).not.toMatch(ORPHAN);
+    expect(r.text).not.toContain("•");
+    expect(r.text).toContain("A senha para abrir o cadeado é:\nCódigo do portão: 2610\n\nDentro dele você encontrará");
+    expect(r.text).not.toMatch(/\n{3,}/);
+    expect(r.credentialsDelivered).toBe(true);
+  });
+
+  it("'A senha do cofre é [[CREDENCIAIS]]. Boa estadia!' ⇒ nunca '. Boa estadia!' nem linha com '.'", () => {
+    for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const) {
+      const r = resolveOutboundText("A senha do cofre é [[CREDENCIAIS]]. Boa estadia!", ctx({ surface, guestText: "qual a senha do cofre?" }));
+      expect(r.text, surface).not.toMatch(ORPHAN);
+      expect(r.text, surface).not.toMatch(/(^|\n)\s*[.,;:!?]\s*Boa estadia!/);
+      expect(r.text, surface).toMatch(/\n\nBoa estadia!$/);
+      expect(r.text, surface).toMatch(/^A senha do cofre é:\n/);
+    }
+  });
+
+  it("com quebras: 'O acesso é\\n\\n[[CREDENCIAIS]].\\n\\nQualquer dúvida me avise.' sai sem ponto flutuante", () => {
+    const r = resolveOutboundText("O acesso é\n\n[[CREDENCIAIS]].\n\nQualquer dúvida me avise.", ctx({ guestText: "cheguei" }));
+    expect(r.text).toBe("O acesso é:\nCódigo da fechadura/cofre: 2610\nCódigo do portão: 4455\n\nQualquer dúvida me avise.");
+  });
+
+  it("Airbnb: credenciais injetadas sem '• ', sem '**' e sem linhas órfãs; valores intactos", () => {
+    const weird = { ...CREDS, wifiPassword: "_casa*praia_" };
+    const r = resolveOutboundText("Seguem os dados [[CREDENCIAIS]] , qualquer coisa me chama.", ctx({ credentials: weird, guestText: "qual a senha do wifi e da porta?" }));
+    expect(r.text).not.toMatch(/•|\*\*/);
+    expect(r.text).not.toMatch(ORPHAN);
+    expect(r.text).toContain("Senha do Wi-Fi: _casa*praia_");
+    expect(r.text).toMatch(/^Seguem os dados:\nCódigo/);
+  });
+
+  it("WhatsApp e guia mantêm a lista; frase terminada em ponto não ganha ':'", () => {
+    const wa = resolveOutboundText("Aqui estão os dados. [[CREDENCIAIS]] Boa estadia!", ctx({ surface: "whatsapp", guestText: "cheguei" }));
+    expect(wa.text).toContain("• Código da fechadura/cofre: *2610*");
+    expect(wa.text).toMatch(/^Aqui estão os dados\.\n\n•/);
+    expect(wa.text).not.toMatch(ORPHAN);
+  });
+
+  it("marcador no início e pontuação solta em qualquer ponto nunca viram linha própria", () => {
+    const r = applyCredentials("[[CREDENCIAIS]]!\n\n.\n\nAté logo.", CREDS, { surface: "airbnb", guestText: "cheguei" });
+    expect(r.text).not.toMatch(ORPHAN);
+    expect(r.text.startsWith("Código da fechadura/cofre: 2610")).toBe(true);
+    expect(r.text.endsWith("Até logo.")).toBe(true);
+  });
+});

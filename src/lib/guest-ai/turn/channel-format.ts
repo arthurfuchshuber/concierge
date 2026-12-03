@@ -101,3 +101,20 @@ export function formatForChannel(text: string, surface: GuestSurface | string): 
     surface === "airbnb" ? forAirbnb(protectedText) : surface === "whatsapp" ? forWhatsApp(protectedText) : forGuide(protectedText);
   return common(shaped).split(PLACEHOLDER).join(CREDENTIAL_MARKER);
 }
+
+/**
+ * SANEAMENTO FINAL do texto que vai ao canal (03/12/2026, caso Carolina): roda DEPOIS de expandir credenciais,
+ * informações e seções do guia (`resolveOutboundText`), porque o que é injetado ali não passou por
+ * `formatForChannel`. Só forma, nunca conteúdo — e nunca mexe dentro de uma linha (um valor de senha com `_` ou `*`
+ * fica intacto):
+ *  - todos os canais: letras estilizadas, espaços no fim da linha, linha só de pontuação (".", ",", "!"), 3+ quebras;
+ *  - Airbnb: marcador de lista no começo da linha (•, ▪, ◦) sai e `**negrito**` vira texto.
+ */
+export function finalizeForChannel(text: string, surface: GuestSurface | string | undefined): string {
+  if (typeof text !== "string" || !text) return text;
+  let t = text;
+  if (surface === "airbnb") {
+    t = t.replace(/^[ \t]*[•▪◦][ \t]*/gm, "").replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, "$1");
+  }
+  return common(t.replace(/^[ \t]*[.,;:!?…]+[ \t]*$/gm, ""));
+}

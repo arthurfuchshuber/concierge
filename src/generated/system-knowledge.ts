@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T01:44:48.283Z";
+export const GENERATED_AT = "2026-12-03T19:14:10.367Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2470,6 +2470,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/city-news-window.ts",
     "audience": [],
     "content_hash": "2eee1b834eb27226db9d48e92da9ea45"
+  },
+  {
+    "doc_key": "rule:finalizeForChannel",
+    "kind": "rule",
+    "title": "Regra — finalizeForChannel",
+    "content": "SANEAMENTO FINAL do texto que vai ao canal (03/12/2026, caso Carolina): roda DEPOIS de expandir credenciais,\ninformações e seções do guia (`resolveOutboundText`), porque o que é injetado ali não passou por\n`formatForChannel`. Só forma, nunca conteúdo — e nunca mexe dentro de uma linha (um valor de senha com `_` ou `*`\nfica intacto):\n - todos os canais: letras estilizadas, espaços no fim da linha, linha só de pontuação (\".\", \",\", \"!\"), 3+ quebras;\n - Airbnb: marcador de lista no começo da linha (•, ▪, ◦) sai e `**negrito**` vira texto.",
+    "source_path": "src/lib/guest-ai/turn/channel-format.ts",
+    "audience": [],
+    "content_hash": "f6484b7d22237de5d4d81af8d5b3cf51"
   },
   {
     "doc_key": "rule:FINANCE_WINDOW_CLASS",

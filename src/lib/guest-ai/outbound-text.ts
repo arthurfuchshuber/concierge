@@ -18,6 +18,7 @@ import {
   applyCredentials,
   stripCredentialMarker,
 } from "@/lib/guest-ai/credential-delivery";
+import { finalizeForChannel } from "@/lib/guest-ai/turn/channel-format";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
 import {
@@ -190,6 +191,8 @@ export function resolveOutboundText(text: string, ctx: OutboundContext): Outboun
   out = expandGuideTags(out, ctx);
   // 5) trava final
   out = sanitizeResidualTags(tidy(out));
+  // 6) saneamento final do canal: o que foi injetado acima não passou por formatForChannel (caso Carolina, 03/12)
+  out = finalizeForChannel(out, ctx.surface);
   return { text: out, needsHandoff, credentialsDelivered: cred.delivered };
 }
 
