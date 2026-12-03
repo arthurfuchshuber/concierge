@@ -61,3 +61,15 @@ export function formatChartValue(v: number, unidade: string | null): string {
   if (!unidade) return n;
   return unidade === "R$" ? `R$ ${n}` : unidade === "%" ? `${n}%` : `${n} ${unidade}`;
 }
+
+// Texto parcial durante a resposta em fluxo: esconde o bloco de gráfico (ou a imagem) ainda incompleto, para o JSON
+// cru nunca aparecer nem piscar. O bloco aparece inteiro, já desenhado, quando o fechamento chega.
+export function streamingPreview(text: string): string {
+  const open = text.lastIndexOf("```grafico");
+  if (open >= 0 && text.indexOf("```", open + 10) === -1)
+    return `${text.slice(0, open).trimEnd()}\n\n_Montando o gráfico…_`;
+  return text
+    .replace(/(^|\n)`{1,3}(g(r(a(f(i(c(o)?)?)?)?)?)?)?$/, "$1")
+    .replace(/!\[[^\]]*\]\([^)]*$/, "")
+    .replace(/!\[[^\]]*$/, "");
+}

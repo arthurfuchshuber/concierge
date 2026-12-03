@@ -1,14 +1,18 @@
-// GERAÇÃO DE IMAGEM DO COPILOTO (02/12/2026): `gerar_imagem` chama o gateway de IA pelo caminho medido (`meteredFetch`,
-// origem `panel.assistant`, orçamento do Assistente), guarda o PNG na pasta da própria pessoa no bucket privado
+// GERAÇÃO DE IMAGEM DO COPILOTO (03/12/2026): `gerar_imagem` chama o gateway de IA pelo caminho medido (`meteredFetch`,
+// origem `panel.assistant`, orçamento do Assistente), guarda a imagem na pasta da própria pessoa no bucket privado
 // `assistant-exports` e devolve um link de 7 dias para o chat desenhar com visualizador e download.
-// O modelo de imagem ainda não tem preço no catálogo: a chamada é registrada como "sem preço" (nunca presumido) e o
-// uso é limitado por contagem diária por pessoa. Troca de modelo: variável `ASSISTANT_IMAGE_MODEL`.
+// Modelo padrão: `openai/gpt-image-2.5-sunburst`, com preço no catálogo (tabela "Image tokens" da OpenAI); troca por
+// `ASSISTANT_IMAGE_MODEL` (modelo fora do catálogo é registrado como "sem preço", nunca com valor presumido).
+// Rota: `/images/generations` (formato OpenAI, resposta em base64); se o gateway disser que a rota não existe
+// (404/405/501), tenta o chat com `modalities`. Uso limitado por contagem diária por pessoa.
 // (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 
-export const DEFAULT_IMAGE_MODEL = "google/gemini-3.1-flash-image";
+export const DEFAULT_IMAGE_MODEL = "openai/gpt-image-2.5-sunburst";
 export const IMAGE_DAILY_LIMIT = 20;
+
+const SIZES = { quadrada: "1024x1024", paisagem: "1536x1024", retrato: "1024x1536" } as const;
 
 const b64ToBytes = (b64: string): Uint8Array => {
   const bin = atob(b64);
@@ -17,8 +21,25 @@ const b64ToBytes = (b64: string): Uint8Array => {
   return out;
 };
 
-// Extrai a imagem (data URL base64) da resposta do gateway, nos formatos que ele devolve.
-export function extractImageDataUrl(body: unknown): { mime: string; base64: string } | null {
+type Img = { mime: string; base64: string };
+
+// O tipo real vem dos primeiros caracteres do base64 (a resposta de imagens não informa o formato).
+function sniffMime(b64: string): string {
+  if (b64.startsWith("/9j/")) return "image/jpeg";
+  if (b64.startsWith("UklGR")) return "image/webp";
+  return "image/png";
+}
+
+// Resposta de `/images/generations`: `data[0].b64_json`.
+export function extractGeneratedImage(body: unknown): Img | null {
+  const first = (body as { data?: Array<{ b64_json?: unknown }> } | null)?.data?.[0]?.b64_json;
+  if (typeof first !== "string" || first.length < 16 || !/^[A-Za-z0-9+/=]+$/.test(first))
+    return null;
+  return { mime: sniffMime(first), base64: first };
+}
+
+// Resposta do chat com imagem (plano B): data URL base64 em `images` ou nas partes do conteúdo.
+export function extractImageDataUrl(body: unknown): Img | null {
   const msg = (body as { choices?: Array<{ message?: Record<string, unknown> }> } | null)
     ?.choices?.[0]?.message;
   if (!msg) return null;
@@ -86,32 +107,53 @@ export function buildImageAssistantTools(ctx: AssistantToolContext): AgentTool[]
             : args.proporcao === "retrato"
               ? "Formato retrato (9:16)."
               : "Formato quadrado (1:1).";
-        let data: { mime: string; base64: string } | null = null;
+        let data: Img | null = null;
+        let failure: string | null = null;
         try {
           const { userCostContext } = await import("@/lib/ai-cost/tenant.server");
           const { AI_GATEWAY_BASE_URL, AiCostLedgerError, meteredFetch } =
             await import("@/lib/ai-cost/metered-fetch.server");
           const cost = await userCostContext("panel.assistant", ctx.userId);
+          const call = async (route: string, body: unknown) =>
+            (
+              await meteredFetch(
+                `${AI_GATEWAY_BASE_URL}${route}`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey },
+                  body: JSON.stringify(body),
+                },
+                { cost, model, wire: "chat" },
+              )
+            ).res;
           try {
-            const { res } = await meteredFetch(
-              `${AI_GATEWAY_BASE_URL}/chat/completions`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey },
-                body: JSON.stringify({
-                  model,
-                  modalities: ["image", "text"],
-                  messages: [{ role: "user", content: `${prompt}\n${shape}` }],
-                }),
-              },
-              { cost, model, wire: "chat" },
-            );
+            let res = await call("/images/generations", {
+              model,
+              prompt,
+              n: 1,
+              size: SIZES[(args.proporcao as keyof typeof SIZES) ?? "quadrada"] ?? SIZES.quadrada,
+              quality: process.env.ASSISTANT_IMAGE_QUALITY?.trim() || "medium",
+            });
+            let viaChat = false;
+            if ([404, 405, 501].includes(res.status)) {
+              viaChat = true;
+              res = await call("/chat/completions", {
+                model,
+                modalities: ["image", "text"],
+                messages: [{ role: "user", content: `${prompt}\n${shape}` }],
+              });
+            }
             if (res.status === 429)
-              return { erro: "Muitas gerações em pouco tempo. Tente de novo em instantes." };
-            if (res.status === 402) return { erro: "Créditos de IA esgotados." };
-            if (!res.ok)
-              return { erro: "O gerador de imagens não respondeu. Tente de novo em instantes." };
-            data = extractImageDataUrl(await res.json());
+              failure = "Muitas gerações em pouco tempo. Tente de novo em instantes.";
+            else if (res.status === 402) failure = "Créditos de IA esgotados.";
+            else if (!res.ok) {
+              const detail = (await res.text().catch(() => "")).slice(0, 300);
+              console.warn("[gerar_imagem] gateway recusou", res.status, model, detail);
+              failure = `O gerador de imagens recusou o pedido (HTTP ${res.status}).`;
+            } else {
+              const body = await res.json();
+              data = viaChat ? extractImageDataUrl(body) : extractGeneratedImage(body);
+            }
           } catch (e) {
             if (e instanceof AiCostLedgerError)
               return {
@@ -125,6 +167,7 @@ export function buildImageAssistantTools(ctx: AssistantToolContext): AgentTool[]
         } catch {
           return { erro: "Não consegui gerar a imagem agora." };
         }
+        if (failure) return { erro: failure };
         if (!data)
           return {
             erro: "O gerador não devolveu uma imagem para esse pedido (pode ter sido recusado). Reescreva a descrição.",

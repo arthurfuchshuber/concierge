@@ -104,3 +104,30 @@ export function openAiMarkdown(
     "",
   ].join("\n");
 }
+
+// Página oficial do modelo de imagem: duas tabelas (texto e imagem); só a de imagem é acompanhada.
+export function openAiImageMarkdown(): string {
+  return [
+    "# GPT-Image-2.5 Sunburst",
+    "",
+    "Model ID: `gpt-image-2.5-sunburst`",
+    "",
+    "## Pricing",
+    "",
+    "### Text tokens",
+    "",
+    "| Metric | Price | Unit |",
+    "| --- | ---: | --- |",
+    "| Input | $5 | 1M tokens |",
+    "| Cached input | $1.25 | 1M tokens |",
+    "",
+    "### Image tokens",
+    "",
+    "| Metric | Price | Unit |",
+    "| --- | ---: | --- |",
+    "| Input | $8 | 1M tokens |",
+    "| Cached input | $2 | 1M tokens |",
+    "| Output | $30 | 1M tokens |",
+    "",
+  ].join("\n");
+}

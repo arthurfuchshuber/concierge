@@ -17,7 +17,7 @@ import {
   buildPriceVersion,
   catalogProblems,
 } from "../catalog";
-import { FLASH_DATED, googleMarkdown, openAiMarkdown } from "./fixtures";
+import { FLASH_DATED, googleMarkdown, openAiImageMarkdown, openAiMarkdown } from "./fixtures";
 
 const NOW = Date.parse("2026-12-10T09:17:00Z");
 const page = (body: string, over: { status?: number; type?: string; url?: string } = {}) => {
@@ -30,7 +30,11 @@ const page = (body: string, over: { status?: number; type?: string; url?: string
 };
 const web = (google: Response | Error, openai: Response | Error = page(openAiMarkdown())) =>
   (async (url: string) => {
-    const r = String(url).includes("aistudio.google.com") ? google : openai;
+    const r = String(url).includes("aistudio.google.com")
+      ? google
+      : String(url).includes("gpt-image")
+        ? page(openAiImageMarkdown())
+        : openai;
     if (r instanceof Error) throw r;
     return r;
   }) as unknown as typeof fetch;
@@ -49,6 +53,7 @@ describe("rotina de consulta aos preços oficiais", () => {
     ).toEqual([
       [true, 64, [6, 1]],
       [true, 64, [4]],
+      [true, 64, [3]],
     ]);
     expect(renderSummary(r, NOW)).toContain("Nenhuma diferença em relação ao catálogo.");
   });

@@ -287,7 +287,7 @@ describe.skipIf(!PG_AVAILABLE)("Etapa Financeira 1 · PostgreSQL real", () => {
     it("a migration que a rotina de consulta gera é aceita pelo banco, só acrescenta e pode ser reaplicada", async () => {
       const { runPriceCheck } = await import("../../../../scripts/ai-prices-sync");
       const { additionsMigrationSql } = await import("@/lib/ai-pricing/sync");
-      const { FLASH_DATED, googleMarkdown, openAiMarkdown } =
+      const { FLASH_DATED, googleMarkdown, openAiImageMarkdown, openAiMarkdown } =
         await import("@/lib/ai-pricing/__tests__/fixtures");
       const now = Date.parse("2026-12-10T09:17:00Z");
       const md = googleMarkdown({
@@ -295,7 +295,7 @@ describe.skipIf(!PG_AVAILABLE)("Etapa Financeira 1 · PostgreSQL real", () => {
         output: "$3.75 through December 31, 2026.   \n  $8.00 starting January 1, 2027.",
       });
       const web = (async (url: string) =>
-        new Response(String(url).includes("google") ? md : openAiMarkdown(), {
+        new Response(String(url).includes("google") ? md : String(url).includes("gpt-image") ? openAiImageMarkdown() : openAiMarkdown(), {
           headers: { "content-type": "text/markdown" },
         })) as unknown as typeof fetch;
       const r = await runPriceCheck({ nowMs: now, fetchImpl: web });
