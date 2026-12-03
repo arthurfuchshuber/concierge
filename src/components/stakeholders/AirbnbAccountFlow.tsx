@@ -48,6 +48,8 @@ import { listStakeholders } from "@/lib/stakeholders.functions";
 import { suggestPairs } from "@/lib/airbnb-pair-suggest";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { FOOT_BTN_PRIMARY, FOOT_BTN_SECONDARY, WINDOW_FOOT_ROW } from "@/components/ds/PropertyCover";
+import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
@@ -1335,7 +1337,13 @@ function AirbnbAccountFlowInner({
             step === "bulkPairs"
               ? // Título e botões FIXOS; só a lista rola (o anticorte da base corta no último cartão inteiro).
                 "max-w-[380px] flex-col gap-0 overflow-hidden p-0 sm:max-w-[560px] sm:p-0 flex"
-              : isListStep
+              : step === "start"
+                ? // Mockup "Conectar conta do Airbnb · Passo 1" (01/12/2026): cabeçalho com filete, corpo e rodapé.
+                  "max-w-[380px] gap-0 p-0 sm:p-0"
+                : step === "pickAccount"
+                  ? // Mockup "ReSincronizar conta" (01/12/2026): tela cheia no celular, lista num card só e rodapé.
+                    `max-w-[380px] flex flex-col gap-0 overflow-hidden p-0 sm:p-0 ${TELA_CHEIA_CLASS}`
+                  : isListStep
                 ? CONTENT_A
                 : CONTENT_B
           }
@@ -1353,43 +1361,60 @@ function AirbnbAccountFlowInner({
                 : undefined
           }
         >
-          {/* ---------- Conectar: início ---------- */}
+          {/* ---------- Conectar: início (mockup "Conectar conta do Airbnb · Passo 1", 01/12/2026) ---------- */}
           {step === "start" ? (
             <>
-              <Stepper step={1} label="Passo 1 de 3 · Conectar" />
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-y-3">
-                <Title>Conectar conta do Airbnb</Title>
-                <Desc>
-                  Você entra no Airbnb em uma janela segura e autoriza o acesso. O ConciergeIA nunca
-                  vê a sua senha.
-                </Desc>
+              <div className="border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-4 pb-3 pt-3.5">
+                <Title>Conectar Conta do Airbnb</Title>
+                <DialogDescription className="mt-0.5 text-[13px]">Passo 1 de 3 · Conectar</DialogDescription>
               </div>
-              <InfoBox
-                kind="ok"
-                lines={[
-                  [Check, "Anúncios, fotos e regras da casa"],
-                  [Check, "Endereço, horários e capacidade"],
-                  [Check, "Calendário e reservas sempre atualizados"],
-                ]}
-              />
-              <p className="flex items-start gap-2 text-[12px] leading-[1.5] text-muted-foreground">
-                <Lock className="mt-[2px] size-3.5 shrink-0" />
-                Tudo que vem do Airbnb fica bloqueado aqui. Para alterar, edite direto no anúncio.
-              </p>
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-                <PrimaryBtn onClick={() => void begin()} disabled={busy}>
-                  {busy ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <ExternalLink className="size-4" />
-                  )}
-                  Continuar com o Airbnb
-                </PrimaryBtn>
-                <SecondaryBtn onClick={() => !busy && void begin(null, true)}>
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 pb-4 pt-3.5">
+                <div className="flex gap-1.5 pr-14" aria-hidden>
+                  {[1, 2, 3].map((i) => (
+                    <span
+                      key={i}
+                      className={`h-1 flex-1 rounded-full ${
+                        i <= 1 ? "bg-gradient-to-r from-brand-purple to-brand-magenta" : "bg-foreground/10"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <p className="text-[13px] leading-[1.55] text-muted-foreground">
+                  Você entra no Airbnb em uma janela segura e autoriza o acesso. O ConciergeIA nunca vê a sua senha.
+                </p>
+                <div className="ds-3d grid gap-1.5 rounded-[14px] bg-card px-4 py-3">
+                  {[
+                    "Anúncios, fotos e regras da casa",
+                    "Endereço, horários e capacidade",
+                    "Calendário e reservas sempre atualizados",
+                  ].map((t) => (
+                    <div key={t} className="flex items-center gap-2.5 text-[12.5px] text-foreground/85">
+                      <Check className="size-[13px] shrink-0 ds-ok" />
+                      {t}
+                    </div>
+                  ))}
+                </div>
+                <p className="flex items-start gap-2 text-[12.5px] leading-[1.5] text-muted-foreground">
+                  <Lock className="mt-[2px] size-3.5 shrink-0" />
+                  Tudo que vem do Airbnb fica bloqueado aqui. Para alterar, edite direto no anúncio.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => !busy && void begin(null, true)}
+                  className={`${FOOT_BTN_SECONDARY} !flex-none w-full`}
+                >
                   <Link2 className="size-[15px]" />
-                  Copiar link de conexão
-                </SecondaryBtn>
-                <SecondaryBtn onClick={close}>Cancelar</SecondaryBtn>
+                  Copiar Link de Conexão
+                </button>
+              </div>
+              <div className={WINDOW_FOOT_ROW}>
+                <button type="button" onClick={close} className={FOOT_BTN_SECONDARY}>
+                  Cancelar
+                </button>
+                <button type="button" onClick={() => void begin()} disabled={busy} className={FOOT_BTN_PRIMARY}>
+                  {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
+                  Continuar com o Airbnb
+                </button>
               </div>
             </>
           ) : null}
@@ -1549,6 +1574,7 @@ function AirbnbAccountFlowInner({
           {/* ---------- ReSincronizar: qual conta ---------- */}
           {step === "pickAccount" ? (
             <>
+              <div className="px-4 pt-4 max-lg:px-[14px] max-lg:pt-1">
               <ListHeader
                 title={isSyncReq ? "Qual conta do Airbnb?" : "ReSincronizar Anúncios"}
                 description={
@@ -1559,7 +1585,10 @@ function AirbnbAccountFlowInner({
                       : undefined
                 }
               />
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+              </div>
+              {/* Uma lista num card só, com filetes entre as contas (mockup 01/12/2026). */}
+              <div className="sg-elegant-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 max-lg:px-[14px]">
+              <div className="ds-3d grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[14px] bg-card px-3.5">
                 {accounts.isLoading ? (
                   <p className="py-6 text-center text-[12.5px] text-muted-foreground">
                     Buscando contas do Airbnb…
@@ -1584,10 +1613,12 @@ function AirbnbAccountFlowInner({
                         setChannelId(a.channelId);
                         if (blocked) setStep("expired");
                       }}
-                      className={rowCls(blocked ? "locked" : on ? "on" : "off")}
+                      className={`flex w-full items-center gap-3 py-3 text-left [&+&]:border-t [&+&]:border-foreground/[0.08] ${
+                        blocked ? "opacity-70" : ""
+                      }`}
                     >
                       <Box state={blocked ? "locked" : on ? "on" : "off"} />
-                      <span className="grid size-[46px] shrink-0 place-items-center rounded-sm bg-foreground/[0.05] text-[13px] font-extrabold">
+                      <span className="grid size-[38px] shrink-0 place-items-center rounded-[10px] bg-foreground/[0.05] text-[12.5px] font-extrabold">
                         {a.title
                           .split(/\s+/)
                           .slice(0, 2)
@@ -1596,14 +1627,14 @@ function AirbnbAccountFlowInner({
                       </span>
                       <span className="grid min-w-0 flex-1 gap-[3px]">
                         <span className="flex items-center gap-2">
-                          <b className="min-w-0 flex-1 truncate text-[13px] font-bold">{a.title}</b>
+                          <b className="min-w-0 flex-1 truncate text-[14px] font-bold">{a.title}</b>
                           {blocked ? (
                             <span className="shrink-0 text-[10.5px] font-bold ds-atencao">
                               Reconectar
                             </span>
                           ) : null}
                         </span>
-                        <small className="truncate text-[11px] text-muted-foreground">
+                        <small className="truncate text-[12px] text-muted-foreground">
                           {a.listings === null
                             ? "Sem acesso aos anúncios"
                             : plural(a.listings, "anúncio", "anúncios")}{" "}
@@ -1614,8 +1645,14 @@ function AirbnbAccountFlowInner({
                   );
                 })}
               </div>
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-2 pt-1">
-                <PrimaryBtn
+              </div>
+              <div className={WINDOW_FOOT_ROW}>
+                <button type="button" onClick={close} className={FOOT_BTN_SECONDARY}>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className={FOOT_BTN_PRIMARY}
                   disabled={!channelId || account?.status !== "active"}
                   onClick={() => {
                     if (request?.type === "syncProperties") {
@@ -1629,8 +1666,7 @@ function AirbnbAccountFlowInner({
                   }}
                 >
                   Continuar
-                </PrimaryBtn>
-                <SecondaryBtn onClick={close}>Cancelar</SecondaryBtn>
+                </button>
               </div>
             </>
           ) : null}
