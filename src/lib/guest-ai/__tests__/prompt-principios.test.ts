@@ -20,7 +20,7 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-02.5");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-03.1");
     expect(PERSONA_VERSION).toBe("persona.2026-12-02.3");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
@@ -152,7 +152,7 @@ describe("Pilar 6 · soberania da equipe", () => {
     has(
       /Encaminhamento silencioso/,
       /Três exceções/, /o reparo de algo com defeito .* a verificação interna de um pedido fora das regras da casa e o pedido para conferirem um objeto esquecido\./,
-      /Dúvida de informação sobre a acomodação, a estadia ou a cidade .* nunca encaminha/,
+      /Dúvida de informação sobre a acomodação, a estadia ou a cidade .* não encaminha; a única exceção é a confirmação de fato com botões/,
       /Handoff só quando a solução exige intervenção física no imóvel .* ou há risco à segurança/,
       /O que você pergunta à equipe em handoff\.question não se antecipa ao hóspede/,
       /complexidade, insistência ou pedido para falar com alguém não são motivo para chamar a equipe/,

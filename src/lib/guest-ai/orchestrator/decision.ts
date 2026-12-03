@@ -21,6 +21,7 @@ import {
   GUEST_ETA_CARDS,
   type GuestEta,
   type DeferredMaintenanceSignal,
+  type FactCheckSignal,
   CREDENTIAL_MARKER,
   FORMAL_CHANGE_KINDS,
   HANDOFF_URGENCIES,
@@ -60,10 +61,13 @@ const V5_KEYS = ["guestEtas", "milestoneQuote"] as const;
 /** Visão de incidentes (decisão v6, 07/11/2026): exige TODAS as chaves v5 + esta. */
 const V6_KEYS = ["visualDiagnosis"] as const;
 /** Chave OPCIONAL da v6 (01/12/2026): não define versão; ausente ou malformada ⇒ `null` (enriquecimento). */
-const V6_OPTIONAL_KEYS = ["deferredMaintenance"] as const;
+const V6_OPTIONAL_KEYS = ["deferredMaintenance", "factCheck"] as const;
 const KNOWN_KEYS: readonly string[] = [...TOP_KEYS, ...V2_KEYS, ...V3_KEYS, ...V4_KEYS, ...V5_KEYS, ...V6_KEYS, ...V6_OPTIONAL_KEYS];
 const DEFERRED_MAINTENANCE_KEYS = ["item", "evidence", "quote"] as const;
 const DEFERRED_ITEM_MAX_CHARS = 120;
+const FACT_CHECK_KEYS = ["question", "options"] as const;
+export const FACT_CHECK_QUESTION_MAX_CHARS = 160;
+export const FACT_CHECK_OPTION_MAX_CHARS = 40;
 const GUEST_ETA_KEYS = ["card", "date", "time", "evidence", "quote"] as const;
 const PROMISED_TIME_KEYS = ["kind", "date", "time", "timezone"] as const;
 const DATE_ISO = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -251,6 +255,19 @@ function parseDeferredMaintenance(v: unknown): DeferredMaintenanceSignal | null 
   return { item, evidence: [...new Set(evidence)], quote };
 }
 
+/** Confirmação de fato (03/12/2026): pergunta curta + 2 a 3 respostas distintas e curtas; qualquer desvio ⇒ `null`. */
+function parseFactCheck(v: unknown): FactCheckSignal | null {
+  if (!isObj(v) || !exactKeys(v, FACT_CHECK_KEYS)) return null;
+  const question = typeof v["question"] === "string" ? v["question"].replace(/\s+/g, " ").trim() : "";
+  if (question.length < 8 || question.length > FACT_CHECK_QUESTION_MAX_CHARS) return null;
+  const raw = v["options"];
+  if (!Array.isArray(raw)) return null;
+  const options = raw.map((o) => (typeof o === "string" ? o.replace(/\s+/g, " ").trim() : ""));
+  if (options.length < 2 || options.length > 3 || options.some((o) => !o || o.length > FACT_CHECK_OPTION_MAX_CHARS)) return null;
+  if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) return null;
+  return { question, options };
+}
+
 /** Procura chave de escopo em qualquer objeto da decisão (topo e aninhados). */
 function findScopeKey(v: unknown, depth = 0): boolean {
   if (depth > 4 || !v || typeof v !== "object") return false;
@@ -358,6 +375,8 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   if (version === 6) visualDiagnosis = parseVisualDiagnosis(raw["visualDiagnosis"]) ?? null;
   if (has(raw, "deferredMaintenance") && version !== 6) return fail("mixed_version", "deferredMaintenance");
   const deferredMaintenance = version === 6 ? parseDeferredMaintenance(raw["deferredMaintenance"]) : null;
+  if (has(raw, "factCheck") && version !== 6) return fail("mixed_version", "factCheck");
+  const factCheck = version === 6 ? parseFactCheck(raw["factCheck"]) : null;
 
   const decision: ModelDecision = {
     strategy: raw["strategy"],
@@ -377,7 +396,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(commitmentKinds ? { commitmentKinds } : {}),
     ...(promisedTimes ? { promisedTimes } : {}),
     ...(guestEtas ? { guestEtas, milestoneQuote: milestoneQuote ?? null } : {}),
-    ...(version === 6 ? { visualDiagnosis, deferredMaintenance } : {}),
+    ...(version === 6 ? { visualDiagnosis, deferredMaintenance, factCheck } : {}),
   };
   return { ok: true, decision, version };
 }
@@ -453,5 +472,6 @@ export const DECISION_FORMAT_SPEC = `Responda APENAS com um objeto JSON com exat
  "guestEtas": [{"card": ${q(GUEST_ETA_CARDS)}, "date": "AAAA-MM-DD", "time": "HH:MM", "evidence": [ids das mensagens do hóspede com a previsão], "quote": trecho literal da mensagem do hóspede com a previsão, até ${DECISION_LIMITS.quoteMaxChars} caracteres}] (previsão de horário de chegada ou de saída que o PRÓPRIO hóspede informou; no máximo uma por card; vazio se nenhuma),
  "milestoneQuote": string|null (com hospitalityMilestone, o trecho literal da mensagem do hóspede que confirma a entrada ou a saída, até ${DECISION_LIMITS.quoteMaxChars} caracteres; null sem marco),
  ${VISUAL_DIAGNOSIS_SPEC},
- "deferredMaintenance": null | {"item": string até ${DEFERRED_ITEM_MAX_CHARS} caracteres, "evidence": [ids das mensagens do hóspede], "quote": trecho literal} (só detalhe menor que não impede o uso; null nos demais casos)}
+ "deferredMaintenance": null | {"item": string até ${DEFERRED_ITEM_MAX_CHARS} caracteres, "evidence": [ids das mensagens do hóspede], "quote": trecho literal} (só detalhe menor que não impede o uso; null nos demais casos),
+ "factCheck": null | {"question": pergunta curta para a equipe até ${FACT_CHECK_QUESTION_MAX_CHARS} caracteres, "options": [2 a 3 respostas possíveis, distintas, até ${FACT_CHECK_OPTION_MAX_CHARS} caracteres cada]} (só dúvida factual sobre condição física deste imóvel que nem o contexto nem uma inferência segura resolvem; com factCheck, marque handoff com urgência normal e declare team_relay; null nos demais casos)}
 Listas com no máximo ${DECISION_LIMITS.listMaxItems} itens.`;

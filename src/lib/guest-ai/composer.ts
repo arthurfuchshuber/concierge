@@ -49,6 +49,7 @@ import type { StayAuthorizations } from "./policy/stay-authorizations";
 import type { HumanOwnershipSnapshot } from "./orchestrator/case-ownership";
 import type { GuestMessageBatch } from "./batch/message-batch";
 import type { CityEventsLoad } from "./data/city-events.server";
+import { complexFactValue } from "./property-complex";
 
 export const COMPOSER_VERSION = "composer.2026-11-08.1";
 export const PROMPT_VERSION = `b2.5/${COMPOSER_VERSION}/${SYSTEM_PROMPT_VERSION}/${PERSONA_VERSION}`;
@@ -463,6 +464,10 @@ function buildContextData(ctx: ConversationContext, guarded: Guarded, unavailabl
           : { metodo: "nao_comprovado", observacao: "nao_presuma_portaria_fechadura_ou_cofre" },
     origem: "cadastro_do_imovel",
   });
+  // Visão de complexo (03/12/2026, caso Murilo): outras unidades da conta no mesmo endereço e a natureza das áreas
+  // externas do local. Só nomes públicos; o endereço nunca entra.
+  const complex = g.property?.complex ?? null;
+  if (complex) facts.push({ id: "ctx:complexo", valor: complexFactValue(complex), origem: "unidades_da_conta_no_mesmo_endereco" });
   facts.push(
     {
       id: "ctx:liberacao_credenciais",

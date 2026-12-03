@@ -188,7 +188,7 @@ describe("3 · query_portfolio", () => {
   const q = (over: Record<string, unknown> = {}) => ({ checkin: "2026-12-10", checkout: "2026-12-13", ...over });
 
   it("valida datas, noites e grupo", () => {
-    expect(queryPortfolio.parse(q({ guests: 6 }))).toEqual({ checkin: "2026-12-10", checkout: "2026-12-13", guests: 6, minBedrooms: null });
+    expect(queryPortfolio.parse(q({ guests: 6 }))).toEqual({ checkin: "2026-12-10", checkout: "2026-12-13", guests: 6, minBedrooms: null, amenity: null });
     expect(queryPortfolio.parse(q({ checkout: "2026-12-10" }))).toBeNull(); // zero noites
     expect(queryPortfolio.parse(q({ checkin: "10/12/2026" }))).toBeNull();
     expect(queryPortfolio.parse(q({ guests: 0 }))).toBeNull();
@@ -216,6 +216,7 @@ describe("3 · query_portfolio", () => {
         comodidades_principais: ["Wi-Fi", "Ar-condicionado", "Cozinha"],
         camada: "outro_proprietario",
         diaria_media_real: 230,
+        areas_externas: { unidades_no_local: 1, natureza: "unidade_unica_no_endereco" },
       },
     ]);
   });
@@ -333,6 +334,8 @@ describe("5 · porta de dados do portfólio", () => {
         amenities: ["Wi-Fi", "Cozinha"],
         sameOwner: true,
         avgNightly: null,
+        allAmenities: ["Wi-Fi", "Cozinha"],
+        complex: null,
       },
     ]);
   });

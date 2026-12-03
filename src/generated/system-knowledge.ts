@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T23:23:04.450Z";
+export const GENERATED_AT = "2026-12-03T23:55:25.480Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1572,6 +1572,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4538aec640637209f62327651cc3e48e"
   },
   {
+    "doc_key": "rule:COMPLEX_PROPERTY_COLUMNS",
+    "kind": "rule",
+    "title": "Regra — COMPLEX_PROPERTY_COLUMNS",
+    "content": "Visão de complexo (03/12/2026, caso Murilo): unidades da MESMA conta no mesmo endereço. O endereço só agrupa (nunca\nvai ao modelo); nome e descrição curta são públicos.",
+    "source_path": "src/lib/guest-ai/data/projections.ts",
+    "audience": [],
+    "content_hash": "a548e24c794234a4fd2e27de4b1ac37c"
+  },
+  {
     "doc_key": "rule:COMPOSER_INPUT",
     "kind": "rule",
     "title": "Regra — COMPOSER_INPUT",
@@ -2650,6 +2659,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/contracts.ts",
     "audience": [],
     "content_hash": "c8a3c43ed2ca2e0bc01800eab68e3e84"
+  },
+  {
+    "doc_key": "rule:foldText",
+    "kind": "rule",
+    "title": "Regra — foldText",
+    "content": "VISÃO DE COMPLEXO (03/12/2026, caso Murilo · \"Apartamento em Foz do Iguaçu!\", Rua Ataláia 312). O hóspede perguntou se\na piscina era compartilhada e a IA disse que não tinha a confirmação: o contexto escondia que no mesmo endereço a\nconta tem outras 3 unidades, uma delas \"Studio n° 3 com Piscina Compartilhada\".\n\nPuro e determinístico: agrupa imóveis da MESMA conta pelo endereço (rua + número + cidade) e diz a natureza das\náreas externas de lazer do local. O endereço só serve para agrupar; nunca vai ao modelo.\n - `compartilhada`: alguma unidade do local declara no nome/descrição área compartilhada, uso comum, condomínio;\n - `privativa_declarada`: a própria unidade declara piscina/área privativa (exclusiva);\n - `multiplas_unidades`: há outras unidades no local e ninguém declara nada (o roteiro trata como uso comum, salvo\n declaração em contrário no anúncio).\nInterior da acomodação: sempre privativo da reserva.",
+    "source_path": "src/lib/guest-ai/property-complex.ts",
+    "audience": [],
+    "content_hash": "b7079fae35a5f3dad7cb6aa81090e8ce"
   },
   {
     "doc_key": "rule:forecastDiffLabel",
@@ -4135,6 +4153,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/assistant/AssistantPanel.tsx",
     "audience": [],
     "content_hash": "4d19f38c974bfc49a8cba94305612c3b"
+  },
+  {
+    "doc_key": "rule:openFactConfirmation",
+    "kind": "rule",
+    "title": "Regra — openFactConfirmation",
+    "content": "CONFIRMAÇÃO DE FATO COM BOTÕES (03/12/2026): a IA não resolve uma dúvida física do imóvel (voltagem de um ponto,\nmedida da garagem, se a piscina é só da unidade) nem pelo contexto nem por inferência segura. Abre UMA decisão\n`fact_confirmation` com as respostas possíveis como botões; o clique volta ao hóspede pela resposta única e vira\naprendizado do imóvel. Pergunta e respostas passam pela varredura de segredos (nada de código vai à tela). Nunca lança.",
+    "source_path": "src/lib/guest-ai-decision.server.ts",
+    "audience": [],
+    "content_hash": "f8f17dd84895ccf750393bf27971f078"
   },
   {
     "doc_key": "rule:OPS_ACTIONS",
@@ -7710,7 +7737,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4597",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4659",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
@@ -7719,7 +7746,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d31154ffdd07ffee1a60241e4e096038"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.ts:18040",
+    "doc_key": "rule:src/lib/guest-ai-decision.ts:19395",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.ts",
     "content": "Chegada DEPOIS do limite de check-in do imóvel (caso Ary, 11/11/2026: \"iremos chegar após as 23\"). Nunca é\nentrada antecipada; vira concessão operacional (recepção tardia) para a equipe decidir.",
@@ -7917,7 +7944,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:5268",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:5323",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -7926,7 +7953,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:5789",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:5844",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -7935,7 +7962,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6132",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6187",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -7944,7 +7971,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6386",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6441",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -7953,7 +7980,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6629",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6684",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -7971,7 +7998,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:4050",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:4389",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
@@ -8185,6 +8212,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
     "audience": [],
     "content_hash": "8ffb252cd3957a4517b164107ea4fe92"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/data/property-complex.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-complex.server.ts",
+    "content": "Visão de complexo (03/12/2026, caso Murilo): lê as unidades da MESMA conta do turno validado e agrupa pelo endereço\n(`property-complex.ts`, puro). Só nome público, descrição curta, endereço e cidade (`COMPLEX_PROPERTY_COLUMNS`); o\nendereço nunca sai daqui. Falha de leitura ⇒ `null` (a IA não presume nada).",
+    "source_path": "src/lib/guest-ai/data/property-complex.server.ts",
+    "audience": [],
+    "content_hash": "9fc24e35f8693bec20933585ce744e9e"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/property-dossier.server.ts:0",
@@ -8484,7 +8520,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:13682",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:14276",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -8646,7 +8682,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:19837",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:21227",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -8934,7 +8970,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8f4ad04aa1b4556c1e605931fe140646"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:10891",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:11088",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -8943,7 +8979,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:11299",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:11496",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (14/11/2026): `autonomous` = há credencial de acesso cadastrada; `in_person` = nenhuma\n(entrega presencial de chaves é o padrão); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -8961,7 +8997,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "42e2c0b8e3aeab1684a6b4d548d7fb1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:9531",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:9728",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Prazo de cancelamento SEM CUSTO desta reserva, calculado pelo sistema (playbook de cancelamento,\n10/11/2026). `unknown` = modalidade não comprovada (nunca presumir).",

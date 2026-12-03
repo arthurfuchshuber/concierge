@@ -208,6 +208,8 @@ export type TurnGenerateResult =
         outcomeKind: string | null;
         /** Pedidos formais declarados pelo modelo (decisão humana com 1 clique, 10/11/2026). */
         formalChangeRequests?: string[];
+        /** Confirmação de fato com botões para a equipe (03/12/2026). */
+        factCheck?: { question: string; options: string[] } | null;
         /** Turno do hóspede é só confirmação/cortesia e não há pergunta nossa pendente (10/11/2026). */
         bareAckWithoutQuestion?: boolean;
       };
@@ -1158,6 +1160,7 @@ export async function generateGuestAiTurn(
           outcomeKind: projected.outcomeKind,
           formalChangeRequests:
             "decision" in outcome ? [...(outcome.decision.formalChangeRequests ?? [])] : [],
+          factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
           bareAckWithoutQuestion: bareAck,
         },
       };

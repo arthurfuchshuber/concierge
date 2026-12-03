@@ -14,6 +14,9 @@
  */
 import {
   buildDecisionOptions,
+  buildFactOptions,
+  FACT_QUESTION_PREFIX,
+  factQuestionOf,
   buildDecisionQuestion,
   decisionHandoffReason,
   decisionKindFromRequests,
@@ -316,6 +319,51 @@ export async function openHumanDecision(
   }
 }
 
+/**
+ * CONFIRMAÇÃO DE FATO COM BOTÕES (03/12/2026): a IA não resolve uma dúvida física do imóvel (voltagem de um ponto,
+ * medida da garagem, se a piscina é só da unidade) nem pelo contexto nem por inferência segura. Abre UMA decisão
+ * `fact_confirmation` com as respostas possíveis como botões; o clique volta ao hóspede pela resposta única e vira
+ * aprendizado do imóvel. Pergunta e respostas passam pela varredura de segredos (nada de código vai à tela). Nunca lança.
+ */
+export async function openFactConfirmation(
+  input: { conversationId: string; triggerMessageId: string; question: string; options: readonly string[] },
+  deps: { db?: DecisionDb } = {},
+): Promise<OpenDecisionResult> {
+  try {
+    const question = input.question.replace(/\s+/g, " ").trim();
+    const answers = [...new Set(input.options.map((o) => o.replace(/\s+/g, " ").trim()).filter(Boolean))];
+    if (question.length < 8 || answers.length < 2) return { opened: false, code: "invalid" };
+    const { SECRET_SCRUBBER } = await import("@/lib/guest-ai/secret-scrub");
+    if ([question, ...answers].some((t) => SECRET_SCRUBBER.scan(t).status !== "safe")) return { opened: false, code: "invalid" };
+    const db = deps.db ?? (await adminDb());
+    const { data: conv } = await db
+      .from("property_chat_conversations")
+      .select("id, property_id")
+      .eq("id", input.conversationId)
+      .maybeSingle();
+    if (!conv?.property_id) return { opened: false, code: "invalid" };
+    const { data: prop } = await db.from("properties").select("id, owner_id").eq("id", conv.property_id).maybeSingle();
+    if (!prop?.owner_id) return { opened: false, code: "invalid" };
+    const { data, error } = await db.rpc("guest_ai_decision_open", {
+      p_tenant_id: prop.owner_id,
+      p_property_id: conv.property_id,
+      p_conversation_id: input.conversationId,
+      p_trigger_message_id: input.triggerMessageId,
+      p_kind: "fact_confirmation",
+      p_question_text: `${FACT_QUESTION_PREFIX}${question}`.slice(0, 400),
+      p_options: buildFactOptions(answers),
+    });
+    if (error) return { opened: false, code: "error" };
+    const reason = decisionHandoffReason("fact_confirmation", null);
+    const r = (data ?? {}) as { result?: string; id?: string };
+    if (r.result === "opened" && r.id) return { opened: true, id: r.id, kind: "fact_confirmation", reason };
+    if (r.result === "pending_exists" || r.result === "exists") return { opened: false, code: r.result, reason };
+    return { opened: false, code: "invalid" };
+  } catch {
+    return { opened: false, code: "error" };
+  }
+}
+
 // ─────────────────────────── O clique ───────────────────────────
 
 export type DecideResult =
@@ -330,6 +378,8 @@ export interface DecideDeps {
   topic?: (i: import("@/lib/guest-ai-decision-topic.server").TopicInput) => Promise<import("@/lib/guest-ai-decision-topic.server").TopicVerdict>;
   db?: DecisionDb;
   reply?: (input: DecisionReplyInput) => Promise<{ text: string; source: "model" | "fallback" }>;
+  /** Teste: substitui a gravação do aprendizado da confirmação de fato. */
+  learnFact?: (i: { decisionId: string; propertyId: string; userId: string; question: string; answer: string }) => Promise<unknown>;
   /** Entrega pelo canal de origem; devolve o id da mensagem gravada ou null quando não entregou. */
   deliver?: (p: { conversationId: string; session: string; propertyId: string; text: string }) => Promise<string | null>;
   now?: () => Date;
@@ -408,6 +458,30 @@ export async function deliverAiMessage(p: { conversationId: string; session: str
     }
   })();
   return String(data.id);
+}
+
+/** Frase do aprendizado da confirmação de fato: a pergunta e a resposta da equipe, sem dado da reserva. */
+export function factLearningStatement(question: string, answer: string): string {
+  const q = question.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
+  return `${q}? ${answer.replace(/\s+/g, " ").trim().replace(/[.]+$/, "")}.`.slice(0, 400);
+}
+
+/** Grava a resposta da equipe como aprendizado do imóvel (proposta oficial + aprovação em nome do dono). Nunca lança. */
+async function learnConfirmedFact(i: { decisionId: string; propertyId: string; userId: string; question: string; answer: string }): Promise<void> {
+  try {
+    const { proposeLearningCandidate } = await import("@/lib/guest-ai-learning.server");
+    const res = await proposeLearningCandidate({
+      propertyId: i.propertyId,
+      category: "duvidas_frequentes",
+      statement: factLearningStatement(i.question, i.answer),
+      evidence: { source: "team_instruction", propertyId: i.propertyId, refs: [`decision:${i.decisionId}`, `by:${i.userId}`], closed: true },
+    });
+    if (!res.ok || !("id" in res) || !res.id) return;
+    const { autoApproveForOwner } = await import("@/lib/guest-ai-learning/silent.server");
+    await autoApproveForOwner(String(res.id), i.propertyId);
+  } catch {
+    /* aprendizado é melhor esforço: a resposta ao hóspede já foi entregue */
+  }
 }
 
 /** O clique da equipe. `userId` vem SEMPRE da sessão autenticada. Nunca lança. */
@@ -517,6 +591,7 @@ export async function decideHumanDecision(
       forbiddenValues: [prop?.wifi_password, prop?.gate_code, prop?.lock_code, prop?.pin_code].filter(
         (v): v is string => typeof v === "string" && v.trim().length > 0,
       ),
+      ...(d.kind === "fact_confirmation" ? { factQuestion: factQuestionOf(d.question_text), factAnswer: option.label } : {}),
     };
     const reply = deps.reply
       ? await deps.reply(replyInput)
@@ -533,6 +608,16 @@ export async function decideHumanDecision(
       return { ok: true, outcome: "reply_failed", code: "delivery_failed" };
     }
     await db.rpc("guest_ai_decision_mark_reply", { p_decision_id: d.id, p_status: "sent", p_message_id: messageId });
+    // confirmação de fato: o detalhe vira aprendizado do imóvel (dúvidas frequentes, público), aprovado em nome do dono
+    if (d.kind === "fact_confirmation") {
+      await (deps.learnFact ?? learnConfirmedFact)({
+        decisionId: d.id,
+        propertyId: conv.property_id,
+        userId: input.userId,
+        question: factQuestionOf(d.question_text),
+        answer: option.label,
+      }).catch(() => undefined);
+    }
     // a exceção foi resolvida: o chamado sai da fila humana (só se ninguém assumiu a conversa)
     if (conv.status === "needs_human") {
       await db

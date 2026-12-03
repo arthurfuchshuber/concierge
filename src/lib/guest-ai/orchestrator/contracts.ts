@@ -118,6 +118,19 @@ export interface ModelDecision {
    * pendência de prioridade baixa no checklist do próximo checkout. Nunca aciona prestador nem a equipe.
    */
   deferredMaintenance?: DeferredMaintenanceSignal | null;
+  /**
+   * CONFIRMAÇÃO DE FATO COM BOTÕES (03/12/2026): dúvida factual sobre condição física DESTE imóvel que nem o contexto,
+   * nem o complexo, nem uma inferência segura resolvem. Abre uma decisão `fact_confirmation` com as respostas
+   * possíveis como botões; a equipe toca uma e a IA responde ao hóspede. Opcional da v6; malformado ⇒ `null`.
+   */
+  factCheck?: FactCheckSignal | null;
+}
+
+export interface FactCheckSignal {
+  /** Pergunta curta para a equipe (sem dado pessoal). */
+  question: string;
+  /** 2 a 3 respostas possíveis, curtas, que viram os botões. */
+  options: string[];
 }
 
 export interface DeferredMaintenanceSignal {

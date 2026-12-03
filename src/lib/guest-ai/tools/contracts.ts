@@ -60,6 +60,10 @@ export interface PortfolioListing {
   amenities: readonly string[];
   sameOwner: boolean;
   avgNightly: number | null;
+  /** Todas as comodidades disponíveis do anúncio (para filtrar o que a pessoa pediu); opcional. */
+  allAmenities?: readonly string[];
+  /** Outras unidades da conta no mesmo endereço e a natureza das áreas externas (03/12/2026); `null` = unidade única. */
+  complex?: { units: number; outdoorAreas: "compartilhada" | "privativa_declarada" | "multiplas_unidades" } | null;
 }
 
 /** `null` = leitura falhou (a IA não nega alternativa por causa disso). */

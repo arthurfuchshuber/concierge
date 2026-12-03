@@ -110,6 +110,15 @@ fingir que já vale.
    `orchestrator/handoff-scope.ts` descarta o encaminhamento marcado num turno só de informação (sem relato de
    problema, pedido operacional, emergência, alteração formal, urgência alta nem compromisso no texto). Substitui a
    4ª exceção do encaminhamento silencioso (conferir item da casa) de 02/12/2026.
+   **Emenda do titular (03/12/2026, caso Murilo):** a única exceção é a CONFIRMAÇÃO DE FATO COM BOTÕES: condição
+   física DESTE imóvel que importa para a decisão da pessoa e que nem o contexto, nem `ctx:complexo`, nem uma inferência
+   segura resolvem. A IA garante o que é certo, diz que está confirmando o detalhe e abre a decisão `fact_confirmation`
+   (respostas possíveis como botões); o clique volta ao hóspede pela resposta única e vira aprendizado do imóvel.
+9. **Estrutura do imóvel e venda consultiva (decisão do titular, 03/12/2026, caso Murilo).** O interior da
+   acomodação é sempre privativo da reserva; com outras unidades da conta no mesmo endereço (`ctx:complexo`), áreas
+   externas de lazer e de passagem são de uso comum, salvo piscina/área privativa declarada. A IA fala como anfitriã,
+   nunca como banco de dados (cadastro, sistema, "não consta": `text_sac_jargon`). Quando o imóvel não atende o que a
+   pessoa quer (comodidade, quartos, capacidade, datas), consulta o portfólio e oferece a alternativa com os dados dela.
 
 ## Pilar 4 — Horários oficiais, madrugada e decisões da equipe
 
@@ -242,3 +251,5 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   cala só o assunto); o layout dos estados do cartão passa por mockup antes da tela.
 - 02/12/2026 — Diretiva crítica (caso Carolina): fim da censura pré-LLM (Pilar 1.7), autonomia total em dúvida de
   informação com handoff só físico ou risco (Pilar 3.8) e 1 push por aparelho físico (`push-devices.server.ts`).
+- 03/12/2026 — Caso Murilo: visão de complexo, confirmação de fato com botões (emenda do 3.8) e venda consultiva por
+  comodidade (Pilar 3.9). Aviso de chegada ao imóvel confirma o check-in com as travas da entrada (decisão do titular).
