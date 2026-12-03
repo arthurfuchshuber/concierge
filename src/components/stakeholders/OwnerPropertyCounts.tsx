@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Home } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { PropertyIntegrationSummary } from "@/lib/property-connection";
 
@@ -33,7 +34,10 @@ function CountButton({
   items,
   footer,
   align,
+  withIcon,
 }: {
+  /** Ícone de casa no lugar do ponto colorido (card do proprietário, mockup 01/12/2026). */
+  withIcon?: boolean;
   tone: "ok" | "falta";
   count: number;
   singular: string;
@@ -49,12 +53,20 @@ function CountButton({
         <button
           type="button"
           onClick={(e) => e.stopPropagation()}
-          className="-mx-2 inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-foreground/[0.05] data-[state=open]:bg-foreground/[0.06] data-[state=open]:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_10%,transparent)]"
+          className={
+            withIcon
+              ? "-mx-1 inline-flex h-6 items-center gap-1.5 rounded-[6px] px-1 text-[12.5px] font-medium text-foreground/80 transition-colors hover:bg-foreground/[0.05] data-[state=open]:bg-foreground/[0.06]"
+              : "-mx-2 inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-foreground/[0.05] data-[state=open]:bg-foreground/[0.06] data-[state=open]:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_10%,transparent)]"
+          }
         >
-          <span
-            aria-hidden
-            className={`size-1.5 shrink-0 rounded-full bg-current ${tone === "ok" ? "ds-ok" : "ds-falta"}`}
-          />
+          {withIcon ? (
+            <Home aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          ) : (
+            <span
+              aria-hidden
+              className={`size-1.5 shrink-0 rounded-full bg-current ${tone === "ok" ? "ds-ok" : "ds-falta"}`}
+            />
+          )}
           <span>
             <b className="font-extrabold text-foreground tabular-nums">{count}</b>{" "}
             {count === 1 ? singular : plural}
@@ -101,7 +113,14 @@ function CountButton({
   );
 }
 
-export function OwnerPropertyCounts({ summary }: { summary: PropertyIntegrationSummary }) {
+export function OwnerPropertyCounts({
+  summary,
+  withIcon,
+}: {
+  summary: PropertyIntegrationSummary;
+  /** Linha do card do proprietário: casa + "N Imóvel Ativo" (mockup 01/12/2026). */
+  withIcon?: boolean;
+}) {
   const { activeCount, inactiveCount, activeItems, inactiveItems } = summary;
   if (activeCount === 0 && inactiveCount === 0) return <span />;
   const place = (c?: string | null, s?: string | null) =>
@@ -122,6 +141,7 @@ export function OwnerPropertyCounts({ summary }: { summary: PropertyIntegrationS
           }))}
           footer="Dados vindos da conexão com o Airbnb"
           align="start"
+          withIcon={withIcon}
         />
       ) : null}
       {inactiveCount > 0 ? (
@@ -142,6 +162,7 @@ export function OwnerPropertyCounts({ summary }: { summary: PropertyIntegrationS
           }))}
           footer="Reconecte o anúncio para voltar a ativo"
           align="start"
+          withIcon={withIcon}
         />
       ) : null}
     </div>

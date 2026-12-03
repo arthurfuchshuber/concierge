@@ -806,12 +806,9 @@ export function StakeholderDetailSheet({
         {/* Topo da janela "como página" (mockup aprovado, 22/10/2026): data dourada + "Voltar" à
             direita (celular/tablet) ou "X" de canto (computador), depois a etiqueta e o nome. */}
         <DialogDateRow className="mb-1.5" />
-        {/* Cabeçalho: rótulo, nome (1 linha, reticências) com o botão de contato colado e UMA
+        {/* Cabeçalho (mockup "Ficha do proprietário · Timeline", 01/12/2026): nome (1 linha, reticências) com o botão de contato colado e UMA
             linha com situação + vigência. Ações (Ver/Editar) ficam no botão da barra de busca. */}
         <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-          <p className="ds-eyebrow text-[10.5px] leading-[22px] tracking-[0.2em] text-[color:var(--faint)]">
-            Proprietário
-          </p>
           <div className="flex min-w-0 items-center gap-1">
             <h2 className="ds-page-title min-w-0 truncate !text-lg">{ownerNameMenu}</h2>
             {extracting ? (

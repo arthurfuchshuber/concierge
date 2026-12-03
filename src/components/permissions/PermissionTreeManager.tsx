@@ -28,8 +28,6 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -427,8 +425,6 @@ export function PermissionTreeManager({ context = "account" as "account" | "saas
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>Filtros</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
                   <DropdownMenuCheckboxItem checked={onlyPages} onCheckedChange={(v) => setOnlyPages(!!v)}>
                     Somente páginas
                   </DropdownMenuCheckboxItem>

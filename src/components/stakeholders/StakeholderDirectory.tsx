@@ -4,12 +4,9 @@ import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
 import type React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   Plus,
-  Search,
-  Loader2,
   LayoutList,
   Columns3,
   Building2,
@@ -17,11 +14,13 @@ import {
   MapPin,
   Trash2,
   Home,
-  MessageCircle,
   Filter,
   X,
   Eye,
-  MoreVertical,
+  Pencil,
+  FileSignature,
+  CircleCheck,
+  ArrowUpDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,7 +51,6 @@ import {
   type StakeholderFormValues,
 } from "./StakeholderFormDialog";
 import { PROVIDER_CATEGORIES, type StakeholderKind } from "./constants";
-import { SortMenu } from "@/components/dashboard/SortMenu";
 import { effectiveStatus, statusText } from "@/lib/stakeholder-status";
 import { EmptyState } from "@/components/ds/EmptyState";
 import { LoadingListState } from "@/components/ds/LoadingState";
@@ -62,6 +60,16 @@ import {
   type PropertyConnectionRow,
 } from "@/lib/property-connection";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
+import {
+  FILTER_PANEL_CLASS,
+  FILTER_PANEL_COLLISION,
+  FILTER_PANEL_OFFSET,
+  FilterMenuRow,
+  FilterMultiSelect,
+  FilterOptionRow,
+  FilterRootHeader,
+  FilterScreenHeader,
+} from "@/components/dashboard/filter-panel";
 import { OwnerPropertyCounts } from "./OwnerPropertyCounts";
 import { Stepper } from "@/components/editor/Stepper";
 import { OwnerPropertiesList } from "./OwnerPropertiesList";
@@ -86,7 +94,7 @@ type Row = Record<string, any>;
 // Mesmo formato de data usado no card do hóspede ("Check-in dd/mm/aaaa").
 type OwnerSort = "default" | "name" | "most" | "oldest" | "newest";
 const OWNER_SORT_OPTIONS: { value: OwnerSort; label: string }[] = [
-  { value: "default", label: "Padrão (status › tempo › imóveis)" },
+  { value: "default", label: "Padrão" },
   { value: "name", label: "Nome (A–Z)" },
   { value: "most", label: "Mais imóveis ativos" },
   { value: "oldest", label: "Vigência mais antiga" },
@@ -118,6 +126,7 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [sort, setSort] = useState<OwnerSort>("default");
   const [cityFilters, setCityFilters] = useState<string[]>([]);
+  const [ownerFilterScreen, setOwnerFilterScreen] = useState<"root" | "status" | "city" | "sort">("root");
   const [formOpen, setFormOpen] = useRestorableState("StakeholderDirectory:StakeholderDirectory:formOpen", false, { perInstance: true });
   const [form, setForm] = useState<StakeholderFormValues>(emptyStakeholderForm);
   const [detailId, setDetailId] = useRestorableState<string | null>("StakeholderDirectory:StakeholderDirectory:detailId", null, { perInstance: true });
@@ -431,6 +440,103 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
       </PopoverContent>
     </Popover>
   );
+  // PROPRIETÁRIOS (mockups "Proprietários · Filtros" e "· Ordenar", 01/12/2026): um botão só, com Status
+  // contratual, Cidade e Ordenar por; cada linha abre a sua tela dentro do mesmo painel.
+  const ownerFiltersActive = statusFilters.length > 0 || cityFilters.length > 0 || sort !== "default";
+  const multiValue = (arr: string[], opts: Array<{ value: string; label: string }>, all: string, many: string) =>
+    arr.length === 0
+      ? all
+      : arr.length === 1
+        ? (opts.find((o) => o.value === arr[0])?.label ?? arr[0])
+        : `${arr.length} ${many}`;
+  const ownerFiltersPopover = (
+    <Popover onOpenChange={(o) => !o && setOwnerFilterScreen("root")}>
+      <PopoverTrigger asChild>
+        <button type="button" className={barBtn("relative")} aria-label="Filtros" title="Filtros">
+          <Filter className={barIcon} />
+          {ownerFiltersActive && <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent" />}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={FILTER_PANEL_OFFSET}
+        collisionPadding={FILTER_PANEL_COLLISION}
+        className={FILTER_PANEL_CLASS}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
+        {ownerFilterScreen === "root" ? (
+          <>
+            <FilterRootHeader
+              canClear={ownerFiltersActive}
+              onClear={() => {
+                setStatusFilters([]);
+                setCityFilters([]);
+                setSort("default");
+              }}
+            />
+            <FilterMenuRow
+              icon={CircleCheck}
+              label="Status contratual"
+              value={multiValue(statusFilters, STATUS_FILTER_OPTIONS, "Todos", "selecionados")}
+              active={statusFilters.length > 0}
+              onClick={() => setOwnerFilterScreen("status")}
+            />
+            <FilterMenuRow
+              icon={MapPin}
+              label="Cidade"
+              value={multiValue(cityFilters, cityOptions, "Todas", "selecionadas")}
+              active={cityFilters.length > 0}
+              onClick={() => setOwnerFilterScreen("city")}
+            />
+            <FilterMenuRow
+              icon={ArrowUpDown}
+              label="Ordenar por"
+              value={OWNER_SORT_OPTIONS.find((o) => o.value === sort)?.label ?? "Padrão"}
+              active={sort !== "default"}
+              onClick={() => setOwnerFilterScreen("sort")}
+              last
+            />
+          </>
+        ) : null}
+        {ownerFilterScreen === "status" ? (
+          <>
+            <FilterScreenHeader title="Status contratual" onBack={() => setOwnerFilterScreen("root")} />
+            <FilterMultiSelect
+              options={STATUS_FILTER_OPTIONS}
+              selected={statusFilters}
+              onChange={setStatusFilters}
+              searchPlaceholder="Buscar situação..."
+            />
+          </>
+        ) : null}
+        {ownerFilterScreen === "city" ? (
+          <>
+            <FilterScreenHeader title="Cidade" onBack={() => setOwnerFilterScreen("root")} />
+            <FilterMultiSelect
+              options={cityOptions}
+              selected={cityFilters}
+              onChange={setCityFilters}
+              searchPlaceholder="Buscar cidade..."
+            />
+          </>
+        ) : null}
+        {ownerFilterScreen === "sort" ? (
+          <>
+            <FilterScreenHeader title="Ordenar por" onBack={() => setOwnerFilterScreen("root")} />
+            {OWNER_SORT_OPTIONS.map((o, i) => (
+              <FilterOptionRow
+                key={o.value}
+                label={o.label}
+                selected={sort === o.value}
+                onClick={() => setSort(o.value)}
+                last={i === OWNER_SORT_OPTIONS.length - 1}
+              />
+            ))}
+          </>
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  );
   const viewButton = (
     <button
       type="button"
@@ -503,15 +609,7 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
               <>
                 {kind === "owner" ? <ConnectedAccountsBar /> : null}
                 {newButton}
-                <SortMenu
-                  value={sort}
-                  defaultValue="default"
-                  options={OWNER_SORT_OPTIONS}
-                  onChange={setSort}
-                  title="Ordenar proprietários por"
-                  bare
-                />
-                {filtersPopover}
+                {ownerFiltersPopover}
               </>
             }
           />
@@ -564,7 +662,6 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
               row={r}
               kind={kind}
               accountOwnerId={activeAccountId}
-              newLayout={newLayout}
               integration={integrationByOwner.get(r.id)}
               onOpen={() => setDetailId(r.id)}
               onEdit={() => openEdit(r)}
@@ -652,7 +749,6 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
                       row={r}
                       kind={kind}
                       accountOwnerId={activeAccountId}
-                      newLayout={newLayout}
                       integration={integrationByOwner.get(r.id)}
                       onOpen={() => setDetailId(r.id)}
                       onEdit={() => openEdit(r)}
@@ -741,7 +837,6 @@ function StakeholderCard({
   row,
   kind,
   accountOwnerId,
-  newLayout = false,
   integration,
   onOpen,
   onEdit,
@@ -750,29 +845,28 @@ function StakeholderCard({
   row: Row;
   kind: StakeholderKind;
   accountOwnerId?: string | null;
-  /** Novo layout (etapa 1, só a conta do Anfitrião Sigma). */
-  newLayout?: boolean;
   integration?: ReturnType<typeof summarizePropertyIntegration>;
   onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   const cityUf = [row.city, row.state].filter(Boolean).join("/");
-  if (newLayout) {
-    // Mockup aprovado (13/10/2026, opção C): topo com nome + status à direita,
-    // "Reside em" e, logo abaixo, "Vigência: início → fim (N meses)", e uma faixa colada na base com
-    // ativos/inativos à esquerda e o menu ⋮ à direita.
-    const eff = effectiveStatus(row.status, row.status_changed_at);
-    const endsOnStatus = eff === "canceled" || eff === "canceling";
-    const end =
-      row.contract_end ??
-      (endsOnStatus && row.status_changed_at ? String(row.status_changed_at).slice(0, 10) : null);
-    return (
-      <div
-        onClick={onOpen}
-        className={`group cursor-pointer ${PANEL_SHELL} min-w-0 overflow-hidden transition-all`}
-      >
-        <div className="px-3.5 pb-3 pt-3.5">
+  // Proprietários e prestadores usam o mesmo card (mockup "Equipe de Prestadores", 01/12/2026). Mockup "Proprietários e Imóveis" (01/12/2026): nome + status à direita, "Reside em", a vigência com o
+  // ícone de contrato e a linha dos imóveis com a casa. Sem ⋮ e sem faixa: tocar no card abre as ações
+  // (regra de 26/10/2026: nada de botão de opções redundante quando o card abre o menu).
+  const eff = effectiveStatus(row.status, row.status_changed_at);
+  const endsOnStatus = eff === "canceled" || eff === "canceling";
+  const end =
+    row.contract_end ??
+    (endsOnStatus && row.status_changed_at ? String(row.status_changed_at).slice(0, 10) : null);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <div
+          role="button"
+          tabIndex={0}
+          className={`group cursor-pointer ${PANEL_SHELL} min-w-0 overflow-hidden px-3.5 pb-3.5 pt-3.5 text-left transition-all`}
+        >
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
             <div className="flex min-w-0 items-center gap-1.5">
               <span
@@ -781,22 +875,26 @@ function StakeholderCard({
               >
                 {row.trade_name || row.name}
               </span>
-              <PhoneActionButton
-                phone={row.phone}
-                country={row.phone_country}
-                size={13}
-                alwaysShow
-                className="p-0.5"
-              />
+              <span onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+                <PhoneActionButton
+                  phone={row.phone}
+                  country={row.phone_country}
+                  size={13}
+                  alwaysShow
+                  className="p-0.5"
+                />
+              </span>
             </div>
-            <StakeholderStatusControl
-              kind={kind}
-              id={row.id}
-              accountOwnerId={accountOwnerId}
-              status={row.status}
-              statusChangedAt={row.status_changed_at}
-              variant="compact"
-            />
+            <span onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+              <StakeholderStatusControl
+                kind={kind}
+                id={row.id}
+                accountOwnerId={accountOwnerId}
+                status={row.status}
+                statusChangedAt={row.status_changed_at}
+                variant="compact"
+              />
+            </span>
           </div>
           {cityUf && (
             <p className="ds-meta mt-[7px] min-w-0 truncate">
@@ -805,213 +903,41 @@ function StakeholderCard({
             </p>
           )}
           {row.contract_start && (
-            <p className="ds-meta mt-[5px] min-w-0 truncate">
-              <span className="text-muted-foreground">Vigência:</span>{" "}
-              <span className={statusText(eff)}>
-                {fmtDateBR(row.contract_start)} → {end ? fmtDateBR(end) : "Hoje"}
-              </span>{" "}
-              <span className="text-foreground">({periodShort(row.contract_start, end)})</span>
+            <p className="ds-meta mt-[5px] flex min-w-0 items-center gap-1.5">
+              <FileSignature aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 truncate">
+                <span className={statusText(eff)}>
+                  {fmtDateBR(row.contract_start)} → {end ? fmtDateBR(end) : "Hoje"}
+                </span>{" "}
+                <span className="text-foreground">({periodShort(row.contract_start, end)})</span>
+              </span>
             </p>
           )}
+          {integration && (integration.activeCount > 0 || integration.inactiveCount > 0) ? (
+            <div
+              className="mt-[5px] flex min-w-0"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <OwnerPropertyCounts summary={integration} withIcon />
+            </div>
+          ) : null}
         </div>
-        <div className="flex min-h-11 items-center justify-between gap-2 border-t border-foreground/[0.16] pl-3.5 pr-2.5">
-          {integration ? <OwnerPropertyCounts summary={integration} /> : <span />}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                onClick={(e) => e.stopPropagation()}
-                aria-label="Ações"
-                title="Ações"
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-[8px] border border-border/60 bg-secondary/50 text-foreground/80 transition-colors hover:bg-secondary"
-              >
-                <MoreVertical className="size-3.5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpen();
-                }}
-              >
-                <Eye className="size-3.5" />
-                Ver detalhes
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEdit();
-                }}
-              >
-                <span aria-hidden className="size-3.5" />
-                Editar
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete();
-                }}
-                className="text-destructive focus:text-destructive"
-              >
-                <Trash2 className="size-3.5" />
-                Excluir
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div
-      onClick={onOpen}
-      className={
-        newLayout
-          ? `group cursor-pointer ${PANEL_SHELL} p-4 min-w-0 transition-all`
-          : "group cursor-pointer ds-surface border border-border bg-card p-4 min-w-0 hover:border-foreground/30 hover:shadow-elevated transition-all"
-      }
-    >
-      {/* Linha mais compacta possível: nome (+ ícone do WhatsApp colado a ele)
-          no canto esquerdo, situação no canto direito — como sempre foi.
-          Cidade/UF empilha logo abaixo do nome. */}
-      {/* Grid (não flex) de propósito: "minmax(0,1fr)" na 1ª coluna é o jeito
-          confiável de garantir que ela nunca ultrapasse o espaço sobrando —
-          um flex item comum tende a manter a largura do próprio conteúdo e
-          deixar o nome comprido quebrar linha em vez de truncar. A 2ª coluna
-          (status) fica com largura natural (auto), como sempre foi. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <div className="flex items-center gap-1 min-w-0">
-          {/* span, não <p>: existe uma regra global (styles.css) que aplica
-              text-wrap:pretty a todo <p>, e essa regra vence o white-space:nowrap
-              do ds-card-title mesmo com maior especificidade — é um CSS layer
-              (Tailwind) sendo sobreposto por uma regra sem layer. Span não é
-              afetado por aquela regra, então o truncate funciona de verdade. */}
-          <span
-            /* Proprietário no rosa da marca — mesmo significado de cor do
-               card do Kanban (card-colors.ts). Prestador continua na cor de
-               texto cheia: o rosa identifica PROPRIETÁRIO, e vale como pista
-               justamente por não valer para todo mundo. */
-            className={`ds-card-title truncate leading-tight min-w-0 ${newLayout ? CARD_OWNER : kind === "owner" ? "text-accent" : ""}`}
-            title={row.trade_name || row.name}
-          >
-            {row.trade_name || row.name}
-          </span>
-          {newLayout ? (
-            <PhoneActionButton phone={row.phone} country={row.phone_country} size={13} alwaysShow className="p-0.5" />
-          ) : (
-            row.phone && (
-              <a
-                href={`https://wa.me/55${String(row.phone).replace(/\D/g, "")}`}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                aria-label="Conversar no WhatsApp"
-                title="Conversar no WhatsApp"
-                className="inline-flex size-5 shrink-0 items-center justify-center text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 transition-colors"
-              >
-                <MessageCircle className="size-3.5" />
-              </a>
-            )
-          )}
-        </div>
-        <StakeholderStatusControl
-          kind={kind}
-          id={row.id}
-          accountOwnerId={accountOwnerId}
-          status={row.status}
-          statusChangedAt={row.status_changed_at}
-          variant="compact"
-        />
-      </div>
-
-      {/* ds-card-lines: o espaçamento padrão entre linhas de card
-          (styles.css). Aqui as linhas ficavam a 0.5 (2px) — praticamente
-          coladas; pedido explícito: a mesma medida em TODOS os cards. */}
-      <div className="mt-1.5 ds-card-lines">
-        {cityUf && (
-          <p className="ds-meta flex items-center gap-1.5">
-            <MapPin className="size-3 shrink-0 text-muted-foreground" />
-            {newLayout ? (
-              <span>
-                <span className="text-muted-foreground">Reside em:</span>{" "}
-                <span className="text-foreground">{cityUf}</span>
-              </span>
-            ) : (
-              cityUf
-            )}
-          </p>
-        )}
-        {/* Vigência à esquerda e ações compactas à direita, na mesma linha —
-            encolhe a altura do card sem cortar nada na margem direita. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-          <div className="min-w-0">
-            {row.contract_start &&
-              (() => {
-                const eff = effectiveStatus(row.status, row.status_changed_at);
-                // Cancelado/Cancelando sem data final preenchida à mão: a data em que
-                // o cancelamento foi (ou será) efetivado é o fim real da vigência.
-                const endsOnStatus = eff === "canceled" || eff === "canceling";
-                const end =
-                  row.contract_end ??
-                  (endsOnStatus && row.status_changed_at
-                    ? String(row.status_changed_at).slice(0, 10)
-                    : null);
-                return (
-                  <p
-                    className={`truncate text-[12px] font-medium leading-[1.45] ${statusText(eff)}`}
-                  >
-                    {fmtDateBR(row.contract_start)} → {end ? fmtDateBR(end) : "momento"}
-                  </p>
-                );
-              })()}
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                onClick={(e) => e.stopPropagation()}
-                aria-label="Ações"
-                title="Ações"
-                className="size-8 shrink-0 inline-flex items-center justify-center rounded-[8px] border border-border/60 bg-secondary/50 text-foreground/80 hover:bg-secondary transition-colors"
-              >
-                <MoreVertical className="size-3.5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpen();
-                }}
-              >
-                <Eye className="size-3.5" />
-                Ver detalhes
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEdit();
-                }}
-              >
-                <span aria-hidden className="size-3.5" />
-                Editar
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete();
-                }}
-                className="text-destructive focus:text-destructive"
-              >
-                <Trash2 className="size-3.5" />
-                Excluir
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-    </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-44">
+        <DropdownMenuItem onClick={onOpen}>
+          <Eye className="size-3.5" />
+          Ver detalhes
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onEdit}>
+          <Pencil className="size-3.5" />
+          Editar
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
+          <Trash2 className="size-3.5" />
+          Excluir
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -20,7 +20,10 @@ export function Stepper({
   withIcons = false,
   compact = false,
   variant = "page",
+  fit = false,
 }: {
+  /** Abas do tamanho do rótulo, sem a sobra do `max-content` (mockup "Editar Guia", 03/12/2026). */
+  fit?: boolean;
   /** "window": locais internos (janelas, seções dentro de páginas) usam as abas em pílula (regra de 02/12/2026);
    *  "page": só o menu das páginas principais mantém a barra `ds-tabs`. */
   variant?: "page" | "window";
@@ -79,7 +82,7 @@ export function Stepper({
       // `ds-segmented` dá a rolagem sem barra; o resto é a casca do `ds-tabs`.
       // O `gap` volta a 0: as fatias se encostam, como no Dashboard.
       style={{ gap: 0 }}
-      className="ds-segmented rounded-[9px] bg-card p-0 lg:rounded-[13px] ds-tabs-depth"
+      className={`ds-segmented rounded-[9px] bg-card p-0 lg:rounded-[13px] ds-tabs-depth ${fit ? "ds-segmented-fit" : ""}`}
     >
       {steps.map((s) => {
         const active = s.value === current;

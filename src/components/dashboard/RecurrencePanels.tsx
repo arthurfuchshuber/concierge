@@ -223,7 +223,8 @@ function ListView({
             )}
             {/* Cartões de pendência (mockup 03/12/2026): faixa rosa à esquerda, título forte, tempo à direita,
                 descrição em 1 linha, etiqueta da categoria e autor. O cartão inteiro abre o detalhe. */}
-            <div className="grid gap-2.5 px-[14px] pt-1 lg:px-4">
+            {/* No celular quem dá o recuo de 14px é a lista (`data-card-list` da tela cheia); aqui só no computador. */}
+            <div className="-mt-1 grid gap-2.5 lg:mt-0 lg:px-4 lg:pt-1">
               {pending.map((p) => (
                 <button
                   key={p.id}

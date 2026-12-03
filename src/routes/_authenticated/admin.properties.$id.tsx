@@ -115,7 +115,7 @@ import {
   ACTION_BUTTON_TONE,
   ACTION_ICON,
 } from "@/components/dashboard/panel-chrome";
-import { cityExclusive, haversineMeters, isPertinho } from "@/lib/poi-exclusivity";
+import { cityExclusive, haversineMeters, isPertinho, splitCityByDistance } from "@/lib/poi-exclusivity";
 import { normalizeParkingSpots } from "@/lib/property-location";
 import { SectionTopLineBar, type SectionTopLine } from "@/components/editor/Section";
 import { Smartphone, Monitor } from "lucide-react";
@@ -1448,8 +1448,31 @@ function PropertyEditor() {
   const tagLabelOf = (t: string) => (taxonomyData?.tags ?? []).find((x) => x.slug === t)?.category_label;
   const catOf = (r: RecItem) => r.category || tagLabelOf(r.type) || "Outros";
   const cityRows = ((cityRefsQuery.data?.items ?? []) as CityRefRow[]).filter((r) => !r.is_hidden).map(rowToRec);
+  // Pertinho × Pela Cidade: ponto da cidade a até 1,5 km do imóvel entra no Pertinho (nunca nos dois).
+  const citySplit = splitCityByDistance(cityExclusive(cityRows, nearbyRecs), {
+    lat: form.property.lat,
+    lng: form.property.lng,
+  });
+  const nearCity = citySplit.near.map(({ item, meters }) => ({
+    it: item,
+    meters,
+    canDelete: !sigmaLocked && (item._source ?? "").toLowerCase() === "manual",
+    onRemove: () => {
+      if (!item._dbId) return;
+      bulkDeleteCityRefsFn({ data: { ids: [item._dbId] } })
+        .then(() => invalidateCityRefs())
+        .catch((e) => toast.error(friendlyErrorMessage(e, "Não conseguimos excluir agora.")));
+    },
+  }));
   const tabCats = Array.from(
-    new Set((guideTab === "nearby" ? nearbyRecs : guideTab === "city" ? cityExclusive(cityRows, nearbyRecs) : []).map(catOf)),
+    new Set(
+      (guideTab === "nearby"
+        ? [...nearbyRecs, ...nearCity.map((x) => x.it)]
+        : guideTab === "city"
+          ? citySplit.far
+          : []
+      ).map(catOf),
+    ),
   ).sort((x, y) => x.localeCompare(y, "pt-BR"));
   const flatList: GuideFlatList = { query: placeQuery, categories: placeCats, canDelete: () => true };
   const switchTab = (v: string) => {
@@ -1515,18 +1538,19 @@ function PropertyEditor() {
           className="lg:rounded-[16px]"
         />
 
-        <div className="flex flex-col gap-[var(--ds-grid-gap)] px-[14px] pt-1 lg:px-0 lg:pt-[var(--ds-grid-gap)]">
+        <div className="flex flex-col gap-[var(--ds-grid-gap)] px-[14px] pt-2.5 lg:px-0 lg:pt-[var(--ds-grid-gap)]">
           {readOnly ? (
             <EditorNotice tone="amber" icon={Lock}>
               Você tem acesso apenas para visualizar este guia. A edição está bloqueada.
             </EditorNotice>
           ) : null}
           <Stepper
+            fit
             current={guideTab}
             onChange={switchTab}
             steps={[
               { value: "marketplace", label: "Marketplace", count: form.property.marketplace_links.length, icon: Ticket },
-              { value: "nearby", label: "Pertinho", count: nearbyRecs.length, icon: MapPin },
+              { value: "nearby", label: "Pertinho", count: nearbyRecs.length + nearCity.length, icon: MapPin },
               { value: "city", label: "Pela Cidade", count: cityCount, icon: Compass },
             ]}
           />
@@ -1601,7 +1625,7 @@ function PropertyEditor() {
                   lng={form.property.lng}
                   hideSearch
                   metricsCounts={poiCounts}
-                  flat={flatList}
+                  flat={{ ...flatList, extra: nearCity }}
                 />
               ) : null}
             </>
@@ -2303,7 +2327,11 @@ function CityRefsGroup({
   }
 
   // Pertinho × Pela Cidade nunca se misturam: o que já está no Pertinho fica fora daqui (sem apagar o dado).
-  const visibleItems = React.useMemo(() => cityExclusive(localItems, nearby ?? []), [localItems, nearby]);
+  // …e o ponto a até 1,5 km do imóvel aparece no Pertinho (regra de distância), não aqui.
+  const visibleItems = React.useMemo(
+    () => splitCityByDistance(cityExclusive(localItems, nearby ?? []), { lat: propertyLat, lng: propertyLng }).far,
+    [localItems, nearby, propertyLat, propertyLng],
+  );
   const hiddenItems = React.useMemo(
     () => localItems.filter((it) => !visibleItems.includes(it)),
     [localItems, visibleItems],
@@ -2342,6 +2370,8 @@ export type GuideFlatList = {
   query: string;
   categories: ReadonlySet<string>;
   canDelete: (it: RecItem) => boolean;
+  /** Pontos de outra fonte que entram nesta lista (ex.: da cidade a até 1,5 km, no Pertinho). */
+  extra?: Array<{ it: RecItem; meters: number; canDelete: boolean; onRemove: () => void }>;
 };
 
 /** "172 m · 2 min a pé" / "2,4 km · 8 min de carro". */
@@ -2561,8 +2591,11 @@ export function RecGroup({
       }
       return null;
     };
-    const rows = items
-      .map((it, idx) => ({ it, idx, m: metersOf(it) }))
+    type FlatRow = { it: RecItem; idx: number; m: number | null; ext?: NonNullable<GuideFlatList["extra"]>[number] };
+    const rows: FlatRow[] = [
+      ...items.map((it, idx): FlatRow => ({ it, idx, m: metersOf(it) })),
+      ...(flat.extra ?? []).map((e, k): FlatRow => ({ it: e.it, idx: -1 - k, m: e.meters, ext: e })),
+    ]
       .filter(
         ({ it }) =>
           (!fq || norm(it.name ?? "").includes(fq) || norm(groupKeyOf(it)).includes(fq)) &&
@@ -2576,17 +2609,17 @@ export function RecGroup({
             {items.length === 0 ? "Nenhum lugar neste quadrante ainda." : "Nenhum lugar encontrado."}
           </p>
         ) : (
-          rows.map(({ it: r, idx, m }, k) => {
-            const itemOpen = openItemIdx === idx;
-            const canDelete = !locked && flat.canDelete(r);
+          rows.map(({ it: r, idx, m, ext }, k) => {
+            const itemOpen = !ext && openItemIdx === idx;
+            const canDelete = ext ? ext.canDelete : !locked && flat.canDelete(r);
             const dist = fmtPlaceDistance(m, r.walk_minutes ?? null, r.drive_minutes ?? null);
             return (
-              <div key={r._dbId ?? r.place_id ?? idx} className={k > 0 ? "border-t border-foreground/[0.08]" : undefined}>
+              <div key={(ext ? "c:" : "") + (r._dbId ?? r.place_id ?? idx)} className={k > 0 ? "border-t border-foreground/[0.08]" : undefined}>
                 <div className="flex items-center gap-3 py-3.5">
                   <button
                     type="button"
-                    onClick={() => setOpenItemIdx(itemOpen ? null : idx)}
-                    aria-expanded={itemOpen}
+                    onClick={() => (ext ? undefined : setOpenItemIdx(itemOpen ? null : idx))}
+                    aria-expanded={ext ? undefined : itemOpen}
                     className="flex min-w-0 flex-1 items-center gap-3 text-left"
                   >
                     <span className="grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-[12px] bg-foreground/[0.05]">
@@ -2602,7 +2635,7 @@ export function RecGroup({
                         {r.rating != null ? (
                           <>
                             <Star className="size-[13px] shrink-0 text-[#c9a962]" strokeWidth={2} />
-                            <span className="font-bold text-foreground">{String(r.rating).replace(".", ",")}</span>
+                            <span className="font-bold text-foreground">{Number(r.rating).toFixed(1)}</span>
                             {r.user_ratings_total ? (
                               <span className="shrink-0">({r.user_ratings_total.toLocaleString("pt-BR")})</span>
                             ) : null}
@@ -2617,7 +2650,7 @@ export function RecGroup({
                   {canDelete ? (
                     <button
                       type="button"
-                      onClick={() => removeAt(idx)}
+                      onClick={() => (ext ? ext.onRemove() : removeAt(idx))}
                       aria-label="Excluir lugar"
                       title="Excluir lugar"
                       className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[#c98c8c]/[0.14] text-[#c98c8c] transition-colors hover:bg-[#c98c8c]/[0.22]"

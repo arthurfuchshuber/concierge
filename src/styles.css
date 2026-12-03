@@ -1077,6 +1077,9 @@ dd {
     white-space: nowrap;
     padding-inline: clamp(0.375rem, 2.2vw, 1rem) !important;
     scroll-snap-align: start;
+  }  /* Abas do tamanho do rótulo (Editar Guia): sem a sobra que o `max-content` somava ao botão. */
+  &.ds-segmented-fit > *:not([data-spacer]) {
+    min-width: 0;
   }
 }
 
@@ -1801,7 +1804,8 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
     border-radius: 0;
   }
   [role="dialog"].sg-tela-cheia [data-cover-body] {
-    margin-top: 20px;
+    /* 16px da base da capa ao primeiro card (mockups "Instruções" e "Ver Informações", 02/12/2026). */
+    margin-top: 16px;
     padding: 0 14px 16px;
     scrollbar-gutter: auto;
   }
@@ -1815,7 +1819,8 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
   }
   [role="dialog"].sg-tela-cheia [data-cover-tabs] {
     border-bottom: 0;
-    padding: 20px 14px 0;
+    /* 10px da base da capa às abas (mockup "Pendências do Imóvel", 03/12/2026). */
+    padding: 10px 14px 0;
   }
   [role="dialog"].sg-tela-cheia [data-card-list] {
     padding: 14px 14px 16px;
@@ -1881,11 +1886,14 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
     z-index: 30;
     background: var(--background);
   }
-  /* Rodapé de ações (quando a janela tem um) colado embaixo da tela, por cima do conteúdo que rola. */
-  [role="dialog"].sg-tela-cheia > [data-window-foot] > * {
+  /* Rodapé de ações (quando a janela tem um) colado embaixo da tela, por cima do conteúdo que rola. Com pouco
+     conteúdo ele desce até a base da tela (mockups "Ver Informações" e "Instruções", 02/12/2026). */
+  [role="dialog"].sg-tela-cheia > [data-window-foot] > *,
+  [role="dialog"].sg-tela-cheia > .sg-foot-row {
     position: sticky;
     bottom: 0;
     z-index: 20;
+    margin-top: auto;
     background: var(--background);
   }
 }

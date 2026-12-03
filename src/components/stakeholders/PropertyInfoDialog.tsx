@@ -153,7 +153,6 @@ export function PropertyInfoDialog({
             {/* Capa do imóvel (regra global de 02/12/2026): título + proprietário sobre a foto. */}
             <PropertyCover
               urls={[p.hero_image_url, ...(p.gallery_images ?? [])]}
-              eyebrow="Ver Informações"
               title={p.name}
               sub={ownerName || undefined}
             />
@@ -164,7 +163,7 @@ export function PropertyInfoDialog({
               {access.length > 0 && (
                 <>
                   <SectionTitle>Acesso</SectionTitle>
-                  <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[var(--win-radius)] bg-foreground/[0.04]">
+                  <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-foreground/[0.04]">
                     {access.map((it) => (
                       <InfoRow
                         key={it.key}
@@ -199,7 +198,7 @@ export function PropertyInfoDialog({
                     <Lock className="size-[11px]" />
                     Do Airbnb
                   </SectionTitle>
-                  <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[var(--win-radius)] bg-foreground/[0.04]">
+                  <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-foreground/[0.04]">
                     {address && (
                       <InfoRow
                         label="Endereço"

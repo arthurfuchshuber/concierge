@@ -735,7 +735,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   /* Quadro da reserva: sobre a capa vira um véu escuro translúcido com textos claros (mockup do chat do hóspede). */
   const STAY_BOX = onCover
     ? /* `dark` só neste quadro: as cores do tema escuro (textos claros) valem sobre o véu, nos dois temas. */
-      "dark rounded-[12px] bg-black/35 text-foreground ring-1 ring-white/10 backdrop-blur-[6px]"
+      "dark rounded-[12px] bg-black/35 text-white/90 ring-1 ring-white/10 backdrop-blur-[6px] [&_.text-muted-foreground]:text-white/90 [&_[class*=text-foreground]]:text-white/90"
     : "ds-well";
   const mobileStay = stayView ? (
     stayCollapsed ? (
@@ -752,7 +752,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
           <StayGuestLine name={guestName} />
           {stayView.checkin ? (
             <div className="shrink-0">
-              <StayPeriodLine stay={stayView} />
+              <StayPeriodLine stay={stayView} onCover={onCover} />
             </div>
           ) : null}
         </div>
@@ -772,7 +772,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
       >
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
           <StayGuestLine name={guestName} />
-          <StayPeriodLine stay={stayView} />
+          <StayPeriodLine stay={stayView} onCover={onCover} />
           <StayNightsLine stay={stayView} />
         </div>
         <div className="-my-[5px] shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -1750,7 +1750,7 @@ export function ConversationList({
                   </span>
                 </>
               ) : null}
-              {tag ? <span className="ml-[9px]">{tag}</span> : null}
+              {tag ? <span className="ml-[7px]">{tag}</span> : null}
             </div>
           ) : tag ? (
             <div className="flex">{tag}</div>

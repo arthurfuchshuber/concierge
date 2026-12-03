@@ -199,11 +199,24 @@ export function StayGuestLine({ name, size = "text-[12px]" }: { name: string; si
 }
 
 /** Período "início → fim" na cor da etapa. */
-export function StayPeriodLine({ stay, size = "text-[12px]" }: { stay: StayView; size?: string }) {
+export function StayPeriodLine({
+  stay,
+  size = "text-[12px]",
+  onCover = false,
+}: {
+  stay: StayView;
+  size?: string;
+  /** Sobre a foto de capa (chat do hóspede, celular): datas em dourado e ícone/seta claros (mockup 02/12/2026). */
+  onCover?: boolean;
+}) {
   if (!stay.checkin) return null;
-  const tone = stayToneText(stay);
+  const tone = onCover ? "text-[#ecd9a6]" : stayToneText(stay);
   return (
-    <div className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap tabular-nums ${size} font-medium ${tone}`}>
+    <div
+      className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap tabular-nums ${size} font-medium ${
+        onCover ? "text-white/90" : tone
+      }`}
+    >
       <CalendarDays className="size-3.5 shrink-0" />
       <span>
         <RelDay iso={stay.checkin} toneClass={tone} />

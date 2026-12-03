@@ -660,19 +660,18 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
     <div className="flex h-full min-h-0 flex-col bg-background">
       {/* CABEÇALHO NO MOLDE DA PÁGINA (mockup "Assistente", 02/12/2026): data em eyebrow, título da tela, o X
           oficial de canto e a busca no histórico logo abaixo do título. O histórico fica sempre inteiro. */}
-      <div className="relative shrink-0 border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-[14px] pb-3 pt-5">
+      <div className="relative shrink-0 border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-[14px] pb-[15px] pt-5">
         <button type="button" onClick={onClose} aria-label="Fechar" className={CORNER_CLOSE_CLASS}>
           <X className="size-[15px]" strokeWidth={1.8} />
         </button>
+        {/* Mesmo cabeçalho das páginas (PageShell): eyebrow da data + título da tela. */}
         <p className="ds-eyebrow ds-data truncate pr-10 text-[10.5px] tracking-[0.2em]">{hojeExtenso()}</p>
-        <h2 className="mt-1.5 truncate pr-10 font-display text-[18px] font-bold leading-[28px] text-foreground">
-          Assistente da Operação
-        </h2>
+        <h2 className="ds-page-title mt-1.5 truncate pr-10 !text-lg">Assistente da Operação</h2>
         <SearchActionRow
           value={histQuery}
           onChange={setHistQuery}
           placeholder="Buscar no histórico"
-          className="mt-5 !h-[34px] lg:!h-[34px]"
+          className="mt-[14px] !h-[34px] lg:!h-[34px]"
         />
       </div>
 
