@@ -4,20 +4,17 @@ import { cn } from "@/lib/utils";
 /**
  * Cabeçalho padrão de página do Sistema de Design.
  * - Page Title: Sora 700 22px
- * - Page Subtitle: Manrope 400 13px (muted)
  * - Ações à direita, nunca quebrando em 2ª linha (rolagem horizontal no mobile)
  * - 40px de respiro até o primeiro conteúdo
  */
 export function PageHeader({
   eyebrow,
   title,
-  subtitle,
   actions,
   className,
 }: {
   eyebrow?: ReactNode;
   title: ReactNode;
-  subtitle?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
@@ -31,7 +28,6 @@ export function PageHeader({
       <div className="min-w-0">
         {eyebrow ? <p className="ds-eyebrow">{eyebrow}</p> : null}
         <h1 className="ds-page-title truncate">{title}</h1>
-        {subtitle ? <p className="ds-page-subtitle mt-1">{subtitle}</p> : null}
       </div>
 
       {actions ? <div className="ds-scroll-x gap-2 max-w-full">{actions}</div> : null}

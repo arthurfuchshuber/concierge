@@ -234,13 +234,17 @@ function Stepper({ step, label }: { step: 1 | 2 | 3; label: string }) {
     </div>
   );
 }
-function ListHeader({ title, description }: { title: string; description: string }) {
+function ListHeader({ title, description }: { title: string; description?: string }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5 pr-11">
       <DialogTitle className="font-display text-[18px] font-extrabold leading-[1.2] tracking-[-0.01em]">
         {title}
       </DialogTitle>
-      <DialogDescription className="text-[12.5px] leading-[1.5]">{description}</DialogDescription>
+      {description ? (
+        <DialogDescription className="text-[12.5px] leading-[1.5]">{description}</DialogDescription>
+      ) : (
+        <DialogDescription className="sr-only">{title}</DialogDescription>
+      )}
     </div>
   );
 }
@@ -1546,13 +1550,13 @@ function AirbnbAccountFlowInner({
           {step === "pickAccount" ? (
             <>
               <ListHeader
-                title={isSyncReq ? "Qual conta do Airbnb?" : "ReSincronizar conta"}
+                title={isSyncReq ? "Qual conta do Airbnb?" : "ReSincronizar Anúncios"}
                 description={
                   request?.type === "syncProperties"
                     ? "Escolha a conta onde estão os anúncios destes imóveis."
                     : request?.type === "syncProperty"
                       ? "Escolha a conta onde está o anúncio deste imóvel."
-                      : "Escolha a conta que você quer ReSincronizar."
+                      : undefined
                 }
               />
               <div className="grid grid-cols-[minmax(0,1fr)] gap-2">

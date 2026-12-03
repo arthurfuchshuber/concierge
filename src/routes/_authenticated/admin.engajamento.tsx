@@ -147,7 +147,7 @@ function EngagementPage() {
 
   return (
     <div className="ds-page w-full max-w-none px-3.5 py-5 sm:px-5 lg:px-8 lg:pl-4 lg:py-8">
-      <PageShell title="Engajamento" subtitle="Como seus hóspedes usam o guia." />
+      <PageShell title="Engajamento" />
 
       {analyticsQ.isLoading && (
         <div className="py-24 flex items-center justify-center text-sm text-muted-foreground">

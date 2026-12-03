@@ -10,14 +10,13 @@ export type WorkspaceTab = {
 
 /**
  * Cabeçalho padrão dos workspaces (referência: página "Operação").
- * - Título Sora 700 22px + subtítulo Manrope 13px muted
+ * - Título Sora 700 22px
  * - Segmented control ocupando 100% da largura da página, cantos 0.3rem,
  *   fundo foreground/5, abas flex-1 com 46px de altura mínima,
  *   aba ativa com gradiente roxo→rosa.
  */
 export function WorkspaceHeader({
   title,
-  subtitle,
   tabs,
   activeTab,
   onTabChange,
@@ -25,7 +24,6 @@ export function WorkspaceHeader({
   className,
 }: {
   title: ReactNode;
-  subtitle?: ReactNode;
   tabs?: WorkspaceTab[];
   activeTab?: string;
   onTabChange?: (key: string) => void;
@@ -37,7 +35,6 @@ export function WorkspaceHeader({
     <div className={cn("ds-stack ds-page-head", className)}>
       <div>
         <h1 className="ds-page-title truncate">{title}</h1>
-        {subtitle ? <p className="ds-page-subtitle">{subtitle}</p> : null}
       </div>
 
       {tabs && tabs.length > 0 ? (

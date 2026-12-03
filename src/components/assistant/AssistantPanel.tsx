@@ -672,7 +672,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
         <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
           <Sparkles className="size-3.5" />
         </span>
-        <span className="truncate text-sm font-medium">Assistente</span>
+        <span className="truncate text-sm font-medium">Assistente da Operação</span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <button
             onClick={newThread}
