@@ -79,8 +79,10 @@ da pessoa (`definir_confirmacao_automatica`), nunca da IA.
 - Conciliação: fórmula aprovada em `finance-reconcile.ts#repasseLiquido`; a taxa de gestão (%) não tem coluna cadastrada e entra como parâmetro.
 - `compilar_dossie_disputa` (só leitura; links de mídia de 1 h pelo cliente da pessoa).
 - Exportação: `exportar_relatorio_excel` / `exportar_relatorio_pdf` geram o arquivo sem dependência nova (`export-files.ts`), sobem em `assistant-exports` (privado, pasta = id do usuário; migration `20261202190000`) e devolvem link de 24 h.
-- Consolidação da decisão humana: `guest-ai-decision-rule.functions.ts` (pontual x regra; escopo imóvel / vários / cidade / conta pelo caminho oficial do aprendizado). Trilha: `decision_saved_as_rule`, `decision_consolidated_once`.
-- Adiados: `gerar_imagem`, gráficos em imagem, `consultar_voo_hospede`, `buscar_locais_rotas`, `remover_bloqueio_manual`.
+- Consolidação da decisão humana: `guest-ai-decision-rule.functions.ts` (pontual x regra; escopo imóvel / vários / cidade / conta pelo caminho oficial do aprendizado). Trilha: `guest_ai_rule_promoted` (antes `decision_saved_as_rule`), `decision_consolidated_once`; núcleo testável em `guest-ai-decision-rule.server.ts`.
+- `preparar_remover_bloqueio_manual` (`removeManualBlockFn` + `syncBlockAvailabilityFn`; só bloqueios manuais, nunca reserva de hóspede).
+- Consolidação compartilhada: colunas `consolidated_*` em `guest_ai_human_decisions` e RPC `guest_ai_decision_consolidate` (migration `20261202200000`): o primeiro a tratar fecha o cartão para todos; falha ao gravar a regra libera a reivindicação.
+- Adiados: `gerar_imagem`, gráficos em imagem, `consultar_voo_hospede`, `buscar_locais_rotas`.
 
 ## Divergências registradas
 

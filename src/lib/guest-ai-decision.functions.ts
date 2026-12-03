@@ -8,7 +8,7 @@ import { DECISION_COLUMNS, type HumanDecisionRow } from "@/lib/guest-ai-decision
  * imóvel); o clique exige `chat_respond` na conversa e roda o servidor (`guest-ai-decision.server.ts`).
  */
 
-export type ConversationDecision = HumanDecisionRow & { decidedByName: string | null };
+export type ConversationDecision = HumanDecisionRow & { decidedByName: string | null; consolidatedAt: string | null };
 
 /** Primeiro nome da pessoa da equipe (mockup ATD-D17/M18: "· Arthur · 09:20"). */
 const nameOf = (p: { trade_name?: string | null; full_name?: string | null } | undefined) =>
@@ -35,8 +35,17 @@ export const listConversationDecisions = createServerFn({ method: "GET" })
       for (const p of (profs ?? []) as Array<{ id: string; full_name?: string | null; trade_name?: string | null }>)
         names.set(p.id, nameOf(p));
     }
+    // Consolidação (migration 20261202200000): leitura à parte, para que a coluna ausente nunca derrube a lista.
+    const done = new Map<string, string>();
+    const { data: cons, error: consErr } = await db
+      .from("guest_ai_human_decisions")
+      .select("id, consolidated_at")
+      .eq("conversation_id", data.conversationId)
+      .not("consolidated_at", "is", null);
+    if (!consErr) for (const c of (cons ?? []) as Array<{ id: string; consolidated_at: string }>) done.set(c.id, c.consolidated_at);
     return (rows as HumanDecisionRow[]).map((r) => ({
       ...r,
+      consolidatedAt: done.get(r.id) ?? null,
       options: Array.isArray(r.options) ? r.options : [],
       decidedByName: r.decided_by ? (names.get(r.decided_by) ?? null) : null,
     }));

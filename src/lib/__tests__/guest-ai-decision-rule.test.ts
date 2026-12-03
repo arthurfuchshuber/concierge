@@ -106,3 +106,23 @@ describe("consolidação: pontual × regra", () => {
     expect(r).toEqual({ ok: true, message: "Regra enviada para aprovação em Aprendizados." });
   });
 });
+
+describe("consolidação compartilhada (trava do banco)", () => {
+  it("outra pessoa já tratou ⇒ nada é gravado", async () => {
+    const t = deps();
+    t.d.claim = async () => false;
+    const r = await consolidateDecision({ decisionId: "d1", userId: "u1", choice: "rule", scope: "property" }, t.d);
+    expect(r.ok).toBe(false);
+    expect(t.proposed).toEqual([]);
+  });
+  it("regra que não pôde ser gravada libera a reivindicação", async () => {
+    const t = deps();
+    let released = 0;
+    t.d.claim = async () => true;
+    t.d.release = async () => void (released += 1);
+    t.d.propose = async () => ({ ok: false });
+    const r = await consolidateDecision({ decisionId: "d1", userId: "u1", choice: "rule", scope: "property" }, t.d);
+    expect(r.ok).toBe(false);
+    expect(released).toBe(1);
+  });
+});

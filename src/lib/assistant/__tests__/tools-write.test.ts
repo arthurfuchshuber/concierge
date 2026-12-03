@@ -79,3 +79,32 @@ describe("arquivos de exportação", () => {
     expect(s).toContain("Título \\(x\\)");
   });
 });
+
+describe("remoção de bloqueio manual", () => {
+  function ctxBlocks(rows: Array<Record<string, unknown>>) {
+    const prepared: { current: PendingAction | null } = { current: null };
+    const chain: Record<string, unknown> = {};
+    const q = () => chain;
+    for (const m of ["select", "eq", "gte", "lte", "order"]) chain[m] = q;
+    chain.limit = () => ({ ...chain, then: (r: (v: unknown) => void) => r({ data: rows, error: null }) });
+    chain.maybeSingle = async () => ({ data: { id: PID, name: "Studio 101", owner_contact_id: OWNER } });
+    const supabase = { from: () => chain };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const tools = buildWriteAssistantTools({ supabase, userId: "u", propertyIds: [PID], prepared } as any);
+    return { prepared, run: (a: Record<string, unknown>) => tools.find((t) => t.name === "preparar_remover_bloqueio_manual")!.execute(a) };
+  }
+  it("um bloqueio ⇒ prepara a remoção", async () => {
+    const { prepared, run } = ctxBlocks([{ id: "b1", checkin_date: "2026-12-10", checkout_date: "2026-12-12", raw_summary: "Reforma" }]);
+    await run({ propertyId: PID });
+    expect(prepared.current?.action.kind).toBe("manual_block_remove");
+  });
+  it("vários ⇒ lista para perguntar, sem preparar", async () => {
+    const { prepared, run } = ctxBlocks([
+      { id: "b1", checkin_date: "2026-12-10", checkout_date: "2026-12-12", raw_summary: null },
+      { id: "b2", checkin_date: "2026-12-20", checkout_date: "2026-12-22", raw_summary: null },
+    ]);
+    const r = (await run({ propertyId: PID })) as { bloqueios?: unknown[] };
+    expect(r.bloqueios?.length).toBe(2);
+    expect(prepared.current).toBeNull();
+  });
+});

@@ -220,6 +220,11 @@ export type AssistantAction =
       };
     }
   | {
+      // Remove (cancela) um bloqueio manual e devolve as datas à fila ARI do Channex.
+      kind: "manual_block_remove";
+      payload: { propertyId: string; propertyName: string; blockId: string; from: string; to: string };
+    }
+  | {
       // Lançamento no livro-caixa do proprietário (`owner_ledger_entries`).
       kind: "ledger_expense";
       payload: {

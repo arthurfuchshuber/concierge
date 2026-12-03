@@ -38,7 +38,7 @@ import { createTask, deleteTasks, setTaskStatus, setTasksStatusBulk } from "@/li
 import { advanceArrival, markNoShow, upsertArrivalStatus } from "@/lib/dashboard.functions";
 import { createRecordSituation } from "@/lib/reservation-records.functions";
 import { pushCalendarFn, pushListingSettingsFn } from "@/lib/listing-writeback.functions";
-import { createManualBlockFn, syncBlockAvailabilityFn } from "@/lib/manual-blocks.functions";
+import { createManualBlockFn, removeManualBlockFn, syncBlockAvailabilityFn } from "@/lib/manual-blocks.functions";
 import { saveOwnerLedgerEntry } from "@/lib/owner-finance.functions";
 import { savePlaybookRow } from "@/lib/playbook.functions";
 import { extFor, inferKind } from "@/components/dashboard/record-draft";
@@ -98,6 +98,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const transcribeFn = useServerFn(transcribeAssistantAudio);
   const createRecordSituationFn = useServerFn(createRecordSituation);
   const createBlockFn = useServerFn(createManualBlockFn);
+  const removeBlockFn = useServerFn(removeManualBlockFn);
   const syncBlockFn = useServerFn(syncBlockAvailabilityFn);
   const ledgerFn = useServerFn(saveOwnerLedgerEntry);
   const dossierFn = useServerFn(savePlaybookRow);
@@ -532,6 +533,12 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
         await createBlockFn({
           data: { propertyId: a.payload.propertyId, from: a.payload.from, to: a.payload.to, note: a.payload.note },
         } as never);
+        await syncBlockFn({ data: { propertyId: a.payload.propertyId } } as never);
+        return;
+      }
+      if (a.kind === "manual_block_remove") {
+        // Mesmo caminho do botão da tela: cancela o bloqueio e depois libera as datas na fila ARI.
+        await removeBlockFn({ data: { propertyId: a.payload.propertyId, id: a.payload.blockId } } as never);
         await syncBlockFn({ data: { propertyId: a.payload.propertyId } } as never);
         return;
       }

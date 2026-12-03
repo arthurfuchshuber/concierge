@@ -42,6 +42,14 @@ export const consolidateDecisionFn = createServerFn({ method: "POST" })
           return !error;
         },
         setScope: (i) => silent.setLearningScope(i),
+        // reivindicação compartilhada (migration 20261202200000): o primeiro a tratar fecha o cartão para a equipe
+        claim: async (choice, scope) => {
+          const r = await supabaseAdmin.rpc("guest_ai_decision_consolidate" as never, { p_decision_id: data.decisionId, p_user: userId, p_choice: choice, p_scope: scope } as never);
+          return r.error ? null : r.data === true;
+        },
+        release: async () => {
+          await supabaseAdmin.rpc("guest_ai_decision_consolidation_release" as never, { p_decision_id: data.decisionId, p_user: userId } as never);
+        },
       },
     );
   });

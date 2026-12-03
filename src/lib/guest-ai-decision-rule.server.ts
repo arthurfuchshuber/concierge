@@ -30,6 +30,13 @@ export interface ConsolidateDeps {
   /** Aprova o candidato na sessão do revisor (RPC oficial); `true` = aprovado. */
   review: (entryId: string) => Promise<boolean>;
   setScope: (i: { entryId: string; userId: string; scope: "city" | "account" }) => Promise<unknown>;
+  /**
+   * Reivindicação compartilhada no banco (`guest_ai_decision_consolidate`): `true` = é minha; `false` = outra pessoa
+   * já tratou; `null` = trava indisponível (migration ausente) ⇒ segue sem ela. Ausente nos testes antigos ⇒ `null`.
+   */
+  claim?: (choice: "once" | "rule", scope: RuleScope | null) => Promise<boolean | null>;
+  /** Libera a reivindicação quando a regra não pôde ser gravada. */
+  release?: () => Promise<void>;
 }
 
 const RULE_DONE = { property: "neste imóvel", multiple: "nos imóveis escolhidos", city: "em todos da cidade", account: "em toda a conta" } as const;
@@ -50,17 +57,29 @@ export async function consolidateDecision(input: ConsolidateInput, deps: Consoli
   const d = row as HumanDecisionRow;
   await deps.requireChat(String(d.conversation_id));
 
+  const claim = deps.claim ? await deps.claim(input.choice, input.choice === "rule" ? (input.scope ?? "property") : null).catch(() => null) : null;
+  if (claim === false) return { ok: false, message: "Esta decisão já foi tratada por outra pessoa da equipe." };
+  const release = async () => {
+    if (claim === true && deps.release) await deps.release().catch(() => undefined);
+  };
+
   if (input.choice === "once") {
     await audit(db, userId, d.id, "decision_consolidated_once", { kind: d.kind });
     return { ok: true, message: "Mantido só para esta reserva." };
   }
 
   const statement = decisionRuleStatement({ ...d, options: Array.isArray(d.options) ? d.options : [] });
-  if (!statement) return { ok: false, message: "Esta decisão não gera regra (a equipe assumiu a conversa)." };
+  if (!statement) {
+    await release();
+    return { ok: false, message: "Esta decisão não gera regra (a equipe assumiu a conversa)." };
+  }
   const scope: RuleScope = input.scope ?? "property";
 
   const { data: origin } = await db.from("properties").select("id, owner_id, city").eq("id", d.property_id).maybeSingle();
-  if (!origin?.owner_id) return { ok: false, message: "Imóvel não encontrado." };
+  if (!origin?.owner_id) {
+    await release();
+    return { ok: false, message: "Imóvel não encontrado." };
+  }
   const approve = await deps.canApprove(deps.admin, userId, origin.owner_id);
 
   // multiple: só imóveis da mesma conta; os demais escopos partem do imóvel de origem e replicam pelo caminho oficial
@@ -98,6 +117,9 @@ export async function consolidateDecision(input: ConsolidateInput, deps: Consoli
     }
   }
   await audit(db, userId, d.id, "guest_ai_rule_promoted", { kind: d.kind, scope, properties: targets.length, learned, pending });
-  if (!learned && !pending) return { ok: false, message: "Não foi possível salvar a regra (já existe uma igual ou o texto foi recusado)." };
+  if (!learned && !pending) {
+    await release();
+    return { ok: false, message: "Não foi possível salvar a regra (já existe uma igual ou o texto foi recusado)." };
+  }
   return { ok: true, message: learned ? `Regra da IA ativa (${RULE_DONE[scope]}).` : "Regra enviada para aprovação em Aprendizados." };
 }
