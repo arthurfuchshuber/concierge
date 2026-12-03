@@ -489,3 +489,21 @@ describe("Acesso destravado determinístico (caso Carolina, sem o marco do model
     expect(evaluateOpsSignals(carolinaInput({}, rows))).toEqual([]);
   });
 });
+
+describe("Entrada explícita no trecho dispensa a prova de suporte (19/11/2026, 'Deu certo, já entrei aqui')", () => {
+  const rows = [
+    { speaker: "guest" as const, text: "Cheguei por aqui agora", at: "2026-11-11T00:30:00Z" },
+    { speaker: "guest" as const, text: "Deu certo, ja entrei aqui", at: "2026-11-11T00:40:00Z" },
+  ];
+  it("'Deu certo, já entrei aqui' com o marco do modelo ⇒ would_apply, sem exigir dificuldade antes", () => {
+    const r = evaluateOpsSignals(
+      policyInput({ decision: milestone("Deu certo, ja entrei aqui", ["hist:guest:h2"]) }, rows as never),
+    );
+    expect(r[0]).toMatchObject({ action: "checkin_done", outcome: "would_apply", code: null, evidenceMessageId: "m2" });
+  });
+  it("'Deu certo' sozinho, sem suporte de acesso antes, continua recusado (access_context_missing)", () => {
+    const solo = [rows[0]!, { ...rows[1]!, text: "Deu certo" }];
+    const r = evaluateOpsSignals(policyInput({ decision: milestone("Deu certo", ["hist:guest:h2"]) }, solo as never));
+    expect(r[0]).toMatchObject({ outcome: "refused", code: "access_context_missing" });
+  });
+});

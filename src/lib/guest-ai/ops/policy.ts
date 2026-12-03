@@ -36,6 +36,7 @@ import {
   accessResolvedCandidate,
   accessResolvedMarker,
   accessSupportContext,
+  explicitEntryMarker,
   lexicalGuard,
   pastDepartureMarker,
   sentenceContaining,
@@ -282,7 +283,9 @@ function evaluateDone(input: OpsPolicyInput, kind: "checkin" | "checkout"): OpsE
   if (res) return fail(res);
   if (!input.cards) return fail("state_unavailable");
   if (kind === "checkin") {
-    if (ev.sentence && accessResolvedMarker(ev.sentence)) {
+    // "deu certo"/"consegui" sozinho precisa do suporte de acesso antes; com entrada explícita no mesmo trecho
+    // ("Deu certo, já entrei aqui") o fato já está dito
+    if (ev.sentence && accessResolvedMarker(ev.sentence) && !explicitEntryMarker(ev.sentence)) {
       const ar = accessResolvedBlock(input, ev.messageId);
       if (ar) return fail(ar);
     }
