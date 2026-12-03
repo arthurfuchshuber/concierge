@@ -1,21 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { WindowTabs } from "@/components/ds/WindowTabs";
-import { DateField } from "@/components/dashboard/CalendarWindow";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  UserRound,
-  Check,
-  Loader2,
-  Mail,
-  MapPin,
-  Calendar,
-  KeyRound,
-  Eye,
-  EyeOff,
-  NotebookPen,
-} from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -24,38 +10,34 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Section, SectionGroup, DenseSections } from "@/components/editor/Section";
-import { MaskedInput, stripMask } from "@/components/inputs/MaskedInput";
+import { DateField } from "@/components/dashboard/CalendarWindow";
+import { UField, UINPUT_BARE, UROW } from "@/components/admin-pages/profile-fields";
+import { CompanyFieldRow, EMPTY_COMPANY, fmtCep, type CompanyPhase } from "@/components/admin-pages/CompanySection";
+import { FOOT_BTN_PRIMARY, FOOT_BTN_SECONDARY, WINDOW_FOOT_ROW } from "@/components/ds/PropertyCover";
 import { usePresence, useLiveState } from "@/hooks/usePresence";
 import { PresenceAvatars } from "@/components/presence/PresenceAvatars";
 import { FieldTypingBadge } from "@/components/presence/FieldTypingBadge";
-import { GroupList, GroupRow, StatusTrail } from "./owner-ui";
-import { ShieldCheck } from "lucide-react";
-import { ACTION_BAR, ACTION_SEGMENT } from "@/components/dashboard/panel-chrome";
-import {
-  getStakeholderAccess,
-  createStakeholderProvisionalAccess,
-} from "@/lib/stakeholder-access.functions";
-import { inviteTeamMember, revokeTeamInvite, removeTeamMember } from "@/lib/team.functions";
+import { StatusTrail } from "./owner-ui";
 import { saveStakeholder } from "@/lib/stakeholders.functions";
-import { lookupCnpj } from "@/lib/br-lookup.functions";
-import { isValidCPF, isValidCNPJ } from "@/lib/masks";
+import { lookupStakeholderCompany } from "@/lib/company-profile.functions";
+import {
+  RECEITA_FIELDS,
+  TAX_REGIME_LABEL,
+  missingCompanyFields,
+  situationChip,
+  situationWord,
+  type CompanyData,
+  type CompanyFieldKey,
+  type TaxRegime,
+} from "@/lib/company-profile.shared";
+import { formatBRPhone, formatCNPJ, formatCPF, isValidCPF } from "@/lib/masks";
+import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
+import { cn } from "@/lib/utils";
 import { type StakeholderKind } from "./constants";
 import { CategoryPicker } from "./CategoryPicker";
 import { AddressAutocomplete } from "./AddressAutocomplete";
-import { useRestorableState } from "@/lib/window-restore";
 
 export type StakeholderFormValues = {
   id: string | null;
@@ -77,6 +59,9 @@ export type StakeholderFormValues = {
   status: "active" | "inactive";
   contract_start: string;
   contract_end: string;
+  /** "É Empresa (CNPJ)": dados da empresa à parte dos dados pessoais (mockups de 01/12/2026). */
+  is_company: boolean;
+  company: CompanyData | null;
 };
 
 export const emptyStakeholderForm: StakeholderFormValues = {
@@ -99,9 +84,13 @@ export const emptyStakeholderForm: StakeholderFormValues = {
   status: "active",
   contract_start: "",
   contract_end: "",
+  is_company: false,
+  company: null,
 };
 
 export function rowToStakeholderForm(row: Record<string, any>): StakeholderFormValues {
+  const company =
+    row.company && typeof row.company === "object" ? ({ ...EMPTY_COMPANY, ...row.company } as CompanyData) : null;
   return {
     id: row.id,
     person_type: (row.person_type as "pf" | "pj") ?? (row.doc_type === "cnpj" ? "pj" : "pf"),
@@ -127,82 +116,63 @@ export function rowToStakeholderForm(row: Record<string, any>): StakeholderFormV
     status: (row.status as "active" | "inactive") ?? "active",
     contract_start: row.contract_start ?? "",
     contract_end: row.contract_end ?? "",
+    is_company: row.is_company === true && !!company,
+    company,
   };
 }
 
-/** yyyy-mm-dd → Date local (meio-dia evita salto de fuso). */
-function toDate(iso: string): Date | null {
-  if (!iso) return null;
-  const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return null;
-  return new Date(y, m - 1, d, 12);
-}
-function fmtBR(iso: string): string {
-  const d = toDate(iso);
-  return d ? d.toLocaleDateString("pt-BR") : "";
+const digitsOf = (v: string) => v.replace(/\D+/g, "");
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Data no padrão "sem caixa": valor + calendário logo ao lado, só o fio embaixo (mockups de 01/12/2026). */
+const UDATE = cn(UROW, "rounded-none border-x-0 border-t-0 bg-transparent px-0 shadow-none text-[14px]");
+
+/** Mensagem de erro de um campo, logo abaixo do fio. */
+function FieldError({ children }: { children?: string }) {
+  return children ? <p className="mt-1 text-[11.5px] text-destructive">{children}</p> : null;
 }
 
-/** Campo de data única com calendário — usado na vigência do contrato (calendário padrão do sistema, 18/11/2026). */
-function SingleDateField({
-  label,
-  value,
-  placeholder,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  placeholder: string;
-  onChange: (iso: string) => void;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="ds-meta flex items-center gap-1.5">
-        <Calendar className="size-3.5" /> {label}
-      </Label>
-      <DateField
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        title={`Escolher ${label}`}
-        clearable
-        className="rounded-lg text-[13px]"
-      />
-    </div>
-  );
-}
-
-/** Casca da lista de grupos: lista única com divisores (layout novo) ou os quadrantes de sempre. */
-function FormGroups({
-  newLayout,
-  openSection,
-  setOpenSection,
+/** Linha do cartão de grupos: título 15px e selo à direita; abre logo abaixo. Sem ícone, legenda ou seta. */
+function FormRow({
+  id,
+  title,
+  titleExtra,
+  trail,
+  open,
+  onToggle,
   children,
 }: {
-  newLayout: boolean;
-  openSection: string | null;
-  setOpenSection: (id: string | null) => void;
-  children: React.ReactNode;
+  id: string;
+  title: string;
+  titleExtra?: React.ReactNode;
+  trail?: React.ReactNode;
+  open: boolean;
+  onToggle?: () => void;
+  children?: React.ReactNode;
 }) {
-  if (newLayout) return <GroupList className="flex flex-col">{children}</GroupList>;
   return (
-    <SectionGroup openId={openSection} onOpenIdChange={setOpenSection}>
-      <DenseSections>{children}</DenseSections>
-    </SectionGroup>
+    <div data-section={id} className="[&+&]:border-t [&+&]:border-foreground/[0.07]">
+      <div
+        role={onToggle ? "button" : undefined}
+        tabIndex={onToggle ? 0 : undefined}
+        aria-expanded={onToggle ? open : undefined}
+        onClick={onToggle}
+        onKeyDown={(e) => {
+          if (!onToggle || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          onToggle();
+        }}
+        className={cn("flex h-[62px] min-w-0 items-center gap-3", onToggle && "cursor-pointer")}
+      >
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="truncate text-[15px] font-medium text-foreground">{title}</span>
+          {titleExtra}
+        </span>
+        {trail}
+      </div>
+      {open && children ? <div className="flex flex-col gap-4 pb-[18px] pt-1">{children}</div> : null}
+    </div>
   );
-}
-
-/** Senha forte aleatória (maiúscula, minúscula, número e símbolo). */
-function genStrongPassword() {
-  const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "!@#$%*?"];
-  const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0]! % n;
-  const chars = sets.map((c) => c[rnd(c.length)]!);
-  const all = sets.join("");
-  while (chars.length < 12) chars.push(all[rnd(all.length)]!);
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = rnd(i + 1);
-    [chars[i], chars[j]] = [chars[j]!, chars[i]!];
-  }
-  return chars.join("");
 }
 
 export function StakeholderFormDialog({
@@ -211,7 +181,6 @@ export function StakeholderFormDialog({
   onOpenChange,
   initial,
   accountOwnerId,
-  newLayout = false,
   onSaved,
 }: {
   kind: StakeholderKind;
@@ -219,83 +188,55 @@ export function StakeholderFormDialog({
   onOpenChange: (o: boolean) => void;
   initial?: StakeholderFormValues | null;
   accountOwnerId?: string | null;
-  /** Layout novo (mockups aprovados) — só para contas habilitadas. */
-  newLayout?: boolean;
   onSaved?: (id: string, isNew: boolean, form: StakeholderFormValues) => void;
 }) {
   const saveFn = useServerFn(saveStakeholder);
-  const cnpjFn = useServerFn(lookupCnpj);
+  const lookupFn = useServerFn(lookupStakeholderCompany);
 
   const [form, setForm] = useState<StakeholderFormValues>(emptyStakeholderForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [checkingCnpj, setCheckingCnpj] = useState(false);
-  const [loadingCep, setLoadingCep] = useState(false);
+  const [openSection, setOpenSection] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [loadingCep, setLoadingCep] = useState(false);
   const lastCep = useRef("");
-  const accessFn = useServerFn(getStakeholderAccess);
-  const inviteFn = useServerFn(inviteTeamMember);
-  const provisionalFn = useServerFn(createStakeholderProvisionalAccess);
-  const revokeInviteFn = useServerFn(revokeTeamInvite);
-  const removeMemberFn = useServerFn(removeTeamMember);
-  const [systemAccess, setSystemAccess] = useState(false);
-  const [provisionalPwd, setProvisionalPwd] = useState("");
-  /** "Enviar instruções por e-mail": cria o acesso sem revelar senha alguma. */
-  const [sendInstructions, setSendInstructions] = useState(false);
-  const [showPwd, setShowPwd] = useState(false);
-  /** CPF/CNPJ trava depois de validado; o botão "Alterar" libera de novo. */
-  const [docLocked, setDocLocked] = useState(false);
-  // Acordeão (só uma seção aberta por vez, todas recolhidas ao abrir): mesmo
-  // SectionGroup/Section do editor de imóvel, mas em modo CONTROLADO — a
-  // validação abaixo precisa poder abrir a seção certa e rolar até o campo
-  // inválido, o que o SectionGroup não controlado (usado no resto do app)
-  // não permite de fora.
-  const [openSection, setOpenSection] = useRestorableState<string | null>("StakeholderFormDialog:StakeholderFormDialog:openSection", null, { perInstance: true });
 
-  // Presença em tempo real: só existe sala pra registros já salvos (com id) —
-  // um cadastro novo, ainda sem id, não tem o que outra pessoa acompanhar.
+  // Empresa (CNPJ): a MESMA consulta da Receita do Perfil (regra de 02/12/2026).
+  const [cnpjMasked, setCnpjMasked] = useState("");
+  const [phase, setPhase] = useState<CompanyPhase>("idle");
+  const [situation, setSituation] = useState("");
+  const [locked, setLocked] = useState<CompanyFieldKey[]>([]);
+  const token = useRef(0);
+
+  // Presença em tempo real: só existe sala para registros já salvos (com id).
   const presence = usePresence(form.id ? `stakeholder:${form.id}` : null);
-  // Sincronização instantânea do cadastro inteiro com quem está na mesma ficha.
   useLiveState(presence, "form", form, (v) => setForm(v), { enabled: !!form.id });
 
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim());
-  const accessQuery = useQuery({
-    queryKey: ["stakeholder-access", accountOwnerId, form.email.trim().toLowerCase()],
-    queryFn: () => accessFn({ data: { accountOwnerId, email: form.email.trim().toLowerCase() } }),
-    enabled: open && emailValid,
-    retry: false,
-  });
-  const access = accessQuery.data;
-
-  // Reflete o estado real do acesso sempre que o diálogo abre — mesmo quando a
-  // consulta vem do cache (mesmo objeto), o `open` no deps força a sincronia.
-  useEffect(() => {
-    if (!open || !access) return;
-    setSystemAccess(access.status !== "none");
-  }, [access?.status, open]);
-
-  // Reinicia só ao abrir ou ao trocar de registro — um `initial` recriado a cada
-  // render do pai fechava as seções sem parar ("pisca e não abre").
+  // Reinicia só ao abrir ou ao trocar de registro (um `initial` recriado a cada render não fecha as linhas).
   const initialKey = initial?.id ?? (initial ? "new" : "none");
   useEffect(() => {
     if (!open) return;
-    setForm(initial ?? emptyStakeholderForm);
+    const start = initial ?? emptyStakeholderForm;
+    setForm(start);
     setErrors({});
-    setSystemAccess(false);
-    setProvisionalPwd("");
-    setSendInstructions(false);
-    setShowPwd(false);
-    setDocLocked(Boolean(stripMask((initial ?? emptyStakeholderForm).doc)));
     setOpenSection(null);
-
     lastCep.current = "";
+    token.current++;
+    if (start.is_company && start.company?.cnpj) {
+      setCnpjMasked(formatCNPJ(start.company.cnpj));
+      setLocked(RECEITA_FIELDS.filter((k) => String(start.company?.[k] ?? "").trim() !== ""));
+      setPhase("ok");
+    } else {
+      setCnpjMasked("");
+      setLocked([]);
+      setPhase("idle");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialKey]);
 
-  const isPJ = form.person_type === "pj";
-  const singular = kind === "owner" ? "proprietário" : "prestador";
+  const isProvider = kind === "provider";
+  const singular = isProvider ? "Prestador" : "Proprietário";
   /** Prestadores: tudo obrigatório, exceto observações. */
-  const allRequired = kind === "provider";
-  const req = allRequired ? " *" : "";
+  const req = isProvider;
 
   const set = (patch: Partial<StakeholderFormValues>) => setForm((p) => ({ ...p, ...patch }));
   const clearError = (k: string) =>
@@ -305,46 +246,61 @@ export function StakeholderFormDialog({
       delete n[k];
       return n;
     });
+  const company = form.company ?? EMPTY_COMPANY;
+  const setCompany = <K extends keyof CompanyData>(k: K, v: CompanyData[K]) =>
+    setForm((p) => ({ ...p, company: { ...(p.company ?? EMPTY_COMPANY), [k]: v } }));
 
-  async function handleDocBlur() {
-    const d = stripMask(form.doc);
-    if (!d) return clearError("doc");
-    if (!isPJ) {
-      if (d.length !== 11) return setErrors((p) => ({ ...p, doc: "CPF incompleto" }));
-      if (!isValidCPF(d)) return setErrors((p) => ({ ...p, doc: "CPF inválido" }));
-      setDocLocked(true);
-      return clearError("doc");
-    }
-    if (d.length !== 14) return setErrors((p) => ({ ...p, doc: "CNPJ incompleto" }));
-    if (!isValidCNPJ(d)) return setErrors((p) => ({ ...p, doc: "CNPJ inválido" }));
-    clearError("doc");
-    setCheckingCnpj(true);
-    try {
-      const res = await cnpjFn({ data: { cnpj: d } });
-      if (!res.ok || !res.data) {
-        setErrors((p) => ({ ...p, doc: res.error ?? "CNPJ inválido" }));
-        return;
+  function toggleCompany(on: boolean) {
+    token.current++;
+    setCnpjMasked("");
+    setPhase("idle");
+    setLocked([]);
+    setSituation("");
+    clearError("company");
+    set({ is_company: on, company: on ? { ...EMPTY_COMPANY } : null });
+    setOpenSection(on ? "empresa" : openSection === "empresa" ? null : openSection);
+  }
+
+  function onCnpjChange(raw: string) {
+    const d = digitsOf(raw).slice(0, 14);
+    setCnpjMasked(formatCNPJ(d));
+    clearError("company");
+    if (d.length !== 14) {
+      token.current++;
+      if (phase !== "idle") {
+        setPhase("idle");
+        setLocked([]);
+        set({ company: { ...EMPTY_COMPANY } });
       }
-      if (res.data.situacao && res.data.situacao !== "ATIVA") {
-        setErrors((p) => ({ ...p, doc: `Situação cadastral: ${res.data!.situacao}` }));
-      }
-      setForm((p) => ({
-        ...p,
-        name: res.data!.razao_social || p.name,
-        trade_name: p.trade_name || res.data!.nome_fantasia,
-        email: p.email || res.data!.email,
-        phone: p.phone || res.data!.telefone,
-        cep: res.data!.cep || p.cep,
-        address: res.data!.logradouro || p.address,
-        district: res.data!.bairro || p.district,
-        city: res.data!.cidade || p.city,
-        state: res.data!.estado || p.state,
-      }));
-      setDocLocked(true);
-      toast.success("Dados preenchidos pela Receita Federal.");
-    } finally {
-      setCheckingCnpj(false);
+      return;
     }
+    const my = ++token.current;
+    setPhase("loading");
+    setLocked([]);
+    set({ company: { ...EMPTY_COMPANY, cnpj: d } });
+    lookupFn({ data: { cnpj: d } })
+      .then((r) => {
+        if (my !== token.current) return;
+        if (r.ok) {
+          set({ company: r.data });
+          setLocked(r.locked);
+          setPhase("ok");
+        } else {
+          setSituation(r.situation ?? "");
+          setPhase(
+            r.code === "inactive"
+              ? "inactive"
+              : r.code === "not_found"
+                ? "not_found"
+                : r.code === "invalid"
+                  ? "invalid"
+                  : "unavailable",
+          );
+        }
+      })
+      .catch(() => {
+        if (my === token.current) setPhase("unavailable");
+      });
   }
 
   async function handleCep(raw: string) {
@@ -363,65 +319,83 @@ export function StakeholderFormDialog({
         city: j.localidade || p.city,
         state: j.uf || p.state,
       }));
-      toast.success("Endereço preenchido.");
     } catch {
-      /* silencioso: o usuário pode digitar manualmente */
+      /* silencioso: a pessoa pode digitar manualmente */
     } finally {
       setLoadingCep(false);
     }
   }
 
+  const doc = digitsOf(form.doc);
+  const phoneOk = digitsOf(form.phone).length >= 10;
+  const emailOk = EMAIL_RE.test(form.email.trim());
+  const companyMissing = useMemo(
+    () => (form.is_company && phase === "ok" ? missingCompanyFields(company) : []),
+    [form.is_company, phase, company],
+  );
+
+  // Selos das linhas ("● Completo" / "● Faltam dados" / "● Falta endereço").
+  const dadosOk = isProvider
+    ? !!form.name.trim() && isValidCPF(doc) && !!form.birth_date && form.categories.length > 0
+    : !!form.name.trim() && (!doc || isValidCPF(doc));
+  const contatoOk = phoneOk && emailOk;
+  const enderecoOk = isProvider
+    ? digitsOf(form.cep).length === 8 &&
+      !!form.address.trim() &&
+      !!form.district.trim() &&
+      !!form.city.trim() &&
+      form.state.trim().length === 2
+    : !!form.city.trim();
+  const empresaOk = form.is_company && phase === "ok" && companyMissing.length === 0;
+  const ok = (t: string) => <StatusTrail tone="ok">{t}</StatusTrail>;
+  const at = (t: string) => <StatusTrail tone="at">{t}</StatusTrail>;
+
   async function submit() {
     const errs: Record<string, string> = {};
-    if (!form.name.trim()) errs.name = isPJ ? "Razão social obrigatória" : "Nome obrigatório";
-    const d = stripMask(form.doc);
-    if (d) {
-      if (!isPJ && !isValidCPF(d)) errs.doc = "CPF inválido";
-      if (isPJ && !isValidCNPJ(d)) errs.doc = "CNPJ inválido";
-    }
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim()))
-      errs.email = "E-mail inválido";
-
-    // Prestadores: todos os campos são obrigatórios — só "Observações" é opcional.
-    if (allRequired) {
-      if (!d) errs.doc = isPJ ? "CNPJ obrigatório" : "CPF obrigatório";
-      if (isPJ && !form.trade_name.trim()) errs.trade_name = "Nome fantasia obrigatório";
-      if (!isPJ && !form.birth_date) errs.birth_date = "Data de nascimento obrigatória";
+    if (!form.name.trim()) errs.name = "Nome obrigatório";
+    if (doc && !isValidCPF(doc)) errs.doc = "CPF inválido";
+    if (form.email.trim() && !emailOk) errs.email = "E-mail inválido";
+    if (isProvider) {
+      if (!doc) errs.doc = "CPF obrigatório";
+      if (!form.birth_date) errs.birth_date = "Data de nascimento obrigatória";
       if (form.categories.length === 0) errs.category = "Selecione ao menos uma categoria";
-      if (stripMask(form.phone).length < 10) errs.phone = "Telefone obrigatório";
+      if (!phoneOk) errs.phone = "Telefone obrigatório";
       if (!form.email.trim()) errs.email = "E-mail obrigatório";
-      if (stripMask(form.cep).length !== 8) errs.cep = "CEP obrigatório";
+      if (digitsOf(form.cep).length !== 8) errs.cep = "CEP obrigatório";
       if (!form.address.trim()) errs.address = "Logradouro obrigatório";
       if (!form.district.trim()) errs.district = "Bairro obrigatório";
       if (!form.city.trim()) errs.city = "Cidade obrigatória";
       if (form.state.trim().length !== 2) errs.state = "Estado obrigatório";
     }
+    if (form.is_company && !empresaOk) {
+      errs.company =
+        phase === "ok" ? "Preencha todos os dados da empresa." : "Informe um CNPJ ativo na Receita Federal.";
+    }
 
     setErrors(errs);
-    if (Object.keys(errs).length) {
-      // Abre automaticamente a seção que contém o primeiro campo com erro —
-      // senão a mensagem inline fica escondida dentro do acordeão fechado.
-      const FIELD_SECTION: Record<string, string> = {
+    const keys = Object.keys(errs);
+    if (keys.length) {
+      // Abre a linha do primeiro campo com erro (senão a mensagem fica escondida).
+      const SECTION: Record<string, string> = {
         name: "dados",
         doc: "dados",
-        trade_name: "dados",
         birth_date: "dados",
         category: "dados",
-        phone: "contato",
-        email: "contato",
+        phone: isProvider ? "contato" : "dados",
+        email: isProvider ? "contato" : "dados",
+        company: "empresa",
         cep: "endereco",
         address: "endereco",
         district: "endereco",
         city: "endereco",
         state: "endereco",
       };
-      const firstKey = Object.keys(errs)[0]!;
-      const target = FIELD_SECTION[firstKey] ?? "dados";
-      setOpenSection(target);
-      toast.error(errs[firstKey] ?? "Preencha todos os campos obrigatórios.");
+      const first = keys[0]!;
+      setOpenSection(SECTION[first] ?? "dados");
+      toast.error(errs[first] ?? "Preencha todos os campos obrigatórios.");
       requestAnimationFrame(() => {
         document
-          .querySelector<HTMLElement>(`[data-field="${firstKey}"]`)
+          .querySelector<HTMLElement>(`[data-field="${first}"]`)
           ?.scrollIntoView({ block: "center", behavior: "smooth" });
       });
       return;
@@ -434,17 +408,17 @@ export function StakeholderFormDialog({
           kind,
           accountOwnerId,
           id: form.id ?? undefined,
-          person_type: form.person_type,
-          doc_type: isPJ ? "cnpj" : "cpf",
+          person_type: "pf",
+          doc_type: "cpf",
           name: form.name.trim(),
           trade_name: form.trade_name.trim() || null,
-          category: kind === "provider" ? (form.categories[0] ?? "outros") : null,
-          categories: kind === "provider" ? form.categories : undefined,
-          doc: d || null,
-          birth_date: !isPJ && form.birth_date ? form.birth_date : null,
+          category: isProvider ? (form.categories[0] ?? "outros") : null,
+          categories: isProvider ? form.categories : undefined,
+          doc: doc || null,
+          birth_date: form.birth_date || null,
           email: form.email.trim() || null,
-          phone: stripMask(form.phone) || null,
-          cep: stripMask(form.cep) || null,
+          phone: digitsOf(form.phone) || null,
+          cep: digitsOf(form.cep) || null,
           address: form.address.trim() || null,
           district: form.district.trim() || null,
           city: form.city.trim() || null,
@@ -453,131 +427,11 @@ export function StakeholderFormDialog({
           status: form.status,
           contract_start: form.contract_start || null,
           contract_end: form.contract_end || null,
+          is_company: form.is_company,
+          company: form.is_company ? company : null,
         },
       });
-      // Acesso ao sistema: mesmo fluxo de convite dos membros da equipe.
-      try {
-        const current = access?.status ?? "none";
-        const byMail = newLayout && sendInstructions && !provisionalPwd.trim();
-        const pwdToSend = provisionalPwd.trim() || (byMail ? genStrongPassword() : "");
-        if (systemAccess && current !== "none" && emailValid && pwdToSend.length >= 8) {
-          const res = await provisionalFn({
-            data: {
-              accountOwnerId,
-              email: form.email.trim().toLowerCase(),
-              password: pwdToSend,
-              name: form.name.trim() || undefined,
-              sendInstructions: byMail || undefined,
-            },
-          });
-          const sent = pwdToSend;
-          setProvisionalPwd("");
-          setSendInstructions(false);
-          if (res.mode === "linked_existing") {
-            toast.success(
-              `Esta pessoa já tem conta no ConciergeIA: acesso à sua empresa liberado. Ela entra com a senha que já usa.${res.emailSent ? " Aviso enviado por e-mail." : " O aviso por e-mail não pôde ser enviado agora."}`,
-              { duration: 10000 },
-            );
-          } else if (byMail) {
-            toast.success(
-              res.emailSent
-                ? "Instruções enviadas por e-mail. A pessoa cria a própria senha no primeiro acesso."
-                : "Acesso liberado, mas o e-mail não pôde ser enviado agora.",
-              { duration: 10000 },
-            );
-          } else {
-            void navigator.clipboard
-              ?.writeText(
-                `Acesso ao ConciergeIA\nE-mail: ${form.email.trim().toLowerCase()}\nSenha provisória: ${sent}\nhttps://conciergeia.app/auth`,
-              )
-              .catch(() => {});
-            toast.success(
-              `Nova senha provisória definida e copiada.${res.emailSent ? " Também enviada por e-mail." : ""}`,
-              { duration: 10000 },
-            );
-          }
-        } else if (systemAccess && current === "none" && emailValid) {
-          if (pwdToSend.length >= 8) {
-            const res = await provisionalFn({
-              data: {
-                accountOwnerId,
-                email: form.email.trim().toLowerCase(),
-                password: pwdToSend,
-                sendInstructions: byMail || undefined,
-                name: form.name.trim() || undefined,
-                // Já temos CPF e nascimento no cadastro — o convidado não
-                // precisa preencher de novo no primeiro acesso.
-                cpf: !isPJ && d.length === 11 ? d : undefined,
-                birth_date: !isPJ && form.birth_date ? form.birth_date : undefined,
-                phone: stripMask(form.phone) || undefined,
-              },
-            });
-
-            const sent = pwdToSend;
-            setProvisionalPwd("");
-            setSendInstructions(false);
-            if (res.mode === "linked_existing") {
-              toast.success(
-                `Esta pessoa já tem conta no ConciergeIA: acesso à sua empresa liberado. Ela entra com a senha que já usa.${res.emailSent ? " Aviso enviado por e-mail." : " O aviso por e-mail não pôde ser enviado agora."}`,
-                { duration: 10000 },
-              );
-            } else if (byMail) {
-              toast.success(
-                res.emailSent
-                  ? "Acesso liberado e instruções enviadas por e-mail. No primeiro acesso a pessoa cria a própria senha."
-                  : "Acesso liberado, mas o e-mail com as instruções não pôde ser enviado agora.",
-                { duration: 10000 },
-              );
-            } else {
-              void navigator.clipboard
-                ?.writeText(
-                  `Acesso ao ConciergeIA\nE-mail: ${form.email.trim().toLowerCase()}\nSenha provisória: ${sent}\nhttps://conciergeia.app/auth`,
-                )
-                .catch(() => {});
-              toast.success(
-                `Acesso liberado e dados copiados.${res.emailSent ? " Também enviados por e-mail." : ""} No primeiro login a pessoa cria a própria senha.`,
-                { duration: 10000 },
-              );
-            }
-          } else {
-            const invited = await inviteFn({
-              data: {
-                accountOwnerId: accountOwnerId ?? undefined,
-                email: form.email.trim().toLowerCase(),
-                role: "agent" as const,
-              },
-            });
-            toast.success(
-              invited.emailSent
-                ? "Convite de acesso enviado por e-mail."
-                : "Convite criado, mas o e-mail não pôde ser enviado agora.",
-            );
-          }
-        } else if (!systemAccess && current === "pending" && access?.inviteId) {
-          await revokeInviteFn({
-            data: { accountOwnerId: accountOwnerId ?? undefined, inviteId: access.inviteId },
-          });
-          toast.success("Convite de acesso cancelado.");
-        } else if (!systemAccess && current === "active" && access?.memberId) {
-          await removeMemberFn({
-            data: { accountOwnerId: accountOwnerId ?? undefined, memberId: access.memberId },
-          });
-          toast.success("Acesso ao sistema removido.");
-        }
-        await accessQuery.refetch();
-      } catch (e) {
-        // Mantém a janela aberta e o aviso fixo: antes o "Cadastro atualizado"
-        // aparecia logo em seguida e escondia que o acesso NÃO foi criado.
-        await accessQuery.refetch();
-        toast.error(
-          `Cadastro salvo, mas o acesso ao sistema não foi liberado: ${(e as Error).message}`,
-          { duration: 15000 },
-        );
-        onSaved?.(res.id as string, !form.id, form);
-        return;
-      }
-
-      toast.success(form.id ? "Cadastro atualizado." : `Cadastro de ${singular} criado.`);
+      toast.success(form.id ? "Cadastro atualizado." : `Cadastro de ${singular.toLowerCase()} criado.`);
       onOpenChange(false);
       onSaved?.(res.id as string, !form.id, form);
     } catch (e) {
@@ -587,779 +441,505 @@ export function StakeholderFormDialog({
     }
   }
 
-  const contatoFields = (
-    <>
-      <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-        <div className="min-w-0">
-          <MaskedInput
-            label={`Telefone / WhatsApp${req}`}
-            mask="(00) 00000-0000"
+  const toggle = (id: string) => setOpenSection(openSection === id ? null : id);
+
+  /** Campo de texto "sem caixa" com presença (quem mais está digitando). */
+  const text = (p: {
+    k: "name" | "email" | "district" | "city" | "state";
+    label: string;
+    required?: boolean;
+    placeholder?: string;
+    maxLength?: number;
+    readOnly?: boolean;
+    inputMode?: "email" | "text";
+    transform?: (v: string) => string;
+  }) => (
+    <div data-field={p.k} className="min-w-0">
+      <UField label={p.label} required={p.required}>
+        <div className={UROW}>
+          <input
+            value={form[p.k]}
+            maxLength={p.maxLength ?? 160}
+            placeholder={p.placeholder}
+            readOnly={p.readOnly}
+            inputMode={p.inputMode}
+            aria-label={p.label}
+            onChange={(e) => {
+              const v = p.transform ? p.transform(e.target.value) : e.target.value;
+              set({ [p.k]: v } as Partial<StakeholderFormValues>);
+              clearError(p.k);
+              presence.broadcastTyping(p.k, v);
+            }}
+            onBlur={() => presence.broadcastFieldBlur(p.k)}
+            className={UINPUT_BARE}
+          />
+        </div>
+      </UField>
+      <FieldError>{errors[p.k]}</FieldError>
+      <FieldTypingBadge typing={presence.typing[p.k]} />
+    </div>
+  );
+
+  const phoneField = (
+    <div data-field="phone" className="min-w-0">
+      <UField label="Telefone / WhatsApp" required={req}>
+        <div className={UROW}>
+          <input
+            value={formatBRPhone(form.phone)}
+            inputMode="tel"
             placeholder="(00) 00000-0000"
-            value={form.phone}
-            onValueChange={(raw) => {
-              set({ phone: raw });
+            aria-label="Telefone / WhatsApp"
+            onChange={(e) => {
+              const v = digitsOf(e.target.value).slice(0, 11);
+              set({ phone: v });
               clearError("phone");
-              presence.broadcastTyping("phone", raw);
+              presence.broadcastTyping("phone", v);
             }}
             onBlur={() => presence.broadcastFieldBlur("phone")}
-            error={errors.phone}
+            className={UINPUT_BARE}
           />
-          <FieldTypingBadge typing={presence.typing["phone"]} />
         </div>
+      </UField>
+      <FieldError>{errors.phone}</FieldError>
+      <FieldTypingBadge typing={presence.typing["phone"]} />
+    </div>
+  );
+  const emailField = text({
+    k: "email",
+    label: "E-mail",
+    required: req,
+    placeholder: "email@exemplo.com",
+    maxLength: 200,
+    inputMode: "email",
+    transform: (v) => v.replace(/\s+/g, "").toLowerCase(),
+  });
 
-        <div className="space-y-1.5">
-          <Label className="ds-meta flex items-center gap-1.5">
-            <Mail className="size-3.5" /> E-mail{req}
-          </Label>
-          <Input
-            type="email"
-            maxLength={200}
-            placeholder="email@exemplo.com"
-            value={form.email}
-            inputMode="email"
-            autoComplete="email"
-            onChange={(e) => {
-              const v = e.target.value.replace(/\s+/g, "").toLowerCase();
-              set({ email: v });
-              clearError("email");
-              presence.broadcastTyping("email", v);
+  const dadosFields = (
+    <>
+      {text({ k: "name", label: "Nome completo", required: true, placeholder: `Nome do ${singular.toLowerCase()}` })}
+      <div data-field="doc" className="min-w-0">
+        <UField label="CPF" required={req}>
+          <div className={UROW}>
+            <input
+              value={formatCPF(form.doc)}
+              inputMode="numeric"
+              placeholder="000.000.000-00"
+              aria-label="CPF"
+              onChange={(e) => {
+                const v = digitsOf(e.target.value).slice(0, 11);
+                set({ doc: v });
+                clearError("doc");
+                presence.broadcastTyping("doc", v);
+              }}
+              onBlur={() => {
+                presence.broadcastFieldBlur("doc");
+                if (doc && !isValidCPF(doc))
+                  setErrors((p) => ({ ...p, doc: doc.length === 11 ? "CPF inválido" : "CPF incompleto" }));
+              }}
+              className={UINPUT_BARE}
+            />
+          </div>
+        </UField>
+        <FieldError>{errors.doc}</FieldError>
+        <FieldTypingBadge typing={presence.typing["doc"]} />
+      </div>
+      <div data-field="birth_date" className="min-w-0">
+        <UField label="Data de nascimento" required={req}>
+          <DateField
+            value={form.birth_date}
+            title="Escolher Nascimento"
+            max={new Date().toISOString().slice(0, 10)}
+            placeholder="dd/mm/aaaa"
+            onChange={(v) => {
+              set({ birth_date: v });
+              clearError("birth_date");
             }}
-            onBlur={() => presence.broadcastFieldBlur("email")}
-            className={errors.email ? "border-destructive" : ""}
+            className={UDATE}
           />
-          {errors.email && <p className="ds-meta text-destructive">{errors.email}</p>}
-          <FieldTypingBadge typing={presence.typing["email"]} />
+        </UField>
+        <FieldError>{errors.birth_date}</FieldError>
+      </div>
+      {isProvider ? (
+        <div data-field="category" className="min-w-0">
+          <CategoryPicker
+            value={form.categories}
+            error={errors.category}
+            onChange={(next) => {
+              set({ categories: next });
+              clearError("category");
+            }}
+          />
         </div>
+      ) : (
+        <>
+          {phoneField}
+          {emailField}
+        </>
+      )}
+    </>
+  );
+
+  const contratoFields = (
+    <>
+      <UField label="Situação">
+        <div className={UROW}>
+          <Select value={form.status} onValueChange={(v) => set({ status: v as "active" | "inactive" })}>
+            <SelectTrigger className="h-full w-auto gap-1.5 border-0 bg-transparent px-0 text-[14px] shadow-none focus:ring-0 focus:ring-offset-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-[8px]">
+              <SelectItem value="active">Ativo</SelectItem>
+              <SelectItem value="inactive">Inativo</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </UField>
+      <UField label="Início do contrato">
+        <DateField
+          value={form.contract_start}
+          title="Escolher Início do contrato"
+          placeholder="Selecionar data"
+          clearable
+          onChange={(v) => set({ contract_start: v })}
+          className={UDATE}
+        />
+      </UField>
+      <div className="min-w-0">
+        <UField label="Fim do contrato">
+          <DateField
+            value={form.contract_end}
+            title="Escolher Fim do contrato"
+            placeholder="Sem data final"
+            clearable
+            onChange={(v) => set({ contract_end: v })}
+            className={UDATE}
+          />
+        </UField>
+        <p className="mt-3 text-[12px] text-muted-foreground">
+          Sem data final, o contrato vale por tempo indeterminado.
+        </p>
       </div>
     </>
   );
 
-  // ----- Layout novo (mockups Prop11/Prop12): linhas de grupo com resumo + selo -----
-  const accStatus = access?.status ?? "none";
-  const fmtBR = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
-  const secSummary: Record<string, { sub: string; trail?: React.ReactNode }> = {
-    dados: {
-      sub: `${form.name.trim() || "Sem nome"}${form.doc ? ` · ${isPJ ? "CNPJ" : "CPF"}` : ""}`,
-      trail:
-        form.name.trim() && form.doc ? (
-          <StatusTrail tone="ok">Completo</StatusTrail>
+  const enderecoFields = (
+    <>
+      <div data-field="address" className="min-w-0">
+        <AddressAutocomplete
+          label="Logradouro"
+          required={req}
+          value={form.address}
+          error={errors.address}
+          cityHint={[form.city, form.state].filter(Boolean).join(" ")}
+          onChange={(v) => {
+            set({ address: v });
+            clearError("address");
+          }}
+          onPick={(sug) => {
+            setForm((p) => ({
+              ...p,
+              address: sug.address || p.address,
+              district: sug.district || p.district,
+              city: sug.city || p.city,
+              state: sug.state || p.state,
+              cep: sug.cep ? digitsOf(sug.cep) : p.cep,
+            }));
+            setErrors((p) => {
+              const n = { ...p };
+              for (const k of ["address", "district", "city", "state", "cep"]) delete n[k];
+              return n;
+            });
+          }}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-4 [&>*]:min-w-0">
+        <div data-field="cep">
+          <UField label="CEP" required={req}>
+            <div className={UROW}>
+              <input
+                value={fmtCep(form.cep)}
+                inputMode="numeric"
+                placeholder="00000-000"
+                aria-label="CEP"
+                onChange={(e) => {
+                  clearError("cep");
+                  void handleCep(digitsOf(e.target.value).slice(0, 8));
+                }}
+                className={UINPUT_BARE}
+              />
+              {loadingCep && <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+            </div>
+          </UField>
+          <FieldError>{errors.cep}</FieldError>
+        </div>
+        {text({ k: "district", label: "Bairro", required: req, readOnly: true, maxLength: 120 })}
+        {text({ k: "city", label: "Cidade", required: req, readOnly: true, maxLength: 120 })}
+        {text({ k: "state", label: "Estado", required: req, readOnly: true, maxLength: 2 })}
+      </div>
+    </>
+  );
+
+  const notesField = (
+    <UField label="Observações (opcional)">
+      <textarea
+        rows={3}
+        maxLength={4000}
+        value={form.notes}
+        placeholder={`Observações sobre o ${singular.toLowerCase()}...`}
+        aria-label="Observações"
+        onChange={(e) => {
+          set({ notes: e.target.value });
+          presence.broadcastTyping("notes", e.target.value);
+        }}
+        onBlur={() => presence.broadcastFieldBlur("notes")}
+        className="mt-1.5 block min-h-[72px] w-full resize-y border-0 border-b border-foreground/[0.07] bg-transparent p-0 pb-2 text-[14px] leading-[1.45] text-foreground outline-none placeholder:text-[var(--faint)] focus:border-foreground/40"
+      />
+    </UField>
+  );
+
+  // Erro da consulta do CNPJ (mesmas mensagens do Perfil).
+  const cnpjNote =
+    phase === "inactive"
+      ? `Este CNPJ está ${situationWord(situation)} na Receita Federal. Informe um CNPJ ativo.`
+      : phase === "not_found"
+        ? "CNPJ não encontrado na Receita Federal. Confira os números."
+        : phase === "invalid"
+          ? "CNPJ inválido. Confira os números."
+          : phase === "unavailable"
+            ? "Não conseguimos consultar a Receita Federal agora. Os dados só entram pela consulta."
+            : null;
+
+  const row = (k: CompanyFieldKey, label: string, extra?: Partial<Parameters<typeof CompanyFieldRow>[0]>) => (
+    <CompanyFieldRow
+      phase={phase}
+      locked={locked}
+      label={label}
+      k={k}
+      value={String(company[k] ?? "")}
+      onChange={(v) => setCompany(k, v as never)}
+      {...extra}
+    />
+  );
+
+  const empresaFields = (
+    <>
+      <div data-field="company" className="min-w-0">
+        <UField label="CNPJ" required>
+          {phase === "ok" ? (
+            <div aria-disabled="true" className={`${UROW} cursor-not-allowed text-muted-foreground`}>
+              <span className="min-w-0 flex-1 truncate">{formatCNPJ(company.cnpj)}</span>
+              <span className="rounded-full bg-[rgba(127,183,154,0.16)] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#1f7a4d]">
+                Ativa
+              </span>
+              <span
+                role="img"
+                aria-label="Validado na Receita Federal"
+                title="Validado na Receita Federal"
+                className="flex cursor-help text-[var(--faint)]"
+              >
+                <Lock className="size-3.5" />
+              </span>
+            </div>
+          ) : (
+            <div className={UROW}>
+              <input
+                value={cnpjMasked}
+                onChange={(e) => onCnpjChange(e.target.value)}
+                inputMode="numeric"
+                placeholder="00.000.000/0000-00"
+                className={UINPUT_BARE}
+                aria-label="CNPJ"
+                disabled={phase === "loading"}
+              />
+              {phase === "loading" ? (
+                <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" /> Consultando a Receita…
+                </span>
+              ) : phase === "inactive" ? (
+                <span className="shrink-0 rounded-full bg-[#fbe6e3] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#b3261e]">
+                  {situationChip(situation)}
+                </span>
+              ) : phase === "unavailable" ? (
+                <button
+                  type="button"
+                  onClick={() => onCnpjChange(cnpjMasked)}
+                  className="shrink-0 rounded-full bg-[#f7ecd0] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#9a6a00]"
+                >
+                  Tentar de novo
+                </button>
+              ) : null}
+            </div>
+          )}
+        </UField>
+        {cnpjNote ? <p className="mt-1 text-[11.5px] text-[#c0392b]">{cnpjNote}</p> : null}
+        <FieldError>{errors.company}</FieldError>
+      </div>
+      {row("legalName", "Razão social", { maxLength: 160 })}
+      {row("tradeName", "Nome fantasia", { maxLength: 120 })}
+      {row("email", "E-mail", { inputMode: "email", maxLength: 160, placeholder: "contato@empresa.com.br" })}
+      {row("phone", "Telefone", {
+        inputMode: "tel",
+        placeholder: "(11) 3000-0000",
+        format: (v) => formatBRPhone(v),
+        onChange: (v) => setCompany("phone", digitsOf(v).slice(0, 11)),
+      })}
+      {row("cep", "CEP", {
+        inputMode: "numeric",
+        placeholder: "00000-000",
+        format: fmtCep,
+        onChange: (v) => setCompany("cep", digitsOf(v).slice(0, 8)),
+      })}
+      {row("street", "Rua", { maxLength: 160 })}
+      {row("number", "Nº", { maxLength: 20 })}
+      {row("city", "Cidade", { maxLength: 80 })}
+      {row("state", "UF", {
+        maxLength: 2,
+        placeholder: "PR",
+        onChange: (v) => setCompany("state", v.toUpperCase().slice(0, 2)),
+      })}
+      {/* A Receita não informa a inscrição municipal: é o único campo sempre aberto. */}
+      <UField label="Inscrição municipal" required>
+        {phase === "ok" ? (
+          <div className={UROW}>
+            <input
+              value={company.municipalRegistration}
+              onChange={(e) => setCompany("municipalRegistration", digitsOf(e.target.value).slice(0, 20))}
+              inputMode="numeric"
+              placeholder="Somente números — não consta na Receita"
+              className={UINPUT_BARE}
+              aria-label="Inscrição municipal"
+            />
+          </div>
         ) : (
-          <StatusTrail tone="at">Falta dados</StatusTrail>
+          <div aria-disabled="true" className={`${UROW} text-[var(--faint)]`}>
+            —
+          </div>
+        )}
+      </UField>
+      {row("taxRegime", "Regime tributário", {
+        format: (v) => TAX_REGIME_LABEL[v as TaxRegime] ?? v,
+        children: (
+          <select
+            value={company.taxRegime}
+            onChange={(e) => setCompany("taxRegime", e.target.value as TaxRegime | "")}
+            className={UINPUT_BARE}
+            aria-label="Regime tributário"
+          >
+            <option value="">Selecione…</option>
+            {(Object.keys(TAX_REGIME_LABEL) as TaxRegime[])
+              .filter((r) => r !== "simples_nacional" && r !== "mei")
+              .map((r) => (
+                <option key={r} value={r}>
+                  {TAX_REGIME_LABEL[r]}
+                </option>
+              ))}
+          </select>
         ),
-    },
-    contrato: {
-      sub: `${form.status === "active" ? "Ativo" : "Inativo"}${form.contract_start ? ` · desde ${fmtBR(form.contract_start)}` : ""}`,
-      trail: <StatusTrail tone="ok">Completo</StatusTrail>,
-    },
-    endereco: {
-      sub:
-        [form.district.trim(), [form.city.trim(), form.state.trim()].filter(Boolean).join(" / ")]
-          .filter(Boolean)
-          .join(", ") || "Sem endereço",
-      trail: form.city.trim() ? (
-        <StatusTrail tone="ok">Completo</StatusTrail>
-      ) : (
-        <StatusTrail tone="at">Falta endereço</StatusTrail>
-      ),
-    },
-    acesso: {
-      sub:
-        accStatus === "active"
-          ? "Convite aceito"
-          : accStatus === "pending"
-            ? "Convite enviado"
-            : systemAccess
-              ? "Será liberado ao salvar"
-              : "Sem acesso",
-      trail:
-        accStatus === "active" ? (
-          <StatusTrail tone="ok">Ativo</StatusTrail>
-        ) : accStatus === "pending" ? (
-          <StatusTrail tone="at">Pendente</StatusTrail>
-        ) : undefined,
-    },
-    extras: { sub: form.notes.trim() ? form.notes.trim().slice(0, 40) : "Nenhuma" },
-  };
-  const secOrder: Record<string, number> = {
-    dados: 1,
-    contrato: 2,
-    endereco: 3,
-    acesso: 4,
-    extras: 5,
-  };
-  const sec = (
-    p: {
-      id: string;
-      icon: React.ComponentType<{ className?: string }>;
-      title: string;
-      action?: React.ReactNode;
-    },
-    children: React.ReactNode,
-  ) =>
-    newLayout ? (
-      <GroupRow
-        key={p.id}
-        icon={p.icon}
-        title={p.title}
-        sub={secSummary[p.id]?.sub}
-        trailing={
-          <>
-            {p.action}
-            {secSummary[p.id]?.trail}
-          </>
-        }
-        open={openSection === p.id}
-        onToggle={() => setOpenSection(openSection === p.id ? null : p.id)}
-        order={secOrder[p.id]}
-      >
-        {children}
-      </GroupRow>
-    ) : (
-      <Section id={p.id} icon={p.icon} title={p.title} collapsible action={p.action}>
-        {children}
-      </Section>
-    );
+      })}
+    </>
+  );
+
+  const title = form.id ? `Editar ${singular}` : `Novo ${singular}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* Layout novo (proprietário): janela "como página" (regra global, 22/10/2026) — no
-          tablet/celular fica abaixo do cabeçalho do sistema com "Voltar" no topo direito e o
-          rodapé "Cancelar | Salvar" fixo embaixo; no computador, centralizada (880px) com "X". */}
+      {/* Mockups de 01/12/2026 (Editar/Novo Proprietário e Prestador): tela cheia no celular, um cartão só com as
+          linhas (título à esquerda, selo à direita) que abrem logo abaixo, e o rodapé Cancelar | Salvar. */}
       <DialogContent
-        pageLike={newLayout}
-        className={`ds-form-dialog overflow-x-hidden ${
-          newLayout
-            ? "w-[min(94vw,880px)] max-w-none gap-6 bg-background p-4 sm:max-w-[880px] sm:p-7 max-lg:grid-rows-[auto_minmax(0,1fr)_auto] max-lg:overflow-y-hidden"
-            : "w-[calc(100vw-1.5rem)] max-w-2xl"
-        }`}
+        className={cn("w-[min(94vw,560px)] max-w-none gap-0 p-0 sm:max-w-[560px] sm:p-0", TELA_CHEIA_CLASS)}
+        onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        {newLayout ? (
-          <DialogHeader className="space-y-0 text-left">
-            <div className="grid gap-1.5">
-              <DialogDateRow />
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-                <DialogTitle className="ds-eyebrow text-[10.5px] font-normal leading-[22px] tracking-[0.2em] text-[color:var(--faint)]">
-                  {form.id ? `Editar ${singular}` : `Novo ${singular}`}
-                </DialogTitle>
-                <PresenceAvatars users={presence.users} />
-              </div>
-              <DialogDescription className="sr-only">
-                {form.id ? `Editar ${singular}` : `Novo ${singular}`}
-              </DialogDescription>
-            </div>
-          </DialogHeader>
-        ) : (
-          <DialogHeader className="pb-4 border-b border-border/40">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-              <DialogTitle className="ds-page-title capitalize">
-                {form.id ? `Editar ${singular}` : `Novo ${singular}`}
-              </DialogTitle>
-              <PresenceAvatars users={presence.users} />
-            </div>
-            <DialogDescription className="sr-only">
-              {form.id ? `Editar ${singular}` : `Novo ${singular}`}
-            </DialogDescription>
-          </DialogHeader>
-        )}
+        <DialogHeader className="space-y-0 px-5 pb-1 pt-5 text-left">
+          <DialogDateRow />
+          <div className="flex min-w-0 items-center gap-3">
+            <DialogTitle className="min-w-0 flex-1 truncate font-display text-[18px] font-bold leading-7 tracking-[-0.02em]">
+              {title}
+            </DialogTitle>
+            <PresenceAvatars users={presence.users} />
+          </div>
+          <DialogDescription className="sr-only">{title}</DialogDescription>
+        </DialogHeader>
 
-        <div
-          className={`max-h-[65vh] overflow-y-auto overflow-x-hidden pr-1 ${newLayout ? "flex flex-col gap-6 max-lg:max-h-none max-lg:min-h-0" : "space-y-3"}`}
-        >
-          {/* Tipo (Pessoa física / jurídica): abas de janela (regra de 02/12/2026). Ao editar, o tipo
-              já está definido e a outra opção fica travada. */}
-          {(newLayout || !form.id) && (
-            <WindowTabs<"pf" | "pj">
-              ariaLabel="Tipo de cadastro"
-              value={form.person_type as "pf" | "pj"}
-              onChange={(v) => {
-                if (form.id || v === form.person_type) return;
-                set({ person_type: v, doc: "" });
-                clearError("doc");
-              }}
-              items={[
-                { value: "pf", label: "Pessoa física", disabled: !!form.id && form.person_type !== "pf" },
-                { value: "pj", label: "Pessoa jurídica", disabled: !!form.id && form.person_type !== "pj" },
-              ]}
-            />
-          )}
+        <div className="px-5 pb-5 pt-4 max-lg:p-0">
+          <div className="ds-3d rounded-[14px] bg-card px-[14px]">
+            <FormRow
+              id="dados"
+              title="Dados pessoais"
+              trail={dadosOk ? ok("Completo") : at("Faltam dados")}
+              open={openSection === "dados"}
+              onToggle={() => toggle("dados")}
+            >
+              {dadosFields}
+            </FormRow>
 
-          {/* Mesmo componente/padrão "quadrantes expansivos" usado no editor
-              de imóvel (Section + SectionGroup, modo dense: cantos 0.3rem,
-              ícone, título 13px) — nunca uma versão à parte só pra este
-              diálogo. */}
-          <FormGroups
-            newLayout={newLayout}
-            openSection={openSection}
-            setOpenSection={setOpenSection}
-          >
-            {sec(
-              {
-                id: "dados",
-                icon: UserRound,
-                title: newLayout ? "Dados pessoais" : "Dados cadastrais",
-                action: checkingCnpj ? (
-                  <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
-                ) : undefined,
-              },
-              <>
-                <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-                  <div className="space-y-1.5">
-                    <Label className="ds-meta">{isPJ ? "Razão social *" : "Nome completo *"}</Label>
-                    <Input
-                      value={form.name}
-                      maxLength={160}
-                      placeholder={isPJ ? `Razão social do ${singular}` : `Nome do ${singular}`}
-                      onChange={(e) => {
-                        set({ name: e.target.value });
-                        clearError("name");
-                        presence.broadcastTyping("name", e.target.value);
-                      }}
-                      onBlur={() => presence.broadcastFieldBlur("name")}
-                      className={errors.name ? "border-destructive" : ""}
-                    />
-                    {errors.name && <p className="ds-meta text-destructive">{errors.name}</p>}
-                    <FieldTypingBadge typing={presence.typing["name"]} />
-                  </div>
+            <FormRow
+              id="empresa"
+              title="É Empresa (CNPJ)"
+              titleExtra={
+                <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="flex">
+                  <Switch checked={form.is_company} onCheckedChange={toggleCompany} aria-label="É Empresa (CNPJ)" />
+                </span>
+              }
+              trail={form.is_company ? (empresaOk ? ok("Completo") : at("Faltam dados")) : undefined}
+              open={form.is_company && openSection === "empresa"}
+              onToggle={form.is_company ? () => toggle("empresa") : undefined}
+            >
+              {empresaFields}
+            </FormRow>
 
-                  <div className="min-w-0">
-                    <MaskedInput
-                      label={`${isPJ ? "CNPJ" : "CPF"}${req}`}
-                      mask={isPJ ? "00.000.000/0000-00" : "000.000.000-00"}
-                      placeholder={isPJ ? "00.000.000/0000-00" : "000.000.000-00"}
-                      value={form.doc}
-                      onValueChange={(raw) => {
-                        set({ doc: raw });
-                        clearError("doc");
-                        presence.broadcastTyping("doc", raw);
-                      }}
-                      readOnly={docLocked}
-                      /* Documento travado: tocar no próprio número (sublinhado pontilhado) libera a edição. */
-                      className={docLocked ? "ds-editable cursor-pointer" : undefined}
-                      onClick={docLocked ? () => setDocLocked(false) : undefined}
-                      onBlur={() => {
-                        presence.broadcastFieldBlur("doc");
-                        void handleDocBlur();
-                      }}
-                      error={errors.doc}
-                    />
-                    <FieldTypingBadge typing={presence.typing["doc"]} />
-                  </div>
+            <FormRow
+              id="contrato"
+              title={isProvider ? "Situação contratual" : "Contrato"}
+              trail={ok("Completo")}
+              open={openSection === "contrato"}
+              onToggle={() => toggle("contrato")}
+            >
+              {contratoFields}
+            </FormRow>
 
-                  {isPJ ? (
-                    <div className="space-y-1.5">
-                      <Label className="ds-meta">Nome fantasia{req}</Label>
-                      <Input
-                        value={form.trade_name}
-                        maxLength={160}
-                        placeholder="Como o cliente é conhecido"
-                        onChange={(e) => {
-                          set({ trade_name: e.target.value });
-                          clearError("trade_name");
-                          presence.broadcastTyping("trade_name", e.target.value);
-                        }}
-                        onBlur={() => presence.broadcastFieldBlur("trade_name")}
-                        className={errors.trade_name ? "border-destructive" : ""}
-                      />
-                      {errors.trade_name && (
-                        <p className="ds-meta text-destructive">{errors.trade_name}</p>
-                      )}
-                      <FieldTypingBadge typing={presence.typing["trade_name"]} />
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <Label className="ds-meta flex items-center gap-1.5">
-                        <Calendar className="size-3.5" /> Data de nascimento{req}
-                      </Label>
-                      <DateField
-                        value={form.birth_date}
-                        title="Escolher Nascimento"
-                        max={new Date().toISOString().slice(0, 10)}
-                        onChange={(v) => {
-                          set({ birth_date: v });
-                          clearError("birth_date");
-                          presence.broadcastTyping("birth_date", v);
-                          presence.broadcastFieldBlur("birth_date");
-                        }}
-                        className={errors.birth_date ? "border-destructive" : ""}
-                      />
-                      {errors.birth_date && (
-                        <p className="ds-meta text-destructive">{errors.birth_date}</p>
-                      )}
-                      <FieldTypingBadge typing={presence.typing["birth_date"]} />
-                    </div>
-                  )}
-
-                  {kind === "provider" && (
-                    <div className="sm:col-span-2">
-                      <CategoryPicker
-                        value={form.categories}
-                        error={errors.category}
-                        onChange={(next) => {
-                          set({ categories: next });
-                          clearError("category");
-                        }}
-                      />
-                    </div>
-                  )}
-                </div>
-                {newLayout && <div className="mt-3">{contatoFields}</div>}
-              </>,
+            {isProvider && (
+              <FormRow
+                id="contato"
+                title="Contato"
+                trail={contatoOk ? ok("Completo") : at("Faltam dados")}
+                open={openSection === "contato"}
+                onToggle={() => toggle("contato")}
+              >
+                {phoneField}
+                {emailField}
+              </FormRow>
             )}
 
-            {sec(
-              {
-                id: "contrato",
-                icon: Calendar,
-                title: newLayout ? "Contrato" : "Situação contratual",
-              },
-              <>
-                <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-                  <div className="space-y-1.5">
-                    <Label className="ds-meta">Situação</Label>
-                    <Select
-                      value={form.status}
-                      onValueChange={(v) => {
-                        set({ status: v as "active" | "inactive" });
-                        presence.broadcastTyping("status", v === "active" ? "Ativo" : "Inativo");
-                      }}
-                      onOpenChange={(o) => !o && presence.broadcastFieldBlur("status")}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-[8px]">
-                        <SelectItem value="active">Ativo</SelectItem>
-                        <SelectItem value="inactive">Inativo</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FieldTypingBadge typing={presence.typing["status"]} />
-                  </div>
+            <FormRow
+              id="endereco"
+              title="Endereço"
+              trail={enderecoOk ? ok("Completo") : at("Falta endereço")}
+              open={openSection === "endereco"}
+              onToggle={() => toggle("endereco")}
+            >
+              {enderecoFields}
+            </FormRow>
 
-                  <div className="hidden sm:block" />
-
-                  <SingleDateField
-                    label="Início do contrato"
-                    value={form.contract_start}
-                    placeholder="Selecionar data"
-                    onChange={(iso) => set({ contract_start: iso })}
-                  />
-                  <SingleDateField
-                    label="Fim do contrato"
-                    value={form.contract_end}
-                    placeholder="Sem data final"
-                    onChange={(iso) => set({ contract_end: iso })}
-                  />
-                  <p className="ds-meta sm:col-span-2">
-                    Sem data final, o contrato vale por tempo indeterminado.
-                  </p>
-                </div>
-              </>,
-            )}
-
-            {!newLayout && sec({ id: "contato", icon: Mail, title: "Contato" }, contatoFields)}
-
-            {sec(
-              { id: "acesso", icon: KeyRound, title: "Acesso ao sistema" },
-              <>
-                {newLayout ? (
-                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
-                    <label className="flex items-center gap-2.5">
-                      <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-foreground">
-                        Permitir acesso ao sistema
-                      </span>
-                      <Switch
-                        checked={systemAccess}
-                        disabled={!emailValid || accessQuery.isLoading}
-                        onCheckedChange={setSystemAccess}
-                      />
-                    </label>
-                    {!emailValid && (
-                      <p className="text-[11.5px] leading-[1.45] ds-atencao">
-                        Informe um e-mail válido em Dados pessoais para liberar o acesso ao sistema.
-                      </p>
-                    )}
-                    {systemAccess && emailValid && (
-                      <>
-                        <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-                          <Label className="text-[11px] font-bold text-muted-foreground">
-                            Senha provisória
-                          </Label>
-                          <div className="flex gap-2">
-                            <div className="relative flex-1">
-                              <Input
-                                type={showPwd ? "text" : "password"}
-                                autoComplete="new-password"
-                                maxLength={72}
-                                placeholder="Mínimo 8 caracteres"
-                                value={provisionalPwd}
-                                onChange={(e) => {
-                                  setProvisionalPwd(e.target.value);
-                                  if (e.target.value) setSendInstructions(false);
-                                }}
-                                className="pr-9"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setShowPwd((v) => !v)}
-                                aria-label={showPwd ? "Ocultar senha" : "Mostrar senha"}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[color:var(--faint)] hover:text-foreground"
-                              >
-                                {showPwd ? (
-                                  <EyeOff className="size-[13px]" />
-                                ) : (
-                                  <Eye className="size-[13px]" />
-                                )}
-                              </button>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setProvisionalPwd(genStrongPassword());
-                                setSendInstructions(false);
-                                setShowPwd(true);
-                              }}
-                              className="flex h-9 shrink-0 items-center justify-center rounded-[8px] px-3.5 text-[12px] font-semibold text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_14%,transparent)] transition-colors hover:bg-foreground/[0.05]"
-                            >
-                              Gerar
-                            </button>
-                          </div>
-                          {provisionalPwd && provisionalPwd.trim().length < 8 && (
-                            <p className="text-[11.5px] text-destructive">
-                              A senha precisa ter pelo menos 8 caracteres.
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          aria-pressed={sendInstructions}
-                          onClick={() => {
-                            setSendInstructions((v) => !v);
-                            setProvisionalPwd("");
-                          }}
-                          className={`flex min-h-11 items-center gap-2.5 rounded-[10px] px-3.5 text-[12.5px] font-bold text-foreground transition-colors ${
-                            sendInstructions
-                              ? "bg-foreground/[0.07] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_30%,transparent)]"
-                              : "shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_14%,transparent)] hover:bg-foreground/[0.04]"
-                          }`}
-                        >
-                          <Mail className="size-[15px] text-muted-foreground" /> Enviar instruções
-                          por e-mail
-                        </button>
-                        <p className="flex gap-2 text-[11.5px] leading-[1.45] text-[color:var(--faint)]">
-                          <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
-                          <span>
-                            {sendInstructions
-                              ? "Ao salvar, a pessoa recebe um e-mail com o link para criar a própria senha. Nenhuma senha é exibida."
-                              : "No primeiro acesso, a pessoa precisa criar uma nova senha antes de usar o sistema."}
-                          </span>
-                        </p>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-                      <label className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-                        <span className="ds-body min-w-0 font-semibold">
-                          Permitir acesso ao sistema
-                        </span>
-                        <Switch
-                          checked={systemAccess}
-                          disabled={!emailValid || accessQuery.isLoading}
-                          onCheckedChange={setSystemAccess}
-                        />
-                      </label>
-                      {!emailValid && (
-                        <p className="ds-meta mt-2 text-amber-500">
-                          Informe um e-mail válido acima para liberar o acesso ao sistema.
-                        </p>
-                      )}
-                      {emailValid && access && (
-                        <p className="ds-meta mt-2">
-                          Situação:{" "}
-                          <span className="font-semibold text-foreground">
-                            {access.status === "active"
-                              ? "acesso ativo"
-                              : access.status === "pending"
-                                ? "convite enviado, aguardando o primeiro acesso"
-                                : "sem acesso"}
-                          </span>
-                        </p>
-                      )}
-                      {systemAccess && emailValid && (
-                        <div className="mt-3 space-y-1.5">
-                          <Label className="ds-meta flex items-center gap-1.5">
-                            <KeyRound className="size-3.5" />
-                            {access?.status && access.status !== "none"
-                              ? "Definir nova senha provisória (opcional)"
-                              : "Senha provisória"}
-                          </Label>
-                          <div className="flex gap-2">
-                            <div className="relative flex-1">
-                              <Input
-                                type={showPwd ? "text" : "password"}
-                                autoComplete="new-password"
-                                maxLength={72}
-                                placeholder="Mínimo 8 caracteres"
-                                value={provisionalPwd}
-                                onChange={(e) => setProvisionalPwd(e.target.value)}
-                                className="pr-9"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setShowPwd((s) => !s)}
-                                aria-label={showPwd ? "Ocultar senha" : "Mostrar senha"}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                              >
-                                {showPwd ? (
-                                  <EyeOff className="size-4" />
-                                ) : (
-                                  <Eye className="size-4" />
-                                )}
-                              </button>
-                            </div>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() => {
-                                setProvisionalPwd(genStrongPassword());
-                                setSendInstructions(false);
-                                setShowPwd(true);
-                              }}
-                            >
-                              Gerar
-                            </Button>
-                          </div>
-                          {provisionalPwd && provisionalPwd.trim().length < 8 && (
-                            <p className="ds-meta text-destructive">
-                              A senha precisa ter pelo menos 8 caracteres.
-                            </p>
-                          )}
-                          {newLayout && (
-                            <>
-                              <button
-                                type="button"
-                                aria-pressed={sendInstructions}
-                                onClick={() => {
-                                  setSendInstructions((v) => !v);
-                                  setProvisionalPwd("");
-                                }}
-                                className={`flex h-10 w-full items-center justify-center gap-2 rounded-[0.3rem] border px-3 text-[13px] font-medium transition-colors ${
-                                  sendInstructions
-                                    ? "border-foreground/40 bg-foreground/10"
-                                    : "border-border bg-secondary/40 hover:bg-secondary"
-                                }`}
-                              >
-                                <Mail className="size-4" /> Enviar instruções por e-mail
-                              </button>
-                              <p className="ds-meta">
-                                {sendInstructions
-                                  ? "Ao salvar, a pessoa recebe um e-mail com o link para criar a própria senha. Nenhuma senha é exibida."
-                                  : "No primeiro acesso, o sistema sempre exige que a pessoa crie uma nova senha."}
-                              </p>
-                            </>
-                          )}
-                          <p className="ds-meta">
-                            Use letras maiúsculas, minúsculas, números e símbolo (senhas simples são
-                            recusadas). Ao salvar, e-mail e senha são copiados para você colar no
-                            WhatsApp. Em branco,{" "}
-                            {access?.status && access.status !== "none"
-                              ? "nada muda no acesso atual"
-                              : "enviamos convite por e-mail"}
-                            .
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </>,
-            )}
-
-            {sec(
-              {
-                id: "endereco",
-                icon: MapPin,
-                title: "Endereço",
-                action: loadingCep ? (
-                  <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
-                ) : undefined,
-              },
-              <>
-                <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
-                  <div className="col-span-2">
-                    <AddressAutocomplete
-                      label={`Logradouro${req}`}
-                      value={form.address}
-                      error={errors.address}
-                      cityHint={[form.city, form.state].filter(Boolean).join(" ")}
-                      onChange={(v) => {
-                        set({ address: v });
-                        clearError("address");
-                      }}
-                      onPick={(sug) => {
-                        setForm((p) => ({
-                          ...p,
-                          address: sug.address || p.address,
-                          district: sug.district || p.district,
-                          city: sug.city || p.city,
-                          state: sug.state || p.state,
-                          cep: sug.cep || p.cep,
-                        }));
-                        setErrors((p) => {
-                          const n = { ...p };
-                          delete n.address;
-                          delete n.district;
-                          delete n.city;
-                          delete n.state;
-                          return n;
-                        });
-                      }}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <MaskedInput
-                      className="min-w-0"
-                      label={`CEP${req}`}
-                      mask="00000-000"
-                      placeholder="00000-000"
-                      value={form.cep}
-                      onValueChange={(raw) => {
-                        clearError("cep");
-                        presence.broadcastTyping("cep", raw);
-                        void handleCep(raw);
-                      }}
-                      onBlur={() => presence.broadcastFieldBlur("cep")}
-                      error={errors.cep}
-                    />
-                    <FieldTypingBadge typing={presence.typing["cep"]} />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="ds-meta">Bairro{req}</Label>
-                    <Input
-                      maxLength={120}
-                      placeholder="Bairro"
-                      value={form.district}
-                      onChange={(e) => {
-                        set({ district: e.target.value });
-                        clearError("district");
-                        presence.broadcastTyping("district", e.target.value);
-                      }}
-                      readOnly
-                      onBlur={() => presence.broadcastFieldBlur("district")}
-                      className={errors.district ? "border-destructive" : ""}
-                    />
-                    {errors.district && (
-                      <p className="ds-meta text-destructive">{errors.district}</p>
-                    )}
-                    <FieldTypingBadge typing={presence.typing["district"]} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="ds-meta flex items-center gap-1.5">
-                      <MapPin className="size-3.5" /> Cidade{req}
-                    </Label>
-                    <Input
-                      maxLength={120}
-                      placeholder="Cidade"
-                      value={form.city}
-                      onChange={(e) => {
-                        set({ city: e.target.value });
-                        clearError("city");
-                        presence.broadcastTyping("city", e.target.value);
-                      }}
-                      readOnly
-                      onBlur={() => presence.broadcastFieldBlur("city")}
-                      className={errors.city ? "border-destructive" : ""}
-                    />
-                    {errors.city && <p className="ds-meta text-destructive">{errors.city}</p>}
-                    <FieldTypingBadge typing={presence.typing["city"]} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="ds-meta">Estado{req}</Label>
-                    <Input
-                      maxLength={2}
-                      placeholder="UF"
-                      value={form.state}
-                      onChange={(e) => {
-                        const v = e.target.value.toUpperCase();
-                        set({ state: v });
-                        clearError("state");
-                        presence.broadcastTyping("state", v);
-                      }}
-                      readOnly
-                      onBlur={() => presence.broadcastFieldBlur("state")}
-                      className={errors.state ? "border-destructive" : ""}
-                    />
-                    {errors.state && <p className="ds-meta text-destructive">{errors.state}</p>}
-                    <FieldTypingBadge typing={presence.typing["state"]} />
-                  </div>
-                </div>
-              </>,
-            )}
-
-            {sec(
-              { id: "extras", icon: NotebookPen, title: newLayout ? "Observações" : "Extras" },
-              <>
-                <div className="space-y-1.5">
-                  <Label className="ds-meta">Observações (opcional)</Label>
-                  <Textarea
-                    rows={3}
-                    maxLength={4000}
-                    placeholder={`Observações sobre o ${singular}...`}
-                    value={form.notes}
-                    onChange={(e) => {
-                      set({ notes: e.target.value });
-                      presence.broadcastTyping("notes", e.target.value);
-                    }}
-                    onBlur={() => presence.broadcastFieldBlur("notes")}
-                  />
-                  <FieldTypingBadge typing={presence.typing["notes"]} />
-                </div>
-              </>,
-            )}
-          </FormGroups>
+            <FormRow
+              id="extras"
+              title={isProvider ? "Extras" : "Observações"}
+              open={openSection === "extras"}
+              onToggle={() => toggle("extras")}
+            >
+              {notesField}
+            </FormRow>
+          </div>
         </div>
 
-        {newLayout ? (
-          <div className="grid justify-items-center border-t border-foreground/[0.07] pt-3">
-            <div className={`${ACTION_BAR} !h-11 !w-full max-w-[420px] !rounded-md`}>
-              <button
-                type="button"
-                onClick={() => onOpenChange(false)}
-                className={`${ACTION_SEGMENT} !w-auto !flex-1 text-[13px] text-muted-foreground hover:text-foreground`}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={submit}
-                disabled={saving || checkingCnpj}
-                className={`${ACTION_SEGMENT} !w-auto !flex-1 text-[13px] text-foreground disabled:opacity-50`}
-              >
-                {saving || checkingCnpj ? <Loader2 className="size-4 animate-spin" /> : "Salvar"}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="ds-scroll-x justify-end gap-3 pt-3 border-t border-border/30">
-            <Button variant="ghost" className="h-9 rounded-lg" onClick={() => onOpenChange(false)}>
-              Cancelar
-            </Button>
-            <Button
-              className="h-9 rounded-lg bg-[linear-gradient(135deg,#7C1AD8,#E82DAE)] text-white hover:opacity-90"
-              onClick={submit}
-              disabled={saving || checkingCnpj}
-            >
-              {saving || checkingCnpj ? (
-                <Loader2 className="size-4 mr-1.5 animate-spin" />
-              ) : (
-                <Check className="size-4 mr-1.5" />
-              )}
-              {form.id ? "Salvar alterações" : `Salvar ${singular}`}
-            </Button>
-          </div>
-        )}
+        <div data-window-foot className={WINDOW_FOOT_ROW}>
+          <button type="button" onClick={() => onOpenChange(false)} className={FOOT_BTN_SECONDARY}>
+            Cancelar
+          </button>
+          <button type="button" onClick={submit} disabled={saving || phase === "loading"} className={FOOT_BTN_PRIMARY}>
+            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+            Salvar
+          </button>
+        </div>
       </DialogContent>
     </Dialog>
   );

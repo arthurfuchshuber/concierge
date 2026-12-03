@@ -770,7 +770,6 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
         onOpenChange={setFormOpen}
         initial={form}
         accountOwnerId={activeAccountId}
-        newLayout={newLayout}
         onSaved={afterSaved}
       />
 

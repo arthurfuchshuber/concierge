@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Home, Loader2 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Loader2 } from "lucide-react";
+import { UField, UINPUT_BARE, UROW } from "@/components/admin-pages/profile-fields";
 import { searchBrAddress, type AddressSuggestion } from "@/lib/address-lookup.functions";
 import { useManualOverlayLayer } from "@/lib/global-overlay-store";
 
-/** Campo de logradouro com sugestões enquanto a pessoa digita. */
+/** Campo de logradouro com sugestões enquanto a pessoa digita (campo "sem caixa", mockups de 01/12/2026). */
 export function AddressAutocomplete({
   value,
   label,
+  required,
   error,
   cityHint,
   onChange,
@@ -17,6 +17,7 @@ export function AddressAutocomplete({
 }: {
   value: string;
   label: string;
+  required?: boolean;
   error?: string;
   cityHint?: string;
   onChange: (v: string) => void;
@@ -49,24 +50,25 @@ export function AddressAutocomplete({
   }, [value, cityHint]);
 
   return (
-    <div className="space-y-1.5 min-w-0" ref={boxRef}>
-      <Label className="ds-meta flex items-center gap-1.5">
-        <Home className="size-3.5" /> {label}
-        {loading && <Loader2 className="size-3 animate-spin text-primary" />}
-      </Label>
-      <div className="relative">
-        <Input
-          maxLength={300}
-          placeholder="Rua, avenida, número..."
-          value={value}
-          autoComplete="off"
-          onFocus={() => items.length > 0 && setOpen(true)}
-          onChange={(e) => {
-            typed.current = true;
-            onChange(e.target.value);
-          }}
-          className={`w-full ${error ? "border-destructive" : ""}`}
-        />
+    <div className="min-w-0" ref={boxRef}>
+      <UField label={label} required={required}>
+        <div className="relative">
+          <div className={UROW}>
+            <input
+              maxLength={300}
+              placeholder="Rua, avenida, número..."
+              value={value}
+              autoComplete="off"
+              aria-label={label}
+              onFocus={() => items.length > 0 && setOpen(true)}
+              onChange={(e) => {
+                typed.current = true;
+                onChange(e.target.value);
+              }}
+              className={UINPUT_BARE}
+            />
+            {loading && <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+          </div>
         {open && items.length > 0 && (
           <ul className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-border bg-popover shadow-lg">
             {items.map((s, i) => (
@@ -86,8 +88,9 @@ export function AddressAutocomplete({
             ))}
           </ul>
         )}
-      </div>
-      {error && <p className="ds-meta text-destructive">{error}</p>}
+        </div>
+      </UField>
+      {error && <p className="mt-1 text-[11.5px] text-destructive">{error}</p>}
     </div>
   );
 }

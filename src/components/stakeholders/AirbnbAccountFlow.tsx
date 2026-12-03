@@ -2902,7 +2902,6 @@ function AirbnbAccountFlowInner({
         }}
         initial={emptyStakeholderForm}
         accountOwnerId={accountOwnerId}
-        newLayout
         onSaved={(id) => {
           qc.invalidateQueries({ queryKey: ["stakeholders"] });
           qc.invalidateQueries({ queryKey: ["property-owners-count"] });

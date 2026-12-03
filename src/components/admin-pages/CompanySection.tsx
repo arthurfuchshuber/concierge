@@ -33,7 +33,7 @@ import {
  *  · Depois de validado e gravado, o CNPJ e os campos da Receita só mudam via suporte (como o CPF).
  */
 
-const EMPTY: CompanyData = {
+export const EMPTY_COMPANY: CompanyData = {
   cnpj: "",
   situation: "",
   legalName: "",
@@ -49,7 +49,7 @@ const EMPTY: CompanyData = {
   municipalRegistration: "",
 };
 
-type Phase =
+export type CompanyPhase =
   | "idle"
   | "loading"
   | "ok"
@@ -59,13 +59,13 @@ type Phase =
   | "in_use"
   | "unavailable";
 
-const fmtCep = (v: string) => {
+export const fmtCep = (v: string) => {
   const d = v.replace(/\D+/g, "").slice(0, 8);
   return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
 };
 
 /** Linha de campo: bloqueada (cadeado), aberta (input) ou vazia ("—") conforme a fase. */
-function FieldRow({
+export function CompanyFieldRow({
   phase,
   locked,
   label,
@@ -78,7 +78,7 @@ function FieldRow({
   format,
   children,
 }: {
-  phase: Phase;
+  phase: CompanyPhase;
   locked: CompanyFieldKey[];
   label: string;
   k: CompanyFieldKey;
@@ -153,9 +153,9 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
 
   const [on, setOn] = useState(false);
   const [cnpjMasked, setCnpjMasked] = useState("");
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [phase, setPhase] = useState<CompanyPhase>("idle");
   const [situation, setSituation] = useState("");
-  const [form, setForm] = useState<CompanyData>(EMPTY);
+  const [form, setForm] = useState<CompanyData>(EMPTY_COMPANY);
   const [locked, setLocked] = useState<CompanyFieldKey[]>([]);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -191,7 +191,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
     if (!next) {
       setCnpjMasked("");
       setPhase("idle");
-      setForm(EMPTY);
+      setForm(EMPTY_COMPANY);
       setLocked([]);
     }
     choice.mutate(next);
@@ -205,14 +205,14 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
     if (digits.length !== 14) {
       if (phase !== "idle") {
         setPhase("idle");
-        setForm(EMPTY);
+        setForm(EMPTY_COMPANY);
         setLocked([]);
       }
       return;
     }
     const my = ++token.current;
     setPhase("loading");
-    setForm({ ...EMPTY, cnpj: digits });
+    setForm({ ...EMPTY_COMPANY, cnpj: digits });
     setLocked([]);
     lookupFn({ data: { cnpj: digits, ownerId } })
       .then((r: CompanyLookupResult) => {
@@ -476,7 +476,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               )}
             </UField>
 
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="Razão social"
@@ -485,7 +485,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               onChange={(v) => set("legalName", v)}
               maxLength={160}
             />
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="Nome fantasia"
@@ -495,7 +495,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               maxLength={120}
               placeholder="Ex.: Sigma Turismo"
             />
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="E-mail"
@@ -506,7 +506,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               maxLength={160}
               placeholder="contato@empresa.com.br"
             />
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="Telefone"
@@ -517,7 +517,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               inputMode="tel"
               placeholder="(11) 3000-0000"
             />
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="CEP"
@@ -528,7 +528,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               inputMode="numeric"
               placeholder="00000-000"
             />
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="Rua"
@@ -537,7 +537,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               onChange={(v) => set("street", v)}
               maxLength={160}
             />
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="Nº"
@@ -546,7 +546,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               onChange={(v) => set("number", v)}
               maxLength={20}
             />
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="Cidade"
@@ -555,7 +555,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               onChange={(v) => set("city", v)}
               maxLength={80}
             />
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="UF"
@@ -595,7 +595,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
                 </div>
               </UField>
             )}
-            <FieldRow
+            <CompanyFieldRow
               phase={phase}
               locked={lockedView}
               label="Regime tributário"
@@ -619,7 +619,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
                     </option>
                   ))}
               </select>
-            </FieldRow>
+            </CompanyFieldRow>
           </div>
         </section>
       ) : null}

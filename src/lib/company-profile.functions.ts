@@ -29,8 +29,11 @@ async function authorizeOwner(context: { supabase: any; userId: string }, ownerI
   return ownerId;
 }
 
-/** Consulta o CNPJ na Receita (BrasilAPI) e monta os campos + quais ficam bloqueados. */
-async function lookupForOwner(admin: any, ownerId: string, cnpjRaw: string): Promise<CompanyLookupResult> {
+/**
+ * Consulta o CNPJ na Receita (BrasilAPI) e monta os campos + quais ficam bloqueados. É a MESMA consulta usada no
+ * Perfil e na chave "É Empresa (CNPJ)" de proprietários e prestadores (regra de 02/12/2026).
+ */
+export async function receitaCompanyLookup(cnpjRaw: string): Promise<CompanyLookupResult> {
   const { isValidCNPJ } = await import("@/lib/masks");
   const cnpj = digits(cnpjRaw);
   if (!isValidCNPJ(cnpj)) return { ok: false, code: "invalid" };
@@ -39,10 +42,6 @@ async function lookupForOwner(admin: any, ownerId: string, cnpjRaw: string): Pro
   const r = await lookupCompanyByCnpj(cnpj);
   if (!r.ok) return { ok: false, code: r.code === "not_found" ? "not_found" : "unavailable" };
   if (!r.situation.toUpperCase().includes("ATIV")) return { ok: false, code: "inactive", situation: r.situation };
-
-  // Um CNPJ pertence a uma única conta.
-  const { data: other } = await admin.from("account_companies").select("owner_id").eq("cnpj", cnpj).neq("owner_id", ownerId).maybeSingle();
-  if (other) return { ok: false, code: "in_use" };
 
   const taxRegime: TaxRegime | "" = r.simples === "mei" ? "mei" : r.simples === "me_epp" ? "simples_nacional" : "";
   const data: CompanyData = {
@@ -64,6 +63,26 @@ async function lookupForOwner(admin: any, ownerId: string, cnpjRaw: string): Pro
   const receita: ReceitaExtra = { neighborhood: r.address.neighborhood, ibgeCityCode: r.ibgeCityCode, cnaeCode: r.cnae.code, cnaeDescription: r.cnae.description, simples: r.simples };
   return { ok: true, data, locked, checkedAt: new Date().toISOString(), receita };
 }
+
+/** Perfil: a consulta da Receita + a trava "um CNPJ pertence a uma única conta". */
+async function lookupForOwner(admin: any, ownerId: string, cnpjRaw: string): Promise<CompanyLookupResult> {
+  const res = await receitaCompanyLookup(cnpjRaw);
+  if (!res.ok) return res;
+  const { data: other } = await admin
+    .from("account_companies")
+    .select("owner_id")
+    .eq("cnpj", res.data.cnpj)
+    .neq("owner_id", ownerId)
+    .maybeSingle();
+  if (other) return { ok: false, code: "in_use" };
+  return res;
+}
+
+/** Proprietário/prestador · "É Empresa (CNPJ)": a mesma consulta da Receita do Perfil. */
+export const lookupStakeholderCompany = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ cnpj: z.string().max(30) }).parse(input))
+  .handler(async ({ data }): Promise<CompanyLookupResult> => receitaCompanyLookup(data.cnpj));
 
 export const lookupMyCompany = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

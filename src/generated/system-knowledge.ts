@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T22:39:29.691Z";
+export const GENERATED_AT = "2026-12-03T23:02:42.282Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2085,13 +2085,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "27e1f0e09d80419a60dd1721390b1934"
   },
   {
-    "doc_key": "rule:EMPTY",
+    "doc_key": "rule:EMPTY_COMPANY",
     "kind": "rule",
-    "title": "Regra — EMPTY",
+    "title": "Regra — EMPTY_COMPANY",
     "content": "Perfil · \"Somos uma Empresa (CNPJ)\" + quadrante Empresa (mockups aprovados em 17/11/2026, desktop e celular).\n · A chave é OPCIONAL (nem todo cliente tem empresa); ligada, abre o quadrante Empresa abaixo do quadrante Pessoa Física.\n · O CNPJ SEMPRE passa pela consulta na Receita (ativo/inativo). Os dados que ela devolve entram bloqueados;\n só ficam abertos os que a Receita não informa (inscrição municipal e, quando faltarem, e-mail, telefone etc.).\n · Nada é preenchido à mão: se a Receita não responde, os campos ficam bloqueados e há \"Tentar de novo\".\n · Depois de validado e gravado, o CNPJ e os campos da Receita só mudam via suporte (como o CPF).",
     "source_path": "src/components/admin-pages/CompanySection.tsx",
     "audience": [],
-    "content_hash": "61adb8676cfde28e65cdab4d6520f976"
+    "content_hash": "de8cbd18019110c37e9dda9ad01a80f5"
   },
   {
     "doc_key": "rule:enableGuestPush",
@@ -4945,6 +4945,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/company-profile.shared.ts",
     "audience": [],
     "content_hash": "82e845bf98eddff68157b370a6430511"
+  },
+  {
+    "doc_key": "rule:receitaCompanyLookup",
+    "kind": "rule",
+    "title": "Regra — receitaCompanyLookup",
+    "content": "Consulta o CNPJ na Receita (BrasilAPI) e monta os campos + quais ficam bloqueados. É a MESMA consulta usada no\nPerfil e na chave \"É Empresa (CNPJ)\" de proprietários e prestadores (regra de 02/12/2026).",
+    "source_path": "src/lib/company-profile.functions.ts",
+    "audience": [],
+    "content_hash": "d13d0734844302f4e7cce6c93f12569b"
   },
   {
     "doc_key": "rule:RECOMMENDATION_PUBLIC_COLUMNS",

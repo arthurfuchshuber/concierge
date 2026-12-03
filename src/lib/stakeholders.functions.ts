@@ -124,6 +124,26 @@ const SaveInput = z.object({
   status: z.enum(["active", "inactive", "paused", "canceled"]).default("active"),
   contract_start: z.string().trim().max(20).optional().nullable(),
   contract_end: z.string().trim().max(20).optional().nullable(),
+  /** "É Empresa (CNPJ)": dados da empresa à parte dos dados pessoais (mockups de 01/12/2026). */
+  is_company: z.boolean().optional(),
+  company: z
+    .object({
+      cnpj: z.string().trim().max(30),
+      situation: z.string().trim().max(60).optional().default(""),
+      legalName: z.string().trim().max(200).optional().default(""),
+      tradeName: z.string().trim().max(200).optional().default(""),
+      email: z.string().trim().max(200).optional().default(""),
+      phone: z.string().trim().max(40).optional().default(""),
+      cep: z.string().trim().max(12).optional().default(""),
+      street: z.string().trim().max(300).optional().default(""),
+      number: z.string().trim().max(20).optional().default(""),
+      city: z.string().trim().max(120).optional().default(""),
+      state: z.string().trim().max(2).optional().default(""),
+      taxRegime: z.string().trim().max(40).optional().default(""),
+      municipalRegistration: z.string().trim().max(20).optional().default(""),
+    })
+    .optional()
+    .nullable(),
 });
 
 function onlyDigits(v?: string | null) {
@@ -182,6 +202,8 @@ const FIELD_LABELS: Record<string, string> = {
   rate: "Valor / diária",
   contract_start: "Início do contrato",
   contract_end: "Fim do contrato",
+  is_company: "Empresa (CNPJ)",
+  company: "Dados da empresa",
 };
 
 const MASKED_FIELDS = new Set(["doc", "pix_key"]);
@@ -207,7 +229,9 @@ function sameValue(a: unknown, b: unknown): boolean {
       ? [...v].map(String).sort().join("|")
       : v === null || v === undefined
         ? ""
-        : String(v);
+        : typeof v === "object"
+          ? JSON.stringify(Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))))
+          : String(v);
   return norm(a) === norm(b);
 }
 
@@ -223,6 +247,8 @@ const FIELD_CHANGE_TEXT: Record<string, (v: string) => string> = {
   category: (v) => `Categoria principal alterada para "${v}"`,
   categories: () => "Categorias de serviço atualizadas",
   notes: () => "Observações atualizadas",
+  is_company: (v) => (v === "true" ? "Cadastrado como empresa (CNPJ)" : "Deixou de ser empresa (CNPJ)"),
+  company: () => "Dados da empresa atualizados",
   commission: (v) => `Comissão alterada para ${v}`,
   rate: (v) => `Valor/diária alterado para ${v}`,
 };
@@ -305,6 +331,36 @@ export const saveStakeholder = createServerFn({ method: "POST" })
     if (doc) {
       if (rest.doc_type === "cnpj" && !isValidCNPJDigits(doc)) throw new Error("CNPJ inválido.");
       if (rest.doc_type === "cpf" && !isValidCPFDigits(doc)) throw new Error("CPF inválido.");
+    }
+
+    // Empresa (CNPJ): o servidor consulta a Receita de novo e os dados dela sobrescrevem o que veio da tela
+    // (como no Perfil); só ficam abertos os que a Receita não informa.
+    if (rest.is_company) {
+      if (!rest.company?.cnpj) throw new Error("Informe o CNPJ da empresa.");
+      const { receitaCompanyLookup } = await import("@/lib/company-profile.functions");
+      const { missingCompanyFields, situationWord } = await import("@/lib/company-profile.shared");
+      const r = await receitaCompanyLookup(rest.company.cnpj);
+      if (!r.ok) {
+        throw new Error(
+          r.code === "invalid"
+            ? "CNPJ inválido."
+            : r.code === "not_found"
+              ? "CNPJ não encontrado na Receita Federal."
+              : r.code === "inactive"
+                ? `Este CNPJ está ${situationWord(r.situation ?? "")} na Receita Federal.`
+                : "Não foi possível consultar a Receita Federal agora. Tente de novo em instantes.",
+        );
+      }
+      const merged = { ...rest.company, ...r.data } as Record<string, string>;
+      for (const k of Object.keys(r.data) as Array<keyof typeof r.data>) {
+        if (!r.locked.includes(k as never)) merged[k] = String((rest.company as Record<string, unknown>)[k] ?? "") || String(r.data[k] ?? "");
+      }
+      const missing = missingCompanyFields(merged as never);
+      if (missing.length) throw new Error("Preencha todos os dados da empresa.");
+      rest.company = merged as never;
+    } else {
+      rest.is_company = false;
+      rest.company = null;
     }
 
     const payload: Record<string, unknown> = {
