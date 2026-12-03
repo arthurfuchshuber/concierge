@@ -46,6 +46,8 @@ import { enviarMidia } from "@/lib/media-upload";
 import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assistant-types";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
+import { ChatChart, isChartBlock } from "@/components/assistant/ChatChart";
+import { ChatImage } from "@/components/assistant/ChatImage";
 import {
   CHAT_HEADER,
   CHAT_HEADER_BTN,
@@ -881,6 +883,24 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
+// Blocos ```grafico viram gráfico; imagens da IA ganham visualizador e download. O resto segue o Markdown padrão.
+const ASSISTANT_MD = {
+  pre: ({ children, ...props }: { children?: React.ReactNode }) => {
+    const child = Array.isArray(children) ? children[0] : children;
+    const el = child as React.ReactElement<{ className?: string; children?: React.ReactNode }> | undefined;
+    if (el?.props?.className?.includes("language-grafico")) {
+      const raw = String(el.props.children ?? "").trim();
+      if (isChartBlock(raw)) return <ChatChart raw={raw} />;
+    }
+    return (
+      <pre {...props} className="my-1.5 overflow-x-auto rounded-lg bg-black/10 p-2 text-[0.9em] dark:bg-white/10">
+        {children}
+      </pre>
+    );
+  },
+  img: ({ src, alt }: { src?: string; alt?: string }) => <ChatImage src={src} alt={alt} />,
+};
+
 function MessageBubble({ message }: { message: AssistantMessage }) {
   const mine = message.role === "user";
 
@@ -921,7 +941,7 @@ function MessageBubble({ message }: { message: AssistantMessage }) {
       >
         {/* O que a pessoa digitou é texto puro — se ela escrever asteriscos,
             deve ver asteriscos. Só a resposta da IA passa pelo Markdown. */}
-        {mine ? message.content : <ChatMarkdown>{message.content}</ChatMarkdown>}
+        {mine ? message.content : <ChatMarkdown extraComponents={ASSISTANT_MD}>{message.content}</ChatMarkdown>}
       </div>
       {/* Só as fontes. O "abrir tela" saiu daqui em 07/09/2026: quando a IA
           aponta um lugar do sistema, ela escreve o nome da tela como link

@@ -60,6 +60,19 @@ function InternalLink({ href, children }: { href: string; children: React.ReactN
   );
 }
 
+// Caminho interno de um link: "/admin/..." ou um endereço completo DESTE mesmo site (a IA às vezes escreve a URL inteira).
+function internalPath(href: string | undefined): string | null {
+  if (!href) return null;
+  if (href.startsWith("/") && !href.startsWith("//")) return href;
+  if (typeof window === "undefined") return null;
+  try {
+    const u = new URL(href);
+    return u.origin === window.location.origin ? `${u.pathname}${u.search}${u.hash}` : null;
+  } catch {
+    return null;
+  }
+}
+
 export function ChatMarkdown({
   children,
   extraComponents,
@@ -125,8 +138,8 @@ export function ChatMarkdown({
             />
           ),
           a: ({ node, href, children: label, ...props }) =>
-            href && href.startsWith("/") ? (
-              <InternalLink href={href}>{label}</InternalLink>
+            internalPath(href) ? (
+              <InternalLink href={internalPath(href)!}>{label}</InternalLink>
             ) : (
               <a
                 {...props}
