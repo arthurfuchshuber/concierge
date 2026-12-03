@@ -1,7 +1,8 @@
 // Server-only helpers for handoff notifications. Load inside handlers.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { sendPushToSubscriptions, type PushPayload } from "@/lib/push.server";
+import type { PushPayload } from "@/lib/push.server";
+import { loadDeviceSubscriptions, sendToDeviceGroups } from "@/lib/push-devices.server";
 import { conversationBody, conversationTitle, truncateText } from "@/lib/push-format";
 
 type Admin = SupabaseClient<Database>;
@@ -103,12 +104,9 @@ export async function sendHandoffPush(
   },
 ) {
   if (opts.userIds.length === 0) return { sent: 0, failed: 0 };
-  const { data: subs } = await admin
-    .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .in("user_id", opts.userIds)
-    .eq("enabled", true);
-  if (!subs || subs.length === 0) return { sent: 0, failed: 0 };
+  // 1 push por aparelho físico (caso Carolina, 02/12/2026: o mesmo iPhone recebia o alerta duas vezes)
+  const devices = await loadDeviceSubscriptions(admin, opts.userIds);
+  if (devices.length === 0) return { sent: 0, failed: 0 };
 
   // Padrão Airbnb (mockup 07/11/2026): "Nome • 4–8 de nov." / imóvel / mensagem.
   const guest = opts.guestName?.trim() || "Hóspede";
@@ -131,10 +129,7 @@ export async function sendHandoffPush(
     },
   };
 
-  const res = await sendPushToSubscriptions(
-    subs.map((s) => ({ id: s.id as string, endpoint: s.endpoint as string, p256dh: s.p256dh as string, auth: s.auth as string })),
-    payload,
-  );
+  const res = await sendToDeviceGroups(devices, payload);
 
   if (res.stale.length) {
     await admin.from("push_subscriptions").delete().in("id", res.stale);
@@ -161,12 +156,9 @@ export async function sendGuestReplyPush(
   },
 ) {
   if (opts.userIds.length === 0) return { sent: 0, failed: 0 };
-  const { data: subs } = await admin
-    .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .in("user_id", opts.userIds)
-    .eq("enabled", true);
-  if (!subs || subs.length === 0) return { sent: 0, failed: 0 };
+  // 1 push por aparelho físico (caso Carolina, 02/12/2026: o mesmo iPhone recebia o alerta duas vezes)
+  const devices = await loadDeviceSubscriptions(admin, opts.userIds);
+  if (devices.length === 0) return { sent: 0, failed: 0 };
 
   // Padrão Airbnb (mockup 07/11/2026): "Nome • 4–8 de nov." / imóvel / mensagem.
   const guest = opts.guestName?.trim() || "Hóspede";
@@ -183,10 +175,7 @@ export async function sendGuestReplyPush(
     },
   };
 
-  const res = await sendPushToSubscriptions(
-    subs.map((s) => ({ id: s.id as string, endpoint: s.endpoint as string, p256dh: s.p256dh as string, auth: s.auth as string })),
-    payload,
-  );
+  const res = await sendToDeviceGroups(devices, payload);
 
   if (res.stale.length) {
     await admin.from("push_subscriptions").delete().in("id", res.stale);
@@ -220,15 +209,11 @@ export async function sendOpenConversationReminders(admin: Admin, now = new Date
     const assignedTo = c.assigned_to as string | null;
     if (!assignedTo) continue;
     const prop = Array.isArray(c.properties) ? c.properties[0] : c.properties;
-    const { data: subs } = await admin
-      .from("push_subscriptions")
-      .select("id, endpoint, p256dh, auth")
-      .eq("user_id", assignedTo)
-      .eq("enabled", true);
+    const devices = await loadDeviceSubscriptions(admin, [assignedTo]);
     // Mesmo sem inscrição de push ativa, marca como "lembrado" agora — evita
     // ficar reconsultando a mesma conversa a cada execução do cron.
     await admin.from("property_chat_conversations").update({ last_reminder_at: now.toISOString() }).eq("id", c.id);
-    if (!subs || subs.length === 0) continue;
+    if (devices.length === 0) continue;
     const guest = (c.guest_name as string | null)?.trim() || "Hóspede";
     const payload: PushPayload = {
       title: "Conversa ainda em aberto!",
@@ -239,10 +224,7 @@ export async function sendOpenConversationReminders(admin: Admin, now = new Date
         tag: `handoff-reminder-${c.id}`,
       },
     };
-    const res = await sendPushToSubscriptions(
-      subs.map((s) => ({ id: s.id as string, endpoint: s.endpoint as string, p256dh: s.p256dh as string, auth: s.auth as string })),
-      payload,
-    );
+    const res = await sendToDeviceGroups(devices, payload);
     sent += res.sent;
     failed += res.failed;
     if (res.stale.length) await admin.from("push_subscriptions").delete().in("id", res.stale);

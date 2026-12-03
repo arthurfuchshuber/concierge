@@ -94,16 +94,16 @@ describe("2 · validação semântica não força rota para dúvida", () => {
 
 describe("3 · item comum fora do cadastro não é negado sem fonte", () => {
   const p = buildSystemPrompt("airbnb");
-  it("roteiro: ausência no cadastro não prova falta; confirmados da categoria; missingInformation; oferta de conferir", () => {
+  it("roteiro: ausência no cadastro não prova falta; confirmados da categoria; missingInformation; sem encaminhar (02/12)", () => {
     expect(p).toMatch(/Itens da casa fora do cadastro/);
     expect(p).toMatch(/não prova que ele falta/);
     expect(p).toMatch(/Só diga que a casa não tem com negativa expressa do dossiê ou das regras/);
-    expect(p).toMatch(/registre o item em missingInformation/);
-    expect(p).toMatch(/ofereça que a equipe confira no imóvel e, se ela quiser, encaminhe com team_relay/);
-    expect(p).toMatch(/o pedido para conferirem um item da casa que a pessoa precisa/);
+    expect(p).toMatch(/registre-o em missingInformation/);
+    expect(p).toMatch(/dúvida de comodidade nunca vira encaminhamento/);
+    expect(p).not.toMatch(/conferirem um item da casa/);
   });
   it("persona: no_false_absence, versão nova", () => {
-    expect(PERSONA_VERSION).toBe("persona.2026-12-02.2");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-02.3");
     const pr = personaPrinciples().find((x) => x.id === "no_false_absence");
     expect(pr?.guidance).toMatch(/não nega a quem pergunta/);
     expect(GUEST_PERSONA.firmness.map((x) => x.id)).toContain("no_false_absence");

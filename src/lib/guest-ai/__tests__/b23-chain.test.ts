@@ -46,8 +46,8 @@ describe("B2.3 · cadeia declarada", () => {
 });
 
 describe("B2.3 · política do FreeTextGuard (§6.1)", () => {
-  it("tabela de política: só safe e sanitized seguem", () => {
-    expect(GUARD_POLICY).toMatchObject({ safe: "proceed", sanitized: "proceed_with_sanitized_text_after_rescan", ambiguous: "refuse", blocked: "refuse", missing: "refuse", exception: "refuse", invalid_result: "refuse", canary_failed: "refuse", rescan_failed: "refuse" });
+  it("tabela de política: entrada nunca aborta o turno; só defeito do guard recusa (titular, 02/12/2026)", () => {
+    expect(GUARD_POLICY).toMatchObject({ safe: "proceed", sanitized: "proceed_with_sanitized_text_after_rescan", ambiguous: "proceed_with_masked_text_after_rescan", blocked: "proceed_with_block_marker_after_rescan", missing: "refuse", exception: "refuse", invalid_result: "refuse", canary_failed: "refuse", rescan_failed: "refuse" });
   });
   it("safe ⇒ segue", async () => {
     expect((await run(v6())).r.kind).toBe("reply");
@@ -59,18 +59,25 @@ describe("B2.3 · política do FreeTextGuard (§6.1)", () => {
     expect(sent).not.toContain("4821");
     expect(sent).toContain(SECRET_MARKER);
   });
-  it("ambiguous ⇒ recusa da composição; o modelo não é chamado", async () => {
+  it("ambiguous ⇒ segue com o valor mascarado; o modelo é chamado e nunca vê o valor", async () => {
     const { r, h } = await run(v6(), { loadHistory: async () => history("ok", [{ content: "A senha do cofre é" }, { content: "7351" }]) });
-    refusedAt(r, "guard", "guard_ambiguous");
-    expect(h.calls.generate).toBe(0);
-    expect(JSON.stringify(r)).not.toContain("7351");
+    expect(r.kind).toBe("reply");
+    expect(h.calls.generate).toBeGreaterThan(0);
+    expect(JSON.stringify(h.calls.prompts)).not.toContain("7351");
   });
-  it("blocked ⇒ recusa da composição (sem tag de contenção no lugar)", async () => {
+  it("blocked ⇒ segue com o marcador de retenção no lugar daquele texto", async () => {
     const key = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAsynthetic\n-----END RSA PRIVATE KEY-----";
     expect(SECRET_SCRUBBER.scan(key).status).toBe("blocked");
     const { r, h } = await run(v6(), { loadHistory: async () => history("segue a chave", [{ content: key }]) });
-    refusedAt(r, "guard", "guard_blocked");
-    expect(h.calls.generate).toBe(0);
+    expect(r.kind).toBe("reply");
+    expect(JSON.stringify(h.calls.prompts)).not.toContain("MIIEowIBAAKCAQEAsynthetic");
+  });
+  it("caso Carolina: pergunta com número depois de 'Código da Reserva:' passa livre ao modelo", async () => {
+    const { r, h } = await run(v6(), {
+      loadHistory: async () => history("É 110w ou 220?", [{ content: "Olá! Seguem os dados. Código da Reserva:" }]),
+    });
+    expect(r.kind).toBe("reply");
+    expect(JSON.stringify(h.calls.prompts)).toContain("110w ou 220");
   });
   it.each<[string, FreeTextGuard | null, string]>([
     ["guard ausente", null, "guard_missing"],

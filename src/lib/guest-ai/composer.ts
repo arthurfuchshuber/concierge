@@ -19,7 +19,8 @@
  * por ele; o composer usa o texto devolvido e o RE-VERIFICA (uma segunda varredura precisa dar
  * `safe` sem alterar nada). Guard ausente, inválido, que lança, devolve resultado inválido ou não se
  * confirma ⇒ composição recusada. O conteúdo original nunca é usado como alternativa.
- * B2.3 (§6.1): `ambiguous` e `blocked` também RECUSAM a composição (`GUARD_POLICY`), sem exceção.
+ * Entrada nunca é censurada (titular, 02/12/2026, caso Carolina): `ambiguous` e `blocked` seguem com o texto
+ * MASCARADO (o trecho suspeito sai, a conversa fica) e o modelo é chamado. A D9 protege a SAÍDA.
  *
  * B2.2 — dossiês (`dossier/`): bloco `<dossies>` com o imóvel PRINCIPAL (o do turno) e, se houver,
  * CANDIDATOS alternativos do mesmo tenant, cada um identificado (ref `principal`, `alt1`…) e com ids
@@ -187,28 +188,25 @@ export function encodeDataBlock(value: unknown): string {
 }
 
 class GuardFailure extends Error {}
-/** B2.3: status `ambiguous`/`blocked` ⇒ recusa da composição (fail-closed, sem exceção). */
-class GuardRefusal extends Error {
-  constructor(readonly status: "ambiguous" | "blocked") {
-    super(status);
-  }
-}
 
 /**
  * POLÍTICA DEFINITIVA DO FREETEXTGUARD (diretriz B2.3 §6.1), aplicada a CADA texto livre:
  *  - safe       ⇒ segue (texto devolvido idêntico ao original);
  *  - sanitized  ⇒ segue SÓ com o texto saneado, que precisa ser diferente do original e passar na
  *                 re-varredura confirmatória (`safe`, sem alteração);
- *  - ambiguous  ⇒ composição recusada (`guard_ambiguous`);
- *  - blocked    ⇒ composição recusada (`guard_blocked`);
- *  - guard ausente, exceção, retorno inválido, canário ou re-varredura reprovados ⇒ recusa.
- * Nunca há tag de contenção no lugar da recusa, nem recuperação do texto original.
+ *  - ambiguous  ⇒ segue com o texto MASCARADO (trecho incerto removido), após a re-varredura;
+ *  - blocked    ⇒ segue com o marcador de retenção no lugar daquele texto, após a re-varredura;
+ *  - guard ausente, exceção, retorno inválido, canário ou re-varredura reprovados ⇒ recusa (defeito, não texto).
+ * DIRETIVA DO TITULAR (02/12/2026, caso Carolina: "É 110w ou 220?" abortou o turno e virou contingência): a
+ * ENTRADA nunca é censurada. Diálogo do hóspede, números, perguntas e medidas jamais abortam a chamada do modelo;
+ * o guard só tira do contexto o valor suspeito. A proteção D9 é da SAÍDA (credencial nunca vai ao modelo nem sai
+ * dele sem a política). Nunca há recuperação do texto original.
  */
 export const GUARD_POLICY = Object.freeze({
   safe: "proceed",
   sanitized: "proceed_with_sanitized_text_after_rescan",
-  ambiguous: "refuse",
-  blocked: "refuse",
+  ambiguous: "proceed_with_masked_text_after_rescan",
+  blocked: "proceed_with_block_marker_after_rescan",
   missing: "refuse",
   exception: "refuse",
   invalid_result: "refuse",
@@ -250,7 +248,9 @@ function makeGuarded(guard: FreeTextGuard, metrics: GuardMetrics): Guarded {
     src.examined += 1;
     if (first.status !== "safe") src.changed += 1;
     if (first.status === "blocked") src.blocked += 1;
-    if (first.status === "ambiguous" || first.status === "blocked") throw new GuardRefusal(first.status);
+    if (first.status === "safe" || first.status === "sanitized") return first.text;
+    // ambiguous/blocked: o texto já saiu mascarado e passou na re-varredura; a conversa segue (nunca aborta).
+    if (first.text === text) throw new GuardFailure();
     return first.text;
   };
 }
@@ -641,29 +641,15 @@ function dossierItem(d: PropertyDossier, ref: string, guarded: Guarded, ids: Set
  * recusando (é sinal de guard quebrado, não de conteúdo).
  */
 function optionalItems<T>(list: readonly T[], build: (x: T) => Record<string, unknown>): Record<string, unknown>[] {
-  const out: Record<string, unknown>[] = [];
-  for (const x of list) {
-    try {
-      out.push(build(x));
-    } catch (e) {
-      if (e instanceof GuardRefusal) continue;
-      throw e;
-    }
-  }
-  return out;
+  // desde 02/12/2026 o guard não recusa texto (só mascara); falha técnica do guard continua derrubando
+  return list.map(build);
 }
 
 
 /** Eventos da Home do guia ("O que rola na cidade"); indisponível é declarado, nunca omitido. */
 function eventsData(ev: CityEventsLoad, guarded: Guarded, ids: Set<string>): Record<string, unknown> {
   if (ev.status !== "available") return { status: "indisponivel", motivo: ev.reason };
-  let cidade: string;
-  try {
-    cidade = guarded(ev.city, "events.city");
-  } catch (e) {
-    if (e instanceof GuardRefusal) return { status: "indisponivel", motivo: "guard_refused" };
-    throw e;
-  }
+  const cidade = guarded(ev.city, "events.city");
   return {
     status: "disponivel",
     cidade,
@@ -765,8 +751,8 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
     for (let i = history.entries.length - 1; i >= 0 && history.entries[i]!.speaker === "guest"; i -= 1) trailing.unshift(history.entries[i]!.messageId);
     const batchIds = new Set(input.batch ? input.batch.messages.map((m) => m.id) : trailing.length > 1 ? trailing : []);
     const items = history.entries.map((e, i) => historyItem(e, guarded, i > 0 ? history.entries[i - 1]!.text : null, batchIds.has(e.messageId)));
-    // B2.5: o CONJUNTO do lote também passa pelo guard (segredo dividido entre mensagens). O texto
-    // saneado de cada mensagem, unido, precisa voltar `safe` — senão a composição é recusada.
+    // B2.5: o CONJUNTO do lote também passa pelo guard (segredo dividido entre mensagens). Só MEDE: desde
+    // 02/12/2026 (diretiva do titular) a entrada nunca aborta o turno; cada mensagem já entrou mascarada.
     if (batchIds.size > 1) {
       const parts = items.filter((it) => it["lote_atual"] === true).map((it) => String(it["texto"]));
       // Duas junções: por linha (fronteira preservada) e por espaço (um número partido entre
@@ -779,7 +765,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
           throw new GuardFailure();
         }
         if (!isGuardScan(agg)) throw new GuardFailure();
-        if (agg.status !== "safe" || agg.text !== joined) throw new GuardRefusal(agg.status === "blocked" ? "blocked" : "ambiguous");
+        if (agg.status !== "safe" || agg.text !== joined) guardMetrics.byCategory["batch_split"] = (guardMetrics.byCategory["batch_split"] ?? 0) + 1;
       }
     }
     historyJson = encodeDataBlock(items);
@@ -827,7 +813,6 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
       if (items.length > 0) livingJson = encodeDataBlock(items);
     }
   } catch (e) {
-    if (e instanceof GuardRefusal) return { kind: "unavailable", reason: e.status === "ambiguous" ? "guard_ambiguous" : "guard_blocked" };
     return { kind: "unavailable", reason: e instanceof GuardFailure ? "guard_failed" : "compose_failed" };
   }
 

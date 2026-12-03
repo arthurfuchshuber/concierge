@@ -41,7 +41,7 @@
  */
 
 export const SECRET_SCRUB_ID = "secret-scrub";
-export const SECRET_SCRUB_VERSION = "2026-11-07.1";
+export const SECRET_SCRUB_VERSION = "2026-12-02.1";
 export const SECRET_MARKER = "[segredo removido]";
 export const BLOCK_MARKER = "[conteúdo retido por segurança]";
 
@@ -156,6 +156,8 @@ const TIME = /^\d{1,2}(?:[:h]\d{2})?h?(?:min)?$/i;
 const DATE = /^(?:0?[1-9]|[12]\d|3[01])[/.-](?:0?[1-9]|1[0-2])(?:[/.-](?:\d{2}|\d{4}))?$/;
 const MONEY_OR_PCT = /^(?:R?\$|€|US\$)?\d+(?:[.,]\d+)*(?:%|,\d{2})?$/;
 const ORDINAL = /^\d+(?:º|ª|°|o|a|st|nd|rd|th)$/i;
+/** Número com unidade de medida (voltagem, potência, distância, temperatura…): nunca código. */
+const MEASURE = /^\d+(?:[.,]\d+)?(?:v|w|kw|kwh|a|hz|m|km|cm|mm|kg|g|l|ml|°c|ºc|°|btu|btus|mb|gb|mbps)$/i;
 
 /** Valor com "cara" de código/segredo (não horário, data, dinheiro, percentual nem ordinal). */
 function codeLike(c: string, minLen = 3): boolean {
@@ -475,12 +477,18 @@ export class SecretScrubber {
     if (!prev) return;
     const words = t.trim().split(/\s+/).filter(Boolean);
     if (words.length === 0 || words.length > 4) return;
-    const dangling = new RegExp(`(?:${PASSWORD_LABELS}|${CODE_LABELS}|${DEVICE_LABELS})[^\\n.!?]{0,40}?(?:[:=]|é|eh|is|será)?\\s*[*\`"'“”]*\\s*$`, "iu").test(prev.trimEnd());
+    // Caso Carolina (02/12/2026): pergunta do hóspede ("É 110w ou 220?") nunca é valor dividido — quem pergunta não
+    // está entregando um código. E rótulo NÃO secreto no fim da anterior ("Código da Reserva:") não abre nada.
+    if (/\?/.test(t)) return;
+    const prevEnd = prev.trimEnd();
+    const dangling = new RegExp(`(?:${PASSWORD_LABELS}|${CODE_LABELS}|${DEVICE_LABELS})([^\\n.!?]{0,40}?)(?:[:=]|é|eh|is|será)?\\s*[*\`"'“”]*\\s*$`, "iu").exec(prevEnd);
+    if (dangling && NON_SECRET_QUALIFIER.test(dangling[1] ?? "")) return;
     const accessy = ACCESS_WORDS.test(prev);
     if (!dangling && !accessy) return;
     for (const tok of tokens(t, 0, t.length)) {
       const c = core(tok.raw);
       if (!c.text) continue;
+      if (MEASURE.test(c.text)) continue; // 110w, 220v, 2kw, 5m: grandeza, nunca código
       const digits = c.text.match(/\d/g)?.length ?? 0;
       if (codeLike(c.text, dangling ? 3 : 4) && (dangling || digits >= 4 || /[#*]/.test(c.text))) {
         add({ start: tok.start + c.offset, end: tok.start + c.offset + c.text.length, category: "access_code", detector: "split_message", certainty: "uncertain" });
