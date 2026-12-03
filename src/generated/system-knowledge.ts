@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T23:03:35.749Z";
+export const GENERATED_AT = "2026-12-03T23:12:33.782Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2281,6 +2281,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/certificate.ts",
     "audience": [],
     "content_hash": "21c73be43d9412a4f1e5117be05655a2"
+  },
+  {
+    "doc_key": "rule:EXPLICIT_ENTRY",
+    "kind": "rule",
+    "title": "Regra — EXPLICIT_ENTRY",
+    "content": "ENTRADA EXPLÍCITA (\"já entrei\", \"entramos\", \"estou instalado\"): o próprio trecho já diz que a pessoa está\ndentro do imóvel, então não precisa provar suporte de acesso anterior. Caso de 19/11/2026: \"Deu certo, já entrei\naqui\" foi recusado (`access_context_missing`) só porque \"deu certo\" pedia a prova do suporte.",
+    "source_path": "src/lib/guest-ai/ops/lexical.ts",
+    "audience": [],
+    "content_hash": "2d9bac4c3302c995b37ed31b8c7925b9"
   },
   {
     "doc_key": "rule:explicitHostConfirmation",

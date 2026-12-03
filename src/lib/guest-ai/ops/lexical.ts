@@ -249,6 +249,22 @@ export function accessResolvedMarker(sentence: string): boolean {
   return ACCESS_RESOLVED.test(normalizeText(sentence));
 }
 
+/**
+ * ENTRADA EXPLÍCITA ("já entrei", "entramos", "estou instalado"): o próprio trecho já diz que a pessoa está
+ * dentro do imóvel, então não precisa provar suporte de acesso anterior. Caso de 19/11/2026: "Deu certo, já entrei
+ * aqui" foi recusado (`access_context_missing`) só porque "deu certo" pedia a prova do suporte.
+ */
+const EXPLICIT_ENTRY = W([
+  "(?:ja )?entrei",
+  "(?:ja )?entramos",
+  "(?:ja )?(?:estou|to|estamos) (?:aqui )?dentro",
+  "(?:ja )?(?:estou|to|estamos) instalad[oa]s?",
+  "(?:ja )?(?:estou|to|estamos) acomodad[oa]s?",
+]);
+export function explicitEntryMarker(sentence: string): boolean {
+  return EXPLICIT_ENTRY.test(normalizeText(sentence));
+}
+
 /** Assuntos de acesso (senha, cadeado, cofre, chave, porta…): base do "suporte de acesso" anterior. */
 const ACCESS_TOPIC = W([
   "senha",
