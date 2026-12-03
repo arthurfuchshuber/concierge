@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T00:40:08.928Z";
+export const GENERATED_AT = "2026-12-03T00:44:36.706Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7611,7 +7611,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4569",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4597",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
@@ -7620,7 +7620,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d31154ffdd07ffee1a60241e4e096038"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.ts:14922",
+    "doc_key": "rule:src/lib/guest-ai-decision.ts:18040",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.ts",
     "content": "Chegada DEPOIS do limite de check-in do imóvel (caso Ary, 11/11/2026: \"iremos chegar após as 23\"). Nunca é\nentrada antecipada; vira concessão operacional (recepção tardia) para a equipe decidir.",
@@ -8385,7 +8385,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:13491",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:13682",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -8538,7 +8538,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:19697",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:19837",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",

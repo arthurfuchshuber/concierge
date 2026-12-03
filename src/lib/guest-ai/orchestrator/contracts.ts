@@ -206,7 +206,19 @@ export type IntentCategory = (typeof INTENT_CATEGORIES)[number];
  */
 export const SILENCE_COMPATIBLE_INTENTS: readonly IntentCategory[] = ["acknowledgment", "arrival_confirmation", "departure_confirmation", "other"];
 
-export const FORMAL_CHANGE_KINDS = ["dates", "guest_count", "price", "cancellation", "early_checkin", "late_checkout", "other_conditions"] as const;
+export const FORMAL_CHANGE_KINDS = [
+  "dates",
+  "guest_count",
+  "price",
+  "cancellation",
+  "early_checkin",
+  "late_checkout",
+  "other_conditions",
+  // exceção real que só o anfitrião decide (02/12/2026): abre decisão de 1 toque do mesmo tipo
+  "guest_substitution",
+  "cancellation_exception",
+  "commercial_exception",
+] as const;
 export type FormalChangeKind = (typeof FORMAL_CHANGE_KINDS)[number];
 
 export const HOSPITALITY_MILESTONES = ["checkin_confirmed", "checkout_confirmed"] as const;

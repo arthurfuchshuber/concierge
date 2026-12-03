@@ -17,6 +17,7 @@ import {
   buildDecisionQuestion,
   decisionHandoffReason,
   decisionKindFromRequests,
+  EXCEPTION_DECISION_KINDS,
   extractRequestedTime,
   parseBurstRequests,
   DECISION_COLUMNS,
@@ -219,8 +220,12 @@ export async function openHumanDecision(
     }
     // o modelo diz que HÁ exceção; a rajada diz QUAL (e corrige rótulo trocado). Os dois tipos juntos ⇒ um cartão só.
     let kind: DecisionKind = modelKind;
-    const both = !!(burst.late && burst.early);
-    if (both) kind = "operational_concession";
+    // exceção real (troca de hóspede, cancelamento, comercial, 02/12/2026): o tipo é o do modelo; horário na rajada
+    // não o transforma em saída tardia/entrada antecipada
+    const exception = (EXCEPTION_DECISION_KINDS as readonly string[]).includes(modelKind);
+    const both = !exception && !!(burst.late && burst.early);
+    if (exception) kind = modelKind;
+    else if (both) kind = "operational_concession";
     // chegada tardia (depois do limite de check-in): recepção fora do horário é concessão, nunca "entrada antecipada"
     else if (burst.lateArrival && !burst.early && !burst.late) kind = "operational_concession";
     else if (modelKind !== "operational_concession" || burst.late || burst.early) {
@@ -502,6 +507,7 @@ export async function decideHumanDecision(
       triggerMessageId: d.trigger_message_id ?? null,
       kind: d.kind,
       intent: option.ai_intent,
+      optionId: option.id,
       time: option.time ?? null,
       officialCheckout: prop?.checkout_time ?? null,
       officialCheckin: prop?.checkin_time ?? null,

@@ -91,6 +91,9 @@ const FORMAL_CHANGE_LABEL: Record<string, string> = {
   early_checkin: "entrada antecipada",
   late_checkout: "late check-out",
   other_conditions: "condições da reserva",
+  guest_substitution: "troca de hóspede",
+  cancellation_exception: "exceção de cancelamento",
+  commercial_exception: "exceção comercial",
 };
 /** Motivo do chamado para pedidos de alteração formal ("Pedido de alteração formal: cancelamento"). */
 export function formalChangeReason(kinds: readonly string[]): string {
