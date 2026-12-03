@@ -13,6 +13,7 @@ import { useImpersonation } from "@/hooks/useImpersonation";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
 import { AirbnbAccountFlow, type AirbnbFlowRequest } from "./AirbnbAccountFlow";
 import { useRestorableState } from "@/lib/window-restore";
+import { WindowTabs } from "@/components/ds/WindowTabs";
 
 /** Botão "Conectar Anúncios" na barra de busca de Proprietários/Imóveis → janela com Contas e Anúncios. */
 export function ConnectedAccountsBar() {
@@ -49,15 +50,10 @@ export function ConnectedAccountsBar() {
   const accounts = (accountsQ.data ?? []).filter((a) => a.status !== "disconnected");
   const titleOf = (id: string) => accounts.find((a) => a.channelId === id)?.title ?? "";
 
-  const tabBtn = (v: "accounts" | "listings", label: string) => (
-    <button
-      type="button"
-      onClick={() => setTab(v)}
-      className={`h-8 shrink-0 rounded-full px-3.5 text-[12px] font-bold transition-colors ${tab === v ? "bg-foreground/[0.08] text-foreground" : "text-muted-foreground hover:text-foreground"}`}
-    >
-      {label}
-    </button>
-  );
+  const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  /** Botão de linha (Importar) no relevo dos cards, como no mockup "Contas Conectadas" (01/12/2026). */
+  const ROW_BTN =
+    "ds-3d inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-card px-3 text-[13px] font-semibold transition-colors hover:bg-foreground/[0.03]";
 
   return (
     <>
@@ -87,10 +83,16 @@ export function ConnectedAccountsBar() {
             <DialogDescription className="sr-only">Contas do Airbnb</DialogDescription>
           </DialogHeader>
           <div className="flex min-w-0 flex-col gap-3">
-          <div className="ds-scroll-x flex gap-1">
-            {tabBtn("accounts", "Contas Conectadas")}
-            {tabBtn("listings", "Anúncios Conectados")}
-          </div>
+          {/* Abas de janela no modelo pílula em largura total (regra de 02/12/2026). */}
+          <WindowTabs
+            ariaLabel="Contas e anúncios"
+            value={tab}
+            onChange={(v) => setTab(v as "accounts" | "listings")}
+            items={[
+              { value: "accounts", label: "Contas Conectadas" },
+              { value: "listings", label: "Anúncios Conectados" },
+            ]}
+          />
 
           {tab === "accounts" ? (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
@@ -106,7 +108,7 @@ export function ConnectedAccountsBar() {
                       <b className="break-words text-[13px] font-bold">{a.title}</b>
                       <span className="text-[11.5px] text-muted-foreground">
                         {a.status === "active"
-                          ? `${a.listings ?? 0} anúncios · ${a.imported} importados`
+                          ? `${plural(a.listings ?? 0, "anúncio", "anúncios")} · ${plural(a.imported, "importado", "importados")}`
                           : "Precisa autorizar de novo"}
                       </span>
                     </span>
@@ -117,9 +119,9 @@ export function ConnectedAccountsBar() {
                           setOpen(false);
                           setFlow({ type: "resync" });
                         }}
-                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-bold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_14%,transparent)] hover:bg-foreground/[0.05]"
+                        className={ROW_BTN}
                       >
-                        <Download className="size-3" /> Importar
+                        <Download className="size-3.5" /> Importar
                       </button>
                     ) : (
                       <button
@@ -128,7 +130,7 @@ export function ConnectedAccountsBar() {
                           setOpen(false);
                           setFlow({ type: "reconnect", channelId: a.channelId } as AirbnbFlowRequest);
                         }}
-                        className="inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[11.5px] font-bold ds-atencao shadow-[inset_0_0_0_1px_currentColor]"
+                        className={`${ROW_BTN} ds-atencao`}
                       >
                         Reconectar
                       </button>
@@ -142,9 +144,9 @@ export function ConnectedAccountsBar() {
                   setOpen(false);
                   setFlow({ type: "connect" });
                 }}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] bg-foreground/[0.05] text-[12.5px] font-bold"
+                className={`${PANEL_SHELL} inline-flex h-[42px] items-center justify-center gap-2 text-[14px] font-semibold transition-colors hover:bg-foreground/[0.02]`}
               >
-                <Plus className="size-3.5" /> Conectar nova conta
+                <Plus className="size-4" /> Conectar Nova Conta
               </button>
             </div>
           ) : (
@@ -158,10 +160,13 @@ export function ConnectedAccountsBar() {
                   <div key={l.listingId} className={`${PANEL_SHELL} flex min-w-0 items-center gap-2.5 px-3 py-2.5`}>
                     <span aria-hidden className={`size-1.5 shrink-0 rounded-full bg-current ${l.imported ? "ds-ok" : "ds-atencao"}`} />
                     <span className="grid min-w-0 flex-1 gap-0.5">
-                      <b className="break-words text-[12.5px] font-bold">{l.title}</b>
-                      <span className="text-[11px] text-muted-foreground">
-                        {titleOf(l.channelId)} · {l.imported ? (l.ownerName ? `Importado · ${l.ownerName}` : "Importado") : "Não importado"}
+                      <b className="break-words text-[13px] font-bold leading-[19px]">{l.title}</b>
+                      <span className="text-[11.5px] text-muted-foreground">
+                        {titleOf(l.channelId)} · {l.imported ? "Importado" : "Não importado"}
                       </span>
+                      {l.imported && l.ownerName ? (
+                        <span className="mt-0.5 truncate text-[12.5px] text-foreground">{l.ownerName}</span>
+                      ) : null}
                     </span>
                   </div>
                 ))
@@ -172,9 +177,9 @@ export function ConnectedAccountsBar() {
                   setOpen(false);
                   setFlow({ type: "resync" });
                 }}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] bg-foreground/[0.05] text-[12.5px] font-bold"
+                className={`${PANEL_SHELL} inline-flex h-[42px] items-center justify-center gap-2 text-[14px] font-semibold transition-colors hover:bg-foreground/[0.02]`}
               >
-                <Download className="size-3.5" /> Importar anúncios
+                <Download className="size-4" /> Importar Anúncios
               </button>
             </div>
           )}

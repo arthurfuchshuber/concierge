@@ -123,17 +123,39 @@ export const listOwnerGuestForms = createServerFn({ method: "GET" })
     );
     const { data: props, error: propErr } = await context.supabase
       .from("properties")
-      .select("id, name, portaria_email")
+      .select("id, name, portaria_email, owner_contact_id")
       .eq("owner_id", accountId);
     if (propErr) throw propErr;
     const propList = props ?? [];
     if (propList.length === 0) return { logs: [], properties: [] };
 
-    const propMap = new Map<string, { name: string | null; portaria_email: string | null }>();
+    // Nome do proprietário de cada imóvel (card do Cadastro de Hóspedes, mockup 01/12/2026).
+    const ownerIds = [
+      ...new Set(
+        propList
+          .map((p) => (p as { owner_contact_id: string | null }).owner_contact_id)
+          .filter((x): x is string => !!x),
+      ),
+    ];
+    const ownerName = new Map<string, string>();
+    if (ownerIds.length) {
+      const { data: owners } = await context.supabase
+        .from("property_owners")
+        .select("id, name, trade_name")
+        .in("id", ownerIds);
+      for (const o of (owners ?? []) as Array<{ id: string; name: string | null; trade_name: string | null }>) {
+        const n = (o.trade_name || o.name || "").trim();
+        if (n) ownerName.set(o.id, n);
+      }
+    }
+
+    const propMap = new Map<string, { name: string | null; portaria_email: string | null; owner_name: string | null }>();
     for (const p of propList) {
+      const oid = (p as { owner_contact_id: string | null }).owner_contact_id;
       propMap.set(p.id, {
         name: (p as { name: string | null }).name ?? null,
         portaria_email: (p as { portaria_email: string | null }).portaria_email ?? null,
+        owner_name: oid ? (ownerName.get(oid) ?? null) : null,
       });
     }
 
@@ -161,6 +183,7 @@ export const listOwnerGuestForms = createServerFn({ method: "GET" })
       property_id: string;
       property_name: string | null;
       portaria_email: string | null;
+      owner_name: string | null;
     };
     const enriched: EnrichedLog[] = (logs ?? []).map((l) => {
       const p = propMap.get((l as { property_id: string }).property_id);
@@ -168,6 +191,7 @@ export const listOwnerGuestForms = createServerFn({ method: "GET" })
         ...(l as unknown as EnrichedLog),
         property_name: p?.name ?? null,
         portaria_email: p?.portaria_email ?? null,
+        owner_name: p?.owner_name ?? null,
       };
     });
     const signed = (await signGuestDocs(enriched as unknown as { guest_documents: unknown }[])) as unknown as EnrichedLog[];

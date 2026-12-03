@@ -3,7 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { periodColorClass } from "@/components/dashboard/card-colors";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Download, Loader2, Mail, MessageCircle, Users, FileText, Car, Clock, Phone } from "lucide-react";
+import { Download, Mail, MessageCircle, Users, FileText, Car, Clock, Phone } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { listOwnerGuestForms, savePortariaEmail } from "@/lib/guide-access-admin.functions";
 import { toast } from "sonner";
 import { CopyButton } from "@/components/CopyButton";
@@ -41,6 +51,7 @@ type Row = {
   property_id: string;
   property_name: string | null;
   portaria_email: string | null;
+  owner_name: string | null;
 };
 
 function buildEmailBody(r: Row) {
@@ -165,75 +176,72 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
           }
         />
       ) : (
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-[7px]">
           <p className="ds-meta px-1">{filtered.length} {filtered.length === 1 ? "registro" : "registros"}</p>
           {filtered.map((r) => {
               const isOpen = expanded === r.id;
               const hasExtras = (r.guest_vehicles && r.guest_vehicles.length > 0) || (r.guest_documents && r.guest_documents.length > 0) || r.guest_arrival_time;
               return (
-                <div key={r.id} className="ds-surface border border-border bg-card overflow-hidden">
-                  <button
-                    type="button"
+                /* Card do mockup "Cadastro de Hóspedes" (01/12/2026): profundidade sem borda, sem seta (regra de
+                   09/11/2026); tocar no card abre/fecha os detalhes. */
+                <div key={r.id} className="ds-3d overflow-hidden rounded-[14px] bg-card">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isOpen}
                     onClick={() => setExpanded(isOpen ? null : r.id)}
-                    className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-muted/30 transition-colors"
+                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setExpanded(isOpen ? null : r.id)}
+                    className="grid w-full cursor-pointer items-center gap-3 px-3.5 pb-3.5 pt-3 text-left sm:grid-cols-[1.2fr_1fr_.8fr_.6fr]"
                   >
-                    <div className="min-w-0 flex-1 grid sm:grid-cols-[1.2fr_1fr_.8fr_.6fr] gap-3 items-center">
-                      {/* ds-card-lines: espaçamento padrão entre linhas de
-                          card (styles.css) — pedido explícito, vale para
-                          TODOS os cards do sistema. */}
-                      <div className="min-w-0 ds-card-lines">
-                        <div className="ds-card-title truncate">{r.guest_name}</div>
-                        <div className="ds-meta truncate flex items-center gap-1.5">
-                          <span className="truncate">{r.property_name ?? "—"}</span>
-                          {r.reservation_code && (
-                            <span className="inline-flex items-center gap-0.5 shrink-0">
-                              <span className="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-muted/60 border border-border/60">
-                                {r.reservation_code}
-                              </span>
-                              <CopyButton value={r.reservation_code} size={11} />
+                    <div className="min-w-0 ds-card-lines">
+                      <div className="ds-card-title truncate">{r.guest_name}</div>
+                      <div className="ds-meta flex min-w-0 items-center gap-1.5">
+                        <span className="min-w-0 truncate">{r.property_name ?? "—"}</span>
+                        {r.reservation_code && (
+                          <span className="inline-flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <span className="rounded-[5px] bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[10.5px] text-foreground/70">
+                              {r.reservation_code}
                             </span>
-                          )}
-                        </div>
+                            <CopyButton value={r.reservation_code} size={11} />
+                          </span>
+                        )}
                       </div>
-                      <div className="ds-meta truncate hidden sm:block">
-                        {r.guest_phone ? `${r.guest_phone_country ?? ""} ${r.guest_phone}` : "—"}
-                      </div>
-                      {/* Data na cor de ESTADO, como em todo card do sistema
-                          (card-colors.ts): azul enquanto a chegada não
-                          aconteceu, cinza quando já é histórico. */}
-                      <div className={`ds-meta hidden sm:block ${r.checkin_date >= todayISO ? periodColorClass({ kind: "checkin" }) : ""}`}>
-                        Check-in {fmtDate(r.checkin_date)}
-                      </div>
-                      <div className="ds-meta text-right whitespace-nowrap">{fmt(r.created_at)}</div>
+                      {r.owner_name ? <div className="truncate text-[13px] text-foreground">{r.owner_name}</div> : null}
                     </div>
-                    <span className="text-muted-foreground shrink-0">
-                      {isOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-                    </span>
-                  </button>
+                    <div className="ds-meta hidden truncate sm:block">
+                      {r.guest_phone ? `${r.guest_phone_country ?? ""} ${r.guest_phone}` : "—"}
+                    </div>
+                    {/* Data na cor de ESTADO, como em todo card do sistema (card-colors.ts). */}
+                    <div className={`ds-meta hidden sm:block ${r.checkin_date >= todayISO ? periodColorClass({ kind: "checkin" }) : ""}`}>
+                      Check-in {fmtDate(r.checkin_date)}
+                    </div>
+                    <div className="ds-meta whitespace-nowrap pr-2.5 text-right">{fmt(r.created_at)}</div>
+                  </div>
                   {isOpen && (
-                    <div className="px-4 pb-4 pt-3 border-t border-border/60 space-y-3">
+                    <div className="mx-3.5 space-y-3 border-t border-foreground/[0.08] pb-4 pt-3.5">
                       {r.guest_arrival_time && (
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Clock className="size-3.5" /> Chegada prevista: <span className="text-foreground font-medium">{r.guest_arrival_time}</span>
+                        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                          <Clock className="size-4" /> Chegada prevista: <span className="font-medium text-foreground">{r.guest_arrival_time}</span>
                         </div>
                       )}
                       {r.guest_phone && (
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Phone className="size-3.5" /> Telefone: <span className="text-foreground font-medium">{r.guest_phone_country ?? ""} {r.guest_phone}</span>
+                        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                          <Phone className="size-4" /> Telefone: <span className="font-medium text-foreground">{r.guest_phone_country ?? ""} {r.guest_phone}</span>
                         </div>
                       )}
                       {r.reservation_code && (
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          Reserva: <span className="text-foreground font-medium">{r.reservation_code}</span><CopyButton value={r.reservation_code} size={11} />
+                        <div className="flex items-center gap-1 text-[13px] text-muted-foreground">
+                          Reserva: <span className="font-medium text-foreground">{r.reservation_code}</span>
+                          <CopyButton value={r.reservation_code} size={11} />
                         </div>
                       )}
 
                       {r.guest_vehicles && r.guest_vehicles.length > 0 && (
                         <div className="flex items-start gap-2">
-                          <Car className="size-4 shrink-0 text-muted-foreground mt-1.5" />
+                          <Car className="mt-1.5 size-4 shrink-0 text-muted-foreground" />
                           <div className="min-w-0 flex-1 space-y-1.5">
                             {r.guest_vehicles.map((v, i) => (
-                              <div key={i} className="ds-surface bg-secondary/50 border border-border/50 px-3 py-2 text-xs text-foreground">
+                              <div key={i} className="rounded-[10px] bg-foreground/[0.04] px-3 py-2 text-xs text-foreground">
                                 {[v.plate, v.model, v.color].filter(Boolean).join(" · ") || "(sem detalhes)"}
                               </div>
                             ))}
@@ -243,16 +251,16 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
 
                       {r.guest_documents && r.guest_documents.length > 0 && (
                         <div className="flex items-start gap-2">
-                          <FileText className="size-4 shrink-0 text-muted-foreground mt-1.5" />
+                          <FileText className="mt-1.5 size-4 shrink-0 text-muted-foreground" />
                           <div className="min-w-0 flex-1 space-y-1.5">
                             {r.guest_documents.map((d, i) => (
-                              <div key={i} className="ds-surface bg-secondary/50 border border-border/50 px-3 py-2 text-xs text-foreground flex items-center gap-2 flex-wrap">
+                              <div key={i} className="flex flex-wrap items-center gap-2 rounded-[10px] bg-foreground/[0.04] px-3 py-2 text-xs text-foreground">
                                 <span>{d.guest_name ?? r.guest_name}</span>
                                 {d.doc_type && <span className="text-muted-foreground">· {d.doc_type}</span>}
                                 {d.doc_number && <span className="text-muted-foreground">· {d.doc_number}</span>}
                                 {d.file_url && (
-                                  <a href={d.file_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline ml-1">
-                                    <Download className="size-3.5" /> baixar
+                                  <a href={d.file_url} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-1 text-accent hover:underline">
+                                    <Download className="size-3.5" /> Baixar
                                   </a>
                                 )}
                               </div>
@@ -262,29 +270,33 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
                       )}
 
                       {!hasExtras && (
-                        <div className="text-xs text-muted-foreground italic">Nenhum dado opcional coletado.</div>
+                        <div className="text-[12.5px] italic text-muted-foreground">Nenhum dado opcional coletado.</div>
                       )}
 
-                      <div className="pt-2 ds-scroll-x gap-2">
+                      {/* Ações numa barra única de duas metades (mockup "Registro aberto", 01/12/2026). */}
+                      <div className="ds-3d flex h-11 overflow-hidden rounded-[12px] bg-card">
                         <button
                           type="button"
-                          onClick={() => openHandoffDock({
-                            propertyId: r.property_id,
-                            phone: r.guest_phone,
-                            reservationCode: r.reservation_code,
-                            guestName: r.guest_name,
-                          })}
-                          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-none bg-emerald-600 text-white text-xs font-medium leading-none hover:bg-emerald-700 transition-colors"
+                          onClick={() =>
+                            openHandoffDock({
+                              propertyId: r.property_id,
+                              phone: r.guest_phone,
+                              reservationCode: r.reservation_code,
+                              guestName: r.guest_name,
+                            })
+                          }
+                          className="inline-flex min-w-0 flex-1 basis-0 items-center justify-center gap-2 text-[14px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.03]"
                           title="Abrir chat (WhatsApp integrado, quando configurado)"
                         >
-                          <MessageCircle className="size-3.5" /> <span>Falar com hóspede</span>
+                          <MessageCircle className="size-4 shrink-0" /> <span className="truncate">Falar com Hóspede</span>
                         </button>
+                        <span aria-hidden className="w-px bg-foreground/[0.1]" />
                         <button
                           type="button"
                           onClick={() => openSend(r)}
-                          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-none bg-secondary/50 text-foreground/80 text-xs font-medium leading-none hover:bg-secondary transition-colors"
+                          className="inline-flex min-w-0 flex-1 basis-0 items-center justify-center gap-2 text-[14px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.03]"
                         >
-                          <Mail className="size-3.5" /> Enviar para portaria
+                          <Mail className="size-4 shrink-0" /> <span className="truncate">Enviar para Portaria</span>
                         </button>
                       </div>
                     </div>
@@ -295,43 +307,50 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
         </div>
       )}
 
-      {sendOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm grid place-items-center p-4" onClick={() => setSendOpen(null)}>
-          <div className="w-full max-w-md ds-surface bg-card border border-border p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display text-lg mb-1">Enviar para portaria</h3>
-            <p className="text-xs text-muted-foreground mb-4">
-              Hóspede <span className="text-foreground font-medium">{sendOpen.guest_name}</span> · Check-in {fmtDate(sendOpen.checkin_date)}
-            </p>
-            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Destinatário</label>
-            <input
-              type="email"
-              value={emailField}
-              onChange={(e) => setEmailField(e.target.value)}
-              placeholder="portaria@edificio.com"
-              className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
-            />
-            <label className="mt-3 flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-              <input type="checkbox" checked={saveDefault} onChange={(e) => setSaveDefault(e.target.checked)} />
-              Salvar como email padrão da portaria deste imóvel
-            </label>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setSendOpen(null)}
-                className="h-9 px-3.5 rounded-none text-xs text-muted-foreground hover:text-foreground"
-              >Cancelar</button>
-              <button
-                type="button"
-                onClick={confirmSend}
-                className="h-9 px-4 rounded-none bg-primary text-primary-foreground text-xs font-medium hover:opacity-90 inline-flex items-center gap-1.5"
-              ><Mail className="size-3.5" /> Abrir email</button>
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-3">
-              Abriremos seu programa de email com todos os dados já preenchidos. Anexe os documentos baixados, se necessário, antes de enviar.
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Janela do mockup "Enviar para Portaria" (01/12/2026), no padrão das janelas do sistema. */}
+      <Dialog open={!!sendOpen} onOpenChange={(o) => !o && setSendOpen(null)}>
+        <DialogContent className="w-[min(380px,calc(100vw-2rem))] gap-0 p-0">
+          {sendOpen ? (
+            <>
+              <DialogHeader className="border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-4 pb-3 pt-3.5 pr-12">
+                <DialogTitle className="truncate">Enviar para Portaria</DialogTitle>
+                <DialogDescription className="truncate">
+                  Hóspede {sendOpen.guest_name} · Check-in {fmtDate(sendOpen.checkin_date)}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="px-4 pb-4 pt-3.5">
+                <label htmlFor="portaria-email" className="text-[13px] font-semibold text-muted-foreground">
+                  Destinatário
+                </label>
+                <input
+                  id="portaria-email"
+                  type="email"
+                  value={emailField}
+                  onChange={(e) => setEmailField(e.target.value)}
+                  placeholder="portaria@edificio.com"
+                  className="mt-1.5 h-10 w-full border-0 border-b border-foreground/[0.14] bg-transparent px-0 text-[15px] focus:border-accent focus:outline-none"
+                />
+                <label className="mt-3.5 flex cursor-pointer items-center gap-2.5 text-[13px] text-foreground/80">
+                  <Checkbox checked={saveDefault} onCheckedChange={(v) => setSaveDefault(v === true)} />
+                  Salvar como email padrão da portaria deste imóvel
+                </label>
+                <p className="mt-3.5 text-[11.5px] leading-[17px] text-muted-foreground">
+                  Abriremos seu programa de email com todos os dados já preenchidos. Anexe os documentos baixados, se
+                  necessário, antes de enviar.
+                </p>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setSendOpen(null)}>
+                  Cancelar
+                </Button>
+                <Button onClick={confirmSend}>
+                  <Mail /> Abrir Email
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
