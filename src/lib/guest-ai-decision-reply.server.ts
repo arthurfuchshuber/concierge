@@ -20,6 +20,8 @@ export interface DecisionReplyInput {
   triggerMessageId: string | null;
   kind: DecisionKind;
   intent: Exclude<DecisionIntent, "assume">;
+  /** Botão clicado (`guide` = orientar no app da plataforma, sem conceder nem recusar). */
+  optionId?: string | null;
   /** Horário concedido (HH:MM), quando houver. */
   time: string | null;
   officialCheckout: string | null;
@@ -58,6 +60,26 @@ export function decidedFact(i: DecisionReplyInput): string {
       return `Entrada antecipada é POSSÍVEL mediante taxa de meia diária; pergunte se o hóspede deseja seguir (sem informar valor).`;
     return `Entrada antecipada NÃO é possível desta vez; a entrada segue a partir das ${off}.`;
   }
+  // EXCEÇÕES REAIS (02/12/2026): troca de hóspede, cancelamento fora da regra, exceção comercial
+  if (i.optionId === "guide") {
+    if (i.kind === "guest_substitution")
+      return "A troca de hóspede é feita pelo próprio titular no aplicativo da plataforma (alteração da reserva / convidados); oriente com calma o caminho, sem conceder nem recusar nada além disso.";
+    if (i.kind === "cancellation_exception")
+      return "O pedido de cancelamento segue pelo aplicativo da plataforma (Viagens > a reserva > Alterar ou cancelar), conforme a política da reserva; oriente o caminho, sem prometer reembolso nem exceção.";
+    return "O pedido segue pelo aplicativo da plataforma; oriente o caminho oficial, sem prometer nada além disso.";
+  }
+  if (i.kind === "guest_substitution")
+    return i.intent === "approve"
+      ? "A troca de hóspede foi ACEITA pela equipe; peça que o titular atualize o nome do hóspede na reserva pelo aplicativo da plataforma."
+      : "A troca de hóspede NÃO pode ser aceita desta vez; a reserva segue com o hóspede original.";
+  if (i.kind === "cancellation_exception")
+    return i.intent === "approve"
+      ? "A equipe AUTORIZOU uma exceção ao cancelamento; diga que a equipe vai tratar o pedido pela plataforma, sem citar valor nem prazo."
+      : "O cancelamento segue a política da reserva na plataforma; não há exceção desta vez. Seja gentil, sem estimular o cancelamento.";
+  if (i.kind === "commercial_exception")
+    return i.intent === "approve"
+      ? "A equipe CONCEDEU a exceção comercial pedida; confirme com cordialidade, sem citar valor que não esteja no pedido."
+      : "As condições seguem as do anúncio; não há exceção comercial desta vez. Responda com cordialidade, sem argumentar preço.";
   if (i.intent === "approve") return `O pedido do hóspede foi APROVADO.`;
   if (i.intent === "charge") return `O pedido é possível mediante cobrança; pergunte se o hóspede deseja seguir (sem informar valor).`;
   return `O pedido do hóspede NÃO pode ser atendido desta vez.`;
@@ -108,6 +130,15 @@ export function fallbackDecisionReply(i: DecisionReplyInput): string {
       return `${hi}Conseguimos antecipar sua entrada mediante a taxa de meia diária. Quer seguir com essa opção?`;
     return `${hi}Infelizmente não conseguimos antecipar a entrada desta vez; ela segue a partir das ${off}. Qualquer coisa, estou por aqui!`;
   }
+  if (i.optionId === "guide") return `${hi}Esse pedido é feito pelo aplicativo da plataforma, direto na sua reserva. Se precisar, te ajudo com o caminho por aqui.`;
+  if (i.kind === "guest_substitution")
+    return i.intent === "approve"
+      ? `${hi}Tudo certo com a troca! Peço só que atualize o nome do hóspede na reserva pelo aplicativo da plataforma.`
+      : `${hi}Infelizmente não conseguimos aceitar a troca de hóspede desta vez; a reserva segue com o titular original.`;
+  if (i.kind === "cancellation_exception" && i.intent !== "approve")
+    return `${hi}O cancelamento segue a política da sua reserva na plataforma, e desta vez não temos como abrir exceção. Qualquer coisa, estou por aqui!`;
+  if (i.kind === "commercial_exception" && i.intent !== "approve")
+    return `${hi}As condições seguem as do anúncio desta vez. Qualquer outra coisa, estou por aqui!`;
   if (i.intent === "approve") return `${hi}Tudo certo, conseguimos atender o seu pedido!`;
   if (i.intent === "charge") return `${hi}Conseguimos atender o seu pedido mediante uma taxa. Quer seguir com essa opção?`;
   return `${hi}Infelizmente não conseguimos atender esse pedido desta vez. Qualquer outra coisa, estou por aqui!`;

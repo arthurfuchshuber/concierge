@@ -131,6 +131,14 @@ fingir que já vale.
    garante até na modalidade não reembolsável ⇒ a reserva ainda está no prazo de cancelamento da plataforma; prazo
    encerrado ou não reembolsável sem carência ⇒ nem cancelamento nem alteração, dito com franqueza. Nunca estimula o cancelamento. Em paralelo, a equipe é
    SEMPRE notificada (encaminhamento silencioso, sem cartão de 1 clique) para, se quiser, assumir a conversa.
+6. **Exceção real com 1 toque e consolidação (decisão do titular, 02/12/2026).** Pedido que nenhuma regra cobre e só o
+   anfitrião decide abre a decisão de 1 toque com tipo próprio: troca do titular por outra pessoa
+   (`guest_substitution`), cancelamento ou reembolso fora da política quando o hóspede insiste
+   (`cancellation_exception`) e condição comercial que o anúncio não prevê quando o hóspede insiste em tratar com o
+   proprietário (`commercial_exception`). Os 4.1, 4.5 e 3.7 continuam autônomos e a decisão pendente cala só aquele
+   assunto (4.3). Depois do toque, a IA responde ao hóspede na hora pelo canal de origem; em seguida a equipe diz se a
+   decisão foi pontual ou vira regra da IA (este imóvel, imóveis escolhidos, cidade ou conta, `guest_ai_rule_promoted`
+   em `audit_logs`). Regra salva entra no Documento Vivo e, nos imóveis do escopo, a IA a segue sem abrir decisão.
 
 ## Pilar 5 — Bastidores operacionais (ações nos cartões)
 
@@ -214,3 +222,6 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
 - 02/12/2026 — Pilar 8 revisto: catálogo dinâmico derivado do Playbook (sem campos fixos), linhas estruturadas novas
   (credencial personalizada pela D9), extração e reparo semânticos sem regex, todos os canais da equipe e fim do teto
   próprio por chamada do aprendizado da equipe.
+- 02/12/2026 — Pilar 4.6: exceção real com 1 toque (troca de hóspede, exceção de cancelamento, exceção comercial) e
+  consolidação pontual × regra em 4 escopos. O titular manteve 3.7, 4.1, 4.5 e a regra de 15/11 (decisão pendente
+  cala só o assunto); o layout dos estados do cartão passa por mockup antes da tela.

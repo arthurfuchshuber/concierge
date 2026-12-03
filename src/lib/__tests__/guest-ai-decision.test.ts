@@ -455,3 +455,84 @@ describe("Decisão · tela e infraestrutura", () => {
     expect(readFileSync(path.join(SRC, "lib/handoff.functions.ts"), "utf8")).toMatch(/expirePendingDecisions\(data\.conversationId\)/);
   });
 });
+
+// ─────────────── exceções reais (02/12/2026, decisão do titular) ───────────────
+describe("Decisão · tipos de exceção real", () => {
+  it("troca de hóspede, cancelamento fora da regra e exceção comercial viram decisão própria; horário vem antes", () => {
+    expect(decisionKindFromRequests(["guest_substitution"])).toBe("guest_substitution");
+    expect(decisionKindFromRequests(["cancellation_exception"])).toBe("cancellation_exception");
+    expect(decisionKindFromRequests(["commercial_exception", "other_conditions"])).toBe("commercial_exception");
+    expect(decisionKindFromRequests(["late_checkout", "guest_substitution"])).toBe("late_checkout");
+    // dúvida/pedido pela regra (Pilares 3.7 e 4.5) continua sem cartão
+    expect(decisionKindFromRequests(["cancellation"])).toBeNull();
+    expect(decisionKindFromRequests(["price"])).toBeNull();
+  });
+
+  it("botões: 2–4, id e rótulo aceitos pelo banco, destaque que protege o anfitrião, orientar no app", () => {
+    for (const kind of ["guest_substitution", "cancellation_exception", "commercial_exception"] as const) {
+      const o = buildDecisionOptions(kind, null);
+      expect(o.length).toBeGreaterThanOrEqual(2);
+      expect(o.length).toBeLessThanOrEqual(4);
+      for (const x of o) {
+        expect(x.id).toMatch(/^[a-z][a-z0-9_]{0,31}$/);
+        expect(x.label.length).toBeLessThanOrEqual(40);
+        expect(["approve", "charge", "decline", "assume"]).toContain(x.ai_intent);
+      }
+      expect(o.some((x) => x.ai_intent === "assume")).toBe(true);
+    }
+    expect(buildDecisionOptions("cancellation_exception", null).find((x) => x.variant === "primary")!.label).toBe("Manter a Regra da Plataforma");
+    expect(buildDecisionOptions("guest_substitution", null).map((x) => x.id)).toEqual(["approve", "guide", "decline", "assume"]);
+  });
+
+  it("texto curto da faixa e registros com o assunto", () => {
+    const q = buildDecisionQuestion({
+      kind: "guest_substitution",
+      guestName: "Mariana",
+      time: null,
+      officialCheckout: null,
+      officialCheckin: null,
+      sameDayArrival: null,
+      internalQuestion: "Titular quer que o irmão, Pedro, fique no lugar dela de 12 a 15/12.",
+      guestMessage: "Posso mandar meu irmão no meu lugar?",
+    });
+    expect(q.startsWith("**Troca de hóspede**: Titular quer")).toBe(true);
+    expect(q.split(/\s+/).length).toBeLessThanOrEqual(46);
+    const row = { kind: "guest_substitution" as const, options: buildDecisionOptions("guest_substitution", null), decided_option_id: "guide" };
+    expect(decidedHeadline(row, "Arthur")).toBe("Troca de hóspede · Orientar no App da Plataforma");
+    expect(decisionHandoffReason("cancellation_exception", null)).toBe("Decisão pendente · exceção de cancelamento");
+  });
+
+  it("resposta ao hóspede: o fato decidido nunca promete reembolso; orientar no app não concede nem recusa", () => {
+    const base: DecisionReplyInput = {
+      conversationId: "c1",
+      triggerMessageId: "m1",
+      kind: "cancellation_exception",
+      intent: "decline",
+      time: null,
+      officialCheckout: "11:00",
+      officialCheckin: "15:00",
+      guestName: "Mariana",
+      guestMessage: "Preciso cancelar e quero o reembolso integral.",
+      propertyName: "Studio 104",
+      forbiddenValues: [],
+    };
+    expect(fallbackDecisionReply(base)).toMatch(/política da sua reserva/);
+    expect(fallbackDecisionReply({ ...base, optionId: "guide" })).toMatch(/aplicativo da plataforma/);
+    expect(fallbackDecisionReply({ ...base, kind: "guest_substitution", intent: "approve" })).toMatch(/atualize o nome do hóspede/);
+    expect(fallbackDecisionReply(base)).not.toMatch(/reembols/i);
+  });
+
+  it("abre a decisão com o tipo do modelo mesmo com horário na rajada (não vira saída tardia)", async () => {
+    const rows = BASE_ROWS();
+    rows["property_chat_messages"] = [{ id: "m1", conversation_id: "c1", content: "Meu irmão chega às 13h no meu lugar, pode ser?" }];
+    const f = fakeDb(rows, (fn) => (fn === "guest_ai_decision_open" ? { data: { result: "opened", id: "d9" } } : { data: null }));
+    const r = await openHumanDecision(
+      { conversationId: "c1", triggerMessageId: "m1", formalChangeRequests: ["guest_substitution"], internalQuestion: "Titular quer enviar o irmão no lugar dela." },
+      { db: f.db },
+    );
+    expect(r).toMatchObject({ opened: true, kind: "guest_substitution", reason: "Decisão pendente · troca de hóspede" });
+    const call = f.calls.find((c) => c.fn === "guest_ai_decision_open")!;
+    expect(call.args["p_kind"]).toBe("guest_substitution");
+    expect((call.args["p_options"] as Array<{ id: string }>).map((o) => o.id)).toEqual(["approve", "guide", "decline", "assume"]);
+  });
+});

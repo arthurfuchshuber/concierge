@@ -29,7 +29,7 @@ import { DECISION_FORMAT_SPEC } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-02.3";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-02.4";
 
 /**
  * PROMPT POR FASE (16/11/2026): linha com marca de escopo só entra nas fases dela; sem marca, vale em todas. Fase
@@ -153,6 +153,7 @@ const COMMERCIAL = [
 const CHANGES = [
   `${ESCOPO_RESERVA}Dúvida sobre regras (cancelamento, hóspede extra, limite de check-in, mudar a data) e sondagem sobre flexibilidade de horário (se dá para entrar antes ou sair mais tarde) são informação: intenção informational_query, responda com os fatos e os horários oficiais, sem formalChangeRequests e sem encaminhar. Pedido real de alterar a reserva ou cancelar: registre em formalChangeRequests (a equipe é avisada em paralelo) e nunca diga que foi ou será aprovado. Primeiro diga, pelo ctx:cancelamento_sem_custo e pelo calendário, se cancelar ou mudar a data ainda é possível (aberto, inclusive na carência da plataforma: ainda está no prazo, com a data; encerrado, também no Não reembolsável: nem cancelar sem custo nem alterar, com franqueza; desconhecido: não presuma); depois, o caminho no aplicativo da plataforma, que avisa o anfitrião. Nunca estimule cancelar; nós não temos autonomia para alterar, cancelar, abrir exceção ou reembolsar.`,
   `${ESCOPO_RESERVA}Avaliação publicada, cobrança de dano e outras decisões já tomadas: acolha, sem tomar partido, sem prometer rever e sem encaminhar.`,
+  "Exceção real é o pedido que a regra não cobre e só o anfitrião pode decidir: pôr outra pessoa no lugar do titular da reserva; cancelar ou reembolsar quando o fato já diz que não cabe e a pessoa insiste; uma condição comercial que o anúncio não prevê quando a pessoa insiste em tratar com o proprietário. Registre em formalChangeRequests guest_substitution, cancellation_exception ou commercial_exception: a equipe decide com um toque e a resposta sobre esse ponto vem depois da decisão. Até lá você não concede, não recusa por conta própria, não anuncia espera nem promete retorno; responda só o restante da mensagem. Se o <documento_vivo> já traz a conduta definida pela equipe para esse tipo de pedido, ela é a regra: siga-a sem registrar exceção. Dúvida sobre a regra continua sendo informação, sem exceção registrada.",
 ].join("\n");
 
 /** Manutenção com tato e privacidade (PROMPT 2). */

@@ -8,7 +8,17 @@
  * Enquanto houver decisão pendente na conversa, a IA fica em silêncio absoluto (slot).
  */
 
-export const DECISION_KINDS = ["late_checkout", "early_checkin", "operational_concession", "general_decision"] as const;
+export const DECISION_KINDS = [
+  "late_checkout",
+  "early_checkin",
+  "operational_concession",
+  "general_decision",
+  // EXCEÇÃO REAL (02/12/2026, decisão do titular): só o que depende de julgamento do anfitrião e não tem resposta pela
+  // regra (Pilares 3.7, 4.1 e 4.5 continuam autônomos)
+  "guest_substitution",
+  "cancellation_exception",
+  "commercial_exception",
+] as const;
 export type DecisionKind = (typeof DECISION_KINDS)[number];
 
 export type DecisionVariant = "primary" | "secondary" | "neutral" | "assume";
@@ -53,7 +63,14 @@ export const DECISION_KIND_LABEL: Record<DecisionKind, string> = {
   early_checkin: "Entrada antecipada",
   operational_concession: "Concessão",
   general_decision: "Decisão",
+  guest_substitution: "Troca de hóspede",
+  cancellation_exception: "Exceção de cancelamento",
+  commercial_exception: "Exceção comercial",
 };
+
+/** Pedido de exceção declarado pelo modelo (`formalChangeRequests`) ⇒ tipo de decisão próprio. */
+export const EXCEPTION_DECISION_KINDS = ["guest_substitution", "cancellation_exception", "commercial_exception"] as const;
+export type ExceptionDecisionKind = (typeof EXCEPTION_DECISION_KINDS)[number];
 
 /** Prefixo do motivo do chamado (a bolha mostra "Decisão pendente" em vez de "Precisa de atendimento"). */
 export const DECISION_HANDOFF_PREFIX = "Decisão pendente";
@@ -68,6 +85,7 @@ export function decisionKindFromRequests(requests: readonly string[] | null | un
   const r = new Set(requests ?? []);
   if (r.has("late_checkout")) return "late_checkout";
   if (r.has("early_checkin")) return "early_checkin";
+  for (const k of EXCEPTION_DECISION_KINDS) if (r.has(k)) return k;
   if (r.has("other_conditions")) return "operational_concession";
   return null;
 }
@@ -124,9 +142,20 @@ export function buildDecisionOptions(
     const decline: DecisionOption = { id: "decline", label: "Recusar com Gentileza", variant: conflict ? "primary" : "secondary", ai_intent: "decline" };
     return conflict ? [decline, charge, approve, assume] : [charge, approve, decline, assume];
   }
+  // "Orientar no app": a IA mostra ao hóspede o caminho oficial na plataforma, sem conceder nem recusar
+  // (ai_intent "decline" para o banco; o id `guide` decide o texto da resposta)
+  const guide: DecisionOption = { id: "guide", label: "Orientar no App da Plataforma", variant: "secondary", ai_intent: "decline" };
+  const decline: DecisionOption = { id: "decline", label: "Recusar com Gentileza", variant: "secondary", ai_intent: "decline" };
+  if (kind === "guest_substitution")
+    return [{ id: "approve", label: "Aceitar Troca de Hóspede", variant: "primary", ai_intent: "approve" }, guide, decline, assume];
+  // o destaque é o que mais protege o anfitrião: manter a regra
+  if (kind === "cancellation_exception")
+    return [{ id: "decline", label: "Manter a Regra da Plataforma", variant: "primary", ai_intent: "decline" }, { id: "approve", label: "Autorizar a Exceção", variant: "secondary", ai_intent: "approve" }, guide, assume];
+  if (kind === "commercial_exception")
+    return [{ id: "decline", label: "Manter as Condições do Anúncio", variant: "primary", ai_intent: "decline" }, { id: "approve", label: "Conceder a Exceção", variant: "secondary", ai_intent: "approve" }, assume];
   return [
     { id: "approve", label: "Aprovar", variant: "primary", ai_intent: "approve" },
-    { id: "decline", label: "Recusar com Gentileza", variant: "secondary", ai_intent: "decline" },
+    decline,
     assume,
   ];
 }
@@ -139,8 +168,11 @@ export function visibleDecisionOptions(options: readonly DecisionOption[]): Deci
 
 /** Gerúndio do botão enquanto a IA leva a resposta ("Cobrando Meia Diária…"). */
 export function decisionBusyLabel(o: Pick<DecisionOption, "ai_intent" | "label">): string {
+  // (rótulos dos tipos de exceção, 02/12/2026: "Manter a Regra…", "Conceder…", "Aceitar…" seguem o próprio rótulo)
+  if (o.ai_intent === "approve" && o.label !== "Aprovar" && o.label !== "Aprovar como Cortesia") return `${o.label}…`;
   if (o.ai_intent === "charge") return "Cobrando Meia Diária…";
-  if (o.ai_intent === "decline") return "Recusando com Gentileza…";
+  if (o.label === "Orientar no App da Plataforma") return "Orientando no App…";
+  if (o.ai_intent === "decline") return o.label === "Recusar com Gentileza" ? "Recusando com Gentileza…" : `${o.label}…`;
   if (o.ai_intent === "approve") return o.label === "Aprovar" ? "Aprovando…" : "Aprovando como Cortesia…";
   return `${o.label}…`;
 }
@@ -213,6 +245,11 @@ export function buildDecisionQuestion(q: QuestionInput): string {
           ? ` ${b("Não há saída no mesmo dia.")}`
           : "";
     s = `${who} pede ${when}${official}.${turnover}`;
+  } else if ((EXCEPTION_DECISION_KINDS as readonly string[]).includes(q.kind)) {
+    // exceção real: o resumo da IA (pergunta interna) ou o trecho do hóspede, com o assunto em negrito
+    const subject = b(DECISION_KIND_LABEL[q.kind].toLowerCase());
+    const base = (q.internalQuestion ?? "").replace(/\?+\s*$/, ".").trim();
+    s = base ? `${b(DECISION_KIND_LABEL[q.kind])}: ${base}` : `${who} pede ${subject}: "${clipWords(q.guestMessage ?? "", 20)}".`;
   } else {
     const base = (q.internalQuestion ?? "").trim();
     s = base ? base : `${who} pede uma exceção: "${clipWords(q.guestMessage ?? "", 22)}".`;
@@ -239,7 +276,13 @@ export function decisionTextParts(text: string): Array<{ text: string; bold: boo
 export function decisionHandoffReason(kind: DecisionKind, time: string | null): string {
   const t = time ? ` às ${formatHour(time)}` : "";
   const what =
-    kind === "late_checkout" ? `late check-out${t}` : kind === "early_checkin" ? `entrada antecipada${t}` : "pedido de exceção";
+    kind === "late_checkout"
+      ? `late check-out${t}`
+      : kind === "early_checkin"
+        ? `entrada antecipada${t}`
+        : (EXCEPTION_DECISION_KINDS as readonly string[]).includes(kind)
+          ? DECISION_KIND_LABEL[kind].toLowerCase()
+          : "pedido de exceção";
   return `${DECISION_HANDOFF_PREFIX} · ${what}`;
 }
 
@@ -262,8 +305,10 @@ export function decisionRecordText(row: Pick<HumanDecisionRow, "kind" | "options
     if (opt.ai_intent === "approve") return `Cortesia aprovada: ${what}${at}`;
     return `Recusado com gentileza: ${what} no horário oficial`;
   }
+  if (opt.id === "guide") return "Hóspede orientado no app da plataforma";
   if (opt.ai_intent === "approve") return opt.label === "Aprovar" ? "Pedido aprovado" : `${opt.label}`;
   if (opt.ai_intent === "charge") return "Pedido aprovado com cobrança";
+  if (opt.label !== "Recusar com Gentileza") return opt.label;
   return "Pedido recusado com gentileza";
 }
 
@@ -273,6 +318,7 @@ export function decidedHeadline(row: Pick<HumanDecisionRow, "kind" | "options" |
   if (!opt) return "Decisão registrada";
   const subject = DECISION_KIND_LABEL[row.kind];
   if (opt.ai_intent === "assume") return `${who} assumiu a conversa`;
+  if ((EXCEPTION_DECISION_KINDS as readonly string[]).includes(row.kind)) return `${subject} · ${opt.label}`;
   if (opt.ai_intent === "approve") return `${subject} aprovado${opt.time ? ` · ${formatHour(opt.time)}` : ""}`;
   if (opt.ai_intent === "charge") return `${subject} com cobrança de meia diária`;
   return `${subject} recusado com gentileza`;
