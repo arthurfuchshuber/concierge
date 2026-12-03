@@ -140,7 +140,6 @@ export function FilterSheetButton(props: FilterSheetProps) {
             >
               <X className="size-3.5" /> Limpar
             </Button>
-            <Button onClick={() => setOpen(false)}>Aplicar</Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>

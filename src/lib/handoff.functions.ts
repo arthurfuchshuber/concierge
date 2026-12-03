@@ -708,7 +708,7 @@ export const getHandoffConversation = createServerFn({ method: "POST" })
     const { data: conv, error: cErr } = await supabase
       .from("property_chat_conversations")
       .select(
-        "id, property_id, guest_session_id, guest_name, status, ai_paused, paused_until, assigned_to, claim_requested_by, claim_requested_at, handoff_reason, handoff_urgency, handoff_at, last_message_at, created_at, resolved_at, properties:property_id(id, name, owner_id, owner_contact_id, slug, city)",
+        "id, property_id, guest_session_id, guest_name, status, ai_paused, paused_until, assigned_to, claim_requested_by, claim_requested_at, handoff_reason, handoff_urgency, handoff_at, last_message_at, created_at, resolved_at, properties:property_id(id, name, owner_id, owner_contact_id, slug, city, hero_image_url, gallery_images)",
       )
       .eq("id", data.conversationId)
       .maybeSingle();

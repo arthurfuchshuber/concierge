@@ -31,11 +31,9 @@ vi.mock("@/lib/playbook.functions", () => ({
   listBulkTargets: vi.fn(async () => []),
   bulkUpdatePlaybookEntries: vi.fn(),
 }));
+const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
-}));
-vi.mock("@/components/dashboard/OwnerLine", () => ({
-  OwnerLine: ({ name }: { name: string }) => <div>{name}</div>,
+  useNavigate: () => navigate,
 }));
 
 import { PlaybookPage } from "@/components/playbook/PlaybookPage";
@@ -87,7 +85,8 @@ describe("PlaybookPage", () => {
   it("tem Voltar para a lista de proprietários e Modo leitura com entrada e saída explícitas", async () => {
     mount();
     await screen.findByText("Arthur Tenório");
-    expect(screen.getByText("Voltar").closest("a")?.getAttribute("href")).toBe("/admin/proprietarios");
+    fireEvent.click(screen.getByText("Voltar"));
+    expect(navigate).toHaveBeenCalledWith({ to: "/admin/proprietarios" });
     expect(screen.queryByText("Sair do modo leitura")).toBeNull();
     fireEvent.click(screen.getByLabelText("Entrar no modo leitura"));
     expect(screen.getAllByText("Sair do modo leitura").length).toBeGreaterThan(0);

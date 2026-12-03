@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
+import { TELA_CHEIA_CLASS, TELA_CHEIA_QUERY } from "@/lib/tela-cheia";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link2, Plus, Download } from "lucide-react";
@@ -21,6 +21,15 @@ export function ConnectedAccountsBar() {
   const [open, setOpen] = useRestorableState("ConnectedAccountsBar:ConnectedAccountsBar:open", false, { perInstance: true });
   const [tab, setTab] = useRestorableState<"accounts" | "listings">("ConnectedAccountsBar:ConnectedAccountsBar:tab", "accounts", { perInstance: true });
   const [flow, setFlow] = useState<AirbnbFlowRequest>(null);
+  // Celular/tablet (mesma quebra das telas cheias): o botão vira só o ícone.
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(TELA_CHEIA_QUERY);
+    const on = () => setIsMobile(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   const accountsFn = useServerFn(listAirbnbAccounts);
   const listingsFn = useServerFn(listAirbnbAccountListings);
   const accountsQ = useQuery({
@@ -54,14 +63,17 @@ export function ConnectedAccountsBar() {
     <>
       {/* Mockup aprovado (17/11/2026): a faixa "Airbnb · N contas · N anúncios" virou ESTE botão, dentro da
           barra de busca, à esquerda do "+" (peça larga: ícone + texto, fio à esquerda como as demais). */}
+      {/* Celular (mockup Imóveis, 02/12/2026): só o ícone, no tamanho das demais peças da barra. */}
       <button
         type="button"
-        data-action-wide
+        data-action-wide={isMobile ? undefined : ""}
+        aria-label="Conectar Anúncios"
+        title="Conectar Anúncios"
         onClick={() => setOpen(true)}
         className="relative flex items-center justify-center gap-2 text-[12px] font-bold leading-none text-foreground transition-colors hover:bg-foreground/[0.04]"
       >
         <Link2 className="size-[15px] shrink-0 text-muted-foreground" />
-        <span className="whitespace-nowrap">Conectar Anúncios</span>
+        {isMobile ? null : <span className="whitespace-nowrap">Conectar Anúncios</span>}
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>

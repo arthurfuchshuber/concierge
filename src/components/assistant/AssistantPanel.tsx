@@ -16,11 +16,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import {
-  Sparkles,
   Send,
   Loader2,
   X,
-  RotateCcw,
   Paperclip,
   Mic,
   ChevronUp,
@@ -29,7 +27,6 @@ import {
 import {
   askAssistant,
   listAssistantThread,
-  startAssistantThread,
   transcribeAssistantAudio,
   recordAssistantAction,
 } from "@/lib/assistant.functions";
@@ -49,14 +46,15 @@ import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
 import { ChatChart, isChartBlock } from "@/components/assistant/ChatChart";
 import { ChatImage } from "@/components/assistant/ChatImage";
 import {
-  CHAT_HEADER,
-  CHAT_HEADER_BTN,
   COMPOSER_BAR,
   COMPOSER_FIELD,
   COMPOSER_ICON_BTN,
   COMPOSER_SEND_BTN,
 } from "@/components/chat/composer-styles";
 import { toast } from "sonner";
+import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
+import { CORNER_CLOSE_CLASS } from "@/components/ui/corner-close";
+import { hojeExtenso } from "@/components/ui/tela-cheia-top";
 
 /** Ficha do arquivo que segue com a pergunta (o conteúdo fica no aparelho). */
 type AskAttachment = {
@@ -88,7 +86,6 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
 
   const askFn = useServerFn(askAssistant);
   const listFn = useServerFn(listAssistantThread);
-  const startFn = useServerFn(startAssistantThread);
   const createTaskFn = useServerFn(createTask);
   const setStatusFn = useServerFn(setTaskStatus);
   const recordActionFn = useServerFn(recordAssistantAction);
@@ -106,6 +103,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const dossierFn = useServerFn(savePlaybookRow);
 
   const [threadId, setThreadId] = useState<string | null>(null);
+  const [histQuery, setHistQuery] = useState("");
   const [draft, setDraft] = useState("");
   // Mensagens desta sessão de tela — o histórico gravado entra por baixo delas
   // na primeira carga e depois não é mais relido, pra não piscar a conversa.
@@ -647,47 +645,35 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
     },
   });
 
-  /**
-   * Começa uma conversa nova SEM LIMPAR A TELA.
-   *
-   * Antes esta função zerava a lista e reescrevia o cache com `messages: []` —
-   * o passado continuava no banco, mas desaparecia da vista, que na prática é
-   * a mesma coisa para quem está olhando. Agora ela só troca a thread onde a
-   * próxima pergunta entra (o que serve para dar contexto limpo à IA) e
-   * recarrega o histórico, que volta com tudo e uma divisória marcando o
-   * ponto onde a conversa recomeçou.
-   */
-  async function newThread() {
-    const res = await startFn();
-    setThreadId(res.threadId);
-    setLive([]);
-    setPending(null);
-    await qc.invalidateQueries({ queryKey: ["assistant-thread"] });
-    toast.success("Conversa nova. O histórico continua aqui.");
-  }
+  // Busca no histórico: filtra as mensagens carregadas (o "Carregar mensagens anteriores" continua valendo).
+  const normQ = (t: string) =>
+    t
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  const hq = normQ(histQuery.trim());
+  const shownMessages = hq ? messages.filter((m) => normQ(m.content ?? "").includes(hq)) : messages;
 
   const empty = !messages.length && !history.isLoading;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <div className={CHAT_HEADER}>
-        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
-          <Sparkles className="size-3.5" />
-        </span>
-        <span className="truncate text-sm font-medium">Assistente da Operação</span>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <button
-            onClick={newThread}
-            title="Começar uma conversa nova (o histórico continua aqui)"
-            aria-label="Começar uma conversa nova"
-            className={CHAT_HEADER_BTN}
-          >
-            <RotateCcw className="size-3.5" />
-          </button>
-          <button onClick={onClose} aria-label="Fechar" className={CHAT_HEADER_BTN}>
-            <X className="size-4" />
-          </button>
-        </div>
+      {/* CABEÇALHO NO MOLDE DA PÁGINA (mockup "Assistente", 02/12/2026): data em eyebrow, título da tela, o X
+          oficial de canto e a busca no histórico logo abaixo do título. O histórico fica sempre inteiro. */}
+      <div className="relative shrink-0 border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-[14px] pb-3 pt-5">
+        <button type="button" onClick={onClose} aria-label="Fechar" className={CORNER_CLOSE_CLASS}>
+          <X className="size-[15px]" strokeWidth={1.8} />
+        </button>
+        <p className="ds-eyebrow ds-data truncate pr-10 text-[10.5px] tracking-[0.2em]">{hojeExtenso()}</p>
+        <h2 className="mt-1.5 truncate pr-10 font-display text-[18px] font-bold leading-[28px] text-foreground">
+          Assistente da Operação
+        </h2>
+        <SearchActionRow
+          value={histQuery}
+          onChange={setHistQuery}
+          placeholder="Buscar no histórico"
+          className="mt-5 !h-[34px] lg:!h-[34px]"
+        />
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
@@ -731,8 +717,11 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
-        {messages.map((m, i) => {
-          const prev = i > 0 ? messages[i - 1] : null;
+        {histQuery.trim() && shownMessages.length === 0 ? (
+          <p className="py-6 text-center text-[13px] text-muted-foreground">Nada encontrado no histórico.</p>
+        ) : null}
+        {shownMessages.map((m, i) => {
+          const prev = i > 0 ? shownMessages[i - 1] : null;
           const newConversation =
             !!prev && !!m.threadId && !!prev.threadId && m.threadId !== prev.threadId;
           return (
@@ -943,24 +932,6 @@ function MessageBubble({ message }: { message: AssistantMessage }) {
             deve ver asteriscos. Só a resposta da IA passa pelo Markdown. */}
         {mine ? message.content : <ChatMarkdown extraComponents={ASSISTANT_MD}>{message.content}</ChatMarkdown>}
       </div>
-      {/* Só as fontes. O "abrir tela" saiu daqui em 07/09/2026: quando a IA
-          aponta um lugar do sistema, ela escreve o nome da tela como link
-          dentro da própria frase — um chip repetindo a mesma coisa embaixo era
-          poluição, e obrigava a ler duas vezes para entender que era um
-          caminho só. */}
-      {!mine && message.sources.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {message.sources.slice(0, 3).map((s, i) => (
-            <span
-              key={`${s.label}-${i}`}
-              className="rounded-full border border-border bg-secondary/40 px-2 py-0.5 text-[10px] text-muted-foreground"
-              title={s.kind}
-            >
-              {s.label}
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

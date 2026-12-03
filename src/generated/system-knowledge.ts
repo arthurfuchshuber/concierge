@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T19:14:10.367Z";
+export const GENERATED_AT = "2026-12-03T19:37:26.876Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1647,10 +1647,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:copy",
     "kind": "rule",
     "title": "Regra — copy",
-    "content": "JANELA \"VER INFORMAÇÕES\" DO IMÓVEL (mockup G1, 13/10/2026). Só leitura:\n · \"Acesso\" (porta, Wi-Fi) — dados do próprio sistema, só com copiar;\n · \"Do Airbnb\" — tudo o que chega automaticamente pela conexão com o\n Airbnb. Esses campos são SEMPRE bloqueados aqui (cadeado): para mudar,\n o usuário edita direto no anúncio, pelo botão \"Abrir no Airbnb\".\nRodapé: Abrir no Airbnb + Guia (sem \"Editar\", pois o dado de origem só se\nedita no anúncio). Mesma casca/linhas da janela \"Detalhes da limpeza\".",
+    "content": "JANELA \"VER INFORMAÇÕES\" DO IMÓVEL (mockup G1, 13/10/2026). Só leitura:\n · \"Acesso\" (porta, Wi-Fi) — dados do próprio sistema, só com copiar;\n · \"Do Airbnb\" — tudo o que chega automaticamente pela conexão com o\n Airbnb. Esses campos são SEMPRE bloqueados aqui (cadeado): para mudar,\n o usuário edita direto no anúncio, pelo botão \"Abrir no Airbnb\".\nRodapé: Abrir no Airbnb + Ver/Ativar Guia Digital (sem \"Editar\", pois o dado\nde origem só se edita no anúncio). Capa do imóvel no topo (regra de 02/12/2026).",
     "source_path": "src/components/stakeholders/PropertyInfoDialog.tsx",
     "audience": [],
-    "content_hash": "bb04bc33ba9e10a0bd585de3075d729a"
+    "content_hash": "9d5f1d0dd2ddab2cfc75f42954b776ef"
   },
   {
     "doc_key": "rule:CORNER_BACK_CLASS",
@@ -3156,6 +3156,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2ce6cf7b306d383b70f995c26b5bb607"
   },
   {
+    "doc_key": "rule:InstructionsKind",
+    "kind": "rule",
+    "title": "Regra — InstructionsKind",
+    "content": "\"Instruções de Check-In\" / \"Instruções de Checkout\" do imóvel (mockups aprovados, 03/12/2026), só leitura.\n\nHorário e instruções chegam pela conexão com o Airbnb: NUNCA se editam aqui nem no Dossiê (pedido explícito,\n03/12/2026: \"aquilo que for integração com Airbnb não é possível editar\"). Por isso os dois cards levam o selo\n\"Do Airbnb\" e o botão principal abre o anúncio (\"Editar no Airbnb\" / \"Cadastrar no Airbnb\").\n\n · Capa do imóvel (regra global de 02/12/2026) com o eyebrow da janela, o título e o proprietário;\n · Card do horário (ícone de relógio, \"Até às 10:00\" / \"A partir das 15:00\");\n · Card \"Antes de Sair\" / \"Ao Chegar\" com as tarefas numeradas (uma por linha do texto do anúncio).",
+    "source_path": "src/components/stakeholders/PropertyInstructionsDialog.tsx",
+    "audience": [],
+    "content_hash": "bcab0d7aff1f81d307c53ffffacaacdc"
+  },
+  {
     "doc_key": "rule:INTERNAL_CODE_PREFIX",
     "kind": "rule",
     "title": "Regra — INTERNAL_CODE_PREFIX",
@@ -3867,15 +3876,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "46706f5f290a0657c878fa9296d07803"
   },
   {
-    "doc_key": "rule:newThread",
-    "kind": "rule",
-    "title": "Regra — newThread",
-    "content": "Começa uma conversa nova SEM LIMPAR A TELA.\n\nAntes esta função zerava a lista e reescrevia o cache com `messages: []` —\no passado continuava no banco, mas desaparecia da vista, que na prática é\na mesma coisa para quem está olhando. Agora ela só troca a thread onde a\npróxima pergunta entra (o que serve para dar contexto limpo à IA) e\nrecarrega o histórico, que volta com tudo e uma divisória marcando o\nponto onde a conversa recomeçou.",
-    "source_path": "src/components/assistant/AssistantPanel.tsx",
-    "audience": [],
-    "content_hash": "1cef1addc3cc42100e5e9ab5109b8360"
-  },
-  {
     "doc_key": "rule:nextCheckin",
     "kind": "rule",
     "title": "Regra — nextCheckin",
@@ -4461,6 +4461,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "93bc6e0c46ad348d962a135fa6546ca6"
   },
   {
+    "doc_key": "rule:PERTINHO_MAX_METERS",
+    "kind": "rule",
+    "title": "Regra — PERTINHO_MAX_METERS",
+    "content": "PERTINHO × PELA CIDADE NUNCA SE MISTURAM (regra do usuário, 29/10 e 03/12/2026).\n\nUm ponto é \"Pertinho\" quando fica a até 1,5 km OU a até 20 min a pé do imóvel; fora disso é \"Pela Cidade\".\nO mesmo lugar nunca aparece nos dois: quando um ponto da cidade (city_references, inclusive Sigma) coincide\ncom um ponto do Pertinho (mesmo place_id ou mesmo nome normalizado), ele fica SÓ no Pertinho.\n\nA separação é feita na LEITURA (editor do guia, guia do hóspede e dossiê da IA): nenhum dado é apagado, e a\nregra vale também para o que já estava duplicado no banco.",
+    "source_path": "src/lib/poi-exclusivity.ts",
+    "audience": [],
+    "content_hash": "7f1622f405afba87e3ced128638ec733"
+  },
+  {
     "doc_key": "rule:PhoneActionButton",
     "kind": "rule",
     "title": "Regra — PhoneActionButton",
@@ -4702,6 +4711,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/property-connection.ts",
     "audience": [],
     "content_hash": "2dfeed33a7b4f6e611a6439e6d8aff56"
+  },
+  {
+    "doc_key": "rule:PropertyCover",
+    "kind": "rule",
+    "title": "Regra — PropertyCover",
+    "content": "CABEÇALHO DE CAPA DO IMÓVEL (regra global, 02/12/2026 — 100% do SaaS: toda tela/janela de UM imóvel).\nMockup de referência: \"Instruções de Checkout\" (celular).\n\n · Foto do imóvel de ponta a ponta, centralizada, com cores originais e desfoque LEVE; degradê embaixo\n fundindo na cor do fundo.\n · Celular (tela cheia, `TELA_CHEIA_CLASS` + `sg-hero-top` na janela): a data dourada e o \"‹ Voltar\" ficam\n SOBRE a foto, nos mesmos lugares da página; logo abaixo o eyebrow do contexto, o título do imóvel em\n branco/negrito (1 linha, reticências) e o subtítulo curto (ex.: nome do proprietário).\n · Computador: a mesma capa no topo da janela, com o \"X\" de canto em véu escuro (`cover` no DialogContent).\n\nUso dentro de uma janela: `<DialogContent cover className={cn(..., \"sg-hero-top\", TELA_CHEIA_CLASS)}>`.\nUso numa página (fora de janela): `asPage` troca o título da janela por `<h1>` e o Voltar por `onBack`.",
+    "source_path": "src/components/ds/PropertyCover.tsx",
+    "audience": [],
+    "content_hash": "ffad4ddc2a224400076bceab786424b5"
   },
   {
     "doc_key": "rule:PropertyIdInput",
@@ -6063,7 +6081,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d6019faf67077787112e40ec8da6346"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:11685",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:11802",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: \"se o usuário\npedir 'dispense a confirmação', então ela tem que acatar e manter isso\nmemorizado para aquele usuário específico\").\n\nA ação segue exatamente o mesmo caminho de sempre — a mutation\n`confirm`, as mesmas server functions das telas, o mesmo RLS. O que\nmuda é só quem dispara: o clique da pessoa ou esta linha. Por isso a\nautonomia não vira privilégio: se ela não pode gravar aquilo, falha\naqui igual falharia no cartão, com o mesmo erro.\n\n`res.autoConfirm` é lido no servidor DEPOIS do turno, então \"dispense\na confirmação\" já vale para a ação preparada nesta mesma mensagem.",
@@ -6072,7 +6090,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c2c5b13052a34cbf91c67dae6cfa570"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:22951",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:23068",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma chamada só para a lista inteira — não um laço de N chamadas como\nna criação em lote. Ali cada imóvel é uma linha nova e um erro no\nmeio não pode derrubar o que já entrou; aqui é um único `IN (...)`\nsobre linhas que já existem, então o banco resolve de uma vez e o\nresultado é tudo-ou-nada, que é o que se espera de \"apague estas\".",
@@ -6081,7 +6099,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fba9ff5bf0bc6d6c1139ad34a9b7f77"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:35358",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:35464",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma DECISÃO não é uma fala — e não pode se parecer com uma.\n\n\"Criar em 9 imóveis\" dito pela IA é uma proposta; gravado no histórico é\num fato. Como bolha de conversa os dois ficariam idênticos, e depois de\nmeses ninguém saberia distinguir o que foi sugerido do que foi feito. Por\nisso o registro de execução sai como uma linha própria, com o ✓ na cor de\nconfirmado e a lista do que foi gravado embaixo.",
@@ -6090,7 +6108,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4ba661e6477dca474d48ff7716a78aaf"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:6239",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:6356",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "HISTÓRICO PERMANENTE (pedido explícito, 09/09/2026).\n\nO servidor devolve a última página e diz se existem mensagens anteriores;\n`older` guarda as páginas já buscadas, na ordem certa. Nada é descartado —\no que existe é uma janela que a pessoa vai abrindo para trás.\n\nCarregar tudo de uma vez seria a única maneira de \"mostrar tudo\" que\ntrava o navegador depois de alguns meses de uso.",
@@ -6603,7 +6621,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bb858acdfcfe0c71275a4ebad074241a"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:13712",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:13866",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "Capa do imóvel (04/10/2026, proposta A). `undefined` = \"Por data\": o\ncartão reúne vários imóveis e não mostra foto. `null` = imóvel sem capa.",
@@ -6612,7 +6630,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a36d540280566cf3f361f2e1a5bba3c"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:15142",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:15296",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "ACERVO RECOLHIDO POR PADRÃO, UM DE CADA VEZ (pedido explícito,\n10/09/2026). A tela abre mostrando só o que há para EXECUTAR; as\nminiaturas de prova ficam a um toque. E abrir um imóvel fecha o anterior,\nsenão a página volta a ser uma parede de quadradinhos.",
@@ -6621,7 +6639,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "da56a7e41911b71c751dc4fed78c2097"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:15525",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:15679",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "PENDÊNCIAS TAMBÉM RECOLHIDAS, PELA MESMA REGRA (pedido explícito,\n11/09/2026): \"coloque também a linha PENDÊNCIAS recolhida seguindo as\nmesmas regras da linha REGISTROS\". Mesma mecânica, estado separado — a\nlinha inteira é o botão, sem seta, e abrir um imóvel fecha o anterior.\nSeparado do acervo de propósito: são duas perguntas diferentes (\"o que há\npara fazer aqui?\" e \"que provas existem aqui?\"), e amarrar as duas faria\numa abrir a outra sem ninguém ter pedido.",
@@ -6630,7 +6648,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "921b94e2b28e53f61ef460f4945f7be2"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:60218",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:60372",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "Contador/filtro de uma categoria. Mesma casca dos KPIs da Operacional.\n\nA COR DO NÚMERO É UM SEMÁFORO, NÃO UMA ETIQUETA (pedido explícito,\n10/09/2026): zerado é BRANCO em todas as categorias — não há nada ali, nada\na sinalizar. Acima de zero, a cor diz o quanto aquilo pesa: manutenção e\ndano em vermelho (é trabalho parado), esquecidos e outros em âmbar (é\natenção), auditoria de limpeza no violeta de sempre (é rotina, não alarme)\ne \"Todos\" sempre branco, porque somar tudo não é sinal de nada.\n\nCartão zerado NÃO é mais esmaecido — todos têm a mesma tonalidade.",
@@ -6639,7 +6657,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0d8acd5693abba2abe9b8f2962b36ba3"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:67432",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:67586",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "O CARTÃO DO IMÓVEL EM DOIS ANDARES (mockup B, aprovado 10/09/2026).\n\nAntes era uma fileira de quadrados cinzentos com um ponto de 6px: um dano\nsem conserto e uma foto de auditoria eram visualmente o mesmo quadrado. O\ncartão passa a admitir que há duas naturezas ali dentro —\n\n A RESOLVER o que abriu pendência e ela ainda está de pé (dano,\n manutenção, objeto esquecido). Vira LINHA, com título\n legível, porque é trabalho e trabalho precisa de nome.\n REGISTROS o resto. Continua miniatura, porque é prova.\n\nSem nada em aberto o primeiro andar não existe e o cartão fica igual ao de\nantes — a mesma regra de sempre: o aviso só aparece quando há aviso.",
@@ -6648,7 +6666,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1bede5e40def9ea40c009fa805397bcc"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:68159",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:68313",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "A FAIXA LATERAL DO CARTÃO DO IMÓVEL (pedido explícito, 10/09/2026).\n\nMesma barra de 3px dos cards do Kanban, mas dizendo outra coisa: aqui ela\nresponde \"o que mais tem neste imóvel?\" antes de a pessoa ler qualquer\nlinha. A cor é a da CATEGORIA MAIS FREQUENTE entre os registros daquele\nimóvel, com UMA exceção pedida pelo cliente:\n\n \"só nunca usar a cor da auditoria de limpeza quando tiver registro de\n outras categorias junto. só usar a cor da auditoria da limpeza quando só\n tiver isso no imóvel\"\n\nFaz sentido: auditoria é ROTINA — todo imóvel limpo gera vídeo, então ela\nganharia quase sempre na contagem e a faixa viraria uma fileira roxa que não\ninforma nada. Tirando-a da disputa, a faixa passa a mostrar o que exige\natenção; roxo então significa exatamente \"aqui só há prova de limpeza, nada\npendente\".\n\nEmpate: vence a mais grave — dano, depois manutenção, depois esquecidos,\ndepois outros.",
@@ -6657,7 +6675,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ac3013773b1e44cf4e096d38a8c66d5a"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:69125",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:69279",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "O DEGRADÊ MORA DENTRO DA BARRA (pedido explícito, 10/09/2026).\n\nA primeira tentativa deixava a cor sangrar para dentro do cartão e o\ncliente cortou na hora: \"eu não quero que a cor vaze para o quadrante, eu\nsó quero que o efeito da barra conceda uma leveza na cor, sem torná-la\ngritante\".\n\nEntão a faixa continua sendo SÓ a faixa — nada invade o conteúdo. O que\nmudou é que ela deixou de ser um bloco chapado: cheia na quina de fora e\ndissolvendo até quase transparente do lado de dentro. De longe continua\ndizendo a cor; de perto é um fio de luz, não um adesivo.\n\nDois botões de ajuste, se quiser calibrar: a LARGURA (`w-[4px]`) e a\nOPACIDADE das duas pontas do degradê.",
@@ -6873,7 +6891,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "48c85fdbcd4ad9af327ce0d551cfc894"
   },
   {
-    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:11938",
+    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:11859",
     "kind": "rule",
     "title": "Regra em PlaybookPage.tsx",
     "content": "DOSSIÊ SEM CAMPOS VAZIOS (24/10/2026): campo manual opcional sem valor não aparece.\nSó os campos-padrão abaixo ficam sempre visíveis; os demais entram pelo\n\"Adicionar campo\" da seção e somem de novo quando o valor é excluído.",
@@ -9855,10 +9873,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:Switch",
     "kind": "rule",
     "title": "Regra — Switch",
-    "content": "Chave padrão do sistema (15/11/2026): compacta, 24×14px (mockup IA no Airbnb). Vale para TODAS as\nchaves; `size=\"lg\"` (36×20px) só existe para o caso raro de precisar de alvo de toque maior.",
+    "content": "Chave padrão do sistema (REGRA GLOBAL, 02/12/2026 — modelo aprovado nos cards da página Imóveis): 24×14px,\nLIGADA verde (trilha rgba(127,183,154,0.35) + bolinha #7fb79a) e DESLIGADA cinza ofuscado (trilha foreground 8%\n+ bolinha muted-foreground). Vale para TODAS as chaves do sistema; `size=\"lg\"` (36×20px) só existe para o caso\nraro de precisar de alvo de toque maior.",
     "source_path": "src/components/ui/switch.tsx",
     "audience": [],
-    "content_hash": "ce5df5b84101874087a577a6779f847f"
+    "content_hash": "493b7a83dda4595a6fc46e7277616055"
   },
   {
     "doc_key": "rule:syncAccountListing",
@@ -10534,6 +10552,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/whatsapp-standby.ts",
     "audience": [],
     "content_hash": "ba692c6c59d7f692d38a70d6ac377019"
+  },
+  {
+    "doc_key": "rule:WINDOW_FOOT_BUTTONS",
+    "kind": "rule",
+    "title": "Regra — WINDOW_FOOT_BUTTONS",
+    "content": "BOTÕES DO RODAPÉ DE JANELA (regra de 02/12/2026, sistema inteiro): mesma largura (meio a meio com 2, largura\ntotal com 1), 40px de altura e a mesma fonte; o secundário com contorno e o principal com o degradê da marca.\nAção destrutiva mantém a cor dela, no mesmo tamanho.",
+    "source_path": "src/components/ui/dialog.tsx",
+    "audience": [],
+    "content_hash": "a950ddf8cb1450aa47c7cfa1e3d2502a"
+  },
+  {
+    "doc_key": "rule:WINDOW_FOOT_ROW",
+    "kind": "rule",
+    "title": "Regra — WINDOW_FOOT_ROW",
+    "content": "RODAPÉ DE JANELA (regra de 02/12/2026): botões com a MESMA largura (meio a meio quando forem 2; largura\ntotal quando for 1), 40px de altura e a mesma fonte; o secundário com contorno e o principal com degradê.",
+    "source_path": "src/components/ds/PropertyCover.tsx",
+    "audience": [],
+    "content_hash": "4ba45cd1ed07e8ef1bb5a8c994300024"
   },
   {
     "doc_key": "rule:WINDOW_HEADER_CLASS",

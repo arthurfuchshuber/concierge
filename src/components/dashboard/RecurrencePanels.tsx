@@ -3,10 +3,11 @@ import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
 import { DateField } from "@/components/dashboard/CalendarWindow";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronRight, CircleAlert, Loader2, Pause, Play, Repeat } from "lucide-react";
+import { Check, ChevronRight, Loader2, Pause, Play, Repeat } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { CoverImage } from "@/components/ui/cover-image";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { PropertyCover } from "@/components/ds/PropertyCover";
+import { WindowTabs } from "@/components/ds/WindowTabs";
 import { Switch } from "@/components/ui/switch";
 import { OwnerLine } from "@/components/dashboard/OwnerLine";
 import {
@@ -65,10 +66,17 @@ function money(cents: number | null) {
 
 export type WindowPending = {
   id: string;
+  /** Assunto real do registro (primeira linha do texto). */
   title: string;
+  /** Resto do texto, em 1 linha no cartão. */
+  description: string | null;
   categoryLabel: string;
-  /** "registrado há 2 dias" */
+  /** Quem registrou. */
+  author: string;
+  /** "Hoje", "Ontem", "Anteontem", "Há 5 dias". */
   when: string;
+  /** Até 2 dias: o tempo vai em rosa e negrito (pede atenção). */
+  hot: boolean;
   onDetails: () => void;
 };
 
@@ -115,7 +123,7 @@ export function PropertyPendingWindow({
 
   const eyebrow =
     view.kind === "list"
-      ? "Pendências do imóvel"
+      ? "Pendências do Imóvel"
       : view.kind === "edit"
         ? "Editar série"
         : `Recorrência · ${detail ? CAT_LABEL[detail.category] : ""}`;
@@ -127,7 +135,7 @@ export function PropertyPendingWindow({
         cover
         onOpenAutoFocus={(e) => e.preventDefault()}
         aria-describedby={undefined}
-        className={cn("flex max-h-[min(90dvh,calc(100dvh_-_var(--kb-inset,0px)_-_3rem))] w-[min(372px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0", TELA_CHEIA_CLASS)}
+        className={cn("sg-hero-top flex max-h-[min(90dvh,calc(100dvh_-_var(--kb-inset,0px)_-_3rem))] w-[min(372px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0", TELA_CHEIA_CLASS)}
         onBack={
           view.kind === "detail"
             ? () => setView({ kind: "list" })
@@ -136,24 +144,19 @@ export function PropertyPendingWindow({
               : undefined
         }
       >
-        <div className="relative h-[140px] shrink-0 overflow-hidden bg-secondary/60">
-          <div className="absolute inset-0 origin-center scale-[1.04] [filter:blur(1.5px)_brightness(.9)]">
-            <CoverImage urls={covers} empty={false} />
-          </div>
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(34,30,27,0)_25%,rgba(34,30,27,.82)_100%)]" />
-          <div className="absolute inset-x-4 bottom-2.5 min-w-0 pr-8">
-            <div className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/90">{eyebrow}</div>
-            <DialogTitle className="mt-1 block truncate text-sm font-bold leading-[18px] text-white" title={title}>
-              {title}
-            </DialogTitle>
-            {owner?.name ? (
-              /* Mesmo cabeçalho das janelas com capa (mockups b/c/d/j): proprietário + ícone de mensagem. */
-              <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-white">
-                <span className="truncate">{owner.name}</span>
-              </div>
-            ) : null}
-          </div>
-        </div>
+        <PropertyCover
+          urls={covers}
+          eyebrow={eyebrow}
+          title={title}
+          sub={owner?.name ?? undefined}
+          onBack={
+            view.kind === "detail"
+              ? () => setView({ kind: "list" })
+              : view.kind === "edit"
+                ? () => setView({ kind: "detail", id: view.id })
+                : undefined
+          }
+        />
 
         {view.kind === "list" && (
           <ListView
@@ -197,27 +200,19 @@ function ListView({
   onDetail: (id: string) => void;
 }) {
   const recCount = active.length + paused.length;
-  const tabBtn = (k: "pend" | "rec", label: string, n: number) => (
-    <button
-      type="button"
-      onClick={() => setTab(k)}
-      aria-pressed={tab === k}
-      className={cn(
-        "flex h-[34px] flex-1 items-center justify-center gap-1.5 rounded-[0.55rem] border text-[13px] font-bold transition-colors",
-        tab === k
-          ? "border-[#c43fb0] bg-[#E82DAE]/[0.14] text-foreground"
-          : "border-transparent text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {label}
-      <span className="tabular-nums">{n}</span>
-    </button>
-  );
   return (
     <>
-      <div data-cover-tabs className="flex shrink-0 gap-1 border-b border-[var(--panel-div)] px-4 py-2.5">
-        {tabBtn("pend", "Pendências", pending.length)}
-        {tabBtn("rec", "Recorrências", recCount)}
+      {/* Abas de janela (modelo pílula, regra de 02/12/2026). */}
+      <div data-cover-tabs className="shrink-0 px-[14px] pb-2.5 pt-1 lg:px-4">
+        <WindowTabs
+          ariaLabel="Pendências e recorrências"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: "pend", label: "Pendências", count: pending.length },
+            { value: "rec", label: "Recorrências", count: recCount },
+          ]}
+        />
       </div>
       <div data-card-list className="sg-elegant-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">
         {tab === "pend" ? (
@@ -226,24 +221,41 @@ function ListView({
             {pending.length === 0 && (
               <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nenhuma pendência em aberto.</p>
             )}
-            {pending.map((p, i) => (
-              <div
-                key={p.id}
-                data-clip-row
-                className={cn("flex items-center gap-3 px-4 py-3", i > 0 && "border-t border-[var(--panel-div)]")}
-              >
-                <CircleAlert className="size-[22px] shrink-0 text-[#d29a9a]" strokeWidth={1.8} />
-                <span className="grid min-w-0 flex-1">
-                  <span className="truncate text-[15px] font-bold leading-tight">{p.title}</span>
-                  <span className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
-                    {p.categoryLabel} · {p.when}
+            {/* Cartões de pendência (mockup 03/12/2026): faixa rosa à esquerda, título forte, tempo à direita,
+                descrição em 1 linha, etiqueta da categoria e autor. O cartão inteiro abre o detalhe. */}
+            <div className="grid gap-2.5 px-[14px] pt-1 lg:px-4">
+              {pending.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  data-clip-row
+                  onClick={p.onDetails}
+                  className="ds-3d relative grid min-w-0 overflow-hidden rounded-[14px] bg-card py-3 pl-[17px] pr-3.5 text-left transition-colors hover:bg-foreground/[0.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-[#c98c8c]" />
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="min-w-0 flex-1 truncate font-display text-[14px] font-bold leading-[19px]">{p.title}</span>
+                    <span
+                      className={cn(
+                        "shrink-0 text-[11.5px] tabular-nums",
+                        p.hot ? "font-bold text-[#c98c8c]" : "font-medium text-muted-foreground",
+                      )}
+                    >
+                      {p.when}
+                    </span>
                   </span>
-                </span>
-                <button type="button" onClick={p.onDetails} className="shrink-0 text-[13px] font-bold text-muted-foreground hover:text-foreground">
-                  Detalhes
+                  {p.description ? (
+                    <span className="mt-1 truncate text-[12.5px] leading-[17px] text-muted-foreground">{p.description}</span>
+                  ) : null}
+                  <span className="mt-2 flex min-w-0 items-center gap-2">
+                    <span className="inline-flex h-5 shrink-0 items-center rounded-[5px] bg-[#c98c8c]/15 px-[7px] text-[10.5px] font-bold text-[#c98c8c]">
+                      {p.categoryLabel}
+                    </span>
+                    <span className="min-w-0 truncate text-[11.5px] text-muted-foreground">Por {p.author}</span>
+                  </span>
                 </button>
-              </div>
-            ))}
+              ))}
+            </div>
           </>
         ) : loading ? (
           <div className="grid place-items-center py-10 text-muted-foreground">

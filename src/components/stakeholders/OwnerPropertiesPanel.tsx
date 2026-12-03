@@ -9,7 +9,6 @@ import {
 } from "@/lib/airbnb-account.functions";
 import { Link } from "@tanstack/react-router";
 import {
-  BookOpen,
   Calendar,
   Check,
   Filter,
@@ -17,7 +16,7 @@ import {
   Link2,
   Lock,
   MapPin,
-  MoreHorizontal,
+  Pencil,
   RefreshCw,
   Search,
   Unlink,
@@ -35,7 +34,7 @@ import {
 } from "@/components/dashboard/panel-chrome";
 import { CoverImage } from "@/components/ui/cover-image";
 import { EmptyState } from "@/components/ds/EmptyState";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -337,24 +336,13 @@ export function OwnerPropertiesPanel({
                     "button, a, input, select, textarea, label, [role='switch'], [role='button'], [data-radix-popper-content-wrapper]",
                   );
                   if (interactive && interactive !== e.currentTarget) return;
-                  onOpen(p.id);
+                  // Toque no card abre o menu de ações (sem botão "⋯", 02/12/2026).
+                  setMenuId(p.id);
                 }}
                 className={`${PANEL_SHELL} flex h-[96px] min-w-0 cursor-pointer overflow-hidden transition-all`}
               >
                 <span className="relative w-24 shrink-0 overflow-hidden bg-foreground/[0.05] text-muted-foreground">
                   <CoverImage urls={[p.hero_image_url, ...(p.gallery_images ?? [])]} />
-                  <span
-                    className={`absolute left-2 top-2 inline-flex h-[22px] items-center gap-1.5 rounded-full bg-background/70 px-[9px] text-[10.5px] font-extrabold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_14%,transparent)] backdrop-blur-sm ${p.active ? "ds-ok" : "ds-atencao"}`}
-                  >
-                    <span aria-hidden className="size-1.5 rounded-full bg-current" />
-                    {p.active ? "Ativo" : "Inativo"}
-                  </span>
-                  {hasActiveGuide(p) ? (
-                    <span className="absolute bottom-2 left-2 inline-flex h-5 items-center gap-[5px] rounded-full bg-background/70 px-[7px] text-[9px] font-extrabold uppercase tracking-[0.08em] text-foreground/85 backdrop-blur-sm">
-                      <BookOpen className="size-2.5" />
-                      Guia
-                    </span>
-                  ) : null}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col justify-between py-2.5 pl-3.5 pr-2.5">
                   <span className="block min-w-0">
@@ -375,16 +363,9 @@ export function OwnerPropertiesPanel({
                           }
                         }}
                       >
-                        <PopoverTrigger asChild>
-                          <button
-                            type="button"
-                            title="Mais opções"
-                            aria-label="Mais opções"
-                            className="-mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                          >
-                            <MoreHorizontal className="size-4" />
-                          </button>
-                        </PopoverTrigger>
+                        <PopoverAnchor asChild>
+                          <span aria-hidden className="size-0 shrink-0" />
+                        </PopoverAnchor>
                         <PopoverContent align="end" className="w-60 p-1.5">
                           {transferId === p.id ? (
                             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-2.5">
@@ -441,7 +422,7 @@ export function OwnerPropertiesPanel({
                                 params={{ id: p.id }}
                                 className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary"
                               >
-                                <span aria-hidden className="size-3.5" /> Editar imóvel
+                                <Pencil className="size-3.5 text-muted-foreground" /> Editar imóvel
                               </Link>
                               <MenuItem
                                 icon={<Link2 className="size-3.5 text-muted-foreground" />}
@@ -488,12 +469,11 @@ export function OwnerPropertiesPanel({
                         {(p.owner_contact_id && ownersById[p.owner_contact_id]?.name) || owner.name}
                       </span>
                     </span>
-                    {/* Chavinha de ativar anúncio (mockup `.sw`: 36×20, igual ao Switch do sistema). */}
+                    {/* Chave de status do anúncio (regra global de 02/12/2026: 24×14, ligada verde, desligada cinza). */}
                     <Switch
                       checked={p.active}
                       onCheckedChange={(v) => setConfirm({ id: p.id, next: v })}
                       aria-label={p.active ? "Desativar anúncio" : "Ativar anúncio"}
-                      className="data-[state=checked]:ds-ok-solid data-[state=unchecked]:bg-foreground/[0.14] [&>span]:bg-muted-foreground data-[state=checked]:[&>span]:bg-white"
                     />
                   </span>
                 </span>

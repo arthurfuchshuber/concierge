@@ -112,6 +112,7 @@ import { formatIntlPhone } from "@/lib/masks";
 import conciergeLogo from "@/assets/concierge-logo.png";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ABRIR_MENU_EVENT } from "@/components/ui/tela-cheia-top";
+import { CoverImage } from "@/components/ui/cover-image";
 import { isDecisionHandoffReason } from "@/lib/guest-ai-decision";
 import { conversationsLabel, regionalTitle } from "@/lib/regional-situation";
 import { useRestorableState } from "@/lib/window-restore";
@@ -253,6 +254,10 @@ function SystemBar({ onMenu }: { onMenu: () => void }) {
 
 const VOLTAR =
   "inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-0.5 rounded-[8px] bg-[color-mix(in_oklab,var(--foreground)_9%,transparent)] pl-1.5 pr-2.5 text-[12px] font-bold text-foreground/80 transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_16%,transparent)] hover:text-foreground";
+
+/** "‹ Voltar" sobre a foto de capa: tonalidade fixa (véu escuro + branco), regra de 13/11/2026. */
+const VOLTAR_ON_COVER =
+  "inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-0.5 rounded-[8px] bg-black/35 pl-1.5 pr-2.5 text-[12px] font-bold text-white/90 backdrop-blur-[6px] transition-colors hover:bg-black/50";
 
 export function ConversationView({ conversationId, compact, myUserId, stay, owner, layout = "desktop", onBack }: Props) {
   const mobile = layout === "mobile";
@@ -580,6 +585,12 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   const propertyName = (conv?.properties as { name?: string } | null)?.name ?? "Guia";
   const propertyOwnerName = (q.data as { propertyOwnerName?: string | null } | undefined)?.propertyOwnerName ?? null;
   const ownerName = (owner?.name ?? propertyOwnerName)?.trim() || null;
+  // Capa do cabeçalho do celular (regra de 02/12/2026): foto do imóvel centralizada, cores originais.
+  const coverProp = conv?.properties as { hero_image_url?: string | null; gallery_images?: string[] | null } | null;
+  const coverUrls = [coverProp?.hero_image_url ?? null, ...(coverProp?.gallery_images ?? [])].filter(
+    (u): u is string => typeof u === "string" && u.trim().length > 0,
+  );
+  const onCover = coverUrls.length > 0;
 
   const isMine = !!(conv?.assigned_to && myUserId && conv.assigned_to === myUserId);
   const pausaMinutos = minutesLeft(conv);
@@ -721,6 +732,11 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
     </div>
   );
 
+  /* Quadro da reserva: sobre a capa vira um véu escuro translúcido com textos claros (mockup do chat do hóspede). */
+  const STAY_BOX = onCover
+    ? /* `dark` só neste quadro: as cores do tema escuro (textos claros) valem sobre o véu, nos dois temas. */
+      "dark rounded-[12px] bg-black/35 text-foreground ring-1 ring-white/10 backdrop-blur-[6px]"
+    : "ds-well";
   const mobileStay = stayView ? (
     stayCollapsed ? (
       <div
@@ -730,7 +746,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
         aria-label="Mostrar todas as informações da reserva"
         onClick={() => setStayOverride(false)}
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setStayOverride(false)}
-        className="ds-well flex min-w-0 cursor-pointer items-center gap-2 py-1.5 pl-3 pr-2"
+        className={`${STAY_BOX} flex min-w-0 cursor-pointer items-center gap-2 py-1.5 pl-3 pr-2`}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3 whitespace-nowrap text-[12px] font-medium">
           <StayGuestLine name={guestName} />
@@ -752,7 +768,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
         aria-label="Recolher as informações da reserva"
         onClick={() => setStayOverride(true)}
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setStayOverride(true)}
-        className="ds-well flex min-w-0 cursor-pointer items-start gap-2 py-2.5 pl-3 pr-2"
+        className={`${STAY_BOX} flex min-w-0 cursor-pointer items-start gap-2 py-2.5 pl-3 pr-2`}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
           <StayGuestLine name={guestName} />
@@ -765,7 +781,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
       </div>
     )
   ) : (
-    <div className="ds-well flex min-w-0 items-center gap-2 py-2.5 pl-3 pr-2">
+    <div className={`${STAY_BOX} flex min-w-0 items-center gap-2 py-2.5 pl-3 pr-2`}>
       <div className="min-w-0 flex-1">
         <StayGuestLine name={guestName} />
       </div>
@@ -781,15 +797,30 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
           window.setTimeout(() => window.dispatchEvent(new Event(ABRIR_MENU_EVENT)), 0);
         }}
       />
-      <div className="relative shrink-0 border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] bg-background px-[14px] pt-3.5 pb-3">
-        <div className="flex flex-col gap-2">
+      <div
+        className={`relative shrink-0 overflow-hidden px-[14px] pt-3.5 pb-3 ${
+          onCover ? "bg-secondary/60" : "border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] bg-background"
+        }`}
+      >
+        {onCover ? (
+          /* Foto centralizada, cores originais e desfoque mínimo; a leitura vem da sombra dos textos e do véu do quadro. */
+          <div aria-hidden className="absolute inset-0 origin-center scale-[1.02] [filter:blur(1px)]">
+            <CoverImage urls={coverUrls} empty={false} />
+          </div>
+        ) : null}
+        <div className="relative flex flex-col gap-2">
           <div className="ds-card-lines min-w-0">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="ds-card-title min-w-0 flex-1 truncate leading-tight" title={propertyName}>
+              <span
+                className={`ds-card-title min-w-0 flex-1 truncate leading-tight ${
+                  onCover ? "text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]" : ""
+                }`}
+                title={propertyName}
+              >
                 {propertyName}
               </span>
               {onBack ? (
-                <button type="button" onClick={onBack} className={VOLTAR}>
+                <button type="button" onClick={onBack} className={onCover ? VOLTAR_ON_COVER : VOLTAR}>
                   <ChevronLeft className="size-[15px]" strokeWidth={2.4} />
                   Voltar
                 </button>
@@ -797,7 +828,13 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             </div>
             {ownerName ? (
               <div className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden text-xs">
-                <span className="min-w-0 truncate font-semibold text-foreground">{ownerName}</span>
+                <span
+                  className={`min-w-0 truncate font-semibold ${
+                    onCover ? "text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]" : "text-foreground"
+                  }`}
+                >
+                  {ownerName}
+                </span>
               </div>
             ) : null}
           </div>
@@ -1699,6 +1736,7 @@ export function ConversationList({
         const tag = chatStatus?.[c.id] ? <ChatStatusTag label={chatStatus[c.id]} className={stayTagClass(stay)} /> : null;
         if (layout === "mobile") {
           const sel = isActive ? " bg-[var(--card-surface-hover)] ring-1 ring-inset ring-foreground/10" : " bg-[var(--card-surface)]";
+          /* Etiqueta de status À DIREITA do período (mockup "Atendimento · Lista", 03/12/2026). */
           const period = stay.checkin ? (
             <div className={`flex flex-wrap items-center gap-1.5 text-[11.5px] tabular-nums ${stayToneText(stay, "text-muted-foreground")}`}>
               <span>
@@ -1712,7 +1750,10 @@ export function ConversationList({
                   </span>
                 </>
               ) : null}
+              {tag ? <span className="ml-[9px]">{tag}</span> : null}
             </div>
+          ) : tag ? (
+            <div className="flex">{tag}</div>
           ) : null;
           return (
             <div
@@ -1730,7 +1771,6 @@ export function ConversationList({
                   <span className="ds-card-title flex-1 leading-tight" title={title}>
                     {title}
                   </span>
-                  {tag}
                   {!resolved ? <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{ago}</span> : null}
                 </div>
                 {owner?.name ? (
@@ -1742,7 +1782,6 @@ export function ConversationList({
                   <span className="min-w-0 shrink truncate text-[13px] font-semibold">{displayName}</span>
                 </div>
                 {period}
-                {!resolved && c.handoff_reason ? <p className="truncate text-[11.5px] text-muted-foreground">{c.handoff_reason}</p> : null}
               </div>
             </div>
           );

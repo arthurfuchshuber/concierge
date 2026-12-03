@@ -13,7 +13,8 @@ import {
   LogIn,
   LogOut,
   MapPin,
-  MoreHorizontal,
+  Pencil,
+  Power,
   Link2,
   RefreshCw,
   Users,
@@ -65,6 +66,14 @@ import { ClampName } from "@/components/ui/clamp-name";
 import { getPendingFullConnections } from "@/lib/channex-full-connect.functions";
 import type { PropertyConnectionRow } from "@/lib/property-connection";
 import { useRestorableState } from "@/lib/window-restore";
+import { MiniSwitch } from "@/components/admin-pages/admin-mobile-ui";
+import { bulkUpdateProperties } from "@/lib/properties.functions";
+
+/** Linhas do menu de ações do imóvel (agrupadas, com divisória; 02/12/2026). */
+const MENU_ITEM =
+  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40";
+const MENU_ICON = "size-3.5 shrink-0 text-muted-foreground";
+const MENU_SEP = "mx-2.5 my-1 h-px bg-border/70";
 
 /**
  * ABA "IMÓVEIS" DA PÁGINA PROPRIETÁRIOS (mockups aprovados, 13/10/2026).
@@ -72,8 +81,9 @@ import { useRestorableState } from "@/lib/window-restore";
  * Lista rápida de todos os imóveis da conta no modelo do card de Guias
  * Digitais (foto colada à esquerda, altura cheia), mas com 104px de altura:
  * título (1 linha, com reticências), cidade/UF e, por último,
- * só o nome + ícone de mensagem padrão. A situação (Ativo /
- * Inativo — definição de `property-connection.ts`) vai sobre a foto.
+ * só o nome do proprietário. A situação (ativo/inativo — definição de
+ * `property-connection.ts`) é a chave de status no canto inferior direito
+ * (02/12/2026: sem etiqueta "Ativo" sobre a foto e sem botão "⋯").
  *
  * A situação se filtra num botão de seleção múltipla ao lado da busca, que
  * mostra a palavra inteira da seleção atual (Todos / Ativos / Inativos).
@@ -142,6 +152,24 @@ export function OwnerPropertiesList({
     } finally {
       setRefreshingId(null);
       setMenuId(null);
+    }
+  }
+  // Ativar/Desativar Guia Digital (menu do imóvel, 02/12/2026): guia ativo = guia publicado.
+  const bulkUpdate = useServerFn(bulkUpdateProperties);
+  const [guideBusyId, setGuideBusyId] = useState<string | null>(null);
+  async function setGuide(propertyId: string, next: boolean) {
+    setMenuId(null);
+    setGuideBusyId(propertyId);
+    try {
+      await bulkUpdate({ data: { ids: [propertyId], patch: { published: next }, mode: "overwrite" } });
+      toast.success(next ? "Guia Digital ativado." : "Guia Digital desativado.");
+      for (const key of ["stakeholders", "properties", "property", "my-properties"]) {
+        void qc.invalidateQueries({ queryKey: [key] });
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível atualizar o Guia Digital.");
+    } finally {
+      setGuideBusyId(null);
     }
   }
   const accountsFn = useServerFn(listAirbnbAccounts);
@@ -492,7 +520,7 @@ export function OwnerPropertiesList({
               <div
                 key={p.id}
                 onClick={(e) => {
-                  // Igual aos Guias Digitais: toque em qualquer ponto abre o menu ⋯.
+                  // Igual aos Guias Digitais: toque em qualquer ponto do card abre o menu de ações.
                   const el = e.target as HTMLElement | null;
                   const interactive = el?.closest(
                     "button, a, input, select, textarea, label, [role='button'], [data-radix-popper-content-wrapper]",
@@ -504,12 +532,6 @@ export function OwnerPropertiesList({
               >
                 <span className="relative w-24 shrink-0 overflow-hidden bg-foreground/[0.05] text-muted-foreground">
                   <CoverImage urls={[p.hero_image_url, ...(p.gallery_images ?? [])]} />
-                  <span
-                    className={`absolute left-2 top-2 inline-flex h-[22px] items-center gap-1.5 rounded-full bg-background/70 px-2.5 text-[10.5px] font-extrabold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_14%,transparent)] backdrop-blur-sm ${p.pending ? "ds-falta" : p.active ? "ds-ok" : "ds-atencao"}`}
-                  >
-                    <span aria-hidden className="size-1.5 rounded-full bg-current" />
-                    {p.pending ? "Sem conexão" : p.active ? "Ativo" : "Inativo"}
-                  </span>
                   {!p.active && dismissedIds.has(p.id) ? (
                     <span className="absolute inset-x-2 bottom-2 inline-flex h-5 items-center justify-center whitespace-nowrap rounded-full bg-background/80 px-1 text-[10px] font-bold text-muted-foreground backdrop-blur-sm">
                       Não sincronizar
@@ -519,8 +541,8 @@ export function OwnerPropertiesList({
                 <span className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 py-2.5 pl-3.5 pr-2.5">
                   <span className="grid min-w-0 gap-1.5">
                     {/* Título + ícone do dossiê (pedido explícito, 21/10/2026): o título termina
-                        ANTES do ícone, que fica alinhado à direita, na mesma coluna do ⋯ da linha
-                        de baixo (mesmo tamanho: size-7). */}
+                        ANTES do ícone, que fica alinhado à direita, na mesma coluna da chave de status
+                        da linha de baixo. */}
                     <span className="flex min-w-0 items-start gap-1">
                       <ClampName
                         text={p.name}
@@ -529,8 +551,8 @@ export function OwnerPropertiesList({
                       <Link
                         to="/admin/playbook/$id"
                         params={{ id: p.id }}
-                        title="Playbook do imóvel"
-                        aria-label={`Playbook do imóvel ${p.name}`}
+                        title="Dossiê do imóvel"
+                        aria-label={`Dossiê do imóvel ${p.name}`}
                         className="-mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                       >
                         <FileText className="size-4" />
@@ -544,8 +566,6 @@ export function OwnerPropertiesList({
                             <span className="min-w-0 truncate">{place}</span>
                           </>
                         ) : null}
-                        {/* A etiqueta "Airbnb · Conectado" saiu (pedido explícito, 21/10/2026): conectado é o
-                            normal e não precisa de selo. Só o aviso de ativação pendente continua. */}
                         {p.airbnbListingId && pendingFullIds.has(p.id) ? (
                           <span className="ml-auto shrink-0 whitespace-nowrap text-[10.5px] font-extrabold ds-atencao">
                             Pendente de ativação
@@ -568,57 +588,73 @@ export function OwnerPropertiesList({
                         </span>
                       </span>
                     )}
+                    {/* CHAVE DE STATUS (mockup Imóveis, 02/12/2026): no lugar do antigo "⋯" e da etiqueta
+                        "Ativo" sobre a foto. Ligada (verde) = imóvel ativo, conectado ao Airbnb; desligada
+                        (cinza ofuscado) = sem conexão. Ligar um imóvel inativo abre a sincronização. O
+                        menu de ações abre tocando no card. */}
                     <Popover
                       open={menuId === p.id}
                       onOpenChange={(o) => setMenuId(o ? p.id : null)}
                     >
                       <PopoverTrigger asChild>
-                        <button
-                          type="button"
-                          title="Mais opções"
-                          aria-label="Mais opções"
-                          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                        >
-                          <MoreHorizontal className="size-4" />
-                        </button>
+                        <span className="inline-flex size-7 shrink-0 items-center justify-center">
+                          <MiniSwitch
+                            on={p.active && !p.pending}
+                            label={p.active ? "Imóvel ativo" : "Imóvel inativo — ligar para sincronizar com o Airbnb"}
+                            onChange={(next) => {
+                              if (next && !p.active) {
+                                if (airbnbAccounts.length === 0) {
+                                  setFlow({ type: "connect" });
+                                  return;
+                                }
+                                setFlow({
+                                  type: "syncProperty",
+                                  property: {
+                                    id: p.id,
+                                    name: p.name,
+                                    ownerName: ownerName || null,
+                                    ownerPhone: p.owner?.phone,
+                                    ownerPhoneCountry: p.owner?.phone_country,
+                                  },
+                                });
+                                return;
+                              }
+                              if (p.pending === "chat") {
+                                void retryChat(p.id);
+                                return;
+                              }
+                              toast.info("O imóvel fica ativo enquanto o anúncio estiver conectado ao Airbnb.");
+                            }}
+                          />
+                        </span>
                       </PopoverTrigger>
-                      <PopoverContent align="end" className="w-56 p-1.5">
-                        {p.pending === "chat" ? (
-                          <button
-                            type="button"
-                            onClick={() => void retryChat(p.id)}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary"
-                          >
-                            <RefreshCw className="size-3.5 text-muted-foreground" /> Tentar ativar o
-                            chat de novo
-                          </button>
-                        ) : null}
+                      <PopoverContent align="end" className="w-60 p-1.5">
+                        {/* Grupo 1 — o imóvel em si. */}
+                        <button type="button" onClick={() => { setMenuId(null); setInfoId(p.id); }} className={MENU_ITEM}>
+                          <Info className={MENU_ICON} /> Ver Informações
+                        </button>
+                        <Link to="/admin/properties/$id" params={{ id: p.id }} className={MENU_ITEM}>
+                          <Pencil className={MENU_ICON} /> Editar Imóvel
+                        </Link>
                         {p.active ? (
                           <button
                             type="button"
                             disabled={refreshingId !== null}
                             onClick={() => void refreshListing(p.id)}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-60"
+                            className={MENU_ITEM}
                           >
-                            <RefreshCw
-                              className={`size-3.5 text-muted-foreground ${refreshingId === p.id ? "animate-spin" : ""}`}
-                            />{" "}
-                            {refreshingId === p.id ? "Atualizando…" : "Atualizar anúncio"}
+                            <RefreshCw className={`${MENU_ICON} ${refreshingId === p.id ? "animate-spin" : ""}`} />
+                            {refreshingId === p.id ? "Atualizando…" : "Atualizar Anúncio"}
+                          </button>
+                        ) : null}
+                        {p.pending === "chat" ? (
+                          <button type="button" onClick={() => void retryChat(p.id)} className={MENU_ITEM}>
+                            <RefreshCw className={MENU_ICON} /> Tentar Ativar o Chat de Novo
                           </button>
                         ) : null}
                         {!p.active && dismissedIds.has(p.id) ? (
-                          <button
-                            type="button"
-                            onClick={() => void backToSync(p.id)}
-                            className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-bold transition-colors hover:bg-secondary"
-                          >
-                            <RefreshCw className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                            <span className="grid min-w-0 gap-0.5">
-                              Voltar a sincronizar
-                              <small className="text-[11px] font-medium leading-snug text-muted-foreground">
-                                Volta a aparecer no aviso até ser vinculado ao Airbnb.
-                              </small>
-                            </span>
+                          <button type="button" onClick={() => void backToSync(p.id)} className={MENU_ITEM}>
+                            <RefreshCw className={MENU_ICON} /> Voltar a Sincronizar
                           </button>
                         ) : null}
                         {!p.active ? (
@@ -638,105 +674,61 @@ export function OwnerPropertiesList({
                                 },
                               });
                             }}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-bold transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
+                            className={MENU_ITEM}
                           >
-                            <RefreshCw className="size-3.5 text-muted-foreground" /> Sincronizar com
-                            o Airbnb
+                            <RefreshCw className={MENU_ICON} /> Sincronizar com o Airbnb
                           </button>
                         ) : null}
-                        <Link
-                          to="/admin/properties/$id"
-                          params={{ id: p.id }}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
-                        >
-                          <span aria-hidden className="size-3.5" /> Editar imóvel
-                        </Link>
-                        {hasActiveGuide(p) ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMenuId(null);
-                              openPublicGuide(p.slug);
-                            }}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
-                          >
-                            <BookOpen className="size-3.5 text-muted-foreground" /> Ver o Guia
-                            Digital
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          disabled={!mapsLinkOf(p)}
-                          onClick={() => {
-                            setMenuId(null);
-                            copyText(mapsLinkOf(p) ?? "", "Link do Maps copiado");
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
-                        >
-                          <Link2 className="size-3.5 text-muted-foreground" /> Copiar link do Maps
+                        <div className={MENU_SEP} />
+                        {/* Grupo 2 — instruções. */}
+                        <button type="button" onClick={() => { setMenuId(null); setInstr({ id: p.id, kind: "checkin" }); }} className={MENU_ITEM}>
+                          <LogIn className={MENU_ICON} /> Instruções de Check-In
                         </button>
+                        <button type="button" onClick={() => { setMenuId(null); setInstr({ id: p.id, kind: "checkout" }); }} className={MENU_ITEM}>
+                          <LogOut className={MENU_ICON} /> Instruções de Checkout
+                        </button>
+                        <div className={MENU_SEP} />
+                        {/* Grupo 3 — localização e anúncio. */}
                         <button
                           type="button"
                           disabled={!fullAddressOf(p)}
-                          onClick={() => {
-                            setMenuId(null);
-                            copyText(fullAddressOf(p), "Endereço copiado");
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
+                          onClick={() => { setMenuId(null); copyText(fullAddressOf(p), "Endereço copiado"); }}
+                          className={MENU_ITEM}
                         >
-                          <Copy className="size-3.5 text-muted-foreground" /> Copiar endereço
+                          <Copy className={MENU_ICON} /> Copiar Endereço
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setMenuId(null);
-                            setInfoId(p.id);
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
+                          disabled={!mapsLinkOf(p)}
+                          onClick={() => { setMenuId(null); copyText(mapsLinkOf(p) ?? "", "Link do Maps copiado"); }}
+                          className={MENU_ITEM}
                         >
-                          <Info className="size-3.5 text-muted-foreground" /> Ver informações
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMenuId(null);
-                            setInstr({ id: p.id, kind: "checkin" });
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
-                        >
-                          <LogIn className="size-3.5 text-muted-foreground" /> Instruções de
-                          Check-In
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMenuId(null);
-                            setInstr({ id: p.id, kind: "checkout" });
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
-                        >
-                          <LogOut className="size-3.5 text-muted-foreground" /> Instruções de
-                          Checkout
+                          <Link2 className={MENU_ICON} /> Copiar Link do Maps
                         </button>
                         {airbnbUrlOf(p) ? (
-                          <a
-                            href={airbnbUrlOf(p) ?? undefined}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => setMenuId(null)}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
-                          >
-                            <ExternalLink className="size-3.5 text-muted-foreground" /> Abrir no
-                            Airbnb
+                          <a href={airbnbUrlOf(p) ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => setMenuId(null)} className={MENU_ITEM}>
+                            <ExternalLink className={MENU_ICON} /> Abrir no Airbnb
                           </a>
                         ) : (
-                          <button
-                            type="button"
-                            disabled
-                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
-                          >
-                            <ExternalLink className="size-3.5 text-muted-foreground" /> Abrir no
-                            Airbnb
+                          <button type="button" disabled className={MENU_ITEM}>
+                            <ExternalLink className={MENU_ICON} /> Abrir no Airbnb
+                          </button>
+                        )}
+                        <div className={MENU_SEP} />
+                        {/* Grupo 4 — o Guia Digital, SEMPRE por último (regra de 02/12/2026). Todo imóvel
+                            sincronizado já nasce com o guia: não existe "Criar". */}
+                        {hasActiveGuide(p) ? (
+                          <>
+                            <button type="button" onClick={() => { setMenuId(null); openPublicGuide(p.slug); }} className={MENU_ITEM}>
+                              <BookOpen className={MENU_ICON} /> Ver Guia Digital
+                            </button>
+                            <button type="button" disabled={guideBusyId === p.id} onClick={() => void setGuide(p.id, false)} className={MENU_ITEM}>
+                              <Power className={MENU_ICON} /> Desativar Guia Digital
+                            </button>
+                          </>
+                        ) : (
+                          <button type="button" disabled={guideBusyId === p.id || !p.slug} onClick={() => void setGuide(p.id, true)} className={MENU_ITEM}>
+                            <Power className={MENU_ICON} /> Ativar Guia Digital
                           </button>
                         )}
                       </PopoverContent>
@@ -752,16 +744,21 @@ export function OwnerPropertiesList({
       <PropertyInstructionsDialog
         property={items.find((i) => i.id === instr?.id) ?? null}
         kind={instr?.kind ?? "checkin"}
+        ownerName={(() => {
+          const it = items.find((i) => i.id === instr?.id);
+          return it ? ownerNameOf(it) : null;
+        })()}
         onOpenChange={(o) => !o && setInstr(null)}
       />
       <PropertyInfoDialog
         property={infoItem ?? null}
-        active={!!infoItem?.active}
         ownerName={
           infoItem?.owner ? String(infoItem.owner.trade_name || infoItem.owner.name || "") : ""
         }
-        ownerPhone={infoItem?.owner?.phone}
-        ownerPhoneCountry={infoItem?.owner?.phone_country}
+        onActivateGuide={(id) => {
+          setInfoId(null);
+          void setGuide(id, true);
+        }}
         onOpenChange={(o) => !o && setInfoId(null)}
       />
     </div>

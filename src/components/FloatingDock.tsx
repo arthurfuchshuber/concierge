@@ -246,32 +246,23 @@ export function FloatingDock({
         <>
           {/* Desktop: janela do mesmo tamanho da do atendimento. */}
           <div
-            className="fixed bottom-6 right-6 hidden h-[560px] w-[420px] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl lg:flex"
+            className="fixed bottom-6 right-6 hidden h-[560px] w-[420px] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl [--win-radius:16px] lg:flex"
             style={{ zIndex: 2147483000, pointerEvents: "auto" }}
             onPointerDown={(e) => e.stopPropagation()}
           >
             <AssistantPanel onClose={() => setAssistantOpen(false)} />
           </div>
 
-          {/* Celular: ocupa a tela, que é o único jeito de a conversa caber. */}
+          {/* Celular: TELA CHEIA logo abaixo da barra do sistema (mockup "Assistente", 02/12/2026), como as
+              demais janelas que viraram tela; com o teclado aberto ocupa só a área visível acima dele. */}
           <div
             className="lg:hidden"
             // Mesma âncora do Atendimento (ver useVisualViewport).
-            style={{ ...viewportOverlayStyle(viewport), zIndex: 2147483000, pointerEvents: "auto" }}
+            style={{ ...viewportOverlayStyle(viewport), zIndex: 2147483000, pointerEvents: "none" }}
           >
-            <button
-              aria-label="Fechar"
-              onClick={() => setAssistantOpen(false)}
-              className="absolute inset-0 bg-black/40"
-            >
-              <X className="sr-only" />
-            </button>
-            {/* Com o teclado aberto o painel encolhe pelo rodapé em vez de
-                escorregar para cima — é o que mantém o cabeçalho visível
-                (mesmo tratamento do chat do hóspede, ver useVisualViewport). */}
             <div
-              className="absolute inset-x-3 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
-              style={{ top: viewport.keyboardOpen ? "0.5rem" : "3rem", bottom: "0.75rem" }}
+              className="absolute inset-x-0 bottom-0 flex min-h-0 flex-col overflow-hidden bg-background [--win-radius:0px]"
+              style={{ top: viewport.keyboardOpen ? 0 : 60, pointerEvents: "auto" }}
             >
               <AssistantPanel onClose={() => setAssistantOpen(false)} />
             </div>

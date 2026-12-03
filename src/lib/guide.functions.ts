@@ -257,7 +257,9 @@ export const getPublicGuide = createServerFn({ method: "POST" })
       if (groupId) q = q.eq("group_id", groupId);
       else q = q.eq("property_id", prop.id).is("group_id", null);
       const { data } = await q;
-      cityReferences = data ?? [];
+      // Pertinho × Pela Cidade nunca se misturam: o que já está no Pertinho sai da cidade.
+      const { cityExclusive } = await import("@/lib/poi-exclusivity");
+      cityReferences = cityExclusive(data ?? [], children.recommendations as Array<{ place_id?: string | null; name?: string | null }>);
     }
 
 
