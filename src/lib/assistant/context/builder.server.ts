@@ -3,6 +3,7 @@
 // Nada aqui lê segredo: só nomes, contagens e estado de conexão.
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import { renderRouteCatalog, routeLabelFor } from "./routes";
+import { loadPanorama, renderPanoramaLines } from "../portfolio-360";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyClient = { from: (t: string) => any };
@@ -29,6 +30,8 @@ export type AssistantScope = {
   isAccountOwner: boolean;
   integrations: string[];
   personal: string[];
+  // linhas do panorama macro do dia (opcional: falha de leitura só tira a linha)
+  panorama?: string[];
 };
 
 async function safe<T>(fn: () => PromiseLike<T> | T, fallback: T): Promise<T> {
@@ -94,6 +97,17 @@ export async function loadAssistantScope(params: {
   if (airbnb.length)
     integrations.push(`Airbnb/Channex (${airbnb.length} conta${airbnb.length > 1 ? "s" : ""})`);
   if (fiscal.length) integrations.push("Fiscal (Focus NFe)");
+  const panorama = await safe(
+    async () =>
+      renderPanoramaLines(
+        await loadPanorama({
+          db,
+          properties: props.map((p) => ({ id: p.id, name: p.name ?? "(sem nome)" })),
+          periodo: "hoje",
+        }),
+      ),
+    [] as string[],
+  );
   return {
     propertyCount: ids.length,
     properties: props.slice(0, MAX_LISTED).map((p) => ({ id: p.id, name: p.name ?? "(sem nome)" })),
@@ -101,6 +115,7 @@ export async function loadAssistantScope(params: {
     isAccountOwner,
     integrations,
     personal: gcal ? ["Google Agenda (conexão pessoal de quem está conversando)"] : [],
+    panorama,
   };
 }
 
@@ -129,6 +144,7 @@ export function renderAssistantContext(params: {
   if (scope.properties.length) {
     lines.push(scope.properties.map((p) => `· ${p.name} — /admin/properties/${p.id}`).join("\n"));
   }
+  if (scope.panorama?.length) lines.push(...scope.panorama);
   lines.push(
     scope.integrations.length
       ? `Integrações ativas na empresa: ${scope.integrations.join("; ")}.`

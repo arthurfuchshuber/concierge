@@ -6,7 +6,28 @@
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { buildDisputeDossier } from "./dispute-dossier";
-import { ledgerTotals, reconcileProperty, repasseLiquido, type ReconcileReservation } from "./finance-reconcile";
+import {
+  consolidateFinance,
+  filterProperties,
+  groupComplexes,
+  loadPanorama,
+  norm,
+  occupancyByProperty,
+  describeProperty,
+  complexKey,
+  periodWindow,
+  todayInSaoPaulo,
+  PERIODOS,
+  PORTFOLIO_COLUMNS,
+  type Periodo,
+  type PropertyRow,
+} from "./portfolio-360";
+import {
+  ledgerTotals,
+  reconcileProperty,
+  repasseLiquido,
+  type ReconcileReservation,
+} from "./finance-reconcile";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyClient = { from: (t: string) => any };
@@ -114,7 +135,10 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
           propertyId: { type: "string", description: "Id do imóvel." },
           de: { type: "string", description: "Início do período, YYYY-MM-DD." },
           ate: { type: "string", description: "Fim do período (inclusive), YYYY-MM-DD." },
-          taxaGestaoPct: { type: "number", description: "Taxa de gestão em % sobre as diárias brutas (opcional)." },
+          taxaGestaoPct: {
+            type: "number",
+            description: "Taxa de gestão em % sobre as diárias brutas (opcional).",
+          },
         },
         ["propertyId", "de", "ate"],
       ),
@@ -152,7 +176,11 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
         );
         const pctRaw = args.taxaGestaoPct;
         const pct =
-          pctRaw == null || pctRaw === "" || !Number.isFinite(Number(pctRaw)) || Number(pctRaw) < 0 || Number(pctRaw) > 100
+          pctRaw == null ||
+          pctRaw === "" ||
+          !Number.isFinite(Number(pctRaw)) ||
+          Number(pctRaw) < 0 ||
+          Number(pctRaw) > 100
             ? null
             : Number(pctRaw);
         const repasse = repasseLiquido(rec.totais, lanc, pct);
@@ -172,13 +200,247 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
       },
     },
     {
+      name: "panorama_geral_operacao",
+      description:
+        "Saúde da operação INTEIRA (todos os imóveis que a pessoa enxerga) num período: check-ins, check-outs, limpezas aguardando/em andamento/concluídas, ocupação global, pendências abertas (manutenção e alta prioridade), alertas e os 3 imóveis com mais manutenção aberta. Só leitura. Use para perguntas de visão geral ('como está o dia', 'o que preciso olhar').",
+      parameters: schema(
+        { periodo: { type: "string", enum: PERIODOS, description: "hoje, amanha, 7dias ou mes." } },
+        ["periodo"],
+      ),
+      execute: async (args) => {
+        const periodo = (PERIODOS as string[]).includes(String(args.periodo))
+          ? (String(args.periodo) as Periodo)
+          : "hoje";
+        if (!ctx.propertyIds.length) return { imoveisAtivos: 0, orientacao: NO_ACCESS_HINT };
+        const { data, error } = await db
+          .from("properties")
+          .select("id, name")
+          .in("id", ctx.propertyIds)
+          .limit(500);
+        if (error) return { erro: "Não consegui ler os imóveis agora." };
+        const props = ((data ?? []) as Array<{ id: string; name: string | null }>).map((p) => ({
+          id: p.id,
+          name: p.name ?? "(sem nome)",
+        }));
+        return loadPanorama({ db, properties: props, periodo });
+      },
+    },
+    {
+      name: "consultar_portfolico_comparativo",
+      description:
+        "Lista COMPARATIVA dos imóveis que a pessoa enxerga, com filtros opcionais: cidade, bairro (procurado no texto do endereço), endereço/nome, capacidade mínima de hóspedes, comodidades (ex.: piscina, ar, garagem) e ids. Devolve capacidade, quartos, banheiros, situação de ocupação no período (padrão: próximos 7 dias) e se divide edifício/complexo com outro imóvel. Só leitura.",
+      parameters: schema(
+        {
+          cidade: { type: ["string", "null"] },
+          bairro: { type: ["string", "null"] },
+          endereco: { type: ["string", "null"] },
+          capacidade_minima: { type: ["number", "null"] },
+          comodidades: { type: ["array", "null"], items: { type: "string" } },
+          ids: { type: ["array", "null"], items: { type: "string" } },
+          periodo: {
+            type: "string",
+            enum: PERIODOS,
+            description: "Período da ocupação (padrão 7dias).",
+          },
+        },
+        [],
+      ),
+      execute: async (args) => {
+        if (!ctx.propertyIds.length) return { total: 0, imoveis: [], orientacao: NO_ACCESS_HINT };
+        const { data, error } = await db
+          .from("properties")
+          .select(PORTFOLIO_COLUMNS)
+          .in("id", ctx.propertyIds)
+          .limit(500);
+        if (error) return { erro: "Não consegui ler os imóveis agora." };
+        const todos = (data ?? []) as PropertyRow[];
+        const periodo = (PERIODOS as string[]).includes(String(args.periodo))
+          ? (String(args.periodo) as Periodo)
+          : "7dias";
+        const { de, ate } = periodWindow(periodo, todayInSaoPaulo());
+        const filtrados = filterProperties(todos, {
+          cidade: typeof args.cidade === "string" ? args.cidade : null,
+          bairro: typeof args.bairro === "string" ? args.bairro : null,
+          endereco: typeof args.endereco === "string" ? args.endereco : null,
+          capacidadeMinima:
+            typeof args.capacidade_minima === "number" ? args.capacidade_minima : null,
+          comodidades: Array.isArray(args.comodidades) ? args.comodidades.map(String) : null,
+          ids: Array.isArray(args.ids) ? args.ids.map(String) : null,
+        }).slice(0, 100);
+        const alvo = filtrados.map((p) => p.id);
+        let stays: Array<{
+          property_id: string;
+          checkin_date: string;
+          checkout_date: string;
+          status: string;
+        }> = [];
+        const lacunas: string[] = [];
+        if (alvo.length) {
+          const r = await db
+            .from("property_reservations")
+            .select("property_id, checkin_date, checkout_date, status")
+            .in("property_id", alvo)
+            .in("status", ["confirmed", "completed"])
+            .lte("checkin_date", ate)
+            .gte("checkout_date", de)
+            .limit(3000);
+          if (r.error) lacunas.push("não consegui ler a ocupação");
+          else stays = r.data ?? [];
+        }
+        const occ = occupancyByProperty(stays, alvo, de, ate);
+        const porEndereco = new Map<string, number>();
+        for (const p of todos) {
+          const k = complexKey(p);
+          if (k) porEndereco.set(k, (porEndereco.get(k) ?? 0) + 1);
+        }
+        return {
+          periodo: { de, ate },
+          total: filtrados.length,
+          imoveis: filtrados.map((p) =>
+            describeProperty(
+              p,
+              lacunas.length ? undefined : occ.get(p.id),
+              porEndereco.get(complexKey(p) ?? "") ?? 1,
+            ),
+          ),
+          lacunas,
+          orientacao: filtrados.length ? undefined : NO_ACCESS_HINT,
+        };
+      },
+    },
+    {
+      name: "conciliar_financeiro_consolidado",
+      description:
+        "Concilia o financeiro de VÁRIOS imóveis de uma vez (check-in entre `de` e `ate`): faturamento bruto, comissões do canal, taxa de limpeza, despesas do livro-caixa, repasse líquido global e rankings dos imóveis de maior receita e maior custo. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Mesma fórmula do `conciliar_financeiro_imovel`; sem `taxaGestaoPct` a gestão não é descontada e isso vira pendência. Só leitura.",
+      parameters: schema(
+        {
+          de: { type: "string", description: "YYYY-MM-DD." },
+          ate: { type: "string", description: "YYYY-MM-DD, inclusive." },
+          imovel_ids: { type: ["array", "null"], items: { type: "string" } },
+          taxaGestaoPct: { type: "number", description: "Taxa de gestão em % (opcional)." },
+        },
+        ["de", "ate"],
+      ),
+      execute: async (args) => {
+        const de = String(args.de ?? "");
+        const ate = String(args.ate ?? "");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate) || de > ate)
+          return {
+            erro: "Período inválido: informe de/até em YYYY-MM-DD, com 'de' antes de 'até'.",
+          };
+        const pedidos = Array.isArray(args.imovel_ids)
+          ? args.imovel_ids.map(String).filter(Boolean)
+          : [];
+        const ids = pedidos.length ? pedidos.filter((i) => visible.has(i)) : [...ctx.propertyIds];
+        const foraDoAlcance = pedidos.filter((i) => !visible.has(i));
+        if (!ids.length) return { ...notVisible, foraDoAlcance };
+        const [res, led, props] = await Promise.all([
+          db
+            .from("property_reservations")
+            .select(
+              "id, property_id, checkin_date, checkout_date, status, source, amount, ota_commission, cleaning_fee, cohost_payout, host_net_payout",
+            )
+            .in("property_id", ids)
+            .gte("checkin_date", de)
+            .lte("checkin_date", ate)
+            .limit(5000),
+          db
+            .from("owner_ledger_entries")
+            .select("property_id, direction, amount, paid_at")
+            .in("property_id", ids)
+            .gte("due_date", de)
+            .lte("due_date", ate)
+            .limit(5000),
+          db.from("properties").select("id, name").in("id", ids).limit(500),
+        ]);
+        if (res.error) return { erro: "Não consegui ler as reservas agora." };
+        const names = new Map<string, string>(
+          ((props.data ?? []) as Array<{ id: string; name: string | null }>).map((p) => [
+            p.id,
+            p.name ?? "(sem nome)",
+          ]),
+        );
+        const pctRaw = args.taxaGestaoPct;
+        const pct =
+          pctRaw == null ||
+          pctRaw === "" ||
+          !Number.isFinite(Number(pctRaw)) ||
+          Number(pctRaw) < 0 ||
+          Number(pctRaw) > 100
+            ? null
+            : Number(pctRaw);
+        const out = consolidateFinance({
+          reservations: res.data ?? [],
+          ledger: led.error ? [] : (led.data ?? []),
+          names,
+          taxaGestaoPct: pct,
+        });
+        return {
+          periodo: { de, ate },
+          ...out,
+          foraDoAlcance: foraDoAlcance.length ? foraDoAlcance : undefined,
+          avisos: [
+            ...out.avisos,
+            ...(led.error ? ["não consegui ler o livro-caixa: despesas não incluídas"] : []),
+          ],
+          premissas: [
+            "diárias brutas = valor das reservas confirmadas e concluídas com check-in no período",
+            "livro-caixa filtrado por vencimento no período; taxa de gestão incide sobre as diárias brutas",
+            "custo do imóvel = comissão do canal + taxa de limpeza + despesas do livro-caixa",
+          ],
+          orientacao: out.estadias ? undefined : NO_ACCESS_HINT,
+        };
+      },
+    },
+    {
+      name: "consultar_complexo_endereco",
+      description:
+        "Dado um endereço, nome de condomínio/complexo ou de imóvel, agrupa as unidades físicas do mesmo lugar (entre as que a pessoa enxerga), aponta áreas comuns declaradas (piscina, garagem, portão, elevador…) e traz as características individuais de cada studio/apartamento. Só leitura; áreas comuns vêm do cadastro e do anúncio.",
+      parameters: schema(
+        { consulta: { type: "string", description: "Endereço, nome do condomínio ou do imóvel." } },
+        ["consulta"],
+      ),
+      execute: async (args) => {
+        const q = norm(args.consulta);
+        if (!q) return { erro: "Diga o endereço ou o nome do condomínio/complexo." };
+        if (!ctx.propertyIds.length) return { total: 0, complexos: [], orientacao: NO_ACCESS_HINT };
+        const { data, error } = await db
+          .from("properties")
+          .select(PORTFOLIO_COLUMNS)
+          .in("id", ctx.propertyIds)
+          .limit(500);
+        if (error) return { erro: "Não consegui ler os imóveis agora." };
+        const todos = (data ?? []) as PropertyRow[];
+        const casados = new Set(
+          todos
+            .filter((p) =>
+              norm(
+                `${p.name ?? ""} ${p.address ?? ""} ${p.address_note ?? ""} ${p.city ?? ""}`,
+              ).includes(q),
+            )
+            .map((p) => complexKey(p) ?? `sem-endereco:${p.id}`),
+        );
+        const grupos = groupComplexes(
+          todos.filter((p) => casados.has(complexKey(p) ?? `sem-endereco:${p.id}`)),
+        );
+        return {
+          total: grupos.length,
+          complexos: grupos,
+          orientacao: grupos.length ? undefined : NO_ACCESS_HINT,
+        };
+      },
+    },
+    {
       name: "compilar_dossie_disputa",
       description:
         "Compila (SÓ LEITURA) o dossiê de disputa de UMA estadia: fotos/vídeos do check-in e do check-out/limpeza (com link temporário de 1 hora), anotações da equipe, pendências, despesas do imóvel no período da estadia e um rascunho para a Central de Resolução do Airbnb. Aponta lacunas (ex.: sem foto de check-in). Não envia nada ao Airbnb. Use `reservas_do_imovel` para achar o id da reserva.",
       parameters: schema(
         {
           reservationId: { type: "string", description: "Id da reserva." },
-          motivo: { type: "string", description: "Motivo da disputa, nas palavras da pessoa (ex.: dano no sofá)." },
+          motivo: {
+            type: "string",
+            description: "Motivo da disputa, nas palavras da pessoa (ex.: dano no sofá).",
+          },
           valorReivindicado: { type: "number", description: "Valor pedido em reais (opcional)." },
         },
         ["reservationId", "motivo"],
@@ -195,7 +457,9 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
           db.from("properties").select("name").eq("id", res.property_id).maybeSingle(),
           db
             .from("reservation_records")
-            .select("id, kind, card_mode, file_name, body, storage_path, created_at, created_by_name")
+            .select(
+              "id, kind, card_mode, file_name, body, storage_path, created_at, created_by_name",
+            )
             .eq("reservation_id", rid)
             .order("created_at", { ascending: true })
             .limit(200),
@@ -212,26 +476,63 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
             .lte("due_date", res.checkout_date)
             .limit(100),
         ]);
-        const rows = (recs.data ?? []) as Array<{ id: string; kind: string; card_mode: string; file_name: string | null; body: string | null; storage_path: string | null; created_at: string; created_by_name: string | null }>;
-        const paths = rows.filter((r) => r.storage_path && (r.kind === "photo" || r.kind === "video")).map((r) => r.storage_path as string);
+        const rows = (recs.data ?? []) as Array<{
+          id: string;
+          kind: string;
+          card_mode: string;
+          file_name: string | null;
+          body: string | null;
+          storage_path: string | null;
+          created_at: string;
+          created_by_name: string | null;
+        }>;
+        const paths = rows
+          .filter((r) => r.storage_path && (r.kind === "photo" || r.kind === "video"))
+          .map((r) => r.storage_path as string);
         const urlByPath = new Map<string, string>();
         if (paths.length) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const storage = (ctx.supabase as any).storage;
-          const { data: signed } = await storage.from("reservation-records").createSignedUrls(paths, 3600);
-          for (const s of (signed ?? []) as Array<{ path: string | null; signedUrl: string | null }>)
+          const { data: signed } = await storage
+            .from("reservation-records")
+            .createSignedUrls(paths, 3600);
+          for (const s of (signed ?? []) as Array<{
+            path: string | null;
+            signedUrl: string | null;
+          }>)
             if (s.path && s.signedUrl) urlByPath.set(s.path, s.signedUrl);
         }
         const dossie = buildDisputeDossier({
           propertyName: (prop.data as { name: string | null } | null)?.name ?? "Imóvel",
-          reservation: { checkin_date: res.checkin_date, checkout_date: res.checkout_date, guest_hint: res.guest_hint ?? null },
-          records: rows.map((r) => ({ ...r, url: r.storage_path ? (urlByPath.get(r.storage_path) ?? null) : null })),
+          reservation: {
+            checkin_date: res.checkin_date,
+            checkout_date: res.checkout_date,
+            guest_hint: res.guest_hint ?? null,
+          },
+          records: rows.map((r) => ({
+            ...r,
+            url: r.storage_path ? (urlByPath.get(r.storage_path) ?? null) : null,
+          })),
           tasks: (tks.data ?? []) as never,
-          expenses: ((exps.data ?? []) as Array<{ description: string; amount: number | string; due_date: string; direction: string }>).map((e) => ({ ...e, amount: Number(e.amount) })),
+          expenses: (
+            (exps.data ?? []) as Array<{
+              description: string;
+              amount: number | string;
+              due_date: string;
+              direction: string;
+            }>
+          ).map((e) => ({ ...e, amount: Number(e.amount) })),
           motivo: String(args.motivo ?? "").trim() || "[PREENCHER]",
-          valorReivindicado: Number.isFinite(Number(args.valorReivindicado)) && Number(args.valorReivindicado) > 0 ? Number(args.valorReivindicado) : null,
+          valorReivindicado:
+            Number.isFinite(Number(args.valorReivindicado)) && Number(args.valorReivindicado) > 0
+              ? Number(args.valorReivindicado)
+              : null,
         });
-        return { ...dossie, orientacao: "Apresente as lacunas antes do rascunho. O envio é feito pela pessoa na Central de Resolução do Airbnb." };
+        return {
+          ...dossie,
+          orientacao:
+            "Apresente as lacunas antes do rascunho. O envio é feito pela pessoa na Central de Resolução do Airbnb.",
+        };
       },
     },
     {
