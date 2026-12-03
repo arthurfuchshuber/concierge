@@ -39,17 +39,39 @@ export const consolidateDecisionFn = createServerFn({ method: "POST" })
     const { requireChatRespondForConversation } = await import("@/lib/handoff.functions");
     await requireChatRespondForConversation(supabase, userId, String(d.conversation_id));
 
+    // Reivindicação atômica no banco: o primeiro a tratar fecha o cartão para TODA a equipe. Migration ausente: segue
+    // sem a trava compartilhada (o cartão só não some para os outros).
+    const adminDb = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as {
+      rpc: (fn: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+    };
+    const claim = await adminDb.rpc("guest_ai_decision_consolidate", {
+      p_decision_id: d.id,
+      p_user: userId,
+      p_choice: data.choice,
+      p_scope: data.choice === "rule" ? (data.scope ?? "property") : null,
+    });
+    if (!claim.error && claim.data === false) return { ok: false, message: "Esta decisão já foi tratada por outra pessoa da equipe." };
+    const release = async () => {
+      if (!claim.error) await adminDb.rpc("guest_ai_decision_consolidation_release", { p_decision_id: d.id, p_user: userId });
+    };
+
     if (data.choice === "once") {
       await audit(db, userId, d.id, "decision_consolidated_once", {});
       return { ok: true, message: "Mantido só para esta reserva." };
     }
 
     const statement = decisionRuleStatement({ ...d, options: Array.isArray(d.options) ? d.options : [] });
-    if (!statement) return { ok: false, message: "Esta decisão não gera regra (a equipe assumiu a conversa)." };
+    if (!statement) {
+      await release();
+      return { ok: false, message: "Esta decisão não gera regra (a equipe assumiu a conversa)." };
+    }
     const scope = data.scope ?? "property";
 
     const { data: origin } = await db.from("properties").select("id, owner_id, city").eq("id", d.property_id).maybeSingle();
-    if (!origin?.owner_id) return { ok: false, message: "Imóvel não encontrado." };
+    if (!origin?.owner_id) {
+      await release();
+      return { ok: false, message: "Imóvel não encontrado." };
+    }
 
     const { createClient } = await import("@/integrations/supabase/client.server").then((m) => ({ createClient: () => m.supabaseAdmin }));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -94,6 +116,7 @@ export const consolidateDecisionFn = createServerFn({ method: "POST" })
       }
     }
     await audit(db, userId, d.id, "decision_saved_as_rule", { scope, properties: targets.length, learned, pending });
+    if (!learned && !pending) await release();
     if (!learned && !pending) return { ok: false, message: "Não foi possível salvar a regra (já existe uma igual ou o texto foi recusado)." };
     return {
       ok: true,

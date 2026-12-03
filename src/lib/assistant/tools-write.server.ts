@@ -110,6 +110,63 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
       },
     },
     {
+      name: "preparar_remover_bloqueio_manual",
+      description:
+        "Monta (SEM gravar) a remoção de UM bloqueio manual de datas, devolvendo as datas ao calendário e à fila do Channex/Airbnb. Só Modo Full. Sem `bloqueioId`, busca os bloqueios futuros do imóvel (filtrados por `de`/`ate` se vierem): se achar mais de um, devolve a lista para você perguntar qual; se achar um, prepara a remoção. Reservas de hóspede nunca são tocadas.",
+      parameters: schema(
+        {
+          propertyId: { type: "string", description: "Id do imóvel." },
+          bloqueioId: { type: "string", description: "Id do bloqueio (quando já conhecido pela lista)." },
+          de: { type: "string", description: "Filtro: início do período, YYYY-MM-DD (opcional)." },
+          ate: { type: "string", description: "Filtro: fim do período, YYYY-MM-DD (opcional)." },
+        },
+        ["propertyId"],
+      ),
+      execute: async (args) => {
+        const id = String(args.propertyId ?? "");
+        if (!visible.has(id)) return notVisible;
+        const de = typeof args.de === "string" && ISO.test(args.de) ? args.de : null;
+        const ate = typeof args.ate === "string" && ISO.test(args.ate) ? args.ate : null;
+        const hoje = new Date().toISOString().slice(0, 10);
+        let q = (db as unknown as { from: (t: string) => any }) // eslint-disable-line @typescript-eslint/no-explicit-any
+          .from("property_reservations")
+          .select("id, checkin_date, checkout_date, raw_summary")
+          .eq("property_id", id)
+          .eq("source", "manual")
+          .eq("status", "blocked")
+          .gte("checkout_date", de ?? hoje)
+          .order("checkin_date", { ascending: true })
+          .limit(30);
+        if (ate) q = q.lte("checkin_date", ate);
+        if (typeof args.bloqueioId === "string" && args.bloqueioId) q = q.eq("id", args.bloqueioId);
+        const { data, error } = await q;
+        if (error) return { erro: "Não consegui ler os bloqueios agora." };
+        const rows = (data ?? []) as Array<{ id: string; checkin_date: string; checkout_date: string; raw_summary: string | null }>;
+        if (!rows.length) return { erro: "Nenhum bloqueio manual futuro encontrado com esse filtro." };
+        if (rows.length > 1)
+          return {
+            pergunta: "Há mais de um bloqueio: pergunte qual remover e chame de novo com `bloqueioId`.",
+            bloqueios: rows.map((r) => ({ bloqueioId: r.id, de: r.checkin_date, ate: r.checkout_date, motivo: r.raw_summary })),
+          };
+        const b = rows[0]!;
+        const p = await property(id);
+        if (!p) return notVisible;
+        const name = p.name ?? "Imóvel";
+        const preview = [
+          { label: "Imóvel", value: name },
+          { label: "Liberar", value: b.checkin_date === b.checkout_date ? b.checkin_date : `${b.checkin_date} até ${b.checkout_date}` },
+          ...(b.raw_summary ? [{ label: "Bloqueio", value: b.raw_summary }] : []),
+          { label: "Efeito", value: "Datas reabertas no calendário e enviadas ao Channex/Airbnb agora." },
+        ];
+        ctx.prepared.current = {
+          action: { kind: "manual_block_remove", payload: { propertyId: id, propertyName: name, blockId: b.id, from: b.checkin_date, to: b.checkout_date } },
+          confirmLabel: "Liberar datas",
+          preview,
+        };
+        return { pronto: true, resumo: preview };
+      },
+    },
+    {
       name: "preparar_lancar_despesa",
       description:
         "Monta (SEM gravar) um lançamento no livro-caixa do proprietário do imóvel: despesa a pagar (padrão) ou valor a receber. A tabela não tem colunas de categoria nem fornecedor: eles vão escritos na descrição. Informe valor em reais, vencimento YYYY-MM-DD, categoria e fornecedor.",
