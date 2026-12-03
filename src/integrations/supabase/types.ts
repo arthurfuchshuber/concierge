@@ -2630,6 +2630,25 @@ export type Database = {
         }
         Relationships: []
       }
+      assistant_budget_settings: {
+        Row: {
+          daily_assistant_cost_limit_usd: number
+          tenant_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          daily_assistant_cost_limit_usd?: number
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          daily_assistant_cost_limit_usd?: number
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       assistant_messages: {
         Row: {
           content: string
@@ -2690,6 +2709,61 @@ export type Database = {
           id?: string
           title?: string | null
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      assistant_turn_costs: {
+        Row: {
+          account_id: string | null
+          budget_status: string
+          calculated_cost_usd: number | null
+          cost_basis: string
+          created_at: string
+          id: string
+          input_tokens: number
+          latency_ms: number | null
+          model_id: string | null
+          output_tokens: number
+          property_id: string | null
+          steps: number | null
+          thread_id: string | null
+          unattributed_reason: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id?: string | null
+          budget_status?: string
+          calculated_cost_usd?: number | null
+          cost_basis?: string
+          created_at?: string
+          id?: string
+          input_tokens?: number
+          latency_ms?: number | null
+          model_id?: string | null
+          output_tokens?: number
+          property_id?: string | null
+          steps?: number | null
+          thread_id?: string | null
+          unattributed_reason?: string | null
+          user_id: string
+        }
+        Update: {
+          account_id?: string | null
+          budget_status?: string
+          calculated_cost_usd?: number | null
+          cost_basis?: string
+          created_at?: string
+          id?: string
+          input_tokens?: number
+          latency_ms?: number | null
+          model_id?: string | null
+          output_tokens?: number
+          property_id?: string | null
+          steps?: number | null
+          thread_id?: string | null
+          unattributed_reason?: string | null
           user_id?: string
         }
         Relationships: []
@@ -3199,6 +3273,49 @@ export type Database = {
           parent_id?: string | null
           payload?: NonNullable<Json>
           property_id?: string | null
+          source?: string
+        }
+        Relationships: []
+      }
+      channex_schema_registry: {
+        Row: {
+          alerted_at: string | null
+          empty_count: number
+          filled_count: number
+          first_seen_at: string
+          last_filled_at: string | null
+          last_seen_at: string
+          last_state: string
+          masked_count: number
+          missing_count: number
+          path: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          alerted_at?: string | null
+          empty_count?: number
+          filled_count?: number
+          first_seen_at?: string
+          last_filled_at?: string | null
+          last_seen_at?: string
+          last_state?: string
+          masked_count?: number
+          missing_count?: number
+          path: string
+          source: string
+        }
+        Update: {
+          alerted_at?: string | null
+          empty_count?: number
+          filled_count?: number
+          first_seen_at?: string
+          last_filled_at?: string | null
+          last_seen_at?: string
+          last_state?: string
+          masked_count?: number
+          missing_count?: number
+          path?: string
           source?: string
         }
         Relationships: []
@@ -4783,6 +4900,10 @@ export type Database = {
         Row: {
           ai_reply_message_id: string | null
           ai_reply_status: string
+          consolidated_at: string | null
+          consolidated_by: string | null
+          consolidated_choice: string | null
+          consolidated_scope: string | null
           conversation_id: string
           created_at: string
           decided_at: string | null
@@ -4801,6 +4922,10 @@ export type Database = {
         Insert: {
           ai_reply_message_id?: string | null
           ai_reply_status?: string
+          consolidated_at?: string | null
+          consolidated_by?: string | null
+          consolidated_choice?: string | null
+          consolidated_scope?: string | null
           conversation_id: string
           created_at?: string
           decided_at?: string | null
@@ -4818,6 +4943,10 @@ export type Database = {
         Update: {
           ai_reply_message_id?: string | null
           ai_reply_status?: string
+          consolidated_at?: string | null
+          consolidated_by?: string | null
+          consolidated_choice?: string | null
+          consolidated_scope?: string | null
           conversation_id?: string
           created_at?: string
           decided_at?: string | null
@@ -9635,6 +9764,14 @@ export type Database = {
           version_key: string
         }[]
       }
+      assistant_budget_state: {
+        Args: { p_tenant: string }
+        Returns: {
+          elastic_cap_usd: number
+          limit_usd: number
+          spent_usd: number
+        }[]
+      }
       bump_memory_usage: {
         Args: { _ids: string[]; _outcome?: string }
         Returns: undefined
@@ -9850,6 +9987,19 @@ export type Database = {
       guest_ai_decision_claim: {
         Args: { p_actor: string; p_decision_id: string; p_option_id: string }
         Returns: Json
+      }
+      guest_ai_decision_consolidate: {
+        Args: {
+          p_choice: string
+          p_decision_id: string
+          p_scope: string
+          p_user: string
+        }
+        Returns: boolean
+      }
+      guest_ai_decision_consolidation_release: {
+        Args: { p_decision_id: string; p_user: string }
+        Returns: undefined
       }
       guest_ai_decision_expire: {
         Args: { p_decision_id: string }
