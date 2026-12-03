@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T22:51:14.133Z";
+export const GENERATED_AT = "2026-12-03T23:03:35.749Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2094,13 +2094,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "27e1f0e09d80419a60dd1721390b1934"
   },
   {
-    "doc_key": "rule:EMPTY",
+    "doc_key": "rule:EMPTY_COMPANY",
     "kind": "rule",
-    "title": "Regra — EMPTY",
+    "title": "Regra — EMPTY_COMPANY",
     "content": "Perfil · \"Somos uma Empresa (CNPJ)\" + quadrante Empresa (mockups aprovados em 17/11/2026, desktop e celular).\n · A chave é OPCIONAL (nem todo cliente tem empresa); ligada, abre o quadrante Empresa abaixo do quadrante Pessoa Física.\n · O CNPJ SEMPRE passa pela consulta na Receita (ativo/inativo). Os dados que ela devolve entram bloqueados;\n só ficam abertos os que a Receita não informa (inscrição municipal e, quando faltarem, e-mail, telefone etc.).\n · Nada é preenchido à mão: se a Receita não responde, os campos ficam bloqueados e há \"Tentar de novo\".\n · Depois de validado e gravado, o CNPJ e os campos da Receita só mudam via suporte (como o CPF).",
     "source_path": "src/components/admin-pages/CompanySection.tsx",
     "audience": [],
-    "content_hash": "61adb8676cfde28e65cdab4d6520f976"
+    "content_hash": "de8cbd18019110c37e9dda9ad01a80f5"
   },
   {
     "doc_key": "rule:enableGuestPush",
@@ -4965,6 +4965,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "82e845bf98eddff68157b370a6430511"
   },
   {
+    "doc_key": "rule:receitaCompanyLookup",
+    "kind": "rule",
+    "title": "Regra — receitaCompanyLookup",
+    "content": "Consulta o CNPJ na Receita (BrasilAPI) e monta os campos + quais ficam bloqueados. É a MESMA consulta usada no\nPerfil e na chave \"É Empresa (CNPJ)\" de proprietários e prestadores (regra de 02/12/2026).",
+    "source_path": "src/lib/company-profile.functions.ts",
+    "audience": [],
+    "content_hash": "d13d0734844302f4e7cce6c93f12569b"
+  },
+  {
     "doc_key": "rule:RECOMMENDATION_PUBLIC_COLUMNS",
     "kind": "rule",
     "title": "Regra — RECOMMENDATION_PUBLIC_COLUMNS",
@@ -7224,7 +7233,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9c54ba184914d9ed95a4942cbf0b7ef5"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:23744",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:23811",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "PENDÊNCIA PARECIDA JÁ EXISTENTE — pedido explícito (08/09/2026):\n\"se tiver uma pendência parecida com essa que está sendo solicitada,\nvocê não tem que gravar uma nova. Você precisa perguntar para o\nusuário se ele quer gravar mesmo assim\".\n\n\"Parecida\" é comparação do TÍTULO normalizado (sem acento, sem\ncaixa, sem espaço sobrando) entre as pendências ABERTAS do imóvel:\né o que a pessoa reconhece como \"essa já existe\". Comparar por\nsemelhança semântica seria mais esperto e menos previsível — e aqui\nprevisibilidade vale mais, porque o custo do erro é duplicar\nsilenciosamente uma rotina em dezenas de imóveis.",
@@ -7233,7 +7242,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d7e8271f1483a7e715f8a2143417b9a9"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:27757",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:27824",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "VÁRIAS pendências, UM cartão — arquivar, reabrir ou EXCLUIR de vez.\n\nPedido explícito (09/09/2026): \"remova todas as pendências que você\ncriou agora, de todos os imóveis\" e, na sequência, \"exclua\ndefinitivamente, não quero arquivar\". A IA respondeu que não conseguia\n— e estava certa: não havia ferramenta. Mesma lição da criação em\nlote: o que limita a autonomia quase nunca é o cartão de confirmação,\né a COBERTURA. Sem ação em lote, desfazer uma criação em quinze\nimóveis eram quinze cartões; sem exclusão, \"desfazer\" deixava quinze\nlinhas mortas atrás de um filtro.\n\nA busca é por TÍTULO normalizado (sem acento, sem caixa) porque é\nassim que a pessoa se refere a elas — \"as de limpeza dos filtros\" — e\nporque foi assim que o lote as criou. Sem busca, pega todas as abertas\ndo escopo visível.",
@@ -7242,7 +7251,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "275bc9421587f07589065ec4739ecb06"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:45344",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:45411",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "A ÚNICA ferramenta que grava na hora, sem cartão — e por um motivo\nlógico, não por exceção: ela É o cartão. Pedir confirmação para\ndesligar a confirmação seria uma piada.\n\nPedido explícito (09/09/2026): \"se o usuário pedir 'dispense a\nconfirmação', então ela tem que acatar e manter isso memorizado para\naquele usuário específico\".\n\nO que ela NÃO faz: ampliar permissão. Com a chave ligada, cada\ngravação continua passando pela MESMA server function da tela e pelo\nMESMO RLS — quem não pode arquivar uma pendência continua não podendo,\ne a falha aparece igual. O que sai é o clique, não a checagem.\n\nEscreve em `profiles` com o cliente do PRÓPRIO usuário: o RLS\n(\"profiles update own\") garante sozinho que ninguém mude a preferência\nde outra pessoa, sem nenhuma checagem extra aqui.",
@@ -7251,7 +7260,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0f2d472a66793ca3a4c802d1f2fd9e81"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:47833",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:47900",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "A agenda só enxerga 7 dias. Um vídeo de limpeza quase sempre chega\ndepois — \"a limpeza de ontem\", \"a saída da semana passada\" — e sem\nesta consulta o assistente não teria como achar a estadia certa.\nLeitura pelo cliente do usuário: o RLS decide o que aparece.",
@@ -7260,7 +7269,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0164e682b20cbb38190c9aadfae87e9f"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:50576",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:50643",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "ANEXAR O ARQUIVO DA CONVERSA A UMA ESTADIA (21/09/2026).\n\nPedido explícito: a IA interna precisa conseguir executar qualquer\nação que não seja alteração direta em reserva sincronizada — \"se um\nusuário interno mandar um vídeo pedindo para anexar a alguma reserva\nou alguma limpeza feita, ela tem que conseguir\".\n\nComo todas as outras, esta ferramenta NÃO grava e NÃO sobe nada: ela\nconfere o imóvel contra a permissão, escolhe a categoria e monta o\ncartão. O envio do arquivo e o `createRecordSituation` acontecem na\nconfirmação, pelo mesmo caminho da tela de registros — mesmo RLS,\nmesma numeração, mesma regra de pendência por categoria.",
