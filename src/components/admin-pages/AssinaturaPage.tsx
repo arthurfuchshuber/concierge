@@ -161,7 +161,7 @@ function AssinaturaPage({ embedded = false, readOnly = false }: { embedded?: boo
       {/* Dentro do Administrativo o cabeçalho da página já diz "Assinatura" (sem título repetido, 08/11/2026). */}
       {!embedded && (
         <div className="hidden lg:block">
-          <PageHeader title="Assinatura" subtitle="Cobrança por imóvel, cartão e pagamentos." />
+          <PageHeader title="Assinatura" />
         </div>
       )}
 

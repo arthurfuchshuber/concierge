@@ -712,9 +712,6 @@ export function RecordsWorkspace() {
       ? `${base} Período ${fmtDDMM(period.start)} a ${fmtDDMM(period.end)}`
       : `${base} Todo o período`;
   })();
-  const pageSubtitle = period
-    ? "Fotos, vídeos, áudios e notas registrados nos imóveis no período."
-    : "Fotos, vídeos, áudios e notas registrados nos imóveis em todo o período.";
 
   const recordActions = (
     <>
@@ -772,7 +769,7 @@ export function RecordsWorkspace() {
           desenham nada em linha, e como irmãos de um flex abririam um vão
           fantasma no fim da página. */}
       <div className="ds-page">
-        <OperationShell view="registros" title={pageTitle} subtitle={pageSubtitle} />
+        <OperationShell view="registros" title={pageTitle} />
 
         <div className="ds-card-grid">
           {/* CONTADORES (mockup C+D, 03/10/2026): quatro células iguais — cabem

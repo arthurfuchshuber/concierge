@@ -402,13 +402,7 @@ function Dashboard() {
         ? "Guias em Rascunho"
         : statCard === "incomplete"
           ? "Guias Incompletos"
-          : "Guias Digitais";
-  const pageSubtitle =
-    guideRows.length === 0
-      ? "Guias digitais dos seus imóveis."
-      : filtered.length !== guideRows.length
-        ? `${filtered.length} de ${guideRows.length} guias no filtro atual.`
-        : `${guideRows.length} guias de imóveis · ${statCounts.published} publicados.`;
+          : "Guias dos Imóveis";
   const ownerOptions = useMemo(
     () =>
       Array.from(
@@ -456,7 +450,7 @@ function Dashboard() {
         </div>
       )}
 
-      <PageShell title={pageTitle} subtitle={pageSubtitle} />
+      <PageShell title={pageTitle} />
 
       <div className="ds-card-grid grid-cols-3">
         {STAT_CARDS.map((c) => (

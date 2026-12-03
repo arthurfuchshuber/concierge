@@ -39,7 +39,6 @@ export const Route = createFileRoute("/_authenticated/admin/atendimento")({
   component: AtendimentoPage,
 });
 
-const SUBTITLE = "Hóspedes que precisam de ajuda humana.";
 const SEARCH_PH = "Buscar hóspede, imóvel, reserva, telefone…";
 
 /**
@@ -149,7 +148,7 @@ function AtendimentoPage() {
   if (!allowed) {
     return (
       <div className="ds-page w-full max-w-none px-3.5 py-5 sm:px-5 lg:px-8 lg:pl-4 lg:py-8">
-        <PageShell title="Atendimento" subtitle={SUBTITLE} />
+        <PageShell title="Conversas com Hóspedes" />
         <div className="ds-3d rounded-[14px] bg-card p-6">
           <div className="mb-2 inline-flex items-center gap-2">
             <Headphones className="size-4 text-accent" />
@@ -208,7 +207,7 @@ function AtendimentoPage() {
 
   const head = (
     <>
-      <PageShell title="Atendimento" subtitle={SUBTITLE} />
+      <PageShell title="Conversas com Hóspedes" />
       <Stepper steps={steps} current={queue} onChange={(v) => setQueue(v as Queue)} withIcons={!isMobile} compact={isMobile} />
       <SearchActionRow value={search} onChange={setSearch} placeholder={SEARCH_PH} actions={filterBtn} />
     </>

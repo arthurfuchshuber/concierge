@@ -67,7 +67,6 @@ function SigmaPackEditor() {
 
       <PageHeader
         title={pack.city_label}
-        subtitle={`${pack.country ?? "—"} · ${pack.is_published ? "Publicado" : "Rascunho"}`}
         actions={
           <>
             <ApplySigmaToGuideButton cityKey={cityKey} disabled={!pack.is_published} />
