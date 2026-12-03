@@ -210,17 +210,9 @@ function RecordRich({ text }: { text: string }) {
 }
 
 // Cartão de consolidação (02/12/2026): depois que a IA respondeu ao hóspede pelo canal oficial, a equipe diz se a
-// decisão vale só para esta reserva ou vira Regra da IA (e onde). Visual reaproveita os botões da faixa; o refinamento
-// de layout segue o fluxo de mockups. Some depois da escolha (guardada no aparelho e na trilha de auditoria).
-const DONE_KEY = "decision-consolidated:";
-const isDone = (id: string) => {
-  try {
-    return window.localStorage.getItem(DONE_KEY + id) === "1";
-  } catch {
-    return false;
-  }
-};
-
+// decisão vale só para esta reserva ou vira Regra da IA (e onde). O estado "já tratado" vive no banco
+// (`consolidated_at`): quem trata primeiro fecha o cartão para todos, sem armazenamento local. Visual reaproveita os
+// botões da faixa; o refino de layout segue o fluxo de mockups.
 function DecisionConsolidation({ decision }: { decision: ConversationDecision }) {
   const fn = useServerFn(consolidateDecisionFn);
   const propsFn = useServerFn(listConversationAccountProperties);
@@ -233,23 +225,19 @@ function DecisionConsolidation({ decision }: { decision: ConversationDecision })
     enabled: picking,
     staleTime: 60_000,
   });
-  const [hidden, setHidden] = useState(() => (typeof window === "undefined" ? false : isDone(decision.id)));
+  const qc = useQueryClient();
   const fresh = decision.decided_at ? Date.now() - new Date(decision.decided_at).getTime() < 24 * 3600_000 : false;
   const save = useMutation({
     mutationFn: (v: { choice: "once" | "rule"; scope?: RuleScope; propertyIds?: string[] }) => fn({ data: { decisionId: decision.id, ...v } }),
     onSuccess: (r) => {
       if (!r.ok) return void toast.error(r.message);
       toast(r.message);
-      try {
-        window.localStorage.setItem(DONE_KEY + decision.id, "1");
-      } catch {
-        /* sem armazenamento: o cartão volta no próximo carregamento */
-      }
-      setHidden(true);
+      void qc.invalidateQueries({ queryKey: ["conv-decisions", decision.conversation_id] });
     },
     onError: (e) => toast.error(friendlyErrorMessage(e, "Não foi possível salvar.")),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["conv-decisions", decision.conversation_id] }),
   });
-  if (hidden || !fresh || decision.ai_reply_status === "error" || decision.ai_reply_status === "pending") return null;
+  if (decision.consolidatedAt || !fresh || decision.ai_reply_status === "error" || decision.ai_reply_status === "pending") return null;
   if (!decisionOptionChosen(decision)) return null;
   return (
     <div data-testid="decision-consolidation" className="mt-1 w-full max-w-[420px] rounded-[10px] bg-sky-50 px-3 py-2 text-[12px] text-sky-950 dark:bg-sky-400/[0.08] dark:text-sky-100">
