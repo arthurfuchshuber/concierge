@@ -139,6 +139,12 @@ const SAC_JARGON = new RegExp(
     "\\btransferindo\\s+(voce\\s+)?(para|ao)\\s+(o\\s+)?(suporte|setor|atendimento|departamento)\\b",
     "\\bo\\s+sistema\\s+(registrou|gerou|abriu)\\b",
     "\\bagradecemos\\s+(o|pelo)\\s+(seu\\s+)?contato\\b",
+    // fala de banco de dados, não de anfitriã (03/12/2026, caso Murilo: "não tenho a confirmação no cadastro")
+    "\\b(no|do|nosso|em nosso|no nosso)\\s+(cadastro|sistema)\\b(?!\\s+de\\b)",
+    "\\bnos\\s+(meus|nossos)\\s+registros\\b",
+    "\\bnao\\s+consta\\b",
+    "\\bnao\\s+tenho\\s+(a\\s+|essa\\s+|esta\\s+)?confirmacao\\b",
+    "\\bverificar\\s+(nos|em\\s+nossos)\\s+(dados|registros)\\b",
   ].join("|"),
 );
 export function hasSacJargon(reply: string): boolean {

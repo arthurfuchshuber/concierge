@@ -24,6 +24,16 @@ export interface PortfolioArgs {
   checkout: string;
   guests: number | null;
   minBedrooms: number | null;
+  /** Comodidade que a pessoa quer (ex.: "piscina", "banheira", "churrasqueira"); ausente/`null` = sem filtro. */
+  amenity?: string | null;
+}
+
+const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+/** A alternativa tem a comodidade pedida? Busca sem acento em todas as comodidades disponíveis do anúncio. */
+export function hasAmenity(l: PortfolioListing, wanted: string): boolean {
+  const w = fold(wanted);
+  if (!w) return true;
+  return (l.allAmenities ?? l.amenities).some((a) => fold(a).includes(w));
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -52,6 +62,10 @@ export function projectPortfolio(list: readonly PortfolioListing[]): Record<stri
       comodidades_principais: l.amenities.slice(0, PORTFOLIO_MAX_AMENITIES),
       camada: l.sameOwner ? "mesmo_proprietario" : "outro_proprietario",
       diaria_media_real: l.avgNightly,
+      // áreas externas (piscina, churrasqueira, jardim): de uso comum quando há outras unidades no local
+      areas_externas: l.complex
+        ? { unidades_no_local: l.complex.units, natureza: l.complex.outdoorAreas }
+        : { unidades_no_local: 1, natureza: "unidade_unica_no_endereco" },
     }));
 }
 
@@ -59,7 +73,7 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
   spec: {
     name: "query_portfolio",
     description:
-      "Consulta outros imóveis da mesma administração, na mesma cidade, livres no período pedido (exato ou com entrada/saída até 2 dias diferente). Use quando este imóvel não estiver disponível, quando o grupo for maior que a capacidade dele ou quando a pessoa pedir outro perfil (mais quartos, outras datas). Devolve nome, capacidade, quartos, banheiros, comodidades principais, mínimo de noites, link oficial do Airbnb e a diária real quando conhecida. Ofereça primeiro os de camada mesmo_proprietario; cite nome, datas e link exatamente como vieram e nunca prometa disponibilidade além do retorno.",
+      "Consulta outros imóveis da mesma administração, na mesma cidade, livres no período pedido (exato ou com entrada/saída até 2 dias diferente). Use ativamente sempre que este imóvel não atender o que a pessoa quer: indisponível nas datas, grupo maior que a capacidade, mais quartos ou banheiros, ou uma comodidade que ele não tem ou não tem do jeito pedido (piscina só para o grupo, banheira, churrasqueira, vaga coberta). Devolve nome, capacidade, quartos, banheiros, comodidades principais, áreas externas (natureza: compartilhada ou multiplas_unidades = uso comum entre as unidades do local; unidade_unica_no_endereco = só da reserva), mínimo de noites, link oficial do Airbnb e a diária real quando conhecida. Ofereça primeiro os de camada mesmo_proprietario; descreva a alternativa só com os dados dela que vieram aqui, diga por que ela atende o desejo da pessoa, cite nome, datas e link exatamente como vieram e nunca prometa disponibilidade além do retorno.",
     parameters: {
       type: "object",
       properties: {
@@ -67,6 +81,7 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
         checkout: { type: "string", description: "Data de saída AAAA-MM-DD (depois da entrada)." },
         guests: { type: "integer", minimum: 1, maximum: PORTFOLIO_MAX_GUESTS, description: "Tamanho do grupo (adultos + crianças), se conhecido." },
         min_bedrooms: { type: "integer", minimum: 1, maximum: 20, description: "Mínimo de quartos, se a pessoa pediu." },
+        amenity: { type: "string", maxLength: 40, description: "Comodidade que a pessoa quer, uma palavra ou expressão curta (ex.: piscina, banheira, churrasqueira, ar-condicionado)." },
       },
       required: ["checkin", "checkout"],
       additionalProperties: false,
@@ -85,7 +100,10 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
     const guests = optInt(r["guests"], 1, PORTFOLIO_MAX_GUESTS);
     const minBedrooms = optInt(r["min_bedrooms"], 1, 20);
     if (guests === undefined || minBedrooms === undefined) return null;
-    return { checkin: ci, checkout: co, guests, minBedrooms };
+    const am = r["amenity"];
+    if (am !== undefined && am !== null && (typeof am !== "string" || am.trim().length > 40)) return null;
+    const amenity = typeof am === "string" && am.trim() ? am.trim() : null;
+    return { checkin: ci, checkout: co, guests, minBedrooms, amenity };
   },
   async execute(args, ctx, deps): Promise<ToolResult> {
     if (!ctx.portfolio || !ctx.today) return { ok: false, erro: "indisponivel" };
@@ -96,7 +114,9 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
     if (start < today || start > today + PORTFOLIO_MAX_DAYS_AHEAD * dayMs) return { ok: false, erro: "argumentos_invalidos" };
     const list = await ctx.portfolio(args, deps.signal);
     if (list === null) return { ok: false, erro: "indisponivel" };
-    const resultados = projectPortfolio(list.filter((l) => args.minBedrooms === null || (l.bedrooms ?? 0) >= args.minBedrooms));
+    const resultados = projectPortfolio(
+      list.filter((l) => (args.minBedrooms === null || (l.bedrooms ?? 0) >= args.minBedrooms) && (!args.amenity || hasAmenity(l, args.amenity))),
+    );
     // lista vazia é resposta (consultado, nada livre): a IA pode dizer que não há outra opção no período
     return { ok: true, fonte: "portfolio", portfolio_consultado: "sim", resultados };
   },

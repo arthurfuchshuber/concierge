@@ -10,6 +10,8 @@
  * `property_id` do imóvel principal (conferido em produção em 11/11/2026), então o filtro por imóvel cobre a
  * unidade física inteira. Erro de leitura lança (o builder trata como indisponível; a IA não presume livre).
  */
+import { buildPropertyComplex } from "@/lib/guest-ai/property-complex";
+import { loadAccountUnits } from "./property-complex.server";
 import { assertIssued } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import {
@@ -277,6 +279,13 @@ export async function fetchPortfolioListings(
       .limit(50);
     const rows = det.error || !Array.isArray(det.data) ? [] : (det.data as Array<{ id: string; owner_id?: string | null; airbnb_bathroom_count?: number | null; airbnb_amenities?: unknown }>);
     const byId = new Map(rows.filter((r) => r.owner_id === turn.tenantId).map((r) => [r.id, r]));
+    // áreas externas de cada alternativa (piscina do condomínio × da casa): unidades da conta no mesmo endereço
+    const units = await loadAccountUnits(db, turn.tenantId).catch(() => null);
+    const complexOf = (id: string | null | undefined) => {
+      const self = id && units ? units.find((u) => u.id === id) : undefined;
+      const c = self && units ? buildPropertyComplex(self, units) : null;
+      return c ? { units: c.units, outdoorAreas: c.outdoorAreas } : null;
+    };
     return alts.map((a) => {
       const d = a.propertyId ? byId.get(a.propertyId) : undefined;
       return {
@@ -293,6 +302,8 @@ export async function fetchPortfolioListings(
         amenities: availableAmenities(d?.airbnb_amenities),
         sameOwner: a.tier === "mesmo_proprietario",
         avgNightly: typeof a.avgNightly === "number" ? a.avgNightly : null,
+        allAmenities: availableAmenities(d?.airbnb_amenities, 120),
+        complex: complexOf(a.propertyId),
       };
     });
   } catch {

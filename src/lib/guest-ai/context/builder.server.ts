@@ -41,6 +41,8 @@ import { timeAnchor } from "@/lib/guest-ai/time-anchor";
 import { freeCancellationStatus } from "@/lib/guest-ai/playbooks/airbnb-cancellation";
 import { emptyReservationState, type ReservationState } from "@/lib/guest-ai/data/reservation-facts";
 import { fetchSensitiveCredentials, fetchAccessMethod, type AccessMethod } from "@/lib/guest-ai/data/credentials.server";
+import { fetchPropertyComplex } from "@/lib/guest-ai/data/property-complex.server";
+import type { PropertyComplex } from "@/lib/guest-ai/property-complex";
 import { PROPERTY_SCOPE_COLUMNS, cols } from "@/lib/guest-ai/data/projections";
 import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
@@ -71,6 +73,8 @@ export interface BuilderDeps {
   fetchInquiryDetails?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<InquiryDetails | null>;
   fetchOpenIncidents?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<IncidentView[]>;
   fetchAccessMethod?: (turn: ValidatedTurn, deps: { db: GuestAiDb }) => Promise<AccessMethod>;
+  /** Teste: substitui a leitura das outras unidades no mesmo endereço. */
+  fetchPropertyComplex?: (turn: ValidatedTurn, deps: { db: GuestAiDb }) => Promise<PropertyComplex | null>;
   loadPropertyScope?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<PropertyScopeRow | null>;
   /**
    * F2-B: `"skip"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida
@@ -303,11 +307,13 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
 
   // Conhecimento e fatos (audiência já decidida)
   const includeAddress = audienceSet.has("G");
-  const [listing, dossier, accessMethod] = await Promise.all([
+  const [listing, dossier, accessMethod, complex] = await Promise.all([
     getListing(turn, { includeAddress }, { db }),
     getDossier(turn, audienceSet, { db }),
     // como se entra no imóvel (só existência de credencial, nunca valor); falha ⇒ `unknown`, nunca presume
     (deps.fetchAccessMethod ?? fetchAccessMethod)(turn, { db }).catch((): AccessMethod => "unknown"),
+    // outras unidades no mesmo endereço (áreas comuns do local); falha ⇒ `null`, nunca presume
+    (deps.fetchPropertyComplex ?? fetchPropertyComplex)(turn, { db }).catch(() => null),
   ]);
   throwIfAborted(signal); // S4
   if (listing.multipleListingRows) uncertainties.push("multiple_listing_rows");
@@ -334,6 +340,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       timezone,
       listingFacts: listing.facts,
       dossierKnowledge: dossier,
+      complex,
     },
     phase,
     now: timeAnchor(nowIso, timezone),

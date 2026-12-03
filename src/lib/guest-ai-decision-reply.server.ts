@@ -31,6 +31,9 @@ export interface DecisionReplyInput {
   propertyName: string;
   /** Valores que JAMAIS podem sair (senhas/códigos do imóvel). */
   forbiddenValues: readonly string[];
+  /** Confirmação de fato (03/12/2026): a pergunta e a resposta que a equipe tocou. */
+  factQuestion?: string | null;
+  factAnswer?: string | null;
 }
 
 export interface DecisionReplyDeps {
@@ -60,6 +63,8 @@ export function decidedFact(i: DecisionReplyInput): string {
       return `Entrada antecipada é POSSÍVEL mediante taxa de meia diária; pergunte se o hóspede deseja seguir (sem informar valor).`;
     return `Entrada antecipada NÃO é possível desta vez; a entrada segue a partir das ${off}.`;
   }
+  if (i.kind === "fact_confirmation" && i.factAnswer)
+    return `Detalhe do imóvel confirmado. Pergunta: "${(i.factQuestion ?? "").slice(0, 200)}". Resposta: ${i.factAnswer}. Responda ao hóspede com esse fato, com segurança e naturalidade, como quem conhece a casa, sem dizer que alguém confirmou nem que houve consulta.`;
   // EXCEÇÕES REAIS (02/12/2026): troca de hóspede, cancelamento fora da regra, exceção comercial
   if (i.optionId === "guide") {
     if (i.kind === "guest_substitution")
@@ -130,6 +135,7 @@ export function fallbackDecisionReply(i: DecisionReplyInput): string {
       return `${hi}Conseguimos antecipar sua entrada mediante a taxa de meia diária. Quer seguir com essa opção?`;
     return `${hi}Infelizmente não conseguimos antecipar a entrada desta vez; ela segue a partir das ${off}. Qualquer coisa, estou por aqui!`;
   }
+  if (i.kind === "fact_confirmation" && i.factAnswer) return `${hi}Sobre o que você perguntou: ${i.factAnswer}.`;
   if (i.optionId === "guide") return `${hi}Esse pedido é feito pelo aplicativo da plataforma, direto na sua reserva. Se precisar, te ajudo com o caminho por aqui.`;
   if (i.kind === "guest_substitution")
     return i.intent === "approve"

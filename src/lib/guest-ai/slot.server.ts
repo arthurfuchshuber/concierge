@@ -136,6 +136,13 @@ export interface SlotDeps {
     formalChangeRequests: readonly string[];
     internalQuestion: string | null;
   }) => Promise<{ opened: boolean; code?: string; reason?: string }>;
+  /** Abre a confirmação de fato com botões (03/12/2026). */
+  openFactConfirmation?: (p: {
+    conversationId: string;
+    triggerMessageId: string;
+    question: string;
+    options: readonly string[];
+  }) => Promise<{ opened: boolean; code?: string; reason?: string }>;
   /** Textos do hóspede da rajada atual (fallback sem modelo). */
   loadBurst?: (req: GuestAiRequest) => Promise<string[]>;
   /** Tempo máximo da cadeia do modelo antes do fallback determinístico. */
@@ -264,6 +271,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       handoffUrgency: string | null;
       internalQuestion: string | null;
       formalChangeRequests?: string[];
+      factCheck?: { question: string; options: string[] } | null;
       bareAckWithoutQuestion?: boolean;
     };
 
@@ -305,6 +313,22 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
         // já há decisão aberta para este assunto: o texto validado (as demais respostas) segue ao hóspede
         decisionReason = open.reason ?? null;
         if (!(r.state === "available" && (res.text ?? "").trim())) return toHandoff("", open.reason, DECISION_HANDOFF_URGENCY);
+      }
+    }
+    // 4a') CONFIRMAÇÃO DE FATO (03/12/2026): dúvida física do imóvel que a IA não resolve sozinha ⇒ UMA decisão com as
+    //     respostas possíveis como botões (push à equipe, urgência normal). O texto validado do modelo (o que é certo +
+    //     "estou confirmando esse detalhe") segue ao hóspede; o clique manda a resposta e vira aprendizado do imóvel.
+    if (decisionReason === null && res.factCheck && r.state === "available" && (res.text ?? "").trim()) {
+      const open = deps.openFactConfirmation
+        ? await deps.openFactConfirmation({ conversationId: req.conversationId, triggerMessageId: req.messageId, ...res.factCheck })
+        : await (await import("@/lib/guest-ai-decision.server")).openFactConfirmation({
+            conversationId: req.conversationId,
+            triggerMessageId: req.messageId,
+            ...res.factCheck,
+          });
+      if (open.opened || open.code === "pending_exists" || open.code === "exists") {
+        decisionReason = open.reason ?? null;
+        decisionUrgency = "normal";
       }
     }
     // 4b) ALTERAÇÃO FORMAL (titular, 10/11/2026, reafirmado em 01/12/2026, Pilar 4.5): pedido real de mudar datas,

@@ -37,6 +37,7 @@ export function isInformationOnlyHandoff(
   if (d.handoff.urgency === "high") return false;
   if (!(replyText ?? d.reply ?? "").trim()) return false;
   if ((d.commitments ?? []).length > 0) return false;
+  if (d.factCheck) return false; // confirmação de fato com botões (03/12/2026) abre decisão para a equipe
   if (!Array.isArray(d.intents)) return false; // decisão v1 sem intenções: segue como veio
   const sig = decisionSignals(d);
   if (sig.formalChangeRequests.length > 0) return false;

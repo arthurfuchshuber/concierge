@@ -136,7 +136,7 @@ describe("aviso de chegada coerente com canal e dossiê (system.2026-11-11.3)", 
   const arrival = sys.slice(sys.indexOf("Aviso de deslocamento"), sys.indexOf("Continue declarando guestEtas"));
 
   it("versão do roteiro", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-02.5");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-03.1");
   });
 
   it("exemplos sem clichê de SAC", () => {

@@ -18,6 +18,9 @@ export const DECISION_KINDS = [
   "guest_substitution",
   "cancellation_exception",
   "commercial_exception",
+  // CONFIRMAÇÃO DE FATO (03/12/2026): dúvida física do imóvel que a IA não resolve sozinha; as respostas possíveis
+  // viram os botões e a resposta escolhida volta ao hóspede e vira aprendizado do imóvel
+  "fact_confirmation",
 ] as const;
 export type DecisionKind = (typeof DECISION_KINDS)[number];
 
@@ -66,7 +69,21 @@ export const DECISION_KIND_LABEL: Record<DecisionKind, string> = {
   guest_substitution: "Troca de hóspede",
   cancellation_exception: "Exceção de cancelamento",
   commercial_exception: "Exceção comercial",
+  fact_confirmation: "Confirmar detalhe",
 };
+
+/** Prefixo da pergunta da confirmação de fato (a tela mostra em negrito; a resposta ao hóspede usa só a pergunta). */
+export const FACT_QUESTION_PREFIX = "**Confirmar detalhe**: ";
+/** Pergunta crua de uma confirmação de fato (sem o prefixo nem negrito). */
+export function factQuestionOf(questionText: string): string {
+  return questionText.startsWith(FACT_QUESTION_PREFIX) ? questionText.slice(FACT_QUESTION_PREFIX.length).trim() : questionText.replace(/\*\*/g, "").trim();
+}
+/** Botões da confirmação de fato: as respostas possíveis (sem destaque) + "Eu Assumo a Conversa". */
+export function buildFactOptions(answers: readonly string[]): DecisionOption[] {
+  const out: DecisionOption[] = answers.slice(0, 3).map((label, i) => ({ id: `fact${i + 1}`, label, variant: "secondary", ai_intent: "approve" }));
+  out.push({ id: "assume", label: "Eu Assumo a Conversa", variant: "assume", ai_intent: "assume" });
+  return out;
+}
 
 /** Pedido de exceção declarado pelo modelo (`formalChangeRequests`) ⇒ tipo de decisão próprio. */
 export const EXCEPTION_DECISION_KINDS = ["guest_substitution", "cancellation_exception", "commercial_exception"] as const;
@@ -280,7 +297,7 @@ export function decisionHandoffReason(kind: DecisionKind, time: string | null): 
       ? `late check-out${t}`
       : kind === "early_checkin"
         ? `entrada antecipada${t}`
-        : (EXCEPTION_DECISION_KINDS as readonly string[]).includes(kind)
+        : (EXCEPTION_DECISION_KINDS as readonly string[]).includes(kind) || kind === "fact_confirmation"
           ? DECISION_KIND_LABEL[kind].toLowerCase()
           : "pedido de exceção";
   return `${DECISION_HANDOFF_PREFIX} · ${what}`;
@@ -305,6 +322,7 @@ export function decisionRecordText(row: Pick<HumanDecisionRow, "kind" | "options
     if (opt.ai_intent === "approve") return `Cortesia aprovada: ${what}${at}`;
     return `Recusado com gentileza: ${what} no horário oficial`;
   }
+  if (row.kind === "fact_confirmation") return `Detalhe confirmado: **${opt.label}**`;
   if (opt.id === "guide") return "Hóspede orientado no app da plataforma";
   if (opt.ai_intent === "approve") return opt.label === "Aprovar" ? "Pedido aprovado" : `${opt.label}`;
   if (opt.ai_intent === "charge") return "Pedido aprovado com cobrança";
@@ -318,7 +336,7 @@ export function decidedHeadline(row: Pick<HumanDecisionRow, "kind" | "options" |
   if (!opt) return "Decisão registrada";
   const subject = DECISION_KIND_LABEL[row.kind];
   if (opt.ai_intent === "assume") return `${who} assumiu a conversa`;
-  if ((EXCEPTION_DECISION_KINDS as readonly string[]).includes(row.kind)) return `${subject} · ${opt.label}`;
+  if ((EXCEPTION_DECISION_KINDS as readonly string[]).includes(row.kind) || row.kind === "fact_confirmation") return `${subject} · ${opt.label}`;
   if (opt.ai_intent === "approve") return `${subject} aprovado${opt.time ? ` · ${formatHour(opt.time)}` : ""}`;
   if (opt.ai_intent === "charge") return `${subject} com cobrança de meia diária`;
   return `${subject} recusado com gentileza`;
