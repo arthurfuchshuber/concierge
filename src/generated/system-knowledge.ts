@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T22:39:29.691Z";
+export const GENERATED_AT = "2026-12-03T22:51:14.133Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -312,13 +312,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "87849a87be139dd96b23623003b5c286"
   },
   {
+    "doc_key": "rule:accessResolvedCandidate",
+    "kind": "rule",
+    "title": "Regra — accessResolvedCandidate",
+    "content": "ACESSO DESTRAVADO SEM O MODELO (caso Carolina, Studio 105, 03/12/2026): no turno corrente do hóspede (as\nmensagens dele depois da última fala de outro falante), a mensagem mais recente com uma frase de acesso\ndestravado (\"deu certo\", \"consegui\", \"abriu\") que passa na barreira léxica de entrada, sem relato de dificuldade\nDEPOIS dela no mesmo turno, e com suporte de acesso antes (`accessSupportContext`). Só detecta: dia, fase,\nreserva e card são da política (`ops/policy.ts`). `null` = não há candidata.",
+    "source_path": "src/lib/guest-ai/ops/lexical.ts",
+    "audience": [],
+    "content_hash": "362c0acd731eced42e869c921722baf0"
+  },
+  {
     "doc_key": "rule:accessSupportContext",
     "kind": "rule",
     "title": "Regra — accessSupportContext",
-    "content": "Houve suporte de acesso antes da mensagem de evidência? Nas 12 mensagens anteriores (até 6 h antes, quando há\nhorário): o HÓSPEDE relatou dificuldade (senha errada, não funcionou, não abre…) E o assunto é acesso (senha,\ncadeado, cofre, chave, porta…) no que ele ou a equipe disseram. Saudação da equipe ou da IA com o código, sem\ndificuldade relatada, não é suporte.",
+    "content": "Houve suporte de acesso antes da mensagem de evidência? Nas 12 mensagens anteriores (até 6 h antes, quando há\nhorário): o HÓSPEDE relatou dificuldade (senha errada, não funcionou, não abre…) E o assunto é acesso (senha,\ncadeado, cofre, chave, porta…) no que ele, a equipe ou a IA disseram. Saudação da equipe ou da IA com o código, sem\ndificuldade relatada, não é suporte.",
     "source_path": "src/lib/guest-ai/ops/lexical.ts",
     "audience": [],
-    "content_hash": "b5fa9725f2a95d86ef237ebc435911eb"
+    "content_hash": "d8679f1b2851287b3071aa7e65ff0220"
   },
   {
     "doc_key": "rule:ACCOMMODATION_CHECK",
@@ -2218,6 +2227,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/permissions/permission.engine.ts",
     "audience": [],
     "content_hash": "40d1f8ff9c3906240f7df78ead374be0"
+  },
+  {
+    "doc_key": "rule:evaluateAccessResolvedEntry",
+    "kind": "rule",
+    "title": "Regra — evaluateAccessResolvedEntry",
+    "content": "ACESSO DESTRAVADO DETERMINÍSTICO (caso Carolina, Studio 105, 03/12/2026): a hóspede relatou que não abria o\nportãozinho, a IA mandou o código e a tag, ela disse \"Deu certo\" — e o card de entrada ficou pendente porque o\nmodelo respondeu sem declarar o marco. Fato consumado de acesso não depende do modelo: o turno corrente do hóspede\ncom frase de acesso destravado, depois de suporte de acesso (equipe OU IA), no dia da entrada, dá `checkin_done`\npelas mesmas travas de sempre (reserva ativa, fase `in_stay` ou entrada antecipada combinada, card pendente).\n`null` = nada a avaliar (sem candidata, fora do dia ou card já concluído), para não poluir a auditoria.",
+    "source_path": "src/lib/guest-ai/ops/policy.ts",
+    "audience": [],
+    "content_hash": "72038d4104b840887fddf4780db2cb07"
   },
   {
     "doc_key": "rule:evaluateAssistedEntry",

@@ -33,6 +33,7 @@ import type {
 } from "./contracts";
 import { MADRUGADA_END_MINUTES } from "./contracts";
 import {
+  accessResolvedCandidate,
   accessResolvedMarker,
   accessSupportContext,
   lexicalGuard,
@@ -461,6 +462,47 @@ function evaluateAssistedEntry(input: OpsPolicyInput): OpsEvaluation | null {
   return evaluation("checkin_done", null, cand.messageId, card, { date: null, time: null });
 }
 
+/**
+ * ACESSO DESTRAVADO DETERMINÍSTICO (caso Carolina, Studio 105, 03/12/2026): a hóspede relatou que não abria o
+ * portãozinho, a IA mandou o código e a tag, ela disse "Deu certo" — e o card de entrada ficou pendente porque o
+ * modelo respondeu sem declarar o marco. Fato consumado de acesso não depende do modelo: o turno corrente do hóspede
+ * com frase de acesso destravado, depois de suporte de acesso (equipe OU IA), no dia da entrada, dá `checkin_done`
+ * pelas mesmas travas de sempre (reserva ativa, fase `in_stay` ou entrada antecipada combinada, card pendente).
+ * `null` = nada a avaliar (sem candidata, fora do dia ou card já concluído), para não poluir a auditoria.
+ */
+function evaluateAccessResolvedEntry(input: OpsPolicyInput): OpsEvaluation | null {
+  const cand = accessResolvedCandidate(input.history);
+  if (!cand) return null;
+  const card = input.cards ? input.cards.checkin : null;
+  if (card && (card.status === "done" || card.status === "no_show" || card.doneAt)) return null;
+  if (accessResolvedBlock(input, cand.messageId) === "not_checkin_day") return null;
+  const fail = (code: OpsRefusalCode) =>
+    evaluation("checkin_done", code, cand.messageId, card, { date: null, time: null });
+  const res = reservationBlock(input);
+  if (res) return fail(res);
+  if (!input.cards) return fail("state_unavailable");
+  const ar = accessResolvedBlock(input, cand.messageId);
+  if (ar) return fail(ar);
+  if (input.phase !== "in_stay") {
+    const r = input.reservation;
+    const today = input.timezone ? localDate(input.now, input.timezone) : null;
+    const early =
+      input.phase === "pre_stay" &&
+      !!today &&
+      today === r?.checkinDate &&
+      detectStaffEarlyCheckin(
+        input.history.map((e) => ({ messageId: e.messageId, speaker: e.speaker, text: e.text, at: e.at ?? "" })),
+        { now: input.now },
+      ) !== null;
+    if (!early) return fail("not_in_stay");
+  }
+  const cb = cardBlock(card, input.now);
+  if (cb) return fail(cb);
+  const team = teamOrNegotiationBlock(input);
+  if (team) return fail(team);
+  return evaluation("checkin_done", null, cand.messageId, card, { date: null, time: null });
+}
+
 /** Avalia os sinais operacionais da decisão (v5) e a concessão de late checkout da equipe. */
 export function evaluateOpsSignals(input: OpsPolicyInput): OpsEvaluation[] {
   const out: OpsEvaluation[] = [];
@@ -469,6 +511,11 @@ export function evaluateOpsSignals(input: OpsPolicyInput): OpsEvaluation[] {
   if (m?.kind !== "checkin_confirmed") {
     const assisted = evaluateAssistedEntry(input);
     if (assisted) out.push(assisted);
+    // acesso destravado só entra se a entrada assistida já não vai dar a baixa (uma ação de entrada por turno)
+    if (assisted?.outcome !== "would_apply") {
+      const access = evaluateAccessResolvedEntry(input);
+      if (access) out.push(access);
+    }
   }
   for (const eta of input.decision.guestEtas ?? []) out.push(evaluateEta(input, eta));
   const late = evaluateLateCheckout(input);

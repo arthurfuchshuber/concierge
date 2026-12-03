@@ -228,6 +228,7 @@ const ACCESS_RESOLVED = W([
   "abrimos",
   "abri",
   "deu certo",
+  "deu tudo certo",
   "funcionou",
   "destravou",
   "liberou",
@@ -260,7 +261,11 @@ const ACCESS_TOPIC = W([
   "fechadura",
   "tranca",
   "porta",
-  "portao",
+  "portao[a-z]*", // portãozinho (caso Carolina, 03/12/2026)
+  "portaria",
+  "tag",
+  "leitor",
+  "interfone",
   "lockbox",
   "teclado",
   "acesso",
@@ -279,6 +284,8 @@ const ACCESS_TROUBLE = W([
   "nao funcion[a-z]*",
   "nao abr[a-z]*",
   "nao consig[a-z]*",
+  "nao (?:estou |to |esta |ta |estamos )?consegu[a-z]*", // "não estou conseguindo", "não consegui" (caso Carolina)
+  "nao (?:esta |ta )?abrindo",
   "nao deu",
   "nao entra[a-z]*",
   "travou",
@@ -300,7 +307,7 @@ export interface AccessContextEntry {
 /**
  * Houve suporte de acesso antes da mensagem de evidência? Nas 12 mensagens anteriores (até 6 h antes, quando há
  * horário): o HÓSPEDE relatou dificuldade (senha errada, não funcionou, não abre…) E o assunto é acesso (senha,
- * cadeado, cofre, chave, porta…) no que ele ou a equipe disseram. Saudação da equipe ou da IA com o código, sem
+ * cadeado, cofre, chave, porta…) no que ele, a equipe ou a IA disseram. Saudação da equipe ou da IA com o código, sem
  * dificuldade relatada, não é suporte.
  */
 export function accessSupportContext(
@@ -311,7 +318,9 @@ export function accessSupportContext(
   let trouble = false;
   let topic = false;
   for (const e of before.slice(-12)) {
-    if (e.speaker !== "guest" && e.speaker !== "team") continue;
+    // a IA também presta suporte de acesso (caso Carolina, 03/12/2026: ela mandou o código e a tag); a dificuldade,
+    // porém, só conta quando o HÓSPEDE a relata
+    if (e.speaker !== "guest" && e.speaker !== "team" && e.speaker !== "legacy_ai") continue;
     if (Number.isFinite(ref) && e.at) {
       const t = Date.parse(e.at);
       if (Number.isFinite(t) && ref - t > 6 * 3_600_000) continue;
@@ -400,4 +409,45 @@ const PAST_DEPARTURE = W([
 ]);
 export function pastDepartureMarker(sentence: string): boolean {
   return PAST_DEPARTURE.test(normalizeText(sentence));
+}
+
+/** Frases de um texto (limites . ! ? e quebra de linha), sem vazias. */
+function sentencesOf(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+|\n+/u)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+export interface AccessResolvedHistoryEntry {
+  messageId: string | null;
+  speaker: string;
+  text: string;
+  at?: string | null;
+}
+
+/**
+ * ACESSO DESTRAVADO SEM O MODELO (caso Carolina, Studio 105, 03/12/2026): no turno corrente do hóspede (as
+ * mensagens dele depois da última fala de outro falante), a mensagem mais recente com uma frase de acesso
+ * destravado ("deu certo", "consegui", "abriu") que passa na barreira léxica de entrada, sem relato de dificuldade
+ * DEPOIS dela no mesmo turno, e com suporte de acesso antes (`accessSupportContext`). Só detecta: dia, fase,
+ * reserva e card são da política (`ops/policy.ts`). `null` = não há candidata.
+ */
+export function accessResolvedCandidate(
+  history: readonly AccessResolvedHistoryEntry[],
+): { messageId: string; index: number; sentence: string } | null {
+  let start = history.length;
+  while (start > 0 && history[start - 1]!.speaker === "guest") start -= 1;
+  for (let i = history.length - 1; i >= start; i -= 1) {
+    const e = history[i]!;
+    if (!e.messageId) continue;
+    const sentence = sentencesOf(e.text).find((x) => accessResolvedMarker(x) && lexicalGuard(x, "checkin_done") === null);
+    if (!sentence) continue;
+    const later = history.slice(i + 1, history.length);
+    if (later.some((x) => ACCESS_TROUBLE.test(normalizeText(x.text)) || normalizeText(x.text).includes("?"))) return null;
+    const before = history.slice(0, i).map((x) => ({ speaker: x.speaker, text: x.text, at: x.at ?? undefined }));
+    if (!accessSupportContext(before, e.at ?? null)) return null;
+    return { messageId: e.messageId, index: i, sentence };
+  }
+  return null;
 }
