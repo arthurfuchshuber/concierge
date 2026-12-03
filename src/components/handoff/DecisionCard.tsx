@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, CircleCheck, LoaderCircle } from "lucide-react";
+import { Check, CircleCheck, LoaderCircle, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import {
@@ -19,7 +19,9 @@ import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { toast } from "sonner";
 import { listConversationAccountProperties } from "@/lib/atendimento.functions";
 import { consolidateDecisionFn } from "@/lib/guest-ai-decision-rule.functions";
-import { decisionOptionChosen, RULE_SCOPE_LABEL, type RuleScope } from "@/lib/guest-ai-decision-rule";
+import { consolidationLine, decisionOptionChosen, RULE_SCOPE_LABEL, type RuleScope } from "@/lib/guest-ai-decision-rule";
+import { OwnerLine } from "@/components/dashboard/OwnerLine";
+import { cn } from "@/lib/utils";
 
 /** Decisões da conversa, por mensagem do hóspede que as originou. Falha de leitura ⇒ nenhuma. */
 export function useConversationDecisions(conversationId: string): {
@@ -183,6 +185,14 @@ export function DecisionRecord({ decision }: { decision: ConversationDecision })
           {tail}
         </span>
       </div>
+      {consolidationLine(decision.consolidatedChoice, decision.consolidatedScope) ? (
+        <span
+          data-testid="decision-consolidated"
+          className={`text-[11.5px] ${decision.consolidatedChoice === "rule" ? "font-semibold text-violet-900 dark:text-violet-200" : "text-muted-foreground"}`}
+        >
+          {consolidationLine(decision.consolidatedChoice, decision.consolidatedScope)}
+        </span>
+      ) : null}
       <DecisionConsolidation decision={decision} />
       {decision.status === "decided" && decision.ai_reply_status === "error" ? (
         <span className="text-[11px] font-semibold" style={{ color: "#c98c8c" }}>
@@ -209,20 +219,25 @@ function RecordRich({ text }: { text: string }) {
   );
 }
 
-// Cartão de consolidação (02/12/2026): depois que a IA respondeu ao hóspede pelo canal oficial, a equipe diz se a
-// decisão vale só para esta reserva ou vira Regra da IA (e onde). O estado "já tratado" vive no banco
-// (`consolidated_at`): quem trata primeiro fecha o cartão para todos, sem armazenamento local. Visual reaproveita os
-// botões da faixa; o refino de layout segue o fluxo de mockups.
+// Cartão de consolidação (02/12/2026, mockup "Decisão em 1 toque · estados do cartão" aprovado pelo titular): depois que
+// a IA respondeu ao hóspede, a equipe diz se a decisão vale só para esta reserva ou vira Regra da IA. Regra ⇒ escolhe a
+// abrangência (este imóvel, imóveis escolhidos, todos da cidade ou a conta) e confirma. Sem frases explicativas: só a
+// pergunta e os botões. O estado "já tratado" vive no banco (`consolidated_*`): quem trata primeiro fecha para todos.
+const SCOPE_SEL =
+  "inline-flex h-11 min-w-0 items-center justify-center rounded-[8px] border-2 border-[#7C1AD8] bg-white px-2 text-[12px] font-bold text-violet-900 dark:bg-white/10 dark:text-violet-100";
+const SCOPE_BTN = cn(SEC, "h-11 min-w-0 whitespace-normal border-2 border-transparent px-2 text-center leading-tight");
+
 function DecisionConsolidation({ decision }: { decision: ConversationDecision }) {
   const fn = useServerFn(consolidateDecisionFn);
   const propsFn = useServerFn(listConversationAccountProperties);
-  const [open, setOpen] = useState(false);
-  const [picking, setPicking] = useState(false);
+  const [step, setStep] = useState<"choice" | "scope">("choice");
+  const [scope, setScope] = useState<RuleScope>("property");
   const [chosen, setChosen] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
   const props = useQuery({
     queryKey: ["conv-account-props", decision.conversation_id],
     queryFn: () => propsFn({ data: { conversationId: String(decision.conversation_id) } }),
-    enabled: picking,
+    enabled: step === "scope",
     staleTime: 60_000,
   });
   const qc = useQueryClient();
@@ -232,50 +247,110 @@ function DecisionConsolidation({ decision }: { decision: ConversationDecision })
     onSuccess: (r) => {
       if (!r.ok) return void toast.error(r.message);
       toast(r.message);
-      void qc.invalidateQueries({ queryKey: ["conv-decisions", decision.conversation_id] });
     },
     onError: (e) => toast.error(friendlyErrorMessage(e, "Não foi possível salvar.")),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["conv-decisions", decision.conversation_id] }),
   });
   if (decision.consolidatedAt || !fresh || decision.ai_reply_status === "error" || decision.ai_reply_status === "pending") return null;
   if (!decisionOptionChosen(decision)) return null;
+  const list = props.data ?? [];
+  const city = list.find((p) => p.id === decision.property_id)?.city ?? null;
+  const scopeLabel = (s: RuleScope) => (s === "city" && city ? `Todos de ${city}` : RULE_SCOPE_LABEL[s]);
+  const q = search.trim().toLowerCase();
+  const visible = q ? list.filter((p) => `${p.name} ${p.owner ?? ""}`.toLowerCase().includes(q)) : list;
+  const confirm = () =>
+    save.mutate(scope === "multiple" ? { choice: "rule", scope, propertyIds: chosen } : { choice: "rule", scope });
   return (
-    <div data-testid="decision-consolidation" className="mt-1 w-full max-w-[420px] rounded-[10px] bg-sky-50 px-3 py-2 text-[12px] text-sky-950 dark:bg-sky-400/[0.08] dark:text-sky-100">
-      <p className="leading-[1.4]">A IA já respondeu o hóspede. Esta decisão vale:</p>
-      <div className="mt-1.5 flex flex-wrap gap-1.5">
-        <button type="button" className={SEC} disabled={save.isPending} onClick={() => save.mutate({ choice: "once" })}>
-          Pontual para esta reserva
-        </button>
-        <button type="button" className={PRI} disabled={save.isPending} onClick={() => setOpen((v) => !v)}>
-          Salvar como Regra da IA
-        </button>
-      </div>
-      {open ? (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {(["property", "multiple", "city", "account"] as RuleScope[]).map((s) => (
-            <button key={s} type="button" className={SEC} disabled={save.isPending} onClick={() => (s === "multiple" ? setPicking((v) => !v) : save.mutate({ choice: "rule", scope: s }))}>
-              {RULE_SCOPE_LABEL[s]}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {open && picking ? (
-        <div className="mt-1.5 max-h-40 overflow-y-auto rounded-[8px] bg-white/60 p-1.5 dark:bg-white/5">
-          {(props.data ?? []).map((p) => (
-            <label key={p.id} className="flex items-center gap-1.5 py-0.5 text-[12px]">
-              <input
-                type="checkbox"
-                checked={chosen.includes(p.id)}
-                onChange={(e) => setChosen((c) => (e.target.checked ? [...c, p.id] : c.filter((x) => x !== p.id)))}
-              />
-              <span className="truncate">{p.name}</span>
-            </label>
-          ))}
-          <button type="button" className={`${PRI} mt-1.5`} disabled={save.isPending || !chosen.length} onClick={() => save.mutate({ choice: "rule", scope: "multiple", propertyIds: chosen })}>
-            Salvar nos selecionados
+    <div
+      data-testid="decision-consolidation"
+      className="mt-1 flex w-full max-w-[420px] flex-col gap-2 rounded-[10px] bg-sky-50 px-3 py-2.5 text-[12px] text-sky-950 dark:bg-sky-400/[0.08] dark:text-sky-100"
+    >
+      <p className="font-semibold leading-[1.45]">Essa resposta vale só para esta reserva ou vira regra para as próximas dúvidas?</p>
+      {step === "choice" ? (
+        <div className="grid grid-cols-2 gap-1.5">
+          <button type="button" className={cn(SEC, "h-11 whitespace-normal leading-tight")} disabled={save.isPending} onClick={() => save.mutate({ choice: "once" })}>
+            Pontual para esta reserva
+          </button>
+          <button type="button" className={cn(PRI, "h-11 whitespace-normal leading-tight")} disabled={save.isPending} onClick={() => setStep("scope")}>
+            Salvar como Regra da IA
           </button>
         </div>
-      ) : null}
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Abrangência da regra">
+            {(["property", "multiple", "city", "account"] as RuleScope[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={scope === s}
+                disabled={save.isPending}
+                className={scope === s ? SCOPE_SEL : SCOPE_BTN}
+                onClick={() => setScope(s)}
+              >
+                <span className="truncate">{scopeLabel(s)}</span>
+              </button>
+            ))}
+          </div>
+          {scope === "multiple" ? (
+            <div className="flex flex-col gap-1 rounded-[8px] bg-white p-1.5 dark:bg-white/5">
+              <label className="flex h-10 items-center gap-1.5 rounded-[8px] border border-border px-2.5 text-muted-foreground">
+                <Search className="size-3.5 shrink-0" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar imóvel"
+                  aria-label="Buscar imóvel"
+                  className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none"
+                />
+              </label>
+              <div className="flex max-h-48 flex-col overflow-y-auto overscroll-contain">
+                {visible.map((p) => {
+                  const origin = p.id === decision.property_id;
+                  return (
+                    <label key={p.id} className="flex min-h-11 items-center gap-2.5 rounded-[8px] px-1.5 py-1">
+                      <input
+                        type="checkbox"
+                        className="size-[18px] shrink-0 accent-[#7C1AD8]"
+                        checked={origin || chosen.includes(p.id)}
+                        disabled={origin}
+                        onChange={(e) => setChosen((c) => (e.target.checked ? [...c, p.id] : c.filter((x) => x !== p.id)))}
+                      />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-[12.5px] font-semibold text-foreground">
+                          {p.name}
+                          {origin ? <span className="ml-1 text-[10.5px] font-semibold text-muted-foreground">(este)</span> : null}
+                        </span>
+                        <OwnerLine name={p.owner} size={11.5} />
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+          <div className="grid grid-cols-2 gap-1.5">
+            <button type="button" className={cn(SEC, "h-11")} disabled={save.isPending} onClick={() => setStep("choice")}>
+              Voltar
+            </button>
+            <button
+              type="button"
+              className={cn(PRI, "h-11")}
+              disabled={save.isPending || (scope === "multiple" && chosen.length === 0)}
+              onClick={confirm}
+            >
+              {save.isPending ? (
+                <span className="inline-flex animate-spin">
+                  <LoaderCircle className="size-3.5" />
+                </span>
+              ) : (
+                <Check className="size-3.5" />
+              )}
+              Confirmar Regra
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

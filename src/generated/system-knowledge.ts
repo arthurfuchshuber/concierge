@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T00:44:36.706Z";
+export const GENERATED_AT = "2026-12-03T00:58:58.186Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7620,7 +7620,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d31154ffdd07ffee1a60241e4e096038"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.ts:18040",
+    "doc_key": "rule:src/lib/guest-ai-decision.ts:18060",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.ts",
     "content": "Chegada DEPOIS do limite de check-in do imóvel (caso Ary, 11/11/2026: \"iremos chegar após as 23\"). Nunca é\nentrada antecipada; vira concessão operacional (recepção tardia) para a equipe decidir.",

@@ -142,15 +142,15 @@ export function buildDecisionOptions(
     const decline: DecisionOption = { id: "decline", label: "Recusar com Gentileza", variant: conflict ? "primary" : "secondary", ai_intent: "decline" };
     return conflict ? [decline, charge, approve, assume] : [charge, approve, decline, assume];
   }
-  // "Orientar no app": a IA mostra ao hóspede o caminho oficial na plataforma, sem conceder nem recusar
-  // (ai_intent "decline" para o banco; o id `guide` decide o texto da resposta)
-  const guide: DecisionOption = { id: "guide", label: "Orientar no App da Plataforma", variant: "secondary", ai_intent: "decline" };
+  // "Pedir que … no Airbnb": a IA mostra ao hóspede o caminho oficial na plataforma, sem conceder nem recusar
+  // (ai_intent "decline" para o banco; o id `guide` decide o texto da resposta). Rótulo aprovado no mockup de 02/12/2026.
+  const guide = (label: string): DecisionOption => ({ id: "guide", label, variant: "secondary", ai_intent: "decline" });
   const decline: DecisionOption = { id: "decline", label: "Recusar com Gentileza", variant: "secondary", ai_intent: "decline" };
   if (kind === "guest_substitution")
-    return [{ id: "approve", label: "Aceitar Troca de Hóspede", variant: "primary", ai_intent: "approve" }, guide, decline, assume];
+    return [{ id: "approve", label: "Aceitar Troca de Hóspede", variant: "primary", ai_intent: "approve" }, guide("Pedir que Altere no Airbnb"), decline, assume];
   // o destaque é o que mais protege o anfitrião: manter a regra
   if (kind === "cancellation_exception")
-    return [{ id: "decline", label: "Manter a Regra da Plataforma", variant: "primary", ai_intent: "decline" }, { id: "approve", label: "Autorizar a Exceção", variant: "secondary", ai_intent: "approve" }, guide, assume];
+    return [{ id: "decline", label: "Manter a Regra da Plataforma", variant: "primary", ai_intent: "decline" }, { id: "approve", label: "Autorizar a Exceção", variant: "secondary", ai_intent: "approve" }, guide("Pedir que Solicite no Airbnb"), assume];
   if (kind === "commercial_exception")
     return [{ id: "decline", label: "Manter as Condições do Anúncio", variant: "primary", ai_intent: "decline" }, { id: "approve", label: "Conceder a Exceção", variant: "secondary", ai_intent: "approve" }, assume];
   return [
@@ -171,7 +171,6 @@ export function decisionBusyLabel(o: Pick<DecisionOption, "ai_intent" | "label">
   // (rótulos dos tipos de exceção, 02/12/2026: "Manter a Regra…", "Conceder…", "Aceitar…" seguem o próprio rótulo)
   if (o.ai_intent === "approve" && o.label !== "Aprovar" && o.label !== "Aprovar como Cortesia") return `${o.label}…`;
   if (o.ai_intent === "charge") return "Cobrando Meia Diária…";
-  if (o.label === "Orientar no App da Plataforma") return "Orientando no App…";
   if (o.ai_intent === "decline") return o.label === "Recusar com Gentileza" ? "Recusando com Gentileza…" : `${o.label}…`;
   if (o.ai_intent === "approve") return o.label === "Aprovar" ? "Aprovando…" : "Aprovando como Cortesia…";
   return `${o.label}…`;
@@ -305,7 +304,7 @@ export function decisionRecordText(row: Pick<HumanDecisionRow, "kind" | "options
     if (opt.ai_intent === "approve") return `Cortesia aprovada: ${what}${at}`;
     return `Recusado com gentileza: ${what} no horário oficial`;
   }
-  if (opt.id === "guide") return "Hóspede orientado no app da plataforma";
+  if (opt.id === "guide") return "Hóspede orientado a resolver pelo Airbnb";
   if (opt.ai_intent === "approve") return opt.label === "Aprovar" ? "Pedido aprovado" : `${opt.label}`;
   if (opt.ai_intent === "charge") return "Pedido aprovado com cobrança";
   if (opt.label !== "Recusar com Gentileza") return opt.label;

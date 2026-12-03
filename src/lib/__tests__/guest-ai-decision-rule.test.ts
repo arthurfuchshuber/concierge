@@ -126,3 +126,15 @@ describe("consolidação compartilhada (trava do banco)", () => {
     expect(released).toBe(1);
   });
 });
+
+describe("linha fixa da consolidação (estado 5 do mockup)", () => {
+  it("pontual, regra com escopo e cidade pelo nome; sem consolidação ⇒ nada", async () => {
+    const { consolidationLine, RULE_SCOPE_LABEL } = await import("../guest-ai-decision-rule");
+    expect(consolidationLine("once", null)).toBe("Pontual para esta reserva");
+    expect(consolidationLine("rule", "property")).toBe("Salvo como regra da IA · Apenas neste imóvel");
+    expect(consolidationLine("rule", "city", "Foz do Iguaçu")).toBe("Salvo como regra da IA · Todos de Foz do Iguaçu");
+    expect(consolidationLine("rule", "account")).toBe("Salvo como regra da IA · Global da Conta");
+    expect(consolidationLine(null, null)).toBeNull();
+    expect(RULE_SCOPE_LABEL.multiple).toBe("Escolher imóveis");
+  });
+});

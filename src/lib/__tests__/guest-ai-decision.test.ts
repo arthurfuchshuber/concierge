@@ -498,7 +498,7 @@ describe("Decisão · tipos de exceção real", () => {
     expect(q.startsWith("**Troca de hóspede**: Titular quer")).toBe(true);
     expect(q.split(/\s+/).length).toBeLessThanOrEqual(46);
     const row = { kind: "guest_substitution" as const, options: buildDecisionOptions("guest_substitution", null), decided_option_id: "guide" };
-    expect(decidedHeadline(row, "Arthur")).toBe("Troca de hóspede · Orientar no App da Plataforma");
+    expect(decidedHeadline(row, "Arthur")).toBe("Troca de hóspede · Pedir que Altere no Airbnb");
     expect(decisionHandoffReason("cancellation_exception", null)).toBe("Decisão pendente · exceção de cancelamento");
   });
 

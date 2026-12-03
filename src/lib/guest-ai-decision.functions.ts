@@ -8,7 +8,12 @@ import { DECISION_COLUMNS, type HumanDecisionRow } from "@/lib/guest-ai-decision
  * imóvel); o clique exige `chat_respond` na conversa e roda o servidor (`guest-ai-decision.server.ts`).
  */
 
-export type ConversationDecision = HumanDecisionRow & { decidedByName: string | null; consolidatedAt: string | null };
+export type ConversationDecision = HumanDecisionRow & {
+  decidedByName: string | null;
+  consolidatedAt: string | null;
+  consolidatedChoice: "once" | "rule" | null;
+  consolidatedScope: string | null;
+};
 
 /** Primeiro nome da pessoa da equipe (mockup ATD-D17/M18: "· Arthur · 09:20"). */
 const nameOf = (p: { trade_name?: string | null; full_name?: string | null } | undefined) =>
@@ -36,16 +41,20 @@ export const listConversationDecisions = createServerFn({ method: "GET" })
         names.set(p.id, nameOf(p));
     }
     // Consolidação (migration 20261202200000): leitura à parte, para que a coluna ausente nunca derrube a lista.
-    const done = new Map<string, string>();
+    const done = new Map<string, { at: string; choice: string | null; scope: string | null }>();
     const { data: cons, error: consErr } = await db
       .from("guest_ai_human_decisions")
-      .select("id, consolidated_at")
+      .select("id, consolidated_at, consolidated_choice, consolidated_scope")
       .eq("conversation_id", data.conversationId)
       .not("consolidated_at", "is", null);
-    if (!consErr) for (const c of (cons ?? []) as Array<{ id: string; consolidated_at: string }>) done.set(c.id, c.consolidated_at);
+    if (!consErr)
+      for (const c of (cons ?? []) as Array<{ id: string; consolidated_at: string; consolidated_choice: string | null; consolidated_scope: string | null }>)
+        done.set(c.id, { at: c.consolidated_at, choice: c.consolidated_choice, scope: c.consolidated_scope });
     return (rows as HumanDecisionRow[]).map((r) => ({
       ...r,
-      consolidatedAt: done.get(r.id) ?? null,
+      consolidatedAt: done.get(r.id)?.at ?? null,
+      consolidatedChoice: (done.get(r.id)?.choice as "once" | "rule" | null | undefined) ?? null,
+      consolidatedScope: done.get(r.id)?.scope ?? null,
       options: Array.isArray(r.options) ? r.options : [],
       decidedByName: r.decided_by ? (names.get(r.decided_by) ?? null) : null,
     }));

@@ -8,8 +8,8 @@ export type RuleScope = "property" | "multiple" | "city" | "account";
 
 export const RULE_SCOPE_LABEL: Record<RuleScope, string> = {
   property: "Apenas neste imóvel",
-  multiple: "Selecionar múltiplos",
-  city: "Em todos da Cidade",
+  multiple: "Escolher imóveis",
+  city: "Todos da cidade",
   account: "Global da Conta",
 };
 
@@ -29,4 +29,13 @@ export function decisionRuleStatement(d: Pick<HumanDecisionRow, "question_text" 
   if (!o) return null;
   const pedido = plain(d.question_text).slice(0, 400);
   return `Situação: ${pedido} Conduta definida pela equipe: ${plain(o.label)}.`.slice(0, 900);
+}
+
+// Linha fixa da consolidação na conversa (estado 5 do mockup de 02/12/2026).
+export function consolidationLine(choice: string | null | undefined, scope: string | null | undefined, city?: string | null): string | null {
+  if (choice === "once") return "Pontual para esta reserva";
+  if (choice !== "rule") return null;
+  const s = (scope ?? "property") as RuleScope;
+  const label = s === "city" && city?.trim() ? `Todos de ${city.trim()}` : (RULE_SCOPE_LABEL[s] ?? RULE_SCOPE_LABEL.property);
+  return `Salvo como regra da IA · ${label}`;
 }
