@@ -29,6 +29,9 @@ export const OPENAI_ASTRA_SOURCE_URL =
   "https://developers.openai.com/api/docs/models/gpt-6-astra.md";
 export const GOOGLE_STANDARD_MODALITY = "gemini-developer-api:paid:standard";
 export const OPENAI_TEXT_MODALITY = "openai-api:standard:text-tokens";
+export const OPENAI_IMAGE_MODALITY = "openai-api:standard:image-tokens";
+export const OPENAI_IMAGE_SOURCE_URL =
+  "https://developers.openai.com/api/docs/models/gpt-image-2.5-sunburst.md";
 
 export interface PriceVersion {
   /** Chave estável: rota|modelo|modalidade|categoria|início da vigência|rN. */

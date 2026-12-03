@@ -36,3 +36,21 @@ describe("bloco de gráfico do chat", () => {
     expect(formatChartValue(80, "%")).toBe("80%");
   });
 });
+
+import { streamingPreview } from "../chart-spec";
+
+describe("pré-visualização durante o fluxo", () => {
+  it("esconde o bloco de gráfico ainda aberto e o início do cercado", () => {
+    expect(streamingPreview('Veja:\n```grafico\n{"tipo":"barra","x":["a')).toBe(
+      "Veja:\n\n_Montando o gráfico…_",
+    );
+    expect(streamingPreview("Veja:\n```graf")).toBe("Veja:\n");
+    expect(streamingPreview("Veja:\n``")).toBe("Veja:\n");
+  });
+  it("mantém o bloco fechado e o texto comum; esconde imagem incompleta", () => {
+    const ok = 'a\n```grafico\n{"tipo":"barra"}\n```\nb';
+    expect(streamingPreview(ok)).toBe(ok);
+    expect(streamingPreview("texto com `código` aqui")).toBe("texto com `código` aqui");
+    expect(streamingPreview("Aqui: ![foto](https://x/y")).toBe("Aqui: ");
+  });
+});

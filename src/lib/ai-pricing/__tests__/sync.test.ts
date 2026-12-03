@@ -36,6 +36,7 @@ describe("fontes oficiais cadastradas", () => {
     expect(PRICE_SOURCES.map((s) => s.url)).toEqual([
       "https://aistudio.google.com/docs/pricing.md",
       "https://developers.openai.com/api/docs/models/gpt-6-astra.md",
+      "https://developers.openai.com/api/docs/models/gpt-image-2.5-sunburst.md",
     ]);
     for (const s of PRICE_SOURCES) expect(s.allowedHosts).toContain(new URL(s.url).hostname);
   });

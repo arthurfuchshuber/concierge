@@ -44,6 +44,7 @@ import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assist
 import { supabase } from "@/integrations/supabase/client";
 import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
 import { ChatChart, isChartBlock } from "@/components/assistant/ChatChart";
+import { streamingPreview } from "@/lib/assistant/chart-spec";
 import { ChatImage } from "@/components/assistant/ChatImage";
 import {
   COMPOSER_BAR,
@@ -748,7 +749,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
             </div>
             {streamed && (
               <div className="min-w-0 text-[13px] leading-relaxed">
-                <ChatMarkdown>{streamed}</ChatMarkdown>
+                <ChatMarkdown extraComponents={ASSISTANT_MD}>{streamingPreview(streamed)}</ChatMarkdown>
               </div>
             )}
           </div>

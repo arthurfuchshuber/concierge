@@ -49,7 +49,7 @@ const derive = (base: PriceVersion, over: Partial<PriceVersion>) =>
 
 describe("catálogo de preços", () => {
   it("é íntegro: versões bem formadas, congeladas, com chave derivada do conteúdo e fonte oficial", () => {
-    expect(PRICE_CATALOG).toHaveLength(11);
+    expect(PRICE_CATALOG).toHaveLength(14);
     expect(catalogProblems(PRICE_CATALOG)).toEqual([]);
     expect(PRICE_CATALOG_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);
     for (const v of PRICE_CATALOG) {

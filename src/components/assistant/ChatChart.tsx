@@ -32,12 +32,13 @@ function Body({ spec }: { spec: ChartSpec }) {
     const data = spec.x.map((name, i) => ({ name, value: spec.series[0]!.valores[i]! }));
     return (
       <PieChart>
-        <Pie data={data} dataKey="value" nameKey="name" outerRadius={80} label={(e) => `${e.name}`}>
+        <Pie data={data} dataKey="value" nameKey="name" outerRadius="70%">
           {data.map((_, i) => (
             <Cell key={i} fill={COLORS[i % COLORS.length]} />
           ))}
         </Pie>
         <Tooltip formatter={(v) => fmt(Number(v))} />
+        <Legend wrapperStyle={{ fontSize: 11 }} />
       </PieChart>
     );
   }
@@ -45,7 +46,7 @@ function Body({ spec }: { spec: ChartSpec }) {
   const grid = <CartesianGrid strokeDasharray="3 3" opacity={0.25} />;
   const axes = (
     <>
-      <XAxis dataKey="x" tick={axis} />
+      <XAxis dataKey="x" tick={axis} interval="preserveStartEnd" minTickGap={14} />
       <YAxis tick={axis} width={56} tickFormatter={(v) => fmt(Number(v))} />
       <Tooltip formatter={(v) => fmt(Number(v))} />
       {spec.series.length > 1 ? <Legend wrapperStyle={{ fontSize: 11 }} /> : null}
@@ -96,21 +97,32 @@ function Body({ spec }: { spec: ChartSpec }) {
   );
 }
 
+// Largura mínima do desenho: com muitos pontos o gráfico rola DENTRO da própria figura (nunca estoura a margem da
+// tela); com poucos, ocupa a largura toda. Barras pedem mais espaço por ponto do que linhas.
+function minWidthPx(spec: ChartSpec): number {
+  if (spec.tipo === "pizza") return 0;
+  const perPoint = spec.tipo === "barra" ? 10 + 9 * spec.series.length : 9;
+  return spec.x.length * perPoint + 64;
+}
+
 export function ChatChart({ raw }: { raw: string }) {
   const spec = parseChartSpec(raw);
   if (!spec) return null;
+  const minWidth = minWidthPx(spec);
   return (
     <figure
       data-testid="assistant-chart"
-      className="my-2 w-full rounded-lg bg-black/[0.04] p-2 dark:bg-white/[0.06]"
+      className="my-2 w-full min-w-0 max-w-full rounded-lg bg-black/[0.04] p-2 dark:bg-white/[0.06]"
     >
       {spec.titulo ? (
         <figcaption className="mb-1 text-[12px] font-semibold">{spec.titulo}</figcaption>
       ) : null}
-      <div className="h-[220px] w-full text-foreground">
-        <ResponsiveContainer width="100%" height="100%">
-          <Body spec={spec} />
-        </ResponsiveContainer>
+      <div className="max-w-full overflow-x-auto overscroll-x-contain">
+        <div className="h-[220px] text-foreground" style={{ minWidth, width: "100%" }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <Body spec={spec} />
+          </ResponsiveContainer>
+        </div>
       </div>
     </figure>
   );
