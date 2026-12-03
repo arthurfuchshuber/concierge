@@ -21,6 +21,7 @@ import type { AssistantAction, PendingAction } from "@/lib/assistant-types";
 import { buildReadOnlyAssistantTools } from "./tools-readonly.server";
 import { buildWriteAssistantTools } from "./tools-write.server";
 import { buildImageAssistantTools } from "./tools-image.server";
+import { buildLookupAssistantTools } from "./tools-lookup.server";
 import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/lib/tasks-types";
 
 type AnyClient = { from: (t: string) => any };
@@ -1432,5 +1433,6 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     ...buildReadOnlyAssistantTools(ctx),
     ...buildWriteAssistantTools(ctx),
     ...buildImageAssistantTools(ctx),
+    ...buildLookupAssistantTools(ctx),
   ];
 }

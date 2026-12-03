@@ -89,7 +89,7 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
     {
       name: "consultar_dossie",
       description:
-        "Lê o Dossiê (cadastro) de UM imóvel: endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso (só rótulos). NÃO devolve senhas nem códigos. Use `listar_imoveis` antes para achar o id.",
+        "Lê o Dossiê (cadastro) de UM imóvel: endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso (só rótulos). NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
       parameters: schema({ propertyId: { type: "string", description: "Id do imóvel." } }, [
         "propertyId",
       ]),
