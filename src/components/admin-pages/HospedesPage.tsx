@@ -138,8 +138,7 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
         <div className="mb-8 pb-5 border-b border-border/60">
           <p className="ds-eyebrow mb-2">Formulários de primeiro acesso</p>
           <PageHeader
-            title="Hóspedes"
-            subtitle="Todos os dados enviados pelos hóspedes ao abrirem o guia. Baixe documentos e envie tudo para a portaria em 1 clique."
+            title="Cadastro de Hóspedes"
           />
         </div>
       )}

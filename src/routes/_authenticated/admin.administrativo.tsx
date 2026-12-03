@@ -57,29 +57,10 @@ function AdministrativoPage() {
   // Só o titular (ou o admin do SaaS) altera plano, cartão e integrações; os demais, só leitura.
   const readOnly = !canSeeBilling;
   const isLg = useIsLg();
-  const headers: Record<Tab, { title: string; subtitle: string; mobileTitle: string; mobileSubtitle: string }> = {
-    perfil: {
-      title: perfilLabel,
-      subtitle: canSeeBilling
-        ? "Seus dados pessoais, plano, cartão e pagamentos."
-        : "Seus dados pessoais e preferências nesta conta.",
-      mobileTitle: "Perfil",
-      mobileSubtitle: "Seus dados pessoais e da empresa.",
-    },
-    assinatura: {
-      title: perfilLabel,
-      subtitle: canSeeBilling
-        ? "Seus dados pessoais, plano, cartão e pagamentos."
-        : "Seus dados pessoais e preferências nesta conta.",
-      mobileTitle: "Assinatura",
-      mobileSubtitle: "Plano, cartão e pagamentos.",
-    },
-    integracoes: {
-      title: "Integrações",
-      subtitle: "Conexões externas e canais da sua conta.",
-      mobileTitle: "Integrações",
-      mobileSubtitle: readOnly ? "Somente o titular da conta pode alterar." : "Conexões externas e canais da sua conta.",
-    },
+  const headers: Record<Tab, { title: string; mobileTitle: string }> = {
+    perfil: { title: perfilLabel, mobileTitle: "Meu Perfil" },
+    assinatura: { title: perfilLabel, mobileTitle: "Minha Assinatura" },
+    integracoes: { title: "Integrações da Conta", mobileTitle: "Integrações da Conta" },
   };
   const head = headers[activeTab];
   const hoje = new Date()
@@ -104,7 +85,7 @@ function AdministrativoPage() {
 
   return (
     <div className="min-h-screen">
-      {/* Cabeçalho único (celular e computador): data dourada, título e subtítulo. */}
+      {/* Cabeçalho único (celular e computador): data dourada e título. */}
       <div className={`${wrap} pt-5 pb-0 lg:pt-10`}>
         <div className="flex flex-col gap-1.5">
           <p className="ds-eyebrow ds-data truncate text-[10.5px] leading-[1.2] tracking-[0.2em]">{hoje}</p>
@@ -113,10 +94,6 @@ function AdministrativoPage() {
               <span className="lg:hidden">{head.mobileTitle}</span>
               <span className="hidden lg:inline">{head.title}</span>
             </h1>
-            <p className="ds-page-subtitle truncate">
-              <span className="lg:hidden">{head.mobileSubtitle}</span>
-              <span className="hidden lg:inline">{head.subtitle}</span>
-            </p>
           </div>
         </div>
       </div>

@@ -743,8 +743,8 @@ export function StakeholderFormDialog({
                 </DialogTitle>
                 <PresenceAvatars users={presence.users} />
               </div>
-              <DialogDescription className="text-xs leading-[1.45] text-muted-foreground">
-                CNPJ e CEP preenchem os dados automaticamente.
+              <DialogDescription className="sr-only">
+                {form.id ? `Editar ${singular}` : `Novo ${singular}`}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -756,8 +756,8 @@ export function StakeholderFormDialog({
               </DialogTitle>
               <PresenceAvatars users={presence.users} />
             </div>
-            <DialogDescription className="ds-page-subtitle">
-              CNPJ e CEP preenchem os dados automaticamente.
+            <DialogDescription className="sr-only">
+              {form.id ? `Editar ${singular}` : `Novo ${singular}`}
             </DialogDescription>
           </DialogHeader>
         )}

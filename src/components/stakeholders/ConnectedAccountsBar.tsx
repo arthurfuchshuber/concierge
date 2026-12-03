@@ -65,14 +65,14 @@ export function ConnectedAccountsBar() {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        {/* Tela cheia no celular igual às páginas (23/11/2026): cabeçalho data → título → subtítulo e o
+        {/* Tela cheia no celular igual às páginas (23/11/2026): cabeçalho data → título e o
             conteúdo 24px abaixo, nas margens de 14px. No computador continua como era. */}
         <DialogContent className={cn("w-[min(94vw,560px)] max-h-[90dvh] gap-0 p-4 max-lg:p-0 sm:max-w-[560px]", TELA_CHEIA_CLASS)}>
           <DialogHeader className="space-y-0 pb-3 text-left">
             <DialogTitle className="pr-11 font-display text-[18px] font-extrabold">
-              Contas Conectadas
+              Contas do Airbnb
             </DialogTitle>
-            <DialogDescription className="lg:sr-only">Contas e anúncios do Airbnb conectados.</DialogDescription>
+            <DialogDescription className="sr-only">Contas do Airbnb</DialogDescription>
           </DialogHeader>
           <div className="flex min-w-0 flex-col gap-3">
           <div className="ds-scroll-x flex gap-1">

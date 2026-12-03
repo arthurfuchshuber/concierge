@@ -2501,11 +2501,6 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   const svcName = sel === null ? "Todos os serviços" : (selName ?? "");
   const servicesTexts = {
     pageTitle: onlyCleaningTexts ? null : sel === null ? "Todos os Serviços" : (selName ?? ""),
-    pageSubtitle: onlyCleaningTexts
-      ? null
-      : sel === null
-        ? "Histórico e custos de todos os serviços."
-        : `Histórico e custos de ${selName ?? ""}.`,
     barTitle: onlyCleaningTexts ? cleaningScreen.barTitle : `${svcName} · Qtde`,
     areaTitle: onlyCleaningTexts ? cleaningScreen.areaTitle : `${svcName} · Custo`,
     topSub: undefined as string | undefined,
@@ -3345,21 +3340,6 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
             ? `${servicesTexts.pageTitle ?? "Limpezas"} · ${titleRangeLabel}`
             : undefined
         }
-        subtitle={
-          view === "limpeza" && servicesTexts.pageSubtitle
-            ? servicesTexts.pageSubtitle
-            : view === "limpeza"
-            ? cleaningPeriodView
-              ? cleaningPeriodView.kind === "past"
-                ? "Histórico e custos das limpezas realizadas no período."
-                : cleaningPeriodView.kind === "future"
-                  ? "Previsão de limpezas e custos no período."
-                  : "Realizadas até hoje e previstas a partir de hoje."
-              : cleaningWindow === "past"
-                ? "Histórico e custos das limpezas realizadas."
-                : "Previsão de limpezas e custos próximos 7d."
-            : undefined
-        }
       />
 
       {view === "resumo" ? (
@@ -4101,26 +4081,16 @@ const OPERATION_TABS = [
   { view: "registros" as const, label: "Registros", to: "/admin/dashboard/registros" },
 ];
 
-const OPERATION_COPY: Record<OperationView, { title: string; subtitle: string }> = {
-  resumo: {
-    title: "Dashboard Operacional",
-    subtitle: "Sua rotina diária: check-ins, checkouts e senhas.",
-  },
-  kanban: {
-    title: "Kanban Operacional",
-    subtitle: "Cada reserva na etapa em que ela realmente está.",
-  },
-  limpeza: { title: "Serviços", subtitle: "Histórico e custos dos serviços realizados." },
-  registros: {
-    title: "Registros",
-    subtitle: "Fotos, vídeos, áudios e notas de todos os imóveis.",
-  },
+const OPERATION_COPY: Record<OperationView, { title: string }> = {
+  resumo: { title: "Operação do Dia" },
+  kanban: { title: "Kanban Operacional" },
+  limpeza: { title: "Serviços" },
+  registros: { title: "Registros" },
 };
 
 export function OperationShell({
   view,
   title,
-  subtitle,
   actions,
 }: {
   view: OperationView;
@@ -4128,7 +4098,6 @@ export function OperationShell({
    * título precisa dizer qual está no ar (pedido explícito). Só o texto muda;
    * o resto da página é idêntico. */
   title?: string;
-  subtitle?: string;
   /**
    * AS AÇÕES DA TELA MORAM AQUI (mockup aprovado, 09/09/2026).
    *
@@ -4198,7 +4167,6 @@ export function OperationShell({
               h1, o alinhamento passa a ser exato por construção, sem depender
               de medida nenhuma — e o subtítulo volta a ter a largura inteira. */}
           <h1 className="ds-page-title !text-lg break-words">{title ?? copy.title}</h1>
-          <p className="ds-page-subtitle truncate">{subtitle ?? copy.subtitle}</p>
         </div>
 
         {/* Segmented control — Operacional / Kanban / Limpeza / Registros.

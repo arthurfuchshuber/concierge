@@ -76,7 +76,7 @@ function AprendizadosPage() {
 
   return (
     <div className="ds-page w-full max-w-none px-3.5 py-5 sm:px-5 lg:px-8 lg:pl-4 lg:py-8">
-      <PageShell title="Aprendizados" subtitle="O que a IA aprendeu com a equipe e espera a sua aprovação. Sem resposta, nada é ativado." />
+      <PageShell title="Aprendizados da IA" />
       <Stepper steps={steps} current={tab} onChange={(v) => setTab(v as Tab)} withIcons={!isMobile} compact={isMobile} />
       <SearchActionRow
         value={search}

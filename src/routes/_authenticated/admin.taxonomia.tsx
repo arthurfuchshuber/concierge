@@ -91,7 +91,6 @@ function TaxonomyPage() {
       <PageHeader
         className="mt-3"
         title="Categorias & Tags"
-        subtitle="Organize como os pontos são classificados nos guias. Tags padrão (com cadeado) podem ser renomeadas — mas não excluídas — porque a IA usa o identificador interno para classificar pontos do Google Maps."
         actions={
           <>
             {selectedCats.size >= 2 && (
