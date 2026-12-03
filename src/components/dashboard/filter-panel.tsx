@@ -244,13 +244,12 @@ function CheckBox({ checked }: { checked: boolean }) {
 /* Menu raiz                                                                 */
 /* ------------------------------------------------------------------------ */
 
-/** Topo do menu raiz: "FILTROS" à esquerda, "Limpar" alinhado com "Todos". */
+/** Topo do menu raiz: só o "Limpar", à direita. */
 export function FilterRootHeader({ canClear, onClear }: { canClear: boolean; onClear: () => void }) {
-  /* JANELA PADRÃO (mockup 31/10/2026): título "Filtros" 14 px negrito na margem de 16 px e "Limpar" 12 px
-     à direita, também a 16 px da borda. */
+  /* JANELA PADRÃO (mockup "Imóveis · Filtros", 02/12/2026): sem título — o botão já diz que é filtro; fica só
+     o "Limpar" 12 px à direita, a 16 px da borda (regra: menus intuitivos sem etiqueta de título, 24/11/2026). */
   return (
-    <div className={`flex items-center gap-2.5 px-4 py-3 ${ROW_DIVIDER}`}>
-      <span className="min-w-0 flex-1 text-sm font-bold leading-6 text-foreground">Filtros</span>
+    <div className={`flex items-center justify-end gap-2.5 px-4 py-3 ${ROW_DIVIDER}`}>
       <button
         type="button"
         disabled={!canClear}

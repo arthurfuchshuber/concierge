@@ -262,7 +262,13 @@ function recordTitle(r: AccountRecord): string {
   return recordText(r).title;
 }
 
-/** Falso quando o título exibido é o marcador de ausência, não texto da pessoa. */
+/** Etiqueta da categoria no cartão de pendência, no singular (mockup "Pendências do Imóvel", 03/12/2026). */
+const PENDING_TAG_LABEL: Partial<Record<string, string>> = {
+  forgotten: "Esquecido",
+  damage: "Dano",
+  incident: "Incidente",
+};
+
 /** Tempo relativo da janela Pendências do imóvel: "Hoje / Ontem / Anteontem" (em destaque) ou "Há N dias". */
 function agoLabel(iso: string): { label: string; hot: boolean } {
   const d = new Date(iso);
@@ -276,6 +282,7 @@ function agoLabel(iso: string): { label: string; hot: boolean } {
   return { label: `Há ${days} dias`, hot: false };
 }
 
+/** Falso quando o título exibido é o marcador de ausência, não texto da pessoa. */
 function hasTitle(r: AccountRecord): boolean {
   return recordTitle(r) !== UNTITLED;
 }
@@ -2082,7 +2089,7 @@ function PropertyCard({
                       id: r.id,
                       title: t.title,
                       description: t.description,
-                      categoryLabel: CATEGORY_BY_KEY.get(r.category)?.label ?? "Registro",
+                      categoryLabel: PENDING_TAG_LABEL[r.category] ?? CATEGORY_BY_KEY.get(r.category)?.label ?? "Registro",
                       author: r.createdByName ?? "Equipe",
                       when: ago.label,
                       hot: ago.hot,

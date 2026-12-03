@@ -494,7 +494,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
           title={query.data?.propertyName || "Carregando…"}
           sub={owner?.name ?? undefined}
           onBack={() => navigate({ to: "/admin/proprietarios" })}
-          className="-mx-2.5 -mt-5 sm:-mx-5 lg:mx-0 lg:mt-0 lg:rounded-[16px] print:hidden"
+          className="-mx-2.5 -mt-5 -mb-[14px] sm:-mx-5 lg:m-0 lg:rounded-[16px] print:hidden"
         />
 
         <SearchActionRow

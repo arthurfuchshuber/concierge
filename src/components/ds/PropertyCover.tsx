@@ -29,7 +29,8 @@ export function PropertyCover({
   className,
 }: {
   urls: Array<string | null | undefined>;
-  eyebrow: string;
+  /** Contexto acima do título (ex.: "Instruções de Checkout"). Sem ele, só título + subtítulo (mockup "Ver Informações"). */
+  eyebrow?: string;
   title: string;
   sub?: ReactNode;
   /** Fora de janela (página): título em `<h1>`. Com `onBack`, o "‹ Voltar" chama ele em vez de fechar a janela. */
@@ -40,7 +41,7 @@ export function PropertyCover({
   const voltarCls =
     "absolute right-[14px] top-[13px] z-[1] inline-flex h-[26px] items-center gap-0.5 rounded-[8px] bg-black/35 pl-1.5 pr-2.5 text-[12px] font-bold text-white/90 backdrop-blur-[6px] transition-colors hover:bg-black/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const titleCls =
-    "relative z-[1] mt-[5.5px] block truncate font-display text-[18px] font-bold leading-[28px] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.45)] lg:mt-1 lg:text-[17px] lg:leading-[24px]";
+    "relative z-[1] mt-[5.5px] block truncate font-display text-[20px] font-bold leading-[28px] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.45)] lg:mt-1 lg:text-[17px] lg:leading-[24px]";
   return (
     <div
       data-property-cover
@@ -90,9 +91,11 @@ export function PropertyCover({
           Voltar
         </DialogClose>
       )}
-      <div className="relative z-[1] text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,.4)]">
-        {eyebrow}
-      </div>
+      {eyebrow ? (
+        <div className="relative z-[1] text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,.4)]">
+          {eyebrow}
+        </div>
+      ) : null}
       {asPage ? (
         <h1 className={titleCls} title={title}>
           {title}
@@ -103,7 +106,7 @@ export function PropertyCover({
         </DialogTitle>
       )}
       {sub ? (
-        <div className="relative z-[1] mt-1.5 truncate text-[13.5px] font-semibold leading-[19.5px] text-white/90 [text-shadow:0_1px_2px_rgba(0,0,0,.4)] lg:mt-0.5 lg:text-[12.5px] lg:leading-[18px]">
+        <div className="relative z-[1] mt-1.5 truncate text-[14px] font-medium leading-[19.5px] text-white/90 [text-shadow:0_1px_2px_rgba(0,0,0,.4)] lg:mt-0.5 lg:text-[12.5px] lg:leading-[18px]">
           {sub}
         </div>
       ) : null}
@@ -116,7 +119,7 @@ export function PropertyCover({
  * total quando for 1), 40px de altura e a mesma fonte; o secundário com contorno e o principal com degradê.
  */
 export const WINDOW_FOOT_ROW =
-  "flex shrink-0 gap-2.5 border-t border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] bg-background px-[14px] pb-[14px] pt-3 lg:bg-transparent lg:px-4 lg:pb-4";
+  "sg-foot-row flex shrink-0 gap-2.5 border-t border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] bg-background px-[14px] pb-[14px] pt-3 lg:bg-transparent lg:px-4 lg:pb-4";
 export const FOOT_BTN_SECONDARY =
   "inline-flex h-10 min-w-0 flex-1 basis-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] bg-card px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.04] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 export const FOOT_BTN_PRIMARY =

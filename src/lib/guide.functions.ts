@@ -257,9 +257,28 @@ export const getPublicGuide = createServerFn({ method: "POST" })
       if (groupId) q = q.eq("group_id", groupId);
       else q = q.eq("property_id", prop.id).is("group_id", null);
       const { data } = await q;
-      // Pertinho × Pela Cidade nunca se misturam: o que já está no Pertinho sai da cidade.
-      const { cityExclusive } = await import("@/lib/poi-exclusivity");
-      cityReferences = cityExclusive(data ?? [], children.recommendations as Array<{ place_id?: string | null; name?: string | null }>);
+      // Pertinho × Pela Cidade nunca se misturam: o que já está no Pertinho sai da cidade, e o ponto da cidade a
+      // até 1,5 km do imóvel aparece no Pertinho (regra de distância), nunca nos dois.
+      const { cityExclusive, splitCityByDistance } = await import("@/lib/poi-exclusivity");
+      const exclusive = cityExclusive(
+        (data ?? []) as Array<Record<string, any>>,
+        children.recommendations as Array<{ place_id?: string | null; name?: string | null }>,
+      );
+      const { near, far } = splitCityByDistance(exclusive, { lat: prop.lat as number | null, lng: prop.lng as number | null });
+      cityReferences = far;
+      for (const { item, meters } of near) {
+        (children.recommendations as Array<Record<string, unknown>>).push({
+          ...item,
+          id: `cref:${item.id}`,
+          property_id: prop.id,
+          scope: "nearby",
+          distance_meters: meters,
+          distance_text: meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1).replace(".", ",")} km`,
+          walk_minutes: null,
+          drive_minutes: null,
+          position: 10_000 + (Number(item.display_order) || 0),
+        });
+      }
     }
 
 

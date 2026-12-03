@@ -53,3 +53,28 @@ export function haversineMeters(a: { lat: number; lng: number }, b: { lat: numbe
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+
+/**
+ * Divide os pontos da cidade pela distância em linha reta até o imóvel: até 1,5 km vão para o Pertinho,
+ * o resto (ou sem coordenadas) fica em Pela Cidade. Devolve a distância calculada de cada um.
+ */
+export function splitCityByDistance<T extends { lat?: number | null; lng?: number | null }>(
+  city: readonly T[],
+  origin: { lat: number | null | undefined; lng: number | null | undefined },
+): { near: Array<{ item: T; meters: number }>; far: T[] } {
+  const near: Array<{ item: T; meters: number }> = [];
+  const far: T[] = [];
+  const o =
+    typeof origin.lat === "number" && typeof origin.lng === "number" ? { lat: origin.lat, lng: origin.lng } : null;
+  for (const c of city) {
+    if (o && typeof c.lat === "number" && typeof c.lng === "number") {
+      const m = Math.round(haversineMeters(o, { lat: c.lat, lng: c.lng }));
+      if (m <= PERTINHO_MAX_METERS) {
+        near.push({ item: c, meters: m });
+        continue;
+      }
+    }
+    far.push(c);
+  }
+  return { near, far };
+}
