@@ -148,6 +148,9 @@ const GUEST_TROUBLE = W([
   "no funciona",
   "no abre",
   "ayuda",
+  "erro",
+  "dando erro",
+  "error",
 ]);
 
 function sentences(text: string): string[] {
@@ -226,4 +229,27 @@ export function detectStaffAssistedEntry(
   const firstWritten = after.find((e) => normalizeText(e.text).replace(/\[[^\]]*\]/g, "").trim().length > 0);
   if (!firstWritten) return null;
   return { messageId: firstWritten.messageId, releaseMessageId: release.messageId, arrivalMessageId: arrival.messageId };
+}
+
+/**
+ * CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026): "Chegamos", "Cheguei", "Acabamos de chegar" — dito
+ * como fato, no imóvel (nunca aeroporto, cidade, a caminho, plano ou negação) — confirma o check-in pelas MESMAS
+ * travas da confirmação de entrada (dia da entrada, depois do horário oficial ou entrada antecipada combinada pela
+ * equipe, reserva ativa, card pendente; `ops/policy.ts`). Aqui só a detecção: no turno corrente do hóspede (as
+ * mensagens dele depois da última fala de outro falante), a mensagem de chegada mais recente sem dificuldade, dúvida
+ * ou negação nela nem depois dela. `null` = nenhuma.
+ */
+export function detectGuestArrivalEntry(
+  history: readonly { messageId: string | null; speaker: string; text: string }[],
+): { messageId: string } | null {
+  let start = history.length;
+  while (start > 0 && history[start - 1]!.speaker === "guest") start -= 1;
+  for (let i = history.length - 1; i >= start; i -= 1) {
+    const e = history[i]!;
+    if (!e.messageId || !isArrival(e.text)) continue;
+    if (isTrouble(e.text)) return null;
+    if (history.slice(i + 1).some((x) => isTrouble(x.text))) return null;
+    return { messageId: e.messageId };
+  }
+  return null;
 }

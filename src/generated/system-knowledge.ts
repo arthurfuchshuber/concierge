@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T23:12:33.782Z";
+export const GENERATED_AT = "2026-12-03T23:23:04.450Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1932,6 +1932,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "622002b0ff14f46a12f145e7157539ef"
   },
   {
+    "doc_key": "rule:detectGuestArrivalEntry",
+    "kind": "rule",
+    "title": "Regra — detectGuestArrivalEntry",
+    "content": "CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026): \"Chegamos\", \"Cheguei\", \"Acabamos de chegar\" — dito\ncomo fato, no imóvel (nunca aeroporto, cidade, a caminho, plano ou negação) — confirma o check-in pelas MESMAS\ntravas da confirmação de entrada (dia da entrada, depois do horário oficial ou entrada antecipada combinada pela\nequipe, reserva ativa, card pendente; `ops/policy.ts`). Aqui só a detecção: no turno corrente do hóspede (as\nmensagens dele depois da última fala de outro falante), a mensagem de chegada mais recente sem dificuldade, dúvida\nou negação nela nem depois dela. `null` = nenhuma.",
+    "source_path": "src/lib/guest-ai/ops/assisted-entry.ts",
+    "audience": [],
+    "content_hash": "a8683c8f9ec51c5037d156f5393d8730"
+  },
+  {
     "doc_key": "rule:detectPausePreemption",
     "kind": "rule",
     "title": "Regra — detectPausePreemption",
@@ -2254,6 +2263,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/policy/engine.ts",
     "audience": [],
     "content_hash": "bf4397a2b338aa38422482862226d9de"
+  },
+  {
+    "doc_key": "rule:evaluateGuestArrivalEntry",
+    "kind": "rule",
+    "title": "Regra — evaluateGuestArrivalEntry",
+    "content": "CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026, substitui \"chegou não é entrou\" para o CARD): aviso de\nchegada como fato no imóvel (\"Chegamos\", \"Cheguei\") segue as mesmas regras da confirmação de entrada. A conversa\ncontinua como antes (a IA acolhe e pergunta pelo acesso); só a baixa do card mudou.",
+    "source_path": "src/lib/guest-ai/ops/policy.ts",
+    "audience": [],
+    "content_hash": "d16f8c76dcc7433085473bbc75a5708f"
   },
   {
     "doc_key": "rule:evaluatePausedDecision",
