@@ -22,9 +22,9 @@ import type { HistoryResult } from "@/lib/guest-ai/history";
 import { LIMITS } from "@/lib/guest-ai/llm/contracts";
 import type { ProviderOutcome } from "@/lib/guest-ai/llm/providers/types";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
-import { recordOpsNoAdvance } from "@/lib/guest-ai/ops/executor.server";
+import { recordOpsNoAdvance, runOps, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
 import { OPS_REFUSAL_CODES } from "@/lib/guest-ai/ops/contracts";
-import { accessResolvedMarker, accessSupportContext, lexicalGuard } from "@/lib/guest-ai/ops/lexical";
+import { accessResolvedCandidate, accessResolvedMarker, accessSupportContext, lexicalGuard } from "@/lib/guest-ai/ops/lexical";
 import { evaluateOpsSignals, type OpsHistoryEntry, type OpsPolicyInput } from "@/lib/guest-ai/ops/policy";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -383,5 +383,109 @@ describe("auditoria: o 'não avançou' fica registrado com o motivo exato", () =
     const boom = { call: async () => { throw new Error("x"); } } as never;
     const out = await recordOpsNoAdvance({ turn: TURN, phase: "in_stay", code: "reader_no_signal", suggestionId: null }, { env: { GUEST_AI_OPS_MODE: "live" }, loadState: async () => state({ checkin: card(), checkout: null }), rpc: boom });
     expect(out).toEqual({ status: "error" });
+  });
+});
+
+// ─────────── CASO CAROLINA (Studio 105, 03/12/2026): suporte dado pela IA e marco omitido pelo modelo ───────────
+
+/** Conversa real (UTC; em São Paulo = 15:58 a 16:01 de 03/12; check-in 15:00). Código trocado por um fictício. */
+const CAROLINA: Array<{ speaker: "guest" | "team" | "legacy_ai" | "system"; text: string; at: string }> = [
+  { speaker: "system", text: "Código da Reserva: HMW93DMYER", at: "2026-11-30T15:13:38Z" },
+  { speaker: "system", text: "Olá, Carolina! Sua entrada estará liberada a partir de 15:00 horas.", at: "2026-12-03T11:02:31Z" },
+  { speaker: "guest", text: "Não estou conseguindo abrir o portãozinho ", at: "2026-12-03T18:58:31Z" },
+  {
+    speaker: "legacy_ai",
+    text: "Carolina, o portãozinho de pedestres abre com a tag que fica guardada dentro do cadeado-cofre de número 02. A senha para abrir o cadeado é:\nCódigo do portão: 0000\n\nDentro dele você encontrará a tag para encostar no leitor do portão.",
+    at: "2026-12-03T18:59:08Z",
+  },
+  { speaker: "guest", text: "Não consegui ", at: "2026-12-03T18:59:59Z" },
+  { speaker: "guest", text: "[Foto enviada pelo hóspede]", at: "2026-12-03T19:00:23Z" },
+  { speaker: "guest", text: "Deu certo ", at: "2026-12-03T19:01:17Z" },
+];
+const C_NOW = new Date("2026-12-03T19:01:30Z");
+const C_RES = { id: "r105", status: "confirmed", checkinDate: "2026-12-03", checkoutDate: "2026-12-05" };
+const noMilestone = { ...(v5() as unknown as ModelDecision), hospitalityMilestone: null, milestoneQuote: null, guestEtas: [] } as ModelDecision;
+const carolinaInput = (over: Partial<OpsPolicyInput> = {}, rows = CAROLINA): OpsPolicyInput =>
+  policyInput(
+    {
+      decision: noMilestone,
+      now: C_NOW,
+      reservation: C_RES,
+      conversation: { status: "ai", assignedTo: null, handoffReason: null, handoffUrgency: null, aiPaused: false, pausedUntil: null },
+      ...over,
+    },
+    rows as never,
+  );
+
+describe("Acesso destravado determinístico (caso Carolina, sem o marco do modelo)", () => {
+  it("léxico: 'não estou conseguindo abrir o portãozinho' é dificuldade de acesso; a fala da IA conta como suporte", () => {
+    const before = CAROLINA.slice(0, 6);
+    expect(accessSupportContext(before, "2026-12-03T19:01:17Z")).toBe(true);
+    // a IA sozinha falando de senha, sem dificuldade do hóspede, não é suporte
+    expect(accessSupportContext([CAROLINA[3]!], "2026-12-03T19:01:17Z")).toBe(false);
+    expect(accessResolvedCandidate(entries(CAROLINA as never))).toMatchObject({ messageId: "m7" });
+  });
+
+  it("CASO REAL: evaluateOpsSignals dá checkin_done (would_apply) com hospitalityMilestone nulo", () => {
+    expect(evaluateOpsSignals(carolinaInput())).toEqual([
+      expect.objectContaining({ action: "checkin_done", outcome: "would_apply", code: null, evidenceMessageId: "m7" }),
+    ]);
+  });
+
+  it("CASO REAL: runOps (live) conclui o card sem leitor e sem response_no_signal", async () => {
+    const calls: string[] = [];
+    const run: OpsRunInput = {
+      turn: { propertyId: "p105", tenantId: "t1", conversationId: "c1", messageId: "m7" } as unknown as ValidatedTurn,
+      decision: noMilestone,
+      history: hist(CAROLINA as never),
+      phase: "in_stay",
+      timezone: TZ,
+      suggestionId: null,
+    } as OpsRunInput;
+    const out = await runOps(run, {
+      env: { GUEST_AI_OPS_MODE: "live" },
+      now: () => C_NOW,
+      loadState: async () =>
+        ({
+          conversation: { status: "ai", assignedTo: null, handoffReason: null, handoffUrgency: null, aiPaused: false, pausedUntil: null },
+          reservation: C_RES,
+          cards: { checkin: { status: "pending", doneAt: null, arrivalTimeOverride: null, arrivalTimeSource: null, mutedUntil: null, lateCheckoutTime: null, lateCheckoutApprovedAt: null }, checkout: null },
+          property: { checkinTime: "15:00", checkinTimeMax: null, checkoutTime: "11:00", checkoutTimeMin: null },
+        }) as OpsState,
+      rpc: {
+        call: async (fn: string) => {
+          calls.push(fn);
+          if (fn === "guest_ai_ops_claim") return { data: { result: "claimed", id: "a1" }, error: null };
+          return { data: { result: fn === "guest_ai_ops_finish" ? "finished" : "recorded" }, error: null };
+        },
+      } as never,
+      apply: async (req) => {
+        expect(req.action).toBe("checkin_done");
+        return { ok: true as const, cardAfter: { exists: true, status: "done", done_at: "2026-12-03T19:01:31Z" } };
+      },
+    });
+    expect(out).toMatchObject({ status: "done", mode: "live", applied: 1, refused: 0 });
+    expect(calls).toEqual(["guest_ai_ops_claim", "guest_ai_ops_finish"]);
+  });
+
+  it.each<[string, Partial<OpsPolicyInput>, typeof CAROLINA | undefined, string | null]>([
+    ["card já concluído ⇒ nada a avaliar", { cards: { checkin: { status: "done", doneAt: "x" } as never, checkout: null } }, undefined, null],
+    ["outro dia (dia seguinte, tarde) ⇒ nada a avaliar", { now: new Date("2026-12-04T19:00:00Z") }, undefined, null],
+    ["antes do check-in (pre_stay) sem entrada antecipada combinada ⇒ recusa not_in_stay", { phase: "pre_stay" }, undefined, "not_in_stay"],
+    ["reserva cancelada ⇒ recusa", { reservation: { ...C_RES, status: "cancelled" } }, undefined, "reservation_not_active"],
+  ])("%s", (_n, over, rows, code) => {
+    const r = evaluateOpsSignals(carolinaInput(over, rows));
+    if (code === null) expect(r).toEqual([]);
+    else expect(r).toEqual([expect.objectContaining({ action: "checkin_done", outcome: "refused", code })]);
+  });
+
+  it.each<[string, typeof CAROLINA]>([
+    ["sem dificuldade relatada antes (só a IA mandou o código)", [CAROLINA[3]!, { ...CAROLINA[6]! }]],
+    ["'deu certo' seguido de nova dificuldade no mesmo turno", [...CAROLINA, { speaker: "guest", text: "Ah não, travou de novo", at: "2026-12-03T19:01:25Z" }]],
+    ["'deu certo?' (pergunta)", [...CAROLINA.slice(0, 6), { speaker: "guest", text: "Deu certo?", at: "2026-12-03T19:01:17Z" }]],
+    ["'ainda não deu certo' (negação)", [...CAROLINA.slice(0, 6), { speaker: "guest", text: "Ainda não deu certo", at: "2026-12-03T19:01:17Z" }]],
+    ["a fala de sucesso é de turno anterior (IA já respondeu depois)", [...CAROLINA, { speaker: "legacy_ai", text: "Que ótimo!", at: "2026-12-03T19:01:59Z" }]],
+  ])("sem baixa: %s", (_n, rows) => {
+    expect(evaluateOpsSignals(carolinaInput({}, rows))).toEqual([]);
   });
 });

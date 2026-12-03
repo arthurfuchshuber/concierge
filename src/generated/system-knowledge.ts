@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T22:34:18.003Z";
+export const GENERATED_AT = "2026-12-03T22:49:06.099Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -312,13 +312,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "87849a87be139dd96b23623003b5c286"
   },
   {
+    "doc_key": "rule:accessResolvedCandidate",
+    "kind": "rule",
+    "title": "Regra — accessResolvedCandidate",
+    "content": "ACESSO DESTRAVADO SEM O MODELO (caso Carolina, Studio 105, 03/12/2026): no turno corrente do hóspede (as\nmensagens dele depois da última fala de outro falante), a mensagem mais recente com uma frase de acesso\ndestravado (\"deu certo\", \"consegui\", \"abriu\") que passa na barreira léxica de entrada, sem relato de dificuldade\nDEPOIS dela no mesmo turno, e com suporte de acesso antes (`accessSupportContext`). Só detecta: dia, fase,\nreserva e card são da política (`ops/policy.ts`). `null` = não há candidata.",
+    "source_path": "src/lib/guest-ai/ops/lexical.ts",
+    "audience": [],
+    "content_hash": "362c0acd731eced42e869c921722baf0"
+  },
+  {
     "doc_key": "rule:accessSupportContext",
     "kind": "rule",
     "title": "Regra — accessSupportContext",
-    "content": "Houve suporte de acesso antes da mensagem de evidência? Nas 12 mensagens anteriores (até 6 h antes, quando há\nhorário): o HÓSPEDE relatou dificuldade (senha errada, não funcionou, não abre…) E o assunto é acesso (senha,\ncadeado, cofre, chave, porta…) no que ele ou a equipe disseram. Saudação da equipe ou da IA com o código, sem\ndificuldade relatada, não é suporte.",
+    "content": "Houve suporte de acesso antes da mensagem de evidência? Nas 12 mensagens anteriores (até 6 h antes, quando há\nhorário): o HÓSPEDE relatou dificuldade (senha errada, não funcionou, não abre…) E o assunto é acesso (senha,\ncadeado, cofre, chave, porta…) no que ele, a equipe ou a IA disseram. Saudação da equipe ou da IA com o código, sem\ndificuldade relatada, não é suporte.",
     "source_path": "src/lib/guest-ai/ops/lexical.ts",
     "audience": [],
-    "content_hash": "b5fa9725f2a95d86ef237ebc435911eb"
+    "content_hash": "d8679f1b2851287b3071aa7e65ff0220"
   },
   {
     "doc_key": "rule:ACCOMMODATION_CHECK",
@@ -2218,6 +2227,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/permissions/permission.engine.ts",
     "audience": [],
     "content_hash": "40d1f8ff9c3906240f7df78ead374be0"
+  },
+  {
+    "doc_key": "rule:evaluateAccessResolvedEntry",
+    "kind": "rule",
+    "title": "Regra — evaluateAccessResolvedEntry",
+    "content": "ACESSO DESTRAVADO DETERMINÍSTICO (caso Carolina, Studio 105, 03/12/2026): a hóspede relatou que não abria o\nportãozinho, a IA mandou o código e a tag, ela disse \"Deu certo\" — e o card de entrada ficou pendente porque o\nmodelo respondeu sem declarar o marco. Fato consumado de acesso não depende do modelo: o turno corrente do hóspede\ncom frase de acesso destravado, depois de suporte de acesso (equipe OU IA), no dia da entrada, dá `checkin_done`\npelas mesmas travas de sempre (reserva ativa, fase `in_stay` ou entrada antecipada combinada, card pendente).\n`null` = nada a avaliar (sem candidata, fora do dia ou card já concluído), para não poluir a auditoria.",
+    "source_path": "src/lib/guest-ai/ops/policy.ts",
+    "audience": [],
+    "content_hash": "72038d4104b840887fddf4780db2cb07"
   },
   {
     "doc_key": "rule:evaluateAssistedEntry",
@@ -6081,7 +6099,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d6019faf67077787112e40ec8da6346"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:11802",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:11865",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: \"se o usuário\npedir 'dispense a confirmação', então ela tem que acatar e manter isso\nmemorizado para aquele usuário específico\").\n\nA ação segue exatamente o mesmo caminho de sempre — a mutation\n`confirm`, as mesmas server functions das telas, o mesmo RLS. O que\nmuda é só quem dispara: o clique da pessoa ou esta linha. Por isso a\nautonomia não vira privilégio: se ela não pode gravar aquilo, falha\naqui igual falharia no cartão, com o mesmo erro.\n\n`res.autoConfirm` é lido no servidor DEPOIS do turno, então \"dispense\na confirmação\" já vale para a ação preparada nesta mesma mensagem.",
@@ -6090,7 +6108,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c2c5b13052a34cbf91c67dae6cfa570"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:23068",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:23131",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma chamada só para a lista inteira — não um laço de N chamadas como\nna criação em lote. Ali cada imóvel é uma linha nova e um erro no\nmeio não pode derrubar o que já entrou; aqui é um único `IN (...)`\nsobre linhas que já existem, então o banco resolve de uma vez e o\nresultado é tudo-ou-nada, que é o que se espera de \"apague estas\".",
@@ -6099,7 +6117,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fba9ff5bf0bc6d6c1139ad34a9b7f77"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:35502",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:35614",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma DECISÃO não é uma fala — e não pode se parecer com uma.\n\n\"Criar em 9 imóveis\" dito pela IA é uma proposta; gravado no histórico é\num fato. Como bolha de conversa os dois ficariam idênticos, e depois de\nmeses ninguém saberia distinguir o que foi sugerido do que foi feito. Por\nisso o registro de execução sai como uma linha própria, com o ✓ na cor de\nconfirmado e a lista do que foi gravado embaixo.",
@@ -6108,7 +6126,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4ba661e6477dca474d48ff7716a78aaf"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:6356",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:6419",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "HISTÓRICO PERMANENTE (pedido explícito, 09/09/2026).\n\nO servidor devolve a última página e diz se existem mensagens anteriores;\n`older` guarda as páginas já buscadas, na ordem certa. Nada é descartado —\no que existe é uma janela que a pessoa vai abrindo para trás.\n\nCarregar tudo de uma vez seria a única maneira de \"mostrar tudo\" que\ntrava o navegador depois de alguns meses de uso.",

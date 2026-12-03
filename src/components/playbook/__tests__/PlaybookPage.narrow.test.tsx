@@ -33,6 +33,7 @@ vi.mock("@/lib/playbook.functions", () => ({
 }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
+  useNavigate: () => () => undefined,
 }));
 vi.mock("@/components/dashboard/OwnerLine", () => ({
   OwnerLine: ({ name }: { name: string }) => <div>{name}</div>,
