@@ -42,8 +42,20 @@ do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGEN
 
 1. Segredos (senha de fechadura, Wi-Fi, portaria) só chegam a quem tem permissão operacional no imóvel (RLS) e nunca
    entram em log, métrica, telemetria, resultado de ferramenta guardado ou texto de auditoria.
-2. Nesta etapa as ferramentas de consulta NÃO devolvem segredos ao modelo (campos de senha ficam fora das colunas
-   lidas); entregar segredo ao operador continua sendo função das telas com a política D9/D13 já existente.
+2. As ferramentas de consulta do Dossiê (`obter_dossie_imovel` e afins) continuam sem devolver segredo: as colunas de
+   senha nem são lidas (`DOSSIER_SAFE_COLUMNS`).
+3. Decisão do titular em 03/12/2026 (revisão do Pilar 4): o Assistente do Painel pode consultar as credenciais
+   operacionais de um imóvel (`lock_code`, `gate_code`, `pin_code`, `wifi_password`, `access_mode`, instruções de
+   fechadura e de portão) EXCLUSIVAMENTE pela ferramenta dedicada `consultar_credenciais_imovel`.
+   - A leitura usa só o cliente do usuário logado (`ctx.supabase`), portanto o RLS decide: sem permissão no imóvel o
+     banco não devolve a linha e a ferramenta recusa ("Imóvel não encontrado ou você não possui permissão…").
+   - A credencial vai na resposta do chat, para o operador ver. NUNCA em `console.*`, `audit_logs`, erro de telemetria,
+     métrica ou `assistant_turn_costs`; o registro do turno guarda só o NOME da ferramenta, não o resultado.
+   - Nenhuma outra ferramenta lê essas colunas, e a IA não copia credencial para nota, pendência, dossiê ou arquivo.
+   - Limite conhecido: a resposta do chat fica no histórico da conversa da pessoa, como qualquer mensagem.
+4. Também em 03/12/2026 foram liberadas `consultar_voo_hospede` (AviationStack) e `buscar_locais_rotas` (Google Maps,
+   distância real a pé até 1 km e de carro acima disso, nunca tempo de deslocamento). Reaproveitam os módulos da IA de
+   atendimento; sem a chave no ambiente respondem `indisponivel`; a origem do trajeto é sempre o imóvel lido pelo RLS.
 
 ## Pilar 5 — Autonomia sem fragmentação
 
