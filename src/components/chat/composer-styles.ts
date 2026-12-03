@@ -46,10 +46,3 @@ export const COMPOSER_ICON_BTN =
 export const COMPOSER_SEND_BTN =
   "grid size-8 shrink-0 place-items-center rounded-full text-white disabled:opacity-40";
 
-/** Cabeçalho do chat: 48px, título numa linha, contexto à direita. */
-export const CHAT_HEADER =
-  "flex h-12 shrink-0 items-center gap-2 border-b border-border bg-secondary/40 px-3";
-
-/** Botão do cabeçalho: 28px, canto reto — distingue da barra de baixo. */
-export const CHAT_HEADER_BTN =
-  "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground";

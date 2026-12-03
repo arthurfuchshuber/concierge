@@ -1,10 +1,15 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { BookOpen, Copy, ExternalLink, Lock, Plus } from "lucide-react";
+import { BookOpen, Copy, ExternalLink, Lock, Power } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { PropertyPhotoHeader } from "./PropertyPhotoHeader";
+import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
+import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
+import { cn } from "@/lib/utils";
+import {
+  FOOT_BTN_PRIMARY,
+  FOOT_BTN_SECONDARY,
+  PropertyCover,
+  WINDOW_FOOT_ROW,
+} from "@/components/ds/PropertyCover";
 import type { PropertyListItem } from "./property-actions";
 import {
   accessItemsOf,
@@ -20,8 +25,8 @@ import {
  *   · "Do Airbnb" — tudo o que chega automaticamente pela conexão com o
  *     Airbnb. Esses campos são SEMPRE bloqueados aqui (cadeado): para mudar,
  *     o usuário edita direto no anúncio, pelo botão "Abrir no Airbnb".
- * Rodapé: Abrir no Airbnb + Guia (sem "Editar", pois o dado de origem só se
- * edita no anúncio). Mesma casca/linhas da janela "Detalhes da limpeza".
+ * Rodapé: Abrir no Airbnb + Ver/Ativar Guia Digital (sem "Editar", pois o dado
+ * de origem só se edita no anúncio). Capa do imóvel no topo (regra de 02/12/2026).
  */
 function copy(value: string, label: string) {
   navigator.clipboard
@@ -106,17 +111,14 @@ function SectionTitle({ children, extra }: { children: ReactNode; extra?: string
 
 export function PropertyInfoDialog({
   property,
-  active,
   ownerName,
-  ownerPhone,
-  ownerPhoneCountry,
+  onActivateGuide,
   onOpenChange,
 }: {
   property: PropertyListItem | null;
-  active: boolean;
   ownerName: string;
-  ownerPhone?: string | null;
-  ownerPhoneCountry?: string | null;
+  /** Guia inativo: o rodapé oferece "Ativar Guia Digital" (todo imóvel já nasce com o guia). */
+  onActivateGuide?: (propertyId: string) => void;
   onOpenChange: (open: boolean) => void;
 }) {
   const p = property;
@@ -139,38 +141,26 @@ export function PropertyInfoDialog({
   return (
     <Dialog open={!!p} onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex max-h-[90dvh] w-[min(420px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0"
+        cover
+        className={cn(
+          "sg-hero-top flex max-h-[90dvh] w-[min(420px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0",
+          TELA_CHEIA_CLASS,
+        )}
         aria-describedby={undefined}
       >
         {p && (
           <>
-            <PropertyPhotoHeader urls={[p.hero_image_url, ...(p.gallery_images ?? [])]}>
-              <div className="min-w-0">
-                <DialogTitle
-                  className="block truncate text-[14px] font-bold leading-tight"
-                  title={p.name}
-                >
-                  {p.name}
-                </DialogTitle>
-                <div className="mt-1 flex min-w-0 items-center gap-2 text-[11.5px]">
-                  <span
-                    className={`inline-flex shrink-0 items-center gap-1.5 font-bold ${active ? "ds-ok" : "ds-atencao"}`}
-                  >
-                    <span aria-hidden className="size-1.5 rounded-full bg-current" />
-                    {active ? "Ativo" : "Inativo"}
-                  </span>
-                </div>
-                {ownerName ? (
-                  <div className="mt-0.5 flex min-w-0 items-center text-[11.5px]">
-                    <span className="ml-1.5 min-w-0 truncate font-semibold">{ownerName}</span>
-                  </div>
-                ) : null}
-              </div>
-            </PropertyPhotoHeader>
+            {/* Capa do imóvel (regra global de 02/12/2026): título + proprietário sobre a foto. */}
+            <PropertyCover
+              urls={[p.hero_image_url, ...(p.gallery_images ?? [])]}
+              eyebrow="Ver Informações"
+              title={p.name}
+              sub={ownerName || undefined}
+            />
             <DialogDescription className="sr-only">
               Informações do imóvel: acesso e dados sincronizados do Airbnb.
             </DialogDescription>
-            <div className="sg-elegant-scroll grid min-h-0 flex-1 content-start gap-2.5 overflow-y-auto px-4 pb-3">
+            <div data-cover-body className="sg-elegant-scroll grid min-h-0 flex-1 content-start gap-2.5 overflow-y-auto px-4 pb-3 pt-1.5">
               {access.length > 0 && (
                 <>
                   <SectionTitle>Acesso</SectionTitle>
@@ -242,28 +232,30 @@ export function PropertyInfoDialog({
                 </p>
               )}
             </div>
-            <div className="grid shrink-0 grid-cols-[1.4fr_1fr] gap-2 px-4 pb-4 pt-1">
-              <Button asChild={!!airbnb} disabled={!airbnb} className="gap-2">
-                {airbnb ? (
-                  <a href={airbnb} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="size-3.5" /> Abrir no Airbnb
-                  </a>
-                ) : (
-                  <span>
-                    <ExternalLink className="size-3.5" /> Abrir no Airbnb
-                  </span>
-                )}
-              </Button>
-              {guide ? (
-                <Button variant="outline" className="gap-2" onClick={() => openPublicGuide(p.slug)}>
-                  <BookOpen className="size-3.5" /> Guia
-                </Button>
+            {/* Rodapé padrão (02/12/2026): mesma largura, 40px; Abrir no Airbnb (contorno) + Guia Digital (degradê). */}
+            <div className={WINDOW_FOOT_ROW}>
+              {airbnb ? (
+                <a href={airbnb} target="_blank" rel="noopener noreferrer" className={FOOT_BTN_SECONDARY}>
+                  <ExternalLink /> Abrir no Airbnb
+                </a>
               ) : (
-                <Button variant="outline" asChild className="gap-2">
-                  <Link to="/admin/properties/$id" params={{ id: p.id }}>
-                    <Plus className="size-3.5" /> Guia
-                  </Link>
-                </Button>
+                <button type="button" disabled className={FOOT_BTN_SECONDARY}>
+                  <ExternalLink /> Abrir no Airbnb
+                </button>
+              )}
+              {guide ? (
+                <button type="button" className={FOOT_BTN_PRIMARY} onClick={() => openPublicGuide(p.slug)}>
+                  <BookOpen /> Ver Guia Digital
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={FOOT_BTN_PRIMARY}
+                  disabled={!onActivateGuide || !p.slug}
+                  onClick={() => onActivateGuide?.(p.id)}
+                >
+                  <Power /> Ativar Guia Digital
+                </button>
               )}
             </div>
           </>

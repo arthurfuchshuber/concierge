@@ -14,6 +14,7 @@
  * descrição comercial não é garantia. Duplicata exata é unificada mantendo a procedência (`alsoIn`).
  * Linha de outro imóvel ⇒ erro (fail-closed). Os dados originais nunca são alterados.
  */
+import { cityExclusive } from "@/lib/poi-exclusivity";
 import { projectDossier, type DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
 import { listingFactAudience, pickNormalized } from "@/lib/guest-ai/data/listing-normalized";
 import { plainGuideTags } from "@/lib/guide-tags";
@@ -284,7 +285,13 @@ export function normalizePropertyDossier(input: NormalizeInput): PropertyDossier
           route: routed ? { meters: Math.round(meters!), walkMinutes: minutes(r["walk_minutes"]), driveMinutes: minutes(r["drive_minutes"]) } : null,
         };
       }),
-    ...(src.cityReferences ?? []).map(
+    // Pertinho × Pela Cidade nunca se misturam: ponto da cidade igual a um do Pertinho fica só no Pertinho.
+    ...cityExclusive(
+      src.cityReferences ?? [],
+      src.recommendations
+        .filter((r) => (r["scope"] ?? "nearby") === "nearby")
+        .map((r) => ({ name: str(r["name"]) })),
+    ).map(
       (r): GuidePlace => ({
         id: `cref:${String(r["id"])}`,
         scope: "city",

@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WindowTabs } from "@/components/ds/WindowTabs";
-import { PageDateRow, PAGE_BACK_CLASS } from "@/components/ds/PageDateRow";
+import { PropertyCover } from "@/components/ds/PropertyCover";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, BookOpen, Check, ChevronDown, Copy, CopyPlus, Eye, EyeOff, Info, KeyRound, Lock, Plus, Printer, Trash2 } from "lucide-react";
+import { BookOpen, Check, ChevronDown, Copy, CopyPlus, Eye, EyeOff, Info, KeyRound, Lock, Plus, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { OwnerLine } from "@/components/dashboard/OwnerLine";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { ACTION_BUTTON_TONE, ACTION_ICON, ACTION_SEGMENT } from "@/components/dashboard/panel-chrome";
 import {
@@ -270,6 +269,7 @@ const isAddable = (r: PlaybookRow) => r.guideField === true;
 
 export function PlaybookPage({ propertyId }: { propertyId: string }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const fetchFn = useServerFn(getPlaybook);
   const saveFn = useServerFn(savePlaybookRow);
   const deleteFn = useServerFn(deletePlaybookRow);
@@ -486,26 +486,16 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
   return (
     <div className="ds-dense-fields w-full max-w-none px-2.5 py-5 sm:px-5 lg:px-8 lg:pl-4 lg:py-8">
       <div className="flex flex-col gap-6">
-        {/* CABEÇALHO NO MOLDE DO DASHBOARD: data, título numa linha, imóvel e
-            o nome do proprietário (sem rótulo) + ícone de mensagem, logo abaixo
-            do título (regra de 01/11/2026). O botão de tema fica no cabeçalho do sistema. */}
-        <div className="ds-page-heading">
-          <PageDateRow
-            back={
-              <Link to="/admin/proprietarios" className={PAGE_BACK_CLASS}>
-                <ArrowLeft className="size-3.5" />
-                Voltar
-              </Link>
-            }
-          />
-          <div className="ds-page-heading min-w-0">
-            <h1 className="ds-page-title !text-lg truncate">Playbook do imóvel</h1>
-            <p className="ds-page-subtitle">{query.data?.propertyName ?? "Carregando…"}</p>
-            {owner?.name ? (
-              <OwnerLine name={owner.name} phone={owner.phone} country={owner.country} phonePosition="adjacent" size={13} />
-            ) : null}
-          </div>
-        </div>
+        {/* CABEÇALHO DE CAPA DO IMÓVEL (regra de 02/12/2026; mockup "Playbook do Imóvel"). */}
+        <PropertyCover
+          asPage
+          urls={query.data?.coverUrls ?? []}
+          eyebrow="Playbook do Imóvel"
+          title={query.data?.propertyName || "Carregando…"}
+          sub={owner?.name ?? undefined}
+          onBack={() => navigate({ to: "/admin/proprietarios" })}
+          className="-mx-2.5 -mt-5 sm:-mx-5 lg:mx-0 lg:mt-0 lg:rounded-[16px] print:hidden"
+        />
 
         <SearchActionRow
           value={q}

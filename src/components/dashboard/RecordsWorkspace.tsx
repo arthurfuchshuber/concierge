@@ -263,16 +263,17 @@ function recordTitle(r: AccountRecord): string {
 }
 
 /** Falso quando o título exibido é o marcador de ausência, não texto da pessoa. */
-/** "registrado hoje / ontem / há N dias" (janela Pendências do imóvel). */
-function agoLabel(iso: string): string {
+/** Tempo relativo da janela Pendências do imóvel: "Hoje / Ontem / Anteontem" (em destaque) ou "Há N dias". */
+function agoLabel(iso: string): { label: string; hot: boolean } {
   const d = new Date(iso);
   const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const n = new Date();
   const b = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
   const days = Math.max(0, Math.round((b - a) / 86_400_000));
-  if (days === 0) return "registrado hoje";
-  if (days === 1) return "registrado ontem";
-  return `registrado há ${days} dias`;
+  if (days === 0) return { label: "Hoje", hot: true };
+  if (days === 1) return { label: "Ontem", hot: true };
+  if (days === 2) return { label: "Anteontem", hot: true };
+  return { label: `Há ${days} dias`, hot: false };
 }
 
 function hasTitle(r: AccountRecord): boolean {
@@ -2074,13 +2075,20 @@ function PropertyCard({
                   name={group.label}
                   covers={[...(group.coverUrls ?? []), group.coverUrl]}
                   owner={group.sublabel ? { name: group.sublabel, phone: group.ownerPhone, country: group.ownerPhoneCountry } : null}
-                  pending={group.pending.map((r) => ({
-                    id: r.id,
-                    title: recordTitle(r),
-                    categoryLabel: CATEGORY_BY_KEY.get(r.category)?.label ?? "Registro",
-                    when: agoLabel(r.createdAt),
-                    onDetails: () => onOpen(r),
-                  }))}
+                  pending={group.pending.map((r) => {
+                    const t = recordText(r);
+                    const ago = agoLabel(r.createdAt);
+                    return {
+                      id: r.id,
+                      title: t.title,
+                      description: t.description,
+                      categoryLabel: CATEGORY_BY_KEY.get(r.category)?.label ?? "Registro",
+                      author: r.createdByName ?? "Equipe",
+                      when: ago.label,
+                      hot: ago.hot,
+                      onDetails: () => onOpen(r),
+                    };
+                  })}
                 />
               </>
             )}

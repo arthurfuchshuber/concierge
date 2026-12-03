@@ -113,7 +113,6 @@ export function FiltersIconButton({
           >
             Limpar
           </Button>
-          <Button className="flex-1" onClick={() => setOpen(false)}>Aplicar</Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

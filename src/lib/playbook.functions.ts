@@ -82,6 +82,8 @@ export type PlaybookData = {
   propertyId: string;
   propertyName: string;
   owner: { name: string | null; phone: string | null; country: string | null } | null;
+  /** Capa + galeria do imóvel, em ordem de tentativa (cabeçalho de capa da página). */
+  coverUrls?: string[];
   source: PlaybookSource;
 };
 
@@ -204,9 +206,16 @@ export const getPlaybook = createServerFn({ method: "POST" })
     // Telefone do anfitrião: NUNCA preenchido a partir do proprietário. Se o anfitrião não informou no imóvel, fica vazio.
 
     const o = ownerRes.data as { name: string | null; trade_name: string | null; phone: string | null; phone_country: string | null } | null;
+    // Capa do cabeçalho da página (regra de 02/12/2026): só exibição, fora das colunas que alimentam o Playbook.
+    const coverRes = await dbq(() => sb.from("properties").select("hero_image_url, gallery_images").eq("id", id).maybeSingle());
+    const cover = (coverRes.data ?? null) as { hero_image_url: string | null; gallery_images: string[] | null } | null;
+    const coverUrls = [cover?.hero_image_url ?? null, ...(cover?.gallery_images ?? [])].filter(
+      (u): u is string => typeof u === "string" && u.trim().length > 0,
+    );
     return {
       propertyId: id,
       propertyName: String(property.name ?? ""),
+      coverUrls,
       owner: o ? { name: (o.trade_name || o.name || null) as string | null, phone: o.phone, country: o.phone_country } : null,
       source: {
         property,

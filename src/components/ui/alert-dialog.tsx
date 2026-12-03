@@ -1,4 +1,5 @@
 import * as React from "react";
+import { WINDOW_FOOT_BUTTONS } from "@/components/ui/dialog";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
 import { cn } from "@/lib/utils";
@@ -76,7 +77,7 @@ AlertDialogHeader.displayName = "AlertDialogHeader";
 
 const AlertDialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-row justify-end gap-1.5", className)}
+    className={cn("flex flex-row gap-2.5", WINDOW_FOOT_BUTTONS, className)}
     {...props}
   />
 );

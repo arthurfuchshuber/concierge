@@ -1,6 +1,17 @@
 import { SelectionBar } from "@/components/ui/selection-bar";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { PageDateRow, PAGE_BACK_CLASS } from "@/components/ds/PageDateRow";
+import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
+import { PropertyCover, FOOT_BTN_PRIMARY, FOOT_BTN_SECONDARY } from "@/components/ds/PropertyCover";
+import { Stepper } from "@/components/editor/Stepper";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  FILTER_PANEL_CLASS,
+  FILTER_PANEL_COLLISION,
+  FILTER_PANEL_OFFSET,
+  FilterMultiSelect,
+  FilterRootHeader,
+  FilterSection,
+} from "@/components/dashboard/filter-panel";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useGuidePreviewUrl } from "@/hooks/useGuidePreviewUrl";
 import { useServerFn } from "@tanstack/react-start";
 import React, { useState, useEffect, useRef } from "react";
@@ -34,7 +45,7 @@ import { getPropertyPoiCounts, getMarketplaceClicks } from "@/lib/poi-engagement
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Section, SectionGroup, DenseSections } from "@/components/editor/Section";
+import { Section } from "@/components/editor/Section";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { toast } from "sonner";
 import {
@@ -43,19 +54,17 @@ import {
   Plus,
   Trash2,
   MapPin,
-  ArrowLeft,
-  FileText,
   Compass,
   Eye,
   Image as ImageIcon,
   Lock,
+  Star,
+  Filter,
   ChevronDown,
   Ticket,
-  RefreshCw,
   Share2,
   X,
   MoveRight,
-  AlertTriangle,
 
 } from "lucide-react";
 import {
@@ -93,7 +102,6 @@ import {
 } from "@/components/admin/PropertyDetailsEditor";
 import { usePresence, useLiveState } from "@/hooks/usePresence";
 import { useRealtimeInvalidate } from "@/hooks/useRealtimeInvalidate";
-import { PresenceAvatars } from "@/components/presence/PresenceAvatars";
 import { Check as CheckIcon, X as XIcon, Search, Settings2 } from "lucide-react";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { SigmaImportButton, SigmaActiveBanner, SaveAsSigmaPackButton } from "@/components/admin/SigmaImportButton";
@@ -102,15 +110,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAccess } from "@/lib/permissions/useAccess";
 import {
   PANEL_SHELL,
-  PanelHeading,
   CountPill,
-  ACTION_BAR,
   ACTION_SEGMENT,
   ACTION_BUTTON_TONE,
   ACTION_ICON,
 } from "@/components/dashboard/panel-chrome";
-import { OwnerLine } from "@/components/dashboard/OwnerLine";
-import { PropertyMapsButton } from "@/components/dashboard/PropertyMapsButton";
+import { cityExclusive, haversineMeters, isPertinho } from "@/lib/poi-exclusivity";
 import { normalizeParkingSpots } from "@/lib/property-location";
 import { SectionTopLineBar, type SectionTopLine } from "@/components/editor/Section";
 import { Smartphone, Monitor } from "lucide-react";
@@ -152,6 +157,8 @@ export type RecItem = {
   lng?: number | null;
   // Server id, presente quando o item já existe em city_references.
   _dbId?: string;
+  /** Origem do ponto da cidade (`city_references.source`): só "manual" tem lixeira na lista. */
+  _source?: string | null;
 };
 
 type FormState = {
@@ -373,6 +380,15 @@ function PropertyEditor() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
   const backTo = search.returnTo || "/admin/guias";
+  const navigate = useNavigate();
+  // Editar Guia (mockup 03/12/2026): abas Marketplace | Pertinho | Pela Cidade, uma busca que filtra a lista e
+  // adiciona do Google, filtro de categorias e a contagem de cada aba.
+  const [guideTab, setGuideTab] = useState<"marketplace" | "nearby" | "city">("nearby");
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [placeCats, setPlaceCats] = useState<Set<string>>(new Set());
+  const [cityCount, setCityCount] = useState(0);
+  const placeInputRef = useRef<HTMLInputElement>(null);
+  const { data: taxonomyData } = useTaxonomy();
   // Detalhamento do imóvel já vem carregado em segundo plano: abrir a seção
   // é instantâneo, sem "Carregando…".
   usePrefetchPropertyDetails(id);
@@ -471,13 +487,11 @@ function PropertyEditor() {
   // Gravação cirúrgica: último conteúdo gravado de cada seção. O autosave só
   // envia ao servidor as seções que realmente mudaram desde então.
   const savedSectionsRef = useRef<Record<string, string> | null>(null);
-  const [autoSaving, setAutoSaving] = useState(false);
   // Antes, um erro no autosave silencioso só ia pro console.warn — a pessoa
   // via "Alterações salvas automaticamente" mesmo quando a alteração NÃO
   // tinha sido salva, sem nenhum jeito de saber (ou de eu diagnosticar,
   // pedindo pra ela olhar o console). Agora qualquer falha aparece no
   // rodapé, com a mensagem real do erro ao passar o mouse.
-  const [autoSaveError, setAutoSaveError] = useState<string | null>(null);
   // Snapshot (JSON) do último `property` confirmado como salvo — usado só
   // pela tela enxuta "editar propriedade" pra decidir se a barra de
   // Cancelar/Salvar alterações aparece: precisa ser estado (não ref, como o
@@ -486,7 +500,6 @@ function PropertyEditor() {
   const [savedPropertyKey, setSavedPropertyKey] = useState("");
   const [enriching, setEnriching] = useState(false);
   const enrichedUrlRef = useRef<string | null>(null);
-  const [generatingCityRecs, setGeneratingCityRecs] = useState(false);
   const [saving, setSaving] = useState(false);
   const [airbnbUrl, setAirbnbUrl] = useState("");
   // Rehidrata o campo do anúncio a partir do que ficou salvo no imóvel.
@@ -498,7 +511,6 @@ function PropertyEditor() {
 
   const [previewOpen, setPreviewOpen] = useRestorableState("admin.properties.$id:PropertyEditor:previewOpen", false, { perInstance: true });
   const [previewMode, setPreviewMode] = useRestorableState<"mobile" | "desktop" | null>("admin.properties.$id:PropertyEditor:previewMode", null, { perInstance: true });
-  const [genCityModeOpen, setGenCityModeOpen] = useRestorableState("admin.properties.$id:PropertyEditor:genCityModeOpen", false, { perInstance: true });
   const [gateOpen, setGateOpen] = useRestorableState("admin.properties.$id:PropertyEditor:gateOpen", false, { perInstance: true });
   const [lockOpen, setLockOpen] = useRestorableState("admin.properties.$id:PropertyEditor:lockOpen", false, { perInstance: true });
 
@@ -944,69 +956,6 @@ function PropertyEditor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.property.maps_url, enriching]);
 
-  async function handleGenerateCityRecommendations(mode: "replace" | "fill" = "fill") {
-    const city = form.property.city.trim();
-    if (!city) {
-      toast.error("Preencha o endereço completo (aba A casa) antes de gerar recomendações.");
-      return;
-    }
-    setGeneratingCityRecs(true);
-    try {
-      const request = {
-        city_label: city,
-        state: form.property.state?.trim() || null,
-        country: form.property.country?.trim() || "BR",
-        propertyId: id,
-      };
-      // Centro do raio de 30 km = coordenada do imóvel na tela.
-      const originCoords =
-        typeof form.property.lat === "number" && typeof form.property.lng === "number"
-          ? { lat: form.property.lat, lng: form.property.lng }
-          : {};
-      if (mode === "replace") {
-        // Apaga as atuais VISÍVEIS (auto + manual) antes de regerar. Os
-        // pontos que o anfitrião excluiu ficam guardados ocultos e continuam
-        // fora — "excluídos nunca voltam" (regra explícita, 24/09/2026).
-        try {
-          const existing = await listGeneratedCityRefs({ data: { ...request, includeHidden: false } });
-          const ids = ((existing.items ?? []) as Array<{ id: string }>).map((r) => r.id);
-          if (ids.length) {
-            // bulk delete suporta no máximo 500 ids por chamada.
-            for (let i = 0; i < ids.length; i += 500) {
-              await bulkDeleteCityRefsFn({ data: { ids: ids.slice(i, i + 500), hard: true } });
-            }
-          }
-        } catch (e) {
-          console.warn("[CityRefs] replace: bulk delete failed", e);
-        }
-      }
-      const result = await generateCityRefs({ data: { ...request, ...originCoords } });
-      invalidateCityRefs();
-      const added = result.inserted ?? 0;
-      const updated = result.updated ?? 0;
-      if (mode === "replace") {
-        if (result.total === 0) {
-          toast.error("Não encontrei pontos suficientes com qualidade para esta cidade.");
-        } else {
-          toast.success(`Recriado: ${result.total} referências da cidade`);
-        }
-      } else {
-        if (added === 0 && updated === 0) {
-          toast.info(
-            "Não foram encontrados novos locais com qualidade suficiente. As referências atuais já representam a melhor seleção disponível para esta cidade.",
-            { duration: 6500 },
-          );
-        } else {
-          toast.success(`${added} novo(s) · ${updated} atualizado(s)`);
-        }
-      }
-    } catch (e) {
-      toast.error(friendlyErrorMessage(e, "Erro ao gerar recomendações da cidade"));
-    } finally {
-      setGeneratingCityRecs(false);
-    }
-  }
-
   async function handleSave(
     opts?: { silent?: boolean; snapshot?: FormState; editVersion?: number },
   ) {
@@ -1049,7 +998,6 @@ function PropertyEditor() {
         return;
       }
     }
-    if (silent) setAutoSaving(true);
     else setSaving(true);
     try {
       const propertySource = formToSave.property;
@@ -1184,7 +1132,6 @@ function PropertyEditor() {
       }
       savedSectionsRef.current = { ...(savedSectionsRef.current ?? {}), ...currentSections };
       if (!silent) toast.success("Guia salvo");
-      setAutoSaveError(null);
       if (editVersionRef.current === saveVersion) dirtyRef.current = false;
       // Atualiza o snapshot usado pela barra de Cancelar/Salvar alterações de
       // "editar propriedade" (ver `savedPropertyKey`): assim que o que acabou
@@ -1206,11 +1153,10 @@ function PropertyEditor() {
       if (!silent) toast.error(msg);
       else {
         console.warn("[autosave] guia", e);
-        setAutoSaveError(msg);
+        toast.error(msg, { id: "guia-autosave" });
       }
     } finally {
-      if (silent) setAutoSaving(false);
-      else setSaving(false);
+      if (!silent) setSaving(false);
     }
   }
 
@@ -1227,7 +1173,6 @@ function PropertyEditor() {
     if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     autosaveTimerRef.current = setTimeout(async () => {
       try {
-        setAutoSaving(true);
         const galleryImages = form.property.gallery_images.filter((u) => u.trim()).slice(0, 4);
         const payload = {
           sections: { recommendations: true },
@@ -1256,12 +1201,10 @@ function PropertyEditor() {
         };
         await save({ data: payload });
         lastSavedRecsRef.current = snapshot;
-        setAutoSaveError(null);
       } catch (e) {
         console.warn("[autosave] recs", e);
-        setAutoSaveError(friendlyErrorMessage(e, "Erro ao salvar"));
+        toast.error(friendlyErrorMessage(e, "Erro ao salvar"), { id: "guia-autosave" });
       } finally {
-        setAutoSaving(false);
       }
     }, 800);
 
@@ -1502,232 +1445,192 @@ function PropertyEditor() {
   );
   const currentOwner = propertyOwnerOptions.find((o) => o.id === form.property.owner_contact_id);
   const showPreview = !!previewSlug;
-  const showPlaybook = !!id;
-  const showMaps = !!(form.property.garage_maps_url || form.property.maps_url || form.property.address);
-  const propertyAddressLine = [form.property.address, form.property.city].filter((v) => (v ?? "").trim()).join(", ") || null;
+  const tagLabelOf = (t: string) => (taxonomyData?.tags ?? []).find((x) => x.slug === t)?.category_label;
+  const catOf = (r: RecItem) => r.category || tagLabelOf(r.type) || "Outros";
+  const cityRows = ((cityRefsQuery.data?.items ?? []) as CityRefRow[]).filter((r) => !r.is_hidden).map(rowToRec);
+  const tabCats = Array.from(
+    new Set((guideTab === "nearby" ? nearbyRecs : guideTab === "city" ? cityExclusive(cityRows, nearbyRecs) : []).map(catOf)),
+  ).sort((x, y) => x.localeCompare(y, "pt-BR"));
+  const flatList: GuideFlatList = { query: placeQuery, categories: placeCats, canDelete: () => true };
+  const switchTab = (v: string) => {
+    setGuideTab(v as typeof guideTab);
+    setPlaceCats(new Set());
+  };
+  const addMarketplaceLink = () =>
+    setForm((f) => ({
+      ...f,
+      property: {
+        ...f.property,
+        marketplace_links: [...f.property.marketplace_links, { label: "", url: "", description: "" }],
+      },
+    }));
+  const onPlacePicked = (rec: RecItem) => {
+    const near = isPertinho({ distance_meters: rec.distance_meters, walk_minutes: rec.walk_minutes });
+    if (near) {
+      setForm((f) => ({ ...f, recommendations: [...f.recommendations, { ...rec, scope: "nearby" }] }));
+      setGuideTab("nearby");
+      return;
+    }
+    const city = (form.property.city || "").trim();
+    if (!city) {
+      toast.error("O endereço do imóvel ainda não chegou do Airbnb.");
+      return;
+    }
+    setGuideTab("city");
+    addCityRefFn({
+      data: {
+        city_label: city,
+        state: form.property.state || null,
+        country: form.property.country || "BR",
+        type: rec.type || "other",
+        category: rec.category || "Outros",
+        name: rec.name,
+        place_id: rec.place_id!,
+        note: rec.note ?? null,
+        rating: rec.rating ?? null,
+        user_ratings_total: rec.user_ratings_total ?? null,
+        image_url: rec.image_url ?? null,
+        maps_url: rec.maps_url ?? null,
+        opening_hours: rec.opening_hours ?? null,
+        lat: rec.lat ?? null,
+        lng: rec.lng ?? null,
+        propertyId: id,
+      },
+    })
+      .then(() => invalidateCityRefs())
+      .catch((e) => toast.error(friendlyErrorMessage(e, "Não conseguimos adicionar este ponto. Tente outro lugar.")));
+  };
 
   return (
-    <div className="ds-dense-fields ds-presence-fields px-2.5 sm:px-5 lg:px-8 lg:pl-4 py-5 lg:py-8 max-w-none w-full">
-      {readOnly ? (
-        <EditorNotice tone="amber" icon={Lock} className="mb-5">
-          Você tem acesso apenas para visualizar este guia. A edição está bloqueada.
-        </EditorNotice>
-      ) : null}
+    <div className="ds-dense-fields ds-presence-fields w-full max-w-none pb-5 lg:px-8 lg:pl-4 lg:py-8">
       <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
-        {/* CABEÇALHO NO MOLDE DO DASHBOARD (mockup "Editar guia — padrão
-            Presença", aprovado em 01/10/2026): data por extenso, título numa
-            linha com reticências, só o nome do proprietário logo abaixo (regra de
-            17/09 e 23/09: nome do imóvel SEMPRE com o proprietário e o Maps) e
-            o subtítulo. Os vãos saem de `ds-page-heading`, como no Dashboard.
+        {/* CABEÇALHO DE CAPA DO IMÓVEL (regra de 02/12/2026; mockup "Editar Guia", 03/12/2026). */}
+        <PropertyCover
+          asPage
+          urls={[form.property.hero_image_url, ...form.property.gallery_images]}
+          eyebrow="Editar Guia"
+          title={form.property.name || "Sem título"}
+          sub={currentOwner?.name}
+          onBack={() => navigate({ to: backTo as "/admin/guias" })}
+          className="lg:rounded-[16px]"
+        />
 
-            No computador, as abas e a peça de ações ficam na linha do título,
-            à direita (a peça colada à esquerda das abas, mesma altura). No
-            celular, as abas ocupam a largura inteira e a peça vem embaixo. */}
-        <div className="ds-page-heading">
-          <PageDateRow
-            back={
-              <Link to={backTo as "/admin/guias"} className={PAGE_BACK_CLASS}>
-                <ArrowLeft className="size-3.5" /> Voltar
-              </Link>
-            }
+        <div className="flex flex-col gap-[var(--ds-grid-gap)] px-[14px] pt-1 lg:px-0 lg:pt-[var(--ds-grid-gap)]">
+          {readOnly ? (
+            <EditorNotice tone="amber" icon={Lock}>
+              Você tem acesso apenas para visualizar este guia. A edição está bloqueada.
+            </EditorNotice>
+          ) : null}
+          <Stepper
+            current={guideTab}
+            onChange={switchTab}
+            steps={[
+              { value: "marketplace", label: "Marketplace", count: form.property.marketplace_links.length, icon: Ticket },
+              { value: "nearby", label: "Pertinho", count: nearbyRecs.length, icon: MapPin },
+              { value: "city", label: "Pela Cidade", count: cityCount, icon: Compass },
+            ]}
           />
-          <div>
-            <div className="ds-page-heading min-w-0 lg:flex-1">
-              <h1 className="ds-page-title !text-lg truncate">{form.property.name || "Sem título"}</h1>
-              {currentOwner ? (
-                <OwnerLine
-                  name={currentOwner.name}
-                  phone={currentOwner.phone}
-                  country={currentOwner.phoneCountry}
-                  phonePosition="adjacent"
-                  variant="neutral"
-                />
-              ) : null}
-              <p className="ds-page-subtitle">
-                Monte a curadoria de dicas locais deste imóvel.
-              </p>
-              <div className="ds-scroll-x items-center gap-2">
-                <PresenceAvatars users={presence.users} />
-              </div>
-            </div>
+          <SigmaActiveBanner propertyId={id} />
 
-            {(showPreview || showMaps || showPlaybook) && (
-              <div className="mt-5 flex flex-col gap-2 lg:mt-2.5 lg:flex-row lg:items-center lg:gap-2">
-                {(showPreview || showMaps || showPlaybook) && (
-                  /* UMA PEÇA SÓ, PARTIDA AO MEIO — como Filtros|Pendências no
-                     Kanban (pedido explícito, 01/10/2026): à esquerda o olho +
-                     "Pré-Visualizar", à direita o pin + "Localização". O botão
-                     de olho flutuante saiu do canto da tela (ficava em cima do
-                     "Próximo"), e o Maps saiu do lado do título. A Localização
-                     é o MESMO `PropertyMapsButton` dos cards, só com outra cara. */
-                  <div className={`order-2 lg:order-1 lg:shrink-0 ${ACTION_BAR}`}>
-                    {showPreview && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewMode(null);
-                          setPreviewOpen(true);
-                        }}
-                        title="Pré-visualizar guia"
-                        aria-label="Pré-Visualizar"
-                        className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE}`}
+          {guideTab === "marketplace" ? (
+            marketplaceNode
+          ) : (
+            <>
+              <PlaceAutocomplete
+                scope={guideTab}
+                lat={form.property.lat}
+                lng={form.property.lng}
+                existingPlaceIds={allExistingPlaceIds}
+                onSelect={onPlacePicked}
+                row={{
+                  query: placeQuery,
+                  onQueryChange: setPlaceQuery,
+                  inputRef: placeInputRef,
+                  actions: (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label="Filtros"
+                          title="Filtros"
+                          className={`relative ${ACTION_SEGMENT} ${ACTION_BUTTON_TONE}`}
+                        >
+                          <Filter className={ACTION_ICON} />
+                          {placeCats.size > 0 ? (
+                            <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent" />
+                          ) : null}
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="end"
+                        sideOffset={FILTER_PANEL_OFFSET}
+                        collisionPadding={FILTER_PANEL_COLLISION}
+                        className={FILTER_PANEL_CLASS}
+                        onOpenAutoFocus={(e) => e.preventDefault()}
                       >
-                        <Eye className={ACTION_ICON} />
-                        <span className="lg:hidden">Pré-Visualizar</span>
-                      </button>
-                    )}
-                    {showPlaybook && (
-                      <Link
-                        to="/admin/playbook/$id"
-                        params={{ id }}
-                        title="Playbook do imóvel"
-                        aria-label="Playbook"
-                        className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE}`}
-                      >
-                        <FileText className={ACTION_ICON} />
-                        <span className="lg:hidden">Playbook</span>
-                      </Link>
-                    )}
-                    {showMaps && (
-                      <PropertyMapsButton
-                        propertyName={form.property.name || null}
-                        propertyAddress={propertyAddressLine}
-                        mapsUrl={form.property.maps_url || null}
-                        garageMapsUrl={form.property.garage_maps_url || null}
-                        complement={form.property}
-                        trigger={
-                          <button
-                            type="button"
-                            title="Localização do imóvel"
-                            aria-label="Localização"
-                            className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE}`}
-                          >
-                            <MapPin className={ACTION_ICON} />
-                            <span className="lg:hidden">Localização</span>
-                          </button>
-                        }
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <DenseSections variant="presence">
-          <div>
-            {/* ================= RECOMENDAÇÕES ================= */}
-            <div className={TAB_CONTENT}>
-              <SigmaActiveBanner propertyId={id} />
-              <div className={SECTION_LIST}>
-              <SectionGroup defaultOpenId="marketplace">
-                {marketplaceNode}
-                <div className={`${PANEL_SHELL} flex flex-col gap-3 p-3.5`}>
-                  <PanelHeading
-                    title="Adicionar ponto"
-                    dotColor="#e82dae"
-                    className=""
-                    right={<span className="ds-faint text-[10.5px]">Decidimos o quadrante pela distância</span>}
-                  />
-                  <PlaceAutocomplete
-                    scope="nearby"
-                    lat={form.property.lat}
-                    lng={form.property.lng}
-                    existingPlaceIds={allExistingPlaceIds}
-                    onSelect={(rec) => {
-                      const isNearby =
-                        (rec.distance_meters != null && rec.distance_meters <= 1500) ||
-                        (rec.walk_minutes != null && rec.walk_minutes <= 20);
-                      if (isNearby) {
-                        setForm((f) => ({
-                          ...f,
-                          recommendations: [...f.recommendations, { ...rec, scope: "nearby" }],
-                        }));
-                      } else {
-                        const city = (form.property.city || "").trim();
-                        if (!city) {
-                          toast.error("Preencha o endereço completo (aba A casa) antes.");
-                          return;
-                        }
-                        addCityRefFn({
-                          data: {
-                            city_label: city,
-                            state: form.property.state || null,
-                            country: form.property.country || "BR",
-                            type: rec.type || "other",
-                            category: rec.category || "Outros",
-                            name: rec.name,
-                            place_id: rec.place_id!,
-                            note: rec.note ?? null,
-                            rating: rec.rating ?? null,
-                            user_ratings_total: rec.user_ratings_total ?? null,
-                            image_url: rec.image_url ?? null,
-                            maps_url: rec.maps_url ?? null,
-                            opening_hours: rec.opening_hours ?? null,
-                            lat: rec.lat ?? null,
-                            lng: rec.lng ?? null,
-                            propertyId: id,
-                          },
-                        })
-                          .then(() => invalidateCityRefs())
-                          .catch((e) =>
-                            toast.error(
-                              friendlyErrorMessage(e, "Não conseguimos adicionar este ponto. Tente outro lugar."),
-                            ),
-                          );
-                      }
-                    }}
-                  />
-                </div>
-
+                        <FilterRootHeader canClear={placeCats.size > 0} onClear={() => setPlaceCats(new Set())} />
+                        <FilterMultiSelect
+                          options={tabCats.map((c) => ({ value: c, label: c }))}
+                          selected={Array.from(placeCats)}
+                          onChange={(v) => setPlaceCats(new Set(v))}
+                          searchPlaceholder="Buscar categoria..."
+                        />
+                        <FilterSection>
+                          <div className="flex flex-wrap gap-1.5 px-4 py-3">
+                            {guideTab === "city" ? (
+                              <>
+                                <SigmaImportButton propertyId={id} />
+                                <SaveAsSigmaPackButton propertyId={id} />
+                              </>
+                            ) : null}
+                            <LinkGuidesButton propertyId={id} />
+                          </div>
+                        </FilterSection>
+                      </PopoverContent>
+                    </Popover>
+                  ),
+                }}
+              />
+              {guideTab === "nearby" ? (
                 <RecGroup
-                  title="Aqui pertinho"
+                  title="Pertinho"
                   items={nearbyRecs}
                   onChange={(items) => setForm((f) => ({ ...f, recommendations: items }))}
                   scope="nearby"
                   lat={form.property.lat}
                   lng={form.property.lng}
                   hideSearch
-                  headerExtra={<LinkGuidesButton propertyId={id} />}
                   metricsCounts={poiCounts}
+                  flat={flatList}
                 />
-
-                <CityRefsGroup
-                  cityLabel={form.property.city}
-                  state={form.property.state || null}
-                  country={form.property.country || "BR"}
-                  propertyLat={form.property.lat}
-                  propertyLng={form.property.lng}
-                  propertyId={id}
-                  queryKey={cityRefsKey}
-                  listFn={listGeneratedCityRefs}
-                  addFn={addCityRefFn}
-                  updateFn={updateCityRefFn}
-                  bulkDeleteFn={bulkDeleteCityRefsFn}
-                  invalidate={invalidateCityRefs}
-                  locked={sigmaLocked}
-                  metricsCounts={poiCounts}
-                />
-
-                {genCityModeOpen && (
-                  <GenerateModeDialog
-                    hasExisting={true}
-                    onClose={() => setGenCityModeOpen(false)}
-                    onPick={(mode) => {
-                      setGenCityModeOpen(false);
-                      void handleGenerateCityRecommendations(mode);
-                    }}
-                  />
-                )}
-
-              </SectionGroup>
-              </div>
-            </div>
+              ) : null}
+            </>
+          )}
+          {/* Pela Cidade fica montado (só escondido) para a contagem da aba valer em qualquer aba. */}
+          <div hidden={guideTab !== "city"}>
+            <CityRefsGroup
+              cityLabel={form.property.city}
+              state={form.property.state || null}
+              country={form.property.country || "BR"}
+              propertyLat={form.property.lat}
+              propertyLng={form.property.lng}
+              propertyId={id}
+              queryKey={cityRefsKey}
+              listFn={listGeneratedCityRefs}
+              addFn={addCityRefFn}
+              updateFn={updateCityRefFn}
+              bulkDeleteFn={bulkDeleteCityRefsFn}
+              invalidate={invalidateCityRefs}
+              locked={sigmaLocked}
+              metricsCounts={poiCounts}
+              nearby={nearbyRecs}
+              onCount={setCityCount}
+              flat={{ ...flatList, canDelete: (it) => (it._source ?? "").toLowerCase() === "manual" }}
+            />
           </div>
-        </DenseSections>
+        </div>
 
-        <div aria-hidden="true" className="h-36 sm:h-32 lg:h-28" />
+        <div aria-hidden="true" className="h-24" />
 
         {/* O botão de olho flutuante saiu daqui (01/10/2026): virou a metade
             "Pré-Visualizar" da peça de ações do cabeçalho. A janela continua
@@ -1869,40 +1772,37 @@ function PropertyEditor() {
           </>
         )}
 
-        {/* RODAPÉ (mockup aprovado, 01/10/2026): Anterior | Próximo como UMA
-            peça partida ao meio (removida em 29/10/2026 com as abas antigas);
-            ficou só o aviso do salvamento automático com o ponto verde-sálvia. */}
+        {/* RODAPÉ DA PÁGINA (mockup "Editar Guia", 03/12/2026): Pré-Visualizar (contorno) + Adicionar Lugar
+            (degradê), mesma largura e 40px. O salvamento continua automático; falha vira aviso. */}
         <div
           ref={editorFooterRef}
-          className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/85 px-4 pt-3 pb-3.5 backdrop-blur-[10px]"
+          className="fixed bottom-0 left-0 right-0 z-50 border-t border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] bg-background px-[14px] pb-[max(env(safe-area-inset-bottom),14px)] pt-3"
         >
-          <div className="mx-auto flex max-w-[420px] flex-col items-center gap-2">
-            {!readOnly && (
-              <p
-                className={`text-center text-[11px] inline-flex w-full items-center justify-center gap-1.5 ${
-                  autoSaveError ? "ds-falta" : "ds-faint"
-                }`}
-                // Passe o mouse aqui pra ver o motivo real de uma falha — sem
-                // isso, "Falha ao salvar" sozinho não dava nenhuma pista do
-                // que travou o autosave desta página.
-                title={autoSaveError ?? undefined}
+          <div className="mx-auto flex max-w-[560px] gap-2.5">
+            {showPreview ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewMode(null);
+                  setPreviewOpen(true);
+                }}
+                className={FOOT_BTN_SECONDARY}
               >
-                {autoSaving ? (
-                  <>
-                    <Loader2 className="size-3 animate-spin" /> Salvando…
-                  </>
-                ) : autoSaveError ? (
-                  <>
-                    <AlertTriangle className="size-3" /> Falha ao salvar — passe o mouse aqui pra ver o motivo
-                  </>
-                ) : (
-                  <>
-                    <span aria-hidden className="size-1.5 rounded-full bg-[#7fb79a]" />
-                    Alterações salvas automaticamente
-                  </>
-                )}
-              </p>
-            )}
+                <Eye /> Pré-Visualizar
+              </button>
+            ) : null}
+            {!readOnly ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (guideTab === "marketplace") addMarketplaceLink();
+                  else placeInputRef.current?.focus();
+                }}
+                className={FOOT_BTN_PRIMARY}
+              >
+                <Plus /> {guideTab === "marketplace" ? "Adicionar Link" : "Adicionar Lugar"}
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -1935,15 +1835,6 @@ function editorFooterRef(node: HTMLDivElement | null) {
 /* ------------------------------------------------------------------------ */
 /* Padrão Presença no editor de guia (mockup aprovado, 01/10/2026)          */
 /* ------------------------------------------------------------------------ */
-
-/**
- * O RITMO DE UMA ABA — os mesmos dois números do Dashboard, sem número novo:
- * 24px entre BLOCOS (`--ds-block-gap`: cabeçalho → conteúdo, aviso →
- * quadrantes, subabas → quadrantes) e 10px entre QUADRANTES vizinhos
- * (`--ds-grid-gap`, `ds-card-grid`). Flex/grid `gap`, nunca margem.
- */
-const TAB_CONTENT = "mt-[var(--ds-block-gap,10px)] flex flex-col gap-[var(--ds-block-gap,10px)]";
-const SECTION_LIST = "ds-card-grid grid-cols-[minmax(0,1fr)]";
 
 /**
  * AVISO DENTRO DO EDITOR — card normal com o fio de 2px no topo na cor do tom
@@ -2035,15 +1926,25 @@ export function PlaceAutocomplete({
   lng,
   existingPlaceIds,
   onSelect,
+  row,
 }: {
   scope: "nearby" | "city";
   lat: number | null;
   lng: number | null;
   existingPlaceIds: Set<string>;
   onSelect: (rec: RecItem) => void;
+  /** Barra de busca do Editar Guia (mockup 03/12/2026): o mesmo texto filtra a lista e busca no Google. */
+  row?: {
+    query: string;
+    onQueryChange: (q: string) => void;
+    actions?: React.ReactNode;
+    inputRef?: React.Ref<HTMLInputElement>;
+  };
 }) {
   const searchFn = useServerFn(searchPlacesForRec);
-  const [query, setQuery] = useState("");
+  const [ownQuery, setOwnQuery] = useState("");
+  const query = row ? row.query : ownQuery;
+  const setQuery = row ? row.onQueryChange : setOwnQuery;
   const [results, setResults] = useState<PlaceSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useRestorableState("admin.properties.$id:PlaceAutocomplete:open", false, { perInstance: true });
@@ -2101,20 +2002,31 @@ export function PlaceAutocomplete({
 
   return (
     <div ref={wrapRef} className="relative">
-      <div className="relative">
-        <Input
+      {row ? (
+        <SearchActionRow
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => results.length > 0 && setOpen(true)}
-          placeholder="Buscar lugar no Google (ex: Rafain Churrascaria, Macuco Safari, FlyFoz)..."
-          maxLength={120}
-          className="pl-9"
+          onChange={setQuery}
+          onInputFocus={() => results.length > 0 && setOpen(true)}
+          inputRef={row.inputRef}
+          placeholder="Buscar ou adicionar lugar do Google…"
+          actions={row.actions}
         />
-        <Sparkles className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-        {loading && (
-          <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />
-        )}
-      </div>
+      ) : (
+        <div className="relative">
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => results.length > 0 && setOpen(true)}
+            placeholder="Buscar lugar no Google (ex: Rafain Churrascaria, Macuco Safari, FlyFoz)..."
+            maxLength={120}
+            className="pl-9"
+          />
+          <Sparkles className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          {loading && (
+            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />
+          )}
+        </div>
+      )}
       {open && results.length > 0 && (
         <div className="absolute z-20 mt-1.5 w-full ds-surface border border-border bg-popover shadow-lg overflow-hidden max-h-80 overflow-y-auto">
           {results.map((p) => {
@@ -2190,6 +2102,9 @@ type CityRefRow = {
   maps_url: string | null;
   place_id: string | null;
   is_hidden?: boolean;
+  lat?: number | null;
+  lng?: number | null;
+  source?: string | null;
 };
 
 function rowToRec(r: CityRefRow): RecItem {
@@ -2209,7 +2124,10 @@ function rowToRec(r: CityRefRow): RecItem {
     image_url: r.image_url ?? null,
     maps_url: r.maps_url ?? null,
     place_id: r.place_id ?? null,
+    lat: r.lat ?? null,
+    lng: r.lng ?? null,
     _dbId: r.id,
+    _source: r.source ?? null,
   };
 }
 
@@ -2230,7 +2148,16 @@ function CityRefsGroup({
   invalidate,
   locked,
   metricsCounts,
+  flat,
+  nearby,
+  onCount,
 }: {
+  /** Lista plana do Editar Guia (ver `RecGroup`). */
+  flat?: GuideFlatList;
+  /** Pontos do Pertinho: o que estiver lá não aparece aqui (Pertinho × Pela Cidade nunca se misturam). */
+  nearby?: readonly RecItem[];
+  /** Quantos pontos aparecem neste quadrante (contador da aba). */
+  onCount?: (n: number) => void;
   cityLabel: string;
   state: string | null;
   country: string;
@@ -2375,11 +2302,22 @@ function CityRefsGroup({
     invalidate();
   }
 
+  // Pertinho × Pela Cidade nunca se misturam: o que já está no Pertinho fica fora daqui (sem apagar o dado).
+  const visibleItems = React.useMemo(() => cityExclusive(localItems, nearby ?? []), [localItems, nearby]);
+  const hiddenItems = React.useMemo(
+    () => localItems.filter((it) => !visibleItems.includes(it)),
+    [localItems, visibleItems],
+  );
+  React.useEffect(() => {
+    onCount?.(visibleItems.length);
+  }, [onCount, visibleItems.length]);
+
   return (
     <RecGroup
       title="Pela cidade"
-      items={localItems}
-      onChange={handleChange}
+      items={visibleItems}
+      onChange={(next) => handleChange([...hiddenItems, ...next])}
+      flat={flat}
       onRenameCategory={handleRenameCategory}
       scope="city"
       lat={propertyLat}
@@ -2399,6 +2337,22 @@ function CityRefsGroup({
   );
 }
 
+/** Lista única e plana da página Editar Guia: busca, filtro de categorias e quem pode ter lixeira. */
+export type GuideFlatList = {
+  query: string;
+  categories: ReadonlySet<string>;
+  canDelete: (it: RecItem) => boolean;
+};
+
+/** "172 m · 2 min a pé" / "2,4 km · 8 min de carro". */
+function fmtPlaceDistance(meters: number | null, walk: number | null, drive: number | null): string | null {
+  if (meters == null) return null;
+  const d = meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1).replace(".", ",")} km`;
+  if (walk != null && walk > 0 && walk <= 30) return `${d} · ${walk} min a pé`;
+  if (drive != null && drive > 0) return `${d} · ${drive} min de carro`;
+  return d;
+}
+
 export function RecGroup({
   title,
   desc,
@@ -2415,10 +2369,13 @@ export function RecGroup({
   locked,
   metricsCounts,
   onRenameCategory,
+  flat,
 }: {
   title: string;
   desc?: string;
   items: RecItem[];
+  /** Lista única e plana da página Editar Guia (mockup 03/12/2026). */
+  flat?: GuideFlatList;
   onChange: (i: RecItem[]) => void;
   /** Troca o rótulo de categoria de um grupo de pontos NESTE guia (ver
    * `CityRefsGroup`, que grava em lote). Sem isto, o rótulo é trocado nos
@@ -2591,6 +2548,116 @@ export function RecGroup({
     onChange(items.filter((_, j) => !selectedIdx.has(j)));
     setSelectedIdx(new Set());
     setConfirmDeleteOpen(false);
+  }
+
+  if (flat) {
+    const fq = norm(flat.query.trim());
+    const origin =
+      typeof lat === "number" && typeof lng === "number" ? { lat, lng } : null;
+    const metersOf = (it: RecItem): number | null => {
+      if (it.distance_meters != null && it.distance_meters > 0) return it.distance_meters;
+      if (origin && typeof it.lat === "number" && typeof it.lng === "number") {
+        return Math.round(haversineMeters(origin, { lat: it.lat, lng: it.lng }));
+      }
+      return null;
+    };
+    const rows = items
+      .map((it, idx) => ({ it, idx, m: metersOf(it) }))
+      .filter(
+        ({ it }) =>
+          (!fq || norm(it.name ?? "").includes(fq) || norm(groupKeyOf(it)).includes(fq)) &&
+          (flat.categories.size === 0 || flat.categories.has(groupKeyOf(it))),
+      )
+      .sort((a, b) => (a.m ?? Number.MAX_SAFE_INTEGER) - (b.m ?? Number.MAX_SAFE_INTEGER));
+    return (
+      <div data-guide-places className="ds-3d overflow-hidden rounded-[14px] bg-card px-3.5">
+        {rows.length === 0 ? (
+          <p className="py-8 text-center text-[13px] text-muted-foreground">
+            {items.length === 0 ? "Nenhum lugar neste quadrante ainda." : "Nenhum lugar encontrado."}
+          </p>
+        ) : (
+          rows.map(({ it: r, idx, m }, k) => {
+            const itemOpen = openItemIdx === idx;
+            const canDelete = !locked && flat.canDelete(r);
+            const dist = fmtPlaceDistance(m, r.walk_minutes ?? null, r.drive_minutes ?? null);
+            return (
+              <div key={r._dbId ?? r.place_id ?? idx} className={k > 0 ? "border-t border-foreground/[0.08]" : undefined}>
+                <div className="flex items-center gap-3 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setOpenItemIdx(itemOpen ? null : idx)}
+                    aria-expanded={itemOpen}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <span className="grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-[12px] bg-foreground/[0.05]">
+                      {r.image_url ? (
+                        <img src={r.image_url} alt="" className="size-full object-cover" loading="lazy" />
+                      ) : (
+                        <ImageIcon className="ds-faint size-4" />
+                      )}
+                    </span>
+                    <span className="grid min-w-0 flex-1">
+                      <span className="truncate font-display text-[15px] font-bold leading-[20px]">{r.name || "(sem nome)"}</span>
+                      <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[13px] leading-[18px] text-muted-foreground">
+                        {r.rating != null ? (
+                          <>
+                            <Star className="size-[13px] shrink-0 text-[#c9a962]" strokeWidth={2} />
+                            <span className="font-bold text-foreground">{String(r.rating).replace(".", ",")}</span>
+                            {r.user_ratings_total ? (
+                              <span className="shrink-0">({r.user_ratings_total.toLocaleString("pt-BR")})</span>
+                            ) : null}
+                            <span className="shrink-0">·</span>
+                          </>
+                        ) : null}
+                        <span className="truncate">{groupKeyOf(r)}</span>
+                      </span>
+                      {dist ? <span className="mt-0.5 truncate text-[13px] leading-[18px] text-muted-foreground">{dist}</span> : null}
+                    </span>
+                  </button>
+                  {canDelete ? (
+                    <button
+                      type="button"
+                      onClick={() => removeAt(idx)}
+                      aria-label="Excluir lugar"
+                      title="Excluir lugar"
+                      className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[#c98c8c]/[0.14] text-[#c98c8c] transition-colors hover:bg-[#c98c8c]/[0.22]"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  ) : null}
+                </div>
+                {itemOpen ? (
+                  <fieldset disabled={!!locked} className="m-0 min-w-0 space-y-2 border-0 p-0 pb-3.5">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+                      <Input placeholder="Nome" value={r.name} maxLength={200} onChange={(e) => updateAt(idx, { name: e.target.value })} />
+                      <TagPicker
+                        value={r.type}
+                        onChange={(v) => {
+                          const tag = (taxonomy?.tags ?? []).find((t) => t.slug === v);
+                          updateAt(idx, { type: v, category: tag?.category_label ?? r.category ?? null });
+                        }}
+                      />
+                    </div>
+                    <Input
+                      placeholder="Link Maps"
+                      value={r.maps_url ?? ""}
+                      maxLength={2048}
+                      onChange={(e) => updateAt(idx, { maps_url: e.target.value })}
+                    />
+                    <Textarea
+                      placeholder="Nota pessoal (opcional)"
+                      value={r.note ?? ""}
+                      maxLength={1000}
+                      onChange={(e) => updateAt(idx, { note: e.target.value })}
+                    />
+                  </fieldset>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+      </div>
+    );
   }
 
   return (
@@ -3260,84 +3327,6 @@ function CategoryDeleteButton({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-// ---- GenerateModeDialog ----------------------------------------------
-// Popup para escolher entre recriar tudo ou apenas completar os excedentes.
-function GenerateModeDialog({
-  hasExisting,
-  onClose,
-  onPick,
-}: {
-  hasExisting: boolean;
-  onClose: () => void;
-  onPick: (mode: "replace" | "fill") => void;
-}) {
-  return (
-    <Dialog
-      open
-      onOpenChange={(o) => {
-        if (!o) onClose();
-      }}
-    >
-      <DialogContent className="max-w-xl p-0 overflow-hidden">
-        <div className="px-6 pt-6 pb-4 text-center border-b border-border/40">
-          <div className="mx-auto mb-3 grid place-items-center size-11 rounded-full bg-primary/10 ring-1 ring-primary/20 text-primary">
-            <Sparkles className="size-5" strokeWidth={1.75} />
-          </div>
-          <DialogTitle className="font-display text-xl tracking-tight">Como gerar as recomendações?</DialogTitle>
-          <p className="text-[13px] text-muted-foreground mt-1.5 leading-relaxed max-w-sm mx-auto">
-            Escolha o modo de geração com IA.
-          </p>
-        </div>
-        <div className="px-6 pb-6 pt-4">
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-            <button
-              type="button"
-              onClick={() => onPick("fill")}
-              className="group text-left ds-surface border border-border bg-card hover:border-primary/40 hover:bg-primary/[0.03] hover:shadow-sm transition-all p-4"
-            >
-              <div className="flex items-center gap-2.5 mb-1.5">
-                <span className="grid place-items-center size-8 rounded-full bg-primary/10 text-primary shrink-0">
-                  <Sparkles className="size-4" strokeWidth={1.75} />
-                </span>
-                <p className="text-sm font-semibold">Gerar apenas os excedentes</p>
-                <span className="ml-auto text-[10px] uppercase tracking-wider text-primary/80 font-medium">
-                  Recomendado
-                </span>
-              </div>
-              <p className="text-[12px] text-muted-foreground leading-relaxed pl-[42px]">
-                Mantém todas as referências atuais e adiciona apenas pontos novos de alta qualidade, respeitando o
-                limite máximo por categoria.
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => onPick("replace")}
-              className="group text-left ds-surface border border-border bg-card hover:border-destructive/40 hover:bg-destructive/[0.03] hover:shadow-sm transition-all p-4"
-            >
-              <div className="flex items-center gap-2.5 mb-1.5">
-                <span className="grid place-items-center size-8 rounded-full bg-destructive/10 text-destructive shrink-0">
-                  <RefreshCw className="size-4" strokeWidth={1.75} />
-                </span>
-                <p className="text-sm font-semibold">Recriar tudo do zero</p>
-              </div>
-              <p className="text-[12px] text-muted-foreground leading-relaxed pl-[42px]">
-                {hasExisting
-                  ? "Remove todas as referências atuais da cidade e gera uma nova seleção completa."
-                  : "Gera uma seleção completa de referências para a cidade."}
-              </p>
-            </button>
-          </div>
-          <div className="flex justify-end mt-3">
-            <Button variant="ghost" size="sm" onClick={onClose} className="text-muted-foreground hover:text-foreground">
-              Cancelar
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 

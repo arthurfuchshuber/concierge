@@ -176,11 +176,22 @@ const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 
 DialogHeader.displayName = "DialogHeader";
 
+/**
+ * BOTÕES DO RODAPÉ DE JANELA (regra de 02/12/2026, sistema inteiro): mesma largura (meio a meio com 2, largura
+ * total com 1), 40px de altura e a mesma fonte; o secundário com contorno e o principal com o degradê da marca.
+ * Ação destrutiva mantém a cor dela, no mesmo tamanho.
+ */
+export const WINDOW_FOOT_BUTTONS =
+  "[&>button]:h-10 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:basis-0 [&>button]:rounded-[12px] [&>button]:px-3 [&>button]:text-[14px] [&>button]:font-semibold [&>a]:h-10 [&>a]:min-w-0 [&>a]:flex-1 [&>a]:basis-0 [&>a]:rounded-[12px] [&>a]:text-[14px] [&>a]:font-semibold " +
+  "[&>.bg-primary]:border-0 [&>.bg-primary]:bg-gradient-to-r [&>.bg-primary]:from-[#7C1AD8] [&>.bg-primary]:to-[#E82DAE] [&>.bg-primary]:text-white [&>.bg-primary]:shadow-none [&>.bg-primary:hover]:opacity-95 " +
+  "[&>.border-input]:border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] [&>.border-input]:bg-card [&>.border-input]:shadow-none";
+
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
       // Rodapé que NUNCA some (celular): gruda na base da janela enquanto o corpo rola por cima.
-      "sticky bottom-0 z-[4] flex shrink-0 flex-col-reverse gap-2 p-4 mt-1 border-t border-border/60 bg-card/60 backdrop-blur-sm sm:flex-row sm:justify-end sm:gap-2",
+      "sticky bottom-0 z-[4] mt-1 flex shrink-0 flex-row gap-2.5 border-t border-border/60 bg-card/60 p-4 backdrop-blur-sm",
+      WINDOW_FOOT_BUTTONS,
       className,
     )}
     {...props}

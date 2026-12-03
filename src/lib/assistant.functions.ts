@@ -238,16 +238,3 @@ export const transcribeAssistantAudio = createServerFn({ method: "POST" })
     };
   });
 
-/** Começa uma conversa nova, deixando a anterior no histórico. */
-export const startAssistantThread = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ threadId: string }> => {
-    const db = context.supabase as unknown as AnyClient;
-    const { data, error } = await db
-      .from("assistant_threads")
-      .insert({ user_id: context.userId })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-    return { threadId: (data as { id: string }).id };
-  });

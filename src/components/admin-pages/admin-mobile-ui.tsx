@@ -123,7 +123,7 @@ export function ActionButton({
   );
 }
 
-/** Chavinha discreta (28x16) de ativar/desativar. */
+/** Chave padrão do sistema (regra global, 02/12/2026): 24×14, ligada verde e desligada cinza ofuscado. */
 export function MiniSwitch({
   on,
   onChange,
@@ -148,14 +148,14 @@ export function MiniSwitch({
         onChange(!on);
       }}
       className={cn(
-        "relative inline-block h-4 w-7 shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-wait disabled:opacity-60",
+        "relative inline-block h-[14px] w-[24px] shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-wait disabled:opacity-60",
         on ? "bg-[rgba(127,183,154,0.35)]" : "bg-foreground/[0.08]",
       )}
     >
       <span
         className={cn(
-          "absolute top-0.5 size-3 rounded-full transition-[left]",
-          on ? "left-[14px] bg-[#7fb79a]" : "left-0.5 bg-muted-foreground",
+          "absolute top-[2px] size-[10px] rounded-full transition-[left]",
+          on ? "left-[12px] bg-[#7fb79a]" : "left-[2px] bg-muted-foreground",
         )}
       />
     </button>

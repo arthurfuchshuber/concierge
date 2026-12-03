@@ -150,7 +150,7 @@ export function Seg<T extends string>({ options, value, onChange }: { options: A
   );
 }
 
-/** Chave compacta 24×14 (regra global de 15/11/2026). */
+/** Chave padrão do sistema (regra global, 02/12/2026): 24×14, ligada verde e desligada cinza ofuscado. */
 export function CompactSwitch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
@@ -161,10 +161,10 @@ export function CompactSwitch({ on, onChange, label }: { on: boolean; onChange: 
       onClick={() => onChange(!on)}
       className={cn(
         "relative inline-flex h-[14px] w-[24px] shrink-0 items-center rounded-full transition-colors",
-        on ? "bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE]" : "bg-foreground/[0.14]",
+        on ? "bg-[rgba(127,183,154,0.35)]" : "bg-foreground/[0.08]",
       )}
     >
-      <span className={cn("absolute size-[10px] rounded-full bg-white shadow-sm transition-[left]", on ? "left-[12px]" : "left-[2px]")} />
+      <span className={cn("absolute size-[10px] rounded-full transition-[left]", on ? "left-[12px] bg-[#7fb79a]" : "left-[2px] bg-muted-foreground")} />
     </button>
   );
 }
