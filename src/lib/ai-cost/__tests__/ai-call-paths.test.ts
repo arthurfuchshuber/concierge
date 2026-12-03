@@ -47,6 +47,7 @@ describe("caminhos de chamada à IA", () => {
       (f) => f !== "lib/ai-cost/metered-fetch.server.ts",
     );
     expect(users).toEqual([
+      "lib/assistant/tools-image.server.ts",
       "lib/city-news.functions.ts",
       "lib/daily-tip.functions.ts",
       "lib/llm/gateway.server.ts",
