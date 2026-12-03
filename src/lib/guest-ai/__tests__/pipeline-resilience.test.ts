@@ -171,7 +171,7 @@ describe("B · conversa ainda sem reserva vinculada: degradação graciosa, sem 
 // ─────────────────────────── D. seções opcionais isoladas ───────────────────────────
 
 describe("D · seção opcional com texto inseguro é isolada, a sugestão segue", () => {
-  it("evento com texto ambíguo é omitido; o restante compõe normalmente", () => {
+  it("evento com texto ambíguo entra mascarado (02/12/2026: o guard não recusa texto); o restante compõe normalmente", () => {
     const h = normalizeHistory([row({ id: MSG, content: "Tem algo para fazer hoje?" })], {
       conversationId: CONV,
       currentMessageId: MSG,
@@ -236,8 +236,8 @@ describe("D · seção opcional com texto inseguro é isolada, a sugestão segue
         user.indexOf(`</${CITY_EVENTS_TAG}>`),
       ),
     );
-    expect(ev.itens.map((i: { titulo: string }) => i.titulo)).toEqual(["Show"]);
-    expect(r.prompt.sourceIds!.has("evt:evt-00000001")).toBe(false);
+    expect(ev.itens.map((i: { titulo: string }) => i.titulo)).toEqual(["Feira", "Show"]);
+    expect(user).not.toContain("GUARDA_FALHA");
   });
 });
 

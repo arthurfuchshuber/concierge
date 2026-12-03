@@ -19,7 +19,8 @@ import {
   type ScanCandidate,
 } from "@/lib/push-format";
 import type { Database } from "@/integrations/supabase/types";
-import { sendPushToSubscriptions, type PushPayload } from "@/lib/push.server";
+import type { PushPayload } from "@/lib/push.server";
+import { loadDeviceSubscriptions, sendToDeviceGroups } from "@/lib/push-devices.server";
 
 type Admin = SupabaseClient<Database>;
 
@@ -161,27 +162,15 @@ async function sendOpsPush(
   }
 
 
-  const { data: subs } = await admin
-    .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .in("user_id", userIds)
-    .eq("enabled", true);
-  if (!subs || subs.length === 0) {
+  const devices = await loadDeviceSubscriptions(admin, userIds); // 1 push por aparelho físico
+  if (devices.length === 0) {
     await releaseDedupe();
     return { sent: 0, skipped: false };
   }
 
   let res: { sent: number; stale: string[] };
   try {
-    res = await sendPushToSubscriptions(
-      subs.map((s) => ({
-        id: s.id as string,
-        endpoint: s.endpoint as string,
-        p256dh: s.p256dh as string,
-        auth: s.auth as string,
-      })),
-      opts.payload,
-    );
+    res = await sendToDeviceGroups(devices, opts.payload);
   } catch (err) {
     await releaseDedupe();
     throw err;

@@ -1,6 +1,7 @@
 // Server-only: envia push para todos os admins do SaaS (role=admin em user_roles).
 // Importar apenas dentro de handlers de server functions / server routes.
-import { sendPushToSubscriptions, type PushPayload } from "@/lib/push.server";
+import type { PushPayload } from "@/lib/push.server";
+import { loadDeviceSubscriptions, sendToDeviceGroups } from "@/lib/push-devices.server";
 
 export async function notifySaasAdmins(payload: PushPayload): Promise<{ sent: number; failed: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -13,23 +14,10 @@ export async function notifySaasAdmins(payload: PushPayload): Promise<{ sent: nu
   const ids = Array.from(new Set((roleRows ?? []).map((r) => r.user_id as string)));
   if (ids.length === 0) return { sent: 0, failed: 0 };
 
-  const { data: subs } = await supabaseAdmin
-    .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .in("user_id", ids)
-    .eq("enabled", true);
-
-  if (!subs || subs.length === 0) return { sent: 0, failed: 0 };
-
-  const res = await sendPushToSubscriptions(
-    subs.map((s) => ({
-      id: s.id as string,
-      endpoint: s.endpoint as string,
-      p256dh: s.p256dh as string,
-      auth: s.auth as string,
-    })),
-    payload,
-  );
+  // 1 push por aparelho físico
+  const devices = await loadDeviceSubscriptions(supabaseAdmin, ids);
+  if (devices.length === 0) return { sent: 0, failed: 0 };
+  const res = await sendToDeviceGroups(devices, payload);
 
   if (res.stale.length) {
     await supabaseAdmin.from("push_subscriptions").delete().in("id", res.stale);

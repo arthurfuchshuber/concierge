@@ -57,6 +57,7 @@ import {
   type OwnershipLoad,
 } from "@/lib/guest-ai/data/conversation-ownership.server";
 import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
+import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
@@ -468,7 +469,10 @@ export function projectOutcome(
     extra.imagesSent ?? 0,
   );
   const visualHandoff = diagnosisNeedsTeam(visual);
-  if (situation?.humanAction.needed || a.decision?.handoff.needed || visualHandoff)
+  // Dúvida de informação nunca aciona a equipe (titular, 02/12/2026, caso Carolina): handoff marcado pelo
+  // modelo num turno só de informação é descartado; a resposta segue intacta.
+  const infoOnly = outcome.kind === "reply" && !visualHandoff && isInformationOnlyHandoff(outcome.decision, outcome.text);
+  if (!infoOnly && (situation?.humanAction.needed || a.decision?.handoff.needed || visualHandoff))
     warnings.push("handoff_recommended");
   if (situation?.emergency || intents.includes("emergency")) warnings.push("emergency");
   if (
@@ -482,7 +486,9 @@ export function projectOutcome(
   if (a.checks.dossierScope === "not_provided" || a.checks.dossierScope === "not_run")
     warnings.push("dossier_unavailable");
   if (intents.includes("formal_change_request")) warnings.push("formal_change_request");
-  const declared = situation?.humanAction ?? a.decision?.handoff ?? { needed: false, urgency: null };
+  const declared = infoOnly
+    ? { needed: false, urgency: null }
+    : (situation?.humanAction ?? a.decision?.handoff ?? { needed: false, urgency: null });
   const rank = { low: 0, normal: 1, high: 2 } as const;
   const visualUrgency = visual && visualHandoff ? diagnosisUrgency(visual) : null;
   const handoff =

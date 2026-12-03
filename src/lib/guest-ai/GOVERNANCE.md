@@ -38,6 +38,12 @@ fingir que já vale.
    autônoma, e "portaria 24h" do anúncio é característica do prédio, nunca método de acesso.
 6. **Nada de credencial em log, trace, métrica ou erro.** Códigos fixos apenas. Foto nunca libera credencial e
    código visto em foto nunca é repetido.
+7. **D9 protege a SAÍDA; a entrada nunca é censurada (decisão do titular, 02/12/2026, caso Carolina).** O guard de
+   segredos (`secret-scrub.ts`) só tira do contexto o valor suspeito: `ambiguous` e `blocked` seguem com o texto
+   mascarado e o modelo é chamado (`GUARD_POLICY`, `composer.ts`). Pergunta do hóspede, número com unidade (110w,
+   220v, 5km), horário, distância e código de reserva nunca são lidos como segredo dividido nem abortam o turno. A
+   contingência de tempo existe só para falha do provedor de IA, nunca para filtro de texto local. Recusa da
+   composição só por defeito do próprio guard (ausente, canário, re-varredura).
 
 ## Pilar 2 — Silêncio determinístico e anti-chatter
 
@@ -95,6 +101,15 @@ fingir que já vale.
    proprietário. Dúvida informativa (como funciona, custo de hóspede extra, regras de cancelamento, limite de
    check-in) é respondida com os fatos, sem `formalChangeRequests` e sem encaminhamento: pedido formal é só a
    intenção expressa de mudar a reserva.
+8. **Autonomia total na informação; handoff só físico ou risco (decisão do titular, 02/12/2026, caso Carolina).**
+   Dúvida da acomodação, da estadia ou da cidade (comodidade, detalhe do imóvel, voltagem, aparelho, regra, lugar) é
+   resolvida pela IA com o contexto, o conhecimento geral, os padrões locais e as ferramentas (busca web incluída),
+   de forma acolhedora e resolutiva. NUNCA gera handoff, nunca aciona a equipe e nunca vai para `needs_human`.
+   Handoff só para intervenção física no imóvel (reparo, manutenção presencial, chaves, conferir algo no local) ou
+   risco à segurança; exceção comercial só pela Decisão em 1 Toque. Trava em código:
+   `orchestrator/handoff-scope.ts` descarta o encaminhamento marcado num turno só de informação (sem relato de
+   problema, pedido operacional, emergência, alteração formal, urgência alta nem compromisso no texto). Substitui a
+   4ª exceção do encaminhamento silencioso (conferir item da casa) de 02/12/2026.
 
 ## Pilar 4 — Horários oficiais, madrugada e decisões da equipe
 
@@ -225,3 +240,5 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
 - 02/12/2026 — Pilar 4.6: exceção real com 1 toque (troca de hóspede, exceção de cancelamento, exceção comercial) e
   consolidação pontual × regra em 4 escopos. O titular manteve 3.7, 4.1, 4.5 e a regra de 15/11 (decisão pendente
   cala só o assunto); o layout dos estados do cartão passa por mockup antes da tela.
+- 02/12/2026 — Diretiva crítica (caso Carolina): fim da censura pré-LLM (Pilar 1.7), autonomia total em dúvida de
+  informação com handoff só físico ou risco (Pilar 3.8) e 1 push por aparelho físico (`push-devices.server.ts`).

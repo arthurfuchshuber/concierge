@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-02.4");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-02.2");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-02.5");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-02.3");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -148,10 +148,12 @@ describe("Pilar 6 · soberania da equipe", () => {
       /Ao retomar depois da equipe, reconstrua o que ficou em aberto/,
     );
   });
-  it("encaminhamento silencioso com quatro exceções em primeira pessoa; coerência com a pergunta à equipe; autonomia", () => {
+  it("encaminhamento silencioso com três exceções em primeira pessoa; coerência com a pergunta à equipe; autonomia", () => {
     has(
       /Encaminhamento silencioso/,
-      /Quatro exceções/, /o reparo de algo com defeito .* a verificação interna de um pedido fora das regras da casa, o pedido para conferirem um objeto esquecido e o pedido para conferirem um item da casa que a pessoa precisa/,
+      /Três exceções/, /o reparo de algo com defeito .* a verificação interna de um pedido fora das regras da casa e o pedido para conferirem um objeto esquecido\./,
+      /Dúvida de informação sobre a acomodação, a estadia ou a cidade .* nunca encaminha/,
+      /Handoff só quando a solução exige intervenção física no imóvel .* ou há risco à segurança/,
       /O que você pergunta à equipe em handoff\.question não se antecipa ao hóspede/,
       /complexidade, insistência ou pedido para falar com alguém não são motivo para chamar a equipe/,
     );
