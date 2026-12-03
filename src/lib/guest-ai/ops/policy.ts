@@ -46,7 +46,7 @@ import {
 import { addDaysIso } from "../policy/wall-clock";
 import { detectStaffLateCheckout } from "./late-checkout";
 import { detectStaffEarlyCheckin } from "./early-checkin";
-import { detectStaffAssistedEntry } from "./assisted-entry";
+import { detectGuestArrivalEntry, detectStaffAssistedEntry } from "./assisted-entry";
 
 /** Entrada do histórico do turno (mesma origem do prompt; `ref` = id citável, `messageId` = id real). */
 export interface OpsHistoryEntry {
@@ -476,16 +476,36 @@ function evaluateAssistedEntry(input: OpsPolicyInput): OpsEvaluation | null {
 function evaluateAccessResolvedEntry(input: OpsPolicyInput): OpsEvaluation | null {
   const cand = accessResolvedCandidate(input.history);
   if (!cand) return null;
+  return evaluateGuestStatedEntry(input, cand.messageId, true);
+}
+
+/**
+ * CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026, substitui "chegou não é entrou" para o CARD): aviso de
+ * chegada como fato no imóvel ("Chegamos", "Cheguei") segue as mesmas regras da confirmação de entrada. A conversa
+ * continua como antes (a IA acolhe e pergunta pelo acesso); só a baixa do card mudou.
+ */
+function evaluateGuestArrivalEntry(input: OpsPolicyInput): OpsEvaluation | null {
+  const cand = detectGuestArrivalEntry(input.history);
+  if (!cand) return null;
+  return evaluateGuestStatedEntry(input, cand.messageId, false);
+}
+
+/** Travas comuns da entrada dita pelo hóspede (acesso destravado ou chegada): `null` = nada a avaliar. */
+function evaluateGuestStatedEntry(
+  input: OpsPolicyInput,
+  messageId: string,
+  needsAccessSupport: boolean,
+): OpsEvaluation | null {
   const card = input.cards ? input.cards.checkin : null;
   if (card && (card.status === "done" || card.status === "no_show" || card.doneAt)) return null;
-  if (accessResolvedBlock(input, cand.messageId) === "not_checkin_day") return null;
+  const window = accessResolvedBlock(input, messageId);
+  if (window === "not_checkin_day") return null;
   const fail = (code: OpsRefusalCode) =>
-    evaluation("checkin_done", code, cand.messageId, card, { date: null, time: null });
+    evaluation("checkin_done", code, messageId, card, { date: null, time: null });
   const res = reservationBlock(input);
   if (res) return fail(res);
   if (!input.cards) return fail("state_unavailable");
-  const ar = accessResolvedBlock(input, cand.messageId);
-  if (ar) return fail(ar);
+  if (needsAccessSupport && window) return fail(window);
   if (input.phase !== "in_stay") {
     const r = input.reservation;
     const today = input.timezone ? localDate(input.now, input.timezone) : null;
@@ -503,7 +523,7 @@ function evaluateAccessResolvedEntry(input: OpsPolicyInput): OpsEvaluation | nul
   if (cb) return fail(cb);
   const team = teamOrNegotiationBlock(input);
   if (team) return fail(team);
-  return evaluation("checkin_done", null, cand.messageId, card, { date: null, time: null });
+  return evaluation("checkin_done", null, messageId, card, { date: null, time: null });
 }
 
 /** Avalia os sinais operacionais da decisão (v5) e a concessão de late checkout da equipe. */
@@ -512,13 +532,21 @@ export function evaluateOpsSignals(input: OpsPolicyInput): OpsEvaluation[] {
   const m = input.decision.hospitalityMilestone;
   if (m) out.push(evaluateDone(input, m.kind === "checkin_confirmed" ? "checkin" : "checkout"));
   if (m?.kind !== "checkin_confirmed") {
-    const assisted = evaluateAssistedEntry(input);
-    if (assisted) out.push(assisted);
-    // acesso destravado só entra se a entrada assistida já não vai dar a baixa (uma ação de entrada por turno)
-    if (assisted?.outcome !== "would_apply") {
-      const access = evaluateAccessResolvedEntry(input);
-      if (access) out.push(access);
+    // entrada pelo que aconteceu na conversa (sem o marco do modelo): equipe liberou, acesso destravado ou chegada.
+    // Uma ação de entrada por turno: vale a primeira que dá a baixa; sem nenhuma, a primeira recusa vai à auditoria.
+    let refusal: OpsEvaluation | null = null;
+    let applied: OpsEvaluation | null = null;
+    for (const evaluate of [evaluateAssistedEntry, evaluateAccessResolvedEntry, evaluateGuestArrivalEntry]) {
+      const e = evaluate(input);
+      if (!e) continue;
+      if (e.outcome === "would_apply") {
+        applied = e;
+        break;
+      }
+      refusal ??= e;
     }
+    const entry = applied ?? refusal;
+    if (entry) out.push(entry);
   }
   for (const eta of input.decision.guestEtas ?? []) out.push(evaluateEta(input, eta));
   const late = evaluateLateCheckout(input);
