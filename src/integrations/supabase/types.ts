@@ -7917,6 +7917,7 @@ export type Database = {
           birth_date: string | null
           cep: string | null
           city: string | null
+          company: Json | null
           contract_end: string | null
           contract_start: string | null
           created_at: string
@@ -7927,6 +7928,7 @@ export type Database = {
           doc_type: string
           email: string | null
           id: string
+          is_company: boolean
           name: string
           notes: string | null
           person_type: string
@@ -7945,6 +7947,7 @@ export type Database = {
           birth_date?: string | null
           cep?: string | null
           city?: string | null
+          company?: Json | null
           contract_end?: string | null
           contract_start?: string | null
           created_at?: string
@@ -7955,6 +7958,7 @@ export type Database = {
           doc_type?: string
           email?: string | null
           id?: string
+          is_company?: boolean
           name: string
           notes?: string | null
           person_type?: string
@@ -7972,6 +7976,7 @@ export type Database = {
           birth_date?: string | null
           cep?: string | null
           city?: string | null
+          company?: Json | null
           contract_end?: string | null
           contract_start?: string | null
           created_at?: string
@@ -7982,6 +7987,7 @@ export type Database = {
           doc_type?: string
           email?: string | null
           id?: string
+          is_company?: boolean
           name?: string
           notes?: string | null
           person_type?: string
@@ -8744,6 +8750,7 @@ export type Database = {
           category: string
           cep: string | null
           city: string | null
+          company: Json | null
           contract_end: string | null
           contract_start: string | null
           created_at: string
@@ -8755,6 +8762,7 @@ export type Database = {
           email: string | null
           hourly_rate_cents: number | null
           id: string
+          is_company: boolean
           member_user_id: string | null
           name: string
           notes: string | null
@@ -8776,6 +8784,7 @@ export type Database = {
           category?: string
           cep?: string | null
           city?: string | null
+          company?: Json | null
           contract_end?: string | null
           contract_start?: string | null
           created_at?: string
@@ -8787,6 +8796,7 @@ export type Database = {
           email?: string | null
           hourly_rate_cents?: number | null
           id?: string
+          is_company?: boolean
           member_user_id?: string | null
           name: string
           notes?: string | null
@@ -8807,6 +8817,7 @@ export type Database = {
           category?: string
           cep?: string | null
           city?: string | null
+          company?: Json | null
           contract_end?: string | null
           contract_start?: string | null
           created_at?: string
@@ -8818,6 +8829,7 @@ export type Database = {
           email?: string | null
           hourly_rate_cents?: number | null
           id?: string
+          is_company?: boolean
           member_user_id?: string | null
           name?: string
           notes?: string | null
