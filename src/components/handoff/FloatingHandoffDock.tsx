@@ -15,8 +15,8 @@ import { ChannelLogo, channelOf } from "@/components/handoff/ChannelLogo";
 import { formatIntlPhone } from "@/lib/masks";
 import { listenToPushMessages } from "@/lib/push-client";
 import { HANDOFF_DOCK_OPEN_EVENT, type HandoffDockOpenDetail } from "@/lib/handoff-dock";
-import { CORNER_BACK_CLASS } from "@/components/ui/corner-close";
-import { Headphones, X, Expand, Shrink, ChevronLeft } from "lucide-react";
+import { TelaCheiaTop } from "@/components/ui/tela-cheia-top";
+import { Headphones, X, Expand, Shrink } from "lucide-react";
 import { QUEUES, QUEUE_EMPTY, type Queue } from "@/lib/handoff-queues";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { useAntiClipRows } from "@/hooks/useAntiClipRows";
@@ -547,65 +547,33 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
           onMouseDown={(e) => e.stopPropagation()}
           onFocusCapture={(e) => e.stopPropagation()}
         >
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/55 backdrop-blur-sm"
-            onClick={() => setState({ open: false, minimized: false })}
-            aria-label="Fechar central de atendimento"
-          />
+          {/* TELA CHEIA NO CELULAR (regra de 22/11/2026, mockups TelaCheia; aplicada aqui em 04/12/2026): a central
+              aberta pelo botão ou pelo push ocupa o aparelho inteiro como uma página — topo do sistema, data com
+              "‹ Voltar" (volta da conversa para a lista; na lista, fecha), título no tamanho de página. Com o
+              teclado aberto sai só a barra do sistema, para a conversa e o campo de resposta caberem. */}
           <section
-            className="absolute inset-x-3 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
-            style={{
-              // Com teclado aberto não sobra espaço para respiro no topo: o
-              // painel encosta e o cabeçalho fica garantido.
-              top: viewport.keyboardOpen ? "0.5rem" : "max(5rem, calc(env(safe-area-inset-top, 0px) + 1rem))",
-              bottom: "0.75rem",
-            }}
+            className="absolute inset-0 flex min-h-0 flex-col overflow-hidden bg-background"
+            style={{ paddingBottom: viewport.keyboardOpen ? 0 : "env(safe-area-inset-bottom, 0px)" }}
             role="dialog"
             aria-modal="true"
             aria-label="Central de atendimento"
           >
-            <div className="shrink-0 flex items-center justify-between gap-2 px-3 h-12 border-b border-border bg-secondary/40">
-              <div className="flex items-center gap-2 min-w-0">
-                <Headphones className="size-4 text-primary shrink-0" />
-                <span className="text-sm font-medium truncate">
-                  Atendimento {count > 0 && <span className="ml-1 text-red-500">({count})</span>}
-                </span>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <Link
-                  to="/admin/atendimento"
-                  className="text-[11px] px-2 py-1 rounded-md hover:bg-secondary"
-                  onClick={() => setState({ open: false, minimized: false })}
-                >
-                  Central completa
-                </Link>
-                {activeId ? (
-                  <>
-                    {/* Conversa aberta: "‹ Voltar" no canto, no lugar do X (regra de 11/11/2026). */}
-                    <span className="w-20" aria-hidden />
-                    <button
-                      type="button"
-                      data-window-back
-                      onClick={() => setActiveId(null)}
-                      aria-label="Voltar para a lista de conversas"
-                      className={CORNER_BACK_CLASS}
-                    >
-                      <ChevronLeft className="size-[15px]" strokeWidth={2.2} />
-                      Voltar
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setState({ open: false, minimized: false })}
-                    className="size-8 grid place-items-center rounded-md hover:bg-secondary"
-                    aria-label="Fechar"
-                  >
-                    <X className="size-4" />
-                  </button>
-                )}
-              </div>
+            <TelaCheiaTop
+              compact={viewport.keyboardOpen}
+              onBack={activeId ? () => setActiveId(null) : undefined}
+              onClose={() => setState({ open: false, minimized: false })}
+            />
+            <div className={`flex shrink-0 items-center justify-between gap-3 px-[14px] ${viewport.keyboardOpen ? "mt-1 pb-1" : "mt-1.5 pb-3"}`}>
+              <h2 className="min-w-0 truncate font-display text-[18px] font-bold leading-[28px] tracking-[-0.02em]">
+                Atendimento {count > 0 && <span className="ml-1 text-red-500">({count})</span>}
+              </h2>
+              <Link
+                to="/admin/atendimento"
+                className="shrink-0 text-[12.5px] font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                onClick={() => setState({ open: false, minimized: false })}
+              >
+                Central completa
+              </Link>
             </div>
 
             <div className="flex-1 min-h-0 flex flex-col">
@@ -613,7 +581,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
                 <ConversationView conversationId={activeId} myUserId={myUserId} stay={activeStay} owner={activeOwner} />
               ) : (
                 <>
-                  <div className="px-2 py-2 border-b border-border">
+                  <div className="px-[14px] pb-2">
                     {/* Abas de janela (regra de 02/12/2026). */}
                     <WindowTabs
                       ariaLabel="Filas de atendimento"
@@ -623,7 +591,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
                     />
                   </div>
                   <div ref={listRefB} className="flex-1 min-h-0 snap-y snap-proximity overflow-y-auto scroll-pt-2">
-                    <div className="flex flex-col gap-[var(--ds-grid-gap)] p-3">
+                    <div className="flex flex-col gap-[10px] px-[14px] pb-3 pt-2">
                       <ConversationList
                         conversations={convs as any}
                         details={details} assignedNames={assignedNames} reservations={reservations} chatStatus={chatStatus} guideViewers={guideViewers} owners={owners}

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-04T22:46:26.646Z";
+export const GENERATED_AT = "2026-12-04T23:12:19.088Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7143,6 +7143,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "63d9e8951aeded6d024699016465e4f9"
   },
   {
+    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:1747",
+    "kind": "rule",
+    "title": "Regra em tela-cheia-top.tsx",
+    "content": "Janela de tela cheia que NÃO é um Dialog do Radix (ex.: central de atendimento do botão flutuante, 04/12/2026):\no menu e o \"‹ Voltar\" fecham por aqui em vez do `DialogPrimitive.Close`.",
+    "source_path": "src/components/ui/tela-cheia-top.tsx",
+    "audience": [],
+    "content_hash": "b8dce226c3283579ce0d5248d6e1072c"
+  },
+  {
     "doc_key": "rule:src/lib/access-pin-window.server.ts:0",
     "kind": "rule",
     "title": "Regra em access-pin-window.server.ts",
@@ -7791,7 +7800,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c5d7c67ab36429e4ef7882a69012e930"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:69377",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:69343",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "CORREÇÃO (16/09/2026): a trava não tinha recorte de data. Uma estadia\nantiga que ficou sem conclusão na esteira (ninguém arrastou o card até\n\"Concluído\") travava PARA SEMPRE todo check-in futuro do imóvel, sem\nforma de limpar pela tela. A regra só vale enquanto a estadia anterior\nainda está em curso: se a saída dela já passou, o imóvel está livre.",
@@ -7800,7 +7809,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f0dc32f8e039acbdce5c3d639d01aec7"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:72656",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:72622",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "\"Não Compareceu\" NÃO libera o imóvel (pedido explícito, 15/09/2026).\nA estadia continua ocupando o imóvel até que a reserva seja de fato\ncancelada no sistema — só então a próxima chegada é liberada. Como\nmarkNoShow grava concluded_at, essas linhas não aparecem na consulta\nacima; por isso olhamos para elas separadamente.\n\nCORREÇÃO (15/09/2026): a trava não tinha recorte de data. Um \"Não\nCompareceu\" do mês passado, cuja reserva importada por iCal continua\n\"confirmed\" para sempre, travava TODA chegada futura daquele imóvel,\nsem nenhuma forma de limpar. A regra só faz sentido enquanto a estadia\ndo no-show ainda está em curso: se a data de saída dela já passou, o\nimóvel está livre, independentemente do status da reserva.",
@@ -7809,7 +7818,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "edc55a43f4b31fbebe1f8cc20b92ca0d"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:91528",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:91128",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "Completa o identificador que faltou (pedido explícito, 08/09/2026: o\ncard marcado como \"não compareceu\" continuava espelhado na Fila de\nLimpeza).\n\nO card de chegada e o de saída da MESMA estadia nem sempre carregam o\nmesmo identificador — o casamento formulário↔reserva é mais exigente\ndo lado da chegada (ver `findLogsForReservation`). Gravando só o que o\ncard clicado tinha, o outro lado ficava sem chave em comum e escapava\ndo filtro. Aqui procuramos o par pela estadia e gravamos os DOIS, de\nmodo que qualquer consumidor — não só o quadro — reconheça o\nnão comparecimento por qualquer um dos lados.",
@@ -8028,10 +8037,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-ops-apply.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-ops-apply.server.ts",
-    "content": "GATE G2c · ESCRITA REAL das ações operacionais da IA nos cards (`guest_arrival_status`). Só servidor.\n\nFica FORA de `src/lib/guest-ai/` de propósito: aquele módulo é somente leitura (só RPCs de auditoria em\nlista fechada). A decisão de agir é da política determinística (`guest-ai/ops/policy.ts`); aqui só se\nexecuta, sempre com as MESMAS rotinas do painel — nenhum caminho paralelo de escrita:\n - `checkin_done` / `checkout_done`: `runAdvanceArrival(admin, …, { origin: \"ai\" })`, com todas as travas\n do painel (no-show, estadia anterior aberta, fechar a estadia no checkout, limpeza vencida, avisos);\n - `early_departure`: concluída pelo mesmo avanço e, em seguida, o card de saída é puxado para HOJE\n (`arrival_date_override`, com a data original em `arrival_date_base`, como no formulário do guia);\n - `eta_*`: `arrival_time_override` com `arrival_time_source = 'guest_ai'` (no card de SAÍDA a baixa\n automática acontece nesse horário, sem nunca passar do corte oficial/late formal — 08/11/2026). Escrita CONDICIONAL: nunca sobre previsão da equipe (`staff`), conferido no próprio UPDATE.\n Vale a informação mais recente entre o chat e o guia: o guia grava `guest` por cima, a IA grava\n `guest_ai` por cima de `guest`/`guest_ai`.\n - `late_checkout`: concessão expressa de atendente humano no chat ⇒ `internal_set_late_checkout` em nome\n do próprio atendente (o banco confere a permissão e grava autor/momento).\nNunca lança: erro vira código fechado. Nenhum texto do hóspede passa por aqui.",
+    "content": "GATE G2c · ESCRITA REAL das ações operacionais da IA nos cards (`guest_arrival_status`). Só servidor.\n\nFica FORA de `src/lib/guest-ai/` de propósito: aquele módulo é somente leitura (só RPCs de auditoria em\nlista fechada). A decisão de agir é da política determinística (`guest-ai/ops/policy.ts`); aqui só se\nexecuta, sempre com as MESMAS rotinas do painel — nenhum caminho paralelo de escrita:\n - `checkin_done` / `checkout_done`: `runAdvanceArrival(admin, …, { origin: \"ai\" })`, com todas as travas\n do painel (no-show, estadia anterior aberta, fechar a estadia no checkout, avisos);\n - `early_departure`: concluída pelo mesmo avanço e, em seguida, o card de saída é puxado para HOJE\n (`arrival_date_override`, com a data original em `arrival_date_base`, como no formulário do guia);\n - `eta_*`: `arrival_time_override` com `arrival_time_source = 'guest_ai'` (no card de SAÍDA a baixa\n automática acontece nesse horário, sem nunca passar do corte oficial/late formal — 08/11/2026). Escrita CONDICIONAL: nunca sobre previsão da equipe (`staff`), conferido no próprio UPDATE.\n Vale a informação mais recente entre o chat e o guia: o guia grava `guest` por cima, a IA grava\n `guest_ai` por cima de `guest`/`guest_ai`.\n - `late_checkout`: concessão expressa de atendente humano no chat ⇒ `internal_set_late_checkout` em nome\n do próprio atendente (o banco confere a permissão e grava autor/momento).\nNunca lança: erro vira código fechado. Nenhum texto do hóspede passa por aqui.",
     "source_path": "src/lib/guest-ai-ops-apply.server.ts",
     "audience": [],
-    "content_hash": "5cb5067ab1be00c65dc56070e520eba8"
+    "content_hash": "c302d419c1959ec7e349a91559cd8627"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ack-silence.ts:0",

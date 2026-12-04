@@ -87,3 +87,16 @@ describe("reconcileSupersededStays — invariante da Fila de Limpeza", () => {
     expect(await reconcileSupersededStays(fakeDb({}) as never, [], TODAY)).toBe(0);
   });
 });
+
+import { readFileSync } from "node:fs";
+describe("check-out confirmado com atraso também passa pela Fila de Limpeza (04/12/2026)", () => {
+  const src = readFileSync("src/lib/dashboard.functions.ts", "utf8");
+  const body = src.slice(src.indexOf("INVARIANTE DA FILA DE LIMPEZA"), src.indexOf('} else if (data.from === "cleaning") {'));
+  it("não existe mais a 'limpeza vencida' que levava o card direto para Concluídos", () => {
+    expect(src).not.toMatch(/cleaningStale/);
+  });
+  it("confirmar check-out (ou check-in com saída no passado) nunca encerra a linha de check-out", () => {
+    const confirmations = body.slice(body.indexOf('if (data.from === "checkin")'));
+    expect(confirmations).not.toMatch(/upsertStatus\("checkout", \{[^}]*concluded_at/);
+  });
+});

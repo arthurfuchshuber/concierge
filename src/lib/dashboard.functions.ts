@@ -1555,13 +1555,9 @@ export async function runAdvanceArrival(
     if (error) throw new Error(error.message);
   }
 
-  // If checkout is more than 1 day past, cleaning window is over → conclude directly.
-  function daysBetween(a: string, b: string) {
-    const da = new Date(a + "T00:00:00Z").getTime();
-    const db = new Date(b + "T00:00:00Z").getTime();
-    return Math.round((da - db) / 86400000);
-  }
-  const cleaningStale = !!(checkoutDate && daysBetween(today, checkoutDate) > 1);
+  // INVARIANTE DA FILA DE LIMPEZA (titular, 04/12/2026): todo check-out confirmado passa pela Fila de Limpeza,
+  // mesmo confirmado dias depois da data (antes ia direto para Concluído). Só sai por "Finalizar Limpeza" ou
+  // "Limpeza não será realizada"; a única estadia sem limpeza é o "Não Compareceu" (não gera linha de check-out).
 
   // "Limpeza não será realizada": conclui a estadia de qualquer etapa da
   // esteira, sem snapshot de tipo/preço — o card vai para Concluídos e
@@ -1776,18 +1772,10 @@ export async function runAdvanceArrival(
       // Guest already left → also mark checkout done and hide checkin from Estadia.
       await upsertStatus("checkout", { status: "done", done_at: nowIso });
       await upsertStatus("checkin", { concluded_at: nowIso });
-      if (cleaningStale) {
-        // Cleaning window (checkout + 1d) is over → go straight to Concluído.
-        await upsertStatus("checkout", { concluded_at: nowIso });
-      }
     }
   } else if (data.from === "stay" || data.from === "checkout") {
     await upsertStatus("checkout", { status: "done", done_at: nowIso });
     await upsertStatus("checkin", { concluded_at: nowIso });
-    if (cleaningStale) {
-      // Skip Em Limpeza entirely if checkout was more than 1 day ago.
-      await upsertStatus("checkout", { concluded_at: nowIso });
-    }
   } else if (data.from === "cleaning") {
     // Em Limpeza → conclude the stay (hidden from all kanbans).
     // status:'done' evita que um upsert-insert (sem linha prévia) grave
@@ -1888,7 +1876,7 @@ export async function runAdvanceArrival(
       data.from === "stay" ||
       data.from === "checkout" ||
       (data.from === "checkin" && !!checkoutDate && today > checkoutDate);
-    if ((isCheckoutConfirmed && !cleaningStale) || data.from === "cleaning") {
+    if (isCheckoutConfirmed || data.from === "cleaning") {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { notifyCleaningReady, notifyCleaningDone } = await import("@/lib/ops-push.server");
       if (data.from === "cleaning") {
