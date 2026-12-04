@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-04T23:12:19.088Z";
+export const GENERATED_AT = "2026-12-04T23:38:05.567Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -787,6 +787,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
     "content_hash": "ccc704bf95548feb813f110967b77c62"
+  },
+  {
+    "doc_key": "rule:autoStayDone",
+    "kind": "rule",
+    "title": "Regra — autoStayDone",
+    "content": "Estadia que já nasceu em andamento no sistema (anúncio recém-conectado, reserva importada depois do dia de\nentrada) aparece direto em \"Em Estadia\". A referência é SÓ a criação da RESERVA (`property_reservations.\ncreated_at`): abrir o guia ou preencher o formulário (`guide_access_logs`) NUNCA conclui check-in (caso Studio\n101, 04/12/2026: o formulário preenchido no dia seguinte fazia o Dashboard dar a entrada como feita).",
+    "source_path": "src/lib/arrival-board.server.ts",
+    "audience": [],
+    "content_hash": "05a0b6975cfb960d7387efa6fe9e6436"
   },
   {
     "doc_key": "rule:BackfillCandidate",

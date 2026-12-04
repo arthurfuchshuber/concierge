@@ -299,8 +299,12 @@ export async function buildArrivalRows(
         "id, property_id, guest_name, guest_phone, guest_phone_country, guest_arrival_time, checkin_date, checkout_date, reservation_code, created_at",
       )
       .in("property_id", propIds);
+    // FONTE ÚNICA (04/12/2026, caso Studio 101): no Kanban ("all") os formulários do guia de estadias já
+    // começadas também precisam vir — com o mesmo piso do Dashboard ("today") — senão as duas telas casam
+    // reservas com logs diferentes e mostram estados diferentes para a mesma estadia.
+    const logsFrom = data.kind === "checkin" && data.range === "all" ? addDaysISO(today, -OVERDUE_WINDOW_DAYS) : from;
     if (data.kind === "checkin") {
-      q = q.gte("checkin_date", from!);
+      q = q.gte("checkin_date", logsFrom!);
       if (to) q = q.lte("checkin_date", to);
     } else {
       // BUG CORRIGIDO (pedido explícito, 25/09/2026: "os dados dos hóspedes
@@ -1005,6 +1009,12 @@ export async function buildArrivalRows(
       const pick = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
       return `${pick("year")}-${pick("month")}-${pick("day")}`;
     }
+    /**
+     * Estadia que já nasceu em andamento no sistema (anúncio recém-conectado, reserva importada depois do dia de
+     * entrada) aparece direto em "Em Estadia". A referência é SÓ a criação da RESERVA (`property_reservations.
+     * created_at`): abrir o guia ou preencher o formulário (`guide_access_logs`) NUNCA conclui check-in (caso Studio
+     * 101, 04/12/2026: o formulário preenchido no dia seguinte fazia o Dashboard dar a entrada como feita).
+     */
     function autoStayDone(checkinDate: string, checkoutDate: string | null, createdAt: string | null): boolean {
       if (data.kind !== "checkin") return false;
       if (!checkoutDate || checkoutDate <= today) return false; // precisa estar em estadia (checkout no futuro)
@@ -1050,8 +1060,9 @@ export async function buildArrivalRows(
           icalCheckout = near.checkout;
         }
       }
-      const virtualStay = autoStayDone(l.checkin_date, l.checkout_date ?? null, l.created_at ?? null);
-      const logDone = logCheckinDone(l.id) || virtualStay;
+      // Card só do formulário do guia (sem reserva oficial): o preenchimento não é prova de entrada (04/12/2026),
+      // então aqui não há "estadia virtual" — a entrada só conta confirmada.
+      const logDone = logCheckinDone(l.id);
       const overduePending =
         data.kind === "checkin" &&
         !logDone &&
@@ -1074,7 +1085,7 @@ export async function buildArrivalRows(
       }
       // Cards com data anterior a hoje só aparecem sem interação quando a estadia
       // ainda está em andamento ou quando o check-in continua pendente (atrasado).
-      if (date < today && !s && !virtualStay && !(overduePending && data.range !== "tomorrow")) return null;
+      if (date < today && !s && !(overduePending && data.range !== "tomorrow")) return null;
 
       return {
         logId: l.id,
@@ -1131,9 +1142,7 @@ export async function buildArrivalRows(
             ? "pending"
             : s
               ? s.status
-                : virtualStay
-                ? "done"
-                : "pending",
+              : "pending",
         note: s?.note ?? null,
         mutedUntil: s?.muted_until ?? null,
         arrivalTimeOverride: s?.arrival_time_override ?? null,
@@ -1178,7 +1187,7 @@ export async function buildArrivalRows(
       // IMPORTANTE: nunca usar `synced_at` aqui — ele era reescrito a cada sincronização,
       // o que promoveria toda estadia em curso automaticamente. Só a data real de
       // criação do registro (integração nova) pode disparar a auto-distribuição.
-      const virtualStay = autoStayDone(r.checkin_date, r.checkout_date, matchedLog?.created_at ?? r.created_at ?? null);
+      const virtualStay = autoStayDone(r.checkin_date, r.checkout_date, r.created_at ?? null);
       const overduePending =
         data.kind === "checkin" &&
         data.range !== "tomorrow" &&
