@@ -118,7 +118,24 @@ export async function loadInquiryDetails(db: any, guestSessionId: string | null 
     if (error || !Array.isArray(data) || data.length === 0) return null;
     const row = data[0] as { entity_type?: string; payload?: unknown; first_seen_at?: string | null };
     const at = typeof row.first_seen_at === "string" ? row.first_seen_at : null;
-    if (row.entity_type === "webhook:reservation_request") return parseReservationRequestPayload(row.payload, at);
+    if (row.entity_type === "webhook:reservation_request") {
+      const req = parseReservationRequestPayload(row.payload, at);
+      if (!req) return null;
+      // Desfecho do pedido: aceite/recusa chegam só com o código (sem a conversa), antes da reserva se vincular.
+      if (req.confirmationCode) {
+        const { data: outcome } = await db
+          .from("channex_raw_records")
+          .select("entity_type, first_seen_at")
+          .in("entity_type", ["webhook:accepted_reservation", "webhook:declined_reservation"])
+          .eq("payload->payload->bms->>channel_reservation_code", req.confirmationCode)
+          .order("first_seen_at", { ascending: false })
+          .limit(1);
+        const o = Array.isArray(outcome) ? (outcome[0] as { entity_type?: string; first_seen_at?: string } | undefined) : undefined;
+        const outcome2 = o?.entity_type === "webhook:accepted_reservation" ? "accepted" : o?.entity_type === "webhook:declined_reservation" ? "declined" : null;
+        if (outcome2 && (!at || !o?.first_seen_at || o.first_seen_at >= at)) return { ...req, isPendingApproval: false, requestOutcome: outcome2 };
+      }
+      return { ...req, requestOutcome: req.isPendingApproval ? "pending" : undefined };
+    }
     const inquiry = parseInquiryPayload(row.payload, at);
     return inquiry ? { ...inquiry, kind: "inquiry" } : null;
   } catch {

@@ -250,6 +250,43 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
       console.error("[channex] fatos da reserva");
     }
   }
+  // PUSHES DE RESERVA (04/12/2026): nova, cancelada e alterada (datas ou hóspedes). Só diante de mudança real em
+  // relação ao que já estava gravado: revisão repetida (booking + booking_new) não notifica de novo.
+  try {
+    const { notifyBookingEvent, requestAlreadyAccepted } = await import("@/lib/booking-notifications.server");
+    const { occupancyTotal } = await import("@/lib/booking-notifications");
+    const prev = anterior as { id: string; checkin_date: string; checkout_date: string; occupancy: unknown; status: string | null } | null;
+    const reservationId = prev?.id ?? (await admin.from("property_reservations").select("id").eq("property_id", propertyId).eq("source", "channex").eq("external_uid", String(bookingId)).maybeSingle()).data?.id;
+    const guest = main || null;
+    if (reservationId) {
+      // reserva antiga entrando pela 1ª vez (fila de revisões de uma conta recém-conectada) não é "nova reserva"
+      const insertedMs = Date.parse(String(a.inserted_at ?? a.created_at ?? ""));
+      const fresh = (!Number.isFinite(insertedMs) || Date.now() - insertedMs < 48 * 3_600_000) && String(a.departure_date) >= new Date().toISOString().slice(0, 10);
+      if (!prev && a.status !== "cancelled") {
+        // pedido aceito já avisou ("Pedido de Reserva Aceito"): não soma outro push para a mesma reserva
+        if (fresh && !(await requestAlreadyAccepted(admin, contacts.code)))
+          await notifyBookingEvent(admin, propertyId, { kind: "new", reservationId, guest, checkin: a.arrival_date, checkout: a.departure_date, amount: numero(a.amount), currency: txt(a.currency) });
+      } else if (prev && a.status === "cancelled" && prev.status !== "cancelled") {
+        await notifyBookingEvent(admin, propertyId, { kind: "cancelled", reservationId, guest, checkin: a.arrival_date, checkout: a.departure_date });
+      } else if (prev && a.status !== "cancelled") {
+        const beforeGuests = occupancyTotal(prev.occupancy);
+        const afterGuests = occupancyTotal(a.occupancy ?? rooms[0]?.["occupancy"] ?? null);
+        const datesChanged = prev.checkin_date !== a.arrival_date || prev.checkout_date !== a.departure_date;
+        const guestsChanged = beforeGuests !== null && afterGuests !== null && beforeGuests !== afterGuests;
+        if (datesChanged || guestsChanged)
+          await notifyBookingEvent(admin, propertyId, {
+            kind: "changed",
+            reservationId,
+            guest,
+            before: { checkin: prev.checkin_date, checkout: prev.checkout_date, guests: beforeGuests },
+            after: { checkin: a.arrival_date, checkout: a.departure_date, guests: afterGuests },
+            at: Date.now(),
+          });
+      }
+    }
+  } catch (e) {
+    console.error("[channex] push da reserva", e);
+  }
   if (anterior && a.status !== "cancelled") {
     const nota = reservationChangeNote(anterior as never, {
       checkin_date: a.arrival_date,
@@ -334,6 +371,47 @@ async function aplicarReserva(supabaseAdmin: SupabaseAdmin, payload: unknown) {
   await syncPilotAvailability(null, chProp).catch((e) => console.error("[channex] sync disponibilidade", e));
 }
 
+/**
+ * PEDIDO DE RESERVA (Request to Book) e seu desfecho (04/12/2026). `payload.bms` traz a reserva solicitada (quartos,
+ * hóspede, código); `reservation_request` traz também a conversa (`message_thread_id`); aceite/recusa trazem só o
+ * código — a conversa vem do pedido original. Nenhuma linha de reserva é criada aqui: a reserva aceita chega como
+ * `booking_new` com o identificador da Channex, e o pedido recusado nunca vira reserva (conferido no banco).
+ */
+async function aplicarPedidoDeReserva(admin: SupabaseAdmin, evento: "reservation_request" | "accepted_reservation" | "declined_reservation", payload: unknown) {
+  const body = asRecord(asRecord(payload)?.["payload"]);
+  const bms = asRecord(body?.["bms"]);
+  if (!body || !bms) return;
+  const room = asRecord(Array.isArray(bms["rooms"]) ? (bms["rooms"] as unknown[])[0] : null);
+  const code = txt(bms["channel_reservation_code"]);
+  const checkin = txt(room?.["checkin_date"]) ?? txt(bms["arrival_date"]);
+  const checkout = txt(room?.["checkout_date"]) ?? txt(bms["departure_date"]);
+  if (!code || !checkin || !checkout) return;
+  const propertyId = await imovelDoQuarto(admin, txt(room?.["room_type_id"]), txt(bms["property_id"]) ?? txt(body["property_id"]));
+  if (!propertyId) return;
+  const c = asRecord(bms["customer"]);
+  const guest = [txt(c?.["name"]), txt(c?.["surname"])].filter(Boolean).join(" ").trim() || null;
+  const { notifyBookingEvent, conversationOfThread } = await import("@/lib/booking-notifications.server");
+  if (evento === "accepted_reservation") {
+    await notifyBookingEvent(admin, propertyId, { kind: "accepted", code, guest, checkin, checkout });
+    return;
+  }
+  let thread = txt(body["message_thread_id"]);
+  if (!thread) {
+    const { data } = await admin
+      .from("channex_raw_records")
+      .select("payload")
+      .eq("entity_type", "webhook:reservation_request")
+      .eq("payload->payload->bms->>channel_reservation_code", code)
+      .order("first_seen_at", { ascending: false })
+      .limit(1);
+    thread = txt(asRecord(asRecord((data?.[0] as { payload?: unknown } | undefined)?.payload)?.["payload"])?.["message_thread_id"]);
+  }
+  const conversationId = await conversationOfThread(admin, thread);
+  await notifyBookingEvent(admin, propertyId, evento === "reservation_request"
+    ? { kind: "request", code, conversationId, guest, checkin, checkout }
+    : { kind: "declined", code, conversationId, guest, checkin, checkout });
+}
+
 /** Puxa revisões ainda não confirmadas (feed) e processa + confirma cada uma. */
 export async function puxarFeedReservas(): Promise<{ recebidas: number; processadas: number; falhas: string[] }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -385,6 +463,10 @@ export async function processarFilaChannex(limite = 20): Promise<{ processados: 
         await importAriWebhook(item.payload);
       } else if (!evento || evento.startsWith("booking")) {
         await aplicarReserva(supabaseAdmin, item.payload);
+      } else if (evento === "reservation_request" || evento === "accepted_reservation" || evento === "declined_reservation") {
+        // Pedido de reserva (04/12/2026): o bruto já está em `webhook:<evento>`; a reserva em si chega depois como
+        // `booking`/`booking_new` (com booking_id). Aqui só o aviso à equipe — sem reler entidades da Channex.
+        await aplicarPedidoDeReserva(supabaseAdmin, evento, item.payload);
       } else if (evento === "alteration_request" || evento === "review" || evento === "published_review" || evento === "rate_error") {
         // 100% dos dados (01/12/2026): eventos que antes só ficavam no bruto agora têm destino próprio
         const ev = await import("@/lib/channex-platform-events.server");

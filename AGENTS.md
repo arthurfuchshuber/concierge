@@ -7,7 +7,7 @@
 - Microsoft OAuth uses the managed Lovable helper and returns to public `/auth` with validated `next`; navigate to protected destinations only after Auth verifies the user, preserving existing profiles and permissions.
 
 - Every floating surface must register with `global-overlay-store`; this keeps blur and outside-click order consistent across nested UI.
-- Consecutive stays are reconciled from authoritative reservation dates; superseded open stages close without fabricating cleaning data.
+- Consecutive stays are reconciled from authoritative reservation dates; only superseded CHECK-IN stages close (never a done check-in still without a checkout row). CLEANING QUEUE INVARIANT (titular, 04/12/2026): a checkout row (the cleaning card) never leaves the queue by calendar turnover or date reconciliation — only by "Finalizar Limpeza" or "Limpeza não será realizada" (repair `20261204230000_repair_cleaning_queue_phantom_close.sql`).
 - Panel entry resolves the authenticated user's own properties and active memberships independently of active-account RLS; this prevents a circular first-login lockout.- Every access grant, account creation, password change, company link or access removal must email the recipient (template `access-notice`); users are never left unaware of changes to their own access.
 - Existing users from other companies are linked to a new company without overwriting their password; multi-company membership is supported.
 

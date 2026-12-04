@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-04T21:29:04.136Z";
+export const GENERATED_AT = "2026-12-04T22:46:26.646Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -598,6 +598,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/global-overlay-store.ts",
     "audience": [],
     "content_hash": "cb3807fe13e9b10d05d59ff7fa9bb001"
+  },
+  {
+    "doc_key": "rule:aplicarPedidoDeReserva",
+    "kind": "rule",
+    "title": "Regra — aplicarPedidoDeReserva",
+    "content": "PEDIDO DE RESERVA (Request to Book) e seu desfecho (04/12/2026). `payload.bms` traz a reserva solicitada (quartos,\nhóspede, código); `reservation_request` traz também a conversa (`message_thread_id`); aceite/recusa trazem só o\ncódigo — a conversa vem do pedido original. Nenhuma linha de reserva é criada aqui: a reserva aceita chega como\n`booking_new` com o identificador da Channex, e o pedido recusado nunca vira reserva (conferido no banco).",
+    "source_path": "src/lib/channex-webhook.server.ts",
+    "audience": [],
+    "content_hash": "f32b817ddb9685d7e5f2c23022a1bace"
   },
   {
     "doc_key": "rule:appendSituationMedia",
@@ -5130,10 +5139,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:reconcileSupersededStays",
     "kind": "rule",
     "title": "Regra — reconcileSupersededStays",
-    "content": "Fecha etapas antigas que ficaram abertas quando uma nova estadia do mesmo\nimóvel já começou. Não registra tipo, preço ou execução de limpeza: apenas\nretira da operação um estado que já foi superado pela ocupação seguinte.",
+    "content": "Fecha etapas de CHECK-IN antigas que ficaram abertas quando uma nova estadia do mesmo imóvel já começou.\n\nINVARIANTE DA FILA DE LIMPEZA (titular, 04/12/2026, caso Casa Charmosa / André): a linha de CHECK-OUT (`kind =\n'checkout'`, que é o card da Fila de Limpeza) NUNCA é encerrada por virada de calendário ou reconciliação de datas.\nEla só sai por \"Finalizar Limpeza\" ou \"Limpeza não será realizada\". Antes esta rotina fechava as duas linhas: a\nfaxina de ontem sumia da fila sem ser feita e, ao \"Voltar status anterior\", a próxima leitura do quadro a\nfechava de novo (loop).",
     "source_path": "src/lib/stay-reconciliation.server.ts",
     "audience": [],
-    "content_hash": "68f50087830b7745676b6af562c0eec0"
+    "content_hash": "3c5abfef81a1859bc56de3d846b764c7"
   },
   {
     "doc_key": "rule:RECORD_RESTORE_COLUMNS",
@@ -5566,6 +5575,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/listing-writeback.server.ts",
     "audience": [],
     "content_hash": "8b2e622ad35c0bb26d74f7015abb08ff"
+  },
+  {
+    "doc_key": "rule:RESUMPTION_MIN_HOURS",
+    "kind": "rule",
+    "title": "Regra — RESUMPTION_MIN_HOURS",
+    "content": "RETOMADA DE CONTATO (04/12/2026, caso Carolina: \"Oie! Tem indicação de onde jantar na Argentina?\" depois de 20 h\ne meia sem mensagens recebeu uma resposta seca, sem \"Oi, Carolina!\"). Horas entre a última mensagem anterior\n(de qualquer lado) e o início do bloco atual do hóspede; `null` sem mensagem anterior ou abaixo de\n`RESUMPTION_MIN_HOURS`. Nesse intervalo o cumprimento com o primeiro nome é educação, não repetição — e\n`greetedRecently` (30 min) nunca o remove.",
+    "source_path": "src/lib/guest-ai/ack-silence.ts",
+    "audience": [],
+    "content_hash": "526b1ab1cf84d3b1c40de1e1353628b9"
   },
   {
     "doc_key": "rule:retireLivingDuplicates",
@@ -7557,6 +7575,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "de0ccb98bea7c05a2e1f2cd1218bdb7a"
   },
   {
+    "doc_key": "rule:src/lib/booking-notifications.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em booking-notifications.server.ts",
+    "content": "Despachante dos pushes de reserva (04/12/2026). Destinatários = quem pode ser notificado no imóvel\n(`getPropertyNotifiableUsers`: dono + membros dono/agente); envio = 1 push por aparelho físico\n(`sendPushToUserDevices`). Melhor esforço: falha de push nunca derruba o processamento da reserva.",
+    "source_path": "src/lib/booking-notifications.server.ts",
+    "audience": [],
+    "content_hash": "46868ae4c549b1ba37004b85380ba10a"
+  },
+  {
+    "doc_key": "rule:src/lib/booking-notifications.ts:0",
+    "kind": "rule",
+    "title": "Regra em booking-notifications.ts",
+    "content": "PUSHES DE RESERVA (titular, 04/12/2026) — formato puro e testável. Tabela aprovada na diretiva:\n título padronizado; corpo com o imóvel numa linha (34 caracteres, `truncateLine`) e, abaixo, os detalhes\n operacionais; tag única por evento (o sistema operacional substitui, não duplica); clique leva à tela certa.\nProprietário nunca aparece (regra dos pushes de 07/11/2026). Mensagem comum de hóspede conduzida pela IA não gera\npush: isso continua só no handoff (`handoff.server.ts`).",
+    "source_path": "src/lib/booking-notifications.ts",
+    "audience": [],
+    "content_hash": "6bc61c962f9bf1e1f5d2d4c786b3715e"
+  },
+  {
     "doc_key": "rule:src/lib/change-pulse.functions.ts:0",
     "kind": "rule",
     "title": "Regra em change-pulse.functions.ts",
@@ -8052,7 +8088,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:5323",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:5379",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -8061,7 +8097,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:5844",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:5900",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -8070,7 +8106,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6187",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6243",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -8079,7 +8115,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6441",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6497",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -8088,7 +8124,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6684",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6740",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -9087,7 +9123,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8f4ad04aa1b4556c1e605931fe140646"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:10271",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:10656",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Prazo de cancelamento SEM CUSTO desta reserva, calculado pelo sistema (playbook de cancelamento,\n10/11/2026). `unknown` = modalidade não comprovada (nunca presumir).",
@@ -9096,7 +9132,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4958c454fc15429ed287bba46f4c3b7e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:11631",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12016",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -9105,7 +9141,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:12039",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12424",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (14/11/2026): `autonomous` = há credencial de acesso cadastrada; `in_person` = nenhuma\n(entrega presencial de chaves é o padrão); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -9130,6 +9166,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/types.ts",
     "audience": [],
     "content_hash": "2d3dfe014c6e31f3d1a0487affaea142"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/types.ts:8847",
+    "kind": "rule",
+    "title": "Regra em types.ts",
+    "content": "Desfecho do pedido (04/12/2026): a Channex manda `accepted_reservation`/`declined_reservation` (sem a conversa, só\ncom o código) minutos antes de a reserva chegar e se vincular. `accepted` = reserva confirmada (não mandar\nreservar); `declined` = recusado ou expirado (nunca dizer que está confirmada).",
+    "source_path": "src/lib/guest-ai/types.ts",
+    "audience": [],
+    "content_hash": "a0e76e8d2c96925e43c9aafcecfb4b57"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/validation/booking-note.ts:0",

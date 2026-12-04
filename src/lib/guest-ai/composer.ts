@@ -37,6 +37,7 @@ import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
 import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
 import type { ComposedPrompt, ConversationContext } from "@/lib/guest-ai/orchestrator/contracts";
 import type { HistoryEntry, HistoryResult, HistoryUnavailableReason } from "./history";
+import { contactResumptionHours } from "./ack-silence";
 import { PERSONA_VERSION } from "./persona";
 import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, buildSystemPrompt } from "./system-prompt";
 import { LEARNING_AUDIENCE, type LivingDocumentLoad } from "./learning/learning";
@@ -318,7 +319,13 @@ function guestIdentityFact(name: string | null | undefined, guarded: Guarded) {
   };
 }
 
-function buildContextData(ctx: ConversationContext, guarded: Guarded, unavailable: ReadonlyArray<{ secao: string; motivo: string }>, op: Operational | null = null) {
+function buildContextData(
+  ctx: ConversationContext,
+  guarded: Guarded,
+  unavailable: ReadonlyArray<{ secao: string; motivo: string }>,
+  op: Operational | null = null,
+  resumedAfterHours: number | null = null,
+) {
   const g = ctx.guest;
   const facts: Fact[] = [
     { id: "ctx:canal", valor: g.interlocutor.surface, origem: "backend" },
@@ -339,6 +346,10 @@ function buildContextData(ctx: ConversationContext, guarded: Guarded, unavailabl
         }]
       : []),
   ];
+  // Retomada de contato (04/12/2026, caso Carolina): horas sem mensagens antes do bloco atual do hóspede.
+  if (resumedAfterHours !== null) {
+    facts.push({ id: "ctx:retomada_de_contato", valor: { horas_sem_mensagens: resumedAfterHours }, origem: "backend" });
+  }
   if (op?.aiPausedByTeam) {
     facts.push({ id: "ctx:ia_pausada", valor: { status: "pausada_pela_equipe", resposta_ao_hospede: "proibida", permitido: "apenas_classificar_emergencia_para_alerta_interno" }, origem: "equipe" });
   }
@@ -364,6 +375,24 @@ function buildContextData(ctx: ConversationContext, guarded: Guarded, unavailabl
           checkout: q.checkoutDate,
           aviso: "o hóspede já enviou o pedido de reserva pela plataforma: não mande reservar nem conferir o anúncio, e não diga que a reserva está confirmada",
         },
+        origem: "pedido_reserva_airbnb",
+      });
+    } else if (q.kind === "reservation_request" && q.requestOutcome === "accepted") {
+      facts.push({
+        id: "ctx:pedido_reserva_aceito",
+        valor: {
+          status: "aceito_pelo_anfitriao",
+          codigo: q.confirmationCode ?? null,
+          checkin: q.checkinDate,
+          checkout: q.checkoutDate,
+          aviso: "o pedido foi aceito e a reserva está confirmada; os detalhes da reserva chegam ao sistema em instantes: não mande reservar nem conferir o anúncio",
+        },
+        origem: "pedido_reserva_airbnb",
+      });
+    } else if (q.kind === "reservation_request" && q.requestOutcome === "declined") {
+      facts.push({
+        id: "ctx:pedido_reserva_recusado",
+        valor: { status: "recusado_ou_expirado", checkin: q.checkinDate, checkout: q.checkoutDate, aviso: "não há reserva para essas datas: nunca diga que está confirmada" },
         origem: "pedido_reserva_airbnb",
       });
     }
@@ -762,7 +791,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   const livingRefs: Array<{ ref: string; itemId: string }> = [];
   const guideIds = new Set<string>();
   try {
-    contextData = buildContextData(ctx, guarded, unavailable, input.operational ?? null);
+    contextData = buildContextData(ctx, guarded, unavailable, input.operational ?? null, contactResumptionHours(history.entries));
     contextJson = encodeDataBlock(contextData);
     // B2.5: lote declarado; sem ele, a RAJADA aparente no fim do histórico (mensagens seguidas do hóspede, ainda
     // sem resposta, terminando na atual) também é um único turno (refinamento de hospitalidade, 06/11/2026).

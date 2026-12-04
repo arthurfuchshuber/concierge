@@ -5,9 +5,13 @@ type DbClient = {
 };
 
 /**
- * Fecha etapas antigas que ficaram abertas quando uma nova estadia do mesmo
- * imóvel já começou. Não registra tipo, preço ou execução de limpeza: apenas
- * retira da operação um estado que já foi superado pela ocupação seguinte.
+ * Fecha etapas de CHECK-IN antigas que ficaram abertas quando uma nova estadia do mesmo imóvel já começou.
+ *
+ * INVARIANTE DA FILA DE LIMPEZA (titular, 04/12/2026, caso Casa Charmosa / André): a linha de CHECK-OUT (`kind =
+ * 'checkout'`, que é o card da Fila de Limpeza) NUNCA é encerrada por virada de calendário ou reconciliação de datas.
+ * Ela só sai por "Finalizar Limpeza" ou "Limpeza não será realizada". Antes esta rotina fechava as duas linhas: a
+ * faxina de ontem sumia da fila sem ser feita e, ao "Voltar status anterior", a próxima leitura do quadro a
+ * fechava de novo (loop).
  */
 export async function reconcileSupersededStays(
   supabase: DbClient,
@@ -56,11 +60,29 @@ export async function reconcileSupersededStays(
 
   const { data: openStatuses, error: statusesError } = await supabase
     .from("guest_arrival_status")
-    .select("id")
+    .select("id, reservation_id, status")
     .in("reservation_id", supersededReservationIds)
+    .eq("kind", "checkin")
     .is("concluded_at", null);
   if (statusesError) throw statusesError;
-  const statusIds = (openStatuses ?? []).map((status: { id: string }) => status.id);
+  // Check-in já feito SEM linha de check-out: o hóspede ainda consta "Em Estadia" e a saída (manual ou automática)
+  // é que leva o card à Fila de Limpeza. Fechar o check-in aqui sumiria com a estadia sem a limpeza: fica aberto.
+  const doneIds = (openStatuses ?? [])
+    .filter((st: { status: string | null }) => st.status === "done")
+    .map((st: { reservation_id: string }) => st.reservation_id);
+  const withCheckout = new Set<string>();
+  if (doneIds.length) {
+    const { data: checkouts, error: coError } = await supabase
+      .from("guest_arrival_status")
+      .select("reservation_id")
+      .in("reservation_id", doneIds)
+      .eq("kind", "checkout");
+    if (coError) throw coError;
+    for (const c of checkouts ?? []) withCheckout.add((c as { reservation_id: string }).reservation_id);
+  }
+  const statusIds = (openStatuses ?? [])
+    .filter((st: { status: string | null; reservation_id: string }) => st.status !== "done" || withCheckout.has(st.reservation_id))
+    .map((status: { id: string }) => status.id);
   if (statusIds.length === 0) return 0;
 
   const { error: updateError } = await supabase

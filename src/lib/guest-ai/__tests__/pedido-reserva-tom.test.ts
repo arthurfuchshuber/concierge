@@ -86,7 +86,22 @@ describe("leitura do pedido de reserva", () => {
     q.order = () => q;
     q.limit = () => Promise.resolve({ data: rows, error: null });
     const r = await loadInquiryDetails({ from: () => q }, `airbnb:${THREAD}`);
-    expect(r).toMatchObject({ kind: "reservation_request", isPendingApproval: true });
+    expect(r).toMatchObject({ kind: "reservation_request", isPendingApproval: true, requestOutcome: "pending" });
+  });
+  it("aceite/recusa (só com o código) encerram a pendência — caso Marcelo: aceito às 20:33, antes das respostas da IA", async () => {
+    const reqRow = { entity_type: "webhook:reservation_request", payload: request(), first_seen_at: "2026-12-04T20:32:38Z" };
+    const db = (outcome: string) => {
+      let n = 0;
+      const q: Record<string, unknown> = {};
+      q.select = () => q;
+      q.in = () => q;
+      q.eq = () => q;
+      q.order = () => q;
+      q.limit = () => Promise.resolve({ data: n++ === 0 ? [reqRow] : [{ entity_type: outcome, first_seen_at: "2026-12-04T20:33:22Z" }], error: null });
+      return { from: () => q };
+    };
+    expect(await loadInquiryDetails(db("webhook:accepted_reservation"), `airbnb:${THREAD}`)).toMatchObject({ isPendingApproval: false, requestOutcome: "accepted" });
+    expect(await loadInquiryDetails(db("webhook:declined_reservation"), `airbnb:${THREAD}`)).toMatchObject({ isPendingApproval: false, requestOutcome: "declined" });
   });
 });
 
@@ -112,6 +127,12 @@ describe("contexto e prompt", () => {
     expect(u).toContain("HM4JNBSP3K");
     expect(u).not.toContain("318");
   });
+  it("pedido aceito ⇒ ctx:pedido_reserva_aceito; recusado ⇒ ctx:pedido_reserva_recusado; nenhum é pendente", () => {
+    const aceito = compose({ ...PENDING, isPendingApproval: false, requestOutcome: "accepted" });
+    expect(aceito).toContain('"id":"ctx:pedido_reserva_aceito"');
+    expect(aceito).not.toContain("ctx:pedido_reserva_pendente");
+    expect(compose({ ...PENDING, isPendingApproval: false, requestOutcome: "declined" })).toContain('"id":"ctx:pedido_reserva_recusado"');
+  });
   it("consulta comum ⇒ sem o fato", () => {
     expect(compose({ ...PENDING, kind: "inquiry", isPendingApproval: false, confirmationCode: null })).not.toContain("ctx:pedido_reserva_pendente");
   });
@@ -131,6 +152,13 @@ describe("validador com pedido pendente", () => {
   it("respostas reais do caso são barradas", () => {
     expect(check(R1)).toContain("text_booking_invite_on_pending_request");
     expect(check(R2)).toContain("text_booking_confirmed_on_pending_request");
+  });
+  it("aceito: a resposta real 'já está confirmada' passa e o convite a reservar é barrado; recusado: 'confirmada' é barrado", () => {
+    const withOutcome = (reply: string, requestOutcome: "accepted" | "declined") =>
+      checkReplyAgainstDecision(d(reply), { officialCheckin: "15:00", officialCheckout: "11:00", inquiry: true, requestOutcome } as never, ev).blocks;
+    expect(withOutcome(R2, "accepted")).not.toContain("text_booking_confirmed_on_pending_request");
+    expect(withOutcome(R1, "accepted")).toContain("text_booking_invite_with_stay");
+    expect(withOutcome(R2, "declined")).toContain("text_booking_confirmed_on_pending_request");
   });
   it("sem pedido pendente, as mesmas regras não se aplicam", () => {
     expect(check(R2, false)).not.toContain("text_booking_confirmed_on_pending_request");
