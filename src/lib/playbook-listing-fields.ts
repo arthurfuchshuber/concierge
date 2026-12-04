@@ -17,7 +17,7 @@ export function listingField(rowId: string) {
 }
 
 /** Only public structured rules reach the browser; raw settings may contain secrets. */
-export function dossierListingSettings(settings: Record<string, unknown>) {
+export function dossierListingSettings(settings: unknown) {
   const guest: Record<string, boolean | number> = {};
   const availability: Record<string, boolean | number> = {};
   for (const field of PLAYBOOK_LISTING_FIELDS) {
@@ -28,11 +28,18 @@ export function dossierListingSettings(settings: Record<string, unknown>) {
   return { booking_setting: { guest_controls: guest }, availability_rule: availability };
 }
 
-export function listingFieldValue(settings: Record<string, unknown>, rowId: string): boolean | number | null {
+/** Objeto simples ou `null`: payload incompleto (ausente, nulo, texto, lista) nunca quebra a leitura do Dossiê. */
+const asObject = (v: unknown): Record<string, unknown> | null =>
+  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+export function listingFieldValue(settings: unknown, rowId: string): boolean | number | null {
   const field = listingField(rowId);
   if (!field) return null;
-  const booking = settings["booking_setting"] as Record<string, unknown> | undefined;
-  const group = (field.group === "guest_controls" ? booking?.["guest_controls"] : settings["availability_rule"]) as Record<string, unknown> | undefined;
+  const root = asObject(settings);
+  if (!root) return null;
+  const group = field.group === "guest_controls"
+    ? asObject(asObject(root["booking_setting"])?.["guest_controls"])
+    : asObject(root["availability_rule"]);
   const value = group?.[field.setting];
   return field.kind === "boolean" ? (typeof value === "boolean" ? value : null) : (typeof value === "number" && Number.isInteger(value) ? value : null);
 }
@@ -48,8 +55,11 @@ export function listingFieldPatch(rowId: string, draft: string): ListingPatch {
   } else {
     if (!/^\d+$/.test(draft)) throw new Error("Informe um número inteiro.");
     value = Number(draft);
-    const minimum = field.group === "availability" ? 1 : 0;
-    if (!Number.isSafeInteger(value) || value < minimum || value > 1000) throw new Error("Número fora do limite permitido.");
+    // Estadia: 1 a 1125 noites (1125 é o máximo do Airbnb e o valor padrão de vários anúncios; o teto antigo de
+    // 1000 impedia regravar o próprio valor do canal). Animais: 0 a 1000.
+    const [minimum, maximum] = field.group === "availability" ? [1, 1125] : [0, 1000];
+    if (!Number.isSafeInteger(value) || value < minimum || value > maximum)
+      throw new Error(`Informe um número entre ${minimum} e ${maximum}.`);
   }
   return field.group === "guest_controls" ? { guest_controls: { [field.setting]: value } } : { availability: { [field.setting]: value } };
 }

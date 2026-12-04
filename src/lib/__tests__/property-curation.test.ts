@@ -14,3 +14,36 @@ describe("curadoria não regrava o Dossiê", () => {
     expect(curationSectionAllowed("recommendations")).toBe(true);
   });
 });
+import { readFileSync, existsSync } from "node:fs";
+
+describe("tela de curadoria (/admin/properties/:id) não envia cadastro (04/12/2026)", () => {
+  const route = readFileSync("src/routes/_authenticated/admin.properties.$id.tsx", "utf8");
+  const server = readFileSync("src/lib/properties.functions.ts", "utf8");
+  it("todo salvamento da tela é curationOnly e manda só `curation` (links) + recomendações", () => {
+    const payloads = route.split("const payload = {").slice(1).map((p) => p.slice(0, p.indexOf("};")));
+    expect(payloads.length).toBeGreaterThanOrEqual(2);
+    for (const p of payloads) {
+      expect(p).toMatch(/curationOnly: true/);
+      expect(p).toMatch(/curation: \{\s*(\/\/[^\n]*\n\s*)*marketplace_links/);
+      expect(p).not.toMatch(/\bproperty: \{/);
+      expect(p).not.toMatch(/wifi_password|lock_code|gate_code|checkin_time|address:|house_rules/);
+      expect(p).not.toMatch(/\b(manual|emergency|faqs|checkout):/);
+    }
+  });
+  it("servidor: curationOnly grava só o patch de curadoria e pula validações cadastrais", () => {
+    expect(server).toMatch(/curation \? curationPropertyPatch\(\{ marketplace_links: marketplaceLinks \}\) : propertyData/);
+    expect(server).toMatch(/if \(!curation && !data\.property\) throw/);
+    expect(server).toMatch(/\(!curation \|\| curationSectionAllowed\(k\)\)/);
+  });
+  it("superfícies legadas removidas", () => {
+    for (const f of [
+      "src/components/admin/PropertyTypeSelect.tsx",
+      "src/components/admin/PropertyDetailsEditor.tsx",
+      "src/lib/property-details.functions.ts",
+      "src/lib/property-types.functions.ts",
+      "src/lib/property-types.server.ts",
+    ])
+      expect(existsSync(f), f).toBe(false);
+    expect(route).not.toMatch(/usePrefetchPropertyDetails|PropertyDetailsEditor/);
+  });
+});

@@ -45,3 +45,41 @@ describe("regras editáveis exclusivamente no Dossiê", () => {
     expect(dossierListingSettings({ booking_setting: { token: "private", guest_controls: { allows_pets_as_host: false, pin: "private" } }, pricing_setting: { rate: 500 } })).toEqual({ booking_setting: { guest_controls: { allows_pets_as_host: false } }, availability_rule: {} });
   });
 });
+describe("payload incompleto ou inválido do anúncio (04/12/2026)", () => {
+  it.each([
+    ["nulo", null],
+    ["indefinido", undefined],
+    ["texto", "x"],
+    ["lista", []],
+    ["sem grupos", {}],
+    ["booking_setting nulo", { booking_setting: null, availability_rule: null }],
+    ["guest_controls texto", { booking_setting: { guest_controls: "?" }, availability_rule: "?" }],
+    ["tipos trocados", { booking_setting: { guest_controls: { allows_pets_as_host: "true", pet_capacity: "2" } }, availability_rule: { default_min_nights: 2.5 } }],
+  ])("%s ⇒ estado neutro, sem exceção", (_, settings) => {
+    for (const field of PLAYBOOK_LISTING_FIELDS) expect(listingFieldValue(settings, `f:${field.key}`)).toBeNull();
+    expect(dossierListingSettings(settings)).toEqual({ booking_setting: { guest_controls: {} }, availability_rule: {} });
+    const rows = buildPlaybook({ ...source, listingSettings: (settings ?? {}) as Record<string, unknown> }).flatMap((s) => s.rows);
+    for (const field of PLAYBOOK_LISTING_FIELDS) {
+      const row = rows.find((r) => r.id === `f:${field.key}`);
+      expect(row?.empty).toBe(true);
+      expect(row?.raw).toBe("");
+    }
+  });
+  it("valor parcial: o que veio aparece, o resto fica neutro", () => {
+    const s = { booking_setting: { guest_controls: { allows_pets_as_host: false } } };
+    expect(listingFieldValue(s, "f:animais_de_estimacao")).toBe(false);
+    expect(listingFieldValue(s, "f:estadia_minima")).toBeNull();
+  });
+  it("rejeita valor fora do padrão com mensagem amigável", () => {
+    expect(() => listingFieldPatch("f:fumar", "sim")).toThrow("Escolha Permitido ou Não permitido.");
+    expect(() => listingFieldPatch("f:fumar", "")).toThrow("Escolha Permitido ou Não permitido.");
+    expect(() => listingFieldPatch("f:limite_de_pets", "dois")).toThrow("Informe um número inteiro.");
+    expect(() => listingFieldPatch("f:limite_de_pets", "-1")).toThrow("Informe um número inteiro.");
+    expect(() => listingFieldPatch("f:estadia_minima", "0")).toThrow("Informe um número entre 1 e 1125.");
+    expect(() => listingFieldPatch("f:estadia_maxima", "1126")).toThrow("Informe um número entre 1 e 1125.");
+    expect(() => listingFieldPatch("f:desconhecido", "1")).toThrow("Campo do anúncio desconhecido.");
+  });
+  it("estadia máxima de 1125 noites (padrão do Airbnb) pode ser regravada", () => {
+    expect(listingFieldPatch("f:estadia_maxima", "1125")).toEqual({ availability: { default_max_nights: 1125 } });
+  });
+});

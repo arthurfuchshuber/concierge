@@ -714,8 +714,10 @@ const SavePropertyInput = z.object({
   // Imóveis só nascem pela conexão com o Airbnb (já com o guia digital):
   // aqui só se EDITA um imóvel existente.
   id: z.string().uuid(),
-  property: PropertyInput,
+  // Editor completo (legado/serviços) manda `property`; a tela de curadoria manda só `curation` com `curationOnly`.
+  property: PropertyInput.optional(),
   curationOnly: z.boolean().optional(),
+  curation: z.object({ marketplace_links: PropertyInput.shape.marketplace_links }).strict().optional(),
   recommendations: z.array(RecInput).max(2000).default([]),
   manual: z.array(z.object({
     title: z.string().min(1).max(120),
@@ -788,74 +790,82 @@ export const upsertProperty = createServerFn({ method: "POST" })
     await enforcing;
     const plan = await resolveEffectivePlan(supabase, userId, { ownerId: effectiveOwnerId });
 
+    // CURADORIA (04/12/2026): `curationOnly` grava só links de marketplace e recomendações; nenhum campo cadastral
+    // (endereço, horários, Wi-Fi, códigos, regras…) é lido do pedido, nem validado, nem gravado.
+    const curation = data.curationOnly === true;
+    if (!curation && !data.property) throw new Error("Não foi possível salvar: dados do imóvel ausentes.");
+    const marketplaceLinks = data.curation?.marketplace_links ?? data.property?.marketplace_links ?? [];
     // Strip Business-only fields when the effective plan doesn't include white-label.
-    const propertyData = { ...data.property };
+    const propertyData = { ...(data.property ?? ({} as NonNullable<typeof data.property>)) };
     if (!plan.features.customBrand) {
       propertyData.brand_name = null;
       propertyData.brand_logo_url = null;
     }
 
-    // Local dentro do prédio (01/10/2026): texto limpo e vagas sem vazias nem
-    // repetidas, igual para todo caminho de gravação.
-    if (propertyData.apartment_number !== undefined)
-      propertyData.apartment_number = cleanLocationText(propertyData.apartment_number);
-    if (propertyData.apartment_floor !== undefined)
-      propertyData.apartment_floor = cleanLocationText(propertyData.apartment_floor);
-    if (propertyData.parking_spots !== undefined)
-      propertyData.parking_spots = normalizeParkingSpots(propertyData.parking_spots);
+    if (!curation) {
+      // Local dentro do prédio (01/10/2026): texto limpo e vagas sem vazias nem
+      // repetidas, igual para todo caminho de gravação.
+      if (propertyData.apartment_number !== undefined)
+        propertyData.apartment_number = cleanLocationText(propertyData.apartment_number);
+      if (propertyData.apartment_floor !== undefined)
+        propertyData.apartment_floor = cleanLocationText(propertyData.apartment_floor);
+      if (propertyData.parking_spots !== undefined)
+        propertyData.parking_spots = normalizeParkingSpots(propertyData.parking_spots);
 
-    // Regra: "sem imóvel [vinculado a um proprietário cadastrado], sem guia".
-    // Trava no backend (além do gate na UI) para que nenhum caminho — direto
-    // por aqui, futuros botões, etc. — consiga salvar um imóvel órfão.
-    if (!propertyData.owner_contact_id) {
-      throw new Error(
-        "Este imóvel precisa estar vinculado a um proprietário. Selecione um proprietário cadastrado em Proprietários antes de salvar.",
-      );
-    }
-    {
-      // Só valida que o proprietário existe e pertence à MESMA conta — não
-      // exige mais status "active". Um guia continua editável/salvável (aqui
-      // e no autosave silencioso) não importa o status do proprietário
-      // vinculado (active/canceling/canceled): travar o salvamento inteiro do
-      // guia por causa disso já causou "Falha ao salvar" em campos sem
-      // nenhuma relação com o proprietário assim que o cadastro dele mudava
-      // de status. Só "canceled" (status terminal) some da listagem dos
-      // painéis operacionais (Dashboard/Kanban/Calendário) — ver
-      // excludeCanceledOwnerProperties em dashboard.functions.ts — mas o guia
-      // em si continua existindo, editável e visível em "Guias".
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: ownerRow, error: ownerErr } = await supabaseAdmin
-        .from("property_owners")
-        .select("id")
-        .eq("id", propertyData.owner_contact_id)
-        .eq("account_owner_id", effectiveOwnerId)
-        .maybeSingle();
-      if (ownerErr) throw new Error("Não foi possível validar o proprietário selecionado.");
-      if (!ownerRow) {
+      // Regra: "sem imóvel [vinculado a um proprietário cadastrado], sem guia".
+      // Trava no backend (além do gate na UI) para que nenhum caminho — direto
+      // por aqui, futuros botões, etc. — consiga salvar um imóvel órfão.
+      if (!propertyData.owner_contact_id) {
         throw new Error(
-          "Proprietário inválido ou não pertence a esta conta. Selecione um proprietário cadastrado em Proprietários.",
+          "Este imóvel precisa estar vinculado a um proprietário. Selecione um proprietário cadastrado em Proprietários antes de salvar.",
         );
       }
-    }
-
-    // Um guia só pode *passar* a publicado com todos os campos obrigatórios
-    // preenchidos. Um guia que já está publicado nunca é despublicado em
-    // silêncio por um salvamento comum (isso derrubaria o link público sem
-    // nenhum aviso ao anfitrião) — despublicar é sempre uma ação explícita.
-    if (propertyData.published === true) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: current } = await supabaseAdmin
-        .from("properties")
-        .select("published")
-        .eq("id", propertyId)
-        .maybeSingle();
-      const alreadyPublished = current?.published === true;
-      if (!alreadyPublished) {
-        const { missingPublishFields } = await import("@/lib/publish-requirements");
-        if (missingPublishFields(propertyData as Record<string, unknown>).length > 0) {
-          propertyData.published = false;
+      {
+        // Só valida que o proprietário existe e pertence à MESMA conta — não
+        // exige mais status "active". Um guia continua editável/salvável (aqui
+        // e no autosave silencioso) não importa o status do proprietário
+        // vinculado (active/canceling/canceled): travar o salvamento inteiro do
+        // guia por causa disso já causou "Falha ao salvar" em campos sem
+        // nenhuma relação com o proprietário assim que o cadastro dele mudava
+        // de status. Só "canceled" (status terminal) some da listagem dos
+        // painéis operacionais (Dashboard/Kanban/Calendário) — ver
+        // excludeCanceledOwnerProperties em dashboard.functions.ts — mas o guia
+        // em si continua existindo, editável e visível em "Guias".
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: ownerRow, error: ownerErr } = await supabaseAdmin
+          .from("property_owners")
+          .select("id")
+          .eq("id", propertyData.owner_contact_id)
+          .eq("account_owner_id", effectiveOwnerId)
+          .maybeSingle();
+        if (ownerErr) throw new Error("Não foi possível validar o proprietário selecionado.");
+        if (!ownerRow) {
+          throw new Error(
+            "Proprietário inválido ou não pertence a esta conta. Selecione um proprietário cadastrado em Proprietários.",
+          );
         }
       }
+
+      // Um guia só pode *passar* a publicado com todos os campos obrigatórios
+      // preenchidos. Um guia que já está publicado nunca é despublicado em
+      // silêncio por um salvamento comum (isso derrubaria o link público sem
+      // nenhum aviso ao anfitrião) — despublicar é sempre uma ação explícita.
+      if (propertyData.published === true) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: current } = await supabaseAdmin
+          .from("properties")
+          .select("published")
+          .eq("id", propertyId)
+          .maybeSingle();
+        const alreadyPublished = current?.published === true;
+        if (!alreadyPublished) {
+          const { missingPublishFields } = await import("@/lib/publish-requirements");
+          if (missingPublishFields(propertyData as Record<string, unknown>).length > 0) {
+            propertyData.published = false;
+          }
+        }
+      }
+
     }
 
     // Quando o operador é membro atuando dentro de outra conta, valida a
@@ -871,7 +881,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
 
     const sec = data.sections ?? null;
     const want = (k: "property" | "recommendations" | "manual" | "emergency" | "faqs" | "checkout") =>
-      (!data.curationOnly || curationSectionAllowed(k)) && (!sec || sec[k] === true);
+      (!curation || curationSectionAllowed(k)) && (!sec || sec[k] === true);
 
     if (want("property")) {
       // O update da linha do imóvel dispara gatilhos pesados (reindexação da
@@ -895,7 +905,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
         if (tentativa > 0) await new Promise((r) => setTimeout(r, 400 * tentativa));
         const res = await writeClient
           .from("properties")
-          .update(data.curationOnly ? curationPropertyPatch(propertyData) : propertyData)
+          .update(curation ? curationPropertyPatch({ marketplace_links: marketplaceLinks }) : propertyData)
           .eq("id", propertyId)
           .select("id")
           .maybeSingle();
@@ -907,7 +917,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
       if (!updated) throw new Error("O guia não foi atualizado. Verifique sua permissão e tente novamente.");
       // BIDIRECIONAL (17/10/2026): o que mudou aqui e o Airbnb também guarda (horários,
       // política, reserva instantânea) segue para o anúncio. Melhor esforço: nunca derruba o salvamento.
-      if (beforeBidi && !data.curationOnly) {
+      if (beforeBidi && !curation) {
         try {
           const { diffBidirectional } = await import("@/lib/listing-writeback");
           const patch = diffBidirectional(beforeBidi, propertyData as Record<string, unknown>);
@@ -925,7 +935,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
       }
       // Pipeline ativo (03/12/2026): endereço cadastrado ou alterado ⇒ coordenadas, bairro e CEP na hora. Endereço
       // alterado força a reconsulta (bairro/CEP antigos são de outro endereço). Nunca derruba o salvamento.
-      if (!data.curationOnly) {
+      if (!curation) {
         const { addressChanged } = await import("@/lib/property-geo");
         const changed = addressChanged(beforeBidi, propertyData as Record<string, unknown>);
         if (changed !== "untouched") {
