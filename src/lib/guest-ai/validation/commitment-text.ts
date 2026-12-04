@@ -55,6 +55,8 @@ export interface TextContext {
   hasStay?: boolean;
   /** Pedido de reserva enviado e aguardando o anfitrião (04/12/2026, caso Marcelo). */
   pendingRequest?: boolean;
+  /** Desfecho do pedido já conhecido (aceite/recusa chegam antes de a reserva se vincular). */
+  requestOutcome?: "accepted" | "declined";
   /** A conta (IA ou equipe) já sugeriu estender a estadia nesta conversa (01/12/2026, GOVERNANCE.md Pilar 3.3). */
   extensionAlreadySuggested?: boolean;
   /** O turno atual do hóspede pede, ele mesmo, para ficar mais (aí falar da extensão é responder, não repetir). */
@@ -507,6 +509,9 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
     if (invitesToBookOnPendingRequest(reply)) blocks.add("text_booking_invite_on_pending_request");
     if (claimsBookingConfirmed(reply)) blocks.add("text_booking_confirmed_on_pending_request");
   }
+  // Pedido ACEITO (a reserva existe, ainda sem vínculo): nada de mandar reservar. RECUSADO: nunca "confirmada".
+  if (ctx.requestOutcome === "accepted" && ctx.hasStay !== true && invitesToBookOnPendingRequest(reply)) blocks.add("text_booking_invite_with_stay");
+  if (ctx.requestOutcome === "declined" && claimsBookingConfirmed(reply)) blocks.add("text_booking_confirmed_on_pending_request");
   // Extensão consultiva no máximo UMA vez por conversa (01/12/2026, GOVERNANCE.md Pilar 3.3), salvo o hóspede pedir.
   if (ctx.hasStay === true && ctx.extensionAlreadySuggested === true && ctx.guestAsksExtension !== true && suggestsStayExtension(reply))
     blocks.add("text_extension_repeated");

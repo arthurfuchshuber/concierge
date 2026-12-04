@@ -298,6 +298,25 @@ export function greetedRecently(entries: readonly HistoryEntry[]): boolean {
   return Number.isFinite(oursAt) && Number.isFinite(lastAt) && lastAt >= oursAt && lastAt - oursAt <= GREETING_ECHO_WINDOW_MS;
 }
 
+/**
+ * RETOMADA DE CONTATO (04/12/2026, caso Carolina: "Oie! Tem indicação de onde jantar na Argentina?" depois de 20 h
+ * e meia sem mensagens recebeu uma resposta seca, sem "Oi, Carolina!"). Horas entre a última mensagem anterior
+ * (de qualquer lado) e o início do bloco atual do hóspede; `null` sem mensagem anterior ou abaixo de
+ * `RESUMPTION_MIN_HOURS`. Nesse intervalo o cumprimento com o primeiro nome é educação, não repetição — e
+ * `greetedRecently` (30 min) nunca o remove.
+ */
+export const RESUMPTION_MIN_HOURS = 3;
+export function contactResumptionHours(entries: readonly HistoryEntry[]): number | null {
+  let i = entries.length - 1;
+  while (i >= 0 && entries[i]!.speaker === "guest") i--;
+  if (i < 0 || i === entries.length - 1) return null;
+  const prevAt = Date.parse(entries[i]!.at ?? "");
+  const firstAt = Date.parse(entries[i + 1]!.at ?? "");
+  if (!Number.isFinite(prevAt) || !Number.isFinite(firstAt) || firstAt < prevAt) return null;
+  const hours = (firstAt - prevAt) / 3_600_000;
+  return hours >= RESUMPTION_MIN_HOURS ? Math.floor(hours) : null;
+}
+
 const OPENING_GREETING = /^(ol[aá]|oi|bom dia|boa tarde|boa noite)(?=[\s,.!?]|$)[^.!?\n]*[.!?]*\s*/i;
 const OPENING_WELCOME = /^seja[m]? (muito )?bem[- ]vind[oa]s?(?=[\s,.!?]|$)[^.!?\n]*[.!?]*\s*/i;
 

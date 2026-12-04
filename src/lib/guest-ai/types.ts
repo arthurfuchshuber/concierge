@@ -224,6 +224,12 @@ export interface InquiryDetails {
   confirmationCode?: string | null;
   /** Pedido enviado e ainda sem decisão do anfitrião: proibido mandar reservar e proibido dizer que está confirmado. */
   isPendingApproval?: boolean;
+  /**
+   * Desfecho do pedido (04/12/2026): a Channex manda `accepted_reservation`/`declined_reservation` (sem a conversa, só
+   * com o código) minutos antes de a reserva chegar e se vincular. `accepted` = reserva confirmada (não mandar
+   * reservar); `declined` = recusado ou expirado (nunca dizer que está confirmada).
+   */
+  requestOutcome?: "pending" | "accepted" | "declined";
 }
 
 export interface GuestContext {
