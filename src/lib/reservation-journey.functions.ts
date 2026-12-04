@@ -501,7 +501,7 @@ export const getReservationJourney = createServerFn({ method: "GET" })
       const evActor = authorFor(ev);
       if (evActor.name) return evActor;
       if (row?.cleaning_done_by) return staffActor(row.cleaning_done_by);
-      // "Limpeza não será realizada" e limpeza vencida concluem junto com o checkout:
+      // "Limpeza não será realizada" (e a antiga limpeza vencida, até 04/12/2026) concluem junto com o checkout:
       // o autor é quem confirmou (gravado em `manual_created_by`).
       if (/automaticamente/i.test(row?.note ?? "")) return SYSTEM;
       if (row?.manual_created_by) return staffActor(row.manual_created_by);

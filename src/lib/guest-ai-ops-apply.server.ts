@@ -5,7 +5,7 @@
  * lista fechada). A decisão de agir é da política determinística (`guest-ai/ops/policy.ts`); aqui só se
  * executa, sempre com as MESMAS rotinas do painel — nenhum caminho paralelo de escrita:
  *  - `checkin_done` / `checkout_done`: `runAdvanceArrival(admin, …, { origin: "ai" })`, com todas as travas
- *    do painel (no-show, estadia anterior aberta, fechar a estadia no checkout, limpeza vencida, avisos);
+ *    do painel (no-show, estadia anterior aberta, fechar a estadia no checkout, avisos);
  *  - `early_departure`: concluída pelo mesmo avanço e, em seguida, o card de saída é puxado para HOJE
  *    (`arrival_date_override`, com a data original em `arrival_date_base`, como no formulário do guia);
  *  - `eta_*`: `arrival_time_override` com `arrival_time_source = 'guest_ai'` (no card de SAÍDA a baixa

@@ -24,7 +24,20 @@ const VOLTAR_CLASS =
  * no tamanho do título de página (ver `.sg-tela-cheia` em styles.css). Só aparece abaixo de `lg`.
  * "‹ Voltar" volta uma camada (`onBack`) ou fecha a janela. O menu fecha a janela e abre o menu lateral.
  */
-export function TelaCheiaTop({ onBack }: { onBack?: () => void }) {
+export function TelaCheiaTop({
+  onBack,
+  onClose,
+  compact = false,
+}: {
+  onBack?: () => void;
+  /**
+   * Janela de tela cheia que NÃO é um Dialog do Radix (ex.: central de atendimento do botão flutuante, 04/12/2026):
+   * o menu e o "‹ Voltar" fecham por aqui em vez do `DialogPrimitive.Close`.
+   */
+  onClose?: () => void;
+  /** Teclado aberto: só a linha da data com o "‹ Voltar" (a barra do sistema sai para sobrar espaço à conversa). */
+  compact?: boolean;
+}) {
   const voltar = (
     <>
       <ChevronLeft className="size-[15px]" strokeWidth={2.4} />
@@ -33,14 +46,28 @@ export function TelaCheiaTop({ onBack }: { onBack?: () => void }) {
   );
   return (
     <div data-tela-cheia-top className="shrink-0 bg-background lg:hidden">
-      <div className="flex h-[60px] items-center justify-between border-b border-border px-3">
-        <DialogPrimitive.Close
-          className="grid size-11 place-items-center rounded-xl text-foreground transition-colors hover:bg-secondary/60"
-          aria-label="Abrir menu"
-          onClick={() => window.setTimeout(() => window.dispatchEvent(new Event(ABRIR_MENU_EVENT)), 0)}
-        >
-          <Menu className="size-5" />
-        </DialogPrimitive.Close>
+      <div className={cn("flex h-[60px] items-center justify-between border-b border-border px-3", compact && "hidden")}>
+        {onClose ? (
+          <button
+            type="button"
+            className="grid size-11 place-items-center rounded-xl text-foreground transition-colors hover:bg-secondary/60"
+            aria-label="Abrir menu"
+            onClick={() => {
+              onClose();
+              window.setTimeout(() => window.dispatchEvent(new Event(ABRIR_MENU_EVENT)), 0);
+            }}
+          >
+            <Menu className="size-5" />
+          </button>
+        ) : (
+          <DialogPrimitive.Close
+            className="grid size-11 place-items-center rounded-xl text-foreground transition-colors hover:bg-secondary/60"
+            aria-label="Abrir menu"
+            onClick={() => window.setTimeout(() => window.dispatchEvent(new Event(ABRIR_MENU_EVENT)), 0)}
+          >
+            <Menu className="size-5" />
+          </DialogPrimitive.Close>
+        )}
         <span className="inline-flex items-center gap-2.5">
           <img src={conciergeLogo} alt="" className="size-9 shrink-0 rounded-lg object-contain" />
           <span className="font-display text-[18px] font-bold leading-none tracking-[-0.01em]">ConciergeIA</span>
@@ -49,10 +76,10 @@ export function TelaCheiaTop({ onBack }: { onBack?: () => void }) {
       </div>
       {/* Data no MESMO lugar da página (20px abaixo da barra, 14px da lateral, linha de 12,6px); o "‹ Voltar"
           flutua à direita, centrado na linha da data, sem empurrar o título (6px abaixo, como na página). */}
-      <div className="relative px-[14px] pt-5">
+      <div className={cn("relative px-[14px]", compact ? "pt-2" : "pt-5")}>
         <p className="ds-eyebrow ds-data truncate pr-24 text-[10.5px] tracking-[0.2em]">{hojeExtenso()}</p>
-        {onBack ? (
-          <button type="button" data-window-back onClick={onBack} className={cn(VOLTAR_CLASS, "absolute right-[14px] top-[13px]")}>
+        {onBack || onClose ? (
+          <button type="button" data-window-back onClick={onBack ?? onClose} className={cn(VOLTAR_CLASS, "absolute right-[14px]", compact ? "top-0" : "top-[13px]")}>
             {voltar}
           </button>
         ) : (
