@@ -74,6 +74,15 @@ export function hourOf(t: string | null | undefined): { ok: true; hour: string }
 
 const GUEST_KEYS = ["allows_children_as_host", "allows_infants_as_host", "allows_pets_as_host", "pet_capacity", "allows_events_as_host", "allows_smoking_as_host"] as const;
 
+const sameValue = (a: unknown, b: unknown): boolean => {
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const aa = a as Record<string, unknown>, bb = b as Record<string, unknown>;
+    return Object.keys(aa).length === Object.keys(bb).length && Object.keys(aa).every((k) => sameValue(aa[k], bb[k]));
+  }
+  return a === b;
+};
+
 function inRange(v: unknown, lo: number, hi: number) {
   return typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 }
@@ -97,7 +106,7 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
       if (v === null || v === "") { errors.push(`${field}: não pode ficar em branco no Airbnb.`); continue; }
       const h = hourOf(v);
       if (!h.ok) { errors.push(`${field}: ${h.error}`); continue; }
-      data[field] = field === "check_out_time" ? Number(h.hour) : h.hour;
+      if (bs[field] == null || Number(bs[field]) !== Number(h.hour)) data[field] = field === "check_out_time" ? Number(h.hour) : h.hour;
     }
     if (patch.instant_booking === false) {
       errors.push("Reserva instantânea: a Channex só permite escolher 'todos' ou 'hóspedes bem avaliados'; desligar é feito no Airbnb.");
@@ -106,11 +115,11 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
     }
     if (patch.cancellation_category !== undefined) {
       if (!POLICY_LABEL[patch.cancellation_category]) errors.push(`Política de cancelamento desconhecida: ${patch.cancellation_category}.`);
-      else data.cancellation_policy_settings = { ...(bs.cancellation_policy_settings ?? {}), cancellation_policy_category: patch.cancellation_category };
+      else if (bs.cancellation_policy_settings?.cancellation_policy_category !== patch.cancellation_category) data.cancellation_policy_settings = { ...(bs.cancellation_policy_settings ?? {}), cancellation_policy_category: patch.cancellation_category };
     }
     if (patch.guest_controls) {
       const gc: Any = {};
-      for (const k of GUEST_KEYS) if (patch.guest_controls[k] !== undefined) gc[k] = patch.guest_controls[k];
+      for (const k of GUEST_KEYS) if (patch.guest_controls[k] !== undefined && patch.guest_controls[k] !== bs.guest_controls?.[k]) gc[k] = patch.guest_controls[k];
       if (Object.keys(gc).length) data.guest_controls = { ...(bs.guest_controls ?? {}), ...gc };
     }
     if (Object.keys(data).length) {
@@ -139,7 +148,7 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
       a.max_days_notice !== undefined && !inRange(a.max_days_notice, 0, 1095) && "janela de reservas",
     ].filter(Boolean);
     if (bad.length) errors.push(`Valor fora do limite: ${bad.join(", ")}.`);
-    else
+    else if (Object.entries(a).some(([k, v]) => !sameValue(v, cur.availability_rule?.[k])))
       requests.push({
         operation: "listing_availability_settings",
         method: "PUT",

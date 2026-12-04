@@ -57,4 +57,18 @@ describe("envio de volta ao Airbnb", () => {
     expect(next.booking_setting.check_out_time).toBe(10);
     expect(next.booking_setting.check_in_time_start).toBe("14");
   });
+  it("não reenvia horários, política e regras iguais à fonte", () => {
+    const r = buildWriteback({ channelId: "c1", mappingId: "m1", current, patch: { checkin_time: "14:00", cancellation_category: "moderate", guest_controls: { allows_pets_as_host: true, pet_capacity: 2 } } });
+    expect(r.errors).toEqual([]);
+    expect(r.requests).toEqual([]);
+  });
+  it("envia proibição de pets sem perder controles não editados", () => {
+    const r = buildWriteback({ channelId: "c1", mappingId: "m1", current, patch: { guest_controls: { allows_pets_as_host: false } } });
+    expect(r.requests[0]?.merge.values.guest_controls).toEqual({ allows_pets_as_host: false, pet_capacity: 2 });
+  });
+  it("não reenvia restrições iguais, mesmo com objetos em outra ordem", () => {
+    const availability = { default_min_nights: 2, seasonal_min_nights: [{ start_date: "2026-12-01", end_date: "2026-12-31", min_nights: 3 }] };
+    const r = buildWriteback({ channelId: "c1", mappingId: "m1", current: { ...current, availability_rule: availability }, patch: { availability: { seasonal_min_nights: [{ min_nights: 3, end_date: "2026-12-31", start_date: "2026-12-01" }], default_min_nights: 2 } } });
+    expect(r.requests).toEqual([]);
+  });
 });

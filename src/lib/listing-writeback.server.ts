@@ -15,14 +15,15 @@ async function admin(): Promise<any> {
 
 async function loadTarget(propertyId: string) {
   const sb = await admin();
-  const { data } = await sb
+  const { data, error } = await sb
     .from("property_listing_raw_data")
-    .select("owner_id, channex_channel_id, channex_property_id, channex_room_type_id, channex_rate_plan_id, airbnb_listing_id, raw_settings, normalized")
+    .select("owner_id, channex_channel_id, channex_property_id, channex_room_type_id, channex_rate_plan_id, airbnb_listing_id, listing_meta, raw_settings, normalized, sync_paused_at")
     .eq("property_id", propertyId)
     .maybeSingle();
+  if (error) throw new Error("Não foi possível consultar a conexão do anúncio.");
   return data as null | {
     owner_id: string; channex_channel_id: string | null; channex_property_id: string | null; channex_room_type_id: string | null;
-    channex_rate_plan_id: string | null; airbnb_listing_id: string | null; raw_settings: Record<string, any> | null; normalized: Record<string, any> | null;
+    channex_rate_plan_id: string | null; airbnb_listing_id: string | null; listing_meta: Record<string, unknown> | null; raw_settings: Record<string, any> | null; normalized: Record<string, any> | null; sync_paused_at: string | null;
   };
 }
 
@@ -33,9 +34,9 @@ async function log(row: Record<string, unknown>) {
 
 /** Mapping id = `rate_plans[].id` do canal (não o rate_plan_id da Channex). */
 async function mappingIdOf(channelId: string, ratePlanId: string): Promise<string | null> {
-  const { channexGet } = await import("@/lib/channex-listing.server");
-  const ch = await channexGet<{ data: { attributes: { rate_plans: Array<{ id: string; rate_plan_id: string }> } } }>(`/channels/${channelId}`);
-  return ch.data.attributes.rate_plans.find((r) => r.rate_plan_id === ratePlanId)?.id ?? null;
+  const { getChannelCached } = await import("@/lib/channex-channel-cache.server");
+  const ch = await getChannelCached(channelId);
+  return ch.data?.attributes?.rate_plans?.find((r: { id: string; rate_plan_id: string }) => r.rate_plan_id === ratePlanId)?.id ?? null;
 }
 
 /** Envia alterações do anúncio (horários, política, regras, estadia, preço, publicação). */
@@ -48,6 +49,8 @@ export async function pushListingSettings(args: {
   source?: string;
 }): Promise<Result> {
   const t = await loadTarget(args.propertyId);
+  if (t?.sync_paused_at) return { ok: false, sent: [], errors: ["A sincronização deste anúncio está pausada."] };
+  if (t?.airbnb_listing_id && (!t.channex_channel_id || !t.channex_rate_plan_id)) return { ok: false, sent: [], errors: ["O anúncio ainda não tem conexão configurada para receber alterações."] };
   // Imóvel sem anúncio conectado: não há o que enviar, o sistema é a fonte (não é erro).
   if (!t?.channex_channel_id || !t.channex_rate_plan_id) return { ok: true, sent: [], errors: [] };
   // Vale nos modos Light e Full. Preço é a exceção: o calendário/preço do Airbnb só é IMPORTADO.
@@ -59,6 +62,8 @@ export async function pushListingSettings(args: {
 
   const built = buildWriteback({ channelId: t.channex_channel_id, mappingId, current: t.raw_settings ?? {}, patch: args.patch });
   if (args.dryRun) return { ok: built.errors.length === 0, sent: [], errors: built.errors, dryRun: true, preview: built.requests as unknown as Record<string, any> };
+  if (built.errors.length) return { ok: false, sent: [], errors: built.errors };
+  if (!built.requests.length) return { ok: true, sent: [], errors: [] };
   const { channexRequest } = await import("@/lib/channex-ari.server");
   const errors = [...built.errors];
   const sent: string[] = [];
@@ -79,15 +84,21 @@ export async function pushListingSettings(args: {
     // Reflexo imediato: raw_settings, normalized e as colunas do imóvel.
     const sb = await admin();
     const hadCohost = Boolean(t.normalized?.["cohosts"]?.length);
-    await sb
+    const { normalizeListing, publicFacts } = await import("@/lib/channex-listing.server");
+    const { mergeHostFacts } = await import("@/lib/airbnb-host-api");
+    const pub = t.normalized?.public_listing;
+    const facts = mergeHostFacts([...normalizeListing(t.listing_meta ?? {}, settings), ...(pub ? publicFacts(pub) : [])], t.normalized?.host_listing ?? null);
+    const { error } = await sb
       .from("property_listing_raw_data")
-      .update({ raw_settings: settings, normalized: { ...(t.normalized ?? {}), ...structuredListing(settings, hadCohost) }, updated_at: new Date().toISOString() } as never)
+      .update({ raw_settings: settings, normalized: { ...(t.normalized ?? {}), facts, ...structuredListing(settings, hadCohost) }, updated_at: new Date().toISOString() } as never)
       .eq("property_id", args.propertyId);
+    if (error) return { ok: false, sent, errors: [...errors, "O envio ocorreu, mas o reflexo local falhou; sincronize o anúncio antes de tentar novamente."] };
     try {
       const { applyListingToProperty } = await import("@/lib/channex-listing.server");
-      await applyListingToProperty({ propertyId: args.propertyId, listingId: t.airbnb_listing_id ?? "", meta: {}, settings, pub: null });
+      await applyListingToProperty({ propertyId: args.propertyId, listingId: t.airbnb_listing_id ?? "", meta: t.listing_meta ?? {}, settings, pub: null });
     } catch (e) {
       console.error("[writeback] reflexo no imóvel", e);
+      errors.push("O envio ocorreu, mas os campos do imóvel não foram atualizados.");
     }
   }
   return { ok: errors.length === 0, sent, errors };

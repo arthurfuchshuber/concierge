@@ -544,9 +544,11 @@ export async function scrapePublicListingForProperty(propertyId: string, opts: {
   if (!row?.airbnb_listing_id) return { ok: false };
   const lid = String(row.airbnb_listing_id);
   const pub = await fetchPublicListing(lid).catch(() => null);
+  // Falha externa nunca reaplica conteúdo antigo nem vira uma mudança bem-sucedida.
+  if (!pub) return { ok: false, changed: false };
   const meta = row.listing_meta ?? {};
   const settings = row.raw_settings ?? {};
-  const changed = !pub || JSON.stringify(row.normalized?.public_listing ?? null) !== JSON.stringify(pub);
+  const changed = JSON.stringify(row.normalized?.public_listing ?? null) !== JSON.stringify(pub);
   if (opts.onlyIfChanged && !changed) {
     // Carimba a checagem (sem mudança) para o gatilho por evento saber que está fresco.
     await supabaseAdmin
@@ -617,7 +619,7 @@ export async function backfillHostListings(opts: { propertyIds?: string[] } = {}
 }
 
 /** Releitura por evento: só relê o anúncio público se a última checagem passou de `LISTING_STALE_MS`. Custo zero. */
-const LISTING_STALE_MS = 2 * 60 * 60_000;
+const LISTING_STALE_MS = 30 * 60_000;
 export function isListingStale(checkedAt: string | null | undefined, now = Date.now()): boolean {
   const t = checkedAt ? Date.parse(checkedAt) : NaN;
   return !Number.isFinite(t) || now - t >= LISTING_STALE_MS;

@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Sincronização Channex: envio sem reenvios iguais, consulta de canal com cache, pausa respeitada, falha local explícita e fatos recalculados; leitura pública por evento após 30 min, sem aumentar varreduras Channex; 39 testes passaram.
+- [ ] Cobertura integral de edição: cadastro atual não tem campos estruturados de controles de hóspedes/estadia; falta definir e implementar a edição desses dados, sem interpretar texto livre como autorização de alteração externa.
+- [ ] Comprovação externa/reparo histórico: exige leitura autoritativa atual e teste controlado de edição + readback nos dois lados; nenhuma alteração OTA ou reparo de conteúdo foi executado. Consulta local: 13 conexões ativas completas, sem divergências de horários, livro de writeback vazio.
 - [x] Corrigir corpo POST do proxy Channex e preservar texto/ID real: 16 testes passaram, sem novos envios a hóspedes; teste indevido explicado e resposta ao Evan preparada. Publicação ainda necessária.
 - [x] B2: extrator sem testes, teto de 1600 e corte por frase/parágrafo; 1010 trechos, 762,09 → 752,89 KB, 22 truncados; 1 teste passou.
 - [ ] B3: script build reduzido a 4096; compilação automática OK, mas build de produção manual proibido no ambiente, validação de memória pendente.
