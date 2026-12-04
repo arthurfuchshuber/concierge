@@ -52,8 +52,10 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
           let reservationFacts: { checked: number; repaired: number } | null = null;
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { seedSchemaRegistryFromHistory, backfillReservationPlatformFacts } = await import("@/lib/channex-guest-identity.server");
+            const { seedSchemaRegistryFromHistory, backfillReservationPlatformFacts, repairMaskedReservationsFromRequests } = await import("@/lib/channex-guest-identity.server");
             await seedSchemaRegistryFromHistory(supabaseAdmin).catch(() => null);
+            // Máscara da Channex (04/12/2026): devolve o dado real do pedido de reserva às reservas já mascaradas.
+            await repairMaskedReservationsFromRequests(supabaseAdmin).catch(() => null);
             reservationFacts = await backfillReservationPlatformFacts(supabaseAdmin);
           } catch (err) {
             console.error("[cron:refresh-airbnb-listings] fatos da estadia", err);

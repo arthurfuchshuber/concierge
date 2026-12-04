@@ -353,6 +353,20 @@ function buildContextData(ctx: ConversationContext, guarded: Guarded, unavailabl
         origem: "consulta_airbnb",
       },
     );
+    // PEDIDO DE RESERVA pendente (04/12/2026, caso Marcelo): o hóspede JÁ solicitou a reserva; falta o anfitrião aceitar.
+    if (q.isPendingApproval === true) {
+      facts.push({
+        id: "ctx:pedido_reserva_pendente",
+        valor: {
+          status: "aguardando_aprovacao_do_anfitriao",
+          codigo_preliminar: q.confirmationCode ?? null,
+          checkin: q.checkinDate,
+          checkout: q.checkoutDate,
+          aviso: "o hóspede já enviou o pedido de reserva pela plataforma: não mande reservar nem conferir o anúncio, e não diga que a reserva está confirmada",
+        },
+        origem: "pedido_reserva_airbnb",
+      });
+    }
   }
   if (g.stay) {
     const d = g.stay.details ?? null;

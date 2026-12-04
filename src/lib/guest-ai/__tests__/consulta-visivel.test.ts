@@ -76,6 +76,7 @@ describe("loadInquiryDetails", () => {
     const q: Record<string, unknown> = {
       select: (c: string) => (calls.push(["select", c]), q),
       eq: (k: string, v: unknown) => (calls.push(["eq", k, v]), q),
+      in: (k: string, v: unknown) => (calls.push(["in", k, v]), q),
       order: (k: string, o: unknown) => (calls.push(["order", k, o]), q),
       limit: () => Promise.resolve({ data: rows, error }),
     };
@@ -86,7 +87,8 @@ describe("loadInquiryDetails", () => {
     const q = await loadInquiryDetails(db, `airbnb:${THREAD}`);
     expect(q?.payoutAmount).toBe(1633.29);
     expect(calls).toContainEqual(["from", "channex_raw_records"]);
-    expect(calls).toContainEqual(["eq", "entity_type", "webhook:inquiry"]);
+    expect(calls).toContainEqual(["in", "entity_type", ["webhook:inquiry", "webhook:reservation_request"]]);
+    expect(q?.kind).toBe("inquiry");
     expect(calls).toContainEqual(["eq", "payload->payload->>message_thread_id", THREAD]);
     expect(calls).toContainEqual(["order", "first_seen_at", { ascending: false }]);
   });

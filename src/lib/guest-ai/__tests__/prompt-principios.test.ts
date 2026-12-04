@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-04.1");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-04.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-04.2");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-04.2");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {

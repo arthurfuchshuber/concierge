@@ -257,3 +257,10 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   trajeto (`calculate_property_distance`) e informa o tempo estimado do Google a pé e de carro como estimativa em
   trânsito normal; o validador de texto não trata essa estimativa como compromisso de horário
   (`text-commitment.2026-12-04.1`). Comércio do entorno sempre com 2–3 lugares reais via `search_city_places`.
+- 04/12/2026 — Caso Marcelo (decisões do titular): (1) PEDIDO DE RESERVA pendente (`webhook:reservation_request`,
+  lido por `loadInquiryDetails` junto com a consulta, o mais recente da conversa) vira `ctx:pedido_reserva_pendente`;
+  o validador barra convite a reservar/conferir o anúncio (`text_booking_invite_on_pending_request`) e afirmação de
+  reserva confirmada (`text_booking_confirmed_on_pending_request`). (2) PODA DE TOM (`persona.2026-12-04.2`,
+  `system.2026-12-04.2`): sem afetação cerimoniosa nem bajulação ("hóspede ilustre" saiu), concisão proporcional
+  obrigatória (1 a 3 frases; mensagem de uma frase recebe no máximo duas ou três), sem panfletagem não pedida, sem
+  clichê de SAC e sem cacofonia; redes em código: `text_empty_flattery` e `text_sac_jargon` ampliado.

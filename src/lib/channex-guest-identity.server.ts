@@ -110,7 +110,7 @@ export async function persistPlatformData(
   reservationId: string,
   revision: Record<string, unknown> | null,
   nowMs: number = Date.now(),
-  opts: { propertyId?: string | null; sentinel?: boolean } = {},
+  opts: { propertyId?: string | null; sentinel?: boolean; observed?: Record<string, unknown> | null } = {},
 ): Promise<{ ok: boolean; newKeys: number; healed: number; drift: number }> {
   try {
     const { buildReservationPlatformData } = await import("@/lib/reservation-dynamic-facts");
@@ -123,13 +123,23 @@ export async function persistPlatformData(
     let toHeal: string[] = [];
     let driftCount = 0;
     if (rev && opts.sentinel !== false) {
+      // O sentinela observa o que a Channex MANDOU (`observed`); os fatos usam a revisão com o dado real preservado.
+      const seen = opts.observed && typeof opts.observed === "object"
+        ? (opts.observed["attributes"] && typeof opts.observed["attributes"] === "object" ? (opts.observed["attributes"] as Record<string, unknown>) : opts.observed)
+        : rev;
       const { runSchemaSentinel } = await import("@/lib/channex-schema-sentinel.server");
-      const r = await runSchemaSentinel(admin, { source: "channex", payload: rev, reservationId, propertyId: opts.propertyId ?? null, nowIso });
+      const r = await runSchemaSentinel(admin, { source: "channex", payload: seen, reservationId, propertyId: opts.propertyId ?? null, nowIso });
       toHeal = r.toHeal;
       driftCount = r.drift.length;
     } else if (rev) {
       const { flattenPayload } = await import("@/lib/channex-schema-sentinel");
       toHeal = [...flattenPayload(rev)].filter(([, st]) => st === "masked").map(([p]) => p);
+    }
+    // Campo que a preservação já trouxe de volta (dado real) não precisa de autocura.
+    if (rev && toHeal.length && opts.observed) {
+      const { flattenPayload } = await import("@/lib/channex-schema-sentinel");
+      const real = flattenPayload(rev);
+      toHeal = toHeal.filter((p) => real.get(p) !== "filled");
     }
     // Autocura em cadeia: nós irmãos do payload → cadastro do anúncio (`raw_settings`).
     let healed: Array<{ path: string; value: unknown; healed_from: string }> = [];
@@ -200,6 +210,53 @@ export async function backfillReservationPlatformFacts(
     if (res.ok) repaired++;
   }
   return { checked: plan.length, repaired };
+}
+
+/**
+ * REPARO RETROATIVO DA MÁSCARA (04/12/2026, regra permanente do titular): reservas da Channex já gravadas com
+ * `notes`/`raw_message` em "***" recebem o dado real que existe no banco para o MESMO código — o pedido de reserva
+ * (`webhook:reservation_request`, `payload.bms`). Atualiza o `raw_payload` (e as colunas derivadas dele) e refaz os
+ * fatos pela mesma gravação do webhook (sem alertas); o bruto `booking_revision` da reserva também é fundido.
+ * Idempotente: depois do reparo a reserva não está mais mascarada e não é selecionada de novo; sem fonte real, nada
+ * muda (nada é inventado). Só banco, nenhuma chamada à Channex.
+ */
+export async function repairMaskedReservationsFromRequests(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  admin: any,
+  opts: { limit?: number } = {},
+): Promise<{ checked: number; repaired: number }> {
+  const { hasMaskedSensitive } = await import("@/lib/channex-unmask");
+  const { unmaskBookingPayload } = await import("@/lib/channex-unmask.server");
+  const { richReservationFields } = await import("@/lib/reservation-rich");
+  const { data } = await admin
+    .from("property_reservations")
+    .select("id, property_id, external_uid, guest_contacts, raw_payload")
+    .eq("source", "channex")
+    .not("raw_payload", "is", null)
+    .or("raw_payload->>notes.eq.***,raw_payload->>raw_message.eq.***")
+    .order("created_at", { ascending: true })
+    .limit(opts.limit ?? 300);
+  const rows = (data ?? []) as Array<{ id: string; property_id: string | null; external_uid: string | null; guest_contacts: { code?: string | null } | null; raw_payload: Record<string, unknown> }>;
+  let repaired = 0;
+  for (const r of rows) {
+    const code = r.guest_contacts?.code ?? (r.raw_payload["ota_reservation_code"] as string | undefined) ?? null;
+    const fixed = await unmaskBookingPayload(admin, r.raw_payload, null, code);
+    if (JSON.stringify(fixed) === JSON.stringify(r.raw_payload)) continue; // sem fonte real: nada muda
+    const { error } = await admin.from("property_reservations").update({ raw_payload: fixed, ...richReservationFields(fixed) }).eq("id", r.id);
+    if (error) continue;
+    await persistPlatformData(admin, r.id, fixed, Date.now(), { propertyId: r.property_id, sentinel: false });
+    if (r.external_uid) {
+      const { data: raw } = await admin.from("channex_raw_records").select("channex_id, payload").eq("entity_type", "booking_revision").eq("channex_id", r.external_uid).maybeSingle();
+      const rawPayload = (raw as { payload?: Record<string, unknown> } | null)?.payload;
+      if (rawPayload && hasMaskedSensitive(rawPayload)) {
+        const { overlayFromSource } = await import("@/lib/channex-unmask");
+        const base = (fixed["attributes"] && typeof fixed["attributes"] === "object" ? fixed["attributes"] : fixed) as Record<string, unknown>;
+        await admin.from("channex_raw_records").update({ payload: overlayFromSource(rawPayload, { notes: base["notes"], raw_message: base["raw_message"] }) }).eq("entity_type", "booking_revision").eq("channex_id", r.external_uid);
+      }
+    }
+    repaired++;
+  }
+  return { checked: rows.length, repaired };
 }
 
 /**

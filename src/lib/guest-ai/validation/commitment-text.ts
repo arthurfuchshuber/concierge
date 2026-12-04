@@ -53,6 +53,8 @@ export interface TextContext {
   inquiry?: boolean;
   /** Há reserva feita (17/11/2026): convidar a concluir/garantir reserva é erro de fase. */
   hasStay?: boolean;
+  /** Pedido de reserva enviado e aguardando o anfitrião (04/12/2026, caso Marcelo). */
+  pendingRequest?: boolean;
   /** A conta (IA ou equipe) já sugeriu estender a estadia nesta conversa (01/12/2026, GOVERNANCE.md Pilar 3.3). */
   extensionAlreadySuggested?: boolean;
   /** O turno atual do hóspede pede, ele mesmo, para ficar mais (aí falar da extensão é responder, não repetir). */
@@ -95,6 +97,40 @@ const BOOKING_INVITE = new RegExp(
 );
 export function invitesToBook(reply: string): boolean {
   return BOOKING_INVITE.test(strip(String(reply ?? "")));
+}
+
+/**
+ * PEDIDO DE RESERVA PENDENTE (04/12/2026, caso Marcelo: "conferir as datas no anúncio e concluir a reserva por
+ * aqui" e, na resposta seguinte, "a reserva de 9 a 11 de dezembro já está confirmada" — com o pedido ainda aguardando
+ * o anfitrião). Com pedido pendente: (a) convite a reservar, conferir/ver o anúncio ou solicitar; (b) afirmação de
+ * reserva confirmada/aprovada/garantida. Futuro ("assim que for confirmada") e negação não casam.
+ */
+const PENDING_BOOKING_INVITE = new RegExp(
+  [
+    "\\b(confira|conferir|veja|ver|acesse|acessar|consulte)\\s+(as\\s+datas\\s+)?(no|o|pelo)\\s+anuncio\\b",
+    "\\breserv(ar|e|em)\\s+(direto\\s+|diretamente\\s+)?(pelo|no)\\s+anuncio\\b",
+    "\\b(enviar|envie|fazer|faca)\\s+(a\\s+|o\\s+|sua\\s+|seu\\s+)?(solicitacao|pedido)\\s+de\\s+reserva\\b",
+    "\\b(completar|completa|finalizar|finaliza|realizar|realiza|confirmar|hacer)\\s+(la\\s+|su\\s+|tu\\s+)?reserva(cion)?\\b",
+    "\\b(complete|finalize|finish|make)\\s+(the\\s+|your\\s+)?(booking|reservation)\\b",
+    "\\bbook\\s+(it\\s+)?(through|via|on)\\s+(the\\s+)?(listing|platform|airbnb)\\b",
+  ].join("|"),
+);
+export function invitesToBookOnPendingRequest(reply: string): boolean {
+  const t = strip(String(reply ?? ""));
+  return invitesToBook(reply) || PENDING_BOOKING_INVITE.test(t);
+}
+const CLAIMS_CONFIRMED = new RegExp(
+  [
+    "\\b(reserva|reservacion|booking|reservation)\\b[^.!?\\n]{0,40}?\\b(ja\\s+)?(esta|estao|fica|ficou|foi|is|has\\s+been|was|queda|quedo|fue)\\s+(ja\\s+)?(confirmad|aprovad|garantid|confirmed|approved|aceit|accepted)\\w*",
+    "\\b(confirmamos|confirmei|aprovamos|aprovei|aceitamos|aceitei)\\s+(a\\s+|sua\\s+)?(reserva|solicitacao|pedido)\\b",
+    "\\breserva\\s+(confirmada|aprovada|garantida)\\b",
+  ].join("|"),
+);
+const FUTURE_OR_NEGATED = /\b(assim\s+que|quando|depois\s+que|apos|ainda\s+nao|nao\s+(esta|foi)|once|as\s+soon\s+as|not\s+yet|aun\s+no|cuando)\b/;
+export function claimsBookingConfirmed(reply: string): boolean {
+  return strip(String(reply ?? ""))
+    .split(/(?<=[.!?\n])\s+/)
+    .some((s) => CLAIMS_CONFIRMED.test(s) && !FUTURE_OR_NEGATED.test(s));
 }
 
 /**
@@ -145,8 +181,30 @@ const SAC_JARGON = new RegExp(
     "\\bnao\\s+consta\\b",
     "\\bnao\\s+tenho\\s+(a\\s+|essa\\s+|esta\\s+)?confirmacao\\b",
     "\\bverificar\\s+(nos|em\\s+nossos)\\s+(dados|registros)\\b",
+    // encerramentos mecânicos de SAC (04/12/2026, poda de tom do titular)
+    "\\b(estou|estamos|fico|ficamos|sigo|seguimos)\\s+(a|inteiramente\\s+a)\\s+(sua\\s+)?disposicao\\b",
+    "\\bconte\\s+comigo\\b",
+    "\\b(fico|ficamos)\\s+no\\s+aguardo\\b",
   ].join("|"),
 );
+
+/**
+ * BAJULAÇÃO VAZIA (04/12/2026, diretiva do titular, caso Marcelo: "Será um prazer receber você e sua família",
+ * "Será uma alegria receber você e sua família para essa data tão especial!"). Rede de segurança em código da poda de
+ * tom: uma nova tentativa. Só expressões cerimoniosas inequívocas; elogio com fato ("fica a 300 m da praia") não casa.
+ */
+const EMPTY_FLATTERY = new RegExp(
+  [
+    "\\bsera\\s+(um|uma)\\s+(imenso|enorme|grande|verdadeiro)?\\s*(prazer|alegria|honra)\\b",
+    "\\b(data|ocasiao|momento)\\s+tao\\s+especial\\b",
+    "\\bmomento\\s+(incrivel|inesquecivel|magico|unico)\\b",
+    "\\b(acomodacao|suite|casa|apartamento|estadia)\\s+(maravilhosa|maravilhoso|perfeita|perfeito|incrivel|dos\\s+sonhos)\\b",
+    "\\batracoes\\s+incriveis\\b",
+  ].join("|"),
+);
+export function hasEmptyFlattery(reply: string): boolean {
+  return EMPTY_FLATTERY.test(strip(String(reply ?? "")));
+}
 export function hasSacJargon(reply: string): boolean {
   return SAC_JARGON.test(strip(String(reply ?? "")));
 }
@@ -174,7 +232,7 @@ export interface TextEvidence {
   calendarAvailability?: boolean;
 }
 
-export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay"] as const;
+export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
 
 export interface TextCheck {
@@ -444,6 +502,11 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   // Consulta: nunca mandar o hóspede selecionar/informar as datas que ele já escolheu (caso Lauriete, 15/11/2026).
   if (ctx.inquiry === true && asksForKnownDates(reply)) blocks.add("text_asks_known_dates");
   if (ctx.hasStay === true && invitesToBook(reply)) blocks.add("text_booking_invite_with_stay");
+  // Pedido de reserva aguardando o anfitrião (04/12/2026, caso Marcelo): nem convite a reservar, nem "já está confirmada".
+  if (ctx.pendingRequest === true && ctx.hasStay !== true) {
+    if (invitesToBookOnPendingRequest(reply)) blocks.add("text_booking_invite_on_pending_request");
+    if (claimsBookingConfirmed(reply)) blocks.add("text_booking_confirmed_on_pending_request");
+  }
   // Extensão consultiva no máximo UMA vez por conversa (01/12/2026, GOVERNANCE.md Pilar 3.3), salvo o hóspede pedir.
   if (ctx.hasStay === true && ctx.extensionAlreadySuggested === true && ctx.guestAsksExtension !== true && suggestsStayExtension(reply))
     blocks.add("text_extension_repeated");
@@ -455,6 +518,7 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
     blocks.add("text_denies_portfolio");
   // Jargão de SAC (15/11/2026): a regra de estilo do prompt ganha rede de segurança em código (uma nova tentativa).
   if (hasSacJargon(reply)) blocks.add("text_sac_jargon");
+  if (hasEmptyFlattery(reply)) blocks.add("text_empty_flattery");
   // Acentuação (16/11/2026): resposta longa em português sem nenhum acento ⇒ uma nova tentativa.
   if (missingPortugueseAccents(reply, a.language)) blocks.add("text_missing_accents");
   return { blocks: [...blocks], detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };
