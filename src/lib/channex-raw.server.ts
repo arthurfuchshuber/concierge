@@ -14,10 +14,22 @@ export type RawRecord = {
 };
 
 export async function saveRawRecords(records: RawRecord[]): Promise<number> {
-  const rows = records.filter((r) => r.channex_id);
+  const rows = records.filter((r) => r.channex_id).map((r) => ({ ...r }));
   if (!rows.length) return 0;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const now = new Date().toISOString();
+  // Máscara da Channex (04/12/2026): revisão com `notes`/`raw_message` em "***" nunca apaga o dado real já guardado
+  // da mesma entidade (`mergeUnmaskedChannexPayload`). Só lê o guardado quando a revisão chega mascarada.
+  const { hasMaskedSensitive, mergeUnmaskedChannexPayload } = await import("@/lib/channex-unmask");
+  const masked = rows.filter((r) => hasMaskedSensitive(r.payload));
+  if (masked.length) {
+    for (const type of new Set(masked.map((r) => r.entity_type))) {
+      const ids = masked.filter((r) => r.entity_type === type).map((r) => String(r.channex_id));
+      const { data } = await supabaseAdmin.from("channex_raw_records").select("channex_id, payload").eq("entity_type", type).in("channex_id", ids);
+      const stored = new Map(((data ?? []) as Array<{ channex_id: string; payload: unknown }>).map((d) => [d.channex_id, d.payload]));
+      for (const r of masked) if (r.entity_type === type && stored.has(String(r.channex_id))) r.payload = mergeUnmaskedChannexPayload(stored.get(String(r.channex_id)), r.payload);
+    }
+  }
   let saved = 0;
   for (let i = 0; i < rows.length; i += 200) {
     const chunk = rows.slice(i, i + 200).map((r) => ({

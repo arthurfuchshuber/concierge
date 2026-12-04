@@ -181,7 +181,7 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
   // do Airbnb não chegam como mensagem).
   const { data: anterior } = await admin
     .from("property_reservations")
-    .select("id, checkin_date, checkout_date, occupancy, status, guest_contacts")
+    .select("id, checkin_date, checkout_date, occupancy, status, guest_contacts, raw_payload")
     .eq("property_id", propertyId)
     .eq("source", "channex")
     .eq("external_uid", String(bookingId))
@@ -189,6 +189,15 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
   // Desde 16/11/2026 a Channex mascara o payload bruto: o identificador já descoberto (por revisão anterior ou
   // pelo proxy) nunca é apagado por uma revisão nova sem ele.
   const guestContacts = keepKnownGuestId(contacts, (anterior as { guest_contacts?: unknown } | null)?.guest_contacts);
+  // Máscara da Channex (04/12/2026): `notes`/`raw_message` em "***" nunca apagam o dado real já gravado da reserva
+  // (nem o do pedido de reserva do mesmo código). O sentinela continua vendo a revisão como chegou.
+  const { unmaskBookingPayload } = await import("@/lib/channex-unmask.server");
+  const completo = await unmaskBookingPayload(
+    admin,
+    booking as unknown as Record<string, unknown>,
+    (anterior as { raw_payload?: unknown } | null)?.raw_payload,
+    contacts.code,
+  ) as unknown as ResolvedBooking;
   const { error } = await admin.from("property_reservations").upsert(
     {
       property_id: propertyId,
@@ -209,9 +218,9 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
       ota_name: txt(a.ota_name),
       occupancy: a.occupancy ?? rooms[0]?.["occupancy"] ?? null,
       daily_rates: rooms.map((r) => ({ room_type_id: r["room_type_id"], rate_plan_id: r["rate_plan_id"], amount: r["amount"], days: r["days"] })),
-      raw_payload: booking,
+      raw_payload: completo,
       // Modalidade, política de cancelamento DA RESERVA e valores (17/10/2026).
-      ...richReservationFields(booking),
+      ...richReservationFields(completo),
     } as never,
     { onConflict: "property_id,source,external_uid" },
   );
@@ -232,7 +241,11 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
           .maybeSingle();
         gravadaId = (nova as { id?: string } | null)?.id ?? null;
       }
-      if (gravadaId) await persistPlatformData(admin, gravadaId, booking as unknown as Record<string, unknown>, Date.now(), { propertyId });
+      if (gravadaId)
+        await persistPlatformData(admin, gravadaId, completo as unknown as Record<string, unknown>, Date.now(), {
+          propertyId,
+          observed: booking as unknown as Record<string, unknown>,
+        });
     } catch {
       console.error("[channex] fatos da reserva");
     }

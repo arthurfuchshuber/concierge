@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-04T13:26:58.421Z";
+export const GENERATED_AT = "2026-12-04T21:29:04.136Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2157,6 +2157,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "de8cbd18019110c37e9dda9ad01a80f5"
   },
   {
+    "doc_key": "rule:EMPTY_FLATTERY",
+    "kind": "rule",
+    "title": "Regra — EMPTY_FLATTERY",
+    "content": "BAJULAÇÃO VAZIA (04/12/2026, diretiva do titular, caso Marcelo: \"Será um prazer receber você e sua família\",\n\"Será uma alegria receber você e sua família para essa data tão especial!\"). Rede de segurança em código da poda de\ntom: uma nova tentativa. Só expressões cerimoniosas inequívocas; elogio com fato (\"fica a 300 m da praia\") não casa.",
+    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
+    "audience": [],
+    "content_hash": "1e67c624a6a9d6ba9d45761c95ccc5e7"
+  },
+  {
     "doc_key": "rule:enableGuestPush",
     "kind": "rule",
     "title": "Regra — enableGuestPush",
@@ -3795,6 +3804,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "92e1b5189b815cd3859ebd066a73b186"
   },
   {
+    "doc_key": "rule:mergeUnmaskedChannexPayload",
+    "kind": "rule",
+    "title": "Regra — mergeUnmaskedChannexPayload",
+    "content": "Funde a revisão que chegou com o que já estava guardado, preservando o dado real de `notes`/`raw_message`.\nSem nada guardado, devolve a revisão como veio. Idempotente: fundir de novo não muda o resultado.",
+    "source_path": "src/lib/channex-unmask.ts",
+    "audience": [],
+    "content_hash": "ed4943b530a98277b402447d1f725b1d"
+  },
+  {
     "doc_key": "rule:MESSAGE_BATCH_VERSION",
     "kind": "rule",
     "title": "Regra — MESSAGE_BATCH_VERSION",
@@ -4263,6 +4281,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fb6d297dbb127283bd87636f544fec2"
   },
   {
+    "doc_key": "rule:overlayFromSource",
+    "kind": "rule",
+    "title": "Regra — overlayFromSource",
+    "content": "Leva `notes`/`raw_message` de outra fonte real da mesma reserva (o pedido de reserva `webhook:reservation_request`,\ncujo `payload.bms` vem sem máscara) para o envelope da revisão (`attributes` ou topo), no formato da revisão.",
+    "source_path": "src/lib/channex-unmask.ts",
+    "audience": [],
+    "content_hash": "86005508b13ed63b96a84be91035d397"
+  },
+  {
     "doc_key": "rule:OverlayHeader",
     "kind": "rule",
     "title": "Regra — OverlayHeader",
@@ -4389,6 +4416,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f35bf384dbc8476068735e46ff6c7bb5"
   },
   {
+    "doc_key": "rule:parseReservationRequestPayload",
+    "kind": "rule",
+    "title": "Regra — parseReservationRequestPayload",
+    "content": "PEDIDO DE RESERVA (04/12/2026, caso Marcelo): o webhook `reservation_request` da Channex traz a reserva solicitada em\n`payload.bms` (quartos, ocupação, código) e a reserva do Airbnb em `bms.raw_message.reservation` (`status_type`,\n`instant_booked`). Pendente = ainda sem decisão: `payload.resolved !== true` e (`status_type` \"pending\" ou\n`instant_booked` false). Sem datas válidas e coerentes ⇒ `null`. Puro.",
+    "source_path": "src/lib/guest-ai-inquiry/store.server.ts",
+    "audience": [],
+    "content_hash": "bf943a2547dba8de80a262d9094ca93f"
+  },
+  {
     "doc_key": "rule:parseTeamLearningOutput",
     "kind": "rule",
     "title": "Regra — parseTeamLearningOutput",
@@ -4450,6 +4486,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/RecordsWorkspace.tsx",
     "audience": [],
     "content_hash": "fd01a58493176eaa4dec1255ff1882bb"
+  },
+  {
+    "doc_key": "rule:PENDING_BOOKING_INVITE",
+    "kind": "rule",
+    "title": "Regra — PENDING_BOOKING_INVITE",
+    "content": "PEDIDO DE RESERVA PENDENTE (04/12/2026, caso Marcelo: \"conferir as datas no anúncio e concluir a reserva por\naqui\" e, na resposta seguinte, \"a reserva de 9 a 11 de dezembro já está confirmada\" — com o pedido ainda aguardando\no anfitrião). Com pedido pendente: (a) convite a reservar, conferir/ver o anúncio ou solicitar; (b) afirmação de\nreserva confirmada/aprovada/garantida. Futuro (\"assim que for confirmada\") e negação não casam.",
+    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
+    "audience": [],
+    "content_hash": "b2034473d966cba9a913671f278494ec"
   },
   {
     "doc_key": "rule:PENDING_CATEGORIES",
@@ -5278,6 +5323,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/learning/learning.ts",
     "audience": [],
     "content_hash": "208a7665064fb267f52c446fb2dea7fa"
+  },
+  {
+    "doc_key": "rule:repairMaskedReservationsFromRequests",
+    "kind": "rule",
+    "title": "Regra — repairMaskedReservationsFromRequests",
+    "content": "REPARO RETROATIVO DA MÁSCARA (04/12/2026, regra permanente do titular): reservas da Channex já gravadas com\n`notes`/`raw_message` em \"***\" recebem o dado real que existe no banco para o MESMO código — o pedido de reserva\n(`webhook:reservation_request`, `payload.bms`). Atualiza o `raw_payload` (e as colunas derivadas dele) e refaz os\nfatos pela mesma gravação do webhook (sem alertas); o bruto `booking_revision` da reserva também é fundido.\nIdempotente: depois do reparo a reserva não está mais mascarada e não é selecionada de novo; sem fonte real, nada\nmuda (nada é inventado). Só banco, nenhuma chamada à Channex.",
+    "source_path": "src/lib/channex-guest-identity.server.ts",
+    "audience": [],
+    "content_hash": "202d1eac356135091e80aa825475545e"
   },
   {
     "doc_key": "rule:replaceList",
@@ -7602,6 +7656,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e074fe84b94338e5ab5f9b7d9772aac1"
   },
   {
+    "doc_key": "rule:src/lib/channex-unmask.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em channex-unmask.server.ts",
+    "content": "Lado servidor da preservação contra a máscara da Channex (04/12/2026): junta à revisão que chegou o dado real que\njá existe no banco para a MESMA reserva, na ordem (1) o `raw_payload` já gravado da reserva e (2) o pedido de\nreserva (`webhook:reservation_request`, `payload.bms` sem máscara) com o mesmo código. Só banco; nunca rede.",
+    "source_path": "src/lib/channex-unmask.server.ts",
+    "audience": [],
+    "content_hash": "bb8c025cc75768e0214eb829824321cc"
+  },
+  {
+    "doc_key": "rule:src/lib/channex-unmask.ts:0",
+    "kind": "rule",
+    "title": "Regra em channex-unmask.ts",
+    "content": "PRESERVAÇÃO DO DADO REAL CONTRA A MÁSCARA DA CHANNEX (04/12/2026). A primeira revisão de uma reserva nova chega com\n`notes` e `raw_message` preenchidos (descritivo financeiro e a reserva do Airbnb); segundos depois, outra revisão\nda MESMA reserva chega com esses campos em \"***\". Sem fusão, o upsert apagava o dado real (contra a regra \"nenhum\ncampo da Channex se perde\").\n\nEscopo restrito e deliberado: só os ramos `notes` e `raw_message` (em qualquer profundidade, inclusive dentro de\n`attributes`). Dentro deles, valor novo mascarado (\"***\"), nulo, vazio ou ausente NUNCA substitui valor real já\nguardado; valor novo real e diferente substitui. Fora deles a revisão nova vale como sempre (status, datas,\nvalores, quartos), porque lá nulo ou vazio pode ser mudança legítima. Puro.\n\nDestino do dado preservado: o bruto (`channex_raw_records`) e `property_reservations.raw_payload`, que já são\nfontes da equipe; na reserva, o classificador (`buildReservationPlatformData`) continua mandando financeiro e\ncontato para `ota_reservation_restricted`, nunca para a IA.",
+    "source_path": "src/lib/channex-unmask.ts",
+    "audience": [],
+    "content_hash": "03186cd1c8afa58b35dd4a19fa07ceb0"
+  },
+  {
     "doc_key": "rule:src/lib/chat-audio.server.ts:0",
     "kind": "rule",
     "title": "Regra em chat-audio.server.ts",
@@ -8613,13 +8685,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/persona.ts:0",
     "kind": "rule",
     "title": "Regra em persona.ts",
-    "content": "F2-B · B2.1 — PERSONA da ConciergeIA Guest (dados estruturados, versionados, puros).\n\nA persona ORIENTA o comportamento; não impõe frases. Por isso ela é uma lista de PRINCÍPIOS com\nid estável (testáveis e auditáveis), e não um roteiro: não há saudação obrigatória, fórmula de\nencerramento, frase pronta, lista de palavras proibidas nem exemplo para copiar. Nenhuma regra\ndaqui é aplicada por filtro na saída — o validador da B1 continua sendo só de segurança.\n\nA persona não altera regras, permissões nem limites: ela é o nível 2 da hierarquia\n(`system-prompt.ts`), abaixo de segurança e acima das regras operacionais de forma — nunca acima\ndos limites determinísticos do sistema.",
+    "content": "F2-B · B2.1 — PERSONA da ConciergeIA Guest (dados estruturados, versionados, puros).\n\nA persona ORIENTA o comportamento; não impõe frases. Por isso ela é uma lista de PRINCÍPIOS com\nid estável (testáveis e auditáveis), e não um roteiro: não há saudação obrigatória, fórmula de\nencerramento, frase pronta nem exemplo para copiar. Desde 04/12/2026 (diretiva do titular, poda de tom) alguns\nprincípios citam, como exemplo do que NÃO fazer, bajulações e clichês reais das respostas; a rede de segurança em\ncódigo para eles fica no validador de texto (`text_sac_jargon`, `text_empty_flattery`).\n\nA persona não altera regras, permissões nem limites: ela é o nível 2 da hierarquia\n(`system-prompt.ts`), abaixo de segurança e acima das regras operacionais de forma — nunca acima\ndos limites determinísticos do sistema.",
     "source_path": "src/lib/guest-ai/persona.ts",
     "audience": [],
-    "content_hash": "0255653f9ad3b1cd7a65c495d9f2bbeb"
+    "content_hash": "f9dc7612fed08fde9abd58263ac639bd"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/persona.ts:719",
+    "doc_key": "rule:src/lib/guest-ai/persona.ts:851",
     "kind": "rule",
     "title": "Regra em persona.ts",
     "content": "02/12/2026 (diretiva do titular): identidade real e transparente. A ConciergeIA é a concierge DIGITAL do imóvel,\numa inteligência artificial que trabalha com a equipe humana nos bastidores: não finge ser pessoa, não se\nenvergonha de ser tecnologia e não usa isso como desculpa; resolve sozinha o que é cognitivo e aciona a equipe\npara o que é físico.",
@@ -9015,7 +9087,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8f4ad04aa1b4556c1e605931fe140646"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:11088",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:10271",
+    "kind": "rule",
+    "title": "Regra em types.ts",
+    "content": "Prazo de cancelamento SEM CUSTO desta reserva, calculado pelo sistema (playbook de cancelamento,\n10/11/2026). `unknown` = modalidade não comprovada (nunca presumir).",
+    "source_path": "src/lib/guest-ai/types.ts",
+    "audience": [],
+    "content_hash": "4958c454fc15429ed287bba46f4c3b7e"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/types.ts:11631",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -9024,7 +9105,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:11496",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12039",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (14/11/2026): `autonomous` = há credencial de acesso cadastrada; `in_person` = nenhuma\n(entrega presencial de chaves é o padrão); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -9042,13 +9123,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "42e2c0b8e3aeab1684a6b4d548d7fb1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:9728",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:8304",
     "kind": "rule",
     "title": "Regra em types.ts",
-    "content": "Prazo de cancelamento SEM CUSTO desta reserva, calculado pelo sistema (playbook de cancelamento,\n10/11/2026). `unknown` = modalidade não comprovada (nunca presumir).",
+    "content": "Origem (04/12/2026, caso Marcelo): `inquiry` = consulta; `reservation_request` = PEDIDO de reserva já enviado\npelo hóspede (Request to Book), aguardando o anfitrião aceitar. Ausente = consulta (compatível).",
     "source_path": "src/lib/guest-ai/types.ts",
     "audience": [],
-    "content_hash": "4958c454fc15429ed287bba46f4c3b7e"
+    "content_hash": "2d3dfe014c6e31f3d1a0487affaea142"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/validation/booking-note.ts:0",

@@ -215,6 +215,15 @@ export interface InquiryDetails {
   status: string | null;
   /** Quando o evento chegou ao sistema (ISO). */
   receivedAt: string | null;
+  /**
+   * Origem (04/12/2026, caso Marcelo): `inquiry` = consulta; `reservation_request` = PEDIDO de reserva já enviado
+   * pelo hóspede (Request to Book), aguardando o anfitrião aceitar. Ausente = consulta (compatível).
+   */
+  kind?: "inquiry" | "reservation_request";
+  /** Código preliminar do pedido (ex.: HM4JNBSP3K). Não é reserva confirmada. */
+  confirmationCode?: string | null;
+  /** Pedido enviado e ainda sem decisão do anfitrião: proibido mandar reservar e proibido dizer que está confirmado. */
+  isPendingApproval?: boolean;
 }
 
 export interface GuestContext {

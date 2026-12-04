@@ -1,0 +1,188 @@
+/**
+ * Caso Marcelo (04/12/2026): pedido de reserva (Request to Book) pendente tratado como consulta aberta — a IA mandou
+ * "concluir a reserva por aqui" e, depois, disse que a reserva "já está confirmada"; respostas prolixas e bajuladoras.
+ */
+import { describe, expect, it } from "vitest";
+import { composeTurnPrompt } from "@/lib/guest-ai/composer";
+import { normalizeHistory } from "@/lib/guest-ai/history";
+import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
+import { GUEST_PERSONA, personaPrinciples } from "@/lib/guest-ai/persona";
+import type { InquiryDetails } from "@/lib/guest-ai/types";
+import { loadInquiryDetails, parseReservationRequestPayload } from "@/lib/guest-ai-inquiry/store.server";
+import {
+  checkReplyAgainstDecision,
+  claimsBookingConfirmed,
+  hasEmptyFlattery,
+  hasSacJargon,
+  invitesToBookOnPendingRequest,
+} from "@/lib/guest-ai/validation/commitment-text";
+import { conversationContext, CONV, MSG, row, TEST_GUARD } from "./helpers/b21-fixtures";
+
+const THREAD = "829d4c80-c825-4680-a0bb-513940724a39";
+/** Webhook real reduzido (sem valores além do necessário). */
+const request = (over: { resolved?: boolean; status_type?: string; instant_booked?: boolean } = {}) => ({
+  event: "reservation_request",
+  payload: {
+    resolved: over.resolved ?? false,
+    message_thread_id: THREAD,
+    bms: {
+      amount: "318.07",
+      currency: "BRL",
+      status: "new",
+      channel_reservation_code: "HM4JNBSP3K",
+      rooms: [{ checkin_date: "2026-12-09", checkout_date: "2026-12-11", occ_adults: 2, occ_children: 2, occ_infants: 0 }],
+      raw_message: {
+        reservation: {
+          nights: 2,
+          status_type: over.status_type ?? "pending",
+          instant_booked: over.instant_booked ?? false,
+          confirmation_code: "HM4JNBSP3K",
+          guest_details: { number_of_pets: 0, number_of_adults: 2, number_of_infants: 0, number_of_children: 2 },
+        },
+      },
+    },
+  },
+});
+
+describe("leitura do pedido de reserva", () => {
+  it("datas, hóspedes, código e pendência a partir do webhook real", () => {
+    expect(parseReservationRequestPayload(request(), "2026-12-04T20:32:38Z")).toMatchObject({
+      checkinDate: "2026-12-09",
+      checkoutDate: "2026-12-11",
+      nights: 2,
+      guests: 4,
+      adults: 2,
+      children: 2,
+      infants: 0,
+      pets: 0,
+      kind: "reservation_request",
+      confirmationCode: "HM4JNBSP3K",
+      isPendingApproval: true,
+      status: "pending",
+    });
+  });
+  it("resolvido ou aceito ⇒ não pendente; sem status_type, instant_booked false decide", () => {
+    expect(parseReservationRequestPayload(request({ resolved: true }))!.isPendingApproval).toBe(false);
+    expect(parseReservationRequestPayload(request({ status_type: "accept" }))!.isPendingApproval).toBe(false);
+    const semStatus = request();
+    delete (semStatus.payload.bms.raw_message.reservation as Record<string, unknown>).status_type;
+    expect(parseReservationRequestPayload(semStatus)!.isPendingApproval).toBe(true);
+  });
+  it("raw_message em texto JSON também é lido; sem datas válidas ⇒ null", () => {
+    const r = request();
+    (r.payload.bms as Record<string, unknown>).raw_message = JSON.stringify(r.payload.bms.raw_message);
+    expect(parseReservationRequestPayload(r)!.isPendingApproval).toBe(true);
+    const bad = request();
+    bad.payload.bms.rooms[0]!.checkout_date = "2026-12-08";
+    expect(parseReservationRequestPayload(bad)).toBeNull();
+    expect(parseReservationRequestPayload(null)).toBeNull();
+  });
+  it("loadInquiryDetails lê consulta OU pedido, o mais recente da conversa", async () => {
+    const rows = [{ entity_type: "webhook:reservation_request", payload: request(), first_seen_at: "2026-12-04T20:32:38Z" }];
+    const q: Record<string, unknown> = {};
+    q.select = () => q;
+    q.in = () => q;
+    q.eq = () => q;
+    q.order = () => q;
+    q.limit = () => Promise.resolve({ data: rows, error: null });
+    const r = await loadInquiryDetails({ from: () => q }, `airbnb:${THREAD}`);
+    expect(r).toMatchObject({ kind: "reservation_request", isPendingApproval: true });
+  });
+});
+
+const PENDING: InquiryDetails = {
+  checkinDate: "2026-12-09", checkoutDate: "2026-12-11", nights: 2, guests: 4, adults: 2, children: 2, infants: 0, pets: 0,
+  payoutAmount: 318.07, currency: "BRL", status: "pending", receivedAt: null,
+  kind: "reservation_request", confirmationCode: "HM4JNBSP3K", isPendingApproval: true,
+};
+const compose = (inquiry: InquiryDetails) => {
+  const context = conversationContext({ phase: "inquiry", stay: null, audiences: ["P"] });
+  context.guest = { ...context.guest, inquiry } as never;
+  const history = normalizeHistory([row({ id: MSG, created_at: "2026-12-04T20:32:32.000000+00:00", content: "Hola anfitrión" })], { conversationId: CONV, currentMessageId: MSG });
+  const r = composeTurnPrompt({ context, history }, { guard: TEST_GUARD });
+  if (r.kind !== "prompt") throw new Error(r.kind);
+  return r.prompt.messages[0]!.content as string;
+};
+
+describe("contexto e prompt", () => {
+  it("pedido pendente ⇒ fato ctx:pedido_reserva_pendente, sem valor de repasse", () => {
+    const u = compose(PENDING);
+    expect(u).toContain('"id":"ctx:pedido_reserva_pendente"');
+    expect(u).toContain('"status":"aguardando_aprovacao_do_anfitriao"');
+    expect(u).toContain("HM4JNBSP3K");
+    expect(u).not.toContain("318");
+  });
+  it("consulta comum ⇒ sem o fato", () => {
+    expect(compose({ ...PENDING, kind: "inquiry", isPendingApproval: false, confirmationCode: null })).not.toContain("ctx:pedido_reserva_pendente");
+  });
+  it("a regra de conduta está no prompt da fase de consulta e não nas fases de reserva", () => {
+    expect(buildSystemPrompt("airbnb", GUEST_PERSONA, { phase: "inquiry" })).toMatch(/ctx:pedido_reserva_pendente: o hóspede JÁ enviou o pedido/);
+    expect(buildSystemPrompt("airbnb", GUEST_PERSONA, { phase: "in_stay" })).not.toContain("ctx:pedido_reserva_pendente");
+  });
+});
+
+describe("validador com pedido pendente", () => {
+  const d = (reply: string) => ({ reply, commitmentKinds: [], promisedTimes: [], handoff: { needed: false } }) as never;
+  const ev = { credentialReleaseAllowed: false, lateCheckoutAuthorizedTime: null, humanOwnershipActive: false } as never;
+  const check = (reply: string, pendingRequest = true) =>
+    checkReplyAgainstDecision(d(reply), { officialCheckin: "15:00", officialCheckout: "11:00", inquiry: true, pendingRequest } as never, ev).blocks;
+  const R1 = "Fique à vontade para conferir as datas da viagem no anúncio e concluir a reserva por aqui!";
+  const R2 = "Perfeito, Marcelo! A reserva de 9 a 11 de dezembro já está confirmada por aqui.";
+  it("respostas reais do caso são barradas", () => {
+    expect(check(R1)).toContain("text_booking_invite_on_pending_request");
+    expect(check(R2)).toContain("text_booking_confirmed_on_pending_request");
+  });
+  it("sem pedido pendente, as mesmas regras não se aplicam", () => {
+    expect(check(R2, false)).not.toContain("text_booking_confirmed_on_pending_request");
+    expect(check(R1, false)).not.toContain("text_booking_invite_on_pending_request");
+  });
+  it("resposta correta passa", () => {
+    const ok = "Seu pedido para 9 a 11 de dezembro já chegou e está em análise para confirmação. A suíte fica na Avenida das Cataratas, perto do Dreams Park Show.";
+    expect(check(ok)).toEqual([]);
+  });
+  it.each([
+    ["assim que a reserva for confirmada, envio as instruções", false],
+    ["a reserva ainda não está confirmada", false],
+    ["Sua reserva está confirmada!", true],
+    ["Confirmamos sua reserva.", true],
+    ["Your booking is confirmed.", true],
+    ["Tu reserva está confirmada.", true],
+  ])("claimsBookingConfirmed(%j) = %s", (t, v) => {
+    expect(claimsBookingConfirmed(t)).toBe(v);
+  });
+  it.each([
+    ["Reserve direto pelo anúncio.", true],
+    ["Puede completar la reserva en el anuncio.", true],
+    ["Feel free to complete your booking.", true],
+    ["O check-in é a partir das 15h.", false],
+  ])("invitesToBookOnPendingRequest(%j) = %s", (t, v) => {
+    expect(invitesToBookOnPendingRequest(t)).toBe(v);
+  });
+});
+
+describe("poda de tom", () => {
+  it("bajulação do caso é barrada; elogio com fato passa", () => {
+    expect(hasEmptyFlattery("Olá, Marcelo! Será um prazer receber você e sua família.")).toBe(true);
+    expect(hasEmptyFlattery("Será uma alegria receber você para essa data tão especial!")).toBe(true);
+    expect(hasEmptyFlattery("Atrações incríveis para a família.")).toBe(true);
+    expect(hasEmptyFlattery("A suíte fica a 300 m do Dreams Park Show.")).toBe(false);
+  });
+  it("encerramentos mecânicos de SAC são barrados", () => {
+    for (const t of ["Estou à disposição!", "Fico à sua disposição.", "Conte comigo!", "Fico no aguardo."]) expect(hasSacJargon(t), t).toBe(true);
+    expect(hasSacJargon("O estacionamento fica à disposição dos hóspedes.")).toBe(false);
+  });
+  it("persona sem cerimônia, com concisão proporcional, sem panfletagem e sem cacofonia", () => {
+    const all = personaPrinciples().map((p) => `${p.id}: ${p.guidance}`).join("\n");
+    expect(all).not.toMatch(/hóspede ilustre/);
+    expect(all).toMatch(/short_by_default: Concisão proporcional obrigatória: o padrão é uma a três frases curtas, e mensagem de uma frase curta recebe no máximo duas ou três/);
+    expect(all).toMatch(/no_unsolicited_sales_pitch: .*localização ou distância/);
+    expect(all).toMatch(/boutique_host: .*será um imenso prazer/);
+    expect(all).toMatch(/no_support_catchphrases: .*conte comigo.*fico no aguardo/);
+    expect(all).toMatch(/no_cacophony: .*a acomodação acomoda/);
+  });
+  it("prompt da consulta: estritamente o que foi perguntado", () => {
+    const s = buildSystemPrompt("airbnb", GUEST_PERSONA, { phase: "inquiry" });
+    expect(s).toMatch(/localização ou distância pede só localização ou distância, nunca a lista de camas, ar, piscina/);
+    expect(s).toMatch(/conduza com naturalidade a reservar, uma única vez na conversa, sem urgência artificial nem convite em resposta a cortesia, e em uma frase simples/);
+  });
+});
