@@ -97,9 +97,6 @@ import {
 } from "@/components/admin/TagPicker";
 import { reorderPoiCategories } from "@/lib/poi-taxonomy.functions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
-import {
-  usePrefetchPropertyDetails,
-} from "@/components/admin/PropertyDetailsEditor";
 import { usePresence, useLiveState } from "@/hooks/usePresence";
 import { useRealtimeInvalidate } from "@/hooks/useRealtimeInvalidate";
 import { Check as CheckIcon, X as XIcon, Search, Settings2 } from "lucide-react";
@@ -397,9 +394,6 @@ function PropertyEditor() {
   const [cityCount, setCityCount] = useState(0);
   const placeInputRef = useRef<HTMLInputElement>(null);
   const { data: taxonomyData } = useTaxonomy();
-  // Detalhamento do imóvel já vem carregado em segundo plano: abrir a seção
-  // é instantâneo, sem "Carregando…".
-  usePrefetchPropertyDetails(id);
   // Presença em tempo real: quem mais está nesta mesma tela agora, e o que
   // está digitando (piloto — ver usePresence.ts para estender a outras telas).
   const presence = usePresence(`property:${id}`);
@@ -1042,19 +1036,9 @@ function PropertyEditor() {
         curationOnly: true,
         sections,
         id,
-        property: {
-          ...propertySource,
-          name: derivedName,
-          slug: propertySource.slug || slugify(derivedName),
-          tagline: propertySource.tagline || null,
-          hero_image_url: galleryImages[0] || propertySource.hero_image_url || null,
-          gallery_images: galleryImages,
-          theme_images: {
-            checkin: propertySource.theme_images.checkin || undefined,
-            residencia: propertySource.theme_images.residencia || undefined,
-            faq: propertySource.theme_images.faq || undefined,
-            explore: propertySource.theme_images.explore || undefined,
-          },
+        // CURADORIA (04/12/2026): esta tela só envia o que é dela. Nenhum campo cadastral do imóvel sai daqui:
+        // o cadastro é do Dossiê, e um retrato antigo desta tela nunca pode sobrescrever o que foi editado lá.
+        curation: {
           marketplace_links: propertySource.marketplace_links
             .map((m) => ({
               label: m.label.trim(),
@@ -1062,70 +1046,12 @@ function PropertyEditor() {
               description: m.description.trim() || null,
             }))
             .filter((m) => m.label && m.url),
-          address: propertySource.address || null,
-          maps_url: propertySource.maps_url || null,
-          garage_maps_url: propertySource.garage_maps_url || null,
-          // Desligar o condomínio NÃO apaga os valores: ficam guardados e
-          // voltam se a chave for religada (decisão do cliente, 01/10/2026).
-          in_condominium: propertySource.in_condominium,
-          apartment_number: propertySource.apartment_number.trim() || null,
-          apartment_floor: propertySource.apartment_floor.trim() || null,
-          parking_spots: normalizeParkingSpots(propertySource.parking_spots),
-          has_elevator: propertySource.has_elevator,
-          city: propertySource.city || null,
-          state: propertySource.state || null,
-          country: propertySource.country || null,
-          checkin_time: propertySource.checkin_time || null,
-          checkin_time_max: propertySource.checkin_time_max || null,
-          checkin_note: propertySource.checkin_note || null,
-          checkout_time: propertySource.checkout_time || null,
-          checkout_time_min: propertySource.checkout_time_min || null,
-          checkout_note: propertySource.checkout_note || null,
-          lock_code: propertySource.lock_code || null,
-          lock_label: propertySource.lock_code ? propertySource.lock_label.trim() || "Fechadura" : null,
-          gate_code: propertySource.gate_code || null,
-          gate_label: propertySource.gate_code ? propertySource.gate_label.trim() || "Portão" : null,
-          access_codes_pin:
-            propertySource.gate_code || propertySource.lock_code
-              ? propertySource.access_codes_pin.trim() || null
-              : null,
-          address_note: propertySource.address_note || null,
-          checkin_instructions: propertySource.checkin_instructions || null,
-          checkout_instructions: propertySource.checkout_instructions || null,
-          house_rules: propertySource.house_rules || null,
-          checkin_media: propertySource.checkin_media,
-          gate_instructions: propertySource.gate_code ? propertySource.gate_instructions || null : null,
-          gate_media: propertySource.gate_code ? propertySource.gate_media : [],
-          gate_video_url: propertySource.gate_code ? propertySource.gate_video_url || null : null,
-          lock_instructions: propertySource.lock_code ? propertySource.lock_instructions || null : null,
-          lock_media: propertySource.lock_code ? propertySource.lock_media : [],
-          lock_video_url: propertySource.lock_code ? propertySource.lock_video_url || null : null,
-          wifi_ssid: propertySource.wifi_ssid || null,
-          wifi_password: propertySource.wifi_password || null,
-          host_name: propertySource.host_name || null,
-          host_phone: propertySource.host_phone || null,
-          brand_name: canBrand ? propertySource.brand_name || null : null,
-          brand_logo_url: canBrand ? propertySource.brand_logo_url || null : null,
-
-          // Guias de Check-In & Check-Out sempre exigem o formulário de
-          // primeiro acesso — o campo fica bloqueado na interface.
-          require_access_gate: true,
-          pin_code: propertySource.access_mode === "pin" ? propertySource.pin_code || null : null,
-          pin_expires_at:
-            propertySource.access_mode === "pin" && propertySource.pin_expires_at
-              ? new Date(propertySource.pin_expires_at).toISOString()
-              : null,
-          airbnb_listing_url: propertySource.airbnb_listing_url || airbnbUrl.trim() || null,
         },
         // Apenas "Aqui pertinho" é por imóvel; "Pela cidade" mora em city_references.
         // Só persiste pontos vindos do Google (com place_id).
         recommendations: formToSave.recommendations.filter(
           (r) => r.scope === "nearby" && r.place_id && r.name && r.name.trim().length > 0,
         ),
-        manual: formToSave.manual.filter((m) => m.title),
-        emergency: formToSave.emergency.filter((m) => m.label && m.number),
-        faqs: formToSave.faqs.filter((m) => m.question && m.answer),
-        checkout: formToSave.checkout.filter((m) => m.label),
       };
       const queuedSave = saveQueueRef.current.then(() => save({ data: payload }));
       saveQueueRef.current = queuedSave.then(
@@ -1187,27 +1113,12 @@ function PropertyEditor() {
           curationOnly: true,
           sections: { recommendations: true },
           id,
-          property: {
-            ...form.property,
-            slug: form.property.slug || slugify(form.property.name),
-            tagline: form.property.tagline || null,
-            hero_image_url: galleryImages[0] || form.property.hero_image_url || null,
-            gallery_images: galleryImages,
-            theme_images: {
-              checkin: form.property.theme_images.checkin || undefined,
-              residencia: form.property.theme_images.residencia || undefined,
-              faq: form.property.theme_images.faq || undefined,
-              explore: form.property.theme_images.explore || undefined,
-            },
+          curation: {
             marketplace_links: form.property.marketplace_links
               .map((m) => ({ label: m.label.trim(), url: m.url.trim(), description: m.description.trim() || null }))
               .filter((m) => m.label && m.url),
           },
           recommendations: nearby.filter((r) => r.place_id && r.name && r.name.trim().length > 0),
-          manual: form.manual.filter((m) => m.title),
-          emergency: form.emergency.filter((m) => m.label && m.number),
-          faqs: form.faqs.filter((m) => m.question && m.answer),
-          checkout: form.checkout.filter((m) => m.label),
         };
         await save({ data: payload });
         lastSavedRecsRef.current = snapshot;

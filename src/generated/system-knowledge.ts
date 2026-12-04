@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-04T01:21:11.180Z";
+export const GENERATED_AT = "2026-12-04T12:48:15.557Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -99,10 +99,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "route:/admin/guias",
     "kind": "route",
     "title": "Guias Digitais — tela /admin/guias",
-    "content": "Caminho no sistema: /admin/guias\n\nNo menu do painel esta tela se chama \"Guias Digitais\".",
+    "content": "Caminho no sistema: /admin/guias\n\nNo menu do painel esta tela se chama \"Guias Digitais\".\n\nGuias publicados e curadoria de destinos no ConciergeIA.",
     "source_path": "src/routes/_authenticated/admin.guias.tsx",
     "audience": [],
-    "content_hash": "fcdcf681b735200dde58d86f560bacb1"
+    "content_hash": "c6aa201944a41b246dc429458fcfb238"
   },
   {
     "doc_key": "route:/admin/hospedes",
@@ -123,6 +123,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae789bb04beb8adbbf4bb4eb5dff6b24"
   },
   {
+    "doc_key": "route:/admin/playbook/$id",
+    "kind": "route",
+    "title": "Dossiê do Imóvel | ConciergeIA — tela /admin/playbook/$id",
+    "content": "Caminho no sistema: /admin/playbook/$id\n\nInformações, regras e políticas do imóvel no Dossiê ConciergeIA.",
+    "source_path": "src/routes/_authenticated/admin.playbook.$id.tsx",
+    "audience": [],
+    "content_hash": "d40fe7e6a955d230f0dc5947fcb00050"
+  },
+  {
     "doc_key": "route:/admin/prestadores",
     "kind": "route",
     "title": "Prestadores — tela /admin/prestadores",
@@ -130,6 +139,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/routes/_authenticated/admin.prestadores.tsx",
     "audience": [],
     "content_hash": "e6744b832effcc95b7cbdd664a12deaf"
+  },
+  {
+    "doc_key": "route:/admin/properties/$id",
+    "kind": "route",
+    "title": "Curadoria do Guia | ConciergeIA — tela /admin/properties/$id",
+    "content": "Caminho no sistema: /admin/properties/$id\n\nCuradoria de lugares e recomendações do guia ConciergeIA.",
+    "source_path": "src/routes/_authenticated/admin.properties.$id.tsx",
+    "audience": [],
+    "content_hash": "dbcb8340d0289676d705315f3c8b20a6"
   },
   {
     "doc_key": "route:/admin/proprietarios",
@@ -985,15 +1003,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/GuideAccessGate.tsx",
     "audience": [],
     "content_hash": "1a43778face7123eb6636f53377f99aa"
-  },
-  {
-    "doc_key": "rule:buildInitialState",
-    "kind": "rule",
-    "title": "Regra — buildInitialState",
-    "content": "Pré-carrega o popup com o que já existe nos guias selecionados: o campo\naparece sempre preenchido com o valor atual (quando os guias divergem, o\ncampo fica vazio com aviso — nada é sobrescrito sem edição explícita).",
-    "source_path": "src/components/BulkEditDialog.tsx",
-    "audience": [],
-    "content_hash": "c7d8c644541b6cda766a97f30451c791"
   },
   {
     "doc_key": "rule:buildOccupancy",
@@ -3028,15 +3037,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/webhook.ts",
     "audience": [],
     "content_hash": "fc2f55df9352d6f69a7eb82bc5a037d1"
-  },
-  {
-    "doc_key": "rule:handleSaveClick",
-    "kind": "rule",
-    "title": "Regra — handleSaveClick",
-    "content": "\"Salvar alterações\": só dispara depois da confirmação explícita no\nAlertDialog — sem salvamento automático. Uma edição em massa aplica a\nMESMA alteração em vários guias de uma vez (SÓ os campos/listas\nrealmente editados neste popup; valores divergentes entre os guias\nviram vazio até a pessoa preencher — nunca ficam sobrescritos sem\nintenção), então merece um passo deliberado antes de gravar de verdade.",
-    "source_path": "src/components/BulkEditDialog.tsx",
-    "audience": [],
-    "content_hash": "83aa804f205c1de49deeaea19ea26ede"
   },
   {
     "doc_key": "rule:hasPendingDecision",
@@ -6999,7 +6999,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "48c85fdbcd4ad9af327ce0d551cfc894"
   },
   {
-    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:11859",
+    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:12015",
     "kind": "rule",
     "title": "Regra em PlaybookPage.tsx",
     "content": "DOSSIÊ SEM CAMPOS VAZIOS (24/10/2026): campo manual opcional sem valor não aparece.\nSó os campos-padrão abaixo ficam sempre visíveis; os demais entram pelo\n\"Adicionar campo\" da seção e somem de novo quando o valor é excluído.",
