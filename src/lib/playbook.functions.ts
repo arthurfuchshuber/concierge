@@ -5,6 +5,7 @@ import { mergeHostFacts, type HostListing } from "@/lib/airbnb-host-api";
 import { COLUMN_FIELDS, CREDENTIAL_ENTRY_KEY_PREFIX, ENTRY_FIELDS, LIST_FIELDS, type PlaybookSource } from "@/lib/playbook-build";
 import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
 import { partsFor, partsToColumns } from "@/lib/playbook-parts";
+import { dossierListingSettings } from "@/lib/playbook-listing-fields";
 
 /**
  * PLAYBOOK DO IMÓVEL — leitura e gravação (21/10/2026).
@@ -130,9 +131,10 @@ export const getPlaybook = createServerFn({ method: "POST" })
     }
 
     // Título bruto do anúncio (Channex): dele saem o nome interno e o título público.
-    const listingRes = await dbq<{ listing_meta: { title?: string } | null; normalized: { facts?: PlaybookSource["listingFacts"]; host_listing?: HostListing } | null }>(() =>
-      sb.from("property_listing_raw_data").select("listing_meta, normalized").eq("property_id", id).maybeSingle(),
+    const listingRes = await dbq<{ listing_meta: { title?: string } | null; normalized: { facts?: PlaybookSource["listingFacts"]; host_listing?: HostListing } | null; raw_settings: Record<string, unknown> | null; channex_channel_id: string | null; channex_rate_plan_id: string | null; sync_paused_at: string | null }>(() =>
+      sb.from("property_listing_raw_data").select("listing_meta, normalized, raw_settings, channex_channel_id, channex_rate_plan_id, sync_paused_at").eq("property_id", id).maybeSingle(),
     );
+    if (listingRes.error) throw safeDbError("playbook_listing", listingRes.error);
     const listingTitle = listingRes.error ? null : (listingRes.data?.listing_meta?.title ?? null);
     // Fatos do anfitrião recalculados na leitura (mesma regra da IA): campo novo extraído do bruto guardado aparece sem esperar a sincronização.
     const listingFacts = listingRes.error
@@ -186,6 +188,8 @@ export const getPlaybook = createServerFn({ method: "POST" })
         entries: entryRows,
         listingTitle,
         listingFacts,
+        ...(listingRes.data?.raw_settings ? { listingSettings: dossierListingSettings(listingRes.data.raw_settings) } : {}),
+        listingEditable: Boolean(listingRes.data?.channex_channel_id && listingRes.data?.channex_rate_plan_id && !listingRes.data?.sync_paused_at),
       },
     };
   });

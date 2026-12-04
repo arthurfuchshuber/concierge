@@ -7,6 +7,7 @@ vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
   createServerFn: () => ({ middleware: () => ({ inputValidator: () => ({ handler: () => ({}) }) }) }),
 }));
+vi.mock("@/lib/listing-writeback.functions", () => ({ pushListingSettingsFn: vi.fn(async () => ({ ok: true, sent: [], errors: [] })) }));
 vi.mock("@/lib/playbook.functions", () => ({
   getPlaybook: async () => ({
     propertyId: "p1",
@@ -20,6 +21,8 @@ vi.mock("@/lib/playbook.functions", () => ({
       manuals: [],
       providers: [],
       entries: [],
+      listingEditable: true,
+      listingSettings: { booking_setting: { guest_controls: { allows_pets_as_host: false } }, availability_rule: { default_min_nights: 3, default_max_nights: 30 } },
     },
   }),
   savePlaybookRow: vi.fn(async () => ({ ok: true })),
@@ -41,6 +44,7 @@ vi.mock("@/components/dashboard/OwnerLine", () => ({
 
 import { PlaybookPage } from "@/components/playbook/PlaybookPage";
 import * as playbookFns from "@/lib/playbook.functions";
+import { pushListingSettingsFn } from "@/lib/listing-writeback.functions";
 
 function mount() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -61,6 +65,16 @@ beforeAll(() => {
 });
 
 describe("PlaybookPage (celular)", () => {
+  it("a escolha explícita no Dossiê envia só a permissão de pets", async () => {
+    mount();
+    await screen.findByText("Arthur Tenório");
+    fireEvent.change(screen.getByPlaceholderText("Buscar campo, valor ou observação"), { target: { value: "Animais de estimação" } });
+    fireEvent.click(screen.getByText("Animais de estimação"));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: /^Permitido$/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Salvar$/ }));
+    await vi.waitFor(() => expect(pushListingSettingsFn).toHaveBeenCalledWith({ data: { propertyId: "p1", patch: { guest_controls: { allows_pets_as_host: true } } } }));
+  });
   it("lista plana: (quantidade) ao lado do título, sem legenda, abre uma seção com campos em linhas", async () => {
     mount();
     expect(await screen.findByText("Arthur Tenório")).toBeTruthy();

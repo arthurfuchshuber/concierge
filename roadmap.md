@@ -1,6 +1,6 @@
 # Roadmap
 - [x] Sincronização Channex: envio sem reenvios iguais, consulta de canal com cache, pausa respeitada, falha local explícita e fatos recalculados; leitura pública por evento após 30 min, sem aumentar varreduras Channex; 39 testes passaram.
-- [ ] Cobertura integral de edição: cadastro atual não tem campos estruturados de controles de hóspedes/estadia; falta definir e implementar a edição desses dados, sem interpretar texto livre como autorização de alteração externa.
+- [x] Regras estruturadas no Dossiê: pets, crianças, bebês, fumo, festas, capacidade de pets e estadia mínima/máxima projetados de raw_settings; envio explícito, sem cópias paralelas; 77 testes passaram e controles verificados em 360/393/1280px.
 - [ ] Comprovação externa/reparo histórico: exige leitura autoritativa atual e teste controlado de edição + readback nos dois lados; nenhuma alteração OTA ou reparo de conteúdo foi executado. Consulta local: 13 conexões ativas completas, sem divergências de horários, livro de writeback vazio.
 - [x] Corrigir corpo POST do proxy Channex e preservar texto/ID real: 16 testes passaram, sem novos envios a hóspedes; teste indevido explicado e resposta ao Evan preparada. Publicação ainda necessária.
 - [x] B2: extrator sem testes, teto de 1600 e corte por frase/parágrafo; 1010 trechos, 762,09 → 752,89 KB, 22 truncados; 1 teste passou.
@@ -15,3 +15,4 @@
 - [x] Excluir cadastros fora da Sigma: 14 logins, 33 imóveis e 87 arquivos exclusivos removidos; só Sigma + Arthur/Esther/Josieli (4 usuários, 13 imóveis, 4 vínculos ativos). Migração autorizada 0026 corrige replica identity sem ampliar publicação. Verificação global: zero referências UUID aos excluídos em colunas de usuário/tenant e zero property_id órfãos. 14 avisos enviados.
 - [x] Remover vitrine e recriação automática do código/documentos internos; landing 393/1280px e Sigma autenticada após exclusão verificadas; 3 testes passaram.
 - [ ] Aplicar a remoção da vitrine à versão publicada — depende da publicação pelo titular; versão anterior pode recriar a conta técnica se o antigo link for acessado. Backups históricos e registros externos não foram apagados e não são verificáveis nesta limpeza.
+- [ ] Limpeza integral de editores concorrentes: editor em massa de FAQ retirado (932 linhas), curadoria impedida de regravar campos/listas do Dossiê; inventário dos demais fluxos ainda necessário antes de exclusões seguras. Reparo histórico depende de identificar divergências com fonte autoritativa; nenhuma informação histórica foi apagada.

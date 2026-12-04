@@ -133,6 +133,14 @@ export const Route = createFileRoute("/_authenticated/admin/properties/$id")({
   validateSearch: (s: Record<string, unknown>): { returnTo?: string } => ({
     ...(typeof s.returnTo === "string" && s.returnTo ? { returnTo: s.returnTo } : {}),
   }),
+  head: () => ({ meta: [
+    { title: "Curadoria do Guia | ConciergeIA" },
+    { name: "description", content: "Curadoria de lugares e recomendações do guia ConciergeIA." },
+    { property: "og:title", content: "Curadoria do Guia | ConciergeIA" },
+    { property: "og:description", content: "Curadoria de lugares e recomendações do guia ConciergeIA." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: PropertyEditor,
 });
 
@@ -1031,6 +1039,7 @@ function PropertyEditor() {
         if (!Object.values(sections).some(Boolean)) return;
       }
       const payload = {
+        curationOnly: true,
         sections,
         id,
         property: {
@@ -1175,6 +1184,7 @@ function PropertyEditor() {
       try {
         const galleryImages = form.property.gallery_images.filter((u) => u.trim()).slice(0, 4);
         const payload = {
+          curationOnly: true,
           sections: { recommendations: true },
           id,
           property: {

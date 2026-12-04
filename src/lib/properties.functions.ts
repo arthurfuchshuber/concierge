@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { cleanLocationText, normalizeParkingSpots } from "@/lib/property-location";
 import { untypedTable } from "@/lib/untyped-table";
+import { curationPropertyPatch, curationSectionAllowed } from "@/lib/property-curation";
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,60}[a-z0-9])?$/;
 
@@ -714,6 +715,7 @@ const SavePropertyInput = z.object({
   // aqui só se EDITA um imóvel existente.
   id: z.string().uuid(),
   property: PropertyInput,
+  curationOnly: z.boolean().optional(),
   recommendations: z.array(RecInput).max(2000).default([]),
   manual: z.array(z.object({
     title: z.string().min(1).max(120),
@@ -869,7 +871,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
 
     const sec = data.sections ?? null;
     const want = (k: "property" | "recommendations" | "manual" | "emergency" | "faqs" | "checkout") =>
-      !sec || sec[k] === true;
+      (!data.curationOnly || curationSectionAllowed(k)) && (!sec || sec[k] === true);
 
     if (want("property")) {
       // O update da linha do imóvel dispara gatilhos pesados (reindexação da
@@ -893,7 +895,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
         if (tentativa > 0) await new Promise((r) => setTimeout(r, 400 * tentativa));
         const res = await writeClient
           .from("properties")
-          .update(propertyData)
+          .update(data.curationOnly ? curationPropertyPatch(propertyData) : propertyData)
           .eq("id", propertyId)
           .select("id")
           .maybeSingle();
@@ -905,7 +907,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
       if (!updated) throw new Error("O guia não foi atualizado. Verifique sua permissão e tente novamente.");
       // BIDIRECIONAL (17/10/2026): o que mudou aqui e o Airbnb também guarda (horários,
       // política, reserva instantânea) segue para o anúncio. Melhor esforço: nunca derruba o salvamento.
-      if (beforeBidi) {
+      if (beforeBidi && !data.curationOnly) {
         try {
           const { diffBidirectional } = await import("@/lib/listing-writeback");
           const patch = diffBidirectional(beforeBidi, propertyData as Record<string, unknown>);
@@ -923,7 +925,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
       }
       // Pipeline ativo (03/12/2026): endereço cadastrado ou alterado ⇒ coordenadas, bairro e CEP na hora. Endereço
       // alterado força a reconsulta (bairro/CEP antigos são de outro endereço). Nunca derruba o salvamento.
-      {
+      if (!data.curationOnly) {
         const { addressChanged } = await import("@/lib/property-geo");
         const changed = addressChanged(beforeBidi, propertyData as Record<string, unknown>);
         if (changed !== "untouched") {

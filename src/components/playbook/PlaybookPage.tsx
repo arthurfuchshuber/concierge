@@ -1,3 +1,5 @@
+import { listingField, listingFieldPatch } from "@/lib/playbook-listing-fields";
+import { pushListingSettingsFn } from "@/lib/listing-writeback.functions";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WindowTabs } from "@/components/ds/WindowTabs";
 import { PropertyCover } from "@/components/ds/PropertyCover";
@@ -271,7 +273,17 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const fetchFn = useServerFn(getPlaybook);
-  const saveFn = useServerFn(savePlaybookRow);
+  const saveLocalFn = useServerFn(savePlaybookRow);
+  const pushListingFn = useServerFn(pushListingSettingsFn);
+  const saveFn = async (args: { data: { propertyId: string; rowId: string; value: string; audience?: Audience | undefined } }) => {
+    if (!listingField(args.data.rowId)) return saveLocalFn(args);
+    const result = await pushListingFn({ data: { propertyId: args.data.propertyId, patch: listingFieldPatch(args.data.rowId, args.data.value) } });
+    if (!result.ok) {
+      await qc.invalidateQueries({ queryKey: ["playbook", propertyId] });
+      throw new Error(result.errors.join(" · ") || "Não foi possível atualizar o anúncio.");
+    }
+    return { ok: true };
+  };
   const deleteFn = useServerFn(deletePlaybookRow);
   const noteFn = useServerFn(savePlaybookNote);
   const audFn = useServerFn(savePlaybookAudience);
@@ -347,7 +359,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
     }
     setOpenRows((cur) => (cur.includes(row.id) ? cur : toggleRow(cur, row.id)));
     let draft = row.raw;
-    if (row.edit === "bool") draft = /^Sim/.test(row.value) ? "true" : "false";
+    if (row.edit === "bool" && !listingField(row.id)) draft = /^Sim/.test(row.value) ? "true" : "false";
     if (row.edit === "access") draft = /^Com código/.test(row.value) ? "pin" : "public";
     if (row.edit === "int") draft = row.raw.replace(/\D/g, "");
     setEdit({ id: row.id, draft });
@@ -375,7 +387,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
       return;
     }
     let draft = viewRow.raw;
-    if (viewRow.edit === "bool") draft = /^Sim/.test(viewRow.value) ? "true" : "false";
+    if (viewRow.edit === "bool" && !listingField(viewRow.id)) draft = /^Sim/.test(viewRow.value) ? "true" : "false";
     if (viewRow.edit === "access") draft = /^Com código/.test(viewRow.value) ? "pin" : "public";
     if (viewRow.edit === "int") draft = viewRow.raw.replace(/\D/g, "");
     setVd({ id: viewRow.id, draft, init: draft, au: viewRow.au, parts: { ...(viewRow.parts ?? {}) }, initParts: { ...(viewRow.parts ?? {}) } });
@@ -764,7 +776,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                                 className={`min-w-0 flex-1 whitespace-pre-line block ${r.value.length > 600 ? "max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain pr-1" : ""} ${r.empty ? "italic text-[var(--faint)]" : r.secret ? "font-mono tracking-[0.15em] text-muted-foreground" : "text-foreground"}`}
                               >
                                 {/* Valor editável: o próprio texto sublinhado pontilhado abre a edição (22/11/2026). */}
-                                {r.edit === "parts" ? (
+                                {r.edit === "parts" || listingField(r.id) && r.edit ? (
                                   <span
                                     className="ds-editable"
                                     onClick={(e) => {
@@ -891,7 +903,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
             const unified = !!viewRow.edit && !viewRow.secret && !DOOR_ROW_IDS.has(viewRow.id) && vd?.id === viewRow.id;
             const isParts = viewRow.edit === "parts";
             const groups = isParts ? partsFor(viewRow.id.slice(2)) : null;
-            const canPickAud = !viewRow.secret && !viewRow.id.startsWith("prov:");
+            const canPickAud = !listingField(viewRow.id) && !viewRow.secret && !viewRow.id.startsWith("prov:");
             const canReplicate = !viewRow.empty && !!viewRow.edit && classifyBulkRow(viewRow.id).ok;
             const closeView = () => { setView(null); setAudPick(false); };
             const curAu = unified && vd ? vd.au : viewRow.au;
@@ -1117,7 +1129,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                       <div className={FIELD_LABEL}>{selfName ? selfName.label : "Sua resposta"}</div>
                       <EditField row={er} draft={edit.draft} onChange={(v) => setEdit({ id: er.id, draft: v })} placeholder={selfName?.ph} />
                     </div>
-                    {er.secret ? (
+                    {er.secret || listingField(er.id) ? (
                       <div className="text-xs leading-4 text-muted-foreground">
                         Quem pode ver: <AudienceText au={er.au} /> · {AUDIENCE_HELP[er.au]}
                       </div>
@@ -1450,6 +1462,15 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
 
 function EditField({ row, draft, onChange, placeholder }: { row: PlaybookRow; draft: string; onChange: (v: string) => void; placeholder?: string }) {
   const base = FIELD_BOX;
+  if (listingField(row.id)?.kind === "boolean") {
+    return <div role="radiogroup" aria-label={row.label} className="flex min-w-0 gap-2">
+      {[{ value: "true", label: "Permitido" }, { value: "false", label: "Não permitido" }].map((option) => (
+        <Button key={option.value} type="button" role="radio" aria-checked={draft === option.value}
+          variant={draft === option.value ? "default" : "outline"} className="min-w-0 flex-1 whitespace-normal"
+          onClick={() => onChange(option.value)}>{option.label}</Button>
+      ))}
+    </div>;
+  }
   if (row.edit === "bool") {
     return (
       <select value={draft} onChange={(e) => onChange(e.target.value)} className={`h-10 ${base}`}>

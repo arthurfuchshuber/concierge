@@ -1,3 +1,4 @@
+import { PLAYBOOK_LISTING_FIELDS, listingFieldValue } from "@/lib/playbook-listing-fields";
 import {
   AUDIENCE_LABEL,
   CUSTOM_OBS,
@@ -42,6 +43,9 @@ export type PlaybookSource = {
   listingTitle?: string | null;
   /** Fatos normalizados do anúncio (Channex): `normalized.facts`. */
   listingFacts?: Array<{ key: string; title: string; content: string }>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  listingSettings?: Record<string, any>;
+  listingEditable?: boolean;
 };
 
 export type PlaybookEntry = {
@@ -503,6 +507,28 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
       guideField: !!col || isList || isParts,
       ...(isParts ? { parts: partsFromProperty(meta.key, p) } : {}),
     });
+  }
+
+  // Structured rules are projections of the integration's canonical settings, not new copies.
+  if (src.listingSettings) {
+    const section = sections.find((sec) => sec.num === 4);
+    if (section) {
+      const keys = new Set(PLAYBOOK_LISTING_FIELDS.map((field) => `f:${field.key}`));
+      section.rows = section.rows.filter((row) => !keys.has(row.id) && row.id !== "f:criancas_e_bebes");
+      for (const field of PLAYBOOK_LISTING_FIELDS) {
+        const id = `f:${field.key}`;
+        const value = listingFieldValue(src.listingSettings, id);
+        const empty = value === null;
+        section.rows.push({
+          id, label: field.label, raw: empty ? "" : String(value),
+          value: empty ? EMPTY_TEXT : typeof value === "boolean" ? (value ? "Permitidos" : "Não permitidos") : String(value),
+          empty, secret: false, copy: false, au: "P", note: noteOf(id),
+          obs: "Regra estruturada do anúncio. Usar o valor confirmado, sem presumir permissões quando não informado.",
+          edit: src.listingEditable ? (field.kind === "boolean" ? "bool" : "int") : null,
+          deletable: false, removesRow: false, guideField: src.listingEditable === true,
+        });
+      }
+    }
   }
 
   // FAQs (seção 6, "FAQ & Contatos") — uma linha por pergunta cadastrada.

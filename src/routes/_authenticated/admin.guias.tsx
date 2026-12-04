@@ -80,7 +80,6 @@ import {
 } from "@/components/dashboard/panel-chrome";
 type StatusFilter = "all" | "published" | "draft";
 type AccessFilter = "all" | "public" | "pin";
-import { BulkEditDialog } from "@/components/BulkEditDialog";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminListUserPropertiesFull } from "@/lib/admin-subs.functions";
 import { useImpersonation } from "@/hooks/useImpersonation";
@@ -106,6 +105,14 @@ function guideSearchScore(q: string, p: any): number {
 }
 
 export const Route = createFileRoute("/_authenticated/admin/guias")({
+  head: () => ({ meta: [
+    { title: "Guias Digitais | ConciergeIA" },
+    { name: "description", content: "Guias publicados e curadoria de destinos no ConciergeIA." },
+    { property: "og:title", content: "Guias Digitais | ConciergeIA" },
+    { property: "og:description", content: "Guias publicados e curadoria de destinos no ConciergeIA." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>): { tab?: "imoveis" | "destinos" } =>
     s.tab === "destinos" ? { tab: "destinos" } : {},
   component: GuiasTabs,
@@ -190,7 +197,6 @@ function Dashboard() {
   const viewPreviewUrl = useGuidePreviewUrl(viewSlug);
   const [previewMode, setPreviewMode] = useRestorableState<"mobile" | "desktop" | null>("admin.guias:Dashboard:previewMode", null, { perInstance: true });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [bulkOpen, setBulkOpen] = useRestorableState("admin.guias:Dashboard:bulkOpen", false, { perInstance: true });
   const [expandedGroup, setExpandedGroup] = useRestorableState<string | null>("admin.guias:Dashboard:expandedGroup", null, { perInstance: true });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -657,14 +663,6 @@ function Dashboard() {
             </button>
             <button
               type="button"
-              onClick={() => setBulkOpen(true)}
-              className="flex h-full items-center gap-1.5 px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.04]"
-            >
-              <PenSquare className="size-3.5" />
-              <span>Editar</span>
-            </button>
-            <button
-              type="button"
               onClick={clearSelection}
               title="Limpar seleção (Esc)"
               aria-label="Limpar seleção"
@@ -837,15 +835,6 @@ function Dashboard() {
         </div>
       )}
 
-
-      <BulkEditDialog
-        open={bulkOpen}
-        onOpenChange={setBulkOpen}
-        ids={Array.from(selected)}
-        onSaved={() => {
-          refetch();
-        }}
-      />
 
       <Dialog
         open={viewSlug !== null}

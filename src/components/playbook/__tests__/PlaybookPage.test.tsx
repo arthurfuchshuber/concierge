@@ -7,6 +7,7 @@ vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
   createServerFn: () => ({ middleware: () => ({ inputValidator: () => ({ handler: () => ({}) }) }) }),
 }));
+vi.mock("@/lib/listing-writeback.functions", () => ({ pushListingSettingsFn: vi.fn(async () => ({ ok: true, sent: [], errors: [] })) }));
 vi.mock("@/lib/playbook.functions", () => ({
   getPlaybook: async () => ({
     propertyId: "p1",
