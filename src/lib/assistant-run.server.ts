@@ -17,6 +17,7 @@
  * mesmo RLS. Não existe caminho de escrita paralelo.
  */
 import type { AssistantAsk, AssistantSource, PendingAction } from "@/lib/assistant-types";
+import { requiresExplicitConfirmation } from "@/lib/assistant-types";
 import type { AssistantAskData, AssistantEvent } from "@/lib/assistant-run.shared";
 import { PERSONA } from "@/lib/assistant/persona";
 import { PRINCIPLES } from "@/lib/assistant/principles";
@@ -377,8 +378,10 @@ async function finishTurn(p: {
     .select("assistant_auto_confirm")
     .eq("id", userId)
     .maybeSingle();
+  // Ações críticas (bloqueio Channex, Dossiê, no-show, despesa, lote) nunca saem sem o clique explícito.
   const autoConfirm =
-    (prefRow as { assistant_auto_confirm?: boolean } | null)?.assistant_auto_confirm === true;
+    (prefRow as { assistant_auto_confirm?: boolean } | null)?.assistant_auto_confirm === true &&
+    !requiresExplicitConfirmation(p.pendingAction);
 
   return {
     threadId,

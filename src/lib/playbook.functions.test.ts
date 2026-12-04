@@ -159,13 +159,14 @@ describe("Playbook · funções de servidor", () => {
 
   it("leitura: guarda bairro/CEP do Google uma única vez e usa o título bruto da Channex", async () => {
     results = {
-      properties: { id: PID, name: "Casa X", address: "R. A, 1 - Centro, Foz - PR", lat: -25.5, lng: -54.5, owner_contact_id: null },
+      properties: { id: PID, name: "Casa X", address: "Rua Almirante Barroso, 1 - Centro, Foz - PR", lat: -25.5, lng: -54.5, owner_contact_id: null },
       property_listing_raw_data: { listing_meta: { title: "Conta 1 · Casa X" }, normalized: { facts: [] } },
       property_playbook_entries: [],
     };
     geocode.mockResolvedValue([
-      { district: "Longe", cep: "00000000", lat: 10, lng: 10 },
-      { district: "Centro", cep: "85853705", lat: -25.5, lng: -54.5 },
+      { district: "Longe", cep: "00000000", address: "Rua Almirante Barroso, 1", lat: 10, lng: 10 },
+      { district: "Outra rua", cep: "85853705", address: "Rua Jorge Sanwais, 1", lat: -25.5, lng: -54.5 },
+      { district: "Centro", cep: "85853705", address: "R. Alm. Barroso, 1", label: "Rua Almirante Barroso, 1, Centro", lat: -25.5, lng: -54.5 },
     ]);
     const { getPlaybook } = await import("@/lib/playbook.functions");
     const out = await getPlaybook({ data: { propertyId: PID } });
@@ -195,13 +196,13 @@ describe("Playbook · funções de servidor", () => {
       properties: { id: PID, name: "Casa X", address: "Rua Mato Grosso, 89", city: "Foz do Iguaçu", state: "PR", country: "Brasil", lat: null, lng: null, owner_contact_id: null },
       property_playbook_entries: [],
     };
-    geocode.mockResolvedValue([{ district: "Barro Preto", cep: "30190080", city: "Belo Horizonte", lat: -19.9, lng: -43.9 }]);
+    geocode.mockResolvedValue([{ district: "Barro Preto", cep: "30190080", address: "Rua Mato Grosso, 89", city: "Belo Horizonte", lat: -19.9, lng: -43.9 }]);
     const { getPlaybook } = await import("@/lib/playbook.functions");
     await getPlaybook({ data: { propertyId: PID } });
     expect(geocode).toHaveBeenCalledWith("Rua Mato Grosso, 89, Foz do Iguaçu, PR, Brasil");
     expect(lastOps("property_playbook_entries", "upsert")).toHaveLength(0);
     // Mesma cidade (sem acento/caixa diferentes): aceita, mesmo sem coordenadas no imóvel.
-    geocode.mockResolvedValue([{ district: "Centro", cep: "85851000", city: "FOZ DO IGUACU", lat: -25.5, lng: -54.5 }]);
+    geocode.mockResolvedValue([{ district: "Centro", cep: "85851000", address: "Rua Mato Grosso, 89", city: "FOZ DO IGUACU", lat: -25.5, lng: -54.5 }]);
     await getPlaybook({ data: { propertyId: PID } });
     const saved = lastOps("property_playbook_entries", "upsert").map((o) => o.args[0]);
     expect(saved).toContainEqual(expect.objectContaining({ field_key: "f:bairro", value: "Centro" }));

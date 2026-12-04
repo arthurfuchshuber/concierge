@@ -54,14 +54,19 @@ do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGEN
    - Nenhuma outra ferramenta lê essas colunas, e a IA não copia credencial para nota, pendência, dossiê ou arquivo.
    - Limite conhecido: a resposta do chat fica no histórico da conversa da pessoa, como qualquer mensagem.
 4. Também em 03/12/2026 foram liberadas `consultar_voo_hospede` (AviationStack) e `buscar_locais_rotas` (Google Maps,
-   distância real a pé até 1 km e de carro acima disso, nunca tempo de deslocamento). Reaproveitam os módulos da IA de
+   distância real a pé até 1 km e de carro acima disso; desde 03/12/2026, decisão do titular, também o tempo estimado
+   de deslocamento do Google, apresentado como estimativa em trânsito normal). Reaproveitam os módulos da IA de
    atendimento; sem a chave no ambiente respondem `indisponivel`; a origem do trajeto é sempre o imóvel lido pelo RLS.
 
 ## Pilar 5 — Autonomia sem fragmentação
 
 Ação em lote é UM preview e UMA confirmação (`preparar_criar_pendencia_em_lote`, `preparar_acao_em_lote_pendencias`).
 É proibido transformar um pedido que cobre vários itens em um diálogo "um por um". A confirmação automática é decisão
-da pessoa (`definir_confirmacao_automatica`), nunca da IA.
+da pessoa (`definir_confirmacao_automatica`), nunca da IA. EXCEÇÃO (decisão do titular, 03/12/2026): ações críticas
+nunca são automáticas — remoção de bloqueio na Channex, alteração soberana no Dossiê, no-show, despesa financeira e
+ações em lote exigem sempre o cartão com botões explícitos, mesmo com a confirmação automática ligada. A trava é de
+código (`CRITICAL_ACTION_KINDS` / `requiresExplicitConfirmation` em `assistant-types.ts`, aplicada no servidor e na
+interface), não só de prompt.
 
 ## Pilar 6 — Transparência financeira
 

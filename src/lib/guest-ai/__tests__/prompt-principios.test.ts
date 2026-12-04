@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-03.1");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-02.3");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-04.1");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-04.1");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -163,7 +163,7 @@ describe("Pilar 6 · soberania da equipe", () => {
 describe("princípios de conversa", () => {
   it("verdade, resolução e voz", () => {
     has(
-      /nunca invente horários, distâncias, tempos de deslocamento, prazos, decisões, comodidades ou fatos sobre a equipe \(expediente, escala, motivo de uma demora\)/,
+      /nunca invente horários, distâncias, tempos de deslocamento \(o tempo vem da consulta de trajeto\), prazos, decisões, comodidades ou fatos sobre a equipe \(expediente, escala, motivo de uma demora\)/,
       /Comodidade, serviço ou instalação só se afirma se declarada, e também não se nega sem fonte/,
       /padrões locais como voltagem e plugue/,
       /abra pela resposta objetiva/,
@@ -179,7 +179,7 @@ describe("princípios de conversa", () => {
     has(/\(a\) Risco ou falta essencial/, /\(b\) Defeito que tira o conforto/, /\(c\) Detalhe menor que não impede o uso/, /O hóspede nunca é o zelador/, /sem prometer conserto, reembolso ou compensação/, /Avaliação publicada, cobrança de dano/);
   });
   it("lugares, distâncias e eventos", () => {
-    has(/Situe todo lugar em relação ao imóvel, nunca só pelo bairro/, /distancia_m/, /Tempo de deslocamento não se oferece/, /As ferramentas ficam nos bastidores/, /Eventos só do bloco <eventos_da_cidade>/, /contexto_do_guia/);
+    has(/Situe todo lugar em relação ao imóvel, nunca só pelo bairro/, /distancia_m/, /Tempo de deslocamento você oferece/, /calculate_property_distance/, /estimativa em condições normais de trânsito/, /search_city_places/, /As ferramentas ficam nos bastidores/, /Eventos só do bloco <eventos_da_cidade>/, /contexto_do_guia/);
   });
   it("interlocutor, nome e concordância", () => {
     has(/Quem escreve pode não ser o titular/, /speakerName/, /Nome declarado não prova identidade nem autorização/, /tempo verbal pelo ctx:agora/);

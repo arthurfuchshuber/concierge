@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { parseStreet, sameStreet } from "@/lib/address-street";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mergeHostFacts, type HostListing } from "@/lib/airbnb-host-api";
@@ -45,9 +46,16 @@ const PROPERTY_COLUMNS =
   "address_note, garage_maps_url, has_elevator, airbnb_listing_url, airbnb_rating, airbnb_instant_booking, cleaning_price_normal_cents, cleaning_price_full_cents, " +
   "cleaning_duration_normal_minutes, cleaning_duration_full_minutes, lock_label, lock_instructions, lock_code";
 
-/** Consulta ao Google Places: endereço + cidade + estado + país (sem repetir o que já está no endereço). */
+/**
+ * Consulta ao Google Places (03/12/2026, caso "Apartamento em Foz do Iguaçu!"): SÓ logradouro e número + cidade,
+ * estado e país. Complemento interno (Studio, Apto, Bloco, Casa, Garagem…) e CEP ficam de fora: "Rua Ataláia, 312,
+ * Studio, CEP 85855-715" levou o Google à Rua Jorge Sanwais, no Maracanã. Sem rua com número comprovado ⇒ `""`
+ * (não consulta).
+ */
 export function geoQuery(property: Record<string, unknown>): string {
-  return [property.address, property.city, property.state, property.country]
+  const parts = parseStreet(typeof property.address === "string" ? property.address : null);
+  if (!parts) return "";
+  return [`${parts.street}, ${parts.number}`, property.city, property.state, property.country]
     .map((v) => (typeof v === "string" ? v.trim() : ""))
     .filter(Boolean)
     .join(", ");
@@ -60,19 +68,28 @@ const plain = (t: unknown) =>
     .toLowerCase()
     .trim();
 
+/** Distância máxima entre as coordenadas do cadastro e as do candidato (~800 m). */
+export const GEO_MAX_DELTA = 0.008;
+
 /**
- * Candidato só vale se for da MESMA cidade do imóvel. Com cidade cadastrada, candidato sem cidade ou de outra
- * cidade é recusado; as coordenadas (quando as duas pontas têm) ainda precisam bater. Sem cidade cadastrada,
- * só aceita candidato perto das coordenadas do imóvel — nunca "o primeiro da lista" às cegas.
+ * Candidato do Google só vale se: (1) a via devolvida contém o NOME da via pesquisada (Ataláia ≠ Jorge Sanwais);
+ * (2) é da MESMA cidade do imóvel (com cidade cadastrada); (3) com coordenadas nas duas pontas, está a no máximo
+ * ~800 m; (4) com CEP no próprio cadastro, o CEP do candidato é o mesmo. Sem rua com número no cadastro, nada vale.
  */
 export function geoCandidateMatches(property: Record<string, unknown>) {
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
   const lat = num(property.lat);
   const lng = num(property.lng);
   const city = plain(property.city);
-  return (c: { city?: string | null; lat: number | null; lng: number | null }) => {
+  const parts = parseStreet(typeof property.address === "string" ? property.address : null);
+  const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+  return (c: { city?: string | null; address?: string | null; label?: string | null; cep?: string | null; lat: number | null; lng: number | null }) => {
+    if (!parts) return false;
+    if (!sameStreet(parts.street, c.address) && !sameStreet(parts.street, (c.label ?? "").split(",")[0])) return false;
+    if (parts.cep && c.cep && digits(c.cep) !== digits(parts.cep)) return false;
     const haveCoords = lat !== null && lng !== null && c.lat !== null && c.lng !== null;
-    const coordsOk = haveCoords && Math.abs((c.lat as number) - (lat as number)) < 0.05 && Math.abs((c.lng as number) - (lng as number)) < 0.05;
+    const coordsOk =
+      haveCoords && Math.abs((c.lat as number) - (lat as number)) < GEO_MAX_DELTA && Math.abs((c.lng as number) - (lng as number)) < GEO_MAX_DELTA;
     if (city) return plain(c.city) === city && (!haveCoords || coordsOk);
     return coordsOk;
   };
@@ -180,7 +197,8 @@ export const getPlaybook = createServerFn({ method: "POST" })
         const { searchAddressCandidatesGoogle } = await import("@/lib/maps.functions");
         // Rua e número sozinhos fazem o Google preferir a capital (Foz do Iguaçu virava Belo Horizonte):
         // a consulta leva cidade, estado e país, e o candidato precisa ser da cidade do imóvel.
-        const cands = await searchAddressCandidatesGoogle(geoQuery(property));
+        const query = geoQuery(property);
+        const cands = query ? await searchAddressCandidatesGoogle(query) : [];
         const best = cands.find(geoCandidateMatches(property));
         if (best) {
           const add = [

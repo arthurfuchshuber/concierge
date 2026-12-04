@@ -8,7 +8,7 @@
  *   `calculate_property_distance`: a pé até 1 km, acima de carro) e ordenado do mais próximo para o mais
  *   distante; sem rota confiável, `distancia_m` é `null` (a IA não fala em metros).
  * - Devolve: nome, endereço, categoria, nota e total de avaliações no Google, se está aberto agora,
- *   coordenadas e, fora do Airbnb, o link oficial do Google Maps. Nunca tempo de deslocamento.
+ *   coordenadas e, fora do Airbnb, o link oficial do Google Maps. Inclui o tempo estimado de trajeto (estimativa, não compromisso).
  * - Não usa o Explorar do anfitrião (o Explorar é navegação do hóspede, não base da IA).
  */
 import type { GuestTool, GuestToolContext, ToolResult } from "./contracts";
@@ -240,6 +240,7 @@ export const searchCityPlaces: GuestTool<PlacesArgs> = {
         distancia_m: route?.meters ?? null,
         distancia_texto: route?.text ?? null,
         modalidade: route?.mode ?? null,
+        duracao_texto: route?.duration_text ?? null,
         ...(ctx.surface !== "airbnb" && p.mapsUrl ? { link_google_maps: p.mapsUrl } : {}),
       }));
     return { ok: true, busca: args.query, resultados: items };

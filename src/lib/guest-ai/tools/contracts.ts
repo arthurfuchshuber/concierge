@@ -12,7 +12,8 @@
  *    geográfica do imóvel e a cidade; a política D9 não passa por aqui.
  *  - Argumentos vêm do modelo ⇒ são DADO NÃO CONFIÁVEL: `parse` valida tudo e recusa o resto.
  *  - Falha, prazo ou dado incompleto ⇒ resultado `{ ok: false }`; o turno nunca quebra por causa disso.
- *  - Resultado nunca traz tempo de deslocamento (regra permanente: tempo só se o hóspede insistir, e o
+ *  - Resultado traz distância e tempo estimado de trajeto (decisão do titular 03/12/2026: o tempo é
+ *    estimativa em trânsito normal, nunca compromisso de horário; antes: tempo só se o hóspede insistir, e o
  *    sistema não tem como estimá-lo com segurança).
  */
 import type { LlmToolSpec } from "@/lib/guest-ai/llm/contracts";

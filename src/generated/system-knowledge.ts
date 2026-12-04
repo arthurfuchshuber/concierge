@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-03T23:55:25.480Z";
+export const GENERATED_AT = "2026-12-04T00:42:03.505Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -418,6 +418,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/fiscal.functions.ts",
     "audience": [],
     "content_hash": "8888376aea78406fb6507debbe103393"
+  },
+  {
+    "doc_key": "rule:addressKey",
+    "kind": "rule",
+    "title": "Regra — addressKey",
+    "content": "Chave do endereço: rua + número + cidade, sem acento, sem caixa, sem complemento (Studio n° 4, CEP, bloco). Usa o\nmesmo leitor do geocoding (`address-street.ts`): travessão, hífen isolado e barra não escondem o número\n(\"Rua das Hortênsias, 120 — Centro\").",
+    "source_path": "src/lib/guest-ai/property-complex.ts",
+    "audience": [],
+    "content_hash": "9615a35566cb0fcc44f04ce923ce03f5"
   },
   {
     "doc_key": "rule:adminUpdateSubscription",
@@ -1779,6 +1788,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a4cbf4041070df14943a1116464db51b"
   },
   {
+    "doc_key": "rule:CRITICAL_ACTION_KINDS",
+    "kind": "rule",
+    "title": "Regra — CRITICAL_ACTION_KINDS",
+    "content": "AÇÕES CRÍTICAS (decisão do titular, 03/12/2026): remoção de bloqueio na\nChannex, alteração soberana no Dossiê, marcação de no-show, despesa\nfinanceira e ações em lote NUNCA são automáticas. Mesmo com a confirmação\nautomática ligada (`profiles.assistant_auto_confirm`), o cartão com botões\nexplícitos aparece. A regra mora no código, não só no prompt: o servidor\ndevolve `autoConfirm=false` e a interface confere de novo antes de executar.",
+    "source_path": "src/lib/assistant-types.ts",
+    "audience": [],
+    "content_hash": "e4ff7ec881a19de50f71ccc58e042dab"
+  },
+  {
     "doc_key": "rule:DateEditor",
     "kind": "rule",
     "title": "Regra — DateEditor",
@@ -2655,19 +2673,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:fold",
     "kind": "rule",
     "title": "Regra — fold",
-    "content": "ROTEAMENTO POR CRITICIDADE (02/12/2026, diretiva do titular). O Flash atende a rotina (latência ~2 s, custo de\nfrações de centavo); o modelo de fronteira (`GUEST_AI_DEFAULT_MODEL`, GPT-6 Astra) entra quando a mensagem do\nhóspede traz sinal de incidente, risco à segurança, dano ou atrito sério (litígio, ameaça de cancelamento,\nreclamação grave). Leitura léxica do texto do HÓSPEDE (nunca do prompt composto, que traz o dossiê), sem acento\ne sem caixa. Sinais de propósito específicos: termo comum (\"processo de check-in\", \"vazamento na pia\") não\naciona o Astra. Com o Astra, a corrida protegida do gerador põe o Flash em paralelo se ele demorar; teto do turno,\nteto diário e limites de tokens valem iguais.",
-    "source_path": "src/lib/guest-ai/turn/contracts.ts",
+    "content": "LOGRADOURO + NÚMERO de um endereço cadastrado (03/12/2026). Puro e compartilhado entre o geocoding do Dossiê\n(`playbook.functions.ts`) e a visão de complexo da IA (`guest-ai/property-complex.ts`).\n\nCasos reais que quebravam: \"Rua Ataláia, 312, Studio, CEP 85855-715\" (o complemento e o CEP levaram o Google para a\nRua Jorge Sanwais, no Maracanã) e \"Rua das Hortênsias, 120 — Centro, Foz do Iguaçu - Paraná\" (o travessão escondia o\nnúmero). Regras: travessão, meia-risca, hífen isolado, barra e quebra de linha viram vírgula; CEP sai; o número é o\nprimeiro bloco só de dígitos depois da rua (ou colado no fim do nome da rua); complemento (Studio, Apto, Bloco,\nCasa, Garagem, Sala, Loja, Fundos…) nunca entra.",
+    "source_path": "src/lib/address-street.ts",
     "audience": [],
-    "content_hash": "c8a3c43ed2ca2e0bc01800eab68e3e84"
-  },
-  {
-    "doc_key": "rule:foldText",
-    "kind": "rule",
-    "title": "Regra — foldText",
-    "content": "VISÃO DE COMPLEXO (03/12/2026, caso Murilo · \"Apartamento em Foz do Iguaçu!\", Rua Ataláia 312). O hóspede perguntou se\na piscina era compartilhada e a IA disse que não tinha a confirmação: o contexto escondia que no mesmo endereço a\nconta tem outras 3 unidades, uma delas \"Studio n° 3 com Piscina Compartilhada\".\n\nPuro e determinístico: agrupa imóveis da MESMA conta pelo endereço (rua + número + cidade) e diz a natureza das\náreas externas de lazer do local. O endereço só serve para agrupar; nunca vai ao modelo.\n - `compartilhada`: alguma unidade do local declara no nome/descrição área compartilhada, uso comum, condomínio;\n - `privativa_declarada`: a própria unidade declara piscina/área privativa (exclusiva);\n - `multiplas_unidades`: há outras unidades no local e ninguém declara nada (o roteiro trata como uso comum, salvo\n declaração em contrário no anúncio).\nInterior da acomodação: sempre privativo da reserva.",
-    "source_path": "src/lib/guest-ai/property-complex.ts",
-    "audience": [],
-    "content_hash": "b7079fae35a5f3dad7cb6aa81090e8ce"
+    "content_hash": "8e92a05d584c727ea2b1b7f2d06bba2a"
   },
   {
     "doc_key": "rule:forecastDiffLabel",
@@ -2736,10 +2745,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:geoCandidateMatches",
     "kind": "rule",
     "title": "Regra — geoCandidateMatches",
-    "content": "Candidato só vale se for da MESMA cidade do imóvel. Com cidade cadastrada, candidato sem cidade ou de outra\ncidade é recusado; as coordenadas (quando as duas pontas têm) ainda precisam bater. Sem cidade cadastrada,\nsó aceita candidato perto das coordenadas do imóvel — nunca \"o primeiro da lista\" às cegas.",
+    "content": "Candidato do Google só vale se: (1) a via devolvida contém o NOME da via pesquisada (Ataláia ≠ Jorge Sanwais);\n(2) é da MESMA cidade do imóvel (com cidade cadastrada); (3) com coordenadas nas duas pontas, está a no máximo\n~800 m; (4) com CEP no próprio cadastro, o CEP do candidato é o mesmo. Sem rua com número no cadastro, nada vale.",
     "source_path": "src/lib/playbook.functions.ts",
     "audience": [],
-    "content_hash": "d946a9ac76a580740cada84c46c1c5c9"
+    "content_hash": "99d2a276bd00686ca9eb7094d32fbadb"
+  },
+  {
+    "doc_key": "rule:geoQuery",
+    "kind": "rule",
+    "title": "Regra — geoQuery",
+    "content": "Consulta ao Google Places (03/12/2026, caso \"Apartamento em Foz do Iguaçu!\"): SÓ logradouro e número + cidade,\nestado e país. Complemento interno (Studio, Apto, Bloco, Casa, Garagem…) e CEP ficam de fora: \"Rua Ataláia, 312,\nStudio, CEP 85855-715\" levou o Google à Rua Jorge Sanwais, no Maracanã. Sem rua com número comprovado ⇒ `\"\"`\n(não consulta).",
+    "source_path": "src/lib/playbook.functions.ts",
+    "audience": [],
+    "content_hash": "4a632b6552ad8a56735cea4a1b45cf1d"
   },
   {
     "doc_key": "rule:getAirbnbAiToggles",
@@ -6162,7 +6180,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d6019faf67077787112e40ec8da6346"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:11865",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:11935",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: \"se o usuário\npedir 'dispense a confirmação', então ela tem que acatar e manter isso\nmemorizado para aquele usuário específico\").\n\nA ação segue exatamente o mesmo caminho de sempre — a mutation\n`confirm`, as mesmas server functions das telas, o mesmo RLS. O que\nmuda é só quem dispara: o clique da pessoa ou esta linha. Por isso a\nautonomia não vira privilégio: se ela não pode gravar aquilo, falha\naqui igual falharia no cartão, com o mesmo erro.\n\n`res.autoConfirm` é lido no servidor DEPOIS do turno, então \"dispense\na confirmação\" já vale para a ação preparada nesta mesma mensagem.",
@@ -6171,7 +6189,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c2c5b13052a34cbf91c67dae6cfa570"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:23131",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:23293",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma chamada só para a lista inteira — não um laço de N chamadas como\nna criação em lote. Ali cada imóvel é uma linha nova e um erro no\nmeio não pode derrubar o que já entrou; aqui é um único `IN (...)`\nsobre linhas que já existem, então o banco resolve de uma vez e o\nresultado é tudo-ou-nada, que é o que se espera de \"apague estas\".",
@@ -6180,7 +6198,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fba9ff5bf0bc6d6c1139ad34a9b7f77"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:35614",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:35776",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma DECISÃO não é uma fala — e não pode se parecer com uma.\n\n\"Criar em 9 imóveis\" dito pela IA é uma proposta; gravado no histórico é\num fato. Como bolha de conversa os dois ficariam idênticos, e depois de\nmeses ninguém saberia distinguir o que foi sugerido do que foi feito. Por\nisso o registro de execução sai como uma linha própria, com o ✓ na cor de\nconfirmado e a lista do que foi gravado embaixo.",
@@ -6189,7 +6207,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4ba661e6477dca474d48ff7716a78aaf"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:6419",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:6489",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "HISTÓRICO PERMANENTE (pedido explícito, 09/09/2026).\n\nO servidor devolve a última página e diz se existem mensagens anteriores;\n`older` guarda as páginas já buscadas, na ordem certa. Nada é descartado —\no que existe é uma janela que a pessoa vai abrindo para trás.\n\nCarregar tudo de uma vez seria a única maneira de \"mostrar tudo\" que\ntrava o navegador depois de alguns meses de uso.",
@@ -7143,7 +7161,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28ba8945e3d5e51d0ebac3fe3ff8b0f2"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:8332",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:8402",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).\n\nAqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em\nTODA mensagem do painel — inclusive \"como faço para anexar um vídeo?\",\nque levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido\nde ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta\ninformativa roda em \"alto\", que responde igual e chega bem antes.",
@@ -7188,7 +7206,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0aae97a954ade1f5f04b93a380f9881c"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:10008",
+    "doc_key": "rule:src/lib/assistant-types.ts:10936",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "Conversa a que a mensagem pertence — a interface usa para desenhar a\ndivisória de \"nova conversa\" no histórico contínuo. Só vem do histórico\ngravado; mensagens recém-criadas na tela não precisam dele.",
@@ -7197,7 +7215,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "322fda48734505a60f8aa0baac338d0f"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:10356",
+    "doc_key": "rule:src/lib/assistant-types.ts:11284",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "O que foi EXECUTADO neste turno, em uma linha (\"Criar em 9 imóveis\").\n\nPedido explícito (09/09/2026): o histórico guarda \"todas as decisões\".\nO cartão de confirmação é objeto de tela — some ao confirmar e não deixa\nrastro. Isto é o rastro: fica gravado como mensagem e sobrevive a\nrecarregar, inclusive quando a confirmação automática está ligada e\ncartão nenhum chega a aparecer.",
@@ -7206,7 +7224,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0609b0237b4cc6e11e79f334a5777c85"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:10817",
+    "doc_key": "rule:src/lib/assistant-types.ts:11745",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A tela apontada pela resposta vira link dentro do próprio texto\n(07/09/2026) — não há mais um campo separado nem um chip embaixo da\nmensagem repetindo o mesmo caminho.",
@@ -7215,7 +7233,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea6e0dd752ab44bafbf64ca31f3132f"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:11125",
+    "doc_key": "rule:src/lib/assistant-types.ts:12053",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A pessoa dispensou o cartão de confirmação (`profiles.assistant_auto_\nconfirm`). Com `true`, a interface executa a `pendingAction` na hora, em\nvez de esperar o clique.\n\nPedido explícito (09/09/2026): \"se o usuário pedir 'dispense a\nconfirmação', então ela tem que acatar e manter isso memorizado para\naquele usuário específico\".\n\nVem no envelope da resposta, e não de uma query separada, porque a\npreferência pode ter mudado NESTA mensagem — a IA tem uma ferramenta para\nligá-la, e o valor que interessa é o de depois da conversa.\n\nA autonomia é sobre o CLIQUE, não sobre permissão: a gravação continua\npassando pela mesma server function e pelo mesmo RLS da tela.",
@@ -8673,6 +8691,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "cd417e41be24d7fb2c84ddd6648730f4"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/property-complex.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-complex.ts",
+    "content": "VISÃO DE COMPLEXO (03/12/2026, caso Murilo · \"Apartamento em Foz do Iguaçu!\", Rua Ataláia 312). O hóspede perguntou se\na piscina era compartilhada e a IA disse que não tinha a confirmação: o contexto escondia que no mesmo endereço a\nconta tem outras 3 unidades, uma delas \"Studio n° 3 com Piscina Compartilhada\".\n\nPuro e determinístico: agrupa imóveis da MESMA conta pelo endereço (rua + número + cidade) e diz a natureza das\náreas externas de lazer do local. O endereço só serve para agrupar; nunca vai ao modelo.\n - `compartilhada`: alguma unidade do local declara no nome/descrição área compartilhada, uso comum, condomínio;\n - `privativa_declarada`: a própria unidade declara piscina/área privativa (exclusiva);\n - `multiplas_unidades`: há outras unidades no local e ninguém declara nada (o roteiro trata como uso comum, salvo\n declaração em contrário no anúncio).\nInterior da acomodação: sempre privativo da reserva.",
+    "source_path": "src/lib/guest-ai/property-complex.ts",
+    "audience": [],
+    "content_hash": "a7913c680b29669b61193ef86a91b102"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/slot.server.ts:0",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
@@ -8712,13 +8739,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:0",
     "kind": "rule",
     "title": "Regra em contracts.ts",
-    "content": "TOOL CALLING da ConciergeIA Guest — contrato comum das ferramentas de CONSULTA (07/11/2026).\n\nEsteira extensível: toda ferramenta (lugares, rotas, clima, voos) segue o mesmo\ncontrato — schema JSON para o modelo, validação dos argumentos, execução com prazo e resultado em JSON.\n\nInvariantes (iguais para qualquer ferramenta nova):\n - Só CONSULTA: nenhuma ferramenta escreve no banco, envia mensagem, altera reserva, card ou chamado.\n - Nenhuma ferramenta lê o banco: dado interno (portfólio) chega só por PORTA injetada no contexto, montada fora\n de `tools/` com o turno validado (`data/`), e só traz o que é público no anúncio.\n - Nunca lê nem devolve credenciais: o contexto da ferramenta (`GuestToolContext`) só tem a origem\n geográfica do imóvel e a cidade; a política D9 não passa por aqui.\n - Argumentos vêm do modelo ⇒ são DADO NÃO CONFIÁVEL: `parse` valida tudo e recusa o resto.\n - Falha, prazo ou dado incompleto ⇒ resultado `{ ok: false }`; o turno nunca quebra por causa disso.\n - Resultado nunca traz tempo de deslocamento (regra permanente: tempo só se o hóspede insistir, e o\n sistema não tem como estimá-lo com segurança).",
+    "content": "TOOL CALLING da ConciergeIA Guest — contrato comum das ferramentas de CONSULTA (07/11/2026).\n\nEsteira extensível: toda ferramenta (lugares, rotas, clima, voos) segue o mesmo\ncontrato — schema JSON para o modelo, validação dos argumentos, execução com prazo e resultado em JSON.\n\nInvariantes (iguais para qualquer ferramenta nova):\n - Só CONSULTA: nenhuma ferramenta escreve no banco, envia mensagem, altera reserva, card ou chamado.\n - Nenhuma ferramenta lê o banco: dado interno (portfólio) chega só por PORTA injetada no contexto, montada fora\n de `tools/` com o turno validado (`data/`), e só traz o que é público no anúncio.\n - Nunca lê nem devolve credenciais: o contexto da ferramenta (`GuestToolContext`) só tem a origem\n geográfica do imóvel e a cidade; a política D9 não passa por aqui.\n - Argumentos vêm do modelo ⇒ são DADO NÃO CONFIÁVEL: `parse` valida tudo e recusa o resto.\n - Falha, prazo ou dado incompleto ⇒ resultado `{ ok: false }`; o turno nunca quebra por causa disso.\n - Resultado traz distância e tempo estimado de trajeto (decisão do titular 03/12/2026: o tempo é\n estimativa em trânsito normal, nunca compromisso de horário; antes: tempo só se o hóspede insistir, e o\n sistema não tem como estimá-lo com segurança).",
     "source_path": "src/lib/guest-ai/tools/contracts.ts",
     "audience": [],
-    "content_hash": "8087f880a0a1d8dd785ee524f2318f78"
+    "content_hash": "c6829211601af59cc9a2fa87383803a5"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:1822",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:1929",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Termos privados do turno que NUNCA saem numa busca externa (nome do hóspede, por exemplo). Comparação sem\nacento e sem caixa; a consulta que contém algum é recusada (`argumentos_invalidos`).",
@@ -8766,19 +8793,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/tools/google-places.ts:0",
     "kind": "rule",
     "title": "Regra em google-places.ts",
-    "content": "Ferramenta `search_city_places` — busca estabelecimentos reais no Google Places (consulta em tempo real).\n\n- Busca por texto na cidade do imóvel, com viés de localização ao redor da porta do imóvel quando há\n coordenadas; até `PLACES_MAX_RESULTS` resultados; estabelecimentos fechados definitivamente ou\n temporariamente são descartados.\n- Cada resultado já vem com a distância REAL de trajeto a partir do imóvel (mesma regra de\n `calculate_property_distance`: a pé até 1 km, acima de carro) e ordenado do mais próximo para o mais\n distante; sem rota confiável, `distancia_m` é `null` (a IA não fala em metros).\n- Devolve: nome, endereço, categoria, nota e total de avaliações no Google, se está aberto agora,\n coordenadas e, fora do Airbnb, o link oficial do Google Maps. Nunca tempo de deslocamento.\n- Não usa o Explorar do anfitrião (o Explorar é navegação do hóspede, não base da IA).",
+    "content": "Ferramenta `search_city_places` — busca estabelecimentos reais no Google Places (consulta em tempo real).\n\n- Busca por texto na cidade do imóvel, com viés de localização ao redor da porta do imóvel quando há\n coordenadas; até `PLACES_MAX_RESULTS` resultados; estabelecimentos fechados definitivamente ou\n temporariamente são descartados.\n- Cada resultado já vem com a distância REAL de trajeto a partir do imóvel (mesma regra de\n `calculate_property_distance`: a pé até 1 km, acima de carro) e ordenado do mais próximo para o mais\n distante; sem rota confiável, `distancia_m` é `null` (a IA não fala em metros).\n- Devolve: nome, endereço, categoria, nota e total de avaliações no Google, se está aberto agora,\n coordenadas e, fora do Airbnb, o link oficial do Google Maps. Inclui o tempo estimado de trajeto (estimativa, não compromisso).\n- Não usa o Explorar do anfitrião (o Explorar é navegação do hóspede, não base da IA).",
     "source_path": "src/lib/guest-ai/tools/google-places.ts",
     "audience": [],
-    "content_hash": "9a07e6b7248096be5c543c8b8ce97bc7"
+    "content_hash": "73c5259acf526f8c0434bff769a2eca3"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/tools/google-routes.ts:0",
     "kind": "rule",
     "title": "Regra em google-routes.ts",
-    "content": "Ferramenta `calculate_property_distance` — distância REAL de trajeto a partir da porta do imóvel.\n\n- Origem: SEMPRE as coordenadas do cadastro do imóvel do turno (`GuestToolContext.origin`); o modelo\n nunca escolhe a origem. Sem coordenadas ⇒ `sem_origem` (a IA não fala em metros).\n- Destino: endereço/nome do lugar ou \"lat,lng\". Texto sem a cidade recebe a cidade do imóvel, para o\n Google não resolver um homônimo em outro lugar.\n- Modo: trajeto a pé primeiro; até 1 km vale a pé, acima disso vale o trajeto de carro (sem rota de\n carro, fica o a pé). Distância Matrix do Google pelo mesmo gateway do Maps.\n- Devolve só distância (metros + texto \"420 m\" / \"1,8 km\") e modalidade. NUNCA tempo de deslocamento.\n- Trajeto acima de `ROUTE_MAX_PLAUSIBLE_M` ⇒ `sem_rota` (sinal de que o Google achou outro lugar).",
+    "content": "Ferramenta `calculate_property_distance` — distância REAL de trajeto a partir da porta do imóvel.\n\n- Origem: SEMPRE as coordenadas do cadastro do imóvel do turno (`GuestToolContext.origin`); o modelo\n nunca escolhe a origem. Sem coordenadas ⇒ `sem_origem` (a IA não fala em metros).\n- Destino: endereço/nome do lugar ou \"lat,lng\". Texto sem a cidade recebe a cidade do imóvel, para o\n Google não resolver um homônimo em outro lugar.\n- Modo: trajeto a pé primeiro; até 1 km vale a pé, acima disso vale o trajeto de carro (sem rota de\n carro, fica o a pé). Distância Matrix do Google pelo mesmo gateway do Maps.\n- Devolve distância (metros + texto \"420 m\" / \"1,8 km\"), modalidade e, desde 03/12/2026 (decisão do titular), o\n TEMPO ESTIMADO do Google para a modalidade e, na ferramenta de distância, a pé e de carro (\"15 min\", \"1h 20 min\").\n É estimativa em condições normais de trânsito; a IA apresenta como tal.\n- Trajeto acima de `ROUTE_MAX_PLAUSIBLE_M` ⇒ `sem_rota` (sinal de que o Google achou outro lugar).",
     "source_path": "src/lib/guest-ai/tools/google-routes.ts",
     "audience": [],
-    "content_hash": "40f7db5709923db079924841a305b676"
+    "content_hash": "ae42c9a0917fcb73015abb48ca1ecc7f"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/tools/portfolio-search.ts:0",
@@ -10309,6 +10336,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/reservation-records.functions.ts",
     "audience": [],
     "content_hash": "5466f9ea3e08cdabbfbabcc320fb53aa"
+  },
+  {
+    "doc_key": "rule:TRAVEL_CONTEXT",
+    "kind": "rule",
+    "title": "Regra — TRAVEL_CONTEXT",
+    "content": "TEMPO DE TRAJETO NÃO É HORÁRIO (decisão do titular, 03/12/2026): \"leva 20 minutos de carro\", \"cerca de 1h 20 min\na pé\" é estimativa de deslocamento (Google, trânsito normal), não compromisso de horário. Na oração com contexto de\ntrajeto, as durações saem antes de extrair horários — \"1h de carro\" deixa de virar \"01:00\" e não conta como\npermissão de entrada antecipada nem como divergência de horário. Fora de contexto de trajeto, nada muda.",
+    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
+    "audience": [],
+    "content_hash": "99c7e2b48b320e23fb301cd5260e3aaa"
   },
   {
     "doc_key": "rule:trimSeries",

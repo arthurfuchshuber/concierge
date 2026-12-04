@@ -25,7 +25,7 @@
 import type { CommitmentKind, ModelDecision, PromisedTime } from "@/lib/guest-ai/orchestrator/contracts";
 import { findCalendarCollisions, type PropertyCalendarOccupancy } from "@/lib/guest-ai/calendar-occupancy";
 
-export const TEXT_COMMITMENT_VERSION = "text-commitment.2026-12-01.1";
+export const TEXT_COMMITMENT_VERSION = "text-commitment.2026-12-04.1";
 
 export type TextClaimModality = "promise" | "completed";
 export interface TextClaim {
@@ -268,6 +268,18 @@ const EXIT_GRANT = /\b(pode(m)? (sair|ficar|fazer (o )?check.?out)|you can (chec
 /** Horários: 13:00, 13h, 13h30, 13 horas, 1 pm, meio-dia. */
 const TIME = /\b(\d{1,2})(?:(?::|h)(\d{2}))?\s*(h\b|horas\b|hrs?\b|am\b|pm\b)?|\b(meio.?dia|meia.?noite|noon|midnight|mediodia|medianoche)\b/g;
 
+/**
+ * TEMPO DE TRAJETO NÃO É HORÁRIO (decisão do titular, 03/12/2026): "leva 20 minutos de carro", "cerca de 1h 20 min
+ * a pé" é estimativa de deslocamento (Google, trânsito normal), não compromisso de horário. Na oração com contexto de
+ * trajeto, as durações saem antes de extrair horários — "1h de carro" deixa de virar "01:00" e não conta como
+ * permissão de entrada antecipada nem como divergência de horário. Fora de contexto de trajeto, nada muda.
+ */
+const TRAVEL_CONTEXT = /\b(carro|a pe|caminhad\w*|caminhando|andando|uber|taxi|onibus|trajeto|deslocamento|de distancia|transito|by car|drive|driving|walk\w*|on foot|ride|en (auto|coche|carro)|caminando|a pie|trafico|manejando)\b/;
+const TRAVEL_DURATION = /\b(?:leva\w*|cerca de|aproximadamente|aprox|uns|umas|em torno de|mais ou menos|em|takes?|about|around|roughly|approximately|tarda\w*|unos|unas|alrededor de|en)?\s*\d{1,2}\s*(?:h(?:oras?|rs?)?|hours?)\b(?:\s*(?:e|and|y)?\s*\d{1,2}\s*(?:min\w*|m\b))?|\b\d{1,3}\s*(?:min\w*|m\b)/g;
+export function stripTravelDurations(clause: string): string {
+  return TRAVEL_CONTEXT.test(clause) ? clause.replace(TRAVEL_DURATION, " ") : clause;
+}
+
 function timesIn(c: string): string[] {
   const out: string[] = [];
   for (const m of c.matchAll(TIME)) {
@@ -311,7 +323,8 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
   let grantsWithoutOfficialTime = 0;
   // Oração = trecho entre pontuações (vírgula inclusive): atenuadores valem só onde aparecem.
   const clauses = text.split(/[.!?;,\n]+|\s(?:mas|porem|but|pero)\s/).map((c) => c.trim()).filter(Boolean);
-  clauses.forEach((c, i) => {
+  clauses.forEach((raw, i) => {
+    const c = stripTravelDurations(raw);
     const hedged = has(c, hedgeRe);
     const promise = has(c, PROMISE);
     const firstDone = has(c, FIRST_PERSON_DONE);

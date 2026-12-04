@@ -41,6 +41,7 @@ import { savePlaybookRow } from "@/lib/playbook.functions";
 import { extFor, inferKind } from "@/components/dashboard/record-draft";
 import { enviarMidia } from "@/lib/media-upload";
 import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assistant-types";
+import { requiresExplicitConfirmation } from "@/lib/assistant-types";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
 import { ChatChart, isChartBlock } from "@/components/assistant/ChatChart";
@@ -311,7 +312,11 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
        * `res.autoConfirm` é lido no servidor DEPOIS do turno, então "dispense
        * a confirmação" já vale para a ação preparada nesta mesma mensagem.
        */
-      if (res.autoConfirm && res.message.pendingAction) {
+      if (
+        res.autoConfirm &&
+        res.message.pendingAction &&
+        !requiresExplicitConfirmation(res.message.pendingAction)
+      ) {
         setPending(null);
         confirm.mutate(res.message.pendingAction);
         return;
