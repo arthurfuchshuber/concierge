@@ -193,7 +193,7 @@ describe("buscar_locais_rotas", () => {
       mensagem: MSG_MAPS_OFF,
     });
   });
-  it("distância: a pé até 1 km, em metros; acima, de carro em km; sem tempo de deslocamento", async () => {
+  it("distância: a pé até 1 km, em metros; acima, de carro em km; com tempo estimado", async () => {
     const env = { GOOGLE_MAPS_API_KEY: "k" };
     const perto = vi.fn(async () => ({ ok: true, status: 200, json: async () => MATRIX_OK(420) }));
     const a = (await tool("buscar_locais_rotas", withCoords, { env, maps: perto }).execute({
@@ -220,7 +220,8 @@ describe("buscar_locais_rotas", () => {
       distancia_texto: "1,8 km",
       modalidade: "carro",
     });
-    expect(JSON.stringify(b)).not.toMatch(/duracao|tempo|segundos|duration/i);
+    expect(b).toMatchObject({ duracao_texto: "10 min", duracao_carro: "10 min" });
+    expect(String(b.observacao_tempo)).toMatch(/estimativa/);
   });
   it("locais: busca no Places e devolve cada resultado com a distância real", async () => {
     const env = { GOOGLE_MAPS_API_KEY: "k" };

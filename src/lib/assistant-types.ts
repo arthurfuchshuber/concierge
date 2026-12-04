@@ -257,6 +257,23 @@ export type PendingAction = {
   preview: ActionPreviewRow[];
 };
 
+/**
+ * AÇÕES CRÍTICAS (decisão do titular, 03/12/2026): remoção de bloqueio na
+ * Channex, alteração soberana no Dossiê, marcação de no-show, despesa
+ * financeira e ações em lote NUNCA são automáticas. Mesmo com a confirmação
+ * automática ligada (`profiles.assistant_auto_confirm`), o cartão com botões
+ * explícitos aparece. A regra mora no código, não só no prompt: o servidor
+ * devolve `autoConfirm=false` e a interface confere de novo antes de executar.
+ */
+export const CRITICAL_ACTION_KINDS: ReadonlySet<AssistantAction["kind"]> = new Set<
+  AssistantAction["kind"]
+>(["manual_block_remove", "dossier_update", "no_show", "ledger_expense", "create_task_bulk", "task_bulk"]);
+
+/** `true` quando a ação exige o clique explícito no cartão, sempre. */
+export function requiresExplicitConfirmation(pending: PendingAction | null | undefined): boolean {
+  return !!pending && CRITICAL_ACTION_KINDS.has(pending.action.kind);
+}
+
 /** De onde saiu a resposta — exibido abaixo da mensagem. */
 export type AssistantSource = {
   label: string;

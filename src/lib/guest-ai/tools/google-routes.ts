@@ -7,7 +7,9 @@
  *   Google não resolver um homônimo em outro lugar.
  * - Modo: trajeto a pé primeiro; até 1 km vale a pé, acima disso vale o trajeto de carro (sem rota de
  *   carro, fica o a pé). Distância Matrix do Google pelo mesmo gateway do Maps.
- * - Devolve só distância (metros + texto "420 m" / "1,8 km") e modalidade. NUNCA tempo de deslocamento.
+ * - Devolve distância (metros + texto "420 m" / "1,8 km"), modalidade e, desde 03/12/2026 (decisão do titular), o
+ *   TEMPO ESTIMADO do Google para a modalidade e, na ferramenta de distância, a pé e de carro ("15 min", "1h 20 min").
+ *   É estimativa em condições normais de trânsito; a IA apresenta como tal.
  * - Trajeto acima de `ROUTE_MAX_PLAUSIBLE_M` ⇒ `sem_rota` (sinal de que o Google achou outro lugar).
  */
 import { parseDistanceMatrix, type LatLng } from "@/lib/route-distance";
@@ -17,9 +19,31 @@ export const WALK_LIMIT_M = 1_000;
 export const ROUTE_MAX_PLAUSIBLE_M = 150_000;
 /** Destinos por consulta (a ferramenta de lugares mede vários de uma vez). */
 export const ROUTE_MAX_BATCH = 10;
+/** Acima disso o tempo a pé não é oferecido (ninguém caminha até o aeroporto). */
+export const WALK_TIME_MAX_M = 5_000;
 
 export type Destination = LatLng | string;
-export type PropertyRoute = { meters: number; text: string; mode: "a_pe" | "carro" };
+export type PropertyRoute = {
+  meters: number;
+  text: string;
+  mode: "a_pe" | "carro";
+  /** Tempo estimado do Google na modalidade escolhida; `null` quando o Google não devolveu. */
+  seconds: number | null;
+  duration_text: string | null;
+  /** Tempo a pé e de carro, quando consultados (a ferramenta de distância consulta os dois). */
+  walkSeconds?: number | null;
+  driveSeconds?: number | null;
+};
+
+/** "15 min", "1h", "1h 20 min" (arredondado ao minuto, mínimo 1 min). */
+export function formatDuration(seconds: number | null | undefined): string | null {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return null;
+  const min = Math.max(1, Math.round(seconds / 60));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h}h ${m} min` : `${h}h`;
+}
 
 const COORDS = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
 
@@ -92,12 +116,14 @@ export async function routesFromProperty(
   dests: readonly Destination[],
   http: MapsHttp,
   signal: AbortSignal,
+  opts: { bothModes?: boolean } = {},
 ): Promise<Array<PropertyRoute | null>> {
   if (!validPoint(origin) || dests.length === 0) return dests.map(() => null);
   const batch = dests.slice(0, ROUTE_MAX_BATCH);
   const walk = await matrix(http, origin, batch, "walking", signal);
-  const far = batch.map((_, i) => i).filter((i) => !walk[i] || walk[i]!.meters >= WALK_LIMIT_M);
-  const drive: Array<{ meters: number } | null> = batch.map(() => null);
+  // de carro: só os longe (lugares) ou todos (distância pedida, para dar o tempo de carro também)
+  const far = batch.map((_, i) => i).filter((i) => opts.bothModes || !walk[i] || walk[i]!.meters >= WALK_LIMIT_M);
+  const drive: Array<{ meters: number; seconds: number | null } | null> = batch.map(() => null);
   if (far.length > 0) {
     try {
       const d = await matrix(
@@ -107,7 +133,7 @@ export async function routesFromProperty(
         "driving",
         signal,
       );
-      far.forEach((i, k) => (drive[i] = d[k] ? { meters: d[k]!.meters } : null));
+      far.forEach((i, k) => (drive[i] = d[k] ? { meters: d[k]!.meters, seconds: d[k]!.seconds } : null));
     } catch (e) {
       if (signal.aborted) throw e;
       // sem trajeto de carro: os destinos longe ficam com o trajeto a pé (quando houver)
@@ -118,13 +144,29 @@ export async function routesFromProperty(
     const d = drive[i];
     let meters: number | null = null;
     let mode: "a_pe" | "carro" = "a_pe";
-    if (w && w.meters < WALK_LIMIT_M) meters = w.meters;
-    else if (d) {
+    let seconds: number | null = null;
+    if (w && w.meters < WALK_LIMIT_M) {
+      meters = w.meters;
+      seconds = w.seconds;
+    } else if (d) {
       meters = d.meters;
       mode = "carro";
-    } else if (w) meters = w.meters;
+      seconds = d.seconds;
+    } else if (w) {
+      meters = w.meters;
+      seconds = w.seconds;
+    }
     if (meters === null || meters > ROUTE_MAX_PLAUSIBLE_M) return null;
-    return { meters, text: formatDistance(meters), mode };
+    return {
+      meters,
+      text: formatDistance(meters),
+      mode,
+      seconds,
+      duration_text: formatDuration(seconds),
+      // a pé só se fizer sentido caminhar (até ~5 km); 18 km a pé até as Cataratas não é sugestão
+      walkSeconds: w && w.meters <= WALK_TIME_MAX_M ? w.seconds : null,
+      driveSeconds: d && d.meters <= ROUTE_MAX_PLAUSIBLE_M ? d.seconds : null,
+    };
   });
   return [...out, ...dests.slice(ROUTE_MAX_BATCH).map(() => null)];
 }
@@ -137,7 +179,7 @@ export const calculatePropertyDistance: GuestTool<DistanceArgs> = {
   spec: {
     name: "calculate_property_distance",
     description:
-      "Calcula a distância REAL de trajeto (Google Maps) da porta do imóvel do hóspede até um destino. Use antes de citar metros ou quilômetros de um lugar que não veio com distância. Devolve só distância e modalidade (a pé até 1 km; acima, de carro); nunca tempo.",
+      "Calcula a distância REAL de trajeto (Google Maps) da porta do imóvel do hóspede até um destino, com o tempo estimado do Google a pé e de carro. Use antes de citar metros, quilômetros ou quanto tempo leva até um lugar que não veio com distância (aeroporto, fronteira, Cataratas, centro). Devolve distância, modalidade sugerida (a pé até 1 km; acima, de carro) e os tempos; o tempo é estimativa em condições normais de trânsito e deve ser apresentado assim.",
     parameters: {
       type: "object",
       properties: {
@@ -165,6 +207,7 @@ export const calculatePropertyDistance: GuestTool<DistanceArgs> = {
       [anchoredDestination(args.destination, ctx)],
       deps.http,
       deps.signal,
+      { bothModes: true },
     );
     if (!route) return { ok: false, erro: "sem_rota" };
     return {
@@ -173,6 +216,10 @@ export const calculatePropertyDistance: GuestTool<DistanceArgs> = {
       distancia_m: route.meters,
       distancia_texto: route.text,
       modalidade: route.mode,
+      duracao_texto: route.duration_text,
+      duracao_a_pe: formatDuration(route.walkSeconds),
+      duracao_carro: formatDuration(route.driveSeconds),
+      observacao_tempo: "estimativa do Google em condições normais de trânsito",
     };
   },
 };

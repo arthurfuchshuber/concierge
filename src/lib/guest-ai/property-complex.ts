@@ -11,6 +11,8 @@
  *    declaração em contrário no anúncio).
  * Interior da acomodação: sempre privativo da reserva.
  */
+import { parseStreet, streetNameTokens } from "@/lib/address-street";
+
 const foldText = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export interface ComplexUnit {
@@ -33,36 +35,18 @@ export interface PropertyComplex {
   sharedSource: string | null;
 }
 
-/** Chave do endereço: rua + número + cidade, sem acento, sem caixa, sem complemento (Studio n° 4, CEP, bloco). */
-export function addressKey(
-  address: string | null | undefined,
-  city: string | null | undefined,
-): string | null {
-  const a = foldText(String(address ?? ""))
-    .replace(/[^a-z0-9,\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const c = foldText(String(city ?? ""))
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!a || !c) return null;
-  const parts = a
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean);
-  const street = parts[0] ?? "";
-  // número: o primeiro trecho só de dígitos depois da rua (ou no fim do nome da rua: "Rua X 312")
-  let number = parts.slice(1).find((p) => /^\d{1,6}[a-z]?$/.test(p)) ?? null;
-  let streetName = street;
-  if (!number) {
-    const m = /^(.*\D)\s(\d{1,6}[a-z]?)$/.exec(street);
-    if (m) {
-      streetName = m[1]!.trim();
-      number = m[2]!;
-    }
-  }
-  if (!streetName || !number) return null;
-  return `${streetName}|${number}|${c}`;
+/**
+ * Chave do endereço: rua + número + cidade, sem acento, sem caixa, sem complemento (Studio n° 4, CEP, bloco). Usa o
+ * mesmo leitor do geocoding (`address-street.ts`): travessão, hífen isolado e barra não escondem o número
+ * ("Rua das Hortênsias, 120 — Centro").
+ */
+export function addressKey(address: string | null | undefined, city: string | null | undefined): string | null {
+  const c = foldText(String(city ?? "")).replace(/\s+/g, " ").trim();
+  const parts = parseStreet(address);
+  if (!parts || !c) return null;
+  const street = streetNameTokens(parts.street).join(" ");
+  if (!street) return null;
+  return `${street}|${parts.number.toLowerCase()}|${c}`;
 }
 
 const SHARED =

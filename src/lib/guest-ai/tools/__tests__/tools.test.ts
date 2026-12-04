@@ -24,6 +24,7 @@ import {
   anchoredDestination,
   calculatePropertyDistance,
   formatDistance,
+  formatDuration,
   routesFromProperty,
 } from "@/lib/guest-ai/tools/google-routes";
 import { originFrom } from "@/lib/guest-ai/data/property-origin.server";
@@ -42,8 +43,6 @@ const call = (name: string, args: unknown, id = "call_1") => ({
   name,
   arguments: typeof args === "string" ? args : JSON.stringify(args),
 });
-const noTime = (s: string) =>
-  expect(s).not.toMatch(/minut|min\b|segund|seconds|duration|duracao|tempo|hora/i);
 
 // ───────────── (a) schemas ─────────────
 
@@ -180,7 +179,7 @@ describe("(a) schemas das ferramentas", () => {
 // ───────────── (b) sucesso ─────────────
 
 describe("(b) Places e rotas reais (transporte falso)", () => {
-  it("busca: fechados fora, distância real de trajeto, do mais próximo para o mais distante, sem tempo", async () => {
+  it("busca: fechados fora, distância real de trajeto, do mais próximo para o mais distante, tempo só quando o Google devolve", async () => {
     const { http, calls } = fakeMaps({
       places: PLACES_RESPONSE,
       walk: (d) => (d.startsWith("-25.516100") ? { meters: 420 } : { meters: 2_600 }),
@@ -209,7 +208,8 @@ describe("(b) Places e rotas reais (transporte falso)", () => {
     });
     // link de host não oficial descartado
     expect(items[0]).not.toHaveProperty("link_google_maps");
-    noTime(JSON.stringify(r));
+    // tempo estimado do próprio Google (o transporte falso devolve 600 s)
+    expect(items[0]).toMatchObject({ duracao_texto: "10 min" });
     // origem = coordenadas do imóvel; viés ao redor dele; cidade na busca
     const body = JSON.parse(calls[0]!.body!);
     expect(body.textQuery).toBe("pizzaria em Foz do Iguaçu, PR, Brasil");
@@ -237,7 +237,7 @@ describe("(b) Places e rotas reais (transporte falso)", () => {
     expect(b).not.toHaveProperty("locationBias");
   });
 
-  it("rota: a pé até 1 km; acima, de carro; só distância e modalidade", async () => {
+  it("rota: a pé até 1 km; acima, de carro; distância, modalidade e tempo estimado a pé e de carro", async () => {
     const near = fakeMaps({ walk: () => ({ meters: 640, seconds: 480 }) });
     const r1 = await calculatePropertyDistance.execute({ destination: "Padaria Central" }, CTX, {
       http: near.http,
@@ -249,8 +249,13 @@ describe("(b) Places e rotas reais (transporte falso)", () => {
       distancia_m: 640,
       distancia_texto: "640 m",
       modalidade: "a_pe",
+      duracao_texto: "8 min",
+      duracao_a_pe: "8 min",
+      duracao_carro: null,
+      observacao_tempo: "estimativa do Google em condições normais de trânsito",
     });
-    expect(near.calls).toHaveLength(1);
+    // a pé + de carro (o tempo de carro também é oferecido quando a distância é pedida)
+    expect(near.calls).toHaveLength(2);
     const far = fakeMaps({
       walk: () => ({ meters: 18_400 }),
       drive: () => ({ meters: 21_750, seconds: 1_500 }),
@@ -266,8 +271,11 @@ describe("(b) Places e rotas reais (transporte falso)", () => {
       distancia_m: 21_750,
       distancia_texto: "21,8 km",
       modalidade: "carro",
+      duracao_texto: "25 min",
+      duracao_a_pe: null,
+      duracao_carro: "25 min",
+      observacao_tempo: "estimativa do Google em condições normais de trânsito",
     });
-    noTime(JSON.stringify([r1, r2]));
     // destino sem a cidade recebe a cidade do imóvel (evita homônimo)
     expect(decodeURIComponent(far.calls[0]!.path.replace(/\+/g, " "))).toContain(
       "Cataratas do Iguaçu, Foz do Iguaçu, PR, Brasil",
@@ -278,6 +286,11 @@ describe("(b) Places e rotas reais (transporte falso)", () => {
     expect(formatDistance(420)).toBe("420 m");
     expect(formatDistance(1_000)).toBe("1,0 km");
     expect(formatDistance(1_849)).toBe("1,8 km");
+    expect(formatDuration(30)).toBe("1 min");
+    expect(formatDuration(900)).toBe("15 min");
+    expect(formatDuration(3_600)).toBe("1h");
+    expect(formatDuration(4_800)).toBe("1h 20 min");
+    expect(formatDuration(null)).toBeNull();
     expect(anchoredDestination("-25.6953, -54.4367", CTX)).toBe("-25.695300,-54.436700");
     expect(anchoredDestination("Shopping Catuaí, Foz do Iguaçu", CTX)).toBe(
       "Shopping Catuaí, Foz do Iguaçu",

@@ -253,3 +253,7 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   informação com handoff só físico ou risco (Pilar 3.8) e 1 push por aparelho físico (`push-devices.server.ts`).
 - 03/12/2026 — Caso Murilo: visão de complexo, confirmação de fato com botões (emenda do 3.8) e venda consultiva por
   comodidade (Pilar 3.9). Aviso de chegada ao imóvel confirma o check-in com as travas da entrada (decisão do titular).
+- 03/12/2026 — Tempo de deslocamento (decisão do titular): revogada a regra "tempo não se oferece". A IA calcula o
+  trajeto (`calculate_property_distance`) e informa o tempo estimado do Google a pé e de carro como estimativa em
+  trânsito normal; o validador de texto não trata essa estimativa como compromisso de horário
+  (`text-commitment.2026-12-04.1`). Comércio do entorno sempre com 2–3 lugares reais via `search_city_places`.

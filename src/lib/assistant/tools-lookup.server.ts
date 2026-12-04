@@ -150,7 +150,7 @@ export function buildLookupAssistantTools(
     {
       name: "buscar_locais_rotas",
       description:
-        "Distância REAL de trajeto da porta do imóvel até um destino (`tipo` = distancia; a pé até 1 km, acima disso de carro; nunca prometa tempo de deslocamento) ou lugares próximos reais (`tipo` = locais: farmácia, mercado, restaurante, atração), com nota, se está aberto e a distância de cada um. Em `consulta`, o destino (nome/endereço) ou o termo da busca.",
+        "Distância REAL de trajeto da porta do imóvel até um destino (`tipo` = distancia; a pé até 1 km, acima disso de carro, sempre com o tempo estimado de trajeto em trânsito normal) ou lugares próximos reais (`tipo` = locais: farmácia, mercado, restaurante, atração), com nota, se está aberto, a distância e o tempo estimado de cada um. Em `consulta`, o destino (nome/endereço) ou o termo da busca.",
       parameters: {
         type: "object",
         additionalProperties: false,

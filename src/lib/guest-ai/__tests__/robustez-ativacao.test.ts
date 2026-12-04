@@ -103,7 +103,7 @@ describe("3 · item comum fora do cadastro não é negado sem fonte", () => {
     expect(p).not.toMatch(/conferirem um item da casa/);
   });
   it("persona: no_false_absence, versão nova", () => {
-    expect(PERSONA_VERSION).toBe("persona.2026-12-02.3");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-04.1");
     const pr = personaPrinciples().find((x) => x.id === "no_false_absence");
     expect(pr?.guidance).toMatch(/não nega a quem pergunta/);
     expect(GUEST_PERSONA.firmness.map((x) => x.id)).toContain("no_false_absence");
