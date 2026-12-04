@@ -84,6 +84,8 @@ export interface SchemaEntry {
   last_state: PathState | "missing";
   last_filled_at: string | null;
   alerted_at: string | null;
+  /** Vezes SEGUIDAS que o campo veio preenchido (zera em mascarado/vazio/ausente). Histerese do realerta. */
+  filled_streak?: number;
 }
 
 export type DriftKind = "masked" | "empty" | "missing";
@@ -96,6 +98,22 @@ export interface Drift {
 /** Mínimo de vezes preenchido e proporção para considerar "vinha sempre": evita alarme por campo opcional. */
 export const DRIFT_MIN_FILLED = 3;
 export const DRIFT_MIN_RATIO = 0.8;
+
+/**
+ * HISTERESE DO REALERTA (04/12/2026). A Channex alterna: a primeira revisão de uma reserva nova chega com `notes` e
+ * `raw_message` preenchidos e a seguinte, segundos depois, mascarada. Zerar `alerted_at` no primeiro "preenchido"
+ * reabria o alerta a cada reserva nova (15 alertas de 3 campos em 2 dias). Agora o alerta só é rearmado quando o
+ * campo volta ESTÁVEL: pelo menos `REARM_MIN_FILLED_STREAK` revisões seguidas preenchido E pelo menos
+ * `REARM_MIN_HOURS` desde o alerta. Oscilação curta nunca gera alerta novo.
+ */
+export const REARM_MIN_FILLED_STREAK = 5;
+export const REARM_MIN_HOURS = 24;
+
+export function shouldRearm(alertedAt: string | null, streak: number, nowIso: string): boolean {
+  if (!alertedAt) return true;
+  const since = Date.parse(nowIso) - Date.parse(alertedAt);
+  return streak >= REARM_MIN_FILLED_STREAK && Number.isFinite(since) && since >= REARM_MIN_HOURS * 3_600_000;
+}
 
 const parentOf = (path: string): string | null => {
   const i = path.lastIndexOf(".");
@@ -140,6 +158,7 @@ export function observeSchema(
         last_state: st,
         last_filled_at: st === "filled" ? nowIso : null,
         alerted_at: null,
+        filled_streak: st === "filled" ? 1 : 0,
       });
       continue;
     }
@@ -151,8 +170,10 @@ export function observeSchema(
       empty_count: prev.empty_count + (st === "empty" ? 1 : 0),
       last_state: st,
       last_filled_at: st === "filled" ? nowIso : prev.last_filled_at,
-      alerted_at: st === "filled" ? null : prev.alerted_at,
+      alerted_at: prev.alerted_at,
+      filled_streak: st === "filled" ? (prev.filled_streak ?? 0) + 1 : 0,
     };
+    if (st === "filled" && shouldRearm(prev.alerted_at, next.filled_streak ?? 0, nowIso)) next.alerted_at = null;
     // mascarado ("***") é sinal inequívoco: basta ter vindo preenchido algumas vezes; vazio exige o histórico.
     const driftNow = st === "masked" ? prev.filled_count >= DRIFT_MIN_FILLED : historicallyFilled(prev) && prev.last_state === "filled";
     if (st !== "filled" && driftNow && !prev.alerted_at && alerts) {
@@ -165,7 +186,7 @@ export function observeSchema(
     if (snapshot.has(path)) continue;
     const parent = parentOf(path);
     if (parent && snapshot.get(parent) !== "filled") continue;
-    const next: SchemaEntry = { ...prev, missing_count: prev.missing_count + 1, last_state: "missing" };
+    const next: SchemaEntry = { ...prev, missing_count: prev.missing_count + 1, last_state: "missing", filled_streak: 0 };
     if (historicallyFilled(prev) && !prev.alerted_at && alerts && prev.last_state === "filled") {
       drift.push({ path, kind: "missing", lastFilledAt: prev.last_filled_at });
       next.alerted_at = nowIso;

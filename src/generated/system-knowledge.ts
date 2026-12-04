@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-04T12:48:15.557Z";
+export const GENERATED_AT = "2026-12-04T13:26:58.421Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5019,6 +5019,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3ecd4241522ae27e503d85b047158873"
   },
   {
+    "doc_key": "rule:REARM_MIN_FILLED_STREAK",
+    "kind": "rule",
+    "title": "Regra — REARM_MIN_FILLED_STREAK",
+    "content": "HISTERESE DO REALERTA (04/12/2026). A Channex alterna: a primeira revisão de uma reserva nova chega com `notes` e\n`raw_message` preenchidos e a seguinte, segundos depois, mascarada. Zerar `alerted_at` no primeiro \"preenchido\"\nreabria o alerta a cada reserva nova (15 alertas de 3 campos em 2 dias). Agora o alerta só é rearmado quando o\ncampo volta ESTÁVEL: pelo menos `REARM_MIN_FILLED_STREAK` revisões seguidas preenchido E pelo menos\n`REARM_MIN_HOURS` desde o alerta. Oscilação curta nunca gera alerta novo.",
+    "source_path": "src/lib/channex-schema-sentinel.ts",
+    "audience": [],
+    "content_hash": "3047a92ead94c638919a08b304e16558"
+  },
+  {
     "doc_key": "rule:ReasoningEffort",
     "kind": "rule",
     "title": "Regra — ReasoningEffort",
@@ -7569,10 +7578,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/channex-schema-sentinel.server.ts:0",
     "kind": "rule",
     "title": "Regra em channex-schema-sentinel.server.ts",
-    "content": "SCHEMA SENTINEL DA CHANNEX — lado servidor (02/12/2026). Roda a cada revisão de reserva recebida pelo webhook,\nANTES da gravação dos fatos do Dossiê:\n - lê o registro de caminhos (`channex_schema_registry`), confronta com o retrato do payload (`observeSchema`) e\n grava os contadores;\n - CAMPO NOVO ⇒ log estruturado `[channex-sentinel] campo novo` + registro `discovery:reservation_field` (só o nome);\n o fato entra no Dossiê na mesma gravação (auto-descoberta de `reservation-dynamic-facts`);\n - DESVIO (vinha preenchido e veio mascarado/vazio/ausente) ⇒ `ai_alerts` crítico (`channex_schema_drift`) + push\n aos admins do SaaS com o nome do campo. Um alerta por campo até ele voltar a vir preenchido (reivindicado no\n banco: `alerted_at is null`, então dois webhooks simultâneos não alertam duas vezes);\n - devolve a lista de caminhos mascarados/vazios/ausentes para a AUTOCURA (`healMissing`).\nNunca lança: falha do sentinela não impede a gravação da reserva.",
+    "content": "SCHEMA SENTINEL DA CHANNEX — lado servidor (02/12/2026). Roda a cada revisão de reserva recebida pelo webhook,\nANTES da gravação dos fatos do Dossiê:\n - lê o registro de caminhos (`channex_schema_registry`), confronta com o retrato do payload (`observeSchema`) e\n grava os contadores;\n - CAMPO NOVO ⇒ log estruturado `[channex-sentinel] campo novo` + registro `discovery:reservation_field` (só o nome);\n o fato entra no Dossiê na mesma gravação (auto-descoberta de `reservation-dynamic-facts`);\n - DESVIO (vinha preenchido e veio mascarado/vazio/ausente) ⇒ `ai_alerts` crítico (`channex_schema_drift`) + push\n aos admins do SaaS com o nome do campo. Um alerta por campo até ele voltar a vir preenchido DE FORMA ESTÁVEL\n (histerese: 5 revisões seguidas e 24 h desde o alerta; reivindicado no banco: `alerted_at is null`, então dois\n webhooks simultâneos não alertam duas vezes);\n - devolve a lista de caminhos mascarados/vazios/ausentes para a AUTOCURA (`healMissing`).\nNunca lança: falha do sentinela não impede a gravação da reserva.",
     "source_path": "src/lib/channex-schema-sentinel.server.ts",
     "audience": [],
-    "content_hash": "42895713e55ebd97ef8d1e4aa35faa89"
+    "content_hash": "851a1747b306d77cddc258d0a42895b8"
   },
   {
     "doc_key": "rule:src/lib/channex-schema-sentinel.ts:0",

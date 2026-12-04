@@ -62,13 +62,57 @@ describe("Schema Sentinel — desvio (mascarado/ausente) gera alerta uma vez", (
     expect(notes.alerted_at).toBe(T(20));
   });
 
-  it("não repete o alerta enquanto o campo continua mascarado; volta a valer quando reaparece", () => {
+  it("não repete o alerta enquanto o campo continua mascarado", () => {
     const reg2 = new Map(reg);
     for (const u of observeSchema("channex", reg2, flattenPayload(masked), T(20)).updates) reg2.set(u.path, u);
     expect(observeSchema("channex", reg2, flattenPayload(masked), T(21)).drift.find((d) => d.path === "notes")).toBeUndefined();
-    for (const u of observeSchema("channex", reg2, flattenPayload(before), T(22)).updates) reg2.set(u.path, u);
+  });
+
+  const apply = (r: Map<string, SchemaEntry>, p: Record<string, unknown>, at: string) => {
+    const out = observeSchema("channex", r, flattenPayload(p), at);
+    for (const u of out.updates) r.set(u.path, u);
+    return out;
+  };
+  const at = (min: number) => new Date(Date.parse(T(20)) + min * 60_000).toISOString();
+
+  it("oscilação curta preenchido ⇄ mascarado (reserva nova) NÃO realerta — caso de 03–04/12/2026", () => {
+    const reg2 = new Map(reg);
+    expect(apply(reg2, masked, at(0)).drift.some((d) => d.path === "notes")).toBe(true);
+    let realertas = 0;
+    // 30 reservas novas: cada uma chega preenchida e, segundos depois, mascarada
+    for (let i = 1; i <= 30; i += 1) {
+      apply(reg2, before, at(i * 60));
+      realertas += apply(reg2, masked, at(i * 60 + 1)).drift.filter((d) => d.path === "notes").length;
+    }
+    expect(realertas).toBe(0);
+    expect(reg2.get("notes")!.alerted_at).toBe(at(0));
+    expect(reg2.get("notes")!.filled_streak).toBe(0);
+  });
+
+  it("5 preenchidos seguidos, mas antes de 24 h: continua sem rearmar", () => {
+    const reg2 = new Map(reg);
+    apply(reg2, masked, at(0));
+    for (let i = 1; i <= 6; i += 1) apply(reg2, before, at(i));
+    expect(reg2.get("notes")!.filled_streak).toBe(6);
+    expect(reg2.get("notes")!.alerted_at).toBe(at(0));
+    expect(apply(reg2, masked, at(10)).drift.some((d) => d.path === "notes")).toBe(false);
+  });
+
+  it("estável (5 seguidos e 24 h depois do alerta): rearma, e uma nova perda volta a alertar uma vez", () => {
+    const reg2 = new Map(reg);
+    apply(reg2, masked, at(0));
+    for (let i = 0; i < 5; i += 1) apply(reg2, before, at(24 * 60 + i));
     expect(reg2.get("notes")!.alerted_at).toBeNull();
-    expect(observeSchema("channex", reg2, flattenPayload(masked), T(23)).drift.some((d) => d.path === "notes")).toBe(true);
+    expect(apply(reg2, masked, at(25 * 60)).drift.some((d) => d.path === "notes")).toBe(true);
+    expect(apply(reg2, masked, at(25 * 60 + 1)).drift.some((d) => d.path === "notes")).toBe(false);
+  });
+
+  it("ausência zera a sequência de preenchidos", () => {
+    const reg2 = new Map(reg);
+    apply(reg2, before, at(0));
+    const { arrival_hour: _drop, ...semHora } = before;
+    apply(reg2, semHora, at(1));
+    expect(reg2.get("arrival_hour")!.filled_streak).toBe(0);
   });
 
   it("campo que sempre vinha e deixou de ser enviado vira desvio «missing»", () => {

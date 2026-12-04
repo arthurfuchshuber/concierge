@@ -6,8 +6,9 @@
  *  - CAMPO NOVO ⇒ log estruturado `[channex-sentinel] campo novo` + registro `discovery:reservation_field` (só o nome);
  *    o fato entra no Dossiê na mesma gravação (auto-descoberta de `reservation-dynamic-facts`);
  *  - DESVIO (vinha preenchido e veio mascarado/vazio/ausente) ⇒ `ai_alerts` crítico (`channex_schema_drift`) + push
- *    aos admins do SaaS com o nome do campo. Um alerta por campo até ele voltar a vir preenchido (reivindicado no
- *    banco: `alerted_at is null`, então dois webhooks simultâneos não alertam duas vezes);
+ *    aos admins do SaaS com o nome do campo. Um alerta por campo até ele voltar a vir preenchido DE FORMA ESTÁVEL
+ *    (histerese: 5 revisões seguidas e 24 h desde o alerta; reivindicado no banco: `alerted_at is null`, então dois
+ *    webhooks simultâneos não alertam duas vezes);
  *  - devolve a lista de caminhos mascarados/vazios/ausentes para a AUTOCURA (`healMissing`).
  * Nunca lança: falha do sentinela não impede a gravação da reserva.
  */
@@ -32,12 +33,20 @@ export async function loadSchemaRegistry(admin: Admin, source: string): Promise<
 }
 
 export async function saveSchemaEntries(admin: Admin, entries: SchemaEntry[]): Promise<void> {
+  let withStreak = true;
   for (let i = 0; i < entries.length; i += 500) {
-    const chunk = entries.slice(i, i + 500).map(({ alerted_at: _a, ...rest }) => rest);
-    const { error } = await admin.from("channex_schema_registry").upsert(chunk as never, { onConflict: "source,path" });
+    const rows = entries.slice(i, i + 500).map(({ alerted_at: _a, filled_streak, ...rest }) => ({ ...rest, filled_streak: filled_streak ?? 0 }));
+    const up = (r: unknown[]) => admin.from("channex_schema_registry").upsert(r as never, { onConflict: "source,path" });
+    let { error } = await up(withStreak ? rows : rows.map(({ filled_streak: _s, ...r }) => r));
+    // Coluna da histerese ainda não criada (migration 20261204140000 pendente): grava sem ela.
+    if (error && withStreak && /filled_streak/.test(`${error.message ?? ""} ${error.details ?? ""}`)) {
+      withStreak = false;
+      ({ error } = await up(rows.map(({ filled_streak: _s, ...r }) => r)));
+    }
     if (error) throw new Error(error.code ?? "registry-upsert");
   }
-  // `alerted_at` é zerado quando o campo volta preenchido; a marcação de alerta é feita só pela reivindicação.
+  // `alerted_at` só é zerado quando `observeSchema` rearmou o campo (histerese: estável há 5 revisões e 24 h); a
+  // marcação de alerta é feita só pela reivindicação.
   const cleared = entries.filter((e) => e.alerted_at === null && e.last_state === "filled").map((e) => e.path);
   for (let i = 0; i < cleared.length; i += 200)
     await admin.from("channex_schema_registry").update({ alerted_at: null } as never).eq("source", entries[0]!.source).in("path", cleared.slice(i, i + 200)).not("alerted_at", "is", null);
