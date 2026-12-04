@@ -882,7 +882,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
       try {
         const { data: b } = await writeClient
           .from("properties")
-          .select("checkin_time, checkin_time_max, checkout_time, airbnb_cancellation_category, airbnb_instant_booking")
+          .select("checkin_time, checkin_time_max, checkout_time, airbnb_cancellation_category, airbnb_instant_booking, address, city, state, country")
           .eq("id", propertyId)
           .maybeSingle();
         beforeBidi = (b as Record<string, unknown> | null) ?? null;
@@ -919,6 +919,18 @@ export const upsertProperty = createServerFn({ method: "POST" })
           }
         } catch (e) {
           console.warn("[properties] envio ao Airbnb falhou", e);
+        }
+      }
+      // Pipeline ativo (03/12/2026): endereço cadastrado ou alterado ⇒ coordenadas, bairro e CEP na hora. Endereço
+      // alterado força a reconsulta (bairro/CEP antigos são de outro endereço). Nunca derruba o salvamento.
+      {
+        const { addressChanged } = await import("@/lib/property-geo");
+        const changed = addressChanged(beforeBidi, propertyData as Record<string, unknown>);
+        if (changed !== "untouched") {
+          const { runPropertyDataPipeline } = await import("@/lib/property-sync-pipeline.server");
+          await runPropertyDataPipeline(propertyId, { source: "editor-imovel", forceGeo: changed === "changed", actorId: userId }).catch((e) =>
+            console.warn("[properties] pipeline do imóvel", e),
+          );
         }
       }
     }
