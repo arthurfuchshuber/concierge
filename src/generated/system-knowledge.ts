@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-04T00:42:03.505Z";
+export const GENERATED_AT = "2026-12-04T01:21:11.180Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -418,6 +418,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/fiscal.functions.ts",
     "audience": [],
     "content_hash": "8888376aea78406fb6507debbe103393"
+  },
+  {
+    "doc_key": "rule:addressChanged",
+    "kind": "rule",
+    "title": "Regra — addressChanged",
+    "content": "O salvamento mexeu no endereço? `changed` = o endereço mudou (reconsulta forçada); `unchanged` = veio no\nsalvamento sem mudar, ou sem leitura anterior (consulta normal, idempotente: com `f:_geo = '1'` nada vai à rede);\n`untouched` = o salvamento não trouxe endereço.",
+    "source_path": "src/lib/property-geo.ts",
+    "audience": [],
+    "content_hash": "9463a1dd60e7129985460ca120dffee9"
   },
   {
     "doc_key": "rule:addressKey",
@@ -2746,7 +2755,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "kind": "rule",
     "title": "Regra — geoCandidateMatches",
     "content": "Candidato do Google só vale se: (1) a via devolvida contém o NOME da via pesquisada (Ataláia ≠ Jorge Sanwais);\n(2) é da MESMA cidade do imóvel (com cidade cadastrada); (3) com coordenadas nas duas pontas, está a no máximo\n~800 m; (4) com CEP no próprio cadastro, o CEP do candidato é o mesmo. Sem rua com número no cadastro, nada vale.",
-    "source_path": "src/lib/playbook.functions.ts",
+    "source_path": "src/lib/property-geo.ts",
     "audience": [],
     "content_hash": "99d2a276bd00686ca9eb7094d32fbadb"
   },
@@ -2755,7 +2764,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "kind": "rule",
     "title": "Regra — geoQuery",
     "content": "Consulta ao Google Places (03/12/2026, caso \"Apartamento em Foz do Iguaçu!\"): SÓ logradouro e número + cidade,\nestado e país. Complemento interno (Studio, Apto, Bloco, Casa, Garagem…) e CEP ficam de fora: \"Rua Ataláia, 312,\nStudio, CEP 85855-715\" levou o Google à Rua Jorge Sanwais, no Maracanã. Sem rua com número comprovado ⇒ `\"\"`\n(não consulta).",
-    "source_path": "src/lib/playbook.functions.ts",
+    "source_path": "src/lib/property-geo.ts",
     "audience": [],
     "content_hash": "4a632b6552ad8a56735cea4a1b45cf1d"
   },
@@ -9607,6 +9616,33 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
     "content_hash": "ef0416a9933f77e873b1a5befa505947"
+  },
+  {
+    "doc_key": "rule:src/lib/property-geo.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-geo.server.ts",
+    "content": "ENRIQUECIMENTO ATIVO DE ENDEREÇO (03/12/2026). Antes, bairro e CEP só eram buscados quando alguém abria o Dossiê\n(`getPlaybook`), e as coordenadas nunca voltavam para `properties`. Agora a mesma rotina roda sozinha:\n - na ingestão do anúncio (`applyListingToProperty`) e na criação de imóvel vinculado (`finishLinked`);\n - no cadastro/alteração de endereço (`saveProperty`, com `force` quando o endereço mudou);\n - na abertura do Dossiê (`getPlaybook`), como rede de segurança.\n\nBlindagem (PR #269, intocada): consulta só com rua + número (`geoQuery`); candidato só vale na mesma via, com o\nmesmo CEP do cadastro, na mesma cidade e até ~800 m (`geoCandidateMatches`).\n\nGravação bidirecional:\n - `properties.lat/lng` só quando estão vazios, 0 ou inválidos (coordenada boa do anúncio nunca é sobrescrita);\n - `property_playbook_entries`: `f:bairro` e `f:cep` (sem sobrescrever valor já preenchido, salvo `force`, usado\n quando o endereço mudou e o bairro/CEP antigos são de outro endereço) e `f:_geo = '1'`.\n\nCusto: com `f:_geo = '1'` não consulta. Sem candidato válido, grava `f:_geo = 'tentativa:AAAA-MM-DD'` e só tenta de\nnovo depois de `GEO_RETRY_DAYS` (a sincronização do anúncio roda a cada poucas horas e não pode chamar o Google\nem toda passada). Falha do Google nunca derruba quem chamou: o retorno é `{ ok: false }`.",
+    "source_path": "src/lib/property-geo.server.ts",
+    "audience": [],
+    "content_hash": "9cc70f1a93b4b63f7474792788aa3bdc"
+  },
+  {
+    "doc_key": "rule:src/lib/property-geo.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-geo.ts",
+    "content": "REGRAS PURAS DO GEOCODING DE ENDEREÇO (03/12/2026). Compartilhadas pelo enriquecimento ativo\n(`property-geo.server.ts`: ingestão do anúncio, cadastro do imóvel, abertura do Dossiê). Blindagem do PR #269:\nconsulta só com rua + número; candidato só vale na mesma via, mesmo CEP, mesma cidade e até ~800 m.",
+    "source_path": "src/lib/property-geo.ts",
+    "audience": [],
+    "content_hash": "55580a07a8c22d7ac1b2ff0e10040acd"
+  },
+  {
+    "doc_key": "rule:src/lib/property-sync-pipeline.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-sync-pipeline.server.ts",
+    "content": "PIPELINE ÚNICO DE DADOS DO IMÓVEL (regra permanente do titular, 03/12/2026): enriquecimento e coerência são\nATIVOS — rodam na entrada do dado (ingestão do anúncio, criação de imóvel vinculado, editor do imóvel, Dossiê e\ncopiloto), nunca dependem de alguém abrir uma tela.\n\nEtapas:\n 1. Geografia (`enrichPropertyGeo`): coordenadas de volta em `properties` quando faltam; bairro, CEP e `f:_geo`\n no Dossiê. Blindagem do PR #269 intocada.\n\nO que o pipeline deliberadamente NÃO faz (e por quê):\n - Não copia colunas de `properties` para `property_playbook_entries`. Os campos de `COLUMN_FIELDS` (Wi-Fi, mapa,\n porta/portão, instruções e avisos de check-in/out, regras) JÁ SÃO a própria coluna de `properties`: o Dossiê\n lê e grava nela (`savePlaybookRow`). Uma cópia criaria a segunda fonte que a regra quer eliminar e poria\n `wifi_password`/`lock_code`/`gate_code` numa tabela fora da política D9.\n - Não cria `f:manual_casa`: o manual do anúncio já é sincronizado ativamente em `custom:airbnb-manual-da-casa`\n por `applyListingToProperty` (texto soberano do anúncio).\n - Não envia nada à Channex: o envio de volta ao Airbnb continua só em `pushOrRestore`, chamado por quem edita.\n\nFalha de rede nunca derruba quem chamou: cada etapa registra no log e o pipeline segue.",
+    "source_path": "src/lib/property-sync-pipeline.server.ts",
+    "audience": [],
+    "content_hash": "c6ee8ad88785b0fca22da9725efbc8a1"
   },
   {
     "doc_key": "rule:src/lib/realtime-auth.ts:60",

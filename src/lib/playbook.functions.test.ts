@@ -16,7 +16,8 @@ vi.mock("@tanstack/react-start", () => {
   return { createServerFn: () => make() };
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
+// O enriquecimento de endereço grava com o cliente de servidor: no teste, o mesmo banco falso.
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: (t: string) => from(t) } }));
 const geocode = vi.fn();
 vi.mock("@/lib/maps.functions", () => ({ searchAddressCandidatesGoogle: geocode }));
 
@@ -200,7 +201,12 @@ describe("Playbook · funções de servidor", () => {
     const { getPlaybook } = await import("@/lib/playbook.functions");
     await getPlaybook({ data: { propertyId: PID } });
     expect(geocode).toHaveBeenCalledWith("Rua Mato Grosso, 89, Foz do Iguaçu, PR, Brasil");
-    expect(lastOps("property_playbook_entries", "upsert")).toHaveLength(0);
+    // Recusado: nada de bairro/CEP; só a marca da tentativa (evita reconsultar o Google a cada leitura).
+    const tries = lastOps("property_playbook_entries", "upsert").map((o) => o.args[0] as Record<string, unknown>);
+    expect(tries).toHaveLength(1);
+    expect(tries[0]).toMatchObject({ field_key: "f:_geo" });
+    expect(String(tries[0]!.value)).toMatch(/^tentativa:\d{4}-\d{2}-\d{2}$/);
+    ops = [];
     // Mesma cidade (sem acento/caixa diferentes): aceita, mesmo sem coordenadas no imóvel.
     geocode.mockResolvedValue([{ district: "Centro", cep: "85851000", address: "Rua Mato Grosso, 89", city: "FOZ DO IGUACU", lat: -25.5, lng: -54.5 }]);
     await getPlaybook({ data: { propertyId: PID } });

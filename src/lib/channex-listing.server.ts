@@ -402,6 +402,14 @@ export async function applyListingToProperty(args: {
     await tw.update({ primary_title: cleanTitle }).eq("primary_listing_id", args.listingId);
     await untypedTable(supabaseAdmin, "channex_twin_links").update({ twin_title: cleanTitle }).eq("twin_listing_id", args.listingId);
   }
+  // Pipeline ativo do imóvel (03/12/2026): coordenadas, bairro e CEP na ingestão, sem esperar o Dossiê ser aberto.
+  // Idempotente (`f:_geo`) e à prova de falha: o Google fora do ar nunca derruba a sincronização do anúncio.
+  try {
+    const { runPropertyDataPipeline } = await import("@/lib/property-sync-pipeline.server");
+    await runPropertyDataPipeline(args.propertyId, { source: "ingestao" });
+  } catch (err) {
+    console.warn("[enrichPropertyGeo] falha na ingestão:", err);
+  }
   return { title: cleanTitle };
 }
 

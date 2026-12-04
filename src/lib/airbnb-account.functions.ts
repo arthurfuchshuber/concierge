@@ -401,6 +401,11 @@ async function finishLinked(
 ): Promise<Array<{ propertyId: string; title: string; kind: "chat" | "config" }>> {
   const { enableChat } = await import("@/lib/airbnb-accounts.server");
   const pending: Array<{ propertyId: string; title: string; kind: "chat" | "config" }> = [];
+  // Pipeline ativo do imóvel recém-vinculado (idempotente: se a ingestão já geocodificou, não consulta de novo).
+  {
+    const { runPropertyDataPipeline } = await import("@/lib/property-sync-pipeline.server");
+    await runPropertyDataPipeline(propertyId, { source: "vinculo" }).catch((e) => console.warn("[link] pipeline do imóvel", e));
+  }
   if (!(await enableChat(admin, propertyId)).ok) pending.push({ propertyId, title, kind: "chat" });
   // Sem rate plan na Channex: "pendente de configuração" — nenhum ARI é enviado, nada é mapeado.
   const { data: rp } = await admin

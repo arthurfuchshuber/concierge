@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { parseStreet, sameStreet } from "@/lib/address-street";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mergeHostFacts, type HostListing } from "@/lib/airbnb-host-api";
@@ -46,54 +45,8 @@ const PROPERTY_COLUMNS =
   "address_note, garage_maps_url, has_elevator, airbnb_listing_url, airbnb_rating, airbnb_instant_booking, cleaning_price_normal_cents, cleaning_price_full_cents, " +
   "cleaning_duration_normal_minutes, cleaning_duration_full_minutes, lock_label, lock_instructions, lock_code";
 
-/**
- * Consulta ao Google Places (03/12/2026, caso "Apartamento em Foz do Iguaçu!"): SÓ logradouro e número + cidade,
- * estado e país. Complemento interno (Studio, Apto, Bloco, Casa, Garagem…) e CEP ficam de fora: "Rua Ataláia, 312,
- * Studio, CEP 85855-715" levou o Google à Rua Jorge Sanwais, no Maracanã. Sem rua com número comprovado ⇒ `""`
- * (não consulta).
- */
-export function geoQuery(property: Record<string, unknown>): string {
-  const parts = parseStreet(typeof property.address === "string" ? property.address : null);
-  if (!parts) return "";
-  return [`${parts.street}, ${parts.number}`, property.city, property.state, property.country]
-    .map((v) => (typeof v === "string" ? v.trim() : ""))
-    .filter(Boolean)
-    .join(", ");
-}
-
-const plain = (t: unknown) =>
-  String(t ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-
-/** Distância máxima entre as coordenadas do cadastro e as do candidato (~800 m). */
-export const GEO_MAX_DELTA = 0.008;
-
-/**
- * Candidato do Google só vale se: (1) a via devolvida contém o NOME da via pesquisada (Ataláia ≠ Jorge Sanwais);
- * (2) é da MESMA cidade do imóvel (com cidade cadastrada); (3) com coordenadas nas duas pontas, está a no máximo
- * ~800 m; (4) com CEP no próprio cadastro, o CEP do candidato é o mesmo. Sem rua com número no cadastro, nada vale.
- */
-export function geoCandidateMatches(property: Record<string, unknown>) {
-  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
-  const lat = num(property.lat);
-  const lng = num(property.lng);
-  const city = plain(property.city);
-  const parts = parseStreet(typeof property.address === "string" ? property.address : null);
-  const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
-  return (c: { city?: string | null; address?: string | null; label?: string | null; cep?: string | null; lat: number | null; lng: number | null }) => {
-    if (!parts) return false;
-    if (!sameStreet(parts.street, c.address) && !sameStreet(parts.street, (c.label ?? "").split(",")[0])) return false;
-    if (parts.cep && c.cep && digits(c.cep) !== digits(parts.cep)) return false;
-    const haveCoords = lat !== null && lng !== null && c.lat !== null && c.lng !== null;
-    const coordsOk =
-      haveCoords && Math.abs((c.lat as number) - (lat as number)) < GEO_MAX_DELTA && Math.abs((c.lng as number) - (lng as number)) < GEO_MAX_DELTA;
-    if (city) return plain(c.city) === city && (!haveCoords || coordsOk);
-    return coordsOk;
-  };
-}
+// Regras de geocoding (consulta + validação do candidato) moram em `property-geo.ts`; reexportadas para quem já importava daqui.
+export { geoQuery, geoCandidateMatches, GEO_MAX_DELTA } from "@/lib/property-geo";
 
 export type PlaybookData = {
   propertyId: string;
@@ -186,38 +139,18 @@ export const getPlaybook = createServerFn({ method: "POST" })
       ? []
       : (mergeHostFacts(listingRes.data?.normalized?.facts ?? [], listingRes.data?.normalized?.host_listing ?? null) as PlaybookSource["listingFacts"]);
 
-    // BAIRRO e CEP: a Channex só entrega a cidade do anúncio. O endereço do
-    // imóvel vem do Google Places (busca estruturada), então bairro e CEP são
-    // buscados UMA vez nele e guardados — depois disso são cadastro editável.
+    // BAIRRO e CEP: a Channex só entrega a cidade do anúncio. O enriquecimento ativo (`enrichPropertyGeo`) já roda
+    // na ingestão e no cadastro; aqui é a rede de segurança para imóvel ainda sem `f:_geo = '1'`. O acesso ao imóvel
+    // já foi conferido acima; o serviço grava com o cliente de servidor e o resultado entra na tela na mesma leitura.
     const entryRows = (entries.data ?? []) as PlaybookSource["entries"];
-    const haveGeo = (k: string) => entryRows.some((e) => e.field_key === k && (e.value ?? "").trim());
-    const geoChecked = entryRows.some((e) => e.field_key === "f:_geo");
-    if (!geoChecked && String(property.address ?? "").trim() && (!haveGeo("f:bairro") || !haveGeo("f:cep"))) {
-      try {
-        const { searchAddressCandidatesGoogle } = await import("@/lib/maps.functions");
-        // Rua e número sozinhos fazem o Google preferir a capital (Foz do Iguaçu virava Belo Horizonte):
-        // a consulta leva cidade, estado e país, e o candidato precisa ser da cidade do imóvel.
-        const query = geoQuery(property);
-        const cands = query ? await searchAddressCandidatesGoogle(query) : [];
-        const best = cands.find(geoCandidateMatches(property));
-        if (best) {
-          const add = [
-            !haveGeo("f:bairro") && best.district ? { field_key: "f:bairro", value: best.district } : null,
-            !haveGeo("f:cep") && best.cep ? { field_key: "f:cep", value: best.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2") } : null,
-            { field_key: "f:_geo", value: "1" },
-          ].filter(Boolean) as Array<{ field_key: string; value: string }>;
-          for (const a of add) {
-            await sb
-              .from("property_playbook_entries")
-              .upsert({ property_id: id, created_by: context.userId, ...a }, { onConflict: "property_id,field_key" });
-            const i = entryRows.findIndex((e) => e.field_key === a.field_key);
-            const row = { id: `geo-${a.field_key}`, note: null, custom_label: null, custom_audience: null, section_num: null, ...a };
-            if (i >= 0) entryRows[i] = { ...entryRows[i], value: a.value };
-            else entryRows.push(row as PlaybookSource["entries"][number]);
-          }
-        }
-      } catch (e) {
-        console.error("[playbook] geocode falhou", e);
+    if (!entryRows.some((e) => e.field_key === "f:_geo" && e.value === "1") && String(property.address ?? "").trim()) {
+      const { runPropertyDataPipeline } = await import("@/lib/property-sync-pipeline.server");
+      const { geo: r } = await runPropertyDataPipeline(id, { source: "leitura-dossie", actorId: context.userId });
+      for (const a of r.written ?? []) {
+        const i = entryRows.findIndex((e) => e.field_key === a.field_key);
+        const row = { id: `geo-${a.field_key}`, note: null, custom_label: null, custom_audience: null, section_num: null, ...a };
+        if (i >= 0) entryRows[i] = { ...entryRows[i], value: a.value };
+        else entryRows.push(row as PlaybookSource["entries"][number]);
       }
     }
 
@@ -371,6 +304,30 @@ export const savePlaybookRow = createServerFn({ method: "POST" })
  * CAMPOS COMPOSTOS (opção B, 01/11/2026): grava de uma vez todas as partes de uma linha do Dossiê
  * (ex.: limpeza normal/completa com valor e duração) nas mesmas colunas do guia do imóvel.
  */
+/** Colunas do imóvel que o anúncio também guarda (mesma lista do editor do imóvel). */
+const BIDI_COLUMNS = ["checkin_time", "checkin_time_max", "checkout_time", "airbnb_cancellation_category", "airbnb_instant_booking"] as const;
+
+/** Envia ao anúncio só o que mudou; recusa do Airbnb ⇒ `pushOrRestore` devolve o valor do anúncio. Nunca lança. */
+export async function writebackToListing(
+  propertyId: string,
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  userId: string | null,
+): Promise<{ ok: boolean; errors: string[] } | undefined> {
+  try {
+    const { diffBidirectional } = await import("@/lib/listing-writeback");
+    const patch = diffBidirectional(before, after);
+    if (Object.keys(patch).length === 0) return undefined;
+    const { pushOrRestore } = await import("@/lib/listing-writeback.server");
+    const r = await pushOrRestore({ propertyId, patch, userId, source: "dossie" });
+    if (!r.ok) console.warn("[playbook] envio ao Airbnb", r.errors.join(" | "));
+    return { ok: r.ok, errors: r.errors };
+  } catch (e) {
+    console.warn("[playbook] envio ao Airbnb falhou", e);
+    return undefined;
+  }
+}
+
 export const savePlaybookParts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
@@ -387,9 +344,20 @@ export const savePlaybookParts = createServerFn({ method: "POST" })
     if (kind !== "f" || !partsFor(key)) throw new Error("Este campo não é editável aqui.");
     const columns = partsToColumns(key, data.parts);
     if (data.audience) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
+    const bidiKeys = Object.keys(columns).filter((c) => BIDI_COLUMNS.includes(c as (typeof BIDI_COLUMNS)[number]));
+    let before: Record<string, unknown> | null = null;
+    if (bidiKeys.length) {
+      const { data: b } = await sb.from("properties").select(BIDI_COLUMNS.join(", ")).eq("id", data.propertyId).maybeSingle();
+      before = (b as Record<string, unknown> | null) ?? null;
+    }
     const { error } = await sb.from("properties").update(columns).eq("id", data.propertyId);
     if (error) throw new Error(error.message);
-    return { ok: true };
+    // BIDIRECIONAL (03/12/2026): horário de check-in/out editado no Dossiê segue para o anúncio, como no editor do
+    // imóvel. Sem isso o Airbnb (soberano) desfazia a edição na sincronização seguinte. Só envia o que mudou
+    // (sem loop); melhor esforço: a gravação local nunca é desfeita por falha de rede.
+    let airbnb: { ok: boolean; errors: string[] } | undefined;
+    if (before) airbnb = await writebackToListing(data.propertyId, before, columns, context.userId);
+    return { ok: true, airbnb };
   });
 
 /**
