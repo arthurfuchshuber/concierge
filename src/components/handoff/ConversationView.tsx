@@ -4,7 +4,7 @@
  * Layouts INDIVIDUAIS por visão (25/11/2026: o que muda no celular não replica no desktop e vice-versa):
  *  - desktop: cabeçalho de painel (título 17px + ações no canto, proprietário, e a reserva numa única linha num
  *    quadrante sem fundo próprio);
- *  - celular: tela cheia com a barra do sistema; título com "‹ Voltar" na mesma linha, proprietário e o quadrante
+ *  - celular: tela cheia com `TelaCheiaTop` (barra do sistema, data e "‹ Voltar" à direita, 05/12/2026); título, proprietário e o quadrante
  *    da reserva em três linhas com as ações. Com o teclado aberto o quadrante SEMPRE recua para uma linha (hóspede
  *    com reticências + período) e volta ao fechar; tocar no quadrante alterna recolher/expandir (aberto ou fechado).
  * Faixas de ponta a ponta: Motivo (rosa, abre a janela Motivo do Encaminhamento), Decisão da Equipe (azul, presa
@@ -69,7 +69,6 @@ import {
   Languages,
   LoaderCircle,
   Lock,
-  Menu,
   MessageCircle,
   MessageSquare,
   Pause,
@@ -83,7 +82,6 @@ import {
   UserPlus2,
   X,
   Zap,
-  ChevronLeft,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -109,9 +107,7 @@ import { AtdWindow, BTN_BRAND, BTN_SOFT, WinRow, WinSearch } from "./atd-window"
 import { InstructAiWindow } from "./InstructAiWindow";
 import { RegionalWindow } from "./RegionalWindow";
 import { formatIntlPhone } from "@/lib/masks";
-import conciergeLogo from "@/assets/concierge-logo.png";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { ABRIR_MENU_EVENT } from "@/components/ui/tela-cheia-top";
+import { TelaCheiaTop } from "@/components/ui/tela-cheia-top";
 import { CoverImage } from "@/components/ui/cover-image";
 import { isDecisionHandoffReason } from "@/lib/guest-ai-decision";
 import { conversationsLabel, regionalTitle } from "@/lib/regional-situation";
@@ -235,29 +231,6 @@ const STRIP_BTN: Record<"motive" | "note" | "pause", string> = {
 };
 
 const BUBBLE_BG = "bg-[color-mix(in_oklab,var(--secondary)_40%,var(--card))] text-foreground";
-
-/** Barra do sistema (celular): menu, marca e tema — a mesma do topo das telas cheias. */
-function SystemBar({ onMenu }: { onMenu: () => void }) {
-  return (
-    <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-border bg-background px-3">
-      <button type="button" aria-label="Abrir menu" onClick={onMenu} className="grid size-11 place-items-center rounded-xl text-foreground transition-colors hover:bg-secondary/60">
-        <Menu className="size-5" />
-      </button>
-      <span className="inline-flex items-center gap-2.5">
-        <img src={conciergeLogo} alt="" className="size-9 shrink-0 rounded-lg object-contain" />
-        <span className="font-display text-[18px] font-bold leading-none tracking-[-0.01em]">ConciergeIA</span>
-      </span>
-      <ThemeToggle />
-    </div>
-  );
-}
-
-const VOLTAR =
-  "inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-0.5 rounded-[8px] bg-[color-mix(in_oklab,var(--foreground)_9%,transparent)] pl-1.5 pr-2.5 text-[12px] font-bold text-foreground/80 transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_16%,transparent)] hover:text-foreground";
-
-/** "‹ Voltar" sobre a foto de capa: tonalidade fixa (véu escuro + branco), regra de 13/11/2026. */
-const VOLTAR_ON_COVER =
-  "inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-0.5 rounded-[8px] bg-black/35 pl-1.5 pr-2.5 text-[12px] font-bold text-white/90 backdrop-blur-[6px] transition-colors hover:bg-black/50";
 
 export function ConversationView({ conversationId, compact, myUserId, stay, owner, layout = "desktop", onBack }: Props) {
   const mobile = layout === "mobile";
@@ -791,12 +764,8 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
 
   const mobileHeader = (
     <>
-      <SystemBar
-        onMenu={() => {
-          onBack?.();
-          window.setTimeout(() => window.dispatchEvent(new Event(ABRIR_MENU_EVENT)), 0);
-        }}
-      />
+      {/* Topo oficial da tela cheia (regra de 22/11/2026): barra do sistema, data dourada e "‹ Voltar" sempre à direita. */}
+      <TelaCheiaTop onBack={onBack} onClose={onBack} compact={keyboardOpen} />
       <div
         className={`relative shrink-0 overflow-hidden px-[14px] pt-3.5 pb-3 ${
           onCover ? "bg-secondary/60" : "border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] bg-background"
@@ -819,12 +788,6 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
               >
                 {propertyName}
               </span>
-              {onBack ? (
-                <button type="button" onClick={onBack} className={onCover ? VOLTAR_ON_COVER : VOLTAR}>
-                  <ChevronLeft className="size-[15px]" strokeWidth={2.4} />
-                  Voltar
-                </button>
-              ) : null}
             </div>
             {ownerName ? (
               <div className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden text-xs">
