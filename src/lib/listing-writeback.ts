@@ -109,7 +109,7 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
       if (bs[field] == null || Number(bs[field]) !== Number(h.hour)) data[field] = field === "check_out_time" ? Number(h.hour) : h.hour;
     }
     if (patch.instant_booking === false) {
-      errors.push("Reserva instantânea: a Channex só permite escolher 'todos' ou 'hóspedes bem avaliados'; desligar é feito no Airbnb.");
+      errors.push("Reserva instantânea: pela conexão com o Airbnb só dá para escolher 'todos' ou 'hóspedes bem avaliados'; para desligar, altere direto no Airbnb.");
     } else if (patch.instant_booking === true && !bs.instant_booking_allowed_category) {
       data.instant_booking_allowed_category = "everyone";
     }

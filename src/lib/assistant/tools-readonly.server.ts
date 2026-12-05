@@ -544,7 +544,7 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
     {
       name: "consultar_status_channex",
       description:
-        "Audita as contas do Airbnb conectadas via Channex (status, quando conectou) e quantos anúncios estão com a IA de atendimento ligada nos imóveis visíveis. Só leitura: não altera nada no canal.",
+        "Audita as contas do Airbnb conectadas (status, quando conectou) e quantos anúncios estão com a IA de atendimento ligada nos imóveis visíveis. Só leitura: não altera nada no canal.",
       parameters: schema({}, []),
       execute: async () => {
         const [accounts, listings] = await Promise.all([

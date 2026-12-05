@@ -96,7 +96,7 @@ export async function stripeRequest<T = any>(
     if (!retryable) throw lastErr;
     await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
   }
-  throw lastErr instanceof Error ? lastErr : new Error("Falha de comunicação com a Stripe.");
+  throw lastErr instanceof Error ? lastErr : new Error("Falha de comunicação com o sistema de pagamento.");
 }
 
 // ───────────────────────── Preço oficial ─────────────────────────
@@ -112,7 +112,7 @@ export async function getListingPrice(): Promise<{ id: string; productId: string
     { lookup_keys: [PRICE_LOOKUP_KEY], active: true, limit: 1 },
   );
   const p = list.data[0];
-  if (!p) throw new Error(`Preço '${PRICE_LOOKUP_KEY}' não encontrado na Stripe.`);
+  if (!p) throw new Error(`Preço '${PRICE_LOOKUP_KEY}' não encontrado no sistema de pagamento.`);
   priceCache = { at: Date.now(), id: p.id, productId: typeof p.product === "string" ? p.product : (p.product as any).id };
   return priceCache;
 }

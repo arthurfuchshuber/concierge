@@ -12,7 +12,7 @@ const BASE = "https://app.channex.io/api/v1";
 
 async function get(path: string): Promise<any> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
-  if (!key) throw new Error("Chave Channex ausente.");
+  if (!key) throw new Error("Conexão com o Airbnb não configurada.");
   const res = await fetch(`${BASE}${path}`, { headers: { "user-api-key": key, Accept: "application/json" } });
   if (!res.ok) throw new Error(`Channex ${res.status} em ${path}`);
   return res.json();

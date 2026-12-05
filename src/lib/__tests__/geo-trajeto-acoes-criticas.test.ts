@@ -109,6 +109,6 @@ describe("copiloto: ações críticas nunca são automáticas", () => {
     expect(all).not.toMatch(/nunca prometa tempo de deslocamento/);
     expect(all).toMatch(/tempo de deslocamento estimado/);
     expect(all).toMatch(/AÇÕES CRÍTICAS NUNCA SÃO AUTOMÁTICAS/);
-    expect(all).toMatch(/remoção de bloqueio na Channex/);
+    expect(all).toMatch(/remoção de bloqueio no calendário do Airbnb/);
   });
 });

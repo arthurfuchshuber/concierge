@@ -62,7 +62,7 @@ async function acquireAriSlot(maxWaitMs = 25_000): Promise<boolean> {
 
 export async function channexRequest(call: ChannexCall): Promise<ChannexResult> {
   const key = (process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"]);
-  if (!key) return { ok: false, status: null, json: null, taskId: null, retriable: false, error: "Chave Channex ausente." };
+  if (!key) return { ok: false, status: null, json: null, taskId: null, retriable: false, error: "Conexão com o Airbnb não configurada." };
   const sb = await db();
   let last: ChannexResult = { ok: false, status: null, json: null, taskId: null, retriable: true, error: null };
 
@@ -140,7 +140,7 @@ export type AriTarget = {
 /** Camada de mapeamento: lê da própria Channex a propriedade, room types e rate plans (sem UUID fixo no código). */
 export async function loadAriTargets(): Promise<AriTarget[]> {
   const props = await channexRequest({ operation: "mapping.properties", method: "GET", path: "/properties" });
-  if (!props.ok) throw new Error(`Channex indisponível (${props.error}).`);
+  if (!props.ok) throw new Error(`Conexão com o Airbnb indisponível (${props.error}).`);
   const out: AriTarget[] = [];
   for (const p of props.json?.data ?? []) {
     const rts = await channexRequest({ operation: "mapping.room_types", method: "GET", path: `/room_types?filter[property_id]=${p.id}&pagination[limit]=100` });
@@ -427,7 +427,7 @@ export async function runFullSync(input: FullSyncInput, userId: string | null) {
   // Imóvel desconhecido nunca pode virar ocupação zero (risco de overbooking).
   const { imovelDoQuarto } = await import("@/lib/channex-webhook.server");
   const propertyId = await imovelDoQuarto(sb, input.roomTypeId, input.propertyId);
-  if (!propertyId) throw new Error("Full sync abortado: imóvel interno do quarto Channex não identificado.");
+  if (!propertyId) throw new Error("Full sync abortado: imóvel interno do anúncio não identificado.");
 
   const { data: cal } = await sb.from("channex_ari_calendar").select("*").eq("rate_plan_id", input.ratePlanId).gte("date", start).lte("date", end);
   const byDate = new Map<string, Row>(((cal ?? []) as Row[]).map((r) => [r.date, r]));

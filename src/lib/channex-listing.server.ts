@@ -59,7 +59,7 @@ export type Fact = { key: string; title: string; content: string };
 
 export async function channexGet<T>(path: string): Promise<T> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
-  if (!key) throw new Error("Chave Channex ausente.");
+  if (!key) throw new Error("Conexão com o Airbnb não configurada.");
   const res = await fetch(`${CHANNEX_BASE}${path}`, { headers: { "user-api-key": key, Accept: "application/json" } });
   if (!res.ok) throw new Error(`Channex ${res.status}`);
   return (await res.json()) as T;

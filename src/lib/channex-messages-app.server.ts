@@ -9,7 +9,7 @@ const APP_CODE = "channex_messages";
 
 function headers() {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
-  if (!key) throw new Error("Chave da Channex não configurada.");
+  if (!key) throw new Error("Conexão com o Airbnb não configurada.");
   return { "user-api-key": key, "Content-Type": "application/json", Accept: "application/json" };
 }
 
@@ -17,7 +17,7 @@ type Installation = { id: string; attributes: { property_id: string; application
 
 async function listInstalled(): Promise<Installation[]> {
   const res = await fetch(`${BASE}/applications/installed`, { headers: headers() });
-  if (!res.ok) throw new Error(`Channex respondeu ${res.status} ao listar apps.`);
+  if (!res.ok) throw new Error(`A conexão com o Airbnb respondeu ${res.status} ao listar o chat.`);
   const j = (await res.json()) as { data?: Installation[] };
   return (j.data ?? []).filter((i) => i.attributes?.application_code === APP_CODE);
 }
@@ -28,7 +28,7 @@ async function setActive(id: string, active: boolean) {
     headers: headers(),
     body: JSON.stringify({ application_installation: { is_active: active } }),
   });
-  if (!res.ok) throw new Error(`Channex respondeu ${res.status} ao ${active ? "ativar" : "desativar"} o chat.`);
+  if (!res.ok) throw new Error(`A conexão com o Airbnb respondeu ${res.status} ao ${active ? "ativar" : "desativar"} o chat.`);
 }
 
 async function install(propertyId: string) {
@@ -37,7 +37,7 @@ async function install(propertyId: string) {
     headers: headers(),
     body: JSON.stringify({ application_installation: { property_id: propertyId, application_code: APP_CODE } }),
   });
-  if (!res.ok && res.status !== 422) throw new Error(`Channex respondeu ${res.status} ao instalar o chat.`);
+  if (!res.ok && res.status !== 422) throw new Error(`A conexão com o Airbnb respondeu ${res.status} ao instalar o chat.`);
 }
 
 /** Garante o app ligado/desligado em todas as propriedades Channex informadas. */

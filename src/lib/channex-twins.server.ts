@@ -8,7 +8,7 @@ const B = "https://app.channex.io/api/v1";
 
 function headers() {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
-  if (!key) throw new Error("Chave Channex ausente.");
+  if (!key) throw new Error("Conexão com o Airbnb não configurada.");
   return { "user-api-key": key, "Content-Type": "application/json", Accept: "application/json" };
 }
 
@@ -98,8 +98,8 @@ export async function linkTwinListing(input: { channelId: string; primaryListing
   const rows = (await listAirbnbListings()).filter((r) => r.channelId === input.channelId);
   const primary = rows.find((r) => r.listingId === input.primaryListingId);
   const twin = rows.find((r) => r.listingId === input.twinListingId);
-  if (!primary?.roomTypeId || !primary.propertyId) throw new Error("Anúncio principal não encontrado na Channex.");
-  if (!twin?.propertyId) throw new Error("Anúncio gêmeo não encontrado na Channex.");
+  if (!primary?.roomTypeId || !primary.propertyId) throw new Error("Anúncio principal não encontrado na conexão com o Airbnb.");
+  if (!twin?.propertyId) throw new Error("Anúncio gêmeo não encontrado na conexão com o Airbnb.");
   const twinTitle = publicTitle(twin.title) || twin.listingId;
 
   // Imóvel do ConciergeIA (dono do par) pelo anúncio principal.
@@ -168,8 +168,8 @@ export async function linkTwinListing(input: { channelId: string; primaryListing
   const { syncTwinPair } = await import("@/lib/channex-mapping.server");
   const pre = await syncTwinPair(twin.listingId, input.userId ?? null);
   if (!pre.ok) {
-    await db.from("channex_twin_links").update({ last_error: "A Channex não confirmou o calendário inicial." }).eq("twin_listing_id", twin.listingId);
-    throw new Error("A Channex não confirmou o calendário; o anúncio gêmeo não foi religado. Tente de novo em 1 minuto.");
+    await db.from("channex_twin_links").update({ last_error: "A conexão com o Airbnb não confirmou o calendário inicial." }).eq("twin_listing_id", twin.listingId);
+    throw new Error("A conexão com o Airbnb não confirmou o calendário; o anúncio gêmeo não foi religado. Tente de novo em 1 minuto.");
   }
 
   // 4) Religa o anúncio gêmeo à sua unidade própria e republica.

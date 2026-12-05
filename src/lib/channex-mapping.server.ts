@@ -155,7 +155,7 @@ export async function syncTwinPair(twinListingId: string, userId: string | null 
 
 async function call(method: string, path: string, body?: unknown): Promise<any> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
-  if (!key) throw new Error("Chave Channex ausente.");
+  if (!key) throw new Error("Conexão com o Airbnb não configurada.");
   const res = await fetch(`${CHANNEX_BASE}${path}`, {
     method,
     headers: { "user-api-key": key, Accept: "application/json", "Content-Type": "application/json" },
@@ -186,7 +186,7 @@ export async function ensureChannelActive(channelId: string) {
   const final = await call("GET", `/channels/${channelId}`).catch(() => null);
   if (final?.data?.attributes?.is_active === true) return;
   throw new Error(
-    "Motivo: a conexão da conta do Airbnb não pôde ser ligada na Channex, então os preços não chegariam ao Airbnb.\n\nO que fazer: aguarde alguns minutos e toque em \"Já conectei todos\" de novo. Se persistir, reconecte a conta do Airbnb em Contas Conectadas.",
+    "Motivo: a conexão da conta do Airbnb não pôde ser ligada, então os preços não chegariam ao Airbnb.\n\nO que fazer: aguarde alguns minutos e toque em \"Já conectei todos\" de novo. Se persistir, reconecte a conta do Airbnb em Contas Conectadas.",
   );
 }
 
@@ -204,7 +204,7 @@ export async function safeMapAirbnbListing(t: SafeMapTarget, userId: string | nu
 
   // 1) Disponibilidade REAL antes de mapear: reservas = 0, livres = 1.
   const pre = await syncRealAvailability(t, userId);
-  if (!pre.ok) throw new Error("A Channex não confirmou o calendário; mapeamento cancelado para não bloquear o Airbnb.");
+  if (!pre.ok) throw new Error("A conexão com o Airbnb não confirmou o calendário; a vinculação foi cancelada para não bloquear o Airbnb.");
 
   // 2) Mapeia e carrega reservas futuras.
   await call("POST", `/channels/${t.channelId}/mappings`, { mapping: { rate_plan_id: t.ratePlanId, settings: { listing_id: t.listingId } } });

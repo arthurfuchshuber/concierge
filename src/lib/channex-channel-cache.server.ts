@@ -17,7 +17,7 @@ const inflight = new Map<string, Promise<any>>();
 
 async function fetchChannel(id: string): Promise<any> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
-  if (!key) throw new Error("Chave Channex ausente.");
+  if (!key) throw new Error("Conexão com o Airbnb não configurada.");
   const res = await fetch(`${B}/channels/${encodeURIComponent(id)}`, {
     headers: { "user-api-key": key, Accept: "application/json" },
   });

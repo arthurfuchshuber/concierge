@@ -17,7 +17,7 @@ export function channexBase(): string {
 
 function apiKey(): string {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
-  if (!key) throw new Error("Chave Channex ausente.");
+  if (!key) throw new Error("Conexão com o Airbnb não configurada.");
   return key;
 }
 

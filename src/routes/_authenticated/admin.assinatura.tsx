@@ -5,9 +5,9 @@ export const Route = createFileRoute("/_authenticated/admin/assinatura")({
   head: () => ({
     meta: [
       { title: "Plano e Assinatura | ConciergeIA" },
-      { name: "description", content: "Gestão do plano por anúncio conectado ativo na Stripe." },
+      { name: "description", content: "Gestão do plano por anúncio conectado ativo." },
       { property: "og:title", content: "Plano e Assinatura | ConciergeIA" },
-      { property: "og:description", content: "Gestão do plano por anúncio conectado ativo na Stripe." },
+      { property: "og:description", content: "Gestão do plano por anúncio conectado ativo." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

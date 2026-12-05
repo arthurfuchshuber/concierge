@@ -74,7 +74,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
     {
       name: "preparar_bloqueio_manual",
       description:
-        "Monta (SEM gravar) um bloqueio manual de datas num imóvel (origem manual, status bloqueado). Na confirmação o sistema grava e envia a disponibilidade ao Channex na hora. Só existe no Modo Full. Datas YYYY-MM-DD; `ate` é a última noite bloqueada. Conflito com reserva é recusado pelo sistema.",
+        "Monta (SEM gravar) um bloqueio manual de datas num imóvel (origem manual, status bloqueado). Na confirmação o sistema grava e envia a disponibilidade ao Airbnb na hora. Só existe no Modo Full. Datas YYYY-MM-DD; `ate` é a última noite bloqueada. Conflito com reserva é recusado pelo sistema.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
@@ -99,7 +99,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
           { label: "Imóvel", value: name },
           { label: "Bloquear", value: de === ate ? de : `${de} até ${ate}` },
           ...(note ? [{ label: "Motivo", value: note }] : []),
-          { label: "Efeito", value: "Datas fechadas no calendário e enviadas ao Channex/Airbnb agora." },
+          { label: "Efeito", value: "Datas fechadas no calendário e enviadas ao Airbnb agora." },
         ];
         ctx.prepared.current = {
           action: { kind: "manual_block", payload: { propertyId: id, propertyName: name, from: de, to: ate, note } },
@@ -112,7 +112,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
     {
       name: "preparar_remover_bloqueio_manual",
       description:
-        "Monta (SEM gravar) a remoção de UM bloqueio manual de datas, devolvendo as datas ao calendário e à fila do Channex/Airbnb. Só Modo Full. Sem `bloqueioId`, busca os bloqueios futuros do imóvel (filtrados por `de`/`ate` se vierem): se achar mais de um, devolve a lista para você perguntar qual; se achar um, prepara a remoção. Reservas de hóspede nunca são tocadas.",
+        "Monta (SEM gravar) a remoção de UM bloqueio manual de datas, devolvendo as datas ao calendário e à fila de envio ao Airbnb. Só Modo Full. Sem `bloqueioId`, busca os bloqueios futuros do imóvel (filtrados por `de`/`ate` se vierem): se achar mais de um, devolve a lista para você perguntar qual; se achar um, prepara a remoção. Reservas de hóspede nunca são tocadas.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
@@ -156,7 +156,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
           { label: "Imóvel", value: name },
           { label: "Liberar", value: b.checkin_date === b.checkout_date ? b.checkin_date : `${b.checkin_date} até ${b.checkout_date}` },
           ...(b.raw_summary ? [{ label: "Bloqueio", value: b.raw_summary }] : []),
-          { label: "Efeito", value: "Datas reabertas no calendário e enviadas ao Channex/Airbnb agora." },
+          { label: "Efeito", value: "Datas reabertas no calendário e enviadas ao Airbnb agora." },
         ];
         ctx.prepared.current = {
           action: { kind: "manual_block_remove", payload: { propertyId: id, propertyName: name, blockId: b.id, from: b.checkin_date, to: b.checkout_date } },

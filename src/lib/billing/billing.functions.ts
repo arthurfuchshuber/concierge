@@ -642,7 +642,7 @@ export const finishCardSetup = createServerFn({ method: "POST" })
     await assertTitularOrAdmin(context, ownerId);
     const { stripeRequest } = await import("@/lib/billing/stripe.server");
     const { customer, subscription } = await customerOf(ownerId);
-    if (!customer) throw new Error("Conta sem cliente na Stripe.");
+    if (!customer) throw new Error("Conta sem cadastro de pagamento.");
     // Lê o resultado na Stripe: nunca confia no que o navegador diz.
     const si = await stripeRequest<{
       status: string;

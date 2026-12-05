@@ -63,7 +63,7 @@ do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGEN
 Ação em lote é UM preview e UMA confirmação (`preparar_criar_pendencia_em_lote`, `preparar_acao_em_lote_pendencias`).
 É proibido transformar um pedido que cobre vários itens em um diálogo "um por um". A confirmação automática é decisão
 da pessoa (`definir_confirmacao_automatica`), nunca da IA. EXCEÇÃO (decisão do titular, 03/12/2026): ações críticas
-nunca são automáticas — remoção de bloqueio na Channex, alteração soberana no Dossiê, no-show, despesa financeira e
+nunca são automáticas — remoção de bloqueio no calendário do Airbnb, alteração soberana no Dossiê, no-show, despesa financeira e
 ações em lote exigem sempre o cartão com botões explícitos, mesmo com a confirmação automática ligada. A trava é de
 código (`CRITICAL_ACTION_KINDS` / `requiresExplicitConfirmation` em `assistant-types.ts`, aplicada no servidor e na
 interface), não só de prompt.

@@ -62,7 +62,7 @@ export const importarAnunciosAirbnb = createServerFn({ method: "POST" })
         total,
         importados: done.length,
         jaExistentes: 0,
-        falhas: done.length < total ? [{ titulo: "Anúncio piloto", erro: "Ainda não mapeado na Channex." }] : [],
+        falhas: done.length < total ? [{ titulo: "Anúncio piloto", erro: "Ainda não conectado ao Airbnb." }] : [],
       };
     } catch (e) {
       return { total: 1, importados: 0, jaExistentes: 0, falhas: [{ titulo: "Casa Charmosa", erro: e instanceof Error ? e.message : String(e) }] };

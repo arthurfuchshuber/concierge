@@ -24,7 +24,7 @@ const db = (admin: Admin) => admin as unknown as { from: (t: string) => any };
 
 async function cx<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
-  if (!key) throw new Error("Chave Channex ausente.");
+  if (!key) throw new Error("Conexão com o Airbnb não configurada.");
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers: {
@@ -190,7 +190,7 @@ export async function startConnect(username: string, reauthChannelId?: string) {
     propertyId = first.data?.[0]?.id ?? "";
   }
   if (!propertyId)
-    throw new Error("Nenhuma propriedade da Channex disponível para receber a conta.");
+    throw new Error("Nenhuma unidade da conexão com o Airbnb disponível para receber a conta.");
   let groupId = process.env["CHANNEX_CONNECT_GROUP_ID"];
   if (!reauthChannelId) {
     // Conexão nova: link oficial e direto do Airbnb (a Channex fica invisível ao cliente).
@@ -204,7 +204,7 @@ export async function startConnect(username: string, reauthChannelId?: string) {
       const g = await cx<{ data: Array<{ id: string }> }>("GET", "/groups").catch(() => null);
       groupId = g?.data?.[0]?.id ?? undefined;
     }
-    if (!groupId) throw new Error("Grupo da Channex não encontrado para conectar a conta.");
+    if (!groupId) throw new Error("Grupo da conexão com o Airbnb não encontrado para conectar a conta.");
     const back = "https://conciergeia.app/admin/dashboard";
     const link = await cx<{ data: { attributes: { url: string } } }>(
       "POST",

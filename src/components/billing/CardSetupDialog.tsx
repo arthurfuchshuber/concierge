@@ -76,7 +76,7 @@ export function CardSetupDialog({
       try {
         const [stripe, intent] = await Promise.all([getStripe(), intentFn({ data: { ownerId } })]);
         if (!alive) return;
-        if (!stripe) throw new Error("Stripe indisponível.");
+        if (!stripe) throw new Error("Pagamento indisponível no momento.");
         const fontFamily = getComputedStyle(document.body).fontFamily;
         const style = {
           base: {
@@ -203,7 +203,7 @@ export function CardSetupDialog({
         ) : null}
         <div className="flex items-start gap-[7px] text-[11.5px] leading-[1.45] text-[var(--faint)]">
           <Lock className="mt-px size-[13px] shrink-0 text-[#7fb79a]" />
-          <span>Dados protegidos pela Stripe — nunca passam pelos servidores da ConciergeIA.</span>
+          <span>Dados do cartão criptografados — nunca ficam guardados no ConciergeIA.</span>
         </div>
         <div className="grid gap-2">
           <button
