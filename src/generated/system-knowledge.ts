@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-04T23:38:05.567Z";
+export const GENERATED_AT = "2026-12-05T13:40:42.107Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -963,10 +963,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:brl",
     "kind": "rule",
     "title": "Regra — brl",
-    "content": "Admin SaaS › Condição Comercial / Precificação Especial de uma conta (06/11/2026).\nTabela oficial por faixas ou condição negociada: valor por imóvel, piso mínimo, cortesia total.\nCarência opcional até um dia 25 (todo cliente vence no dia 25). Cartão sempre obrigatório.",
-    "source_path": "src/components/admin/CondicaoComercialSection.tsx",
+    "content": "Números da tela Assinatura (celular e desktop), todos vindos do servidor (`getAccountBilling`):\nvalor do mês, faixa, próxima cobrança (sempre um dia 25) e extrato. A tela só formata.",
+    "source_path": "src/components/admin-pages/assinatura-data.ts",
     "audience": [],
-    "content_hash": "3d98e9edd31dc06895565bf9f1f562c0"
+    "content_hash": "60e24d55f9b5848c307b6e76d00a8510"
   },
   {
     "doc_key": "rule:BUCKET",
@@ -4378,15 +4378,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/panel-chrome.tsx",
     "audience": [],
     "content_hash": "fe64d0bcbc30268cdf76e8f27884cf7b"
-  },
-  {
-    "doc_key": "rule:ParkingSpotsInput",
-    "kind": "rule",
-    "title": "Regra — ParkingSpotsInput",
-    "content": "Vagas de garagem: um campo por vaga e, logo abaixo do primeiro, o texto\ndiscreto \"Adicionar +\" (pedido explícito: \"só a frase, discreta, e bem\npróxima ao campo da primeira vaga\" — sem fundo e sem explicação). Cada vaga\nextra ganha um \"x\" para remover; o \"Adicionar +\" desce junto, colado ao\núltimo campo.",
-    "source_path": "src/components/editor/CondominiumInputs.tsx",
-    "audience": [],
-    "content_hash": "92555a65a23c2f491bd35be83dd1f8a8"
   },
   {
     "doc_key": "rule:parseDecision",
@@ -9598,15 +9589,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/permissions/permission.guardian.ts",
     "audience": [],
     "content_hash": "24d2f6563e5fba7149bb193d50e45e2d"
-  },
-  {
-    "doc_key": "rule:src/lib/permissions/permission.migration.functions.ts:0",
-    "kind": "rule",
-    "title": "Regra em permission.migration.functions.ts",
-    "content": "Endpoints para o SaaS admin operar, na prática, a máquina de estados já\nexistente em permission.migration.server.ts (FASE 3.8).\n\nO motor novo de permissões (permission.engine.ts + permission.enforce.server.ts)\njá roda em paralelo ao legado, mas nenhuma tela jamais chamava\nenableMonitoringMode/enableEnforcedMode/completeMigration — toda conta\nficava parada para sempre em \"legacy\" (modo padrão, sem bloqueio real),\ntornando o motor novo puramente decorativo. Este arquivo expõe, como\ncreateServerFn, exatamente as transições que já existiam prontas e\nprotegidas (um passo por vez, admin do SaaS obrigatório, nunca automático)\n— sem alterar nenhuma regra de negócio da máquina de estados em si.",
-    "source_path": "src/lib/permissions/permission.migration.functions.ts",
-    "audience": [],
-    "content_hash": "265bc7c7a399549201d5d759b7218e84"
   },
   {
     "doc_key": "rule:src/lib/permissions/permission.migration.server.ts:0",
