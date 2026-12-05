@@ -66,32 +66,62 @@ export function emphasize(value: string, surface: GuestSurface | undefined): str
   return value;
 }
 
-/** Monta o bloco de acesso; `null` quando não há nenhum dado utilizável. */
+/** Credenciais que a resposta entrega (rótulo + valor) e, se couber, o procedimento completo. Puro. */
+export function credentialEntries(
+  creds: GuestCredentials | null | undefined,
+  ctx: { reply: string; guestText?: string },
+): { items: Array<{ label: string; value: string }>; instructions: string | null } {
+  if (!creds) return { items: [], instructions: null };
+  const talk = `${ctx.reply.split(CREDENTIAL_MARKER).join(" ")}\n${ctx.guestText ?? ""}`;
+  const want = wantsWifi(ctx.reply.split(CREDENTIAL_MARKER).join(" "), ctx.guestText ?? "");
+  const items: Array<{ label: string; value: string }> = [];
+  if (want.access) {
+    if (creds.lockCode) items.push({ label: "Código da fechadura/cofre", value: creds.lockCode });
+    if (creds.gateCode) items.push({ label: "Código do portão", value: creds.gateCode });
+    if (creds.pinCode) items.push({ label: "PIN de acesso", value: creds.pinCode });
+  }
+  if (want.wifi && creds.wifiPassword) items.push({ label: "Senha do Wi-Fi", value: creds.wifiPassword });
+  // credenciais personalizadas do Dossiê (02/12/2026): entram quando o assunto cita o rótulo (alarme, portão dos
+  // fundos) ou, se o rótulo é de acesso, no bloco de acesso
+  for (const x of creds.extras ?? []) {
+    if (labelInTalk(x.label, talk) || (want.access && ACCESS_PLACE.test(foldText(x.label)))) items.push({ label: x.label, value: x.value });
+  }
+  const instructions =
+    want.access && creds.accessInstructions && HOW_OR_TROUBLE.test(ctx.guestText ?? "") ? creds.accessInstructions.trim() : null;
+  return { items, instructions };
+}
+
+/** Monta o bloco de acesso rotulado; `null` quando não há nenhum dado utilizável. */
 export function renderCredentialBlock(
   creds: GuestCredentials | null | undefined,
   ctx: { reply: string; guestText?: string; surface?: GuestSurface },
 ): string | null {
-  if (!creds) return null;
-  const talk = `${ctx.reply.split(CREDENTIAL_MARKER).join(" ")}\n${ctx.guestText ?? ""}`;
-  const want = wantsWifi(ctx.reply.split(CREDENTIAL_MARKER).join(" "), ctx.guestText ?? "");
+  const { items, instructions } = credentialEntries(creds, ctx);
   const b = (v: string) => emphasize(v, ctx.surface);
   // Airbnb não renderiza marcador de lista (03/12/2026, caso Carolina): lá a linha sai limpa, "Rótulo: valor"
   const dot = ctx.surface === "airbnb" ? "" : "• ";
-  const lines: string[] = [];
-  if (want.access) {
-    if (creds.lockCode) lines.push(`${dot}Código da fechadura/cofre: ${b(creds.lockCode)}`);
-    if (creds.gateCode) lines.push(`${dot}Código do portão: ${b(creds.gateCode)}`);
-    if (creds.pinCode) lines.push(`${dot}PIN de acesso: ${b(creds.pinCode)}`);
-  }
-  if (want.wifi && creds.wifiPassword) lines.push(`${dot}Senha do Wi-Fi: ${b(creds.wifiPassword)}`);
-  // credenciais personalizadas do Dossiê (02/12/2026): entram quando o assunto cita o rótulo (alarme, portão dos
-  // fundos) ou, se o rótulo é de acesso, no bloco de acesso
-  for (const x of creds.extras ?? []) {
-    if (labelInTalk(x.label, talk) || (want.access && ACCESS_PLACE.test(foldText(x.label)))) lines.push(`${dot}${x.label}: ${b(x.value)}`);
-  }
-  if (want.access && creds.accessInstructions && HOW_OR_TROUBLE.test(ctx.guestText ?? "")) lines.push(creds.accessInstructions.trim());
+  const lines = items.map((x) => `${dot}${x.label}: ${b(x.value)}`);
+  if (instructions) lines.push(instructions);
   return lines.length > 0 ? lines.join("\n") : null;
 }
+
+/**
+ * ENTREGA FLUIDA (05/12/2026, caso Studio 103 / Izabela: "Para abri-lo, utilize o código:\nCódigo da fechadura/
+ * cofre: 2610"). A frase que antecede o marcador já apresenta o dado quando termina com um termo de credencial
+ * (código, senha, PIN…) seguido de no máximo cinco palavras ("A senha do Wi-Fi é", "A senha para abrir o cadeado
+ * é", "utilize o código"). Com UMA credencial e sem procedimento, o marcador vira só o valor, na mesma frase.
+ */
+const INLINE_INTRO =
+  /\b(codigo|senha|pin|password|passcode|code|contrasena|clave|combinacao|combinacion)\b(?:\s+[^\s.!?:;]+){0,5}\s*:?\s*$/u;
+export function introducesCredential(head: string): boolean {
+  const lastSentence = foldText(head.trimEnd()).split(/[.!?\n]/u).pop() ?? "";
+  return INLINE_INTRO.test(lastSentence.trimEnd());
+}
+/**
+ * Lista (várias credenciais, ou uma com o procedimento) depois de "… o código"/"… a senha" repetiria o rótulo ("código:\nCódigo da
+ * fechadura…"): o fim da introdução vira "os dados abaixo". Só o artigo + termo colado no fim; o resto da frase fica.
+ */
+const TRAILING_SINGULAR_INTRO = /\s+(?:o|a)\s+(?:c[oó]digo|senha|pin)\s*(?:[eé]\s*)?:?\s*$/iu;
 
 /** Linha só de pontuação (".", ",", "!"…) que sobrou de um corte: nunca chega ao hóspede (caso Carolina, 03/12/2026). */
 export const ORPHAN_PUNCT_LINE = /^[ \t]*[.,;:!?…]+[ \t]*$/gm;
@@ -142,6 +172,19 @@ export function applyCredentials(
   const block = renderCredentialBlock(creds, { reply: canonical, guestText: ctx.guestText, surface: ctx.surface });
   if (!block) return { text: stripCredentialMarker(canonical), delivered: false, fallback: true };
   const [first, ...rest] = canonical.split(CREDENTIAL_MARKER);
+  const entries = credentialEntries(creds, { reply: canonical, guestText: ctx.guestText });
+  // UMA credencial, sem procedimento, e a frase já a apresenta: o valor entra no lugar do marcador, sem rótulo
+  // nem quebra de linha ("Para abri-lo, utilize o código 2610.").
+  if (entries.items.length === 1 && !entries.instructions && introducesCredential(first ?? "")) {
+    const inlineHead = (first ?? "").replace(/\s*:\s*$/u, "").trimEnd();
+    const afterFirst = rest.join(" ").replace(MARKER_ANY, "");
+    const value = emphasize(entries.items[0]!.value, ctx.surface);
+    const sep = inlineHead && !/\s$/u.test(inlineHead) ? " " : "";
+    const after = afterFirst.replace(/^[ \t]+(?=[.,;:!?…])/u, "");
+    // a frase terminava no marcador (quebra de linha ou fim do texto): ganha o ponto final
+    const close = after.trim() === "" || /^[ \t]*\n/u.test(after) ? "." : "";
+    return { text: tidy(`${inlineHead}${sep}${value}${close}${after}`), delivered: true, fallback: false };
+  }
   // um marcador só vale; sobras (a cadeia já recusa repetição) viram o aviso seguro, nunca outro marcador
   // A pontuação que fechava a frase do marcador ("é [[CREDENCIAIS]].") pertence à frase, não ao trecho seguinte:
   // sai do início do resto, senão vira uma linha só com "." (caso Carolina, 03/12/2026).
@@ -151,6 +194,7 @@ export function applyCredentials(
     .replace(/^[\s.,;:!?…]+/u, "")
     .trim();
   let head = (first ?? "").trimEnd();
+  if (TRAILING_SINGULAR_INTRO.test(head)) head = head.replace(TRAILING_SINGULAR_INTRO, " os dados abaixo:");
   // Introdução sem pontuação final ("A senha é", "Seguem os dados de", "Seguem os dados") continua no bloco: ganha
   // ":" e o bloco entra na linha seguinte. Frase já encerrada (".", "!", "?") abre parágrafo novo.
   const open = head !== "" && !/[.!?…:]$/u.test(head);
