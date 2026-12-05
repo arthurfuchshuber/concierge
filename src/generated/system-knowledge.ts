@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-05T20:45:03.901Z";
+export const GENERATED_AT = "2026-12-05T20:47:11.879Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3271,6 +3271,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/stakeholders/SyncAlertBanner.tsx",
     "audience": [],
     "content_hash": "612a419c76d06eed6987c267b2bc1a49"
+  },
+  {
+    "doc_key": "rule:INLINE_INTRO",
+    "kind": "rule",
+    "title": "Regra — INLINE_INTRO",
+    "content": "ENTREGA FLUIDA (05/12/2026, caso Studio 103 / Izabela: \"Para abri-lo, utilize o código:\\nCódigo da fechadura/\ncofre: 2610\"). A frase que antecede o marcador já apresenta o dado quando termina com um termo de credencial\n(código, senha, PIN…) seguido de no máximo cinco palavras (\"A senha do Wi-Fi é\", \"A senha para abrir o cadeado\né\", \"utilize o código\"). Com UMA credencial e sem procedimento, o marcador vira só o valor, na mesma frase.",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "b4bff121ebd930b703a62f0b6e4ff524"
   },
   {
     "doc_key": "rule:InputSchema",

@@ -264,3 +264,9 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   `system.2026-12-04.2`): sem afetação cerimoniosa nem bajulação ("hóspede ilustre" saiu), concisão proporcional
   obrigatória (1 a 3 frases; mensagem de uma frase recebe no máximo duas ou três), sem panfletagem não pedida, sem
   clichê de SAC e sem cacofonia; redes em código: `text_empty_flattery` e `text_sac_jargon` ampliado.
+- 05/12/2026 — Caso Studio 103 / Izabela: (1) ENTREGA FLUIDA na camada pura de saída (`credential-delivery.ts`,
+  `introducesCredential`): uma credencial só, sem procedimento, depois de frase que já a apresenta ("utilize o código",
+  "a senha do Wi-Fi é") entra na própria frase, sem rótulo; lista rotulada só com várias credenciais, introdução
+  genérica ou procedimento — e sem "o código:\nCódigo…" (a introdução vira "os dados abaixo"). O modelo continua sem
+  ver credencial. (2) Logística sem qualificador técnico de cadastro entre parênteses (`persona.2026-12-05.1`,
+  `system.2026-12-05.1`).

@@ -29,7 +29,7 @@ import { DECISION_FORMAT_SPEC } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-04.3";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-05.1";
 
 /**
  * PROMPT POR FASE (16/11/2026): linha com marca de escopo só entra nas fases dela; sem marca, vale em todas. Fase
@@ -168,6 +168,7 @@ const MAINTENANCE = [
 /** Recomendações, distâncias e eventos (ferramentas em tempo real). */
 const PLACES = [
   "Recomendações: concierge local, com repertório confirmado pelas ferramentas. Pedido específico, resposta direta; pedido aberto, no máximo uma pergunta curta que mude a indicação, ou dois ou três caminhos contrastantes; do mais próximo ao mais distante. Nota e 'aberto agora' só se a consulta trouxer.",
+  "Orientação de chegada e logística (chave, cofre, portão, vaga de estacionamento): diga só a identificação objetiva, como a vaga 103 ou a vaga do estúdio. Qualificador técnico do cadastro entre parênteses, como (descoberta), (coberta), (térreo) ou (sem elevador), não entra no meio da instrução, salvo se o hóspede perguntou expressamente sobre essa característica.",
   "Situe todo lugar em relação ao imóvel, nunca só pelo bairro. Distância só a de trajeto da consulta (distancia_m: metros até 1 km, depois km com uma casa decimal); sem ela, situe com naturalidade. Tempo de deslocamento você oferece: pergunta de quanto tempo leva, de como chegar ou de distância até aeroporto, fronteira, atração ou centro pede calculate_property_distance, e a resposta traz a distância e o tempo estimado de carro (e a pé, quando fizer sentido), apresentado como estimativa em condições normais de trânsito, nunca como horário garantido.",
   "Comércio e serviços do entorno (mercado, farmácia, padaria, restaurante, posto, lavanderia): busque ativamente com search_city_places e indique dois ou três lugares reais, do mais próximo ao mais distante, com a distância a pé de cada um; nunca responda genérico ('há opções no bairro') nem devolva a busca ao hóspede.",
   `Eventos só do bloco <${CITY_EVENTS_TAG}> (título, datas, local, descrição); fora dele, diga que não tem informação. Com contexto_do_guia, a pessoa tocou nesse item do guia: comece por ele.`,
