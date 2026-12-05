@@ -1,9 +1,9 @@
-import { createFileRoute, useSearch } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
-import { Funnel, Headphones, LoaderCircle, MessageCircle } from "lucide-react";
+import { Funnel, Headphones, LoaderCircle, MessageCircle, X } from "lucide-react";
 import { listHandoffConversations, getAtendimentoAccess } from "@/lib/handoff.functions";
 import { countHandoffQueues, listAtendimentoProperties, listRegionalSituations } from "@/lib/atendimento.functions";
 import { ConversationList, ConversationView, useMyUserId } from "@/components/handoff/ConversationView";
@@ -22,6 +22,8 @@ import { useRestorableState } from "@/lib/window-restore";
 
 const searchSchema = z.object({
   conv: z.string().uuid().optional(),
+  /** Aberta pelo botão flutuante, push, cartão ou balão (celular): mostra o X para voltar de onde veio. */
+  from: z.literal("dock").optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
@@ -49,7 +51,8 @@ const SEARCH_PH = "Buscar hóspede, imóvel, reserva, telefone…";
  * Situação regional ativa: faixa acima da lista. "Meus" é a aba padrão ao abrir.
  */
 function AtendimentoPage() {
-  const { conv } = useSearch({ from: "/_authenticated/admin/atendimento" });
+  const { conv, from } = useSearch({ from: "/_authenticated/admin/atendimento" });
+  const navigate = useNavigate();
   const accessFn = useServerFn(getAtendimentoAccess);
   const listFn = useServerFn(listHandoffConversations);
   const countsFn = useServerFn(countHandoffQueues);
@@ -205,9 +208,33 @@ function AtendimentoPage() {
     </button>
   );
 
+  // Celular, aberta pelo botão flutuante (antes era uma camada com "fechar"): o X no lugar do "‹ Voltar" das
+  // telas cheias, à direita da data, devolve à tela de onde a pessoa veio (05/12/2026).
+  const closeBtn =
+    isMobile && from === "dock" ? (
+      <button
+        type="button"
+        aria-label="Fechar"
+        onClick={() => {
+          if (window.history.length > 1) window.history.back();
+          else void navigate({ to: "/admin" });
+        }}
+        className="absolute right-0 top-[-7px] z-10 grid size-[26px] cursor-pointer place-items-center rounded-[8px] bg-[color-mix(in_oklab,var(--foreground)_9%,transparent)] text-foreground/80 transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_16%,transparent)] hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="size-[15px]" strokeWidth={2.2} />
+      </button>
+    ) : null;
+
   const head = (
     <>
-      <PageShell title="Conversas com Hóspedes" />
+      {closeBtn ? (
+        <div className="relative">
+          <PageShell title="Conversas com Hóspedes" />
+          {closeBtn}
+        </div>
+      ) : (
+        <PageShell title="Conversas com Hóspedes" />
+      )}
       <Stepper steps={steps} current={queue} onChange={(v) => setQueue(v as Queue)} withIcons={!isMobile} compact={isMobile} />
       <SearchActionRow value={search} onChange={setSearch} placeholder={SEARCH_PH} actions={filterBtn} />
     </>

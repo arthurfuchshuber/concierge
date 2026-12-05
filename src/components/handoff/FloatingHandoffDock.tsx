@@ -129,7 +129,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
     if (!state.open || typeof window === "undefined") return;
     if (!window.matchMedia("(max-width: 1023.98px)").matches) return;
     setState({ open: false, minimized: false });
-    void navigate({ to: "/admin/atendimento", search: activeId ? { conv: activeId } : {} });
+    void navigate({ to: "/admin/atendimento", search: activeId ? { conv: activeId, from: "dock" } : { from: "dock" } });
   }, [state.open, activeId, navigate]);
   const [dockBottom, setDockBottom] = useState(() => loadDockBottom());
   const [dragY, setDragY] = useState<number | null>(null);
