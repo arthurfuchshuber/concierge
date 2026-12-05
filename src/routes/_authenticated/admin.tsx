@@ -14,6 +14,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useSubscription } from "@/hooks/useSubscription";
 import { OnboardingCheckout } from "@/components/OnboardingCheckout";
+import { CheckoutConfirming } from "@/components/billing/CheckoutConfirming";
 import { ClientSwitcher } from "@/components/admin/ClientSwitcher";
 import { AccountSwitcher } from "@/components/admin/AccountSwitcher";
 import { FloatingHandoffDock } from "@/components/handoff/FloatingHandoffDock";
@@ -318,7 +319,7 @@ function AdminLayout() {
 
   const initials = (email || "?").slice(0, 2).toUpperCase();
 
-  const { info: sub, isSuccess: subSuccess } = useSubscription();
+  const { info: sub, isSuccess: subSuccess, refetch: refetchSub } = useSubscription();
 
   // Team members of another owner's account don't need their own plan — they
   // ride on the owner's subscription. Skip the OnboardingCheckout gate for them.
@@ -363,6 +364,35 @@ function AdminLayout() {
     subSuccess && !adminLoading && myAccounts.isSuccess && pendingInvites.isSuccess &&
     !resolvingAccount &&
     !sub.plan && !allowedWithoutPlan && !isAdmin && !isTeamMember && !hasPendingInvite;
+
+  /* VOLTA DO PAGAMENTO (`/admin?checkout=success`, decisão de 05/12/2026): a confirmação da assinatura
+     pode chegar segundos depois. Enquanto o plano não é reconhecido, a consulta é refeita a cada 1,5 s por
+     até 30 s, com a tela "Pagamento Recebido"; passado o prazo, "Confirmação Pendente" com "Verificar
+     Novamente". A tela de cobrança NUNCA reabre nesse retorno (evita cobrança em dobro). Reconhecido o
+     plano, o `?checkout=success` sai do endereço para um recarregamento não refazer a espera. */
+  const [checkoutWait, setCheckoutWait] = useState<"off" | "waiting" | "late">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("checkout") === "success"
+      ? "waiting"
+      : "off",
+  );
+  useEffect(() => {
+    if (checkoutWait === "off") return;
+    if (sub.plan) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("checkout");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      setCheckoutWait("off");
+      return;
+    }
+    if (checkoutWait !== "waiting") return;
+    const tick = window.setInterval(() => void refetchSub(), 1500);
+    const limit = window.setTimeout(() => setCheckoutWait("late"), 30_000);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(limit);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkoutWait, sub.plan]);
 
 
   return (
@@ -646,6 +676,12 @@ function AdminLayout() {
               <Skeleton className="h-10 w-64" />
               <Skeleton className="h-40 w-full" />
             </div>
+          ) : needsPlan && checkoutWait !== "off" ? (
+            <CheckoutConfirming late={checkoutWait === "late"} onRetry={() => {
+              setCheckoutWait("waiting");
+              void refetchSub();
+            }}
+            />
           ) : needsPlan ? (
             <OnboardingCheckout onSignOut={signOut} />
 

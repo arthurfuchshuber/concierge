@@ -15,19 +15,27 @@ import { listAirbnbAccounts } from "@/lib/airbnb-account.functions";
 import { getPendingFullConnections } from "@/lib/channex-full-connect.functions";
 import { useAnyWindowOpen } from "@/lib/global-overlay-store";
 import {
-  ONB_SUBS,
   ONB_TITLES,
   OnbProgress,
-  OnbStepRow,
   OnbSteps,
 } from "@/components/stakeholders/AirbnbOnboardingSteps";
 import { useRestorableState } from "@/lib/window-restore";
 
 const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
 
+/** Rótulo de botão com iniciais maiúsculas, menos as palavras de ligação ("Escolher os Anúncios"). */
+const LIGACAO = new Set(["a", "o", "as", "os", "e", "de", "da", "do", "das", "dos"]);
+function botaoDaEtapa(t: string): string {
+  return t
+    .split(" ")
+    .map((w, i) => (i > 0 && LIGACAO.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
 /**
- * Cartão no Dashboard (mockup abnbx-onb2): aparece quando há conta do Airbnb conectada e
- * alguma etapa ainda falta. "Continuar: …" abre o passo certo; ao fechar a última etapa,
+ * Cartão no Dashboard (mockups "Onboarding do Novo Assinante", 05/12/2026): aparece desde a conta
+ * nova (etapa 1, "Bem-vindo ao ConciergeIA", abre direto a autorização do Airbnb) até a última
+ * etapa ("Conecte seus Anúncios"; o botão leva o nome da etapa atual). Ao fechar a última etapa,
  * mostra "Tudo conectado" (mockup abnbx-onb3).
  */
 export function AirbnbOnboardingCard() {
@@ -117,7 +125,8 @@ export function AirbnbOnboardingCard() {
 
   function continueStep() {
     setAllOpen(false);
-    if (current === 1 || current === 2) setFlow({ type: "resync" });
+    if (current === 0) setFlow({ type: "connect" });
+    else if (current === 1 || current === 2) setFlow({ type: "resync" });
     else if (current === 3) {
       const info = (p: (typeof pending)[number]) => ({
         id: p.id,
@@ -135,44 +144,72 @@ export function AirbnbOnboardingCard() {
     } else if (current === 4) void qc.refetchQueries({ queryKey: ["full-connect-pending"] });
   }
 
-  const show = perm.allowed && ready && done[0] && current >= 0 && !windowOpen;
+  // Inclusive na conta nova (etapa 1, nenhuma conta do Airbnb ainda): antes o cartão exigia `done[0]`
+  // e quem nunca tinha conectado nada não via por onde começar.
+  const show = perm.allowed && ready && current >= 0 && !windowOpen;
   const nextTitle = current >= 0 ? ONB_TITLES[current] : "";
 
   return (
     <>
       {show ? (
         <div className="w-full max-w-none px-3.5 pt-5 sm:px-5 lg:px-8 lg:pl-4 lg:pt-8">
-          <div className="grid gap-3 rounded-2xl bg-foreground/[0.03] p-3.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_10%,transparent)]">
-            <div className="grid gap-[3px]">
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-                Conexão com o Airbnb
-              </span>
-              <b className="font-display text-[15px] font-extrabold leading-[1.25]">
-                Conclua a conexão dos seus anúncios
-              </b>
+          {current === 0 ? (
+            /* Conta nova: bloco único de boas-vindas no lugar dos indicadores zerados. */
+            <section className="ds-3d grid gap-3.5 rounded-[14px] bg-card p-5 lg:max-w-[560px]">
+              <div className="grid min-w-0 gap-1.5">
+                <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+                  Conexão com o Airbnb
+                </span>
+                <h1 className="truncate font-display text-[20px] font-extrabold leading-[1.2]">
+                  Bem-vindo ao ConciergeIA
+                </h1>
+                <p className="text-[13.5px] leading-[1.55] text-muted-foreground">
+                  Conecte sua conta do Airbnb e seus imóveis, reservas e calendários sincronizarão sozinhos.
+                </p>
+              </div>
+              <OnbProgress doneCount={doneCount} />
+              <button
+                type="button"
+                onClick={continueStep}
+                className="flex h-11 items-center justify-center rounded-lg bg-gradient-to-br from-brand-purple to-brand-magenta text-[13.5px] font-extrabold text-white"
+              >
+                Conectar sua Conta do Airbnb
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllOpen(true)}
+                className="text-center text-[11.5px] text-muted-foreground hover:text-foreground"
+              >
+                Ver todas as etapas
+              </button>
+            </section>
+          ) : (
+            <div className="grid gap-3 rounded-2xl bg-foreground/[0.03] p-3.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_10%,transparent)] lg:max-w-[560px]">
+              <div className="grid min-w-0 gap-[3px]">
+                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+                  Conexão com o Airbnb
+                </span>
+                <h1 className="truncate font-display text-[20px] font-extrabold leading-[1.2]">
+                  Conecte seus Anúncios
+                </h1>
+              </div>
+              <OnbProgress doneCount={doneCount} />
+              <button
+                type="button"
+                onClick={continueStep}
+                className="flex h-11 items-center justify-center rounded-lg bg-gradient-to-br from-brand-purple to-brand-magenta text-[13px] font-extrabold text-white"
+              >
+                {botaoDaEtapa(nextTitle)}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllOpen(true)}
+                className="text-center text-[11.5px] text-muted-foreground hover:text-foreground"
+              >
+                Ver todas as etapas
+              </button>
             </div>
-            <OnbProgress doneCount={doneCount} />
-            <OnbStepRow
-              n={current + 1}
-              title={nextTitle}
-              sub={subs[current] || ONB_SUBS[current]}
-              state="current"
-            />
-            <button
-              type="button"
-              onClick={continueStep}
-              className="flex h-11 items-center justify-center rounded-lg bg-gradient-to-br from-brand-purple to-brand-magenta text-[13px] font-extrabold text-white"
-            >
-              Continuar: {nextTitle}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAllOpen(true)}
-              className="text-center text-[11.5px] text-muted-foreground hover:text-foreground"
-            >
-              Ver todas as etapas
-            </button>
-          </div>
+          )}
         </div>
       ) : null}
 

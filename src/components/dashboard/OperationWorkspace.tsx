@@ -128,6 +128,7 @@ import {
   Receipt,
   Layers,
   Building2 as PropertyFilterIcon,
+  CalendarDays,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { StatHead } from "@/components/ds/StatCard";
@@ -1010,6 +1011,11 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     ownerName?: string | null;
     providerName?: string | null;
   }> = occupancyQ.data?.properties ?? [];
+  /* CONTA SEM IMÓVEIS (onboarding, mockups de 05/12/2026): a lista completa da conta voltou vazia.
+     O Dashboard vira só o calendário com a mensagem amigável — sem "Operação do Dia" e sem os
+     indicadores zerados; o cartão de onboarding (acima, no layout) é o que guia a pessoa. */
+  const accountEmpty =
+    view === "resumo" && occupancyQ.isSuccess && !occupancyQ.isPlaceholderData && occupancyProperties.length === 0;
   const ownerOptions = useMemo(() => {
     const names: string[] = occupancyProperties.map((p) => p.ownerName).filter((v): v is string => !!v);
     return Array.from(new Set(names)).sort((a, b) => a.localeCompare(b, "pt-BR"));
@@ -3327,7 +3333,15 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     /* PADRÃO "A · NOITE" (mockup aprovado, 17/09/2026): respiro lateral de
        14px no celular e um pouco mais de ar entre os blocos (10px). Sem halo/degradê no
        fundo da página (pedido 17/11/2026: degradê só dentro de cartão específico). */
-    <div ref={pageRef} className="ds-page relative w-full max-w-none px-3.5 py-5 sm:px-5 lg:px-8 lg:pl-4 lg:py-8">
+    <div
+      ref={pageRef}
+      className={`ds-page relative w-full max-w-none px-3.5 sm:px-5 lg:px-8 lg:pl-4 ${
+        accountEmpty ? "pb-5 pt-2.5 lg:pb-8 lg:pt-2.5" : "py-5 lg:py-8"
+      }`}
+    >
+      {accountEmpty ? (
+        <EmptyOccupancyCard />
+      ) : (
       <OperationShell
         view={view}
         /* O Operacional NÃO tem ações no título (pedido explícito,
@@ -3341,8 +3355,9 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
             : undefined
         }
       />
+      )}
 
-      {view === "resumo" ? (
+      {accountEmpty ? null : view === "resumo" ? (
         <div className="ds-stack">
           {/* Grade única dos KPIs — a ordem visual diverge entre mobile e
               desktop (pedido explícito), então cada card carrega sua própria
@@ -7066,6 +7081,34 @@ function OccupancySkeleton() {
   );
 }
 
+/** Corpo do calendário sem imóveis (mockup "Seus imóveis aparecem aqui", 05/12/2026). */
+function EmptyOccupancyBody() {
+  return (
+    <div className="grid justify-items-center gap-2.5 px-5 py-7 text-center lg:px-6 lg:py-10">
+      <span className="grid size-10 place-items-center rounded-full bg-foreground/[0.05] text-muted-foreground">
+        <CalendarDays className="size-5" />
+      </span>
+      <b className="max-w-full truncate text-[14px] font-bold">Seus imóveis aparecem aqui</b>
+      <p className="max-w-[360px] text-[12.5px] leading-[1.55] text-muted-foreground">
+        Reservas, bloqueios e imóveis livres aparecem aqui após a importação dos anúncios.
+      </p>
+    </div>
+  );
+}
+
+/** Conta sem nenhum imóvel: só o quadro do calendário com a mensagem amigável. */
+function EmptyOccupancyCard() {
+  return (
+    <section className="ds-3d overflow-hidden rounded-[14px] border-0 bg-card">
+      <div className="flex items-center justify-between gap-3 border-b border-border/50 px-4 py-3.5">
+        <b className="truncate font-display text-[14px] font-bold">Calendário de Ocupação</b>
+        <span className="shrink-0 text-[12px] font-bold text-muted-foreground">Hoje</span>
+      </div>
+      <EmptyOccupancyBody />
+    </section>
+  );
+}
+
 function OccupancyPanel({
   loading,
   start,
@@ -8568,7 +8611,11 @@ function OccupancyPanel({
           {loading ? (
             <OccupancySkeleton />
           ) : properties.length === 0 ? (
-            <div className="py-8 text-center text-sm text-muted-foreground">Nenhum imóvel para exibir.</div>
+            hasCustomFilters ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">Nenhum imóvel para exibir.</div>
+            ) : (
+              <EmptyOccupancyBody />
+            )
           ) : (
             <>
               <div ref={outerRef} className="w-full">
