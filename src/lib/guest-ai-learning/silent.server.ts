@@ -255,6 +255,13 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
 
     const propose = deps.propose ?? ((c: LearningCandidateInput) => proposeLearningCandidate(c, { db: admin }));
     const now = (deps.now ?? (() => new Date()))();
+    // Aprovação automática só em nome de quem pode treinar a IA (titular ou membro com ai_train);
+    // sem a permissão o fato fica pendente para revisão de quem tem.
+    let canTrain = actor === String(prop.owner_id ?? "");
+    if (!canTrain && prop.owner_id) {
+      const { data: ok } = await admin.rpc("has_member_permission", { _user_id: actor, _owner_id: String(prop.owner_id), _permission: "ai_train" });
+      canTrain = ok === true;
+    }
     for (const f of parsed.facts) {
       // o imóvel vem da conversa (banco), nunca do modelo; evidência = a mensagem da equipe
       const r = await propose({
@@ -268,7 +275,7 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
         continue;
       }
       if (!r.id) continue; // duplicata (já existe pendente/aprovado igual)
-      if (await decideAs(admin, r.id, "pending", "approved", actor, AUTO_APPROVED_NOTE, now)) {
+      if (canTrain && (await decideAs(admin, r.id, "pending", "approved", actor, AUTO_APPROVED_NOTE, now))) {
         res.approved += 1;
         res.replicated += await replicate(
           admin,

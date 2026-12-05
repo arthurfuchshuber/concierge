@@ -30,11 +30,11 @@ describe("auto-aprendizado: mensagem da equipe", () => {
     expect(a.t.guest_ai_learning_entries![0]).toMatchObject({ property_id: "p1", status: "approved", decided_by: "staff", decision_note: AUTO_APPROVED_NOTE, evidence_refs: ["h1"] });
     expect(a.t.guest_ai_learning_events!.map((e) => e["status"])).toEqual(["approved"]);
   });
-  it("governança por exceção: qualquer atendente ⇒ aprovado na hora em nome dele (sem fila manual)", async () => {
+  it("atendente SEM permissão de treinar a IA ⇒ fato fica pendente (não vira verdade sozinho)", async () => {
     const a = fakeAdmin({ owner: "dono" });
     const r = await run(a, { fatos: [FERRO] });
-    expect(r).toMatchObject({ approved: 1, pending: 0 });
-    expect(a.t.guest_ai_learning_entries![0]).toMatchObject({ status: "approved", decided_by: "staff" });
+    expect(r).toMatchObject({ approved: 0, pending: 1 });
+    expect(a.t.guest_ai_learning_entries![0]).toMatchObject({ status: "pending" });
   });
   it("fato da estadia (temporalidade 'estadia') não vira regra do imóvel", async () => {
     const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });

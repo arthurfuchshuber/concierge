@@ -78,7 +78,9 @@ export const getCleaningProviderBoard = createServerFn({ method: "POST" })
     const avatars = new Map<string, string | null>();
     if (userIds.length) {
       const { data: profs } = await sb.from("profiles").select("id, avatar_url").in("id", userIds);
-      for (const p of profs ?? []) avatars.set(p.id, p.avatar_url);
+      const { freshAvatarUrl } = await import("@/lib/avatar-url.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await Promise.all((profs ?? []).map(async (p) => avatars.set(p.id, await freshAvatarUrl(supabaseAdmin as never, p.avatar_url))));
     }
     const providers: CleaningProvider[] = list.map((p) => ({
       id: p.id,
