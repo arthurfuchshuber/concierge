@@ -28,6 +28,7 @@ export function TelaCheiaTop({
   onBack,
   onClose,
   compact = false,
+  hideDate = false,
 }: {
   onBack?: () => void;
   /**
@@ -37,6 +38,11 @@ export function TelaCheiaTop({
   onClose?: () => void;
   /** Teclado aberto: só a linha da data com o "‹ Voltar" (a barra do sistema sai para sobrar espaço à conversa). */
   compact?: boolean;
+  /**
+   * Tela de UM imóvel com capa (regra global de 02/12/2026, `PropertyCover`): a data e o "‹ Voltar" são desenhados
+   * SOBRE a foto pela própria tela, então aqui fica só a barra do sistema.
+   */
+  hideDate?: boolean;
 }) {
   const voltar = (
     <>
@@ -76,14 +82,14 @@ export function TelaCheiaTop({
       </div>
       {/* Data no MESMO lugar da página (20px abaixo da barra, 14px da lateral, linha de 12,6px); o "‹ Voltar"
           flutua à direita, centrado na linha da data, sem empurrar o título (6px abaixo, como na página). */}
-      <div className={cn("relative px-[14px]", compact ? "pt-2" : "pt-5")}>
+      <div className={cn("relative px-[14px]", compact ? "pt-2" : "pt-5", hideDate && "hidden")}>
         <p className="ds-eyebrow ds-data truncate pr-24 text-[10.5px] tracking-[0.2em]">{hojeExtenso()}</p>
         {onBack || onClose ? (
-          <button type="button" data-window-back onClick={onBack ?? onClose} className={cn(VOLTAR_CLASS, "absolute right-[14px]", compact ? "top-0" : "top-[13px]")}>
+          <button type="button" data-window-back onClick={onBack ?? onClose} className={cn(VOLTAR_CLASS, "absolute right-[14px] z-10", compact ? "top-0" : "top-[13px]")}>
             {voltar}
           </button>
         ) : (
-          <DialogPrimitive.Close data-window-close className={cn(VOLTAR_CLASS, "absolute right-[14px] top-[13px]")}>
+          <DialogPrimitive.Close data-window-close className={cn(VOLTAR_CLASS, "absolute right-[14px] top-[13px] z-10")}>
             {voltar}
           </DialogPrimitive.Close>
         )}

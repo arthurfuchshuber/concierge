@@ -62,6 +62,7 @@ import {
   ArrowRightLeft,
   Check,
   CheckCheck,
+  ChevronLeft,
   CircleAlert,
   CircleCheck,
   Copy,
@@ -107,7 +108,7 @@ import { AtdWindow, BTN_BRAND, BTN_SOFT, WinRow, WinSearch } from "./atd-window"
 import { InstructAiWindow } from "./InstructAiWindow";
 import { RegionalWindow } from "./RegionalWindow";
 import { formatIntlPhone } from "@/lib/masks";
-import { TelaCheiaTop } from "@/components/ui/tela-cheia-top";
+import { hojeExtenso, TelaCheiaTop } from "@/components/ui/tela-cheia-top";
 import { CoverImage } from "@/components/ui/cover-image";
 import { isDecisionHandoffReason } from "@/lib/guest-ai-decision";
 import { conversationsLabel, regionalTitle } from "@/lib/regional-situation";
@@ -155,6 +156,8 @@ type Props = {
   layout?: "desktop" | "mobile";
   /** Celular: "‹ Voltar" na linha do título. */
   onBack?: () => void;
+  /** Celular dentro de uma janela própria (central do botão flutuante): o menu do topo fecha a janela inteira. */
+  onClose?: () => void;
 };
 
 /**
@@ -232,7 +235,7 @@ const STRIP_BTN: Record<"motive" | "note" | "pause", string> = {
 
 const BUBBLE_BG = "bg-[color-mix(in_oklab,var(--secondary)_40%,var(--card))] text-foreground";
 
-export function ConversationView({ conversationId, compact, myUserId, stay, owner, layout = "desktop", onBack }: Props) {
+export function ConversationView({ conversationId, compact, myUserId, stay, owner, layout = "desktop", onBack, onClose }: Props) {
   const mobile = layout === "mobile";
   const px = mobile ? "px-[14px]" : "px-4";
   const stripPx = mobile ? "pl-3.5 pr-3" : "px-4";
@@ -564,6 +567,8 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
     (u): u is string => typeof u === "string" && u.trim().length > 0,
   );
   const onCover = coverUrls.length > 0;
+  /** Celular com foto e sem teclado: data e "‹ Voltar" sobre a capa (regra global da capa do imóvel). */
+  const coverTop = onCover && !keyboardOpen && !!onBack;
 
   const isMine = !!(conv?.assigned_to && myUserId && conv.assigned_to === myUserId);
   const pausaMinutos = minutesLeft(conv);
@@ -765,9 +770,12 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   const mobileHeader = (
     <>
       {/* Topo oficial da tela cheia (regra de 22/11/2026): barra do sistema, data dourada e "‹ Voltar" sempre à direita. */}
-      <TelaCheiaTop onBack={onBack} onClose={onBack} compact={keyboardOpen} />
+      {/* Com capa e sem teclado, segue a regra global da capa do imóvel (`PropertyCover`, 02/12/2026): a data
+          dourada e o "‹ Voltar" ficam SOBRE a foto, nos mesmos lugares da página; o topo traz só a barra do sistema.
+          Antes a data ficava acima da foto e a capa cobria metade do "‹ Voltar" (05/12/2026). */}
+      <TelaCheiaTop onBack={onBack} onClose={onClose ?? onBack} compact={keyboardOpen} hideDate={coverTop} />
       <div
-        className={`relative shrink-0 overflow-hidden px-[14px] pt-3.5 pb-3 ${
+        className={`relative shrink-0 overflow-hidden px-[14px] pb-3 ${coverTop ? "pt-[47px]" : "pt-3.5"} ${
           onCover ? "bg-secondary/60" : "border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] bg-background"
         }`}
       >
@@ -776,6 +784,29 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
           <div aria-hidden className="absolute inset-0 origin-center scale-[1.02] [filter:blur(1px)]">
             <CoverImage urls={coverUrls} empty={false} />
           </div>
+        ) : null}
+        {coverTop ? (
+          <>
+            <div
+              aria-hidden
+              className="absolute inset-x-0 top-0 h-[72px]"
+              style={{ background: "linear-gradient(180deg,rgba(20,14,8,.50) 0%,rgba(20,14,8,0) 100%)" }}
+            />
+            <p className="absolute left-[14px] right-24 top-5 z-[1] truncate text-[10.5px] font-bold uppercase leading-[13px] tracking-[0.2em] text-[#ecd9a6]">
+              {hojeExtenso()}
+            </p>
+            {onBack ? (
+              <button
+                type="button"
+                data-window-back
+                onClick={onBack}
+                className="absolute right-[14px] top-[13px] z-[1] inline-flex h-[26px] items-center gap-0.5 rounded-[8px] bg-black/35 pl-1.5 pr-2.5 text-[12px] font-bold text-white/90 backdrop-blur-[6px] transition-colors hover:bg-black/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ChevronLeft className="size-[15px]" strokeWidth={2.4} />
+                Voltar
+              </button>
+            ) : null}
+          </>
         ) : null}
         <div className="relative flex flex-col gap-2">
           <div className="ds-card-lines min-w-0">

@@ -558,27 +558,40 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
             aria-modal="true"
             aria-label="Central de atendimento"
           >
-            <TelaCheiaTop
-              compact={viewport.keyboardOpen}
-              onBack={activeId ? () => setActiveId(null) : undefined}
-              onClose={() => setState({ open: false, minimized: false })}
-            />
-            <div className={`flex shrink-0 items-center justify-between gap-3 px-[14px] ${viewport.keyboardOpen ? "mt-1 pb-1" : "mt-1.5 pb-3"}`}>
-              <h2 className="min-w-0 truncate font-display text-[18px] font-bold leading-[28px] tracking-[-0.02em]">
-                Atendimento {count > 0 && <span className="ml-1 text-red-500">({count})</span>}
-              </h2>
-              <Link
-                to="/admin/atendimento"
-                className="shrink-0 text-[12.5px] font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                onClick={() => setState({ open: false, minimized: false })}
-              >
-                Central completa
-              </Link>
-            </div>
+            {/* Com uma conversa aberta, o topo é o da própria conversa (layout de celular, igual à página
+                Atendimento): capa do imóvel com data e "‹ Voltar" sobre a foto. A lista mantém este topo. */}
+            {!activeId ? (
+              <>
+                <TelaCheiaTop
+                  compact={viewport.keyboardOpen}
+                  onClose={() => setState({ open: false, minimized: false })}
+                />
+                <div className={`flex shrink-0 items-center justify-between gap-3 px-[14px] ${viewport.keyboardOpen ? "mt-1 pb-1" : "mt-1.5 pb-3"}`}>
+                  <h2 className="min-w-0 truncate font-display text-[18px] font-bold leading-[28px] tracking-[-0.02em]">
+                    Atendimento {count > 0 && <span className="ml-1 text-red-500">({count})</span>}
+                  </h2>
+                  <Link
+                    to="/admin/atendimento"
+                    className="shrink-0 text-[12.5px] font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    onClick={() => setState({ open: false, minimized: false })}
+                  >
+                    Central completa
+                  </Link>
+                </div>
+              </>
+            ) : null}
 
             <div className="flex-1 min-h-0 flex flex-col">
               {activeId ? (
-                <ConversationView conversationId={activeId} myUserId={myUserId} stay={activeStay} owner={activeOwner} />
+                <ConversationView
+                  conversationId={activeId}
+                  myUserId={myUserId}
+                  stay={activeStay}
+                  owner={activeOwner}
+                  layout="mobile"
+                  onBack={() => setActiveId(null)}
+                  onClose={() => setState({ open: false, minimized: false })}
+                />
               ) : (
                 <>
                   <div className="px-[14px] pb-2">

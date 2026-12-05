@@ -11,80 +11,89 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-05T13:40:42.107Z";
+export const GENERATED_AT = "2026-12-05T19:12:53.909Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
     "doc_key": "route:/admin/administrativo",
     "kind": "route",
     "title": "Administrativo — tela /admin/administrativo",
-    "content": "Caminho no sistema: /admin/administrativo\n\nNo menu do painel esta tela se chama \"Administrativo\".",
+    "content": "Caminho no sistema: /admin/administrativo\n\nNo menu do painel esta tela se chama \"Administrativo\".\n\nPerfil, assinatura e integrações da conta.",
     "source_path": "src/routes/_authenticated/admin.administrativo.tsx",
     "audience": [],
-    "content_hash": "2aefcc71e25271ca2c005843831616fe"
+    "content_hash": "c9b5b35896956fd491484ee0991343bc"
   },
   {
     "doc_key": "route:/admin/aprendizados",
     "kind": "route",
     "title": "Aprendizados — tela /admin/aprendizados",
-    "content": "Caminho no sistema: /admin/aprendizados\n\nNo menu do painel esta tela se chama \"Aprendizados\".",
+    "content": "Caminho no sistema: /admin/aprendizados\n\nNo menu do painel esta tela se chama \"Aprendizados\".\n\nRevisão e curadoria de conhecimentos aprendidos pela IA.",
     "source_path": "src/routes/_authenticated/admin.aprendizados.tsx",
     "audience": [],
-    "content_hash": "8ade8b65070ceb62834a7f9728e325a2"
+    "content_hash": "8e1340c8a1533fc7469373eb582cf3ea"
+  },
+  {
+    "doc_key": "route:/admin/assinatura",
+    "kind": "route",
+    "title": "Plano e Assinatura | ConciergeIA — tela /admin/assinatura",
+    "content": "Caminho no sistema: /admin/assinatura\n\nGestão do plano por anúncio conectado ativo.",
+    "source_path": "src/routes/_authenticated/admin.assinatura.tsx",
+    "audience": [],
+    "content_hash": "24d9b01531713b6d2a37ed11b364108c"
   },
   {
     "doc_key": "route:/admin/atendimento",
     "kind": "route",
     "title": "Atendimento — tela /admin/atendimento",
-    "content": "Caminho no sistema: /admin/atendimento\n\nNo menu do painel esta tela se chama \"Atendimento\".\n\nCentral de atendimento ConciergeIA: conversas, reservas e acompanhamento dos hóspedes.",
+    "content": "Caminho no sistema: /admin/atendimento\n\nNo menu do painel esta tela se chama \"Atendimento\".\n\nMensagens, conversas com hóspedes e intervenção humana.",
     "source_path": "src/routes/_authenticated/admin.atendimento.tsx",
     "audience": [],
-    "content_hash": "c0a3659bef032778d2359bd0dac68746"
+    "content_hash": "df91aa33f607479d7d522ee0235d0801"
   },
   {
     "doc_key": "route:/admin/dashboard",
     "kind": "route",
     "title": "Dashboard — tela /admin/dashboard",
-    "content": "Caminho no sistema: /admin/dashboard\n\nNo menu do painel esta tela se chama \"Dashboard\".\n\nPainel operacional diário do anfitrião: check-ins, checkouts e engajamento do guia.",
+    "content": "Caminho no sistema: /admin/dashboard\n\nNo menu do painel esta tela se chama \"Dashboard\".\n\nControle diário de check-ins, check-outs, limpezas e pendências.",
     "source_path": "src/routes/_authenticated/admin.dashboard.index.tsx",
     "audience": [],
-    "content_hash": "7e5ab3cfe8ad4d3e4a6e481abb21b8c6"
+    "content_hash": "c6a6a0ecfc8afa728ea3d6e29a735fd5"
   },
   {
     "doc_key": "route:/admin/dashboard/bancos",
     "kind": "route",
-    "title": "Bancos conectados — ConciergeIA — tela /admin/dashboard/bancos",
+    "title": "Contas Bancárias | ConciergeIA — tela /admin/dashboard/bancos",
     "content": "Caminho no sistema: /admin/dashboard/bancos\n\nContas bancárias da empresa conectadas via Open Finance.",
     "source_path": "src/routes/_authenticated/admin.dashboard.bancos.tsx",
     "audience": [],
-    "content_hash": "8d4bc94566e79b7bafcf501550c8880c"
+    "content_hash": "0180b3c5009aebdf2cc3ee4097f8363f"
   },
   {
     "doc_key": "route:/admin/dashboard/financeiro",
     "kind": "route",
     "title": "Financeiro — tela /admin/dashboard/financeiro",
-    "content": "Caminho no sistema: /admin/dashboard/financeiro\n\nNo menu do painel esta tela se chama \"Financeiro\".\n\nHistórico e custos das limpezas realizadas.",
+    "content": "Caminho no sistema: /admin/dashboard/financeiro\n\nNo menu do painel esta tela se chama \"Financeiro\".\n\nHistórico e custos das limpezas realizadas em cada imóvel.",
     "source_path": "src/routes/_authenticated/admin.dashboard.financeiro.tsx",
     "audience": [],
-    "content_hash": "4ce59dbaf5f268f28185b210424c4083"
+    "content_hash": "c19d0008ab810826e11ac156c8bf3cb7"
   },
   {
     "doc_key": "route:/admin/dashboard/kanban",
     "kind": "route",
-    "title": "Kanban da operação — ConciergeIA — tela /admin/dashboard/kanban",
-    "content": "Caminho no sistema: /admin/dashboard/kanban\n\nQuadro de reservas por etapa: chegada, estadia, saída, limpeza e concluídos.",
+    "title": "Kanban de Estadias | ConciergeIA — tela /admin/dashboard/kanban",
+    "content": "Caminho no sistema: /admin/dashboard/kanban\n\nFluxo visual de chegadas, estadias ativas e saídas.",
     "source_path": "src/routes/_authenticated/admin.dashboard.kanban.tsx",
     "audience": [],
-    "content_hash": "99c20b3316a55c7aa50e6e8be6426305"
+    "content_hash": "f56ff3d4cf4102a9b5d5b9fe687b7010"
   },
   {
     "doc_key": "route:/admin/dashboard/registros",
     "kind": "route",
-    "title": "Registros — ConciergeIA — tela /admin/dashboard/registros",
-    "content": "Caminho no sistema: /admin/dashboard/registros\n\nFotos, vídeos, áudios e notas registrados em todos os imóveis.",
+    "title": "Registros Operacionais | ConciergeIA — tela /admin/dashboard/registros",
+    "content": "Caminho no sistema: /admin/dashboard/registros\n\nOcorrências, fotos e registros vinculados aos imóveis.",
     "source_path": "src/routes/_authenticated/admin.dashboard.registros.tsx",
     "audience": [],
-    "content_hash": "0e6b71b1d4dbad55a319d66ce5d26778"
+    "content_hash": "ca82058a3b7906aca3dc8019e89c9cd2"
   },
   {
     "doc_key": "route:/admin/engajamento",
@@ -96,31 +105,40 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e942ffa70fdb123880a924edc9085528"
   },
   {
+    "doc_key": "route:/admin/equipe",
+    "kind": "route",
+    "title": "Membros da Equipe | ConciergeIA — tela /admin/equipe",
+    "content": "Caminho no sistema: /admin/equipe\n\nControle de acessos e permissões dos operadores.",
+    "source_path": "src/routes/_authenticated/admin.equipe.tsx",
+    "audience": [],
+    "content_hash": "c80e31952e9df3f099678750a9207c4a"
+  },
+  {
     "doc_key": "route:/admin/guias",
     "kind": "route",
     "title": "Guias Digitais — tela /admin/guias",
-    "content": "Caminho no sistema: /admin/guias\n\nNo menu do painel esta tela se chama \"Guias Digitais\".\n\nGuias publicados e curadoria de destinos no ConciergeIA.",
+    "content": "Caminho no sistema: /admin/guias\n\nNo menu do painel esta tela se chama \"Guias Digitais\".\n\nGestão e personalização dos guias de hóspedes dos imóveis.",
     "source_path": "src/routes/_authenticated/admin.guias.tsx",
     "audience": [],
-    "content_hash": "c6aa201944a41b246dc429458fcfb238"
+    "content_hash": "291a76e559a6edeec1df23c6c65cf1ff"
   },
   {
     "doc_key": "route:/admin/hospedes",
     "kind": "route",
     "title": "Hóspedes — tela /admin/hospedes",
-    "content": "Caminho no sistema: /admin/hospedes\n\nNo menu do painel esta tela se chama \"Hóspedes\".",
+    "content": "Caminho no sistema: /admin/hospedes\n\nNo menu do painel esta tela se chama \"Hóspedes\".\n\nHistórico de contatos e estadias de hóspedes.",
     "source_path": "src/routes/_authenticated/admin.hospedes.tsx",
     "audience": [],
-    "content_hash": "58a8eb16edd4af3f40bb39fcd15a1ef1"
+    "content_hash": "0efcc22a05bc6e2b99cc09ec1c91da7e"
   },
   {
     "doc_key": "route:/admin/ia",
     "kind": "route",
     "title": "Telemetria IA — tela /admin/ia",
-    "content": "Caminho no sistema: /admin/ia\n\nNo menu do painel esta tela se chama \"Telemetria IA\".",
+    "content": "Caminho no sistema: /admin/ia\n\nNo menu do painel esta tela se chama \"Telemetria IA\".\n\nAuditoria e métricas financeiras das respostas da IA.",
     "source_path": "src/routes/_authenticated/admin.ia.tsx",
     "audience": [],
-    "content_hash": "ae789bb04beb8adbbf4bb4eb5dff6b24"
+    "content_hash": "beb8c35920aea87bde0bc2cb558e5bf8"
   },
   {
     "doc_key": "route:/admin/playbook/$id",
@@ -135,10 +153,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "route:/admin/prestadores",
     "kind": "route",
     "title": "Prestadores — tela /admin/prestadores",
-    "content": "Caminho no sistema: /admin/prestadores\n\nNo menu do painel esta tela se chama \"Prestadores\".\n\nLimpeza, manutenção e parceiros da operação.",
+    "content": "Caminho no sistema: /admin/prestadores\n\nNo menu do painel esta tela se chama \"Prestadores\".\n\nGestão de camareiras, diaristas e manutenção.",
     "source_path": "src/routes/_authenticated/admin.prestadores.tsx",
     "audience": [],
-    "content_hash": "e6744b832effcc95b7cbdd664a12deaf"
+    "content_hash": "7cee3ba6d9baf9cc28cce34acf841f2a"
   },
   {
     "doc_key": "route:/admin/properties/$id",
@@ -153,10 +171,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "route:/admin/proprietarios",
     "kind": "route",
     "title": "Proprietários — tela /admin/proprietarios",
-    "content": "Caminho no sistema: /admin/proprietarios\n\nNo menu do painel esta tela se chama \"Proprietários\".\n\nCadastramento e histórico de proprietários.",
+    "content": "Caminho no sistema: /admin/proprietarios\n\nNo menu do painel esta tela se chama \"Proprietários\".\n\nGestão e comunicação com proprietários de imóveis.",
     "source_path": "src/routes/_authenticated/admin.proprietarios.tsx",
     "audience": [],
-    "content_hash": "05d38fe7b7254d8c98b1d46b69c6098e"
+    "content_hash": "a4338d133533795b3788f88115cec162"
   },
   {
     "doc_key": "route:/admin/recomendacoes-sigma",
@@ -170,11 +188,11 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
     "doc_key": "route:/auth",
     "kind": "route",
-    "title": "Entrar — ConciergeIA — tela /auth",
-    "content": "Caminho no sistema: /auth\n\nAcesse o ConciergeIA e automatize o atendimento aos seus hóspedes com IA.",
+    "title": "Acessar Plataforma | ConciergeIA — tela /auth",
+    "content": "Caminho no sistema: /auth\n\nAcesse o painel operacional da sua hospedagem com ConciergeIA.",
     "source_path": "src/routes/auth.tsx",
     "audience": [],
-    "content_hash": "99add2912345dccc91b80ce2b553faff"
+    "content_hash": "b78f16241f4c5c37c9a3ead90fc80bad"
   },
   {
     "doc_key": "route:/channex-certification",
@@ -197,20 +215,20 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
     "doc_key": "route:/confianca",
     "kind": "route",
-    "title": "Central de Confiança — ConciergeIA — tela /confianca",
+    "title": "Segurança e Confiança | ConciergeIA — tela /confianca",
     "content": "Caminho no sistema: /confianca\n\nComo o ConciergeIA protege os dados de anfitriões e hóspedes: autenticação, criptografia, controle de acesso e privacidade.",
     "source_path": "src/routes/confianca.tsx",
     "audience": [],
-    "content_hash": "5f29062f96148137dd7a8ca8a6f051ef"
+    "content_hash": "54adead5ce6580eeadf4b25edf66136d"
   },
   {
     "doc_key": "route:/definir-senha",
     "kind": "route",
-    "title": "Criar senha de acesso | ConciergeIA — tela /definir-senha",
+    "title": "Definir Senha | ConciergeIA — tela /definir-senha",
     "content": "Caminho no sistema: /definir-senha\n\nDefina a sua senha de acesso ao painel do ConciergeIA e comece a gerenciar check-ins, check-outs e o atendimento aos hóspedes.",
     "source_path": "src/routes/definir-senha.tsx",
     "audience": [],
-    "content_hash": "848fe998bc9acf39b1924da50315e852"
+    "content_hash": "3e4a06220b034b340d07135c3cfde76d"
   },
   {
     "doc_key": "route:/oauth/google-calendar/return",
@@ -224,29 +242,29 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
     "doc_key": "route:/privacidade",
     "kind": "route",
-    "title": "Política de Privacidade — ConciergeIA — tela /privacidade",
+    "title": "Política de Privacidade | ConciergeIA — tela /privacidade",
     "content": "Caminho no sistema: /privacidade\n\nComo o ConciergeIA coleta, usa e protege seus dados pessoais em conformidade com a LGPD.",
     "source_path": "src/routes/privacidade.tsx",
     "audience": [],
-    "content_hash": "fe2f574e077f4eaff289dfe42c9d797a"
+    "content_hash": "bbbe0791841e46efae7e584796eecabd"
   },
   {
     "doc_key": "route:/reembolso",
     "kind": "route",
-    "title": "Política de Reembolso — ConciergeIA — tela /reembolso",
+    "title": "Política de Reembolso | ConciergeIA — tela /reembolso",
     "content": "Caminho no sistema: /reembolso\n\nGarantia de devolução de 30 dias do ConciergeIA. Veja como solicitar reembolso e cancelar sua assinatura pelo portal do cliente.",
     "source_path": "src/routes/reembolso.tsx",
     "audience": [],
-    "content_hash": "92a7eb8a032fab1bc104644d77ba4209"
+    "content_hash": "47d0dfc99d996f49704441eb9ecc3a6e"
   },
   {
     "doc_key": "route:/termos",
     "kind": "route",
-    "title": "Termos e Condições — ConciergeIA — tela /termos",
+    "title": "Termos de Uso | ConciergeIA — tela /termos",
     "content": "Caminho no sistema: /termos\n\nLeia os termos e condições de uso do ConciergeIA: contas, assinatura por anúncio, pagamentos, limites de responsabilidade e suporte.",
     "source_path": "src/routes/termos.tsx",
     "audience": [],
-    "content_hash": "96d2c05d41e13d75e44b279b43ac172e"
+    "content_hash": "f7fc530776c19d578282d048054414c4"
   },
   {
     "doc_key": "rule:abortableDb",
@@ -508,15 +526,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-guest-identity.server.ts",
     "audience": [],
     "content_hash": "4913a06c9a06251b272b75221d53ad62"
-  },
-  {
-    "doc_key": "rule:AirbnbOnboardingCard",
-    "kind": "rule",
-    "title": "Regra — AirbnbOnboardingCard",
-    "content": "Cartão no Dashboard (mockup abnbx-onb2): aparece quando há conta do Airbnb conectada e\nalguma etapa ainda falta. \"Continuar: …\" abre o passo certo; ao fechar a última etapa,\nmostra \"Tudo conectado\" (mockup abnbx-onb3).",
-    "source_path": "src/components/stakeholders/AirbnbOnboarding.tsx",
-    "audience": [],
-    "content_hash": "bd14a58f15f6123f8b870fe60cb1e585"
   },
   {
     "doc_key": "rule:airbnbProfile",
@@ -1336,6 +1345,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-board.server.ts",
     "audience": [],
     "content_hash": "314eb75812f6c04b06c933a3b0f2fa4f"
+  },
+  {
+    "doc_key": "rule:CheckoutConfirming",
+    "kind": "rule",
+    "title": "Regra — CheckoutConfirming",
+    "content": "Volta do pagamento (`/admin?checkout=success`, mockups \"Pagamento Recebido\" e \"Confirmação\nPendente\", 05/12/2026). Enquanto a assinatura ainda não foi reconhecida, mostra a espera no lugar\nda tela de cobrança — que NUNCA reabre aqui, para não haver cobrança em dobro.",
+    "source_path": "src/components/billing/CheckoutConfirming.tsx",
+    "audience": [],
+    "content_hash": "0e2dd43c06898a264b6aa340b92f0e0b"
   },
   {
     "doc_key": "rule:checkReplyAgainstDecision",
@@ -6270,7 +6288,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d6019faf67077787112e40ec8da6346"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:11935",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:12101",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: \"se o usuário\npedir 'dispense a confirmação', então ela tem que acatar e manter isso\nmemorizado para aquele usuário específico\").\n\nA ação segue exatamente o mesmo caminho de sempre — a mutation\n`confirm`, as mesmas server functions das telas, o mesmo RLS. O que\nmuda é só quem dispara: o clique da pessoa ou esta linha. Por isso a\nautonomia não vira privilégio: se ela não pode gravar aquilo, falha\naqui igual falharia no cartão, com o mesmo erro.\n\n`res.autoConfirm` é lido no servidor DEPOIS do turno, então \"dispense\na confirmação\" já vale para a ação preparada nesta mesma mensagem.",
@@ -6279,7 +6297,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c2c5b13052a34cbf91c67dae6cfa570"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:23293",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:23459",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma chamada só para a lista inteira — não um laço de N chamadas como\nna criação em lote. Ali cada imóvel é uma linha nova e um erro no\nmeio não pode derrubar o que já entrou; aqui é um único `IN (...)`\nsobre linhas que já existem, então o banco resolve de uma vez e o\nresultado é tudo-ou-nada, que é o que se espera de \"apague estas\".",
@@ -6288,7 +6306,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fba9ff5bf0bc6d6c1139ad34a9b7f77"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:35776",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:36241",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma DECISÃO não é uma fala — e não pode se parecer com uma.\n\n\"Criar em 9 imóveis\" dito pela IA é uma proposta; gravado no histórico é\num fato. Como bolha de conversa os dois ficariam idênticos, e depois de\nmeses ninguém saberia distinguir o que foi sugerido do que foi feito. Por\nisso o registro de execução sai como uma linha própria, com o ✓ na cor de\nconfirmado e a lista do que foi gravado embaixo.",
@@ -6297,7 +6315,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4ba661e6477dca474d48ff7716a78aaf"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:6489",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:6655",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "HISTÓRICO PERMANENTE (pedido explícito, 09/09/2026).\n\nO servidor devolve a última página e diz se existem mensagens anteriores;\n`older` guarda as páginas já buscadas, na ordem certa. Nada é descartado —\no que existe é uma janela que a pessoa vai abrindo para trás.\n\nCarregar tudo de uma vez seria a única maneira de \"mostrar tudo\" que\ntrava o navegador depois de alguns meses de uso.",
@@ -6414,7 +6432,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e71322d83a5177d3b3922fd077591975"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:109582",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:110008",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "SÓ MOSTRAR ATÉ ONDE HÁ DEMANDA DE VERDADE (pedido explícito, 23/09/2026:\n\"limitar a visão de dias dos gráficos para mostrar somente até o dia que\nrealmente tenha demanda\").\n\nUm período personalizado pode ser bem maior que o movimento real dele —\n\"01/09 a 30/09\" com a última limpeza prevista em 06/09 não precisa de um\ngráfico com 24 dias vazios pela frente. Corta a série na última barra\nCOM ALGUMA COISA (realizada ou prevista), sem tocar no INÍCIO — esse é\no dia que a pessoa escolheu, fica como está.\n\nSó os DOIS GRÁFICOS usam esta série cortada; os cards (totais do\nperíodo inteiro), o Top 5 continua somando o período\ncompleto escolhido — cortar ali mudaria a média por dia, e não foi\npedido. Só vale com período personalizado: as janelas fixas de 7 dias já\nsão curtas o bastante para não precisar de corte.",
@@ -6423,7 +6441,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "74fe58e6f203d1ec5e3d28b40c529ade"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:188216",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:188836",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "A Limpeza tem DUAS janelas na MESMA tela (últimos 7d / próximos 7d) e o\ntítulo precisa dizer qual está no ar (pedido explícito). Só o texto muda;\no resto da página é idêntico.",
@@ -6432,7 +6450,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "df381f0b82c9a345baeae12ba649c01f"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:188429",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:189049",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "AS AÇÕES DA TELA MORAM AQUI (mockup aprovado, 09/09/2026).\n\nAs três telas gastavam uma faixa horizontal inteira só com dois ou três\nbotões, e essa faixa empurrava o conteúdo para baixo justamente onde a\ntela é mais estreita. Encostadas à direita do bloco título+subtítulo elas\nnão custam altura nenhuma — e, de quebra, passam a estar SEMPRE no mesmo\ncanto nas três telas, que é o que faz a mão aprender um lugar só.\n\n`items-center`: alinhadas ao centro do bloco de duas linhas, não ao topo.\nAlinhado ao topo, o botão encosta no título e a dupla fica torta quando o\nsubtítulo quebra.",
@@ -6441,7 +6459,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9fe3ad8ae446109e5ae90b0e1d1fb01d"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:209049",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:209669",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Só no DESKTOP (`lg:`), mockups 09/11/2026 — o celular não muda:\n · \"stacked\": rótulo em cima (ícone sem caixa) e número 28px embaixo,\n alinhado à esquerda, em cartão de 66px;\n · \"inline\": faixa de 54px — ícone em caixa, rótulo e número à direita;\n · \"bar\": peça da barra de busca do calendário (09/11/2026): ícone puro,\n rótulo e número na mesma linha, separada da vizinha por um fio vertical.",
@@ -6450,7 +6468,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ad4bbc08525d50edac4333d784f6ee41"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:209938",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:210558",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Destaque visual opt-in (só usado hoje por \"Fila de Limpeza\"): borda +\ngradiente âmbar + acento lateral + ícone em caixinha, sem negrito.\nNão afeta nenhum outro uso do KpiCard (compact ou não).",
@@ -6459,7 +6477,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec0f34c7bfc0754666d9cc96f2f2a568"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:210173",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:210793",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Cards que devem continuar visíveis no popup mesmo que já não pertençam\nmais à lista — hoje só os que tiveram HORÁRIO/DATA PREVISTOS ajustados.",
@@ -6468,7 +6486,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4b33a44930f947dea6060da94f816439"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:210365",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:210985",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Pedido explícito: os cards dentro do popup precisam ficar IDÊNTICOS ao\ncard do Kanban — em vez de manter uma segunda implementação (que já\ndivergiu do Kanban antes, ver o bug do bloqueio de check-in), o popup\nagora renderiza o MESMO <ArrivalGroup>/<ArrivalCard> do Kanban, com os\nMESMOS handlers. Vem de arrivalGroupPropsFor(colMode, rows) — a mesma\nfunção que já alimenta as colunas do Kanban.",
@@ -6477,7 +6495,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dfd7cbf815d96bcf7c9214257a5e2387"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:241441",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:242055",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "FONTE DOS BIG NUMBERS SINCRONIZADA (pedido explícito, 10/10/2026): se um\nvalor ficar longo demais para o card, a fonte encolhe — e TODOS os cards\nirmãos do grupo adotam o mesmo tamanho, para manter a simetria.",
@@ -6486,7 +6504,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1804255060906762133d8593d4e32bfa"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:243477",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:244091",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Linha de aviso embaixo do número (ex.: \"+2 aguardando aprovação\"). No\nperíodo misto (23/09/2026) vem com as PARCELAS coloridas — verde\nrealizado, laranja fraco previsto — então aceita nó React, não só\ntexto puro.",
@@ -6495,7 +6513,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f8fd62250f3451a100ad8fa9969fb024"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:254209",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:254823",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Moldura comum dos dois gráficos de previsão (pedido explícito, 08/09/2026).\n\nDuas decisões moram aqui:\n\n · NÃO existe mais eixo vertical. A grandeza é lida no rótulo em cima de\n cada marca e no tooltip — a \"legenda vertical\" saiu a pedido, e sair\n sem colocar nada no lugar deixaria o gráfico ilegível.\n\n · TODO dia do filtro aparece rotulado (`interval={0}`), nunca \"um sim,\n outro não\". Quando os dias não cabem, quem cede é a largura da vista,\n não o rótulo: a faixa passa a rolar para a direita e a janela visível\n encolhe até o último dia INTEIRO (regra anti-corte, ver\n useAntiClipColumns). Sem degradê nas bordas — proibido pelo cliente.",
@@ -6504,7 +6522,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c23d9dc332db9651f5914a38d8521d62"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:279618",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:280232",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "A janela \"Concluir pendência\" (com a prestação de contas da despesa) mora em\n`TaskResolveDialog.tsx` desde 23/10/2026 (mockups 0i/0j/0k). O nome continua\nexportado DAQUI para que os gatilhos existentes (Pendências e o checklist\nda limpeza) não precisem mudar de import.",
@@ -6513,7 +6531,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28f13b2bb753def38161fcc1a18ec461"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:279987",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:280601",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Rótulo de seção do formulário de pendência — dá hierarquia ao que antes\nera uma pilha de campos do mesmo tamanho (pedido explícito, 07/09/2026).",
@@ -6522,7 +6540,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "56b708e624e12bb9a26b2593234ea4c6"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:295361",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:295982",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Limite do calendário de \"Período\" (pedido explícito, 23/09/2026: só\ndeixar escolher datas que tenham demanda real de limpeza por trás).\nOpcionais e de uso pontual — quando não informados (todos os outros\nusos deste botão, fora a aba Limpeza) o calendário continua livre,\nexatamente como sempre foi.",
@@ -6531,7 +6549,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "921d4fd959b37a8bef68c9e16fe9519b"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:296370",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:296991",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Filtro de Situação (aba Serviços, 23/10/2026). No celular é a PRIMEIRA\nlinha deste menu; no computador o mesmo filtro mora num segmento ao lado\ndo \"+\", então a linha some (`lg:hidden`).",
@@ -6540,7 +6558,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d3d7ba5624f3b9e67b9e2687ab30b2f6"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:311895",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:312516",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Agenda macro: ocupação de todos os imóveis nos próximos dias.\n\nOs filtros de Período/Proprietário/Cidade não vivem mais aqui como\nbotões separados — viraram um botão único (`CalendarFiltersButton`, ao\nlado do título) dentro do cabeçalho deste painel. O ESTADO continua\nvivendo no OperationWorkspace (o pai), porque também precisa afetar os\ncards \"Limpezas Realizadas\"/\"Custo Total Limpeza\" (que são irmãos deste\npainel, na aba \"Limpeza\") — por isso os valores/opções e os callbacks de\nmudança chegam tudo via props. `properties` já chega FILTRADA.",
@@ -6549,7 +6567,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8d33ed005e451cb14ae1e9daf6895ef8"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:313345",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:313966",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Id da linha cuja prévia está aberta agora — vive no painel pai\n(`OccupancyPanel`), não aqui, para garantir que só uma exista por vez\n(ver comentário no `useState` do painel).",
@@ -6558,7 +6576,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6833c0512f776ac8ab40e1e426b0d068"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:321044",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:322924",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Pedido explícito: os filtros (Período/Cidade/Proprietário) que antes\nficavam numa linha própria acima deste card viraram um botão único\n(`CalendarFiltersButton`) dentro do cabeçalho, ao lado do título — por\nisso o estado/opções continuam vindo do pai (`OperationWorkspace`),\nque é quem também usa esses mesmos filtros pros cards de limpeza.",
@@ -6567,7 +6585,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "67345afec21e651284020dbb8b2f7803"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:321790",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:323670",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Filtro de Prestador (pedido explícito, 23/09/2026) — também no\ncalendário de ocupação, por vínculo do imóvel (ver `calendarProperties`\nno pai).",
@@ -6576,7 +6594,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1c84a2b6c06fa53c4fb989dd109f449d"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:322177",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:324057",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Mobile: exatamente 5 dias inteiros no visor.\nDesktop: o máximo de dias inteiros que couber na largura do quadrante,\nsem nunca cortar a bolinha do último dia.",
@@ -6585,7 +6603,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bc5ec68f4eb684360832917721f34380"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:323311",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:325191",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "FIXO (pedido explícito, 16/10/2026: \"FIXO é para que não seja mais\npossível RECOLHER ou EXPANDIR\"): o calendário está sempre aberto, no\ncomputador e no celular — sem estado, sem setinha.",
@@ -6594,7 +6612,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bc52028762b8e4ef22421f5a7d3540d6"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:440493",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:442473",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Dialog de detalhe (quem viu / quem não viu) — extraído do BarRow original\npra poder ser reaproveitado também pelo EngagementCard (cards separados do\ndesktop), sem duplicar esse JSX nos dois lugares.",
@@ -6603,7 +6621,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "191a73d470b9e71e3339a0db344ffb5a"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:440709",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:442689",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Redesign aprovado (Opção C): abas \"Viram\"/\"Não viram\" em vez das 2 listas\nempilhadas — só um grupo por vez, com mais respiro por linha (avatar de\niniciais + nome + imóvel), melhor pra quando a lista de hóspedes cresce.",
@@ -6612,7 +6630,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c550415d35f53c1c826967eef111ae42"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:451789",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:453769",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Controlado de fora (pela coluna do Kanban) quando presente — permite\nrecolher os \"Detalhes da operação\" ao rolar a coluna. Sem isso, cai de\nvolta pro estado local de sempre.",
@@ -6621,7 +6639,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1420a71a82d71664b9b9257192bc6178"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:457209",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:459189",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Marca este card (Check-ins) como \"Não Compareceu\" — pedido explícito,\n05/09/2026: opção no menu \"⋮\", só nos cards de check-in ainda pendentes.",
@@ -6630,7 +6648,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b858b5d3155e42847ae34a889b4053e2"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:458210",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:460190",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Modo \"Lista\" (pedido explícito): mostra só proprietário, imóvel e os\n botões de ação (bem menores) — some com nome do hóspede, código,\n período, previsto e alertas de reserva. Reaproveita o mesmo card e os\n mesmos handlers; só a apresentação muda.",
@@ -6639,7 +6657,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d6c6050f20d5a028bf2a73ac79c87ba"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:467585",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:469565",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Lista + Concluídos/Não Compareceu = card mínimo (pedido explícito,\n08/09/2026): \"não deve ser apresentada qualquer info que não seja o nome\ndo proprietário, título do anúncio e botões\".\n\nSão as duas listas de ARQUIVO do quadro. Ali ninguém está operando nada:\nestá procurando um card específico para desfazer ou conferir. Período,\nprevisão, nota e alertas de reserva só alongam a linha e atrasam a busca —\no histórico completo continua a um clique (ver o popup de histórico).\n\nA etiqueta ALERTA é a exceção deliberada, por pedido explícito no mesmo\ndia: ela aparece em todo e qualquer card, inclusive aqui.",
@@ -6648,7 +6666,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a7746aeeb81e8c14f77af57b08c454f2"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:468257",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:470237",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "CARD SEMPRE COMPACTO, QUE ABRE NO TOQUE (pedido explícito, 09/09/2026,\nmockup aprovado).\n\nO botão de trocar visualização saiu do sistema. No lugar de uma escolha\nglobal entre \"Completo\" e \"Lista\" — que obrigava a pessoa a decidir de\nantemão, para TODOS os cards, quanta informação queria ver —, cada card\nnasce compacto e abre sozinho quando você toca nele. A escolha deixa de\nser uma configuração e passa a ser um gesto, card a card.\n\n`compact` continua sendo a mesma variável de antes e continua governando o\nmesmo conjunto de detalhes; o que mudou é quem a define. A prop recebida\n(`compactProp`) segue valendo como PADRÃO, e o estado local só a sobrepõe\nquando a pessoa abre aquele card.\n\nO estado NÃO é lembrado entre aberturas da tela: tudo volta compacto.\nLembrar significaria reabrir o quadro com metade dos cards expandidos, o\nque desfaz exatamente o ganho de espaço que motivou a mudança.\n\nSÓ 1 CARD ABERTO POR VEZ (pedido explícito, 25/09/2026: \"a expansividade\npode ser apenas 1 de cada vez, e nao mais de 1 card expandido\nsimultaneamente\") — antes cada card guardava seu `openFull` sozinho, sem\nnenhum dos dois saber do outro, e vários abriam ao mesmo tempo na mesma\nlista. As props `expanded`/`onToggleExpanded` já existiam prontas (vêm\nde `ArrivalGroup`, que já tinha o \"só 1 por coluna\" implementado para\noutro uso e nunca tinha sido ligado aqui) — o card passa a obedecer o pai\nquando ele controla, com o estado local como única saída de reserva para\nquando não há pai controlando.",
@@ -6657,7 +6675,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4994a052e01d25afc8e1c8ede0e52559"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:471393",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:473373",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "A PREVISÃO que este card mostra e edita — a do que vem A SEGUIR, não a da\nlista de origem (pedido explícito, 08/09/2026).\n\nA diferença aparece em \"Em Estadia\": o card vem da lista de CHEGADAS, mas\na chegada já aconteceu. Editar ali a previsão de check-in de quem já fez\ncheck-in não serve para nada — e o caso mais comum da operação é\nexatamente o oposto: o hóspede está dentro do imóvel e avisa a que horas\nvai sair. Por isso Em Estadia, Checkouts e Fila de Limpeza mostram a\nprevisão de SAÍDA, e só Chegadas mostra a de chegada.\n\nConcluído e Não Compareceu não têm previsão a exibir: não há próxima ação\npara prever.",
@@ -6666,7 +6684,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ff40685cfe573d82481eb7ac39c54e77"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:475758",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:477738",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "HISTÓRICO DA RESERVA (pedido explícito, 08/09/2026).\n\nNa visão Lista, o clique no próprio card abre a jornada completa — é o\ngesto natural quando o card mostra pouca coisa. No modo Completo o card\nestá cheio de controles e um clique global roubaria o clique de todos\neles, então ali o caminho é o item do menu \"⋮\". Os dois abrem exatamente\na mesma tela.\n\nSó identificador real: a chave sintética \"ical:<id>\" não é um uuid de\nlog — nesses cards a reserva é quem identifica a estadia.",
@@ -6675,7 +6693,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "91b0393d11ad3250d65978789bbf0665"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:51338",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:51782",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "OS CARDS LEEM EXATAMENTE O MESMO INTERVALO DOS GRÁFICOS (pedido explícito,\n21/09/2026: \"os cards não estão contabilizando corretamente\").\n\nAntes os cards olhavam só o DIA DE HOJE quando não havia período\nescolhido, enquanto os gráficos/ranking já mostravam os últimos 7 dias —\ndaí \"0 limpezas\" em cima de um gráfico com 14. Agora é uma janela só:\nperíodo escolhido, ou os últimos 7 dias.",
@@ -6684,7 +6702,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbd77003e82cc32fac6076e0787b7170"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:530833",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:532827",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Restringe de verdade os horários selecionáveis (inclusive) ao horário\n configurado do imóvel — pedido explícito do cliente (04/09/2026): antes\n só existia um aviso visual (âmbar) depois de já ter escolhido um\n horário fora da janela; agora o horário nem aparece como opção. `null`/\n omitido = sem limite (imóvel sem esse horário configurado).",
@@ -6693,7 +6711,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ebe1ab97a0756cd4e0279b3025812c8"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:535494",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:537488",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Data e horário previstos são dois campos SEPARADOS de novo (pedido\nexplícito, 05/09/2026: \"quero que fiquem separados como antes, porém\nambos no layout padrão dos tooltips\") — cada botão abre seu próprio\ntooltip (só calendário / só horário, cada um com o mesmo visual dos\ntooltips padrão do sistema), não mais um painel único com os dois juntos.\n\nMas por baixo dos panos continua sendo UMA ÚNICA sessão de edição\n(`open`/pendingDate/pendingTime compartilhados): os dois botões só trocam\nQUAL conteúdo aparece dentro do mesmo Popover (ver `openField`), sem abrir\ne fechar de verdade um popover por vez. Isso é o que preserva o ajuste\nanterior (pedido explícito, mesma data): \"não é mover depois de fechar o\ncalendário, é mover depois de fechar o TOOLTIP inteiro\" — se cada campo\ntivesse seu próprio Popover independente, fechar o de Data já confirmaria\ne moveria o card antes do usuário conseguir abrir o de Horário, voltando\nao bug original. Nada é gravado (nem o card se move) enquanto QUALQUER um\ndos dois estiver \"aberto\" — só quando o usuário clica fora dos dois\nbotões (ou aperta \"Concluir\"/Esc) é que a data e o horário pendentes são\nconfirmados juntos, numa única leva.\n\nO piso/teto do horário reage à data QUE ESTÁ SENDO escolhida (ainda não\nconfirmada) — mesma regra de \"dia mudou → sem piso/teto\" do card, só que\ncalculada aqui em cima do valor pendente, senão a lista de horários\nficaria com a janela do dia errado enquanto o usuário ainda decide.",
@@ -6702,7 +6720,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2b5d3cc828947c9353140290107ef27c"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:560585",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:562593",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "O DIA da previsão, em palavra quando dá — \"hoje\", \"amanhã\", \"ontem\" — e na\ndata cheia quando não dá.\n\nExiste porque um horário sozinho é ambíguo: \"20:00\" de que dia? A previsão\ntem data própria (`arrival_date_override`), separada do horário, e ela pode\ncair num dia diferente do da reserva — o hóspede avisa que só chega amanhã,\na saída é antecipada. Sem esta linha, o card mostraria um horário sem dizer\nde quando ele é.\n\nPedido explícito (08/09/2026): quando é HOJE — o caso da maioria dos cards —\na palavra fica apagada, porque uma informação que se repete em quinze cards\nseguidos deixa de ser lida. Qualquer outro dia ganha destaque, e um dia que\njá passou fica vermelho: é exceção, e é o que precisa ser visto.",
@@ -6711,7 +6729,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "56203b557168af116ea5761629c41dc5"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:562435",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:564443",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "MESMA virada de noite do seletor de horário logo abaixo (corrigido\n24/09/2026): no checkout, `min` (horário de abertura, ex.: 23:00) pode\nser MAIOR que `max` (horário limite, ex.: 15:00) em minutos-desde-meia-\nnoite. Sem tratar a virada, `a > b` fazia esta função devolver `false`\npara QUALQUER horário informado pelo hóspede — todo checkout com janela\nvirada acendia o aviso \"Horário divergente do padrão\" mesmo quando o\nhorário estava certinho dentro da janela.",
@@ -6720,7 +6738,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28bb1db59ab7d7aae83ef8df8e929338"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:61899",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:62343",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Cards \"fixados\" no popup aberto: SÓ ajustes de data/horário previsto\nseguram o card na lista até o usuário fechar o popup no \"X\". Qualquer\noutra ação (check, não compareceu, limpeza não será realizada, desfazer)\ntira o card da tela na hora.",
@@ -6729,7 +6747,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "edce2904f3ccf71032151d09f19ecae0"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:83921",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:84365",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "\"Limpeza Prevista 7d\" (pedido explícito) — diferente do histórico\n(`getCleaningStats`, baseado em `concluded_at`), aqui a base são os\nCHECKOUTS AGENDADOS (ainda pendentes) pros próximos 7 dias: cada\ncheckout previsto vira uma limpeza esperada naquele dia. Reaproveita a\nmesma lista/lógica de \"Checkouts\" (reservas, gating etc.) via `listFn`, só\nque com `range: \"7d\"` (hoje → hoje+6).\nCusto: como o tipo de limpeza (normal/completa) só é escolhido na hora\nde concluir, o valor aqui é uma ESTIMATIVA usando o preço da limpeza\nnormal de cada imóvel (pedido explícito) — nunca um valor fechado.",
@@ -6738,7 +6756,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "abb4cdec314fac4640b74e6375f10714"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:94960",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:95404",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "A tela de Limpeza tem DUAS janelas, e é a MESMA tela nas duas (pedido\nexplícito, 09/09/2026: \"não quero que abra um tooltip ao clicar em\ntendência; quero que a tela seja a mesma da visão oficial, mas que os\ndados sejam mudados para os próximos 7 dias\").\n\nAntes a previsão vivia num popup com layout próprio — outra moldura, outra\ndensidade, outro jeito de ler os mesmos gráficos. Agora só a FONTE dos\ndados muda; cards, gráficos e ranking são os mesmos componentes.",
@@ -7047,10 +7065,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/components/handoff/ConversationView.tsx:0",
     "kind": "rule",
     "title": "Regra em ConversationView.tsx",
-    "content": "CONVERSA DO ATENDIMENTO (mockups ATD-D02…D18 / ATD-M03…M21, CANC, REG-D01/M01, aprovados em 23–26/11/2026).\n\nLayouts INDIVIDUAIS por visão (25/11/2026: o que muda no celular não replica no desktop e vice-versa):\n - desktop: cabeçalho de painel (título 17px + ações no canto, proprietário, e a reserva numa única linha num\n quadrante sem fundo próprio);\n - celular: tela cheia com a barra do sistema; título com \"‹ Voltar\" na mesma linha, proprietário e o quadrante\n da reserva em três linhas com as ações. Com o teclado aberto o quadrante SEMPRE recua para uma linha (hóspede\n com reticências + período) e volta ao fechar; tocar no quadrante alterna recolher/expandir (aberto ou fechado).\nFaixas de ponta a ponta: Motivo (rosa, abre a janela Motivo do Encaminhamento), Decisão da Equipe (azul, presa\nabaixo da mensagem do hóspede, corre com a conversa), Nota Interna (bege, a mais recente, \"Ver (n)\") e a pausa\nda IA (âmbar). Ao clicar numa opção da decisão o campo bloqueia até a IA entregar a resposta.\nSem logo do Airbnb ou ícone de canal ao lado do nome do hóspede (25/11/2026). Tema do app (sem tema fixo).",
+    "content": "CONVERSA DO ATENDIMENTO (mockups ATD-D02…D18 / ATD-M03…M21, CANC, REG-D01/M01, aprovados em 23–26/11/2026).\n\nLayouts INDIVIDUAIS por visão (25/11/2026: o que muda no celular não replica no desktop e vice-versa):\n - desktop: cabeçalho de painel (título 17px + ações no canto, proprietário, e a reserva numa única linha num\n quadrante sem fundo próprio);\n - celular: tela cheia com `TelaCheiaTop` (barra do sistema, data e \"‹ Voltar\" à direita, 05/12/2026); título, proprietário e o quadrante\n da reserva em três linhas com as ações. Com o teclado aberto o quadrante SEMPRE recua para uma linha (hóspede\n com reticências + período) e volta ao fechar; tocar no quadrante alterna recolher/expandir (aberto ou fechado).\nFaixas de ponta a ponta: Motivo (rosa, abre a janela Motivo do Encaminhamento), Decisão da Equipe (azul, presa\nabaixo da mensagem do hóspede, corre com a conversa), Nota Interna (bege, a mais recente, \"Ver (n)\") e a pausa\nda IA (âmbar). Ao clicar numa opção da decisão o campo bloqueia até a IA entregar a resposta.\nSem logo do Airbnb ou ícone de canal ao lado do nome do hóspede (25/11/2026). Tema do app (sem tema fixo).",
     "source_path": "src/components/handoff/ConversationView.tsx",
     "audience": [],
-    "content_hash": "29f22e82e87697fb691d89e809dc1a6c"
+    "content_hash": "f45f9e20a6a83006136d30e7d0683356"
   },
   {
     "doc_key": "rule:src/components/handoff/InstructAiWindow.tsx:0",
@@ -7143,13 +7161,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "63d9e8951aeded6d024699016465e4f9"
   },
   {
-    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:1747",
+    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:1767",
     "kind": "rule",
     "title": "Regra em tela-cheia-top.tsx",
     "content": "Janela de tela cheia que NÃO é um Dialog do Radix (ex.: central de atendimento do botão flutuante, 04/12/2026):\no menu e o \"‹ Voltar\" fecham por aqui em vez do `DialogPrimitive.Close`.",
     "source_path": "src/components/ui/tela-cheia-top.tsx",
     "audience": [],
     "content_hash": "b8dce226c3283579ce0d5248d6e1072c"
+  },
+  {
+    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:2136",
+    "kind": "rule",
+    "title": "Regra em tela-cheia-top.tsx",
+    "content": "Tela de UM imóvel com capa (regra global de 02/12/2026, `PropertyCover`): a data e o \"‹ Voltar\" são desenhados\nSOBRE a foto pela própria tela, então aqui fica só a barra do sistema.",
+    "source_path": "src/components/ui/tela-cheia-top.tsx",
+    "audience": [],
+    "content_hash": "2f2e84600240719ad3ba9e8080d9acd4"
   },
   {
     "doc_key": "rule:src/lib/access-pin-window.server.ts:0",
@@ -7638,7 +7665,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a87168c9bfb7e2830fcdd367537e0ee9"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:18147",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:18162",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "IA: remetente estrito (sem fallback silencioso de conta). Ausente = fluxo humano inalterado.\n `{ unresolved }`: a política não resolveu a conta ⇒ nada é enviado, falha registrada e equipe avisada.",
@@ -7647,7 +7674,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:31305",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:31320",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",
@@ -9375,7 +9402,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a2079cd92917e1f8da3984e5d9109c09"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:15017",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:15067",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Recebe o texto da resposta conforme ele é escrito, para a interface poder\nmostrar em vez de esperar. Ver `postResponses`.\n\nO agente pode dar VÁRIAS voltas (uma por rodada de ferramentas), e cada\nvolta pode escrever texto. Por isso vem junto o número do passo: quem\nescuta descarta o que veio de um passo anterior quando um novo começa a\nescrever — senão o preâmbulo de uma rodada intermediária ficaria colado na\nresposta final.",

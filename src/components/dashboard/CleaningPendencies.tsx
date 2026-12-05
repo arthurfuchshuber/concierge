@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Camera, Check, Clock, Repeat, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { CoverImage } from "@/components/ui/cover-image";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { PropertyCover } from "@/components/ds/PropertyCover";
 import { TaskResolveDialog, settlementToServer, type ResolveValues } from "@/components/dashboard/TaskResolveDialog";
 import { uploadPendingAttachments } from "@/components/dashboard/TaskAttachments";
 import { supabase } from "@/integrations/supabase/client";
@@ -241,37 +241,26 @@ function CleaningPendenciesWindow({
   const total = open.reduce((n, t) => n + (t.amountSpentCents ?? 0), 0);
   const checkoutIso = row.guestCheckout ?? null;
 
-  const guestLine = (
-    <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-white">
-      <span className="truncate">{row.ownerName ?? row.guestName}</span>
-    </div>
-  );
 
   return (
     <>
       <Dialog open onOpenChange={(v) => !v && onClose()}>
         <DialogContent
           aria-describedby={undefined}
-          className={cn("flex max-h-[min(90dvh,calc(100dvh_-_var(--kb-inset,0px)_-_3rem))] w-[min(372px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0", TELA_CHEIA_CLASS)}
+          className={cn("sg-hero-top flex max-h-[min(90dvh,calc(100dvh_-_var(--kb-inset,0px)_-_3rem))] w-[min(372px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0", TELA_CHEIA_CLASS)}
           cover
           /* Mockup real-limpeza-pend: a lista também mostra "‹ Voltar" (volta ao quadro); no detalhe, volta à lista. */
           onBack={detail ? () => setView({ kind: "list" }) : onClose}
         >
-          <div className="relative h-[140px] shrink-0 overflow-hidden bg-secondary/60">
-            <div className="absolute inset-0 origin-center scale-[1.04] [filter:blur(1.5px)_brightness(.9)]">
-              <CoverImage urls={covers.data ?? []} empty={false} />
-            </div>
-            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(34,30,27,0)_25%,rgba(34,30,27,.82)_100%)]" />
-            <div className="absolute inset-x-4 bottom-2.5 min-w-0 pr-8">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/90">
-                {detail ? detailEyebrow(splitTaskTitle(detail).label) : "Pendências de Limpeza!"}
-              </div>
-              <DialogTitle className="mt-1 block truncate text-sm font-bold leading-[18px] text-white" title={row.propertyName ?? ""}>
-                {row.propertyName ?? "Imóvel"}
-              </DialogTitle>
-              {guestLine}
-            </div>
-          </div>
+          {/* Capa do imóvel no padrão global (`PropertyCover`, 02/12/2026): no celular a data e o "‹ Voltar" ficam
+              sobre a foto; antes a data ficava acima da capa e ela cobria o "‹ Voltar" (05/12/2026). */}
+          <PropertyCover
+            urls={covers.data ?? []}
+            eyebrow={detail ? detailEyebrow(splitTaskTitle(detail).label) : "Pendências de Limpeza!"}
+            title={row.propertyName ?? "Imóvel"}
+            sub={row.ownerName ?? row.guestName ?? undefined}
+            onBack={detail ? () => setView({ kind: "list" }) : onClose}
+          />
 
           {!detail ? (
             <>

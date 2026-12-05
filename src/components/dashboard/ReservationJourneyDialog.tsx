@@ -19,8 +19,8 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Loader2, X } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { CoverImage } from "@/components/ui/cover-image";
+import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
+import { PropertyCover } from "@/components/ds/PropertyCover";
 import { OwnerLine } from "@/components/dashboard/OwnerLine";
 import {
   getReservationJourney,
@@ -382,34 +382,27 @@ export function ReservationJourneyDialog({
       {/* Sem `left/top` próprios: o DialogContent já é CENTRALIZADO na tela. */}
       <DialogContent
         cover
-        className={cn("flex max-h-[90dvh] w-[min(420px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0", TELA_CHEIA_CLASS)}
+        className={cn("sg-hero-top flex max-h-[90dvh] w-[min(420px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0", TELA_CHEIA_CLASS)}
         aria-describedby={undefined}
       >
-        <div className="relative h-[140px] shrink-0 overflow-hidden bg-secondary/60">
-          {/* Foto levemente desfocada (regra de capa, 31/10/2026): blur 1,5 px, 90% de brilho, ampliada 4%. */}
-          <div className="absolute inset-0 origin-center scale-[1.04] [filter:blur(1.5px)_brightness(.9)]">
-            <CoverImage urls={data?.propertyCoverUrls ?? []} empty={false} />
-          </div>
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0)_25%,rgba(0,0,0,.7)_100%)] dark:bg-[linear-gradient(180deg,rgba(34,30,27,0)_25%,rgba(34,30,27,.82)_100%)]" />
-          <div className="absolute inset-x-4 bottom-2.5 min-w-0 pr-8">
-            <div className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/90">{title}</div>
-            <DialogTitle
-              className="mt-1 block truncate text-sm font-bold leading-[18px] text-white"
-              title={data?.propertyName ?? undefined}
-            >
-              {data?.propertyName ?? (isLoading ? "Carregando…" : "Reserva")}
-            </DialogTitle>
-            {data?.ownerName ? (
+        {/* Capa do imóvel no padrão global (`PropertyCover`, 02/12/2026): no celular a data e o "‹ Voltar" ficam sobre
+            a foto; antes a data ficava acima da capa e ela cobria o "‹ Voltar" (05/12/2026). */}
+        <PropertyCover
+          urls={data?.propertyCoverUrls ?? []}
+          eyebrow={title}
+          title={data?.propertyName ?? (isLoading ? "Carregando…" : "Reserva")}
+          sub={
+            data?.ownerName ? (
               <OwnerLine
                 name={data.ownerName}
                 phone={data.ownerPhone}
                 country={data.ownerPhoneCountry}
                 phonePosition="adjacent"
-                className="mt-0.5 [&>span:first-child]:text-white"
+                className="[&>span:first-child]:text-white"
               />
-            ) : null}
-          </div>
-        </div>
+            ) : undefined
+          }
+        />
         <DialogDescription className="sr-only">
           A jornada completa desta reserva: chegada, estadia, saída, limpeza e conclusão, com quem fez cada ação.
         </DialogDescription>
