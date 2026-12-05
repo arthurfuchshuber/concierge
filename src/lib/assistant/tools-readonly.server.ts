@@ -136,11 +136,11 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
           de: { type: "string", description: "Início do período, YYYY-MM-DD." },
           ate: { type: "string", description: "Fim do período (inclusive), YYYY-MM-DD." },
           taxaGestaoPct: {
-            type: "number",
-            description: "Taxa de gestão em % sobre as diárias brutas (opcional).",
+            type: ["number", "null"],
+            description: "Taxa de gestão em % sobre as diárias brutas (null se não informada).",
           },
         },
-        ["propertyId", "de", "ate"],
+        ["propertyId", "de", "ate", "taxaGestaoPct"],
       ),
       execute: async (args) => {
         const id = String(args.propertyId ?? "");
@@ -238,12 +238,12 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
           comodidades: { type: ["array", "null"], items: { type: "string" } },
           ids: { type: ["array", "null"], items: { type: "string" } },
           periodo: {
-            type: "string",
-            enum: PERIODOS,
-            description: "Período da ocupação (padrão 7dias).",
+            type: ["string", "null"],
+            enum: [...PERIODOS, null],
+            description: "Período da ocupação (null = 7dias).",
           },
         },
-        [],
+        ["cidade", "bairro", "endereco", "capacidade_minima", "comodidades", "ids", "periodo"],
       ),
       execute: async (args) => {
         if (!ctx.propertyIds.length) return { total: 0, imoveis: [], orientacao: NO_ACCESS_HINT };
@@ -317,9 +317,12 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
           de: { type: "string", description: "YYYY-MM-DD." },
           ate: { type: "string", description: "YYYY-MM-DD, inclusive." },
           imovel_ids: { type: ["array", "null"], items: { type: "string" } },
-          taxaGestaoPct: { type: "number", description: "Taxa de gestão em % (opcional)." },
+          taxaGestaoPct: {
+            type: ["number", "null"],
+            description: "Taxa de gestão em % (null se não informada).",
+          },
         },
-        ["de", "ate"],
+        ["de", "ate", "imovel_ids", "taxaGestaoPct"],
       ),
       execute: async (args) => {
         const de = String(args.de ?? "");
@@ -441,9 +444,12 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
             type: "string",
             description: "Motivo da disputa, nas palavras da pessoa (ex.: dano no sofá).",
           },
-          valorReivindicado: { type: "number", description: "Valor pedido em reais (opcional)." },
+          valorReivindicado: {
+            type: ["number", "null"],
+            description: "Valor pedido em reais (null se não houver).",
+          },
         },
-        ["reservationId", "motivo"],
+        ["reservationId", "motivo", "valorReivindicado"],
       ),
       execute: async (args) => {
         const rid = String(args.reservationId ?? "");

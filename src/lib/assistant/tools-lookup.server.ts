@@ -102,9 +102,12 @@ export function buildLookupAssistantTools(
         additionalProperties: false,
         properties: {
           voo: { type: "string", description: "Código IATA do voo, ex.: LA3456." },
-          data: { type: "string", description: "Data do voo (AAAA-MM-DD), se souber." },
+          data: {
+            type: ["string", "null"],
+            description: "Data do voo (AAAA-MM-DD); null se não souber.",
+          },
         },
-        required: ["voo"],
+        required: ["voo", "data"],
       },
       execute: async (args) => {
         const parsed = getFlightStatus.parse({

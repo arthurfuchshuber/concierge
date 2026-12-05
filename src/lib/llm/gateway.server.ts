@@ -11,6 +11,7 @@
  * CUSTO (Etapa Financeira 1): toda chamada declara a origem do custo (`cost`) e sai por `meteredFetch`, que abre
  * cada tentativa HTTP no livro de custos antes da rede e a liquida com o consumo informado. Sem registro, não sai.
  */
+import { toStrictSchema } from "./strict-schema";
 import { estimateCostUsd, fallbackModel, isResponsesModel, modelFor, shouldFallback, type AiTask } from "./models";
 import { cached, cacheKeyOf } from "./cache.server";
 import type { AiCostContext } from "@/lib/ai-cost/ledger";
@@ -426,7 +427,8 @@ async function runAgentOnce(params: {
     type: "function",
     name: t.name,
     description: t.description,
-    parameters: t.parameters,
+    // Contrato estrito sempre fechado: propriedade opcional vira anulável e entra em `required` (ver strict-schema.ts).
+    parameters: toStrictSchema(t.parameters),
     strict: true,
   }));
 

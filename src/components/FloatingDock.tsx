@@ -257,15 +257,20 @@ export function FloatingDock({
               demais janelas que viraram tela; com o teclado aberto ocupa só a área visível acima dele. */}
           <div
             className="lg:hidden"
-            // Mesma âncora do Atendimento (ver useVisualViewport).
-            style={{ ...viewportOverlayStyle(viewport), zIndex: 2147483000, pointerEvents: "none" }}
+            // Mesma âncora do Atendimento (ver useVisualViewport): cobre a viewport inteira, sem vão por onde a tela de trás apareça.
+            style={{ ...viewportOverlayStyle(viewport), zIndex: 2147483000, pointerEvents: "auto" }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onFocusCapture={(e) => e.stopPropagation()}
           >
-            <div
-              className="absolute inset-x-0 bottom-0 flex min-h-0 flex-col overflow-hidden bg-background [--win-radius:0px]"
-              style={{ top: viewport.keyboardOpen ? 0 : 60, pointerEvents: "auto" }}
+            <section
+              className="absolute inset-0 flex min-h-0 flex-col overflow-hidden bg-background [--win-radius:0px]"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Assistente da Operação"
             >
               <AssistantPanel onClose={() => setAssistantOpen(false)} />
-            </div>
+            </section>
           </div>
         </>
       )}
