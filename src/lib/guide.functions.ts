@@ -183,6 +183,13 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     // dê acesso ao imóvel real pode sair daqui — endereço, mapa, coordenadas,
     // rede de wi-fi e qualquer número longo dentro das instruções.
     const demoProp = safeProp as Record<string, unknown>;
+    // ENDEREÇO E INSTRUÇÕES SÓ COM RESERVA COMPROVADA (05/12/2026): nos guias
+    // com código de reserva, endereço, mapa, coordenadas e instruções de
+    // chegada não saem no carregamento público; chegam por
+    // `revealGuideAccessCodes`, junto das senhas, em troca do código.
+    if (codesNeedReservation) {
+      for (const k of ARRIVAL_PRIVATE_FIELDS) demoProp[k] = null;
+    }
     if (isDemo) {
       const secrets = [wifi_password, lock_code, gate_code, credsPublic["host_phone"]]
         .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
@@ -418,6 +425,22 @@ export const submitPin = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+const ARRIVAL_PRIVATE_FIELDS = [
+  "address",
+  "address_note",
+  "maps_url",
+  "garage_maps_url",
+  "lat",
+  "lng",
+  "apartment_number",
+  "apartment_floor",
+  "checkin_instructions",
+  "gate_instructions",
+  "gate_video_url",
+  "lock_instructions",
+  "lock_video_url",
+] as const;
+
 const RevealCodesInput = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,64}$/),
   property_id: z.string().uuid().optional(),
@@ -442,7 +465,7 @@ export const revealGuideAccessCodes = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("properties")
-      .select("id, tagline, access_codes_pin, wifi_password, lock_code, gate_code")
+      .select("id, tagline, access_codes_pin, wifi_password, lock_code, gate_code, address, address_note, maps_url, garage_maps_url, lat, lng, apartment_number, apartment_floor, checkin_instructions, gate_instructions, gate_video_url, lock_instructions, lock_video_url")
       .eq("slug", data.slug)
       .eq("published", true);
     if (data.property_id) q = q.eq("id", data.property_id);
@@ -477,5 +500,8 @@ export const revealGuideAccessCodes = createServerFn({ method: "POST" })
       wifi_password: p.wifi_password ?? null,
       lock_code: p.lock_code ?? null,
       gate_code: p.gate_code ?? null,
+      arrival: Object.fromEntries(
+        ARRIVAL_PRIVATE_FIELDS.map((k) => [k, (prop as Record<string, unknown>)[k] ?? null]),
+      ) as Record<string, string | number | null>,
     };
   });
