@@ -60,9 +60,9 @@ const TABLES = [
   // 09/11/2026 — 2ª parte da cobertura total (migration 20261109090000_realtime_cobertura_total_2.sql).
   "airbnb_accounts","assistant_threads","assistant_messages","channex_twin_links","channex_account_settings",
   "full_connect_conductors","guest_ai_ops_actions","guest_ai_learning_entries","host_faqs","service_situations",
-  "profiles","subscriptions","user_roles","property_playbook_entries","ai_property_playbooks","property_rec_exclusions",
-  "ai_conversations","ai_conversation_channels","ai_conversation_summaries","ai_messages","ai_knowledge_gaps",
-  "ai_precedents","ai_memories","ai_host_corrections","ai_proactive_actions","ai_guest_memory","permission_nodes",
+  "profiles","subscriptions","user_roles","property_playbook_entries","property_rec_exclusions","permission_nodes",
+  // 05/12/2026 — as 11 tabelas da IA antiga saíram daqui: foram removidas do banco
+  // (migration 20261205160000_drop_legacy_ai_tables_and_index_fks.sql).
   "poi_categories","poi_tags","sigma_city_faqs","sigma_city_marketplace","sigma_city_packs","sigma_city_recommendations",
   "city_daily_news","guest_ai_turns",
   // 10/11/2026 — decisão humana com 1 clique (migration 20261110200000_guest_ai_human_decisions.sql).
