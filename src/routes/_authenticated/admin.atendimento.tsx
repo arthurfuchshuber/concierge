@@ -251,7 +251,7 @@ function AtendimentoPage() {
         {banners}
         <div className="ds-card-grid grid-cols-[minmax(0,1fr)]">{list.isLoading ? <ListLoading /> : listEl}</div>
         {activeId ? (
-          <div className="fixed inset-0 z-30 flex flex-col bg-background">
+          <div data-tela-cheia-layer className="fixed inset-0 z-30 flex flex-col bg-background">
             <ConversationView
               conversationId={activeId}
               myUserId={myUserId}

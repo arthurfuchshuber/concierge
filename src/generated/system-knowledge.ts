@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-05T19:12:53.909Z";
+export const GENERATED_AT = "2026-12-05T19:36:15.237Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7161,7 +7161,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "63d9e8951aeded6d024699016465e4f9"
   },
   {
-    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:1767",
+    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:1138",
+    "kind": "rule",
+    "title": "Regra em tela-cheia-top.tsx",
+    "content": "TOPO DA JANELA DE TELA CHEIA NO CELULAR (mockup \"TelaCheia-01/02\" opção A, aprovado em 22/11/2026: \"sempre\no botão voltar, e exatamente nessa posição\"). Repete o cabeçalho do sistema (menu, marca e tema) e, logo\nabaixo, a data dourada com o \"‹ Voltar\" à direita — o título e o subtítulo da própria janela vêm em seguida,\nno tamanho do título de página (ver `.sg-tela-cheia` em styles.css). Só aparece abaixo de `lg`.\n\"‹ Voltar\" volta uma camada (`onBack`) ou fecha a janela. O menu fecha a janela e abre o menu lateral.",
+    "source_path": "src/components/ui/tela-cheia-top.tsx",
+    "audience": [],
+    "content_hash": "18480330d99f74d95914cef314ef2af7"
+  },
+  {
+    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:2715",
     "kind": "rule",
     "title": "Regra em tela-cheia-top.tsx",
     "content": "Janela de tela cheia que NÃO é um Dialog do Radix (ex.: central de atendimento do botão flutuante, 04/12/2026):\no menu e o \"‹ Voltar\" fecham por aqui em vez do `DialogPrimitive.Close`.",
@@ -7170,7 +7179,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b8dce226c3283579ce0d5248d6e1072c"
   },
   {
-    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:2136",
+    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:3084",
     "kind": "rule",
     "title": "Regra em tela-cheia-top.tsx",
     "content": "Tela de UM imóvel com capa (regra global de 02/12/2026, `PropertyCover`): a data e o \"‹ Voltar\" são desenhados\nSOBRE a foto pela própria tela, então aqui fica só a barra do sistema.",
@@ -10401,15 +10410,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9d3fffbd67a92d9b0240b59a7d358147"
   },
   {
-    "doc_key": "rule:TelaCheiaTop",
-    "kind": "rule",
-    "title": "Regra — TelaCheiaTop",
-    "content": "TOPO DA JANELA DE TELA CHEIA NO CELULAR (mockup \"TelaCheia-01/02\" opção A, aprovado em 22/11/2026: \"sempre\no botão voltar, e exatamente nessa posição\"). Repete o cabeçalho do sistema (menu, marca e tema) e, logo\nabaixo, a data dourada com o \"‹ Voltar\" à direita — o título e o subtítulo da própria janela vêm em seguida,\nno tamanho do título de página (ver `.sg-tela-cheia` em styles.css). Só aparece abaixo de `lg`.\n\"‹ Voltar\" volta uma camada (`onBack`) ou fecha a janela. O menu fecha a janela e abre o menu lateral.",
-    "source_path": "src/components/ui/tela-cheia-top.tsx",
-    "audience": [],
-    "content_hash": "8171d574f17ee15a3ee69131c24c69d5"
-  },
-  {
     "doc_key": "rule:TelemetryLearningTools",
     "kind": "rule",
     "title": "Regra — TelemetryLearningTools",
@@ -10768,6 +10768,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/OperationWorkspace.tsx",
     "audience": [],
     "content_hash": "2e82de9931708dccf490fb14ed3f6d93"
+  },
+  {
+    "doc_key": "rule:useTelaCheiaAberta",
+    "kind": "rule",
+    "title": "Regra — useTelaCheiaAberta",
+    "content": "UMA PÁGINA NUNCA FICA SOBRE OUTRA (regra de 05/12/2026). Enquanto uma tela cheia está montada, o `<html>` ganha\n`data-tela-cheia` (contador, para telas cheias aninhadas) e, no celular, o CSS esconde a página de baixo\n(`[data-app-shell]`) e trava a rolagem do documento: arrastar a tela para baixo não revela mais o painel.",
+    "source_path": "src/components/ui/tela-cheia-top.tsx",
+    "audience": [],
+    "content_hash": "44cd3d8c85d5c9a22ba5157e635d8bf7"
   },
   {
     "doc_key": "rule:useUnsyncedProperties",

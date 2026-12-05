@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Check, Eye, EyeOff, Loader2, Lock } from "lucide-react";
+import { TelaCheiaAberta } from "@/components/ui/tela-cheia-top";
 
 const REQUIREMENTS = [
   { key: "len", label: "Mínimo de 8 caracteres", test: (v: string) => v.length >= 8 },
@@ -91,8 +92,10 @@ export function ForcePasswordChangeDialog() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="first-access-title"
-      className="fixed inset-0 z-[100] overflow-y-auto bg-background text-foreground"
+      data-tela-cheia-layer
+      className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-background text-foreground"
     >
+      <TelaCheiaAberta />
       <form
         onSubmit={submit}
         className="mx-auto flex min-h-[100dvh] w-full max-w-[420px] flex-col justify-center px-6 py-8"

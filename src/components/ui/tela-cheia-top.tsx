@@ -1,4 +1,5 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { useEffect } from "react";
 import { ChevronLeft, Menu } from "lucide-react";
 import conciergeLogo from "@/assets/concierge-logo.png";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -24,6 +25,30 @@ const VOLTAR_CLASS =
  * no tamanho do título de página (ver `.sg-tela-cheia` em styles.css). Só aparece abaixo de `lg`.
  * "‹ Voltar" volta uma camada (`onBack`) ou fecha a janela. O menu fecha a janela e abre o menu lateral.
  */
+/**
+ * UMA PÁGINA NUNCA FICA SOBRE OUTRA (regra de 05/12/2026). Enquanto uma tela cheia está montada, o `<html>` ganha
+ * `data-tela-cheia` (contador, para telas cheias aninhadas) e, no celular, o CSS esconde a página de baixo
+ * (`[data-app-shell]`) e trava a rolagem do documento: arrastar a tela para baixo não revela mais o painel.
+ */
+function useTelaCheiaAberta() {
+  useEffect(() => {
+    const html = document.documentElement;
+    const n = Number(html.dataset.telaCheia ?? "0") + 1;
+    html.dataset.telaCheia = String(n);
+    return () => {
+      const left = Number(html.dataset.telaCheia ?? "1") - 1;
+      if (left > 0) html.dataset.telaCheia = String(left);
+      else delete html.dataset.telaCheia;
+    };
+  }, []);
+}
+
+/** Para telas de página inteira que não usam o `TelaCheiaTop` (ex.: troca obrigatória de senha). */
+export function TelaCheiaAberta() {
+  useTelaCheiaAberta();
+  return null;
+}
+
 export function TelaCheiaTop({
   onBack,
   onClose,
@@ -44,6 +69,7 @@ export function TelaCheiaTop({
    */
   hideDate?: boolean;
 }) {
+  useTelaCheiaAberta();
   const voltar = (
     <>
       <ChevronLeft className="size-[15px]" strokeWidth={2.4} />

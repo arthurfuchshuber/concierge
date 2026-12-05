@@ -2033,3 +2033,21 @@ html[data-scroll-indicators-active] *::-webkit-scrollbar,
 html[data-scroll-indicators-active]::-webkit-scrollbar {
   display: none;
 }
+
+/* UMA PÁGINA NUNCA FICA SOBRE OUTRA (regra de 05/12/2026): com uma tela cheia aberta no celular (`TelaCheiaTop`
+   montado → `html[data-tela-cheia]`), a página de baixo some de verdade e o documento não rola nem "estica".
+   Antes, ao arrastar a conversa para baixo, o painel (dash, calendário) aparecia por trás. As telas cheias que
+   moram DENTRO da página (ex.: conversa no Atendimento) voltam a aparecer com `data-tela-cheia-layer`. */
+@media (max-width: 1023.98px) {
+  html[data-tela-cheia],
+  html[data-tela-cheia] body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  html[data-tela-cheia] [data-app-shell] {
+    visibility: hidden;
+  }
+  html[data-tela-cheia] [data-app-shell] [data-tela-cheia-layer] {
+    visibility: visible;
+  }
+}

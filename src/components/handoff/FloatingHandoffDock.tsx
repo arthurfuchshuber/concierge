@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { WindowTabs } from "@/components/ds/WindowTabs";
 import { createPortal } from "react-dom";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,13 +15,12 @@ import { ChannelLogo, channelOf } from "@/components/handoff/ChannelLogo";
 import { formatIntlPhone } from "@/lib/masks";
 import { listenToPushMessages } from "@/lib/push-client";
 import { HANDOFF_DOCK_OPEN_EVENT, type HandoffDockOpenDetail } from "@/lib/handoff-dock";
-import { TelaCheiaTop } from "@/components/ui/tela-cheia-top";
 import { Headphones, X, Expand, Shrink } from "lucide-react";
 import { QUEUES, QUEUE_EMPTY, type Queue } from "@/lib/handoff-queues";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { useAntiClipRows } from "@/hooks/useAntiClipRows";
 import { QuickChatBubbles, type QuickChatItem } from "@/components/handoff/QuickChatBubbles";
-import { useLockBodyScroll, useVisualViewport, viewportOverlayStyle } from "@/hooks/useVisualViewport";
+import { useLockBodyScroll, useVisualViewport } from "@/hooks/useVisualViewport";
 
 /** "2026-10-15" → "15/10/2026" (data pura, sem fuso). */
 function fmtDockDate(iso: string): string {
@@ -121,6 +120,17 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
   const bubbleCacheRef = useRef<Map<string, QuickChatItem>>(new Map());
   // Com o Atendimento aberto a página atrás não rola — ver useLockBodyScroll.
   useLockBodyScroll(state.open && !state.minimized);
+
+  // CELULAR: a central é a PÁGINA Atendimento, nunca uma camada por cima do painel (regra de 05/12/2026: "uma
+  // página jamais pode ficar sobre outra"). Abrir pelo menu, push, cartão ou balão leva à página, já com a
+  // conversa aberta quando houver uma. No computador segue a janela lateral.
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!state.open || typeof window === "undefined") return;
+    if (!window.matchMedia("(max-width: 1023.98px)").matches) return;
+    setState({ open: false, minimized: false });
+    void navigate({ to: "/admin/atendimento", search: activeId ? { conv: activeId } : {} });
+  }, [state.open, activeId, navigate]);
   const [dockBottom, setDockBottom] = useState(() => loadDockBottom());
   const [dragY, setDragY] = useState<number | null>(null);
   const justDraggedRef = useRef(false);
@@ -299,7 +309,9 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
     if (!allowed) return;
     const handler = async (ev: Event) => {
       const detail = ((ev as CustomEvent<HandoffDockOpenDetail>).detail ?? {}) as HandoffDockOpenDetail;
-      setState({ open: true, minimized: false });
+      // Celular: a página Atendimento abre UMA vez, já na conversa encontrada (ver o efeito de navegação acima).
+      const phone = window.matchMedia("(max-width: 1023.98px)").matches;
+      if (!phone || detail.conversationId || !detail.propertyId) setState({ open: true, minimized: false });
       if (detail.conversationId) { setActiveId(detail.conversationId); return; }
       if (!detail.propertyId) return;
       try {
@@ -311,6 +323,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
         } });
         if (res.conversationId) setActiveId(res.conversationId);
       } catch { /* silent — dock stays on list */ }
+      if (phone) setState({ open: true, minimized: false });
     };
     window.addEventListener(HANDOFF_DOCK_OPEN_EVENT, handler as EventListener);
     return () => window.removeEventListener(HANDOFF_DOCK_OPEN_EVENT, handler as EventListener);
@@ -320,7 +333,6 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
   // último card INTEIRO; o restante da coluna fica livre, e a rolagem sempre para com card inteiro no topo.
   const clipSig = `${(list.data?.conversations ?? []).map((c: any) => c.id).join(",")}|${Object.keys(list.data?.reservations ?? {}).length}|${activeId ?? ""}|${enlarged}|${state.open}|${state.minimized}`;
   const listRefA = useAntiClipRows<HTMLDivElement>([clipSig]);
-  const listRefB = useAntiClipRows<HTMLDivElement>([clipSig]);
 
   if (!allowed || !mounted || typeof document === "undefined") return null;
 
@@ -534,94 +546,6 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
         </div>
       )}
 
-      {/* Widget mobile */}
-      {state.open && (
-        <div
-          className="lg:hidden"
-          // Ancorado na visual viewport em vez de `inset-0`: com o teclado
-          // aberto, `inset-0` continua sendo a janela inteira e o painel
-          // escorrega para fora por cima, levando o cabeçalho junto. Funciona
-          // no iOS e no Android, que tratam o teclado de formas diferentes.
-          style={{ ...viewportOverlayStyle(viewport), zIndex: 2147483000, pointerEvents: "auto" }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-          onFocusCapture={(e) => e.stopPropagation()}
-        >
-          {/* TELA CHEIA NO CELULAR (regra de 22/11/2026, mockups TelaCheia; aplicada aqui em 04/12/2026): a central
-              aberta pelo botão ou pelo push ocupa o aparelho inteiro como uma página — topo do sistema, data com
-              "‹ Voltar" (volta da conversa para a lista; na lista, fecha), título no tamanho de página. Com o
-              teclado aberto sai só a barra do sistema, para a conversa e o campo de resposta caberem. */}
-          <section
-            className="absolute inset-0 flex min-h-0 flex-col overflow-hidden bg-background"
-            style={{ paddingBottom: viewport.keyboardOpen ? 0 : "env(safe-area-inset-bottom, 0px)" }}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Central de atendimento"
-          >
-            {/* Com uma conversa aberta, o topo é o da própria conversa (layout de celular, igual à página
-                Atendimento): capa do imóvel com data e "‹ Voltar" sobre a foto. A lista mantém este topo. */}
-            {!activeId ? (
-              <>
-                <TelaCheiaTop
-                  compact={viewport.keyboardOpen}
-                  onClose={() => setState({ open: false, minimized: false })}
-                />
-                <div className={`flex shrink-0 items-center justify-between gap-3 px-[14px] ${viewport.keyboardOpen ? "mt-1 pb-1" : "mt-1.5 pb-3"}`}>
-                  <h2 className="min-w-0 truncate font-display text-[18px] font-bold leading-[28px] tracking-[-0.02em]">
-                    Atendimento {count > 0 && <span className="ml-1 text-red-500">({count})</span>}
-                  </h2>
-                  <Link
-                    to="/admin/atendimento"
-                    className="shrink-0 text-[12.5px] font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                    onClick={() => setState({ open: false, minimized: false })}
-                  >
-                    Central completa
-                  </Link>
-                </div>
-              </>
-            ) : null}
-
-            <div className="flex-1 min-h-0 flex flex-col">
-              {activeId ? (
-                <ConversationView
-                  conversationId={activeId}
-                  myUserId={myUserId}
-                  stay={activeStay}
-                  owner={activeOwner}
-                  layout="mobile"
-                  onBack={() => setActiveId(null)}
-                  onClose={() => setState({ open: false, minimized: false })}
-                />
-              ) : (
-                <>
-                  <div className="px-[14px] pb-2">
-                    {/* Abas de janela (regra de 02/12/2026). */}
-                    <WindowTabs
-                      ariaLabel="Filas de atendimento"
-                      value={queue}
-                      onChange={(k) => setQueue(k)}
-                      items={QUEUES.map((q) => ({ value: q.key, label: q.short }))}
-                    />
-                  </div>
-                  <div ref={listRefB} className="flex-1 min-h-0 snap-y snap-proximity overflow-y-auto scroll-pt-2">
-                    <div className="flex flex-col gap-[10px] px-[14px] pb-3 pt-2">
-                      <ConversationList
-                        conversations={convs as any}
-                        details={details} assignedNames={assignedNames} reservations={reservations} chatStatus={chatStatus} guideViewers={guideViewers} owners={owners}
-                        activeId={activeId}
-                        onSelect={setActiveId}
-                        layout="mobile"
-                        resolved={queue === "resolved"}
-                        empty={QUEUE_EMPTY[queue]}
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
-        </div>
-      )}
     </>
   );
 

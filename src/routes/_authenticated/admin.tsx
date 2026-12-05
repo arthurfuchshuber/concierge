@@ -396,7 +396,8 @@ function AdminLayout() {
 
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex">
+    // `data-app-shell`: some no celular enquanto uma tela cheia está aberta (regra "uma página nunca fica sobre outra").
+    <div data-app-shell className="min-h-screen bg-background text-foreground flex">
       {/* Sidebar */}
       <aside
         className={`fixed lg:sticky top-0 left-0 z-40 h-dvh lg:h-dvh [--nav-h:44px] lg:[--nav-h:clamp(32px,calc((100dvh_-_372px)/9.8),56px)] shrink-0 border-r border-border bg-surface flex flex-col transition-[transform,width] duration-300 ${open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${collapsed ? "lg:w-[76px]" : "w-72 lg:w-[268px]"}`}
