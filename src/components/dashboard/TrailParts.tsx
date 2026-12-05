@@ -540,7 +540,7 @@ export function PropertyPickRow({
           </span>
         ))}
         {city ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-[1.35] text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-[1.35] text-foreground">
             <MapPin className="size-3 shrink-0" />
             <span className="min-w-0 truncate">{city}</span>
           </span>
@@ -565,7 +565,7 @@ function OwnerLine({
   return (
     <span className="flex min-w-0 items-center gap-[5px] text-[11.5px] leading-[1.35]">
       {name ? (
-        <span className="min-w-0 truncate font-semibold text-foreground">{name}</span>
+        <span className="min-w-0 truncate font-semibold text-muted-foreground">{name}</span>
       ) : (
         <span className="min-w-0 truncate font-semibold ds-atencao">sem proprietário</span>
       )}

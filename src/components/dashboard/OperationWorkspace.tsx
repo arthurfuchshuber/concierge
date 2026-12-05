@@ -8860,7 +8860,7 @@ function OccupancyPanel({
                                         />
                                       ) : null}
                                       {p.city ? (
-                                        <div className="truncate text-[10px] leading-tight text-muted-foreground">
+                                        <div className="truncate text-[10px] leading-tight text-foreground">
                                           {p.city}
                                         </div>
                                       ) : null}

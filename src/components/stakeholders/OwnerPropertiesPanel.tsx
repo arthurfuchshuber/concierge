@@ -761,7 +761,7 @@ export function ReimportWindow({
               {l.internal ? (
                 <small className="truncate text-[11px] text-muted-foreground">{l.internal}</small>
               ) : null}
-              <small className="truncate text-[11px] font-semibold text-foreground">
+              <small className="truncate text-[11px] font-semibold text-muted-foreground">
                 {l.own?.name ?? "—"}
               </small>
             </>

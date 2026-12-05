@@ -280,7 +280,7 @@ function ListingCard({
           </p>
           {g.primary.ownerName ? (
             <div className="mt-1 flex min-w-0 items-center gap-1 text-[11px] leading-[15px]">
-              <span className="min-w-0 truncate font-semibold text-foreground" title={g.primary.ownerName}>
+              <span className="min-w-0 truncate font-semibold text-muted-foreground" title={g.primary.ownerName}>
                 {g.primary.ownerName}
               </span>
             </div>

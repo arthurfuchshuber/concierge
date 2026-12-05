@@ -688,7 +688,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             </h2>
             {headerActions}
           </div>
-          {ownerName ? <p className="mt-1 truncate text-[12.5px] font-semibold text-foreground/80">{ownerName}</p> : null}
+          {ownerName ? <p className="mt-1 truncate text-[12.5px] font-semibold text-muted-foreground">{ownerName}</p> : null}
         </div>
         {stayView ? (
           <div className="ds-well flex min-w-0 items-center gap-6 py-2.5 px-3.5 text-[12.5px] font-medium tabular-nums">
@@ -824,7 +824,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
               <div className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden text-xs">
                 <span
                   className={`min-w-0 truncate font-semibold ${
-                    onCover ? "text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]" : "text-foreground"
+                    onCover ? "text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]" : "text-muted-foreground"
                   }`}
                 >
                   {ownerName}
@@ -1769,7 +1769,7 @@ export function ConversationList({
                 </div>
                 {owner?.name ? (
                   <div className="flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-xs">
-                    <span className="min-w-0 shrink truncate font-semibold text-foreground">{owner.name.trim()}</span>
+                    <span className="min-w-0 shrink truncate font-semibold text-muted-foreground">{owner.name.trim()}</span>
                   </div>
                 ) : null}
                 <div className="flex min-w-0 items-center gap-1.5">
@@ -1807,7 +1807,7 @@ export function ConversationList({
               </div>
               {owner?.name ? (
                 <div className="flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-xs">
-                  <span className="min-w-0 shrink truncate font-semibold text-foreground">{owner.name.trim()}</span>
+                  <span className="min-w-0 shrink truncate font-semibold text-muted-foreground">{owner.name.trim()}</span>
                 </div>
               ) : null}
               <div className="mt-1 flex min-w-0 flex-col gap-[5px]">

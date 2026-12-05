@@ -2467,7 +2467,7 @@ function AirbnbAccountFlowInner({
                           </div>
                           {p.ownerName ? (
                             <small className="flex min-w-0 items-center gap-[5px] text-[11.5px] text-muted-foreground">
-                              <b className="truncate font-semibold text-foreground">
+                              <b className="truncate font-semibold text-muted-foreground">
                                 {p.ownerName}
                               </b>
                               <PhoneActionButton

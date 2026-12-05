@@ -153,7 +153,7 @@ export function GuideCard({
           />
         )}
         {place && (
-          <span className="mt-0.5 block truncate text-[11px] text-muted-foreground/80">
+          <span className="mt-0.5 block truncate text-[11px] text-foreground">
             {place}
           </span>
         )}
@@ -212,7 +212,7 @@ export function GuideCard({
             {p.name}
           </span>
           {place && (
-            <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+            <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-foreground">
               <MapPin className="size-3 shrink-0" />
               <span className="truncate">{place}</span>
             </span>
@@ -221,7 +221,7 @@ export function GuideCard({
         <div className="flex min-w-0 items-center gap-2">
           {p.ownerName ? (
             <span className="flex min-w-0 items-center gap-1 text-xs">
-              <span className="min-w-0 truncate font-semibold text-foreground" title={p.ownerName}>
+              <span className="min-w-0 truncate font-semibold text-muted-foreground" title={p.ownerName}>
                 {p.ownerName}
               </span>
             </span>

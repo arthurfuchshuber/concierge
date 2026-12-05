@@ -732,7 +732,7 @@ export function TaskResolveDialog({
             {task?.ownerName && (
               <div className="flex min-w-0 items-center gap-[5px] text-xs leading-4">
                 <User className="size-3 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 truncate font-semibold text-foreground">{task.ownerName}</span>
+                <span className="min-w-0 truncate font-semibold text-muted-foreground">{task.ownerName}</span>
               </div>
             )}
           </DialogHeader>

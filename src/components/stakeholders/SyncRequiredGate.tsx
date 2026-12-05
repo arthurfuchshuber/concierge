@@ -272,7 +272,7 @@ export function SyncRequiredGate() {
                         {cur.ownerName ? (
                           <>
                             <span className="truncate">
-                              <b className="font-semibold text-foreground">{cur.ownerName}</b>
+                              <b className="font-semibold text-muted-foreground">{cur.ownerName}</b>
                             </span>
                           </>
                         ) : null}

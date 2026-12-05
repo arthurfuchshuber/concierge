@@ -302,7 +302,7 @@ export function FullConnectGate() {
                     ) : null}
                     {it.ownerName ? (
                       <small className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <b className="min-w-0 truncate font-semibold text-foreground">
+                        <b className="min-w-0 truncate font-semibold text-muted-foreground">
                           {it.ownerName}
                         </b>
                       </small>

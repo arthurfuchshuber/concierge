@@ -374,7 +374,7 @@ export function CalendarBlockDialog({
               country={ctx.ownerPhoneCountry ?? null}
               phonePosition="adjacent"
             />
-            {ctx.city ? <p className="text-[11.5px] text-muted-foreground">{ctx.city}</p> : null}
+            {ctx.city ? <p className="text-[11.5px] text-foreground">{ctx.city}</p> : null}
           </div>
           <div className="grid grid-cols-3 gap-2">
             {editable ? (

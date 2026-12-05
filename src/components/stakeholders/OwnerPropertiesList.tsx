@@ -577,7 +577,7 @@ export function OwnerPropertiesList({
                   <span className="flex min-w-0 items-center justify-between gap-2">
                     {ownerName ? (
                       <span className="flex min-w-0 items-center gap-1.5 text-xs">
-                        <span className="min-w-0 truncate font-semibold text-foreground">
+                        <span className="min-w-0 truncate font-semibold text-muted-foreground">
                           {ownerName}
                         </span>
                       </span>
