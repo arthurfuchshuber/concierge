@@ -368,17 +368,20 @@ function Guide({ data }: { data: GuideOk }) {
     wifi_password?: string | null;
     lock_code?: string | null;
     gate_code?: string | null;
+    arrival?: Record<string, string | number | null>;
   }>({});
   const p = useMemo(() => {
     if (
       !revealedCodes ||
       (revealedCodes.wifi_password == null &&
         revealedCodes.lock_code == null &&
-        revealedCodes.gate_code == null)
+        revealedCodes.gate_code == null &&
+        !revealedCodes.arrival)
     ) {
       return baseProp;
     }
-    return { ...baseProp, ...revealedCodes };
+    const { arrival, ...codes } = revealedCodes;
+    return { ...baseProp, ...(arrival ?? {}), ...codes };
   }, [baseProp, revealedCodes]);
   const { slug } = Route.useParams();
   const [section, setSectionRaw] = useState<Section>(() => {
@@ -703,6 +706,7 @@ function Guide({ data }: { data: GuideOk }) {
           wifi_password: r.wifi_password,
           lock_code: r.lock_code,
           gate_code: r.gate_code,
+          arrival: r.arrival,
         });
       })
       .catch(() => {
