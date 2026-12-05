@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-05T19:36:15.237Z";
+export const GENERATED_AT = "2026-12-05T20:38:24.717Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -805,6 +805,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-board.server.ts",
     "audience": [],
     "content_hash": "05a0b6975cfb960d7387efa6fe9e6436"
+  },
+  {
+    "doc_key": "rule:AVATAR_LINK_TTL_S",
+    "kind": "rule",
+    "title": "Regra — AVATAR_LINK_TTL_S",
+    "content": "Fotos de perfil vivem no bucket privado `avatars`. O banco guarda a URL\nassinada da gravação, mas quem lê o perfil recebe SEMPRE uma assinatura nova\ne curta: um link repassado deixa de funcionar em pouco tempo, inclusive\ndepois que o acesso da pessoa é revogado.",
+    "source_path": "src/lib/avatar-url.server.ts",
+    "audience": [],
+    "content_hash": "bbe7bbaab77748a4e572e52dc23bcff8"
   },
   {
     "doc_key": "rule:BackfillCandidate",

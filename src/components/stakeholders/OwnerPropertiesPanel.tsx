@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/select";
 import { copyText, hasActiveGuide, mapsLinkOf, type PropertyListItem } from "./property-actions";
 import { useRestorableState } from "@/lib/window-restore";
+import { splitListingTitle } from "@/lib/playbook-build";
 
 /**
  * ABA "IMÓVEIS" DA FICHA DO PROPRIETÁRIO (mockups P2, P5, P6 e R1, 13/10/2026).
@@ -620,6 +621,8 @@ function MenuItem({
   );
 }
 
+const GROUP_LABEL = "text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground";
+
 /** R1 — todos os anúncios da conta do Airbnb: os já importados vêm marcados e bloqueados; só os novos se escolhem. */
 function ReimportWindow({
   open,
@@ -658,25 +661,27 @@ function ReimportWindow({
   );
   const all = inv.data?.listings ?? [];
   const term = q.trim().toLowerCase();
+  // Título do Airbnb com prefixo interno ("21980332542 Alexandre Andrade · Studio…"): o nome do imóvel é o
+  // destaque e o prefixo vira texto secundário — nunca o contrário (antes vários anúncios pareciam iguais).
+  // O proprietário só aparece nos já importados; um anúncio novo ainda não pertence a ninguém da conta.
   const rows = all
     .map((l) => {
       const prop = l.propertyId ? propById.get(l.propertyId) : undefined;
-      const own = prop?.owner_contact_id
-        ? ownersById[prop.owner_contact_id]
-        : l.imported
-          ? null
-          : owner;
-      return { ...l, prop, own };
+      const own = prop?.owner_contact_id ? (ownersById[prop.owner_contact_id] ?? null) : null;
+      const { internal, publicTitle } = splitListingTitle(l.title);
+      return { ...l, prop, own, internal, name: publicTitle || l.title };
     })
     .filter((l) => {
       if (!term) return true;
-      return [l.title, l.own?.name, l.city].some((v) =>
+      return [l.name, l.internal, l.city, l.own?.name].some((v) =>
         String(v ?? "")
           .toLowerCase()
           .includes(term),
       );
     })
-    .sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const fresh = rows.filter((l) => !l.imported);
+  const done = rows.filter((l) => l.imported);
   const imported = all.filter((l) => l.imported).length;
   const n = picked.length;
 
@@ -684,7 +689,10 @@ function ReimportWindow({
     setBusy(true);
     try {
       const res = await importFn({
-        data: { accountOwnerId, ownerId, listingIds: picked },
+        data: {
+          accountOwnerId,
+          items: picked.map((id) => ({ listingId: id, ownerId })),
+        },
       });
       if (res.imported > 0)
         toast.success(
@@ -700,6 +708,85 @@ function ReimportWindow({
     } finally {
       setBusy(false);
     }
+  }
+
+  function renderRow(l: (typeof rows)[number]) {
+    const locked = l.imported;
+    const on = locked || picked.includes(l.listingId);
+    return (
+      <button
+        key={l.listingId}
+        type="button"
+        data-clip-row
+        disabled={locked}
+        onClick={() =>
+          setPicked((cur) =>
+            cur.includes(l.listingId)
+              ? cur.filter((x) => x !== l.listingId)
+              : [...cur, l.listingId],
+          )
+        }
+        className={`flex min-w-0 items-center gap-[11px] rounded-md px-3 py-2.5 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)] ${
+          locked
+            ? "bg-foreground/[0.025]"
+            : on
+              ? "bg-foreground/[0.06] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_20%,transparent)]"
+              : "bg-foreground/[0.03] hover:bg-foreground/[0.05]"
+        }`}
+      >
+        <span
+          aria-hidden
+          className={`grid size-4 shrink-0 place-items-center rounded-[5px] ${
+            locked
+              ? "bg-foreground/20 text-white"
+              : on
+                ? "bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
+                : "shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--foreground)_25%,transparent)]"
+          }`}
+        >
+          {on ? <Check className="size-2.5" strokeWidth={3} /> : null}
+        </span>
+        <span
+          className={`relative size-[46px] shrink-0 overflow-hidden rounded-sm bg-foreground/[0.05] ${locked ? "opacity-60" : ""}`}
+        >
+          {/* Anúncio novo ainda não tem imóvel no sistema: a capa vem do próprio Airbnb (`imageUrl`). */}
+          <CoverImage urls={[l.prop?.hero_image_url, ...(l.prop?.gallery_images ?? []), l.imageUrl]} />
+        </span>
+        <span className={`grid min-w-0 flex-1 gap-[3px] ${locked ? "opacity-60" : ""}`}>
+          <b className="truncate text-[13px] font-bold" title={l.title}>
+            {l.name}
+          </b>
+          {locked ? (
+            <>
+              {l.internal ? (
+                <small className="truncate text-[11px] text-muted-foreground">{l.internal}</small>
+              ) : null}
+              <small className="truncate text-[11px] font-semibold text-foreground">
+                {l.own?.name ?? "—"}
+              </small>
+            </>
+          ) : (
+            <>
+              <small className="truncate text-[11px] text-muted-foreground">
+                {l.internal || "Novo anúncio · Não importado"}
+              </small>
+              {on ? (
+                <small className="truncate text-[11px] text-muted-foreground">
+                  Será vinculado a:{" "}
+                  <b className="font-semibold text-foreground">{owner.name}</b>
+                </small>
+              ) : null}
+            </>
+          )}
+        </span>
+        {locked ? (
+          <span className="flex shrink-0 items-center gap-[5px] text-[10.5px] font-bold text-[color:var(--faint)]">
+            <Lock className="size-3" />
+            Importado
+          </span>
+        ) : null}
+      </button>
+    );
   }
 
   return (
@@ -767,65 +854,16 @@ function ReimportWindow({
               Nenhum anúncio encontrado.
             </p>
           ) : null}
-          {rows.map((l) => {
-            const locked = l.imported;
-            const on = locked || picked.includes(l.listingId);
-            const own = l.own;
-            return (
-              <button
-                key={l.listingId}
-                type="button"
-                data-clip-row
-                disabled={locked}
-                onClick={() =>
-                  setPicked((cur) =>
-                    cur.includes(l.listingId)
-                      ? cur.filter((x) => x !== l.listingId)
-                      : [...cur, l.listingId],
-                  )
-                }
-                className={`flex items-center gap-[11px] rounded-md px-3 py-2.5 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)] ${
-                  locked
-                    ? "bg-foreground/[0.025]"
-                    : on
-                      ? "bg-foreground/[0.06] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_20%,transparent)]"
-                      : "bg-foreground/[0.03] hover:bg-foreground/[0.05]"
-                }`}
-              >
-                <span
-                  aria-hidden
-                  className={`grid size-4 shrink-0 place-items-center rounded-[5px] ${
-                    locked
-                      ? "bg-foreground/20 text-white"
-                      : on
-                        ? "bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
-                        : "shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--foreground)_25%,transparent)]"
-                  }`}
-                >
-                  {on ? <Check className="size-2.5" strokeWidth={3} /> : null}
-                </span>
-                <span
-                  className={`relative size-[46px] shrink-0 overflow-hidden rounded-sm bg-foreground/[0.05] ${locked ? "opacity-60" : ""}`}
-                >
-                  <CoverImage urls={[l.prop?.hero_image_url, ...(l.prop?.gallery_images ?? [])]} />
-                </span>
-                <span className={`grid min-w-0 flex-1 gap-[3px] ${locked ? "opacity-60" : ""}`}>
-                  <b className="truncate text-[13px] font-bold">{l.title}</b>
-                  <small className="flex items-center gap-[5px] truncate text-[11px] text-muted-foreground">
-                    <b className="truncate text-[11px] font-semibold text-foreground">
-                      {own?.name ?? "—"}
-                    </b>
-                  </small>
-                </span>
-                {locked ? (
-                  <span className="flex shrink-0 items-center gap-[5px] text-[10.5px] font-bold text-[color:var(--faint)]">
-                    <Lock className="size-3" />
-                    Importado
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+          {fresh.length > 1 ? (
+            <p className={GROUP_LABEL}>Disponíveis para importar ({fresh.length})</p>
+          ) : null}
+          {fresh.map(renderRow)}
+          {done.length > 0 ? (
+            <p className={`${GROUP_LABEL} ${fresh.length > 0 ? "mt-2" : ""}`}>
+              Já importados no sistema ({done.length})
+            </p>
+          ) : null}
+          {done.map(renderRow)}
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2 pt-1">
           <button
