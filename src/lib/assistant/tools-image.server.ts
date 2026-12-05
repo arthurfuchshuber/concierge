@@ -70,12 +70,12 @@ export function buildImageAssistantTools(ctx: AssistantToolContext): AgentTool[]
             description: "Descrição detalhada da imagem (até 1500 caracteres).",
           },
           proporcao: {
-            type: "string",
-            enum: ["quadrada", "paisagem", "retrato"],
-            description: "Enquadramento (padrão: quadrada).",
+            type: ["string", "null"],
+            enum: ["quadrada", "paisagem", "retrato", null],
+            description: "Enquadramento (null = quadrada).",
           },
         },
-        required: ["prompt"],
+        required: ["prompt", "proporcao"],
       },
       execute: async (args) => {
         const prompt = String(args.prompt ?? "")

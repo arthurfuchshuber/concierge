@@ -80,9 +80,9 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
           propertyId: { type: "string", description: "Id do imóvel." },
           de: { type: "string", description: "Primeira data bloqueada, YYYY-MM-DD." },
           ate: { type: "string", description: "Última data bloqueada, YYYY-MM-DD." },
-          motivo: { type: "string", description: "Motivo curto (opcional, até 200 caracteres)." },
+          motivo: { type: ["string", "null"], description: "Motivo curto (até 200 caracteres; null se não houver)." },
         },
-        ["propertyId", "de", "ate"],
+        ["propertyId", "de", "ate", "motivo"],
       ),
       execute: async (args) => {
         const id = String(args.propertyId ?? "");
@@ -116,11 +116,11 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
-          bloqueioId: { type: "string", description: "Id do bloqueio (quando já conhecido pela lista)." },
-          de: { type: "string", description: "Filtro: início do período, YYYY-MM-DD (opcional)." },
-          ate: { type: "string", description: "Filtro: fim do período, YYYY-MM-DD (opcional)." },
+          bloqueioId: { type: ["string", "null"], description: "Id do bloqueio (quando já conhecido pela lista; senão null)." },
+          de: { type: ["string", "null"], description: "Filtro: início do período, YYYY-MM-DD (null se não filtrar)." },
+          ate: { type: ["string", "null"], description: "Filtro: fim do período, YYYY-MM-DD (null se não filtrar)." },
         },
-        ["propertyId"],
+        ["propertyId", "bloqueioId", "de", "ate"],
       ),
       execute: async (args) => {
         const id = String(args.propertyId ?? "");
@@ -176,11 +176,11 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
           valor: { type: "number", description: "Valor em reais (positivo)." },
           vencimento: { type: "string", description: "Vencimento, YYYY-MM-DD." },
           categoria: { type: "string", description: "Ex.: manutenção, limpeza, enxoval." },
-          fornecedor: { type: "string", description: "Quem recebe (opcional)." },
-          descricao: { type: "string", description: "Detalhe curto (opcional)." },
-          tipo: { type: "string", enum: ["a_pagar", "a_receber"], description: "Padrão: a_pagar." },
+          fornecedor: { type: ["string", "null"], description: "Quem recebe (null se não houver)." },
+          descricao: { type: ["string", "null"], description: "Detalhe curto (null se não houver)." },
+          tipo: { type: ["string", "null"], enum: ["a_pagar", "a_receber", null], description: "null = a_pagar." },
         },
-        ["propertyId", "valor", "vencimento", "categoria"],
+        ["propertyId", "valor", "vencimento", "categoria", "fornecedor", "descricao", "tipo"],
       ),
       execute: async (args) => {
         const id = String(args.propertyId ?? "");
@@ -308,12 +308,12 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
               type: "object",
               additionalProperties: false,
               properties: {
-                titulo: { type: "string" },
-                texto: { type: "string" },
-                colunas: { type: "array", items: { type: "string" } },
-                linhas: { type: "array", items: cellsSchema },
+                titulo: { type: ["string", "null"] },
+                texto: { type: ["string", "null"] },
+                colunas: { type: ["array", "null"], items: { type: "string" } },
+                linhas: { type: ["array", "null"], items: cellsSchema },
               },
-              required: [],
+              required: ["titulo", "texto", "colunas", "linhas"],
             },
           },
         },

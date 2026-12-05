@@ -56,6 +56,8 @@ import {
 import { toast } from "sonner";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { CORNER_CLOSE_CLASS } from "@/components/ui/corner-close";
+import { TelaCheiaTop } from "@/components/ui/tela-cheia-top";
+import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { hojeExtenso } from "@/components/ui/tela-cheia-top";
 
 /** Ficha do arquivo que segue com a pergunta (o conteúdo fica no aparelho). */
@@ -84,6 +86,7 @@ const SUGESTOES = [
 
 export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
+  const viewport = useVisualViewport();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   const askFn = useServerFn(askAssistant);
@@ -663,16 +666,20 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const empty = !messages.length && !history.isLoading;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
-      {/* CABEÇALHO NO MOLDE DA PÁGINA (mockup "Assistente", 02/12/2026): data em eyebrow, título da tela, o X
-          oficial de canto e a busca no histórico logo abaixo do título. O histórico fica sempre inteiro. */}
-      <div className="relative shrink-0 border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-[14px] pb-[15px] pt-5">
-        <button type="button" onClick={onClose} aria-label="Fechar" className={CORNER_CLOSE_CLASS}>
+    <div
+      className="flex h-full min-h-0 flex-col bg-background"
+      style={{ paddingBottom: viewport.keyboardOpen ? 0 : "env(safe-area-inset-bottom, 0px)" }}
+    >
+      {/* CELULAR (tela cheia, regra de 22/11/2026): topo oficial do sistema com data e "‹ Voltar"; o X de canto fica só no desktop. */}
+      <TelaCheiaTop onClose={onClose} compact={viewport.keyboardOpen} />
+      {/* CABEÇALHO NO MOLDE DA PÁGINA (mockup "Assistente", 02/12/2026): data em eyebrow (desktop), título da tela,
+          o X oficial de canto (desktop) e a busca no histórico logo abaixo do título. O histórico fica sempre inteiro. */}
+      <div className="relative shrink-0 border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-[14px] pb-[15px] pt-4 lg:pt-5">
+        <button type="button" onClick={onClose} aria-label="Fechar" className={`${CORNER_CLOSE_CLASS} max-lg:hidden`}>
           <X className="size-[15px]" strokeWidth={1.8} />
         </button>
-        {/* Mesmo cabeçalho das páginas (PageShell): eyebrow da data + título da tela. */}
-        <p className="ds-eyebrow ds-data truncate pr-10 text-[10.5px] tracking-[0.2em]">{hojeExtenso()}</p>
-        <h2 className="ds-page-title mt-1.5 truncate pr-10 !text-lg">Assistente da Operação</h2>
+        <p className="ds-eyebrow ds-data truncate pr-10 text-[10.5px] tracking-[0.2em] max-lg:hidden">{hojeExtenso()}</p>
+        <h2 className="ds-page-title mt-1.5 truncate pr-10 !text-lg max-lg:mt-0">Assistente da Operação</h2>
         <SearchActionRow
           value={histQuery}
           onChange={setHistQuery}
