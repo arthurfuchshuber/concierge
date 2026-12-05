@@ -123,7 +123,7 @@ export function PeriodQuickFilterButton({
         title={`Voltar ao padrão: ${shortcut.label}`}
         aria-label={`Período padrão: ${shortcut.label}`}
         aria-pressed={shortcut.active}
-        className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE} max-lg:hidden lg:w-auto lg:gap-1.5 lg:px-3`}
+        className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE} max-md:hidden md:w-auto md:gap-1.5 md:px-3`}
       >
         <span className={ACTION_LABEL}>{shortcut.label}</span>
       </button>
@@ -142,7 +142,7 @@ export function PeriodQuickFilterButton({
           title={value ? `Período ${ddmm(value.start)} a ${ddmm(value.end)}` : "Filtrar por período"}
           aria-label={value ? `Período ${ddmm(value.start)} a ${ddmm(value.end)}` : "Filtrar por período"}
           data-action-wide
-          className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE} max-lg:min-w-12 lg:w-auto lg:gap-1.5 lg:px-3`}
+          className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE} max-md:min-w-12 md:w-auto md:gap-1.5 md:px-3`}
         >
           <CalendarRange className={ACTION_ICON_LABELED} />
           {/* "Período" por extenso, só no computador (09/11/2026). */}
@@ -150,7 +150,7 @@ export function PeriodQuickFilterButton({
           {value ? (
             <>
               <span className="lg:hidden">{`${ddmm(value.start)} a ${ddmm(value.end)}`}</span>
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent max-lg:hidden" />
+              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent max-md:hidden" />
             </>
           ) : null}
         </button>

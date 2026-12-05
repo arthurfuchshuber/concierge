@@ -1205,7 +1205,7 @@ function CategoryPendingDialog({
             </div>
           )}
         </div>
-        <div aria-hidden className="mx-4 mt-2 h-3 shrink-0 border-t border-[var(--panel-div)] max-lg:hidden" />
+        <div aria-hidden className="mx-4 mt-2 h-3 shrink-0 border-t border-[var(--panel-div)] max-md:hidden" />
       </DialogContent>
     </Dialog>
   );
@@ -1285,7 +1285,7 @@ function RecordTree({
               style={{ height: c + 5 }}
             />
             <span
-              className={`pointer-events-none absolute left-[37px] z-[3] size-[7px] rounded-full shadow-[0_0_0_2.5px_var(--panel)] max-lg:shadow-[0_0_0_2.5px_var(--background)] ${
+              className={`pointer-events-none absolute left-[37px] z-[3] size-[7px] rounded-full shadow-[0_0_0_2.5px_var(--panel)] max-md:shadow-[0_0_0_2.5px_var(--background)] ${
                 active ? "bg-foreground/[0.42]" : "bg-foreground/[0.14] dark:bg-foreground/[0.13]"
               }`}
               style={{ top: c - 3 }}

@@ -7,7 +7,7 @@
  */
 export const TELA_CHEIA_CLASS = "sg-tela-cheia";
 
-export const TELA_CHEIA_QUERY = "(max-width: 1023.98px)";
+export const TELA_CHEIA_QUERY = "(max-width: 767.98px)";
 
 /** O elemento está numa janela de tela cheia que, neste tamanho de tela, ocupa o aparelho inteiro? */
 export function inTelaCheia(el: Element | null | undefined): HTMLElement | null {

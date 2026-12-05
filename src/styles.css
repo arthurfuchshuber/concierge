@@ -1658,7 +1658,7 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
    ELÁSTICA (`TELA_CHEIA_CLASS`, ver src/lib/tela-cheia.ts) ocupam o aparelho inteiro abaixo de `lg`: sem margem,
    sem raio, sem sombra, sem fio de luz; o "X"/"‹ Voltar" de canto fica reto no canto (raio 0). Com teclado aberto
    a janela ocupa só a área visível acima dele. A anticorte continua (useAntiClipWindow / useWholeCardsMaxHeight). */
-@media (max-width: 1023.98px) {
+@media (max-width: 767.98px) {
   [role="dialog"].sg-tela-cheia,
   html[data-kb] [role="dialog"].sg-tela-cheia:not([data-page-like]) {
     --win-radius: 0px;
@@ -1986,7 +1986,7 @@ html {
      (`[role=tablist].ds-segmented`: fichas, Engajamento, permissões, recomendações);
    - busca + filtros: `SearchActionRow` (`ds-search-bar`), em páginas e janelas.
    O computador não muda (lá a medida continua `--ds-action-h-lg`). */
-@media (max-width: 1023.98px) {
+@media (max-width: 767.98px) {
   .ds-tabs,
   .ds-tabs-depth,
   [role="tablist"].ds-segmented,
@@ -2038,7 +2038,7 @@ html[data-scroll-indicators-active]::-webkit-scrollbar {
    montado → `html[data-tela-cheia]`), a página de baixo some de verdade e o documento não rola nem "estica".
    Antes, ao arrastar a conversa para baixo, o painel (dash, calendário) aparecia por trás. As telas cheias que
    moram DENTRO da página (ex.: conversa no Atendimento) voltam a aparecer com `data-tela-cheia-layer`. */
-@media (max-width: 1023.98px) {
+@media (max-width: 767.98px) {
   html[data-tela-cheia],
   html[data-tela-cheia] body {
     overflow: hidden;

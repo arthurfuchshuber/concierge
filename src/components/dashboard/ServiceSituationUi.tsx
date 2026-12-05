@@ -468,7 +468,7 @@ export function SituationFilterSegment({
           title="Filtrar por situação"
           aria-label={`Situação: ${label}`}
           data-action-wide
-          className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE} max-lg:hidden lg:w-auto lg:gap-1.5 lg:px-3`}
+          className={`${ACTION_SEGMENT} ${ACTION_BUTTON_TONE} max-md:hidden md:w-auto md:gap-1.5 md:px-3`}
         >
           <Layers className={ACTION_ICON_LABELED} />
           {value ? (

@@ -1574,7 +1574,7 @@ function AirbnbAccountFlowInner({
           {/* ---------- ReSincronizar: qual conta ---------- */}
           {step === "pickAccount" ? (
             <>
-              <div className="px-4 pt-4 max-lg:px-[14px] max-lg:pt-1">
+              <div className="px-4 pt-4 max-md:px-[14px] max-md:pt-1">
               <ListHeader
                 title={isSyncReq ? "Qual conta do Airbnb?" : "ReSincronizar Anúncios"}
                 description={
@@ -1587,7 +1587,7 @@ function AirbnbAccountFlowInner({
               />
               </div>
               {/* Uma lista num card só, com filetes entre as contas (mockup 01/12/2026). */}
-              <div className="sg-elegant-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 max-lg:px-[14px]">
+              <div className="sg-elegant-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 max-md:px-[14px]">
               <div className="ds-3d grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[14px] bg-card px-3.5">
                 {accounts.isLoading ? (
                   <p className="py-6 text-center text-[12.5px] text-muted-foreground">

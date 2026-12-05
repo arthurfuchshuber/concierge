@@ -674,17 +674,17 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       <TelaCheiaTop onClose={onClose} compact={viewport.keyboardOpen} />
       {/* CABEÇALHO NO MOLDE DA PÁGINA (mockup "Assistente", 02/12/2026): data em eyebrow (desktop), título da tela,
           o X oficial de canto (desktop) e a busca no histórico logo abaixo do título. O histórico fica sempre inteiro. */}
-      <div className="relative shrink-0 border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-[14px] pb-[15px] pt-4 lg:pt-5">
-        <button type="button" onClick={onClose} aria-label="Fechar" className={`${CORNER_CLOSE_CLASS} max-lg:hidden`}>
+      <div className="relative shrink-0 border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-[14px] pb-[15px] pt-4 md:pt-5">
+        <button type="button" onClick={onClose} aria-label="Fechar" className={`${CORNER_CLOSE_CLASS} max-md:hidden`}>
           <X className="size-[15px]" strokeWidth={1.8} />
         </button>
-        <p className="ds-eyebrow ds-data truncate pr-10 text-[10.5px] tracking-[0.2em] max-lg:hidden">{hojeExtenso()}</p>
-        <h2 className="ds-page-title mt-1.5 truncate pr-10 !text-lg max-lg:mt-0">Assistente da Operação</h2>
+        <p className="ds-eyebrow ds-data truncate pr-10 text-[10.5px] tracking-[0.2em] max-md:hidden">{hojeExtenso()}</p>
+        <h2 className="ds-page-title mt-1.5 truncate pr-10 !text-lg max-md:mt-0">Assistente da Operação</h2>
         <SearchActionRow
           value={histQuery}
           onChange={setHistQuery}
           placeholder="Buscar no histórico"
-          className="mt-[14px] !h-[34px] lg:!h-[34px]"
+          className="mt-[14px] !h-[34px] md:!h-[34px]"
         />
       </div>
 

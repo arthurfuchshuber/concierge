@@ -51,7 +51,7 @@ describe("DialogContent — X oficial", () => {
   it("é único e visível em todas as telas, inclusive pageLike; hideClose o omite", () => {
     janela({ pageLike: true });
     expect(screen.getAllByRole("button", { name: "Fechar" })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Fechar" }).className).not.toContain("max-lg:hidden");
+    expect(screen.getByRole("button", { name: "Fechar" }).className).not.toContain("max-md:hidden");
     expect(screen.getByRole("button", { name: "Fechar" }).className).not.toContain("hidden");
     cleanup();
     janela({ hideClose: true });

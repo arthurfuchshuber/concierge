@@ -1055,7 +1055,7 @@ export function ReservationRecordsDialog({
           )}
 
           {/* Tela cheia no celular (22/11/2026): a lista ocupa o espaço livre e o campo de registro fica colado embaixo. */}
-          <div className="sg-elegant-scroll min-h-0 overflow-y-auto bg-secondary/10 px-3 py-3 max-lg:flex-1 lg:max-h-[44vh]">
+          <div className="sg-elegant-scroll min-h-0 overflow-y-auto bg-secondary/10 px-3 py-3 max-md:flex-1 md:max-h-[44vh]">
             {q.isLoading ? (
               <div className="grid place-items-center py-10 text-muted-foreground">
                 <Loader2 className="size-5 animate-spin" />
@@ -1097,7 +1097,7 @@ export function ReservationRecordsDialog({
             )}
           </div>
 
-          <div className="border-t border-border/50 px-3 pb-3 pt-2.5 max-lg:px-[14px]">
+          <div className="border-t border-border/50 px-3 pb-3 pt-2.5 max-md:px-[14px]">
             <input
               ref={photoInputRef}
               type="file"

@@ -140,7 +140,10 @@ function AdminLayout() {
   // entre sessões.
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("sidebar-collapsed") === "1";
+    const saved = window.localStorage.getItem("sidebar-collapsed");
+    if (saved !== null) return saved === "1";
+    // Sem preferência explícita: recolhida em tablets (768–1023px) para preservar área útil
+    return window.innerWidth >= 768 && window.innerWidth < 1024;
   });
   useEffect(() => {
     try {
@@ -400,9 +403,9 @@ function AdminLayout() {
     <div data-app-shell className="min-h-screen bg-background text-foreground flex">
       {/* Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 h-dvh lg:h-dvh [--nav-h:44px] lg:[--nav-h:clamp(32px,calc((100dvh_-_372px)/9.8),56px)] shrink-0 border-r border-border bg-surface flex flex-col transition-[transform,width] duration-300 ${open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${collapsed ? "lg:w-[76px]" : "w-72 lg:w-[268px]"}`}
+        className={`fixed md:sticky top-0 left-0 z-40 h-dvh md:h-dvh [--nav-h:44px] md:[--nav-h:clamp(32px,calc((100dvh_-_372px)/9.8),56px)] shrink-0 border-r border-border bg-surface flex flex-col transition-[transform,width] duration-300 ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"} ${collapsed ? "md:w-[76px]" : "w-72 md:w-[268px]"}`}
       >
-        <div className={`relative border-b border-border flex items-center ${collapsed ? "px-4 py-6 justify-center" : "px-6 py-6 justify-between lg:px-4"}`}>
+        <div className={`relative border-b border-border flex items-center ${collapsed ? "px-4 py-6 justify-center" : "px-6 py-6 justify-between md:px-4"}`}>
           <Link to="/admin" className="inline-flex items-center gap-2.5 min-w-0">
             <img src={conciergeLogo} alt="ConciergeIA" className="size-10 rounded-xl object-contain shrink-0" />
             {!collapsed && <div className="font-display text-xl leading-none whitespace-nowrap">ConciergeIA</div>}
@@ -414,7 +417,7 @@ function AdminLayout() {
             onClick={() => setCollapsed((c) => !c)}
             aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
             title={collapsed ? "Expandir menu" : "Recolher menu"}
-            className={`hidden lg:grid size-7 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors shrink-0 ${collapsed ? "absolute -right-3 top-7 bg-surface shadow-sm" : ""}`}
+            className={`hidden md:grid size-7 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors shrink-0 ${collapsed ? "absolute -right-3 top-7 bg-surface shadow-sm" : ""}`}
           >
             {collapsed ? <ChevronsRight className="size-3.5" /> : <ChevronsLeft className="size-3.5" />}
           </button>
@@ -618,13 +621,13 @@ function AdminLayout() {
           <button
             onClick={signOut}
             title={collapsed ? "Sair / Trocar usuário" : undefined}
-            className={`flex items-center gap-3 rounded-xl border border-border bg-secondary/40 text-sm lg:text-[13px] font-semibold transition-colors hover:bg-secondary ${collapsed ? "size-9 justify-center px-0 py-0" : "min-h-11 min-w-0 flex-1 px-3.5 py-1.5"}`}
+            className={`flex items-center gap-3 rounded-xl border border-border bg-secondary/40 text-sm md:text-[13px] font-semibold transition-colors hover:bg-secondary ${collapsed ? "size-9 justify-center px-0 py-0" : "min-h-11 min-w-0 flex-1 px-3.5 py-1.5"}`}
           >
             <LogOut className="size-4 shrink-0" strokeWidth={2} />
             {!collapsed && <span className="min-w-0 leading-tight">Sair / Trocar usuário</span>}
           </button>
             <ThemeToggle
-              className={`hidden shrink-0 lg:grid ${collapsed ? "!size-9 border border-border bg-secondary/40 hover:bg-secondary" : "lg:!w-16 lg:-ml-2 lg:-mr-3 !rounded-none bg-transparent hover:!bg-transparent lg:[&_svg]:!size-[22px]"}`}
+              className={`hidden shrink-0 md:grid ${collapsed ? "!size-9 border border-border bg-secondary/40 hover:bg-secondary" : "md:!w-16 md:-ml-2 md:-mr-3 !rounded-none bg-transparent hover:!bg-transparent md:[&_svg]:!size-[22px]"}`}
             />
           </div>
         </div>
@@ -632,7 +635,7 @@ function AdminLayout() {
 
       {/* Backdrop mobile */}
       {open && (
-        <div className="lg:hidden fixed inset-0 z-30 bg-black/40" onClick={() => setOpen(false)} />
+        <div className="md:hidden fixed inset-0 z-30 bg-black/40" onClick={() => setOpen(false)} />
       )}
 
       {/* Main */}
@@ -644,7 +647,7 @@ function AdminLayout() {
             17/09/2026): fundo do app com transparência e desfoque, fio de 1px
             embaixo, e o alvo do menu com 44px (o mínimo confortável no dedo).
             Sem cantos arredondados: ele é a borda da tela. */}
-        <header className="sticky top-0 z-20 flex h-[60px] items-center justify-between border-b border-border bg-background/85 px-3 backdrop-blur-xl lg:hidden">
+        <header className="sticky top-0 z-20 flex h-[60px] items-center justify-between border-b border-border bg-background/85 px-3 backdrop-blur-xl md:hidden">
           <button
             onClick={() => setOpen(true)}
             className="grid size-11 place-items-center rounded-xl text-foreground transition-colors hover:bg-secondary/60"
@@ -665,7 +668,7 @@ function AdminLayout() {
           <ThemeToggle />
         </header>
 
-        <main className="flex-1 pb-[calc(96px+env(safe-area-inset-bottom))] lg:pb-0">
+        <main className="flex-1 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-0">
           {/* Montado desde o 1º quadro (fora das telas de carregamento/acesso): a cobertura do aviso
               obrigatório já cobre o painel enquanto a conta e a consulta resolvem — sem piscada no F5. */}
           <SyncRequiredGate />
@@ -700,14 +703,14 @@ function AdminLayout() {
           )}
         </main>
 
-        {/* Menu inferior — só mobile (lg:hidden); desktop usa a sidebar.
+        {/* Menu inferior — só mobile (md:hidden); desktop usa a sidebar.
             Mesmo padrão visual do menu do guia do hóspede: emblema circular
             com gradiente da marca no item ativo, ícone monocromático nos
             demais. Os itens vêm do mesmo array `nav` já filtrado por
             permissão que alimenta a sidebar — nunca uma lista fixa própria,
             pra não desalinhar do que a pessoa realmente pode acessar. */}
         {!awaitingAccountChoice && bottomNav.length > 0 && (
-          <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-20 flex items-stretch justify-around gap-1 border-t border-border bg-background/85 backdrop-blur-xl px-3 pt-2 pb-[max(env(safe-area-inset-bottom),8px)]">
+          <nav className="md:hidden fixed bottom-0 left-0 right-0 z-20 flex items-stretch justify-around gap-1 border-t border-border bg-background/85 backdrop-blur-xl px-3 pt-2 pb-[max(env(safe-area-inset-bottom),8px)]">
             {bottomEntries.map((entry) => {
               if (entry.kind === "people") {
                 const peopleActive = entry.items.some((i) => pathname.startsWith(i.to));
@@ -823,7 +826,7 @@ function AdminLayout() {
             ref={peopleMenuRef}
             role="menu"
             onPointerDown={(e) => e.stopPropagation()}
-            className="ds-overlay lg:hidden fixed overflow-hidden"
+            className="ds-overlay md:hidden fixed overflow-hidden"
             style={{
               left: peopleMenu.left,
               width: PEOPLE_MENU_WIDTH,

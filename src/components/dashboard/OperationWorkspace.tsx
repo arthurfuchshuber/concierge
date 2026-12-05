@@ -4702,28 +4702,28 @@ function KpiCard({
                  direita, numa pílula neutra. */
               /* ALTURA DA BARRA DE MENU NO CELULAR (pedido explícito, 29/11/2026): a faixa da Fila de Limpeza fica
                  com os mesmos 34px das barras de abas e de busca (ver "BARRAS PADRÃO NO CELULAR" em styles.css). */
-              className={`relative flex w-full items-center gap-3 overflow-hidden rounded-[14px] border-0 bg-card px-3.5 py-3 text-left transition hover:bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 max-lg:h-[34px] max-lg:gap-2.5 max-lg:rounded-[10px] max-lg:py-0 max-lg:pl-3 max-lg:pr-1.5 ${shadowClass}${
+              className={`relative flex w-full items-center gap-3 overflow-hidden rounded-[14px] border-0 bg-card px-3.5 py-3 text-left transition hover:bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 max-md:h-[34px] max-md:gap-2.5 max-md:rounded-[10px] max-md:py-0 max-md:pl-3 max-md:pr-1.5 ${shadowClass}${
                 deskTile === "stacked"
-                  ? " lg:grid lg:h-full lg:grid-cols-[auto_auto] lg:grid-rows-[auto_1fr] lg:content-start lg:justify-center lg:items-center lg:gap-x-[7px] lg:gap-y-0 lg:pb-0 lg:pl-[13px] lg:pr-[14px] lg:pt-[10px] lg:border lg:border-[rgba(255,185,0,0.38)]"
+                  ? " md:grid md:h-full md:grid-cols-[auto_auto] md:grid-rows-[auto_1fr] md:content-start md:justify-center md:items-center md:gap-x-[7px] md:gap-y-0 md:pb-0 md:pl-[13px] md:pr-[14px] md:pt-[10px] md:border md:border-[rgba(255,185,0,0.38)]"
                   : ""
               }`}
             >
               <span
                 aria-hidden
-                className={`absolute inset-y-0 left-0 w-[2px] bg-gradient-to-b from-transparent via-ds-atencao to-transparent ${deskTile === "stacked" ? "lg:hidden" : ""}`}
+                className={`absolute inset-y-0 left-0 w-[2px] bg-gradient-to-b from-transparent via-ds-atencao to-transparent ${deskTile === "stacked" ? "md:hidden" : ""}`}
               />
               <span
-                className={`ds-atencao grid size-8 shrink-0 place-items-center rounded-[10px] bg-ds-atencao/10 max-lg:size-6 max-lg:rounded-[7px] ${deskTile === "stacked" ? "lg:size-auto lg:rounded-none lg:bg-transparent" : ""}`}
+                className={`ds-atencao grid size-8 shrink-0 place-items-center rounded-[10px] bg-ds-atencao/10 max-md:size-6 max-md:rounded-[7px] ${deskTile === "stacked" ? "md:size-auto md:rounded-none md:bg-transparent" : ""}`}
               >
-                <Icon className={`size-4 max-lg:size-3.5 ${deskTile === "stacked" ? "lg:size-[14px]" : ""}`} strokeWidth={2.2} />
+                <Icon className={`size-4 max-md:size-3.5 ${deskTile === "stacked" ? "md:size-[14px]" : ""}`} strokeWidth={2.2} />
               </span>
               <span
-                className={`ds-eyebrow min-w-0 flex-1 truncate text-center text-[10.5px] tracking-[0.12em] text-muted-foreground ${deskTile === "stacked" ? "lg:flex-none lg:text-[10px] lg:font-extrabold lg:tracking-[0.11em]" : ""}`}
+                className={`ds-eyebrow min-w-0 flex-1 truncate text-center text-[10.5px] tracking-[0.12em] text-muted-foreground ${deskTile === "stacked" ? "md:flex-none md:text-[10px] md:font-extrabold md:tracking-[0.11em]" : ""}`}
               >
                 {label}
               </span>
               <span
-                className={`grid h-[26px] min-w-[26px] shrink-0 place-items-center rounded-full bg-foreground/[0.06] px-2 font-display text-[14px] font-bold max-lg:h-[22px] max-lg:min-w-[22px] max-lg:px-1.5 max-lg:text-[12.5px] leading-none tabular-nums shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)] ${deskTile === "stacked" ? "lg:col-span-2 lg:mt-1.5 lg:self-start lg:h-[30px] lg:min-w-0 lg:justify-self-center lg:rounded-none lg:bg-transparent lg:p-0 lg:text-[27px] lg:font-bold lg:leading-[30px] lg:tracking-[-0.03em] lg:shadow-none" : ""}`}
+                className={`grid h-[26px] min-w-[26px] shrink-0 place-items-center rounded-full bg-foreground/[0.06] px-2 font-display text-[14px] font-bold max-md:h-[22px] max-md:min-w-[22px] max-md:px-1.5 max-md:text-[12.5px] leading-none tabular-nums shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)] ${deskTile === "stacked" ? "md:col-span-2 md:mt-1.5 md:self-start md:h-[30px] md:min-w-0 md:justify-self-center md:rounded-none md:bg-transparent md:p-0 md:text-[27px] md:font-bold md:leading-[30px] md:tracking-[-0.03em] md:shadow-none" : ""}`}
               >
                 {loading ? "—" : rows.length}
               </span>
@@ -6053,7 +6053,7 @@ function CleaningCostComposition({
   const legendRow = (color: string, label: string, cents: number, opacity = 1, last = false) => (
     <div className={`flex items-center gap-2.5 border-border/60 py-2.5 lg:border-b lg:py-[11px] ${last ? "" : "border-b"}`}>
       <i aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color, opacity }} />
-      <span className="flex-1 text-[13px] font-semibold text-foreground md:max-lg:mr-6 md:max-lg:min-w-[104px]">{label}</span>
+      <span className="flex-1 text-[13px] font-semibold text-foreground md:max-md:mr-6 md:max-md:min-w-[104px]">{label}</span>
       <span className="text-[13px] font-extrabold tabular-nums text-foreground">{centsToBRLShort(cents)}</span>
       <span className="w-[46px] text-right text-xs tabular-nums text-muted-foreground">{pct(cents)}</span>
     </div>
@@ -6094,7 +6094,7 @@ function CleaningCostComposition({
               {centsToBRLShort(total)}
             </text>
           </svg>
-          <div className="w-full min-w-0 md:max-lg:w-fit md:max-lg:max-w-full lg:flex-1">
+          <div className="w-full min-w-0 md:max-md:w-fit md:max-md:max-w-full md:flex-1">
             {legendRow(CLEANING_DONE_COLOR, "Limpezas", cleanCents)}
             {legendRow("var(--muted-foreground)", "Serviços extras", extraCents, 0.55, true)}
             <div className="mt-3 hidden text-[11.5px] leading-4 text-muted-foreground lg:block">
@@ -6404,7 +6404,7 @@ function CalendarPeriodButton({ onJump, bare }: { onJump: (startISO: string) => 
           data-action-wide={bare ? "" : undefined}
           className={
             bare
-              ? "relative flex h-full items-center justify-center gap-1.5 bg-transparent text-sm font-semibold leading-none text-foreground/70 transition-colors hover:text-foreground data-[state=open]:text-foreground max-lg:min-w-12 lg:w-auto"
+              ? "relative flex h-full items-center justify-center gap-1.5 bg-transparent text-sm font-semibold leading-none text-foreground/70 transition-colors hover:text-foreground data-[state=open]:text-foreground max-md:min-w-12 md:w-auto"
               : "relative grid size-9 shrink-0 place-items-center rounded-[0.3rem] border-0 bg-foreground/[0.07] text-foreground/70 transition-colors hover:text-foreground data-[state=open]:bg-foreground/[0.13] data-[state=open]:text-foreground sm:size-8"
           }
         >
@@ -9465,7 +9465,7 @@ function EngagementBreakdownDialog({
             {value} de {total} {total === 1 ? "check-in" : "check-ins"}
           </div>
           {todayOnly && (
-            <span className="mt-2 inline-flex h-[22px] w-fit items-center rounded-full border border-amber-500/30 bg-amber-500/[0.14] px-2.5 text-[11px] font-bold text-amber-600 max-lg:h-auto max-lg:border-0 max-lg:bg-transparent max-lg:px-0 dark:text-amber-300">
+            <span className="mt-2 inline-flex h-[22px] w-fit items-center rounded-full border border-amber-500/30 bg-amber-500/[0.14] px-2.5 text-[11px] font-bold text-amber-600 max-md:h-auto max-md:border-0 max-md:bg-transparent max-md:px-0 dark:text-amber-300">
               Entradas Pendentes de Hoje!
             </span>
           )}

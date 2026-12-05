@@ -860,7 +860,7 @@ export function StakeholderFormDialog({
           <DialogDescription className="sr-only">{title}</DialogDescription>
         </DialogHeader>
 
-        <div className="px-5 pb-5 pt-4 max-lg:p-0">
+        <div className="px-5 pb-5 pt-4 max-md:p-0">
           <div className="ds-3d rounded-[14px] bg-card px-[14px]">
             <FormRow
               id="dados"
