@@ -3282,6 +3282,7 @@ export type Database = {
           alerted_at: string | null
           empty_count: number
           filled_count: number
+          filled_streak: number
           first_seen_at: string
           last_filled_at: string | null
           last_seen_at: string
@@ -3296,6 +3297,7 @@ export type Database = {
           alerted_at?: string | null
           empty_count?: number
           filled_count?: number
+          filled_streak?: number
           first_seen_at?: string
           last_filled_at?: string | null
           last_seen_at?: string
@@ -3309,6 +3311,7 @@ export type Database = {
           alerted_at?: string | null
           empty_count?: number
           filled_count?: number
+          filled_streak?: number
           first_seen_at?: string
           last_filled_at?: string | null
           last_seen_at?: string
