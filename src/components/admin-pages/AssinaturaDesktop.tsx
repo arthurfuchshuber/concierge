@@ -62,7 +62,7 @@ export function AssinaturaDesktop({
                     <div className="flex h-12 items-center px-4 font-display text-[14px] font-bold">Dados do Cartão Protegidos</div>
                     <div className="flex flex-col gap-2.5 px-4 pb-4">
                       <p className="text-[12.5px] font-medium leading-[1.45] text-muted-foreground">
-                        Os dados do cartão ficam armazenados com segurança na Stripe — nunca passam pelos servidores da ConciergeIA.
+                        Os dados do cartão são criptografados e nunca ficam guardados no ConciergeIA.
                       </p>
                       <div className="flex items-center gap-2 text-[11.5px] font-medium text-[var(--faint)]">
                         <ShieldCheck className="size-3.5 shrink-0" style={{ color: SAGE }} strokeWidth={2} />

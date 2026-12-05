@@ -312,7 +312,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                 )}
               </button>
               <p className="ds-meta mt-2 text-center">
-                Você vai para a página segura da Stripe. O cartão de crédito é obrigatório.
+                Você vai para a página segura de pagamento do ConciergeIA. O cartão de crédito é obrigatório.
               </p>
 
               {checkoutFailed && (

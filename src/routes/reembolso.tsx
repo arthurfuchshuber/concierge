@@ -40,7 +40,7 @@ function RefundPage() {
           <h2 className="font-display text-2xl mt-6">Como solicitar</h2>
           <p>
             Para solicitar, entre em contato conosco em <strong>sigma@anfitriaosigma.com.br</strong> informando o e-mail
-            da conta. O estorno é feito no mesmo cartão usado no pagamento, por meio da Stripe, nossa processadora de
+            da conta. O estorno é feito no mesmo cartão usado no pagamento, por meio da nossa processadora de
             pagamentos.
           </p>
 
