@@ -30,7 +30,14 @@ export const Route = createFileRoute("/_authenticated/admin/ia")({
       throw redirect({ to: "/admin" });
     }
   },
-  head: () => ({ meta: [{ title: "Telemetria IA · ConciergeIA" }] }),
+  head: () => ({ meta: [
+      { title: "Telemetria de IA | ConciergeIA" },
+      { name: "description", content: "Auditoria e métricas financeiras das respostas da IA." },
+      { property: "og:title", content: "Telemetria de IA | ConciergeIA" },
+      { property: "og:description", content: "Auditoria e métricas financeiras das respostas da IA." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ] }),
   component: AiTelemetryPage,
   errorComponent: ({ error }) => (
     <div className="mx-auto max-w-md space-y-2 p-6 text-center">

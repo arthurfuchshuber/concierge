@@ -25,7 +25,14 @@ import { LEARNING_AUDIENCE, type LearningCategory } from "@/lib/guest-ai/learnin
 import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/admin/aprendizados")({
-  head: () => ({ meta: [{ title: "Aprendizados da IA | ConciergeIA" }] }),
+  head: () => ({ meta: [
+      { title: "Aprendizados da IA | ConciergeIA" },
+      { name: "description", content: "Revisão e curadoria de conhecimentos aprendidos pela IA." },
+      { property: "og:title", content: "Aprendizados da IA | ConciergeIA" },
+      { property: "og:description", content: "Revisão e curadoria de conhecimentos aprendidos pela IA." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ] }),
   component: AprendizadosPage,
 });
 

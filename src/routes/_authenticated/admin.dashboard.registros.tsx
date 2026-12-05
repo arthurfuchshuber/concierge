@@ -7,16 +7,12 @@ export const Route = createFileRoute("/_authenticated/admin/dashboard/registros"
   }),
   head: () => ({
     meta: [
-      { title: "Registros — ConciergeIA" },
-      {
-        name: "description",
-        content: "Fotos, vídeos, áudios e notas registrados em todos os imóveis.",
-      },
-      { property: "og:title", content: "Registros — ConciergeIA" },
-      {
-        property: "og:description",
-        content: "Fotos, vídeos, áudios e notas registrados em todos os imóveis.",
-      },
+      { title: "Registros Operacionais | ConciergeIA" },
+      { name: "description", content: "Ocorrências, fotos e registros vinculados aos imóveis." },
+      { property: "og:title", content: "Registros Operacionais | ConciergeIA" },
+      { property: "og:description", content: "Ocorrências, fotos e registros vinculados aos imóveis." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: DashboardRegistros,

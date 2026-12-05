@@ -7,15 +7,12 @@ import { OperationWorkspace } from "@/components/dashboard/OperationWorkspace";
 export const Route = createFileRoute("/_authenticated/admin/dashboard/financeiro")({
   head: () => ({
     meta: [
-      { title: "Financeiro — ConciergeIA" },
-      {
-        name: "description",
-        content: "Histórico e custos das limpezas realizadas.",
-      },
-      { property: "og:title", content: "Financeiro — ConciergeIA" },
-      { property: "og:description", content: "Histórico e custos das limpezas realizadas." },
+      { title: "Financeiro Operacional | ConciergeIA" },
+      { name: "description", content: "Histórico e custos das limpezas realizadas em cada imóvel." },
+      { property: "og:title", content: "Financeiro Operacional | ConciergeIA" },
+      { property: "og:description", content: "Histórico e custos das limpezas realizadas em cada imóvel." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: DashboardFinanceiro,

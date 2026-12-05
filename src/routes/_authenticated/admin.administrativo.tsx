@@ -36,6 +36,16 @@ function useIsLg(): boolean {
 }
 
 export const Route = createFileRoute("/_authenticated/admin/administrativo")({
+  head: () => ({
+    meta: [
+      { title: "Configurações da Conta | ConciergeIA" },
+      { name: "description", content: "Perfil, assinatura e integrações da conta." },
+      { property: "og:title", content: "Configurações da Conta | ConciergeIA" },
+      { property: "og:description", content: "Perfil, assinatura e integrações da conta." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   validateSearch: (s: Record<string, unknown>) => ({
     tab: coerceTab(s.tab),
     checkout: typeof s.checkout === "string" ? s.checkout : undefined,

@@ -20,12 +20,12 @@ export const Route = createFileRoute("/auth")({
   }),
   head: () => ({
     meta: [
-      { title: "Entrar — ConciergeIA" },
-      { name: "description", content: "Acesse o ConciergeIA e automatize o atendimento aos seus hóspedes com IA." },
-      { property: "og:title", content: "Entrar — ConciergeIA" },
-      { property: "og:description", content: "Acesse o ConciergeIA e automatize o atendimento aos seus hóspedes com IA." },
+      { title: "Acessar Plataforma | ConciergeIA" },
+      { name: "description", content: "Acesse o painel operacional da sua hospedagem com ConciergeIA." },
+      { property: "og:title", content: "Acessar Plataforma | ConciergeIA" },
+      { property: "og:description", content: "Acesse o painel operacional da sua hospedagem com ConciergeIA." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:url", content: "/auth" },
       { name: "robots", content: "noindex" },
     ],

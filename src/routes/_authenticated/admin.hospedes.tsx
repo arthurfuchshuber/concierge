@@ -10,7 +10,14 @@ import { PageShell } from "@/components/ds/PageShell";
  */
 export const Route = createFileRoute("/_authenticated/admin/hospedes")({
   head: () => ({
-    meta: [{ title: "Hóspedes — ConciergeIA" }],
+    meta: [
+      { title: "Hóspedes | ConciergeIA" },
+      { name: "description", content: "Histórico de contatos e estadias de hóspedes." },
+      { property: "og:title", content: "Hóspedes | ConciergeIA" },
+      { property: "og:description", content: "Histórico de contatos e estadias de hóspedes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
   }),
   component: HospedesRoutePage,
 });

@@ -2205,7 +2205,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
       // Parcela sem informação (0) não ganha etiqueta (pedido de 11/11/2026).
       const countParts = [
         pv.doneCount > 0 ? (
-          <span key="d" className="text-[#7fb79a]">
+          <span key="d" className="ds-ok">
             {pv.doneCount} realizadas
           </span>
         ) : null,
@@ -2237,7 +2237,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
         ) : null;
       const costParts = [
         pv.doneCents > 0 ? (
-          <span key="d" className="text-[#7fb79a]">
+          <span key="d" className="ds-ok">
             {centsToBRLShort(pv.doneCents)} realizado
           </span>
         ) : null,
@@ -3109,7 +3109,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
       dot={
         <span
           aria-hidden="true"
-          className="size-1.5 shrink-0 rounded-full bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE]"
+          className="size-1.5 shrink-0 rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta"
         />
       }
       right={
@@ -4636,7 +4636,7 @@ function KpiCard({
      pintar nada. */
   const topLine =
     shadowTone === "emerald"
-      ? "bg-gradient-to-r from-[#7fb79a] to-transparent"
+      ? "bg-gradient-to-r from-ds-ok to-transparent"
       : shadowTone === "amber"
         ? "bg-gradient-to-r from-amber-500 to-transparent dark:from-amber-400"
         : shadowTone === "sky"
@@ -4695,10 +4695,10 @@ function KpiCard({
             >
               <span
                 aria-hidden
-                className={`absolute inset-y-0 left-0 w-[2px] bg-gradient-to-b from-transparent via-[#c9a962] to-transparent ${deskTile === "stacked" ? "lg:hidden" : ""}`}
+                className={`absolute inset-y-0 left-0 w-[2px] bg-gradient-to-b from-transparent via-ds-atencao to-transparent ${deskTile === "stacked" ? "lg:hidden" : ""}`}
               />
               <span
-                className={`ds-atencao grid size-8 shrink-0 place-items-center rounded-[10px] bg-[#c9a962]/10 max-lg:size-6 max-lg:rounded-[7px] ${deskTile === "stacked" ? "lg:size-auto lg:rounded-none lg:bg-transparent" : ""}`}
+                className={`ds-atencao grid size-8 shrink-0 place-items-center rounded-[10px] bg-ds-atencao/10 max-lg:size-6 max-lg:rounded-[7px] ${deskTile === "stacked" ? "lg:size-auto lg:rounded-none lg:bg-transparent" : ""}`}
               >
                 <Icon className={`size-4 max-lg:size-3.5 ${deskTile === "stacked" ? "lg:size-[14px]" : ""}`} strokeWidth={2.2} />
               </span>
@@ -5090,7 +5090,7 @@ function FreePropertiesCard({
                   className="relative flex items-center gap-2.5 rounded-[12px] border border-border bg-[var(--card-surface)] py-2.5 pl-4 pr-4"
                 >
                   {/* Faixa lateral = cor oficial do status "imóvel sem uso" (ds-ok, sálvia #7fb79a). */}
-                  <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] rounded-l-[12px] bg-[#7fb79a]" />
+                  <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] rounded-l-[12px] bg-ds-ok" />
                   <div className="min-w-0 flex-1 space-y-0.5">
                     {/* Regra global (29/10/2026): título do imóvel primeiro, proprietário logo abaixo. */}
                     <div className="truncate text-[14px] font-bold leading-tight" title={p.name}>
@@ -6333,7 +6333,7 @@ function TaskChoiceMenu<T extends string>({
 const FILTER_BUTTON_CLASS =
   "relative h-9 box-border shrink-0 inline-flex items-center gap-1.5 rounded-[0.3rem] border-0 bg-card ds-3d px-3.5 text-xs font-medium leading-none text-foreground/80 hover:bg-secondary/50 transition-colors";
 const FILTER_DOT = (
-  <span className="ml-0.5 size-1.5 shrink-0 rounded-full bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE]" />
+  <span className="ml-0.5 size-1.5 shrink-0 rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta" />
 );
 
 /**
@@ -9276,7 +9276,7 @@ function GuestMarkGroup({ group, tone }: { group: GuestMark[]; tone: "ok" | "off
     >
       <span
         aria-hidden
-        className={`absolute inset-y-0 left-0 w-[3px] ${tone === "ok" ? "bg-[#7fb79a]" : "bg-[#c98c8c]"}`}
+        className={`absolute inset-y-0 left-0 w-[3px] ${tone === "ok" ? "bg-ds-ok" : "bg-[#c98c8c]"}`}
       />
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 space-y-0.5">
@@ -10761,7 +10761,7 @@ function ArrivalCard({
                   onNote(row, noteText.trim() || null);
                   setNoteOpen(false);
                 }}
-                className="text-xs px-3 py-1 rounded-full bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white"
+                className="text-xs px-3 py-1 rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
                 disabled={busy}
               >
                 Salvar
@@ -11076,7 +11076,7 @@ function ArrivalCard({
                 setConfirmMsg(null);
                 onMark(row);
               }}
-              className="text-xs px-3 py-2 rounded-full bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white"
+              className="text-xs px-3 py-2 rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
             >
               Confirmar
             </button>
@@ -11605,7 +11605,7 @@ function PredictedEditor({
                   setGuestOk((o) => ({ ...o, [slot]: true }));
                   openPicker(slot, f, true);
                 }}
-                className="h-8 rounded-[8px] bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] text-[11px] font-bold text-white"
+                className="h-8 rounded-[8px] bg-gradient-to-r from-brand-purple to-brand-magenta text-[11px] font-bold text-white"
               >
                 Alterar
               </button>
@@ -11698,7 +11698,7 @@ function PredictedEditor({
                 e.stopPropagation();
                 closeAndCommit();
               }}
-              className="ds-surface h-8 bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-4 text-[12px] font-bold text-white"
+              className="ds-surface h-8 bg-gradient-to-br from-brand-purple to-brand-magenta px-4 text-[12px] font-bold text-white"
             >
               Concluir
             </button>

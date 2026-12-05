@@ -10,9 +10,12 @@ import { PageShell } from "@/components/ds/PageShell";
 export const Route = createFileRoute("/_authenticated/admin/proprietarios")({
   head: () => ({
     meta: [
-      { title: "Proprietários — ConciergeIA" },
-      { name: "description", content: "Cadastramento e histórico de proprietários." },
-      { property: "og:title", content: "Proprietários — ConciergeIA" },
+      { title: "Proprietários | ConciergeIA" },
+      { name: "description", content: "Gestão e comunicação com proprietários de imóveis." },
+      { property: "og:title", content: "Proprietários | ConciergeIA" },
+      { property: "og:description", content: "Gestão e comunicação com proprietários de imóveis." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: ProprietariosPage,

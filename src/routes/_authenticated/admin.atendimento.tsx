@@ -27,12 +27,12 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
   head: () => ({
     meta: [
-      { title: "Atendimento aos hóspedes | ConciergeIA" },
-      { name: "description", content: "Central de atendimento ConciergeIA: conversas, reservas e acompanhamento dos hóspedes." },
-      { property: "og:title", content: "Atendimento aos hóspedes | ConciergeIA" },
-      { property: "og:description", content: "Conversas e acompanhamento das reservas na central de atendimento ConciergeIA." },
+      { title: "Central de Atendimento | ConciergeIA" },
+      { name: "description", content: "Mensagens, conversas com hóspedes e intervenção humana." },
+      { property: "og:title", content: "Central de Atendimento | ConciergeIA" },
+      { property: "og:description", content: "Mensagens, conversas com hóspedes e intervenção humana." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   validateSearch: (s) => searchSchema.parse(s),

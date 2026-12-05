@@ -4,17 +4,12 @@ import { siteUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/reembolso")({
   head: () => ({
     meta: [
-      { title: "Política de Reembolso — ConciergeIA" },
-      {
-        name: "description",
-        content:
-          "Garantia de devolução de 30 dias do ConciergeIA. Veja como solicitar reembolso e cancelar sua assinatura pelo portal do cliente.",
-      },
-      { property: "og:title", content: "Política de Reembolso — ConciergeIA" },
-      {
-        property: "og:description",
-        content: "Garantia de 30 dias e instruções para solicitar reembolso ou cancelar a assinatura ConciergeIA.",
-      },
+      { title: "Política de Reembolso | ConciergeIA" },
+      { name: "description", content: "Garantia de devolução de 30 dias do ConciergeIA. Veja como solicitar reembolso e cancelar sua assinatura pelo portal do cliente." },
+      { property: "og:title", content: "Política de Reembolso | ConciergeIA" },
+      { property: "og:description", content: "Garantia de devolução de 30 dias do ConciergeIA. Veja como solicitar reembolso e cancelar sua assinatura pelo portal do cliente." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:url", content: siteUrl("/reembolso") },
     ],
     links: [{ rel: "canonical", href: siteUrl("/reembolso") }],

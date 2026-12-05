@@ -8,19 +8,12 @@ export const Route = createFileRoute("/definir-senha")({
   component: DefinirSenhaPage,
   head: () => ({
     meta: [
-      { title: "Criar senha de acesso | ConciergeIA" },
-      {
-        name: "description",
-        content:
-          "Defina a sua senha de acesso ao painel do ConciergeIA e comece a gerenciar check-ins, check-outs e o atendimento aos hóspedes.",
-      },
-      { property: "og:title", content: "Criar senha de acesso | ConciergeIA" },
-      {
-        property: "og:description",
-        content: "Defina a sua senha de acesso ao painel do ConciergeIA.",
-      },
+      { title: "Definir Senha | ConciergeIA" },
+      { name: "description", content: "Defina a sua senha de acesso ao painel do ConciergeIA e comece a gerenciar check-ins, check-outs e o atendimento aos hóspedes." },
+      { property: "og:title", content: "Definir Senha | ConciergeIA" },
+      { property: "og:description", content: "Defina a sua senha de acesso ao painel do ConciergeIA e comece a gerenciar check-ins, check-outs e o atendimento aos hóspedes." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
     ],
   }),

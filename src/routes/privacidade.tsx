@@ -4,17 +4,12 @@ import { siteUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/privacidade")({
   head: () => ({
     meta: [
-      { title: "Política de Privacidade — ConciergeIA" },
-      {
-        name: "description",
-        content: "Como o ConciergeIA coleta, usa e protege seus dados pessoais em conformidade com a LGPD.",
-      },
-      { property: "og:title", content: "Política de Privacidade — ConciergeIA" },
-      {
-        property: "og:description",
-        content:
-          "Práticas de coleta, uso, compartilhamento, retenção e direitos sobre dados pessoais no ConciergeIA (LGPD).",
-      },
+      { title: "Política de Privacidade | ConciergeIA" },
+      { name: "description", content: "Como o ConciergeIA coleta, usa e protege seus dados pessoais em conformidade com a LGPD." },
+      { property: "og:title", content: "Política de Privacidade | ConciergeIA" },
+      { property: "og:description", content: "Como o ConciergeIA coleta, usa e protege seus dados pessoais em conformidade com a LGPD." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:url", content: siteUrl("/privacidade") },
     ],
     links: [{ rel: "canonical", href: siteUrl("/privacidade") }],

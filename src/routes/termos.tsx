@@ -4,17 +4,12 @@ import { siteUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/termos")({
   head: () => ({
     meta: [
-      { title: "Termos e Condições — ConciergeIA" },
-      {
-        name: "description",
-        content:
-          "Leia os termos e condições de uso do ConciergeIA: contas, assinatura por anúncio, pagamentos, limites de responsabilidade e suporte.",
-      },
-      { property: "og:title", content: "Termos e Condições — ConciergeIA" },
-      {
-        property: "og:description",
-        content: "Termos de uso do ConciergeIA, incluindo assinatura por anúncio, pagamentos e suporte.",
-      },
+      { title: "Termos de Uso | ConciergeIA" },
+      { name: "description", content: "Leia os termos e condições de uso do ConciergeIA: contas, assinatura por anúncio, pagamentos, limites de responsabilidade e suporte." },
+      { property: "og:title", content: "Termos de Uso | ConciergeIA" },
+      { property: "og:description", content: "Leia os termos e condições de uso do ConciergeIA: contas, assinatura por anúncio, pagamentos, limites de responsabilidade e suporte." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:url", content: siteUrl("/termos") },
     ],
     links: [{ rel: "canonical", href: siteUrl("/termos") }],

@@ -14,6 +14,9 @@
   --color-brand-purple: #7c1ad8;
   --color-brand-magenta: #e82dae;
   --color-brand-cream: #fdf9f2;
+  /* Status do Design System como cor (para bg-/from-/via-): mesmos valores das utilidades `ds-ok` e `ds-atencao`. */
+  --color-ds-ok: #7fb79a;
+  --color-ds-atencao: #c9a962;
   /* Branco gelo — texto de destaque levemente mais claro e frio. */
   --color-ice: oklch(0.975 0.008 250);
 

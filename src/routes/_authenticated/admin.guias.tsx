@@ -106,13 +106,13 @@ function guideSearchScore(q: string, p: any): number {
 
 export const Route = createFileRoute("/_authenticated/admin/guias")({
   head: () => ({ meta: [
-    { title: "Guias Digitais | ConciergeIA" },
-    { name: "description", content: "Guias publicados e curadoria de destinos no ConciergeIA." },
-    { property: "og:title", content: "Guias Digitais | ConciergeIA" },
-    { property: "og:description", content: "Guias publicados e curadoria de destinos no ConciergeIA." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary" },
-  ] }),
+      { title: "Guias Digitais | ConciergeIA" },
+      { name: "description", content: "Gestão e personalização dos guias de hóspedes dos imóveis." },
+      { property: "og:title", content: "Guias Digitais | ConciergeIA" },
+      { property: "og:description", content: "Gestão e personalização dos guias de hóspedes dos imóveis." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ] }),
   validateSearch: (s: Record<string, unknown>): { tab?: "imoveis" | "destinos" } =>
     s.tab === "destinos" ? { tab: "destinos" } : {},
   component: GuiasTabs,

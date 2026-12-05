@@ -10,9 +10,12 @@ import { PageShell } from "@/components/ds/PageShell";
 export const Route = createFileRoute("/_authenticated/admin/prestadores")({
   head: () => ({
     meta: [
-      { title: "Prestadores — ConciergeIA" },
-      { name: "description", content: "Limpeza, manutenção e parceiros da operação." },
-      { property: "og:title", content: "Prestadores — ConciergeIA" },
+      { title: "Prestadores de Serviços | ConciergeIA" },
+      { name: "description", content: "Gestão de camareiras, diaristas e manutenção." },
+      { property: "og:title", content: "Prestadores de Serviços | ConciergeIA" },
+      { property: "og:description", content: "Gestão de camareiras, diaristas e manutenção." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: PrestadoresPage,

@@ -28,18 +28,12 @@ const FAQ_ITEMS: Array<{ q: string; a: string }> = [
 export const Route = createFileRoute("/confianca")({
   head: () => ({
     meta: [
-      { title: "Central de Confiança — ConciergeIA" },
-      {
-        name: "description",
-        content:
-          "Como o ConciergeIA protege os dados de anfitriões e hóspedes: autenticação, criptografia, controle de acesso e privacidade.",
-      },
-      { property: "og:title", content: "Central de Confiança — ConciergeIA" },
-      {
-        property: "og:description",
-        content:
-          "Controles de segurança, privacidade e subprocessadores do ConciergeIA para anfitriões e hóspedes.",
-      },
+      { title: "Segurança e Confiança | ConciergeIA" },
+      { name: "description", content: "Como o ConciergeIA protege os dados de anfitriões e hóspedes: autenticação, criptografia, controle de acesso e privacidade." },
+      { property: "og:title", content: "Segurança e Confiança | ConciergeIA" },
+      { property: "og:description", content: "Como o ConciergeIA protege os dados de anfitriões e hóspedes: autenticação, criptografia, controle de acesso e privacidade." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:url", content: siteUrl("/confianca") },
     ],
     links: [{ rel: "canonical", href: siteUrl("/confianca") }],
