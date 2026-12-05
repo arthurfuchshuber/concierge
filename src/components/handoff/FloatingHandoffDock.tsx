@@ -147,7 +147,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const isMobile = window.matchMedia("(max-width: 1023px)").matches;
+    const isMobile = window.matchMedia("(max-width: 767.98px)").matches;
     if (isMobile) setState({ open: false, minimized: false });
   }, []);
 

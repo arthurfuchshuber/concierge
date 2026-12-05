@@ -145,7 +145,7 @@ export function useLockBodyScroll(active: boolean): void {
     // Só no celular, onde o chat ocupa a tela inteira. No desktop os dois
     // painéis são janelas flutuantes: a página atrás continua sendo usada e
     // travar a rolagem dela deixaria o painel/lista congelados.
-    const mq = window.matchMedia("(max-width: 1023px)");
+    const mq = window.matchMedia("(max-width: 767.98px)");
     let mine = false;
     const apply = () => {
       if (mq.matches && !mine) {
