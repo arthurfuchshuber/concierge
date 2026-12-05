@@ -624,7 +624,7 @@ function MenuItem({
 const GROUP_LABEL = "text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground";
 
 /** R1 — todos os anúncios da conta do Airbnb: os já importados vêm marcados e bloqueados; só os novos se escolhem. */
-function ReimportWindow({
+export function ReimportWindow({
   open,
   onClose,
   accountProperties,
@@ -809,7 +809,7 @@ function ReimportWindow({
             Anúncios já importados ficam marcados e bloqueados. Só os novos podem ser selecionados.
           </DialogDescription>
         </div>
-        <div className="relative h-10 overflow-hidden rounded-[9px] bg-card shadow-[inset_0_1px_0_color-mix(in_oklab,var(--foreground)_7%,transparent),inset_0_0_0_1px_var(--border)]">
+        <div data-window-head className="relative h-10 overflow-hidden rounded-[9px] bg-card shadow-[inset_0_1px_0_color-mix(in_oklab,var(--foreground)_7%,transparent),inset_0_0_0_1px_var(--border)]">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground opacity-60" />
           <input
             value={q}
@@ -828,7 +828,7 @@ function ReimportWindow({
             </button>
           ) : null}
         </div>
-        <div className="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
+        <div data-window-head className="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
           <span className="font-bold text-foreground/85">
             {all.length} {all.length === 1 ? "anúncio" : "anúncios"} na conta
           </span>
@@ -854,7 +854,7 @@ function ReimportWindow({
               Nenhum anúncio encontrado.
             </p>
           ) : null}
-          {fresh.length > 1 ? (
+          {fresh.length > 0 ? (
             <p className={GROUP_LABEL}>Disponíveis para importar ({fresh.length})</p>
           ) : null}
           {fresh.map(renderRow)}
@@ -865,7 +865,11 @@ function ReimportWindow({
           ) : null}
           {done.map(renderRow)}
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 pt-1">
+        {/* Rodapé fixo da janela (`data-window-foot`): a lista rola no meio e "Importar" fica sempre à vista. */}
+        <div
+          data-window-foot
+          className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-[var(--border)] pt-2"
+        >
           <button
             type="button"
             disabled={n === 0 || busy}
