@@ -69,7 +69,22 @@ const TABLES = [
   "guest_ai_human_decisions",
   // 26/11/2026 — situação regional (migration 20261126120000_atendimento_regional_instrucoes.sql).
   "guest_ai_regional_situations",
-];
+]; 
+
+/**
+ * Grupos de assinatura (04/12/2026): as primeiras 20 tabelas são as de OPERAÇÃO (cards, reservas,
+ * tarefas, registros, chat, guia) e formam canais próprios; o resto vai em grupos de 12. Exportado para
+ * o teste que confere que toda tabela assinada é publicada por alguma migration.
+ */
+export const LIVE_TABLES: readonly string[] = TABLES;
+const TABLE_GROUPS: readonly (readonly string[])[] = (() => {
+  const out: string[][] = [];
+  const core = TABLES.slice(0, 20);
+  for (let i = 0; i < core.length; i += 10) out.push(core.slice(i, i + 10));
+  const rest = TABLES.slice(20);
+  for (let i = 0; i < rest.length; i += 12) out.push(rest.slice(i, i + 12));
+  return out;
+})();
 
 /**
  * CONSULTAS DE "CASCA" FORA DA RECARGA POR EVENTO (02/11/2026, auditoria de
@@ -135,48 +150,67 @@ export function LiveSync() {
     const voltou = () => refresh(true);
     const onChange = () => refresh();
 
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    let retry: ReturnType<typeof setTimeout> | null = null;
-    let attempt = 0;
+    /*
+     * CANAL EM GRUPOS (04/12/2026). Antes era UM canal com as 76 tabelas: bastava uma tabela fora da
+     * publicação `supabase_realtime` para o Supabase recusar a assinatura INTEIRA (CHANNEL_ERROR) e o
+     * tempo real cair para todo mundo — foi o que aconteceu de 09/11 a 04/12 (35 tabelas da "cobertura
+     * total 2" nunca publicadas; o banco não tinha nenhuma assinatura viva). Agora cada grupo de tabelas
+     * tem o próprio canal e a própria reconexão: um problema derruba só o grupo dele, e as tabelas de
+     * operação (o primeiro grupo) seguem ao vivo. "Saudável" = todos os grupos assinados.
+     */
+    type Group = {
+      tables: readonly string[];
+      channel: ReturnType<typeof supabase.channel> | null;
+      retry: ReturnType<typeof setTimeout> | null;
+      attempt: number;
+      ok: boolean;
+    };
+    const groups: Group[] = TABLE_GROUPS.map((tables) => ({ tables, channel: null, retry: null, attempt: 0, ok: false }));
     let stopped = false;
+    const recomputeHealthy = () => setHealthy(groups.every((g) => g.ok));
+
+    const connectGroup = (g: Group, idx: number) => {
+      if (stopped) return;
+      if (g.retry) clearTimeout(g.retry);
+      g.retry = null;
+      // LAÇO DE RECONEXÃO (bug real, 02/11/2026): remover o canal antigo dispara "CLOSED" NO PRÓPRIO
+      // canal antigo. Tratado como queda, isso reconectava sem parar (~23 mil chamadas por hora de uma
+      // só pessoa). O canal antigo sai de cena ANTES de ser removido e só o callback do atual decide.
+      const old = g.channel;
+      g.channel = null;
+      if (old) supabase.removeChannel(old);
+      let ch = supabase.channel(`live-sync-${idx}-${Date.now()}-${g.attempt}`);
+      for (const table of g.tables) {
+        ch = ch.on("postgres_changes", { event: "*", schema: "public", table }, onChange);
+      }
+      g.channel = ch;
+      const mine = ch;
+      ch.subscribe((status, err) => {
+        if (stopped || g.channel !== mine) return;
+        if (status === "SUBSCRIBED") {
+          g.ok = true;
+          recomputeHealthy();
+          if (g.attempt > 0) relerAposQueda();
+          g.attempt = 0;
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          if (status === "CHANNEL_ERROR")
+            console.warn("[live-sync] grupo recusado", idx, g.tables.join(","), err instanceof Error ? err.message : err);
+          g.ok = false;
+          recomputeHealthy();
+          const wait = Math.min(30_000, 1_000 * 2 ** g.attempt);
+          g.attempt += 1;
+          if (g.retry) clearTimeout(g.retry);
+          g.retry = setTimeout(() => connectGroup(g, idx), wait);
+        }
+      });
+    };
 
     const connect = async () => {
       if (stopped) return;
       // Token no socket ANTES de assinar: sem ele a RLS descarta os eventos.
       await ensureRealtimeAuth();
       if (stopped) return;
-      if (retry) clearTimeout(retry);
-      retry = null;
-      // LAÇO DE RECONEXÃO (bug real, 02/11/2026): remover o canal antigo dispara
-      // "CLOSED" NO PRÓPRIO canal antigo. Tratado como queda, isso agendava outra
-      // conexão, que removia o canal atual, e assim por diante — a cada ~2 s o
-      // painel relia TODAS as consultas (~23 mil chamadas por hora de uma só
-      // pessoa, e a trilha de auditoria crescia ~550 mil linhas por dia). Agora
-      // o canal antigo sai de cena ANTES de ser removido e só o callback do
-      // canal atual decide alguma coisa.
-      const old = channel;
-      channel = null;
-      if (old) supabase.removeChannel(old);
-      let ch = supabase.channel(`live-sync-${Date.now()}-${attempt}`);
-      for (const table of TABLES) {
-        ch = ch.on("postgres_changes", { event: "*", schema: "public", table }, onChange);
-      }
-      channel = ch;
-      const mine = ch;
-      ch.subscribe((status) => {
-        if (stopped || channel !== mine) return;
-        if (status === "SUBSCRIBED") {
-          setHealthy(true);
-          if (attempt > 0) relerAposQueda();
-          attempt = 0;
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setHealthy(false);
-          const wait = Math.min(30_000, 1_000 * 2 ** attempt);
-          attempt += 1;
-          if (retry) clearTimeout(retry);
-          retry = setTimeout(() => void connect(), wait);
-        }
-      });
+      groups.forEach((g, i) => connectGroup(g, i));
     };
     void connect();
     /* O cliente do login emite SIGNED_IN de novo a cada retomada da sessão
@@ -213,7 +247,12 @@ export function LiveSync() {
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       pulsing = true;
       try {
-        const r = (await pulseFn()) as { pulse?: string } | undefined;
+        // Prazo de 6 s (04/12/2026): uma requisição presa na rede do celular deixava `pulsing` ligado
+        // para sempre e a rede de segurança parava em silêncio.
+        const r = (await Promise.race([
+          pulseFn(),
+          new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 6_000)),
+        ])) as { pulse?: string } | undefined;
         const p = r?.pulse ?? null;
         if (p && lastPulse !== null && p !== lastPulse) refresh();
         if (p) lastPulse = p;
@@ -238,8 +277,11 @@ export function LiveSync() {
       setHealthy(false);
       authSub.subscription.unsubscribe();
       if (timer) clearTimeout(timer);
-      if (retry) clearTimeout(retry);
-      if (channel) supabase.removeChannel(channel);
+      for (const g of groups) {
+        if (g.retry) clearTimeout(g.retry);
+        if (g.channel) supabase.removeChannel(g.channel);
+        g.channel = null;
+      }
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", relerAposQueda);
       window.removeEventListener("focus", voltou);
