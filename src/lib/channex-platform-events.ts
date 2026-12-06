@@ -43,7 +43,7 @@ export function alterationRequestNote(
   const a = int(bms["occ_adults"]);
   const g1 = a === null ? null : a + (int(bms["occ_children"]) ?? 0) + (int(bms["occ_infants"]) ?? 0);
   if (g1 !== null && g1 !== g0) parts.push(`hóspedes ${g0 ?? "?"} → ${g1}`);
-  const base = "Pedido de alteração da reserva enviado pelo Airbnb, aguardando o anfitrião aceitar ou recusar na plataforma";
+  const base = "Pedido de alteração da reserva enviado pelo Airbnb, em análise por nossa equipe interna na plataforma";
   return parts.length ? `${base}: ${parts.join("; ")}.` : `${base}.`;
 }
 

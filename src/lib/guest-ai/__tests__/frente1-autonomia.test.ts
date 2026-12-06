@@ -250,7 +250,7 @@ describe("D · pedido real de alteração ou cancelamento: fatos, caminho no app
 
   it("explicar o caminho pelo app não é compromisso nosso (validação aceita)", () => {
     const d = dec({
-      reply: "A mudança de data é feita por você no aplicativo: em Viagens, abra a reserva e toque em Alterar. A plataforma avisa o anfitrião.",
+      reply: "A mudança de data é feita por você no aplicativo: em Viagens, abra a reserva e toque em Alterar. O pedido chega direto para a nossa equipe interna validar.",
       groundedOn: ["ctx:cancelamento_sem_custo"],
       intents: ["formal_change_request"],
       formalChangeRequests: ["dates"],
@@ -271,7 +271,8 @@ describe("E · roteiro da Frente 1", () => {
     expect(p).toMatch(/Dúvida sobre regras .* são informação: intenção informational_query, responda com os fatos e os horários oficiais, sem formalChangeRequests e sem encaminhar/);
     expect(p).toMatch(/inclusive na carência da plataforma: ainda está no prazo/);
     expect(p).toMatch(/encerrado, também no Não reembolsável: nem cancelar sem custo nem alterar/);
-    expect(p).toMatch(/depois, o caminho no aplicativo da plataforma, que avisa o anfitrião/);
+    expect(p).toMatch(/depois, oriente o caminho formal pelo aplicativo da plataforma, onde a solicitação chega diretamente para a validação da nossa equipe interna/);
+    expect(p).not.toMatch(/avisa o anfitrião|não temos autonomia/);
     expect(p).toMatch(/a equipe é avisada em paralelo/);
     expect(p).toMatch(/dúvida sobre regras é informational_query/);
   });

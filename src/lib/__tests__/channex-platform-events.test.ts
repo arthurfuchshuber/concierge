@@ -82,10 +82,10 @@ describe("pedido de alteração da reserva", () => {
   it("texto: só o que muda (datas, hóspedes), sem valores; resolvido tem texto próprio", () => {
     const cur = { checkin: "2099-12-10", checkout: "2099-12-12", occupancy: { adults: 2 } };
     expect(alterationRequestNote(cur, { arrival_date: "2099-12-11", departure_date: "2099-12-14", occ_adults: 3, total_payout: 900 }, false)).toBe(
-      "Pedido de alteração da reserva enviado pelo Airbnb, aguardando o anfitrião aceitar ou recusar na plataforma: entrada 10/12/2099 → 11/12/2099; saída 12/12/2099 → 14/12/2099; hóspedes 2 → 3.",
+      "Pedido de alteração da reserva enviado pelo Airbnb, em análise por nossa equipe interna na plataforma: entrada 10/12/2099 → 11/12/2099; saída 12/12/2099 → 14/12/2099; hóspedes 2 → 3.",
     );
     expect(alterationRequestNote(cur, { arrival_date: "2099-12-10" }, false)).toBe(
-      "Pedido de alteração da reserva enviado pelo Airbnb, aguardando o anfitrião aceitar ou recusar na plataforma.",
+      "Pedido de alteração da reserva enviado pelo Airbnb, em análise por nossa equipe interna na plataforma.",
     );
     expect(alterationRequestNote(cur, {}, true)).toBe("Pedido de alteração da reserva resolvido no Airbnb.");
   });
