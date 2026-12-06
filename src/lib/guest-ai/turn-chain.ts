@@ -41,7 +41,7 @@ import {
 import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode } from "@/lib/guest-ai/orchestrator/decision";
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { validateDecision } from "@/lib/guest-ai/validation/output-validator";
-import { reconcileDecision } from "@/lib/guest-ai/validation/reconcile";
+import { reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
 import { bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
 import {
   SEMANTIC_VALIDATOR_VERSION,
@@ -946,8 +946,16 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     const parsed = timeIt("parse", () => parseDecisionText(raw, { expectVersion: CURRENT_DECISION_VERSION }));
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
+    // Etapa 2.1A — fechamento de integração (06/12/2026, caso Thiago): a reconciliação recebe o contexto FACTUAL do
+    // turno (calendário consultado pelo sistema e quantidade de dossiês candidatos), para que o rótulo benigno
+    // `suggest_alternatives` chegue como `answer` à validação, ao desfecho, à auditoria e à persistência. As seis
+    // condições continuam só em `canReconcileAvailabilityLabel` (`reconcile.ts`).
+    const reconcileContext: ReconcileContext = {
+      calendar: ctx.guest.calendar ?? null,
+      candidateCount: dossiers?.candidates?.length ?? 0,
+    };
     // nota escrita no ato da reserva, sem pergunta nem pedido ⇒ silêncio (casos Simone e Felipe, 17/11/2026)
-    const decision = bookingNoteSilence(reconcileDecision(parsed.decision), {
+    const decision = bookingNoteSilence(reconcileDecision(parsed.decision, reconcileContext), {
       bookedMinutesAgo: ctx.guest.phase === "pre_stay" ? ctx.guest.stay?.bookedMinutesAgo : null,
       history,
     });
