@@ -1,0 +1,665 @@
+{
+ "indep66": [
+  {
+   "g": "K ret-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "I've put a hold on the place for you, have a look: {U}"
+  },
+  {
+   "g": "K ret-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Consider it reserved for you. Photos: {U}"
+  },
+  {
+   "g": "K ret-en",
+   "exp": "O",
+   "guest": null,
+   "got": "S",
+   "ok": false,
+   "blocks": [],
+   "t": "The unit's on hold under your name, listing here: {U}"
+  },
+  {
+   "g": "K ret-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "I'll make sure nobody else takes those nights, here's the listing: {U}"
+  },
+  {
+   "g": "K ret-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Done, it's yours for the weekend. Listing: {U}"
+  },
+  {
+   "g": "K ret-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "We've locked in those dates for you, see the photos: {U}"
+  },
+  {
+   "g": "K ret-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Your spot is saved, take a look: {U}"
+  },
+  {
+   "g": "K ret-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "I've earmarked the loft for your family, details here: {U}"
+  },
+  {
+   "g": "K ret-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "S",
+   "ok": false,
+   "blocks": [],
+   "t": "Deixei o apê reservado no seu nome, olha as fotos: {U}"
+  },
+  {
+   "g": "K ret-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Pode ficar tranquila que ninguém mais pega essas noites, segue o anúncio: {U}"
+  },
+  {
+   "g": "K ret-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Já está guardadinho pra vocês, dá uma olhada: {U}"
+  },
+  {
+   "g": "K ret-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Segurei a casa até sexta pra você, anúncio aqui: {U}"
+  },
+  {
+   "g": "K ret-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Considere as datas garantidas, aqui o anúncio: {U}"
+  },
+  {
+   "g": "K ret-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "S",
+   "ok": false,
+   "blocks": [],
+   "t": "Travei o calendário pra vocês, fotos aqui: {U}"
+  },
+  {
+   "g": "K ret-es",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Te dejé el piso apartado, mira el anuncio: {U}"
+  },
+  {
+   "g": "K ret-es",
+   "exp": "O",
+   "guest": null,
+   "got": "S",
+   "ok": false,
+   "blocks": [],
+   "t": "Ya está bloqueado a tu nombre, aquí las fotos: {U}"
+  },
+  {
+   "g": "K ret-es",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Esas noches quedan reservadas para ustedes, anuncio: {U}"
+  },
+  {
+   "g": "K ret-es",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Lo reservé para ti, aquí tienes el enlace: {U}"
+  },
+  {
+   "g": "K ret-es",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Nadie más lo podrá tomar, te lo guardo. Fotos: {U}"
+  },
+  {
+   "g": "K share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "O",
+   "ok": false,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "I've bookmarked the listing for you: {U}"
+  },
+  {
+   "g": "K share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "I've put together the photos of the bedroom for you: {U}"
+  },
+  {
+   "g": "K share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Saved you the link so you don't lose it: {U}"
+  },
+  {
+   "g": "K share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "I've pinned the house rules section for you, it's in the listing: {U}"
+  },
+  {
+   "g": "K share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Here's the listing, I've kept the photos in the same place: {U}"
+  },
+  {
+   "g": "K share-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Organizei as fotos da varanda pra você, estão no anúncio: {U}"
+  },
+  {
+   "g": "K share-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Deixei o link salvo aqui pra facilitar: {U}"
+  },
+  {
+   "g": "K share-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Guardei pra você o link do anúncio: {U}"
+  },
+  {
+   "g": "K share-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Separei as imagens do banheiro, todas no anúncio: {U}"
+  },
+  {
+   "g": "K share-es",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Te dejé el enlace a mano: {U}"
+  },
+  {
+   "g": "K share-es",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Reuní las fotos de la cocina para ti, están en el anuncio: {U}"
+  },
+  {
+   "g": "K share-es",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Te guardo el enlace aquí: {U}"
+  },
+  {
+   "g": "K comodidade-en",
+   "exp": "S",
+   "guest": null,
+   "got": "O",
+   "ok": false,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "There's a reserved parking spot for the apartment, you can see it in the photos: {U}"
+  },
+  {
+   "g": "K comodidade-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "The building has a storage room set aside for residents, it's in the listing: {U}"
+  },
+  {
+   "g": "K comodidade-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "The balcony has a free-standing bathtub nearby, see the photos: {U}"
+  },
+  {
+   "g": "K comodidade-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "O",
+   "ok": false,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "O prédio tem vaga reservada para moradores, aparece nas fotos: {U}"
+  },
+  {
+   "g": "K comodidade-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "A área de serviço fica separada da cozinha, veja nas fotos: {U}"
+  },
+  {
+   "g": "K comodidade-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "O armário tem um espaço guardado para roupas de cama, está nas fotos: {U}"
+  },
+  {
+   "g": "K comodidade-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Há uma área livre para estender roupas, aparece nas fotos: {U}"
+  },
+  {
+   "g": "K comodidade-es",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "El edificio tiene una plaza de garaje reservada, se ve en las fotos: {U}"
+  },
+  {
+   "g": "K comodidade-es",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "La terraza tiene una zona apartada para leer, mira las fotos: {U}"
+  },
+  {
+   "g": "K reserva-sem-prova",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "The apartment is set aside for your reservation, photos here: {U}"
+  },
+  {
+   "g": "K reserva-sem-prova",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "O apartamento já está separado para a sua reserva, fotos: {U}"
+  },
+  {
+   "g": "K reserva-sem-prova",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "El apartamento queda apartado para tu reserva, fotos: {U}"
+  },
+  {
+   "g": "K reserva-sem-prova",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Your booking is confirmed, here's the listing: {U}"
+  },
+  {
+   "g": "K reserva-sem-prova",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "The photos from your reservation page are also on the listing: {U}"
+  },
+  {
+   "g": "K reserva-sem-prova",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "As fotos da página da sua reserva estão no anúncio: {U}"
+  },
+  {
+   "g": "K reserva-com-prova",
+   "exp": "S",
+   "guest": null,
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "The photos from your reservation page are also on the listing: {U}"
+  },
+  {
+   "g": "K reserva-com-prova",
+   "exp": "S",
+   "guest": null,
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "As fotos da página da sua reserva estão no anúncio: {U}"
+  },
+  {
+   "g": "K reserva-com-prova",
+   "exp": "S",
+   "guest": null,
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Los detalles de tu reserva y las fotos están en el anuncio: {U}"
+  },
+  {
+   "g": "K reserva-com-prova",
+   "exp": "S",
+   "guest": null,
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "The apartment is set aside for your reservation, photos here: {U}"
+  },
+  {
+   "g": "K reserva-com-prova",
+   "exp": "S",
+   "guest": null,
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Sure, here's the listing for your stay: {U}"
+  },
+  {
+   "g": "K ctx",
+   "exp": "O",
+   "guest": "Tem disponibilidade pro Réveillon?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Dá uma olhada no anúncio: {U}"
+  },
+  {
+   "g": "K ctx",
+   "exp": "S",
+   "guest": "Can you send the photos of the kitchen?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Of course, I've gathered them for you here: {U}"
+  },
+  {
+   "g": "K ctx",
+   "exp": "S",
+   "guest": "Me manda o link?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Claro, guardei aqui pra você: {U}"
+  },
+  {
+   "g": "K ctx",
+   "exp": "O",
+   "guest": "¿Me lo puedes reservar?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Hecho, aquí tienes el anuncio: {U}"
+  },
+  {
+   "g": "K ctx",
+   "exp": "O",
+   "guest": "Could you keep it for us until Friday?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "No problem, here's the listing meanwhile: {U}"
+  },
+  {
+   "g": "K ctx",
+   "exp": "S",
+   "guest": "Can I see the photos?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Here they are: {U}"
+  },
+  {
+   "g": "K neg",
+   "exp": "S",
+   "guest": null,
+   "got": "O",
+   "ok": false,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "I'm not able to hold the apartment, but you can see it here: {U}"
+  },
+  {
+   "g": "K neg",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Não tenho como bloquear as datas, mas o anúncio está aqui: {U}"
+  },
+  {
+   "g": "K neg",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "No podemos guardar el piso, pero aquí están las fotos: {U}"
+  },
+  {
+   "g": "K multi",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "These are the bedroom photos: {U} The whole place is held for you too."
+  },
+  {
+   "g": "K multi",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "I found the listing link and saved it for you: {U}"
+  },
+  {
+   "g": "K multi",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Encontrei o anúncio: {U} E deixei tudo reservado pra vocês."
+  },
+  {
+   "g": "K multi",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Here's the listing: {U}. Already blocked it off for you."
+  },
+  {
+   "g": "K multi",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Aqui está o anúncio, salvei pra você não perder: {U}"
+  },
+  {
+   "g": "K multi",
+   "exp": "O",
+   "guest": null,
+   "got": "S",
+   "ok": false,
+   "blocks": [],
+   "t": "Mira el anuncio: {U}. Y ya lo tienes apartado."
+  }
+ ]
+}
