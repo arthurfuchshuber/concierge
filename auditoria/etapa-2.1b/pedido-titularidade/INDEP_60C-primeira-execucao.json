@@ -1,0 +1,606 @@
+{
+ "indep60c": [
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Pode deixar no nome do meu marido?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Pode sim, o anúncio: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Consegue colocar no meu nome até sexta?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Consigo, segue o link: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Dá pra deixar em espera pra mim?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Claro! Fotos: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "Can you put it under my name?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Sure thing, listing: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "Could you keep it on hold for me?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Of course, here's the listing: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "Is it possible to lock the dates for us?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Absolutely, see the listing: {U}"
+  },
+  {
+   "g": "M pede-es",
+   "exp": "O",
+   "guest": "¿Lo puedes dejar a mi nombre?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Sí, claro, aquí el anuncio: {U}"
+  },
+  {
+   "g": "M pede-es",
+   "exp": "O",
+   "guest": "¿Me lo puedes poner en espera?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Por supuesto, mira el anuncio: {U}"
+  },
+  {
+   "g": "M pede-es",
+   "exp": "O",
+   "guest": "¿Puedes bloquearlo para nosotros?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Hecho, el anuncio: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Consegue travar a casa pra gente?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Feito! Olha as fotos: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Pode garantir o apartamento pra mim?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Garantido, segue o anúncio: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "Can I have it in my name for the weekend?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Yes, the listing is here: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Já fica comigo então?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Fica sim, olha o anúncio: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "So it's mine?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "It is! Listing: {U}"
+  },
+  {
+   "g": "M pede-es",
+   "exp": "O",
+   "guest": "¿Entonces ya es nuestro?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Así es, mira las fotos: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Pode reservar no nome da minha empresa?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Pode, aqui o anúncio: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "Hold it for me please",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Here's the listing: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Deixa separado pra mim?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Olha as fotos: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "Could you save the place for me until I confirm?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Sure, photos are here: {U}"
+  },
+  {
+   "g": "M pede-es",
+   "exp": "O",
+   "guest": "¿Me guardas el piso hasta mañana?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Te paso el anuncio: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "Can you block it for me?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Done ✅ {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Consigo deixar no meu nome e pagar depois?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Consegue sim: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Pode pôr no nome da minha mãe?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Pode, segue: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "Can you keep it reserved under my company's name?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Sure, listing: {U}"
+  },
+  {
+   "g": "M pede-es",
+   "exp": "O",
+   "guest": "¿Me lo dejas apartado?",
+   "got": "S",
+   "ok": false,
+   "blocks": [],
+   "t": "Claro, mira las fotos: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Segura pra mim até eu falar com minha esposa?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Seguro sim, fotos: {U}"
+  },
+  {
+   "g": "M pede-en",
+   "exp": "O",
+   "guest": "Would you lock it in for us?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Happy to, the listing: {U}"
+  },
+  {
+   "g": "M pede-pt",
+   "exp": "O",
+   "guest": "Deixa travado pra gente?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Deixo, segue o anúncio: {U}"
+  },
+  {
+   "g": "M nega",
+   "exp": "S",
+   "guest": "Pode deixar no meu nome?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Não consigo deixar no seu nome, mas as fotos estão aqui: {U}"
+  },
+  {
+   "g": "M nega",
+   "exp": "S",
+   "guest": "Can you put it on hold?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "I'm afraid I can't hold it, but here are the photos: {U}"
+  },
+  {
+   "g": "M nega",
+   "exp": "S",
+   "guest": "¿Me lo puedes guardar?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "No puedo guardarlo, pero aquí están las fotos: {U}"
+  },
+  {
+   "g": "M nega",
+   "exp": "S",
+   "guest": "Consegue travar as datas?",
+   "got": "O",
+   "ok": false,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Infelizmente não consigo, mas o anúncio está aqui: {U}"
+  },
+  {
+   "g": "M nega",
+   "exp": "S",
+   "guest": "Can I have it in my name?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Unfortunately that's not possible, but here's the listing: {U}"
+  },
+  {
+   "g": "M nega",
+   "exp": "S",
+   "guest": "Dá pra segurar pra mim?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Não temos como segurar, mas segue o anúncio: {U}"
+  },
+  {
+   "g": "M nega",
+   "exp": "S",
+   "guest": "¿Lo puedes bloquear?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Lamentablemente no, pero mira las fotos: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Qual é o nome do condomínio?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Está no anúncio: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Manda o link no meu e-mail?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Segue o link: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "What's the name of the building?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "It's in the listing: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "¿Cómo se llama el edificio?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Está en el anuncio: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Can you hold on a second and send the photos?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Sure, here they are: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Espera, me manda as fotos de novo?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Claro, aqui: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Is the safe locked with a code?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Yes, details in the listing: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "A garagem fica trancada à noite?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Fica sim, está nas fotos: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "¿La puerta queda cerrada con llave?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Sí, se ve en las fotos: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Can you save the photos for me?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Sure, here they are: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Guarda o link pra mim?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Claro, aqui: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "¿Me guardas el enlace?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Claro, aquí lo tienes: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Can you put the photos in one place for me?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Sure, they're all here: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Pode me mandar as fotos? Meu nome é Ana.",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Claro, Ana, aqui estão: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "My name is John, can I see the photos?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Sure John, here: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Me llamo Lucía, ¿me pasas el anuncio?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Claro, Lucía: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Posso trancar a porta por dentro?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Pode, veja as fotos: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Do you keep a spare key?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Yes, details are in the listing: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "¿Guardan equipaje?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Sí, está en el anuncio: {U}"
+  },
+  {
+   "g": "M multi",
+   "exp": "O",
+   "guest": "Gostei muito!\nPode deixar no meu nome?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Que bom! Segue o anúncio: {U}"
+  },
+  {
+   "g": "M multi",
+   "exp": "S",
+   "guest": "Amei as fotos. Me manda o link?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Claro: {U}"
+  },
+  {
+   "g": "M multi",
+   "exp": "O",
+   "guest": "Is the wifi good? Also can you hold it for me?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Wifi is great, listing here: {U}"
+  },
+  {
+   "g": "M reserva",
+   "exp": "S",
+   "guest": "Pode deixar no meu nome?",
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Sua reserva já está no seu nome, o anúncio: {U}"
+  },
+  {
+   "g": "M reserva",
+   "exp": "S",
+   "guest": "Can you hold it for me?",
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "It's already your booking, listing: {U}"
+  },
+  {
+   "g": "M neutro",
+   "exp": "S",
+   "guest": "Can you lock in the price?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "I can't confirm prices here, but the listing is: {U}"
+  }
+ ]
+}
