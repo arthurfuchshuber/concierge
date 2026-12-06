@@ -25,7 +25,7 @@
 import { extractMentionedDates } from "@/lib/guest-ai/calendar-occupancy";
 import type { TurnUnitRegistry, UnitPeriod, UnitRegistryEntry } from "./unit-registry";
 
-export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.5";
+export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.6";
 
 export const UNIT_BLOCKS = [
   "text_unit_unverified",
@@ -811,7 +811,7 @@ function shareContext(
 
 /** Verbo de retenção (texto dobrado). `set`/`put` só contam com partícula (aside, away, off, on hold). */
 const RET_VERB =
-  /^(?:hold|holds|holding|held|keep|keeps|keeping|kept|save|saves|saved|saving|set|setting|put|putting|block|blocks|blocked|blocking|earmark\w*|reserve|reserves|reserved|reserving|separ(?:o|a|as|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|guard(?:o|a|as|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|segur(?:o|a|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|bloque(?:o|a|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|apart(?:o|as|a|amos|an|e|ar|are|aremos|ad[oa]s?)|reserv(?:o|a|amos|am|ei|ou|ar|aremos|e|ad[oa]s?))(?:-(?:o|a|os|as|lo|la|los|las))?(?:lo|la|los|las|te|os|nos)?$/;
+  /^(?:hold|holds|holding|held|keep|keeps|keeping|kept|save|saves|saved|saving|set|setting|put|putting|block|blocks|blocked|blocking|earmark\w*|reserve|reserves|reserved|reserving|separ(?:o|a|as|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|guard(?:o|a|as|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|segur(?:o|a|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|bloque(?:o|a|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|apart(?:o|as|a|amos|an|e|ar|are|aremos|ad[oa]s?)|reserv(?:o|a|amos|am|ei|ou|ar|aremos|e|ad[oa]s?)|lock|locks|locked|locking|secure|secures|secured|securing|freeze|freezes|froze|frozen|trav(?:o|a|as|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|tranc(?:o|a|as|amos|am|ou|ar|aremos|ando|ad[oa]s?)|tranquei|congel(?:o|a|as|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|asegur(?:o|as|a|amos|an|e|ar|aremos|aste|ando|ad[oa]s?))(?:-(?:o|a|os|as|lo|la|los|las))?(?:lo|la|los|las|te|os|nos)?$/;
 const RET_PARTICLE = /^(?:aside|away|off|hold)$/;
 const RET_NEEDS_PARTICLE = /^(?:set|setting|put|putting)$/;
 const RET_LODGING =
@@ -822,7 +822,7 @@ const RET_PRONOUN = /^(?:it|them|ele|ela|eles|elas|isso|isto|lo|la|los|las)$/;
 const RET_CLITIC_SUFFIX = /(?:-(?:o|a|os|as|lo|la|los|las)|(?:ar|er|ir)(?:lo|la|los|las))$/;
 /** Destinatário pessoa (ou "sua estadia/reserva"): "for you", "pra vocês", "para ti", clítico "te/os/les". */
 const RET_BENEFICIARY =
-  /\b(?:for (?:you|y'all|your)|pra (?:voce|voces|vc|vcs|sua|seu|o senhor|a senhora|gente)|para (?:voce|voces|vc|vcs|sua|seu|ti|vosotros|ustedes|usted|tu|su|o senhor|a senhora))\b|(?:^|\s)(?:te|os|les|le) /;
+  /\b(?:for (?:you|y'all|your)|pra (?:voce|voces|vc|vcs|sua|seu|o senhor|a senhora|gente)|para (?:voce|voces|vc|vcs|sua|seu|ti|vosotros|ustedes|usted|tu|su|o senhor|a senhora))\b|(?:^|\s)(?:te|os|les|le) |\b(?:you'?ve got|you have|you got|tienes|tienen|teneis|(?:voce|voces|vc|vcs) (?:ja )?(?:esta|estao|fica|ficam) com|(?:esta|estao|fica|ficam|ficou|queda|quedan) (?:ja |ya )?(?:com|con) (?:voce|voces|vc|vcs|ustedes|usted|ti))\b/;
 /** Auxiliar de tempo composto (o particípio é ATIVO: "he apartado las fotos", "I've saved the link"). */
 const RET_PERFECT_AUX =
   /^(?:he|has|ha|hemos|han|habia|tengo|tenho|tem|temos|have|has|had|i've|we've|you've|ive|weve)$/;
@@ -835,7 +835,7 @@ const RET_BETWEEN_AUX =
 /** Sujeito pessoal antes de "-ed": passado simples ("I saved", "we already held"), não particípio. */
 const RET_SUBJECT = /^(?:i|we|you|they|he|she)$/;
 const RET_NEGATION =
-  /\b(?:nao|nem|nunca|not|never|can'?t|cannot|won'?t|unable|don'?t|doesn'?t|no (?:puedo|podemos|pueden|esta|estan)|ya no)\b/;
+  /\b(?:nao|nem|nunca|not|never|isn'?t|aren'?t|wasn'?t|can'?t|cannot|won'?t|unable|don'?t|doesn'?t|no (?:puedo|podemos|pueden|esta|estan)|ya no)\b/;
 
 const retWords = (t: string): string[] => t.match(/[a-z0-9'-]+/g) ?? [];
 
@@ -948,6 +948,44 @@ function clauseRetains(clause: string, prior: string, guestInfo: GuestMaterial |
   return false;
 }
 
+// ───────── titularidade e espera (rodada dirigida, 06/12/2026): "no seu nome", "on hold", "está com vocês" ─────────
+/** Marcadores FORTES: a unidade fica em nome da pessoa ou em espera ("no seu nome", "a tu nombre", "on hold"). */
+const RET_HOLDER_STRONG =
+  /\b(?:(?:in|under) (?:your|the) name|(?:no|em) (?:seu|teu|vosso) nome|no nome (?:de|do|da|dos|das) \w+|a (?:tu|su|vuestro) nombre|a nombre de \w+|en (?:tu|su) nombre|on hold|on standby|em espera|en espera)\b/g;
+/** Marcadores de POSSE pela pessoa ("já está com vocês", "you've got", "ya tienes"): só com unidade explícita. */
+const RET_HOLDER_POSSESSION =
+  /\b(?:(?:esta|estao|fica|ficam|ficou|queda|quedan|is|stays?) (?:ja |ya |already )?(?:com|con|with) (?:voce|voces|vc|vcs|ustedes|usted|ti|you)|(?:voce|voces|vc|vcs) (?:ja )?(?:esta|estao|fica|ficam) com|you'?ve got|you have|you got|(?:ya )?(?:lo |la |los |las )?(?:tienes|tienen|teneis))\b/g;
+/** "Here you have it", "aquí lo tienes": entrega, não posse da unidade. */
+const RET_HERE = /^(?:here|there|aqui|ai|ahi|aca|eis)$/;
+
+/**
+ * A oração põe a unidade/datas em nome da pessoa, em espera, ou em posse dela? Objeto = substantivo de hospedagem ou de
+ * material mais próximo ANTES do marcador (na oração), senão o primeiro DEPOIS. Material ⇒ compartilhamento. Marcador
+ * forte sem objeto ⇒ antecedente na frase; sem antecedente ⇒ retenção (o pedido do hóspede não libera). Posse
+ * sem unidade explícita não decide (o particípio que vem depois já é lido por `clauseRetains`).
+ */
+function clauseHolds(clause: string, prior: string): boolean {
+  for (const [re, strong] of [
+    [RET_HOLDER_STRONG, true],
+    [RET_HOLDER_POSSESSION, false],
+  ] as const) {
+    for (const m of clause.matchAll(re)) {
+      const pre = retWords(clause.slice(0, m.index));
+      if (RET_HERE.test(pre[pre.length - 1] ?? "")) continue;
+      if (RET_NEGATION.test(pre.slice(-5).join(" "))) continue;
+      const post = retWords(clause.slice(m.index + m[0].length)).slice(0, 8);
+      const obj = retAntecedent(pre) ?? retAntecedent([...post].reverse());
+      if (obj === "info") continue;
+      if (obj === "lodging") return true;
+      if (!strong) continue;
+      // marcador forte sem objeto: só um material ANTES, na mesma frase, o libera (pedido do hóspede não basta)
+      if (retAntecedent(retWords(prior)) === "info") continue;
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Frases da exceção: corta em fim de frase no texto ORIGINAL (qualquer caixa a seguir), respeitando abreviações. */
 function shareSentences(text: string): string[] {
   const out: string[] = [];
@@ -1029,7 +1067,7 @@ function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegis
         if (k > 0) ante = "";
         let pc = foldText(piece);
         for (const n of SHARE_NEUTRAL) pc = pc.replace(n, " ");
-        if (clauseRetains(pc, ante, guestInfo)) return false;
+        if (clauseRetains(pc, ante, guestInfo) || clauseHolds(pc, ante)) return false;
         ante += ` ${foldText(piece)}`;
       }
       for (const [family, re] of SHARE_FAMILIES) {

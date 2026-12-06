@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-06T22:34:05.898Z";
+export const GENERATED_AT = "2026-12-06T23:22:33.517Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1462,6 +1462,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/focus/client.ts",
     "audience": [],
     "content_hash": "348f5afd5412c784593bdb40e173ce7c"
+  },
+  {
+    "doc_key": "rule:clauseHolds",
+    "kind": "rule",
+    "title": "Regra — clauseHolds",
+    "content": "A oração põe a unidade/datas em nome da pessoa, em espera, ou em posse dela? Objeto = substantivo de hospedagem ou de\nmaterial mais próximo ANTES do marcador (na oração), senão o primeiro DEPOIS. Material ⇒ compartilhamento. Marcador\nforte sem objeto ⇒ antecedente na frase; sem antecedente ⇒ retenção (o pedido do hóspede não libera). Posse\nsem unidade explícita não decide (o particípio que vem depois já é lido por `clauseRetains`).",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "b5b6374201abc39c50777fd7086ea397"
   },
   {
     "doc_key": "rule:clauseRetains",

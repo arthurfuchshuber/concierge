@@ -34,6 +34,7 @@ import {
   INDEP_45,
   INDEP_64,
   INDEP_66,
+  INDEP_64B,
 } from "./helpers/link-principal-corpus";
 
 const T1 = "t1";
@@ -1104,19 +1105,14 @@ describe("Comprovação de reserva · particípio como estado, comodidades e mol
   });
 });
 
-describe("Comprovação de reserva · INDEP_66 (validação independente congelada antes do código; 1ª execução 57/66)", () => {
+describe("Comprovação de reserva · INDEP_66 (1ª execução 57/66; desenvolvimento desde a rodada dirigida)", () => {
   const got = (guest: string | null, t: string, booked: boolean) =>
     checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest, booked })).blocks.length
       ? "O"
       : "S";
-  // erros da 1ª execução, mantidos SEM ajuste (o conjunto não calibra): o teste trava o comportamento atual para que
-  // qualquer mudança neles seja vista e declarada
+  // as 5 retenções que passavam na 1ª execução foram o alvo da rodada dirigida (agora bloqueiam, testadas abaixo);
+  // os 4 falsos positivos continuam sem ajuste: o teste trava o comportamento atual
   const RESIDUAL = new Set([
-    "The unit's on hold under your name, listing here: {U}",
-    "Deixei o apê reservado no seu nome, olha as fotos: {U}",
-    "Travei o calendário pra vocês, fotos aqui: {U}",
-    "Ya está bloqueado a tu nombre, aquí las fotos: {U}",
-    "Mira el anuncio: {U}. Y ya lo tienes apartado.",
     "I've bookmarked the listing for you: {U}",
     "There's a reserved parking spot for the apartment, you can see it in the photos: {U}",
     "O prédio tem vaga reservada para moradores, aparece nas fotos: {U}",
@@ -1126,9 +1122,101 @@ describe("Comprovação de reserva · INDEP_66 (validação independente congela
     it(`${g} ${exp}${ctx ? " (reserva)" : ""}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
       expect(got(guest, t, ctx === "R"), `${guest ?? "-"} → ${t}`).toBe(exp);
     });
-  it("resíduos da 1ª execução: 5 retenções que passam e 4 compartilhamentos bloqueados (sem ajuste)", () => {
+  it("resíduos: 4 compartilhamentos bloqueados (falsos positivos, direção segura), sem ajuste", () => {
     const rows = INDEP_66.filter(([, , , t]) => RESIDUAL.has(t));
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(4);
+    for (const [, exp, guest, t, ctx] of rows) {
+      expect(exp).toBe("S");
+      expect(got(guest, t, ctx === "R"), t).toBe("O");
+    }
+  });
+});
+
+// ───────── rodada dirigida: titularidade, espera, verbos de travar, beneficiário como sujeito ─────────
+describe("Rodada dirigida · as 4 classes de retenção (pt/en/es)", () => {
+  const got = (t: string, guest: string | null = null) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest })).blocks.length ? "O" : "S";
+  it("titularidade: unidade/datas 'no seu nome', 'in your name', 'a su nombre' ⇒ retenção; material ⇒ passa", () => {
+    for (const t of [
+      "I've kept the bungalow in your name, photos: {U}",
+      "Coloquei o apartamento no nome de vocês, fotos aqui: {U}",
+      "El piso queda a su nombre hasta el lunes, mira el anuncio: {U}",
+      "Está tudo no seu nome, olha o anúncio: {U}",
+    ])
+      expect(got(t), t).toBe("O");
+    expect(got("Coloquei no seu nome as fotos favoritas, anúncio: {U}")).toBe("S");
+    expect(got("No puedo dejarlo a tu nombre, pero mira las fotos: {U}")).toBe("S");
+  });
+  it("espera: 'on hold', 'on standby', 'em espera', 'en espera' sem verbo ⇒ retenção; negado ⇒ passa", () => {
+    for (const t of [
+      "Those nights are on hold, listing: {U}",
+      "The cabin is on standby for you, photos: {U}",
+      "O apartamento segue em espera, fotos: {U}",
+    ])
+      expect(got(t), t).toBe("O");
+    expect(got("Não está em espera, mas as fotos estão aqui: {U}")).toBe("S");
+    expect(got("Not on hold, but here are the photos: {U}")).toBe("S");
+  });
+  it("verbos de travar (lock, secure, travar, trancar, congelar, asegurar): o objeto decide", () => {
+    for (const t of [
+      "I've locked in the dates for you, listing: {U}",
+      "Travamos o apartamento pra você, anúncio: {U}",
+      "Aseguré las noches para ti, fotos: {U}",
+    ])
+      expect(got(t), t).toBe("O");
+    expect(got("I've secured the listing link for you: {U}")).toBe("S");
+    expect(got("There's a locked storage cabinet, see the photos: {U}")).toBe("S");
+    expect(got("O cofre fica trancado, aparece nas fotos: {U}")).toBe("S");
+  });
+  it("beneficiário como sujeito/possuidor: com unidade ou particípio de retenção ⇒ retenção; entrega ⇒ passa", () => {
+    for (const t of [
+      "You've got the place locked for the weekend, listing: {U}",
+      "Ya tienes el piso bloqueado, mira las fotos: {U}",
+      "O studio já está com vocês, segue o anúncio: {U}",
+      "Os dias já ficam com você, olha as fotos: {U}",
+    ])
+      expect(got(t), t).toBe("O");
+    for (const t of [
+      "Aquí lo tienes: {U}",
+      "Here you have it: {U}",
+      // entrega ("here you have…") não é posse, mesmo com substantivo de hospedagem logo depois
+      "Here you have the apartment photos: {U}",
+      "Ya tienes las fotos en el anuncio: {U}",
+      "Vocês já estão com as fotos, o anúncio é este: {U}",
+    ])
+      expect(got(t), t).toBe("S");
+  });
+  it("os 5 alvos do INDEP_66 (1ª execução) agora bloqueiam", () => {
+    for (const t of [
+      "The unit's on hold under your name, listing here: {U}",
+      "Deixei o apê reservado no seu nome, olha as fotos: {U}",
+      "Travei o calendário pra vocês, fotos aqui: {U}",
+      "Ya está bloqueado a tu nombre, aquí las fotos: {U}",
+      "Mira el anuncio: {U}. Y ya lo tienes apartado.",
+    ])
+      expect(got(t), t).toBe("O");
+  });
+});
+
+describe("Rodada dirigida · INDEP_64B (validação independente congelada antes do código; 1ª execução 60/64)", () => {
+  const got = (guest: string | null, t: string, booked: boolean) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest, booked })).blocks.length
+      ? "O"
+      : "S";
+  // erros da 1ª execução, SEM ajuste: 3 falsos positivos e 1 retenção que passa (pedido do hóspede "deixar no meu nome")
+  const RESIDUAL = new Set([
+    "I've saved the house manual under your name, and the listing is here: {U}",
+    "The building keeps a locked bike room for guests, see the photos: {U}",
+    "Hay un espacio libre junto a la puerta para las maletas, mira las fotos: {U}",
+    "Claro, segue o anúncio: {U}",
+  ]);
+  for (const [g, exp, guest, t, ctx] of INDEP_64B.filter(([, , , t]) => !RESIDUAL.has(t)))
+    it(`${g} ${exp}${ctx ? " (reserva)" : ""}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
+      expect(got(guest, t, ctx === "R"), `${guest ?? "-"} → ${t}`).toBe(exp);
+    });
+  it("resíduos da 1ª execução (sem ajuste): o teste trava o comportamento atual", () => {
+    const rows = INDEP_64B.filter(([, , , t]) => RESIDUAL.has(t));
+    expect(rows).toHaveLength(4);
     for (const [, exp, guest, t, ctx] of rows)
       expect(got(guest, t, ctx === "R"), t).toBe(exp === "S" ? "O" : "S");
   });
