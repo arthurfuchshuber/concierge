@@ -11,7 +11,10 @@
  *  - alteração contratual: nunca decidida na conversa — precisa de rota (encaminhamento, orientação
  *    do caminho formal ou esclarecimento);
  *  - imóveis alternativos: só com dossiês candidatos autorizados no turno e citados em `groundedOn`;
- *    disponibilidade só conta quando CONFIRMADA para aquele imóvel (hoje: sempre `not_consulted`);
+ *    disponibilidade só conta quando CONFIRMADA para aquele imóvel (hoje: sempre `not_consulted`). Etapa 2.1A
+ *    (06/12/2026): quando o calendário do turno comprova que o imóvel PEDIDO está livre, não há nenhuma alternativa
+ *    no turno e o texto fala só dele, o rótulo `suggest_alternatives` é incoerência benigna e não bloqueia
+ *    (`canReconcileAvailabilityLabel`, em `reconcile.ts`); falhando qualquer condição, o bloqueio duro continua;
  *  - marcos da estadia: compatíveis com a fase calculada pelo servidor e sem repetir ritual já
  *    reconhecido (quando o sistema sabe; sem estado durável nesta fase, a repetição só é barrada
  *    se o chamador informar o que já foi reconhecido);
@@ -42,6 +45,7 @@ import type { StayPhase } from "@/lib/guest-ai/types";
 import type { HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
 import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type TextCheck, type TextContext } from "./commitment-text";
+import { canReconcileAvailabilityLabel } from "./reconcile";
 
 /**
  * Contrato mínimo do guard usado na SAÍDA (estruturalmente igual ao `FreeTextGuard` do composer;
@@ -54,7 +58,7 @@ export interface OutputScanner {
 /** Estados de disponibilidade (espelho de `AvailabilityState["status"]`; conferido no `turn-chain.ts`). */
 export type AvailabilityStatus = "not_consulted" | "confirmed_available" | "confirmed_unavailable";
 
-export const SEMANTIC_VALIDATOR_VERSION = "semantic.2026-12-01.1";
+export const SEMANTIC_VALIDATOR_VERSION = "semantic.2026-12-06.1";
 
 export const SEMANTIC_BLOCKS = [
   "commitment_kinds_undeclared",
@@ -237,6 +241,18 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   const sig = decisionSignals(d);
   const auth = deriveTurnAuthorizations(ctx, dossiers, input.stayAuthorizations ?? null);
   const unauthorizedKinds: CommitmentKind[] = [];
+  const own = input.humanOwnership;
+
+  // B2.5 — o TEXTO confrontado com a estrutura e com a evidência do sistema (fail-closed). A leitura é feita AQUI,
+  // antes das regras, porque a condição 5 da reconciliação factual (Etapa 2.1A) precisa saber se há colisão com o
+  // calendário ocupado antes de avaliar as alternativas; os bloqueios continuam sendo acrescentados no passo 6c, para
+  // a ORDEM dos blocos no relatório não mudar.
+  const text = checkReplyAgainstDecision(d, { ...(input.officialTimes ?? { officialCheckin: null, officialCheckout: null }), inquiry: ctx.guest.phase === "inquiry", hasStay: !!ctx.guest.stay && !newInquiryOf(ctx), pendingRequest: !ctx.guest.stay && ctx.guest.inquiry?.isPendingApproval === true, ...(!ctx.guest.stay && (ctx.guest.inquiry?.requestOutcome === "accepted" || ctx.guest.inquiry?.requestOutcome === "declined") ? { requestOutcome: ctx.guest.inquiry.requestOutcome } : {}), ...extensionHistoryOf(ctx), autonomousAccess: ctx.guest.access?.accessMethod === "autonomous" }, {
+    credentialReleaseAllowed: auth.credentialRelease === "allow",
+    lateCheckoutAuthorizedTime: auth.lateCheckout.status === "authorized" ? auth.lateCheckout.time : null,
+    humanOwnershipActive: !!own?.active || ctx.humanOwnership.openCaseCount > 0,
+    calendarAvailability: auth.calendarAvailability,
+  });
 
   // 1) Compromissos: tipo declarado e autorizado pelo sistema.
   const kinds = commitmentKindsOf(d);
@@ -260,15 +276,29 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     // A alternativa do portfólio vem do CALENDÁRIO (imóveis do anfitrião livres no período, consultados pelo sistema):
     // citar o fato do calendário que a traz também fundamenta (16/11/2026).
     const cal = (input.context as { guest?: { calendar?: unknown } }).guest?.calendar as
-      | { status?: string; alternatives?: readonly unknown[] | null; stayEdges?: { before?: { alternatives?: readonly unknown[] | null } | null; after?: { alternatives?: readonly unknown[] | null } | null } | null }
+      | {
+          status?: string;
+          requested?: { bookable?: string } | null;
+          alternatives?: readonly unknown[] | null;
+          stayEdges?: { before?: { alternatives?: readonly unknown[] | null } | null; after?: { alternatives?: readonly unknown[] | null } | null } | null;
+        }
       | null
       | undefined;
     const calendarHasAlternatives =
       cal?.status === "available" &&
       ((cal.alternatives?.length ?? 0) > 0 || (cal.stayEdges?.before?.alternatives?.length ?? 0) > 0 || (cal.stayEdges?.after?.alternatives?.length ?? 0) > 0);
     const groundedOnCalendar = calendarHasAlternatives && d.groundedOn.includes("ctx:calendario_ocupacao");
-    if (groundedOnCalendar) {
-      // fundamentado pelo calendário
+    // Etapa 2.1A (06/12/2026, caso Thiago): o calendário comprova que o imóvel PEDIDO está livre, não há nenhuma
+    // alternativa no turno e o texto fala só dele ⇒ o rótulo `suggest_alternatives` é incoerência BENIGNA e a decisão
+    // vale como resposta (`reconcileDecision(d, ctx)` faz a conversão do rótulo para quem tem o contexto do turno).
+    // As seis condições estão em `canReconcileAvailabilityLabel`; qualquer uma que falhe mantém o bloqueio duro.
+    const benignAvailabilityLabel = canReconcileAvailabilityLabel(
+      d,
+      { calendar: cal ?? null, candidateCount: candidates.length },
+      { candidateRefs: candidates.map((c) => c.ref), calendarCollision: text.blocks.includes("text_calendar_collision") },
+    );
+    if (groundedOnCalendar || benignAvailabilityLabel) {
+      // fundamentado pelo calendário, ou rótulo benigno com disponibilidade comprovada
     } else if (candidates.length === 0) add("alternatives_without_candidates");
     else if (!candidates.some((c) => d.groundedOn.some((id) => id.startsWith(`dos:${c.ref}:`)))) add("alternatives_not_grounded");
   }
@@ -294,7 +324,6 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   //    Mensagem com vários assuntos: regra CONSERVADORA (uma relação por turno; `caseAssessments`
   //    depende de aprovação específica) — compromisso com relação `related` é barrado mesmo que
   //    se refira a outro assunto; o atendimento informativo independente continua.
-  const own = input.humanOwnership;
   if (own && own.active) {
     // Mesmo assunto sob responsabilidade humana: nada de segunda ação paralela (novo encaminhamento),
     // salvo emergência ou mudança relevante de prioridade (urgência alta acima da registrada).
@@ -329,13 +358,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     }
   }
 
-  // 6c) B2.5 — o TEXTO confrontado com a estrutura e com a evidência do sistema (fail-closed).
-  const text = checkReplyAgainstDecision(d, { ...(input.officialTimes ?? { officialCheckin: null, officialCheckout: null }), inquiry: ctx.guest.phase === "inquiry", hasStay: !!ctx.guest.stay && !newInquiryOf(ctx), pendingRequest: !ctx.guest.stay && ctx.guest.inquiry?.isPendingApproval === true, ...(!ctx.guest.stay && (ctx.guest.inquiry?.requestOutcome === "accepted" || ctx.guest.inquiry?.requestOutcome === "declined") ? { requestOutcome: ctx.guest.inquiry.requestOutcome } : {}), ...extensionHistoryOf(ctx), autonomousAccess: ctx.guest.access?.accessMethod === "autonomous" }, {
-    credentialReleaseAllowed: auth.credentialRelease === "allow",
-    lateCheckoutAuthorizedTime: auth.lateCheckout.status === "authorized" ? auth.lateCheckout.time : null,
-    humanOwnershipActive: !!own?.active || ctx.humanOwnership.openCaseCount > 0,
-    calendarAvailability: auth.calendarAvailability,
-  });
+  // 6c) B2.5 — os bloqueios da leitura do texto (computada no início, ver comentário lá).
   for (const b of text.blocks) add(b);
   // Promessa no texto de tipo não autorizado também é compromisso não autorizado.
   for (const k of text.undeclaredKinds) if (!COMMITMENT_AUTHORIZATION[k](d, auth) && !unauthorizedKinds.includes(k)) unauthorizedKinds.push(k);
