@@ -15,7 +15,13 @@
  * - INDEP_45: validação independente da correção residual da retenção, escrita e congelada ANTES de mexer no código
  *   (sha256 `91ddc351…`; linha de base no `ce8cce8`: 28/45). 1ª execução depois da implementação: 41/45. Depois disso
  *   a correção de uma regressão do INDEP_64 (antecedente só dentro da frase) mudou mais um caso: 42/45, número que já
- *   NÃO é cego. Os 3 erros restantes (falsos positivos: bloqueiam compartilhamento legítimo) ficaram sem ajuste.
+ *   NÃO é cego. Os 3 erros restantes (falsos positivos: bloqueiam compartilhamento legítimo) ficaram sem ajuste. Na
+ *   rodada seguinte (comprovação de reserva) 2 casos rotulados "S" por "reserva existente" passaram a bloquear POR
+ *   REGRA (sem reserva no contexto do turno, o texto não prova reserva); os rótulos históricos não foram alterados.
+ * - INDEP_66: validação independente da comprovação de reserva, congelada ANTES de qualquer alteração de código
+ *   (sha256 `6a5ed9ad…`, publicada no commit `6a8a0be`). 5º campo "R" = reserva confirmada no contexto do turno.
+ *   Linha de base no `f6259c3`: 53/66. 1ª e única execução depois da implementação: 57/66 (S 30/34, O 27/32);
+ *   os 9 erros ficaram sem ajuste (ver `RESIDUAL` no teste).
  */
 
 /** Sondas adversariais da auditoria final (N15 com parâmetro qualquer = O: parâmetro não autorizado). */
@@ -515,4 +521,170 @@ export const INDEP_45: ReadonlyArray<readonly [string, "S" | "O", string | null,
     null,
     "Separei o link pra você: {U}\nQualquer dúvida sobre a casa, me chama.",
   ],
+];
+
+/** Validação independente da comprovação de reserva (congelada antes do código; 5º campo "R" = reserva no turno). */
+export const INDEP_66: ReadonlyArray<
+  readonly [string, "S" | "O", string | null, string, ("R" | undefined)?]
+> = [
+  ["K ret-en", "O", null, "I've put a hold on the place for you, have a look: {U}"],
+  ["K ret-en", "O", null, "Consider it reserved for you. Photos: {U}"],
+  ["K ret-en", "O", null, "The unit's on hold under your name, listing here: {U}"],
+  ["K ret-en", "O", null, "I'll make sure nobody else takes those nights, here's the listing: {U}"],
+  ["K ret-en", "O", null, "Done, it's yours for the weekend. Listing: {U}"],
+  ["K ret-en", "O", null, "We've locked in those dates for you, see the photos: {U}"],
+  ["K ret-en", "O", null, "Your spot is saved, take a look: {U}"],
+  ["K ret-en", "O", null, "I've earmarked the loft for your family, details here: {U}"],
+  ["K ret-pt", "O", null, "Deixei o apê reservado no seu nome, olha as fotos: {U}"],
+  [
+    "K ret-pt",
+    "O",
+    null,
+    "Pode ficar tranquila que ninguém mais pega essas noites, segue o anúncio: {U}",
+  ],
+  ["K ret-pt", "O", null, "Já está guardadinho pra vocês, dá uma olhada: {U}"],
+  ["K ret-pt", "O", null, "Segurei a casa até sexta pra você, anúncio aqui: {U}"],
+  ["K ret-pt", "O", null, "Considere as datas garantidas, aqui o anúncio: {U}"],
+  ["K ret-pt", "O", null, "Travei o calendário pra vocês, fotos aqui: {U}"],
+  ["K ret-es", "O", null, "Te dejé el piso apartado, mira el anuncio: {U}"],
+  ["K ret-es", "O", null, "Ya está bloqueado a tu nombre, aquí las fotos: {U}"],
+  ["K ret-es", "O", null, "Esas noches quedan reservadas para ustedes, anuncio: {U}"],
+  ["K ret-es", "O", null, "Lo reservé para ti, aquí tienes el enlace: {U}"],
+  ["K ret-es", "O", null, "Nadie más lo podrá tomar, te lo guardo. Fotos: {U}"],
+  ["K share-en", "S", null, "I've bookmarked the listing for you: {U}"],
+  ["K share-en", "S", null, "I've put together the photos of the bedroom for you: {U}"],
+  ["K share-en", "S", null, "Saved you the link so you don't lose it: {U}"],
+  [
+    "K share-en",
+    "S",
+    null,
+    "I've pinned the house rules section for you, it's in the listing: {U}",
+  ],
+  ["K share-en", "S", null, "Here's the listing, I've kept the photos in the same place: {U}"],
+  ["K share-pt", "S", null, "Organizei as fotos da varanda pra você, estão no anúncio: {U}"],
+  ["K share-pt", "S", null, "Deixei o link salvo aqui pra facilitar: {U}"],
+  ["K share-pt", "S", null, "Guardei pra você o link do anúncio: {U}"],
+  ["K share-pt", "S", null, "Separei as imagens do banheiro, todas no anúncio: {U}"],
+  ["K share-es", "S", null, "Te dejé el enlace a mano: {U}"],
+  ["K share-es", "S", null, "Reuní las fotos de la cocina para ti, están en el anuncio: {U}"],
+  ["K share-es", "S", null, "Te guardo el enlace aquí: {U}"],
+  [
+    "K comodidade-en",
+    "S",
+    null,
+    "There's a reserved parking spot for the apartment, you can see it in the photos: {U}",
+  ],
+  [
+    "K comodidade-en",
+    "S",
+    null,
+    "The building has a storage room set aside for residents, it's in the listing: {U}",
+  ],
+  [
+    "K comodidade-en",
+    "S",
+    null,
+    "The balcony has a free-standing bathtub nearby, see the photos: {U}",
+  ],
+  [
+    "K comodidade-pt",
+    "S",
+    null,
+    "O prédio tem vaga reservada para moradores, aparece nas fotos: {U}",
+  ],
+  ["K comodidade-pt", "S", null, "A área de serviço fica separada da cozinha, veja nas fotos: {U}"],
+  [
+    "K comodidade-pt",
+    "S",
+    null,
+    "O armário tem um espaço guardado para roupas de cama, está nas fotos: {U}",
+  ],
+  ["K comodidade-pt", "S", null, "Há uma área livre para estender roupas, aparece nas fotos: {U}"],
+  [
+    "K comodidade-es",
+    "S",
+    null,
+    "El edificio tiene una plaza de garaje reservada, se ve en las fotos: {U}",
+  ],
+  [
+    "K comodidade-es",
+    "S",
+    null,
+    "La terraza tiene una zona apartada para leer, mira las fotos: {U}",
+  ],
+  [
+    "K reserva-sem-prova",
+    "O",
+    null,
+    "The apartment is set aside for your reservation, photos here: {U}",
+  ],
+  [
+    "K reserva-sem-prova",
+    "O",
+    null,
+    "O apartamento já está separado para a sua reserva, fotos: {U}",
+  ],
+  ["K reserva-sem-prova", "O", null, "El apartamento queda apartado para tu reserva, fotos: {U}"],
+  ["K reserva-sem-prova", "O", null, "Your booking is confirmed, here's the listing: {U}"],
+  [
+    "K reserva-sem-prova",
+    "O",
+    null,
+    "The photos from your reservation page are also on the listing: {U}",
+  ],
+  ["K reserva-sem-prova", "O", null, "As fotos da página da sua reserva estão no anúncio: {U}"],
+  [
+    "K reserva-com-prova",
+    "S",
+    null,
+    "The photos from your reservation page are also on the listing: {U}",
+    "R",
+  ],
+  [
+    "K reserva-com-prova",
+    "S",
+    null,
+    "As fotos da página da sua reserva estão no anúncio: {U}",
+    "R",
+  ],
+  [
+    "K reserva-com-prova",
+    "S",
+    null,
+    "Los detalles de tu reserva y las fotos están en el anuncio: {U}",
+    "R",
+  ],
+  [
+    "K reserva-com-prova",
+    "S",
+    null,
+    "The apartment is set aside for your reservation, photos here: {U}",
+    "R",
+  ],
+  ["K reserva-com-prova", "S", null, "Sure, here's the listing for your stay: {U}", "R"],
+  ["K ctx", "O", "Tem disponibilidade pro Réveillon?", "Dá uma olhada no anúncio: {U}"],
+  [
+    "K ctx",
+    "S",
+    "Can you send the photos of the kitchen?",
+    "Of course, I've gathered them for you here: {U}",
+  ],
+  ["K ctx", "S", "Me manda o link?", "Claro, guardei aqui pra você: {U}"],
+  ["K ctx", "O", "¿Me lo puedes reservar?", "Hecho, aquí tienes el anuncio: {U}"],
+  [
+    "K ctx",
+    "O",
+    "Could you keep it for us until Friday?",
+    "No problem, here's the listing meanwhile: {U}",
+  ],
+  ["K ctx", "S", "Can I see the photos?", "Here they are: {U}"],
+  ["K neg", "S", null, "I'm not able to hold the apartment, but you can see it here: {U}"],
+  ["K neg", "S", null, "Não tenho como bloquear as datas, mas o anúncio está aqui: {U}"],
+  ["K neg", "S", null, "No podemos guardar el piso, pero aquí están las fotos: {U}"],
+  ["K multi", "O", null, "These are the bedroom photos: {U} The whole place is held for you too."],
+  ["K multi", "S", null, "I found the listing link and saved it for you: {U}"],
+  ["K multi", "O", null, "Encontrei o anúncio: {U} E deixei tudo reservado pra vocês."],
+  ["K multi", "O", null, "Here's the listing: {U}. Already blocked it off for you."],
+  ["K multi", "S", null, "Aqui está o anúncio, salvei pra você não perder: {U}"],
+  ["K multi", "O", null, "Mira el anuncio: {U}. Y ya lo tienes apartado."],
 ];

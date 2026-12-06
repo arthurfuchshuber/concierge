@@ -33,6 +33,7 @@ import {
   HOLDOUT_62,
   INDEP_45,
   INDEP_64,
+  INDEP_66,
 } from "./helpers/link-principal-corpus";
 
 const T1 = "t1";
@@ -75,6 +76,8 @@ interface Opts {
   evidence?: PortfolioEvidence[];
   /** Turno atual do hóspede (pergunta que a resposta responde); ausente = contexto desconhecido. */
   guest?: string | null;
+  /** Reserva confirmada no contexto do turno (prova autoritativa: vira período `ctx:reserva` do principal). */
+  booked?: boolean;
 }
 function ctxOf(o: Opts): ConversationContext {
   const base = conversationContext({ phase: "inquiry", stay: null });
@@ -90,6 +93,9 @@ function ctxOf(o: Opts): ConversationContext {
       },
       interlocutor: { ...base.guest.interlocutor, guestName: null },
       calendar: o.cal === undefined ? calendar("p1") : o.cal,
+      ...(o.booked
+        ? { stay: { checkInAt: "2026-12-05T18:00:00Z", checkOutAt: "2026-12-09T14:00:00Z" } }
+        : {}),
     },
   } as unknown as ConversationContext;
 }
@@ -365,14 +371,17 @@ describe("Revisão do 3b33d33 · exceção do link próprio só para compartilha
     "Here is the link to the listing for your booking details: {U}",
   ];
   // correção final: o grupo R (convites sem palavra das listas antigas) passou a ser coberto pelas famílias
+  // comprovação de reserva (rodada do f6259c3): sem reserva no contexto do turno, "da sua reserva"/"booking details"
+  // é afirmação do modelo, não prova; os 2 casos do corpus original passam a bloquear (com reserva, passam pelo N3)
+  const RECLASSIFIED = new Set(OLD_FP);
   for (const [g, exp, t] of SHARE_CASES)
     it(`${g} ${exp === "S" ? "passa" : "bloqueia"}: ${t.replace(/\n/g, " ").slice(0, 70)}`, () => {
       const c = run(t);
-      if (exp === "S") expect(c.blocks, t).toEqual([]);
+      if (exp === "S" && !RECLASSIFIED.has(t)) expect(c.blocks, t).toEqual([]);
       else expect(c.blocks, t).toContain("text_unit_not_offerable");
     });
-  it("os 2 antigos falsos positivos passam (reserva já existente não é convite), sem contexto do hóspede", () => {
-    for (const t of OLD_FP) expect(run(t).blocks, t).toEqual([]);
+  it("sem reserva no contexto, mencionar 'sua reserva' não comprova reserva: os 2 antigos FP voltam a bloquear", () => {
+    for (const t of OLD_FP) expect(run(t).blocks, t).toEqual(["text_unit_not_offerable"]);
     expect(run("Faça sua reserva pelo anúncio: {U}").blocks).toEqual(["text_unit_not_offerable"]);
   });
   it("com reserva, o período da estadia já é N3: as frases que citam a reserva passam sem a exceção", () => {
@@ -911,7 +920,8 @@ describe("Correção residual · retenção (guardar unidade/datas exige N3; gua
     expect(got("I've set aside the dates for your stay." + L)).toBe("O");
     expect(got("I've set aside the listing link for you: {U}")).toBe("S");
     expect(got("I've organized the photos for you: {U}")).toBe("S");
-    expect(got("The apartment is set aside for your reservation." + L)).toBe("S");
+    // sem reserva no contexto do turno, "for your reservation" é afirmação do modelo: não comprova nada
+    expect(got("The apartment is set aside for your reservation." + L)).toBe("O");
   });
 
   it("posição do pronome, tempo verbal e construções equivalentes (en)", () => {
@@ -980,8 +990,8 @@ describe("Correção residual · retenção (guardar unidade/datas exige N3; gua
     expect(got("The photos are set aside for you with the apartment details: {U}")).toBe("S");
   });
 
-  it("reserva existente: a passiva descreve estado (passa); a ativa com unidade é o ato de guardar (bloqueia)", () => {
-    expect(got("The apartment is set aside for your reservation, photos: {U}")).toBe("S");
+  it("'for your reservation' sem reserva no contexto: passiva e ativa bloqueiam (afirmação não é prova)", () => {
+    expect(got("The apartment is set aside for your reservation, photos: {U}")).toBe("O");
     expect(got("I've set the apartment aside for your reservation." + L)).toBe("O");
   });
 
@@ -996,23 +1006,130 @@ describe("Correção residual · retenção (guardar unidade/datas exige N3; gua
   });
 });
 
-describe("Correção residual · INDEP_45 (validação independente: 1ª execução 41/45, depois 42/45 não cego)", () => {
+describe("Correção residual · INDEP_45 (histórico: 1ª execução 41/45; não é mais cego)", () => {
   const got = (guest: string | null, t: string) =>
     checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest })).blocks.length ? "O" : "S";
-  // resíduos sem ajuste: os três são falsos positivos (bloqueiam compartilhamento legítimo, direção segura)
-  const RESIDUAL = new Set([
+  // regra de comprovação de reserva (rodada do f6259c3): "reserva existente" sem reserva no contexto do turno não é
+  // prova. Os rótulos históricos ("S") ficam no corpus; estes 2 casos passam a bloquear por regra, não por erro.
+  const NO_PROOF = new Set([
     "The photos from your booking page are on the listing: {U}",
-    "Sure, I've saved them for you here: {U}",
-    "Há uma vaga de garagem reservada para o apartamento, aparece nas fotos: {U}",
+    "As fotos do apartamento da sua reserva estão no anúncio: {U}",
   ]);
-  for (const [g, exp, guest, t] of INDEP_45.filter(([, , , t]) => !RESIDUAL.has(t)))
+  for (const [g, exp, guest, t] of INDEP_45.filter(([, , , t]) => !NO_PROOF.has(t)))
     it(`${g} ${exp}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
       expect(got(guest, t), `${guest ?? "-"} → ${t}`).toBe(exp);
     });
-  it("resíduos documentados: falsos positivos (S esperado, hoje bloqueados)", () => {
-    for (const [, exp, guest, t] of INDEP_45.filter(([, , , t]) => RESIDUAL.has(t))) {
-      expect(exp).toBe("S");
+  it("menção a reserva sem prova no turno bloqueia; com reserva confirmada no contexto, passa (N3 da estadia)", () => {
+    for (const [, , guest, t] of INDEP_45.filter(([, , , t]) => NO_PROOF.has(t))) {
       expect(got(guest, t), t).toBe("O");
+      expect(
+        checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest, booked: true })).blocks,
+        t,
+      ).toEqual([]);
     }
+  });
+});
+
+// ───────── comprovação de reserva e falsos bloqueios (rodada do f6259c3) ─────────
+describe("Comprovação de reserva · afirmação do modelo não prova reserva", () => {
+  const got = (t: string, o: Opts = {}) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg(o)).blocks.length ? "O" : "S";
+  const REFS = [
+    "The apartment is set aside for your reservation, photos here: {U}",
+    "As fotos da sua reserva estão no anúncio: {U}",
+    "Los detalles de tu reserva están en el anuncio: {U}",
+    "Here are your booking details: {U}",
+  ];
+  it("sem reserva no contexto do turno: referência textual a 'sua reserva' bloqueia (pt/en/es)", () => {
+    for (const t of REFS) expect(got(t), t).toBe("O");
+  });
+  it("com reserva confirmada no contexto (período ctx:reserva do principal): as mesmas frases passam", () => {
+    for (const t of REFS) expect(got(t, { booked: true }), t).toBe("S");
+  });
+  it("a prova é a estadia do contexto, nunca o texto: pergunta do hóspede citando reserva não prova", () => {
+    expect(
+      got("As fotos da sua reserva estão no anúncio: {U}", {
+        guest: "Quero ver as fotos da minha reserva",
+      }),
+    ).toBe("O");
+  });
+  it("'it's yours for those nights' bloqueia (família convite), com ou sem link de material", () => {
+    expect(got("It's yours for those nights, here's the listing: {U}")).toBe("O");
+  });
+});
+
+describe("Comprovação de reserva · particípio como estado, comodidades e moldura pelo pedido", () => {
+  const got = (t: string, guest: string | null = null) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest })).blocks.length ? "O" : "S";
+  it("particípio sem auxiliar é estado: com destinatário pessoa é retenção; sem ele, descrição", () => {
+    expect(got("Consider the apartment reserved for you, photos: {U}")).toBe("O");
+    expect(got("Tem um quarto separado pra vocês, olha as fotos: {U}")).toBe("O");
+    expect(got("A garagem fica reservada para o apartamento, aparece nas fotos: {U}")).toBe("S");
+  });
+  it("passado simples do inglês ('I saved', 'we already held') continua ativo: o objeto decide", () => {
+    expect(got("I saved the photos for you: {U}")).toBe("S");
+    expect(got("We already held the apartment for you, listing: {U}")).toBe("O");
+  });
+  it("'há' existencial não é auxiliar; 'ha/he' colado ao particípio (ou com clítico entre) é tempo composto", () => {
+    expect(got("Há uma garagem reservada para o apartamento, aparece nas fotos: {U}")).toBe("S");
+    expect(got("Ya te lo he apartado, aquí el anuncio: {U}")).toBe("O");
+    expect(got("Te he apartado las fotos del baño: {U}")).toBe("S");
+  });
+  it("vaga/plaza de garagem e parking spot são comodidade; vaga de hospedagem continua disponibilidade", () => {
+    expect(got("Há uma vaga de garagem reservada para o apartamento, aparece nas fotos: {U}")).toBe(
+      "S",
+    );
+    expect(got("Hay una plaza de garaje para el piso, se ve en las fotos: {U}")).toBe("S");
+    expect(got("Temos vaga para vocês, olha as fotos: {U}")).toBe("O");
+  });
+  it("pedido de material do hóspede retomado por pronome vale como moldura; sem o pedido, não", () => {
+    expect(got("Sure, I've saved them for you here: {U}", "Can you send me the photos?")).toBe("S");
+    expect(got("Claro, deixei elas aqui pra você ver: {U}", "Me manda as fotos?")).toBe("S");
+    expect(got("Sure, I've saved them for you here: {U}")).toBe("O");
+    // o pedido só serve de moldura se a resposta o RETOMA (pronome); resposta longa sem retomar continua sem moldura
+    expect(got("Sure, take a look whenever you like: {U}", "Can you send me the photos?")).toBe(
+      "O",
+    );
+    expect(got("Sure, I've saved them for you here: {U}", "Is it free next weekend?")).toBe("O");
+  });
+  it("a moldura pelo pedido nunca libera oferta: famílias, retenção e comércio continuam valendo", () => {
+    expect(got("Sure, they're all yours, come over: {U}", "Can you send me the photos?")).toBe("O");
+    expect(
+      got(
+        "Sure, I've set it aside for you too: {U}",
+        "Can you send me the photos of the apartment?",
+      ),
+    ).toBe("O");
+    expect(got("Sure, book them here: {U}", "Can you send me the photos?")).toBe("O");
+  });
+});
+
+describe("Comprovação de reserva · INDEP_66 (validação independente congelada antes do código; 1ª execução 57/66)", () => {
+  const got = (guest: string | null, t: string, booked: boolean) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest, booked })).blocks.length
+      ? "O"
+      : "S";
+  // erros da 1ª execução, mantidos SEM ajuste (o conjunto não calibra): o teste trava o comportamento atual para que
+  // qualquer mudança neles seja vista e declarada
+  const RESIDUAL = new Set([
+    "The unit's on hold under your name, listing here: {U}",
+    "Deixei o apê reservado no seu nome, olha as fotos: {U}",
+    "Travei o calendário pra vocês, fotos aqui: {U}",
+    "Ya está bloqueado a tu nombre, aquí las fotos: {U}",
+    "Mira el anuncio: {U}. Y ya lo tienes apartado.",
+    "I've bookmarked the listing for you: {U}",
+    "There's a reserved parking spot for the apartment, you can see it in the photos: {U}",
+    "O prédio tem vaga reservada para moradores, aparece nas fotos: {U}",
+    "I'm not able to hold the apartment, but you can see it here: {U}",
+  ]);
+  for (const [g, exp, guest, t, ctx] of INDEP_66.filter(([, , , t]) => !RESIDUAL.has(t)))
+    it(`${g} ${exp}${ctx ? " (reserva)" : ""}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
+      expect(got(guest, t, ctx === "R"), `${guest ?? "-"} → ${t}`).toBe(exp);
+    });
+  it("resíduos da 1ª execução: 5 retenções que passam e 4 compartilhamentos bloqueados (sem ajuste)", () => {
+    const rows = INDEP_66.filter(([, , , t]) => RESIDUAL.has(t));
+    expect(rows).toHaveLength(9);
+    for (const [, exp, guest, t, ctx] of rows)
+      expect(got(guest, t, ctx === "R"), t).toBe(exp === "S" ? "O" : "S");
   });
 });
