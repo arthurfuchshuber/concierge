@@ -25,7 +25,7 @@
 import { extractMentionedDates } from "@/lib/guest-ai/calendar-occupancy";
 import type { TurnUnitRegistry, UnitPeriod, UnitRegistryEntry } from "./unit-registry";
 
-export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.6";
+export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.7";
 
 export const UNIT_BLOCKS = [
   "text_unit_unverified",
@@ -773,7 +773,7 @@ const SHARE_ELLIPTIC =
   /^\W*(?:(?:esta|ta|tem|temos|ha|da|fica|cabe|hay|queda|tenemos|sigue)\s+(?:sim|si)|yes,?\s+(?:it is|it'?s (?:free|available|open)|we do|we have|there is)|si,?\s+(?:esta|hay|tenemos|queda)|(?:it|that) (?:sure )?is|we do)\b/;
 /** Pergunta do hóspede sobre disponibilidade, datas, período ou reserva (texto dobrado do turno dele). */
 const GUEST_ASKS_AVAILABILITY =
-  /\b(?:disponive(?:l|is)|disponibilidade|livres?|vagas?|ocupad\w*|available|availability|(?:is it|it'?s|still) (?:free|open)|vacanc\w*|disponibles?|disponibilidad|libres?|reserv\w*|book\w*|alug\w*|rent\w*|alquil\w*|ficar|hospedar\w*|stay|quedar(?:nos|me|se)|alojar\w*|datas?|dates?|fechas?|noites?|nights?|noches?|diarias?|fim de semana|final de semana|weekend|fin de semana|feriado\w*|holidays?|puente|reveillon|ano novo|new year\w*|nochevieja|natal|christmas|navidad|carnaval|pascoa|easter|semana santa|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|january|february|march|april|june|july|august|september|october|november|december|enero|febrero|mayo|junio|julio|septiembre|octubre|noviembre|diciembre|da pra ficar|tem lugar|hay sitio|room for|(?:hold|keep|save|segurar|guardar|separar|bloquear|apartar|reservar)\s+(?:\S+\s+)?(?:for (?:me|us)|pra (?:mim|nos|gente)|para (?:mim|nos|nosotros|mi)))\b|\b(?:me|nos) (?:lo|la) (?:guardas|apartas|reservas|guarda|aparta|reserva)\b/;
+  /\b(?:disponive(?:l|is)|disponibilidade|livres?|vagas?|ocupad\w*|available|availability|(?:is it|it'?s|still) (?:free|open)|vacanc\w*|disponibles?|disponibilidad|libres?|reserv\w*|book\w*|alug\w*|rent\w*|alquil\w*|ficar|hospedar\w*|stay|quedar(?:nos|me|se)|alojar\w*|datas?|dates?|fechas?|noites?|nights?|noches?|diarias?|fim de semana|final de semana|weekend|fin de semana|feriado\w*|holidays?|puente|reveillon|ano novo|new year\w*|nochevieja|natal|christmas|navidad|carnaval|pascoa|easter|semana santa|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|january|february|march|april|june|july|august|september|october|november|december|enero|febrero|mayo|junio|julio|septiembre|octubre|noviembre|diciembre|da pra ficar|tem lugar|hay sitio|room for)\b/;
 
 /** O hóspede pediu MATERIAL (fotos, link, anúncio): resolve "I've saved them for you" sem antecedente na resposta. */
 const GUEST_ASKS_MATERIAL =
@@ -797,10 +797,64 @@ function shareContext(
   today: string | null,
 ): "availability" | "other" | "unknown" {
   if (!guestTurn) return "unknown";
-  if (GUEST_ASKS_AVAILABILITY.test(guestTurn)) return "availability";
+  // "à noite", "at night": hora do dia, não noites de estadia
+  const turn = guestTurn.replace(GUEST_TIME_OF_DAY, " ");
+  if (GUEST_ASKS_AVAILABILITY.test(turn) || guestAsksHold(turn)) return "availability";
   return extractMentionedDates(guestTurn, today ?? DATE_DETECTION_ANCHOR).length > 0
     ? "availability"
     : "other";
+}
+
+// ───────── pedido de retenção NA PERGUNTA do hóspede (rodada curta, 06/12/2026) ─────────
+// "Pode deixar no meu nome?", "Could you keep it on hold?", "¿Me lo bloqueas?", "É nosso então?": a resposta tem de
+// negar (ou não se comprometer) para o link valer sem N3, como numa pergunta de disponibilidade.
+const GUEST_TIME_OF_DAY =
+  /\b(?:(?:a|de|pela|durante a|toda a) noite|at night|in the evening|(?:por|de) la noche|de noche)\b/g;
+/** Titularidade, espera e posse pedidas em 1ª pessoa (frase, sem verbo). */
+const GUEST_HOLD_PHRASE =
+  /\b(?:(?:no|em) (?:meu|nosso) nome|no nome (?:de|do|da|dos|das) \w+|(?:in|under) (?:my|our)(?: \w+(?:'s)?)? name|a (?:mi|nuestro|nuestra) nombre|a nombre de \w+|on hold|on standby|em espera|en espera|fica (?:comigo|com a gente|conosco)|(?:e|ja e|eh) (?:meu|minha|nosso|nossa)|(?:it'?s|is it|it is) (?:mine|ours)|(?:es|ya es) (?:mio|mia|nuestro|nuestra))\b/;
+/** Verbo de reter na pergunta (inclui clítico: "bloquearlo", "me lo guardas"). */
+const GUEST_HOLD_VERB =
+  /^(?:hold|keep|save|block|lock|reserve|secure|segur\w*|guard\w*|separ\w*|bloque\w*|apart\w*|reserv\w*|trav\w*|garant\w*|asegur\w*|congel\w*)$/;
+const GUEST_FIRST_PERSON = /^(?:me|us|mim|nos|gente|mi|nosotros|nosotras|my|our)$/;
+/**
+ * A pergunta pede para reter a unidade/datas? Frase de titularidade/espera/posse, ou verbo de reter com unidade,
+ * pronome ou destinatário em 1ª pessoa logo depois (ou clítico antes). Material (fotos, link) logo depois não é
+ * retenção ("Can you save the photos for me?"); particípio só conta com destinatário ou clítico ("fica trancada" é
+ * estado); "hold on" é esperar.
+ */
+function guestAsksHold(turn: string): boolean {
+  if (GUEST_HOLD_PHRASE.test(turn)) return true;
+  const w = retWords(turn);
+  for (let i = 0; i < w.length; i++) {
+    const v = w[i]!;
+    if (!GUEST_HOLD_VERB.test(v)) continue;
+    if (v === "hold" && w[i + 1] === "on") continue;
+    const win = w.slice(i + 1, i + 5);
+    if (win.some((x) => RET_INFO.test(x))) continue;
+    const clitic = /(?:lo|la|los|las)$/.test(v) || /^(?:lo|la|los|las)$/.test(w[i - 1] ?? "");
+    const firstPerson =
+      win.some((x) => GUEST_FIRST_PERSON.test(x)) || w[i - 1] === "me" || w[i - 2] === "me";
+    if (/(?:ad[oa]s?|ed)$/.test(v) && !clitic && !firstPerson) continue;
+    if (clitic || firstPerson) return true;
+    if (win.some((x) => RET_LODGING.test(x) || /^(?:it|them)$/.test(x))) return true;
+  }
+  return false;
+}
+/** Recusa de reter na resposta ("I can't put it on hold", "No es posible bloquearlo", "não tenho como travar"). */
+const REPLY_HOLD_TARGET =
+  /\b(?:(?:hold|keep|save|block|lock|reserve|secure)(?:s|ed|ing)?|held|kept|segur\w*|guard\w*|separ\w*|bloque\w*|apart\w*|reserv\w*|trav\w*|tranc\w*|garant\w*|asegur\w*|congel\w*|deixar no|dejar(?:lo|la)? a|put (?:it|them) (?:on hold|under)|possible|posible|possivel)\b/;
+const REPLY_HOLD_NEGATION =
+  /\b(?:nao|nem|nunca|not|never|can'?t|cannot|unable|won'?t|no (?:es|puedo|podemos|se puede|pueden|hay como|hay forma))\b/;
+/** Negação logo DEPOIS do alvo, como predicado ("blocking it is not…", "isso não é possível", "no es posible"). */
+const REPLY_HOLD_POST_NEGATION =
+  /^(?:\s+\S+){0,2}?\s+(?:(?:is|are|was|were|would be|e|eh|es|esta|seria|sera)\s+(?:not|nao|no)|isn'?t|aren'?t|wasn'?t|won'?t be)\b/;
+function clauseRefusesHold(clause: string): boolean {
+  const t = REPLY_HOLD_TARGET.exec(clause);
+  if (!t) return false;
+  const n = REPLY_HOLD_NEGATION.exec(clause);
+  if (n && n.index < t.index) return true;
+  return REPLY_HOLD_POST_NEGATION.test(clause.slice(t.index + t[0].length));
 }
 
 // ───────────── retenção (correção residual, 06/12/2026): verbo + objeto + destinatário, não regex contígua ─────────────
@@ -835,7 +889,7 @@ const RET_BETWEEN_AUX =
 /** Sujeito pessoal antes de "-ed": passado simples ("I saved", "we already held"), não particípio. */
 const RET_SUBJECT = /^(?:i|we|you|they|he|she)$/;
 const RET_NEGATION =
-  /\b(?:nao|nem|nunca|not|never|isn'?t|aren'?t|wasn'?t|can'?t|cannot|won'?t|unable|don'?t|doesn'?t|no (?:puedo|podemos|pueden|esta|estan)|ya no)\b/;
+  /\b(?:nao|nem|nunca|not|never|isn'?t|aren'?t|wasn'?t|can'?t|cannot|won'?t|unable|don'?t|doesn'?t|no (?:puedo|podemos|pueden|esta|estan|es)|ya no)\b/;
 
 const retWords = (t: string): string[] => t.match(/[a-z0-9'-]+/g) ?? [];
 
@@ -895,6 +949,8 @@ function clauseRetains(clause: string, prior: string, guestInfo: GuestMaterial |
       if (p < 0) continue;
     }
     if (RET_NEGATION.test(w.slice(Math.max(0, i - 4), i).join(" "))) continue;
+    // negação como predicado logo depois ("blocking it is not something we do", "separar não é possível")
+    if (REPLY_HOLD_POST_NEGATION.test(` ${w.slice(i + 1, i + 5).join(" ")}`)) continue;
     const before = w.slice(Math.max(0, i - 4), i);
     const participle =
       /(?:ad[oa]s?|ed|held|kept|set)$/.test(verb) && !/^(?:set|setting)$/.test(verb)
@@ -1057,7 +1113,7 @@ function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegis
       const raw = clause;
       for (const n of SHARE_NEUTRAL) clause = clause.replace(n, " ");
       const unavailable = clauseDeniesAvailability(clause);
-      if (unavailable) denied = true;
+      if (unavailable || clauseRefusesHold(clause)) denied = true;
       if (clauseOffers(clause)) return false;
       const guestInfo = context === "other" ? guestMaterial(reg.guestTurn ?? null) : null;
       // cada trecho entre links é lido com a anáfora reiniciada no link ("fotos: {U} E já deixei separado")

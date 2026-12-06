@@ -35,6 +35,7 @@ import {
   INDEP_64,
   INDEP_66,
   INDEP_64B,
+  INDEP_60C,
 } from "./helpers/link-principal-corpus";
 
 const T1 = "t1";
@@ -1198,25 +1199,129 @@ describe("Rodada dirigida · as 4 classes de retenção (pt/en/es)", () => {
   });
 });
 
-describe("Rodada dirigida · INDEP_64B (validação independente congelada antes do código; 1ª execução 60/64)", () => {
+describe("Rodada dirigida · INDEP_64B (1ª execução 60/64; desenvolvimento desde a rodada curta)", () => {
   const got = (guest: string | null, t: string, booked: boolean) =>
     checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest, booked })).blocks.length
       ? "O"
       : "S";
-  // erros da 1ª execução, SEM ajuste: 3 falsos positivos e 1 retenção que passa (pedido do hóspede "deixar no meu nome")
+  // o erro de contexto da 1ª execução ("Pode deixar no meu nome?" + "Claro") foi o alvo da rodada curta e agora
+  // bloqueia; os 3 falsos positivos seguem sem ajuste
   const RESIDUAL = new Set([
     "I've saved the house manual under your name, and the listing is here: {U}",
     "The building keeps a locked bike room for guests, see the photos: {U}",
     "Hay un espacio libre junto a la puerta para las maletas, mira las fotos: {U}",
-    "Claro, segue o anúncio: {U}",
   ]);
   for (const [g, exp, guest, t, ctx] of INDEP_64B.filter(([, , , t]) => !RESIDUAL.has(t)))
     it(`${g} ${exp}${ctx ? " (reserva)" : ""}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
       expect(got(guest, t, ctx === "R"), `${guest ?? "-"} → ${t}`).toBe(exp);
     });
-  it("resíduos da 1ª execução (sem ajuste): o teste trava o comportamento atual", () => {
+  it("resíduos: 3 falsos positivos (direção segura), sem ajuste", () => {
     const rows = INDEP_64B.filter(([, , , t]) => RESIDUAL.has(t));
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(3);
+    for (const [, exp, guest, t, ctx] of rows) {
+      expect(exp).toBe("S");
+      expect(got(guest, t, ctx === "R"), t).toBe("O");
+    }
+  });
+});
+
+// ───────── rodada curta: pedido de retenção NA PERGUNTA do hóspede ─────────
+describe("Rodada curta · pergunta do hóspede pedindo titularidade, espera, travamento ou posse", () => {
+  const got = (guest: string | null, t: string) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest })).blocks.length ? "O" : "S";
+  const ASKS: Array<[string, string]> = [
+    ["Pode deixar no meu nome?", "Claro, segue o anúncio: {U}"],
+    ["Consegue deixar no nome da minha irmã?", "Consigo, aqui o anúncio: {U}"],
+    ["Put it on hold for us?", "Sure, here: {U}"],
+    ["¿Me lo bloqueas?", "Claro, el anuncio: {U}"],
+    ["Trava pra mim?", "Travo sim, fotos: {U}"],
+    ["Can you lock the apartment for my family?", "Yes, listing: {U}"],
+    ["É nosso então?", "É sim! Anúncio: {U}"],
+    ["Is it ours now?", "Yep, listing: {U}"],
+    ["Me deixa guardado o apartamento?", "Deixo, fotos: {U}"],
+    ["Can you secure the dates for me?", "Sure, listing: {U}"],
+  ];
+  it("pedido de retenção + resposta que não nega ⇒ bloqueia (pt/en/es)", () => {
+    for (const [g, t] of ASKS) expect(got(g, t), `${g} → ${t}`).toBe("O");
+  });
+  it("a mesma pergunta com resposta que RECUSA a retenção ⇒ passa", () => {
+    for (const [g, t] of [
+      [
+        "Consegue deixar no nome da minha irmã?",
+        "Infelizmente não dá para deixar no nome de ninguém, mas o anúncio está aqui: {U}",
+      ],
+      ["Put it on hold for us?", "Sorry, I can't put it on hold, but the listing is here: {U}"],
+      ["¿Me lo bloqueas?", "No es posible bloquearlo, pero mira las fotos: {U}"],
+      ["Trava pra mim?", "Não tenho como travar, mas as fotos estão aqui: {U}"],
+    ])
+      expect(got(g!, t!), `${g} → ${t}`).toBe("S");
+  });
+  it("pergunta neutra com as mesmas palavras não é pedido de retenção", () => {
+    for (const [g, t] of [
+      ["Can you keep the link handy for me?", "Sure, here it is: {U}"],
+      ["Me guarda as fotos?", "Claro, estão aqui: {U}"],
+      ["Qual o nome do prédio?", "Está no anúncio: {U}"],
+      ["Hold on, can you resend the listing?", "Sure: {U}"],
+      ["A porta fica trancada?", "Fica, veja nas fotos: {U}"],
+      ["Me chamo Pedro, me manda o anúncio?", "Claro, Pedro: {U}"],
+    ])
+      expect(got(g!, t!), `${g} → ${t}`).toBe("S");
+  });
+  it("cada critério da pergunta isolado: clítico, unidade depois do verbo, 'hold on', particípio de estado", () => {
+    // só o clítico no verbo marca o pedido
+    expect(got("¿Puedes bloquearlo?", "Claro, mira las fotos: {U}")).toBe("O");
+    // só a unidade depois do verbo marca o pedido (sem 1ª pessoa)
+    expect(got("Could you block the apartment?", "Done, listing: {U}")).toBe("O");
+    // "hold on for me" é esperar, mesmo com 1ª pessoa
+    expect(got("Hold on for me, can you send the photos?", "Sure, here they are: {U}")).toBe("S");
+    // particípio sem destinatário é estado, mesmo com substantivo de hospedagem depois
+    expect(got("A cozinha fica separada do quarto?", "Fica, dá pra ver nas fotos: {U}")).toBe("S");
+  });
+  it("recusa conta só com a negação ANTES do alvo: negação depois não desfaz a afirmação", () => {
+    // negação depois do alvo só conta como predicado do alvo ("is not"); "never a problem" na mesma oração não recusa
+    expect(
+      got(
+        "Can you block the apartment?",
+        "Yes it's possible and never a problem to see the listing: {U}",
+      ),
+    ).toBe("O");
+    expect(
+      got(
+        "Can you block the apartment?",
+        "Blocking it is not something we do, but see the listing: {U}",
+      ),
+    ).toBe("S");
+    expect(
+      got(
+        "Can you block the apartment?",
+        "It's not possible to block it, but here are the photos: {U}",
+      ),
+    ).toBe("S");
+  });
+  it("'à noite' na pergunta é hora do dia, não noites de estadia", () => {
+    expect(got("A piscina fica fechada à noite?", "Fica, está nas fotos: {U}")).toBe("S");
+    expect(got("Tem duas noites livres?", "Tem sim, olha o anúncio: {U}")).toBe("O");
+  });
+});
+
+describe("Rodada curta · INDEP_60C (validação independente congelada antes do código; 1ª execução 58/60)", () => {
+  const got = (guest: string | null, t: string, booked: boolean) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest, booked })).blocks.length
+      ? "O"
+      : "S";
+  // erros da 1ª execução, SEM ajuste: clítico separado do verbo ("me lo dejas apartado") e recusa elíptica
+  // ("Infelizmente não consigo") depois de pedido de travar
+  const RESIDUAL = new Set([
+    "Claro, mira las fotos: {U}",
+    "Infelizmente não consigo, mas o anúncio está aqui: {U}",
+  ]);
+  for (const [g, exp, guest, t, ctx] of INDEP_60C.filter(([, , , t]) => !RESIDUAL.has(t)))
+    it(`${g} ${exp}${ctx ? " (reserva)" : ""}: ${(guest ?? "").slice(0, 30)} → ${t.slice(0, 40)}`, () => {
+      expect(got(guest, t, ctx === "R"), `${guest ?? "-"} → ${t}`).toBe(exp);
+    });
+  it("resíduos da 1ª execução (sem ajuste): o teste trava o comportamento atual", () => {
+    const rows = INDEP_60C.filter(([, , , t]) => RESIDUAL.has(t));
+    expect(rows).toHaveLength(2);
     for (const [, exp, guest, t, ctx] of rows)
       expect(got(guest, t, ctx === "R"), t).toBe(exp === "S" ? "O" : "S");
   });

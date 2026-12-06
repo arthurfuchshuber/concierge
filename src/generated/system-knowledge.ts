@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-06T23:22:33.517Z";
+export const GENERATED_AT = "2026-12-06T23:42:12.942Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3055,6 +3055,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
     "audience": [],
     "content_hash": "83fe426bf303fc8ec0d9243d19315198"
+  },
+  {
+    "doc_key": "rule:guestAsksHold",
+    "kind": "rule",
+    "title": "Regra — guestAsksHold",
+    "content": "A pergunta pede para reter a unidade/datas? Frase de titularidade/espera/posse, ou verbo de reter com unidade,\npronome ou destinatário em 1ª pessoa logo depois (ou clítico antes). Material (fotos, link) logo depois não é\nretenção (\"Can you save the photos for me?\"); particípio só conta com destinatário ou clítico (\"fica trancada\" é\nestado); \"hold on\" é esperar.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "164814931ea534439065db7f76831d18"
   },
   {
     "doc_key": "rule:GuestIdLookup",

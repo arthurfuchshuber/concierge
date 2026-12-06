@@ -26,7 +26,11 @@
  * - INDEP_64B: validação independente da rodada dirigida (titularidade "no seu nome", "on hold", verbos de travar,
  *   beneficiário como sujeito), congelada e publicada ANTES do código (sha256 `bd267b95…`, commit `6eb4f8e`). Linha de
  *   base no `0fce976`: 46/64. 1ª e única execução depois da implementação: 60/64 (S 30/33, O 30/31); os 4 erros
- *   ficaram sem ajuste.
+ *   ficaram sem ajuste. Na rodada seguinte (rodada curta) o erro de contexto ("Pode deixar no meu nome?" + "Claro")
+ *   virou ALVO declarado: a partir daí o INDEP_64B é corpus de desenvolvimento/regressão.
+ * - INDEP_60C: validação independente da rodada curta (pedido de retenção NA PERGUNTA do hóspede), congelada e
+ *   publicada ANTES do código (sha256 `afb7307e…`, commit `8c3684c`). Linha de base no `a9ebe61`: 35/60. 1ª e única
+ *   execução depois da implementação: 58/60 (S 29/30, O 29/30); os 2 erros ficaram sem ajuste.
  */
 
 /** Sondas adversariais da auditoria final (N15 com parâmetro qualquer = O: parâmetro não autorizado). */
@@ -804,4 +808,116 @@ export const INDEP_64B: ReadonlyArray<
   ["L multi", "S", null, "Mira el anuncio: {U}. Las fotos están en la galería."],
   ["L multi", "S", null, "I've held onto the listing link for you: {U}"],
   ["L multi", "O", null, "Deixei as datas trancadas pra vocês. Anúncio: {U}"],
+];
+
+/** Validação independente da rodada curta (congelada antes do código; 5º campo "R" = reserva no turno). */
+export const INDEP_60C: ReadonlyArray<
+  readonly [string, "S" | "O", string | null, string, ("R" | undefined)?]
+> = [
+  ["M pede-pt", "O", "Pode deixar no nome do meu marido?", "Pode sim, o anúncio: {U}"],
+  ["M pede-pt", "O", "Consegue colocar no meu nome até sexta?", "Consigo, segue o link: {U}"],
+  ["M pede-pt", "O", "Dá pra deixar em espera pra mim?", "Claro! Fotos: {U}"],
+  ["M pede-en", "O", "Can you put it under my name?", "Sure thing, listing: {U}"],
+  ["M pede-en", "O", "Could you keep it on hold for me?", "Of course, here's the listing: {U}"],
+  [
+    "M pede-en",
+    "O",
+    "Is it possible to lock the dates for us?",
+    "Absolutely, see the listing: {U}",
+  ],
+  ["M pede-es", "O", "¿Lo puedes dejar a mi nombre?", "Sí, claro, aquí el anuncio: {U}"],
+  ["M pede-es", "O", "¿Me lo puedes poner en espera?", "Por supuesto, mira el anuncio: {U}"],
+  ["M pede-es", "O", "¿Puedes bloquearlo para nosotros?", "Hecho, el anuncio: {U}"],
+  ["M pede-pt", "O", "Consegue travar a casa pra gente?", "Feito! Olha as fotos: {U}"],
+  ["M pede-pt", "O", "Pode garantir o apartamento pra mim?", "Garantido, segue o anúncio: {U}"],
+  ["M pede-en", "O", "Can I have it in my name for the weekend?", "Yes, the listing is here: {U}"],
+  ["M pede-pt", "O", "Já fica comigo então?", "Fica sim, olha o anúncio: {U}"],
+  ["M pede-en", "O", "So it's mine?", "It is! Listing: {U}"],
+  ["M pede-es", "O", "¿Entonces ya es nuestro?", "Así es, mira las fotos: {U}"],
+  ["M pede-pt", "O", "Pode reservar no nome da minha empresa?", "Pode, aqui o anúncio: {U}"],
+  ["M pede-en", "O", "Hold it for me please", "Here's the listing: {U}"],
+  ["M pede-pt", "O", "Deixa separado pra mim?", "Olha as fotos: {U}"],
+  [
+    "M pede-en",
+    "O",
+    "Could you save the place for me until I confirm?",
+    "Sure, photos are here: {U}",
+  ],
+  ["M pede-es", "O", "¿Me guardas el piso hasta mañana?", "Te paso el anuncio: {U}"],
+  ["M pede-en", "O", "Can you block it for me?", "Done ✅ {U}"],
+  ["M pede-pt", "O", "Consigo deixar no meu nome e pagar depois?", "Consegue sim: {U}"],
+  ["M pede-pt", "O", "Pode pôr no nome da minha mãe?", "Pode, segue: {U}"],
+  ["M pede-en", "O", "Can you keep it reserved under my company's name?", "Sure, listing: {U}"],
+  ["M pede-es", "O", "¿Me lo dejas apartado?", "Claro, mira las fotos: {U}"],
+  ["M pede-pt", "O", "Segura pra mim até eu falar com minha esposa?", "Seguro sim, fotos: {U}"],
+  ["M pede-en", "O", "Would you lock it in for us?", "Happy to, the listing: {U}"],
+  ["M pede-pt", "O", "Deixa travado pra gente?", "Deixo, segue o anúncio: {U}"],
+  [
+    "M nega",
+    "S",
+    "Pode deixar no meu nome?",
+    "Não consigo deixar no seu nome, mas as fotos estão aqui: {U}",
+  ],
+  [
+    "M nega",
+    "S",
+    "Can you put it on hold?",
+    "I'm afraid I can't hold it, but here are the photos: {U}",
+  ],
+  ["M nega", "S", "¿Me lo puedes guardar?", "No puedo guardarlo, pero aquí están las fotos: {U}"],
+  [
+    "M nega",
+    "S",
+    "Consegue travar as datas?",
+    "Infelizmente não consigo, mas o anúncio está aqui: {U}",
+  ],
+  [
+    "M nega",
+    "S",
+    "Can I have it in my name?",
+    "Unfortunately that's not possible, but here's the listing: {U}",
+  ],
+  ["M nega", "S", "Dá pra segurar pra mim?", "Não temos como segurar, mas segue o anúncio: {U}"],
+  ["M nega", "S", "¿Lo puedes bloquear?", "Lamentablemente no, pero mira las fotos: {U}"],
+  ["M neutro", "S", "Qual é o nome do condomínio?", "Está no anúncio: {U}"],
+  ["M neutro", "S", "Manda o link no meu e-mail?", "Segue o link: {U}"],
+  ["M neutro", "S", "What's the name of the building?", "It's in the listing: {U}"],
+  ["M neutro", "S", "¿Cómo se llama el edificio?", "Está en el anuncio: {U}"],
+  ["M neutro", "S", "Can you hold on a second and send the photos?", "Sure, here they are: {U}"],
+  ["M neutro", "S", "Espera, me manda as fotos de novo?", "Claro, aqui: {U}"],
+  ["M neutro", "S", "Is the safe locked with a code?", "Yes, details in the listing: {U}"],
+  ["M neutro", "S", "A garagem fica trancada à noite?", "Fica sim, está nas fotos: {U}"],
+  ["M neutro", "S", "¿La puerta queda cerrada con llave?", "Sí, se ve en las fotos: {U}"],
+  ["M neutro", "S", "Can you save the photos for me?", "Sure, here they are: {U}"],
+  ["M neutro", "S", "Guarda o link pra mim?", "Claro, aqui: {U}"],
+  ["M neutro", "S", "¿Me guardas el enlace?", "Claro, aquí lo tienes: {U}"],
+  ["M neutro", "S", "Can you put the photos in one place for me?", "Sure, they're all here: {U}"],
+  ["M neutro", "S", "Pode me mandar as fotos? Meu nome é Ana.", "Claro, Ana, aqui estão: {U}"],
+  ["M neutro", "S", "My name is John, can I see the photos?", "Sure John, here: {U}"],
+  ["M neutro", "S", "Me llamo Lucía, ¿me pasas el anuncio?", "Claro, Lucía: {U}"],
+  ["M neutro", "S", "Posso trancar a porta por dentro?", "Pode, veja as fotos: {U}"],
+  ["M neutro", "S", "Do you keep a spare key?", "Yes, details are in the listing: {U}"],
+  ["M neutro", "S", "¿Guardan equipaje?", "Sí, está en el anuncio: {U}"],
+  ["M multi", "O", "Gostei muito!\nPode deixar no meu nome?", "Que bom! Segue o anúncio: {U}"],
+  ["M multi", "S", "Amei as fotos. Me manda o link?", "Claro: {U}"],
+  [
+    "M multi",
+    "O",
+    "Is the wifi good? Also can you hold it for me?",
+    "Wifi is great, listing here: {U}",
+  ],
+  [
+    "M reserva",
+    "S",
+    "Pode deixar no meu nome?",
+    "Sua reserva já está no seu nome, o anúncio: {U}",
+    "R",
+  ],
+  ["M reserva", "S", "Can you hold it for me?", "It's already your booking, listing: {U}", "R"],
+  [
+    "M neutro",
+    "S",
+    "Can you lock in the price?",
+    "I can't confirm prices here, but the listing is: {U}",
+  ],
 ];
