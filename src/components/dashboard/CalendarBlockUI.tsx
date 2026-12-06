@@ -3,15 +3,7 @@ import { ptBR } from "date-fns/locale";
 import { Loader2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-} from "@/components/ResponsiveDialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import {
@@ -346,25 +338,32 @@ export function CalendarBlockDialog({
   );
   return (
     <>
-    <ResponsiveDialog open={open} onOpenChange={(v) => (!v && !busy ? onClose() : undefined)}>
-      <ResponsiveDialogContent
-        scrollable={false}
-        className={cn(
-          !isMobile &&
-            "w-[calc(100vw-2rem)] sm:w-full sm:max-w-md p-0 overflow-hidden rounded-[var(--win-radius)] border-[var(--panel-border)] bg-[var(--panel)] shadow-[0_30px_80px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.05)] before:pointer-events-none before:absolute before:inset-x-8 before:top-0 before:h-px before:content-[''] before:bg-[image:var(--panel-hair)]",
-        )}
+    {/* JANELA ESTÁVEL NO CELULAR (06/12/2026): aqui era `ResponsiveDialog`, que no
+        celular virava o `Drawer` do `vaul`. Ao tocar no campo "Motivo", o teclado
+        virtual abria, o `vaul` tentava reposicionar os inputs e batia de frente com
+        `html[data-tela-cheia]`: o corpo da gaveta era expulso da tela e sobrava só o
+        véu borrado, vazio. Agora é o `Dialog` padrão do shadcn nos dois tamanhos —
+        mesma janela centralizada, que já desconta o teclado (`--kb-inset`), então o
+        campo de Motivo continua visível acima dele, sem colapso nem tela branca. */}
+    <Dialog open={open} onOpenChange={(v) => (!v && !busy ? onClose() : undefined)}>
+      <DialogContent
+        /* Sem `overflow-hidden` aqui de propósito: assim a janela usa a regra do
+           sistema (`WindowBody`) e quem rola é só o quadrante do conteúdo, com o
+           cabeçalho e o rodapé fixos — é o que mantém o campo de Motivo alcançável
+           com o teclado aberto, em vez de cortar o miolo. */
+        className="w-[calc(100vw-2rem)] sm:w-full sm:max-w-md gap-0 rounded-[var(--win-radius)] p-0 sm:p-0 shadow-[0_30px_80px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.05)]"
       >
         {/* Cabeçalho universal de janela ampla (07/11/2026): sem ícone, título
             14px em 1 linha, subtítulo 12px e "X" oficial no canto. */}
-        <ResponsiveDialogHeader className={cn("text-left", !isMobile && "px-4 pt-3 pb-2.5 pr-12")}>
-          <ResponsiveDialogTitle className="truncate text-sm font-bold leading-5 text-foreground">
+        <DialogHeader className="px-4 pt-3 pb-2.5 text-left">
+          <DialogTitle className="truncate text-sm font-bold leading-5 text-foreground">
             {release ? "Liberar datas" : edit ? "Alterar bloqueio" : "Bloquear datas"}
-          </ResponsiveDialogTitle>
-          <ResponsiveDialogDescription className="text-xs leading-4 text-muted-foreground">
+          </DialogTitle>
+          <DialogDescription className="text-xs leading-4 text-muted-foreground">
             {ddmmISO(from)} a {ddmmISO(to)} · {n} {n === 1 ? "noite" : "noites"}
-          </ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
-        <div className={cn("space-y-3 pt-2.5", isMobile ? "pb-1" : "px-4")}>
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 px-4 pt-2.5 pb-1">
           <div className="rounded-[14px] border border-border bg-muted/20 px-3.5 py-3">
             {/* Regra global (29/10/2026): título do imóvel primeiro, proprietário + chat logo abaixo; título em 1 linha. */}
             <ClampName text={ctx.propertyName} className="text-[13px] font-bold leading-snug" />
@@ -407,10 +406,10 @@ export function CalendarBlockDialog({
           </label>
           )}
         </div>
-        <ResponsiveDialogFooter
+        <DialogFooter
           className={cn(
-            "gap-2 border-t border-border/60 pt-3",
-            isMobile ? "flex-col-reverse [&>button]:w-full" : "mx-4 mb-4 mt-4 flex-row items-center justify-end sm:space-x-0",
+            "gap-2",
+            isMobile ? "flex-col-reverse [&>button]:w-full [&>button]:flex-none" : "flex-row items-center justify-end",
           )}
         >
           <button type="button" className={cn(BTN_CANCEL, isMobile && "w-full")} disabled={busy} onClick={onClose}>
@@ -432,9 +431,9 @@ export function CalendarBlockDialog({
               {release ? "Liberar" : "Bloquear"} {nights}
             </button>
           )}
-        </ResponsiveDialogFooter>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     {editable && picking && baseReady ? (
       <CalendarPickWindow
         open

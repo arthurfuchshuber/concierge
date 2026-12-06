@@ -214,13 +214,60 @@ function toRanges(items: Array<{ date: string; values: Record<string, unknown> }
   return ranges;
 }
 
+/** Fontes que reconferem a disponibilidade inteira e podem FORÇAR o delta de uma divergência conhecida. */
+const RECONCILING_SOURCES = new Set(["real_availability", "full_sync"]);
+
+/**
+ * CHECAGEM DE CONSISTÊNCIA (06/12/2026): datas do alvo que JÁ têm um evento de
+ * disponibilidade com o valor desejado na outbox (pendente, enviando ou enviado).
+ * Uma data fora deste conjunto, com o cache local já marcando o valor desejado, é
+ * uma DIVERGÊNCIA CONHECIDA: o cache foi gravado mas o evento nunca chegou à fila
+ * (pedido interrompido entre o `upsert` e o `enqueueAri`) — e, sem forçar, o
+ * `cur.availability !== v` daria falso para sempre e o canal ficaria aberto.
+ */
+async function ariDatesWithQueuedAvailability(sb: any, roomTypeId: string, from: string, to: string, desired: number | boolean | null): Promise<Set<string>> {
+  const covered = new Set<string>();
+  const { data, error } = await sb
+    .from("channex_ari_outbox")
+    .select("date_from, date_to, payload")
+    .eq("kind", "availability")
+    .eq("room_type_id", roomTypeId)
+    .in("status", ["pending", "sending", "sent"])
+    .lte("date_from", to)
+    .gte("date_to", from);
+  // Falha de leitura NUNCA pode virar "está tudo enfileirado": o conjunto volta vazio
+  // e o delta é forçado (fail-safe: melhor reenviar do que deixar a data aberta).
+  if (error) {
+    console.error("[channex-ari] checagem de consistência da outbox falhou; delta será forçado", error);
+    return covered;
+  }
+  for (const r of (data ?? []) as Array<{ date_from: string; date_to: string; payload: any }>) {
+    if (Number(r.payload?.availability) !== Number(desired)) continue;
+    const lo = r.date_from > from ? r.date_from : from;
+    const hi = r.date_to < to ? r.date_to : to;
+    if (lo > hi) continue;
+    for (const d of eachDate(lo, hi)) covered.add(d);
+  }
+  return covered;
+}
+
 /**
  * Aplica alterações ao calendário interno e enfileira SOMENTE o delta
  * (campos/datas cujo valor realmente mudou). Retorna quantos itens entraram na fila.
+ *
+ * ORDEM (06/12/2026, incidente `2026-12-09` com o canal aberto): a fila
+ * `channex_ari_outbox` vem SEMPRE antes do cache local `channex_ari_calendar`.
+ * Era o contrário: o `upsert` gravava `availability = 0` e, se o pedido morresse
+ * ali, a outbox nunca recebia o evento; nas tentativas seguintes
+ * `cur.availability !== v` dava falso, a fila era ignorada e o Airbnb seguia
+ * aberto. Agora, se o enfileiramento falhar, o cache não é tocado e a próxima
+ * tentativa enxerga a divergência de novo.
  */
 export async function applyCalendarChanges(changes: CalendarChange[], userId: string | null, source = "delta") {
   const sb = await db();
   const outboxItems: OutboxInput[] = [];
+  /** Gravações do cache local ficam PENDURADAS até a outbox aceitar os deltas correspondentes. */
+  const pendingUpserts: Row[] = [];
 
   for (const ch of changes) {
     const dates = eachDate(ch.dateFrom, ch.dateTo);
@@ -235,6 +282,12 @@ export async function applyCalendarChanges(changes: CalendarChange[], userId: st
     const upserts: Row[] = [];
     const availDeltas: Array<{ date: string; values: Record<string, unknown> }> = [];
     const restrDeltas: Array<{ date: string; values: Record<string, unknown> }> = [];
+
+    // Só as fontes de reconciliação pagam a consulta extra da checagem de consistência.
+    const queued =
+      RECONCILING_SOURCES.has(source) && ch.fields.availability !== undefined && ch.fields.availability !== null && dates.length
+        ? await ariDatesWithQueuedAvailability(sb, ch.roomTypeId, dates[0]!, dates[dates.length - 1]!, ch.fields.availability)
+        : null;
 
     for (const date of dates) {
       const cur: Row = byDate.get(date) ?? ({ date } as Row);
@@ -263,23 +316,33 @@ export async function applyCalendarChanges(changes: CalendarChange[], userId: st
       if (ch.fields.availability !== undefined && ch.fields.availability !== null) {
         const v = ch.fields.availability;
         next.availability = v;
-        if (cur.availability !== v || source === "full_sync") availDeltas.push({ date, values: { availability: v } });
+        const diverged = cur.availability !== v;
+        /* Divergência conhecida: o cache já diz `v`, mas nenhum evento com esse
+           valor existe na outbox — o canal ficaria aberto para sempre. Força o delta. */
+        const forced = !diverged && queued != null && !queued.has(date);
+        if (diverged || forced || source === "full_sync") availDeltas.push({ date, values: { availability: v } });
       }
       if (Object.keys(rv).length) restrDeltas.push({ date, values: rv });
       upserts.push(next);
     }
 
-    if (upserts.length) {
-      const { error } = await sb.from("channex_ari_calendar").upsert(upserts, { onConflict: "rate_plan_id,date" });
-      if (error) throw new Error(error.message);
-    }
+    pendingUpserts.push(...upserts);
     for (const r of toRanges(availDeltas))
       outboxItems.push({ kind: "availability", propertyId: ch.propertyId, roomTypeId: ch.roomTypeId, dateFrom: r.from, dateTo: r.to, values: r.values });
     for (const r of toRanges(restrDeltas))
       outboxItems.push({ kind: "restrictions", propertyId: ch.propertyId, ratePlanId: ch.ratePlanId, dateFrom: r.from, dateTo: r.to, values: r.values });
   }
 
+  // 1º) A FILA: nada é gravado no cache local antes de o evento estar garantido na outbox.
   await enqueueAri(outboxItems, source, userId);
+  // 2º) O CACHE: só agora, com os deltas correspondentes enfileirados (ou sem divergência nenhuma).
+  // Alterações sobrepostas no mesmo plano/data iam para `upsert` separados antes (valia a última);
+  // num lote único o Postgres recusaria a mesma linha duas vezes, então a última vence aqui também.
+  const dedupedUpserts = [...new Map(pendingUpserts.map((r) => [`${r.rate_plan_id}|${r.date}`, r])).values()];
+  for (let i = 0; i < dedupedUpserts.length; i += 250) {
+    const { error } = await sb.from("channex_ari_calendar").upsert(dedupedUpserts.slice(i, i + 250), { onConflict: "rate_plan_id,date" });
+    if (error) throw new Error(error.message);
+  }
   return { enqueued: outboxItems.length };
 }
 

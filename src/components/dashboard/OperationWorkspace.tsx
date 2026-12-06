@@ -7852,6 +7852,27 @@ function OccupancyPanel({
    *  gêmeo, nos dois sentidos — pela Channex. Roda fora do pedido de gravar para a tela nunca ficar presa. */
   async function syncListings(realPropertyId: string, release: boolean, updated = false) {
     const tid = toast.loading(updated ? "Atualizando as datas nos anúncios…" : release ? "Reabrindo as datas nos anúncios…" : "Fechando as datas nos anúncios…");
+    /* PRAZO DEFENSIVO DO AVISO (06/12/2026): a chamada à Channex pode levar
+       dezenas de segundos — ou travar numa conexão ruim — e o toast de
+       "carregando" ficava preso na tela para sempre. O desfecho visual tem agora
+       prazo máximo determinístico de 12 s: se o servidor responder antes, vale a
+       resposta dele (sucesso ou aviso); passados os 12 s sem resposta, o toast de
+       loading é trocado pelo aviso de que o bloqueio já está salvo no sistema e a
+       sincronização segue em segundo plano. Um toast de `loading` NUNCA fica sem
+       desfecho — a gravação no ConciergeIA já aconteceu antes desta função. */
+    let settled = false;
+    const deadline = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      toast.info("Bloqueio salvo no sistema. A sincronização com os canais continua em segundo plano.", { id: tid });
+    }, 12_000);
+    /** Dá o desfecho do toast só se o prazo ainda não tiver vencido (um desfecho só, sempre). */
+    const settle = (show: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      show();
+    };
     try {
       const call = () => syncBlockFn({ data: { ownerId: blockOwnerId, propertyId: realPropertyId } });
       // Uma nova tentativa silenciosa antes de avisar: oscilações curtas de conexão não viram alerta.
@@ -7861,6 +7882,26 @@ function OccupancyPanel({
         r = await call();
       }
       if (r.connected && !r.ok) {
+        settle(() =>
+          toast.warning(
+            updated
+              ? "Bloqueio alterado aqui, mas não consegui atualizar as datas nos anúncios. Tente de novo em alguns minutos."
+              : release
+                ? "Datas liberadas aqui, mas não consegui reabri-las nos anúncios. Tente de novo em alguns minutos."
+                : "Bloqueio salvo aqui, mas não consegui fechar as datas nos anúncios. Tente de novo em alguns minutos.",
+            { id: tid },
+          ),
+        );
+      } else if (r.connected) {
+        settle(() =>
+          toast.success(updated ? "Bloqueio atualizado em todos os anúncios." : release ? "Datas liberadas em todos os anúncios." : "Datas bloqueadas em todos os anúncios.", { id: tid }),
+        );
+      } else {
+        settle(() => toast.success(updated ? "Bloqueio alterado." : release ? "Datas liberadas." : "Bloqueio salvo.", { id: tid }));
+      }
+    } catch (e) {
+      console.error("[manual-block] envio aos anúncios falhou", e);
+      settle(() =>
         toast.warning(
           updated
             ? "Bloqueio alterado aqui, mas não consegui atualizar as datas nos anúncios. Tente de novo em alguns minutos."
@@ -7868,22 +7909,10 @@ function OccupancyPanel({
               ? "Datas liberadas aqui, mas não consegui reabri-las nos anúncios. Tente de novo em alguns minutos."
               : "Bloqueio salvo aqui, mas não consegui fechar as datas nos anúncios. Tente de novo em alguns minutos.",
           { id: tid },
-        );
-      } else if (r.connected) {
-        toast.success(updated ? "Bloqueio atualizado em todos os anúncios." : release ? "Datas liberadas em todos os anúncios." : "Datas bloqueadas em todos os anúncios.", { id: tid });
-      } else {
-        toast.success(updated ? "Bloqueio alterado." : release ? "Datas liberadas." : "Bloqueio salvo.", { id: tid });
-      }
-    } catch (e) {
-      console.error("[manual-block] envio aos anúncios falhou", e);
-      toast.warning(
-        updated
-          ? "Bloqueio alterado aqui, mas não consegui atualizar as datas nos anúncios. Tente de novo em alguns minutos."
-          : release
-            ? "Datas liberadas aqui, mas não consegui reabri-las nos anúncios. Tente de novo em alguns minutos."
-            : "Bloqueio salvo aqui, mas não consegui fechar as datas nos anúncios. Tente de novo em alguns minutos.",
-        { id: tid },
+        ),
       );
+    } finally {
+      clearTimeout(deadline);
     }
   }
   async function releaseBlock(whole = false) {
@@ -7911,11 +7940,31 @@ function OccupancyPanel({
           ],
         };
       });
+      /* CACHE DOS BLOQUEIOS NA MESMA HORA (06/12/2026): `blockPermQ` tem
+         `staleTime: 60 s`, então só invalidar depois da resposta do servidor
+         deixava o bloqueio liberado vivo no cache. Ao tocar na data recém-liberada,
+         `manualBlockAt` achava esse bloqueio velho e reabria a barra "Liberar
+         datas". O id liberado sai do cache JÁ (sem esperar a rede), junto com a
+         atualização de `dash-occupancy`; os pedaços que sobram entram com o id real
+         logo que o servidor os cria. */
+      qcBlock.setQueriesData({ queryKey: ["manual-blocks"] }, (old: unknown) => {
+        const o = old as { blocks?: Array<{ id: string }> } | undefined;
+        if (!o || !Array.isArray(o.blocks)) return old;
+        return { ...o, blocks: o.blocks.filter((b) => b.id !== tapped.id) };
+      });
       await removeBlockFn({ data: { ownerId: blockOwnerId, propertyId: realId, id: blockTap.id } });
       if (remainders.length) {
         try {
           for (const r of remainders) {
-            await createBlockFn({ data: { ownerId: blockOwnerId, propertyId: realId, from: r.from, to: r.to, note: tapped.note ?? null } });
+            const made = await createBlockFn({ data: { ownerId: blockOwnerId, propertyId: realId, from: r.from, to: r.to, note: tapped.note ?? null } });
+            const madeId = (made as { id?: string } | null)?.id;
+            if (madeId) {
+              qcBlock.setQueriesData({ queryKey: ["manual-blocks"] }, (old: unknown) => {
+                const o = old as { blocks?: unknown[] } | undefined;
+                if (!o || !Array.isArray(o.blocks)) return old;
+                return { ...o, blocks: [...o.blocks, { id: madeId, propertyId: realId, from: r.from, to: r.to, note: tapped.note ?? null }] };
+              });
+            }
           }
         } catch (partialErr) {
           // Não deixa o bloqueio original "sumir" se a recriação do que sobrou falhar: devolve ele inteiro.
