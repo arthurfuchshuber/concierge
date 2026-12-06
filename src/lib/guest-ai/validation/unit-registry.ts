@@ -69,6 +69,12 @@ export interface TurnUnitRegistry {
   localities: readonly string[];
   /** Nomes de pessoas conhecidas no turno (interlocutor), dobrados: nunca são unidades. */
   personNames: readonly string[];
+  /**
+   * Link oficial do PRÓPRIO anúncio exatamente como veio do Dossiê (`link_do_anuncio`), só se ficou registrado no
+   * principal (formato oficial, sem conflito). A exceção de compartilhamento exige o link escrito idêntico a ele.
+   * Nunca vai à auditoria.
+   */
+  primaryListingUrl?: string | null;
   /** Itens recusados na montagem, por motivo (só contagens). `linkConflict`: um mesmo `/rooms/<id>` reivindicado por
    * imóveis diferentes (nenhum dos dois fica com o link: fail-closed, nunca sobrescrita silenciosa). */
   discarded: {
@@ -256,6 +262,7 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
   if (prop && prop.tenantId !== tenantId) discarded.tenantMismatch += 1;
   else if (prop && prop.id !== propertyId) discarded.propertyMismatch += 1;
   let primary: UnitRegistryEntry | null = null;
+  let primaryListingUrl: string | null = null;
   if (primaryOk) {
     primary = upsert(`prop:${propertyId}`, () => fresh(`prop:${propertyId}`, true));
     addName(primary, prop.name);
@@ -273,7 +280,10 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
     // Link oficial do próprio anúncio (só identidade): nunca montado a partir de id, nome ou outro dado.
     const pl = input.primaryListing;
     if (pl && airbnbRoomsId(pl.url, { officialOnly: true })) {
-      if (addRooms(primary, pl.url)) addSource(primary, { kind: "primary", ref: pl.ref });
+      if (addRooms(primary, pl.url)) {
+        addSource(primary, { kind: "primary", ref: pl.ref });
+        primaryListingUrl = pl.url.trim();
+      }
     } else if (pl) discarded.invalidLink += 1;
     // Estadia da própria reserva: a unidade é a da reserva no período dela (não é oferta nova).
     const st = g.stay;
@@ -476,6 +486,12 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
     historyTexts: Object.freeze(input.historyTexts.map((t) => foldText(t))),
     localities: Object.freeze(localities),
     personNames: Object.freeze(personNames),
+    // conflito posterior (o mesmo `/rooms/<id>` reivindicado por outro imóvel) tira o link do principal: some aqui também
+    primaryListingUrl:
+      primaryListingUrl &&
+      primary?.roomsId === airbnbRoomsId(primaryListingUrl, { officialOnly: true })
+        ? primaryListingUrl
+        : null,
     discarded,
   });
 }

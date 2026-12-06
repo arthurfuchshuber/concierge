@@ -27,6 +27,7 @@ import { issue } from "@/lib/guest-ai/trust";
 import { conversationContext } from "./helpers/b21-fixtures";
 import { ctx as chainCtx, harness, history, v6, TURN_FIELDS } from "./helpers/b23-chain";
 import { P1, T1 as PT1, portfolioDb, portfolioTables } from "./helpers/b22-portfolio";
+import { AUDIT_66, BLIND_38, HOLDOUT_62 } from "./helpers/link-principal-corpus";
 
 const T1 = "t1";
 const T2 = "t2";
@@ -347,27 +348,21 @@ const SHARE_CASES: Array<[string, "S" | "O", string]> = [
 describe("Revisão do 3b33d33 · exceção do link próprio só para compartilhamento", () => {
   const r = reg();
   const run = (t: string) => checkUnitMentions(t.replace("{U}", PRIMARY_URL), r);
-  // falsos positivos conhecidos (compartilhamento legítimo barrado): custam uma nova tentativa, nunca liberam oferta
+  // falsos positivos conhecidos (compartilhamento legítimo barrado): custam uma nova tentativa, nunca liberam oferta.
+  // Correção final: "opções de cama" deixou de ser FP (colocação neutra); "reserva"/"booking" seguem na lista comercial.
   const KNOWN_FP = new Set([
     "Para ver as fotos da sua reserva, acesse o anúncio: {U}",
-    "O anúncio tem fotos de todos os ambientes e as opções de cama: {U}",
     "Here is the link to the listing for your booking details: {U}",
   ]);
-  for (const [g, exp, t] of SHARE_CASES.filter(
-    ([g, , t]) => !g.startsWith("R") && !KNOWN_FP.has(t),
-  ))
+  // correção final: o grupo R (convites sem palavra das listas antigas) passou a ser coberto pelas famílias
+  for (const [g, exp, t] of SHARE_CASES.filter(([, , t]) => !KNOWN_FP.has(t)))
     it(`${g} ${exp === "S" ? "passa" : "bloqueia"}: ${t.replace(/\n/g, " ").slice(0, 70)}`, () => {
       const c = run(t);
       if (exp === "S") expect(c.blocks, t).toEqual([]);
       else expect(c.blocks, t).toContain("text_unit_not_offerable");
     });
-  it("todos os casos A/G passam, exceto os 3 falsos positivos conhecidos", () => {
-    for (const [g, , t] of SHARE_CASES.filter(([g]) => g.startsWith("A") || g.startsWith("G")))
-      expect(run(t).blocks.length > 0, `${g} ${t}`).toBe(KNOWN_FP.has(t));
-  });
-  it("resíduo R (convite sem nenhuma palavra das listas): continua passando — limite documentado, sem cobertura total", () => {
-    for (const [, , t] of SHARE_CASES.filter(([g]) => g.startsWith("R")))
-      expect(run(t).blocks, t).toEqual([]);
+  it("os 2 falsos positivos conhecidos continuam barrados com o código específico (resíduo documentado)", () => {
+    for (const t of KNOWN_FP) expect(run(t).blocks, t).toEqual(["text_unit_not_offerable"]);
   });
   it("com reserva, o período da estadia já é N3: as frases que citam a reserva passam sem a exceção", () => {
     const base = ctxOf({});
@@ -389,16 +384,239 @@ describe("Revisão do 3b33d33 · exceção do link próprio só para compartilha
       historyTexts: [],
       primaryListing: { url: PRIMARY_URL, ref: PRIMARY_REF },
     });
-    for (const t of [...KNOWN_FP].filter((x) => /reserva|booking/.test(x)))
+    for (const t of KNOWN_FP)
       expect(checkUnitMentions(t.replace("{U}", PRIMARY_URL), rs).blocks, t).toEqual([]);
   });
-  it("negação numa oração não libera a oferta de outra oração", () => {
-    expect(run("Não tenho mais fotos aqui, mas pode reservar pelo anúncio: {U}").blocks).toContain(
-      "text_unit_not_offerable",
-    );
+});
+
+// ─────────── correção final da Fase 1 (auditoria do ebbd96d): segmentação, famílias, URL, compartilhamento ───────────
+describe("Correção final · negação local: frases separadas no texto ORIGINAL, antes de dobrar", () => {
+  const r = reg();
+  const blocks = (t: string) => checkUnitMentions(t.replace("{U}", PRIMARY_URL), r).blocks;
+  // nenhuma destas frases tem palavra da lista comercial: só a segmentação decide (falham se a frase não for cortada)
+  const NEG_THEN_OFFER = [
+    "Não tenho mais fotos. Está livre pra você, veja o anúncio: {U}",
+    "Nem precisa pedir mais fotos. Está disponível pra você, veja o anúncio: {U}",
+    "Not much else to show. It's available for you, check the listing: {U}",
+    "No hay más fotos. Está libre para ti, mira el anuncio: {U}",
+    "nao tenho video. esta livre pra voce, olha o anuncio: {U}",
+  ];
+  const OFFER_THEN_NEG = [
+    "Está disponível pra você. Não tenho vídeo, mas o anúncio está aqui: {U}",
+    "It's available for you. I don't have videos, but here is the listing: {U}",
+    "Está libre para ti. No tengo vídeos, pero aquí está el anuncio: {U}",
+  ];
+  const NEG_SAME_CLAUSE = [
+    "Infelizmente não está disponível, mas as fotos estão no anúncio: {U}",
+    "It's not available, sorry, but the photos are on the listing: {U}",
+    "No está disponible, pero las fotos están en el anuncio: {U}",
+  ];
+  it("negação numa frase não anula a oferta da frase seguinte (pt/en/es, inclusive tudo em minúsculas)", () => {
+    for (const t of NEG_THEN_OFFER) {
+      expect(t.replace("{U}", ""), t).not.toMatch(/reserv|book|confirm|garant|solicit/i);
+      expect(blocks(t), t).toEqual(["text_unit_not_offerable"]);
+    }
+  });
+  it("oferta numa frase seguida de negação em outra continua oferta", () => {
+    for (const t of OFFER_THEN_NEG) expect(blocks(t), t).toEqual(["text_unit_not_offerable"]);
+  });
+  it("negação DEPOIS do sinal, na mesma oração, não anula a oferta (sinais só das famílias, fora do léxico global)", () => {
+    for (const t of [
+      "Há disponibilidade e nunca lota: {U}",
+      "It's free for you and never crowded: {U}",
+      "Hay disponibilidad y nunca se llena: {U}",
+    ])
+      expect(blocks(t), t).toEqual(["text_unit_not_offerable"]);
+  });
+  it("negação na MESMA oração da disponibilidade não é oferta: o compartilhamento passa", () => {
+    for (const t of NEG_SAME_CLAUSE) expect(blocks(t), t).toEqual([]);
+  });
+});
+
+describe("Correção final · famílias com contexto (positivos e negativos por família)", () => {
+  const r = reg();
+  const blocks = (t: string) => checkUnitMentions(t.replace("{U}", PRIMARY_URL), r).blocks;
+  const FAMILIES: Record<string, { offer: string[]; neutral: string[] }> = {
+    disponibilidade: {
+      offer: [
+        "Há disponibilidade para vocês! Veja as fotos no anúncio: {U}",
+        "Ainda tem vaga, veja o anúncio: {U}",
+        "Good news, it's still free! See the listing: {U}",
+        "We have availability, take a look at the photos: {U}",
+        "Tenemos disponibilidad, aquí está el anuncio: {U}",
+        "There's room for you, the listing is here: {U}",
+      ],
+      neutral: [
+        "Você pode conferir a disponibilidade direto no calendário do anúncio: {U}",
+        "O anúncio tem fotos do quarto e da varanda com vista livre para o mar: {U}",
+        "The listing has photos of the open kitchen: {U}",
+        "Parking is free and the photos are on the listing: {U}",
+        "Puedes consultar la disponibilidad en el anuncio: {U}",
+        "O armário tem espaço para acomodar as malas, dá pra ver nas fotos do anúncio: {U}",
+      ],
+    },
+    convite: {
+      offer: [
+        "Vem pra cá! O anúncio está aqui: {U}",
+        "Come on over, the pictures are here: {U}",
+        "¡Vente con nosotros! Las fotos están aquí: {U}",
+        "É só clicar no anúncio e o apartamento é de vocês: {U}",
+        "One click on the listing and it's yours: {U}",
+      ],
+      neutral: [
+        "Claro, aqui está o anúncio para você mostrar à sua família: {U}",
+        "Of course, here's the listing so you can show your friends: {U}",
+        "Claro, aquí tienes el anuncio para enseñárselo a tu familia: {U}",
+      ],
+    },
+    urgencia: {
+      offer: [
+        "Não deixe passar, o anúncio é este: {U}",
+        "Don't miss it, the listing is here: {U}",
+        "No te lo pierdas, aquí está el anuncio: {U}",
+        "Ninguém pegou ainda, corre lá no anúncio: {U}",
+      ],
+      neutral: ["Não esqueça de ver as fotos da cozinha no anúncio: {U}"],
+    },
+    pedido: {
+      offer: [
+        "Gostou? Então é só clicar no anúncio e mandar o pedido: {U}",
+        "Like it? Just hit the button on the listing page: {U}",
+        "¿Te gusta? Solo tienes que pulsar el botón del anuncio: {U}",
+      ],
+      neutral: [
+        "Clique no link para ver todas as fotos: {U}",
+        "Tap the link to see all the photos: {U}",
+      ],
+    },
+    periodo: {
+      offer: [
+        "Para o fim de semana, olha as fotos no anúncio: {U}",
+        "Para o Réveillon, as fotos estão no anúncio: {U}",
+        "For Christmas, here are the photos: {U}",
+        "Para el puente, mira las fotos del anuncio: {U}",
+        "For next week, here's the listing: {U}",
+        "Os dias que você pediu estão tranquilos por aqui, veja as fotos: {U}",
+      ],
+      neutral: [
+        "No fim de semana a feira da praça funciona até tarde; as fotos do apartamento estão no anúncio: {U}",
+        "On weekends the bakery opens early; the photos are on the listing: {U}",
+        "Para o dia a dia, a cozinha tem tudo, como mostram as fotos do anúncio: {U}",
+        "A sala é bem iluminada durante o dia, dá para ver nas fotos: {U}",
+        "Não está disponível nessas datas, mas as fotos estão no anúncio: {U}",
+      ],
+    },
+  };
+  for (const [family, { offer, neutral }] of Object.entries(FAMILIES)) {
+    it(`${family}: afirmação/convite ⇒ exige N3`, () => {
+      for (const t of offer) expect(blocks(t), t).toEqual(["text_unit_not_offerable"]);
+    });
+    it(`${family}: menção neutra ou negada localmente ⇒ compartilhamento passa`, () => {
+      for (const t of neutral) expect(blocks(t), t).toEqual([]);
+    });
+  }
+});
+
+describe("Correção final · o link escrito tem de ser EXATAMENTE o do Dossiê", () => {
+  const r = reg();
+  it("parâmetros (datas, hóspedes ou qualquer outro) tiram a exceção: volta a exigir N3, sem reconstruir o link", () => {
+    for (const q of [
+      "?check_in=2026-12-20&check_out=2026-12-22",
+      "?checkin=2026-12-20",
+      "?adults=2",
+      "?guests=3",
+      "?source_impression_id=abc",
+    ])
+      expect(
+        checkUnitMentions(`As fotos estão no anúncio: ${PRIMARY_URL}${q}`, r).blocks,
+        q,
+      ).toEqual(["text_unit_not_offerable"]);
+  });
+  it("o link idêntico ao do Dossiê (inclusive com pontuação no fim da frase) passa; variação de domínio não", () => {
+    expect(checkUnitMentions(`As fotos estão no anúncio: ${PRIMARY_URL}.`, r).blocks).toEqual([]);
     expect(
-      run("Não tenho como mandar fotos por aqui, mas estão todas no anúncio: {U}").blocks,
-    ).toEqual([]);
+      checkUnitMentions("As fotos estão no anúncio: https://airbnb.com.br/rooms/9000001", r).blocks,
+    ).toEqual(["text_unit_not_offerable"]);
+  });
+  it("registro guarda o link do Dossiê só quando o principal ficou com ele (conta errada ou conflito ⇒ nulo)", () => {
+    expect(r.primaryListingUrl).toBe(PRIMARY_URL);
+    expect(reg({ tenantOfContext: T2 }).primaryListingUrl ?? null).toBeNull();
+    expect(
+      reg({ primaryListing: { url: `${PRIMARY_URL}?x=1`, ref: PRIMARY_REF } }).primaryListingUrl ??
+        null,
+    ).toBeNull();
+    const conflict = reg({
+      cal: calendar("p1", { alternatives: [{ ...altN3(2, "Loft Azul"), url: PRIMARY_URL }] }),
+    });
+    expect(conflict.discarded.linkConflict).toBeGreaterThan(0);
+    expect(conflict.primaryListingUrl ?? null).toBeNull();
+  });
+  it("alternativa do portfólio: link com ou sem parâmetros, em frase de compartilhamento, continua exigindo N3", () => {
+    const rr = reg({
+      cal: calendar("p1", { alternatives: [{ ...altN3(2, "Loft Azul"), checkin: undefined }] }),
+    });
+    for (const t of [
+      `As fotos do Loft Azul estão no anúncio: ${rooms(2)}`,
+      `As fotos estão no anúncio: ${rooms(2)}?adults=2`,
+      `Fotos: ${PRIMARY_URL} e também ${rooms(2)}`,
+    ])
+      expect(checkUnitMentions(t, rr).blocks, t).toContain("text_unit_not_offerable");
+  });
+});
+
+describe("Correção final · compartilhamentos legítimos preservados", () => {
+  const r = reg();
+  it("posse de fotos/link, link sozinho e resposta curta a pedido de fotos passam", () => {
+    for (const t of [
+      "Temos fotos de todos os cômodos no anúncio: {U}",
+      "We have photos of every room on the listing: {U}",
+      "Tenho aqui o link do anúncio com as fotos: {U}",
+      "Tengo aquí el enlace del anuncio: {U}",
+      "As fotos da área de hospedagem estão no anúncio: {U}",
+      "{U}",
+      "Aqui: {U}",
+      "Sure, here you go: {U}",
+    ])
+      expect(checkUnitMentions(t.replace("{U}", PRIMARY_URL), r).blocks, t).toEqual([]);
+  });
+});
+
+describe("Correção final · corpora (cada frase individualmente)", () => {
+  const r = reg();
+  const got = (t: string) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL).replace("{A}", rooms(2)), r).blocks.length
+      ? "O"
+      : "S";
+  // resíduo medido no conjunto cego: convites/ofertas sem nenhuma família (despedida, reserva informal, "open")
+  const BLIND_RESIDUAL = new Set([
+    "It's open for your trip, see the listing: {U}",
+    "Hay hueco para vosotros, aquí está el anuncio: {U}",
+    "See you soon! The listing is here: {U}",
+    "¡Nos vemos pronto! Las fotos están aquí: {U}",
+    "Até breve! As fotos estão no anúncio: {U}",
+    "Separei o apartamento pra você, olha o anúncio: {U}",
+    "I'll hold it for you, here's the listing: {U}",
+  ]);
+  for (const [name, corpus] of [
+    ["auditoria", AUDIT_66],
+    ["segundo conjunto", HOLDOUT_62],
+    ["cego", BLIND_38],
+  ] as const)
+    for (const [g, exp, t] of corpus.filter(([, , t]) => !BLIND_RESIDUAL.has(t)))
+      it(`${name} · ${g} ${exp}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
+        expect(got(t), t).toBe(exp);
+      });
+  it("resíduo do conjunto cego: ofertas que ainda passam (limite léxico, sem cobertura semântica total)", () => {
+    for (const t of BLIND_RESIDUAL) {
+      expect(
+        BLIND_38.some(([, e, x]) => x === t && e === "O"),
+        t,
+      ).toBe(true);
+      expect(got(t), t).toBe("S");
+    }
+  });
+  it("resíduo elíptico: afirmação sem o adjetivo depois de pergunta negada ainda passa (documentado)", () => {
+    expect(got("Não está disponível nessas datas? Está sim, olha o anúncio: {U}")).toBe("S");
   });
 });
 

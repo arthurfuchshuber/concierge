@@ -25,7 +25,7 @@
 import { extractMentionedDates } from "@/lib/guest-ai/calendar-occupancy";
 import type { TurnUnitRegistry, UnitPeriod, UnitRegistryEntry } from "./unit-registry";
 
-export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.1";
+export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.2";
 
 export const UNIT_BLOCKS = [
   "text_unit_unverified",
@@ -647,25 +647,147 @@ function inHistory(m: UnitMention, reg: TurnUnitRegistry): boolean {
 
 const DATE_DETECTION_ANCHOR = "2000-01-01";
 
-/** Exclusivo da exceção do link próprio (não muda o léxico global da Fase 1): convite comercial ou período. */
-const SHARE_BLOCKERS =
-  /\b(?:reserv\w*|book\w*|confirm\w*|fech(?:ar|e|a)|finaliz\w*|conclu(?:ir|a|ia)|solicit\w*|request\w*|garant\w*|asegur\w*|secure|lock in|aprovei\w*|pegar|grab|abert[oa]s|open|abiert[oa]s|hosped\w*|host you|estadia|estancia|stay|alojamiento|noites?|nights?|noches?|datas?|dates?|fechas?|periodo|period|diarias?|esperamos|te espero)\b/;
+// ───────────── exceção do link próprio: compartilhamento × oferta (correção final da Fase 1, 06/12/2026) ─────────────
+// Tudo abaixo é EXCLUSIVO da exceção do link próprio: o léxico global da Fase 1 (`OFFER_CUE_STRONG`, `NEGATION`,
+// `clauseOffers` nas menções) não muda. Na dúvida, a exceção não vale e o link volta a exigir N3.
+
+/** Convite/ação comercial: vale em qualquer ponto da resposta, negado ou não ("não deixe de reservar" segue convite). */
+const SHARE_COMMERCE =
+  /\b(?:reserv\w*|book\w*|confirm\w*|fechar|feche|finaliz\w*|conclu(?:ir|a|ia)|solicit\w*|request\w*|garant\w*|asegur\w*|secure|lock in|aprovei\w*|pegar|grab|hosped\w*|host you|esperamos|te espero)\b/;
 /** Moldura positiva de compartilhamento (catálogo `link_do_anuncio`: fotos, ver o anúncio). */
 const SHARE_FRAME =
-  /\b(?:fotos?|fotografias?|imagens?|imagenes|photos?|pictures?|descricao|descripcion|description|detalhes|details|detalles|comodidades|amenities|anuncio|listing|link|enlace|pagina|page)\b/;
+  /\b(?:fotos?|fotografias?|imagens?|imagenes|photos?|pictures?|images?|videos?|descricao|descripcion|description|detalhes|details|detalles|comodidades|amenities|anuncio|listing|link|enlace|pagina|page)\b/;
+/** Negação local da exceção: a global + formas do inglês e do espanhol que a global não tem. */
+const SHARE_NEGATION =
+  /\b(?:nao|nem|nunca|sem|not|never|isn'?t|aren'?t|don'?t|doesn'?t|do not|does not|no (?:esta|estan|hay|queda|quedan|tengo|tenemos)|ya no|nenhuma?)\b/;
 
 /**
- * Link do principal SEM N3 só como compartilhamento (revisão complementar do 3b33d33, 06/12/2026). Vale a RESPOSTA
- * inteira, não só a frase do link: moldura de compartilhamento presente, nenhuma oração com oferta não negada (a
- * negação só vale dentro da própria oração), nenhum convite comercial ou período, nenhuma data. Na dúvida, exige N3.
+ * Famílias com contexto (cada uma testada só dentro da ORAÇÃO; negação local antes do sinal ou dentro dele):
+ * - disponibilidade AFIRMADA: verbo de estado + livre/disponível/free/libre…, "livre pra você", "há/temos
+ *   disponibilidade/vaga", "there's room for you", "hay sitio para…". A palavra sozinha ("vista livre", "open
+ *   kitchen", "confira a disponibilidade no anúncio") não conta;
+ * - convite para vir/ocupar ("vem pra cá", "come over", "te esperamos", "é de vocês", "it's yours", "ainda dá tempo");
+ * - urgência/escassez ("não deixe passar", "ninguém pegou ainda", "don't miss"): a negação faz parte do convite, então
+ *   esta família NÃO é anulada por negação;
+ * - ação de pedido no anúncio ("mandar o pedido", "hit the button", "pulsar el botón");
+ * - período: noites/datas/estadia citadas, ou feriado/fim de semana/réveillon/Natal… COM alvo ("para o", "this",
+ *   "next", "esse"…), "esses dias"/"this week", ou "os dias que você pediu". "No fim de semana a feira abre", "para o
+ *   dia a dia" e "durante o dia" não contam.
  */
-function primaryLinkShareOnly(text: string, today: string | null): boolean {
-  const folded = foldText(text.replace(/https?:\/\/\S+/g, " "));
-  if (!SHARE_FRAME.test(folded) || SHARE_BLOCKERS.test(folded)) return false;
-  for (const s of splitSentences(folded))
-    for (const [a, b] of clauseBounds(s.text)) if (clauseOffers(s.text.slice(a, b))) return false;
+type ShareFamily = "disponibilidade" | "convite" | "urgencia" | "pedido" | "periodo";
+const SHARE_FAMILIES: ReadonlyArray<readonly [ShareFamily, RegExp]> = [
+  [
+    "disponibilidade",
+    /\b(?:esta|estao|estara|estarao|fica|ficam|ficou|segue|seguem|continua|continuam|is|it'?s|are|remains?|stays?|sigue|siguen|estan|queda|quedan)\b(?:\s+\S+){0,3}?\s+(?:livres?|disponive(?:l|is)|vag[oa]s?|desocupad[oa]s?|free|available|vacant|libres?|disponibles?)\b/,
+  ],
+  [
+    "disponibilidade",
+    /\b(?:livres?|disponive(?:l|is)|free|available|vacant|libres?|disponibles?)\s+(?:pra|para|for|a)\s+(?:voce|voces|vc|vcs|you|ti|usted|ustedes|vos|vosotros|o senhor|a senhora|sua|seu|your|tu|sus?)\b/,
+  ],
+  [
+    "disponibilidade",
+    /\b(?:ha|tem|temos|tenho|existe|there'?s|there is|there are|we have|we'?ve got|hay|tenemos|tengo|queda|quedan)\b(?:\s+\S+){0,2}?\s+(?:disponibilidade|vagas?|availability|vacanc(?:y|ies)|disponibilidad)\b/,
+  ],
+  [
+    "disponibilidade",
+    /\b(?:ha|tem|temos|there'?s|there is|we have|we'?ve got|hay|tenemos|queda)\s+(?:\S+\s+)?(?:room|space|lugar|espaco|sitio)\s+(?:for|para|pra)\s+(?:voce|voces|vcs?|you|ti|usted|ustedes|vosotros|todos|all of you|o grupo|seu grupo|your group|tu grupo|sua familia|your family|tu familia)\b/,
+  ],
+  [
+    "convite",
+    /\b(?:vem pra ca|vem pra c[aá]|venha\w*|vem (?:ficar|passar|curtir)|cola aqui|bora|come (?:on )?over|come stay|vente|venid|venga\w*|te esperamos|os esperamos|esperando (?:por )?(?:voce|voces|vcs?|you|ustedes|ti)|waiting for you|receber (?:voce|voces|vcs?|o senhor|a senhora)|welcome you|have you (?:here|over|with us)|recibirte|recibiros|recibirlos|e (?:todo )?de (?:voce|voces|vcs?)|e (?:todo )?seu|e (?:toda )?sua|it'?s (?:all )?yours|es (?:todo )?tuyo|es vuestro|es suyo|pra (?:voce|voces) virem|para (?:voce|voces) virem|puedes venir|pueden venir|todavia puedes|you can (?:still )?come|pode(?:m)? vir|ainda da tempo|ainda d[aá] pra|still time|prazer (?:em )?(?:ter|receber) (?:voce|voces|vcs?)|(?:glad|happy|love|delighted) to have you|encaixar (?:voce|voces|vcs?)|fit you in|acomodar(?:los|las|te|vos|lhes)|acomodar (?:voce|voces|vcs?)|accommodate you|so falta (?:voce|voces)|solo faltas? tu)\b/,
+  ],
+  [
+    "urgencia",
+    /\b(?:nao (?:deixe|perca)|don'?t miss|no te (?:lo )?pierdas|no (?:lo )?dejes pasar|ninguem (?:pegou|reservou)|ainda ninguem|nobody(?: has)? (?:taken|booked)|no one has (?:taken|booked)|nadie (?:lo )?(?:ha )?(?:cogido|reservado|tomado)|corre (?:la|ali|que)|corra|hurry|date prisa)\b/,
+  ],
+  [
+    "pedido",
+    /\b(?:mand\w* o pedido|envi\w* (?:o |a |el |la )?(?:pedido|solicitud|solicitacao)|send (?:the |a |your )?request|(?:hit|press|tap|click) the (?:\S+ )?button|pulsa\w* (?:el )?boton|apert\w* (?:o )?botao|clic\w* (?:n)?o botao)\b/,
+  ],
+  [
+    "periodo",
+    /\b(?:noites?|nights?|noches?|datas?|dates?|fechas?|periodo|period|diarias?|estadia|estancia|stay|alojamiento)\b/,
+  ],
+  [
+    "periodo",
+    /\b(?:para|pra|pro|for|durante|during|over|nesse|neste|nessa|nesta|esse|este|essa|esta|this|that|next|proxim[oa]|ese|esa|those|these|esses|estes|essas|estas|esos|estos)\s+(?:o |a |os |as |el |la |the |los |las )?(?:fim de semana|final de semana|feriado\w*|weekend|holidays?|puente|fin de semana|reveillon|ano novo|new year'?s(?: eve)?|nochevieja|natal|christmas|navidad|carnaval|carnival|pascoa|easter|semana santa)\b/,
+  ],
+  [
+    "periodo",
+    /\b(?:(?:nesse|neste|nessa|nesta|esse|este|essa|esta|this|that|next|proxim[oa]|ese|esa|those|these|esses|estes|essas|estas|esos|estos)\s+(?:dias|days|semana|week|mes|month)|semana que vem|next week|la semana que viene)\b/,
+  ],
+  [
+    "periodo",
+    /\b(?:dias|days|noites|nights|datas|dates|fechas|noches) (?:que )?(?:voce|vc|voces|you|usted|tu)\s+(?:\S+\s+)?(?:pediu|pediram|quer|queria|perguntou|asked|requested|wanted|pediste|pidio|buscas|querias)\b/,
+  ],
+];
+
+/** Colocações neutras que contêm palavras das famílias (comodidade "livre/aberta/free", "temos fotos"…): saem antes. */
+const SHARE_NEUTRAL: readonly RegExp[] = [
+  /\b(?:wi-?fi|internet|estacionamento|parking|aparcamiento|garagem|garage|entrada|entry|acesso|access|vista|view|vistas|cafe(?: da manha)?|breakfast|desayuno|piscina|pool|cozinha|kitchen|cocina|area|areas|varanda|balcony|terraco|terrace|sala|living)\b(?:\s+\S+){0,3}?\s+(?:livres?|free|libres?|gratis|gratuit[oa]s?|abert[oa]s?|open|abiert[oa]s?|disponive(?:l|is)|available|disponibles?)\b/g,
+  /\b(?:livres?|free|open|abert[oa]s?|abiert[oa]s?)\s+(?:wi-?fi|parking|kitchen|plan|space|cozinha|cocina|para o mar|para a praia|to the sea|al mar)\b/g,
+  /\b(?:temos|tenho|we have|we'?ve got|i have|i'?ve got|tenemos|tengo)\b(?:\s+(?:aqui|here|aca|todas?|all|as|os|o|a|the|las|los|el|la|mais|more|varias|muitas|many|algumas|some|of|de))*\s+(?:fotos?|fotografias?|imagens?|imagenes|photos?|pictures?|images?|videos?|link|enlace|anuncio|listing|descricao|description|descripcion)\b/g,
+  /\b(?:opcao|opcoes|options?|opcion(?:es)?)\s+(?:de|of|para)\s+(?!hospedagem|acomodac\w*|estadia|stay|lodging|alojamiento|unidade|apartamento|imovel|datas?|dates?|fechas?|noites?|nights?)\w+/g,
+];
+
+/** Frases da exceção: corta em fim de frase no texto ORIGINAL (qualquer caixa a seguir), respeitando abreviações. */
+function shareSentences(text: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  const re = /[.!?…]+(?=\s|$)|\n+/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const end = m.index + m[0].length;
+    if (m[0][0] !== "\n" && ABBREV.test(text.slice(start, end))) continue;
+    if (text.slice(start, end).trim()) out.push(text.slice(start, end));
+    start = end;
+  }
+  if (text.slice(start).trim()) out.push(text.slice(start));
+  return out;
+}
+
+/** O sinal casa na oração sem negação antes dele (ou dentro dele) na mesma oração? (`urgencia` já embute a negação: nunca é anulada) */
+function shareSignal(clause: string, re: RegExp, negatable: boolean): boolean {
+  const m = re.exec(clause);
+  if (!m) return false;
+  if (!negatable) return true;
+  // a negação vale se vier antes do sinal ou dentro dele ("it's not available", "não está livre")
+  const neg = SHARE_NEGATION.exec(clause);
+  return !(neg && neg.index < m.index + m[0].length);
+}
+
+/**
+ * Link do principal SEM N3 só como COMPARTILHAMENTO (correção final da Fase 1, 06/12/2026). Exige:
+ *  1. o link escrito ser EXATAMENTE o do Dossiê (`reg.primaryListingUrl`): sem parâmetros (`check_in`, `adults`…),
+ *     sem reconstrução; qualquer outro formato volta para a exigência N3;
+ *  2. nenhum convite/ação comercial em toda a resposta (`SHARE_COMMERCE`);
+ *  3. frases e orações separadas no texto ORIGINAL e só então dobradas: a negação vale só antes do sinal e dentro da
+ *     própria oração (nunca contamina a frase seguinte);
+ *  4. nenhuma família (`SHARE_FAMILIES`) e nenhum sinal global de oferta (`clauseOffers`) em oração alguma, depois de
+ *     retiradas as colocações neutras (`SHARE_NEUTRAL`: "temos fotos", "vista livre", "open kitchen");
+ *  5. moldura de compartilhamento (fotos, anúncio, link…), ou resposta só com o link e no máximo 5 palavras ("Aqui:",
+ *     "Sure, here you go");
+ *  6. nenhuma data citada.
+ * Léxico, não semântica: paráfrases fora das famílias continuam passando (resíduo medido nos testes).
+ */
+function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegistry): boolean {
+  const official = reg.primaryListingUrl?.trim().toLowerCase();
+  if (!official || linkForm !== official) return false;
+  const plain = text.replace(URL_IN_TEXT, " ").replace(/https?:\/\/\S+/g, " ");
+  // "área de hospedagem" é lugar, não convite: sai antes da lista comercial (que tem `hosped\w*`)
+  const all = foldText(plain).replace(/\barea (?:de|da) hospedagem\b/g, " ");
+  if (SHARE_COMMERCE.test(all)) return false;
+  for (const sentence of shareSentences(plain))
+    for (const [a, b] of clauseBounds(sentence)) {
+      let clause = foldText(sentence.slice(a, b));
+      for (const n of SHARE_NEUTRAL) clause = clause.replace(n, " ");
+      if (clauseOffers(clause)) return false;
+      for (const [family, re] of SHARE_FAMILIES)
+        if (shareSignal(clause, re, family !== "urgencia")) return false;
+    }
+  const words = all.match(/[a-z0-9]+/g) ?? [];
+  if (!SHARE_FRAME.test(all) && words.length > 5) return false;
   // só detecta se HÁ data; sem "hoje" conhecido, qualquer âncora serve para reconhecer o formato
-  return extractMentionedDates(text, today ?? DATE_DETECTION_ANCHOR).length === 0;
+  return extractMentionedDates(text, reg.today ?? DATE_DETECTION_ANCHOR).length === 0;
 }
 
 /** As datas citadas na frase cabem em algum período de oferta da unidade? Sem data citada ⇒ basta haver período. */
@@ -755,10 +877,11 @@ export function checkUnitMentions(
       if (!m.roomsId || r.status !== "unique") {
         summary.linkMismatch += 1;
         add("text_unit_link_mismatch", m.form);
-      } else if (r.entry.primary && primaryLinkShareOnly(text, reg.today)) {
+      } else if (r.entry.primary && primaryLinkShareOnly(m.form, text, reg)) {
         // Link oficial do PRÓPRIO anúncio só compartilhado (Dossiê `link_do_anuncio`, público "P": "a IA pode enviar
-        // quando alguém pedir fotos ou quiser ver o anúncio"). Sem moldura de oferta e sem datas na frase, não é oferta
-        // de hospedagem e não exige N3. Nunca vale para alternativas (todo link de alternativa continua sendo oferta).
+        // quando alguém pedir fotos ou quiser ver o anúncio"): link idêntico ao do Dossiê e resposta sem oferta,
+        // disponibilidade, convite, período nem data (ver `primaryLinkShareOnly`). Não exige N3. Nunca vale para
+        // alternativas (todo link de alternativa continua sendo oferta).
         summary.primaryLinkShared += 1;
         summary.verified += 1;
       } else if (!periodCompatible(r.entry.offerPeriods, sentence, reg.today)) {
