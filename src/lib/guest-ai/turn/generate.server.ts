@@ -871,6 +871,8 @@ export async function generateGuestAiTurn(
         today,
         privateTerms: guestPrivateTerms(turn.guestName),
         portfolio,
+        // Etapa 2.1B: só carimba a evidência de unidades com a conta do turno validado (nunca vai ao modelo)
+        evidenceScope: { tenantId: turn.tenantId },
       };
     };
     // custo das rodadas já encerradas deste turno: entra no teto da rodada seguinte e no total gravado no turno
@@ -933,6 +935,8 @@ export async function generateGuestAiTurn(
         }
         return generator.generate(prompt, sg); // `generator` é trocado na nova tentativa (cada um serve a 1 chamada)
       },
+      // Etapa 2.1B: evidência do `query_portfolio` do gerador DESTA tentativa (o mesmo que acabou de gerar)
+      unitEvidence: () => generator.unitEvidence?.() ?? [],
       guard: SECRET_SCRUBBER,
       stageTimeoutMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
       turnDeadlineMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
@@ -955,6 +959,20 @@ export async function generateGuestAiTurn(
       { turn, traceId: claimed.suggestionId, batch: null, retryNote: null },
       fresh(),
     );
+    // Etapa 2.1B — unidades recusadas: só HASH truncado (SHA-256) vai ao rastro; os nomes nunca saem da memória.
+    // `unitRepeats` conta formas recusadas de novo numa tentativa seguinte (repetição apesar da nota corretiva).
+    const unitHashes: string[] = [];
+    let unitRepeats = 0;
+    const noteUnits = async (o: ChainOutcome) => {
+      if (o.kind !== "refused" || !o.unitRejected?.length) return;
+      for (const form of new Set(o.unitRejected)) {
+        const h = await unitFormHash(form);
+        if (!h) continue;
+        if (unitHashes.includes(h)) unitRepeats += 1;
+        else if (unitHashes.length < 12) unitHashes.push(h);
+      }
+    };
+    await noteUnits(outcome);
     // telemetria de prazo (10/11/2026): em corte por tempo, registra EM QUE ETAPA estourou (código fixo, sem dados)
     if (outcome.kind === "technical_error")
       console.warn("[ia-turno] turno interrompido", outcome.code, `etapa=${outcome.stage}`, `restante_ms=${Math.round(remainingMs())}`);
@@ -977,6 +995,7 @@ export async function generateGuestAiTurn(
         { turn, traceId: claimed.suggestionId, batch: null, retryNote: null },
         fresh(),
       );
+      await noteUnits(outcome);
     }
     // A IA CONDUZ ATÉ O FIM (27/11/2026, diretiva do titular: "a IA nunca chama um humano, exceto quando precisa
     // da atuação de um humano"): um bloqueio corrigível não vira encaminhamento silencioso na primeira recusa. Até
@@ -996,6 +1015,7 @@ export async function generateGuestAiTurn(
         { turn, traceId: claimed.suggestionId, batch: null, retryNote: note },
         fresh(),
       );
+      await noteUnits(next);
       // o silêncio decidido na nova tentativa vale (caso Felipe, 17/11/2026)
       if (next.kind === "reply" || next.kind === "silence" || retryReason(next) === null) {
         outcome = next;
@@ -1077,10 +1097,17 @@ export async function generateGuestAiTurn(
       ...(outcome.kind === "refused" && outcome.blocked
         ? {
             blocked_reply: outcome.blocked.reply,
-            blocked_detail: [...outcome.blocked.blocks, ...outcome.blocked.kinds.map((k) => `afirmacao:${k}`)].join(", ") || null,
+            blocked_detail:
+              [
+                ...outcome.blocked.blocks,
+                ...outcome.blocked.kinds.map((k) => `afirmacao:${k}`),
+                ...(unitHashes.length ? [`unit_hash:${unitHashes.join("|")}`] : []),
+                ...(unitRepeats ? [`unit_repeat:${unitRepeats}`] : []),
+              ].join(", ") || null,
           }
         : {}),
     });
+    if (unitHashes.length) console.warn("[ia-turno] unidade_recusada", `formas=${unitHashes.length}`, `repetidas=${unitRepeats}`, `tentativas=${chainRuns}`);
     // Situação regional usada nesta resposta ⇒ conta na faixa ("usada em N conversas"), só com dado real.
     if (outcome.kind === "reply" && outcome.livingUsed?.length && stored.kind === "stored") {
       const situationIds = outcome.livingUsed.filter((id) => id.startsWith("regional:")).map((id) => id.slice("regional:".length));
@@ -1261,4 +1288,18 @@ export function currentGuestText(history: { status: string; entries?: ReadonlyAr
     parts.unshift(e.text);
   }
   return parts.length ? parts.join("\n") : null;
+}
+
+/**
+ * Etapa 2.1B — hash de auditoria de uma forma de unidade recusada: SHA-256 (Web Crypto, sem dependência nova) da forma
+ * canônica, truncado em 12 hex. Serve só para ver repetição entre tentativas/turnos; nunca para recuperar o nome.
+ */
+export async function unitFormHash(form: string): Promise<string | null> {
+  try {
+    const bytes = new TextEncoder().encode(`unit:${form}`);
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 12);
+  } catch {
+    return null;
+  }
 }

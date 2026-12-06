@@ -242,6 +242,14 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   text_late_arrival_relay: "disse que vai verificar com a equipe uma chegada tardia em imóvel de acesso autônomo: oriente a chegada você mesma, sem encaminhar",
   text_sac_jargon: "usou jargão de atendimento ou de sistema (protocolo, solicitação registrada, transferência, cadastro, sistema, não consta, não tenho a confirmação): fale como a anfitriã, em primeira pessoa, com o fato ou o passo real",
   text_missing_accents: "saiu sem acentuação: escreva com a ortografia completa",
+  // Etapa 2.1B (Fase 1): unidades citadas no texto conferidas contra o que o sistema pôs nesta resposta. A dica nunca
+  // carrega o nome recusado; o modelo recompõe a partir das fontes visíveis no prompt e no retorno das ferramentas.
+  text_unit_unverified:
+    "citou uma acomodação que não aparece no calendário de ocupação, nos dossiês alternativos nem no retorno de query_portfolio desta resposta: cite só unidades dessas fontes, com nome e link exatamente como vieram, ou conduza sem nomear nenhuma (pode consultar query_portfolio)",
+  text_unit_not_offerable:
+    "ofereceu uma acomodação conhecida, mas sem disponibilidade comprovada para o período ou sem link oficial: ofereça só o que o calendário ou o query_portfolio desta resposta trouxe livre para essas datas",
+  text_unit_link_mismatch:
+    "usou um link de anúncio que não é o oficial trazido pelo contexto ou que não corresponde à acomodação citada: use o link exatamente como veio, junto da acomodação a que pertence, ou não use link",
 });
 
 export interface PromptOptions {

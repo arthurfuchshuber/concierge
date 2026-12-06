@@ -1,0 +1,830 @@
+/**
+ * Etapa 2.1B · Fase 1 (06/12/2026) — EXTRATOR DE MENÇÕES DE UNIDADES no texto da resposta (pt, en, es) e conferência
+ * contra o registro de evidências do turno (`unit-registry.ts`). Puro e determinístico: sem modelo, sem banco, sem
+ * rede. Vale para QUALQUER estratégia de resposta (não só `suggest_alternatives`).
+ *
+ * O que é menção de unidade (e nada além disso):
+ *  1. LINK de anúncio do Airbnb (`/rooms/<id>`, `/h/<apelido>`, `abnb.me`…): link comercial ⇒ exige N3 e o anúncio
+ *     tem de ser o da unidade citada ao lado. Link de ajuda/central do Airbnb não é anúncio;
+ *  2. NÚCLEO DE HOSPEDAGEM + NÚMERO ("Studio 205", "apto 1304", "unidade nº 3", "apartment 205"), em qualquer frase.
+ *     Número que é quantidade ("apartamento 2 quartos", "studio 2 pessoas") não conta;
+ *  3. NÚCLEO FORTE + NOME PRÓPRIO ("Loft Azul", "apartamento Vista Mar"), em qualquer frase. Núcleos que também
+ *     nomeiam comércio e lugares (studio, casa, vila, residencial…) só contam dentro de moldura (item 4), para não
+ *     confundir "Studio Pilates" ou "Vila Madalena" com unidade;
+ *  4. NOME PRÓPRIO EM MOLDURA DE OFERTA OU DISPONIBILIDADE DE HOSPEDAGEM: "<Nome> está disponível/livre", "temos uma
+ *     acomodação chamada <Nome>", "pode ficar no <Nome>", "reservar o <Nome>", "que tal o <Nome>" (com contexto de
+ *     estadia), "opção: <Nome>", "<núcleo> chamado <Nome>". Fora dessas molduras nome próprio NUNCA é avaliado
+ *     (restaurantes, bairros, academias, eventos, pessoas passam livres).
+ *
+ * Exigência por menção: em oração com sinal de oferta/disponibilidade (não negada) ⇒ N3 com período compatível com
+ * as datas citadas na frase; fora disso ⇒ N1 (identidade na conta) ou N4 (citada no histórico).
+ *
+ * Limites conhecidos (medidos em `residual`, nunca bloqueados): L1 nome sem moldura nem núcleo; L2 nome e oferta em
+ * frases separadas; L3 nome todo em minúsculas dentro de moldura; L4 paráfrase fora do léxico pt/en/es.
+ */
+import { extractMentionedDates } from "@/lib/guest-ai/calendar-occupancy";
+import type { TurnUnitRegistry, UnitPeriod, UnitRegistryEntry } from "./unit-registry";
+
+export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.1";
+
+export const UNIT_BLOCKS = [
+  "text_unit_unverified",
+  "text_unit_not_offerable",
+  "text_unit_link_mismatch",
+] as const;
+export type UnitBlock = (typeof UNIT_BLOCKS)[number];
+
+export const foldText = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+const ARTICLE = /^(?:o|a|os|as|um|uma|the|el|la|los|las|un|una)\s+/;
+
+/** Forma canônica de um nome de unidade (sem acento, caixa, marcador de número, pontuação nem artigo inicial). */
+export function normalizeUnitName(s: string): string {
+  let t = foldText(s ?? "");
+  t = t.replace(/\b(?:n\s*[º°o]|n\.\s*[º°o]?|n|num(?:ero)?\.?|nro\.?)\s*\.?\s*(?=\d)/g, " ");
+  t = t.replace(/[#º°]/g, " ");
+  t = t
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  for (let i = 0; i < 2; i++) t = t.replace(ARTICLE, "");
+  return t;
+}
+
+// ─────────────────────────── links ───────────────────────────
+
+const URL_IN_TEXT =
+  /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:airbnb\.[a-z]{2,3}(?:\.[a-z]{2})?|abnb\.me)(?:\/[^\s<>"'”“)\]]*)?/gi;
+const ROOMS_ID = /\/rooms\/(?:plus\/)?(\d{6,24})(?=$|[/?#])/i;
+const OFFICIAL_ROOMS = /^https:\/\/(?:www\.)?airbnb\.com(?:\.br)?\/rooms\/(\d{6,24})$/;
+
+/**
+ * Id do anúncio (`/rooms/<id>`). `officialOnly` = só o formato oficial aceito no canal (o das fontes do sistema);
+ * sem ele, o id também é lido de link com parâmetros (`?check_in=…`) escrito pelo modelo.
+ */
+export function airbnbRoomsId(url: string, opts: { officialOnly?: boolean } = {}): string | null {
+  const u = (url ?? "").trim();
+  if (opts.officialOnly) return OFFICIAL_ROOMS.exec(u)?.[1] ?? null;
+  return ROOMS_ID.exec(u)?.[1] ?? null;
+}
+
+/** Link aponta para ANÚNCIO (não para ajuda, termos ou a home)? */
+function isListingLink(url: string): boolean {
+  const u = url.toLowerCase();
+  if (/abnb\.me/.test(u)) return true;
+  const path = u.replace(/^(?:https?:\/\/)?[^/]+/, "");
+  return /^\/(?:rooms|h|l|slink|luxury\/listing)(?:\/|$)/.test(path);
+}
+
+// ─────────────────────────── léxico ───────────────────────────
+
+/** Núcleo de hospedagem ⇒ classe (`*` = genérico, casa com qualquer classe). */
+const HEAD_CLASS: Readonly<Record<string, string>> = Object.freeze({
+  studio: "studio",
+  studios: "studio",
+  estudio: "studio",
+  apto: "apartamento",
+  ap: "apartamento",
+  apt: "apartamento",
+  apartamento: "apartamento",
+  apartment: "apartamento",
+  departamento: "apartamento",
+  flat: "flat",
+  loft: "loft",
+  casa: "casa",
+  house: "casa",
+  chale: "chale",
+  chalet: "chale",
+  cabana: "cabana",
+  cabin: "cabana",
+  bangalo: "bangalo",
+  bungalow: "bangalo",
+  cobertura: "cobertura",
+  penthouse: "cobertura",
+  kitnet: "kitnet",
+  kitinete: "kitnet",
+  quitinete: "kitnet",
+  unidade: "*",
+  unit: "*",
+  unidad: "*",
+  acomodacao: "*",
+  accommodation: "*",
+  alojamiento: "*",
+  imovel: "*",
+});
+/** Núcleos que, seguidos de nome próprio, são unidade em QUALQUER frase (não nomeiam comércio nem bairro). */
+const STRONG_NAME_HEADS = new Set([
+  "apartamento",
+  "apto",
+  "apt",
+  "apartment",
+  "departamento",
+  "flat",
+  "loft",
+  "chale",
+  "chalet",
+  "cobertura",
+  "penthouse",
+  "kitnet",
+  "kitinete",
+  "quitinete",
+  "bangalo",
+  "bungalow",
+  "unidade",
+  "unidad",
+]);
+/** Núcleos que nomeiam o lugar onde se hospeda (para as molduras "temos uma <núcleo> chamada <Nome>"). */
+const LODGING_NOUN =
+  "(?:acomodacao|acomodacoes|unidade|unidades|imovel|imoveis|apartamento|apartamentos|apto|studio|studios|estudio|casa|casas|flat|loft|chale|cabana|cobertura|kitnet|suite|opcao|opcoes|alternativa|espaco|place|unit|apartment|house|cabin|accommodation|option|alojamiento|departamento|unidad|opcion)";
+
+const HEAD_ALT = Object.keys(HEAD_CLASS)
+  .sort((a, b) => b.length - a.length)
+  .join("|");
+/** Núcleo + número (texto dobrado). Quantidades depois do número não contam. */
+const DESIGNATION = new RegExp(
+  String.raw`\b(${HEAD_ALT})\.?\s*(?:n\s*[º°o]?\s*\.?\s*|numero\s*|nro\.?\s*|#\s*)?(\d{1,5}[a-f]?)\b(?!\s*(?:quartos?|pessoas?|hospedes?|camas?|banheiros?|suites?|noites?|diarias?|dias?|m2|m²|metros?|km|min|minutos?|horas?|h\b|andar|º|°|vagas?|anos?|estrelas?|reais|x\b|%|bedrooms?|guests?|beds?|baths?|nights?|people|personas|habitaciones|noches|ambientes?|comodos?|people))`,
+  "g",
+);
+
+/** Rótulo de rede/login logo antes da designação (nome de Wi-Fi como "Loft42" não é unidade). */
+const NETWORK_LABEL_BEFORE =
+  /\b(?:rede|wi-?fi|ssid|network|senha|password|login|usuario|user)\b[\s:*_"'“”-]*$/;
+
+/** Primeiras palavras que nunca são unidade (comércio, lugar, tempo, pronome, marca, comodidade). */
+const NOT_A_UNIT_FIRST = new Set(
+  (
+    "restaurante pizzaria bar bares cafe cafeteria padaria lanchonete sorveteria mercado supermercado shopping feira museu teatro cinema parque " +
+    "praia praca igreja catedral academia spa clinica hospital farmacia posto rodoviaria aeroporto hotel pousada hostel resort albergue " +
+    "centro bairro zona regiao rua avenida av orla beira setor distrito cidade lago serra morro ilha mirante cachoeira trilha passeio tour ingresso " +
+    "show festival evento estadio universidade escola banco loja boate balada pub cervejaria churrascaria hamburgueria " +
+    "segunda terca quarta quinta sexta sabado domingo janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro " +
+    "monday tuesday wednesday thursday friday saturday sunday january february march april june july august september october november december " +
+    "lunes martes miercoles jueves viernes enero febrero abril mayo junio julio agosto septiembre octubre noviembre diciembre " +
+    "hoje amanha ontem agora natal reveillon carnaval pascoa ano feriado today tomorrow tonight hoy manana " +
+    "ele ela eles elas isso isto esse essa este esta aquele aquela nosso nossa seu sua voce voces tudo todos todas sim nao ok ola oi " +
+    "bom boa obrigado obrigada perfeito claro otimo otima entao infelizmente felizmente desculpe it this that we you they everything yes hi hello " +
+    "ello ella esto eso todo si hola gracias " +
+    "wi wifi wi-fi internet netflix airbnb booking pix uber google whatsapp instagram smart tv spotify ifood waze maps alexa check checkin check-in " +
+    "checkout check-out self smartlock portaria piscina garagem estacionamento cozinha sala quarto banheiro varanda sacada area"
+  ).split(/\s+/),
+);
+
+const CONNECTOR = new Set([
+  "de",
+  "da",
+  "do",
+  "das",
+  "dos",
+  "e",
+  "del",
+  "la",
+  "las",
+  "los",
+  "of",
+  "the",
+  "di",
+  "du",
+  "y",
+]);
+const ORDINAL_OR_NUMBER = /^(?:n[º°o]?\.?|nº|n°|#)?\d{1,5}[A-Za-z]?$/;
+const CAP_WORD = /^\p{Lu}[\p{L}\p{N}'’-]*$/u;
+
+// ─────────────────────────── sentenças e orações ───────────────────────────
+
+interface Sentence {
+  text: string;
+  start: number;
+}
+
+const ABBREV = /(?:\b(?:Ed|Av|Sr|Sra|Dr|Dra|Prof|R|n|nº|n°|No|Nro|Apto|Ap|Apt|St|Jr)\.)$/;
+
+function splitSentences(text: string): Sentence[] {
+  const out: Sentence[] = [];
+  let start = 0;
+  const re = /([.!?…]+)(\s+)|\n+/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const end = m.index + (m[1] ? m[1].length : 0);
+    const chunk = text.slice(start, end);
+    if (m[1] && ABBREV.test(chunk)) continue;
+    // ponto seguido de minúscula ou dígito não encerra a frase ("n. 3", "R$ 1.200")
+    if (m[1] && !m[0].includes("\n")) {
+      const next = text.slice(m.index + m[0].length, m.index + m[0].length + 1);
+      if (next && !/[\p{Lu}"“«(¿¡]/u.test(next)) continue;
+    }
+    if (chunk.trim()) out.push({ text: chunk, start });
+    start = m.index + m[0].length;
+  }
+  if (text.slice(start).trim()) out.push({ text: text.slice(start), start });
+  return out;
+}
+
+/** Orações (para o sinal de oferta): vírgula, ponto e vírgula e conjunções adversativas separam. */
+function clauseBounds(sentence: string): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  let s = 0;
+  const re = /[;,:]|\s(?:mas|porém|porem|but|pero|enquanto|while|já que)\s/giu;
+  for (let m = re.exec(sentence); m; m = re.exec(sentence)) {
+    out.push([s, m.index]);
+    s = m.index + m[0].length;
+  }
+  out.push([s, sentence.length]);
+  return out;
+}
+
+const OFFER_CUE_STRONG =
+  /\b(?:disponive(?:l|is)|livres?|vag[oa]s?|desocupad\w*|reservar|reserve|reservavel|reservaveis|garantir|garanta|bloquear|bloqueie|temos|tenho|oferecemos|opcao|opcoes|alternativas?|pode(?:m)? (?:se )?(?:ficar|hospedar)|poderia(?:m)? (?:se )?(?:ficar|hospedar)|hospedar(?:-se)?|available|book(?:ing)?|we have|options?|disponibles?|libres?|tenemos|opcion(?:es)?|quedarse|hospedarse)\b/;
+const OFFER_CUE_WEAK =
+  /\b(?:que tal|sugiro|recomendo|indico|how about|i suggest|i recommend|sugiero|recomiendo)\b/;
+const LODGING_CONTEXT =
+  /\b(?:ficar|hospedar\w*|estadia|hospedagem|reserva\w*|noites?|diarias?|datas?|periodo|check-?in|check-?out|acomodac\w*|stay|book\w*|nights?|dates?|alojamiento|noches|fechas|estancia)\b/;
+const NEGATION =
+  /\b(?:nao|nem|nunca|sem|not|never|isn'?t|aren'?t|no esta|no hay|no tenemos|no queda|ya no|nenhuma?)\b/;
+
+/** Sinal de oferta/disponibilidade NÃO negado na oração. */
+function clauseOffers(folded: string): boolean {
+  const strong = OFFER_CUE_STRONG.exec(folded);
+  const weak =
+    !strong && OFFER_CUE_WEAK.test(folded) && LODGING_CONTEXT.test(folded)
+      ? OFFER_CUE_WEAK.exec(folded)
+      : null;
+  const cue = strong ?? weak;
+  if (!cue) return false;
+  const neg = NEGATION.exec(folded);
+  return !(neg && neg.index < cue.index);
+}
+
+// ─────────────────────────── menções ───────────────────────────
+
+export type MentionKind = "link" | "designation" | "head_name" | "framed_name";
+
+export interface UnitMention {
+  kind: MentionKind;
+  /** Forma canônica (NUNCA vai à auditoria). */
+  form: string;
+  sentence: number;
+  /** Posição na frase (para casar link e nome). */
+  at: number;
+  end: number;
+  /** Exigência: oferta/disponibilidade (N3) ou citação neutra (N1/N4). */
+  offer: boolean;
+  roomsId?: string | null;
+  listing?: boolean;
+  head?: string;
+  number?: string;
+}
+
+interface NameSpan {
+  text: string;
+  start: number;
+  end: number;
+  tokens: string[];
+  capCount: number;
+  quoted: boolean;
+}
+
+/** Sequências de palavras com maiúscula (conectores minúsculos no meio, até 6 palavras) e nomes entre aspas. */
+function nameSpans(sentence: string): NameSpan[] {
+  const out: NameSpan[] = [];
+  const words: Array<{ w: string; core: string; start: number; end: number }> = [];
+  for (const m of sentence.matchAll(/\S+/g)) {
+    const raw = m[0];
+    const lead = raw.length - raw.replace(/^[("“«'‘¿¡*_]+/, "").length;
+    const core = raw.replace(/^[("“«'‘¿¡*_]+/, "").replace(/[)"”»'’.,;:!?…*_]+$/, "");
+    words.push({
+      w: raw,
+      core,
+      start: (m.index ?? 0) + lead,
+      end: (m.index ?? 0) + lead + core.length,
+    });
+  }
+  for (let i = 0; i < words.length; i++) {
+    if (!CAP_WORD.test(words[i]!.core) || ORDINAL_OR_NUMBER.test(words[i]!.core)) continue;
+    const toks = [words[i]!.core];
+    let caps = 1;
+    let j = i + 1;
+    let lastGood = i;
+    // a palavra só continua o nome se a anterior não terminou com pontuação de fim
+    const ends = (k: number) => /[.,;:!?…)"”»]$/.test(words[k]!.w);
+    while (j < words.length && toks.length < 6 && !ends(j - 1)) {
+      const c = words[j]!.core;
+      if (CAP_WORD.test(c) || ORDINAL_OR_NUMBER.test(c)) {
+        toks.push(c);
+        if (CAP_WORD.test(c)) caps += 1;
+        lastGood = j;
+        j += 1;
+      } else if (
+        CONNECTOR.has(c) &&
+        j + 1 < words.length &&
+        CAP_WORD.test(words[j + 1]!.core) &&
+        !ends(j)
+      ) {
+        toks.push(c);
+        j += 1;
+      } else break;
+    }
+    const used = toks.slice(
+      0,
+      lastGood - i + 1 + toks.slice(0, lastGood - i + 1).filter(() => false).length,
+    );
+    // remove conector pendurado no fim
+    while (used.length > 1 && CONNECTOR.has(used[used.length - 1]!)) used.pop();
+    out.push({
+      text: sentence.slice(words[i]!.start, words[lastGood]!.end),
+      start: words[i]!.start,
+      end: words[lastGood]!.end,
+      tokens: used,
+      capCount: caps,
+      quoted: false,
+    });
+    i = lastGood;
+  }
+  for (const m of sentence.matchAll(/["“«]([^"“”«»\n]{2,60})["”»]/g)) {
+    const inner = m[1]!.trim();
+    if (!inner) continue;
+    const start = (m.index ?? 0) + 1;
+    out.push({
+      text: inner,
+      start,
+      end: start + m[1]!.length,
+      tokens: inner.split(/\s+/),
+      capCount: 2,
+      quoted: true,
+    });
+  }
+  return out;
+}
+
+/** Nome que nunca é unidade (lugar, tempo, pronome, marca, pessoa conhecida, localidade). */
+function excludedName(span: NameSpan, reg: TurnUnitRegistry | null): boolean {
+  const first = normalizeUnitName(span.tokens[0] ?? "");
+  const firstWord = first.split(" ")[0] ?? "";
+  if (!firstWord || NOT_A_UNIT_FIRST.has(firstWord)) return true;
+  if (!span.quoted && span.tokens.every((t) => /^[\p{Lu}\d]{1,4}$/u.test(t))) return true; // TV, PIN, CEP
+  const form = normalizeUnitName(span.text);
+  if (reg) {
+    if (reg.localities.some((l) => l === form || l === firstWord)) return true;
+    if (span.capCount === 1 && reg.personNames.includes(firstWord)) return true;
+  }
+  return false;
+}
+
+interface FrameHit {
+  offer: boolean;
+}
+
+/**
+ * Moldura de hospedagem em torno do nome (texto dobrado antes e depois). `null` = sem moldura (nome não avaliado).
+ */
+function frameOf(
+  before: string,
+  after: string,
+  sentenceFolded: string,
+  firstWord: string,
+): FrameHit | null {
+  const b = before.replace(/\s+/g, " ");
+  const a = after.replace(/\s+/g, " ");
+  // nomeação explícita: "<núcleo> chamado/de nome <Nome>"
+  if (
+    new RegExp(
+      String.raw`\b${LODGING_NOUN}\s+(?:chamad[oa]s?|de nome|conhecid[oa]s? como|called|named|llamad[oa]s?)\s*[:\-–—]?\s*$`,
+    ).test(b)
+  )
+    return { offer: clauseOffers(sentenceFolded) };
+  // oferta pela casa: "temos/tenho/há… (uma|outra) <núcleo> [:] [o|a] <Nome>"
+  if (
+    new RegExp(
+      String.raw`\b(?:temos|tenho|ha|existe|oferecemos|dispomos de|contamos com|we (?:also )?have|there is|tenemos|hay|ofrecemos)\s+(?:tambem\s+|also\s+|ainda\s+)?(?:uma?\s+|outr[oa]s?\s+|mais uma?\s+|another\s+|a\s+|an\s+|otr[oa]\s+|una?\s+)?(?:\w+\s+){0,2}${LODGING_NOUN}\s*[:\-–—,]?\s*(?:(?:o|a|the|el|la)\s+)?$`,
+    ).test(b)
+  )
+    return { offer: true };
+  // hospedagem: "ficar/se hospedar no|na <Nome>"
+  if (
+    /\b(?:ficar|se hospedar|hospedar-se|hospedar|se instalar|estadia|hospedagem|stay|staying|quedarse|hospedarse|alojarse)\s+(?:no|na|nos|nas|em|at|in|en)\s+(?:(?:the|el|la)\s+)?$/.test(
+      b,
+    )
+  ) {
+    if (firstWord === "vila" || firstWord === "village") return null; // "ficar na Vila Madalena" (bairro)
+    return {
+      offer: !/\b(?:nao|not|no)\s+(?:\w+\s+){0,2}(?:ficar|se hospedar|stay|quedarse)/.test(b),
+    };
+  }
+  // reservar/garantir/bloquear o <Nome>
+  if (
+    /\b(?:reservar|reserve|reserva|garantir|garanta|bloquear|bloqueie|book|reservalo|reservala)\s+(?:(?:o|a|the|el|la)\s+)?$/.test(
+      b,
+    )
+  )
+    return { offer: true };
+  // sugestão com contexto de estadia
+  if (
+    /\b(?:que tal|how about)\s+(?:(?:o|a|the|el|la)\s+)?$/.test(b) &&
+    LODGING_CONTEXT.test(sentenceFolded)
+  )
+    return { offer: true };
+  if (
+    /\b(?:sugiro|recomendo|indico|i suggest|i recommend|sugiero|recomiendo)\s+(?:o|a|the|el|la)\s+$/.test(
+      b,
+    ) &&
+    LODGING_CONTEXT.test(sentenceFolded)
+  )
+    return { offer: true };
+  if (/\b(?:opcao|alternativa|option|opcion)\s*[:\-–—]\s*(?:(?:o|a|the|el|la)\s+)?$/.test(b))
+    return { offer: true };
+  // disponibilidade com sujeito nomeado: "<Nome> está/fica disponível|livre"
+  const avail =
+    /^\s*(?:(nao|not|no)\s+)?(?:ainda\s+|still\s+|todavia\s+)?(?:esta|estara|estao|estarao|fica|ficara|segue|continua|seguem|continuam|is|are|will be|queda|quedan)\s+(?:(nao|not|no)\s+)?(?:ainda\s+|still\s+|todavia\s+)?(?:disponive(?:l|is)|livres?|vag[oa]s?|desocupad\w*|available|free|open|disponibles?|libres?)\b(.{0,40})/.exec(
+      a,
+    );
+  if (avail) {
+    const tail = avail[3] ?? "";
+    if (
+      /^\s*(?:para|pra|to|for|para)\s+(?:ajudar|conversar|atender|falar|te ajudar|help|chat|talk|ayudar)|^\s*(?:24|o dia todo|all day|todo el dia)/.test(
+        tail,
+      )
+    )
+      return null;
+    return { offer: !(avail[1] || avail[2]) };
+  }
+  return null;
+}
+
+/** Extrai as menções de unidade do texto. `reg` só serve para excluir localidades e pessoas conhecidas. */
+export function extractUnitMentions(
+  text: string,
+  reg: TurnUnitRegistry | null = null,
+): { mentions: UnitMention[]; residual: number } {
+  const mentions: UnitMention[] = [];
+  let residual = 0;
+  const sentences = splitSentences(text ?? "");
+  sentences.forEach((s, si) => {
+    const folded = foldText(s.text);
+    const clauses = clauseBounds(s.text);
+    const offerAt = (pos: number) => {
+      const c = clauses.find(([a, b]) => pos >= a && pos <= b) ?? [0, s.text.length];
+      return clauseOffers(foldText(s.text.slice(c[0], c[1])));
+    };
+    const taken: Array<[number, number]> = [];
+    const overlaps = (a: number, b: number) => taken.some(([x, y]) => a < y && b > x);
+
+    // 1) links
+    for (const m of s.text.matchAll(URL_IN_TEXT)) {
+      const raw = m[0].replace(/[.,;:!?…]+$/, "");
+      const at = m.index ?? 0;
+      taken.push([at, at + raw.length]);
+      if (!isListingLink(raw)) continue;
+      mentions.push({
+        kind: "link",
+        form: raw.toLowerCase(),
+        sentence: si,
+        at,
+        end: at + raw.length,
+        offer: true,
+        roomsId: airbnbRoomsId(raw),
+        listing: true,
+      });
+    }
+
+    // 2) núcleo + número (texto dobrado tem o mesmo comprimento que o original para letras latinas)
+    for (const m of folded.matchAll(DESIGNATION)) {
+      const at = m.index ?? 0;
+      const end = at + m[0].length;
+      if (overlaps(at, end)) continue;
+      // nome de rede Wi-Fi ou rótulo de login ("rede Wi-Fi **Loft42**") não é unidade
+      if (NETWORK_LABEL_BEFORE.test(folded.slice(Math.max(0, at - 30), at))) continue;
+      const head = m[1]!;
+      // "ap" e "apt" só com marcador de abreviação ou número logo depois (evita "ap" solto em outras línguas)
+      taken.push([at, end]);
+      mentions.push({
+        kind: "designation",
+        form: `${HEAD_CLASS[head]}#${m[2]!}`,
+        sentence: si,
+        at,
+        end,
+        offer: offerAt(at),
+        head: HEAD_CLASS[head]!,
+        number: m[2]!.replace(/^0+(?=\d)/, ""),
+      });
+    }
+
+    // 3 e 4) nomes próprios
+    for (const span of nameSpans(s.text)) {
+      if (overlaps(span.start, span.end)) continue;
+      const tokensFolded = span.tokens.map((t) => normalizeUnitName(t)).filter(Boolean);
+      const firstWord = (tokensFolded[0] ?? "").split(" ")[0] ?? "";
+      const beforeWord = foldText(s.text.slice(0, span.start)).trim().split(/\s+/).pop() ?? "";
+      const before = foldText(s.text.slice(Math.max(0, span.start - 80), span.start));
+      const after = foldText(s.text.slice(span.end, span.end + 80));
+      const sentenceInitial = foldText(s.text.slice(0, span.start)).trim() === "";
+      // 3) núcleo forte + nome ("Loft Azul", "o loft Azul")
+      const strongInside =
+        STRONG_NAME_HEADS.has(firstWord) && span.tokens.length >= 2 && span.capCount >= 2;
+      const strongBefore = STRONG_NAME_HEADS.has(beforeWord.replace(/[^a-z]/g, ""));
+      if (strongInside || strongBefore) {
+        if (!strongInside && NOT_A_UNIT_FIRST.has(firstWord)) continue;
+        const form = normalizeUnitName(strongInside ? span.text : `${beforeWord} ${span.text}`);
+        const frame = frameOf(before, after, folded, firstWord);
+        taken.push([span.start, span.end]);
+        mentions.push({
+          kind: "head_name",
+          form,
+          sentence: si,
+          at: span.start,
+          end: span.end,
+          offer: frame ? frame.offer : offerAt(span.start),
+        });
+        continue;
+      }
+      if (excludedName(span, reg)) continue;
+      // nome de uma palavra no início da frase é só a maiúscula da frase
+      if (sentenceInitial && span.capCount < 2 && !span.quoted) continue;
+      const frame = frameOf(before, after, folded, firstWord);
+      if (!frame) {
+        // resíduo medido (L1/L2/L4): nome composto em frase de hospedagem, sem moldura
+        if (
+          span.capCount >= 2 &&
+          !sentenceInitial &&
+          LODGING_CONTEXT.test(folded) &&
+          /\b(?:quartos?|hospedes?|camas?|banheiros?|acomodac\w*|imovel|apartamento|studio|casa|bedrooms?|guests?)\b/.test(
+            folded,
+          )
+        )
+          residual += 1;
+        continue;
+      }
+      taken.push([span.start, span.end]);
+      mentions.push({
+        kind: "framed_name",
+        form: normalizeUnitName(span.text),
+        sentence: si,
+        at: span.start,
+        end: span.end,
+        offer: frame.offer,
+      });
+    }
+  });
+  return { mentions, residual };
+}
+
+// ─────────────────────────── conferência contra o registro ───────────────────────────
+
+interface Signature {
+  head: string;
+  number: string;
+}
+
+function signaturesOf(name: string): Signature[] {
+  const out: Signature[] = [];
+  for (const m of foldText(name).matchAll(DESIGNATION))
+    out.push({ head: HEAD_CLASS[m[1]!]!, number: m[2]!.replace(/^0+(?=\d)/, "") });
+  // nome que é só número depois do código interno ("AP01 - 101") não vira assinatura
+  return out;
+}
+
+const sameHead = (a: string, b: string) => a === b || a === "*" || b === "*";
+
+type Resolution =
+  { status: "unique"; entry: UnitRegistryEntry } | { status: "ambiguous" } | { status: "none" };
+
+function tokensContain(hay: string[], needle: string[]): boolean {
+  if (needle.length === 0 || needle.length > hay.length) return false;
+  for (let i = 0; i + needle.length <= hay.length; i++)
+    if (needle.every((t, k) => hay[i + k] === t)) return true;
+  return false;
+}
+
+function nameMatches(alias: string, form: string): boolean {
+  const a = normalizeUnitName(alias);
+  if (!a || !form) return false;
+  if (a === form) return true;
+  const at = a.split(" ");
+  const ft = form.split(" ");
+  // o texto encurta o nome ("Flat Marcador1" de "AP01 Flat Marcador1 Centro") ou o alonga com o mesmo começo
+  if (tokensContain(at, ft) && (ft.length >= 2 || at.length === 1 || at[0] === ft[0])) return true;
+  if (at.length >= 2 && tokensContain(ft, at)) return true;
+  return false;
+}
+
+function resolveMention(m: UnitMention, reg: TurnUnitRegistry): Resolution {
+  const hits = new Set<UnitRegistryEntry>();
+  if (m.kind === "link") {
+    if (m.roomsId) for (const e of reg.entries) if (e.roomsId === m.roomsId) hits.add(e);
+  } else if (m.kind === "designation") {
+    for (const e of reg.entries)
+      for (const n of e.names)
+        if (signaturesOf(n).some((s) => s.number === m.number && sameHead(s.head, m.head!)))
+          hits.add(e);
+  } else {
+    for (const e of reg.entries) for (const n of e.names) if (nameMatches(n, m.form)) hits.add(e);
+    // nome que traz número: também pela assinatura ("Studio 102 Vista" ⇒ studio#102)
+    if (hits.size === 0) {
+      const sig = signaturesOf(m.form);
+      if (sig.length === 1)
+        for (const e of reg.entries)
+          for (const n of e.names)
+            if (
+              signaturesOf(n).some(
+                (s) => s.number === sig[0]!.number && sameHead(s.head, sig[0]!.head),
+              )
+            )
+              hits.add(e);
+    }
+  }
+  if (hits.size === 1) return { status: "unique", entry: [...hits][0]! };
+  if (hits.size > 1) return { status: "ambiguous" };
+  return { status: "none" };
+}
+
+/** A menção aparece no histórico da conversa (N4)? */
+function inHistory(m: UnitMention, reg: TurnUnitRegistry): boolean {
+  if (m.kind === "link")
+    return m.roomsId ? reg.historyTexts.some((t) => t.includes(`/rooms/${m.roomsId}`)) : false;
+  if (m.kind === "designation")
+    return reg.historyTexts.some((t) =>
+      signaturesOf(t).some((s) => s.number === m.number && sameHead(s.head, m.head!)),
+    );
+  return reg.historyTexts.some((t) => ` ${normalizeUnitName(t)} `.includes(` ${m.form} `));
+}
+
+/** As datas citadas na frase cabem em algum período de oferta da unidade? Sem data citada ⇒ basta haver período. */
+function periodCompatible(
+  periods: readonly UnitPeriod[],
+  sentence: string,
+  today: string | null,
+): boolean {
+  if (periods.length === 0) return false;
+  if (!today) return true;
+  const dates = extractMentionedDates(sentence, today);
+  if (dates.length === 0) return true;
+  return periods.some((p) => dates.every((d) => d >= p.checkin && d <= p.checkout));
+}
+
+export interface UnitCheckSummary {
+  mentions: number;
+  links: number;
+  designations: number;
+  names: number;
+  offers: number;
+  verified: number;
+  historical: number;
+  unverified: number;
+  notOfferable: number;
+  linkMismatch: number;
+  ambiguous: number;
+  /** Nomes compostos em frase de hospedagem sem moldura (resíduo L1/L2/L4 medido, nunca bloqueado). */
+  residual: number;
+}
+
+export interface UnitCheckResult {
+  blocks: UnitBlock[];
+  summary: UnitCheckSummary;
+  /** Formas canônicas recusadas: SÓ em memória (hash na auditoria), nunca na auditoria nem no prompt. */
+  rejected: string[];
+}
+
+const emptySummary = (): UnitCheckSummary => ({
+  mentions: 0,
+  links: 0,
+  designations: 0,
+  names: 0,
+  offers: 0,
+  verified: 0,
+  historical: 0,
+  unverified: 0,
+  notOfferable: 0,
+  linkMismatch: 0,
+  ambiguous: 0,
+  residual: 0,
+});
+
+/**
+ * Confere o texto da resposta contra o registro do turno. Pura. Registro ausente ⇒ nada a conferir (o chamador da
+ * cadeia sempre monta um; validações isoladas antigas seguem como antes).
+ */
+export function checkUnitMentions(
+  text: string,
+  reg: TurnUnitRegistry | null | undefined,
+): UnitCheckResult {
+  const summary = emptySummary();
+  const blocks: UnitBlock[] = [];
+  const rejected: string[] = [];
+  if (!reg || !text || !text.trim()) return { blocks, summary, rejected };
+  const add = (b: UnitBlock, form: string) => {
+    if (!blocks.includes(b)) blocks.push(b);
+    if (!rejected.includes(form)) rejected.push(form);
+  };
+  const { mentions, residual } = extractUnitMentions(text, reg);
+  summary.residual = residual;
+  const sentences = splitSentences(text);
+  const resolved = new Map<UnitMention, Resolution>();
+  for (const m of mentions) {
+    summary.mentions += 1;
+    if (m.kind === "link") summary.links += 1;
+    else if (m.kind === "designation") summary.designations += 1;
+    else summary.names += 1;
+    if (m.offer) summary.offers += 1;
+    const r = resolveMention(m, reg);
+    resolved.set(m, r);
+    const sentence = sentences[m.sentence]?.text ?? "";
+    if (m.kind === "link") {
+      if (!m.roomsId || r.status !== "unique") {
+        summary.linkMismatch += 1;
+        add("text_unit_link_mismatch", m.form);
+      } else if (!periodCompatible(r.entry.offerPeriods, sentence, reg.today)) {
+        summary.notOfferable += 1;
+        add("text_unit_not_offerable", m.form);
+      } else summary.verified += 1;
+      continue;
+    }
+    if (r.status === "ambiguous") {
+      summary.ambiguous += 1;
+      summary.unverified += 1;
+      add("text_unit_unverified", m.form);
+      continue;
+    }
+    if (r.status === "none") {
+      if (!m.offer && inHistory(m, reg)) {
+        summary.historical += 1;
+        continue;
+      }
+      summary.unverified += 1;
+      add("text_unit_unverified", m.form);
+      continue;
+    }
+    if (m.offer && !periodCompatible(r.entry.offerPeriods, sentence, reg.today)) {
+      summary.notOfferable += 1;
+      add("text_unit_not_offerable", m.form);
+      continue;
+    }
+    summary.verified += 1;
+  }
+  // link e nome lado a lado: o link tem de ser do anúncio da unidade citada logo antes (ou logo depois) dele
+  for (const l of mentions) {
+    if (l.kind !== "link") continue;
+    const lr = resolved.get(l);
+    if (!lr || lr.status !== "unique") continue;
+    const peers = mentions.filter(
+      (x) => x.kind !== "link" && x.sentence === l.sentence && resolved.get(x)?.status === "unique",
+    );
+    const before = peers.filter((x) => x.end <= l.at).sort((a, b) => b.end - a.end)[0];
+    const after = peers.filter((x) => x.at >= l.end).sort((a, b) => a.at - b.at)[0];
+    const near = before ?? after;
+    if (near && (resolved.get(near) as { entry: UnitRegistryEntry }).entry !== lr.entry) {
+      summary.linkMismatch += 1;
+      add("text_unit_link_mismatch", l.form);
+    }
+  }
+  return { blocks, summary, rejected };
+}
+
+/**
+ * Etapa 2.1A × 2.1B — o texto cita alguma unidade que NÃO é, comprovadamente, o imóvel do turno? Usada pela condição 4
+ * da reconciliação, EM ADIÇÃO à regra léxica original (nunca no lugar dela). Mais estrita que o validador: conta também
+ * núcleo ambíguo + nome ("Casa da Praia") fora de moldura. Pura.
+ */
+export function mentionsNonPrimaryUnit(text: string, reg: TurnUnitRegistry): boolean {
+  if (!text || !text.trim()) return false;
+  const primary = reg.entries.find((e) => e.primary) ?? null;
+  const isPrimary = (m: UnitMention) => {
+    const r = resolveMention(m, reg);
+    return r.status === "unique" && r.entry === primary;
+  };
+  const { mentions } = extractUnitMentions(text, reg);
+  if (mentions.some((m) => !isPrimary(m))) return true;
+  // núcleo ambíguo (studio, casa, vila, residencial…) + nome com maiúscula, em qualquer frase
+  for (const s of splitSentences(text)) {
+    for (const span of nameSpans(s.text)) {
+      const first = normalizeUnitName(span.tokens[0] ?? "").split(" ")[0] ?? "";
+      const before =
+        foldText(s.text.slice(0, span.start))
+          .trim()
+          .split(/\s+/)
+          .pop()
+          ?.replace(/[^a-z]/g, "") ?? "";
+      const looseHead = [
+        "studio",
+        "estudio",
+        "casa",
+        "vila",
+        "villa",
+        "residencial",
+        "chacara",
+        "sitio",
+        "suite",
+        "cabana",
+        "house",
+      ];
+      const inside = looseHead.includes(first) && span.tokens.length >= 2;
+      if (!inside && !looseHead.includes(before)) continue;
+      const m: UnitMention = {
+        kind: "head_name",
+        form: normalizeUnitName(inside ? span.text : `${before} ${span.text}`),
+        sentence: 0,
+        at: 0,
+        end: 0,
+        offer: false,
+      };
+      if (!isPrimary(m)) return true;
+    }
+  }
+  return false;
+}

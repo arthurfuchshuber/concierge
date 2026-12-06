@@ -46,6 +46,8 @@ import type { HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ow
 import { checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
 import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type TextCheck, type TextContext } from "./commitment-text";
 import { canReconcileAvailabilityLabel } from "./reconcile";
+import { checkUnitMentions, UNIT_BLOCKS, type UnitCheckSummary } from "./unit-mentions";
+import type { TurnUnitRegistry } from "./unit-registry";
 
 /**
  * Contrato mínimo do guard usado na SAÍDA (estruturalmente igual ao `FreeTextGuard` do composer;
@@ -58,7 +60,7 @@ export interface OutputScanner {
 /** Estados de disponibilidade (espelho de `AvailabilityState["status"]`; conferido no `turn-chain.ts`). */
 export type AvailabilityStatus = "not_consulted" | "confirmed_available" | "confirmed_unavailable";
 
-export const SEMANTIC_VALIDATOR_VERSION = "semantic.2026-12-06.1";
+export const SEMANTIC_VALIDATOR_VERSION = "semantic.2026-12-06.2";
 
 export const SEMANTIC_BLOCKS = [
   "commitment_kinds_undeclared",
@@ -80,6 +82,8 @@ export const SEMANTIC_BLOCKS = [
   "promised_time_missing",
   // B2.5 — texto da resposta confrontado com a estrutura (`commitment-text.ts`)
   ...TEXT_BLOCKS,
+  // Etapa 2.1B (Fase 1) — unidades citadas no texto contra o registro determinístico do turno (`unit-mentions.ts`)
+  ...UNIT_BLOCKS,
 ] as const;
 export type SemanticBlock = (typeof SEMANTIC_BLOCKS)[number];
 
@@ -92,6 +96,13 @@ export interface SemanticReport {
   milestoneIdempotency: "not_applicable" | "verified_new" | "unverified";
   /** B2.5 — resultado da leitura do texto (só tipos e idioma, nunca o texto). */
   text: Pick<TextCheck, "detectedKinds" | "undeclaredKinds" | "language"> | null;
+  /** Etapa 2.1B — contagens da checagem de unidades (só números; `null` = registro ausente, checagem não rodou). */
+  units?: UnitCheckSummary | null;
+  /**
+   * Etapa 2.1B — formas canônicas das unidades recusadas. SÓ em memória: a cadeia as entrega ao turno para virar HASH
+   * na auditoria; nunca vão à auditoria da cadeia, ao prompt nem à nota corretiva.
+   */
+  unitRejected?: string[];
 }
 
 /** Dossiê como o validador o enxerga: ref do prompt, papel e estado de disponibilidade. */
@@ -118,6 +129,12 @@ export interface SemanticInput {
   humanOwnership?: HumanOwnershipSnapshot | null;
   /** B2.5: horários oficiais LOCAIS (HH:MM) para interpretar permissões com horário no texto. */
   officialTimes?: TextContext | null;
+  /**
+   * Etapa 2.1B (Fase 1): registro determinístico de unidades do turno/tentativa (`buildTurnUnitRegistry`). Presente ⇒
+   * toda unidade citada no texto (qualquer estratégia) é conferida: `text_unit_unverified`, `text_unit_not_offerable`,
+   * `text_unit_link_mismatch`. Ausente ⇒ a checagem não roda (chamadas diretas antigas seguem iguais).
+   */
+  units?: TurnUnitRegistry | null;
 }
 
 /** Autorizações que o SISTEMA concede no turno (nunca vindas do modelo). */
@@ -294,7 +311,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     // As seis condições estão em `canReconcileAvailabilityLabel`; qualquer uma que falhe mantém o bloqueio duro.
     const benignAvailabilityLabel = canReconcileAvailabilityLabel(
       d,
-      { calendar: cal ?? null, candidateCount: candidates.length },
+      { calendar: cal ?? null, candidateCount: candidates.length, units: input.units ?? null },
       { candidateRefs: candidates.map((c) => c.ref), calendarCollision: text.blocks.includes("text_calendar_collision") },
     );
     if (groundedOnCalendar || benignAvailabilityLabel) {
@@ -360,6 +377,18 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
 
   // 6c) B2.5 — os bloqueios da leitura do texto (computada no início, ver comentário lá).
   for (const b of text.blocks) add(b);
+
+  // 6d) Etapa 2.1B (Fase 1) — unidades no texto contra o registro do turno, para QUALQUER estratégia com texto. Só
+  //     com registro presente (montado pela cadeia, sem leitura de banco aqui). Nunca limita raciocínio: unidade
+  //     comprovada (N1–N3) ou só mencionada no histórico (N4, sem oferta) passa.
+  let units: UnitCheckSummary | null = null;
+  let unitRejected: string[] = [];
+  if (input.units && d.reply.trim()) {
+    const u = checkUnitMentions(d.reply, input.units);
+    units = u.summary;
+    unitRejected = u.rejected;
+    for (const b of u.blocks) add(b);
+  }
   // Promessa no texto de tipo não autorizado também é compromisso não autorizado.
   for (const k of text.undeclaredKinds) if (!COMMITMENT_AUTHORIZATION[k](d, auth) && !unauthorizedKinds.includes(k)) unauthorizedKinds.push(k);
 
@@ -374,6 +403,8 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     unauthorizedKinds,
     milestoneIdempotency,
     text: { detectedKinds: text.detectedKinds, undeclaredKinds: text.undeclaredKinds, language: text.language },
+    // sem registro a forma do relatório é a de antes (compatibilidade com chamadas diretas)
+    ...(input.units ? { units, unitRejected } : {}),
   };
 }
 

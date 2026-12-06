@@ -19,6 +19,7 @@ import {
   type ExternalHttp,
   type GuestToolContext,
   type MapsHttp,
+  type PortfolioEvidence,
   type ToolErrorCode,
   type ToolResult,
 } from "./contracts";
@@ -32,6 +33,12 @@ export interface ToolCallOutcome {
   /** JSON do resultado devolvido ao modelo (mensagem `tool`). */
   content: string;
   latencyMs: number;
+  /**
+   * Etapa 2.1B: evidência de unidades extraída do PRÓPRIO `content` (o que o modelo recebe), só para
+   * `query_portfolio` com `ok:true` e escopo de conta presente. O gerador só a recolhe se o resultado for de
+   * fato entregue ao modelo.
+   */
+  unitEvidence?: PortfolioEvidence;
 }
 
 export interface ExecuteDeps {
@@ -77,6 +84,44 @@ function errorResult(code: ToolErrorCode): ToolResult {
   return { ok: false, erro: code };
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Etapa 2.1B — evidência de unidades a partir do JSON ENTREGUE ao modelo (nunca do resultado bruto: o que foi
+ * cortado pelo teto de caracteres não é evidência). Só `query_portfolio`, só `ok:true`, só com escopo de conta.
+ * Item sem nome, sem link ou sem datas válidas é ignorado (nunca vira prova).
+ */
+export function portfolioEvidenceFrom(
+  callId: string,
+  name: string,
+  content: string,
+  ctx: GuestToolContext,
+): PortfolioEvidence | null {
+  const tenantId = ctx.evidenceScope?.tenantId;
+  if (name !== "query_portfolio" || !tenantId) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return null;
+  }
+  const r = parsed as { ok?: unknown; resultados?: unknown } | null;
+  if (!r || r.ok !== true || !Array.isArray(r.resultados)) return null;
+  const items: PortfolioEvidence["items"][number][] = [];
+  for (const it of r.resultados as unknown[]) {
+    const o = it as Record<string, unknown> | null;
+    if (!o || typeof o !== "object") continue;
+    const nome = typeof o["nome"] === "string" ? o["nome"].trim() : "";
+    const url = typeof o["link_airbnb"] === "string" ? o["link_airbnb"].trim() : "";
+    const per = o["periodo"] as Record<string, unknown> | null | undefined;
+    const ci = per && typeof per["entrada"] === "string" ? per["entrada"] : "";
+    const co = per && typeof per["saida"] === "string" ? per["saida"] : "";
+    if (!nome || !url || !ISO_DAY.test(ci) || !ISO_DAY.test(co)) continue;
+    items.push({ name: nome, url, checkin: ci, checkout: co, exact: per?.["exato"] === true });
+  }
+  return { callId, tenantId, items };
+}
+
 async function runOne(
   call: LlmToolCall,
   ctx: GuestToolContext,
@@ -85,14 +130,20 @@ async function runOne(
   const now = deps.now ?? (() => performance.now());
   const schedule = deps.schedule ?? defaultSchedule;
   const started = now();
-  const done = (result: ToolResult): ToolCallOutcome => ({
-    callId: call.id,
-    name: call.name,
-    ok: result.ok,
-    error: result.ok ? null : (result as { erro: ToolErrorCode }).erro,
-    content: serializeToolResult(result),
-    latencyMs: Math.max(0, Math.round(now() - started)),
-  });
+  const done = (result: ToolResult): ToolCallOutcome => {
+    const content = serializeToolResult(result);
+    const out: ToolCallOutcome = {
+      callId: call.id,
+      name: call.name,
+      ok: result.ok,
+      error: result.ok ? null : (result as { erro: ToolErrorCode }).erro,
+      content,
+      latencyMs: Math.max(0, Math.round(now() - started)),
+    };
+    const evidence = portfolioEvidenceFrom(call.id, call.name, content, ctx);
+    if (evidence) out.unitEvidence = evidence;
+    return out;
+  };
 
   const tool = getGuestTool(call.name);
   if (!tool) return done(errorResult("ferramenta_desconhecida"));
