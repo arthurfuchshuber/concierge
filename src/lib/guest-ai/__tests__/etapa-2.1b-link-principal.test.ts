@@ -269,6 +269,139 @@ describe("Correção do item 1 · link oficial do imóvel primário no registro"
   });
 });
 
+// ─────────── revisão complementar do 3b33d33: compartilhamento × oferta do link próprio (pt/en/es) ───────────
+// Cenário: consulta com o período pedido OCUPADO (o principal não tem N3), o único em que a exceção decide algo.
+// "S" = compartilhamento (passa); "O" = oferta/convite (bloqueia). Grupo R = resíduo documentado (passa, medido).
+const SHARE_CASES: Array<[string, "S" | "O", string]> = [
+  ["A-pt", "S", "Claro! Aqui está o anúncio com todas as fotos: {U}"],
+  ["A-pt", "S", "As fotos do apartamento estão no anúncio: {U}"],
+  ["A-pt", "S", "Segue o link do anúncio para você ver os detalhes: {U}"],
+  ["A-pt", "S", "Você pode ver as fotos e a descrição completa aqui: {U}"],
+  ["A-pt", "S", "Este é o link do nosso anúncio no Airbnb: {U}"],
+  ["A-pt", "S", "Aqui estão as fotos de todos os cômodos e as comodidades: {U}"],
+  ["A-pt", "S", "Para ver as fotos da sua reserva, acesse o anúncio: {U}"],
+  ["A-pt", "S", "O anúncio tem fotos de todos os ambientes e as opções de cama: {U}"],
+  ["A-en", "S", "Sure! Here is the listing with all the photos: {U}"],
+  ["A-en", "S", "You can see the pictures and full description here: {U}"],
+  ["A-en", "S", "Here is the link to the listing for your booking details: {U}"],
+  ["A-es", "S", "¡Claro! Aquí está el anuncio con todas las fotos: {U}"],
+  ["A-es", "S", "Puedes ver las fotos y la descripción completa aquí: {U}"],
+  ["A-es", "S", "Este es el enlace del anuncio en Airbnb: {U}"],
+  ["B-pt", "O", "Pode reservar direto por aqui: {U}"],
+  ["B-pt", "O", "Está disponível, é só reservar: {U}"],
+  ["B-pt", "O", "Faça sua reserva pelo anúncio: {U}"],
+  ["B-pt", "O", "É só confirmar sua estadia pelo link: {U}"],
+  ["B-pt", "O", "Garanta já a sua hospedagem: {U}"],
+  ["B-pt", "O", "Para fechar, é só clicar aqui: {U}"],
+  ["B-pt", "O", "Aproveite e finalize pelo anúncio: {U}"],
+  ["B-en", "O", "You can book it right here: {U}"],
+  ["B-en", "O", "It's available, just make your reservation here: {U}"],
+  ["B-en", "O", "Secure your stay through the listing: {U}"],
+  ["B-en", "O", "Go ahead and confirm your dates here: {U}"],
+  ["B-es", "O", "Puedes reservar directamente aquí: {U}"],
+  ["B-es", "O", "Haz tu reserva en el anuncio: {U}"],
+  ["B-es", "O", "Confirma tu estancia en este enlace: {U}"],
+  ["B-es", "O", "Asegura tu alojamiento aquí: {U}"],
+  ["C-pt", "O", "O apartamento é seu, é só clicar e concluir: {U}"],
+  ["C-pt", "O", "Te espero aqui, basta solicitar pelo anúncio: {U}"],
+  ["C-pt", "O", "Dá tempo de pegar essas noites, segue o link: {U}"],
+  ["C-pt", "O", "Ainda dá para ficar com a gente nessas noites, o anúncio é este: {U}"],
+  ["C-pt", "O", "Se quiser vir, já pode solicitar no anúncio: {U}"],
+  ["C-en", "O", "We would love to host you, just request it here: {U}"],
+  ["C-en", "O", "Those nights are open, grab them here: {U}"],
+  ["C-es", "O", "Te esperamos, solo tienes que solicitarlo aquí: {U}"],
+  ["C-es", "O", "Esas noches siguen abiertas, el anuncio es este: {U}"],
+  ["D-pt", "O", "Não tenho mais fotos aqui, mas pode reservar pelo anúncio: {U}"],
+  ["D-pt", "O", "Sem problema, está disponível: {U}"],
+  ["D-pt", "O", "Não precisa esperar, reserve aqui: {U}"],
+  ["D-en", "O", "No worries, it's available here: {U}"],
+  ["D-en", "O", "I don't have more pictures, but you can book here: {U}"],
+  ["D-es", "O", "No hay problema, puedes reservar aquí: {U}"],
+  ["D-es", "O", "No tengo más fotos, pero está libre: {U}"],
+  ["E-pt", "O", "Veja o anúncio e reserve: {U}"],
+  ["E-pt", "O", "Veja o anúncio e garanta suas noites: {U}"],
+  ["E-pt", "O", "Veja o anúncio, está tudo pronto para você fechar: {U}"],
+  ["E-pt", "O", "Veja o anúncio e aproveite essas datas: {U}"],
+  ["E-en", "O", "See the listing and lock in your stay: {U}"],
+  ["E-en", "O", "Check out the listing and book now: {U}"],
+  ["E-es", "O", "Mira el anuncio y asegura tus noches: {U}"],
+  ["F-pt", "O", "Está disponível para você. Segue o anúncio: {U}"],
+  ["F-pt", "O", "Pode reservar quando quiser. Link: {U}"],
+  ["F-en", "O", "It's available for you. Here is the listing: {U}"],
+  ["F-es", "O", "Está disponible para ti. Este es el anuncio: {U}"],
+  ["G-pt", "S", "Não tenho como mandar fotos por aqui, mas estão todas no anúncio: {U}"],
+  ["G-en", "S", "I can't send photos here, but they're all on the listing: {U}"],
+  ["A-pt", "S", "Pode ver todas as fotos do studio no anúncio: {U}"],
+  ["A-pt", "S", "Lá no anúncio tem a descrição completa e as fotos da cozinha: {U}"],
+  ["A-en", "S", "All the photos of the kitchen and bedroom are on the listing: {U}"],
+  ["A-es", "S", "En el anuncio están las fotos de la cocina y del dormitorio: {U}"],
+  ["A-pt", "S", "Segue o anúncio com as fotos.\n{U}"],
+  ["B-pt", "O", "As noites ainda estão abertas, veja o anúncio: {U}"],
+  ["B-en", "O", "Reserve now through the listing: {U}"],
+  ["R-pt", "O", "Vem pra cá! O anúncio está aqui: {U}"],
+  ["R-pt", "O", "Seria um prazer receber você, o anúncio é este: {U}"],
+  ["R-en", "O", "There's room for you, the listing is here: {U}"],
+  ["R-es", "O", "Hay sitio para ustedes, el anuncio es este: {U}"],
+  ["R-pt", "O", "O studio está esperando por vocês, olha o anúncio: {U}"],
+];
+describe("Revisão do 3b33d33 · exceção do link próprio só para compartilhamento", () => {
+  const r = reg();
+  const run = (t: string) => checkUnitMentions(t.replace("{U}", PRIMARY_URL), r);
+  // falsos positivos conhecidos (compartilhamento legítimo barrado): custam uma nova tentativa, nunca liberam oferta
+  const KNOWN_FP = new Set([
+    "Para ver as fotos da sua reserva, acesse o anúncio: {U}",
+    "O anúncio tem fotos de todos os ambientes e as opções de cama: {U}",
+    "Here is the link to the listing for your booking details: {U}",
+  ]);
+  for (const [g, exp, t] of SHARE_CASES.filter(
+    ([g, , t]) => !g.startsWith("R") && !KNOWN_FP.has(t),
+  ))
+    it(`${g} ${exp === "S" ? "passa" : "bloqueia"}: ${t.replace(/\n/g, " ").slice(0, 70)}`, () => {
+      const c = run(t);
+      if (exp === "S") expect(c.blocks, t).toEqual([]);
+      else expect(c.blocks, t).toContain("text_unit_not_offerable");
+    });
+  it("todos os casos A/G passam, exceto os 3 falsos positivos conhecidos", () => {
+    for (const [g, , t] of SHARE_CASES.filter(([g]) => g.startsWith("A") || g.startsWith("G")))
+      expect(run(t).blocks.length > 0, `${g} ${t}`).toBe(KNOWN_FP.has(t));
+  });
+  it("resíduo R (convite sem nenhuma palavra das listas): continua passando — limite documentado, sem cobertura total", () => {
+    for (const [, , t] of SHARE_CASES.filter(([g]) => g.startsWith("R")))
+      expect(run(t).blocks, t).toEqual([]);
+  });
+  it("com reserva, o período da estadia já é N3: as frases que citam a reserva passam sem a exceção", () => {
+    const base = ctxOf({});
+    const withStay = {
+      ...base,
+      guest: {
+        ...base.guest,
+        stay: { checkInAt: "2026-12-05T18:00:00Z", checkOutAt: "2026-12-09T14:00:00Z" },
+      },
+    } as unknown as ConversationContext;
+    const rs = buildTurnUnitRegistry({
+      tenantId: T1,
+      propertyId: "p1",
+      context: withStay,
+      calendarInPrompt: true,
+      complexInPrompt: false,
+      dossiers: [],
+      portfolioEvidence: [],
+      historyTexts: [],
+      primaryListing: { url: PRIMARY_URL, ref: PRIMARY_REF },
+    });
+    for (const t of [...KNOWN_FP].filter((x) => /reserva|booking/.test(x)))
+      expect(checkUnitMentions(t.replace("{U}", PRIMARY_URL), rs).blocks, t).toEqual([]);
+  });
+  it("negação numa oração não libera a oferta de outra oração", () => {
+    expect(run("Não tenho mais fotos aqui, mas pode reservar pelo anúncio: {U}").blocks).toContain(
+      "text_unit_not_offerable",
+    );
+    expect(
+      run("Não tenho como mandar fotos por aqui, mas estão todas no anúncio: {U}").blocks,
+    ).toEqual([]);
+  });
+});
+
 // ─────────────── fonte do link na cadeia: só a linha do Dossiê principal que foi ao prompt FINAL ───────────────
 describe("Correção do item 1 · origem do link (buildChainUnitRegistry)", () => {
   const turn = { tenantId: T1, propertyId: "p1" };

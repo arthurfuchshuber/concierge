@@ -269,8 +269,6 @@ export interface UnitMention {
   offer: boolean;
   roomsId?: string | null;
   listing?: boolean;
-  /** Só links: a oração do link tem moldura de oferta/disponibilidade (correção do item 1, 06/12/2026). */
-  clauseOffer?: boolean;
   head?: string;
   number?: string;
 }
@@ -483,7 +481,6 @@ export function extractUnitMentions(
         offer: true,
         roomsId: airbnbRoomsId(raw),
         listing: true,
-        clauseOffer: offerAt(at),
       });
     }
 
@@ -648,17 +645,30 @@ function inHistory(m: UnitMention, reg: TurnUnitRegistry): boolean {
   return reg.historyTexts.some((t) => ` ${normalizeUnitName(t)} `.includes(` ${m.form} `));
 }
 
-/** As datas citadas na frase cabem em algum período de oferta da unidade? Sem data citada ⇒ basta haver período. */
 const DATE_DETECTION_ANCHOR = "2000-01-01";
 
-/** Link do principal fora de oferta: a oração não oferece e a frase não cita datas. */
-function primaryLinkShareOnly(m: UnitMention, sentence: string, today: string | null): boolean {
-  if (m.clauseOffer !== false) return false;
-  if (clauseOffers(foldText(sentence))) return false;
-  // só detecta se HÁ data na frase; sem "hoje" conhecido, qualquer âncora serve para reconhecer o formato
-  return extractMentionedDates(sentence, today ?? DATE_DETECTION_ANCHOR).length === 0;
+/** Exclusivo da exceção do link próprio (não muda o léxico global da Fase 1): convite comercial ou período. */
+const SHARE_BLOCKERS =
+  /\b(?:reserv\w*|book\w*|confirm\w*|fech(?:ar|e|a)|finaliz\w*|conclu(?:ir|a|ia)|solicit\w*|request\w*|garant\w*|asegur\w*|secure|lock in|aprovei\w*|pegar|grab|abert[oa]s|open|abiert[oa]s|hosped\w*|host you|estadia|estancia|stay|alojamiento|noites?|nights?|noches?|datas?|dates?|fechas?|periodo|period|diarias?|esperamos|te espero)\b/;
+/** Moldura positiva de compartilhamento (catálogo `link_do_anuncio`: fotos, ver o anúncio). */
+const SHARE_FRAME =
+  /\b(?:fotos?|fotografias?|imagens?|imagenes|photos?|pictures?|descricao|descripcion|description|detalhes|details|detalles|comodidades|amenities|anuncio|listing|link|enlace|pagina|page)\b/;
+
+/**
+ * Link do principal SEM N3 só como compartilhamento (revisão complementar do 3b33d33, 06/12/2026). Vale a RESPOSTA
+ * inteira, não só a frase do link: moldura de compartilhamento presente, nenhuma oração com oferta não negada (a
+ * negação só vale dentro da própria oração), nenhum convite comercial ou período, nenhuma data. Na dúvida, exige N3.
+ */
+function primaryLinkShareOnly(text: string, today: string | null): boolean {
+  const folded = foldText(text.replace(/https?:\/\/\S+/g, " "));
+  if (!SHARE_FRAME.test(folded) || SHARE_BLOCKERS.test(folded)) return false;
+  for (const s of splitSentences(folded))
+    for (const [a, b] of clauseBounds(s.text)) if (clauseOffers(s.text.slice(a, b))) return false;
+  // só detecta se HÁ data; sem "hoje" conhecido, qualquer âncora serve para reconhecer o formato
+  return extractMentionedDates(text, today ?? DATE_DETECTION_ANCHOR).length === 0;
 }
 
+/** As datas citadas na frase cabem em algum período de oferta da unidade? Sem data citada ⇒ basta haver período. */
 function periodCompatible(
   periods: readonly UnitPeriod[],
   sentence: string,
@@ -745,7 +755,7 @@ export function checkUnitMentions(
       if (!m.roomsId || r.status !== "unique") {
         summary.linkMismatch += 1;
         add("text_unit_link_mismatch", m.form);
-      } else if (r.entry.primary && primaryLinkShareOnly(m, sentence, reg.today)) {
+      } else if (r.entry.primary && primaryLinkShareOnly(text, reg.today)) {
         // Link oficial do PRÓPRIO anúncio só compartilhado (Dossiê `link_do_anuncio`, público "P": "a IA pode enviar
         // quando alguém pedir fotos ou quiser ver o anúncio"). Sem moldura de oferta e sem datas na frase, não é oferta
         // de hospedagem e não exige N3. Nunca vale para alternativas (todo link de alternativa continua sendo oferta).

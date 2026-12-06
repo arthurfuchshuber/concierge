@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-06T16:01:07.602Z";
+export const GENERATED_AT = "2026-12-06T17:38:27.593Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4927,6 +4927,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/billing/listing-billing.ts",
     "audience": [],
     "content_hash": "516566fea7a7d9be349e9484e35b54dd"
+  },
+  {
+    "doc_key": "rule:primaryLinkShareOnly",
+    "kind": "rule",
+    "title": "Regra — primaryLinkShareOnly",
+    "content": "Link do principal SEM N3 só como compartilhamento (revisão complementar do 3b33d33, 06/12/2026). Vale a RESPOSTA\ninteira, não só a frase do link: moldura de compartilhamento presente, nenhuma oração com oferta não negada (a\nnegação só vale dentro da própria oração), nenhum convite comercial ou período, nenhuma data. Na dúvida, exige N3.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "453afdcbda5c0a90755b78cbdf9cfb03"
   },
   {
     "doc_key": "rule:PROCESSAMENTO_MS",

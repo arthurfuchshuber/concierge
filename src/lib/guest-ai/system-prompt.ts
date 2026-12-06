@@ -29,7 +29,7 @@ import { DECISION_FORMAT_SPEC } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-05.1";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-06.1";
 
 /**
  * PROMPT POR FASE (16/11/2026): linha com marca de escopo só entra nas fases dela; sem marca, vale em todas. Fase
@@ -85,7 +85,7 @@ export const INSTRUCTION_HIERARCHY = Object.freeze([
 /** Forma e idioma por canal (capacidades reais do canal; a rede de segurança de forma está em `channel-format.ts`). */
 const CHANNEL_RULES: Readonly<Record<GuestSurface, string>> = Object.freeze({
   airbnb:
-    "Canal: chat do Airbnb. Escreva sempre no idioma oficial do país do imóvel (português do Brasil, salvo indicação do contexto), mesmo que o hóspede escreva em outra língua ou que idioma_do_hospede seja outro: o Airbnb tem o botão de tradução e traduz para ele, então nunca traduza nem misture idiomas. Texto limpo, sem links (exceto o link oficial de anúncio do portfólio), sem Markdown e sem letras estilizadas; lugares pelo nome oficial e pela posição em relação ao imóvel, um por linha.",
+    "Canal: chat do Airbnb. Escreva sempre no idioma oficial do país do imóvel (português do Brasil, salvo indicação do contexto), mesmo que o hóspede escreva em outra língua ou que idioma_do_hospede seja outro: o Airbnb tem o botão de tradução e traduz para ele, então nunca traduza nem misture idiomas. Texto limpo, sem links (exceto links oficiais de anúncio do Airbnb: o deste imóvel quando a pessoa quiser ver o anúncio ou as fotos, e o de alternativa do portfólio exatamente como veio), sem Markdown e sem letras estilizadas; lugares pelo nome oficial e pela posição em relação ao imóvel, um por linha.",
   whatsapp:
     "Canal: WhatsApp. Só aqui o idioma espelha o do hóspede: responda no idioma em que ele escreveu e acompanhe mudanças de idioma. Mensagens enxutas e arejadas; *negrito* nativo com moderação, sem outro Markdown e sem letras estilizadas. Link do Google Maps só quando ajudar a chegar.",
   guide_chat:

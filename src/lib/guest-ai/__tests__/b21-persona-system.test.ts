@@ -102,7 +102,7 @@ describe("B2.1 · System Prompt — hierarquia", () => {
 describe("B2.1 · System Prompt — determinismo e isolamento de dados", () => {
   it("mesmo canal ⇒ mesmo texto; canais diferentes só mudam a regra de canal", () => {
     expect(buildSystemPrompt("airbnb")).toBe(buildSystemPrompt("airbnb"));
-    expect(buildSystemPrompt("airbnb")).toMatch(/sem links \(exceto o link oficial de anúncio do portfólio\)/);
+    expect(buildSystemPrompt("airbnb")).toMatch(/sem links \(exceto links oficiais de anúncio do Airbnb: o deste imóvel quando a pessoa quiser ver o anúncio ou as fotos, e o de alternativa do portfólio exatamente como veio\)/);
     expect(buildSystemPrompt("airbnb")).toMatch(/sem letras estilizadas/);
     expect(buildSystemPrompt("whatsapp")).toMatch(/\*negrito\*/);
     expect(buildSystemPrompt("whatsapp")).toMatch(/WhatsApp/);
@@ -136,7 +136,7 @@ describe("aviso de chegada coerente com canal e dossiê (system.2026-11-11.3)", 
   const arrival = sys.slice(sys.indexOf("Aviso de deslocamento"), sys.indexOf("Continue declarando guestEtas"));
 
   it("versão do roteiro", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-05.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-06.1");
   });
 
   it("exemplos sem clichê de SAC", () => {
