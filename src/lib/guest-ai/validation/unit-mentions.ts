@@ -25,7 +25,7 @@
 import { extractMentionedDates } from "@/lib/guest-ai/calendar-occupancy";
 import type { TurnUnitRegistry, UnitPeriod, UnitRegistryEntry } from "./unit-registry";
 
-export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.2";
+export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.3";
 
 export const UNIT_BLOCKS = [
   "text_unit_unverified",
@@ -653,7 +653,7 @@ const DATE_DETECTION_ANCHOR = "2000-01-01";
 
 /** Convite/ação comercial: vale em qualquer ponto da resposta, negado ou não ("não deixe de reservar" segue convite). */
 const SHARE_COMMERCE =
-  /\b(?:reserv\w*|book\w*|confirm\w*|fechar|feche|finaliz\w*|conclu(?:ir|a|ia)|solicit\w*|request\w*|garant\w*|asegur\w*|secure|lock in|aprovei\w*|pegar|grab|hosped\w*|host you|esperamos|te espero)\b/;
+  /\b(?:reserv(?!ad[oa]s?\b)\w*|book(?!ed\b)\w*|confirm\w*|fechar|feche|finaliz\w*|conclu(?:ir|a|ia)|solicit\w*|request\w*|garant\w*|asegur\w*|secure|lock in|aprovei\w*|pegar|grab|hosped\w*|host you|esperamos|te espero)\b/;
 /** Moldura positiva de compartilhamento (catálogo `link_do_anuncio`: fotos, ver o anúncio). */
 const SHARE_FRAME =
   /\b(?:fotos?|fotografias?|imagens?|imagenes|photos?|pictures?|images?|videos?|descricao|descripcion|description|detalhes|details|detalles|comodidades|amenities|anuncio|listing|link|enlace|pagina|page)\b/;
@@ -669,12 +669,18 @@ const SHARE_NEGATION =
  * - convite para vir/ocupar ("vem pra cá", "come over", "te esperamos", "é de vocês", "it's yours", "ainda dá tempo");
  * - urgência/escassez ("não deixe passar", "ninguém pegou ainda", "don't miss"): a negação faz parte do convite, então
  *   esta família NÃO é anulada por negação;
+ * - encontro ("See you soon", "Até breve", "Nos vemos pronto", "não vejo a hora de receber vocês"): pressupõe a vinda;
+ *   também não é anulada por negação;
+ * - retenção ("Separei o apartamento pra você", "I'll hold it for you", "te lo guardo"): exige objeto de hospedagem ou
+ *   destinatário ("Separei aqui o link" passa);
+ * - aberto/espaço/à disposição com destinatário ("It's open for your trip", "Hay hueco para vosotros", "Cabem vocês");
  * - ação de pedido no anúncio ("mandar o pedido", "hit the button", "pulsar el botón");
  * - período: noites/datas/estadia citadas, ou feriado/fim de semana/réveillon/Natal… COM alvo ("para o", "this",
  *   "next", "esse"…), "esses dias"/"this week", ou "os dias que você pediu". "No fim de semana a feira abre", "para o
  *   dia a dia" e "durante o dia" não contam.
  */
-type ShareFamily = "disponibilidade" | "convite" | "urgencia" | "pedido" | "periodo";
+type ShareFamily =
+  "disponibilidade" | "convite" | "urgencia" | "encontro" | "retencao" | "pedido" | "periodo";
 const SHARE_FAMILIES: ReadonlyArray<readonly [ShareFamily, RegExp]> = [
   [
     "disponibilidade",
@@ -699,6 +705,26 @@ const SHARE_FAMILIES: ReadonlyArray<readonly [ShareFamily, RegExp]> = [
   [
     "urgencia",
     /\b(?:nao (?:deixe|perca)|don'?t miss|no te (?:lo )?pierdas|no (?:lo )?dejes pasar|ninguem (?:pegou|reservou)|ainda ninguem|nobody(?: has)? (?:taken|booked)|no one has (?:taken|booked)|nadie (?:lo )?(?:ha )?(?:cogido|reservado|tomado)|corre (?:la|ali|que)|corra|hurry|date prisa)\b/,
+  ],
+  [
+    "encontro",
+    /\b(?:see you (?:soon|then|there|shortly|next \w+)|te vejo (?:em breve|logo|la|em \w+)|ate (?:breve|logo|ja|mais|la)|nos vemos(?: pronto| luego| alli| en \w+)?|hasta (?:pronto|luego|entonces|la vista)|looking forward to (?:seeing|hosting|having|welcoming|meeting) you|can'?t wait to (?:see|host|have|welcome|meet) you|nao vejo a hora de (?:ver|receber|conhecer|ter)|ansios[oa]s? (?:para|por|pra) (?:receber|ver|conhecer)|(?:tenemos|tengo) ganas de (?:veros|verte|verlos|recibir\w*|conoceros)|vamos adorar (?:ter|receber|conhecer)|we'?d love to (?:see|host|have|welcome) you|nos encantaria (?:recibir\w*|veros|verte)|esperamos (?:voce|voces|vcs?|te ver|ver voc\w*|vos)|os esperamos|te esperamos|aguardamos (?:voce|voces|vcs?|a sua chegada|vossa)|we look forward to your (?:stay|visit|arrival))\b/,
+  ],
+  [
+    "retencao",
+    /\b(?:(?:separ|guard|segur|bloque|apart)\w*\s+(?:(?:o|a|os|as|essas?|esses?|ele|ela|isso)\s+)?(?:apartamento|apto|ap|imovel|casa|unidade|studio|estudio|flat|loft|chale|cabana|noites?|datas?|diarias?|quarto|lugar|vagas?|periodo)|(?:deixei|deixamos|ficou|fica|esta|ja esta|tudo)\s+(?:\S+\s+){0,3}?(?:separad|guardad|reservad|bloquead|segurad)\w*\s+(?:pra|para)\s+(?:voce|voces|vcs?|vc|o senhor|a senhora)|(?:separad|guardad|reservad|bloquead|segurad)\w* (?:pra|para) (?:voce|voces|vcs?|vc)|(?:i'?ll|we'?ll|i will|we will|i'?ve|we'?ve|i have|we have|i can|we can|let me)\s+(?:\S+\s+)?(?:hold|keep|save|set aside|block|put aside)\s+(?:it|them|the (?:place|apartment|flat|house|dates|nights|room|unit)|those (?:dates|nights|days))|(?:hold(?:ing)?|kept|saved|set aside|blocked|reserved|booked) (?:it |them )?for you|(?:te|os|se|le|les) (?:lo|la|los|las) (?:guardo|guardamos|aparto|apartamos|reservo|reservamos|bloqueo|bloqueamos)|(?:lo|la) (?:he|hemos) (?:apartado|guardado|reservado|bloqueado)|apartad\w* para (?:ti|vosotros|ustedes|usted))\b/,
+  ],
+  [
+    "disponibilidade",
+    /\b(?:esta|estao|is|it'?s|are|sigue|continua|remains|fica)\s+(?:\S+\s+){0,2}?(?:open|abert[oa]s?|abiert[oa]s?)\s+(?:for|para|pra)\s+(?:you|your|voce|voces|vcs?|ti|vosotros|ustedes|usted|those|these|essas|esses|esas|esos|the|seu|sua|tu|vuestr\w*)\b|\b(?:apartamento|apto|imovel|casa|studio|flat|loft|place|apartment|house|piso|it)\s+(?:\S+\s+){0,2}?(?:esta|is|sigue|continua|remains)\s+(?:still\s+|ainda\s+|todavia\s+)?(?:open|abert[oa]|abiert[oa])\b/,
+  ],
+  [
+    "disponibilidade",
+    /\b(?:a disposicao (?:de|pra|para) (?:voce|voces|vcs?|vc|o senhor|a senhora)|at your disposal|a (?:su|vuestra|tu) disposicion|(?:tudo|todo|all|everything)\s+(?:\S+\s+){0,2}?(?:pronto|prontinho|listo|ready|set)\s+(?:pra|para|for)\s+(?:voce|voces|vcs?|you|ti|vosotros|ustedes))\b/,
+  ],
+  [
+    "disponibilidade",
+    /\b(?:(?:ha|tem|temos|there'?s|there is|we have|hay|tenemos|queda)\s+(?:\S+\s+)?(?:hueco|espacio)\s+(?:for|para|pra)\s+(?:voce|voces|vcs?|you|ti|usted|ustedes|vosotros|todos)|cab(?:e|em|en|eis|emos)\s+(?:todo mundo|todos|todas|voc\w*|vcs?|ustedes|vosotros|tranquil\w*|sin problema|sem problema)|you(?:'?ll| will)? (?:all )?fit\b|everyone (?:will )?fits?\b)/,
   ],
   [
     "pedido",
@@ -729,6 +755,52 @@ const SHARE_NEUTRAL: readonly RegExp[] = [
   /\b(?:temos|tenho|we have|we'?ve got|i have|i'?ve got|tenemos|tengo)\b(?:\s+(?:aqui|here|aca|todas?|all|as|os|o|a|the|las|los|el|la|mais|more|varias|muitas|many|algumas|some|of|de))*\s+(?:fotos?|fotografias?|imagens?|imagenes|photos?|pictures?|images?|videos?|link|enlace|anuncio|listing|descricao|description|descripcion)\b/g,
   /\b(?:opcao|opcoes|options?|opcion(?:es)?)\s+(?:de|of|para)\s+(?!hospedagem|acomodac\w*|estadia|stay|lodging|alojamiento|unidade|apartamento|imovel|datas?|dates?|fechas?|noites?|nights?)\w+/g,
 ];
+
+/** Menção a uma reserva já existente (do próprio hóspede), não convite: "da sua reserva", "your booking details". */
+const SHARE_EXISTING_BOOKING =
+  /\b(?:(?:da|de|na|of|on|de la|en) (?:sua|your|tu|su) (?:reserva|booking|reservation)|(?:sua |your |su |tu )?(?:booking|reservation) details|detalhes da (?:sua )?reserva|detalles de (?:tu |su )?reserva)\b/g;
+/** Falta de compromisso ("não consigo confirmar"): não é convite e, numa pergunta de disponibilidade, não afirma. */
+const SHARE_NONCOMMIT =
+  /\b(?:nao (?:consigo|posso|tenho como) (?:confirmar|garantir)|can'?t (?:confirm|guarantee)|cannot (?:confirm|guarantee)|unable to confirm|no (?:puedo|podemos) (?:confirmar|garantizar))\b/g;
+/** Estado de INdisponibilidade afirmado na oração. */
+const SHARE_UNAVAILABLE =
+  /\b(?:ocupad\w*|indisponive(?:l|is)|unavailable|no disponibles?|(?:already |fully )?booked|reservad[oa]s?|taken|completo|lotad[oa]s?|esgotad\w*|sold out|sem vagas?)\b/;
+/** Termos de disponibilidade que, negados na própria oração, negam a disponibilidade. */
+const SHARE_AVAIL_TERM =
+  /\b(?:livres?|disponive(?:l|is)|disponibilidade|vagas?|available|availability|free|open|abert[oa]s?|libres?|disponibles?|disponibilidad|abiert[oa]s?|sitio|hueco|lugar|espaco|room|space)\b/;
+/** Resposta curta negativa ("Infelizmente não.", "No,", "Unfortunately not"). */
+const SHARE_SHORT_NO =
+  /^\W*(?:(?:infelizmente|unfortunately|sadly|lamentablemente|desafortunadamente)\W*)?(?:nao|no|not|nope)\W*$/;
+/** Afirmação elíptica no início da frase: o sentido vem da pergunta ("Está sim", "Yes it is", "Sí, hay"). */
+const SHARE_ELLIPTIC =
+  /^\W*(?:(?:esta|ta|tem|temos|ha|da|fica|cabe|hay|queda|tenemos|sigue)\s+(?:sim|si)|yes,?\s+(?:it is|it'?s (?:free|available|open)|we do|we have|there is)|si,?\s+(?:esta|hay|tenemos|queda)|(?:it|that) (?:sure )?is|we do)\b/;
+/** Pergunta do hóspede sobre disponibilidade, datas, período ou reserva (texto dobrado do turno dele). */
+const GUEST_ASKS_AVAILABILITY =
+  /\b(?:disponive(?:l|is)|disponibilidade|livres?|vagas?|ocupad\w*|available|availability|(?:is it|it'?s|still) (?:free|open)|vacanc\w*|disponibles?|disponibilidad|libres?|reserv\w*|book\w*|alug\w*|rent\w*|alquil\w*|ficar|hospedar\w*|stay|quedar(?:nos|me|se)|alojar\w*|datas?|dates?|fechas?|noites?|nights?|noches?|diarias?|fim de semana|final de semana|weekend|fin de semana|feriado\w*|holidays?|puente|reveillon|ano novo|new year\w*|nochevieja|natal|christmas|navidad|carnaval|pascoa|easter|semana santa|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|january|february|march|april|june|july|august|september|october|november|december|enero|febrero|mayo|junio|julio|septiembre|octubre|noviembre|diciembre|da pra ficar|tem lugar|hay sitio|room for)\b/;
+
+/** Oração que nega a disponibilidade: estado de indisponível, termo de disponibilidade negado, ou "não" curto. */
+function clauseDeniesAvailability(clause: string): boolean {
+  if (SHARE_UNAVAILABLE.test(clause) || SHARE_SHORT_NO.test(clause)) return true;
+  const term = SHARE_AVAIL_TERM.exec(clause);
+  const neg = SHARE_NEGATION.exec(clause);
+  return !!term && !!neg && neg.index < term.index;
+}
+
+/**
+ * Contexto da conversa para a exceção (só o turno do hóspede já carregado; sem consulta): `availability` = ele
+ * perguntou por disponibilidade/datas/reserva (a resposta precisa negar para o link valer sem N3); `other` = pediu
+ * outra coisa (fotos, link, anúncio); `unknown` = sem texto do hóspede (vale só o léxico, inclusive a elipse).
+ */
+function shareContext(
+  guestTurn: string | null,
+  today: string | null,
+): "availability" | "other" | "unknown" {
+  if (!guestTurn) return "unknown";
+  if (GUEST_ASKS_AVAILABILITY.test(guestTurn)) return "availability";
+  return extractMentionedDates(guestTurn, today ?? DATE_DETECTION_ANCHOR).length > 0
+    ? "availability"
+    : "other";
+}
 
 /** Frases da exceção: corta em fim de frase no texto ORIGINAL (qualquer caixa a seguir), respeitando abreviações. */
 function shareSentences(text: string): string[] {
@@ -766,24 +838,46 @@ function shareSignal(clause: string, re: RegExp, negatable: boolean): boolean {
  *     retiradas as colocações neutras (`SHARE_NEUTRAL`: "temos fotos", "vista livre", "open kitchen");
  *  5. moldura de compartilhamento (fotos, anúncio, link…), ou resposta só com o link e no máximo 5 palavras ("Aqui:",
  *     "Sure, here you go");
- *  6. nenhuma data citada.
- * Léxico, não semântica: paráfrases fora das famílias continuam passando (resíduo medido nos testes).
+ *  6. nenhuma data citada;
+ *  7. CONTEXTO (endurecimento final): se o turno do hóspede (`reg.guestTurn`, já carregado, sem consulta) pergunta por
+ *     disponibilidade/datas/reserva, a resposta precisa NEGAR (indisponível, termo negado, "não" curto) ou declarar
+ *     que não pode confirmar; senão o link é resposta afirmativa e exige N3. Sem contexto, a afirmação elíptica no
+ *     início da frase ("Está sim", "Yes it is") vale como afirmação. O contexto só restringe: nunca libera oferta.
+ * Léxico com contexto, não semântica: paráfrases fora das famílias continuam passando (resíduo medido nos testes).
  */
 function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegistry): boolean {
   const official = reg.primaryListingUrl?.trim().toLowerCase();
   if (!official || linkForm !== official) return false;
   const plain = text.replace(URL_IN_TEXT, " ").replace(/https?:\/\/\S+/g, " ");
-  // "área de hospedagem" é lugar, não convite: sai antes da lista comercial (que tem `hosped\w*`)
-  const all = foldText(plain).replace(/\barea (?:de|da) hospedagem\b/g, " ");
+  // "área de hospedagem" é lugar, não convite; "não consigo confirmar" é falta de compromisso, não convite
+  const all = foldText(plain)
+    .replace(/\barea (?:de|da) hospedagem\b/g, " ")
+    // referência a reserva JÁ existente ("fotos da sua reserva", "booking details"), não convite para reservar
+    .replace(SHARE_EXISTING_BOOKING, " ")
+    .replace(SHARE_NONCOMMIT, " ");
   if (SHARE_COMMERCE.test(all)) return false;
-  for (const sentence of shareSentences(plain))
-    for (const [a, b] of clauseBounds(sentence)) {
+  const context = shareContext(reg.guestTurn ?? null, reg.today);
+  let denied = new RegExp(SHARE_NONCOMMIT.source).test(foldText(plain));
+  for (const sentence of shareSentences(plain)) {
+    const parts = clauseBounds(sentence);
+    for (const [i, [a, b]] of parts.entries()) {
       let clause = foldText(sentence.slice(a, b));
       for (const n of SHARE_NEUTRAL) clause = clause.replace(n, " ");
+      clause = clause.replace(SHARE_EXISTING_BOOKING, " ");
+      const unavailable = clauseDeniesAvailability(clause);
+      if (unavailable) denied = true;
       if (clauseOffers(clause)) return false;
-      for (const [family, re] of SHARE_FAMILIES)
-        if (shareSignal(clause, re, family !== "urgencia")) return false;
+      for (const [family, re] of SHARE_FAMILIES) {
+        // oração que afirma INdisponibilidade ("essas noites já estão ocupadas") não oferece período nem vaga
+        if (unavailable && (family === "disponibilidade" || family === "periodo")) continue;
+        if (shareSignal(clause, re, family !== "urgencia" && family !== "encontro")) return false;
+      }
+      // afirmação elíptica ("Está sim", "Yes it is") só se lê pela pergunta: sem contexto, vale como afirmação
+      if (i === 0 && context === "unknown" && SHARE_ELLIPTIC.test(clause)) return false;
     }
+  }
+  // a pessoa perguntou por disponibilidade/datas/reserva e a resposta não nega: o link vira resposta afirmativa
+  if (context === "availability" && !denied) return false;
   const words = all.match(/[a-z0-9]+/g) ?? [];
   if (!SHARE_FRAME.test(all) && words.length > 5) return false;
   // só detecta se HÁ data; sem "hoje" conhecido, qualquer âncora serve para reconhecer o formato

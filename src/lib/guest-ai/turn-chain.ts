@@ -1205,6 +1205,19 @@ export function buildChainUnitRegistry(
     for (const h of history.entries) if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
     for (const h of history.sentAfter ?? []) if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
   }
+  // Turno ATUAL do hóspede (mensagens dele no fim do histórico já carregado, até a atual): só para a exceção do link
+  // próprio ler a pergunta que a resposta responde. Sem consulta nova; histórico indisponível ⇒ contexto desconhecido.
+  const guestTurnTexts: string[] = [];
+  if (history.status === "available") {
+    for (let i = history.entries.length - 1; i >= 0; i--) {
+      const h = history.entries[i]!;
+      if (h.speaker !== "guest") break;
+      const media = h.media?.derivedText.status === "available" ? h.media.derivedText.text : "";
+      guestTurnTexts.unshift(
+        [h.text, media].filter((x) => typeof x === "string" && x.trim()).join("\n"),
+      );
+    }
+  }
   // Link oficial do PRÓPRIO anúncio: linha `link_do_anuncio` do Dossiê principal (emitido pelo carregador, mesmo
   // imóvel e conta do turno), só se essa linha foi ao prompt FINAL. Nunca montado a partir de id ou nome.
   let primaryListing: { url: string; ref: string } | null = null;
@@ -1232,6 +1245,7 @@ export function buildChainUnitRegistry(
     dossiers: views,
     portfolioEvidence: evidence,
     historyTexts,
+    guestTurnTexts,
   });
   return { registry, evidenceCount: evidence.length };
 }

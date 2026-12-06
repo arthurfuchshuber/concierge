@@ -27,7 +27,7 @@ import { issue } from "@/lib/guest-ai/trust";
 import { conversationContext } from "./helpers/b21-fixtures";
 import { ctx as chainCtx, harness, history, v6, TURN_FIELDS } from "./helpers/b23-chain";
 import { P1, T1 as PT1, portfolioDb, portfolioTables } from "./helpers/b22-portfolio";
-import { AUDIT_66, BLIND_38, HOLDOUT_62 } from "./helpers/link-principal-corpus";
+import { AUDIT_66, BLIND_38, HOLDOUT_62, INDEP_64 } from "./helpers/link-principal-corpus";
 
 const T1 = "t1";
 const T2 = "t2";
@@ -67,6 +67,8 @@ interface Opts {
   cal?: Record<string, unknown> | null;
   primaryListing?: { url: string; ref: string } | null;
   evidence?: PortfolioEvidence[];
+  /** Turno atual do hóspede (pergunta que a resposta responde); ausente = contexto desconhecido. */
+  guest?: string | null;
 }
 function ctxOf(o: Opts): ConversationContext {
   const base = conversationContext({ phase: "inquiry", stay: null });
@@ -97,6 +99,7 @@ const reg = (o: Opts = {}) =>
     historyTexts: [],
     primaryListing:
       o.primaryListing === undefined ? { url: PRIMARY_URL, ref: PRIMARY_REF } : o.primaryListing,
+    guestTurnTexts: o.guest ? [o.guest] : null,
   });
 const primaryOf = (r: ReturnType<typeof reg>) => r.entries.find((e) => e.primary)!;
 /** Alternativa do calendário com N3 (link oficial + período exato). */
@@ -350,19 +353,21 @@ describe("Revisão do 3b33d33 · exceção do link próprio só para compartilha
   const run = (t: string) => checkUnitMentions(t.replace("{U}", PRIMARY_URL), r);
   // falsos positivos conhecidos (compartilhamento legítimo barrado): custam uma nova tentativa, nunca liberam oferta.
   // Correção final: "opções de cama" deixou de ser FP (colocação neutra); "reserva"/"booking" seguem na lista comercial.
-  const KNOWN_FP = new Set([
+  // endurecimento final: os 2 FP antigos ("fotos da sua reserva", "booking details") são menção a reserva existente
+  const OLD_FP = [
     "Para ver as fotos da sua reserva, acesse o anúncio: {U}",
     "Here is the link to the listing for your booking details: {U}",
-  ]);
+  ];
   // correção final: o grupo R (convites sem palavra das listas antigas) passou a ser coberto pelas famílias
-  for (const [g, exp, t] of SHARE_CASES.filter(([, , t]) => !KNOWN_FP.has(t)))
+  for (const [g, exp, t] of SHARE_CASES)
     it(`${g} ${exp === "S" ? "passa" : "bloqueia"}: ${t.replace(/\n/g, " ").slice(0, 70)}`, () => {
       const c = run(t);
       if (exp === "S") expect(c.blocks, t).toEqual([]);
       else expect(c.blocks, t).toContain("text_unit_not_offerable");
     });
-  it("os 2 falsos positivos conhecidos continuam barrados com o código específico (resíduo documentado)", () => {
-    for (const t of KNOWN_FP) expect(run(t).blocks, t).toEqual(["text_unit_not_offerable"]);
+  it("os 2 antigos falsos positivos passam (reserva já existente não é convite), sem contexto do hóspede", () => {
+    for (const t of OLD_FP) expect(run(t).blocks, t).toEqual([]);
+    expect(run("Faça sua reserva pelo anúncio: {U}").blocks).toEqual(["text_unit_not_offerable"]);
   });
   it("com reserva, o período da estadia já é N3: as frases que citam a reserva passam sem a exceção", () => {
     const base = ctxOf({});
@@ -384,7 +389,7 @@ describe("Revisão do 3b33d33 · exceção do link próprio só para compartilha
       historyTexts: [],
       primaryListing: { url: PRIMARY_URL, ref: PRIMARY_REF },
     });
-    for (const t of KNOWN_FP)
+    for (const t of OLD_FP)
       expect(checkUnitMentions(t.replace("{U}", PRIMARY_URL), rs).blocks, t).toEqual([]);
   });
 });
@@ -587,36 +592,127 @@ describe("Correção final · corpora (cada frase individualmente)", () => {
     checkUnitMentions(t.replace("{U}", PRIMARY_URL).replace("{A}", rooms(2)), r).blocks.length
       ? "O"
       : "S";
-  // resíduo medido no conjunto cego: convites/ofertas sem nenhuma família (despedida, reserva informal, "open")
-  const BLIND_RESIDUAL = new Set([
-    "It's open for your trip, see the listing: {U}",
-    "Hay hueco para vosotros, aquí está el anuncio: {U}",
-    "See you soon! The listing is here: {U}",
-    "¡Nos vemos pronto! Las fotos están aquí: {U}",
-    "Até breve! As fotos estão no anúncio: {U}",
-    "Separei o apartamento pra você, olha o anúncio: {U}",
-    "I'll hold it for you, here's the listing: {U}",
-  ]);
+  // desenvolvimento/regressão: auditoria do ebbd96d, segundo conjunto e o antigo cego (alvo do endurecimento final)
   for (const [name, corpus] of [
     ["auditoria", AUDIT_66],
     ["segundo conjunto", HOLDOUT_62],
-    ["cego", BLIND_38],
+    ["cego b031233", BLIND_38],
   ] as const)
-    for (const [g, exp, t] of corpus.filter(([, , t]) => !BLIND_RESIDUAL.has(t)))
+    for (const [g, exp, t] of corpus)
       it(`${name} · ${g} ${exp}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
         expect(got(t), t).toBe(exp);
       });
-  it("resíduo do conjunto cego: ofertas que ainda passam (limite léxico, sem cobertura semântica total)", () => {
-    for (const t of BLIND_RESIDUAL) {
-      expect(
-        BLIND_38.some(([, e, x]) => x === t && e === "O"),
-        t,
-      ).toBe(true);
-      expect(got(t), t).toBe("S");
-    }
+  it("afirmação elíptica sem contexto ('Está sim' depois de pergunta negada) vale como afirmação", () => {
+    expect(got("Não está disponível nessas datas? Está sim, olha o anúncio: {U}")).toBe("O");
   });
-  it("resíduo elíptico: afirmação sem o adjetivo depois de pergunta negada ainda passa (documentado)", () => {
-    expect(got("Não está disponível nessas datas? Está sim, olha o anúncio: {U}")).toBe("S");
+});
+
+// ───────── endurecimento final: validação independente (escrita antes de calibrar; 1ª execução 63/64) ─────────
+describe("Endurecimento final · validação independente (INDEP_64, com a pergunta do hóspede)", () => {
+  const got = (guest: string | null, t: string) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest })).blocks.length ? "O" : "S";
+  // resíduo medido na 1ª execução, mantido sem ajuste para não contaminar a validação
+  const INDEP_RESIDUAL = new Set(["I've set it aside for you, see the listing: {U}"]);
+  for (const [g, exp, guest, t] of INDEP_64.filter(([, , , t]) => !INDEP_RESIDUAL.has(t)))
+    it(`${g} ${exp}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
+      expect(got(guest, t), `${guest ?? "-"} → ${t}`).toBe(exp);
+    });
+  it("resíduo da validação independente: retenção com objeto antes da partícula ('set it aside') ainda passa", () => {
+    for (const t of INDEP_RESIDUAL) expect(got(null, t), t).toBe("S");
+  });
+});
+
+describe("Endurecimento final · os 7 vazamentos do conjunto cego e a elipse com contexto", () => {
+  const blocks = (t: string, guest: string | null = null) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest })).blocks;
+  const LEAKS: Record<string, string[]> = {
+    encontro: [
+      "See you soon! The listing is here: {U}",
+      "¡Nos vemos pronto! Las fotos están aquí: {U}",
+      "Até breve! As fotos estão no anúncio: {U}",
+      "Looking forward to hosting you, here's the listing: {U}",
+      "Não vejo a hora de receber vocês, olha o anúncio: {U}",
+      "¡Hasta pronto! Aquí está el anuncio: {U}",
+    ],
+    retencao: [
+      "Separei o apartamento pra você, olha o anúncio: {U}",
+      "I'll hold it for you, here's the listing: {U}",
+      "Já deixei tudo reservado pra vocês, segue o anúncio: {U}",
+      "We can keep the apartment for you, see the listing: {U}",
+      "Te lo guardo, aquí está el anuncio: {U}",
+    ],
+    aberto: [
+      "It's open for your trip, see the listing: {U}",
+      "O apartamento continua aberto pra vocês, olha as fotos: {U}",
+      "El piso sigue abierto para vosotros, mira el anuncio: {U}",
+    ],
+    espaco: [
+      "Hay hueco para vosotros, aquí está el anuncio: {U}",
+      "Cabem vocês todos tranquilamente, olha o anúncio: {U}",
+      "You'll all fit, here's the listing: {U}",
+    ],
+  };
+  for (const [family, cases] of Object.entries(LEAKS))
+    it(`${family}: pt/en/es ⇒ exige N3`, () => {
+      for (const t of cases) expect(blocks(t), t).toEqual(["text_unit_not_offerable"]);
+    });
+  it("os mesmos núcleos em uso neutro passam (link separado, capacidade, comércio aberto)", () => {
+    for (const t of [
+      "Separei aqui o link do anúncio com as fotos: {U}",
+      "A casa acomoda até 4 pessoas, os detalhes estão no anúncio: {U}",
+      "The shop downstairs is open until 10pm; photos of the flat are on the listing: {U}",
+      "A piscina fica aberta das 8h às 22h; as fotos estão no anúncio: {U}",
+    ])
+      expect(blocks(t), t).toEqual([]);
+  });
+  it("'Está sim' depois de pergunta de disponibilidade sem N3 ⇒ bloqueado; depois de pergunta de fotos ⇒ passa", () => {
+    expect(
+      blocks(
+        "Está sim. Segue o anúncio: {U}",
+        "O apartamento está disponível para as datas que pedi?",
+      ),
+    ).toEqual(["text_unit_not_offerable"]);
+    expect(blocks("Tem sim, estão todas no anúncio: {U}", "Tem fotos da cozinha?")).toEqual([]);
+    expect(
+      blocks("Claro, aqui está: {U}", "Pode me mandar o link para mostrar à minha família?"),
+    ).toEqual([]);
+  });
+  it("pergunta de disponibilidade: só passa se a resposta negar ou não se comprometer (sem afirmar)", () => {
+    const q = "Is it available from the 20th to the 23rd?";
+    expect(blocks("Sure! Here's the listing: {U}", q)).toEqual(["text_unit_not_offerable"]);
+    expect(blocks("Here are the photos: {U}", q)).toEqual(["text_unit_not_offerable"]);
+    expect(blocks("Unfortunately it's not available. The photos are here anyway: {U}", q)).toEqual(
+      [],
+    );
+    expect(blocks("Those nights are already booked, but the photos are here: {U}", q)).toEqual([]);
+    expect(
+      blocks(
+        "Não consigo confirmar as datas por aqui; as fotos estão no anúncio: {U}",
+        "Tem vaga dia 20?",
+      ),
+    ).toEqual([]);
+  });
+  it("o contexto só RESTRINGE: pergunta do hóspede nunca libera oferta nem alternativa sem N3", () => {
+    expect(blocks("Está disponível pra você, veja o anúncio: {U}", "Tem fotos?")).toEqual([
+      "text_unit_not_offerable",
+    ]);
+    const rr = buildTurnUnitRegistry({
+      tenantId: T1,
+      propertyId: "p1",
+      context: ctxOf({
+        cal: calendar("p1", { alternatives: [{ ...altN3(2, "Loft Azul"), checkin: undefined }] }),
+      }),
+      calendarInPrompt: true,
+      complexInPrompt: false,
+      dossiers: [],
+      portfolioEvidence: [],
+      historyTexts: [],
+      primaryListing: { url: PRIMARY_URL, ref: PRIMARY_REF },
+      guestTurnTexts: ["Tem fotos do Loft Azul?"],
+    });
+    expect(
+      checkUnitMentions(`As fotos do Loft Azul estão no anúncio: ${rooms(2)}`, rr).blocks,
+    ).toContain("text_unit_not_offerable");
   });
 });
 
@@ -656,6 +752,26 @@ describe("Correção do item 1 · origem do link (buildChainUnitRegistry)", () =
       undefined,
     ).registry;
   const linked = (r: ReturnType<typeof build>) => primaryOf(r as never).roomsId;
+
+  it("turno do hóspede: só as mensagens dele no fim do histórico já carregado; histórico indisponível ⇒ desconhecido", () => {
+    const withHistory = (h: unknown) =>
+      buildChainUnitRegistry(
+        turn as never,
+        ctxOf({}),
+        new Set([PRIMARY_REF]),
+        refs,
+        dossiers(),
+        h as never,
+        undefined,
+      ).registry.guestTurn;
+    expect(withHistory({ status: "unavailable", reason: "not_loaded" })).toBeNull();
+    expect(withHistory(history("Está disponível dia 20?"))).toBe("esta disponivel dia 20?");
+    const burst = history("e pro dia 21?", [
+      { content: "Oi! Tudo bem?", role: "assistant", sender_type: "human" },
+      { content: "Tem vaga dia 20?", role: "user", sender_type: "guest" },
+    ]);
+    expect(withHistory(burst)).toBe("tem vaga dia 20?\ne pro dia 21?");
+  });
 
   it("registra só quando a linha foi ao prompt final; outra conta, outro imóvel, outra linha ou público G ⇒ nada", () => {
     expect(linked(build(dossiers(), [PRIMARY_REF]))).toBe(String(9_000_001));

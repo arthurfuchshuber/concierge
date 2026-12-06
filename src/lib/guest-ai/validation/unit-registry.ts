@@ -75,6 +75,11 @@ export interface TurnUnitRegistry {
    * Nunca vai à auditoria.
    */
   primaryListingUrl?: string | null;
+  /**
+   * Turno atual do hóspede, dobrado (`null` = desconhecido). Só para ler a PERGUNTA que a resposta responde na exceção
+   * do link próprio ("Está sim" depois de "está disponível?"). Nunca vai à auditoria nem ao prompt; nunca prova nada.
+   */
+  guestTurn?: string | null;
   /** Itens recusados na montagem, por motivo (só contagens). `linkConflict`: um mesmo `/rooms/<id>` reivindicado por
    * imóveis diferentes (nenhum dos dois fica com o link: fail-closed, nunca sobrescrita silenciosa). */
   discarded: {
@@ -118,9 +123,21 @@ export interface BuildUnitRegistryInput {
   primaryListing?: { url: string; ref: string } | null;
   /** Textos do histórico do turno (todos os falantes), só para N4. */
   historyTexts: readonly string[];
+  /**
+   * Endurecimento da exceção do link próprio (06/12/2026): texto do turno ATUAL do hóspede (as mensagens dele no fim
+   * do histórico já carregado, inclusive transcrição de mídia). Ausente/`null`/vazio = contexto desconhecido. Só
+   * RESTRINGE: nunca prova identidade, disponibilidade nem elegibilidade; só lê a pergunta que a resposta responde.
+   */
+  guestTurnTexts?: readonly string[] | null;
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Turno do hóspede dobrado; sem texto algum ⇒ `null` (desconhecido, nunca "sem pergunta"). */
+function guestTurnOf(texts: readonly string[] | null | undefined): string | null {
+  const t = (texts ?? []).filter((x) => typeof x === "string" && x.trim()).join("\n");
+  return t.trim() ? foldText(t) : null;
+}
 const isoDate = (s: unknown): string | null => {
   if (typeof s !== "string") return null;
   const d = s.slice(0, 10);
@@ -486,6 +503,7 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
     historyTexts: Object.freeze(input.historyTexts.map((t) => foldText(t))),
     localities: Object.freeze(localities),
     personNames: Object.freeze(personNames),
+    guestTurn: guestTurnOf(input.guestTurnTexts),
     // conflito posterior (o mesmo `/rooms/<id>` reivindicado por outro imóvel) tira o link do principal: some aqui também
     primaryListingUrl:
       primaryListingUrl &&

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-06T18:47:51.155Z";
+export const GENERATED_AT = "2026-12-06T19:03:13.389Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4932,10 +4932,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:primaryLinkShareOnly",
     "kind": "rule",
     "title": "Regra — primaryLinkShareOnly",
-    "content": "Link do principal SEM N3 só como COMPARTILHAMENTO (correção final da Fase 1, 06/12/2026). Exige:\n 1. o link escrito ser EXATAMENTE o do Dossiê (`reg.primaryListingUrl`): sem parâmetros (`check_in`, `adults`…),\n sem reconstrução; qualquer outro formato volta para a exigência N3;\n 2. nenhum convite/ação comercial em toda a resposta (`SHARE_COMMERCE`);\n 3. frases e orações separadas no texto ORIGINAL e só então dobradas: a negação vale só antes do sinal e dentro da\n própria oração (nunca contamina a frase seguinte);\n 4. nenhuma família (`SHARE_FAMILIES`) e nenhum sinal global de oferta (`clauseOffers`) em oração alguma, depois de\n retiradas as colocações neutras (`SHARE_NEUTRAL`: \"temos fotos\", \"vista livre\", \"open kitchen\");\n 5. moldura de compartilhamento (fotos, anúncio, link…), ou resposta só com o link e no máximo 5 palavras (\"Aqui:\",\n \"Sure, here you go\");\n 6. nenhuma data citada.\nLéxico, não semântica: paráfrases fora das famílias continuam passando (resíduo medido nos testes).",
+    "content": "Link do principal SEM N3 só como COMPARTILHAMENTO (correção final da Fase 1, 06/12/2026). Exige:\n 1. o link escrito ser EXATAMENTE o do Dossiê (`reg.primaryListingUrl`): sem parâmetros (`check_in`, `adults`…),\n sem reconstrução; qualquer outro formato volta para a exigência N3;\n 2. nenhum convite/ação comercial em toda a resposta (`SHARE_COMMERCE`);\n 3. frases e orações separadas no texto ORIGINAL e só então dobradas: a negação vale só antes do sinal e dentro da\n própria oração (nunca contamina a frase seguinte);\n 4. nenhuma família (`SHARE_FAMILIES`) e nenhum sinal global de oferta (`clauseOffers`) em oração alguma, depois de\n retiradas as colocações neutras (`SHARE_NEUTRAL`: \"temos fotos\", \"vista livre\", \"open kitchen\");\n 5. moldura de compartilhamento (fotos, anúncio, link…), ou resposta só com o link e no máximo 5 palavras (\"Aqui:\",\n \"Sure, here you go\");\n 6. nenhuma data citada;\n 7. CONTEXTO (endurecimento final): se o turno do hóspede (`reg.guestTurn`, já carregado, sem consulta) pergunta por\n disponibilidade/datas/reserva, a resposta precisa NEGAR (indisponível, termo negado, \"não\" curto) ou declarar\n que não pode confirmar; senão o link é resposta afirmativa e exige N3. Sem contexto, a afirmação elíptica no\n início da frase (\"Está sim\", \"Yes it is\") vale como afirmação. O contexto só restringe: nunca libera oferta.\nLéxico com contexto, não semântica: paráfrases fora das famílias continuam passando (resíduo medido nos testes).",
     "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
     "audience": [],
-    "content_hash": "633fc0663477493838f20d9721a48278"
+    "content_hash": "064ab3b77dcc9fe714d18dcb2417b786"
   },
   {
     "doc_key": "rule:PROCESSAMENTO_MS",
@@ -6261,13 +6261,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "57ffb747f784d1d6a181a9b2bfc660ab"
   },
   {
+    "doc_key": "rule:shareContext",
+    "kind": "rule",
+    "title": "Regra — shareContext",
+    "content": "Contexto da conversa para a exceção (só o turno do hóspede já carregado; sem consulta): `availability` = ele\nperguntou por disponibilidade/datas/reserva (a resposta precisa negar para o link valer sem N3); `other` = pediu\noutra coisa (fotos, link, anúncio); `unknown` = sem texto do hóspede (vale só o léxico, inclusive a elipse).",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "9a2293c820688509b8745fbbad6391a0"
+  },
+  {
     "doc_key": "rule:ShareFamily",
     "kind": "rule",
     "title": "Regra — ShareFamily",
-    "content": "Famílias com contexto (cada uma testada só dentro da ORAÇÃO; negação local antes do sinal ou dentro dele):\n- disponibilidade AFIRMADA: verbo de estado + livre/disponível/free/libre…, \"livre pra você\", \"há/temos\n disponibilidade/vaga\", \"there's room for you\", \"hay sitio para…\". A palavra sozinha (\"vista livre\", \"open\n kitchen\", \"confira a disponibilidade no anúncio\") não conta;\n- convite para vir/ocupar (\"vem pra cá\", \"come over\", \"te esperamos\", \"é de vocês\", \"it's yours\", \"ainda dá tempo\");\n- urgência/escassez (\"não deixe passar\", \"ninguém pegou ainda\", \"don't miss\"): a negação faz parte do convite, então\n esta família NÃO é anulada por negação;\n- ação de pedido no anúncio (\"mandar o pedido\", \"hit the button\", \"pulsar el botón\");\n- período: noites/datas/estadia citadas, ou feriado/fim de semana/réveillon/Natal… COM alvo (\"para o\", \"this\",\n \"next\", \"esse\"…), \"esses dias\"/\"this week\", ou \"os dias que você pediu\". \"No fim de semana a feira abre\", \"para o\n dia a dia\" e \"durante o dia\" não contam.",
+    "content": "Famílias com contexto (cada uma testada só dentro da ORAÇÃO; negação local antes do sinal ou dentro dele):\n- disponibilidade AFIRMADA: verbo de estado + livre/disponível/free/libre…, \"livre pra você\", \"há/temos\n disponibilidade/vaga\", \"there's room for you\", \"hay sitio para…\". A palavra sozinha (\"vista livre\", \"open\n kitchen\", \"confira a disponibilidade no anúncio\") não conta;\n- convite para vir/ocupar (\"vem pra cá\", \"come over\", \"te esperamos\", \"é de vocês\", \"it's yours\", \"ainda dá tempo\");\n- urgência/escassez (\"não deixe passar\", \"ninguém pegou ainda\", \"don't miss\"): a negação faz parte do convite, então\n esta família NÃO é anulada por negação;\n- encontro (\"See you soon\", \"Até breve\", \"Nos vemos pronto\", \"não vejo a hora de receber vocês\"): pressupõe a vinda;\n também não é anulada por negação;\n- retenção (\"Separei o apartamento pra você\", \"I'll hold it for you\", \"te lo guardo\"): exige objeto de hospedagem ou\n destinatário (\"Separei aqui o link\" passa);\n- aberto/espaço/à disposição com destinatário (\"It's open for your trip\", \"Hay hueco para vosotros\", \"Cabem vocês\");\n- ação de pedido no anúncio (\"mandar o pedido\", \"hit the button\", \"pulsar el botón\");\n- período: noites/datas/estadia citadas, ou feriado/fim de semana/réveillon/Natal… COM alvo (\"para o\", \"this\",\n \"next\", \"esse\"…), \"esses dias\"/\"this week\", ou \"os dias que você pediu\". \"No fim de semana a feira abre\", \"para o\n dia a dia\" e \"durante o dia\" não contam.",
     "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
     "audience": [],
-    "content_hash": "7db9ed2eb00d3b45e5da4639e30be685"
+    "content_hash": "9db95b725b7988e7f08ab42a471d8f20"
   },
   {
     "doc_key": "rule:shouldReleaseHostTakeover",
@@ -9513,19 +9522,37 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:4256",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
+    "content": "Turno atual do hóspede, dobrado (`null` = desconhecido). Só para ler a PERGUNTA que a resposta responde na exceção\ndo link próprio (\"Está sim\" depois de \"está disponível?\"). Nunca vai à auditoria nem ao prompt; nunca prova nada.",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "ad3b3c68d83d6371fc58392f317737a0"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:4536",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
     "content": "Itens recusados na montagem, por motivo (só contagens). `linkConflict`: um mesmo `/rooms/<id>` reivindicado por\nimóveis diferentes (nenhum dos dois fica com o link: fail-closed, nunca sobrescrita silenciosa).",
     "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
     "audience": [],
     "content_hash": "4b17469ee5cb90b25fd73b2722e91638"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:5686",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:5966",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "Correção do item 1 (06/12/2026) — link oficial do PRÓPRIO anúncio: o valor da linha `link_do_anuncio` do Dossiê do\nimóvel principal (coluna `properties.airbnb_listing_url`, público \"P\"), e só quando essa linha foi ao prompt FINAL.\nSó IDENTIDADE (N1): nunca cria período, disponibilidade nem oferta. Ausente/`null` ⇒ o principal fica sem link.",
     "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
     "audience": [],
     "content_hash": "203051f1cdb411c3c6c6a56ad3a16592"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6498",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "Endurecimento da exceção do link próprio (06/12/2026): texto do turno ATUAL do hóspede (as mensagens dele no fim\ndo histórico já carregado, inclusive transcrição de mídia). Ausente/`null`/vazio = contexto desconhecido. Só\nRESTRINGE: nunca prova identidade, disponibilidade nem elegibilidade; só lê a pergunta que a resposta responde.",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "0c53d2d183409d8af4af07760d438c0b"
   },
   {
     "doc_key": "rule:src/lib/guest-memory/contracts.ts:0",

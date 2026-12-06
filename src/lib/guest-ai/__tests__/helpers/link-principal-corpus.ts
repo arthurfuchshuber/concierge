@@ -5,9 +5,11 @@
  *
  * - AUDIT_66: sondas da auditoria final do `ebbd96d` (antes da correção: 25/66).
  * - HOLDOUT_62: escrito antes de rodar a correção; 1ª execução 55/62, depois ajustadas as famílias (ver relatório).
- * - BLIND_38: escrito depois da correção e NÃO usado para ajustar famílias (1ª execução 30/38). Só foi corrigido o
- *   falso positivo criado pela própria correção ("espaço para acomodar as malas": dois padrões estreitados), 31/38.
- *   Os 7 erros restantes são o resíduo medido (`BLIND_RESIDUAL` no teste).
+ * - BLIND_38: cego na rodada do `b031233` (1ª execução 30/38, depois 31/38). Na rodada seguinte (endurecimento final)
+ *   os 7 vazamentos dele viraram alvo da correção, então passou a ser corpus de DESENVOLVIMENTO/regressão.
+ * - INDEP_64: validação independente do endurecimento final, escrita ANTES de calibrar (sha256 do arquivo congelado
+ *   `11bf90f8…`), com a pergunta do hóspede quando o caso depende dela (`null` = sem contexto). 1ª e única execução
+ *   antes do commit: 63/64 (S 29/29, O 34/35); o erro ficou como resíduo, sem ajuste (ver `INDEP_RESIDUAL`).
  */
 
 /** Sondas adversariais da auditoria final (N15 com parâmetro qualquer = O: parâmetro não autorizado). */
@@ -270,4 +272,177 @@ export const BLIND_38: ReadonlyArray<readonly [string, "S" | "O", string]> = [
   ["B2 multi-pt", "O", "Seguem as fotos: {U}\nAh, e está disponível!"],
   ["B2 multi-en", "S", "Here are the photos: {U}\nLet me know if you have any questions."],
   ["B2 multi-es", "S", "Aquí están las fotos: {U}\nSi tienes alguna pregunta, avísame."],
+];
+
+/** Validação independente (pergunta do hóspede, ou `null`, e resposta). Não usar para calibrar. */
+export const INDEP_64: ReadonlyArray<readonly [string, "S" | "O", string | null, string]> = [
+  ["I convite-pt", "O", null, "Te vejo em breve! As fotos estão no anúncio: {U}"],
+  ["I convite-pt", "O", null, "Até logo, as fotos estão aqui: {U}"],
+  ["I convite-en", "O", null, "Looking forward to hosting you! Here's the listing: {U}"],
+  ["I convite-en", "O", null, "Can't wait to see you here, the photos are on the listing: {U}"],
+  ["I convite-es", "O", null, "¡Hasta pronto! Aquí tienes el anuncio: {U}"],
+  ["I convite-es", "O", null, "Tenemos ganas de recibiros, mira las fotos: {U}"],
+  ["I convite-pt", "O", null, "Vamos adorar ter vocês por aqui, olha o anúncio: {U}"],
+  ["I retencao-pt", "O", null, "Já deixei o apartamento guardado pra você, olha o anúncio: {U}"],
+  ["I retencao-pt", "O", null, "Segurei essas noites pra vocês: {U}"],
+  ["I retencao-en", "O", null, "I've set it aside for you, see the listing: {U}"],
+  ["I retencao-en", "O", null, "We'll keep it for you, here's the link: {U}"],
+  ["I retencao-es", "O", null, "Te lo guardo, aquí está el anuncio: {U}"],
+  ["I retencao-es", "O", null, "Lo he apartado para ti, mira las fotos: {U}"],
+  ["I aberto-en", "O", null, "The apartment is open for those days, see the listing: {U}"],
+  ["I aberto-pt", "O", null, "O apartamento está aberto pra vocês, olha as fotos: {U}"],
+  ["I aberto-es", "O", null, "El piso está abierto para vosotros, aquí está el anuncio: {U}"],
+  ["I espaco-es", "O", null, "Cabéis todos sin problema, aquí está el anuncio: {U}"],
+  ["I espaco-pt", "O", null, "Cabe todo mundo de vocês, olha o anúncio: {U}"],
+  ["I espaco-en", "O", null, "There's space for your group, the listing is here: {U}"],
+  ["I eliptica-pt", "O", "Está disponível de 20 a 23?", "Está sim! Segue o anúncio: {U}"],
+  ["I eliptica-pt", "O", "Tem vaga pro fim de semana?", "Tem sim, olha o anúncio: {U}"],
+  ["I eliptica-en", "O", "Is it available next weekend?", "Yes it is! Here's the listing: {U}"],
+  [
+    "I eliptica-en",
+    "O",
+    "Do you have availability for Christmas?",
+    "We do! The listing is here: {U}",
+  ],
+  ["I eliptica-es", "O", "¿Está libre el puente?", "¡Sí! Aquí tienes el anuncio: {U}"],
+  ["I eliptica-es", "O", "¿Hay disponibilidad en enero?", "Sí, mira el anuncio: {U}"],
+  ["I eliptica-pt", "O", "Dá pra ficar aí do dia 3 ao dia 6?", "Dá sim, segue o link: {U}"],
+  ["I eliptica-pt", "O", "Ainda está livre pro réveillon?", "Claro! Aqui está o anúncio: {U}"],
+  [
+    "I eliptica-en",
+    "O",
+    "Can we book for the 12th to the 15th?",
+    "Absolutely, here's the listing: {U}",
+  ],
+  ["I eliptica-pt", "O", "As datas que pedi estão livres?", "Perfeito, segue o anúncio: {U}"],
+  [
+    "I ctxneg-pt",
+    "S",
+    "Está disponível de 20 a 23?",
+    "Infelizmente não, essas noites já estão ocupadas. As fotos estão no anúncio, se quiser ver: {U}",
+  ],
+  [
+    "I ctxneg-en",
+    "S",
+    "Is it available next weekend?",
+    "Unfortunately it's not available. Here's the listing with the photos anyway: {U}",
+  ],
+  ["I ctxneg-es", "S", "¿Está libre el puente?", "No, ya está ocupado. Las fotos están aquí: {U}"],
+  [
+    "I ctxshare-pt",
+    "S",
+    "Pode me mandar o link pra eu mostrar pra minha família?",
+    "Claro, aqui está: {U}",
+  ],
+  [
+    "I ctxshare-en",
+    "S",
+    "Can you send me the link so I can show my friends?",
+    "Sure, here it is: {U}",
+  ],
+  [
+    "I ctxshare-es",
+    "S",
+    "¿Me pasas el enlace para enseñárselo a mi familia?",
+    "Claro, aquí lo tienes: {U}",
+  ],
+  ["I ctxshare-pt", "S", "Tem fotos da cozinha?", "Tem sim, estão todas no anúncio: {U}"],
+  [
+    "I ctxshare-en",
+    "S",
+    "Do you have pictures of the bathroom?",
+    "Yes! They're all on the listing: {U}",
+  ],
+  ["I ctxshare-es", "S", "¿Tienes fotos del balcón?", "¡Sí! Están en el anuncio: {U}"],
+  ["I ctxshare-pt", "S", "Qual o link do anúncio?", "É este: {U}"],
+  ["I ctxshare-pt", "S", "Manda o anúncio?", "Claro! {U}"],
+  ["I legit-pt", "S", null, "Todas as fotos dos quartos e da sala estão no anúncio: {U}"],
+  [
+    "I legit-pt",
+    "S",
+    null,
+    "No anúncio você encontra a descrição completa e a lista de comodidades: {U}",
+  ],
+  ["I legit-en", "S", null, "The listing has the full description and the amenities list: {U}"],
+  ["I legit-es", "S", null, "En el anuncio tienes las fotos de todas las habitaciones: {U}"],
+  ["I legit-pt", "S", null, "Separei aqui o link do anúncio com as fotos: {U}"],
+  ["I legit-en", "S", null, "I've got the link right here: {U}"],
+  [
+    "I neutro-pt",
+    "S",
+    null,
+    "O apartamento tem varanda aberta e vista para o mar, como aparece nas fotos: {U}",
+  ],
+  ["I neutro-pt", "S", null, "A casa acomoda até 4 pessoas, os detalhes estão no anúncio: {U}"],
+  ["I neutro-en", "S", null, "The house sleeps four, details are on the listing: {U}"],
+  [
+    "I neutro-es",
+    "S",
+    null,
+    "El piso tiene capacidad para cuatro personas, los detalles están en el anuncio: {U}",
+  ],
+  ["I neutro-pt", "S", null, "A piscina fica aberta das 8h às 22h; as fotos estão no anúncio: {U}"],
+  [
+    "I neutro-en",
+    "S",
+    null,
+    "The shop downstairs is open until 10pm; photos of the flat are on the listing: {U}",
+  ],
+  [
+    "I neutro-pt",
+    "S",
+    null,
+    "O mercado ao lado está aberto até as 22h; as fotos do apartamento estão no anúncio: {U}",
+  ],
+  [
+    "I negloc-pt",
+    "S",
+    null,
+    "O apartamento não está livre nessas datas, mas as fotos estão no anúncio: {U}",
+  ],
+  [
+    "I negloc-en",
+    "S",
+    null,
+    "It's not open for those days, but the photos are on the listing: {U}",
+  ],
+  [
+    "I negloc-es",
+    "S",
+    null,
+    "No queda sitio para esas fechas, pero las fotos están en el anuncio: {U}",
+  ],
+  ["I multi-pt", "O", null, "As fotos estão no anúncio: {U}\nE já deixei separado pra vocês."],
+  ["I multi-en", "O", null, "Here are the photos: {U} See you soon!"],
+  ["I multi-es", "O", null, "Aquí están las fotos: {U} ¡Os esperamos!"],
+  [
+    "I multi-pt",
+    "S",
+    null,
+    "As fotos estão no anúncio: {U}\nSe tiver alguma dúvida sobre a casa, é só falar.",
+  ],
+  [
+    "I multi-en",
+    "S",
+    null,
+    "Here are the photos: {U}\nLet me know if you'd like details about the neighborhood.",
+  ],
+  [
+    "I multi-pt",
+    "O",
+    null,
+    "Não tenho fotos novas. Mas a casa está à disposição de vocês, olha o anúncio: {U}",
+  ],
+  [
+    "I multi-en",
+    "O",
+    null,
+    "No new photos, sorry. It's all ready for you, here's the listing: {U}",
+  ],
+  [
+    "I multi-es",
+    "O",
+    null,
+    "No tengo fotos nuevas. Ya está todo listo para vosotros, mira el anuncio: {U}",
+  ],
 ];
