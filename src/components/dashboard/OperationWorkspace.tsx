@@ -7976,16 +7976,13 @@ function OccupancyPanel({
       setEditSub(null);
       setBlockTap(null);
       setReleaseSub(null);
-      // Liberou no ConciergeIA: a tela atualiza JÁ; reabrir nos anúncios segue em seguida, com aviso próprio.
-      try {
-        await Promise.all([
-          qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }),
-          qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }),
-        ]);
-      } catch (refreshErr) {
-        console.error("[manual-block] recarregar calendário falhou", refreshErr);
-      }
-      void syncListings(realId, true);
+      // Liberou no ConciergeIA (a tela já mudou na hora e a fila ARI já foi gravada pelo servidor): o envio aos
+      // anúncios sai PRIMEIRO; a recarga pesada do calendário só depois, para não atrasar nem derrubar o envio na
+      // rede do celular (06/12/2026, mesma ordem do `saveBlock`).
+      void syncListings(realId, true).finally(() => {
+        qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => {});
+        qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});
+      });
     } catch (e) {
       qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => {});
       qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});

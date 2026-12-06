@@ -14,20 +14,61 @@ async function admin(): Promise<any> {
   return supabaseAdmin as any;
 }
 
-/** Reenvia a disponibilidade dos anúncios (e gêmeos) do imóvel. */
-export async function pushPropertyAvailability(propertyId: string, userId: string | null) {
-  const { allSyncTargets, syncRealAvailability } = await import("@/lib/channex-mapping.server");
-  const { flushAriOutbox } = await import("@/lib/channex-ari.server");
+/** Anúncios (e gêmeos) ligados ao imóvel na Channex. Vazio = imóvel não conectado. */
+async function propertyTargets(propertyId: string) {
+  const { allSyncTargets } = await import("@/lib/channex-mapping.server");
   const all = await allSyncTargets();
   const primaries = all.filter((t) => t.propertyId === propertyId);
-  if (!primaries.length) return { connected: false, ok: true };
+  if (!primaries.length) return [];
   const siblingRts = new Set(primaries.map((t) => t.sibling?.roomTypeId).filter(Boolean) as string[]);
-  const targets = all.filter((t) => t.propertyId === propertyId || siblingRts.has(t.roomTypeId));
+  return all.filter((t) => t.propertyId === propertyId || siblingRts.has(t.roomTypeId));
+}
+
+/** Recalcula a disponibilidade real de cada anúncio do imóvel e grava SÓ o delta na fila ARI (sem enviar). */
+async function enqueueTargets(targets: Awaited<ReturnType<typeof propertyTargets>>, userId: string | null) {
+  const { syncRealAvailability } = await import("@/lib/channex-mapping.server");
   // Anúncios do par em paralelo e lendo as reservas da Channex uma única vez (cache por envio).
   const cache = new Map<string, Promise<Set<string>>>();
   await Promise.all(targets.map((t) => syncRealAvailability(t, userId, 270, false, cache)));
+}
+
+/** Reenvia a disponibilidade dos anúncios (e gêmeos) do imóvel. */
+export async function pushPropertyAvailability(propertyId: string, userId: string | null) {
+  const { flushAriOutbox } = await import("@/lib/channex-ari.server");
+  const targets = await propertyTargets(propertyId);
+  if (!targets.length) return { connected: false, ok: true };
+  await enqueueTargets(targets, userId);
   const flushed = await flushAriOutbox();
   return { connected: true, ok: flushed.batches.every((b) => b.ok) };
+}
+
+/**
+ * FILA NA MESMA CHAMADA DA GRAVAÇÃO (06/12/2026, pós-PR #282): criar, alterar ou liberar um bloqueio já deixa os
+ * deltas de disponibilidade em `channex_ari_outbox` ANTES de responder à tela. Antes, com `push: false`, nada
+ * entrava na fila até a 2ª requisição do cliente (`syncBlockAvailabilityFn`); no celular ela se perdia quando a
+ * janela fechava ou a rede oscilava, e o Airbnb ficava com a data antiga. O envio (`flushAriOutbox`) segue em
+ * segundo plano sob o ciclo de vida da requisição (`runInBackground`, nunca promessa solta no Worker); se a
+ * Channex falhar ou demorar, o cron de 1 minuto (`/api/public/cron/channex-ari-retry`) entrega o que ficou pendente.
+ * O bloqueio já está gravado: falha aqui vira `ariQueued: false` e log, nunca erro (a tela ainda chama o envio).
+ */
+export async function enqueuePropertyAvailability(propertyId: string, userId: string | null): Promise<{ ariQueued: boolean }> {
+  try {
+    const targets = await propertyTargets(propertyId);
+    if (!targets.length) return { ariQueued: false };
+    await enqueueTargets(targets, userId);
+    const { flushAriOutbox } = await import("@/lib/channex-ari.server");
+    const { runInBackground } = await import("@/lib/background.server");
+    await runInBackground(() => flushAriOutbox());
+    return { ariQueued: true };
+  } catch (e) {
+    console.error("[manual-block] falha ao enfileirar a disponibilidade; o envio da tela e o cron seguem", e);
+    return { ariQueued: false };
+  }
+}
+
+/** Depois de gravar: `push` = envia e espera o resultado; senão, só enfileira (e envia em segundo plano). */
+async function afterWrite(push: boolean, propertyId: string, userId: string | null) {
+  return push ? safePush(propertyId, userId) : enqueuePropertyAvailability(propertyId, userId);
 }
 
 const todayUTC = () => new Date().toISOString().slice(0, 10);
@@ -57,10 +98,10 @@ async function findActiveConflict(db: any, propertyId: string, from: string, to:
 }
 
 /**
- * `push: false` (usado pela tela, 17/10/2026): só grava e devolve NA HORA. O envio aos anúncios (Channex →
- * Airbnb e gêmeo) levava dezenas de segundos dentro do mesmo pedido, a tela ficava presa no "Bloqueando…" e
- * o calendário não atualizava — o bloqueio existia no banco e no Airbnb mas não aparecia no ConciergeIA.
- * Agora a tela atualiza assim que grava e chama `syncBlockAvailability` em seguida, com aviso próprio.
+ * `push: false` (usado pela tela, 17/10/2026): grava e devolve sem esperar o ENVIO aos anúncios (Channex →
+ * Airbnb e gêmeo), que levava dezenas de segundos dentro do mesmo pedido e prendia a tela no "Bloqueando…".
+ * Desde 06/12/2026 a resposta só sai depois de os deltas estarem na fila ARI (`enqueuePropertyAvailability`);
+ * o envio segue em segundo plano e a tela ainda chama `syncBlockAvailability`, com aviso próprio.
  */
 export async function createManualBlock(input: { propertyId: string; from: string; to: string; note?: string | null; userId: string | null; push?: boolean }) {
   const push = input.push !== false;
@@ -86,7 +127,7 @@ export async function createManualBlock(input: { propertyId: string; from: strin
     input.from,
     input.to,
   );
-  if (plan.coveringId) return { id: plan.coveringId, merged: true, ...(push ? await safePush(input.propertyId, input.userId) : {}) };
+  if (plan.coveringId) return { id: plan.coveringId, merged: true, ...(await afterWrite(push, input.propertyId, input.userId)) };
 
   const { data, error } = await db
     .from("property_reservations")
@@ -120,7 +161,7 @@ export async function createManualBlock(input: { propertyId: string; from: strin
       .eq("property_id", input.propertyId)
       .eq("source", "manual");
   }
-  return { id: newId, merged: plan.absorbIds.length > 0, ...(push ? await safePush(input.propertyId, input.userId) : {}) };
+  return { id: newId, merged: plan.absorbIds.length > 0, ...(await afterWrite(push, input.propertyId, input.userId)) };
 }
 
 /**
@@ -183,7 +224,7 @@ export async function updateManualBlock(input: { id: string; propertyId: string;
       .eq("source", "manual")
       .eq("status", "blocked");
     if (error) throw new Error(error.message);
-    return { id: plan.coveringId, merged: true, ...(push ? await safePush(input.propertyId, input.userId) : {}) };
+    return { id: plan.coveringId, merged: true, ...(await afterWrite(push, input.propertyId, input.userId)) };
   }
 
   const prev = { checkin_date: cur.checkin_date as string, checkout_date: cur.checkout_date as string, raw_summary: (cur.raw_summary as string | null) ?? null };
@@ -223,7 +264,7 @@ export async function updateManualBlock(input: { id: string; propertyId: string;
       .eq("property_id", input.propertyId)
       .eq("source", "manual");
   }
-  return { id: input.id, merged: plan.absorbIds.length > 0, ...(push ? await safePush(input.propertyId, input.userId) : {}) };
+  return { id: input.id, merged: plan.absorbIds.length > 0, ...(await afterWrite(push, input.propertyId, input.userId)) };
 }
 
 /** O bloqueio já está salvo: falha ao avisar os anúncios vira `ok: false` (a tela avisa), nunca erro. */
@@ -246,5 +287,5 @@ export async function removeManualBlock(input: { id: string; propertyId: string;
     .eq("source", "manual")
     .eq("status", "blocked");
   if (error) throw new Error(error.message);
-  return input.push === false ? {} : safePush(input.propertyId, input.userId);
+  return afterWrite(input.push !== false, input.propertyId, input.userId);
 }

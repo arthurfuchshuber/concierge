@@ -7,17 +7,21 @@
 -- `availability = 0` sem nada na fila; dali em diante `cur.availability !== v`
 -- dava falso, a outbox era ignorada e a data seguia ABERTA no Airbnb.
 --
--- O PR #282 conserta o fluxo daqui para a frente (fila antes do cache) e faz a
--- reconciliação reenviar a data cujo último valor levado pela fila divirja do
--- desejado. Esta migration é a outra metade, exigida pela regra permanente do
--- titular (02/12/2026): o reparo retroativo e idempotente de TODAS as linhas
--- históricas já afetadas, sem esperar a próxima passada de `real_availability`.
---
---   A) toda noite FUTURA cujo valor do cache não tem entrega comprovada na fila
---      volta para a fila;
---   B) reconciliação FORÇADA do caso relatado na diretiva (Casa Charmosa Próx. a
---      Avenida das Cataratas, 2026-12-09, `availability = 0`), mesmo que a linha
---      do cache não exista.
+-- REVISÃO DE 06/12/2026 (diretiva complementar do titular):
+--   * Removida a antiga parte B, que forçava `availability = 0` em 2026-12-09 da
+--     Casa Charmosa: esse dia foi LIBERADO no ConciergeIA e deve ficar livre.
+--   * A parte A deixa de confiar no valor do cache e passa a derivar a noite do
+--     ESTADO REAL das reservas no banco. O cache pode estar velho exatamente no
+--     caso que motivou a revisão: o bloqueio foi liberado, mas a 2ª chamada do
+--     celular se perdeu e o cache ficou com o 0 antigo. Reenviar esse 0 fecharia
+--     uma data livre. Por isso só volta para a fila a noite órfã cujo cache diz
+--     FECHADA (0) E que o banco confirma ocupada: reserva ativa ou bloqueio manual
+--     vivo do imóvel cobrindo a noite (mesmo critério de `activeBookingNights`).
+--     Reabrir noites não é feito aqui: a disponibilidade livre depende também da
+--     janela do anúncio e das reservas que só existem na Channex, que o SQL não
+--     enxerga. Isso fica com a reconciliação do código (`real_availability`), que
+--     desde o PR #282 reenvia toda data cuja fila diverge do desejado e, desde a
+--     diretiva complementar, roda na própria chamada de criar/alterar/liberar.
 --
 -- A evidência de entrega segue EXATAMENTE a regra do código
 -- (`lastQueuedAvailabilityByDate`): vale a linha MAIS NOVA que cobre a data, com
@@ -35,7 +39,21 @@
 -- ---------------------------------------------------------------------------
 
 with
--- ───────────── A) noites órfãs: cache sem entrega comprovada na fila ─────────────
+-- Imóvel do ConciergeIA dono de cada unidade da Channex (principal, gêmeo e anúncio importado).
+unidade_imovel as (
+  select l.property_id, l.primary_room_type_id::uuid as room_type_id
+    from public.channex_twin_links l
+   where l.status = 'active' and l.primary_room_type_id is not null
+  union
+  select l.property_id, l.twin_room_type_id::uuid
+    from public.channex_twin_links l
+   where l.status = 'active' and l.twin_room_type_id is not null
+  union
+  select r.property_id, r.channex_room_type_id::uuid
+    from public.property_listing_raw_data r
+   where r.property_id is not null and r.channex_room_type_id is not null
+),
+-- ───────────── A) noites órfãs fechadas no cache, sem entrega comprovada na fila ─────────────
 orfas as (
   select c.channex_property_id, c.room_type_id, c.date, c.availability
     from public.channex_ari_calendar c
@@ -49,7 +67,7 @@ orfas as (
        order by o.created_at desc
        limit 1
     ) ultima on true
-   where c.availability is not null
+   where c.availability = 0
      -- Só o futuro importa para disponibilidade. A margem de 1 dia cobre a
      -- diferença entre o `current_date` (UTC) e o dia local de São Paulo.
      and c.date >= current_date - 1
@@ -59,6 +77,18 @@ orfas as (
        or ultima.payload ->> 'availability' is null
        or ultima.payload ->> 'availability' !~ '^-?[0-9]+$'
        or (ultima.payload ->> 'availability')::int <> c.availability
+     )
+     -- Estado REAL: o banco confirma a noite ocupada no imóvel dono da unidade.
+     and exists (
+       select 1
+         from unidade_imovel u
+         join public.property_reservations pr on pr.property_id = u.property_id
+        where u.room_type_id = c.room_type_id
+          and pr.checkin_date <= c.date
+          and pr.checkout_date > c.date
+          and lower(coalesce(pr.status, '')) not like '%cancel%'
+          -- Histórico do Airbnb (antigo iCal): só reserva confirmada de hóspede conta.
+          and not (pr.source = 'airbnb' and lower(coalesce(pr.status, '')) <> 'confirmed')
      )
 ),
 ilhas as (
@@ -71,58 +101,12 @@ faixas as (
     from ilhas
    group by channex_property_id, room_type_id, availability, ilha
 ),
--- ──── B) alvos da Channex do imóvel do caso relatado, resolvidos ao vivo ────
--- Vínculo de gêmeos (principal + gêmeo) e cadastro do anúncio: a noite fechada
--- entra para TODOS os anúncios do imóvel, como manda a disponibilidade do Modo Full.
-alvos_caso as (
-  select l.primary_channex_property_id::uuid as channex_property_id, l.primary_room_type_id::uuid as room_type_id
-    from public.channex_twin_links l
-   where l.property_id = '9a94ad7f-c259-4a66-aedf-c4e87c449d5c'
-     and l.status = 'active'
-     and l.primary_channex_property_id is not null
-     and l.primary_room_type_id is not null
-  union
-  select l.twin_channex_property_id::uuid, l.twin_room_type_id::uuid
-    from public.channex_twin_links l
-   where l.property_id = '9a94ad7f-c259-4a66-aedf-c4e87c449d5c'
-     and l.status = 'active'
-     and l.twin_channex_property_id is not null
-     and l.twin_room_type_id is not null
-  union
-  select r.channex_property_id::uuid, r.channex_room_type_id::uuid
-    from public.property_listing_raw_data r
-   where r.property_id = '9a94ad7f-c259-4a66-aedf-c4e87c449d5c'
-     and r.channex_property_id is not null
-     and r.channex_room_type_id is not null
-),
-forcadas as (
-  select a.channex_property_id, a.room_type_id, 0 as availability, date '2026-12-09' as date_from, date '2026-12-09' as date_to
-    from alvos_caso a
-   where not exists (
-     -- Já entregue (ou na fila) com o valor desejado pela linha MAIS NOVA que cobre a data.
-     select 1
-       from public.channex_ari_outbox o
-      where o.kind = 'availability'
-        and o.room_type_id = a.room_type_id
-        and o.status in ('pending', 'sending', 'sent')
-        and date '2026-12-09' between o.date_from and o.date_to
-        and o.payload ->> 'availability' ~ '^-?[0-9]+$'
-        and (o.payload ->> 'availability')::int = 0
-        and not (o.status = 'sending' and o.created_at < now() - interval '10 minutes')
-   )
-     -- A parte A pode já ter pegado esta noite pelo cache: não duplica.
-     and not exists (
-       select 1 from faixas f
-        where f.room_type_id = a.room_type_id
-          and date '2026-12-09' between f.date_from and f.date_to
-     )
-),
 -- Chave de deduplicação IDÊNTICA à do código (`enqueueAri`):
 -- `<kind>:<alvo>:<de>:<até>:<campos ordenados>`.
 fila as (
   select channex_property_id, room_type_id, availability, date_from, date_to,
          'availability:' || room_type_id::text || ':' || date_from::text || ':' || date_to::text || ':availability' as dedupe_key
-    from (select * from faixas union all select * from forcadas) t
+    from faixas
 ),
 -- Evento pendente com a MESMA chave (valor velho esperando na fila) sai de cena,
 -- igual ao que `enqueueAri` faz: a fila nunca fica com dois pendentes iguais.

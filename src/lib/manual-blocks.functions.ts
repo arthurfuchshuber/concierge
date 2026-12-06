@@ -133,6 +133,12 @@ async function blockStep<T>(etapa: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Criar / alterar / liberar (06/12/2026): ao responder, os deltas de disponibilidade da mudança JÁ estão em
+ * `channex_ari_outbox` (`enqueuePropertyAvailability`, dentro da mesma chamada); o envio à Channex segue em segundo
+ * plano e pelo cron de 1 minuto. `syncBlockAvailabilityFn` continua como confirmação com aviso na tela, não como a
+ * única chance de a mudança chegar ao Airbnb.
+ */
 export const createManualBlockFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => {
@@ -190,7 +196,7 @@ export const removeManualBlockFn = createServerFn({ method: "POST" })
   });
 
 /**
- * Envio aos anúncios depois de gravar/liberar (ver `push: false` em manual-blocks.server.ts): recalcula a
+ * Envio aos anúncios depois de gravar/liberar (a fila já foi gravada pela própria ação): recalcula a
  * disponibilidade do imóvel e de TODOS os anúncios ligados a ele (inclusive o gêmeo) na Channex, que
  * propaga ao Airbnb. Devolve `{ connected, ok }` — nunca lança por falha de envio.
  */

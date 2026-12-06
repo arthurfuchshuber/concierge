@@ -49,11 +49,25 @@ vi.mock("@/lib/channex-mapping.server", () => ({
   },
   allSyncTargets: async () => {
     if (pushThrows) throw new Error("falha no envio");
-    return [];
+    return connectedTargets;
   },
-  syncRealAvailability: async () => ({ ok: true }),
+  syncRealAvailability: async (t: { roomTypeId: string }) => {
+    // Fila ARI em memória: disponibilidade real = 0 nas noites com bloqueio manual vivo, 1 no resto.
+    const blocked = new Set<string>();
+    for (const r of rows.filter((x) => x.source === "manual" && x.status === "blocked"))
+      for (let d = r.checkin_date; d < r.checkout_date; d = new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) blocked.add(d);
+    syncCalls.push(t.roomTypeId);
+    for (const night of trackedNights) outbox.push({ roomTypeId: t.roomTypeId, date: night, availability: blocked.has(night) ? 0 : 1 });
+    return { ok: true };
+  },
 }));
-vi.mock("@/lib/channex-ari.server", () => ({ flushAriOutbox: async () => ({ batches: [] }) }));
+vi.mock("@/lib/channex-ari.server", () => ({ flushAriOutbox: async () => ((flushCalls.n += 1), { batches: [] }) }));
+
+let connectedTargets: Array<{ propertyId: string; roomTypeId: string }> = [];
+let trackedNights: string[] = [];
+let outbox: Array<{ roomTypeId: string; date: string; availability: number }> = [];
+let syncCalls: string[] = [];
+const flushCalls = { n: 0 };
 
 const P = "11111111-1111-4111-8111-111111111111";
 const future = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -63,6 +77,11 @@ beforeEach(() => {
   channexNights = new Set();
   channexFails = false;
   pushThrows = false;
+  connectedTargets = [];
+  trackedNights = [];
+  outbox = [];
+  syncCalls = [];
+  flushCalls.n = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -145,7 +164,7 @@ describe("createManualBlock (servidor)", () => {
     pushThrows = true; // se tentasse enviar, o envio quebraria
     const { createManualBlock } = await import("@/lib/manual-blocks.server");
     const r = await createManualBlock({ propertyId: P, from: future(5), to: future(8), userId: null, push: false });
-    expect(r).toMatchObject({ merged: false });
+    expect(r).toMatchObject({ merged: false, ariQueued: false });
     expect(r).not.toHaveProperty("connected");
     expect(rows.filter((x) => x.source === "manual" && x.status === "blocked")).toHaveLength(1);
   });
@@ -155,8 +174,43 @@ describe("createManualBlock (servidor)", () => {
     const c = await createManualBlock({ propertyId: P, from: future(5), to: future(8), userId: null, push: false });
     pushThrows = true;
     const r = await removeManualBlock({ id: c.id, propertyId: P, userId: null, push: false });
-    expect(r).toEqual({});
+    expect(r).toEqual({ ariQueued: false });
     expect(rows.find((x) => x.id === c.id)?.status).toBe("cancelled");
+  });
+
+  describe("fila ARI na mesma chamada (06/12/2026)", () => {
+    beforeEach(() => {
+      connectedTargets = [{ propertyId: P, roomTypeId: "rt-1" }];
+    });
+
+    it("liberar com push:false já deixa a fila com availability 1 nas noites liberadas", async () => {
+      const { createManualBlock, removeManualBlock } = await import("@/lib/manual-blocks.server");
+      const c = await createManualBlock({ propertyId: P, from: future(5), to: future(8), userId: null, push: false });
+      trackedNights = [future(5), future(6), future(7)];
+      outbox = [];
+      const r = await removeManualBlock({ id: c.id, propertyId: P, userId: null, push: false });
+      expect(r).toEqual({ ariQueued: true });
+      expect(outbox).toEqual(trackedNights.map((date) => ({ roomTypeId: "rt-1", date, availability: 1 })));
+      expect(flushCalls.n).toBeGreaterThan(0);
+    });
+
+    it("bloquear com push:false já deixa a fila com availability 0", async () => {
+      const { createManualBlock } = await import("@/lib/manual-blocks.server");
+      trackedNights = [future(5), future(6), future(7)];
+      const r = await createManualBlock({ propertyId: P, from: future(5), to: future(8), userId: null, push: false });
+      expect(r).toMatchObject({ ariQueued: true });
+      expect(outbox.map((o) => o.availability)).toEqual([0, 0, 0]);
+    });
+
+    it("falha ao enfileirar não desfaz o bloqueio: vira ariQueued false", async () => {
+      const { createManualBlock } = await import("@/lib/manual-blocks.server");
+      const c = await createManualBlock({ propertyId: P, from: future(5), to: future(8), userId: null, push: false });
+      pushThrows = true;
+      const { removeManualBlock } = await import("@/lib/manual-blocks.server");
+      const r = await removeManualBlock({ id: c.id, propertyId: P, userId: null, push: false });
+      expect(r).toEqual({ ariQueued: false });
+      expect(rows.find((x) => x.id === c.id)?.status).toBe("cancelled");
+    });
   });
 });
 
