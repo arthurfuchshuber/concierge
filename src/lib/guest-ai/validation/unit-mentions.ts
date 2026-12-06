@@ -25,7 +25,7 @@
 import { extractMentionedDates } from "@/lib/guest-ai/calendar-occupancy";
 import type { TurnUnitRegistry, UnitPeriod, UnitRegistryEntry } from "./unit-registry";
 
-export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.3";
+export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.4";
 
 export const UNIT_BLOCKS = [
   "text_unit_unverified",
@@ -679,8 +679,7 @@ const SHARE_NEGATION =
  *   "next", "esse"…), "esses dias"/"this week", ou "os dias que você pediu". "No fim de semana a feira abre", "para o
  *   dia a dia" e "durante o dia" não contam.
  */
-type ShareFamily =
-  "disponibilidade" | "convite" | "urgencia" | "encontro" | "retencao" | "pedido" | "periodo";
+type ShareFamily = "disponibilidade" | "convite" | "urgencia" | "encontro" | "pedido" | "periodo";
 const SHARE_FAMILIES: ReadonlyArray<readonly [ShareFamily, RegExp]> = [
   [
     "disponibilidade",
@@ -709,10 +708,6 @@ const SHARE_FAMILIES: ReadonlyArray<readonly [ShareFamily, RegExp]> = [
   [
     "encontro",
     /\b(?:see you (?:soon|then|there|shortly|next \w+)|te vejo (?:em breve|logo|la|em \w+)|ate (?:breve|logo|ja|mais|la)|nos vemos(?: pronto| luego| alli| en \w+)?|hasta (?:pronto|luego|entonces|la vista)|looking forward to (?:seeing|hosting|having|welcoming|meeting) you|can'?t wait to (?:see|host|have|welcome|meet) you|nao vejo a hora de (?:ver|receber|conhecer|ter)|ansios[oa]s? (?:para|por|pra) (?:receber|ver|conhecer)|(?:tenemos|tengo) ganas de (?:veros|verte|verlos|recibir\w*|conoceros)|vamos adorar (?:ter|receber|conhecer)|we'?d love to (?:see|host|have|welcome) you|nos encantaria (?:recibir\w*|veros|verte)|esperamos (?:voce|voces|vcs?|te ver|ver voc\w*|vos)|os esperamos|te esperamos|aguardamos (?:voce|voces|vcs?|a sua chegada|vossa)|we look forward to your (?:stay|visit|arrival))\b/,
-  ],
-  [
-    "retencao",
-    /\b(?:(?:separ|guard|segur|bloque|apart)\w*\s+(?:(?:o|a|os|as|essas?|esses?|ele|ela|isso)\s+)?(?:apartamento|apto|ap|imovel|casa|unidade|studio|estudio|flat|loft|chale|cabana|noites?|datas?|diarias?|quarto|lugar|vagas?|periodo)|(?:deixei|deixamos|ficou|fica|esta|ja esta|tudo)\s+(?:\S+\s+){0,3}?(?:separad|guardad|reservad|bloquead|segurad)\w*\s+(?:pra|para)\s+(?:voce|voces|vcs?|vc|o senhor|a senhora)|(?:separad|guardad|reservad|bloquead|segurad)\w* (?:pra|para) (?:voce|voces|vcs?|vc)|(?:i'?ll|we'?ll|i will|we will|i'?ve|we'?ve|i have|we have|i can|we can|let me)\s+(?:\S+\s+)?(?:hold|keep|save|set aside|block|put aside)\s+(?:it|them|the (?:place|apartment|flat|house|dates|nights|room|unit)|those (?:dates|nights|days))|(?:hold(?:ing)?|kept|saved|set aside|blocked|reserved|booked) (?:it |them )?for you|(?:te|os|se|le|les) (?:lo|la|los|las) (?:guardo|guardamos|aparto|apartamos|reservo|reservamos|bloqueo|bloqueamos)|(?:lo|la) (?:he|hemos) (?:apartado|guardado|reservado|bloqueado)|apartad\w* para (?:ti|vosotros|ustedes|usted))\b/,
   ],
   [
     "disponibilidade",
@@ -758,7 +753,7 @@ const SHARE_NEUTRAL: readonly RegExp[] = [
 
 /** Menção a uma reserva já existente (do próprio hóspede), não convite: "da sua reserva", "your booking details". */
 const SHARE_EXISTING_BOOKING =
-  /\b(?:(?:da|de|na|of|on|de la|en) (?:sua|your|tu|su) (?:reserva|booking|reservation)|(?:sua |your |su |tu )?(?:booking|reservation) details|detalhes da (?:sua )?reserva|detalles de (?:tu |su )?reserva)\b/g;
+  /\b(?:(?:da|de|na|of|on|de la|en|for|para a|para|pra) (?:sua|your|tu|su) (?:reserva|booking|reservation)|(?:sua |your |su |tu )?(?:booking|reservation) details|detalhes da (?:sua )?reserva|detalles de (?:tu |su )?reserva)\b/g;
 /** Falta de compromisso ("não consigo confirmar"): não é convite e, numa pergunta de disponibilidade, não afirma. */
 const SHARE_NONCOMMIT =
   /\b(?:nao (?:consigo|posso|tenho como) (?:confirmar|garantir)|can'?t (?:confirm|guarantee)|cannot (?:confirm|guarantee)|unable to confirm|no (?:puedo|podemos) (?:confirmar|garantizar))\b/g;
@@ -776,7 +771,11 @@ const SHARE_ELLIPTIC =
   /^\W*(?:(?:esta|ta|tem|temos|ha|da|fica|cabe|hay|queda|tenemos|sigue)\s+(?:sim|si)|yes,?\s+(?:it is|it'?s (?:free|available|open)|we do|we have|there is)|si,?\s+(?:esta|hay|tenemos|queda)|(?:it|that) (?:sure )?is|we do)\b/;
 /** Pergunta do hóspede sobre disponibilidade, datas, período ou reserva (texto dobrado do turno dele). */
 const GUEST_ASKS_AVAILABILITY =
-  /\b(?:disponive(?:l|is)|disponibilidade|livres?|vagas?|ocupad\w*|available|availability|(?:is it|it'?s|still) (?:free|open)|vacanc\w*|disponibles?|disponibilidad|libres?|reserv\w*|book\w*|alug\w*|rent\w*|alquil\w*|ficar|hospedar\w*|stay|quedar(?:nos|me|se)|alojar\w*|datas?|dates?|fechas?|noites?|nights?|noches?|diarias?|fim de semana|final de semana|weekend|fin de semana|feriado\w*|holidays?|puente|reveillon|ano novo|new year\w*|nochevieja|natal|christmas|navidad|carnaval|pascoa|easter|semana santa|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|january|february|march|april|june|july|august|september|october|november|december|enero|febrero|mayo|junio|julio|septiembre|octubre|noviembre|diciembre|da pra ficar|tem lugar|hay sitio|room for)\b/;
+  /\b(?:disponive(?:l|is)|disponibilidade|livres?|vagas?|ocupad\w*|available|availability|(?:is it|it'?s|still) (?:free|open)|vacanc\w*|disponibles?|disponibilidad|libres?|reserv\w*|book\w*|alug\w*|rent\w*|alquil\w*|ficar|hospedar\w*|stay|quedar(?:nos|me|se)|alojar\w*|datas?|dates?|fechas?|noites?|nights?|noches?|diarias?|fim de semana|final de semana|weekend|fin de semana|feriado\w*|holidays?|puente|reveillon|ano novo|new year\w*|nochevieja|natal|christmas|navidad|carnaval|pascoa|easter|semana santa|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|january|february|march|april|june|july|august|september|october|november|december|enero|febrero|mayo|junio|julio|septiembre|octubre|noviembre|diciembre|da pra ficar|tem lugar|hay sitio|room for|(?:hold|keep|save|segurar|guardar|separar|bloquear|apartar|reservar)\s+(?:\S+\s+)?(?:for (?:me|us)|pra (?:mim|nos|gente)|para (?:mim|nos|nosotros|mi)))\b|\b(?:me|nos) (?:lo|la) (?:guardas|apartas|reservas|guarda|aparta|reserva)\b/;
+
+/** O hóspede pediu MATERIAL (fotos, link, anúncio): resolve "I've saved them for you" sem antecedente na resposta. */
+const GUEST_ASKS_MATERIAL =
+  /\b(?:links?|enlaces?|fotos?|photos?|pictures?|imagens?|imagenes|images?|videos?|anuncio|listing|detalhes|details|detalles|descricao|description|descripcion)\b/;
 
 /** Oração que nega a disponibilidade: estado de indisponível, termo de disponibilidade negado, ou "não" curto. */
 function clauseDeniesAvailability(clause: string): boolean {
@@ -800,6 +799,106 @@ function shareContext(
   return extractMentionedDates(guestTurn, today ?? DATE_DETECTION_ANCHOR).length > 0
     ? "availability"
     : "other";
+}
+
+// ───────────── retenção (correção residual, 06/12/2026): verbo + objeto + destinatário, não regex contígua ─────────────
+// Promessa de GUARDAR a unidade/datas para a pessoa ("I've set it aside for you", "Separei o apartamento pra você",
+// "Te lo guardo") exige N3. Guardar/separar MATERIAL ("I've saved the link for you", "Separei as fotos") é
+// compartilhamento. Decide pelo objeto: substantivo de hospedagem/tempo ⇒ retenção; de material ⇒ informativo;
+// pronome ou objeto ausente ⇒ antecedente ANTES do verbo na resposta (o mais próximo), depois o pedido do hóspede.
+
+/** Verbo de retenção (texto dobrado). `set`/`put` só contam com partícula (aside, away, off, on hold). */
+const RET_VERB =
+  /^(?:hold|holds|holding|held|keep|keeps|keeping|kept|save|saves|saved|saving|set|setting|put|putting|block|blocks|blocked|blocking|earmark\w*|reserve|reserves|reserved|reserving|separ(?:o|a|as|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|guard(?:o|a|as|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|segur(?:o|a|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|bloque(?:o|a|amos|am|ei|ou|ar|aremos|e|ando|ad[oa]s?)|apart(?:o|as|a|amos|an|e|ar|are|aremos|ad[oa]s?)|reserv(?:o|a|amos|am|ei|ou|ar|aremos|e|ad[oa]s?))(?:-(?:o|a|os|as|lo|la|los|las))?(?:lo|la|los|las|te|os|nos)?$/;
+const RET_PARTICLE = /^(?:aside|away|off|hold)$/;
+const RET_NEEDS_PARTICLE = /^(?:set|setting|put|putting)$/;
+const RET_LODGING =
+  /^(?:apartamento|apto|ap|imovel|casa|unidade|studio|estudio|flat|loft|chale|cabana|quarto|lugar|vagas?|periodo|noites?|datas?|diarias?|dias|place|apartment|house|home|unit|room|spot|dates?|nights?|days|stay|calendar|calendario|agenda|piso|departamento|alojamiento|noches|fechas|habitacion|weekend|semana|reserva|booking|reservation)$/;
+const RET_INFO =
+  /^(?:links?|enlaces?|fotos?|photos?|pictures?|imagens?|imagenes|images?|videos?|anuncio|listing|details?|detalhes|detalles|descricao|description|descripcion|info|informacoes|informacion|information|mapa|map|endereco|address|direccion|pdf|arquivo|file|documento|document|lista|list|regras|rules|normas|guia|guide)$/;
+const RET_PRONOUN = /^(?:it|them|ele|ela|eles|elas|isso|isto|lo|la|los|las)$/;
+const RET_CLITIC_SUFFIX = /(?:-(?:o|a|os|as|lo|la|los|las)|(?:ar|er|ir)(?:lo|la|los|las))$/;
+/** Destinatário pessoa (ou "sua estadia/reserva"): "for you", "pra vocês", "para ti", clítico "te/os/les". */
+const RET_BENEFICIARY =
+  /\b(?:for (?:you|y'all|your)|pra (?:voce|voces|vc|vcs|sua|seu|o senhor|a senhora|gente)|para (?:voce|voces|vc|vcs|sua|seu|ti|vosotros|ustedes|usted|tu|su|o senhor|a senhora))\b|(?:^|\s)(?:te|os|les|le) /;
+/** Auxiliar de tempo composto (o particípio é ATIVO: "he apartado las fotos", "I've saved the link"). */
+const RET_PERFECT_AUX =
+  /^(?:he|has|ha|hemos|han|habia|tengo|tenho|tem|temos|have|has|had|i've|we've|you've|ive|weve)$/;
+/** Voz passiva/resultado ("is being held", "got it saved", "ficou separado"): o objeto vem ANTES do verbo. */
+const RET_BE =
+  /^(?:is|are|was|were|be|been|being|got|get|gets|ficou|fica|ficam|esta|estao|ja|queda|quedan|esta|deixei|deixamos|deje|dejamos|dejo|tengo|tenemos)$/;
+const RET_NEGATION =
+  /\b(?:nao|nem|nunca|not|never|can'?t|cannot|won'?t|unable|don'?t|doesn'?t|no (?:puedo|podemos|pueden|esta|estan)|ya no)\b/;
+
+const retWords = (t: string): string[] => t.match(/[a-z0-9'-]+/g) ?? [];
+
+/** Substantivo de hospedagem/material mais próximo ANTES da posição (antecedente da anáfora). */
+function retAntecedent(words: readonly string[]): "lodging" | "info" | null {
+  for (let k = words.length - 1; k >= 0; k--) {
+    if (RET_LODGING.test(words[k]!)) return "lodging";
+    if (RET_INFO.test(words[k]!)) return "info";
+  }
+  return null;
+}
+
+/**
+ * A oração promete guardar a unidade/datas para a pessoa? `prior` = resposta dobrada ANTES desta oração (para a
+ * anáfora); `guestInfo` = o hóspede pediu material (fotos/link) e não disponibilidade.
+ */
+function clauseRetains(clause: string, prior: string, guestInfo: boolean): boolean {
+  const w = retWords(clause);
+  for (let i = 0; i < w.length; i++) {
+    const verb = w[i]!;
+    if (!RET_VERB.test(verb)) continue;
+    const after = w.slice(i + 1, i + 8);
+    if (RET_NEEDS_PARTICLE.test(verb)) {
+      const p = after.findIndex(
+        (x, k) => RET_PARTICLE.test(x) && (x !== "hold" || after[k - 1] === "on"),
+      );
+      if (p < 0) continue;
+    }
+    if (RET_NEGATION.test(w.slice(Math.max(0, i - 4), i).join(" "))) continue;
+    const before = w.slice(Math.max(0, i - 4), i);
+    const participle =
+      /(?:ad[oa]s?|ed|held|kept|set)$/.test(verb) && !/^(?:set|setting)$/.test(verb)
+        ? true
+        : verb === "set";
+    const perfect = before.slice(-2).some((x) => RET_PERFECT_AUX.test(x));
+    const passive = participle && !perfect && before.slice(-3).some((x) => RET_BE.test(x));
+    // "for your reservation"/"para a sua reserva" já sai antes (SHARE_EXISTING_BOOKING): sem destinatário pessoa, a
+    // PASSIVA ("is set aside for your reservation") é estado; a ATIVA com unidade continua sendo o ato de guardar.
+    const beneficiary = RET_BENEFICIARY.test(` ${clause} `);
+    if (passive) {
+      // objeto ANTES do verbo; retenção só com destinatário pessoa
+      if (!beneficiary) continue;
+      const ante = retAntecedent(before) ?? retAntecedent(retWords(prior));
+      if (ante === "info") continue;
+      if (
+        ante === "lodging" ||
+        before.some((x) => RET_PRONOUN.test(x)) ||
+        !(guestInfo && ante === null)
+      )
+        return true;
+      continue;
+    }
+    // ativo: o primeiro substantivo de hospedagem ou de material DEPOIS do verbo decide
+    const obj = after.find((x) => RET_LODGING.test(x) || RET_INFO.test(x));
+    const pronoun =
+      RET_CLITIC_SUFFIX.test(verb) ||
+      after.slice(0, 2).some((x) => RET_PRONOUN.test(x)) ||
+      before.slice(-2).some((x) => /^(?:lo|la|los|las|it)$/.test(x));
+    if (obj && !(pronoun && after.indexOf(obj) > 2)) {
+      if (RET_LODGING.test(obj)) return true;
+      continue;
+    }
+    if (!pronoun && !beneficiary) continue;
+    // pronome ou sem objeto: antecedente na resposta antes do verbo; sem antecedente, o pedido do hóspede
+    const ante = retAntecedent([...retWords(prior), ...before]);
+    if (ante === "info") continue;
+    if (ante === null && guestInfo) continue;
+    return true;
+  }
+  return false;
 }
 
 /** Frases da exceção: corta em fim de frase no texto ORIGINAL (qualquer caixa a seguir), respeitando abreviações. */
@@ -848,7 +947,9 @@ function shareSignal(clause: string, re: RegExp, negatable: boolean): boolean {
 function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegistry): boolean {
   const official = reg.primaryListingUrl?.trim().toLowerCase();
   if (!official || linkForm !== official) return false;
-  const plain = text.replace(URL_IN_TEXT, " ").replace(/https?:\/\/\S+/g, " ");
+  // ¶ marca onde estava o link: fronteira da anáfora da retenção (só para `clauseRetains`; o resto não o vê)
+  const marked = text.replace(URL_IN_TEXT, " \u00b6 ").replace(/https?:\/\/\S+/g, " \u00b6 ");
+  const plain = marked.replace(/\u00b6/g, " ");
   // "área de hospedagem" é lugar, não convite; "não consigo confirmar" é falta de compromisso, não convite
   const all = foldText(plain)
     .replace(/\barea (?:de|da) hospedagem\b/g, " ")
@@ -858,15 +959,31 @@ function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegis
   if (SHARE_COMMERCE.test(all)) return false;
   const context = shareContext(reg.guestTurn ?? null, reg.today);
   let denied = new RegExp(SHARE_NONCOMMIT.source).test(foldText(plain));
-  for (const sentence of shareSentences(plain)) {
+  let prior = "";
+  for (const sentence of shareSentences(marked)) {
+    // a anáfora só se resolve DENTRO da frase: um "fotos" da frase anterior nunca libera "já deixei separado"
+    prior = "";
     const parts = clauseBounds(sentence);
     for (const [i, [a, b]] of parts.entries()) {
-      let clause = foldText(sentence.slice(a, b));
+      const seg = sentence.slice(a, b);
+      let clause = foldText(seg.replace(/\u00b6/g, " "));
+      const raw = clause;
       for (const n of SHARE_NEUTRAL) clause = clause.replace(n, " ");
       clause = clause.replace(SHARE_EXISTING_BOOKING, " ");
       const unavailable = clauseDeniesAvailability(clause);
       if (unavailable) denied = true;
       if (clauseOffers(clause)) return false;
+      const guestInfo = context === "other" && GUEST_ASKS_MATERIAL.test(reg.guestTurn ?? "");
+      // cada trecho entre links é lido com a anáfora reiniciada no link ("fotos: {U} E já deixei separado")
+      const pieces = seg.split("\u00b6");
+      let ante = prior;
+      for (const [k, piece] of pieces.entries()) {
+        if (k > 0) ante = "";
+        let pc = foldText(piece);
+        for (const n of SHARE_NEUTRAL) pc = pc.replace(n, " ");
+        if (clauseRetains(pc.replace(SHARE_EXISTING_BOOKING, " "), ante, guestInfo)) return false;
+        ante += ` ${foldText(piece)}`;
+      }
       for (const [family, re] of SHARE_FAMILIES) {
         // oração que afirma INdisponibilidade ("essas noites já estão ocupadas") não oferece período nem vaga
         if (unavailable && (family === "disponibilidade" || family === "periodo")) continue;
@@ -874,6 +991,7 @@ function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegis
       }
       // afirmação elíptica ("Está sim", "Yes it is") só se lê pela pergunta: sem contexto, vale como afirmação
       if (i === 0 && context === "unknown" && SHARE_ELLIPTIC.test(clause)) return false;
+      prior = pieces.length > 1 ? ante : `${prior} ${raw}`;
     }
   }
   // a pessoa perguntou por disponibilidade/datas/reserva e a resposta não nega: o link vira resposta afirmativa

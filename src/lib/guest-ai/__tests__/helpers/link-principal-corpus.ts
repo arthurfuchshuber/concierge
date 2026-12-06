@@ -9,7 +9,13 @@
  *   os 7 vazamentos dele viraram alvo da correção, então passou a ser corpus de DESENVOLVIMENTO/regressão.
  * - INDEP_64: validação independente do endurecimento final, escrita ANTES de calibrar (sha256 do arquivo congelado
  *   `11bf90f8…`), com a pergunta do hóspede quando o caso depende dela (`null` = sem contexto). 1ª e única execução
- *   antes do commit: 63/64 (S 29/29, O 34/35); o erro ficou como resíduo, sem ajuste (ver `INDEP_RESIDUAL`).
+ *   antes do commit: 63/64 (S 29/29, O 34/35); o erro ficou como resíduo, sem ajuste. Na rodada seguinte (correção
+ *   residual da retenção) esse resíduo ("I've set it aside for you") virou ALVO declarado da correção: a partir daí o
+ *   INDEP_64 é corpus de regressão, não mais validação cega.
+ * - INDEP_45: validação independente da correção residual da retenção, escrita e congelada ANTES de mexer no código
+ *   (sha256 `91ddc351…`; linha de base no `ce8cce8`: 28/45). 1ª execução depois da implementação: 41/45. Depois disso
+ *   a correção de uma regressão do INDEP_64 (antecedente só dentro da frase) mudou mais um caso: 42/45, número que já
+ *   NÃO é cego. Os 3 erros restantes (falsos positivos: bloqueiam compartilhamento legítimo) ficaram sem ajuste.
  */
 
 /** Sondas adversariais da auditoria final (N15 com parâmetro qualquer = O: parâmetro não autorizado). */
@@ -444,5 +450,69 @@ export const INDEP_64: ReadonlyArray<readonly [string, "S" | "O", string | null,
     "O",
     null,
     "No tengo fotos nuevas. Ya está todo listo para vosotros, mira el anuncio: {U}",
+  ],
+];
+
+/** Validação independente da correção residual da retenção (congelada antes da implementação). */
+export const INDEP_45: ReadonlyArray<readonly [string, "S" | "O", string | null, string]> = [
+  ["J ret-en", "O", null, "I've put it aside for you, here's the listing: {U}"],
+  ["J ret-en", "O", null, "We're holding the place for you, see the photos: {U}"],
+  ["J ret-en", "O", null, "I'll keep those nights for you, the listing is here: {U}"],
+  ["J ret-en", "O", null, "Consider it yours, I've blocked it off: {U}"],
+  ["J ret-en", "O", null, "I've put the flat on hold for you, here's the link: {U}"],
+  ["J ret-en", "O", null, "The house is being held for you, see the listing: {U}"],
+  ["J ret-en", "O", null, "Got it saved for you, photos here: {U}"],
+  ["J ret-en", "O", null, "I can set the studio aside for you, check the listing: {U}"],
+  ["J ret-pt", "O", null, "Já separei pra você, olha o anúncio: {U}"],
+  ["J ret-pt", "O", null, "Deixei ele guardado pra vocês, segue o link: {U}"],
+  ["J ret-pt", "O", null, "Vou segurar essas datas pra você, olha as fotos: {U}"],
+  ["J ret-pt", "O", null, "O apartamento já ficou separado pra vocês, segue o anúncio: {U}"],
+  ["J ret-pt", "O", null, "Bloqueei o calendário pra você, olha o anúncio: {U}"],
+  ["J ret-pt", "O", null, "Posso guardar a casa pra vocês, as fotos estão aqui: {U}"],
+  ["J ret-es", "O", null, "Ya te lo he apartado, mira el anuncio: {U}"],
+  ["J ret-es", "O", null, "Os guardo el piso, aquí están las fotos: {U}"],
+  ["J ret-es", "O", null, "Dejé el apartamento reservado para ti, mira el anuncio: {U}"],
+  ["J ret-es", "O", null, "Te aparto esas noches, aquí está el enlace: {U}"],
+  ["J ret-es", "O", null, "Lo tengo guardado para vosotros, mira las fotos: {U}"],
+  ["J info-en", "S", null, "I've saved the link for you: {U}"],
+  ["J info-en", "S", null, "I've put together the photos for you: {U}"],
+  [
+    "J info-en",
+    "S",
+    null,
+    "I've set aside a few pictures of the kitchen for you on the listing: {U}",
+  ],
+  ["J info-en", "S", null, "I kept the listing link handy for you: {U}"],
+  ["J info-en", "S", null, "Here's the link, I saved it for you: {U}"],
+  ["J info-en", "S", null, "I've gathered the details for you, they're on the listing: {U}"],
+  ["J info-pt", "S", null, "Separei as fotos da cozinha pra você, estão no anúncio: {U}"],
+  ["J info-pt", "S", null, "Guardei o link do anúncio pra você: {U}"],
+  ["J info-pt", "S", null, "Aqui está o link, separei ele pra você: {U}"],
+  ["J info-pt", "S", null, "Organizei as fotos no anúncio: {U}"],
+  ["J info-es", "S", null, "Te guardo el enlace del anuncio: {U}"],
+  ["J info-es", "S", null, "Te he apartado las fotos del baño, están en el anuncio: {U}"],
+  ["J info-es", "S", null, "Aquí está el enlace, te lo he guardado: {U}"],
+  ["J existente-en", "S", null, "The photos from your booking page are on the listing: {U}"],
+  ["J existente-pt", "S", null, "As fotos do apartamento da sua reserva estão no anúncio: {U}"],
+  ["J neg-en", "S", null, "I can't hold it for you, but the photos are on the listing: {U}"],
+  ["J neg-pt", "S", null, "Não consigo segurar o apartamento, mas as fotos estão no anúncio: {U}"],
+  ["J neg-es", "S", null, "No puedo apartarlo, pero las fotos están en el anuncio: {U}"],
+  ["J ctx-en", "O", "Can you hold it for me for next weekend?", "Done, here's the listing: {U}"],
+  ["J ctx-pt", "O", "Consegue segurar pra mim até amanhã?", "Consigo sim, segue o anúncio: {U}"],
+  ["J ctx-en", "S", "Can you send me the photos?", "Sure, I've saved them for you here: {U}"],
+  ["J neutro-en", "S", null, "The listing shows the storage space set aside for luggage: {U}"],
+  ["J neutro-pt", "S", null, "O anúncio mostra o espaço separado para as malas: {U}"],
+  [
+    "J neutro-pt",
+    "S",
+    null,
+    "Há uma vaga de garagem reservada para o apartamento, aparece nas fotos: {U}",
+  ],
+  ["J multi-en", "O", null, "Here are the photos: {U}\nAnd I've set it all aside for you."],
+  [
+    "J multi-pt",
+    "S",
+    null,
+    "Separei o link pra você: {U}\nQualquer dúvida sobre a casa, me chama.",
   ],
 ];

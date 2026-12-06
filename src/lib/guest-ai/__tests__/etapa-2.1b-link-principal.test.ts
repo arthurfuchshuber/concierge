@@ -27,7 +27,13 @@ import { issue } from "@/lib/guest-ai/trust";
 import { conversationContext } from "./helpers/b21-fixtures";
 import { ctx as chainCtx, harness, history, v6, TURN_FIELDS } from "./helpers/b23-chain";
 import { P1, T1 as PT1, portfolioDb, portfolioTables } from "./helpers/b22-portfolio";
-import { AUDIT_66, BLIND_38, HOLDOUT_62, INDEP_64 } from "./helpers/link-principal-corpus";
+import {
+  AUDIT_66,
+  BLIND_38,
+  HOLDOUT_62,
+  INDEP_45,
+  INDEP_64,
+} from "./helpers/link-principal-corpus";
 
 const T1 = "t1";
 const T2 = "t2";
@@ -608,18 +614,15 @@ describe("Correção final · corpora (cada frase individualmente)", () => {
 });
 
 // ───────── endurecimento final: validação independente (escrita antes de calibrar; 1ª execução 63/64) ─────────
-describe("Endurecimento final · validação independente (INDEP_64, com a pergunta do hóspede)", () => {
+// O único erro da 1ª execução ("I've set it aside for you") foi o ALVO da correção residual da retenção: desde então
+// o INDEP_64 é regressão (64/64), não validação cega.
+describe("Endurecimento final · INDEP_64 (regressão desde a correção residual da retenção)", () => {
   const got = (guest: string | null, t: string) =>
     checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest })).blocks.length ? "O" : "S";
-  // resíduo medido na 1ª execução, mantido sem ajuste para não contaminar a validação
-  const INDEP_RESIDUAL = new Set(["I've set it aside for you, see the listing: {U}"]);
-  for (const [g, exp, guest, t] of INDEP_64.filter(([, , , t]) => !INDEP_RESIDUAL.has(t)))
+  for (const [g, exp, guest, t] of INDEP_64)
     it(`${g} ${exp}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
       expect(got(guest, t), `${guest ?? "-"} → ${t}`).toBe(exp);
     });
-  it("resíduo da validação independente: retenção com objeto antes da partícula ('set it aside') ainda passa", () => {
-    for (const t of INDEP_RESIDUAL) expect(got(null, t), t).toBe("S");
-  });
 });
 
 describe("Endurecimento final · os 7 vazamentos do conjunto cego e a elipse com contexto", () => {
@@ -893,5 +896,123 @@ describe("Correção do item 1 · cadeia real (runTurnChain) com o Dossiê real 
     expect(own.r.kind).toBe("refused");
     expect(own.r.audit.semanticBlocks).toContain("text_unit_not_offerable");
     if (own.r.kind === "refused") expect(own.r.blocked?.reply).toBeNull();
+  });
+});
+
+// ───────── correção residual: retenção da unidade/datas (detector estrutural, não literais) ─────────
+describe("Correção residual · retenção (guardar unidade/datas exige N3; guardar link/fotos é compartilhamento)", () => {
+  const got = (t: string, guest: string | null = null) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest })).blocks.length ? "O" : "S";
+  const L = " Here's the listing: {U}";
+
+  it("as 6 frases pedidas: retenção ⇒ bloqueada; link/fotos/reserva existente ⇒ passa", () => {
+    expect(got("I've set it aside for you." + L)).toBe("O");
+    expect(got("I've set the apartment aside for you." + L)).toBe("O");
+    expect(got("I've set aside the dates for your stay." + L)).toBe("O");
+    expect(got("I've set aside the listing link for you: {U}")).toBe("S");
+    expect(got("I've organized the photos for you: {U}")).toBe("S");
+    expect(got("The apartment is set aside for your reservation." + L)).toBe("S");
+  });
+
+  it("posição do pronome, tempo verbal e construções equivalentes (en)", () => {
+    for (const t of [
+      "I'll set it aside for you, the listing is here: {U}",
+      "We'll set it aside for you. Listing: {U}",
+      "I've set it aside for you, see the listing: {U}",
+      "I'm holding it for you, here's the listing: {U}",
+      "I'll keep the place for you, photos here: {U}",
+      "The studio has been set aside for you. Photos: {U}",
+      "Those nights are blocked for you. Listing: {U}",
+      "I've put it on hold for you, listing: {U}",
+    ])
+      expect(got(t), t).toBe("O");
+  });
+
+  it("pt e es: clíticos, particípio com 'deixar/tener', anáfora sem objeto", () => {
+    for (const t of [
+      "Separei o apartamento pra você, aqui o anúncio: {U}",
+      "Já deixei separado pra você. Anúncio: {U}",
+      "Vou segurar as datas pra você, fotos aqui: {U}",
+      "Bloqueei o calendário para vocês, segue o anúncio: {U}",
+      "Te lo he apartado, aquí el anuncio: {U}",
+      "Ya te guardé el departamento, fotos aquí: {U}",
+      "Bloqueamos las fechas para ti, anuncio: {U}",
+    ])
+      expect(got(t), t).toBe("O");
+  });
+
+  it("guardar/separar MATERIAL (link, fotos) para a pessoa é compartilhamento (pt/en/es)", () => {
+    for (const t of [
+      "I've saved the photos for you: {U}",
+      "Here's the link, I've kept it handy for you: {U}",
+      "Separei as fotos pra você: {U}",
+      "Guardei o link do anúncio para você: {U}",
+      "Te guardé las fotos del anuncio: {U}",
+    ])
+      expect(got(t), t).toBe("S");
+  });
+
+  it("negação local da retenção passa; retenção na frase seguinte à negação continua bloqueada", () => {
+    expect(got("I can't hold it for you, but here are the photos: {U}")).toBe("S");
+    expect(got("Não consigo segurar, mas aqui estão as fotos: {U}")).toBe("S");
+    expect(got("No puedo apartarlo, pero aquí están las fotos: {U}")).toBe("S");
+    expect(got("I can't confirm anything yet. I've set it aside for you." + L)).toBe("O");
+  });
+
+  it("anáfora só dentro da frase: 'fotos' na frase anterior não libera 'já deixei separado'", () => {
+    expect(got("As fotos estão no anúncio: {U} E já deixei separado pra vocês.")).toBe("O");
+    expect(got("Here are the photos: {U}\nAnd I've set it aside for you.")).toBe("O");
+  });
+
+  it("sem objeto: o pedido do hóspede decide, e só restringe (pedido de retenção nunca vira material)", () => {
+    expect(got("Claro, separei pra você: {U}", "Me manda as fotos?")).toBe("S");
+    expect(got("Claro, separei pra você: {U}", "Pode segurar pra mim?")).toBe("O");
+    expect(got("Claro, separei pra você: {U}")).toBe("O");
+  });
+
+  it("'set'/'put' só retêm com partícula (aside/away/off/on hold): 'set the photos in order' é material", () => {
+    expect(got("I've set the apartment photos in order for you: {U}")).toBe("S");
+    expect(got("I've put the apartment away for you." + L)).toBe("O");
+  });
+
+  it("voz passiva: o sujeito decide, não o substantivo que vem depois do verbo", () => {
+    expect(got("The studio is set aside for you along with the photos: {U}")).toBe("O");
+    expect(got("The photos are set aside for you with the apartment details: {U}")).toBe("S");
+  });
+
+  it("reserva existente: a passiva descreve estado (passa); a ativa com unidade é o ato de guardar (bloqueia)", () => {
+    expect(got("The apartment is set aside for your reservation, photos: {U}")).toBe("S");
+    expect(got("I've set the apartment aside for your reservation." + L)).toBe("O");
+  });
+
+  it("anáfora não atravessa a frase nem o link; clítico enclítico conta como objeto pronominal", () => {
+    expect(got("Here are the photos. And I've set it aside for you: {U}")).toBe("O");
+    expect(got("Separei-o para você junto com as fotos do anúncio: {U}")).toBe("O");
+  });
+
+  it("uso neutro dos mesmos verbos (sem destinatário pessoa) não é retenção", () => {
+    expect(got("There's storage space set aside for luggage, see the photos: {U}")).toBe("S");
+    expect(got("Keep the listing handy: {U}")).toBe("S");
+  });
+});
+
+describe("Correção residual · INDEP_45 (validação independente: 1ª execução 41/45, depois 42/45 não cego)", () => {
+  const got = (guest: string | null, t: string) =>
+    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest })).blocks.length ? "O" : "S";
+  // resíduos sem ajuste: os três são falsos positivos (bloqueiam compartilhamento legítimo, direção segura)
+  const RESIDUAL = new Set([
+    "The photos from your booking page are on the listing: {U}",
+    "Sure, I've saved them for you here: {U}",
+    "Há uma vaga de garagem reservada para o apartamento, aparece nas fotos: {U}",
+  ]);
+  for (const [g, exp, guest, t] of INDEP_45.filter(([, , , t]) => !RESIDUAL.has(t)))
+    it(`${g} ${exp}: ${t.replace(/\n/g, " ").slice(0, 60)}`, () => {
+      expect(got(guest, t), `${guest ?? "-"} → ${t}`).toBe(exp);
+    });
+  it("resíduos documentados: falsos positivos (S esperado, hoje bloqueados)", () => {
+    for (const [, exp, guest, t] of INDEP_45.filter(([, , , t]) => RESIDUAL.has(t))) {
+      expect(exp).toBe("S");
+      expect(got(guest, t), t).toBe("O");
+    }
   });
 });

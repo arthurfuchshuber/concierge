@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-06T19:03:13.389Z";
+export const GENERATED_AT = "2026-12-06T22:34:05.898Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1462,6 +1462,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/focus/client.ts",
     "audience": [],
     "content_hash": "348f5afd5412c784593bdb40e173ce7c"
+  },
+  {
+    "doc_key": "rule:clauseRetains",
+    "kind": "rule",
+    "title": "Regra — clauseRetains",
+    "content": "A oração promete guardar a unidade/datas para a pessoa? `prior` = resposta dobrada ANTES desta oração (para a\nanáfora); `guestInfo` = o hóspede pediu material (fotos/link) e não disponibilidade.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "2287a49e5cf1c6bc4bcd8a61bb6e19f2"
   },
   {
     "doc_key": "rule:CLEANING_APPROVALS_KEY",
