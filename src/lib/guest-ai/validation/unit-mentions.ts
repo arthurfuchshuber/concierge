@@ -269,6 +269,8 @@ export interface UnitMention {
   offer: boolean;
   roomsId?: string | null;
   listing?: boolean;
+  /** Só links: a oração do link tem moldura de oferta/disponibilidade (correção do item 1, 06/12/2026). */
+  clauseOffer?: boolean;
   head?: string;
   number?: string;
 }
@@ -481,6 +483,7 @@ export function extractUnitMentions(
         offer: true,
         roomsId: airbnbRoomsId(raw),
         listing: true,
+        clauseOffer: offerAt(at),
       });
     }
 
@@ -646,6 +649,16 @@ function inHistory(m: UnitMention, reg: TurnUnitRegistry): boolean {
 }
 
 /** As datas citadas na frase cabem em algum período de oferta da unidade? Sem data citada ⇒ basta haver período. */
+const DATE_DETECTION_ANCHOR = "2000-01-01";
+
+/** Link do principal fora de oferta: a oração não oferece e a frase não cita datas. */
+function primaryLinkShareOnly(m: UnitMention, sentence: string, today: string | null): boolean {
+  if (m.clauseOffer !== false) return false;
+  if (clauseOffers(foldText(sentence))) return false;
+  // só detecta se HÁ data na frase; sem "hoje" conhecido, qualquer âncora serve para reconhecer o formato
+  return extractMentionedDates(sentence, today ?? DATE_DETECTION_ANCHOR).length === 0;
+}
+
 function periodCompatible(
   periods: readonly UnitPeriod[],
   sentence: string,
@@ -670,6 +683,8 @@ export interface UnitCheckSummary {
   notOfferable: number;
   linkMismatch: number;
   ambiguous: number;
+  /** Link oficial do próprio anúncio compartilhado sem oferta (identidade N1, sem exigir N3). */
+  primaryLinkShared: number;
   /** Nomes compostos em frase de hospedagem sem moldura (resíduo L1/L2/L4 medido, nunca bloqueado). */
   residual: number;
 }
@@ -693,6 +708,7 @@ const emptySummary = (): UnitCheckSummary => ({
   notOfferable: 0,
   linkMismatch: 0,
   ambiguous: 0,
+  primaryLinkShared: 0,
   residual: 0,
 });
 
@@ -729,6 +745,12 @@ export function checkUnitMentions(
       if (!m.roomsId || r.status !== "unique") {
         summary.linkMismatch += 1;
         add("text_unit_link_mismatch", m.form);
+      } else if (r.entry.primary && primaryLinkShareOnly(m, sentence, reg.today)) {
+        // Link oficial do PRÓPRIO anúncio só compartilhado (Dossiê `link_do_anuncio`, público "P": "a IA pode enviar
+        // quando alguém pedir fotos ou quiser ver o anúncio"). Sem moldura de oferta e sem datas na frase, não é oferta
+        // de hospedagem e não exige N3. Nunca vale para alternativas (todo link de alternativa continua sendo oferta).
+        summary.primaryLinkShared += 1;
+        summary.verified += 1;
       } else if (!periodCompatible(r.entry.offerPeriods, sentence, reg.today)) {
         summary.notOfferable += 1;
         add("text_unit_not_offerable", m.form);

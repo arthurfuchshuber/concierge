@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-06T15:38:01.282Z";
+export const GENERATED_AT = "2026-12-06T16:01:07.602Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1003,15 +1003,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-photos.server.ts",
     "audience": [],
     "content_hash": "168b9b23da6f58de79f4e884aa81e61d"
-  },
-  {
-    "doc_key": "rule:buildChainUnitRegistry",
-    "kind": "rule",
-    "title": "Regra — buildChainUnitRegistry",
-    "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
-    "source_path": "src/lib/guest-ai/turn-chain.ts",
-    "audience": [],
-    "content_hash": "e9c1dc8a68950bc39019cfad25fb1eaf"
   },
   {
     "doc_key": "rule:buildDecisionOptions",
@@ -9204,6 +9195,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:61516",
+    "kind": "rule",
+    "title": "Regra em turn-chain.ts",
+    "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
+    "source_path": "src/lib/guest-ai/turn-chain.ts",
+    "audience": [],
+    "content_hash": "fe4265242e9afa843644916e58086c7d"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/turn/channel-format.ts:0",
     "kind": "rule",
     "title": "Regra em channel-format.ts",
@@ -9481,6 +9481,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
     "audience": [],
     "content_hash": "c59980c780591197c9feb2923e709253"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:3949",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "Itens recusados na montagem, por motivo (só contagens). `linkConflict`: um mesmo `/rooms/<id>` reivindicado por\nimóveis diferentes (nenhum dos dois fica com o link: fail-closed, nunca sobrescrita silenciosa).",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "4b17469ee5cb90b25fd73b2722e91638"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:5379",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "Correção do item 1 (06/12/2026) — link oficial do PRÓPRIO anúncio: o valor da linha `link_do_anuncio` do Dossiê do\nimóvel principal (coluna `properties.airbnb_listing_url`, público \"P\"), e só quando essa linha foi ao prompt FINAL.\nSó IDENTIDADE (N1): nunca cria período, disponibilidade nem oferta. Ausente/`null` ⇒ o principal fica sem link.",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "203051f1cdb411c3c6c6a56ad3a16592"
   },
   {
     "doc_key": "rule:src/lib/guest-memory/contracts.ts:0",

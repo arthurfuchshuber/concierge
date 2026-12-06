@@ -69,8 +69,14 @@ export interface TurnUnitRegistry {
   localities: readonly string[];
   /** Nomes de pessoas conhecidas no turno (interlocutor), dobrados: nunca são unidades. */
   personNames: readonly string[];
-  /** Itens recusados na montagem, por motivo (só contagens). */
-  discarded: { tenantMismatch: number; propertyMismatch: number; invalidLink: number };
+  /** Itens recusados na montagem, por motivo (só contagens). `linkConflict`: um mesmo `/rooms/<id>` reivindicado por
+   * imóveis diferentes (nenhum dos dois fica com o link: fail-closed, nunca sobrescrita silenciosa). */
+  discarded: {
+    tenantMismatch: number;
+    propertyMismatch: number;
+    invalidLink: number;
+    linkConflict: number;
+  };
 }
 
 /** Dossiê como o registro o enxerga (só o que foi à composição FINAL). */
@@ -98,6 +104,12 @@ export interface BuildUnitRegistryInput {
   dossiers: readonly UnitRegistryDossier[];
   /** Evidência do `query_portfolio` entregue ao modelo NESTA tentativa. */
   portfolioEvidence: readonly PortfolioEvidence[];
+  /**
+   * Correção do item 1 (06/12/2026) — link oficial do PRÓPRIO anúncio: o valor da linha `link_do_anuncio` do Dossiê do
+   * imóvel principal (coluna `properties.airbnb_listing_url`, público "P"), e só quando essa linha foi ao prompt FINAL.
+   * Só IDENTIDADE (N1): nunca cria período, disponibilidade nem oferta. Ausente/`null` ⇒ o principal fica sem link.
+   */
+  primaryListing?: { url: string; ref: string } | null;
   /** Textos do histórico do turno (todos os falantes), só para N4. */
   historyTexts: readonly string[];
 }
@@ -174,7 +186,7 @@ function period(
  */
 export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRegistry {
   const { tenantId, propertyId, context } = input;
-  const discarded = { tenantMismatch: 0, propertyMismatch: 0, invalidLink: 0 };
+  const discarded = { tenantMismatch: 0, propertyMismatch: 0, invalidLink: 0, linkConflict: 0 };
   const entries: UnitRegistryEntry[] = [];
   const g = context.guest;
 
@@ -205,10 +217,24 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
   const addSource = (e: UnitRegistryEntry, s: UnitSource) => {
     if (!e.sources.some((x) => x.kind === s.kind && x.ref === s.ref)) e.sources.push(s);
   };
+  // `/rooms/<id>` reivindicado por dois imóveis diferentes: nenhum dos dois fica com ele (o link não comprova nada);
+  // toda leitura de `byRooms` confere `conflictRooms` antes
+  const conflictRooms = new Set<string>();
+  const markConflict = (id: string) => {
+    discarded.linkConflict += 1;
+    conflictRooms.add(id);
+    const holder = byRooms.get(id);
+    if (holder && holder.roomsId === id) holder.roomsId = null;
+  };
   const addRooms = (e: UnitRegistryEntry, url: string | null | undefined): boolean => {
     const id = airbnbRoomsId(url ?? "", { officialOnly: true });
-    if (!id) return false;
+    if (!id || conflictRooms.has(id)) return false;
     if (e.roomsId && e.roomsId !== id) return false;
+    const holder = byRooms.get(id);
+    if (holder && holder !== e) {
+      markConflict(id);
+      return false;
+    }
     e.roomsId = id;
     byRooms.set(id, e);
     return true;
@@ -244,6 +270,11 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
     for (const d of input.dossiers)
       if (d.role === "primary" && d.aliasTexts) aliasTexts.push(...d.aliasTexts);
     for (const a of buildingAliases(aliasTexts)) addName(primary, a);
+    // Link oficial do próprio anúncio (só identidade): nunca montado a partir de id, nome ou outro dado.
+    const pl = input.primaryListing;
+    if (pl && airbnbRoomsId(pl.url, { officialOnly: true })) {
+      if (addRooms(primary, pl.url)) addSource(primary, { kind: "primary", ref: pl.ref });
+    } else if (pl) discarded.invalidLink += 1;
     // Estadia da própria reserva: a unidade é a da reserva no período dela (não é oferta nova).
     const st = g.stay;
     if (st) {
@@ -321,7 +352,18 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
           discarded.invalidLink += 1;
           continue;
         }
-        const e = (rooms && byRooms.get(rooms)) || upsert(key, () => fresh(key, false));
+        if (rooms && conflictRooms.has(rooms)) {
+          discarded.linkConflict += 1;
+          continue;
+        }
+        const held = rooms ? byRooms.get(rooms) : undefined;
+        // o mesmo `/rooms/<id>` já é de OUTRO imóvel (ex.: o principal) ⇒ conflito, nunca fusão silenciosa
+        if (rooms && held && a.propertyId && held.key !== key) {
+          markConflict(rooms);
+          continue;
+        }
+        if (held?.primary) continue; // o próprio anúncio nunca volta como alternativa (nem soma nomes ao principal)
+        const e = held || upsert(key, () => fresh(key, false));
         addName(e, a.name);
         addSource(e, { kind: "calendar_alternative", ref });
         const linked = addRooms(e, a.url);
@@ -393,6 +435,10 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
       const rooms = airbnbRoomsId(it.url, { officialOnly: true });
       if (!rooms || !it.name.trim()) {
         discarded.invalidLink += 1;
+        continue;
+      }
+      if (conflictRooms.has(rooms)) {
+        discarded.linkConflict += 1;
         continue;
       }
       const ref = `tool:${ev.callId}#${i}`;

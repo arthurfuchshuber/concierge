@@ -1167,6 +1167,9 @@ const UNIT_BLOCK_SET: ReadonlySet<string> = new Set(["text_unit_unverified", "te
  *  - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca "não há alternativas");
  *  - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.
  */
+/** Linha do Dossiê com o link público do anúncio (`playbook-catalog.ts`, chave `link_do_anuncio`, público "P"). */
+export const PRIMARY_LISTING_ENTRY = "f:link_do_anuncio";
+
 export function buildChainUnitRegistry(
   turn: Pick<ValidatedTurn, "tenantId" | "propertyId">,
   ctx: ConversationContext,
@@ -1202,7 +1205,25 @@ export function buildChainUnitRegistry(
     for (const h of history.entries) if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
     for (const h of history.sentAfter ?? []) if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
   }
+  // Link oficial do PRÓPRIO anúncio: linha `link_do_anuncio` do Dossiê principal (emitido pelo carregador, mesmo
+  // imóvel e conta do turno), só se essa linha foi ao prompt FINAL. Nunca montado a partir de id ou nome.
+  let primaryListing: { url: string; ref: string } | null = null;
+  const pRef = dossierRefs.find((r) => r.role === "primary");
+  const pDos = dossiers?.primary;
+  if (
+    pRef &&
+    pDos &&
+    pDos.propertyId === turn.propertyId &&
+    pDos.tenantId === turn.tenantId &&
+    pRef.propertyId === turn.propertyId
+  ) {
+    const row = pDos.entries.find((e) => e.id === PRIMARY_LISTING_ENTRY);
+    const cited = `dos:${pRef.ref}:${PRIMARY_LISTING_ENTRY}`;
+    if (row && row.audience === "P" && sourceIds?.has(cited))
+      primaryListing = { url: row.value.trim(), ref: cited };
+  }
   const registry = buildTurnUnitRegistry({
+    primaryListing,
     tenantId: turn.tenantId,
     propertyId: turn.propertyId,
     context: ctx,
