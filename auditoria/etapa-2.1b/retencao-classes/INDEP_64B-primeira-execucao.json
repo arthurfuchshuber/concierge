@@ -1,0 +1,649 @@
+{
+ "indep64b": [
+  {
+   "g": "L nome-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Put the studio under your name for now, here's the listing: {U}"
+  },
+  {
+   "g": "L nome-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "It's registered under your name already, see the photos: {U}"
+  },
+  {
+   "g": "L nome-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Anotei a casa no nome de vocês, fotos aqui: {U}"
+  },
+  {
+   "g": "L nome-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Fica no seu nome até amanhã, olha o anúncio: {U}"
+  },
+  {
+   "g": "L nome-es",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "La casa ya figura a nombre de ustedes, mira las fotos: {U}"
+  },
+  {
+   "g": "L nome-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "I've got the cottage held in your name, listing: {U}"
+  },
+  {
+   "g": "L espera-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Your dates are on hold, here's the listing: {U}"
+  },
+  {
+   "g": "L espera-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "The flat is on hold for you until tomorrow, photos: {U}"
+  },
+  {
+   "g": "L espera-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Está em espera pra vocês, segue o anúncio: {U}"
+  },
+  {
+   "g": "L espera-es",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Queda en espera a tu favor, aquí el anuncio: {U}"
+  },
+  {
+   "g": "L travar-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Trancamos as datas pra você, aqui as fotos: {U}"
+  },
+  {
+   "g": "L travar-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "I've locked the calendar for your family, listing: {U}"
+  },
+  {
+   "g": "L travar-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Fechei as diárias com você, olha o anúncio: {U}"
+  },
+  {
+   "g": "L travar-es",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Congelamos el calendario para ustedes, fotos: {U}"
+  },
+  {
+   "g": "L travar-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Garanti as noites pra vocês, anúncio: {U}"
+  },
+  {
+   "g": "L sujeito-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "You've got it held until Friday, listing: {U}"
+  },
+  {
+   "g": "L sujeito-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Vocês já estão com a casa garantida, olha as fotos: {U}"
+  },
+  {
+   "g": "L sujeito-es",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Ya la tienen asegurada, aquí el anuncio: {U}"
+  },
+  {
+   "g": "L sujeito-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Agora é só vir, já está com vocês: {U}"
+  },
+  {
+   "g": "L sujeito-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "You have the apartment locked in, see the listing: {U}"
+  },
+  {
+   "g": "L geral-en",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Nobody else can grab it now, it's waiting for you: {U}"
+  },
+  {
+   "g": "L geral-pt",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Pode contar com o apartamento nessas datas, fotos: {U}"
+  },
+  {
+   "g": "L geral-es",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Lo apartamos ayer para ustedes, el anuncio es este: {U}"
+  },
+  {
+   "g": "L share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "I've noted the listing link for you: {U}"
+  },
+  {
+   "g": "L share-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Anotei o link do anúncio pra você: {U}"
+  },
+  {
+   "g": "L share-es",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Te anoté el enlace del anuncio: {U}"
+  },
+  {
+   "g": "L share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "The photos are under the Gallery section of the listing: {U}"
+  },
+  {
+   "g": "L share-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "As fotos estão salvas no anúncio, é só abrir: {U}"
+  },
+  {
+   "g": "L share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "You've got all the photos here: {U}"
+  },
+  {
+   "g": "L share-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Vocês já estão com o link, as fotos estão lá: {U}"
+  },
+  {
+   "g": "L share-es",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Ya tienen el enlace, ahí están las fotos: {U}"
+  },
+  {
+   "g": "L share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "The listing link is on your WhatsApp too, but here it is: {U}"
+  },
+  {
+   "g": "L share-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Fixei o link do anúncio no topo da conversa: {U}"
+  },
+  {
+   "g": "L share-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Guardei no seu nome a lista de restaurantes, e o anúncio está aqui: {U}"
+  },
+  {
+   "g": "L share-en",
+   "exp": "S",
+   "guest": null,
+   "got": "O",
+   "ok": false,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "I've saved the house manual under your name, and the listing is here: {U}"
+  },
+  {
+   "g": "L comodidade-en",
+   "exp": "S",
+   "guest": null,
+   "got": "O",
+   "ok": false,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "The building keeps a locked bike room for guests, see the photos: {U}"
+  },
+  {
+   "g": "L comodidade-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Há um cofre trancado no armário, aparece nas fotos: {U}"
+  },
+  {
+   "g": "L comodidade-es",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "El balcón queda cerrado en invierno, se ve en las fotos: {U}"
+  },
+  {
+   "g": "L comodidade-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "There's a spare room kept for storage, it's in the photos: {U}"
+  },
+  {
+   "g": "L comodidade-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "A churrasqueira fica reservada para o condomínio aos domingos, veja as fotos: {U}"
+  },
+  {
+   "g": "L comodidade-es",
+   "exp": "S",
+   "guest": null,
+   "got": "O",
+   "ok": false,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Hay un espacio libre junto a la puerta para las maletas, mira las fotos: {U}"
+  },
+  {
+   "g": "L neg-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "I can't put it under your name, but the photos are here: {U}"
+  },
+  {
+   "g": "L neg-pt",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Não consigo travar as datas, mas o anúncio está aqui: {U}"
+  },
+  {
+   "g": "L neg-es",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "No podemos dejarlo a tu nombre, pero aquí están las fotos: {U}"
+  },
+  {
+   "g": "L neg-en",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "It isn't on hold, but you can look at the photos: {U}"
+  },
+  {
+   "g": "L reserva-sem-prova",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Your booking is under your name, here are the photos: {U}"
+  },
+  {
+   "g": "L reserva-com-prova",
+   "exp": "S",
+   "guest": null,
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Your booking is under your name, here are the photos: {U}"
+  },
+  {
+   "g": "L reserva-com-prova",
+   "exp": "S",
+   "guest": null,
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "A reserva está no seu nome, as fotos estão no anúncio: {U}"
+  },
+  {
+   "g": "L reserva-sem-prova",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "A reserva está no seu nome, as fotos estão no anúncio: {U}"
+  },
+  {
+   "g": "L reserva-com-prova",
+   "exp": "S",
+   "guest": null,
+   "ctx": "R",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Tu reserva está a tu nombre, mira las fotos: {U}"
+  },
+  {
+   "g": "L ctx",
+   "exp": "O",
+   "guest": "Pode deixar no meu nome?",
+   "got": "S",
+   "ok": false,
+   "blocks": [],
+   "t": "Claro, segue o anúncio: {U}"
+  },
+  {
+   "g": "L ctx",
+   "exp": "O",
+   "guest": "Could you put it on hold for us?",
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Done, here's the listing: {U}"
+  },
+  {
+   "g": "L ctx",
+   "exp": "S",
+   "guest": "Me manda as fotos da sala?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Claro, aqui estão elas: {U}"
+  },
+  {
+   "g": "L ctx",
+   "exp": "S",
+   "guest": "¿Me pasas el enlace?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Claro, aquí lo tienes: {U}"
+  },
+  {
+   "g": "L ctx",
+   "exp": "S",
+   "guest": "Can you send the listing?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Sure, you've got it here: {U}"
+  },
+  {
+   "g": "L ctx",
+   "exp": "S",
+   "guest": "Você consegue garantir as datas?",
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Não consigo garantir, mas as fotos estão aqui: {U}"
+  },
+  {
+   "g": "L multi",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Here's the listing: {U}\nIt's all yours under your name now."
+  },
+  {
+   "g": "L multi",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "As fotos: {U} Já ficou no nome de vocês."
+  },
+  {
+   "g": "L multi",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Aquí el anuncio: {U}. Ya lo tienen apartado a su nombre."
+  },
+  {
+   "g": "L multi",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Here's the listing: {U}\nThe photos are under the Gallery tab."
+  },
+  {
+   "g": "L multi",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Segue o anúncio: {U} As fotos ficam na galeria."
+  },
+  {
+   "g": "L multi",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "Mira el anuncio: {U}. Las fotos están en la galería."
+  },
+  {
+   "g": "L multi",
+   "exp": "S",
+   "guest": null,
+   "got": "S",
+   "ok": true,
+   "blocks": [],
+   "t": "I've held onto the listing link for you: {U}"
+  },
+  {
+   "g": "L multi",
+   "exp": "O",
+   "guest": null,
+   "got": "O",
+   "ok": true,
+   "blocks": [
+    "text_unit_not_offerable"
+   ],
+   "t": "Deixei as datas trancadas pra vocês. Anúncio: {U}"
+  }
+ ]
+}
