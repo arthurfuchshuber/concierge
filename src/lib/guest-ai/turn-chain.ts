@@ -41,7 +41,7 @@ import {
 import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode } from "@/lib/guest-ai/orchestrator/decision";
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { validateDecision } from "@/lib/guest-ai/validation/output-validator";
-import { reconcileDecision } from "@/lib/guest-ai/validation/reconcile";
+import { reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
 import { bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
 import {
   SEMANTIC_VALIDATOR_VERSION,
@@ -52,7 +52,7 @@ import {
   type SemanticDossierView,
   type SemanticReport,
 } from "@/lib/guest-ai/validation/semantic-validator";
-import { COMPOSER_VERSION, composeTurnPrompt, type ComposeUnavailableReason, type FreeTextGuard } from "@/lib/guest-ai/composer";
+import { COMPOSER_VERSION, composeTurnPrompt, type ComposeResult, type ComposeUnavailableReason, type FreeTextGuard } from "@/lib/guest-ai/composer";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import { buildGuestProfileContext, type GuestProfileContext } from "@/lib/guest-ai/context/guest-profile";
 import type { GuestProfileLoad } from "@/lib/guest-ai/data/guest-profile.server";
@@ -946,8 +946,18 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     const parsed = timeIt("parse", () => parseDecisionText(raw, { expectVersion: CURRENT_DECISION_VERSION }));
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
+    // Etapa 2.1A — fechamento de integração (06/12/2026, caso Thiago): a reconciliação recebe o contexto FACTUAL do
+    // turno (calendário consultado pelo sistema e quantidade de dossiês candidatos), para que o rótulo benigno
+    // `suggest_alternatives` chegue como `answer` à validação, ao desfecho, à auditoria e à persistência. As seis
+    // condições continuam só em `canReconcileAvailabilityLabel` (`reconcile.ts`).
+    // `candidateCount` vem SÓ da composição FINAL, a mesma cujo `prompt` foi ao modelo (`composed`, já reatribuída
+    // pela versão enxuta quando o orçamento estourou): candidato descartado do prompt não conta (auditoria, Risco B).
+    const reconcileContext: ReconcileContext = {
+      calendar: ctx.guest.calendar ?? null,
+      candidateCount: finalPromptCandidateCount(composed),
+    };
     // nota escrita no ato da reserva, sem pergunta nem pedido ⇒ silêncio (casos Simone e Felipe, 17/11/2026)
-    const decision = bookingNoteSilence(reconcileDecision(parsed.decision), {
+    const decision = bookingNoteSilence(reconcileDecision(parsed.decision, reconcileContext), {
       bookedMinutesAgo: ctx.guest.phase === "pre_stay" ? ctx.guest.stay?.bookedMinutesAgo : null,
       history,
     });
@@ -1089,6 +1099,15 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     const stage = CHAIN_STAGE_IDS[Math.min(completed.length, CHAIN_STAGE_IDS.length - 1)]!;
     return technical(stage, "stage_failed");
   }
+}
+
+/**
+ * Etapa 2.1A — candidatos de portfólio PRESENTES no prompt efetivamente enviado ao modelo (refs `role: "candidate"` da
+ * composição final). Composição ausente ou sem prompt válido ⇒ 0, sem recorrer à lista original do carregador. Pura.
+ */
+export function finalPromptCandidateCount(composed: ComposeResult | null | undefined): number {
+  if (!composed || composed.kind !== "prompt") return 0;
+  return composed.dossierRefs.filter((r) => r.role === "candidate").length;
 }
 
 /** Mantém as últimas mensagens de um histórico longo (a atual é sempre a última e continua marcada). */
