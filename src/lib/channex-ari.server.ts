@@ -214,15 +214,50 @@ function toRanges(items: Array<{ date: string; values: Record<string, unknown> }
   return ranges;
 }
 
+/** Uma linha "sending" mais velha que isto foi interrompida no meio do envio e não prova entrega. */
+const STALE_SENDING_MS = 10 * 60_000;
+
+type OutboxEvidenceRow = { date_from: string; date_to: string; payload: unknown; status: string; created_at: string };
+
+/**
+ * Último valor de disponibilidade que a fila de fato levou (ou está levando) à Channex para cada data.
+ * Vale a linha MAIS NOVA que cobre a data: `pending`/`sent` contam; `sending` só conta se for recente
+ * (senão o envio foi interrompido e a linha ficou órfã). Sem linha válida = sem evidência (`undefined`).
+ * Exportada para teste.
+ */
+export function lastQueuedAvailabilityByDate(rows: OutboxEvidenceRow[], dates: string[], now = Date.now()): Map<string, number | undefined> {
+  const sorted = [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const out = new Map<string, number | undefined>();
+  for (const date of dates) {
+    const row = sorted.find((r) => r.date_from <= date && date <= r.date_to && r.status !== "superseded" && r.status !== "failed");
+    if (!row) {
+      out.set(date, undefined);
+      continue;
+    }
+    const staleSending = row.status === "sending" && now - new Date(row.created_at).getTime() > STALE_SENDING_MS;
+    const raw = (row.payload as { availability?: unknown } | null)?.availability;
+    out.set(date, staleSending || raw === undefined || raw === null ? undefined : Number(raw));
+  }
+  return out;
+}
+
 /**
  * Aplica alterações ao calendário interno e enfileira SOMENTE o delta
  * (campos/datas cujo valor realmente mudou). Retorna quantos itens entraram na fila.
+ *
+ * ATOMICIDADE CACHE × FILA (06/12/2026, caso Casa Charmosa 09/12): o cache `channex_ari_calendar` era gravado
+ * ANTES da fila. Uma requisição interrompida entre os dois deixava o cache com `availability = 0` sem nada na
+ * fila; dali em diante `cur.availability !== v` dava falso e a data nunca mais era enviada (Airbnb aberto).
+ * Agora: (1) cada alteração enfileira primeiro e só então grava o cache; (2) nas fontes de reconciliação
+ * (`real_availability`, `full_sync`) a data também entra no delta quando o último valor levado pela fila
+ * diverge do desejado (ou não há evidência de envio), mesmo com o cache "igual".
  */
 export async function applyCalendarChanges(changes: CalendarChange[], userId: string | null, source = "delta") {
   const sb = await db();
-  const outboxItems: OutboxInput[] = [];
+  let enqueued = 0;
 
   for (const ch of changes) {
+    const outboxItems: OutboxInput[] = [];
     const dates = eachDate(ch.dateFrom, ch.dateTo);
     const { data: existing } = await sb
       .from("channex_ari_calendar")
@@ -231,6 +266,24 @@ export async function applyCalendarChanges(changes: CalendarChange[], userId: st
       .gte("date", ch.dateFrom)
       .lte("date", ch.dateTo);
     const byDate = new Map<string, Row>(((existing ?? []) as Row[]).map((r) => [r.date, r]));
+
+    // Evidência de entrega: o que a fila realmente levou para esta unidade nestas datas.
+    let lastQueued = new Map<string, number | undefined>();
+    const wantsAvail = ch.fields.availability !== undefined && ch.fields.availability !== null;
+    if (wantsAvail && source === "real_availability") {
+      const { data: queued, error: qErr } = await sb
+        .from("channex_ari_outbox")
+        .select("date_from, date_to, payload, status, created_at")
+        .eq("kind", "availability")
+        .eq("room_type_id", ch.roomTypeId)
+        .in("status", ["pending", "sending", "sent"])
+        .lte("date_from", ch.dateTo)
+        .gte("date_to", ch.dateFrom)
+        .order("created_at", { ascending: false })
+        .limit(5000);
+      if (qErr) throw new Error(qErr.message);
+      lastQueued = lastQueuedAvailabilityByDate((queued ?? []) as OutboxEvidenceRow[], dates);
+    }
 
     const upserts: Row[] = [];
     const availDeltas: Array<{ date: string; values: Record<string, unknown> }> = [];
@@ -263,24 +316,29 @@ export async function applyCalendarChanges(changes: CalendarChange[], userId: st
       if (ch.fields.availability !== undefined && ch.fields.availability !== null) {
         const v = ch.fields.availability;
         next.availability = v;
-        if (cur.availability !== v || source === "full_sync") availDeltas.push({ date, values: { availability: v } });
+        // Reconciliação: cache "igual" não basta se a fila nunca levou esse valor (full_sync já reenvia tudo).
+        const divergentDelivery = source === "real_availability" && lastQueued.get(date) !== v;
+        if (cur.availability !== v || source === "full_sync" || divergentDelivery) availDeltas.push({ date, values: { availability: v } });
       }
       if (Object.keys(rv).length) restrDeltas.push({ date, values: rv });
       upserts.push(next);
     }
 
-    if (upserts.length) {
-      const { error } = await sb.from("channex_ari_calendar").upsert(upserts, { onConflict: "rate_plan_id,date" });
-      if (error) throw new Error(error.message);
-    }
     for (const r of toRanges(availDeltas))
       outboxItems.push({ kind: "availability", propertyId: ch.propertyId, roomTypeId: ch.roomTypeId, dateFrom: r.from, dateTo: r.to, values: r.values });
     for (const r of toRanges(restrDeltas))
       outboxItems.push({ kind: "restrictions", propertyId: ch.propertyId, ratePlanId: ch.ratePlanId, dateFrom: r.from, dateTo: r.to, values: r.values });
+
+    // Fila PRIMEIRO: se falhar, lança e o cache fica como estava, então a próxima tentativa enxerga a divergência.
+    await enqueueAri(outboxItems, source, userId);
+    enqueued += outboxItems.length;
+    if (upserts.length) {
+      const { error } = await sb.from("channex_ari_calendar").upsert(upserts, { onConflict: "rate_plan_id,date" });
+      if (error) throw new Error(error.message);
+    }
   }
 
-  await enqueueAri(outboxItems, source, userId);
-  return { enqueued: outboxItems.length };
+  return { enqueued };
 }
 
 // ---------------------------------------------------------------- Outbox
