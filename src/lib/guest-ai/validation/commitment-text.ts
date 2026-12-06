@@ -172,8 +172,10 @@ const SAC_JARGON = new RegExp(
   [
     "\\bprotocolo\\b",
     "\\bchamado\\s+(aberto\\s+)?(numero|n[o°º.]|#)",
-    "\\bsua\\s+(solicitacao|demanda|ocorrencia)\\s+(foi|sera|esta sendo)\\s+(encaminhad|registrad|transferid)\\w*",
-    "\\b(seu|o)\\s+(relato|pedido|chamado)\\s+foi\\s+(registrad|encaminhad)\\w*",
+    // com complemento intercalado na mesma frase (06/12/2026, caso Pedro: "sua solicitação de alteração para incluir
+    // a noite de 06/12 a 07/12 já foi registrada")
+    "\\bsua\\s+(solicitacao|demanda|ocorrencia)\\b[^.!?\\n]{0,90}?\\b(foi|sera|esta sendo|esta)\\s+(encaminhad|registrad|transferid)\\w*",
+    "\\b(seu|o)\\s+(relato|pedido|chamado)\\b[^.!?\\n]{0,90}?\\b(foi|esta)\\s+(registrad|encaminhad)\\w*",
     "\\btransferindo\\s+(voce\\s+)?(para|ao)\\s+(o\\s+)?(suporte|setor|atendimento|departamento)\\b",
     "\\bo\\s+sistema\\s+(registrou|gerou|abriu)\\b",
     "\\bagradecemos\\s+(o|pelo)\\s+(seu\\s+)?contato\\b",
@@ -207,6 +209,21 @@ const EMPTY_FLATTERY = new RegExp(
 export function hasEmptyFlattery(reply: string): boolean {
   return EMPTY_FLATTERY.test(strip(String(reply ?? "")));
 }
+/**
+ * ANFITRIÃO EM TERCEIRA PESSOA (06/12/2026, diretiva do titular, caso Pedro · Studio 102: "aguardando a confirmação do
+ * anfitrião aqui pela plataforma. Assim que ele aceitar..."). A IA é a voz da hospedagem: o anfitrião/proprietário
+ * nunca aparece como um terceiro que decide; bastidores só como "nossa equipe interna" / "nossa equipe".
+ */
+const THIRD_PERSON_HOST = new RegExp(
+  [
+    "\\b(?:o|do|com\\s+o|pelo|ao)\\s+(?:anfitriao|proprietario)\\b",
+    "\\b(?:ele|o\\s+anfitriao)\\s+(?:aceitar|aprovar|confirmar|decidir)\\b",
+    "\\baguardando\\s+(?:o|a\\s+confirmacao\\s+do)\\s+anfitriao\\b",
+  ].join("|"),
+);
+export function refersToHostInThirdPerson(reply: string): boolean {
+  return THIRD_PERSON_HOST.test(strip(String(reply ?? "")));
+}
 export function hasSacJargon(reply: string): boolean {
   return SAC_JARGON.test(strip(String(reply ?? "")));
 }
@@ -234,7 +251,7 @@ export interface TextEvidence {
   calendarAvailability?: boolean;
 }
 
-export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay"] as const;
+export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
 
 export interface TextCheck {
@@ -524,6 +541,7 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   // Jargão de SAC (15/11/2026): a regra de estilo do prompt ganha rede de segurança em código (uma nova tentativa).
   if (hasSacJargon(reply)) blocks.add("text_sac_jargon");
   if (hasEmptyFlattery(reply)) blocks.add("text_empty_flattery");
+  if (refersToHostInThirdPerson(reply)) blocks.add("text_third_person_host");
   // Acentuação (16/11/2026): resposta longa em português sem nenhum acento ⇒ uma nova tentativa.
   if (missingPortugueseAccents(reply, a.language)) blocks.add("text_missing_accents");
   return { blocks: [...blocks], detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };

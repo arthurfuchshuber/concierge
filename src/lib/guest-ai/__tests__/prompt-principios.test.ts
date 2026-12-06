@@ -135,7 +135,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
     );
   });
   it("cancelamento e alterações: dúvida é informação; pedido real com fatos, caminho no app e equipe em paralelo", () => {
-    has(/Dúvida sobre regras .* são informação: intenção informational_query/, /sondagem sobre flexibilidade de horário/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /nós não temos autonomia/);
+    has(/Dúvida sobre regras .* são informação: intenção informational_query/, /sondagem sobre flexibilidade de horário/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /Nunca estimule cancelar nem prometa aprovação prévia/);
   });
 });
 
