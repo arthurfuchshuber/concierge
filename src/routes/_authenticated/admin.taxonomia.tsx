@@ -52,9 +52,16 @@ function TaxonomyPage() {
   const { data, isLoading } = useTaxonomy();
   const [openCats, setOpenCats] = useState<Record<string, boolean>>({});
   const [newCatOpen, setNewCatOpen] = useRestorableState("admin.taxonomia:TaxonomyPage:newCatOpen", false, { perInstance: true });
-  const [newTagInCat, setNewTagInCat] = useState<PoiCategory | null>(null);
-  const [editTag, setEditTag] = useState<PoiTag | null>(null);
-  const [editCat, setEditCat] = useState<PoiCategory | null>(null);
+  // Recarregar reabre a janela: guarda só o id; o objeto vem da taxonomia relida do servidor.
+  const [newTagInCatId, setNewTagInCatId] = useRestorableState<string | null>("admin.taxonomia:TaxonomyPage:newTagInCat", null, { perInstance: true });
+  const [editTagId, setEditTagId] = useRestorableState<string | null>("admin.taxonomia:TaxonomyPage:editTag", null, { perInstance: true });
+  const [editCatId, setEditCatId] = useRestorableState<string | null>("admin.taxonomia:TaxonomyPage:editCat", null, { perInstance: true });
+  const newTagInCat = (data?.categories ?? []).find((c) => c.id === newTagInCatId) ?? null;
+  const editTag = (data?.tags ?? []).find((t) => t.id === editTagId) ?? null;
+  const editCat = (data?.categories ?? []).find((c) => c.id === editCatId) ?? null;
+  const setNewTagInCat = (c: PoiCategory | null) => setNewTagInCatId(c?.id ?? null);
+  const setEditTag = (t: PoiTag | null) => setEditTagId(t?.id ?? null);
+  const setEditCat = (c: PoiCategory | null) => setEditCatId(c?.id ?? null);
   const [selectedCats, setSelectedCats] = useState<Set<string>>(new Set());
   const [mergeOpen, setMergeOpen] = useRestorableState("admin.taxonomia:TaxonomyPage:mergeOpen", false, { perInstance: true });
   const [merging, setMerging] = useState(false);

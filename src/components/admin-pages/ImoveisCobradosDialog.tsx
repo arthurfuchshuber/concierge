@@ -13,6 +13,7 @@ import { getConnectedListingsInventory } from "@/lib/channex.functions";
 import { listAirbnbAccountListings, setAirbnbListingActive } from "@/lib/airbnb-account.functions";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
+import { useRestorableState } from "@/lib/window-restore";
 
 /** O título vem como "nome interno · título do anúncio": a janela mostra só o título do anúncio. */
 function publicTitle(t: string) {
@@ -34,7 +35,7 @@ export function ImoveisCobradosDialog({ open, onOpenChange }: { open: boolean; o
   const listFn = useServerFn(listAirbnbAccountListings);
   const toggleFn = useServerFn(setAirbnbListingActive);
   const [q, setQ] = useState("");
-  const [openOwner, setOpenOwner] = useState<string | null>(null);
+  const [openOwner, setOpenOwner] = useRestorableState<string | null>("ImoveisCobradosDialog:openOwner", null, { perInstance: true });
 
   const inventory = useQuery({
     queryKey: ["connected-listings-inventory", accountOwnerId ?? "self"],

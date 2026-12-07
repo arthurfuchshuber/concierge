@@ -129,8 +129,11 @@ function TaxonomyTree({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [newTagOpen, setNewTagOpen] = useRestorableState("TagPicker:TaxonomyTree:newTagOpen", false, { perInstance: true });
   const [newCatOpen, setNewCatOpen] = useRestorableState("TagPicker:TaxonomyTree:newCatOpen", false, { perInstance: true });
-  const [newTagPresetCat, setNewTagPresetCat] = useState<string | null>(null);
-  const [deleteCat, setDeleteCat] = useState<PoiCategory | null>(null);
+  const [newTagPresetCat, setNewTagPresetCat] = useRestorableState<string | null>("TagPicker:TaxonomyTree:newTagPresetCat", null, { perInstance: true });
+  // Só o id volta no recarregamento; a categoria vem da lista relida.
+  const [deleteCatId, setDeleteCatId] = useRestorableState<string | null>("TagPicker:TaxonomyTree:deleteCat", null, { perInstance: true });
+  const deleteCat = categories.find((c) => c.id === deleteCatId) ?? null;
+  const setDeleteCat = (c: PoiCategory | null) => setDeleteCatId(c?.id ?? null);
 
   const moveFn = useServerFn(bulkMovePoiTags);
   const delFn = useServerFn(bulkDeletePoiTags);

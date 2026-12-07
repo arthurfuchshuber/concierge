@@ -266,7 +266,7 @@ export function StakeholderDetailSheet({
   const [linkPickerOpen, setLinkPickerOpen] = useRestorableState("StakeholderDetailSheet:StakeholderDetailSheet:linkPickerOpen", false, { perInstance: true });
 
   const [extracting, setExtracting] = useState(false);
-  const [transferPropertyId, setTransferPropertyId] = useState<string | null>(null);
+  const [transferPropertyId, setTransferPropertyId] = useRestorableState<string | null>("StakeholderDetailSheet:transferPropertyId", null, { perInstance: true });
   // Pra onde "Voltar"/"Fechar" leva ao editar a casa de um imóvel a partir
   // daqui — como o editor de imóvel é uma página própria (não um popup),
   // sem isso a pessoa perderia esta ficha do proprietário aberta.

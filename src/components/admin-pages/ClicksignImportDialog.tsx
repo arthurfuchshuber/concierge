@@ -17,6 +17,7 @@ import {
   StatusTag,
 } from "@/components/admin-pages/integration-window";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 type Decision = {
   action: "create" | "link" | "skip";
@@ -51,7 +52,7 @@ export function ClicksignImportDialog({
   const qc = useQueryClient();
 
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
-  const [doc, setDoc] = useState<PreviewTarget>(null);
+  const [doc, setDoc] = useRestorableState<PreviewTarget>("ClicksignImportDialog:doc", null, { perInstance: true });
 
   const preview = useQuery({
     queryKey: ["clicksign-import-preview"],

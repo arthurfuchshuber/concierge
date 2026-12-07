@@ -103,8 +103,8 @@ export function OwnerPropertiesList({
 }) {
   const [q, setQ] = useState("");
   const [menuId, setMenuId] = useRestorableState<string | null>("OwnerPropertiesList:OwnerPropertiesList:menuId", null, { perInstance: true });
-  const [infoId, setInfoId] = useState<string | null>(null);
-  const [instr, setInstr] = useState<{ id: string; kind: InstructionsKind } | null>(null);
+  const [infoId, setInfoId] = useRestorableState<string | null>("OwnerPropertiesList:OwnerPropertiesList:infoId", null, { perInstance: true });
+  const [instr, setInstr] = useRestorableState<{ id: string; kind: InstructionsKind } | null>("OwnerPropertiesList:OwnerPropertiesList:instr", null, { perInstance: true });
   // Filtro (mesmo modelo de Guias): só o ícone; Conta, Anúncio, Cidade e Estado, cada um com seleção múltipla.
   const [accountFilters, setAccountFilters] = useState<string[]>([]);
   const [listingFilters, setListingFilters] = useState<string[]>([]);
@@ -113,7 +113,12 @@ export function OwnerPropertiesList({
   // Integração: "none" = só imóveis sem integração com o Airbnb (os que precisam ser sincronizados).
   const [integrationFilters, setIntegrationFilters] = useState<string[]>([]);
   const [filterScreen, setFilterScreen] = useState<FilterScreen>("root");
-  const [flow, setFlow] = useState<AirbnbFlowRequest>(null);
+  // Fluxo do Airbnb aberto: guarda só o tipo e o id do imóvel; nome e contato do proprietário vêm da lista relida.
+  const [flowKey, setFlowKey] = useRestorableState<{ type: "connect" } | { type: "syncProperty"; propertyId: string } | null>(
+    "OwnerPropertiesList:OwnerPropertiesList:flow",
+    null,
+    { perInstance: true },
+  );
   const { impersonation } = useImpersonation();
   const accountOwnerId = impersonation?.userId ?? null;
   const qc = useQueryClient();
@@ -251,6 +256,23 @@ export function OwnerPropertiesList({
 
   const infoItem = items.find((i) => i.id === infoId);
 
+  const flow: AirbnbFlowRequest = useMemo(() => {
+    if (!flowKey) return null;
+    if (flowKey.type === "connect") return { type: "connect" };
+    const p = items.find((x) => x.id === flowKey.propertyId);
+    if (!p) return null;
+    const ownerName = p.owner ? String(p.owner.trade_name || p.owner.name || "") : "";
+    return {
+      type: "syncProperty",
+      property: {
+        id: p.id,
+        name: p.name,
+        ownerName: ownerName || null,
+        ownerPhone: p.owner?.phone,
+        ownerPhoneCountry: p.owner?.phone_country,
+      },
+    };
+  }, [flowKey, items]);
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
     const list = items.filter((i) => {
@@ -500,7 +522,7 @@ export function OwnerPropertiesList({
           title="Nenhum imóvel ainda"
           description="Conecte uma conta do Airbnb para importar seus anúncios."
           action={
-            <Button onClick={() => setFlow({ type: "connect" })}>
+            <Button onClick={() => setFlowKey({ type: "connect" })}>
               <Link2 /> Conectar conta
             </Button>
           }
@@ -604,19 +626,10 @@ export function OwnerPropertiesList({
                             onChange={(next) => {
                               if (next && !p.active) {
                                 if (airbnbAccounts.length === 0) {
-                                  setFlow({ type: "connect" });
+                                  setFlowKey({ type: "connect" });
                                   return;
                                 }
-                                setFlow({
-                                  type: "syncProperty",
-                                  property: {
-                                    id: p.id,
-                                    name: p.name,
-                                    ownerName: ownerName || null,
-                                    ownerPhone: p.owner?.phone,
-                                    ownerPhoneCountry: p.owner?.phone_country,
-                                  },
-                                });
+                                setFlowKey({ type: "syncProperty", propertyId: p.id });
                                 return;
                               }
                               if (p.pending === "chat") {
@@ -663,16 +676,7 @@ export function OwnerPropertiesList({
                             disabled={airbnbAccounts.length === 0}
                             onClick={() => {
                               setMenuId(null);
-                              setFlow({
-                                type: "syncProperty",
-                                property: {
-                                  id: p.id,
-                                  name: p.name,
-                                  ownerName: ownerName || null,
-                                  ownerPhone: p.owner?.phone,
-                                  ownerPhoneCountry: p.owner?.phone_country,
-                                },
-                              });
+                              setFlowKey({ type: "syncProperty", propertyId: p.id });
                             }}
                             className={MENU_ITEM}
                           >
@@ -740,7 +744,7 @@ export function OwnerPropertiesList({
           })}
         </div>
       )}
-      <AirbnbAccountFlow request={flow} onClose={() => setFlow(null)} />
+      <AirbnbAccountFlow request={flow} onClose={() => setFlowKey(null)} />
       <PropertyInstructionsDialog
         property={items.find((i) => i.id === instr?.id) ?? null}
         kind={instr?.kind ?? "checkin"}
