@@ -25,20 +25,30 @@ export async function requireChatRespondForConversation(
 ): Promise<void> {
   let ownerId = knownOwnerId;
   if (ownerId === undefined) {
-    const { data: conv } = await supabase
+    const { data: conv, error } = await supabase
       .from("property_chat_conversations")
       .select("property_id, properties:property_id(owner_id)")
       .eq("id", conversationId)
       .maybeSingle();
-    ownerId = (conv?.properties as { owner_id?: string } | null)?.owner_id;
+    if (error) throw new Error("Não foi possível validar a conversa.");
+    ownerId = ownerIdOfJoin(conv?.properties);
   }
-  if (!ownerId) return; // conversa órfã: deixa a RLS decidir
+  // FALHA FECHADA (Handoff Lifecycle C0, 07/12/2026). Antes, sem titular identificado a função voltava sem checar
+  // nada e "deixava a RLS decidir"; a RLS de escrita não exige `chat_respond`, e um chamador com o client de serviço
+  // nem passa por ela. Conversa invisível para a sessão, órfã ou sem titular = recusa.
+  if (!ownerId) throw new Error("Conversa não encontrada.");
   // O atendimento humano é recurso de plano pago: validamos aqui (caminho de
   // escrita) e não só na consulta de UI, senão o dono da conta contornaria o
   // bloqueio chamando a função direto.
   const { assertFeature } = await import("@/lib/plan-guard.server");
   await assertFeature(supabase, userId, "humanHandoff", { ownerId });
   await requireMemberPermission(supabase, userId, ownerId, "chat_respond");
+}
+
+/** `owner_id` do imóvel vindo do join `properties:property_id(owner_id)` (objeto ou lista, conforme o tipo gerado). */
+function ownerIdOfJoin(joined: unknown): string | null {
+  const row = (Array.isArray(joined) ? joined[0] : joined) as { owner_id?: string | null } | null;
+  return row?.owner_id ?? null;
 }
 
 // -------- List conversations for the current user (filtered by queue) --------
@@ -1138,6 +1148,8 @@ export const requestHandoffClaim = createServerFn({ method: "POST" })
   .inputValidator(parseHandoffConversationInput)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    // C0 (07/12/2026): pedir a conversa é ação de atendimento; antes só a RLS (sem `chat_respond`) decidia.
+    await requireChatRespondForConversation(supabase, userId, data.conversationId);
     const { data: cur, error: readErr } = await supabase
       .from("property_chat_conversations")
       .select("assigned_to")
@@ -1181,15 +1193,29 @@ export const transferHandoffConversation = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: cur, error: readErr } = await supabase
       .from("property_chat_conversations")
-      .select("assigned_to")
+      .select("assigned_to, property_id, properties:property_id(owner_id)")
       .eq("id", data.conversationId)
       .maybeSingle();
     if (readErr) throw new Error(readErr.message);
     if (!cur) throw new Error("Conversa não encontrada.");
+    const ownerId = ownerIdOfJoin(cur.properties);
+    // C0 (07/12/2026): o AUTOR precisa de `chat_respond` e do plano (antes bastava ser o responsável atual)...
+    await requireChatRespondForConversation(supabase, userId, data.conversationId, ownerId);
     if (cur.assigned_to !== userId) {
       throw new Error("Apenas o atendente responsável pode transferir esta conversa.");
     }
-    const { error } = await supabase
+    // ...e o DESTINATÁRIO precisa ser da mesma conta, ativo, enxergar o imóvel e ter `chat_respond`.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { checkTransferTarget, TRANSFER_TARGET_ERRORS } =
+      await import("@/lib/handoff-authz.server");
+    const verdict = await checkTransferTarget(supabaseAdmin as unknown as SupabaseClient, {
+      ownerId: ownerId as string,
+      propertyId: String(cur.property_id ?? ""),
+      toUserId: data.toUserId,
+    });
+    if (!verdict.ok) throw new Error(TRANSFER_TARGET_ERRORS[verdict.reason]);
+
+    const { data: moved, error } = await supabase
       .from("property_chat_conversations")
       .update({
         assigned_to: data.toUserId,
@@ -1198,8 +1224,11 @@ export const transferHandoffConversation = createServerFn({ method: "POST" })
         claim_requested_by: null,
         claim_requested_at: null,
       })
-      .eq("id", data.conversationId);
+      .eq("id", data.conversationId)
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!moved || moved.length === 0)
+      throw new Error("Não foi possível transferir esta conversa. Nada foi alterado.");
 
     const { data: prof } = await supabase
       .from("profiles")
@@ -1225,6 +1254,8 @@ export const cancelHandoffClaimRequest = createServerFn({ method: "POST" })
   .inputValidator(parseHandoffConversationInput)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    // C0 (07/12/2026): cancelar o pedido também é ação de atendimento (antes só a RLS decidia).
+    await requireChatRespondForConversation(supabase, userId, data.conversationId);
     const { error } = await supabase
       .from("property_chat_conversations")
       .update({ claim_requested_by: null, claim_requested_at: null })
@@ -1441,7 +1472,8 @@ export const editHandoffMessage = createServerFn({ method: "POST" })
     const { error } = await supabase
       .from("property_chat_messages")
       .update({ content, edited_at: new Date().toISOString() })
-      .eq("id", data.messageId);
+      .eq("id", data.messageId)
+      .eq("conversation_id", data.conversationId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -1481,7 +1513,8 @@ export const deleteHandoffMessage = createServerFn({ method: "POST" })
     const { error } = await supabase
       .from("property_chat_messages")
       .delete()
-      .eq("id", data.messageId);
+      .eq("id", data.messageId)
+      .eq("conversation_id", data.conversationId);
     if (error) throw new Error(error.message);
     // Mensagem da EQUIPE apagada ⇒ o que ela ensinou sai do Documento Vivo na hora (melhor esforço).
     if (msg.sender_type === "human") {
@@ -1656,10 +1689,10 @@ export const listConversationTransferTargets = createServerFn({ method: "POST" }
     const { supabase, userId } = context;
     const { data: conv } = await supabase
       .from("property_chat_conversations")
-      .select("id, properties:property_id(owner_id)")
+      .select("id, property_id, properties:property_id(owner_id)")
       .eq("id", data.conversationId)
       .maybeSingle();
-    const ownerId = (conv?.properties as { owner_id?: string } | null)?.owner_id ?? null;
+    const ownerId = ownerIdOfJoin(conv?.properties);
     if (!ownerId) return { targets: [] };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1674,6 +1707,17 @@ export const listConversationTransferTargets = createServerFn({ method: "POST" }
       ...(members ?? []).map((m) => m.member_user_id as string),
     ]);
     ids.delete(userId); // sem transferir para si mesmo
+    // C0 (07/12/2026): a lista mostra só quem o servidor aceita como destinatário (mesma regra da transferência).
+    const { checkTransferTarget } = await import("@/lib/handoff-authz.server");
+    const propertyId = String((conv as { property_id?: string | null } | null)?.property_id ?? "");
+    for (const id of Array.from(ids)) {
+      const v = await checkTransferTarget(supabaseAdmin as unknown as SupabaseClient, {
+        ownerId,
+        propertyId,
+        toUserId: id,
+      });
+      if (!v.ok) ids.delete(id);
+    }
     const idList = Array.from(ids);
     if (idList.length === 0) return { targets: [] };
 

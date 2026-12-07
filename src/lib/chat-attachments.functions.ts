@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { pausePatch } from "@/lib/chat/pause";
+import type { HumanPausePatch } from "@/lib/chat/human-pause.server";
 
 const AttachmentType = z.enum(["image", "audio", "video", "document"]);
 
@@ -88,16 +89,40 @@ export const attachStaffMessage = createServerFn({ method: "POST" })
     // Load conversation and verify caller has access to the property.
     const { data: conv, error: cErr } = await context.supabase
       .from("property_chat_conversations")
-      .select("id, property_id, assigned_to, status")
+      .select(
+        "id, property_id, assigned_to, status, ai_paused, paused_until, last_message_at, properties:property_id(owner_id)",
+      )
       .eq("id", data.conversationId)
       .maybeSingle();
     if (cErr || !conv) throw new Error("Conversa não encontrada.");
+
+    // C0 (07/12/2026): anexar é falar com o hóspede (ou nota da equipe): exige `chat_respond` e o plano no servidor,
+    // igual ao envio de texto. Antes só a RLS (acesso ao imóvel, sem `chat_respond`) decidia.
+    const joined = (conv as { properties?: unknown }).properties;
+    const ownerRow = (Array.isArray(joined) ? joined[0] : joined) as {
+      owner_id?: string | null;
+    } | null;
+    const { requireChatRespondForConversation } = await import("@/lib/handoff.functions");
+    await requireChatRespondForConversation(
+      context.supabase,
+      context.userId,
+      data.conversationId,
+      ownerRow?.owner_id ?? null,
+    );
 
     // Path prefix must match the conversation's property + conversation.
     const expected = `${conv.property_id}/${data.conversationId}/`;
     if (!data.path.startsWith(expected)) {
       throw new Error("Caminho de anexo inválido.");
     }
+
+    // C0 (07/12/2026): a IA é pausada ANTES de o anexo virar mensagem, conferindo a gravação; sem pausa, nada sai.
+    // Antes a pausa vinha depois e o erro era ignorado. Falha ao gravar a mensagem desfaz a pausa.
+    const { applyHumanPause, revertHumanPause } = await import("@/lib/chat/human-pause.server");
+    const pause: HumanPausePatch | null = data.internalNote
+      ? null
+      : { last_message_at: new Date().toISOString(), ...pausePatch() };
+    if (pause) await applyHumanPause(context.supabase, data.conversationId, pause);
 
     // Insert message.
     const { data: inserted, error: iErr } = await context.supabase
@@ -117,7 +142,16 @@ export const attachStaffMessage = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (iErr || !inserted) throw new Error("Não consegui salvar o anexo.");
+    if (iErr || !inserted) {
+      if (pause)
+        await revertHumanPause(
+          context.supabase,
+          data.conversationId,
+          conv as Record<string, unknown>,
+          pause,
+        );
+      throw new Error("Não consegui salvar o anexo.");
+    }
 
     /* ÁUDIO DO ATENDENTE TAMBÉM É CONTEXTO (pedido explícito, 11/09/2026).
        Sem isto, o que o atendente combinou por áudio some para a IA: quando
@@ -132,17 +166,6 @@ export const attachStaffMessage = createServerFn({ method: "POST" })
         path: data.path,
         mime: data.mime,
       });
-    }
-
-    // If AI is currently handling, pause it — a human is stepping in.
-    if (!data.internalNote) {
-      await context.supabase
-        .from("property_chat_conversations")
-        .update({
-          last_message_at: new Date().toISOString(),
-          ...pausePatch(),
-        })
-        .eq("id", data.conversationId);
     }
 
     return { id: inserted.id };

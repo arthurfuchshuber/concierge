@@ -6,6 +6,11 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pausePatch } from "@/lib/chat/pause";
+import {
+  applyHumanPause,
+  revertHumanPause,
+  type HumanPausePatch,
+} from "@/lib/chat/human-pause.server";
 import { requireChatRespondForConversation } from "@/lib/handoff.functions";
 
 export interface HumanSendInput {
@@ -49,7 +54,7 @@ export async function sendHumanMessageToConversation(
   const { data: cur } = await supabase
     .from("property_chat_conversations")
     .select(
-      "assigned_to, handoff_reason, property_id, guest_session_id, properties:property_id(owner_id, name, slug, checkin_time, checkin_time_max, checkout_time, checkout_time_min, wifi_ssid, wifi_password, gate_code, lock_code, pin_code, address, host_name, host_phone, house_rules, checkin_instructions, checkout_instructions, gate_instructions, lock_instructions, marketplace_links)",
+      "assigned_to, status, ai_paused, paused_until, last_message_at, handoff_reason, property_id, guest_session_id, properties:property_id(owner_id, name, slug, checkin_time, checkin_time_max, checkout_time, checkout_time_min, wifi_ssid, wifi_password, gate_code, lock_code, pin_code, address, host_name, host_phone, house_rules, checkin_instructions, checkout_instructions, gate_instructions, lock_instructions, marketplace_links)",
     )
     .eq("id", data.conversationId)
     .maybeSingle();
@@ -84,12 +89,42 @@ export async function sendHumanMessageToConversation(
   let sentMessageId: string | null = null;
   let sentExternalId: string | null = null;
   let sentChannel: "web" | "airbnb" = "web";
+
+  // PAUSA ANTES DO ENVIO (Handoff Lifecycle C0, 07/12/2026). Antes a mensagem saía e só depois a IA era pausada, com
+  // o erro do update ignorado: se a pausa não gravasse, a IA seguia livre para falar por cima do atendente. Agora,
+  // sem pausa gravada, nada é enviado; falha DEFINITIVA no envio desfaz a pausa (ver `chat/human-pause.server.ts`).
+  // FALAR DIRETO é o que silencia a IA — e com prazo: 10 minutos, renovados a cada nova mensagem do atendente.
+  const pause: HumanPausePatch | null = data.internalNote
+    ? null
+    : {
+        ...pausePatch(),
+        status: "assigned",
+        assigned_to: userId,
+        last_message_at: new Date().toISOString(),
+      };
+  if (pause) await applyHumanPause(supabase, data.conversationId, pause);
+  const undoPause = async () => {
+    if (pause)
+      await revertHumanPause(
+        supabase,
+        data.conversationId,
+        (cur ?? {}) as Record<string, unknown>,
+        pause,
+      );
+  };
+
   if (!data.internalNote && session.startsWith("airbnb:")) {
     // Hóspede do Airbnb: a resposta sai pela Channex para o chat dele.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { deliverToAirbnbThread, purgePendingChatForThread } =
       await import("@/lib/channex-messages.server");
-    await purgePendingChatForThread(supabaseAdmin, session.slice("airbnb:".length));
+    try {
+      await purgePendingChatForThread(supabaseAdmin, session.slice("airbnb:".length));
+    } catch (e) {
+      await undoPause(); // nada saiu ainda
+      throw e;
+    }
+    // Exceção DURANTE a entrega = resultado incerto: a pausa fica (na dúvida, a proteção prevalece e expira sozinha).
     const r = await deliverToAirbnbThread(supabaseAdmin, {
       conversationId: data.conversationId,
       threadId: session.slice("airbnb:".length),
@@ -100,6 +135,7 @@ export async function sendHumanMessageToConversation(
       strictSender: opts.strictSender,
     });
     if (!r.ok) {
+      await undoPause(); // o canal recusou: nada chegou ao hóspede
       if (r.failure === "preferred_sender_failed" || r.failure === "sender_mismatch" || r.failure === "sender_unresolved") {
         throw new Error(
           "A conta remetente configurada para este anúncio não pôde enviar. Nada foi enviado por outra conta.",
@@ -120,22 +156,12 @@ export async function sendHumanMessageToConversation(
       sender_user_id: userId,
       is_internal_note: data.internalNote,
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      await undoPause(); // a mensagem não foi gravada
+      throw new Error(error.message);
+    }
   }
-  // Ensure conversation status stays assigned + ai paused when agent replies
   if (!data.internalNote) {
-    await supabase
-      .from("property_chat_conversations")
-      .update({
-        // FALAR DIRETO é o que silencia a IA — e agora com prazo: 10 minutos,
-        // renovados a cada nova mensagem do atendente. Ver `lib/chat/pause.ts`.
-        ...pausePatch(),
-        status: "assigned",
-        assigned_to: userId,
-        last_message_at: new Date().toISOString(),
-      })
-      .eq("id", data.conversationId);
-
     // A equipe respondeu por conta própria: decisão pendente da conversa sai do painel (assumida pela equipe).
     // Melhor esforço, nunca atrasa nem derruba o envio.
     try {
