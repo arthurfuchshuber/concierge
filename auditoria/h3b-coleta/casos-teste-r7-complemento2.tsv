@@ -1,0 +1,10 @@
+id	campo	condicao	entrada	segredos	esperado	deve_permanecer	modo_esperado
+X11	definicao	comentário com aspa ímpar compensada por outro comentário (aspas totais pares)	"-- it's
+perform dblink_connect('password=fakecomp');
+-- isn't"	fakecomp	MASCARADO	perform dblink_connect(	texto
+X12	definicao	comentário com aspas em número par (prosa citando literal)	"-- usa 'x' aqui
+v_token := gen_random_uuid();"		INALTERADO	-- usa 'x' aqui||v_token := gen_random_uuid();	sql
+X13	definicao	comentário com nome sensível e separador	"-- exemplo: api_key = FAKEx13
+select 1;"	FAKEx13	MASCARADO	select 1;	texto
+X14	definicao	comentário em prosa com palavra sensível, sem separador	"-- o token passa pela mesma regra (authorized)
+lease_token = p_token;"		INALTERADO	lease_token = p_token;	sql

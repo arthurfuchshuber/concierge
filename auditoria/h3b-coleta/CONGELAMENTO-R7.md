@@ -45,3 +45,10 @@ problemas que os casos congelados não cobriam:
    `authenticated=w/postgres` sai como `authenticated=[omitido]`.
 
 `casos-teste-r7-complemento.tsv` (11 casos: A01–A04, T31–T35, S37, S38) foi publicado antes de corrigir os dois.
+
+## Segundo complemento (comentários de linha), congelado antes de rodar os testes com o ajuste
+
+A inspeção do repositório mostrou 5 funções mandadas ao modo texto porque a regra de comentário pegava prosa
+("passa", "authorized"); uma delas (`ai_cost_open_attempt`) perdia `'object'`. A regra foi restrita a
+comentário com aspas simples em número ímpar ou com nome sensível seguido de separador.
+`casos-teste-r7-complemento2.tsv` (X11–X14) foi publicado antes de rodar os testes com esse ajuste.
