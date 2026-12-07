@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as ChecklistRouteImport } from './routes/checklist'
 import { Route as ConfiancaRouteImport } from './routes/confianca'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DefinirSenhaRouteImport } from './routes/definir-senha'
@@ -25,7 +24,6 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as AuthenticatedChannexCertificationRouteImport } from './routes/_authenticated/channex-certification'
 import { Route as ApiAssistantStreamRouteImport } from './routes/api/assistant-stream'
 import { Route as ApiFiscalConnectionRouteImport } from './routes/api/fiscal-connection'
 import { Route as GSlugRouteImport } from './routes/g.$slug'
@@ -117,11 +115,6 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ChecklistRoute = ChecklistRouteImport.update({
-  id: '/checklist',
-  path: '/checklist',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ConfiancaRoute = ConfiancaRouteImport.update({
   id: '/confianca',
   path: '/confianca',
@@ -178,12 +171,6 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedChannexCertificationRoute =
-  AuthenticatedChannexCertificationRouteImport.update({
-    id: '/channex-certification',
-    path: '/channex-certification',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const ApiAssistantStreamRoute = ApiAssistantStreamRouteImport.update({
   id: '/api/assistant-stream',
   path: '/api/assistant-stream',
@@ -589,7 +576,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
   '/auth': typeof AuthRoute
-  '/checklist': typeof ChecklistRoute
   '/confianca': typeof ConfiancaRoute
   '/dashboard': typeof DashboardRoute
   '/definir-senha': typeof DefinirSenhaRoute
@@ -601,7 +587,6 @@ export interface FileRoutesByFullPath {
   '/termos': typeof TermosRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
-  '/channex-certification': typeof AuthenticatedChannexCertificationRoute
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
   '/g/$slug': typeof GSlugRouteWithChildren
@@ -678,7 +663,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
   '/auth': typeof AuthRoute
-  '/checklist': typeof ChecklistRoute
   '/confianca': typeof ConfiancaRoute
   '/dashboard': typeof DashboardRoute
   '/definir-senha': typeof DefinirSenhaRoute
@@ -689,7 +673,6 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
-  '/channex-certification': typeof AuthenticatedChannexCertificationRoute
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -766,7 +749,6 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/app': typeof AppRoute
   '/auth': typeof AuthRoute
-  '/checklist': typeof ChecklistRoute
   '/confianca': typeof ConfiancaRoute
   '/dashboard': typeof DashboardRoute
   '/definir-senha': typeof DefinirSenhaRoute
@@ -778,7 +760,6 @@ export interface FileRoutesById {
   '/termos': typeof TermosRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
-  '/_authenticated/channex-certification': typeof AuthenticatedChannexCertificationRoute
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
   '/g/$slug': typeof GSlugRouteWithChildren
@@ -857,7 +838,6 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/auth'
-    | '/checklist'
     | '/confianca'
     | '/dashboard'
     | '/definir-senha'
@@ -869,7 +849,6 @@ export interface FileRouteTypes {
     | '/termos'
     | '/.well-known/oauth-protected-resource'
     | '/admin'
-    | '/channex-certification'
     | '/api/assistant-stream'
     | '/api/fiscal-connection'
     | '/g/$slug'
@@ -946,7 +925,6 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/auth'
-    | '/checklist'
     | '/confianca'
     | '/dashboard'
     | '/definir-senha'
@@ -957,7 +935,6 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/termos'
     | '/.well-known/oauth-protected-resource'
-    | '/channex-certification'
     | '/api/assistant-stream'
     | '/api/fiscal-connection'
     | '/.lovable/oauth/consent'
@@ -1033,7 +1010,6 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/app'
     | '/auth'
-    | '/checklist'
     | '/confianca'
     | '/dashboard'
     | '/definir-senha'
@@ -1045,7 +1021,6 @@ export interface FileRouteTypes {
     | '/termos'
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/admin'
-    | '/_authenticated/channex-certification'
     | '/api/assistant-stream'
     | '/api/fiscal-connection'
     | '/g/$slug'
@@ -1124,7 +1099,6 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AppRoute: typeof AppRoute
   AuthRoute: typeof AuthRoute
-  ChecklistRoute: typeof ChecklistRoute
   ConfiancaRoute: typeof ConfiancaRoute
   DashboardRoute: typeof DashboardRoute
   DefinirSenhaRoute: typeof DefinirSenhaRoute
@@ -1209,13 +1183,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/checklist': {
-      id: '/checklist'
-      path: '/checklist'
-      fullPath: '/checklist'
-      preLoaderRoute: typeof ChecklistRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/confianca': {
       id: '/confianca'
       path: '/confianca'
@@ -1291,13 +1258,6 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/channex-certification': {
-      id: '/_authenticated/channex-certification'
-      path: '/channex-certification'
-      fullPath: '/channex-certification'
-      preLoaderRoute: typeof AuthenticatedChannexCertificationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/assistant-stream': {
@@ -1884,13 +1844,10 @@ const AuthenticatedAdminRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
-  AuthenticatedChannexCertificationRoute: typeof AuthenticatedChannexCertificationRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
-  AuthenticatedChannexCertificationRoute:
-    AuthenticatedChannexCertificationRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -1915,7 +1872,6 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AppRoute: AppRoute,
   AuthRoute: AuthRoute,
-  ChecklistRoute: ChecklistRoute,
   ConfiancaRoute: ConfiancaRoute,
   DashboardRoute: DashboardRoute,
   DefinirSenhaRoute: DefinirSenhaRoute,
@@ -1978,13 +1934,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

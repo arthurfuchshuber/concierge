@@ -54,7 +54,8 @@ export const Route = createFileRoute("/_authenticated/admin/administrativo")({
 });
 
 function AdministrativoPage() {
-  const { tab: activeTab } = useSearch({ from: "/_authenticated/admin/administrativo" });
+  // `coerceTab` de novo só para o tipo: com a árvore de rotas atual o TypeScript resolve o search como `any`.
+  const activeTab = coerceTab(useSearch({ from: "/_authenticated/admin/administrativo" }).tab);
   const navigate = useNavigate();
   // Assinatura é informação do titular da conta — membros veem só o Perfil.
   const { isOwner } = useMyPermissions();

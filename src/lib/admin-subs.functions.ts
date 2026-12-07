@@ -265,7 +265,7 @@ export const adminListCustomers = createServerFn({ method: "GET" })
 
 /**
  * Admin › Editar Assinatura (Stripe). Status, período e valores vêm da Stripe e não são editados
- * aqui; a condição comercial fica em `adminSaveBillingTerms`. Aqui: notas internas, limite de
+ * aqui; a condição comercial fica em `billing_terms`. Aqui: notas internas, limite de
  * guias e cancelamento no fim do ciclo (aplicado na Stripe).
  */
 export const adminUpdateSubscription = createServerFn({ method: "POST" })

@@ -195,24 +195,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b78f16241f4c5c37c9a3ead90fc80bad"
   },
   {
-    "doc_key": "route:/channex-certification",
-    "kind": "route",
-    "title": "Console Channex — ConciergeIA — tela /channex-certification",
-    "content": "Caminho no sistema: /channex-certification\n\nFerramenta interna de integração ARI com a Channex.",
-    "source_path": "src/routes/_authenticated/channex-certification.tsx",
-    "audience": [],
-    "content_hash": "0729aa050c216cdc51cc870702441328"
-  },
-  {
-    "doc_key": "route:/checklist",
-    "kind": "route",
-    "title": "CheckList de Imóvel — Anfitrião Sigma — tela /checklist",
-    "content": "Caminho no sistema: /checklist\n\nQuantidades mínimas por ambiente para equipar o seu imóvel de temporada, calculadas a partir das informações do imóvel.",
-    "source_path": "src/routes/checklist.tsx",
-    "audience": [],
-    "content_hash": "5241b8519dd9a3491d4794d56739b0bb"
-  },
-  {
     "doc_key": "route:/confianca",
     "kind": "route",
     "title": "Segurança e Confiança | ConciergeIA — tela /confianca",
@@ -477,10 +459,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:adminUpdateSubscription",
     "kind": "rule",
     "title": "Regra — adminUpdateSubscription",
-    "content": "Admin › Editar Assinatura (Stripe). Status, período e valores vêm da Stripe e não são editados\naqui; a condição comercial fica em `adminSaveBillingTerms`. Aqui: notas internas, limite de\nguias e cancelamento no fim do ciclo (aplicado na Stripe).",
+    "content": "Admin › Editar Assinatura (Stripe). Status, período e valores vêm da Stripe e não são editados\naqui; a condição comercial fica em `billing_terms`. Aqui: notas internas, limite de\nguias e cancelamento no fim do ciclo (aplicado na Stripe).",
     "source_path": "src/lib/admin-subs.functions.ts",
     "audience": [],
-    "content_hash": "14dae48ba55f9a7c4dbe9c9802a1d2a2"
+    "content_hash": "551bc30a062fa896e46759125a69048b"
   },
   {
     "doc_key": "rule:ADVICE",
