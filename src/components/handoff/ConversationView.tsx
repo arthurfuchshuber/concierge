@@ -1132,7 +1132,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             type="button"
             onClick={onClaim}
             disabled={claimBusy}
-            className="ml-1 inline-flex h-7 items-center gap-1 rounded-[7px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-2.5 text-[11.5px] font-bold text-white disabled:opacity-50"
+            className="ml-1 inline-flex h-7 items-center gap-1 rounded-[7px] bg-gradient-to-br from-brand-purple to-brand-magenta px-2.5 text-[11.5px] font-bold text-white disabled:opacity-50"
           >
             <UserCheck className="size-3" />
             Assumir
@@ -1200,7 +1200,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             />
             {sendingDecision ? (
               <div className="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-2xl bg-foreground/[0.03] px-3 py-1.5">
-                <span className="inline-flex shrink-0 animate-spin text-[#7C1AD8]">
+                <span className="inline-flex shrink-0 animate-spin text-brand-purple">
                   <LoaderCircle className="size-3.5" />
                 </span>
                 <span className="block w-full truncate text-sm leading-[1.2rem] text-muted-foreground/80">A IA está enviando a resposta…</span>
@@ -1256,7 +1256,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
               type="submit"
               disabled={send.isPending || empty || sendingDecision}
               aria-label="Enviar mensagem"
-              className={`grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white ${sendingDecision ? "opacity-25" : empty ? "opacity-40" : ""}`}
+              className={`grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta text-white ${sendingDecision ? "opacity-25" : empty ? "opacity-40" : ""}`}
             >
               {send.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
             </button>

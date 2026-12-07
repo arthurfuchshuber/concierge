@@ -470,7 +470,7 @@ function DetailView({ s, onEdit, onClosed }: { s: RecurrenceSummary; onEdit: () 
         <button
           type="button"
           onClick={onEdit}
-          className="inline-flex h-9 min-w-0 flex-[2] items-center justify-center rounded-[5px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-[12px] font-bold text-white"
+          className="inline-flex h-9 min-w-0 flex-[2] items-center justify-center rounded-[5px] bg-gradient-to-br from-brand-purple to-brand-magenta text-[12px] font-bold text-white"
         >
           Editar série
         </button>
@@ -563,7 +563,7 @@ function EditView({ s, onDone }: { s: RecurrenceSummary; onDone: () => void }) {
           type="button"
           disabled={saving}
           onClick={() => void save()}
-          className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[0.5rem] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-[13px] font-bold text-white disabled:opacity-60"
+          className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[0.5rem] bg-gradient-to-br from-brand-purple to-brand-magenta text-[13px] font-bold text-white disabled:opacity-60"
         >
           {saving && <Loader2 className="size-4 animate-spin" />}
           Salvar

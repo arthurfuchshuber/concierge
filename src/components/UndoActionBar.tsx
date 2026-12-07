@@ -94,7 +94,7 @@ export function UndoActionBar() {
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(104px+env(safe-area-inset-bottom))] z-[80] flex justify-center px-3 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:px-0">
       <div
         key={entry.id}
-        className="pointer-events-auto rounded-[14px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] p-px shadow-[0_18px_40px_-12px_rgba(232,45,174,0.55)] animate-in fade-in-0 slide-in-from-bottom-2 duration-200"
+        className="pointer-events-auto rounded-[14px] bg-gradient-to-br from-brand-purple to-brand-magenta p-px shadow-[0_18px_40px_-12px_rgba(232,45,174,0.55)] animate-in fade-in-0 slide-in-from-bottom-2 duration-200"
       >
         <button
           type="button"
@@ -105,7 +105,7 @@ export function UndoActionBar() {
           Desfazer
           <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-white/[0.06]">
             <span
-              className="undo-drain block h-full origin-left bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]"
+              className="undo-drain block h-full origin-left bg-gradient-to-r from-brand-purple to-brand-magenta"
               style={{ animationDuration: `${remaining}ms` }}
             />
           </span>

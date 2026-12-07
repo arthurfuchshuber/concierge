@@ -206,7 +206,7 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
                           </span>
                         )}
                       </div>
-                      {r.owner_name ? <div className="truncate text-[13px] text-foreground">{r.owner_name}</div> : null}
+                      {r.owner_name ? <div className="truncate text-[13px] font-semibold text-muted-foreground">{r.owner_name}</div> : null}
                     </div>
                     <div className="ds-meta hidden truncate sm:block">
                       {r.guest_phone ? `${r.guest_phone_country ?? ""} ${r.guest_phone}` : "—"}

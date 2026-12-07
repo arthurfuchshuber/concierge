@@ -126,7 +126,7 @@ function fmtBRL(cents: number): string {
 
 /** Botão rotulado do padrão da casa (mesmo de "Registrar situação"). */
 const BTN_PRIMARY =
-  "rounded-[5px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-4 py-2 text-xs font-bold text-white disabled:opacity-60";
+  "rounded-[5px] bg-gradient-to-br from-brand-purple to-brand-magenta px-4 py-2 text-xs font-bold text-white disabled:opacity-60";
 const BTN_GHOST = "rounded-md px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-secondary disabled:opacity-50";
 
 /** Caixa de campo (44px) com rótulo de 9px — comum a todos os campos da janela. */

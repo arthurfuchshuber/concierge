@@ -607,7 +607,7 @@ function ManualCleaningPanel({
                 type="button"
                 disabled={!ready || busy}
                 onClick={() => void submit("ask")}
-                className="ds-surface inline-flex h-10 w-full items-center justify-center gap-1.5 bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-2 text-[13px] font-bold text-white disabled:opacity-40"
+                className="ds-surface inline-flex h-10 w-full items-center justify-center gap-1.5 bg-gradient-to-br from-brand-purple to-brand-magenta px-2 text-[13px] font-bold text-white disabled:opacity-40"
               >
                 <Plus className="size-3.5 shrink-0" />
                 <span className="truncate">

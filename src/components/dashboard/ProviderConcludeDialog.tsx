@@ -251,7 +251,7 @@ export function ProviderConcludeDialog({
             type="button"
             onClick={submit}
             disabled={saving}
-            className="rounded-[5px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+            className="rounded-[5px] bg-gradient-to-br from-brand-purple to-brand-magenta px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
           >
             {saving ? "Salvando…" : outcome === "failed" ? "Salvar" : "Concluir"}
           </button>

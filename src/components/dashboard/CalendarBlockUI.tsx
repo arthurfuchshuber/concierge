@@ -42,7 +42,7 @@ type Ctx = {
 const BTN_CANCEL =
   "ds-surface inline-flex h-9 items-center justify-center px-3 text-[13px] font-medium text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-60";
 const BTN_PRIMARY =
-  "ds-surface inline-flex h-9 items-center justify-center gap-2 px-4 text-[13px] font-semibold bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white transition-opacity hover:opacity-90 disabled:opacity-60";
+  "ds-surface inline-flex h-9 items-center justify-center gap-2 px-4 text-[13px] font-semibold bg-gradient-to-br from-brand-purple to-brand-magenta text-white transition-opacity hover:opacity-90 disabled:opacity-60";
 
 /** Ação secundária/destrutiva ("Liberar datas" na edição): mesmo casco dos outros botões, texto de alerta. */
 const BTN_RELEASE =

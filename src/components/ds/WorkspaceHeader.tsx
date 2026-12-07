@@ -43,7 +43,7 @@ export function WorkspaceHeader({
             const active = t.key === activeTab;
             const cls = `flex-1 px-3 py-3.5 text-center text-sm font-semibold leading-none flex items-center justify-center gap-2 min-h-[46px] transition-colors ${
               active
-                ? "bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white"
+                ? "bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
                 : "text-muted-foreground hover:text-foreground"
             }`;
             if (renderLink) return <span key={t.key}>{renderLink(t, cls, active)}</span>;

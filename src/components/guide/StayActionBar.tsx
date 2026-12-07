@@ -120,7 +120,7 @@ export function StayActionBar({
             <Check className="size-5 shrink-0" strokeWidth={2.6} />
             <span className="min-w-0 flex-1 truncate">{copy.done}</span>
             {onUndo && (
-              <span className="shrink-0 rounded-[10px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] p-px">
+              <span className="shrink-0 rounded-[10px] bg-gradient-to-br from-brand-purple to-brand-magenta p-px">
                 <button
                   type="button"
                   onClick={onUndo}
@@ -130,7 +130,7 @@ export function StayActionBar({
                   Desfazer
                   <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-white/[0.06]">
                     <span
-                      className="undo-drain block h-full origin-left bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]"
+                      className="undo-drain block h-full origin-left bg-gradient-to-r from-brand-purple to-brand-magenta"
                       style={{ animationDuration: `${Math.max(0, undoMs ?? 5000)}ms` }}
                     />
                   </span>

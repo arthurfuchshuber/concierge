@@ -79,13 +79,13 @@ export function GuestPushStep({ slug, sessionId, guestFirstName, onDone }: Props
       <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
         <span className="h-[5px] w-[11px] rounded-full bg-[#a855f7]/25" />
         <span className="h-[5px] w-[11px] rounded-full bg-[#a855f7]/25" />
-        <span className="h-[5px] w-[22px] rounded-full bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]" />
+        <span className="h-[5px] w-[22px] rounded-full bg-gradient-to-r from-brand-purple to-brand-magenta" />
         <span className="ml-1.5">Último passo</span>
       </div>
 
       {inicial === "ios-install" ? (
         <>
-          <div className="mx-auto grid size-[52px] place-items-center rounded-[15px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-[25px]">
+          <div className="mx-auto grid size-[52px] place-items-center rounded-[15px] bg-gradient-to-br from-brand-purple to-brand-magenta text-[25px]">
             📲
           </div>
           <h2 className="text-center text-[17px] font-bold leading-tight tracking-tight text-foreground">
@@ -123,7 +123,7 @@ export function GuestPushStep({ slug, sessionId, guestFirstName, onDone }: Props
         </>
       ) : (
         <>
-          <div className="mx-auto grid size-[52px] place-items-center rounded-[15px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white">
+          <div className="mx-auto grid size-[52px] place-items-center rounded-[15px] bg-gradient-to-br from-brand-purple to-brand-magenta text-white">
             <BellRing className="size-6" strokeWidth={2} />
           </div>
           <h2 className="text-center text-[17px] font-bold leading-tight tracking-tight text-foreground">
@@ -142,7 +142,7 @@ export function GuestPushStep({ slug, sessionId, guestFirstName, onDone }: Props
             type="button"
             onClick={aceitar}
             disabled={busy}
-            className="flex w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] px-4 py-3 text-[14px] font-bold text-white disabled:opacity-70"
+            className="flex w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-brand-purple to-brand-magenta px-4 py-3 text-[14px] font-bold text-white disabled:opacity-70"
           >
             {busy ? (
               <Loader2 className="size-4 animate-spin" />

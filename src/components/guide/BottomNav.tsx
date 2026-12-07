@@ -89,7 +89,7 @@ export function BottomNav({
                       "grid place-items-center rounded-[0.3rem] transition-all",
                       isDemoView ? "size-7" : "size-10",
                       isActive
-                        ? "bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white shadow-[0_4px_16px_-4px_rgba(232,45,174,0.55)]"
+                        ? "bg-gradient-to-br from-brand-purple to-brand-magenta text-white shadow-[0_4px_16px_-4px_rgba(232,45,174,0.55)]"
                         : isDark
                           ? "text-white/60 group-hover:text-white/90"
                           : "text-slate-700/70 group-hover:text-slate-950",

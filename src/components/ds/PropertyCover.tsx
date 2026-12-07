@@ -123,7 +123,7 @@ export const WINDOW_FOOT_ROW =
 export const FOOT_BTN_SECONDARY =
   "inline-flex h-10 min-w-0 flex-1 basis-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] bg-card px-3 text-[14px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.04] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 export const FOOT_BTN_PRIMARY =
-  "inline-flex h-10 min-w-0 flex-1 basis-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border-0 bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] px-3 text-[14px] font-semibold text-white transition-opacity hover:opacity-95 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
+  "inline-flex h-10 min-w-0 flex-1 basis-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border-0 bg-gradient-to-r from-brand-purple to-brand-magenta px-3 text-[14px] font-semibold text-white transition-opacity hover:opacity-95 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 
 /** Selo "🔒 Do Airbnb" dos dados que chegam pela conexão com o Airbnb (só se editam no anúncio). */
 export function FromAirbnbTag() {
