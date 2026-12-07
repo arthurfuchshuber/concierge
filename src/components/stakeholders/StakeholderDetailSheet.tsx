@@ -894,7 +894,7 @@ export function StakeholderDetailSheet({
 
         {/* "Ver Proprietário": janela ao meio da tela com os dados detalhados. */}
         <Dialog open={dataOpen} onOpenChange={setDataOpen}>
-          <DialogContent pageLike className="max-w-md gap-0 bg-background p-4 sm:p-7">
+          <DialogContent pageLike className="max-w-md gap-0 p-4 sm:p-7">
             {/* Cabeçalho (mockup aprovado): data + "Voltar", depois só a etiqueta — sem título extra. */}
             <DialogDateRow className="mb-1.5" />
             <DialogHeader className="mb-6 gap-0 pr-0">

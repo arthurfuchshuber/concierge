@@ -69,7 +69,7 @@ const SHELL =
 
 /** Botão retangular de 5px com o degradê da marca — o padrão dos botões de confirmar. */
 const BTN_PRIMARY =
-  "rounded-[5px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-4 py-2 text-xs font-bold text-white disabled:opacity-50";
+  "rounded-[5px] bg-gradient-to-br from-brand-purple to-brand-magenta px-4 py-2 text-xs font-bold text-white disabled:opacity-50";
 const BTN_GHOST =
   "rounded-[5px] border border-border px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.05] disabled:opacity-50";
 
@@ -191,7 +191,7 @@ function SituationPickerDialog({
                     setBusy(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#c0504d] px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-[5px] bg-destructive px-4 py-2 text-xs font-bold text-destructive-foreground disabled:opacity-60"
               >
                 {busy && <Loader2 className="size-3 animate-spin" />}
                 Excluir
@@ -384,7 +384,7 @@ function SituationForm({
           <button
             type="submit"
             disabled={!valid || busy}
-            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-[12.5px] font-bold text-white disabled:opacity-50"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-gradient-to-br from-brand-purple to-brand-magenta text-[12.5px] font-bold text-white disabled:opacity-50"
           >
             {busy && <Loader2 className="size-3 animate-spin" />}
             Salvar
@@ -730,7 +730,7 @@ function ServiceRecordTrail({
               markDialogHandoff();
               setSheet({ propertyId: property.id, reservationId });
             }}
-            className="ds-surface inline-flex h-10 w-full items-center justify-center gap-1.5 bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-2 text-[13px] font-bold text-white disabled:opacity-40"
+            className="ds-surface inline-flex h-10 w-full items-center justify-center gap-1.5 bg-gradient-to-br from-brand-purple to-brand-magenta px-2 text-[13px] font-bold text-white disabled:opacity-40"
           >
             <span className="truncate">Continuar</span>
           </button>

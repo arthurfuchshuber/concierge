@@ -190,7 +190,7 @@ export function ServiceDetailsFields({
               type="button"
               onClick={() => galleryRef.current?.click()}
               disabled={disabled}
-              className="grid size-[62px] place-items-center rounded-[0.25rem] border border-dashed border-[#E82DAE]/45 bg-[#E82DAE]/[0.07] text-[#E82DAE] transition-colors hover:bg-[#E82DAE]/[0.12]"
+              className="grid size-[62px] place-items-center rounded-[0.25rem] border border-dashed border-brand-magenta/45 bg-brand-magenta/[0.07] text-brand-magenta transition-colors hover:bg-brand-magenta/[0.12]"
               aria-label="Adicionar mais uma mídia"
               title="Adicionar mais uma mídia"
             >

@@ -80,7 +80,7 @@ export function FiscalActiveView({ company, tab, setTab, setView, openService }:
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="top" className="w-48">
-        <DropdownMenuItem onSelect={() => setConfirmOff(true)} className="text-[#e06666] focus:text-[#e06666]"><Trash2 className="mr-2 size-3.5" /> Desativar</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setConfirmOff(true)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 size-3.5" /> Desativar</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -181,7 +181,7 @@ export function FiscalActiveView({ company, tab, setTab, setView, openService }:
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction className="bg-[#e06666] text-white hover:bg-[#e06666]/90" disabled={remove.isPending} onClick={(e) => { e.preventDefault(); if (toDelete) remove.mutate(toDelete.id); }}>Excluir</AlertDialogAction>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={remove.isPending} onClick={(e) => { e.preventDefault(); if (toDelete) remove.mutate(toDelete.id); }}>Excluir</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -194,7 +194,7 @@ export function FiscalActiveView({ company, tab, setTab, setView, openService }:
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction className="bg-[#e06666] text-white hover:bg-[#e06666]/90" disabled={deactivate.isPending} onClick={(e) => { e.preventDefault(); deactivate.mutate(); }}>Desativar</AlertDialogAction>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deactivate.isPending} onClick={(e) => { e.preventDefault(); deactivate.mutate(); }}>Desativar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
