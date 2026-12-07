@@ -65,24 +65,9 @@ export const listHandoffConversations = createServerFn({ method: "POST" })
       const scopedPropIds = (scopedProps ?? []).map((p) => String(p.id));
       if (scopedPropIds.length === 0) return emptyHandoffListResult();
 
-      // Auto-encerra conversas sem atividade há mais de 1 hora → resolvidas.
-      // Mesmo critério para IA e para conversas já assumidas por um humano.
-      try {
-        // Só quem pode responder conversas (chat_respond) dispara o auto-encerramento.
-        const { requireMemberPermission } = await import("@/lib/member-permissions.server");
-        await requireMemberPermission(supabase as never, userId, accountId, "chat_respond");
-        const cutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-        await supabase
-          .from("property_chat_conversations")
-          .update({ status: "resolved", resolved_at: new Date().toISOString() })
-          .in("status", ["ai", "assigned", "needs_human"])
-          .in("property_id", scopedPropIds)
-          .lt("last_message_at", cutoff);
-      } catch (e) {
-        // não bloqueia leitura
-        console.warn("auto-resolve AI stale failed", e);
-      }
-
+      // LISTAGEM SEM ESCRITA (Handoff Lifecycle, Fase 1, 07/12/2026, decisão do titular): abrir uma fila nunca
+      // muda o estado de nenhuma conversa. O encerramento automático por 1 h sem mensagem que rodava aqui foi
+      // removido sem substituto; uma política de inatividade, se existir, será um processo próprio e decidido à parte.
       let q = supabase
         .from("property_chat_conversations")
         .select(
