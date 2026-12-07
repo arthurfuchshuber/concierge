@@ -49,6 +49,8 @@ export const Route = createFileRoute("/_authenticated/admin/administrativo")({
   validateSearch: (s: Record<string, unknown>) => ({
     tab: coerceTab(s.tab),
     checkout: typeof s.checkout === "string" ? s.checkout : undefined,
+    // Volta do cadastro do cartão (`card=ok`), lida pela AssinaturaPage.
+    ...(typeof s.card === "string" ? { card: s.card } : {}),
   }),
   component: AdministrativoPage,
 });

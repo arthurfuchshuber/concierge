@@ -33,15 +33,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8e1340c8a1533fc7469373eb582cf3ea"
   },
   {
-    "doc_key": "route:/admin/assinatura",
-    "kind": "route",
-    "title": "Plano e Assinatura | ConciergeIA — tela /admin/assinatura",
-    "content": "Caminho no sistema: /admin/assinatura\n\nGestão do plano por anúncio conectado ativo.",
-    "source_path": "src/routes/_authenticated/admin.assinatura.tsx",
-    "audience": [],
-    "content_hash": "24d9b01531713b6d2a37ed11b364108c"
-  },
-  {
     "doc_key": "route:/admin/atendimento",
     "kind": "route",
     "title": "Atendimento — tela /admin/atendimento",
@@ -107,11 +98,11 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
     "doc_key": "route:/admin/equipe",
     "kind": "route",
-    "title": "Membros da Equipe | ConciergeIA — tela /admin/equipe",
-    "content": "Caminho no sistema: /admin/equipe\n\nControle de acessos e permissões dos operadores.",
+    "title": "Equipe — tela /admin/equipe",
+    "content": "Caminho no sistema: /admin/equipe\n\nNo menu do painel esta tela se chama \"Equipe\".\n\nControle de acessos e permissões dos operadores.",
     "source_path": "src/routes/_authenticated/admin.equipe.tsx",
     "audience": [],
-    "content_hash": "c80e31952e9df3f099678750a9207c4a"
+    "content_hash": "6574ce91e1d6e6e076dd5156473d7a01"
   },
   {
     "doc_key": "route:/admin/guias",
@@ -184,6 +175,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/routes/_authenticated/admin.recomendacoes-sigma.index.tsx",
     "audience": [],
     "content_hash": "2de03867ae936c79d01db98a98f568b5"
+  },
+  {
+    "doc_key": "route:/admin/taxonomia",
+    "kind": "route",
+    "title": "Taxonomia — tela /admin/taxonomia",
+    "content": "Caminho no sistema: /admin/taxonomia\n\nNo menu do painel esta tela se chama \"Taxonomia\".",
+    "source_path": "src/routes/_authenticated/admin.taxonomia.tsx",
+    "audience": [],
+    "content_hash": "09501878affb9ae5038aaf7cb312099c"
   },
   {
     "doc_key": "route:/auth",

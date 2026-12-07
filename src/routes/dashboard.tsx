@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/dashboard")({
   beforeLoad: () => {
-    throw redirect({ to: "/admin" });
+    throw redirect({ to: "/admin", replace: true });
   },
   component: () => null,
 });

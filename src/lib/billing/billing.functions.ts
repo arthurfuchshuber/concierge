@@ -311,7 +311,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
     ]);
     const now = Math.floor(Date.now() / 1000);
     const trialEnd = courtesyEndSeconds(terms, now);
-    const back = data?.returnPath ?? "/admin/assinatura";
+    const back = data?.returnPath ?? "/admin/administrativo?tab=assinatura";
     const sep = back.includes("?") ? "&" : "?";
     const session = await stripeRequest<{ url: string }>("POST", "/checkout/sessions", {
       mode: "subscription",
@@ -415,7 +415,7 @@ export const createPortalSession = createServerFn({ method: "POST" })
       customer: sub.stripe_customer_id,
       configuration: await portalConfigurationId(),
       locale: "pt-BR",
-      return_url: await originUrl(data?.returnPath ?? "/admin/assinatura"),
+      return_url: await originUrl(data?.returnPath ?? "/admin/administrativo?tab=assinatura"),
     });
     return { url: session.url };
   });
