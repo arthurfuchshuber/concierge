@@ -191,35 +191,7 @@ describe("H1 · requireOperationEditForProperty (operation-authz.server.ts)", ()
     state.rpcError = "permission denied for function has_member_permission";
     await expect(check(AGENT_NONE, PROP_A1)).rejects.toThrow(/Sem permissão/);
   });
-  // H1-N2 (novo): quando a RPC falha, requireMemberPermission cai num caminho de reserva que aplica
-  // MEMBER_PERMISSION_DEFAULTS (operation_view, chat_view, guests_view… = true sem linha). Em produção
-  // has_member_permission não tem padrão (Q5): sem linha = false. As duas regras divergem para as *_view.
-  it("controle: com a RPC funcionando, membro sem linha não tem operation_view", async () => {
-    const { requireMemberPermission } = await import("@/lib/member-permissions.server");
-    await expect(
-      requireMemberPermission(
-        client("user", AGENT_NONE) as never,
-        AGENT_NONE,
-        OWNER_A,
-        "operation_view",
-      ),
-    ).rejects.toThrow(/Sem permissão/);
-  });
-  it.fails(
-    "H1-N2 · com a RPC falhando, o caminho de reserva também nega operation_view sem linha (sem padrão)",
-    async () => {
-      state.rpcError = "permission denied for function has_member_permission";
-      const { requireMemberPermission } = await import("@/lib/member-permissions.server");
-      await expect(
-        requireMemberPermission(
-          client("user", AGENT_NONE) as never,
-          AGENT_NONE,
-          OWNER_A,
-          "operation_view",
-        ),
-      ).rejects.toThrow(/Sem permissão/);
-    },
-  );
+  // H1-N2 (fallback de requireMemberPermission): ver h1-member-permission-fallback.test.ts.
   it("propertyOfStay prefere a reserva e cai para o registro do guia", async () => {
     state.tables.guide_access_logs!.push({ id: "log-1", property_id: PROP_A2 });
     const sb = client("user", OWNER_A) as never;
@@ -295,39 +267,8 @@ describe("H1 · trava do servidor em revertArrival / markNoShow / reopenManualCl
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-describe("H1 · gaps do funil no servidor (F1-02, H1-N1)", () => {
-  // H1-N1 (novo, achado nesta fase): upsertArrivalStatus aceita status "pending"/"done" sem nenhuma permissão:
-  // desfaz pela própria server function o que revertArrival agora exige operation_edit para desfazer.
-  it("controle: titular volta um check-in concluído para pendente por upsertArrivalStatus", async () => {
-    await callAs(
-      D.upsertArrivalStatus,
-      { reservationId: RES_A1, kind: "checkin", status: "pending" },
-      OWNER_A,
-    );
-    expect(row("gas-a1-in").status).toBe("pending");
-  });
-  it.fails(
-    "H1-N1 · upsertArrivalStatus não desfaz check-in concluído sem operation_edit",
-    async () => {
-      await expect(
-        callAs(
-          D.upsertArrivalStatus,
-          { reservationId: RES_A1, kind: "checkin", status: "pending" },
-          AGENT_NONE,
-        ),
-      ).rejects.toThrow(/Sem permissão/);
-    },
-  );
-  it("upsertArrivalStatus mantém a recusa para quem não vê o imóvel", async () => {
-    await expect(
-      callAs(
-        D.upsertArrivalStatus,
-        { reservationId: RES_A1, kind: "checkin", status: "pending" },
-        OUTSIDER,
-      ),
-    ).rejects.toThrow(/Reserva não encontrada/);
-    expect(row("gas-a1-in").status).toBe("done");
-  });
+describe("H1 · gaps do funil no servidor (F1-02)", () => {
+  // H1-N1 (upsertArrivalStatus por transição e perfil): ver h1-upsert-arrival-status.test.ts.
 
   // F1-02: concluir/pular limpeza manual não pede permissão além da RLS.
   it("controle: prestador atribuído conclui a limpeza manual do imóvel dele (comportamento a preservar)", async () => {

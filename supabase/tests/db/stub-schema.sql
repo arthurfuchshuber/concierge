@@ -60,7 +60,10 @@ CREATE TABLE public.property_assignments (
 CREATE TABLE public.properties (
   id uuid PRIMARY KEY,
   owner_id uuid NOT NULL,
-  checkout_time text
+  checkout_time text,
+  -- preços oficiais de limpeza (lidos pela conclusão de limpeza e pelo gatilho de preço de produção, DRIFT-02)
+  cleaning_price_normal_cents integer,
+  cleaning_price_full_cents integer
 );
 -- Lida pelos gatilhos de guarda na sessão do usuário (ex.: horário oficial do late checkout). As políticas de
 -- properties não fazem parte desta caracterização.
@@ -80,6 +83,9 @@ CREATE TABLE public.guest_arrival_status (
   manual_created_by uuid,
   cleaning_type text,
   cleaning_price_cents integer,
+  cleaning_price_override_cents integer,
+  cleaning_price_original_cents integer,
+  manual_cleaning_type text,
   cleaning_approval_status text,
   cleaning_approval_by uuid,
   cleaning_approval_at timestamptz,

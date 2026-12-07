@@ -119,9 +119,30 @@ const stripLeadingComments = (s: string) => s.replace(/^(\s*--[^\n]*\n)+/, "").t
 export type ExtractedRules = {
   /** nome → { arquivo, comando } da última definição. */
   functions: Record<string, { file: string; sql: string }>;
-  /** comandos de política/gatilho na ordem das migrations. */
-  ordered: Array<{ file: string; sql: string }>;
+  /**
+   * comandos de política/gatilho na ordem das migrations. `via: "loop"` = comando instanciado de um laço dinâmico
+   * (`FOREACH t IN ARRAY ARRAY[...] LOOP EXECUTE format('... %I ...', t)`) só para as tabelas-alvo: o texto do
+   * format é usado sem alteração, apenas com `%I` substituído pelo nome da tabela e `''` desescapado.
+   */
+  ordered: Array<{ file: string; sql: string; via?: "loop" }>;
 };
+
+const TARGET_PUBLIC_TABLES = POLICY_TABLES.filter((t) => t.startsWith("public.")).map((t) =>
+  t.slice(7),
+);
+
+/** Expande um laço dinâmico de políticas para as tabelas-alvo que ele percorre (vazio se não percorre nenhuma). */
+export function expandPolicyLoop(stmt: string): string[] {
+  const arr = /FOREACH\s+(\w+)\s+IN\s+ARRAY\s+ARRAY\s*\[([\s\S]*?)\]/i.exec(stmt);
+  if (!arr) return [];
+  const tables = [...arr[2]!.matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]!);
+  const hits = tables.filter((t) => TARGET_PUBLIC_TABLES.includes(t));
+  if (!hits.length) return [];
+  const fmts = [...stmt.matchAll(/EXECUTE\s+format\(\s*'((?:[^']|'')*)'\s*,\s*(\w+)\s*\)/gi)]
+    .filter((m) => m[2] === arr[1] && /policy/i.test(m[1]!))
+    .map((m) => m[1]!.replace(/''/g, "'"));
+  return hits.flatMap((t) => fmts.map((f) => f.split("%I").join(t)));
+}
 
 export function extractRules(dir = MIGRATIONS_DIR): ExtractedRules {
   const functions: ExtractedRules["functions"] = {};
@@ -151,6 +172,10 @@ export function extractRules(dir = MIGRATIONS_DIR): ExtractedRules {
       }
       if (/^do\s+\$/i.test(s) && /create\s+policy/i.test(s) && /property-images/.test(s)) {
         ordered.push({ file, sql: s });
+        continue;
+      }
+      if (/^do\s+\$/i.test(s) && /policy/i.test(s)) {
+        for (const sql of expandPolicyLoop(s)) ordered.push({ file, sql, via: "loop" });
         continue;
       }
       if (triggerRe.test(s)) ordered.push({ file, sql: s });

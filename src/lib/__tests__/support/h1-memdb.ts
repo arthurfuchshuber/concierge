@@ -8,6 +8,10 @@
  *  - property_owners e properties: visíveis à conta (titular ou membro ativo);
  *  - RPC `has_member_permission`: titular sempre; outros só membro ativo com linha `granted = true` (Q5);
  *  - RPC `has_role`: linha em user_roles.
+ *  - service_providers: política permissiva `can_access_stakeholder_data` (titular, clients_manage ou operation_edit)
+ *    E a restritiva "Scoped members see related providers" (admin, membro com todos os imóveis, o próprio prestador
+ *    ou prestador vinculado a imóvel visível) — migrations 20260901032916 e 20260929202211;
+ *  - property_providers: titular, ou membro com acesso ao imóvel.
  * Toda escrita é registrada em `state.writes`, com o client que a fez (user/admin).
  */
 
@@ -19,6 +23,8 @@ export const state = {
   writes: [] as Write[],
   storage: [] as Array<{ op: string; bucket: string; paths: string[] }>,
   rpcError: null as null | string,
+  /** Tabelas cuja LEITURA devolve erro (simula falha de infraestrutura), por client ("user" | "admin" | "*"). */
+  failSelect: [] as Array<{ table: string; client: string }>,
 };
 
 export function reset(tables: Record<string, Row[]>) {
@@ -26,6 +32,7 @@ export function reset(tables: Record<string, Row[]>) {
   state.writes = [];
   state.storage = [];
   state.rpcError = null;
+  state.failSelect = [];
 }
 
 const rows = (t: string) => (state.tables[t] ??= []);
@@ -50,6 +57,37 @@ export function canAccessProperty(uid: string, pid: unknown): boolean {
 
 const inAccount = (uid: string, owner: unknown) => owner === uid || !!activeMember(uid, owner);
 
+function hasPerm(uid: string, owner: unknown, perm: string): boolean {
+  if (uid === owner) return true;
+  return (
+    !!activeMember(uid, owner) &&
+    rows("account_member_permissions").some(
+      (p) =>
+        p.owner_id === owner &&
+        p.member_user_id === uid &&
+        p.permission === perm &&
+        p.granted === true,
+    )
+  );
+}
+
+function seesProvider(uid: string, r: Row): boolean {
+  const owner = r.account_owner_id;
+  const permissive =
+    uid === owner || hasPerm(uid, owner, "clients_manage") || hasPerm(uid, owner, "operation_edit");
+  const isAdmin = rows("user_roles").some((x) => x.user_id === uid && x.role === "admin");
+  const m = activeMember(uid, owner);
+  const restrictive =
+    isAdmin ||
+    uid === owner ||
+    m?.all_properties === true ||
+    r.member_user_id === uid ||
+    rows("property_providers").some(
+      (pp) => pp.provider_id === r.id && canAccessProperty(uid, pp.property_id),
+    );
+  return permissive && restrictive;
+}
+
 function rlsVisible(uid: string | null, table: string, r: Row): boolean {
   if (uid === null) return true; // service role
   switch (table) {
@@ -66,6 +104,10 @@ function rlsVisible(uid: string | null, table: string, r: Row): boolean {
       return inAccount(uid, r.owner_id);
     case "account_members":
       return r.member_user_id === uid || r.owner_id === uid;
+    case "service_providers":
+      return seesProvider(uid, r);
+    case "property_providers":
+      return r.account_owner_id === uid || canAccessProperty(uid, r.property_id);
     default:
       return true;
   }
@@ -166,6 +208,12 @@ function builder(clientName: string, uid: string | null, table: string) {
       .filter((r) => rlsVisible(uid, table, r) && filters.every((f) => f(r)))
       .slice(0, limit);
     if (op === "select") {
+      if (
+        state.failSelect.some(
+          (f) => f.table === table && (f.client === "*" || f.client === clientName),
+        )
+      )
+        return { data: null, error: { message: `falha simulada lendo ${table}` } };
       const data = hit.map((r) => ({ ...r }));
       return { data: single ? (data[0] ?? null) : data, error: null };
     }

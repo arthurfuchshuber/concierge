@@ -1,5 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { affected, as, psql, startDb, stopDb, type Actor, type ExtractedRules } from "./harness";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PRODUCTION_SNAPSHOT_2026_12_07 } from "./fixtures/production-snapshot-2026-12-07";
+import {
+  affected,
+  as,
+  MIGRATIONS_DIR,
+  psql,
+  splitSql,
+  startDb,
+  stopDb,
+  type Actor,
+  type ExtractedRules,
+} from "./harness";
 
 /**
  * H1 — CARACTERIZAÇÃO (07/12/2026) das regras de banco que decidem o funil, o financeiro do proprietário e as
@@ -94,11 +107,18 @@ describe("H1 · regras extraídas das migrations (o que o teste realmente roda)"
     expect(rules.functions.guard_cleaning_approval?.file).toMatch(/^20260917200000_/);
   });
 
-  it("políticas resultantes = nomes conferidos em produção (Q1, Q7, Q8 de 07/12/2026)", () => {
-    const rows = psql(
+  const repoPolicies = () =>
+    psql(
       `SELECT schemaname||'.'||tablename||' | '||policyname||' | '||cmd FROM pg_policies ORDER BY 1`,
     ).split("\n");
-    expect(rows).toEqual([
+  const snapPolicies = [
+    ...PRODUCTION_SNAPSHOT_2026_12_07.guestArrivalStatusPolicies,
+    ...PRODUCTION_SNAPSHOT_2026_12_07.ownerFinancePolicies,
+  ].map((p) => `${p.table} | ${p.name} | ${p.cmd}`);
+
+  it("MIGRATIONS: políticas que o repositório declara para as tabelas-alvo", () => {
+    expect(repoPolicies()).toEqual([
+      "public.guest_arrival_status | SaaS admin reads all | SELECT",
       "public.guest_arrival_status | arrival_status_delete_property_access | DELETE",
       "public.guest_arrival_status | arrival_status_insert_property_access | INSERT",
       "public.guest_arrival_status | arrival_status_select_property_access | SELECT",
@@ -111,6 +131,79 @@ describe("H1 · regras extraídas das migrations (o que o teste realmente roda)"
       "storage.objects | Authenticated upload property-images in own folder | INSERT",
     ]);
   });
+
+  it("'SaaS admin reads all' vem do laço dinâmico de 20260929002632 (antes o harness não o extraía)", () => {
+    const loop = rules.ordered.filter((o) => o.via === "loop");
+    expect(loop.map((o) => o.file)).toEqual([
+      expect.stringMatching(/^20260929002632_/),
+      expect.stringMatching(/^20260929002632_/),
+    ]);
+    expect(loop.map((o) => o.sql)).toEqual([
+      'DROP POLICY IF EXISTS "SaaS admin reads all" ON public.guest_arrival_status',
+      `CREATE POLICY "SaaS admin reads all" ON public.guest_arrival_status FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'::app_role))`,
+    ]);
+  });
+
+  it("PRODUÇÃO × MIGRATIONS: nomes e comandos de guest_arrival_status e do financeiro coincidem (Q1, Q8)", () => {
+    const repo = repoPolicies().filter((r) => !r.startsWith("storage."));
+    expect({
+      soNoRepositorio: repo.filter((r) => !snapPolicies.includes(r)),
+      soEmProducao: snapPolicies.filter((r) => !repo.includes(r)),
+    }).toEqual({
+      soNoRepositorio: [],
+      soEmProducao: [],
+    });
+  });
+
+  it("PRODUÇÃO × MIGRATIONS: storage property-images tem 4 políticas nos dois (Q7; nomes não relatados)", () => {
+    expect(repoPolicies().filter((r) => r.startsWith("storage.")).length).toBe(
+      PRODUCTION_SNAPSHOT_2026_12_07.propertyImagesStorage.policyCount,
+    );
+  });
+
+  it.todo(
+    "PARIDADE · comparar USING/WITH CHECK de cada política com produção (o snapshot de Q1/Q7/Q8 só trouxe nomes e comandos)",
+  );
+  it.todo(
+    "PARIDADE · comparar os nomes das 4 políticas de storage com produção (Q7 não relatou nomes)",
+  );
+
+  /** Gatilhos que as migrations criam em guest_arrival_status (todos, não só os aplicados neste banco de teste). */
+  const repoTriggers = () => {
+    const live = new Set<string>();
+    for (const f of readdirSync(MIGRATIONS_DIR)
+      .filter((x) => x.endsWith(".sql"))
+      .sort())
+      for (const st of splitSql(readFileSync(join(MIGRATIONS_DIR, f), "utf8"))) {
+        const c = /create\s+trigger\s+(\w+)[\s\S]*?\bon\s+public\.guest_arrival_status\b/i.exec(st);
+        if (c) live.add(c[1]!);
+        const d =
+          /drop\s+trigger\s+if\s+exists\s+(\w+)\s+on\s+public\.guest_arrival_status\b/i.exec(st);
+        if (d && !c) live.delete(d[1]!);
+      }
+    return [...live].sort();
+  };
+
+  it("MIGRATIONS: 5 gatilhos em guest_arrival_status; PRODUÇÃO: 6 (Q2) — a diferença é o de preço (DRIFT-02)", () => {
+    expect(repoTriggers()).toEqual([
+      "guest_arrival_status_guard_cleaning_approval",
+      "guest_arrival_status_guard_stay_authorizations",
+      "guest_arrival_status_log_stay_authorizations",
+      "guest_arrival_status_touch",
+      "trg_log_reservation_event",
+    ]);
+    expect(
+      PRODUCTION_SNAPSHOT_2026_12_07.guestArrivalStatusTriggers.count - repoTriggers().length,
+    ).toBe(1);
+  });
+  it.fails(
+    "DRIFT-02 · paridade de gatilhos: as migrations criam todos os gatilhos de produção",
+    () => {
+      expect(repoTriggers().length).toBe(
+        PRODUCTION_SNAPSHOT_2026_12_07.guestArrivalStatusTriggers.count,
+      );
+    },
+  );
 });
 
 describe("H1 · has_member_permission (Q5)", () => {
@@ -233,6 +326,15 @@ describe("H1 · guest_arrival_status — o que o banco já protege", () => {
     );
     expect(out).toBe("pending");
   });
+  it("admin SaaS lê todos os cartões ('SaaS admin reads all') mas não escreve sem acesso ao imóvel", () => {
+    expect(scalar(user(SAAS_ADMIN), `SELECT count(*) FROM public.guest_arrival_status`)).toBe("3");
+    expect(
+      affected(
+        user(SAAS_ADMIN),
+        `UPDATE public.guest_arrival_status SET status='pending' WHERE id='${CHECKIN_DONE}'`,
+      ),
+    ).toBe(0);
+  });
   it("service role (cron, IA, guia, webhooks) segue escrevendo sem RLS", () => {
     expect(
       affected(
@@ -343,12 +445,21 @@ describe("H1 · guard_cleaning_price_change (Q2/Q3: existe em produção, NÃO e
     const n = psql(`SELECT count(*) FROM pg_trigger WHERE tgname ILIKE '%cleaning_price%'`);
     expect(n).toBe("0");
   });
+  // A definição de produção (Q3) não chegou a esta rodada: sem ela, nenhuma versão é escrita aqui (nem simplificada).
+  // Quando o texto de pg_get_functiondef/pg_get_triggerdef for anexado, ele entra como fixture separada
+  // "production snapshot — 2026-12-07 — not versioned migration" e estes cenários passam a rodar.
+  it.todo("DRIFT-02 · prestador conclui a limpeza pelo preço NORMAL oficial do imóvel");
+  it.todo("DRIFT-02 · prestador conclui a limpeza pelo preço COMPLETO oficial do imóvel");
   it.todo(
-    "DRIFT-02 · versionar guard_cleaning_price_change e caracterizar: prestador conclui pelo preço padrão do imóvel",
+    "DRIFT-02 · valor nulo aceito nas condições previstas (ex.: 'Limpeza não será realizada')",
   );
-  it.todo("DRIFT-02 · sessão sem operation_edit não altera cleaning_price_cents arbitrariamente");
-  it.todo("DRIFT-02 · service role e admin SaaS seguem podendo gravar o preço");
-  it.todo("DRIFT-02 · membro com operation_edit altera o preço (override) normalmente");
+  it.todo("DRIFT-02 · override de preço previamente autorizado é aceito na conclusão");
+  it.todo("DRIFT-02 · alteração arbitrária de cleaning_price_cents sem operation_edit é bloqueada");
+  it.todo("DRIFT-02 · membro com operation_edit altera o preço");
+  it.todo("DRIFT-02 · admin SaaS altera o preço");
+  it.todo(
+    "DRIFT-02 · service role e processos sem sessão de usuário (cron, IA, guia) gravam o preço",
+  );
 });
 
 describe("H1 · owner_ledger_entries (Q8)", () => {
