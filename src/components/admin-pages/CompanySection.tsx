@@ -324,17 +324,17 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
   // mensagens de erro (CNPJ inativo, inválido, não encontrado, em uso) e o aviso de Receita fora do ar.
   const note: React.ReactNode =
     phase === "inactive" ? (
-      <span className="text-[#c0392b]">
+      <span className="text-destructive">
         Este CNPJ está <b>{situationWord(situation)}</b> na Receita Federal. Informe um CNPJ ativo.
       </span>
     ) : phase === "not_found" ? (
-      <span className="text-[#c0392b]">
+      <span className="text-destructive">
         CNPJ não encontrado na Receita Federal. Confira os números.
       </span>
     ) : phase === "invalid" ? (
-      <span className="text-[#c0392b]">CNPJ inválido. Confira os números.</span>
+      <span className="text-destructive">CNPJ inválido. Confira os números.</span>
     ) : phase === "in_use" ? (
-      <span className="text-[#c0392b]">Este CNPJ já está em uso em outra conta.</span>
+      <span className="text-destructive">Este CNPJ já está em uso em outra conta.</span>
     ) : null;
 
   return (
@@ -434,7 +434,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
                   className={`${UROW} cursor-not-allowed text-muted-foreground`}
                 >
                   <span className="min-w-0 flex-1 truncate">{formatCNPJ(form.cnpj)}</span>
-                  <span className="rounded-full bg-[rgba(127,183,154,0.16)] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#1f7a4d]">
+                  <span className="rounded-full bg-[rgba(127,183,154,0.16)] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-success">
                     Ativa
                   </span>
                   <span
@@ -464,7 +464,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
                       <Loader2 className="size-3.5 animate-spin" /> Consultando a Receita…
                     </span>
                   ) : phase === "inactive" ? (
-                    <span className="shrink-0 rounded-full bg-[#fbe6e3] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#b3261e]">
+                    <span className="shrink-0 rounded-full bg-destructive/15 px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-destructive">
                       {situationChip(situation)}
                     </span>
                   ) : phase === "unavailable" ? (

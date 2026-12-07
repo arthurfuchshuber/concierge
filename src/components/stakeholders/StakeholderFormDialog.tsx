@@ -728,7 +728,7 @@ export function StakeholderFormDialog({
           {phase === "ok" ? (
             <div aria-disabled="true" className={`${UROW} cursor-not-allowed text-muted-foreground`}>
               <span className="min-w-0 flex-1 truncate">{formatCNPJ(company.cnpj)}</span>
-              <span className="rounded-full bg-[rgba(127,183,154,0.16)] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#1f7a4d]">
+              <span className="rounded-full bg-[rgba(127,183,154,0.16)] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-success">
                 Ativa
               </span>
               <span
@@ -756,7 +756,7 @@ export function StakeholderFormDialog({
                   <Loader2 className="size-3.5 animate-spin" /> Consultando a Receita…
                 </span>
               ) : phase === "inactive" ? (
-                <span className="shrink-0 rounded-full bg-[#fbe6e3] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#b3261e]">
+                <span className="shrink-0 rounded-full bg-destructive/15 px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-destructive">
                   {situationChip(situation)}
                 </span>
               ) : phase === "unavailable" ? (
@@ -771,7 +771,7 @@ export function StakeholderFormDialog({
             </div>
           )}
         </UField>
-        {cnpjNote ? <p className="mt-1 text-[11.5px] text-[#c0392b]">{cnpjNote}</p> : null}
+        {cnpjNote ? <p className="mt-1 text-[11.5px] text-destructive">{cnpjNote}</p> : null}
         <FieldError>{errors.company}</FieldError>
       </div>
       {row("legalName", "Razão social", { maxLength: 160 })}
