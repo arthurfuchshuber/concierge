@@ -92,7 +92,7 @@ export function TagPicker({ value, onChange, className }: Props) {
           <ChevronDown className="size-3.5 text-muted-foreground shrink-0" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="p-0 w-[340px] max-h-[520px] overflow-hidden flex flex-col">
+      <PopoverContent align="end" className="p-0 w-[340px] max-w-[calc(100vw-32px)] max-h-[520px] overflow-hidden flex flex-col">
         <TaxonomyTree
           categories={categories}
           tags={tags}
@@ -224,7 +224,7 @@ function TaxonomyTree({
             <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wide font-medium text-foreground shrink-0">
               Editando
             </span>
-            <div className="flex items-center gap-0.5 overflow-x-auto -mr-1">
+            <div className="ds-scroll-x gap-0.5 -mr-1">
               <Button size="icon" variant="ghost" className="size-7 shrink-0" title="Selecionar várias tags" onClick={() => setSelectMode(true)}>
                 <CheckSquare className="size-3.5" />
               </Button>
