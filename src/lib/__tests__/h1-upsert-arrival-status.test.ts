@@ -3,7 +3,8 @@ import { callAs, effectiveWrites, reset, state, type Row } from "./support/h1-me
 import { baseTables, ID, P } from "./support/h1-profiles";
 
 /**
- * H1-N1 — CARACTERIZAÇÃO (07/12/2026) de `upsertArrivalStatus` (dashboard.functions.ts), sem mudar comportamento.
+ * H1-N1 — CARACTERIZAÇÃO (07/12/2026) de `upsertArrivalStatus` (dashboard.functions.ts). CORRIGIDO na H3-a: a função
+ * não muda mais etapa (itens 1 e 2 abaixo); previsão, observação e silenciamento seguem iguais (itens 3 e 4).
  *
  * A mesma server function faz TRÊS coisas diferentes, e a autorização futura precisa separá-las:
  *  1. REVERSÃO de etapa (`status: "pending"` sobre um cartão concluído) — deve seguir a regra de `revertArrival`
@@ -41,23 +42,32 @@ const NAME: Record<string, string> = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
+// H3-a (07/12/2026): upsertArrivalStatus deixou de mudar etapa. `status` saiu do contrato: o validador REAL recusa o
+// pedido e, mesmo que alguém chame o handler sem o validador, nada muda de etapa. Reverter é `revertArrival`
+// (operation_edit), avançar é `advanceArrival` (com as travas de `runAdvanceArrival`) — os dois têm testes próprios
+// em h1-funnel-authz.test.ts e h3a-funnel-server-authz.test.ts. Mudança de contrato pedida na H3-a: antes o titular
+// e o membro com operation_edit também revertiam/avançavam por aqui.
+const EVERYONE_WITH_ACCESS = [P.OWNER_A, P.AGENT_EDIT, P.AGENT_NONE, P.AGENT_PROVIDER] as const;
+
 describe("H1-N1 · 1. reversão done → pending", () => {
   const revert = { reservationId: ID.RES_A1_DONE, kind: "checkin", status: "pending" };
 
-  for (const uid of [P.OWNER_A, P.AGENT_EDIT])
-    it(`${NAME[uid]} reverte (tem a autoridade de revertArrival)`, async () => {
-      await expect(upsert(uid, revert)).resolves.toEqual({ ok: true });
-      expect(row("gas-a1-done")).toMatchObject({ status: "pending", done_at: null });
-    });
+  it("H3-a · o validador real recusa `status` (qualquer valor), para todos", () => {
+    for (const status of ["pending", "done", "no_show", undefined, null])
+      expect(() => D.parseUpsertArrivalInput({ ...revert, status }), String(status)).toThrow(
+        /A etapa do card não muda por aqui/,
+      );
+    expect(
+      D.parseUpsertArrivalInput({ reservationId: ID.RES_A1_DONE, kind: "checkin", note: "x" }),
+    ).toMatchObject({ note: "x" });
+  });
 
-  for (const uid of [P.AGENT_NONE, P.AGENT_PROVIDER])
-    it.fails(
-      `H1-N1 · ${NAME[uid]} NÃO reverte um check-in concluído (contorna revertArrival)`,
-      async () => {
-        await expect(upsert(uid, revert)).rejects.toThrow(/Sem permissão/);
-        expect(row("gas-a1-done").status).toBe("done");
-      },
-    );
+  for (const uid of EVERYONE_WITH_ACCESS)
+    it(`H1-N1 · ${NAME[uid]} NÃO reverte um check-in concluído por aqui (nem chamando o handler direto)`, async () => {
+      expect(() => D.parseUpsertArrivalInput(revert)).toThrow(/etapa/);
+      await upsert(uid, revert).catch(() => undefined);
+      expect(row("gas-a1-done")).toMatchObject({ status: "done", done_at: "2026-12-05T15:00:00Z" });
+    });
 
   for (const uid of NO_ACCESS)
     it(`${NAME[uid]} não alcança a reserva`, async () => {
@@ -70,33 +80,24 @@ describe("H1-N1 · 1. reversão done → pending", () => {
 describe("H1-N1 · 2. avanço pending → done", () => {
   const advance = { reservationId: ID.RES_A1_PENDING, kind: "checkin", status: "done" };
 
-  for (const uid of [P.OWNER_A, P.AGENT_EDIT])
-    it(`${NAME[uid]} conclui o check-in pendente`, async () => {
-      await expect(upsert(uid, advance)).resolves.toEqual({ ok: true });
-      expect(row("gas-a1-pending").status).toBe("done");
-      expect(row("gas-a1-pending").done_at).toEqual(expect.any(String));
+  for (const uid of EVERYONE_WITH_ACCESS)
+    it(`H1-N1 · ${NAME[uid]} NÃO conclui o check-in por aqui (avanço é advanceArrival)`, async () => {
+      expect(() => D.parseUpsertArrivalInput(advance)).toThrow(/etapa/);
+      await upsert(uid, advance).catch(() => undefined);
+      expect(row("gas-a1-pending").status).toBe("pending");
+      expect(row("gas-a1-pending").done_at).toBeUndefined();
     });
 
-  it.todo(
-    "H1-N1/D-F1-A · membro sem permissão: avanço por upsertArrivalStatus segue a regra do avanço (operation_advance?)",
-  );
-  it.todo(
-    "H1-N1/D-F1-A · prestador: avanço de check-in por upsertArrivalStatus (prestador só conclui limpeza?)",
-  );
-
-  // runAdvanceArrival recusa concluir check-in de quem não compareceu; o upsert passa direto pela trava.
   it("controle: o cartão de não comparecimento existe e é visível ao titular", async () => {
     expect(row("gas-a1-noshow").status).toBe("no_show");
   });
-  it.fails(
-    "H1-N1 · nem o titular conclui por upsert um check-in marcado como não compareceu (trava do avanço)",
-    async () => {
-      await expect(
-        upsert(P.OWNER_A, { reservationId: ID.RES_A1_NOSHOW, kind: "checkin", status: "done" }),
-      ).rejects.toThrow();
-      expect(row("gas-a1-noshow").status).toBe("no_show");
-    },
-  );
+  it("H1-N1 · nem o titular conclui por upsert um check-in marcado como não compareceu (trava do avanço)", async () => {
+    const noShow = { reservationId: ID.RES_A1_NOSHOW, kind: "checkin", status: "done" };
+    expect(() => D.parseUpsertArrivalInput(noShow)).toThrow(/etapa/);
+    await upsert(P.OWNER_A, noShow).catch(() => undefined);
+    expect(row("gas-a1-noshow").status).toBe("no_show");
+    expect(row("gas-a1-noshow").concluded_at).toBe("2026-12-06T23:00:00Z");
+  });
 
   for (const uid of NO_ACCESS)
     it(`${NAME[uid]} não alcança a reserva`, async () => {

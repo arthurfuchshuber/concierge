@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/property-timezone", async (orig) => ({ ...(await orig<object>()) }));
-vi.mock("@/lib/stay-reconciliation.server", () => ({ reconcileSupersededStays: async () => 0, reconcilePostponedCheckouts: async () => 0 }));
+vi.mock("@/lib/stay-reconciliation.server", () => ({ reconcileSupersededStays: async () => 0, reconcilePostponedCheckouts: async () => 0, reconciliationWriter: async () => ({}) }));
 
 const { buildArrivalRows } = await import("@/lib/arrival-board.server");
 

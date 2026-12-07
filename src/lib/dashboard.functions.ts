@@ -1033,13 +1033,23 @@ export const listDashboardArrivalsBatch = createServerFn({ method: "POST" })
     if (propIds.length === 0) return { results: data.requests.map(() => ({ rows: [] })) };
     const today = todayISO();
     const recon = await import("@/lib/stay-reconciliation.server");
+    // H3-a (H3-N2): a sessão só LÊ as reservas (prova de escopo pela RLS dela); o client de serviço grava, restrito
+    // aos imóveis dessas reservas. Falha em qualquer etapa: não reconcilia (o quadro segue só lendo).
     try {
-      await recon.reconcileSupersededStays(context.supabase as never, propIds, today);
+      const writer = await recon.reconciliationWriter();
+      await recon.reconcileSupersededStays(context.supabase as never, propIds, today, {
+        writer,
+        viewerId: context.userId,
+      });
     } catch (e) {
       console.error("[arrivals-batch] falha ao reconciliar estadias consecutivas", e);
     }
     try {
-      await recon.reconcilePostponedCheckouts(context.supabase as never, propIds, today);
+      const writer = await recon.reconciliationWriter();
+      await recon.reconcilePostponedCheckouts(context.supabase as never, propIds, today, {
+        writer,
+        viewerId: context.userId,
+      });
     } catch (e) {
       console.error("[arrivals-batch] falha ao reconciliar saídas adiadas", e);
     }
@@ -1075,7 +1085,8 @@ const UpsertInput = z
     logId: z.string().uuid().optional(),
     reservationId: z.string().uuid().optional(),
     kind: z.enum(["checkin", "checkout"]),
-    status: z.enum(["pending", "done"]).optional(),
+    // H3-a (H1-N1): sem `status`. Mudar a etapa só pelas rotas próprias (advanceArrival, revertArrival,
+    // markNoShow), cada uma com as travas e a autoridade dela. Aqui ficam previsão, nota e silenciar.
     note: z.string().max(500).nullable().optional(),
     arrivalTimeOverride: z
       .string()
@@ -1093,9 +1104,19 @@ const UpsertInput = z
     message: "Informe a reserva ou o registro do hóspede.",
   });
 
+/**
+ * H3-a (H1-N1): pedido com `status` é recusado (não só ignorado), para nenhum chamador achar que mudou a etapa.
+ * Exportado para o teste conferir o validador real.
+ */
+export function parseUpsertArrivalInput(i: unknown) {
+  if (i && typeof i === "object" && "status" in i)
+    throw new Error("A etapa do card não muda por aqui. Use a ação da própria etapa.");
+  return UpsertInput.parse(i);
+}
+
 export const upsertArrivalStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => UpsertInput.parse(i))
+  .inputValidator(parseUpsertArrivalInput)
   .handler(async ({ data, context }) => {
     let propertyId: string | null = null;
     // Datas confirmadas da estadia (reserva quando disponível, senão o
@@ -1172,8 +1193,6 @@ export const upsertArrivalStatus = createServerFn({ method: "POST" })
       reservation_id?: string;
       property_id: string;
       kind: "checkin" | "checkout";
-      status?: "pending" | "done";
-      done_at?: string | null;
       note?: string | null;
       arrival_time_override?: string | null;
       arrival_date_override?: string | null;
@@ -1187,10 +1206,6 @@ export const upsertArrivalStatus = createServerFn({ method: "POST" })
     };
     if (data.logId) patch.log_id = data.logId;
     if (data.reservationId) patch.reservation_id = data.reservationId;
-    if (typeof data.status !== "undefined") {
-      patch.status = data.status;
-      patch.done_at = data.status === "done" ? new Date().toISOString() : null;
-    }
     if (typeof data.note !== "undefined") patch.note = data.note;
     if (typeof data.arrivalTimeOverride !== "undefined")
       patch.arrival_time_override = data.arrivalTimeOverride;
@@ -1905,9 +1920,22 @@ export async function runAdvanceArrival(
 export const advanceArrival = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => AdvanceInput.parse(i))
-  .handler(async ({ data, context }) =>
-    runAdvanceArrival(context.supabase, data, { byUserId: context.userId, origin: "staff" }),
-  );
+  .handler(async ({ data, context }) => {
+    // H3-a (F1-02, 07/12/2026): "Limpeza não será realizada" é decisão de gestão, não execução: tira a estadia da
+    // Fila de Limpeza sem tipo/preço. Exige a mesma autoridade de desfazer etapa (titular, membro com
+    // operation_edit que vê o imóvel, ou admin SaaS membro ativo da conta). O avanço normal (check-in, check-out,
+    // concluir limpeza com tipo) segue aberto a quem vê o imóvel, como antes.
+    if (data.skipCleaning) {
+      const { requireOperationEditForProperty, propertyOfStay } =
+        await import("./operation-authz.server");
+      const propertyId = await propertyOfStay(context.supabase as never, data);
+      await requireOperationEditForProperty(context.supabase as never, context.userId, propertyId);
+    }
+    return runAdvanceArrival(context.supabase, data, {
+      byUserId: context.userId,
+      origin: "staff",
+    });
+  });
 
 // ----- Undo a check-advance (from destination list) -----
 // Reverts a card one step back in the funnel: stay → Chegadas,

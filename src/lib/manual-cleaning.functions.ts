@@ -682,6 +682,17 @@ export const concludeManualCleaning = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = context.supabase as unknown as Sb;
     const row = await loadManual(sb, data.statusId);
+    // H3-a (F1-02, 07/12/2026): "Limpeza não será realizada" é gestão (tira a limpeza da fila sem tipo/preço), não
+    // execução. Exige a autoridade de gestão do imóvel ANTES de qualquer resposta, inclusive a idempotente.
+    // Concluir a limpeza feita (sem `skip`) segue aberto a quem vê o imóvel, prestador incluído.
+    if (data.skip) {
+      const { requireOperationEditForProperty } = await import("./operation-authz.server");
+      await requireOperationEditForProperty(
+        context.supabase as never,
+        context.userId,
+        row.property_id,
+      );
+    }
     if (row.concluded_at) return { ok: true };
     const nowIso = new Date().toISOString();
     if (data.skip) {

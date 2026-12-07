@@ -7,11 +7,13 @@
  *  - RLS de owner_ledger_entries / owner_loose_documents = titular OU membro ativo, sem clients_manage (Q8);
  *  - property_owners e properties: visíveis à conta (titular ou membro ativo);
  *  - RPC `has_member_permission`: titular sempre; outros só membro ativo com linha `granted = true` (Q5);
- *  - RPC `has_role`: linha em user_roles.
+ *  - RPC `has_role`: linha em user_roles;
+ *  - RPC `user_can_access_property` / `is_account_member`: as mesmas regras acima (H3-a).
  *  - service_providers: política permissiva `can_access_stakeholder_data` (titular, clients_manage ou operation_edit)
  *    E a restritiva "Scoped members see related providers" (admin, membro com todos os imóveis, o próprio prestador
  *    ou prestador vinculado a imóvel visível) — migrations 20260901032916 e 20260929202211;
- *  - property_providers: titular, ou membro com acesso ao imóvel.
+ *  - property_providers: titular, ou membro com acesso ao imóvel;
+ *  - admin SaaS: todas as operações em properties e SELECT nas tabelas do laço "SaaS admin reads all" (H3-a).
  * Toda escrita é registrada em `state.writes`, com o client que a fez (user/admin).
  */
 
@@ -23,6 +25,8 @@ export const state = {
   writes: [] as Write[],
   storage: [] as Array<{ op: string; bucket: string; paths: string[] }>,
   rpcError: null as null | string,
+  /** Só estas RPCs devolvem erro (simula grant/cache quebrado numa função específica). */
+  rpcFail: [] as string[],
   /** Tabelas cuja LEITURA devolve erro (simula falha de infraestrutura), por client ("user" | "admin" | "*"). */
   failSelect: [] as Array<{ table: string; client: string }>,
 };
@@ -32,6 +36,7 @@ export function reset(tables: Record<string, Row[]>) {
   state.writes = [];
   state.storage = [];
   state.rpcError = null;
+  state.rpcFail = [];
   state.failSelect = [];
 }
 
@@ -88,8 +93,26 @@ function seesProvider(uid: string, r: Row): boolean {
   return permissive && restrictive;
 }
 
-function rlsVisible(uid: string | null, table: string, r: Row): boolean {
+/**
+ * Admin SaaS (H3-a, 07/12/2026): "admin all properties" (FOR ALL, migration 20260626221253) e "SaaS admin reads all"
+ * (só SELECT, laço da migration 20260929002632) nas tabelas do funil/prestadores usadas aqui.
+ */
+const ADMIN_READS_ALL = new Set([
+  "guest_arrival_status",
+  "guide_access_logs",
+  "property_reservations",
+  "property_owners",
+  "property_providers",
+  "service_providers",
+  "account_members",
+]);
+const isSaasAdmin = (uid: string) =>
+  rows("user_roles").some((x) => x.user_id === uid && x.role === "admin");
+
+function rlsVisible(uid: string | null, table: string, r: Row, op = "select"): boolean {
   if (uid === null) return true; // service role
+  if (table === "properties" && isSaasAdmin(uid)) return true;
+  if (op === "select" && ADMIN_READS_ALL.has(table) && isSaasAdmin(uid)) return true;
   switch (table) {
     case "guest_arrival_status":
     case "guide_access_logs":
@@ -119,6 +142,18 @@ export function client(name: string, uid: string | null) {
     rpc(fn: string, args: Record<string, string>) {
       if (state.rpcError)
         return Promise.resolve({ data: null, error: { message: state.rpcError } });
+      if (state.rpcFail.includes(fn))
+        return Promise.resolve({ data: null, error: { message: `falha simulada em ${fn}` } });
+      if (fn === "user_can_access_property")
+        return Promise.resolve({
+          data: canAccessProperty(args._user_id!, args._property_id),
+          error: null,
+        });
+      if (fn === "is_account_member")
+        return Promise.resolve({
+          data: !!activeMember(args._user_id!, args._owner_id),
+          error: null,
+        });
       if (fn === "has_member_permission") {
         const { _user_id, _owner_id, _permission } = args;
         if (_user_id === _owner_id) return Promise.resolve({ data: true, error: null });
@@ -166,6 +201,7 @@ function builder(clientName: string, uid: string | null, table: string) {
   let single = false;
   let returning = false;
   let limit = Infinity;
+  let sort: { k: string; asc: boolean } | null = null;
   const b: Record<string, unknown> = {
     select: () => ((returning = op !== "select"), b),
     update: (p: Row) => ((op = "update"), (payload = p), b),
@@ -191,8 +227,17 @@ function builder(clientName: string, uid: string | null, table: string) {
       filters.push((r) => alts.some((a) => a.o === "eq" && String(r[a.k]) === a.v));
       return b;
     },
-    not: () => b,
-    order: () => b,
+    gt: (k: string, v: never) => (filters.push((r) => (r[k] as never) > v), b),
+    lt: (k: string, v: never) => (filters.push((r) => (r[k] as never) < v), b),
+    // `.not(col, "is", null)` (o único uso nos caminhos exercitados); outros operadores não filtram.
+    not: (k: string, o: string, v: unknown) => (
+      o === "is" && v === null && filters.push((r) => (r[k] ?? null) !== null),
+      b
+    ),
+    order: (k: string, o?: { ascending?: boolean }) => (
+      (sort = { k, asc: o?.ascending !== false }),
+      b
+    ),
     limit: (n: number) => ((limit = n), b),
     maybeSingle: () => ((single = true), b),
     single: () => ((single = true), b),
@@ -204,9 +249,15 @@ function builder(clientName: string, uid: string | null, table: string) {
   }
   function run() {
     const all = rows(table);
-    const hit = all
-      .filter((r) => rlsVisible(uid, table, r) && filters.every((f) => f(r)))
-      .slice(0, limit);
+    const matched = all.filter((r) => rlsVisible(uid, table, r, op) && filters.every((f) => f(r)));
+    if (sort) {
+      const { k, asc } = sort;
+      matched.sort(
+        (x, y) =>
+          (String(x[k]) < String(y[k]) ? -1 : String(x[k]) > String(y[k]) ? 1 : 0) * (asc ? 1 : -1),
+      );
+    }
+    const hit = matched.slice(0, limit);
     if (op === "select") {
       if (
         state.failSelect.some(
@@ -219,14 +270,14 @@ function builder(clientName: string, uid: string | null, table: string) {
     }
     if (op === "insert" || op === "upsert") {
       const row = { id: `${table}-${++seq}`, ...payload } as Row;
-      if (uid !== null && !rlsVisible(uid, table, row))
+      if (uid !== null && !rlsVisible(uid, table, row, op))
         return { data: null, error: { message: "new row violates row-level security policy" } };
       if (op === "upsert") {
         const existing = all.find((r) =>
           onConflict.every((k) => r[k] !== undefined && r[k] === row[k]),
         );
         if (existing) {
-          if (uid !== null && !rlsVisible(uid, table, existing))
+          if (uid !== null && !rlsVisible(uid, table, existing, op))
             return { data: null, error: { message: "new row violates row-level security policy" } };
           Object.assign(existing, payload);
           log(1);
