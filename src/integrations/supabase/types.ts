@@ -8025,6 +8025,7 @@ export type Database = {
         Args: { _owner_id: string; _user_id: string }
         Returns: boolean
       }
+      can_edit_task_finance: { Args: { _tenant: string }; Returns: boolean }
       can_join_presence_topic: { Args: { _topic: string }; Returns: boolean }
       can_manage_stay_authorizations: {
         Args: { _property_id: string; _user_id: string }

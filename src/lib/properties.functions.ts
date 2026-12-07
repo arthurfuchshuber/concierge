@@ -233,6 +233,10 @@ export const listMyProperties = createServerFn({ method: "GET" })
     const { userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "imoveis.read");
+    {
+      const meta = (context as { claims?: { user_metadata?: Record<string, unknown> } }).claims?.user_metadata;
+      if (meta?.["must_change_password"] === true) throw new Error("Troque a senha temporária antes de continuar.");
+    }
     // CRÍTICO: filtrar explicitamente por owner_id do próprio usuário.
     // Sem este filtro, a RLS `user_can_access_property` também autoriza
     // propriedades de contas onde ele é membro — vazando guias de outras
@@ -475,6 +479,18 @@ export const bulkUpdateProperties = createServerFn({ method: "POST" })
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "imoveis.bulk-edit", { resource: null });
     const sb = context.supabase;
+    {
+      // Só edita guias de contas das quais o usuário é titular ou membro ativo:
+      // administrador do SaaS visualizando outra conta fica somente leitura.
+      const own = await sb.from("properties").select("id, owner_id").in("id", data.ids);
+      if (own.error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", own.error);
+      const tenants = Array.from(new Set((own.data ?? []).map((r) => String((r as { owner_id: string }).owner_id))));
+      for (const t of tenants) {
+        if (t === context.userId) continue;
+        const { data: member } = await sb.rpc("is_account_member", { _user_id: context.userId, _owner_id: t });
+        if (!member) throw new Error("Esta conta está aberta somente para leitura.");
+      }
+    }
     const patch: Record<string, unknown> = Object.fromEntries(
       Object.entries(data.patch).map(([k, v]) => [k, v === "" ? null : v]),
     );
@@ -1086,6 +1102,17 @@ export const transferPropertyOwner = createServerFn({ method: "POST" })
       .maybeSingle();
     if (propErr) throw (await import("@/lib/db-errors.server")).safeDbError("properties", propErr);
     if (!prop) throw new Error("Imóvel não encontrado.");
+    {
+      // O imóvel precisa pertencer a uma conta que o usuário administra.
+      const tenant = (prop as { owner_id: string }).owner_id;
+      const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+      if (!isAdmin) {
+        const { data: canSee } = await context.supabase.rpc("user_can_access_property", { _user_id: context.userId, _property_id: data.propertyId });
+        if (!canSee) throw new Error("Acesso negado a este imóvel.");
+        const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+        await requireMemberPermission(context.supabase as never, context.userId, tenant, "clients_manage");
+      }
+    }
     const previousOwnerContactId = (prop as { owner_contact_id: string | null }).owner_contact_id;
 
     const { data: newOwner, error: ownerErr } = await supabaseAdmin

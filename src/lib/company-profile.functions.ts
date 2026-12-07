@@ -122,6 +122,11 @@ export const getMyCompany = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const { resolveProfileOwnerId } = await import("@/lib/account-scope.server");
     const ownerId: string = await resolveProfileOwnerId(supabase, userId, data.ownerId ?? null);
+    const empty = { isCompany: null as boolean | null, company: null as CompanyData | null, locked: [] as CompanyFieldKey[], checkedAt: null as string | null, complete: false };
+    if (ownerId !== userId) {
+      const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+      if (!isAdmin) return empty;
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await (supabaseAdmin as any).from("account_companies").select("*").eq("owner_id", ownerId).maybeSingle();
     if (error) throw new Error(error.message);
