@@ -411,6 +411,9 @@ export async function setCenterAllProperties(
   if (input.targetUserId === ctx.tenantId) {
     return { ok: true, message: "O titular da conta já atende todas as residências." };
   }
+  if (input.targetUserId === ctx.actorId) {
+    throw new Error("Você não pode alterar o próprio alcance de residências.");
+  }
 
   const client = await db();
   if (input.all) {

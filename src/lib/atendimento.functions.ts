@@ -99,6 +99,7 @@ export const getConversationAiQuestion = createServerFn({ method: "POST" })
       .select("internal_question, created_at")
       .eq("conversation_id", data.conversationId)
       .not("internal_question", "is", null)
+      .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false })
       .limit(1);
     const q = ((rows ?? []) as Array<{ internal_question?: string | null }>)[0]?.internal_question ?? null;
