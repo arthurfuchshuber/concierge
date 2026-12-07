@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
 import { ClampName } from "@/components/ui/clamp-name";
 import { enfileirarSituacao } from "@/lib/offline/situation-outbox";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -11,7 +11,6 @@ import {
   Camera,
   Video,
   FileText,
-  Download,
   Loader2,
   Trash2,
   Mic,
@@ -23,8 +22,6 @@ import {
   Wrench,
   ListChecks,
   MoreVertical,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useUndoableRecordDelete } from "@/hooks/useUndoableRecordDelete";
@@ -64,6 +61,7 @@ import {
 import { chamarServidor, enviarMidia, garantirToken } from "@/lib/media-upload";
 import type { ArrivalRow } from "@/lib/dashboard-arrival-types";
 import { useRestorableState } from "@/lib/window-restore";
+import { MediaLightbox } from "@/components/dashboard/MediaLightbox";
 
 /**
  * Categoria usada como último recurso quando, por algum motivo, a escolha
@@ -150,13 +148,13 @@ export function AudioPlayer({ url, durationMs }: { url: string; durationMs: numb
           }
         }}
         aria-label={playing ? "Pausar áudio" : "Tocar áudio"}
-        className="grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white"
+        className="grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
       >
         {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
       </button>
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border/70">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] transition-[width] duration-150"
+          className="h-full rounded-full bg-gradient-to-r from-brand-purple to-brand-magenta transition-[width] duration-150"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -490,7 +488,7 @@ function RecordEditDialog({
               type="button"
               onClick={save}
               disabled={saving || (requiresTitle && !title.trim())}
-              className="rounded-[0.3rem] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-3 py-1.5 text-[10.5px] font-bold text-white disabled:from-muted disabled:to-muted disabled:text-muted-foreground"
+              className="rounded-[0.3rem] bg-gradient-to-br from-brand-purple to-brand-magenta px-3 py-1.5 text-[10.5px] font-bold text-white disabled:from-muted disabled:to-muted disabled:text-muted-foreground"
             >
               Salvar
             </button>
@@ -508,41 +506,31 @@ function RecordBlock({
   propertyId = null,
   target = {},
   onChanged = () => {},
+  propertyName = null,
 }: {
   group: RecordGroup;
   onDelete: (ids: string[]) => void;
   propertyId?: string | null;
+  /** Imóvel na linha de baixo do título do visualizador. */
+  propertyName?: string | null;
   target?: { logId?: string; reservationId?: string };
   onChanged?: () => void;
 }) {
   const head = group.items[0];
+  // Índice dentro de `visual` (fotos e vídeos) da mídia aberta no `MediaLightbox`.
   const [viewIndex, setViewIndex] = useState<number | null>(null);
   const [editing, setEditing] = useRestorableState("ReservationRecords:RecordBlock:editing", false, { perInstance: true });
 
   const mediaItems = group.items.filter((it) => it.kind !== "note" && it.url);
   const body = group.items.find((it) => it.body)?.body ?? null;
-  const viewing = viewIndex != null ? (mediaItems[viewIndex] ?? null) : null;
-  const total = mediaItems.length;
-  const [maxItem, setMaxItem] = useRestorableState<ReservationRecord | null>("ReservationRecords:RecordBlock:maxItem", null, { perInstance: true });
-  const railRef = useRef<HTMLDivElement | null>(null);
-  const scrollToIdx = (i: number, smooth = true) => {
-    if (total === 0) return;
-    const idx = (i + total) % total;
-    const el = railRef.current;
-    if (el) el.scrollTo({ left: idx * el.clientWidth, behavior: smooth ? "smooth" : "auto" });
-    setViewIndex(idx);
+  const visual = mediaItems.filter((it) => it.kind === "photo" || it.kind === "video");
+  /** Foto/vídeo abre no visualizador do sistema; áudio e arquivo abrem no player/leitor do navegador. */
+  const openMedia = (it: ReservationRecord) => {
+    const i = visual.findIndex((v) => v.id === it.id);
+    if (i >= 0) setViewIndex(i);
+    else if (it.url) window.open(it.url, "_blank", "noopener,noreferrer");
   };
-  // Ao abrir a galeria, posiciona o trilho no anexo tocado.
-  const opened = viewIndex != null;
-  useEffect(() => {
-    if (!opened) return;
-    const t = window.setTimeout(() => {
-      const el = railRef.current;
-      if (el && viewIndex != null) el.scrollTo({ left: viewIndex * el.clientWidth });
-    }, 30);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened]);
+  const lightboxTitle = (CATEGORY_BY_KEY.get(head.category) ?? CATEGORIES[4]).label;
 
   return (
     <div
@@ -632,7 +620,7 @@ function RecordBlock({
               <MediaThumb
                 key={it.id}
                 item={it}
-                onOpen={() => setViewIndex(i)}
+                onOpen={openMedia}
                 more={mediaItems.length > 3 && i === 2 ? mediaItems.length - 2 : 0}
                 className={i === 0 ? "" : i === 1 ? "rotate-[3deg]" : "rotate-[6deg]"}
               />
@@ -642,8 +630,8 @@ function RecordBlock({
       </div>
 
       {head.taskId && (
-        <div className="mx-2.5 mb-2.5 flex items-center gap-1.5 rounded-lg border border-[#E82DAE]/30 bg-[#E82DAE]/[0.07] px-2 py-1.5 text-[11px] text-foreground/80">
-          <ListChecks className="size-3.5 shrink-0 text-[#E82DAE]" />
+        <div className="mx-2.5 mb-2.5 flex items-center gap-1.5 rounded-lg border border-brand-magenta/30 bg-brand-magenta/[0.07] px-2 py-1.5 text-[11px] text-foreground/80">
+          <ListChecks className="size-3.5 shrink-0 text-brand-magenta" />
           <span>
             Virou <b className="font-semibold">pendência</b> no Kanban
           </span>
@@ -665,128 +653,24 @@ function RecordBlock({
         </div>
       )}
 
-      <Dialog open={!!viewing} onOpenChange={(v) => !v && setViewIndex(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 sm:max-w-lg">
-          <DialogHeader className="px-4 pb-2.5 pt-3 pr-12 text-left">
-            <DialogTitle className="flex min-w-0 items-center gap-2 text-sm font-bold leading-5 text-foreground">
-              <span className="min-w-0 truncate">
-                {viewing?.fileName ?? KIND_LABEL[viewing?.kind ?? "file"]}
-              </span>
-              {total > 1 && viewIndex != null && (
-                <span className="shrink-0 text-[11px] font-normal tabular-nums text-muted-foreground">
-                  {viewIndex + 1}/{total}
-                </span>
-              )}
-            </DialogTitle>
-          </DialogHeader>
-          {/* GALERIA (28/09/2026): trilho horizontal com todos os anexos, um
-              por vez com encaixe; vídeo nunca toca sozinho; tocar maximiza. */}
-          <div className="relative pb-3">
-            <div
-              ref={railRef}
-              onScroll={(e) => {
-                const el = e.currentTarget;
-                const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
-                if (i !== viewIndex && i >= 0 && i < total) {
-                  el.querySelectorAll("video, audio").forEach((m) => (m as HTMLMediaElement).pause());
-                  setViewIndex(i);
-                }
-              }}
-              className="ds-scroll-x flex w-full snap-x snap-mandatory"
-            >
-              {mediaItems.map((it) => (
-                <div key={it.id} className="w-full min-w-0 shrink-0 snap-center px-3">
-                  <div className="relative grid h-[52vh] max-h-[420px] w-full min-w-0 place-items-center overflow-hidden rounded-lg bg-black/90">
-                    {it.kind === "photo" && it.url && (
-                      <button type="button" onClick={() => setMaxItem(it)} className="absolute inset-0" aria-label="Maximizar foto">
-                        <img src={it.url} alt={it.fileName ?? "Foto"} className="absolute inset-0 h-full w-full object-contain" loading="lazy" />
-                      </button>
-                    )}
-                    {it.kind === "video" && it.url && (
-                      <video
-                        src={`${it.url}#t=0.1`}
-                        controls
-                        preload="metadata"
-                        playsInline
-                        className="absolute inset-0 h-full w-full object-contain"
-                      />
-                    )}
-                    {it.kind === "audio" && it.url && (
-                      <div className="w-full px-4">
-                        <AudioPlayer url={it.url} durationMs={it.durationMs} />
-                      </div>
-                    )}
-                    {it.kind === "file" && it.url && (
-                      <a
-                        href={it.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex max-w-[90%] items-center gap-2 rounded-md bg-secondary px-3 py-2 text-foreground"
-                      >
-                        <FileText className="size-4 shrink-0" />
-                        <span className="min-w-0 truncate text-xs">{it.fileName ?? "Arquivo"}</span>
-                        <Download className="size-3.5 shrink-0" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {total > 1 && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Anterior"
-                  onClick={() => scrollToIdx((viewIndex ?? 0) - 1)}
-                  className="absolute left-5 top-[26vh] z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm sm:top-[210px]"
-                >
-                  <ChevronLeft className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Próximo"
-                  onClick={() => scrollToIdx((viewIndex ?? 0) + 1)}
-                  className="absolute right-5 top-[26vh] z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm sm:top-[210px]"
-                >
-                  <ChevronRight className="size-4" />
-                </button>
-                <div className="ds-scroll-x mt-2 flex gap-1.5 px-3">
-                  {mediaItems.map((it, i) => (
-                    <button
-                      key={it.id}
-                      type="button"
-                      onClick={() => scrollToIdx(i)}
-                      aria-label={`Ir para o anexo ${i + 1}`}
-                      className={`relative size-11 shrink-0 overflow-hidden rounded-md bg-secondary transition-opacity ${
-                        i === viewIndex ? "opacity-100 ring-2 ring-primary" : "opacity-55"
-                      }`}
-                    >
-                      {it.kind === "photo" && it.url ? (
-                        <img src={it.url} alt="" className="absolute inset-0 size-full object-cover" loading="lazy" />
-                      ) : it.kind === "video" && it.url ? (
-                        <video src={`${it.url}#t=0.1`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" />
-                      ) : (
-                        <span className="grid size-full place-items-center text-muted-foreground">
-                          {it.kind === "audio" ? <Mic className="size-3.5" /> : <FileText className="size-3.5" />}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!maxItem} onOpenChange={(v) => !v && setMaxItem(null)}>
-        <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-none gap-0 overflow-hidden bg-black p-0 sm:max-w-5xl">
-          <DialogTitle className="sr-only">{maxItem?.fileName ?? "Anexo"}</DialogTitle>
-          {maxItem?.url && (
-            <img src={maxItem.url} alt={maxItem.fileName ?? "Foto"} className="block max-h-[90dvh] w-full object-contain" />
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* VISUALIZADOR ÚNICO (mockup Fin-23, 19/11/2026): foto e vídeo abrem no `MediaLightbox`, como em todo o sistema. */}
+      {viewIndex != null && visual.length > 0 && (
+        <MediaLightbox
+          media={visual.map((it) => ({
+            id: it.id,
+            kind: it.kind,
+            url: it.url,
+            durationMs: it.durationMs,
+            author: it.createdByName,
+            createdAt: it.createdAt,
+          }))}
+          startIndex={Math.min(viewIndex, visual.length - 1)}
+          title={lightboxTitle}
+          subtitle={propertyName}
+          author={head.createdByName ?? "Equipe"}
+          onClose={() => setViewIndex(null)}
+        />
+      )}
     </div>
   );
 }
@@ -834,7 +718,7 @@ function CategorySheet({
                   </span>
                 </span>
                 {c.createsTask && (
-                  <span className="shrink-0 rounded bg-[#E82DAE]/10 px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-wider text-[#E82DAE]">
+                  <span className="shrink-0 rounded bg-brand-magenta/10 px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-wider text-brand-magenta">
                     pendência
                   </span>
                 )}
@@ -1031,7 +915,7 @@ export function ReservationRecordsDialog({
                 onClick={() => setFilter("all")}
                 className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   filter === "all"
-                    ? "border-transparent bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white"
+                    ? "border-transparent bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
                     : "border-border/60 bg-card text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -1044,7 +928,7 @@ export function ReservationRecordsDialog({
                   onClick={() => setFilter(c.key)}
                   className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     filter === c.key
-                      ? "border-transparent bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white"
+                      ? "border-transparent bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
                       : `bg-card ${c.tone}`
                   }`}
                 >
@@ -1087,6 +971,7 @@ export function ReservationRecordsDialog({
                         group={g}
                         onDelete={deleteRecord}
                         propertyId={row.propertyId}
+                        propertyName={row.propertyName}
                         target={target}
                         onChanged={invalidate}
                       />

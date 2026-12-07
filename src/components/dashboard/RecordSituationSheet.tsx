@@ -196,7 +196,7 @@ export function DictationField({
 
       <div
         className={`flex items-start gap-2 rounded-[0.3rem] border bg-background/60 px-2.5 py-2 ${
-          recording ? "border-[#E82DAE]/60" : "border-border/60"
+          recording ? "border-brand-magenta/60" : "border-border/60"
         }`}
       >
         {multiline ? (
@@ -941,7 +941,7 @@ export function RecordSituationSheet({
               guardado deste mesmo imóvel e reserva — na folha limpa do dia a
               dia esta faixa não existe. */}
           {rascunho && (
-            <div className="rounded-[0.35rem] border border-[#E82DAE]/30 bg-[#7C1AD8]/[0.07] px-3 py-2.5">
+            <div className="rounded-[0.35rem] border border-brand-magenta/30 bg-brand-purple/[0.07] px-3 py-2.5">
               <div className="flex items-start gap-2">
                 <RotateCcw className="mt-px size-3.5 shrink-0 text-[#c084fc]" />
                 <div className="min-w-0 flex-1">
@@ -965,7 +965,7 @@ export function RecordSituationSheet({
                 <button
                   type="button"
                   onClick={retomarRascunho}
-                  className="rounded-[0.3rem] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-3 py-1.5 text-[11px] font-bold text-white"
+                  className="rounded-[0.3rem] bg-gradient-to-br from-brand-purple to-brand-magenta px-3 py-1.5 text-[11px] font-bold text-white"
                 >
                   Retomar
                 </button>
@@ -1065,7 +1065,7 @@ export function RecordSituationSheet({
                         className={`block h-full transition-[width] duration-300 ${
                           (pctPorItem[it.key] ?? 0) >= 100
                             ? "bg-emerald-500"
-                            : "bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]"
+                            : "bg-gradient-to-r from-brand-purple to-brand-magenta"
                         }`}
                         style={{ width: `${pctPorItem[it.key] ?? 0}%` }}
                       />
@@ -1094,7 +1094,7 @@ export function RecordSituationSheet({
                 <button
                   type="button"
                   onClick={() => galleryRef.current?.click()}
-                  className="grid size-[62px] place-items-center rounded-[0.25rem] border border-dashed border-[#E82DAE]/45 bg-[#E82DAE]/[0.07] text-[#E82DAE] transition-colors hover:bg-[#E82DAE]/[0.12]"
+                  className="grid size-[62px] place-items-center rounded-[0.25rem] border border-dashed border-brand-magenta/45 bg-brand-magenta/[0.07] text-brand-magenta transition-colors hover:bg-brand-magenta/[0.12]"
                   aria-label="Adicionar mais uma mídia a esta situação"
                   title="Adicionar mais uma mídia a esta situação"
                 >
@@ -1149,9 +1149,9 @@ export function RecordSituationSheet({
               onClick={() => setView("repeat")}
               className="flex w-full items-center gap-3 rounded-[0.35rem] border border-border/60 bg-background/60 px-3 py-3 text-left"
             >
-              <Repeat className="size-[18px] shrink-0 text-[#E82DAE]" />
+              <Repeat className="size-[18px] shrink-0 text-brand-magenta" />
               <span className="text-[13px] font-bold text-foreground">Repetir</span>
-              <span className="ml-auto min-w-0 truncate text-[12.5px] font-semibold text-[#E82DAE]">
+              <span className="ml-auto min-w-0 truncate text-[12.5px] font-semibold text-brand-magenta">
                 {repeat
                   ? describeFrequency(repeat.unit, repeat.interval, Number(repeat.start.slice(8, 10)))
                   : agendaMode === "date"
@@ -1342,7 +1342,7 @@ export function RecordSituationSheet({
           <div className="mx-4 mb-3 shrink-0 rounded-[0.3rem] bg-amber-500/[0.07] px-3 py-2">
             <div className="h-1 w-full overflow-hidden rounded-full bg-amber-500/20">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] transition-[width] duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-brand-purple to-brand-magenta transition-[width] duration-300"
                 style={{ width: `${Math.max(3, pctGeral)}%` }}
               />
             </div>
@@ -1358,7 +1358,7 @@ export function RecordSituationSheet({
             <button
               type="button"
               onClick={() => setView("form")}
-              className="inline-flex h-10 w-full items-center justify-center rounded-[10px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-[13px] font-bold text-white"
+              className="inline-flex h-10 w-full items-center justify-center rounded-[10px] bg-gradient-to-br from-brand-purple to-brand-magenta text-[13px] font-bold text-white"
             >
               Concluir
             </button>
@@ -1380,7 +1380,7 @@ export function RecordSituationSheet({
             type="button"
             disabled={!canSave}
             onClick={save}
-            className="inline-flex items-center gap-1.5 rounded-[0.3rem] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-3.5 py-2 text-[12px] font-bold text-white disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-[0.3rem] bg-gradient-to-br from-brand-purple to-brand-magenta px-3.5 py-2 text-[12px] font-bold text-white disabled:opacity-40"
           >
             {saving && <Loader2 className="size-3.5 animate-spin" />}
             {progresso

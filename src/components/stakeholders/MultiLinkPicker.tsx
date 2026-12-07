@@ -79,7 +79,7 @@ export function MultiLinkPicker({
   if (variant === "menu") {
     return (
       <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
-        <DialogContent className="grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-[300px] gap-3 overflow-y-auto rounded-sm p-4">
+        <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-[300px] flex-col gap-3 overflow-hidden rounded-sm p-4">
           <DialogHeader className="space-y-0 text-left">
             <DialogTitle className="text-[13.5px] font-bold">{title}</DialogTitle>
             <DialogDescription className="sr-only">{description ?? title}</DialogDescription>
@@ -95,7 +95,8 @@ export function MultiLinkPicker({
               />
             </div>
           )}
-          <div className="max-h-[46dvh] overflow-y-auto">
+          {/* Só a lista rola; a casca da janela não (cabeçalho, busca e botão ficam fixos). */}
+          <div className="max-h-[46dvh] min-h-0 flex-1 overflow-y-auto">
             {visible.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
             ) : (
@@ -128,7 +129,7 @@ export function MultiLinkPicker({
             type="button"
             onClick={confirm}
             disabled={saving || selected.length === 0}
-            className="ds-3d ds-3d-hover relative flex h-10 w-full items-center justify-center overflow-hidden rounded-md bg-card text-[12px] font-bold text-foreground disabled:opacity-40"
+            className="ds-3d ds-3d-hover relative flex h-10 w-full shrink-0 items-center justify-center overflow-hidden rounded-md bg-card text-[12px] font-bold text-foreground disabled:opacity-40"
           >
             {saving ? (
               <Loader2 className="size-4 animate-spin" />

@@ -10,7 +10,6 @@ import {
   Camera,
   Check,
   CircleAlert,
-  ChevronLeft,
   ChevronRight,
   FileText,
   Loader2,
@@ -47,8 +46,8 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { hojeExtenso } from "@/components/ui/tela-cheia-top";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PropertyCover } from "@/components/ds/PropertyCover";
 import { PropertyPendingWindow, RecurrenceChip, useRecurrences } from "@/components/dashboard/RecurrencePanels";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -1471,7 +1470,7 @@ function OpenRecordCard({
           <button
             type="button"
             onClick={onResolve}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[#0e9f6e] text-[13px] font-bold text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-emerald-600 text-[13px] font-bold text-white transition-opacity hover:opacity-90"
           >
             <Check className="size-[13px]" strokeWidth={2.6} />
             Marcar como resolvido
@@ -2311,41 +2310,13 @@ function MoreRecordsBody({
   const viewLabel = isGrid ? "Ver em lista" : "Ver em galeria";
   return (
     <>
-      <div className="relative flex h-[184px] shrink-0 flex-col justify-end overflow-hidden bg-secondary/60 px-[14px] pb-[30px] [--more-fade:var(--background)] lg:h-[176px] lg:px-5 lg:pb-7 lg:[--more-fade:var(--panel)]">
-        <div aria-hidden className="absolute inset-0 origin-center scale-[1.04] [filter:blur(1.5px)_brightness(.9)]">
-          <CoverImage urls={covers} empty={false} />
-        </div>
-        <div
-          aria-hidden
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(180deg,rgba(20,14,8,.55) 0%,rgba(20,14,8,.12) 32%,rgba(20,14,8,.10) 50%,rgba(20,14,8,.62) 82%,var(--more-fade) 100%)",
-          }}
-        />
-        {/* Celular: a data e o "‹ Voltar" sobre a foto, nos mesmos lugares da página. */}
-        <p className="absolute left-[14px] right-24 top-5 z-[1] truncate text-[10.5px] font-bold uppercase leading-[13px] tracking-[0.2em] text-[#ecd9a6] lg:hidden">
-          {hojeExtenso()}
-        </p>
-        <DialogClose className="absolute right-[14px] top-[13px] z-[1] inline-flex h-[26px] items-center gap-0.5 rounded-[8px] bg-black/35 pl-1.5 pr-2.5 text-[12px] font-bold text-white/90 backdrop-blur-[6px] transition-colors hover:bg-black/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
-          <ChevronLeft className="size-[15px]" strokeWidth={2.4} />
-          Voltar
-        </DialogClose>
-        <div className="relative z-[1] hidden text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80 lg:block">
-          Mais registros do imóvel
-        </div>
-        <DialogTitle
-          className="relative z-[1] mt-[5.5px] block truncate font-display text-[18px] font-bold leading-[28px] text-white lg:mt-1 lg:text-[17px] lg:leading-[24px]"
-          title={group.label}
-        >
-          {group.label}
-        </DialogTitle>
-        {group.sublabel ? (
-          <div className="relative z-[1] mt-1.5 truncate text-[13.5px] font-bold leading-[19.5px] text-white/90 lg:mt-0.5 lg:text-[12.5px] lg:leading-[18px]">
-            {group.sublabel}
-          </div>
-        ) : null}
-      </div>
+      {/* Capa padrão do imóvel (`PropertyCover`, regra de 02/12/2026); o "X" de canto vem do `cover` do DialogContent. */}
+      <PropertyCover
+        urls={covers}
+        eyebrow="Mais registros do imóvel"
+        title={group.label}
+        sub={group.sublabel || undefined}
+      />
       <div className="shrink-0 px-[14px] pb-3 lg:px-5">
         <SearchActionRow
           value={q}
@@ -2886,7 +2857,7 @@ function RecordTextEditor({
           type="button"
           onClick={save}
           disabled={saving || (requiresTitle && !title.trim())}
-          className="rounded-[0.3rem] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-3 py-1.5 text-[10.5px] font-bold text-white disabled:from-muted disabled:to-muted disabled:text-muted-foreground"
+          className="rounded-[0.3rem] bg-gradient-to-br from-brand-purple to-brand-magenta px-3 py-1.5 text-[10.5px] font-bold text-white disabled:from-muted disabled:to-muted disabled:text-muted-foreground"
         >
           Salvar
         </button>
@@ -3712,7 +3683,7 @@ function ResolveDialog({
               type="button"
               disabled={resolve.isPending || (needsWho && !payerId) || (needsWhoPaid && !paidById)}
               onClick={() => resolve.mutate()}
-              className="flex-1 rounded-[0.3rem] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] py-2 text-center text-[10.5px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="flex-1 rounded-[0.3rem] bg-gradient-to-br from-brand-purple to-brand-magenta py-2 text-center text-[10.5px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {resolve.isPending ? "Salvando…" : "Confirmar"}
             </button>
