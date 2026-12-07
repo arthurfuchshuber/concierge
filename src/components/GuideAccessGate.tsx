@@ -751,7 +751,7 @@ export function GuideAccessGate({
                 className={cn(
                   "h-1 rounded-full transition-all",
                   step === 1
-                    ? "w-6 bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]"
+                    ? "w-6 bg-gradient-to-r from-brand-purple to-brand-magenta"
                     : "w-3 bg-[#a855f7]/25",
                 )}
               />
@@ -759,7 +759,7 @@ export function GuideAccessGate({
                 className={cn(
                   "h-1 rounded-full transition-all",
                   step === 2
-                    ? "w-6 bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]"
+                    ? "w-6 bg-gradient-to-r from-brand-purple to-brand-magenta"
                     : "w-3 bg-[#a855f7]/25",
                 )}
               />
@@ -1516,7 +1516,7 @@ function QuestionBlock({
           className={cn(
             "flex-1 h-[42px] rounded-[12px] text-[13.5px] font-bold border transition-all",
             answer === "yes"
-              ? "bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] text-white border-transparent"
+              ? "bg-gradient-to-r from-brand-purple to-brand-magenta text-white border-transparent"
               : "border-border text-muted-foreground hover:text-foreground",
           )}
         >
@@ -1816,7 +1816,7 @@ function PrimaryButton({
       disabled={loading}
       className={cn(
         "group relative w-full h-[44px] rounded-full text-[13.5px] font-semibold text-white border-0",
-        "bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] hover:brightness-110",
+        "bg-gradient-to-r from-brand-purple to-brand-magenta hover:brightness-110",
         "shadow-[0_10px_30px_-8px_rgba(232,45,174,0.55)]",
         "transition-all duration-200 hover:translate-y-[-1px]",
         "active:translate-y-0 active:scale-[0.99]",

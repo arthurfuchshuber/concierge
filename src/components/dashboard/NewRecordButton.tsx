@@ -270,7 +270,7 @@ export function NewRecordButton() {
                 setSheet({ propertyId: ids[0], propertyIds: ids, reservationId, category });
                 setOpen(false);
               }}
-              className="ds-surface inline-flex h-10 w-full items-center justify-center gap-1.5 bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-2 text-[13px] font-bold text-white disabled:opacity-40"
+              className="ds-surface inline-flex h-10 w-full items-center justify-center gap-1.5 bg-gradient-to-br from-brand-purple to-brand-magenta px-2 text-[13px] font-bold text-white disabled:opacity-40"
             >
               <span className="truncate">
                 {step === 2 && link === "imovel" && multiSel.length > 0

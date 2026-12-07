@@ -131,6 +131,7 @@ import { UNDO_WINDOW_MS } from "@/components/UndoActionBar";
 import { cn } from "@/lib/utils";
 import { guideUrl } from "@/lib/site-url";
 import { useRestorableState } from "@/lib/window-restore";
+import { toWhatsappNumber } from "@/lib/masks";
 
 /** Contexto para que qualquer bloco de texto do guia (incluindo a lista de
  *  passos) renderize `[[tag:...]]` como link clicável e `[[info:...]]` com o
@@ -2940,7 +2941,7 @@ function Guide({ data }: { data: GuideOk }) {
                               <Phone className="size-3.5" />
                             </a>
                             <a
-                              href={`https://wa.me/${String(p.host_phone).replace(/\D/g, "")}`}
+                              href={`https://wa.me/${toWhatsappNumber(String(p.host_phone), (p as { country?: string | null }).country ?? "BR")}`}
                               target="_blank"
                               rel="noreferrer"
                               aria-label="WhatsApp"

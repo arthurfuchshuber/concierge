@@ -329,7 +329,7 @@ function DecisionButtons({ onDecide }: { onDecide: (decision: "approve" | "norma
       <button
         type="button"
         onClick={() => onDecide("approve")}
-        className="flex h-10 items-center justify-center rounded-lg bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-[12.5px] font-bold text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
+        className="flex h-10 items-center justify-center rounded-lg bg-gradient-to-br from-brand-purple to-brand-magenta text-[12.5px] font-bold text-white transition-opacity hover:opacity-90 active:scale-[0.98]"
       >
         Aprovar completa
       </button>
@@ -357,7 +357,7 @@ function ApprovalWindowRow({
   return (
     <div
       className={`relative border-t border-foreground/[0.08] px-[18px] py-3 ${
-        focused ? "bg-foreground/[0.07] shadow-[inset_2px_0_0_#a855f7]" : ""
+        focused ? "bg-foreground/[0.07] shadow-[inset_2px_0_0_var(--color-brand-purple)]" : ""
       }`}
     >
       <div
@@ -368,7 +368,7 @@ function ApprovalWindowRow({
         }}
       >
         <div className="min-w-0">
-          <p className="break-words text-[14.5px] font-bold leading-[1.25]">{item.propertyName}</p>
+          <p className="ds-card-title break-words leading-[1.25]">{item.propertyName}</p>
           <OwnerLine
             name={item.ownerName}
             phone={item.ownerPhone}

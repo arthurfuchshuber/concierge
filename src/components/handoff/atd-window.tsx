@@ -118,7 +118,7 @@ export function WinSearch({ value, onChange, placeholder }: { value: string; onC
 export const BTN_SOFT =
   "grid h-9 flex-1 place-items-center rounded-[10px] bg-foreground/[0.06] text-[12.5px] font-semibold text-foreground transition-colors hover:bg-foreground/[0.1] disabled:opacity-50";
 export const BTN_BRAND =
-  "inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-[12.5px] font-bold text-white disabled:opacity-50";
+  "inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-gradient-to-br from-brand-purple to-brand-magenta text-[12.5px] font-bold text-white disabled:opacity-50";
 
 export function WinLabel({ children }: { children: ReactNode }) {
   return <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{children}</span>;

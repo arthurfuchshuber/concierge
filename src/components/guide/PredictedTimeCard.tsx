@@ -193,7 +193,7 @@ export function PredictedTimeCard({
           className={cn(
             "h-10 flex-[1.3] rounded-[10px] border text-[12.5px] font-extrabold transition-colors",
             dateChoice === "original"
-              ? "border-[#e82dae]/50 bg-[#e82dae]/[0.14] text-[#ff8ade]"
+              ? "border-brand-magenta/50 bg-brand-magenta/[0.14] text-[#ff8ade]"
               : "border-border/60 bg-foreground/[0.04] text-foreground/85",
           )}
         >
@@ -208,7 +208,7 @@ export function PredictedTimeCard({
           className={cn(
             "h-10 flex-1 rounded-[10px] border text-[12.5px] font-bold transition-colors",
             dateChoice === "alt"
-              ? "border-[#e82dae]/50 bg-[#e82dae]/[0.14] text-[#ff8ade]"
+              ? "border-brand-magenta/50 bg-brand-magenta/[0.14] text-[#ff8ade]"
               : "border-border/60 bg-foreground/[0.04] text-foreground/85",
           )}
         >
@@ -222,7 +222,7 @@ export function PredictedTimeCard({
           className={cn(
             "flex size-10 shrink-0 items-center justify-center rounded-[10px] border transition-colors",
             dateChoice === "custom"
-              ? "border-[#e82dae]/50 bg-[#e82dae]/[0.14] text-[#ff8ade]"
+              ? "border-brand-magenta/50 bg-brand-magenta/[0.14] text-[#ff8ade]"
               : "border-border/60 bg-foreground/[0.04] text-foreground/70",
           )}
         >
@@ -263,7 +263,7 @@ export function PredictedTimeCard({
               !enabled
                 ? "cursor-not-allowed bg-foreground/[0.03] text-muted-foreground/40"
                 : selectedTime === time
-                  ? "bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] text-white"
+                  ? "bg-gradient-to-r from-brand-purple to-brand-magenta text-white"
                   : "bg-foreground/[0.05] text-foreground hover:bg-foreground/[0.09]",
             )}
           >
@@ -286,7 +286,7 @@ export function PredictedTimeCard({
         type="button"
         disabled={!selectedTime || saving}
         onClick={handleConfirm}
-        className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] text-sm font-extrabold text-white transition-opacity disabled:opacity-40"
+        className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-r from-brand-purple to-brand-magenta text-sm font-extrabold text-white transition-opacity disabled:opacity-40"
       >
         {saving && <Loader2 className="size-4 animate-spin" />}
         {saved ? "Horário confirmado ✓" : "Confirmar horário"}

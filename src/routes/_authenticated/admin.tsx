@@ -517,7 +517,7 @@ function AdminLayout() {
                             {active && (
                               <span
                                 aria-hidden
-                                className="absolute -left-[15px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-[3px] bg-gradient-to-b from-[#7C1AD8] to-[#E82DAE]"
+                                className="absolute -left-[15px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-[3px] bg-gradient-to-b from-brand-purple to-brand-magenta"
                               />
                             )}
                             {c.label}
@@ -552,7 +552,7 @@ function AdminLayout() {
                 {active && !collapsed && (
                   <span
                     aria-hidden
-                    className="absolute -left-2 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-[3px] bg-gradient-to-b from-[#7C1AD8] to-[#E82DAE]"
+                    className="absolute -left-2 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-[3px] bg-gradient-to-b from-brand-purple to-brand-magenta"
                   />
                 )}
                 <Icon
@@ -563,7 +563,7 @@ function AdminLayout() {
                     10/10/2026: "para não confundir"), não mais no canto. */}
                 {!collapsed && <span className="truncate">{item.label}</span>}
                 {badge > 0 && !collapsed && (
-                  <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-1.5 text-[10px] font-extrabold text-white">
+                  <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta px-1.5 text-[10px] font-extrabold text-white">
                     {badge}
                   </span>
                 )}
@@ -723,7 +723,7 @@ function AdminLayout() {
                     {peopleActive && (
                       <span
                         aria-hidden
-                        className="absolute -top-2 h-[3px] w-7 rounded-b-[3px] bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]"
+                        className="absolute -top-2 h-[3px] w-7 rounded-b-[3px] bg-gradient-to-r from-brand-purple to-brand-magenta"
                       />
                     )}
                     <span
@@ -797,7 +797,7 @@ function AdminLayout() {
                   {active && (
                     <span
                       aria-hidden
-                      className="absolute -top-2 h-[3px] w-7 rounded-b-[3px] bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]"
+                      className="absolute -top-2 h-[3px] w-7 rounded-b-[3px] bg-gradient-to-r from-brand-purple to-brand-magenta"
                     />
                   )}
                   <span
@@ -815,7 +815,7 @@ function AdminLayout() {
                     {shortLabel}
                   </span>
                   {badge > 0 && (
-                    <span className="absolute top-0 right-[18%] grid h-[15px] min-w-[15px] place-items-center rounded-full bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-1 text-[9px] font-extrabold text-white ring-2 ring-background">
+                    <span className="absolute top-0 right-[18%] grid h-[15px] min-w-[15px] place-items-center rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta px-1 text-[9px] font-extrabold text-white ring-2 ring-background">
                       {badge}
                     </span>
                   )}

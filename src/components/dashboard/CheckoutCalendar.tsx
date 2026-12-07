@@ -91,7 +91,7 @@ export function CheckoutCalendar({
               aria-pressed={sel}
               className={`relative mx-auto grid size-[26px] place-items-center rounded-full text-[12px] tabular-nums ${
                 sel
-                  ? "bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] font-bold text-white"
+                  ? "bg-gradient-to-br from-brand-purple to-brand-magenta font-bold text-white"
                   : iso === today
                     ? "font-bold text-foreground ring-[1.5px] ring-foreground/35"
                     : past

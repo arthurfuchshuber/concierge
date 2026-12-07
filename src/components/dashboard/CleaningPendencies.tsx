@@ -555,7 +555,7 @@ function TaskDetail({ t, row, onResolve }: { t: TaskRow; row: ArrivalRow; onReso
           <button
             type="button"
             onClick={onResolve}
-            className="h-9 flex-1 rounded-[5px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-xs font-bold text-white"
+            className="h-9 flex-1 rounded-[5px] bg-gradient-to-br from-brand-purple to-brand-magenta text-xs font-bold text-white"
           >
             Concluir pendência
           </button>

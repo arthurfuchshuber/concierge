@@ -36,7 +36,7 @@ export const FIN_FOOT = "shrink-0 bg-foreground/[0.03]";
 const BTN_CANCEL =
   "ds-surface inline-flex h-9 flex-1 items-center justify-center px-3 text-[13px] font-semibold text-foreground/80 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_16%,transparent)] transition-colors hover:bg-foreground/[0.04] disabled:opacity-60";
 const BTN_PRIMARY =
-  "ds-surface inline-flex h-9 flex-1 items-center justify-center gap-2 px-4 text-[13px] font-semibold bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white transition-opacity hover:opacity-90 disabled:opacity-50";
+  "ds-surface inline-flex h-9 flex-1 items-center justify-center gap-2 px-4 text-[13px] font-semibold bg-gradient-to-br from-brand-purple to-brand-magenta text-white transition-opacity hover:opacity-90 disabled:opacity-50";
 const FIELD =
   "flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-[12px] bg-card px-3 text-[14px] font-semibold text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_14%,transparent)] outline-none transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--foreground)_55%,transparent)] focus:shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--foreground)_55%,transparent)]";
 

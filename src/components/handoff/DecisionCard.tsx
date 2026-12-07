@@ -65,7 +65,7 @@ function Rich({ text }: { text: string }) {
 }
 
 const PRI =
-  "inline-flex h-8 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-[8px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-3 text-[12px] font-bold text-white";
+  "inline-flex h-8 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-[8px] bg-gradient-to-br from-brand-purple to-brand-magenta px-3 text-[12px] font-bold text-white";
 const SEC =
   "inline-flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-[8px] bg-sky-100 px-3 text-[12px] font-bold text-sky-900 transition-colors hover:bg-sky-200/70 dark:bg-sky-400/20 dark:text-sky-100";
 

@@ -699,7 +699,7 @@ export function PropertyAccessButton({ row }: { row: Row }) {
                     <button
                       type="button"
                       onClick={sendWhatsapp}
-                      className="inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-2 text-[12px] font-bold text-white"
+                      className="inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-gradient-to-br from-brand-purple to-brand-magenta px-2 text-[12px] font-bold text-white"
                     >
                       <Send className="size-3 shrink-0" />
                       <span className="truncate">{sendLabel}</span>

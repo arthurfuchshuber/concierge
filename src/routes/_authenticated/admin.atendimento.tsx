@@ -160,7 +160,7 @@ function AtendimentoPage() {
           <p className="mb-4 text-sm text-muted-foreground">
             A Central de Atendimento humano com encaminhamento da IA faz parte da assinatura ConciergeIA, com todos os recursos incluídos.
           </p>
-          <a href="/admin/administrativo?tab=assinatura" className="inline-flex h-9 items-center rounded-[10px] bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] px-4 text-[12.5px] font-bold text-white">
+          <a href="/admin/administrativo?tab=assinatura" className="inline-flex h-9 items-center rounded-[10px] bg-gradient-to-br from-brand-purple to-brand-magenta px-4 text-[12.5px] font-bold text-white">
             Ativar Assinatura
           </a>
         </div>

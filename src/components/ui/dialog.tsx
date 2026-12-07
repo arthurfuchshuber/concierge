@@ -183,7 +183,7 @@ DialogHeader.displayName = "DialogHeader";
  */
 export const WINDOW_FOOT_BUTTONS =
   "[&>button]:h-10 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:basis-0 [&>button]:rounded-[12px] [&>button]:px-3 [&>button]:text-[14px] [&>button]:font-semibold [&>a]:h-10 [&>a]:min-w-0 [&>a]:flex-1 [&>a]:basis-0 [&>a]:rounded-[12px] [&>a]:text-[14px] [&>a]:font-semibold " +
-  "[&>.bg-primary]:border-0 [&>.bg-primary]:bg-gradient-to-r [&>.bg-primary]:from-[#7C1AD8] [&>.bg-primary]:to-[#E82DAE] [&>.bg-primary]:text-white [&>.bg-primary]:shadow-none [&>.bg-primary:hover]:opacity-95 " +
+  "[&>.bg-primary]:border-0 [&>.bg-primary]:bg-gradient-to-r [&>.bg-primary]:from-brand-purple [&>.bg-primary]:to-brand-magenta [&>.bg-primary]:text-white [&>.bg-primary]:shadow-none [&>.bg-primary:hover]:opacity-95 " +
   "[&>.border-input]:border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] [&>.border-input]:bg-card [&>.border-input]:shadow-none";
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
