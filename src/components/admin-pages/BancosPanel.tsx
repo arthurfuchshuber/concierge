@@ -22,6 +22,7 @@ import {
 } from "@/lib/bank-account-label";
 import { cn } from "@/lib/utils";
 import { IntegrationShell, PrimaryAction } from "@/components/admin-pages/integration-window";
+import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 
 declare global {
   interface Window {
@@ -66,6 +67,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
   const tokenFn = useServerFn(getBankConnectToken);
   const syncFn = useServerFn(syncBankConnection);
   const disconnectFn = useServerFn(disconnectBank);
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   const [busy, setBusy] = useState<string | null>(null);
   const q = useBankConnections(true, ownerId);
 
@@ -96,7 +98,13 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
   }
 
   async function disconnect(itemId: string) {
-    if (!confirm("Desconectar este banco e revogar o consentimento?")) return;
+    const ok = await askConfirm({
+      title: "Desconectar banco?",
+      description: "A conexão com este banco é encerrada e o consentimento do Open Finance é revogado.",
+      confirmLabel: "Desconectar",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(itemId);
     try {
       await disconnectFn({ data: { itemId, ownerId } });
@@ -114,6 +122,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
   const totals = summarizeBanks(bankAccounts);
 
   return (
+    <>
     <IntegrationShell
       inWindow={inWindow}
       icon={<Landmark />}
@@ -193,6 +202,8 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
         );
       })}
     </IntegrationShell>
+    {confirmDialog}
+    </>
   );
 }
 
@@ -241,11 +252,18 @@ export function AsaasPanel({ inWindow = false, readOnly = false, ownerId = null 
   const q = useBankConnections(true, ownerId);
   const qc = useQueryClient();
   const disconnectFn = useServerFn(disconnectBank);
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   const [busy, setBusy] = useState(false);
   const item = asaasItem(q.data?.items ?? []);
   async function disconnect() {
     if (!item) return;
-    if (!confirm("Desconectar a API do Asaas desta conta?")) return;
+    const ok = await askConfirm({
+      title: "Desconectar Asaas?",
+      description: "A API do Asaas deixa de ser lida nesta conta.",
+      confirmLabel: "Desconectar",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await disconnectFn({ data: { itemId: item.malvo_item_id, ownerId } });
@@ -263,6 +281,7 @@ export function AsaasPanel({ inWindow = false, readOnly = false, ownerId = null 
     ? new Date(item.last_synced_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
     : null;
   return (
+    <>
     <IntegrationShell
       inWindow={inWindow}
       icon={<Wallet />}
@@ -321,6 +340,8 @@ export function AsaasPanel({ inWindow = false, readOnly = false, ownerId = null 
         Os dados chegam automaticamente pela API do Asaas — não há nada para conectar por aqui.
       </p>
     </IntegrationShell>
+    {confirmDialog}
+    </>
   );
 }
 

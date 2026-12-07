@@ -104,7 +104,7 @@ export function CompleteProfileDialog() {
   return (
     <Dialog open={open}>
       <DialogContent
-        className={`${q.data?.isAccountOwner ? "max-w-lg" : "max-w-sm"} max-h-[92vh] overflow-y-auto p-5 rounded-[var(--win-radius)] [&>button]:hidden`}
+        className={`${q.data?.isAccountOwner ? "max-w-lg" : "max-w-sm"} max-h-[92vh] p-5 rounded-[var(--win-radius)] [&>button]:hidden`}
         onEscapeKeyDown={(e) => e.preventDefault()}
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}

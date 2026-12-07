@@ -466,7 +466,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
                     <>
                       <span className="truncate" title={q.label}>{q.short}</span>
                       {q.key === "all_active" && count > 0 && (
-                        <span className="grid min-w-[18px] place-items-center rounded-full bg-gradient-to-br from-[#7c1ad8] to-[#e82dae] px-1 text-[10px] font-bold leading-[18px] text-white">
+                        <span className="grid min-w-[18px] place-items-center rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta px-1 text-[10px] font-bold leading-[18px] text-white">
                           {count}
                         </span>
                       )}

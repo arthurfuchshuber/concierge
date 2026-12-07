@@ -13,6 +13,8 @@
   /* ConciergeIA brand palette */
   --color-brand-purple: #7c1ad8;
   --color-brand-magenta: #e82dae;
+  /* Lilás de destaque (bordas e trilhas suaves do guia e do onboarding). */
+  --color-brand-lilac: #a855f7;
   --color-brand-cream: #fdf9f2;
   /* Status do Design System como cor (para bg-/from-/via-): mesmos valores das utilidades `ds-ok` e `ds-atencao`. */
   --color-ds-ok: #7fb79a;
@@ -536,7 +538,7 @@
   color: var(--muted-foreground);
 }
 .sg-phone-input .PhoneInput--focus {
-  border-color: color-mix(in oklab, #a855f7 60%, transparent);
+  border-color: color-mix(in oklab, var(--color-brand-lilac) 60%, transparent);
   background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 

@@ -248,6 +248,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { useHasSession } from "@/hooks/useHasSession";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { ConfirmActionDialog } from "@/components/permissions/ConfirmActionDialog";
+import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { computePropertyCells, type CellPart, type PropertyCells } from "@/lib/occupancy-cells";
 import { barBox, computeBarSegments, edgeBox, type BarSegment } from "@/lib/occupancy-bars";
 import { usePushWindow } from "@/hooks/usePushWindow";
@@ -822,6 +823,8 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   }, { perInstance: true });
   // Card em ação (para feedback imediato no toque, sem travar o quadro inteiro).
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
+  // Confirmações das ações do menu "⋮" (janela padrão, sem `confirm` nativo).
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   // Confirmação de antecipação (card com data futura).
   const [confirmAdvance, setConfirmAdvance] = useState<{
     row: ArrivalRow;
@@ -2920,13 +2923,14 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
       // nenhum valor de limpeza (só faz sentido na esteira de saída).
       onSkipCleaning:
         colMode === "checkout" || colMode === "stay" || colMode === "cleaning"
-          ? (row: ArrivalRow) => {
-              if (
-                !window.confirm(
-                  "Marcar que a limpeza NÃO será realizada? O card vai para Concluídos e o valor da limpeza não será contabilizado.",
-                )
-              )
-                return;
+          ? async (row: ArrivalRow) => {
+              const ok = await askConfirm({
+                title: "Limpeza não será realizada?",
+                description: "O card vai para Concluídos e o valor da limpeza não será contabilizado.",
+                confirmLabel: "Confirmar",
+                destructive: true,
+              });
+              if (!ok) return;
               runAdvance(row, colMode as "stay" | "checkout" | "cleaning", undefined, true);
             }
           : undefined,
@@ -2963,19 +2967,20 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
       // 05/09/2026: a opção vive no menu "⋮" do card de check-in pendente).
       onNoShow:
         colMode === "checkin"
-          ? (row: ArrivalRow) => {
+          ? async (row: ArrivalRow) => {
               const target = statusTarget(row);
               if (!target.logId && !target.reservationId) {
                 toast.error("Não foi possível identificar esse card.");
                 return;
               }
               const label = noShowLabel(row);
-              if (
-                !window.confirm(
-                  `Marcar ${row.guestName || "este hóspede"} como "${label}"? O card sai da lista de Check-ins, o acesso dele ao guia digital é bloqueado e o imóvel fica liberado para o próximo check-in imediatamente.`,
-                )
-              )
-                return;
+              const ok = await askConfirm({
+                title: `Marcar como "${label}"?`,
+                description: `${row.guestName || "Este hóspede"} sai da lista de Check-ins, o acesso ao guia digital é bloqueado e o imóvel fica liberado para o próximo check-in imediatamente.`,
+                confirmLabel: "Confirmar",
+                destructive: true,
+              });
+              if (!ok) return;
               setBusyRowId(row.logId);
               unpinRow(row.logId);
 
@@ -3099,7 +3104,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
         className="lp-ring"
         style={{
           background:
-            "conic-gradient(from 0deg, var(--ds-ring-edge) 0deg, var(--ds-ring-edge) 250deg, #7c1ad8 300deg, var(--ds-ring-hi) 325deg, #e82dae 345deg, var(--ds-ring-edge) 360deg)",
+            "conic-gradient(from 0deg, var(--ds-ring-edge) 0deg, var(--ds-ring-edge) 250deg, var(--color-brand-purple) 300deg, var(--ds-ring-hi) 325deg, var(--color-brand-magenta) 345deg, var(--ds-ring-edge) 360deg)",
         }}
       />
     </span>
@@ -4051,6 +4056,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
           setConfirmAdvance(null);
         }}
       />
+      {confirmDialog}
 
       {/* Pergunta obrigatória ao concluir a limpeza: qual tipo foi realizado.
           Sem essa escolha o card não avança — precisa saber o valor a
@@ -10228,8 +10234,14 @@ function ArrivalCard({
   const suppressToggle = () => {
     suppressToggleUntil.current = Date.now() + 700;
   };
-  const handleRevertClick = () => {
-    const ok = window.confirm(revertConfirmLabel);
+  const [askConfirm, confirmDialog] = useConfirmDialog();
+  const handleRevertClick = async () => {
+    const ok = await askConfirm({
+      title: `${revertTitle}?`,
+      description: revertConfirmLabel,
+      confirmLabel: "Retornar",
+    });
+    // Fechar a confirmação (inclusive tocando fora) não expande o card.
     suppressToggle();
     if (ok) onRevert?.(row);
   };
@@ -11086,7 +11098,7 @@ function ArrivalCard({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-[13rem]">
               {showRevertMenuItem && (
-                <DropdownMenuItem onClick={handleRevertClick} disabled={busy}>
+                <DropdownMenuItem onClick={() => void handleRevertClick()} disabled={busy}>
                   <Undo2 className="size-3.5 shrink-0" /> {revertTitle}
                 </DropdownMenuItem>
               )}
@@ -11174,6 +11186,7 @@ function ArrivalCard({
           </div>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

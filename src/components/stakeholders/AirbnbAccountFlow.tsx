@@ -2123,7 +2123,7 @@ function AirbnbAccountFlowInner({
                 <button
                   type="button"
                   onClick={() => setStep("pickAccount")}
-                  className="shrink-0 font-bold text-[#a855f7]"
+                  className="shrink-0 font-bold text-brand-lilac"
                 >
                   Trocar
                 </button>

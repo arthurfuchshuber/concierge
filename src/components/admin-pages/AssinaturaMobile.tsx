@@ -159,7 +159,7 @@ export function AssinaturaMobile({
           {!view.exempt ? (
             <div className="pb-1 pt-1.5">
               <div className="h-[3px] overflow-hidden rounded-full bg-foreground/[0.07]">
-                <div className="h-full rounded-full bg-[linear-gradient(90deg,#7c1ad8,#e82dae)]" style={{ width: `${pct}%` }} />
+                <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-brand-purple),var(--color-brand-magenta))]" style={{ width: `${pct}%` }} />
               </div>
               {view.nextBand && view.toNext > 0 ? (
                 <div className="mt-2.5 flex items-start gap-2 text-[12px] leading-[1.45]">

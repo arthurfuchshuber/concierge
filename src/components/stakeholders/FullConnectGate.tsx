@@ -209,7 +209,7 @@ export function FullConnectGate() {
         ref={mainRef}
         hideClose
         style={{ width: "min(calc(100% - 2rem), 380px)", maxWidth: 380 }}
-        className="max-h-[90dvh] gap-3.5 overflow-y-auto p-[18px] sm:p-[18px]"
+        className="max-h-[90dvh] gap-3.5 p-[18px] sm:p-[18px]"
         onEscapeKeyDown={(e) => e.preventDefault()}
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
@@ -235,7 +235,7 @@ export function FullConnectGate() {
           <DialogContent
             hideClose
             style={{ width: "min(calc(100% - 2rem), 340px)", maxWidth: 340 }}
-            className="max-h-[90dvh] gap-3.5 overflow-y-auto p-[18px] sm:p-[18px]"
+            className="max-h-[90dvh] gap-3.5 p-[18px] sm:p-[18px]"
           >
             <DialogTitle className="font-display text-[16px] font-extrabold leading-[1.25]">
               Ainda não foi possível ativar
@@ -351,7 +351,7 @@ export function FullConnectGate() {
           <DialogContent
             hideClose
             style={{ width: "min(calc(100% - 2rem), 360px)", maxWidth: 360 }}
-            className="max-h-[90dvh] gap-3.5 overflow-y-auto p-[18px] sm:p-[18px]"
+            className="max-h-[90dvh] gap-3.5 p-[18px] sm:p-[18px]"
           >
             <DialogTitle className="font-display text-[16px] font-extrabold leading-[1.25]">
               Quais anúncios possuem bloqueios manuais para importar?

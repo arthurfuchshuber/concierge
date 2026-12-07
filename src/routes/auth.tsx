@@ -201,7 +201,7 @@ function AuthPage() {
         <aside className="hidden lg:flex flex-col gap-6 pr-8">
           <div
             className="rounded-3xl p-8 text-white shadow-xl"
-            style={{ background: "linear-gradient(135deg, #7C1AD8 0%, #E82DAE 100%)" }}
+            style={{ background: "linear-gradient(135deg, var(--color-brand-purple) 0%, var(--color-brand-magenta) 100%)" }}
           >
             <div className="flex items-center gap-2 text-white/90 text-xs uppercase tracking-[0.2em] font-semibold">
               <Sparkles className="size-4" /> IA que atende por você
@@ -238,7 +238,7 @@ function AuthPage() {
               { icon: ShieldCheck, label: "LGPD" },
             ].map((f) => (
               <div key={f.label} className="rounded-2xl bg-white p-4 border border-black/5 shadow-sm">
-                <f.icon className="size-5 text-[#7C1AD8]" />
+                <f.icon className="size-5 text-brand-purple" />
                 <div className="mt-2 text-xs font-semibold text-black">{f.label}</div>
               </div>
             ))}
@@ -329,7 +329,7 @@ function AuthPage() {
               type="submit"
               disabled={loading}
               className="w-full rounded-full h-11 text-white border-0 shadow-lg hover:opacity-95 transition"
-              style={{ background: "linear-gradient(135deg, #7C1AD8 0%, #E82DAE 100%)" }}
+              style={{ background: "linear-gradient(135deg, var(--color-brand-purple) 0%, var(--color-brand-magenta) 100%)" }}
             >
               {mode === "signin" ? "Entrar" : "Criar conta grátis"}
             </Button>

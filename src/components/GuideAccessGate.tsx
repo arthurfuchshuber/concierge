@@ -736,7 +736,7 @@ export function GuideAccessGate({
       <div className="mx-auto flex w-full max-w-[490px] md:max-w-[520px] min-h-[100dvh] items-center px-5 pt-6 pb-[110px]">
         <div
           className={cn(
-            "w-full rounded-[22px] border border-[#a855f7]/25",
+            "w-full rounded-[22px] border border-brand-lilac/25",
             "bg-card/95 text-card-foreground",
             "backdrop-blur-2xl backdrop-saturate-150",
             "shadow-[0_28px_70px_-18px_rgba(0,0,0,0.65),0_0_60px_-20px_rgba(232,45,174,0.3)]",
@@ -752,7 +752,7 @@ export function GuideAccessGate({
                   "h-1 rounded-full transition-all",
                   step === 1
                     ? "w-6 bg-gradient-to-r from-brand-purple to-brand-magenta"
-                    : "w-3 bg-[#a855f7]/25",
+                    : "w-3 bg-brand-lilac/25",
                 )}
               />
               <span
@@ -760,7 +760,7 @@ export function GuideAccessGate({
                   "h-1 rounded-full transition-all",
                   step === 2
                     ? "w-6 bg-gradient-to-r from-brand-purple to-brand-magenta"
-                    : "w-3 bg-[#a855f7]/25",
+                    : "w-3 bg-brand-lilac/25",
                 )}
               />
               <span className="ml-auto text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -1718,7 +1718,7 @@ function DocUploadCard({
 
 function FieldShell({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="relative rounded-[12px] border border-border bg-foreground/[0.04] transition-colors focus-within:border-[#a855f7]/60 focus-within:bg-foreground/[0.06]">
+    <div className="relative rounded-[12px] border border-border bg-foreground/[0.04] transition-colors focus-within:border-brand-lilac/60 focus-within:bg-foreground/[0.06]">
       {icon && (
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-accent">
           {icon}
@@ -1762,8 +1762,8 @@ function RangeButton({
         "transition-colors hover:bg-foreground/[0.06] focus:outline-none",
         "flex flex-col justify-center disabled:cursor-default disabled:hover:bg-foreground/[0.04]",
         !locked && (open || filled)
-          ? "border-[#a855f7]/70"
-          : "border-border focus-visible:border-[#a855f7]/60",
+          ? "border-brand-lilac/70"
+          : "border-border focus-visible:border-brand-lilac/60",
       )}
     >
       <span className="text-[9.5px] uppercase tracking-[0.18em] text-muted-foreground font-semibold whitespace-nowrap">

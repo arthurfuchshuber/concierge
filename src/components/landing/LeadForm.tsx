@@ -17,7 +17,7 @@ const CHALLENGES = [
 // 16 px no celular: abaixo disso o Safari do iPhone dá zoom ao focar o campo.
 // `[&>option]` evita texto branco em fundo branco na lista nativa (Windows/Android).
 const inputClass =
-  "h-[52px] w-full min-w-0 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-[16px] text-[#f6f3ef] outline-none transition-colors placeholder:text-[#f6f3ef]/45 focus:border-[#e82dae]/60 focus:bg-white/[0.07] lg:text-[15px] [&>option]:bg-[#15110f] [&>option]:text-[#f6f3ef]";
+  "h-[52px] w-full min-w-0 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-[16px] text-[#f6f3ef] outline-none transition-colors placeholder:text-[#f6f3ef]/45 focus:border-brand-magenta/60 focus:bg-white/[0.07] lg:text-[15px] [&>option]:bg-[#15110f] [&>option]:text-[#f6f3ef]";
 
 const labelClass = "text-[13px] font-semibold text-[#cfc9c2]";
 
@@ -301,7 +301,7 @@ export function LeadForm() {
                   <button
                     type="submit"
                     disabled={status === "sending"}
-                    className="mt-2 flex h-14 w-full min-w-0 items-center justify-center gap-2 rounded-[14px] bg-[linear-gradient(100deg,#8b2be2,#e82dae)] px-7 text-[16px] font-bold whitespace-nowrap text-white shadow-[0_12px_40px_-12px_rgba(232,45,174,0.7)] transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0 disabled:translate-y-0 disabled:opacity-60"
+                    className="mt-2 flex h-14 w-full min-w-0 items-center justify-center gap-2 rounded-[14px] bg-[linear-gradient(100deg,#8b2be2,var(--color-brand-magenta))] px-7 text-[16px] font-bold whitespace-nowrap text-white shadow-[0_12px_40px_-12px_rgba(232,45,174,0.7)] transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0 disabled:translate-y-0 disabled:opacity-60"
                   >
                     {status === "sending" ? (
                       <>

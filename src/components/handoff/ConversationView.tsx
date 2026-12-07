@@ -113,6 +113,7 @@ import { CoverImage } from "@/components/ui/cover-image";
 import { isDecisionHandoffReason } from "@/lib/guest-ai-decision";
 import { conversationsLabel, regionalTitle } from "@/lib/regional-situation";
 import { useRestorableState } from "@/lib/window-restore";
+import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 
 /** Mensagem selecionada para a janela Opções da Mensagem (as ações dependem do canal de destino). */
 type ActionMsg = {
@@ -243,6 +244,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   const learnedByMessage = useConversationLearnings(conversationId);
   const decisions = useConversationDecisions(conversationId);
   const { can, isOwner } = useMyPermissions();
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   const canChat = isOwner || can("chat_respond");
   const getFn = useServerFn(getHandoffConversation);
   const sendFn = useServerFn(sendHandoffMessage);
@@ -593,10 +595,14 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   const showMotive = !!reason && status !== "resolved" && status !== "ai" && !isDecisionHandoffReason(reason);
   const reg = regional.data;
 
-  function handleClaim() {
+  async function handleClaim() {
     if (isLockedByOther) {
       const who = assignedProfile?.displayName ?? "outro membro";
-      const ok = typeof window !== "undefined" && window.confirm(`Esta conversa está sendo atendida por ${who}. Tem certeza que deseja assumir?`);
+      const ok = await askConfirm({
+        title: "Assumir atendimento?",
+        description: `Esta conversa está sendo atendida por ${who}. Tem certeza que deseja assumir?`,
+        confirmLabel: "Sim, assumir",
+      });
       if (!ok) return;
     }
     claim.mutate();
@@ -613,7 +619,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
     );
   if ((isUnassigned || isLockedByOther) && status !== "resolved")
     actionItems.push(
-      <DropdownMenuItem key="claim" onSelect={() => handleClaim()}>
+      <DropdownMenuItem key="claim" onSelect={() => void handleClaim()}>
         <UserCheck /> Assumir
       </DropdownMenuItem>,
     );
@@ -1452,7 +1458,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
               disabled={claim.isPending}
               onClick={() => {
                 setReasonOpen(false);
-                handleClaim();
+                void handleClaim();
               }}
               className={`${BTN_BRAND} w-full flex-none`}
             >
@@ -1562,6 +1568,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
       {body}
       {footer}
       {windows}
+      {confirmDialog}
     </div>
   );
 }

@@ -77,8 +77,8 @@ export function GuestPushStep({ slug, sessionId, guestFirstName, onDone }: Props
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
-        <span className="h-[5px] w-[11px] rounded-full bg-[#a855f7]/25" />
-        <span className="h-[5px] w-[11px] rounded-full bg-[#a855f7]/25" />
+        <span className="h-[5px] w-[11px] rounded-full bg-brand-lilac/25" />
+        <span className="h-[5px] w-[11px] rounded-full bg-brand-lilac/25" />
         <span className="h-[5px] w-[22px] rounded-full bg-gradient-to-r from-brand-purple to-brand-magenta" />
         <span className="ml-1.5">Último passo</span>
       </div>

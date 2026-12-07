@@ -19,6 +19,7 @@ import { notifyAction } from "@/components/UndoActionBar";
 import { ReservationRecordsButton } from "@/components/dashboard/ReservationRecords";
 import { concludeManualCleaning, reopenManualCleaning } from "@/lib/manual-cleaning.functions";
 import type { ArrivalRow } from "@/lib/dashboard-arrival-types";
+import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 
 /**
  * CARD DE UMA LIMPEZA CRIADA MANUALMENTE (mockup "Nova limpeza", aprovado
@@ -68,6 +69,7 @@ export function ManualCleaningCard({ row }: { row: ArrivalRow }) {
   const concludeFn = useServerFn(concludeManualCleaning);
   const reopenFn = useServerFn(reopenManualCleaning);
   const [busy, setBusy] = useState(false);
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   if (!m) return null;
 
   const refresh = () =>
@@ -128,6 +130,7 @@ export function ManualCleaningCard({ row }: { row: ArrivalRow }) {
   const recordsRow: ArrivalRow = { ...row, logId: m.id, reservationId: null };
 
   return (
+    <>
     <div
       data-whole-card
       data-clip-row
@@ -212,13 +215,14 @@ export function ManualCleaningCard({ row }: { row: ArrivalRow }) {
             <DropdownMenuContent align="end" className="min-w-[13rem]">
               <DropdownMenuItem
                 disabled={busy}
-                onClick={() => {
-                  if (
-                    !window.confirm(
-                      "Marcar que a limpeza NÃO será realizada? O card sai da fila e o valor da limpeza não será contabilizado.",
-                    )
-                  )
-                    return;
+                onClick={async () => {
+                  const ok = await askConfirm({
+                    title: "Limpeza não será realizada?",
+                    description: "O card sai da fila e o valor da limpeza não será contabilizado.",
+                    confirmLabel: "Confirmar",
+                    destructive: true,
+                  });
+                  if (!ok) return;
                   void finish(true);
                 }}
               >
@@ -230,5 +234,7 @@ export function ManualCleaningCard({ row }: { row: ArrivalRow }) {
         </div>
       </div>
     </div>
+    {confirmDialog}
+    </>
   );
 }
