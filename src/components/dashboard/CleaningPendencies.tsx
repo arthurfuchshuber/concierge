@@ -17,6 +17,7 @@ import type { ArrivalRow } from "@/lib/dashboard-arrival-types";
 import type { TaskCategory, TaskRow } from "@/lib/tasks-types";
 import { fmtBRShort } from "@/lib/recurrence-dates";
 import { cn } from "@/lib/utils";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * "PENDÊNCIAS DE LIMPEZA!" — faixa âmbar no topo do card da Fila de Limpeza + a janela que ela abre
@@ -134,7 +135,13 @@ function CleaningPendenciesWindow({
 }) {
   const qc = useQueryClient();
   const [view, setView] = useState<View>({ kind: "list" });
-  const [resolving, setResolving] = useState<TaskRow | null>(null);
+  // Pendência em resolução: só o id volta no recarregamento; a linha vem das listas relidas.
+  const [resolvingId, setResolvingId] = useRestorableState<string | null>("CleaningPendencies:resolving", null, { perInstance: true });
+  const resolving = useMemo(
+    () => (resolvingId ? ([...open, ...done].find((t) => t.id === resolvingId) ?? null) : null),
+    [resolvingId, open, done],
+  );
+  const setResolving = (t: TaskRow | null) => setResolvingId(t?.id ?? null);
 
   const covers = useQuery({
     queryKey: ["property-covers", row.propertyId],

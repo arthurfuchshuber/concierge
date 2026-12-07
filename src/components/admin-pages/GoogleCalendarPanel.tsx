@@ -118,7 +118,7 @@ export function GoogleCalendarPanel({
   const qc = useQueryClient();
 
   const [tab, setTab] = useRestorableState<Tab>("GoogleCalendarPanel:GoogleCalendarPanel:tab", "sem", { perInstance: true });
-  const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
+  const [linkTarget, setLinkTarget] = useRestorableState<LinkTarget | null>("GoogleCalendarPanel:linkTarget", null, { perInstance: true });
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const selecting = selected.size > 0;
 

@@ -763,8 +763,9 @@ export function ReservationRecordsDialog({
   const [composerClear, setComposerClear] = useState(0);
   const [filter, setFilter] = useState<RecordCategory | "all">("all");
   const [sheetOpen, setSheetOpen] = useRestorableState("ReservationRecords:ReservationRecordsDialog:sheetOpen", false, { perInstance: true });
-  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
-  const [pickedCategory, setPickedCategory] = useState<RecordCategory | null>(null);
+  // Junto com a folha de categoria (`sheetOpen`): recarregou com a folha aberta, a ação tocada continua valendo.
+  const [pendingAction, setPendingAction] = useRestorableState<PendingAction | null>("ReservationRecords:ReservationRecordsDialog:pendingAction", null, { perInstance: true });
+  const [pickedCategory, setPickedCategory] = useRestorableState<RecordCategory | null>("ReservationRecords:ReservationRecordsDialog:pickedCategory", null, { perInstance: true });
 
   /* A FOLHA DA SITUAÇÃO (10/09/2026). A captura não envia mais nada sozinha:
    * ela monta um rascunho e abre a folha, onde a pessoa junta mais arquivos

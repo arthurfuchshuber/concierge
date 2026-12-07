@@ -190,7 +190,7 @@ function Dashboard() {
     !isMemberOfImpersonated;
 
   const [view, setView] = useRestorableState<"split" | "grid">("admin.guias:Dashboard:view", "split", { perInstance: true });
-  const [statCard, setStatCard] = useState<"published" | "draft" | "incomplete" | null>(null);
+  const [statCard, setStatCard] = useRestorableState<"published" | "draft" | "incomplete" | null>("admin.guias:Dashboard:statCard", null, { perInstance: true });
   const [statCardsOpen, setStatCardsOpen] = useRestorableState("admin.guias:Dashboard:statCardsOpen", false, { perInstance: true });
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [viewSlug, setViewSlug] = useRestorableState<string | null>("admin.guias:Dashboard:viewSlug", null, { perInstance: true });

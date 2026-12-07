@@ -1,16 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Search } from "lucide-react";
-import { fiscalCompanyPrefill, fiscalStatus } from "@/lib/fiscal/fiscal.functions";
+import { fiscalCompanyPrefill, fiscalServicesList, fiscalStatus } from "@/lib/fiscal/fiscal.functions";
 import { IntegrationShell } from "@/components/admin-pages/integration-window";
 import { FiscalConnectView } from "@/components/admin-pages/FiscalConnectView";
-import { FiscalActiveView } from "@/components/admin-pages/FiscalActiveView";
+import { FiscalActiveView, SERVICES_KEY } from "@/components/admin-pages/FiscalActiveView";
 import { FiscalEditView } from "@/components/admin-pages/FiscalEditView";
 import { FiscalServiceView } from "@/components/admin-pages/FiscalServiceView";
 import { FISCAL_STATUS_KEY } from "@/components/admin-pages/fiscal-keys";
 import { TextField } from "@/components/admin-pages/fiscal-window-ui";
 import type { FiscalService, FiscalView, MainTab } from "@/components/admin-pages/fiscal-types";
+import { useRestorableState } from "@/lib/window-restore";
 
 /** Máscara progressiva 00.000.000/0000-00 enquanto digita. */
 const maskCnpj = (d: string) =>
@@ -52,13 +53,41 @@ function FiscalPanelOwner({ view, setView }: { view: FiscalView; setView: (v: Fi
   const prefillQ = useQuery({ queryKey: ["fiscal-prefill", searched], queryFn: () => prefillFn({ data: { taxId: searched || null } }), retry: false, staleTime: 5 * 60_000 });
   const prefill = prefillQ.data && prefillQ.data.ok ? prefillQ.data : null;
 
-  const [mainTab, setMainTab] = useState<MainTab>("empresa");
-  const [target, setTarget] = useState<FiscalService | null>(null);
+  const [mainTab, setMainTab] = useRestorableState<MainTab>("FiscalPanel:FiscalPanel:mainTab", "empresa", { perInstance: true });
+  // Serviço aberto na subjanela: guarda só o id; o serviço vem da mesma lista da aba Serviços.
+  const [targetId, setTargetId] = useRestorableState<string | null>("FiscalPanel:FiscalPanel:target", null, { perInstance: true });
+  const listServicesFn = useServerFn(fiscalServicesList);
+  const companyId = company?.companyId ?? "";
+  const servicesQ = useQuery({
+    queryKey: SERVICES_KEY(companyId),
+    queryFn: () => listServicesFn({ data: { companyId } }),
+    enabled: !!targetId && !!companyId && view === "service",
+    retry: false,
+  });
+  const target: FiscalService | null = targetId ? (servicesQ.data?.items.find((s) => s.id === targetId) ?? null) : null;
+  const setTarget = (s: FiscalService | null) => setTargetId(s?.id ?? null);
+  // Serviço guardado que não existe mais (excluído) ou lista que falhou: volta para a janela principal.
+  const targetGone = !!targetId && view === "service" && (servicesQ.isError || (servicesQ.isSuccess && !target));
+  useEffect(() => {
+    if (!targetGone) return;
+    setTargetId(null);
+    setView("main");
+  }, [targetGone, setTargetId, setView]);
 
   const connected = !!company && company.status !== "Pendente";
 
   if (connected && company && view === "edit") return <FiscalEditView company={company} prefill={prefill} setView={setView} />;
-  if (connected && company && view === "service") return <FiscalServiceView key={target?.id ?? "novo"} company={company} service={target} setView={setView} />;
+  if (connected && company && view === "service") {
+    // Recarregou com um serviço aberto: espera a lista antes de montar o formulário (sem ela viraria "novo").
+    if (targetId && !target) {
+      return (
+        <IntegrationShell inWindow bodyPad="pl-4 pr-2" title="Notas Fiscais (NFS-e)" subtitle="Financeiro" bodyDeps={["loading-service"]}>
+          <div className="grid place-items-center py-8"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
+        </IntegrationShell>
+      );
+    }
+    return <FiscalServiceView key={target?.id ?? "novo"} company={company} service={target} setView={setView} />;
+  }
   if (connected && company && view !== "replace") {
     return <FiscalActiveView company={company} tab={mainTab} setTab={setMainTab} setView={setView} openService={(s) => { setTarget(s); setView("service"); }} />;
   }

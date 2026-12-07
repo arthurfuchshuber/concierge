@@ -19,6 +19,7 @@ import {
   utcDayStart,
   type FeedFilter,
 } from "@/lib/admin-ia-telemetry";
+import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/admin/ia")({
   beforeLoad: async () => {
@@ -62,7 +63,7 @@ function AiTelemetryPage() {
   const fetchFn = useServerFn(getAiTelemetry);
   const [intervalKey, setIntervalKey] = useState<string>("5");
   const [filter, setFilter] = useState<FeedFilter>("all");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useRestorableState<string | null>("admin.ia:Telemetry:openId", null, { perInstance: true });
   const ms = LIVE_INTERVALS.find((i) => i.key === intervalKey)?.ms ?? 0;
 
   const q = useQuery({

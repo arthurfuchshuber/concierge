@@ -115,7 +115,7 @@ export function OwnerPropertiesPanel({
   const [sort, setSort] = useState<PropSort>("default");
   const [sel, setSel] = useState<Sit[]>([]);
   const [menuId, setMenuId] = useRestorableState<string | null>("OwnerPropertiesPanel:OwnerPropertiesPanel:menuId", null, { perInstance: true });
-  const [transferId, setTransferId] = useState<string | null>(null);
+  const [transferId, setTransferId] = useRestorableState<string | null>("OwnerPropertiesPanel:OwnerPropertiesPanel:transferId", null, { perInstance: true });
   const [transferTo, setTransferTo] = useState("");
   const [confirm, setConfirm] = useRestorableState<{ id: string; next: boolean } | null>("OwnerPropertiesPanel:OwnerPropertiesPanel:confirm", null, { perInstance: true });
   const [reimport, setReimport] = useRestorableState("OwnerPropertiesPanel:OwnerPropertiesPanel:reimport", false, { perInstance: true });

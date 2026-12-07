@@ -193,7 +193,7 @@ export function IntegracoesPage() {
   const asaasRow = asaasItem(banks.data?.items ?? []);
   const asaasActive = !!asaasRow;
   const fiscalActive = !!fiscal.data?.companies.some((c) => c.status !== "Pendente");
-  const [fiscalView, setFiscalView] = useState<FiscalView>("main");
+  const [fiscalView, setFiscalView] = useRestorableState<FiscalView>("IntegracoesPage:IntegracoesPage:fiscalView", "main", { perInstance: true });
   // Titular da própria conta (inclui o admin que está na sua conta). Os demais VEEM o card, em modo informativo.
   const fiscalTitular = isOwner && (!accountOwnerId || accountOwnerId === myUserId);
   const bankRows = bankSummaryRows(banks.data?.items ?? [], banks.data?.accounts ?? []);
