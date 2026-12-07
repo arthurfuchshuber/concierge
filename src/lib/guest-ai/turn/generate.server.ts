@@ -1097,17 +1097,23 @@ export async function generateGuestAiTurn(
       ...(outcome.kind === "refused" && outcome.blocked
         ? {
             blocked_reply: outcome.blocked.reply,
-            blocked_detail:
-              [
-                ...outcome.blocked.blocks,
-                ...outcome.blocked.kinds.map((k) => `afirmacao:${k}`),
-                ...(unitHashes.length ? [`unit_hash:${unitHashes.join("|")}`] : []),
-                ...(unitRepeats ? [`unit_repeat:${unitRepeats}`] : []),
-              ].join(", ") || null,
+              blocked_detail:
+                [
+                  ...outcome.blocked.blocks,
+                  ...outcome.blocked.kinds.map((k) => `afirmacao:${k}`),
+                  ...(unitHashes.length ? [`unit_hash:${unitHashes.join("|")}`] : []),
+                  ...(unitRepeats ? [`unit_repeat:${unitRepeats}`] : []),
+                ].join(", ") || null,
           }
         : {}),
     });
-    if (unitHashes.length) console.warn("[ia-turno] unidade_recusada", `formas=${unitHashes.length}`, `repetidas=${unitRepeats}`, `tentativas=${chainRuns}`);
+    if (unitHashes.length)
+      console.warn(
+        "[ia-turno] unidade_recusada",
+        `formas=${unitHashes.length}`,
+        `repetidas=${unitRepeats}`,
+        `tentativas=${chainRuns}`,
+      );
     // Situação regional usada nesta resposta ⇒ conta na faixa ("usada em N conversas"), só com dado real.
     if (outcome.kind === "reply" && outcome.livingUsed?.length && stored.kind === "stored") {
       const situationIds = outcome.livingUsed.filter((id) => id.startsWith("regional:")).map((id) => id.slice("regional:".length));
@@ -1298,7 +1304,10 @@ export async function unitFormHash(form: string): Promise<string | null> {
   try {
     const bytes = new TextEncoder().encode(`unit:${form}`);
     const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 12);
+    return [...new Uint8Array(digest)]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .slice(0, 12);
   } catch {
     return null;
   }

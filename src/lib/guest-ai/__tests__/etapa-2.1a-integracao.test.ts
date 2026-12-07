@@ -24,7 +24,13 @@ const assessment = (bookable: "sim" | "nao") => ({
   bookable,
 });
 // Etapa 2.1B (Fase 1): link no formato oficial do anúncio (id de 6 a 24 dígitos, como o sistema emite); antes `rooms/<n>`.
-const alt = (n: number) => ({ propertyId: `p${n}`, name: `Studio n° ${n}`, url: `https://www.airbnb.com.br/rooms/${9_000_000 + n}`, ...period, minNights: 1 });
+const alt = (n: number) => ({
+  propertyId: `p${n}`,
+  name: `Studio n° ${n}`,
+  url: `https://www.airbnb.com.br/rooms/${9_000_000 + n}`,
+  ...period,
+  minNights: 1,
+});
 const calendar = (o: Record<string, unknown> = {}) => ({
   status: "available",
   propertyId: "p1",
@@ -47,7 +53,10 @@ const inquiryCtx = (cal: Record<string, unknown> | null): ConversationContext =>
   // Etapa 2.1B (Fase 1): o imóvel do turno É o Studio 102 (caso real); a fixture herdada chamava-o de outro nome, e o
   // registro de unidades passou a barrar, com razão, "Studio 102" como unidade não comprovada.
   const property = { ...base.guest.property, name: "Studio 102" };
-  return { ...base, guest: { ...base.guest, property, calendar: cal } } as unknown as ConversationContext;
+  return {
+    ...base,
+    guest: { ...base.guest, property, calendar: cal },
+  } as unknown as ConversationContext;
 };
 const THIAGO_MSG = "Boa noite. Tem disponível de segunda pra terça";
 const THIAGO_REPLY = "Boa noite! Temos sim: o Studio 102 está livre de segunda para terça, de 7 a 8 de dezembro.";
@@ -136,7 +145,8 @@ describe("Etapa 2.1A · integração — caso Thiago (Studio 102) pela cadeia re
   });
 
   it("8b) controle: indisponível com 2 alternativas reais no calendário, fundamentado nele ⇒ segue como suggest_alternatives e passa", async () => {
-    const reply = "Nessas datas o Studio 102 já está ocupado. Tenho o Studio n° 3 livre de 7 a 8 de dezembro: https://www.airbnb.com.br/rooms/9000003";
+    const reply =
+      "Nessas datas o Studio 102 já está ocupado. Tenho o Studio n° 3 livre de 7 a 8 de dezembro: https://www.airbnb.com.br/rooms/9000003";
     const { r } = await run(modelSaysAlternatives({ reply }), inquiryCtx(calendar({ requested: assessment("nao"), alternatives: [alt(3), alt(4)] })));
     expect(r.kind).toBe("reply");
     if (r.kind === "reply") expect(r.strategy).toBe("suggest_alternatives");

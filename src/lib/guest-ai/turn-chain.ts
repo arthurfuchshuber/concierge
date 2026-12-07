@@ -42,7 +42,12 @@ import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { validateDecision } from "@/lib/guest-ai/validation/output-validator";
 import { reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
-import { buildTurnUnitRegistry, unitRegistryCounts, type TurnUnitRegistry, type UnitRegistryDossier } from "@/lib/guest-ai/validation/unit-registry";
+import {
+  buildTurnUnitRegistry,
+  unitRegistryCounts,
+  type TurnUnitRegistry,
+  type UnitRegistryDossier,
+} from "@/lib/guest-ai/validation/unit-registry";
 import type { UnitCheckSummary } from "@/lib/guest-ai/validation/unit-mentions";
 import type { PortfolioEvidence } from "@/lib/guest-ai/tools/contracts";
 import { bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
@@ -698,7 +703,11 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       text: checks.text ? { ...checks.text, detectedKinds: [...checks.text.detectedKinds], undeclaredKinds: [...checks.text.undeclaredKinds] } : null,
       units: checks.units
         ? {
-            registry: { ...checks.units.registry, bySource: { ...checks.units.registry.bySource }, discarded: { ...checks.units.registry.discarded } },
+            registry: {
+              ...checks.units.registry,
+              bySource: { ...checks.units.registry.bySource },
+              discarded: { ...checks.units.registry.discarded },
+            },
             portfolioEvidence: checks.units.portfolioEvidence,
             check: checks.units.check ? { ...checks.units.check } : null,
           }
@@ -986,8 +995,20 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // FINAL (calendário e complexo se `prompt.sourceIds` os tem; dossiês de `composed.dossierRefs`) e a evidência do
     // `query_portfolio` entregue ao modelo nesta tentativa. Tenant/imóvel vêm do turno validado; nada vem do texto do
     // modelo nem do hóspede (o histórico só serve para N4, menção sem oferta).
-    const units = buildChainUnitRegistry(turn, ctx, prompt.sourceIds, composed.dossierRefs, dossiers, history, deps.unitEvidence);
-    checks.units = { registry: unitRegistryCounts(units.registry)!, portfolioEvidence: units.evidenceCount, check: null };
+    const units = buildChainUnitRegistry(
+      turn,
+      ctx,
+      prompt.sourceIds,
+      composed.dossierRefs,
+      dossiers,
+      history,
+      deps.unitEvidence,
+    );
+    checks.units = {
+      registry: unitRegistryCounts(units.registry)!,
+      portfolioEvidence: units.evidenceCount,
+      check: null,
+    };
     const reconcileContext: ReconcileContext = {
       calendar: ctx.guest.calendar ?? null,
       candidateCount: finalPromptCandidateCount(composed),
@@ -1101,8 +1122,12 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       const draft = blockedDraft(decision.reply, semantic.blocks, kinds, timedGuard);
       // Etapa 2.1B: rascunho com unidade recusada NÃO guarda o texto (levaria o nome inventado à auditoria); ficam só
       // os códigos. As formas recusadas seguem em memória para virar hash no turno.
-      const unitBlocked = semantic.blocks.some((b) => (UNIT_BLOCK_SET as ReadonlySet<string>).has(b));
-      const rejected = Array.isArray(semantic.unitRejected) ? semantic.unitRejected.filter((x) => typeof x === "string") : [];
+      const unitBlocked = semantic.blocks.some((b) =>
+        (UNIT_BLOCK_SET as ReadonlySet<string>).has(b),
+      );
+      const rejected = Array.isArray(semantic.unitRejected)
+        ? semantic.unitRejected.filter((x) => typeof x === "string")
+        : [];
       return {
         ...refuse("semantic_validation", "semantic_block", situation),
         blocked: unitBlocked ? { ...draft, reply: null } : draft,
@@ -1157,7 +1182,11 @@ export function finalPromptCandidateCount(composed: ComposeResult | null | undef
   return composed.dossierRefs.filter((r) => r.role === "candidate").length;
 }
 
-const UNIT_BLOCK_SET: ReadonlySet<string> = new Set(["text_unit_unverified", "text_unit_not_offerable", "text_unit_link_mismatch"]);
+const UNIT_BLOCK_SET: ReadonlySet<string> = new Set([
+  "text_unit_unverified",
+  "text_unit_not_offerable",
+  "text_unit_link_mismatch",
+]);
 
 /**
  * Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.
@@ -1181,7 +1210,10 @@ export function buildChainUnitRegistry(
 ): { registry: TurnUnitRegistry; evidenceCount: number } {
   const views: UnitRegistryDossier[] = [];
   for (const r of dossierRefs) {
-    const d = r.role === "primary" ? dossiers?.primary : (dossiers?.candidates ?? []).find((c) => c.propertyId === r.propertyId);
+    const d =
+      r.role === "primary"
+        ? dossiers?.primary
+        : (dossiers?.candidates ?? []).find((c) => c.propertyId === r.propertyId);
     if (!d || d.propertyId !== r.propertyId) continue;
     const a = d.availability;
     views.push({
@@ -1190,7 +1222,10 @@ export function buildChainUnitRegistry(
       propertyId: d.propertyId,
       tenantId: d.tenantId,
       publicName: d.publicName,
-      availability: a.status === "not_consulted" ? { status: a.status } : { status: a.status, checkIn: a.checkIn, checkOut: a.checkOut },
+      availability:
+        a.status === "not_consulted"
+          ? { status: a.status }
+          : { status: a.status, checkIn: a.checkIn, checkOut: a.checkOut },
     });
   }
   let evidence: readonly PortfolioEvidence[] = [];
@@ -1202,8 +1237,10 @@ export function buildChainUnitRegistry(
   }
   const historyTexts: string[] = [];
   if (history.status === "available") {
-    for (const h of history.entries) if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
-    for (const h of history.sentAfter ?? []) if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
+    for (const h of history.entries)
+      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
+    for (const h of history.sentAfter ?? [])
+      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
   }
   // Turno ATUAL do hóspede (mensagens dele no fim do histórico já carregado, até a atual): só para a exceção do link
   // próprio ler a pergunta que a resposta responde. Sem consulta nova; histórico indisponível ⇒ contexto desconhecido.

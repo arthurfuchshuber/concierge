@@ -52,7 +52,13 @@ export interface GuestToolContext {
 export interface PortfolioEvidence {
   callId: string;
   tenantId: string;
-  items: ReadonlyArray<{ name: string; url: string; checkin: string; checkout: string; exact: boolean }>;
+  items: ReadonlyArray<{
+    name: string;
+    url: string;
+    checkin: string;
+    checkout: string;
+    exact: boolean;
+  }>;
 }
 
 /** Pedido do modelo ao portfólio (já validado pela ferramenta). */
