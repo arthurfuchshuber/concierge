@@ -122,3 +122,38 @@ K22	legítimo: padrões de LIKE e formato de data no comando	select to_char(now(
 K23	legítimo: caminho codificado contendo 'keys' sem separador	path=%2Fapi%2Fkeys%2Flist		INALTERADO	
 K24	aspas codificadas sem fechamento: máscara não reconhece, detector residual omite	auth%3D%22FAKEk24	FAKEk24	OMITIDO	
 K25	Bearer com espaço de codificação dupla (%2520)	Bearer%2520FAKEk25	FAKEk25	MASCARADO	
+R01	referência \1 em M1 (URL com credencial) preservada nos dois modos	postgresql://u:FAKEr01@db.example.com/x	FAKEr01	MASCARADO	postgresql://[omitido]@db.example.com/x
+R02	referências \1 e \5 em M1b (URL codificada)	r=https%3A%2F%2Fu%3AFAKEr02%40h.example.com	FAKEr02	MASCARADO	r=https%3A%2F%2F[omitido]%40h.example.com
+R03	referências \1 e \5 em M1b (codificação dupla)	r=https%253A%252F%252Fu%253AFAKEr03%2540h.example.com	FAKEr03	MASCARADO	r=https%253A%252F%252F[omitido]%2540h.example.com
+R04	referência \1 em M3c (webhook)	https://hooks.slack.com/services/T0/B0/FAKEr04	FAKEr04	MASCARADO	https://hooks.slack.com/services/[omitido]
+R05	referência \1 em M4 (Bearer)	Authorization: Bearer FAKEr05	FAKEr05	MASCARADO	Bearer [omitido]
+R06	referências \1 e \2 em M5 (query string)	https://h.example.com/x?api_key=FAKEr06&lang=pt	FAKEr06	MASCARADO	https://h.example.com/x?api_key=[omitido]&lang=pt
+R07	referências \1 e \2 em M5e (separador codificado)	next=%2Fcb%3Ftoken%3DFAKEr07%26lang%3Dpt	FAKEr07	MASCARADO	next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt
+R08	referência \1 em M5b (jsonb_build_object)	jsonb_build_object('apikey', 'FAKEr08', 'x', 1)	FAKEr08	MASCARADO	jsonb_build_object('apikey', '[omitido]', 'x', 1)
+R09	referências em M5 com := e literal entre aspas	v_secret := 'FAKEr09';	FAKEr09	MASCARADO	v_secret := [omitido];
+R10	referência \1 em M4 (Basic)	Authorization: Basic RkFLRXIxMA==	RkFLRXIxMA	MASCARADO	Basic [omitido]
+D01	definição de função com apikey literal no cabeçalho	perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', 'FAKEd01'));	FAKEd01	MASCARADO	perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', '[omitido]'));
+D02	definição legítima de guarda (permissão e erro)	if not has_member_permission(v_owner, auth.uid(), 'operation_edit') then raise exception 'sem permissão' using errcode = '42501'; end if;		INALTERADO	
+D03	falso positivo aceito: variável v_token recebe função	v_token := gen_random_uuid()::text;		MASCARADO	v_token := ||)::text;
+D04	definição de função com senha em conninfo	perform dblink_connect('host=db.example.com user=app password=FAKEd04');	FAKEd04	MASCARADO	host=db.example.com user=app
+D05	definição legítima com RAISE e format	raise notice 'chegada % em %', v_id, v_data;		INALTERADO	
+D06	definição legítima com LIKE	where jobname like '%auto-checkout%' and status = 'failed'		INALTERADO	
+D07	expressão de política legítima	(user_can_access_property(property_id) AND has_member_permission(owner_id, auth.uid(), 'operation_edit'::member_permission))		INALTERADO	
+D08	expressão de política comparando cabeçalho com literal secreto (formato pg_get_expr)	((current_setting('request.headers'::text, true))::json ->> 'x-api-key'::text) = 'FAKEd08'::text	FAKEd08	MASCARADO	->> 'x-api-key'::text)
+D09	definição de gatilho com webhook no argumento	CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://hooks.slack.com/services/T0/B0/FAKEd09')	FAKEd09	MASCARADO	EXECUTE FUNCTION public.notify_hook('https://hooks.slack.com/services/
+D10	valor padrão de coluna com chave Stripe	'sk_live_FAKEd10abcdefghijkl'::text	FAKEd10abcdefghijkl	MASCARADO	::text
+D11	definição de índice legítima	CREATE UNIQUE INDEX uq_x ON public.guest_arrival_status USING btree (log_id, kind) WHERE (status <> 'cancelled'::text)		INALTERADO	
+D12	restrição CHECK legítima	CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'no_show'::text])))		INALTERADO	
+D13	jobname arbitrário contendo segredo	auto-checkout token=FAKEd13	FAKEd13	MASCARADO	auto-checkout token=
+D14	jobname legítimo	auto-checkout-scan		INALTERADO	
+D15	schedule legítimo	*/5 * * * *		INALTERADO	
+D16	nome de papel legítimo	authenticator		INALTERADO	
+D17	nome de parâmetro legítimo	pgrst.db_max_rows		INALTERADO	
+D18	status do pg_cron	succeeded		INALTERADO	
+D19	leitura do Vault pelo nome dentro de função	select decrypted_secret into v_key from vault.decrypted_secrets where name = 'ops_push_key';		INALTERADO	
+D20	falso positivo aceito: v_secret recebe current_setting	v_secret := current_setting('app.settings.jwt_secret');		MASCARADO	'app.settings.jwt_secret')
+D21	literal opaco longo sem nome sensível dentro de função	v_hook := 'Ab12Cd34Ef56Gh78Ij90Kl12';	Ab12Cd34Ef56Gh78Ij90Kl12	MASCARADO	v_hook := 
+D22	falso positivo aceito: UUID literal em função	if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then		MASCARADO	if auth.uid() = ||::uuid then
+D23	literal de versão legítimo curto	v_versao := 'system.2026-12-06.1';		INALTERADO	
+E03	limitação: literal secreto curto ANTES do nome sensível	('FAKEe03'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))		INALTERADO	
+E04	literal secreto longo antes do nome sensível (pego pelo literal opaco)	('Zz98Yy87Xx76Ww65Vv54Uu43'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))	Zz98Yy87Xx76Ww65Vv54Uu43	MASCARADO	->> 'apikey'::text
