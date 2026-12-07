@@ -20,6 +20,16 @@ import { useRestorableState } from "@/lib/window-restore";
 
 
 export const Route = createFileRoute("/_authenticated/admin/recomendacoes-sigma/")({
+  head: () => ({
+    meta: [
+      { title: "Curadoria de Recomendações | ConciergeIA" },
+      { name: "description", content: "Pacotes de recomendações, passeios e serviços curados por cidade." },
+      { property: "og:title", content: "Curadoria de Recomendações | ConciergeIA" },
+      { property: "og:description", content: "Pacotes de recomendações, passeios e serviços curados por cidade." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: SigmaPacksIndex,
 });
 

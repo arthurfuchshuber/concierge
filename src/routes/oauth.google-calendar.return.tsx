@@ -6,8 +6,8 @@ export const Route = createFileRoute("/oauth/google-calendar/return")({
   component: OAuthReturn,
   head: () => ({
     meta: [
-      { title: "Conectando Google Agenda | SigmaConcierge" },
-      { name: "description", content: "Finalizando a conexão da sua conta Google Agenda com o SigmaConcierge." },
+      { title: "Conectando Google Agenda | ConciergeIA" },
+      { name: "description", content: "Finalizando a conexão da sua conta Google Agenda com o ConciergeIA." },
       { name: "robots", content: "noindex" },
     ],
   }),

@@ -90,10 +90,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "route:/admin/engajamento",
     "kind": "route",
     "title": "Engajamento — tela /admin/engajamento",
-    "content": "Caminho no sistema: /admin/engajamento\n\nNo menu do painel esta tela se chama \"Engajamento\".",
+    "content": "Caminho no sistema: /admin/engajamento\n\nNo menu do painel esta tela se chama \"Engajamento\".\n\nMétricas de uso do guia digital, acessos dos hóspedes e desempenho por imóvel.",
     "source_path": "src/routes/_authenticated/admin.engajamento.tsx",
     "audience": [],
-    "content_hash": "e942ffa70fdb123880a924edc9085528"
+    "content_hash": "d9c1e1431a8c772f5becdea9dcd9d0a3"
   },
   {
     "doc_key": "route:/admin/equipe",
@@ -171,19 +171,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "route:/admin/recomendacoes-sigma",
     "kind": "route",
     "title": "Recomendações — tela /admin/recomendacoes-sigma",
-    "content": "Caminho no sistema: /admin/recomendacoes-sigma\n\nNo menu do painel esta tela se chama \"Recomendações\".",
+    "content": "Caminho no sistema: /admin/recomendacoes-sigma\n\nNo menu do painel esta tela se chama \"Recomendações\".\n\nPacotes de recomendações, passeios e serviços curados por cidade.",
     "source_path": "src/routes/_authenticated/admin.recomendacoes-sigma.index.tsx",
     "audience": [],
-    "content_hash": "2de03867ae936c79d01db98a98f568b5"
+    "content_hash": "906a9fc3bfe33b245ef665fd45a6de68"
   },
   {
     "doc_key": "route:/admin/taxonomia",
     "kind": "route",
     "title": "Taxonomia — tela /admin/taxonomia",
-    "content": "Caminho no sistema: /admin/taxonomia\n\nNo menu do painel esta tela se chama \"Taxonomia\".",
+    "content": "Caminho no sistema: /admin/taxonomia\n\nNo menu do painel esta tela se chama \"Taxonomia\".\n\nGerenciamento de categorias e tags compartilhadas para pontos de interesse e guias.",
     "source_path": "src/routes/_authenticated/admin.taxonomia.tsx",
     "audience": [],
-    "content_hash": "09501878affb9ae5038aaf7cb312099c"
+    "content_hash": "d5efabb771144eade3e67d71b6adabfb"
   },
   {
     "doc_key": "route:/auth",
@@ -215,11 +215,11 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
     "doc_key": "route:/oauth/google-calendar/return",
     "kind": "route",
-    "title": "Conectando Google Agenda | SigmaConcierge — tela /oauth/google-calendar/return",
-    "content": "Caminho no sistema: /oauth/google-calendar/return\n\nFinalizando a conexão da sua conta Google Agenda com o SigmaConcierge.",
+    "title": "Conectando Google Agenda | ConciergeIA — tela /oauth/google-calendar/return",
+    "content": "Caminho no sistema: /oauth/google-calendar/return\n\nFinalizando a conexão da sua conta Google Agenda com o ConciergeIA.",
     "source_path": "src/routes/oauth.google-calendar.return.tsx",
     "audience": [],
-    "content_hash": "c2c95042a0de8ccc4139d72d5f32abaa"
+    "content_hash": "4aeb9fdf9650598bba021de56b21b1cf"
   },
   {
     "doc_key": "route:/privacidade",

@@ -44,6 +44,16 @@ import { FieldTypingBadge } from "@/components/presence/FieldTypingBadge";
 import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/admin/taxonomia")({
+  head: () => ({
+    meta: [
+      { title: "Taxonomia e Etiquetas | ConciergeIA" },
+      { name: "description", content: "Gerenciamento de categorias e tags compartilhadas para pontos de interesse e guias." },
+      { property: "og:title", content: "Taxonomia e Etiquetas | ConciergeIA" },
+      { property: "og:description", content: "Gerenciamento de categorias e tags compartilhadas para pontos de interesse e guias." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: TaxonomyPage,
 });
 
