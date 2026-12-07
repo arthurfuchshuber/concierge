@@ -288,7 +288,7 @@ export function FinanceEntryDetail({
           </span>
         </div>
         {media.length > 0 ? (
-          <div className="flex gap-2 overflow-x-auto">
+          <div className="ds-scroll-x gap-2">
             {media.map((m, i) => (
               <button
                 key={m.id}

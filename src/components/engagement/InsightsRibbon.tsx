@@ -25,14 +25,14 @@ export function InsightsRibbon({ insights }: { insights: Insight[] }) {
     );
   }
   return (
-    <div className="flex gap-3 overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0 pb-1 snap-x">
+    <div className="ds-scroll-x -mx-4 snap-x items-stretch gap-3 px-4 pb-1 sm:mx-0 sm:px-0">
       {insights.map((i, idx) => {
         const Icon = ICON[i.severity];
         return (
           <div
             key={idx}
             className={cn(
-              "shrink-0 snap-start w-[300px] rounded-2xl border p-4 space-y-1.5",
+              "shrink-0 snap-start w-[300px] max-w-[calc(100vw-3rem)] sm:max-w-none rounded-2xl border p-4 space-y-1.5",
               TONE[i.severity],
             )}
           >
