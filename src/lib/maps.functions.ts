@@ -109,7 +109,7 @@ async function detectLinkedRecommendations(propertyId: string): Promise<string |
     .maybeSingle();
   const p = prop as { sigma_pack_activated_at: string | null; sigma_pack_city_key: string | null } | null;
   if (p?.sigma_pack_activated_at || p?.sigma_pack_city_key) {
-    return "Este imóvel usa o pacote de recomendações do Sigma.";
+    return "Este imóvel usa o pacote de Recomendações ConciergeIA.";
   }
 
   const { data: refs } = await supabaseAdmin

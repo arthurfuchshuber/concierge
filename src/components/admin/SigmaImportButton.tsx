@@ -59,7 +59,7 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
       await activateFn({
         data: { property_id: propertyId, city_key: state.available_pack.city_key },
       });
-      toast.success("Recomendação SigmaConcierge ativada");
+      toast.success("Recomendações ConciergeIA ativadas");
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["sigma-pack-state", propertyId] });
       qc.invalidateQueries({ queryKey: ["property"] });
@@ -76,7 +76,7 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
     setBusy(true);
     try {
       await deactivateFn({ data: { property_id: propertyId } });
-      toast.success("Recomendação SigmaConcierge desativada");
+      toast.success("Recomendações ConciergeIA desativadas");
       setConfirmOff(false);
       qc.invalidateQueries({ queryKey: ["sigma-pack-state", propertyId] });
       qc.invalidateQueries({ queryKey: ["property"] });
@@ -98,9 +98,9 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
           variant="outline"
           onClick={() => setConfirmOff(true)}
           className="shrink-0 h-8 w-8 sm:w-auto rounded-full text-xs bg-amber-500/10 border-amber-400/40 text-amber-200 hover:bg-amber-500/20 px-2 sm:px-3"
-          title="SigmaConcierge ativo — clique para desativar"
+          title="Recomendações ativas — clique para desativar"
         >
-          <Lock className="size-3.5" /> <span className="hidden sm:inline">SigmaConcierge ativo</span>
+          <Lock className="size-3.5" /> <span className="hidden sm:inline">Recomendações ativas</span>
         </Button>
         <AlertDialog
           open={confirmOff}
@@ -110,7 +110,7 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
         >
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Desativar recomendação SigmaConcierge?</AlertDialogTitle>
+              <AlertDialogTitle>Desativar recomendações ConciergeIA?</AlertDialogTitle>
               <AlertDialogDescription>
                 Você voltará a editar livremente os pontos da cidade e os links de reservas. Suas configurações
                 anteriores serão restauradas.
@@ -135,15 +135,15 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
         variant="outline"
         onClick={() => setOpen(true)}
         className="shrink-0 h-8 w-8 sm:w-auto rounded-full text-xs border-amber-400/40 text-amber-200 hover:bg-amber-500/10 px-2 sm:px-3"
-        title="Usar Recomendações do Sigma"
+        title="Usar Recomendações ConciergeIA"
       >
-        <Star className="size-3.5" /> <span className="hidden sm:inline">Usar Recomendações do Sigma</span>
+        <Star className="size-3.5" /> <span className="hidden sm:inline">Usar Recomendações ConciergeIA</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Star className="size-5 text-amber-400" /> Recomendação SigmaConcierge
+              <Star className="size-5 text-amber-400" /> Recomendações ConciergeIA
             </DialogTitle>
             <DialogDescription>
               Em 1 clique, importe a curadoria oficial para <strong>{state?.available_pack?.city_label}</strong>:
@@ -169,7 +169,7 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
           <ul className="text-xs text-muted-foreground space-y-1.5">
             <li className="flex gap-2">
               <Check className="size-3.5 text-emerald-400 mt-0.5 shrink-0" /> Conteúdo curado e atualizado pela equipe
-              SigmaConcierge.
+              ConciergeIA.
             </li>
             <li className="flex gap-2">
               <Check className="size-3.5 text-emerald-400 mt-0.5 shrink-0" /> Suas edições atuais são salvas e
@@ -209,7 +209,7 @@ export function SigmaActiveBanner({ propertyId }: { propertyId: string }) {
       <div className="flex items-start gap-2.5 p-3.5 text-xs leading-relaxed text-muted-foreground">
         <Lock className="ds-atencao mt-0.5 size-3.5 shrink-0" />
         <span>
-          <strong className="text-foreground">Recomendação SigmaConcierge ativa.</strong> Pontos da cidade e reservas
+          <strong className="text-foreground">Recomendações ConciergeIA ativas.</strong> Pontos da cidade e reservas
           estão bloqueados para edição enquanto você usar esta curadoria.
         </span>
       </div>
@@ -252,8 +252,8 @@ export function SaveAsSigmaPackButton({ propertyId }: { propertyId: string }) {
         variant="outline"
         onClick={() => setConfirm(true)}
         className="shrink-0 h-8 w-8 p-0 rounded-full text-xs border-fuchsia-400/40 text-fuchsia-200 hover:bg-fuchsia-500/10"
-        title="Salvar este guia como recomendação SigmaConcierge oficial para a cidade"
-        aria-label="Salvar Recomendações SigmaConcierge"
+        title="Salvar este guia como recomendação ConciergeIA oficial para a cidade"
+        aria-label="Salvar Recomendações ConciergeIA"
       >
         <Save className="size-3.5" />
       </Button>
@@ -265,10 +265,10 @@ export function SaveAsSigmaPackButton({ propertyId }: { propertyId: string }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Salvar como recomendação SigmaConcierge?</AlertDialogTitle>
+            <AlertDialogTitle>Salvar como recomendação ConciergeIA?</AlertDialogTitle>
             <AlertDialogDescription>
               Os pontos da cidade, links de marketplace e FAQs deste guia serão copiados como a recomendação oficial
-              SigmaConcierge para a cidade. Se já existir uma recomendação para esta cidade, ela será{" "}
+              ConciergeIA para a cidade. Se já existir uma recomendação para esta cidade, ela será{" "}
               <strong>substituída</strong>.
             </AlertDialogDescription>
           </AlertDialogHeader>
