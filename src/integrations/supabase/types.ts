@@ -8036,6 +8036,10 @@ export type Database = {
         Returns: boolean
       }
       can_read_system_doc: { Args: { _audience: string[] }; Returns: boolean }
+      can_write_owner_finance: {
+        Args: { _account_owner_id: string }
+        Returns: boolean
+      }
       claim_billing_sync: {
         Args: { _limit?: number }
         Returns: {
