@@ -162,7 +162,7 @@ describe("H1 · requireOperationEditForProperty (operation-authz.server.ts)", ()
   it("titular passa sem consultar permissão de membro", async () => {
     await expect(check(OWNER_A, PROP_A1)).resolves.toBeUndefined();
   });
-  it("admin SaaS passa (has_role)", async () => {
+  it("admin SaaS membro ativo da conta passa (has_role + is_account_member, D-H3-4)", async () => {
     state.tables.properties!.push({ id: "p-admin-visible", owner_id: OWNER_A });
     // o admin não é membro: a leitura do imóvel na RLS imitada só vale para a conta; damos visibilidade explícita
     state.tables.account_members!.push({
@@ -187,9 +187,24 @@ describe("H1 · requireOperationEditForProperty (operation-authz.server.ts)", ()
   it("sem imóvel resolvido falha fechado", async () => {
     await expect(check(OWNER_A, null)).rejects.toThrow(/Registro não encontrado/);
   });
-  it("falha da RPC de permissão: o caminho de reserva (service role) mantém operation_edit negado sem linha", async () => {
+  // H3-a: falha FECHADA própria, sem o fallback com padrões de requireMemberPermission (H1-N2). Antes: recusava
+  // com "Sem permissão" via fallback; agora recusa com "Não foi possível validar", inclusive para quem TERIA a
+  // permissão (não há mais caminho que aprove com a RPC quebrada).
+  it("falha da RPC de permissão: recusa (falha fechada), até para quem tem operation_edit", async () => {
     state.rpcError = "permission denied for function has_member_permission";
-    await expect(check(AGENT_NONE, PROP_A1)).rejects.toThrow(/Sem permissão/);
+    for (const uid of [AGENT_NONE, AGENT_EDIT, SAAS_ADMIN])
+      await expect(check(uid, PROP_A1), uid).rejects.toThrow(/Não foi possível validar/);
+    await expect(check(OWNER_A, PROP_A1)).resolves.toBeUndefined(); // o titular não depende de RPC
+  });
+  it("D-H3-4 · admin SaaS que NÃO é membro ativo da conta é recusado", async () => {
+    await expect(check(SAAS_ADMIN, PROP_A1)).rejects.toThrow(/Sem permissão/);
+    state.tables.account_members!.push({
+      owner_id: OWNER_A,
+      member_user_id: SAAS_ADMIN,
+      status: "inactive",
+      all_properties: true,
+    });
+    await expect(check(SAAS_ADMIN, PROP_A1)).rejects.toThrow(/Sem permissão/);
   });
   // H1-N2 (fallback de requireMemberPermission): ver h1-member-permission-fallback.test.ts.
   it("propertyOfStay prefere a reserva e cai para o registro do guia", async () => {
@@ -278,18 +293,19 @@ describe("H1 · gaps do funil no servidor (F1-02)", () => {
     expect(row(MANUAL_A1).cleaning_done_by).toBe(AGENT_PROVIDER);
     expect(row(MANUAL_A1).cleaning_price_cents).toBe(10000);
   });
-  it.fails(
-    'F1-02 · agente sem permissão não pula a limpeza manual ("Limpeza não será realizada")',
-    async () => {
-      await expect(
-        callAs(M.concludeManualCleaning, { statusId: MANUAL_A1, skip: true }, AGENT_NONE),
-      ).rejects.toThrow(/Sem permissão|permissão/);
-    },
-  );
-  it.fails("F1-02 · prestador não pula a limpeza (pular é governança, não conclusão)", async () => {
+  // H3-a: corrigidos (concludeManualCleaning com `skip` exige a autoridade de gestão).
+  it('F1-02 · agente sem permissão não pula a limpeza manual ("Limpeza não será realizada")', async () => {
+    await expect(
+      callAs(M.concludeManualCleaning, { statusId: MANUAL_A1, skip: true }, AGENT_NONE),
+    ).rejects.toThrow(/Sem permissão|permissão/);
+    expect(row(MANUAL_A1).concluded_at).toBeNull();
+  });
+  it("F1-02 · prestador não pula a limpeza (pular é governança, não conclusão)", async () => {
     await expect(
       callAs(M.concludeManualCleaning, { statusId: MANUAL_A1, skip: true }, AGENT_PROVIDER),
     ).rejects.toThrow(/Sem permissão|permissão/);
+    expect(row(MANUAL_A1).concluded_at).toBeNull();
+    expect(effectiveWrites("guest_arrival_status")).toEqual([]);
   });
   it("concludeManualCleaning: sem acesso ao imóvel não encontra a limpeza", async () => {
     await expect(
@@ -305,11 +321,19 @@ describe("H1 · gaps do funil no servidor (F1-02)", () => {
   );
   it('advanceArrival é o endpoint humano e passa origin "staff" ao núcleo', () => {
     expect(advanceHandler).toMatch(
-      /runAdvanceArrival\(context\.supabase, data, \{ byUserId: context\.userId, origin: "staff" \}\)/,
+      /runAdvanceArrival\(context\.supabase, data, \{\s*byUserId: context\.userId,\s*origin: "staff",?\s*\}\)/,
     );
   });
-  it.fails("F1-02 · advanceArrival autoriza a etapa antes de chamar o núcleo", () => {
+  // H3-a: corrigido para "Limpeza não será realizada" (skipCleaning), que é gestão. O avanço normal segue aberto
+  // a quem vê o imóvel (D-F1-A, ver it.todo abaixo); o teste de comportamento está em h3a-funnel-server-authz.test.ts.
+  it("F1-02 · advanceArrival autoriza a etapa antes de chamar o núcleo", () => {
     expect(advanceHandler).toMatch(/authorize|requireOperation|requireMemberPermission/);
+    expect(advanceHandler.indexOf("requireOperationEditForProperty")).toBeLessThan(
+      advanceHandler.indexOf("return runAdvanceArrival("),
+    );
+    expect(advanceHandler).toMatch(
+      /if \(data\.skipCleaning\) \{[\s\S]{0,400}requireOperationEditForProperty/,
+    );
   });
   it.todo(
     "F1-02 · prestador conclui SÓ a limpeza atribuída a ele (aguarda D-F1-A: permissão cleaning_complete)",

@@ -10,6 +10,29 @@ import { z } from "zod";
 
 type CleaningProvider = { id: string; name: string; avatarUrl: string | null };
 
+const VALIDATION_FAILED = "Não foi possível validar as permissões.";
+const NOT_OF_ACCOUNT = "Este prestador não pertence à conta deste imóvel.";
+
+/**
+ * H3-a (H1-N3): situações de cadastro que NÃO recebem limpeza: cancelado (inclusive a grafia antiga "cancelado", a
+ * mesma que a lista do quadro já esconde) e inativo. Estados de entrada (documentação, contrato, assinatura),
+ * pausado e "cancelando" (cancelamento agendado, ainda vigente) seguem como antes.
+ */
+const PROVIDER_BLOCKED_STATUSES = new Set([
+  "canceled",
+  "cancelled",
+  "cancelado",
+  "inactive",
+  "inativo",
+]);
+export function providerCanReceiveCleaning(status: string | null | undefined): boolean {
+  return !PROVIDER_BLOCKED_STATUSES.has(
+    String(status ?? "")
+      .trim()
+      .toLowerCase(),
+  );
+}
+
 export const getCleaningProviderBoard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
@@ -118,16 +141,54 @@ export const setCleaningAssignment = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
-    // Prestador precisa ser da MESMA conta do imóvel — nunca cruza contas.
+    // H3-a (F1-07, D-H3-3, 07/12/2026): direcionar OU retirar o prestador de uma limpeza é gestão da operação —
+    // titular, membro com operation_edit que vê o imóvel ou admin SaaS membro ativo da conta. `clients_manage`
+    // sozinho não basta, e `providerId: null` (retirar) passa pela MESMA trava. Antes de qualquer leitura de alvo.
+    const { requireOperationEditForProperty } = await import("./operation-authz.server");
+    await requireOperationEditForProperty(sb as never, context.userId, data.propertyId);
+
+    // Leituras de conferência com a sessão (a RLS dela não amplia o que a pessoa já via); erro = recusa.
+    const { data: prop, error: propErr } = await sb
+      .from("properties")
+      .select("owner_id")
+      .eq("id", data.propertyId)
+      .maybeSingle();
+    if (propErr) throw new Error(VALIDATION_FAILED);
+    if (!prop?.owner_id) throw new Error(NOT_OF_ACCOUNT);
+
+    // Prestador precisa ser da MESMA conta do imóvel — nunca cruza contas — e estar vigente (H1-N3).
     if (data.providerId) {
-      const [{ data: prop }, { data: prov }] = await Promise.all([
-        sb.from("properties").select("owner_id").eq("id", data.propertyId).maybeSingle(),
-        sb.from("service_providers").select("account_owner_id").eq("id", data.providerId).maybeSingle(),
-      ]);
-      if (!prop?.owner_id || !prov || prov.account_owner_id !== prop.owner_id) {
-        throw new Error("Este prestador não pertence à conta deste imóvel.");
+      const { data: prov, error: provErr } = await sb
+        .from("service_providers")
+        .select("account_owner_id, status")
+        .eq("id", data.providerId)
+        .maybeSingle();
+      if (provErr) throw new Error(VALIDATION_FAILED);
+      if (!prov || prov.account_owner_id !== prop.owner_id) throw new Error(NOT_OF_ACCOUNT);
+      if (!providerCanReceiveCleaning(prov.status)) {
+        throw new Error("Este prestador está cancelado ou inativo e não pode receber limpezas.");
       }
     }
+
+    // H3-N1: a reserva e o registro do guia informados têm de ser DESTE imóvel. Sem isso, uma linha de check-out
+    // com o imóvel de quem chama e a reserva de outro imóvel/conta ocupava a chave única (reservation_id, kind) e
+    // tirava da Fila de Limpeza a saída verdadeira daquela reserva.
+    for (const [table, id] of [
+      ["property_reservations", data.reservationId],
+      ["guide_access_logs", data.logId],
+    ] as const) {
+      if (!id) continue;
+      const { data: stay, error: stayErr } = await sb
+        .from(table)
+        .select("property_id")
+        .eq("id", id)
+        .maybeSingle();
+      if (stayErr) throw new Error(VALIDATION_FAILED);
+      if (!stay || stay.property_id !== data.propertyId) {
+        throw new Error("Esta estadia não pertence a este imóvel.");
+      }
+    }
+
     if (data.statusId) {
       // Só linha MANUAL e do mesmo imóvel: este caminho nunca alcança a
       // limpeza da saída de uma reserva.
@@ -149,12 +210,14 @@ export const setCleaningAssignment = createServerFn({ method: "POST" })
       ["log_id", data.logId],
     ] as const) {
       if (!val || existingId) continue;
-      const { data: r } = await sb
+      const { data: r, error: findErr } = await sb
         .from("guest_arrival_status")
         .select("id")
         .eq(col, val)
         .eq("kind", "checkout")
+        .eq("property_id", data.propertyId)
         .limit(1);
+      if (findErr) throw new Error(VALIDATION_FAILED);
       existingId = r?.[0]?.id ?? null;
     }
     const patch = { assigned_provider_id: data.providerId } as never;

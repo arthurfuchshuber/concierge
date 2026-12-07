@@ -3,7 +3,13 @@ import { callAs, effectiveWrites, reset, state, type Row } from "./support/h1-me
 import { baseTables, ID, P } from "./support/h1-profiles";
 
 /**
- * F1-07 — CARACTERIZAÇÃO (07/12/2026) de `setCleaningAssignment` (cleaning-assign.functions.ts), sem mudar comportamento.
+ * F1-07 — CARACTERIZAÇÃO (07/12/2026) de `setCleaningAssignment` (cleaning-assign.functions.ts).
+ *
+ * CORRIGIDO na H3-a (07/12/2026): a função passou a exigir a autoridade de gestão (`requireOperationEditForProperty`)
+ * ANTES de qualquer leitura de alvo, inclusive para retirar (`providerId: null`); confere a situação do prestador
+ * (H1-N3) e que a reserva/registro do guia são do imóvel informado (H3-N1). As recusas que antes vinham da barreira
+ * INDIRETA (RLS de service_providers ⇒ "não pertence à conta") agora vêm da trava direta ("Sem permissão"). O texto
+ * abaixo descreve o estado ANTES da H3-a, mantido como registro.
  *
  * A função não confere nenhuma permissão: só exige que o prestador seja da conta do imóvel, lendo `properties` e
  * `service_providers` com o client do usuário. Quem a barra hoje, para quem não é gestor, é a RLS de
@@ -40,6 +46,7 @@ const assignManual = (uid: string, providerId: string | null) =>
     uid,
   );
 const NOT_OF_ACCOUNT = /não pertence à conta deste imóvel/;
+const NO_AUTHORITY = /Sem permissão para esta ação/;
 
 describe("F1-07 · titular e gestor autorizado", () => {
   for (const uid of [P.OWNER_A, P.AGENT_EDIT]) {
@@ -55,39 +62,44 @@ describe("F1-07 · titular e gestor autorizado", () => {
 });
 
 describe("F1-07 · agente sem permissão", () => {
-  it("não direciona para um prestador (barreira indireta: não enxerga service_providers)", async () => {
-    await expect(assign(P.AGENT_NONE, ID.SP_OTHER_A)).rejects.toThrow(NOT_OF_ACCOUNT);
-    await expect(assignManual(P.AGENT_NONE, ID.SP_OTHER_A)).rejects.toThrow(NOT_OF_ACCOUNT);
+  it("não direciona para um prestador (H3-a: trava direta de gestão)", async () => {
+    await expect(assign(P.AGENT_NONE, ID.SP_OTHER_A)).rejects.toThrow(NO_AUTHORITY);
+    await expect(assignManual(P.AGENT_NONE, ID.SP_OTHER_A)).rejects.toThrow(NO_AUTHORITY);
     expect(effectiveWrites("guest_arrival_status")).toEqual([]);
   });
-  it.fails(
-    "F1-07 · não retira o prestador de uma limpeza (providerId null pula a checagem)",
-    async () => {
-      row("gas-a1-out").assigned_provider_id = ID.SP_PROVIDER_A;
-      await expect(assign(P.AGENT_NONE, null)).rejects.toThrow(/permissão/);
-      expect(row("gas-a1-out").assigned_provider_id).toBe(ID.SP_PROVIDER_A);
-    },
-  );
+  it("F1-07 · não retira o prestador de uma limpeza (providerId null passa pela mesma trava)", async () => {
+    row("gas-a1-out").assigned_provider_id = ID.SP_PROVIDER_A;
+    await expect(assign(P.AGENT_NONE, null)).rejects.toThrow(/permissão/);
+    expect(row("gas-a1-out").assigned_provider_id).toBe(ID.SP_PROVIDER_A);
+  });
 });
 
 describe("F1-07 · prestador", () => {
-  it("não se atribui uma limpeza (barreira indireta: a RLS não lhe mostra o próprio cadastro de prestador)", async () => {
-    await expect(assign(P.AGENT_PROVIDER, ID.SP_PROVIDER_A)).rejects.toThrow(NOT_OF_ACCOUNT);
-    await expect(assignManual(P.AGENT_PROVIDER, ID.SP_PROVIDER_A)).rejects.toThrow(NOT_OF_ACCOUNT);
+  it("não se atribui uma limpeza (H3-a: trava direta, não depende mais da RLS de service_providers)", async () => {
+    await expect(assign(P.AGENT_PROVIDER, ID.SP_PROVIDER_A)).rejects.toThrow(NO_AUTHORITY);
+    await expect(assignManual(P.AGENT_PROVIDER, ID.SP_PROVIDER_A)).rejects.toThrow(NO_AUTHORITY);
     expect(row("gas-a1-out").assigned_provider_id).toBeUndefined();
   });
   it("não atribui outro prestador", async () => {
-    await expect(assign(P.AGENT_PROVIDER, ID.SP_OTHER_A)).rejects.toThrow(NOT_OF_ACCOUNT);
+    await expect(assign(P.AGENT_PROVIDER, ID.SP_OTHER_A)).rejects.toThrow(NO_AUTHORITY);
     expect(effectiveWrites("guest_arrival_status")).toEqual([]);
   });
-  it.fails("F1-07 · prestador não retira a atribuição de uma limpeza", async () => {
+  it("F1-07 · prestador não retira a atribuição de uma limpeza", async () => {
     row(ID.MANUAL_A1).assigned_provider_id = ID.SP_OTHER_A;
     await expect(assignManual(P.AGENT_PROVIDER, null)).rejects.toThrow(/permissão/);
     expect(row(ID.MANUAL_A1).assigned_provider_id).toBe(ID.SP_OTHER_A);
   });
-  it.todo(
-    "F1-07/D-F1-A · se o prestador passar a ver o próprio cadastro, a autoatribuição precisa de trava explícita",
-  );
+  it("F1-07/D-F1-A · mesmo vendo o próprio cadastro, o prestador não se autoatribui (trava explícita)", async () => {
+    // simula a RLS mostrando o cadastro (ex.: política futura): a trava de gestão vem antes e recusa igual
+    state.tables.account_member_permissions!.push({
+      owner_id: P.OWNER_A,
+      member_user_id: P.AGENT_PROVIDER,
+      permission: "clients_manage",
+      granted: true,
+    });
+    await expect(assign(P.AGENT_PROVIDER, ID.SP_PROVIDER_A)).rejects.toThrow(NO_AUTHORITY);
+    expect(row("gas-a1-out").assigned_provider_id).toBeUndefined();
+  });
 });
 
 describe("F1-07 · isolamento entre contas", () => {
@@ -98,21 +110,21 @@ describe("F1-07 · isolamento entre contas", () => {
         { propertyId: ID.PROP_B, reservationId: ID.RES_B, providerId: ID.SP_OTHER_A },
         P.OWNER_A,
       ),
-    ).rejects.toThrow(NOT_OF_ACCOUNT);
+    ).rejects.toThrow(NO_AUTHORITY);
     await expect(
       callAs(
         setCleaningAssignment,
         { propertyId: ID.PROP_B, statusId: ID.MANUAL_B, providerId: null },
         P.OWNER_A,
       ),
-    ).rejects.toThrow(/não tem permissão para direcionar/);
+    ).rejects.toThrow(NO_AUTHORITY);
     await expect(
       callAs(
         setCleaningAssignment,
         { propertyId: ID.PROP_B, reservationId: ID.RES_B, providerId: null },
         P.OWNER_A,
       ),
-    ).rejects.toThrow(/não tem permissão para direcionar/);
+    ).rejects.toThrow(NO_AUTHORITY);
     expect(row("gas-b-out").assigned_provider_id).toBeUndefined();
     expect(effectiveWrites("guest_arrival_status")).toEqual([]);
   });
@@ -122,8 +134,8 @@ describe("F1-07 · isolamento entre contas", () => {
   });
   it("sem vínculo e membro inativo não direcionam", async () => {
     for (const uid of [P.OUTSIDER, P.AGENT_INACTIVE]) {
-      await expect(assign(uid, ID.SP_OTHER_A)).rejects.toThrow(NOT_OF_ACCOUNT);
-      await expect(assignManual(uid, null)).rejects.toThrow(/não tem permissão para direcionar/);
+      await expect(assign(uid, ID.SP_OTHER_A)).rejects.toThrow(NO_AUTHORITY);
+      await expect(assignManual(uid, null)).rejects.toThrow(NO_AUTHORITY);
     }
     expect(effectiveWrites("guest_arrival_status")).toEqual([]);
   });
@@ -133,11 +145,8 @@ describe("F1-07 · destinatário", () => {
   it("prestador inexistente é recusado", async () => {
     await expect(assign(P.OWNER_A, ID.SP_MISSING)).rejects.toThrow(NOT_OF_ACCOUNT);
   });
-  it.fails(
-    "H1-N3 · prestador cancelado não recebe limpeza (a função não confere o status do destinatário)",
-    async () => {
-      await expect(assign(P.OWNER_A, ID.SP_CANCELED_A)).rejects.toThrow();
-      expect(row("gas-a1-out").assigned_provider_id).toBeUndefined();
-    },
-  );
+  it("H1-N3 · prestador cancelado não recebe limpeza (H3-a: a função confere a situação do destinatário)", async () => {
+    await expect(assign(P.OWNER_A, ID.SP_CANCELED_A)).rejects.toThrow(/cancelado ou inativo/);
+    expect(row("gas-a1-out").assigned_provider_id).toBeUndefined();
+  });
 });

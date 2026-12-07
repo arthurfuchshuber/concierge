@@ -74,8 +74,9 @@ describe("H1 · núcleo do funil: quem chama runAdvanceArrival", () => {
   it('o endpoint humano é o ÚNICO que passa origin "staff" com a identidade da sessão', () => {
     const staff = callers.filter((f) => /origin: "staff"/.test(code(f)));
     expect(staff).toEqual(["src/lib/dashboard.functions.ts"]);
+    // H3-a: a chamada passou a ocupar várias linhas (trava de "Limpeza não será realizada" antes dela).
     expect(code("src/lib/dashboard.functions.ts")).toMatch(
-      /runAdvanceArrival\(context\.supabase, data, \{ byUserId: context\.userId, origin: "staff" \}\)/,
+      /runAdvanceArrival\(context\.supabase, data, \{\s*byUserId: context\.userId,\s*origin: "staff",?\s*\}\)/,
     );
   });
 

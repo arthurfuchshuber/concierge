@@ -1331,7 +1331,6 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     logId?: string;
     reservationId?: string;
     kind: "checkin" | "checkout";
-    status?: "pending" | "done";
     note?: string | null;
     arrivalTimeOverride?: string | null;
     arrivalDateOverride?: string | null;
