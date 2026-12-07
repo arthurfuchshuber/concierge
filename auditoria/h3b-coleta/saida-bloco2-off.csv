@@ -1,0 +1,26 @@
+consulta,funcao,argumentos,security_definer,volatilidade,configuracao,tamanho_original_da_definicao,textos_alterados_pela_mascara,textos_omitidos_inteiros,definicao
+Q6,has_member_permission,"uuid, uuid, text",f,volatile,,142,0,0,"CREATE OR REPLACE FUNCTION public.has_member_permission(uuid, uuid, text)
+ RETURNS boolean
+ LANGUAGE sql
+AS $function$ select true $function$
+"
+Q6,merge_duplicate_stay,p_id uuid,f,volatile,,276,0,0,"CREATE OR REPLACE FUNCTION public.merge_duplicate_stay(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+begin
+  if not has_member_permission(p_id, auth.uid(), 'operation_edit') then
+    raise exception 'sem permissão' using errcode = '42501';
+  end if;
+end $function$
+"
+Q6,touch_updated_at,,f,volatile,,329,1,0,"CREATE OR REPLACE FUNCTION public.touch_updated_at()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', '[omitido]'));
+  perform dblink_connect('host=db.example.com user=app password=[omitido]');
+  return new;
+end $function$
+"

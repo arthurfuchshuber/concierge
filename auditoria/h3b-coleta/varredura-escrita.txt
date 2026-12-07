@@ -1,0 +1,6 @@
+bloco1.sql comandos_de_escrita_ou_controle: nenhum | instrucoes: 1 | comeca_com: with
+bloco2.sql comandos_de_escrita_ou_controle: nenhum | instrucoes: 1 | comeca_com: with
+bloco3.sql comandos_de_escrita_ou_controle: nenhum | instrucoes: 1 | comeca_com: with
+bloco4.sql comandos_de_escrita_ou_controle: nenhum | instrucoes: 1 | comeca_com: with
+teste-mascara.sql comandos_de_escrita_ou_controle: nenhum | instrucoes: 1 | comeca_com: with
+inspecao-repositorio.sql comandos_de_escrita_ou_controle: nenhum | instrucoes: 1 | comeca_com: with

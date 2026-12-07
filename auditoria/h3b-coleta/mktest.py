@@ -3,9 +3,20 @@ import csv,sys,hashlib
 bloco=sys.argv[1]; casos=sys.argv[2]; saida=sys.argv[3]
 b4=open(bloco).read()
 mask=b4[b4.index("regexp_replace(regexp_replace("):b4.index(" as mascarado")]
+# os 4 blocos precisam conter a mesma cadeia e o mesmo detector, byte a byte
+import os
+for n in (1,2,3):
+    o=open(os.path.join(os.path.dirname(os.path.abspath(bloco)),f"bloco{n}.sql")).read()
+    assert mask in o, f"cadeia diferente no bloco{n}"
 res=b4[b4.index("when (m.mascarado")+5:b4.index("\n             then '[omitido: possível")]
+for n in (1,2,3):
+    o=open(os.path.join(os.path.dirname(os.path.abspath(bloco)),f"bloco{n}.sql")).read()
+    assert res in o, f"detector diferente no bloco{n}"
 rows=list(csv.reader(open(casos,newline=''),delimiter='\t'))[1:]
-q=lambda x:"'"+x.replace("'","''")+"'"
+def q(x):
+    # literais com barra invertida (só nas descrições dos casos) vão como E'' para ler igual em ON e OFF
+    if '\\' in x: return "E'"+x.replace('\\','\\\\').replace("'","''")+"'"
+    return "'"+x.replace("'","''")+"'"
 vals=",\n".join("(%s)"%", ".join(q(x) for x in r) for r in rows)
 sql=f"""-- Testes da máscara do bloco 4 com valores FICTÍCIOS. Nenhuma credencial real.
 -- Gerado por mktest.py a partir de: {bloco.split('/')[-1]} (cadeia de máscaras e detector residual copiados
@@ -43,7 +54,7 @@ select id, condicao, entrada, esperado, classe_obtida, obtido, mascarado as said
        residual_acionado, segredo_ausente, estrutura_preservada,
        (classe_obtida = esperado and segredo_ausente and estrutura_preservada) as aprovado
 from classificado
-order by array_position(array['P','N','C','V','U','K','W','Q','F','E'], left(id,1)), id;
+order by array_position(array['P','N','C','V','U','K','R','D','W','Q','F','E'], left(id,1)), id;
 """
 open(saida,'w').write(sql)
 # conferência: a cadeia e o detector aparecem byte a byte no bloco e no teste
