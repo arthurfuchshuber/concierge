@@ -1,8 +1,9 @@
--- Testes da máscara do bloco 4 (revisão 4) com valores FICTÍCIOS. Nenhuma credencial real.
--- A cadeia de máscaras e o detector residual abaixo são copiados automaticamente do bloco4.sql.
+-- Testes da máscara do bloco 4 com valores FICTÍCIOS. Nenhuma credencial real.
+-- Gerado por mktest.py a partir de: bloco4.sql (cadeia de máscaras e detector residual copiados
+-- byte a byte) e casos-teste.tsv (entradas e resultados esperados, congelados antes da execução).
+-- SHA-256 da cadeia copiada: f388635dac158c9d4c03f6421b0288f96540ef667039ba5533f9eecce5219b8c
+-- SHA-256 do detector copiado: 9c70892dcee497093bd799880e41a4925cc687710c971ebc6045840db2bb23fa
 -- Somente leitura: um único SELECT sobre uma lista VALUES.
--- esperado: MASCARADO (segredo some e o resto útil fica), OMITIDO (campo inteiro omitido),
---           INALTERADO (texto sai idêntico).
 with casos(id, condicao, entrada, segredos, esperado, deve_permanecer) as (values
 ('P01', 'JWT completo solto', 'token antigo eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM fim', 'InR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9', 'MASCARADO', 'token antigo||fim'),
 ('P02', 'Authorization: Bearer em JSON', '{"Authorization":"Bearer FAKEtoken123abcDEF456"}', 'FAKEtoken123abcDEF456', 'MASCARADO', 'Authorization'),
@@ -101,15 +102,40 @@ FAKEbroken6', 'FAKEbroken6', 'OMITIDO', ''),
 ('F05', 'falso positivo aceito: Bearer concatenado com Vault perde só o literal ''Bearer ''', 'jsonb_build_object(''Authorization'', ''Bearer '' || (select decrypted_secret from vault.decrypted_secrets where name = ''service_key''))', '', 'MASCARADO', 'vault.decrypted_secrets||''service_key'''),
 ('F06', 'falso positivo aceito: identificador longo com dígito', 'public.reconcile_superseded_stays_v2_and_postponed_checkouts', '', 'MASCARADO', 'public.'),
 ('E01', 'limitação: segredo curto sem nome nem prefixo', 'valor X9fAkE7q', '', 'INALTERADO', ''),
-('E02', 'limitação: sequência longa sem dígito (40+)', 'QUJDREVGRhSktMTUPUFFSURVVldYWVphYmNkZWZnaGlqaxtABCDEFGHIJ', '', 'INALTERADO', '')
+('E02', 'limitação: sequência longa sem dígito (40+)', 'QUJDREVGRhSktMTUPUFFSURVVldYWVphYmNkZWZnaGlqaxtABCDEFGHIJ', '', 'INALTERADO', ''),
+('K01', 'nome com _ codificado (%5F) e parâmetro seguinte', 'https://h.example.com/x?client%5Fsecret=FAKEk01&lang=pt', 'FAKEk01', 'MASCARADO', 'client%5Fsecret||&lang=pt'),
+('K02', 'nome com _ codificado em minúsculas (%5f)', 'https://h.example.com/x?api%5fkey=FAKEk02', 'FAKEk02', 'MASCARADO', 'api%5fkey'),
+('K03', 'token em URL aninhada (%3F, %3D, %26) preservando o parâmetro seguinte', 'next=%2Fcb%3Ftoken%3DFAKEk03%26lang%3Dpt', 'FAKEk03', 'MASCARADO', 'next=%2Fcb%3Ftoken%3D||%26lang%3Dpt'),
+('K04', 'JSON codificado com apikey, hex em minúsculas (%7b %22 %3a)', 'q=%7b%22apikey%22%3a%22FAKEk04%22%7d', 'FAKEk04', 'MASCARADO', 'q=%7b%22apikey%22%3a||%7d'),
+('K05', 'JSON codificado com authorization e Bearer%20', 'h=%7B%22authorization%22%3A%22Bearer%20FAKEk05%22%7D', 'FAKEk05', 'MASCARADO', 'authorization||%7D'),
+('K06', 'JSON codificado com token e outro campo depois', '%7B%22token%22%3A%22FAKEk06%22%2C%22x%22%3A%221%22%7D', 'FAKEk06', 'MASCARADO', '%22token%22%3A||%2C%22x%22%3A%221%22%7D'),
+('K07', 'JSON codificado com SECRET em maiúsculas', '%7B%22SECRET%22%3A%22FAKEk07%22%7D', 'FAKEk07', 'MASCARADO', '%22SECRET%22%3A'),
+('K08', 'JSON codificado com maiúsculas e minúsculas misturadas (%7b ... %3A ... %7D)', '%7b%22ApiKey%22%3A%22FAKEk08%22%7D', 'FAKEk08', 'MASCARADO', 'ApiKey'),
+('K09', 'token em URL aninhada com codificação dupla (%253D)', 'r=https%253A%252F%252Fh.example.com%252Fcb%253Ftoken%253DFAKEk09', 'FAKEk09', 'MASCARADO', 'h.example.com'),
+('K10', 'usuário e senha em URL aninhada com codificação dupla (%253A ... %2540)', 'r=https%253A%252F%252Fadm%253AFAKEk10%2540h.example.com%252Fx', 'FAKEk10', 'MASCARADO', 'h.example.com'),
+('K11', 'nome sensível partido por letra codificada (to%6Ben): máscara não reconhece, detector residual omite', 'x=to%6Ben%3DFAKEk11', 'FAKEk11', 'OMITIDO', ''),
+('K12', 'nome sensível inteiro codificado (%61%70%69%6B%65%79): detector residual omite', '%61%70%69%6B%65%79%3DFAKEk12', 'FAKEk12', 'OMITIDO', ''),
+('K13', 'separador e espaço codificados (apikey%3A%20valor)', 'apikey%3A%20FAKEk13', 'FAKEk13', 'MASCARADO', 'apikey%3A'),
+('K14', '_ codificado com separador de codificação dupla (api%5Fkey%253D)', 'api%5Fkey%253DFAKEk14', 'FAKEk14', 'MASCARADO', 'api%5Fkey%253D'),
+('K15', 'password em query aninhada entre outros parâmetros', 'cb=%3Fuser%3Da%26password%3DFAKEk15%26lang%3Dpt', 'FAKEk15', 'MASCARADO', 'user%3Da||%26lang%3Dpt'),
+('K16', 'Bearer com %2B dentro do token', 'Authorization: Bearer abc%2BFAKEk16', 'FAKEk16', 'MASCARADO', ''),
+('K17', 'legítimo: acento codificado em UTF-8 (%C3%A9)', 'https://h.example.com/x?q=caf%C3%A9&lang=pt', '', 'INALTERADO', ''),
+('K18', 'legítimo: caminho e query aninhados sem nome sensível', 'next=%2Fdashboard%3Ftab%3Dreservas', '', 'INALTERADO', ''),
+('K19', 'legítimo: JSON codificado sem nome sensível', 'q=%7B%22kind%22%3A%22checkout%22%7D', '', 'INALTERADO', ''),
+('K20', 'legítimo: texto codificado com vírgula e %25', 'msg=sucesso%20total%2C%20100%25', '', 'INALTERADO', ''),
+('K21', 'legítimo: nome com ''key'' codificado sem separador', 'name=monkey%5Fpatch', '', 'INALTERADO', ''),
+('K22', 'legítimo: padrões de LIKE e formato de data no comando', 'select to_char(now(), ''YYYY-MM-DD'') where jobname like ''%ops-push%''', '', 'INALTERADO', ''),
+('K23', 'legítimo: caminho codificado contendo ''keys'' sem separador', 'path=%2Fapi%2Fkeys%2Flist', '', 'INALTERADO', ''),
+('K24', 'aspas codificadas sem fechamento: máscara não reconhece, detector residual omite', 'auth%3D%22FAKEk24', 'FAKEk24', 'OMITIDO', ''),
+('K25', 'Bearer com espaço de codificação dupla (%2520)', 'Bearer%2520FAKEk25', 'FAKEk25', 'MASCARADO', '')
 ),
 mascarados as (
-  select c.*, regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+  select c.*, regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
            coalesce(c.entrada, ''),
            -- M1: credenciais em URL (esquema://usuario:senha@host)
            '(://)[^/@[:space:]"'']+@', '\1[omitido]@', 'g'),
-           -- M1b: o mesmo em URL codificada (%3A%2F%2Fusuario%3Asenha%40host)
-           '(%3[Aa]%2[Ff]%2[Ff])[^/@[:space:]"''&?#]+%40', '\1[omitido]%40', 'g'),
+           -- M1b: o mesmo em URL codificada, simples ou dupla (%3A%2F%2Fusuario%3Asenha%40host, %253A%252F%252F...%2540)
+           '(%(25)*3[Aa]%(25)*2[Ff]%(25)*2[Ff])[^/@[:space:]"''&?#]+(%(25)*40)', '\1[omitido]\5', 'g'),
            -- M2: JWT completo (cabeçalho.carga.assinatura)
            'eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]*', '[omitido:jwt]', 'g'),
            -- M3: prefixos conhecidos de chaves (Supabase, Stripe, GitHub, GitLab, Slack, AWS, Google, SendGrid, Resend, OpenAI/Anthropic)
@@ -117,13 +143,20 @@ mascarados as (
            'A(KIA|SIA)[A-Z0-9]{16}|AIza[0-9A-Za-z_-]{35}|SG[.][A-Za-z0-9_-]{16,}[.][A-Za-z0-9_-]{16,}|[[:<:]]re_[A-Za-z0-9_]{16,}|[[:<:]]sk-[A-Za-z0-9_-]{20,}', '[omitido:chave]', 'g'),
            -- M3c: webhooks cujo segredo está no caminho da URL (Slack, Discord, Telegram)
            '(hooks[.]slack[.]com/services/|discord(app)?[.]com/api/webhooks/|api[.]telegram[.]org/bot)[^[:space:]"''?#&]+', '\1[omitido]', 'g'),
-           -- M4: esquemas de autorização (Bearer / Basic), também com espaço codificado (%20 ou +)
-           --     e com concatenação literal ('Bearer ' || 'valor')
-           '(bearer|basic)([[:space:]]|%20|[+])+(''[[:space:]]*[|][|][[:space:]]*'')?[^[:space:]"'',;}&]+', '\1 [omitido]', 'gi'),
-           -- M5: pares nome=valor, nome: valor, nome := valor ou nome => valor cujo NOME contém auth, token, secret,
-           --     key, pass, pwd, signature, cookie, session ou credential (cabeçalhos, JSON, query string, conninfo),
-           --     inclusive com separador codificado (%3D, %3A)
-           '(^|[^A-Za-z0-9_])([A-Za-z0-9_-]*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)[A-Za-z0-9_-]*(%22|")?''?[[:space:]]*(:=|=>|[:=]|%3[Dd]|%3[Aa])([[:space:]]|%20)*)("[^"]*"|''[^'']*''|[^[:space:],&;}"'')]+)',
+           -- M4: esquemas de autorização (Bearer / Basic), também com espaço codificado (%20, %2520 ou +)
+           --     e com concatenação literal ('Bearer ' || 'valor'); o valor termina em delimitador
+           --     literal ou codificado (%20 %2C %26 %7D %22 %27 %3B)
+           '(bearer|basic)([[:space:]]|%(25)*20|[+])+(''[[:space:]]*[|][|][[:space:]]*'')?([^[:space:]"'',;}&%]|%(25)*(?!(2[0Cc6]|7[Dd]|22|27|3[Bb]))[0-9A-Fa-f]{2})+', '\1 [omitido]', 'gi'),
+           -- M5: pares nome=valor, nome: valor, nome := valor ou nome => valor com separador LITERAL, cujo NOME
+           --     contém auth, token, secret, key, pass, pwd, signature, cookie, session ou credential; o nome
+           --     aceita _ - . codificados (%5F %2D %2E, simples ou duplos). O valor vai até o próximo
+           --     delimitador literal (inclui qualquer %XX, para não deixar resto de segredo).
+           '(^|[^A-Za-z0-9_])(([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(%(25)*22|")?''?[[:space:]]*(:=|=>|[:=])[[:space:]]*)("[^"]*"|''[^'']*''|[^[:space:],&;}"'')]+)',
+           '\1\2[omitido]', 'gi'),
+           -- M5e: o mesmo com separador CODIFICADO (%3D ou %3A, simples ou duplo), típico de URL aninhada ou
+           --     JSON codificado. Valor entre aspas codificadas (%22...%22) ou até um delimitador codificado,
+           --     para preservar os parâmetros seguintes (por exemplo %26lang%3Dpt).
+           '(^|[^A-Za-z0-9_])(([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(%(25)*22|")?''?[[:space:]]*(%(25)*3[Dd]|%(25)*3[Aa])([[:space:]]|%(25)*20)*)("[^"]*"|''[^'']*''|%(25)*22([^%]|%(25)*(?!22)[0-9A-Fa-f]{2})*%(25)*22|([^[:space:],&;}"'')%]|%(25)*(?!(2[0Cc6]|7[Dd]|22|27|3[Bb]))[0-9A-Fa-f]{2})+)',
            '\1\2[omitido]', 'gi'),
            -- M6: sequências opacas longas (base64/base64url com 40+ caracteres e ao menos um dígito;
            --     o dígito evita apagar nomes longos de funções como reconcile_superseded_stays_...)
@@ -138,28 +171,35 @@ mascarados as (
 ),
 final as (
   select m.*,
-         case when (m.mascarado ~* 'eyJ[A-Za-z0-9_-]{8,}'
+         ((m.mascarado ~* 'eyJ[A-Za-z0-9_-]{8,}'
             or m.mascarado ~* '(sb_secret_|sb_publishable_|sbp_|sk_live_|sk_test_|rk_live_|rk_test_|whsec_|ghp_|gho_|ghs_|github_pat_|glpat-)'
             or m.mascarado ~* '[[:<:]]sk-[A-Za-z0-9_-]{20,}'
-            or m.mascarado ~* '(bearer|basic)([[:space:]]|%20|[+])+[A-Za-z0-9]'
+            or m.mascarado ~* '(bearer|basic)([[:space:]]|%(25)*20|[+])+[A-Za-z0-9]'
             or m.mascarado ~* '(bearer|basic)[[:space:]]*''[[:space:]]*[|][|][[:space:]]*''[A-Za-z0-9]'
-            or m.mascarado ~* '[A-Za-z0-9_-]*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)[A-Za-z0-9_-]*(%22|")?''?[[:space:]]*(:=|=>|[:=]|%3[Dd]|%3[Aa])([[:space:]]|%20)*(%22|["''])?[A-Za-z0-9]'
+            or m.mascarado ~* '([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(%(25)*22|")?''?[[:space:]]*(:=|=>|[:=]|%(25)*3[Dd]|%(25)*3[Aa])([[:space:]]|%(25)*20)*(%(25)*22|["''])?[A-Za-z0-9]'
             or m.mascarado ~* '://[^/@[:space:]]+:[^/@[:space:]]+@'
-            or m.mascarado ~* '%3[Aa]%2[Ff]%2[Ff][^/@[:space:]]+%3[Aa][^/@[:space:]]+%40'
+            or m.mascarado ~* '%(25)*3[Aa]%(25)*2[Ff]%(25)*2[Ff][^/@[:space:]]+%(25)*3[Aa][^/@[:space:]]+%(25)*40'
+            or m.mascarado ~* '%(25)*(3[0-9]|4[1-9A-Fa-f]|5[0-9Aa]|6[1-9A-Fa-f]|7[0-9Aa])'
             or m.mascarado ~* '(hooks[.]slack[.]com/services/|discord(app)?[.]com/api/webhooks/|api[.]telegram[.]org/bot)[A-Za-z0-9]'
-            or m.mascarado ~* '''[A-Za-z0-9_-]*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)[A-Za-z0-9_-]*''[[:space:]]*,[[:space:]]*''[^''[]') then '[omitido: possível segredo não mascarado com segurança]' else m.mascarado end as obtido
+            or m.mascarado ~* '''[A-Za-z0-9_-]*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)[A-Za-z0-9_-]*''[[:space:]]*,[[:space:]]*''[^''[]')) as residual_acionado
   from mascarados m
 ),
 avaliado as (
   select f.*,
-         case when f.obtido = f.entrada then 'INALTERADO'
-              when f.obtido like '[omitido: %' then 'OMITIDO'
-              else 'MASCARADO' end as classe_obtida,
-         coalesce((select bool_and(position(s in f.obtido) = 0) from unnest(string_to_array(nullif(f.segredos,''), '||')) s), true) as segredo_ausente,
-         coalesce((select bool_and(position(s in f.obtido) > 0) from unnest(string_to_array(nullif(f.deve_permanecer,''), '||')) s), true) as estrutura_preservada
+         case when f.residual_acionado then '[omitido: possível segredo não mascarado com segurança]' else f.mascarado end as obtido
   from final f
+),
+classificado as (
+  select a.*,
+         case when a.obtido = a.entrada then 'INALTERADO'
+              when a.obtido like '[omitido: %' then 'OMITIDO'
+              else 'MASCARADO' end as classe_obtida,
+         coalesce((select bool_and(position(s in a.obtido) = 0) from unnest(string_to_array(nullif(a.segredos,''), '||')) s), true) as segredo_ausente,
+         coalesce((select bool_and(position(s in a.obtido) > 0) from unnest(string_to_array(nullif(a.deve_permanecer,''), '||')) s), true) as estrutura_preservada
+  from avaliado a
 )
-select id, condicao, entrada, esperado, classe_obtida, obtido, segredo_ausente, estrutura_preservada,
+select id, condicao, entrada, esperado, classe_obtida, obtido, mascarado as saida_da_mascara_antes_do_detector,
+       residual_acionado, segredo_ausente, estrutura_preservada,
        (classe_obtida = esperado and segredo_ausente and estrutura_preservada) as aprovado
-from avaliado
-order by array_position(array['P','N','C','V','U','W','Q','F','E'], left(id,1)), id;
+from classificado
+order by array_position(array['P','N','C','V','U','K','W','Q','F','E'], left(id,1)), id;
