@@ -352,22 +352,22 @@ function MarketplaceTab({ cityKey, items, refresh }: { cityKey: string; items: A
             <div className="flex items-center gap-2">
               <input
                 defaultValue={m.label}
-                onBlur={(e) => { if (e.target.value !== m.label) updFn({ data: { id: m.id, patch: { label: e.target.value } } }).then(refresh).catch(() => {}); }}
+                onBlur={(e) => { if (e.target.value !== m.label) updFn({ data: { id: m.id, patch: { label: e.target.value } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar o link."))); }}
                 className="flex-1 bg-transparent text-sm font-medium outline-none"
               />
-              <Button aria-label="Excluir" size="sm" variant="ghost" className="text-rose-400" onClick={() => delFn({ data: { id: m.id } }).then(refresh).catch(() => {})}>
+              <Button aria-label="Excluir" size="sm" variant="ghost" className="text-rose-400" onClick={() => delFn({ data: { id: m.id } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível excluir o link.")))}>
                 <Trash2 className="size-3.5" />
               </Button>
             </div>
             <input
               defaultValue={m.url}
-              onBlur={(e) => { if (e.target.value !== m.url) updFn({ data: { id: m.id, patch: { url: e.target.value } } }).then(refresh).catch(() => {}); }}
+              onBlur={(e) => { if (e.target.value !== m.url) updFn({ data: { id: m.id, patch: { url: e.target.value } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar a URL."))); }}
               className="w-full bg-transparent text-xs text-blue-300 outline-none"
             />
             <textarea
               defaultValue={m.description ?? ""}
               placeholder="Descrição"
-              onBlur={(e) => { if (e.target.value !== (m.description ?? "")) updFn({ data: { id: m.id, patch: { description: e.target.value || null } } }).then(refresh).catch(() => {}); }}
+              onBlur={(e) => { if (e.target.value !== (m.description ?? "")) updFn({ data: { id: m.id, patch: { description: e.target.value || null } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar a descrição."))); }}
               className="w-full bg-transparent text-xs text-muted-foreground outline-none resize-none"
               rows={2}
             />
@@ -418,16 +418,16 @@ function FaqsTab({ cityKey, items, refresh }: { cityKey: string; items: Awaited<
             <div className="flex items-start gap-2">
               <input
                 defaultValue={f.question}
-                onBlur={(e) => { if (e.target.value !== f.question) updFn({ data: { id: f.id, patch: { question: e.target.value } } }).then(refresh).catch(() => {}); }}
+                onBlur={(e) => { if (e.target.value !== f.question) updFn({ data: { id: f.id, patch: { question: e.target.value } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar a pergunta."))); }}
                 className="flex-1 bg-transparent text-sm font-medium outline-none"
               />
-              <Button aria-label="Excluir" size="sm" variant="ghost" className="text-rose-400" onClick={() => delFn({ data: { id: f.id } }).then(refresh).catch(() => {})}>
+              <Button aria-label="Excluir" size="sm" variant="ghost" className="text-rose-400" onClick={() => delFn({ data: { id: f.id } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível excluir a pergunta.")))}>
                 <Trash2 className="size-3.5" />
               </Button>
             </div>
             <textarea
               defaultValue={f.answer}
-              onBlur={(e) => { if (e.target.value !== f.answer) updFn({ data: { id: f.id, patch: { answer: e.target.value } } }).then(refresh).catch(() => {}); }}
+              onBlur={(e) => { if (e.target.value !== f.answer) updFn({ data: { id: f.id, patch: { answer: e.target.value } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar a resposta."))); }}
               className="w-full bg-transparent text-xs text-muted-foreground outline-none resize-none"
               rows={3}
             />

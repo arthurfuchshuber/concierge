@@ -192,10 +192,14 @@ function TaxonomyPage() {
           placeholder="Ex: Aventura"
           onClose={() => setNewCatOpen(false)}
           onSave={async (label) => {
-            await createCatFn({ data: { label } });
-            toast.success("Categoria criada");
-            setNewCatOpen(false);
-            invalidate();
+            try {
+              await createCatFn({ data: { label } });
+              toast.success("Categoria criada");
+              setNewCatOpen(false);
+              invalidate();
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Erro ao criar categoria");
+            }
           }}
         />
       )}
@@ -205,10 +209,14 @@ function TaxonomyPage() {
           categoryLabel={newTagInCat.label}
           onClose={() => setNewTagInCat(null)}
           onSave={async (payload) => {
-            await createTagFn({ data: { ...payload, category_id: newTagInCat.id } });
-            toast.success("Tag criada");
-            setNewTagInCat(null);
-            invalidate();
+            try {
+              await createTagFn({ data: { ...payload, category_id: newTagInCat.id } });
+              toast.success("Tag criada");
+              setNewTagInCat(null);
+              invalidate();
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Erro ao criar tag");
+            }
           }}
         />
       )}
@@ -217,10 +225,14 @@ function TaxonomyPage() {
           cat={editCat}
           onClose={() => setEditCat(null)}
           onSave={async (label) => {
-            await updateCatFn({ data: { id: editCat.id, label } });
-            toast.success("Categoria atualizada");
-            setEditCat(null);
-            invalidate();
+            try {
+              await updateCatFn({ data: { id: editCat.id, label } });
+              toast.success("Categoria atualizada");
+              setEditCat(null);
+              invalidate();
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Erro ao atualizar categoria");
+            }
           }}
           onDelete={async () => {
             try {
@@ -240,10 +252,14 @@ function TaxonomyPage() {
           categories={data?.categories ?? []}
           onClose={() => setEditTag(null)}
           onSave={async (patch) => {
-            await updateTagFn({ data: { id: editTag.id, ...patch } });
-            toast.success("Tag atualizada");
-            setEditTag(null);
-            invalidate();
+            try {
+              await updateTagFn({ data: { id: editTag.id, ...patch } });
+              toast.success("Tag atualizada");
+              setEditTag(null);
+              invalidate();
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Erro ao atualizar tag");
+            }
           }}
           onDelete={async () => {
             try {

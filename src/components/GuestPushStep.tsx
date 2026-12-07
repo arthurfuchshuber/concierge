@@ -106,7 +106,7 @@ export function GuestPushStep({ slug, sessionId, guestFirstName, onDone }: Props
               <>Abra o guia pelo novo ícone — aí eu peço a permissão</>,
             ].map((texto, i) => (
               <div key={i} className="grid grid-cols-[20px_1fr] items-start gap-2.5">
-                <span className="grid size-5 place-items-center rounded-md bg-white/[0.07] text-[10.5px] font-semibold text-[#c084fc]">
+                <span className="grid size-5 place-items-center rounded-md bg-white/[0.07] text-[10.5px] font-semibold text-brand-lilac">
                   {i + 1}
                 </span>
                 <span className="text-[12.5px] leading-snug text-muted-foreground">{texto}</span>

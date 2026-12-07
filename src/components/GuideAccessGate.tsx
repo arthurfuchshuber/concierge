@@ -779,7 +779,7 @@ export function GuideAccessGate({
           ) : step === 1 ? (
             <>
               <div className="mb-4 space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#c084fc]">
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-brand-lilac">
                   Boas-vindas
                 </p>
                 <h2 className="text-[21px] font-bold leading-[1.14] tracking-tight text-foreground">
@@ -1123,7 +1123,7 @@ function Step2(props: {
   return (
     <>
       <div className="mb-4 space-y-1">
-        <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#c084fc]">
+        <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-brand-lilac">
           Últimos detalhes
         </p>
         <h2 className="text-[21px] font-bold leading-[1.14] tracking-tight text-foreground">
@@ -1503,7 +1503,7 @@ function QuestionBlock({
             {title}
           </div>
           {required && (
-            <div className="text-[9.5px] uppercase tracking-wider text-[#c084fc]/70 mt-0.5">
+            <div className="text-[9.5px] uppercase tracking-wider text-brand-lilac/70 mt-0.5">
               Obrigatório
             </div>
           )}

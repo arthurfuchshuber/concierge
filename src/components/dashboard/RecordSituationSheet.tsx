@@ -943,7 +943,7 @@ export function RecordSituationSheet({
           {rascunho && (
             <div className="rounded-[0.35rem] border border-brand-magenta/30 bg-brand-purple/[0.07] px-3 py-2.5">
               <div className="flex items-start gap-2">
-                <RotateCcw className="mt-px size-3.5 shrink-0 text-[#c084fc]" />
+                <RotateCcw className="mt-px size-3.5 shrink-0 text-brand-lilac" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[11.5px] font-bold leading-snug text-foreground">
                     Você tem um registro não enviado
