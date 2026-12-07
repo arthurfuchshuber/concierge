@@ -441,25 +441,12 @@ describe("H1 · guest_arrival_status — gaps conhecidos (F1-01 / F1-07)", () =>
 });
 
 describe("H1 · guard_cleaning_price_change (Q2/Q3: existe em produção, NÃO está no repositório)", () => {
-  it("o gatilho não existe em nenhuma migration: este banco de teste não o tem (DRIFT-02)", () => {
+  it("as regras extraídas das migrations não criam gatilho de preço (DRIFT-02)", () => {
     const n = psql(`SELECT count(*) FROM pg_trigger WHERE tgname ILIKE '%cleaning_price%'`);
     expect(n).toBe("0");
   });
-  // A definição de produção (Q3) não chegou a esta rodada: sem ela, nenhuma versão é escrita aqui (nem simplificada).
-  // Quando o texto de pg_get_functiondef/pg_get_triggerdef for anexado, ele entra como fixture separada
-  // "production snapshot — 2026-12-07 — not versioned migration" e estes cenários passam a rodar.
-  it.todo("DRIFT-02 · prestador conclui a limpeza pelo preço NORMAL oficial do imóvel");
-  it.todo("DRIFT-02 · prestador conclui a limpeza pelo preço COMPLETO oficial do imóvel");
-  it.todo(
-    "DRIFT-02 · valor nulo aceito nas condições previstas (ex.: 'Limpeza não será realizada')",
-  );
-  it.todo("DRIFT-02 · override de preço previamente autorizado é aceito na conclusão");
-  it.todo("DRIFT-02 · alteração arbitrária de cleaning_price_cents sem operation_edit é bloqueada");
-  it.todo("DRIFT-02 · membro com operation_edit altera o preço");
-  it.todo("DRIFT-02 · admin SaaS altera o preço");
-  it.todo(
-    "DRIFT-02 · service role e processos sem sessão de usuário (cron, IA, guia) gravam o preço",
-  );
+  // Os 8 cenários do DRIFT-02 rodam em `h1-cleaning-price-guard.db.test.ts`, contra a fotografia de produção
+  // (fixtures/guard-cleaning-price-change.production-snapshot-2026-12-07.sql), num banco efêmero separado.
 });
 
 describe("H1 · owner_ledger_entries (Q8)", () => {

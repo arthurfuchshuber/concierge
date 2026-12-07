@@ -51,11 +51,23 @@ export const PRODUCTION_SNAPSHOT_2026_12_07 = {
   },
 
   /**
-   * Q2/Q3 — "seis triggers na tabela, incluindo guard_cleaning_price_change": total relatado; dos nomes, só a FUNÇÃO
-   * do gatilho de preço foi citada (o nome do gatilho em si não foi relatado).
+   * Q2/Q3 — seis gatilhos na tabela em produção (o repositório cria 5). O sexto é
+   * `guard_cleaning_price_change` BEFORE UPDATE OF cleaning_price_cents, que executa a função de mesmo nome.
+   * A função EXISTE em produção e NÃO está versionada em nenhuma migration (DRIFT-02). O texto exato de
+   * pg_get_functiondef (Q3) está em `guard-cleaning-price-change.production-snapshot-2026-12-07.sql`: é uma
+   * fotografia de produção para teste, não código oficial. Os nomes dos outros 5 gatilhos de produção não foram
+   * relatados, então a paridade é só de contagem (sem afirmar paridade integral).
    */
   guestArrivalStatusTriggers: {
     count: 6,
-    knownFunctions: ["guard_cleaning_price_change"],
+    knownTriggers: [
+      {
+        name: "guard_cleaning_price_change",
+        timing: "BEFORE UPDATE OF cleaning_price_cents",
+        function: "guard_cleaning_price_change",
+        versioned: false,
+        fixture: "guard-cleaning-price-change.production-snapshot-2026-12-07.sql",
+      },
+    ],
   },
 } as const;

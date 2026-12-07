@@ -249,6 +249,16 @@ export function startDb(seedSql: string): ExtractedRules {
   return rules;
 }
 
+/**
+ * Aplica uma fixture de `supabase/tests/db/fixtures/` (ex.: fotografia de produção não versionada). Só neste banco
+ * efêmero; a fixture nunca passa a fazer parte das "regras extraídas das migrations".
+ */
+export function applyFixture(file: string): string {
+  const sql = readFileSync(join(process.cwd(), "supabase/tests/db/fixtures", file), "utf8");
+  psql(sql);
+  return sql;
+}
+
 export function stopDb() {
   if (!cluster) return;
   const { dir, bin, asPostgres } = cluster;
@@ -289,6 +299,9 @@ export function psql(sql: string): string {
       "-t",
       "-v",
       "ON_ERROR_STOP=1",
+      // erros saem com o SQLSTATE ("ERROR:  42501: ..."): o teste confere o CÓDIGO, não só o texto
+      "-v",
+      "VERBOSITY=verbose",
       "-f",
       file,
     ],
