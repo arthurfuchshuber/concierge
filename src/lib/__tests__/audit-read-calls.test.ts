@@ -19,7 +19,6 @@ const REVIEWED_READS_WITH_SIDE_EFFECTS = new Set([
   "getTagItemsForProperty",
   "listCityReferences",
   "listConversationTransferTargets",
-  "listHandoffConversations",
   "listProviderCategories",
   "searchPlacesForRec",
 ]);
