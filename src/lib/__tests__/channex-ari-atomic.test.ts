@@ -58,7 +58,7 @@ function builder(table: string) {
 
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: (t: string) => builder(t) } }));
 
-const { applyCalendarChanges, lastQueuedAvailabilityByDate } = await import("@/lib/channex-ari.server");
+const { applyCalendarChanges, lastQueuedAvailabilityByDate, splitStaleSending } = await import("@/lib/channex-ari.server");
 
 const change = (availability: number) => ({
   propertyId: "prop-1",
@@ -145,5 +145,44 @@ describe("lastQueuedAvailabilityByDate", () => {
 
   it("sem linha = sem evidência", () => {
     expect(lastQueuedAvailabilityByDate([], ["2026-12-09"], now).get("2026-12-09")).toBeUndefined();
+  });
+});
+
+describe("splitStaleSending (envio interrompido, 07/12/2026)", () => {
+  const row = (id: string, created_at: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    kind: "availability",
+    room_type_id: "room-1",
+    rate_plan_id: null,
+    date_from: "2026-12-09",
+    date_to: "2026-12-09",
+    created_at,
+    status: "sending",
+    ...extra,
+  });
+
+  it("reenvia o 'sending' travado sem evento mais novo", () => {
+    expect(splitStaleSending([row("a", "2026-12-06T10:00:00Z")], [])).toEqual({ resend: ["a"], supersede: [] });
+  });
+
+  it("nunca reenvia valor velho por cima de evento mais novo da mesma data", () => {
+    const r = splitStaleSending([row("a", "2026-12-06T10:00:00Z")], [row("b", "2026-12-06T11:00:00Z", { status: "sent" })]);
+    expect(r).toEqual({ resend: [], supersede: ["a"] });
+  });
+
+  it("evento mais novo de outra unidade, outra data, mais antigo ou falho não conta", () => {
+    const others = [
+      row("b", "2026-12-06T11:00:00Z", { room_type_id: "room-2", status: "sent" }),
+      row("c", "2026-12-06T11:00:00Z", { date_from: "2026-12-10", date_to: "2026-12-12", status: "sent" }),
+      row("d", "2026-12-06T09:00:00Z", { status: "sent" }),
+      row("e", "2026-12-06T11:00:00Z", { status: "failed" }),
+    ];
+    expect(splitStaleSending([row("a", "2026-12-06T10:00:00Z")], others)).toEqual({ resend: ["a"], supersede: [] });
+  });
+
+  it("restrições comparam pelo plano de tarifa", () => {
+    const stale = row("a", "2026-12-06T10:00:00Z", { kind: "restrictions", room_type_id: null, rate_plan_id: "rp-1" });
+    const newer = row("b", "2026-12-06T11:00:00Z", { kind: "restrictions", room_type_id: null, rate_plan_id: "rp-1", status: "pending" });
+    expect(splitStaleSending([stale], [newer]).supersede).toEqual(["a"]);
   });
 });

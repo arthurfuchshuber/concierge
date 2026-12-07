@@ -23,7 +23,8 @@ describe("hierarquia única de espaçamento vertical", () => {
       "routes/_authenticated/admin.guias.tsx",
       "routes/_authenticated/admin.proprietarios.tsx",
     ]) {
-      expect(read(f)).toMatch(/className="ds-page[ "]/);
+      // `className="ds-page …"` ou `className={`ds-page …`}` (classes condicionais no Dashboard).
+      expect(read(f)).toMatch(/className=(?:"|\{`)ds-page[ "`]/);
     }
     expect(read("components/ds/PageShell.tsx")).toContain("ds-page-head");
     expect(read("components/dashboard/OperationWorkspace.tsx")).toContain("ds-page-heading ds-page-head");
