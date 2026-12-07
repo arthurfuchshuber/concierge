@@ -813,7 +813,7 @@ function clauseDeniesAvailability(clause: string): boolean {
  * perguntou por disponibilidade/datas/reserva (a resposta precisa negar para o link valer sem N3); `other` = pediu
  * outra coisa (fotos, link, anúncio); `unknown` = sem texto do hóspede (vale só o léxico, inclusive a elipse).
  */
-export function shareContext(
+function shareContext(
   guestTurn: string | null,
   today: string | null,
 ): "availability" | "other" | "unknown" {
@@ -1124,7 +1124,11 @@ function shareSignal(clause: string, re: RegExp, negatable: boolean): boolean {
  *     início da frase ("Está sim", "Yes it is") vale como afirmação. O contexto só restringe: nunca libera oferta.
  * Léxico com contexto, não semântica: paráfrases fora das famílias continuam passando (resíduo medido nos testes).
  */
-export function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegistry): boolean {
+export function primaryLinkShareOnly(
+  linkForm: string,
+  text: string,
+  reg: TurnUnitRegistry,
+): boolean {
   const official = reg.primaryListingUrl?.trim().toLowerCase();
   if (!official || linkForm !== official) return false;
   // ¶ marca onde estava o link: fronteira da anáfora da retenção (só para `clauseRetains`; o resto não o vê)

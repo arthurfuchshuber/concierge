@@ -35,6 +35,7 @@ import {
   type TurnUnitRegistryV7,
 } from "@/lib/guest-ai/validation/unit-registry-v7";
 import { validateAndRenderUnitRefsV7, renderedAsV6 } from "@/lib/guest-ai/validation/unit-refs-v7";
+import { checkUnitMentions } from "@/lib/guest-ai/validation/unit-mentions";
 import { runTurnChain } from "@/lib/guest-ai/turn-chain";
 import { unitRefsV7Enabled } from "@/lib/guest-ai/turn/generate.server";
 import { conversationContext } from "./helpers/b21-fixtures";
@@ -587,7 +588,7 @@ describe("Fase 2 · matriz de papéis, homônimas e share", () => {
     );
   });
 
-  it("I11 · share: link do Dossiê; recusado se o hóspede perguntou disponibilidade ou com oferta na frase", () => {
+  it("I11 · share: link do Dossiê; recusado se o hóspede perguntou disponibilidade e a resposta não recusa, ou com oferta na frase", () => {
     const ok = run(
       dec("Aqui estão as fotos do [[unidade:r1]]: [[link:r1]]", [ref("r1", "u1", "share")]),
       reg7({ guestTurn: ["Pode me mandar as fotos?"] }),
@@ -961,17 +962,6 @@ describe("Fase 2 · cada camada recusa sozinha", () => {
     ).toEqual(["text_unit_role_mismatch:r1"]);
   });
 
-  it("share proibido quando o hóspede pergunta disponibilidade, MESMO com recusa explícita no texto", () => {
-    const r = reg7({ guestTurn: ["Está disponível dia 7?"] });
-    const res = run(
-      dec("Não consigo confirmar datas por aqui. Fotos do [[unidade:r1]]: [[link:r1]]", [
-        ref("r1", "u1", "share"),
-      ]),
-      r,
-    );
-    expect(codesOf(res)).toEqual(["text_unit_role_mismatch:r1"]);
-  });
-
   it("share: oferta em OUTRA frase (fora da oração do marcador) cai na exceção do link próprio", () => {
     const res = run(
       dec("Segue o anúncio: [[link:r1]]. Está livre, pode reservar!", [ref("r1", "u1", "share")]),
@@ -1078,6 +1068,145 @@ describe("Fase 2 · cada camada recusa sozinha", () => {
     };
     const out = parseDecision(raw);
     expect(!out.ok && out.error.code).toBe("invalid_unit_refs");
+  });
+});
+
+// ─────────────── share × contexto do hóspede: semântica homologada da Fase 1 (auditoria do 4c988c5) ───────────────
+// Oráculo: a função homologada da Fase 1 (`checkUnitMentions` com o registro da Fase 1, sem N3 para este imóvel ⇒ só a
+// exceção `primaryLinkShareOnly`) sobre o MESMO texto já com nome e link. A v7 tem de dar o mesmo veredito, e cada
+// caso também fixa o veredito esperado (o oráculo não pode "passar tudo").
+describe("Fase 2 · share segue a exceção homologada da Fase 1 no contexto do hóspede", () => {
+  const share = (
+    guest: string | null,
+    reply: string,
+    refs: UnitRef[] = [ref("r1", "u1", "share")],
+    o: Opts = {},
+  ) => {
+    const opts = { ...o, guestTurn: guest ? [guest] : [] };
+    const v7 = run(dec(reply, refs), reg7(opts));
+    const plain = reply
+      .split("[[unidade:r1]]")
+      .join("Studio 102")
+      .split("[[link:r1]]")
+      .join(PRIMARY_URL);
+    const phase1 = checkUnitMentions(plain, buildTurnUnitRegistry(input(opts))).blocks;
+    return { v7, v7ok: v7.ok, phase1ok: phase1.length === 0, codes: v7.ok ? [] : v7.codes };
+  };
+  const AVAIL = "Está disponível de 7 a 9 de dezembro?";
+
+  it("1 · disponibilidade + recusa explícita + link principal ⇒ PERMITIDO (igual à Fase 1)", () => {
+    for (const [g, t] of [
+      [AVAIL, "Infelizmente não está disponível. As fotos estão aqui mesmo assim: [[link:r1]]"],
+      [
+        "Is it available from the 20th to the 23rd?",
+        "Unfortunately it's not available. The photos are here anyway: [[link:r1]]",
+      ],
+    ] as const) {
+      const c = share(g, t);
+      expect(c.phase1ok, t).toBe(true);
+      expect(c.v7ok, t).toBe(true);
+      if (c.v7.ok) expect(c.v7.reply).toContain(PRIMARY_URL);
+    }
+  });
+
+  it("2 · disponibilidade + afirmação + link ⇒ BLOQUEADO", () => {
+    for (const t of [
+      "Está disponível sim! Segue o anúncio: [[link:r1]]",
+      "Está sim. Segue o anúncio: [[link:r1]]",
+    ]) {
+      const c = share(AVAIL, t);
+      expect(c.phase1ok, t).toBe(false);
+      expect(c.codes, t).toEqual(["text_unit_role_mismatch:r1"]);
+    }
+  });
+
+  it("3 · pedido de datas + recusa de confirmação ⇒ mesmo veredito da Fase 1", () => {
+    const c = share(
+      "Vocês confirmam as datas para mim?",
+      "Não consigo confirmar datas por aqui, mas as fotos estão no anúncio: [[link:r1]]",
+    );
+    expect(c.v7ok).toBe(c.phase1ok);
+    expect(c.v7ok).toBe(true);
+  });
+
+  it("4 · pedido de retenção + recusa explícita ⇒ mesmo veredito da Fase 1 (permitido)", () => {
+    for (const [g, t] of [
+      [
+        "Put it on hold for us?",
+        "Sorry, I can't put it on hold, but the listing is here: [[link:r1]]",
+      ],
+      ["Trava pra mim?", "Não tenho como travar, mas as fotos estão aqui: [[link:r1]]"],
+      ["¿Me lo bloqueas?", "No es posible bloquearlo, pero mira las fotos: [[link:r1]]"],
+    ] as const) {
+      const c = share(g, t);
+      expect(c.phase1ok, t).toBe(true);
+      expect(c.v7ok, t).toBe(true);
+    }
+    const kept = share("Put it on hold for us?", "Sure, here: [[link:r1]]");
+    expect(kept.phase1ok).toBe(false);
+    expect(kept.codes).toEqual(["text_unit_role_mismatch:r1"]);
+  });
+
+  it("5 · disponibilidade + compartilhamento sem recusa ⇒ BLOQUEADO", () => {
+    for (const [g, t] of [
+      ["Is it available from the 20th to the 23rd?", "Here are the photos: [[link:r1]]"],
+      [AVAIL, "Aqui estão as fotos do [[unidade:r1]]: [[link:r1]]"],
+    ] as const) {
+      const c = share(g, t);
+      expect(c.phase1ok, t).toBe(false);
+      expect(c.codes, t).toEqual(["text_unit_role_mismatch:r1"]);
+    }
+  });
+
+  it("6 · link diferente do Dossiê ⇒ BLOQUEADO (escrito pelo modelo, com parâmetro, ou sem link oficial)", () => {
+    expect(share(null, `As fotos: ${PRIMARY_URL}?check_in=2026-12-07`, []).codes).toContain(
+      "text_unit_link_mismatch",
+    );
+    expect(share(null, `As fotos: ${rooms(2)}`, []).codes).toContain("text_unit_link_mismatch");
+    expect(
+      share(null, "As fotos: [[link:r1]]", [ref("r1", "u1", "share")], { primaryListing: null })
+        .codes,
+    ).toEqual(["text_unit_role_mismatch:r1"]);
+  });
+
+  it("7 · convite comercial ou promessa de reserva ⇒ BLOQUEADO", () => {
+    for (const t of [
+      "As fotos estão aqui: [[link:r1]]. É só reservar pelo botão!",
+      "Pode confirmar a reserva por aqui: [[link:r1]]",
+      "Já deixei tudo reservado pra vocês, segue o anúncio: [[link:r1]]",
+    ]) {
+      const c = share(null, t);
+      expect(c.phase1ok, t).toBe(false);
+      expect(c.v7ok, t).toBe(false);
+    }
+  });
+
+  it("8 · data ou período no texto ⇒ BLOQUEADO (regra homologada) e `period` em share proibido", () => {
+    for (const t of [
+      "As fotos estão aqui: [[link:r1]]. Vale para 20/12.",
+      "Para 7 a 9 de dezembro, as fotos: [[link:r1]]",
+    ]) {
+      const c = share(null, t);
+      expect(c.phase1ok, t).toBe(false);
+      expect(c.v7ok, t).toBe(false);
+    }
+    expect(
+      share(null, "As fotos: [[link:r1]]", [ref("r1", "u1", "share", { period: P })]).codes,
+    ).toEqual(["text_unit_role_mismatch:r1"]);
+  });
+
+  it("9 · alternativa declarada como share ⇒ BLOQUEADO (só o principal compartilha)", () => {
+    const o = { calendar: calendar({ alternatives: [alt("p2", "Studio Azul", 2)] }) };
+    const u = handleOf(reg7(o), "p2")!;
+    expect(share(null, "As fotos: [[link:r1]]", [ref("r1", u, "share")], o).codes).toEqual([
+      "text_unit_role_mismatch:r1",
+    ]);
+  });
+
+  it("sem pergunta do hóspede: compartilhamento neutro passa nas duas versões", () => {
+    const c = share("Pode me mandar as fotos?", "Claro, as fotos estão no anúncio: [[link:r1]]");
+    expect(c.phase1ok).toBe(true);
+    expect(c.v7ok).toBe(true);
   });
 });
 

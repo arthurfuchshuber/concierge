@@ -25,7 +25,6 @@ import {
   isListingLink,
   normalizeUnitName,
   primaryLinkShareOnly,
-  shareContext,
   splitSentences,
 } from "./unit-mentions";
 import {
@@ -190,7 +189,6 @@ export function validateAndRenderUnitRefsV7(input: UnitRefsV7Input): UnitRefsV7R
   // 2) matriz de papéis
   const history = new Map(input.history.map((h) => [h.ref, h.text]));
   const stay = reg.primary?.offerPeriods.find((p) => p.source === "ctx:reserva") ?? null;
-  const asksAvailability = shareContext(reg.compat.guestTurn ?? null, today) === "availability";
   for (const r of refs) {
     const e = entryOf.get(r.ref) ?? null;
     const linked = markers.some((m) => m.ref === r.ref && m.kind === "link");
@@ -213,7 +211,9 @@ export function validateAndRenderUnitRefsV7(input: UnitRefsV7Input): UnitRefsV7R
           mismatch();
         break;
       case "share":
-        if (!e?.primary || !reg.primaryListingUrl || r.period || asksAvailability) mismatch();
+        // Contexto do hóspede (disponibilidade, datas, retenção) NÃO bloqueia aqui: a regra homologada da Fase 1
+        // (`primaryLinkShareOnly`, conferência final sobre o texto renderizado) exige a recusa nesse contexto.
+        if (!e?.primary || !reg.primaryListingUrl || r.period) mismatch();
         break;
       case "describe":
         if (!e || e.ambiguousName || r.period) mismatch();
