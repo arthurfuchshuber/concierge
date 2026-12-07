@@ -185,7 +185,7 @@ export function FloatingDock({
               A flutuação mora na esfera, não no botão, para não brigar com o arrasto vertical. */}
           <span
             className="fab-float relative grid size-12 place-items-center rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),inset_0_-6px_10px_rgba(60,0,110,0.35),0_8px_24px_rgba(124,26,216,0.55),0_2px_6px_rgba(0,0,0,0.5)]"
-            style={{ background: "radial-gradient(120% 120% at 25% 15%, #b04af0 0%, #7c1ad8 48%, #c2269a 100%)" }}
+            style={{ background: "radial-gradient(120% 120% at 25% 15%, #b04af0 0%, var(--color-brand-purple) 48%, #c2269a 100%)" }}
           >
             <svg
               width="22"

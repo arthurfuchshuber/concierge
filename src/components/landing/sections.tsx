@@ -103,7 +103,7 @@ function ConstelacaoNo({ c, lado }: { c: (typeof CONSTELACAO)[number]; lado: "ci
         lado === "cima" ? "justify-end" : "justify-start",
       )}
     >
-      <span className="grid size-12 place-items-center rounded-2xl border border-[#e82dae]/45 bg-[#14100e] text-[#f0a6e4] shadow-[0_0_24px_-6px_rgba(232,45,174,0.6)]">
+      <span className="grid size-12 place-items-center rounded-2xl border border-brand-magenta/45 bg-[#14100e] text-[#f0a6e4] shadow-[0_0_24px_-6px_rgba(232,45,174,0.6)]">
         <c.icon className="size-[22px]" strokeWidth={1.8} />
       </span>
       <h3 className="mt-2.5 font-display text-[14.5px] leading-tight font-bold">{c.title}</h3>
@@ -134,7 +134,7 @@ function Constelacao() {
           <defs>
             <linearGradient id="lp-constelacao" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#8b2be2" />
-              <stop offset="1" stopColor="#e82dae" />
+              <stop offset="1" style={{ stopColor: "var(--color-brand-magenta)" }} />
             </linearGradient>
           </defs>
           {linhas.map((d) => (
@@ -154,7 +154,7 @@ function Constelacao() {
           aria-hidden
           className="lp-spin-slow absolute top-1/2 left-1/2 -mt-[60px] -ml-[60px] size-[120px] rounded-full border border-dashed border-[#e97bd6]/35"
         />
-        <div className="lp-pulse absolute top-1/2 left-1/2 -mt-[35px] -ml-[35px] grid size-[70px] place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#f7c6ec,#e82dae_40%,#7c1ad8_100%)] shadow-[0_0_50px_rgba(232,45,174,0.7)]">
+        <div className="lp-pulse absolute top-1/2 left-1/2 -mt-[35px] -ml-[35px] grid size-[70px] place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#f7c6ec,var(--color-brand-magenta)_40%,var(--color-brand-purple)_100%)] shadow-[0_0_50px_rgba(232,45,174,0.7)]">
           <span className="font-display text-[16px] font-extrabold text-white">IA</span>
         </div>
       </div>
@@ -211,7 +211,7 @@ export function Hero() {
           <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-4 lg:mt-10">
             <a
               href="#contato"
-              className="inline-flex h-14 items-center justify-center gap-2.5 rounded-[14px] bg-[linear-gradient(100deg,#8b2be2,#e82dae)] px-6 text-[16px] font-bold whitespace-nowrap text-white shadow-[0_12px_40px_-12px_rgba(232,45,174,0.7)] transition-transform duration-200 hover:-translate-y-0.5 sm:w-[272px]"
+              className="inline-flex h-14 items-center justify-center gap-2.5 rounded-[14px] bg-[linear-gradient(100deg,#8b2be2,var(--color-brand-magenta))] px-6 text-[16px] font-bold whitespace-nowrap text-white shadow-[0_12px_40px_-12px_rgba(232,45,174,0.7)] transition-transform duration-200 hover:-translate-y-0.5 sm:w-[272px]"
             >
               Agendar demonstração <ArrowRight className="size-[18px]" />
             </a>
@@ -414,8 +414,8 @@ function Numero({ n, last, size }: { n: string; last: boolean; size: "sm" | "lg"
         "grid shrink-0 place-items-center rounded-full font-display font-bold",
         size === "lg" ? "size-[88px] text-[22px]" : "size-11 text-[15px]",
         last
-          ? "bg-[linear-gradient(135deg,#7c1ad8,#e82dae)] text-white"
-          : "border border-[#e82dae]/45 bg-[#0e0b09] text-[#e97bd6]",
+          ? "bg-[linear-gradient(135deg,var(--color-brand-purple),var(--color-brand-magenta))] text-white"
+          : "border border-brand-magenta/45 bg-[#0e0b09] text-[#e97bd6]",
       )}
     >
       {n}
@@ -468,11 +468,11 @@ export function AudienceSection() {
       <div className="mt-10 grid gap-3 lg:mt-16 lg:grid-cols-3 lg:gap-6">
         {PERFIS.map((p, i) => (
           <Reveal key={p.title} delay={0.05 * i} className="h-full">
-            <div className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-white/[0.09] px-6 py-7 text-center transition-[transform,border-color] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-1 hover:border-[#e82dae]/45 bg-[radial-gradient(120%_70%_at_50%_0%,rgba(139,43,226,0.14),rgba(255,255,255,0.02)_60%)] lg:items-center lg:rounded-[24px] lg:px-8 lg:py-10">
+            <div className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-white/[0.09] px-6 py-7 text-center transition-[transform,border-color] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-1 hover:border-brand-magenta/45 bg-[radial-gradient(120%_70%_at_50%_0%,rgba(139,43,226,0.14),rgba(255,255,255,0.02)_60%)] lg:items-center lg:rounded-[24px] lg:px-8 lg:py-10">
               <div
                 aria-hidden
                 className="absolute inset-x-[20%] top-0 h-px"
-                style={{ background: "linear-gradient(90deg, transparent, #e82dae, transparent)" }}
+                style={{ background: "linear-gradient(90deg, transparent, var(--color-brand-magenta), transparent)" }}
               />
               <span className="hidden size-14 place-items-center rounded-2xl bg-[#e24fc9]/12 text-[#e97bd6] lg:grid">
                 <p.icon className="size-[26px]" strokeWidth={1.8} />

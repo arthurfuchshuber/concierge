@@ -55,6 +55,7 @@ import {
   Home,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmActionDialog } from "@/components/permissions/ConfirmActionDialog";
 
 export { EquipePage };
 
@@ -109,6 +110,8 @@ function EquipePage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [openMemberId, setOpenMemberId] = useState<string>("");
   const [openSection, setOpenSection] = useState<string>("");
+  // Atendente aguardando a confirmação de remoção (janela padrão, sem `confirm` nativo).
+  const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
 
   const invite = useMutation({
     mutationFn: async () =>
@@ -460,10 +463,7 @@ function EquipePage() {
                             {!isSelf && (
                               <div className="flex items-center justify-end">
                                 <button
-                                  onClick={() => {
-                                    if (confirm("Remover este atendente?"))
-                                      remove.mutate(m.id as string);
-                                  }}
+                                  onClick={() => setPendingRemoveId(m.id as string)}
                                   className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md text-red-500 hover:bg-red-500/10 border border-transparent hover:border-red-500/30"
                                 >
                                   <Trash2 className="size-3.5" /> Remover
@@ -679,6 +679,17 @@ function EquipePage() {
           </AccordionContent>
         </AccordionItem>
       </Accordion>
+      <ConfirmActionDialog
+        open={!!pendingRemoveId}
+        onOpenChange={(o) => !o && setPendingRemoveId(null)}
+        title="Remover atendente?"
+        description="Esta pessoa perde o acesso a esta conta. Você pode convidá-la de novo depois."
+        confirmLabel="Remover"
+        onConfirm={() => {
+          if (pendingRemoveId) remove.mutate(pendingRemoveId);
+          setPendingRemoveId(null);
+        }}
+      />
     </div>
   );
 }

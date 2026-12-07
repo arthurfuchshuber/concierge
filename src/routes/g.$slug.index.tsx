@@ -4064,7 +4064,7 @@ function OnboardingArrivalHeader({
             className={cn(
               "h-[38px] grid place-items-center rounded-[0.3rem] text-[13px] font-bold transition-colors",
               tab === k
-                ? "text-white bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] shadow-[0_8px_24px_-10px_rgba(232,45,174,0.6)]"
+                ? "text-white bg-gradient-to-r from-brand-purple to-brand-magenta shadow-[0_8px_24px_-10px_rgba(232,45,174,0.6)]"
                 : "text-muted-foreground",
             )}
           >
@@ -4184,7 +4184,7 @@ function OnboardingPasswordCard({
                 type="button"
                 onClick={reveal}
                 aria-label="Mostrar"
-                className="size-7 rounded-[0.3rem] grid place-items-center bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white text-[12px]"
+                className="size-7 rounded-[0.3rem] grid place-items-center bg-gradient-to-br from-brand-purple to-brand-magenta text-white text-[12px]"
               >
                 👁
               </button>
@@ -4480,7 +4480,7 @@ function PostAccessOnboarding({
           className={cn(
             step === 0
               ? ""
-              : "rounded-[0.3rem] border border-[#a855f7]/25 bg-card/95 backdrop-blur-2xl shadow-[0_28px_70px_-18px_rgba(0,0,0,0.65),0_0_60px_-20px_rgba(232,45,174,0.3)] p-5",
+              : "rounded-[0.3rem] border border-brand-lilac/25 bg-card/95 backdrop-blur-2xl shadow-[0_28px_70px_-18px_rgba(0,0,0,0.65),0_0_60px_-20px_rgba(232,45,174,0.3)] p-5",
           )}
         >
           {current !== "intro" && current !== "final" && (
@@ -4491,8 +4491,8 @@ function PostAccessOnboarding({
                   className={cn(
                     "h-1 rounded-full transition-all",
                     i === stepIndex
-                      ? "w-6 bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE]"
-                      : "w-3 bg-[#a855f7]/25",
+                      ? "w-6 bg-gradient-to-r from-brand-purple to-brand-magenta"
+                      : "w-3 bg-brand-lilac/25",
                   )}
                 />
               ))}
@@ -4549,7 +4549,7 @@ function PostAccessOnboarding({
 
               <div
                 className={cn(
-                  "rounded-[0.3rem] border border-[#a855f7]/35 bg-[#a855f7]/[0.08] p-3.5 flex items-start gap-2.5",
+                  "rounded-[0.3rem] border border-brand-lilac/35 bg-brand-lilac/[0.08] p-3.5 flex items-start gap-2.5",
                   !stageWording && "hidden",
                 )}
               >
@@ -4576,7 +4576,7 @@ function PostAccessOnboarding({
                 <button
                   type="button"
                   onClick={goNext}
-                  className="flex-1 h-[42px] rounded-[0.3rem] text-white font-semibold text-[13px] bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] shadow-[0_10px_30px_-8px_rgba(232,45,174,0.55)] hover:brightness-110 transition-all"
+                  className="flex-1 h-[42px] rounded-[0.3rem] text-white font-semibold text-[13px] bg-gradient-to-r from-brand-purple to-brand-magenta shadow-[0_10px_30px_-8px_rgba(232,45,174,0.55)] hover:brightness-110 transition-all"
                 >
                   Está tudo certo →
                 </button>
@@ -4648,7 +4648,7 @@ function PostAccessOnboarding({
                 <button
                   type="button"
                   onClick={goNext}
-                  className="flex-1 h-[42px] rounded-[0.3rem] text-white font-semibold text-[13px] bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] shadow-[0_10px_30px_-8px_rgba(232,45,174,0.55)] hover:brightness-110 transition-all"
+                  className="flex-1 h-[42px] rounded-[0.3rem] text-white font-semibold text-[13px] bg-gradient-to-r from-brand-purple to-brand-magenta shadow-[0_10px_30px_-8px_rgba(232,45,174,0.55)] hover:brightness-110 transition-all"
                 >
                   Entendi →
                 </button>
@@ -4716,7 +4716,7 @@ function PostAccessOnboarding({
                   para uma etapa que o hóspede só quer atravessar. Ficou uma
                   frase: o que fazer (tocar no 👁) e até quando as senhas
                   valem. */}
-              <div className="rounded-[0.3rem] border border-[#a855f7]/25 bg-[#a855f7]/10 p-3 flex items-start gap-2.5 mt-1 mb-4">
+              <div className="rounded-[0.3rem] border border-brand-lilac/25 bg-brand-lilac/10 p-3 flex items-start gap-2.5 mt-1 mb-4">
                 <span className="text-[14px] leading-none mt-0.5">🔐</span>
                 <p className="flex-1 text-[12.5px] leading-[1.5] text-foreground/85 [text-wrap:auto]">
                   {hasAccessPin ? (
@@ -4759,7 +4759,7 @@ function PostAccessOnboarding({
                 <button
                   type="button"
                   onClick={goNext}
-                  className="flex-1 h-[42px] rounded-[0.3rem] text-white font-semibold text-[13px] bg-gradient-to-r from-[#7C1AD8] to-[#E82DAE] shadow-[0_10px_30px_-8px_rgba(232,45,174,0.55)] hover:brightness-110 transition-all"
+                  className="flex-1 h-[42px] rounded-[0.3rem] text-white font-semibold text-[13px] bg-gradient-to-r from-brand-purple to-brand-magenta shadow-[0_10px_30px_-8px_rgba(232,45,174,0.55)] hover:brightness-110 transition-all"
                 >
                   Perfeito →
                 </button>

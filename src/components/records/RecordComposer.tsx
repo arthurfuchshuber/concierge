@@ -247,8 +247,8 @@ export function RecordComposer({
             >
               <defs>
                 <linearGradient id="record-composer-send" x1="0" y1="1" x2="1" y2="0">
-                  <stop offset="0" stopColor="#7C1AD8" />
-                  <stop offset="1" stopColor="#E82DAE" />
+                  <stop offset="0" style={{ stopColor: "var(--color-brand-purple)" }} />
+                  <stop offset="1" style={{ stopColor: "var(--color-brand-magenta)" }} />
                 </linearGradient>
               </defs>
               <path

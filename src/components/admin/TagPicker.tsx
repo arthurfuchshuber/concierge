@@ -50,6 +50,7 @@ import { Trash2, Plus, Lock, ChevronDown, ChevronRight, Loader2, MoveRight, Chec
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useRestorableState } from "@/lib/window-restore";
+import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 
 export const TAXONOMY_QUERY_KEY = ["poi-taxonomy"] as const;
 
@@ -127,6 +128,7 @@ function TaxonomyTree({
   const [manageMode, setManageMode] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [askConfirm, confirmDialog] = useConfirmDialog();
   const [newTagOpen, setNewTagOpen] = useRestorableState("TagPicker:TaxonomyTree:newTagOpen", false, { perInstance: true });
   const [newCatOpen, setNewCatOpen] = useRestorableState("TagPicker:TaxonomyTree:newCatOpen", false, { perInstance: true });
   const [newTagPresetCat, setNewTagPresetCat] = useRestorableState<string | null>("TagPicker:TaxonomyTree:newTagPresetCat", null, { perInstance: true });
@@ -167,7 +169,14 @@ function TaxonomyTree({
     }
   }
   async function bulkDelete() {
-    if (!confirm(`Excluir ${selectedIds.size} tag(s)? Tags padrão do Google são preservadas.`)) return;
+    const n = selectedIds.size;
+    const ok = await askConfirm({
+      title: n === 1 ? "Excluir 1 tag?" : `Excluir ${n} tags?`,
+      description: "As tags padrão do Google são preservadas e não serão excluídas.",
+      confirmLabel: "Excluir",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       const r = await delFn({ data: { tag_ids: Array.from(selectedIds) } });
       toast.success(`${r.deleted} excluída(s)${r.skipped ? `, ${r.skipped} preservada(s)` : ""}`);
@@ -323,6 +332,7 @@ function TaxonomyTree({
           onDeleted={() => { setDeleteCat(null); invalidate(); }}
         />
       )}
+      {confirmDialog}
     </>
   );
 }
@@ -428,6 +438,7 @@ function TagRow({
   const [editing, setEditing] = useRestorableState("TagPicker:TagRow:editing", false, { perInstance: true });
   const updateFn = useServerFn(updatePoiTag);
   const deleteFn = useServerFn(deletePoiTag);
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   async function commitLabel(newLabel: string) {
     const trimmed = newLabel.trim();
@@ -454,7 +465,13 @@ function TagRow({
   }
 
   async function remove() {
-    if (!confirm(`Excluir a tag "${tag.label}"?`)) return;
+    const ok = await askConfirm({
+      title: "Excluir tag?",
+      description: `A tag "${tag.label}" será excluída.`,
+      confirmLabel: "Excluir",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await deleteFn({ data: { id: tag.id } });
       toast.success("Tag removida");
@@ -508,7 +525,7 @@ function TagRow({
             <button
               type="button"
               aria-label="Excluir"
-              onClick={(e) => { e.stopPropagation(); remove(); }}
+              onClick={(e) => { e.stopPropagation(); void remove(); }}
               className="p-1 text-muted-foreground hover:text-destructive"
             >
               <Trash2 className="size-3" />
@@ -516,6 +533,7 @@ function TagRow({
           )}
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

@@ -30,7 +30,7 @@ export function DenseSections({ children, variant = "dense" }: { children: React
 /** O fio colorido de 2px na aresta de cima do quadrante (padrão Presença). */
 export type SectionTopLine = "brand" | "amber" | "rose";
 const TOP_LINE: Record<SectionTopLine, string> = {
-  brand: "bg-[linear-gradient(120deg,#7c1ad8,#e82dae)]",
+  brand: "bg-[linear-gradient(120deg,var(--color-brand-purple),var(--color-brand-magenta))]",
   amber: "bg-[linear-gradient(90deg,transparent,#c9a962_18%,#c9a962_82%,transparent)]",
   rose: "bg-[linear-gradient(90deg,transparent,#c98c8c_18%,#c98c8c_82%,transparent)]",
 };

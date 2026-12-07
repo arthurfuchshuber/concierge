@@ -79,7 +79,7 @@ export function AudioPill({
         type="button"
         onClick={toggle}
         aria-label={playing ? "Pausar áudio" : "Ouvir áudio"}
-        className="grid size-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#7C1AD8] to-[#E82DAE] text-white"
+        className="grid size-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
       >
         {playing ? (
           <Pause className="size-2.5" fill="currentColor" />
@@ -94,7 +94,7 @@ export function AudioPill({
         {bars.map((h, i) => (
           <span
             key={i}
-            className={`w-[2px] shrink-0 rounded-[1px] ${i / bars.length < progress ? "bg-[#E82DAE]" : "bg-foreground/30"}`}
+            className={`w-[2px] shrink-0 rounded-[1px] ${i / bars.length < progress ? "bg-brand-magenta" : "bg-foreground/30"}`}
             style={{ height: h }}
           />
         ))}

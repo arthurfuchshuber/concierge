@@ -38,7 +38,7 @@ export function PricingSection() {
                 className="lp-ring"
                 style={{
                   background:
-                    "conic-gradient(from 90deg, rgba(232,45,174,0.35) 0deg, rgba(232,45,174,0.35) 260deg, #8b2be2 300deg, #ffffff 330deg, #e82dae 345deg, rgba(232,45,174,0.35) 360deg)",
+                    "conic-gradient(from 90deg, rgba(232,45,174,0.35) 0deg, rgba(232,45,174,0.35) 260deg, #8b2be2 300deg, #ffffff 330deg, var(--color-brand-magenta) 345deg, rgba(232,45,174,0.35) 360deg)",
                 }}
               />
             </div>

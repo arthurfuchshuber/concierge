@@ -82,7 +82,7 @@ export function LandingNav() {
             <a
               href="#contato"
               onClick={() => setOpen(false)}
-              className="mt-2 inline-flex h-12 items-center justify-center rounded-[14px] bg-[linear-gradient(100deg,#8b2be2,#e82dae)] px-4 text-[15px] font-bold text-white"
+              className="mt-2 inline-flex h-12 items-center justify-center rounded-[14px] bg-[linear-gradient(100deg,#8b2be2,var(--color-brand-magenta))] px-4 text-[15px] font-bold text-white"
             >
               Agendar demonstração
             </a>

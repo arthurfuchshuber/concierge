@@ -26,7 +26,8 @@ describe("expansão dos cards", () => {
 
   it("toque fantasma após o menu ⋮ ou a confirmação de reverter não expande", () => {
     expect(src).toContain("if (Date.now() < suppressToggleUntil.current) return;");
-    expect(src).toMatch(/const ok = window\.confirm\(revertConfirmLabel\);\s+suppressToggle\(\);/);
+    expect(src).toMatch(/const ok = await askConfirm\(\{[\s\S]*?description: revertConfirmLabel,[\s\S]*?\}\);\s+\/\/[^\n]*\n\s+suppressToggle\(\);/);
+    expect(src).not.toMatch(/window\.confirm\(/);
     expect(src).toMatch(/onOpenChange=\{\(o\) => \{\s+if \(!o\) suppressToggle\(\);/);
   });
 });
