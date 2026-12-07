@@ -145,7 +145,7 @@ async function applySigmaPackToPropertyInternal(supabaseAdmin: any, propertyId: 
   if (!prop) throw new Error("Imóvel não encontrado.");
   const propRow = prop as { id: string; owner_id: string; city: string | null; state: string | null; country: string | null; marketplace_links: unknown };
   if (makeCityKey(propRow.city ?? "") !== cityKey) {
-    throw new Error("Este guia não pertence à mesma cidade desta recomendação SigmaConcierge.");
+    throw new Error("Este guia não pertence à mesma cidade desta recomendação ConciergeIA.");
   }
 
   const { data: pack } = await supabaseAdmin
@@ -154,7 +154,7 @@ async function applySigmaPackToPropertyInternal(supabaseAdmin: any, propertyId: 
     .eq("city_key", cityKey)
     .eq("is_published", true)
     .maybeSingle();
-  if (!pack) throw new Error("Recomendação SigmaConcierge indisponível para esta cidade.");
+  if (!pack) throw new Error("Recomendações ConciergeIA indisponíveis para esta cidade.");
   const packRow = pack as { city_key: string; city_label: string; country: string | null };
 
   const scopedRefs = await readScopedCityReferences(supabaseAdmin, propertyId);
