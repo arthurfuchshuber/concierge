@@ -123,8 +123,15 @@ describe("H1 · regras extraídas das migrations (o que o teste realmente roda)"
       "public.guest_arrival_status | arrival_status_insert_property_access | INSERT",
       "public.guest_arrival_status | arrival_status_select_property_access | SELECT",
       "public.guest_arrival_status | arrival_status_update_property_access | UPDATE",
-      "public.owner_ledger_entries | Account can manage ledger | ALL",
-      "public.owner_loose_documents | Account can manage loose docs | ALL",
+      // H2 (20261207180000): a política FOR ALL virou SELECT (igual à antiga) + escrita com clients_manage.
+      "public.owner_ledger_entries | Account reads ledger | SELECT",
+      "public.owner_ledger_entries | Clients managers delete ledger | DELETE",
+      "public.owner_ledger_entries | Clients managers insert ledger | INSERT",
+      "public.owner_ledger_entries | Clients managers update ledger | UPDATE",
+      "public.owner_loose_documents | Account reads loose docs | SELECT",
+      "public.owner_loose_documents | Clients managers delete loose docs | DELETE",
+      "public.owner_loose_documents | Clients managers insert loose docs | INSERT",
+      "public.owner_loose_documents | Clients managers update loose docs | UPDATE",
       "storage.objects | Authenticated delete own property-images | DELETE",
       "storage.objects | Authenticated read own property-images | SELECT",
       "storage.objects | Authenticated update own property-images | UPDATE",
@@ -144,14 +151,27 @@ describe("H1 · regras extraídas das migrations (o que o teste realmente roda)"
     ]);
   });
 
-  it("PRODUÇÃO × MIGRATIONS: nomes e comandos de guest_arrival_status e do financeiro coincidem (Q1, Q8)", () => {
+  it("PRODUÇÃO × MIGRATIONS: guest_arrival_status coincide (Q1); o financeiro só difere pela migration da H2, ainda não aplicada (Q8)", () => {
     const repo = repoPolicies().filter((r) => !r.startsWith("storage."));
     expect({
       soNoRepositorio: repo.filter((r) => !snapPolicies.includes(r)),
       soEmProducao: snapPolicies.filter((r) => !repo.includes(r)),
     }).toEqual({
-      soNoRepositorio: [],
-      soEmProducao: [],
+      // 20261207180000_h2_owner_finance_write_authz.sql: o snapshot de produção é de ANTES dela.
+      soNoRepositorio: [
+        "public.owner_ledger_entries | Account reads ledger | SELECT",
+        "public.owner_ledger_entries | Clients managers delete ledger | DELETE",
+        "public.owner_ledger_entries | Clients managers insert ledger | INSERT",
+        "public.owner_ledger_entries | Clients managers update ledger | UPDATE",
+        "public.owner_loose_documents | Account reads loose docs | SELECT",
+        "public.owner_loose_documents | Clients managers delete loose docs | DELETE",
+        "public.owner_loose_documents | Clients managers insert loose docs | INSERT",
+        "public.owner_loose_documents | Clients managers update loose docs | UPDATE",
+      ],
+      soEmProducao: [
+        "public.owner_ledger_entries | Account can manage ledger | ALL",
+        "public.owner_loose_documents | Account can manage loose docs | ALL",
+      ],
     });
   });
 
@@ -481,13 +501,13 @@ describe("H1 · owner_ledger_entries (Q8)", () => {
   it("membro com clients_manage escreve", () => {
     expect(ins(AGENT_EDIT).ok).toBe(true);
   });
-  it.fails("F3-05 · membro sem clients_manage não cria lançamento", () => {
+  it("F3-05 (corrigido na H2) · membro sem clients_manage não cria lançamento", () => {
     expect(as(user(AGENT_NONE), GAP_DML.ledgerInsert).ok).toBe(false);
   });
-  it.fails("F3-05 · membro sem clients_manage não marca como pago", () => {
+  it("F3-05 (corrigido na H2) · membro sem clients_manage não marca como pago", () => {
     expect(affected(user(AGENT_NONE), GAP_DML.ledgerPaid)).toBe(0);
   });
-  it.fails("F3-05 · prestador sem clients_manage não apaga lançamento", () => {
+  it("F3-05 (corrigido na H2) · prestador sem clients_manage não apaga lançamento", () => {
     expect(affected(user(AGENT_PROVIDER), GAP_DML.ledgerDelete)).toBe(0);
   });
   it.todo("F4-02 · leitura do financeiro por membro sem clients_manage (aguarda decisão D-F4-A)");
@@ -525,13 +545,13 @@ describe("H1 · owner_loose_documents (Q8)", () => {
       ).toBe(0);
     }
   });
-  it.fails("F4-01 · membro sem clients_manage não registra documento", () => {
+  it("F4-01 (corrigido na H2) · membro sem clients_manage não registra documento", () => {
     expect(as(user(AGENT_NONE), GAP_DML.looseInsert).ok).toBe(false);
   });
-  it.fails("F4-01 · membro sem clients_manage não altera o caminho gravado do documento", () => {
+  it("F4-01 (corrigido na H2) · membro sem clients_manage não altera o caminho gravado do documento", () => {
     expect(affected(user(AGENT_NONE), GAP_DML.loosePath)).toBe(0);
   });
-  it.fails("F4-01 · membro sem clients_manage não apaga documento", () => {
+  it("F4-01 (corrigido na H2) · membro sem clients_manage não apaga documento", () => {
     expect(affected(user(AGENT_NONE), GAP_DML.looseDelete)).toBe(0);
   });
   it.todo("F4-02 · leitura dos documentos por membro sem clients_manage (aguarda decisão D-F4-A)");

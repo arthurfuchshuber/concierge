@@ -32,19 +32,25 @@ async function scope(
   return accountId;
 }
 
-/** Escrita no financeiro do proprietário: titular, admin SaaS ou membro com `clients_manage`. */
+/**
+ * Escrita no financeiro do proprietário: titular, admin SaaS ou membro com `clients_manage`.
+ * H2: a conferência roda sobre a conta resolvida no servidor (a mesma usada no filtro da escrita) e falha
+ * fechada (`requireOwnerFinanceWrite`).
+ */
 async function writeScope(
   supabase: Parameters<typeof scope>[0],
   userId: string,
   data: z.infer<typeof Scope>,
 ) {
   const accountId = await scope(supabase, userId, data);
-  if (accountId === userId) return accountId;
-  const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (isAdmin) return accountId;
-  const { requireMemberPermission } = await import("@/lib/member-permissions.server");
-  await requireMemberPermission(supabase, userId, accountId, "clients_manage");
+  const { requireOwnerFinanceWrite } = await import("@/lib/owner-finance-authz.server");
+  await requireOwnerFinanceWrite(supabase, userId, accountId);
   return accountId;
+}
+
+/** H2: UPDATE/DELETE que não alcançou nenhuma linha (RLS ou id de outra conta) não é sucesso. */
+function requireOneRow(rows: unknown[] | null, what: string) {
+  if (!rows || rows.length === 0) throw new Error(`${what} não encontrado.`);
 }
 
 export type LedgerEntry = {
@@ -117,13 +123,15 @@ export const saveOwnerLedgerEntry = createServerFn({ method: "POST" })
         .eq("account_owner_id", accountId)
         .maybeSingle();
       const paid_at = data.paid ? (cur?.paid_at ?? new Date().toISOString()) : null;
-      const { error } = await supabase
+      const { data: upd, error } = await supabase
         .from("owner_ledger_entries")
         .update({ ...base, paid_at })
         .eq("id", data.id)
         .eq("account_owner_id", accountId)
-        .eq("stakeholder_id", data.ownerId);
+        .eq("stakeholder_id", data.ownerId)
+        .select("id");
       if (error) throw new Error(error.message);
+      requireOneRow(upd, "Lançamento");
       return { id: data.id };
     }
     const { data: ins, error } = await supabase
@@ -149,13 +157,15 @@ export const setOwnerLedgerPaid = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const accountId = await writeScope(supabase, userId, data);
-    const { error } = await supabase
+    const { data: upd, error } = await supabase
       .from("owner_ledger_entries")
       .update({ paid_at: data.paid ? new Date().toISOString() : null })
       .eq("id", data.id)
       .eq("account_owner_id", accountId)
-      .eq("stakeholder_id", data.ownerId);
+      .eq("stakeholder_id", data.ownerId)
+      .select("id");
     if (error) throw new Error(error.message);
+    requireOneRow(upd, "Lançamento");
     return { ok: true };
   });
 
@@ -165,13 +175,15 @@ export const deleteOwnerLedgerEntry = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const accountId = await writeScope(supabase, userId, data);
-    const { error } = await supabase
+    const { data: del, error } = await supabase
       .from("owner_ledger_entries")
       .delete()
       .eq("id", data.id)
       .eq("account_owner_id", accountId)
-      .eq("stakeholder_id", data.ownerId);
+      .eq("stakeholder_id", data.ownerId)
+      .select("id");
     if (error) throw new Error(error.message);
+    requireOneRow(del, "Lançamento");
     return { ok: true };
   });
 
@@ -208,7 +220,8 @@ export const uploadOwnerLooseDoc = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const accountId = await scope(supabase, userId, data);
+    // H2 (F4-01): exige clients_manage ANTES de qualquer gravação no storage.
+    const accountId = await writeScope(supabase, userId, data);
     const buf = Buffer.from(data.base64, "base64");
     if (buf.length === 0 || buf.length > MAX_BYTES) {
       throw new Error("O PDF precisa ter até 15 MB.");
@@ -256,7 +269,10 @@ export const getOwnerLooseDocFile = createServerFn({ method: "POST" })
     // O caminho gravado na linha é editável: só baixa se estiver na pasta da própria conta/ficha.
     const expectedPrefix = `${doc.account_owner_id}/${doc.stakeholder_id}/`;
     const path = String(doc.storage_path ?? "");
-    if (!path.startsWith(expectedPrefix) || !/^[0-9a-f-]{36}\.pdf$/i.test(path.slice(expectedPrefix.length)))
+    if (
+      !path.startsWith(expectedPrefix) ||
+      !/^[0-9a-f-]{36}\.pdf$/i.test(path.slice(expectedPrefix.length))
+    )
       throw new Error("Arquivo indisponível.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const dl = await supabaseAdmin.storage.from(BUCKET).download(path);
@@ -269,7 +285,7 @@ export const deleteOwnerLooseDoc = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
     const { data: doc } = await supabase
       .from("owner_loose_documents")
       .select("storage_path, account_owner_id, stakeholder_id")
@@ -281,8 +297,18 @@ export const deleteOwnerLooseDoc = createServerFn({ method: "POST" })
     const pathOk =
       path.startsWith(expectedPrefix) &&
       /^[0-9a-f-]{36}\.pdf$/i.test(path.slice(expectedPrefix.length));
-    const { error } = await supabase.from("owner_loose_documents").delete().eq("id", data.id);
+    // H2 (F4-01): a conta conferida é a do REGISTRO lido do banco, não um valor enviado pelo navegador.
+    const { requireOwnerFinanceWrite } = await import("@/lib/owner-finance-authz.server");
+    await requireOwnerFinanceWrite(supabase, userId, String(doc.account_owner_id ?? ""));
+    const { data: del, error } = await supabase
+      .from("owner_loose_documents")
+      .delete()
+      .eq("id", data.id)
+      .eq("account_owner_id", doc.account_owner_id)
+      .select("id");
     if (error) throw new Error(error.message);
+    // Sem linha apagada (RLS recusou), o arquivo no storage nunca é removido.
+    requireOneRow(del, "Documento");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (pathOk) await supabaseAdmin.storage.from(BUCKET).remove([path]);
     return { ok: true };

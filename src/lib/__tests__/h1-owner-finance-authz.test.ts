@@ -173,7 +173,7 @@ describe("H1 · writeScope do livro-caixa (save / setPaid / delete)", () => {
   );
 });
 
-describe("H1 · documentos avulsos (upload / delete) — gap F4-01", () => {
+describe("H1 · documentos avulsos (upload / delete) — gap F4-01 (corrigido na H2)", () => {
   it("controle: titular e membro com clients_manage enviam e apagam", async () => {
     await expect(
       callAs(F.uploadOwnerLooseDoc, { ...scopeA, name: "Recibo.pdf", base64: PDF }, AGENT_MANAGE),
@@ -195,22 +195,16 @@ describe("H1 · documentos avulsos (upload / delete) — gap F4-01", () => {
     expect(state.storage).toEqual([]);
     expect(state.tables.owner_loose_documents).toHaveLength(1);
   });
-  it.fails(
-    "F4-01 · membro sem clients_manage não envia documento financeiro do proprietário",
-    async () => {
-      await expect(
-        callAs(F.uploadOwnerLooseDoc, { ...scopeA, name: "x", base64: PDF }, AGENT_NONE),
-      ).rejects.toThrow(/Sem permissão/);
-    },
-  );
-  it.fails(
-    "F4-01 · prestador sem clients_manage não apaga documento (nem o arquivo no storage)",
-    async () => {
-      await expect(callAs(F.deleteOwnerLooseDoc, { id: LOOSE_A }, AGENT_PROVIDER)).rejects.toThrow(
-        /Sem permissão/,
-      );
-    },
-  );
+  it("F4-01 (corrigido na H2) · membro sem clients_manage não envia documento financeiro do proprietário", async () => {
+    await expect(
+      callAs(F.uploadOwnerLooseDoc, { ...scopeA, name: "x", base64: PDF }, AGENT_NONE),
+    ).rejects.toThrow(/Sem permissão/);
+  });
+  it("F4-01 (corrigido na H2) · prestador sem clients_manage não apaga documento (nem o arquivo no storage)", async () => {
+    await expect(callAs(F.deleteOwnerLooseDoc, { id: LOOSE_A }, AGENT_PROVIDER)).rejects.toThrow(
+      /Sem permissão/,
+    );
+  });
   it("o caminho gravado fora da pasta da ficha nunca é apagado do storage (contrato a preservar)", async () => {
     state.tables.owner_loose_documents![0]!.storage_path = `${OWNER_B}/${STAKE_B}/${DOC_UUID}.pdf`;
     await callAs(F.deleteOwnerLooseDoc, { id: LOOSE_A }, OWNER_A);

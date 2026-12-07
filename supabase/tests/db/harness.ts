@@ -32,6 +32,7 @@ export const RULE_FUNCTIONS = [
   "member_can_see_property",
   "user_can_access_property",
   "has_member_permission",
+  "can_write_owner_finance",
   "can_manage_stay_authorizations",
   "guard_stay_authorizations",
   "guard_cleaning_approval",
