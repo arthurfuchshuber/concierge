@@ -260,13 +260,14 @@ export const getTeamInviteLink = createServerFn({ method: "POST" })
     const { resolveSiteUrl } = await import("@/lib/team-invite-email.server");
     const email = inv.email as string;
     const existingUserId = await findUserIdByEmail(email);
-    const redirectTo = existingUserId
-      ? `${resolveSiteUrl()}/painel`
-      : `${resolveSiteUrl()}/definir-senha`;
+    // Quem já tem conta entra com a própria senha: nunca geramos link de login
+    // (magic link) em nome de outra pessoa.
+    if (existingUserId) {
+      return { ok: true, url: `${resolveSiteUrl()}/auth`, email };
+    }
+    const redirectTo = `${resolveSiteUrl()}/definir-senha`;
     const { data: link, error: linkErr } = await supabaseAdmin.auth.admin.generateLink(
-      existingUserId
-        ? { type: "magiclink", email, options: { redirectTo } }
-        : { type: "invite", email, options: { redirectTo } },
+      { type: "invite", email, options: { redirectTo } },
     );
     if (linkErr) throw new Error(linkErr.message);
     const url = link?.properties?.action_link;

@@ -181,10 +181,19 @@ export const setCleaningType = createServerFn({ method: "POST" })
     if (r.cleaning_type === data.type) return { ok: true };
     const { data: prop } = await context.supabase
       .from("properties")
-      .select("cleaning_price_normal_cents, cleaning_price_full_cents")
+      .select("owner_id, cleaning_price_normal_cents, cleaning_price_full_cents")
       .eq("id", r.property_id)
       .maybeSingle();
     const p = prop as { cleaning_price_normal_cents: number | null; cleaning_price_full_cents: number | null } | null;
+    {
+      const ownerId = (prop as { owner_id?: string } | null)?.owner_id;
+      if (!ownerId) throw new Error("Imóvel não encontrado.");
+      const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+      if (!isAdmin) {
+        const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+        await requireMemberPermission(context.supabase as never, context.userId, ownerId, "operation_edit");
+      }
+    }
     const price = data.type === "completa" ? p?.cleaning_price_full_cents : p?.cleaning_price_normal_cents;
     const { error } = await context.supabase
       .from("guest_arrival_status")

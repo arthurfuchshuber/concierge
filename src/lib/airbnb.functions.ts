@@ -15,7 +15,7 @@ const AirbnbInput = z.object({
     .refine((u) => {
       try {
         const parsed = new URL(u);
-        const hostOk = /^(?:[a-z0-9-]+\.)?airbnb\.[a-z.]+$/i.test(parsed.hostname);
+        const hostOk = /^(?:[a-z0-9-]+\.)?airbnb\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/i.test(parsed.hostname);
         const pathOk = /^\/(rooms|h)\//i.test(parsed.pathname);
         return hostOk && pathOk;
       } catch {

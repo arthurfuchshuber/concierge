@@ -366,6 +366,8 @@ export const detectAirbnbConnection = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => Base.extend({ baseline: z.array(z.string()).max(500) }).parse(i))
   .handler(async ({ data, context }) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
+    const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+    await requireMemberPermission(context.supabase as never, context.userId, accountId, "clients_manage");
     const { detectNew } = await import("@/lib/airbnb-accounts.server");
     return detectNew(admin, accountId, data.baseline, context.userId);
   });
@@ -840,6 +842,10 @@ export const setAirbnbListingActive = createServerFn({ method: "POST" })
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
     const visible = await visiblePropertyIds(context.supabase as never, accountId);
     if (!visible.has(data.propertyId)) throw new Error("Acesso negado a este imóvel.");
+    {
+      const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+      await requireMemberPermission(context.supabase as never, context.userId, accountId, "clients_manage");
+    }
     const { data: row } = await admin
       .from("property_listing_raw_data")
       .select("property_id, airbnb_listing_id, channex_channel_id")

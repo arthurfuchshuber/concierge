@@ -14,7 +14,10 @@ export const getPendingFullConnections = createServerFn({ method: "POST" })
     const accountId = await accountOf(context.supabase, context.userId);
     const { listPendingFullConnections, ensureAccountPricingKey } = await import("@/lib/channex-full-connect.server");
     const items = await listPendingFullConnections(accountId, context.userId);
-    const apiKey = items.length
+    // A chave de preços da conta só vai para o titular ou um admin do SaaS.
+    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    const canSeeKey = accountId === context.userId || isAdmin === true;
+    const apiKey = items.length && canSeeKey
       ? await ensureAccountPricingKey(accountId).catch((e) => {
           console.error("[full-connect] pricing key", e);
           return null;

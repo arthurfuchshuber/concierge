@@ -30,7 +30,20 @@ const EMPTY: ContractParty = {
 };
 
 /** Texto da primeira página do PDF. */
+const CONTRACT_HOSTS = [/(^|\.)clicksign\.com$/i, /(^|\.)amazonaws\.com$/i, /^dpoixnumgawkcavilzwo\.supabase\.co$/i];
+
+/** Só baixa contratos de origens conhecidas (ClickSign/armazenamento), via https. */
+export function isAllowedContractUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && !u.port && CONTRACT_HOSTS.some((r) => r.test(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
 export async function firstPageText(url: string): Promise<string> {
+  if (!isAllowedContractUrl(url)) throw new Error("Endereço do contrato não permitido.");
   const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`Não foi possível baixar o contrato (${res.status}).`);
   const buf = new Uint8Array(await res.arrayBuffer());

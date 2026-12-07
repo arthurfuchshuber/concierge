@@ -52,8 +52,8 @@ const ManualAddInput = CityIdent.extend({
   propertyId: z.string().uuid().nullable().optional(),
   note: z.string().max(800).nullable().optional(),
   address: z.string().max(400).nullable().optional(),
-  rating: z.number().nullable().optional(),
-  user_ratings_total: z.number().int().nullable().optional(),
+  rating: z.number().min(0).max(5).nullable().optional(),
+  user_ratings_total: z.number().int().min(0).max(10_000_000).nullable().optional(),
   primary_type: z.string().max(80).nullable().optional(),
   lat: z.number().nullable().optional(),
   lng: z.number().nullable().optional(),
@@ -492,6 +492,11 @@ export const renameCityReferenceCategory = createServerFn({ method: "POST" })
     });
     if (!canAccess && !(await isAdmin(context))) throw new Error("Você não tem acesso a esta residência.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Renomear categorias é decisão do titular do imóvel (ou admin), não da equipe atribuída.
+    const { data: ownerRow } = await supabaseAdmin.from("properties").select("owner_id").eq("id", data.propertyId).maybeSingle();
+    if ((ownerRow as { owner_id?: string } | null)?.owner_id !== context.userId && !(await isAdmin(context))) {
+      throw new Error("Só o titular do imóvel pode renomear categorias.");
+    }
     const scope = await resolvePropertyScope(supabaseAdmin, data.propertyId);
     // O filtro de escopo garante que ids de outro guia nunca são tocados,
     // mesmo que alguém mande ids que não são deste imóvel.

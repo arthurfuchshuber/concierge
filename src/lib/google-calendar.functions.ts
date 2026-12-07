@@ -42,7 +42,15 @@ export const startGoogleCalendarConnect = createServerFn({ method: "POST" })
 
     const request = getRequest();
     if (!request) throw new Error("O OAuth precisa iniciar a partir de uma requisição do app.");
-    const returnUrl = new URL("/oauth/google-calendar/return", request.url).toString();
+    const ALLOWED = new Set([
+      "conciergeia.app", "www.conciergeia.app", "sigmaconcierge.lovable.app",
+      "id-preview--c6a061b9-4ae8-4241-9a99-3375bda32242.lovable.app", "localhost",
+    ]);
+    const reqHost = new URL(request.url).hostname;
+    const base = ALLOWED.has(reqHost) || /^[a-z0-9-]+--c6a061b9-4ae8-4241-9a99-3375bda32242\.lovable\.app$/.test(reqHost)
+      ? new URL(request.url).origin
+      : "https://conciergeia.app";
+    const returnUrl = new URL("/oauth/google-calendar/return", base).toString();
 
     const { GATEWAY_BASE_URL, CONNECTOR_ID, GCAL_SCOPES } = await import("@/lib/google-calendar.server");
     const { getConnectionKeyForUser } = await import("@/lib/app-user-connections.server");
@@ -121,6 +129,8 @@ export const listMyGoogleCalendarEvents = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<GcalEvent[]> => {
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(context.supabase, context.userId, data.ownerId);
+    // Agenda pessoal: só o próprio dono da conexão lê seus eventos.
+    if (ownerId !== context.userId) return [];
     const { fetchAllEvents, fetchEventsForCalendar } = await import("@/lib/google-calendar.server");
     if (data.calendarId === "all") return fetchAllEvents(context.supabase, ownerId);
     return fetchEventsForCalendar(context.supabase, ownerId, data.calendarId);

@@ -41,7 +41,7 @@ async function taxonomyReader() {
 }
 
 // ============== Leitor da taxonomia (somente servidor) ==============
-export const getPoiTaxonomy = createServerFn({ method: "GET" }).handler(async (): Promise<Taxonomy> => {
+export const getPoiTaxonomy = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async (): Promise<Taxonomy> => {
   const supabase = await taxonomyReader();
   const [catsRes, tagsRes] = await Promise.all([
     supabase.from("poi_categories").select("id,slug,label,description,display_order,is_protected").order("display_order"),

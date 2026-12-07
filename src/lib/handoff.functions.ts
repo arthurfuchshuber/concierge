@@ -68,6 +68,9 @@ export const listHandoffConversations = createServerFn({ method: "POST" })
       // Auto-encerra conversas sem atividade há mais de 1 hora → resolvidas.
       // Mesmo critério para IA e para conversas já assumidas por um humano.
       try {
+        // Só quem pode responder conversas (chat_respond) dispara o auto-encerramento.
+        const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+        await requireMemberPermission(supabase as never, userId, accountId, "chat_respond");
         const cutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
         await supabase
           .from("property_chat_conversations")
@@ -1252,7 +1255,8 @@ export const releaseHandoffConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(parseHandoffConversationInput)
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
+    await requireChatRespondForConversation(supabase, userId, data.conversationId);
     const { error } = await supabase
       .from("property_chat_conversations")
       .update({

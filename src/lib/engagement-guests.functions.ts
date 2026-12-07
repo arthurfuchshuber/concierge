@@ -112,10 +112,13 @@ async function loadCommon(
   if (pErr) throw pErr;
   // Recorte por residência: membro limitado (ex.: prestador) só vê os imóveis dele.
   const { visiblePropertyIds } = await import("@/lib/permissions/property-scope.server");
-  const allowedIds = await visiblePropertyIds(ctx.userId);
-  const props = allowedIds === null
-    ? rawProps
-    : (rawProps ?? []).filter((p) => allowedIds.includes(p.id as string));
+  // Recorte calculado POR CONTA pedida: o vínculo de uma conta nunca vale para outra.
+  const allowedByOwner = new Map<string, string[] | null>();
+  for (const oid of ownerIds) allowedByOwner.set(oid, await visiblePropertyIds(ctx.userId, oid));
+  const props = (rawProps ?? []).filter((p) => {
+    const allowed = allowedByOwner.get((p as { owner_id: string }).owner_id);
+    return allowed === null || (allowed ?? []).includes(p.id as string);
+  });
 
   const allIds = (props ?? []).map((p) => p.id as string);
   const nameById = new Map<string, string>((props ?? []).map((p) => [p.id as string, p.name as string]));
