@@ -1,0 +1,199 @@
+-- BLOCO 3 de 4 · Dados operacionais e integridade (Q10, Q10b, Q11, Q12, Q14, Q15)
+-- Somente leitura: um único SELECT, sem nenhuma escrita.
+-- Regra de gestão usada em Q10b e Q11 (has_member_permission do repositório, 20260818181850):
+--   o titular da conta tem permissão implícita; um membro só tem operation_edit se estiver ATIVO
+--   e tiver linha em account_member_permissions com granted = true; sem linha = sem permissão.
+--   (A definição de produção vem no bloco 2, Q6, para confirmar.)
+with par as (
+  -- Mesma data do cron: todayISO() do servidor usa o fuso fixo America/Sao_Paulo.
+  -- Limite de linhas assumido: 1000 (padrão do PostgREST no Supabase). Ver Q15c no bloco 4.
+  select (now() at time zone 'America/Sao_Paulo')::date as hoje_sao_paulo,
+         1000 as limite_linhas
+),
+-- Leitura 1 do cron (reconcileSupersededStays):
+--   property_reservations.select(id, property_id, checkin_date, checkout_date, status)
+--   .in(property_id, TODOS os imóveis).in(source, [airbnb, channex]).lte(checkin_date, hoje)
+--   .order(checkin_date, desc)  -- sem desempate: empates na fronteira têm ordem indefinida
+sup as (
+  select r.id, r.property_id, r.checkin_date, r.checkout_date, r.status,
+         rank() over (order by r.checkin_date desc) - 1 as linhas_estritamente_mais_novas,
+         count(*) over (order by r.checkin_date desc
+                        range between unbounded preceding and current row) as linhas_mais_novas_ou_empatadas,
+         (lower(coalesce(r.status, '')) not like '%cancel%' and lower(coalesce(r.status, '')) <> 'blocked') as elegivel
+  from public.property_reservations r, par
+  where r.property_id in (select id from public.properties)
+    and r.source in ('airbnb', 'channex')
+    and r.checkin_date <= par.hoje_sao_paulo
+),
+sup_pos as (
+  select s.*,
+         case when s.linhas_mais_novas_ou_empatadas <= par.limite_linhas then 'dentro'
+              when s.linhas_estritamente_mais_novas >= par.limite_linhas then 'fora'
+              else 'indeterminado_empate' end as posicao
+  from sup s, par
+),
+atual as (
+  -- Reserva iniciada mais recente e elegível de cada imóvel (o "begunByProperty" do código).
+  select distinct on (property_id) property_id, id, checkin_date, posicao
+  from sup_pos
+  where elegivel
+  order by property_id, checkin_date desc
+),
+substituidas as (
+  -- Mesma regra do código: outra reserva do imóvel, com checkout <= check-in da atual e checkout < hoje.
+  select s.id, s.posicao
+  from sup_pos s
+  join atual a on a.property_id = s.property_id
+  cross join par
+  where s.id <> a.id
+    and s.checkout_date is not null
+    and s.checkout_date <= a.checkin_date
+    and s.checkout_date < par.hoje_sao_paulo
+),
+pendentes_de_cura as (
+  -- Linha de check-in que o cron fecharia: concluded_at nulo e (status <> done ou já existe linha de checkout).
+  select sb.id as reservation_id, sb.posicao
+  from substituidas sb
+  join public.guest_arrival_status g on g.reservation_id = sb.id and g.kind = 'checkin' and g.concluded_at is null
+  where g.status is distinct from 'done'
+     or exists (select 1 from public.guest_arrival_status c
+                where c.reservation_id = sb.id and c.kind = 'checkout')
+),
+-- Leitura 2 do cron (reconcilePostponedCheckouts):
+--   .in(property_id, TODOS).in(source, [airbnb, channex]).gt(checkout_date, hoje)  -- SEM order: ordem indefinida
+adiadas as (
+  select r.id, r.status
+  from public.property_reservations r, par
+  where r.property_id in (select id from public.properties)
+    and r.source in ('airbnb', 'channex')
+    and r.checkout_date > par.hoje_sao_paulo
+)
+select b.consulta, b.descricao,
+       jsonb_array_length(b.resultado) as linhas,
+       length(b.resultado::text) as tamanho_caracteres,
+       b.resultado
+from (
+  select 'Q10' as consulta, 'Eventos de reserva dos últimos 30 dias por tipo e autoria' as descricao,
+         coalesce(jsonb_agg(to_jsonb(x) order by x.kind, x.sem_autor), '[]'::jsonb) as resultado
+  from (
+    select kind, (actor_id is null) as sem_autor, count(*) as eventos, max(created_at) as ultimo
+    from public.reservation_events
+    where created_at >= now() - interval '30 days'
+    group by 1, 2
+  ) x
+  union all
+  select 'Q10b', 'Eventos de atores que não são gestão hoje (30 dias), por categoria do ator',
+         coalesce(jsonb_agg(to_jsonb(x) order by x.eventos desc, x.kind), '[]'::jsonb)
+  from (
+    select e.kind,
+           e.detail ->> 'side' as lado,
+           e.detail ->> 'from' as de,
+           e.detail ->> 'to'   as para,
+           case when am.member_user_id is null then 'nao_e_membro_da_conta'
+                when am.status <> 'active'    then 'membro_inativo'
+                else 'membro_ativo_sem_operation_edit' end as categoria_ator,
+           coalesce(mp.granted, false) as tem_linha_concedida,
+           count(*) as eventos,
+           count(distinct e.actor_id) as atores_distintos,
+           count(distinct e.property_id) as imoveis_distintos,
+           max(e.created_at) as ultimo
+    from public.reservation_events e
+    join public.properties p on p.id = e.property_id
+    left join public.account_members am
+           on am.owner_id = p.owner_id and am.member_user_id = e.actor_id
+    left join public.account_member_permissions mp
+           on mp.owner_id = p.owner_id and mp.member_user_id = e.actor_id
+          and mp.permission = 'operation_edit'
+    where e.created_at >= now() - interval '30 days'
+      and e.actor_id is not null
+      and e.actor_id <> p.owner_id
+      and not (coalesce(am.status::text, '') = 'active' and coalesce(mp.granted, false))
+    group by 1, 2, 3, 4, 5, 6
+  ) x
+  union all
+  select 'Q11', 'Quem tem operation_edit: titulares (implícito) e membros por situação da concessão',
+         coalesce(jsonb_agg(to_jsonb(x) order by x.ordem, x.papel), '[]'::jsonb)
+  from (
+    select 1 as ordem, 'titular_permissao_implicita' as categoria, null::text as papel,
+           count(distinct p.owner_id) as usuarios, true as tem_operation_edit
+    from public.properties p
+    union all
+    select 2, case when am.status <> 'active'          then 'membro_inativo'
+                   when mp.member_user_id is null      then 'membro_ativo_sem_linha'
+                   when coalesce(mp.granted, false)    then 'membro_ativo_concessao_explicita'
+                   else 'membro_ativo_linha_negada' end,
+           am.role::text,
+           count(*),
+           bool_and(am.status = 'active' and coalesce(mp.granted, false))
+    from public.account_members am
+    left join public.account_member_permissions mp
+           on mp.owner_id = am.owner_id and mp.member_user_id = am.member_user_id
+          and mp.permission = 'operation_edit'
+    group by 2, 3
+  ) x
+  union all
+  select 'Q12', 'Administradores SaaS e contas em que são membros ativos',
+         coalesce(jsonb_agg(to_jsonb(x) order by x.user_id), '[]'::jsonb)
+  from (
+    select ur.user_id,
+           (select count(*) from public.account_members am
+            where am.member_user_id = ur.user_id and am.status = 'active') as contas_como_membro_ativo,
+           (select count(*) from public.properties p where p.owner_id = ur.user_id) as imoveis_proprios
+    from public.user_roles ur
+    where ur.role = 'admin'
+  ) x
+  union all
+  select 'Q14', 'Integridade atual dos dados (4 indicadores)',
+         jsonb_build_array(
+           jsonb_build_object('caso', 'reserva de outro imóvel', 'linhas',
+             (select count(*) from public.guest_arrival_status g
+              join public.property_reservations r on r.id = g.reservation_id
+              where r.property_id <> g.property_id)),
+           jsonb_build_object('caso', 'registro do guia de outro imóvel', 'linhas',
+             (select count(*) from public.guest_arrival_status g
+              join public.guide_access_logs l on l.id = g.log_id
+              where l.property_id <> g.property_id)),
+           jsonb_build_object('caso', 'prestador cancelado ou inativo (limpeza aberta)', 'linhas',
+             (select count(*) from public.guest_arrival_status g
+              join public.service_providers s on s.id = g.assigned_provider_id
+              where g.concluded_at is null
+                and lower(coalesce(s.status, '')) in ('canceled', 'cancelled', 'cancelado', 'inactive', 'inativo'))),
+           jsonb_build_object('caso', 'prestador de outra conta', 'linhas',
+             (select count(*) from public.guest_arrival_status g
+              join public.service_providers s on s.id = g.assigned_provider_id
+              join public.properties p on p.id = g.property_id
+              where s.account_owner_id <> p.owner_id))
+         )
+  union all
+  select 'Q15', 'Leituras do cron de reconciliação frente ao limite de linhas da API',
+         jsonb_build_array(jsonb_build_object(
+           'data_de_referencia_america_sao_paulo', (select hoje_sao_paulo from par),
+           'data_do_servidor_do_banco', current_date,
+           'fuso_da_sessao_do_banco', current_setting('TimeZone'),
+           'limite_assumido', (select limite_linhas from par),
+           'imoveis_lidos_pelo_cron', (select count(*) from public.properties),
+           'leitura1_substituidas_linhas_sem_corte', (select count(*) from sup),
+           'leitura1_linhas_certamente_dentro', (select count(*) from sup_pos where posicao = 'dentro'),
+           'leitura1_linhas_certamente_fora', (select count(*) from sup_pos where posicao = 'fora'),
+           'leitura1_linhas_empate_na_fronteira', (select count(*) from sup_pos where posicao = 'indeterminado_empate'),
+           'leitura1_imoveis_reserva_atual_dentro', (select count(*) from atual where posicao = 'dentro'),
+           'leitura1_imoveis_reserva_atual_fora', (select count(*) from atual where posicao = 'fora'),
+           'leitura1_imoveis_reserva_atual_empate', (select count(*) from atual where posicao = 'indeterminado_empate'),
+           'leitura1_curas_pendentes_total', (select count(*) from pendentes_de_cura),
+           'leitura1_curas_pendentes_fora_do_corte', (select count(*) from pendentes_de_cura where posicao = 'fora'),
+           'leitura1_curas_pendentes_em_empate', (select count(*) from pendentes_de_cura where posicao = 'indeterminado_empate'),
+           'leitura2_adiadas_linhas_sem_corte', (select count(*) from adiadas),
+           'leitura2_excede_limite', (select count(*) > (select limite_linhas from par) from adiadas),
+           'leitura2_candidatas_a_cura',
+             (select count(*) from public.guest_arrival_status g
+              where g.kind = 'checkout'
+                and g.reservation_id in (select id from adiadas
+                                         where lower(coalesce(status, '')) not like '%cancel%'
+                                           and lower(coalesce(status, '')) <> 'blocked')
+                and g.arrival_date_base is not null
+                and g.arrival_date_override is not null
+                and g.cleaning_type is null
+                and g.concluded_at is null)
+         ))
+) b
+order by array_position(array['Q10', 'Q10b', 'Q11', 'Q12', 'Q14', 'Q15'], b.consulta);
