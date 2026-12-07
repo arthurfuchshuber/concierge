@@ -7260,16 +7260,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "63d9e8951aeded6d024699016465e4f9"
   },
   {
-    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:1138",
+    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:1268",
     "kind": "rule",
     "title": "Regra em tela-cheia-top.tsx",
-    "content": "TOPO DA JANELA DE TELA CHEIA NO CELULAR (mockup \"TelaCheia-01/02\" opção A, aprovado em 22/11/2026: \"sempre\no botão voltar, e exatamente nessa posição\"). Repete o cabeçalho do sistema (menu, marca e tema) e, logo\nabaixo, a data dourada com o \"‹ Voltar\" à direita — o título e o subtítulo da própria janela vêm em seguida,\nno tamanho do título de página (ver `.sg-tela-cheia` em styles.css). Só aparece abaixo de `lg`.\n\"‹ Voltar\" volta uma camada (`onBack`) ou fecha a janela. O menu fecha a janela e abre o menu lateral.",
+    "content": "TOPO DA JANELA DE TELA CHEIA NO CELULAR (mockup \"TelaCheia-01/02\" opção A, aprovado em 22/11/2026: \"sempre\no botão voltar, e exatamente nessa posição\"). Repete o cabeçalho do sistema (menu, marca e tema) e, logo\nabaixo, a data dourada com o \"‹ Voltar\" à direita — o título e o subtítulo da própria janela vêm em seguida,\nno tamanho do título de página (ver `.sg-tela-cheia` em styles.css). Só aparece abaixo de 768px (`md`), o mesmo\ncorte do `.sg-tela-cheia` e do `useIsMobile()`: de 768px para cima a janela é modal flutuante, sem este topo.\n\"‹ Voltar\" volta uma camada (`onBack`) ou fecha a janela. O menu fecha a janela e abre o menu lateral.",
     "source_path": "src/components/ui/tela-cheia-top.tsx",
     "audience": [],
-    "content_hash": "18480330d99f74d95914cef314ef2af7"
+    "content_hash": "763fa2c350a1a9665f061b56abdb157e"
   },
   {
-    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:2715",
+    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:3303",
     "kind": "rule",
     "title": "Regra em tela-cheia-top.tsx",
     "content": "Janela de tela cheia que NÃO é um Dialog do Radix (ex.: central de atendimento do botão flutuante, 04/12/2026):\no menu e o \"‹ Voltar\" fecham por aqui em vez do `DialogPrimitive.Close`.",
@@ -7278,7 +7278,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b8dce226c3283579ce0d5248d6e1072c"
   },
   {
-    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:3084",
+    "doc_key": "rule:src/components/ui/tela-cheia-top.tsx:3672",
     "kind": "rule",
     "title": "Regra em tela-cheia-top.tsx",
     "content": "Tela de UM imóvel com capa (regra global de 02/12/2026, `PropertyCover`): a data e o \"‹ Voltar\" são desenhados\nSOBRE a foto pela própria tela, então aqui fica só a barra do sistema.",
@@ -11016,10 +11016,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:useTelaCheiaAberta",
     "kind": "rule",
     "title": "Regra — useTelaCheiaAberta",
-    "content": "UMA PÁGINA NUNCA FICA SOBRE OUTRA (regra de 05/12/2026). Enquanto uma tela cheia está montada, o `<html>` ganha\n`data-tela-cheia` (contador, para telas cheias aninhadas) e, no celular, o CSS esconde a página de baixo\n(`[data-app-shell]`) e trava a rolagem do documento: arrastar a tela para baixo não revela mais o painel.",
+    "content": "UMA PÁGINA NUNCA FICA SOBRE OUTRA (regra de 05/12/2026). Enquanto uma tela cheia está montada, o `<html>` ganha\n`data-tela-cheia` (contador, para telas cheias aninhadas) e, no celular, o CSS esconde a página de baixo\n(`[data-app-shell]`) e trava a rolagem do documento: arrastar a tela para baixo não revela mais o painel.\nSó conta abaixo de 768px (`md`): em tablet e computador a janela é flutuante e o atributo não deve existir.",
     "source_path": "src/components/ui/tela-cheia-top.tsx",
     "audience": [],
-    "content_hash": "44cd3d8c85d5c9a22ba5157e635d8bf7"
+    "content_hash": "b220d41681f2c7000409817cb76ee47c"
   },
   {
     "doc_key": "rule:useUnsyncedProperties",
