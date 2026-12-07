@@ -1,0 +1,18 @@
+id	campo	condicao	entrada	segredos	esperado	deve_permanecer	modo_esperado
+A01	acl_explicita_texto	ACL de coluna: um papel	authenticated=w/postgres		INALTERADO	authenticated=w/postgres	acl
+A02	acl_explicita_texto	ACL com vários papéis	postgres=arwdDxtm/postgres, authenticated=w/postgres, anon=r/postgres		INALTERADO	authenticated=w/postgres||anon=r/postgres	acl
+A03	acl_explicita_texto	ACL de PUBLIC (beneficiário vazio)	=r/postgres		INALTERADO	=r/postgres	acl
+A04	acl_explicita_texto	texto que não segue a gramática de ACL volta ao modo texto	apikey=FAKEa04acl	FAKEa04acl	MASCARADO	apikey=	texto
+T31	definicao	declaração PL/pgSQL: nome tipo := literal	"DECLARE
+  v_api_key text := 'FAKEt31decl';
+BEGIN
+  return;
+END;"	FAKEt31decl	MASCARADO	DECLARE||BEGIN	sql
+T32	definicao	declaração com constant, not null e default	v_secret constant text not null default 'FAKEt32def';	FAKEt32def	MASCARADO	v_secret constant text not null default	sql
+T33	definicao	declaração com tipo parametrizado	v_token varchar(64) := 'FAKEt33vc';	FAKEt33vc	MASCARADO	v_token varchar(64) :=	sql
+T34	definicao	declaração num campo que volta ao modo texto	"-- it's
+declare v_api_key text := 'FAKEt34txt';"	FAKEt34txt	MASCARADO	-- it's	texto
+T35	texto_livre	declaração em texto livre	v_password text := 'FAKEt35';	FAKEt35	MASCARADO	v_password text :=	texto
+S37	definicao	declarações legítimas com nome sensível	"v_token uuid := gen_random_uuid();
+  v_key text;"		INALTERADO	v_token uuid := gen_random_uuid();||v_key text;	sql
+S38	definicao	declaração legítima com default null	v_session_id uuid default null;		INALTERADO	v_session_id uuid default null;	sql

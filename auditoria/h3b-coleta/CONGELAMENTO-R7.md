@@ -32,3 +32,16 @@ Publicado antes de qualquer alteração no motor de proteção. A implementaçã
    (o código do repositório não tem segredo). Qualquer divergência é relatada, não corrigida na expectativa.
 5. Os quatro blocos completos com as duas fixtures, em ON e em OFF: nenhum dos 27 + 5 segredos semeados aparece;
    os trechos de `devem-aparecer-r7.txt` aparecem na Q6; sem erro e sem aviso.
+
+## Complemento congelado antes da correção correspondente (segundo commit de congelamento)
+
+A primeira execução dos quatro blocos com a fixture r7 (antes de qualquer publicação do motor) mostrou dois
+problemas que os casos congelados não cobriam:
+
+1. **Vazamento**: o literal de uma declaração PL/pgSQL no formato `nome tipo := 'valor'` (por exemplo
+   `v_api_key text := 'FAKEfixR7a';`) não é reconhecido, nem no modo texto da revisão 6. O nome e o separador
+   ficam separados pelo tipo.
+2. **Falso positivo preexistente** (já na revisão 6 e não relatado): na Q4, o texto de ACL
+   `authenticated=w/postgres` sai como `authenticated=[omitido]`.
+
+`casos-teste-r7-complemento.tsv` (11 casos: A01–A04, T31–T35, S37, S38) foi publicado antes de corrigir os dois.
