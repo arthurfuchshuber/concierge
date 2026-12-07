@@ -60,7 +60,7 @@ beforeEach(() => {
 
 describe("full sync com fonte oficial", () => {
   it("aborta sem imóvel resolvido e não escreve calendário/outbox", async () => {
-    await expect(runFullSync(input, null)).rejects.toThrow("imóvel interno do quarto Channex não identificado");
+    await expect(runFullSync(input, null)).rejects.toThrow("imóvel interno do anúncio não identificado");
     expect(state.calls.some(c => c.op !== "select")).toBe(false);
   });
   it("aborta quando a leitura de ocupação falha", async () => {

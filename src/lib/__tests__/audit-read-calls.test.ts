@@ -13,7 +13,9 @@ const REVIEWED_READS_WITH_SIDE_EFFECTS = new Set([
   "checkIsAdmin",
   "getAtendimentoAccess",
   "getClicksignDocumentUrl",
+  "getPendingFullConnections", // só `rpc("has_role")` (leitura de permissão, 07/12/2026); não grava
   "getDailyTip",
+  "getMyCompany", // só `rpc("has_role")` (leitura de permissão, 07/12/2026); não grava
   "getMyProfile",
   "getPlaybook",
   "getTagItemsForProperty",
