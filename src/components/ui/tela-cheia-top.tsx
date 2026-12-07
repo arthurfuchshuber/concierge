@@ -18,20 +18,28 @@ export const ABRIR_MENU_EVENT = "sg:abrir-menu";
 const VOLTAR_CLASS =
   "inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-0.5 rounded-[8px] bg-[color-mix(in_oklab,var(--foreground)_9%,transparent)] pl-1.5 pr-2.5 text-[12px] font-bold text-foreground/80 transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_16%,transparent)] hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+/** Corte do celular: o mesmo `md` (768px) do `.sg-tela-cheia` e do `useIsMobile()`. */
+const CELULAR = "(max-width: 767.98px)";
+
 /**
  * TOPO DA JANELA DE TELA CHEIA NO CELULAR (mockup "TelaCheia-01/02" opção A, aprovado em 22/11/2026: "sempre
  * o botão voltar, e exatamente nessa posição"). Repete o cabeçalho do sistema (menu, marca e tema) e, logo
  * abaixo, a data dourada com o "‹ Voltar" à direita — o título e o subtítulo da própria janela vêm em seguida,
- * no tamanho do título de página (ver `.sg-tela-cheia` em styles.css). Só aparece abaixo de `lg`.
+ * no tamanho do título de página (ver `.sg-tela-cheia` em styles.css). Só aparece abaixo de 768px (`md`), o mesmo
+ * corte do `.sg-tela-cheia` e do `useIsMobile()`: de 768px para cima a janela é modal flutuante, sem este topo.
  * "‹ Voltar" volta uma camada (`onBack`) ou fecha a janela. O menu fecha a janela e abre o menu lateral.
  */
 /**
  * UMA PÁGINA NUNCA FICA SOBRE OUTRA (regra de 05/12/2026). Enquanto uma tela cheia está montada, o `<html>` ganha
  * `data-tela-cheia` (contador, para telas cheias aninhadas) e, no celular, o CSS esconde a página de baixo
  * (`[data-app-shell]`) e trava a rolagem do documento: arrastar a tela para baixo não revela mais o painel.
+ * Só conta abaixo de 768px (`md`): em tablet e computador a janela é flutuante e o atributo não deve existir.
  */
 function useTelaCheiaAberta() {
   useEffect(() => {
+    // Sem `matchMedia` (ambiente de teste) mantém o comportamento antigo.
+    if (typeof window === "undefined") return;
+    if (typeof window.matchMedia === "function" && !window.matchMedia(CELULAR).matches) return;
     const html = document.documentElement;
     const n = Number(html.dataset.telaCheia ?? "0") + 1;
     html.dataset.telaCheia = String(n);
@@ -77,7 +85,7 @@ export function TelaCheiaTop({
     </>
   );
   return (
-    <div data-tela-cheia-top className="shrink-0 bg-background lg:hidden">
+    <div data-tela-cheia-top className="shrink-0 bg-background md:hidden">
       <div className={cn("flex h-[60px] items-center justify-between border-b border-border px-3", compact && "hidden")}>
         {onClose ? (
           <button
