@@ -1,10 +1,10 @@
--- Inspeção (não é teste com resultado esperado): aplica a cadeia e o detector do bloco 4 ao código
--- real do repositório (corpo das funções e políticas em supabase/migrations, commit 4e55162f658b70650eb8501aa79c2f14bef4ec81).
-with corpus(tipo, nome, arquivo, original) as (values
-('funcao', 'public.has_role', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', '
+-- Inspeção (expectativa congelada: todo item INALTERADO): motor de proteção aplicado ao código real do repositório.
+-- SHA-256 do motor: d958c2704110d5950694a69c289e25e88a47404869189eb08f4decbd8690bed1
+with recursive corpus(n, tipo, nome, arquivo, campo, original) as (values
+(1, 'funcao', 'public.has_role', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'definicao', '
   select exists (select 1 from public.user_roles where user_id = _user_id and role = _role)
 '),
-('funcao', 'public.handle_new_user', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', '
+(2, 'funcao', 'public.handle_new_user', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'definicao', '
 begin
   insert into public.profiles (id, full_name, avatar_url)
   values (new.id, new.raw_user_meta_data->>''full_name'', new.raw_user_meta_data->>''avatar_url'')
@@ -12,9 +12,9 @@ begin
   insert into public.user_roles (user_id, role) values (new.id, ''host'') on conflict do nothing;
   return new;
 end; '),
-('funcao', 'public.touch_updated_at', 'supabase/migrations/20260611214415_08988ed7-7715-4a2e-b5de-8218ed3bc4e1.sql', '
+(3, 'funcao', 'public.touch_updated_at', 'supabase/migrations/20260611214415_08988ed7-7715-4a2e-b5de-8218ed3bc4e1.sql', 'definicao', '
 begin new.updated_at = now(); return new; end; '),
-('funcao', 'public.has_active_subscription', 'supabase/migrations/20260614190354_91210bcd-1148-4876-b7d8-4fb57dd0ccd3.sql', '
+(4, 'funcao', 'public.has_active_subscription', 'supabase/migrations/20260614190354_91210bcd-1148-4876-b7d8-4fb57dd0ccd3.sql', 'definicao', '
   select exists (
     select 1 from public.subscriptions
     where user_id = user_uuid
@@ -25,7 +25,7 @@ begin new.updated_at = now(); return new; end; '),
       )
   );
 '),
-('funcao', 'public.user_is_group_member', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', '
+(5, 'funcao', 'public.user_is_group_member', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'definicao', '
   SELECT EXISTS (
     SELECT 1
     FROM public.city_reference_group_members m
@@ -33,14 +33,14 @@ begin new.updated_at = now(); return new; end; '),
     WHERE m.group_id = _group_id AND p.owner_id = _user_id
   );
 '),
-('funcao', 'public.user_owns_property_in_city', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', E'
+(6, 'funcao', 'public.user_owns_property_in_city', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'definicao', E'
   SELECT EXISTS (
     SELECT 1 FROM public.properties p
     WHERE p.owner_id = _user_id
       AND lower(regexp_replace(coalesce(p.city, ''''), ''\\s+'', ''-'', ''g'')) = _city_key
   );
 '),
-('funcao', 'public.log_table_change', 'supabase/migrations/20260628152257_088117b7-d00b-47d0-abb1-a559757674a3.sql', '
+(7, 'funcao', 'public.log_table_change', 'supabase/migrations/20260628152257_088117b7-d00b-47d0-abb1-a559757674a3.sql', 'definicao', '
 DECLARE
   acting_user uuid := auth.uid();
   acting_email text;
@@ -83,7 +83,7 @@ BEGIN
   RETURN COALESCE(NEW, OLD);
 END;
 '),
-('funcao', 'public.accept_admin_invite_on_signup', 'supabase/migrations/20260925152009_ec6599c7-4c15-44da-8231-a54c71c3cef3.sql', '
+(8, 'funcao', 'public.accept_admin_invite_on_signup', 'supabase/migrations/20260925152009_ec6599c7-4c15-44da-8231-a54c71c3cef3.sql', 'definicao', '
 DECLARE
   inv_id uuid;
 BEGIN
@@ -107,7 +107,7 @@ BEGIN
   RETURN NEW;
 END;
 '),
-('funcao', 'public.sync_nearby_recommendations', 'supabase/migrations/20260713172534_592446b2-9a50-452f-8d7d-997c474a0b92.sql', '
+(9, 'funcao', 'public.sync_nearby_recommendations', 'supabase/migrations/20260713172534_592446b2-9a50-452f-8d7d-997c474a0b92.sql', 'definicao', '
 DECLARE
   gid uuid;
   peer_id uuid;
@@ -205,7 +205,7 @@ BEGIN
   RETURN COALESCE(NEW, OLD);
 END;
 '),
-('funcao', 'public.is_account_member', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', '
+(10, 'funcao', 'public.is_account_member', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'definicao', '
   SELECT EXISTS (
     SELECT 1 FROM public.account_members
     WHERE member_user_id = _user_id
@@ -213,12 +213,12 @@ END;
       AND status = ''active''
   );
 '),
-('funcao', 'public.account_member_role_of', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', '
+(11, 'funcao', 'public.account_member_role_of', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'definicao', '
   SELECT role FROM public.account_members
   WHERE member_user_id = _user_id AND owner_id = _owner_id AND status = ''active''
   LIMIT 1;
 '),
-('funcao', 'public.user_can_access_property', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', '
+(12, 'funcao', 'public.user_can_access_property', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', 'definicao', '
   SELECT EXISTS (
     SELECT 1 FROM public.properties p
     WHERE p.id = _property_id
@@ -228,13 +228,13 @@ END;
       )
   );
 '),
-('funcao', 'public.accept_account_invite_on_signup', 'supabase/migrations/20260723204223_77c35fb2-3f54-45fc-8b37-3981745f7d34.sql', '
+(13, 'funcao', 'public.accept_account_invite_on_signup', 'supabase/migrations/20260723204223_77c35fb2-3f54-45fc-8b37-3981745f7d34.sql', 'definicao', '
 BEGIN
   -- No-op: acceptance now requires explicit user action via PendingInviteDialog.
   RETURN NEW;
 END;
 '),
-('funcao', 'public.update_conversation_last_message', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', '
+(14, 'funcao', 'public.update_conversation_last_message', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'definicao', '
 BEGIN
   UPDATE public.property_chat_conversations
     SET last_message_at = COALESCE(NEW.created_at, now())
@@ -242,7 +242,7 @@ BEGIN
   RETURN NEW;
 END;
 '),
-('funcao', 'public.validate_profile_birth_date', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', '
+(15, 'funcao', 'public.validate_profile_birth_date', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', 'definicao', '
 BEGIN
   IF NEW.birth_date IS NOT NULL AND NEW.birth_date > CURRENT_DATE THEN
     RAISE EXCEPTION ''Data de nascimento não pode ser no futuro'' USING ERRCODE = ''22007'';
@@ -250,7 +250,7 @@ BEGIN
   RETURN NEW;
 END;
 '),
-('funcao', 'public.has_member_permission', 'supabase/migrations/20260818181850_96102eaa-fbc1-411b-811c-d6d6e2e2a9f9.sql', '
+(16, 'funcao', 'public.has_member_permission', 'supabase/migrations/20260818181850_96102eaa-fbc1-411b-811c-d6d6e2e2a9f9.sql', 'definicao', '
 DECLARE
   v_row public.account_member_permissions%ROWTYPE;
 BEGIN
@@ -267,7 +267,7 @@ BEGIN
   RETURN false;
 END;
 '),
-('funcao', 'public.accept_my_account_invite', 'supabase/migrations/20260723204223_77c35fb2-3f54-45fc-8b37-3981745f7d34.sql', '
+(17, 'funcao', 'public.accept_my_account_invite', 'supabase/migrations/20260723204223_77c35fb2-3f54-45fc-8b37-3981745f7d34.sql', 'definicao', '
 DECLARE
   inv RECORD;
   caller_email text := lower(coalesce(auth.jwt()->>''email'',''''));
@@ -301,7 +301,7 @@ BEGIN
   RETURN TRUE;
 END;
 '),
-('funcao', 'public.decline_my_account_invite', 'supabase/migrations/20260723204223_77c35fb2-3f54-45fc-8b37-3981745f7d34.sql', '
+(18, 'funcao', 'public.decline_my_account_invite', 'supabase/migrations/20260723204223_77c35fb2-3f54-45fc-8b37-3981745f7d34.sql', 'definicao', '
 DECLARE
   caller_email text := lower(coalesce(auth.jwt()->>''email'',''''));
   caller_id uuid := auth.uid();
@@ -317,13 +317,13 @@ BEGIN
   RETURN FOUND;
 END;
 '),
-('funcao', 'public.property_is_published', 'supabase/migrations/20260802205327_74c56536-f7c8-41a3-b8a5-907d4bf3075b.sql', '
+(19, 'funcao', 'public.property_is_published', 'supabase/migrations/20260802205327_74c56536-f7c8-41a3-b8a5-907d4bf3075b.sql', 'definicao', '
   SELECT EXISTS (
     SELECT 1 FROM public.properties p
     WHERE p.id = _property_id AND p.published = true
   );
 '),
-('funcao', 'public.enforce_published_property_engagement', 'supabase/migrations/20260802211436_2613fdb1-bb17-4d4b-a2b0-7d9bc6e6371b.sql', '
+(20, 'funcao', 'public.enforce_published_property_engagement', 'supabase/migrations/20260802211436_2613fdb1-bb17-4d4b-a2b0-7d9bc6e6371b.sql', 'definicao', '
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.properties p
@@ -334,7 +334,7 @@ BEGIN
   RETURN NEW;
 END;
 '),
-('funcao', 'public.match_ai_kb_chunks', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', '
+(21, 'funcao', 'public.match_ai_kb_chunks', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', 'definicao', '
   select c.id, c.source, c.source_id, c.title, c.content, c.confidence,
          1 - (c.embedding::halfvec(3072) <=> query_embedding::halfvec(3072)) as similarity
   from public.ai_kb_chunks c
@@ -344,7 +344,7 @@ END;
   order by c.embedding::halfvec(3072) <=> query_embedding::halfvec(3072)
   limit match_count;
 '),
-('funcao', 'public.search_ai_kb_chunks_text', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', '
+(22, 'funcao', 'public.search_ai_kb_chunks_text', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', 'definicao', '
   select c.id, c.source, c.source_id, c.title, c.content, c.confidence,
          ts_rank(c.tsv, websearch_to_tsquery(''portuguese'', _query)) as rank
   from public.ai_kb_chunks c
@@ -354,7 +354,7 @@ END;
   order by rank desc
   limit match_count;
 '),
-('funcao', 'public.match_ai_memories', 'supabase/migrations/20260803235518_104c2758-8588-4d0c-bdfc-eb180a339515.sql', '
+(23, 'funcao', 'public.match_ai_memories', 'supabase/migrations/20260803235518_104c2758-8588-4d0c-bdfc-eb180a339515.sql', 'definicao', '
   SELECT m.id, m.scope, m.subject_key, m.kind, m.category, m.title, m.content, m.source,
          m.importance, m.confidence, m.last_seen_at, m.property_id,
          1 - (m.embedding::halfvec(3072) <=> query_embedding::halfvec(3072)) AS similarity
@@ -367,7 +367,7 @@ END;
   ORDER BY m.embedding::halfvec(3072) <=> query_embedding::halfvec(3072)
   LIMIT match_count;
 '),
-('funcao', 'public.search_ai_memories_text', 'supabase/migrations/20260803235518_104c2758-8588-4d0c-bdfc-eb180a339515.sql', '
+(24, 'funcao', 'public.search_ai_memories_text', 'supabase/migrations/20260803235518_104c2758-8588-4d0c-bdfc-eb180a339515.sql', 'definicao', '
   SELECT m.id, m.scope, m.subject_key, m.kind, m.category, m.title, m.content, m.source,
          m.importance, m.confidence, m.last_seen_at, m.property_id,
          ts_rank(m.tsv, websearch_to_tsquery(''portuguese'', _query)) AS rank
@@ -380,7 +380,7 @@ END;
   ORDER BY rank DESC
   LIMIT match_count;
 '),
-('funcao', 'public.bump_memory_usage', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', '
+(25, 'funcao', 'public.bump_memory_usage', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', 'definicao', '
   UPDATE public.ai_memories SET
     memory_usage_count = memory_usage_count + 1,
     last_used_at = now(),
@@ -388,7 +388,7 @@ END;
     failure_count = failure_count + CASE WHEN _outcome = ''failure'' THEN 1 ELSE 0 END
   WHERE id = ANY(_ids);
 '),
-('funcao', 'public.record_property_slug_change', 'supabase/migrations/20260804172955_b597a154-6b2d-4ecb-9eee-fa2590cdbbf1.sql', '
+(26, 'funcao', 'public.record_property_slug_change', 'supabase/migrations/20260804172955_b597a154-6b2d-4ecb-9eee-fa2590cdbbf1.sql', 'definicao', '
 BEGIN
   IF NEW.slug IS DISTINCT FROM OLD.slug AND OLD.slug IS NOT NULL THEN
     DELETE FROM public.property_slug_history WHERE old_slug = NEW.slug;
@@ -399,14 +399,14 @@ BEGIN
   RETURN NEW;
 END;
 '),
-('funcao', 'public.update_updated_at_column', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', ' BEGIN NEW.updated_at = now(); RETURN NEW; END; '),
-('funcao', 'public.set_permission_migration_updated_at', 'supabase/migrations/20260804234333_a7fae5d9-7afa-4c01-b225-5cd702f01df4.sql', '
+(27, 'funcao', 'public.update_updated_at_column', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', 'definicao', ' BEGIN NEW.updated_at = now(); RETURN NEW; END; '),
+(28, 'funcao', 'public.set_permission_migration_updated_at', 'supabase/migrations/20260804234333_a7fae5d9-7afa-4c01-b225-5cd702f01df4.sql', 'definicao', '
 BEGIN
   NEW.updated_at = now();
   RETURN NEW;
 END;
 '),
-('funcao', 'public.replace_permission_assignment', 'supabase/migrations/20260805015840_7f330422-4f5b-43b4-adad-aeb183188e7f.sql', '
+(29, 'funcao', 'public.replace_permission_assignment', 'supabase/migrations/20260805015840_7f330422-4f5b-43b4-adad-aeb183188e7f.sql', 'definicao', '
 DECLARE
   _result public.permission_assignments;
   _lock_key bigint;
@@ -434,7 +434,7 @@ BEGIN
   RETURN _result;
 END;
 '),
-('funcao', 'public.member_can_see_property', 'supabase/migrations/20260905211130_a9695a36-43f8-4a33-a4b1-d1bdf37011bb.sql', '
+(30, 'funcao', 'public.member_can_see_property', 'supabase/migrations/20260905211130_a9695a36-43f8-4a33-a4b1-d1bdf37011bb.sql', 'definicao', '
   SELECT public.is_account_member(_user_id, _owner_id)
     AND (
       EXISTS (
@@ -452,7 +452,7 @@ END;
       )
     );
 '),
-('funcao', 'public.can_read_permission_catalog', 'supabase/migrations/20260805031928_d13a3e8a-3725-48a1-bf67-6f6fd73cd621.sql', '
+(31, 'funcao', 'public.can_read_permission_catalog', 'supabase/migrations/20260805031928_d13a3e8a-3725-48a1-bf67-6f6fd73cd621.sql', 'definicao', '
   SELECT _user_id IS NOT NULL AND (
     public.has_role(_user_id, ''admin''::app_role)
     OR EXISTS (
@@ -470,13 +470,13 @@ END;
     )
   );
 '),
-('funcao', 'public.current_verified_email', 'supabase/migrations/20260810164651_f93de7ee-95be-4721-b55a-bdbbcf08219e.sql', '
+(32, 'funcao', 'public.current_verified_email', 'supabase/migrations/20260810164651_f93de7ee-95be-4721-b55a-bdbbcf08219e.sql', 'definicao', '
   SELECT lower(u.email)
   FROM auth.users u
   WHERE u.id = auth.uid()
     AND u.email_confirmed_at IS NOT NULL
 '),
-('funcao', 'public.task_link_visible', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', '
+(33, 'funcao', 'public.task_link_visible', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', 'definicao', '
   SELECT
     -- mesma regra do "vínculo obrigatório" da tabela, reforçada aqui pra
     -- nunca depender só da CHECK constraint.
@@ -498,7 +498,7 @@ END;
       WHERE r.id = _reservation_id AND public.user_can_access_property(_user_id, r.property_id)
     ));
 '),
-('funcao', 'public.task_completion_visible', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', '
+(34, 'funcao', 'public.task_completion_visible', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', 'definicao', '
   SELECT
     (_log_id IS NOT NULL OR _reservation_id IS NOT NULL)
     AND EXISTS (
@@ -515,7 +515,7 @@ END;
       WHERE r.id = _reservation_id AND public.user_can_access_property(_user_id, r.property_id)
     ));
 '),
-('funcao', 'public.can_access_stakeholder_data', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', '
+(35, 'funcao', 'public.can_access_stakeholder_data', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'definicao', '
   SELECT _user_id IS NOT NULL
      AND _owner_id IS NOT NULL
      AND (auth.uid() IS NULL OR _user_id = auth.uid())
@@ -526,7 +526,7 @@ END;
        OR public.has_member_permission(_user_id, _owner_id, ''operation_edit'')
      );
 '),
-('funcao', 'public.can_join_presence_topic', 'supabase/migrations/20260902150555_412062ec-e15b-41c5-a05a-b4ba4f28ae98.sql', '
+(36, 'funcao', 'public.can_join_presence_topic', 'supabase/migrations/20260902150555_412062ec-e15b-41c5-a05a-b4ba4f28ae98.sql', 'definicao', '
 DECLARE
   _kind text;
   _id text;
@@ -569,7 +569,7 @@ BEGIN
   RETURN false;
 END;
 '),
-('funcao', 'public.enforce_poi_engagement_rate_limit', 'supabase/migrations/20260901195126_f8f1819d-f60e-4615-9461-74ca88121686.sql', '
+(37, 'funcao', 'public.enforce_poi_engagement_rate_limit', 'supabase/migrations/20260901195126_f8f1819d-f60e-4615-9461-74ca88121686.sql', 'definicao', '
 DECLARE
   recent_count integer;
 BEGIN
@@ -585,7 +585,7 @@ BEGIN
   RETURN NEW;
 END;
 '),
-('funcao', 'public.match_ai_system_docs', 'supabase/migrations/20260917213135_050505ed-8264-44ff-8ff7-d60e5097f6eb.sql', '
+(38, 'funcao', 'public.match_ai_system_docs', 'supabase/migrations/20260917213135_050505ed-8264-44ff-8ff7-d60e5097f6eb.sql', 'definicao', '
   select d.id, d.doc_key, d.kind, d.title, d.content, d.source_path, d.audience,
          1 - (d.embedding::halfvec(3072) <=> query_embedding::halfvec(3072)) as similarity
   from public.ai_system_docs d
@@ -594,7 +594,7 @@ END;
   order by d.embedding::halfvec(3072) <=> query_embedding::halfvec(3072)
   limit match_count;
 '),
-('funcao', 'public.search_ai_system_docs_text', 'supabase/migrations/20260917213135_050505ed-8264-44ff-8ff7-d60e5097f6eb.sql', '
+(39, 'funcao', 'public.search_ai_system_docs_text', 'supabase/migrations/20260917213135_050505ed-8264-44ff-8ff7-d60e5097f6eb.sql', 'definicao', '
   select d.id, d.doc_key, d.kind, d.title, d.content, d.source_path, d.audience,
          ts_rank(d.tsv, websearch_to_tsquery(''portuguese'', _query)) as rank
   from public.ai_system_docs d
@@ -603,7 +603,7 @@ END;
   order by rank desc
   limit match_count;
 '),
-('funcao', 'public.can_read_system_doc', 'supabase/migrations/20260917213135_050505ed-8264-44ff-8ff7-d60e5097f6eb.sql', '
+(40, 'funcao', 'public.can_read_system_doc', 'supabase/migrations/20260917213135_050505ed-8264-44ff-8ff7-d60e5097f6eb.sql', 'definicao', '
   select
     case
       when auth.uid() is null then false
@@ -613,7 +613,7 @@ END;
       else coalesce(_audience, ''{}''::text[]) && array[''public'']::text[]
     end
 '),
-('funcao', 'public.guard_cleaning_approval', 'supabase/migrations/20260917200000_cleaning_full_approval.sql', '
+(41, 'funcao', 'public.guard_cleaning_approval', 'supabase/migrations/20260917200000_cleaning_full_approval.sql', 'definicao', '
 DECLARE
   privileged boolean := current_user IN (''service_role'', ''postgres'', ''supabase_admin'');
 BEGIN
@@ -661,7 +661,7 @@ BEGIN
   RETURN NEW;
 END;
 '),
-('funcao', 'public.place_photo_known', 'supabase/migrations/20260928154755_00e72b38-0867-49cf-8822-3b8eb2d53bdb.sql', '
+(42, 'funcao', 'public.place_photo_known', 'supabase/migrations/20260928154755_00e72b38-0867-49cf-8822-3b8eb2d53bdb.sql', 'definicao', '
   WITH n AS (SELECT _name AS a, replace(_name, ''/'', ''%2F'') AS b)
   SELECT length(_name) BETWEEN 10 AND 2000 AND (
     EXISTS (SELECT 1 FROM public.property_recommendations, n WHERE position(n.a in image_url) > 0 OR position(n.b in image_url) > 0)
@@ -674,7 +674,7 @@ END;
     OR EXISTS (SELECT 1 FROM public.city_daily_news, n WHERE position(n.a in coalesce(items::text,'''')) > 0 OR position(n.b in coalesce(items::text,'''')) > 0)
   )
 '),
-('funcao', 'public.sync_stakeholder_member_scope', 'supabase/migrations/20260929202027_681b0c36-d7a0-4bec-ac0a-9b6638c5b7f3.sql', '
+(43, 'funcao', 'public.sync_stakeholder_member_scope', 'supabase/migrations/20260929202027_681b0c36-d7a0-4bec-ac0a-9b6638c5b7f3.sql', 'definicao', '
 DECLARE
   _email text;
   _is_stakeholder boolean;
@@ -721,13 +721,13 @@ BEGIN
   ) a
   ON CONFLICT (tenant_id, property_id, user_id) DO UPDATE SET status = ''active'';
 END '),
-('funcao', 'public.trg_stakeholder_scope_member', 'supabase/migrations/20260929202027_681b0c36-d7a0-4bec-ac0a-9b6638c5b7f3.sql', '
+(44, 'funcao', 'public.trg_stakeholder_scope_member', 'supabase/migrations/20260929202027_681b0c36-d7a0-4bec-ac0a-9b6638c5b7f3.sql', 'definicao', '
 BEGIN
   IF pg_trigger_depth() > 1 THEN RETURN NEW; END IF;
   IF NEW.status = ''active'' THEN PERFORM public.sync_stakeholder_member_scope(NEW.owner_id, NEW.member_user_id); END IF;
   RETURN NEW;
 END '),
-('funcao', 'public.trg_stakeholder_scope_links', 'supabase/migrations/20260929202027_681b0c36-d7a0-4bec-ac0a-9b6638c5b7f3.sql', '
+(45, 'funcao', 'public.trg_stakeholder_scope_links', 'supabase/migrations/20260929202027_681b0c36-d7a0-4bec-ac0a-9b6638c5b7f3.sql', 'definicao', '
 DECLARE r record; _owner uuid;
 BEGIN
   IF pg_trigger_depth() > 1 THEN RETURN COALESCE(NEW, OLD); END IF;
@@ -742,13 +742,13 @@ BEGIN
   END LOOP;
   RETURN COALESCE(NEW, OLD);
 END '),
-('funcao', 'public.member_sees_all_properties', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', '
+(46, 'funcao', 'public.member_sees_all_properties', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', 'definicao', '
   SELECT _user_id = _owner_id OR EXISTS (
     SELECT 1 FROM public.account_members am
     WHERE am.member_user_id = _user_id AND am.owner_id = _owner_id
       AND am.status = ''active'' AND am.all_properties IS TRUE);
 '),
-('funcao', 'public.log_reservation_event', 'supabase/migrations/20261005140000_reservation_events.sql', '
+(47, 'funcao', 'public.log_reservation_event', 'supabase/migrations/20261005140000_reservation_events.sql', 'definicao', '
 DECLARE
   actor uuid := auth.uid();
   old_done timestamptz;
@@ -812,7 +812,7 @@ BEGIN
   RETURN NEW;
 END;
 '),
-('funcao', 'public.guide_live_ping', 'supabase/migrations/20261017150000_guia_tempo_real_broadcast.sql', '
+(48, 'funcao', 'public.guide_live_ping', 'supabase/migrations/20261017150000_guia_tempo_real_broadcast.sql', 'definicao', '
 DECLARE
   rec jsonb;
   pid uuid;
@@ -842,13 +842,13 @@ BEGIN
   END;
   RETURN NULL;
 END '),
-('funcao', 'public.property_playbook_entries_touch', 'supabase/migrations/20261204140000_security_linter_and_drift_cleanup.sql', '
+(49, 'funcao', 'public.property_playbook_entries_touch', 'supabase/migrations/20261204140000_security_linter_and_drift_cleanup.sql', 'definicao', '
 begin
   new.updated_at = now();
   return new;
 end;
 '),
-('funcao', 'public.public_rate_hit', 'supabase/migrations/20261031190000_public_rate_limit_shared.sql', '
+(50, 'funcao', 'public.public_rate_hit', 'supabase/migrations/20261031190000_public_rate_limit_shared.sql', 'definicao', '
 declare
   v_count integer;
 begin
@@ -867,7 +867,7 @@ begin
   return v_count <= p_max;
 end;
 '),
-('funcao', 'public.can_manage_stay_authorizations', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', '
+(51, 'funcao', 'public.can_manage_stay_authorizations', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', 'definicao', '
   select _user_id is not null
     -- Um cliente comum só pode perguntar sobre SI MESMO (impede sondar a autoridade de terceiros).
     and (coalesce(current_setting(''role'', true), ''none'') not in (''authenticated'', ''anon'') or _user_id = auth.uid())
@@ -884,7 +884,7 @@ end;
         )
     );
 '),
-('funcao', 'public.guard_stay_authorizations', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', '
+(52, 'funcao', 'public.guard_stay_authorizations', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', 'definicao', '
 DECLARE
   v_internal boolean := current_user IN (''postgres'', ''supabase_admin'')
                         AND coalesce(current_setting(''conciergeia.internal_actor'', true), '''') <> '''';
@@ -970,7 +970,7 @@ BEGIN
   RETURN NEW;
 END;
 '),
-('funcao', 'public.log_stay_authorization_change', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', '
+(53, 'funcao', 'public.log_stay_authorization_change', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', 'definicao', '
 DECLARE
   v_internal_actor uuid := nullif(current_setting(''conciergeia.internal_actor'', true), '''')::uuid;
   v_actor uuid := coalesce(auth.uid(), v_internal_actor);
@@ -1004,7 +1004,7 @@ BEGIN
   RETURN NULL;
 END;
 '),
-('funcao', 'public.internal_set_checkin_credentials_release', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', '
+(54, 'funcao', 'public.internal_set_checkin_credentials_release', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', 'definicao', '
 BEGIN
   IF _actor IS NULL OR _release IS NULL THEN RAISE EXCEPTION ''internal_actor_required'' USING ERRCODE = ''22004''; END IF;
   PERFORM set_config(''conciergeia.internal_actor'', _actor::text, true);
@@ -1016,7 +1016,7 @@ BEGIN
   PERFORM set_config(''conciergeia.internal_actor'', '''', true);
 END;
 '),
-('funcao', 'public.internal_set_late_checkout', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', '
+(55, 'funcao', 'public.internal_set_late_checkout', 'supabase/migrations/20261102230000_guest_arrival_authorization_guards.sql', 'definicao', '
 BEGIN
   IF _actor IS NULL THEN RAISE EXCEPTION ''internal_actor_required'' USING ERRCODE = ''22004''; END IF;
   PERFORM set_config(''conciergeia.internal_actor'', _actor::text, true);
@@ -1025,7 +1025,7 @@ BEGIN
   PERFORM set_config(''conciergeia.internal_actor'', '''', true);
 END;
 '),
-('funcao', 'public.kick_billing_sync', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', '
+(56, 'funcao', 'public.kick_billing_sync', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', 'definicao', '
 begin
   if current_setting(''billing.kicked'', true) = ''1'' then
     return;
@@ -1046,7 +1046,7 @@ begin
   end;
 end;
 '),
-('funcao', 'public.enqueue_billing_sync', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', '
+(57, 'funcao', 'public.enqueue_billing_sync', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', 'definicao', '
 begin
   if _owner_id is null then
     return;
@@ -1061,7 +1061,7 @@ begin
   perform public.kick_billing_sync();
 end;
 '),
-('funcao', 'public.claim_billing_sync', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', '
+(58, 'funcao', 'public.claim_billing_sync', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', 'definicao', '
   update public.billing_sync_queue q
      set locked_until = now() + interval ''2 minutes'',
          attempts = q.attempts + 1
@@ -1076,7 +1076,7 @@ end;
    )
   returning q.owner_id, q.requested_at;
 '),
-('funcao', 'public.finish_billing_sync', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', '
+(59, 'funcao', 'public.finish_billing_sync', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', 'definicao', '
 begin
   if _error is null then
     delete from public.billing_sync_queue
@@ -1091,7 +1091,7 @@ begin
   end if;
 end;
 '),
-('funcao', 'public.trg_billing_sync_listing', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', '
+(60, 'funcao', 'public.trg_billing_sync_listing', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', 'definicao', '
 begin
   if tg_op in (''UPDATE'', ''DELETE'') then
     perform public.enqueue_billing_sync((select p.owner_id from public.properties p where p.id = old.property_id));
@@ -1102,7 +1102,7 @@ begin
   return null;
 end;
 '),
-('funcao', 'public.trg_billing_sync_property', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', '
+(61, 'funcao', 'public.trg_billing_sync_property', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', 'definicao', '
 begin
   if tg_op in (''UPDATE'', ''DELETE'') then
     perform public.enqueue_billing_sync(old.owner_id);
@@ -1113,7 +1113,7 @@ begin
   return null;
 end;
 '),
-('funcao', 'public.trg_billing_sync_twin', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', '
+(62, 'funcao', 'public.trg_billing_sync_twin', 'supabase/migrations/20261107000000_billing_stripe_per_listing.sql', 'definicao', '
 begin
   if tg_op in (''UPDATE'', ''DELETE'') then
     perform public.enqueue_billing_sync(old.owner_id);
@@ -1124,7 +1124,7 @@ begin
   return null;
 end;
 '),
-('funcao', 'public.guest_ai_ops_record', 'supabase/migrations/20261107020000_guest_ai_ops_live.sql', '
+(63, 'funcao', 'public.guest_ai_ops_record', 'supabase/migrations/20261107020000_guest_ai_ops_live.sql', 'definicao', '
 declare
   v_id uuid;
 begin
@@ -1175,7 +1175,7 @@ begin
   if v_id is null then return jsonb_build_object(''result'', ''exists''); end if;
   return jsonb_build_object(''result'', ''recorded'', ''id'', v_id);
 end '),
-('funcao', 'public.guest_ai_ops_claim', 'supabase/migrations/20261107020000_guest_ai_ops_live.sql', '
+(64, 'funcao', 'public.guest_ai_ops_claim', 'supabase/migrations/20261107020000_guest_ai_ops_live.sql', 'definicao', '
 declare
   v_id uuid;
 begin
@@ -1217,7 +1217,7 @@ begin
   if v_id is null then return jsonb_build_object(''result'', ''exists''); end if;
   return jsonb_build_object(''result'', ''claimed'', ''id'', v_id);
 end '),
-('funcao', 'public.guest_ai_ops_finish', 'supabase/migrations/20261107020000_guest_ai_ops_live.sql', '
+(65, 'funcao', 'public.guest_ai_ops_finish', 'supabase/migrations/20261107020000_guest_ai_ops_live.sql', 'definicao', '
 declare
   v_id uuid;
 begin
@@ -1238,7 +1238,7 @@ begin
   if v_id is null then return jsonb_build_object(''result'', ''invalid_state''); end if;
   return jsonb_build_object(''result'', ''finished'', ''id'', v_id);
 end '),
-('funcao', 'public.guest_ai_decision_open', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', '
+(66, 'funcao', 'public.guest_ai_decision_open', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', 'definicao', '
 declare
   v_id uuid;
   v_opt jsonb;
@@ -1282,7 +1282,7 @@ begin
   if v_id is null then return jsonb_build_object(''result'', ''exists''); end if;
   return jsonb_build_object(''result'', ''opened'', ''id'', v_id);
 end '),
-('funcao', 'public.guest_ai_decision_claim', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', '
+(67, 'funcao', 'public.guest_ai_decision_claim', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', 'definicao', '
 declare
   v_row public.guest_ai_human_decisions%rowtype;
 begin
@@ -1309,7 +1309,7 @@ begin
   return jsonb_build_object(''result'', ''claimed'', ''id'', v_row.id, ''kind'', v_row.kind,
                             ''option'', (select o from jsonb_array_elements(v_row.options) o where o->>''id'' = p_option_id limit 1));
 end '),
-('funcao', 'public.guest_ai_decision_mark_reply', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', '
+(68, 'funcao', 'public.guest_ai_decision_mark_reply', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', 'definicao', '
 begin
   if p_decision_id is null or p_status not in (''sent'', ''silent'', ''error'') then
     return jsonb_build_object(''result'', ''invalid'', ''reason'', ''arguments'');
@@ -1323,14 +1323,14 @@ begin
   if not found then return jsonb_build_object(''result'', ''noop''); end if;
   return jsonb_build_object(''result'', ''marked'');
 end '),
-('funcao', 'public.guest_ai_decision_expire', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', '
+(69, 'funcao', 'public.guest_ai_decision_expire', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', 'definicao', '
 begin
   update public.guest_ai_human_decisions set status = ''expired''
    where id = p_decision_id and status = ''pending'';
   if not found then return jsonb_build_object(''result'', ''noop''); end if;
   return jsonb_build_object(''result'', ''expired'');
 end '),
-('funcao', 'public.kick_card_check', 'supabase/migrations/20261110210000_assinatura_cartao_obrigatorio.sql', '
+(70, 'funcao', 'public.kick_card_check', 'supabase/migrations/20261110210000_assinatura_cartao_obrigatorio.sql', 'definicao', '
 begin
   perform net.http_post(
     url := ''https://project--c6a061b9-4ae8-4241-9a99-3375bda32242.lovable.app/api/public/cron/card-check'',
@@ -1344,11 +1344,11 @@ exception when others then
   null;
 end;
 '),
-('funcao', 'public.fiscal_forbid_mutation', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(71, 'funcao', 'public.fiscal_forbid_mutation', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 begin
   raise exception ''fiscal_append_only: % em % é proibido'', tg_op, tg_table_name using errcode = ''P0001'';
 end '),
-('funcao', 'public.fiscal_document_transition_allowed', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(72, 'funcao', 'public.fiscal_document_transition_allowed', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
   select p_from = p_to or (p_from, p_to) in (
     (''draft'', ''pending_issue''),
     (''pending_issue'', ''processing''), (''pending_issue'', ''unknown_result''), (''pending_issue'', ''rejected''),
@@ -1360,7 +1360,7 @@ end '),
     (''discovered'', ''authorized''), (''discovered'', ''cancelled''), (''discovered'', ''denied'')
   )
 '),
-('funcao', 'public.fiscal_operation_transition_allowed', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(73, 'funcao', 'public.fiscal_operation_transition_allowed', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
   select p_from = p_to or (p_from, p_to) in (
     (''awaiting_authorization'', ''authorized_by_human''), (''awaiting_authorization'', ''expired''), (''awaiting_authorization'', ''failed_definitive''),
     (''authorized_by_human'', ''queued''), (''authorized_by_human'', ''expired''),
@@ -1369,12 +1369,12 @@ end '),
     (''unknown_result'', ''completed''), (''unknown_result'', ''failed_definitive''), (''unknown_result'', ''awaiting_authorization'')
   )
 '),
-('funcao', 'public.fiscal_attempt_transition_allowed', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(74, 'funcao', 'public.fiscal_attempt_transition_allowed', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
   select p_from = p_to or (p_from, p_to) in (
     (''planned'', ''sent''), (''sent'', ''responded''), (''sent'', ''unknown_result''), (''unknown_result'', ''responded'')
   )
 '),
-('funcao', 'public.fiscal_guard_document', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(75, 'funcao', 'public.fiscal_guard_document', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 begin
   if not public.fiscal_document_transition_allowed(old.status, new.status) then
     raise exception ''fiscal_transition_forbidden: documento % -> %'', old.status, new.status using errcode = ''P0001'';
@@ -1382,7 +1382,7 @@ begin
   new.updated_at := clock_timestamp();
   return new;
 end '),
-('funcao', 'public.fiscal_guard_operation', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(76, 'funcao', 'public.fiscal_guard_operation', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 begin
   if not public.fiscal_operation_transition_allowed(old.state, new.state) then
     raise exception ''fiscal_transition_forbidden: operação % -> %'', old.state, new.state using errcode = ''P0001'';
@@ -1393,7 +1393,7 @@ begin
   new.updated_at := clock_timestamp();
   return new;
 end '),
-('funcao', 'public.fiscal_guard_attempt', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(77, 'funcao', 'public.fiscal_guard_attempt', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 begin
   if not public.fiscal_attempt_transition_allowed(old.state, new.state) then
     raise exception ''fiscal_transition_forbidden: tentativa % -> %'', old.state, new.state using errcode = ''P0001'';
@@ -1403,7 +1403,7 @@ begin
   end if;
   return new;
 end '),
-('funcao', 'public.fiscal_operation_create', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(78, 'funcao', 'public.fiscal_operation_create', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare v_id uuid := gen_random_uuid(); v_company public.fiscal_companies; v_doc public.fiscal_documents;
 begin
   select * into v_company from public.fiscal_companies where id = p_company and owner_id = p_owner and soft_deleted_at is null;
@@ -1427,7 +1427,7 @@ begin
   values (p_owner, p_created_by, ''operation_create'', ''operation'', v_id, jsonb_build_object(''kind'', p_kind));
   return v_id;
 end '),
-('funcao', 'public.fiscal_authorization_issue', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(79, 'funcao', 'public.fiscal_authorization_issue', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare v_op public.fiscal_operations; v_id uuid := gen_random_uuid();
 begin
   select * into v_op from public.fiscal_operations where id = p_operation for update;
@@ -1443,7 +1443,7 @@ begin
   values (v_op.owner_id, p_authorized_by, ''authorization_issue'', ''authorization'', v_id, jsonb_build_object(''operation_id'', p_operation));
   return v_id;
 end '),
-('funcao', 'public.fiscal_attempt_plan', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(80, 'funcao', 'public.fiscal_attempt_plan', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare v_op public.fiscal_operations; v_id uuid := gen_random_uuid(); v_no int;
 begin
   select * into v_op from public.fiscal_operations where id = p_operation for update;
@@ -1455,7 +1455,7 @@ begin
   update public.fiscal_operations set state = ''queued'' where id = p_operation;
   return v_id;
 end '),
-('funcao', 'public.fiscal_attempt_record_payload', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(81, 'funcao', 'public.fiscal_attempt_record_payload', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare v_att public.fiscal_operation_attempts; v_id uuid := gen_random_uuid();
 begin
   select * into v_att from public.fiscal_operation_attempts where id = p_attempt for update;
@@ -1466,7 +1466,7 @@ begin
   values (v_id, v_att.operation_id, p_attempt, ''payload_produced'', p_body_hash, p_body_redacted);
   return v_id;
 end '),
-('funcao', 'public.fiscal_attempt_mark_sent', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(82, 'funcao', 'public.fiscal_attempt_mark_sent', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare
   v_att public.fiscal_operation_attempts; v_op public.fiscal_operations; v_auth public.fiscal_operation_authorizations;
   v_now timestamptz := clock_timestamp(); v_deny text;
@@ -1510,7 +1510,7 @@ begin
   update public.fiscal_operations set state = ''in_flight'' where id = v_op.id;
   return jsonb_build_object(''ok'', true, ''sent_at'', v_now);
 end '),
-('funcao', 'public.fiscal_attempt_mark_unknown', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(83, 'funcao', 'public.fiscal_attempt_mark_unknown', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare v_att public.fiscal_operation_attempts; v_op public.fiscal_operations;
 begin
   select * into v_att from public.fiscal_operation_attempts where id = p_attempt for update;
@@ -1528,7 +1528,7 @@ begin
   insert into public.fiscal_audit (owner_id, action, entity, entity_id, detail)
   values (v_op.owner_id, ''attempt_unknown'', ''attempt'', p_attempt, jsonb_build_object(''reason'', p_reason));
 end '),
-('funcao', 'public.fiscal_attempt_sweep_unknown', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(84, 'funcao', 'public.fiscal_attempt_sweep_unknown', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare r record; n int := 0;
 begin
   for r in select a.id from public.fiscal_operation_attempts a
@@ -1540,7 +1540,7 @@ begin
   end loop;
   return n;
 end '),
-('funcao', 'public.fiscal_attempt_record_response', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(85, 'funcao', 'public.fiscal_attempt_record_response', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare v_att public.fiscal_operation_attempts; v_op public.fiscal_operations;
 begin
   select * into v_att from public.fiscal_operation_attempts where id = p_attempt for update;
@@ -1576,7 +1576,7 @@ begin
     end if;
   end if;
 end '),
-('funcao', 'public.fiscal_document_apply_query', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(86, 'funcao', 'public.fiscal_document_apply_query', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare v_op public.fiscal_operations; v_doc public.fiscal_documents; v_att public.fiscal_operation_attempts;
 begin
   select * into v_op from public.fiscal_operations where id = p_operation for update;
@@ -1621,7 +1621,7 @@ begin
   end if;
   return jsonb_build_object(''ok'', true, ''applied'', true);
 end '),
-('funcao', 'public.fiscal_operation_confirm_absence', 'supabase/migrations/20261114200000_fiscal_core.sql', '
+(87, 'funcao', 'public.fiscal_operation_confirm_absence', 'supabase/migrations/20261114200000_fiscal_core.sql', 'definicao', '
 declare v_op public.fiscal_operations; v_att public.fiscal_operation_attempts; v_n int; v_first timestamptz; v_last timestamptz;
 begin
   select * into v_op from public.fiscal_operations where id = p_operation for update;
@@ -1646,7 +1646,7 @@ begin
   values (v_op.owner_id, ''absence_confirmed'', ''operation'', p_operation, jsonb_build_object(''queries'', v_n));
   return jsonb_build_object(''ok'', true, ''queries'', v_n);
 end '),
-('funcao', 'public.fiscal_webhook_ingest', 'supabase/migrations/20261114210000_fiscal_enablement_webhooks.sql', '
+(88, 'funcao', 'public.fiscal_webhook_ingest', 'supabase/migrations/20261114210000_fiscal_enablement_webhooks.sql', 'definicao', '
 declare v_conn public.fiscal_provider_connections; v_id uuid;
 begin
   select * into v_conn from public.fiscal_provider_connections where id = p_connection and status in (''active'', ''pending'');
@@ -1658,13 +1658,13 @@ begin
   if v_id is null then return jsonb_build_object(''new'', false); end if;
   return jsonb_build_object(''new'', true, ''id'', v_id);
 end '),
-('funcao', 'public.fiscal_webhook_claim', 'supabase/migrations/20261114210000_fiscal_enablement_webhooks.sql', '
+(89, 'funcao', 'public.fiscal_webhook_claim', 'supabase/migrations/20261114210000_fiscal_enablement_webhooks.sql', 'definicao', '
 begin
   return query
   with c as (select id from public.fiscal_webhook_events where status = ''pending'' and (claimed_until is null or claimed_until < clock_timestamp()) order by received_at limit greatest(1, least(p_limit, 100)) for update skip locked)
   update public.fiscal_webhook_events e set attempts = e.attempts + 1, claimed_until = clock_timestamp() + interval ''5 minutes'' from c where e.id = c.id returning e.*;
 end '),
-('funcao', 'public.fiscal_webhook_finish', 'supabase/migrations/20261114210000_fiscal_enablement_webhooks.sql', '
+(90, 'funcao', 'public.fiscal_webhook_finish', 'supabase/migrations/20261114210000_fiscal_enablement_webhooks.sql', 'definicao', '
 begin
   if p_status not in (''processed'', ''ignored'', ''error'', ''pending'') then raise exception ''fiscal_webhook_status_invalid'' using errcode = ''P0001''; end if;
   update public.fiscal_webhook_events
@@ -1674,7 +1674,7 @@ begin
          processed_at = case when p_status in (''processed'', ''ignored'') then clock_timestamp() else processed_at end
    where id = p_event and status = ''pending'';
 end '),
-('funcao', 'public.fiscal_reconcile_candidates', 'supabase/migrations/20261114210000_fiscal_enablement_webhooks.sql', '
+(91, 'funcao', 'public.fiscal_reconcile_candidates', 'supabase/migrations/20261114210000_fiscal_enablement_webhooks.sql', 'definicao', '
   select o.id, o.company_id, o.owner_id, o.document_id, d.document_kind, o.ref, o.kind
     from public.fiscal_operations o
     join public.fiscal_documents d on d.id = o.document_id
@@ -1683,7 +1683,7 @@ end '),
    order by coalesce(d.last_query_at, o.updated_at)
    limit greatest(1, least(p_limit, 200))
 '),
-('funcao', 'public.fiscal_file_guard', 'supabase/migrations/20261114220000_fiscal_document_files.sql', '
+(92, 'funcao', 'public.fiscal_file_guard', 'supabase/migrations/20261114220000_fiscal_document_files.sql', 'definicao', '
 begin
   if tg_op = ''UPDATE'' then
     raise exception ''fiscal_file_immutable: arquivo fiscal não pode ser alterado'' using errcode = ''P0001'';
@@ -1696,7 +1696,7 @@ begin
   end if;
   return coalesce(old, new);
 end '),
-('funcao', 'public.dispatch_guest_ai_turn', 'supabase/migrations/20261117120000_dispatch_guest_ai_turn.sql', '
+(93, 'funcao', 'public.dispatch_guest_ai_turn', 'supabase/migrations/20261117120000_dispatch_guest_ai_turn.sql', 'definicao', '
 declare
   v_secret text;
   v_id bigint;
@@ -1716,7 +1716,7 @@ begin
   ) into v_id;
   return v_id;
 end '),
-('funcao', 'public.kick_billing_snapshot', 'supabase/migrations/20261117190000_billing_period_snapshots.sql', '
+(94, 'funcao', 'public.kick_billing_snapshot', 'supabase/migrations/20261117190000_billing_period_snapshots.sql', 'definicao', '
 begin
   perform net.http_post(
     url := ''https://project--c6a061b9-4ae8-4241-9a99-3375bda32242.lovable.app/api/public/cron/billing-snapshot'',
@@ -1730,13 +1730,13 @@ exception when others then
   null;
 end;
 '),
-('funcao', 'public.guest_ai_turn_summary', 'supabase/migrations/20261117200000_guest_ai_turns.sql', '
+(95, 'funcao', 'public.guest_ai_turn_summary', 'supabase/migrations/20261117200000_guest_ai_turns.sql', 'definicao', '
   select jsonb_build_object(
     ''suggestion_id'', r.id, ''state'', r.state, ''conversation_id'', r.conversation_id, ''property_id'', r.property_id,
     ''tenant_id'', r.tenant_id, ''surface'', r.surface, ''trigger_message_id'', r.trigger_message_id,
     ''text'', r.suggested_text, ''generation_attempts'', r.generation_attempts);
 '),
-('funcao', 'public.guest_ai_claim_turn', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', '
+(96, 'funcao', 'public.guest_ai_claim_turn', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', 'definicao', '
 declare
   r public.guest_ai_turns;
   v_reserve numeric;
@@ -1811,12 +1811,12 @@ begin
   returning * into r;
   return public.guest_ai_turn_summary(r) || jsonb_build_object(''result'', ''claimed'', ''reclaimed'', false);
 end '),
-('funcao', 'public.guest_ai_turn_state', 'supabase/migrations/20261117200000_guest_ai_turns.sql', '
+(97, 'funcao', 'public.guest_ai_turn_state', 'supabase/migrations/20261117200000_guest_ai_turns.sql', 'definicao', '
   select coalesce(
     (select jsonb_build_object(''state'', s.state, ''generation_attempts'', s.generation_attempts) from public.guest_ai_turns s where s.id = p_suggestion_id),
     jsonb_build_object(''state'', ''missing'', ''generation_attempts'', 0));
 '),
-('funcao', 'public.guest_ai_store_turn', 'supabase/migrations/20261117200000_guest_ai_turns.sql', '
+(98, 'funcao', 'public.guest_ai_store_turn', 'supabase/migrations/20261117200000_guest_ai_turns.sql', 'definicao', '
 declare
   r public.guest_ai_turns;
 begin
@@ -1859,14 +1859,14 @@ begin
   where id = r.id returning * into r;
   return public.guest_ai_turn_summary(r) || jsonb_build_object(''result'', ''stored'');
 end '),
-('funcao', 'public.guest_ai_purge_turns', 'supabase/migrations/20261117200000_guest_ai_turns.sql', '
+(99, 'funcao', 'public.guest_ai_purge_turns', 'supabase/migrations/20261117200000_guest_ai_turns.sql', 'definicao', '
 declare n integer;
 begin
   delete from public.guest_ai_turns where expires_at <= now();
   get diagnostics n = row_count;
   return jsonb_build_object(''result'', ''purged'', ''deleted'', n);
 end '),
-('funcao', 'public.guest_ai_release_unsent_turn', 'supabase/migrations/20261117200000_guest_ai_turns.sql', '
+(100, 'funcao', 'public.guest_ai_release_unsent_turn', 'supabase/migrations/20261117200000_guest_ai_turns.sql', 'definicao', '
 declare n integer;
 begin
   if p_conversation_id is null or p_trigger_message_id is null or p_before is null then return 0; end if;
@@ -1876,7 +1876,7 @@ begin
   get diagnostics n = row_count;
   return n;
 end '),
-('funcao', 'public.guest_ai_record_trace', 'supabase/migrations/20261117200000_guest_ai_turns.sql', '
+(101, 'funcao', 'public.guest_ai_record_trace', 'supabase/migrations/20261117200000_guest_ai_turns.sql', 'definicao', '
 begin
   if p_trace is null or jsonb_typeof(p_trace) <> ''object'' then return; end if;
   insert into public.guest_ai_generation_traces
@@ -1896,7 +1896,7 @@ begin
     left(nullif(p_trace->>''blocked_detail'', ''''), 500)
   );
 end '),
-('funcao', 'public.guest_ai_regional_record_use', 'supabase/migrations/20261126180000_situacao_regional_uso_real.sql', '
+(102, 'funcao', 'public.guest_ai_regional_record_use', 'supabase/migrations/20261126180000_situacao_regional_uso_real.sql', 'definicao', '
   update public.guest_ai_regional_situations
      set used_conversation_ids = array_append(used_conversation_ids, p_conversation_id),
          updated_at = now()
@@ -1904,7 +1904,7 @@ end '),
      and status = ''active''
      and not (p_conversation_id = any(used_conversation_ids));
 '),
-('funcao', 'public.ai_price_versions_guard', 'supabase/migrations/20261129200000_ai_price_catalog.sql', '
+(103, 'funcao', 'public.ai_price_versions_guard', 'supabase/migrations/20261129200000_ai_price_catalog.sql', 'definicao', '
 declare
   v_owner name;
   v_existing public.ai_price_versions;
@@ -1939,7 +1939,7 @@ begin
   end if;
   return new;
 end '),
-('funcao', 'public.ai_price_rates_at', 'supabase/migrations/20261129200000_ai_price_catalog.sql', '
+(104, 'funcao', 'public.ai_price_rates_at', 'supabase/migrations/20261129200000_ai_price_catalog.sql', 'definicao', '
   select s.rate_category, s.version_key, s.price, s.valid_from, s.valid_to
     from (
       select distinct on (v.rate_category) v.rate_category, v.version_key, v.price, v.valid_from, v.valid_to
@@ -1949,7 +1949,7 @@ end '),
     ) s
    where s.valid_to is null or p_at < s.valid_to;
 '),
-('funcao', 'public.ai_cost_origin_domain', 'supabase/migrations/20261202180000_assistant_budget_governance.sql', '
+(105, 'funcao', 'public.ai_cost_origin_domain', 'supabase/migrations/20261202180000_assistant_budget_governance.sql', 'definicao', '
   select case p_origin
     -- origins:begin
     when ''guest_reply.generation'' then ''guest_ai''
@@ -1978,7 +1978,7 @@ end '),
     -- origins:end
     else null end;
 '),
-('funcao', 'public.ai_cost_ledger_guard', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', '
+(106, 'funcao', 'public.ai_cost_ledger_guard', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', 'definicao', '
 declare v_owner name;
 begin
   if tg_op <> ''INSERT'' then
@@ -1991,7 +1991,7 @@ begin
   end if;
   return new;
 end '),
-('funcao', 'public.guest_ai_budget_state', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', '
+(107, 'funcao', 'public.guest_ai_budget_state', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', 'definicao', '
 declare
   v_day_start timestamptz;
   v_unit numeric;
@@ -2052,7 +2052,7 @@ begin
 
   return query select v_unit, v_account_cap, v_account_spent, v_listing_spent;
 end '),
-('funcao', 'public.ai_cost_open_attempt', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', '
+(108, 'funcao', 'public.ai_cost_open_attempt', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', 'definicao', '
 declare
   v_id uuid := gen_random_uuid();
   v_origin text := p->>''origin'';
@@ -2201,7 +2201,7 @@ begin
   if v_blocked then return jsonb_build_object(''result'', ''budget_daily_exceeded'', ''attempt_id'', v_id); end if;
   return jsonb_build_object(''result'', ''opened'', ''attempt_id'', v_id, ''budget_domain'', v_domain, ''scope'', v_scope);
 end '),
-('funcao', 'public.ai_cost_settle_attempt', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', '
+(109, 'funcao', 'public.ai_cost_settle_attempt', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', 'definicao', '
 declare
   o public.ai_cost_ledger;
   v_attempt uuid;
@@ -2280,7 +2280,7 @@ begin
   perform set_config(''ai_cost.writer'', ''off'', true);
   return jsonb_build_object(''result'', ''settled'', ''calculated_cost_usd'', v_cost, ''cost_basis'', v_basis);
 end '),
-('funcao', 'public.ai_cost_adjust', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', '
+(110, 'funcao', 'public.ai_cost_adjust', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', 'definicao', '
 declare
   o public.ai_cost_ledger;
   v_attempt uuid;
@@ -2330,7 +2330,7 @@ begin
   perform set_config(''ai_cost.writer'', ''off'', true);
   return jsonb_build_object(''result'', ''adjusted'', ''calculated_delta_usd'', v_delta);
 end '),
-('funcao', 'public.ai_cost_rollup', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', '
+(111, 'funcao', 'public.ai_cost_rollup', 'supabase/migrations/20261130100000_ai_cost_ledger.sql', 'definicao', '
 begin
   if p_level is null or p_level not in (''tenant'', ''property'', ''reservation'', ''conversation'', ''turn'', ''message'', ''call'', ''attempt'', ''origin'', ''route_model'') then
     raise exception ''nível de consolidação desconhecido: %'', p_level using errcode = ''22023'';
@@ -2353,14 +2353,14 @@ begin
     ) x
    group by x.k;
 end '),
-('funcao', 'public.guest_ai_normalize_phone', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', E'
+(112, 'funcao', 'public.guest_ai_normalize_phone', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', E'
   select case
     when d ~ ''^[1-9][0-9]{7,14}$'' then ''+'' || d
     else null
   end
   from (select regexp_replace(regexp_replace(coalesce(p_phone, ''''), ''\\D'', '''', ''g''), ''^00'', '''') as d) s
 '),
-('funcao', 'public.guest_ai_guest_name_compatible', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(113, 'funcao', 'public.guest_ai_guest_name_compatible', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
   with n as (
     select
       array_remove(string_to_array(btrim(regexp_replace(lower(translate(coalesce(a, ''''),
@@ -2379,7 +2379,7 @@ end '),
   end
   from n
 '),
-('funcao', 'public.guest_ai_link_guest_identity', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(114, 'funcao', 'public.guest_ai_link_guest_identity', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   v_profile public.guest_ai_guest_profiles;
   v_other public.guest_ai_guest_profiles;
@@ -2439,7 +2439,7 @@ begin
   return jsonb_build_object(''result'', ''conflict'');
 end
 '),
-('funcao', 'public.guest_ai_resolve_guest_profile', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(115, 'funcao', 'public.guest_ai_resolve_guest_profile', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   v_id uuid;
   v_ids uuid[];
@@ -2476,7 +2476,7 @@ begin
   return jsonb_build_object(''result'', ''found'', ''canonical_id'', v_ids[1], ''via'', ''phone'');
 end
 '),
-('funcao', 'public.guest_ai_upsert_titular_profile', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(116, 'funcao', 'public.guest_ai_upsert_titular_profile', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   v_ota text := nullif(lower(btrim(coalesce(p_ota_account_id, ''''))), '''');
   v_phones text[];
@@ -2531,7 +2531,7 @@ begin
   return jsonb_build_object(''result'', ''ok'', ''canonical_id'', v_id, ''created'', v_created);
 end
 '),
-('funcao', 'public.guest_ai_listing_ai_periods_track', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(117, 'funcao', 'public.guest_ai_listing_ai_periods_track', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   v_now timestamptz := clock_timestamp();
 begin
@@ -2549,7 +2549,7 @@ begin
   return null;
 end
 '),
-('funcao', 'public.guest_ai_property_ai_on', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(118, 'funcao', 'public.guest_ai_property_ai_on', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
   with l as (
     select tstzmultirange(tstzrange(x.created_at, null, ''[)'')) as life,
            coalesce((select range_agg(tstzrange(p.on_from, p.on_to, ''[)''))
@@ -2559,7 +2559,7 @@ end
   select coalesce(range_agg(l.on_mr), ''{}''::tstzmultirange) - coalesce(range_agg(l.life - l.on_mr), ''{}''::tstzmultirange)
     from l
 '),
-('funcao', 'public.guest_ai_try_jsonb', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', E'
+(119, 'funcao', 'public.guest_ai_try_jsonb', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', E'
 begin
   if p is null or p !~ ''^\\s*\\{'' then
     return null;
@@ -2569,7 +2569,7 @@ exception when others then
   return null;
 end
 '),
-('funcao', 'public.guest_ai_stay_memory_titular', 'supabase/migrations/20261201120000_guest_memory_titular_identity.sql', '
+(120, 'funcao', 'public.guest_ai_stay_memory_titular', 'supabase/migrations/20261201120000_guest_memory_titular_identity.sql', 'definicao', '
 #variable_conflict use_column
 declare
   r record;
@@ -2640,7 +2640,7 @@ begin
   return query select r.owner_id, r.pid, v_ota, v_phones, v_name;
 end
 '),
-('funcao', 'public.guest_ai_stay_memory_titular_matches', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(121, 'funcao', 'public.guest_ai_stay_memory_titular_matches', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   t record;
   v_res jsonb;
@@ -2664,7 +2664,7 @@ begin
   return true;
 end
 '),
-('funcao', 'public.guest_ai_stay_memory_scope', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(122, 'funcao', 'public.guest_ai_stay_memory_scope', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 #variable_conflict use_column
 declare
   r record;
@@ -2698,7 +2698,7 @@ begin
   return query select v_why is null, v_why, r.owner_id, r.pid, v_conf, v_on;
 end
 '),
-('funcao', 'public.guest_ai_pending_stay_memories', 'supabase/migrations/20261130233000_guest_memory_schedule.sql', '
+(123, 'funcao', 'public.guest_ai_pending_stay_memories', 'supabase/migrations/20261130233000_guest_memory_schedule.sql', 'definicao', '
 #variable_conflict use_column
 declare
   v_first date;
@@ -2729,7 +2729,7 @@ begin
    limit greatest(1, least(coalesce(p_limit, 200), 200));
 end
 '),
-('funcao', 'public.guest_ai_claim_stay_memory', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(124, 'funcao', 'public.guest_ai_claim_stay_memory', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   v public.guest_ai_stay_memory_runs;
   s record;
@@ -2798,7 +2798,7 @@ begin
                 from unnest(s.ai_on) x));
 end
 '),
-('funcao', 'public.guest_ai_stay_memory_bind_titular', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(125, 'funcao', 'public.guest_ai_stay_memory_bind_titular', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   v public.guest_ai_stay_memory_runs;
   t record;
@@ -2835,7 +2835,7 @@ begin
   return jsonb_build_object(''result'', ''bound'', ''created'', (v_res ->> ''created'')::boolean);
 end
 '),
-('funcao', 'public.guest_ai_stay_memory_profile', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(126, 'funcao', 'public.guest_ai_stay_memory_profile', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   v public.guest_ai_stay_memory_runs;
   g public.guest_ai_guest_profiles;
@@ -2862,7 +2862,7 @@ begin
     ''internal_assessment'', g.internal_assessment, ''stay_summaries'', g.stay_summaries);
 end
 '),
-('funcao', 'public.guest_ai_record_stay_summary', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(127, 'funcao', 'public.guest_ai_record_stay_summary', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   v public.guest_ai_stay_memory_runs;
   g public.guest_ai_guest_profiles;
@@ -2927,7 +2927,7 @@ begin
   return jsonb_build_object(''result'', v_result);
 end
 '),
-('funcao', 'public.guest_ai_finish_stay_memory', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(128, 'funcao', 'public.guest_ai_finish_stay_memory', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
 declare
   v public.guest_ai_stay_memory_runs;
   v_attempts integer;
@@ -2962,7 +2962,7 @@ begin
   return jsonb_build_object(''result'', ''finished'', ''attempts'', v_attempts, ''next_attempt_at'', v_next);
 end
 '),
-('funcao', 'public.guest_ai_stay_memory_backlog', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', '
+(129, 'funcao', 'public.guest_ai_stay_memory_backlog', 'supabase/migrations/20261130210000_guest_ai_guest_memory.sql', 'definicao', '
   select m.reservation_id, m.tenant_id, m.status, m.reason, m.attempts, m.deferrals, m.cycles, m.next_attempt_at,
          (select min(a.started_at) from public.guest_ai_stay_memory_attempts a where a.reservation_id = m.reservation_id),
          case when m.attempts >= 3 then ''falhas_repetidas''
@@ -2971,7 +2971,7 @@ end
     from public.guest_ai_stay_memory_runs m
    where m.status in (''waiting'', ''processing'')
 '),
-('funcao', 'public.assistant_budget_state', 'supabase/migrations/20261202180000_assistant_budget_governance.sql', '
+(130, 'funcao', 'public.assistant_budget_state', 'supabase/migrations/20261202180000_assistant_budget_governance.sql', 'definicao', '
 declare
   v_day_start timestamptz := (date_trunc(''day'', now() at time zone ''UTC'')) at time zone ''UTC'';
   v_limit numeric;
@@ -2993,7 +2993,7 @@ begin
      and o.tenant_id = p_tenant and o.budget_at >= v_day_start;
   return query select v_limit, v_limit * 3, v_spent;
 end '),
-('funcao', 'public.guest_ai_decision_consolidate', 'supabase/migrations/20261202200000_decision_consolidation_shared.sql', '
+(131, 'funcao', 'public.guest_ai_decision_consolidate', 'supabase/migrations/20261202200000_decision_consolidation_shared.sql', 'definicao', '
 declare v_n int;
 begin
   update public.guest_ai_human_decisions
@@ -3002,12 +3002,12 @@ begin
   get diagnostics v_n = row_count;
   return v_n = 1;
 end '),
-('funcao', 'public.guest_ai_decision_consolidation_release', 'supabase/migrations/20261202200000_decision_consolidation_shared.sql', '
+(132, 'funcao', 'public.guest_ai_decision_consolidation_release', 'supabase/migrations/20261202200000_decision_consolidation_shared.sql', 'definicao', '
   update public.guest_ai_human_decisions
      set consolidated_at = null, consolidated_by = null, consolidated_choice = null, consolidated_scope = null
    where id = p_decision_id and consolidated_by = p_user;
 '),
-('funcao', 'public.can_write_owner_finance', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', '
+(133, 'funcao', 'public.can_write_owner_finance', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', 'definicao', '
   SELECT auth.uid() IS NOT NULL
      AND _account_owner_id IS NOT NULL
      AND (
@@ -3017,58 +3017,58 @@ end '),
            AND public.is_account_member(auth.uid(), _account_owner_id))
      );
 '),
-('politica', 'profiles select own on public.profiles', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for select to authenticated using (id = auth.uid())'),
-('politica', 'profiles update own on public.profiles', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for update to authenticated using (id = auth.uid())'),
-('politica', 'profiles insert own on public.profiles', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for insert to authenticated with check (id = auth.uid())'),
-('politica', 'user_roles select own on public.user_roles', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for select to authenticated using (user_id = auth.uid())'),
-('politica', 'properties owner all on public.properties', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for all to authenticated
+(134, 'politica', 'profiles select own on public.profiles', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for select to authenticated using (id = auth.uid())'),
+(135, 'politica', 'profiles update own on public.profiles', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for update to authenticated using (id = auth.uid())'),
+(136, 'politica', 'profiles insert own on public.profiles', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for insert to authenticated with check (id = auth.uid())'),
+(137, 'politica', 'user_roles select own on public.user_roles', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for select to authenticated using (user_id = auth.uid())'),
+(138, 'politica', 'properties owner all on public.properties', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for all to authenticated
   using (owner_id = auth.uid()) with check (owner_id = auth.uid())'),
-('politica', 'manual owner all on public.property_manual_items', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for all to authenticated
+(139, 'politica', 'manual owner all on public.property_manual_items', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for all to authenticated
   using (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))
   with check (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))'),
-('politica', 'rec owner all on public.property_recommendations', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for all to authenticated
+(140, 'politica', 'rec owner all on public.property_recommendations', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for all to authenticated
   using (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))
   with check (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))'),
-('politica', 'emergency owner all on public.property_emergency_contacts', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for all to authenticated
+(141, 'politica', 'emergency owner all on public.property_emergency_contacts', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for all to authenticated
   using (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))
   with check (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))'),
-('politica', 'faqs owner all on public.property_faqs', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for all to authenticated
+(142, 'politica', 'faqs owner all on public.property_faqs', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for all to authenticated
   using (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))
   with check (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))'),
-('politica', 'checkout owner all on public.property_checkout_items', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', ' for all to authenticated
+(143, 'politica', 'checkout owner all on public.property_checkout_items', 'supabase/migrations/20260611214353_b88ab8d4-b23a-4dc5-a304-f61b12f6d5fa.sql', 'qual', ' for all to authenticated
   using (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))
   with check (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))'),
-('politica', 'Public read property-images on storage.objects', 'supabase/migrations/20260613190402_552ae4a1-ef8a-4f9a-8727-3bafb203cde9.sql', ' FOR SELECT
+(144, 'politica', 'Public read property-images on storage.objects', 'supabase/migrations/20260613190402_552ae4a1-ef8a-4f9a-8727-3bafb203cde9.sql', 'qual', ' FOR SELECT
 USING (bucket_id = ''property-images'')'),
-('politica', 'Authenticated upload property-images in own folder on storage.objects', 'supabase/migrations/20260613190402_552ae4a1-ef8a-4f9a-8727-3bafb203cde9.sql', ' FOR INSERT TO authenticated
+(145, 'politica', 'Authenticated upload property-images in own folder on storage.objects', 'supabase/migrations/20260613190402_552ae4a1-ef8a-4f9a-8727-3bafb203cde9.sql', 'qual', ' FOR INSERT TO authenticated
 WITH CHECK (bucket_id = ''property-images'' AND (storage.foldername(name))[1] = auth.uid()::text)'),
-('politica', 'Authenticated update own property-images on storage.objects', 'supabase/migrations/20260613190402_552ae4a1-ef8a-4f9a-8727-3bafb203cde9.sql', ' FOR UPDATE TO authenticated
+(146, 'politica', 'Authenticated update own property-images on storage.objects', 'supabase/migrations/20260613190402_552ae4a1-ef8a-4f9a-8727-3bafb203cde9.sql', 'qual', ' FOR UPDATE TO authenticated
 USING (bucket_id = ''property-images'' AND (storage.foldername(name))[1] = auth.uid()::text)'),
-('politica', 'Authenticated delete own property-images on storage.objects', 'supabase/migrations/20260613190402_552ae4a1-ef8a-4f9a-8727-3bafb203cde9.sql', ' FOR DELETE TO authenticated
+(147, 'politica', 'Authenticated delete own property-images on storage.objects', 'supabase/migrations/20260613190402_552ae4a1-ef8a-4f9a-8727-3bafb203cde9.sql', 'qual', ' FOR DELETE TO authenticated
 USING (bucket_id = ''property-images'' AND (storage.foldername(name))[1] = auth.uid()::text)'),
-('politica', 'property-images authed select on storage.objects', 'supabase/migrations/20260614182745_1d1e79fa-fd82-41ad-a41c-7e8f30232158.sql', ' FOR SELECT TO authenticated USING (bucket_id = ''property-images'')'),
-('politica', 'property-images authed insert on storage.objects', 'supabase/migrations/20260614182745_1d1e79fa-fd82-41ad-a41c-7e8f30232158.sql', ' FOR INSERT TO authenticated WITH CHECK (bucket_id = ''property-images'')'),
-('politica', 'property-images authed update on storage.objects', 'supabase/migrations/20260614182745_1d1e79fa-fd82-41ad-a41c-7e8f30232158.sql', ' FOR UPDATE TO authenticated USING (bucket_id = ''property-images'') WITH CHECK (bucket_id = ''property-images'')'),
-('politica', 'property-images authed delete on storage.objects', 'supabase/migrations/20260614182745_1d1e79fa-fd82-41ad-a41c-7e8f30232158.sql', ' FOR DELETE TO authenticated USING (bucket_id = ''property-images'')'),
-('politica', 'Authenticated read own property-images on storage.objects', 'supabase/migrations/20260614184217_c770b39c-e905-4fdc-a6dd-597be7d4106c.sql', '
+(148, 'politica', 'property-images authed select on storage.objects', 'supabase/migrations/20260614182745_1d1e79fa-fd82-41ad-a41c-7e8f30232158.sql', 'qual', ' FOR SELECT TO authenticated USING (bucket_id = ''property-images'')'),
+(149, 'politica', 'property-images authed insert on storage.objects', 'supabase/migrations/20260614182745_1d1e79fa-fd82-41ad-a41c-7e8f30232158.sql', 'qual', ' FOR INSERT TO authenticated WITH CHECK (bucket_id = ''property-images'')'),
+(150, 'politica', 'property-images authed update on storage.objects', 'supabase/migrations/20260614182745_1d1e79fa-fd82-41ad-a41c-7e8f30232158.sql', 'qual', ' FOR UPDATE TO authenticated USING (bucket_id = ''property-images'') WITH CHECK (bucket_id = ''property-images'')'),
+(151, 'politica', 'property-images authed delete on storage.objects', 'supabase/migrations/20260614182745_1d1e79fa-fd82-41ad-a41c-7e8f30232158.sql', 'qual', ' FOR DELETE TO authenticated USING (bucket_id = ''property-images'')'),
+(152, 'politica', 'Authenticated read own property-images on storage.objects', 'supabase/migrations/20260614184217_c770b39c-e905-4fdc-a6dd-597be7d4106c.sql', 'qual', '
 FOR SELECT
 TO authenticated
 USING (
   bucket_id = ''property-images''
   AND (storage.foldername(name))[1] = auth.uid()::text
 )'),
-('politica', 'Users can view own subscription on public.subscriptions', 'supabase/migrations/20260614190354_91210bcd-1148-4876-b7d8-4fb57dd0ccd3.sql', ' for select
+(153, 'politica', 'Users can view own subscription on public.subscriptions', 'supabase/migrations/20260614190354_91210bcd-1148-4876-b7d8-4fb57dd0ccd3.sql', 'qual', ' for select
   using (auth.uid() = user_id)'),
-('politica', 'Service role can manage subscriptions on public.subscriptions', 'supabase/migrations/20260614190354_91210bcd-1148-4876-b7d8-4fb57dd0ccd3.sql', ' for all
+(154, 'politica', 'Service role can manage subscriptions on public.subscriptions', 'supabase/migrations/20260614190354_91210bcd-1148-4876-b7d8-4fb57dd0ccd3.sql', 'qual', ' for all
   using (auth.role() = ''service_role'')'),
-('politica', 'Owners can view their property conversations on public.property_chat_conversations', 'supabase/migrations/20260614194129_42e4d2b5-537f-4533-a254-44731e1c6cfe.sql', ' FOR SELECT
+(155, 'politica', 'Owners can view their property conversations on public.property_chat_conversations', 'supabase/migrations/20260614194129_42e4d2b5-537f-4533-a254-44731e1c6cfe.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (EXISTS (
   SELECT 1 FROM public.properties p
   WHERE p.id = property_chat_conversations.property_id
     AND p.owner_id = auth.uid()
 ))'),
-('politica', 'Owners can view messages of their property conversations on public.property_chat_messages', 'supabase/migrations/20260614194129_42e4d2b5-537f-4533-a254-44731e1c6cfe.sql', ' FOR SELECT
+(156, 'politica', 'Owners can view messages of their property conversations on public.property_chat_messages', 'supabase/migrations/20260614194129_42e4d2b5-537f-4533-a254-44731e1c6cfe.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (EXISTS (
   SELECT 1 FROM public.property_chat_conversations c
@@ -3076,27 +3076,27 @@ USING (EXISTS (
   WHERE c.id = property_chat_messages.conversation_id
     AND p.owner_id = auth.uid()
 ))'),
-('politica', 'Admins can view all subscriptions on public.subscriptions', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', ' FOR SELECT
+(157, 'politica', 'Admins can view all subscriptions on public.subscriptions', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Admins can update all subscriptions on public.subscriptions', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', ' FOR UPDATE
+(158, 'politica', 'Admins can update all subscriptions on public.subscriptions', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', 'qual', ' FOR UPDATE
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Admins can insert subscriptions on public.subscriptions', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', ' FOR INSERT
+(159, 'politica', 'Admins can insert subscriptions on public.subscriptions', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', 'qual', ' FOR INSERT
   TO authenticated
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Admins can view all profiles on public.profiles', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', ' FOR SELECT
+(160, 'politica', 'Admins can view all profiles on public.profiles', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Admins can view all roles on public.user_roles', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', ' FOR SELECT
+(161, 'politica', 'Admins can view all roles on public.user_roles', 'supabase/migrations/20260614195915_2c42321d-c59d-427f-8bce-8c4fc20873ed.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'host_faqs owner all on public.host_faqs', 'supabase/migrations/20260615152058_cb8d7702-0595-44d0-b49b-b3009728cd9a.sql', ' FOR ALL TO authenticated
+(162, 'politica', 'host_faqs owner all on public.host_faqs', 'supabase/migrations/20260615152058_cb8d7702-0595-44d0-b49b-b3009728cd9a.sql', 'qual', ' FOR ALL TO authenticated
   USING (owner_id = auth.uid()) WITH CHECK (owner_id = auth.uid())'),
-('politica', 'host_knowledge owner all on public.host_knowledge', 'supabase/migrations/20260615152058_cb8d7702-0595-44d0-b49b-b3009728cd9a.sql', ' FOR ALL TO authenticated
+(163, 'politica', 'host_knowledge owner all on public.host_knowledge', 'supabase/migrations/20260615152058_cb8d7702-0595-44d0-b49b-b3009728cd9a.sql', 'qual', ' FOR ALL TO authenticated
   USING (owner_id = auth.uid()) WITH CHECK (owner_id = auth.uid())'),
-('politica', 'Anyone can register guide access on public.guide_access_logs', 'supabase/migrations/20260616122528_ccdd9a19-784e-452d-a8ef-360d6e9b5201.sql', '
+(164, 'politica', 'Anyone can register guide access on public.guide_access_logs', 'supabase/migrations/20260616122528_ccdd9a19-784e-452d-a8ef-360d6e9b5201.sql', 'qual', '
   FOR INSERT
   TO anon, authenticated
   WITH CHECK (
@@ -3107,7 +3107,7 @@ USING (EXISTS (
       WHERE p.id = property_id AND p.published = true
     )
   )'),
-('politica', 'Owners can read their guide access logs on public.guide_access_logs', 'supabase/migrations/20260616122528_ccdd9a19-784e-452d-a8ef-360d6e9b5201.sql', '
+(165, 'politica', 'Owners can read their guide access logs on public.guide_access_logs', 'supabase/migrations/20260616122528_ccdd9a19-784e-452d-a8ef-360d6e9b5201.sql', 'qual', '
   FOR SELECT
   TO authenticated
   USING (
@@ -3116,77 +3116,77 @@ USING (EXISTS (
       WHERE p.id = property_id AND p.owner_id = auth.uid()
     )
   )'),
-('politica', 'host_behavior owner all on public.host_behavior', 'supabase/migrations/20260620231419_492f8c3c-85ee-4b66-884a-c95425087ca5.sql', '
+(166, 'politica', 'host_behavior owner all on public.host_behavior', 'supabase/migrations/20260620231419_492f8c3c-85ee-4b66-884a-c95425087ca5.sql', 'qual', '
   TO authenticated
   USING (owner_id = auth.uid())
   WITH CHECK (owner_id = auth.uid())'),
-('politica', 'host_behavior public read enabled on public.host_behavior', 'supabase/migrations/20260620231419_492f8c3c-85ee-4b66-884a-c95425087ca5.sql', '
+(167, 'politica', 'host_behavior public read enabled on public.host_behavior', 'supabase/migrations/20260620231419_492f8c3c-85ee-4b66-884a-c95425087ca5.sql', 'qual', '
   FOR SELECT TO anon
   USING (enabled = true)'),
-('politica', 'chat_feedback owner all on public.chat_message_feedback', 'supabase/migrations/20260620231419_492f8c3c-85ee-4b66-884a-c95425087ca5.sql', '
+(168, 'politica', 'chat_feedback owner all on public.chat_message_feedback', 'supabase/migrations/20260620231419_492f8c3c-85ee-4b66-884a-c95425087ca5.sql', 'qual', '
   TO authenticated
   USING (owner_id = auth.uid())
   WITH CHECK (owner_id = auth.uid())'),
-('politica', 'city_references public read visible on public.city_references', 'supabase/migrations/20260621165918_10d9379d-6a75-4793-83fb-c1fbb3f60bcd.sql', ' FOR SELECT
+(169, 'politica', 'city_references public read visible on public.city_references', 'supabase/migrations/20260621165918_10d9379d-6a75-4793-83fb-c1fbb3f60bcd.sql', 'qual', ' FOR SELECT
   TO anon, authenticated
   USING (is_hidden = false)'),
-('politica', 'city_references admin read all on public.city_references', 'supabase/migrations/20260621165918_10d9379d-6a75-4793-83fb-c1fbb3f60bcd.sql', ' FOR SELECT
+(170, 'politica', 'city_references admin read all on public.city_references', 'supabase/migrations/20260621165918_10d9379d-6a75-4793-83fb-c1fbb3f60bcd.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'city_references admin write on public.city_references', 'supabase/migrations/20260621165918_10d9379d-6a75-4793-83fb-c1fbb3f60bcd.sql', ' FOR ALL
+(171, 'politica', 'city_references admin write on public.city_references', 'supabase/migrations/20260621165918_10d9379d-6a75-4793-83fb-c1fbb3f60bcd.sql', 'qual', ' FOR ALL
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'city_reference_jobs admin all on public.city_reference_jobs', 'supabase/migrations/20260621165918_10d9379d-6a75-4793-83fb-c1fbb3f60bcd.sql', ' FOR ALL
+(172, 'politica', 'city_reference_jobs admin all on public.city_reference_jobs', 'supabase/migrations/20260621165918_10d9379d-6a75-4793-83fb-c1fbb3f60bcd.sql', 'qual', ' FOR ALL
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'guide_section_events insert anon on public.guide_section_events', 'supabase/migrations/20260622_guide_section_events.sql', ' FOR INSERT
+(173, 'politica', 'guide_section_events insert anon on public.guide_section_events', 'supabase/migrations/20260622_guide_section_events.sql', 'qual', ' FOR INSERT
   TO anon, authenticated
   WITH CHECK (true)'),
-('politica', 'guide_section_events owner read on public.guide_section_events', 'supabase/migrations/20260622_guide_section_events.sql', ' FOR SELECT
+(174, 'politica', 'guide_section_events owner read on public.guide_section_events', 'supabase/migrations/20260622_guide_section_events.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (
     property_id IN (
       SELECT id FROM public.properties WHERE owner_id = auth.uid()
     )
   )'),
-('politica', 'Anyone can read categories on public.poi_categories', 'supabase/migrations/20260625014101_d991a1c9-8298-4e45-8d21-50c2769fa423.sql', ' FOR SELECT USING (true)'),
-('politica', 'Admins manage categories on public.poi_categories', 'supabase/migrations/20260625014101_d991a1c9-8298-4e45-8d21-50c2769fa423.sql', ' FOR ALL TO authenticated
+(175, 'politica', 'Anyone can read categories on public.poi_categories', 'supabase/migrations/20260625014101_d991a1c9-8298-4e45-8d21-50c2769fa423.sql', 'qual', ' FOR SELECT USING (true)'),
+(176, 'politica', 'Admins manage categories on public.poi_categories', 'supabase/migrations/20260625014101_d991a1c9-8298-4e45-8d21-50c2769fa423.sql', 'qual', ' FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin'')) WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Anyone can read tags on public.poi_tags', 'supabase/migrations/20260625014101_d991a1c9-8298-4e45-8d21-50c2769fa423.sql', ' FOR SELECT USING (true)'),
-('politica', 'Admins manage tags on public.poi_tags', 'supabase/migrations/20260625014101_d991a1c9-8298-4e45-8d21-50c2769fa423.sql', ' FOR ALL TO authenticated
+(177, 'politica', 'Anyone can read tags on public.poi_tags', 'supabase/migrations/20260625014101_d991a1c9-8298-4e45-8d21-50c2769fa423.sql', 'qual', ' FOR SELECT USING (true)'),
+(178, 'politica', 'Admins manage tags on public.poi_tags', 'supabase/migrations/20260625014101_d991a1c9-8298-4e45-8d21-50c2769fa423.sql', 'qual', ' FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin'')) WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'groups: members read on public.city_reference_groups', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', '
+(179, 'politica', 'groups: members read on public.city_reference_groups', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'qual', '
   FOR SELECT TO authenticated
   USING (public.user_is_group_member(auth.uid(), id) OR has_role(auth.uid(), ''admin''))'),
-('politica', 'groups: any authenticated can create on public.city_reference_groups', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', '
+(180, 'politica', 'groups: any authenticated can create on public.city_reference_groups', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'qual', '
   FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = created_by)'),
-('politica', 'groups: members update on public.city_reference_groups', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', '
+(181, 'politica', 'groups: members update on public.city_reference_groups', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'qual', '
   FOR UPDATE TO authenticated
   USING (public.user_is_group_member(auth.uid(), id) OR has_role(auth.uid(), ''admin''))
   WITH CHECK (public.user_is_group_member(auth.uid(), id) OR has_role(auth.uid(), ''admin''))'),
-('politica', 'groups: members delete on public.city_reference_groups', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', '
+(182, 'politica', 'groups: members delete on public.city_reference_groups', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'qual', '
   FOR DELETE TO authenticated
   USING (public.user_is_group_member(auth.uid(), id) OR has_role(auth.uid(), ''admin''))'),
-('politica', 'members: visible to group members on public.city_reference_group_members', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', '
+(183, 'politica', 'members: visible to group members on public.city_reference_group_members', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'qual', '
   FOR SELECT TO authenticated
   USING (public.user_is_group_member(auth.uid(), group_id) OR has_role(auth.uid(), ''admin''))'),
-('politica', 'members: owner of property can add on public.city_reference_group_members', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', '
+(184, 'politica', 'members: owner of property can add on public.city_reference_group_members', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'qual', '
   FOR INSERT TO authenticated
   WITH CHECK (
     EXISTS (SELECT 1 FROM public.properties p WHERE p.id = property_id AND p.owner_id = auth.uid())
     OR has_role(auth.uid(), ''admin'')
   )'),
-('politica', 'members: group members can remove on public.city_reference_group_members', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', '
+(185, 'politica', 'members: group members can remove on public.city_reference_group_members', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'qual', '
   FOR DELETE TO authenticated
   USING (
     public.user_is_group_member(auth.uid(), group_id)
     OR EXISTS (SELECT 1 FROM public.properties p WHERE p.id = property_id AND p.owner_id = auth.uid())
     OR has_role(auth.uid(), ''admin'')
   )'),
-('politica', 'city_references: owners write via group on public.city_references', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', '
+(186, 'politica', 'city_references: owners write via group on public.city_references', 'supabase/migrations/20260626162734_f1c2caae-b8b2-47d8-b488-e158a9a369dd.sql', 'qual', '
   FOR ALL TO authenticated
   USING (
     (group_id IS NOT NULL AND public.user_is_group_member(auth.uid(), group_id))
@@ -3196,81 +3196,81 @@ USING (EXISTS (
     (group_id IS NOT NULL AND public.user_is_group_member(auth.uid(), group_id))
     OR (group_id IS NULL AND public.user_owns_property_in_city(auth.uid(), city_key))
   )'),
-('politica', 'sigma_packs_public_read_published on public.sigma_city_packs', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', ' FOR SELECT
+(187, 'politica', 'sigma_packs_public_read_published on public.sigma_city_packs', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', 'qual', ' FOR SELECT
   USING (is_published = true OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'sigma_packs_admin_write on public.sigma_city_packs', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', ' FOR ALL TO authenticated
+(188, 'politica', 'sigma_packs_admin_write on public.sigma_city_packs', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', 'qual', ' FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'sigma_recs_public_read_published on public.sigma_city_recommendations', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', ' FOR SELECT
+(189, 'politica', 'sigma_recs_public_read_published on public.sigma_city_recommendations', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', 'qual', ' FOR SELECT
   USING (
     EXISTS (SELECT 1 FROM public.sigma_city_packs p
             WHERE p.city_key = sigma_city_recommendations.city_key
               AND (p.is_published = true OR public.has_role(auth.uid(), ''admin'')))
   )'),
-('politica', 'sigma_recs_admin_write on public.sigma_city_recommendations', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', ' FOR ALL TO authenticated
+(190, 'politica', 'sigma_recs_admin_write on public.sigma_city_recommendations', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', 'qual', ' FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'sigma_mkt_public_read_published on public.sigma_city_marketplace', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', ' FOR SELECT
+(191, 'politica', 'sigma_mkt_public_read_published on public.sigma_city_marketplace', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', 'qual', ' FOR SELECT
   USING (
     EXISTS (SELECT 1 FROM public.sigma_city_packs p
             WHERE p.city_key = sigma_city_marketplace.city_key
               AND (p.is_published = true OR public.has_role(auth.uid(), ''admin'')))
   )'),
-('politica', 'sigma_mkt_admin_write on public.sigma_city_marketplace', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', ' FOR ALL TO authenticated
+(192, 'politica', 'sigma_mkt_admin_write on public.sigma_city_marketplace', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', 'qual', ' FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'sigma_faqs_public_read_published on public.sigma_city_faqs', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', ' FOR SELECT
+(193, 'politica', 'sigma_faqs_public_read_published on public.sigma_city_faqs', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', 'qual', ' FOR SELECT
   USING (
     EXISTS (SELECT 1 FROM public.sigma_city_packs p
             WHERE p.city_key = sigma_city_faqs.city_key
               AND (p.is_published = true OR public.has_role(auth.uid(), ''admin'')))
   )'),
-('politica', 'sigma_faqs_admin_write on public.sigma_city_faqs', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', ' FOR ALL TO authenticated
+(194, 'politica', 'sigma_faqs_admin_write on public.sigma_city_faqs', 'supabase/migrations/20260626213912_556deea4-064f-4489-acf3-5c599c16045f.sql', 'qual', ' FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'admin all properties on public.properties', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', '
+(195, 'politica', 'admin all properties on public.properties', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'admin all manual on public.property_manual_items', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', '
+(196, 'politica', 'admin all manual on public.property_manual_items', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'admin all recs on public.property_recommendations', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', '
+(197, 'politica', 'admin all recs on public.property_recommendations', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'admin all emergency on public.property_emergency_contacts', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', '
+(198, 'politica', 'admin all emergency on public.property_emergency_contacts', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'admin all faqs on public.property_faqs', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', '
+(199, 'politica', 'admin all faqs on public.property_faqs', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'admin all checkout on public.property_checkout_items', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', '
+(200, 'politica', 'admin all checkout on public.property_checkout_items', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'admin all city refs on public.city_references', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', '
+(201, 'politica', 'admin all city refs on public.city_references', 'supabase/migrations/20260626221253_6b434a74-f506-42ce-9fa8-1ada3d7f67b5.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'guide_access_logs deny client inserts on public.guide_access_logs', 'supabase/migrations/20260626221910_3923d7cc-3059-48fa-a390-2aa449f1e3d6.sql', '
+(202, 'politica', 'guide_access_logs deny client inserts on public.guide_access_logs', 'supabase/migrations/20260626221910_3923d7cc-3059-48fa-a390-2aa449f1e3d6.sql', 'qual', '
   AS RESTRICTIVE
   FOR INSERT
   TO anon, authenticated
   WITH CHECK (false)'),
-('politica', 'Admins can view invites on public.admin_invites', 'supabase/migrations/20260628152257_088117b7-d00b-47d0-abb1-a559757674a3.sql', '
+(203, 'politica', 'Admins can view invites on public.admin_invites', 'supabase/migrations/20260628152257_088117b7-d00b-47d0-abb1-a559757674a3.sql', 'qual', '
   FOR SELECT TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Admins can view audit logs on public.audit_logs', 'supabase/migrations/20260628152257_088117b7-d00b-47d0-abb1-a559757674a3.sql', '
+(204, 'politica', 'Admins can view audit logs on public.audit_logs', 'supabase/migrations/20260628152257_088117b7-d00b-47d0-abb1-a559757674a3.sql', 'qual', '
   FOR SELECT TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260628170023_b94a0f44-5a43-46e8-986d-c1f1a4beb34c.sql', ' FOR INSERT
+(205, 'politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260628170023_b94a0f44-5a43-46e8-986d-c1f1a4beb34c.sql', 'qual', ' FOR INSERT
   TO anon, authenticated
   WITH CHECK (true)'),
-('politica', 'Owners and admins read engagement events on public.poi_engagement_events', 'supabase/migrations/20260628170023_b94a0f44-5a43-46e8-986d-c1f1a4beb34c.sql', ' FOR SELECT
+(206, 'politica', 'Owners and admins read engagement events on public.poi_engagement_events', 'supabase/migrations/20260628170023_b94a0f44-5a43-46e8-986d-c1f1a4beb34c.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (
     EXISTS (
@@ -3279,10 +3279,10 @@ USING (EXISTS (
         AND (p.owner_id = auth.uid() OR public.has_role(auth.uid(), ''admin''))
     )
   )'),
-('politica', 'Anon can delete own reactions on public.poi_engagement_events', 'supabase/migrations/20260628170023_b94a0f44-5a43-46e8-986d-c1f1a4beb34c.sql', ' FOR DELETE
+(207, 'politica', 'Anon can delete own reactions on public.poi_engagement_events', 'supabase/migrations/20260628170023_b94a0f44-5a43-46e8-986d-c1f1a4beb34c.sql', 'qual', ' FOR DELETE
   TO anon, authenticated
   USING (event_type IN (''like'',''dislike''))'),
-('politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260628171156_9b92e7b6-b67b-46f7-925d-b4a6b8a65afd.sql', '
+(208, 'politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260628171156_9b92e7b6-b67b-46f7-925d-b4a6b8a65afd.sql', 'qual', '
 FOR INSERT
 TO anon, authenticated
 WITH CHECK (
@@ -3291,11 +3291,11 @@ WITH CHECK (
   AND event_type = ANY (ARRAY[''view'',''share'',''like'',''dislike''])
   AND poi_type = ANY (ARRAY[''city_reference'',''recommendation'',''sigma_city_reference'',''marketplace_link''])
 )'),
-('politica', 'sigma_packs_public_read_published on public.sigma_city_packs', 'supabase/migrations/20260630160230_348e6552-a447-4c7c-976f-8efecd41a7ee.sql', '
+(209, 'politica', 'sigma_packs_public_read_published on public.sigma_city_packs', 'supabase/migrations/20260630160230_348e6552-a447-4c7c-976f-8efecd41a7ee.sql', 'qual', '
 FOR SELECT
 TO anon, authenticated
 USING (is_published = true)'),
-('politica', 'sigma_faqs_public_read_published on public.sigma_city_faqs', 'supabase/migrations/20260630160230_348e6552-a447-4c7c-976f-8efecd41a7ee.sql', '
+(210, 'politica', 'sigma_faqs_public_read_published on public.sigma_city_faqs', 'supabase/migrations/20260630160230_348e6552-a447-4c7c-976f-8efecd41a7ee.sql', 'qual', '
 FOR SELECT
 TO anon, authenticated
 USING (
@@ -3306,7 +3306,7 @@ USING (
       AND p.is_published = true
   )
 )'),
-('politica', 'sigma_mkt_public_read_published on public.sigma_city_marketplace', 'supabase/migrations/20260630160230_348e6552-a447-4c7c-976f-8efecd41a7ee.sql', '
+(211, 'politica', 'sigma_mkt_public_read_published on public.sigma_city_marketplace', 'supabase/migrations/20260630160230_348e6552-a447-4c7c-976f-8efecd41a7ee.sql', 'qual', '
 FOR SELECT
 TO anon, authenticated
 USING (
@@ -3317,7 +3317,7 @@ USING (
       AND p.is_published = true
   )
 )'),
-('politica', 'sigma_recs_public_read_published on public.sigma_city_recommendations', 'supabase/migrations/20260630160230_348e6552-a447-4c7c-976f-8efecd41a7ee.sql', '
+(212, 'politica', 'sigma_recs_public_read_published on public.sigma_city_recommendations', 'supabase/migrations/20260630160230_348e6552-a447-4c7c-976f-8efecd41a7ee.sql', 'qual', '
 FOR SELECT
 TO anon, authenticated
 USING (
@@ -3328,7 +3328,7 @@ USING (
       AND p.is_published = true
   )
 )'),
-('politica', 'guide_section_events owner select on public.guide_section_events', 'supabase/migrations/20260702170825_67f1eba1-7440-4c19-a642-e2b5c30b649b.sql', '
+(213, 'politica', 'guide_section_events owner select on public.guide_section_events', 'supabase/migrations/20260702170825_67f1eba1-7440-4c19-a642-e2b5c30b649b.sql', 'qual', '
   for select
   to authenticated
   using (
@@ -3337,44 +3337,44 @@ USING (
       where p.id = guide_section_events.property_id and p.owner_id = auth.uid()
     )
   )'),
-('politica', 'guide_section_events deny client writes on public.guide_section_events', 'supabase/migrations/20260702170825_67f1eba1-7440-4c19-a642-e2b5c30b649b.sql', '
+(214, 'politica', 'guide_section_events deny client writes on public.guide_section_events', 'supabase/migrations/20260702170825_67f1eba1-7440-4c19-a642-e2b5c30b649b.sql', 'qual', '
   as restrictive
   for all
   to anon, authenticated
   using (false)
   with check (false)'),
-('politica', 'Members can view their memberships on public.account_members', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', ' FOR SELECT
+(215, 'politica', 'Members can view their memberships on public.account_members', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (
   member_user_id = auth.uid()
   OR owner_id = auth.uid()
 )'),
-('politica', 'Owners manage their members on public.account_members', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', ' FOR ALL
+(216, 'politica', 'Owners manage their members on public.account_members', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'qual', ' FOR ALL
 TO authenticated
 USING (owner_id = auth.uid())
 WITH CHECK (owner_id = auth.uid())'),
-('politica', 'Owners manage invites on public.account_member_invites', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', ' FOR ALL
+(217, 'politica', 'Owners manage invites on public.account_member_invites', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'qual', ' FOR ALL
 TO authenticated
 USING (owner_id = auth.uid())
 WITH CHECK (owner_id = auth.uid())'),
-('politica', 'Invitee can view own invite on public.account_member_invites', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', ' FOR SELECT
+(218, 'politica', 'Invitee can view own invite on public.account_member_invites', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (
   status = ''pending''
   AND lower(email) = lower(COALESCE((auth.jwt() ->> ''email'')::text, ''''))
 )'),
-('politica', 'Users manage own push subs on public.push_subscriptions', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', ' FOR ALL
+(219, 'politica', 'Users manage own push subs on public.push_subscriptions', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'qual', ' FOR ALL
 TO authenticated
 USING (user_id = auth.uid())
 WITH CHECK (user_id = auth.uid())'),
-('politica', 'Account members can view conversations on public.property_chat_conversations', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', ' FOR SELECT
+(220, 'politica', 'Account members can view conversations on public.property_chat_conversations', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Account members can update conversations on public.property_chat_conversations', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', ' FOR UPDATE
+(221, 'politica', 'Account members can update conversations on public.property_chat_conversations', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'qual', ' FOR UPDATE
 TO authenticated
 USING (public.user_can_access_property(auth.uid(), property_id))
 WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Account members can view messages on public.property_chat_messages', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', ' FOR SELECT
+(222, 'politica', 'Account members can view messages on public.property_chat_messages', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (
   EXISTS (
@@ -3383,7 +3383,7 @@ USING (
       AND public.user_can_access_property(auth.uid(), c.property_id)
   )
 )'),
-('politica', 'Account members can insert messages on public.property_chat_messages', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', ' FOR INSERT
+(223, 'politica', 'Account members can insert messages on public.property_chat_messages', 'supabase/migrations/20260715201756_6b5f4b48-406d-486d-abe5-4b75c6a918c7.sql', 'qual', ' FOR INSERT
 TO authenticated
 WITH CHECK (
   EXISTS (
@@ -3392,7 +3392,7 @@ WITH CHECK (
       AND public.user_can_access_property(auth.uid(), c.property_id)
   )
 )'),
-('politica', 'Staff can read chat attachments on storage.objects', 'supabase/migrations/20260715233105_76af09b0-ddac-4908-9686-5a957ed1d7d0.sql', ' FOR SELECT
+(224, 'politica', 'Staff can read chat attachments on storage.objects', 'supabase/migrations/20260715233105_76af09b0-ddac-4908-9686-5a957ed1d7d0.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (
     bucket_id = ''chat-attachments''
@@ -3401,7 +3401,7 @@ WITH CHECK (
       (regexp_split_to_array(name, ''/''))[1]::uuid
     )
   )'),
-('politica', 'Staff can upload chat attachments on storage.objects', 'supabase/migrations/20260715233105_76af09b0-ddac-4908-9686-5a957ed1d7d0.sql', ' FOR INSERT
+(225, 'politica', 'Staff can upload chat attachments on storage.objects', 'supabase/migrations/20260715233105_76af09b0-ddac-4908-9686-5a957ed1d7d0.sql', 'qual', ' FOR INSERT
   TO authenticated
   WITH CHECK (
     bucket_id = ''chat-attachments''
@@ -3410,7 +3410,7 @@ WITH CHECK (
       (regexp_split_to_array(name, ''/''))[1]::uuid
     )
   )'),
-('politica', 'Staff can delete their chat attachments on storage.objects', 'supabase/migrations/20260715233105_76af09b0-ddac-4908-9686-5a957ed1d7d0.sql', ' FOR DELETE
+(226, 'politica', 'Staff can delete their chat attachments on storage.objects', 'supabase/migrations/20260715233105_76af09b0-ddac-4908-9686-5a957ed1d7d0.sql', 'qual', ' FOR DELETE
   TO authenticated
   USING (
     bucket_id = ''chat-attachments''
@@ -3419,38 +3419,38 @@ WITH CHECK (
       (regexp_split_to_array(name, ''/''))[1]::uuid
     )
   )'),
-('politica', 'public read daily tips on public.property_daily_tips', 'supabase/migrations/20260716022336_a422dc05-82ef-4f7a-970d-11b3cd9b526e.sql', ' FOR SELECT USING (true)'),
-('politica', 'public read city pulse on public.city_daily_pulse', 'supabase/migrations/20260716022336_a422dc05-82ef-4f7a-970d-11b3cd9b526e.sql', ' FOR SELECT USING (true)'),
-('politica', 'city_daily_news readable by everyone on public.city_daily_news', 'supabase/migrations/20260716024847_480db569-181e-42d1-a539-6b575a5951a7.sql', ' FOR SELECT
+(227, 'politica', 'public read daily tips on public.property_daily_tips', 'supabase/migrations/20260716022336_a422dc05-82ef-4f7a-970d-11b3cd9b526e.sql', 'qual', ' FOR SELECT USING (true)'),
+(228, 'politica', 'public read city pulse on public.city_daily_pulse', 'supabase/migrations/20260716022336_a422dc05-82ef-4f7a-970d-11b3cd9b526e.sql', 'qual', ' FOR SELECT USING (true)'),
+(229, 'politica', 'city_daily_news readable by everyone on public.city_daily_news', 'supabase/migrations/20260716024847_480db569-181e-42d1-a539-6b575a5951a7.sql', 'qual', ' FOR SELECT
   USING (true)'),
-('politica', '%I on %I.%I', 'supabase/migrations/20260723185008_f9c72e49-0d8b-4070-9b51-ae0f4c99d4a0.sql', ' FOR ALL TO anon, authenticated USING (false) WITH CHECK (false)'',
+(230, 'politica', '%I on %I.%I', 'supabase/migrations/20260723185008_f9c72e49-0d8b-4070-9b51-ae0f4c99d4a0.sql', 'qual', ' FOR ALL TO anon, authenticated USING (false) WITH CHECK (false)'',
       ''No direct API access'',
       r.schema_name,
       r.table_name
     )'),
-('politica', 'avatars owner select on storage.objects', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', '
+(231, 'politica', 'avatars owner select on storage.objects', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', 'qual', '
   FOR SELECT TO authenticated
   USING (bucket_id = ''avatars'' AND auth.uid()::text = (storage.foldername(name))[1])'),
-('politica', 'avatars owner insert on storage.objects', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', '
+(232, 'politica', 'avatars owner insert on storage.objects', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', 'qual', '
   FOR INSERT TO authenticated
   WITH CHECK (bucket_id = ''avatars'' AND auth.uid()::text = (storage.foldername(name))[1])'),
-('politica', 'avatars owner update on storage.objects', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', '
+(233, 'politica', 'avatars owner update on storage.objects', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', 'qual', '
   FOR UPDATE TO authenticated
   USING (bucket_id = ''avatars'' AND auth.uid()::text = (storage.foldername(name))[1])
   WITH CHECK (bucket_id = ''avatars'' AND auth.uid()::text = (storage.foldername(name))[1])'),
-('politica', 'avatars owner delete on storage.objects', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', '
+(234, 'politica', 'avatars owner delete on storage.objects', 'supabase/migrations/20260723202635_8de27055-6033-4372-a9d1-b57a5471d447.sql', 'qual', '
   FOR DELETE TO authenticated
   USING (bucket_id = ''avatars'' AND auth.uid()::text = (storage.foldername(name))[1])'),
-('politica', 'Owner manages permissions on public.account_member_permissions', 'supabase/migrations/20260723203335_446a2fc0-3430-4dcf-a5e1-ff5c90029a02.sql', '
+(235, 'politica', 'Owner manages permissions on public.account_member_permissions', 'supabase/migrations/20260723203335_446a2fc0-3430-4dcf-a5e1-ff5c90029a02.sql', 'qual', '
   FOR ALL
   TO authenticated
   USING (auth.uid() = owner_id)
   WITH CHECK (auth.uid() = owner_id)'),
-('politica', 'Member reads own permissions on public.account_member_permissions', 'supabase/migrations/20260723203335_446a2fc0-3430-4dcf-a5e1-ff5c90029a02.sql', '
+(236, 'politica', 'Member reads own permissions on public.account_member_permissions', 'supabase/migrations/20260723203335_446a2fc0-3430-4dcf-a5e1-ff5c90029a02.sql', 'qual', '
   FOR SELECT
   TO authenticated
   USING (auth.uid() = member_user_id)'),
-('politica', 'members: authorized owner can add on public.city_reference_group_members', 'supabase/migrations/20260724000121_17b76c47-b887-4bfc-990d-34dad96f6909.sql', '
+(237, 'politica', 'members: authorized owner can add on public.city_reference_group_members', 'supabase/migrations/20260724000121_17b76c47-b887-4bfc-990d-34dad96f6909.sql', 'qual', '
 FOR INSERT
 TO authenticated
 WITH CHECK (
@@ -3469,90 +3469,90 @@ WITH CHECK (
     OR public.user_is_group_member(auth.uid(), group_id)
   )
 )'),
-('politica', 'Owners/members can read reservations on public.property_reservations', 'supabase/migrations/20260724011756_7b62b8fa-bb54-4868-b3b1-bcb5d630fa6a.sql', ' FOR SELECT
+(238, 'politica', 'Owners/members can read reservations on public.property_reservations', 'supabase/migrations/20260724011756_7b62b8fa-bb54-4868-b3b1-bcb5d630fa6a.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Owners/members can manage reservations on public.property_reservations', 'supabase/migrations/20260724011756_7b62b8fa-bb54-4868-b3b1-bcb5d630fa6a.sql', ' FOR ALL
+(239, 'politica', 'Owners/members can manage reservations on public.property_reservations', 'supabase/migrations/20260724011756_7b62b8fa-bb54-4868-b3b1-bcb5d630fa6a.sql', 'qual', ' FOR ALL
   TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))
   WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'arrival_status_select_property_access on public.guest_arrival_status', 'supabase/migrations/20260724165029_61a83046-24c4-4083-b19b-6af27ca00c6b.sql', ' FOR SELECT
+(240, 'politica', 'arrival_status_select_property_access on public.guest_arrival_status', 'supabase/migrations/20260724165029_61a83046-24c4-4083-b19b-6af27ca00c6b.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'arrival_status_insert_property_access on public.guest_arrival_status', 'supabase/migrations/20260724165029_61a83046-24c4-4083-b19b-6af27ca00c6b.sql', ' FOR INSERT
+(241, 'politica', 'arrival_status_insert_property_access on public.guest_arrival_status', 'supabase/migrations/20260724165029_61a83046-24c4-4083-b19b-6af27ca00c6b.sql', 'qual', ' FOR INSERT
   TO authenticated
   WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'arrival_status_update_property_access on public.guest_arrival_status', 'supabase/migrations/20260724165029_61a83046-24c4-4083-b19b-6af27ca00c6b.sql', ' FOR UPDATE
+(242, 'politica', 'arrival_status_update_property_access on public.guest_arrival_status', 'supabase/migrations/20260724165029_61a83046-24c4-4083-b19b-6af27ca00c6b.sql', 'qual', ' FOR UPDATE
   TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))
   WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'arrival_status_delete_property_access on public.guest_arrival_status', 'supabase/migrations/20260724165029_61a83046-24c4-4083-b19b-6af27ca00c6b.sql', ' FOR DELETE
+(243, 'politica', 'arrival_status_delete_property_access on public.guest_arrival_status', 'supabase/migrations/20260724165029_61a83046-24c4-4083-b19b-6af27ca00c6b.sql', 'qual', ' FOR DELETE
   TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'properties member read on public.properties', 'supabase/migrations/20260724173035_6580d633-eb9f-4bb9-ac25-fa07eb06a2db.sql', ' FOR SELECT
+(244, 'politica', 'properties member read on public.properties', 'supabase/migrations/20260724173035_6580d633-eb9f-4bb9-ac25-fa07eb06a2db.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (public.is_account_member(auth.uid(), owner_id))'),
-('politica', 'guide_access_logs member read on public.guide_access_logs', 'supabase/migrations/20260724173035_6580d633-eb9f-4bb9-ac25-fa07eb06a2db.sql', ' FOR SELECT
+(245, 'politica', 'guide_access_logs member read on public.guide_access_logs', 'supabase/migrations/20260724173035_6580d633-eb9f-4bb9-ac25-fa07eb06a2db.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'property_reservations member read on public.property_reservations', 'supabase/migrations/20260724173035_6580d633-eb9f-4bb9-ac25-fa07eb06a2db.sql', ' FOR SELECT
+(246, 'politica', 'property_reservations member read on public.property_reservations', 'supabase/migrations/20260724173035_6580d633-eb9f-4bb9-ac25-fa07eb06a2db.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'guide_section_events member read on public.guide_section_events', 'supabase/migrations/20260724173035_6580d633-eb9f-4bb9-ac25-fa07eb06a2db.sql', ' FOR SELECT
+(247, 'politica', 'guide_section_events member read on public.guide_section_events', 'supabase/migrations/20260724173035_6580d633-eb9f-4bb9-ac25-fa07eb06a2db.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Owners can update their guide access logs on public.guide_access_logs', 'supabase/migrations/20260724231954_512021c7-4cd5-4bfe-bba0-1c47e3a80e6c.sql', '
+(248, 'politica', 'Owners can update their guide access logs on public.guide_access_logs', 'supabase/migrations/20260724231954_512021c7-4cd5-4bfe-bba0-1c47e3a80e6c.sql', 'qual', '
   FOR UPDATE TO authenticated
   USING (EXISTS (SELECT 1 FROM public.properties p WHERE p.id = guide_access_logs.property_id AND p.owner_id = auth.uid()))
   WITH CHECK (EXISTS (SELECT 1 FROM public.properties p WHERE p.id = guide_access_logs.property_id AND p.owner_id = auth.uid()))'),
-('politica', 'Members can update guide access logs on public.guide_access_logs', 'supabase/migrations/20260724231954_512021c7-4cd5-4bfe-bba0-1c47e3a80e6c.sql', '
+(249, 'politica', 'Members can update guide access logs on public.guide_access_logs', 'supabase/migrations/20260724231954_512021c7-4cd5-4bfe-bba0-1c47e3a80e6c.sql', 'qual', '
   FOR UPDATE TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))
   WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Owner manages own whatsapp config on public.host_whatsapp_config', 'supabase/migrations/20260726222131_091d3748-969c-47ef-8748-db0cc5332f0e.sql', ' FOR ALL
+(250, 'politica', 'Owner manages own whatsapp config on public.host_whatsapp_config', 'supabase/migrations/20260726222131_091d3748-969c-47ef-8748-db0cc5332f0e.sql', 'qual', ' FOR ALL
   TO authenticated
   USING (auth.uid() = owner_id OR public.has_role(auth.uid(), ''admin''::app_role))
   WITH CHECK (auth.uid() = owner_id OR public.has_role(auth.uid(), ''admin''::app_role))'),
-('politica', 'Owner manages own whatsapp templates on public.whatsapp_templates', 'supabase/migrations/20260726222131_091d3748-969c-47ef-8748-db0cc5332f0e.sql', ' FOR ALL
+(251, 'politica', 'Owner manages own whatsapp templates on public.whatsapp_templates', 'supabase/migrations/20260726222131_091d3748-969c-47ef-8748-db0cc5332f0e.sql', 'qual', ' FOR ALL
   TO authenticated
   USING (auth.uid() = owner_id OR public.has_role(auth.uid(), ''admin''::app_role))
   WITH CHECK (auth.uid() = owner_id OR public.has_role(auth.uid(), ''admin''::app_role))'),
-('politica', 'guide_section_events deny client insert on public.guide_section_events', 'supabase/migrations/20260729203030_1345bd00-83fc-4f6f-b6f5-49eb189a3fd1.sql', ' AS RESTRICTIVE FOR INSERT TO anon, authenticated WITH CHECK (false)'),
-('politica', 'guide_section_events deny client update on public.guide_section_events', 'supabase/migrations/20260729203030_1345bd00-83fc-4f6f-b6f5-49eb189a3fd1.sql', ' AS RESTRICTIVE FOR UPDATE TO anon, authenticated USING (false)'),
-('politica', 'guide_section_events deny client delete on public.guide_section_events', 'supabase/migrations/20260729203030_1345bd00-83fc-4f6f-b6f5-49eb189a3fd1.sql', ' AS RESTRICTIVE FOR DELETE TO anon, authenticated USING (false)'),
-('politica', 'Account members can update messages on public.property_chat_messages', 'supabase/migrations/20260731182546_717f0c2c-33e2-46a3-9bf6-8bb03076654a.sql', ' FOR UPDATE
+(252, 'politica', 'guide_section_events deny client insert on public.guide_section_events', 'supabase/migrations/20260729203030_1345bd00-83fc-4f6f-b6f5-49eb189a3fd1.sql', 'qual', ' AS RESTRICTIVE FOR INSERT TO anon, authenticated WITH CHECK (false)'),
+(253, 'politica', 'guide_section_events deny client update on public.guide_section_events', 'supabase/migrations/20260729203030_1345bd00-83fc-4f6f-b6f5-49eb189a3fd1.sql', 'qual', ' AS RESTRICTIVE FOR UPDATE TO anon, authenticated USING (false)'),
+(254, 'politica', 'guide_section_events deny client delete on public.guide_section_events', 'supabase/migrations/20260729203030_1345bd00-83fc-4f6f-b6f5-49eb189a3fd1.sql', 'qual', ' AS RESTRICTIVE FOR DELETE TO anon, authenticated USING (false)'),
+(255, 'politica', 'Account members can update messages on public.property_chat_messages', 'supabase/migrations/20260731182546_717f0c2c-33e2-46a3-9bf6-8bb03076654a.sql', 'qual', ' FOR UPDATE
 TO authenticated
 USING (EXISTS (SELECT 1 FROM property_chat_conversations c WHERE c.id = property_chat_messages.conversation_id AND user_can_access_property(auth.uid(), c.property_id)))
 WITH CHECK (EXISTS (SELECT 1 FROM property_chat_conversations c WHERE c.id = property_chat_messages.conversation_id AND user_can_access_property(auth.uid(), c.property_id)))'),
-('politica', 'Account members can delete messages on public.property_chat_messages', 'supabase/migrations/20260731182546_717f0c2c-33e2-46a3-9bf6-8bb03076654a.sql', ' FOR DELETE
+(256, 'politica', 'Account members can delete messages on public.property_chat_messages', 'supabase/migrations/20260731182546_717f0c2c-33e2-46a3-9bf6-8bb03076654a.sql', 'qual', ' FOR DELETE
 TO authenticated
 USING (EXISTS (SELECT 1 FROM property_chat_conversations c WHERE c.id = property_chat_messages.conversation_id AND user_can_access_property(auth.uid(), c.property_id)))'),
-('politica', 'Account can manage owners on public.property_owners', 'supabase/migrations/20260802163917_452a0f00-40f3-4ec6-9e71-27b1ccd66abc.sql', '
+(257, 'politica', 'Account can manage owners on public.property_owners', 'supabase/migrations/20260802163917_452a0f00-40f3-4ec6-9e71-27b1ccd66abc.sql', 'qual', '
   FOR ALL TO authenticated
   USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))
   WITH CHECK (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Account can manage providers on public.service_providers', 'supabase/migrations/20260802163917_452a0f00-40f3-4ec6-9e71-27b1ccd66abc.sql', '
+(258, 'politica', 'Account can manage providers on public.service_providers', 'supabase/migrations/20260802163917_452a0f00-40f3-4ec6-9e71-27b1ccd66abc.sql', 'qual', '
   FOR ALL TO authenticated
   USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))
   WITH CHECK (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Account can manage activities on public.stakeholder_activities', 'supabase/migrations/20260802163917_452a0f00-40f3-4ec6-9e71-27b1ccd66abc.sql', '
+(259, 'politica', 'Account can manage activities on public.stakeholder_activities', 'supabase/migrations/20260802163917_452a0f00-40f3-4ec6-9e71-27b1ccd66abc.sql', 'qual', '
   FOR ALL TO authenticated
   USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))
   WITH CHECK (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Account can manage events on public.stakeholder_events', 'supabase/migrations/20260802163917_452a0f00-40f3-4ec6-9e71-27b1ccd66abc.sql', '
+(260, 'politica', 'Account can manage events on public.stakeholder_events', 'supabase/migrations/20260802163917_452a0f00-40f3-4ec6-9e71-27b1ccd66abc.sql', 'qual', '
   FOR ALL TO authenticated
   USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))
   WITH CHECK (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Owner manages own integration credentials on public.host_integration_credentials', 'supabase/migrations/20260802183110_d55642e8-e13f-4a8a-b59a-35f24afa45b2.sql', ' FOR ALL TO authenticated
+(261, 'politica', 'Owner manages own integration credentials on public.host_integration_credentials', 'supabase/migrations/20260802183110_d55642e8-e13f-4a8a-b59a-35f24afa45b2.sql', 'qual', ' FOR ALL TO authenticated
   USING (owner_id = auth.uid()) WITH CHECK (owner_id = auth.uid())'),
-('politica', 'Account can view clicksign documents on public.clicksign_documents', 'supabase/migrations/20260802183110_d55642e8-e13f-4a8a-b59a-35f24afa45b2.sql', ' FOR SELECT TO authenticated
+(262, 'politica', 'Account can view clicksign documents on public.clicksign_documents', 'supabase/migrations/20260802183110_d55642e8-e13f-4a8a-b59a-35f24afa45b2.sql', 'qual', ' FOR SELECT TO authenticated
   USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Owner manages clicksign documents on public.clicksign_documents', 'supabase/migrations/20260802183110_d55642e8-e13f-4a8a-b59a-35f24afa45b2.sql', ' FOR ALL TO authenticated
+(263, 'politica', 'Owner manages clicksign documents on public.clicksign_documents', 'supabase/migrations/20260802183110_d55642e8-e13f-4a8a-b59a-35f24afa45b2.sql', 'qual', ' FOR ALL TO authenticated
   USING (account_owner_id = auth.uid()) WITH CHECK (account_owner_id = auth.uid())'),
-('politica', 'Account can manage own stakeholder aliases on public.stakeholder_link_aliases', 'supabase/migrations/20260802202258_8993804c-0e5c-4539-9dfb-e0b12f606cb0.sql', ' FOR ALL TO authenticated
+(264, 'politica', 'Account can manage own stakeholder aliases on public.stakeholder_link_aliases', 'supabase/migrations/20260802202258_8993804c-0e5c-4539-9dfb-e0b12f606cb0.sql', 'qual', ' FOR ALL TO authenticated
 USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))
 WITH CHECK (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260802205327_74c56536-f7c8-41a3-b8a5-907d4bf3075b.sql', '
+(265, 'politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260802205327_74c56536-f7c8-41a3-b8a5-907d4bf3075b.sql', 'qual', '
 FOR INSERT
 TO anon, authenticated
 WITH CHECK (
@@ -3562,7 +3562,7 @@ WITH CHECK (
   AND event_type = ANY (ARRAY[''view'',''share'',''like'',''dislike''])
   AND poi_type = ANY (ARRAY[''city_reference'',''recommendation'',''sigma_city_reference'',''marketplace_link''])
 )'),
-('politica', 'city_references: owners write via group or property on public.city_references', 'supabase/migrations/20260802211357_47ed2e53-2704-4fb1-9af1-dd09a503fe91.sql', '
+(266, 'politica', 'city_references: owners write via group or property on public.city_references', 'supabase/migrations/20260802211357_47ed2e53-2704-4fb1-9af1-dd09a503fe91.sql', 'qual', '
 FOR ALL
 TO authenticated
 USING (
@@ -3573,12 +3573,12 @@ WITH CHECK (
   (group_id IS NOT NULL AND public.user_is_group_member(auth.uid(), group_id))
   OR (property_id IS NOT NULL AND public.user_can_access_property(auth.uid(), property_id))
 )'),
-('politica', 'app_user_connections own rows on public.app_user_connections', 'supabase/migrations/20260802211357_47ed2e53-2704-4fb1-9af1-dd09a503fe91.sql', '
+(267, 'politica', 'app_user_connections own rows on public.app_user_connections', 'supabase/migrations/20260802211357_47ed2e53-2704-4fb1-9af1-dd09a503fe91.sql', 'qual', '
 FOR ALL
 TO authenticated
 USING (auth.uid() = user_id)
 WITH CHECK (auth.uid() = user_id)'),
-('politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260802211436_2613fdb1-bb17-4d4b-a2b0-7d9bc6e6371b.sql', '
+(268, 'politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260802211436_2613fdb1-bb17-4d4b-a2b0-7d9bc6e6371b.sql', 'qual', '
 FOR INSERT
 TO anon, authenticated
 WITH CHECK (
@@ -3587,21 +3587,21 @@ WITH CHECK (
   AND event_type = ANY (ARRAY[''view'',''share'',''like'',''dislike''])
   AND poi_type = ANY (ARRAY[''city_reference'',''recommendation'',''sigma_city_reference'',''marketplace_link''])
 )'),
-('politica', 'kb owners read on public.ai_kb_chunks', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', '
+(269, 'politica', 'kb owners read on public.ai_kb_chunks', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', 'qual', '
   for select to authenticated using (owner_id = auth.uid())'),
-('politica', 'agent logs owners read on public.ai_agent_logs', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', '
+(270, 'politica', 'agent logs owners read on public.ai_agent_logs', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', 'qual', '
   for select to authenticated using (owner_id = auth.uid())'),
-('politica', 'guest memory owners read on public.ai_guest_memory', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', '
+(271, 'politica', 'guest memory owners read on public.ai_guest_memory', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', 'qual', '
   for select to authenticated using (owner_id = auth.uid())'),
-('politica', 'conv summaries owners read on public.ai_conversation_summaries', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', '
+(272, 'politica', 'conv summaries owners read on public.ai_conversation_summaries', 'supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql', 'qual', '
   for select to authenticated using (owner_id = auth.uid())'),
-('politica', 'Owners manage their AI memories on public.ai_memories', 'supabase/migrations/20260803235518_104c2758-8588-4d0c-bdfc-eb180a339515.sql', ' FOR ALL TO authenticated
+(273, 'politica', 'Owners manage their AI memories on public.ai_memories', 'supabase/migrations/20260803235518_104c2758-8588-4d0c-bdfc-eb180a339515.sql', 'qual', ' FOR ALL TO authenticated
   USING (owner_id = auth.uid() OR public.is_account_member(auth.uid(), owner_id))
   WITH CHECK (owner_id = auth.uid() OR public.is_account_member(auth.uid(), owner_id))'),
-('politica', 'Owners manage their operational memory on public.ai_operational_memory', 'supabase/migrations/20260803235518_104c2758-8588-4d0c-bdfc-eb180a339515.sql', ' FOR ALL TO authenticated
+(274, 'politica', 'Owners manage their operational memory on public.ai_operational_memory', 'supabase/migrations/20260803235518_104c2758-8588-4d0c-bdfc-eb180a339515.sql', 'qual', ' FOR ALL TO authenticated
   USING (owner_id = auth.uid() OR public.is_account_member(auth.uid(), owner_id))
   WITH CHECK (owner_id = auth.uid() OR public.is_account_member(auth.uid(), owner_id))'),
-('politica', 'Owners and trainers manage escalations on public.ai_human_escalations', 'supabase/migrations/20260804002242_febcff9b-3919-475c-b6d5-2fab410ffd5d.sql', ' FOR ALL TO authenticated
+(275, 'politica', 'Owners and trainers manage escalations on public.ai_human_escalations', 'supabase/migrations/20260804002242_febcff9b-3919-475c-b6d5-2fab410ffd5d.sql', 'qual', ' FOR ALL TO authenticated
   USING (
     owner_id = auth.uid()
     OR public.has_role(auth.uid(), ''admin'')
@@ -3614,7 +3614,7 @@ WITH CHECK (
     OR public.has_member_permission(auth.uid(), owner_id, ''ai_train'')
     OR public.has_member_permission(auth.uid(), owner_id, ''chat_respond'')
   )'),
-('politica', 'Owners and trainers manage learning candidates on public.ai_learning_candidates', 'supabase/migrations/20260804002242_febcff9b-3919-475c-b6d5-2fab410ffd5d.sql', ' FOR ALL TO authenticated
+(276, 'politica', 'Owners and trainers manage learning candidates on public.ai_learning_candidates', 'supabase/migrations/20260804002242_febcff9b-3919-475c-b6d5-2fab410ffd5d.sql', 'qual', ' FOR ALL TO authenticated
   USING (
     owner_id = auth.uid()
     OR public.has_role(auth.uid(), ''admin'')
@@ -3625,63 +3625,63 @@ WITH CHECK (
     OR public.has_role(auth.uid(), ''admin'')
     OR public.has_member_permission(auth.uid(), owner_id, ''ai_train'')
   )'),
-('politica', 'eval tenant read on public.ai_agent_evaluations', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', ' FOR SELECT TO authenticated
+(277, 'politica', 'eval tenant read on public.ai_agent_evaluations', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', 'qual', ' FOR SELECT TO authenticated
   USING (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id) OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'eval admin write on public.ai_agent_evaluations', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', ' FOR ALL TO authenticated
+(278, 'politica', 'eval admin write on public.ai_agent_evaluations', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', 'qual', ' FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin'')) WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'metrics tenant read on public.ai_agent_metrics', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', ' FOR SELECT TO authenticated
+(279, 'politica', 'metrics tenant read on public.ai_agent_metrics', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', 'qual', ' FOR SELECT TO authenticated
   USING (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id) OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'channels tenant read on public.ai_conversation_channels', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', ' FOR SELECT TO authenticated
+(280, 'politica', 'channels tenant read on public.ai_conversation_channels', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', 'qual', ' FOR SELECT TO authenticated
   USING (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id) OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'proactive tenant read on public.ai_proactive_actions', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', ' FOR SELECT TO authenticated
+(281, 'politica', 'proactive tenant read on public.ai_proactive_actions', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', 'qual', ' FOR SELECT TO authenticated
   USING (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id) OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'proactive tenant update on public.ai_proactive_actions', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', ' FOR UPDATE TO authenticated
+(282, 'politica', 'proactive tenant update on public.ai_proactive_actions', 'supabase/migrations/20260804004210_f80c1cf0-a79c-4d4f-8c43-26b8593af403.sql', 'qual', ' FOR UPDATE TO authenticated
   USING (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id) OR public.has_role(auth.uid(), ''admin''))
   WITH CHECK (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id) OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Tenant manages own conversations on public.ai_conversations', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', '
+(283, 'politica', 'Tenant manages own conversations on public.ai_conversations', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', 'qual', '
   FOR ALL TO authenticated
   USING (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id))
   WITH CHECK (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id))'),
-('politica', 'Admins read conversations on public.ai_conversations', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', '
+(284, 'politica', 'Admins read conversations on public.ai_conversations', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', 'qual', '
   FOR SELECT TO authenticated USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Tenant manages own messages on public.ai_messages', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', '
+(285, 'politica', 'Tenant manages own messages on public.ai_messages', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', 'qual', '
   FOR ALL TO authenticated
   USING (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id))
   WITH CHECK (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id))'),
-('politica', 'Admins read messages on public.ai_messages', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', '
+(286, 'politica', 'Admins read messages on public.ai_messages', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', 'qual', '
   FOR SELECT TO authenticated USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Tenant manages own channels on public.ai_channel_connections', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', '
+(287, 'politica', 'Tenant manages own channels on public.ai_channel_connections', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', 'qual', '
   FOR ALL TO authenticated
   USING (tenant_id = auth.uid())
   WITH CHECK (tenant_id = auth.uid())'),
-('politica', 'Admins read channels on public.ai_channel_connections', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', '
+(288, 'politica', 'Admins read channels on public.ai_channel_connections', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', 'qual', '
   FOR SELECT TO authenticated USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Tenant reads own alerts on public.ai_alerts', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', '
+(289, 'politica', 'Tenant reads own alerts on public.ai_alerts', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', 'qual', '
   FOR SELECT TO authenticated
   USING (tenant_id = auth.uid() OR public.is_account_member(auth.uid(), tenant_id))'),
-('politica', 'Tenant updates own alerts on public.ai_alerts', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', '
+(290, 'politica', 'Tenant updates own alerts on public.ai_alerts', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', 'qual', '
   FOR UPDATE TO authenticated
   USING (tenant_id = auth.uid())
   WITH CHECK (tenant_id = auth.uid())'),
-('politica', 'Admins manage alerts on public.ai_alerts', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', '
+(291, 'politica', 'Admins manage alerts on public.ai_alerts', 'supabase/migrations/20260804005913_dd494652-6fc2-4646-bd21-aca99d9be09a.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'learning metrics readable by owner or admin on public.ai_agent_learning_metrics', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', ' FOR SELECT TO authenticated
+(292, 'politica', 'learning metrics readable by owner or admin on public.ai_agent_learning_metrics', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', 'qual', ' FOR SELECT TO authenticated
   USING (owner_id = auth.uid() OR public.is_account_member(auth.uid(), owner_id) OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'learning impact readable by owner or admin on public.ai_learning_impact_logs', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', ' FOR SELECT TO authenticated
+(293, 'politica', 'learning impact readable by owner or admin on public.ai_learning_impact_logs', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', 'qual', ' FOR SELECT TO authenticated
   USING (owner_id = auth.uid() OR public.is_account_member(auth.uid(), owner_id) OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'knowledge gaps readable by owner or admin on public.ai_knowledge_gaps', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', ' FOR SELECT TO authenticated
+(294, 'politica', 'knowledge gaps readable by owner or admin on public.ai_knowledge_gaps', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', 'qual', ' FOR SELECT TO authenticated
   USING (owner_id = auth.uid() OR public.is_account_member(auth.uid(), owner_id) OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'prompt candidates readable by owner or admin on public.ai_prompt_change_candidates', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', ' FOR SELECT TO authenticated
+(295, 'politica', 'prompt candidates readable by owner or admin on public.ai_prompt_change_candidates', 'supabase/migrations/20260804012225_57b60336-82a1-473b-b6cd-42169b53aaa3.sql', 'qual', ' FOR SELECT TO authenticated
   USING (owner_id = auth.uid() OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Tenant reads own system events on public.ai_system_events', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', ' FOR SELECT TO authenticated
+(296, 'politica', 'Tenant reads own system events on public.ai_system_events', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', 'qual', ' FOR SELECT TO authenticated
   USING (
     public.has_role(auth.uid(), ''admin'')
     OR tenant_id = auth.uid()
     OR (tenant_id IS NOT NULL AND public.is_account_member(auth.uid(), tenant_id))
   )'),
-('politica', 'Account manages own operational knowledge on public.ai_tenant_knowledge', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', ' FOR ALL TO authenticated
+(297, 'politica', 'Account manages own operational knowledge on public.ai_tenant_knowledge', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', 'qual', ' FOR ALL TO authenticated
   USING (
     tenant_id = auth.uid()
     OR public.is_account_member(auth.uid(), tenant_id)
@@ -3692,39 +3692,39 @@ WITH CHECK (
     OR public.is_account_member(auth.uid(), tenant_id)
     OR public.has_role(auth.uid(), ''admin'')
   )'),
-('politica', 'Published global intelligence is readable on public.ai_global_intelligence', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', ' FOR SELECT TO authenticated
+(298, 'politica', 'Published global intelligence is readable on public.ai_global_intelligence', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', 'qual', ' FOR SELECT TO authenticated
   USING (status = ''published'' OR public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Platform admins manage global intelligence on public.ai_global_intelligence', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', ' FOR INSERT TO authenticated
+(299, 'politica', 'Platform admins manage global intelligence on public.ai_global_intelligence', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', 'qual', ' FOR INSERT TO authenticated
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Platform admins update global intelligence on public.ai_global_intelligence', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', ' FOR UPDATE TO authenticated
+(300, 'politica', 'Platform admins update global intelligence on public.ai_global_intelligence', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', 'qual', ' FOR UPDATE TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))
   WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Platform admins delete global intelligence on public.ai_global_intelligence', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', ' FOR DELETE TO authenticated
+(301, 'politica', 'Platform admins delete global intelligence on public.ai_global_intelligence', 'supabase/migrations/20260804015245_3995a07e-8536-43bc-a513-193dad730207.sql', 'qual', ' FOR DELETE TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Slug history is publicly readable on public.property_slug_history', 'supabase/migrations/20260804172955_b597a154-6b2d-4ecb-9eee-fa2590cdbbf1.sql', ' FOR SELECT
+(302, 'politica', 'Slug history is publicly readable on public.property_slug_history', 'supabase/migrations/20260804172955_b597a154-6b2d-4ecb-9eee-fa2590cdbbf1.sql', 'qual', ' FOR SELECT
   USING (true)'),
-('politica', 'Owners and members can read slug history on public.property_slug_history', 'supabase/migrations/20260804174852_776dc264-2208-4854-811e-696e3cd4d84e.sql', '
+(303, 'politica', 'Owners and members can read slug history on public.property_slug_history', 'supabase/migrations/20260804174852_776dc264-2208-4854-811e-696e3cd4d84e.sql', 'qual', '
 FOR SELECT
 TO authenticated
 USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Authenticated can read permission nodes on public.permission_nodes', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', ' FOR SELECT TO authenticated USING (true)'),
-('politica', 'Owners manage permission assignments on public.permission_assignments', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', ' FOR ALL TO authenticated
+(304, 'politica', 'Authenticated can read permission nodes on public.permission_nodes', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', 'qual', ' FOR SELECT TO authenticated USING (true)'),
+(305, 'politica', 'Owners manage permission assignments on public.permission_assignments', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', 'qual', ' FOR ALL TO authenticated
   USING (tenant_id = auth.uid()) WITH CHECK (tenant_id = auth.uid())'),
-('politica', 'Members read their own permission assignments on public.permission_assignments', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', ' FOR SELECT TO authenticated
+(306, 'politica', 'Members read their own permission assignments on public.permission_assignments', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', 'qual', ' FOR SELECT TO authenticated
   USING (user_id = auth.uid())'),
-('politica', 'Owners manage property assignments on public.property_assignments', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', ' FOR ALL TO authenticated
+(307, 'politica', 'Owners manage property assignments on public.property_assignments', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', 'qual', ' FOR ALL TO authenticated
   USING (tenant_id = auth.uid()) WITH CHECK (tenant_id = auth.uid())'),
-('politica', 'Members read their own property assignments on public.property_assignments', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', ' FOR SELECT TO authenticated
+(308, 'politica', 'Members read their own property assignments on public.property_assignments', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', 'qual', ' FOR SELECT TO authenticated
   USING (user_id = auth.uid())'),
-('politica', 'Owners read permission audit on public.permission_audit', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', ' FOR SELECT TO authenticated
+(309, 'politica', 'Owners read permission audit on public.permission_audit', 'supabase/migrations/20260804195811_c48df4e4-59c2-4fa1-9ece-a73483f31b6a.sql', 'qual', ' FOR SELECT TO authenticated
   USING (tenant_id = auth.uid())'),
-('politica', 'SaaS admins read slug history on public.permission_node_slug_history', 'supabase/migrations/20260804211040_075f9b9d-71f8-4406-9bec-cafc54501081.sql', ' FOR SELECT
+(310, 'politica', 'SaaS admins read slug history on public.permission_node_slug_history', 'supabase/migrations/20260804211040_075f9b9d-71f8-4406-9bec-cafc54501081.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'SaaS admins read sync runs on public.permission_sync_runs', 'supabase/migrations/20260804211040_075f9b9d-71f8-4406-9bec-cafc54501081.sql', ' FOR SELECT
+(311, 'politica', 'SaaS admins read sync runs on public.permission_sync_runs', 'supabase/migrations/20260804211040_075f9b9d-71f8-4406-9bec-cafc54501081.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Admins and account owners read permission nodes on public.permission_nodes', 'supabase/migrations/20260804211040_075f9b9d-71f8-4406-9bec-cafc54501081.sql', ' FOR SELECT
+(312, 'politica', 'Admins and account owners read permission nodes on public.permission_nodes', 'supabase/migrations/20260804211040_075f9b9d-71f8-4406-9bec-cafc54501081.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (
     public.has_role(auth.uid(), ''admin'')
@@ -3735,66 +3735,66 @@ USING (public.user_can_access_property(auth.uid(), property_id))'),
         AND am.owner_id <> auth.uid()
     )
   )'),
-('politica', 'Admins do SaaS podem ler o status de migracao on public.permission_migration_status', 'supabase/migrations/20260804234333_a7fae5d9-7afa-4c01-b225-5cd702f01df4.sql', ' FOR SELECT TO authenticated
+(313, 'politica', 'Admins do SaaS podem ler o status de migracao on public.permission_migration_status', 'supabase/migrations/20260804234333_a7fae5d9-7afa-4c01-b225-5cd702f01df4.sql', 'qual', ' FOR SELECT TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'properties member read on public.properties', 'supabase/migrations/20260805025549_54da4595-d74a-4ccf-aa9f-1ac1faf319e2.sql', ' FOR SELECT
+(314, 'politica', 'properties member read on public.properties', 'supabase/migrations/20260805025549_54da4595-d74a-4ccf-aa9f-1ac1faf319e2.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (public.member_can_see_property(auth.uid(), owner_id, id))'),
-('politica', 'Permission catalog readable by account context on public.permission_nodes', 'supabase/migrations/20260805031928_d13a3e8a-3725-48a1-bf67-6f6fd73cd621.sql', '
+(315, 'politica', 'Permission catalog readable by account context on public.permission_nodes', 'supabase/migrations/20260805031928_d13a3e8a-3725-48a1-bf67-6f6fd73cd621.sql', 'qual', '
 FOR SELECT
 TO authenticated
 USING (public.can_read_permission_catalog(auth.uid()))'),
-('politica', 'Owners can view their own ops push log on public.ops_push_log', 'supabase/migrations/20260806155737_9b2448b1-b59d-40cd-9186-5511dd0dcc2b.sql', ' FOR SELECT TO authenticated
+(316, 'politica', 'Owners can view their own ops push log on public.ops_push_log', 'supabase/migrations/20260806155737_9b2448b1-b59d-40cd-9186-5511dd0dcc2b.sql', 'qual', ' FOR SELECT TO authenticated
   USING (owner_id = auth.uid())'),
-('politica', 'Account can manage provider categories on public.provider_categories', 'supabase/migrations/20260810155945_2cecc984-85ee-48b8-a210-2a044aa80c8d.sql', ' FOR ALL
+(317, 'politica', 'Account can manage provider categories on public.provider_categories', 'supabase/migrations/20260810155945_2cecc984-85ee-48b8-a210-2a044aa80c8d.sql', 'qual', ' FOR ALL
   TO authenticated
   USING ((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))
   WITH CHECK ((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'profiles update own on public.profiles', 'supabase/migrations/20260810164629_06d8c52c-5bbe-4847-89c1-a8e8d14c8c54.sql', ' FOR UPDATE
+(318, 'politica', 'profiles update own on public.profiles', 'supabase/migrations/20260810164629_06d8c52c-5bbe-4847-89c1-a8e8d14c8c54.sql', 'qual', ' FOR UPDATE
   TO authenticated
   USING (id = auth.uid())
   WITH CHECK (id = auth.uid())'),
-('politica', 'Invitee can view own invite on public.account_member_invites', 'supabase/migrations/20260810164629_06d8c52c-5bbe-4847-89c1-a8e8d14c8c54.sql', ' FOR SELECT
+(319, 'politica', 'Invitee can view own invite on public.account_member_invites', 'supabase/migrations/20260810164629_06d8c52c-5bbe-4847-89c1-a8e8d14c8c54.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (
     status = ''pending''
     AND lower(email) = lower(COALESCE(auth.jwt() ->> ''email'', ''''))
     AND COALESCE(auth.jwt() -> ''user_metadata'' ->> ''email_verified'', ''false'')::boolean IS TRUE
   )'),
-('politica', 'Invitee can view own invite on public.account_member_invites', 'supabase/migrations/20260810164651_f93de7ee-95be-4721-b55a-bdbbcf08219e.sql', ' FOR SELECT
+(320, 'politica', 'Invitee can view own invite on public.account_member_invites', 'supabase/migrations/20260810164651_f93de7ee-95be-4721-b55a-bdbbcf08219e.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (
     status = ''pending''
     AND lower(email) = public.current_verified_email()
   )'),
-('politica', 'Owners and team can read property details on public.property_details', 'supabase/migrations/20260811195312_4accd7c5-80ac-41a0-bd6a-946a6e38df61.sql', ' FOR SELECT TO authenticated
+(321, 'politica', 'Owners and team can read property details on public.property_details', 'supabase/migrations/20260811195312_4accd7c5-80ac-41a0-bd6a-946a6e38df61.sql', 'qual', ' FOR SELECT TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Owners and team can write property details on public.property_details', 'supabase/migrations/20260811195312_4accd7c5-80ac-41a0-bd6a-946a6e38df61.sql', ' FOR ALL TO authenticated
+(322, 'politica', 'Owners and team can write property details on public.property_details', 'supabase/migrations/20260811195312_4accd7c5-80ac-41a0-bd6a-946a6e38df61.sql', 'qual', ' FOR ALL TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))
   WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Account can manage property types on public.property_types', 'supabase/migrations/20260814180000_property_types_and_guide_created.sql', ' FOR ALL
+(323, 'politica', 'Account can manage property types on public.property_types', 'supabase/migrations/20260814180000_property_types_and_guide_created.sql', 'qual', ' FOR ALL
   TO authenticated
   USING ((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))
   WITH CHECK ((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Account can manage property types on public.property_types', 'supabase/migrations/20260814181218_b7c61933-23d5-42a2-a37b-8c7723f4900a.sql', ' FOR ALL
+(324, 'politica', 'Account can manage property types on public.property_types', 'supabase/migrations/20260814181218_b7c61933-23d5-42a2-a37b-8c7723f4900a.sql', 'qual', ' FOR ALL
   TO authenticated
   USING ((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))
   WITH CHECK ((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Owners can view itineraries of their properties on public.guest_itineraries', 'supabase/migrations/20260817150000_create_guest_itineraries.sql', ' FOR SELECT
+(325, 'politica', 'Owners can view itineraries of their properties on public.guest_itineraries', 'supabase/migrations/20260817150000_create_guest_itineraries.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (EXISTS (
   SELECT 1 FROM public.properties p
   WHERE p.id = guest_itineraries.property_id
     AND p.owner_id = auth.uid()
 ))'),
-('politica', 'Owners can view votes of their properties on public.reservation_group_votes', 'supabase/migrations/20260817170000_reservation_group_votes.sql', ' FOR SELECT
+(326, 'politica', 'Owners can view votes of their properties on public.reservation_group_votes', 'supabase/migrations/20260817170000_reservation_group_votes.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (EXISTS (
   SELECT 1 FROM public.properties p
   WHERE p.id = reservation_group_votes.property_id
     AND p.owner_id = auth.uid()
 ))'),
-('politica', 'Owners and trainers manage AI memories on public.ai_memories', 'supabase/migrations/20260818191002_d1f811e8-09a8-4f76-8461-a045492a1ccb.sql', ' FOR ALL
+(327, 'politica', 'Owners and trainers manage AI memories on public.ai_memories', 'supabase/migrations/20260818191002_d1f811e8-09a8-4f76-8461-a045492a1ccb.sql', 'qual', ' FOR ALL
 USING (
   owner_id = auth.uid()
   OR has_role(auth.uid(), ''admin''::app_role)
@@ -3808,7 +3808,7 @@ WITH CHECK (
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission)
 )'),
-('politica', 'Owners and trainers manage operational memory on public.ai_operational_memory', 'supabase/migrations/20260818191002_d1f811e8-09a8-4f76-8461-a045492a1ccb.sql', ' FOR ALL
+(328, 'politica', 'Owners and trainers manage operational memory on public.ai_operational_memory', 'supabase/migrations/20260818191002_d1f811e8-09a8-4f76-8461-a045492a1ccb.sql', 'qual', ' FOR ALL
 USING (
   owner_id = auth.uid()
   OR has_role(auth.uid(), ''admin''::app_role)
@@ -3824,50 +3824,50 @@ WITH CHECK (
   OR has_member_permission(auth.uid(), owner_id, ''operation_edit''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission)
 )'),
-('politica', 'Owners and trainers manage AI memories on public.ai_memories', 'supabase/migrations/20260818204133_9562dfc9-0bc7-4bbc-99f9-9f267fc6113a.sql', ' FOR ALL TO authenticated
+(329, 'politica', 'Owners and trainers manage AI memories on public.ai_memories', 'supabase/migrations/20260818204133_9562dfc9-0bc7-4bbc-99f9-9f267fc6113a.sql', 'qual', ' FOR ALL TO authenticated
 USING ((owner_id = auth.uid()) OR has_role(auth.uid(), ''admin''::app_role) OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission) OR has_member_permission(auth.uid(), owner_id, ''ai_view''::member_permission) OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))
 WITH CHECK ((owner_id = auth.uid()) OR has_role(auth.uid(), ''admin''::app_role) OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission) OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Owners and trainers manage operational memory on public.ai_operational_memory', 'supabase/migrations/20260818204133_9562dfc9-0bc7-4bbc-99f9-9f267fc6113a.sql', ' FOR ALL TO authenticated
+(330, 'politica', 'Owners and trainers manage operational memory on public.ai_operational_memory', 'supabase/migrations/20260818204133_9562dfc9-0bc7-4bbc-99f9-9f267fc6113a.sql', 'qual', ' FOR ALL TO authenticated
 USING ((owner_id = auth.uid()) OR has_role(auth.uid(), ''admin''::app_role) OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission) OR has_member_permission(auth.uid(), owner_id, ''ai_view''::member_permission) OR has_member_permission(auth.uid(), owner_id, ''operation_view''::member_permission) OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))
 WITH CHECK ((owner_id = auth.uid()) OR has_role(auth.uid(), ''admin''::app_role) OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission) OR has_member_permission(auth.uid(), owner_id, ''operation_edit''::member_permission) OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'tasks_select_access on public.tasks', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', ' FOR SELECT TO authenticated
+(331, 'politica', 'tasks_select_access on public.tasks', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', 'qual', ' FOR SELECT TO authenticated
   USING (public.task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id))'),
-('politica', 'tasks_insert_access on public.tasks', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', ' FOR INSERT TO authenticated
+(332, 'politica', 'tasks_insert_access on public.tasks', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', 'qual', ' FOR INSERT TO authenticated
   WITH CHECK (public.task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id))'),
-('politica', 'tasks_update_access on public.tasks', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', ' FOR UPDATE TO authenticated
+(333, 'politica', 'tasks_update_access on public.tasks', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', 'qual', ' FOR UPDATE TO authenticated
   USING (public.task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id))
   WITH CHECK (public.task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id))'),
-('politica', 'tasks_delete_access on public.tasks', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', ' FOR DELETE TO authenticated
+(334, 'politica', 'tasks_delete_access on public.tasks', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', 'qual', ' FOR DELETE TO authenticated
   USING (public.task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id))'),
-('politica', 'task_completions_select_access on public.task_completions', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', ' FOR SELECT TO authenticated
+(335, 'politica', 'task_completions_select_access on public.task_completions', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', 'qual', ' FOR SELECT TO authenticated
   USING (public.task_completion_visible(auth.uid(), task_id, log_id, reservation_id))'),
-('politica', 'task_completions_insert_access on public.task_completions', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', ' FOR INSERT TO authenticated
+(336, 'politica', 'task_completions_insert_access on public.task_completions', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', 'qual', ' FOR INSERT TO authenticated
   WITH CHECK (public.task_completion_visible(auth.uid(), task_id, log_id, reservation_id))'),
-('politica', 'task_completions_delete_access on public.task_completions', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', ' FOR DELETE TO authenticated
+(337, 'politica', 'task_completions_delete_access on public.task_completions', 'supabase/migrations/20260830000000_create_tasks_pendencias.sql', 'qual', ' FOR DELETE TO authenticated
   USING (public.task_completion_visible(auth.uid(), task_id, log_id, reservation_id))'),
-('politica', 'Account can manage tasks on public.tasks', 'supabase/migrations/20260830160745_98f3da8c-80b9-402d-ae66-1dd126e9e1f2.sql', ' FOR ALL TO authenticated
+(338, 'politica', 'Account can manage tasks on public.tasks', 'supabase/migrations/20260830160745_98f3da8c-80b9-402d-ae66-1dd126e9e1f2.sql', 'qual', ' FOR ALL TO authenticated
 USING (auth.uid() = account_owner_id OR public.is_account_member(auth.uid(), account_owner_id))
 WITH CHECK (auth.uid() = account_owner_id OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Account can manage task completions on public.task_completions', 'supabase/migrations/20260830160745_98f3da8c-80b9-402d-ae66-1dd126e9e1f2.sql', ' FOR ALL TO authenticated
+(339, 'politica', 'Account can manage task completions on public.task_completions', 'supabase/migrations/20260830160745_98f3da8c-80b9-402d-ae66-1dd126e9e1f2.sql', 'qual', ' FOR ALL TO authenticated
 USING (EXISTS (SELECT 1 FROM public.tasks t WHERE t.id = task_id AND (auth.uid() = t.account_owner_id OR public.is_account_member(auth.uid(), t.account_owner_id))))
 WITH CHECK (EXISTS (SELECT 1 FROM public.tasks t WHERE t.id = task_id AND (auth.uid() = t.account_owner_id OR public.is_account_member(auth.uid(), t.account_owner_id))))'),
-('politica', 'Account can manage owners on public.property_owners', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', '
+(340, 'politica', 'Account can manage owners on public.property_owners', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.can_access_stakeholder_data(auth.uid(), account_owner_id))
   WITH CHECK (public.can_access_stakeholder_data(auth.uid(), account_owner_id))'),
-('politica', 'Account can manage providers on public.service_providers', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', '
+(341, 'politica', 'Account can manage providers on public.service_providers', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.can_access_stakeholder_data(auth.uid(), account_owner_id))
   WITH CHECK (public.can_access_stakeholder_data(auth.uid(), account_owner_id))'),
-('politica', 'Account can manage activities on public.stakeholder_activities', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', '
+(342, 'politica', 'Account can manage activities on public.stakeholder_activities', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.can_access_stakeholder_data(auth.uid(), account_owner_id))
   WITH CHECK (public.can_access_stakeholder_data(auth.uid(), account_owner_id))'),
-('politica', 'Account can manage events on public.stakeholder_events', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', '
+(343, 'politica', 'Account can manage events on public.stakeholder_events', 'supabase/migrations/20260830213102_742fb2c7-f221-4411-aee4-28d6fef2ea46.sql', 'qual', '
   FOR ALL TO authenticated
   USING (public.can_access_stakeholder_data(auth.uid(), account_owner_id))
   WITH CHECK (public.can_access_stakeholder_data(auth.uid(), account_owner_id))'),
-('politica', 'groups: account holders can create on public.city_reference_groups', 'supabase/migrations/20260901024656_4d8f6873-f0a1-4bf3-bbf4-d62db2987dda.sql', ' FOR INSERT TO authenticated
+(344, 'politica', 'groups: account holders can create on public.city_reference_groups', 'supabase/migrations/20260901024656_4d8f6873-f0a1-4bf3-bbf4-d62db2987dda.sql', 'qual', ' FOR INSERT TO authenticated
   WITH CHECK (
     auth.uid() = created_by
     AND (
@@ -3875,7 +3875,7 @@ WITH CHECK (EXISTS (SELECT 1 FROM public.tasks t WHERE t.id = task_id AND (auth.
       OR EXISTS (SELECT 1 FROM public.properties p WHERE p.owner_id = auth.uid())
     )
   )'),
-('politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260901024656_4d8f6873-f0a1-4bf3-bbf4-d62db2987dda.sql', ' FOR INSERT TO anon, authenticated
+(345, 'politica', 'Anyone can insert engagement events on public.poi_engagement_events', 'supabase/migrations/20260901024656_4d8f6873-f0a1-4bf3-bbf4-d62db2987dda.sql', 'qual', ' FOR INSERT TO anon, authenticated
   WITH CHECK (
     char_length(anon_id) >= 8
     AND char_length(anon_id) <= 128
@@ -3885,134 +3885,134 @@ WITH CHECK (EXISTS (SELECT 1 FROM public.tasks t WHERE t.id = task_id AND (auth.
     AND poi_type = ANY (ARRAY[''city_reference'',''recommendation'',''sigma_city_reference'',''marketplace_link''])
     AND public.property_is_published(property_id)
   )'),
-('politica', 'presence: authorized users can read topic on realtime.messages', 'supabase/migrations/20260901024656_4d8f6873-f0a1-4bf3-bbf4-d62db2987dda.sql', ' FOR SELECT TO authenticated
+(346, 'politica', 'presence: authorized users can read topic on realtime.messages', 'supabase/migrations/20260901024656_4d8f6873-f0a1-4bf3-bbf4-d62db2987dda.sql', 'qual', ' FOR SELECT TO authenticated
   USING (public.can_join_presence_topic((SELECT realtime.topic())))'),
-('politica', 'presence: authorized users can write topic on realtime.messages', 'supabase/migrations/20260901024656_4d8f6873-f0a1-4bf3-bbf4-d62db2987dda.sql', ' FOR INSERT TO authenticated
+(347, 'politica', 'presence: authorized users can write topic on realtime.messages', 'supabase/migrations/20260901024656_4d8f6873-f0a1-4bf3-bbf4-d62db2987dda.sql', 'qual', ' FOR INSERT TO authenticated
   WITH CHECK (public.can_join_presence_topic((SELECT realtime.topic())))'),
-('politica', 'Service role can insert send log on public.email_send_log', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR INSERT TO service_role WITH CHECK (true)'),
-('politica', 'Service role can read send log on public.email_send_log', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR SELECT TO service_role USING (true)'),
-('politica', 'Service role can update send log on public.email_send_log', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR UPDATE TO service_role USING (true) WITH CHECK (true)'),
-('politica', 'Service role can manage send state on public.email_send_state', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR ALL TO service_role USING (true) WITH CHECK (true)'),
-('politica', 'Service role can insert tokens on public.email_unsubscribe_tokens', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR INSERT TO service_role WITH CHECK (true)'),
-('politica', 'Service role can mark tokens as used on public.email_unsubscribe_tokens', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR UPDATE TO service_role USING (true) WITH CHECK (true)'),
-('politica', 'Service role can read tokens on public.email_unsubscribe_tokens', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR SELECT TO service_role USING (true)'),
-('politica', 'Service role can insert suppressed emails on public.suppressed_emails', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR INSERT TO service_role WITH CHECK (true)'),
-('politica', 'Service role can read suppressed emails on public.suppressed_emails', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR SELECT TO service_role USING (true)'),
-('politica', 'Service role can manage subscriptions on public.subscriptions', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR ALL TO service_role USING (true) WITH CHECK (true)'),
-('politica', 'Users can view own subscription on public.subscriptions', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', ' FOR SELECT TO authenticated USING (auth.uid() = user_id)'),
-('politica', 'city_references public read visible on public.city_references', 'supabase/migrations/20260901165334_9c900f24-87c4-41b1-98a4-fd2de6f97f07.sql', '
+(348, 'politica', 'Service role can insert send log on public.email_send_log', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR INSERT TO service_role WITH CHECK (true)'),
+(349, 'politica', 'Service role can read send log on public.email_send_log', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR SELECT TO service_role USING (true)'),
+(350, 'politica', 'Service role can update send log on public.email_send_log', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR UPDATE TO service_role USING (true) WITH CHECK (true)'),
+(351, 'politica', 'Service role can manage send state on public.email_send_state', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR ALL TO service_role USING (true) WITH CHECK (true)'),
+(352, 'politica', 'Service role can insert tokens on public.email_unsubscribe_tokens', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR INSERT TO service_role WITH CHECK (true)'),
+(353, 'politica', 'Service role can mark tokens as used on public.email_unsubscribe_tokens', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR UPDATE TO service_role USING (true) WITH CHECK (true)'),
+(354, 'politica', 'Service role can read tokens on public.email_unsubscribe_tokens', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR SELECT TO service_role USING (true)'),
+(355, 'politica', 'Service role can insert suppressed emails on public.suppressed_emails', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR INSERT TO service_role WITH CHECK (true)'),
+(356, 'politica', 'Service role can read suppressed emails on public.suppressed_emails', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR SELECT TO service_role USING (true)'),
+(357, 'politica', 'Service role can manage subscriptions on public.subscriptions', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR ALL TO service_role USING (true) WITH CHECK (true)'),
+(358, 'politica', 'Users can view own subscription on public.subscriptions', 'supabase/migrations/20260901032916_2d7883f0-64e1-4c3e-830a-4836cac92917.sql', 'qual', ' FOR SELECT TO authenticated USING (auth.uid() = user_id)'),
+(359, 'politica', 'city_references public read visible on public.city_references', 'supabase/migrations/20260901165334_9c900f24-87c4-41b1-98a4-fd2de6f97f07.sql', 'qual', '
 FOR SELECT
 TO anon, authenticated
 USING (
   is_hidden = false
   AND (property_id IS NULL OR public.property_is_published(property_id))
 )'),
-('politica', 'Account can manage property providers on public.property_providers', 'supabase/migrations/20260904140012_9ca3e24d-7613-4bd8-8232-54454225c05c.sql', ' FOR ALL TO authenticated
+(360, 'politica', 'Account can manage property providers on public.property_providers', 'supabase/migrations/20260904140012_9ca3e24d-7613-4bd8-8232-54454225c05c.sql', 'qual', ' FOR ALL TO authenticated
 USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))
 WITH CHECK (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Staff can view reservation records on public.reservation_records', 'supabase/migrations/20260907130000_reservation_records.sql', ' FOR SELECT
+(361, 'politica', 'Staff can view reservation records on public.reservation_records', 'supabase/migrations/20260907130000_reservation_records.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Staff can insert reservation records on public.reservation_records', 'supabase/migrations/20260907130000_reservation_records.sql', ' FOR INSERT
+(362, 'politica', 'Staff can insert reservation records on public.reservation_records', 'supabase/migrations/20260907130000_reservation_records.sql', 'qual', ' FOR INSERT
   TO authenticated
   WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Staff can delete reservation records on public.reservation_records', 'supabase/migrations/20260907130000_reservation_records.sql', ' FOR DELETE
+(363, 'politica', 'Staff can delete reservation records on public.reservation_records', 'supabase/migrations/20260907130000_reservation_records.sql', 'qual', ' FOR DELETE
   TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Staff can read reservation record files on storage.objects', 'supabase/migrations/20260907130000_reservation_records.sql', ' FOR SELECT
+(364, 'politica', 'Staff can read reservation record files on storage.objects', 'supabase/migrations/20260907130000_reservation_records.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (
     bucket_id = ''reservation-records''
     AND public.user_can_access_property(auth.uid(), (regexp_split_to_array(name, ''/''))[1]::uuid)
   )'),
-('politica', 'Staff can upload reservation record files on storage.objects', 'supabase/migrations/20260907130000_reservation_records.sql', ' FOR INSERT
+(365, 'politica', 'Staff can upload reservation record files on storage.objects', 'supabase/migrations/20260907130000_reservation_records.sql', 'qual', ' FOR INSERT
   TO authenticated
   WITH CHECK (
     bucket_id = ''reservation-records''
     AND public.user_can_access_property(auth.uid(), (regexp_split_to_array(name, ''/''))[1]::uuid)
   )'),
-('politica', 'Staff can delete reservation record files on storage.objects', 'supabase/migrations/20260907130000_reservation_records.sql', ' FOR DELETE
+(366, 'politica', 'Staff can delete reservation record files on storage.objects', 'supabase/migrations/20260907130000_reservation_records.sql', 'qual', ' FOR DELETE
   TO authenticated
   USING (
     bucket_id = ''reservation-records''
     AND public.user_can_access_property(auth.uid(), (regexp_split_to_array(name, ''/''))[1]::uuid)
   )'),
-('politica', 'system docs read on public.ai_system_docs', 'supabase/migrations/20260907220000_assistant.sql', '
+(367, 'politica', 'system docs read on public.ai_system_docs', 'supabase/migrations/20260907220000_assistant.sql', 'qual', '
   for select to authenticated using (true)'),
-('politica', 'assistant threads own on public.assistant_threads', 'supabase/migrations/20260907220000_assistant.sql', '
+(368, 'politica', 'assistant threads own on public.assistant_threads', 'supabase/migrations/20260907220000_assistant.sql', 'qual', '
   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid())'),
-('politica', 'assistant messages own on public.assistant_messages', 'supabase/migrations/20260907220000_assistant.sql', '
+(369, 'politica', 'assistant messages own on public.assistant_messages', 'supabase/migrations/20260907220000_assistant.sql', 'qual', '
   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid())'),
-('politica', 'AI memories readable by team on public.ai_memories', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR SELECT TO authenticated
+(370, 'politica', 'AI memories readable by team on public.ai_memories', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR SELECT TO authenticated
 USING (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''ai_view''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'AI memories writable by trainers on public.ai_memories', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR INSERT TO authenticated
+(371, 'politica', 'AI memories writable by trainers on public.ai_memories', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR INSERT TO authenticated
 WITH CHECK (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'AI memories updatable by trainers on public.ai_memories', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR UPDATE TO authenticated
+(372, 'politica', 'AI memories updatable by trainers on public.ai_memories', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR UPDATE TO authenticated
 USING (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))
 WITH CHECK (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'AI memories deletable by trainers on public.ai_memories', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR DELETE TO authenticated
+(373, 'politica', 'AI memories deletable by trainers on public.ai_memories', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR DELETE TO authenticated
 USING (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Operational memory readable by team on public.ai_operational_memory', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR SELECT TO authenticated
+(374, 'politica', 'Operational memory readable by team on public.ai_operational_memory', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR SELECT TO authenticated
 USING (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''ai_view''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''operation_view''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Operational memory insert by trainers on public.ai_operational_memory', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR INSERT TO authenticated
+(375, 'politica', 'Operational memory insert by trainers on public.ai_operational_memory', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR INSERT TO authenticated
 WITH CHECK (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Operational memory update by trainers on public.ai_operational_memory', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR UPDATE TO authenticated
+(376, 'politica', 'Operational memory update by trainers on public.ai_operational_memory', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR UPDATE TO authenticated
 USING (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))
 WITH CHECK (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Operational memory delete by trainers on public.ai_operational_memory', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR DELETE TO authenticated
+(377, 'politica', 'Operational memory delete by trainers on public.ai_operational_memory', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR DELETE TO authenticated
 USING (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Escalations readable by team on public.ai_human_escalations', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR SELECT TO authenticated
+(378, 'politica', 'Escalations readable by team on public.ai_human_escalations', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR SELECT TO authenticated
 USING (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''ai_view''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Escalations insert by responders on public.ai_human_escalations', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR INSERT TO authenticated
+(379, 'politica', 'Escalations insert by responders on public.ai_human_escalations', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR INSERT TO authenticated
 WITH CHECK (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Escalations update by responders on public.ai_human_escalations', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR UPDATE TO authenticated
+(380, 'politica', 'Escalations update by responders on public.ai_human_escalations', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR UPDATE TO authenticated
 USING (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))
 WITH CHECK (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Escalations delete by responders on public.ai_human_escalations', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR DELETE TO authenticated
+(381, 'politica', 'Escalations delete by responders on public.ai_human_escalations', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR DELETE TO authenticated
 USING (owner_id = auth.uid() OR has_role(auth.uid(),''admin''::app_role)
   OR has_member_permission(auth.uid(), owner_id, ''ai_train''::member_permission)
   OR has_member_permission(auth.uid(), owner_id, ''chat_respond''::member_permission))'),
-('politica', 'Account can read owners on public.property_owners', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR SELECT TO authenticated
+(382, 'politica', 'Account can read owners on public.property_owners', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR SELECT TO authenticated
 USING (can_access_stakeholder_data(auth.uid(), account_owner_id))'),
-('politica', 'Account can read providers on public.service_providers', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', ' FOR SELECT TO authenticated
+(383, 'politica', 'Account can read providers on public.service_providers', 'supabase/migrations/20260908204838_b3ce4561-a359-48e8-96ba-9f9fc99d65db.sql', 'qual', ' FOR SELECT TO authenticated
 USING (can_access_stakeholder_data(auth.uid(), account_owner_id))'),
-('politica', 'system docs read on public.ai_system_docs', 'supabase/migrations/20260909215910_38439c6a-891d-4ce6-a2ba-0361421ec0eb.sql', '
+(384, 'politica', 'system docs read on public.ai_system_docs', 'supabase/migrations/20260909215910_38439c6a-891d-4ce6-a2ba-0361421ec0eb.sql', 'qual', '
   for select
   to authenticated
   using (public.can_read_system_doc(audience))'),
-('politica', 'Owner manages permissions on public.account_member_permissions', 'supabase/migrations/20260911162252_06312d3f-f899-491e-91e7-9d91130d64e9.sql', '
+(385, 'politica', 'Owner manages permissions on public.account_member_permissions', 'supabase/migrations/20260911162252_06312d3f-f899-491e-91e7-9d91130d64e9.sql', 'qual', '
 FOR ALL
 TO authenticated
 USING (auth.uid() = owner_id)
@@ -4025,7 +4025,7 @@ WITH CHECK (
       AND m.status IN (''active'',''pending'')
   )
 )'),
-('politica', 'Owners manage permission assignments on public.permission_assignments', 'supabase/migrations/20260911162252_06312d3f-f899-491e-91e7-9d91130d64e9.sql', '
+(386, 'politica', 'Owners manage permission assignments on public.permission_assignments', 'supabase/migrations/20260911162252_06312d3f-f899-491e-91e7-9d91130d64e9.sql', 'qual', '
 FOR ALL
 TO authenticated
 USING (tenant_id = auth.uid())
@@ -4041,155 +4041,257 @@ WITH CHECK (
     )
   )
 )'),
-('politica', 'Admins can read landing leads on public.landing_leads', 'supabase/migrations/20260913223428_23d3bcf1-b582-4663-b1b9-93f9db698bf5.sql', ' FOR SELECT
+(387, 'politica', 'Admins can read landing leads on public.landing_leads', 'supabase/migrations/20260913223428_23d3bcf1-b582-4663-b1b9-93f9db698bf5.sql', 'qual', ' FOR SELECT
   TO authenticated
   USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Admins can manage propriedades on public.propriedades', 'supabase/migrations/20260915024530_ae927dd0-49d6-488b-aebb-21c6c228046e.sql', ' FOR ALL
+(388, 'politica', 'Admins can manage propriedades on public.propriedades', 'supabase/migrations/20260915024530_ae927dd0-49d6-488b-aebb-21c6c228046e.sql', 'qual', ' FOR ALL
 TO authenticated
 USING (public.has_role(auth.uid(), ''admin''))
 WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Admins can manage reservas on public.reservas', 'supabase/migrations/20260915025156_bb97cb54-3799-4254-93b4-a1a42081ad42.sql', ' FOR ALL
+(389, 'politica', 'Admins can manage reservas on public.reservas', 'supabase/migrations/20260915025156_bb97cb54-3799-4254-93b4-a1a42081ad42.sql', 'qual', ' FOR ALL
 TO authenticated
 USING (public.has_role(auth.uid(), ''admin''))
 WITH CHECK (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Admins can read fila_webhooks_channex on public.fila_webhooks_channex', 'supabase/migrations/20260915025156_bb97cb54-3799-4254-93b4-a1a42081ad42.sql', ' FOR SELECT
+(390, 'politica', 'Admins can read fila_webhooks_channex on public.fila_webhooks_channex', 'supabase/migrations/20260915025156_bb97cb54-3799-4254-93b4-a1a42081ad42.sql', 'qual', ' FOR SELECT
 TO authenticated
 USING (public.has_role(auth.uid(), ''admin''))'),
-('politica', 'Staff can update reservation records on public.reservation_records', 'supabase/migrations/20260917162141_ffca73ea-a87a-4914-a3b7-f3c44f533e45.sql', '
+(391, 'politica', 'Staff can update reservation records on public.reservation_records', 'supabase/migrations/20260917162141_ffca73ea-a87a-4914-a3b7-f3c44f533e45.sql', 'qual', '
 FOR UPDATE
 TO authenticated
 USING (user_can_access_property(auth.uid(), property_id))
 WITH CHECK (user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Staff can update reservation records on public.reservation_records', 'supabase/migrations/20260917210000_reservation_records_update_policy.sql', '
+(392, 'politica', 'Staff can update reservation records on public.reservation_records', 'supabase/migrations/20260917210000_reservation_records_update_policy.sql', 'qual', '
   FOR UPDATE
   TO authenticated
   USING (user_can_access_property(auth.uid(), property_id))
   WITH CHECK (user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Signed-in users can read categories on public.poi_categories', 'supabase/migrations/20260922145518_2e478afd-a6fc-4645-8fcc-e201f0d8a418.sql', ' for select to authenticated using (true)'),
-('politica', 'Signed-in users can read tags on public.poi_tags', 'supabase/migrations/20260922145518_2e478afd-a6fc-4645-8fcc-e201f0d8a418.sql', ' for select to authenticated using (true)'),
-('politica', 'SaaS admin reads all on public.%I', 'supabase/migrations/20260929002632_d87c9e1e-0f3a-4018-8153-81ced6956a2f.sql', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(), ''''admin''''::app_role))'', t)'),
-('politica', 'SaaS admin reads on public.%I', 'supabase/migrations/20260929011723_5be536bd-8d8c-4a04-912a-01c698ff6252.sql', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(), ''''admin''''))'', t)'),
-('politica', 'Account can manage tasks on public.tasks', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', ' FOR ALL TO authenticated
+(393, 'politica', 'Signed-in users can read categories on public.poi_categories', 'supabase/migrations/20260922145518_2e478afd-a6fc-4645-8fcc-e201f0d8a418.sql', 'qual', ' for select to authenticated using (true)'),
+(394, 'politica', 'Signed-in users can read tags on public.poi_tags', 'supabase/migrations/20260922145518_2e478afd-a6fc-4645-8fcc-e201f0d8a418.sql', 'qual', ' for select to authenticated using (true)'),
+(395, 'politica', 'SaaS admin reads all on public.%I', 'supabase/migrations/20260929002632_d87c9e1e-0f3a-4018-8153-81ced6956a2f.sql', 'qual', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(), ''''admin''''::app_role))'', t)'),
+(396, 'politica', 'SaaS admin reads on public.%I', 'supabase/migrations/20260929011723_5be536bd-8d8c-4a04-912a-01c698ff6252.sql', 'qual', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(), ''''admin''''))'', t)'),
+(397, 'politica', 'Account can manage tasks on public.tasks', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', 'qual', ' FOR ALL TO authenticated
 USING (auth.uid() = account_owner_id OR (public.is_account_member(auth.uid(), account_owner_id) AND (
   (property_id IS NOT NULL AND public.user_can_access_property(auth.uid(), property_id))
   OR (property_id IS NULL AND public.member_sees_all_properties(auth.uid(), account_owner_id)))))
 WITH CHECK (auth.uid() = account_owner_id OR (public.is_account_member(auth.uid(), account_owner_id) AND (
   (property_id IS NOT NULL AND public.user_can_access_property(auth.uid(), property_id))
   OR (property_id IS NULL AND public.member_sees_all_properties(auth.uid(), account_owner_id)))))'),
-('politica', 'Account can manage property providers on public.property_providers', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', ' FOR ALL TO authenticated
+(398, 'politica', 'Account can manage property providers on public.property_providers', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', 'qual', ' FOR ALL TO authenticated
 USING (account_owner_id = auth.uid() OR (public.is_account_member(auth.uid(), account_owner_id) AND public.user_can_access_property(auth.uid(), property_id)))
 WITH CHECK (account_owner_id = auth.uid() OR (public.is_account_member(auth.uid(), account_owner_id) AND public.user_can_access_property(auth.uid(), property_id)))'),
-('politica', 'Scoped members see related providers on public.service_providers', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', ' AS RESTRICTIVE FOR ALL TO authenticated
+(399, 'politica', 'Scoped members see related providers on public.service_providers', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', 'qual', ' AS RESTRICTIVE FOR ALL TO authenticated
 USING (public.has_role(auth.uid(), ''admin'') OR public.member_sees_all_properties(auth.uid(), account_owner_id)
   OR member_user_id = auth.uid()
   OR EXISTS (SELECT 1 FROM public.property_providers pp WHERE pp.provider_id = service_providers.id AND public.user_can_access_property(auth.uid(), pp.property_id)))'),
-('politica', 'Scoped members see related owners on public.property_owners', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', ' AS RESTRICTIVE FOR ALL TO authenticated
+(400, 'politica', 'Scoped members see related owners on public.property_owners', 'supabase/migrations/20260929202211_6473a061-08e3-47fa-8f6a-df5b34e7093f.sql', 'qual', ' AS RESTRICTIVE FOR ALL TO authenticated
 USING (public.has_role(auth.uid(), ''admin'') OR public.member_sees_all_properties(auth.uid(), account_owner_id)
   OR EXISTS (SELECT 1 FROM public.properties p WHERE p.owner_contact_id = property_owners.id AND public.user_can_access_property(auth.uid(), p.id)))'),
-('politica', 'SaaS admins read ari calendar on public.channex_ari_calendar', 'supabase/migrations/20261001181555_72449cbf-9e78-4dc4-9977-097c1d90830a.sql', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(),''admin''))'),
-('politica', 'SaaS admins read ari outbox on public.channex_ari_outbox', 'supabase/migrations/20261001181555_72449cbf-9e78-4dc4-9977-097c1d90830a.sql', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(),''admin''))'),
-('politica', 'SaaS admins read channex logs on public.channex_api_logs', 'supabase/migrations/20261001181555_72449cbf-9e78-4dc4-9977-097c1d90830a.sql', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(),''admin''))'),
-('politica', 'SaaS admins read booking acks on public.channex_booking_acks', 'supabase/migrations/20261001181555_72449cbf-9e78-4dc4-9977-097c1d90830a.sql', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(),''admin''))'),
-('politica', 'reservation_events_select on public.reservation_events', 'supabase/migrations/20261005140000_reservation_events.sql', '
+(401, 'politica', 'SaaS admins read ari calendar on public.channex_ari_calendar', 'supabase/migrations/20261001181555_72449cbf-9e78-4dc4-9977-097c1d90830a.sql', 'qual', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(),''admin''))'),
+(402, 'politica', 'SaaS admins read ari outbox on public.channex_ari_outbox', 'supabase/migrations/20261001181555_72449cbf-9e78-4dc4-9977-097c1d90830a.sql', 'qual', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(),''admin''))'),
+(403, 'politica', 'SaaS admins read channex logs on public.channex_api_logs', 'supabase/migrations/20261001181555_72449cbf-9e78-4dc4-9977-097c1d90830a.sql', 'qual', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(),''admin''))'),
+(404, 'politica', 'SaaS admins read booking acks on public.channex_booking_acks', 'supabase/migrations/20261001181555_72449cbf-9e78-4dc4-9977-097c1d90830a.sql', 'qual', ' FOR SELECT TO authenticated USING (public.has_role(auth.uid(),''admin''))'),
+(405, 'politica', 'reservation_events_select on public.reservation_events', 'supabase/migrations/20261005140000_reservation_events.sql', 'qual', '
   FOR SELECT TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Owner, members and admins read listing data on public.property_listing_raw_data', 'supabase/migrations/20261007045228_9ebd0690-645d-49ad-9937-0e0b727ae420.sql', ' FOR SELECT TO authenticated
+(406, 'politica', 'Owner, members and admins read listing data on public.property_listing_raw_data', 'supabase/migrations/20261007045228_9ebd0690-645d-49ad-9937-0e0b727ae420.sql', 'qual', ' FOR SELECT TO authenticated
 USING (
   owner_id = auth.uid()
   OR public.has_role(auth.uid(), ''admin'')
   OR public.member_can_see_property(auth.uid(), owner_id, property_id)
 )'),
-('politica', 'Account can manage ledger on public.owner_ledger_entries', 'supabase/migrations/20261013120000_owner_ledger_and_loose_docs.sql', '
+(407, 'politica', 'Account can manage ledger on public.owner_ledger_entries', 'supabase/migrations/20261013120000_owner_ledger_and_loose_docs.sql', 'qual', '
   FOR ALL TO authenticated
   USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))
   WITH CHECK (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Account can manage loose docs on public.owner_loose_documents', 'supabase/migrations/20261013120000_owner_ledger_and_loose_docs.sql', '
+(408, 'politica', 'Account can manage loose docs on public.owner_loose_documents', 'supabase/migrations/20261013120000_owner_ledger_and_loose_docs.sql', 'qual', '
   FOR ALL TO authenticated
   USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))
   WITH CHECK (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'ai_property_playbooks_select on public.ai_property_playbooks', 'supabase/migrations/20261017160000_cerebro_continuo_playbooks.sql', '
+(409, 'politica', 'ai_property_playbooks_select on public.ai_property_playbooks', 'supabase/migrations/20261017160000_cerebro_continuo_playbooks.sql', 'qual', '
   FOR SELECT USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'ai_host_corrections_select on public.ai_host_corrections', 'supabase/migrations/20261017160000_cerebro_continuo_playbooks.sql', '
+(410, 'politica', 'ai_host_corrections_select on public.ai_host_corrections', 'supabase/migrations/20261017160000_cerebro_continuo_playbooks.sql', 'qual', '
   FOR SELECT USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'writeback_log_owner_select on public.channex_writeback_log', 'supabase/migrations/20261017200000_channex_writeback_log.sql', ' for select using (owner_id = auth.uid())'),
-('politica', 'calendar_import_select on public.channex_calendar_import', 'supabase/migrations/20261017210000_channex_calendar_import.sql', ' for select to authenticated
+(411, 'politica', 'writeback_log_owner_select on public.channex_writeback_log', 'supabase/migrations/20261017200000_channex_writeback_log.sql', 'qual', ' for select using (owner_id = auth.uid())'),
+(412, 'politica', 'calendar_import_select on public.channex_calendar_import', 'supabase/migrations/20261017210000_channex_calendar_import.sql', 'qual', ' for select to authenticated
   using (exists (select 1 from public.properties p where p.id = property_id and p.owner_id = auth.uid()))'),
-('politica', 'property_playbook_entries_access on public.property_playbook_entries', 'supabase/migrations/20261021230000_property_playbook_entries.sql', '
+(413, 'politica', 'property_playbook_entries_access on public.property_playbook_entries', 'supabase/migrations/20261021230000_property_playbook_entries.sql', 'qual', '
   FOR ALL
   USING (public.user_can_access_property(auth.uid(), property_id))
   WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'Account can manage situations on public.service_situations', 'supabase/migrations/20261023180000_service_situations.sql', '
+(414, 'politica', 'Account can manage situations on public.service_situations', 'supabase/migrations/20261023180000_service_situations.sql', 'qual', '
   FOR ALL TO authenticated
   USING (auth.uid() = account_owner_id OR public.is_account_member(auth.uid(), account_owner_id))
   WITH CHECK (auth.uid() = account_owner_id OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'ops: membros do imóvel leem a auditoria on public.guest_ai_ops_actions', 'supabase/migrations/20261107010000_guest_ai_ops_actions.sql', '
+(415, 'politica', 'ops: membros do imóvel leem a auditoria on public.guest_ai_ops_actions', 'supabase/migrations/20261107010000_guest_ai_ops_actions.sql', 'qual', '
   for select to authenticated
   using (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'decisões: membros do imóvel leem on public.guest_ai_human_decisions', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', '
+(416, 'politica', 'decisões: membros do imóvel leem on public.guest_ai_human_decisions', 'supabase/migrations/20261110200000_guest_ai_human_decisions.sql', 'qual', '
   for select to authenticated
   using (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'task_recurrences_select on public.task_recurrences', 'supabase/migrations/20261113120000_task_recurrences.sql', ' FOR SELECT TO authenticated
+(417, 'politica', 'task_recurrences_select on public.task_recurrences', 'supabase/migrations/20261113120000_task_recurrences.sql', 'qual', ' FOR SELECT TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'task_recurrences_insert on public.task_recurrences', 'supabase/migrations/20261113120000_task_recurrences.sql', ' FOR INSERT TO authenticated
+(418, 'politica', 'task_recurrences_insert on public.task_recurrences', 'supabase/migrations/20261113120000_task_recurrences.sql', 'qual', ' FOR INSERT TO authenticated
   WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'task_recurrences_update on public.task_recurrences', 'supabase/migrations/20261113120000_task_recurrences.sql', ' FOR UPDATE TO authenticated
+(419, 'politica', 'task_recurrences_update on public.task_recurrences', 'supabase/migrations/20261113120000_task_recurrences.sql', 'qual', ' FOR UPDATE TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))
   WITH CHECK (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'task_recurrences_delete on public.task_recurrences', 'supabase/migrations/20261113120000_task_recurrences.sql', ' FOR DELETE TO authenticated
+(420, 'politica', 'task_recurrences_delete on public.task_recurrences', 'supabase/migrations/20261113120000_task_recurrences.sql', 'qual', ' FOR DELETE TO authenticated
   USING (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'ocorrências: membros do imóvel leem on public.guest_ai_incidents', 'supabase/migrations/20261115000000_guest_ai_incidents.sql', '
+(421, 'politica', 'ocorrências: membros do imóvel leem on public.guest_ai_incidents', 'supabase/migrations/20261115000000_guest_ai_incidents.sql', 'qual', '
   for select to authenticated
   using (public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'ia: membros do imóvel leem turnos vigentes on public.guest_ai_turns', 'supabase/migrations/20261117200000_guest_ai_turns.sql', '
+(422, 'politica', 'ia: membros do imóvel leem turnos vigentes on public.guest_ai_turns', 'supabase/migrations/20261117200000_guest_ai_turns.sql', 'qual', '
   for select to authenticated using (expires_at > now() and public.user_can_access_property(auth.uid(), property_id))'),
-('politica', 'situações regionais: equipe da conta lê on public.guest_ai_regional_situations', 'supabase/migrations/20261126120000_atendimento_regional_instrucoes.sql', ' for select
+(423, 'politica', 'situações regionais: equipe da conta lê on public.guest_ai_regional_situations', 'supabase/migrations/20261126120000_atendimento_regional_instrucoes.sql', 'qual', ' for select
   using (owner_id = auth.uid() or has_role(auth.uid(), ''admin''::app_role) or is_account_member(auth.uid(), owner_id))'),
-('politica', 'saas admins read schema registry on public.channex_schema_registry', 'supabase/migrations/20261202150000_channex_schema_registry.sql', ' for select to authenticated
+(424, 'politica', 'saas admins read schema registry on public.channex_schema_registry', 'supabase/migrations/20261202150000_channex_schema_registry.sql', 'qual', ' for select to authenticated
       using (exists (select 1 from public.user_roles r where r.user_id = auth.uid() and r.role = ''admin''))'),
-('politica', 'assistant_budget_settings_owner_read on public.assistant_budget_settings', 'supabase/migrations/20261202180000_assistant_budget_governance.sql', '
+(425, 'politica', 'assistant_budget_settings_owner_read on public.assistant_budget_settings', 'supabase/migrations/20261202180000_assistant_budget_governance.sql', 'qual', '
   for select to authenticated using (tenant_id = auth.uid())'),
-('politica', 'assistant_turn_costs_read on public.assistant_turn_costs', 'supabase/migrations/20261202180000_assistant_budget_governance.sql', '
+(426, 'politica', 'assistant_turn_costs_read on public.assistant_turn_costs', 'supabase/migrations/20261202180000_assistant_budget_governance.sql', 'qual', '
   for select to authenticated using (user_id = auth.uid() or account_id = auth.uid())'),
-('politica', 'assistant-exports owner insert on storage.objects', 'supabase/migrations/20261202190000_assistant_exports_bucket.sql', ' for insert to authenticated
+(427, 'politica', 'assistant-exports owner insert on storage.objects', 'supabase/migrations/20261202190000_assistant_exports_bucket.sql', 'qual', ' for insert to authenticated
       with check (bucket_id = ''assistant-exports'' and (storage.foldername(name))[1] = auth.uid()::text)'),
-('politica', 'assistant-exports owner select on storage.objects', 'supabase/migrations/20261202190000_assistant_exports_bucket.sql', ' for select to authenticated
+(428, 'politica', 'assistant-exports owner select on storage.objects', 'supabase/migrations/20261202190000_assistant_exports_bucket.sql', 'qual', ' for select to authenticated
       using (bucket_id = ''assistant-exports'' and (storage.foldername(name))[1] = auth.uid()::text)'),
-('politica', 'service_role_manage_all on public.%I', 'supabase/migrations/20261205140000_security_and_performance_hardening.sql', ' FOR ALL TO service_role USING (true) WITH CHECK (true)'', t)'),
-('politica', 'account_companies_owner_read on public.account_companies', 'supabase/migrations/20261205140000_security_and_performance_hardening.sql', ' FOR SELECT TO authenticated
+(429, 'politica', 'service_role_manage_all on public.%I', 'supabase/migrations/20261205140000_security_and_performance_hardening.sql', 'qual', ' FOR ALL TO service_role USING (true) WITH CHECK (true)'', t)'),
+(430, 'politica', 'account_companies_owner_read on public.account_companies', 'supabase/migrations/20261205140000_security_and_performance_hardening.sql', 'qual', ' FOR SELECT TO authenticated
       USING ((SELECT auth.uid()) = owner_id)'),
-('politica', 'billing_terms_owner_read on public.billing_terms', 'supabase/migrations/20261205140000_security_and_performance_hardening.sql', ' FOR SELECT TO authenticated
+(431, 'politica', 'billing_terms_owner_read on public.billing_terms', 'supabase/migrations/20261205140000_security_and_performance_hardening.sql', 'qual', ' FOR SELECT TO authenticated
       USING ((SELECT auth.uid()) = owner_id)'),
-('politica', 'billing_snapshots_owner_read on public.billing_period_snapshots', 'supabase/migrations/20261205140000_security_and_performance_hardening.sql', ' FOR SELECT TO authenticated
+(432, 'politica', 'billing_snapshots_owner_read on public.billing_period_snapshots', 'supabase/migrations/20261205140000_security_and_performance_hardening.sql', 'qual', ' FOR SELECT TO authenticated
       USING ((SELECT auth.uid()) = owner_id)'),
-('politica', 'Account reads ledger on public.owner_ledger_entries', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', '
+(433, 'politica', 'Account reads ledger on public.owner_ledger_entries', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', 'qual', '
   FOR SELECT TO authenticated
   USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Clients managers insert ledger on public.owner_ledger_entries', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', '
+(434, 'politica', 'Clients managers insert ledger on public.owner_ledger_entries', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', 'qual', '
   FOR INSERT TO authenticated
   WITH CHECK (public.can_write_owner_finance(account_owner_id))'),
-('politica', 'Clients managers update ledger on public.owner_ledger_entries', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', '
+(435, 'politica', 'Clients managers update ledger on public.owner_ledger_entries', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', 'qual', '
   FOR UPDATE TO authenticated
   USING (public.can_write_owner_finance(account_owner_id))
   WITH CHECK (public.can_write_owner_finance(account_owner_id))'),
-('politica', 'Clients managers delete ledger on public.owner_ledger_entries', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', '
+(436, 'politica', 'Clients managers delete ledger on public.owner_ledger_entries', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', 'qual', '
   FOR DELETE TO authenticated
   USING (public.can_write_owner_finance(account_owner_id))'),
-('politica', 'Account reads loose docs on public.owner_loose_documents', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', '
+(437, 'politica', 'Account reads loose docs on public.owner_loose_documents', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', 'qual', '
   FOR SELECT TO authenticated
   USING (account_owner_id = auth.uid() OR public.is_account_member(auth.uid(), account_owner_id))'),
-('politica', 'Clients managers insert loose docs on public.owner_loose_documents', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', '
+(438, 'politica', 'Clients managers insert loose docs on public.owner_loose_documents', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', 'qual', '
   FOR INSERT TO authenticated
   WITH CHECK (public.can_write_owner_finance(account_owner_id))'),
-('politica', 'Clients managers update loose docs on public.owner_loose_documents', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', '
+(439, 'politica', 'Clients managers update loose docs on public.owner_loose_documents', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', 'qual', '
   FOR UPDATE TO authenticated
   USING (public.can_write_owner_finance(account_owner_id))
   WITH CHECK (public.can_write_owner_finance(account_owner_id))'),
-('politica', 'Clients managers delete loose docs on public.owner_loose_documents', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', '
+(440, 'politica', 'Clients managers delete loose docs on public.owner_loose_documents', 'supabase/migrations/20261207180000_h2_owner_finance_write_authz.sql', 'qual', '
   FOR DELETE TO authenticated
   USING (public.can_write_owner_finance(account_owner_id))')
 ),
-mascarados as (select c.*, regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
-           coalesce(c.original, ''),
+b0 as (select c.n::text as id, jsonb_build_object(c.campo, c.original) as resultado from corpus c),
+-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 7 =====
+-- Percorre TODO texto do resultado (qualquer profundidade do JSON). Cada texto é lido em um de dois modos:
+--   * modo texto: cadeia M1..M8 e detector residual da revisão 6, sem nenhuma mudança (rígido);
+--   * modo SQL: só para campos de código SQL (definicao, qual, with_check, indexdef, column_default) cuja estrutura
+--     de literais pode ser lida com segurança. Separa código de literal pela paridade das aspas simples: no código,
+--     um valor sem aspas é identificador ou expressão do SQL (não pode ser segredo); dentro de literal, tudo é
+--     tratado como no modo texto. Se o campo tiver comentário com aspas ou nome sensível, comentário de bloco,
+--     $tag$ além do $function$ externo, barra invertida antes de aspas, aspas em número ímpar ou identificador
+--     entre aspas duplas com apóstrofo, ele volta ao modo texto e o motivo é informado.
+--   * modo ACL: o texto de ACL da Q4 (acl_explicita_texto) sai intacto só se seguir exatamente a gramática
+--     papel=privilégios/concedente (papéis só com letras, dígitos, _ e -; privilégios só com as letras do
+--     PostgreSQL). Qualquer outra coisa volta ao modo texto.
+folhas as (
+  select b.id, array[]::text[] as caminho, b.resultado as valor
+  from b0 b
+  union all
+  select f.id, f.caminho || c.chave, c.valor
+  from folhas f
+  cross join lateral (
+    select k.key as chave, k.value as valor
+    from jsonb_each(case when jsonb_typeof(f.valor) = 'object' then f.valor else '{}'::jsonb end) k
+    union all
+    select (e.ord - 1)::text, e.val
+    from jsonb_array_elements(case when jsonb_typeof(f.valor) = 'array' then f.valor else '[]'::jsonb end)
+         with ordinality as e(val, ord)
+  ) c
+),
+textos as (
+  select f.id, f.caminho, f.valor #>> '{}' as original,
+         f.caminho[cardinality(f.caminho)] in ('definicao', 'qual', 'with_check', 'indexdef', 'column_default') as campo_sql,
+         f.caminho[cardinality(f.caminho)] = 'acl_explicita_texto'
+           and (f.valor #>> '{}') ~ '^([A-Za-z0-9_-]+)?=[arwdDxtmXUCTcsA*]*/[A-Za-z0-9_-]+(, ([A-Za-z0-9_-]+)?=[arwdDxtmXUCTcsA*]*/[A-Za-z0-9_-]+)*$' as campo_acl
+  from folhas f
+  where jsonb_typeof(f.valor) = 'string'
+),
+classificados as (
+  select t.id, t.caminho, t.original, t.campo_sql, t.campo_acl,
+         case
+           when not t.campo_sql then null
+           when (length(t.original) - length(replace(t.original, '''', ''))) % 2 = 1
+             then 'aspas simples em número ímpar'
+           when position(chr(92) || '''' in t.original) > 0
+             then 'barra invertida antes de aspas'
+           when regexp_count(t.original, '[$][A-Za-z_0-9]*[$]') <> regexp_count(t.original, '[$]function[$]')
+                or regexp_count(t.original, '[$]function[$]') not in (0, 2)
+             then 'string com $tag$ além do $function$ externo'
+           when t.original ~ '/[*]'
+             then 'comentário de bloco'
+           when t.original ~* ('(?<=^[^'']*(''[^'']*''[^'']*)*)--(([^''' || chr(10) || chr(13) || ']*''[^''' || chr(10) || chr(13) || ']*'')*[^''' || chr(10) || chr(13) || ']*''[^''' || chr(10) || chr(13) || ']*([' || chr(10) || chr(13) || ']|$)|[^' || chr(10) || chr(13) || ']*([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(:=|=>|=|:(?!:)|%(25)*3[Dd]|%(25)*3[Aa]))')
+             then 'comentário de linha com aspas em número ímpar ou nome sensível com separador'
+           when t.original ~ '(?<=^[^'']*(''[^'']*''[^'']*)*)"[^"]*'''
+             then 'identificador entre aspas duplas com apóstrofo'
+         end as motivo_modo_texto
+  from textos t
+),
+mascarados as (
+  select t.id, t.caminho, t.original, t.campo_sql, t.motivo_modo_texto,
+         case when t.campo_sql and t.motivo_modo_texto is null then 'sql'
+              when t.campo_acl then 'acl' else 'texto' end as modo,
+         case when t.campo_acl then t.original
+              when t.campo_sql and t.motivo_modo_texto is null
+           then regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+           coalesce(t.original, ''),
+           -- M1: credenciais em URL (esquema://usuario:senha@host)
+           '(://)[^/@[:space:]"'']+@', E'\\1[omitido]@', 'g'),
+           -- M1b: o mesmo em URL codificada, simples ou dupla (%3A%2F%2Fusuario%3Asenha%40host, %253A%252F%252F...%2540)
+           '(%(25)*3[Aa]%(25)*2[Ff]%(25)*2[Ff])[^/@[:space:]"''&?#]+(%(25)*40)', E'\\1[omitido]\\5', 'g'),
+           -- M2: JWT completo (cabeçalho.carga.assinatura)
+           'eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]*', '[omitido:jwt]', 'g'),
+           -- M3a: prefixos conhecidos de chaves (Supabase, Stripe, GitHub, GitLab, Slack)
+           '(sb_secret_|sb_publishable_|sbp_|sk_live_|sk_test_|rk_live_|rk_test_|pk_live_|pk_test_|whsec_|ghp_|gho_|ghs_|github_pat_|glpat-|xox[abprs]-)[A-Za-z0-9_.-]+', '[omitido:chave]', 'g'),
+           -- M3b: formatos com estrutura (AWS, Google, SendGrid, Resend, OpenAI/Anthropic)
+           'A(KIA|SIA)[A-Z0-9]{16}|AIza[0-9A-Za-z_-]{35}|SG[.][A-Za-z0-9_-]{16,}[.][A-Za-z0-9_-]{16,}|[[:<:]]re_[A-Za-z0-9_]{16,}|[[:<:]]sk-[A-Za-z0-9_-]{20,}', '[omitido:chave]', 'g'),
+           -- M3c: webhooks cujo segredo está no caminho da URL (Slack, Discord, Telegram)
+           '(hooks[.]slack[.]com/services/|discord(app)?[.]com/api/webhooks/|api[.]telegram[.]org/bot)[^[:space:]"''?#&]+', E'\\1[omitido]', 'g'),
+           -- M4: Bearer / Basic, com espaço literal ou codificado (%20, %2520, +) e concatenação ('Bearer ' || 'valor')
+           '(bearer|basic)([[:space:]]|%(25)*20|[+])+(''[[:space:]]*[|][|][[:space:]]*'')?([^[:space:]"'',;}&%]|%(25)*(?!(2[0Cc6]|7[Dd]|22|27|3[Bb]))[0-9A-Fa-f]{2})+', E'\\1 [omitido]', 'gi'),
+           -- S5a: código, nome FORTE (último componente key, token, secret, password...) + separador + literal entre aspas ('...', E'...', "...")
+           '(^|[^A-Za-z0-9_])(((([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([_.-]|%(25)*(5[Ff]|2[Dd]|2[Ee])))?([Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll][Ss]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Aa][Pp][Ii][Kk][Ee][Yy]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Dd]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss]|[Aa][Uu][Tt][Hh]|[Kk][Ee][Yy]|[Pp][Ww][Dd]|[Jj][Ww][Tt])|(([Xx]-|[Pp][Rr][Oo][Xx][Yy]-)?[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]))([[:space:]]+([Cc][Oo][Nn][Ss][Tt][Aa][Nn][Tt][[:space:]]+)?[A-Za-z_][A-Za-z0-9_.]*([[:space:]]+([Vv][Aa][Rr][Yy][Ii][Nn][Gg]|[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]))?([(][0-9, ]*[)])?([[][]])?([[:space:]]+[Nn][Oo][Tt][[:space:]]+[Nn][Uu][Ll][Ll])?)?(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(:=|=>|=(?!>)|:(?![:=])|[Dd][Ee][Ff][Aa][Uu][Ll][Tt](?=[[:space:]]))[[:space:]]*[(]*)(?<=^[^'']*(''[^'']*''[^'']*)*)(?![Ee]?[''"]([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[[:space:]]+[[]omitido)([Ee]?''[^'']*''|"[^"]*")', E'\\1\\2[omitido]', 'g'),
+           -- S5b: código, nome sensível + literal entre aspas que NÃO é valor de enum (minúsculas e _, ou vazio)
+           '(^|[^A-Za-z0-9_])(([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([[:space:]]+([Cc][Oo][Nn][Ss][Tt][Aa][Nn][Tt][[:space:]]+)?[A-Za-z_][A-Za-z0-9_.]*([[:space:]]+([Vv][Aa][Rr][Yy][Ii][Nn][Gg]|[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]))?([(][0-9, ]*[)])?([[][]])?([[:space:]]+[Nn][Oo][Tt][[:space:]]+[Nn][Uu][Ll][Ll])?)?(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(:=|=>|=(?!>)|:(?![:=])|[Dd][Ee][Ff][Aa][Uu][Ll][Tt](?=[[:space:]]))[[:space:]]*[(]*)(?<=^[^'']*(''[^'']*''[^'']*)*)(?![Ee]?[''"]([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[[:space:]]+[[]omitido)(?![Ee]?''([a-z]+(_[a-z]+)*)?''|"([a-z]+(_[a-z]+)*)?")([Ee]?''[^'']*''|"[^"]*")', E'\\1\\2[omitido]', 'g'),
+           -- S5c: DENTRO de literal (conninfo, URL, JSON), nome sensível + separador: qualquer valor
+           '(^|[^A-Za-z0-9_])(([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(:=|=>|=(?!>)|:(?![:=])|[Dd][Ee][Ff][Aa][Uu][Ll][Tt](?=[[:space:]]))[[:space:]]*)(?<=^[^'']*''([^'']*''[^'']*'')*[^'']*)(?![''"]{0,2}([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[[:space:]]+[[]omitido)("[^"]*"|[^[:space:],&;}"'')]+)', E'\\1\\2[omitido]', 'g'),
+           -- S5d: código, nome sensível + valor sem aspas que NÃO é expressão SQL (identificador minúsculo, palavra-chave, função, número curto, $n)
+           '(^|[^A-Za-z0-9_])(([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([[:space:]]+([Cc][Oo][Nn][Ss][Tt][Aa][Nn][Tt][[:space:]]+)?[A-Za-z_][A-Za-z0-9_.]*([[:space:]]+([Vv][Aa][Rr][Yy][Ii][Nn][Gg]|[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]))?([(][0-9, ]*[)])?([[][]])?([[:space:]]+[Nn][Oo][Tt][[:space:]]+[Nn][Uu][Ll][Ll])?)?(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(:=|=>|=(?!>)|:(?![:=])|[Dd][Ee][Ff][Aa][Uu][Ll][Tt](?=[[:space:]]))[[:space:]]*)(?<=^[^'']*(''[^'']*''[^'']*)*)(?!(([a-z_][a-z0-9_]*|(NULL|TRUE|FALSE|CASE|ANY|ALL|SOME|NOT|EXISTS|ARRAY|ROW|NEW|OLD|DEFAULT|COALESCE|NULLIF|GREATEST|LEAST|CURRENT_DATE|CURRENT_TIMESTAMP|CURRENT_USER|SESSION_USER|LOCALTIMESTAMP)|[A-Z][A-Z_]*(?=[[:space:]]*[(.]))([.][A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_$])|-?[0-9]{1,5}([.][0-9]+)?(?![A-Za-z0-9_.])|[$][0-9]+(?![0-9])|[(]|[''"]|[Ee]''|[[]))(?![''"]{0,2}([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[[:space:]]+[[]omitido)([^[:space:],&;}"'')(]+)', E'\\1\\2[omitido]', 'g'),
+           -- M5e: nome sensível + separador CODIFICADO (%3D %3A, simples ou duplo); valor entre %22...%22 ou até delimitador codificado
+           '(^|[^A-Za-z0-9_])(([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(%(25)*3[Dd]|%(25)*3[Aa])([[:space:]]|%(25)*20)*)(?!(bearer|basic)[[:space:]]+[[]omitido)("[^"]*"|''[^'']*''|%(25)*22([^%]|%(25)*(?!22)[0-9A-Fa-f]{2})*%(25)*22|([^[:space:],&;}"'')%]|%(25)*(?!(2[0Cc6]|7[Dd]|22|27|3[Bb]))[0-9A-Fa-f]{2})+)', E'\\1\\2[omitido]', 'gi'),
+           -- S6a: sequência opaca longa (40+ base64url com dígito), exceto identificador minúsculo em trechos curtos (snake_case, prefixo--UUID)
+           '(?![_-]*[a-z0-9]{1,12}([_-]{1,2}[a-z0-9]{1,12})+([^A-Za-z0-9_+=-]|$))(?=[A-Za-z0-9_+=-]*[0-9])[A-Za-z0-9_+=-]{40,}', '[omitido:longo]', 'g'),
+           -- M6b: sequência opaca longa (40+ base64 com dígito)
+           '(?=[A-Za-z0-9+/]*[0-9])[A-Za-z0-9+/]{40,}={0,2}', '[omitido:longo]', 'g'),
+           -- M7: hexadecimal longo (32+)
+           '[0-9A-Fa-f]{32,}', '[omitido:hex]', 'g'),
+           -- S8: literal opaco: 24+ caracteres e um trecho CONTÍNUO de 16+ letras/dígitos (+ / =) com letra e dígito (UUID, nomes e versões ficam)
+           '''(?=[A-Za-z0-9_+/=.-]{24,}'')[A-Za-z0-9_+/=.-]*(?=[A-Za-z0-9+/=]*[0-9])(?=[A-Za-z0-9+/=]*[A-Za-z])[A-Za-z0-9+/=]{16,}[A-Za-z0-9_+/=.-]*''', '''[omitido:literal]''', 'g'),
+           -- S5p1: par jsonb_build_object('nome', 'valor') com nome FORTE: qualquer valor
+           '''((([A-Za-z0-9_.-]*[_.-])?([Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll][Ss]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Aa][Pp][Ii][Kk][Ee][Yy]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Dd]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss]|[Aa][Uu][Tt][Hh]|[Kk][Ee][Yy]|[Pp][Ww][Dd]|[Jj][Ww][Tt])|(([Xx]-|[Pp][Rr][Oo][Xx][Yy]-)?[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn])))''[[:space:]]*,[[:space:]]*[Ee]?''[^'']*''', E'''\\1'', ''[omitido]''', 'g'),
+           -- S5p2: par com nome sensível e valor que NÃO é enum
+           '''([A-Za-z0-9_-]*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])[A-Za-z0-9_-]*)''[[:space:]]*,[[:space:]]*[Ee]?''(?!([a-z]+(_[a-z]+)*)?'')[^'']*''', E'''\\1'', ''[omitido]''', 'g'),
+           -- S5p3: par com aspas dobradas dentro de literal (EXECUTE '... ''apikey'', ''valor'' ...')
+           '''''([A-Za-z0-9_-]*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])[A-Za-z0-9_-]*)''''[[:space:]]*,[[:space:]]*''''[^'']*''''', E'''''\\1'''', ''''[omitido]''''', 'g')
+           else regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+           coalesce(t.original, ''),
            -- M1: credenciais em URL (esquema://usuario:senha@host)
            '(://)[^/@[:space:]"'']+@', E'\\1[omitido]@', 'g'),
            -- M1b: o mesmo em URL codificada, simples ou dupla (%3A%2F%2Fusuario%3Asenha%40host, %253A%252F%252F...%2540)
@@ -4217,8 +4319,35 @@ mascarados as (select c.*, regexp_replace(regexp_replace(regexp_replace(regexp_r
            -- M8: literal SQL opaco entre aspas simples (24+ caracteres, com letra e dígito), mesmo sem nome sensível
            '''(?=[A-Za-z0-9_+/=.-]*[0-9])(?=[A-Za-z0-9_+/=.-]*[A-Za-z])[A-Za-z0-9_+/=.-]{24,}''', '''[omitido:literal]''', 'g'),
            -- M5b: pares jsonb_build_object('nome', 'valor') com nome sensível
-           '''([A-Za-z0-9_-]*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)[A-Za-z0-9_-]*)''[[:space:]]*,[[:space:]]*''[^'']*''', E'''\\1'', ''[omitido]''', 'gi') as mascarado from corpus c),
-avaliado as (select m.*, ((m.mascarado ~* 'eyJ[A-Za-z0-9_-]{8,}'
+           '''([A-Za-z0-9_-]*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)[A-Za-z0-9_-]*)''[[:space:]]*,[[:space:]]*''[^'']*''', E'''\\1'', ''[omitido]''', 'gi'),
+           -- M5d (revisão 7): declaração PL/pgSQL 'nome tipo := literal' (o tipo separa o nome do separador)
+           '(^|[^A-Za-z0-9_])(([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([[:space:]]+(constant[[:space:]]+)?[a-z_][a-z0-9_.]*([[:space:]]+(varying|precision))?([(][0-9, ]*[)])?([[][]])?([[:space:]]+not[[:space:]]+null)?)[[:space:]]*(:=|=|default[[:space:]])[[:space:]]*)([Ee]?''[^'']*''|"[^"]*")', E'\\1\\2[omitido]', 'gi')
+         end as mascarado
+  from classificados t
+),
+seguros as (
+  select m.id, m.caminho, m.original, m.campo_sql, m.modo, m.motivo_modo_texto,
+         case
+           when m.modo = 'acl' then m.original
+           when m.modo = 'sql' and (m.mascarado ~ '((([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([_.-]|%(25)*(5[Ff]|2[Dd]|2[Ee])))?([Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll][Ss]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Aa][Pp][Ii][Kk][Ee][Yy]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Dd]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss]|[Aa][Uu][Tt][Hh]|[Kk][Ee][Yy]|[Pp][Ww][Dd]|[Jj][Ww][Tt])|(([Xx]-|[Pp][Rr][Oo][Xx][Yy]-)?[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]))([[:space:]]+([Cc][Oo][Nn][Ss][Tt][Aa][Nn][Tt][[:space:]]+)?[A-Za-z_][A-Za-z0-9_.]*([[:space:]]+([Vv][Aa][Rr][Yy][Ii][Nn][Gg]|[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]))?([(][0-9, ]*[)])?([[][]])?([[:space:]]+[Nn][Oo][Tt][[:space:]]+[Nn][Uu][Ll][Ll])?)?(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(:=|=>|=(?!>)|:(?![:=])|[Dd][Ee][Ff][Aa][Uu][Ll][Tt](?=[[:space:]]))[[:space:]]*[(]*(?<=^[^'']*(''[^'']*''[^'']*)*)(?![Ee]?[''"]([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[[:space:]]+[[]omitido)[Ee]?[''"][A-Za-z0-9]'
+            or m.mascarado ~ '([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([[:space:]]+([Cc][Oo][Nn][Ss][Tt][Aa][Nn][Tt][[:space:]]+)?[A-Za-z_][A-Za-z0-9_.]*([[:space:]]+([Vv][Aa][Rr][Yy][Ii][Nn][Gg]|[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]))?([(][0-9, ]*[)])?([[][]])?([[:space:]]+[Nn][Oo][Tt][[:space:]]+[Nn][Uu][Ll][Ll])?)?(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(:=|=>|=(?!>)|:(?![:=])|[Dd][Ee][Ff][Aa][Uu][Ll][Tt](?=[[:space:]]))[[:space:]]*[(]*(?<=^[^'']*(''[^'']*''[^'']*)*)(?![Ee]?[''"]([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[[:space:]]+[[]omitido)(?![Ee]?''([a-z]+(_[a-z]+)*)?''|"([a-z]+(_[a-z]+)*)?")[Ee]?[''"][A-Za-z0-9]'
+            or m.mascarado ~ '([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(:=|=>|=(?!>)|:(?![:=])|[Dd][Ee][Ff][Aa][Uu][Ll][Tt](?=[[:space:]]))[[:space:]]*(?<=^[^'']*''([^'']*''[^'']*'')*[^'']*)(?![''"]{0,2}([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[[:space:]]+[[]omitido)[''"]{0,2}[A-Za-z0-9]'
+            or m.mascarado ~ '([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([[:space:]]+([Cc][Oo][Nn][Ss][Tt][Aa][Nn][Tt][[:space:]]+)?[A-Za-z_][A-Za-z0-9_.]*([[:space:]]+([Vv][Aa][Rr][Yy][Ii][Nn][Gg]|[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]))?([(][0-9, ]*[)])?([[][]])?([[:space:]]+[Nn][Oo][Tt][[:space:]]+[Nn][Uu][Ll][Ll])?)?(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(:=|=>|=(?!>)|:(?![:=])|[Dd][Ee][Ff][Aa][Uu][Ll][Tt](?=[[:space:]]))[[:space:]]*(?<=^[^'']*(''[^'']*''[^'']*)*)(?!(([a-z_][a-z0-9_]*|(NULL|TRUE|FALSE|CASE|ANY|ALL|SOME|NOT|EXISTS|ARRAY|ROW|NEW|OLD|DEFAULT|COALESCE|NULLIF|GREATEST|LEAST|CURRENT_DATE|CURRENT_TIMESTAMP|CURRENT_USER|SESSION_USER|LOCALTIMESTAMP)|[A-Z][A-Z_]*(?=[[:space:]]*[(.]))([.][A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_$])|-?[0-9]{1,5}([.][0-9]+)?(?![A-Za-z0-9_.])|[$][0-9]+(?![0-9])|[(]|[''"]|[Ee]''|[[]))(?![''"]{0,2}([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])[[:space:]]+[[]omitido)[A-Za-z0-9]'
+            or m.mascarado ~ '''(([A-Za-z0-9_.-]*[_.-])?([Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll][Ss]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Aa][Pp][Ii][Kk][Ee][Yy]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Dd]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Tt][Oo][Kk][Ee][Nn]|[Pp][Aa][Ss][Ss]|[Aa][Uu][Tt][Hh]|[Kk][Ee][Yy]|[Pp][Ww][Dd]|[Jj][Ww][Tt])|(([Xx]-|[Pp][Rr][Oo][Xx][Yy]-)?[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]))''[[:space:]]*,[[:space:]]*[Ee]?''[^''[]'
+            or m.mascarado ~ '''[A-Za-z0-9_-]*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])[A-Za-z0-9_-]*''[[:space:]]*,[[:space:]]*[Ee]?''(?!([a-z]+(_[a-z]+)*)?'')[^''[]'
+            or m.mascarado ~ '''''[A-Za-z0-9_-]*([Aa][Uu][Tt][Hh]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|[Ss][Ii][Gg][Nn][Aa][Tt][Uu][Rr][Ee]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Ss][Ee][Ss][Ss][Ii][Oo][Nn]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])[A-Za-z0-9_-]*''''[[:space:]]*,[[:space:]]*''''[^''[]'
+            or m.mascarado ~* 'eyJ[A-Za-z0-9_-]{8,}'
+            or m.mascarado ~* '(sb_secret_|sb_publishable_|sbp_|sk_live_|sk_test_|rk_live_|rk_test_|whsec_|ghp_|gho_|ghs_|github_pat_|glpat-)'
+            or m.mascarado ~* '[[:<:]]sk-[A-Za-z0-9_-]{20,}'
+            or m.mascarado ~* '(bearer|basic)([[:space:]]|%(25)*20|[+])+[A-Za-z0-9]'
+            or m.mascarado ~* '(bearer|basic)[[:space:]]*''[[:space:]]*[|][|][[:space:]]*''[A-Za-z0-9]'
+            or m.mascarado ~* '([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(%(25)*22|")?''?(::[A-Za-z_]+)?[[:space:])]*(%(25)*3[Dd]|%(25)*3[Aa])([[:space:]]|%(25)*20)*(%(25)*22|["''])?(?!(bearer|basic)[[:space:]]+[[]omitido)[A-Za-z0-9]'
+            or m.mascarado ~* '://[^/@[:space:]]+:[^/@[:space:]]+@'
+            or m.mascarado ~* '%(25)*3[Aa]%(25)*2[Ff]%(25)*2[Ff][^/@[:space:]]+%(25)*3[Aa][^/@[:space:]]+%(25)*40'
+            or m.mascarado ~* '%(25)*(3[0-9]|4[1-9A-Fa-f]|5[0-9Aa]|6[1-9A-Fa-f]|7[0-9Aa])'
+            or m.mascarado ~* '(hooks[.]slack[.]com/services/|discord(app)?[.]com/api/webhooks/|api[.]telegram[.]org/bot)[A-Za-z0-9]')
+             then '[omitido: possível segredo não mascarado com segurança]'
+           when m.modo = 'texto' and (m.mascarado ~* 'eyJ[A-Za-z0-9_-]{8,}'
             or m.mascarado ~* '(sb_secret_|sb_publishable_|sbp_|sk_live_|sk_test_|rk_live_|rk_test_|whsec_|ghp_|gho_|ghs_|github_pat_|glpat-)'
             or m.mascarado ~* '[[:<:]]sk-[A-Za-z0-9_-]{20,}'
             or m.mascarado ~* '(bearer|basic)([[:space:]]|%(25)*20|[+])+[A-Za-z0-9]'
@@ -4228,8 +4357,59 @@ avaliado as (select m.*, ((m.mascarado ~* 'eyJ[A-Za-z0-9_-]{8,}'
             or m.mascarado ~* '%(25)*3[Aa]%(25)*2[Ff]%(25)*2[Ff][^/@[:space:]]+%(25)*3[Aa][^/@[:space:]]+%(25)*40'
             or m.mascarado ~* '%(25)*(3[0-9]|4[1-9A-Fa-f]|5[0-9Aa]|6[1-9A-Fa-f]|7[0-9Aa])'
             or m.mascarado ~* '(hooks[.]slack[.]com/services/|discord(app)?[.]com/api/webhooks/|api[.]telegram[.]org/bot)[A-Za-z0-9]'
-            or m.mascarado ~* '''[A-Za-z0-9_-]*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)[A-Za-z0-9_-]*''[[:space:]]*,[[:space:]]*''[^''[]')) as residual from mascarados m)
-select tipo, nome, arquivo, length(original) as tamanho,
-       case when residual then 'OMITIDO' when mascarado = original then 'INALTERADO' else 'MASCARADO' end as resultado,
-       case when not residual and mascarado <> original then mascarado end as texto_mascarado
-from avaliado order by tipo, nome;
+            or m.mascarado ~* '''[A-Za-z0-9_-]*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)[A-Za-z0-9_-]*''[[:space:]]*,[[:space:]]*''[^''[]'
+            or m.mascarado ~* '([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*(auth|token|secret|key|pass|pwd|signature|cookie|session|credential)([A-Za-z0-9_-]|%(25)*(5[Ff]|2[Dd]|2[Ee]))*([[:space:]]+(constant[[:space:]]+)?[a-z_][a-z0-9_.]*([[:space:]]+(varying|precision))?([(][0-9, ]*[)])?([[][]])?([[:space:]]+not[[:space:]]+null)?)[[:space:]]*(:=|=|default[[:space:]])[[:space:]]*[Ee]?[''"][A-Za-z0-9]')
+             then '[omitido: possível segredo não mascarado com segurança]'
+           else m.mascarado
+         end as texto_seguro
+  from mascarados m
+),
+alteradas as (
+  select s.id, s.caminho, s.texto_seguro,
+         row_number() over (partition by s.id order by s.caminho) as n
+  from seguros s
+  where s.texto_seguro is distinct from s.original
+),
+reconstrucao as (
+  select b.id, 0::bigint as n, b.resultado as doc
+  from b0 b
+  union all
+  select r.id, r.n + 1, jsonb_set(r.doc, a.caminho, to_jsonb(a.texto_seguro))
+  from reconstrucao r
+  join alteradas a on a.id = r.id and a.n = r.n + 1
+),
+protegido as (
+  select distinct on (r.id) r.id, r.doc
+  from reconstrucao r
+  order by r.id, r.n desc
+),
+contagem as (
+  select s.id,
+         count(*) filter (where s.texto_seguro is distinct from s.original) as textos_alterados_pela_mascara,
+         count(*) filter (where s.texto_seguro like '[omitido: %') as textos_omitidos_inteiros,
+         count(*) filter (where s.modo = 'sql') as campos_sql_lidos_por_contexto,
+         count(*) filter (where s.campo_sql and s.modo = 'texto') as campos_sql_em_modo_texto,
+         coalesce(jsonb_agg(jsonb_build_object(
+             'caminho', array_to_string(s.caminho, '.'),
+             'modo', s.modo,
+             'motivo_do_modo_texto', s.motivo_modo_texto,
+             'situacao', case when s.original like '[omitido: %' then 'omitido inteiro pela própria consulta'
+                              when s.texto_seguro like '[omitido: %' then 'omitido inteiro'
+                              when s.texto_seguro is distinct from s.original
+                                then 'mascarado em ' || regexp_count(s.texto_seguro, '[[]omitido') || ' trecho(s)'
+                              else 'intacto' end)
+           order by s.caminho)
+           filter (where s.texto_seguro is distinct from s.original or s.texto_seguro like '[omitido: %'
+                    or (s.campo_sql and s.modo = 'texto')), '[]'::jsonb)
+           as textos_nao_exibidos_integralmente
+  from seguros s
+  group by s.id
+)
+-- ===== FIM DO MOTOR =====
+select c.tipo, c.nome, c.arquivo, length(c.original) as tamanho, s.modo, s.motivo_modo_texto,
+       case when s.texto_seguro = c.original then 'INALTERADO'
+            when s.texto_seguro like '[omitido: %' then 'OMITIDO' else 'MASCARADO' end as resultado,
+       case when s.texto_seguro <> c.original then s.texto_seguro end as texto_protegido
+from corpus c
+join seguros s on s.id = c.n::text and s.caminho = array[c.campo]
+order by c.tipo, c.nome, c.n;

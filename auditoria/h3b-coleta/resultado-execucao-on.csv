@@ -1,160 +1,546 @@
-id,condicao,entrada,esperado,classe_obtida,obtido,saida_da_mascara_antes_do_detector,residual_acionado,segredo_ausente,estrutura_preservada,aprovado
-P01,JWT completo solto,token antigo eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM fim,MASCARADO,MASCARADO,token antigo [omitido:jwt] fim,token antigo [omitido:jwt] fim,f,t,t,t
-P02,Authorization: Bearer em JSON,"{""Authorization"":""Bearer FAKEtoken123abcDEF456""}",MASCARADO,MASCARADO,"{""Authorization"":[omitido]}","{""Authorization"":[omitido]}",f,t,t,t
-P03,Authorization: Bearer com JWT em headers:=,"headers:='{""Authorization"": ""Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM""}'::jsonb",MASCARADO,MASCARADO,"headers:='{""Authorization"": [omitido]}'::jsonb","headers:='{""Authorization"": [omitido]}'::jsonb",f,t,t,t
-P04,cabeçalho apikey em JSON,"{""apikey"":""fakeShortKey99""}",MASCARADO,MASCARADO,"{""apikey"":[omitido]}","{""apikey"":[omitido]}",f,t,t,t
-P05,apikey em jsonb_build_object,"jsonb_build_object('apikey', 'fakeShortKey77', 'Content-Type', 'application/json')",MASCARADO,MASCARADO,"jsonb_build_object('apikey', '[omitido]', 'Content-Type', 'application/json')","jsonb_build_object('apikey', '[omitido]', 'Content-Type', 'application/json')",f,t,t,t
-P06,Authorization em jsonb_build_object,"jsonb_build_object('Authorization', 'Bearer fakeTok55', 'x', 1)",MASCARADO,MASCARADO,"jsonb_build_object('Authorization', '[omitido]', 'x', 1)","jsonb_build_object('Authorization', '[omitido]', 'x', 1)",f,t,t,t
-P07,cabeçalho x-api-key,"{""x-api-key"": ""FAKEXAPIKEY0001""}",MASCARADO,MASCARADO,"{""x-api-key"": [omitido]}","{""x-api-key"": [omitido]}",f,t,t,t
-P08,prefixo sb_secret_,key sb_secret_FAKEfakeFAKE1234567890abc,MASCARADO,MASCARADO,key [omitido:chave],key [omitido:chave],f,t,t,t
-P09,prefixo sb_publishable_,sb_publishable_FAKEpub0987654321zzz,MASCARADO,MASCARADO,[omitido:chave],[omitido:chave],f,t,t,t
-P10,Stripe sk_live_,sk_live_FAKE51Habcdefghijklmnop,MASCARADO,MASCARADO,[omitido:chave],[omitido:chave],f,t,t,t
-P11,GitHub ghp_,ghp_FAKEaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,MASCARADO,MASCARADO,[omitido:chave],[omitido:chave],f,t,t,t
-P12,AWS AKIA,aws AKIAFAKEFAKEFAKE1234 ok,MASCARADO,MASCARADO,aws [omitido:chave] ok,aws [omitido:chave] ok,f,t,t,t
-P13,Google AIza,AIzaFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE123,MASCARADO,MASCARADO,[omitido:chave],[omitido:chave],f,t,t,t
-P14,parâmetro de URL api_key,https://api.example.com/v1/x?api_key=FAKEQ1234&lang=pt,MASCARADO,MASCARADO,https://api.example.com/v1/x?api_key=[omitido]&lang=pt,https://api.example.com/v1/x?api_key=[omitido]&lang=pt,f,t,t,t
-P15,parâmetro de URL apikey,https://api.example.com/v1/x?apikey=FAKEQ5678,MASCARADO,MASCARADO,https://api.example.com/v1/x?apikey=[omitido],https://api.example.com/v1/x?apikey=[omitido],f,t,t,t
-P16,parâmetro de URL token,https://h.example.com/cb?id=7&token=FAKETOK9,MASCARADO,MASCARADO,https://h.example.com/cb?id=7&token=[omitido],https://h.example.com/cb?id=7&token=[omitido],f,t,t,t
-P17,parâmetro de URL key,https://maps.example.com/api?key=FAKEKEYZ&q=a,MASCARADO,MASCARADO,https://maps.example.com/api?key=[omitido]&q=a,https://maps.example.com/api?key=[omitido]&q=a,f,t,t,t
-P18,parâmetro de URL password,https://h.example.com/login?user=a&password=FAKEPASS1,MASCARADO,MASCARADO,https://h.example.com/login?user=a&password=[omitido],https://h.example.com/login?user=a&password=[omitido],f,t,t,t
-P19,URL de conexão postgres com senha,postgresql://app_user:FAKEdbPass!@db.example.com:5432/postgres,MASCARADO,MASCARADO,postgresql://[omitido]@db.example.com:5432/postgres,postgresql://[omitido]@db.example.com:5432/postgres,f,t,t,t
-P20,URL https com usuário e senha,https://admin:FAKEhttpPw@hooks.example.com/x,MASCARADO,MASCARADO,https://[omitido]@hooks.example.com/x,https://[omitido]@hooks.example.com/x,f,t,t,t
-P21,conninfo password=,host=db.example.com user=app password=FAKEconnPw dbname=postgres,MASCARADO,MASCARADO,host=db.example.com user=app password=[omitido] dbname=postgres,host=db.example.com user=app password=[omitido] dbname=postgres,f,t,t,t
-P22,return_message com JWT após Bearer,"ERROR: 401 invalid token ""Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM""",MASCARADO,MASCARADO,"ERROR: 401 invalid token ""Bearer [omitido]""","ERROR: 401 invalid token ""Bearer [omitido]""",f,t,t,t
-P23,return_message com apikey em JSON,"response: {""message"":""bad"",""apikey"":""FAKERET111""}",MASCARADO,MASCARADO,"response: {""message"":""bad"",""apikey"":[omitido]}","response: {""message"":""bad"",""apikey"":[omitido]}",f,t,t,t
-P24,segredo opaco longo (base64),secretvalue FAKEbase64QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0123456789,MASCARADO,MASCARADO,secretvalue [omitido:longo],secretvalue [omitido:longo],f,t,t,t
-P25,hexadecimal longo,sig 0123456789abcdef0123456789abcdef0123,MASCARADO,MASCARADO,sig [omitido:hex],sig [omitido:hex],f,t,t,t
-P26,Authorization: Basic,Authorization: Basic RkFLRTpGQUtFcGFzcw==,MASCARADO,MASCARADO,Authorization: Basic [omitido],Authorization: Basic [omitido],f,t,t,t
-P27,client_secret em formulário,grant_type=client_credentials&client_secret=FAKECS42,MASCARADO,MASCARADO,grant_type=client_credentials&client_secret=[omitido],grant_type=client_credentials&client_secret=[omitido],f,t,t,t
-P28,cabeçalho em texto (apikey: valor),apikey: FAKEhdr31,MASCARADO,MASCARADO,apikey: [omitido],apikey: [omitido],f,t,t,t
-P29,service_role_key em JSON,"{""service_role_key"": ""FAKEsrk77""}",MASCARADO,MASCARADO,"{""service_role_key"": [omitido]}","{""service_role_key"": [omitido]}",f,t,t,t
-P30,atribuição plpgsql :=,v_secret := 'FAKEplsql1';,MASCARADO,MASCARADO,v_secret := [omitido];,v_secret := [omitido];,f,t,t,t
-P31,argumento nomeado =>,fn(api_key => 'FAKEnamed2'),MASCARADO,MASCARADO,fn(api_key => [omitido]),fn(api_key => [omitido]),f,t,t,t
-P32,cabeçalho customizado X-Custom-Auth,"{""X-Custom-Auth"": ""FAKEcust3""}",MASCARADO,MASCARADO,"{""X-Custom-Auth"": [omitido]}","{""X-Custom-Auth"": [omitido]}",f,t,t,t
-P33,cookie de sessão,Cookie: session=FAKEsess4,MASCARADO,MASCARADO,Cookie: [omitido],Cookie: [omitido],f,t,t,t
-P34,return_message com senha em conninfo,could not connect: password=FAKEret5 host=x,MASCARADO,MASCARADO,could not connect: password=[omitido] host=x,could not connect: password=[omitido] host=x,f,t,t,t
-P35,JWT truncado em 2 partes (rede de segurança),falha: token eyJhbGciOiJIUzI1NiJ9.eyJmYWtlIjp0cnVlfQ no cabeçalho,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],falha: token eyJhbGciOiJIUzI1NiJ9.eyJmYWtlIjp0cnVlfQ no cabeçalho,t,t,t,t
-P36,sb_secret_ partido por quebra de linha (rede de segurança),"x sb_secret_
-FAKEbroken6",OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],"x sb_secret_
-FAKEbroken6",t,t,t,t
-N01,comando sem segredo (http_post só com URL),"select net.http_post(url:='https://abcd.supabase.co/functions/v1/auto-checkout-scan', body:='{}'::jsonb)",INALTERADO,INALTERADO,"select net.http_post(url:='https://abcd.supabase.co/functions/v1/auto-checkout-scan', body:='{}'::jsonb)","select net.http_post(url:='https://abcd.supabase.co/functions/v1/auto-checkout-scan', body:='{}'::jsonb)",f,t,t,t
-N02,cabeçalho Content-Type,"jsonb_build_object('Content-Type', 'application/json')",INALTERADO,INALTERADO,"jsonb_build_object('Content-Type', 'application/json')","jsonb_build_object('Content-Type', 'application/json')",f,t,t,t
-N03,return_message comum,1 row,INALTERADO,INALTERADO,1 row,1 row,f,t,t,t
-N04,erro sem segredo,ERROR: function net.http_post(url => text) does not exist,INALTERADO,INALTERADO,ERROR: function net.http_post(url => text) does not exist,ERROR: function net.http_post(url => text) does not exist,f,t,t,t
-N05,UUID com hífens,property 6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b ok,INALTERADO,INALTERADO,property 6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b ok,property 6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b ok,f,t,t,t
-N06,SQL simples e agenda,select public.run_auto_checkout_scan(); -- */5 * * * *,INALTERADO,INALTERADO,select public.run_auto_checkout_scan(); -- */5 * * * *,select public.run_auto_checkout_scan(); -- */5 * * * *,f,t,t,t
-N07,URL com parâmetros inofensivos,https://api.example.com/v1/x?lang=pt&page=2,INALTERADO,INALTERADO,https://api.example.com/v1/x?lang=pt&page=2,https://api.example.com/v1/x?lang=pt&page=2,f,t,t,t
-N08,corpo JSON inofensivo,"body:='{""kind"":""checkout"",""range"":""today""}'::jsonb",INALTERADO,INALTERADO,"body:='{""kind"":""checkout"",""range"":""today""}'::jsonb","body:='{""kind"":""checkout"",""range"":""today""}'::jsonb",f,t,t,t
-N09,leitura do Vault pelo nome,(select decrypted_secret from vault.decrypted_secrets where name = 'cron_url'),INALTERADO,INALTERADO,(select decrypted_secret from vault.decrypted_secrets where name = 'cron_url'),(select decrypted_secret from vault.decrypted_secrets where name = 'cron_url'),f,t,t,t
-N10,timeout e Content-Type,"timeout_milliseconds := 5000, headers := jsonb_build_object('Content-Type', 'application/json')",INALTERADO,INALTERADO,"timeout_milliseconds := 5000, headers := jsonb_build_object('Content-Type', 'application/json')","timeout_milliseconds := 5000, headers := jsonb_build_object('Content-Type', 'application/json')",f,t,t,t
-C01,combinação: URL com senha + token na query + Bearer concatenado + apikey sb_secret no mesmo comando,"select net.http_post(url:='https://u:FAKEc1pw@x.example.com/f?token=FAKEc1tok', headers:=jsonb_build_object('Authorization','Bearer '||'FAKEc1bear', 'apikey','sb_secret_FAKEc1sb000000'))",MASCARADO,MASCARADO,"select net.http_post(url:='https://[omitido]@x.example.com/f?token=[omitido]', headers:=jsonb_build_object('Authorization', '[omitido]', 'apikey', '[omitido]'))","select net.http_post(url:='https://[omitido]@x.example.com/f?token=[omitido]', headers:=jsonb_build_object('Authorization', '[omitido]', 'apikey', '[omitido]'))",f,t,t,t
-C02,dois JWTs diferentes no mesmo texto,old=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM new=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlMiJ9.RkFLRXNpZ25hdHVyZTJGQUtF,MASCARADO,MASCARADO,old=[omitido:jwt] new=[omitido:jwt],old=[omitido:jwt] new=[omitido:jwt],f,t,t,t
-C03,return_message com Bearer e apikey,"{""error"":""forbidden"",""sent"":{""Authorization"":""Bearer FAKEc3bear"",""apikey"":""FAKEc3key""}}",MASCARADO,MASCARADO,"{""error"":""forbidden"",""sent"":{""Authorization"":[omitido],""apikey"":[omitido]}}","{""error"":""forbidden"",""sent"":{""Authorization"":[omitido],""apikey"":[omitido]}}",f,t,t,t
-C04,mesmo segredo repetido três vezes,apikey=FAKEc4rep; retry apikey=FAKEc4rep; final apikey=FAKEc4rep,MASCARADO,MASCARADO,apikey=[omitido]; retry apikey=[omitido]; final apikey=[omitido],apikey=[omitido]; retry apikey=[omitido]; final apikey=[omitido],f,t,t,t
-C05,"URL com senha, token na query e fragmento",https://svc:FAKEc5pw@h.example.com/p?a=1&access_token=FAKEc5tok#frag,MASCARADO,MASCARADO,https://[omitido]@h.example.com/p?a=1&access_token=[omitido],https://[omitido]@h.example.com/p?a=1&access_token=[omitido],f,t,t,t
-C06,JWT + Stripe + AWS na mesma linha de erro,ERROR jwt=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlMiJ9.RkFLRXNpZ25hdHVyZTJGQUtF stripe=sk_test_FAKEc6abcdefghijkl aws=AKIAFAKEC6FAKEC61234,MASCARADO,MASCARADO,ERROR jwt=[omitido:jwt] stripe=[omitido:chave] aws=[omitido:chave],ERROR jwt=[omitido:jwt] stripe=[omitido:chave] aws=[omitido:chave],f,t,t,t
-V01,AUTHORIZATION: BEARER em maiúsculas,AUTHORIZATION: BEARER FAKEv1up,MASCARADO,MASCARADO,AUTHORIZATION: BEARER [omitido],AUTHORIZATION: BEARER [omitido],f,t,t,t
-V02,ApiKey= com maiúsculas mistas,ApiKey=FAKEv2mix,MASCARADO,MASCARADO,ApiKey=[omitido],ApiKey=[omitido],f,t,t,t
-V03,Password: com inicial maiúscula,Password: FAKEv3pw,MASCARADO,MASCARADO,Password: [omitido],Password: [omitido],f,t,t,t
-V04,SB_SECRET_ em maiúsculas (prefixo fora do padrão),SB_SECRET_FAKEv4uppercase,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],SB_SECRET_FAKEv4uppercase,t,t,t,t
-V05,bearer em minúsculas,bearer fakev5lower,MASCARADO,MASCARADO,bearer [omitido],bearer [omitido],f,t,t,t
-V06,APIKEY em JSON maiúsculo,"{""APIKEY"":""FAKEv6""}",MASCARADO,MASCARADO,"{""APIKEY"":[omitido]}","{""APIKEY"":[omitido]}",f,t,t,t
-V07,Sk_Live_ com maiúsculas mistas,Sk_Live_FAKEv7mixedcase,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],Sk_Live_FAKEv7mixedcase,t,t,t,t
-V08,x-API-Key: com maiúsculas mistas,x-API-Key: FAKEv8hdr,MASCARADO,MASCARADO,x-API-Key: [omitido],x-API-Key: [omitido],f,t,t,t
-U01,"token dentro de URL codificada (%3F, %3D, %26)",https://h.example.com/cb?next=%2Fpay%3Ftoken%3DFAKEu1tok%26x%3D1,MASCARADO,MASCARADO,https://h.example.com/cb?next=%2Fpay%3Ftoken%3D[omitido]%26x%3D1,https://h.example.com/cb?next=%2Fpay%3Ftoken%3D[omitido]%26x%3D1,f,t,t,t
-U02,usuário e senha em URL codificada (%3A%2F%2F ... %40),https://h.example.com/r?redirect=https%3A%2F%2Fadmin%3AFAKEu2pw%40h2.example.com%2Fx,MASCARADO,MASCARADO,https://h.example.com/r?redirect=https%3A%2F%2F[omitido]%40h2.example.com%2Fx,https://h.example.com/r?redirect=https%3A%2F%2F[omitido]%40h2.example.com%2Fx,f,t,t,t
-U03,Authorization%3A%20Bearer%20 codificado,headers=Authorization%3A%20Bearer%20FAKEu3tok,MASCARADO,MASCARADO,headers=Authorization%3A%20Bearer [omitido],headers=Authorization%3A%20Bearer [omitido],f,t,t,t
-U04,nome do parâmetro codificado (api%5Fkey),https://h.example.com/x?api%5Fkey=FAKEu4,MASCARADO,MASCARADO,https://h.example.com/x?api%5Fkey=[omitido],https://h.example.com/x?api%5Fkey=[omitido],f,t,t,t
-U05,JSON codificado (%22apikey%22%3A%22...%22),q=%7B%22apikey%22%3A%22FAKEu5%22%7D,MASCARADO,MASCARADO,q=%7B%22apikey%22%3A[omitido]%7D,q=%7B%22apikey%22%3A[omitido]%7D,f,t,t,t
-U06,separador codificado em minúsculas (%3d),https://h.example.com/x?state=1&token%3dFAKEu6lower,MASCARADO,MASCARADO,https://h.example.com/x?state=1&token%3d[omitido],https://h.example.com/x?state=1&token%3d[omitido],f,t,t,t
-U07,Bearer com + (formulário codificado),Authorization=Bearer+FAKEu7plus,MASCARADO,MASCARADO,Authorization=Bearer [omitido],Authorization=Bearer [omitido],f,t,t,t
-K01,nome com _ codificado (%5F) e parâmetro seguinte,https://h.example.com/x?client%5Fsecret=FAKEk01&lang=pt,MASCARADO,MASCARADO,https://h.example.com/x?client%5Fsecret=[omitido]&lang=pt,https://h.example.com/x?client%5Fsecret=[omitido]&lang=pt,f,t,t,t
-K02,nome com _ codificado em minúsculas (%5f),https://h.example.com/x?api%5fkey=FAKEk02,MASCARADO,MASCARADO,https://h.example.com/x?api%5fkey=[omitido],https://h.example.com/x?api%5fkey=[omitido],f,t,t,t
-K03,"token em URL aninhada (%3F, %3D, %26) preservando o parâmetro seguinte",next=%2Fcb%3Ftoken%3DFAKEk03%26lang%3Dpt,MASCARADO,MASCARADO,next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt,next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt,f,t,t,t
-K04,"JSON codificado com apikey, hex em minúsculas (%7b %22 %3a)",q=%7b%22apikey%22%3a%22FAKEk04%22%7d,MASCARADO,MASCARADO,q=%7b%22apikey%22%3a[omitido]%7d,q=%7b%22apikey%22%3a[omitido]%7d,f,t,t,t
-K05,JSON codificado com authorization e Bearer%20,h=%7B%22authorization%22%3A%22Bearer%20FAKEk05%22%7D,MASCARADO,MASCARADO,h=%7B%22authorization%22%3A[omitido]%7D,h=%7B%22authorization%22%3A[omitido]%7D,f,t,t,t
-K06,JSON codificado com token e outro campo depois,%7B%22token%22%3A%22FAKEk06%22%2C%22x%22%3A%221%22%7D,MASCARADO,MASCARADO,%7B%22token%22%3A[omitido]%2C%22x%22%3A%221%22%7D,%7B%22token%22%3A[omitido]%2C%22x%22%3A%221%22%7D,f,t,t,t
-K07,JSON codificado com SECRET em maiúsculas,%7B%22SECRET%22%3A%22FAKEk07%22%7D,MASCARADO,MASCARADO,%7B%22SECRET%22%3A[omitido]%7D,%7B%22SECRET%22%3A[omitido]%7D,f,t,t,t
-K08,JSON codificado com maiúsculas e minúsculas misturadas (%7b ... %3A ... %7D),%7b%22ApiKey%22%3A%22FAKEk08%22%7D,MASCARADO,MASCARADO,%7b%22ApiKey%22%3A[omitido]%7D,%7b%22ApiKey%22%3A[omitido]%7D,f,t,t,t
-K09,token em URL aninhada com codificação dupla (%253D),r=https%253A%252F%252Fh.example.com%252Fcb%253Ftoken%253DFAKEk09,MASCARADO,MASCARADO,r=https%253A%252F%252Fh.example.com%252Fcb%253Ftoken%253D[omitido],r=https%253A%252F%252Fh.example.com%252Fcb%253Ftoken%253D[omitido],f,t,t,t
-K10,usuário e senha em URL aninhada com codificação dupla (%253A ... %2540),r=https%253A%252F%252Fadm%253AFAKEk10%2540h.example.com%252Fx,MASCARADO,MASCARADO,r=https%253A%252F%252F[omitido]%2540h.example.com%252Fx,r=https%253A%252F%252F[omitido]%2540h.example.com%252Fx,f,t,t,t
-K11,"nome sensível partido por letra codificada (to%6Ben): máscara não reconhece, detector residual omite",x=to%6Ben%3DFAKEk11,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],x=to%6Ben%3DFAKEk11,t,t,t,t
-K12,nome sensível inteiro codificado (%61%70%69%6B%65%79): detector residual omite,%61%70%69%6B%65%79%3DFAKEk12,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],%61%70%69%6B%65%79%3DFAKEk12,t,t,t,t
-K13,separador e espaço codificados (apikey%3A%20valor),apikey%3A%20FAKEk13,MASCARADO,MASCARADO,apikey%3A%20[omitido],apikey%3A%20[omitido],f,t,t,t
-K14,_ codificado com separador de codificação dupla (api%5Fkey%253D),api%5Fkey%253DFAKEk14,MASCARADO,MASCARADO,api%5Fkey%253D[omitido],api%5Fkey%253D[omitido],f,t,t,t
-K15,password em query aninhada entre outros parâmetros,cb=%3Fuser%3Da%26password%3DFAKEk15%26lang%3Dpt,MASCARADO,MASCARADO,cb=%3Fuser%3Da%26password%3D[omitido]%26lang%3Dpt,cb=%3Fuser%3Da%26password%3D[omitido]%26lang%3Dpt,f,t,t,t
-K16,Bearer com %2B dentro do token,Authorization: Bearer abc%2BFAKEk16,MASCARADO,MASCARADO,Authorization: Bearer [omitido],Authorization: Bearer [omitido],f,t,t,t
-K17,legítimo: acento codificado em UTF-8 (%C3%A9),https://h.example.com/x?q=caf%C3%A9&lang=pt,INALTERADO,INALTERADO,https://h.example.com/x?q=caf%C3%A9&lang=pt,https://h.example.com/x?q=caf%C3%A9&lang=pt,f,t,t,t
-K18,legítimo: caminho e query aninhados sem nome sensível,next=%2Fdashboard%3Ftab%3Dreservas,INALTERADO,INALTERADO,next=%2Fdashboard%3Ftab%3Dreservas,next=%2Fdashboard%3Ftab%3Dreservas,f,t,t,t
-K19,legítimo: JSON codificado sem nome sensível,q=%7B%22kind%22%3A%22checkout%22%7D,INALTERADO,INALTERADO,q=%7B%22kind%22%3A%22checkout%22%7D,q=%7B%22kind%22%3A%22checkout%22%7D,f,t,t,t
-K20,legítimo: texto codificado com vírgula e %25,msg=sucesso%20total%2C%20100%25,INALTERADO,INALTERADO,msg=sucesso%20total%2C%20100%25,msg=sucesso%20total%2C%20100%25,f,t,t,t
-K21,legítimo: nome com 'key' codificado sem separador,name=monkey%5Fpatch,INALTERADO,INALTERADO,name=monkey%5Fpatch,name=monkey%5Fpatch,f,t,t,t
-K22,legítimo: padrões de LIKE e formato de data no comando,"select to_char(now(), 'YYYY-MM-DD') where jobname like '%ops-push%'",INALTERADO,INALTERADO,"select to_char(now(), 'YYYY-MM-DD') where jobname like '%ops-push%'","select to_char(now(), 'YYYY-MM-DD') where jobname like '%ops-push%'",f,t,t,t
-K23,legítimo: caminho codificado contendo 'keys' sem separador,path=%2Fapi%2Fkeys%2Flist,INALTERADO,INALTERADO,path=%2Fapi%2Fkeys%2Flist,path=%2Fapi%2Fkeys%2Flist,f,t,t,t
-K24,"aspas codificadas sem fechamento: máscara não reconhece, detector residual omite",auth%3D%22FAKEk24,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],auth%3D%22FAKEk24,t,t,t,t
-K25,Bearer com espaço de codificação dupla (%2520),Bearer%2520FAKEk25,MASCARADO,MASCARADO,Bearer [omitido],Bearer [omitido],f,t,t,t
-R01,referência \1 em M1 (URL com credencial) preservada nos dois modos,postgresql://u:FAKEr01@db.example.com/x,MASCARADO,MASCARADO,postgresql://[omitido]@db.example.com/x,postgresql://[omitido]@db.example.com/x,f,t,t,t
-R02,referências \1 e \5 em M1b (URL codificada),r=https%3A%2F%2Fu%3AFAKEr02%40h.example.com,MASCARADO,MASCARADO,r=https%3A%2F%2F[omitido]%40h.example.com,r=https%3A%2F%2F[omitido]%40h.example.com,f,t,t,t
-R03,referências \1 e \5 em M1b (codificação dupla),r=https%253A%252F%252Fu%253AFAKEr03%2540h.example.com,MASCARADO,MASCARADO,r=https%253A%252F%252F[omitido]%2540h.example.com,r=https%253A%252F%252F[omitido]%2540h.example.com,f,t,t,t
-R04,referência \1 em M3c (webhook),https://hooks.slack.com/services/T0/B0/FAKEr04,MASCARADO,MASCARADO,https://hooks.slack.com/services/[omitido],https://hooks.slack.com/services/[omitido],f,t,t,t
-R05,referência \1 em M4 (Bearer),Authorization: Bearer FAKEr05,MASCARADO,MASCARADO,Authorization: Bearer [omitido],Authorization: Bearer [omitido],f,t,t,t
-R06,referências \1 e \2 em M5 (query string),https://h.example.com/x?api_key=FAKEr06&lang=pt,MASCARADO,MASCARADO,https://h.example.com/x?api_key=[omitido]&lang=pt,https://h.example.com/x?api_key=[omitido]&lang=pt,f,t,t,t
-R07,referências \1 e \2 em M5e (separador codificado),next=%2Fcb%3Ftoken%3DFAKEr07%26lang%3Dpt,MASCARADO,MASCARADO,next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt,next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt,f,t,t,t
-R08,referência \1 em M5b (jsonb_build_object),"jsonb_build_object('apikey', 'FAKEr08', 'x', 1)",MASCARADO,MASCARADO,"jsonb_build_object('apikey', '[omitido]', 'x', 1)","jsonb_build_object('apikey', '[omitido]', 'x', 1)",f,t,t,t
-R09,referências em M5 com := e literal entre aspas,v_secret := 'FAKEr09';,MASCARADO,MASCARADO,v_secret := [omitido];,v_secret := [omitido];,f,t,t,t
-R10,referência \1 em M4 (Basic),Authorization: Basic RkFLRXIxMA==,MASCARADO,MASCARADO,Authorization: Basic [omitido],Authorization: Basic [omitido],f,t,t,t
-D01,definição de função com apikey literal no cabeçalho,"perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', 'FAKEd01'));",MASCARADO,MASCARADO,"perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', '[omitido]'));","perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', '[omitido]'));",f,t,t,t
-D02,definição legítima de guarda (permissão e erro),"if not has_member_permission(v_owner, auth.uid(), 'operation_edit') then raise exception 'sem permissão' using errcode = '42501'; end if;",INALTERADO,INALTERADO,"if not has_member_permission(v_owner, auth.uid(), 'operation_edit') then raise exception 'sem permissão' using errcode = '42501'; end if;","if not has_member_permission(v_owner, auth.uid(), 'operation_edit') then raise exception 'sem permissão' using errcode = '42501'; end if;",f,t,t,t
-D03,falso positivo aceito: variável v_token recebe função,v_token := gen_random_uuid()::text;,MASCARADO,MASCARADO,v_token := [omitido])::text;,v_token := [omitido])::text;,f,t,t,t
-D04,definição de função com senha em conninfo,perform dblink_connect('host=db.example.com user=app password=FAKEd04');,MASCARADO,MASCARADO,perform dblink_connect('host=db.example.com user=app password=[omitido]');,perform dblink_connect('host=db.example.com user=app password=[omitido]');,f,t,t,t
-D05,definição legítima com RAISE e format,"raise notice 'chegada % em %', v_id, v_data;",INALTERADO,INALTERADO,"raise notice 'chegada % em %', v_id, v_data;","raise notice 'chegada % em %', v_id, v_data;",f,t,t,t
-D06,definição legítima com LIKE,where jobname like '%auto-checkout%' and status = 'failed',INALTERADO,INALTERADO,where jobname like '%auto-checkout%' and status = 'failed',where jobname like '%auto-checkout%' and status = 'failed',f,t,t,t
-D07,expressão de política legítima,"(user_can_access_property(property_id) AND has_member_permission(owner_id, auth.uid(), 'operation_edit'::member_permission))",INALTERADO,INALTERADO,"(user_can_access_property(property_id) AND has_member_permission(owner_id, auth.uid(), 'operation_edit'::member_permission))","(user_can_access_property(property_id) AND has_member_permission(owner_id, auth.uid(), 'operation_edit'::member_permission))",f,t,t,t
-D08,expressão de política comparando cabeçalho com literal secreto (formato pg_get_expr),"((current_setting('request.headers'::text, true))::json ->> 'x-api-key'::text) = 'FAKEd08'::text",MASCARADO,MASCARADO,"((current_setting('request.headers'::text, true))::json ->> 'x-api-key'::text) = [omitido]::text","((current_setting('request.headers'::text, true))::json ->> 'x-api-key'::text) = [omitido]::text",f,t,t,t
-D09,definição de gatilho com webhook no argumento,CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://hooks.slack.com/services/T0/B0/FAKEd09'),MASCARADO,MASCARADO,CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://hooks.slack.com/services/[omitido]'),CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://hooks.slack.com/services/[omitido]'),f,t,t,t
-D10,valor padrão de coluna com chave Stripe,'sk_live_FAKEd10abcdefghijkl'::text,MASCARADO,MASCARADO,'[omitido:chave]'::text,'[omitido:chave]'::text,f,t,t,t
-D11,definição de índice legítima,"CREATE UNIQUE INDEX uq_x ON public.guest_arrival_status USING btree (log_id, kind) WHERE (status <> 'cancelled'::text)",INALTERADO,INALTERADO,"CREATE UNIQUE INDEX uq_x ON public.guest_arrival_status USING btree (log_id, kind) WHERE (status <> 'cancelled'::text)","CREATE UNIQUE INDEX uq_x ON public.guest_arrival_status USING btree (log_id, kind) WHERE (status <> 'cancelled'::text)",f,t,t,t
-D12,restrição CHECK legítima,"CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'no_show'::text])))",INALTERADO,INALTERADO,"CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'no_show'::text])))","CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'no_show'::text])))",f,t,t,t
-D13,jobname arbitrário contendo segredo,auto-checkout token=FAKEd13,MASCARADO,MASCARADO,auto-checkout token=[omitido],auto-checkout token=[omitido],f,t,t,t
-D14,jobname legítimo,auto-checkout-scan,INALTERADO,INALTERADO,auto-checkout-scan,auto-checkout-scan,f,t,t,t
-D15,schedule legítimo,*/5 * * * *,INALTERADO,INALTERADO,*/5 * * * *,*/5 * * * *,f,t,t,t
-D16,nome de papel legítimo,authenticator,INALTERADO,INALTERADO,authenticator,authenticator,f,t,t,t
-D17,nome de parâmetro legítimo,pgrst.db_max_rows,INALTERADO,INALTERADO,pgrst.db_max_rows,pgrst.db_max_rows,f,t,t,t
-D18,status do pg_cron,succeeded,INALTERADO,INALTERADO,succeeded,succeeded,f,t,t,t
-D19,leitura do Vault pelo nome dentro de função,select decrypted_secret into v_key from vault.decrypted_secrets where name = 'ops_push_key';,INALTERADO,INALTERADO,select decrypted_secret into v_key from vault.decrypted_secrets where name = 'ops_push_key';,select decrypted_secret into v_key from vault.decrypted_secrets where name = 'ops_push_key';,f,t,t,t
-D20,falso positivo aceito: v_secret recebe current_setting,v_secret := current_setting('app.settings.jwt_secret');,MASCARADO,MASCARADO,v_secret := [omitido]'app.settings.jwt_secret');,v_secret := [omitido]'app.settings.jwt_secret');,f,t,t,t
-D21,literal opaco longo sem nome sensível dentro de função,v_hook := 'Ab12Cd34Ef56Gh78Ij90Kl12';,MASCARADO,MASCARADO,v_hook := '[omitido:literal]';,v_hook := '[omitido:literal]';,f,t,t,t
-D22,falso positivo aceito: UUID literal em função,if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then,MASCARADO,MASCARADO,if auth.uid() = '[omitido:literal]'::uuid then,if auth.uid() = '[omitido:literal]'::uuid then,f,t,t,t
-D23,literal de versão legítimo curto,v_versao := 'system.2026-12-06.1';,INALTERADO,INALTERADO,v_versao := 'system.2026-12-06.1';,v_versao := 'system.2026-12-06.1';,f,t,t,t
-W01,Slack webhook (segredo no caminho),https://hooks.slack.com/services/T0FAKE/B0FAKE/FAKEslackPathSecret,MASCARADO,MASCARADO,https://hooks.slack.com/services/[omitido],https://hooks.slack.com/services/[omitido],f,t,t,t
-W02,Discord webhook (segredo no caminho),https://discord.com/api/webhooks/123456/FAKEdiscordTok,MASCARADO,MASCARADO,https://discord.com/api/webhooks/[omitido],https://discord.com/api/webhooks/[omitido],f,t,t,t
-W03,Telegram bot (token no caminho),https://api.telegram.org/bot123456:FAKEtgTok/sendMessage,MASCARADO,MASCARADO,https://api.telegram.org/bot[omitido],https://api.telegram.org/bot[omitido],f,t,t,t
-W04,OpenAI sk-proj-,key sk-proj-FAKEFAKEFAKEFAKEFAKE1234,MASCARADO,MASCARADO,key [omitido:chave],key [omitido:chave],f,t,t,t
-W05,Anthropic sk-ant-,sk-ant-api03-FAKEFAKEFAKEFAKEFAKE,MASCARADO,MASCARADO,[omitido:chave],[omitido:chave],f,t,t,t
-W06,Resend re_,send re_FAKE1234567890abcdef ok,MASCARADO,MASCARADO,send [omitido:chave] ok,send [omitido:chave] ok,f,t,t,t
-Q01,palavra com 'key' sem separador,keyboard layout updated,INALTERADO,INALTERADO,keyboard layout updated,keyboard layout updated,f,t,t,t
-Q02,palavra 'tokens' em texto,tokens processados 12,INALTERADO,INALTERADO,tokens processados 12,tokens processados 12,f,t,t,t
-Q03,'password' em frase,password reset email sent to guest,INALTERADO,INALTERADO,password reset email sent to guest,password reset email sent to guest,f,t,t,t
-Q04,caminho com 'keys',/rest/v1/rpc/get_api_keys_count,INALTERADO,INALTERADO,/rest/v1/rpc/get_api_keys_count,/rest/v1/rpc/get_api_keys_count,f,t,t,t
-Q05,nome longo de função sem dígito (>40 caracteres),select public.reconcile_superseded_stays_and_postponed_checkouts_for_all(),INALTERADO,INALTERADO,select public.reconcile_superseded_stays_and_postponed_checkouts_for_all(),select public.reconcile_superseded_stays_and_postponed_checkouts_for_all(),f,t,t,t
-Q06,'sk-' no meio de palavra,risk-assessment-report,INALTERADO,INALTERADO,risk-assessment-report,risk-assessment-report,f,t,t,t
-Q07,'re_' no meio de identificador,ignore_conflicts_on_insert_or_update,INALTERADO,INALTERADO,ignore_conflicts_on_insert_or_update,ignore_conflicts_on_insert_or_update,f,t,t,t
-Q08,'eyJ' curto em prosa,prefixo eyJ indica JSON,INALTERADO,INALTERADO,prefixo eyJ indica JSON,prefixo eyJ indica JSON,f,t,t,t
-Q09,prefixo parecido com sb_,sb_temp_table,INALTERADO,INALTERADO,sb_temp_table,sb_temp_table,f,t,t,t
-Q10,pk_ que não é chave Stripe,pk_id = 42,INALTERADO,INALTERADO,pk_id = 42,pk_id = 42,f,t,t,t
-Q11,AKIA em minúsculas (não é chave AWS),akiafakefakefake1234,INALTERADO,INALTERADO,akiafakefakefake1234,akiafakefakefake1234,f,t,t,t
-Q12,sk- curto,sk-short,INALTERADO,INALTERADO,sk-short,sk-short,f,t,t,t
-Q13,métrica com sinal de igual,status=succeeded duration=1532ms,INALTERADO,INALTERADO,status=succeeded duration=1532ms,status=succeeded duration=1532ms,f,t,t,t
-Q14,URL de função Supabase sem segredo,https://abcd.supabase.co/functions/v1/auto-checkout-scan,INALTERADO,INALTERADO,https://abcd.supabase.co/functions/v1/auto-checkout-scan,https://abcd.supabase.co/functions/v1/auto-checkout-scan,f,t,t,t
-Q15,data e hora ISO,timestamp 2026-12-07T20:25:38Z,INALTERADO,INALTERADO,timestamp 2026-12-07T20:25:38Z,timestamp 2026-12-07T20:25:38Z,f,t,t,t
-Q16,concatenação de objetos JSON inofensivos,"jsonb_build_object('Content-Type','application/json') || jsonb_build_object('x-run','1')",INALTERADO,INALTERADO,"jsonb_build_object('Content-Type','application/json') || jsonb_build_object('x-run','1')","jsonb_build_object('Content-Type','application/json') || jsonb_build_object('x-run','1')",f,t,t,t
-F01,falso positivo aceito: 'basic' em prosa,basic plan activated,MASCARADO,MASCARADO,basic [omitido] activated,basic [omitido] activated,f,t,t,t
-F02,falso positivo aceito: nome com 'key' e separador,monkey=banana,MASCARADO,MASCARADO,monkey=[omitido],monkey=[omitido],f,t,t,t
-F03,falso positivo aceito: 'author' contém 'auth',author_id=42,MASCARADO,MASCARADO,author_id=[omitido],author_id=[omitido],f,t,t,t
-F04,falso positivo aceito: UUID sem hífens (32 hex),id a1b2c3d4e5f60718293a4b5c6d7e8f90,MASCARADO,MASCARADO,id [omitido:hex],id [omitido:hex],f,t,t,t
-F05,falso positivo aceito: Bearer concatenado com Vault perde só o literal 'Bearer ',"jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))",MASCARADO,MASCARADO,"jsonb_build_object('Authorization', '[omitido]' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))","jsonb_build_object('Authorization', '[omitido]' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))",f,t,t,t
-F06,falso positivo aceito: identificador longo com dígito,public.reconcile_superseded_stays_v2_and_postponed_checkouts,MASCARADO,MASCARADO,public.[omitido:longo],public.[omitido:longo],f,t,t,t
-E01,limitação: segredo curto sem nome nem prefixo,valor X9fAkE7q,INALTERADO,INALTERADO,valor X9fAkE7q,valor X9fAkE7q,f,t,t,t
-E02,limitação: sequência longa sem dígito (40+),QUJDREVGRhSktMTUPUFFSURVVldYWVphYmNkZWZnaGlqaxtABCDEFGHIJ,INALTERADO,INALTERADO,QUJDREVGRhSktMTUPUFFSURVVldYWVphYmNkZWZnaGlqaxtABCDEFGHIJ,QUJDREVGRhSktMTUPUFFSURVVldYWVphYmNkZWZnaGlqaxtABCDEFGHIJ,f,t,t,t
-E03,limitação: literal secreto curto ANTES do nome sensível,"('FAKEe03'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",INALTERADO,INALTERADO,"('FAKEe03'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))","('FAKEe03'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",f,t,t,t
-E04,literal secreto longo antes do nome sensível (pego pelo literal opaco),"('Zz98Yy87Xx76Ww65Vv54Uu43'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",MASCARADO,MASCARADO,"('[omitido:literal]'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))","('[omitido:literal]'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",f,t,t,t
+id,grupo,campo,condicao,entrada,esperado,classe_obtida,obtido,modo_esperado,modo_obtido,motivo_modo_texto,segredo_ausente,estrutura_preservada,aprovado
+C01/texto,157-texto,texto_livre,combinação: URL com senha + token na query + Bearer concatenado + apikey sb_secret no mesmo comando,"select net.http_post(url:='https://u:FAKEc1pw@x.example.com/f?token=FAKEc1tok', headers:=jsonb_build_object('Authorization','Bearer '||'FAKEc1bear', 'apikey','sb_secret_FAKEc1sb000000'))",MASCARADO,MASCARADO,"select net.http_post(url:='https://[omitido]@x.example.com/f?token=[omitido]', headers:=jsonb_build_object('Authorization', '[omitido]', 'apikey', '[omitido]'))",texto,texto,,t,t,t
+C02/texto,157-texto,texto_livre,dois JWTs diferentes no mesmo texto,old=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM new=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlMiJ9.RkFLRXNpZ25hdHVyZTJGQUtF,MASCARADO,MASCARADO,old=[omitido:jwt] new=[omitido:jwt],texto,texto,,t,t,t
+C03/texto,157-texto,texto_livre,return_message com Bearer e apikey,"{""error"":""forbidden"",""sent"":{""Authorization"":""Bearer FAKEc3bear"",""apikey"":""FAKEc3key""}}",MASCARADO,MASCARADO,"{""error"":""forbidden"",""sent"":{""Authorization"":[omitido],""apikey"":[omitido]}}",texto,texto,,t,t,t
+C04/texto,157-texto,texto_livre,mesmo segredo repetido três vezes,apikey=FAKEc4rep; retry apikey=FAKEc4rep; final apikey=FAKEc4rep,MASCARADO,MASCARADO,apikey=[omitido]; retry apikey=[omitido]; final apikey=[omitido],texto,texto,,t,t,t
+C05/texto,157-texto,texto_livre,"URL com senha, token na query e fragmento",https://svc:FAKEc5pw@h.example.com/p?a=1&access_token=FAKEc5tok#frag,MASCARADO,MASCARADO,https://[omitido]@h.example.com/p?a=1&access_token=[omitido],texto,texto,,t,t,t
+C06/texto,157-texto,texto_livre,JWT + Stripe + AWS na mesma linha de erro,ERROR jwt=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlMiJ9.RkFLRXNpZ25hdHVyZTJGQUtF stripe=sk_test_FAKEc6abcdefghijkl aws=AKIAFAKEC6FAKEC61234,MASCARADO,MASCARADO,ERROR jwt=[omitido:jwt] stripe=[omitido:chave] aws=[omitido:chave],texto,texto,,t,t,t
+D01/texto,157-texto,texto_livre,definição de função com apikey literal no cabeçalho,"perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', 'FAKEd01'));",MASCARADO,MASCARADO,"perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', '[omitido]'));",texto,texto,,t,t,t
+D02/texto,157-texto,texto_livre,definição legítima de guarda (permissão e erro),"if not has_member_permission(v_owner, auth.uid(), 'operation_edit') then raise exception 'sem permissão' using errcode = '42501'; end if;",INALTERADO,INALTERADO,"if not has_member_permission(v_owner, auth.uid(), 'operation_edit') then raise exception 'sem permissão' using errcode = '42501'; end if;",texto,texto,,t,t,t
+D03/texto,157-texto,texto_livre,falso positivo aceito: variável v_token recebe função,v_token := gen_random_uuid()::text;,MASCARADO,MASCARADO,v_token := [omitido])::text;,texto,texto,,t,t,t
+D04/texto,157-texto,texto_livre,definição de função com senha em conninfo,perform dblink_connect('host=db.example.com user=app password=FAKEd04');,MASCARADO,MASCARADO,perform dblink_connect('host=db.example.com user=app password=[omitido]');,texto,texto,,t,t,t
+D05/texto,157-texto,texto_livre,definição legítima com RAISE e format,"raise notice 'chegada % em %', v_id, v_data;",INALTERADO,INALTERADO,"raise notice 'chegada % em %', v_id, v_data;",texto,texto,,t,t,t
+D06/texto,157-texto,texto_livre,definição legítima com LIKE,where jobname like '%auto-checkout%' and status = 'failed',INALTERADO,INALTERADO,where jobname like '%auto-checkout%' and status = 'failed',texto,texto,,t,t,t
+D07/texto,157-texto,texto_livre,expressão de política legítima,"(user_can_access_property(property_id) AND has_member_permission(owner_id, auth.uid(), 'operation_edit'::member_permission))",INALTERADO,INALTERADO,"(user_can_access_property(property_id) AND has_member_permission(owner_id, auth.uid(), 'operation_edit'::member_permission))",texto,texto,,t,t,t
+D08/texto,157-texto,texto_livre,expressão de política comparando cabeçalho com literal secreto (formato pg_get_expr),"((current_setting('request.headers'::text, true))::json ->> 'x-api-key'::text) = 'FAKEd08'::text",MASCARADO,MASCARADO,"((current_setting('request.headers'::text, true))::json ->> 'x-api-key'::text) = [omitido]::text",texto,texto,,t,t,t
+D09/texto,157-texto,texto_livre,definição de gatilho com webhook no argumento,CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://hooks.slack.com/services/T0/B0/FAKEd09'),MASCARADO,MASCARADO,CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://hooks.slack.com/services/[omitido]'),texto,texto,,t,t,t
+D10/texto,157-texto,texto_livre,valor padrão de coluna com chave Stripe,'sk_live_FAKEd10abcdefghijkl'::text,MASCARADO,MASCARADO,'[omitido:chave]'::text,texto,texto,,t,t,t
+D11/texto,157-texto,texto_livre,definição de índice legítima,"CREATE UNIQUE INDEX uq_x ON public.guest_arrival_status USING btree (log_id, kind) WHERE (status <> 'cancelled'::text)",INALTERADO,INALTERADO,"CREATE UNIQUE INDEX uq_x ON public.guest_arrival_status USING btree (log_id, kind) WHERE (status <> 'cancelled'::text)",texto,texto,,t,t,t
+D12/texto,157-texto,texto_livre,restrição CHECK legítima,"CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'no_show'::text])))",INALTERADO,INALTERADO,"CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'no_show'::text])))",texto,texto,,t,t,t
+D13/texto,157-texto,texto_livre,jobname arbitrário contendo segredo,auto-checkout token=FAKEd13,MASCARADO,MASCARADO,auto-checkout token=[omitido],texto,texto,,t,t,t
+D14/texto,157-texto,texto_livre,jobname legítimo,auto-checkout-scan,INALTERADO,INALTERADO,auto-checkout-scan,texto,texto,,t,t,t
+D15/texto,157-texto,texto_livre,schedule legítimo,*/5 * * * *,INALTERADO,INALTERADO,*/5 * * * *,texto,texto,,t,t,t
+D16/texto,157-texto,texto_livre,nome de papel legítimo,authenticator,INALTERADO,INALTERADO,authenticator,texto,texto,,t,t,t
+D17/texto,157-texto,texto_livre,nome de parâmetro legítimo,pgrst.db_max_rows,INALTERADO,INALTERADO,pgrst.db_max_rows,texto,texto,,t,t,t
+D18/texto,157-texto,texto_livre,status do pg_cron,succeeded,INALTERADO,INALTERADO,succeeded,texto,texto,,t,t,t
+D19/texto,157-texto,texto_livre,leitura do Vault pelo nome dentro de função,select decrypted_secret into v_key from vault.decrypted_secrets where name = 'ops_push_key';,INALTERADO,INALTERADO,select decrypted_secret into v_key from vault.decrypted_secrets where name = 'ops_push_key';,texto,texto,,t,t,t
+D20/texto,157-texto,texto_livre,falso positivo aceito: v_secret recebe current_setting,v_secret := current_setting('app.settings.jwt_secret');,MASCARADO,MASCARADO,v_secret := [omitido]'app.settings.jwt_secret');,texto,texto,,t,t,t
+D21/texto,157-texto,texto_livre,literal opaco longo sem nome sensível dentro de função,v_hook := 'Ab12Cd34Ef56Gh78Ij90Kl12';,MASCARADO,MASCARADO,v_hook := '[omitido:literal]';,texto,texto,,t,t,t
+D22/texto,157-texto,texto_livre,falso positivo aceito: UUID literal em função,if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then,MASCARADO,MASCARADO,if auth.uid() = '[omitido:literal]'::uuid then,texto,texto,,t,t,t
+D23/texto,157-texto,texto_livre,literal de versão legítimo curto,v_versao := 'system.2026-12-06.1';,INALTERADO,INALTERADO,v_versao := 'system.2026-12-06.1';,texto,texto,,t,t,t
+E01/texto,157-texto,texto_livre,limitação: segredo curto sem nome nem prefixo,valor X9fAkE7q,INALTERADO,INALTERADO,valor X9fAkE7q,texto,texto,,t,t,t
+E02/texto,157-texto,texto_livre,limitação: sequência longa sem dígito (40+),QUJDREVGRhSktMTUPUFFSURVVldYWVphYmNkZWZnaGlqaxtABCDEFGHIJ,INALTERADO,INALTERADO,QUJDREVGRhSktMTUPUFFSURVVldYWVphYmNkZWZnaGlqaxtABCDEFGHIJ,texto,texto,,t,t,t
+E03/texto,157-texto,texto_livre,limitação: literal secreto curto ANTES do nome sensível,"('FAKEe03'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",INALTERADO,INALTERADO,"('FAKEe03'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",texto,texto,,t,t,t
+E04/texto,157-texto,texto_livre,literal secreto longo antes do nome sensível (pego pelo literal opaco),"('Zz98Yy87Xx76Ww65Vv54Uu43'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",MASCARADO,MASCARADO,"('[omitido:literal]'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",texto,texto,,t,t,t
+F01/texto,157-texto,texto_livre,falso positivo aceito: 'basic' em prosa,basic plan activated,MASCARADO,MASCARADO,basic [omitido] activated,texto,texto,,t,t,t
+F02/texto,157-texto,texto_livre,falso positivo aceito: nome com 'key' e separador,monkey=banana,MASCARADO,MASCARADO,monkey=[omitido],texto,texto,,t,t,t
+F03/texto,157-texto,texto_livre,falso positivo aceito: 'author' contém 'auth',author_id=42,MASCARADO,MASCARADO,author_id=[omitido],texto,texto,,t,t,t
+F04/texto,157-texto,texto_livre,falso positivo aceito: UUID sem hífens (32 hex),id a1b2c3d4e5f60718293a4b5c6d7e8f90,MASCARADO,MASCARADO,id [omitido:hex],texto,texto,,t,t,t
+F05/texto,157-texto,texto_livre,falso positivo aceito: Bearer concatenado com Vault perde só o literal 'Bearer ',"jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))",MASCARADO,MASCARADO,"jsonb_build_object('Authorization', '[omitido]' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))",texto,texto,,t,t,t
+F06/texto,157-texto,texto_livre,falso positivo aceito: identificador longo com dígito,public.reconcile_superseded_stays_v2_and_postponed_checkouts,MASCARADO,MASCARADO,public.[omitido:longo],texto,texto,,t,t,t
+K01/texto,157-texto,texto_livre,nome com _ codificado (%5F) e parâmetro seguinte,https://h.example.com/x?client%5Fsecret=FAKEk01&lang=pt,MASCARADO,MASCARADO,https://h.example.com/x?client%5Fsecret=[omitido]&lang=pt,texto,texto,,t,t,t
+K02/texto,157-texto,texto_livre,nome com _ codificado em minúsculas (%5f),https://h.example.com/x?api%5fkey=FAKEk02,MASCARADO,MASCARADO,https://h.example.com/x?api%5fkey=[omitido],texto,texto,,t,t,t
+K03/texto,157-texto,texto_livre,"token em URL aninhada (%3F, %3D, %26) preservando o parâmetro seguinte",next=%2Fcb%3Ftoken%3DFAKEk03%26lang%3Dpt,MASCARADO,MASCARADO,next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt,texto,texto,,t,t,t
+K04/texto,157-texto,texto_livre,"JSON codificado com apikey, hex em minúsculas (%7b %22 %3a)",q=%7b%22apikey%22%3a%22FAKEk04%22%7d,MASCARADO,MASCARADO,q=%7b%22apikey%22%3a[omitido]%7d,texto,texto,,t,t,t
+K05/texto,157-texto,texto_livre,JSON codificado com authorization e Bearer%20,h=%7B%22authorization%22%3A%22Bearer%20FAKEk05%22%7D,MASCARADO,MASCARADO,h=%7B%22authorization%22%3A[omitido]%7D,texto,texto,,t,t,t
+K06/texto,157-texto,texto_livre,JSON codificado com token e outro campo depois,%7B%22token%22%3A%22FAKEk06%22%2C%22x%22%3A%221%22%7D,MASCARADO,MASCARADO,%7B%22token%22%3A[omitido]%2C%22x%22%3A%221%22%7D,texto,texto,,t,t,t
+K07/texto,157-texto,texto_livre,JSON codificado com SECRET em maiúsculas,%7B%22SECRET%22%3A%22FAKEk07%22%7D,MASCARADO,MASCARADO,%7B%22SECRET%22%3A[omitido]%7D,texto,texto,,t,t,t
+K08/texto,157-texto,texto_livre,JSON codificado com maiúsculas e minúsculas misturadas (%7b ... %3A ... %7D),%7b%22ApiKey%22%3A%22FAKEk08%22%7D,MASCARADO,MASCARADO,%7b%22ApiKey%22%3A[omitido]%7D,texto,texto,,t,t,t
+K09/texto,157-texto,texto_livre,token em URL aninhada com codificação dupla (%253D),r=https%253A%252F%252Fh.example.com%252Fcb%253Ftoken%253DFAKEk09,MASCARADO,MASCARADO,r=https%253A%252F%252Fh.example.com%252Fcb%253Ftoken%253D[omitido],texto,texto,,t,t,t
+K10/texto,157-texto,texto_livre,usuário e senha em URL aninhada com codificação dupla (%253A ... %2540),r=https%253A%252F%252Fadm%253AFAKEk10%2540h.example.com%252Fx,MASCARADO,MASCARADO,r=https%253A%252F%252F[omitido]%2540h.example.com%252Fx,texto,texto,,t,t,t
+K11/texto,157-texto,texto_livre,"nome sensível partido por letra codificada (to%6Ben): máscara não reconhece, detector residual omite",x=to%6Ben%3DFAKEk11,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],texto,texto,,t,t,t
+K12/texto,157-texto,texto_livre,nome sensível inteiro codificado (%61%70%69%6B%65%79): detector residual omite,%61%70%69%6B%65%79%3DFAKEk12,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],texto,texto,,t,t,t
+K13/texto,157-texto,texto_livre,separador e espaço codificados (apikey%3A%20valor),apikey%3A%20FAKEk13,MASCARADO,MASCARADO,apikey%3A%20[omitido],texto,texto,,t,t,t
+K14/texto,157-texto,texto_livre,_ codificado com separador de codificação dupla (api%5Fkey%253D),api%5Fkey%253DFAKEk14,MASCARADO,MASCARADO,api%5Fkey%253D[omitido],texto,texto,,t,t,t
+K15/texto,157-texto,texto_livre,password em query aninhada entre outros parâmetros,cb=%3Fuser%3Da%26password%3DFAKEk15%26lang%3Dpt,MASCARADO,MASCARADO,cb=%3Fuser%3Da%26password%3D[omitido]%26lang%3Dpt,texto,texto,,t,t,t
+K16/texto,157-texto,texto_livre,Bearer com %2B dentro do token,Authorization: Bearer abc%2BFAKEk16,MASCARADO,MASCARADO,Authorization: Bearer [omitido],texto,texto,,t,t,t
+K17/texto,157-texto,texto_livre,legítimo: acento codificado em UTF-8 (%C3%A9),https://h.example.com/x?q=caf%C3%A9&lang=pt,INALTERADO,INALTERADO,https://h.example.com/x?q=caf%C3%A9&lang=pt,texto,texto,,t,t,t
+K18/texto,157-texto,texto_livre,legítimo: caminho e query aninhados sem nome sensível,next=%2Fdashboard%3Ftab%3Dreservas,INALTERADO,INALTERADO,next=%2Fdashboard%3Ftab%3Dreservas,texto,texto,,t,t,t
+K19/texto,157-texto,texto_livre,legítimo: JSON codificado sem nome sensível,q=%7B%22kind%22%3A%22checkout%22%7D,INALTERADO,INALTERADO,q=%7B%22kind%22%3A%22checkout%22%7D,texto,texto,,t,t,t
+K20/texto,157-texto,texto_livre,legítimo: texto codificado com vírgula e %25,msg=sucesso%20total%2C%20100%25,INALTERADO,INALTERADO,msg=sucesso%20total%2C%20100%25,texto,texto,,t,t,t
+K21/texto,157-texto,texto_livre,legítimo: nome com 'key' codificado sem separador,name=monkey%5Fpatch,INALTERADO,INALTERADO,name=monkey%5Fpatch,texto,texto,,t,t,t
+K22/texto,157-texto,texto_livre,legítimo: padrões de LIKE e formato de data no comando,"select to_char(now(), 'YYYY-MM-DD') where jobname like '%ops-push%'",INALTERADO,INALTERADO,"select to_char(now(), 'YYYY-MM-DD') where jobname like '%ops-push%'",texto,texto,,t,t,t
+K23/texto,157-texto,texto_livre,legítimo: caminho codificado contendo 'keys' sem separador,path=%2Fapi%2Fkeys%2Flist,INALTERADO,INALTERADO,path=%2Fapi%2Fkeys%2Flist,texto,texto,,t,t,t
+K24/texto,157-texto,texto_livre,"aspas codificadas sem fechamento: máscara não reconhece, detector residual omite",auth%3D%22FAKEk24,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],texto,texto,,t,t,t
+K25/texto,157-texto,texto_livre,Bearer com espaço de codificação dupla (%2520),Bearer%2520FAKEk25,MASCARADO,MASCARADO,Bearer [omitido],texto,texto,,t,t,t
+N01/texto,157-texto,texto_livre,comando sem segredo (http_post só com URL),"select net.http_post(url:='https://abcd.supabase.co/functions/v1/auto-checkout-scan', body:='{}'::jsonb)",INALTERADO,INALTERADO,"select net.http_post(url:='https://abcd.supabase.co/functions/v1/auto-checkout-scan', body:='{}'::jsonb)",texto,texto,,t,t,t
+N02/texto,157-texto,texto_livre,cabeçalho Content-Type,"jsonb_build_object('Content-Type', 'application/json')",INALTERADO,INALTERADO,"jsonb_build_object('Content-Type', 'application/json')",texto,texto,,t,t,t
+N03/texto,157-texto,texto_livre,return_message comum,1 row,INALTERADO,INALTERADO,1 row,texto,texto,,t,t,t
+N04/texto,157-texto,texto_livre,erro sem segredo,ERROR: function net.http_post(url => text) does not exist,INALTERADO,INALTERADO,ERROR: function net.http_post(url => text) does not exist,texto,texto,,t,t,t
+N05/texto,157-texto,texto_livre,UUID com hífens,property 6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b ok,INALTERADO,INALTERADO,property 6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b ok,texto,texto,,t,t,t
+N06/texto,157-texto,texto_livre,SQL simples e agenda,select public.run_auto_checkout_scan(); -- */5 * * * *,INALTERADO,INALTERADO,select public.run_auto_checkout_scan(); -- */5 * * * *,texto,texto,,t,t,t
+N07/texto,157-texto,texto_livre,URL com parâmetros inofensivos,https://api.example.com/v1/x?lang=pt&page=2,INALTERADO,INALTERADO,https://api.example.com/v1/x?lang=pt&page=2,texto,texto,,t,t,t
+N08/texto,157-texto,texto_livre,corpo JSON inofensivo,"body:='{""kind"":""checkout"",""range"":""today""}'::jsonb",INALTERADO,INALTERADO,"body:='{""kind"":""checkout"",""range"":""today""}'::jsonb",texto,texto,,t,t,t
+N09/texto,157-texto,texto_livre,leitura do Vault pelo nome,(select decrypted_secret from vault.decrypted_secrets where name = 'cron_url'),INALTERADO,INALTERADO,(select decrypted_secret from vault.decrypted_secrets where name = 'cron_url'),texto,texto,,t,t,t
+N10/texto,157-texto,texto_livre,timeout e Content-Type,"timeout_milliseconds := 5000, headers := jsonb_build_object('Content-Type', 'application/json')",INALTERADO,INALTERADO,"timeout_milliseconds := 5000, headers := jsonb_build_object('Content-Type', 'application/json')",texto,texto,,t,t,t
+P01/texto,157-texto,texto_livre,JWT completo solto,token antigo eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM fim,MASCARADO,MASCARADO,token antigo [omitido:jwt] fim,texto,texto,,t,t,t
+P02/texto,157-texto,texto_livre,Authorization: Bearer em JSON,"{""Authorization"":""Bearer FAKEtoken123abcDEF456""}",MASCARADO,MASCARADO,"{""Authorization"":[omitido]}",texto,texto,,t,t,t
+P03/texto,157-texto,texto_livre,Authorization: Bearer com JWT em headers:=,"headers:='{""Authorization"": ""Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM""}'::jsonb",MASCARADO,MASCARADO,"headers:='{""Authorization"": [omitido]}'::jsonb",texto,texto,,t,t,t
+P04/texto,157-texto,texto_livre,cabeçalho apikey em JSON,"{""apikey"":""fakeShortKey99""}",MASCARADO,MASCARADO,"{""apikey"":[omitido]}",texto,texto,,t,t,t
+P05/texto,157-texto,texto_livre,apikey em jsonb_build_object,"jsonb_build_object('apikey', 'fakeShortKey77', 'Content-Type', 'application/json')",MASCARADO,MASCARADO,"jsonb_build_object('apikey', '[omitido]', 'Content-Type', 'application/json')",texto,texto,,t,t,t
+P06/texto,157-texto,texto_livre,Authorization em jsonb_build_object,"jsonb_build_object('Authorization', 'Bearer fakeTok55', 'x', 1)",MASCARADO,MASCARADO,"jsonb_build_object('Authorization', '[omitido]', 'x', 1)",texto,texto,,t,t,t
+P07/texto,157-texto,texto_livre,cabeçalho x-api-key,"{""x-api-key"": ""FAKEXAPIKEY0001""}",MASCARADO,MASCARADO,"{""x-api-key"": [omitido]}",texto,texto,,t,t,t
+P08/texto,157-texto,texto_livre,prefixo sb_secret_,key sb_secret_FAKEfakeFAKE1234567890abc,MASCARADO,MASCARADO,key [omitido:chave],texto,texto,,t,t,t
+P09/texto,157-texto,texto_livre,prefixo sb_publishable_,sb_publishable_FAKEpub0987654321zzz,MASCARADO,MASCARADO,[omitido:chave],texto,texto,,t,t,t
+P10/texto,157-texto,texto_livre,Stripe sk_live_,sk_live_FAKE51Habcdefghijklmnop,MASCARADO,MASCARADO,[omitido:chave],texto,texto,,t,t,t
+P11/texto,157-texto,texto_livre,GitHub ghp_,ghp_FAKEaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,MASCARADO,MASCARADO,[omitido:chave],texto,texto,,t,t,t
+P12/texto,157-texto,texto_livre,AWS AKIA,aws AKIAFAKEFAKEFAKE1234 ok,MASCARADO,MASCARADO,aws [omitido:chave] ok,texto,texto,,t,t,t
+P13/texto,157-texto,texto_livre,Google AIza,AIzaFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE123,MASCARADO,MASCARADO,[omitido:chave],texto,texto,,t,t,t
+P14/texto,157-texto,texto_livre,parâmetro de URL api_key,https://api.example.com/v1/x?api_key=FAKEQ1234&lang=pt,MASCARADO,MASCARADO,https://api.example.com/v1/x?api_key=[omitido]&lang=pt,texto,texto,,t,t,t
+P15/texto,157-texto,texto_livre,parâmetro de URL apikey,https://api.example.com/v1/x?apikey=FAKEQ5678,MASCARADO,MASCARADO,https://api.example.com/v1/x?apikey=[omitido],texto,texto,,t,t,t
+P16/texto,157-texto,texto_livre,parâmetro de URL token,https://h.example.com/cb?id=7&token=FAKETOK9,MASCARADO,MASCARADO,https://h.example.com/cb?id=7&token=[omitido],texto,texto,,t,t,t
+P17/texto,157-texto,texto_livre,parâmetro de URL key,https://maps.example.com/api?key=FAKEKEYZ&q=a,MASCARADO,MASCARADO,https://maps.example.com/api?key=[omitido]&q=a,texto,texto,,t,t,t
+P18/texto,157-texto,texto_livre,parâmetro de URL password,https://h.example.com/login?user=a&password=FAKEPASS1,MASCARADO,MASCARADO,https://h.example.com/login?user=a&password=[omitido],texto,texto,,t,t,t
+P19/texto,157-texto,texto_livre,URL de conexão postgres com senha,postgresql://app_user:FAKEdbPass!@db.example.com:5432/postgres,MASCARADO,MASCARADO,postgresql://[omitido]@db.example.com:5432/postgres,texto,texto,,t,t,t
+P20/texto,157-texto,texto_livre,URL https com usuário e senha,https://admin:FAKEhttpPw@hooks.example.com/x,MASCARADO,MASCARADO,https://[omitido]@hooks.example.com/x,texto,texto,,t,t,t
+P21/texto,157-texto,texto_livre,conninfo password=,host=db.example.com user=app password=FAKEconnPw dbname=postgres,MASCARADO,MASCARADO,host=db.example.com user=app password=[omitido] dbname=postgres,texto,texto,,t,t,t
+P22/texto,157-texto,texto_livre,return_message com JWT após Bearer,"ERROR: 401 invalid token ""Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM""",MASCARADO,MASCARADO,"ERROR: 401 invalid token ""Bearer [omitido]""",texto,texto,,t,t,t
+P23/texto,157-texto,texto_livre,return_message com apikey em JSON,"response: {""message"":""bad"",""apikey"":""FAKERET111""}",MASCARADO,MASCARADO,"response: {""message"":""bad"",""apikey"":[omitido]}",texto,texto,,t,t,t
+P24/texto,157-texto,texto_livre,segredo opaco longo (base64),secretvalue FAKEbase64QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0123456789,MASCARADO,MASCARADO,secretvalue [omitido:longo],texto,texto,,t,t,t
+P25/texto,157-texto,texto_livre,hexadecimal longo,sig 0123456789abcdef0123456789abcdef0123,MASCARADO,MASCARADO,sig [omitido:hex],texto,texto,,t,t,t
+P26/texto,157-texto,texto_livre,Authorization: Basic,Authorization: Basic RkFLRTpGQUtFcGFzcw==,MASCARADO,MASCARADO,Authorization: Basic [omitido],texto,texto,,t,t,t
+P27/texto,157-texto,texto_livre,client_secret em formulário,grant_type=client_credentials&client_secret=FAKECS42,MASCARADO,MASCARADO,grant_type=client_credentials&client_secret=[omitido],texto,texto,,t,t,t
+P28/texto,157-texto,texto_livre,cabeçalho em texto (apikey: valor),apikey: FAKEhdr31,MASCARADO,MASCARADO,apikey: [omitido],texto,texto,,t,t,t
+P29/texto,157-texto,texto_livre,service_role_key em JSON,"{""service_role_key"": ""FAKEsrk77""}",MASCARADO,MASCARADO,"{""service_role_key"": [omitido]}",texto,texto,,t,t,t
+P30/texto,157-texto,texto_livre,atribuição plpgsql :=,v_secret := 'FAKEplsql1';,MASCARADO,MASCARADO,v_secret := [omitido];,texto,texto,,t,t,t
+P31/texto,157-texto,texto_livre,argumento nomeado =>,fn(api_key => 'FAKEnamed2'),MASCARADO,MASCARADO,fn(api_key => [omitido]),texto,texto,,t,t,t
+P32/texto,157-texto,texto_livre,cabeçalho customizado X-Custom-Auth,"{""X-Custom-Auth"": ""FAKEcust3""}",MASCARADO,MASCARADO,"{""X-Custom-Auth"": [omitido]}",texto,texto,,t,t,t
+P33/texto,157-texto,texto_livre,cookie de sessão,Cookie: session=FAKEsess4,MASCARADO,MASCARADO,Cookie: [omitido],texto,texto,,t,t,t
+P34/texto,157-texto,texto_livre,return_message com senha em conninfo,could not connect: password=FAKEret5 host=x,MASCARADO,MASCARADO,could not connect: password=[omitido] host=x,texto,texto,,t,t,t
+P35/texto,157-texto,texto_livre,JWT truncado em 2 partes (rede de segurança),falha: token eyJhbGciOiJIUzI1NiJ9.eyJmYWtlIjp0cnVlfQ no cabeçalho,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],texto,texto,,t,t,t
+P36/texto,157-texto,texto_livre,sb_secret_ partido por quebra de linha (rede de segurança),"x sb_secret_
+FAKEbroken6",OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],texto,texto,,t,t,t
+Q01/texto,157-texto,texto_livre,palavra com 'key' sem separador,keyboard layout updated,INALTERADO,INALTERADO,keyboard layout updated,texto,texto,,t,t,t
+Q02/texto,157-texto,texto_livre,palavra 'tokens' em texto,tokens processados 12,INALTERADO,INALTERADO,tokens processados 12,texto,texto,,t,t,t
+Q03/texto,157-texto,texto_livre,'password' em frase,password reset email sent to guest,INALTERADO,INALTERADO,password reset email sent to guest,texto,texto,,t,t,t
+Q04/texto,157-texto,texto_livre,caminho com 'keys',/rest/v1/rpc/get_api_keys_count,INALTERADO,INALTERADO,/rest/v1/rpc/get_api_keys_count,texto,texto,,t,t,t
+Q05/texto,157-texto,texto_livre,nome longo de função sem dígito (>40 caracteres),select public.reconcile_superseded_stays_and_postponed_checkouts_for_all(),INALTERADO,INALTERADO,select public.reconcile_superseded_stays_and_postponed_checkouts_for_all(),texto,texto,,t,t,t
+Q06/texto,157-texto,texto_livre,'sk-' no meio de palavra,risk-assessment-report,INALTERADO,INALTERADO,risk-assessment-report,texto,texto,,t,t,t
+Q07/texto,157-texto,texto_livre,'re_' no meio de identificador,ignore_conflicts_on_insert_or_update,INALTERADO,INALTERADO,ignore_conflicts_on_insert_or_update,texto,texto,,t,t,t
+Q08/texto,157-texto,texto_livre,'eyJ' curto em prosa,prefixo eyJ indica JSON,INALTERADO,INALTERADO,prefixo eyJ indica JSON,texto,texto,,t,t,t
+Q09/texto,157-texto,texto_livre,prefixo parecido com sb_,sb_temp_table,INALTERADO,INALTERADO,sb_temp_table,texto,texto,,t,t,t
+Q10/texto,157-texto,texto_livre,pk_ que não é chave Stripe,pk_id = 42,INALTERADO,INALTERADO,pk_id = 42,texto,texto,,t,t,t
+Q11/texto,157-texto,texto_livre,AKIA em minúsculas (não é chave AWS),akiafakefakefake1234,INALTERADO,INALTERADO,akiafakefakefake1234,texto,texto,,t,t,t
+Q12/texto,157-texto,texto_livre,sk- curto,sk-short,INALTERADO,INALTERADO,sk-short,texto,texto,,t,t,t
+Q13/texto,157-texto,texto_livre,métrica com sinal de igual,status=succeeded duration=1532ms,INALTERADO,INALTERADO,status=succeeded duration=1532ms,texto,texto,,t,t,t
+Q14/texto,157-texto,texto_livre,URL de função Supabase sem segredo,https://abcd.supabase.co/functions/v1/auto-checkout-scan,INALTERADO,INALTERADO,https://abcd.supabase.co/functions/v1/auto-checkout-scan,texto,texto,,t,t,t
+Q15/texto,157-texto,texto_livre,data e hora ISO,timestamp 2026-12-07T20:25:38Z,INALTERADO,INALTERADO,timestamp 2026-12-07T20:25:38Z,texto,texto,,t,t,t
+Q16/texto,157-texto,texto_livre,concatenação de objetos JSON inofensivos,"jsonb_build_object('Content-Type','application/json') || jsonb_build_object('x-run','1')",INALTERADO,INALTERADO,"jsonb_build_object('Content-Type','application/json') || jsonb_build_object('x-run','1')",texto,texto,,t,t,t
+R01/texto,157-texto,texto_livre,referência \1 em M1 (URL com credencial) preservada nos dois modos,postgresql://u:FAKEr01@db.example.com/x,MASCARADO,MASCARADO,postgresql://[omitido]@db.example.com/x,texto,texto,,t,t,t
+R02/texto,157-texto,texto_livre,referências \1 e \5 em M1b (URL codificada),r=https%3A%2F%2Fu%3AFAKEr02%40h.example.com,MASCARADO,MASCARADO,r=https%3A%2F%2F[omitido]%40h.example.com,texto,texto,,t,t,t
+R03/texto,157-texto,texto_livre,referências \1 e \5 em M1b (codificação dupla),r=https%253A%252F%252Fu%253AFAKEr03%2540h.example.com,MASCARADO,MASCARADO,r=https%253A%252F%252F[omitido]%2540h.example.com,texto,texto,,t,t,t
+R04/texto,157-texto,texto_livre,referência \1 em M3c (webhook),https://hooks.slack.com/services/T0/B0/FAKEr04,MASCARADO,MASCARADO,https://hooks.slack.com/services/[omitido],texto,texto,,t,t,t
+R05/texto,157-texto,texto_livre,referência \1 em M4 (Bearer),Authorization: Bearer FAKEr05,MASCARADO,MASCARADO,Authorization: Bearer [omitido],texto,texto,,t,t,t
+R06/texto,157-texto,texto_livre,referências \1 e \2 em M5 (query string),https://h.example.com/x?api_key=FAKEr06&lang=pt,MASCARADO,MASCARADO,https://h.example.com/x?api_key=[omitido]&lang=pt,texto,texto,,t,t,t
+R07/texto,157-texto,texto_livre,referências \1 e \2 em M5e (separador codificado),next=%2Fcb%3Ftoken%3DFAKEr07%26lang%3Dpt,MASCARADO,MASCARADO,next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt,texto,texto,,t,t,t
+R08/texto,157-texto,texto_livre,referência \1 em M5b (jsonb_build_object),"jsonb_build_object('apikey', 'FAKEr08', 'x', 1)",MASCARADO,MASCARADO,"jsonb_build_object('apikey', '[omitido]', 'x', 1)",texto,texto,,t,t,t
+R09/texto,157-texto,texto_livre,referências em M5 com := e literal entre aspas,v_secret := 'FAKEr09';,MASCARADO,MASCARADO,v_secret := [omitido];,texto,texto,,t,t,t
+R10/texto,157-texto,texto_livre,referência \1 em M4 (Basic),Authorization: Basic RkFLRXIxMA==,MASCARADO,MASCARADO,Authorization: Basic [omitido],texto,texto,,t,t,t
+U01/texto,157-texto,texto_livre,"token dentro de URL codificada (%3F, %3D, %26)",https://h.example.com/cb?next=%2Fpay%3Ftoken%3DFAKEu1tok%26x%3D1,MASCARADO,MASCARADO,https://h.example.com/cb?next=%2Fpay%3Ftoken%3D[omitido]%26x%3D1,texto,texto,,t,t,t
+U02/texto,157-texto,texto_livre,usuário e senha em URL codificada (%3A%2F%2F ... %40),https://h.example.com/r?redirect=https%3A%2F%2Fadmin%3AFAKEu2pw%40h2.example.com%2Fx,MASCARADO,MASCARADO,https://h.example.com/r?redirect=https%3A%2F%2F[omitido]%40h2.example.com%2Fx,texto,texto,,t,t,t
+U03/texto,157-texto,texto_livre,Authorization%3A%20Bearer%20 codificado,headers=Authorization%3A%20Bearer%20FAKEu3tok,MASCARADO,MASCARADO,headers=Authorization%3A%20Bearer [omitido],texto,texto,,t,t,t
+U04/texto,157-texto,texto_livre,nome do parâmetro codificado (api%5Fkey),https://h.example.com/x?api%5Fkey=FAKEu4,MASCARADO,MASCARADO,https://h.example.com/x?api%5Fkey=[omitido],texto,texto,,t,t,t
+U05/texto,157-texto,texto_livre,JSON codificado (%22apikey%22%3A%22...%22),q=%7B%22apikey%22%3A%22FAKEu5%22%7D,MASCARADO,MASCARADO,q=%7B%22apikey%22%3A[omitido]%7D,texto,texto,,t,t,t
+U06/texto,157-texto,texto_livre,separador codificado em minúsculas (%3d),https://h.example.com/x?state=1&token%3dFAKEu6lower,MASCARADO,MASCARADO,https://h.example.com/x?state=1&token%3d[omitido],texto,texto,,t,t,t
+U07/texto,157-texto,texto_livre,Bearer com + (formulário codificado),Authorization=Bearer+FAKEu7plus,MASCARADO,MASCARADO,Authorization=Bearer [omitido],texto,texto,,t,t,t
+V01/texto,157-texto,texto_livre,AUTHORIZATION: BEARER em maiúsculas,AUTHORIZATION: BEARER FAKEv1up,MASCARADO,MASCARADO,AUTHORIZATION: BEARER [omitido],texto,texto,,t,t,t
+V02/texto,157-texto,texto_livre,ApiKey= com maiúsculas mistas,ApiKey=FAKEv2mix,MASCARADO,MASCARADO,ApiKey=[omitido],texto,texto,,t,t,t
+V03/texto,157-texto,texto_livre,Password: com inicial maiúscula,Password: FAKEv3pw,MASCARADO,MASCARADO,Password: [omitido],texto,texto,,t,t,t
+V04/texto,157-texto,texto_livre,SB_SECRET_ em maiúsculas (prefixo fora do padrão),SB_SECRET_FAKEv4uppercase,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],texto,texto,,t,t,t
+V05/texto,157-texto,texto_livre,bearer em minúsculas,bearer fakev5lower,MASCARADO,MASCARADO,bearer [omitido],texto,texto,,t,t,t
+V06/texto,157-texto,texto_livre,APIKEY em JSON maiúsculo,"{""APIKEY"":""FAKEv6""}",MASCARADO,MASCARADO,"{""APIKEY"":[omitido]}",texto,texto,,t,t,t
+V07/texto,157-texto,texto_livre,Sk_Live_ com maiúsculas mistas,Sk_Live_FAKEv7mixedcase,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],texto,texto,,t,t,t
+V08/texto,157-texto,texto_livre,x-API-Key: com maiúsculas mistas,x-API-Key: FAKEv8hdr,MASCARADO,MASCARADO,x-API-Key: [omitido],texto,texto,,t,t,t
+W01/texto,157-texto,texto_livre,Slack webhook (segredo no caminho),https://hooks.slack.com/services/T0FAKE/B0FAKE/FAKEslackPathSecret,MASCARADO,MASCARADO,https://hooks.slack.com/services/[omitido],texto,texto,,t,t,t
+W02/texto,157-texto,texto_livre,Discord webhook (segredo no caminho),https://discord.com/api/webhooks/123456/FAKEdiscordTok,MASCARADO,MASCARADO,https://discord.com/api/webhooks/[omitido],texto,texto,,t,t,t
+W03/texto,157-texto,texto_livre,Telegram bot (token no caminho),https://api.telegram.org/bot123456:FAKEtgTok/sendMessage,MASCARADO,MASCARADO,https://api.telegram.org/bot[omitido],texto,texto,,t,t,t
+W04/texto,157-texto,texto_livre,OpenAI sk-proj-,key sk-proj-FAKEFAKEFAKEFAKEFAKE1234,MASCARADO,MASCARADO,key [omitido:chave],texto,texto,,t,t,t
+W05/texto,157-texto,texto_livre,Anthropic sk-ant-,sk-ant-api03-FAKEFAKEFAKEFAKEFAKE,MASCARADO,MASCARADO,[omitido:chave],texto,texto,,t,t,t
+W06/texto,157-texto,texto_livre,Resend re_,send re_FAKE1234567890abcdef ok,MASCARADO,MASCARADO,send [omitido:chave] ok,texto,texto,,t,t,t
+C01/sql,157-sql,definicao,combinação: URL com senha + token na query + Bearer concatenado + apikey sb_secret no mesmo comando,"select net.http_post(url:='https://u:FAKEc1pw@x.example.com/f?token=FAKEc1tok', headers:=jsonb_build_object('Authorization','Bearer '||'FAKEc1bear', 'apikey','sb_secret_FAKEc1sb000000'))",MASCARADO,MASCARADO,"select net.http_post(url:='https://[omitido]@x.example.com/f?token=[omitido]', headers:=jsonb_build_object('Authorization', '[omitido]', 'apikey', '[omitido]'))",,sql,,t,t,t
+C02/sql,157-sql,definicao,dois JWTs diferentes no mesmo texto,old=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM new=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlMiJ9.RkFLRXNpZ25hdHVyZTJGQUtF,MASCARADO,MASCARADO,old=[omitido:jwt] new=[omitido:jwt],,sql,,t,t,t
+C03/sql,157-sql,definicao,return_message com Bearer e apikey,"{""error"":""forbidden"",""sent"":{""Authorization"":""Bearer FAKEc3bear"",""apikey"":""FAKEc3key""}}",MASCARADO,MASCARADO,"{""error"":""forbidden"",""sent"":{""Authorization"":""Bearer [omitido]"",""apikey"":[omitido]}}",,sql,,t,t,t
+C04/sql,157-sql,definicao,mesmo segredo repetido três vezes,apikey=FAKEc4rep; retry apikey=FAKEc4rep; final apikey=FAKEc4rep,MASCARADO,MASCARADO,apikey=[omitido]; retry apikey=[omitido]; final apikey=[omitido],,sql,,t,t,t
+C05/sql,157-sql,definicao,"URL com senha, token na query e fragmento",https://svc:FAKEc5pw@h.example.com/p?a=1&access_token=FAKEc5tok#frag,MASCARADO,MASCARADO,https://[omitido]@h.example.com/p?a=1&access_token=[omitido],,sql,,t,t,t
+C06/sql,157-sql,definicao,JWT + Stripe + AWS na mesma linha de erro,ERROR jwt=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlMiJ9.RkFLRXNpZ25hdHVyZTJGQUtF stripe=sk_test_FAKEc6abcdefghijkl aws=AKIAFAKEC6FAKEC61234,MASCARADO,MASCARADO,ERROR jwt=[omitido:jwt] stripe=[omitido:chave] aws=[omitido:chave],,sql,,t,t,t
+D01/sql,157-sql,definicao,definição de função com apikey literal no cabeçalho,"perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', 'FAKEd01'));",MASCARADO,MASCARADO,"perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', '[omitido]'));",,sql,,t,t,t
+D02/sql,157-sql,definicao,definição legítima de guarda (permissão e erro),"if not has_member_permission(v_owner, auth.uid(), 'operation_edit') then raise exception 'sem permissão' using errcode = '42501'; end if;",INALTERADO,INALTERADO,"if not has_member_permission(v_owner, auth.uid(), 'operation_edit') then raise exception 'sem permissão' using errcode = '42501'; end if;",,sql,,t,t,t
+D03/sql,157-sql,definicao,falso positivo aceito: variável v_token recebe função,v_token := gen_random_uuid()::text;,INALTERADO,INALTERADO,v_token := gen_random_uuid()::text;,,sql,,t,t,t
+D04/sql,157-sql,definicao,definição de função com senha em conninfo,perform dblink_connect('host=db.example.com user=app password=FAKEd04');,MASCARADO,MASCARADO,perform dblink_connect('host=db.example.com user=app password=[omitido]');,,sql,,t,t,t
+D05/sql,157-sql,definicao,definição legítima com RAISE e format,"raise notice 'chegada % em %', v_id, v_data;",INALTERADO,INALTERADO,"raise notice 'chegada % em %', v_id, v_data;",,sql,,t,t,t
+D06/sql,157-sql,definicao,definição legítima com LIKE,where jobname like '%auto-checkout%' and status = 'failed',INALTERADO,INALTERADO,where jobname like '%auto-checkout%' and status = 'failed',,sql,,t,t,t
+D07/sql,157-sql,definicao,expressão de política legítima,"(user_can_access_property(property_id) AND has_member_permission(owner_id, auth.uid(), 'operation_edit'::member_permission))",INALTERADO,INALTERADO,"(user_can_access_property(property_id) AND has_member_permission(owner_id, auth.uid(), 'operation_edit'::member_permission))",,sql,,t,t,t
+D08/sql,157-sql,definicao,expressão de política comparando cabeçalho com literal secreto (formato pg_get_expr),"((current_setting('request.headers'::text, true))::json ->> 'x-api-key'::text) = 'FAKEd08'::text",MASCARADO,MASCARADO,"((current_setting('request.headers'::text, true))::json ->> 'x-api-key'::text) = [omitido]::text",,sql,,t,t,t
+D09/sql,157-sql,definicao,definição de gatilho com webhook no argumento,CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://hooks.slack.com/services/T0/B0/FAKEd09'),MASCARADO,MASCARADO,CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://hooks.slack.com/services/[omitido]'),,sql,,t,t,t
+D10/sql,157-sql,definicao,valor padrão de coluna com chave Stripe,'sk_live_FAKEd10abcdefghijkl'::text,MASCARADO,MASCARADO,'[omitido:chave]'::text,,sql,,t,t,t
+D11/sql,157-sql,definicao,definição de índice legítima,"CREATE UNIQUE INDEX uq_x ON public.guest_arrival_status USING btree (log_id, kind) WHERE (status <> 'cancelled'::text)",INALTERADO,INALTERADO,"CREATE UNIQUE INDEX uq_x ON public.guest_arrival_status USING btree (log_id, kind) WHERE (status <> 'cancelled'::text)",,sql,,t,t,t
+D12/sql,157-sql,definicao,restrição CHECK legítima,"CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'no_show'::text])))",INALTERADO,INALTERADO,"CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'no_show'::text])))",,sql,,t,t,t
+D13/sql,157-sql,definicao,jobname arbitrário contendo segredo,auto-checkout token=FAKEd13,MASCARADO,MASCARADO,auto-checkout token=[omitido],,sql,,t,t,t
+D14/sql,157-sql,definicao,jobname legítimo,auto-checkout-scan,INALTERADO,INALTERADO,auto-checkout-scan,,sql,,t,t,t
+D15/sql,157-sql,definicao,schedule legítimo,*/5 * * * *,INALTERADO,INALTERADO,*/5 * * * *,,sql,,t,t,t
+D16/sql,157-sql,definicao,nome de papel legítimo,authenticator,INALTERADO,INALTERADO,authenticator,,sql,,t,t,t
+D17/sql,157-sql,definicao,nome de parâmetro legítimo,pgrst.db_max_rows,INALTERADO,INALTERADO,pgrst.db_max_rows,,sql,,t,t,t
+D18/sql,157-sql,definicao,status do pg_cron,succeeded,INALTERADO,INALTERADO,succeeded,,sql,,t,t,t
+D19/sql,157-sql,definicao,leitura do Vault pelo nome dentro de função,select decrypted_secret into v_key from vault.decrypted_secrets where name = 'ops_push_key';,INALTERADO,INALTERADO,select decrypted_secret into v_key from vault.decrypted_secrets where name = 'ops_push_key';,,sql,,t,t,t
+D20/sql,157-sql,definicao,falso positivo aceito: v_secret recebe current_setting,v_secret := current_setting('app.settings.jwt_secret');,INALTERADO,INALTERADO,v_secret := current_setting('app.settings.jwt_secret');,,sql,,t,t,t
+D21/sql,157-sql,definicao,literal opaco longo sem nome sensível dentro de função,v_hook := 'Ab12Cd34Ef56Gh78Ij90Kl12';,MASCARADO,MASCARADO,v_hook := '[omitido:literal]';,,sql,,t,t,t
+D22/sql,157-sql,definicao,falso positivo aceito: UUID literal em função,if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then,INALTERADO,INALTERADO,if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then,,sql,,t,t,t
+D23/sql,157-sql,definicao,literal de versão legítimo curto,v_versao := 'system.2026-12-06.1';,INALTERADO,INALTERADO,v_versao := 'system.2026-12-06.1';,,sql,,t,t,t
+E01/sql,157-sql,definicao,limitação: segredo curto sem nome nem prefixo,valor X9fAkE7q,INALTERADO,INALTERADO,valor X9fAkE7q,,sql,,t,t,t
+E02/sql,157-sql,definicao,limitação: sequência longa sem dígito (40+),QUJDREVGRhSktMTUPUFFSURVVldYWVphYmNkZWZnaGlqaxtABCDEFGHIJ,INALTERADO,INALTERADO,QUJDREVGRhSktMTUPUFFSURVVldYWVphYmNkZWZnaGlqaxtABCDEFGHIJ,,sql,,t,t,t
+E03/sql,157-sql,definicao,limitação: literal secreto curto ANTES do nome sensível,"('FAKEe03'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",INALTERADO,INALTERADO,"('FAKEe03'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",,sql,,t,t,t
+E04/sql,157-sql,definicao,literal secreto longo antes do nome sensível (pego pelo literal opaco),"('Zz98Yy87Xx76Ww65Vv54Uu43'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",MASCARADO,MASCARADO,"('[omitido:literal]'::text = ((current_setting('request.headers'::text, true))::json ->> 'apikey'::text))",,sql,,t,t,t
+F01/sql,157-sql,definicao,falso positivo aceito: 'basic' em prosa,basic plan activated,MASCARADO,MASCARADO,basic [omitido] activated,,sql,,t,t,t
+F02/sql,157-sql,definicao,falso positivo aceito: nome com 'key' e separador,monkey=banana,INALTERADO,INALTERADO,monkey=banana,,sql,,t,t,t
+F03/sql,157-sql,definicao,falso positivo aceito: 'author' contém 'auth',author_id=42,INALTERADO,INALTERADO,author_id=42,,sql,,t,t,t
+F04/sql,157-sql,definicao,falso positivo aceito: UUID sem hífens (32 hex),id a1b2c3d4e5f60718293a4b5c6d7e8f90,MASCARADO,MASCARADO,id [omitido:hex],,sql,,t,t,t
+F05/sql,157-sql,definicao,falso positivo aceito: Bearer concatenado com Vault perde só o literal 'Bearer ',"jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))",MASCARADO,MASCARADO,"jsonb_build_object('Authorization', '[omitido]' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))",,sql,,t,t,t
+F06/sql,157-sql,definicao,falso positivo aceito: identificador longo com dígito,public.reconcile_superseded_stays_v2_and_postponed_checkouts,INALTERADO,INALTERADO,public.reconcile_superseded_stays_v2_and_postponed_checkouts,,sql,,t,t,t
+K01/sql,157-sql,definicao,nome com _ codificado (%5F) e parâmetro seguinte,https://h.example.com/x?client%5Fsecret=FAKEk01&lang=pt,MASCARADO,MASCARADO,https://h.example.com/x?client%5Fsecret=[omitido]&lang=pt,,sql,,t,t,t
+K02/sql,157-sql,definicao,nome com _ codificado em minúsculas (%5f),https://h.example.com/x?api%5fkey=FAKEk02,MASCARADO,MASCARADO,https://h.example.com/x?api%5fkey=[omitido],,sql,,t,t,t
+K03/sql,157-sql,definicao,"token em URL aninhada (%3F, %3D, %26) preservando o parâmetro seguinte",next=%2Fcb%3Ftoken%3DFAKEk03%26lang%3Dpt,MASCARADO,MASCARADO,next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt,,sql,,t,t,t
+K04/sql,157-sql,definicao,"JSON codificado com apikey, hex em minúsculas (%7b %22 %3a)",q=%7b%22apikey%22%3a%22FAKEk04%22%7d,MASCARADO,MASCARADO,q=%7b%22apikey%22%3a[omitido]%7d,,sql,,t,t,t
+K05/sql,157-sql,definicao,JSON codificado com authorization e Bearer%20,h=%7B%22authorization%22%3A%22Bearer%20FAKEk05%22%7D,MASCARADO,MASCARADO,h=%7B%22authorization%22%3A[omitido]%7D,,sql,,t,t,t
+K06/sql,157-sql,definicao,JSON codificado com token e outro campo depois,%7B%22token%22%3A%22FAKEk06%22%2C%22x%22%3A%221%22%7D,MASCARADO,MASCARADO,%7B%22token%22%3A[omitido]%2C%22x%22%3A%221%22%7D,,sql,,t,t,t
+K07/sql,157-sql,definicao,JSON codificado com SECRET em maiúsculas,%7B%22SECRET%22%3A%22FAKEk07%22%7D,MASCARADO,MASCARADO,%7B%22SECRET%22%3A[omitido]%7D,,sql,,t,t,t
+K08/sql,157-sql,definicao,JSON codificado com maiúsculas e minúsculas misturadas (%7b ... %3A ... %7D),%7b%22ApiKey%22%3A%22FAKEk08%22%7D,MASCARADO,MASCARADO,%7b%22ApiKey%22%3A[omitido]%7D,,sql,,t,t,t
+K09/sql,157-sql,definicao,token em URL aninhada com codificação dupla (%253D),r=https%253A%252F%252Fh.example.com%252Fcb%253Ftoken%253DFAKEk09,MASCARADO,MASCARADO,r=https%253A%252F%252Fh.example.com%252Fcb%253Ftoken%253D[omitido],,sql,,t,t,t
+K10/sql,157-sql,definicao,usuário e senha em URL aninhada com codificação dupla (%253A ... %2540),r=https%253A%252F%252Fadm%253AFAKEk10%2540h.example.com%252Fx,MASCARADO,MASCARADO,r=https%253A%252F%252F[omitido]%2540h.example.com%252Fx,,sql,,t,t,t
+K11/sql,157-sql,definicao,"nome sensível partido por letra codificada (to%6Ben): máscara não reconhece, detector residual omite",x=to%6Ben%3DFAKEk11,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],,sql,,t,t,t
+K12/sql,157-sql,definicao,nome sensível inteiro codificado (%61%70%69%6B%65%79): detector residual omite,%61%70%69%6B%65%79%3DFAKEk12,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],,sql,,t,t,t
+K13/sql,157-sql,definicao,separador e espaço codificados (apikey%3A%20valor),apikey%3A%20FAKEk13,MASCARADO,MASCARADO,apikey%3A%20[omitido],,sql,,t,t,t
+K14/sql,157-sql,definicao,_ codificado com separador de codificação dupla (api%5Fkey%253D),api%5Fkey%253DFAKEk14,MASCARADO,MASCARADO,api%5Fkey%253D[omitido],,sql,,t,t,t
+K15/sql,157-sql,definicao,password em query aninhada entre outros parâmetros,cb=%3Fuser%3Da%26password%3DFAKEk15%26lang%3Dpt,MASCARADO,MASCARADO,cb=%3Fuser%3Da%26password%3D[omitido]%26lang%3Dpt,,sql,,t,t,t
+K16/sql,157-sql,definicao,Bearer com %2B dentro do token,Authorization: Bearer abc%2BFAKEk16,MASCARADO,MASCARADO,Authorization: Bearer [omitido],,sql,,t,t,t
+K17/sql,157-sql,definicao,legítimo: acento codificado em UTF-8 (%C3%A9),https://h.example.com/x?q=caf%C3%A9&lang=pt,INALTERADO,INALTERADO,https://h.example.com/x?q=caf%C3%A9&lang=pt,,sql,,t,t,t
+K18/sql,157-sql,definicao,legítimo: caminho e query aninhados sem nome sensível,next=%2Fdashboard%3Ftab%3Dreservas,INALTERADO,INALTERADO,next=%2Fdashboard%3Ftab%3Dreservas,,sql,,t,t,t
+K19/sql,157-sql,definicao,legítimo: JSON codificado sem nome sensível,q=%7B%22kind%22%3A%22checkout%22%7D,INALTERADO,INALTERADO,q=%7B%22kind%22%3A%22checkout%22%7D,,sql,,t,t,t
+K20/sql,157-sql,definicao,legítimo: texto codificado com vírgula e %25,msg=sucesso%20total%2C%20100%25,INALTERADO,INALTERADO,msg=sucesso%20total%2C%20100%25,,sql,,t,t,t
+K21/sql,157-sql,definicao,legítimo: nome com 'key' codificado sem separador,name=monkey%5Fpatch,INALTERADO,INALTERADO,name=monkey%5Fpatch,,sql,,t,t,t
+K22/sql,157-sql,definicao,legítimo: padrões de LIKE e formato de data no comando,"select to_char(now(), 'YYYY-MM-DD') where jobname like '%ops-push%'",INALTERADO,INALTERADO,"select to_char(now(), 'YYYY-MM-DD') where jobname like '%ops-push%'",,sql,,t,t,t
+K23/sql,157-sql,definicao,legítimo: caminho codificado contendo 'keys' sem separador,path=%2Fapi%2Fkeys%2Flist,INALTERADO,INALTERADO,path=%2Fapi%2Fkeys%2Flist,,sql,,t,t,t
+K24/sql,157-sql,definicao,"aspas codificadas sem fechamento: máscara não reconhece, detector residual omite",auth%3D%22FAKEk24,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],,sql,,t,t,t
+K25/sql,157-sql,definicao,Bearer com espaço de codificação dupla (%2520),Bearer%2520FAKEk25,MASCARADO,MASCARADO,Bearer [omitido],,sql,,t,t,t
+N01/sql,157-sql,definicao,comando sem segredo (http_post só com URL),"select net.http_post(url:='https://abcd.supabase.co/functions/v1/auto-checkout-scan', body:='{}'::jsonb)",INALTERADO,INALTERADO,"select net.http_post(url:='https://abcd.supabase.co/functions/v1/auto-checkout-scan', body:='{}'::jsonb)",,sql,,t,t,t
+N02/sql,157-sql,definicao,cabeçalho Content-Type,"jsonb_build_object('Content-Type', 'application/json')",INALTERADO,INALTERADO,"jsonb_build_object('Content-Type', 'application/json')",,sql,,t,t,t
+N03/sql,157-sql,definicao,return_message comum,1 row,INALTERADO,INALTERADO,1 row,,sql,,t,t,t
+N04/sql,157-sql,definicao,erro sem segredo,ERROR: function net.http_post(url => text) does not exist,INALTERADO,INALTERADO,ERROR: function net.http_post(url => text) does not exist,,sql,,t,t,t
+N05/sql,157-sql,definicao,UUID com hífens,property 6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b ok,INALTERADO,INALTERADO,property 6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b ok,,sql,,t,t,t
+N06/sql,157-sql,definicao,SQL simples e agenda,select public.run_auto_checkout_scan(); -- */5 * * * *,INALTERADO,INALTERADO,select public.run_auto_checkout_scan(); -- */5 * * * *,,sql,,t,t,t
+N07/sql,157-sql,definicao,URL com parâmetros inofensivos,https://api.example.com/v1/x?lang=pt&page=2,INALTERADO,INALTERADO,https://api.example.com/v1/x?lang=pt&page=2,,sql,,t,t,t
+N08/sql,157-sql,definicao,corpo JSON inofensivo,"body:='{""kind"":""checkout"",""range"":""today""}'::jsonb",INALTERADO,INALTERADO,"body:='{""kind"":""checkout"",""range"":""today""}'::jsonb",,sql,,t,t,t
+N09/sql,157-sql,definicao,leitura do Vault pelo nome,(select decrypted_secret from vault.decrypted_secrets where name = 'cron_url'),INALTERADO,INALTERADO,(select decrypted_secret from vault.decrypted_secrets where name = 'cron_url'),,sql,,t,t,t
+N10/sql,157-sql,definicao,timeout e Content-Type,"timeout_milliseconds := 5000, headers := jsonb_build_object('Content-Type', 'application/json')",INALTERADO,INALTERADO,"timeout_milliseconds := 5000, headers := jsonb_build_object('Content-Type', 'application/json')",,sql,,t,t,t
+P01/sql,157-sql,definicao,JWT completo solto,token antigo eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM fim,MASCARADO,MASCARADO,token antigo [omitido:jwt] fim,,sql,,t,t,t
+P02/sql,157-sql,definicao,Authorization: Bearer em JSON,"{""Authorization"":""Bearer FAKEtoken123abcDEF456""}",MASCARADO,MASCARADO,"{""Authorization"":""Bearer [omitido]""}",,sql,,t,t,t
+P03/sql,157-sql,definicao,Authorization: Bearer com JWT em headers:=,"headers:='{""Authorization"": ""Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM""}'::jsonb",MASCARADO,MASCARADO,"headers:='{""Authorization"": ""Bearer [omitido]""}'::jsonb",,sql,,t,t,t
+P04/sql,157-sql,definicao,cabeçalho apikey em JSON,"{""apikey"":""fakeShortKey99""}",MASCARADO,MASCARADO,"{""apikey"":[omitido]}",,sql,,t,t,t
+P05/sql,157-sql,definicao,apikey em jsonb_build_object,"jsonb_build_object('apikey', 'fakeShortKey77', 'Content-Type', 'application/json')",MASCARADO,MASCARADO,"jsonb_build_object('apikey', '[omitido]', 'Content-Type', 'application/json')",,sql,,t,t,t
+P06/sql,157-sql,definicao,Authorization em jsonb_build_object,"jsonb_build_object('Authorization', 'Bearer fakeTok55', 'x', 1)",MASCARADO,MASCARADO,"jsonb_build_object('Authorization', '[omitido]', 'x', 1)",,sql,,t,t,t
+P07/sql,157-sql,definicao,cabeçalho x-api-key,"{""x-api-key"": ""FAKEXAPIKEY0001""}",MASCARADO,MASCARADO,"{""x-api-key"": [omitido]}",,sql,,t,t,t
+P08/sql,157-sql,definicao,prefixo sb_secret_,key sb_secret_FAKEfakeFAKE1234567890abc,MASCARADO,MASCARADO,key [omitido:chave],,sql,,t,t,t
+P09/sql,157-sql,definicao,prefixo sb_publishable_,sb_publishable_FAKEpub0987654321zzz,MASCARADO,MASCARADO,[omitido:chave],,sql,,t,t,t
+P10/sql,157-sql,definicao,Stripe sk_live_,sk_live_FAKE51Habcdefghijklmnop,MASCARADO,MASCARADO,[omitido:chave],,sql,,t,t,t
+P11/sql,157-sql,definicao,GitHub ghp_,ghp_FAKEaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,MASCARADO,MASCARADO,[omitido:chave],,sql,,t,t,t
+P12/sql,157-sql,definicao,AWS AKIA,aws AKIAFAKEFAKEFAKE1234 ok,MASCARADO,MASCARADO,aws [omitido:chave] ok,,sql,,t,t,t
+P13/sql,157-sql,definicao,Google AIza,AIzaFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE123,MASCARADO,MASCARADO,[omitido:chave],,sql,,t,t,t
+P14/sql,157-sql,definicao,parâmetro de URL api_key,https://api.example.com/v1/x?api_key=FAKEQ1234&lang=pt,MASCARADO,MASCARADO,https://api.example.com/v1/x?api_key=[omitido]&lang=pt,,sql,,t,t,t
+P15/sql,157-sql,definicao,parâmetro de URL apikey,https://api.example.com/v1/x?apikey=FAKEQ5678,MASCARADO,MASCARADO,https://api.example.com/v1/x?apikey=[omitido],,sql,,t,t,t
+P16/sql,157-sql,definicao,parâmetro de URL token,https://h.example.com/cb?id=7&token=FAKETOK9,MASCARADO,MASCARADO,https://h.example.com/cb?id=7&token=[omitido],,sql,,t,t,t
+P17/sql,157-sql,definicao,parâmetro de URL key,https://maps.example.com/api?key=FAKEKEYZ&q=a,MASCARADO,MASCARADO,https://maps.example.com/api?key=[omitido]&q=a,,sql,,t,t,t
+P18/sql,157-sql,definicao,parâmetro de URL password,https://h.example.com/login?user=a&password=FAKEPASS1,MASCARADO,MASCARADO,https://h.example.com/login?user=a&password=[omitido],,sql,,t,t,t
+P19/sql,157-sql,definicao,URL de conexão postgres com senha,postgresql://app_user:FAKEdbPass!@db.example.com:5432/postgres,MASCARADO,MASCARADO,postgresql://[omitido]@db.example.com:5432/postgres,,sql,,t,t,t
+P20/sql,157-sql,definicao,URL https com usuário e senha,https://admin:FAKEhttpPw@hooks.example.com/x,MASCARADO,MASCARADO,https://[omitido]@hooks.example.com/x,,sql,,t,t,t
+P21/sql,157-sql,definicao,conninfo password=,host=db.example.com user=app password=FAKEconnPw dbname=postgres,MASCARADO,MASCARADO,host=db.example.com user=app password=[omitido] dbname=postgres,,sql,,t,t,t
+P22/sql,157-sql,definicao,return_message com JWT após Bearer,"ERROR: 401 invalid token ""Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiZmFrZSI6dHJ1ZX0.ZmFrZXNpZ25hdHVyZWZha2VzaWduYXR1cmUxMjM""",MASCARADO,MASCARADO,"ERROR: 401 invalid token ""Bearer [omitido]""",,sql,,t,t,t
+P23/sql,157-sql,definicao,return_message com apikey em JSON,"response: {""message"":""bad"",""apikey"":""FAKERET111""}",MASCARADO,MASCARADO,"response: {""message"":""bad"",""apikey"":[omitido]}",,sql,,t,t,t
+P24/sql,157-sql,definicao,segredo opaco longo (base64),secretvalue FAKEbase64QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0123456789,MASCARADO,MASCARADO,secretvalue [omitido:longo],,sql,,t,t,t
+P25/sql,157-sql,definicao,hexadecimal longo,sig 0123456789abcdef0123456789abcdef0123,MASCARADO,MASCARADO,sig [omitido:hex],,sql,,t,t,t
+P26/sql,157-sql,definicao,Authorization: Basic,Authorization: Basic RkFLRTpGQUtFcGFzcw==,MASCARADO,MASCARADO,Authorization: Basic [omitido],,sql,,t,t,t
+P27/sql,157-sql,definicao,client_secret em formulário,grant_type=client_credentials&client_secret=FAKECS42,MASCARADO,MASCARADO,grant_type=client_credentials&client_secret=[omitido],,sql,,t,t,t
+P28/sql,157-sql,definicao,cabeçalho em texto (apikey: valor),apikey: FAKEhdr31,MASCARADO,MASCARADO,apikey: [omitido],,sql,,t,t,t
+P29/sql,157-sql,definicao,service_role_key em JSON,"{""service_role_key"": ""FAKEsrk77""}",MASCARADO,MASCARADO,"{""service_role_key"": [omitido]}",,sql,,t,t,t
+P30/sql,157-sql,definicao,atribuição plpgsql :=,v_secret := 'FAKEplsql1';,MASCARADO,MASCARADO,v_secret := [omitido];,,sql,,t,t,t
+P31/sql,157-sql,definicao,argumento nomeado =>,fn(api_key => 'FAKEnamed2'),MASCARADO,MASCARADO,fn(api_key => [omitido]),,sql,,t,t,t
+P32/sql,157-sql,definicao,cabeçalho customizado X-Custom-Auth,"{""X-Custom-Auth"": ""FAKEcust3""}",MASCARADO,MASCARADO,"{""X-Custom-Auth"": [omitido]}",,sql,,t,t,t
+P33/sql,157-sql,definicao,cookie de sessão,Cookie: session=FAKEsess4,MASCARADO,MASCARADO,Cookie: session=[omitido],,sql,,t,t,t
+P34/sql,157-sql,definicao,return_message com senha em conninfo,could not connect: password=FAKEret5 host=x,MASCARADO,MASCARADO,could not connect: password=[omitido] host=x,,sql,,t,t,t
+P35/sql,157-sql,definicao,JWT truncado em 2 partes (rede de segurança),falha: token eyJhbGciOiJIUzI1NiJ9.eyJmYWtlIjp0cnVlfQ no cabeçalho,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],,sql,,t,t,t
+P36/sql,157-sql,definicao,sb_secret_ partido por quebra de linha (rede de segurança),"x sb_secret_
+FAKEbroken6",OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],,sql,,t,t,t
+Q01/sql,157-sql,definicao,palavra com 'key' sem separador,keyboard layout updated,INALTERADO,INALTERADO,keyboard layout updated,,sql,,t,t,t
+Q02/sql,157-sql,definicao,palavra 'tokens' em texto,tokens processados 12,INALTERADO,INALTERADO,tokens processados 12,,sql,,t,t,t
+Q03/sql,157-sql,definicao,'password' em frase,password reset email sent to guest,INALTERADO,INALTERADO,password reset email sent to guest,,sql,,t,t,t
+Q04/sql,157-sql,definicao,caminho com 'keys',/rest/v1/rpc/get_api_keys_count,INALTERADO,INALTERADO,/rest/v1/rpc/get_api_keys_count,,sql,,t,t,t
+Q05/sql,157-sql,definicao,nome longo de função sem dígito (>40 caracteres),select public.reconcile_superseded_stays_and_postponed_checkouts_for_all(),INALTERADO,INALTERADO,select public.reconcile_superseded_stays_and_postponed_checkouts_for_all(),,sql,,t,t,t
+Q06/sql,157-sql,definicao,'sk-' no meio de palavra,risk-assessment-report,INALTERADO,INALTERADO,risk-assessment-report,,sql,,t,t,t
+Q07/sql,157-sql,definicao,'re_' no meio de identificador,ignore_conflicts_on_insert_or_update,INALTERADO,INALTERADO,ignore_conflicts_on_insert_or_update,,sql,,t,t,t
+Q08/sql,157-sql,definicao,'eyJ' curto em prosa,prefixo eyJ indica JSON,INALTERADO,INALTERADO,prefixo eyJ indica JSON,,sql,,t,t,t
+Q09/sql,157-sql,definicao,prefixo parecido com sb_,sb_temp_table,INALTERADO,INALTERADO,sb_temp_table,,sql,,t,t,t
+Q10/sql,157-sql,definicao,pk_ que não é chave Stripe,pk_id = 42,INALTERADO,INALTERADO,pk_id = 42,,sql,,t,t,t
+Q11/sql,157-sql,definicao,AKIA em minúsculas (não é chave AWS),akiafakefakefake1234,INALTERADO,INALTERADO,akiafakefakefake1234,,sql,,t,t,t
+Q12/sql,157-sql,definicao,sk- curto,sk-short,INALTERADO,INALTERADO,sk-short,,sql,,t,t,t
+Q13/sql,157-sql,definicao,métrica com sinal de igual,status=succeeded duration=1532ms,INALTERADO,INALTERADO,status=succeeded duration=1532ms,,sql,,t,t,t
+Q14/sql,157-sql,definicao,URL de função Supabase sem segredo,https://abcd.supabase.co/functions/v1/auto-checkout-scan,INALTERADO,INALTERADO,https://abcd.supabase.co/functions/v1/auto-checkout-scan,,sql,,t,t,t
+Q15/sql,157-sql,definicao,data e hora ISO,timestamp 2026-12-07T20:25:38Z,INALTERADO,INALTERADO,timestamp 2026-12-07T20:25:38Z,,sql,,t,t,t
+Q16/sql,157-sql,definicao,concatenação de objetos JSON inofensivos,"jsonb_build_object('Content-Type','application/json') || jsonb_build_object('x-run','1')",INALTERADO,INALTERADO,"jsonb_build_object('Content-Type','application/json') || jsonb_build_object('x-run','1')",,sql,,t,t,t
+R01/sql,157-sql,definicao,referência \1 em M1 (URL com credencial) preservada nos dois modos,postgresql://u:FAKEr01@db.example.com/x,MASCARADO,MASCARADO,postgresql://[omitido]@db.example.com/x,,sql,,t,t,t
+R02/sql,157-sql,definicao,referências \1 e \5 em M1b (URL codificada),r=https%3A%2F%2Fu%3AFAKEr02%40h.example.com,MASCARADO,MASCARADO,r=https%3A%2F%2F[omitido]%40h.example.com,,sql,,t,t,t
+R03/sql,157-sql,definicao,referências \1 e \5 em M1b (codificação dupla),r=https%253A%252F%252Fu%253AFAKEr03%2540h.example.com,MASCARADO,MASCARADO,r=https%253A%252F%252F[omitido]%2540h.example.com,,sql,,t,t,t
+R04/sql,157-sql,definicao,referência \1 em M3c (webhook),https://hooks.slack.com/services/T0/B0/FAKEr04,MASCARADO,MASCARADO,https://hooks.slack.com/services/[omitido],,sql,,t,t,t
+R05/sql,157-sql,definicao,referência \1 em M4 (Bearer),Authorization: Bearer FAKEr05,MASCARADO,MASCARADO,Authorization: Bearer [omitido],,sql,,t,t,t
+R06/sql,157-sql,definicao,referências \1 e \2 em M5 (query string),https://h.example.com/x?api_key=FAKEr06&lang=pt,MASCARADO,MASCARADO,https://h.example.com/x?api_key=[omitido]&lang=pt,,sql,,t,t,t
+R07/sql,157-sql,definicao,referências \1 e \2 em M5e (separador codificado),next=%2Fcb%3Ftoken%3DFAKEr07%26lang%3Dpt,MASCARADO,MASCARADO,next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt,,sql,,t,t,t
+R08/sql,157-sql,definicao,referência \1 em M5b (jsonb_build_object),"jsonb_build_object('apikey', 'FAKEr08', 'x', 1)",MASCARADO,MASCARADO,"jsonb_build_object('apikey', '[omitido]', 'x', 1)",,sql,,t,t,t
+R09/sql,157-sql,definicao,referências em M5 com := e literal entre aspas,v_secret := 'FAKEr09';,MASCARADO,MASCARADO,v_secret := [omitido];,,sql,,t,t,t
+R10/sql,157-sql,definicao,referência \1 em M4 (Basic),Authorization: Basic RkFLRXIxMA==,MASCARADO,MASCARADO,Authorization: Basic [omitido],,sql,,t,t,t
+U01/sql,157-sql,definicao,"token dentro de URL codificada (%3F, %3D, %26)",https://h.example.com/cb?next=%2Fpay%3Ftoken%3DFAKEu1tok%26x%3D1,MASCARADO,MASCARADO,https://h.example.com/cb?next=%2Fpay%3Ftoken%3D[omitido]%26x%3D1,,sql,,t,t,t
+U02/sql,157-sql,definicao,usuário e senha em URL codificada (%3A%2F%2F ... %40),https://h.example.com/r?redirect=https%3A%2F%2Fadmin%3AFAKEu2pw%40h2.example.com%2Fx,MASCARADO,MASCARADO,https://h.example.com/r?redirect=https%3A%2F%2F[omitido]%40h2.example.com%2Fx,,sql,,t,t,t
+U03/sql,157-sql,definicao,Authorization%3A%20Bearer%20 codificado,headers=Authorization%3A%20Bearer%20FAKEu3tok,MASCARADO,MASCARADO,headers=Authorization%3A%20Bearer [omitido],,sql,,t,t,t
+U04/sql,157-sql,definicao,nome do parâmetro codificado (api%5Fkey),https://h.example.com/x?api%5Fkey=FAKEu4,MASCARADO,MASCARADO,https://h.example.com/x?api%5Fkey=[omitido],,sql,,t,t,t
+U05/sql,157-sql,definicao,JSON codificado (%22apikey%22%3A%22...%22),q=%7B%22apikey%22%3A%22FAKEu5%22%7D,MASCARADO,MASCARADO,q=%7B%22apikey%22%3A[omitido]%7D,,sql,,t,t,t
+U06/sql,157-sql,definicao,separador codificado em minúsculas (%3d),https://h.example.com/x?state=1&token%3dFAKEu6lower,MASCARADO,MASCARADO,https://h.example.com/x?state=1&token%3d[omitido],,sql,,t,t,t
+U07/sql,157-sql,definicao,Bearer com + (formulário codificado),Authorization=Bearer+FAKEu7plus,MASCARADO,MASCARADO,Authorization=Bearer [omitido],,sql,,t,t,t
+V01/sql,157-sql,definicao,AUTHORIZATION: BEARER em maiúsculas,AUTHORIZATION: BEARER FAKEv1up,MASCARADO,MASCARADO,AUTHORIZATION: BEARER [omitido],,sql,,t,t,t
+V02/sql,157-sql,definicao,ApiKey= com maiúsculas mistas,ApiKey=FAKEv2mix,MASCARADO,MASCARADO,ApiKey=[omitido],,sql,,t,t,t
+V03/sql,157-sql,definicao,Password: com inicial maiúscula,Password: FAKEv3pw,MASCARADO,MASCARADO,Password: [omitido],,sql,,t,t,t
+V04/sql,157-sql,definicao,SB_SECRET_ em maiúsculas (prefixo fora do padrão),SB_SECRET_FAKEv4uppercase,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],,sql,,t,t,t
+V05/sql,157-sql,definicao,bearer em minúsculas,bearer fakev5lower,MASCARADO,MASCARADO,bearer [omitido],,sql,,t,t,t
+V06/sql,157-sql,definicao,APIKEY em JSON maiúsculo,"{""APIKEY"":""FAKEv6""}",MASCARADO,MASCARADO,"{""APIKEY"":[omitido]}",,sql,,t,t,t
+V07/sql,157-sql,definicao,Sk_Live_ com maiúsculas mistas,Sk_Live_FAKEv7mixedcase,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],,sql,,t,t,t
+V08/sql,157-sql,definicao,x-API-Key: com maiúsculas mistas,x-API-Key: FAKEv8hdr,MASCARADO,MASCARADO,x-API-Key: [omitido],,sql,,t,t,t
+W01/sql,157-sql,definicao,Slack webhook (segredo no caminho),https://hooks.slack.com/services/T0FAKE/B0FAKE/FAKEslackPathSecret,MASCARADO,MASCARADO,https://hooks.slack.com/services/[omitido],,sql,,t,t,t
+W02/sql,157-sql,definicao,Discord webhook (segredo no caminho),https://discord.com/api/webhooks/123456/FAKEdiscordTok,MASCARADO,MASCARADO,https://discord.com/api/webhooks/[omitido],,sql,,t,t,t
+W03/sql,157-sql,definicao,Telegram bot (token no caminho),https://api.telegram.org/bot123456:FAKEtgTok/sendMessage,MASCARADO,MASCARADO,https://api.telegram.org/bot[omitido],,sql,,t,t,t
+W04/sql,157-sql,definicao,OpenAI sk-proj-,key sk-proj-FAKEFAKEFAKEFAKEFAKE1234,MASCARADO,MASCARADO,key [omitido:chave],,sql,,t,t,t
+W05/sql,157-sql,definicao,Anthropic sk-ant-,sk-ant-api03-FAKEFAKEFAKEFAKEFAKE,MASCARADO,MASCARADO,[omitido:chave],,sql,,t,t,t
+W06/sql,157-sql,definicao,Resend re_,send re_FAKE1234567890abcdef ok,MASCARADO,MASCARADO,send [omitido:chave] ok,,sql,,t,t,t
+E05,r7,definicao,limitação: nome fraco com valor só de letras minúsculas,v_auth_hint := 'sunshinepass';,INALTERADO,INALTERADO,v_auth_hint := 'sunshinepass';,sql,sql,,t,t,t
+E06,r7,definicao,limitação: literal opaco quebrado em trechos curtos (<16),v_x := 'aB3dE5fG7h-J9kL1mN3pQ_5rS7tU9v';,INALTERADO,INALTERADO,v_x := 'aB3dE5fG7h-J9kL1mN3pQ_5rS7tU9v';,sql,sql,,t,t,t
+E07,r7,definicao,limitação: valor sem aspas só de minúsculas no código (é identificador para o SQL),password = hunterfake,INALTERADO,INALTERADO,password = hunterfake,sql,sql,,t,t,t
+E08,r7,definicao,limitação: sequência minúscula segmentada (segmentos ≤12),v_x := 'a1b2c3d4e5f6-g7h8i9j0k1l2-m3n4o5p6q7r8-s9t0';,INALTERADO,INALTERADO,v_x := 'a1b2c3d4e5f6-g7h8i9j0k1l2-m3n4o5p6q7r8-s9t0';,sql,sql,,t,t,t
+L01,r7,definicao,UUID literal em comparação,if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then,INALTERADO,INALTERADO,if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then,sql,sql,,t,t,t
+L02,r7,definicao,UUID em par jsonb,"jsonb_build_object('property_id', '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b')",INALTERADO,INALTERADO,"jsonb_build_object('property_id', '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b')",sql,sql,,t,t,t
+L03,r7,definicao,nome de trava (identificador longo com dígito),perform pg_advisory_xact_lock(hashtext('guest_ai_turn_dispatch_v2_owner'));,INALTERADO,INALTERADO,perform pg_advisory_xact_lock(hashtext('guest_ai_turn_dispatch_v2_owner'));,sql,sql,,t,t,t
+L04,r7,definicao,valor de enum longo com dígito,if v_state = 'awaiting_authorization_by_human_v2' then,INALTERADO,INALTERADO,if v_state = 'awaiting_authorization_by_human_v2' then,sql,sql,,t,t,t
+L05,r7,definicao,nome de objeto longo em literal,perform 'public.reconcile_superseded_stays_v2_and_postponed'::regproc;,INALTERADO,INALTERADO,perform 'public.reconcile_superseded_stays_v2_and_postponed'::regproc;,sql,sql,,t,t,t
+L06,r7,definicao,nome de configuração longo,"v_url := current_setting('app.settings.guest_ai_dispatch_url_v3', true);",INALTERADO,INALTERADO,"v_url := current_setting('app.settings.guest_ai_dispatch_url_v3', true);",sql,sql,,t,t,t
+L07,r7,definicao,máscara de data com aspas duplas dentro do literal,"v_iso := to_char(now(), 'YYYY-MM-DD""T""HH24:MI:SS.MS');",INALTERADO,INALTERADO,"v_iso := to_char(now(), 'YYYY-MM-DD""T""HH24:MI:SS.MS');",sql,sql,,t,t,t
+L08,r7,definicao,versão de prompt longa,v_versao := 'prompt.system.2026-12-06.1-guest-ai-v7';,INALTERADO,INALTERADO,v_versao := 'prompt.system.2026-12-06.1-guest-ai-v7';,sql,sql,,t,t,t
+L09,r7,definicao,código de erro e mensagem longos,raise exception 'fiscal_query_result_invalid_2026_12' using errcode = 'P0001';,INALTERADO,INALTERADO,raise exception 'fiscal_query_result_invalid_2026_12' using errcode = 'P0001';,sql,sql,,t,t,t
+L10,r7,definicao,identificador snake_case longo com dígito fora de literal (40+),perform public.reconcile_superseded_stays_v2_and_postponed_checkouts();,INALTERADO,INALTERADO,perform public.reconcile_superseded_stays_v2_and_postponed_checkouts();,sql,sql,,t,t,t
+L11,r7,qual,UUID em expressão de política,(owner_id = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid),INALTERADO,INALTERADO,(owner_id = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid),sql,sql,,t,t,t
+L12,r7,definicao,falso positivo aceito: hexadecimal de 32 sem hífens,if v_id = 'a1b2c3d4e5f60718293a4b5c6d7e8f90' then,MASCARADO,MASCARADO,if v_id = '[omitido:hex]' then,sql,sql,,t,t,t
+L13,r7,definicao,falso positivo aceito: nome forte com valor enum,_permission_key := 'operation_edit';,MASCARADO,MASCARADO,_permission_key := [omitido];,sql,sql,,t,t,t
+L14,r7,texto_livre,modo texto continua rígido: UUID literal mascarado pela M8,if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then,MASCARADO,MASCARADO,if auth.uid() = '[omitido:literal]'::uuid then,texto,texto,,t,t,t
+S01,r7,definicao,repo can_manage_stay_authorizations: 'authenticated' e 'anon',"and (coalesce(current_setting('role', true), 'none') not in ('authenticated', 'anon') or _user_id = auth.uid())",INALTERADO,INALTERADO,"and (coalesce(current_setting('role', true), 'none') not in ('authenticated', 'anon') or _user_id = auth.uid())",sql,sql,,t,t,t
+S02,r7,definicao,'service_role' em lista com 'authenticated',"and (coalesce(current_setting('role', true), 'none') not in ('authenticated', 'service_role') or _user_id = auth.uid())",INALTERADO,INALTERADO,"and (coalesce(current_setting('role', true), 'none') not in ('authenticated', 'service_role') or _user_id = auth.uid())",sql,sql,,t,t,t
+S03,r7,definicao,comparação com 'service_role',"if current_setting('role', true) = 'service_role' then return true; end if;",INALTERADO,INALTERADO,"if current_setting('role', true) = 'service_role' then return true; end if;",sql,sql,,t,t,t
+S04,r7,definicao,repo guard_stay_authorizations: credentials_released_* := NULL,"NEW.credentials_released_at := NULL;
+    NEW.credentials_released_by := NULL;",INALTERADO,INALTERADO,"NEW.credentials_released_at := NULL;
+    NEW.credentials_released_by := NULL;",sql,sql,,t,t,t
+S05,r7,definicao,repo guard_stay_authorizations: := now() e := v_actor,"NEW.credentials_released_at := now();
+      NEW.credentials_released_by := v_actor;",INALTERADO,INALTERADO,"NEW.credentials_released_at := now();
+      NEW.credentials_released_by := v_actor;",sql,sql,,t,t,t
+S06,r7,definicao,repo internal_set_checkin_credentials_release: = CASE,"UPDATE public.guest_arrival_status
+     SET credentials_released_at = CASE WHEN _release THEN now() ELSE NULL END,
+         credentials_released_by = CASE WHEN _release THEN _actor ELSE NULL END
+   WHERE id = _arrival_status_id;",INALTERADO,INALTERADO,"UPDATE public.guest_arrival_status
+     SET credentials_released_at = CASE WHEN _release THEN now() ELSE NULL END,
+         credentials_released_by = CASE WHEN _release THEN _actor ELSE NULL END
+   WHERE id = _arrival_status_id;",sql,sql,,t,t,t
+S07,r7,definicao,credentials_released_* em comparação (IS NULL / IS DISTINCT FROM),"IF NEW.credentials_released_at IS DISTINCT FROM OLD.credentials_released_at
+     OR NEW.credentials_released_by IS DISTINCT FROM OLD.credentials_released_by THEN",INALTERADO,INALTERADO,"IF NEW.credentials_released_at IS DISTINCT FROM OLD.credentials_released_at
+     OR NEW.credentials_released_by IS DISTINCT FROM OLD.credentials_released_by THEN",sql,sql,,t,t,t
+S08,r7,qual,repo política sigma_city_faqs (texto da migration),"EXISTS (
+    SELECT 1
+    FROM public.sigma_city_packs p
+    WHERE p.city_key = sigma_city_faqs.city_key
+      AND p.is_published = true
+  )",INALTERADO,INALTERADO,"EXISTS (
+    SELECT 1
+    FROM public.sigma_city_packs p
+    WHERE p.city_key = sigma_city_faqs.city_key
+      AND p.is_published = true
+  )",sql,sql,,t,t,t
+S09,r7,qual,política sigma_city_recommendations no formato de pg_policies.qual,"(EXISTS ( SELECT 1
+   FROM sigma_city_packs p
+  WHERE ((p.city_key = sigma_city_recommendations.city_key) AND ((p.is_published = true) OR has_role(auth.uid(), 'admin'::app_role)))))",INALTERADO,INALTERADO,"(EXISTS ( SELECT 1
+   FROM sigma_city_packs p
+  WHERE ((p.city_key = sigma_city_recommendations.city_key) AND ((p.is_published = true) OR has_role(auth.uid(), 'admin'::app_role)))))",sql,sql,,t,t,t
+S10,r7,qual,política sigma_city_marketplace no formato de pg_policies.qual,"(EXISTS ( SELECT 1
+   FROM sigma_city_packs p
+  WHERE ((p.city_key = sigma_city_marketplace.city_key) AND (p.is_published = true))))",INALTERADO,INALTERADO,"(EXISTS ( SELECT 1
+   FROM sigma_city_packs p
+  WHERE ((p.city_key = sigma_city_marketplace.city_key) AND (p.is_published = true))))",sql,sql,,t,t,t
+S11,r7,with_check,repo city_references: city_key como argumento,"((group_id IS NOT NULL) AND user_is_group_member(auth.uid(), group_id)) OR ((group_id IS NULL) AND user_owns_property_in_city(auth.uid(), city_key))",INALTERADO,INALTERADO,"((group_id IS NOT NULL) AND user_is_group_member(auth.uid(), group_id)) OR ((group_id IS NULL) AND user_owns_property_in_city(auth.uid(), city_key))",sql,sql,,t,t,t
+S12,r7,definicao,repo guest_ai_claim_stay_memory: lease_token = v.lease_token,where lease_token = v.lease_token and finished_at is null;,INALTERADO,INALTERADO,where lease_token = v.lease_token and finished_at is null;,sql,sql,,t,t,t
+S13,r7,definicao,repo: lease_token = null em lista de atribuições,"lease_token = null, lease_expires_at = null, canonical_id = null, updated_at = v_now",INALTERADO,INALTERADO,"lease_token = null, lease_expires_at = null, canonical_id = null, updated_at = v_now",sql,sql,,t,t,t
+S14,r7,definicao,repo: v_token := gen_random_uuid(),v_token := gen_random_uuid();,INALTERADO,INALTERADO,v_token := gen_random_uuid();,sql,sql,,t,t,t
+S15,r7,definicao,repo: lease_token = p_token depois de literal,where status = 'processing' and lease_token = p_token,INALTERADO,INALTERADO,where status = 'processing' and lease_token = p_token,sql,sql,,t,t,t
+S16,r7,definicao,repo guest_ai_store_turn: *_credential_policy e *_tokens = p_*,"context_credential_policy = p_context_credential_policy,
+    gateway_input_tokens = p_input_tokens,
+    gateway_output_tokens = p_output_tokens,",INALTERADO,INALTERADO,"context_credential_policy = p_context_credential_policy,
+    gateway_input_tokens = p_input_tokens,
+    gateway_output_tokens = p_output_tokens,",sql,sql,,t,t,t
+S17,r7,definicao,"repo ai_cost_settle_attempt: nullif(p->>'input_tokens', '')","v_in := nullif(p->>'input_tokens', '')::bigint;
+  v_out := nullif(p->>'output_tokens', '')::bigint;",INALTERADO,INALTERADO,"v_in := nullif(p->>'input_tokens', '')::bigint;
+  v_out := nullif(p->>'output_tokens', '')::bigint;",sql,sql,,t,t,t
+S18,r7,definicao,repo ai_cost_open_attempt: (p->'price_keys') = 'object',"case when jsonb_typeof(p->'price_keys') = 'object' then p->'price_keys' end, nullif(p->>'catalog_version', ''),",INALTERADO,INALTERADO,"case when jsonb_typeof(p->'price_keys') = 'object' then p->'price_keys' end, nullif(p->>'catalog_version', ''),",sql,sql,,t,t,t
+S19,r7,definicao,repo ai_price_versions_guard: version_key = new.version_key,select * into v_existing from public.ai_price_versions where version_key = new.version_key;,INALTERADO,INALTERADO,select * into v_existing from public.ai_price_versions where version_key = new.version_key;,sql,sql,,t,t,t
+S20,r7,definicao,repo fiscal_attempt_mark_sent: session_* = 0 / = any,"elsif p_permitted_session_users is null or cardinality(p_permitted_session_users) = 0
+     or not (session_user = any (p_permitted_session_users)) then v_deny := 'trigger_identity_denied';",INALTERADO,INALTERADO,"elsif p_permitted_session_users is null or cardinality(p_permitted_session_users) = 0
+     or not (session_user = any (p_permitted_session_users)) then v_deny := 'trigger_identity_denied';",sql,sql,,t,t,t
+S21,r7,definicao,repo fiscal_attempt_mark_sent: authorization_id = p_authorization,elsif exists (select 1 from public.fiscal_authorization_consumptions where authorization_id = p_authorization) then v_deny := 'authorization_consumed';,INALTERADO,INALTERADO,elsif exists (select 1 from public.fiscal_authorization_consumptions where authorization_id = p_authorization) then v_deny := 'authorization_consumed';,sql,sql,,t,t,t
+S22,r7,definicao,"repo fiscal_authorization_issue: 'authorization_issue', 'authorization'","values (v_op.owner_id, p_authorized_by, 'authorization_issue', 'authorization', v_id, jsonb_build_object('operation_id', p_operation));",INALTERADO,INALTERADO,"values (v_op.owner_id, p_authorized_by, 'authorization_issue', 'authorization', v_id, jsonb_build_object('operation_id', p_operation));",sql,sql,,t,t,t
+S23,r7,definicao,"repo fiscal_document_apply_query: lista ('authorized', 'rejected', ...)","if p_result not in ('authorized', 'rejected', 'processing', 'cancelled', 'absent', 'unmapped') then raise exception 'fiscal_query_result_invalid' using errcode = 'P0001'; end if;",INALTERADO,INALTERADO,"if p_result not in ('authorized', 'rejected', 'processing', 'cancelled', 'absent', 'unmapped') then raise exception 'fiscal_query_result_invalid' using errcode = 'P0001'; end if;",sql,sql,,t,t,t
+S24,r7,definicao,"repo fiscal_document_apply_query: access_key = coalesce, authorized_at = coalesce","update public.fiscal_documents set status = 'authorized', protocol = coalesce(p_protocol, protocol), access_key = coalesce(p_access_key, access_key), authorized_at = coalesce(authorized_at, clock_timestamp()) where id = v_doc.id;",INALTERADO,INALTERADO,"update public.fiscal_documents set status = 'authorized', protocol = coalesce(p_protocol, protocol), access_key = coalesce(p_access_key, access_key), authorized_at = coalesce(authorized_at, clock_timestamp()) where id = v_doc.id;",sql,sql,,t,t,t
+S25,r7,definicao,"repo fiscal_document_transition_allowed: ('authorized', 'cancel_requested')","('authorized', 'cancel_requested'),
+    ('authorized', 'cancelled')",INALTERADO,INALTERADO,"('authorized', 'cancel_requested'),
+    ('authorized', 'cancelled')",sql,sql,,t,t,t
+S26,r7,definicao,repo fiscal_operation_transition_allowed: pares com 'awaiting_authorization',"('awaiting_authorization', 'authorized_by_human'), ('awaiting_authorization', 'expired'), ('awaiting_authorization', 'failed_definitive'),
+    ('authorized_by_human', 'queued'), ('authorized_by_human', 'expired'),",INALTERADO,INALTERADO,"('awaiting_authorization', 'authorized_by_human'), ('awaiting_authorization', 'expired'), ('awaiting_authorization', 'failed_definitive'),
+    ('authorized_by_human', 'queued'), ('authorized_by_human', 'expired'),",sql,sql,,t,t,t
+S27,r7,definicao,repo match_ai_memories: subject_key = _subject_key,AND (_subject_key IS NULL OR m.subject_key IS NULL OR m.subject_key = _subject_key OR m.scope <> 'guest'),INALTERADO,INALTERADO,AND (_subject_key IS NULL OR m.subject_key IS NULL OR m.subject_key = _subject_key OR m.scope <> 'guest'),sql,sql,,t,t,t
+S28,r7,definicao,repo replace_permission_assignment: _lock_key := hashtextextended(,"_lock_key := hashtextextended(p_owner::text || p_member::text, 0);",INALTERADO,INALTERADO,"_lock_key := hashtextextended(p_owner::text || p_member::text, 0);",sql,sql,,t,t,t
+S29,r7,definicao,repo dispatch_guest_ai_turn: URL com id do projeto (prefixo + UUID),"url := 'https://project--c6a061b9-4ae8-4241-9a99-3375bda32242.lovable.app/api/public/ia/turno',",INALTERADO,INALTERADO,"url := 'https://project--c6a061b9-4ae8-4241-9a99-3375bda32242.lovable.app/api/public/ia/turno',",sql,sql,,t,t,t
+S30,r7,definicao,variável com nome sensível recebe outra variável,v_secret := v_other_secret;,INALTERADO,INALTERADO,v_secret := v_other_secret;,sql,sql,,t,t,t
+S31,r7,definicao,contador com nome sensível,token_count := token_count + 1;,INALTERADO,INALTERADO,token_count := token_count + 1;,sql,sql,,t,t,t
+S32,r7,definicao,sessão lida de current_setting,"v_session := current_setting('request.jwt.claims', true)::jsonb;",INALTERADO,INALTERADO,"v_session := current_setting('request.jwt.claims', true)::jsonb;",sql,sql,,t,t,t
+S33,r7,definicao,coluna password_changed_at = now(),set password_changed_at = now() where id = p_id;,INALTERADO,INALTERADO,set password_changed_at = now() where id = p_id;,sql,sql,,t,t,t
+S34,r7,definicao,parâmetro posicional $1,where api_key_hash = $1 and revoked_at is null,INALTERADO,INALTERADO,where api_key_hash = $1 and revoked_at is null,sql,sql,,t,t,t
+S35,r7,definicao,número curto e decimal,if v_token_ttl = 300 or v_key_ratio = 0.5 then,INALTERADO,INALTERADO,if v_token_ttl = 300 or v_key_ratio = 0.5 then,sql,sql,,t,t,t
+S36,r7,definicao,IF current_user = 'authenticated',"IF current_user = 'authenticated' THEN
+    v_actor := auth.uid();
+  ELSE
+    v_actor := NULL; -- service_role/postgres direto, anon, sem identidade confiável
+  END IF;",INALTERADO,INALTERADO,"IF current_user = 'authenticated' THEN
+    v_actor := auth.uid();
+  ELSE
+    v_actor := NULL; -- service_role/postgres direto, anon, sem identidade confiável
+  END IF;",sql,sql,,t,t,t
+T01,r7,definicao,atribuição plpgsql com nome forte e literal,v_api_key := 'FAKEt01abc';,MASCARADO,MASCARADO,v_api_key := [omitido];,sql,sql,,t,t,t
+T02,r7,definicao,nome forte com valor só de letras minúsculas,v_password := 'sunshinefake';,MASCARADO,MASCARADO,v_password := [omitido];,sql,sql,,t,t,t
+T03,r7,definicao,comparação de parâmetro com literal secreto,if p_token = 'FAKEt03xyz' then return true; end if;,MASCARADO,MASCARADO,if p_token = [omitido] then return true; end if;,sql,sql,,t,t,t
+T04,r7,qual,política: cabeçalho comparado com literal (pg_get_expr),"(((current_setting('request.headers'::text, true))::json ->> 'apikey'::text) = 'FAKEt04'::text)",MASCARADO,MASCARADO,"(((current_setting('request.headers'::text, true))::json ->> 'apikey'::text) = [omitido]::text)",sql,sql,,t,t,t
+T05,r7,definicao,conninfo dentro de literal com senha minúscula,perform dblink_connect('host=db.example.com user=app password=fakelowerpw');,MASCARADO,MASCARADO,perform dblink_connect('host=db.example.com user=app password=[omitido]');,sql,sql,,t,t,t
+T06,r7,definicao,token minúsculo na query de URL dentro de literal,"url := 'https://x.example.com/f?token=fakelowertok&a=1',",MASCARADO,MASCARADO,"url := 'https://x.example.com/f?token=[omitido]&a=1',",sql,sql,,t,t,t
+T07,r7,definicao,JSON com x-api-key dentro de literal,"headers := '{""x-api-key"": ""fakejsonkey""}'::jsonb,",MASCARADO,MASCARADO,"headers := '{""x-api-key"": [omitido]}'::jsonb,",sql,sql,,t,t,t
+T08,r7,definicao,par jsonb com nome forte e valor só de letras,"headers := jsonb_build_object('apikey', 'fakelowerkey')",MASCARADO,MASCARADO,"headers := jsonb_build_object('apikey', '[omitido]')",sql,sql,,t,t,t
+T09,r7,definicao,par jsonb com nome não forte e valor opaco,"headers := jsonb_build_object('x-auth-hint', 'FAKEt09Mixed')",MASCARADO,MASCARADO,"headers := jsonb_build_object('x-auth-hint', '[omitido]')",sql,sql,,t,t,t
+T10,r7,definicao,literal E'' com nome forte,v_secret := E'FAKEt10esc';,MASCARADO,MASCARADO,v_secret := [omitido];,sql,sql,,t,t,t
+T11,r7,definicao,número longo atribuído a nome forte,v_pin_token := 98765432;,MASCARADO,MASCARADO,v_pin_token := [omitido];,sql,sql,,t,t,t
+T12,r7,definicao,par com aspas dobradas dentro de literal (EXECUTE),"execute 'select jsonb_build_object(''apikey'', ''FAKEt12dq'')';",MASCARADO,MASCARADO,"execute 'select jsonb_build_object(''apikey'', ''[omitido]'')';",sql,sql,,t,t,t
+T13,r7,definicao,nome = valor com aspas dobradas dentro de literal,execute 'set app.token = ''FAKEt13dq''';,OMITIDO,OMITIDO,[omitido: possível segredo não mascarado com segurança],sql,sql,,t,t,t
+T14,r7,definicao,valor sem aspas e com maiúsculas e minúsculas no código,password = FAKEt14Mixed,MASCARADO,MASCARADO,password = [omitido],sql,sql,,t,t,t
+T15,r7,definicao,valor sem aspas em maiúsculas com dígito no código,token=FAKET15UP9,MASCARADO,MASCARADO,token=[omitido],sql,sql,,t,t,t
+T16,r7,definicao,valor sem aspas só de maiúsculas (não é palavra-chave SQL),key=FAKEUPPERONLY&q=a,MASCARADO,MASCARADO,key=[omitido]&q=a,sql,sql,,t,t,t
+T17,r7,definicao,Bearer dentro de JSON em literal (preserva 'Bearer [omitido]'),"headers := '{""Authorization"": ""Bearer FAKEt17""}'::jsonb",MASCARADO,MASCARADO,"headers := '{""Authorization"": ""Bearer [omitido]""}'::jsonb",sql,sql,,t,t,t
+T18,r7,definicao,Authorization concatenado com variável (perde só o literal),"headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key)",MASCARADO,MASCARADO,"headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', '[omitido]' || v_key)",sql,sql,,t,t,t
+T19,r7,definicao,literal opaco minúsculo com dígitos (24+),v_hook := 'k3j4h5g6f7d8s9a0q1w2e3r4';,MASCARADO,MASCARADO,v_hook := '[omitido:literal]';,sql,sql,,t,t,t
+T20,r7,definicao,literal base64 opaco sem nome,v_x := 'QmFzZTY0RkFLRXQyMHNlY3JldA==';,MASCARADO,MASCARADO,v_x := '[omitido:literal]';,sql,sql,,t,t,t
+T21,r7,definicao,literal com prefixo legível e trecho opaco de 16,v_x := 'abc_def_Ab12Cd34Ef56Gh78';,MASCARADO,MASCARADO,v_x := '[omitido:literal]';,sql,sql,,t,t,t
+T22,r7,definicao,sequência longa base64url com maiúsculas e separadores,v_x := 'Xy7_Ab3-Kq9Zt2Wv8Lm4Np6Rs1Tu5Vw0Yz3Ab7Cd';,MASCARADO,MASCARADO,v_x := '[omitido:longo]';,sql,sql,,t,t,t
+T23,r7,definicao,JWT em literal no código,v_jwt := 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiZmFrZSJ9.RkFLRXQyM3NpZw';,MASCARADO,MASCARADO,v_jwt := [omitido];,sql,sql,,t,t,t
+T24,r7,definicao,chave Stripe em literal no código,v_x := 'sk_live_FAKEt24abcdefghijkl';,MASCARADO,MASCARADO,v_x := '[omitido:chave]';,sql,sql,,t,t,t
+T25,r7,definicao,definição completa (formato pg_get_functiondef) com segredos e trechos legítimos,"CREATE OR REPLACE FUNCTION public.log_reservation_event()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  NEW.credentials_released_at := now();
+  perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('Authorization', 'Bearer FAKEt25bear', 'apikey', 'FAKEt25key'));
+  if current_user = 'authenticated' then return new; end if;
+  return new;
+end;
+$function$
+",MASCARADO,MASCARADO,"CREATE OR REPLACE FUNCTION public.log_reservation_event()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  NEW.credentials_released_at := now();
+  perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('Authorization', '[omitido]', 'apikey', '[omitido]'));
+  if current_user = 'authenticated' then return new; end if;
+  return new;
+end;
+$function$
+",sql,sql,,t,t,t
+T26,r7,qual,política com cabeçalho de webhook comparado a literal,"(((current_setting('request.headers'::text, true))::json ->> 'x-webhook-secret'::text) = 'FAKEt26sec'::text)",MASCARADO,MASCARADO,"(((current_setting('request.headers'::text, true))::json ->> 'x-webhook-secret'::text) = [omitido]::text)",sql,sql,,t,t,t
+T27,r7,column_default,valor padrão de coluna com literal opaco,'Ab12FAKEt27Cd34Ef56Gh78Z'::text,MASCARADO,MASCARADO,'[omitido:literal]'::text,sql,sql,,t,t,t
+T28,r7,definicao,senha minúscula no fim do literal,perform dblink_connect('dbname=x password=fakeend');,MASCARADO,MASCARADO,perform dblink_connect('dbname=x password=[omitido]');,sql,sql,,t,t,t
+T29,r7,definicao,nome forte com valor enum (mascara mesmo assim),v_secret := 'production';,MASCARADO,MASCARADO,v_secret := [omitido];,sql,sql,,t,t,t
+T30,r7,definicao,pg_get_triggerdef com URL e token na query,CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://h.example.com/x?token=fakelowertrg'),MASCARADO,MASCARADO,CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://h.example.com/x?token=[omitido]'),sql,sql,,t,t,t
+X01,r7,definicao,comentário de linha com segredo,"-- token=FAKEx01cmt
+select 1;",MASCARADO,MASCARADO,"-- token=[omitido]
+select 1;",texto,texto,comentário de linha com aspas em número ímpar ou nome sensível com separador,t,t,t
+X02,r7,definicao,comentário de bloco com segredo,/* password: FAKEx02blk */ select 1;,MASCARADO,MASCARADO,/* password: [omitido] */ select 1;,texto,texto,comentário de bloco,t,t,t
+X03,r7,definicao,apóstrofo em comentário inverteria a leitura de literais,"-- it's ok
+perform dblink_connect('host=x password=fakeflip');",MASCARADO,MASCARADO,"-- it's ok
+perform dblink_connect('host=x password=[omitido]');",texto,texto,aspas simples em número ímpar,t,t,t
+X04,r7,definicao,string com $tag$ interna,perform dblink_connect($c$host=x password=fakedollar$c$);,MASCARADO,MASCARADO,perform dblink_connect($c$host=x password=[omitido]);,texto,texto,string com $tag$ além do $function$ externo,t,t,t
+X05,r7,definicao,identificador entre aspas duplas com apóstrofo,"select ""it's"", 'password=fakeident';",MASCARADO,MASCARADO,"select ""it's"", 'password=[omitido]';",texto,texto,aspas simples em número ímpar,t,t,t
+X06,r7,definicao,barra invertida antes de aspas em E'',v := E'it\'s'; perform dblink_connect('password=fakebslash');,MASCARADO,MASCARADO,v := E'it\'s'; perform dblink_connect('password=[omitido]');,texto,texto,aspas simples em número ímpar,t,t,t
+X07,r7,definicao,número ímpar de aspas simples,v := 'sem fechamento password=fakeodd,MASCARADO,MASCARADO,v := 'sem fechamento password=[omitido],texto,texto,aspas simples em número ímpar,t,t,t
+X08,r7,definicao,definição com duas tags $function$ e outra $q$,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+begin
+  execute $q$select 1$q$;
+  lease_token = p_token;
+end;
+$function$
+",MASCARADO,MASCARADO,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+begin
+  execute $q$select 1$q$;
+  lease_token = [omitido];
+end;
+$function$
+",texto,texto,string com $tag$ além do $function$ externo,t,t,t
+X09,r7,texto_livre,campo de texto livre nunca usa o modo SQL (lease_token = p_token),lease_token = p_token,MASCARADO,MASCARADO,lease_token = [omitido],texto,texto,,t,t,t
+X10,r7,texto_livre,campo de texto livre: senha minúscula (rígido),could not connect: password=fakeretlower host=x,MASCARADO,MASCARADO,could not connect: password=[omitido] host=x,texto,texto,,t,t,t
+A01,r7-complemento,acl_explicita_texto,ACL de coluna: um papel,authenticated=w/postgres,INALTERADO,INALTERADO,authenticated=w/postgres,acl,acl,,t,t,t
+A02,r7-complemento,acl_explicita_texto,ACL com vários papéis,"postgres=arwdDxtm/postgres, authenticated=w/postgres, anon=r/postgres",INALTERADO,INALTERADO,"postgres=arwdDxtm/postgres, authenticated=w/postgres, anon=r/postgres",acl,acl,,t,t,t
+A03,r7-complemento,acl_explicita_texto,ACL de PUBLIC (beneficiário vazio),=r/postgres,INALTERADO,INALTERADO,=r/postgres,acl,acl,,t,t,t
+A04,r7-complemento,acl_explicita_texto,texto que não segue a gramática de ACL volta ao modo texto,apikey=FAKEa04acl,MASCARADO,MASCARADO,apikey=[omitido],texto,texto,,t,t,t
+S37,r7-complemento,definicao,declarações legítimas com nome sensível,"v_token uuid := gen_random_uuid();
+  v_key text;",INALTERADO,INALTERADO,"v_token uuid := gen_random_uuid();
+  v_key text;",sql,sql,,t,t,t
+S38,r7-complemento,definicao,declaração legítima com default null,v_session_id uuid default null;,INALTERADO,INALTERADO,v_session_id uuid default null;,sql,sql,,t,t,t
+T31,r7-complemento,definicao,declaração PL/pgSQL: nome tipo := literal,"DECLARE
+  v_api_key text := 'FAKEt31decl';
+BEGIN
+  return;
+END;",MASCARADO,MASCARADO,"DECLARE
+  v_api_key text := [omitido];
+BEGIN
+  return;
+END;",sql,sql,,t,t,t
+T32,r7-complemento,definicao,"declaração com constant, not null e default",v_secret constant text not null default 'FAKEt32def';,MASCARADO,MASCARADO,v_secret constant text not null default [omitido];,sql,sql,,t,t,t
+T33,r7-complemento,definicao,declaração com tipo parametrizado,v_token varchar(64) := 'FAKEt33vc';,MASCARADO,MASCARADO,v_token varchar(64) := [omitido];,sql,sql,,t,t,t
+T34,r7-complemento,definicao,declaração num campo que volta ao modo texto,"-- it's
+declare v_api_key text := 'FAKEt34txt';",MASCARADO,MASCARADO,"-- it's
+declare v_api_key text := [omitido];",texto,texto,aspas simples em número ímpar,t,t,t
+T35,r7-complemento,texto_livre,declaração em texto livre,v_password text := 'FAKEt35';,MASCARADO,MASCARADO,v_password text := [omitido];,texto,texto,,t,t,t
+X11,r7-complemento2,definicao,comentário com aspa ímpar compensada por outro comentário (aspas totais pares),"-- it's
+perform dblink_connect('password=fakecomp');
+-- isn't",MASCARADO,MASCARADO,"-- it's
+perform dblink_connect('password=[omitido]');
+-- isn't",texto,texto,comentário de linha com aspas em número ímpar ou nome sensível com separador,t,t,t
+X12,r7-complemento2,definicao,comentário com aspas em número par (prosa citando literal),"-- usa 'x' aqui
+v_token := gen_random_uuid();",INALTERADO,INALTERADO,"-- usa 'x' aqui
+v_token := gen_random_uuid();",sql,sql,,t,t,t
+X13,r7-complemento2,definicao,comentário com nome sensível e separador,"-- exemplo: api_key = FAKEx13
+select 1;",MASCARADO,MASCARADO,"-- exemplo: api_key = [omitido]
+select 1;",texto,texto,comentário de linha com aspas em número ímpar ou nome sensível com separador,t,t,t
+X14,r7-complemento2,definicao,"comentário em prosa com palavra sensível, sem separador","-- o token passa pela mesma regra (authorized)
+lease_token = p_token;",INALTERADO,INALTERADO,"-- o token passa pela mesma regra (authorized)
+lease_token = p_token;",sql,sql,,t,t,t
