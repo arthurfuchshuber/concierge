@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-06T23:42:12.942Z";
+export const GENERATED_AT = "2026-12-07T00:06:16.394Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2236,6 +2236,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/contract-fill.server.ts",
     "audience": [],
     "content_hash": "e2e455ccbb86e8a30d5213e6edb5c29c"
+  },
+  {
+    "doc_key": "rule:ELLIPTIC_REFUSAL",
+    "kind": "rule",
+    "title": "Regra — ELLIPTIC_REFUSAL",
+    "content": "Recusa ELÍPTICA: a oração inteira é \"não consigo/posso/dá\", \"I can't (do that)\", \"no puedo\", \"Impossível\", \"That's\nnot possible\", \"Isso a gente não faz\". O sentido vem da pergunta (reter, disponibilidade), então só vale como negação.\nOração inteira: \"não consigo mandar as fotos agora\" (há objeto) não conta.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "cad8476eb75518e12fffae228a1d34a9"
   },
   {
     "doc_key": "rule:EMAIL_OK_TTL_MS",

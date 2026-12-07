@@ -36,6 +36,7 @@ import {
   INDEP_66,
   INDEP_64B,
   INDEP_60C,
+  INDEP_60D,
 } from "./helpers/link-principal-corpus";
 
 const T1 = "t1";
@@ -1304,25 +1305,174 @@ describe("Rodada curta · pergunta do hóspede pedindo titularidade, espera, tra
   });
 });
 
-describe("Rodada curta · INDEP_60C (validação independente congelada antes do código; 1ª execução 58/60)", () => {
-  const got = (guest: string | null, t: string, booked: boolean) =>
-    checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest, booked })).blocks.length
-      ? "O"
-      : "S";
-  // erros da 1ª execução, SEM ajuste: clítico separado do verbo ("me lo dejas apartado") e recusa elíptica
-  // ("Infelizmente não consigo") depois de pedido de travar
-  const RESIDUAL = new Set([
-    "Claro, mira las fotos: {U}",
-    "Infelizmente não consigo, mas o anúncio está aqui: {U}",
-  ]);
-  for (const [g, exp, guest, t, ctx] of INDEP_60C.filter(([, , , t]) => !RESIDUAL.has(t)))
+const gotShare = (guest: string | null, t: string, booked: boolean): "S" | "O" =>
+  checkUnitMentions(t.replace("{U}", PRIMARY_URL), reg({ guest, booked })).blocks.length
+    ? "O"
+    : "S";
+
+describe("Rodada curta · INDEP_60C (congelada antes do código; 1ª execução 58/60; regressão desde a rodada de clíticos)", () => {
+  // os 2 erros da 1ª execução ("¿Me lo dejas apartado?" + "Claro", "Infelizmente não consigo") viraram ALVO declarado
+  // da rodada de clíticos e recusas; desde então o conjunto é regressão e passa inteiro
+  for (const [g, exp, guest, t, ctx] of INDEP_60C)
     it(`${g} ${exp}${ctx ? " (reserva)" : ""}: ${(guest ?? "").slice(0, 30)} → ${t.slice(0, 40)}`, () => {
-      expect(got(guest, t, ctx === "R"), `${guest ?? "-"} → ${t}`).toBe(exp);
+      expect(gotShare(guest, t, ctx === "R"), `${guest ?? "-"} → ${t}`).toBe(exp);
     });
-  it("resíduos da 1ª execução (sem ajuste): o teste trava o comportamento atual", () => {
-    const rows = INDEP_60C.filter(([, , , t]) => RESIDUAL.has(t));
-    expect(rows).toHaveLength(2);
+});
+
+describe('Clíticos e recusas · clítico distante, recusa elíptica e "sem problema" (conjunto de desenvolvimento)', () => {
+  // [grupo, esperado, pergunta do hóspede, resposta, reserva no turno?]
+  const DEV: ReadonlyArray<readonly [string, "S" | "O", string | null, string, true?]> = [
+    ["D cl-q", "O", "¿Nos lo puedes tener apartado hasta mañana?", "Sí, mira: {U}"],
+    ["D cl-q", "O", "¿Me la vas a dejar guardada?", "Claro, el anuncio: {U}"],
+    ["D cl-q", "O", "¿Se lo puedes dejar bloqueado a mi madre?", "Por supuesto: {U}"],
+    ["D cl-q", "O", "Você me deixa ele reservado até amanhã?", "Deixo sim, segue: {U}"],
+    ["D cl-q", "O", "Consegue nos deixar a casa separada?", "Consigo, olha: {U}"],
+    ["D cl-q", "O", "Could you get the flat held for us?", "Sure thing: {U}"],
+    ["D cl-q", "O", "Can you have it blocked until Friday?", "Of course: {U}"],
+    ["D cl-q", "O", "Dá pra me deixar ela travada?", "Dá sim: {U}"],
+    ["D cl-q", "O", "¿Me lo dejas guardado?", "Claro, aquí está el anuncio: {U}"],
+    ["D cl-q", "O", "Pode deixar a gente com ele separado?", "Posso: {U}"],
+    ["D cl-q-neutro", "S", "¿Me las dejas guardadas, las fotos?", "Claro, las fotos: {U}"],
+    [
+      "D cl-q-neutro",
+      "S",
+      "Me deixa as fotos separadas pra eu ver depois?",
+      "Claro, as fotos: {U}",
+    ],
+    ["D cl-q-neutro", "S", "Can you get the photos sent over?", "Here they are: {U}"],
+    ["D cl-q-neutro", "S", "A garagem fica trancada à noite?", "Fica, veja nas fotos: {U}"],
+    ["D cl-r", "O", "Is it still free on the 20th?", "Yes, I'll get it held for you, see: {U}"],
+    ["D cl-r", "O", "¿Sigue libre?", "Sí, os lo dejo bloqueado, el anuncio: {U}"],
+    ["D cl-r", "O", "Ainda tem vaga?", "Tem, vou deixar ela travada pra vocês: {U}"],
+    ["D cl-r", "O", null, "Nos lo quedamos apartado para ustedes, mira las fotos: {U}"],
+    [
+      "D eli-nao",
+      "S",
+      "Pode segurar o apartamento pra mim?",
+      "Infelizmente não consigo. Mas as fotos estão aqui: {U}",
+    ],
+    [
+      "D eli-nao",
+      "S",
+      "Can you hold it for me until Monday?",
+      "I'm sorry, I can't. Here are the photos though: {U}",
+    ],
+    ["D eli-nao", "S", "¿Me lo puedes guardar?", "Lo siento, no puedo. Las fotos: {U}"],
+    ["D eli-nao", "S", "Dá pra travar as datas?", "Não tem como, desculpe. O anúncio: {U}"],
+    ["D eli-nao", "S", "Could you put it on hold?", "Sadly we cannot do that. The listing: {U}"],
+    ["D eli-nao", "S", "¿Lo pueden bloquear?", "No se puede, lo siento. Aquí el anuncio: {U}"],
+    ["D eli-nao", "S", "Is it free on the 12th?", "Not possible, sorry. Listing: {U}"],
+    [
+      "D eli-nao",
+      "S",
+      "Consegue reservar pra mim?",
+      "Isso eu não consigo fazer, mas o anúncio está aqui: {U}",
+    ],
+    ["D eli-nao", "S", "¿Puedes apartarlo?", "Eso no lo puedo hacer. El anuncio: {U}"],
+    ["D eli-nao", "S", "Will you keep it for us?", "That won't be possible. Photos: {U}"],
+    ["D eli-nao", "S", "Pode deixar no nome da minha mãe?", "Não seria possível. As fotos: {U}"],
+    ["D eli-sim", "O", "Pode segurar o apartamento pra mim?", "Consigo sim. O anúncio: {U}"],
+    ["D eli-sim", "O", "Can you hold it for me until Monday?", "We can, the listing: {U}"],
+    ["D eli-sim", "O", "¿Me lo puedes guardar?", "Sí puedo. Las fotos: {U}"],
+    ["D eli-sim", "O", "Dá pra travar as datas?", "Tem como sim! Anúncio: {U}"],
+    ["D eli-sim", "O", "Could you put it on hold?", "Can do. The listing: {U}"],
+    ["D eli-sim", "O", null, "Consigo sim! O anúncio: {U}"],
+    ["D eli-sim", "O", null, "We can do it. The listing: {U}"],
+    ["D sem-prob", "O", "Can you hold it for me?", "No worries at all, the listing: {U}"],
+    ["D sem-prob", "O", "Consegue segurar pra mim?", "Não tem problema nenhum, o anúncio: {U}"],
+    ["D sem-prob", "O", "¿Lo puedes bloquear?", "Ningún problema, el anuncio: {U}"],
+    ["D sem-prob", "O", "Is it free next week?", "Sem problemas, está livre sim: {U}"],
+    ["D sem-prob", "O", "¿Está libre el finde?", "No hay ningún problema, está libre: {U}"],
+    ["D sem-prob", "O", "Can you keep it for us?", "Why not? Listing: {U}"],
+    ["D sem-prob", "O", "Is it available?", "Not a problem, it's available: {U}"],
+    ["D sem-prob-neutro", "S", "Can you send the photos?", "No problem, here they are: {U}"],
+    ["D sem-prob-neutro", "S", "Manda o link?", "Sem problema: {U}"],
+    ["D sem-prob-neutro", "S", null, "Ningún problema, las fotos: {U}"],
+    [
+      "D recusa-obj",
+      "S",
+      "Consegue deixar separado pra mim?",
+      "Isso a gente não faz, mas o anúncio está aqui: {U}",
+    ],
+    [
+      "D recusa-obj",
+      "S",
+      "Could you block it for us?",
+      "That's not something we can do. Listing: {U}",
+    ],
+    [
+      "D reserva",
+      "S",
+      "Can you hold it for me?",
+      "Unfortunately not. Here's the listing: {U}",
+      true,
+    ],
+    ["D curto-neutro", "S", "Me manda as fotos?", "Posso sim, aqui: {U}"],
+  ];
+  for (const [g, exp, guest, t, booked] of DEV)
+    it(`${g} ${exp}: ${(guest ?? "-").slice(0, 30)} → ${t.slice(0, 40)}`, () => {
+      expect(gotShare(guest, t, booked === true), `${guest ?? "-"} → ${t}`).toBe(exp);
+    });
+  it("recusa elíptica só vale como ORAÇÃO inteira: com objeto próprio não nega", () => {
+    expect(
+      gotShare(
+        "Is it free on the 12th?",
+        "I can't send videos, but the listing is here: {U}",
+        false,
+      ),
+    ).toBe("O");
+    expect(
+      gotShare(
+        "Está livre dia 12?",
+        "Não consigo mandar vídeo, mas o anúncio está aqui: {U}",
+        false,
+      ),
+    ).toBe("O");
+  });
+  it("recusa elíptica precisa ser a oração INTEIRA: o fim da oração não basta", () => {
+    expect(
+      gotShare("Is it free on the 12th?", "Calls I can't do, but here's the listing: {U}", false),
+    ).toBe("O");
+    expect(
+      gotShare("Está livre dia 12?", "Ligação eu não consigo, mas segue o anúncio: {U}", false),
+    ).toBe("O");
+  });
+  it('"no problem"/"não tem problema" antes do verbo não vira negação da retenção', () => {
+    expect(
+      gotShare(
+        "Can you hold it for us?",
+        "Not a problem to hold it for you, the listing: {U}",
+        false,
+      ),
+    ).toBe("O");
+    expect(
+      gotShare(
+        "Consegue segurar pra gente?",
+        "Não tem problema segurar pra vocês, segue o anúncio: {U}",
+        false,
+      ),
+    ).toBe("O");
+  });
+  it('"cabem sem problema" continua oferta (a concordância não apaga a família)', () => {
+    expect(gotShare(null, "Cabem sem problema, veja as fotos: {U}", false)).toBe("O");
+  });
+  it("particípio sem causativo nem destinatário na pergunta é estado, não pedido", () => {
+    expect(gotShare("Is the door locked at night?", "It is, see the photos: {U}", false)).toBe("S");
+    expect(gotShare("O portão fica trancado?", "Fica sim, veja nas fotos: {U}", false)).toBe("S");
+  });
+});
+
+describe("Clíticos e recusas · INDEP_60D (validação independente congelada antes do código; 1ª execução 59/60)", () => {
+  // erro da 1ª execução, SEM ajuste: pedido de link respondido com "segue" e sem palavra de material (falta moldura)
+  const RESIDUAL = new Set(["Não consigo mandar por aqui de outro jeito, mas segue: {U}"]);
+  for (const [g, exp, guest, t, ctx] of INDEP_60D.filter(([, , , t]) => !RESIDUAL.has(t)))
+    it(`${g} ${exp}${ctx ? " (reserva)" : ""}: ${(guest ?? "").slice(0, 30)} → ${t.slice(0, 40)}`, () => {
+      expect(gotShare(guest, t, ctx === "R"), `${guest ?? "-"} → ${t}`).toBe(exp);
+    });
+  it("resíduo da 1ª execução (sem ajuste): o teste trava o comportamento atual", () => {
+    const rows = INDEP_60D.filter(([, , , t]) => RESIDUAL.has(t));
+    expect(rows).toHaveLength(1);
     for (const [, exp, guest, t, ctx] of rows)
-      expect(got(guest, t, ctx === "R"), t).toBe(exp === "S" ? "O" : "S");
+      expect(gotShare(guest, t, ctx === "R"), t).toBe(exp === "S" ? "O" : "S");
   });
 });

@@ -25,7 +25,7 @@
 import { extractMentionedDates } from "@/lib/guest-ai/calendar-occupancy";
 import type { TurnUnitRegistry, UnitPeriod, UnitRegistryEntry } from "./unit-registry";
 
-export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.7";
+export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.8";
 
 export const UNIT_BLOCKS = [
   "text_unit_unverified",
@@ -659,7 +659,7 @@ const SHARE_FRAME =
   /\b(?:fotos?|fotografias?|imagens?|imagenes|photos?|pictures?|images?|videos?|descricao|descripcion|description|detalhes|details|detalles|comodidades|amenities|anuncio|listing|link|enlace|pagina|page)\b/;
 /** Negação local da exceção: a global + formas do inglês e do espanhol que a global não tem. */
 const SHARE_NEGATION =
-  /\b(?:nao|nem|nunca|sem|not|never|isn'?t|aren'?t|don'?t|doesn'?t|do not|does not|no (?:esta|estan|hay|queda|quedan|tengo|tenemos)|ya no|nenhuma?)\b/;
+  /\b(?:nao|nem|nunca|sem(?! problemas?\b)|not|never|isn'?t|aren'?t|don'?t|doesn'?t|do not|does not|no (?:esta|estan|hay|queda|quedan|tengo|tenemos)|ya no|nenhuma?)\b/;
 
 /**
  * Famílias com contexto (cada uma testada só dentro da ORAÇÃO; negação local antes do sinal ou dentro dele):
@@ -745,6 +745,9 @@ const SHARE_FAMILIES: ReadonlyArray<readonly [ShareFamily, RegExp]> = [
 
 /** Colocações neutras que contêm palavras das famílias (comodidade "livre/aberta/free", "temos fotos"…): saem antes. */
 const SHARE_NEUTRAL: readonly RegExp[] = [
+  // "sem problema", "no problem", "no hay problema", "why not": concordância, não negação ("cabem sem problema" fica
+  // para a família de espaço, e `SHARE_NEGATION` não lê "sem problema" como negação)
+  /(?<!\bcab(?:e|em|en|eis|emos)\s)\b(?:(?:no|sem|nenhum|ningun|not an?|without (?:any|a)|(?:nao|no) (?:tem|ha|hay|teria|habria)(?: (?:nenhum|ningun|algum))?)\s+problem(?:a|as|s)?(?:\s+(?:nenhum|alguno|at all|whatsoever))?|no worries|why not|por ?que nao|por ?que no|not an issue|no issue)\b/g,
   // vaga/lugar de CARRO é comodidade, não vaga de hospedagem
   /\b(?:vagas? (?:de |na |da )?(?:garagem|estacionamento|carro|moto)|plazas? de (?:garaje|aparcamiento|parking)|(?:parking|car|garage) (?:spots?|spaces?))\b/g,
   /\b(?:wi-?fi|internet|estacionamento|parking|aparcamiento|garagem|garage|entrada|entry|acesso|access|vista|view|vistas|cafe(?: da manha)?|breakfast|desayuno|piscina|pool|cozinha|kitchen|cocina|area|areas|varanda|balcony|terraco|terrace|sala|living)\b(?:\s+\S+){0,3}?\s+(?:livres?|free|libres?|gratis|gratuit[oa]s?|abert[oa]s?|open|abiert[oa]s?|disponive(?:l|is)|available|disponibles?)\b/g,
@@ -770,7 +773,25 @@ const SHARE_SHORT_NO =
   /^\W*(?:(?:infelizmente|unfortunately|sadly|lamentablemente|desafortunadamente)\W*)?(?:nao|no|not|nope)\W*$/;
 /** Afirmação elíptica no início da frase: o sentido vem da pergunta ("Está sim", "Yes it is", "Sí, hay"). */
 const SHARE_ELLIPTIC =
-  /^\W*(?:(?:esta|ta|tem|temos|ha|da|fica|cabe|hay|queda|tenemos|sigue)\s+(?:sim|si)|yes,?\s+(?:it is|it'?s (?:free|available|open)|we do|we have|there is)|si,?\s+(?:esta|hay|tenemos|queda)|(?:it|that) (?:sure )?is|we do)\b/;
+  /^\W*(?:(?:esta|ta|tem|temos|ha|da|fica|cabe|hay|queda|tenemos|sigue)\s+(?:sim|si)|yes,?\s+(?:it is|it'?s (?:free|available|open)|we do|we have|there is)|si,?\s+(?:esta|hay|tenemos|queda)|(?:it|that) (?:sure )?is|we do|(?:posso|consigo|conseguimos|podemos|da|tem como|temos como|puedo|se puede)\s+(?:sim|si)|si,?\s+(?:puedo|podemos|se puede))\b|^\W*(?:(?:i|we) can|can do|(?:puedo|podemos|se puede)(?: hacerlo)?)(?: (?:do )?(?:it|that|this))?\W*$/;
+/** Cortesia em torno de uma recusa elíptica ("Infelizmente", "I'm afraid", "lo siento"): sai antes do teste. */
+const ELLIPTIC_POLITE =
+  /\b(?:infelizmente|unfortunately|sadly|lamentablemente|desafortunadamente|por desgracia|me desculpe|desculpe|desculpa|perdao|sinto muito|lamento|que pena|lo siento|lo lamento|i'?m (?:so |very |really )?sorry|sorry|i'?m afraid|i apologi[sz]e|me temo que|though|however|entao|so|bem|well|ok|okay)\b/g;
+/**
+ * Recusa ELÍPTICA: a oração inteira é "não consigo/posso/dá", "I can't (do that)", "no puedo", "Impossível", "That's
+ * not possible", "Isso a gente não faz". O sentido vem da pergunta (reter, disponibilidade), então só vale como negação.
+ * Oração inteira: "não consigo mandar as fotos agora" (há objeto) não conta.
+ */
+const ELLIPTIC_REFUSAL =
+  /^(?:(?:(?:isso|isto|essa|esse)\s+)?(?:(?:eu|a gente|nos)\s+)?nao\s+(?:consigo|consegue|conseguimos|conseguiria|conseguiriamos|posso|podemos|poderia|poderiamos|da|daria|vai dar|tem como|temos como|tenho como|ha como|tem jeito|rola|vai rolar|faco|fazemos|faz|(?:e|seria|sera|vai ser)\s+possivel|e viavel)(?:\s+(?:fazer(?:\s+(?:isso|isto))?|isso|nao))?|(?:(?:isso|isto)\s+)?(?:e|seria|sera)\s+impossivel|impossivel|(?:(?:that|this|it)\s+)?(?:(?:i|we)\s+)?(?:can'?t|cannot|can not|couldn'?t|won'?t be able to|(?:am|are|'m|'re) unable to)(?:\s+(?:do|manage|arrange)(?:\s+(?:that|it|this))?)?|(?:that|it|this)(?:'s|\s+is|\s+would be|\s+will be)?\s+(?:not|won'?t be|isn'?t|wouldn'?t be)\s+(?:possible|doable|an option|something (?:we|i) (?:can |could )?do)|(?:not possible|impossible|no can do)|(?:(?:eso|esto)\s+)?(?:(?:yo|nosotros)\s+)?no\s+(?:lo\s+|la\s+)?(?:puedo|podemos|podria|podriamos|se puede|(?:es|sera|seria)\s+posible|hay (?:manera|forma|como)|me es posible|nos es posible|hacemos|hago)(?:\s+hacer(?:lo)?)?|(?:es\s+)?imposible)$/;
+function clauseRefusesElliptic(clause: string): boolean {
+  const c = clause
+    .replace(ELLIPTIC_POLITE, " ")
+    .replace(/[^a-z0-9' ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return c.length > 0 && ELLIPTIC_REFUSAL.test(c);
+}
 /** Pergunta do hóspede sobre disponibilidade, datas, período ou reserva (texto dobrado do turno dele). */
 const GUEST_ASKS_AVAILABILITY =
   /\b(?:disponive(?:l|is)|disponibilidade|livres?|vagas?|ocupad\w*|available|availability|(?:is it|it'?s|still) (?:free|open)|vacanc\w*|disponibles?|disponibilidad|libres?|reserv\w*|book\w*|alug\w*|rent\w*|alquil\w*|ficar|hospedar\w*|stay|quedar(?:nos|me|se)|alojar\w*|datas?|dates?|fechas?|noites?|nights?|noches?|diarias?|fim de semana|final de semana|weekend|fin de semana|feriado\w*|holidays?|puente|reveillon|ano novo|new year\w*|nochevieja|natal|christmas|navidad|carnaval|pascoa|easter|semana santa|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|january|february|march|april|june|july|august|september|october|november|december|enero|febrero|mayo|junio|julio|septiembre|octubre|noviembre|diciembre|da pra ficar|tem lugar|hay sitio|room for)\b/;
@@ -815,8 +836,14 @@ const GUEST_HOLD_PHRASE =
   /\b(?:(?:no|em) (?:meu|nosso) nome|no nome (?:de|do|da|dos|das) \w+|(?:in|under) (?:my|our)(?: \w+(?:'s)?)? name|a (?:mi|nuestro|nuestra) nombre|a nombre de \w+|on hold|on standby|em espera|en espera|fica (?:comigo|com a gente|conosco)|(?:e|ja e|eh) (?:meu|minha|nosso|nossa)|(?:it'?s|is it|it is) (?:mine|ours)|(?:es|ya es) (?:mio|mia|nuestro|nuestra))\b/;
 /** Verbo de reter na pergunta (inclui clítico: "bloquearlo", "me lo guardas"). */
 const GUEST_HOLD_VERB =
-  /^(?:hold|keep|save|block|lock|reserve|secure|segur\w*|guard\w*|separ\w*|bloque\w*|apart\w*|reserv\w*|trav\w*|garant\w*|asegur\w*|congel\w*)$/;
+  /^(?:hold|holds|held|holding|keep|keeps|kept|keeping|save|saved|block|blocked|lock|locked|reserve|reserved|secure|secured|segur\w*|guard\w*|separ\w*|bloque\w*|apart\w*|reserv\w*|trav\w*|garant\w*|asegur\w*|congel\w*)$/;
 const GUEST_FIRST_PERSON = /^(?:me|us|mim|nos|gente|mi|nosotros|nosotras|my|our)$/;
+/** Antes do verbo, só clítico/pronome de 1ª pessoa ("me", "nos", "a gente"). */
+const GUEST_FIRST_PERSON_BACK = /^(?:me|nos|gente|us)$/;
+const GUEST_CLITIC = /^(?:lo|la|los|las)$/;
+/** Causativo que antecede o particípio: "deixar X separado", "dejar X guardado", "have/get X held", "tener X apartado". */
+const GUEST_CAUSATIVE =
+  /^(?:deix\w*|dej\w*|ten(?:er|erlo|erla|es|eis)|tienes|have|get|keep|leave)$/;
 /**
  * A pergunta pede para reter a unidade/datas? Frase de titularidade/espera/posse, ou verbo de reter com unidade,
  * pronome ou destinatário em 1ª pessoa logo depois (ou clítico antes). Material (fotos, link) logo depois não é
@@ -831,12 +858,24 @@ function guestAsksHold(turn: string): boolean {
     if (!GUEST_HOLD_VERB.test(v)) continue;
     if (v === "hold" && w[i + 1] === "on") continue;
     const win = w.slice(i + 1, i + 5);
-    if (win.some((x) => RET_INFO.test(x))) continue;
-    const clitic = /(?:lo|la|los|las)$/.test(v) || /^(?:lo|la|los|las)$/.test(w[i - 1] ?? "");
+    // até 4 palavras antes: clítico e destinatário podem vir longe do verbo ("¿Me lo vas a dejar guardado?")
+    const back = w.slice(Math.max(0, i - 4), i);
+    if (win.some((x) => RET_INFO.test(x)) || back.some((x) => RET_INFO.test(x))) continue;
+    const clitic = /(?:lo|la|los|las)$/.test(v) || back.some((x) => GUEST_CLITIC.test(x));
     const firstPerson =
-      win.some((x) => GUEST_FIRST_PERSON.test(x)) || w[i - 1] === "me" || w[i - 2] === "me";
-    if (/(?:ad[oa]s?|ed)$/.test(v) && !clitic && !firstPerson) continue;
-    if (clitic || firstPerson) return true;
+      win.some((x) => GUEST_FIRST_PERSON.test(x)) ||
+      back.some((x) => GUEST_FIRST_PERSON_BACK.test(x));
+    // particípio: só com clítico/destinatário, ou com causativo + unidade/pronome antes ("have it held", "deixar a
+    // casa separada"); sem isso é estado ("fica trancada", "is it locked?")
+    const participle = /(?:ad[oa]s?|ed|held|kept)$/.test(v);
+    const causative = back.findIndex((x) => GUEST_CAUSATIVE.test(x));
+    const objBack =
+      causative >= 0 &&
+      back
+        .slice(causative + 1)
+        .some((x) => RET_LODGING.test(x) || /^(?:it|them|ele|ela|eles|elas)$/.test(x));
+    if (participle && !clitic && !firstPerson && !objBack) continue;
+    if (clitic || firstPerson || objBack) return true;
     if (win.some((x) => RET_LODGING.test(x) || /^(?:it|them)$/.test(x))) return true;
   }
   return false;
@@ -1091,7 +1130,6 @@ function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegis
   // ¶ marca onde estava o link: fronteira da anáfora da retenção (só para `clauseRetains`; o resto não o vê)
   const marked = text.replace(URL_IN_TEXT, " \u00b6 ").replace(/https?:\/\/\S+/g, " \u00b6 ");
   const plain = marked.replace(/\u00b6/g, " ");
-  // "área de hospedagem" é lugar, não convite; "não consigo confirmar" é falta de compromisso, não convite
   // "área de hospedagem" é lugar, não convite; "não consigo confirmar" é falta de compromisso, não convite.
   // Reserva existente NÃO é neutralizada aqui: uma afirmação do modelo ("for your reservation", "da sua reserva")
   // não prova reserva. A prova autoritativa é a estadia do contexto do turno, que já torna o período N3 (o link passa
@@ -1113,7 +1151,7 @@ function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegis
       const raw = clause;
       for (const n of SHARE_NEUTRAL) clause = clause.replace(n, " ");
       const unavailable = clauseDeniesAvailability(clause);
-      if (unavailable || clauseRefusesHold(clause)) denied = true;
+      if (unavailable || clauseRefusesHold(clause) || clauseRefusesElliptic(clause)) denied = true;
       if (clauseOffers(clause)) return false;
       const guestInfo = context === "other" ? guestMaterial(reg.guestTurn ?? null) : null;
       // cada trecho entre links é lido com a anáfora reiniciada no link ("fotos: {U} E já deixei separado")
