@@ -42,6 +42,14 @@ import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { validateDecision } from "@/lib/guest-ai/validation/output-validator";
 import { reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
+import {
+  buildTurnUnitRegistry,
+  unitRegistryCounts,
+  type TurnUnitRegistry,
+  type UnitRegistryDossier,
+} from "@/lib/guest-ai/validation/unit-registry";
+import type { UnitCheckSummary } from "@/lib/guest-ai/validation/unit-mentions";
+import type { PortfolioEvidence } from "@/lib/guest-ai/tools/contracts";
 import { bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
 import {
   SEMANTIC_VALIDATOR_VERSION,
@@ -254,6 +262,15 @@ export interface ChainSecurityChecks {
   /** B3.2 — pausa derivada do histórico (persistidas + brutos + coluna). */
   derivedPause: "not_evaluated" | HumanPauseState["state"];
   alert: "none" | "raised" | "insufficient_evidence";
+  /**
+   * Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,
+   * links, ids de imóvel nem texto). `null` = não chegou à etapa.
+   */
+  units?: {
+    registry: NonNullable<ReturnType<typeof unitRegistryCounts>>;
+    portfolioEvidence: number;
+    check: UnitCheckSummary | null;
+  } | null;
 }
 
 interface NotSent {
@@ -334,6 +351,11 @@ export type ChainOutcome =
        * credencial); caso contrário fica `null`.
        */
       blocked?: { reply: string | null; blocks: string[]; kinds: string[] };
+      /**
+       * Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash
+       * truncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.
+       */
+      unitRejected?: string[];
     } & NotSent)
   | ({ kind: "technical_error"; stage: ChainStageId; code: ChainTechnicalCode; audit: ChainAudit } & NotSent);
 
@@ -350,6 +372,11 @@ export interface ChainDeps {
   loadDossiers?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<ChainDossiers | null>;
   /** Gerador da saída do modelo. Nesta fase: SEMPRE um falso de teste (o módulo não importa o Gateway). */
   generate: (prompt: ComposedPrompt, signal: AbortSignal) => Promise<unknown>;
+  /**
+   * Etapa 2.1B — evidência de unidades do `query_portfolio` entregue ao modelo NESTA tentativa (o gerador da tentativa;
+   * lida logo depois de `generate`). Ausente ⇒ nenhuma unidade do portfólio no registro.
+   */
+  unitEvidence?: () => readonly PortfolioEvidence[];
   guard: FreeTextGuard | null;
   priorMilestones?: PriorMilestones;
   /**
@@ -618,6 +645,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     pause: "not_evaluated",
     derivedPause: "not_evaluated",
     alert: "none",
+    units: null,
   };
   const timeIt = <T>(id: ChainTimingId, fn: () => T): T => {
     const t0 = now();
@@ -673,6 +701,17 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       senderIdentity: checks.senderIdentity ? { ...checks.senderIdentity } : null,
       promisedTimes: checks.promisedTimes.map((p) => ({ ...p })),
       text: checks.text ? { ...checks.text, detectedKinds: [...checks.text.detectedKinds], undeclaredKinds: [...checks.text.undeclaredKinds] } : null,
+      units: checks.units
+        ? {
+            registry: {
+              ...checks.units.registry,
+              bySource: { ...checks.units.registry.bySource },
+              discarded: { ...checks.units.registry.discarded },
+            },
+            portfolioEvidence: checks.units.portfolioEvidence,
+            check: checks.units.check ? { ...checks.units.check } : null,
+          }
+        : null,
     },
   });
   const emit = <T extends ChainOutcome>(o: T): T => {
@@ -952,9 +991,28 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // condições continuam só em `canReconcileAvailabilityLabel` (`reconcile.ts`).
     // `candidateCount` vem SÓ da composição FINAL, a mesma cujo `prompt` foi ao modelo (`composed`, já reatribuída
     // pela versão enxuta quando o orçamento estourou): candidato descartado do prompt não conta (auditoria, Risco B).
+    // Etapa 2.1B (Fase 1) — REGISTRO DE UNIDADES desta tentativa, em memória, só com o que o SISTEMA pôs no prompt
+    // FINAL (calendário e complexo se `prompt.sourceIds` os tem; dossiês de `composed.dossierRefs`) e a evidência do
+    // `query_portfolio` entregue ao modelo nesta tentativa. Tenant/imóvel vêm do turno validado; nada vem do texto do
+    // modelo nem do hóspede (o histórico só serve para N4, menção sem oferta).
+    const units = buildChainUnitRegistry(
+      turn,
+      ctx,
+      prompt.sourceIds,
+      composed.dossierRefs,
+      dossiers,
+      history,
+      deps.unitEvidence,
+    );
+    checks.units = {
+      registry: unitRegistryCounts(units.registry)!,
+      portfolioEvidence: units.evidenceCount,
+      check: null,
+    };
     const reconcileContext: ReconcileContext = {
       calendar: ctx.guest.calendar ?? null,
       candidateCount: finalPromptCandidateCount(composed),
+      units: units.registry,
     };
     // nota escrita no ato da reserva, sem pergunta nem pedido ⇒ silêncio (casos Simone e Felipe, 17/11/2026)
     const decision = bookingNoteSilence(reconcileDecision(parsed.decision, reconcileContext), {
@@ -1035,6 +1093,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           stayAuthorizations,
           humanOwnership,
           officialTimes: officialLocalTimes(ctx),
+          units: units.registry,
         }),
       );
     } catch {
@@ -1057,11 +1116,24 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         }).status === "within_authorized";
       return { kind: pt.kind, result: ok ? "valid" : "invalid_commitment_time", authorizationSource: a && a.status === "authorized" ? a.source : null };
     });
-    if (semantic.verdict !== "pass")
+    if (checks.units) checks.units.check = semantic.units ? { ...semantic.units } : null;
+    if (semantic.verdict !== "pass") {
+      const kinds = [...(semantic.text?.detectedKinds ?? []), ...semantic.unauthorizedKinds];
+      const draft = blockedDraft(decision.reply, semantic.blocks, kinds, timedGuard);
+      // Etapa 2.1B: rascunho com unidade recusada NÃO guarda o texto (levaria o nome inventado à auditoria); ficam só
+      // os códigos. As formas recusadas seguem em memória para virar hash no turno.
+      const unitBlocked = semantic.blocks.some((b) =>
+        (UNIT_BLOCK_SET as ReadonlySet<string>).has(b),
+      );
+      const rejected = Array.isArray(semantic.unitRejected)
+        ? semantic.unitRejected.filter((x) => typeof x === "string")
+        : [];
       return {
         ...refuse("semantic_validation", "semantic_block", situation),
-        blocked: blockedDraft(decision.reply, semantic.blocks, [...(semantic.text?.detectedKinds ?? []), ...semantic.unauthorizedKinds], timedGuard),
+        blocked: unitBlocked ? { ...draft, reply: null } : draft,
+        ...(rejected.length ? { unitRejected: rejected.slice(0, 12) } : {}),
       };
+    }
     completed.push("semantic_validation");
 
     // 11) Decisão final — silêncio é resultado legítimo e NUNCA vira texto.
@@ -1108,6 +1180,111 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 export function finalPromptCandidateCount(composed: ComposeResult | null | undefined): number {
   if (!composed || composed.kind !== "prompt") return 0;
   return composed.dossierRefs.filter((r) => r.role === "candidate").length;
+}
+
+const UNIT_BLOCK_SET: ReadonlySet<string> = new Set([
+  "text_unit_unverified",
+  "text_unit_not_offerable",
+  "text_unit_link_mismatch",
+]);
+
+/**
+ * Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.
+ * Pura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.
+ *  - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);
+ *  - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;
+ *  - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca "não há alternativas");
+ *  - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.
+ */
+/** Linha do Dossiê com o link público do anúncio (`playbook-catalog.ts`, chave `link_do_anuncio`, público "P"). */
+export const PRIMARY_LISTING_ENTRY = "f:link_do_anuncio";
+
+export function buildChainUnitRegistry(
+  turn: Pick<ValidatedTurn, "tenantId" | "propertyId">,
+  ctx: ConversationContext,
+  sourceIds: ReadonlySet<string> | null,
+  dossierRefs: ReadonlyArray<{ ref: string; propertyId: string; role: "primary" | "candidate" }>,
+  dossiers: ChainDossiers | null,
+  history: HistoryResult,
+  unitEvidence: (() => readonly PortfolioEvidence[]) | undefined,
+): { registry: TurnUnitRegistry; evidenceCount: number } {
+  const views: UnitRegistryDossier[] = [];
+  for (const r of dossierRefs) {
+    const d =
+      r.role === "primary"
+        ? dossiers?.primary
+        : (dossiers?.candidates ?? []).find((c) => c.propertyId === r.propertyId);
+    if (!d || d.propertyId !== r.propertyId) continue;
+    const a = d.availability;
+    views.push({
+      ref: r.ref,
+      role: r.role,
+      propertyId: d.propertyId,
+      tenantId: d.tenantId,
+      publicName: d.publicName,
+      availability:
+        a.status === "not_consulted"
+          ? { status: a.status }
+          : { status: a.status, checkIn: a.checkIn, checkOut: a.checkOut },
+    });
+  }
+  let evidence: readonly PortfolioEvidence[] = [];
+  try {
+    const e = unitEvidence?.();
+    evidence = Array.isArray(e) ? e : [];
+  } catch {
+    evidence = [];
+  }
+  const historyTexts: string[] = [];
+  if (history.status === "available") {
+    for (const h of history.entries)
+      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
+    for (const h of history.sentAfter ?? [])
+      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
+  }
+  // Turno ATUAL do hóspede (mensagens dele no fim do histórico já carregado, até a atual): só para a exceção do link
+  // próprio ler a pergunta que a resposta responde. Sem consulta nova; histórico indisponível ⇒ contexto desconhecido.
+  const guestTurnTexts: string[] = [];
+  if (history.status === "available") {
+    for (let i = history.entries.length - 1; i >= 0; i--) {
+      const h = history.entries[i]!;
+      if (h.speaker !== "guest") break;
+      const media = h.media?.derivedText.status === "available" ? h.media.derivedText.text : "";
+      guestTurnTexts.unshift(
+        [h.text, media].filter((x) => typeof x === "string" && x.trim()).join("\n"),
+      );
+    }
+  }
+  // Link oficial do PRÓPRIO anúncio: linha `link_do_anuncio` do Dossiê principal (emitido pelo carregador, mesmo
+  // imóvel e conta do turno), só se essa linha foi ao prompt FINAL. Nunca montado a partir de id ou nome.
+  let primaryListing: { url: string; ref: string } | null = null;
+  const pRef = dossierRefs.find((r) => r.role === "primary");
+  const pDos = dossiers?.primary;
+  if (
+    pRef &&
+    pDos &&
+    pDos.propertyId === turn.propertyId &&
+    pDos.tenantId === turn.tenantId &&
+    pRef.propertyId === turn.propertyId
+  ) {
+    const row = pDos.entries.find((e) => e.id === PRIMARY_LISTING_ENTRY);
+    const cited = `dos:${pRef.ref}:${PRIMARY_LISTING_ENTRY}`;
+    if (row && row.audience === "P" && sourceIds?.has(cited))
+      primaryListing = { url: row.value.trim(), ref: cited };
+  }
+  const registry = buildTurnUnitRegistry({
+    primaryListing,
+    tenantId: turn.tenantId,
+    propertyId: turn.propertyId,
+    context: ctx,
+    calendarInPrompt: !!sourceIds?.has("ctx:calendario_ocupacao"),
+    complexInPrompt: !!sourceIds?.has("ctx:complexo"),
+    dossiers: views,
+    portfolioEvidence: evidence,
+    historyTexts,
+    guestTurnTexts,
+  });
+  return { registry, evidenceCount: evidence.length };
 }
 
 /** Mantém as últimas mensagens de um histórico longo (a atual é sempre a última e continua marcada). */

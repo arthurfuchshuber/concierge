@@ -7,6 +7,8 @@
  * humana, marcos nem alteração formal (esses seguem bloqueio duro no validador). Função pura.
  */
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
+import { mentionsNonPrimaryUnit } from "./unit-mentions";
+import type { TurnUnitRegistry } from "./unit-registry";
 
 /**
  * Contexto FACTUAL do turno (Etapa 2.1A, 06/12/2026) para a regra 5. Só o que o SISTEMA apurou: o calendário do
@@ -20,6 +22,12 @@ export interface ReconcileContext {
     alternatives?: readonly unknown[] | null;
   } | null;
   candidateCount?: number;
+  /**
+   * Etapa 2.1B (Fase 1): registro determinístico de unidades do turno (N1–N4). Presente ⇒ a condição 4 também recusa
+   * quando o extrator compartilhado acha menção a unidade que não é, comprovadamente, o imóvel do turno — EM ADIÇÃO à
+   * regra léxica original, nunca no lugar dela. Ausente ⇒ comportamento da 2.1A, inalterado.
+   */
+  units?: TurnUnitRegistry | null;
 }
 
 /** Evidência que só o validador semântico tem (refs dos dossiês candidatos e a leitura do texto). */
@@ -73,6 +81,8 @@ export function canReconcileAvailabilityLabel(
   const text = strip(d.reply);
   // 4) Sem alucinação de outras unidades no texto.
   if (OTHER_UNIT_TEXT.test(text)) return false;
+  //    Etapa 2.1B: extrator compartilhado (nomes livres em moldura, designações, links) — só ACRESCENTA recusa.
+  if (ctx?.units && mentionsNonPrimaryUnit(d.reply, ctx.units)) return false;
   // 6) Sem promessa comercial nem afirmação de reserva confirmada/garantida.
   if (BOOKING_PROMISE_TEXT.test(text)) return false;
   return true;

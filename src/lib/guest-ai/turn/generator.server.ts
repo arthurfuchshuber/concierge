@@ -29,7 +29,13 @@ import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import { estimateCostUsd, guestFallbackModel, modelSpec } from "@/lib/guest-ai/llm/models";
 import { TURN_MAX_COST_USD, TURN_STAGE_MAX_MS } from "./contracts";
-import type { ExternalHttp, GuestToolContext, MapsHttp, ToolAvailability } from "@/lib/guest-ai/tools/contracts";
+import type {
+  ExternalHttp,
+  GuestToolContext,
+  MapsHttp,
+  PortfolioEvidence,
+  ToolAvailability,
+} from "@/lib/guest-ai/tools/contracts";
 import { executeToolCalls, type ToolCallOutcome } from "@/lib/guest-ai/tools/executor";
 import { toolSpecsFor } from "@/lib/guest-ai/tools/registry";
 import { productionMapsHttp } from "@/lib/guest-ai/tools/google-maps.server";
@@ -124,6 +130,12 @@ export interface TurnGenerator {
   readonly modelId: string;
   generate(prompt: ComposedPrompt, signal: AbortSignal): Promise<string>;
   telemetry(): TurnGeneratorTelemetry;
+  /**
+   * Etapa 2.1B: evidência de unidades dos retornos `ok:true` de `query_portfolio` DESTA tentativa que foram de fato
+   * entregues ao modelo (resultado trocado por `indisponivel` por orçamento não conta). Gerador é de uso único ⇒
+   * a evidência nunca cruza tentativas. Opcional: geradores de teste sem ferramentas não precisam dela.
+   */
+  unitEvidence?(): readonly PortfolioEvidence[];
 }
 
 export interface TurnGeneratorDeps {
@@ -328,6 +340,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
   // o que resta do teto do turno para ESTA rodada
   const ceiling = (deps.maxTurnCostUsd ?? TURN_MAX_COST_USD) - spentBefore;
   let used = false;
+  const evidence: PortfolioEvidence[] = [];
   let t: TurnGeneratorTelemetry = Object.freeze({
     status: "idle",
     blockCode: null,
@@ -601,6 +614,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           ...outcomes.map((o): LlmMessage => ({ role: "tool", toolCallId: o.callId, content: contentOf(o) })),
         ];
         let next = withResults((o) => o.content);
+        let delivered = true;
         choice =
           rounds < MAX_TOOL_ROUNDS && deps.remainingMs() >= TURN_FINAL_CALL_RESERVE_MS + TURN_EXTRA_ROUND_MIN_MS && fitsAnotherRound(next)
             ? "auto"
@@ -608,6 +622,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
         if (choice === "none" && !fitsRest(next)) {
           // a final não cabe no que resta do teto: os resultados DESTA rodada viram `indisponivel`
           next = withResults(() => JSON.stringify({ ok: false, erro: "indisponivel" }));
+          delivered = false; // o modelo não vê estes resultados ⇒ não são evidência de unidade
           if (!fitsRest(next)) {
             settle("failed", null);
             block("budget_turn_exceeded");
@@ -618,9 +633,11 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           block("superseded");
         }
         messages = next;
+        if (delivered) for (const o of outcomes) if (o.ok && o.unitEvidence) evidence.push(o.unitEvidence);
         res = await call(messages, choice, messagesTokenBound(messages));
       }
     },
     telemetry: () => t,
+    unitEvidence: () => evidence.slice(),
   };
 }

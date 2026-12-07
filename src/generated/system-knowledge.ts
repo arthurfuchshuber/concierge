@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-05T21:16:20.947Z";
+export const GENERATED_AT = "2026-12-07T00:23:58.767Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1383,6 +1383,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8cba650fab3e177198c7f8b688c27bab"
   },
   {
+    "doc_key": "rule:checkUnitMentions",
+    "kind": "rule",
+    "title": "Regra — checkUnitMentions",
+    "content": "Confere o texto da resposta contra o registro do turno. Pura. Registro ausente ⇒ nada a conferir (o chamador da\ncadeia sempre monta um; validações isoladas antigas seguem como antes).",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "5a801d0ec91540cbcc383bb0a0173c9b"
+  },
+  {
     "doc_key": "rule:CITY_REFERENCE_PUBLIC_COLUMNS",
     "kind": "rule",
     "title": "Regra — CITY_REFERENCE_PUBLIC_COLUMNS",
@@ -1435,6 +1444,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/focus/client.ts",
     "audience": [],
     "content_hash": "348f5afd5412c784593bdb40e173ce7c"
+  },
+  {
+    "doc_key": "rule:clauseHolds",
+    "kind": "rule",
+    "title": "Regra — clauseHolds",
+    "content": "A oração põe a unidade/datas em nome da pessoa, em espera, ou em posse dela? Objeto = substantivo de hospedagem ou de\nmaterial mais próximo ANTES do marcador (na oração), senão o primeiro DEPOIS. Material ⇒ compartilhamento. Marcador\nforte sem objeto ⇒ antecedente na frase; sem antecedente ⇒ retenção (o pedido do hóspede não libera). Posse\nsem unidade explícita não decide (o particípio que vem depois já é lido por `clauseRetains`).",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "b5b6374201abc39c50777fd7086ea397"
+  },
+  {
+    "doc_key": "rule:clauseRetains",
+    "kind": "rule",
+    "title": "Regra — clauseRetains",
+    "content": "A oração promete guardar a unidade/datas para a pessoa? `prior` = resposta dobrada ANTES desta oração (para a\nanáfora); `guestInfo` = o hóspede pediu material (fotos/link) e não disponibilidade.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "2287a49e5cf1c6bc4bcd8a61bb6e19f2"
   },
   {
     "doc_key": "rule:CLEANING_APPROVALS_KEY",
@@ -2182,6 +2209,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/contract-fill.server.ts",
     "audience": [],
     "content_hash": "e2e455ccbb86e8a30d5213e6edb5c29c"
+  },
+  {
+    "doc_key": "rule:ELLIPTIC_REFUSAL",
+    "kind": "rule",
+    "title": "Regra — ELLIPTIC_REFUSAL",
+    "content": "Recusa ELÍPTICA: a oração inteira é \"não consigo/posso/dá\", \"I can't (do that)\", \"no puedo\", \"Impossível\", \"That's\nnot possible\", \"Isso a gente não faz\". O sentido vem da pergunta (reter, disponibilidade), então só vale como negação.\nOração inteira: \"não consigo mandar as fotos agora\" (há objeto) não conta.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "cad8476eb75518e12fffae228a1d34a9"
   },
   {
     "doc_key": "rule:EMAIL_OK_TTL_MS",
@@ -2992,6 +3028,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
     "audience": [],
     "content_hash": "83fe426bf303fc8ec0d9243d19315198"
+  },
+  {
+    "doc_key": "rule:guestAsksHold",
+    "kind": "rule",
+    "title": "Regra — guestAsksHold",
+    "content": "A pergunta pede para reter a unidade/datas? Frase de titularidade/espera/posse, ou verbo de reter com unidade,\npronome ou destinatário em 1ª pessoa logo depois (ou clítico antes). Material (fotos, link) logo depois não é\nretenção (\"Can you save the photos for me?\"); particípio só conta com destinatário ou clítico (\"fica trancada\" é\nestado); \"hold on\" é esperar.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "164814931ea534439065db7f76831d18"
   },
   {
     "doc_key": "rule:GuestIdLookup",
@@ -3856,6 +3901,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/VideoFrame.tsx",
     "audience": [],
     "content_hash": "92e1b5189b815cd3859ebd066a73b186"
+  },
+  {
+    "doc_key": "rule:mentionsNonPrimaryUnit",
+    "kind": "rule",
+    "title": "Regra — mentionsNonPrimaryUnit",
+    "content": "Etapa 2.1A × 2.1B — o texto cita alguma unidade que NÃO é, comprovadamente, o imóvel do turno? Usada pela condição 4\nda reconciliação, EM ADIÇÃO à regra léxica original (nunca no lugar dela). Mais estrita que o validador: conta também\nnúcleo ambíguo + nome (\"Casa da Praia\") fora de moldura. Pura.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "bdc1797842ff84ee6f258b87c28a684f"
   },
   {
     "doc_key": "rule:mergeUnmaskedChannexPayload",
@@ -4758,6 +4812,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3166bd506559ba2cc156302efad8211d"
   },
   {
+    "doc_key": "rule:PortfolioEvidence",
+    "kind": "rule",
+    "title": "Regra — PortfolioEvidence",
+    "content": "Etapa 2.1B (Fase 1) — evidência de unidade vinda de UM retorno `ok:true` de `query_portfolio`, exatamente o\nque foi entregue ao modelo (JSON já serializado e encurtado). Vive só em memória, por tentativa; nunca é\npersistida nem carrega `propertyId`. O registro de unidades do turno descarta evidência de outra conta.",
+    "source_path": "src/lib/guest-ai/tools/contracts.ts",
+    "audience": [],
+    "content_hash": "495e9210a07d0d76b38dd7bacddfcea4"
+  },
+  {
+    "doc_key": "rule:portfolioEvidenceFrom",
+    "kind": "rule",
+    "title": "Regra — portfolioEvidenceFrom",
+    "content": "Etapa 2.1B — evidência de unidades a partir do JSON ENTREGUE ao modelo (nunca do resultado bruto: o que foi\ncortado pelo teto de caracteres não é evidência). Só `query_portfolio`, só `ok:true`, só com escopo de conta.\nItem sem nome, sem link ou sem datas válidas é ignorado (nunca vira prova).",
+    "source_path": "src/lib/guest-ai/tools/executor.ts",
+    "audience": [],
+    "content_hash": "d4c695c3dacf96b53822e64f3a9e9520"
+  },
+  {
     "doc_key": "rule:postResponses",
     "kind": "rule",
     "title": "Regra — postResponses",
@@ -4837,6 +4909,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/billing/listing-billing.ts",
     "audience": [],
     "content_hash": "516566fea7a7d9be349e9484e35b54dd"
+  },
+  {
+    "doc_key": "rule:primaryLinkShareOnly",
+    "kind": "rule",
+    "title": "Regra — primaryLinkShareOnly",
+    "content": "Link do principal SEM N3 só como COMPARTILHAMENTO (correção final da Fase 1, 06/12/2026). Exige:\n 1. o link escrito ser EXATAMENTE o do Dossiê (`reg.primaryListingUrl`): sem parâmetros (`check_in`, `adults`…),\n sem reconstrução; qualquer outro formato volta para a exigência N3;\n 2. nenhum convite/ação comercial em toda a resposta (`SHARE_COMMERCE`);\n 3. frases e orações separadas no texto ORIGINAL e só então dobradas: a negação vale só antes do sinal e dentro da\n própria oração (nunca contamina a frase seguinte);\n 4. nenhuma família (`SHARE_FAMILIES`) e nenhum sinal global de oferta (`clauseOffers`) em oração alguma, depois de\n retiradas as colocações neutras (`SHARE_NEUTRAL`: \"temos fotos\", \"vista livre\", \"open kitchen\");\n 5. moldura de compartilhamento (fotos, anúncio, link…), ou resposta só com o link e no máximo 5 palavras (\"Aqui:\",\n \"Sure, here you go\");\n 6. nenhuma data citada;\n 7. CONTEXTO (endurecimento final): se o turno do hóspede (`reg.guestTurn`, já carregado, sem consulta) pergunta por\n disponibilidade/datas/reserva, a resposta precisa NEGAR (indisponível, termo negado, \"não\" curto) ou declarar\n que não pode confirmar; senão o link é resposta afirmativa e exige N3. Sem contexto, a afirmação elíptica no\n início da frase (\"Está sim\", \"Yes it is\") vale como afirmação. O contexto só restringe: nunca libera oferta.\nLéxico com contexto, não semântica: paráfrases fora das famílias continuam passando (resíduo medido nos testes).",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "064ab3b77dcc9fe714d18dcb2417b786"
   },
   {
     "doc_key": "rule:PROCESSAMENTO_MS",
@@ -6151,6 +6232,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/tools.server.ts",
     "audience": [],
     "content_hash": "57ffb747f784d1d6a181a9b2bfc660ab"
+  },
+  {
+    "doc_key": "rule:shareContext",
+    "kind": "rule",
+    "title": "Regra — shareContext",
+    "content": "Contexto da conversa para a exceção (só o turno do hóspede já carregado; sem consulta): `availability` = ele\nperguntou por disponibilidade/datas/reserva (a resposta precisa negar para o link valer sem N3); `other` = pediu\noutra coisa (fotos, link, anúncio); `unknown` = sem texto do hóspede (vale só o léxico, inclusive a elipse).",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "9a2293c820688509b8745fbbad6391a0"
+  },
+  {
+    "doc_key": "rule:ShareFamily",
+    "kind": "rule",
+    "title": "Regra — ShareFamily",
+    "content": "Famílias com contexto (cada uma testada só dentro da ORAÇÃO; negação local antes do sinal ou dentro dele):\n- disponibilidade AFIRMADA: verbo de estado + livre/disponível/free/libre…, \"livre pra você\", \"há/temos\n disponibilidade/vaga\", \"there's room for you\", \"hay sitio para…\". A palavra sozinha (\"vista livre\", \"open\n kitchen\", \"confira a disponibilidade no anúncio\") não conta;\n- convite para vir/ocupar (\"vem pra cá\", \"come over\", \"te esperamos\", \"é de vocês\", \"it's yours\", \"ainda dá tempo\");\n- urgência/escassez (\"não deixe passar\", \"ninguém pegou ainda\", \"don't miss\"): a negação faz parte do convite, então\n esta família NÃO é anulada por negação;\n- encontro (\"See you soon\", \"Até breve\", \"Nos vemos pronto\", \"não vejo a hora de receber vocês\"): pressupõe a vinda;\n também não é anulada por negação;\n- retenção (\"Separei o apartamento pra você\", \"I'll hold it for you\", \"te lo guardo\"): exige objeto de hospedagem ou\n destinatário (\"Separei aqui o link\" passa);\n- aberto/espaço/à disposição com destinatário (\"It's open for your trip\", \"Hay hueco para vosotros\", \"Cabem vocês\");\n- ação de pedido no anúncio (\"mandar o pedido\", \"hit the button\", \"pulsar el botón\");\n- período: noites/datas/estadia citadas, ou feriado/fim de semana/réveillon/Natal… COM alvo (\"para o\", \"this\",\n \"next\", \"esse\"…), \"esses dias\"/\"this week\", ou \"os dias que você pediu\". \"No fim de semana a feira abre\", \"para o\n dia a dia\" e \"durante o dia\" não contam.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "9db95b725b7988e7f08ab42a471d8f20"
   },
   {
     "doc_key": "rule:shouldReleaseHostTakeover",
@@ -8943,6 +9042,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8a2d73937308e4a2116d28a4da992a4a"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:2313",
+    "kind": "rule",
+    "title": "Regra em contracts.ts",
+    "content": "Etapa 2.1B (Fase 1): escopo da EVIDÊNCIA de unidades — conta (tenant) do turno validado. Só carimba a\nevidência que o executor extrai do retorno de `query_portfolio`; nunca vai ao modelo nem a ferramenta\nalguma. Ausente ⇒ nenhuma evidência é produzida (o registro do turno fica sem unidades do portfólio).",
+    "source_path": "src/lib/guest-ai/tools/contracts.ts",
+    "audience": [],
+    "content_hash": "593cf29e5fa407e313d23f7230cfb0b5"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/tools/executor.ts:0",
     "kind": "rule",
     "title": "Regra em executor.ts",
@@ -9033,7 +9141,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17205",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:14638",
+    "kind": "rule",
+    "title": "Regra em turn-chain.ts",
+    "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
+    "source_path": "src/lib/guest-ai/turn-chain.ts",
+    "audience": [],
+    "content_hash": "4fa015ca507821f1d2125d1322825c93"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17903",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -9042,7 +9159,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:18457",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:18278",
+    "kind": "rule",
+    "title": "Regra em turn-chain.ts",
+    "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
+    "source_path": "src/lib/guest-ai/turn-chain.ts",
+    "audience": [],
+    "content_hash": "001afc4d22531e50c676fbd8fb893904"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19716",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -9051,7 +9177,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19080",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20339",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -9060,13 +9186,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19602",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20861",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
     "source_path": "src/lib/guest-ai/turn-chain.ts",
     "audience": [],
     "content_hash": "4158ba65580cd272c28d959516a03c43"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:61516",
+    "kind": "rule",
+    "title": "Regra em turn-chain.ts",
+    "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
+    "source_path": "src/lib/guest-ai/turn-chain.ts",
+    "audience": [],
+    "content_hash": "fe4265242e9afa843644916e58086c7d"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/channel-format.ts:0",
@@ -9150,7 +9285,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3601d3ff67ecea13adb6d3ddea4abdad"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6152",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:5968",
+    "kind": "rule",
+    "title": "Regra em generator.server.ts",
+    "content": "Etapa 2.1B: evidência de unidades dos retornos `ok:true` de `query_portfolio` DESTA tentativa que foram de fato\nentregues ao modelo (resultado trocado por `indisponivel` por orçamento não conta). Gerador é de uso único ⇒\na evidência nunca cruza tentativas. Opcional: geradores de teste sem ferramentas não precisam dela.",
+    "source_path": "src/lib/guest-ai/turn/generator.server.ts",
+    "audience": [],
+    "content_hash": "f978fa4a26e7e0cc04cbb3b7ccb9e945"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6579",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Recuo do teto de saída: se `maxOutputTokens` não couber no teto de custo do turno, a chamada segue com\neste teto menor (ainda conferido); ausente ⇒ sem recuo (`maxOutputTokens`).",
@@ -9159,7 +9303,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6580ad82bfe13d0a216dfa9ae5bfa599"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6917",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7344",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "O que as rodadas ANTERIORES deste mesmo turno já custaram. O teto do turno é cumulativo: cada rodada nova\n(correção, raciocínio curto) parte do que já foi gasto, e não de um teto cheio outra vez.",
@@ -9168,7 +9312,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "15ebe5e5278ebfec142d3e5f62553c1b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7316",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7743",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Fotos do hóspede para o turno (carregadas sob demanda, dentro do prazo). Ausente ⇒ só texto.\nFalha ao carregar nunca derruba a geração: segue só com texto e o aviso `[imagem não carregada]`.",
@@ -9276,6 +9420,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "98c5696682acabd1e6c0f505717ce34b"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/validation/reconcile.ts:1234",
+    "kind": "rule",
+    "title": "Regra em reconcile.ts",
+    "content": "Etapa 2.1B (Fase 1): registro determinístico de unidades do turno (N1–N4). Presente ⇒ a condição 4 também recusa\nquando o extrator compartilhado acha menção a unidade que não é, comprovadamente, o imóvel do turno — EM ADIÇÃO à\nregra léxica original, nunca no lugar dela. Ausente ⇒ comportamento da 2.1A, inalterado.",
+    "source_path": "src/lib/guest-ai/validation/reconcile.ts",
+    "audience": [],
+    "content_hash": "8e66f37007708863ae9b201e4043d7e3"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:0",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
@@ -9285,13 +9438,94 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "753549686c2f24a298795ef6ed96b345"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6392",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:5821",
+    "kind": "rule",
+    "title": "Regra em semantic-validator.ts",
+    "content": "Etapa 2.1B — formas canônicas das unidades recusadas. SÓ em memória: a cadeia as entrega ao turno para virar HASH\nna auditoria; nunca vão à auditoria da cadeia, ao prompt nem à nota corretiva.",
+    "source_path": "src/lib/guest-ai/validation/semantic-validator.ts",
+    "audience": [],
+    "content_hash": "032da41d9e620af3045acc0011e976e7"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7225",
+    "kind": "rule",
+    "title": "Regra em semantic-validator.ts",
+    "content": "Etapa 2.1B (Fase 1): registro determinístico de unidades do turno/tentativa (`buildTurnUnitRegistry`). Presente ⇒\ntoda unidade citada no texto (qualquer estratégia) é conferida: `text_unit_unverified`, `text_unit_not_offerable`,\n`text_unit_link_mismatch`. Ausente ⇒ a checagem não roda (chamadas diretas antigas seguem iguais).",
+    "source_path": "src/lib/guest-ai/validation/semantic-validator.ts",
+    "audience": [],
+    "content_hash": "d0b4356f36fab92c44529fc26b09cbc1"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7867",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "O calendário consultado pelo SISTEMA neste turno mostra noites livres e reserváveis (período pedido, datas\npróximas neste imóvel ou imóveis do portfólio). 16/11/2026, caso Pamela: sem isso, dizer ao hóspede que um\nperíodo está disponível era sempre recusado. Dizer que uma noite ocupada está livre segue barrado por\n`text_calendar_collision`.",
     "source_path": "src/lib/guest-ai/validation/semantic-validator.ts",
     "audience": [],
     "content_hash": "1372f8585e36c0427788d9faca88d50d"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-mentions.ts:0",
+    "kind": "rule",
+    "title": "Regra em unit-mentions.ts",
+    "content": "Etapa 2.1B · Fase 1 (06/12/2026) — EXTRATOR DE MENÇÕES DE UNIDADES no texto da resposta (pt, en, es) e conferência\ncontra o registro de evidências do turno (`unit-registry.ts`). Puro e determinístico: sem modelo, sem banco, sem\nrede. Vale para QUALQUER estratégia de resposta (não só `suggest_alternatives`).\n\nO que é menção de unidade (e nada além disso):\n 1. LINK de anúncio do Airbnb (`/rooms/<id>`, `/h/<apelido>`, `abnb.me`…): link comercial ⇒ exige N3 e o anúncio\n tem de ser o da unidade citada ao lado. Link de ajuda/central do Airbnb não é anúncio;\n 2. NÚCLEO DE HOSPEDAGEM + NÚMERO (\"Studio 205\", \"apto 1304\", \"unidade nº 3\", \"apartment 205\"), em qualquer frase.\n Número que é quantidade (\"apartamento 2 quartos\", \"studio 2 pessoas\") não conta;\n 3. NÚCLEO FORTE + NOME PRÓPRIO (\"Loft Azul\", \"apartamento Vista Mar\"), em qualquer frase. Núcleos que também\n nomeiam comércio e lugares (studio, casa, vila, residencial…) só contam dentro de moldura (item 4), para não\n confundir \"Studio Pilates\" ou \"Vila Madalena\" com unidade;\n 4. NOME PRÓPRIO EM MOLDURA DE OFERTA OU DISPONIBILIDADE DE HOSPEDAGEM: \"<Nome> está disponível/livre\", \"temos uma\n acomodação chamada <Nome>\", \"pode ficar no <Nome>\", \"reservar o <Nome>\", \"que tal o <Nome>\" (com contexto de\n estadia), \"opção: <Nome>\", \"<núcleo> chamado <Nome>\". Fora dessas molduras nome próprio NUNCA é avaliado\n (restaurantes, bairros, academias, eventos, pessoas passam livres).…",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "58332f82aa4d6da83665070482d61a34"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:0",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "Etapa 2.1B · Fase 1 (06/12/2026) — REGISTRO DE EVIDÊNCIAS DE UNIDADES DO TURNO (`TurnUnitRegistry`).\n\nQue unidades (imóveis) a IA pode citar NESTA tentativa, e com que força. Quatro níveis independentes:\n - N1 identidade comprovada: a unidade existe e é da conta do turno (leitura já filtrada por\n `owner_id = turn.tenantId`). Permite descrição neutra. Não prova disponibilidade nem autoriza oferta;\n - N2 disponibilidade comprovada: N1 + período livre lido NESTE turno, para um período determinado;\n - N3 elegível para oferta: N2 + regras do portfólio já aplicadas na leitura (mesma conta e cidade, anúncio ativo,\n link oficial, mínimo de noites, capacidade, gêmeos como uma opção) + evidência efetivamente apresentada ao\n modelo nesta tentativa. Oferta, disponibilidade afirmada e link comercial exigem N3 com período compatível;\n - N4 menção histórica ou comparativa: o nome aparece no histórico da conversa. Não prova identidade na conta,\n disponibilidade nem elegibilidade, e nunca serve para apresentar unidade como opção.\n\nFontes (e SÓ elas): o imóvel do turno (contexto), o fato `ctx:calendario_ocupacao` quando foi ao prompt final,\nos dossiês da composição FINAL, as unidades da conta no mesmo endereço (`ctx:complexo`) e a evidência mínima do\n`query_portfolio` cujos resultados foram ENTREGUES ao modelo nesta tentativa. Nada vem de texto do modelo; texto do\nhóspede ou da equipe só alimenta N4. Item com conta ou imóvel divergente do turno é descartado (contado).\n\nPuro e em memória: um registro por tentativa, nunca gravado nem compartilhado entre conversas, contas ou tentativas.…",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "c59980c780591197c9feb2923e709253"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:3949",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "Link oficial do PRÓPRIO anúncio exatamente como veio do Dossiê (`link_do_anuncio`), só se ficou registrado no\nprincipal (formato oficial, sem conflito). A exceção de compartilhamento exige o link escrito idêntico a ele.\nNunca vai à auditoria.",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "fec0f16f01f16db6bcfc1fff52ead6d3"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:4256",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "Turno atual do hóspede, dobrado (`null` = desconhecido). Só para ler a PERGUNTA que a resposta responde na exceção\ndo link próprio (\"Está sim\" depois de \"está disponível?\"). Nunca vai à auditoria nem ao prompt; nunca prova nada.",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "ad3b3c68d83d6371fc58392f317737a0"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:4536",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "Itens recusados na montagem, por motivo (só contagens). `linkConflict`: um mesmo `/rooms/<id>` reivindicado por\nimóveis diferentes (nenhum dos dois fica com o link: fail-closed, nunca sobrescrita silenciosa).",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "4b17469ee5cb90b25fd73b2722e91638"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:5966",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "Correção do item 1 (06/12/2026) — link oficial do PRÓPRIO anúncio: o valor da linha `link_do_anuncio` do Dossiê do\nimóvel principal (coluna `properties.airbnb_listing_url`, público \"P\"), e só quando essa linha foi ao prompt FINAL.\nSó IDENTIDADE (N1): nunca cria período, disponibilidade nem oferta. Ausente/`null` ⇒ o principal fica sem link.",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "203051f1cdb411c3c6c6a56ad3a16592"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6498",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "Endurecimento da exceção do link próprio (06/12/2026): texto do turno ATUAL do hóspede (as mensagens dele no fim\ndo histórico já carregado, inclusive transcrição de mídia). Ausente/`null`/vazio = contexto desconhecido. Só\nRESTRINGE: nunca prova identidade, disponibilidade nem elegibilidade; só lê a pergunta que a resposta responde.",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "0c53d2d183409d8af4af07760d438c0b"
   },
   {
     "doc_key": "rule:src/lib/guest-memory/contracts.ts:0",
@@ -10669,6 +10903,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/cleaning-approval.functions.ts",
     "audience": [],
     "content_hash": "4f205ac7e85e15f15c155c1faa6572fa"
+  },
+  {
+    "doc_key": "rule:unitFormHash",
+    "kind": "rule",
+    "title": "Regra — unitFormHash",
+    "content": "Etapa 2.1B — hash de auditoria de uma forma de unidade recusada: SHA-256 (Web Crypto, sem dependência nova) da forma\ncanônica, truncado em 12 hex. Serve só para ver repetição entre tentativas/turnos; nunca para recuperar o nome.",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "1a61b31fe9ef5fbcc088dbf37b267d6b"
   },
   {
     "doc_key": "rule:UNSCOPED_CHANNEL_OWNERS",

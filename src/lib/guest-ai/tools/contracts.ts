@@ -36,6 +36,29 @@ export interface GuestToolContext {
   privateTerms?: readonly string[];
   /** Porta do portfólio (imóveis da mesma conta). Ausente ⇒ `query_portfolio` não é oferecida. */
   portfolio?: PortfolioPort | null;
+  /**
+   * Etapa 2.1B (Fase 1): escopo da EVIDÊNCIA de unidades — conta (tenant) do turno validado. Só carimba a
+   * evidência que o executor extrai do retorno de `query_portfolio`; nunca vai ao modelo nem a ferramenta
+   * alguma. Ausente ⇒ nenhuma evidência é produzida (o registro do turno fica sem unidades do portfólio).
+   */
+  evidenceScope?: { tenantId: string } | null;
+}
+
+/**
+ * Etapa 2.1B (Fase 1) — evidência de unidade vinda de UM retorno `ok:true` de `query_portfolio`, exatamente o
+ * que foi entregue ao modelo (JSON já serializado e encurtado). Vive só em memória, por tentativa; nunca é
+ * persistida nem carrega `propertyId`. O registro de unidades do turno descarta evidência de outra conta.
+ */
+export interface PortfolioEvidence {
+  callId: string;
+  tenantId: string;
+  items: ReadonlyArray<{
+    name: string;
+    url: string;
+    checkin: string;
+    checkout: string;
+    exact: boolean;
+  }>;
 }
 
 /** Pedido do modelo ao portfólio (já validado pela ferramenta). */

@@ -29,7 +29,7 @@ import { DECISION_FORMAT_SPEC } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-05.1";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-06.1";
 
 /**
  * PROMPT POR FASE (16/11/2026): linha com marca de escopo só entra nas fases dela; sem marca, vale em todas. Fase
@@ -85,7 +85,7 @@ export const INSTRUCTION_HIERARCHY = Object.freeze([
 /** Forma e idioma por canal (capacidades reais do canal; a rede de segurança de forma está em `channel-format.ts`). */
 const CHANNEL_RULES: Readonly<Record<GuestSurface, string>> = Object.freeze({
   airbnb:
-    "Canal: chat do Airbnb. Escreva sempre no idioma oficial do país do imóvel (português do Brasil, salvo indicação do contexto), mesmo que o hóspede escreva em outra língua ou que idioma_do_hospede seja outro: o Airbnb tem o botão de tradução e traduz para ele, então nunca traduza nem misture idiomas. Texto limpo, sem links (exceto o link oficial de anúncio do portfólio), sem Markdown e sem letras estilizadas; lugares pelo nome oficial e pela posição em relação ao imóvel, um por linha.",
+    "Canal: chat do Airbnb. Escreva sempre no idioma oficial do país do imóvel (português do Brasil, salvo indicação do contexto), mesmo que o hóspede escreva em outra língua ou que idioma_do_hospede seja outro: o Airbnb tem o botão de tradução e traduz para ele, então nunca traduza nem misture idiomas. Texto limpo, sem links (exceto links oficiais de anúncio do Airbnb: o deste imóvel quando a pessoa quiser ver o anúncio ou as fotos, e o de alternativa do portfólio exatamente como veio), sem Markdown e sem letras estilizadas; lugares pelo nome oficial e pela posição em relação ao imóvel, um por linha.",
   whatsapp:
     "Canal: WhatsApp. Só aqui o idioma espelha o do hóspede: responda no idioma em que ele escreveu e acompanhe mudanças de idioma. Mensagens enxutas e arejadas; *negrito* nativo com moderação, sem outro Markdown e sem letras estilizadas. Link do Google Maps só quando ajudar a chegar.",
   guide_chat:
@@ -242,6 +242,14 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   text_late_arrival_relay: "disse que vai verificar com a equipe uma chegada tardia em imóvel de acesso autônomo: oriente a chegada você mesma, sem encaminhar",
   text_sac_jargon: "usou jargão de atendimento ou de sistema (protocolo, solicitação registrada, transferência, cadastro, sistema, não consta, não tenho a confirmação): fale como a anfitriã, em primeira pessoa, com o fato ou o passo real",
   text_missing_accents: "saiu sem acentuação: escreva com a ortografia completa",
+  // Etapa 2.1B (Fase 1): unidades citadas no texto conferidas contra o que o sistema pôs nesta resposta. A dica nunca
+  // carrega o nome recusado; o modelo recompõe a partir das fontes visíveis no prompt e no retorno das ferramentas.
+  text_unit_unverified:
+    "citou uma acomodação que não aparece no calendário de ocupação, nos dossiês alternativos nem no retorno de query_portfolio desta resposta: cite só unidades dessas fontes, com nome e link exatamente como vieram, ou conduza sem nomear nenhuma (pode consultar query_portfolio)",
+  text_unit_not_offerable:
+    "ofereceu uma acomodação conhecida, mas sem disponibilidade comprovada para o período ou sem link oficial: ofereça só o que o calendário ou o query_portfolio desta resposta trouxe livre para essas datas",
+  text_unit_link_mismatch:
+    "usou um link de anúncio que não é o oficial trazido pelo contexto ou que não corresponde à acomodação citada: use o link exatamente como veio, junto da acomodação a que pertence, ou não use link",
 });
 
 export interface PromptOptions {
