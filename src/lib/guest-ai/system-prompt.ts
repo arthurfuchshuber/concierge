@@ -25,11 +25,13 @@
  * não confiável.
  */
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
-import { DECISION_FORMAT_SPEC } from "@/lib/guest-ai/orchestrator/decision";
+import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7 } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
 export const SYSTEM_PROMPT_VERSION = "system.2026-12-06.1";
+/** Etapa 2.1B · Fase 2: versão do roteiro com o contrato v7 (só com a chave ligada); a v6 acima não muda. */
+export const SYSTEM_PROMPT_V7_VERSION = "system.2026-12-07.v7.1";
 
 /**
  * PROMPT POR FASE (16/11/2026): linha com marca de escopo só entra nas fases dela; sem marca, vale em todas. Fase
@@ -250,6 +252,17 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
     "ofereceu uma acomodação conhecida, mas sem disponibilidade comprovada para o período ou sem link oficial: ofereça só o que o calendário ou o query_portfolio desta resposta trouxe livre para essas datas",
   text_unit_link_mismatch:
     "usou um link de anúncio que não é o oficial trazido pelo contexto ou que não corresponde à acomodação citada: use o link exatamente como veio, junto da acomodação a que pertence, ou não use link",
+  // Etapa 2.1B · Fase 2 (v7, só com a chave ligada): a referência rN vem no próprio código, nunca o nome
+  text_unit_unmarked:
+    "escreveu o nome de outra acomodação direto no texto: toda acomodação entra só pelo marcador [[unidade:rN]] declarado em unitRefs",
+  text_unit_ref_unknown:
+    "usou um marcador sem referência declarada ou uma referência com handle que não está em unidades_do_turno: declare cada rN em unitRefs com um handle da lista, ou não cite a acomodação",
+  text_unit_ref_unused:
+    "declarou em unitRefs uma referência que não aparece no texto: cada rN declarado aparece ao menos uma vez como marcador",
+  text_unit_role_mismatch:
+    "usou uma referência num papel incompatível (oferta ou data num papel neutro, link fora de share/offer, período fora do comprovado, esclarecimento fora de uma pergunta só): ajuste o use ao que a frase faz",
+  unit_answers_unknown:
+    "listou em answers um id que não é de mensagem do hóspede deste contexto: use só ids hist:guest:hN que aparecem no histórico",
 });
 
 export interface PromptOptions {
@@ -257,7 +270,17 @@ export interface PromptOptions {
   retryNote?: string;
   /** Fase da conversa calculada pelo backend: só as regras dela entram. Ausente ou `unknown` ⇒ prompt inteiro. */
   phase?: StayPhase | null;
+  /** Etapa 2.1B · Fase 2: pede o contrato v7 (marcadores de unidade). Só com a chave ligada no turno. */
+  unitRefsV7?: boolean;
 }
+
+/** Instruções do contrato v7 (só com a chave ligada): princípios, sem frase pronta. */
+const UNIT_REFS_V7 = `## Acomodações citadas na resposta
+- Toda acomodação que a resposta citar, inclusive este imóvel, entra só pelo marcador [[unidade:rN]], e todo link de anúncio só pelo marcador [[link:rN]]. O sistema escreve o nome e o link oficiais no lugar do marcador. Nunca escreva o nome de outra acomodação nem um link de anúncio por conta própria.
+- Cada rN é declarado em unitRefs com o handle (uN) da lista unidades_do_turno ou do retorno do query_portfolio (campo unidade). Acomodação sem handle não pode ser apresentada, descrita nem oferecida.
+- O use diz o que a frase faz: self (a acomodação da própria reserva; período só o da reserva), share (enviar o link deste imóvel para ver fotos e anúncio, sem oferta nem datas), describe (descrever sem oferta nem datas), availability (dizer que está livre num período comprovado, sem link), offer (oferecer para um período comprovado; com [[link:rN]] o sistema usa o link do período), historical e guest_mentioned (só citar o que a equipe, o sistema ou o hóspede disse; sem handle, echo com o id da mensagem e o trecho literal, sem link nem data), clarify (perguntar qual delas a pessoa quer dizer, de 2 a 4 na mesma pergunta).
+- Acomodação marcada como homônima só pode ser oferecida com o link do período.
+- answers lista as mensagens do hóspede (hist:guest:hN) que esta resposta responde.`;
 
 /**
  * Correção da 2ª tentativa. Bloqueio ligado ao silêncio (17/11/2026, caso Felipe) não obriga a responder: o modelo
@@ -270,7 +293,7 @@ function retrySection(retry: string): string {
   const codes = retry.replace(/\s*ultima_tentativa$/, "");
   const hints = codes
     .split(/[\s,]+/)
-    .map((c) => RETRY_CODE_HINTS[c])
+    .map((c) => RETRY_CODE_HINTS[c] ?? RETRY_CODE_HINTS[c.split(":")[0] ?? ""])
     .filter((h): h is string => !!h);
   const why = hints.length ? ` A anterior ${hints.join("; ")}.` : "";
   const base = `## Correção desta tentativa\nA tentativa anterior não pôde ser usada (${codes}).${why} Refaça a resposta corrigindo exatamente isso: sempre com um reply completo ao hóspede (shouldReply true), sem assumir compromissos que o contexto não autorize, sem credenciais, e com todos os campos coerentes entre si.`;
@@ -283,7 +306,8 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
   const channel = Object.prototype.hasOwnProperty.call(CHANNEL_RULES, surface) ? CHANNEL_RULES[surface] : null;
   if (typeof channel !== "string") throw new Error("surface_invalid");
   // só códigos fechados (letras minúsculas, dígitos, _ , espaço): nunca texto do hóspede nem do modelo
-  const retry = options.retryNote && /^[a-z0-9_ ,]{1,200}$/.test(options.retryNote) ? options.retryNote : null;
+  // `:` só aparece na v7 (`codigo:rN`); as notas da v6 nunca o têm
+  const retry = options.retryNote && /^[a-z0-9_ ,:]{1,200}$/.test(options.retryNote) ? options.retryNote : null;
   const full = [
     "# ConciergeIA Guest — instruções de sistema",
     section(1, INSTRUCTION_HIERARCHY[0].title, SECURITY),
@@ -296,7 +320,8 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
     section(8, INSTRUCTION_HIERARCHY[7].title, HISTORY_READING),
     section(9, INSTRUCTION_HIERARCHY[8].title, UNTRUSTED),
     ...(retry ? [retrySection(retry)] : []),
-    `## Formato da resposta\n${DECISION_FORMAT_SPEC}`,
+    ...(options.unitRefsV7 ? [UNIT_REFS_V7] : []),
+    `## Formato da resposta\n${options.unitRefsV7 ? DECISION_FORMAT_SPEC_V7 : DECISION_FORMAT_SPEC}`,
   ].join("\n\n");
   return applyPhaseScope(full, options.phase);
 }

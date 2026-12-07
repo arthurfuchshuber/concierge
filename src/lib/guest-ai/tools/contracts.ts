@@ -17,6 +17,7 @@
  *    sistema não tem como estimá-lo com segurança).
  */
 import type { LlmToolSpec } from "@/lib/guest-ai/llm/contracts";
+import type { UnitHandleTableLike } from "@/lib/guest-ai/orchestrator/contracts";
 
 /** Origem e localidade do imóvel do turno (derivadas do turno validado, nunca do modelo). */
 export interface GuestToolContext {
@@ -42,6 +43,11 @@ export interface GuestToolContext {
    * alguma. Ausente ⇒ nenhuma evidência é produzida (o registro do turno fica sem unidades do portfólio).
    */
   evidenceScope?: { tenantId: string } | null;
+  /**
+   * Etapa 2.1B · Fase 2 (v7, chave ligada): tabela de handles da TENTATIVA. Com ela, `query_portfolio` carimba
+   * `unidade` (handle opaco) nos itens cujo `propertyId` é conhecido; sem ela (v6), nada muda.
+   */
+  unitHandles?: UnitHandleTableLike | null;
 }
 
 /**
@@ -58,6 +64,11 @@ export interface PortfolioEvidence {
     checkin: string;
     checkout: string;
     exact: boolean;
+    /**
+     * Etapa 2.1B · Fase 2: `properties.id` do item, só quando o retorno ENTREGUE trazia o handle carimbado pelo
+     * sistema (v7). Ausente/`null` ⇒ item só com o link (`rooms:<id>`, sem handle e sem papel na v7).
+     */
+    propertyId?: string | null;
   }>;
 }
 
@@ -71,6 +82,8 @@ export interface PortfolioQuery {
 
 /** Imóvel do portfólio livre no período: só dado público do anúncio (nada de hóspede, valor de repasse ou acesso). */
 export interface PortfolioListing {
+  /** Etapa 2.1B · Fase 2: `properties.id` (interno; nunca projetado ao modelo). Ausente em portas antigas. */
+  propertyId?: string | null;
   name: string;
   url: string;
   checkin: string;

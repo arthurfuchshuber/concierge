@@ -30,6 +30,11 @@ export interface PropertyComplex {
   units: number;
   /** Nomes públicos das OUTRAS unidades do local (até 8). */
   otherNames: string[];
+  /**
+   * Etapa 2.1B · Fase 2 (identidade canônica): as MESMAS outras unidades, com o `properties.id` de cada uma, alinhadas
+   * a `otherNames`. Só interno (registro v7); nunca vai ao modelo, à auditoria nem ao fato `ctx:complexo`.
+   */
+  otherUnits?: Array<{ id: string; name: string }>;
   outdoorAreas: OutdoorAreas;
   /** Unidade do local que declara o uso compartilhado (para a IA citar como fonte, sem expor endereço). */
   sharedSource: string | null;
@@ -72,13 +77,15 @@ export function buildPropertyComplex(
     : sharedUnit
       ? "compartilhada"
       : "multiplas_unidades";
-  const otherNames = others
-    .map((u) => (u.name ?? "").replace(/\s+/g, " ").trim())
-    .filter(Boolean)
+  const otherUnits = others
+    .map((u) => ({ id: u.id, name: (u.name ?? "").replace(/\s+/g, " ").trim() }))
+    .filter((u) => u.name)
     .slice(0, 8);
+  const otherNames = otherUnits.map((u) => u.name);
   return {
     units: all.length,
     otherNames,
+    otherUnits,
     outdoorAreas,
     sharedSource: sharedUnit?.name?.trim() || null,
   };

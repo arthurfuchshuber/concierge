@@ -53,7 +53,7 @@ export function normalizeUnitName(s: string): string {
 
 // ─────────────────────────── links ───────────────────────────
 
-const URL_IN_TEXT =
+export const URL_IN_TEXT =
   /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:airbnb\.[a-z]{2,3}(?:\.[a-z]{2})?|abnb\.me)(?:\/[^\s<>"'”“)\]]*)?/gi;
 const ROOMS_ID = /\/rooms\/(?:plus\/)?(\d{6,24})(?=$|[/?#])/i;
 const OFFICIAL_ROOMS = /^https:\/\/(?:www\.)?airbnb\.com(?:\.br)?\/rooms\/(\d{6,24})$/;
@@ -69,7 +69,7 @@ export function airbnbRoomsId(url: string, opts: { officialOnly?: boolean } = {}
 }
 
 /** Link aponta para ANÚNCIO (não para ajuda, termos ou a home)? */
-function isListingLink(url: string): boolean {
+export function isListingLink(url: string): boolean {
   const u = url.toLowerCase();
   if (/abnb\.me/.test(u)) return true;
   const path = u.replace(/^(?:https?:\/\/)?[^/]+/, "");
@@ -191,14 +191,14 @@ const CAP_WORD = /^\p{Lu}[\p{L}\p{N}'’-]*$/u;
 
 // ─────────────────────────── sentenças e orações ───────────────────────────
 
-interface Sentence {
+export interface Sentence {
   text: string;
   start: number;
 }
 
 const ABBREV = /(?:\b(?:Ed|Av|Sr|Sra|Dr|Dra|Prof|R|n|nº|n°|No|Nro|Apto|Ap|Apt|St|Jr)\.)$/;
 
-function splitSentences(text: string): Sentence[] {
+export function splitSentences(text: string): Sentence[] {
   const out: Sentence[] = [];
   let start = 0;
   const re = /([.!?…]+)(\s+)|\n+/g;
@@ -219,7 +219,7 @@ function splitSentences(text: string): Sentence[] {
 }
 
 /** Orações (para o sinal de oferta): vírgula, ponto e vírgula e conjunções adversativas separam. */
-function clauseBounds(sentence: string): Array<[number, number]> {
+export function clauseBounds(sentence: string): Array<[number, number]> {
   const out: Array<[number, number]> = [];
   let s = 0;
   const re = /[;,:]|\s(?:mas|porém|porem|but|pero|enquanto|while|já que)\s/giu;
@@ -241,7 +241,7 @@ const NEGATION =
   /\b(?:nao|nem|nunca|sem|not|never|isn'?t|aren'?t|no esta|no hay|no tenemos|no queda|ya no|nenhuma?)\b/;
 
 /** Sinal de oferta/disponibilidade NÃO negado na oração. */
-function clauseOffers(folded: string): boolean {
+export function clauseOffers(folded: string): boolean {
   const strong = OFFER_CUE_STRONG.exec(folded);
   const weak =
     !strong && OFFER_CUE_WEAK.test(folded) && LODGING_CONTEXT.test(folded)
@@ -1124,7 +1124,11 @@ function shareSignal(clause: string, re: RegExp, negatable: boolean): boolean {
  *     início da frase ("Está sim", "Yes it is") vale como afirmação. O contexto só restringe: nunca libera oferta.
  * Léxico com contexto, não semântica: paráfrases fora das famílias continuam passando (resíduo medido nos testes).
  */
-function primaryLinkShareOnly(linkForm: string, text: string, reg: TurnUnitRegistry): boolean {
+export function primaryLinkShareOnly(
+  linkForm: string,
+  text: string,
+  reg: TurnUnitRegistry,
+): boolean {
   const official = reg.primaryListingUrl?.trim().toLowerCase();
   if (!official || linkForm !== official) return false;
   // ¶ marca onde estava o link: fronteira da anáfora da retenção (só para `clauseRetains`; o resto não o vê)

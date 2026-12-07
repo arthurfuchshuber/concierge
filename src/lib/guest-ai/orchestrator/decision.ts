@@ -33,6 +33,9 @@ import {
   type FormalChangeKind,
   type IntentCategory,
   type ModelDecision,
+  UNIT_USES,
+  type UnitRef,
+  type UnitUse,
 } from "./contracts";
 
 export const DECISION_LIMITS = {
@@ -62,7 +65,24 @@ const V5_KEYS = ["guestEtas", "milestoneQuote"] as const;
 const V6_KEYS = ["visualDiagnosis"] as const;
 /** Chave OPCIONAL da v6 (01/12/2026): não define versão; ausente ou malformada ⇒ `null` (enriquecimento). */
 const V6_OPTIONAL_KEYS = ["deferredMaintenance", "factCheck"] as const;
-const KNOWN_KEYS: readonly string[] = [...TOP_KEYS, ...V2_KEYS, ...V3_KEYS, ...V4_KEYS, ...V5_KEYS, ...V6_KEYS, ...V6_OPTIONAL_KEYS];
+/**
+ * Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026): exige TODAS as chaves v6 + estas. Só é pedido ao modelo com a chave
+ * `GUEST_AI_UNIT_REFS_V7` ligada; com ela desligada a cadeia exige a v6 e uma v7 vira `version_mismatch`.
+ */
+const V7_KEYS = ["unitRefs", "answers"] as const;
+const KNOWN_KEYS: readonly string[] = [...TOP_KEYS, ...V2_KEYS, ...V3_KEYS, ...V4_KEYS, ...V5_KEYS, ...V6_KEYS, ...V6_OPTIONAL_KEYS, ...V7_KEYS];
+const UNIT_REF_KEYS = ["ref", "unit", "use", "period", "echo"] as const;
+const UNIT_PERIOD_KEYS = ["checkin", "checkout"] as const;
+const UNIT_ECHO_KEYS = ["message", "quote"] as const;
+/** Limites da v7 (fonte única para o parser e a descrição do formato). */
+export const UNIT_REFS_LIMITS = {
+  maxRefs: 8,
+  refPattern: /^r[1-8]$/,
+  unitPattern: /^u\d{1,3}$/,
+  quoteMaxChars: 120,
+  answersMaxItems: 5,
+  answerPattern: /^hist:guest:h\d{1,4}$/,
+} as const;
 const DEFERRED_MAINTENANCE_KEYS = ["item", "evidence", "quote"] as const;
 const DEFERRED_ITEM_MAX_CHARS = 120;
 const FACT_CHECK_KEYS = ["question", "options"] as const;
@@ -123,6 +143,9 @@ export const DECISION_PARSE_ERRORS = [
   // G2 (v5)
   "invalid_guest_etas",
   "invalid_milestone_quote",
+  // Etapa 2.1B · Fase 2 (v7)
+  "invalid_unit_refs",
+  "invalid_answers",
 ] as const;
 export type DecisionParseErrorCode = (typeof DECISION_PARSE_ERRORS)[number];
 
@@ -135,6 +158,7 @@ export type DecisionField =
   | (typeof V5_KEYS)[number]
   | (typeof V6_KEYS)[number]
   | (typeof V6_OPTIONAL_KEYS)[number]
+  | (typeof V7_KEYS)[number]
   | null;
 
 export interface DecisionParseError {
@@ -268,6 +292,46 @@ function parseFactCheck(v: unknown): FactCheckSignal | null {
   return { question, options };
 }
 
+/**
+ * v7: `unitRefs`. Chaves exatas, `ref` único, `use` do enum, período e eco exatos. Coerência entre papel, handle,
+ * período, eco e texto é do validador v7 (`validation/unit-refs-v7.ts`), nunca do parser. `null` = inválido.
+ */
+function parseUnitRefs(v: unknown): UnitRef[] | null {
+  if (!Array.isArray(v) || v.length > UNIT_REFS_LIMITS.maxRefs) return null;
+  const out: UnitRef[] = [];
+  const seen = new Set<string>();
+  for (const r of v) {
+    if (!isObj(r) || !exactKeys(r, UNIT_REF_KEYS)) return null;
+    const ref = r["ref"];
+    if (typeof ref !== "string" || !UNIT_REFS_LIMITS.refPattern.test(ref) || seen.has(ref)) return null;
+    seen.add(ref);
+    const unit = r["unit"];
+    if (unit !== null && (typeof unit !== "string" || !UNIT_REFS_LIMITS.unitPattern.test(unit))) return null;
+    if (!inEnum<UnitUse>(r["use"], UNIT_USES)) return null;
+    const p = r["period"];
+    let period: UnitRef["period"] = null;
+    if (p !== null) {
+      if (!isObj(p) || !exactKeys(p, UNIT_PERIOD_KEYS)) return null;
+      const ci = p["checkin"];
+      const co = p["checkout"];
+      if (typeof ci !== "string" || typeof co !== "string" || !DATE_ISO.test(ci) || !DATE_ISO.test(co) || ci >= co) return null;
+      period = { checkin: ci, checkout: co };
+    }
+    const e = r["echo"];
+    let echo: UnitRef["echo"] = null;
+    if (e !== null) {
+      if (!isObj(e) || !exactKeys(e, UNIT_ECHO_KEYS)) return null;
+      const message = e["message"];
+      const quote = typeof e["quote"] === "string" ? e["quote"].replace(/\s+/g, " ").trim() : "";
+      if (typeof message !== "string" || !DECISION_LIMITS.sourceIdPattern.test(message)) return null;
+      if (!quote || quote.length > UNIT_REFS_LIMITS.quoteMaxChars) return null;
+      echo = { message, quote };
+    }
+    out.push({ ref, unit: unit as string | null, use: r["use"], period, echo });
+  }
+  return out;
+}
+
 /** Procura chave de escopo em qualquer objeto da decisão (topo e aninhados). */
 function findScopeKey(v: unknown, depth = 0): boolean {
   if (depth > 4 || !v || typeof v !== "object") return false;
@@ -302,19 +366,21 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   const v4Present = V4_KEYS.filter((k) => has(raw, k)).length;
   const v5Present = V5_KEYS.filter((k) => has(raw, k)).length;
   const v6Present = V6_KEYS.filter((k) => has(raw, k)).length;
+  const v7Present = V7_KEYS.filter((k) => has(raw, k)).length;
   if (
     (v2Present > 0 && v2Present < V2_KEYS.length) ||
     (v3Present > 0 && v2Present !== V2_KEYS.length) ||
     (v4Present > 0 && (v4Present !== V4_KEYS.length || v3Present !== V3_KEYS.length || v2Present !== V2_KEYS.length)) ||
     (v5Present > 0 && (v5Present !== V5_KEYS.length || v4Present !== V4_KEYS.length || v3Present !== V3_KEYS.length || v2Present !== V2_KEYS.length)) ||
-    (v6Present > 0 && v5Present !== V5_KEYS.length)
+    (v6Present > 0 && v5Present !== V5_KEYS.length) ||
+    (v7Present > 0 && (v7Present !== V7_KEYS.length || v6Present !== V6_KEYS.length || v5Present !== V5_KEYS.length))
   ) {
     return fail(
       "mixed_version",
-      V2_KEYS.find((k) => !has(raw, k)) ?? V3_KEYS.find((k) => !has(raw, k)) ?? V4_KEYS.find((k) => !has(raw, k)) ?? V5_KEYS.find((k) => !has(raw, k)) ?? V6_KEYS.find((k) => !has(raw, k)) ?? null,
+      V2_KEYS.find((k) => !has(raw, k)) ?? V3_KEYS.find((k) => !has(raw, k)) ?? V4_KEYS.find((k) => !has(raw, k)) ?? V5_KEYS.find((k) => !has(raw, k)) ?? V6_KEYS.find((k) => !has(raw, k)) ?? V7_KEYS.find((k) => !has(raw, k)) ?? null,
     );
   }
-  const version: DecisionContractVersion = v6Present ? 6 : v5Present ? 5 : v4Present ? 4 : v3Present ? 3 : v2Present ? 2 : 1;
+  const version: DecisionContractVersion = v7Present ? 7 : v6Present ? 6 : v5Present ? 5 : v4Present ? 4 : v3Present ? 3 : v2Present ? 2 : 1;
   if (options.expectVersion !== undefined && options.expectVersion !== version) return fail("version_mismatch");
 
   // Coerência (ex.: `silence` numa v1, que sempre significa responder) é do Validator, não do parser.
@@ -372,11 +438,21 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   }
   // Visão é enriquecimento: diagnóstico malformado vira `null` (a resposta em texto segue normalmente).
   let visualDiagnosis: VisualDiagnosis | null = null;
-  if (version === 6) visualDiagnosis = parseVisualDiagnosis(raw["visualDiagnosis"]) ?? null;
-  if (has(raw, "deferredMaintenance") && version !== 6) return fail("mixed_version", "deferredMaintenance");
-  const deferredMaintenance = version === 6 ? parseDeferredMaintenance(raw["deferredMaintenance"]) : null;
-  if (has(raw, "factCheck") && version !== 6) return fail("mixed_version", "factCheck");
-  const factCheck = version === 6 ? parseFactCheck(raw["factCheck"]) : null;
+  // v7 herda a v6 inteira (inclusive as opcionais); para v1–v6 o comportamento é o de antes
+  if (version >= 6) visualDiagnosis = parseVisualDiagnosis(raw["visualDiagnosis"]) ?? null;
+  if (has(raw, "deferredMaintenance") && version < 6) return fail("mixed_version", "deferredMaintenance");
+  const deferredMaintenance = version >= 6 ? parseDeferredMaintenance(raw["deferredMaintenance"]) : null;
+  if (has(raw, "factCheck") && version < 6) return fail("mixed_version", "factCheck");
+  const factCheck = version >= 6 ? parseFactCheck(raw["factCheck"]) : null;
+  let unitRefs: UnitRef[] | undefined;
+  let answers: string[] | undefined;
+  if (version === 7) {
+    unitRefs = parseUnitRefs(raw["unitRefs"]) ?? undefined;
+    if (!unitRefs) return fail("invalid_unit_refs", "unitRefs");
+    const a = stringList(raw["answers"], UNIT_REFS_LIMITS.answersMaxItems, 40, UNIT_REFS_LIMITS.answerPattern);
+    if (!a) return fail("invalid_answers", "answers");
+    answers = [...new Set(a)];
+  }
 
   const decision: ModelDecision = {
     strategy: raw["strategy"],
@@ -396,7 +472,8 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(commitmentKinds ? { commitmentKinds } : {}),
     ...(promisedTimes ? { promisedTimes } : {}),
     ...(guestEtas ? { guestEtas, milestoneQuote: milestoneQuote ?? null } : {}),
-    ...(version === 6 ? { visualDiagnosis, deferredMaintenance, factCheck } : {}),
+    ...(version >= 6 ? { visualDiagnosis, deferredMaintenance, factCheck } : {}),
+    ...(version === 7 ? { unitRefs, answers } : {}),
   };
   return { ok: true, decision, version };
 }
@@ -475,3 +552,15 @@ export const DECISION_FORMAT_SPEC = `Responda APENAS com um objeto JSON com exat
  "deferredMaintenance": null | {"item": string até ${DEFERRED_ITEM_MAX_CHARS} caracteres, "evidence": [ids das mensagens do hóspede], "quote": trecho literal} (só detalhe menor que não impede o uso; null nos demais casos),
  "factCheck": null | {"question": pergunta curta para a equipe até ${FACT_CHECK_QUESTION_MAX_CHARS} caracteres, "options": [2 a 3 respostas possíveis, distintas, até ${FACT_CHECK_OPTION_MAX_CHARS} caracteres cada]} (só dúvida factual sobre condição física deste imóvel que nem o contexto nem uma inferência segura resolvem; com factCheck, marque handoff com urgência normal e declare team_relay; null nos demais casos)}
 Listas com no máximo ${DECISION_LIMITS.listMaxItems} itens.`;
+
+/**
+ * Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas
+ * constantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.
+ */
+export const DECISION_FORMAT_SPEC_V7 = DECISION_FORMAT_SPEC.replace(
+  /\}\nListas com no máximo/,
+  `,
+ "unitRefs": [{"ref": "r1".."r${UNIT_REFS_LIMITS.maxRefs}" (único), "unit": handle "uN" da lista unidades_do_turno ou null, "use": ${q(UNIT_USES)}, "period": null | {"checkin": "AAAA-MM-DD", "checkout": "AAAA-MM-DD"}, "echo": null | {"message": id hist: da mensagem, "quote": trecho literal até ${UNIT_REFS_LIMITS.quoteMaxChars} caracteres, sem link nem data}}] (no máximo ${UNIT_REFS_LIMITS.maxRefs}; toda unidade citada na resposta, inclusive este imóvel; vazio se nenhuma),
+ "answers": [ids hist:guest:hN das mensagens do hóspede que esta resposta responde] (até ${UNIT_REFS_LIMITS.answersMaxItems})}
+Listas com no máximo`,
+);

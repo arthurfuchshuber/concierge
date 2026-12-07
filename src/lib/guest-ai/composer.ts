@@ -35,11 +35,11 @@
  */
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
 import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
-import type { ComposedPrompt, ConversationContext } from "@/lib/guest-ai/orchestrator/contracts";
+import type { ComposedPrompt, ConversationContext, UnitHandleTableLike } from "@/lib/guest-ai/orchestrator/contracts";
 import type { HistoryEntry, HistoryResult, HistoryUnavailableReason } from "./history";
 import { contactResumptionHours } from "./ack-silence";
 import { PERSONA_VERSION } from "./persona";
-import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, buildSystemPrompt } from "./system-prompt";
+import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, SYSTEM_PROMPT_V7_VERSION, buildSystemPrompt } from "./system-prompt";
 import { LEARNING_AUDIENCE, type LivingDocumentLoad } from "./learning/learning";
 import type { GuestProfileContext } from "./context/guest-profile";
 import { defaultBudgetConfig, evaluateBudget, type BudgetConfig, type BudgetMetrics, type BudgetOverReason } from "./budget";
@@ -54,6 +54,10 @@ import { complexFactValue } from "./property-complex";
 
 export const COMPOSER_VERSION = "composer.2026-11-08.1";
 export const PROMPT_VERSION = `b2.5/${COMPOSER_VERSION}/${SYSTEM_PROMPT_VERSION}/${PERSONA_VERSION}`;
+/** Etapa 2.1B · Fase 2: versão do prompt com o contrato v7 (chave ligada). A v6 (`PROMPT_VERSION`) não muda. */
+export const PROMPT_VERSION_V7 = `b2.5/${COMPOSER_VERSION}/${SYSTEM_PROMPT_V7_VERSION}/${PERSONA_VERSION}`;
+/** Bloco v7 com os handles das unidades da tentativa. */
+export const UNITS_V7_TAG = "unidades_do_turno";
 /** Teto de dossiês alternativos num mesmo turno (cada um é carregado sob demanda e autorizado). */
 export const MAX_CANDIDATE_DOSSIERS = 5;
 
@@ -111,6 +115,22 @@ export interface ComposeInput {
    * indisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).
    */
   livingDocument?: LivingDocumentLoad | null;
+  /**
+   * Etapa 2.1B · Fase 2 (só com a chave `GUEST_AI_UNIT_REFS_V7` ligada): tabela de handles da tentativa e a lista de
+   * unidades com handle (nome público, nível, períodos), montada pela cadeia com o registro v7. Ausente ⇒ prompt v6,
+   * byte a byte o de antes.
+   */
+  unitsV7?: { handles: UnitHandleTableLike; items: ReadonlyArray<UnitV7PromptItem> } | null;
+}
+
+/** Item do bloco `<unidades_do_turno>` (nome passa pelo guard). */
+export interface UnitV7PromptItem {
+  unidade: string;
+  nome: string;
+  principal: boolean;
+  homonima: boolean;
+  nivel: "identidade" | "disponibilidade" | "ofertavel";
+  periodos_ofertaveis: ReadonlyArray<{ entrada: string; saida: string; com_link: boolean }>;
 }
 
 /**
@@ -754,7 +774,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }
@@ -787,6 +807,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   const profileIds: string[] = [];
   let eventsJson: string | null = null;
   let livingJson: string | null = null;
+  let unitsJson: string | null = null;
   const livingIds: string[] = [];
   const livingRefs: Array<{ ref: string; itemId: string }> = [];
   const guideIds = new Set<string>();
@@ -843,6 +864,11 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
       // da IA. Lugares e distâncias reais vêm das ferramentas de consulta (Google Places / rotas).
     }
     if (input.cityEvents) eventsJson = encodeDataBlock(eventsData(input.cityEvents, guarded, guideIds));
+    // v7: handles das unidades desta tentativa (nome público pelo guard; sem id, endereço nem URL)
+    if (input.unitsV7)
+      unitsJson = encodeDataBlock(
+        input.unitsV7.items.map((u) => ({ ...u, nome: guarded(u.nome, "units_v7"), periodos_ofertaveis: u.periodos_ofertaveis.map((p) => ({ ...p })) })),
+      );
     const ld = input.livingDocument ?? null;
     // Só do imóvel do turno; cada frase passa pelo guard (recusada ⇒ só ela sai).
     if (ld && ld.status === "available" && ld.propertyId === ctx.guest.property.id && ld.items.length > 0) {
@@ -870,6 +896,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   const profileBlock = profileJson === null ? null : `<${GUEST_PROFILE_TAG}>\n${profileJson}\n</${GUEST_PROFILE_TAG}>`;
   const eventsBlock = eventsJson === null ? null : `<${CITY_EVENTS_TAG}>\n${eventsJson}\n</${CITY_EVENTS_TAG}>`;
   const livingBlock = livingJson === null ? null : `<${LIVING_DOCUMENT_TAG} total="${livingIds.length}">\n${livingJson}\n</${LIVING_DOCUMENT_TAG}>`;
+  const unitsBlock = unitsJson === null ? null : `<${UNITS_V7_TAG}>\n${unitsJson}\n</${UNITS_V7_TAG}>`;
   const sentAfterBlock = sentAfterJson === null ? null : `<${SENT_AFTER_TAG} total="${(history.sentAfter ?? []).length}">\n${sentAfterJson}\n</${SENT_AFTER_TAG}>`;
   const historyBlock = `<${HISTORY_TAG} mensagem_atual="${last.ref}" total="${history.entries.length}">\n${historyJson}\n</${HISTORY_TAG}>`;
   const lotIds = new Set(input.batch ? input.batch.messages.map((m) => m.id) : (() => {
@@ -896,6 +923,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
     ...(eventsBlock ? [eventsBlock] : []),
     ...(profileBlock ? [profileBlock] : []),
     contextBlock,
+    ...(unitsBlock ? [unitsBlock] : []),
     historyBlock,
     ...(sentAfterBlock ? [sentAfterBlock] : []),
     closing,
@@ -912,6 +940,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
       ...(dossierBlock ? [{ name: "dossiers", chars: dossierBlock.length }] : []),
       ...(livingBlock ? [{ name: "living_document", chars: livingBlock.length }] : []),
       ...(eventsBlock ? [{ name: "city_events", chars: eventsBlock.length }] : []),
+      ...(unitsBlock ? [{ name: "units_v7", chars: unitsBlock.length }] : []),
       { name: "history", chars: historyBlock.length },
       ...(sentAfterBlock ? [{ name: "sent_after", chars: sentAfterBlock.length }] : []),
       { name: "closing", chars: closing.length },
@@ -933,10 +962,16 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
 
   return {
     kind: "prompt",
-    prompt: { system, messages, sourceIds, promptVersion: PROMPT_VERSION },
+    prompt: {
+      system,
+      messages,
+      sourceIds,
+      promptVersion: input.unitsV7 ? PROMPT_VERSION_V7 : PROMPT_VERSION,
+      ...(input.unitsV7 ? { unitHandles: input.unitsV7.handles } : {}),
+    },
     metrics: verdict.metrics,
     manifest: {
-      promptVersion: PROMPT_VERSION,
+      promptVersion: input.unitsV7 ? PROMPT_VERSION_V7 : PROMPT_VERSION,
       guard: { id: guard.id, version: guard.version },
       historyEntries: history.entries.length,
       sourceIdCount: sourceIds.size,
