@@ -747,6 +747,10 @@ export const reopenManualCleaning = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sb = context.supabase as unknown as Sb;
     const row = await loadManual(sb, data.statusId);
+    {
+      const { requireOperationEditForProperty } = await import("./operation-authz.server");
+      await requireOperationEditForProperty(context.supabase as never, context.userId, row.property_id);
+    }
     const { error } = await sb
       .from("guest_arrival_status")
       .update({

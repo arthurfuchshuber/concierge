@@ -1933,6 +1933,11 @@ export const revertArrival = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => RevertInput.parse(i))
   .handler(async ({ data, context }) => {
+    {
+      const { requireOperationEditForProperty, propertyOfStay } = await import("./operation-authz.server");
+      const pid = await propertyOfStay(context.supabase as never, data);
+      await requireOperationEditForProperty(context.supabase as never, context.userId, pid);
+    }
     async function findId(kind: "checkin" | "checkout"): Promise<string | undefined> {
       if (data.reservationId) {
         const { data: r } = await context.supabase
@@ -2105,6 +2110,10 @@ export const markNoShow = createServerFn({ method: "POST" })
       checkinDate = checkinDate ?? row?.checkin_date ?? null;
     }
     if (!propertyId) throw new Error("Registro não encontrado.");
+    {
+      const { requireOperationEditForProperty } = await import("./operation-authz.server");
+      await requireOperationEditForProperty(context.supabase as never, context.userId, propertyId);
+    }
 
     /**
      * Completa o identificador que faltou (pedido explícito, 08/09/2026: o

@@ -475,6 +475,19 @@ export const adminGrantSaasAdmin = createServerFn({ method: "POST" })
     }
 
     if (found) {
+      // Só concede admin a conta cujo e-mail foi comprovado por um provedor que verifica
+      // e-mail (senha confirmada ou Google). Microsoft pode trazer e-mail não verificado.
+      const u = found as {
+        id: string;
+        email_confirmed_at?: string | null;
+        app_metadata?: { providers?: string[]; provider?: string };
+      };
+      const providers = u.app_metadata?.providers ?? (u.app_metadata?.provider ? [u.app_metadata.provider] : []);
+      if (!u.email_confirmed_at || !providers.some((p) => p === "email" || p === "google")) {
+        throw new Error(
+          "Esta conta não tem o e-mail comprovado por senha ou Google. Peça para a pessoa entrar com e-mail e senha ou Google antes de conceder admin.",
+        );
+      }
       const { error } = await supabaseAdmin
         .from("user_roles")
         .insert({ user_id: found.id, role: "admin" });

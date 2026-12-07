@@ -32,6 +32,21 @@ async function scope(
   return accountId;
 }
 
+/** Escrita no financeiro do proprietário: titular, admin SaaS ou membro com `clients_manage`. */
+async function writeScope(
+  supabase: Parameters<typeof scope>[0],
+  userId: string,
+  data: z.infer<typeof Scope>,
+) {
+  const accountId = await scope(supabase, userId, data);
+  if (accountId === userId) return accountId;
+  const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (isAdmin) return accountId;
+  const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+  await requireMemberPermission(supabase, userId, accountId, "clients_manage");
+  return accountId;
+}
+
 export type LedgerEntry = {
   id: string;
   direction: "receivable" | "payable";
@@ -76,7 +91,7 @@ export const saveOwnerLedgerEntry = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => EntryInput.parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const accountId = await scope(supabase, userId, data);
+    const accountId = await writeScope(supabase, userId, data);
     if (data.propertyId) {
       const { data: p } = await supabase
         .from("properties")
@@ -133,7 +148,7 @@ export const setOwnerLedgerPaid = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const accountId = await scope(supabase, userId, data);
+    const accountId = await writeScope(supabase, userId, data);
     const { error } = await supabase
       .from("owner_ledger_entries")
       .update({ paid_at: data.paid ? new Date().toISOString() : null })
@@ -149,7 +164,7 @@ export const deleteOwnerLedgerEntry = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => Scope.extend({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const accountId = await scope(supabase, userId, data);
+    const accountId = await writeScope(supabase, userId, data);
     const { error } = await supabase
       .from("owner_ledger_entries")
       .delete()

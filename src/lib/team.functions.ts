@@ -194,12 +194,15 @@ export const resendTeamInvite = createServerFn({ method: "POST" })
     await requireOutboundEmailAuthority(supabase, userId, ownerId);
     const { data: inv, error } = await supabase
       .from("account_member_invites")
-      .select("id, email, status, expires_at")
+      .select("id, email, status, expires_at, invited_by")
       .eq("id", data.inviteId)
       .eq("owner_id", ownerId)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!inv) throw new Error("Convite não encontrado.");
+    if (inv.invited_by && inv.invited_by !== ownerId && inv.invited_by !== userId) {
+      throw new Error("Somente quem criou o convite ou o titular pode reenviá-lo.");
+    }
     if (inv.status !== "pending") throw new Error("Este convite não está mais pendente.");
     // Refresh expiration to give the recipient another 7 days
     const newExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -288,13 +291,19 @@ export const resendAllPendingInvites = createServerFn({ method: "POST" })
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "equipe.write", {});
+    const { requireOutboundEmailAuthority } = await import("@/lib/outbound-email-guard.server");
+    await requireOutboundEmailAuthority(supabase, userId, ownerId);
 
-    const { data: invites, error } = await supabase
+    const { data: allInvites, error } = await supabase
       .from("account_member_invites")
-      .select("id, email, expires_at")
+      .select("id, email, expires_at, invited_by")
       .eq("owner_id", ownerId)
       .eq("status", "pending");
     if (error) throw new Error(error.message);
+    // Só reenvia convites criados por quem responde pela conta (titular ou quem reenvia).
+    const invites = (allInvites ?? []).filter(
+      (inv) => !inv.invited_by || inv.invited_by === ownerId || inv.invited_by === userId,
+    );
 
     const { data: inviter } = await supabase
       .from("profiles")

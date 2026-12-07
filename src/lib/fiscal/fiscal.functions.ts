@@ -225,8 +225,12 @@ export const fiscalCompanyPrefill = createServerFn({ method: "GET" })
     const { lookupCompanyByCnpj, onlyDigits, prefillFromAccountCompany } = await import("./company-prefill");
     // CNPJ informado pelo titular na janela tem prioridade; depois a empresa do Perfil (account_companies); por fim profiles.cpf.
     const typed = onlyDigits(input?.taxId);
-    if (typed) return lookupCompanyByCnpj(typed);
     const s = await svc();
+    if (typed) {
+      // Consulta livre de CNPJ só para quem pode cadastrar empresas fiscais na própria conta.
+      await s.authorizeFiscal(context.userId, context.userId, "empresas.cadastrar");
+      return lookupCompanyByCnpj(typed);
+    }
     const db = await s.adminDb();
     const { data: ac } = await db.from("account_companies").select("*").eq("owner_id", context.userId).maybeSingle();
     const fromProfile = await prefillFromAccountCompany(ac);
