@@ -127,7 +127,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
   const navigate = useNavigate();
   useEffect(() => {
     if (!state.open || typeof window === "undefined") return;
-    if (!window.matchMedia("(max-width: 767.98px)").matches) return;
+    if (!window.matchMedia("(max-width: 1023.98px)").matches) return;
     setState({ open: false, minimized: false });
     void navigate({ to: "/admin/atendimento", search: activeId ? { conv: activeId, from: "dock" } : { from: "dock" } });
   }, [state.open, activeId, navigate]);
@@ -147,7 +147,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const isMobile = window.matchMedia("(max-width: 767.98px)").matches;
+    const isMobile = window.matchMedia("(max-width: 1023.98px)").matches;
     if (isMobile) setState({ open: false, minimized: false });
   }, []);
 
@@ -310,7 +310,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
     const handler = async (ev: Event) => {
       const detail = ((ev as CustomEvent<HandoffDockOpenDetail>).detail ?? {}) as HandoffDockOpenDetail;
       // Celular: a página Atendimento abre UMA vez, já na conversa encontrada (ver o efeito de navegação acima).
-      const phone = window.matchMedia("(max-width: 767.98px)").matches;
+      const phone = window.matchMedia("(max-width: 1023.98px)").matches;
       if (!phone || detail.conversationId || !detail.propertyId) setState({ open: true, minimized: false });
       if (detail.conversationId) { setActiveId(detail.conversationId); return; }
       if (!detail.propertyId) return;
