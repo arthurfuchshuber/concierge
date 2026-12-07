@@ -70,6 +70,7 @@ const SLUG_ALIASES: Record<string, string> = {
   "admin.administrativo": "tenant.administrativo",
   "admin.assinatura": "tenant.administrativo.assinatura",
   "admin.integracoes": "tenant.administrativo.integracoes",
+  "admin.equipe": "tenant.administrativo.permissoes",
   // Árvore antiga (antes da reestruturação por menu lateral).
   "tenant.imoveis": "tenant.guias",
   "tenant.conversas": "tenant.atendimento",

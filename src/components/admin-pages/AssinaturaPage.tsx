@@ -110,7 +110,7 @@ function AssinaturaPage({ embedded = false, readOnly = false }: { embedded?: boo
   async function openPortal() {
     setBusy(true);
     try {
-      const res = await portalFn({ data: { ownerId, returnPath: "/admin/assinatura" } });
+      const res = await portalFn({ data: { ownerId, returnPath: "/admin/administrativo?tab=assinatura" } });
       window.location.href = res.url;
     } catch (e) {
       toast.error(friendlyErrorMessage(e, "Erro ao abrir o gerenciamento do cartão"));
@@ -145,7 +145,7 @@ function AssinaturaPage({ embedded = false, readOnly = false }: { embedded?: boo
         content_name: "conciergeia_por_anuncio",
         currency: "BRL",
       });
-      const res = await checkoutFn({ data: { ownerId, returnPath: "/admin/assinatura" } });
+      const res = await checkoutFn({ data: { ownerId, returnPath: "/admin/administrativo?tab=assinatura" } });
       window.location.href = res.url;
     } catch (e) {
       toast.error(friendlyErrorMessage(e, "Não foi possível abrir o pagamento"));

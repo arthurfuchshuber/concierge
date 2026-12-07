@@ -1,7 +1,7 @@
 import { SituationOutboxRunner } from "@/components/dashboard/SituationOutboxRunner";
 import { StageOutboxRunner } from "@/components/dashboard/StageOutboxRunner";
 import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LogOut, LayoutDashboard, Settings2, Menu, Users, Shield, Activity, Star, Headphones, Wrench, Home, Contact, Cpu, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap } from "lucide-react";
+import { LogOut, LayoutDashboard, Settings2, Menu, Users, Shield, Activity, Star, Headphones, Wrench, Home, Contact, Cpu, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap, Tags } from "lucide-react";
 import conciergeLogo from "@/assets/concierge-logo.png";
 import { ABRIR_MENU_EVENT } from "@/components/ui/tela-cheia-top";
 import { LiveSync, useFallbackInterval } from "@/components/LiveSync";
@@ -92,6 +92,8 @@ const SIDEBAR_GROUPS = [
       { to: "/admin/proprietarios", label: "Proprietários", exact: false },
       { to: "/admin/hospedes", label: "Hóspedes", exact: false },
       { to: "/admin/prestadores", label: "Prestadores", exact: false },
+      // Equipe (Fase 2, 07/12/2026): página de membros e permissões, só para quem tem `tenant.administrativo.permissoes`.
+      { to: "/admin/equipe", label: "Equipe", exact: false },
     ],
   },
 ] as const;
@@ -102,6 +104,7 @@ const adminOnlyNav = [
   { to: "/admin/engajamento", label: "Engajamento", icon: Activity, exact: false },
   { to: "/admin/recomendacoes-sigma", label: "Recomendações", icon: Star, exact: false },
   { to: "/admin/ia", label: "Telemetria IA", icon: Cpu, exact: false },
+  { to: "/admin/taxonomia", label: "Taxonomia", icon: Tags, exact: false },
 ] as const;
 
 
