@@ -121,7 +121,10 @@ function metaOf(source) {
   const desc =
     source.match(/name:\s*["']description["']\s*,\s*\n?\s*content:\s*\n?\s*["'`]([^"'`]+)["'`]/) ??
     source.match(/property:\s*["']og:description["']\s*,\s*\n?\s*content:\s*\n?\s*["'`]([^"'`]+)["'`]/);
-  return { title: title?.[1] ?? null, description: desc?.[1] ?? null };
+  // Texto montado em tempo de execução (template com `${...}`, ex.: nome da
+  // cidade vindo do parâmetro da rota) não é conhecimento fixo da tela.
+  const fixed = (v) => (v && !v.includes("${") ? v : null);
+  return { title: fixed(title?.[1]), description: fixed(desc?.[1]) };
 }
 
 /**

@@ -6,6 +6,13 @@ import { ROUTE_PERMISSION_LIST } from "@/lib/permissions/routeAreas";
 import { FIRST_PAGE_FALLBACK, firstAllowedPage } from "@/lib/permissions/firstPage";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
+  // Título neutro enquanto as permissões carregam, antes de ir à primeira página do menu.
+  head: () => ({
+    meta: [
+      { title: "Carregando painel… | ConciergeIA" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   component: AdminEntry,
 });
 

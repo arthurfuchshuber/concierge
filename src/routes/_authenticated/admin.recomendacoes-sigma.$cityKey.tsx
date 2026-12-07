@@ -27,6 +27,21 @@ import { PageHeader, ActionBar } from "@/components/ds/PageHeader";
 import { useRestorableState } from "@/lib/window-restore";
 
 export const Route = createFileRoute("/_authenticated/admin/recomendacoes-sigma/$cityKey")({
+  head: ({ params }) => {
+    const formattedCity = params.cityKey
+      ? params.cityKey.charAt(0).toUpperCase() + params.cityKey.slice(1).replace(/-/g, " ")
+      : "Cidade";
+    return {
+      meta: [
+        { title: `Recomendações — ${formattedCity} | ConciergeIA` },
+        { name: "description", content: `Curadoria de locais, dicas e serviços para a cidade de ${formattedCity}.` },
+        { property: "og:title", content: `Recomendações — ${formattedCity} | ConciergeIA` },
+        { property: "og:description", content: `Curadoria de locais, dicas e serviços para a cidade de ${formattedCity}.` },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+    };
+  },
   component: SigmaPackEditor,
 });
 

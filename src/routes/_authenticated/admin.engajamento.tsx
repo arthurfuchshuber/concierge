@@ -55,6 +55,16 @@ function serializeProperty(ids: string[]): string {
 }
 
 export const Route = createFileRoute("/_authenticated/admin/engajamento")({
+  head: () => ({
+    meta: [
+      { title: "Engajamento e Insights | ConciergeIA" },
+      { name: "description", content: "Métricas de uso do guia digital, acessos dos hóspedes e desempenho por imóvel." },
+      { property: "og:title", content: "Engajamento e Insights | ConciergeIA" },
+      { property: "og:description", content: "Métricas de uso do guia digital, acessos dos hóspedes e desempenho por imóvel." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   validateSearch: zodValidator(searchSchema),
   beforeLoad: async () => {
     try {
