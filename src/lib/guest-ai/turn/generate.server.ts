@@ -881,6 +881,9 @@ export async function generateGuestAiTurn(
     // histórico), conhecido só depois que a cadeia lê o histórico; até lá vale o modelo de rotina. Escolhido o
     // modelo, as novas tentativas do turno usam o mesmo.
     let turnModel = selectTurnModel(null, env);
+    // Etapa 2.1B · Fase 2: chave do contrato v7 lida UMA vez por turno e repetida em todas as tentativas (sem mistura
+    // v6/v7 dentro do turno; desligar vale a partir do turno seguinte). Só "on" exato liga; ausente = desligada.
+    const unitRefsV7 = unitRefsV7Enabled(env);
     const makeGenerator = (effort?: "low") =>
       deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
@@ -956,7 +959,7 @@ export async function generateGuestAiTurn(
     let chainRuns = 1;
     let retryUsed: string | null = null;
     let outcome = await runTurnChain(
-      { turn, traceId: claimed.suggestionId, batch: null, retryNote: null },
+      { turn, traceId: claimed.suggestionId, batch: null, retryNote: null, unitRefsV7 },
       fresh(),
     );
     // Etapa 2.1B — unidades recusadas: só HASH truncado (SHA-256) vai ao rastro; os nomes nunca saem da memória.
@@ -992,7 +995,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = "model_truncated_or_timeout";
       outcome = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: null },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: null, unitRefsV7 },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1012,7 +1015,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       const next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7 },
         fresh(),
       );
       await noteUnits(next);
@@ -1311,4 +1314,9 @@ export async function unitFormHash(form: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** Etapa 2.1B · Fase 2 — chave `GUEST_AI_UNIT_REFS_V7`: só o valor exato `on` liga o contrato v7. */
+export function unitRefsV7Enabled(env: Record<string, string | undefined>): boolean {
+  return env["GUEST_AI_UNIT_REFS_V7"] === "on";
 }

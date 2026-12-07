@@ -289,6 +289,8 @@ export async function fetchPortfolioListings(
     return alts.map((a) => {
       const d = a.propertyId ? byId.get(a.propertyId) : undefined;
       return {
+        // Etapa 2.1B · Fase 2: id canônico (interno; `projectPortfolio` nunca o projeta ao modelo)
+        propertyId: a.propertyId ?? null,
         name: a.name,
         url: a.url,
         checkin: a.checkin,

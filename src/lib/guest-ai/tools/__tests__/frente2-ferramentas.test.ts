@@ -321,6 +321,8 @@ describe("5 · porta de dados do portfólio", () => {
     const r = await fetchPortfolioListings(turn(), { checkin: "2026-12-10", checkout: "2026-12-13", guests: 6, minBedrooms: null }, { today: TODAY }, { db, prices: null });
     expect(r).toEqual([
       {
+        // Etapa 2.1B · Fase 2: id canônico interno (nunca projetado ao modelo; ver projectPortfolio)
+        propertyId: "grande",
         name: "Imóvel grande",
         url: "https://www.airbnb.com.br/rooms/1000000002",
         checkin: "2026-12-10",

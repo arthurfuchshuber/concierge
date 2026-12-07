@@ -48,10 +48,18 @@ const optInt = (v: unknown, min: number, max: number): number | null | undefined
 /** Link oficial do anúncio, só no formato aceito no Airbnb. Qualquer outro ⇒ o item não sai. */
 const OFFICIAL_LINK = /^https:\/\/(?:www\.)?airbnb\.com(?:\.br)?\/rooms\/\d{6,24}$/;
 
-export function projectPortfolio(list: readonly PortfolioListing[]): Record<string, unknown>[] {
+/**
+ * `handleOf` (Etapa 2.1B · Fase 2, só v7 com a chave ligada): handle opaco da tentativa para o item, carimbado como
+ * `unidade`. Sem `handleOf` (v6) a projeção é a de antes, byte a byte. O `propertyId` nunca é projetado.
+ */
+export function projectPortfolio(
+  list: readonly PortfolioListing[],
+  handleOf?: (l: PortfolioListing) => string | null,
+): Record<string, unknown>[] {
   return list
     .filter((l) => OFFICIAL_LINK.test(l.url) && l.name.trim())
     .map((l) => ({
+      ...(handleOf && handleOf(l) ? { unidade: handleOf(l) } : {}),
       nome: l.name,
       link_airbnb: l.url,
       periodo: { entrada: l.checkin, saida: l.checkout, noites: l.nights, exato: l.exactPeriod },
@@ -114,8 +122,16 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
     if (start < today || start > today + PORTFOLIO_MAX_DAYS_AHEAD * dayMs) return { ok: false, erro: "argumentos_invalidos" };
     const list = await ctx.portfolio(args, deps.signal);
     if (list === null) return { ok: false, erro: "indisponivel" };
+    // v7: handle só para item com `propertyId` (chave canônica); só link ⇒ sem handle (isolado, sem papel)
+    const table = ctx.unitHandles ?? null;
+    const tenant = ctx.evidenceScope?.tenantId ?? null;
+    const handleOf =
+      table && tenant
+        ? (l: PortfolioListing) => (l.propertyId ? table.handleFor(tenant, `prop:${l.propertyId}`) : null)
+        : undefined;
     const resultados = projectPortfolio(
       list.filter((l) => (args.minBedrooms === null || (l.bedrooms ?? 0) >= args.minBedrooms) && (!args.amenity || hasAmenity(l, args.amenity))),
+      handleOf,
     );
     // lista vazia é resposta (consultado, nada livre): a IA pode dizer que não há outra opção no período
     return { ok: true, fonte: "portfolio", portfolio_consultado: "sim", resultados };

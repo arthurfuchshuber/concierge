@@ -124,6 +124,47 @@ export interface ModelDecision {
    * possíveis como botões; a equipe toca uma e a IA responde ao hóspede. Opcional da v6; malformado ⇒ `null`.
    */
   factCheck?: FactCheckSignal | null;
+  /**
+   * Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às
+   * unidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link
+   * oficiais; o modelo nunca escreve nome de outra unidade nem link de anúncio fora de marcador. Ausente na v6.
+   */
+  unitRefs?: UnitRef[];
+  /** v7: mensagens do hóspede (`hist:guest:hN`) que a resposta responde. Ausente na v6. */
+  answers?: string[];
+}
+
+/** Papéis de uma referência de unidade na v7 (campo `use`; `role` é chave de escopo proibida no parser). */
+export const UNIT_USES = [
+  "self",
+  "share",
+  "describe",
+  "availability",
+  "offer",
+  "historical",
+  "guest_mentioned",
+  "clarify",
+] as const;
+export type UnitUse = (typeof UNIT_USES)[number];
+
+export interface UnitRef {
+  /** `r1`…`r8`, único na decisão. */
+  ref: string;
+  /** Handle opaco da tentativa (`uN`) ou `null` (menção sem identidade: só com `echo`). */
+  unit: string | null;
+  use: UnitUse;
+  period: { checkin: string; checkout: string } | null;
+  echo: { message: string; quote: string } | null;
+}
+
+/**
+ * Tabela de handles opacos da TENTATIVA (v7): chave canônica `(tenantId, prop:<properties.id>)` ⇒ `uN`. Uma por
+ * tentativa e por conta; nunca persistida nem compartilhada. Handle de outra conta ⇒ `null` (fail-closed).
+ */
+export interface UnitHandleTableLike {
+  readonly tenantId: string;
+  handleFor(tenantId: string, key: string): string | null;
+  keyOf(handle: string): string | null;
 }
 
 export interface FactCheckSignal {
@@ -248,10 +289,12 @@ export interface DecisionSignals {
 }
 
 /** Versões do contrato da decisão aceitas pelo parser (compatibilidade preservada). */
-export const DECISION_CONTRACT_VERSIONS = [1, 2, 3, 4, 5, 6] as const;
+export const DECISION_CONTRACT_VERSIONS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type DecisionContractVersion = (typeof DECISION_CONTRACT_VERSIONS)[number];
 /** Versão que o prompt atual (G2) pede ao modelo e que a cadeia fail-closed exige. */
 export const CURRENT_DECISION_VERSION: DecisionContractVersion = 6;
+/** Contrato v7 (referências de unidade): só com a chave `GUEST_AI_UNIT_REFS_V7` ligada no turno. */
+export const UNIT_REFS_DECISION_VERSION: DecisionContractVersion = 7;
 
 export function decisionSignals(d: ModelDecision): DecisionSignals {
   if (d.shouldReply === undefined) {
@@ -310,6 +353,8 @@ export interface ComposedPrompt {
   /** Ids que o modelo pode citar. `null` = composição sem ids (validação de fundamento pulada). */
   sourceIds: ReadonlySet<string> | null;
   promptVersion: string;
+  /** v7 (chave ligada): tabela de handles desta tentativa, para o carimbo das ferramentas. Ausente na v6. */
+  unitHandles?: UnitHandleTableLike;
 }
 
 // ─────────────────────────── Validação ───────────────────────────

@@ -25,6 +25,7 @@ import type { CityEventsLoad } from "./data/city-events.server";
 import type { LivingDocumentLoad } from "./learning/learning";
 import {
   CURRENT_DECISION_VERSION,
+  UNIT_REFS_DECISION_VERSION,
   TURN_MAX_DEADLINE_MS,
   decisionSignals,
   type ComposedPrompt,
@@ -45,10 +46,23 @@ import { reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validat
 import {
   buildTurnUnitRegistry,
   unitRegistryCounts,
+  type BuildUnitRegistryInput,
   type TurnUnitRegistry,
   type UnitRegistryDossier,
 } from "@/lib/guest-ai/validation/unit-registry";
 import type { UnitCheckSummary } from "@/lib/guest-ai/validation/unit-mentions";
+import {
+  UnitHandleTable,
+  buildTurnUnitRegistryV7,
+  unitRegistryV7Counts,
+  type TurnUnitRegistryV7,
+} from "@/lib/guest-ai/validation/unit-registry-v7";
+import {
+  renderedAsV6,
+  validateAndRenderUnitRefsV7,
+  type UnitRefsV7Telemetry,
+} from "@/lib/guest-ai/validation/unit-refs-v7";
+import type { UnitV7PromptItem } from "@/lib/guest-ai/composer";
 import type { PortfolioEvidence } from "@/lib/guest-ai/tools/contracts";
 import { bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
 import {
@@ -163,7 +177,14 @@ export type ChainRefusalCode =
   | "final_inconsistent";
 
 /** Códigos de erro TÉCNICO (exceção, prazo, leitura). Nunca viram resposta. */
-export type ChainTechnicalCode = "stage_timeout" | "stage_aborted" | "stage_failed" | "model_call_failed" | "validator_exception";
+export type ChainTechnicalCode =
+  | "stage_timeout"
+  | "stage_aborted"
+  | "stage_failed"
+  | "model_call_failed"
+  | "validator_exception"
+  // Etapa 2.1B · Fase 2 (só v7): o sistema não conseguiu renderizar um marcador já validado (fail-closed, sem retry)
+  | "unit_render_failed";
 
 export interface ChainStageSpec {
   order: number;
@@ -270,6 +291,11 @@ export interface ChainSecurityChecks {
     registry: NonNullable<ReturnType<typeof unitRegistryCounts>>;
     portfolioEvidence: number;
     check: UnitCheckSummary | null;
+    /** Etapa 2.1B · Fase 2: só com a chave v7 ligada (contagens; nunca nomes, ids nem URLs). */
+    v7?: {
+      registry: NonNullable<ReturnType<typeof unitRegistryV7Counts>>;
+      telemetry: UnitRefsV7Telemetry | null;
+    };
   } | null;
 }
 
@@ -429,6 +455,12 @@ export interface ChainInput {
   batch?: GuestMessageBatch | null;
   /** Nova tentativa: códigos fechados do que barrou a anterior. */
   retryNote?: string | null;
+  /**
+   * Etapa 2.1B · Fase 2 — chave `GUEST_AI_UNIT_REFS_V7` CAPTURADA UMA VEZ POR TURNO (em `generate.server.ts`) e repetida
+   * em todas as tentativas do turno: prompt, parser, registro, validação e renderização operam na mesma versão. Ausente
+   * ou `false` ⇒ v6 e Fase 1 exatamente como homologadas.
+   */
+  unitRefsV7?: boolean;
 }
 
 const TRACE = /^[\w.:-]{1,80}$/;
@@ -671,6 +703,8 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       : null;
   const guardInfo = deps?.guard && typeof deps.guard.id === "string" && typeof deps.guard.version === "string" ? { id: deps.guard.id, version: deps.guard.version } : null;
 
+  // Etapa 2.1B · Fase 2: versão do contrato DESTE turno (capturada uma vez pelo chamador; nunca relida aqui)
+  const v7On = input?.unitRefsV7 === true;
   const audit = (kind: ChainOutcome["kind"], stage: ChainStageId, code: string | null): ChainAudit => ({
     event: "guest_ai.chain",
     chainVersion: TURN_CHAIN_VERSION,
@@ -679,7 +713,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     stage,
     code,
     category: kind === "refused" ? "refusal" : kind,
-    contractVersion: CURRENT_DECISION_VERSION,
+    contractVersion: v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION,
     decisionVersion,
     parserVersion: DECISION_PARSER_VERSION,
     structuralValidatorVersion: STRUCTURAL_VALIDATOR_VERSION,
@@ -710,6 +744,14 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
             },
             portfolioEvidence: checks.units.portfolioEvidence,
             check: checks.units.check ? { ...checks.units.check } : null,
+            ...(checks.units.v7
+              ? {
+                  v7: {
+                    registry: { ...checks.units.v7.registry, discarded: { ...checks.units.v7.registry.discarded } },
+                    telemetry: checks.units.v7.telemetry ? { ...checks.units.v7.telemetry } : null,
+                  },
+                }
+              : {}),
           }
         : null,
     },
@@ -933,9 +975,25 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     if (!timedGuard) return refuse("guard", "guard_missing");
     const composeStart = now();
     const guardBefore = timings.guard ?? 0;
+    // Etapa 2.1B · Fase 2 (chave ligada): UMA tabela de handles por tentativa e por conta, a mesma da composição, da
+    // ferramenta (carimbo) e do registro final. Desligada ⇒ `null` e a composição é a de antes.
+    const unitHandles = v7On ? new UnitHandleTable(turn.tenantId) : null;
     const composeWith = (o: { history: typeof history; dossiers: typeof dossiers; cityEvents: typeof cityEvents }) =>
       composeTurnPrompt(
-        { context: ctx, history: o.history, dossiers: o.dossiers, batch, guestProfile, cityEvents: o.cityEvents, livingDocument, operational: { stayAuthorizations, humanOwnership, aiPausedByTeam: paused }, retryNote: input.retryNote ?? null },
+        {
+          context: ctx,
+          history: o.history,
+          dossiers: o.dossiers,
+          batch,
+          guestProfile,
+          cityEvents: o.cityEvents,
+          livingDocument,
+          operational: { stayAuthorizations, humanOwnership, aiPausedByTeam: paused },
+          retryNote: input.retryNote ?? null,
+          ...(unitHandles
+            ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
+            : {}),
+        },
         { guard: timedGuard, budget: deps.budget },
       );
     let composed = composeWith({ history, dossiers, cityEvents });
@@ -982,7 +1040,9 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     completed.push("model_output");
 
     // 8) Parser (contrato exigido = o que o prompt pediu)
-    const parsed = timeIt("parse", () => parseDecisionText(raw, { expectVersion: CURRENT_DECISION_VERSION }));
+    const parsed = timeIt("parse", () =>
+      parseDecisionText(raw, { expectVersion: v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION }),
+    );
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
     // Etapa 2.1A — fechamento de integração (06/12/2026, caso Thiago): a reconciliação recebe o contexto FACTUAL do
@@ -995,27 +1055,69 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // FINAL (calendário e complexo se `prompt.sourceIds` os tem; dossiês de `composed.dossierRefs`) e a evidência do
     // `query_portfolio` entregue ao modelo nesta tentativa. Tenant/imóvel vêm do turno validado; nada vem do texto do
     // modelo nem do hóspede (o histórico só serve para N4, menção sem oferta).
-    const units = buildChainUnitRegistry(
-      turn,
-      ctx,
-      prompt.sourceIds,
-      composed.dossierRefs,
-      dossiers,
-      history,
-      deps.unitEvidence,
-    );
-    checks.units = {
-      registry: unitRegistryCounts(units.registry)!,
-      portfolioEvidence: units.evidenceCount,
-      check: null,
-    };
+    let units: { registry: TurnUnitRegistry; evidenceCount: number };
+    let modelDecision = parsed.decision;
+    if (v7On && unitHandles) {
+      // Etapa 2.1B · Fase 2 (chave ligada): registro v7 (identidade canônica + pares período/URL) com a MESMA tabela de
+      // handles do prompt e da ferramenta; valida unitRefs, roda as barreiras e renderiza nomes e links oficiais. Os
+      // validadores existentes recebem a decisão JÁ renderizada, no formato v6, sem a checagem léxica da Fase 1 (que
+      // aqui roda como B3 sobre o texto mascarado): nunca as duas versões misturadas na mesma tentativa.
+      const v7 = buildChainUnitRegistryV7(
+        turn,
+        ctx,
+        prompt.sourceIds,
+        composed.dossierRefs,
+        dossiers,
+        history,
+        deps.unitEvidence,
+        unitHandles,
+      );
+      units = { registry: v7.registry.compat, evidenceCount: v7.evidenceCount };
+      const res = validateAndRenderUnitRefsV7({
+        decision: parsed.decision,
+        registry: v7.registry,
+        history: history.status === "available" ? [...history.entries, ...(history.sentAfter ?? [])] : [],
+        sourceIds: prompt.sourceIds ?? new Set<string>(),
+      });
+      checks.units = {
+        registry: unitRegistryCounts(units.registry)!,
+        portfolioEvidence: units.evidenceCount,
+        check: null,
+        v7: { registry: unitRegistryV7Counts(v7.registry)!, telemetry: res.telemetry },
+      };
+      if (!res.ok) {
+        if (res.technical) return technical("semantic_validation", "unit_render_failed");
+        // códigos fechados (`codigo:rN`); o rascunho nunca guarda texto (podia ter nome de unidade fora de marcador)
+        semanticBlocks = [...res.codes] as SemanticBlock[];
+        return {
+          ...refuse("semantic_validation", "semantic_block"),
+          blocked: { reply: null, blocks: [...res.codes], kinds: [] },
+        };
+      }
+      modelDecision = renderedAsV6(parsed.decision, res.reply);
+    } else {
+      units = buildChainUnitRegistry(
+        turn,
+        ctx,
+        prompt.sourceIds,
+        composed.dossierRefs,
+        dossiers,
+        history,
+        deps.unitEvidence,
+      );
+      checks.units = {
+        registry: unitRegistryCounts(units.registry)!,
+        portfolioEvidence: units.evidenceCount,
+        check: null,
+      };
+    }
     const reconcileContext: ReconcileContext = {
       calendar: ctx.guest.calendar ?? null,
       candidateCount: finalPromptCandidateCount(composed),
       units: units.registry,
     };
     // nota escrita no ato da reserva, sem pergunta nem pedido ⇒ silêncio (casos Simone e Felipe, 17/11/2026)
-    const decision = bookingNoteSilence(reconcileDecision(parsed.decision, reconcileContext), {
+    const decision = bookingNoteSilence(reconcileDecision(modelDecision, reconcileContext), {
       bookedMinutesAgo: ctx.guest.phase === "pre_stay" ? ctx.guest.stay?.bookedMinutesAgo : null,
       history,
     });
@@ -1093,7 +1195,8 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           stayAuthorizations,
           humanOwnership,
           officialTimes: officialLocalTimes(ctx),
-          units: units.registry,
+          // v7: a checagem de unidades já rodou (B3 + renderização); `null` evita a dupla leitura do texto renderizado
+          units: v7On ? null : units.registry,
         }),
       );
     } catch {
@@ -1199,7 +1302,7 @@ const UNIT_BLOCK_SET: ReadonlySet<string> = new Set([
 /** Linha do Dossiê com o link público do anúncio (`playbook-catalog.ts`, chave `link_do_anuncio`, público "P"). */
 export const PRIMARY_LISTING_ENTRY = "f:link_do_anuncio";
 
-export function buildChainUnitRegistry(
+function chainUnitRegistryInput(
   turn: Pick<ValidatedTurn, "tenantId" | "propertyId">,
   ctx: ConversationContext,
   sourceIds: ReadonlySet<string> | null,
@@ -1207,7 +1310,7 @@ export function buildChainUnitRegistry(
   dossiers: ChainDossiers | null,
   history: HistoryResult,
   unitEvidence: (() => readonly PortfolioEvidence[]) | undefined,
-): { registry: TurnUnitRegistry; evidenceCount: number } {
+): { input: BuildUnitRegistryInput; evidenceCount: number } {
   const views: UnitRegistryDossier[] = [];
   for (const r of dossierRefs) {
     const d =
@@ -1272,7 +1375,7 @@ export function buildChainUnitRegistry(
     if (row && row.audience === "P" && sourceIds?.has(cited))
       primaryListing = { url: row.value.trim(), ref: cited };
   }
-  const registry = buildTurnUnitRegistry({
+  const input: BuildUnitRegistryInput = {
     primaryListing,
     tenantId: turn.tenantId,
     propertyId: turn.propertyId,
@@ -1283,8 +1386,66 @@ export function buildChainUnitRegistry(
     portfolioEvidence: evidence,
     historyTexts,
     guestTurnTexts,
-  });
-  return { registry, evidenceCount: evidence.length };
+  };
+  return { input, evidenceCount: evidence.length };
+}
+
+export function buildChainUnitRegistry(
+  ...args: Parameters<typeof chainUnitRegistryInput>
+): { registry: TurnUnitRegistry; evidenceCount: number } {
+  const { input, evidenceCount } = chainUnitRegistryInput(...args);
+  return { registry: buildTurnUnitRegistry(input), evidenceCount };
+}
+
+/**
+ * Etapa 2.1B · Fase 2 — o MESMO recorte da Fase 1 (prompt FINAL, evidência da tentativa, histórico), montado pelo
+ * registro v7 com a tabela de handles da tentativa. Só com a chave ligada.
+ */
+export function buildChainUnitRegistryV7(
+  turn: Pick<ValidatedTurn, "tenantId" | "propertyId">,
+  ctx: ConversationContext,
+  sourceIds: ReadonlySet<string> | null,
+  dossierRefs: ReadonlyArray<{ ref: string; propertyId: string; role: "primary" | "candidate" }>,
+  dossiers: ChainDossiers | null,
+  history: HistoryResult,
+  unitEvidence: (() => readonly PortfolioEvidence[]) | undefined,
+  handles: UnitHandleTable,
+): { registry: TurnUnitRegistryV7; evidenceCount: number } {
+  const { input, evidenceCount } = chainUnitRegistryInput(turn, ctx, sourceIds, dossierRefs, dossiers, history, unitEvidence);
+  return { registry: buildTurnUnitRegistryV7({ ...input, handles }), evidenceCount };
+}
+
+/**
+ * Etapa 2.1B · Fase 2 — itens do bloco `<unidades_do_turno>` ANTES da composição: registro v7 provisório com o que o
+ * prompt vai levar (calendário e complexo do contexto, dossiês carregados; sem evidência de ferramenta, ainda não
+ * consultada). Só informa handles e níveis ao modelo; quem valida é o registro FINAL da tentativa.
+ */
+export function unitPromptItems(
+  turn: Pick<ValidatedTurn, "tenantId" | "propertyId">,
+  ctx: ConversationContext,
+  dossiers: ChainDossiers | null,
+  history: HistoryResult,
+  handles: UnitHandleTable,
+): UnitV7PromptItem[] {
+  const refs: Array<{ ref: string; propertyId: string; role: "primary" | "candidate" }> = dossiers
+    ? [dossiers.primary, ...(dossiers.candidates ?? [])].map((d, i) => ({
+        ref: i === 0 ? "principal" : `alt${i}`,
+        propertyId: d.propertyId,
+        role: d.role,
+      }))
+    : [];
+  const ids = new Set<string>(["ctx:calendario_ocupacao", ...(ctx.guest.property?.complex ? ["ctx:complexo"] : [])]);
+  const { registry } = buildChainUnitRegistryV7(turn, ctx, ids, refs, dossiers, history, undefined, handles);
+  return registry.entries
+    .filter((e) => e.handle && e.displayName)
+    .map((e) => ({
+      unidade: e.handle!,
+      nome: e.displayName!,
+      principal: e.primary,
+      homonima: e.ambiguousName,
+      nivel: e.offerPeriods.length ? ("ofertavel" as const) : e.periods.length ? ("disponibilidade" as const) : ("identidade" as const),
+      periodos_ofertaveis: e.offerPeriods.map((p) => ({ entrada: p.checkin, saida: p.checkout, com_link: !!p.url })),
+    }));
 }
 
 /** Mantém as últimas mensagens de um histórico longo (a atual é sempre a última e continua marcada). */

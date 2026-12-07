@@ -117,7 +117,18 @@ export function portfolioEvidenceFrom(
     const ci = per && typeof per["entrada"] === "string" ? per["entrada"] : "";
     const co = per && typeof per["saida"] === "string" ? per["saida"] : "";
     if (!nome || !url || !ISO_DAY.test(ci) || !ISO_DAY.test(co)) continue;
-    items.push({ name: nome, url, checkin: ci, checkout: co, exact: per?.["exato"] === true });
+    // v7: o handle ENTREGUE (carimbado pelo sistema) leva de volta ao `properties.id` pela tabela da tentativa
+    const handle = typeof o["unidade"] === "string" ? o["unidade"] : null;
+    const key = handle && ctx.unitHandles ? ctx.unitHandles.keyOf(handle) : null;
+    const propertyId = key && key.startsWith("prop:") ? key.slice(5) : null;
+    items.push({
+      name: nome,
+      url,
+      checkin: ci,
+      checkout: co,
+      exact: per?.["exato"] === true,
+      ...(ctx.unitHandles ? { propertyId } : {}),
+    });
   }
   return { callId, tenantId, items };
 }

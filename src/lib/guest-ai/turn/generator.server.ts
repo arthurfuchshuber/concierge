@@ -408,6 +408,8 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           toolCtx = null;
         }
       }
+      // Etapa 2.1B · Fase 2 (v7, chave ligada): a tabela de handles DESTA tentativa vai às ferramentas (carimbo)
+      if (toolCtx && prompt.unitHandles) toolCtx = { ...toolCtx, unitHandles: prompt.unitHandles };
       let tools: LlmToolSpec[] = toolSpecsFor(toolCtx, deps.toolAvailability ?? externalToolAvailability());
       if (tools.length > 0) {
         const twoCalls = (out: number) =>
