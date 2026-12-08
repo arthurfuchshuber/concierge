@@ -169,7 +169,7 @@ function DeliveryTicks({ status }: { status: string | null | undefined }) {
   if (!status) return null;
   if (status === "failed")
     return (
-      <span className="inline-flex items-center" title="Não entregue" style={{ color: "#c98c8c" }}>
+      <span className="inline-flex items-center text-destructive" title="Não entregue">
         <CircleAlert className="size-3" />
       </span>
     );
@@ -214,7 +214,7 @@ function Strip({ tone, px, children, action }: { tone: "motive" | "note" | "paus
     tone === "motive"
       ? "bg-fuchsia-50 dark:bg-fuchsia-400/[0.08]"
       : tone === "note"
-        ? "bg-[#c9a962]/15"
+        ? "bg-warning/15"
         : "bg-amber-100/65 dark:bg-amber-400/[0.11]";
   return (
     <div className="shrink-0">
@@ -228,8 +228,8 @@ function Strip({ tone, px, children, action }: { tone: "motive" | "note" | "paus
 
 const STRIP_BTN: Record<"motive" | "note" | "pause", string> = {
   motive:
-    "inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-fuchsia-100 px-2.5 text-[11.5px] font-bold text-[#7a2f86] dark:bg-fuchsia-400/20 dark:text-fuchsia-200",
-  note: "inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-[#c9a962]/25 px-2.5 text-[11.5px] font-bold text-[#6b5214] dark:text-[#e3cf9a]",
+    "inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-fuchsia-100 px-2.5 text-[11.5px] font-bold text-brand-purple dark:bg-brand-purple/20 dark:text-brand-lilac",
+  note: "inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-warning/20 px-2.5 text-[11.5px] font-bold text-warning",
   pause:
     "inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-amber-200/45 px-2.5 text-[11.5px] font-bold text-amber-900/85 disabled:opacity-50 dark:bg-amber-400/20 dark:text-amber-200",
 };
@@ -848,8 +848,8 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
     <>
       {isLockedByOther ? (
         <Strip tone="note" px={stripPx}>
-          <Lock className="size-3 shrink-0 text-[#6b5214] dark:text-[#e3cf9a]" />
-          <span className="min-w-0 flex-1 truncate text-[#6b5214] dark:text-[#e3cf9a]">
+          <Lock className="size-3 shrink-0 text-warning" />
+          <span className="min-w-0 flex-1 truncate text-warning">
             Em atendimento por <strong className="font-bold">{assignedProfile?.displayName ?? "outro membro"}</strong>
           </span>
         </Strip>
@@ -864,7 +864,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             </button>
           }
         >
-          <span className="min-w-0 flex-1 truncate text-[#6b5214] dark:text-[#e3cf9a]">
+          <span className="min-w-0 flex-1 truncate text-warning">
             <strong className="font-bold">{claimReq?.displayName ?? "Um membro"}</strong> pediu acesso à conversa
           </span>
         </Strip>
@@ -879,7 +879,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             </button>
           }
         >
-          <span className="min-w-0 flex-1 truncate text-[#6b5214] dark:text-[#e3cf9a]">Enviando pelo WhatsApp do hóspede</span>
+          <span className="min-w-0 flex-1 truncate text-warning">Enviando pelo WhatsApp do hóspede</span>
         </Strip>
       ) : null}
       {errorMsg ? (
@@ -892,7 +892,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             </button>
           }
         >
-          <span className="min-w-0 flex-1 text-[#6f2f78] dark:text-fuchsia-200">{errorMsg}</span>
+          <span className="min-w-0 flex-1 text-brand-purple dark:text-brand-lilac">{errorMsg}</span>
         </Strip>
       ) : null}
     </>
@@ -1021,7 +1021,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
               </div>
               {failed ? (
                 <div className="flex items-center gap-1.5">
-                  <span className="inline-flex items-center rounded-[5px] bg-[#c98c8c]/16 px-2 py-[3px] text-[10.5px] font-bold text-[#a35d5d]">
+                  <span className="inline-flex items-center rounded-[5px] bg-destructive/15 px-2 py-[3px] text-[10.5px] font-bold text-destructive">
                     {airbnb ? "Cancelada Pelo Airbnb · Não Entregue" : "Não Entregue"}
                   </span>
                   <span className="text-[10.5px] text-muted-foreground">
@@ -1099,7 +1099,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
         </button>
       }
     >
-      <span className="min-w-0 flex-1 truncate text-[#6b5214] dark:text-[#e3cf9a]">
+      <span className="min-w-0 flex-1 truncate text-warning">
         <strong className="font-bold">Nota interna:</strong> {latestNote.content}
       </span>
     </Strip>
@@ -1187,7 +1187,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             </div>
           ) : null}
           {note && !sendingDecision ? (
-            <div className="-mt-0.5 flex w-full items-center justify-center gap-1 pb-2 text-[10px] font-semibold text-[#8a6a1a]">
+            <div className="-mt-0.5 flex w-full items-center justify-center gap-1 pb-2 text-[10px] font-semibold text-warning">
               <StickyNote className="size-3" />
               Nota interna (só a equipe vê)
             </div>
@@ -1212,7 +1212,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
                 <span className="block w-full truncate text-sm leading-[1.2rem] text-muted-foreground/80">A IA está enviando a resposta…</span>
               </div>
             ) : (
-              <div className={`flex min-h-8 min-w-0 flex-1 items-end gap-2 rounded-2xl py-1.5 ${note ? "bg-[#c9a962]/12 pl-3 pr-1" : "bg-foreground/[0.05] px-3"}`}>
+              <div className={`flex min-h-8 min-w-0 flex-1 items-end gap-2 rounded-2xl py-1.5 ${note ? "bg-warning/12 pl-3 pr-1" : "bg-foreground/[0.05] px-3"}`}>
                 <TagMentionTextarea
                   value={text}
                   onChange={(e) => {
@@ -1242,7 +1242,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
                     aria-label="Sair da nota interna"
                     title="Sair da nota interna"
                     onClick={() => setNote(false)}
-                    className="grid size-6 shrink-0 place-items-center self-center rounded-full bg-[#c9a962]/20 text-[#8a6a1a] transition-colors hover:bg-[#c9a962]/30"
+                    className="grid size-6 shrink-0 place-items-center self-center rounded-full bg-warning/20 text-warning transition-colors hover:bg-warning/30"
                   >
                     <X className="size-3.5" strokeWidth={2.2} />
                   </button>
@@ -1432,11 +1432,11 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
         {reg?.active ? (
           <>
             <div className="flex items-center gap-2.5 px-4 pt-3.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#c9a962]/[0.18] text-[#8a6a1a]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-warning/18 text-warning">
                 <ZapOffIcon />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12.5px] font-bold text-[#8a6a1a]">Situação Regional Ativa</span>
+                <span className="block truncate text-[12.5px] font-bold text-warning">Situação Regional Ativa</span>
                 <span className="block truncate text-[11.5px] text-muted-foreground">
                   {regionalTitle(reg.active)} · {conversationsLabel(reg.affected.length)}
                 </span>
@@ -1541,7 +1541,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
       <div className="flex h-full max-h-[100dvh] min-h-0 flex-col bg-card text-foreground">
         {showMotive ? (
           <Strip tone="motive" px="pl-3.5 pr-3" action={<button type="button" className={STRIP_BTN.motive} onClick={() => setReasonOpen(true)}>Ver</button>}>
-            <span className="min-w-0 flex-1 truncate text-[#6f2f78] dark:text-fuchsia-200">
+            <span className="min-w-0 flex-1 truncate text-brand-purple dark:text-brand-lilac">
               <strong className="font-bold">Motivo:</strong> {reason}
             </span>
           </Strip>
@@ -1559,7 +1559,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
       {mobile ? mobileHeader : desktopHeader}
       {showMotive ? (
         <Strip tone="motive" px={stripPx} action={<button type="button" className={STRIP_BTN.motive} onClick={() => setReasonOpen(true)}>Ver</button>}>
-          <span className="min-w-0 flex-1 truncate text-[#6f2f78] dark:text-fuchsia-200">
+          <span className="min-w-0 flex-1 truncate text-brand-purple dark:text-brand-lilac">
             <strong className="font-bold">Motivo:</strong> {reason}
           </span>
         </Strip>
@@ -1633,9 +1633,9 @@ function maskPhone(p: string): string {
 function RegionalSuggestion({ city, onMark, onDismiss, busy }: { city: string; onMark: () => void; onDismiss: () => void; busy: boolean }) {
   return (
     <div className="ds-3d relative w-[85%] max-w-[420px] overflow-hidden rounded-[14px] bg-card px-3.5 py-3">
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px] bg-[#c9a962]" />
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px] bg-warning" />
       <div className="flex items-center gap-1.5 text-[12.5px] font-bold">
-        <Zap className="size-3.5 shrink-0 text-[#c9a962]" />
+        <Zap className="size-3.5 shrink-0 text-warning" />
         Parece Uma Situação da Região
       </div>
       <p className="mt-1 text-[12px] leading-[1.45] text-muted-foreground">

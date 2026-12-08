@@ -187,12 +187,12 @@ function Stepper({ status }: { status: string }) {
               <span
                 className={`relative z-10 size-[22px] rounded-full border-[1.5px] bg-[var(--panel)] ${
                   st === "skip" ? "border-dashed" : "border-solid"
-                } border-[#4a443f]`}
+                } border-muted-foreground/30`}
               />
             )}
             <span
               className={`whitespace-nowrap text-center text-[10.5px] leading-[14px] ${
-                st === "now" || st === "bad" ? "font-bold text-foreground" : "font-medium text-[#8f8781]"
+                st === "now" || st === "bad" ? "font-bold text-foreground" : "font-medium text-muted-foreground"
               }`}
             >
               {label}
@@ -208,10 +208,10 @@ function Stepper({ status }: { status: string }) {
 function Row({ label, children, struck }: { label: string; children: React.ReactNode; struck?: boolean }) {
   return (
     <div className="flex min-h-[21px] items-center justify-between gap-4 text-xs leading-[15px]">
-      <span className="shrink-0 text-[#8f8781]">{label}</span>
+      <span className="shrink-0 text-muted-foreground">{label}</span>
       <span
         className={`flex min-w-0 items-center gap-1.5 truncate text-right ${
-          struck ? "font-medium text-[#8f8781] line-through decoration-[1.5px]" : "font-semibold text-foreground"
+          struck ? "font-medium text-muted-foreground line-through decoration-[1.5px]" : "font-semibold text-foreground"
         }`}
       >
         {children}
@@ -224,7 +224,7 @@ const TAG_COLOR: Partial<Record<JourneyActivity["tag"], string>> = {
   Registro: SAGE,
   "Pendência": ROSE,
   "Previsão": AMBER,
-  Limpeza: "#a39b95",
+  Limpeza: "var(--muted-foreground)",
 };
 
 type HistoryRow = {
@@ -488,7 +488,7 @@ export function ReservationJourneyDialog({
             {/* HISTÓRICO — mais recente primeiro */}
             {history.length > 0 && (
               <>
-                <div data-clip-row className="mt-6 snap-start text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#b4aca6]">
+                <div data-clip-row className="mt-6 snap-start text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   Histórico
                 </div>
                 <ol className="relative mt-3">
@@ -505,7 +505,7 @@ export function ReservationJourneyDialog({
                             style={{ top: i === 0 ? 12 : 0, bottom: i === history.length - 1 ? "calc(100% - 12px)" : 0 }}
                           />
                         )}
-                        <span aria-hidden className="absolute left-2 top-[8.5px] z-10 size-[7px] rounded-full bg-[#5f5852]" />
+                        <span aria-hidden className="absolute left-2 top-[8.5px] z-10 size-[7px] rounded-full bg-muted-foreground/40" />
                         <Tag
                           {...(Tag === "button" ? { type: "button" as const, onClick: onOpenRecords } : {})}
                           className="block w-full pb-3 pl-[30px] text-left"

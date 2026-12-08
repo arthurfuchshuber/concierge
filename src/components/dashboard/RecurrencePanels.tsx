@@ -394,7 +394,7 @@ function DetailView({ s, onEdit, onClosed }: { s: RecurrenceSummary; onEdit: () 
             <span
               className={cn(
                 chip,
-                s.inCleaningChecklist ? "bg-success/15 text-success" : "bg-[#9a9a9a]/[0.15] text-[#9a9a9a]",
+                s.inCleaningChecklist ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
               )}
             >
               {s.inCleaningChecklist ? "Sim" : "Não"}
@@ -412,7 +412,7 @@ function DetailView({ s, onEdit, onClosed }: { s: RecurrenceSummary; onEdit: () 
                   "relative mt-1 size-[11px] flex-none rounded-full",
                   o.state === "next" && "shadow-[inset_0_0_0_1.6px_var(--accent)]",
                   o.state === "done" && "bg-success",
-                  o.state === "skipped" && "bg-[#8b8b8b]",
+                  o.state === "skipped" && "bg-muted-foreground",
                 )}
               />
               {i < s.occurrences.length - 1 && (
@@ -431,7 +431,7 @@ function DetailView({ s, onEdit, onClosed }: { s: RecurrenceSummary; onEdit: () 
                   <Check className="size-2.5" strokeWidth={3} /> Feita
                 </span>
               ) : (
-                <span className={cn(chip, "bg-[#9a9a9a]/[0.15] text-[#9a9a9a]")}>
+                <span className={cn(chip, "bg-muted text-muted-foreground")}>
                   Pulada
                 </span>
               )}

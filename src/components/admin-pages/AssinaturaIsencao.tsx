@@ -41,7 +41,7 @@ export function IsencaoBanner({
           boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${OK} 70%, transparent)`,
         }}
       >
-        <Gift className="mt-px size-[15px] shrink-0" strokeWidth={2.2} style={{ color: "#b8921c" }} aria-hidden="true" />
+        <Gift className="mt-px size-[15px] shrink-0 text-warning" strokeWidth={2.2} aria-hidden="true" />
         <div className="min-w-0">
           <div className="text-[13px] font-bold leading-tight">Conta isenta pelo ConciergeIA</div>
           <div className="mt-0.5 text-[11.5px] font-medium leading-tight text-muted-foreground">
@@ -63,7 +63,7 @@ export function IsencaoBanner({
           boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${OK} 70%, transparent)`,
         }}
       >
-        <Gift className="size-[15px] shrink-0" strokeWidth={2.2} style={{ color: "#b8921c" }} aria-hidden="true" />
+        <Gift className="size-[15px] shrink-0 text-warning" strokeWidth={2.2} aria-hidden="true" />
         <span className="text-[13px] font-bold leading-tight">Conta isenta pelo ConciergeIA</span>
         <span className="min-w-0 text-[11.5px] font-medium leading-tight text-muted-foreground">
           · Mantenha um cartão válido: conferimos todo dia 20 (próxima em {fmtDayMonth(view.nextCardCheckAt)})
@@ -137,7 +137,7 @@ export function CardCheckTag({ view }: { view: View }) {
   return view.cardCheck.status === "ok" ? (
     <Tag tone="sage">Verificado</Tag>
   ) : (
-    <Tag tone="rose" className="text-[color-mix(in_oklab,#c98c8c_45%,var(--foreground))]">
+    <Tag tone="rose" className="text-[color-mix(in_oklab,var(--destructive)_45%,var(--foreground))]">
       Recusado
     </Tag>
   );
@@ -157,7 +157,7 @@ export function IsentaPill({ tone = "gold" }: { tone?: "gold" | "sage" }) {
     );
   return (
     <span
-      className="shrink-0 rounded-full bg-[#E3EFE6] text-[9.5px] font-extrabold tracking-[0.06em] text-[#1f1a14] dark:bg-[rgba(127,183,154,0.18)] dark:text-foreground"
+      className="shrink-0 rounded-full bg-success/20 text-[9.5px] font-extrabold tracking-[0.06em] text-success"
       style={{ padding: "2px 8px" }}
     >
       ISENTA

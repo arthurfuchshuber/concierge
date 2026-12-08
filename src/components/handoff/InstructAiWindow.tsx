@@ -290,7 +290,7 @@ export function InstructAiWindow({
               <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
             </button>
           ) : null}
-          {teach && warning ? <p className="text-[11.5px] leading-snug text-[#8a6a1a]">{warning}</p> : null}
+          {teach && warning ? <p className="text-[11.5px] leading-snug text-warning">{warning}</p> : null}
         </div>
         <button type="button" disabled={instruction.trim().length < 3 || send.isPending} onClick={() => send.mutate()} className={`${BTN_BRAND} w-full flex-none`}>
           {send.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}

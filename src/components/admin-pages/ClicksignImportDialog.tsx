@@ -233,7 +233,7 @@ export function ClicksignImportDialog({
                                 className={cn(
                                   "flex h-[34px] min-w-0 items-center gap-2 rounded-[9px] border px-2.5 text-left text-[11.5px] transition-colors",
                                   on
-                                    ? "border-[#7fb79a]/30 bg-[#7fb79a]/10"
+                                    ? "border-success/30 bg-success/10"
                                     : "border-foreground/[0.07] hover:bg-foreground/[0.04]",
                                 )}
                               >
@@ -241,7 +241,7 @@ export function ClicksignImportDialog({
                                   className={cn(
                                     "grid size-4 shrink-0 place-items-center rounded-[4px]",
                                     on
-                                      ? "bg-[#7fb79a] text-[#14110f]"
+                                      ? "bg-success text-success-foreground"
                                       : "border border-foreground/25",
                                   )}
                                 >

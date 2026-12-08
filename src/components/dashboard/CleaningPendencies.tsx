@@ -486,7 +486,7 @@ function useTaskOrigin(taskId: string) {
 }
 
 function TaskDetail({ t, row, onResolve }: { t: TaskRow; row: ArrivalRow; onResolve?: () => void }) {
-  const color = CAT_COLOR[t.category] ?? "#9a9a9a";
+  const color = CAT_COLOR[t.category] ?? "var(--muted-foreground)";
   const when = t.createdAt ? new Date(t.createdAt) : null;
   const whenTxt = when
     ? `${String(when.getDate()).padStart(2, "0")}/${String(when.getMonth() + 1).padStart(2, "0")} · ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`
