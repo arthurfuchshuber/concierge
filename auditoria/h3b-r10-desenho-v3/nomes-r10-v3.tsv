@@ -1,0 +1,112 @@
+nome	classe_esperada	motivo	origem	classe_v1
+clientSecret	FORTE	núcleo secret	v1	FORTE
+refreshToken	FORTE	núcleo token	v1	FORTE
+apiKey	FORTE	key com qualificador api	v1	FORTE
+privateKey	FORTE	key com qualificador private	v1	FORTE
+stripe_secret_key	FORTE	key com qualificador secret	v1	FORTE
+service_role_key	FORTE	key com qualificador service	v1	FORTE
+app.api_key	FORTE	separador ponto; key com qualificador api	v1	FORTE
+X-API-KEY	FORTE	cabeçalho; key com qualificador api	v1	FORTE
+x-cron-secret	FORTE	núcleo secret	v1	FORTE
+cron_secret	FORTE	núcleo secret	v1	FORTE
+password	FORTE	palavra forte isolada	v1	FORTE
+wifi_password	FORTE	domínio: senha de wi-fi	v1	FORTE
+door_code	FORTE	domínio: code com qualificador door	v1	FORTE
+lockbox_pin	FORTE	domínio: núcleo pin	v1	FORTE
+access_code	FORTE	code com qualificador access	v1	FORTE
+smtp_pass	FORTE	pass com qualificador (composto)	v1	FORTE
+basic_auth	FORTE	auth como núcleo de composto	v1	FORTE
+Authorization	FORTE	cabeçalho HTTP	v1	FORTE
+proxy-authorization	FORTE	cabeçalho HTTP	v1	FORTE
+webhook_signature	FORTE	núcleo signature	v1	FORTE
+jwt	FORTE	palavra forte isolada	v1	FORTE
+clientkey	FORTE	colado: client+key	v1	FORTE
+CLIENTKEY	FORTE	colado em maiúsculas	v1	FORTE
+smtppass	FORTE	colado: smtp+pass	v1	FORTE
+SMTPPASS	FORTE	colado em maiúsculas	v1	FORTE
+basicauth	FORTE	colado: basic+auth	v1	FORTE
+adminpass	FORTE	colado: admin+pass	v1	FORTE
+servicekey	FORTE	colado: service+key	v1	FORTE
+dbpassword	FORTE	colado com sufixo longo password	v1	FORTE
+usersession	AMBIGUO	sessão pode ser credencial portadora	v1	AMBIGUO
+trackingcookie	AMBIGUO	cookie pode carregar identificador de sessão	v1	AMBIGUO
+session_id	AMBIGUO	identificador de sessão	v1	AMBIGUO
+zorbkey	AMBIGUO	colado com prefixo desconhecido	v1	AMBIGUO
+customer_key	AMBIGUO	key com qualificador desconhecido	v1	AMBIGUO
+key	AMBIGUO	key isolada	v1	AMBIGUO
+auth	AMBIGUO	auth isolada (fora de SET search_path)	v1	AMBIGUO
+cookieConsent	FRACO	núcleo consent	v1	FRACO
+sessionTimeout	FRACO	núcleo timeout	v1	FRACO
+OAuthProvider	FRACO	núcleo provider; OAuth é nome de protocolo	v1	FRACO
+token_hint	AMBIGUO	v2: hint é revelação parcial (sufixo PARCIAL); como VALOR de coluna CLASSIFICADOR (F15) continua preservado pela regra de papel	v1 (alterado na v2)	FRACO
+credentials_released_pending	FRACO	núcleo pending (status)	v1	FRACO
+credentials_release_forbidden	FRACO	núcleo forbidden (código de erro)	v1	FRACO
+awaiting_authorization	FRACO	authorization com qualificador de estado	v1	FRACO
+authorization_issue	FRACO	núcleo issue	v1	FRACO
+authorization_missing	FRACO	núcleo missing	v1	FRACO
+price_keys	FRACO	key com qualificador price	v1	FRACO
+primary_key	FRACO	key com qualificador primary	v1	FRACO
+idempotency_key	FRACO	key com qualificador idempotency	v1	FRACO
+sort_key	FRACO	key com qualificador sort	v1	FRACO
+_lock_key	FRACO	key com qualificador lock (lock consultivo)	v1	FRACO
+input_tokens	FRACO	tokens com qualificador de contagem (IA)	v1	FRACO
+output_tokens	FRACO	tokens com qualificador de contagem (IA)	v1	FRACO
+max_tokens	FRACO	tokens com qualificador de contagem (IA)	v1	FRACO
+changed_keys	FRACO	keys com qualificador changed (lista de colunas)	v1	FRACO
+fiscal_signature_required	FRACO	núcleo required	v1	FRACO
+ping	NENHUM	não contém palavra sensível como componente	v1	NENHUM
+authenticated	NENHUM	palavra inteira não sensível	v1	NENHUM
+service_role	NENHUM	papel do Postgres	v1	NENHUM
+monkey	NENHUM	palavra comum	v1	NENHUM
+whiskey	NENHUM	palavra comum	v1	NENHUM
+bypass	NENHUM	palavra comum	v1	NENHUM
+compass	NENHUM	palavra comum	v1	NENHUM
+passport	NENHUM	palavra comum	v1	NENHUM
+keyboard	NENHUM	palavra comum	v1	NENHUM
+oauth	NENHUM	nome de protocolo	v1	NENHUM
+possession	NENHUM	palavra comum	v1	NENHUM
+author	NENHUM	palavra comum	v1	NENHUM
+status_code	NENHUM	code sem qualificador de acesso	v1	NENHUM
+country_code	NENHUM	code sem qualificador de acesso	v1	NENHUM
+api_key_hash	FORTE	núcleo api_key + DERIVADO hash: hash de credencial permite ataque offline	v2	
+password_hash	FORTE	núcleo password + DERIVADO hash	v2	
+client_secret_encrypted	FORTE	núcleo secret + DERIVADO encrypted: cifrado pode ser decifrável	v2	
+refresh_token_hash	FORTE	núcleo token + DERIVADO hash	v2	
+api_key_b64	FORTE	núcleo api_key + DERIVADO b64 (codificação reversível)	v2	
+secret_encoded	FORTE	núcleo secret + DERIVADO encoded	v2	
+encrypted_api_key	FORTE	DERIVADO antes do núcleo; o último componente é o núcleo	v2	
+hashed_password	FORTE	DERIVADO antes do núcleo	v2	
+stripe_api_key_encrypted	FORTE	qualificador de fornecedor + núcleo + DERIVADO	v2	
+password_reset_token	FORTE	último componente é núcleo token	v2	
+credential_value	FORTE	núcleo credential + sufixo de VALOR	v2	
+api_key_plaintext	FORTE	núcleo + sufixo de VALOR	v2	
+key_fingerprint	AMBIGUO	núcleo key isolado + PARCIAL fingerprint	v2	
+api_key_last4	AMBIGUO	núcleo + PARCIAL last4 (revelação parcial)	v2	
+password_policy_x	AMBIGUO	núcleo + sufixo desconhecido (x): falha fechada	v2	
+access_token_expires_at	FRACO	núcleo + METADADO expires_at	v2	
+access_token_expires_in	FRACO	núcleo + METADADO expires_in	v2	
+api_key_last_used_at	FRACO	núcleo + METADADO last_used_at	v2	
+token_created_at	FRACO	núcleo + METADADO created_at	v2	
+secret_rotated_at	FRACO	núcleo + METADADO rotated_at	v2	
+api_key_hash_created_at	FRACO	METADADO final prevalece sobre DERIVADO anterior: é data de criação do hash	v2	
+secret_name	FRACO	núcleo + METADADO name (nome do segredo, não o segredo)	v2	
+api_key_id	FRACO	núcleo + METADADO id	v2	
+token_type	FRACO	núcleo + METADADO type	v2	
+credential_type	FRACO	núcleo + METADADO type	v2	
+password_min_length	FRACO	núcleo + METADADO min/length	v2	
+password_policy	FRACO	núcleo + METADADO policy	v2	
+token_expired	FRACO	núcleo + ESTADO expired	v2	
+password_mismatch	FRACO	núcleo + ESTADO mismatch	v2	
+password_reset_required	FRACO	núcleo + ESTADO reset/required	v2	
+session_expires_at	FRACO	núcleo ambíguo + METADADO	v2	
+v_redact_keys	FRACO	prefixo de variável v_ ignorado; keys último componente precedido de QUALIFICADOR DE LISTA (redact) → núcleo anulado (5.3, passo 8)	v3	
+v_sensitive_keys	FRACO	QUALIFICADOR DE LISTA sensitive + keys final	v3	
+redact_keys	FRACO	sem prefixo; mesmo padrão	v3	
+_masked_fields	NENHUM	sem núcleo sensível (masked é PARCIAL só depois de núcleo; fields não é núcleo)	v3	
+v_field_names	NENHUM	sem núcleo sensível; fora do padrão E3	v3	
+v_keys	AMBIGUO	prefixo ignorado; keys isolado = NÚCLEO AMBÍGUO	v3	
+v_redact_keys_backup	AMBIGUO	keys deixa de ser o último componente; backup fora de todos os tipos → passo 7	v3	
+v_api_keys	FORTE	prefixo ignorado; keys com QUALIFICADOR FORTE api	v3	
+v_private_keys	FORTE	keys com QUALIFICADOR FORTE private	v3	
+p_api_key	FORTE	prefixo de parâmetro p_ ignorado	v3	
+Bearer	FORTE	NÚCLEO FORTE isolado (já era a regra da v2; registrado por causa do R10H17)	v3	
