@@ -293,12 +293,12 @@ function hasTitle(r: AccountRecord): boolean {
  * translucidez deixa a imagem aparecer por baixo.
  */
 const CATEGORY_BAND: Record<RecordCategory, string> = {
-  forgotten: "bg-[#c9a962]/15 text-[#c9a962]",
-  damage: "bg-[#c98c8c]/15 text-[#c98c8c]",
-  incident: "bg-[#c98c8c]/15 text-[#c98c8c]",
-  cleaning: "bg-[#7fb79a]/15 text-[#7fb79a]",
-  cleaning_audit: "bg-[#6fa8b5]/15 text-[#6fa8b5]",
-  maintenance: "bg-[#c98c8c]/15 text-[#c98c8c]",
+  forgotten: "bg-warning/15 text-warning",
+  damage: "bg-destructive/15 text-destructive",
+  incident: "bg-destructive/15 text-destructive",
+  cleaning: "bg-success/15 text-success",
+  cleaning_audit: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+  maintenance: "bg-destructive/15 text-destructive",
   other: "bg-muted-foreground/15 text-muted-foreground",
 };
 
@@ -1513,13 +1513,13 @@ function OpenRecordCard({
    grade. O mapa é o mesmo de sempre: rosa terroso = problema, âmbar =
    atenção, verde sálvia = rotina em ordem. */
 const CARD_ICON_TONE: Record<RecordCategory, string> = {
-  maintenance: "#c98c8c",
-  damage: "#c98c8c",
-  incident: "#c98c8c",
-  forgotten: "#c9a962",
-  cleaning: "#7fb79a",
-  cleaning_audit: "#6fa8b5",
-  other: "#c9a962",
+  maintenance: "var(--destructive)",
+  damage: "var(--destructive)",
+  incident: "var(--destructive)",
+  forgotten: "var(--color-ds-atencao)",
+  cleaning: "var(--color-ds-ok)",
+  cleaning_audit: "oklch(0.68 0.08 220)",
+  other: "var(--color-ds-atencao)",
 };
 
 /**
@@ -1643,7 +1643,7 @@ function CategoryCard({
       <div className="relative flex w-full min-w-0 items-center justify-center gap-1.5">
         <span
           className="grid size-5 shrink-0 place-items-center rounded-[7px]"
-          style={cor ? { background: `${cor}1f`, color: cor } : undefined}
+          style={cor ? { background: `color-mix(in oklab, ${cor} 12%, transparent)`, color: cor } : undefined}
         >
           <Icon className={`size-3 ${cor ? "" : "text-muted-foreground"}`} strokeWidth={2} />
         </span>
@@ -1749,13 +1749,13 @@ function CategoriaCelula({
    antes era um bloco cheio de 4px correndo a altura toda do cartão, a coisa
    mais colorida da tela depois dos seis cartões de contagem. */
 const STRIPE_GRADIENT: Record<RecordCategory, string> = {
-  damage: "bg-gradient-to-b from-transparent via-[#c98c8c] to-transparent",
-  incident: "bg-gradient-to-b from-transparent via-[#c98c8c] to-transparent",
-  maintenance: "bg-gradient-to-b from-transparent via-[#c98c8c] to-transparent",
-  forgotten: "bg-gradient-to-b from-transparent via-[#c9a962] to-transparent",
+  damage: "bg-gradient-to-b from-transparent via-destructive to-transparent",
+  incident: "bg-gradient-to-b from-transparent via-destructive to-transparent",
+  maintenance: "bg-gradient-to-b from-transparent via-destructive to-transparent",
+  forgotten: "bg-gradient-to-b from-transparent via-warning to-transparent",
   other: "bg-gradient-to-b from-transparent via-muted-foreground to-transparent",
-  cleaning: "bg-gradient-to-b from-transparent via-[#7fb79a] to-transparent",
-  cleaning_audit: "bg-gradient-to-b from-transparent via-[#6fa8b5] to-transparent",
+  cleaning: "bg-gradient-to-b from-transparent via-success to-transparent",
+  cleaning_audit: "bg-gradient-to-b from-transparent via-sky-500 to-transparent",
 };
 
 /** Ordem de desempate, da mais grave para a menos. */
@@ -1877,7 +1877,7 @@ const StatChip = forwardRef<
       {...rest}
       className={`inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-full border px-2 text-[11px] font-bold tabular-nums transition-colors ${
         pending
-          ? "border-[#c98c8c]/30 bg-[#c98c8c]/12 text-[#c98c8c] hover:bg-[#c98c8c]/18"
+          ? "border-destructive/30 bg-destructive/12 text-destructive hover:bg-destructive/18"
           : "border-foreground/25 bg-foreground/[0.11] text-foreground hover:bg-foreground/[0.17]"
       } ${open ? "ring-1 ring-foreground/25" : ""}`}
     >
@@ -2161,12 +2161,12 @@ function PropertyCard({
 
 /** Faixa da categoria SÓLIDA (galeria "Mais registros", mockup MaisReg-B de 27/11/2026): texto branco por cima. */
 const CATEGORY_SOLID: Record<RecordCategory, string> = {
-  forgotten: "bg-[#c9a962]/80",
-  damage: "bg-[#c98c8c]/80",
-  incident: "bg-[#c98c8c]/80",
-  cleaning: "bg-[#7fb79a]/80",
-  cleaning_audit: "bg-[#6fa8b5]/80",
-  maintenance: "bg-[#c98c8c]/80",
+  forgotten: "bg-warning/80",
+  damage: "bg-destructive/80",
+  incident: "bg-destructive/80",
+  cleaning: "bg-success/80",
+  cleaning_audit: "bg-sky-500/80",
+  maintenance: "bg-destructive/80",
   other: "bg-muted-foreground/70",
 };
 
@@ -3039,10 +3039,10 @@ function RecordViewerBody({
   // Cor do status (rosa terroso em aberto, sálvia resolvido, neutro cancelado/sem pendência).
   const statusColor =
     record.taskStatus === "pending"
-      ? "#c98c8c"
+      ? "var(--destructive)"
       : record.taskStatus === "done"
-        ? "#7fb79a"
-        : "#a39b92";
+        ? "var(--color-ds-ok)"
+        : "var(--muted-foreground)";
   // Miolo rolável do quadrante (limite de 75% da tela + anti-corte vertical).
   const bodyRef = useAntiClipRows<HTMLDivElement>([editing, record]);
   const covers = [...(record.propertyCoverUrls ?? []), record.propertyCoverUrl];

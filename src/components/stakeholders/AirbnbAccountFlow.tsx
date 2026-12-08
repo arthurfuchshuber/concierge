@@ -181,9 +181,9 @@ function SecondaryBtn({ children, onClick }: { children: ReactNode; onClick?: ()
 function IconBox({ kind, children }: { kind: "ok" | "falta" | "neutral"; children: ReactNode }) {
   const cls =
     kind === "ok"
-      ? "ds-ok rounded-md bg-[color-mix(in_oklab,#7fb79a_14%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,#7fb79a_35%,transparent)]"
+      ? "ds-ok rounded-md bg-[color-mix(in_oklab,var(--color-ds-ok)_14%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-ds-ok)_35%,transparent)]"
       : kind === "falta"
-        ? "ds-falta rounded-md bg-[color-mix(in_oklab,#c98c8c_14%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,#c98c8c_35%,transparent)]"
+        ? "ds-falta rounded-md bg-[color-mix(in_oklab,var(--destructive)_14%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--destructive)_35%,transparent)]"
         : "ds-surface bg-secondary text-muted-foreground";
   return <span className={`grid size-12 place-items-center ${cls}`}>{children}</span>;
 }
@@ -206,8 +206,8 @@ function InfoBox({ kind, lines }: { kind: "ok" | "falta"; lines: Array<[typeof C
     <div
       className={`grid gap-2 rounded-sm px-[13px] py-3 ${
         kind === "ok"
-          ? "bg-[color-mix(in_oklab,#7fb79a_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,#7fb79a_25%,transparent)]"
-          : "bg-[color-mix(in_oklab,#c98c8c_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,#c98c8c_25%,transparent)]"
+          ? "bg-[color-mix(in_oklab,var(--color-ds-ok)_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-ds-ok)_25%,transparent)]"
+          : "bg-[color-mix(in_oklab,var(--destructive)_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--destructive)_25%,transparent)]"
       }`}
     >
       {lines.map(([Ico, t]) => (
@@ -335,7 +335,7 @@ function Radio({ on }: { on: boolean }) {
 
 function AttentionBox({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-sm bg-[color-mix(in_oklab,#c9a962_7%,transparent)] px-[13px] py-3 text-[12px] leading-[1.45] text-foreground/85 shadow-[inset_0_0_0_1px_color-mix(in_oklab,#c9a962_30%,transparent)]">
+    <div className="flex items-start gap-2 rounded-sm bg-[color-mix(in_oklab,var(--color-ds-atencao)_7%,transparent)] px-[13px] py-3 text-[12px] leading-[1.45] text-foreground/85 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-ds-atencao)_30%,transparent)]">
       <TriangleAlert className="mt-0.5 size-[14px] shrink-0 ds-atencao" />
       <span>{children}</span>
     </div>
@@ -388,7 +388,7 @@ function OwnerPicker({
           missing
             ? row
               ? "shadow-[inset_0_0_0_1px_color-mix(in_oklab,#c9a24a_60%,transparent)]"
-              : "shadow-[inset_0_0_0_1px_color-mix(in_oklab,#c98c8c_55%,transparent)]"
+              : "shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--destructive)_55%,transparent)]"
             : "shadow-[inset_0_0_0_1px_var(--border)]"
         }`}
       >
@@ -537,7 +537,7 @@ function PairPicker({
           title={valueLabel ?? undefined}
           className={`flex min-h-10 w-full min-w-0 items-center gap-1.5 rounded-[9px] bg-card px-2.5 py-1 text-left text-[12.5px] ${
             missing
-              ? "shadow-[inset_0_0_0_1px_color-mix(in_oklab,#c98c8c_55%,transparent)]"
+              ? "shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--destructive)_55%,transparent)]"
               : "shadow-[inset_0_0_0_1px_var(--border)]"
           }`}
         >
@@ -2075,8 +2075,8 @@ function AirbnbAccountFlowInner({
                     <div
                       className={`rounded-sm px-[13px] py-3 text-[12px] leading-[1.5] ${
                         ready
-                          ? "bg-[color-mix(in_oklab,#7fb79a_9%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,#7fb79a_28%,transparent)]"
-                          : "bg-[color-mix(in_oklab,#c9a24a_9%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,#c9a24a_32%,transparent)]"
+                          ? "bg-[color-mix(in_oklab,var(--color-ds-ok)_9%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-ds-ok)_28%,transparent)]"
+                          : "bg-[color-mix(in_oklab,var(--color-ds-atencao)_9%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-ds-atencao)_32%,transparent)]"
                       }`}
                     >
                       {ready ? (
@@ -2543,7 +2543,7 @@ function AirbnbAccountFlowInner({
                           data-clip-row
                           className={`grid min-w-0 gap-2 rounded-md p-2.5 ${INSET} ${
                             isNew && !looseOwner(l.listingId)
-                              ? "bg-[color-mix(in_oklab,#c98c8c_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,#c98c8c_40%,transparent)]"
+                              ? "bg-[color-mix(in_oklab,var(--destructive)_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--destructive)_40%,transparent)]"
                               : "bg-foreground/[0.03]"
                           }`}
                         >

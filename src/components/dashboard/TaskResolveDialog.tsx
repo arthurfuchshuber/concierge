@@ -975,7 +975,7 @@ function ProviderReportBlock({
 }) {
   /* Anexo do relato abre no visualizador único (mockup Fin-23). */
   const [vendo, setVendo] = useState<number | null>(null);
-  const AMB = "#e2b45a";
+  const AMB = "var(--color-ds-atencao)";
   const brl = (c: number | null) => (c == null ? "—" : (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
   const when = report.at ? new Date(report.at) : null;
   const whenTxt = when

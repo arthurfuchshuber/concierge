@@ -52,6 +52,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-destructive-foreground: var(--destructive-foreground);
+  /* Texto sobre fundo success/warning cheio: o fundo do tema contrasta nos dois temas. */
+  --color-success-foreground: var(--background);
+  --color-warning-foreground: var(--background);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

@@ -31,8 +31,8 @@ export function DenseSections({ children, variant = "dense" }: { children: React
 export type SectionTopLine = "brand" | "amber" | "rose";
 const TOP_LINE: Record<SectionTopLine, string> = {
   brand: "bg-[linear-gradient(120deg,var(--color-brand-purple),var(--color-brand-magenta))]",
-  amber: "bg-[linear-gradient(90deg,transparent,#c9a962_18%,#c9a962_82%,transparent)]",
-  rose: "bg-[linear-gradient(90deg,transparent,#c98c8c_18%,#c98c8c_82%,transparent)]",
+  amber: "bg-[linear-gradient(90deg,transparent,var(--color-ds-atencao)_18%,var(--color-ds-atencao)_82%,transparent)]",
+  rose: "bg-[linear-gradient(90deg,transparent,var(--destructive)_18%,var(--destructive)_82%,transparent)]",
 };
 export function SectionTopLineBar({ tone }: { tone: SectionTopLine }) {
   return <span aria-hidden className={`pointer-events-none absolute inset-x-3.5 top-0 h-0.5 rounded-full ${TOP_LINE[tone]}`} />;

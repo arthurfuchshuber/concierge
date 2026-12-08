@@ -201,7 +201,7 @@ function AtendimentoPage() {
     >
       <Funnel className="size-[15px] shrink-0" />
       {propFilter.length ? (
-        <span className="absolute right-2 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-[#c9a962]/30 px-1 text-[9.5px] font-extrabold text-[#6b5214]">
+        <span className="absolute right-2 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-warning/30 px-1 text-[9.5px] font-extrabold text-warning">
           {propFilter.length}
         </span>
       ) : null}

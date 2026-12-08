@@ -42,7 +42,7 @@ const CAT_LABEL: Record<TaskCategory, string> = {
   cleaning: "Limpeza",
   other: "Tarefa do anfitrião",
 };
-const CAT_COLOR: Partial<Record<TaskCategory, string>> = { maintenance: "#c98c8c", cleaning: "#7fb5a4" };
+const CAT_COLOR: Partial<Record<TaskCategory, string>> = { maintenance: "var(--destructive)", cleaning: "var(--color-ds-ok)" };
 
 /**
  * Mockup real-limpeza-pend: a linha mostra o título SEM o prefixo automático ("Dano: …") e o tipo na
@@ -107,11 +107,11 @@ export function CleaningPendencyStrip({ row }: { row: ArrivalRow }) {
       <button
         type="button"
         onClick={() => setWin(true)}
-        className="-mx-3.5 -mt-3.5 flex items-center gap-[7px] rounded-t-[11px] border-b border-[#f59e0b]/[0.34] bg-[#f59e0b]/[0.16] py-[7px] pl-[17px] pr-3.5 text-left text-[11.5px] font-bold leading-[1.2] tracking-[0.01em] text-[#92400e] transition-colors hover:bg-[#f59e0b]/[0.22] dark:border-[#fbbf24]/[0.26] dark:bg-[#fbbf24]/[0.14] dark:text-[#fcd34d] dark:hover:bg-[#fbbf24]/[0.2]"
+        className="-mx-3.5 -mt-3.5 flex items-center gap-[7px] rounded-t-[11px] border-b border-warning/30 bg-warning/15 py-[7px] pl-[17px] pr-3.5 text-left text-[11.5px] font-bold leading-[1.2] tracking-[0.01em] text-warning transition-colors hover:bg-warning/20"
       >
         <TriangleAlert className="size-3.5 flex-none" strokeWidth={2.2} />
         <span className="min-w-0 flex-1 truncate">Pendências de Limpeza!</span>
-        <span className="inline-grid h-[18px] min-w-[18px] flex-none place-items-center rounded-full bg-[#f59e0b]/[0.26] px-1.5 text-[11px] font-extrabold tabular-nums dark:bg-[#fbbf24]/[0.24]">
+        <span className="inline-grid h-[18px] min-w-[18px] flex-none place-items-center rounded-full bg-warning/25 px-1.5 text-[11px] font-extrabold tabular-nums">
           {open.length}
         </span>
       </button>
@@ -396,7 +396,7 @@ function Item({
       className={cn("flex items-start gap-3 px-[18px] py-3", !first && "border-t border-foreground/[0.08]", isDone && "opacity-55")}
     >
       {isDone ? (
-        <span className="mt-1.5 grid size-[22px] flex-none place-items-center rounded-[7px] bg-[#f59e0b] text-[#1c1917]">
+        <span className="mt-1.5 grid size-[22px] flex-none place-items-center rounded-[7px] bg-warning text-warning-foreground">
           <Check className="size-3.5" strokeWidth={3} />
         </span>
       ) : (
@@ -404,7 +404,7 @@ function Item({
           type="button"
           aria-label="Concluir pendência"
           onClick={onCheck}
-          className="mt-1.5 size-[22px] flex-none rounded-[7px] shadow-[inset_0_0_0_1.6px_color-mix(in_oklab,var(--foreground)_38%,transparent)] transition-shadow hover:shadow-[inset_0_0_0_1.6px_#f59e0b]"
+          className="mt-1.5 size-[22px] flex-none rounded-[7px] shadow-[inset_0_0_0_1.6px_color-mix(in_oklab,var(--foreground)_38%,transparent)] transition-shadow hover:shadow-[inset_0_0_0_1.6px_var(--warning)]"
         />
       )}
       <div className="min-w-0 flex-1">
@@ -425,7 +425,7 @@ function Item({
         </div>
         {!isDone && t.providerReport?.status === "resolved" && (
           /* Mockup DECIDIR · C1 (proposta 1): o prestador concluiu; falta o anfitrião aprovar. */
-          <div className="mt-1.5 inline-flex items-center gap-[5px] whitespace-nowrap rounded-md bg-[#e2b45a]/[0.14] px-2 py-[3px] text-[10.5px] font-bold text-[#e2b45a]">
+          <div className="mt-1.5 inline-flex items-center gap-[5px] whitespace-nowrap rounded-md bg-warning/15 px-2 py-[3px] text-[10.5px] font-bold text-warning">
             <Clock className="size-[11px]" strokeWidth={2.2} />
             Aguardando aprovação
           </div>

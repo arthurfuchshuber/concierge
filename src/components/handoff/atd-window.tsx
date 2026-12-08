@@ -74,7 +74,7 @@ export function WinRow({
   onClick?: () => void;
   disabled?: boolean;
 }) {
-  const col = rose ? { color: "#c98c8c" } : undefined;
+  const col = rose ? { color: "var(--destructive)" } : undefined;
   return (
     <div className={cn("flex items-center gap-2.5", !last && "border-b border-[var(--panel-div)]")}>
       <button
@@ -84,7 +84,7 @@ export function WinRow({
         className="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-4 pr-4 text-left transition-colors hover:bg-foreground/[0.03] disabled:opacity-50"
       >
         <span
-          className={cn("grid size-7 shrink-0 place-items-center rounded-[9px] text-foreground", rose ? "bg-[#c98c8c]/12" : "bg-foreground/[0.06]")}
+          className={cn("grid size-7 shrink-0 place-items-center rounded-[9px] text-foreground", rose ? "bg-destructive/12" : "bg-foreground/[0.06]")}
           style={col}
         >
           {icon}
@@ -164,7 +164,7 @@ export function CompactSwitch({ on, onChange, label }: { on: boolean; onChange: 
         on ? "bg-[rgba(127,183,154,0.35)]" : "bg-foreground/[0.08]",
       )}
     >
-      <span className={cn("absolute size-[10px] rounded-full transition-[left]", on ? "left-[12px] bg-[#7fb79a]" : "left-[2px] bg-muted-foreground")} />
+      <span className={cn("absolute size-[10px] rounded-full transition-[left]", on ? "left-[12px] bg-success" : "left-[2px] bg-muted-foreground")} />
     </button>
   );
 }
