@@ -85,8 +85,83 @@ export function aguardarRegistroDeCache(): Promise<void> {
 
 export async function registrarCacheOffline(): Promise<void> {
   if (registroEmAndamento) return registroEmAndamento;
+  ouvirTrocaDeVersao();
   registroEmAndamento = registrarAgora();
   return registroEmAndamento;
+}
+
+/**
+ * TROCA DE VERSÃO DO SERVICE WORKER (08/12/2026).
+ *
+ * Quando um service worker novo assume (`controllerchange`) ou avisa que
+ * entrou no comando (`ci-nova-versao-publicada`, enviado no `activate` de
+ * `sw-cache.js`), a página recarrega uma vez — senão ela seguiria rodando o
+ * JavaScript antigo sob o worker novo.
+ *
+ * Cuidados:
+ *  - Só recarrega se a página JÁ estava sob um service worker ao abrir. Na
+ *    primeira instalação o `clients.claim()` também dispara `controllerchange`,
+ *    e recarregar aí seria uma recarga inútil logo no primeiro acesso.
+ *  - Uma recarga por página (`recarregando`), nunca em laço.
+ *  - Com a aba em segundo plano, espera ela voltar a ficar visível.
+ * Complementa (não substitui) `useAppVersionWatcher` (`src/lib/app-version.ts`),
+ * que compara a build do servidor e purga o HTML/arquivos guardados: o worker
+ * só muda quando os bytes de `public/sw-*.js` mudam, a build muda a cada deploy.
+ */
+let ouvindoVersao = false;
+let recarregando = false;
+/** Intervalo mínimo entre checagens de atualização do worker ao voltar para o app. */
+export const INTERVALO_UPDATE_MS = 30_000;
+let ultimaChecagem = 0;
+
+export function recarregarPorVersaoNova(): void {
+  if (recarregando) return;
+  recarregando = true;
+  const agora = () => window.location.reload();
+  if (document.visibilityState === "visible") {
+    agora();
+    return;
+  }
+  const quandoVisivel = () => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", quandoVisivel);
+    agora();
+  };
+  document.addEventListener("visibilitychange", quandoVisivel);
+}
+
+/** Pede ao navegador que confira se há service worker novo (no boot e ao voltar do segundo plano). */
+export async function procurarAtualizacao(agora = Date.now()): Promise<void> {
+  if (!suportado()) return;
+  if (agora - ultimaChecagem < INTERVALO_UPDATE_MS) return;
+  ultimaChecagem = agora;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration(ESCOPO);
+    await reg?.update();
+  } catch {
+    /* sem rede ou sem registro: tenta na próxima volta */
+  }
+}
+
+function ouvirTrocaDeVersao(): void {
+  if (ouvindoVersao || !suportado() || typeof window === "undefined") return;
+  if (import.meta.env.DEV) return;
+  ouvindoVersao = true;
+  const jaControlada = !!navigator.serviceWorker.controller;
+  try {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (jaControlada) recarregarPorVersaoNova();
+    });
+    navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
+      const tipo = (event.data as { tipo?: unknown } | null)?.tipo;
+      if (tipo === "ci-nova-versao-publicada" && jaControlada) recarregarPorVersaoNova();
+    });
+  } catch {
+    /* navegador sem suporte aos eventos: segue a checagem de versão do app */
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void procurarAtualizacao();
+  });
 }
 
 async function registrarAgora(): Promise<void> {
@@ -99,7 +174,8 @@ async function registrarAgora(): Promise<void> {
     const existente = await navigator.serviceWorker.getRegistration(ESCOPO);
     if (existente) {
       // Já há alguém no escopo (um dos de push). Ele carrega o cache por
-      // dentro; só pedimos que procure atualização do script.
+      // dentro; só pedimos que procure atualização do script (a cada abertura).
+      ultimaChecagem = Date.now();
       void existente.update().catch(() => {});
       return;
     }

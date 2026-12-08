@@ -188,6 +188,15 @@ self.addEventListener("activate", (event) => {
         /* limpeza é higiene */
       }
       await self.clients.claim();
+      // VERSÃO NOVA NO COMANDO (08/12/2026): avisa toda aba/janela aberta. O app
+      // (`src/lib/offline/sw-register.ts`) recarrega quem JÁ estava sob um
+      // service worker antes — a primeira instalação não recarrega ninguém.
+      try {
+        const abertas = await self.clients.matchAll({ type: "window" });
+        for (const aba of abertas) aba.postMessage({ tipo: "ci-nova-versao-publicada" });
+      } catch {
+        /* aviso é conforto: a checagem de versão do app (`app-version.ts`) segue valendo */
+      }
     })(),
   );
 });

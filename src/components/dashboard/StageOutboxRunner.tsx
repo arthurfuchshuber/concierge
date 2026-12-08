@@ -8,12 +8,25 @@ import {
   configurarEtapas,
   ouvirEtapas,
   processarEtapas,
+  type TrabalhoEtapa,
 } from "@/lib/offline/stage-outbox";
 
 /**
- * Mantém viva a fila de conclusões de limpeza guardada no aparelho: entrega
- * ao abrir o painel, ao voltar a internet, ao voltar para a aba e a cada 15 s.
+ * Mantém viva a fila de avanços de etapa guardada no aparelho (check-in,
+ * check-out, liberado à limpeza, limpeza concluída, "Limpeza não será
+ * realizada"): entrega ao abrir o painel, ao voltar a internet, ao voltar
+ * para a aba e a cada 15 s.
  */
+const NOME_ETAPA: Record<TrabalhoEtapa["from"], string> = {
+  checkin: "check-in",
+  stay: "check-out",
+  checkout: "check-out",
+  cleaning: "limpeza",
+};
+function nomeEtapa(job: TrabalhoEtapa): string {
+  return job.skipCleaning ? "limpeza" : NOME_ETAPA[job.from];
+}
+const ehLimpeza = (job: TrabalhoEtapa) => nomeEtapa(job) === "limpeza";
 export function StageOutboxRunner() {
   const qc = useQueryClient();
 
@@ -25,12 +38,13 @@ export function StageOutboxRunner() {
           ...(job.reservationId ? { reservationId: job.reservationId } : {}),
           from: job.from,
           ...(job.cleaningType ? { cleaningType: job.cleaningType } : {}),
+          ...(job.skipCleaning ? { skipCleaning: true } : {}),
         },
       }),
     );
     const pos = { position: "top-center" as const };
     const refrescar = () => {
-      for (const k of ["dash-list", "cleaning-stats", "occupancy-board"]) {
+      for (const k of ["dash-list", "dash-eng", "cleaning-stats", "occupancy-board"]) {
         void qc.invalidateQueries({ queryKey: [k] });
       }
     };
@@ -44,18 +58,34 @@ export function StageOutboxRunner() {
       const id = `etapa-${e.job.rowId}`;
       if (e.tipo === "concluida") {
         refrescar();
-        if (e.job.tentativas > 0) {
-          toast.success("Limpeza sincronizada com a central", { id, description: e.job.rotulo, duration: 4000, ...pos });
+        // A etapa já tinha sido concluída por outra pessoa/IA (tela desatualizada): o servidor não reescreve nada
+        // e a tela avisa quem fez e quando, em vez de fingir que foi este toque.
+        const r = e.resultado as { alreadyDone?: boolean; doneAt?: string | null; doneNote?: string | null } | undefined;
+        if (r?.alreadyDone) {
+          const hora = r.doneAt
+            ? new Date(r.doneAt).toLocaleTimeString("pt-BR", {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: "America/Sao_Paulo",
+              })
+            : null;
+          toast.info(`${ehLimpeza(e.job) ? "Esta" : "Este"} ${nomeEtapa(e.job)} já estava ${ehLimpeza(e.job) ? "concluída" : "concluído"}`, {
+            id,
+            description: [e.job.rotulo, r.doneNote, hora ? `às ${hora}` : null].filter(Boolean).join(" · ") || undefined,
+            ...pos,
+          });
+        } else if (e.job.tentativas > 0) {
+          toast.success("Etapa sincronizada com a central", { id, description: e.job.rotulo, duration: 4000, ...pos });
         } else {
           toast.dismiss(id);
         }
       } else if (e.tipo === "pendente") {
         track({
           type: "stage_sync_pending",
-          label: "Conclusão de limpeza aguardando conexão",
+          label: "Avanço de etapa aguardando conexão",
           category: "ERROR",
           severity: "warning",
-          metadata: { rowId: e.job.rowId, tentativas: e.job.tentativas, erro: e.erro },
+          metadata: { rowId: e.job.rowId, from: e.job.from, tentativas: e.job.tentativas, erro: e.erro },
         });
         toast.message("Gravado no aparelho · sincronizando…", {
           id,
@@ -67,12 +97,12 @@ export function StageOutboxRunner() {
         refrescar();
         track({
           type: "stage_sync_rejected",
-          label: "Conclusão de limpeza recusada pelo servidor",
+          label: "Avanço de etapa recusado pelo servidor",
           category: "ERROR",
           severity: "error",
-          metadata: { rowId: e.job.rowId, erro: e.erro },
+          metadata: { rowId: e.job.rowId, from: e.job.from, erro: e.erro },
         });
-        toast.error("Não foi possível concluir a limpeza", {
+        toast.error(`Não foi possível concluir ${ehLimpeza(e.job) ? "a" : "o"} ${nomeEtapa(e.job)}`, {
           id,
           description: `${e.job.rotulo}: ${e.erro}`,
           duration: 8000,

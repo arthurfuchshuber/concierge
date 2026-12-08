@@ -134,7 +134,7 @@ import type { LucideIcon } from "lucide-react";
 import { StatHead } from "@/components/ds/StatCard";
 import { toast } from "sonner";
 import { CleaningApprovalPanel, CLEANING_APPROVALS_KEY } from "@/components/dashboard/CleaningApprovalPanel";
-import { cancelarEtapa, enfileirarEtapa, semPendentes } from "@/lib/offline/stage-outbox";
+import { aplicarPendentes, cancelarEtapa, enfileirarEtapa, semPendentes } from "@/lib/offline/stage-outbox";
 import { notifyAction } from "@/components/UndoActionBar";
 import { ReservationRecordsButton, ReservationRecordsDialog } from "@/components/dashboard/ReservationRecords";
 import { format, parse, isValid, differenceInCalendarDays } from "date-fns";
@@ -214,7 +214,6 @@ import {
   upsertArrivalStatus,
   updateGuestStayDates,
   updateGuestArrivalTime,
-  advanceArrival,
   revertArrival,
   listConcludedArrivals,
   markNoShow,
@@ -740,7 +739,6 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     });
   }, []);
   const upsertFn = useServerFn(upsertArrivalStatus);
-  const advanceFn = useServerFn(advanceArrival);
   const updateDatesFn = useServerFn(updateGuestStayDates);
   const updateTimeFn = useServerFn(updateGuestArrivalTime);
   const qc = useQueryClient();
@@ -866,7 +864,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   });
   const checkinListQ = useQuery({
     queryKey: ["dash-list", "checkin", range, activeOwnerId ?? "self"],
-    queryFn: () => listFn({ data: { kind: "checkin", range, ownerId: activeOwnerId } }),
+    queryFn: async () => aplicarPendentes("checkin", await listFn({ data: { kind: "checkin", range, ownerId: activeOwnerId } })),
     staleTime: 10_000,
     placeholderData: keepPreviousData,
     ...liveSync,
@@ -880,7 +878,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   });
   const tomorrowCheckinListQ = useQuery({
     queryKey: ["dash-list", "checkin", "tomorrow", activeOwnerId ?? "self", "top-card"],
-    queryFn: () => listFn({ data: { kind: "checkin", range: "tomorrow", ownerId: activeOwnerId } }),
+    queryFn: async () => aplicarPendentes("checkin", await listFn({ data: { kind: "checkin", range: "tomorrow", ownerId: activeOwnerId } })),
     staleTime: 10_000,
     placeholderData: keepPreviousData,
     ...liveSync,
@@ -903,7 +901,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   // filtra no cliente por período/cidade/proprietário mais abaixo.
   const kanbanCheckinListQ = useQuery({
     queryKey: ["dash-list", "checkin", "all", activeOwnerId ?? "self", "kanban-filtros"],
-    queryFn: () => listFn({ data: { kind: "checkin", range: "all", ownerId: activeOwnerId } }),
+    queryFn: async () => aplicarPendentes("checkin", await listFn({ data: { kind: "checkin", range: "all", ownerId: activeOwnerId } })),
     staleTime: 10_000,
     placeholderData: keepPreviousData,
     ...liveSync,
@@ -1347,44 +1345,6 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     onSettled: () => setBusyRowId(null),
   });
 
-  const advance = useMutation({
-    mutationFn: (v: {
-      logId?: string;
-      reservationId?: string;
-      from: "checkin" | "stay" | "checkout" | "cleaning";
-      cleaningType?: "normal" | "completa";
-      skipCleaning?: boolean;
-    }) => advanceFn({ data: v }),
-    // Sem debounce aqui: o card já se moveu de forma otimista no clique, e a
-    // recarga acontece assim que o servidor confirma — esperar 600s+ dava a
-    // impressão de que o botão "não respondia".
-    onSuccess: (res, v) => {
-      refreshDashboard(0);
-      // A etapa já tinha sido concluída por outra pessoa/IA (tela desatualizada): o servidor não reescreve
-      // nada e a tela avisa quem fez e quando, em vez de fingir que foi este clique.
-      const r = res as { alreadyDone?: boolean; doneAt?: string | null; doneNote?: string | null } | undefined;
-      if (r?.alreadyDone) {
-        const etapa =
-          v.from === "checkin" ? "check-in" : v.from === "cleaning" || v.skipCleaning ? "limpeza" : "check-out";
-        const hora = r.doneAt
-          ? new Date(r.doneAt).toLocaleTimeString("pt-BR", {
-              hour: "2-digit",
-              minute: "2-digit",
-              timeZone: "America/Sao_Paulo",
-            })
-          : null;
-        toast.info(`Este ${etapa} já estava concluído`, {
-          description: [r.doneNote, hora ? `às ${hora}` : null].filter(Boolean).join(" ") || undefined,
-        });
-      }
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Falha ao avançar card.");
-      refreshDashboard(0);
-    },
-    onSettled: () => setBusyRowId(null),
-  });
-
   const revertFn = useServerFn(revertArrival);
   const revert = useMutation({
     mutationFn: (v: {
@@ -1513,26 +1473,21 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     } else {
       optimisticMove(row, from);
     }
-    // Finalizar Limpeza: grava no aparelho e a fila entrega com retentativa,
-    // mesmo com 4G oscilando ou app fechado (`stage-outbox.ts`).
-    const viaFila = from === "cleaning" && !skipCleaning;
-    if (viaFila) {
-      setBusyRowId(null);
-      void enfileirarEtapa({
-        rowId: row.logId,
-        ...target,
-        from: "cleaning",
-        ...(cleaningType ? { cleaningType } : {}),
-        rotulo: row.propertyName ?? "Limpeza",
-      });
-    } else {
-      advance.mutate({
-        ...target,
-        from,
-        ...(cleaningType ? { cleaningType } : {}),
-        ...(skipCleaning ? { skipCleaning: true } : {}),
-      });
-    }
+    // TODO avanço do card (check-in, check-out, liberado à limpeza, limpeza
+    // concluída e "Limpeza não será realizada") grava no aparelho e a fila
+    // entrega com retentativa, mesmo com 4G oscilando ou app fechado
+    // (`stage-outbox.ts`, universal desde 08/12/2026). O card já se moveu
+    // acima; o aviso de "já estava concluído" e as recusas saem do
+    // `StageOutboxRunner`.
+    setBusyRowId(null);
+    const etapa = { from, ...(skipCleaning ? { skipCleaning: true } : {}) };
+    void enfileirarEtapa({
+      rowId: row.logId,
+      ...target,
+      ...etapa,
+      ...(cleaningType ? { cleaningType } : {}),
+      rotulo: row.propertyName ?? "Card",
+    });
     // Feedback padrão do produto: mensagem no topo + "Desfazer" por 5s.
     // Desfazer precisa devolver o card à coluna de ORIGEM. No atalho
     // "Limpeza não será realizada" o check-out é marcado como feito mesmo
@@ -1562,19 +1517,16 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
             ? "Liberado à limpeza."
             : "Limpeza concluída.";
     notifyAction(message, () => {
-      if (viaFila) {
-        void cancelarEtapa(row.logId).then((naFila) => {
-          if (naFila) {
-            refreshDashboard(0);
-            return;
-          }
-          setBusyRowId(row.logId);
-          revert.mutate({ ...target, from: stageAfter });
-        });
-        return;
-      }
-      setBusyRowId(row.logId);
-      revert.mutate({ ...target, from: stageAfter });
+      // Ainda na fila: só sai do aparelho (nada chegou ao servidor). Já entregue (ou em voo e confirmado): reverte
+      // no servidor, com as mesmas regras de permissão do "desfazer etapa".
+      void cancelarEtapa(row.logId, etapa).then((naFila) => {
+        if (naFila) {
+          refreshDashboard(0);
+          return;
+        }
+        setBusyRowId(row.logId);
+        revert.mutate({ ...target, from: stageAfter });
+      });
     });
   }
 
