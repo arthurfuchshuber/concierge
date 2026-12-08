@@ -1,0 +1,70 @@
+nome	classe_esperada	motivo
+clientSecret	FORTE	núcleo secret
+refreshToken	FORTE	núcleo token
+apiKey	FORTE	key com qualificador api
+privateKey	FORTE	key com qualificador private
+stripe_secret_key	FORTE	key com qualificador secret
+service_role_key	FORTE	key com qualificador service
+app.api_key	FORTE	separador ponto; key com qualificador api
+X-API-KEY	FORTE	cabeçalho; key com qualificador api
+x-cron-secret	FORTE	núcleo secret
+cron_secret	FORTE	núcleo secret
+password	FORTE	palavra forte isolada
+wifi_password	FORTE	domínio: senha de wi-fi
+door_code	FORTE	domínio: code com qualificador door
+lockbox_pin	FORTE	domínio: núcleo pin
+access_code	FORTE	code com qualificador access
+smtp_pass	FORTE	pass com qualificador (composto)
+basic_auth	FORTE	auth como núcleo de composto
+Authorization	FORTE	cabeçalho HTTP
+proxy-authorization	FORTE	cabeçalho HTTP
+webhook_signature	FORTE	núcleo signature
+jwt	FORTE	palavra forte isolada
+clientkey	FORTE	colado: client+key
+CLIENTKEY	FORTE	colado em maiúsculas
+smtppass	FORTE	colado: smtp+pass
+SMTPPASS	FORTE	colado em maiúsculas
+basicauth	FORTE	colado: basic+auth
+adminpass	FORTE	colado: admin+pass
+servicekey	FORTE	colado: service+key
+dbpassword	FORTE	colado com sufixo longo password
+usersession	AMBIGUO	sessão pode ser credencial portadora
+trackingcookie	AMBIGUO	cookie pode carregar identificador de sessão
+session_id	AMBIGUO	identificador de sessão
+zorbkey	AMBIGUO	colado com prefixo desconhecido
+customer_key	AMBIGUO	key com qualificador desconhecido
+key	AMBIGUO	key isolada
+auth	AMBIGUO	auth isolada (fora de SET search_path)
+cookieConsent	FRACO	núcleo consent
+sessionTimeout	FRACO	núcleo timeout
+OAuthProvider	FRACO	núcleo provider; OAuth é nome de protocolo
+token_hint	FRACO	núcleo hint
+credentials_released_pending	FRACO	núcleo pending (status)
+credentials_release_forbidden	FRACO	núcleo forbidden (código de erro)
+awaiting_authorization	FRACO	authorization com qualificador de estado
+authorization_issue	FRACO	núcleo issue
+authorization_missing	FRACO	núcleo missing
+price_keys	FRACO	key com qualificador price
+primary_key	FRACO	key com qualificador primary
+idempotency_key	FRACO	key com qualificador idempotency
+sort_key	FRACO	key com qualificador sort
+_lock_key	FRACO	key com qualificador lock (lock consultivo)
+input_tokens	FRACO	tokens com qualificador de contagem (IA)
+output_tokens	FRACO	tokens com qualificador de contagem (IA)
+max_tokens	FRACO	tokens com qualificador de contagem (IA)
+changed_keys	FRACO	keys com qualificador changed (lista de colunas)
+fiscal_signature_required	FRACO	núcleo required
+ping	NENHUM	não contém palavra sensível como componente
+authenticated	NENHUM	palavra inteira não sensível
+service_role	NENHUM	papel do Postgres
+monkey	NENHUM	palavra comum
+whiskey	NENHUM	palavra comum
+bypass	NENHUM	palavra comum
+compass	NENHUM	palavra comum
+passport	NENHUM	palavra comum
+keyboard	NENHUM	palavra comum
+oauth	NENHUM	nome de protocolo
+possession	NENHUM	palavra comum
+author	NENHUM	palavra comum
+status_code	NENHUM	code sem qualificador de acesso
+country_code	NENHUM	code sem qualificador de acesso

@@ -1,0 +1,50 @@
+caso,nomes,regra,mascarados
+F01,,,
+F02,,,
+F03,,,
+F04,,,
+F05,,,
+F06,,,
+F07,,,
+F08,,,
+F09,,,
+F10,,,
+F11,,,
+F12,,,
+F13,,,
+F14,,,
+F15,,,
+F17,,,
+F18,,,
+F19,,,
+F20,,,
+L1a,clientSecret:FORTE,booleano,'deepvalone'
+L1b,clientSecret:FORTE,booleano,'deepvaltwo'
+L1c,refreshToken:FORTE,booleano,'deepvalthree'
+L1d,apiKey:FORTE,booleano,'deepvalfour'
+L1e,privateKey:FORTE,booleano,'deepvalfive'
+L1f,clientSecret:FORTE,booleano,
+L2a,clientSecret:FORTE,booleano,'anyvalone' 'anyvaltwo'
+L2b,refreshToken:FORTE,booleano,'anyvalthree' 'anyvalfour'
+L2c,apiKey:FORTE,booleano,"'{anyvalfive,anyvalsix}'"
+L2d,clientSecret:FORTE,booleano,'anyvalseven' 'anyvaleight'
+L2e,clientSecret:FORTE,booleano,'anyvalnine' 'anyvalten'
+L3a,clientSecret:FORTE,tupla,'invvalone'
+L3b,apiKey:FORTE,tupla,'invvaltwo'
+L3c,refreshToken:FORTE,args_da_chamada,'invvalthree'
+L3d,privateKey:FORTE,pares_nao_nome,
+L3e,clientSecret:FORTE,args_da_chamada,'invvalfive'
+L3f,apiKey:FORTE,nome_e_valor,
+L4a,clientkey:FORTE,tupla,'sufvalone'
+L4b,smtppass:FORTE,tupla,'sufvaltwo'
+L4c,basicauth:FORTE,tupla,'sufvalthree'
+L4d,usersession:AMBIGUO,tupla,'sufvalfour'
+L4e,trackingcookie:AMBIGUO,tupla,'sufvalfive'
+L4f,CLIENTKEY:FORTE,tupla,'sufvalsix'
+L4g,SMTPPASS:FORTE,tupla,'sufvalseven'
+L4h,clientkey:FORTE,booleano,'sufvaleight'
+L4i,smtppass:FORTE,booleano,'sufvalnine'
+L4j,basicauth:FORTE,booleano,'sufvalten'
+L4k,usersession:AMBIGUO,booleano,'sufvaleleven'
+L4l,trackingcookie:AMBIGUO,booleano,'sufvaltwelve'
+L4m,clientkey:FORTE,par_valor:2,'sufvalthirteen'

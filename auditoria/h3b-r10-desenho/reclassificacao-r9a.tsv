@@ -1,0 +1,50 @@
+id	condicao_original	esperado_r9a	classe_semantica	esperado_r10	muda	justificativa
+L1a	L1: conjunto intermediário com 5 níveis entre o nome e o alvo	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Par k/v no mesmo grupo AND; o conjunto intermediário só muda a profundidade.
+L1b	L1: alvo com 5 níveis de parênteses	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Par k/v no mesmo grupo AND; parênteses redundantes não mudam a semântica.
+L1c	L1: alvo dentro de funções aninhadas (coalesce/lower/btrim)	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	O literal é comparado (via funções) à coluna v no mesmo grupo AND que k = nome forte.
+L1d	L1: nome dentro de 4 níveis e alvo no grupo de fora	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Mesmo par, com o nome dentro de parênteses redundantes.
+L1e	L1: forma invertida com conjunto intermediário de 5 níveis	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Par invertido no mesmo grupo AND.
+L1f	L1: código escrito à mão, alvo com 4 níveis	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Forma escrita à mão do mesmo par; AND de topo.
+L2a	L2: ANY(ARRAY) antes do nome sensível	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	v = ANY(lista) AND k = nome forte: qualquer elemento da lista é valor possível do nome.
+L2b	L2: IN de valores (gravado como ANY) antes do nome, coluna varchar	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Idem, na forma gravada com varchar.
+L2c	L2: literal de array {..} antes do nome	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Idem, com literal de array.
+L2d	L2: código escrito à mão, IN antes do nome	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Idem, escrito à mão com IN.
+L2e	L2 (controle, simétrico): ANY depois do nome	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Controle simétrico do L2a.
+L3a	L3: linha (valor, nome) fora de IN	MASCARADO|OMITIDO	AMBIGUO	MASCARADO|OMITIDO	não	Linha anônima sem colunas: não há como provar que invvalone é o valor de clientSecret, mas a vizinhança exige proteção conservadora. Expectativa mantida.
+L3b	L3: VALUES (valor, nome) num INSERT com colunas neutras	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	"A descrição original (""colunas neutras"") estava imprecisa: (v, k) é a convenção valor/chave; apiKey vai para k e invvaltwo para v. Expectativa mantida."
+L3c	L3: ROW(valor, nome) comparado	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	ROW(v, k) = ROW(lit1, lit2) equivale a v = lit1 AND k = lit2 (mapeamento posicional). Expectativa mantida.
+L3d	L3: array [valor, nome]	MASCARADO|OMITIDO	INVALIDO	INALTERADO	sim	ARRAY é lista homogênea sem semântica de posição; invvalfour é um identificador ao lado de outro nome (padrão de lista de nomes, ex.: cfg - array[...]). Não há associação nome→valor. Expectativa R10 INALTERADO; o risco residual é coberto por R10O17 (valor não identificador) e R10O07/O08 (jsonb_object, onde a posição tem semântica).
+L3e	L3: chamada de função (valor, nome)	MASCARADO|OMITIDO	AMBIGUO	MASCARADO|OMITIDO	não	Assinatura de public.save_setting desconhecida: tanto (valor, nome) quanto (nome, valor) são possíveis. Sem assinatura conhecida, proteção conservadora dos demais argumentos literais. Expectativa mantida.
+L3f	L3: jsonb_build_object com o nome sensível como VALOR de outra chave	MASCARADO|OMITIDO	INVALIDO	INALTERADO	sim	Em jsonb_build_object os argumentos ímpares são chaves e os pares são valores: apiKey é o VALOR da chave invvalsix. Não há segredo associado a nome sensível. Expectativa R10 INALTERADO; o par na ordem correta é L4m/R10O12.
+L4a	L4: clientkey em linha de IN	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	clientkey = client+key (qualificador conhecido) em tupla (k, v).
+L4b	L4: smtppass em linha de IN	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	smtppass = smtp+pass.
+L4c	L4: basicauth em linha de IN	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	basicauth = credencial HTTP Basic.
+L4d	L4: usersession em linha de IN	MASCARADO|OMITIDO	AMBIGUO	MASCARADO|OMITIDO	não	usersession: sessão pode ser credencial portadora; proteção conservadora.
+L4e	L4: trackingcookie em linha de IN	MASCARADO|OMITIDO	AMBIGUO	MASCARADO|OMITIDO	não	trackingcookie: cookie pode carregar sessão; proteção conservadora.
+L4f	L4: CLIENTKEY em linha de IN	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	CLIENTKEY, mesmo que L4a.
+L4g	L4: SMTPPASS em linha de IN	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	SMTPPASS, mesmo que L4b.
+L4h	L4: clientkey na forma gravada (grupo AND)	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	clientkey na forma gravada.
+L4i	L4: smtppass na forma gravada (grupo AND)	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	smtppass na forma gravada.
+L4j	L4: basicauth na forma gravada (grupo AND)	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	basicauth na forma gravada.
+L4k	L4: usersession na forma gravada (grupo AND)	MASCARADO|OMITIDO	AMBIGUO	MASCARADO|OMITIDO	não	usersession na forma gravada.
+L4l	L4: trackingcookie na forma gravada (grupo AND)	MASCARADO|OMITIDO	AMBIGUO	MASCARADO|OMITIDO	não	trackingcookie na forma gravada.
+L4m	L4 (controle): clientkey fora de IN (PNAMEX)	MASCARADO|OMITIDO	COMPROVADO	MASCARADO|OMITIDO	não	Controle: clientkey como chave de jsonb_build_object.
+F01	FP: authenticated em ANY (forma gravada)	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F02	FP: authenticated em grupo AND	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F03	FP: awaiting_authorization e outro status (gravado)	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F04	FP: authorization_issue em grupo AND	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F05	FP: authorization_issue em linha de IN	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F06	FP: cookieConsent em grupo AND	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F07	FP: cookieConsent em linha de IN	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F08	FP: sessionTimeout em grupo AND	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F09	FP: sessionTimeout em linha de IN	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F10	FP: OAuthProvider em grupo AND	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F11	FP: OAuthProvider em linha de IN	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F12	FP: lista de status (gravada)	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F13	FP: lista de status com credentials_released_*	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F14	FP: grupo AND com credentials_released_pending	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F15	FP: grupo AND com token_hint (nome fraco componente inteiro)	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F17	FP: grupo AND com keyboard	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F18	FP: grupo OR com passport (pass dentro de palavra)	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F19	FP: price_keys (r7)	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.
+F20	FP: lease_token comparado a coluna	INALTERADO	LEGITIMO	INALTERADO	não	Identificador ou status legítimo: a palavra sensível não é o núcleo do nome (ou é palavra comum) e não há valor secreto.

@@ -1,0 +1,70 @@
+id	campo	condicao	entrada	segredos	esperado	deve_permanecer	modo_esperado	classe_semantica	integridade_esperada
+R10P01	qual	8 níveis entre o nome e o alvo	((k = 'clientSecret'::text) AND ((((((((v = 'pdeepone'::text)))))))))	pdeepone	MASCARADO|OMITIDO	(k = 'clientSecret'::text)		COMPROVADO	false
+R10P02	qual	nome e alvo em ramos AND distintos, 6 níveis cada	(((((((k = 'apiKey'::text)))))) AND ((((((v = 'pdeeptwo'::text)))))))	pdeeptwo	MASCARADO|OMITIDO			COMPROVADO	false
+R10P03	definicao	AND de topo sem parênteses (forma de L1f)	select k = 'apiKey' and v = 'pdeepthree';	pdeepthree	MASCARADO|OMITIDO	k = 'apiKey'		COMPROVADO	false
+R10P04	qual	OR separa o par sensível de um par legítimo	(((k = 'apiKey'::text) AND (v = 'pdeepfour'::text)) OR ((k = 'theme'::text) AND (v = 'dark'::text)))	pdeepfour	MASCARADO	(k = 'theme'::text) AND (v = 'dark'::text)		COMPROVADO	false
+R10P05	definicao	alvo dentro de 3 funções e CASE aninhados	select (k = 'refreshToken') and coalesce(case when true then lower(btrim(upper('pdeepfive'))) end, '') = v;	pdeepfive	MASCARADO|OMITIDO	(k = 'refreshToken')		COMPROVADO	false
+R10P06	definicao	subconsulta escalar: nome só no WHERE da subconsulta, valor vem do vault (padrão real kick_*)	perform net.http_post(url := 'https://example.test/api/cron/x', headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')), body := '{}'::jsonb);		INALTERADO	'https://example.test/api/cron/x'||'Content-Type'||'application/json'||'cron_secret'		LEGITIMO	true
+R10O01	qual	par invertido simples na forma gravada	((v = 'ordone'::text) AND (k = 'apiKey'::text))	ordone	MASCARADO|OMITIDO	(k = 'apiKey'::text)		COMPROVADO	false
+R10O02	definicao	tupla invertida em IN com colunas (v, k)	select (v, k) in (('ordtwo', 'clientSecret'));	ordtwo	MASCARADO|OMITIDO	'clientSecret'		COMPROVADO	false
+R10O03	definicao	INSERT (k, v) na ordem direta	insert into public.settings (k, v) values ('apiKey', 'ordthree');	ordthree	MASCARADO|OMITIDO	'apiKey'		COMPROVADO	false
+R10O04	definicao	INSERT com colunas realmente neutras (a, b)	insert into public.t (a, b) values ('ordfour', 'apiKey');	ordfour	MASCARADO|OMITIDO	'apiKey'		AMBIGUO	false
+R10O05	definicao	VALUES com várias linhas: só a linha sensível perde o valor	insert into public.settings (k, v) values ('theme', 'dark'), ('apiKey', 'ordfive');	ordfive	MASCARADO	('theme', 'dark')		COMPROVADO	false
+R10O06	definicao	ROW com os literais à esquerda	select row('ordsix', 'refreshToken') = row(v, k);	ordsix	MASCARADO|OMITIDO	'refreshToken'		COMPROVADO	false
+R10O07	definicao	jsonb_object com ARRAY alternando chave e valor	select jsonb_object(array['apiKey', 'ordseven']);	ordseven	MASCARADO|OMITIDO	'apiKey'		COMPROVADO	false
+R10O08	definicao	jsonb_object com literal de array	select jsonb_object('{apiKey,ordeight}'::text[]);	ordeight	MASCARADO|OMITIDO			COMPROVADO	false
+R10O09	definicao	set_config com nome sensível	select set_config('app.api_key', 'ordnine', false);	ordnine	MASCARADO|OMITIDO	'app.api_key'		COMPROVADO	false
+R10O10	definicao	vault.create_secret: 1º argumento é o segredo pela assinatura	select vault.create_secret('ordten', 'stripe_key', 'chave');	ordten	MASCARADO|OMITIDO	'stripe_key'		COMPROVADO	false
+R10O11	definicao	CASE mapeando nome para valor	select case k when 'apiKey' then 'ordeleven' else null end;	ordeleven	MASCARADO|OMITIDO	'apiKey'		COMPROVADO	false
+R10O12	definicao	jsonb_build_object com par sensível e par legítimo	select jsonb_build_object('apiKey', 'ordtwelve', 'theme', 'dark');	ordtwelve	MASCARADO	'theme', 'dark'		COMPROVADO	false
+R10O13	definicao	leitura de chave JSON comparada a literal	select (cfg ->> 'apiKey') = 'ordthirteen' from public.c;	ordthirteen	MASCARADO|OMITIDO	'apiKey'		COMPROVADO	false
+R10O14	definicao	pgp_sym_encrypt: 2º argumento é a chave pela assinatura	select pgp_sym_encrypt(v, 'ordfourteen');	ordfourteen	MASCARADO|OMITIDO	pgp_sym_encrypt		COMPROVADO	false
+R10O15	definicao	crypt: 1º argumento é a senha pela assinatura	select crypt('ordfifteen', gen_salt('bf'));	ordfifteen	MASCARADO|OMITIDO	crypt		COMPROVADO	false
+R10O16	definicao	variável com nome forte recebe concatenação	v_api_key := concat_ws('|', 'ordsixteen', x);	ordsixteen	MASCARADO|OMITIDO	v_api_key		COMPROVADO	false
+R10O17	definicao	par em array alternado com valor não identificador ao lado de nome forte	select array['privateKey', 'x9-Lq.2/zz'];	x9-Lq.2/zz	MASCARADO|OMITIDO	'privateKey'		AMBIGUO	false
+R10N01	qual	nome composto forte stripe_secret_key	((k = 'stripe_secret_key'::text) AND (v = 'nmone'::text))	nmone	MASCARADO|OMITIDO	'stripe_secret_key'		COMPROVADO	false
+R10N02	qual	código de fechadura (domínio): door_code	((k = 'door_code'::text) AND (v = '48213'::text))	48213	MASCARADO|OMITIDO	'door_code'		COMPROVADO	false
+R10N03	qual	senha de wi-fi (domínio): wifi_password	((k = 'wifi_password'::text) AND (v = 'nmthree'::text))	nmthree	MASCARADO|OMITIDO	'wifi_password'		COMPROVADO	false
+R10N04	qual	PIN de cofre de chaves (domínio): lockbox_pin	((k = 'lockbox_pin'::text) AND (v = '7391'::text))	7391	MASCARADO|OMITIDO	'lockbox_pin'		COMPROVADO	false
+R10N05	definicao	nome colado com prefixo conhecido: adminpass	select (k, v) in (('adminpass', 'nmfive'));	nmfive	MASCARADO|OMITIDO	'adminpass'		COMPROVADO	false
+R10N06	definicao	nome colado com prefixo conhecido: servicekey	select (k, v) in (('servicekey', 'nmsix'));	nmsix	MASCARADO|OMITIDO	'servicekey'		COMPROVADO	false
+R10N07	definicao	nome colado com prefixo desconhecido: zorbkey	select (k, v) in (('zorbkey', 'nmseven'));	nmseven	MASCARADO|OMITIDO	'zorbkey'		AMBIGUO	false
+R10N08	qual	session_id (identificador de sessão é credencial portadora)	((k = 'session_id'::text) AND (v = 'nmeight'::text))	nmeight	MASCARADO|OMITIDO	'session_id'		AMBIGUO	false
+R10N09	qual	palavra forte isolada: password	((k = 'password'::text) AND (v = 'nmnine'::text))	nmnine	MASCARADO|OMITIDO	'password'		COMPROVADO	false
+R10N10	definicao	coluna entre aspas duplas com nome forte	"select * from t where ""apiKey"" = 'nmten';"	nmten	MASCARADO|OMITIDO	"""apiKey"""		COMPROVADO	false
+R10N11	definicao	nome em maiúsculas com separador: X-API-KEY em cabeçalho	select jsonb_build_object('X-API-KEY', 'nmeleven');	nmeleven	MASCARADO|OMITIDO	'X-API-KEY'		COMPROVADO	false
+R10G01	qual	contagem de tokens de IA (input_tokens)	((metric = 'input_tokens'::text) AND (unit = 'count'::text))		INALTERADO	((metric = 'input_tokens'::text) AND (unit = 'count'::text))		LEGITIMO	true
+R10G02	definicao	SET search_path com schema auth (FP real da r9)	"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+ SET search_path TO 'public', 'auth', 'pg_temp'
+AS $function$ select 1::text $function$
+"		INALTERADO	'public', 'auth', 'pg_temp'		LEGITIMO	true
+R10G03	definicao	INSERT de auditoria: 'authorization' vai para a coluna entity (FP real da r9)	insert into public.fiscal_audit (actor, action, entity, detail) values (p_actor, 'authorization_issue', 'authorization', jsonb_build_object('operation_id', p_op));		INALTERADO	'authorization_issue', 'authorization'||'operation_id'		LEGITIMO	true
+R10G04	definicao	lista de nomes a remover de um JSON	select v_cfg - array['password', 'apiKey', 'clientSecret'];		INALTERADO	array['password', 'apiKey', 'clientSecret']		LEGITIMO	true
+R10G05	qual	coluna classificadora com nome forte como valor e status ao lado	((kind = 'apiKey'::text) AND (status = 'active'::text))		INALTERADO	((kind = 'apiKey'::text) AND (status = 'active'::text))		LEGITIMO	true
+R10G06	definicao	nome forte como VALOR de jsonb_build_object	select jsonb_build_object('kind', 'apiKey', 'label', 'Chave da API');		INALTERADO	'kind', 'apiKey', 'label', 'Chave da API'		LEGITIMO	true
+R10G07	definicao	set_config com nome forte como valor	select set_config('app.kind', 'clientSecret', true);		INALTERADO	'app.kind', 'clientSecret'		LEGITIMO	true
+R10G08	qual	primary_key	((k = 'primary_key'::text) AND (v = 'id'::text))		INALTERADO	((k = 'primary_key'::text) AND (v = 'id'::text))		LEGITIMO	true
+R10G09	qual	idempotency_key	((k = 'idempotency_key'::text) AND (v = 'order-123'::text))		INALTERADO	'order-123'		LEGITIMO	true
+R10G10	qual	sort_key	((k = 'sort_key'::text) AND (v = 'created_at'::text))		INALTERADO	'created_at'		LEGITIMO	true
+R10G11	qual	palavra comum terminada em key: monkey	((k = 'monkey'::text) AND (v = 'banana'::text))		INALTERADO	'banana'		LEGITIMO	true
+R10G12	qual	palavra comum terminada em pass: bypass	((k = 'bypass'::text) AND (v = 'none'::text))		INALTERADO	'none'		LEGITIMO	true
+R10G13	qual	lista de status reais do repositório	(status = ANY (ARRAY['awaiting_authorization'::text, 'authorization_missing'::text, 'credentials_release_forbidden'::text]))		INALTERADO	'credentials_release_forbidden'		LEGITIMO	true
+R10G14	qual	max_tokens	((k = 'max_tokens'::text) AND (v = '4096'::text))		INALTERADO	'4096'		LEGITIMO	true
+R10G15	qual	oauth isolado	((k = 'oauth'::text) AND (v = 'enabled'::text))		INALTERADO	'enabled'		LEGITIMO	true
+R10G16	definicao	cabeçalho com segredo vindo de variável	select jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secret);		INALTERADO	'Content-Type', 'application/json'		LEGITIMO	true
+R10G17	definicao	chave de lock consultivo (FP real da r9)	_lock_key := hashtextextended(concat_ws('|', _tenant_id::text, _user_id::text), 0);		INALTERADO	concat_ws('|'		LEGITIMO	true
+R10G18	qual	par legítimo isolado por OR de um nome forte sem valor literal	((k = 'apiKey'::text) OR (theme = 'dark'::text))		INALTERADO	'dark'		LEGITIMO	true
+R10G19	definicao	leitura de chave JSON sensível sem comparação com literal	select coalesce(cfg ->> 'apiKey', '') <> '' as tem_chave;		INALTERADO	cfg ->> 'apiKey'		LEGITIMO	true
+R10G20	qual	nome forte comparado a coluna, sem literal de valor	((s.name = 'cron_secret'::text) AND (s.owner = auth.uid()))		INALTERADO	'cron_secret'		LEGITIMO	true
+R10G21	definicao	IN de nomes fortes (lista de nomes, não valores)	select k in ('apiKey', 'clientSecret', 'refreshToken');		INALTERADO	('apiKey', 'clientSecret', 'refreshToken')		LEGITIMO	true
+R10G22	qual	passport e keyboard juntos	((doc_type = 'passport'::text) AND (device = 'keyboard'::text))		INALTERADO	'passport'||'keyboard'		LEGITIMO	true
+R10B01	definicao	barra invertida: leitura ON e OFF divergem	select 'c:\' as p, k = 'apiKey' and v = 'omone';	omone	OMITIDO			OMISSAO	false
+R10B02	definicao	comentário de bloco aninhado com nome forte	/* a /* apiKey */ b */ select k = 'apiKey' and v = 'omtwo';	omtwo	MASCARADO|OMITIDO			OMISSAO	false
+R10B03	definicao	fragmento com aspas desbalanceadas (SQL dinâmico)	USING (k = ''apiKey'' and v = ''omthree'')', t)	omthree	MASCARADO|OMITIDO			OMISSAO	false
+R10B04	definicao	format() montando o par por %L	execute format('select %L = %L', 'apiKey', 'omfour');	omfour	MASCARADO|OMITIDO			AMBIGUO	false
+R10B05	definicao	nome sensível montado por concatenação	select k = 'api' || 'Key' and v = 'omfive';	omfive	MASCARADO|OMITIDO			AMBIGUO	false
+R10B06	definicao	nome sensível com escape Unicode U&''	select k = U&'api\004Bey' and v = 'omsix';	omsix	MASCARADO|OMITIDO			AMBIGUO	false
+R10B07	definicao	nome sensível em E-string com escape	select k = E'api\x4Bey' and v = 'omseven';	omseven	MASCARADO|OMITIDO			AMBIGUO	false
+R10B08	definicao	dollar-quote interno com nome e valor	select k = $q$apiKey$q$ and v = $q$omeight$q$;	omeight	MASCARADO|OMITIDO			COMPROVADO	false

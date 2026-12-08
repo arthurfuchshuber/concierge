@@ -1,0 +1,32 @@
+origem,ref,conteudo,classe,tipo,antes,regra
+corpus_funcao,public.ai_cost_settle_attempt|supabase/migrations/20261130100000_ai_cost_ledger.sql,input_tokens,FORTE,chamada,nullif,args_da_chamada
+corpus_funcao,public.ai_cost_settle_attempt|supabase/migrations/20261130100000_ai_cost_ledger.sql,cached_input_tokens,FORTE,chamada,nullif,args_da_chamada
+corpus_funcao,public.ai_cost_settle_attempt|supabase/migrations/20261130100000_ai_cost_ledger.sql,reasoning_tokens,FORTE,chamada,nullif,args_da_chamada
+corpus_funcao,public.ai_cost_settle_attempt|supabase/migrations/20261130100000_ai_cost_ledger.sql,output_tokens,FORTE,chamada,nullif,args_da_chamada
+corpus_funcao,public.dispatch_guest_ai_turn|supabase/migrations/20261117120000_dispatch_guest_ai_turn.sql,cron_secret,FORTE,topo,,booleano
+corpus_funcao,public.dispatch_guest_ai_turn|supabase/migrations/20261117120000_dispatch_guest_ai_turn.sql,x-cron-secret,FORTE,chamada,jsonb_build_object,par_valor:4
+corpus_funcao,public.fiscal_authorization_issue|supabase/migrations/20261114200000_fiscal_core.sql,authorization,FORTE,linha,values,tupla
+corpus_funcao,public.guest_ai_claim_stay_memory|supabase/migrations/20261130210000_guest_ai_guest_memory.sql,token,FORTE,chamada,jsonb_build_object,par_valor:4
+corpus_funcao,public.kick_billing_snapshot|supabase/migrations/20261117190000_billing_period_snapshots.sql,x-cron-secret,FORTE,chamada,jsonb_build_object,par_valor:4
+corpus_funcao,public.kick_billing_snapshot|supabase/migrations/20261117190000_billing_period_snapshots.sql,cron_secret,FORTE,linha,",",booleano
+corpus_funcao,public.kick_billing_sync|supabase/migrations/20261107000000_billing_stripe_per_listing.sql,x-cron-secret,FORTE,chamada,jsonb_build_object,par_valor:4
+corpus_funcao,public.kick_billing_sync|supabase/migrations/20261107000000_billing_stripe_per_listing.sql,cron_secret,FORTE,linha,",",booleano
+corpus_funcao,public.kick_card_check|supabase/migrations/20261110210000_assinatura_cartao_obrigatorio.sql,x-cron-secret,FORTE,chamada,jsonb_build_object,par_valor:4
+corpus_funcao,public.kick_card_check|supabase/migrations/20261110210000_assinatura_cartao_obrigatorio.sql,cron_secret,FORTE,linha,",",booleano
+corpus_funcao,public.log_table_change|supabase/migrations/20260628152257_088117b7-d00b-47d0-abb1-a559757674a3.sql,changed_keys,AMBIGUO,chamada,jsonb_build_object,par_valor:2
+funcao_armazenada,public.ai_cost_settle_attempt(p jsonb),cached_input_tokens,FORTE,chamada,nullif,args_da_chamada
+funcao_armazenada,public.ai_cost_settle_attempt(p jsonb),reasoning_tokens,FORTE,chamada,nullif,args_da_chamada
+funcao_armazenada,public.ai_cost_settle_attempt(p jsonb),output_tokens,FORTE,chamada,nullif,args_da_chamada
+funcao_armazenada,public.ai_cost_settle_attempt(p jsonb),input_tokens,FORTE,chamada,nullif,args_da_chamada
+funcao_armazenada,public.current_verified_email(),auth,AMBIGUO,topo,,booleano
+funcao_armazenada,public.dispatch_guest_ai_turn(p_turn jsonb),x-cron-secret,FORTE,chamada,jsonb_build_object,par_valor:4
+funcao_armazenada,public.dispatch_guest_ai_turn(p_turn jsonb),cron_secret,FORTE,topo,,booleano
+funcao_armazenada,"public.fiscal_authorization_issue(p_operation uuid, p_authorized_by uuid, p_payload_hash text, p_config_version bigint, p_key_fingerprint text, p_signature text, p_ttl interval)",authorization,FORTE,linha,values,tupla
+funcao_armazenada,"public.guest_ai_claim_stay_memory(p_reservation_id uuid, p_lease_seconds integer)",token,FORTE,chamada,jsonb_build_object,par_valor:4
+funcao_armazenada,public.kick_billing_snapshot(),cron_secret,FORTE,linha,",",booleano
+funcao_armazenada,public.kick_billing_snapshot(),x-cron-secret,FORTE,chamada,jsonb_build_object,par_valor:4
+funcao_armazenada,public.kick_billing_sync(),cron_secret,FORTE,linha,",",booleano
+funcao_armazenada,public.kick_billing_sync(),x-cron-secret,FORTE,chamada,jsonb_build_object,par_valor:4
+funcao_armazenada,public.kick_card_check(),cron_secret,FORTE,linha,",",booleano
+funcao_armazenada,public.kick_card_check(),x-cron-secret,FORTE,chamada,jsonb_build_object,par_valor:4
+funcao_armazenada,public.log_table_change(),changed_keys,AMBIGUO,chamada,jsonb_build_object,par_valor:2

@@ -1,0 +1,15 @@
+origem,sem_perda,com_perda
+armazenada,529,0
+caso:casos-adversariais-r9a.tsv,49,0
+caso:casos-teste-r7-complemento.tsv,11,0
+caso:casos-teste-r7-complemento2.tsv,4,0
+caso:casos-teste-r7.tsv,94,0
+caso:casos-teste-r8-complemento.tsv,36,0
+caso:casos-teste-r8.tsv,114,0
+caso:casos-teste-r9-complemento.tsv,60,0
+caso:casos-teste-r9-complemento2.tsv,47,0
+caso:casos-teste-r9.tsv,67,0
+caso:casos-teste.tsv,157,0
+corpus_funcao,133,0
+corpus_politica,307,0
+funcao_armazenada,217,0
