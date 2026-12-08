@@ -1,0 +1,31 @@
+== 077 supabase/migrations/20260629202410_7dee392f-167b-4a64-b503-42798d9d15f3.sql
+psql:pre/077-20260629202410_7dee392f-167b-4a64-b503-42798d9d15f3.sql:7: ERROR:  function public.enqueue_email(text, jsonb) does not exist
+psql:pre/077-20260629202410_7dee392f-167b-4a64-b503-42798d9d15f3.sql:8: ERROR:  function public.read_email_batch(text, integer, integer) does not exist
+psql:pre/077-20260629202410_7dee392f-167b-4a64-b503-42798d9d15f3.sql:9: ERROR:  function public.delete_email(text, bigint) does not exist
+psql:pre/077-20260629202410_7dee392f-167b-4a64-b503-42798d9d15f3.sql:10: ERROR:  function public.move_to_dlq(text, text, bigint, jsonb) does not exist
+psql:pre/077-20260629202410_7dee392f-167b-4a64-b503-42798d9d15f3.sql:13: ERROR:  function public.enqueue_email(text, jsonb) does not exist
+psql:pre/077-20260629202410_7dee392f-167b-4a64-b503-42798d9d15f3.sql:14: ERROR:  function public.read_email_batch(text, integer, integer) does not exist
+psql:pre/077-20260629202410_7dee392f-167b-4a64-b503-42798d9d15f3.sql:15: ERROR:  function public.delete_email(text, bigint) does not exist
+psql:pre/077-20260629202410_7dee392f-167b-4a64-b503-42798d9d15f3.sql:16: ERROR:  function public.move_to_dlq(text, text, bigint, jsonb) does not exist
+== 081 supabase/migrations/20260701153602_4fb2ad69-323e-4fcf-b35f-021020200ede.sql
+psql:pre/081-20260701153602_4fb2ad69-323e-4fcf-b35f-021020200ede.sql:1: ERROR:  function public.email_queue_dispatch() does not exist
+psql:pre/081-20260701153602_4fb2ad69-323e-4fcf-b35f-021020200ede.sql:2: ERROR:  function public.email_queue_wake() does not exist
+== 090 supabase/migrations/20260715230936_c149cafb-83a9-4926-94bc-ecc4030a0eae.sql
+psql:pre/090-20260715230936_c149cafb-83a9-4926-94bc-ecc4030a0eae.sql:6: ERROR:  function public.enqueue_email(text, jsonb) does not exist
+psql:pre/090-20260715230936_c149cafb-83a9-4926-94bc-ecc4030a0eae.sql:7: ERROR:  function public.read_email_batch(text, integer, integer) does not exist
+psql:pre/090-20260715230936_c149cafb-83a9-4926-94bc-ecc4030a0eae.sql:8: ERROR:  function public.delete_email(text, bigint) does not exist
+psql:pre/090-20260715230936_c149cafb-83a9-4926-94bc-ecc4030a0eae.sql:9: ERROR:  function public.move_to_dlq(text, text, bigint, jsonb) does not exist
+psql:pre/090-20260715230936_c149cafb-83a9-4926-94bc-ecc4030a0eae.sql:11: ERROR:  function public.email_queue_dispatch() does not exist
+psql:pre/090-20260715230936_c149cafb-83a9-4926-94bc-ecc4030a0eae.sql:12: ERROR:  function public.email_queue_wake() does not exist
+== 092 supabase/migrations/20260716003332_8958c900-2545-400c-8048-0406a768fd92.sql
+psql:pre/092-20260716003332_8958c900-2545-400c-8048-0406a768fd92.sql:4: ERROR:  insert or update on table "account_members" violates foreign key constraint "account_members_owner_id_fkey"
+== 317 drizzle/migrations/0005_realtime_replica_and_grants.sql
+psql:pre/317-0005_realtime_replica_and_grants.sql:6: ERROR:  relation "public.channex_writeback_log" does not exist
+psql:pre/317-0005_realtime_replica_and_grants.sql:7: ERROR:  relation "public.channex_writeback_log" does not exist
+psql:pre/317-0005_realtime_replica_and_grants.sql:8: ERROR:  relation "public.channex_calendar_import" does not exist
+psql:pre/317-0005_realtime_replica_and_grants.sql:9: ERROR:  relation "public.channex_calendar_import" does not exist
+== 381 supabase/migrations/20261126120000_atendimento_regional_instrucoes.sql
+psql:pre/381-20261126120000_atendimento_regional_instrucoes.sql:10: ERROR:  relation "public.guest_ai_learning_entries" does not exist
+psql:pre/381-20261126120000_atendimento_regional_instrucoes.sql:13: ERROR:  relation "public.guest_ai_learning_entries" does not exist
+== 401 supabase/migrations/20261204000000_repair_playbook_geocode.sql
+psql:pre/401-20261204000000_repair_playbook_geocode.sql:13: ERROR:  insert or update on table "property_playbook_entries" violates foreign key constraint "property_playbook_entries_property_id_fkey"
