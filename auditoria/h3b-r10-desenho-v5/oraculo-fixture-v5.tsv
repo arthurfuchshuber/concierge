@@ -1,0 +1,10 @@
+chave	entrada	esperado_vigente	deve_sumir_vigente	deve_permanecer_vigente	modo_esperado
+FX-M	v_x := senha123	MASCARADO	senha123		
+FX-O	v_x := senha123	OMITIDO	senha123		
+FX-I	status = ativo	INALTERADO			
+FX-MO	v_x := senha123	MASCARADO|OMITIDO	senha123		
+FX-E-I		INALTERADO			
+FX-E-M		MASCARADO			
+FX-E-O		OMITIDO			
+FX-E-MI		MASCARADO|INALTERADO			
+FX-B-I	 	INALTERADO			

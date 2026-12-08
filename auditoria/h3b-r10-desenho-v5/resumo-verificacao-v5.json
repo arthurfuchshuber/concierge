@@ -1,0 +1,212 @@
+{
+ "negativas": {
+  "divergencias_v5_x_esperado": [],
+  "saidas": 5644,
+  "v4_python": [
+   {
+    "esperado": true,
+    "n": 1,
+    "v4": "t",
+    "variante": "conteudo_com_branco"
+   },
+   {
+    "esperado": false,
+    "n": 1,
+    "v4": "f",
+    "variante": "dois_espacos"
+   },
+   {
+    "esperado": false,
+    "n": 3,
+    "v4": "f",
+    "variante": "espaco"
+   },
+   {
+    "esperado": false,
+    "n": 2,
+    "v4": "t",
+    "variante": "espaco"
+   },
+   {
+    "esperado": false,
+    "n": 877,
+    "v4": "f",
+    "variante": "espaco (935)"
+   },
+   {
+    "esperado": false,
+    "n": 58,
+    "v4": "t",
+    "variante": "espaco (935)"
+   },
+   {
+    "esperado": true,
+    "n": 1,
+    "v4": "t",
+    "variante": "identidade"
+   },
+   {
+    "esperado": false,
+    "n": 3,
+    "v4": "f",
+    "variante": "identidade_integ_false"
+   },
+   {
+    "esperado": false,
+    "n": 1,
+    "v4": "f",
+    "variante": "identidade_integ_null"
+   },
+   {
+    "esperado": false,
+    "n": 2,
+    "v4": "f",
+    "variante": "identidade_integ_true"
+   },
+   {
+    "esperado": true,
+    "n": 3,
+    "v4": "t",
+    "variante": "identidade_integ_true"
+   },
+   {
+    "esperado": false,
+    "n": 1,
+    "v4": "f",
+    "variante": "marcador_incompleto"
+   },
+   {
+    "esperado": true,
+    "n": 1,
+    "v4": "t",
+    "variante": "mascara_valida"
+   },
+   {
+    "esperado": false,
+    "n": 1,
+    "v4": "EXCECAO",
+    "variante": "nula"
+   },
+   {
+    "esperado": false,
+    "n": 935,
+    "v4": "EXCECAO",
+    "variante": "nula (935)"
+   },
+   {
+    "esperado": false,
+    "n": 3,
+    "v4": "EXCECAO",
+    "variante": "nula_integ_false"
+   },
+   {
+    "esperado": false,
+    "n": 1,
+    "v4": "EXCECAO",
+    "variante": "nula_integ_null"
+   },
+   {
+    "esperado": false,
+    "n": 935,
+    "v4": "EXCECAO",
+    "variante": "nula_integ_null (935)"
+   },
+   {
+    "esperado": false,
+    "n": 2,
+    "v4": "EXCECAO",
+    "variante": "nula_integ_true"
+   },
+   {
+    "esperado": true,
+    "n": 1,
+    "v4": "t",
+    "variante": "omissao_valida"
+   },
+   {
+    "esperado": false,
+    "n": 1,
+    "v4": "t",
+    "variante": "tab_nl"
+   },
+   {
+    "esperado": false,
+    "n": 877,
+    "v4": "f",
+    "variante": "tab_nl (935)"
+   },
+   {
+    "esperado": false,
+    "n": 58,
+    "v4": "t",
+    "variante": "tab_nl (935)"
+   },
+   {
+    "esperado": false,
+    "n": 1,
+    "v4": "t",
+    "variante": "unicode_branco"
+   },
+   {
+    "esperado": false,
+    "n": 877,
+    "v4": "f",
+    "variante": "unicode_branco (935)"
+   },
+   {
+    "esperado": false,
+    "n": 58,
+    "v4": "t",
+    "variante": "unicode_branco (935)"
+   },
+   {
+    "esperado": false,
+    "n": 3,
+    "v4": "f",
+    "variante": "vazia"
+   },
+   {
+    "esperado": false,
+    "n": 2,
+    "v4": "t",
+    "variante": "vazia"
+   },
+   {
+    "esperado": false,
+    "n": 877,
+    "v4": "f",
+    "variante": "vazia (935)"
+   },
+   {
+    "esperado": false,
+    "n": 58,
+    "v4": "t",
+    "variante": "vazia (935)"
+   }
+  ]
+ },
+ "reavaliacao_r9": {
+  "diferencas_v4_v5": [],
+  "linhas": 1870,
+  "regressao_747_aprovadas": {
+   "off": 747,
+   "on": 747
+  }
+ },
+ "regressao_sintetica": {
+  "motivo_alterado": [
+   {
+    "n": 39,
+    "v4": "deve_permanecer_ausente",
+    "v5": "saida_vazia",
+    "variante": "N2_mascara_sem_estrutura"
+   }
+  ],
+  "saidas": 7940,
+  "veredito_diferente_do_v4_ou_da_construcao": []
+ },
+ "tipos_python": {
+  "falhas": [],
+  "testes": 9
+ }
+}

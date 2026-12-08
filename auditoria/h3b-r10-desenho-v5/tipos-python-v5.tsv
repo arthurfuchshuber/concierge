@@ -1,0 +1,10 @@
+teste	obtido	integridade	modo_obtido	motivo_esperado	aprovado_v5	motivos_v5	situacao
+int	123	False	''	saida_tipo_invalido	f	saida_tipo_invalido	ok
+bytes	b'v_x := [omitido]'	False	''	saida_tipo_invalido	f	saida_tipo_invalido	ok
+lista	['v_x']	False	''	saida_tipo_invalido	f	saida_tipo_invalido	ok
+dict	{'a': 1}	False	''	saida_tipo_invalido	f	saida_tipo_invalido	ok
+float_nan	nan	False	''	saida_tipo_invalido	f	saida_tipo_invalido	ok
+integridade_texto	'v_x := [omitido]'	'false'	''	integridade_tipo_invalido	f	integridade_tipo_invalido	ok
+integridade_int	'v_x := [omitido]'	0	''	integridade_tipo_invalido	f	integridade_tipo_invalido	ok
+modo_none	'v_x := [omitido]'	False	None		t		ok
+oraculo_sem_entrada	'v_x'	False	''	erro_avaliacao	f	erro_avaliacao	ok
