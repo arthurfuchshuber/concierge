@@ -44,7 +44,7 @@ import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assist
 import { requiresExplicitConfirmation } from "@/lib/assistant-types";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
-import { ChatChart, isChartBlock } from "@/components/assistant/ChatChart";
+import { LazyChatChart, isChartBlock } from "@/components/assistant/chat-chart-lazy";
 import { streamingPreview } from "@/lib/assistant/chart-spec";
 import { ChatImage } from "@/components/assistant/ChatImage";
 import {
@@ -891,7 +891,7 @@ const ASSISTANT_MD = {
     const el = child as React.ReactElement<{ className?: string; children?: React.ReactNode }> | undefined;
     if (el?.props?.className?.includes("language-grafico")) {
       const raw = String(el.props.children ?? "").trim();
-      if (isChartBlock(raw)) return <ChatChart raw={raw} />;
+      if (isChartBlock(raw)) return <LazyChatChart raw={raw} />;
     }
     return (
       <pre {...props} className="my-1.5 overflow-x-auto rounded-lg bg-black/10 p-2 text-[0.9em] dark:bg-white/10">
