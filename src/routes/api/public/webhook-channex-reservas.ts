@@ -18,7 +18,9 @@ export const Route = createFileRoute("/api/public/webhook-channex-reservas")({
           return new Response("Unauthorized", { status: 401 });
         }
         const got = request.headers.get("x-channex-webhook-secret");
-        if (got !== expected) return new Response("Invalid secret", { status: 401 });
+        // Comparação em tempo constante (Fase 4, 08/12/2026): não vaza pelo tempo quantos caracteres acertaram.
+        const { safeEqual } = await import("@/lib/cron-auth.server");
+        if (!got || !safeEqual(got, expected)) return new Response("Invalid secret", { status: 401 });
 
         let payload: unknown = null;
         try {

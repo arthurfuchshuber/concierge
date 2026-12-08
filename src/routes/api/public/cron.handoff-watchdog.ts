@@ -2,12 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 
 /**
  * Cron do vigia de encaminhamentos sem resposta (agendar a cada 5 min). FAIL-CLOSED: sem `CRON_SECRET` configurado
- * ou com cabeçalho diferente ⇒ 401. Use o mesmo segredo/cabeçalho dos demais crons do projeto.
+ * ou com segredo diferente ⇒ 401 padronizado (`verifyCronSecret`, tempo constante). Aceita `Authorization: Bearer`
+ * ou `x-cron-secret`, como os demais crons do projeto.
  */
 async function handle(request: Request): Promise<Response> {
-  const secret = process.env["CRON_SECRET"];
-  const given = request.headers.get("x-cron-secret") ?? request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  if (!secret || given !== secret) return new Response("unauthorized", { status: 401 });
+  // Guarda canônica dos crons (Fase 4, 08/12/2026): comparação em tempo constante, Bearer ou `x-cron-secret`.
+  const { verifyCronSecret, unauthorizedCronResponse } = await import("@/lib/cron-auth.server");
+  if (!verifyCronSecret(request)) return unauthorizedCronResponse();
   const { runHandoffWatchdog } = await import("@/lib/handoff-watchdog.server");
   const out = await runHandoffWatchdog();
   return Response.json(out);
