@@ -143,7 +143,7 @@ export function ForcePasswordChangeDialog() {
 
           <div className="h-[3px] overflow-hidden rounded-[3px] bg-foreground/[0.08]" aria-hidden>
             <div
-              className="h-full bg-gradient-to-r from-[#c9a962] to-[#7fb79a] transition-[width] duration-300"
+              className="h-full bg-gradient-to-r from-warning to-success transition-[width] duration-300"
               style={{ width: `${(met / REQUIREMENTS.length) * 100}%` }}
             />
           </div>
@@ -189,7 +189,7 @@ export function ForcePasswordChangeDialog() {
                   className={cn(
                     "grid size-3.5 shrink-0 place-items-center rounded-full",
                     ok
-                      ? "bg-[#7fb79a] text-background"
+                      ? "bg-success text-success-foreground"
                       : "shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--foreground)_20%,transparent)]",
                   )}
                 >

@@ -103,9 +103,9 @@ function mergeTimeline(steps: JourneyStep[], activity: JourneyActivity[]): Timel
 }
 
 
-const SAGE = "#7fb79a";
-const ROSE = "#c98c8c";
-const AMBER = "#c9a962";
+const SAGE = "var(--color-ds-ok)";
+const ROSE = "var(--destructive)";
+const AMBER = "var(--color-ds-atencao)";
 const NODE_LABELS = ["Reserva", "Check-in", "Estadia", "Check-out", "Limpeza"];
 type NodeState = "done" | "now" | "next" | "bad" | "skip";
 

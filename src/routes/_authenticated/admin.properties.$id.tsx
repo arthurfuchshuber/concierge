@@ -2555,7 +2555,7 @@ export function RecGroup({
                       <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[13px] leading-[18px] text-muted-foreground">
                         {r.rating != null ? (
                           <>
-                            <Star className="size-[13px] shrink-0 text-[#c9a962]" strokeWidth={2} />
+                            <Star className="size-[13px] shrink-0 text-warning" strokeWidth={2} />
                             <span className="font-bold text-foreground">{Number(r.rating).toFixed(1)}</span>
                             {r.user_ratings_total ? (
                               <span className="shrink-0">({r.user_ratings_total.toLocaleString("pt-BR")})</span>
@@ -2574,7 +2574,7 @@ export function RecGroup({
                       onClick={() => (ext ? ext.onRemove() : removeAt(idx))}
                       aria-label="Excluir lugar"
                       title="Excluir lugar"
-                      className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[#c98c8c]/[0.14] text-[#c98c8c] transition-colors hover:bg-[#c98c8c]/[0.22]"
+                      className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-destructive/15 text-destructive transition-colors hover:bg-destructive/20"
                     >
                       <Trash2 className="size-4" />
                     </button>

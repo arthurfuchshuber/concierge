@@ -27,7 +27,7 @@ export function OnbProgress({ doneCount }: { doneCount: number }) {
         <span className="text-muted-foreground">
           {doneCount} de {ONB_TITLES.length} etapas
         </span>
-        <span className={pct === 100 ? "text-[#7fb79a]" : "text-foreground"}>{pct}%</span>
+        <span className={pct === 100 ? "text-success" : "text-foreground"}>{pct}%</span>
       </div>
       <div className="h-[5px] overflow-hidden rounded-full bg-foreground/[0.08]">
         <div
@@ -63,7 +63,7 @@ export function OnbStepRow({
         aria-hidden
         className={`grid size-[22px] shrink-0 place-items-center rounded-full text-[11px] font-extrabold ${
           state === "done"
-            ? "bg-[#7fb79a] text-white"
+            ? "bg-success text-success-foreground"
             : state === "current"
               ? "bg-gradient-to-br from-brand-purple to-brand-magenta text-white"
               : "text-muted-foreground shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--foreground)_25%,transparent)]"

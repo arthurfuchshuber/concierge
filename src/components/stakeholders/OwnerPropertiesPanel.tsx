@@ -527,8 +527,8 @@ export function OwnerPropertiesPanel({
               <div
                 className={`grid gap-2 rounded-sm px-[13px] py-3 ${
                   confirm.next
-                    ? "bg-[color-mix(in_oklab,#7fb79a_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,#7fb79a_25%,transparent)]"
-                    : "bg-[color-mix(in_oklab,#c98c8c_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,#c98c8c_25%,transparent)]"
+                    ? "bg-[color-mix(in_oklab,var(--color-ds-ok)_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-ds-ok)_25%,transparent)]"
+                    : "bg-[color-mix(in_oklab,var(--destructive)_7%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--destructive)_25%,transparent)]"
                 }`}
               >
                 {(confirm.next

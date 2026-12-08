@@ -20,7 +20,7 @@ export function CheckoutConfirming({
     <div className="flex min-h-[calc(100vh-160px)] items-center justify-center px-3.5 py-8 sm:px-5 lg:min-h-screen">
       <section className="ds-3d grid w-full max-w-[440px] justify-items-center gap-3 rounded-[14px] bg-card px-[22px] pb-6 pt-7 text-center">
         {late ? (
-          <span className="grid size-[46px] place-items-center rounded-full bg-[#c9a962]/[0.14]">
+          <span className="grid size-[46px] place-items-center rounded-full bg-warning/15">
             <Clock3 className="size-[22px] text-[#a8873a]" strokeWidth={1.9} />
           </span>
         ) : (

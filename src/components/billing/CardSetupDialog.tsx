@@ -202,7 +202,7 @@ export function CardSetupDialog({
           </p>
         ) : null}
         <div className="flex items-start gap-[7px] text-[11.5px] leading-[1.45] text-[var(--faint)]">
-          <Lock className="mt-px size-[13px] shrink-0 text-[#7fb79a]" />
+          <Lock className="mt-px size-[13px] shrink-0 text-success" />
           <span>Dados do cartão criptografados — nunca ficam guardados no ConciergeIA.</span>
         </div>
         <div className="grid gap-2">

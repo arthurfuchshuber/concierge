@@ -17,7 +17,7 @@ export type ProviderReportValues = {
 };
 
 const LABEL = "text-[9px] font-semibold uppercase tracking-[0.06em] text-muted-foreground";
-const AMBER = "#e2b45a";
+const AMBER = "var(--color-ds-atencao)";
 
 function money(cents: number | null | undefined) {
   if (cents == null) return "—";

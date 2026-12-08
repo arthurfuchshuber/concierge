@@ -5349,7 +5349,7 @@ function StatDisplayCard({
     sempre o laranja fraco. A janela "próximos 7 dias" é toda prevista, então
     sai toda em laranja; a dos "últimos 7 dias" sai toda em verde; um período
     que cruza hoje mistura as duas, cada parcela na sua cor. */
-const CLEANING_DONE_COLOR = "#7fb79a"; // verde sálvia (ds-ok) — realizado
+const CLEANING_DONE_COLOR = "var(--color-ds-ok)"; // verde sálvia (ds-ok) — realizado
 const CLEANING_FORECAST_COLOR = "#e2a36b"; // laranja fraco — previsto
 
 /** Qual parcela o gráfico mostra: só realizado, só previsto ou as duas. */
@@ -9373,7 +9373,7 @@ function GuestMarkGroup({ group, tone }: { group: GuestMark[]; tone: "ok" | "off
     >
       <span
         aria-hidden
-        className={`absolute inset-y-0 left-0 w-[3px] ${tone === "ok" ? "bg-ds-ok" : "bg-[#c98c8c]"}`}
+        className={`absolute inset-y-0 left-0 w-[3px] ${tone === "ok" ? "bg-ds-ok" : "bg-destructive"}`}
       />
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 space-y-0.5">

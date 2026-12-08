@@ -142,9 +142,9 @@ export function RegionalBanner({ situation }: { situation: RegionalSituation }) 
   const until = situation.expiresAt ? format(new Date(situation.expiresAt), "HH:mm") : null;
   return (
     <div className="ds-3d relative shrink-0 overflow-hidden rounded-[14px] bg-card px-3.5 py-3">
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px] bg-[#c9a962]" />
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px] bg-warning" />
       <div className="flex min-w-0 items-center gap-2">
-        <span className="inline-flex shrink-0 items-center rounded-[5px] bg-[#c9a962]/16 px-2 py-[3px] text-[10.5px] font-bold text-[#8a6a1a]">Situação Regional Ativa</span>
+        <span className="inline-flex shrink-0 items-center rounded-[5px] bg-warning/15 px-2 py-[3px] text-[10.5px] font-bold text-warning">Situação Regional Ativa</span>
         <span className="min-w-0 truncate text-[13px] font-semibold">{regionalTitle(situation)}</span>
       </div>
       <p className="mt-1.5 text-[12px] leading-[1.45] text-muted-foreground">{situation.aiText}</p>
