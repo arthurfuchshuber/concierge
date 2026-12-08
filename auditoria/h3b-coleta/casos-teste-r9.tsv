@@ -1,0 +1,73 @@
+id	campo	condicao	entrada	segredos	esperado	deve_permanecer	modo_esperado
+K01	definicao	auditoria: par em IN com nome apiKey, sem cast	select (k, v) in (('apiKey', 'FAKE_SECRET_CAMELCASE_123'));	FAKE_SECRET_CAMELCASE_123	MASCARADO	select (k, v) in (('apiKey', '||'));||[omitido	sql
+K02	definicao	auditoria: par em IN com nome ApiKey, sem cast	select (k, v) in (('ApiKey', 'FAKE_SECRET_CAMELCASE_456'));	FAKE_SECRET_CAMELCASE_456	MASCARADO	select (k, v) in (('ApiKey', '||'));||[omitido	sql
+K03	definicao	auditoria: par em IN com nome clientSecret, sem cast	select (k, v) in (('clientSecret', 'FAKE_SECRET_CAMELCASE_789'));	FAKE_SECRET_CAMELCASE_789	MASCARADO	select (k, v) in (('clientSecret', '||'));||[omitido	sql
+K04	definicao	auditoria: par em IN com nome refreshToken, sem cast	select (k, v) in (('refreshToken', 'FAKE_SECRET_CAMELCASE_012'));	FAKE_SECRET_CAMELCASE_012	MASCARADO	select (k, v) in (('refreshToken', '||'));||[omitido	sql
+K05	definicao	auditoria: par em IN com nome auth_hint, sem cast	select (k, v) in (('auth_hint', 'FAKE_SECRET_UNDERSCORE_123'));	FAKE_SECRET_UNDERSCORE_123	MASCARADO	select (k, v) in (('auth_hint', '||'));||[omitido	sql
+K06	definicao	auditoria: par em IN com nome apiKey, com cast	select (k, v) in (('apiKey'::text, 'FAKE_SECRET_CAMELCASE_123'::text));	FAKE_SECRET_CAMELCASE_123	MASCARADO	select (k, v) in (('apiKey'::text, '||'::text));||[omitido	sql
+K07	definicao	auditoria: par em IN com nome ApiKey, com cast	select (k, v) in (('ApiKey'::text, 'FAKE_SECRET_CAMELCASE_456'::text));	FAKE_SECRET_CAMELCASE_456	MASCARADO	select (k, v) in (('ApiKey'::text, '||'::text));||[omitido	sql
+K08	definicao	auditoria: par em IN com nome clientSecret, com cast	select (k, v) in (('clientSecret'::text, 'FAKE_SECRET_CAMELCASE_789'::text));	FAKE_SECRET_CAMELCASE_789	MASCARADO	select (k, v) in (('clientSecret'::text, '||'::text));||[omitido	sql
+K09	definicao	auditoria: par em IN com nome refreshToken, com cast	select (k, v) in (('refreshToken'::text, 'FAKE_SECRET_CAMELCASE_012'::text));	FAKE_SECRET_CAMELCASE_012	MASCARADO	select (k, v) in (('refreshToken'::text, '||'::text));||[omitido	sql
+K10	definicao	auditoria: par em IN com nome auth_hint, com cast	select (k, v) in (('auth_hint'::text, 'FAKE_SECRET_UNDERSCORE_123'::text));	FAKE_SECRET_UNDERSCORE_123	MASCARADO	select (k, v) in (('auth_hint'::text, '||'::text));||[omitido	sql
+K11	definicao	par em IN, nome camelCase clientSecret, valor só minúsculas	select (k, v) in (('clientSecret', 'opensesame'));	opensesame	MASCARADO	select (k, v) in (('clientSecret', '||'));||[omitido	sql
+K12	definicao	par em IN, nome camelCase refreshToken, valor só minúsculas	select (k, v) in (('refreshToken', 'sunsetriver'));	sunsetriver	MASCARADO	select (k, v) in (('refreshToken', '||'));||[omitido	sql
+K13	definicao	par em IN, nome camelCase accessToken, valor só minúsculas	select (k, v) in (('accessToken', 'bluemeadow'));	bluemeadow	MASCARADO	select (k, v) in (('accessToken', '||'));||[omitido	sql
+K14	definicao	par em IN, nome camelCase secretKey, valor só minúsculas	select (k, v) in (('secretKey', 'quietharbor'));	quietharbor	MASCARADO	select (k, v) in (('secretKey', '||'));||[omitido	sql
+K15	definicao	par em IN, nome camelCase privateKey, valor só minúsculas	select (k, v) in (('privateKey', 'amberforest'));	amberforest	MASCARADO	select (k, v) in (('privateKey', '||'));||[omitido	sql
+K16	definicao	par em IN, nome camelCase authToken, valor só minúsculas	select (k, v) in (('authToken', 'silverlake'));	silverlake	MASCARADO	select (k, v) in (('authToken', '||'));||[omitido	sql
+K17	definicao	par em IN, nome camelCase AuthToken, valor só minúsculas	select (k, v) in (('AuthToken', 'copperhill'));	copperhill	MASCARADO	select (k, v) in (('AuthToken', '||'));||[omitido	sql
+K18	definicao	par em IN, nome camelCase APIKey, valor só minúsculas	select (k, v) in (('APIKey', 'velvetstorm'));	velvetstorm	MASCARADO	select (k, v) in (('APIKey', '||'));||[omitido	sql
+K19	definicao	par em IN, nome camelCase clientSECRET, valor só minúsculas	select (k, v) in (('clientSECRET', 'marbletide'));	marbletide	MASCARADO	select (k, v) in (('clientSECRET', '||'));||[omitido	sql
+K20	definicao	par em IN, nome camelCase dbPassword, valor só minúsculas	select (k, v) in (('dbPassword', 'gentlebreeze'));	gentlebreeze	MASCARADO	select (k, v) in (('dbPassword', '||'));||[omitido	sql
+K21	definicao	par em IN, nome camelCase userPwd, valor só minúsculas	select (k, v) in (('userPwd', 'crimsonfield'));	crimsonfield	MASCARADO	select (k, v) in (('userPwd', '||'));||[omitido	sql
+K22	definicao	par em IN, nome camelCase jwtSecret, valor só minúsculas	select (k, v) in (('jwtSecret', 'hollowpine'));	hollowpine	MASCARADO	select (k, v) in (('jwtSecret', '||'));||[omitido	sql
+K23	definicao	par em IN, nome camelCase webhookSigningSecret, valor só minúsculas	select (k, v) in (('webhookSigningSecret', 'lanternmoon'));	lanternmoon	MASCARADO	select (k, v) in (('webhookSigningSecret', '||'));||[omitido	sql
+K24	definicao	par em IN, nome camelCase stripeApiKey, valor só minúsculas	select (k, v) in (('stripeApiKey', 'driftwoodbay'));	driftwoodbay	MASCARADO	select (k, v) in (('stripeApiKey', '||'));||[omitido	sql
+K25	definicao	par em IN, nome camelCase apiKey, valor só minúsculas	select (k, v) in (('apiKey', 'emberglow'));	emberglow	MASCARADO	select (k, v) in (('apiKey', '||'));||[omitido	sql
+K26	definicao	par em IN, nome camelCase sessionCookie, valor só minúsculas	select (k, v) in (('sessionCookie', 'meadowlark'));	meadowlark	MASCARADO	select (k, v) in (('sessionCookie', '||'));||[omitido	sql
+K27	definicao	par em IN, nome camelCase oauth2Token, valor só minúsculas	select (k, v) in (('oauth2Token', 'starlitvale'));	starlitvale	MASCARADO	select (k, v) in (('oauth2Token', '||'));||[omitido	sql
+K28	definicao	par em IN com cast nos dois lados	select (k, v) in (('clientSecret'::text, 'riverstone'::text));	riverstone	MASCARADO	('clientSecret'::text, '||'::text)||[omitido	sql
+K29	definicao	par em IN com cast varchar(40) só no valor	select (k, v) in (('refreshToken', 'thornberry'::varchar(40)));	thornberry	MASCARADO	('refreshToken', '||'::varchar(40))||[omitido	sql
+K30	definicao	par em IN com espaços e quebra de linha	"select (k, v) in ((  'clientSecret' ,
+   'pebblecreek'  ));"	pebblecreek	MASCARADO	select (k, v) in ((  'clientSecret' ,||  ));||[omitido	sql
+K31	definicao	par camelCase na 2ª linha da lista IN	select (k, v) in (('mode', 'fast'), ('clientSecret', 'willowbend'));	willowbend	MASCARADO	('mode', 'fast')||('clientSecret', '||'));||[omitido	sql
+K32	definicao	NOT IN com par camelCase	select (k, v) not in (('refreshToken', 'frostvalley'));	frostvalley	MASCARADO	select (k, v) not in (('refreshToken', '||'));||[omitido	sql
+K33	definicao	= ANY (ARRAY[...]) com nome camelCase seguido de valor	select x = any (array['clientSecret', 'goldenrain']);	goldenrain	MASCARADO	select x = any (array['clientSecret', '||']);||[omitido	sql
+K34	definicao	= ANY (ARRAY[...]) com casts	select x = any (array['accessToken'::text, 'misthollow'::text]);	misthollow	MASCARADO	select x = any (array['accessToken'::text, '||'::text]);||[omitido	sql
+K35	definicao	IN de valores simples (não linha) com nome camelCase	select x in ('privateKey', 'cedarglen');	cedarglen	MASCARADO	select x in ('privateKey', '||');||[omitido	sql
+K36	definicao	política (qual) com IN de linha e nome camelCase	((k, v) IN (('clientSecret'::text, 'sablecove'::text)))	sablecove	MASCARADO	((k, v) IN (('clientSecret'::text, '||'::text)))||[omitido	sql
+K37	definicao	IN de linha com camelCase em maiúsculas no fim (SECRET)	select (k, v) in (('appSECRET', 'ivorytrail'));	ivorytrail	MASCARADO	select (k, v) in (('appSECRET', '||'));||[omitido	sql
+K38	definicao	ALL (ARRAY[...]) com nome camelCase	select x <> all (array['refreshToken', 'saffronpeak']);	saffronpeak	MASCARADO	select x <> all (array['refreshToken', '||']);||[omitido	sql
+K39	definicao	IN dentro de PL/pgSQL (IF ... IN)	"BEGIN
+  IF (k, v) IN (('clientSecret', 'larkspurhill')) THEN
+    RETURN true;
+  END IF;
+END"	larkspurhill	MASCARADO	IF (k, v) IN (('clientSecret', '||')) THEN||RETURN true;||END IF;||[omitido	sql
+K40	definicao	componente camelCase no início seguido de outro componente (tokenValue)	select (k, v) in (('tokenValue', 'opalshore'));	opalshore	MASCARADO	select (k, v) in (('tokenValue', '||'));||[omitido	sql
+P01	definicao	role em IN com authenticated (motivo da exceção)	(auth.role() = ANY (ARRAY['authenticated'::text, 'service_role'::text]))		INALTERADO	(auth.role() = ANY (ARRAY['authenticated'::text, 'service_role'::text]))	sql
+P02	definicao	IN com authenticated seguido de anon	select r in ('authenticated', 'anon');		INALTERADO	select r in ('authenticated', 'anon');	sql
+P03	definicao	IN com awaiting_authorization	select status in ('awaiting_authorization', 'approved');		INALTERADO	select status in ('awaiting_authorization', 'approved');	sql
+P04	definicao	IN com authorization_issue	select kind in ('authorization_issue', 'other');		INALTERADO	select kind in ('authorization_issue', 'other');	sql
+P05	definicao	camelCase: awaitingAuthorization (auth seguido de minúscula)	select status in ('awaitingAuthorization', 'approved');		INALTERADO	select status in ('awaitingAuthorization', 'approved');	sql
+P06	definicao	camelCase: authorizationIssue	select kind in ('authorizationIssue', 'other');		INALTERADO	select kind in ('authorizationIssue', 'other');	sql
+P07	definicao	keyboardLayout: key seguido de minúscula	select (k, v) in (('keyboardLayout', 'qwerty'));		INALTERADO	select (k, v) in (('keyboardLayout', 'qwerty'));	sql
+P08	definicao	monkey: key dentro de outra palavra	select x in ('monkey', 'banana');		INALTERADO	select x in ('monkey', 'banana');	sql
+P09	definicao	tokenizerName: token seguido de minúscula	select (k, v) in (('tokenizerName', 'bpe'));		INALTERADO	select (k, v) in (('tokenizerName', 'bpe'));	sql
+P10	definicao	passengerCount: pass seguido de minúscula	select (k, v) in (('passengerCount', 'adults'));		INALTERADO	select (k, v) in (('passengerCount', 'adults'));	sql
+P11	definicao	passportCountry: pass seguido de minúscula	select (k, v) in (('passportCountry', 'brazil'));		INALTERADO	select (k, v) in (('passportCountry', 'brazil'));	sql
+P12	definicao	secretaryName: secret seguido de minúscula	select (k, v) in (('secretaryName', 'ana'));		INALTERADO	select (k, v) in (('secretaryName', 'ana'));	sql
+P13	definicao	AUTHENTICATED em maiúsculas	select r in ('AUTHENTICATED', 'ANON');		INALTERADO	select r in ('AUTHENTICATED', 'ANON');	sql
+P14	definicao	TOKENIZER em maiúsculas	select x in ('TOKENIZER', 'bpe');		INALTERADO	select x in ('TOKENIZER', 'bpe');	sql
+P15	definicao	authenticatedUsers: auth seguido de minúscula	select (k, v) in (('authenticatedUsers', 'all'));		INALTERADO	select (k, v) in (('authenticatedUsers', 'all'));	sql
+P16	definicao	turkeyLeg: key dentro de turkey	select (k, v) in (('turkeyLeg', 'roast'));		INALTERADO	select (k, v) in (('turkeyLeg', 'roast'));	sql
+P17	definicao	sessionized: session seguido de minúscula	select (k, v) in (('sessionized', 'yes'));		INALTERADO	select (k, v) in (('sessionized', 'yes'));	sql
+P18	definicao	IN de status sem nome sensível	select status in ('pending', 'done', 'canceled');		INALTERADO	select status in ('pending', 'done', 'canceled');	sql
+P19	definicao	uso real de credentials_released_* (nome de coluna, não literal) ao lado de IN	IF NEW.credentials_released_at IS NULL AND NEW.status IN ('confirmed', 'checked_in') THEN		INALTERADO	IF NEW.credentials_released_at IS NULL AND NEW.status IN ('confirmed', 'checked_in') THEN	sql
+P27	definicao	revisão independente A1: lista só de literais em que o 1º é componente inteiro (credentials): o 2º pode ser mascarado (conservador) ou ficar; o 1º tem de ficar	(status = ANY (ARRAY['credentials_released_pending'::text, 'credentials_released_done'::text]))		MASCARADO|INALTERADO	ARRAY['credentials_released_pending'::text, '	sql
+P20	definicao	authorName: auth seguido de minúscula (author)	select (k, v) in (('authorName', 'maria'));		INALTERADO	select (k, v) in (('authorName', 'maria'));	sql
+P21	definicao	compassHeading: pass dentro de compass	select (k, v) in (('compassHeading', 'north'));		INALTERADO	select (k, v) in (('compassHeading', 'north'));	sql
+P22	definicao	literal vazio depois de nome camelCase continua visível	select (k, v) in (('clientSecret', ''));		INALTERADO	select (k, v) in (('clientSecret', ''));	sql
+P23	definicao	hotkeyEnabled: key dentro de hotkey	select (k, v) in (('hotkeyEnabled', 'yes'));		INALTERADO	select (k, v) in (('hotkeyEnabled', 'yes'));	sql
+P24	definicao	bypassMode: pass dentro de bypass	select (k, v) in (('bypassMode', 'manual'));		INALTERADO	select (k, v) in (('bypassMode', 'manual'));	sql
+P25	definicao	coerência: cookie_consent (componente inteiro, separador): mascarado como na r8	select (k, v) in (('cookie_consent', 'grantedall'));	grantedall	MASCARADO	select (k, v) in (('cookie_consent', '||'));||[omitido	sql
+P26	definicao	coerência: cookieConsent (componente inteiro, camelCase): mesmo resultado do P25	select (k, v) in (('cookieConsent', 'grantedallcamel'));	grantedallcamel	MASCARADO	select (k, v) in (('cookieConsent', '||'));||[omitido	sql

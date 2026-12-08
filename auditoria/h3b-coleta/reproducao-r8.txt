@@ -1,0 +1,19 @@
+# Reprodução com o motor r8 intacto (bloco4.sql SHA-256 16d764c3…), PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1), campo definicao (modo SQL)
+# Gerado por: python3 dbg8.py definicao <entradas>  (08/12/2026, antes de qualquer mudança no motor)
+ id | modo | motivo_modo_texto |                               mascarado                               | residuais 
+----+------+-------------------+-----------------------------------------------------------------------+-----------
+ 0  | sql  |                   | select (k, v) in (('apiKey', '[omitido:literal]'));                   | 
+ 1  | sql  |                   | select (k, v) in (('ApiKey', '[omitido:literal]'));                   | 
+ 10 | sql  |                   | select (k, v) in (('apiKey', '[omitido]'));                           | 
+ 11 | sql  |                   | select jsonb_build_object('clientSecret', '[omitido]');               | 
+ 2  | sql  |                   | select (k, v) in (('clientSecret', '[omitido:literal]'));             | 
+ 3  | sql  |                   | select (k, v) in (('refreshToken', '[omitido:literal]'));             | 
+ 4  | sql  |                   | select (k, v) in (('auth_hint', '[omitido:literal]'));                | 
+ 5  | sql  |                   | select (k, v) in (('apiKey'::text, '[omitido:literal]'::text));       | 
+ 6  | sql  |                   | select (k, v) in (('clientSecret'::text, '[omitido:literal]'::text)); | 
+ 7  | sql  |                   | select (k, v) in (('refreshToken'::text, '[omitido:literal]'::text)); | 
+ 8  | sql  |                   | select (k, v) in (('clientSecret', 'opensesame'));                    | 
+ 9  | sql  |                   | select (k, v) in (('refreshToken', 'sunsetriver'));                   | 
+(12 rows)
+
+ 
