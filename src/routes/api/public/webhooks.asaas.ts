@@ -1,16 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { safeEqual } from "@/lib/cron-auth.server";
 
 /**
  * Webhook do Asaas (envio sequencial). Valida o token `asaas-access-token` e, a cada aviso,
  * puxa só o extrato recente (incremental, idempotente). Substitui a busca periódica.
  */
-function safeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
-
 export const Route = createFileRoute("/api/public/webhooks/asaas")({
   server: {
     handlers: {

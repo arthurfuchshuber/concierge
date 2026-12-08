@@ -7,18 +7,46 @@
 type Bucket = { count: number; resetAt: number };
 const buckets = new Map<string, Bucket>();
 
+/**
+ * Teto de memória do limitador (Fase 4, 08/12/2026). Workers de vida longa acumulavam até 10.000 chaves
+ * antes de qualquer limpeza. Agora, passando de `PUBLIC_RATE_PURGE_AT` chaves, o mapa é varrido e as janelas
+ * vencidas (`resetAt <= now`) saem na mesma passada. A varredura tem custo linear, por isso só roda quando um
+ * bucket NOVO entra; chaves já existentes e dentro da janela não pagam nada.
+ */
+export const PUBLIC_RATE_PURGE_AT = 2_000;
+
+/** Remove as janelas vencidas; devolve quantas saíram. */
+function purgeExpiredBuckets(now: number): number {
+  let removed = 0;
+  for (const [k, v] of buckets) {
+    if (v.resetAt <= now) {
+      buckets.delete(k);
+      removed += 1;
+    }
+  }
+  return removed;
+}
+
 export function allowPublicRate(key: string, max: number, windowMs: number): boolean {
   const now = Date.now();
   const b = buckets.get(key);
   if (!b || b.resetAt <= now) {
+    if (buckets.size >= PUBLIC_RATE_PURGE_AT) purgeExpiredBuckets(now);
     buckets.set(key, { count: 1, resetAt: now + windowMs });
-    if (buckets.size > 10_000) {
-      for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
-    }
     return true;
   }
   b.count += 1;
   return b.count <= max;
+}
+
+/** Só para testes: quantas chaves o limitador em memória guarda agora. */
+export function __publicRateBucketCountForTests(): number {
+  return buckets.size;
+}
+
+/** Só para testes: zera o limitador em memória. */
+export function __resetPublicRateForTests(): void {
+  buckets.clear();
 }
 
 /**
