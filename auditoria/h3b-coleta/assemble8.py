@@ -21,12 +21,12 @@ head=s[:hdr_end]; body=s[hdr_end:]
 i=body.index("from (\n")+len("from (\n"); j=body.rindex(") b\norder by")
 union=body[i:j]
 order=body[body.rindex("array[")+6:body.rindex("], b.consulta")]
-head=head.replace("-- Somente leitura: um único SELECT, sem nenhuma escrita.\n","-- Somente leitura: um único SELECT, sem nenhuma escrita. Revisão 7 (consultas idênticas desde a revisão 2; muda só o motor de proteção).\n"+HDR)
+head=head.replace("-- Somente leitura: um único SELECT, sem nenhuma escrita.\n","-- Somente leitura: um único SELECT, sem nenhuma escrita. Revisão 8 (consultas idênticas desde a revisão 2; muda só o motor de proteção).\n"+HDR)
 b1=head+"with recursive b0 as (\n  select u.consulta as id, u.consulta, u.descricao, u.resultado\n  from (\n"+union+"  ) u\n),\n"+ENGINE+"\n"+final_std(order)
 open('bloco1.sql','w').write(b1)
 # ---------- bloco 3
 s=open('bloco3.r5.sql').read()
-s=s.replace("-- Somente leitura: um único SELECT, sem nenhuma escrita.\n","-- Somente leitura: um único SELECT, sem nenhuma escrita. Revisão 7 (consultas idênticas desde a revisão 2; muda só o motor de proteção).\n"+HDR,1)
+s=s.replace("-- Somente leitura: um único SELECT, sem nenhuma escrita.\n","-- Somente leitura: um único SELECT, sem nenhuma escrita. Revisão 8 (consultas idênticas desde a revisão 2; muda só o motor de proteção).\n"+HDR,1)
 assert s.count("\nwith par as (")==1; s=s.replace("\nwith par as (","\nwith recursive par as (",1)
 k=s.index("select b.consulta, b.descricao,\n       jsonb_array_length(b.resultado)")
 pre=s[:k]; body=s[k:]
@@ -45,7 +45,7 @@ NAMES="""('user_can_access_property', 'member_can_see_property', 'member_sees_al
                     'internal_set_checkin_credentials_release', 'internal_set_late_checkout',
                     'merge_duplicate_stay', '_may_inspect_user')"""
 assert NAMES in open('bloco2.r5.sql').read()
-b2=f"""-- BLOCO 2 de 4 · Definições das funções (Q6) · revisão 7
+b2=f"""-- BLOCO 2 de 4 · Definições das funções (Q6) · revisão 8
 -- Somente leitura: um único SELECT, sem nenhuma escrita. Uma linha por função.
 {HDR}--   * Aqui a definição inteira (pg_get_functiondef) é lida no modo SQL quando a estrutura permite.
 --     As colunas definicao_integral, situacao_da_definicao, modo_da_definicao e motivo_do_modo_texto dizem
@@ -102,7 +102,7 @@ order by b.id::integer;
 open('bloco2.sql','w').write(b2)
 # ---------- bloco 4
 F="j.jobname ilike any (array['%auto-checkout%', '%ops-push%'])"
-b4=f"""-- BLOCO 4 de 4 · Crons e configuração (Q13a, Q13b, Q13c e complemento Q15c) · revisão 7
+b4=f"""-- BLOCO 4 de 4 · Crons e configuração (Q13a, Q13b, Q13c e complemento Q15c) · revisão 8
 -- Somente leitura: um único SELECT, sem nenhuma escrita.
 -- Fica separado porque o acesso ao esquema "cron" pode ser negado; se der erro de permissão,
 -- os blocos 1 a 3 continuam valendo.

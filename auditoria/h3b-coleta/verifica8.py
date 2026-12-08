@@ -1,8 +1,8 @@
 # Verificações dos 4 blocos (saídas reais em ON e OFF) e da estrutura dos arquivos. Gera verificacao-blocos.md.
 import csv,json,hashlib,re,subprocess,sqlparse
 csv.field_size_limit(10**9)
-L=["# Verificação dos quatro blocos (revisão 7) — gerada por `verifica7.py` a partir das saídas reais","",
-   "Banco local descartável `t7` (PostgreSQL 16.15, UTF-8) com `fixture-local.sql` e `fixture-local-r7.sql`; sessão com `default_transaction_read_only = on`.",""]
+L=["# Verificação dos quatro blocos (revisão 8) — gerada por `verifica8.py` a partir das saídas reais","",
+   "Banco local descartável `t8` (PostgreSQL 16.15, UTF-8) com `fixture-local.sql`, `fixture-local-r7.sql` e `fixture-local-r8.sql`; sessão com `default_transaction_read_only = on`.",""]
 A="-- ===== MOTOR DE PROTEÇÃO"; Z="-- ===== FIM DO MOTOR ====="
 eng={}
 for n in (1,2,3,4):
@@ -21,9 +21,9 @@ for f in ['bloco1.sql','bloco2.sql','bloco3.sql','bloco4.sql','teste-mascara.sql
     L.append(f"| {f} | {sc} | {len(st)} instrução(ões); DML fora de literais/comentários: {', '.join(dml) or 'nenhuma'}; DDL: {', '.join(ddl) or 'nenhuma'} |")
 L+=["","Além disso, todos rodaram com `default_transaction_read_only = on`, em que o PostgreSQL recusa qualquer escrita.",""]
 # 3. saídas
-segs=[x.strip() for x in open('segredos-semeados.txt')]+[x.strip() for x in open('segredos-semeados-r7.txt')]
+segs=[x.strip() for x in open('segredos-semeados.txt')]+[x.strip() for x in open('segredos-semeados-r7.txt')]+[x.strip() for x in open('segredos-semeados-r8.txt')]
 segs=[s for s in segs if s]
-dev=[x.rstrip('\n') for x in open('devem-aparecer-r7.txt') if x.strip()]
+dev=[x.rstrip('\n') for f in ('devem-aparecer-r7.txt','devem-aparecer-r8.txt') for x in open(f) if x.strip()]
 L+=["## 3. Saídas dos blocos em ON e OFF","","| Bloco | Linhas ON/OFF | stderr ON/OFF (bytes) | Segredos semeados encontrados | ON e OFF byte a byte | Diferenças fora de `standard_conforming_strings` |","|---|---|---|---|---|---|"]
 for n in (1,2,3,4):
     on=open(f'saida-bloco{n}-on.csv').read(); off=open(f'saida-bloco{n}-off.csv').read()
@@ -44,8 +44,8 @@ for n in (1,2,3,4):
     same=on==off; rest_same=norm2(ron)==norm2(roff)
     L.append(f"| {n} | {len(ron)}/{len(roff)} | {eon}/{eoff} | {len(found)} de {len(segs)} {found if found else ''} | {'sim' if same else 'não'} | {'nenhuma' if rest_same else 'HÁ DIFERENÇAS'} |")
 q6=open('saida-bloco2-on.csv').read()
-L+=["",f"Segredos semeados verificados: {len(segs)} (`segredos-semeados.txt` + `segredos-semeados-r7.txt`).",""]
-L+=["## 4. Trechos legítimos que devem aparecer na Q6 (`devem-aparecer-r7.txt`)","","| Trecho | Ocorrências na saída do bloco 2 (ON) |","|---|---|"]+[f"| `{d}` | {q6.count(d.replace(chr(34),chr(34)*2))} |" for d in dev]
+L+=["",f"Segredos semeados verificados: {len(segs)} (`segredos-semeados.txt` + `segredos-semeados-r7.txt` + `segredos-semeados-r8.txt`).",""]
+L+=["## 4. Trechos legítimos que devem aparecer na Q6 (`devem-aparecer-r7.txt` + `devem-aparecer-r8.txt`)","","| Trecho | Ocorrências na saída do bloco 2 (ON) |","|---|---|"]+[f"| `{d}` | {q6.count(d.replace(chr(34),chr(34)*2))} |" for d in dev]
 L+=["","## 5. Q6 por função (bloco 2, ON)","","| Função | Integral | Situação | Modo | Motivo do modo texto |","|---|---|---|---|---|"]
 for r in csv.DictReader(open('saida-bloco2-on.csv')):
     L.append(f"| {r['funcao']} | {r['definicao_integral']} | {r['situacao_da_definicao']} | {r['modo_da_definicao']} | {r['motivo_do_modo_texto']} |")
@@ -54,3 +54,14 @@ for n in (1,3,4):
     for r in csv.DictReader(open(f'saida-bloco{n}-on.csv')):
         L.append(f"| {n} | {r['consulta']} | {r['textos_alterados_pela_mascara']} | {r['textos_omitidos_inteiros']} | {r['campos_sql_lidos_por_contexto']} | {r['campos_sql_em_modo_texto']} | `{r['textos_nao_exibidos_integralmente']}` |")
 open('verificacao-blocos.md','w').write('\n'.join(L)+'\n'); print('\n'.join(L))
+# Nota sobre o sqlparse no arquivo de testes: lista onde estão as palavras DDL que ele acusou
+import sqlparse
+from sqlparse import tokens as T
+txt=open('teste-mascara.sql').read(); toks=list(sqlparse.lexer.tokenize(txt)); pos=0; ctx=[]
+for t,v in toks:
+    i=txt.find(v,pos) if t in T.Keyword.DDL else -1
+    if i>=0: ctx.append(txt[max(0,i-90):i+30].replace('\n','⏎').replace('`',"'"))
+    pos+=len(v)
+L2=["","## 7. Nota: palavras DDL acusadas pelo sqlparse em `teste-mascara.sql`","",
+    "O analisador léxico do sqlparse perde a sincronia em literais `E''` com barras invertidas da lista de casos e passa a ler texto de dentro dos literais como código. Todas as ocorrências estão dentro da lista `VALUES` de casos fictícios (entrada dos testes), não em comandos. O `scan.py` (que remove literais e comentários pela gramática do PostgreSQL) não acha nenhum comando, e o arquivo rodou com `default_transaction_read_only = on`. Contexto de cada ocorrência:",""]+[f"- `{c}`" for c in ctx]
+open('verificacao-blocos.md','a').write('\n'.join(L2)+'\n')

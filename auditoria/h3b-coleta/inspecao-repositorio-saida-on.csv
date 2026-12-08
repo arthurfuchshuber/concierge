@@ -34,7 +34,22 @@ funcao,public.fiscal_attempt_record_payload,supabase/migrations/20261114200000_f
 funcao,public.fiscal_attempt_record_response,supabase/migrations/20261114200000_fiscal_core.sql,2612,sql,,INALTERADO,
 funcao,public.fiscal_attempt_sweep_unknown,supabase/migrations/20261114200000_fiscal_core.sql,494,sql,,INALTERADO,
 funcao,public.fiscal_attempt_transition_allowed,supabase/migrations/20261114200000_fiscal_core.sql,159,sql,,INALTERADO,
-funcao,public.fiscal_authorization_issue,supabase/migrations/20261114200000_fiscal_core.sql,1540,sql,,INALTERADO,
+funcao,public.fiscal_authorization_issue,supabase/migrations/20261114200000_fiscal_core.sql,1540,sql,,MASCARADO,"
+declare v_op public.fiscal_operations; v_id uuid := gen_random_uuid();
+begin
+  select * into v_op from public.fiscal_operations where id = p_operation for update;
+  if not found then raise exception 'fiscal_operation_not_found' using errcode = 'P0001'; end if;
+  if v_op.state <> 'awaiting_authorization' then raise exception 'fiscal_operation_state: %', v_op.state using errcode = 'P0001'; end if;
+  if p_payload_hash is distinct from v_op.payload_hash then raise exception 'fiscal_payload_mismatch' using errcode = 'P0001'; end if;
+  if p_ttl is null or p_ttl <= interval '0' or p_ttl > interval '60 minutes' then raise exception 'fiscal_ttl_invalid' using errcode = 'P0001'; end if;
+  if p_signature is null or length(p_signature) < 16 or p_key_fingerprint is null then raise exception 'fiscal_signature_required' using errcode = 'P0001'; end if;
+  insert into public.fiscal_operation_authorizations (id, operation_id, owner_id, authorized_by, payload_hash, config_version, key_fingerprint, signature, created_at, expires_at)
+  values (v_id, p_operation, v_op.owner_id, p_authorized_by, p_payload_hash, p_config_version, p_key_fingerprint, p_signature, clock_timestamp(), clock_timestamp() + p_ttl);
+  update public.fiscal_operations set state = 'authorized_by_human' where id = p_operation;
+  insert into public.fiscal_audit (owner_id, actor, action, entity, entity_id, detail)
+  values (v_op.owner_id, p_authorized_by, 'authorization_issue', '[omitido]', v_id, jsonb_build_object('operation_id', p_operation));
+  return v_id;
+end "
 funcao,public.fiscal_document_apply_query,supabase/migrations/20261114200000_fiscal_core.sql,3379,sql,,INALTERADO,
 funcao,public.fiscal_document_transition_allowed,supabase/migrations/20261114200000_fiscal_core.sql,728,sql,,INALTERADO,
 funcao,public.fiscal_file_guard,supabase/migrations/20261114220000_fiscal_document_files.sql,478,sql,,INALTERADO,
@@ -111,7 +126,34 @@ funcao,public.property_is_published,supabase/migrations/20260802205327_74c56536-
 funcao,public.property_playbook_entries_touch,supabase/migrations/20261204140000_security_linter_and_drift_cleanup.sql,52,sql,,INALTERADO,
 funcao,public.public_rate_hit,supabase/migrations/20261031190000_public_rate_limit_shared.sql,667,sql,,INALTERADO,
 funcao,public.record_property_slug_change,supabase/migrations/20260804172955_b597a154-6b2d-4ecb-9eee-fa2590cdbbf1.sql,374,sql,,INALTERADO,
-funcao,public.replace_permission_assignment,supabase/migrations/20260805015840_7f330422-4f5b-43b4-adad-aeb183188e7f.sql,838,sql,,INALTERADO,
+funcao,public.replace_permission_assignment,supabase/migrations/20260805015840_7f330422-4f5b-43b4-adad-aeb183188e7f.sql,838,sql,,MASCARADO,"
+DECLARE
+  _result public.permission_assignments;
+  _lock_key bigint;
+BEGIN
+  _lock_key := hashtextextended(
+    concat_ws([omitido], _tenant_id::text, _user_id::text, _permission_node_id::text, _scope_type::text, coalesce(_scope_id::text, [omitido])),
+    0
+  );
+  PERFORM pg_advisory_xact_lock(_lock_key);
+
+  DELETE FROM public.permission_assignments
+  WHERE tenant_id = _tenant_id
+    AND user_id = _user_id
+    AND permission_node_id = _permission_node_id
+    AND scope_type = _scope_type
+    AND scope_id IS NOT DISTINCT FROM _scope_id;
+
+  INSERT INTO public.permission_assignments (
+    tenant_id, user_id, permission_node_id, access_level, scope_type, scope_id, created_by
+  ) VALUES (
+    _tenant_id, _user_id, _permission_node_id, _access_level, _scope_type, _scope_id, _created_by
+  )
+  RETURNING * INTO _result;
+
+  RETURN _result;
+END;
+"
 funcao,public.search_ai_kb_chunks_text,supabase/migrations/20260803231842_d0a438be-fb4b-4c54-81ac-c3d415270c7b.sql,399,sql,,INALTERADO,
 funcao,public.search_ai_memories_text,supabase/migrations/20260803235518_104c2758-8588-4d0c-bdfc-eb180a339515.sql,648,sql,,INALTERADO,
 funcao,public.search_ai_system_docs_text,supabase/migrations/20260917213135_050505ed-8264-44ff-8ff7-d60e5097f6eb.sql,338,sql,,INALTERADO,

@@ -1,4 +1,25 @@
 consulta,funcao,argumentos,security_definer,volatilidade,configuracao,tamanho_original_da_definicao,textos_alterados_pela_mascara,textos_omitidos_inteiros,definicao_integral,situacao_da_definicao,modo_da_definicao,motivo_do_modo_texto,textos_nao_exibidos_integralmente,definicao
+Q6,_may_inspect_user,_uid uuid,f,volatile,,299,1,0,f,mascarada em 1 trecho(s): não é a definição integral,texto,string com $tag$ além do $function$ externo,"[{""modo"": ""texto"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 1 trecho(s)"", ""motivo_do_modo_texto"": ""string com $tag$ além do $function$ externo""}]","CREATE OR REPLACE FUNCTION public._may_inspect_user(_uid uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+AS $function$
+begin
+  -- estrutura não reconhecida: $tag$ interna; segredo com espaço dentro de $tag$
+  execute $q$ select 1 $q$;
+  v_api_key := [omitido];
+  return true;
+end;
+$function$
+"
+Q6,account_member_role_of,"_uid uuid, _owner uuid",f,stable,,350,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.account_member_role_of(_uid uuid, _owner uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select case when (_uid, _owner) in (('00000000-0000-4000-8000-000000000001'::uuid, '00000000-0000-4000-8000-000000000002'::uuid))
+              then 'authorized_by_human' else 'awaiting_authorization' end;
+$function$
+"
 Q6,can_manage_stay_authorizations,"_user_id uuid, _property_id uuid",t,stable,search_path=public,881,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.can_manage_stay_authorizations(_user_id uuid, _property_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -20,6 +41,25 @@ AS $function$
           )
         )
     );
+$function$
+"
+Q6,guard_cleaning_approval,,t,volatile,search_path=public,598,1,0,f,mascarada em 7 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 7 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.guard_cleaning_approval()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_auth_hint text := [omitido];
+  v_x text := '[omitido:literal]';
+  api_key text := [omitido] || [omitido];
+  v_token text := coalesce(new.token, [omitido]);
+  v_secret text := [omitido];
+begin
+  if new.status in ('authorized', 'rejected') then return new; end if;
+  if v_auth_hint <> [omitido] then return new; end if;
+  return new;
+end;
 $function$
 "
 Q6,guard_stay_authorizations,,t,volatile,search_path=public,709,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.guard_stay_authorizations()
@@ -94,6 +134,20 @@ begin
   perform dblink_connect('host=db.example.com user=app password=[omitido]');
   perform net.http_post(url := 'https://x.example.com/f', headers := '{""apikey"": [omitido]}'::jsonb);
   update public.x set lease_token = p_token where lease_token = v.lease_token;
+  return new;
+end;
+$function$
+"
+Q6,log_stay_authorization_change,,t,volatile,search_path=public,404,1,0,f,mascarada em 3 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 3 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.log_stay_authorization_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  execute format('alter role app_user password %L', [omitido]);
+  perform set_config('app.auth_hint', '[omitido]', false);
+  insert into public.app_settings (name, api_token) values ('x', '[omitido]');
   return new;
 end;
 $function$
