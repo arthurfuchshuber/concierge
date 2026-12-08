@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureRealtimeAuth } from "@/lib/realtime-auth";
 import { getChangePulse } from "@/lib/change-pulse.functions";
+import { keysForTables, shouldRefetch } from "@/lib/live-invalidation";
 
 /**
  * AO VIVO PARA TODOS, EM TODO O PAINEL (pedido explícito, 01/10/2026):
@@ -97,8 +98,12 @@ const TABLE_GROUPS: readonly (readonly string[])[] = (() => {
  */
 const NOT_LIVE = new Set<string>(["is-admin", "my-subscription", "my-profile", "admin-customers", "admin-customers-engajamento"]);
 
-/** Pulso de segurança: de quantos em quantos ms perguntar "algo mudou?". */
-const PULSE_MS = 8_000;
+/** Pulso de segurança (08/12/2026): com o canal ao vivo saudável ele é só rede de segurança, a cada 30 s;
+ *  com o canal caído/em reconexão, a cada 8 s. Antes eram 8 s fixos, o que mantinha o modem do celular ativo. */
+export const PULSE_HEALTHY_MS = 30_000;
+export const PULSE_UNHEALTHY_MS = 8_000;
+/** A cada quantos pulsos o servidor também conta as linhas (detecta exclusões; ver `change-pulse.functions.ts`). */
+export const PULSE_DEEP_EVERY = 10;
 
 /** Saúde do canal ao vivo: com ele conectado, o polling vira só rede de
  *  segurança espaçada (5 min); sem ele, volta a 30 s até reconectar. */
@@ -129,15 +134,26 @@ export function LiveSync() {
     let timer: ReturnType<typeof setTimeout> | null = null;
     // `todas`: voltar para a aba / reconectar relê tudo, inclusive a casca.
     let todas = false;
-    const refresh = (all = false) => {
+    // Tabelas dos eventos acumulados no "debounce"; `null` na lista = evento sem tabela conhecida (relê tudo).
+    let tabelas: Array<string | null> = [];
+    const refresh = (all = false, table: string | null = null) => {
       todas = todas || all;
+      tabelas.push(all ? null : table);
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         const incluirCasca = todas;
+        // Volta para a aba / reconexão / pulso: relê todas as consultas ativas. Evento ao vivo de tabela mapeada:
+        // só as que dependem dela (`live-invalidation.ts`).
+        const keys = incluirCasca ? null : keysForTables(tabelas);
         todas = false;
+        tabelas = [];
         void qc.invalidateQueries({
           refetchType: "active",
-          predicate: (q) => incluirCasca || !NOT_LIVE.has(String(q.queryKey[0])),
+          predicate: (q) => {
+            const k = String(q.queryKey[0]);
+            if (incluirCasca) return true;
+            return !NOT_LIVE.has(k) && shouldRefetch(k, keys);
+          },
         });
       }, 120);
     };
@@ -148,7 +164,7 @@ export function LiveSync() {
     };
     // Voltar à tela: relê tudo (o canal ao vivo pode ter perdido algo enquanto estava fora).
     const voltou = () => refresh(true);
-    const onChange = () => refresh();
+    const onChange = (payload?: { table?: string }) => refresh(false, payload?.table ?? null);
 
     /*
      * CANAL EM GRUPOS (04/12/2026). Antes era UM canal com as 76 tabelas: bastava uma tabela fora da
@@ -236,34 +252,50 @@ export function LiveSync() {
     window.addEventListener("focus", voltou);
 
     // PULSO DE SEGURANÇA: mesmo com o canal "saudável", um evento pode se
-    // perder sem aviso. A cada PULSE_MS (só com a aba visível e online),
+    // perder sem aviso. A cada PULSE_HEALTHY_MS / PULSE_UNHEALTHY_MS (só com a aba visível e online),
     // compara a impressão digital das tabelas de operação; se mudou, relê a
     // tela. Atraso máximo cai de minutos para poucos segundos.
     let lastPulse: string | null = null;
+    let lastCounts: string | null = null;
+    let pulseCount = 0;
     let pulsing = false;
     const pulse = async () => {
       if (stopped || pulsing) return;
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       pulsing = true;
+      const deep = pulseCount % PULSE_DEEP_EVERY === 0;
+      pulseCount += 1;
       try {
         // Prazo de 6 s (04/12/2026): uma requisição presa na rede do celular deixava `pulsing` ligado
         // para sempre e a rede de segurança parava em silêncio.
         const r = (await Promise.race([
-          pulseFn(),
+          pulseFn({ data: { deep } }),
           new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 6_000)),
-        ])) as { pulse?: string } | undefined;
+        ])) as { pulse?: string; counts?: string } | undefined;
         const p = r?.pulse ?? null;
-        if (p && lastPulse !== null && p !== lastPulse) refresh();
+        const c = r?.counts ?? null;
+        // Sem o canal (ou com ele) a mudança detectada pelo pulso relê tudo o que está ativo: o pulso não sabe a tabela.
+        const mudou = (p && lastPulse !== null && p !== lastPulse) || (c && lastCounts !== null && c !== lastCounts);
+        if (mudou) refresh();
         if (p) lastPulse = p;
+        if (c) lastCounts = c;
       } catch {
         /* a próxima rodada tenta de novo */
       } finally {
         pulsing = false;
       }
     };
-    const pulseTimer = setInterval(() => void pulse(), PULSE_MS);
+    // Intervalo conforme a saúde do canal, reavaliado a cada rodada.
+    let pulseTimer: ReturnType<typeof setTimeout> | null = null;
+    const agendarPulso = () => {
+      if (stopped) return;
+      pulseTimer = setTimeout(() => {
+        void pulse().finally(agendarPulso);
+      }, healthy ? PULSE_HEALTHY_MS : PULSE_UNHEALTHY_MS);
+    };
     void pulse();
+    agendarPulso();
     // Ao voltar para a aba, a fotografia anterior está velha: compara já.
     const onVisiblePulse = () => {
       if (document.visibilityState === "visible") void pulse();
@@ -272,7 +304,7 @@ export function LiveSync() {
 
     return () => {
       stopped = true;
-      clearInterval(pulseTimer);
+      if (pulseTimer) clearTimeout(pulseTimer);
       document.removeEventListener("visibilitychange", onVisiblePulse);
       setHealthy(false);
       authSub.subscription.unsubscribe();

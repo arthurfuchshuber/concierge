@@ -7,11 +7,19 @@
  * (com o canal "saudável"), e foi assim que um check-in concluído por outra
  * pessoa continuou "pendente" na tela de quem não fez a ação (17/10/2026).
  *
- * Esta função devolve uma impressão digital barata (contagem + última mudança
- * de cada tabela de operação, já filtradas pela RLS de quem pergunta). O
- * cliente pergunta a cada poucos segundos e só relê a tela se a impressão
- * mudou — então o pior caso de atraso cai de minutos para segundos, sem custo
- * de recarregar nada quando nada mudou.
+ * Esta função devolve uma impressão digital barata (última mudança de cada
+ * tabela de operação, já filtrada pela RLS de quem pergunta). O cliente
+ * pergunta a cada 30 s com o canal ao vivo saudável (8 s sem ele) e só relê a
+ * tela se a impressão mudou.
+ *
+ * CONTAGEM SÓ NO PULSO PROFUNDO (08/12/2026, Fase 1 de performance): antes cada
+ * pulso fazia também 9 COUNT(*) exatos, com a RLS avaliada linha a linha, a cada
+ * 8 s por aparelho. A data mais recente basta para inserções e alterações, mas
+ * NÃO enxerga exclusões (apagar pendência, desmarcar conclusão, apagar mensagem)
+ * nem alteração em tabela vigiada pela data de criação. Por isso a contagem
+ * continua, só que no pulso `deep` (1 em cada `PULSE_DEEP_EVERY` do `LiveSync`:
+ * ~5 min com o canal saudável, ~80 s sem ele). Com o canal ao vivo saudável as
+ * exclusões já chegam pelo evento DELETE; o pulso é a rede de segurança.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -28,23 +36,41 @@ const WATCH: Array<[table: string, col: string]> = [
   ["properties", "updated_at"],
 ];
 
+export const WATCHED_TABLES: readonly string[] = WATCH.map(([t]) => t);
+
 export const getChangePulse = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((i: unknown) => ({ deep: !!(i as { deep?: unknown } | null | undefined)?.deep }))
+  .handler(async ({ context, data: input }) => {
     const sb = context.supabase as any;
-    const parts = await Promise.all(
-      WATCH.map(async ([table, col]) => {
-        try {
-          const [{ count }, { data }] = await Promise.all([
-            sb.from(table).select("id", { count: "exact", head: true }),
-            sb.from(table).select(col).order(col, { ascending: false, nullsFirst: false }).limit(1),
-          ]);
-          const last = (data?.[0]?.[col] as string | undefined) ?? "";
-          return `${table}:${count ?? 0}:${last}`;
-        } catch {
-          return `${table}:err`;
-        }
-      }),
-    );
-    return { pulse: parts.join("|") };
+    const [parts, counts] = await Promise.all([
+      Promise.all(
+        WATCH.map(async ([table, col]) => {
+          try {
+            const { data } = await sb
+              .from(table)
+              .select(col)
+              .order(col, { ascending: false, nullsFirst: false })
+              .limit(1);
+            const last = (data?.[0]?.[col] as string | undefined) ?? "";
+            return `${table}:${last}`;
+          } catch {
+            return `${table}:err`;
+          }
+        }),
+      ),
+      input.deep
+        ? Promise.all(
+            WATCH.map(async ([table]) => {
+              try {
+                const { count } = await sb.from(table).select("id", { count: "exact", head: true });
+                return `${table}:${count ?? 0}`;
+              } catch {
+                return `${table}:err`;
+              }
+            }),
+          )
+        : Promise.resolve(null),
+    ]);
+    return { pulse: parts.join("|"), ...(counts ? { counts: counts.join("|") } : {}) };
   });

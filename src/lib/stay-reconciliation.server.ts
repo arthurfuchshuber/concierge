@@ -1,4 +1,5 @@
 import { isStaleDateOverride } from "@/lib/arrival-date-base";
+import { addDaysISO } from "@/lib/manual-block-conflict";
 
 type DbClient = {
   from: (table: string) => any;
@@ -83,6 +84,9 @@ function scoped(scope: string[] | null) {
  * faxina de ontem sumia da fila sem ser feita e, ao "Voltar status anterior", a próxima leitura do quadro a
  * fechava de novo (loop).
  */
+/** Reservas que terminaram há mais do que isto não são relidas pela reconciliação de estadias superadas. */
+export const RECONCILE_HISTORY_DAYS = 60;
+
 export async function reconcileSupersededStays(
   supabase: DbClient,
   propertyIds: string[],
@@ -97,6 +101,12 @@ export async function reconcileSupersededStays(
     .in("property_id", propertyIds)
     .in("source", ["airbnb", "channex"])
     .lte("checkin_date", today)
+    // PISO DE HISTÓRICO (08/12/2026, Fase 1 de performance): contas antigas liam TODAS as reservas já iniciadas a
+    // cada leitura do quadro. O piso é pela SAÍDA, não pela entrada: uma estadia longa (mensal) que começou há mais
+    // de 60 dias continua aqui enquanto não terminou, e uma estadia superada por ela ainda é fechada. Só saem
+    // reservas que TERMINARAM há mais de `RECONCILE_HISTORY_DAYS`: elas já passaram por esta rotina em cada leitura
+    // do quadro desde o fim. Tirá-las não muda a estadia "atual" (a de entrada mais recente termina depois delas).
+    .gte("checkout_date", addDaysISO(today, -RECONCILE_HISTORY_DAYS))
     .order("checkin_date", { ascending: false });
   if (reservationsError) throw reservationsError;
 
