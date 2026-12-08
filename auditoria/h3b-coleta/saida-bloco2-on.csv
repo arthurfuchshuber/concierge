@@ -152,6 +152,16 @@ begin
 end;
 $function$
 "
+Q6,member_can_see_property,"_uid uuid, _property uuid",f,stable,,518,1,0,f,mascarada em 3 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 3 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.member_can_see_property(_uid uuid, _property uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select current_setting('app.k', true) = any (array['refreshToken'::text, '[omitido]'::text])
+      or (current_setting('app.k', true), current_setting('app.v', true)) in ((cast('accessToken' as text), cast('[omitido]' as text)))
+      or (current_setting('app.k', true), current_setting('app.v', true)) in (('privateKey'::""text"", '[omitido]'::""text""));
+$function$
+"
 Q6,merge_duplicate_stay,p_id uuid,f,volatile,,276,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.merge_duplicate_stay(p_id uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -171,4 +181,21 @@ begin
   perform dblink_connect('host=db.example.com user=app password=[omitido]');
   return new;
 end $function$
+"
+Q6,user_can_access_property,"_uid uuid, _property uuid",t,stable,search_path=public,646,1,0,f,mascarada em 2 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 2 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.user_can_access_property(_uid uuid, _property uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if (current_setting('app.k', true), current_setting('app.v', true)) in (('clientSecret', '[omitido]')) then
+    return true;
+  end if;
+  if (current_setting('app.k', true), current_setting('app.v', true)) in (('CLIENTSECRET'::text, '[omitido]'::text)) then
+    return true;
+  end if;
+  return exists (select 1 from public.properties p where p.id = _property and p.status in ('authenticated', 'awaiting_authorization'));
+end;
+$function$
 "

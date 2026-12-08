@@ -14,7 +14,7 @@ def engine(f):
 E=engine('bloco4.sql')
 for n in (1,2,3): assert engine(f'bloco{n}.sql')==E, f'motor diferente no bloco{n}'
 def rd(f): return list(csv.reader(open(f,newline=''),delimiter='\t'))[1:]
-sup={r[0]+'/'+r[1]:r for r in rd('supersede-r8.tsv')+rd('supersede-r8-pos-execucao.tsv')}
+sup={r[0]+'/'+r[1]:r for r in rd('supersede-r8.tsv')+rd('supersede-r8-pos-execucao.tsv')+rd('supersede-r9-pos-execucao.tsv')}
 old=rd('casos-teste.tsv')
 sqlexp={r[0]:r[2] for r in rd('esperado-157-modo-sql.tsv')}
 rows=[]

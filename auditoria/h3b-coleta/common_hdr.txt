@@ -1,4 +1,4 @@
--- Proteção de segredos (revisão 8, igual nos 4 blocos):
+-- Proteção de segredos (revisão 9, igual nos 4 blocos):
 --   * TODO texto do resultado passa pelo motor de proteção antes de sair do banco. Números, booleanos, datas e
 --     nulos não são texto e saem como estão.
 --   * Campos de texto livre (comandos de cron, retornos, configurações, nomes) usam o modo texto: a cadeia M1..M8

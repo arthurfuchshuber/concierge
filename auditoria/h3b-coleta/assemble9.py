@@ -45,7 +45,7 @@ NAMES="""('user_can_access_property', 'member_can_see_property', 'member_sees_al
                     'internal_set_checkin_credentials_release', 'internal_set_late_checkout',
                     'merge_duplicate_stay', '_may_inspect_user')"""
 assert NAMES in open('bloco2.r5.sql').read()
-b2=f"""-- BLOCO 2 de 4 · Definições das funções (Q6) · revisão 8
+b2=f"""-- BLOCO 2 de 4 · Definições das funções (Q6) · revisão 9
 -- Somente leitura: um único SELECT, sem nenhuma escrita. Uma linha por função.
 {HDR}--   * Aqui a definição inteira (pg_get_functiondef) é lida no modo SQL quando a estrutura permite.
 --     As colunas definicao_integral, situacao_da_definicao, modo_da_definicao e motivo_do_modo_texto dizem
@@ -102,7 +102,7 @@ order by b.id::integer;
 open('bloco2.sql','w').write(b2)
 # ---------- bloco 4
 F="j.jobname ilike any (array['%auto-checkout%', '%ops-push%'])"
-b4=f"""-- BLOCO 4 de 4 · Crons e configuração (Q13a, Q13b, Q13c e complemento Q15c) · revisão 8
+b4=f"""-- BLOCO 4 de 4 · Crons e configuração (Q13a, Q13b, Q13c e complemento Q15c) · revisão 9
 -- Somente leitura: um único SELECT, sem nenhuma escrita.
 -- Fica separado porque o acesso ao esquema "cron" pode ser negado; se der erro de permissão,
 -- os blocos 1 a 3 continuam valendo.

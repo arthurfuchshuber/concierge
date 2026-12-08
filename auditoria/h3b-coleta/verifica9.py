@@ -1,8 +1,8 @@
 # Verificações dos 4 blocos (saídas reais em ON e OFF) e da estrutura dos arquivos. Gera verificacao-blocos.md.
 import csv,json,hashlib,re,subprocess,sqlparse
 csv.field_size_limit(10**9)
-L=["# Verificação dos quatro blocos (revisão 8) — gerada por `verifica8.py` a partir das saídas reais","",
-   "Banco local descartável `t8` (PostgreSQL 16.15, UTF-8) com `fixture-local.sql`, `fixture-local-r7.sql` e `fixture-local-r8.sql`; sessão com `default_transaction_read_only = on`.",""]
+L=["# Verificação dos quatro blocos (revisão 9) — gerada por `verifica9.py` a partir das saídas reais","",
+   "Banco local descartável `t9` (PostgreSQL 16.15, UTF-8) com `fixture-local.sql`, `fixture-local-r7.sql` , `fixture-local-r8.sql` e `fixture-local-r9.sql`; sessão com `default_transaction_read_only = on`.",""]
 A="-- ===== MOTOR DE PROTEÇÃO"; Z="-- ===== FIM DO MOTOR ====="
 eng={}
 for n in (1,2,3,4):
@@ -21,9 +21,9 @@ for f in ['bloco1.sql','bloco2.sql','bloco3.sql','bloco4.sql','teste-mascara.sql
     L.append(f"| {f} | {sc} | {len(st)} instrução(ões); DML fora de literais/comentários: {', '.join(dml) or 'nenhuma'}; DDL: {', '.join(ddl) or 'nenhuma'} |")
 L+=["","Além disso, todos rodaram com `default_transaction_read_only = on`, em que o PostgreSQL recusa qualquer escrita.",""]
 # 3. saídas
-segs=[x.strip() for x in open('segredos-semeados.txt')]+[x.strip() for x in open('segredos-semeados-r7.txt')]+[x.strip() for x in open('segredos-semeados-r8.txt')]
+segs=[x.strip() for x in open('segredos-semeados.txt')]+[x.strip() for x in open('segredos-semeados-r7.txt')]+[x.strip() for x in open('segredos-semeados-r8.txt')]+[x.strip() for x in open('segredos-semeados-r9.txt')]
 segs=[s for s in segs if s]
-dev=[x.rstrip('\n') for f in ('devem-aparecer-r7.txt','devem-aparecer-r8.txt') for x in open(f) if x.strip()]
+dev=[x.rstrip('\n') for f in ('devem-aparecer-r7.txt','devem-aparecer-r8.txt','devem-aparecer-r9.txt') for x in open(f) if x.strip()]
 L+=["## 3. Saídas dos blocos em ON e OFF","","| Bloco | Linhas ON/OFF | stderr ON/OFF (bytes) | Segredos semeados encontrados | ON e OFF byte a byte | Diferenças fora de `standard_conforming_strings` |","|---|---|---|---|---|---|"]
 for n in (1,2,3,4):
     on=open(f'saida-bloco{n}-on.csv').read(); off=open(f'saida-bloco{n}-off.csv').read()
@@ -44,8 +44,8 @@ for n in (1,2,3,4):
     same=on==off; rest_same=norm2(ron)==norm2(roff)
     L.append(f"| {n} | {len(ron)}/{len(roff)} | {eon}/{eoff} | {len(found)} de {len(segs)} {found if found else ''} | {'sim' if same else 'não'} | {'nenhuma' if rest_same else 'HÁ DIFERENÇAS'} |")
 q6=open('saida-bloco2-on.csv').read()
-L+=["",f"Segredos semeados verificados: {len(segs)} (`segredos-semeados.txt` + `segredos-semeados-r7.txt` + `segredos-semeados-r8.txt`).",""]
-L+=["## 4. Trechos legítimos que devem aparecer na Q6 (`devem-aparecer-r7.txt` + `devem-aparecer-r8.txt`)","","| Trecho | Ocorrências na saída do bloco 2 (ON) |","|---|---|"]+[f"| `{d}` | {q6.count(d.replace(chr(34),chr(34)*2))} |" for d in dev]
+L+=["",f"Segredos semeados verificados: {len(segs)} (`segredos-semeados.txt` + `segredos-semeados-r7.txt` + `segredos-semeados-r8.txt` + `segredos-semeados-r9.txt`).",""]
+L+=["## 4. Trechos legítimos que devem aparecer na Q6 (`devem-aparecer-r7.txt` + `devem-aparecer-r8.txt` + `devem-aparecer-r9.txt`)","","| Trecho | Ocorrências na saída do bloco 2 (ON) |","|---|---|"]+[f"| `{d}` | {q6.count(d.replace(chr(34),chr(34)*2))} |" for d in dev]
 L+=["","## 5. Q6 por função (bloco 2, ON)","","| Função | Integral | Situação | Modo | Motivo do modo texto |","|---|---|---|---|---|"]
 for r in csv.DictReader(open('saida-bloco2-on.csv')):
     L.append(f"| {r['funcao']} | {r['definicao_integral']} | {r['situacao_da_definicao']} | {r['modo_da_definicao']} | {r['motivo_do_modo_texto']} |")

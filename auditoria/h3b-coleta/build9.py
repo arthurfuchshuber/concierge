@@ -69,8 +69,10 @@ DECL=(f"(?:{S}+(?:"+ci('constant')+f"{S}+)?[A-Za-z_][A-Za-z0-9_.]*"
 DECL_T=f"(?:{S}+(?:constant{S}+)?[a-z_][a-z0-9_.]*(?:{S}+(?:varying|precision))?(?:[(][0-9, ]*[)])?(?:[[][]])?(?:{S}+not{S}+null)?)"
 # ---------------------------------------------------------------- peças novas da revisão 8
 IDENT="[A-Za-z_][A-Za-z0-9_$]*"
-TYPE=f"{IDENT}(?:[.]{IDENT})*(?:{S}+(?:{cis('varying','precision')}))?(?:[(][0-9, ]*[)])?(?:[[][]])*"
+TIDENT=f"(?:{IDENT}|\"[A-Za-z_][A-Za-z0-9_ ]*\")"   # revisão 9: tipo entre aspas duplas (::"text")
+TYPE=f"{TIDENT}(?:[.]{TIDENT})*(?:{S}+(?:{cis('varying','precision')}))?(?:[(][0-9, ]*[)])?(?:[[][]])*"
 CAST=f"::{TYPE}"
+ASCAST=f"{S}+{ci('as')}{S}+{TYPE}{S}*[)]"   # revisão 9: CAST('nome' AS tipo)
 KWSTOP=cis('and','or','not','then','else','when','end','is','in','from','where','select','into','as','loop',
            'case','return','returning','like','ilike','between','using','on','by','order','group','having',
            'limit','values','set','perform','execute','raise','if','elsif','begin','declare','to')
@@ -105,13 +107,37 @@ WHOLEW=['auth','token','tokens','secret','secrets','key','keys','apikey','apikey
 PN="[A-Za-z0-9_.,/-]"; PSEP="[_.,/{-]"
 PNAMEX=f"[{{]?{PN}*{KW_CI}{PN}*[}}]?"
 PNAME_STRONG=f"(?:[{{]?(?:{PN}*{PSEP})?{STRONG_LAST}[}}]?|{STRONG_WHOLE})"
-PNAME_WHOLE=f"[{{]?(?:{PN}*{PSEP})?{cis(*WHOLEW)}(?:{PSEP}{PN}*)?[}}]?"
+# revisão 9: componente inteiro também pela fronteira camelCase (minúscula/dígito→Maiúscula; SIGLA→Maiúscula+minúscula)
+CBEG=f"(?:{PSEP}|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]))"
+CEND=f"(?:{PSEP}|(?<=[a-z])(?=[A-Z])|(?=[A-Z][a-z])|(?=[0-9]))"
+# revisão 9 (V12): nome sem separador nem fronteira (CLIENTSECRET, clientsecret) que TERMINA em palavra forte longa;
+# key/pass/auth/session/cookie ficam fora porque terminam palavras comuns (monkey, bypass, oauth...).
+SUFW=['secret','secrets','password','passwords','passwd','token','tokens','apikey','apikeys','credential','credentials']
+PNAME_WHOLE=f"(?:[{{]?(?:{PN}*{CBEG})?{cis(*WHOLEW)}(?:{CEND}{PN}*)?[}}]?|[{{]?{PN}*{cis(*SUFW)}[}}]?)"
 LITC=f"'(?:[^']|'')*'(?:{CAST})?"
 INCTX=(f"(?:(?:^|[^A-Za-z0-9_]){ci('in')}{S}*[(]{S}*(?:(?:{LITC}|[(]{S}*{LITC}(?:{S}*,{S}*{LITC})*{S}*[)]){S}*,{S}*)*"
        f"(?:[(]{S}*(?:{LITC}{S}*,{S}*)*)?|{cis('any','all')}{S}*[(]{S}*{ci('array')}{S}*[[]{S}*(?:{LITC}{S}*,{S}*)*)")
 CSET=f"(?<!{ci('current_setting')}{S}*[(]{S}*)"   # 1º argumento de current_setting é nome de configuração
 LITV=f"(?:{CSET}{LIT}|\"[^\"]*\")"                  # valor: literal SQL, ou "..." de JSON escrito no código
 LITV_OPEN=f"(?:{CSET}{LIT_OPEN}|\"[^\"[])"
+# ---------------------------------------------------------------- revisão 9: grupos AND/OR (IN de linha reescrito)
+# O PostgreSQL grava (k, v) IN (('nome', 'valor')) em políticas/CHECK/índices como ((k = 'nome'::text) AND (v = 'valor'::text))
+# e NOT IN como ((k <> 'nome') OR (v <> 'valor')). Regra: literal no MESMO grupo (conjuntos ligados por AND/OR no mesmo
+# nível de parênteses) de uma comparação com um literal que é nome sensível inteiro (PNAME_WHOLE) é mascarado.
+LITQ="'(?:[^']|'')*'"
+GB1=f"[(](?:[^()']|{LITQ})*[)]"
+GB2=f"[(](?:[^()']|{LITQ}|{GB1})*[)]"
+GB3=f"[(](?:[^()']|{LITQ}|{GB2})*[)]"                       # um conjunto (até 3 níveis de parênteses)
+GCONN=f"{S}+(?:{ci('and')}|{ci('or')}){S}+"
+GCMP=f"(?:=|<>|!=|{ci('distinct')}{S}+{ci('from')})"
+def gname(ev):   # conjunto que compara algo com 'nome sensível'; fecha exatamente o próprio parêntese
+    return (f"(?:[(](?:[^()']|{GB1})*{GCMP}{S}*(?:[(]{ev}'{PNAME_WHOLE}'(?:{CAST})*[)]|{ev}'{PNAME_WHOLE}')(?:{CAST})*[)]"
+            f"|[(]{ci('not')}{S}*[(](?:[^()']|{GB1})*{GCMP}{S}*{ev}'{PNAME_WHOLE}'(?:{CAST})*[)][)])")
+GTGT=f"[(](?:[^()']|{LITQ}|{GB2})*(?:[(](?:[^()']|{LITQ}|{GB1})*)*"   # início do conjunto-alvo (pode descer em parênteses)
+def gfwd(ev): return f"({gname(ev)}(?:{GCONN}{GB3})*{GCONN}{GTGT})"
+def gfwd2(ev): return f"({GCMP}{S}*{ev}'{PNAME_WHOLE}'(?:{CAST})*{GCONN}[^()';]*)"      # sem parênteses (código escrito à mão)
+GBWD=(f"(?=(?:{CAST})*(?:[)](?:{CAST})+)?[)](?:{GCONN}{GB3})*{GCONN}[(](?:[^()']|{GB1})*{GCMP}{S}*[(]*'{PNAME_WHOLE}')")
+GBWD2=f"(?=(?:{CAST})*{GCONN}[^()';]*{GCMP}{S}*'{PNAME_WHOLE}')"
 CASEX=f"{ci('case')}(?![A-Za-z0-9_$])(?=[^;]*')(?:[^;']|'(?:[^']|'')*')*{ci('end')}(?![A-Za-z0-9_$])"
 CASET=f"case(?![A-Za-z0-9_$])(?=[^;]*')(?:[^;']|'[^']*')*end(?![A-Za-z0-9_$])"
 KMAX=24
@@ -144,6 +170,17 @@ def s8(op, ev):  # família S8 (literais opacos/segmentados); ev = lookbehind de
  ("S8f: literal curto de alta diversidade (10+, minúscula, maiúscula e 3+ passagens letra→dígito)",
   f"{ev}{UUIDX}'{NOURL}(?=[A-Za-z0-9_+/=.:~|-]{{10,}}')(?=[^']*[a-z])(?=[^']*[A-Z])(?=(?:[^']*[A-Za-z][0-9]){{3}})[A-Za-z0-9_+/=.:~|-]*'", "'[omitido:literal]'", "g", False),
     ]
+def grp(ev, lit, n=6):   # revisão 9: grupos AND/OR e chave JSON (ver GB*/G* acima)
+    out=[("S5g1 (revisão 9): literal ANTES, no mesmo grupo, de comparação com nome sensível: (v = 'x') AND (k = 'apiKey')",
+          f"{ev}{CSET}(?!{EMPTYOK}){lit}{GBWD}", "'[omitido]'", "g", False),
+         ("S5g2 (revisão 9): o mesmo sem parênteses: v = 'x' and k = 'apiKey'",
+          f"{ev}{CSET}(?!{EMPTYOK}){lit}{GBWD2}", "'[omitido]'", "g", False)]
+    for k in range(n):
+        out.append((f"S5g3.{k+1} (revisão 9): literal DEPOIS, no mesmo grupo, de comparação com nome sensível: (k = 'apiKey') AND (v = 'x')",
+          f"{gfwd(ev)}{ev}{CSET}(?!{EMPTYOK}){lit}", r"\\1'[omitido]'", "g", True))
+        out.append((f"S5g4.{k+1} (revisão 9): o mesmo sem parênteses: k = 'apiKey' and v = 'x'",
+          f"{gfwd2(ev)}{ev}{CSET}(?!{EMPTYOK}){lit}", r"\\1'[omitido]'", "g", True))
+    return out
 def pk(ev, lit, n=8, adj=True):  # propagação por concatenação, vírgula de argumentos e literais adjacentes
     out=[]
     o1=f"(?:[|][|]{S}*{PREFIX_NC})?" if adj else f"(?:[|][|]{S}*{PREFIX_NC}|[ \t]*[{NLC}]{S}*)"
@@ -181,10 +218,15 @@ TEXT_STEPS=steps[:7]+[
  ("TL (revisão 8): literal que termina em 'nome=' / 'password ' / 'Bearer ' concatenado com literal",
   f"('[^']*{ENDNAME}{S}*[|][|]{S}*{PREFIX}){LITT}", r"\\1[omitido]", "g", True),
  ("TW (revisão 8): PASSWORD 'literal'", f"({PWD}){LITT}", r"\\1[omitido]", "g", True),
-]+s8("[A-Za-z0-9_+/=.:~-]","")+[
+ ("TP (revisão 9): par ('nome', valor) com nome sensível e cast depois do nome (::tipo, ::\"tipo\", CAST(... AS tipo))",
+  f"'({nc(NAME_S)})'((?:{CAST}|{ASCAST}){S}*,{S}*{PREFIX_PAIR}){LITT}", r"'\\1'\\2'[omitido]'", "g", True),
+]+grp("",LITT)+s8("[A-Za-z0-9_+/=.:~-]","")+[
  ("TU (revisão 8): token sem aspas, 16+ caracteres, 4+ passagens letra→dígito (exceto UUID canônico e URL)",
   S8U, "[omitido:longo]", "g", False)]+pk("",LITT,adj=False)
 RES_TEXT_EXTRA=[
+ f"{gfwd('')}{CSET}(?!{EMPTYOK}){LIT_OPEN}", f"{gfwd2('')}{CSET}(?!{EMPTYOK}){LIT_OPEN}",
+ f"{CSET}(?!{EMPTYOK}){LIT_OPEN}[^']*'{GBWD}", f"{CSET}(?!{EMPTYOK}){LIT_OPEN}[^']*'{GBWD2}",   # revisão 9 (grupos)
+ f"'{nc(NAME_S)}'(?:{CAST}|{ASCAST}){S}*,{S}*{PREFIX_PAIR}{LIT_OPEN}",   # revisão 9 (TP)
  f"{TD_PRE}[$][A-Za-z_0-9]*[$][^$[]",
  f"{nc(NAME)}{TAIL8}{SEP8}{S}*{PREFIX}{LIT_OPEN}",
  f"{LIT_OPEN}[^']*'(?:{CAST})?{S}*{REVOP}{S}*[(]*\"?{nc(NAME)}\"?(?![A-Za-z0-9_(.])",
@@ -231,15 +273,20 @@ SQL_STEPS=steps[:7]+[   # M1..M4 iguais ao modo texto
 ]+s8(OPX,EV)+[
  ("S8u: token sem aspas, 16+ caracteres, 4+ passagens letra→dígito (exceto UUID canônico e URL)", S8U, "[omitido:longo]", "g", False),
  ("S5p1: par ('nome', valor) com nome FORTE (inclui caminho '{a,api_key}' e 'app.api_key'): qualquer valor, inclusive expressão",
-  f"{EV}'({PNAME_STRONG})'((?:{CAST})?{S}*,{S}*{PREFIX_PAIR}){EV}{LIT}", r"'\\1'\\2'[omitido]'", "g", True),
+  f"{EV}'({PNAME_STRONG})'((?:{CAST}|{ASCAST})?{S}*,{S}*{PREFIX_PAIR}){EV}{LIT}", r"'\\1'\\2'[omitido]'", "g", True),
  ("S5p2a: par com nome sensível fora de lista IN/ANY: valor mascarado (exceto literal vazio)",
-  f"{EV}(?<!{INCTX})'({PNAMEX})'((?:{CAST})?{S}*,{S}*{PREFIX_PAIR}){EV}(?!{EMPTYOK}){LIT}", r"'\\1'\\2'[omitido]'", "g", True),
+  f"{EV}(?<!{INCTX})'({PNAMEX})'((?:{CAST}|{ASCAST})?{S}*,{S}*{PREFIX_PAIR}){EV}(?!{EMPTYOK}){LIT}", r"'\\1'\\2'[omitido]'", "g", True),
  ("S5p2b: par DENTRO de lista IN/ANY: só fica visível se a palavra sensível não for um componente inteiro do nome ('authenticated', 'awaiting_authorization' ficam; 'auth_hint' não)",
-  f"{EV}(?<={INCTX})'({PNAME_WHOLE})'((?:{CAST})?{S}*,{S}*{PREFIX_PAIR}){EV}(?!{EMPTYOK}){LIT}", r"'\\1'\\2'[omitido]'", "g", True),
+  f"{EV}(?<={INCTX})'({PNAME_WHOLE})'((?:{CAST}|{ASCAST})?{S}*,{S}*{PREFIX_PAIR}){EV}(?!{EMPTYOK}){LIT}", r"'\\1'\\2'[omitido]'", "g", True),
+ ("S5p2c (revisão 9): par invertido numa linha de IN: (('valor', 'nomeSensível')) com nome sensível inteiro",
+  f"{EV}(?<={INCTX})(?<=[(]{S}*)(?!{EMPTYOK}){LIT}(?=(?:{CAST})?{S}*,{S}*'{PNAME_WHOLE}'(?:{CAST})?{S}*[)])", "'[omitido]'", "g", False),
  ("S5p3: par com aspas dobradas dentro de literal (EXECUTE '... ''apikey'', ''valor'' ...')",
   f"''({nc(PNAMEX)})''{S}*,{S}*''[^']*''", r"''\\1'', ''[omitido]''", "g", True),
-]+pk(EV,LIT)
+]+grp(EV,LIT)+pk(EV,LIT)
 RS=[  # detector residual do modo SQL (operador ~, sensível a maiúsculas)
+ f"{EV}(?<={INCTX})(?<=[(]{S}*)(?!{EMPTYOK}){LIT_OPEN}[^']*'(?=(?:{CAST})?{S}*,{S}*'{PNAME_WHOLE}'(?:{CAST})?{S}*[)])",   # revisão 9 (S5p2c)
+ f"{gfwd(EV)}{EV}{CSET}(?!{EMPTYOK}){LIT_OPEN}", f"{gfwd2(EV)}{EV}{CSET}(?!{EMPTYOK}){LIT_OPEN}",
+ f"{EV}{CSET}(?!{EMPTYOK}){LIT_OPEN}[^']*'{GBWD}", f"{EV}{CSET}(?!{EMPTYOK}){LIT_OPEN}[^']*'{GBWD2}",   # revisão 9 (grupos)
  f"(?<!{JT}){NAME_S}{DECL}{TAIL8}{SEP8}{S}*{PREFIX}{EV}{KEEPQ}(?!{EMPTYOK}){LITV_OPEN}",
  f"{NAME_S}{DECL}{TAIL8}{SEP8}{S}*[(]*{ci('case')}(?![A-Za-z0-9_$])[^;]*{EV}{LIT_OPEN}",
  f"{JT}{NAME_S}[^()]*[)]{S}*(?:=|<>|!=){S}*{EV}(?!'{JTYPES}'(?!')){LIT_OPEN}",
@@ -249,9 +296,9 @@ RS=[  # detector residual do modo SQL (operador ~, sensível a maiúsculas)
  f"{NAME_S}{TAILR7}{SEP_SQL}{S}*{OD}{KEEP2}['\"]{{0,2}}[A-Za-z0-9]",
  f"[{{,]{S}*\"?{NAME_S}\"?{S}*,{S}*{OD}\"?[^,}}\"'[[:space:]]",
  f"{NAME_S}{DECL}{TAILR7}{SEP_SQL}{S}*{EV}(?!{SQLEXPR}){KEEP2}[A-Za-z0-9]",
- f"{EV}'{PNAME_STRONG}'(?:{CAST})?{S}*,{S}*{PREFIX_PAIR}{EV}{LIT_OPEN}",
- f"{EV}(?<!{INCTX})'{PNAMEX}'(?:{CAST})?{S}*,{S}*{PREFIX_PAIR}{EV}(?!{EMPTYOK}){LIT_OPEN}",
- f"{EV}(?<={INCTX})'{PNAME_WHOLE}'(?:{CAST})?{S}*,{S}*{PREFIX_PAIR}{EV}(?!{EMPTYOK}){LIT_OPEN}",
+ f"{EV}'{PNAME_STRONG}'(?:{CAST}|{ASCAST})?{S}*,{S}*{PREFIX_PAIR}{EV}{LIT_OPEN}",
+ f"{EV}(?<!{INCTX})'{PNAMEX}'(?:{CAST}|{ASCAST})?{S}*,{S}*{PREFIX_PAIR}{EV}(?!{EMPTYOK}){LIT_OPEN}",
+ f"{EV}(?<={INCTX})'{PNAME_WHOLE}'(?:{CAST}|{ASCAST})?{S}*,{S}*{PREFIX_PAIR}{EV}(?!{EMPTYOK}){LIT_OPEN}",
  f"''{nc(PNAMEX)}''{S}*,{S}*''[^'[]",
  f"{MQ}(?:{CAST}|[])])*{S}*(?:[|][|]{S}*{PREFIX_NC})?{EV}{LIT_OPEN}",
  f"{MU}(?:{CAST}|[])])*{S}*(?:(?:,|[|][|]){S}*{PREFIX})?{EV}{LIT_OPEN}",
@@ -290,6 +337,10 @@ PASSOS=rows_passos(); RESIDUOS=rows_res()
 ROLE="[A-Za-z0-9_-]+"
 ACLE=f"(?:{ROLE})?=[arwdDxtmXUCTcsA*]*/{ROLE}"
 ACLG=f"^{ACLE}(?:, {ACLE})*$"
+# revisão 9: identificador entre aspas duplas ABERTO fora de literal (literais e identificadores anteriores consumidos
+# como unidades), cujo conteúdo tem apóstrofo. A r8 olhava só a paridade das aspas simples e tomava o " de FECHAMENTO
+# de ::"text" como abertura (V44).
+QIDAPOS="^(?:[^'\"]|'[^']*'|\"[^\"']*\")*\"[^\"]*'"
 KEYS="('definicao', 'qual', 'with_check', 'indexdef', 'column_default')"
 Z4=("(?<="+EVEN+")--(?:(?:[^'"+NLC+"]*'[^'"+NLC+"]*')*[^'"+NLC+"]*'[^'"+NLC+"]*(?:["+NLC+"]|$)|[^"+NLC+"]*"
     +nc(NAME)+TAILR7+nc(SEP_ALL)+")")
@@ -297,7 +348,7 @@ FNHDR=f"{ci('function')}{S}+(?:\"?{IDENT}\"?[.])?\"?{NAME_STRONG}\"?{S}*[(]"
 ALL_LIT=f"{EV}(?!'[[]omitido)(?!''(?!')){LIT}"
 open('patterns8.txt','w').write('\n'.join(f"{c}\n  {p}" for c,p,*_ in SQL_STEPS))
 
-ENGINE=f"""-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 8 =====
+ENGINE=f"""-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 =====
 -- Percorre TODO texto do resultado (qualquer profundidade do JSON). Cada texto é lido em um de três modos:
 --   * modo texto: cadeia M1..M8 da revisão 6 mais os passos novos (E'' com escapes, $tag$, comparações,
 --     forma invertida, format/RAISE, funções de chave, PASSWORD, literais segmentados, propagação por || e por
@@ -359,7 +410,7 @@ classificados as (
              then 'comentário de bloco'
            when t.original ~* {sqlpat(Z4)}
              then 'comentário de linha com aspas em número ímpar ou nome sensível com separador'
-           when t.original ~ '(?<={q(EVEN)})"[^"'']*''[^"]*"'
+           when t.original ~ '{q(QIDAPOS)}'
              then 'identificador entre aspas duplas com apóstrofo'
            when t.original ~ '[[]omitido'
              then 'texto já contém a marca [omitido'
@@ -466,7 +517,7 @@ contagem as (
   group by s.id
 )
 -- ===== FIM DO MOTOR ====="""
-COMMON_HDR="""-- Proteção de segredos (revisão 8, igual nos 4 blocos):
+COMMON_HDR="""-- Proteção de segredos (revisão 9, igual nos 4 blocos):
 --   * TODO texto do resultado passa pelo motor de proteção antes de sair do banco. Números, booleanos, datas e
 --     nulos não são texto e saem como estão.
 --   * Campos de texto livre (comandos de cron, retornos, configurações, nomes) usam o modo texto: a cadeia M1..M8
