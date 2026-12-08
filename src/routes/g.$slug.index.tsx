@@ -244,7 +244,33 @@ export const Route = createFileRoute("/g/$slug/")({
     };
   },
   component: GuidePage,
+  // Falha ao carregar o guia (08/12/2026, Fase 2): tela acolhedora para o hóspede, sem termo técnico, no tema do
+  // guia. `notFound`/`redirect` do carregador seguem o tratamento próprio do roteador.
+  errorComponent: GuideLoadError,
 });
+
+function GuideLoadError({ error }: { error: unknown }) {
+  useEffect(() => {
+    console.error("[guide] falha ao carregar o guia:", error);
+  }, [error]);
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-6 text-foreground" role="alert">
+      <div className="max-w-sm text-center">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-muted">
+          <Home className="h-6 w-6 text-muted-foreground" aria-hidden />
+        </div>
+        <p className="mt-5 text-base">Não foi possível carregar as informações do guia no momento.</p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-6 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground"
+        >
+          Atualizar página
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function GuidePage() {
   const r = Route.useLoaderData();

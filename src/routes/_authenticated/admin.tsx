@@ -40,11 +40,16 @@ import { useImpersonation, useImpersonationQuerySync } from "@/hooks/useImperson
 import { ROUTE_PERMISSION_LIST, permissionForPath } from "@/lib/permissions/routeAreas";
 import { AccessCheckFailed, AccessDenied } from "@/components/permissions/AreaGate";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { AdminAreaError, adminAreaShouldCatch } from "@/components/admin/AdminAreaError";
 
 
 
 export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminLayout,
+  // Falha da PRÓPRIA casca (raro): fica no painel, em vez de cair na tela cheia "Algo deu errado" da raiz. Falhas
+  // das páginas filhas são seguradas pelo limite em volta do `<Outlet />`, com menu e filas intactos.
+  errorComponent: ({ error, reset }) => <AdminAreaError error={error} onRetry={reset} />,
 });
 
 const baseNav = [
@@ -701,7 +706,18 @@ function AdminLayout() {
               <LiveSync />
               <SituationOutboxRunner />
               <StageOutboxRunner />
-              <Outlet />
+              {/* Limite da área (08/12/2026): erro de uma página filha (render ou carregamento) aparece aqui
+                  dentro; menu, barra superior, conta e as filas acima continuam montados. No TanStack, o
+                  `errorComponent` da rota envolve o layout inteiro, por isso o limite fica no Outlet. Trocar de
+                  página tenta de novo sozinho (`resetKeys`). */}
+              <ErrorBoundary
+                name="AdminArea"
+                resetKeys={[pathname]}
+                shouldCatch={adminAreaShouldCatch}
+                fallback={(error, reset) => <AdminAreaError error={error} onRetry={reset} />}
+              >
+                <Outlet />
+              </ErrorBoundary>
             </>
           )}
         </main>
