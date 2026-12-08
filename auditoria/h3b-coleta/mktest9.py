@@ -3,7 +3,7 @@
 # blocos 1, 2 e 3) a todos os casos congelados:
 #   * casos-teste.tsv (157) no modo texto e no campo de código SQL (esperado-157-modo-sql.tsv);
 #   * casos-teste-r7.tsv (94), -r7-complemento.tsv (11), -r7-complemento2.tsv (4)  [revisão 7];
-#   * casos-teste-r8.tsv (114) e casos-teste-r8-complemento.tsv (36) [revisão 8]; casos-teste-r9.tsv (67) e -r9-complemento.tsv (60) [revisão 9].
+#   * casos-teste-r8.tsv (114) e casos-teste-r8-complemento.tsv (36) [revisão 8]; casos-teste-r9.tsv (67) e -r9-complemento.tsv (60) e -r9-complemento2.tsv (47) [revisão 9].
 # supersede-r8.tsv (congelado antes) e supersede-r8-pos-execucao.tsv (decidido depois da 1ª execução) trocam o esperado de 4 + 3 casos da r7 (o esperado da r7 continua na matriz, coluna esperado_r7).
 # Esperado "A|B" aceita qualquer das classes. Campo "column_default@coluna" vira {"column_name": coluna,
 # "column_default": entrada}.
@@ -31,7 +31,8 @@ for r in old:
     add(i,'157-sql','definicao',cond,ent,seg,sqlexp[i],keep,'')
 G=[('casos-teste-r7.tsv','r7'),('casos-teste-r7-complemento.tsv','r7-complemento'),('casos-teste-r7-complemento2.tsv','r7-complemento2'),
    ('casos-teste-r8.tsv','r8'),('casos-teste-r8-complemento.tsv','r8-complemento'),
-   ('casos-teste-r9.tsv','r9'),('casos-teste-r9-complemento.tsv','r9-complemento')]
+   ('casos-teste-r9.tsv','r9'),('casos-teste-r9-complemento.tsv','r9-complemento'),
+   ('casos-teste-r9-complemento2.tsv','r9-complemento2')]
 for f,g in G:
     for r in rd(f): add(r[0],g,*r[1:])
 assert not sup, sup
@@ -40,7 +41,7 @@ def q(x):
     if '\\' in x: return "E'"+x.replace('\\','\\\\').replace("'","''")+"'"
     return "'"+x.replace("'","''")+"'"
 vals=",\n".join("(%s)"%", ".join(q(x) for x in [r[0]+'#'+r[1]]+r) for r in rows)
-grupos="array['157-texto','157-sql','r7','r7-complemento','r7-complemento2','r8','r8-complemento','r9','r9-complemento']"
+grupos="array['157-texto','157-sql','r7','r7-complemento','r7-complemento2','r8','r8-complemento','r9','r9-complemento','r9-complemento2']"
 sql=f"""-- Testes do motor de proteção com valores FICTÍCIOS. Nenhuma credencial real.
 -- Gerado por mktest9.py. O motor abaixo é cópia byte a byte do bloco4.sql (igual nos blocos 1, 2 e 3).
 -- SHA-256 do motor: {hashlib.sha256(E.encode()).hexdigest()}

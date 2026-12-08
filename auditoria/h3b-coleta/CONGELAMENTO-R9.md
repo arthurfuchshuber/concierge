@@ -56,3 +56,31 @@ esperado:
    - sem erro.
 5. Q6: definição alterada nunca `integral = true`.
 6. Motor byte a byte idêntico nos quatro blocos e no teste.
+
+## Adendo: segundo congelamento, antes da regra de grupos AND/OR
+
+7. **Primeira correção** (fronteira camelCase em `PNAME_WHOLE`, sufixo forte sem separador, cast `::"tipo"` e
+   `CAST(... AS tipo)` nos pares, regra TP no modo texto e detector de `"ident'"` corrigido):
+   - motor intermediário `d4c39954…`, gerado por `build9a-intermediario.py`;
+   - 699 de 700 casos passam, ON e OFF;
+   - o único que falha é V36 (par invertido).
+8. **Achado pela fixture da r9** (`fixture-local-r9.sql`, bloco 1, ainda não corrigido):
+   - O PostgreSQL grava a política `(k, v) IN (('apiKeyPrimary', 'valor'))` em `pg_policies.qual` como
+     `((k = 'apiKeyPrimary'::text) AND (v = 'valor'::text))`.
+   - O `NOT IN` vira `<> ... OR <> ...`.
+   - Assim, a lista IN deixa de existir na forma reescrita, e o segredo semeado `fxrninepolicy` vazou na saída do
+     bloco 1.
+   - O motor r8 também vaza nessa forma, que é a forma real das políticas, de CHECK e de índices.
+9. `casos-teste-r9-complemento2.tsv` (`gen_casos9b.py`): 21 casos, X01–X11 e Y01–Y10.
+10. **Revisão independente sem o motor** (`REVISAO-INDEPENDENTE-CASOS-R9B.md`): 24 casos novos, W01–W24, em
+    `casos-novos-r9b.tsv`, anexados sem edição. Achados incorporados antes da implementação:
+    - os casos X exigem a saída completa com `'[omitido]'`;
+    - X02 deixa de usar o valor `'x'`;
+    - as descrições de X04 e X05 foram corrigidas;
+    - X10 passa a exigir que todo literal do mesmo grupo AND seja mascarado (opção "a" do revisor);
+    - entram as preservações Y11 e Y12 para a regra de lista.
+11. **Resultado com 747 casos**, ON e OFF com CSVs idênticos:
+    - motor r8: 27 dos 47 casos novos falham;
+    - motor intermediário: 26 dos 47 falham, todos por vazamento.
+
+    Arquivos: `resultado-motor-r8-nos-casos-r9b-*.csv` e `resultado-motor-r9a-nos-casos-r9b-*.csv`.
