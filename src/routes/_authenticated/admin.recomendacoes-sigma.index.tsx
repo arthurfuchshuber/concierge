@@ -157,7 +157,7 @@ function SigmaPacksIndex() {
                     onClick={() => togglePublish(p)} title={p.is_published ? "Despublicar" : "Publicar"} aria-label={p.is_published ? "Despublicar" : "Publicar"}>
                     {p.is_published ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </Button>
-                  <Button size="icon" variant="ghost" className="rounded-full text-rose-400 hover:text-rose-300"
+                  <Button size="icon" variant="ghost" className="rounded-full text-destructive hover:text-destructive/80"
                     onClick={() => setConfirmDel(p)} title="Excluir" aria-label="Excluir">
                     <Trash2 className="size-4" />
                   </Button>
@@ -199,7 +199,7 @@ function SigmaPacksIndex() {
                   onClick={() => togglePublish(p)} title={p.is_published ? "Despublicar" : "Publicar"} aria-label={p.is_published ? "Despublicar" : "Publicar"}>
                   {p.is_published ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </Button>
-                <Button size="icon" variant="ghost" className="rounded-full text-rose-400 hover:text-rose-300"
+                <Button size="icon" variant="ghost" className="rounded-full text-destructive hover:text-destructive/80"
                   onClick={() => setConfirmDel(p)} title="Excluir" aria-label="Excluir">
                   <Trash2 className="size-4" />
                 </Button>
@@ -290,7 +290,7 @@ function NewCityDialog({ existingPacks, onClose, onCreated }: { existingPacks: P
             <Label className="ds-meta">Cidade</Label>
             <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex: Foz do Iguaçu" autoFocus />
             {duplicate && (
-              <p className="ds-meta text-rose-400 mt-1.5">
+              <p className="ds-meta text-destructive mt-1.5">
                 Já existe uma recomendação para <strong>{duplicate.city_label}</strong>. Edite a cidade existente.
               </p>
             )}
