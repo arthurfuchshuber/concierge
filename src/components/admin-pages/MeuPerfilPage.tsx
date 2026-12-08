@@ -199,7 +199,7 @@ export function MeuPerfilPage() {
                   aria-label="Alterar, remover ou adicionar foto (PNG, JPG ou WEBP · até 3MB)"
                   title="Foto: PNG, JPG ou WEBP · até 3MB"
                   disabled={uploading}
-                  className="relative grid size-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full text-[#fbf6f1]"
+                  className="relative grid size-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full text-accent-foreground"
                 >
                   <img src={avatar} alt="Foto de perfil" className="absolute inset-0 size-full object-cover" />
                   <span className="absolute inset-0 bg-black/40" />
@@ -232,7 +232,7 @@ export function MeuPerfilPage() {
               title="Foto: PNG, JPG ou WEBP · até 3MB"
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
-              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-accent text-[#fbf6f1]"
+              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-accent text-accent-foreground"
             >
               {uploading ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" strokeWidth={2} />}
             </button>
@@ -327,7 +327,7 @@ export function MeuPerfilPage() {
                 <span
                   title="Não Confirmado"
                   aria-label="Não Confirmado"
-                  className="grid size-3.5 place-items-center rounded-full bg-[rgba(201,169,98,0.16)] text-[#c9a962]"
+                  className="grid size-3.5 place-items-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400"
                 >
                   <Clock className="size-[9px]" strokeWidth={2.8} />
                 </span>
@@ -335,7 +335,7 @@ export function MeuPerfilPage() {
                 <span
                   title="Verificado"
                   aria-label="Verificado"
-                  className="grid size-3.5 place-items-center rounded-full bg-[rgba(127,183,154,0.16)] text-[#7fb79a]"
+                  className="grid size-3.5 place-items-center rounded-full bg-success/15 text-success"
                 >
                   <Check className="size-[9px]" strokeWidth={2.8} />
                 </span>

@@ -2988,7 +2988,7 @@ export function RecGroup({
                               <button
                                 type="button"
                                 onClick={() => removeAt(idx)}
-                                className="ds-faint shrink-0 inline-flex size-7 items-center justify-center rounded-[8px] hover:text-rose-500 hover:bg-foreground/[0.05]"
+                                className="ds-faint shrink-0 inline-flex size-7 items-center justify-center rounded-[8px] hover:text-destructive hover:bg-foreground/[0.05]"
                                 aria-label="Remover"
                                 title="Remover"
                               >
@@ -3220,7 +3220,7 @@ function CategoryDeleteButton({
           e.stopPropagation();
           setOpen(true);
         }}
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-rose-500 hover:bg-muted opacity-60 hover:opacity-100"
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-destructive hover:bg-muted opacity-60 hover:opacity-100"
         aria-label="Excluir categoria"
         title="Excluir categoria (só neste guia)"
       >
@@ -3259,7 +3259,7 @@ function CategoryDeleteButton({
               <label className="flex items-start gap-2 cursor-pointer">
                 <input type="radio" checked={mode === "delete"} onChange={() => setMode("delete")} className="mt-1" />
                 <div className="flex-1">
-                  <div className="text-sm font-medium text-rose-500">Excluir os pontos junto com a categoria</div>
+                  <div className="text-sm font-medium text-destructive">Excluir os pontos junto com a categoria</div>
                   <div className="text-[11px] text-muted-foreground">Esta ação não pode ser desfeita.</div>
                 </div>
               </label>

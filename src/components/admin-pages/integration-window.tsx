@@ -161,7 +161,7 @@ export function DisconnectMenu({
         <DropdownMenuItem
           onSelect={onDisconnect}
           disabled={disabled}
-          className="text-[#e06666] focus:text-[#e06666]"
+          className="text-destructive focus:text-destructive"
         >
           <Trash2 className="mr-2 size-3.5" /> Desconectar
         </DropdownMenuItem>

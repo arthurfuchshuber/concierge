@@ -235,7 +235,7 @@ function CheckBox({ checked }: { checked: boolean }) {
         checked ? "border-accent bg-accent" : "border-foreground/25"
       }`}
     >
-      {checked && <Check className="size-3 text-[#0b0908]" strokeWidth={3} />}
+      {checked && <Check className="size-3 text-accent-foreground" strokeWidth={3} />}
     </span>
   );
 }
@@ -618,7 +618,7 @@ function RangeDayButton({ day, modifiers, className: _c, children, ...props }: D
     middle ? "inset-x-0" : start && !end ? "left-1/2 right-0" : end && !start ? "left-0 right-1/2" : null;
 
   const circle = endpoint
-    ? "bg-accent text-[#0b0908]"
+    ? "bg-accent text-accent-foreground"
     : modifiers.today
       ? "border-[1.5px] border-accent text-foreground"
       : muted
@@ -920,7 +920,7 @@ function SingleDayButton({
   const selected = !!modifiers.selected;
   const muted = modifiers.outside || modifiers.disabled;
   const circle = selected
-    ? "bg-accent text-[#0b0908] font-bold"
+    ? "bg-accent text-accent-foreground font-bold"
     : modifiers.today
       ? "border-[1.5px] border-accent text-foreground"
       : muted

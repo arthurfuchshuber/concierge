@@ -2705,7 +2705,7 @@ function Thumb({
         </span>
         {open && (
           <span
-            className="absolute inset-x-0 bottom-0 h-[3px] bg-rose-500"
+            className="absolute inset-x-0 bottom-0 h-[3px] bg-destructive"
             aria-label="Em aberto"
           />
         )}

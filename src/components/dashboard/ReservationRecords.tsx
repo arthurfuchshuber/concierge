@@ -442,7 +442,7 @@ function RecordEditDialog({
                       onClick={() => void removeMedia(it)}
                       disabled={!!busyMedia}
                       aria-label={`Excluir ${KIND_LABEL[it.kind] ?? "item"}`}
-                      className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow hover:text-rose-500"
+                      className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow hover:text-destructive"
                     >
                       {busyMedia === it.id ? (
                         <Loader2 className="size-3 animate-spin" />
@@ -535,7 +535,7 @@ function RecordBlock({
   return (
     <div
       className={`overflow-hidden rounded-xl border bg-card ${
-        head.category === "damage" ? "border-rose-500/35" : "border-border/60"
+        head.category === "damage" ? "border-destructive/40" : "border-border/60"
       }`}
     >
       <div className="flex items-center gap-1.5 px-2.5 pb-1.5 pt-2.5">
@@ -641,7 +641,7 @@ function RecordBlock({
                 ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                 : head.taskStatus === "canceled"
                   ? "bg-zinc-500/15 text-muted-foreground"
-                  : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                  : "bg-destructive/15 text-destructive"
             }`}
           >
             {head.taskStatus === "done"
@@ -901,7 +901,7 @@ export function ReservationRecordsDialog({
               {openTasks > 0 && (
                 <>
                   <span className="opacity-50">·</span>
-                  <span className="text-rose-600 dark:text-rose-400">
+                  <span className="text-destructive">
                     {openTasks} {openTasks === 1 ? "pendência" : "pendências"}
                   </span>
                 </>
