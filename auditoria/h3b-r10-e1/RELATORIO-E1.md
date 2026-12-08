@@ -283,4 +283,11 @@ A E2 não foi iniciada.
 
 ## 13. Execução do script de reprodução
 
-@@REPRODUCAO@@
+Executado do zero sobre o commit `3753da1`, em 08/12/2026, com `PSQL="runuser -u postgres -- psql" bash
+verifica-reproducao-e1.sh /tmp/audwt10v5/auditoria`. Resultado: **19/19 verificações**. O log completo está em
+`reproducao-e1.log`.
+
+O script regenera casos, sombra e todas as saídas, que saem byte a byte iguais às commitadas. Ele também roda de novo
+os 28 mutantes. Os dois resumos com tempo (`resumo-blocos-e1.json`, `resumo-regressao-e1.json`) foram mantidos na
+medição original. Nesta reprodução, a razão máxima de C13 foi 1,307 e o total máximo foi 6,3 s, dentro do limite e
+com a mesma ordem de grandeza da seção 6.
