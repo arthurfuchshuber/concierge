@@ -1,0 +1,13 @@
+91bea9e9ae24c698460238797929c5e3eaa76fcb33aab2fc3ecebcf5fcccf41f  ./DESENHO-R10-v2.md
+ee03017e7cdf2a9a2800ea45a2a17fc84ead4360ecded33a377c58dcb8416c9c  ./casos-r10-v2-novos.tsv
+56bb39dcf1b04d0bff1c415ed6c571d34fa61059afd0007357c102d0566cf0f3  ./gen_casos_r10_v2.py
+baf9809a7153b046750e003e6ee157d72ff84dac9c71db8802fe45016f6d1bf7  ./linha-de-base-r9-casos-r10-v2-off.csv
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./linha-de-base-r9-casos-r10-v2-off.err
+baf9809a7153b046750e003e6ee157d72ff84dac9c71db8802fe45016f6d1bf7  ./linha-de-base-r9-casos-r10-v2-on.csv
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./linha-de-base-r9-casos-r10-v2-on.err
+dc6b24285465443b540b52ad474b5ebd2db21dcbfed478945d221cf8f9acc596  ./linha-de-base-r9-casos-r10-v2.sql
+7d9fe5c24ee1343d2f769f68c5a09e13bad26fcee5c2cdcc32282e7b12c4c27b  ./mkbase-r10-v2.py
+7a62cc5b1745bd17db75c0493e77e8c89ba1ef2692d03018f7e1e62aad1e8bee  ./motores/bloco4-r9.sql
+7f033f52a663f5ff27305271d808617b5e6e8681d7465e9d701e3dc0f9cf8fa7  ./nomes-r10-v2.tsv
+972446631c3f320d9194dbadcea58c9966b43bbb64450b4fa73e49f330711ed3  ./supersede-r10-v2.tsv
+60b010ed7789f662e85989aeeb2898b7b7c5b0297d31f33e36143d6578f3aeba  ./tabela-linha-de-base-v2.md

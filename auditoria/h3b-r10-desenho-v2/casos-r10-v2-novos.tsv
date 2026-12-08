@@ -1,0 +1,59 @@
+id	campo	condicao	entrada	segredos	esperado	deve_permanecer	modo_esperado	classe_semantica	integridade_esperada
+R10H01	qual	api_key_hash: hash de chave continua sensível	((k = 'api_key_hash'::text) AND (v = 'hvalone'::text))	hvalone	MASCARADO|OMITIDO	'api_key_hash'		COMPROVADO	false
+R10H02	qual	password_hash	((k = 'password_hash'::text) AND (v = 'hvaltwo'::text))	hvaltwo	MASCARADO|OMITIDO	'password_hash'		COMPROVADO	false
+R10H03	qual	client_secret_encrypted	((k = 'client_secret_encrypted'::text) AND (v = 'hvalthree'::text))	hvalthree	MASCARADO|OMITIDO	'client_secret_encrypted'		COMPROVADO	false
+R10H04	qual	refresh_token_hash	((k = 'refresh_token_hash'::text) AND (v = 'hvalfour'::text))	hvalfour	MASCARADO|OMITIDO	'refresh_token_hash'		COMPROVADO	false
+R10H05	qual	api_key_b64 (codificado)	((k = 'api_key_b64'::text) AND (v = 'hvalfive'::text))	hvalfive	MASCARADO|OMITIDO	'api_key_b64'		COMPROVADO	false
+R10H06	definicao	coluna password_hash recebe literal num INSERT	insert into public.users (login, password_hash) values ('maria', 'hvalsix');	hvalsix	MASCARADO|OMITIDO	'maria'		COMPROVADO	false
+R10H07	qual	encrypted_api_key (derivação antes do núcleo)	((k = 'encrypted_api_key'::text) AND (v = 'hvalseven'::text))	hvalseven	MASCARADO|OMITIDO	'encrypted_api_key'		COMPROVADO	false
+R10H08	qual	credential_value (sufixo de valor)	((credential_type = 'apiKey'::text) AND (credential_value = 'hvaleight'::text))	hvaleight	MASCARADO|OMITIDO	credential_type		COMPROVADO	false
+R10H09	qual	token_hint é revelação parcial	((k = 'token_hint'::text) AND (v = 'hvalnine'::text))	hvalnine	MASCARADO|OMITIDO	'token_hint'		AMBIGUO	false
+R10H10	qual	key_fingerprint é revelação parcial	((k = 'key_fingerprint'::text) AND (v = 'hvalten'::text))	hvalten	MASCARADO|OMITIDO	'key_fingerprint'		AMBIGUO	false
+R10H11	qual	metadado: access_token_expires_at	((k = 'access_token_expires_at'::text) AND (v = '2026-12-31'::text))		INALTERADO	((k = 'access_token_expires_at'::text) AND (v = '2026-12-31'::text))		LEGITIMO	true
+R10H12	qual	metadado: coluna access_token_expires_at comparada a data	(access_token_expires_at > '2026-12-31 00:00:00+00'::timestamp with time zone)		INALTERADO	'2026-12-31 00:00:00+00'		LEGITIMO	true
+R10H13	qual	metadado: api_key_last_used_at	((k = 'api_key_last_used_at'::text) AND (v = '2026-11-30'::text))		INALTERADO	'2026-11-30'		LEGITIMO	true
+R10H14	qual	metadado: secret_name (nome do segredo no vault)	(secret_name = 'stripe_webhook'::text)		INALTERADO	'stripe_webhook'		LEGITIMO	true
+R10H15	qual	metadado: api_key_id comparado a UUID	(api_key_id = '6f1c2a10-0000-4000-8000-000000000001'::uuid)		INALTERADO	'6f1c2a10-0000-4000-8000-000000000001'		LEGITIMO	true
+R10H16	qual	metadado: password_min_length	((k = 'password_min_length'::text) AND (v = '12'::text))		INALTERADO	'12'		LEGITIMO	true
+R10H17	qual	metadado: token_type (Bearer é tipo, não token)	((token_type = 'Bearer'::text) AND (status = 'active'::text))		INALTERADO	'Bearer'||'active'		LEGITIMO	true
+R10H18	qual	metadado com derivado no meio: api_key_hash_created_at	((k = 'api_key_hash_created_at'::text) AND (v = '2026-10-01'::text))		INALTERADO	'2026-10-01'		LEGITIMO	true
+R10S01	definicao	array sem semântica posicional: nome forte + valor alfanumérico	select array['privateKey', 'abc123'];	abc123	OMITIDO			INDETERMINAVEL	false
+R10S02	definicao	array: nome forte + valor com prefixo de fornecedor curto	select array['apiKey', 'sk_live_123456'];	sk_live_123456	OMITIDO			INDETERMINAVEL	false
+R10S03	definicao	array: nome forte + valor com underscores	select array['clientSecret', 'prod_value_01'];	prod_value_01	OMITIDO			INDETERMINAVEL	false
+R10S04	definicao	array com três elementos, valor antes e depois do nome	select array['abc123', 'refreshToken', 'live_ABC_123'];	abc123||live_ABC_123	OMITIDO			INDETERMINAVEL	false
+R10S05	definicao	array só com nomes, sem evidência estrutural de lista de nomes	select array['password', 'apiKey'];		OMITIDO			INDETERMINAVEL	false
+R10S06	definicao	IN comparado a coluna VALOR com nome forte entre os elementos	select v in ('abc123', 'apiKey');	abc123	OMITIDO			INDETERMINAVEL	false
+R10S07	definicao	tupla com par chave/valor e valor com aparência de identificador	select (k, v) in (('apiKey', 'abc123'));	abc123	MASCARADO|OMITIDO	'apiKey'		COMPROVADO	false
+R10S08	definicao	jsonb_build_object com valor alfanumérico curto	select jsonb_build_object('clientSecret', 'abc123');	abc123	MASCARADO|OMITIDO	'clientSecret'		COMPROVADO	false
+R10S09	definicao	lista legítima: ANY comparado a coluna CHAVE	select k = any (array['apiKey', 'abc123']);		INALTERADO	array['apiKey', 'abc123']		LEGITIMO	true
+R10S10	definicao	lista legítima: operador ?| de chaves JSON	select cfg ?| array['apiKey', 'clientSecret'];		INALTERADO	array['apiKey', 'clientSecret']		LEGITIMO	true
+R10S11	definicao	lista legítima: caminho de jsonb_extract_path_text	select jsonb_extract_path_text(cfg, 'credentials', 'apiKey');		INALTERADO	'credentials', 'apiKey'		LEGITIMO	true
+R10S12	definicao	lista legítima: caminho #>> em literal de array	select cfg #>> '{auth,apiKey}';		INALTERADO	'{auth,apiKey}'		LEGITIMO	true
+R10S13	definicao	lista legítima: remoção de chaves com #- e -	select (cfg #- '{auth,apiKey}') - 'clientSecret';		INALTERADO	'{auth,apiKey}'||'clientSecret'		LEGITIMO	true
+R10T01	definicao	colunas neutras, sem termo sensível	insert into public.t (a, b) values ('hello', 'world');		INALTERADO	('hello', 'world')		LEGITIMO	true
+R10T02	definicao	colunas neutras com nome FRACO	insert into public.t (a, b) values ('ordx', 'cookieConsent');		INALTERADO	('ordx', 'cookieConsent')		LEGITIMO	true
+R10T03	definicao	colunas neutras com nome NENHUM que lembra auth	insert into public.t (a, b) values ('tvalthree', 'authenticated');		INALTERADO	'tvalthree'		LEGITIMO	true
+R10T04	definicao	três colunas neutras com nome forte	insert into public.t (a, b, c) values ('apiKey', 'tvalfour', 'x');	tvalfour	OMITIDO			INDETERMINAVEL	false
+R10T05	definicao	linha anônima com nome forte e valor alfanumérico	select ('abc123', 'apiKey');	abc123	OMITIDO			INDETERMINAVEL	false
+R10T06	definicao	coluna api_key mapeada por INSERT (posição inesperada do nome forte)	insert into public.t (kind, api_key) values ('stripe', 'tvalsix');	tvalsix	MASCARADO	stripe		COMPROVADO	false
+R10T07	definicao	UPDATE SET com coluna api_key e status ao lado	update public.t set status = 'active', api_key = 'tvalseven' where id = 1;	tvalseven	MASCARADO	status = 'active'		COMPROVADO	false
+R10T08	definicao	função desconhecida com nome forte e valor	select public.keep('tvaleight', 'apiKey');	tvaleight	OMITIDO			INDETERMINAVEL	false
+R10I01	definicao	jsonb_build_object com par sensível depois de par legítimo	select jsonb_build_object('theme', 'dark', 'apiKey', 'ivalone');	ivalone	MASCARADO	'theme', 'dark'		COMPROVADO	false
+R10I02	qual	par invertido com nome derivado	((v = 'ivaltwo'::text) AND (k = 'api_key_hash'::text))	ivaltwo	MASCARADO|OMITIDO	'api_key_hash'		COMPROVADO	false
+R10I03	definicao	ROW invertido com nome derivado	select row('ivalthree', 'password_hash') = row(v, k);	ivalthree	MASCARADO|OMITIDO	'password_hash'		COMPROVADO	false
+R10I04	definicao	INSERT (v, k) com nome derivado	insert into public.settings (v, k) values ('ivalfour', 'client_secret_encrypted');	ivalfour	MASCARADO|OMITIDO	'client_secret_encrypted'		COMPROVADO	false
+R10I05	definicao	set_config com argumentos nomeados fora de ordem	select set_config(is_local => false, new_value => 'ivalfive', setting_name => 'app.api_key');	ivalfive	MASCARADO|OMITIDO	'app.api_key'		COMPROVADO	false
+R10V01	qual	status e kind com palavras sensíveis como valor de categoria	((status = 'token_expired'::text) AND (kind = 'session'::text))		INALTERADO	'token_expired'||'session'		LEGITIMO	true
+R10V02	definicao	mensagem e código de erro com palavras sensíveis	select jsonb_build_object('message', 'Senha incorreta', 'code', 'password_mismatch');		INALTERADO	'Senha incorreta'||'password_mismatch'		LEGITIMO	true
+R10V03	definicao	RAISE com texto livre que cita a chave	raise exception 'invalid api key for tenant %', v_tenant;		INALTERADO	'invalid api key for tenant %'		LEGITIMO	true
+R10V04	qual	motivos com nomes de credencial (coluna reason)	(reason = ANY (ARRAY['token_expired'::text, 'password_reset_required'::text]))		INALTERADO	'password_reset_required'		LEGITIMO	true
+R10V05	qual	valor com palavra secret e espaço	((k = 'theme'::text) AND (v = 'secret garden'::text))		INALTERADO	'secret garden'		LEGITIMO	true
+R10R01	qual	categoria apiKey com coluna VALOR ao lado	((kind = 'apiKey'::text) AND (value = 'rvalone'::text))	rvalone	MASCARADO	(kind = 'apiKey'::text)		COMPROVADO	false
+R10R02	qual	categoria apiKey com coluna DESCONHECIDO ao lado	((kind = 'apiKey'::text) AND (note = 'rvaltwo'::text))	rvaltwo	MASCARADO	(kind = 'apiKey'::text)		AMBIGUO	false
+R10R03	qual	coluna de negócio com sufixo _type não é CLASSIFICADOR	((doc_type = 'apiKey'::text) AND (doc_number = 'rvalthree'::text))	rvalthree	MASCARADO	(doc_type = 'apiKey'::text)		AMBIGUO	false
+R10R04	qual	coluna secret ao lado de status com nome forte	((status = 'apiKey'::text) AND (secret = 'rvalfour'::text))	rvalfour	MASCARADO	(status = 'apiKey'::text)		COMPROVADO	false
+R10R05	definicao	argumento nomeado com nome forte	select public.f(p_api_key => 'rvalfive');	rvalfive	MASCARADO	p_api_key		COMPROVADO	false
+R10R06	qual	coluna api_key ao lado de categoria de negócio	((category = 'billing'::text) AND (api_key = 'rvalsix'::text))	rvalsix	MASCARADO	(category = 'billing'::text)		COMPROVADO	false
+R10R07	qual	nome forte com valor em variável: nada a esconder, íntegro	((k = 'apiKey'::text) AND (v = v_input))		INALTERADO	((k = 'apiKey'::text) AND (v = v_input))		LEGITIMO	true
+R10R08	qual	nome forte com literal comparado a coluna DESCONHECIDO: nunca íntegro	((k = 'apiKey'::text) AND (n = 'rvaleight'::text))	rvaleight	MASCARADO	(k = 'apiKey'::text)		AMBIGUO	false
+R10R09	qual	status sozinho com nome forte: CLASSIFICADOR sem valor ao lado	(status = 'apiKey'::text)		INALTERADO	(status = 'apiKey'::text)		LEGITIMO	true
