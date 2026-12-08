@@ -254,7 +254,7 @@ export function ClicksignPanel({
 
   const docCount = cfg.data?.documentsCount ?? sortedDocs.length;
   const errorLine = cfg.data?.lastError ? (
-    <p className="rounded-[10px] border border-[#c98c8c]/30 bg-[#c98c8c]/[0.06] px-3 py-2 text-[11.5px] text-[#c98c8c]">
+    <p className="rounded-[10px] border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11.5px] text-destructive">
       {cfg.data.lastError}
     </p>
   ) : null;

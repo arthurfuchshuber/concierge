@@ -68,7 +68,7 @@ export function DenseField({
         <label className="text-[12px] font-semibold text-muted-foreground">
           {label}
           {optional ? <span className="font-medium text-[var(--faint)]"> (Opcional)</span> : null}
-          {required ? <span className="text-[#c98c8c]"> *</span> : null}
+          {required ? <span className="text-destructive font-bold"> *</span> : null}
         </label>
         {info ? (
           <Popover>
@@ -113,7 +113,7 @@ export function ActionButton({
         kind === "primary"
           ? "rounded-[8px] border border-transparent bg-foreground text-[11.5px] tracking-[-0.01em] text-background"
           : "rounded-[8px] border border-border/60 bg-muted text-[11.5px] font-medium transition-colors hover:bg-muted/80",
-        kind === "danger" ? "text-[#c98c8c]" : kind === "neutral" ? "text-foreground" : "",
+        kind === "danger" ? "text-destructive" : kind === "neutral" ? "text-foreground" : "",
         className,
       )}
     >

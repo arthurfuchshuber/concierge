@@ -29,7 +29,7 @@ export function UField({
         <label className="text-[11.5px] font-semibold text-[var(--faint)]">
           {label}
           {optional ? <span className="font-medium"> (Opcional)</span> : null}
-          {required ? <span className="text-[#c98c8c]"> *</span> : null}
+          {required ? <span className="text-destructive font-bold"> *</span> : null}
         </label>
         {badge}
         {info ? (

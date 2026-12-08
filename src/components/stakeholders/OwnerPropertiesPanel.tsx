@@ -458,15 +458,15 @@ export function OwnerPropertiesPanel({
                       </Popover>
                     </span>
                     {place ? (
-                      <span className="mt-[5px] flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-                        <MapPin className="size-3 shrink-0" />
+                      <span className="mt-[5px] flex min-w-0 items-center gap-1.5 text-[11.5px] text-foreground font-medium">
+                        <MapPin className="size-3 shrink-0 text-muted-foreground" />
                         <span className="truncate">{place}</span>
                       </span>
                     ) : null}
                   </span>
                   <span className="flex min-w-0 items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-[5px] text-[11.5px]">
-                      <span className="min-w-0 truncate font-bold text-foreground">
+                      <span className="min-w-0 truncate font-semibold text-muted-foreground">
                         {(p.owner_contact_id && ownersById[p.owner_contact_id]?.name) || owner.name}
                       </span>
                     </span>

@@ -322,14 +322,14 @@ export function GoogleCalendarPanel({
         }
       >
         {status.data?.error ? (
-          <p className="pb-2 text-[11.5px] text-[#c98c8c]">{status.data.error}</p>
+          <p className="pb-2 text-[11.5px] text-destructive">{status.data.error}</p>
         ) : null}
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-10 text-[12px] text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin" /> Carregando Eventos…
           </div>
         ) : events.error ? (
-          <p className="py-6 text-center text-[12px] text-[#c98c8c]">
+          <p className="py-6 text-center text-[12px] text-destructive">
             {(events.error as Error).message}
           </p>
         ) : list.length === 0 ? (
