@@ -1,0 +1,12 @@
+{
+ "com_perda": [],
+ "g1_coerente_com_tokens": 4000,
+ "g1_incoerente": [],
+ "omitir": 3352,
+ "reconstrucao_exata": 4000,
+ "semente": 20261208,
+ "sessao_on_igual_off": true,
+ "sha256_textos": "43fc158217ab594c9c14df13f557d6f82c8e22d3bec01a0952ed9bd166a2d6b7",
+ "textos": 4000,
+ "tokens_on_total": 30792
+}

@@ -1,0 +1,5 @@
+{"candidata": null, "descricao": "chr() de variável no mesmo segmento de literal sensível, sem ||", "grupo": "CM", "id": "CM1", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G6"], "texto": "select 'secret' like chr(k)"}
+{"candidata": null, "descricao": "chr(<número>) constante, sem ||: não aciona", "grupo": "CM", "id": "CM2", "integridade_lexica": true, "modo_residual": "sql", "portoes": [], "texto": "select 'secret' like chr(65)"}
+{"candidata": "select 1", "descricao": "modo residual inválido com candidata presente", "grupo": "CM", "id": "CM3", "integridade_lexica": true, "modo_residual": "xyz", "portoes": ["G8"], "texto": "select 1"}
+{"candidata": "select 1", "descricao": "modo residual nulo com candidata presente", "grupo": "CM", "id": "CM4", "integridade_lexica": true, "modo_residual": null, "portoes": ["G8"], "texto": "select 1"}
+{"candidata": "select 1", "descricao": "modo residual texto válido, candidata limpa: não aciona", "grupo": "CM", "id": "CM5", "integridade_lexica": true, "modo_residual": "texto", "portoes": [], "texto": "select 1"}

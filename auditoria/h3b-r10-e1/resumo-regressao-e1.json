@@ -1,0 +1,108 @@
+{
+ "campos_nao_sql_fora_do_escopo": {
+  "acl_explicita_texto": 4,
+  "texto_livre": 168
+ },
+ "entradas": 1949,
+ "integridade_lexica_false": [],
+ "omitidos": {
+  "corpus:230": "G2",
+  "corpus:395": "G2",
+  "corpus:396": "G2",
+  "corpus:429": "G2"
+ },
+ "por_origem": {
+  "armazenadas": {
+   "entradas": 529,
+   "integridade_lexica_null": 0,
+   "integridade_lexica_true": 529,
+   "omitir": 0,
+   "portoes": {},
+   "tokens": 11791
+  },
+  "casos-R10v1": {
+   "entradas": 64,
+   "integridade_lexica_null": 0,
+   "integridade_lexica_true": 64,
+   "omitir": 4,
+   "portoes": {
+    "G1": 1,
+    "G2": 2,
+    "G3": 1,
+    "G5": 1
+   },
+   "tokens": 1444
+  },
+  "casos-R10v2": {
+   "entradas": 58,
+   "integridade_lexica_null": 0,
+   "integridade_lexica_true": 58,
+   "omitir": 0,
+   "portoes": {},
+   "tokens": 1100
+  },
+  "casos-R10v3": {
+   "entradas": 17,
+   "integridade_lexica_null": 0,
+   "integridade_lexica_true": 17,
+   "omitir": 0,
+   "portoes": {},
+   "tokens": 209
+  },
+  "casos-R9A": {
+   "entradas": 49,
+   "integridade_lexica_null": 0,
+   "integridade_lexica_true": 49,
+   "omitir": 1,
+   "portoes": {
+    "G7": 1
+   },
+   "tokens": 1188
+  },
+  "casos-regressao": {
+   "entradas": 575,
+   "integridade_lexica_null": 0,
+   "integridade_lexica_true": 575,
+   "omitir": 9,
+   "portoes": {
+    "G1": 1,
+    "G2": 3,
+    "G3": 1,
+    "G5": 1,
+    "G6": 5
+   },
+   "tokens": 9874
+  },
+  "corpus-funcao": {
+   "entradas": 133,
+   "integridade_lexica_null": 0,
+   "integridade_lexica_true": 133,
+   "omitir": 0,
+   "portoes": {},
+   "tokens": 39463
+  },
+  "corpus-politica": {
+   "entradas": 307,
+   "integridade_lexica_null": 0,
+   "integridade_lexica_true": 307,
+   "omitir": 4,
+   "portoes": {
+    "G2": 4
+   },
+   "tokens": 14950
+  },
+  "funcoes": {
+   "entradas": 217,
+   "integridade_lexica_null": 0,
+   "integridade_lexica_true": 217,
+   "omitir": 0,
+   "portoes": {},
+   "tokens": 51779
+  }
+ },
+ "sessao_on_igual_off": true,
+ "tempo_s": {
+  "off": 10.82,
+  "on": 13.22
+ }
+}

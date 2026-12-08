@@ -1,0 +1,19 @@
+{
+ "aceitos_com_G5_conservador": [
+  "E17",
+  "C17",
+  "E19",
+  "C19",
+  "E28",
+  "C28",
+  "U00",
+  "U01",
+  "U02",
+  "U06",
+  "U09",
+  "UE1"
+ ],
+ "literais": 107,
+ "rejeitados_pelo_postgres": 49,
+ "rejeitados_sem_G5_ou_G2": []
+}

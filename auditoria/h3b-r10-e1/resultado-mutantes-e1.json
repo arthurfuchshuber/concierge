@@ -1,0 +1,254 @@
+[
+ {
+  "mutante": "M01 G1 removido",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 3,
+   "reg": 2
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M02 leitura off igual à on (lexer)",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 3,
+   "reg": 2
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M03 G2 sem literal/identificador aberto",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 6,
+   "reg": 9
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M04 G2 sem texto nulo",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 1,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M05 G2 sem conferência de reconstrução",
+  "morto": false,
+  "linhas_diferentes": {
+   "casos": 0,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M06 lexer sem a alternativa final (perde caracteres)",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 30,
+   "reg": 1810
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M07 G3 removido",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 3,
+   "reg": 2
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M08 G4 aceita um $function$",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 1,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M09 G4 sem tag sem par",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 5,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M10 G5 sem UESCAPE",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 2,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M11 G5 sem U& com escape",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 1,
+   "reg": 2
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M12 G5 sem escapes que não decodificam",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 8,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M13 G5 aceita \\u substituto",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 1,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M14 G5 aceita byte cru \\x",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 1,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M15 G6 removido",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 9,
+   "reg": 5
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M16 G6 só olha o operando à direita",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 3,
+   "reg": 1
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M17 G6 sem chr() de variável",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 1,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M18 G6 só fragmento contido (sem prefixo parcial)",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 7,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M19 G7 profundidade 65",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 1,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M20 G7 50.001 tokens",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 1,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M21 G7 262.145 bytes",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 2,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M22 G7 sem profundidade indefinida",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 2,
+   "reg": 1
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M23 G8 removido",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 3,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M24 G8 aceita modo residual inválido",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 2,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M25 lexer sem o grupo de não fechados",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 1,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M26 identificador absorve $function$",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 0,
+   "reg": 81
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M27 decisão segue quando só o G8 acionou",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 5,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M28 lexer com perda E sem conferência de reconstrução",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 30,
+   "reg": 1810
+  },
+  "erro_execucao": null
+ }
+]

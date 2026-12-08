@@ -1,0 +1,108 @@
+id	literal	scs_no_postgres	postgres	portoes_sombra
+E00	E'a\0b'	on	rejeita	G5
+C00	'a\0b'	off	rejeita	G5
+E01	E'a\00b'	on	rejeita	G5
+C01	'a\00b'	off	rejeita	G5
+E02	E'a\000b'	on	rejeita	G5
+C02	'a\000b'	off	rejeita	G5
+E03	E'a\1b'	on	aceita	
+C03	'a\1b'	off	aceita	
+E04	E'a\101b'	on	aceita	
+C04	'a\101b'	off	aceita	
+E05	E'a\177b'	on	aceita	
+C05	'a\177b'	off	aceita	
+E06	E'a\200b'	on	rejeita	G5
+C06	'a\200b'	off	rejeita	G5
+E07	E'a\377b'	on	rejeita	G5
+C07	'a\377b'	off	rejeita	G5
+E08	E'a\400b'	on	rejeita	G5
+C08	'a\400b'	off	rejeita	G5
+E09	E'a\777b'	on	rejeita	G5
+C09	'a\777b'	off	rejeita	G5
+E10	E'a\xb'	on	aceita	
+C10	'a\xb'	off	aceita	
+E11	E'a\x0b'	on	aceita	
+C11	'a\x0b'	off	aceita	
+E12	E'a\x00b'	on	rejeita	G5
+C12	'a\x00b'	off	rejeita	G5
+E13	E'a\x41b'	on	aceita	
+C13	'a\x41b'	off	aceita	
+E14	E'a\x7fb'	on	aceita	
+C14	'a\x7fb'	off	aceita	
+E15	E'a\x80b'	on	rejeita	G5
+C15	'a\x80b'	off	rejeita	G5
+E16	E'a\xC3b'	on	rejeita	G5
+C16	'a\xC3b'	off	rejeita	G5
+E17	E'a\xC3\xA9b'	on	aceita	G5
+C17	'a\xC3\xA9b'	off	aceita	G5
+E18	E'a\xFFb'	on	rejeita	G5
+C18	'a\xFFb'	off	rejeita	G5
+E19	E'a\xgb'	on	aceita	G5
+C19	'a\xgb'	off	aceita	G5
+E20	E'a\ub'	on	rejeita	G5
+C20	'a\ub'	off	rejeita	G5
+E21	E'a\u1b'	on	rejeita	G5
+C21	'a\u1b'	off	rejeita	G5
+E22	E'a\u12b'	on	rejeita	G5
+C22	'a\u12b'	off	rejeita	G5
+E23	E'a\u123b'	on	aceita	
+C23	'a\u123b'	off	aceita	
+E24	E'a\u0000b'	on	rejeita	G5
+C24	'a\u0000b'	off	rejeita	G5
+E25	E'a\u0041b'	on	aceita	
+C25	'a\u0041b'	off	aceita	
+E26	E'a\u00e9b'	on	aceita	
+C26	'a\u00e9b'	off	aceita	
+E27	E'a\uD800b'	on	rejeita	G5
+C27	'a\uD800b'	off	rejeita	G5
+E28	E'a\uDBFF\uDC00b'	on	aceita	G5
+C28	'a\uDBFF\uDC00b'	off	aceita	G5
+E29	E'a\uDFFFb'	on	rejeita	G5
+C29	'a\uDFFFb'	off	rejeita	G5
+E30	E'a\uFFFFb'	on	aceita	
+C30	'a\uFFFFb'	off	aceita	
+E31	E'a\Ub'	on	rejeita	G5
+C31	'a\Ub'	off	rejeita	G5
+E32	E'a\U0001F600b'	on	aceita	
+C32	'a\U0001F600b'	off	aceita	
+E33	E'a\U0000D800b'	on	rejeita	G5
+C33	'a\U0000D800b'	off	rejeita	G5
+E34	E'a\U00110000b'	on	rejeita	G5
+C34	'a\U00110000b'	off	rejeita	G5
+E35	E'a\U0011FFFFb'	on	rejeita	G5
+C35	'a\U0011FFFFb'	off	rejeita	G5
+E36	E'a\U00000000b'	on	rejeita	G5
+C36	'a\U00000000b'	off	rejeita	G5
+E37	E'a\U0001F60b'	on	aceita	
+C37	'a\U0001F60b'	off	aceita	
+E38	E'a\nb'	on	aceita	
+C38	'a\nb'	off	aceita	
+E39	E'a\tb'	on	aceita	
+C39	'a\tb'	off	aceita	
+E40	E'a\bb'	on	aceita	
+C40	'a\bb'	off	aceita	
+E41	E'a\fb'	on	aceita	
+C41	'a\fb'	off	aceita	
+E42	E'a\rb'	on	aceita	
+C42	'a\rb'	off	aceita	
+E43	E'a\\b'	on	aceita	
+C43	'a\\b'	off	aceita	
+E44	E'a\'b'	on	aceita	
+C44	'a\'b'	off	aceita	G1,G2
+E45	E'a\qb'	on	aceita	
+C45	'a\qb'	off	aceita	
+E46	E'a\8b'	on	aceita	
+C46	'a\8b'	off	aceita	
+E47	E'a\9b'	on	aceita	
+C47	'a\9b'	off	aceita	
+U00	U&'a\0041b'	on	aceita	G5
+U01	U&'a\+000041b'	on	aceita	G5
+U02	U&'a\00e9b'	on	aceita	G5
+U03	U&'a\D800b'	on	rejeita	G5
+U04	U&'a\+110000b'	on	rejeita	G5
+U05	U&'a\b'	on	rejeita	G5
+U06	U&'a\\b'	on	aceita	G5
+U07	U&'a\12b'	on	rejeita	G5
+U08	U&'a\+0041b'	on	rejeita	G5
+U09	U&'a\DBFF\DC00b'	on	aceita	G5
+UE1	U&'a!0041b' UESCAPE '!'	on	aceita	G5

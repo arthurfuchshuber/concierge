@@ -1,0 +1,29 @@
+M01 G1 removido MORTO {'casos': 3, 'reg': 2} 
+M02 leitura off igual à on (lexer) MORTO {'casos': 3, 'reg': 2} 
+M03 G2 sem literal/identificador aberto MORTO {'casos': 6, 'reg': 9} 
+M04 G2 sem texto nulo MORTO {'casos': 1, 'reg': 0} 
+M05 G2 sem conferência de reconstrução VIVO {'casos': 0, 'reg': 0} 
+M06 lexer sem a alternativa final (perde caracteres) MORTO {'casos': 28, 'reg': 1810} 
+M07 G3 removido MORTO {'casos': 3, 'reg': 2} 
+M08 G4 aceita um $function$ MORTO {'casos': 1, 'reg': 0} 
+M09 G4 sem tag sem par MORTO {'casos': 5, 'reg': 0} 
+M10 G5 sem UESCAPE MORTO {'casos': 2, 'reg': 0} 
+M11 G5 sem U& com escape MORTO {'casos': 1, 'reg': 2} 
+M12 G5 sem escapes que não decodificam MORTO {'casos': 8, 'reg': 0} 
+M13 G5 aceita \u substituto MORTO {'casos': 1, 'reg': 0} 
+M14 G5 aceita byte cru \x MORTO {'casos': 1, 'reg': 0} 
+M15 G6 removido MORTO {'casos': 8, 'reg': 5} 
+M16 G6 só olha o operando à direita MORTO {'casos': 3, 'reg': 1} 
+M17 G6 sem chr() de variável VIVO {'casos': 0, 'reg': 0} 
+M18 G6 só fragmento contido (sem prefixo parcial) MORTO {'casos': 6, 'reg': 0} 
+M19 G7 profundidade 65 MORTO {'casos': 1, 'reg': 0} 
+M20 G7 50.001 tokens MORTO {'casos': 1, 'reg': 0} 
+M21 G7 262.145 bytes MORTO {'casos': 2, 'reg': 0} 
+M22 G7 sem profundidade indefinida MORTO {'casos': 2, 'reg': 1} 
+M23 G8 removido MORTO {'casos': 3, 'reg': 0} 
+M24 G8 aceita modo residual inválido VIVO {'casos': 0, 'reg': 0} 
+M25 lexer sem o grupo de não fechados MORTO {'casos': 1, 'reg': 0} 
+M26 identificador absorve $function$ MORTO {'casos': 0, 'reg': 81} 
+M27 decisão segue quando só o G8 acionou MORTO {'casos': 3, 'reg': 0} 
+M28 lexer com perda E sem conferência de reconstrução MORTO {'casos': 28, 'reg': 1810} 
+mortos 25 de 28
