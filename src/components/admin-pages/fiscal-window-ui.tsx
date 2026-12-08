@@ -173,7 +173,7 @@ export function Kv({ k, v, onEdit }: { k: string; v: string; onEdit?: () => void
 
 /** Faixa de aviso (vermelho suave / âmbar suave). */
 export function Banner({ tone, icon, children }: { tone: "bad" | "warn"; icon: ReactNode; children: ReactNode }) {
-  const color = tone === "bad" ? "#c98c8c" : "#c9a962";
+  const color = tone === "bad" ? "var(--destructive)" : "var(--color-ds-atencao)";
   return (
     <div role={tone === "bad" ? "alert" : undefined} className="flex items-start gap-2 rounded-[10px] px-3 py-2.5 text-[12px] leading-[1.45]" style={{ color, backgroundColor: `color-mix(in oklab, ${color} 14%, transparent)` }}>
       <span className="mt-0.5 shrink-0 [&_svg]:size-3.5">{icon}</span>

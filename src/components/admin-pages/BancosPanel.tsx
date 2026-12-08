@@ -171,7 +171,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
                 </p>
                 {synced ? (
                   <p className="mt-px flex items-center gap-[5px] text-[10.5px] leading-[14px] text-muted-foreground">
-                    <i aria-hidden className="size-[5px] rounded-full bg-[#7fb79a]" />
+                    <i aria-hidden className="size-[5px] rounded-full bg-success" />
                     {synced}
                   </p>
                 ) : null}
@@ -211,11 +211,11 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
 function SummaryCard({ label, value, chips, negative }: { label: string; value: string; chips: string[]; negative?: boolean }) {
   return (
     <div data-clip-row className="rounded-[14px] border border-border/70 bg-background px-4 py-3.5">
-      <p className="text-[9.5px] font-extrabold uppercase leading-[13px] tracking-[0.14em] text-[#a07a1e] dark:text-[#c9a962]">{label}</p>
+      <p className="text-[9.5px] font-extrabold uppercase leading-[13px] tracking-[0.14em] text-warning">{label}</p>
       <p
         className={cn(
           "mt-1.5 text-[22px] font-extrabold leading-7 tracking-[-0.02em] tabular-nums",
-          negative ? "text-[#fb2c36] dark:text-[#ff6467]" : "text-foreground",
+          negative ? "text-destructive" : "text-foreground",
         )}
       >
         {value}

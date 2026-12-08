@@ -637,7 +637,7 @@ function ManualCleaningPanel({
               onBack={() => setConflict(null)}
             />
             <div className="mx-3.5 mb-3 flex gap-2 rounded-[10px] bg-[rgba(201,169,98,.07)] px-3 py-2.5 text-[11.5px] leading-[1.45] text-foreground/85 shadow-[inset_0_0_0_1px_rgba(201,169,98,.2)]">
-              <AlertTriangle className="mt-px size-3.5 shrink-0 text-[#c9a962]" />
+              <AlertTriangle className="mt-px size-3.5 shrink-0 text-warning" />
               <span className="min-w-0 break-words">
                 A reserva de <b>{reservation?.label || "hóspede"}</b> já tem{" "}
                 {conflict.concluded ? "uma limpeza finalizada" : "a limpeza da saída"}:{" "}

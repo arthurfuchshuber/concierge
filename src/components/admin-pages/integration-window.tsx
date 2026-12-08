@@ -28,9 +28,9 @@ export const INTEGRATION_WINDOW_CLASS =
 export type StatusTone = "ok" | "warn" | "bad" | "neutral";
 
 const TONE_COLOR: Record<Exclude<StatusTone, "neutral">, string> = {
-  ok: "#7fb79a",
-  warn: "#c9a962",
-  bad: "#c98c8c",
+  ok: "var(--color-ds-ok)",
+  warn: "var(--color-ds-atencao)",
+  bad: "var(--destructive)",
 };
 
 /** Etiqueta de status (cantos de 5px, cor do status). */

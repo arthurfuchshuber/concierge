@@ -98,7 +98,7 @@ export function GuideCard({
     >
       {withLabel && (
         <span
-          className={`text-[9.5px] font-bold uppercase tracking-[0.12em] ${p.published ? "text-[#7fb79a]" : "text-[#d8b96a]"}`}
+          className={`text-[9.5px] font-bold uppercase tracking-[0.12em] ${p.published ? "text-success" : "text-warning"}`}
         >
           {p.published ? "Publicado" : "Rascunho"}
         </span>
@@ -186,7 +186,7 @@ export function GuideCard({
   // com o status sobre ela, título → cidade → proprietário + ⋯ e a completude
   // como barra fina na base. PIN/Público vira selo no canto da foto; o
   // interruptor de publicação mora no menu ⋯.
-  const tone = attention ? "text-[#c98c8c]" : p.published ? "text-[#7fb79a]" : "text-[#d8b96a]";
+  const tone = attention ? "text-destructive" : p.published ? "text-success" : "text-warning";
   const statusLabel = attention ? "Atenção" : p.published ? "Publicado" : "Rascunho";
   return (
     <div

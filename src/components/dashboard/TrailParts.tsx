@@ -54,7 +54,7 @@ export function Step({
         className={cn(
           "relative z-[1] grid size-[22px] place-items-center rounded-full text-[10.5px] font-extrabold",
           done
-            ? "bg-[rgba(127,183,154,.16)] text-[#7fb79a]"
+            ? "bg-success/15 text-success"
             : active
               ? "bg-accent/[0.14] text-accent"
               : "bg-foreground/[0.05] text-foreground/35",
