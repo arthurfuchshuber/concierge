@@ -155,12 +155,12 @@ export function CleaningApprovalPanel({
     >
       <span
         aria-hidden
-        className="absolute inset-x-3 top-0 h-[2px] rounded-b-[3px] bg-gradient-to-r from-[#c9a962] to-transparent"
+        className="absolute inset-x-3 top-0 h-[2px] rounded-b-[3px] bg-gradient-to-r from-amber-500 to-transparent dark:from-amber-400"
       />
       <PanelHeading
         title="Limpezas completas para aprovar"
         dot={
-          <span className="ds-atencao grid size-[22px] shrink-0 place-items-center rounded-md bg-[#c9a962]/12">
+          <span className="ds-atencao grid size-[22px] shrink-0 place-items-center rounded-md bg-amber-500/15 dark:bg-amber-400/20 text-amber-600 dark:text-amber-400">
             <Clock3 className="size-[13px]" strokeWidth={2.2} />
           </span>
         }

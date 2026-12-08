@@ -219,7 +219,7 @@ export function MeuPerfilPage() {
                 <button
                   type="button"
                   onClick={onRemoveAvatar}
-                  className="ds-overlay-item flex w-full items-center gap-2 px-2.5 text-left text-[#c98c8c] hover:bg-foreground/[0.06]"
+                  className="ds-overlay-item flex w-full items-center gap-2 px-2.5 text-left text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="size-3.5" /> Remover foto
                 </button>
@@ -384,7 +384,7 @@ export function MeuPerfilPage() {
           <Loader2 className="size-3 animate-spin" /> Salvando…
         </p>
       ) : autosave.status === "error" ? (
-        <p className="text-center text-[11px] font-bold text-[#c98c8c]">Falha ao salvar</p>
+        <p className="text-center text-[11px] font-bold text-destructive">Falha ao salvar</p>
       ) : null}
 
       <input

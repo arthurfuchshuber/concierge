@@ -584,8 +584,8 @@ export function OwnerPropertiesList({
                       <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
                         {place ? (
                           <>
-                            <MapPin className="size-3 shrink-0" />
-                            <span className="min-w-0 truncate">{place}</span>
+                            <MapPin className="size-3 shrink-0 text-muted-foreground" />
+                            <span className="min-w-0 truncate text-foreground font-medium">{place}</span>
                           </>
                         ) : null}
                         {p.airbnbListingId && pendingFullIds.has(p.id) ? (

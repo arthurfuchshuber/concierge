@@ -275,7 +275,7 @@ function SituationPickerDialog({
                               onClick={() => setConfirm(s)}
                               aria-label={`Excluir ${s.name}`}
                               title="Excluir"
-                              className="grid size-7 place-items-center rounded-lg text-[#c98c8c] transition-colors hover:bg-foreground/[0.07]"
+                              className="grid size-7 place-items-center rounded-lg text-destructive transition-colors hover:bg-destructive/10"
                             >
                               <Trash2 className="size-3.5" />
                             </button>
