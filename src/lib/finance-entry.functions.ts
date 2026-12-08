@@ -58,6 +58,15 @@ const Input = z.object({
   reservationId: z.string().uuid().nullish(),
 });
 
+/**
+ * Caminhos de arquivo a assinar, sem repetição (Fase 5, 08/12/2026): o mesmo arquivo citado por mais de um
+ * registro é pedido UMA vez ao storage; cada registro continua recebendo a sua URL pelo mapa caminho → URL.
+ */
+export function uniqueStoragePaths(files: Array<{ storage_path: string | null }>): string[] {
+  const rawPaths = files.map((r) => r.storage_path).filter((p): p is string => !!p);
+  return Array.from(new Set(rawPaths));
+}
+
 export const getFinanceEntryDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => Input.parse(i))
@@ -223,7 +232,7 @@ export const getFinanceEntryDetail = createServerFn({ method: "GET" })
     }
 
     const files = recs.filter((r) => r.kind === "photo" || r.kind === "video" || r.kind === "audio").slice(0, MEDIA_MAX);
-    const paths = files.map((r) => r.storage_path).filter((p): p is string => !!p);
+    const paths = uniqueStoragePaths(files);
     const urlByPath = new Map<string, string>();
     if (paths.length > 0) {
       const { data: signed } = await db.storage.from(BUCKET).createSignedUrls(paths, SIGN_TTL_SECONDS);

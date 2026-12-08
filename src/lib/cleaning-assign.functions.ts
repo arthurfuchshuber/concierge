@@ -233,15 +233,21 @@ export const setCleaningAssignment = createServerFn({ method: "POST" })
         } as never);
     if (error) throw new Error("Você não tem permissão para direcionar esta limpeza.");
     try {
-      await sb.from("audit_logs").insert({
+      const { writeAuditLog } = await import("@/lib/audit-log.server");
+      await writeAuditLog("cleaning-assign-audit", {
         user_id: context.userId,
         action: "cleaning_assign_provider",
         table_name: "guest_arrival_status",
         record_id: existingId,
-        new_data: { providerId: data.providerId, reservationId: data.reservationId, logId: data.logId },
-      } as never);
-    } catch {
-      /* best-effort */
+        new_data: {
+          providerId: data.providerId,
+          reservationId: data.reservationId ?? null,
+          logId: data.logId ?? null,
+          propertyId: data.propertyId,
+        },
+      });
+    } catch (err) {
+      console.warn("[cleaning-assign-audit] falha ao gravar log de auditoria", err);
     }
     return { ok: true };
   });
