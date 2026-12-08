@@ -1,0 +1,126 @@
+id	campo	condicao	entrada	segredos	esperado	deve_permanecer	modo_esperado
+N01	definicao	E05 original: nome fraco + valor só de minúsculas	v_auth_hint := 'sunshinepass';	sunshinepass	MASCARADO	v_auth_hint := 	sql
+N02	definicao	token_hint + minúsculas	v_token_hint := 'moonlightkey';	moonlightkey	MASCARADO	v_token_hint := 	sql
+N03	definicao	password_hint + minúsculas com underscores	v_password_hint := 'correct_horse_battery';	correct_horse_battery	MASCARADO	v_password_hint := 	sql
+N04	definicao	secret_hint + valor curto (2 letras) em declaração	v_secret_hint text := 'qz';	qz	MASCARADO	v_secret_hint text := 	sql
+N05	definicao	session_hint + valor de 1 letra	v_session_hint := 'q';	q	MASCARADO	v_session_hint := 	sql
+N06	definicao	auth_note + valor minúsculo longo (40)	v_auth_note := 'thequickbrownfoxjumpsoverthelazydogagain';	thequickbrownfoxjumpsoverthelazydogagain	MASCARADO	v_auth_note := 	sql
+N07	definicao	cookie_hint varchar(64) DEFAULT minúsculo	v_cookie_hint varchar(64) default 'oatmealraisin';	oatmealraisin	MASCARADO	v_cookie_hint varchar(64) default 	sql
+N08	definicao	comparação = com nome fraco	if p_auth_hint = 'sunshinepass' then return; end if;	sunshinepass	MASCARADO	if p_auth_hint = ||then return; end if;	sql
+N09	definicao	comparação <> com nome fraco	if v_token_hint <> 'moonlightkey' then return; end if;	moonlightkey	MASCARADO	if v_token_hint <> ||then return	sql
+N10	definicao	comparação != com nome fraco	if v_token_hint != 'moonlightkey' then return; end if;	moonlightkey	MASCARADO	if v_token_hint != ||then return	sql
+N11	definicao	IN com nome fraco: todos os elementos	if v_password_hint in ('alpha_pass', 'beta_pass') then return; end if;	alpha_pass||beta_pass	MASCARADO	if v_password_hint in (	sql
+N12	definicao	LIKE com nome sensível	select 1 from t where api_hint_token like 'prefixsecret%';	prefixsecret	MASCARADO	where api_hint_token like 	sql
+N13	definicao	IS DISTINCT FROM com nome fraco	if v_secret_hint is distinct from 'hiddenvalue' then return; end if;	hiddenvalue	MASCARADO	if v_secret_hint is distinct from 	sql
+N14	definicao	par jsonb com nome fraco e valor minúsculo	v := jsonb_build_object('auth_hint', 'sunshinepass');	sunshinepass	MASCARADO	jsonb_build_object('auth_hint', 	sql
+N15	qual	par com casts (forma do pg_get_expr) e nome fraco	(jsonb_build_object('auth_hint'::text, 'sunshinepass'::text) IS NOT NULL)	sunshinepass	MASCARADO	jsonb_build_object('auth_hint'::text, 	sql
+N16	qual	par com casts e nome forte	(jsonb_build_object('apikey'::text, 'FAKEn16strong'::text) IS NOT NULL)	FAKEn16strong	MASCARADO	jsonb_build_object('apikey'::text, 	sql
+N17	definicao	set_config com nome pontuado fraco	perform set_config('app.auth_hint', 'sunshinepass', false);	sunshinepass	MASCARADO	perform set_config('app.auth_hint', 	sql
+N18	definicao	nome forte em camelCase com valor minúsculo	v_apiKey := 'lowercasevalue';	lowercasevalue	MASCARADO	v_apiKey := 	sql
+N19	qual	política: nome fraco = literal com cast	(auth_hint = 'sunshinepass'::text)	sunshinepass	MASCARADO	(auth_hint = 	sql
+N20	texto_livre	texto livre: nome fraco = minúsculo	auth_hint=sunshinepass	sunshinepass	MASCARADO	auth_hint=	texto
+N21	definicao	comparação invertida: literal = nome fraco	if 'sunshinepass' = v_auth_hint then return; end if;	sunshinepass	MASCARADO	= v_auth_hint then	sql
+N22	definicao	SELECT literal INTO nome fraco	select 'sunshinepass' into v_auth_hint;	sunshinepass	MASCARADO	into v_auth_hint;	sql
+N23	definicao	SELECT literal AS nome fraco	select 'sunshinepass' as auth_hint;	sunshinepass	MASCARADO	as auth_hint;	sql
+N24	definicao	literal tipado (text '...') depois de nome fraco	v_auth_hint := text 'sunshinepass';	sunshinepass	MASCARADO	v_auth_hint := 	sql
+N25	definicao	literal U&'...' depois de nome fraco	v_auth_hint := U&'sunshinepass';	sunshinepass	MASCARADO	v_auth_hint := 	sql
+N26	definicao	literal entre parênteses com cast	v_auth_hint := ('sunshinepass')::text;	sunshinepass	MASCARADO	v_auth_hint := 	sql
+N27	definicao	literal vazio depois de nome fraco fica (não contém valor)	v_auth_hint := '';		INALTERADO	v_auth_hint := '';	sql
+N28	definicao	jsonb_typeof(...'price_keys') = 'array' (resultado de função com conjunto fixo)	if jsonb_typeof(p->'price_keys') = 'array' then return; end if;		INALTERADO	jsonb_typeof(p->'price_keys') = 'array'	sql
+N29	definicao	jsonb_typeof com nome sensível comparado a valor fora do conjunto fixo	if jsonb_typeof(p->'api_key') = 'sunshinepass' then return; end if;	sunshinepass	MASCARADO	jsonb_typeof(p->'api_key') = 	sql
+N30	definicao	lista IN de valores de estado com 'authorized' (não é par nome/valor)	if p_result in ('authorized', 'rejected', 'processing') then return; end if;		INALTERADO	in ('authorized', 'rejected', 'processing')	sql
+N31	definicao	IN de linhas (tabela de transições) com estados authorization	select (p_from, p_to) in (('awaiting_authorization', 'authorized_by_human'), ('authorized_by_human', 'queued'));		INALTERADO	('awaiting_authorization', 'authorized_by_human'), ('authorized_by_human', 'queued')	sql
+N32	qual	= ANY (ARRAY[...]) com casts (forma do pg_get_expr)	(status = ANY (ARRAY['authorized'::text, 'cancel_requested'::text]))		INALTERADO	ARRAY['authorized'::text, 'cancel_requested'::text]	sql
+N33	definicao	NOT IN com 'authenticated', 'anon', 'service_role'	if current_user not in ('authenticated', 'anon', 'service_role') then return; end if;		INALTERADO	('authenticated', 'anon', 'service_role')	sql
+N34	definicao	jsonb_object(array[nome, valor]) não é lista de comparação	select jsonb_object(array['auth_hint', 'sunshinepass']);	sunshinepass	MASCARADO	jsonb_object(array['auth_hint', 	sql
+N35	definicao	INSERT VALUES com par nome fraco/valor	insert into app_settings (name, value) values ('auth_hint', 'sunshinepass');	sunshinepass	MASCARADO	values ('auth_hint', 	sql
+N36	definicao	INSERT com coluna sensível e valor posicional	insert into app_settings (api_token, note) values ('FAKEn36tok', 'n');	FAKEn36tok	MASCARADO	insert into app_settings (api_token, note) values (	sql
+N37	texto_livre	texto livre JSON: token_hint	"{""token_hint"":""moonlightkey""}"	moonlightkey	MASCARADO	token_hint	texto
+N38	definicao	nome forte com valor de enum continua mascarado	v_api_key := 'operation_edit';	operation_edit	MASCARADO	v_api_key := 	sql
+N39	definicao	nome fraco com ponto (registro.campo) + minúsculo	NEW.auth_hint := 'sunshinepass';	sunshinepass	MASCARADO	NEW.auth_hint := 	sql
+N40	definicao	RETURN QUERY com par em jsonb dentro de IN não protege nome forte	if x in ('apikey', 'FAKEn40in') then return; end if;	FAKEn40in	MASCARADO	if x in (	sql
+G01	definicao	E06 original: trechos com hífen e underscore	v_x := 'aB3dE5fG7h-J9kL1mN3pQ_5rS7tU9v';	aB3dE5fG7h||J9kL1mN3pQ||5rS7tU9v	MASCARADO	v_x := 	sql
+G02	definicao	trechos separados por ponto	v_x := 'aB3dE5fG.7hJ9kL1m.N3pQ5rS7';	aB3dE5fG||7hJ9kL1m||N3pQ5rS7	MASCARADO	v_x := 	sql
+G03	definicao	minúsculas e dígitos com underscores	v_x := 'k3j9x2_m4n8p1_q7w5e6_r2t8y4';	k3j9x2||m4n8p1||q7w5e6	MASCARADO	v_x := 	sql
+G04	definicao	E08 original: minúsculas e dígitos segmentados	v_x := 'a1b2c3d4e5f6-g7h8i9j0k1l2-m3n4o5p6q7r8-s9t0';	a1b2c3d4e5f6||g7h8i9j0k1l2||m3n4o5p6q7r8	MASCARADO	v_x := 	sql
+G05	definicao	curto segmentado (19 caracteres)	v_x := 'aB3d-E5fG-7hJ9-kL1m';	aB3d-E5fG-7hJ9-kL1m	MASCARADO	v_x := 	sql
+G06	definicao	maiúsculas e minúsculas alternadas sem dígito	v_x := 'aBcDeFgHiJ-kLmNoPqRsT-uVwXyZ';	aBcDeFgHiJ||kLmNoPqRsT	MASCARADO	v_x := 	sql
+G07	definicao	trechos base64 com + e /	v_x := 'Qm9i+Y2F0/MTIz-NDU2Nzg5';	Qm9i+Y2F0/MTIz-NDU2Nzg5	MASCARADO	v_x := 	sql
+G08	qual	política: literal segmentado sem nome sensível	(x = 'aB3dE5fG7h-J9kL1mN3pQ_5rS7tU9v'::text)	aB3dE5fG7h||J9kL1mN3pQ	MASCARADO	(x = 	sql
+G09	texto_livre	texto livre: literal segmentado de 19 caracteres	valor 'aB3d-E5fG-7hJ9-kL1m'	aB3d-E5fG-7hJ9-kL1m	MASCARADO	valor 	texto
+G10	definicao	segmentado em par jsonb sem nome sensível	v := jsonb_build_object('x', 'aB3dE5fG7h-J9kL1mN3pQ');	aB3dE5fG7h||J9kL1mN3pQ	MASCARADO	jsonb_build_object('x', 	sql
+G11	qual	UUID canônico com ::uuid fica (exceção explícita: constante tipada)	(property_id = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'::uuid)		INALTERADO	'0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'::uuid	sql
+G12	definicao	UUID sem cast e sem nome sensível é mascarado (não presumir que é seguro)	if v_id = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b' then return; end if;	6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b	MASCARADO	if v_id = 	sql
+G13	qual	UUID em maiúsculas com ::uuid fica	(property_id = '6F1C2A3B-4D5E-4F60-8A9B-0C1D2E3F4A5B'::uuid)		INALTERADO	'6F1C2A3B-4D5E-4F60-8A9B-0C1D2E3F4A5B'::uuid	sql
+G14	definicao	UUID com ::uuid depois de nome sensível é mascarado	v_api_token := '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid;	6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b	MASCARADO	v_api_token := 	sql
+G15	definicao	versão com data fica	v_version := 'unit-mentions.2026-12-06.4';		INALTERADO	'unit-mentions.2026-12-06.4'	sql
+G16	definicao	identificador de modelo fica	v_model := 'gpt-4o-mini-2024-07-18';		INALTERADO	'gpt-4o-mini-2024-07-18'	sql
+G17	definicao	identificador de modelo com data fica	v_model := 'claude-opus-5-5-20261207';		INALTERADO	'claude-opus-5-5-20261207'	sql
+G18	definicao	nome técnico com poucos dígitos fica	perform pg_notify('reconcile_v2_step3_phase4_final', '');		INALTERADO	'reconcile_v2_step3_phase4_final'	sql
+G19	definicao	data ISO fica	if p_day >= '2026-12-07' then return; end if;		INALTERADO	'2026-12-07'	sql
+G20	definicao	hexadecimal segmentado fora do formato UUID	v_x := '6f1c2a3b4d5e-4f608a9b-0c1d2e3f4a5b';	6f1c2a3b4d5e-4f608a9b-0c1d2e3f4a5b	MASCARADO	v_x := 	sql
+G21	definicao	24+ com maiúsculas, dígitos e poucos trechos mistos	v_x := 'ABCDEFGHJKLM-1234567890-nopqrstuvw';	ABCDEFGHJKLM-1234567890-nopqrstuvw	MASCARADO	v_x := 	sql
+G22	definicao	limitação: minúsculas e dígitos em blocos separados, sem alternância	v_x := 'abcdefghijklmnop-1234567890123';		INALTERADO	'abcdefghijklmnop-1234567890123'	sql
+G23	definicao	URL com prefixo--UUID continua visível (não é literal opaco puro)	url := 'https://project--c6a061b9-4ae8-4241-9a99-3375bda32242.lovable.app/api/x';		INALTERADO	project--c6a061b9-4ae8-4241-9a99-3375bda32242	sql
+G24	definicao	Content-Type e application/json ficam	h := jsonb_build_object('Content-Type', 'application/json');		INALTERADO	'Content-Type', 'application/json'	sql
+C01	definicao	concatenação de dois literais	api_key := 'abc' || 'def123';	abc||def123	MASCARADO	api_key := 	sql
+C02	definicao	concatenação sem espaços	api_key:='abcy'||'def123y';	abcy||def123y	MASCARADO	api_key:=	sql
+C03	definicao	concatenação com parênteses	api_key := ('abcp') || ('def123p');	abcp||def123p	MASCARADO	api_key := 	sql
+C04	definicao	concatenação com casts	api_key := 'abcc'::text || 'def123c'::text;	abcc||def123c	MASCARADO	api_key := 	sql
+C05	definicao	quatro operandos	api_key := 'qq1' || 'ww2' || 'ee3' || 'rr4';	qq1||ww2||ee3||rr4	MASCARADO	api_key := 	sql
+C06	definicao	variável no meio da concatenação, nome fraco	v_auth_hint := 'abc9' || v_mid || 'def9';	abc9||def9	MASCARADO	v_auth_hint := 	sql
+C07	definicao	concatenação começando por variável	api_key := v_prefix || 'tailsecret9';	tailsecret9	MASCARADO	api_key := 	sql
+C08	definicao	concat(...) com dois literais	api_key := concat('abc7', 'def7');	abc7||def7	MASCARADO	api_key := 	sql
+C09	definicao	função aninhada	api_key := upper(concat('abc6', 'def6'));	abc6||def6	MASCARADO	api_key := 	sql
+C10	definicao	par jsonb com concatenação de literais	v := jsonb_build_object('apikey', 'abc5' || 'def5');	abc5||def5	MASCARADO	jsonb_build_object('apikey', 	sql
+C11	definicao	par jsonb com variável e literal	v := jsonb_build_object('apikey', v_p || 'def4');	def4	MASCARADO	jsonb_build_object('apikey', 	sql
+C12	texto_livre	texto livre: concatenação	api_key := 'abc3' || 'def3'	abc3||def3	MASCARADO	api_key := 	texto
+C13	definicao	nome fraco com concatenação de minúsculos	v_token_hint := 'sunq' || 'shineq';	sunq||shineq	MASCARADO	v_token_hint := 	sql
+C14	definicao	doze operandos (acima do limite de propagação): campo omitido	api_key := 'k01' || 'k02' || 'k03' || 'k04' || 'k05' || 'k06' || 'k07' || 'k08' || 'k09' || 'k10' || 'k11' || 'k12';	k01||k06||k09||k12	OMITIDO		sql
+C15	definicao	CASE depois de nome sensível	api_key := case when v_env = 'prod' then 'FAKEc15a' else 'FAKEc15b' end;	FAKEc15a||FAKEc15b	MASCARADO	api_key := 	sql
+C16	definicao	format(...) com literais	api_key := format('%s%s', 'abc2', 'def2');	abc2||def2	MASCARADO	api_key := 	sql
+C17	definicao	'Bearer ' || variável continua preservando a variável	h := jsonb_build_object('Authorization', 'Bearer ' || v_key);		MASCARADO	|| v_key	sql
+C18	definicao	concatenação sem nome sensível fica	v_url := 'https://x.supabase.co' || '/functions/v1/' || p_path;		INALTERADO	'https://x.supabase.co' || '/functions/v1/' || p_path	sql
+C19	definicao	E'' concatenados	api_key := E'abc1' || E'def1';	abc1||def1	MASCARADO	api_key := 	sql
+C20	definicao	coalesce com literal de reserva	v_token := coalesce(p_token, 'fallbacksecret');	fallbacksecret	MASCARADO	v_token := 	sql
+C21	definicao	propagação não engole o par seguinte do jsonb	v := jsonb_build_object('apikey', 'abc0' || 'def0', 'mode', 'live');	abc0||def0	MASCARADO	'mode', 'live'	sql
+C22	definicao	UPDATE SET: concatenação não engole a atribuição seguinte	update t set api_key = 'abcz' || 'defz', note = 'kept';	abcz||defz	MASCARADO	note = 'kept'	sql
+C23	definicao	CASE aninhado: campo não pode sair com segredo	api_key := case when a then case when b then 'FAKEc23a' else 'FAKEc23b' end else 'FAKEc23c' end;	FAKEc23a||FAKEc23b||FAKEc23c	MASCARADO|OMITIDO		sql
+C24	definicao	concatenação com parênteses e cast juntos	api_key := ('abcq')::text || (('defq'))::text;	abcq||defq	MASCARADO	api_key := 	sql
+Q01	definicao	E'' com barra invertida antes de aspas depois de nome sensível	api_key := E'abc\'defsecret';	defsecret	MASCARADO	api_key := 	texto
+Q02	definicao	$tag$ com espaço no valor	api_key := $k$Q02a q02b$k$;	Q02a||q02b	MASCARADO	api_key := 	texto
+Q03	definicao	$tag$ com cifrão dentro	api_key := $k$Q03a$b q03c$k$;	Q03a||q03c	MASCARADO	api_key := 	texto
+Q04	definicao	comentário de bloco com par nome/valor	/* api_key = 'Q04secret' */ select 1;	Q04secret	MASCARADO	select 1;	texto
+Q05	definicao	comentário de bloco com literal segmentado sem nome	/* aB3dE5fG7h-J9kL1mN3pQ */ select 1;	aB3dE5fG7h-J9kL1mN3pQ	MASCARADO	select 1;	texto
+Q06	definicao	comentário de linha com nome: valor	"-- password: q06hunter
+select 1;"	q06hunter	MASCARADO	select 1;	texto
+Q07	definicao	aspas dobradas em literal anterior	v_note := 'it''s fine'; api_key := 'Q07sec';	Q07sec	MASCARADO	'it''s fine'	sql
+Q08	definicao	identificador delimitado com nome forte	"""api_key"" := 'Q08sec';"	Q08sec	MASCARADO	"""api_key"" := "	sql
+Q09	definicao	identificador delimitado com apóstrofo (fallback)	"""it's"" := 1; api_key := 'Q09sec';"	Q09sec	MASCARADO	api_key := 	texto
+Q10	definicao	U&'' com escapes unicode	api_key := U&'\0051\0031\0030sec';	\0051\0031\0030sec	MASCARADO	api_key := 	sql
+Q11	definicao	RAISE com nome sensível dentro do literal de formato	raise notice 'token=%', v_token;		MASCARADO	raise notice 'token=	sql
+Q12	definicao	EXECUTE format com PASSWORD %L e argumento literal	execute format('alter role app_user password %L', 'Q12secretpw');	Q12secretpw	MASCARADO	execute format(	sql
+Q13	definicao	ALTER ROLE ... PASSWORD literal	alter role app_user password 'Q13secretpw';	Q13secretpw	MASCARADO	alter role app_user password 	sql
+Q14	definicao	conninfo em literal	perform dblink_connect('host=x password=q14pw');	q14pw	MASCARADO	perform dblink_connect(	sql
+Q15	definicao	$tag$ interna e segredo fora dela	CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $function$ begin execute $q$ select 1 $q$; api_key := 'Q15sec'; end $function$	Q15sec	MASCARADO	api_key := 	texto
+Q16	definicao	barra invertida no fim de literal comum (fallback)	v := 'path\'; api_key := 'Q16sec';	Q16sec	MASCARADO	api_key := 	texto
+Q17	definicao	E'' terminando em barra escapada	api_key := E'Q17sec\\';	Q17sec	MASCARADO	api_key := 	texto
+Q18	qual	política: cabeçalho apikey comparado a literal	(((current_setting('request.headers'::text, true))::json ->> 'apikey'::text) = 'Q18secretkey'::text)	Q18secretkey	MASCARADO	->> 'apikey'::text) = 	sql
+Q19	texto_livre	texto livre: valor entre aspas seguido de mais caracteres	api_key='abcq19'defq19	abcq19||defq19	OMITIDO		texto
+Q20	definicao	SELECT literal INTO STRICT nome forte	select 'Q20sec' into strict v_api_key;	Q20sec	MASCARADO	into strict v_api_key;	sql
+Q21	definicao	INSERT com coluna sensível e literal	insert into t (id, api_key) values (1, 'Q21sec');	Q21sec	MASCARADO	insert into t (id, api_key) values (	sql
+Q22	definicao	ponto e vírgula dentro de literal	v := 'a;b'; api_key := 'Q22sec';	Q22sec	MASCARADO	v := 'a;b';	sql
+Q23	definicao	traços dentro de literal não são comentário	v := '-- not a comment'; api_key := 'Q23sec';	Q23sec	MASCARADO	'-- not a comment'	sql
+Q24	texto_livre	texto livre: E'' com barra antes de aspas	api_key=E'abc\'Q24sec'	Q24sec	MASCARADO	api_key=	texto
+Q25	texto_livre	texto livre: $tag$ com espaço	api_key := $k$Q25a q25b$k$	Q25a||q25b	MASCARADO	api_key := 	texto
+Q26	definicao	definição completa no formato pg_get_functiondef com concatenação	"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_api_key text := 'Q26a' || 'Q26b';
+begin
+  return v_api_key;
+end
+$function$
+"	Q26a||Q26b	MASCARADO	LANGUAGE plpgsql||return v_api_key;	sql

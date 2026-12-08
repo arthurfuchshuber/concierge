@@ -1,0 +1,2 @@
+if new.status in ('authorized', 'rejected') then return new; end if;
+then 'authorized_by_human' else 'awaiting_authorization' end;

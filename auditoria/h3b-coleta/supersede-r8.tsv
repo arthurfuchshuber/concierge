@@ -1,0 +1,4 @@
+id	grupo	esperado_r7	esperado_r8	justificativa
+E05	r7	INALTERADO	MASCARADO	P0 da auditoria da r7: valor depois de nome sensível é mascarado por padrão; a exceção genérica de enum sai. O caso continua no arquivo da r7 com o esperado antigo; a r8 cobra o novo.
+E06	r7	INALTERADO	MASCARADO	P0 da auditoria da r7: literal longo segmentado é avaliado inteiro, não só pelo maior trecho contínuo.
+E08	r7	INALTERADO	MASCARADO	Mesmo motivo do E06 (minúsculas e dígitos segmentados).
