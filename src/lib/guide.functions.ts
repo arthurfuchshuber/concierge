@@ -187,7 +187,8 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     // com código de reserva, endereço, mapa, coordenadas e instruções de
     // chegada não saem no carregamento público; chegam por
     // `revealGuideAccessCodes`, junto das senhas, em troca do código.
-    if (codesNeedReservation) {
+    // `demo` vem do chamador: nunca pode liberar dados reais de chegada.
+    if (codesNeedReservation || isDemo) {
       for (const k of ARRIVAL_PRIVATE_FIELDS) demoProp[k] = null;
     }
     if (isDemo) {

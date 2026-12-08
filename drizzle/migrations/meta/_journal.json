@@ -211,6 +211,13 @@
       "when": 1796608532165,
       "tag": "0029_security_guards_tasks_invites_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796689163246,
+      "tag": "0030_guard_cleaning_price_on_insert",
+      "breakpoints": true
     }
   ]
 }
