@@ -20,6 +20,21 @@ import type { FocusHttpResult } from "./types";
 
 type Db = SupabaseClient;
 const onlyDigitsStr = (v: string) => v.replace(/\D+/g, "");
+
+/**
+ * Aviso estruturado de falha de melhor esforço (08/12/2026, Fase 2): o fluxo segue, mas a falha aparece no log
+ * com os ids da operação/documento. A mensagem passa por máscara de CPF/CNPJ e corte de tamanho: erro de provedor
+ * pode trazer trecho da resposta.
+ */
+export function warnFiscal(contexto: string, ids: Record<string, unknown>, e: unknown): void {
+  const bruto = e instanceof Error ? e.message : String(e);
+  const mensagem = bruto.replace(/\d{11,14}/g, (d) => `${d.slice(0, 3)}***${d.slice(-2)}`).slice(0, 500);
+  const motivo = (e as { reason?: unknown } | null)?.reason;
+  console.warn(`[fiscal] ${contexto}`, {
+    ...ids,
+    erro: { nome: e instanceof Error ? e.name : typeof e, mensagem, ...(motivo ? { motivo } : {}) },
+  });
+}
 export const ADAPTER_VERSION = "focus-adapter-0.1";
 const DOC_KINDS = ["nfe", "nfse", "nfsen", "cte"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
@@ -453,7 +468,8 @@ export async function runInitialSync(db: Db, ownerId: string, userId: string, co
     const { data: docs } = await db.from("fiscal_documents").select("id").eq("owner_id", ownerId).eq("company_id", companyId).eq("status", "authorized").eq("direction", "issued").limit(500);
     for (const d of docs ?? []) {
       documents++;
-      try { const r = await captureDocumentFiles(db, ownerId, d.id as string, fetchImpl); stored += r.stored.length; } catch { /* um documento não impede os demais */ }
+      // Um documento não impede os demais, mas a falha fica registrada.
+      try { const r = await captureDocumentFiles(db, ownerId, d.id as string, fetchImpl); stored += r.stored.length; } catch (e) { warnFiscal("carga inicial: falha ao guardar XML/PDF", { ownerId, connectionId, documentId: d.id }, e); }
     }
     // Eventos que chegaram entre o cadastro do webhook e esta carga (ou falharam) são consumidos agora: nenhuma janela fica descoberta.
     const drained = await drainPendingEvents(db, connectionId, 100, fetchImpl);
@@ -559,7 +575,10 @@ export async function reconcileCandidate(db: Db, ownerId: string, c: ReconcileCa
     try {
       const op = (await db.from("fiscal_operations").select("document_id").eq("id", c.operationId).maybeSingle()).data;
       if (op?.document_id) await captureDocumentFiles(db, ownerId, op.document_id as string, fetchImpl);
-    } catch { /* reparado pela varredura */ }
+    } catch (e) {
+      // Reparado pela varredura (`repairMissingFiles`); registrado para não passar em silêncio.
+      warnFiscal("nota autorizada: falha ao guardar XML/PDF", { ownerId, operationId: c.operationId }, e);
+    }
   }
   return out;
 }
@@ -573,7 +592,8 @@ export async function repairMissingFiles(db: Db, fetchImpl?: FetchLike, limit = 
     const { data: files } = await db.from("fiscal_document_files").select("kind").eq("document_id", d.id);
     const kinds = new Set((files ?? []).map((f) => f.kind as string));
     if (kinds.has("xml") && kinds.has("pdf")) continue;
-    try { await captureDocumentFiles(db, d.owner_id as string, d.id as string, fetchImpl); } catch { /* tenta de novo na próxima */ }
+    // Tenta de novo na próxima varredura.
+    try { await captureDocumentFiles(db, d.owner_id as string, d.id as string, fetchImpl); } catch (e) { warnFiscal("reparo: falha ao guardar XML/PDF", { ownerId: d.owner_id, documentId: d.id }, e); }
     n++;
   }
   return n;
@@ -623,7 +643,8 @@ export async function processWebhookEventById(db: Db, eventId: string, fetchImpl
   const { data } = await db.from("fiscal_webhook_events").select("id, ref, connection_id, owner_id").eq("id", eventId).eq("status", "pending").maybeSingle();
   if (!data) return;
   await processWebhookEvent(db, data as WebhookEventRow, fetchImpl);
-  try { await drainPendingEvents(db, (data as WebhookEventRow).connection_id, 5, fetchImpl, eventId); } catch { /* melhor esforço */ }
+  // Melhor esforço: os pendentes são retomados pela próxima autocura.
+  try { await drainPendingEvents(db, (data as WebhookEventRow).connection_id, 5, fetchImpl, eventId); } catch (e) { warnFiscal("webhook: falha ao drenar eventos pendentes", { eventId, connectionId: (data as WebhookEventRow).connection_id }, e); }
 }
 
 /** Varredura: marca `sent` órfão como desconhecido, consome webhooks pendentes e consulta candidatos. Nunca reenvia. */

@@ -312,7 +312,10 @@ export const updateMemberPermission = createServerFn({ method: "POST" })
         severity: "notice",
         metadata: { member_user_id: data.memberUserId, permission: data.permission, granted: data.granted },
       });
-    } catch { /* auditoria nunca bloqueia a operação */ }
+    } catch (e) {
+      // Auditoria nunca bloqueia a operação, mas a falha precisa aparecer no log.
+      console.warn("[permissions] Falha ao gravar auditoria de alteração de permissão:", e);
+    }
 
     return { ok: true };
   });

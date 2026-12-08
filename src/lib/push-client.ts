@@ -92,10 +92,14 @@ export async function disablePush(): Promise<void> {
   const endpoint = sub.endpoint;
   try {
     await sub.unsubscribe();
-  } catch {}
+  } catch (e) {
+    console.warn("[push] Falha ao desinscrever no navegador:", e);
+  }
   try {
     await unsubscribePush({ data: { endpoint } });
-  } catch {}
+  } catch (e) {
+    console.warn("[push] Falha ao desinscrever no servidor:", e);
+  }
 }
 
 /**

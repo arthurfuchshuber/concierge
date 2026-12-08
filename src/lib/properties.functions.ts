@@ -1154,7 +1154,10 @@ export const transferPropertyOwner = createServerFn({ method: "POST" })
         newOwnerName: (newOwner as { name: string }).name,
       },
     });
-    } catch { /* ignore */ }
+    } catch (e) {
+      // Falha de auditoria não desfaz a transferência já gravada, mas não pode passar em silêncio.
+      console.warn("[properties] Falha ao registrar auditoria de transferência de proprietário:", e);
+    }
 
     return { ok: true };
   });
