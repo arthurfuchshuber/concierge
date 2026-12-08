@@ -341,7 +341,7 @@ function Timeline({
             <span
               className={cn(
                 "relative z-[1] grid size-[22px] place-items-center rounded-full text-[10.5px] font-extrabold",
-                done ? "bg-[rgba(127,183,154,.16)] text-[#7fb79a]" : "bg-accent/[0.14] text-accent",
+                done ? "bg-success/15 text-success" : "bg-accent/[0.14] text-accent",
               )}
             >
               {done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
@@ -744,7 +744,7 @@ export function PropertyAccessButton({ row }: { row: Row }) {
                 <Timeline steps={arrivalSteps} finish onTag={goToCode} />
                 {info.checkinNote && (
                   <div className="mx-3.5 mb-3.5 flex gap-2 rounded-[10px] bg-[rgba(201,169,98,.07)] px-3 py-2.5 text-[11.5px] leading-[1.45] text-foreground/85 shadow-[inset_0_0_0_1px_rgba(201,169,98,.2)]">
-                    <Info className="mt-px size-3.5 shrink-0 text-[#c9a962]" />
+                    <Info className="mt-px size-3.5 shrink-0 text-warning" />
                     <span className="min-w-0 break-words">{info.checkinNote}</span>
                   </div>
                 )}

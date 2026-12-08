@@ -233,13 +233,13 @@ function ListView({
                   onClick={p.onDetails}
                   className="ds-3d relative grid min-w-0 overflow-hidden rounded-[14px] bg-card py-3 pl-[17px] pr-3.5 text-left transition-colors hover:bg-foreground/[0.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-[#c98c8c]" />
+                  <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-destructive" />
                   <span className="flex min-w-0 items-baseline gap-2">
                     <span className="min-w-0 flex-1 truncate font-display text-[14px] font-bold leading-[19px]">{p.title}</span>
                     <span
                       className={cn(
                         "shrink-0 text-[11.5px] tabular-nums",
-                        p.hot ? "font-bold text-[#c98c8c]" : "font-medium text-muted-foreground",
+                        p.hot ? "font-bold text-destructive" : "font-medium text-muted-foreground",
                       )}
                     >
                       {p.when}
@@ -249,7 +249,7 @@ function ListView({
                     <span className="mt-1 truncate text-[12.5px] leading-[17px] text-muted-foreground">{p.description}</span>
                   ) : null}
                   <span className="mt-2 flex min-w-0 items-center gap-2">
-                    <span className="inline-flex h-5 shrink-0 items-center rounded-[5px] bg-[#c98c8c]/15 px-[7px] text-[10.5px] font-bold text-[#c98c8c]">
+                    <span className="inline-flex h-5 shrink-0 items-center rounded-[5px] bg-destructive/15 px-[7px] text-[10.5px] font-bold text-destructive">
                       {p.categoryLabel}
                     </span>
                     <span className="min-w-0 truncate text-[11.5px] text-muted-foreground">Por {p.author}</span>
@@ -315,7 +315,7 @@ function SeriesRow({
           {s.nextDate ? ` · próxima ${fmtBRShort(s.nextDate)}` : ""}
         </span>
         {s.inCleaningChecklist && (
-          <span className="mt-1.5 inline-flex w-fit items-center gap-1 rounded-[5px] bg-[#7fb79a]/[0.15] px-[7px] py-0.5 text-[10px] font-bold text-[#7fb79a]">
+          <span className="mt-1.5 inline-flex w-fit items-center gap-1 rounded-[5px] bg-success/15 px-[7px] py-0.5 text-[10px] font-bold text-success">
             No checklist de limpeza
           </span>
         )}
@@ -394,7 +394,7 @@ function DetailView({ s, onEdit, onClosed }: { s: RecurrenceSummary; onEdit: () 
             <span
               className={cn(
                 chip,
-                s.inCleaningChecklist ? "bg-[#7fb79a]/[0.15] text-[#7fb79a]" : "bg-[#9a9a9a]/[0.15] text-[#9a9a9a]",
+                s.inCleaningChecklist ? "bg-success/15 text-success" : "bg-[#9a9a9a]/[0.15] text-[#9a9a9a]",
               )}
             >
               {s.inCleaningChecklist ? "Sim" : "Não"}
@@ -411,7 +411,7 @@ function DetailView({ s, onEdit, onClosed }: { s: RecurrenceSummary; onEdit: () 
                 className={cn(
                   "relative mt-1 size-[11px] flex-none rounded-full",
                   o.state === "next" && "shadow-[inset_0_0_0_1.6px_var(--accent)]",
-                  o.state === "done" && "bg-[#7fb79a]",
+                  o.state === "done" && "bg-success",
                   o.state === "skipped" && "bg-[#8b8b8b]",
                 )}
               />
@@ -427,7 +427,7 @@ function DetailView({ s, onEdit, onClosed }: { s: RecurrenceSummary; onEdit: () 
                   <Repeat className="size-2.5" /> Próxima
                 </span>
               ) : o.state === "done" ? (
-                <span className={cn(chip, "bg-[#7fb79a]/[0.15] text-[#7fb79a]")}>
+                <span className={cn(chip, "bg-success/15 text-success")}>
                   <Check className="size-2.5" strokeWidth={3} /> Feita
                 </span>
               ) : (
@@ -462,7 +462,7 @@ function DetailView({ s, onEdit, onClosed }: { s: RecurrenceSummary; onEdit: () 
           onBlur={() => setConfirmEnd(false)}
           className={cn(
             "inline-flex h-9 flex-1 items-center justify-center rounded-[5px] border px-2 text-[12px] font-bold disabled:opacity-50",
-            confirmEnd ? "border-[#c98c8c] text-[#c98c8c]" : "border-border",
+            confirmEnd ? "border-destructive text-destructive" : "border-border",
           )}
         >
           {confirmEnd ? "Confirmar?" : "Encerrar"}

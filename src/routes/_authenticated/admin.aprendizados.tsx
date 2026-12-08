@@ -93,7 +93,7 @@ function AprendizadosPage() {
           <button type="button" aria-label="Filtrar por imóvel" onClick={() => setFilterOpen(true)} className="relative flex w-12 flex-none items-center justify-center text-muted-foreground lg:w-[52px]">
             <Funnel className="size-[15px]" />
             {propFilter.length ? (
-              <span className="absolute right-2 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-[#c9a962]/30 px-1 text-[9.5px] font-extrabold text-[#6b5214]">{propFilter.length}</span>
+              <span className="absolute right-2 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-warning/30 px-1 text-[9.5px] font-extrabold text-warning">{propFilter.length}</span>
             ) : null}
           </button>
         }
@@ -200,7 +200,7 @@ function LearnCard({ item, tab }: { item: LearningItem; tab: Tab }) {
         />
         <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Quem Vê</span>
         <span>
-          <span className="inline-flex items-center rounded-[5px] bg-[#7fb79a]/18 px-2 py-[3px] text-[10.5px] font-bold text-[#3f7a5c]">{audience}</span>
+          <span className="inline-flex items-center rounded-[5px] bg-success/20 px-2 py-[3px] text-[10.5px] font-bold text-success">{audience}</span>
         </span>
       </div>
       {item.canApprove ? (

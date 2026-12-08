@@ -9,17 +9,17 @@ import { cn } from "@/lib/utils";
  * aparecem. As cores de status são o sálvia/âmbar/rosa do sistema, só em detalhes pequenos.
  */
 
-export const SAGE = "#7fb79a";
-export const AMBER = "#c9a962";
-export const ROSE = "#c98c8c";
+export const SAGE = "var(--color-ds-ok)";
+export const AMBER = "var(--color-ds-atencao)";
+export const ROSE = "var(--destructive)";
 
 type Tone = "neutral" | "sage" | "amber" | "rose";
 
 const TONE: Record<Tone, string> = {
   neutral: "bg-foreground/[0.07] text-muted-foreground",
-  sage: "bg-[rgba(127,183,154,0.12)] text-[#7fb79a]",
-  amber: "bg-[rgba(201,169,98,0.12)] text-[#c9a962]",
-  rose: "bg-[rgba(201,140,140,0.12)] text-[#c98c8c]",
+  sage: "bg-success/15 text-success",
+  amber: "bg-warning/15 text-warning",
+  rose: "bg-destructive/15 text-destructive",
 };
 
 /** Etiqueta (pílula) de 18px: sempre na cor do status em questão. */
@@ -155,7 +155,7 @@ export function MiniSwitch({
       <span
         className={cn(
           "absolute top-[2px] size-[10px] rounded-full transition-[left]",
-          on ? "left-[12px] bg-[#7fb79a]" : "left-[2px] bg-muted-foreground",
+          on ? "left-[12px] bg-success" : "left-[2px] bg-muted-foreground",
         )}
       />
     </button>

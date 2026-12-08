@@ -722,17 +722,17 @@ function Dashboard() {
               key: "draft",
               title: "Não publicado",
               items: draftList,
-              color: "#d8b96a",
+              color: "var(--warning)",
               Icon: PenSquare,
             },
             {
               key: "att",
               title: "Precisam de atenção",
               items: attentionList,
-              color: "#c98c8c",
+              color: "var(--destructive)",
               Icon: AlertTriangle,
             },
-            { key: "ok", title: "Prontos", items: readyList, color: "#7fb79a", Icon: Check },
+            { key: "ok", title: "Prontos", items: readyList, color: "var(--color-ds-ok)", Icon: Check },
           ]
             .filter((g) => g.items.length > 0)
             .map((g) => (
@@ -753,10 +753,10 @@ function Dashboard() {
                           score={c.score}
                           barClass={
                             c.score >= 90
-                              ? "bg-[#7fb79a]"
+                              ? "bg-success"
                               : c.score >= 60
-                                ? "bg-[#d8b96a]"
-                                : "bg-[#c98c8c]"
+                                ? "bg-warning"
+                                : "bg-destructive"
                           }
                           toggling={togglingId === p.id}
                           attention={g.key === "att"}

@@ -864,7 +864,7 @@ export function TaskResolveDialog({
             Escolha para quem vai a diferença entre o valor a pagar e o valor da resolução.
           </DialogDescription>
           <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
-            <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[rgba(201,169,98,.14)] text-[#c9a962]">
+            <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-warning/15 text-warning">
               <AlertTriangle className="size-[17px]" />
             </span>
             <div className="min-w-0 pr-16">
@@ -949,7 +949,7 @@ function SumRow({ label, value, strong }: { label: string; value: string; strong
     <div className="flex items-baseline justify-between gap-2.5">
       <span className={strong ? "text-[12.5px] font-semibold" : "text-[12.5px] text-muted-foreground"}>{label}</span>
       <span
-        className={`tabular-nums ${strong ? "text-sm font-bold text-[#c9a962]" : "text-[12.5px] font-bold"}`}
+        className={`tabular-nums ${strong ? "text-sm font-bold text-warning" : "text-[12.5px] font-bold"}`}
       >
         {value}
       </span>
@@ -1005,12 +1005,12 @@ function ProviderReportBlock({
       <div className={row}>
         <span className="text-muted-foreground">Resultado</span>
         {ok ? (
-          <span className="inline-flex items-center gap-1 font-bold text-[#7fb79a]">
+          <span className="inline-flex items-center gap-1 font-bold text-success">
             <CheckIcon className="size-3.5" strokeWidth={3} />
             Resolvido
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 font-bold text-[#c98c8c]">
+          <span className="inline-flex items-center gap-1 font-bold text-destructive">
             <CircleX className="size-3.5" />
             Não consegui
           </span>
