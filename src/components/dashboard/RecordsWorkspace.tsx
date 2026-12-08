@@ -1178,7 +1178,7 @@ function CategoryPendingDialog({
                           {!isOpen && (
                             <span
                               aria-label={`${g.items.length} ${g.items.length === 1 ? "registro" : "registros"}`}
-                              className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-[rgba(200,72,92,0.10)] px-1.5 text-[11px] font-extrabold tabular-nums text-[#b4475a] dark:bg-[rgba(232,110,124,0.13)] dark:text-[#e8a3ab]"
+                              className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-destructive/12 text-destructive px-1.5 text-[11px] font-extrabold tabular-nums"
                             >
                               {g.items.length}
                             </span>
@@ -2565,7 +2565,7 @@ function PendingPopoverBody({
           <div key={sec.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
             {/* Título da categoria FORA do card, contagem ao lado, linha à direita. */}
             <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              <span className="size-[7px] rounded-full bg-[#d29a9a]" />
+              <span className="size-[7px] rounded-full bg-destructive/60" />
               {sec.label}
               <em className="not-italic tracking-[0.04em] text-muted-foreground/60">
                 · {sec.items.length}
@@ -3266,7 +3266,7 @@ function RecordViewerBody({
             onClick={() => onDelete(Array.from(new Set([record.id, ...media.map((m) => m.id)])))}
             aria-label="Excluir"
             title="Excluir"
-            className="grid size-[25px] shrink-0 place-items-center rounded-[6px] border-0 bg-[var(--action-sq-bg)] text-[#d49a9a] transition-colors hover:bg-primary/[0.08]"
+            className="grid size-[25px] shrink-0 place-items-center rounded-[6px] border-0 bg-[var(--action-sq-bg)] text-destructive transition-colors hover:bg-primary/[0.08]"
           >
             <Trash2 className="size-[13px]" />
           </button>

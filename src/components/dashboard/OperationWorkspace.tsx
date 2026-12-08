@@ -2221,7 +2221,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
           </span>
         ) : null,
         pv.forecastCount > 0 ? (
-          <span key="f" className="text-[#e2a36b]">
+          <span key="f" className="text-warning">
             {pv.forecastCount} previstas
           </span>
         ) : null,
@@ -2253,7 +2253,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
           </span>
         ) : null,
         pv.forecastCents > 0 ? (
-          <span key="f" className="text-[#e2a36b]">
+          <span key="f" className="text-warning">
             {centsToBRLShort(pv.forecastCents)} estimado
           </span>
         ) : null,
@@ -11575,7 +11575,7 @@ function PredictedEditor({
   // Horário (à DIREITA do título — isso continua com fundo, é um chip de
   // texto, não um ícone).
   const kindPillClass = (kind: "checkin" | "checkout") =>
-    kind === "checkout" ? "bg-[rgba(251,146,60,0.14)] text-[#fb923c]" : "bg-[rgba(56,189,248,0.14)] text-[#38bdf8]";
+    kind === "checkout" ? "bg-amber-500/15 text-amber-500 dark:text-amber-400" : "bg-sky-500/15 text-sky-500 dark:text-sky-400";
   /**
    * Cor do ícone de info, SEM fundo (pedido explícito, 24/09/2026: "o icone
    * ao lado esquerdo dos titulos não pode ter o fundo, somente o ícone na
@@ -11583,7 +11583,7 @@ function PredictedEditor({
    * cor) no botão "i" — o fundo saiu, a cor do ícone ficou.
    */
   const kindIconColorClass = (kind: "checkin" | "checkout") =>
-    kind === "checkout" ? "text-[#fb923c]" : "text-[#38bdf8]";
+    kind === "checkout" ? "text-amber-500 dark:text-amber-400" : "text-sky-500 dark:text-sky-400";
 
   const selected = activeDate ? parseISODateLocal(activeDate) : undefined;
   const minDate = active?.dateMin ? parseISODateLocal(active.dateMin) : undefined;

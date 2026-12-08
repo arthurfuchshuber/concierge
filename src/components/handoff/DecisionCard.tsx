@@ -185,7 +185,7 @@ export function DecisionRecord({ decision }: { decision: ConversationDecision })
       </div>
       <DecisionConsolidation decision={decision} />
       {decision.status === "decided" && decision.ai_reply_status === "error" ? (
-        <span className="text-[11px] font-semibold" style={{ color: "#c98c8c" }}>
+        <span className="text-[11px] font-semibold text-destructive">
           A IA não enviou a resposta: responda manualmente.
         </span>
       ) : null}

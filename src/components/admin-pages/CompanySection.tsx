@@ -390,13 +390,13 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
                 : ""}
             </p>
           ) : phase === "unavailable" ? (
-            <div className="mb-2 mt-3.5 flex items-start gap-2.5 rounded-[10px] bg-[#f7efd9] px-3.5 py-3 ring-1 ring-inset ring-[#9a6a00]/20 dark:bg-[#3a2f12] dark:ring-[#c9a962]/25">
+            <div className="mb-2 mt-3.5 flex items-start gap-2.5 rounded-[10px] bg-warning/15 px-3.5 py-3 ring-1 ring-inset ring-warning/30">
               <TriangleAlert
-                className="mt-px size-[18px] shrink-0 text-[#9a6a00] dark:text-[#c9a962]"
+                className="mt-px size-[18px] shrink-0 text-warning"
                 strokeWidth={2}
               />
               <div className="min-w-0 flex-1">
-                <div className="text-[12.5px] font-bold leading-[1.3] text-[#7a5200] dark:text-[#e2c77a]">
+                <div className="text-[12.5px] font-bold leading-[1.3] text-warning">
                   Receita Federal indisponível
                 </div>
                 {/* Mockups de 18/11/2026: no celular o texto curto; no computador a explicação inteira. */}
@@ -468,7 +468,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
                       {situationChip(situation)}
                     </span>
                   ) : phase === "unavailable" ? (
-                    <span className="shrink-0 rounded-full bg-[#f7ecd0] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#9a6a00]">
+                    <span className="shrink-0 rounded-full bg-warning/20 px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-warning">
                       Sem resposta
                     </span>
                   ) : null}
