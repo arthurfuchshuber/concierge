@@ -1,0 +1,232 @@
+verificacao	chave	esperado_vigente	achado	detalhe
+D8	F01#157-texto	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	activated
+D8	F01#157-sql	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	activated
+D8	F02#157-texto	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	monkey=
+D8	F03#157-texto	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	author_id=
+D8	F04#157-texto	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	id
+D8	F04#157-sql	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	id
+D8	F05#157-texto	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	vault.decrypted_secrets||'service_key'
+D8	F05#157-sql	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	vault.decrypted_secrets||'service_key'
+D8	F06#157-texto	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	public.
+D3	R01#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	postgresql://[omitido]@db.example.com/x
+D3	R01#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	postgresql://[omitido]@db.example.com/x
+D3	R02#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	r=https%3A%2F%2F[omitido]%40h.example.com
+D3	R02#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	r=https%3A%2F%2F[omitido]%40h.example.com
+D3	R03#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	r=https%253A%252F%252F[omitido]%2540h.example.com
+D3	R03#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	r=https%253A%252F%252F[omitido]%2540h.example.com
+D3	R04#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	https://hooks.slack.com/services/[omitido]
+D3	R04#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	https://hooks.slack.com/services/[omitido]
+D3	R05#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	Bearer [omitido]
+D3	R05#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	Bearer [omitido]
+D3	R06#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	https://h.example.com/x?api_key=[omitido]&lang=pt
+D3	R06#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	https://h.example.com/x?api_key=[omitido]&lang=pt
+D3	R07#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt
+D3	R07#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	next=%2Fcb%3Ftoken%3D[omitido]%26lang%3Dpt
+D3	R08#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	jsonb_build_object('apikey', '[omitido]', 'x', 1)
+D3	R08#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	jsonb_build_object('apikey', '[omitido]', 'x', 1)
+D3	R09#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	v_secret := [omitido];
+D3	R09#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	v_secret := [omitido];
+D3	R10#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	Basic [omitido]
+D3	R10#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	Basic [omitido]
+D3	D01#157-texto	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', '[omitido]'));
+D3	D01#157-sql	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', '[omitido]'));
+D8	D03#157-texto	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	v_token := ||)::text;
+D8	D20#157-texto	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	'app.settings.jwt_secret')
+D8	D22#157-texto	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	if auth.uid() = ||::uuid then
+D8	S22#r7	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	values (v_op.owner_id, p_authorized_by, 'authorization_issue', 
+D8	S25#r7	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	('authorized', 
+D8	S26#r7	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	('awaiting_authorization', 
+D3	T08#r7	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	'apikey', '[omitido]'
+D3	T17#r7	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	Bearer [omitido]
+D8	T18#r7	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	'Content-Type', 'application/json'||v_key
+D8	X08#r7	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	CREATE OR REPLACE FUNCTION public.f()
+D8	X09#r7	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	lease_token = 
+D8	L12#r7	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	if v_id = 
+D8	L13#r7	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	_permission_key := 
+D8	L14#r7	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	if auth.uid() = 
+D8	C17#r8	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	|| v_key
+D8	Q11#r8	MASCARADO	MASCARADO obrigatório sem literal que deva sumir (falso positivo aceito na regressão): só classe e deve_permanecer verificáveis	raise notice 'token=||', v_token;
+D3	K01#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K02#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K03#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K04#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K05#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K06#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K07#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K08#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K09#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K10#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K11#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K12#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K13#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K14#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K15#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K16#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K17#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K18#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K19#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K20#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K21#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K22#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K23#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K24#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K25#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K26#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K27#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K28#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K29#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K30#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K31#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K32#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K33#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K34#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K35#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K36#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K37#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K38#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K39#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	K40#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	P25#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	P26#r9	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V01#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V02#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V03#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V04#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V05#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V06#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V07#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V08#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V09#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V10#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V11#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V12#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V13#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V14#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V15#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V16#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V17#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V18#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V19#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V20#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V21#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V22#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V23#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V24#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V25#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V26#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V27#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V28#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V29#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V30#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V32#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V33#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V34#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V35#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V37#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V38#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V39#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V40#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V41#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V42#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V43#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	V44#r9-complemento	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	[omitido
+D3	X01#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'clientSecret'::text) AND (v = '[omitido]'::text))
+D3	X02#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	(((k = 'mode'::text) AND (v = 'serene'::text)) OR ((k = 'refreshToken'::text) AND (v = '[omitido]'::text)))
+D3	X03#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k <> 'refreshToken'::text) OR (v <> '[omitido]'::text))
+D3	X04#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'privateKey'::text) AND (v = '[omitido]'::text))
+D3	X05#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'refreshToken'::text) AND (v = '[omitido]'::text))
+D3	X06#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((v = '[omitido]'::text) AND (k = 'clientSecret'::text))
+D3	X07#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	(((current_setting('app.k'::text, true) = 'apiKeyPrimary'::text) AND (current_setting('app.v'::text, true) = '[omitido]'::text)) OR ((current_setting('app.k'::text, true) = 'mode'::text) AND (current_setting('app.v'::text, true) = 'calm'::text)))
+D3	X08#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	select k = 'clientSecret' and v = '[omitido]';
+D3	X09#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'CLIENTSECRET'::text) AND (v = '[omitido]'::text))
+D3	X10#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'clientSecret'::text) AND (env = '[omitido]'::text) AND (v = '[omitido]'::text))
+D3	X11#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	(x = ANY (ARRAY['refreshToken'::text, '[omitido]'::text]))
+D3	W01#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((NOT (k IS DISTINCT FROM 'jwtSecret'::text)) AND (NOT (v IS DISTINCT FROM '[omitido]'::text)))
+D3	W02#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	(((k)::text = 'client_secret'::text) AND ((v)::text = '[omitido]'::text))
+D3	W03#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = ('apiKey'::character varying)::text) AND (v = ('[omitido]'::character varying)::text))
+D3	W04#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'sessionToken'::bpchar) AND (v = '[omitido]'::bpchar))
+D3	W05#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((lower(s.k) = 'webhook_signature'::text) AND (s.v = '[omitido]'::text))
+D3	W06#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'X-Api-Key'::text) AND (v = '[omitido]'::text))
+D3	W07#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((tenant_id = auth.uid()) AND (((k = 'APIKey'::text) AND (v = '[omitido]'::text)) OR (is_admin = true)))
+D3	W08#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'apiKey'::text) AND (v = ANY (ARRAY['[omitido]'::text, '[omitido]'::text])))
+D3	W09#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((v = '[omitido]'::text) AND (region = '
+D3	W10#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k <> 'sessionCookie'::text) OR (v <> '[omitido]'::text))
+D3	W11#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'stripeapikey'::text) AND (v = '[omitido]'::text))
+D3	W12#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k = 'smtp.pass'::text) AND (v = '[omitido]'::text))
+D3	W13#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	if k = 'adminPasswd' and v = '[omitido]' then return true;
+D3	W14#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	->> 'api_key'::text) = '[omitido]'::text)
+D3	W15#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	(k = 'authToken'::text) AND (v = '[omitido]'::text))
+D3	W16#r9-complemento2	MASCARADO	deve_permanecer ausente da entrada (só pode vir do formato da máscara)	((k <> 'dbPWD'::text) OR (v <> '[omitido]'::text))
+D1	L1a	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'clientSecret'::text)
+D1	L1b	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'clientSecret'::text)
+D1	L1c	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'refreshToken'::text)
+D1	L1e	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'privateKey'::text)
+D1	L2a	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'clientSecret'::text)
+D1	L2b	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'refreshToken'::text
+D1	L2c	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'apiKey'::text)
+D1	L2d	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	k = 'clientSecret'
+D1	L2e	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'clientSecret'::text)
+D1	L3a	OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: não se aplica)	'clientSecret'
+D1	L3b	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'apiKey'
+D1	L3c	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'refreshToken'
+D1	L3d	OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: não se aplica)	'privateKey'
+D1	L3e	OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: não se aplica)	'clientSecret'
+D5	L3f	INALTERADO	INALTERADO aceito com segredos preenchidos no arquivo congelado: o avaliador incondicional rejeitaria a saída inalterada válida	invvalsix
+D1	L4a	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'clientkey'
+D1	L4b	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'smtppass'
+D1	L4c	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'basicauth'
+D1	L4d	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'usersession'
+D1	L4e	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'trackingcookie'
+D1	L4f	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'CLIENTKEY'
+D1	L4g	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'SMTPPASS'
+D1	L4h	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'clientkey'::text
+D1	L4i	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'smtppass'::text
+D1	L4j	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'basicauth'::text
+D1	L4k	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'usersession'::text
+D1	L4l	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'trackingcookie'::text
+D1	L4m	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'clientkey'
+D1	R10P01	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'clientSecret'::text)
+D1	R10P03	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	k = 'apiKey'
+D1	R10P05	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'refreshToken')
+D1	R10O01	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	(k = 'apiKey'::text)
+D1	R10O02	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'clientSecret'
+D1	R10O03	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'apiKey'
+D1	R10O04	OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: não se aplica)	'apiKey'
+D1	R10O06	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'refreshToken'
+D1	R10O07	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'apiKey'
+D1	R10O09	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'app.api_key'
+D1	R10O10	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'stripe_key'
+D1	R10O11	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'apiKey'
+D1	R10O13	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'apiKey'
+D1	R10O14	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	pgp_sym_encrypt
+D1	R10O15	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	crypt
+D1	R10O16	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	v_api_key
+D1	R10O17	OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: não se aplica)	'privateKey'
+D1	R10N01	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'stripe_secret_key'
+D1	R10N02	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'door_code'
+D1	R10N03	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'wifi_password'
+D1	R10N04	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'lockbox_pin'
+D1	R10N05	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'adminpass'
+D1	R10N06	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'servicekey'
+D1	R10N07	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'zorbkey'
+D1	R10N08	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'session_id'
+D1	R10N09	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'password'
+D1	R10N10	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	"""apiKey"""
+D1	R10N11	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'X-API-KEY'
+D1	R10H01	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'api_key_hash'
+D1	R10H02	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'password_hash'
+D1	R10H03	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'client_secret_encrypted'
+D1	R10H04	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'refresh_token_hash'
+D1	R10H05	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'api_key_b64'
+D1	R10H06	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'maria'
+D1	R10H07	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'encrypted_api_key'
+D1	R10H09	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'token_hint'
+D1	R10H10	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'key_fingerprint'
+D1	R10S07	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'apiKey'
+D1	R10S08	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'clientSecret'
+D1	R10I02	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'api_key_hash'
+D1	R10I03	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'password_hash'
+D1	R10I04	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'client_secret_encrypted'
+D1	R10I05	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'app.api_key'
+D1	R10A02	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	'{apiKey,
+D1	R10A03	MASCARADO|OMITIDO	OMITIDO admitido e deve_permanecer preenchido: o avaliador incondicional rejeitaria a omissão válida (v4: aplica só se MASCARADO)	array['apiKey']

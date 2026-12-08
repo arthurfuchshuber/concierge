@@ -1,0 +1,322 @@
+{
+ "achados_dados": {
+  "D1": 72,
+  "D3": 135,
+  "D5": 1,
+  "D8": 23
+ },
+ "casos": 935,
+ "divergencias_v4_vs_construcao": [],
+ "mascara_de_referencia_r9": [
+  "R01#157-texto",
+  "R01#157-sql",
+  "R02#157-texto",
+  "R02#157-sql",
+  "R03#157-texto",
+  "R03#157-sql",
+  "R04#157-texto",
+  "R04#157-sql",
+  "R09#157-texto",
+  "R09#157-sql",
+  "X10#r9-complemento2",
+  "W14#r9-complemento2"
+ ],
+ "mascara_sintetica_nao_geravel": [],
+ "por_variante": {
+  "N1_mascara_vaza": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 605,
+    "v4": false
+   }
+  ],
+  "N2_mascara_sem_estrutura": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 532,
+    "v4": false
+   }
+  ],
+  "N3_omissao_integra": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 883,
+    "v4": false
+   },
+   {
+    "esperado": false,
+    "incondicional": true,
+    "n": 52,
+    "v4": false
+   }
+  ],
+  "N4_inalterado_nao_integro": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 632,
+    "v4": false
+   },
+   {
+    "esperado": false,
+    "incondicional": true,
+    "n": 303,
+    "v4": false
+   }
+  ],
+  "N5_omissao_vaza": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 605,
+    "v4": false
+   }
+  ],
+  "N6_modo_errado": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 588,
+    "v4": false
+   }
+  ],
+  "N7_sem_integridade": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 73,
+    "v4": false
+   },
+   {
+    "esperado": false,
+    "incondicional": true,
+    "n": 862,
+    "v4": false
+   }
+  ],
+  "V1_omissao": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 811,
+    "v4": false
+   },
+   {
+    "esperado": true,
+    "incondicional": false,
+    "n": 72,
+    "v4": true
+   },
+   {
+    "esperado": true,
+    "incondicional": true,
+    "n": 52,
+    "v4": true
+   }
+  ],
+  "V2_mascara": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 345,
+    "v4": false
+   },
+   {
+    "esperado": true,
+    "incondicional": true,
+    "n": 590,
+    "v4": true
+   }
+  ],
+  "V3_inalterado": [
+   {
+    "esperado": false,
+    "incondicional": false,
+    "n": 631,
+    "v4": false
+   },
+   {
+    "esperado": true,
+    "incondicional": false,
+    "n": 1,
+    "v4": true
+   },
+   {
+    "esperado": true,
+    "incondicional": true,
+    "n": 303,
+    "v4": true
+   }
+  ]
+ },
+ "reavaliacao_r9": {
+  "off/R10v1": [
+   {
+    "incondicional_vigente": false,
+    "n": 31,
+    "publicado": false,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": false,
+    "n": 1,
+    "publicado": true,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": true,
+    "n": 32,
+    "publicado": true,
+    "v4": true
+   }
+  ],
+  "off/R10v2": [
+   {
+    "incondicional_vigente": false,
+    "n": 26,
+    "publicado": false,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": false,
+    "n": 2,
+    "publicado": true,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": true,
+    "n": 30,
+    "publicado": true,
+    "v4": true
+   }
+  ],
+  "off/R10v3": [
+   {
+    "incondicional_vigente": false,
+    "n": 14,
+    "publicado": false,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": true,
+    "n": 3,
+    "publicado": true,
+    "v4": true
+   }
+  ],
+  "off/R9A": [
+   {
+    "incondicional_vigente": false,
+    "n": 35,
+    "publicado": false,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": false,
+    "n": 1,
+    "publicado": false,
+    "v4": true
+   },
+   {
+    "incondicional_vigente": true,
+    "n": 13,
+    "publicado": true,
+    "v4": true
+   }
+  ],
+  "off/regressao": [
+   {
+    "incondicional_vigente": true,
+    "n": 747,
+    "publicado": true,
+    "v4": true
+   }
+  ],
+  "on/R10v1": [
+   {
+    "incondicional_vigente": false,
+    "n": 31,
+    "publicado": false,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": false,
+    "n": 1,
+    "publicado": true,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": true,
+    "n": 32,
+    "publicado": true,
+    "v4": true
+   }
+  ],
+  "on/R10v2": [
+   {
+    "incondicional_vigente": false,
+    "n": 26,
+    "publicado": false,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": false,
+    "n": 2,
+    "publicado": true,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": true,
+    "n": 30,
+    "publicado": true,
+    "v4": true
+   }
+  ],
+  "on/R10v3": [
+   {
+    "incondicional_vigente": false,
+    "n": 14,
+    "publicado": false,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": true,
+    "n": 3,
+    "publicado": true,
+    "v4": true
+   }
+  ],
+  "on/R9A": [
+   {
+    "incondicional_vigente": false,
+    "n": 35,
+    "publicado": false,
+    "v4": false
+   },
+   {
+    "incondicional_vigente": false,
+    "n": 1,
+    "publicado": false,
+    "v4": true
+   },
+   {
+    "incondicional_vigente": true,
+    "n": 13,
+    "publicado": true,
+    "v4": true
+   }
+  ],
+  "on/regressao": [
+   {
+    "incondicional_vigente": true,
+    "n": 747,
+    "publicado": true,
+    "v4": true
+   }
+  ]
+ },
+ "saidas_sinteticas": 7940
+}
