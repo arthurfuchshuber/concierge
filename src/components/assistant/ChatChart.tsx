@@ -127,6 +127,3 @@ export function ChatChart({ raw }: { raw: string }) {
     </figure>
   );
 }
-
-export const isChartBlock = (spec: string | null): boolean =>
-  !!spec && parseChartSpec(spec) !== null;

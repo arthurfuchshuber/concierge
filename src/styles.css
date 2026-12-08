@@ -19,6 +19,8 @@
   /* Status do Design System como cor (para bg-/from-/via-): mesmos valores das utilidades `ds-ok` e `ds-atencao`. */
   --color-ds-ok: #7fb79a;
   --color-ds-atencao: #c9a962;
+  /* Laranja fraco de PREVISTO nos gráficos da limpeza (realizado = ds-ok). Mesmo valor que estava fixo no código. */
+  --color-ds-previsto: #e2a36b;
   /* Branco gelo — texto de destaque levemente mais claro e frio. */
   --color-ice: oklch(0.975 0.008 250);
 
