@@ -1401,6 +1401,30 @@ export function alreadyAdvanced(
   return checkout?.status === "done" ? checkout : null;
 }
 
+/**
+ * Entrega os avisos de um avanço de etapa em segundo plano (ver comentário em `runAdvanceArrival`). Cada aviso é
+ * isolado com o próprio `.catch`; a promessa devolvida resolve sem esperar os avisos quando há ciclo de vida de
+ * requisição e nunca rejeita.
+ */
+export async function dispatchArrivalPushes(pushes: Array<() => Promise<unknown>>): Promise<void> {
+  const all = () =>
+    Promise.all(
+      pushes.map((p) =>
+        Promise.resolve()
+          .then(p)
+          .catch((err) => console.error("[advanceArrival] falha ao enviar push em background:", err)),
+      ),
+    );
+  try {
+    const { runInBackground } = await import("@/lib/background.server");
+    await runInBackground(all);
+  } catch (err) {
+    // Sem o módulo de ciclo de vida (não deveria acontecer): entrega aguardando, como antes, em vez de soltar.
+    console.error("[advanceArrival] runInBackground indisponível; avisos enviados em linha:", err);
+    await all();
+  }
+}
+
 export async function runAdvanceArrival(
   supabase: SupabaseClient<Database>,
   data: z.infer<typeof AdvanceInput>,
@@ -1857,62 +1881,70 @@ export async function runAdvanceArrival(
     }
   }
 
+  // PUSH FORA DO CAMINHO CRÍTICO (08/12/2026): os avisos abaixo consultam o banco e falam com os provedores de push
+  // (FCM/APNs/Mozilla), o que somava 1,5–4 s a cada avanço de card no 4G. A etapa já está gravada neste ponto, então
+  // a resposta sai agora e os avisos seguem em segundo plano por `runInBackground` (`background.server.ts`): no
+  // Worker vão para o `waitUntil` (não são cortados com a resposta); sem `waitUntil`, `src/server.ts` os aguarda
+  // depois do handler; fora de requisição (scripts/testes) a promessa só resolve quando terminam. NUNCA promessa
+  // solta (`void …`): no Cloudflare ela pode morrer junto com a resposta e o aviso se perde em silêncio.
+  // Cada aviso tem o próprio `catch`: falha ou demora de um push nunca derruba a resposta nem os demais avisos.
+  const pushes: Array<() => Promise<unknown>> = [];
+
   // Check-in / check-out confirmado por usuário → avisa os demais da equipe.
-  try {
-    const stayStepKind =
-      data.from === "checkin"
-        ? ("checkin" as const)
-        : data.from === "stay" || data.from === "checkout"
-          ? ("checkout" as const)
-          : null;
-    // Baixa AUTOMÁTICA por regra de horário (cron) não gera push (pedido
-    // explícito, 07/11/2026): ninguém fez nada; a rodada do cron manda um
-    // único aviso em massa "Aguardando Limpeza" (`notifyAutoCheckoutBatch`).
-    if (stayStepKind && !opts?.skipStaffPush && opts?.origin !== "system") {
+  const stayStepKind =
+    data.from === "checkin"
+      ? ("checkin" as const)
+      : data.from === "stay" || data.from === "checkout"
+        ? ("checkout" as const)
+        : null;
+  // Baixa AUTOMÁTICA por regra de horário (cron) não gera push (pedido
+  // explícito, 07/11/2026): ninguém fez nada; a rodada do cron manda um
+  // único aviso em massa "Aguardando Limpeza" (`notifyAutoCheckoutBatch`).
+  if (stayStepKind && !opts?.skipStaffPush && opts?.origin !== "system") {
+    pushes.push(async () => {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { notifyStaffArrivalStep } = await import("@/lib/ops-push.server");
       await notifyStaffArrivalStep(supabaseAdmin as never, {
-        propertyId,
+        propertyId: propertyId!,
         kind: stayStepKind,
         stayKey: data.reservationId ?? data.logId ?? today,
         byUserId: opts?.byUserId ?? null,
         logId: data.logId ?? null,
         reservationId: data.reservationId ?? null,
       });
-    }
-  } catch (err) {
-    console.error("[advanceArrival] falha ao avisar a equipe:", err);
+    });
   }
 
-  // Notificações de limpeza (não bloqueiam a resposta em caso de falha).
-  try {
-    const refKey = data.reservationId ?? data.logId ?? today;
-    const isCheckoutConfirmed =
-      data.from === "stay" ||
-      data.from === "checkout" ||
-      (data.from === "checkin" && !!checkoutDate && today > checkoutDate);
-    if (isCheckoutConfirmed || data.from === "cleaning") {
+  // Notificações de limpeza.
+  const refKey = data.reservationId ?? data.logId ?? today;
+  const isCheckoutConfirmed =
+    data.from === "stay" ||
+    data.from === "checkout" ||
+    (data.from === "checkin" && !!checkoutDate && today > checkoutDate);
+  if (data.from === "cleaning") {
+    pushes.push(async () => {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { notifyCleaningReady, notifyCleaningDone } = await import("@/lib/ops-push.server");
-      if (data.from === "cleaning") {
-        await notifyCleaningDone(supabaseAdmin as never, {
-          propertyId,
-          refKey,
-          byUserId: opts?.byUserId ?? null,
-        });
-        try {
-          const { notifyGuestCheckinReleased } = await import("@/lib/ops-push.server");
-          await notifyGuestCheckinReleased(supabaseAdmin as never, { propertyId });
-        } catch (e) {
-          console.error("[advanceArrival] push ao hóspede falhou:", e);
-        }
-      } else {
-        await notifyCleaningReady(supabaseAdmin as never, { propertyId, refKey });
-      }
-    }
-  } catch (err) {
-    console.error("[advanceArrival] falha ao enviar push de limpeza:", err);
+      const { notifyCleaningDone } = await import("@/lib/ops-push.server");
+      await notifyCleaningDone(supabaseAdmin as never, {
+        propertyId: propertyId!,
+        refKey,
+        byUserId: opts?.byUserId ?? null,
+      });
+    });
+    pushes.push(async () => {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { notifyGuestCheckinReleased } = await import("@/lib/ops-push.server");
+      await notifyGuestCheckinReleased(supabaseAdmin as never, { propertyId: propertyId! });
+    });
+  } else if (isCheckoutConfirmed) {
+    pushes.push(async () => {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { notifyCleaningReady } = await import("@/lib/ops-push.server");
+      await notifyCleaningReady(supabaseAdmin as never, { propertyId: propertyId!, refKey });
+    });
   }
+
+  if (pushes.length > 0) await dispatchArrivalPushes(pushes);
 
   return { ok: true };
 }
