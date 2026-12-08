@@ -37,3 +37,19 @@ revisão 8 vem em commit posterior.
 4. Os quatro blocos completos com as três fixtures, em ON e OFF: nenhum segredo semeado (r6 + r7 + r8) aparece; os
    trechos de `devem-aparecer-r7.txt` e `devem-aparecer-r8.txt` aparecem; sem erro e sem aviso.
 5. Q6: nenhuma definição com texto alterado, mascarado ou omitido pode aparecer com `definicao_integral = true`.
+
+## Segundo congelamento (antes da implementação): revisão independente dos casos
+
+Um revisor independente leu só os casos (sem o motor) e apontou expectativas permissivas e lacunas
+(`REVISAO-INDEPENDENTE-CASOS-R8.md`). Tudo foi incorporado ANTES de qualquer mudança no motor:
+
+- `casos-teste-r8.tsv` regenerado com cobrança mais estrita: todos os trechos de cada segredo segmentado listados
+  (antes bastava mascarar um pedaço), mais trechos de estrutura que devem permanecer depois do valor, valores
+  minúsculos em N16/N36/N40, segredos curtos com aspas (N04, N05), Q10 com trecho sem barra, Q11 com critério.
+  **G22 deixa de ser limitação**: passa a MASCARADO.
+- `casos-teste-r8-complemento.tsv` (`gen_complemento8.py`): os 30 casos novos do revisor (R01–R30, gerados por
+  `gen_revisao_independente.py`, com o modo de R03 e R27 liberado: nos dois o fallback ao modo texto é o
+  comportamento conservador correto) e 6 casos de `column_default` com o nome da coluna ao lado (D01–D06; o
+  campo `column_default@coluna` vira o objeto `{"column_name": coluna, "column_default": entrada}`).
+- `supersede-r8.tsv`: inclui o r7 L02 (UUID sem cast num par jsonb), que contradiz o G12; agora com o segredo e
+  os trechos cobrados na r8.

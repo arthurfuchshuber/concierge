@@ -1,4 +1,5 @@
-id	grupo	esperado_r7	esperado_r8	justificativa
-E05	r7	INALTERADO	MASCARADO	P0 da auditoria da r7: valor depois de nome sensível é mascarado por padrão; a exceção genérica de enum sai. O caso continua no arquivo da r7 com o esperado antigo; a r8 cobra o novo.
-E06	r7	INALTERADO	MASCARADO	P0 da auditoria da r7: literal longo segmentado é avaliado inteiro, não só pelo maior trecho contínuo.
-E08	r7	INALTERADO	MASCARADO	Mesmo motivo do E06 (minúsculas e dígitos segmentados).
+id	grupo	esperado_r7	esperado_r8	segredos_r8	deve_permanecer_r8	justificativa
+E05	r7	INALTERADO	MASCARADO	sunshinepass	v_auth_hint := 	P0 da auditoria da r7: valor depois de nome sensível é mascarado por padrão; sai a exceção genérica de enum.
+E06	r7	INALTERADO	MASCARADO	aB3dE5fG7h||J9kL1mN3pQ||5rS7tU9v	v_x := 	P0 da auditoria da r7: literal longo segmentado é avaliado inteiro, não só pelo maior trecho contínuo.
+E08	r7	INALTERADO	MASCARADO	a1b2c3d4e5f6||g7h8i9j0k1l2||m3n4o5p6q7r8||s9t0	v_x := 	Mesmo motivo do E06 (minúsculas e dígitos segmentados).
+L02	r7	INALTERADO	MASCARADO	6f1c2a3b||0c1d2e3f4a5b	jsonb_build_object('property_id', 	Revisão independente: contradiz G12 (UUID sem cast e sem nome sensível é mascarado; só o UUID canônico com ::uuid é exceção explícita).
