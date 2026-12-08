@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Camera, Video, Paperclip, Mic, X, FileText, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { comprimirImagem } from "@/lib/image-compress";
+import { chamarServidor, enviarMidia } from "@/lib/media-upload";
 import { AudioRecorderButton, type RecordedAudio } from "@/components/handoff/AudioRecorderButton";
 
 
@@ -76,6 +77,21 @@ export type AttachTaskRecordInput = {
   caption: string | null;
 };
 
+/** Anexos enviados ao mesmo tempo: paralelo, mas sem afogar o 4G (cada envio tem cão de guarda de silêncio). */
+export const ANEXOS_EM_PARALELO = 3;
+/** Prazo para gravar o anexo no servidor depois do arquivo subir. */
+const PRAZO_ANEXAR_MS = 60_000;
+
+/**
+ * ENVIO DOS ANEXOS DE PENDÊNCIA EM REDE MÓVEL (08/12/2026, Fase 1 de performance).
+ * Antes: fotos brutas (5-15 MB), `supabase.storage.upload` sem prazo (no Android a promessa podia ficar pendurada
+ * para sempre) e um arquivo por vez. Agora:
+ *  - foto é comprimida no aparelho (`comprimirImagem`: 1920px, 0,80); falhou, vai o original;
+ *  - o arquivo sobe por `enviarMidia` (cão de guarda de silêncio de 45 s, até 3 tentativas, token renovado);
+ *  - o vínculo no servidor (`attachFn`) tem prazo (`chamarServidor`, uma tentativa: é INSERT, não idempotente);
+ *  - até `ANEXOS_EM_PARALELO` arquivos ao mesmo tempo; a falha de um não derruba os outros.
+ * Nenhuma promessa fica pendurada: tudo termina em enviado ou falhou.
+ */
 export async function uploadPendingAttachments(
   attachFn: (args: { data: AttachTaskRecordInput }) => Promise<unknown>,
   files: PendingAttachment[],
@@ -91,36 +107,56 @@ export async function uploadPendingAttachments(
   let failed = 0;
   // Ids dos registros criados — o "Desfazer" da conclusão usa para retirá-los.
   const ids: string[] = [];
-  for (const f of files) {
-    try {
-      const path = `${ctx.propertyId}/task-${ctx.taskId}/${crypto.randomUUID()}.${extFor(f.kind, f.mime)}`;
-      const { error: upErr } = await supabase.storage
-        .from("reservation-records")
-        .upload(path, f.blob, { contentType: f.mime, upsert: false });
-      if (upErr) throw new Error(upErr.message);
-      const res = await attachFn({
-        data: {
-          propertyId: ctx.propertyId,
-          taskId: ctx.taskId,
-          logId: ctx.logId,
-          reservationId: ctx.reservationId,
-          isResolution: ctx.isResolution,
-          path,
-          kind: f.kind,
-          mime: f.mime,
-          sizeBytes: f.blob.size,
-          durationMs: f.durationMs ?? null,
-          fileName: f.name,
-          caption: null,
-        },
-      });
-      const id = (res as { id?: string } | null)?.id;
-      if (id) ids.push(id);
-      sent++;
-    } catch {
-      failed++;
+
+  const enviarUm = async (f: PendingAttachment) => {
+    let blob: Blob = f.blob;
+    if (f.kind === "photo") {
+      try {
+        blob = await comprimirImagem(f.blob, f.mime);
+      } catch {
+        blob = f.blob;
+      }
     }
-  }
+    const path = `${ctx.propertyId}/task-${ctx.taskId}/${crypto.randomUUID()}.${extFor(f.kind, f.mime)}`;
+    const up = await enviarMidia({ bucket: "reservation-records", path, blob, contentType: f.mime });
+    if (!up.ok) throw new Error(up.mensagem);
+    const res = await chamarServidor(
+      () =>
+        attachFn({
+          data: {
+            propertyId: ctx.propertyId,
+            taskId: ctx.taskId,
+            logId: ctx.logId,
+            reservationId: ctx.reservationId,
+            isResolution: ctx.isResolution,
+            path,
+            kind: f.kind,
+            mime: f.mime,
+            sizeBytes: blob.size,
+            durationMs: f.durationMs ?? null,
+            fileName: f.name,
+            caption: null,
+          },
+        }),
+      // Uma tentativa só: o vínculo é um INSERT simples; repetir depois de uma resposta perdida duplicaria o anexo.
+      { prazoMs: PRAZO_ANEXAR_MS, tentativas: 1 },
+    );
+    return (res as { id?: string } | null)?.id;
+  };
+
+  const fila = [...files];
+  const trabalhador = async () => {
+    for (let f = fila.shift(); f; f = fila.shift()) {
+      try {
+        const id = await enviarUm(f);
+        if (id) ids.push(id);
+        sent++;
+      } catch {
+        failed++;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(ANEXOS_EM_PARALELO, files.length) }, trabalhador));
   return { sent, failed, ids };
 }
 

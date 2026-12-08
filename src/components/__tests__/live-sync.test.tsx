@@ -20,6 +20,9 @@ const h = vi.hoisted(() => ({
   authCb: null as null | ((event: string, session: unknown) => void),
   /** Como o cliente real: remover um canal dispara o callback dele com "CLOSED". */
   closeOnRemove: false,
+  /** Chamadas do pulso (argumento recebido) e resposta atual. */
+  pulseCalls: [] as unknown[],
+  pulseReply: { pulse: "p" } as { pulse: string; counts?: string },
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -53,7 +56,9 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 vi.mock("@/lib/realtime-auth", () => ({ ensureRealtimeAuth: async () => {} }));
-vi.mock("@/lib/change-pulse.functions", () => ({ getChangePulse: () => ({ pulse: "p" }) }));
+vi.mock("@/lib/change-pulse.functions", () => ({
+  getChangePulse: (arg: unknown) => (h.pulseCalls.push(arg), h.pulseReply),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 
 import { LiveSync } from "@/components/LiveSync";
@@ -93,6 +98,8 @@ describe("LiveSync", () => {
     h.changeCb = null;
     h.authCb = null;
     h.closeOnRemove = false;
+    h.pulseCalls = [];
+    h.pulseReply = { pulse: "p" };
   });
 
   it("evento ao vivo recarrega a operação, mas não a casca", async () => {
@@ -194,5 +201,105 @@ describe("LiveSync", () => {
     });
     expect(h.subscribes).toBe(before + 1);
   });
-});
 
+  it("evento de tabela mapeada relê só o que depende dela (chat não relê pendências nem registros)", async () => {
+    const { spy } = setup();
+    await flush();
+    spy.mockClear();
+    act(() => (h.changeCb as unknown as (p: unknown) => void)({ table: "property_chat_messages" }));
+    act(() => {
+      vi.advanceTimersByTime(130);
+    });
+    const live = predicateOf(spy);
+    expect(live("handoff-list")).toBe(true);
+    expect(live("dash-list")).toBe(true); // senha entregue no chat marca o card de chegada
+    expect(live("cleaning-pendencies")).toBe(false);
+    expect(live("account-records")).toBe(false);
+    expect(live("dash-occupancy")).toBe(false);
+    // consulta não classificada é sempre relida (seguro para telas novas); casca nunca
+    expect(live("reservation-journey")).toBe(true);
+    expect(live("is-admin")).toBe(false);
+  });
+
+  it("eventos acumulados somam as dependências; tabela desconhecida relê tudo", async () => {
+    const { spy } = setup();
+    await flush();
+    spy.mockClear();
+    const cb = h.changeCb as unknown as (p: unknown) => void;
+    act(() => {
+      cb({ table: "tasks" });
+      cb({ table: "property_chat_messages" });
+    });
+    act(() => {
+      vi.advanceTimersByTime(130);
+    });
+    let live = predicateOf(spy);
+    expect(live("cleaning-pendencies")).toBe(true);
+    expect(live("handoff-list")).toBe(true);
+    expect(live("dash-occupancy")).toBe(false);
+    spy.mockClear();
+    act(() => cb({ table: "service_providers" }));
+    act(() => {
+      vi.advanceTimersByTime(130);
+    });
+    live = predicateOf(spy);
+    expect(live("dash-occupancy")).toBe(true);
+    expect(live("is-admin")).toBe(false);
+  });
+
+  it("pulso: 30 s com o canal saudável, 8 s sem ele; contagem só no pulso profundo", async () => {
+    setup();
+    await flush();
+    expect(h.pulseCalls).toEqual([{ data: { deep: true } }]); // o primeiro pulso é profundo
+    // canal ainda não saudável: 8 s
+    await act(async () => {
+      vi.advanceTimersByTime(8_000);
+    });
+    await flush();
+    expect(h.pulseCalls.length).toBe(2);
+    expect(h.pulseCalls[1]).toEqual({ data: { deep: false } });
+    act(() => allSubscribed());
+    // agenda já feita com 8 s; a seguinte passa a 30 s
+    await act(async () => {
+      vi.advanceTimersByTime(8_000);
+    });
+    await flush();
+    const n = h.pulseCalls.length;
+    await act(async () => {
+      vi.advanceTimersByTime(29_000);
+    });
+    await flush();
+    expect(h.pulseCalls.length).toBe(n);
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
+    });
+    await flush();
+    expect(h.pulseCalls.length).toBe(n + 1);
+  });
+
+  it("pulso profundo detecta exclusão (contagem mudou com a mesma data mais recente)", async () => {
+    h.pulseReply = { pulse: "p", counts: "tasks:3" };
+    const { spy } = setup();
+    await flush();
+    spy.mockClear();
+    h.pulseReply = { pulse: "p" };
+    for (let i = 0; i < 8; i++) {
+      await act(async () => {
+        vi.advanceTimersByTime(8_000);
+      });
+      await flush();
+    }
+    expect(spy).not.toHaveBeenCalled();
+    h.pulseReply = { pulse: "p", counts: "tasks:2" };
+    for (let i = 0; i < 3; i++) {
+      await act(async () => {
+        vi.advanceTimersByTime(8_000);
+      });
+      await flush();
+    }
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(spy).toHaveBeenCalled();
+  });
+});

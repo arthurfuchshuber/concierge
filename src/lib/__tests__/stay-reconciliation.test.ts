@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reconcileSupersededStays } from "@/lib/stay-reconciliation.server";
 
-/** Banco falso que aplica de verdade os filtros usados (in, eq, is, lte) e as atualizações. */
+/** Banco falso que aplica de verdade os filtros usados (in, eq, is, lte, gte) e as atualizações. */
 function fakeDb(tables: Record<string, Array<Record<string, unknown>>>) {
   return {
     from(table: string) {
@@ -22,6 +22,7 @@ function fakeDb(tables: Record<string, Array<Record<string, unknown>>>) {
       q.eq = (k: string, v: unknown) => (filters.push((r) => r[k] === v), q);
       q.is = (k: string, v: unknown) => (filters.push((r) => (r[k] ?? null) === v), q);
       q.lte = (k: string, v: string) => (filters.push((r) => String(r[k]) <= v), q);
+      q.gte = (k: string, v: string) => (filters.push((r) => r[k] != null && String(r[k]) >= v), q);
       q.order = (k: string, o?: { ascending?: boolean }) => ((sort = { k, asc: o?.ascending !== false }), q);
       q.then = (res: (x: unknown) => unknown) => Promise.resolve(run()).then(res);
       return q;
@@ -98,5 +99,27 @@ describe("check-out confirmado com atraso também passa pela Fila de Limpeza (04
   it("confirmar check-out (ou check-in com saída no passado) nunca encerra a linha de check-out", () => {
     const confirmations = body.slice(body.indexOf('if (data.from === "checkin")'));
     expect(confirmations).not.toMatch(/upsertStatus\("checkout", \{[^}]*concluded_at/);
+  });
+});
+
+describe("reconcileSupersededStays — piso de histórico (08/12/2026)", () => {
+  it("estadia longa iniciada há mais de 60 dias e superada é fechada; reserva terminada há mais de 60 dias nem é lida", async () => {
+    const reservations = [
+      // terminou há 100 dias: fora da leitura (já reconciliada nas leituras anteriores)
+      { id: "velha", property_id: PROP, source: "channex", checkin_date: "2026-08-01", checkout_date: "2026-08-26", status: "confirmed" },
+      // mensal: entrou há ~95 dias e saiu ontem
+      { id: "mensal", property_id: PROP, source: "channex", checkin_date: "2026-08-31", checkout_date: "2026-12-03", status: "confirmed" },
+      { id: "atual", property_id: PROP, source: "channex", checkin_date: "2026-12-03", checkout_date: "2026-12-08", status: "confirmed" },
+    ];
+    const statuses = [
+      { id: "velha-ci", reservation_id: "velha", kind: "checkin", status: "pending", concluded_at: null },
+      { id: "mensal-ci", reservation_id: "mensal", kind: "checkin", status: "pending", concluded_at: null },
+      { id: "atual-ci", reservation_id: "atual", kind: "checkin", status: "pending", concluded_at: null },
+    ];
+    const db = fakeDb({ property_reservations: reservations, guest_arrival_status: statuses });
+    expect(await reconcileSupersededStays(db, [PROP], TODAY)).toBe(1);
+    expect(statuses.find((s) => s.id === "mensal-ci")!.concluded_at).not.toBeNull();
+    expect(statuses.find((s) => s.id === "velha-ci")!.concluded_at).toBeNull();
+    expect(statuses.find((s) => s.id === "atual-ci")!.concluded_at).toBeNull();
   });
 });
