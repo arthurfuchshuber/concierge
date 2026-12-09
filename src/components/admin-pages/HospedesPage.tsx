@@ -259,7 +259,7 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
                                 {d.doc_type && <span className="text-muted-foreground">· {d.doc_type}</span>}
                                 {d.doc_number && <span className="text-muted-foreground">· {d.doc_number}</span>}
                                 {d.file_url && (
-                                  <a href={d.file_url} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-1 text-accent hover:underline">
+                                  <a href={d.file_url} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-1 text-accent hover:underline">
                                     <Download className="size-3.5" /> Baixar
                                   </a>
                                 )}

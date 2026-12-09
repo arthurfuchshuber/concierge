@@ -172,10 +172,11 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
               ))}
             </div>
 
-            <label className="ds-meta">
+            <label htmlFor="checkout-doc-number" className="ds-meta">
               Número do {docKind === "cpf" ? "CPF" : "CNPJ"}
             </label>
             <input
+              id="checkout-doc-number"
               inputMode="numeric"
               autoComplete="off"
               value={maskedDoc}

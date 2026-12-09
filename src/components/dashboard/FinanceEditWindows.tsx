@@ -761,7 +761,7 @@ export function EditMediaWindow({
         </button>
         <input
           ref={input}
-          type="file"
+          type="file" aria-label="Upload de comprovante ou anexo"
           accept="image/*,video/*"
           multiple
           hidden

@@ -277,10 +277,23 @@ function ApprovalRow({
   return (
     <div className={`${PANEL_SHELL} flex flex-col gap-2.5 p-3`}>
       <div
+        role="button"
+        tabIndex={0}
+        aria-label={`Detalhes da limpeza de ${item.propertyName}`}
         className="flex cursor-pointer justify-between gap-2.5 active:bg-foreground/[0.04]"
         onClick={(e) => {
-          if ((e.target as HTMLElement).closest("button, a, input, [role=button]")) return;
+          // A própria linha agora é role=button: o guarda só ignora controles DENTRO dela.
+          const hit = (e.target as HTMLElement).closest("button, a, input, [role=button]");
+          if (hit && hit !== e.currentTarget) return;
           onOpen();
+        }}
+        onKeyDown={(e) => {
+          // Só a própria linha: Enter/Espaço num botão de dentro não pode abrir a linha também.
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpen();
+          }
         }}
       >
         <div className="min-w-0">
@@ -361,10 +374,23 @@ function ApprovalWindowRow({
       }`}
     >
       <div
+        role="button"
+        tabIndex={0}
+        aria-label={`Detalhes da limpeza de ${item.propertyName}`}
         className="flex cursor-pointer justify-between gap-2.5"
         onClick={(e) => {
-          if ((e.target as HTMLElement).closest("button, a, input, [role=button]")) return;
+          // A própria linha agora é role=button: o guarda só ignora controles DENTRO dela.
+          const hit = (e.target as HTMLElement).closest("button, a, input, [role=button]");
+          if (hit && hit !== e.currentTarget) return;
           onOpen();
+        }}
+        onKeyDown={(e) => {
+          // Só a própria linha: Enter/Espaço num botão de dentro não pode abrir a linha também.
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpen();
+          }
         }}
       >
         <div className="min-w-0">

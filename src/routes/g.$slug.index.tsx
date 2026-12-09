@@ -2404,7 +2404,7 @@ function Guide({ data }: { data: GuideOk }) {
                                       <a
                                         href={uberUrl}
                                         target="_blank"
-                                        rel="noreferrer"
+                                        rel="noopener noreferrer"
                                         className="flex items-center gap-3 px-3.5 py-3.5 hover:bg-card/40 active:bg-card/60 transition-colors"
                                       >
                                         <span className="size-8 rounded-[0.3rem] bg-foreground text-background grid place-items-center shrink-0">
@@ -2423,7 +2423,7 @@ function Guide({ data }: { data: GuideOk }) {
                                       <a
                                         href={noveNoveUrl}
                                         target="_blank"
-                                        rel="noreferrer"
+                                        rel="noopener noreferrer"
                                         className="flex items-center gap-3 px-3.5 py-3.5 hover:bg-card/40 active:bg-card/60 transition-colors"
                                       >
                                         <span className="size-8 rounded-[0.3rem] bg-[#FFD400] text-black grid place-items-center shrink-0 font-bold text-[11px] tracking-tight">
@@ -2996,7 +2996,7 @@ function Guide({ data }: { data: GuideOk }) {
                             <a
                               href={`https://wa.me/${toWhatsappNumber(String(p.host_phone), (p as { country?: string | null }).country ?? "BR")}`}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               aria-label="WhatsApp"
                               className="grid size-9 place-items-center rounded-full border border-border bg-background/60 hover:border-accent/50 transition"
                             >
@@ -3345,7 +3345,7 @@ function LocWifiDialog({
                   <a
                     href={mapsUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     aria-label="Abrir no Maps"
                     className={`grid place-items-center rounded-xl bg-foreground/10 px-4 text-foreground transition-transform active:scale-95 ${address ? "" : "flex-1 gap-2 py-3 text-[13.5px] font-semibold"}`}
                   >

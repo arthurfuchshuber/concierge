@@ -918,7 +918,7 @@ function Dashboard() {
                   <a
                     href={viewPreviewUrl ?? `/g/${viewSlug}`}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     aria-label="Abrir em nova aba"
                     className="size-6 grid place-items-center rounded-full text-muted-foreground/70 hover:text-foreground hover:bg-muted transition-colors"
                   >

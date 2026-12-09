@@ -216,10 +216,10 @@ export function ServiceDetailsFields({
         )}
       </div>
 
-      <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPicked} />
-      <input ref={videoRef} type="file" accept="video/*" capture="environment" className="hidden" onChange={onPicked} />
-      <input ref={galleryRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={onPicked} />
-      <input ref={fileRef} type="file" multiple className="hidden" onChange={onPicked} />
+      <input ref={photoRef} type="file" aria-label="Tirar foto do serviço" accept="image/*" capture="environment" className="hidden" onChange={onPicked} />
+      <input ref={videoRef} type="file" aria-label="Gravar vídeo do serviço" accept="video/*" capture="environment" className="hidden" onChange={onPicked} />
+      <input ref={galleryRef} type="file" aria-label="Selecionar mídia da galeria" accept="image/*,video/*" multiple className="hidden" onChange={onPicked} />
+      <input ref={fileRef} type="file" aria-label="Anexar arquivo do serviço" multiple className="hidden" onChange={onPicked} />
     </div>
   );
 }

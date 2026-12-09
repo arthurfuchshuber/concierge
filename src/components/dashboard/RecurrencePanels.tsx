@@ -545,7 +545,7 @@ function EditView({ s, onDone }: { s: RecurrenceSummary; onDone: () => void }) {
               onChange={(e) => setInterval_(Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
               className={cn(field, "w-16 text-center")}
             />
-            <select value={unit} onChange={(e) => setUnit(e.target.value as RecurrenceUnit)} className={field}>
+            <select aria-label="Unidade de frequência" value={unit} onChange={(e) => setUnit(e.target.value as RecurrenceUnit)} className={field}>
               <option value="day">dias</option>
               <option value="week">semanas</option>
               <option value="month">meses</option>

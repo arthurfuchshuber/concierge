@@ -1283,7 +1283,7 @@ export function StakeholderDetailSheet({
                       <>
                         <input
                           ref={looseInputRef}
-                          type="file"
+                          type="file" aria-label="Upload de documento avulso"
                           accept="application/pdf,.pdf"
                           className="hidden"
                           onChange={(e) => uploadLoose(e.target.files?.[0])}
