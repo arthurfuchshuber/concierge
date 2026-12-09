@@ -163,3 +163,22 @@ OK    cruzamento: a regra antiga (revisão 1) aprovaria 6246 de 6326 (defeito co
 # sha256 6df77d3a0473b0a5a8f178e39b44c80c553ce8e7a3fc212e8dc62c57c589b651  tabela-conferencias-e2.md
 # sha256 9007564a20e0879f03d04098ad0290b88d046cd10fbf9490e41616a04a2d0819  verifica-desenho-e2.sh
 # sha256 a7371033aed64a645a4111c2cde019704bf9ddc80e0c76ab42c70817cf63c184  verifica-matriz-e2.py
+
+# ================================================================================================
+# FASE 2 — modo estrito no checkout 32b2ca8a52943e9e08c512a716437c726f222060 (evidência da fase 1; conteúdo e0a6191 inalterado)
+# data: 2026-12-09 11:45 UTC; executada pelo próprio processo de validação, não pelo auditor
+# PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+OK    commit da pasta de auditoria = 2e59ed3
+OK    diff desde o head aprovado da E1 só em auditoria/h3b-r10-e2-desenho/
+OK    artefatos da E1 intactos (SHA256SUMS da E1)
+OK    matriz regenerada idêntica
+OK    matriz conferida no PostgreSQL e no material publicado (conferências de consistência, não testes da E2)
+OK    resultado da verificação idêntico (resultado-verificacao-e2.tsv)
+OK    tabela de totais idêntica (tabela-conferencias-e2.md)
+OK    tabela embutida no DESENHO-E2.md = tabela-conferencias-e2.md (byte a byte)
+OK    inventário de identificadores reais idêntico
+OK    projeção de exposição idêntica (902 pares em 4 formas adjacentes, todos NENHUM)
+OK    diff entre o commit de conteúdo do log (e0a619168294ab068b33b9c8feb750fe7db1bbfb) e o HEAD só em reproducao-desenho-e2.log e SHA256SUMS
+OK    SHA-256 registrados no log = arquivos atuais
+verificações: 12/12
+# código de saída: 0
