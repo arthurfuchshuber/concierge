@@ -44,6 +44,7 @@ describe("card de autenticação com tokens semânticos", () => {
   it("cartões informativos da coluna esquerda usam bg-card/text-card-foreground/border-border", () => {
     const src = read("routes/auth.tsx");
     expect(src).toContain("rounded-2xl bg-card text-card-foreground p-4 border border-border shadow-sm");
-    expect(src).toContain("bg-card text-card-foreground border border-border text-[13px]");
+    // Fase 27: o balão do mini-mockup fica branco fixo (mensagem de hóspede sobre o degradê roxo, nos dois temas).
+    expect(src).toContain("bg-white text-zinc-900 border-0 text-[13px]");
   });
 });

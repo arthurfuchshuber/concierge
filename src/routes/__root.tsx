@@ -57,7 +57,7 @@ function currentAuthUserIdSync(): string | null {
       if (id) return String(id);
     }
   } catch {
-    /* noop */
+    /* silent — browser storage may be restricted or corrupt */
   }
   return null;
 }

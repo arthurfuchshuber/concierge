@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { AI_MODELS } from "@/lib/llm/models";
+import { parseJsonObject } from "@/lib/safe-json";
 
 // Upload de documento pessoal pelo hóspede durante o formulário de primeiro acesso.
 // A IA (Gemini vision) faz a checagem de legibilidade e retorna feedback.
@@ -63,7 +64,7 @@ async function checkLegibilityWithGemini(base64: string, mime: string, propertyI
     const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
     const raw = json.choices?.[0]?.message?.content ?? "";
     const cleaned = raw.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(cleaned) as { legible?: boolean; reason?: string };
+    const parsed = parseJsonObject<{ legible?: boolean; reason?: string }>(cleaned) ?? {};
     return {
       legible: parsed.legible !== false,
       reason: typeof parsed.reason === "string" ? parsed.reason.slice(0, 200) : "",

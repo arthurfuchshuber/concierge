@@ -23,7 +23,18 @@ async function fetchChannel(id: string): Promise<any> {
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`Channex ${res.status}: ${text.slice(0, 200)}`);
-  const data = (text ? JSON.parse(text) : null)?.data ?? null;
+  // Corpo não-JSON (página de erro HTML da Cloudflare/Channex) não lança SyntaxError solto e não fica em
+  // cache como "canal vazio" pelos 10 min seguintes (Fase 27).
+  let parsed: any = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      console.warn(`[channex] resposta não-JSON em /channels/${id}: ${text.slice(0, 120)}`);
+      return null;
+    }
+  }
+  const data = parsed?.data ?? null;
   mem.set(id, { at: Date.now(), data });
   if (data) {
     const { saveRawRecords } = await import("@/lib/channex-raw.server");
