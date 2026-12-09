@@ -1,8 +1,28 @@
+# reprodução do desenho E2 (revisão corretiva 1) — commit 93be795 — 2026-12-09 00:54 UTC
+# PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+# server_encoding local: UTF8
 OK    commit da pasta de auditoria = 2e59ed3
 OK    diff desde o head aprovado da E1 só em auditoria/h3b-r10-e2-desenho/
 OK    artefatos da E1 intactos (SHA256SUMS da E1)
 OK    matriz regenerada idêntica
-OK    matriz conferida no PostgreSQL e no material publicado
+OK    matriz conferida no PostgreSQL e no material publicado (conferências de consistência, não testes da E2)
+OK    resultado da verificação idêntico (resultado-verificacao-e2.tsv)
 OK    inventário de identificadores reais idêntico
-OK    projeção de exposição idêntica (794 pares, todos NENHUM)
-verificações: 7/7
+OK    projeção de exposição idêntica (902 pares em 4 formas adjacentes, todos NENHUM)
+verificações: 8/8
+
+# saída do verificador da matriz (escopo discriminado)
+Testes de comportamento da E2 executados: 0 (código da E2 inexistente; todos pendentes).
+componente  casos_especificados  casos_com_conferencia_executavel  conferencias_OK  FALHA  casos_sem_conferencia
+ALIN                         11                                 6                6      0                      5
+DEC                          30                                30               30      0                      0
+DIN                          39                                39               48      0                      0
+DOBRA                        14                                14               14      0                      0
+NOME                         52                                10               10      0                     42
+PAPEL                        26                                 1                1      0                     25
+POS                          35                                35               35      0                      0
+TOTAL                       207                               135              144      0                     72
+OK    ids únicos
+OK    codificação do banco local = UTF8
+OK    4 FN da revisão E1 presentes (DIN)
+OK    5 conflitos do G6 presentes (DIN)
