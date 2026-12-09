@@ -16,7 +16,17 @@ async function cx<T = any>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${B}${path}`, { ...init, headers: headers() });
   const text = await res.text();
   if (!res.ok) throw new Error(`Channex ${res.status}: ${text.slice(0, 200)}`);
-  return (text ? JSON.parse(text) : null) as T;
+  // Corpo não-JSON (página de erro HTML da Cloudflare/Channex) não lança SyntaxError solto (Fase 27).
+  let data: T | null = null;
+  if (text) {
+    try {
+      data = JSON.parse(text) as T;
+    } catch {
+      console.warn(`[channex] resposta não-JSON em ${path}: ${text.slice(0, 120)}`);
+      data = null;
+    }
+  }
+  return data as T;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

@@ -188,11 +188,11 @@ function AuthPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ backgroundColor: "#FDF9F2" }}>
+    <div className="min-h-screen flex flex-col bg-[#FDF9F2] dark:bg-background">
       <header className="px-6 py-5 max-w-6xl mx-auto w-full">
         <Link to="/" className="inline-flex items-center gap-2.5">
           <img src={conciergeLogo} alt="ConciergeIA" className="size-9 object-contain" />
-          <span className="font-display text-xl text-black">ConciergeIA</span>
+          <span className="font-display text-xl text-foreground">ConciergeIA</span>
         </Link>
       </header>
 
@@ -216,7 +216,7 @@ function AuthPage() {
             {/* Mini mockup de chat */}
             <div className="mt-6 rounded-2xl bg-white/10 backdrop-blur p-4 border border-white/20 space-y-2.5">
               <div className="flex justify-end">
-                <div className="bg-card text-card-foreground border border-border text-[13px] rounded-2xl rounded-br-sm px-3 py-2 max-w-[80%] shadow">
+                <div className="bg-white text-zinc-900 border-0 text-[13px] rounded-2xl rounded-br-sm px-3 py-2 max-w-[80%] shadow">
                   Qual o wifi da casa?
                 </div>
               </div>
