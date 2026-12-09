@@ -147,7 +147,7 @@ export function FiscalActiveView({ company, tab, setTab, setView, openService }:
                 <div className="grid gap-2">
                   {items.map((s) => (
                     <div key={s.id} data-clip-row className="flex min-w-0 items-center gap-2.5 rounded-[12px] border border-border bg-[var(--card-surface)] px-3 py-2.5">
-                      <span className="grid size-4 shrink-0 place-items-center text-emerald-600">{s.isDefault ? <Check className="size-3.5" aria-label="Serviço padrão" /> : null}</span>
+                      <span className="grid size-4 shrink-0 place-items-center text-success">{s.isDefault ? <Check className="size-3.5" aria-label="Serviço padrão" /> : null}</span>
                       <span className="min-w-0 flex-1">
                         <button type="button" onClick={() => openService(s)} aria-label="Editar serviço" className="block max-w-full truncate text-left text-[12.5px] font-bold">
                           <span className="ds-editable">{s.description}</span>

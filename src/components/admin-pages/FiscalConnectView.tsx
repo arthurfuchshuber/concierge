@@ -73,7 +73,7 @@ function ActivatingView() {
         {steps.map((s) => (
           <div key={s.label} className="flex min-w-0 items-center gap-2.5 text-[12.5px]">
             <span className="grid size-[18px] shrink-0 place-items-center rounded-full [&_svg]:size-3.5">
-              {s.state === "done" ? <Check className="text-emerald-600" /> : s.state === "run" ? <Loader2 className="animate-spin" /> : <span className="size-2 rounded-full bg-foreground/20" />}
+              {s.state === "done" ? <Check className="text-success" /> : s.state === "run" ? <Loader2 className="animate-spin" /> : <span className="size-2 rounded-full bg-foreground/20" />}
             </span>
             <span className={s.state === "wait" ? "text-muted-foreground" : "font-semibold"}>{s.label}</span>
           </div>

@@ -27,7 +27,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 /** Classe do badge (borda + fundo + texto). */
 const STATUS_STYLE: Record<string, string> = {
-  active: "border-emerald-500/30 bg-emerald-500/10 text-emerald-500",
+  active: "border-success/30 bg-success/10 text-success",
   documentation: "border-amber-500/30 bg-amber-500/10 text-amber-500",
   contract: "border-amber-500/30 bg-amber-500/10 text-amber-500",
   signature: "border-amber-500/30 bg-amber-500/10 text-amber-500",
@@ -39,7 +39,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 /** Versão compacta usada nos cards da listagem. */
 const STATUS_CHIP: Record<string, string> = {
-  active: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  active: "bg-success/15 text-success",
   documentation: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
   contract: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
   signature: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
@@ -78,7 +78,7 @@ export function statusChip(status: string | null | undefined): string {
 
 /** Ponto de cor sólido — usado no card compacto da listagem. */
 const STATUS_DOT: Record<string, string> = {
-  active: "bg-emerald-500",
+  active: "bg-success",
   documentation: "bg-amber-500",
   contract: "bg-amber-500",
   signature: "bg-amber-500",
@@ -130,7 +130,7 @@ export function statusDateLabel(iso: string): string {
 
 /** Apenas a cor do texto — usada em metadados que acompanham o status (ex.: vigência). */
 const STATUS_TEXT: Record<string, string> = {
-  active: "text-emerald-600 dark:text-emerald-400",
+  active: "text-success",
   documentation: "text-amber-600 dark:text-amber-400",
   contract: "text-amber-600 dark:text-amber-400",
   signature: "text-amber-600 dark:text-amber-400",

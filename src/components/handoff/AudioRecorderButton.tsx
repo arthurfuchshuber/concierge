@@ -198,16 +198,16 @@ export function AudioRecorderButton({ disabled, maxSeconds = 60, onRecorded, com
   }
 
   return (
-    <div className="flex-1 flex items-center gap-2 rounded-full bg-red-500/10 border border-red-500/30 px-3 py-1.5">
-      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-red-600 shrink-0">
-        <span className="size-2 rounded-full bg-red-500 animate-pulse" />
+    <div className="flex-1 flex items-center gap-2 rounded-full bg-destructive/10 border border-destructive/30 px-3 py-1.5">
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-destructive shrink-0">
+        <span className="size-2 rounded-full bg-destructive animate-pulse" />
         {mm}:{ss}
       </span>
       <div className="flex-1 flex items-center gap-0.5 h-6 overflow-hidden">
         {level.map((v, i) => (
           <span
             key={i}
-            className="w-0.5 bg-red-500/70 rounded-full"
+            className="w-0.5 bg-destructive/70 rounded-full"
             style={{ height: `${Math.max(3, Math.min(22, v * 60))}px` }}
           />
         ))}

@@ -161,7 +161,7 @@ export function CategoryPicker({
                           setEditing(null);
                         })
                       }
-                      className="text-emerald-500"
+                      className="text-success"
                     >
                       <Check className="size-4" />
                     </button>

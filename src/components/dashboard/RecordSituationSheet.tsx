@@ -1064,7 +1064,7 @@ export function RecordSituationSheet({
                       <span
                         className={`block h-full transition-[width] duration-300 ${
                           (pctPorItem[it.key] ?? 0) >= 100
-                            ? "bg-emerald-500"
+                            ? "bg-success"
                             : "bg-gradient-to-r from-brand-purple to-brand-magenta"
                         }`}
                         style={{ width: `${pctPorItem[it.key] ?? 0}%` }}

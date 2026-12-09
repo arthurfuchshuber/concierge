@@ -2132,7 +2132,7 @@ export function StakeholderDetailSheet({
                   const status = p.published
                     ? {
                         label: "Publicado",
-                        cls: "border-emerald-500/25 bg-emerald-500/10 text-emerald-500",
+                        cls: "border-success/25 bg-success/10 text-success",
                       }
                     : {
                         label: "Pendente",
@@ -2429,7 +2429,7 @@ function MoneyCard({
   tone: "emerald" | "primary" | "amber";
 }) {
   const toneCls =
-    tone === "emerald" ? "text-emerald-500" : tone === "amber" ? "text-amber-500" : "text-primary";
+    tone === "emerald" ? "text-success" : tone === "amber" ? "text-amber-500" : "text-primary";
   return (
     <div className="min-w-0 ds-surface bg-card px-3 py-3 sm:px-4 sm:py-4">
       <p className={`text-[10px] uppercase tracking-wide truncate ${toneCls}`}>{label}</p>
