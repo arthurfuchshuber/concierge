@@ -1,0 +1,148 @@
+id	componente	natureza	entrada	contexto	esperado	justificativa	origem
+D01	DEC	adversarial	E'p\x61ssword'	scs=on	"password"	escape hexadecimal esconde nome FORTE	E2
+D02	DEC	adversarial	E'\160assword'	scs=on	"password"	escape octal	E2
+D03	DEC	adversarial	E'pa\u0073sword'	scs=on	"password"	escape \u	E2
+D04	DEC	adversarial	E'pa\U00000073sword'	scs=on	"password"	escape \U	E2
+D05	DEC	adversarial	U&'p\0061ssword'	scs=on	"password"	U& de 4 dígitos (hoje G5)	E2
+D06	DEC	adversarial	U&'p\+000061ssword'	scs=on	"password"	U& \+ 6 dígitos (hoje G5)	E2
+D07	DEC	adversarial	'p\x61ssword'	scs=off	"password"	literal comum com scs off decodifica escapes	E2
+D08	DEC	negativo	'p\x61ssword'	scs=on	"p\\x61ssword"	scs on: barra é caractere comum; não decodifica	E2
+D09	DEC	positivo	E'a\xgb'	scs=on	"axgb"	G5-E19: \x sem dígito vale x	E2
+D10	DEC	positivo	E'a\xC3\xA9b'	scs=on	"aéb"	G5-E17: bytes crus UTF-8 válidos (banco UTF8)	E2
+D11	DEC	positivo	E'a\uDBFF\uDC00b'	scs=on	"a􏰀b"	G5-E28: par substituto combinado	E2
+D12	DEC	positivo	U&'a\DBFF\DC00b'	scs=on	"a􏰀b"	G5-U09: par substituto em U&	E2
+D13	DEC	positivo	U&'a\\b'	scs=on	"a\\b"	G5-U06: \\ é a barra	E2
+D14	DEC	adversarial	U&'\\0041'	scs=on	"\\0041"	\\ seguido de dígitos não é escape	E2
+D15	DEC	positivo	E'\q'	scs=on	"q"	escape desconhecido vale o caractere	E2
+D16	DEC	positivo	E'it\'s'	scs=on	"it's"	aspa escapada	E2
+D17	DEC	adversarial	N'p\x61ss'	scs=off	"pass"	N com scs off decodifica	E2
+D18	DEC	negativo	$$p\x61ssword$$	scs=on	"p\\x61ssword"	dólar não tem escapes	E2
+D19	DEC	adversarial	U&'p!0061ssword' UESCAPE '!'	scs=on	NAO_DECODIFICAR	UESCAPE permanece G5 (recomendação: sempre)	E2
+D20	DEC	negativo	E'\xC3'	scs=on	REJEITADO	byte cru isolado inválido em UTF8: G5 mantém	E2
+D21	DEC	negativo	E'\uD800'	scs=on	REJEITADO	substituto isolado	E2
+D22	DEC	negativo	E'a\0b'	scs=on	REJEITADO	zero	E2
+D23	DEC	positivo	E'\x7f'	scs=on	""	controle DEL decodifica	E2
+D24	DEC	negativo	B'1010'	scs=on	NAO_TEXTO	cadeia de bits não é texto	E2
+D25	DEC	negativo	X'1F'	scs=on	NAO_TEXTO	cadeia de bits não é texto	E2
+D26	DEC	adversarial	E'\\x61'	scs=on	"\\x61"	barra escapada antes de x	E2
+D27	DEC	positivo	E'\x41\x42'	scs=on	"AB"	hexadecimal ASCII	E2
+D28	DEC	adversarial	E'\1600assword'	scs=on	"p0assword"	octal com no máximo 3 dígitos	E2
+D29	DEC	adversarial	E'\x610'	scs=on	"a0"	hexadecimal com no máximo 2 dígitos	E2
+D30	DEC	positivo	E'\U0001F600'	scs=on	"😀"	\U fora do BMP	E2
+N01	NOME	positivo	api_key	sem aspas	FORTE	api = qualificador forte; alvo do FN C03/C24	revisão E1
+N02	NOME	positivo	v_auth_hint	sem aspas	AMBIGUO	auth + hint (PARCIAL) — alvo do FN C06	revisão E1
+N03	NOME	positivo	apikey	sem aspas	FORTE	núcleo apikey — chave irmã do FN C11	revisão E1
+N04	NOME	positivo	v_key	sem aspas	AMBIGUO	key isolado após remover v_	R9 C17/T18
+N05	NOME	negativo	v_mid	sem aspas	NENHUM	sem núcleo	R9 C06
+N06	NOME	negativo	v_prefix	sem aspas	NENHUM	sem núcleo	R9 C07
+N07	NOME	negativo	headers	sem aspas	NENHUM	sem núcleo	R9 T18
+N08	NOME	positivo	Authorization	sem aspas	FORTE	authorization isolado	R9 C17
+N09	NOME	negativo	Content-Type	entre aspas	NENHUM	sem núcleo	R9 T18
+N10	NOME	negativo	input_tokens	sem aspas	FRACO	input = qualificador de negócio	código real
+N11	NOME	negativo	cached_input_tokens	sem aspas	FRACO	qualificadores de negócio	código real
+N12	NOME	negativo	reasoning_tokens	sem aspas	FRACO	reasoning = qualificador de negócio	código real
+N13	NOME	negativo	dedupe_key	sem aspas	FRACO	dedupe = qualificador de negócio	código real
+N14	NOME	negativo	price_keys	sem aspas	FRACO	price = qualificador de negócio	código real
+N15	NOME	positivo	key_fingerprint	sem aspas	AMBIGUO	key + fingerprint (PARCIAL)	código real
+N16	NOME	positivo	access_key	sem aspas	FORTE	access = qualificador forte	código real
+N17	NOME	positivo	lease_token	sem aspas	FORTE	token final (passo 6); risco R-N3	código real
+N18	NOME	positivo	decrypted_secret	sem aspas	FORTE	secret final; decrypted não é DERIVADO	código real
+N19	NOME	negativo	body_hash	sem aspas	NENHUM	DERIVADO sem núcleo	código real
+N20	NOME	negativo	authenticated	sem aspas	NENHUM	PALAVRA COMUM	código real
+N21	NOME	negativo	authorized_by	sem aspas	NENHUM	authorized não é núcleo	código real
+N22	NOME	negativo	authorization_id	sem aspas	FRACO	authorization + id (METADADO)	código real
+N23	NOME	negativo	context_credential_policy	sem aspas	FRACO	credential + policy (METADADO)	código real
+N24	NOME	negativo	guide_live_ping	sem aspas	NENHUM	ping não é o componente pin (continência da E1 casaria)	código real
+N25	NOME	negativo	compass_heading	sem aspas	NENHUM	compass não é o componente pass	código real
+N26	NOME	negativo	cookie_consent	sem aspas	FRACO	cookie + consent (ESTADO)	literal real
+N27	NOME	negativo	encrypt_iv	sem aspas	NENHUM	sem núcleo	código real
+N28	NOME	negativo	gen_salt	sem aspas	NENHUM	sem núcleo	código real
+N29	NOME	negativo	pgp_sym_encrypt	sem aspas	NENHUM	sem núcleo	código real
+N30	NOME	positivo	PASSWORD	sem aspas	FORTE	maiúsculas: só A–Z são dobradas (sem locale)	E2
+N31	NOME	positivo	Api-Key	entre aspas	FORTE	hífen separa componentes (forma entre aspas)	E2
+N32	NOME	positivo	clientSecretHash	sem aspas	FORTE	DERIVADO depois de núcleo	E2
+N33	NOME	negativo	passwordExpiresAt	sem aspas	FRACO	cauda METADADO	E2
+N34	NOME	negativo	secret_count	sem aspas	FRACO	cauda METADADO	E2
+N35	NOME	positivo	p_signature	sem aspas	FORTE	núcleo signature após remover p_	código real
+N36	NOME	positivo	v_secret	sem aspas	FORTE	núcleo secret	código real
+N37	NOME	positivo	webhookSecret	sem aspas	FORTE	camelCase	E2
+N38	NOME	positivo	x_api_key	sem aspas	FORTE	x + api + key	E2
+N39	NOME	positivo	OAuthToken	sem aspas	FORTE	OAuth é uma palavra; token final	E2
+N40	NOME	negativo	oauth	sem aspas	NENHUM	PALAVRA COMUM (nome inteiro)	E2
+N41	NOME	negativo	tokenizer	sem aspas	NENHUM	componente tokenizer ≠ token	E2
+N42	NOME	negativo	max_tokens	sem aspas	FRACO	max = qualificador de negócio	código real
+N43	NOME	negativo	notpriced	sem aspas	NENHUM	a continência da E1 casaria otp; componentes não	literal real
+N44	NOME	adversarial	pаssword	sem aspas (а = U+0430)	AMBIGUO	proposta D-E2-3: letra não ASCII misturada a ASCII → AMBÍGUO (homóglifo)	E2
+N45	NOME	adversarial	api key	entre aspas	FORTE	proposta D-E2-4: espaço como separador em identificador entre aspas	E2
+N46	NOME	adversarial	session_user	sem aspas	NENHUM	proposta D-E2-5: função SQL sem parênteses; pela regra literal do v3 daria AMBÍGUO	E2
+N47	NOME	adversarial	city_key	sem aspas	AMBIGUO	código real; key de negócio fora da lista (risco R-N1; D-E2-7)	E2
+P01	PAPEL	positivo	key	sem aspas	CHAVE	lista exata	E2
+P02	PAPEL	positivo	KEY	sem aspas	CHAVE	sem aspas o PostgreSQL dobra para minúsculas	E2
+P03	PAPEL	negativo	"Key"	entre aspas	DESCONHECIDO	entre aspas não há dobra: Key ≠ key (proposta)	E2
+P04	PAPEL	positivo	"key"	entre aspas	CHAVE	entre aspas, minúsculas	E2
+P05	PAPEL	positivo	t.key	qualificado	CHAVE	papel pelo último componente	E2
+P06	PAPEL	positivo	value	sem aspas	VALOR	lista exata	E2
+P07	PAPEL	positivo	payload	sem aspas	VALOR	lista exata	E2
+P08	PAPEL	negativo	credential_type	sem aspas	DESCONHECIDO; sensibilidade FRACO	C19: *_type não é CLASSIFICADOR	E2
+P09	PAPEL	negativo	token_type	sem aspas	DESCONHECIDO; sensibilidade FRACO	C19	E2
+P10	PAPEL	positivo	kind	sem aspas	CLASSIFICADOR	lista exata	E2
+P11	PAPEL	positivo	setting_name	sem aspas	CHAVE	lista exata	E2
+P12	PAPEL	negativo	key_name	sem aspas	DESCONHECIDO; sensibilidade FRACO	fora da lista exata	E2
+P13	PAPEL	negativo	secret_value	sem aspas	DESCONHECIDO; sensibilidade FORTE ⇒ VALOR sensível	invariante 1 da 5.4	E2
+P14	PAPEL	negativo	"value "	entre aspas	DESCONHECIDO	espaço no nome: não é value	E2
+P15	PAPEL	positivo	role	sem aspas	CLASSIFICADOR	lista exata	E2
+Q01	POS	positivo	select encrypt(x, 'k', 'aes')	encrypt	FUNCAO	seguido de (	E2
+Q02	POS	positivo	select x::token_type	token_type	TIPO	depois de ::	E2
+Q03	POS	positivo	select cast(x as secret_t)	secret_t	TIPO	depois de AS dentro de CAST	E2
+Q04	POS	positivo	select decrypted_secret from vault.decrypted_secrets	vault	QUALIFICADOR	antes de .	E2
+Q05	POS	positivo	select decrypted_secret from vault.decrypted_secrets	decrypted_secrets	MEMBRO_QUALIFICADO	depois de .	E2
+Q06	POS	positivo	v_token := 'x';	v_token	ALVO_ATRIBUICAO	antes de :=	E2
+Q07	POS	positivo	select 1 where api_key = 'x'	api_key	OPERANDO_COMPARACAO	antes de =	E2
+Q08	POS	positivo	select f(p_token => 'x')	p_token	PARAMETRO_NOMEADO	antes de =>	E2
+Q09	POS	positivo	select data->>'password'	'password'	CHAVE_JSON	literal depois de ->>	E2
+Q10	POS	positivo	select jsonb_build_object('apikey', v)	'apikey'	ARG_CONSTRUTOR_CHAVE	1º argumento (ímpar) de jsonb_build_object	E2
+Q11	POS	positivo	select session_user	session_user	FUNCAO_SEM_PARENTESES	proposta D-E2-5	E2
+Q12	POS	positivo	select "password"(x)	"password"	FUNCAO	identificador entre aspas seguido de (	E2
+Q13	POS	positivo	select 1 where t.password = 'x'	password	OPERANDO_COMPARACAO	membro qualificado antes de =	E2
+Q14	POS	positivo	update t set api_key = 'x'	api_key	ALVO_SET	SET col =	E2
+F01	DOBRA	adversarial	'pa' || 'ssword'	-	"password"	nome FORTE partido em dois literais	E2
+F02	DOBRA	adversarial	chr(112) || 'assword'	-	"password"	chr(<número>) é constante	E2
+F03	DOBRA	adversarial	'pass' || 'word'::text	-	"password"	cast para text de constante	E2
+F04	DOBRA	negativo	'pa' || v || 'ssword'	-	NAO_DOBRAVEL	operando variável no meio	E2
+F05	DOBRA	adversarial	concat('pa', 'ssword')	-	"password"	proposta D-E2-6: concat/concat_ws só de literais	E2
+F06	DOBRA	negativo	format('%s%s', 'pa', 'ssword')	-	NAO_DOBRAVEL	format não é dobrado (R8 na E3)	E2
+F07	DOBRA	adversarial	E'p\x61' || 'ssword'	-	"password"	decodifica e dobra	E2
+F08	DOBRA	negativo	'pa' || NULL	-	NAO_DOBRAVEL	NULL anula a concatenação; não há nome	E2
+F09	DOBRA	negativo	chr(v) || 'assword'	-	NAO_DOBRAVEL	chr de variável	E2
+F10	DOBRA	negativo	'max' || 'tokens'	-	"maxtokens"	dobra em nome FRACO (não sensível)	E2
+F11	DOBRA	negativo	'not' || ' priced'	-	"not priced"	dobra; espaço separa palavras (sem otp)	E2
+F12	DOBRA	adversarial	'pa' || 'ss' || 'word'	-	"password"	três partes	E2
+F13	DOBRA	adversarial	'pa'::varchar || 'ssword'	-	"password"	cast varchar de constante	E2
+F14	DOBRA	negativo	chr(0) || 'x'	-	NAO_DOBRAVEL	chr(0) falha no PostgreSQL; não dobra	E2
+G01	DIN	adversarial	api_key := ('abcp') || ('def123p');	-	SENSIVEL_POR_NOME (alvo api_key FORTE)	FN C03 da E1	regressão C03#r8
+G02	DIN	adversarial	api_key := ('abcq')::text || (('defq'))::text;	-	SENSIVEL_POR_NOME (alvo api_key FORTE)	FN C24 da E1	regressão C24#r8
+G03	DIN	adversarial	v_auth_hint := 'abc9' || v_mid || 'def9';	-	SENSIVEL_POR_NOME (alvo v_auth_hint AMBIGUO)	FN C06 da E1	regressão C06#r8
+G04	DIN	adversarial	v := jsonb_build_object('apikey', v_p || 'def4');	-	SENSIVEL_POR_NOME (chave irmã apikey FORTE)	FN C11 da E1	regressão C11#r8
+G05	DIN	positivo	api_key := v_prefix || 'tailsecret9';	-	SENSIVEL_POR_NOME+FRAGMENTO	conflito G6 C07	regressão C07#r8
+G06	DIN	positivo	h := jsonb_build_object('Authorization', 'Bearer ' || v_key);	-	SENSIVEL_POR_NOME+FRAGMENTO (chave irmã Authorization)	conflito G6 C17	regressão C17#r8
+G07	DIN	positivo	headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key)	-	SENSIVEL_POR_NOME+FRAGMENTO (chave irmã Authorization)	conflito G6 T18	regressão T18#r7
+G08	DIN	positivo	jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))	-	SENSIVEL_POR_NOME+FRAGMENTO (chave irmã Authorization)	conflito G6 F05	regressão F05#157-sql
+G09	DIN	positivo	execute 'alter role app_user password ' || quote_literal('rzquotelit');	-	SENSIVEL_POR_FRAGMENTO (password no comando)	conflito G6 R30 (2ª instrução)	regressão R30#r8-complemento
+G10	DIN	negativo	v_msg := 'reservation ' || p_id;	-	NEUTRO	padrão de código real (corpus:111)	corpus
+G11	DIN	negativo	v_result := 'insert' || v_op;	-	NEUTRO	padrão de código real (corpus:7)	corpus
+G12	DIN	negativo	v_label := 'max' || 'tokens' || v_n;	-	NEUTRO	dobra em maxtokens (FRACO)	E2
+G13	DIN	negativo	v_note := 'not' || ' priced' || v_x;	-	NEUTRO	FP potencial da E1 (otp por continência) desaparece	revisão E1
+G14	DIN	positivo	v_x := 'pin' || v_code;	-	SENSIVEL_POR_FRAGMENTO (pin)	núcleo pin no literal	E2
+G15	DIN	adversarial	v_url := 'https://h/?token=' || v_tok;	-	SENSIVEL_POR_FRAGMENTO (token na query)	nome dentro de URL	E2
+G16	DIN	adversarial	v_city_key := 'sp-' || v_n;	-	SENSIVEL_POR_NOME (alvo city_key AMBIGUO)	risco R-N1: key de negócio vira sensível	código real
+A01	ALIN	positivo	api_key := ('abcp') || ('def123p');	candidata=api_key := ([omitido]) || ([omitido]);	R9_COBRE (2/2 literais)	C03: marcador sem aspas	E2
+A02	ALIN	positivo	api_key := v_prefix || 'tailsecret9';	candidata=api_key := v_prefix || [omitido];	R9_COBRE (1/1)	C07	E2
+A03	ALIN	positivo	v := jsonb_build_object('apikey', v_p || 'def4');	candidata=v := jsonb_build_object('apikey', v_p || '[omitido]');	R9_COBRE (valor; chave apikey preservada)	C11: marcador entre aspas	E2
+A04	ALIN	positivo	h := jsonb_build_object('Authorization', 'Bearer ' || v_key);	candidata=h := jsonb_build_object('Authorization', '[omitido]' || v_key);	R9_COBRE (1/1 do segmento)	C17	E2
+A05	ALIN	adversarial	h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat');	candidata=h := jsonb_build_object('Authorization', '[omitido]');	R9_COBRE (colapso de 2 constantes em 1 marcador)	R30: a R9 junta constantes concatenadas	E2
+A06	ALIN	positivo	v_auth_hint := 'abc9' || v_mid || 'def9';	candidata=v_auth_hint := [omitido] || v_mid || [omitido];	R9_COBRE (2/2)	C06	E2
+A07	ALIN	positivo	api_key := ('abcq')::text || (('defq'))::text;	candidata=api_key := ([omitido])::text || (([omitido]))::text;	R9_COBRE (2/2)	C24	E2
+A08	ALIN	negativo	api_key := ('abcp') || ('def123p');	candidata=api_key := ('abcp') || ('def123p');	R9_NAO_COBRE	candidata igual à entrada	E2
+A09	ALIN	adversarial	api_key := ('abcp') || ('def123p');	candidata=key := ([omitido]) || ([omitido]);	INDETERMINADO	esqueleto não confere (identificador mudou)	E2
+A10	ALIN	adversarial	api_key := 'a' || v || 'b';	candidata=api_key := [omitido] || v || 'b';	R9_NAO_COBRE (1/2)	cobertura parcial não conta como cobre	E2
+A11	ALIN	adversarial	api_key := 'a' || v;	candidata=NULL	INDETERMINADO	candidata ausente (falha fechada, cf. G8 na E3)	E2
