@@ -72,3 +72,26 @@ CONFLITO Y05 ORACULO oráculo aceita ['MASCARADO']; E3 projeta OMITIDO (CONFLITO
 # sha256 b78f61e7e5ef8088c96345d7d0e8d1417c65eb18b24eed963e843f9487e70fdc  tabela-diferencas-r9-e3.md
 # sha256 c3f055891d8220a6d778d8e56ec6566b6f3831336f929e242bc6c2a09de44a41  verifica-desenho-e3.sh
 # sha256 b00d3444e23386a41697a27f050c36d1b177c7cc2f9ac7995a35f054d842254b  verifica-matriz-e3.py
+
+# ================================================================================================
+# FASE 2 — modo estrito no checkout 2a77e4b5aace54107664a7e3693a7572c07ff888 (evidência da fase 1; conteúdo 29bec40 inalterado)
+# data: 2026-12-09 12:10 UTC; executada pelo próprio processo de validação, não pelo auditor
+# PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+OK    commit da pasta de auditoria = 2e59ed3
+OK    commit-base = head aprovado da E2 (00b0d1b) e ancestral do HEAD
+OK    diff desde 00b0d1b só em auditoria/h3b-r10-e3-desenho/
+OK    artefatos da E1 intactos (SHA256SUMS da E1)
+OK    artefatos da E2 aprovada intactos (SHA256SUMS da E2)
+OK    matriz regenerada idêntica
+OK    linha de base E1/R9 regenerada (motor r9 exato, PostgreSQL local)
+OK    linha de base idêntica (linha-de-base-e3.tsv)
+OK    matriz conferida (consistência, não testes da E3)
+OK    resultado da verificação idêntico (resultado-verificacao-e3.tsv)
+OK    tabelas geradas idênticas
+OK    tabela embutida no DESENHO-E3.md = tabela-conferencias-e3.md (byte a byte)
+OK    tabela embutida no DESENHO-E3.md = tabela-diferencas-r9-e3.md (byte a byte)
+OK    projeção no material real idêntica (0 G6c com fragmento, 0 chave dinâmica, 0 EXECUTE)
+OK    diff entre o commit de conteúdo do log (29bec4048ea2ac9cb7283f0d2f29430fad14bd35) e o HEAD só em reproducao-desenho-e3.log e SHA256SUMS
+OK    SHA-256 registrados no log = arquivos atuais
+verificações: 16/16
+# código de saída: 0
