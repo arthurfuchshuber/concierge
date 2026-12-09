@@ -751,7 +751,7 @@ export const undoRecordSituation = createServerFn({ method: "POST" })
         try {
           await supabase.storage.from(BUCKET).remove(paths);
         } catch {
-          // ignore
+          /* silent — best-effort storage file cleanup; orphan paths cleaned by storage maintenance */
         }
       }
     }

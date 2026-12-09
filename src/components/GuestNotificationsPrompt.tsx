@@ -35,7 +35,7 @@ export function GuestNotificationsPrompt({ slug, sessionId, conversationId, visi
         return;
       }
     } catch {
-      // ignore
+      /* silent — browser storage may be restricted */
     }
     // iOS sem PWA: mostrar instrução de instalação
     if (isIOS() && !isStandalone()) {
@@ -63,7 +63,7 @@ export function GuestNotificationsPrompt({ slug, sessionId, conversationId, visi
     try {
       window.localStorage.setItem(DISMISS_KEY(slug), "1");
     } catch {
-      // ignore
+      /* silent — browser storage may be restricted */
     }
     setState("hidden");
   }

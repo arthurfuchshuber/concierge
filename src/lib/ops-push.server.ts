@@ -144,7 +144,7 @@ async function sendOpsPush(
     owner_id: opts.ownerId,
     kind: opts.kind,
     dedupe_key: opts.dedupeKey,
-    payload: JSON.parse(JSON.stringify(opts.payload)),
+    payload: opts.payload ? JSON.parse(JSON.stringify(opts.payload)) : {},
   });
   // Violação de unicidade => já enviado nesta janela
   if (dedupeError) return { sent: 0, skipped: true };

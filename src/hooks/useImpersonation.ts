@@ -16,6 +16,7 @@ function read(): Impersonation {
     if (!p?.userId) return null;
     return p;
   } catch {
+    /* silent — browser storage may be restricted or corrupt */
     return null;
   }
 }
@@ -76,7 +77,7 @@ export function useImpersonationQuerySync() {
           if (k.startsWith("cia-cache-v2:") || k === "cia-cache-v1") keys.push(k);
         }
         keys.forEach((k) => window.localStorage.removeItem(k));
-      } catch { /* noop */ }
+      } catch { /* silent — browser storage may be restricted */ }
     };
     // Mesmo motivo do useImpersonation acima: só limpar o cache do painel
     // quando a chave que realmente muda é a de impersonação, não a cada

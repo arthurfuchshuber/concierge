@@ -91,7 +91,7 @@ export const getLiveWeather = createServerFn({ method: "POST" })
           }
         }
       } catch {
-        // ignore
+        /* silent — geocoding service lookup failed, fallback to direct coordinates */
       }
     }
     if (lat == null || lng == null) return null;
