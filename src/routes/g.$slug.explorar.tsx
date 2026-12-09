@@ -57,10 +57,19 @@ const EngagementCtx = createContext<EngagementCtxValue | null>(null);
 function getAnonIdClient(): string {
   if (typeof window === "undefined") return "";
   const KEY = "sg-anon-id";
-  let id = window.localStorage.getItem(KEY);
+  let id: string | null = null;
+  try {
+    id = window.localStorage.getItem(KEY);
+  } catch {
+    /* silent — browser storage may be restricted */
+  }
   if (!id) {
     id = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
-    window.localStorage.setItem(KEY, id);
+    try {
+      window.localStorage.setItem(KEY, id);
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
   }
   return id;
 }
@@ -368,8 +377,13 @@ function ExplorePage() {
     r.status === "ok" && (r.property as Record<string, unknown>).guide_theme === "light" ? "light" : "dark";
   const [theme] = useState<"dark" | "light">(() => {
     if (typeof window === "undefined") return adminTheme;
-    const stored = window.localStorage.getItem(`guide-theme:${slug}`);
-    return stored === "dark" || stored === "light" ? stored : adminTheme;
+    try {
+      const stored = window.localStorage.getItem(`guide-theme:${slug}`);
+      return stored === "dark" || stored === "light" ? stored : adminTheme;
+    } catch {
+      /* silent — browser storage may be restricted */
+      return adminTheme;
+    }
   });
 
   useEffect(() => {
@@ -417,7 +431,12 @@ function ExplorePage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const rec = readAccessRecord(slug);
-    const sid = window.localStorage.getItem(`guide-chat-session:${slug}`) ?? "anon";
+    let sid = "anon";
+    try {
+      sid = window.localStorage.getItem(`guide-chat-session:${slug}`) ?? "anon";
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
     const pagePath = window.location.pathname;
     const section = activeKey ? `explorar/${activeKey}` : "explorar";
     trackEvent({

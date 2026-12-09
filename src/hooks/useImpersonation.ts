@@ -22,8 +22,12 @@ function read(): Impersonation {
 
 export function setImpersonation(v: Impersonation) {
   if (typeof window === "undefined") return;
-  if (v) window.sessionStorage.setItem(KEY, JSON.stringify(v));
-  else window.sessionStorage.removeItem(KEY);
+  try {
+    if (v) window.sessionStorage.setItem(KEY, JSON.stringify(v));
+    else window.sessionStorage.removeItem(KEY);
+  } catch {
+    /* silent — browser storage may be restricted */
+  }
   window.dispatchEvent(new Event(EVT));
 }
 

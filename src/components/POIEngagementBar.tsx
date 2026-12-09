@@ -10,10 +10,19 @@ type PoiType = "city_reference" | "recommendation" | "sigma_city_reference" | "m
 function getAnonId(): string {
   if (typeof window === "undefined") return "";
   const KEY = "sg-anon-id";
-  let id = window.localStorage.getItem(KEY);
+  let id: string | null = null;
+  try {
+    id = window.localStorage.getItem(KEY);
+  } catch {
+    /* silent — browser storage may be restricted */
+  }
   if (!id) {
     id = (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
-    window.localStorage.setItem(KEY, id);
+    try {
+      window.localStorage.setItem(KEY, id);
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
   }
   return id;
 }

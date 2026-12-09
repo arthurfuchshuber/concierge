@@ -301,12 +301,22 @@ export function I18nProvider({ children, defaultLang = "pt" }: { children: React
   const [lang, setLangState] = useState<Lang>(defaultLang);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const saved = localStorage.getItem("sg-lang") as Lang | null;
+    let saved: Lang | null = null;
+    try {
+      saved = localStorage.getItem("sg-lang") as Lang | null;
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
     if (saved === "pt" || saved === "en" || saved === "es" || saved === "fr") setLangState(saved as Lang);
   }, []);
   const setLang = (l: Lang) => {
     setLangState(l);
-    if (typeof window !== "undefined") localStorage.setItem("sg-lang", l);
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem("sg-lang", l);
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
   };
   const t = (k: Key) => dict[lang][k] ?? k;
   return <Ctx.Provider value={{ lang, setLang, t }}>{children}</Ctx.Provider>;

@@ -28,11 +28,11 @@ const STATUS_LABEL: Record<string, string> = {
 /** Classe do badge (borda + fundo + texto). */
 const STATUS_STYLE: Record<string, string> = {
   active: "border-success/30 bg-success/10 text-success",
-  documentation: "border-amber-500/30 bg-amber-500/10 text-amber-500",
-  contract: "border-amber-500/30 bg-amber-500/10 text-amber-500",
-  signature: "border-amber-500/30 bg-amber-500/10 text-amber-500",
-  paused: "border-amber-500/30 bg-amber-500/10 text-amber-500",
-  canceling: "border-yellow-500/40 bg-yellow-500/10 text-yellow-500",
+  documentation: "border-warning/30 bg-warning/10 text-warning",
+  contract: "border-warning/30 bg-warning/10 text-warning",
+  signature: "border-warning/30 bg-warning/10 text-warning",
+  paused: "border-warning/30 bg-warning/10 text-warning",
+  canceling: "border-warning/30 bg-warning/10 text-warning",
   canceled: "border-destructive/30 bg-destructive/10 text-destructive",
   inactive: "border-border text-muted-foreground",
 };
@@ -40,11 +40,11 @@ const STATUS_STYLE: Record<string, string> = {
 /** Versão compacta usada nos cards da listagem. */
 const STATUS_CHIP: Record<string, string> = {
   active: "bg-success/15 text-success",
-  documentation: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  contract: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  signature: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  paused: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  canceling: "bg-yellow-500/20 text-yellow-600 dark:text-yellow-400",
+  documentation: "bg-warning/15 text-warning",
+  contract: "bg-warning/15 text-warning",
+  signature: "bg-warning/15 text-warning",
+  paused: "bg-warning/15 text-warning",
+  canceling: "bg-warning/15 text-warning",
   canceled: "bg-destructive/15 text-destructive",
   inactive: "bg-muted text-muted-foreground",
 };
@@ -79,11 +79,11 @@ export function statusChip(status: string | null | undefined): string {
 /** Ponto de cor sólido — usado no card compacto da listagem. */
 const STATUS_DOT: Record<string, string> = {
   active: "bg-success",
-  documentation: "bg-amber-500",
-  contract: "bg-amber-500",
-  signature: "bg-amber-500",
-  paused: "bg-amber-500",
-  canceling: "bg-yellow-500",
+  documentation: "bg-warning",
+  contract: "bg-warning",
+  signature: "bg-warning",
+  paused: "bg-warning",
+  canceling: "bg-warning",
   canceled: "bg-destructive",
   inactive: "bg-muted-foreground/50",
 };
@@ -131,11 +131,11 @@ export function statusDateLabel(iso: string): string {
 /** Apenas a cor do texto — usada em metadados que acompanham o status (ex.: vigência). */
 const STATUS_TEXT: Record<string, string> = {
   active: "text-success",
-  documentation: "text-amber-600 dark:text-amber-400",
-  contract: "text-amber-600 dark:text-amber-400",
-  signature: "text-amber-600 dark:text-amber-400",
-  paused: "text-amber-600 dark:text-amber-400",
-  canceling: "text-yellow-600 dark:text-yellow-400",
+  documentation: "text-warning",
+  contract: "text-warning",
+  signature: "text-warning",
+  paused: "text-warning",
+  canceling: "text-warning",
   canceled: "text-destructive",
   inactive: "text-muted-foreground",
 };
