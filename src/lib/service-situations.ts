@@ -65,3 +65,20 @@ export type ExtraServiceItem = {
   logId: string | null;
   reservationId: string | null;
 };
+
+/** Minúsculas e sem acento, para comparar nomes digitados pelo usuário ("LIMPEZA", "límpeza"). */
+function foldPt(v: string): string {
+  return v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+}
+
+/**
+ * Serviço extra que, na prática, é uma LIMPEZA (Fase 24, 09/12/2026): situação própria cujo nome tem
+ * "limpeza" (ex.: "Limpeza Personalizada") ou título com "limpeza". Ele continua sendo um extra (cartões
+ * "Serviços Extras", situação própria selecionável, mapa financeiro) e, além disso, entra junto das limpezas
+ * quando o filtro de situação é "Limpeza". A situação do sistema "cleaning" nunca chega aqui (o servidor
+ * já a separa).
+ */
+export function isCleaningLikeExtra(item: Pick<ExtraServiceItem, "situation" | "situationName" | "title">): boolean {
+  if (item.situation === "cleaning") return false;
+  return foldPt(item.situationName).includes("limpeza") || foldPt(item.title).includes("limpeza");
+}

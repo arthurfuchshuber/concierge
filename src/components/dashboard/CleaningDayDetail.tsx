@@ -607,7 +607,9 @@ export function CleaningDayDetailContent({
   }
 
   return (
-    <div aria-label={`Detalhe de ${title ?? dayTitle(date)}`} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    // Sem `overflow-hidden` (Fase 24): no celular (tela cheia) quem rola é a janela, e este invólucro com
+    // `flex-1 min-h-0` + `overflow-hidden` ficava preso na altura da tela e cortava a lista — nada rolava.
+    <div aria-label={`Detalhe de ${title ?? dayTitle(date)}`} className="flex min-h-0 flex-1 flex-col">
       {/* CABEÇALHO UNIVERSAL DE JANELA AMPLA (07/11/2026, referência: "Check-ins
           amanhã"): sem ícone, título 14px negrito em 1 linha e subtítulo 12px;
           o `pr-14` deixa o "X" oficial (canto superior direito) livre. */}
