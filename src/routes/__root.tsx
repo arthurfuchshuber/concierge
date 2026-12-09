@@ -172,7 +172,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
         <p className="mt-3 text-sm text-muted-foreground">
           Não conseguimos carregar esta página. Tente novamente.
         </p>
-        <button
+        <button type="button"
           onClick={() => {
             router.invalidate();
             reset();

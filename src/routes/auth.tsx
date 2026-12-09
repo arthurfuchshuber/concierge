@@ -337,7 +337,7 @@ function AuthPage() {
 
           <p className="text-xs text-center text-black/60 mt-6">
             {mode === "signin" ? "Novo por aqui?" : "Já tem conta?"}{" "}
-            <button
+            <button type="button"
               onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
               className="underline font-semibold text-black"
             >

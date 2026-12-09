@@ -203,11 +203,7 @@ export const TagMentionTextarea = forwardRef<TagMentionTextareaHandle, Props>(fu
   }
 
   const badgeClass = (k: OptionKind) =>
-    k === "section"
-      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
-      : k === "info"
-      ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
-      : "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200";
+    k === "section" ? "bg-success/15 text-success" : k === "info" ? "bg-warning/15 text-warning" : "bg-sky-500/15 text-sky-600 dark:text-sky-400";
 
   return (
     <div ref={wrapperRef} className={cn("relative", containerClassName)}>

@@ -4183,7 +4183,7 @@ export function OperationShell({
 
 const KANBAN_TONE: Record<string, string> = {
   emerald: "text-success bg-success/10 ring-success/20",
-  amber: "text-amber-600 dark:text-amber-400 bg-amber-500/10 ring-amber-500/20",
+  amber: "text-warning bg-warning/10 ring-warning/20",
   sky: "text-sky-600 dark:text-sky-400 bg-sky-500/10 ring-sky-500/20",
   violet: "text-violet-600 dark:text-violet-400 bg-violet-500/10 ring-violet-500/20",
   orange: "text-orange-600 dark:text-orange-400 bg-orange-500/10 ring-orange-500/20",
@@ -4196,7 +4196,7 @@ const KANBAN_TONE: Record<string, string> = {
 // (emerald/amber/sky/violet + text-muted-foreground), não cor fixa.
 const KANBAN_TONE_ACTIVE: Record<string, string> = {
   emerald: "border-success bg-success/10 text-success",
-  amber: "border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  amber: "border-warning bg-warning/10 text-warning",
   sky: "border-sky-500 bg-sky-500/10 text-sky-600 dark:text-sky-400",
   violet: "border-violet-500 bg-violet-500/10 text-violet-600 dark:text-violet-400",
   orange: "border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400",
@@ -4213,7 +4213,7 @@ const KANBAN_COLUMN_LINE: Record<string, string> = {
   sky: "border-sky-400",
   emerald: "border-success",
   orange: "border-orange-400",
-  amber: "border-amber-400",
+  amber: "border-warning",
   violet: "border-violet-400",
   rose: "border-destructive",
   zinc: "border-muted-foreground/40",
@@ -4585,7 +4585,7 @@ function KpiCard({
     shadowTone === "emerald"
       ? "bg-gradient-to-r from-ds-ok to-transparent"
       : shadowTone === "amber"
-        ? "bg-gradient-to-r from-amber-500 to-transparent dark:from-amber-400"
+        ? "bg-gradient-to-r from-warning to-transparent"
         : shadowTone === "sky"
           ? "bg-gradient-to-r from-sky-500 to-transparent dark:from-sky-400"
           : null;
@@ -4719,7 +4719,7 @@ function KpiCard({
             {/* Pedido explícito (19/09/2026): o NÚMERO volta a ter cor —
                 mas só quando é maior que zero, e só a cor que o mesmo estado
                 já tem no calendário (chegada pendente = azul `sky-400`,
-                saída pendente = âmbar `amber-400`). Zerado continua em cor
+                saída pendente = âmbar, token `warning`). Zerado continua em cor
                 de texto, sem carnaval. */}
             <div
               className={`w-full pt-1.5 text-center font-display font-bold tabular-nums leading-none tracking-[-0.03em] ${
@@ -4734,7 +4734,7 @@ function KpiCard({
                 !loading && rows.length > 0 && shadowTone === "sky"
                   ? "text-sky-500 dark:text-sky-400"
                   : !loading && rows.length > 0 && shadowTone === "amber"
-                    ? "text-amber-500 dark:text-amber-400"
+                    ? "text-warning"
                     : ""
               }`}
             >
@@ -5620,7 +5620,7 @@ const TASK_BUCKET_SELECTED: Record<TaskBucket, string> = {
 };
 const TASK_BUCKET_FADE: Record<TaskBucket, string> = {
   late: "from-transparent to-destructive/12",
-  today: "from-transparent to-amber-500/12",
+  today: "from-transparent to-warning/12",
   upcoming: "from-transparent to-sky-400/12",
   none: "from-transparent to-foreground/10",
 };
@@ -10226,7 +10226,7 @@ function ArrivalCard({
           />
           <div className="flex items-center justify-between gap-2">
             {row.note ? (
-              <button
+              <button type="button"
                 onClick={() => {
                   onNote(row, null);
                   setNoteOpen(false);
@@ -10245,7 +10245,7 @@ function ArrivalCard({
               <button type="button" onClick={() => setNoteOpen(false)} className="text-xs px-2 py-1 rounded-md hover:bg-secondary">
                 Cancelar
               </button>
-              <button
+              <button type="button"
                 onClick={() => {
                   onNote(row, noteText.trim() || null);
                   setNoteOpen(false);
@@ -10306,7 +10306,7 @@ function ArrivalCard({
             <span className="truncate">Não compareceu</span>
           </span>
         ) : (
-          <button
+          <button type="button"
             onClick={() => {
               if (awaitingCheckout) {
                 toast.warning(

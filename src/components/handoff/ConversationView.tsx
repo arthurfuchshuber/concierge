@@ -215,7 +215,7 @@ function Strip({ tone, px, children, action }: { tone: "motive" | "note" | "paus
       ? "bg-fuchsia-50 dark:bg-fuchsia-400/[0.08]"
       : tone === "note"
         ? "bg-warning/15"
-        : "bg-amber-100/65 dark:bg-amber-400/[0.11]";
+        : "bg-warning/15";
   return (
     <div className="shrink-0">
       <div className={`flex items-center gap-2.5 py-1.5 text-[12px] ${px} ${bg}`}>
@@ -231,7 +231,7 @@ const STRIP_BTN: Record<"motive" | "note" | "pause", string> = {
     "inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-fuchsia-100 px-2.5 text-[11.5px] font-bold text-brand-purple dark:bg-brand-purple/20 dark:text-brand-lilac",
   note: "inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-warning/20 px-2.5 text-[11.5px] font-bold text-warning",
   pause:
-    "inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-amber-200/45 px-2.5 text-[11.5px] font-bold text-amber-900/85 disabled:opacity-50 dark:bg-amber-400/20 dark:text-amber-200",
+    "inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-warning/20 px-2.5 text-[11.5px] font-bold text-warning disabled:opacity-50",
 };
 
 const BUBBLE_BG = "bg-[color-mix(in_oklab,var(--secondary)_40%,var(--card))] text-foreground";
@@ -1117,10 +1117,10 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
           </button>
         }
       >
-        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-amber-200/45 text-amber-700/85 dark:bg-amber-400/15 dark:text-amber-300/80">
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-warning/20 text-warning">
           <Pause className="size-3" strokeWidth={2.6} />
         </span>
-        <span className="min-w-0 flex-1 truncate text-amber-900/75 dark:text-amber-200/80">
+        <span className="min-w-0 flex-1 truncate text-warning font-medium">
           A IA volta em <strong className="font-bold tabular-nums">{pausaMinutos} min</strong>
         </span>
       </Strip>

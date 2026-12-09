@@ -1855,7 +1855,7 @@ function ItemCard({
   return (
     <div className="group ds-well p-3.5 pr-10 space-y-2.5 relative transition-colors">
       {children}
-      <button
+      <button type="button"
         onClick={onRemove}
         aria-label="Remover"
         className="absolute top-2.5 right-2.5 p-1.5 rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors opacity-60 group-hover:opacity-100"
