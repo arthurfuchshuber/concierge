@@ -41,7 +41,104 @@ class NaoSuportado(Exception):
     """Forma lexical que o scanner não reconhece com segurança: o pareamento vira SEM_CONFERENCIA."""
 _ID = re.compile(r'[A-Za-z0-9_$\u0080-\U0010FFFF]')
 _TAG = re.compile(r'\$([A-Za-z_\u0080-\U0010FFFF][A-Za-z0-9_\u0080-\U0010FFFF]*)?\$')
+class RejeitadoPG(Exception):
+    """A leitura nesta configuração de standard_conforming_strings é recusada pelo próprio PostgreSQL (U&'...' com
+    scs off). Essa leitura é descartada; as outras continuam valendo."""
+def _prefixo(t, i, n_pre):
+    """Classifica os n_pre caracteres antes da aspa em t[i] como prefixo de literal. Devolve True (é prefixo),
+    False (os caracteres pertencem a um identificador anterior, então não são prefixo) ou levanta NaoSuportado
+    quando a leitura depende da versão (prefixo colado a número ou a '$': o PG >= 15 recusa como 'trailing junk',
+    versões anteriores separam os tokens)."""
+    k = i - n_pre
+    if k < 0: return False
+    b = t[k - 1] if k > 0 else ''
+    if not b or not _ID.match(b): return True
+    if b.isdigit() or b == '$': raise NaoSuportado(f'prefixo {t[k:i]!r} colado a {b!r}: leitura depende da versão do PostgreSQL')
+    return False
+def _varre(t, scs):
+    """Uma leitura do texto com standard_conforming_strings = scs ('on' ou 'off'). Ver instrucoes()."""
+    out, ini, i, n, prof, codigo = [], 0, 0, len(t), 0, []
+    while i < n:
+        ch = t[i]; ant = t[i - 1] if i > 0 else ''
+        if ch == '-' and t.startswith('--', i):
+            j = t.find('\n', i); i = n if j < 0 else j + 1; codigo.append(' '); continue
+        if ch == '/' and t.startswith('/*', i):
+            d, j = 1, i + 2
+            while j < n and d:
+                if t.startswith('/*', j): d += 1; j += 2
+                elif t.startswith('*/', j): d -= 1; j += 2
+                else: j += 1
+            if d: raise NaoSuportado('comentário de bloco não terminado')
+            i = j; codigo.append(' '); continue
+        if ch == "'":
+            # prefixo: U& (string Unicode), E (escapes), B/X (bits: sem escapes); N e sem prefixo = literal comum.
+            # Um prefixo só vale se começa um token: o caractere antes dele não pode ser de identificador
+            # (aU&'x' = identificador aU, operador &, literal comum 'x'; x&U&'a' = x, &, U&'a').
+            if t[max(0, i - 2):i].upper() == 'U&' and _prefixo(t, i, 2): pre = 'U&'
+            elif ant in ('e', 'E') and _prefixo(t, i, 1): pre = 'E'
+            elif ant in ('b', 'B', 'x', 'X') and _prefixo(t, i, 1): pre = 'BX'
+            else: pre = ''
+            if pre == 'U&' and scs == 'off': raise RejeitadoPG("U&'...' com standard_conforming_strings off")
+            esc = pre == 'E' or (pre == '' and scs == 'off')  # a barra escapa o caractere seguinte
+            j = i + 1
+            while True:
+                if j >= n: raise NaoSuportado('literal não terminado')
+                c = t[j]
+                if c == '\\' and esc: j += 2; continue
+                if c == "'":
+                    if j + 1 < n and t[j + 1] == "'": j += 2; continue
+                    break
+                j += 1
+            i = j + 1; codigo.append(' '); continue
+        if ch == '"':
+            j = i + 1
+            while True:
+                if j >= n: raise NaoSuportado('identificador entre aspas não terminado')
+                if t[j] == '"':
+                    if j + 1 < n and t[j + 1] == '"': j += 2; continue
+                    break
+                j += 1
+            i = j + 1; codigo.append(' x '); continue
+        if ch == '$' and not (ant and _ID.match(ant)):
+            m = _TAG.match(t, i)
+            if m:
+                tag = m.group(0); j = t.find(tag, m.end())
+                if j < 0: raise NaoSuportado('corpo dólar não terminado')
+                i = j + len(tag); codigo.append(' '); continue
+        if ch == '(': prof += 1
+        elif ch == ')':
+            prof -= 1
+            if prof < 0: raise NaoSuportado('parêntese fechado sem abrir')
+        elif ch == ';':
+            if prof: raise NaoSuportado("';' dentro de parênteses")
+            out.append(t[ini:i + 1].strip()); ini = i + 1; codigo.append(';'); i += 1; continue
+        codigo.append(ch); i += 1
+    if prof: raise NaoSuportado('parêntese não fechado')
+    if re.search(r'\bbegin\s+atomic\b', ''.join(codigo), re.I): raise NaoSuportado('BEGIN ATOMIC')
+    if t[ini:].strip(): out.append(t[ini:].strip())
+    return out
 def instrucoes(t):
+    """Divide t em instruções no ';' de nível superior, com scanner lexical do PostgreSQL (revisões corretivas 3 e 4):
+    - literal '...' com '' duplicado; prefixos E, U&, B, X e N só quando começam um token (o caractere anterior não
+      é de identificador); prefixo colado a dígito ou '$' → NaoSuportado (depende da versão);
+    - em E'...' a barra escapa o caractere seguinte; em B'' e X'' não; em U&'...' a barra não escapa a aspa;
+    - identificador "..." com "" duplicado (inclusive U&"...");
+    - comentário de linha -- até o fim da linha; comentário de bloco /* */ com aninhamento;
+    - corpo $tag$...$tag$, tag = identificador (letra/_ e depois letras, dígitos, _) ou vazia; não começa logo
+      depois de caractere de identificador (a$b$ é identificador; $1 é parâmetro);
+    - ';' dentro de parênteses e BEGIN ATOMIC → NaoSuportado; qualquer construção não terminada → NaoSuportado.
+    LEITURA DUPLA (revisão 4): o texto é lido com standard_conforming_strings on e off. Leitura recusada pelo próprio
+    PG (U&'...' com off) é descartada; NaoSuportado em qualquer leitura → NaoSuportado; leituras válidas com divisões
+    diferentes → NaoSuportado; nenhuma leitura válida → NaoSuportado. Só uma divisão comum a todas as leituras
+    válidas é devolvida. Devolve as instruções com o ';' final, sem brancos nas pontas."""
+    leituras = []
+    for scs in ('on', 'off'):
+        try: leituras.append(_varre(t, scs))
+        except RejeitadoPG: pass
+    if not leituras: raise NaoSuportado('nenhuma leitura válida')
+    if any(x != leituras[0] for x in leituras): raise NaoSuportado('a divisão depende de standard_conforming_strings')
+    return leituras[0]
+def instrucoes_rev3(t):  # versão da revisão 3, mantida só para demonstrar a lacuna do prefixo U&; não decide nada
     """Divide t em instruções no ';' de nível superior, com scanner lexical do PostgreSQL (revisão corretiva 3):
     - literal '...' com '' duplicado; prefixos E/U&/N/B/X; em E'...' a barra escapa o caractere seguinte;
     - literal comum com barra invertida → NaoSuportado (o sentido depende de standard_conforming_strings);
@@ -221,7 +318,7 @@ PARSER_TESTES = [
   ('identificador entre aspas não terminado', 'select "a; b := 2;', NS),
   ('comentário de bloco não terminado', 'a := 1 /* x /* y */; b := 2;', NS),
   ('dólar não terminado', 'a := $t1$x; b := 2;', NS),
-  ('barra invertida em literal comum', "a := 'x\\';y'; b := 2;", NS),
+  ('barra invertida que muda a fronteira do literal entre scs on e off', "a := 'x\\';y'; b := 2;", NS),
   ("';' dentro de parênteses", 'select f(a; b); c := 1;', NS),
   ('parêntese não fechado', 'select f(a; c := 1;', NS),
   ('BEGIN ATOMIC', 'create function f() returns int begin atomic select 1; end;', NS),
@@ -255,6 +352,96 @@ PAR_PARSER = [
 ]
 AUTO += [('pareamento × scanner: ' + n, confere_publicado(*a, _P)[0] is esp) for n, a, esp in PAR_PARSER]
 N_AUTO_PARSER = len(PARSER_TESTES) + 5 + len(PAR_PARSER)
+# ---------- revisão corretiva 4: fronteira do prefixo U& (e E/B/X) e leitura dupla scs on/off ----------
+U_TESTES = [
+  # positivos: U&'...' começa token → string Unicode (a barra não escapa a aspa); o ';' interno não divide
+  ("U&'...' no início da instrução", "U&'a;b'; c := 1;", ["U&'a;b';", 'c := 1;']),
+  ("U&'...' depois de espaço", "select U&'a;b'; c := 1;", ["select U&'a;b';", 'c := 1;']),
+  ("U&'...' depois de vírgula", "select 1,U&'a;b'; c := 1;", ["select 1,U&'a;b';", 'c := 1;']),
+  ("U&'...' depois de parêntese", "select (U&'a;b'); c := 1;", ["select (U&'a;b');", 'c := 1;']),
+  ("U&'...' depois do operador &", "select 3&U&'a;b'; c := 1;", ["select 3&U&'a;b';", 'c := 1;']),
+  ("U&'...' depois de comentário de bloco", "select /*x*/U&'a;b'; c := 1;", ["select /*x*/U&'a;b';", 'c := 1;']),
+  ("u&'...' minúsculo", "select u&'a;b'; c := 1;", ["select u&'a;b';", 'c := 1;']),
+  ("U&'...' com barra antes da aspa final (a barra não escapa a aspa)", "select U&'a\\'; c := 1;", ["select U&'a\\';", 'c := 1;']),
+  ("U&'...' com barra dupla e ';' depois", "select U&'a\\\\;'; c := 1;", ["select U&'a\\\\;';", 'c := 1;']),
+  ("U&'...' UESCAPE com ';' na string", "select U&'a!0041;' UESCAPE '!'; c := 1;", ["select U&'a!0041;' UESCAPE '!';", 'c := 1;']),
+  # identificador colado: não é prefixo; o literal é comum
+  ("identificador colado a U&: literal comum, sem barra", "select xU&'a;b'; c := 1;", ["select xU&'a;b';", 'c := 1;']),
+  ("identificador colado a U&, barra antes da aspa: lido como comum, a fronteira muda com scs → NAO_SUPORTADO "
+   "(lido como U& seria aceito: prova que não é classificado como Unicode)", "select xU&'a\\'; c := 1;", NS),
+  ("operador & seguido de literal comum", "select 3&'a;b'; c := 1;", ["select 3&'a;b';", 'c := 1;']),
+  ("operador & seguido de literal comum com barra antes da aspa", "select 3 & 'a\\'; c := 1;", NS),
+  ("U& separado da aspa por espaço: identificador U, operador &, literal comum", "select U& 'a;b'; c := 1;", ["select U& 'a;b';", 'c := 1;']),
+  ("U& separado por espaço, barra antes da aspa", "select U& 'a\\'; c := 1;", NS),
+  # ambíguas: dependem da versão do PostgreSQL → NAO_SUPORTADO
+  ("U& colado a número (PG >= 15 recusa; antes separava)", "select 1U&'a'; c := 1;", NS),
+  ("U& colado a '$' (fim de corpo dólar ou identificador com $)", "select $$x$$U&'a'; c := 1;", NS),
+  ("E colado a número", "select 1E'a'; c := 1;", NS),
+  ("identificador terminado em e antes da aspa: literal comum", "select type'a;b'; c := 1;", ["select type'a;b';", 'c := 1;']),
+  ("B'' com barra: bits não têm escape em scs on nem off", "select B'1\\'; c := 1;", ["select B'1\\';", 'c := 1;']),
+  # scs on × off
+  ("literal comum com barra no meio: mesma fronteira em on e off", "a := 'x\\y;z'; b := 2;", ["a := 'x\\y;z';", 'b := 2;']),
+  ("literal comum com barra antes da aspa: fronteiras diferentes", "a := 'x\\'; b := 2;", NS),
+  ("barra e aspas duplicadas junto ao fim: fronteiras diferentes", "a := 'x\\'';y'; b := 2;", NS),
+  ("E'' com barra antes da aspa: mesma leitura em on e off", "a := E'x\\';y'; b := 2;", ["a := E'x\\';y';", 'b := 2;']),
+  ("só U& (off descartada pelo PG) e sem barra: leitura on vale", "select U&'k;1' as a; c := 1;", ["select U&'k;1' as a;", 'c := 1;']),
+  ("combinado: U&, & com literal comum, identificador colado, comentário e dólar com dígitos",
+   "select U&'a;b', 3&'c;d', xU&'e;f' /* ; */; c := $q1$;$q1$;", ["select U&'a;b', 3&'c;d', xU&'e;f' /* ; */;", 'c := $q1$;$q1$;']),
+]
+for nome, txt, esp in U_TESTES:
+    AUTO.append(('U&/scs: ' + nome, _instr(txt) == esp))
+# pareamento com esses elementos: sem associação cruzada; forma ambígua → sem conferência
+_U = [dict(id='Z1', grupo='g', entrada="select U&'k;1' as a; select 3&'k;2' as b; c := 1;",
+           obtido="select U&'[omitido]' as a; select 3&'[omitido]' as b; c := [omitido];"),
+      dict(id='Z2', grupo='g', entrada="select xU&'a\\'; c := 1;", obtido="select xU&'[omitido]'; c := [omitido];"),
+      dict(id='Z3', grupo='g', entrada="select 1U&'a'; c := 1;", obtido="select 1U&'[omitido]'; c := [omitido];")]
+PAR_U = [
+  ('3ª instrução pareia com a 3ª saída', ('PUBLICADO', 'ALIN', ('Z1', 'g'), 'c := 1;', 'c := [omitido];'), True),
+  ('3ª instrução não aceita a 2ª saída', ('PUBLICADO', 'ALIN', ('Z1', 'g'), 'c := 1;', "select 3&'[omitido]' as b;"), False),
+  ('2ª instrução (& + literal comum) pareia com a 2ª saída', ('PUBLICADO', 'ALIN', ('Z1', 'g'), "select 3&'k;2' as b;", "select 3&'[omitido]' as b;"), True),
+  ('1ª instrução (U&) não aceita a 2ª saída', ('PUBLICADO', 'ALIN', ('Z1', 'g'), "select U&'k;1' as a;", "select 3&'[omitido]' as b;"), False),
+  ('pedaço partido pelo ; da string U& não é instrução', ('PUBLICADO', 'ALIN', ('Z1', 'g'), "1' as a;", "[omitido]' as a;"), None),
+  ('identificador colado a U& com barra → sem conferência', ('PUBLICADO', 'ALIN', ('Z2', 'g'), 'c := 1;', 'c := [omitido];'), None),
+  ('U& colado a número → sem conferência', ('PUBLICADO', 'ALIN', ('Z3', 'g'), 'c := 1;', 'c := [omitido];'), None),
+]
+AUTO += [('pareamento × U&/scs: ' + n, confere_publicado(*a, _U)[0] is esp) for n, a, esp in PAR_U]
+# a lacuna da revisão 3: bastava 'U&' nos 2 caracteres antes da aspa, sem fronteira de token
+def _instr3(t):
+    try: return instrucoes_rev3(t)
+    except NaoSuportado: return NS
+LACUNA_R3 = [
+  ("revisão 3 lia xU&'a\\' como string Unicode e dividia em 2 (correto: NAO_SUPORTADO)", "select xU&'a\\'; c := 1;"),
+  ("revisão 3 lia 1U&'a\\' como string Unicode (correto: NAO_SUPORTADO, depende da versão)", "select 1U&'a\\'; c := 1;"),
+]
+for nome, txt in LACUNA_R3:
+    AUTO.append(('demonstração: ' + nome, _instr3(txt) != NS and _instr(txt) == NS))
+N_AUTO_U = len(U_TESTES) + len(PAR_U) + len(LACUNA_R3)
+# confirmações no PostgreSQL local (16.15), nas duas configurações de standard_conforming_strings: os fatos léxicos
+# em que o scanner se apoia. (sql, scs, 'valor' esperado | ('erro', trecho da mensagem))
+PG_LEX = [
+  ("select U&'\\0041'", 'on', 'A', "U&' no início do token é string Unicode"),
+  ("select (U&'\\0041'), 1,U&'\\0042'", 'on', 'A|1|B', 'depois de parêntese e de vírgula'),
+  ("select 3&U&'1'::int", 'on', '1', 'depois do operador &: 3 & 1'),
+  ("select u&'\\0041'", 'on', 'A', 'u& minúsculo'),
+  ("select /*x*/U&'\\0041'", 'on', 'A', 'depois de comentário'),
+  ("select U&'a\\\\'", 'on', 'a\\', 'barra dupla na string Unicode'),
+  ("select U&'a!0041' UESCAPE '!'", 'on', 'aA', 'UESCAPE'),
+  ("select xU&'\\0041'", 'on', ('erro', 'column "xu" does not exist'), 'identificador colado: xU, operador &, literal comum'),
+  ("select 3&U& '1'::int", 'on', ('erro', 'column "u" does not exist'), 'espaço depois de U&: identificador U'),
+  ("select U&'\\0041'", 'off', ('erro', 'unsafe use of string constant with Unicode escapes'), "U&'...' recusado com scs off"),
+  ("select 1U&'1'::int", 'on', ('erro', 'trailing junk after numeric literal'), 'U& colado a número: recusado no 16 (dependente de versão)'),
+  ("select 1E'x'", 'on', ('erro', 'trailing junk after numeric literal'), 'E colado a número'),
+  ("select 'a\\'b'", 'on', ('erro', 'unterminated'), "on: a barra não escapa; a fronteira fica em 'a\\'"),
+  ("select 'a\\'b'", 'off', "a'b", 'off: a barra escapa a aspa; outra fronteira'),
+  ("select length('a\\y')", 'on', '3', 'barra no meio: mesma fronteira; valor 3 em on'),
+  ("select length('a\\y')", 'off', '2', 'barra no meio: mesma fronteira; valor 2 em off'),
+  ("select length(B'1')", 'on', '1', "B'' é cadeia de bits"),
+]
+for sql, scs, esp, nome in PG_LEX:
+    a, v, err = pg(sql, scs)
+    ok = (a and v == esp) if isinstance(esp, str) else ((not a) and esp[1] in err)
+    AUTO.append((f'PostgreSQL 16.15 scs={scs}: {nome}', ok))
+N_AUTO_PG = len(PG_LEX)
 # ---------- listas exatas de papel do v3 (§5.4) e conferência de papel ----------
 _v3 = open(f'{AUD}/h3b-r10-desenho-v3/DESENHO-R10-v3.md', encoding='utf-8').read().split('\n')
 _k = next(i for i, x in enumerate(_v3) if x.startswith('| Papel | Lista exata'))
@@ -386,7 +573,12 @@ glob = [('ids únicos', len({m['id'] for m in M}) == len(M)), ('codificação do
         ('4 FN da revisão E1 presentes (DIN)', all(any(('FN ' + k) in m['justificativa'] for m in M) for k in ('C03', 'C24', 'C06', 'C11'))),
         ('5 conflitos do G6 presentes (DIN)', all(any(('conflito G6 ' + k) in m['justificativa'] for m in M) for k in ('C07', 'C17', 'T18', 'F05', 'R30'))),
         ('PAPEL tem casos adversariais', any(m['componente'] == 'PAPEL' and m['natureza'] == 'adversarial' for m in M))]
-glob += [(('autoteste do pareamento: ' if k < N_AUTO_PAR else 'autoteste do scanner: ') + n, ok) for k, (n, ok) in enumerate(AUTO)]
+def _rotulo(k):
+    if k < N_AUTO_PAR: return 'autoteste do pareamento: '
+    if k < N_AUTO_PAR + N_AUTO_PARSER: return 'autoteste do scanner: '
+    if k < N_AUTO_PAR + N_AUTO_PARSER + N_AUTO_U: return 'autoteste do scanner (rev. 4): '
+    return 'confirmação no PostgreSQL: '
+glob += [(_rotulo(k) + n, ok) for k, (n, ok) in enumerate(AUTO)]
 glob += [(f'cruzamento no material publicado: {cruz_total} saídas de outros registros como candidata; aprovadas pela regra nova: {cruz_ok_novo} (pares caso×registro ignorados por forma não suportada pelo scanner: {cruz_ns})', cruz_total > 0 and cruz_ok_novo == 0),
          (f'cruzamento: a regra antiga (revisão 1) aprovaria {cruz_ok_antigo} de {cruz_total} (defeito confirmado)', cruz_ok_antigo > 0)]
 open('resultado-verificacao-e2.tsv', 'w', encoding='utf-8').write(
@@ -412,7 +604,8 @@ for (conf, comp) in sorted(tipos):
     t = tipos[(conf, comp)]; T.append(f"| `{conf}` | {comp} | {t['OK']} | {t['FALHA']} | {t['SEM_CONFERENCIA']} |")
 T += ['', f'Testes de comportamento da E2 executados: **0** (código da E2 inexistente). Conferências globais: {len(glob)}, '
       f'das quais {N_AUTO_PAR} autotestes do pareamento PUBLICADO, {N_AUTO_PARSER} autotestes do scanner de instruções '
-      f'(com pareamento) e 2 de cruzamento no material publicado.']
+      f'(revisão 3, com pareamento), {N_AUTO_U} autotestes do scanner para U& e scs on/off (revisão 4, com pareamento), '
+      f'{N_AUTO_PG} confirmações no PostgreSQL local (scs on e off) e 2 de cruzamento no material publicado.']
 open('tabela-conferencias-e2.md', 'w', encoding='utf-8').write('\n'.join(T) + '\n')
 print('Testes de comportamento da E2 executados: 0 (código da E2 inexistente; todos pendentes).')
 print('componente  casos_especificados  casos_com_conferencia_executavel  conferencias_OK  FALHA  casos_sem_conferencia')

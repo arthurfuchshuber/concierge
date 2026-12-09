@@ -1,4 +1,4 @@
-# H3-b · R10 · E2: desenho (diagnóstico e especificação), revisão corretiva 3
+# H3-b · R10 · E2: desenho (diagnóstico e especificação), revisão corretiva 4
 
 Este documento é **só desenho**. A E2 **não está autorizada para implementação**, e não existe nenhuma linha de
 código da E2. Os scripts desta pasta só fazem duas coisas, ambas em sessões read-only:
@@ -15,7 +15,14 @@ Restrições respeitadas:
 - R9, R9A, os 4 blocos e a `main` intocados;
 - sem PR, merge, migration ou produção.
 
-**Revisão corretiva 3 (auditoria independente de 09/12/2026, sobre o head `d650ed5`).** Mudanças desta versão:
+**Revisão corretiva 4 (auditoria independente de 09/12/2026, sobre o head `c9e755a`).** Mudanças desta versão:
+
+| Item da auditoria | O que mudou | Onde |
+|---|---|---|
+| 1. Fronteira do prefixo `U&` | Na revisão 3, bastavam os 2 caracteres `U&` antes da aspa para ler uma string Unicode, sem conferir se `U&` começava um token. Assim, `xU&'a\'` (identificador `xU`, operador `&`, literal comum) era lido como Unicode: a barra deixava de escapar a aspa, e a divisão saía errada sem aviso. Agora um prefixo (`U&`, `E`, `B`, `X`) só vale se o caractere anterior não é de identificador. Colado a dígito ou `$`, a leitura depende da versão do PostgreSQL e vira `NaoSuportado`. O texto também passa a ser lido duas vezes, com `standard_conforming_strings` on e off. A leitura que o PostgreSQL recusa (`U&'…'` com off) é descartada. Se as leituras válidas divergem, ou se alguma não é suportada, o resultado é `NaoSuportado` | §3.1, `verifica-matriz-e2.py` (`_prefixo`, `_varre`, `instrucoes`) |
+| 2. Testes | 36 autotestes novos do scanner (27 de divisão, 7 de pareamento, 2 que demonstram a lacuna da revisão 3) e 17 confirmações no PostgreSQL 16.15 local, com scs on e off | §3.1 |
+
+**Revisão corretiva 3 (histórico, sobre o head `d650ed5`).** Mudanças daquela versão:
 
 | Item da auditoria | O que mudou | Onde |
 |---|---|---|
@@ -40,7 +47,7 @@ Restrições respeitadas:
 | Pasta | `auditoria/h3b-r10-e2-desenho/` (único diretório tocado) |
 | Encerramento da E1 | [`REGISTRO-ENCERRAMENTO-E1.md`](REGISTRO-ENCERRAMENTO-E1.md) |
 | Matriz proposta | [`matriz-e2-proposta.tsv`](matriz-e2-proposta.tsv): **298 casos especificados** (290 na revisão 2, 207 na revisão 1 e 147 no primeiro desenho) |
-| Verificação de consistência | [`resultado-verificacao-e2.tsv`](resultado-verificacao-e2.tsv) e [`tabela-conferencias-e2.md`](tabela-conferencias-e2.md): 256 casos com conferência executável hoje, 265 conferências OK, 0 falha; **42 casos sem conferência executável**; 63 conferências globais OK (18 autotestes do pareamento, 38 do scanner de instruções, 2 de cruzamento e 5 de presença); **0 testes de comportamento** (§3) |
+| Verificação de consistência | [`resultado-verificacao-e2.tsv`](resultado-verificacao-e2.tsv) e [`tabela-conferencias-e2.md`](tabela-conferencias-e2.md): 256 casos com conferência executável hoje, 265 conferências OK, 0 falha; **42 casos sem conferência executável**; 116 conferências globais OK (18 autotestes do pareamento, 38 do scanner da revisão 3, 36 do scanner da revisão 4, 17 confirmações no PostgreSQL com scs on/off, 2 de cruzamento e 5 de presença); **0 testes de comportamento** (§3) |
 | Material real | [`inventario-identificadores-reais.tsv`](inventario-identificadores-reais.tsv) (1.276 identificadores, nenhum com caractere não ASCII), [`projecao-exposicao-e2.tsv`](projecao-exposicao-e2.tsv) (902 pares em 4 formas adjacentes) |
 | PostgreSQL local das conferências | **PostgreSQL 16.15** (Ubuntu 16.15-0ubuntu0.24.04.1, x86_64), `server_encoding = UTF8` |
 | PostgreSQL de produção | **Versão e codificação desconhecidas** (pendência desde o desenho v1). Não consultei a produção. A consulta só leitura `select version(); show server_encoding;` cabe ao titular, se ele quiser. A §2.3.1 passou a depender dela (`normalize` existe a partir do PostgreSQL 13) |
@@ -421,7 +428,7 @@ Os totais abaixo **não são escritos à mão**:
 | `PUBLICADO_DIVERGE` | ALIN | 6 | 0 | 0 |
 | `V3_NOME` | NOME | 7 | 0 | 0 |
 
-Testes de comportamento da E2 executados: **0** (código da E2 inexistente). Conferências globais: 63, das quais 18 autotestes do pareamento PUBLICADO, 38 autotestes do scanner de instruções (com pareamento) e 2 de cruzamento no material publicado.
+Testes de comportamento da E2 executados: **0** (código da E2 inexistente). Conferências globais: 116, das quais 18 autotestes do pareamento PUBLICADO, 38 autotestes do scanner de instruções (revisão 3, com pareamento), 36 autotestes do scanner para U& e scs on/off (revisão 4, com pareamento), 17 confirmações no PostgreSQL local (scs on e off) e 2 de cruzamento no material publicado.
 <!-- fim: tabela-conferencias-e2.md -->
 
 **Leitura dos números de NOME** (é a inconsistência apontada na auditoria):
@@ -459,17 +466,42 @@ acima.
 1. O caso declara, na coluna `origem`, o registro publicado de onde vem (`id#grupo` de
    `h3b-coleta/resultado-execucao-on.csv`, no pacote congelado `2e59ed3`). O par `(id, grupo)` é único no arquivo.
 2. Entrada e saída do registro são divididas em instruções no `;` de nível superior por um **scanner lexical**
-   (revisão corretiva 3). Ele reconhece:
-   - literal `'…'` com `''` e os prefixos `E`/`U&`/`N`/`B`/`X`; em `E'…'`, a barra escapa o caractere seguinte;
+   (revisões corretivas 3 e 4). Ele reconhece:
+   - literal `'…'` com `''`;
+   - prefixos `E`, `U&`, `B`, `X` e `N`, **só quando começam um token**, ou seja, quando o caractere anterior não
+     é de identificador:
+     - `xU&'…'` é o identificador `xU`, o operador `&` e um literal comum;
+     - `3&U&'…'` e `,U&'…'` são strings Unicode;
+     - prefixo colado a dígito ou `$` → `NaoSuportado` (o PostgreSQL ≥ 15 recusa `1U&'…'`; versões anteriores
+       separavam os tokens);
+   - o papel da barra em cada forma:
+     - em `E'…'`, a barra escapa o caractere seguinte;
+     - em `U&'…'`, `B'…'` e `X'…'`, a barra não escapa a aspa;
+     - no literal comum (e em `N'…'`), depende de `standard_conforming_strings`;
    - identificador `"…"` com `""`, inclusive `U&"…"`;
    - comentário `--` até o fim da linha;
    - comentário `/* */` com aninhamento;
    - corpo `$tag$…$tag$`, com tag vazia ou identificador com dígitos depois do 1º caractere. `$1` e `a$b$` não
      abrem corpo.
 
-   **Formas não suportadas → `SEM_CONFERENCIA`:** literal, identificador, comentário, corpo dólar ou parêntese não
-   terminado; barra invertida em literal comum (o sentido depende de `standard_conforming_strings`); `;` dentro de
-   parênteses; `BEGIN ATOMIC`. O scanner nunca tenta adivinhar.
+   **Leitura dupla (revisão 4).** O texto é lido com `standard_conforming_strings` on e com off:
+   - a leitura que o próprio PostgreSQL recusa é descartada (só `U&'…'` com off);
+   - se sobra alguma leitura válida e todas as válidas dão a **mesma** divisão, ela é usada;
+   - divisões diferentes, nenhuma leitura válida ou `NaoSuportado` em qualquer leitura → `NaoSuportado`.
+
+   Com isso, o literal comum com barra **que não muda a fronteira** (`'x\y;z'`) passa a ser aceito: a divisão é a
+   mesma nas duas configurações. Na revisão 3 ele era recusado por inteiro. Já `'x\'` muda a fronteira e continua
+   recusado.
+
+   **Formas não suportadas → `SEM_CONFERENCIA`:**
+   - literal, identificador, comentário, corpo dólar ou parêntese não terminado;
+   - barra que muda a fronteira de um literal entre scs on e off;
+   - prefixo colado a dígito ou `$` (inclusive logo depois de um corpo dólar, que o PostgreSQL 16 aceitaria; aqui
+     fica no lado conservador);
+   - `;` dentro de parênteses;
+   - `BEGIN ATOMIC`.
+
+   O scanner nunca tenta adivinhar.
 
    A entrada do caso também passa pelo scanner: tem de ser **uma** instrução, igual a **exatamente uma** instrução
    da entrada do registro.
@@ -485,13 +517,40 @@ acima.
 
 **Testes do próprio verificador** (conferências globais, rodam em toda execução):
 
+- **36 autotestes do scanner para `U&` e scs on/off** (revisão corretiva 4):
+  - **19 com divisão esperada.** `U&'…'` no início da instrução e depois de espaço, vírgula, parêntese, operador
+    `&` e comentário; `u&` minúsculo; barra antes da aspa final; barra dupla seguida de `;`; `UESCAPE` com `;` na
+    string; identificador colado a `U&` sem barra; `&` seguido de literal comum; `U& '…'` com espaço; identificador
+    terminado em `e`; `B'…'` com barra; barra no meio de literal comum; `E''` com barra antes da aspa; `U&` sem
+    barra (leitura off descartada); e um caso combinado com `;` dentro e fora das strings.
+  - **8 `NaoSuportado`.** Identificador colado a `U&` com barra antes da aspa: lido como comum, a fronteira muda
+    com scs. Se fosse lido como `U&`, seria aceito, então isso prova a classificação. Também: `&` + literal comum
+    com barra antes da aspa; `U& '…'` com barra; `1U&'…'`; `$$…$$U&'…'`; `1E'…'`; barra antes da aspa em literal
+    comum; barra e aspas duplicadas junto ao fim.
+  - **7 de pareamento.** Num registro com `U&`, `&` + literal comum e várias instruções, cada instrução pareia só
+    com a sua saída. Um pedaço partido pelo `;` da string `U&` não é instrução. Registros com identificador colado
+    + barra ou com `1U&` dão sem conferência.
+  - **2 demonstrações da lacuna.** A versão da revisão 3 lia `xU&'a\'` e `1U&'a\'` como string Unicode e dividia
+    em 2. O correto é `NaoSuportado`.
+- **17 confirmações no PostgreSQL 16.15 local**, `server_encoding` UTF8. São 14 com `standard_conforming_strings`
+  on e 3 com off. Elas conferem os fatos léxicos em que o scanner se apoia:
+  - `U&'…'` reconhecido no início, depois de parêntese, vírgula, `&` e comentário, e em minúsculas;
+  - barra dupla e `UESCAPE`;
+  - `xU&'…'` dá erro `column "xu"`, ou seja, é identificador seguido de `&`;
+  - `U& '…'` dá erro `column "u"`;
+  - `U&'…'` com off: "unsafe use of string constant with Unicode escapes";
+  - `1U&'…'` e `1E'…'` dão "trailing junk";
+  - `'a\'b'` é recusado com on e dá `a'b` com off;
+  - `length('a\y')` dá 3 com on e 2 com off (mesma fronteira, valores diferentes);
+  - `B''` é cadeia de bits.
 - **38 autotestes do scanner de instruções** (revisão corretiva 3):
   - **16 positivos.** O `;` interno não divide em: `""` duplicado, `U&"…"`, `--` (também no fim, sem quebra),
     `/* */`, `/* */` aninhado, tag dólar com dígitos, tag vazia, tag diferente dentro do corpo, `$1`, `a$b$`,
     `E'…\'…'`, `''` duplicado, `--` e `/*` dentro de literal. Há também um caso combinado com aspas, comentários
     aninhados, dólar com dígitos e `E''`.
   - **8 negativos.** Retornam `NaoSuportado`: literal, identificador, comentário e corpo dólar não terminados;
-    barra invertida em literal comum; `;` em parênteses; parêntese não fechado; `BEGIN ATOMIC`.
+    barra que muda a fronteira do literal entre scs on e off (na revisão 3: "barra invertida em literal comum");
+    `;` em parênteses; parêntese não fechado; `BEGIN ATOMIC`.
   - **5 demonstrações do defeito.** A versão da revisão 2 dividia errado em `--`, `/* */`, `/* */` aninhado e tag
     com dígitos. Em `""` duplicado ela acertava só por coincidência, porque fechava e reabria aspas em sequência.
     Isso ficou registrado como igual.
@@ -633,8 +692,14 @@ Nenhuma decisão muda o comportamento de G5, G6 ou G8. **A E2 é exclusivamente 
 
 ## 9. Parecer
 
-**O desenho da E2 foi revisado pela terceira vez e vai para nova auditoria independente. Não está aprovado nem
+**O desenho da E2 foi revisado pela quarta vez e vai para nova auditoria independente. Não está aprovado nem
 autorizado.**
+
+Na revisão corretiva 4:
+
+- o prefixo `U&` (e `E`, `B`, `X`) só vale como início de token;
+- a leitura dupla com scs on e off tornou a divisão independente da configuração, ou `NaoSuportado`;
+- entraram 36 autotestes novos e 17 confirmações no PostgreSQL.
 
 Na revisão corretiva 3:
 
@@ -666,9 +731,16 @@ O verificador distingue consistência de comportamento: **0 testes de comportame
 4. **As garantias contra erro são especificação.** Só o CE11 e o CE14, na implementação, as comprovam.
 5. **O alinhamento com a R9** depende dos formatos de marcador da R9 conhecidos hoje. Formato novo → INDETERMINADO.
 6. **A conferência PUBLICADO** depende de a entrada do caso ser instrução inteira de um registro. Casos sintéticos
-   (A10, A11) ficam sem conferência. O scanner não cobre literal comum com barra invertida, `;` em parênteses nem
-   `BEGIN ATOMIC`, e devolve `SEM_CONFERENCIA` nesses casos. São 6 registros do material publicado, nenhum usado pela
-   matriz.
+   (A10, A11) ficam sem conferência. O scanner devolve `SEM_CONFERENCIA` para várias formas:
+   - barra que muda a fronteira de um literal entre scs on e off;
+   - prefixo de literal colado a dígito ou `$`;
+   - `;` em parênteses;
+   - `BEGIN ATOMIC`;
+   - construção não terminada.
+
+   São 6 registros do material publicado, nenhum usado pela matriz. O scanner é auxiliar da auditoria e não
+   reproduz o lexer do PostgreSQL inteiro. Cobre o que a divisão em instruções precisa, e o que não cobre com
+   segurança vira `NaoSuportado`.
 7. **A política de caracteres** tem FP assumidos (R-N7) e não cobre idiomas (R-N6).
 8. **A lacuna R-C1 da E1** continua: `concat`/`concat_ws` com variável não aciona o G6.
 9. **O inventário real tem 10 nomes marcados com decisões pendentes** (D-E2-1/2/5). A classe deles depende da

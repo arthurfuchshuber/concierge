@@ -31,4 +31,4 @@
 | `PUBLICADO_DIVERGE` | ALIN | 6 | 0 | 0 |
 | `V3_NOME` | NOME | 7 | 0 | 0 |
 
-Testes de comportamento da E2 executados: **0** (código da E2 inexistente). Conferências globais: 63, das quais 18 autotestes do pareamento PUBLICADO, 38 autotestes do scanner de instruções (com pareamento) e 2 de cruzamento no material publicado.
+Testes de comportamento da E2 executados: **0** (código da E2 inexistente). Conferências globais: 116, das quais 18 autotestes do pareamento PUBLICADO, 38 autotestes do scanner de instruções (revisão 3, com pareamento), 36 autotestes do scanner para U& e scs on/off (revisão 4, com pareamento), 17 confirmações no PostgreSQL local (scs on e off) e 2 de cruzamento no material publicado.
