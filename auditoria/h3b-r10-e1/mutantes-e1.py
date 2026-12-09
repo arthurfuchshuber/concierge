@@ -34,6 +34,10 @@ M = [
  ('M25 lexer sem o grupo de não fechados', "         || '|('\n", "         || '|(x\\x01\\x02'\n"),
  ('M26 identificador absorve $function$', "|\\\\$(?!function\\\\$))*'", "|\\\\$)*'"),
  ('M27 decisão segue quando só o G8 acionou', "case when d.id is not null then 'OMITIR'", "case when d.id is not null and d.portoes <> 'G8' then 'OMITIR'"),
+ # M29–M31: correção do G7 da revisão de auditoria 1 (correspondência e ordem de delimitadores)
+ ('M29 G7 sem delimitador cruzado', "and d.abridor <> case d.tok when ')' then '(' else '[' end", "and false"),
+ ('M30 G7 nível só pela profundidade (sem +1 no fechamento)', "then s.prof else s.prof + 1 end", "then s.prof else s.prof end"),
+ ('M31 G7 aceita [ fechado por )', "case d.tok when ')' then '(' else '[' end", "case d.tok when ')' then d.abridor else '[' end"),
  # M28 = M05 + M06: sem a alternativa final o lexer perde caracteres e, sem a conferência de reconstrução, nada
  # acusa a perda. Mostra que a conferência do G2 é a defesa contra lexer com perda (M05 sozinho é equivalente
  # enquanto o lexer cobre todo caractere).

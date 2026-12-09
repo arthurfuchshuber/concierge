@@ -5,11 +5,16 @@
 #     t_r9 = bloco original; t_sombra = sombra-bloco; razão = (t_r9 + t_sombra) / t_r9 (meta ≤ 2) e total < 30 s;
 #   * não interferência: executa bloco e sombra na MESMA transação (psql -1) e confere que a saída do bloco é byte a
 #     byte igual à da execução isolada e à publicada na R9A (bloco{n}-tpol-{on,off}.csv).
+#     O bloco 3 (Q15) grava a data do dia (data_do_servidor_do_banco, data_de_referencia_america_sao_paulo); por isso a
+#     comparação com a R9A troca SÓ esses dois valores por <data> nas duas saídas (revisão de auditoria 1, 09/12/2026:
+#     em outro dia a comparação byte a byte falhava só por eles). A comparação com a execução isolada segue byte a byte.
 # Uso: PSQL=... python3 mede-blocos-e1.py <AUD>
-import hashlib, json, os, shlex, statistics, subprocess, sys, tempfile, time
+import hashlib, json, os, re, shlex, statistics, subprocess, sys, tempfile, time
 from sombra_comum import roda
 AUD = sys.argv[1]; psql = shlex.split(os.environ.get('PSQL', 'psql'))
 SB = open('sombra-e1.sql', encoding='utf-8').read()
+DATA = re.compile(r'(""(?:data_do_servidor_do_banco|data_de_referencia_america_sao_paulo)"": "")\d{4}-\d{2}-\d{2}(?="")')
+def sem_data(t): return DATA.sub(r'\1<data>', t)
 FOLHAS = """sb_folhas as (
   select b.id::text as id, array[]::text[] as caminho, b.resultado as valor from b0 b
   union all
@@ -62,7 +67,7 @@ for n in (1, 2, 3, 4):
         t_r9, t_sb = statistics.median(tb), statistics.median(ts)
         res[f'bloco{n}/{m}'] = {
             't_r9_s': round(t_r9, 3), 't_sombra_s': round(t_sb, 3), 'razao': round((t_r9 + t_sb) / t_r9, 3), 'total_s': round(t_r9 + t_sb, 3),
-            'saida_r9_igual_publicada_r9a': saida == pub, 'saida_r9_na_mesma_transacao_igual': junto.startswith(saida),
+            'saida_r9_igual_publicada_r9a': sem_data(saida) == sem_data(pub), 'datas_normalizadas': len(DATA.findall(pub)), 'saida_r9_na_mesma_transacao_igual': junto.startswith(saida),
             'campos_sql_analisados': len(lin), 'omitir': sum(1 for l in lin if ',OMITIR,' in l),
             'sha256_saida_r9': hashlib.sha256(saida.encode()).hexdigest()[:16]}
         print(n, m, res[f'bloco{n}/{m}'], flush=True)

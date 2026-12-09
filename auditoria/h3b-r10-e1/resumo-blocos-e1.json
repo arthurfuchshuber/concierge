@@ -1,90 +1,98 @@
 {
  "bloco1/off": {
   "campos_sql_analisados": 79,
+  "datas_normalizadas": 0,
   "omitir": 0,
-  "razao": 1.036,
+  "razao": 1.038,
   "saida_r9_igual_publicada_r9a": true,
   "saida_r9_na_mesma_transacao_igual": true,
   "sha256_saida_r9": "b6d37107b37e685d",
-  "t_r9_s": 4.828,
-  "t_sombra_s": 0.174,
-  "total_s": 5.003
+  "t_r9_s": 3.362,
+  "t_sombra_s": 0.129,
+  "total_s": 3.491
  },
  "bloco1/on": {
   "campos_sql_analisados": 79,
+  "datas_normalizadas": 0,
   "omitir": 0,
-  "razao": 1.042,
+  "razao": 1.035,
   "saida_r9_igual_publicada_r9a": true,
   "saida_r9_na_mesma_transacao_igual": true,
   "sha256_saida_r9": "b6d37107b37e685d",
-  "t_r9_s": 5.236,
-  "t_sombra_s": 0.218,
-  "total_s": 5.454
+  "t_r9_s": 3.334,
+  "t_sombra_s": 0.116,
+  "total_s": 3.45
  },
  "bloco2/off": {
   "campos_sql_analisados": 19,
+  "datas_normalizadas": 0,
   "omitir": 0,
-  "razao": 1.331,
+  "razao": 1.278,
   "saida_r9_igual_publicada_r9a": true,
   "saida_r9_na_mesma_transacao_igual": true,
   "sha256_saida_r9": "2b964845466e6f92",
-  "t_r9_s": 1.124,
-  "t_sombra_s": 0.372,
-  "total_s": 1.496
+  "t_r9_s": 0.948,
+  "t_sombra_s": 0.264,
+  "total_s": 1.212
  },
  "bloco2/on": {
   "campos_sql_analisados": 19,
+  "datas_normalizadas": 0,
   "omitir": 0,
-  "razao": 1.3,
+  "razao": 1.329,
   "saida_r9_igual_publicada_r9a": true,
   "saida_r9_na_mesma_transacao_igual": true,
   "sha256_saida_r9": "2b964845466e6f92",
-  "t_r9_s": 1.209,
-  "t_sombra_s": 0.363,
-  "total_s": 1.572
+  "t_r9_s": 0.822,
+  "t_sombra_s": 0.27,
+  "total_s": 1.092
  },
  "bloco3/off": {
   "campos_sql_analisados": 0,
+  "datas_normalizadas": 2,
   "omitir": 0,
-  "razao": 1.23,
+  "razao": 1.175,
   "saida_r9_igual_publicada_r9a": true,
   "saida_r9_na_mesma_transacao_igual": true,
-  "sha256_saida_r9": "904e8395fed3d534",
-  "t_r9_s": 0.308,
-  "t_sombra_s": 0.071,
-  "total_s": 0.379
+  "sha256_saida_r9": "f69e8f9dc2e56569",
+  "t_r9_s": 0.34,
+  "t_sombra_s": 0.06,
+  "total_s": 0.4
  },
  "bloco3/on": {
   "campos_sql_analisados": 0,
+  "datas_normalizadas": 2,
   "omitir": 0,
-  "razao": 1.193,
+  "razao": 1.181,
   "saida_r9_igual_publicada_r9a": true,
   "saida_r9_na_mesma_transacao_igual": true,
-  "sha256_saida_r9": "904e8395fed3d534",
-  "t_r9_s": 0.413,
-  "t_sombra_s": 0.08,
-  "total_s": 0.493
+  "sha256_saida_r9": "f69e8f9dc2e56569",
+  "t_r9_s": 0.318,
+  "t_sombra_s": 0.058,
+  "total_s": 0.376
  },
  "bloco4/off": {
   "campos_sql_analisados": 0,
+  "datas_normalizadas": 0,
   "omitir": 0,
-  "razao": 1.162,
+  "razao": 1.15,
   "saida_r9_igual_publicada_r9a": true,
   "saida_r9_na_mesma_transacao_igual": true,
   "sha256_saida_r9": "28602859ab0094d3",
-  "t_r9_s": 0.419,
-  "t_sombra_s": 0.068,
-  "total_s": 0.487
+  "t_r9_s": 0.309,
+  "t_sombra_s": 0.046,
+  "total_s": 0.356
  },
  "bloco4/on": {
   "campos_sql_analisados": 0,
+  "datas_normalizadas": 0,
   "omitir": 0,
-  "razao": 1.179,
+  "razao": 1.168,
   "saida_r9_igual_publicada_r9a": true,
   "saida_r9_na_mesma_transacao_igual": true,
   "sha256_saida_r9": "24b7ca17c72e4230",
-  "t_r9_s": 0.343,
-  "t_sombra_s": 0.062,
-  "total_s": 0.405
+  "t_r9_s": 0.303,
+  "t_sombra_s": 0.051,
+  "total_s": 0.354
  }
 }

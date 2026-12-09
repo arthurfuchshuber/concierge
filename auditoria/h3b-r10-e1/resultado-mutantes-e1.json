@@ -3,7 +3,7 @@
   "mutante": "M01 G1 removido",
   "morto": true,
   "linhas_diferentes": {
-   "casos": 3,
+   "casos": 4,
    "reg": 2
   },
   "erro_execucao": null
@@ -12,7 +12,7 @@
   "mutante": "M02 leitura off igual à on (lexer)",
   "morto": true,
   "linhas_diferentes": {
-   "casos": 3,
+   "casos": 4,
    "reg": 2
   },
   "erro_execucao": null
@@ -21,7 +21,7 @@
   "mutante": "M03 G2 sem literal/identificador aberto",
   "morto": true,
   "linhas_diferentes": {
-   "casos": 6,
+   "casos": 7,
    "reg": 9
   },
   "erro_execucao": null
@@ -48,7 +48,7 @@
   "mutante": "M06 lexer sem a alternativa final (perde caracteres)",
   "morto": true,
   "linhas_diferentes": {
-   "casos": 30,
+   "casos": 47,
    "reg": 1810
   },
   "erro_execucao": null
@@ -192,7 +192,7 @@
   "mutante": "M22 G7 sem profundidade indefinida",
   "morto": true,
   "linhas_diferentes": {
-   "casos": 2,
+   "casos": 3,
    "reg": 1
   },
   "erro_execucao": null
@@ -243,10 +243,37 @@
   "erro_execucao": null
  },
  {
+  "mutante": "M29 G7 sem delimitador cruzado",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 11,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M30 G7 nível só pela profundidade (sem +1 no fechamento)",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 14,
+   "reg": 67
+  },
+  "erro_execucao": null
+ },
+ {
+  "mutante": "M31 G7 aceita [ fechado por )",
+  "morto": true,
+  "linhas_diferentes": {
+   "casos": 8,
+   "reg": 0
+  },
+  "erro_execucao": null
+ },
+ {
   "mutante": "M28 lexer com perda E sem conferência de reconstrução",
   "morto": true,
   "linhas_diferentes": {
-   "casos": 30,
+   "casos": 47,
    "reg": 1810
   },
   "erro_execucao": null

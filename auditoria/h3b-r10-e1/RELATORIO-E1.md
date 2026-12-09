@@ -4,6 +4,10 @@ Entrega para auditoria independente. Este relatório não declara nenhum critér
 para o arquivo e o comando que a reproduzem. A aprovação da E0 e o escopo autorizado estão registrados à parte em
 [`REGISTRO-APROVACAO-E0.md`](REGISTRO-APROVACAO-E0.md); a v5 não foi alterada.
 
+**Revisão de auditoria 1 (09/12/2026).** Corrige a lacuna do G7 (`select ([)]`) e traz as análises pedidas para o
+G5, o G6/`sb_frag` e o G8, em [`REVISAO-AUDITORIA-1.md`](REVISAO-AUDITORIA-1.md). Os números deste relatório foram
+atualizados com a reexecução completa depois da correção. A E1 segue **pendente de aprovação independente**.
+
 ## 1. Base e branch
 
 | Item | Valor |
@@ -43,7 +47,10 @@ sem `\s`/`\w`/`[[:alpha:]]`, então independe de locale.
 | `testa-fuzz-e1.py` | testes 1, 2 e 8 sobre 4.000 textos aleatórios (semente 20261208) |
 | `testa-g5-pg-e1.py` | teste 3: 107 literais confrontados com o próprio PostgreSQL |
 | `mede-blocos-e1.py` | C13 e não interferência nos 4 blocos |
-| `mutantes-e1.py` | teste 10: 28 mutantes |
+| `mutantes-e1.py` | teste 10: 31 mutantes |
+| `gen_casos_e1_aud1.py` → `casos-e1-aud1.jsonl` | 18 casos complementares de auditoria 1 (G7), congelados em `d34ed61` antes da correção; linha de base antiga em `linha-de-base-aud1-4deb317.*` |
+| `testa-delim-e1.py` | G7 exaustivo: 21.844 sequências de delimitadores contra uma pilha de referência |
+| `analisa-g5-fp-e1.py`, `analisa-g6-e1.py` | análises da revisão de auditoria 1 (não alteram portões) |
 | `gen_casos_e1_compl.py` → `casos-e1-compl.jsonl` | 5 casos complementares escritos após a 1ª execução dos mutantes (não cegos) |
 | `verifica-reproducao-e1.sh` | reprodução completa |
 
@@ -85,7 +92,7 @@ erro_literal_aberto e erro_ident_aberto.
 | G4 | `$function$` fora de {0, 2}; tag sem par | `delim_funcao_N`, `tag_sem_par` |
 | G5 | `U&` com barra invertida; palavra `UESCAPE`; escape que não decodifica com segurança (`E''` nas duas leituras, `''`/`N''` na off): octal zero ou ≥128, `\x` sem dígito/zero/≥128, `\u` incompleto/zero/substituto, `\U` incompleto/zero/substituto/>10FFFF | `u&_com_escape`, `uescape`, `escape_*` |
 | G6 | `\|\|` com operando não constante (identificador, parâmetro, `)`/`]` à esquerda, `(`/`[` à direita; até 2 casts pulados; constantes = NULL/true/false/número/`chr(<número>)`) ou `chr()` de variável, E um literal do mesmo grupo/segmento contém fragmento sensível da lista fixa `sb_frag`, ou é prefixo/parte (≥3) de um fragmento | `nome_sensivel_dinamico` |
-| G7 | >262.144 bytes (não é lexado; integridade nula); >50.000 tokens; profundidade >64; parênteses/colchetes desbalanceados | `tamanho`, `tokens`, `profundidade`, `profundidade_indefinida` |
+| G7 | >262.144 bytes (não é lexado; integridade nula); >50.000 tokens; profundidade >64; parênteses/colchetes desbalanceados; fechamento de tipo diferente do último delimitador aberto (revisão de auditoria 1: equivale a uma pilha) | `tamanho`, `tokens`, `profundidade`, `profundidade_indefinida`, `delimitador_cruzado` |
 | G8 | padrões do detector residual r9 (copiados byte a byte) casam na saída candidata, pelo `modo_residual`; ou modo inválido | `vestigio_residual`, `modo_residual_invalido` |
 
 Cada diagnóstico traz `portao`, `leitura` (on/off/-), `motivo`, `posicao` (1ª posição em caracteres, quando há) e
@@ -107,8 +114,10 @@ Comando único: `PSQL="runuser -u postgres -- psql" bash verifica-reproducao-e1.
 | 7 | Limites | G7a–i (no limite passa, limite+1 aciona) | 83/83 |
 | 8 | ON/OFF | sessão on e off, todos os conjuntos | saídas byte a byte iguais nos 83, nos 1.949 e nos 4.000; G1 coerente com a desigualdade de tokens em 4.000/4.000 |
 | 9 | Casos adversariais/regressão congelados | 763 casos com campo SQL do oráculo v4 (R8–R10 v3) + 529 armazenadas + 217 funções + 440 do corpus | 1.949 entradas, 0 perda, 18 omissões (seção 5) |
-| 10 | Mutantes por portão | `mutantes-e1.py` | 27/28 mortos; o vivo (M05) é equivalente (seção 8) |
+| 10 | Mutantes por portão | `mutantes-e1.py` | 30/31 mortos; o vivo (M05) é equivalente (seção 8) |
 | – | Complementares (pós-mutantes, não cegos) | `casos-e1-compl.jsonl` (CM1–CM5) | 5/5 |
+| – | Complementares de auditoria 1 (G7, congelados antes da correção) | `casos-e1-aud1.jsonl` (A01–A12, V01–V06) | 18/18 (antes da correção: 7/18) |
+| – | G7 exaustivo contra pilha de referência | `testa-delim-e1.py` | 21.844/21.844 (antes da correção: 306 malformadas sem G7) |
 
 Saídas: `resultado-casos-e1-{on,off}.csv`, `regressao-e1-{on,off}.csv`, `resumo-regressao-e1.json`,
 `resumo-fuzz-e1.json`, `resumo-g5-pg-e1.json`, `g5-pg-e1.tsv`, `resumo-blocos-e1.json`, `sombra-bloco*-tpol-*.csv`,
@@ -137,10 +146,14 @@ Mediana de 3 execuções, banco local `tpol` (objetos reais reproduzidos na R9A)
 
 | Bloco | Leitura | R9 (s) | Sombra (s) | Total (s) | Razão | Campos SQL |
 |---|---|---|---|---|---|---|
-| 1 | on / off | 5,236 / 4,828 | 0,218 / 0,174 | 5,454 / 5,003 | 1,042 / 1,036 | 79 |
-| 2 | on / off | 1,209 / 1,124 | 0,363 / 0,372 | 1,572 / 1,496 | 1,300 / 1,331 | 19 |
-| 3 | on / off | 0,413 / 0,308 | 0,080 / 0,071 | 0,493 / 0,379 | 1,193 / 1,230 | 0 |
-| 4 | on / off | 0,343 / 0,419 | 0,062 / 0,068 | 0,405 / 0,487 | 1,179 / 1,162 | 0 |
+| 1 | on / off | 3,334 / 3,362 | 0,116 / 0,129 | 3,450 / 3,491 | 1,035 / 1,038 | 79 |
+| 2 | on / off | 0,822 / 0,948 | 0,270 / 0,264 | 1,092 / 1,212 | 1,329 / 1,278 | 19 |
+| 3 | on / off | 0,318 / 0,340 | 0,058 / 0,060 | 0,376 / 0,400 | 1,181 / 1,175 | 0 |
+| 4 | on / off | 0,303 / 0,309 | 0,051 / 0,046 | 0,354 / 0,356 | 1,168 / 1,150 | 0 |
+
+Medição de 09/12/2026, com a sombra já corrigida. A medição de 08/12 (antes da correção) teve razão máxima 1,331 e
+total máximo 5,45 s. A comparação da saída da R9 com a R9A normaliza só os dois campos de data do dia do bloco 3
+(ver `REVISAO-AUDITORIA-1.md` §4).
 
 Limite do C13: razão ≤ 2 e total < 30 s. Medido apenas no volume local. Os blocos 3 e 4 não têm campos SQL no tpol,
 e o volume de produção é desconhecido. A regressão de 1.949 entradas (≈ 132 mil tokens) roda em 11–13 s por sessão,
@@ -156,21 +169,21 @@ o que dá uma ordem de grandeza para volumes maiores.
 
 ## 8. Mutantes
 
-Comando: `python3 mutantes-e1.py`. Cada mutante troca um trecho de `sombra-e1.sql` e roda os 83 casos congelados,
-os 5 complementares e a regressão de 1.949 entradas, na sessão on. "Morto" significa que alguma linha de resultado
-mudou em relação à execução sem mutação. A comparação cobre decisão, portões, integridade, tokens e diagnóstico.
+Comando: `python3 mutantes-e1.py`. Cada mutante troca um trecho de `sombra-e1.sql` e roda 106 casos (83 congelados,
+5 CM e 18 de auditoria 1) e a regressão de 1.949 entradas, na sessão on. "Morto" significa que alguma linha de
+resultado mudou em relação à execução sem mutação: decisão, portões, integridade, tokens ou diagnóstico.
 
-**Resultado: 27 de 28 mortos** (`resultado-mutantes-e1.json`). Há pelo menos um mutante por portão, mais mutantes
-do lexer e da decisão.
+**Resultado: 30 de 31 mortos** (`resultado-mutantes-e1.json`). Há pelo menos um mutante por portão, mais mutantes
+do lexer e da decisão. M29–M31 são os da correção do G7.
 
 | Mutante | Resultado | Linhas diferentes (casos / regressão) |
 |---|---|---|
-| M01 G1 removido | morto | 3 / 2 |
-| M02 leitura off igual à on (lexer) | morto | 3 / 2 |
-| M03 G2 sem literal/identificador aberto | morto | 6 / 9 |
+| M01 G1 removido | morto | 4 / 2 |
+| M02 leitura off igual à on (lexer) | morto | 4 / 2 |
+| M03 G2 sem literal/identificador aberto | morto | 7 / 9 |
 | M04 G2 sem texto nulo | morto | 1 / 0 |
 | M05 G2 sem conferência de reconstrução | **vivo** | 0 / 0 |
-| M06 lexer sem a alternativa final (perde caracteres) | morto | 30 / 1810 |
+| M06 lexer sem a alternativa final (perde caracteres) | morto | 47 / 1810 |
 | M07 G3 removido | morto | 3 / 2 |
 | M08 G4 aceita um $function$ | morto | 1 / 0 |
 | M09 G4 sem tag sem par | morto | 5 / 0 |
@@ -186,27 +199,26 @@ do lexer e da decisão.
 | M19 G7 profundidade 65 | morto | 1 / 0 |
 | M20 G7 50.001 tokens | morto | 1 / 0 |
 | M21 G7 262.145 bytes | morto | 2 / 0 |
-| M22 G7 sem profundidade indefinida | morto | 2 / 1 |
+| M22 G7 sem profundidade indefinida | morto | 3 / 1 |
 | M23 G8 removido | morto | 3 / 0 |
 | M24 G8 aceita modo residual inválido | morto | 2 / 0 |
 | M25 lexer sem o grupo de não fechados | morto | 1 / 0 |
 | M26 identificador absorve $function$ | morto | 0 / 81 |
 | M27 decisão segue quando só o G8 acionou | morto | 5 / 0 |
-| M28 lexer com perda E sem conferência de reconstrução | morto | 30 / 1810 |
+| M29 G7 sem delimitador cruzado | morto | 11 / 0 |
+| M30 G7 nível só pela profundidade (sem +1 no fechamento) | morto | 14 / 67 |
+| M31 G7 aceita [ fechado por ) | morto | 8 / 0 |
+| M28 lexer com perda E sem conferência de reconstrução | morto | 47 / 1810 |
 
 **Sobreviventes e como foram tratados.**
 
-- **1ª execução (25/28; saída guardada como `mutantes-e1-1a-execucao.txt`).** Sobreviveram:
-  - M17 (`chr()` de variável sem `||`) e M24 (modo residual inválido): eram lacunas de teste. Os 83 casos
-    congelados não foram alterados. Acrescentei 5 casos complementares (`gen_casos_e1_compl.py`, CM1–CM5), escritos
-    DEPOIS dos mutantes e, portanto, não cegos. Na 2ª execução, os dois mutantes morreram e o código da sombra não
-    mudou.
-  - M05 (G2 sem a conferência de reconstrução): é equivalente enquanto o lexer cobre todo caractere, porque a
-    alternativa final `.` garante isso.
-- **M28 = M05 + M06.** Tira o `.` final e também a conferência. Mostra que a conferência é a única defesa contra um
-  lexer com perda: com o M28, 19 dos 88 casos ficam com `integridade_lexica = false` e decisão `SEGUIR_E2` (erro
-  silencioso tratado como seguro). Com a conferência (M06 sozinho), todos esses casos viram `OMITIR` pelo G2.
-  Assim, nenhum erro de reconstrução passa sem portão.
+- **1ª execução da entrega de 08/12 (25/28; saída em `mutantes-e1-1a-execucao.txt`).** Sobreviveram:
+  - M17 e M24: eram lacunas de teste, cobertas pelos 5 casos complementares CM1–CM5 (escritos depois, não cegos).
+  - M05 (G2 sem a conferência de reconstrução): é equivalente enquanto o lexer cobre todo caractere, o que a
+    alternativa final `.` garante.
+- **M28 = M05 + M06.** Mostra que a conferência é a única defesa contra um lexer com perda: com o M28, 35 dos 106
+  casos ficam com `integridade_lexica = false` e decisão `SEGUIR_E2` (erro silencioso tratado como seguro). Com a
+  conferência (M06 sozinho), todos esses casos viram `OMITIR` pelo G2.
 
 ## 9. Hashes
 
@@ -240,30 +252,35 @@ do lexer e da decisão.
 1. **C13 só no volume local.** Os blocos 3 e 4 tinham 0 campos SQL no tpol. O tempo com o volume de produção não
    foi medido, porque a autorização proíbe rodar lá.
 2. **G6 usa uma lista fixa de fragmentos.** Ela é conservadora: não classifica nomes, porque isso é da E2+. Não cobre
-   `concat()`, `format()` nem `||` dentro de literais dólar de funções (o corpo é um token só).
-3. **G7 `profundidade_indefinida`.** Parênteses/colchetes desbalanceados acionam o G7. É uma interpretação minha da
-   seção 5.2 e precisa de confirmação do auditor. Ela omite fragmentos parciais, como o L2b da R9A.
+   `concat()`, `format()` nem `||` dentro de literais dólar de funções (o corpo é um token só). No material histórico
+   dá 0 falso positivo, 4 falsos negativos com o sinal no identificador ou no segmento vizinho (C03, C06, C11, C24) e
+   um conflito: os 5 acionamentos são casos que o oráculo aceita só como `MASCARADO` (`REVISAO-AUDITORIA-1.md` §6).
+3. **G7 delimitadores.** Desde a revisão de auditoria 1, o G7 aciona ⟺ a sequência de `( [ ) ]` não é bem formada
+   (desbalanceada, cruzada ou com tipo trocado), o que foi provado exaustivamente até 7 delimitadores. Omitir um
+   fragmento desbalanceado (L2b da R9A) continua sendo interpretação minha da seção 5.2. O diagnóstico com só o
+   final ≠ 0 traz `posicao` nula.
 4. **G5 é conservador.** Ele omite literais aceitos pelo PostgreSQL: bytes crus válidos em sequência UTF-8
-   (`\xC3\xA9`), `\xg`, par substituto `😀` e todo `U&` com escape (12 de 107 na tabela).
+   (`\xC3\xA9`), `\xg`, par substituto `\uDBFF\uDC00` e todo `U&` com escape (12 de 107 na tabela; análise individual em `REVISAO-AUDITORIA-1.md` §5: todos sintéticos, 0 em dados reais).
 5. **G8 roda sobre a saída da R9 como candidata.** A máscara da R10 só chega na E3, então o G8 nunca acionou em
    dados reais. Com candidata nula, o G8 não é avaliado, e isso ficou nos casos congelados. Na E3 a candidata
-   ausente deve falhar fechada.
+   ausente deve falhar fechada (requisitos em `REVISAO-AUDITORIA-1.md` §7).
 6. **Textos acima de 256 KB não são lexados.** O G7 omite, e a integridade fica nula.
 7. **As tags `$tag$` viram alternativas do padrão.** Uma tag aparente dentro de um literal adiciona uma alternativa
    a mais, sem efeito na cobertura (mostrado pelo fuzz). O custo cresce com o número de tags distintas.
 8. **`SEGUIR_E2` não é "seguro".** Significa só que nenhum portão léxico acionou. A segurança da saída continua sendo
    só da R9.
-9. **Itens não comprovados:** o desempenho em produção, a confirmação do auditor sobre o item 3 e a adequação da
-   lista `sb_frag` (revisão de léxicos pendente desde o v1).
+9. **Itens não comprovados:** o desempenho em produção, a confirmação do auditor sobre o item 3, a decisão sobre o
+   conflito G6 × oráculo (5 casos) e a adequação da lista `sb_frag`.
 
 ## 12. Parecer do Claude
 
-**E1 concluída, entregue para auditoria independente. Não é uma aprovação.**
+**E1 revisada (revisão de auditoria 1) e entregue de novo para auditoria independente. Segue pendente de aprovação;
+não é uma aprovação.**
 
 Justificativa, critério a critério:
 
 - **Reconstrução 100% exata:** evidência nas seções 4 e 5 (6.032 textos lexados, nenhuma perda), reproduzível.
-- **C13:** razão máxima 1,331 e total máximo 5,45 s, no volume local. Não comprovado no volume de produção, que não
+- **C13:** razão máxima 1,329 e total máximo 3,49 s (09/12, sombra corrigida), no volume local. Não comprovado no volume de produção, que não
   posso medir sem rodar lá.
 - **Sem divergência ON/OFF fora do G1:** fuzz com `g1_incoerente = []` e saídas iguais nas duas sessões.
 - **Nenhum erro silencioso tratado como seguro:**
@@ -274,9 +291,10 @@ Justificativa, critério a critério:
 
 Pontos que dependem do auditor antes da E2:
 
-- a interpretação do G7 `profundidade_indefinida`;
-- o comportamento conservador do G5 e do G6, que gera falsos positivos em 12 literais válidos e em fragmentos `%I`;
-- a lista `sb_frag`.
+- a correção do G7 (delimitadores cruzados) e a omissão de fragmentos desbalanceados;
+- a ordem sugerida para liberar os 12 literais do G5, que só pode acontecer com decodificador (E2+);
+- o conflito G6 × oráculo nos 5 casos `MASCARADO` e a revisão da lista `sb_frag` (`REVISAO-AUDITORIA-1.md` §6);
+- os requisitos de falha fechada do G8 para a E3.
 
 A E2 não foi iniciada.
 

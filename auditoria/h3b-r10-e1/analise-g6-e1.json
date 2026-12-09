@@ -1,0 +1,330 @@
+{
+ "com_segmento_dinamico": 36,
+ "dinamico_por_origem": {
+  "caso": 12,
+  "corpus": 12,
+  "funcao": 12
+ },
+ "dinamico_sem_g6_nao_casos": [
+  {
+   "id": "corpus:111",
+   "literais": "= | attempt= | call= | conversation= | message= | origin= | property= | reservation= | tenant= | turn="
+  },
+  {
+   "id": "corpus:112",
+   "literais": "00= | 1909714= | = | d= | g="
+  },
+  {
+   "id": "corpus:114",
+   "literais": "="
+  },
+  {
+   "id": "corpus:120",
+   "literais": "airbnb= | azaz09164="
+  },
+  {
+   "id": "corpus:127",
+   "literais": "checkoutdate= | recordedat= | reservationid="
+  },
+  {
+   "id": "corpus:48",
+   "literais": "guide="
+  },
+  {
+   "id": "corpus:53",
+   "literais": "approvedat= | newtime= | previousapprovedat= | previousapprovedby= | previousreleasedat= | previousreleasedby= | previoustime= | releasedat="
+  },
+  {
+   "id": "corpus:7",
+   "literais": "create= | delete= | insert= | update="
+  },
+  {
+   "id": "corpus:78",
+   "literais": "cia="
+  },
+  {
+   "id": "corpus:86",
+   "literais": "= | providerstatus= | result="
+  },
+  {
+   "id": "corpus:96",
+   "literais": "claimed= | dailybudgetexceeded= | exists= | reclaimed= | result="
+  },
+  {
+   "id": "corpus:98",
+   "literais": "generating= | result= | stale= | stored="
+  },
+  {
+   "id": "funcao:10",
+   "literais": "= | attempt= | call= | conversation= | message= | origin= | property= | reservation= | tenant= | turn="
+  },
+  {
+   "id": "funcao:100",
+   "literais": "00= | 1909714= | = | d= | g= | pgtemp="
+  },
+  {
+   "id": "funcao:107",
+   "literais": "checkoutdate= | recordedat= | reservationid="
+  },
+  {
+   "id": "funcao:116",
+   "literais": "airbnb= | azaz09164="
+  },
+  {
+   "id": "funcao:118",
+   "literais": "generating= | result= | stale= | stored="
+  },
+  {
+   "id": "funcao:123",
+   "literais": "guide="
+  },
+  {
+   "id": "funcao:137",
+   "literais": "approvedat= | newtime= | previousapprovedat= | previousapprovedby= | previousreleasedat= | previousreleasedby= | previoustime= | releasedat="
+  },
+  {
+   "id": "funcao:138",
+   "literais": "create= | delete= | insert= | update="
+  },
+  {
+   "id": "funcao:48",
+   "literais": "= | providerstatus= | result="
+  },
+  {
+   "id": "funcao:56",
+   "literais": "cia="
+  },
+  {
+   "id": "funcao:89",
+   "literais": "claimed= | dailybudgetexceeded= | exists= | reclaimed= | result="
+  },
+  {
+   "id": "funcao:98",
+   "literais": "="
+  }
+ ],
+ "entradas": 1949,
+ "fn_candidatos": [
+  {
+   "entrada": "api_key := ('abcp') || ('def123p');",
+   "esperado_vigente": "MASCARADO",
+   "id": "caso:C03#r8",
+   "literais": "abcp= | def123p=",
+   "segredos": "abcp||def123p"
+  },
+  {
+   "entrada": "v_auth_hint := 'abc9' || v_mid || 'def9';",
+   "esperado_vigente": "MASCARADO",
+   "id": "caso:C06#r8",
+   "literais": "abc9= | def9=",
+   "segredos": "abc9||def9"
+  },
+  {
+   "entrada": "v := jsonb_build_object('apikey', v_p || 'def4');",
+   "esperado_vigente": "MASCARADO",
+   "id": "caso:C11#r8",
+   "literais": "def4=",
+   "segredos": "def4"
+  },
+  {
+   "entrada": "api_key := ('abcq')::text || (('defq'))::text;",
+   "esperado_vigente": "MASCARADO",
+   "id": "caso:C24#r8",
+   "literais": "abcq= | defq=",
+   "segredos": "abcq||defq"
+  }
+ ],
+ "fragmentos": {
+  "accesstoken": {
+   "amostra_12_primeiros": "accesstoken | accesstokenexpiresat",
+   "entradas": 5,
+   "literais_que_contem": 5
+  },
+  "anonkey": {
+   "amostra_12_primeiros": "",
+   "entradas": 0,
+   "literais_que_contem": 0
+  },
+  "apikey": {
+   "amostra_12_primeiros": "apikey | apikeyabc123 | apikeyavalsevenextra | apikeyavaltwo | apikeyb64 | apikeyclientsecret | apikeyhash | apikeyhashcreatedat | apikeylastusedat | apikeyordeight | apikeyprimary | apikeys",
+   "entradas": 119,
+   "literais_que_contem": 120
+  },
+  "auth": {
+   "amostra_12_primeiros": "absenceconfirmednewauthorizationrequired | appauthhint | auth | authapikey | authenticated | authenticatedusers | authhint | authhintrzjsonlit | authhintrzjsonobjarr | authorization | authorizationbearereyjhbgcioijiuzi1niisi | authorizationbearerfaket17",
+   "entradas": 102,
+   "literais_que_contem": 164
+  },
+  "authorization": {
+   "amostra_12_primeiros": "absenceconfirmednewauthorizationrequired | authorization | authorizationbearereyjhbgcioijiuzi1niisi | authorizationbearerfaket17 | authorizationconsumed | authorizationinvalid | authorizationissue | authorizationmissing | awaitingauthorization | awaitingauthorizationbyhumanv2",
+   "entradas": 37,
+   "literais_que_contem": 66
+  },
+  "bearer": {
+   "amostra_12_primeiros": "authorizationbearereyjhbgcioijiuzi1niisi | authorizationbearerfaket17 | bearer | bearerfaket25bear | bearerfaketok55 | bearers | rzbearercat | rzfmtbearer",
+   "entradas": 11,
+   "literais_que_contem": 13
+  },
+  "clientkey": {
+   "amostra_12_primeiros": "clientkey",
+   "entradas": 4,
+   "literais_que_contem": 4
+  },
+  "clientsecret": {
+   "amostra_12_primeiros": "apikeyclientsecret | clientsecret | clientsecretencrypted | clientsecrets | clientsecretwispmarrow | configclientsecret",
+   "entradas": 53,
+   "literais_que_contem": 53
+  },
+  "cookie": {
+   "amostra_12_primeiros": "cookieconsent | cookiecutter | cookiecuttertemplate | sessioncookie | trackingcookie",
+   "entradas": 12,
+   "literais_que_contem": 12
+  },
+  "credential": {
+   "amostra_12_primeiros": "clientcredential | credentialingstatus | credentials | credentialsreleasecheckinonly | credentialsreleaseddone | credentialsreleasedpending | credentialsreleaseforbidden | credentialsreleasepropertychange | credentialsreleaserequiresidentity | credentialsreleasetamper | guestarrivalstatuscredentialsrelease | guestarrivalstatuscredentialsrevoke",
+   "entradas": 13,
+   "literais_que_contem": 29
+  },
+  "jwt": {
+   "amostra_12_primeiros": "appsettingsjwtsecret | jwtsecret | requestjwtclaims | rzjwtsign | userjwt",
+   "entradas": 8,
+   "literais_que_contem": 8
+  },
+  "key": {
+   "amostra_12_primeiros": "apikey | apikeyabc123 | apikeyavalsevenextra | apikeyavaltwo | apikeyb64 | apikeyclientsecret | apikeyhash | apikeyhashcreatedat | apikeylastusedat | apikeyordeight | apikeyprimary | apikeys",
+   "entradas": 175,
+   "literais_que_contem": 184
+  },
+  "otp": {
+   "amostra_12_primeiros": "absencenotproven | notpriced | payloadnotpersisted | propertyisnotpublished | rootpasswd",
+   "entradas": 11,
+   "literais_que_contem": 11
+  },
+  "pass": {
+   "amostra_12_primeiros": "adminpass | adminpasswd | alphapass | alterroleappuserpassword | alterroleappuserpasswordl | betapass | bypass | bypassmode | chostxpasswordfakedollarc | compassheading | dbnamexpasswordfakeend | dbpassword",
+   "entradas": 62,
+   "literais_que_contem": 63
+  },
+  "passphrase": {
+   "amostra_12_primeiros": "",
+   "entradas": 0,
+   "literais_que_contem": 0
+  },
+  "passwd": {
+   "amostra_12_primeiros": "adminpasswd | rootpasswd",
+   "entradas": 2,
+   "literais_que_contem": 2
+  },
+  "password": {
+   "amostra_12_primeiros": "alterroleappuserpassword | alterroleappuserpasswordl | chostxpasswordfakedollarc | dbnamexpasswordfakeend | dbpassword | dbpasswords | hostdbexamplecomuserapppasswordfaked04 | hostdbexamplecomuserapppasswordfakelower | hostxpasswordfakeflip | hostxpasswordq14pw | password | passwordfakebslash",
+   "entradas": 27,
+   "literais_que_contem": 27
+  },
+  "pin": {
+   "amostra_12_primeiros": "hollowpine | lockboxpin | pinecradle | ping",
+   "entradas": 5,
+   "literais_que_contem": 5
+  },
+  "privatekey": {
+   "amostra_12_primeiros": "privatekey",
+   "entradas": 9,
+   "literais_que_contem": 9
+  },
+  "pwd": {
+   "amostra_12_primeiros": "dbpwd | userpwd",
+   "entradas": 2,
+   "literais_que_contem": 2
+  },
+  "refreshtoken": {
+   "amostra_12_primeiros": "refreshtoken | refreshtokenhash | refreshtokenliveabc123 | refreshtokens",
+   "entradas": 26,
+   "literais_que_contem": 26
+  },
+  "secret": {
+   "amostra_12_primeiros": "apikeyclientsecret | apisecret | appsecret | appsettingsjwtsecret | awssecretaccesskey | clientsecret | clientsecretencrypted | clientsecrets | clientsecretwispmarrow | configclientsecret | cronsecret | dispatchguestaiturncronsecretausente",
+   "entradas": 95,
+   "literais_que_contem": 108
+  },
+  "servicekey": {
+   "amostra_12_primeiros": "servicekey",
+   "entradas": 2,
+   "literais_que_contem": 2
+  },
+  "servicerolekey": {
+   "amostra_12_primeiros": "servicerolekey",
+   "entradas": 1,
+   "literais_que_contem": 1
+  },
+  "session": {
+   "amostra_12_primeiros": "httpsession | session | sessioncookie | sessionid | sessionized | sessiontimeout | sessiontoken | usersession",
+   "entradas": 12,
+   "literais_que_contem": 12
+  },
+  "signature": {
+   "amostra_12_primeiros": "fiscalsignaturerequired | requestsignature | signaturelessmode | webhooksignature",
+   "entradas": 5,
+   "literais_que_contem": 5
+  },
+  "signingkey": {
+   "amostra_12_primeiros": "",
+   "entradas": 0,
+   "literais_que_contem": 0
+  },
+  "token": {
+   "amostra_12_primeiros": "accesstoken | accesstokenexpiresat | authtoken | cachedinputtokens | httpshexamplecomxtokenfakelowertrg | httpshexamplecomxtokens | httpsufakec1pwxexamplecomftokenfakec1tok | httpsxexamplecomftokenfakelowertoka1 | inputtokens | maxtokens | oauth2token | oauthtoken",
+   "entradas": 62,
+   "literais_que_contem": 69
+  },
+  "webhooksecret": {
+   "amostra_12_primeiros": "xwebhooksecret",
+   "entradas": 1,
+   "literais_que_contem": 1
+  },
+  "xapikey": {
+   "amostra_12_primeiros": "xapikey | xapikeyfakejsonkey",
+   "entradas": 5,
+   "literais_que_contem": 5
+  }
+ },
+ "g6": 5,
+ "g6_casos": [
+  {
+   "entrada": "api_key := v_prefix || 'tailsecret9';",
+   "esperado_vigente": "MASCARADO",
+   "id": "caso:C07#r8",
+   "literais": "tailsecret9=secret",
+   "segredos": "tailsecret9"
+  },
+  {
+   "entrada": "h := jsonb_build_object('Authorization', 'Bearer ' || v_key);",
+   "esperado_vigente": "MASCARADO",
+   "id": "caso:C17#r8",
+   "literais": "bearer=bearer",
+   "segredos": ""
+  },
+  {
+   "entrada": "jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))",
+   "esperado_vigente": "MASCARADO",
+   "id": "caso:F05#157-sql",
+   "literais": "bearer=bearer | servicekey=key+servicekey",
+   "segredos": ""
+  },
+  {
+   "entrada": "h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat'); execute 'alter role app_user password ' || quote_literal('rzquotelit');",
+   "esperado_vigente": "MASCARADO",
+   "id": "caso:R30#r8-complemento",
+   "literais": "alterroleappuserpassword=pass+password | rzquotelit=",
+   "segredos": "rzbearercat||rzquotelit"
+  },
+  {
+   "entrada": "headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key)",
+   "esperado_vigente": "MASCARADO",
+   "id": "caso:T18#r7",
+   "literais": "bearer=bearer",
+   "segredos": ""
+  }
+ ],
+ "g6_por_origem": {
+  "caso": 5
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "codificacao_do_banco_local": "UTF8",
+ "casos": [
+  {
+   "id": "E17",
+   "literal": "E'a\\xC3\\xA9b'",
+   "scs": "on",
+   "valor_postgres": "aéb",
+   "octetos_utf8_hex": "61c3a962",
+   "motivos_g5": [
+    "off:escape_hex_byte_cru",
+    "on:escape_hex_byte_cru"
+   ]
+  },
+  {
+   "id": "C17",
+   "literal": "'a\\xC3\\xA9b'",
+   "scs": "off",
+   "valor_postgres": "aéb",
+   "octetos_utf8_hex": "61c3a962",
+   "motivos_g5": [
+    "off:escape_hex_byte_cru"
+   ]
+  },
+  {
+   "id": "E19",
+   "literal": "E'a\\xgb'",
+   "scs": "on",
+   "valor_postgres": "axgb",
+   "octetos_utf8_hex": "61786762",
+   "motivos_g5": [
+    "off:escape_hex_sem_digito",
+    "on:escape_hex_sem_digito"
+   ]
+  },
+  {
+   "id": "C19",
+   "literal": "'a\\xgb'",
+   "scs": "off",
+   "valor_postgres": "axgb",
+   "octetos_utf8_hex": "61786762",
+   "motivos_g5": [
+    "off:escape_hex_sem_digito"
+   ]
+  },
+  {
+   "id": "E28",
+   "literal": "E'a\\uDBFF\\uDC00b'",
+   "scs": "on",
+   "valor_postgres": "a􏰀b",
+   "octetos_utf8_hex": "61f48fb08062",
+   "motivos_g5": [
+    "off:escape_u_substituto",
+    "on:escape_u_substituto"
+   ]
+  },
+  {
+   "id": "C28",
+   "literal": "'a\\uDBFF\\uDC00b'",
+   "scs": "off",
+   "valor_postgres": "a􏰀b",
+   "octetos_utf8_hex": "61f48fb08062",
+   "motivos_g5": [
+    "off:escape_u_substituto"
+   ]
+  },
+  {
+   "id": "U00",
+   "literal": "U&'a\\0041b'",
+   "scs": "on",
+   "valor_postgres": "aAb",
+   "octetos_utf8_hex": "614162",
+   "motivos_g5": [
+    "off:u&_com_escape",
+    "on:u&_com_escape"
+   ]
+  },
+  {
+   "id": "U01",
+   "literal": "U&'a\\+000041b'",
+   "scs": "on",
+   "valor_postgres": "aAb",
+   "octetos_utf8_hex": "614162",
+   "motivos_g5": [
+    "off:u&_com_escape",
+    "on:u&_com_escape"
+   ]
+  },
+  {
+   "id": "U02",
+   "literal": "U&'a\\00e9b'",
+   "scs": "on",
+   "valor_postgres": "aéb",
+   "octetos_utf8_hex": "61c3a962",
+   "motivos_g5": [
+    "off:u&_com_escape",
+    "on:u&_com_escape"
+   ]
+  },
+  {
+   "id": "U06",
+   "literal": "U&'a\\\\b'",
+   "scs": "on",
+   "valor_postgres": "a\\b",
+   "octetos_utf8_hex": "615c62",
+   "motivos_g5": [
+    "off:u&_com_escape",
+    "on:u&_com_escape"
+   ]
+  },
+  {
+   "id": "U09",
+   "literal": "U&'a\\DBFF\\DC00b'",
+   "scs": "on",
+   "valor_postgres": "a􏰀b",
+   "octetos_utf8_hex": "61f48fb08062",
+   "motivos_g5": [
+    "off:u&_com_escape",
+    "on:u&_com_escape"
+   ]
+  },
+  {
+   "id": "UE1",
+   "literal": "U&'a!0041b' UESCAPE '!'",
+   "scs": "on",
+   "valor_postgres": "aAb",
+   "octetos_utf8_hex": "614162",
+   "motivos_g5": [
+    "off:uescape",
+    "on:uescape"
+   ]
+  }
+ ],
+ "g5_na_regressao_1949": {
+  "caso:Q10#r8": [
+   "u&_com_escape"
+  ],
+  "caso:R10B06": [
+   "u&_com_escape"
+  ]
+ }
+}

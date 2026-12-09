@@ -89,7 +89,26 @@ with entradas_sombra(id, texto, candidata, modo_residual) as (values
 ('CM2', 'select ''secret'' like chr(65)', null::text, 'sql'),
 ('CM3', 'select 1', 'select 1', 'xyz'),
 ('CM4', 'select 1', 'select 1', null::text),
-('CM5', 'select 1', 'select 1', 'texto')
+('CM5', 'select 1', 'select 1', 'texto'),
+('A01', 'select ([)]', null::text, 'sql'),
+('A02', 'select [(])', null::text, 'sql'),
+('A03', 'select (]', null::text, 'sql'),
+('A04', 'select [)', null::text, 'sql'),
+('A05', 'select a[1)', null::text, 'sql'),
+('A06', 'select ((])', null::text, 'sql'),
+('A07', 'select (a, [b)], c', null::text, 'sql'),
+('A08', 'select f(x[1)] + 1', null::text, 'sql'),
+('A09', 'select ((((a)))]', null::text, 'sql'),
+('A10', 'select ([ ( ] ) )', null::text, 'sql'),
+('A11', E'select ''a\\'', ([)], ''b''', null::text, 'sql'),
+('A12', 'select ())(', null::text, 'sql'),
+('V01', 'select ([a])', null::text, 'sql'),
+('V02', 'select a[(1)]', null::text, 'sql'),
+('V03', 'select a[1:2], b[1][2], f((a), array[b])', null::text, 'sql'),
+('V04', 'select ''([)]'' || "(]" -- ([)]
+ /* [) */ $$([)]$$', null::text, 'sql'),
+('V05', 'select ([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([x])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])', null::text, 'sql'),
+('V06', 'select (a)[1], [b](c), ((d)[2])', null::text, 'sql')
 ),
 -- ===== SOMBRA R10 · E1: ANALISADOR LÉXICO + PORTÕES G1–G8 (modo sombra; não altera nenhuma saída) =====
 -- Requer a CTE entradas_sombra(id text, texto text, candidata text, modo_residual text):
@@ -210,6 +229,17 @@ sb_sig as (
            over (partition by t.id, t.modo order by t.n) as prof
   from sb_tok t
   where t.tipo not in ('espaco', 'comentario')
+),
+-- G7 (correspondência e ordem): cada fechamento fecha o último delimitador aberto ainda não fechado. Esse abridor é o
+-- token anterior no mesmo nível, onde nível = profundidade depois de um abridor ou antes de um fechamento: enquanto a
+-- profundidade não fica negativa, abridores e fechamentos de um mesmo nível se alternam (é a pilha, sem recursão).
+-- Fechamento cujo abridor é do outro tipo = delimitador cruzado ou trocado. Sem abridor = já é profundidade_indefinida.
+sb_delim as (
+  select s.id, s.modo, s.n, s.pos, s.tok,
+         lag(s.tok) over (partition by s.id, s.modo, case when s.tok in ('(', '[') then s.prof else s.prof + 1 end
+                          order by s.n) as abridor
+  from sb_sig s
+  where s.tok in ('(', '[', ')', ']')
 ),
 sb_sig2 as (
   select s.*,
@@ -454,6 +484,14 @@ sb_diag(id, portao, modo, motivo, posicao, evidencia) as (
          'parênteses/colchetes desbalanceados (mínimo ' || min(s.prof) || ', final ' ||
          (array_agg(s.prof order by s.n desc))[1] || ')'
   from sb_sig s group by s.id, s.modo having min(s.prof) < 0 or (array_agg(s.prof order by s.n desc))[1] <> 0
+  union all
+  select d.id, 'G7', d.modo, 'delimitador_cruzado', min(d.pos),
+         count(*) || ' fechamento(s) de tipo diferente do último delimitador aberto (1º: '
+         || (array_agg(d.abridor || ' fechado por ' || d.tok order by d.n))[1] || ')'
+  from sb_delim d
+  where d.tok in (')', ']') and d.abridor in ('(', '[')
+    and d.abridor <> case d.tok when ')' then '(' else '[' end
+  group by d.id, d.modo
   union all
   -- G8: detector residual da r9 (padrões copiados byte a byte do motor) sobre a saída candidata
   select e.id, 'G8', coalesce(e.modo_residual, '-'), 'vestigio_residual', null,

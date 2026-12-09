@@ -182,6 +182,17 @@ sb_sig as (
   from sb_tok t
   where t.tipo not in ('espaco', 'comentario')
 ),
+-- G7 (correspondência e ordem): cada fechamento fecha o último delimitador aberto ainda não fechado. Esse abridor é o
+-- token anterior no mesmo nível, onde nível = profundidade depois de um abridor ou antes de um fechamento: enquanto a
+-- profundidade não fica negativa, abridores e fechamentos de um mesmo nível se alternam (é a pilha, sem recursão).
+-- Fechamento cujo abridor é do outro tipo = delimitador cruzado ou trocado. Sem abridor = já é profundidade_indefinida.
+sb_delim as (
+  select s.id, s.modo, s.n, s.pos, s.tok,
+         lag(s.tok) over (partition by s.id, s.modo, case when s.tok in ('(', '[') then s.prof else s.prof + 1 end
+                          order by s.n) as abridor
+  from sb_sig s
+  where s.tok in ('(', '[', ')', ']')
+),
 sb_sig2 as (
   select s.*,
          sum(case when s.tok in ('(', '[') then 1 else 0 end) over (partition by s.id, s.modo, s.prof order by s.n) as grp,
@@ -425,6 +436,14 @@ sb_diag(id, portao, modo, motivo, posicao, evidencia) as (
          'parênteses/colchetes desbalanceados (mínimo ' || min(s.prof) || ', final ' ||
          (array_agg(s.prof order by s.n desc))[1] || ')'
   from sb_sig s group by s.id, s.modo having min(s.prof) < 0 or (array_agg(s.prof order by s.n desc))[1] <> 0
+  union all
+  select d.id, 'G7', d.modo, 'delimitador_cruzado', min(d.pos),
+         count(*) || ' fechamento(s) de tipo diferente do último delimitador aberto (1º: '
+         || (array_agg(d.abridor || ' fechado por ' || d.tok order by d.n))[1] || ')'
+  from sb_delim d
+  where d.tok in (')', ']') and d.abridor in ('(', '[')
+    and d.abridor <> case d.tok when ')' then '(' else '[' end
+  group by d.id, d.modo
   union all
   -- G8: detector residual da r9 (padrões copiados byte a byte do motor) sobre a saída candidata
   select e.id, 'G8', coalesce(e.modo_residual, '-'), 'vestigio_residual', null,
