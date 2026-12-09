@@ -365,7 +365,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
           lá. Este botão continua aqui, e não foi apagado, porque em qualquer
           outro lugar que monte o dock sozinho ele ainda é a forma de abri-lo. */}
       {launcher && !state.open && (
-        <button
+        <button type="button"
           onPointerDown={onClosedButtonPointerDown}
           onClick={() => {
             if (justDraggedRef.current) return;

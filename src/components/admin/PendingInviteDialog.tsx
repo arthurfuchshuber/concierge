@@ -91,7 +91,7 @@ export function PendingInviteDialog() {
         </div>
 
         <div className="px-6 pb-6 flex gap-2">
-          <button
+          <button type="button"
             disabled={decline.isPending || accept.isPending}
             onClick={() => {
               setErrorMsg(null);
@@ -101,7 +101,7 @@ export function PendingInviteDialog() {
           >
             <X className="size-4" /> Recusar
           </button>
-          <button
+          <button type="button"
             disabled={accept.isPending || decline.isPending}
             onClick={() => {
               setErrorMsg(null);

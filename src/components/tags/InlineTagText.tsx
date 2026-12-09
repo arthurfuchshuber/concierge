@@ -83,7 +83,7 @@ function InfoInline({
       ? "Disponível a partir de 24h antes do check-in"
       : "Clique para desbloquear com o código de acesso";
     const content = (
-      <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 bg-amber-100/80 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 font-mono tracking-wider">
+      <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 bg-warning/15 text-warning font-mono tracking-wider">
         <Lock className="size-3" />
         ••••••
       </span>

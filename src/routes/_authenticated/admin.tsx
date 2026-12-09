@@ -631,7 +631,7 @@ function AdminLayout() {
             )}
           </div>
           <div className={`flex items-center gap-2 ${collapsed ? "flex-col" : "w-full"}`}>
-          <button
+          <button type="button"
             onClick={signOut}
             title={collapsed ? "Sair / Trocar usuário" : undefined}
             className={`flex items-center gap-3 rounded-xl border border-border bg-secondary/40 text-sm md:text-[13px] font-semibold transition-colors hover:bg-secondary ${collapsed ? "size-9 justify-center px-0 py-0" : "min-h-11 min-w-0 flex-1 px-3.5 py-1.5"}`}
@@ -661,7 +661,7 @@ function AdminLayout() {
             embaixo, e o alvo do menu com 44px (o mínimo confortável no dedo).
             Sem cantos arredondados: ele é a borda da tela. */}
         <header className="sticky top-0 z-20 flex h-[60px] items-center justify-between border-b border-border bg-background/85 px-3 backdrop-blur-xl md:hidden">
-          <button
+          <button type="button"
             onClick={() => setOpen(true)}
             className="grid size-11 place-items-center rounded-xl text-foreground transition-colors hover:bg-secondary/60"
             aria-label="Abrir menu"

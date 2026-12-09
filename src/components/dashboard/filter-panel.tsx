@@ -635,6 +635,7 @@ function RangeDayButton({ day, modifiers, className: _c, children, ...props }: D
 
   return (
     <button
+      type="button"
       {...props}
       className="group/day relative grid h-[34px] w-full place-items-center text-[12.5px] font-semibold outline-none disabled:cursor-default focus-visible:[&>span:last-child]:ring-2 focus-visible:[&>span:last-child]:ring-accent/50"
     >
@@ -930,6 +931,7 @@ function SingleDayButton({
   const showTodayMirror = modifiers.today && !selected;
   return (
     <button
+      type="button"
       {...props}
       className="group/day relative grid h-[34px] w-full place-items-center text-[12.5px] font-semibold outline-none disabled:cursor-default focus-visible:[&>span:last-child]:ring-2 focus-visible:[&>span:last-child]:ring-accent/50"
     >

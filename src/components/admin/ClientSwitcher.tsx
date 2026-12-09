@@ -115,7 +115,7 @@ export function ClientSwitcher() {
           </div>
           <div className="flex gap-1">
             {(Object.keys(STATUS_LABEL) as StatusFilter[]).map((s) => (
-              <button
+              <button type="button"
                 key={s}
                 onClick={() => setStatus(s)}
                 className={`text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-md border transition ${
@@ -147,7 +147,7 @@ export function ClientSwitcher() {
                 const active = impersonation?.userId === c.userId;
                 return (
                   <li key={c.userId}>
-                    <button
+                    <button type="button"
                       onClick={() => pick(c.userId, name, c.email)}
                       className={`w-full px-3 py-2 flex items-center gap-3 text-left ${
                         active ? "bg-accent/10" : "hover:bg-secondary/60"
