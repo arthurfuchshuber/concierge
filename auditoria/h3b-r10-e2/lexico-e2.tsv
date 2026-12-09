@@ -1,0 +1,310 @@
+tipo	termo	origem	nota
+NUCLEO_FORTE	secret	v3 §5.3	
+NUCLEO_FORTE	secrets	v3 §5.3	
+NUCLEO_FORTE	password	v3 §5.3	
+NUCLEO_FORTE	passwords	v3 §5.3	
+NUCLEO_FORTE	passwd	v3 §5.3	
+NUCLEO_FORTE	pwd	v3 §5.3	
+NUCLEO_FORTE	passphrase	v3 §5.3	
+NUCLEO_FORTE	token	v3 §5.3	
+NUCLEO_FORTE	tokens	v3 §5.3	
+NUCLEO_FORTE	apikey	v3 §5.3	
+NUCLEO_FORTE	privatekey	v3 §5.3	
+NUCLEO_FORTE	credential	v3 §5.3	
+NUCLEO_FORTE	credentials	v3 §5.3	
+NUCLEO_FORTE	jwt	v3 §5.3	
+NUCLEO_FORTE	bearer	v3 §5.3	
+NUCLEO_FORTE	signature	v3 §5.3	
+NUCLEO_FORTE	pin	v3 §5.3	
+NUCLEO_FORTE	otp	v3 §5.3	
+NUCLEO_KEY	key	v3 §5.3	FORTE com QUALIFICADOR_FORTE antes (qualquer posição anterior); FRACO com QUALIFICADOR_NEGOCIO imediatamente antes; keys final com QUALIFICADOR_LISTA imediatamente antes = FRACO; senão AMBIGUO
+NUCLEO_KEY	keys	v3 §5.3	FORTE com QUALIFICADOR_FORTE antes (qualquer posição anterior); FRACO com QUALIFICADOR_NEGOCIO imediatamente antes; keys final com QUALIFICADOR_LISTA imediatamente antes = FRACO; senão AMBIGUO
+NUCLEO_CODE	code	v3 §5.3	núcleo FORTE só com QUALIFICADOR_CODE imediatamente antes; senão não é núcleo
+NUCLEO_COMPOSTO	pass	v3 §5.3	FORTE em composto (há outro componente); isolado = AMBIGUO (auth: v3; pass: completado E2, lado conservador)
+NUCLEO_COMPOSTO	auth	v3 §5.3	FORTE em composto (há outro componente); isolado = AMBIGUO (auth: v3; pass: completado E2, lado conservador)
+NUCLEO_AUTHORIZATION	authorization	v3 §5.3	FORTE isolado ou com QUALIFICADOR_AUTHORIZATION imediatamente antes; seguido de componente = núcleo (passos 3/4/5/7); último com outro qualificador = FRACO (completado E2: awaiting_authorization, v3)
+QUALIFICADOR_AUTHORIZATION	x	v3 §5.3	
+QUALIFICADOR_AUTHORIZATION	proxy	v3 §5.3	
+QUALIFICADOR_AUTHORIZATION	http	v3 §5.3	
+QUALIFICADOR_AUTHORIZATION	basic	v3 §5.3	
+QUALIFICADOR_AUTHORIZATION	bearer	v3 §5.3	
+NUCLEO_AMBIGUO	session	v3 §5.3	
+NUCLEO_AMBIGUO	sessionid	v3 §5.3	
+NUCLEO_AMBIGUO	sid	v3 §5.3	
+NUCLEO_AMBIGUO	cookie	v3 §5.3	
+EXCECAO_AMBIGUO	session_id	v3 §5.3 passo 2	nome inteiro (componentes unidos por _)
+EXCECAO_AMBIGUO	sessionid	v3 §5.3 passo 2	nome inteiro (componentes unidos por _)
+EXCECAO_AMBIGUO	sid	v3 §5.3 passo 2	nome inteiro (componentes unidos por _)
+QUALIFICADOR_FORTE	api	v3 §5.3	
+QUALIFICADOR_FORTE	private	v3 §5.3	
+QUALIFICADOR_FORTE	secret	v3 §5.3	
+QUALIFICADOR_FORTE	access	v3 §5.3	
+QUALIFICADOR_FORTE	client	v3 §5.3	
+QUALIFICADOR_FORTE	signing	v3 §5.3	
+QUALIFICADOR_FORTE	encryption	v3 §5.3	
+QUALIFICADOR_FORTE	master	v3 §5.3	
+QUALIFICADOR_FORTE	service	v3 §5.3	
+QUALIFICADOR_FORTE	anon	v3 §5.3	
+QUALIFICADOR_FORTE	webhook	v3 §5.3	
+QUALIFICADOR_FORTE	hmac	v3 §5.3	
+QUALIFICADOR_FORTE	ssh	v3 §5.3	
+QUALIFICADOR_FORTE	gpg	v3 §5.3	
+QUALIFICADOR_FORTE	license	v3 §5.3	
+QUALIFICADOR_FORTE	server	v3 §5.3	
+QUALIFICADOR_FORTE	app	v3 §5.3	
+QUALIFICADOR_FORTE	admin	v3 §5.3	
+QUALIFICADOR_FORTE	root	v3 §5.3	
+QUALIFICADOR_FORTE	publishable	v3 §5.3	
+QUALIFICADOR_FORTE	stripe	v2 §5.3	nomes de fornecedor: lista fechada só com os exemplos escritos; fornecedor ausente deixa key AMBIGUO (protege igual)
+QUALIFICADOR_FORTE	openai	v2 §5.3	nomes de fornecedor: lista fechada só com os exemplos escritos; fornecedor ausente deixa key AMBIGUO (protege igual)
+QUALIFICADOR_FORTE	aws	v2 §5.3	nomes de fornecedor: lista fechada só com os exemplos escritos; fornecedor ausente deixa key AMBIGUO (protege igual)
+QUALIFICADOR_FORTE	smtp	completado E2	prefixos conhecidos dos colados do v1/v3 (smtppass, basicauth: FORTE)
+QUALIFICADOR_FORTE	basic	completado E2	prefixos conhecidos dos colados do v1/v3 (smtppass, basicauth: FORTE)
+QUALIFICADOR_CODE	door	v3 §5.3	
+QUALIFICADOR_CODE	lock	v3 §5.3	
+QUALIFICADOR_CODE	gate	v3 §5.3	
+QUALIFICADOR_CODE	entry	v3 §5.3	
+QUALIFICADOR_CODE	wifi	v3 §5.3	
+QUALIFICADOR_CODE	alarm	v3 §5.3	
+QUALIFICADOR_CODE	keypad	v3 §5.3	
+QUALIFICADOR_CODE	verification	v3 §5.3	
+QUALIFICADOR_CODE	otp	v3 §5.3	
+QUALIFICADOR_CODE	recovery	v3 §5.3	
+QUALIFICADOR_CODE	safe	v3 §5.3	
+QUALIFICADOR_CODE	lockbox	v3 §5.3	
+QUALIFICADOR_CODE	access	v1 §5.3	access_code FORTE em nomes-r10-v3.tsv
+QUALIFICADOR_NEGOCIO_KEY	primary	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	foreign	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	sort	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	partition	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	cache	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	storage	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	object	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	idempotency	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	dedupe	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	lookup	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	price	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	lock	v3 §5.3	
+QUALIFICADOR_NEGOCIO_KEY	changed	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	input	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	output	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	max	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	total	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	prompt	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	completion	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	reasoning	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	cached	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	used	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	remaining	v3 §5.3	
+QUALIFICADOR_NEGOCIO_TOKEN	count	v3 §5.3	
+QUALIFICADOR_LISTA	redact	v3 §5.3	
+QUALIFICADOR_LISTA	redacted	v3 §5.3	
+QUALIFICADOR_LISTA	mask	v3 §5.3	
+QUALIFICADOR_LISTA	masked	v3 §5.3	
+QUALIFICADOR_LISTA	strip	v3 §5.3	
+QUALIFICADOR_LISTA	stripped	v3 §5.3	
+QUALIFICADOR_LISTA	hide	v3 §5.3	
+QUALIFICADOR_LISTA	hidden	v3 §5.3	
+QUALIFICADOR_LISTA	omit	v3 §5.3	
+QUALIFICADOR_LISTA	omitted	v3 §5.3	
+QUALIFICADOR_LISTA	sensitive	v3 §5.3	
+QUALIFICADOR_LISTA	blocked	v3 §5.3	
+QUALIFICADOR_LISTA	denied	v3 §5.3	
+QUALIFICADOR_LISTA	allowed	v3 §5.3	
+QUALIFICADOR_LISTA	required	v3 §5.3	
+QUALIFICADOR_LISTA	expected	v3 §5.3	
+QUALIFICADOR_LISTA	known	v3 §5.3	
+DERIVADO	hash	v3 §5.3	
+DERIVADO	hashed	v3 §5.3	
+DERIVADO	digest	v3 §5.3	
+DERIVADO	sha1	v3 §5.3	
+DERIVADO	sha256	v3 §5.3	
+DERIVADO	sha512	v3 §5.3	
+DERIVADO	md5	v3 §5.3	
+DERIVADO	bcrypt	v3 §5.3	
+DERIVADO	scrypt	v3 §5.3	
+DERIVADO	argon2	v3 §5.3	
+DERIVADO	encrypted	v3 §5.3	
+DERIVADO	enc	v3 §5.3	
+DERIVADO	cipher	v3 §5.3	
+DERIVADO	ciphertext	v3 §5.3	
+DERIVADO	encoded	v3 §5.3	
+DERIVADO	b64	v3 §5.3	
+DERIVADO	base64	v3 §5.3	
+DERIVADO	hex	v3 §5.3	
+DERIVADO	sealed	v3 §5.3	
+DERIVADO	wrapped	v3 §5.3	
+DERIVADO	salted	v3 §5.3	
+VALOR	value	v3 §5.3	
+VALOR	val	v3 §5.3	
+VALOR	raw	v3 §5.3	
+VALOR	plain	v3 §5.3	
+VALOR	plaintext	v3 §5.3	
+VALOR	data	v3 §5.3	
+PARCIAL	hint	v3 §5.3	só depois de núcleo
+PARCIAL	last4	v3 §5.3	só depois de núcleo
+PARCIAL	last_four	v3 §5.3	só depois de núcleo
+PARCIAL	prefix	v3 §5.3	só depois de núcleo
+PARCIAL	suffix	v3 §5.3	só depois de núcleo
+PARCIAL	masked	v3 §5.3	só depois de núcleo
+PARCIAL	preview	v3 §5.3	só depois de núcleo
+PARCIAL	fingerprint	v3 §5.3	só depois de núcleo
+PARCIAL	partial	v3 §5.3	só depois de núcleo
+METADADO	expires	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	expiry	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	expiration	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	expires_at	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	expires_in	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	created	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	created_at	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	updated	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	updated_at	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	rotated	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	rotated_at	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	revoked	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	revoked_at	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	issued	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	issued_at	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	last_used	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	last_used_at	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	used	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	used_at	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	ttl	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	length	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	min	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	max	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	count	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	id	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	uuid	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	name	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	label	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	type	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	kind	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	scope	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	scopes	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	version	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	provider	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	source	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	policy	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	rules	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	strength	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	format	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	pattern	v3 §5.3	termos com _ casam sequência de componentes
+METADADO	timeout	v3 §5.3	termos com _ casam sequência de componentes
+ESTADO	pending	v3 §5.3	
+ESTADO	released	v3 §5.3	
+ESTADO	release	v3 §5.3	
+ESTADO	forbidden	v3 §5.3	
+ESTADO	required	v3 §5.3	
+ESTADO	missing	v3 §5.3	
+ESTADO	invalid	v3 §5.3	
+ESTADO	issue	v3 §5.3	
+ESTADO	consumed	v3 §5.3	
+ESTADO	expired	v3 §5.3	
+ESTADO	granted	v3 §5.3	
+ESTADO	denied	v3 §5.3	
+ESTADO	enabled	v3 §5.3	
+ESTADO	disabled	v3 §5.3	
+ESTADO	failed	v3 §5.3	
+ESTADO	mismatch	v3 §5.3	
+ESTADO	reset	v3 §5.3	
+ESTADO	requested	v3 §5.3	
+ESTADO	sent	v3 §5.3	
+ESTADO	verified	v3 §5.3	
+ESTADO	consent	v3 §5.3	
+ESTADO	ok	v3 §5.3	
+ESTADO	error	v3 §5.3	
+ESTADO	tamper	v3 §5.3	
+PALAVRA_COMUM	monkey	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	turkey	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	whiskey	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	hockey	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	jockey	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	donkey	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	bypass	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	compass	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	overpass	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	trespass	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	passport	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	keyboard	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	keyword	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	author	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	authority	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	authenticated	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	authentication	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	possession	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+PALAVRA_COMUM	oauth	v3 §5.3	lista fechada só com os termos escritos; nome inteiro → NENHUM; como componente, não é núcleo colado
+MODIFICADOR_SENSIVEL	oauth	v2 §5.3 passo 8	OAuthProvider FRACO: palavra sensível só como modificador
+COLADO_LONGO	password	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	passwords	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	passwd	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	passphrase	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	secret	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	secrets	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	token	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	tokens	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	credential	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	credentials	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	signature	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	apikey	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_LONGO	privatekey	v2 §5.3 passo 6	componente único terminado no termo: FORTE (prefixo de negócio antes de token(s)/key(s) → FRACO, completado E2: maxtokens)
+COLADO_CURTO	key	v2 §5.3 passo 6	componente único terminado no termo: prefixo QUALIFICADOR_FORTE → FORTE; pass/auth → FORTE (pass/auth em composto); key(s) com prefixo de negócio → FRACO; senão AMBIGUO
+COLADO_CURTO	keys	v2 §5.3 passo 6	componente único terminado no termo: prefixo QUALIFICADOR_FORTE → FORTE; pass/auth → FORTE (pass/auth em composto); key(s) com prefixo de negócio → FRACO; senão AMBIGUO
+COLADO_CURTO	pass	v2 §5.3 passo 6	componente único terminado no termo: prefixo QUALIFICADOR_FORTE → FORTE; pass/auth → FORTE (pass/auth em composto); key(s) com prefixo de negócio → FRACO; senão AMBIGUO
+COLADO_CURTO	auth	v2 §5.3 passo 6	componente único terminado no termo: prefixo QUALIFICADOR_FORTE → FORTE; pass/auth → FORTE (pass/auth em composto); key(s) com prefixo de negócio → FRACO; senão AMBIGUO
+COLADO_CURTO	session	v2 §5.3 passo 6	componente único terminado no termo: prefixo QUALIFICADOR_FORTE → FORTE; pass/auth → FORTE (pass/auth em composto); key(s) com prefixo de negócio → FRACO; senão AMBIGUO
+COLADO_CURTO	cookie	v2 §5.3 passo 6	componente único terminado no termo: prefixo QUALIFICADOR_FORTE → FORTE; pass/auth → FORTE (pass/auth em composto); key(s) com prefixo de negócio → FRACO; senão AMBIGUO
+PREFIXO_VARIAVEL	v	v3 §5.3	1º componente v, p ou vazio descartado só para a sensibilidade
+PREFIXO_VARIAVEL	p	v3 §5.3	1º componente v, p ou vazio descartado só para a sensibilidade
+PAPEL_CHAVE	k	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	key	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	name	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	setting	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	setting_name	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	setting_key	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	param	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	param_name	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	field	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	header	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	header_name	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	var	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	variable	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	option	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	property	v3 §5.4	lista exata, nome inteiro
+PAPEL_CHAVE	config_key	v3 §5.4	lista exata, nome inteiro
+PAPEL_VALOR	v	v3 §5.4	lista exata, nome inteiro
+PAPEL_VALOR	value	v3 §5.4	lista exata, nome inteiro
+PAPEL_VALOR	val	v3 §5.4	lista exata, nome inteiro
+PAPEL_VALOR	data	v3 §5.4	lista exata, nome inteiro
+PAPEL_VALOR	content	v3 §5.4	lista exata, nome inteiro
+PAPEL_VALOR	payload	v3 §5.4	lista exata, nome inteiro
+PAPEL_VALOR	raw	v3 §5.4	lista exata, nome inteiro
+PAPEL_VALOR	plain	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	kind	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	type	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	category	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	entity	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	entity_type	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	action	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	status	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	state	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	stage	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	event	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	event_type	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	scope	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	source	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	provider	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	method	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	channel	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	severity	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	level	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	reason	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	metric	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	unit	v3 §5.4	lista exata, nome inteiro
+PAPEL_CLASSIFICADOR	role	v3 §5.4	lista exata, nome inteiro
+FUNCAO_SEM_PARENTESES	user	D-E2-5	sem aspas
+FUNCAO_SEM_PARENTESES	current_user	D-E2-5	sem aspas
+FUNCAO_SEM_PARENTESES	session_user	D-E2-5	sem aspas
+FUNCAO_SEM_PARENTESES	current_role	D-E2-5	sem aspas
+FUNCAO_SEM_PARENTESES	current_schema	D-E2-5	sem aspas
+FUNCAO_SEM_PARENTESES	current_catalog	D-E2-5	sem aspas

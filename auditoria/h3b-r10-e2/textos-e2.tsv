@@ -1,0 +1,299 @@
+id	componente	texto	scs	candidata
+D01	DEC	select E'p\x61ssword'	on	-
+D02	DEC	select E'\160assword'	on	-
+D03	DEC	select E'pa\u0073sword'	on	-
+D04	DEC	select E'pa\U00000073sword'	on	-
+D05	DEC	select U&'p\0061ssword'	on	-
+D06	DEC	select U&'p\+000061ssword'	on	-
+D07	DEC	select 'p\x61ssword'	off	-
+D08	DEC	select 'p\x61ssword'	on	-
+D09	DEC	select E'a\xgb'	on	-
+D10	DEC	select E'a\xC3\xA9b'	on	-
+D11	DEC	select E'a\uDBFF\uDC00b'	on	-
+D12	DEC	select U&'a\DBFF\DC00b'	on	-
+D13	DEC	select U&'a\\b'	on	-
+D14	DEC	select U&'\\0041'	on	-
+D15	DEC	select E'\q'	on	-
+D16	DEC	select E'it\'s'	on	-
+D17	DEC	select N'p\x61ss'	off	-
+D18	DEC	select $$p\x61ssword$$	on	-
+D19	DEC	select U&'p!0061ssword' UESCAPE '!'	on	-
+D20	DEC	select E'\xC3'	on	-
+D21	DEC	select E'\uD800'	on	-
+D22	DEC	select E'a\0b'	on	-
+D23	DEC	select E'\x7f'	on	-
+D24	DEC	select B'1010'	on	-
+D25	DEC	select X'1F'	on	-
+D26	DEC	select E'\\x61'	on	-
+D27	DEC	select E'\x41\x42'	on	-
+D28	DEC	select E'\1600assword'	on	-
+D29	DEC	select E'\x610'	on	-
+D30	DEC	select E'\U0001F600'	on	-
+N01	NOME	select api_key	on,off	-
+N02	NOME	select v_auth_hint	on,off	-
+N03	NOME	select apikey	on,off	-
+N04	NOME	select v_key	on,off	-
+N05	NOME	select v_mid	on,off	-
+N06	NOME	select v_prefix	on,off	-
+N07	NOME	select headers	on,off	-
+N08	NOME	select Authorization	on,off	-
+N09	NOME	select "Content-Type"	on,off	-
+N10	NOME	select input_tokens	on,off	-
+N11	NOME	select cached_input_tokens	on,off	-
+N12	NOME	select reasoning_tokens	on,off	-
+N13	NOME	select dedupe_key	on,off	-
+N14	NOME	select price_keys	on,off	-
+N15	NOME	select key_fingerprint	on,off	-
+N16	NOME	select access_key	on,off	-
+N17	NOME	select lease_token	on,off	-
+N18	NOME	select decrypted_secret	on,off	-
+N19	NOME	select body_hash	on,off	-
+N20	NOME	select authenticated	on,off	-
+N21	NOME	select authorized_by	on,off	-
+N22	NOME	select authorization_id	on,off	-
+N23	NOME	select context_credential_policy	on,off	-
+N24	NOME	select guide_live_ping	on,off	-
+N25	NOME	select compass_heading	on,off	-
+N26	NOME	select cookie_consent	on,off	-
+N27	NOME	select encrypt_iv	on,off	-
+N28	NOME	select gen_salt	on,off	-
+N29	NOME	select pgp_sym_encrypt	on,off	-
+N30	NOME	select PASSWORD	on,off	-
+N31	NOME	select "Api-Key"	on,off	-
+N32	NOME	select clientSecretHash	on,off	-
+N33	NOME	select passwordExpiresAt	on,off	-
+N34	NOME	select secret_count	on,off	-
+N35	NOME	select p_signature	on,off	-
+N36	NOME	select v_secret	on,off	-
+N37	NOME	select webhookSecret	on,off	-
+N38	NOME	select x_api_key	on,off	-
+N39	NOME	select OAuthToken	on,off	-
+N40	NOME	select oauth	on,off	-
+N41	NOME	select tokenizer	on,off	-
+N42	NOME	select max_tokens	on,off	-
+N43	NOME	select notpriced	on,off	-
+N44	NOME	select pаssword	on,off	-
+N45	NOME	select "api key"	on,off	-
+N46	NOME	select session_user	on,off	-
+N47	NOME	select city_key	on,off	-
+N48	NOME	select U&"p\0061ssword"	on,off	-
+N49	NOME	select U&"p!0061ssword" UESCAPE '!'	on,off	-
+N50	NOME	select U&"p\D800ssword"	on,off	-
+N51	NOME	select U&"status"	on,off	-
+N52	NOME	select api_kеy	on,off	-
+N53	NOME	select autenticação_token	on,off	-
+N54	NOME	select configuração	on,off	-
+N55	NOME	select descrição_curta	on,off	-
+N56	NOME	select nome_usuário	on,off	-
+N57	NOME	select café_status	on,off	-
+N58	NOME	select senha	on,off	-
+N59	NOME	select pàssword	on,off	-
+N60	NOME	select pȧssword	on,off	-
+N61	NOME	select äpi_key	on,off	-
+N62	NOME	select ﬁeld_token	on,off	-
+N63	NOME	select кеу	on,off	-
+N64	NOME	select пароль	on,off	-
+N65	NOME	select αpi_key	on,off	-
+N66	NOME	select ｐａｓｓｗｏｒｄ	on,off	-
+N67	NOME	select pass​word	on,off	-
+N68	NOME	select größe	on,off	-
+N69	NOME	select straße_id	on,off	-
+N70	NOME	select øre_valor	on,off	-
+N71	NOME	select ınput_tokens	on,off	-
+P01	PAPEL	select key	on,off	-
+P02	PAPEL	select KEY	on,off	-
+P03	PAPEL	select "Key"	on,off	-
+P04	PAPEL	select "key"	on,off	-
+P05	PAPEL	select t.key	on,off	-
+P06	PAPEL	select value	on,off	-
+P07	PAPEL	select payload	on,off	-
+P08	PAPEL	select credential_type	on,off	-
+P09	PAPEL	select token_type	on,off	-
+P10	PAPEL	select kind	on,off	-
+P11	PAPEL	select setting_name	on,off	-
+P12	PAPEL	select key_name	on,off	-
+P13	PAPEL	select secret_value	on,off	-
+P14	PAPEL	select "value "	on,off	-
+P15	PAPEL	select role	on,off	-
+P16	PAPEL	select t.Key	on,off	-
+P17	PAPEL	select "T"."key"	on,off	-
+P18	PAPEL	select "T"."Key"	on,off	-
+P19	PAPEL	select s.t.value	on,off	-
+P20	PAPEL	select kеy	on,off	-
+P21	PAPEL	select v_value	on,off	-
+P22	PAPEL	select k	on,off	-
+P23	PAPEL	select v	on,off	-
+P24	PAPEL	select U&"k\0065y"	on,off	-
+P25	PAPEL	select keys	on,off	-
+P26	PAPEL	select type_	on,off	-
+P27	PAPEL	select U&"v\0061lue"	on,off	-
+P28	PAPEL	select U&"k!0065y" UESCAPE '!'	on,off	-
+P29	PAPEL	select U&"k\D800y"	on,off	-
+P30	PAPEL	select U&"key"	on,off	-
+P31	PAPEL	select U&"Key"	on,off	-
+P32	PAPEL	select "kеy"	on,off	-
+P33	PAPEL	select "vаlue"	on,off	-
+P34	PAPEL	select "ｋｅｙ"	on,off	-
+P35	PAPEL	select "public"."Value"	on,off	-
+P36	PAPEL	select s."T".key	on,off	-
+P37	PAPEL	select key.t	on,off	-
+P38	PAPEL	select s.value.x	on,off	-
+P39	PAPEL	select t."key "	on,off	-
+P40	PAPEL	select "KEY"	on,off	-
+P41	PAPEL	select "Kind"	on,off	-
+P42	PAPEL	select KIND	on,off	-
+P43	PAPEL	select kéy	on,off	-
+P44	PAPEL	select válue	on,off	-
+P45	PAPEL	select valor	on,off	-
+P46	PAPEL	select keyword	on,off	-
+P47	PAPEL	select monkey	on,off	-
+P48	PAPEL	select key_value	on,off	-
+P49	PAPEL	select value_type	on,off	-
+P50	PAPEL	select prototype	on,off	-
+P51	PAPEL	select entity_types	on,off	-
+P52	PAPEL	select typed_value	on,off	-
+Q01	POS	select encrypt(x, 'k', 'aes')	on,off	-
+Q02	POS	select x::token_type	on,off	-
+Q03	POS	select cast(x as secret_t)	on,off	-
+Q04	POS	select decrypted_secret from vault.decrypted_secrets	on,off	-
+Q05	POS	select decrypted_secret from vault.decrypted_secrets	on,off	-
+Q06	POS	v_token := 'x';	on,off	-
+Q07	POS	select 1 where api_key = 'x'	on,off	-
+Q08	POS	select f(p_token => 'x')	on,off	-
+Q09	POS	select data->>'password'	on,off	-
+Q10	POS	select jsonb_build_object('apikey', v)	on,off	-
+Q11	POS	select session_user	on,off	-
+Q12	POS	select "password"(x)	on,off	-
+Q13	POS	select 1 where t.password = 'x'	on,off	-
+Q14	POS	update t set api_key = 'x'	on,off	-
+Q15	POS	select 1 -- api_key = 'x'	on,off	-
+Q16	POS	select 1 /* where api_key = 'x' */	on,off	-
+Q17	POS	select 'api_key = x'	on,off	-
+Q18	POS	select $$api_key := 'x'$$	on,off	-
+Q19	POS	select 1 where s.t.api_key = 'x'	on,off	-
+Q20	POS	select 1 where g(api_key) = 'x'	on,off	-
+Q21	POS	select 1 where (api_key) = 'x'	on,off	-
+Q22	POS	select 1 where api_key::text = 'x'	on,off	-
+Q23	POS	select 1 where 'x' = api_key	on,off	-
+Q24	POS	select 1 where api_key >= 'x'	on,off	-
+Q25	POS	select api_key || 'x'	on,off	-
+Q26	POS	select 1 from t order by api_key	on,off	-
+Q27	POS	select api_key from t where api_key is null	on,off	-
+Q28	POS	select coalesce(api_key, '')	on,off	-
+Q29	POS	declare v_token text := 'x';	on,off	-
+Q30	POS	alter role r password 'x'	on,off	-
+Q31	POS	select "user" from t	on,off	-
+Q32	POS	select user	on,off	-
+Q33	POS	select 1 where api_kеy = 'x'	on,off	-
+Q34	POS	select f(x => 1) where api_key => 'x'	on,off	-
+Q35	POS	select U&"p\0061ssword" from t	on,off	-
+F01	DOBRA	select 'pa' || 'ssword'	on,off	-
+F02	DOBRA	select chr(112) || 'assword'	on,off	-
+F03	DOBRA	select 'pass' || 'word'::text	on,off	-
+F04	DOBRA	select 'pa' || v || 'ssword'	on,off	-
+F05	DOBRA	select concat('pa', 'ssword')	on,off	-
+F06	DOBRA	select format('%s%s', 'pa', 'ssword')	on,off	-
+F07	DOBRA	select E'p\x61' || 'ssword'	on,off	-
+F08	DOBRA	select 'pa' || NULL	on,off	-
+F09	DOBRA	select chr(v) || 'assword'	on,off	-
+F10	DOBRA	select 'max' || 'tokens'	on,off	-
+F11	DOBRA	select 'not' || ' priced'	on,off	-
+F12	DOBRA	select 'pa' || 'ss' || 'word'	on,off	-
+F13	DOBRA	select 'pa'::varchar || 'ssword'	on,off	-
+F14	DOBRA	select chr(0) || 'x'	on,off	-
+F15	DOBRA	select concat_ws('', 'pa', 'ssword')	on,off	-
+F16	DOBRA	select concat_ws('_', 'api', 'key')	on,off	-
+F17	DOBRA	select concat('pa', NULL, 'ssword')	on,off	-
+F18	DOBRA	select concat_ws('_', 'api', NULL, 'key')	on,off	-
+F19	DOBRA	select concat('pa'::text, 'ssword'::varchar)	on,off	-
+F20	DOBRA	select pg_catalog.concat('pa', 'ssword')	on,off	-
+F21	DOBRA	select concat('pa', concat('ss', 'word'))	on,off	-
+F22	DOBRA	select concat('pa' || 'ss', 'word')	on,off	-
+F23	DOBRA	select concat(E'p\x61', 'ssword')	on,off	-
+F24	DOBRA	select concat_ws(E'\x5f', 'api', 'key')	on,off	-
+F25	DOBRA	select concat(CAST('pa' AS text), 'ssword')	on,off	-
+F26	DOBRA	select concat(chr(112), 'assword')	on,off	-
+F27	DOBRA	select concat_ws('_', 'max', 'tokens')	on,off	-
+F28	DOBRA	select concat_ws('_')	on,off	-
+F29	DOBRA	select concat_ws('_', 'api', v)	on,off	-
+F30	DOBRA	select concat_ws(v, 'api', 'key')	on,off	-
+F31	DOBRA	select concat('pa', v, 'ssword')	on,off	-
+F32	DOBRA	select concat_ws('_', 'api', $1)	on,off	-
+F33	DOBRA	select concat_ws(NULL, 'api', 'key')	on,off	-
+F34	DOBRA	select concat_ws(NULL::text, 'api', 'key')	on,off	-
+F35	DOBRA	select concat('pass', 1)	on,off	-
+F36	DOBRA	select concat('pa'::varchar(1), 'ssword')	on,off	-
+F37	DOBRA	select concat('pa '::char(3), 'ssword')	on,off	-
+F38	DOBRA	select concat('pass'::name, 'word')	on,off	-
+F39	DOBRA	select concat(VARIADIC ARRAY['pa', 'ssword'])	on,off	-
+F40	DOBRA	select public.concat('pa', 'ssword')	on,off	-
+F41	DOBRA	select concat('pa' COLLATE "C", 'ssword')	on,off	-
+F42	DOBRA	select concat()	on,off	-
+F43	DOBRA	select concat_ws('_', 'api', (select 'key'))	on,off	-
+F44	DOBRA	select concat_ws('_', 'api', current_user)	on,off	-
+F45	DOBRA	select concat_ws(NULL, NULL)	on,off	-
+F46	DOBRA	select concat_ws(NULL::text, 'pass', 'word')	on,off	-
+F47	DOBRA	select 'pa' || NULL::text	on,off	-
+F48	DOBRA	select concat('pa', NULL)	on,off	-
+F49	DOBRA	select concat_ws('_', 'api', NULL)	on,off	-
+F50	DOBRA	select concat_ws('_', NULL)	on,off	-
+F51	DOBRA	select concat(NULL)	on,off	-
+F52	DOBRA	select concat(NULL::text, NULL)	on,off	-
+G01	DIN	api_key := ('abcp') || ('def123p');	on,off	-
+G02	DIN	api_key := ('abcq')::text || (('defq'))::text;	on,off	-
+G03	DIN	v_auth_hint := 'abc9' || v_mid || 'def9';	on,off	-
+G04	DIN	v := jsonb_build_object('apikey', v_p || 'def4');	on,off	-
+G05	DIN	api_key := v_prefix || 'tailsecret9';	on,off	-
+G06	DIN	h := jsonb_build_object('Authorization', 'Bearer ' || v_key);	on,off	-
+G07	DIN	headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key)	on,off	-
+G08	DIN	jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))	on,off	-
+G09	DIN	execute 'alter role app_user password ' || quote_literal('rzquotelit');	on,off	-
+G10	DIN	v_msg := 'reservation ' || p_id;	on,off	-
+G11	DIN	v_result := 'insert' || v_op;	on,off	-
+G12	DIN	v_label := 'max' || 'tokens' || v_n;	on,off	-
+G13	DIN	v_note := 'not' || ' priced' || v_x;	on,off	-
+G14	DIN	v_x := 'pin' || v_code;	on,off	-
+G15	DIN	v_url := 'https://h/?token=' || v_tok;	on,off	-
+G16	DIN	v_city_key := 'sp-' || v_n;	on,off	-
+G17	DIN	update t set api_key = 'k', note = 'a' || v;	on,off	-
+G18	DIN	update t set note = 'a' || v, api_key = 'k';	on,off	-
+G19	DIN	update t set api_key = 'a' || v, note = 'k';	on,off	-
+G20	DIN	v_y := 'a' || v; api_key := 'k';	on,off	-
+G21	DIN	api_key := coalesce('a' || v, 'b');	on,off	-
+G22	DIN	api_key := (select 'a' || v from t);	on,off	-
+G23	DIN	v_x := (select 'a' || v from t where api_key = 'k');	on,off	-
+G24	DIN	select 1 from t where api_key = 'k' and note = 'a' || v;	on,off	-
+G25	DIN	select 1 from t where note = 'a' || v and api_key = 'k';	on,off	-
+G26	DIN	select 1 from t where api_key = 'a' || v;	on,off	-
+G27	DIN	select 1 from t where 'a' || v = api_key;	on,off	-
+G28	DIN	select 1 from t where api_key in ('a' || v, 'b');	on,off	-
+G29	DIN	select 1 from t where api_key = 'a' || v || 'b' and x = 1;	on,off	-
+G30	DIN	select 1 from t where api_key = upper('a' || v);	on,off	-
+G31	DIN	select jsonb_build_object('apikey', 'x', 'note', 'a' || v);	on,off	-
+G32	DIN	select jsonb_build_object(v_k, 'a' || v);	on,off	-
+G33	DIN	select jsonb_build_object('note', jsonb_build_object('apikey', 'a' || v));	on,off	-
+G34	DIN	select jsonb_build_object('apikey', jsonb_build_object('n', 'a' || v));	on,off	-
+G35	DIN	select jsonb_build_object('apikey', 'x') || jsonb_build_object('n', 'a' || v);	on,off	-
+G36	DIN	select 'a' || v as api_key;	on,off	-
+G37	DIN	select 'a' || v as note, api_key from t;	on,off	-
+G38	DIN	perform f(api_key, 'a' || v);	on,off	-
+G39	DIN	select case when api_key = 'k' then 'a' || v end;	on,off	-
+G40	DIN	v_h := concat_ws(' ', 'Bearer', v_tok);	on,off	-
+G41	DIN	api_key := concat('abc', v_mid, 'def');	on,off	-
+G42	DIN	v_x := concat_ws('_', 'api', 'key');	on,off	-
+A01	ALIN	api_key := ('abcp') || ('def123p');	on,off	api_key := ([omitido]) || ([omitido]);
+A02	ALIN	api_key := v_prefix || 'tailsecret9';	on,off	api_key := v_prefix || [omitido];
+A03	ALIN	v := jsonb_build_object('apikey', v_p || 'def4');	on,off	v := jsonb_build_object('apikey', v_p || '[omitido]');
+A04	ALIN	h := jsonb_build_object('Authorization', 'Bearer ' || v_key);	on,off	h := jsonb_build_object('Authorization', '[omitido]' || v_key);
+A05	ALIN	h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat');	on,off	h := jsonb_build_object('Authorization', '[omitido]');
+A06	ALIN	v_auth_hint := 'abc9' || v_mid || 'def9';	on,off	v_auth_hint := [omitido] || v_mid || [omitido];
+A07	ALIN	api_key := ('abcq')::text || (('defq'))::text;	on,off	api_key := ([omitido])::text || (([omitido]))::text;
+A08	ALIN	api_key := ('abcp') || ('def123p');	on,off	api_key := ('abcp') || ('def123p');
+A09	ALIN	api_key := ('abcp') || ('def123p');	on,off	key := ([omitido]) || ([omitido]);
+A10	ALIN	api_key := 'a' || v || 'b';	on,off	api_key := [omitido] || v || 'b';
+A11	ALIN	api_key := 'a' || v;	on,off	NULL
+A12	ALIN	api_key := ('abcp') || ('def123p');	on,off	api_key := ([omitido])::text || (([omitido]))::text;
+A13	ALIN	api_key := v_prefix || 'tailsecret9';	on,off	api_key := v_prefix || [omitido]
+A14	ALIN	h := jsonb_build_object('Authorization', 'Bearer ' || v_key);	on,off	v := jsonb_build_object('apikey', v_p || '[omitido]');
+A15	ALIN	execute 'alter role app_user password ' || quote_literal('rzquotelit');	on,off	h := jsonb_build_object('Authorization', '[omitido]');
+A16	ALIN	execute 'alter role app_user password ' || quote_literal('rzquotelit');	on,off	execute 'alter role app_user password ' || quote_literal([omitido]);
