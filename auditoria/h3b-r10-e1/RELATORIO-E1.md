@@ -16,7 +16,7 @@ atualizados com a reexecução completa depois da correção. A E1 segue **pende
 | H3-a na base | `5cadf37` é ancestral de `c3eb67e` (`git merge-base --is-ancestor`) |
 | Trabalho concorrente | nenhum PR aberto; nenhum `auditoria/` na `main`. Durante a E1 a `main` avançou para `23f8410` (PR #314, só código do app: `src/…`); nenhum arquivo em comum com esta entrega, sem conflito |
 | Branch | `h3b-r10-e1-lexer-shadow` (criada de `c3eb67e`) |
-| Commits | `c6f1512` casos congelados ANTES do código · commit de implementação/resultados (ver seção 9) |
+| Commits | `c6f1512` casos congelados ANTES do código · `3753da1`/`4deb317` entrega de 08/12 · `d34ed61` casos de auditoria 1 congelados ANTES da correção · `42317a9` correção do G7 e análises · commit seguinte: reprodução e hashes |
 | Escopo do diff | só `auditoria/h3b-r10-e1/` (conferido no `verifica-reproducao-e1.sh`) |
 | Entradas usadas | pasta `auditoria/` do commit `2e59ed3` (v5); 23 arquivos conferidos por SHA-256 em `entradas-congeladas.sha256` |
 | PR | nenhum (a autorização proíbe PR como se estivesse aprovada para integração) |
@@ -226,13 +226,15 @@ do lexer e da decisão. M29–M31 são os da correção do G7.
 
 | Arquivo | SHA-256 |
 |---|---|
-| `sombra-e1.sql` | `50e8841c41d7c55be11577b932ba6c5b090b89b4a68f3d5fb01e1825112e7442` |
-| `sombra-e1.base.sql` | `7796e2feffbb86263b3efe852480b4715c9a6874cefab79788fd2eee5d7f508c` |
+| `sombra-e1.sql` | `6771ac7d0195f650f053dfcace22e48c359e4117b4d92d0a067bd1476a50cb7f` |
+| `sombra-e1.base.sql` | `3ffb2365f4aae12a3afbf095be5849be4044148bad3d9e4dff382c89520d7250` |
 | `casos-e1.jsonl` | `ebd48367f7a8392bbd275fb64b54c9753fe5194c436edc453ffe0aed7e28fb2c` |
 | `casos-e1-compl.jsonl` | `e40b9458739dd9bc84ba859d1df83e3534ad24e42c154385ea7e266bdecee84b` |
-| `resultado-casos-e1-on.csv` | `07bda983e25fc7161a80cabf587068e47d47eecb1ef84346f6fe15029d545d2c` |
+| `casos-e1-aud1.jsonl` | `5627645b0aee599b823695ccba3d71aa447478efeffd2063487369cb1db13899` |
+| `resultado-casos-e1-on.csv` | `dd4bfe8ef5d4e596c24808b37d9fa6e479729045a9253bb6cc8c4aec1b767721` |
 | `regressao-e1-on.csv` | `b6224b252a6b0902e967a725a0f588b904df731ee3f46ff7984e7f5ca29b6b65` |
-| `resultado-mutantes-e1.json` | `bc69b16fb1a1da4dabdf7c3f17a7042285ae3eb9c6ca901620bd0300abd95d87` |
+| `resumo-delim-e1.json` | `ec2140135a20b829b7aeaab447914d9b0cc80cd59a25099fc23ce488281e8e8f` |
+| `resultado-mutantes-e1.json` | `aac8f721a87a5851cd551a6ece96c7c199c5ef4f56e829f8621f8f9689520df9` |
 | `entradas-congeladas.sha256` | `d865c788729daceda838813c51554342e4957572b8c63e861e7cd23ee9f8538f` |
 
 ## 10. R9 intacta e nenhum fluxo operacional conectado
@@ -301,11 +303,11 @@ A E2 não foi iniciada.
 
 ## 13. Execução do script de reprodução
 
-Executado do zero sobre o commit `3753da1`, em 08/12/2026, com `PSQL="runuser -u postgres -- psql" bash
-verifica-reproducao-e1.sh /tmp/audwt10v5/auditoria`. Resultado: **19/19 verificações**. O log completo está em
-`reproducao-e1.log`.
+**Revisão de auditoria 1.** Executado do zero sobre o commit `42317a9`, em 09/12/2026, com
+`PSQL="runuser -u postgres -- psql" bash verifica-reproducao-e1.sh /tmp/audwt10v5/auditoria`. Resultado:
+**25/25 verificações**. O log completo está em `reproducao-e1.log`. A entrega de 08/12 (`3753da1`) tinha 19/19; as
+6 verificações novas cobrem os casos de auditoria 1, o G7 exaustivo e as análises do G5/G6.
 
-O script regenera casos, sombra e todas as saídas, que saem byte a byte iguais às commitadas. Ele também roda de novo
-os 28 mutantes. Os dois resumos com tempo (`resumo-blocos-e1.json`, `resumo-regressao-e1.json`) foram mantidos na
-medição original. Nesta reprodução, a razão máxima de C13 foi 1,307 e o total máximo foi 6,3 s, dentro do limite e
-com a mesma ordem de grandeza da seção 6.
+O script regenera casos, sombra e todas as saídas, que saem byte a byte iguais às commitadas, e roda de novo os 31
+mutantes. Os dois resumos com tempo (`resumo-blocos-e1.json`, `resumo-regressao-e1.json`) foram mantidos na medição
+commitada. Nesta reprodução, a razão máxima de C13 foi 1,329 e o total máximo foi 3,62 s.
