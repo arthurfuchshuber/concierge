@@ -189,10 +189,10 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
             />
 
             {docError && (
-              <p className="mt-2 text-xs text-red-600 dark:text-red-400">{docError}</p>
+              <p className="mt-2 text-xs text-destructive">{docError}</p>
             )}
             {docCheck?.ok && (
-              <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+              <p className="mt-2 text-xs text-success inline-flex items-center gap-1">
                 <BadgeCheck className="size-3.5" /> Documento válido
                 {docCheck.name ? ` · ${docCheck.name}` : ""}
                 {docCheck.status ? ` · ${docCheck.status}` : ""}
@@ -272,7 +272,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
 
               {docCheck?.ok && (
                 <div className="ds-surface bg-background border border-border p-3 mb-3 text-xs flex items-start gap-2">
-                  <BadgeCheck className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <BadgeCheck className="size-4 text-success shrink-0 mt-0.5" />
                   <div className="min-w-0">
                     <p className="font-medium text-foreground">
                       {docCheck.kind === "cpf" ? "CPF" : "CNPJ"} confirmado: {docCheck.formatted}

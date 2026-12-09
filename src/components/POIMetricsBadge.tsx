@@ -35,7 +35,7 @@ export function POIMetricsBadge({
             <Share2 className="size-3.5" strokeWidth={2} />
             {c.shares}
           </span>
-          <span className="inline-flex items-center gap-0.5 text-rose-500">
+          <span className="inline-flex items-center gap-0.5 text-destructive">
             <Heart className="size-3.5" strokeWidth={2} />
             {c.likes}
           </span>

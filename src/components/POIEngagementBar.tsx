@@ -219,7 +219,7 @@ export function POIEngagementBar({
               type="button"
               aria-label="Curtir"
               onClick={(e) => { e.stopPropagation(); fireReaction("like"); }}
-              className={`${btnBase} ${reaction === "like" ? "text-rose-300 opacity-100" : ""}`}
+              className={`${btnBase} ${reaction === "like" ? "text-destructive opacity-100" : ""}`}
             >
               <Heart className={`size-[18px] ${reaction === "like" ? "fill-current" : ""}`} strokeWidth={1.75} />
               <span className="leading-none">{counts.likes}</span>

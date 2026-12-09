@@ -34,9 +34,9 @@ export function PropertiesDotPlot({ rows, onSelect }: { rows: Row[]; onSelect?: 
             {sorted.map((r) => {
               const pct = (r.avgSessionSeconds / max) * 100;
               const heat =
-                r.chatRate >= 55 ? "bg-rose-500" :
+                r.chatRate >= 55 ? "bg-destructive" :
                 r.chatRate >= 30 ? "bg-amber-500" :
-                "bg-emerald-500";
+                "bg-success";
               return (
                 <li
                   key={r.id}
@@ -62,9 +62,9 @@ export function PropertiesDotPlot({ rows, onSelect }: { rows: Row[]; onSelect?: 
             })}
           </ul>
           <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-foreground/85">
-            <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-emerald-500" />Ótimo</span>
+            <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-success" />Ótimo</span>
             <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-amber-500" />Atenção</span>
-            <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-rose-500" />Atrito</span>
+            <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-destructive" />Atrito</span>
           </div>
         </>
       )}

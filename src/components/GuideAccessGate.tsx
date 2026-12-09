@@ -699,7 +699,7 @@ export function GuideAccessGate({
 
   const reservationBanner =
     resCheck.state === "matched" ? (
-      <div className="flex items-center justify-center gap-2 rounded-[14px] border border-emerald-500/35 bg-emerald-500/[0.08] px-3.5 py-3 text-center text-[13px] font-medium text-emerald-400">
+      <div className="flex items-center justify-center gap-2 rounded-[14px] border border-success/35 bg-success/[0.08] px-3.5 py-3 text-center text-[13px] font-medium text-success">
         <span aria-hidden>✓</span>
         <span>Reserva Airbnb encontrada para estas datas.</span>
       </div>
@@ -829,7 +829,7 @@ export function GuideAccessGate({
                         <Loader2 className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />
                       )}
                       {codeCheck.state === "valid" && (
-                        <CheckCircle2 className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-emerald-400" />
+                        <CheckCircle2 className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-success" />
                       )}
                       {codeCheck.state === "invalid" && (
                         <X className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-amber-400" />
@@ -1668,13 +1668,13 @@ function DocUploadCard({
             "rounded-[10px] p-2 flex items-start gap-2 border",
             doc.legible === false
               ? "border-amber-500/40 bg-amber-500/10"
-              : "border-emerald-500/30 bg-emerald-500/10",
+              : "border-success/30 bg-success/10",
           )}
         >
           {doc.legible === false ? (
             <AlertTriangle className="size-4 text-amber-400 shrink-0 mt-0.5" />
           ) : (
-            <CheckCircle2 className="size-4 text-emerald-400 shrink-0 mt-0.5" />
+            <CheckCircle2 className="size-4 text-success shrink-0 mt-0.5" />
           )}
           <div className="min-w-0 flex-1">
             <div className="text-[12px] font-medium truncate">

@@ -16,7 +16,7 @@ export function ContentImpactMatrix({ rows }: { rows: Row[] }) {
       <header className="mb-2 pr-14">
         <h3 className="text-sm font-semibold whitespace-nowrap truncate">Matriz de impacto de conteúdo</h3>
         <p className="text-xs text-muted-foreground">
-          Volume × autonomia. Alto & alto = <span className="font-medium text-emerald-600 dark:text-emerald-400">estrelas</span>.
+          Volume × autonomia. Alto & alto = <span className="font-medium text-success">estrelas</span>.
           Baixo & baixo = ruído. Alto & baixo = gera atrito.
         </p>
       </header>

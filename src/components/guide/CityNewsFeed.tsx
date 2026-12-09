@@ -31,7 +31,7 @@ function openChat(prompt: string, item: NewsItem) {
 const CATEGORY_STYLES: Record<string, { cover: string; pill: string; glow: string }> = {
   natureza: {
     cover: "bg-gradient-to-br from-emerald-900 via-emerald-950 to-teal-950",
-    pill: "bg-emerald-600 text-white",
+    pill: "bg-success text-success-foreground",
     glow: "shadow-emerald-500/18",
   },
   gastronomia: {
@@ -61,7 +61,7 @@ const CATEGORY_STYLES: Record<string, { cover: string; pill: string; glow: strin
   },
   mercado: {
     cover: "bg-gradient-to-br from-rose-900 via-pink-950 to-rose-950",
-    pill: "bg-rose-500 text-white",
+    pill: "bg-destructive text-destructive-foreground",
     glow: "shadow-rose-500/18",
   },
 };
@@ -234,7 +234,7 @@ export function CityNewsFeed({
                     </h3>
                     {formatEventDate(it.startDate, it.endDate) && (
                       <p
-                        className={`mt-1 text-[9.5px] font-black uppercase tracking-[0.1em] ${isDark ? "text-emerald-300" : "text-emerald-700"}`}
+                        className={`mt-1 text-[9.5px] font-black uppercase tracking-[0.1em] text-success`}
                       >
                         {formatEventDate(it.startDate, it.endDate)}
                       </p>

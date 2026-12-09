@@ -10,10 +10,10 @@ const ICON = {
 } as const;
 
 const TONE = {
-  positive: "border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300",
+  positive: "border-success/30 bg-success/5 text-success",
   info: "border-border bg-muted/30 text-foreground",
   warn: "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300",
-  critical: "border-rose-500/30 bg-rose-500/5 text-rose-700 dark:text-rose-300",
+  critical: "border-destructive/30 bg-destructive/5 text-destructive",
 } as const;
 
 export function InsightsRibbon({ insights }: { insights: Insight[] }) {

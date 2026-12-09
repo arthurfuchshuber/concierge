@@ -110,8 +110,8 @@ export function StayActionBar({
               "flex h-[52px] items-center gap-2.5 rounded-[0.3rem] border pl-4 pr-1.5 text-[14.5px] font-extrabold",
               green
                 ? isDark
-                  ? "border-emerald-400/45 bg-emerald-500/[0.14] text-emerald-200"
-                  : "border-emerald-500/40 bg-emerald-50 text-emerald-800"
+                  ? "border-success/30 bg-success/15 text-success"
+                  : "border-success/30 bg-success/15 text-success"
                 : isDark
                   ? "border-orange-400/45 bg-orange-500/[0.14] text-orange-200"
                   : "border-orange-500/40 bg-orange-50 text-orange-800",
