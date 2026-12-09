@@ -1,10 +1,10 @@
-# reprodução do desenho E2 (revisão corretiva 3), executada pelo próprio processo de validação (não pelo auditor)
-# commit de conteúdo verificado: ece8496615d29f80c580ed7419342f6d8611b7e1
+# reprodução do desenho E2 (revisão corretiva 4), executada pelo próprio processo de validação (não pelo auditor)
+# commit de conteúdo verificado: e0a619168294ab068b33b9c8feb750fe7db1bbfb
 # protocolo (Anexo do DESENHO-E2.md): FASE 1 = MODO=gerar no checkout do commit de conteúdo (rastreabilidade N/A,
 # fora do total); FASE 2 = modo estrito no checkout do commit de evidência da fase 1, acrescentada abaixo.
 # commits de evidência alteram só reproducao-desenho-e2.log e SHA256SUMS
 # ================================================================================================
-# FASE 1 — checkout ece8496615d29f80c580ed7419342f6d8611b7e1 (conteúdo); data: 2026-12-09 11:36 UTC
+# FASE 1 — checkout e0a619168294ab068b33b9c8feb750fe7db1bbfb (conteúdo); data: 2026-12-09 11:45 UTC
 # PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
 # server_encoding local: UTF8
 OK    commit da pasta de auditoria = 2e59ed3
@@ -17,7 +17,7 @@ OK    tabela de totais idêntica (tabela-conferencias-e2.md)
 OK    tabela embutida no DESENHO-E2.md = tabela-conferencias-e2.md (byte a byte)
 OK    inventário de identificadores reais idêntico
 OK    projeção de exposição idêntica (902 pares em 4 formas adjacentes, todos NENHUM)
-N/A   rastreabilidade: MODO=gerar (esta execução produz o log do commit de conteúdo ece8496615d29f80c580ed7419342f6d8611b7e1); não conta no total
+N/A   rastreabilidade: MODO=gerar (esta execução produz o log do commit de conteúdo e0a619168294ab068b33b9c8feb750fe7db1bbfb); não conta no total
 verificações: 10/10
 # código de saída: 0
 
@@ -75,7 +75,7 @@ OK    autoteste do scanner: literal não terminado
 OK    autoteste do scanner: identificador entre aspas não terminado
 OK    autoteste do scanner: comentário de bloco não terminado
 OK    autoteste do scanner: dólar não terminado
-OK    autoteste do scanner: barra invertida em literal comum
+OK    autoteste do scanner: barra invertida que muda a fronteira do literal entre scs on e off
 OK    autoteste do scanner: ';' dentro de parênteses
 OK    autoteste do scanner: parêntese não fechado
 OK    autoteste do scanner: BEGIN ATOMIC
@@ -93,11 +93,64 @@ OK    autoteste do scanner: pareamento × scanner: registro com literal ambíguo
 OK    autoteste do scanner: pareamento × scanner: dólar com dígitos: 2ª instrução pareia com a 2ª saída
 OK    autoteste do scanner: pareamento × scanner: dólar com dígitos: 2ª instrução não aceita a 1ª saída
 OK    autoteste do scanner: pareamento × scanner: entrada do caso com duas instruções → sem conferência
+OK    autoteste do scanner (rev. 4): U&/scs: U&'...' no início da instrução
+OK    autoteste do scanner (rev. 4): U&/scs: U&'...' depois de espaço
+OK    autoteste do scanner (rev. 4): U&/scs: U&'...' depois de vírgula
+OK    autoteste do scanner (rev. 4): U&/scs: U&'...' depois de parêntese
+OK    autoteste do scanner (rev. 4): U&/scs: U&'...' depois do operador &
+OK    autoteste do scanner (rev. 4): U&/scs: U&'...' depois de comentário de bloco
+OK    autoteste do scanner (rev. 4): U&/scs: u&'...' minúsculo
+OK    autoteste do scanner (rev. 4): U&/scs: U&'...' com barra antes da aspa final (a barra não escapa a aspa)
+OK    autoteste do scanner (rev. 4): U&/scs: U&'...' com barra dupla e ';' depois
+OK    autoteste do scanner (rev. 4): U&/scs: U&'...' UESCAPE com ';' na string
+OK    autoteste do scanner (rev. 4): U&/scs: identificador colado a U&: literal comum, sem barra
+OK    autoteste do scanner (rev. 4): U&/scs: identificador colado a U&, barra antes da aspa: lido como comum, a fronteira muda com scs → NAO_SUPORTADO (lido como U& seria aceito: prova que não é classificado como Unicode)
+OK    autoteste do scanner (rev. 4): U&/scs: operador & seguido de literal comum
+OK    autoteste do scanner (rev. 4): U&/scs: operador & seguido de literal comum com barra antes da aspa
+OK    autoteste do scanner (rev. 4): U&/scs: U& separado da aspa por espaço: identificador U, operador &, literal comum
+OK    autoteste do scanner (rev. 4): U&/scs: U& separado por espaço, barra antes da aspa
+OK    autoteste do scanner (rev. 4): U&/scs: U& colado a número (PG >= 15 recusa; antes separava)
+OK    autoteste do scanner (rev. 4): U&/scs: U& colado a '$' (fim de corpo dólar ou identificador com $)
+OK    autoteste do scanner (rev. 4): U&/scs: E colado a número
+OK    autoteste do scanner (rev. 4): U&/scs: identificador terminado em e antes da aspa: literal comum
+OK    autoteste do scanner (rev. 4): U&/scs: B'' com barra: bits não têm escape em scs on nem off
+OK    autoteste do scanner (rev. 4): U&/scs: literal comum com barra no meio: mesma fronteira em on e off
+OK    autoteste do scanner (rev. 4): U&/scs: literal comum com barra antes da aspa: fronteiras diferentes
+OK    autoteste do scanner (rev. 4): U&/scs: barra e aspas duplicadas junto ao fim: fronteiras diferentes
+OK    autoteste do scanner (rev. 4): U&/scs: E'' com barra antes da aspa: mesma leitura em on e off
+OK    autoteste do scanner (rev. 4): U&/scs: só U& (off descartada pelo PG) e sem barra: leitura on vale
+OK    autoteste do scanner (rev. 4): U&/scs: combinado: U&, & com literal comum, identificador colado, comentário e dólar com dígitos
+OK    autoteste do scanner (rev. 4): pareamento × U&/scs: 3ª instrução pareia com a 3ª saída
+OK    autoteste do scanner (rev. 4): pareamento × U&/scs: 3ª instrução não aceita a 2ª saída
+OK    autoteste do scanner (rev. 4): pareamento × U&/scs: 2ª instrução (& + literal comum) pareia com a 2ª saída
+OK    autoteste do scanner (rev. 4): pareamento × U&/scs: 1ª instrução (U&) não aceita a 2ª saída
+OK    autoteste do scanner (rev. 4): pareamento × U&/scs: pedaço partido pelo ; da string U& não é instrução
+OK    autoteste do scanner (rev. 4): pareamento × U&/scs: identificador colado a U& com barra → sem conferência
+OK    autoteste do scanner (rev. 4): pareamento × U&/scs: U& colado a número → sem conferência
+OK    autoteste do scanner (rev. 4): demonstração: revisão 3 lia xU&'a\' como string Unicode e dividia em 2 (correto: NAO_SUPORTADO)
+OK    autoteste do scanner (rev. 4): demonstração: revisão 3 lia 1U&'a\' como string Unicode (correto: NAO_SUPORTADO, depende da versão)
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: U&' no início do token é string Unicode
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: depois de parêntese e de vírgula
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: depois do operador &: 3 & 1
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: u& minúsculo
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: depois de comentário
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: barra dupla na string Unicode
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: UESCAPE
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: identificador colado: xU, operador &, literal comum
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: espaço depois de U&: identificador U
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=off: U&'...' recusado com scs off
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: U& colado a número: recusado no 16 (dependente de versão)
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: E colado a número
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: on: a barra não escapa; a fronteira fica em 'a\'
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=off: off: a barra escapa a aspa; outra fronteira
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: barra no meio: mesma fronteira; valor 3 em on
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=off: barra no meio: mesma fronteira; valor 2 em off
+OK    confirmação no PostgreSQL: PostgreSQL 16.15 scs=on: B'' é cadeia de bits
 OK    cruzamento no material publicado: 6326 saídas de outros registros como candidata; aprovadas pela regra nova: 0 (pares caso×registro ignorados por forma não suportada pelo scanner: 48)
 OK    cruzamento: a regra antiga (revisão 1) aprovaria 6246 de 6326 (defeito confirmado)
 
 # SHA-256 dos arquivos verificados (todos os arquivos versionados da pasta, menos este log e o SHA256SUMS)
-# sha256 2d2cea39b3ce1d5d12b16a6274b531088868640b4de0b48c3912bdb32d370693  DESENHO-E2.md
+# sha256 1e3809f9899a69c7ff0596aba5bc2639ae40a15eb0d0dc95c65ef0b806bb3679  DESENHO-E2.md
 # sha256 c73afc08551e8a93e649671fa01fa9cedb6854bc872c91390c9337f7606fde36  REGISTRO-ENCERRAMENTO-E1.md
 # sha256 64096cdc09604d74e8620da247b3b9690493c81b90940e09683a6d2de0657d64  anexo-reproducao-e1-rev1.log
 # sha256 6e3e798fa137d523cf997e27139abfa691b1f42700e0310c9d4ae6fda25abea5  extrai-identificadores-e2.py
@@ -107,25 +160,6 @@ OK    cruzamento: a regra antiga (revisão 1) aprovaria 6246 de 6326 (defeito co
 # sha256 50b84978e3a35b63e1c4d0c196a9841dd47fc8c4c8f6b33d4276b3259a8a2d90  projecao-exposicao-e2.tsv
 # sha256 2bc51881eb35039cbbb77809e697ba9602df97c19578b43231b33a808bfeb0ec  projeta-exposicao-e2.py
 # sha256 bd629132eb59964203e3aa87d8fa38cff1db2223bf785f881e4c400776796cd8  resultado-verificacao-e2.tsv
-# sha256 8f501cb9a8a100643b1274ae0c1dc6b092e5e3963e714bb387aa3e30e5248f20  tabela-conferencias-e2.md
+# sha256 6df77d3a0473b0a5a8f178e39b44c80c553ce8e7a3fc212e8dc62c57c589b651  tabela-conferencias-e2.md
 # sha256 9007564a20e0879f03d04098ad0290b88d046cd10fbf9490e41616a04a2d0819  verifica-desenho-e2.sh
-# sha256 b710149c0168efec941b0c4401b12d749f47f7d03fe3257edcd0d6d5b47a43fd  verifica-matriz-e2.py
-
-# ================================================================================================
-# FASE 2 — modo estrito no checkout 549ad655d3d94ca07feaa3cdcce9b6cccd156f86 (evidência da fase 1; conteúdo ece8496 inalterado)
-# data: 2026-12-09 11:37 UTC; executada pelo próprio processo de validação, não pelo auditor
-# PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
-OK    commit da pasta de auditoria = 2e59ed3
-OK    diff desde o head aprovado da E1 só em auditoria/h3b-r10-e2-desenho/
-OK    artefatos da E1 intactos (SHA256SUMS da E1)
-OK    matriz regenerada idêntica
-OK    matriz conferida no PostgreSQL e no material publicado (conferências de consistência, não testes da E2)
-OK    resultado da verificação idêntico (resultado-verificacao-e2.tsv)
-OK    tabela de totais idêntica (tabela-conferencias-e2.md)
-OK    tabela embutida no DESENHO-E2.md = tabela-conferencias-e2.md (byte a byte)
-OK    inventário de identificadores reais idêntico
-OK    projeção de exposição idêntica (902 pares em 4 formas adjacentes, todos NENHUM)
-OK    diff entre o commit de conteúdo do log (ece8496615d29f80c580ed7419342f6d8611b7e1) e o HEAD só em reproducao-desenho-e2.log e SHA256SUMS
-OK    SHA-256 registrados no log = arquivos atuais
-verificações: 12/12
-# código de saída: 0
+# sha256 a7371033aed64a645a4111c2cde019704bf9ddc80e0c76ab42c70817cf63c184  verifica-matriz-e2.py
