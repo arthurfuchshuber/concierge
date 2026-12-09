@@ -1384,7 +1384,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
       </Dialog>
 
       <Dialog open={!narrow && !!adding} onOpenChange={(v) => !v && setAdding(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Adicionar Linha / Campo</DialogTitle>
           </DialogHeader>

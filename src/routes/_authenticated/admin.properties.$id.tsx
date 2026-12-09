@@ -2803,9 +2803,9 @@ export function RecGroup({
             <DialogHeader>
               <DialogTitle>Nova Categoria</DialogTitle>
             </DialogHeader>
-            <p className="text-xs text-muted-foreground">
+            <DialogDescription className="text-xs text-muted-foreground">
               Os {selectedIdx.size} ponto(s) selecionado(s) vão para esta categoria — ela vale só para este guia.
-            </p>
+            </DialogDescription>
             <Input
               autoFocus
               value={newMoveCatName}

@@ -85,7 +85,7 @@ import {
   Building2,
   Layers,
 } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -3170,6 +3170,7 @@ function Guide({ data }: { data: GuideOk }) {
                     : "Seu último dia por aqui";
                 })()}
               </DialogTitle>
+              <DialogDescription className="sr-only">Instruções de saída da residência</DialogDescription>
             </div>
           </div>
           <div className="sg-elegant-scroll max-h-[45dvh] overflow-y-auto px-4 pb-2">
@@ -3235,9 +3236,9 @@ function Guide({ data }: { data: GuideOk }) {
             <DialogTitle className="font-display text-[22px] font-semibold leading-[1.5] tracking-tight">
               {quickDialog === "saida" ? "Saída" : "Chegada"}
             </DialogTitle>
-            <p className="mt-1 text-[13px] leading-[1.5] text-muted-foreground">
+            <DialogDescription className="mt-1 text-[13px] leading-[1.5] text-muted-foreground">
               {quickDialog === "saida" ? saidaDesc : checkinDesc}
-            </p>
+            </DialogDescription>
           </div>
           <div className="px-6 pb-8">
             <button
@@ -3308,9 +3309,9 @@ function LocWifiDialog({
           <DialogTitle className="font-display text-[22px] font-semibold leading-[1.5] tracking-tight">
             Localização & Wi-Fi
           </DialogTitle>
-          <p className="mt-1 text-[13px] leading-[1.5] text-muted-foreground">
+          <DialogDescription className="mt-1 text-[13px] leading-[1.5] text-muted-foreground">
             Onde estamos e como se conectar.
-          </p>
+          </DialogDescription>
         </div>
         <div className="sg-elegant-scroll max-h-[62vh] space-y-6 overflow-y-auto px-6 pb-8">
           {hasLoc && (
@@ -3499,6 +3500,7 @@ function ResidenciaCard({
                 {residenciaIcon(item.title)}
               </span>
               <DialogTitle className="font-serif text-xl leading-tight">{item.title}</DialogTitle>
+              <DialogDescription className="sr-only">{item.description || item.title}</DialogDescription>
             </div>
           </DialogHeader>
           <div className="space-y-3 mt-1">
@@ -3802,13 +3804,13 @@ const SECTION_TONES = {
     glow: "shadow-blue-500/8",
   },
   green: {
-    border: "border-amber-400/18",
+    border: "border-success/20",
     bg: "bg-white/[0.035]",
-    iconBg: "bg-amber-400/12",
-    iconRing: "border-amber-300/22",
-    icon: "text-amber-200",
-    accent: "text-amber-100",
-    glow: "shadow-amber-500/8",
+    iconBg: "bg-success/15",
+    iconRing: "border-success/30",
+    icon: "text-success",
+    accent: "text-success",
+    glow: "shadow-success/10",
   },
   purple: {
     border: "border-violet-500/18",
@@ -4054,8 +4056,8 @@ function SectionCard({
           <span
             className={`absolute top-3 right-3 z-10 rounded-[0.3rem] px-2 py-0.5 text-[9.5px] font-black uppercase tracking-tighter ${
               isDark
-                ? "bg-amber-400 text-black shadow-[0_0_12px_rgba(251,191,36,0.5)]"
-                : "bg-amber-500 text-white"
+                ? "bg-warning text-warning-foreground shadow-[0_0_12px_rgba(251,191,36,0.5)]"
+                : "bg-warning text-warning-foreground"
             }`}
           >
             {badge}
@@ -6014,11 +6016,11 @@ function AccessCodesStrip({
                   <DialogTitle className="font-display text-[17px] font-bold leading-[1.5] tracking-normal">
                     Como acessar a residência
                   </DialogTitle>
-                  <p className="text-[11.5px] text-muted-foreground leading-[1.5]">
+                  <DialogDescription className="text-[11.5px] text-muted-foreground leading-[1.5]">
                     {hasGateBlock && hasLockBlock
                       ? `Orientações para ${gLabel.toLowerCase()} e ${lLabel.toLowerCase()}.`
                       : `Orientações para ${(hasGateBlock ? gLabel : lLabel).toLowerCase()}.`}
-                  </p>
+                  </DialogDescription>
                 </div>
               </div>
             </div>
@@ -6169,10 +6171,10 @@ function PinDialog({
             <DialogTitle className="font-serif text-[20px] leading-tight tracking-tight">
               Código de Visualização
             </DialogTitle>
-            <p className="text-[12.5px] text-muted-foreground leading-relaxed px-2">
+            <DialogDescription className="text-[12.5px] text-muted-foreground leading-relaxed px-2">
               Digite o código de visualização enviado pelo anfitrião para obter as senhas de acesso
               do imóvel.
-            </p>
+            </DialogDescription>
           </DialogHeader>
         </div>
         <form onSubmit={submit} className="px-6 pb-6 pt-3 space-y-3">
@@ -6326,6 +6328,7 @@ function AccessInstructionsSection({
           onContextMenu={(e) => e.preventDefault()}
         >
           <DialogTitle className="sr-only">Visualização da mídia</DialogTitle>
+          <DialogDescription className="sr-only">Visualização ampliada da foto ou vídeo</DialogDescription>
           {preview && (
             <div className="relative w-full max-h-[80vh] grid place-items-center select-none">
               {preview.type === "video" ? (
