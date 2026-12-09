@@ -123,3 +123,31 @@ CONFLITO Y05 ORACULO oráculo aceita ['MASCARADO']; E3 projeta OMITIDO (CONFLITO
 # sha256 b78f61e7e5ef8088c96345d7d0e8d1417c65eb18b24eed963e843f9487e70fdc  tabela-diferencas-r9-e3.md
 # sha256 e6f6889ada582171da86b3f79b11c1ba251e670b79eadb49711b793b5e4ff2fb  verifica-desenho-e3.sh
 # sha256 cb6ffb8ec6bc7de609605a83dc58796b34a0b3587df51c51f92c1a963aa6961f  verifica-matriz-e3.py
+
+# ================================================================================================
+# FASE 2 — modo estrito no checkout 1df59b29238665b1b2f8247d9d09eb6808971528 (evidência da fase 1; conteúdo d645ec7 inalterado)
+# data: 2026-12-09 14:55 UTC; executada pelo próprio processo de validação, não pelo auditor
+# PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+OK    commit da pasta de auditoria = 2e59ed3
+OK    commit-base = head aprovado da E2 (00b0d1b) e ancestral do HEAD
+OK    diff desde 00b0d1b só em auditoria/h3b-r10-e3-desenho/
+OK    artefatos da E1 intactos (SHA256SUMS da E1)
+OK    artefatos da E2 aprovada intactos (SHA256SUMS da E2)
+OK    matriz regenerada idêntica
+OK    linha de base E1/R9 regenerada (motor r9 exato, PostgreSQL local)
+OK    linha de base idêntica (linha-de-base-e3.tsv)
+OK    matriz conferida (consistência, não testes da E3)
+OK    resultado da verificação idêntico (resultado-verificacao-e3.tsv)
+OK    tabelas geradas idênticas
+OK    tabela embutida no DESENHO-E3.md = tabela-conferencias-e3.md (byte a byte)
+OK    tabela embutida no DESENHO-E3.md = tabela-diferencas-r9-e3.md (byte a byte)
+OK    98 casos idênticos ao head auditado 6943679 (gerador e matriz sem mudança)
+OK    6 casos de injeção de falha explícitos e sem conferência executável
+OK    R30 segue CONFLITO declarado; G8d segue supersede proposto
+OK    44 autotestes de E1_PREMISSA OK (coerência diagnóstico × decisão incluída)
+OK    referências cruzadas: todo arquivo citado nos documentos existe
+OK    projeção no material real idêntica (0 G6c com fragmento, 0 chave dinâmica, 0 EXECUTE)
+OK    diff entre o commit de conteúdo do log (d645ec750542eee636e4e4b986e179d674e9cad4) e o HEAD só em reproducao-desenho-e3.log e SHA256SUMS
+OK    SHA-256 registrados no log = arquivos atuais
+verificações: 21/21
+# código de saída: 0
