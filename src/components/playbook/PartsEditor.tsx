@@ -98,7 +98,7 @@ export function PartsEditor({
           <section
             key={g.id}
             aria-label={g.title}
-            className="relative rounded-xl border border-foreground/[0.07] bg-[var(--card-surface)] py-3 pl-4 pr-3 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-l-xl before:bg-[#8d857f] before:content-['']"
+            className="relative rounded-xl border border-foreground/[0.07] bg-[var(--card-surface)] py-3 pl-4 pr-3 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-l-xl before:bg-muted-foreground/40 before:content-['']"
           >
             <div className="mb-2.5 text-[13px] font-bold leading-[18px] text-foreground">{g.title}</div>
             <div className={`grid gap-2.5 ${single || visible.some((d) => d.kind === "bool") ? "grid-cols-1" : "grid-cols-2"}`}>

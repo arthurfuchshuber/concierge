@@ -172,7 +172,7 @@ function Stepper({ status }: { status: string }) {
             }
           >
             {st === "done" ? (
-              <span className="relative z-10 grid size-[22px] place-items-center rounded-full bg-[#1f2d27]">
+              <span className="relative z-10 grid size-[22px] place-items-center rounded-full bg-[color-mix(in_oklab,var(--color-success)_15%,var(--panel))]">
                 <Check className="size-3" style={{ color: SAGE }} strokeWidth={2.6} />
               </span>
             ) : st === "now" ? (
@@ -180,7 +180,7 @@ function Stepper({ status }: { status: string }) {
                 <i className="size-2 rounded-full" style={{ background: SAGE }} />
               </span>
             ) : st === "bad" ? (
-              <span className="relative z-10 grid size-[22px] place-items-center rounded-full bg-[#2d2124]">
+              <span className="relative z-10 grid size-[22px] place-items-center rounded-full bg-[color-mix(in_oklab,var(--color-destructive)_15%,var(--panel))]">
                 <X className="size-3" style={{ color: ROSE }} strokeWidth={2.6} />
               </span>
             ) : (

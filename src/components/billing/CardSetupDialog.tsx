@@ -197,7 +197,7 @@ export function CardSetupDialog({
           </Label>
         </div>
         {error ? (
-          <p role="alert" className="text-[12px] font-medium leading-[1.45] text-[#e5484d]">
+          <p role="alert" className="text-[12px] font-medium leading-[1.45] text-destructive">
             {error}
           </p>
         ) : null}

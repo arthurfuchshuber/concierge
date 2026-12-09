@@ -43,7 +43,7 @@ describe("IntegracoesPage — sem flash de cards desconectados", () => {
     expect(screen.getAllByTestId("integration-skeleton").length).toBeGreaterThan(0);
     expect(screen.queryByText("Conectar")).toBeNull();
     expect(screen.queryByText("Não conectada")).toBeNull();
-    expect(container.querySelector(".bg-emerald-500")).toBeNull();
+    expect(container.querySelector(".bg-success")).toBeNull();
   });
 
   it("skeleton mobile usa a mesma casca e altura h-[108px]", () => {
@@ -60,7 +60,7 @@ describe("IntegracoesPage — sem flash de cards desconectados", () => {
     resolvers.gcal({ connected: false });
     await waitFor(() => expect(screen.queryAllByTestId("integration-skeleton")).toHaveLength(0));
     expect(screen.getAllByText("Gerenciar").length).toBeGreaterThan(0);
-    expect(container.querySelector(".bg-emerald-500.w-\\[3px\\]")).not.toBeNull();
+    expect(container.querySelector(".bg-success.w-\\[3px\\]")).not.toBeNull();
     expect(screen.getAllByText("Conectar").length).toBeGreaterThan(0);
   });
 

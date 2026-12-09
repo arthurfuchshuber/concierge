@@ -258,7 +258,7 @@ function ListingCard({
         <span
           className={cn(
             "absolute inset-y-0 left-0 w-[3px]",
-            on ? "bg-emerald-500" : "bg-[#c4c4cc] dark:bg-[#9a9aa2]",
+            on ? "bg-success" : "bg-muted-foreground/30",
           )}
         />
       </span>
