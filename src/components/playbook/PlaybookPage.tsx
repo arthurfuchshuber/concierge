@@ -1488,7 +1488,7 @@ function EditField({ row, draft, onChange, placeholder }: { row: PlaybookRow; dr
     );
   }
   if (row.edit === "int") {
-    return <input inputMode="numeric" value={draft} onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))} className={`h-10 ${base}`} />;
+    return <input inputMode="numeric" aria-label={row.label || "Valor numérico"} placeholder="0" value={draft} onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))} className={`h-10 ${base}`} />;
   }
   return <AutoGrowField value={draft} onChange={onChange} placeholder={placeholder} />;
 }

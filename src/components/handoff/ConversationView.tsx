@@ -976,6 +976,8 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
                       value={editingText}
                       onChange={(e) => setEditingText(e.target.value)}
                       rows={3}
+                      aria-label="Editar mensagem"
+                      placeholder="Mensagem…"
                       className="w-full min-w-[220px] rounded-lg border-0 bg-background p-2 text-sm text-foreground"
                     />
                     <div className="flex items-center justify-end gap-2">
@@ -1409,7 +1411,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
                 </div>
                 {editingId === n.id ? (
                   <div className="space-y-1">
-                    <textarea value={editingText} onChange={(e) => setEditingText(e.target.value)} rows={3} className="w-full rounded-lg border-0 bg-background p-2 text-[12.5px]" />
+                    <textarea value={editingText} onChange={(e) => setEditingText(e.target.value)} rows={3} aria-label="Editar mensagem" placeholder="Mensagem…" className="w-full rounded-lg border-0 bg-background p-2 text-[12.5px]" />
                     <div className="flex justify-end gap-2">
                       <button type="button" className="text-[11px] opacity-70" onClick={() => setEditingId(null)}>
                         Cancelar

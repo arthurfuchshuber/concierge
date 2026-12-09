@@ -2889,6 +2889,7 @@ export function RecGroup({
                   >
                     <input
                       type="checkbox"
+                      aria-label={`Selecionar todos os pontos da categoria ${cat}`}
                       checked={allInGroup}
                       onChange={() =>
                         setSelectedIdx((s) => {
@@ -2943,6 +2944,7 @@ export function RecGroup({
                             <div className="flex items-center gap-2.5 px-3 py-2.5">
                               <input
                                 type="checkbox"
+                                aria-label={`Selecionar ponto ${r.name || "sem nome"}`}
                                 checked={checked}
                                 onChange={() => toggleSelect(idx)}
                                 className="size-4 accent-current shrink-0"

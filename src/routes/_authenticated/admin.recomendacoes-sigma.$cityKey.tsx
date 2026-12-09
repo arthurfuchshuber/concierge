@@ -352,6 +352,8 @@ function MarketplaceTab({ cityKey, items, refresh }: { cityKey: string; items: A
             <div className="flex items-center gap-2">
               <input
                 defaultValue={m.label}
+                aria-label="Rótulo do link"
+                placeholder="Rótulo do link"
                 onBlur={(e) => { if (e.target.value !== m.label) updFn({ data: { id: m.id, patch: { label: e.target.value } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar o link."))); }}
                 className="flex-1 bg-transparent text-sm font-medium outline-none"
               />
@@ -361,12 +363,15 @@ function MarketplaceTab({ cityKey, items, refresh }: { cityKey: string; items: A
             </div>
             <input
               defaultValue={m.url}
+              aria-label="URL do link"
+              placeholder="https://..."
               onBlur={(e) => { if (e.target.value !== m.url) updFn({ data: { id: m.id, patch: { url: e.target.value } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar a URL."))); }}
               className="w-full bg-transparent text-xs text-blue-300 outline-none"
             />
             <textarea
               defaultValue={m.description ?? ""}
               placeholder="Descrição"
+              aria-label="Descrição do link"
               onBlur={(e) => { if (e.target.value !== (m.description ?? "")) updFn({ data: { id: m.id, patch: { description: e.target.value || null } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar a descrição."))); }}
               className="w-full bg-transparent text-xs text-muted-foreground outline-none resize-none"
               rows={2}
@@ -418,6 +423,8 @@ function FaqsTab({ cityKey, items, refresh }: { cityKey: string; items: Awaited<
             <div className="flex items-start gap-2">
               <input
                 defaultValue={f.question}
+                aria-label="Pergunta frequente"
+                placeholder="Pergunta…"
                 onBlur={(e) => { if (e.target.value !== f.question) updFn({ data: { id: f.id, patch: { question: e.target.value } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar a pergunta."))); }}
                 className="flex-1 bg-transparent text-sm font-medium outline-none"
               />
@@ -427,6 +434,8 @@ function FaqsTab({ cityKey, items, refresh }: { cityKey: string; items: Awaited<
             </div>
             <textarea
               defaultValue={f.answer}
+              aria-label="Resposta frequente"
+              placeholder="Resposta…"
               onBlur={(e) => { if (e.target.value !== f.answer) updFn({ data: { id: f.id, patch: { answer: e.target.value } } }).then(refresh).catch((err) => toast.error(friendlyErrorMessage(err, "Não foi possível salvar a resposta."))); }}
               className="w-full bg-transparent text-xs text-muted-foreground outline-none resize-none"
               rows={3}
