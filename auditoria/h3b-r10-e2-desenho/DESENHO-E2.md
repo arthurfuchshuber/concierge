@@ -1,4 +1,4 @@
-# H3-b · R10 · E2: desenho (diagnóstico e especificação), revisão corretiva 1
+# H3-b · R10 · E2: desenho (diagnóstico e especificação), revisão corretiva 2
 
 Este documento é **só desenho**. A E2 **não está autorizada para implementação**, e não existe nenhuma linha de
 código da E2. Os scripts desta pasta só fazem duas coisas, ambas em sessões read-only:
@@ -15,27 +15,27 @@ Restrições respeitadas:
 - R9, R9A, os 4 blocos e a `main` intocados;
 - sem PR, merge, migration ou produção.
 
-**Revisão corretiva 1 (auditoria preliminar de 09/12/2026).** Mudanças desta versão:
+**Revisão corretiva 2 (auditoria independente de 09/12/2026, sobre o head `6c1da8f`).** Mudanças desta versão:
 
-- separação entre casos especificados, conferências de consistência e testes de comportamento (§3);
-- associação exata dos segmentos dinâmicos, com INDETERMINADO (§2.6);
-- identificadores `U&"…"` e `UESCAPE` (§2.3);
-- garantias da decodificação, codificação e versões (§2.2);
-- PAPEL e POS ampliados (§2.4), com CE3/CE4 atualizados (§5);
-- conclusão da projeção limitada aos contextos examinados (§7);
-- decisões D-E2-1 a D-E2-10 justificadas (§8);
-- limitações (§10).
+| Item da auditoria | O que mudou | Onde |
+|---|---|---|
+| 1. Conferência PUBLICADO | Par exato entrada × saída **no mesmo registro publicado** (origem `id#grupo`), instrução por instrução; sem busca global por substring; sem par inequívoco → `SEM_CONFERENCIA`. Nova conferência `PUBLICADO_DIVERGE`, 6 casos ALIN que usam saída de **outra** entrada, 18 autotestes do pareamento e um cruzamento com 6.382 saídas de outros registros (0 aprovadas; a regra da revisão 1 aprovaria 6.286) | §3.1, `verifica-matriz-e2.py`, A08–A09, A12–A16 |
+| 2. Números de NOME | A tabela de totais deixou de ser escrita à mão: `tabela-conferencias-e2.md` é gerada pelo verificador e embutida aqui; a reprodução confere que a cópia embutida é idêntica | §3 |
+| 3. PAPEL adversarial | 26 casos adversariais (P27–P52) e conferência executável `LISTA_V3` contra a lista exata do v3; lista do v3 inalterada | §2.4, CE3 |
+| 4. Homóglifos | D-E2-3 revista: acento latino legítimo é classificado pelo esqueleto; a política conservadora (AMBIGUO) vale só para o que não decompõe em ASCII + marca. 19 casos novos quantificam acertos e FP; conferência `PG_ESQUELETO` | §2.3.1, D-E2-3, N53–N71 |
+| 5. `concat`/`concat_ws` | Contrato fechado (§2.5.1): todos os argumentos constantes, `NULL` pela semântica do PG, casts permitidos, formas não dobradas e motivos de `NAO_DOBRAVEL`. 30 casos DOBRA novos e 3 DIN. **Achado:** a E1 aprovada não vê `concat`/`concat_ws` com variável como segmento dinâmico (R-C1) | §2.5.1, D-E2-6, F15–F44, G40–G42 |
+| 6. Rastreabilidade da reprodução | O log registra o commit do conteúdo verificado e o SHA-256 de cada arquivo verificado; o commit seguinte só acrescenta o log e o `SHA256SUMS`, e o `verifica-desenho-e2.sh` confere isso | Anexo |
 
 | Item | Valor |
 |---|---|
 | Branch | `auditoria/h3b-r10-e2-desenho`, criada do head aprovado da E1 (`65cc421`) |
 | Pasta | `auditoria/h3b-r10-e2-desenho/` (único diretório tocado) |
 | Encerramento da E1 | [`REGISTRO-ENCERRAMENTO-E1.md`](REGISTRO-ENCERRAMENTO-E1.md) |
-| Matriz proposta | [`matriz-e2-proposta.tsv`](matriz-e2-proposta.tsv): **207 casos especificados** (eram 147) |
-| Verificação de consistência | [`resultado-verificacao-e2.tsv`](resultado-verificacao-e2.tsv): 135 casos com conferência executável hoje, 144 conferências OK, 0 falha; **72 casos sem conferência executável**; **0 testes de comportamento** (§3) |
-| Material real | [`inventario-identificadores-reais.tsv`](inventario-identificadores-reais.tsv) (1.276 identificadores), [`projecao-exposicao-e2.tsv`](projecao-exposicao-e2.tsv) (902 pares em 4 formas adjacentes) |
+| Matriz proposta | [`matriz-e2-proposta.tsv`](matriz-e2-proposta.tsv): **290 casos especificados** (eram 207 na revisão 1 e 147 no primeiro desenho) |
+| Verificação de consistência | [`resultado-verificacao-e2.tsv`](resultado-verificacao-e2.tsv) e [`tabela-conferencias-e2.md`](tabela-conferencias-e2.md): 248 casos com conferência executável hoje, 257 conferências OK, 0 falha; **42 casos sem conferência executável**; 25 conferências globais OK; **0 testes de comportamento** (§3) |
+| Material real | [`inventario-identificadores-reais.tsv`](inventario-identificadores-reais.tsv) (1.276 identificadores, nenhum com caractere não ASCII), [`projecao-exposicao-e2.tsv`](projecao-exposicao-e2.tsv) (902 pares em 4 formas adjacentes) |
 | PostgreSQL local das conferências | **PostgreSQL 16.15** (Ubuntu 16.15-0ubuntu0.24.04.1, x86_64), `server_encoding = UTF8` |
-| PostgreSQL de produção | **Versão e codificação desconhecidas** (pendência desde o desenho v1). Não consultei a produção. A consulta só leitura `select version(); show server_encoding;` cabe ao titular, se ele quiser |
+| PostgreSQL de produção | **Versão e codificação desconhecidas** (pendência desde o desenho v1). Não consultei a produção. A consulta só leitura `select version(); show server_encoding;` cabe ao titular, se ele quiser. A §2.3.1 passou a depender dela (`normalize` existe a partir do PostgreSQL 13) |
 
 ## 1. Diagnóstico dos requisitos semânticos
 
@@ -138,29 +138,93 @@ Um identificador `U&"…"` **nunca é ignorado** pela classificação.
 A classe INDETERMINADO entra no rastreio da E3 como "sensibilidade desconhecida". O G5 já omite esses campos na E1,
 e a E2 não muda isso.
 
-### 2.3.1 [N] Nomes (5.3 do v3)
+### 2.3.1 [N] Nomes (5.3 do v3) e caracteres não ASCII
 
 - **Identificador sem aspas:** dobra ASCII.
 - **Entre aspas:** mantém a caixa para o papel e dobra para a classificação.
 - **`U&"…"`:** como na §2.3.
 - **Quebra em componentes:** por `_ - .`, espaço (D-E2-4) e fronteira camelCase (`OAuth` é uma palavra). Descarta o
   prefixo `v`/`p`/vazio, só para a sensibilidade.
-- **Homóglifos (D-E2-3):** letra não ASCII misturada a letra ASCII no mesmo componente → AMBIGUO.
 - **Literais:** valor decodificado e dobrado, quebrado por qualquer não alfanumérico e por camelCase, **nunca por
   continência**.
 - **Léxicos:** completos, congelados em `lexico-e2.tsv` antes do código. A grafia das classes é a do v3 (`AMBIGUO`).
 
+**Caracteres não ASCII (D-E2-3, revista).** A revisão 1 dava AMBIGUO a todo componente que misturasse letra ASCII e
+não ASCII. Isso pegava também nomes legítimos com acento, como `autenticação_token`. A regra agora separa três casos,
+sem tabela de confusáveis e sem dependência externa. O único insumo é a decomposição canônica (NFD) do próprio
+PostgreSQL:
+
+1. **Esqueleto.** `esq = regexp_replace(normalize(nome, NFD), E'([A-Za-z])[\\u0300-\\u036F]+', E'\\1', 'g')`: decompõe
+   e tira as marcas combinantes (U+0300–U+036F) que vêm depois de uma letra ASCII. A conferência `PG_ESQUELETO`
+   calcula esse valor no PostgreSQL 16.15 para cada caso.
+2. **Acento latino legítimo** (`esq` só tem ASCII): o nome é classificado **pelo esqueleto**, com as regras normais
+   da 5.3, e **não** vira AMBIGUO.
+   - `autenticação_token` → `autenticacao_token` → FORTE (N53).
+   - `configuração`, `descrição_curta`, `nome_usuário`, `café_status` → NENHUM (N54–N57). Na revisão 1, os quatro
+     davam AMBIGUO, ou seja, FP.
+   - O mesmo mecanismo desfaz o disfarce por diacrítico: `pàssword`, `pa`+U+0307+`ssword` → `password` → FORTE
+     (N59, N60); `äpi_key` → `api_key` (N61).
+3. **Qualquer outro caractere fora do ASCII** (`esq` ainda tem não ASCII) → **AMBIGUO**. Isto é uma **política
+   conservadora de caracteres**, não uma detecção específica de homóglifos. Ela alcança:
+   - homóglifos de outro alfabeto: `pаssword` com а cirílico (N44), `api_kеy` (N52), `αpi_key` grego (N65);
+   - confusáveis de script inteiro: `кеу`, todo em cirílico, parece `key` (N63);
+   - largura total `ｐａｓｓｗｏｒｄ` (N66) e a ligadura `ﬁ` (N62), que só a NFKD converteria;
+   - caracteres invisíveis de formatação: U+200B (N67);
+   - **e também nomes legítimos** que geram FP. São letras latinas que não decompõem: `größe`, `straße_id` (ß),
+     `øre_valor` (ø), `ınput_tokens` (ı, que daria FRACO e vira AMBIGUO) (N68–N71). Também nomes inteiros em outro
+     alfabeto, como `пароль` (N64).
+
+**Impacto quantificado.** No material real, nenhum dos 1.276 identificadores tem caractere não ASCII, então o FP
+medido é 0. O FP potencial está nos 5 casos N64 e N68–N71, deixados de propósito na matriz como `FP DA POLÍTICA`.
+Contra a regra da revisão 1, a nova regra deixa de dar AMBIGUO a 5 nomes legítimos com acento (N53–N57) e passa a dar
+FORTE a 3 disfarces por diacrítico (N59–N61).
+
+**Por que não uma regra mais estreita.** Separar "latino legítimo" de "confusável" para letras como ß, ø e ı, ou
+para nomes inteiros em cirílico, exigiria uma tabela de confusáveis (UTS #39). Isso é dado externo e não auditado
+aqui. Sem ela, o lado seguro é AMBIGUO, que na E3 leva a mascarar ou omitir, nunca a liberar.
+
+**Guardas de execução da regra:**
+
+- `normalize(…, NFD)` exige `server_encoding = UTF8` e PostgreSQL ≥ 13.
+- **Codificação diferente de UTF8**, lida em tempo de execução: `normalize` não é chamado, e todo nome com byte não
+  ASCII → AMBIGUO.
+- **PostgreSQL < 13:** a função não existe, e a referência a ela falharia já na análise da consulta. Uma guarda em
+  `CASE` não resolve isso. A versão de produção tem de ser conhecida **antes da implementação**. Se for < 13, o
+  código não referencia `normalize`, e vale só o ramo conservador.
+- **Papel:** **não** usa o esqueleto (§2.4).
+
+**Limitação de idioma (R-N6).** O léxico do v3 é inglês. `senha` (N58) é NENHUM antes e depois desta revisão.
+Ampliar o léxico para outros idiomas é proposta separada, não feita aqui (D-E2-7).
+
 ### 2.4 [P] Papel e [Q] posição
 
-**Papel:** lista exata do v3, comparada depois de tirar as aspas, **sem** dobra em identificador entre aspas, **sem**
-remover `v_`/`p_` e pelo último componente de nome qualificado.
+**Papel:** a lista exata do v3 (§5.4 do `DESENHO-R10-v3.md`) **não muda**: CHAVE, VALOR e CLASSIFICADOR são os
+nomes listados lá, e qualquer outro nome é DESCONHECIDO. Nenhum classificador novo foi incluído. A comparação usa:
 
-| Caso | Papel |
+- o **último componente** de um nome qualificado (2 ou 3 partes);
+- as aspas retiradas, **sem** dobra de caixa em identificador entre aspas e **com** dobra ASCII sem aspas;
+- **sem** remover `v_`/`p_`;
+- **sem** o esqueleto da §2.3.1: um acento ou homóglifo nunca faz um nome entrar na lista;
+- **sem** busca de fragmento: `key`, `value` ou `type` dentro de um nome maior não dão papel;
+- `U&"…"` sem barra invertida igual a `"…"`. Com escape válido, papel pelo valor decodificado, só como anotação
+  (G5 continua). Com `UESCAPE` ou escape inválido, papel **INDETERMINADO**, nunca CHAVE/VALOR/CLASSIFICADOR.
+
+O papel é conservador nos dois sentidos. Dar CHAVE ou CLASSIFICADOR a mais pode **preservar** literal na E3. Por
+isso, nenhuma regra de normalização amplia a lista. Os nomes sensíveis continuam sendo pegos pela classe (§2.3.1),
+que prevalece sobre o papel (invariante 1 da 5.4).
+
+| Caso (adversariais em **negrito**) | Papel |
 |---|---|
-| `"Key"`, `"T"."Key"`, `kеy` (homóglifo), `v_value`, `keys`, `type_` | DESCONHECIDO |
-| `t.Key`, `"T"."key"`, `k` | CHAVE |
+| `"Key"`, `"T"."Key"`, `kеy`, `v_value`, `keys`, `type_`, **`U&"Key"`, `"kеy"`, `"vаlue"`, `"ｋｅｙ"`, `"public"."Value"`, `key.t`, `s.value.x`, `t."key "`, `"KEY"`, `"Kind"`, `kéy`, `válue`, `valor`, `keyword`, `monkey`, `key_value`, `value_type`, `prototype`, `entity_types`, `typed_value`** | DESCONHECIDO |
+| `t.Key`, `"T"."key"`, `k`, **`U&"key"`, `s."T".key`** | CHAVE |
 | `s.t.value`, `v` | VALOR |
-| `U&"k\0065y"` | CHAVE, como anotação (P24) |
+| **`KIND`** | CLASSIFICADOR |
+| `U&"k\0065y"`, **`U&"v\0061lue"`** | CHAVE / VALOR, como anotação (G5 aciona) |
+| **`U&"k!0065y" UESCAPE '!'`, `U&"k\D800y"`** | INDETERMINADO (G5 aciona) |
+
+A conferência `LISTA_V3` recalcula, a partir da tabela do v3 lida do pacote congelado, o papel do último componente
+de cada caso PAPEL sem escape Unicode, e compara com o esperado. Os 4 casos com escape são conferidos por `E1_G5`.
+A conferência prova que o esperado segue a lista exata. Não prova que a E2 vai seguir.
 
 **Posições:** lexicais sobre `sb_sig3`. Só as posições de **gatilho** podem ser usadas pela E3 como gatilho de R2,
 R1 ou da opção de comando.
@@ -185,14 +249,69 @@ A dobra junta operandos consecutivos de `||` quando **todos** são constantes, n
 
 - literal decodificável;
 - `chr(<número>)` validado pela §2.2.3;
-- constante com cast `::text`/`::varchar`.
+- constante com cast `::text`/`::varchar` (sem tamanho).
 
-Variável, função, `NULL`, `format()` ou `chr` inválido cortam a dobra (`NAO_DOBRAVEL`). `concat` de literais segue
-D-E2-6.
+Variável, função, `NULL`, `format()` ou `chr` inválido cortam a dobra (`NAO_DOBRAVEL`). Não há dobra parcial: em
+`'pa' || v || 'ssword'`, os literais são examinados um a um (FRAG), não juntados.
+
+### 2.5.1 Contrato de `concat` e `concat_ws` (D-E2-6)
+
+Semântica do PostgreSQL (conferida no 16.15):
+
+- `concat` ignora argumentos `NULL`: `concat('pa', NULL, 'ssword')` = `password`;
+- `concat_ws(sep, …)` pula argumentos `NULL` sem repetir o separador, e devolve `NULL` se `sep` for `NULL`;
+- `concat_ws` com só o separador e `concat()` sem argumentos são recusados.
+
+**Dobra** quando, e só quando, **todas** as condições valem:
+
+1. A função é `concat` ou `concat_ws`, sem qualificação ou com `pg_catalog.`.
+2. **Todo** argumento, **inclusive o separador**, é constante de uma destas formas:
+   - literal de texto decodificável (§2.2);
+   - `chr(<número>)` validado;
+   - `NULL`, com ou sem `::text`;
+   - cast `::text`, `::varchar` ou `CAST(… AS text|varchar)`, sem tamanho, de uma destas formas;
+   - `||` de constantes;
+   - `concat`/`concat_ws` aninhado que também dobra.
+3. O valor é calculado pela semântica acima. O resultado entra na classificação de nomes (§2.3.1) e na FRAG.
+
+**`NAO_DOBRAVEL`**, com motivo anotado:
+
+| Motivo | Forma | Casos |
+|---|---|---|
+| `variavel` | algum argumento é variável, coluna ou parâmetro (`v`, `$1`). **Separador literal não torna o resto constante** | F29–F32 |
+| `nulo` | separador `NULL`: o PG devolve `NULL`, não há nome | F33, F34, F08 |
+| `tipo_nao_texto` | argumento numérico ou booleano: a saída depende do tipo; fora do contrato | F35 |
+| `cast_restrito` | cast com tamanho (`varchar(1)` trunca: o PG dá `pssword`), `char(n)` (brancos), `name` (trunca em 63 bytes) ou outro tipo | F36–F38 |
+| `variadic` | `concat(VARIADIC ARRAY[…])` | F39 |
+| `qualificado_fora` | schema diferente de `pg_catalog` (`public.concat` é função de usuário) | F40 |
+| `collate` | `COLLATE` em argumento | F41 |
+| `erro_pg` | forma recusada pelo PG | F28, F42, F14 |
+| `subconsulta` | `(select …)` como argumento, mesmo que o PG a avalie (`api_key`) | F43 |
+| `funcao_sem_parenteses` | `current_user` e a lista da D-E2-5 | F44 |
+| `funcao_fora_da_lista` | `format` e qualquer outra função | F06 |
+
+**Segmento dinâmico.** Uma chamada `concat`/`concat_ws` com algum argumento não constante é **segmento dinâmico**
+para a anotação da §2.6, exatamente como uma cadeia `||` com variável. Valem as mesmas vias de associação EXATA e
+os mesmos motivos de INDETERMINADO (G40, G41). Se todos os argumentos são constantes, não há segmento: há dobra
+(G42).
+
+**Achado (R-C1).** A E1 aprovada **não** vê `concat`/`concat_ws` como segmento dinâmico. Em
+`v_h := concat_ws(' ', 'Bearer', v_tok);` o G6 não aciona. A conferência `E1_SEM_SEGMENTO` registra esse fato nos
+3 casos. Isto **não** muda a E1. A lacuna fica documentada como entrada para o desenho da E3, que decide se e como
+tratá-la, com auditoria e autorização próprias.
+
+Conferências nos 44 casos DOBRA:
+
+- **`PG_VALOR`**, nos 22 que dobram (13 novos): o valor esperado é o do PostgreSQL.
+- **`FORMA`**, nos 22 que não dobram (17 novos): o predicado do motivo vale para a expressão. Para `variavel`, o PG
+  recusa a expressão por coluna ou parâmetro inexistente. Para `nulo`, o PG devolve `NULL`.
+
+Nenhuma das duas prova o que a E2 vai calcular.
 
 ### 2.6 [G] Segmentos dinâmicos: associação exata
 
-Um segmento é uma cadeia `||` da E1 com operando não constante. A anotação tem três partes independentes:
+Um segmento é uma cadeia `||` da E1 com operando não constante, ou uma chamada `concat`/`concat_ws` com argumento
+não constante (§2.5.1; a E1 não detecta esta segunda forma, R-C1). A anotação tem três partes independentes:
 
 - **ASSOC**: associação;
 - **NOME**: sensibilidade do nome associado, **só** com ASSOC=EXATA;
@@ -202,7 +321,7 @@ Um segmento é uma cadeia `||` da E1 com operando não constante. A anotação t
 
 | Via | Definição | Casos |
 |---|---|---|
-| `atribuicao` / `set` / `declaracao` / `alias` | O alvo de `:=`, `SET col =`, `DECLARE nome tipo :=` ou `AS alias`, cuja **expressão à direita inteira é o segmento**. No caminho só podem aparecer parênteses de agrupamento (não precedidos de nome de função), casts e a própria cadeia `\|\|`. A expressão termina em `;`, na `,` do mesmo nível ou no fecho do parêntese do mesmo nível | G01–G03, G05, G10–G16, G17–G20, G36, G37 |
+| `atribuicao` / `set` / `declaracao` / `alias` | O alvo de `:=`, `SET col =`, `DECLARE nome tipo :=` ou `AS alias`, cuja **expressão à direita inteira é o segmento**. No caminho só podem aparecer parênteses de agrupamento (não precedidos de nome de função), casts e a própria cadeia `\|\|`. A expressão termina em `;`, na `,` do mesmo nível ou no fecho do parêntese do mesmo nível | G01–G03, G05, G10–G16, G17–G20, G36, G37; com `concat`/`concat_ws`: G40, G41 |
 | `chave_irma` | O segmento é o argumento de posição par `2k` de `jsonb_build_object`/`json_build_object`, e o argumento `2k−1` é **literal** | G04, G06–G08, G31, G33, G35 |
 | `chave_ancestral` | Como a anterior, num construtor que é o **valor direto** (sem função no meio) de um par de outro construtor; vale a chave do par externo | G34 |
 | `comparacao` | O segmento é o **operando inteiro** de `=`/`<>`/`!=`, e do outro lado há um identificador; o operando termina em `AND`/`OR`/`THEN`/`WHEN`/`,`/`)`/`;` | G24–G27, G29 |
@@ -243,59 +362,120 @@ Resultado:
 
 ## 3. Matriz: casos especificados × conferências × testes de comportamento
 
-**207 casos especificados** em `matriz-e2-proposta.tsv`, gerados por `gen_matriz_e2.py`:
+**290 casos especificados** em `matriz-e2-proposta.tsv`, gerados por `gen_matriz_e2.py`. Valem também, sem
+alteração, os **111 nomes** de `nomes-r10-v3.tsv` (C11) e a lista de papéis do v3 (C19).
 
-| Componente | Positivos | Negativos | Adversariais | Total |
+Os totais abaixo **não são escritos à mão**:
+
+- `verifica-matriz-e2.py` gera `tabela-conferencias-e2.md` a partir do próprio resultado;
+- o bloco entre os marcadores é uma cópia byte a byte desse arquivo;
+- `verifica-desenho-e2.sh` confere a cópia.
+
+<!-- inicio: tabela-conferencias-e2.md (gerada pelo verificador; não editar) -->
+| Componente | Casos especificados | Positivos | Negativos | Adversariais | Casos com conferência executável | Conferências OK | Falhas | Casos sem conferência executável |
+|---|---|---|---|---|---|---|---|---|
+| ALIN | 16 | 6 | 1 | 9 | 14 | 14 | 0 | 2 |
+| DEC | 30 | 10 | 7 | 13 | 30 | 30 | 0 | 0 |
+| DIN | 42 | 12 | 13 | 17 | 42 | 51 | 0 | 0 |
+| DOBRA | 44 | 0 | 12 | 32 | 44 | 44 | 0 | 0 |
+| NOME | 71 | 18 | 32 | 21 | 31 | 31 | 0 | 40 |
+| PAPEL | 52 | 15 | 11 | 26 | 52 | 52 | 0 | 0 |
+| POS | 35 | 9 | 11 | 15 | 35 | 35 | 0 | 0 |
+| **Total** | **290** | **70** | **87** | **133** | **248** | **257** | **0** | **42** |
+
+| Conferência | Componente | OK | FALHA | SEM_CONFERENCIA |
 |---|---|---|---|---|
-| DEC decodificação | 10 | 7 | 13 | 30 |
-| NOME classificação | 17 | 27 | 8 | 52 |
-| PAPEL | 15 | 11 | 0 | 26 |
-| POS posição | 9 | 11 | 15 | 35 |
-| DOBRA | 0 | 7 | 7 | 14 |
-| DIN segmentos dinâmicos | 12 | 12 | 15 | 39 |
-| ALIN alinhamento | 6 | 1 | 4 | 11 |
-| **Total** | **69** | **76** | **62** | **207** |
+| `E1_G5` | NOME | 3 | 0 | 0 |
+| `E1_G5` | PAPEL | 4 | 0 | 0 |
+| `E1_G5_E_PG_ACEITA` | DEC | 1 | 0 | 0 |
+| `E1_LEX` | POS | 35 | 0 | 0 |
+| `E1_SEGMENTO_DINAMICO` | DIN | 39 | 0 | 0 |
+| `E1_SEM_SEGMENTO` | DIN | 3 | 0 | 0 |
+| `FORMA` | DOBRA | 22 | 0 | 0 |
+| `LISTA_V3` | PAPEL | 48 | 0 | 0 |
+| `NENHUMA` | ALIN | 0 | 0 | 2 |
+| `NENHUMA` | NOME | 0 | 0 | 40 |
+| `PG_ESQUELETO` | NOME | 21 | 0 | 0 |
+| `PG_REJEITA` | DEC | 3 | 0 | 0 |
+| `PG_TIPO_BIT` | DEC | 2 | 0 | 0 |
+| `PG_VALOR` | DEC | 24 | 0 | 0 |
+| `PG_VALOR` | DOBRA | 22 | 0 | 0 |
+| `PUBLICADO` | ALIN | 8 | 0 | 0 |
+| `PUBLICADO` | DIN | 9 | 0 | 0 |
+| `PUBLICADO_DIVERGE` | ALIN | 6 | 0 | 0 |
+| `V3_NOME` | NOME | 7 | 0 | 0 |
 
-Valem também, sem alteração, os **111 nomes** de `nomes-r10-v3.tsv` (C11) e a lista de papéis (C19).
+Testes de comportamento da E2 executados: **0** (código da E2 inexistente). Conferências globais: 25, das quais 18 autotestes do pareamento PUBLICADO e 2 de cruzamento no material publicado.
+<!-- fim: tabela-conferencias-e2.md -->
 
-### 3.1 O que o verificador faz e o que NÃO faz
+**Leitura dos números de NOME** (é a inconsistência apontada na auditoria):
+
+- dos 71 casos, **31 têm conferência executável**: 3 `E1_G5`, 7 `V3_NOME` (o nome está em `nomes-r10-v3.tsv` e a
+  classe coincide) e 21 `PG_ESQUELETO`;
+- **40 não têm**: 39 nomes novos, ausentes do v3, mais o N51.
+
+Na revisão 1, o documento citava só os 7 do v3 e o resultado mostrava 10, porque somava os 3 `E1_G5`. Agora as duas
+contagens saem do mesmo arquivo.
+
+### 3.1 O que cada conferência prova e o que NÃO prova
 
 `verifica-matriz-e2.py` **não executa nenhum caso contra uma implementação da E2**, porque ela não existe. Ele confere
-a **consistência da especificação** com fontes independentes. Cada caso declara na coluna `conferencia` o que pode
-ser conferido hoje:
+a **consistência da especificação** com fontes independentes. Os casos por conferência estão na segunda tabela
+acima.
 
-| Conferência | O que prova | O que NÃO prova | Casos |
-|---|---|---|---|
-| `PG_VALOR` | o valor esperado (decodificado/dobrado) é o que o PostgreSQL 16.15 devolve | que a E2 vai calcular esse valor | DEC 24, DOBRA 9 |
-| `PG_REJEITA` / `PG_TIPO_BIT` | o PostgreSQL recusa o literal / o tipo é `bit` | a anotação "não decodificável" da E2 | DEC 3 / 2 |
-| `E1_G5_E_PG_ACEITA` / `E1_G5` | a E1 aprovada aciona o G5 (a proteção continua mesmo com a anotação) | a classe que a E2 vai dar | DEC 1, NOME 3, PAPEL 1 |
-| `V3_NOME` | a classe esperada não contradiz `nomes-r10-v3.tsv` | a classificação da E2 | NOME 7 (os demais 41 nomes são novos, sem conferência) |
-| `E1_LEX` | o alvo aparece como token identificador/literal no lexer da E1 (ou não aparece, para `NAO_IDENTIFICADOR`) | **a posição atribuída** | POS 35 |
-| `E1_SEGMENTO_DINAMICO` | a E1 aprovada encontra um segmento dinâmico na entrada (o caso exercita o G6) | **a associação** | DIN 39 |
-| `PUBLICADO` | entrada e saída da R9 são as publicadas | o alinhamento da E2 | DIN 9, ALIN 6 |
-| `FORMA` | `NAO_DOBRAVEL` tem variável, `format`, `NULL`, ou o PG falha | a decisão da E2 | DOBRA 5 |
-| `NENHUMA` | — | — | NOME 42 (41 nomes novos + N51), PAPEL 25, ALIN 5 |
+| Conferência | O que prova | O que NÃO prova |
+|---|---|---|
+| `PG_VALOR` | o valor esperado (decodificado/dobrado) é o que o PostgreSQL 16.15 devolve | que a E2 vai calcular esse valor |
+| `PG_REJEITA` / `PG_TIPO_BIT` | o PostgreSQL recusa o literal / o tipo é `bit` | a anotação "não decodificável" da E2 |
+| `E1_G5_E_PG_ACEITA` / `E1_G5` | a E1 aprovada aciona o G5 (a proteção continua mesmo com a anotação) | a classe ou o papel que a E2 vai dar |
+| `V3_NOME` | a classe esperada é a de `nomes-r10-v3.tsv` | a classificação da E2 |
+| `PG_ESQUELETO` | o esqueleto da §2.3.1 calculado pelo PostgreSQL; AMBIGUO ⇔ esqueleto não ASCII; esqueleto no v3 ⇒ mesma classe. Fora do v3 confere só o esqueleto | a classe por componentes da E2 |
+| `LISTA_V3` | o papel esperado é o que a lista exata do v3 dá ao último componente | o papel que a E2 vai dar |
+| `E1_LEX` | o alvo aparece como token identificador/literal no lexer da E1 (ou não aparece, para `NAO_IDENTIFICADOR`) | **a posição atribuída** |
+| `E1_SEGMENTO_DINAMICO` / `E1_SEM_SEGMENTO` | a E1 aprovada encontra / não encontra segmento dinâmico | **a associação** |
+| `PUBLICADO` | ver abaixo | o alinhamento da E2 |
+| `PUBLICADO_DIVERGE` | o par exato existe e a candidata **não** é a saída publicada daquele registro | o resultado INDETERMINADO da E2 |
+| `FORMA` | o predicado do motivo de `NAO_DOBRAVEL` vale (§2.5.1) | a decisão da E2 |
+| `NENHUMA` | — | — |
 
-**Resultado atual** (`resultado-verificacao-e2.tsv`, saída em `reproducao-desenho-e2.log`):
+**Garantias da conferência `PUBLICADO` (corrigida).**
 
-| Componente | Casos especificados | Com conferência executável | Conferências OK | Falhas | Sem conferência executável |
-|---|---|---|---|---|---|
-| ALIN | 11 | 6 | 6 | 0 | 5 |
-| DEC | 30 | 30 | 30 | 0 | 0 |
-| DIN | 39 | 39 | 48 | 0 | 0 |
-| DOBRA | 14 | 14 | 14 | 0 | 0 |
-| NOME | 52 | 10 | 10 | 0 | 42 |
-| PAPEL | 26 | 1 | 1 | 0 | 25 |
-| POS | 35 | 35 | 35 | 0 | 0 |
-| **Total** | **207** | **135** | **144** | **0** | **72** |
+1. O caso declara, na coluna `origem`, o registro publicado de onde vem (`id#grupo` de
+   `h3b-coleta/resultado-execucao-on.csv`, no pacote congelado `2e59ed3`). O par `(id, grupo)` é único no arquivo.
+2. Entrada e saída do registro são divididas em instruções, no `;` fora de literal, identificador entre aspas e
+   corpo dólar. A entrada do caso tem de ser **exatamente** uma instrução da entrada do registro, e uma só.
+3. A saída correspondente é a instrução de **mesma posição** na saída do registro. Se o número de instruções
+   difere, não há par.
+4. **DIN:** OK quando o par existe. A nota grava a saída publicada pareada.
+   **ALIN:** OK só se a candidata é **igual** a essa saída.
+   **`PUBLICADO_DIVERGE`:** OK só se é **diferente**.
+5. **Sem par inequívoco**, a conferência é `SEM_CONFERENCIA`, nunca OK. Isso vale para registro ausente ou repetido,
+   entrada que não é instrução dele, instrução repetida ou contagem diferente.
+6. **Não há busca global.** A regra da revisão 1 aceitava a candidata se ela aparecesse em **qualquer** saída
+   publicada. O cruzamento abaixo mede o defeito.
 
-Há também 4 conferências globais: ids únicos, banco UTF8, os 4 FN presentes e os 5 conflitos do G6 presentes.
+**Testes do próprio verificador** (conferências globais, rodam em toda execução):
 
-**Testes de comportamento da E2: 0 executados.** Todos os 207 casos estão pendentes de implementação.
+- **18 autotestes do pareamento** sobre registros sintéticos, entre eles:
+  - saída de outro registro não aprova;
+  - trecho da própria saída não aprova;
+  - candidata contida em outra saída não aprova;
+  - outra instrução do mesmo registro não aprova;
+  - registro ausente, repetido, com instrução repetida ou com contagem diferente → sem conferência;
+  - `;` dentro de literal não divide;
+  - a regra antiga aprovava a saída de outro registro.
+- **Cruzamento no material publicado:** para cada caso ALIN `PUBLICADO`, toda instrução de saída de **todos os
+  outros** registros foi usada como candidata. Resultado: **6.382 tentativas, 0 aprovadas** pela regra nova. A regra
+  da revisão 1 aprovaria **6.286**.
+- **Casos na matriz:** A12, A14 (saída de C24 e de C11 como candidata), A13 (trecho da saída) e A15 (outra
+  instrução do mesmo registro R30) conferem como `PUBLICADO_DIVERGE`. A16 confere a 2ª instrução do R30 como
+  `PUBLICADO`.
 
-Mesmo nos 135 casos conferidos, o que se confere é a especificação: valores, presença de tokens e segmentos, saídas
-publicadas. A classe, o papel, a posição e a associação que a E2 vai atribuir **não têm nenhuma verificação
-executável** antes do código. Valem pela revisão do auditor.
+**Testes de comportamento da E2: 0 executados.** Todos os 290 casos estão pendentes de implementação.
+
+Mesmo nos 248 casos conferidos, o que se confere é a especificação: valores, esqueletos, listas, presença de tokens e
+segmentos, saídas publicadas. A classe, o papel, a posição, a associação e o alinhamento que a E2 vai atribuir **não
+têm nenhuma verificação executável** antes do código. Valem pela revisão do auditor.
 
 ## 4. Estratégia de congelamento (antes de qualquer código)
 
@@ -315,7 +495,7 @@ A matriz é **proposta**. Depois da aprovação do desenho e da autorização:
 4. **Os mutantes** são escritos antes da 1ª execução completa e cobrem cada componente, passo de precedência, papel,
    posição, via de associação, motivo de INDETERMINADO, guarda de decodificação, condição de dobra e regra de
    alinhamento.
-5. **O teste de comportamento** compara `sb2_anot` com a coluna `esperado` dos 207 casos e é reportado separado da
+5. **O teste de comportamento** compara `sb2_anot` com a coluna `esperado` dos 290 casos e é reportado separado da
    consistência.
 
 ## 5. Critérios objetivos de aprovação da E2
@@ -323,21 +503,21 @@ A matriz é **proposta**. Depois da aprovação do desenho e da autorização:
 | # | Critério | Medida | Meta |
 |---|---|---|---|
 | CE1 | Decodificação = PostgreSQL | 30 DEC + conjunto exaustivo gerado | 0 divergência; todo literal recusado pelo PG → `decodificavel = false` |
-| CE2 | Nomes | 111 do v3 + 52 NOME (inclui `U&"…"` e homóglifos) | 100 %; nenhum `U&"…"` com escape classificado como NENHUM |
-| CE3 | Papéis | 26 PAPEL: aspas e caixa, qualificados (2 e 3 partes), homóglifo, prefixo `v_`, plural, sufixo, `U&` | 100 %; mutantes "dobra caixa em aspas", "remove v_ no papel", "aceita *_type", "aceita plural" mortos |
+| CE2 | Nomes | 111 do v3 + 71 NOME (inclui `U&"…"`, acentos, homóglifos e os FP da política) | 100 %; nenhum `U&"…"` com escape classificado como NENHUM; nenhum nome com caractere que não decompõe em ASCII + marca abaixo de AMBIGUO; nenhum nome com acento latino legítimo forçado a AMBIGUO; mutantes "ignora marca combinante", "aplica esqueleto fora de UTF8", "trata ß como ASCII" mortos |
+| CE3 | Papéis | 52 PAPEL: 15 positivos, 11 negativos, **26 adversariais**. Cobrem `U&` válido, `UESCAPE` e escape inválido; homóglifos e largura total entre aspas; qualificados de 2 e 3 partes, inclusive com o nome-chave no qualificador; caixa em delimitado; acentos; português; fragmentos `key`/`value`/`type` dentro de nomes maiores | 100 %, **lista exata do v3 inalterada**; nenhum `UESCAPE`/escape inválido com papel diferente de INDETERMINADO; mutantes mortos: "dobra caixa em aspas", "remove v_ no papel", "aceita *_type", "aceita plural", "usa esqueleto no papel", "papel por fragmento", "papel pelo primeiro componente" |
 | CE4 | Posições | 35 POS: comentário, literal, corpo dólar, qualificado, aninhado, cast, lados da comparação, `>=` × `=>`, `\|\|`, ORDER BY, IS NULL, DECLARE, PASSWORD, `user` × `"user"`, homóglifo, `U&` | 100 %; nenhuma posição sem gatilho produz gatilho (mutantes por posição mortos) |
-| CE5 | Dobra | 14 DOBRA | 100 %; `NAO_DOBRAVEL` nunca dobra |
-| CE6 | Associação dinâmica | 39 DIN | 100 %; NOME=SENSIVEL **só** com ASSOC=EXATA; 4 FN com EXATA; todos os INDETERMINADO com o motivo certo; mutante "associa por proximidade na instrução" morto |
-| CE7 | Alinhamento | 11 ALIN | 100 %; nenhum INDETERMINADO vira R9_COBRE |
+| CE5 | Dobra | 44 DOBRA (30 de `concat`/`concat_ws`) | 100 %; `NAO_DOBRAVEL` nunca dobra; motivo anotado igual ao da matriz; separador literal com argumento variável nunca dobra; mutantes "dobra com separador literal", "ignora NULL do separador", "aceita varchar(n)" mortos |
+| CE6 | Associação dinâmica | 42 DIN | 100 %; NOME=SENSIVEL **só** com ASSOC=EXATA; 4 FN com EXATA; todos os INDETERMINADO com o motivo certo; `concat`/`concat_ws` com variável anotado como segmento (G40, G41); mutante "associa por proximidade na instrução" morto |
+| CE7 | Alinhamento | 16 ALIN | 100 %; nenhum INDETERMINADO vira R9_COBRE; candidata de outra entrada (A12–A15) nunca dá R9_COBRE |
 | CE8 | Modo sombra | saída R9 (4 blocos × on/off, data do bloco 3 normalizada); `sb_resultado` e `sb_diag` da E1 nos 106 casos + 1.949 + fuzz | Byte a byte iguais ao head aprovado da E1 |
 | CE9 | Material real | 1.276 identificadores reais | 1.197 sem fragmento = NENHUM; 79 = classe congelada |
 | CE10 | ON = OFF | anotações | idênticas onde não há G1 |
-| CE11 | Sem erro | ≥ 10.000 entradas fuzz × bancos UTF8, LATIN1, SQL_ASCII | 0 erro do PostgreSQL; valor = PG sempre que o PG aceita; fora de UTF8, nada acima de 0x7F decodificado |
+| CE11 | Sem erro | ≥ 10.000 entradas fuzz × bancos UTF8, LATIN1, SQL_ASCII, incluindo nomes não ASCII | 0 erro do PostgreSQL; valor = PG sempre que o PG aceita; fora de UTF8, nada acima de 0x7F decodificado e `normalize` não chamado |
 | CE12 | Mutação | §4.4 | 100 % dos não equivalentes |
 | CE13 | Desempenho | E1 + E2 por bloco (tpol) | ≤ 2× R9 e < 30 s |
-| CE14 | SQL puro e guardas | leitura estática | sem `lower/upper/initcap`, DDL, extensão ou função criada; barras só em `E''`; todo `chr`/`convert_from`/cast numérico dentro de `CASE` com guarda sobre dado |
+| CE14 | SQL puro e guardas | leitura estática | sem `lower/upper/initcap`, DDL, extensão ou função criada; barras só em `E''`; todo `chr`/`convert_from`/cast numérico dentro de `CASE` com guarda sobre dado; `normalize` só com versão de produção ≥ 13 confirmada |
 | CE15 | Processo | git | congelamento antes do código; complementares e supersede separados |
-| CE16 | Reprodução | `verifica-reproducao-e2.sh` | 100 %; relatório separa consistência de comportamento |
+| CE16 | Reprodução | `verifica-reproducao-e2.sh` | 100 %; relatório separa consistência de comportamento; totais gerados, nunca escritos à mão |
 
 ## 6. Riscos de falso positivo e falso negativo
 
@@ -346,12 +526,15 @@ A matriz é **proposta**. Depois da aprovação do desenho e da autorização:
 | R-N1 | `key` de negócio sem qualificador conhecido (`city_key`, `subject_key`, `version_key`…) dá AMBIGUO | FP (via R2 na E3) | 19 AMBIGUO entre os 79 reais | Nenhum em forma adjacente com literal no material examinado (§7). Ampliar o léxico só com caso congelado (D-E2-7) |
 | R-N2 | Funções e tabelas com nome sensível | FP | inventário | Posição FUNCAO/MEMBRO_QUALIFICADO sem gatilho |
 | R-N3 | `lease_token`, `p_token` dão FORTE | FP | inventário | Aceito; só pesa se encontrar literal em posição de gatilho |
-| R-N4 | Homóglifos | FN | N44, N52, Q33, P20 | AMBIGUO (D-E2-3); papel DESCONHECIDO |
-| R-N5 | Nome montado por `format`/`concat_ws` ou vindo de variável | FN | F04, F06 | `NAO_DOBRAVEL`; fica para R8/E3 |
+| R-N4 | Homóglifos e confusáveis | FN | N44, N52, N62–N67, Q33, P20, P32–P34 | Política conservadora de caracteres (D-E2-3): AMBIGUO; papel DESCONHECIDO |
+| R-N5 | Nome montado por `format`, `concat`/`concat_ws` com variável, ou vindo de variável | FN | F04, F06, F29–F32 | `NAO_DOBRAVEL`; fragmentos examinados um a um; fica para R8/E3 |
+| R-N6 | Nome sensível em outro idioma (`senha`, `chave`) | FN | N58 | Léxico do v3 é inglês; ampliação só por proposta separada (D-E2-7) |
+| R-N7 | Letra latina legítima que não decompõe (ß, ø, ı) ou nome inteiro em outro alfabeto dá AMBIGUO | FP | N64, N68–N71; **0 no material real** (nenhum identificador não ASCII) | É o custo assumido da política conservadora sem tabela de confusáveis (§2.3.1) |
+| R-C1 | **A E1 aprovada não trata `concat`/`concat_ws` com variável como segmento dinâmico** (G6 não aciona) | FN na E1 | G40, G41 (`E1_SEM_SEGMENTO`) | Registrado; E1 inalterada; a E2 anota; tratamento é decisão do desenho da E3 |
 | R-AS1 | Associação exata estreita demais: segmentos legítimos viram INDETERMINADO | perda (na E3, via G9) | G21–G23, G28, G30, G32, G38, G39 | É o lado seguro; o custo real tem de ser medido na E2 (quantos segmentos reais ficam INDETERMINADO). Hoje: 24 segmentos reais, todos de atribuição simples |
 | R-AS2 | Alvo correto, mas o segredo está noutro operando da cadeia | FN | — | FRAG continua anotado; R8 na E3 |
-| R-U1 | `U&"…"` com `UESCAPE` ou escape inválido | FN se tratado como NENHUM | N49, N50 | Classe INDETERMINADO; G5 da E1 continua omitindo |
-| R-D1 | Codificação de produção desconhecida | FN/erro | §2.2 | Decisão em tempo de execução; fora de UTF8 nada acima de ASCII; CE11 em 3 codificações |
+| R-U1 | `U&"…"` com `UESCAPE` ou escape inválido | FN se tratado como NENHUM | N49, N50, P28, P29 | Classe e papel INDETERMINADO; G5 da E1 continua omitindo |
+| R-D1 | Codificação e versão de produção desconhecidas | FN/erro | §2.2, §2.3.1 | Decisão em tempo de execução para a codificação; versão confirmada antes do código (por causa de `normalize`); CE11 em 3 codificações |
 | R-D2 | `UESCAPE` permite qualquer caractere de escape | FN | D19, N49 | Não decodificado; G5 mantido |
 | R-A1 | Marcador que veio do próprio texto | FN | — | Texto com `[omitido` → INDETERMINADO |
 | R-L1 | Léxico incompleto | FN | — | CE9 re-roda o inventário a cada coleta |
@@ -396,38 +579,47 @@ Nenhuma decisão muda o comportamento de G5, G6 ou G8. **A E2 é exclusivamente 
 |---|---|---|---|
 | D-E2-1 | Passos 7 e 8 da 5.3: manter a ordem do v3 (7 antes de 8 → AMBIGUO para "núcleo + componente desconhecido") | É o lado conservador; os FP reais (`session_user`, `log_stay_authorization_change`) são resolvidos pela **posição** (FUNCAO/FUNCAO_SEM_PARENTESES sem gatilho), não pelo léxico | nenhum |
 | D-E2-2 | Não incluir o plural `authorizations` | Só aparece em nomes de função ou tabela reais (posição sem gatilho); incluir exigiria casos congelados positivo e negativo | nenhum |
-| D-E2-3 | Homóglifo (letra não ASCII misturada a ASCII no componente) → AMBIGUO; no papel → DESCONHECIDO | Evita FN por disfarce sem depender de tabela de confusáveis (que dependeria de dados externos) | nenhum |
+| D-E2-3 (revista) | **Política conservadora de caracteres**, não detecção de homóglifos (§2.3.1): esqueleto NFD sem marcas após letra ASCII; esqueleto ASCII → classe pelo esqueleto; qualquer outro não ASCII → AMBIGUO; fora de UTF8 → todo não ASCII AMBIGUO; papel nunca usa o esqueleto | A regra da revisão 1 tratava acento latino legítimo como homóglifo (FP em N53–N57). Separar confusáveis de letras legítimas que não decompõem exigiria tabela externa (UTS #39), vetada. O custo (FP em ß, ø, ı e nomes em outro alfabeto) está quantificado: 5 casos sintéticos, 0 no material real | nenhum |
 | D-E2-4 | Espaço separa componentes em identificador entre aspas | `"api key"` é nome legítimo no PG; sem isso seria FN | nenhum |
 | D-E2-5 | Lista fechada de funções SQL sem parênteses (`user`, `current_user`, `session_user`, `current_role`, `current_schema`, `current_catalog`), sem aspas → FUNCAO_SEM_PARENTESES | São funções, não colunas; entre aspas viram identificador comum (Q31) | nenhum |
-| D-E2-6 | Dobrar `concat` só com literais; `concat_ws` só com separador literal; nunca `format` | São determinísticos com argumentos constantes; `format` depende de especificadores | nenhum |
-| D-E2-7 | Não ampliar o QUALIFICADOR DE NEGÓCIO agora | Não há evidência de exposição nas formas examinadas (§7); ampliar por intuição foi vetado | nenhum |
-| D-E2-8 | Conflito G6 × oráculo: a E2 **só anota** ASSOC/FRAG (§2.6) e o alinhamento com a R9 (§2.7). Qualquer mudança no G6 fica fora da E2 e exige desenho da E3, auditoria e autorização própria | O oráculo não pode mudar; a evidência precisa existir antes de qualquer proposta de comportamento | **nenhum na E2** |
+| D-E2-6 (revista) | `concat`/`concat_ws` dobram **só** com **todos** os argumentos constantes, inclusive o separador, pela semântica de `NULL` do PG; casts só `text`/`varchar` sem tamanho; `VARIADIC`, `COLLATE`, schema diferente de `pg_catalog`, subconsulta, função e tipo não texto → `NAO_DOBRAVEL` com motivo; com argumento variável a chamada é **segmento dinâmico** (§2.5.1); `format` nunca | São determinísticos só com argumentos constantes; o separador literal não diz nada sobre os outros argumentos; formas fora da lista fechada têm semântica que a anotação teria de reimplementar (truncamento, brancos, colação, função de usuário) | nenhum (a lacuna R-C1 da E1 fica registrada, não corrigida) |
+| D-E2-7 | Não ampliar o QUALIFICADOR DE NEGÓCIO nem o léxico para outros idiomas agora | Não há evidência de exposição nas formas examinadas (§7); ampliar por intuição foi vetado | nenhum |
+| D-E2-8 | Conflito G6 × oráculo: a E2 **só anota** ASSOC/FRAG (§2.6) e o alinhamento com a R9 (§2.7). Qualquer mudança no G6, inclusive para a R-C1, fica fora da E2 e exige desenho da E3, auditoria e autorização própria | O oráculo não pode mudar; a evidência precisa existir antes de qualquer proposta de comportamento | **nenhum na E2** |
 | D-E2-9 | Decodificação conforme §2.2 (codificação lida em tempo de execução; fora de UTF8 só ASCII). O G5 permanece; **nenhuma liberação está proposta**. `UESCAPE` nunca é decodificado | Segurança sem depender de dado de produção desconhecido; a liberação do G5 seria mudança de comportamento, fora do escopo | **nenhum** |
 | D-E2-10 | Valor decodificado/dobrado conta como literal-nome **na anotação**; o uso em regras é decidido na E3. Candidata ausente no alinhamento → INDETERMINADO, alinhado ao requisito de falha fechada do G8 para a E3 (registro da E1) | Mantém a E2 diagnóstica; não antecipa o G8 | **nenhum** (G8 inalterado) |
 
 ## 9. Parecer
 
-**O desenho da E2 foi revisado e vai para nova auditoria independente. Não está aprovado nem autorizado.**
+**O desenho da E2 foi revisado pela segunda vez e vai para nova auditoria independente. Não está aprovado nem
+autorizado.**
 
-A especificação passou a definir:
+Nesta revisão:
 
-- associação exata, com INDETERMINADO quando não há caminho inequívoco;
-- tratamento de `U&"…"`/`UESCAPE`;
-- garantias concretas contra erro de execução, com dependência explícita da codificação;
-- posições com e sem gatilho.
+- a conferência PUBLICADO passou a exigir par exato no mesmo registro, com autotestes e cruzamento;
+- os totais do documento passaram a ser gerados do resultado;
+- PAPEL ganhou 26 casos adversariais com conferência executável;
+- a regra de caracteres foi reescrita como política conservadora explícita, com custo quantificado;
+- `concat`/`concat_ws` ganharam contrato fechado.
+
+Uma lacuna da E1 aprovada ficou registrada (R-C1), sem mudança de comportamento.
 
 O verificador distingue consistência de comportamento: **0 testes de comportamento**, porque não há código.
 
 ## 10. Limitações e riscos que continuam
 
-1. **Nenhum teste de comportamento** existe antes da implementação. 72 dos 207 casos não têm nem conferência de
-   consistência. Classe, papel, posição e associação dependem da revisão do auditor.
+1. **Nenhum teste de comportamento** existe antes da implementação. 42 dos 290 casos não têm nem conferência de
+   consistência (40 NOME, 2 ALIN). Classe, papel, posição, associação e alinhamento dependem da revisão do auditor.
 2. **A projeção cobre só formas adjacentes** no material das 1.949 entradas (§7).
-3. **A versão e a codificação do PostgreSQL de produção são desconhecidas.** O desenho trata isso em tempo de
-   execução (§2.2), mas o CE11 só cobre codificações locais.
+3. **A versão e a codificação do PostgreSQL de produção são desconhecidas.** A codificação é tratada em tempo de
+   execução (§2.2). A versão precisa ser conhecida antes do código por causa de `normalize` (§2.3.1). O CE11 só cobre
+   codificações locais.
 4. **As garantias contra erro são especificação.** Só o CE11 e o CE14, na implementação, as comprovam.
 5. **O alinhamento com a R9** depende dos formatos de marcador da R9 conhecidos hoje. Formato novo → INDETERMINADO.
-6. **O inventário real tem 10 nomes marcados com decisões pendentes** (D-E2-1/2/5); a classe deles depende da
+6. **A conferência PUBLICADO** depende de a entrada do caso ser instrução inteira de um registro. Casos sintéticos
+   (A10, A11) ficam sem conferência.
+7. **A política de caracteres** tem FP assumidos (R-N7) e não cobre idiomas (R-N6).
+8. **A lacuna R-C1 da E1** continua: `concat`/`concat_ws` com variável não aciona o G6.
+9. **O inventário real tem 10 nomes marcados com decisões pendentes** (D-E2-1/2/5). A classe deles depende da
    aprovação.
 
 ## Anexo · Arquivos e reprodução
@@ -436,8 +628,8 @@ O verificador distingue consistência de comportamento: **0 testes de comportame
 |---|---|
 | `REGISTRO-ENCERRAMENTO-E1.md` | Encerramento formal da E1 |
 | `DESENHO-E2.md` | Este documento |
-| `gen_matriz_e2.py` → `matriz-e2-proposta.tsv` | Matriz proposta (207 casos, coluna `conferencia`) |
-| `verifica-matriz-e2.py` → `resultado-verificacao-e2.tsv` | Conferência de consistência por caso, com resumo por componente |
+| `gen_matriz_e2.py` → `matriz-e2-proposta.tsv` | Matriz proposta (290 casos, colunas `origem` e `conferencia`) |
+| `verifica-matriz-e2.py` → `resultado-verificacao-e2.tsv`, `tabela-conferencias-e2.md` | Conferência de consistência por caso, autotestes, cruzamento e tabela de totais |
 | `extrai-identificadores-e2.py` → `inventario-identificadores-reais.tsv` | Inventário real |
 | `projeta-exposicao-e2.py` → `projecao-exposicao-e2.tsv` | 902 pares em 4 formas adjacentes |
 | `verifica-desenho-e2.sh`, `reproducao-desenho-e2.log` | Reprodução do pacote |
@@ -445,3 +637,21 @@ O verificador distingue consistência de comportamento: **0 testes de comportame
 | `SHA256SUMS` | Hashes |
 
 Reprodução: `PSQL="runuser -u postgres -- psql" bash verifica-desenho-e2.sh <auditoria/ de 2e59ed3>`.
+
+**Rastreabilidade da reprodução.** O log não pode conter o hash do commit que o publica, então o pacote é publicado em
+dois commits:
+
+1. **Conteúdo:** tudo, menos o log e o `SHA256SUMS`.
+2. **Evidência:** acrescenta só `reproducao-desenho-e2.log` e `SHA256SUMS`.
+
+O log registra:
+
+- o commit de conteúdo em que a execução foi feita;
+- a versão do PostgreSQL;
+- o SHA-256 de cada arquivo verificado.
+
+Esses hashes são os mesmos do `SHA256SUMS` do head final. O `verifica-desenho-e2.sh` também confere, quando rodado
+depois, que o diff entre o commit de conteúdo registrado no log e o `HEAD` só toca esses dois arquivos.
+
+A reprodução foi executada **pelo próprio processo de validação** desta revisão, e não pelo auditor. Nenhuma
+reprodução independente é declarada aqui.

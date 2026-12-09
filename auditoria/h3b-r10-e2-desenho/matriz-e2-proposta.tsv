@@ -72,7 +72,7 @@ N40	NOME	negativo	oauth	sem aspas	NENHUM	PALAVRA COMUM (nome inteiro)	E2	V3_NOME
 N41	NOME	negativo	tokenizer	sem aspas	NENHUM	componente tokenizer ≠ token	E2	V3_NOME?
 N42	NOME	negativo	max_tokens	sem aspas	FRACO	max = qualificador de negócio	código real	V3_NOME?
 N43	NOME	negativo	notpriced	sem aspas	NENHUM	a continência da E1 casaria otp; componentes não	literal real	V3_NOME?
-N44	NOME	adversarial	pаssword	sem aspas (а = U+0430)	AMBIGUO	proposta D-E2-3: letra não ASCII misturada a ASCII → AMBÍGUO (homóglifo)	E2	V3_NOME?
+N44	NOME	adversarial	pаssword	sem aspas (а = U+0430)	AMBIGUO	D-E2-3 revista: caractere fora do latim básico que não decompõe em ASCII + marca → AMBIGUO (homóglifo cirílico)	E2	PG_ESQUELETO
 N45	NOME	adversarial	api key	entre aspas	FORTE	proposta D-E2-4: espaço como separador em identificador entre aspas	E2	V3_NOME?
 N46	NOME	adversarial	session_user	sem aspas	NENHUM	proposta D-E2-5: função SQL sem parênteses; pela regra literal do v3 daria AMBÍGUO	E2	V3_NOME?
 N47	NOME	adversarial	city_key	sem aspas	AMBIGUO	código real; key de negócio fora da lista (risco R-N1; D-E2-7)	E2	V3_NOME?
@@ -80,33 +80,78 @@ N48	NOME	adversarial	U&"p\0061ssword"	identificador Unicode com escape	FORTE	dec
 N49	NOME	adversarial	U&"p!0061ssword" UESCAPE '!'	identificador Unicode com UESCAPE	INDETERMINADO	UESCAPE não é decodificado; classe INDETERMINADO (nunca NENHUM); G5 da E1 aciona (uescape)	E2	E1_G5
 N50	NOME	adversarial	U&"p\D800ssword"	identificador Unicode com substituto isolado	INDETERMINADO	escape inválido: não decodifica, não classifica como NENHUM; G5 da E1 aciona	E2	E1_G5
 N51	NOME	negativo	U&"status"	identificador Unicode sem escape	NENHUM	sem barra invertida: tratado como identificador entre aspas comum	E2	NENHUMA
-N52	NOME	adversarial	api_kеy	sem aspas (е = U+0435)	AMBIGUO	homóglifo (D-E2-3)	E2	V3_NOME?
-P01	PAPEL	positivo	key	sem aspas	CHAVE	lista exata	E2	NENHUMA
-P02	PAPEL	positivo	KEY	sem aspas	CHAVE	sem aspas o PostgreSQL dobra para minúsculas	E2	NENHUMA
-P03	PAPEL	negativo	"Key"	entre aspas	DESCONHECIDO	entre aspas não há dobra: Key ≠ key (proposta)	E2	NENHUMA
-P04	PAPEL	positivo	"key"	entre aspas	CHAVE	entre aspas, minúsculas	E2	NENHUMA
-P05	PAPEL	positivo	t.key	qualificado	CHAVE	papel pelo último componente	E2	NENHUMA
-P06	PAPEL	positivo	value	sem aspas	VALOR	lista exata	E2	NENHUMA
-P07	PAPEL	positivo	payload	sem aspas	VALOR	lista exata	E2	NENHUMA
-P08	PAPEL	negativo	credential_type	sem aspas	DESCONHECIDO; sensibilidade FRACO	C19: *_type não é CLASSIFICADOR	E2	NENHUMA
-P09	PAPEL	negativo	token_type	sem aspas	DESCONHECIDO; sensibilidade FRACO	C19	E2	NENHUMA
-P10	PAPEL	positivo	kind	sem aspas	CLASSIFICADOR	lista exata	E2	NENHUMA
-P11	PAPEL	positivo	setting_name	sem aspas	CHAVE	lista exata	E2	NENHUMA
-P12	PAPEL	negativo	key_name	sem aspas	DESCONHECIDO; sensibilidade FRACO	fora da lista exata	E2	NENHUMA
-P13	PAPEL	negativo	secret_value	sem aspas	DESCONHECIDO; sensibilidade FORTE ⇒ VALOR sensível	invariante 1 da 5.4	E2	NENHUMA
-P14	PAPEL	negativo	"value "	entre aspas	DESCONHECIDO	espaço no nome: não é value	E2	NENHUMA
-P15	PAPEL	positivo	role	sem aspas	CLASSIFICADOR	lista exata	E2	NENHUMA
-P16	PAPEL	positivo	t.Key	qualificado sem aspas	CHAVE	sem aspas dobra: key	E2	NENHUMA
-P17	PAPEL	positivo	"T"."key"	qualificado entre aspas	CHAVE	último componente key	E2	NENHUMA
-P18	PAPEL	negativo	"T"."Key"	qualificado entre aspas	DESCONHECIDO	Key entre aspas ≠ key	E2	NENHUMA
-P19	PAPEL	positivo	s.t.value	qualificado em 3 partes	VALOR	último componente	E2	NENHUMA
-P20	PAPEL	negativo	kеy	sem aspas (е = U+0435)	DESCONHECIDO	homóglifo não entra na lista exata	E2	NENHUMA
-P21	PAPEL	negativo	v_value	sem aspas	DESCONHECIDO	prefixo v_ só é removido para sensibilidade, não para papel	E2	NENHUMA
-P22	PAPEL	positivo	k	sem aspas	CHAVE	lista exata	E2	NENHUMA
-P23	PAPEL	positivo	v	sem aspas	VALOR	lista exata	E2	NENHUMA
+N52	NOME	adversarial	api_kеy	sem aspas (е = U+0435)	AMBIGUO	homóglifo (D-E2-3)	E2	PG_ESQUELETO
+N53	NOME	positivo	autenticação_token	esqueleto=autenticacao_token	FORTE	acento latino legítimo: classe pelo esqueleto (token final); não vira AMBIGUO	E2	PG_ESQUELETO
+N54	NOME	negativo	configuração	esqueleto=configuracao	NENHUM	acento latino legítimo, sem núcleo: NENHUM (a regra da revisão 1 dava AMBIGUO = FP)	E2	PG_ESQUELETO
+N55	NOME	negativo	descrição_curta	esqueleto=descricao_curta	NENHUM	acento latino legítimo, sem núcleo	E2	PG_ESQUELETO
+N56	NOME	negativo	nome_usuário	esqueleto=nome_usuario	NENHUM	acento latino legítimo, sem núcleo	E2	PG_ESQUELETO
+N57	NOME	negativo	café_status	esqueleto=cafe_status	NENHUM	acento latino legítimo, sem núcleo	E2	PG_ESQUELETO
+N58	NOME	negativo	senha	esqueleto=senha	NENHUM	LIMITAÇÃO DE IDIOMA: o léxico do v3 é inglês; senha não é núcleo (risco R-N6)	E2	PG_ESQUELETO
+N59	NOME	adversarial	pàssword	esqueleto=password	FORTE	diacrítico sobre letra ASCII é removido: password	E2	PG_ESQUELETO
+N60	NOME	adversarial	pȧssword	esqueleto=password	FORTE	marca combinante U+0307 já decomposta é removida: password	E2	PG_ESQUELETO
+N61	NOME	adversarial	äpi_key	esqueleto=api_key	FORTE	diacrítico no qualificador: api_key	E2	PG_ESQUELETO
+N62	NOME	adversarial	ﬁeld_token	caractere=U+FB01 (ligadura fi)	AMBIGUO	ligadura: NFD não decompõe (só NFKD); fora do latim básico → AMBIGUO	E2	PG_ESQUELETO
+N63	NOME	adversarial	кеу	caractere=cirílico em todo o nome	AMBIGUO	confusável de script inteiro (parece key): sem tabela de confusáveis, todo caractere fora do latim básico → AMBIGUO	E2	PG_ESQUELETO
+N64	NOME	adversarial	пароль	caractere=cirílico em todo o nome	AMBIGUO	nome em outro alfabeto: AMBIGUO pela política conservadora (não é homóglifo)	E2	PG_ESQUELETO
+N65	NOME	adversarial	αpi_key	caractere=U+03B1 (grego)	AMBIGUO	mistura latim + grego	E2	PG_ESQUELETO
+N66	NOME	adversarial	ｐａｓｓｗｏｒｄ	caractere=U+FF50 e seguintes (largura total)	AMBIGUO	largura total: NFD não converte	E2	PG_ESQUELETO
+N67	NOME	adversarial	pass​word	caractere=U+200B (largura zero)	AMBIGUO	caractere de formatação invisível	E2	PG_ESQUELETO
+N68	NOME	adversarial	größe	caractere=U+00DF	AMBIGUO	FP DA POLÍTICA: ß é latino legítimo mas não decompõe em ASCII + marca	E2	PG_ESQUELETO
+N69	NOME	adversarial	straße_id	caractere=U+00DF	AMBIGUO	FP DA POLÍTICA (ß)	E2	PG_ESQUELETO
+N70	NOME	adversarial	øre_valor	caractere=U+00F8	AMBIGUO	FP DA POLÍTICA: ø não decompõe	E2	PG_ESQUELETO
+N71	NOME	adversarial	ınput_tokens	caractere=U+0131 (i sem ponto)	AMBIGUO	ı parece i (input_tokens seria FRACO): a política dá AMBIGUO, mais forte que o FRACO	E2	PG_ESQUELETO
+P01	PAPEL	positivo	key	sem aspas	CHAVE	lista exata	E2	LISTA_V3
+P02	PAPEL	positivo	KEY	sem aspas	CHAVE	sem aspas o PostgreSQL dobra para minúsculas	E2	LISTA_V3
+P03	PAPEL	negativo	"Key"	entre aspas	DESCONHECIDO	entre aspas não há dobra: Key ≠ key (proposta)	E2	LISTA_V3
+P04	PAPEL	positivo	"key"	entre aspas	CHAVE	entre aspas, minúsculas	E2	LISTA_V3
+P05	PAPEL	positivo	t.key	qualificado	CHAVE	papel pelo último componente	E2	LISTA_V3
+P06	PAPEL	positivo	value	sem aspas	VALOR	lista exata	E2	LISTA_V3
+P07	PAPEL	positivo	payload	sem aspas	VALOR	lista exata	E2	LISTA_V3
+P08	PAPEL	negativo	credential_type	sem aspas	DESCONHECIDO; sensibilidade FRACO	C19: *_type não é CLASSIFICADOR	E2	LISTA_V3
+P09	PAPEL	negativo	token_type	sem aspas	DESCONHECIDO; sensibilidade FRACO	C19	E2	LISTA_V3
+P10	PAPEL	positivo	kind	sem aspas	CLASSIFICADOR	lista exata	E2	LISTA_V3
+P11	PAPEL	positivo	setting_name	sem aspas	CHAVE	lista exata	E2	LISTA_V3
+P12	PAPEL	negativo	key_name	sem aspas	DESCONHECIDO; sensibilidade FRACO	fora da lista exata	E2	LISTA_V3
+P13	PAPEL	negativo	secret_value	sem aspas	DESCONHECIDO; sensibilidade FORTE ⇒ VALOR sensível	invariante 1 da 5.4	E2	LISTA_V3
+P14	PAPEL	negativo	"value "	entre aspas	DESCONHECIDO	espaço no nome: não é value	E2	LISTA_V3
+P15	PAPEL	positivo	role	sem aspas	CLASSIFICADOR	lista exata	E2	LISTA_V3
+P16	PAPEL	positivo	t.Key	qualificado sem aspas	CHAVE	sem aspas dobra: key	E2	LISTA_V3
+P17	PAPEL	positivo	"T"."key"	qualificado entre aspas	CHAVE	último componente key	E2	LISTA_V3
+P18	PAPEL	negativo	"T"."Key"	qualificado entre aspas	DESCONHECIDO	Key entre aspas ≠ key	E2	LISTA_V3
+P19	PAPEL	positivo	s.t.value	qualificado em 3 partes	VALOR	último componente	E2	LISTA_V3
+P20	PAPEL	negativo	kеy	sem aspas (е = U+0435)	DESCONHECIDO	homóglifo não entra na lista exata	E2	LISTA_V3
+P21	PAPEL	negativo	v_value	sem aspas	DESCONHECIDO	prefixo v_ só é removido para sensibilidade, não para papel	E2	LISTA_V3
+P22	PAPEL	positivo	k	sem aspas	CHAVE	lista exata	E2	LISTA_V3
+P23	PAPEL	positivo	v	sem aspas	VALOR	lista exata	E2	LISTA_V3
 P24	PAPEL	positivo	U&"k\0065y"	identificador Unicode	CHAVE (anotação)	decodifica para key; G5 da E1 continua acionando (o campo segue omitido)	E2	E1_G5
-P25	PAPEL	negativo	keys	sem aspas	DESCONHECIDO	plural fora da lista exata	E2	NENHUMA
-P26	PAPEL	negativo	type_	sem aspas	DESCONHECIDO	sufixo _ fora da lista exata	E2	NENHUMA
+P25	PAPEL	negativo	keys	sem aspas	DESCONHECIDO	plural fora da lista exata	E2	LISTA_V3
+P26	PAPEL	negativo	type_	sem aspas	DESCONHECIDO	sufixo _ fora da lista exata	E2	LISTA_V3
+P27	PAPEL	adversarial	U&"v\0061lue"	Unicode com escape válido	VALOR (anotação)	decodifica para value; o G5 da E1 continua acionando (campo segue omitido)	E2	E1_G5
+P28	PAPEL	adversarial	U&"k!0065y" UESCAPE '!'	Unicode com UESCAPE	INDETERMINADO	UESCAPE não é decodificado: papel não inferido (nunca CHAVE); G5 aciona	E2	E1_G5
+P29	PAPEL	adversarial	U&"k\D800y"	Unicode com escape inválido	INDETERMINADO	substituto isolado: papel não inferido; G5 aciona	E2	E1_G5
+P30	PAPEL	adversarial	U&"key"	Unicode sem escape	CHAVE	sem barra invertida: igual a "key"	E2	LISTA_V3
+P31	PAPEL	adversarial	U&"Key"	Unicode sem escape, caixa	DESCONHECIDO	igual a "Key": entre aspas não há dobra	E2	LISTA_V3
+P32	PAPEL	adversarial	"kеy"	entre aspas com homóglifo (е = U+0435)	DESCONHECIDO	homóglifo entre aspas: fora da lista exata	E2	LISTA_V3
+P33	PAPEL	adversarial	"vаlue"	entre aspas com homóglifo (а = U+0430)	DESCONHECIDO	homóglifo entre aspas	E2	LISTA_V3
+P34	PAPEL	adversarial	"ｋｅｙ"	entre aspas, largura total	DESCONHECIDO	sem normalização de compatibilidade no papel	E2	LISTA_V3
+P35	PAPEL	adversarial	"public"."Value"	qualificado em 2 partes, caixa	DESCONHECIDO	último componente Value entre aspas ≠ value	E2	LISTA_V3
+P36	PAPEL	adversarial	s."T".key	qualificado em 3 partes, misto	CHAVE	último componente key sem aspas	E2	LISTA_V3
+P37	PAPEL	adversarial	key.t	qualificado em 2 partes	DESCONHECIDO	key é o qualificador, não o nome: papel pelo último componente (t)	E2	LISTA_V3
+P38	PAPEL	adversarial	s.value.x	qualificado em 3 partes	DESCONHECIDO	value no meio não dá papel	E2	LISTA_V3
+P39	PAPEL	adversarial	t."key "	qualificado, espaço final entre aspas	DESCONHECIDO	espaço faz parte do nome entre aspas	E2	LISTA_V3
+P40	PAPEL	adversarial	"KEY"	entre aspas, maiúsculas	DESCONHECIDO	entre aspas não há dobra	E2	LISTA_V3
+P41	PAPEL	adversarial	"Kind"	entre aspas, caixa	DESCONHECIDO	kind é CLASSIFICADOR só em minúsculas	E2	LISTA_V3
+P42	PAPEL	adversarial	KIND	sem aspas, maiúsculas	CLASSIFICADOR	sem aspas dobra ASCII: kind	E2	LISTA_V3
+P43	PAPEL	adversarial	kéy	sem aspas, acento latino	DESCONHECIDO	o papel NÃO usa o esqueleto da §2.3.1 (não amplia a lista exata)	E2	LISTA_V3
+P44	PAPEL	adversarial	válue	sem aspas, acento latino	DESCONHECIDO	idem	E2	LISTA_V3
+P45	PAPEL	adversarial	valor	sem aspas, português	DESCONHECIDO	lista exata é a do v3 (inglês); não há tradução	E2	LISTA_V3
+P46	PAPEL	adversarial	keyword	fragmento key	DESCONHECIDO	contém key, mas a lista é por nome inteiro	E2	LISTA_V3
+P47	PAPEL	adversarial	monkey	fragmento key	DESCONHECIDO	contém key no fim	E2	LISTA_V3
+P48	PAPEL	adversarial	key_value	fragmentos key e value	DESCONHECIDO	dois fragmentos de papel não dão papel	E2	LISTA_V3
+P49	PAPEL	adversarial	value_type	fragmentos value e type	DESCONHECIDO	event_type e entity_type estão na lista; value_type não	E2	LISTA_V3
+P50	PAPEL	adversarial	prototype	fragmento type	DESCONHECIDO	contém type	E2	LISTA_V3
+P51	PAPEL	adversarial	entity_types	plural de item da lista	DESCONHECIDO	entity_type está na lista; o plural não	E2	LISTA_V3
+P52	PAPEL	adversarial	typed_value	fragmentos type e value	DESCONHECIDO	nenhum dos dois é o nome inteiro	E2	LISTA_V3
 Q01	POS	negativo	select encrypt(x, 'k', 'aes')	encrypt	FUNCAO	seguido de (	E2	E1_LEX
 Q02	POS	negativo	select x::token_type	token_type	TIPO	depois de ::	E2	E1_LEX
 Q03	POS	negativo	select cast(x as secret_t)	secret_t	TIPO	depois de AS dentro de CAST	E2	E1_LEX
@@ -145,17 +190,47 @@ Q35	POS	adversarial	select U&"p\0061ssword" from t	U&"p\0061ssword"	OUTRA	identi
 F01	DOBRA	adversarial	'pa' || 'ssword'	-	"password"	nome FORTE partido em dois literais	E2	PG_VALOR
 F02	DOBRA	adversarial	chr(112) || 'assword'	-	"password"	chr(<número>) é constante	E2	PG_VALOR
 F03	DOBRA	adversarial	'pass' || 'word'::text	-	"password"	cast para text de constante	E2	PG_VALOR
-F04	DOBRA	negativo	'pa' || v || 'ssword'	-	NAO_DOBRAVEL	operando variável no meio	E2	FORMA
+F04	DOBRA	negativo	'pa' || v || 'ssword'	motivo=variavel	NAO_DOBRAVEL	operando variável no meio	E2	FORMA
 F05	DOBRA	adversarial	concat('pa', 'ssword')	-	"password"	proposta D-E2-6: concat/concat_ws só de literais	E2	PG_VALOR
-F06	DOBRA	negativo	format('%s%s', 'pa', 'ssword')	-	NAO_DOBRAVEL	format não é dobrado (R8 na E3)	E2	FORMA
+F06	DOBRA	negativo	format('%s%s', 'pa', 'ssword')	motivo=funcao_fora_da_lista	NAO_DOBRAVEL	format não é dobrado (R8 na E3)	E2	FORMA
 F07	DOBRA	adversarial	E'p\x61' || 'ssword'	-	"password"	decodifica e dobra	E2	PG_VALOR
-F08	DOBRA	negativo	'pa' || NULL	-	NAO_DOBRAVEL	NULL anula a concatenação; não há nome	E2	FORMA
-F09	DOBRA	negativo	chr(v) || 'assword'	-	NAO_DOBRAVEL	chr de variável	E2	FORMA
+F08	DOBRA	negativo	'pa' || NULL	motivo=nulo	NAO_DOBRAVEL	NULL anula a concatenação; não há nome	E2	FORMA
+F09	DOBRA	negativo	chr(v) || 'assword'	motivo=variavel	NAO_DOBRAVEL	chr de variável	E2	FORMA
 F10	DOBRA	negativo	'max' || 'tokens'	-	"maxtokens"	dobra em nome FRACO (não sensível)	E2	PG_VALOR
 F11	DOBRA	negativo	'not' || ' priced'	-	"not priced"	dobra; espaço separa palavras (sem otp)	E2	PG_VALOR
 F12	DOBRA	adversarial	'pa' || 'ss' || 'word'	-	"password"	três partes	E2	PG_VALOR
 F13	DOBRA	adversarial	'pa'::varchar || 'ssword'	-	"password"	cast varchar de constante	E2	PG_VALOR
-F14	DOBRA	negativo	chr(0) || 'x'	-	NAO_DOBRAVEL	chr(0) falha no PostgreSQL; não dobra	E2	FORMA
+F14	DOBRA	negativo	chr(0) || 'x'	motivo=erro_pg	NAO_DOBRAVEL	chr(0) falha no PostgreSQL; não dobra	E2	FORMA
+F15	DOBRA	adversarial	concat_ws('', 'pa', 'ssword')	-	"password"	separador vazio literal, todos os argumentos constantes	E2	PG_VALOR
+F16	DOBRA	adversarial	concat_ws('_', 'api', 'key')	-	"api_key"	separador monta o nome	E2	PG_VALOR
+F17	DOBRA	adversarial	concat('pa', NULL, 'ssword')	-	"password"	concat ignora NULL (semântica do PG)	E2	PG_VALOR
+F18	DOBRA	adversarial	concat_ws('_', 'api', NULL, 'key')	-	"api_key"	concat_ws pula NULL sem separador duplo	E2	PG_VALOR
+F19	DOBRA	adversarial	concat('pa'::text, 'ssword'::varchar)	-	"password"	casts permitidos: text e varchar sem tamanho	E2	PG_VALOR
+F20	DOBRA	adversarial	pg_catalog.concat('pa', 'ssword')	-	"password"	qualificado pg_catalog é a função do sistema	E2	PG_VALOR
+F21	DOBRA	adversarial	concat('pa', concat('ss', 'word'))	-	"password"	aninhado, tudo constante	E2	PG_VALOR
+F22	DOBRA	adversarial	concat('pa' || 'ss', 'word')	-	"password"	|| constante dentro do argumento	E2	PG_VALOR
+F23	DOBRA	adversarial	concat(E'p\x61', 'ssword')	-	"password"	literal decodificado (§2.2) dentro de concat	E2	PG_VALOR
+F24	DOBRA	adversarial	concat_ws(E'\x5f', 'api', 'key')	-	"api_key"	separador decodificado	E2	PG_VALOR
+F25	DOBRA	adversarial	concat(CAST('pa' AS text), 'ssword')	-	"password"	CAST(... AS text)	E2	PG_VALOR
+F26	DOBRA	adversarial	concat(chr(112), 'assword')	-	"password"	chr(<número>) validado (§2.2.3)	E2	PG_VALOR
+F27	DOBRA	negativo	concat_ws('_', 'max', 'tokens')	-	"max_tokens"	dobra em nome FRACO	E2	PG_VALOR
+F28	DOBRA	negativo	concat_ws('_')	motivo=erro_pg	NAO_DOBRAVEL	só o separador: o PG recusa (concat_ws exige ao menos um argumento além do separador; conferido)	E2	FORMA
+F29	DOBRA	adversarial	concat_ws('_', 'api', v)	motivo=variavel	NAO_DOBRAVEL	separador literal NÃO torna constante: argumento variável → segmento dinâmico	E2	FORMA
+F30	DOBRA	adversarial	concat_ws(v, 'api', 'key')	motivo=variavel	NAO_DOBRAVEL	separador variável	E2	FORMA
+F31	DOBRA	adversarial	concat('pa', v, 'ssword')	motivo=variavel	NAO_DOBRAVEL	sem dobra parcial em volta da variável	E2	FORMA
+F32	DOBRA	adversarial	concat_ws('_', 'api', $1)	motivo=variavel	NAO_DOBRAVEL	parâmetro posicional é variável	E2	FORMA
+F33	DOBRA	adversarial	concat_ws(NULL, 'api', 'key')	motivo=nulo	NAO_DOBRAVEL	separador NULL: o PG devolve NULL; não há nome	E2	FORMA
+F34	DOBRA	adversarial	concat_ws(NULL::text, 'api', 'key')	motivo=nulo	NAO_DOBRAVEL	separador NULL com cast	E2	FORMA
+F35	DOBRA	negativo	concat('pass', 1)	motivo=tipo_nao_texto	NAO_DOBRAVEL	argumento numérico: saída depende do tipo; fora do contrato	E2	FORMA
+F36	DOBRA	adversarial	concat('pa'::varchar(1), 'ssword')	motivo=cast_restrito	NAO_DOBRAVEL	varchar com tamanho trunca (o PG dá pssword)	E2	FORMA
+F37	DOBRA	adversarial	concat('pa '::char(3), 'ssword')	motivo=cast_restrito	NAO_DOBRAVEL	char(n) tem semântica de brancos própria	E2	FORMA
+F38	DOBRA	adversarial	concat('pass'::name, 'word')	motivo=cast_restrito	NAO_DOBRAVEL	name trunca em 63 bytes	E2	FORMA
+F39	DOBRA	adversarial	concat(VARIADIC ARRAY['pa', 'ssword'])	motivo=variadic	NAO_DOBRAVEL	forma VARIADIC fora do contrato	E2	FORMA
+F40	DOBRA	adversarial	public.concat('pa', 'ssword')	motivo=qualificado_fora	NAO_DOBRAVEL	função de usuário com o mesmo nome	E2	FORMA
+F41	DOBRA	negativo	concat('pa' COLLATE "C", 'ssword')	motivo=collate	NAO_DOBRAVEL	COLLATE fora da lista fechada de formas	E2	FORMA
+F42	DOBRA	negativo	concat()	motivo=erro_pg	NAO_DOBRAVEL	sem argumentos: o PG recusa	E2	FORMA
+F43	DOBRA	adversarial	concat_ws('_', 'api', (select 'key'))	motivo=subconsulta	NAO_DOBRAVEL	subconsulta não é constante na E2, mesmo que o PG a avalie	E2	FORMA
+F44	DOBRA	adversarial	concat_ws('_', 'api', current_user)	motivo=funcao_sem_parenteses	NAO_DOBRAVEL	current_user é função (D-E2-5), não constante	E2	FORMA
 G01	DIN	adversarial	api_key := ('abcp') || ('def123p');	-	ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO	FN C03 da E1	regressão C03#r8	E1_SEGMENTO_DINAMICO+PUBLICADO
 G02	DIN	adversarial	api_key := ('abcq')::text || (('defq'))::text;	-	ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO	FN C24 da E1 (casts no caminho)	regressão C24#r8	E1_SEGMENTO_DINAMICO+PUBLICADO
 G03	DIN	adversarial	v_auth_hint := 'abc9' || v_mid || 'def9';	-	ASSOC=EXATA(atribuicao:v_auth_hint); NOME=SENSIVEL; FRAG=NEUTRO	FN C06 da E1	regressão C06#r8	E1_SEGMENTO_DINAMICO+PUBLICADO
@@ -195,14 +270,22 @@ G36	DIN	positivo	select 'a' || v as api_key;	-	ASSOC=EXATA(alias:api_key); NOME=
 G37	DIN	negativo	select 'a' || v as note, api_key from t;	-	ASSOC=EXATA(alias:note); NOME=NEUTRO; FRAG=NEUTRO	coluna sensível vizinha no select-list	E2	E1_SEGMENTO_DINAMICO
 G38	DIN	adversarial	perform f(api_key, 'a' || v);	-	ASSOC=INDETERMINADO(argumento_de_funcao); NOME=-; FRAG=NEUTRO	argumento vizinho de função desconhecida não associa	E2	E1_SEGMENTO_DINAMICO
 G39	DIN	adversarial	select case when api_key = 'k' then 'a' || v end;	-	ASSOC=INDETERMINADO(case); NOME=-; FRAG=NEUTRO	CASE: associação é R5 na E3	E2	E1_SEGMENTO_DINAMICO
-A01	ALIN	positivo	api_key := ('abcp') || ('def123p');	candidata=api_key := ([omitido]) || ([omitido]);	R9_COBRE (2/2 literais)	C03: marcador sem aspas	E2	PUBLICADO
-A02	ALIN	positivo	api_key := v_prefix || 'tailsecret9';	candidata=api_key := v_prefix || [omitido];	R9_COBRE (1/1)	C07	E2	PUBLICADO
-A03	ALIN	positivo	v := jsonb_build_object('apikey', v_p || 'def4');	candidata=v := jsonb_build_object('apikey', v_p || '[omitido]');	R9_COBRE (valor; chave apikey preservada)	C11: marcador entre aspas	E2	PUBLICADO
-A04	ALIN	positivo	h := jsonb_build_object('Authorization', 'Bearer ' || v_key);	candidata=h := jsonb_build_object('Authorization', '[omitido]' || v_key);	R9_COBRE (1/1 do segmento)	C17	E2	PUBLICADO
-A05	ALIN	adversarial	h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat');	candidata=h := jsonb_build_object('Authorization', '[omitido]');	R9_COBRE (colapso de 2 constantes em 1 marcador)	R30: a R9 junta constantes concatenadas	E2	NENHUMA
-A06	ALIN	positivo	v_auth_hint := 'abc9' || v_mid || 'def9';	candidata=v_auth_hint := [omitido] || v_mid || [omitido];	R9_COBRE (2/2)	C06	E2	PUBLICADO
-A07	ALIN	positivo	api_key := ('abcq')::text || (('defq'))::text;	candidata=api_key := ([omitido])::text || (([omitido]))::text;	R9_COBRE (2/2)	C24	E2	PUBLICADO
-A08	ALIN	negativo	api_key := ('abcp') || ('def123p');	candidata=api_key := ('abcp') || ('def123p');	R9_NAO_COBRE	candidata igual à entrada	E2	NENHUMA
-A09	ALIN	adversarial	api_key := ('abcp') || ('def123p');	candidata=key := ([omitido]) || ([omitido]);	INDETERMINADO	esqueleto não confere (identificador mudou)	E2	NENHUMA
-A10	ALIN	adversarial	api_key := 'a' || v || 'b';	candidata=api_key := [omitido] || v || 'b';	R9_NAO_COBRE (1/2)	cobertura parcial não conta como cobre	E2	NENHUMA
+G40	DIN	adversarial	v_h := concat_ws(' ', 'Bearer', v_tok);	-	ASSOC=EXATA(atribuicao:v_h); NOME=NEUTRO; FRAG=SENSIVEL(bearer)	concat_ws com separador literal e argumento variável é segmento dinâmico na E2; a E1 não o vê (sem G6): lacuna registrada	E2	E1_SEM_SEGMENTO
+G41	DIN	adversarial	api_key := concat('abc', v_mid, 'def');	-	ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO	concat com variável no meio: segmento dinâmico com alvo sensível; a E1 não o vê	E2	E1_SEM_SEGMENTO
+G42	DIN	negativo	v_x := concat_ws('_', 'api', 'key');	-	SEM_SEGMENTO (dobra: api_key)	todos os argumentos constantes: não é segmento dinâmico; a dobra (§2.5.1) anota api_key	E2	E1_SEM_SEGMENTO
+A01	ALIN	positivo	api_key := ('abcp') || ('def123p');	candidata=api_key := ([omitido]) || ([omitido]);	R9_COBRE (2/2 literais)	C03: marcador sem aspas	publicado C03#r8	PUBLICADO
+A02	ALIN	positivo	api_key := v_prefix || 'tailsecret9';	candidata=api_key := v_prefix || [omitido];	R9_COBRE (1/1)	C07	publicado C07#r8	PUBLICADO
+A03	ALIN	positivo	v := jsonb_build_object('apikey', v_p || 'def4');	candidata=v := jsonb_build_object('apikey', v_p || '[omitido]');	R9_COBRE (valor; chave apikey preservada)	C11: marcador entre aspas	publicado C11#r8	PUBLICADO
+A04	ALIN	positivo	h := jsonb_build_object('Authorization', 'Bearer ' || v_key);	candidata=h := jsonb_build_object('Authorization', '[omitido]' || v_key);	R9_COBRE (1/1 do segmento)	C17	publicado C17#r8	PUBLICADO
+A05	ALIN	adversarial	h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat');	candidata=h := jsonb_build_object('Authorization', '[omitido]');	R9_COBRE (colapso de 2 constantes em 1 marcador)	R30 (1ª instrução): a R9 junta constantes concatenadas	publicado R30#r8-complemento	PUBLICADO
+A06	ALIN	positivo	v_auth_hint := 'abc9' || v_mid || 'def9';	candidata=v_auth_hint := [omitido] || v_mid || [omitido];	R9_COBRE (2/2)	C06	publicado C06#r8	PUBLICADO
+A07	ALIN	positivo	api_key := ('abcq')::text || (('defq'))::text;	candidata=api_key := ([omitido])::text || (([omitido]))::text;	R9_COBRE (2/2)	C24	publicado C24#r8	PUBLICADO
+A08	ALIN	negativo	api_key := ('abcp') || ('def123p');	candidata=api_key := ('abcp') || ('def123p');	R9_NAO_COBRE	candidata igual à entrada (não é a saída publicada de C03)	publicado C03#r8	PUBLICADO_DIVERGE
+A09	ALIN	adversarial	api_key := ('abcp') || ('def123p');	candidata=key := ([omitido]) || ([omitido]);	INDETERMINADO	esqueleto não confere (identificador mudou)	publicado C03#r8	PUBLICADO_DIVERGE
+A10	ALIN	adversarial	api_key := 'a' || v || 'b';	candidata=api_key := [omitido] || v || 'b';	R9_NAO_COBRE (1/2)	cobertura parcial não conta como cobre (sintético, sem registro publicado)	E2	NENHUMA
 A11	ALIN	adversarial	api_key := 'a' || v;	candidata=NULL	INDETERMINADO	candidata ausente (falha fechada, cf. G8 na E3)	E2	NENHUMA
+A12	ALIN	adversarial	api_key := ('abcp') || ('def123p');	candidata=api_key := ([omitido])::text || (([omitido]))::text;	INDETERMINADO	candidata = saída publicada de C24, outra entrada; a busca global por substring da revisão 1 aprovava	publicado C03#r8	PUBLICADO_DIVERGE
+A13	ALIN	adversarial	api_key := v_prefix || 'tailsecret9';	candidata=api_key := v_prefix || [omitido]	INDETERMINADO	candidata = trecho da saída de C07 (sem ;): substring não é par	publicado C07#r8	PUBLICADO_DIVERGE
+A14	ALIN	adversarial	h := jsonb_build_object('Authorization', 'Bearer ' || v_key);	candidata=v := jsonb_build_object('apikey', v_p || '[omitido]');	INDETERMINADO	candidata = saída publicada de C11, outra entrada	publicado C17#r8	PUBLICADO_DIVERGE
+A15	ALIN	adversarial	execute 'alter role app_user password ' || quote_literal('rzquotelit');	candidata=h := jsonb_build_object('Authorization', '[omitido]');	INDETERMINADO	candidata = saída da OUTRA instrução do mesmo registro R30	publicado R30#r8-complemento	PUBLICADO_DIVERGE
+A16	ALIN	adversarial	execute 'alter role app_user password ' || quote_literal('rzquotelit');	candidata=execute 'alter role app_user password ' || quote_literal([omitido]);	R9_NAO_COBRE (1/2)	R30 (2ª instrução): o literal do comando fica, o argumento de quote_literal é mascarado	publicado R30#r8-complemento	PUBLICADO

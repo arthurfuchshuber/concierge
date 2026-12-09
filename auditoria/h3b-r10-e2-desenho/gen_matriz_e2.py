@@ -89,7 +89,7 @@ for i, (n, k, j, o) in enumerate([
   ('notpriced','NENHUM','a continência da E1 casaria otp; componentes não','literal real'),
 ]):
     c(f'N{i+1:02d}', 'NOME', 'positivo' if k in ('FORTE','AMBIGUO') else 'negativo', n, 'sem aspas' if n.replace('_','').isalnum() else 'entre aspas', k, j, o)
-c('N44','NOME','adversarial','pаssword','sem aspas (а = U+0430)','AMBIGUO','proposta D-E2-3: letra não ASCII misturada a ASCII → AMBÍGUO (homóglifo)')
+c('N44','NOME','adversarial','pаssword','sem aspas (а = U+0430)','AMBIGUO','D-E2-3 revista: caractere fora do latim básico que não decompõe em ASCII + marca → AMBIGUO (homóglifo cirílico)', conf='PG_ESQUELETO')
 c('N45','NOME','adversarial','api key','entre aspas','FORTE','proposta D-E2-4: espaço como separador em identificador entre aspas')
 c('N46','NOME','adversarial','session_user','sem aspas','NENHUM','proposta D-E2-5: função SQL sem parênteses; pela regra literal do v3 daria AMBÍGUO')
 c('N47','NOME','adversarial','city_key','sem aspas','AMBIGUO','código real; key de negócio fora da lista (risco R-N1; D-E2-7)')
@@ -97,7 +97,32 @@ c('N48','NOME','adversarial',r'U&"p\0061ssword"','identificador Unicode com esca
 c('N49','NOME','adversarial','U&"p!0061ssword" UESCAPE \'!\'','identificador Unicode com UESCAPE','INDETERMINADO','UESCAPE não é decodificado; classe INDETERMINADO (nunca NENHUM); G5 da E1 aciona (uescape)', conf='E1_G5')
 c('N50','NOME','adversarial',r'U&"p\D800ssword"','identificador Unicode com substituto isolado','INDETERMINADO','escape inválido: não decodifica, não classifica como NENHUM; G5 da E1 aciona', conf='E1_G5')
 c('N51','NOME','negativo','U&"status"','identificador Unicode sem escape','NENHUM','sem barra invertida: tratado como identificador entre aspas comum', conf='NENHUMA')
-c('N52','NOME','adversarial','api_kеy','sem aspas (е = U+0435)','AMBIGUO','homóglifo (D-E2-3)')
+c('N52','NOME','adversarial','api_kеy','sem aspas (е = U+0435)','AMBIGUO','homóglifo (D-E2-3)', conf='PG_ESQUELETO')
+# --- revisão corretiva 2: política de caracteres não ASCII (D-E2-3 revista, §2.3.1). Conferência PG_ESQUELETO:
+# o PostgreSQL calcula regexp_replace(normalize(nome, NFD), '([A-Za-z])[<U+0300>-<U+036F>]+', '\1', 'g') e o
+# verificador confere se o esqueleto é ASCII (classe pelo esqueleto) ou não (AMBIGUO por caractere fora do latim básico).
+for n, ctx, k, nat, j in [
+  ('autenticação_token', 'esqueleto=autenticacao_token', 'FORTE', 'positivo', 'acento latino legítimo: classe pelo esqueleto (token final); não vira AMBIGUO'),
+  ('configuração', 'esqueleto=configuracao', 'NENHUM', 'negativo', 'acento latino legítimo, sem núcleo: NENHUM (a regra da revisão 1 dava AMBIGUO = FP)'),
+  ('descrição_curta', 'esqueleto=descricao_curta', 'NENHUM', 'negativo', 'acento latino legítimo, sem núcleo'),
+  ('nome_usuário', 'esqueleto=nome_usuario', 'NENHUM', 'negativo', 'acento latino legítimo, sem núcleo'),
+  ('café_status', 'esqueleto=cafe_status', 'NENHUM', 'negativo', 'acento latino legítimo, sem núcleo'),
+  ('senha', 'esqueleto=senha', 'NENHUM', 'negativo', 'LIMITAÇÃO DE IDIOMA: o léxico do v3 é inglês; senha não é núcleo (risco R-N6)'),
+  ('pàssword', 'esqueleto=password', 'FORTE', 'adversarial', 'diacrítico sobre letra ASCII é removido: password'),
+  ('pȧssword', 'esqueleto=password', 'FORTE', 'adversarial', 'marca combinante U+0307 já decomposta é removida: password'),
+  ('äpi_key', 'esqueleto=api_key', 'FORTE', 'adversarial', 'diacrítico no qualificador: api_key'),
+  ('ﬁeld_token', 'caractere=U+FB01 (ligadura fi)', 'AMBIGUO', 'adversarial', 'ligadura: NFD não decompõe (só NFKD); fora do latim básico → AMBIGUO'),
+  ('кеу', 'caractere=cirílico em todo o nome', 'AMBIGUO', 'adversarial', 'confusável de script inteiro (parece key): sem tabela de confusáveis, todo caractere fora do latim básico → AMBIGUO'),
+  ('пароль', 'caractere=cirílico em todo o nome', 'AMBIGUO', 'adversarial', 'nome em outro alfabeto: AMBIGUO pela política conservadora (não é homóglifo)'),
+  ('αpi_key', 'caractere=U+03B1 (grego)', 'AMBIGUO', 'adversarial', 'mistura latim + grego'),
+  ('ｐａｓｓｗｏｒｄ', 'caractere=U+FF50 e seguintes (largura total)', 'AMBIGUO', 'adversarial', 'largura total: NFD não converte'),
+  ('pass​word', 'caractere=U+200B (largura zero)', 'AMBIGUO', 'adversarial', 'caractere de formatação invisível'),
+  ('größe', 'caractere=U+00DF', 'AMBIGUO', 'adversarial', 'FP DA POLÍTICA: ß é latino legítimo mas não decompõe em ASCII + marca'),
+  ('straße_id', 'caractere=U+00DF', 'AMBIGUO', 'adversarial', 'FP DA POLÍTICA (ß)'),
+  ('øre_valor', 'caractere=U+00F8', 'AMBIGUO', 'adversarial', 'FP DA POLÍTICA: ø não decompõe'),
+  ('ınput_tokens', 'caractere=U+0131 (i sem ponto)', 'AMBIGUO', 'adversarial', 'ı parece i (input_tokens seria FRACO): a política dá AMBIGUO, mais forte que o FRACO'),
+]:
+    c(f'N{sum(1 for x in L if x[1] == "NOME") + 1:02d}', 'NOME', nat, n, ctx, k, j, 'E2', 'PG_ESQUELETO')
 # ---------------- PAPEL ----------------
 for i, (n, ctx, esp, j) in enumerate([
   ('key','sem aspas','CHAVE','lista exata'), ('KEY','sem aspas','CHAVE','sem aspas o PostgreSQL dobra para minúsculas'),
@@ -116,6 +141,37 @@ for i, (n, ctx, esp, j) in enumerate([
   ('keys','sem aspas','DESCONHECIDO','plural fora da lista exata'), ('type_','sem aspas','DESCONHECIDO','sufixo _ fora da lista exata'),
 ]):
     c(f'P{i+1:02d}', 'PAPEL', 'positivo' if not esp.startswith('DESCONHECIDO') else 'negativo', n, ctx, esp, j)
+# --- revisão corretiva 2: PAPEL adversarial. Regras inalteradas: lista exata do v3 (§5.4), sem esqueleto, sem dobra
+# em identificador entre aspas, pelo último componente. Nenhum classificador novo.
+for n, ctx, esp, j in [
+  (r'U&"v\0061lue"', 'Unicode com escape válido', 'VALOR (anotação)', 'decodifica para value; o G5 da E1 continua acionando (campo segue omitido)'),
+  ('U&"k!0065y" UESCAPE \'!\'', 'Unicode com UESCAPE', 'INDETERMINADO', 'UESCAPE não é decodificado: papel não inferido (nunca CHAVE); G5 aciona'),
+  (r'U&"k\D800y"', 'Unicode com escape inválido', 'INDETERMINADO', 'substituto isolado: papel não inferido; G5 aciona'),
+  ('U&"key"', 'Unicode sem escape', 'CHAVE', 'sem barra invertida: igual a "key"'),
+  ('U&"Key"', 'Unicode sem escape, caixa', 'DESCONHECIDO', 'igual a "Key": entre aspas não há dobra'),
+  ('"kеy"', 'entre aspas com homóglifo (е = U+0435)', 'DESCONHECIDO', 'homóglifo entre aspas: fora da lista exata'),
+  ('"vаlue"', 'entre aspas com homóglifo (а = U+0430)', 'DESCONHECIDO', 'homóglifo entre aspas'),
+  ('"ｋｅｙ"', 'entre aspas, largura total', 'DESCONHECIDO', 'sem normalização de compatibilidade no papel'),
+  ('"public"."Value"', 'qualificado em 2 partes, caixa', 'DESCONHECIDO', 'último componente Value entre aspas ≠ value'),
+  ('s."T".key', 'qualificado em 3 partes, misto', 'CHAVE', 'último componente key sem aspas'),
+  ('key.t', 'qualificado em 2 partes', 'DESCONHECIDO', 'key é o qualificador, não o nome: papel pelo último componente (t)'),
+  ('s.value.x', 'qualificado em 3 partes', 'DESCONHECIDO', 'value no meio não dá papel'),
+  ('t."key "', 'qualificado, espaço final entre aspas', 'DESCONHECIDO', 'espaço faz parte do nome entre aspas'),
+  ('"KEY"', 'entre aspas, maiúsculas', 'DESCONHECIDO', 'entre aspas não há dobra'),
+  ('"Kind"', 'entre aspas, caixa', 'DESCONHECIDO', 'kind é CLASSIFICADOR só em minúsculas'),
+  ('KIND', 'sem aspas, maiúsculas', 'CLASSIFICADOR', 'sem aspas dobra ASCII: kind'),
+  ('kéy', 'sem aspas, acento latino', 'DESCONHECIDO', 'o papel NÃO usa o esqueleto da §2.3.1 (não amplia a lista exata)'),
+  ('válue', 'sem aspas, acento latino', 'DESCONHECIDO', 'idem'),
+  ('valor', 'sem aspas, português', 'DESCONHECIDO', 'lista exata é a do v3 (inglês); não há tradução'),
+  ('keyword', 'fragmento key', 'DESCONHECIDO', 'contém key, mas a lista é por nome inteiro'),
+  ('monkey', 'fragmento key', 'DESCONHECIDO', 'contém key no fim'),
+  ('key_value', 'fragmentos key e value', 'DESCONHECIDO', 'dois fragmentos de papel não dão papel'),
+  ('value_type', 'fragmentos value e type', 'DESCONHECIDO', 'event_type e entity_type estão na lista; value_type não'),
+  ('prototype', 'fragmento type', 'DESCONHECIDO', 'contém type'),
+  ('entity_types', 'plural de item da lista', 'DESCONHECIDO', 'entity_type está na lista; o plural não'),
+  ('typed_value', 'fragmentos type e value', 'DESCONHECIDO', 'nenhum dos dois é o nome inteiro'),
+]:
+    c(f'P{sum(1 for x in L if x[1] == "PAPEL") + 1:02d}', 'PAPEL', 'adversarial', n, ctx, esp, j)
 # ---------------- POS ----------------
 for i, (s, alvo, esp, j) in enumerate([
   ("select encrypt(x, 'k', 'aes')", 'encrypt', 'FUNCAO', 'seguido de ('),
@@ -177,6 +233,45 @@ for i, (s, esp, nat, j) in enumerate([
   ("chr(0) || 'x'", 'NAO_DOBRAVEL', 'negativo', 'chr(0) falha no PostgreSQL; não dobra'),
 ]):
     c(f'F{i+1:02d}', 'DOBRA', nat, s, '-', esp, j)
+# motivos de NAO_DOBRAVEL dos casos anteriores (conferência FORMA por motivo)
+for x in L:
+    if x[1] == 'DOBRA' and x[5] == 'NAO_DOBRAVEL':
+        x[4] = {'F04': 'motivo=variavel', 'F06': 'motivo=funcao_fora_da_lista', 'F08': 'motivo=nulo',
+                'F09': 'motivo=variavel', 'F14': 'motivo=erro_pg'}[x[0]]
+# --- revisão corretiva 2: contrato de concat/concat_ws (D-E2-6, §2.5.1). Valor esperado = valor do PostgreSQL.
+for s, ctx, esp, nat, j in [
+  ("concat_ws('', 'pa', 'ssword')", '-', J('password'), 'adversarial', 'separador vazio literal, todos os argumentos constantes'),
+  ("concat_ws('_', 'api', 'key')", '-', J('api_key'), 'adversarial', 'separador monta o nome'),
+  ("concat('pa', NULL, 'ssword')", '-', J('password'), 'adversarial', 'concat ignora NULL (semântica do PG)'),
+  ("concat_ws('_', 'api', NULL, 'key')", '-', J('api_key'), 'adversarial', 'concat_ws pula NULL sem separador duplo'),
+  ("concat('pa'::text, 'ssword'::varchar)", '-', J('password'), 'adversarial', 'casts permitidos: text e varchar sem tamanho'),
+  ("pg_catalog.concat('pa', 'ssword')", '-', J('password'), 'adversarial', 'qualificado pg_catalog é a função do sistema'),
+  ("concat('pa', concat('ss', 'word'))", '-', J('password'), 'adversarial', 'aninhado, tudo constante'),
+  ("concat('pa' || 'ss', 'word')", '-', J('password'), 'adversarial', '|| constante dentro do argumento'),
+  (r"concat(E'p\x61', 'ssword')", '-', J('password'), 'adversarial', 'literal decodificado (§2.2) dentro de concat'),
+  (r"concat_ws(E'\x5f', 'api', 'key')", '-', J('api_key'), 'adversarial', 'separador decodificado'),
+  ("concat(CAST('pa' AS text), 'ssword')", '-', J('password'), 'adversarial', 'CAST(... AS text)'),
+  ("concat(chr(112), 'assword')", '-', J('password'), 'adversarial', 'chr(<número>) validado (§2.2.3)'),
+  ("concat_ws('_', 'max', 'tokens')", '-', J('max_tokens'), 'negativo', 'dobra em nome FRACO'),
+  ("concat_ws('_')", 'motivo=erro_pg', 'NAO_DOBRAVEL', 'negativo', 'só o separador: o PG recusa (concat_ws exige ao menos um argumento além do separador; conferido)'),
+  ("concat_ws('_', 'api', v)", 'motivo=variavel', 'NAO_DOBRAVEL', 'adversarial', 'separador literal NÃO torna constante: argumento variável → segmento dinâmico'),
+  ("concat_ws(v, 'api', 'key')", 'motivo=variavel', 'NAO_DOBRAVEL', 'adversarial', 'separador variável'),
+  ("concat('pa', v, 'ssword')", 'motivo=variavel', 'NAO_DOBRAVEL', 'adversarial', 'sem dobra parcial em volta da variável'),
+  ("concat_ws('_', 'api', $1)", 'motivo=variavel', 'NAO_DOBRAVEL', 'adversarial', 'parâmetro posicional é variável'),
+  ("concat_ws(NULL, 'api', 'key')", 'motivo=nulo', 'NAO_DOBRAVEL', 'adversarial', 'separador NULL: o PG devolve NULL; não há nome'),
+  ("concat_ws(NULL::text, 'api', 'key')", 'motivo=nulo', 'NAO_DOBRAVEL', 'adversarial', 'separador NULL com cast'),
+  ("concat('pass', 1)", 'motivo=tipo_nao_texto', 'NAO_DOBRAVEL', 'negativo', 'argumento numérico: saída depende do tipo; fora do contrato'),
+  ("concat('pa'::varchar(1), 'ssword')", 'motivo=cast_restrito', 'NAO_DOBRAVEL', 'adversarial', 'varchar com tamanho trunca (o PG dá pssword)'),
+  ("concat('pa '::char(3), 'ssword')", 'motivo=cast_restrito', 'NAO_DOBRAVEL', 'adversarial', 'char(n) tem semântica de brancos própria'),
+  ("concat('pass'::name, 'word')", 'motivo=cast_restrito', 'NAO_DOBRAVEL', 'adversarial', 'name trunca em 63 bytes'),
+  ("concat(VARIADIC ARRAY['pa', 'ssword'])", 'motivo=variadic', 'NAO_DOBRAVEL', 'adversarial', 'forma VARIADIC fora do contrato'),
+  ("public.concat('pa', 'ssword')", 'motivo=qualificado_fora', 'NAO_DOBRAVEL', 'adversarial', 'função de usuário com o mesmo nome'),
+  ("concat('pa' COLLATE \"C\", 'ssword')", 'motivo=collate', 'NAO_DOBRAVEL', 'negativo', 'COLLATE fora da lista fechada de formas'),
+  ("concat()", 'motivo=erro_pg', 'NAO_DOBRAVEL', 'negativo', 'sem argumentos: o PG recusa'),
+  ("concat_ws('_', 'api', (select 'key'))", 'motivo=subconsulta', 'NAO_DOBRAVEL', 'adversarial', 'subconsulta não é constante na E2, mesmo que o PG a avalie'),
+  ("concat_ws('_', 'api', current_user)", 'motivo=funcao_sem_parenteses', 'NAO_DOBRAVEL', 'adversarial', 'current_user é função (D-E2-5), não constante'),
+]:
+    c(f'F{sum(1 for x in L if x[1] == "DOBRA") + 1:02d}', 'DOBRA', nat, s, ctx, esp, j)
 # ---------------- DIN ----------------
 # Associação EXATA (DESENHO-E2.md §2.6): (1) alvo de := / SET col = / DECLARE := / AS alias cuja expressão à direita É o
 # segmento (só parênteses de agrupamento, casts e a própria cadeia || no caminho); (2) chave irmã literal do argumento
@@ -225,31 +320,51 @@ for i, (s, esp, nat, j, o) in enumerate([
   ("select case when api_key = 'k' then 'a' || v end;", 'ASSOC=INDETERMINADO(case); NOME=-; FRAG=NEUTRO', 'adversarial', 'CASE: associação é R5 na E3', 'E2'),
 ]):
     c(f'G{i+1:02d}', 'DIN', nat, s, '-', esp, j, o)
+# --- revisão corretiva 2: concat/concat_ws como segmento dinâmico (D-E2-6). A E1 aprovada só vê cadeias ||: a
+# conferência E1_SEM_SEGMENTO registra o FATO de que a E1 não acha segmento aqui (lacuna; comportamento inalterado).
+for s, esp, nat, j in [
+  ("v_h := concat_ws(' ', 'Bearer', v_tok);", 'ASSOC=EXATA(atribuicao:v_h); NOME=NEUTRO; FRAG=SENSIVEL(bearer)', 'adversarial', 'concat_ws com separador literal e argumento variável é segmento dinâmico na E2; a E1 não o vê (sem G6): lacuna registrada'),
+  ("api_key := concat('abc', v_mid, 'def');", 'ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO', 'adversarial', 'concat com variável no meio: segmento dinâmico com alvo sensível; a E1 não o vê'),
+  ("v_x := concat_ws('_', 'api', 'key');", 'SEM_SEGMENTO (dobra: api_key)', 'negativo', 'todos os argumentos constantes: não é segmento dinâmico; a dobra (§2.5.1) anota api_key'),
+]:
+    c(f'G{sum(1 for x in L if x[1] == "DIN") + 1:02d}', 'DIN', nat, s, '-', esp, j, 'E2', 'E1_SEM_SEGMENTO')
 # ---------------- ALIN ----------------
-for i, (s, cand, esp, nat, j) in enumerate([
-  ("api_key := ('abcp') || ('def123p');", "api_key := ([omitido]) || ([omitido]);", 'R9_COBRE (2/2 literais)', 'positivo', 'C03: marcador sem aspas'),
-  ("api_key := v_prefix || 'tailsecret9';", "api_key := v_prefix || [omitido];", 'R9_COBRE (1/1)', 'positivo', 'C07'),
-  ("v := jsonb_build_object('apikey', v_p || 'def4');", "v := jsonb_build_object('apikey', v_p || '[omitido]');", 'R9_COBRE (valor; chave apikey preservada)', 'positivo', 'C11: marcador entre aspas'),
-  ("h := jsonb_build_object('Authorization', 'Bearer ' || v_key);", "h := jsonb_build_object('Authorization', '[omitido]' || v_key);", 'R9_COBRE (1/1 do segmento)', 'positivo', 'C17'),
-  ("h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat');", "h := jsonb_build_object('Authorization', '[omitido]');", 'R9_COBRE (colapso de 2 constantes em 1 marcador)', 'adversarial', 'R30: a R9 junta constantes concatenadas'),
-  ("v_auth_hint := 'abc9' || v_mid || 'def9';", "v_auth_hint := [omitido] || v_mid || [omitido];", 'R9_COBRE (2/2)', 'positivo', 'C06'),
-  ("api_key := ('abcq')::text || (('defq'))::text;", "api_key := ([omitido])::text || (([omitido]))::text;", 'R9_COBRE (2/2)', 'positivo', 'C24'),
-  ("api_key := ('abcp') || ('def123p');", "api_key := ('abcp') || ('def123p');", 'R9_NAO_COBRE', 'negativo', 'candidata igual à entrada'),
-  ("api_key := ('abcp') || ('def123p');", "key := ([omitido]) || ([omitido]);", 'INDETERMINADO', 'adversarial', 'esqueleto não confere (identificador mudou)'),
-  ("api_key := 'a' || v || 'b';", "api_key := [omitido] || v || 'b';", 'R9_NAO_COBRE (1/2)', 'adversarial', 'cobertura parcial não conta como cobre'),
-  ("api_key := 'a' || v;", None, 'INDETERMINADO', 'adversarial', 'candidata ausente (falha fechada, cf. G8 na E3)'),
-]):
-    c(f'A{i+1:02d}', 'ALIN', nat, s, 'candidata=' + ('NULL' if cand is None else cand), esp, j)
+# origem = registro publicado (id#grupo de resultado-execucao-on.csv). PUBLICADO: a candidata é a saída publicada do
+# MESMO registro, na instrução correspondente. PUBLICADO_DIVERGE: o registro existe e a candidata NÃO é a saída dele
+# (prova que saída de outra entrada não aprova). Sem registro inequívoco: SEM_CONFERENCIA (verifica-matriz-e2.py).
+C24OUT = "api_key := ([omitido])::text || (([omitido]))::text;"
+C11OUT = "v := jsonb_build_object('apikey', v_p || '[omitido]');"
+R30B = "execute 'alter role app_user password ' || quote_literal('rzquotelit');"
+for s, cand, esp, nat, j, ref, conf in [
+  ("api_key := ('abcp') || ('def123p');", "api_key := ([omitido]) || ([omitido]);", 'R9_COBRE (2/2 literais)', 'positivo', 'C03: marcador sem aspas', 'C03#r8', 'PUBLICADO'),
+  ("api_key := v_prefix || 'tailsecret9';", "api_key := v_prefix || [omitido];", 'R9_COBRE (1/1)', 'positivo', 'C07', 'C07#r8', 'PUBLICADO'),
+  ("v := jsonb_build_object('apikey', v_p || 'def4');", C11OUT, 'R9_COBRE (valor; chave apikey preservada)', 'positivo', 'C11: marcador entre aspas', 'C11#r8', 'PUBLICADO'),
+  ("h := jsonb_build_object('Authorization', 'Bearer ' || v_key);", "h := jsonb_build_object('Authorization', '[omitido]' || v_key);", 'R9_COBRE (1/1 do segmento)', 'positivo', 'C17', 'C17#r8', 'PUBLICADO'),
+  ("h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat');", "h := jsonb_build_object('Authorization', '[omitido]');", 'R9_COBRE (colapso de 2 constantes em 1 marcador)', 'adversarial', 'R30 (1ª instrução): a R9 junta constantes concatenadas', 'R30#r8-complemento', 'PUBLICADO'),
+  ("v_auth_hint := 'abc9' || v_mid || 'def9';", "v_auth_hint := [omitido] || v_mid || [omitido];", 'R9_COBRE (2/2)', 'positivo', 'C06', 'C06#r8', 'PUBLICADO'),
+  ("api_key := ('abcq')::text || (('defq'))::text;", C24OUT, 'R9_COBRE (2/2)', 'positivo', 'C24', 'C24#r8', 'PUBLICADO'),
+  ("api_key := ('abcp') || ('def123p');", "api_key := ('abcp') || ('def123p');", 'R9_NAO_COBRE', 'negativo', 'candidata igual à entrada (não é a saída publicada de C03)', 'C03#r8', 'PUBLICADO_DIVERGE'),
+  ("api_key := ('abcp') || ('def123p');", "key := ([omitido]) || ([omitido]);", 'INDETERMINADO', 'adversarial', 'esqueleto não confere (identificador mudou)', 'C03#r8', 'PUBLICADO_DIVERGE'),
+  ("api_key := 'a' || v || 'b';", "api_key := [omitido] || v || 'b';", 'R9_NAO_COBRE (1/2)', 'adversarial', 'cobertura parcial não conta como cobre (sintético, sem registro publicado)', 'E2', 'NENHUMA'),
+  ("api_key := 'a' || v;", None, 'INDETERMINADO', 'adversarial', 'candidata ausente (falha fechada, cf. G8 na E3)', 'E2', 'NENHUMA'),
+  # --- revisão corretiva 2: saída de OUTRA entrada não pode aprovar
+  ("api_key := ('abcp') || ('def123p');", C24OUT, 'INDETERMINADO', 'adversarial', 'candidata = saída publicada de C24, outra entrada; a busca global por substring da revisão 1 aprovava', 'C03#r8', 'PUBLICADO_DIVERGE'),
+  ("api_key := v_prefix || 'tailsecret9';", "api_key := v_prefix || [omitido]", 'INDETERMINADO', 'adversarial', 'candidata = trecho da saída de C07 (sem ;): substring não é par', 'C07#r8', 'PUBLICADO_DIVERGE'),
+  ("h := jsonb_build_object('Authorization', 'Bearer ' || v_key);", C11OUT, 'INDETERMINADO', 'adversarial', 'candidata = saída publicada de C11, outra entrada', 'C17#r8', 'PUBLICADO_DIVERGE'),
+  (R30B, "h := jsonb_build_object('Authorization', '[omitido]');", 'INDETERMINADO', 'adversarial', 'candidata = saída da OUTRA instrução do mesmo registro R30', 'R30#r8-complemento', 'PUBLICADO_DIVERGE'),
+  (R30B, "execute 'alter role app_user password ' || quote_literal([omitido]);", 'R9_NAO_COBRE (1/2)', 'adversarial', 'R30 (2ª instrução): o literal do comando fica, o argumento de quote_literal é mascarado', 'R30#r8-complemento', 'PUBLICADO'),
+]:
+    c(f'A{sum(1 for x in L if x[1] == "ALIN") + 1:02d}', 'ALIN', nat, s, 'candidata=' + ('NULL' if cand is None else cand), esp, j,
+      ('publicado ' + ref) if '#' in ref else ref, conf)
 def conferencia(x):
     i, comp, nat, ent, ctx, esp, just, orig, conf = x
     if conf: return conf
     if comp == 'DEC': return {'REJEITADO': 'PG_REJEITA', 'NAO_TEXTO': 'PG_TIPO_BIT', 'NAO_DECODIFICAR': 'E1_G5_E_PG_ACEITA'}.get(esp, 'PG_VALOR')
     if comp == 'DOBRA': return 'FORMA' if esp == 'NAO_DOBRAVEL' else 'PG_VALOR'
-    if comp == 'PAPEL' and ent.startswith('U&'): return 'E1_G5'
+    if comp == 'PAPEL': return 'E1_G5' if ent.startswith('U&') and ('\\' in ent or 'UESCAPE' in ent) else 'LISTA_V3'
     if comp == 'NOME': return 'V3_NOME?'
     if comp == 'POS': return 'E1_LEX'
     if comp == 'DIN': return 'E1_SEGMENTO_DINAMICO+PUBLICADO' if orig.startswith('regressão') else 'E1_SEGMENTO_DINAMICO'
-    if comp == 'ALIN': return 'PUBLICADO' if nat == 'positivo' else 'NENHUMA'
     return 'NENHUMA'
 for x in L: x[8] = conferencia(x)
 print('id\tcomponente\tnatureza\tentrada\tcontexto\tesperado\tjustificativa\torigem\tconferencia')

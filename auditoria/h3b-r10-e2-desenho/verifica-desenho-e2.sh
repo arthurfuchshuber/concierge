@@ -13,9 +13,19 @@ python3 gen_matriz_e2.py > matriz-e2-proposta.tsv
 chk "matriz regenerada idêntica" "mesmo matriz-e2-proposta.tsv"
 chk "matriz conferida no PostgreSQL e no material publicado (conferências de consistência, não testes da E2)" "python3 verifica-matriz-e2.py \"$AUD\""
 chk "resultado da verificação idêntico (resultado-verificacao-e2.tsv)" "mesmo resultado-verificacao-e2.tsv"
+chk "tabela de totais idêntica (tabela-conferencias-e2.md)" "mesmo tabela-conferencias-e2.md"
+chk "tabela embutida no DESENHO-E2.md = tabela-conferencias-e2.md (byte a byte)" "diff <(sed -n '/^<!-- inicio: tabela-conferencias-e2.md/,/^<!-- fim: tabela-conferencias-e2.md/p' DESENHO-E2.md | sed '1d;\$d') tabela-conferencias-e2.md"
 python3 extrai-identificadores-e2.py > /dev/null
 chk "inventário de identificadores reais idêntico" "mesmo inventario-identificadores-reais.tsv"
 python3 projeta-exposicao-e2.py > /dev/null
 chk "projeção de exposição idêntica (902 pares em 4 formas adjacentes, todos NENHUM)" "mesmo projecao-exposicao-e2.tsv && [ \"\$(awk -F'\t' 'NR>1' projecao-exposicao-e2.tsv | wc -l)\" = 902 ] && [ \"\$(awk -F'\t' 'NR>1 && \$5!=\"NENHUM\"' projecao-exposicao-e2.tsv | wc -l)\" = 0 ]"
 rm -rf __pycache__ ../h3b-r10-e1/__pycache__
+# rastreabilidade: só quando o log já registra um commit de conteúdo (execução depois da publicação)
+CONT=$(sed -n 's/^# commit de conteúdo verificado: \([0-9a-f]\{40\}\).*/\1/p' reproducao-desenho-e2.log 2>/dev/null)
+if [ -n "$CONT" ]; then
+  chk "diff entre o commit de conteúdo do log ($CONT) e o HEAD só em reproducao-desenho-e2.log e SHA256SUMS" "[ -z \"\$(git diff --name-only $CONT HEAD | grep -v -e '^auditoria/h3b-r10-e2-desenho/reproducao-desenho-e2.log$' -e '^auditoria/h3b-r10-e2-desenho/SHA256SUMS$')\" ]"
+  chk "SHA-256 registrados no log = arquivos atuais" "grep '^# sha256 ' reproducao-desenho-e2.log | sed 's/^# sha256 //' | sha256sum -c --quiet"
+else
+  echo "N/A   rastreabilidade: o log presente não registra commit de conteúdo (execução que vai gerar o log)"
+fi
 echo "verificações: $ok/$tot"; [ "$ok" = "$tot" ]
