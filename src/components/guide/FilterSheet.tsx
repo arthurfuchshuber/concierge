@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useRestorableState } from "@/lib/window-restore";
@@ -66,6 +66,7 @@ export function FilterSheetButton(props: FilterSheetProps) {
         >
           <SheetHeader>
             <SheetTitle className="ds-section-title">Filtros</SheetTitle>
+            <SheetDescription className="sr-only">Opções de ordenação e filtros do guia</SheetDescription>
           </SheetHeader>
 
           <div className="mt-4 space-y-5">

@@ -31,6 +31,8 @@ export function DetailSheet({
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
+        {/* Sem alvo (animação de saída) não há corpo: título e descrição de reserva para o Radix e o leitor de tela. */}
+        {!target && <DetailSheetFallbackHeader />}
         {target?.kind === "property" && <PropertyDetail data={data} id={target.id} />}
         {target?.kind === "section" && <SectionDetail data={data} section={target.section} />}
         {target?.kind === "guest" && <GuestDetail guestKey={target.guestKey} accountId={target.accountId ?? null} />}
@@ -39,10 +41,27 @@ export function DetailSheet({
   );
 }
 
+/** Título e descrição `sr-only` para os estados sem cabeçalho visível (carregando, erro, não encontrado).
+ *  Fica só nesses estados: com o cabeçalho real, um segundo `SheetTitle` duplicaria o id do título. */
+function DetailSheetFallbackHeader() {
+  return (
+    <>
+      <SheetTitle className="sr-only">Detalhes do engajamento</SheetTitle>
+      <SheetDescription className="sr-only">Visualização analítica de detalhe</SheetDescription>
+    </>
+  );
+}
+
 function PropertyDetail({ data, id }: { data: EngagementAnalytics; id: string }) {
   const prop = data.perProperty.find((p) => p.id === id);
   const raw = data.properties.find((p) => p.id === id);
-  if (!prop || !raw) return <div className="text-sm text-muted-foreground">Imóvel não encontrado.</div>;
+  if (!prop || !raw)
+    return (
+      <>
+        <DetailSheetFallbackHeader />
+        <div className="text-sm text-muted-foreground">Imóvel não encontrado.</div>
+      </>
+    );
   return (
     <>
       <SheetHeader>
@@ -120,8 +139,20 @@ function GuestDetail({ guestKey, accountId }: { guestKey: string; accountId: str
     queryKey: ["guest-detail", guestKey, accountId ?? "self"],
     queryFn: () => fn({ data: { guestKey, asUserId: accountId } }),
   });
-  if (isLoading) return <p className="text-sm text-muted-foreground mt-6">Carregando…</p>;
-  if (isError || !data) return <p className="text-sm text-muted-foreground mt-6">Não foi possível carregar.</p>;
+  if (isLoading)
+    return (
+      <>
+        <DetailSheetFallbackHeader />
+        <p className="text-sm text-muted-foreground mt-6">Carregando…</p>
+      </>
+    );
+  if (isError || !data)
+    return (
+      <>
+        <DetailSheetFallbackHeader />
+        <p className="text-sm text-muted-foreground mt-6">Não foi possível carregar.</p>
+      </>
+    );
   const g = data.guest;
   return (
     <>
