@@ -3995,9 +3995,9 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
           <DialogHeader>
             <DialogTitle className="text-base font-display">Qual limpeza foi feita?</DialogTitle>
             {cleaningTypePrompt ? (
-              <p className="text-[12.5px] text-muted-foreground break-words">
+              <DialogDescription className="text-[12.5px] text-muted-foreground break-words">
                 {cleaningTypePrompt.row.propertyName ?? titleCaseName(cleaningTypePrompt.row.guestName)}
-              </p>
+              </DialogDescription>
             ) : null}
           </DialogHeader>
           {cleaningTypePrompt ? <CleaningTypeChooser row={cleaningTypePrompt.row} onConfirm={(t) => {
@@ -4767,9 +4767,9 @@ function KpiCard({
             negrito e subtítulo 12px em caixa normal, recuo de 16px. */}
         <DialogHeader className={WINDOW_HEADER_CLASS}>
           <DialogTitle className={WINDOW_TITLE_CLASS}>{windowTitle(label)}</DialogTitle>
-          <div className={WINDOW_SUBTITLE_CLASS}>
+          <DialogDescription className={WINDOW_SUBTITLE_CLASS}>
             {rangeLabel} · {displayRows.length} {displayRows.length === 1 ? "hóspede" : "hóspedes"}
-          </div>
+          </DialogDescription>
           {/* Botão de print (câmera) removido POR ENQUANTO (pedido explícito,
               23/09/2026: "remova o icone da foto por enquanto"). O
               `screenshotRef`/`ScreenshotButton` continuam prontos — é só
@@ -5011,9 +5011,9 @@ function FreePropertiesCard({
           <DialogTitle className={WINDOW_TITLE_CLASS}>
             {windowTitle(`Imóveis livres ${isToday ? "hoje" : dayLabel}`)}
           </DialogTitle>
-          <div className={WINDOW_SUBTITLE_CLASS}>
+          <DialogDescription className={WINDOW_SUBTITLE_CLASS}>
             {isToday ? "Hoje" : dayLabel} · {properties.length} {properties.length === 1 ? "imóvel" : "imóveis"}
-          </div>
+          </DialogDescription>
         </DialogHeader>
         <div className="sg-elegant-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2.5">
           {loading ? (
@@ -8882,7 +8882,7 @@ function EngagementBreakdownDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className={cn(WIDE_WINDOW_CLASS, TELA_CHEIA_CLASS)}>
+      <DialogContent aria-describedby={undefined} className={cn(WIDE_WINDOW_CLASS, TELA_CHEIA_CLASS)}>
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-success/60 to-transparent" />
         {/* JANELA PADRÃO (29/10/2026): título 14px negrito com iniciais
             maiúsculas ("Instruções Check-In" / "Senhas de Acesso" — sem a
@@ -10550,7 +10550,7 @@ function ArrivalCard({
           <DialogHeader>
             <DialogTitle className="font-display text-xl">Confirmar Antecipação</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">{confirmMsg}</p>
+          <DialogDescription className="text-sm text-muted-foreground">{confirmMsg}</DialogDescription>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"

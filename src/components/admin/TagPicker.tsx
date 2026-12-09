@@ -687,7 +687,7 @@ function NewCategoryDialog({ onClose, onSaved }: {
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-sm">
+      <DialogContent aria-describedby={undefined} className="max-w-sm">
         <DialogHeader><DialogTitle>Nova Categoria</DialogTitle></DialogHeader>
         <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex: Aventura" maxLength={60} autoFocus
           onKeyDown={(e) => { if (e.key === "Enter" && label.trim()) save(); }}

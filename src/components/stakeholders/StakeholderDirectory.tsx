@@ -810,6 +810,7 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
           <DialogContent
             className={cn("w-[min(94vw,880px)] max-w-none sm:max-w-[880px] max-h-[90dvh] p-0 gap-0", TELA_CHEIA_CLASS)}
           >
+          <DialogDescription className="sr-only">Visualização detalhada da ficha do proprietário</DialogDescription>
             <DialogTitle className="sr-only">Ficha do proprietário</DialogTitle>
             {detailId && renderDetail()}
           </DialogContent>
