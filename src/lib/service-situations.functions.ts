@@ -566,17 +566,16 @@ export const createServiceRecord = createServerFn({ method: "POST" })
     } catch {
       groupId = null;
     }
-    try {
-      await db.from("audit_logs").insert({
-        user_id: context.userId,
-        action: "service_record_create",
-        table_name: "tasks",
-        record_id: (ins as { id: string }).id,
-        new_data: data,
-      });
-    } catch {
-      /* auditoria nunca derruba a operação */
-    }
+    // Auditoria pelo gravador único (08/12/2026): colunas reais de `audit_logs` e service role. Melhor esforço:
+    // nunca lança nem derruba o serviço já criado; falha vira `console.warn`.
+    const { writeAuditLog } = await import("@/lib/audit-log.server");
+    await writeAuditLog("service-situations", {
+      action: "service_record_create",
+      user_id: context.userId,
+      table_name: "tasks",
+      record_id: (ins as { id: string }).id,
+      new_data: data as Record<string, unknown>,
+    });
     return { id: taskId, situationName, groupId };
   });
 
