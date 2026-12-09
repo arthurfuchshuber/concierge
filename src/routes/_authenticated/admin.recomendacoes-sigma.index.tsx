@@ -72,7 +72,7 @@ function SigmaPacksIndex() {
   return (
     <div className="max-w-none mx-auto w-full px-6 lg:px-10 lg:pl-4 py-8 lg:py-10 space-y-6">
       <PageHeader
-        title={<span className="inline-flex items-center gap-2"><Star className="size-5 text-amber-400" /> Recomendações</span>}
+        title={<span className="inline-flex items-center gap-2"><Star className="size-5 text-warning" /> Recomendações</span>}
         actions={
           <>
             <div className="inline-flex items-center rounded-full border border-border/60 p-0.5 bg-card shrink-0">
@@ -106,7 +106,7 @@ function SigmaPacksIndex() {
         <StatCard icon={<Globe2 className="size-4" />} label="Cidades publicadas" value={publishedCount} />
         <StatCard icon={<MapPin className="size-4" />} label="Pontos curados" value={totalRecs} />
         <StatCard icon={<Users className="size-4" />} label="Guias usando" value={totalAdoption} />
-        <StatCard icon={<Star className="size-4 text-amber-400" />} label="Total de cidades" value={packs.length} />
+        <StatCard icon={<Star className="size-4 text-warning" />} label="Total de cidades" value={packs.length} />
       </div>
 
       {/* City cards */}
@@ -114,8 +114,8 @@ function SigmaPacksIndex() {
         <div className="ds-body py-12 text-center">Carregando…</div>
       ) : packs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border/60 p-10 text-center space-y-3">
-          <div className="size-12 rounded-full bg-amber-500/10 grid place-items-center mx-auto">
-            <Star className="size-6 text-amber-400" />
+          <div className="size-12 rounded-full bg-warning/10 grid place-items-center mx-auto">
+            <Star className="size-6 text-warning" />
           </div>
           <p className="ds-body">Nenhuma cidade ainda. Comece adicionando a primeira.</p>
           <Button onClick={() => setNewOpen(true)}>Criar cidade</Button>
@@ -124,7 +124,7 @@ function SigmaPacksIndex() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {packs.map((p) => (
             <article key={p.id} className="group rounded-2xl border border-border/60 bg-card overflow-hidden hover:border-border transition">
-              <div className="aspect-[16/9] relative bg-gradient-to-br from-amber-500/20 via-rose-500/10 to-fuchsia-500/20">
+              <div className="aspect-[16/9] relative bg-gradient-to-br from-warning/20 via-rose-500/10 to-fuchsia-500/20">
                 {p.cover_url && <img src={p.cover_url} alt={p.city_label} className="absolute inset-0 size-full object-cover" />}
                 <div className="absolute top-2 right-2">
                   <span className={`text-[10px] uppercase tracking-wider font-medium px-2 py-1 rounded-full backdrop-blur ${
@@ -170,7 +170,7 @@ function SigmaPacksIndex() {
         <div className="flex flex-col gap-3">
           {packs.map((p) => (
             <article key={p.id} className="group flex gap-4 rounded-2xl border border-border/60 bg-card p-3 hover:border-border transition">
-              <div className="relative size-24 sm:size-28 shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-amber-500/20 via-rose-500/10 to-fuchsia-500/20">
+              <div className="relative size-24 sm:size-28 shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-warning/20 via-rose-500/10 to-fuchsia-500/20">
                 {p.cover_url && <img src={p.cover_url} alt={p.city_label} className="absolute inset-0 size-full object-cover" />}
               </div>
               <div className="flex-1 min-w-0 flex flex-col justify-center gap-1.5">

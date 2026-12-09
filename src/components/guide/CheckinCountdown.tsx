@@ -148,16 +148,16 @@ export function CheckinCountdown({
             isLight ? "border-border bg-card/70" : "border-white/10 bg-white/[0.04]"
           }`}
         >
-          <span className="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full bg-amber-400/20 blur-2xl" />
+          <span className="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full bg-warning/20 blur-2xl" />
           <div className="relative flex items-center justify-between gap-2 mb-2">
             <p
               className={`text-[11.5px] inline-flex items-center gap-1.5 ${
                 isLight ? "text-foreground/75" : "text-white/80"
               }`}
             >
-              <Clock className="size-3 text-amber-400" strokeWidth={2} />
+              <Clock className="size-3 text-warning" strokeWidth={2} />
               check-in libera em{" "}
-              <strong className="text-amber-300 font-semibold tabular-nums">{label}</strong>
+              <strong className="text-warning font-semibold tabular-nums">{label}</strong>
             </p>
             <div className="flex items-center gap-2">
               <span
@@ -175,7 +175,7 @@ export function CheckinCountdown({
             }`}
           >
             <div
-              className="h-full bg-gradient-to-r from-amber-500 via-amber-400 to-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.6)] transition-[width] duration-1000 ease-out"
+              className="h-full bg-gradient-to-r from-warning via-warning/80 to-warning/60 shadow-[0_0_10px_rgba(251,191,36,0.6)] transition-[width] duration-1000 ease-out"
               style={{ width: `${pct}%` }}
             />
           </div>

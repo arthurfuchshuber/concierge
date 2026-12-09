@@ -9,7 +9,6 @@ import { fmtDayMonth, type buildAssinatura } from "./assinatura-data";
  */
 const OK = "var(--color-ds-ok)";
 const FAIL = "var(--destructive)";
-const INK = "var(--foreground)";
 
 type View = ReturnType<typeof buildAssinatura>;
 
@@ -83,7 +82,7 @@ export function IsencaoBanner({
   const action = readOnly && !ok ? null : ok ? (
     <span
       className="shrink-0 rounded-full text-[10.5px] font-extrabold tracking-[0.06em]"
-      style={{ background: accent, color: INK, padding: "4px 11px" }}
+      style={{ background: accent, color: "var(--destructive-foreground)", padding: "4px 11px" }}
     >
       ISENTA
     </span>
@@ -116,7 +115,7 @@ export function IsencaoBanner({
     >
       <span aria-hidden="true" className="absolute inset-y-0 left-0" style={{ width: 5, background: accent }} />
       <div className="flex min-w-0 items-start gap-3" style={{ flex: "1 1 auto" }}>
-        <span className="grid shrink-0 place-items-center rounded-[10px]" style={{ width: 38, height: 38, background: accent, color: INK }}>
+        <span className="grid shrink-0 place-items-center rounded-[10px]" style={{ width: 38, height: 38, background: accent, color: "var(--destructive-foreground)" }}>
           {ok ? <Gift className="size-[18px]" strokeWidth={2.2} /> : <TriangleAlert className="size-[18px]" strokeWidth={2.2} />}
         </span>
         <div className="min-w-0" style={{ flex: "1 1 auto" }}>
@@ -149,8 +148,8 @@ export function IsentaPill({ tone = "gold" }: { tone?: "gold" | "sage" }) {
   if (tone === "gold")
     return (
       <span
-        className="shrink-0 rounded-full text-[9.5px] font-extrabold tracking-[0.06em]"
-        style={{ background: OK, color: INK, padding: "2px 8px" }}
+        className="shrink-0 rounded-full bg-warning/20 text-[9.5px] font-extrabold tracking-[0.06em] text-warning"
+        style={{ padding: "2px 8px" }}
       >
         ISENTA
       </span>

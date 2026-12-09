@@ -142,7 +142,7 @@ function guideCompleteness(p: {
   ];
   const score = Math.round((checks.filter(Boolean).length / checks.length) * 100);
   if (score >= 90) return { score, label: "Completo", color: "bg-success" };
-  if (score >= 60) return { score, label: "Bom", color: "bg-amber-400" };
+  if (score >= 60) return { score, label: "Bom", color: "bg-warning text-warning-foreground" };
   return { score, label: "Incompleto", color: "bg-destructive" };
 }
 
