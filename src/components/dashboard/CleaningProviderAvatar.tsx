@@ -245,6 +245,7 @@ export function CleaningProviderAvatar({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Buscar prestador"
+              aria-label="Buscar prestador"
               className="min-w-0 flex-1 bg-transparent text-[12px] outline-none"
             />
           </div>

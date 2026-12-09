@@ -564,6 +564,7 @@ export function FilterMultiSelect({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder || "Buscar"}
           className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-foreground/40"
         />
       </label>

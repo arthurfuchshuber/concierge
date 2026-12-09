@@ -523,7 +523,14 @@ function EditView({ s, onDone }: { s: RecurrenceSummary; onDone: () => void }) {
       <div className="sg-elegant-scroll min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-3.5">
         <label className="grid gap-1.5">
           <span className="ds-eyebrow text-muted-foreground">Título · {title.length}/50</span>
-          <input value={title} maxLength={50} onChange={(e) => setTitle(e.target.value)} className={field} />
+          <input
+            value={title}
+            maxLength={50}
+            onChange={(e) => setTitle(e.target.value)}
+            aria-label="Título da recorrência"
+            placeholder="Ex.: Troca de filtro do ar"
+            className={field}
+          />
         </label>
         <div className="grid gap-1.5">
           <span className="ds-eyebrow text-muted-foreground">Frequência</span>
@@ -533,6 +540,7 @@ function EditView({ s, onDone }: { s: RecurrenceSummary; onDone: () => void }) {
               type="number"
               min={1}
               max={365}
+              aria-label="Intervalo de frequência"
               value={interval}
               onChange={(e) => setInterval_(Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
               className={cn(field, "w-16 text-center")}

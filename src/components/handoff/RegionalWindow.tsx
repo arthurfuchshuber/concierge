@@ -90,7 +90,14 @@ export function RegionalWindow({
         </div>
         <label className="block">
           <WinLabel>Bairros</WinLabel>
-          <input value={neighborhoods} onChange={(e) => setNeighborhoods(e.target.value)} className={FIELD} maxLength={200} />
+          <input
+            value={neighborhoods}
+            onChange={(e) => setNeighborhoods(e.target.value)}
+            placeholder="Ex.: Centro, Gonzaga"
+            aria-label="Bairros afetados"
+            className={FIELD}
+            maxLength={200}
+          />
         </label>
         <label className="block">
           <WinLabel>Texto Para a IA</WinLabel>

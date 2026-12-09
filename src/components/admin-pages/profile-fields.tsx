@@ -23,19 +23,31 @@ export function UField({
   badge?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  // O RÓTULO ENVOLVE O CAMPO (fase 12, 09/12/2026): o primeiro input/select/textarea de `children` fica associado ao
+  // texto do rótulo sem precisar de id. O botão de informação vem DEPOIS de `children` no DOM (posicionado no topo
+  // por CSS) porque o <label> nomeia o primeiro controle rotulável que contém; se o botão viesse antes, ele seria o
+  // controle rotulado e o input ficaria sem nome.
   return (
-    <div className="min-w-0">
-      <div className="flex min-h-4 items-center gap-1.5">
-        <label className="text-[11.5px] font-semibold text-[var(--faint)]">
+    <label className="relative block min-w-0 cursor-text">
+      <span className={`flex min-h-4 items-center gap-1.5 ${info ? "pr-5" : ""}`}>
+        <span className="text-[11.5px] font-semibold text-[var(--faint)]">
           {label}
           {optional ? <span className="font-medium"> (Opcional)</span> : null}
           {required ? <span className="text-destructive font-bold"> *</span> : null}
-        </label>
+        </span>
         {badge}
-        {info ? (
+      </span>
+      {children}
+      {info ? (
+        <span className="absolute right-0 top-0 flex h-4 items-center">
           <Popover>
             <PopoverTrigger asChild>
-              <button type="button" aria-label="Mais informações" className="ml-auto flex cursor-pointer text-[var(--faint)]">
+              <button
+                type="button"
+                aria-label="Mais informações"
+                onClick={(e) => e.stopPropagation()}
+                className="flex cursor-pointer text-[var(--faint)]"
+              >
                 <Info className="size-[13px]" strokeWidth={2} />
               </button>
             </PopoverTrigger>
@@ -43,9 +55,8 @@ export function UField({
               {info}
             </PopoverContent>
           </Popover>
-        ) : null}
-      </div>
-      {children}
-    </div>
+        </span>
+      ) : null}
+    </label>
   );
 }

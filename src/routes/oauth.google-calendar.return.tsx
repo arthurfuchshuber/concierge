@@ -9,6 +9,8 @@ export const Route = createFileRoute("/oauth/google-calendar/return")({
       { title: "Conectando Google Agenda | ConciergeIA" },
       { name: "description", content: "Finalizando a conexão da sua conta Google Agenda com o ConciergeIA." },
       { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Conectando Google Agenda | ConciergeIA" },
+      { property: "og:description", content: "Finalizando a conexão da sua conta Google Agenda com o ConciergeIA." },
     ],
   }),
 });
