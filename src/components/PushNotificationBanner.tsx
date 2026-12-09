@@ -40,7 +40,7 @@ export function PushNotificationBanner() {
         }
         if (raw && Date.now() - Number(raw) < 3 * 24 * 3600 * 1000) return;
       } catch {
-        /* ignore */
+        /* silent — browser storage may be restricted */
       }
       if (!isPushSupported()) return;
       const sub = await currentPushSubscription().catch(() => null);
@@ -115,7 +115,7 @@ export function PushNotificationBanner() {
     try {
       localStorage.setItem(DISMISS_KEY, String(Date.now()));
     } catch {
-      /* ignore */
+      /* silent — browser storage may be restricted */
     }
     setVisible(false);
   }

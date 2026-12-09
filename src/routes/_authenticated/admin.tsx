@@ -162,7 +162,7 @@ function AdminLayout() {
     try {
       window.localStorage.setItem("sidebar-collapsed", collapsed ? "1" : "0");
     } catch {
-      // localStorage indisponível (modo privado etc.) — não é crítico.
+      /* silent — browser storage may be restricted */
     }
   }, [collapsed]);
   const hasSession = useHasSession();

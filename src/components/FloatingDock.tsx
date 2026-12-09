@@ -41,7 +41,7 @@ function loadDockBottom(): number {
     const parsed = JSON.parse(raw) as { bottom?: number };
     if (typeof parsed.bottom === "number" && Number.isFinite(parsed.bottom)) return parsed.bottom;
   } catch {
-    /* posição é conveniência: valor ruim volta ao padrão */
+    /* silent — browser storage may be restricted or corrupt */
   }
   return 88;
 }
@@ -49,7 +49,7 @@ function saveDockBottom(bottom: number) {
   try {
     localStorage.setItem(POSITION_KEY, JSON.stringify({ bottom }));
   } catch {
-    /* idem */
+    /* silent — browser storage may be restricted */
   }
 }
 

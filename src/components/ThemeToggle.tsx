@@ -24,7 +24,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     try {
       window.localStorage.setItem("sg-theme", next ? "dark" : "light");
     } catch {
-      // localStorage indisponível (modo privado etc.) — o tema vale na sessão.
+      /* silent — browser storage may be restricted */
     }
   }
 

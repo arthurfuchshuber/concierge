@@ -158,7 +158,9 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
       const last = Number(window.sessionStorage.getItem(AUTO_RECOVER_KEY) ?? 0);
       if (Date.now() - last < 30_000) return;
       window.sessionStorage.setItem(AUTO_RECOVER_KEY, String(Date.now()));
-    } catch { /* segue */ }
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
     const t = window.setTimeout(() => {
       void router.invalidate();
       reset();
@@ -311,7 +313,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(()=>{try{const t=localStorage.getItem('sg-theme');const m=window.matchMedia('(prefers-color-scheme: dark)').matches;if(t==='dark'||(!t&&m))document.documentElement.classList.add('dark');}catch(e){}})();`,
+            __html: `(()=>{try{const t=localStorage.getItem('sg-theme');const m=window.matchMedia('(prefers-color-scheme: dark)').matches;if(t==='dark'||(!t&&m))document.documentElement.classList.add('dark');}catch{/* silent — browser storage or matchMedia may be restricted */}})();`,
           }}
         />
       </head>

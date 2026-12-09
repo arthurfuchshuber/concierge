@@ -82,7 +82,7 @@ export async function idbApagar(chave: string): Promise<void> {
   try {
     await transacao("readwrite", (loja) => loja.delete(chave));
   } catch {
-    /* nada a fazer */
+    /* silent — IndexedDB delete operation failure in restricted mode */
   }
 }
 
@@ -90,7 +90,7 @@ export async function idbLimparTudo(): Promise<void> {
   try {
     await transacao("readwrite", (loja) => loja.clear());
   } catch {
-    /* nada a fazer */
+    /* silent — IndexedDB delete operation failure in restricted mode */
   }
 }
 
