@@ -59,7 +59,7 @@ M = [
 ('MQ02', 'POS', 'ALVO_SET só logo depois de SET', "when q.sym = 'I' and q.dir ~ E'^(?:\\\\.I)*=' and q.esq ~ E'S(?:[^;QSKce]*,)?(?:I\\\\.)*$' then 'ALVO_SET'",
  "when q.sym = 'I' and q.dir ~ E'^(?:\\\\.I)*=' and q.esq ~ E'S(?:I\\\\.)*$' then 'ALVO_SET'"),
 ('MQ03', 'POS', 'sem TIPO depois de ::', "when q.sym = 'I' and (q.s_ant = 'C' or", "when q.sym = 'I' and (false or"),
-('MQ04', 'POS', 'sem FUNCAO_SEM_PARENTESES', "                and exists (select 1 from sb2_lex l where l.tipo = 'FUNCAO_SEM_PARENTESES' and l.termo = q.dob)\n             then 'FUNCAO_SEM_PARENTESES'",
+('MQ04', 'POS', 'sem FUNCAO_SEM_PARENTESES', "                and exists (select 1 from sb2_lexfsp l where l.tipo = 'FUNCAO_SEM_PARENTESES' and l.termo = q.dob)\n             then 'FUNCAO_SEM_PARENTESES'",
  "                and false\n             then 'FUNCAO_SEM_PARENTESES'"),
 ('MQ05', 'POS', 'sem OPCAO_COMANDO_SENSIVEL', "when q.tipo = 'identificador' and q.dob = 'password' and q.cmd_role then 'OPCAO_COMANDO_SENSIVEL'", "when false then 'OPCAO_COMANDO_SENSIVEL'"),
 ('MQ06', 'POS', '=> fora de lista de argumentos vira parâmetro', "when q.sym = 'I' and q.dir ~ '^R' and q.sym_cham = 'I' then 'PARAMETRO_NOMEADO'", "when q.sym = 'I' and q.dir ~ '^R' then 'PARAMETRO_NOMEADO'"),
@@ -95,7 +95,7 @@ M = [
 # --- [A] alinhamento
 ('MA01', 'ALIN', 'esqueleto não comparado', "when eo.esq is distinct from ec.esq then 'INDETERMINADO'", "when false then 'INDETERMINADO'"),
 ('MA02', 'ALIN', 'sem colapso de corrida ||', "lead(u.classe) over w in ('lit', 'marca') then 'liga' else u.classe end as cl", "lead(u.classe) over w in ('lit', 'marca') then 'esq' else u.classe end as cl"),
-('MA03', 'ALIN', 'marcador em qualquer posição cobre', "when c.nunid = o.nunid and c.cls[i.ord] = 'marca' then 'coberto'", "when c.nunid = o.nunid and c.tem_marca then 'coberto'"),
+('MA03', 'ALIN', 'marcador em qualquer posição cobre', "when o.c_nunid = o.o_nunid and o.c_cls[i.ord] = 'marca' then 'coberto'", "when o.c_nunid = o.o_nunid and o.c_marca then 'coberto'"),
 ('MA04', 'ALIN', 'conta literais fora das cadeias', "    on x.id = s.id and x.modo = s.modo and s.k between x.k_ini and x.k_fim", "    on x.id = s.id and x.modo = s.modo"),
 ('MA05', 'ALIN', 'texto com [omitido não é barrado', "when strpos(e.texto, '[omitido') > 0 then 'INDETERMINADO'", "when false then 'INDETERMINADO'"),
 ('MA06', 'ALIN', 'candidata nula não é barrada', "when e.candidata is null then 'INDETERMINADO'", "when false then 'INDETERMINADO'"),
