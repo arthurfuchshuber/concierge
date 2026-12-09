@@ -1,15 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac } from "crypto";
 import { z } from "zod";
+// Comparação canônica em tempo constante (Fase 6, 08/12/2026): sem cópia local.
+import { safeEqual } from "@/lib/cron-auth.server";
 
 const UUID = z.string().uuid();
-
-function safeEqual(a: string, b: string) {
-  const ba = Buffer.from(a);
-  const bb = Buffer.from(b);
-  if (ba.length !== bb.length) return false;
-  return timingSafeEqual(ba, bb);
-}
 
 export const Route = createFileRoute("/api/public/clicksign-webhook")({
   server: {
