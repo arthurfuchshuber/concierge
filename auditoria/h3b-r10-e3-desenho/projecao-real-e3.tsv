@@ -1,0 +1,6 @@
+regra	id	funcao	fragmentos	trecho
+EXAMINADO	-	concat_ws	-	2 ocorrências no material real
+EXAMINADO	-	jsonb_build_object	-	352 ocorrências no material real
+EXAMINADO	-	set_config	-	22 ocorrências no material real
+G6c_sem_fragmento	corpus:29	concat_ws	-	concat_ws ( ':' , _tenant_id :: text , _user_id :: text , _permission_node_id :: text , _scope_type :: text , coalesce ( _scope_id :: text , 'NULL' ) )
+G6c_sem_fragmento	funcao:168	concat_ws	-	concat_ws ( ':' , _tenant_id :: text , _user_id :: text , _permission_node_id :: text , _scope_type :: text , coalesce ( _scope_id :: text , 'NULL' ) )

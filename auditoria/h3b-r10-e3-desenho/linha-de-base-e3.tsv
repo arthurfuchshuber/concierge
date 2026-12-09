@@ -1,0 +1,100 @@
+# motor r9 SHA-256 43502ea50762efe7560f3cb013195e0549498f5c523a55b5db935d5fd75fda40 (recorte de h3b-r10-desenho-v3/motores/bloco4-r9.sql)
+id	componente	e1_decisao	e1_portoes_on	e1_portoes_off	e1_segmento_dinamico	r9_classe	r9_on_igual_off	r9_obtido	e3_esperado	e3_motivo	r9_x_e3
+Y01	G6	OMITIR	G6	G6	t	MASCARADO	true	api_key := v_prefix || [omitido];	MASCARADO	G6:cede	IGUAL
+Y02	G6	OMITIR	G6	G6	t	MASCARADO	true	h := jsonb_build_object('Authorization', '[omitido]' || v_key);	MASCARADO	G6:cede	IGUAL
+Y03	G6	OMITIR	G6	G6	t	MASCARADO	true	headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', '[omitido]' || v_key)	MASCARADO	G6:cede	IGUAL
+Y04	G6	OMITIR	G6	G6	t	MASCARADO	true	jsonb_build_object('Authorization', '[omitido]' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))	MASCARADO	G6:cede	IGUAL
+Y05	G6	OMITIR	G6	G6	t	MASCARADO	true	h := jsonb_build_object('Authorization', '[omitido]'); execute 'alter role app_user password ' || quote_literal([omitido]);	OMITIDO	G6:mantem (+G9 regra U)	MASCARADO→OMITIDO
+Y06	G6	OMITIR	G6	G6	t	INALTERADO	true	v_x := v_prefix || 'tailsecret9';	OMITIDO	G6:mantem	INALTERADO→OMITIDO
+Y07	G6	OMITIR	G6	G6	t	MASCARADO	true	api_key := upper(v_prefix || [omitido]);	OMITIDO	G6:mantem	MASCARADO→OMITIDO
+Y08	G6	OMITIR	G6	G6	t	MASCARADO	true	select v_prefix || [omitido] as api_key;	OMITIDO	G6:mantem	MASCARADO→OMITIDO
+Y09	G6	OMITIR	G6	G6	t	INALTERADO	true	h := jsonb_build_object(v_k, 'Bearer ' || v_key);	OMITIDO	G6:mantem (+G9 chave_dinamica)	INALTERADO→OMITIDO
+Y10	G6	OMITIR	G6	G6	t	INALTERADO	true	h := jsonb_build_object('note', 'Bearer ' || v_key);	OMITIDO	G6:mantem	INALTERADO→OMITIDO
+Y11	G6	OMITIR	G6	G6	t	MASCARADO	true	h := jsonb_build_object('Authorization', '[omitido]' || v_key, [omitido], [omitido] || v_x);	OMITIDO	G6:mantem	MASCARADO→OMITIDO
+Y12	G6	OMITIR	G3,G6	G3,G6	t	MASCARADO	true	h := jsonb_build_object('Authorization', '[omitido]' || v_key); /* a /* b */ c */	OMITIDO	G3	MASCARADO→OMITIDO
+Y13	G6	OMITIR	G6	G6	t	MASCARADO	true	h := jsonb_build_object('Authorization', '[omitido]' || (select v from t where label = 'keystone'));	OMITIDO	G6:mantem	MASCARADO→OMITIDO
+Y14	G6	OMITIR	G6	G6	t	MASCARADO	true	x := v_prefix || '[omitido:chave]';	OMITIDO	G6:mantem	MASCARADO→OMITIDO
+Y15	G6	OMITIR	G6	G6	t	MASCARADO	true	api_key := v_prefix || [omitido] || v_suffix;	MASCARADO	G6:cede	IGUAL
+Y16	G6	OMITIR	G6	G6	t	MASCARADO	true	if api_key = v_prefix || [omitido] then	MASCARADO	G6:cede	IGUAL
+Y17	G6	OMITIR	G6	G6	t	INALTERADO	true	if v_x = v_prefix || 'tailsecret9' then	OMITIDO	G6:mantem	INALTERADO→OMITIDO
+Y18	G6	OMITIR	G6	G6	t	MASCARADO	true	api_key_id := v_prefix || [omitido];	OMITIDO	G6:mantem	MASCARADO→OMITIDO
+Y19	G6	OMITIR	G6	G6	t	MASCARADO	true	v_auth_hint := v_prefix || [omitido];	MASCARADO	G6:cede	IGUAL
+Y20	G6	OMITIR	G6	G6	t	MASCARADO	true	update t set api_key = v_prefix || [omitido] where id = 1;	MASCARADO	G6:cede	IGUAL
+Y21	G6	OMITIR	G6	G6	t	MASCARADO	true	h := jsonb_build_object('apikey', jsonb_build_object('[omitido]', 'Bearer ' || v_key));	MASCARADO	G6:cede	IGUAL
+Y22	G6	OMITIR	G6	G6	t	MASCARADO	true	api_key := v_prefix || [omitido]; v_y := 'tok' || v_z;	OMITIDO	G6:mantem	MASCARADO→OMITIDO
+FN01	FN	SEGUIR_E2	-	-	t	MASCARADO	true	api_key := ([omitido]) || ([omitido]);	MASCARADO	R2+R8	IGUAL
+FN02	FN	SEGUIR_E2	-	-	t	MASCARADO	true	api_key := ([omitido])::text || (([omitido]))::text;	MASCARADO	R2+R8	IGUAL
+FN03	FN	SEGUIR_E2	-	-	t	MASCARADO	true	v_auth_hint := [omitido] || v_mid || [omitido];	MASCARADO	R2+R8	IGUAL
+FN04	FN	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	MASCARADO	R1+R8	IGUAL
+K01	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_ausente	MASCARADO→OMITIDO
+K02	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_vazia	MASCARADO→OMITIDO
+K03	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_vazia	MASCARADO→OMITIDO
+K04	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_vazia	MASCARADO→OMITIDO
+K05	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_vazia	MASCARADO→OMITIDO
+K06	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_vazia	MASCARADO→OMITIDO
+K07	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_vazia	MASCARADO→OMITIDO
+K08	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_vazia	MASCARADO→OMITIDO
+K09	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_vazia	MASCARADO→OMITIDO
+K10	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_vazia	MASCARADO→OMITIDO
+K11	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_invalida	MASCARADO→OMITIDO
+K12	G8	OMITIR	G8	G8	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_invalida	MASCARADO→OMITIDO
+K13	G8	SEGUIR_E2	-	-	t	INALTERADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:candidata_invalida	INALTERADO→OMITIDO
+K14	G8	OMITIR	G8	G8	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:modo_residual_invalido	MASCARADO→OMITIDO
+K15	G8	OMITIR	G8	G8	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:modo_residual_invalido	MASCARADO→OMITIDO
+K16	G8	OMITIR	G8	G8	f	MASCARADO	true	v := '[omitido:jwt]';	OMITIDO	G8:vestigio_residual	MASCARADO→OMITIDO
+K17	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	MASCARADO	R1+R8	IGUAL
+K18	G8	SEGUIR_E2	-	-	f	INALTERADO	true	   	INALTERADO	-	IGUAL
+K19	G8	SEGUIR_E2	-	-	f	INALTERADO	true		INALTERADO	-	IGUAL
+K20	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:erro_residual	MASCARADO→OMITIDO
+K21	G8	SEGUIR_E2	-	-	f	INALTERADO	true	select 1	OMITIDO	G8:candidata_ausente	INALTERADO→OMITIDO
+K22	G8	SEGUIR_E2	-	-	f	INALTERADO	true	select 1	OMITIDO	candidata_omitida	INALTERADO→OMITIDO
+K23	G8	OMITIR	G8	G8	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:vestigio_residual	MASCARADO→OMITIDO
+K24	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:projecao_vazia	MASCARADO→OMITIDO
+K25	G8	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	G8:projecao_ausente	MASCARADO→OMITIDO
+RC01	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	v_h := concat_ws(' ', 'Bearer', v_tok);	OMITIDO	G6c:mantem (+G9 regra U)	INALTERADO→OMITIDO
+RC02	RC1	OMITIR	G6	G6	t	INALTERADO	true	v_h := 'Bearer ' || v_tok;	OMITIDO	G6:mantem	INALTERADO→OMITIDO
+RC03	RC1	SEGUIR_E2	-	-	f	MASCARADO	true	h := jsonb_build_object('Authorization', concat_ws('[omitido]', 'Bearer', v_tok));	MASCARADO	G6c:cede	IGUAL
+RC04	RC1	SEGUIR_E2	-	-	f	MASCARADO	true	h := jsonb_build_object('Authorization', concat('[omitido]', v_tok));	MASCARADO	G6c:cede	IGUAL
+RC05	RC1	SEGUIR_E2	-	-	f	MASCARADO	true	api_key := concat([omitido], v_mid, [omitido]);	MASCARADO	R2+R8	IGUAL
+RC06	RC1	SEGUIR_E2	-	-	f	MASCARADO	true	api_key := concat_ws([omitido], v_prefix, [omitido]);	MASCARADO	G6c:cede	IGUAL
+RC07	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	v_x := concat_ws('-', v_prefix, 'tailsecret9');	OMITIDO	G6c:mantem	INALTERADO→OMITIDO
+RC08	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	h := jsonb_build_object(concat_ws('_', 'api', v_kind), 'abc123secret');	OMITIDO	G6c:mantem (+G9 chave_dinamica)	INALTERADO→OMITIDO
+RC09	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	perform set_config(concat('app.', v_k), 'segredo123', false);	OMITIDO	G9:chave_dinamica	INALTERADO→OMITIDO
+RC10	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	v_x := concat_ws('_', 'api', 'key');	MASCARADO	regra U (gatilho sozinho, valor dobrado)	INALTERADO→MASCARADO
+RC11	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	v_q := concat_ws(' ', 'select', v_col, 'from t');	INALTERADO	-	IGUAL
+RC12	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	v_h := pg_catalog.concat_ws(' ', 'Bearer', v_tok);	OMITIDO	G6c:mantem	INALTERADO→OMITIDO
+RC13	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	v_h := public.concat_ws(' ', 'Bearer', v_tok);	OMITIDO	G6c:mantem	INALTERADO→OMITIDO
+RC14	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	v := format('Bearer %s', v_tok);	OMITIDO	G6c:mantem	INALTERADO→OMITIDO
+RC15	RC1	SEGUIR_E2	-	-	f	MASCARADO	true	headers := jsonb_build_object('Authorization', format('[omitido]', v_key));	OMITIDO	G6c:mantem	MASCARADO→OMITIDO
+RC16	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	if v_hdr = concat_ws(' ', 'Bearer', v_tok) then	OMITIDO	G6c:mantem	INALTERADO→OMITIDO
+RC17	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	select concat_ws(' ', 'Bearer', v_tok) as authorization;	OMITIDO	G6c:mantem	INALTERADO→OMITIDO
+RC18	RC1	SEGUIR_E2	-	-	f	MASCARADO	true	api_key := concat_ws([omitido], [omitido], v_tok);	MASCARADO	G6c:cede	IGUAL
+RC19	RC1	OMITIR	G6	G6	t	INALTERADO	true	v_h := concat_ws(' ', 'Bearer', v_tok) || v_x;	OMITIDO	G6:mantem	INALTERADO→OMITIDO
+RC20	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	-- v_h := concat_ws(' ', 'Bearer', v_tok);	INALTERADO	-	IGUAL
+RC21	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	execute 'select concat_ws('' '', ''Bearer'', v_tok)';	OMITIDO	G6c:sql_dinamico_opaco	INALTERADO→OMITIDO
+RC22	RC1	SEGUIR_E2	-	-	t	INALTERADO	true	execute 'select count(*) from ' || quote_ident(v_tab);	INALTERADO	-	IGUAL
+RC23	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	api_key := concat(variadic array['abc', v_mid]);	MASCARADO	R2+R8	INALTERADO→MASCARADO
+RC24	RC1	SEGUIR_E2	-	-	f	INALTERADO	true	v := concat_ws(' ', 'Bearer', v_tok)::text;	OMITIDO	G6c:mantem	INALTERADO→OMITIDO
+AN01	E2	OMITIR	G6	G6	t	MASCARADO	true	api_key := v_prefix || [omitido];	OMITIDO	E2:anotacao_ausente	MASCARADO→OMITIDO
+AN02	E2	SEGUIR_E2	-	-	t	MASCARADO	true	v := jsonb_build_object('apikey', v_p || '[omitido]');	OMITIDO	E2:anotacao_incoerente	MASCARADO→OMITIDO
+AN03	E2	SEGUIR_E2	-	-	f	MASCARADO	true	select 1 from t where name = 'api_key' and value = '[omitido]';	OMITIDO	E2:anotacao_duplicada	MASCARADO→OMITIDO
+AN04	E2	OMITIR	G5	G5	f	INALTERADO	true	select 1 from t where U&"k!0065y" UESCAPE '!' = 'abc';	OMITIDO	G5	INALTERADO→OMITIDO
+AN05	E2	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 where api_kеy = 'x'	MASCARADO	R2	INALTERADO→MASCARADO
+AN06	E2	OMITIR	G5	G5	f	MASCARADO	true	select 1 from t where U&"api\005fkey" = [omitido];	OMITIDO	G5	MASCARADO→OMITIDO
+AN07	E2	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 from t where kind = 'api_key';	INALTERADO	-	IGUAL
+AN08	E2	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 from t where kinds = 'api_key';	MASCARADO	regra U (gatilho sozinho)	INALTERADO→MASCARADO
+AN09	E2	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 from t where kind = E'api\x5fkey';	INALTERADO	-	IGUAL
+AN10	E2	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 from t where note = E'api\x5fkey';	MASCARADO	regra U (gatilho sozinho)	INALTERADO→MASCARADO
+AN11	E2	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 from t where kind = 'api' || '_key';	INALTERADO	-	IGUAL
+AR01	ARV	OMITIR	G6	G6	t	MASCARADO	true	h := jsonb_build_object('Authorization', '[omitido]' || (select v from t where v = 'sk9secretval'));	OMITIDO	G6:mantem	MASCARADO→OMITIDO
+AR02	ARV	SEGUIR_E2	-	-	f	MASCARADO	true	select 1 from t where name = 'api_key' and value = '[omitido]' or value = 'xyz';	MASCARADO	R4	IGUAL
+AR03	ARV	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 from t where name = 'api_key' and (value = 'abc' or value = 'xyz');	MASCARADO	R4	INALTERADO→MASCARADO
+AR04	ARV	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 from t where name = 'api_key' and id in (select id from u where value = 'abc');	INALTERADO	-	IGUAL
+AR05	ARV	SEGUIR_E2	-	-	f	INALTERADO	true	name := 'api_key'; v := 'abc';	INALTERADO	-	IGUAL
+AR06	ARV	SEGUIR_E2	-	-	f	INALTERADO	true	h := jsonb_build_object(v_k, 'abc123');	OMITIDO	G9:chave_dinamica	INALTERADO→OMITIDO
+AR07	ARV	SEGUIR_E2	-	-	f	INALTERADO	true	perform set_config(v_name, 'x9value', false);	OMITIDO	G9:chave_dinamica	INALTERADO→OMITIDO
+AR08	ARV	SEGUIR_E2	-	-	f	INALTERADO	true	perform set_config('app.tenant', 'x9value', false);	INALTERADO	-	IGUAL
+AR09	ARV	SEGUIR_E2	-	-	t	MASCARADO	true	h := jsonb_build_object('apikey', jsonb_build_object('[omitido]', 'abc' || v));	MASCARADO	R1 herdado+R8	IGUAL
+AR10	ARV	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 from t where 'abc' = value and 'api_key' = name;	MASCARADO	R4	INALTERADO→MASCARADO
+AR11	ARV	SEGUIR_E2	-	-	f	INALTERADO	true	select 1 from t where ((name = 'api_key')) and ((value = 'abc'));	MASCARADO	R4	INALTERADO→MASCARADO
+AR12	ARV	SEGUIR_E2	-	-	f	INALTERADO	true	h := jsonb_build_object(v_k, v_v);	INALTERADO	-	IGUAL

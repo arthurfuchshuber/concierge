@@ -1,0 +1,11 @@
+conjunto	local	arquivo	sha256	contagem	unidade	uso_na_E3
+oraculo_v4	AUD	h3b-r10-desenho-v4/oraculo-r10-v4.tsv	a74585581f4a49154e749d1771abb07a32cf9410378b48f391a23c9751e107eb	1052	linhas id#grupo (935 casos vigentes)	C2 com o contrato da v5; inalterado
+contrato_c2_v5	AUD	h3b-r10-desenho-v5/oraculo_c2_v5.py	9beba5f257fab886130714507816c2c70b493e8c622d1d543ea92ab06d7bd19f	34	caracteres de ESPACOS	contrato da candidata (G8) e avaliador
+matriz_v3	AUD	h3b-r10-desenho-v3/matriz-consolidada-r10-v3.tsv	c0f62eb86ebd0cedadf3b924ed2c74bc2b561c2c2d9c3b4233ae1bcb40f0aa93	188	casos R9A/R10	regressão das regras R1–R8 e da regra U
+nomes_v3	AUD	h3b-r10-desenho-v3/nomes-r10-v3.tsv	beae29bd56418481c8f4b9c59aa06b547da3af280a52ca4e5dda7f7eafbe36e9	111	nomes	consumidos via E2 [N]
+publicado_r9	AUD	h3b-coleta/resultado-execucao-on.csv	36644a184338432119a7ed1e04daf1345018ec06a7daa6f12e4f0fcb1004a293	747	registros id#grupo	saída R9 de referência (sai/fica)
+casos_e1	BRANCH	h3b-r10-e1/casos-e1.jsonl	ebd48367f7a8392bbd275fb64b54c9753fe5194c436edc453ffe0aed7e28fb2c	83	casos	CE8/C-E3-8: decisão da E1 byte a byte
+casos_e1_aud1	BRANCH	h3b-r10-e1/casos-e1-aud1.jsonl	5627645b0aee599b823695ccba3d71aa447478efeffd2063487369cb1db13899	18	casos	idem
+casos_e1_compl	BRANCH	h3b-r10-e1/casos-e1-compl.jsonl	e40b9458739dd9bc84ba859d1df83e3534ad24e42c154385ea7e266bdecee84b	5	casos	idem
+regressao_e1	BRANCH	h3b-r10-e1/testa-regressao-e1.sql	ed0b9695ab7494ba5c7755c76e948a06be5ae439349dbb1cf05c5a02c7f1e066	1949	entradas (763 casos, 440 corpus, 217 funções, 529 armazenadas)	projeção 6.3, sem perda, ON=OFF
+matriz_e2	BRANCH	h3b-r10-e2-desenho/matriz-e2-proposta.tsv	e812677bfe45406f1e8aa3e3b56b958b031f0c744cba180c988f536814533f06	298	casos	anotações consumidas (sb2_anot)

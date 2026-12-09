@@ -96,8 +96,8 @@ for n, (c, d) in enumerate([('', 'vazia'), ('   ', 'só espaços'), ('\t\n\r', '
          just='candidata ' + d + ' (lista de 34 caracteres do contrato C2 da v5); a E1 não acusa', conf='E1_PREMISSA+CONTRATO_V5')
 caso('K11', 'G8', 'adversarial', T, cand='R9:C07#r8', origem=K, pre='SEGUIR', esp='OMITIDO', mot='G8:candidata_invalida',
      just='saída publicada de OUTRO registro: esqueleto diferente, alinhamento INDETERMINADO; a E1 não acusa', conf='E1_PREMISSA+CONTRATO_V5+CANDIDATA_DE_OUTRO')
-caso('K12', 'G8', 'adversarial', T, cand="v := jsonb_build_object('apikey', [omitido] || 'def4');", origem=K, pre='SEGUIR', esp='OMITIDO', mot='G8:candidata_invalida',
-     just='marcador no lugar de identificador: esqueleto diferente', conf='E1_PREMISSA+CONTRATO_V5')
+caso('K12', 'G8', 'adversarial', T, cand="v := jsonb_build_object('apikey', [omitido] || 'def4');", origem=K, pre='G8', esp='OMITIDO', mot='G8:candidata_invalida',
+     just='marcador no lugar de identificador: esqueleto diferente (a E1 também acusa vestígio, porque def4 ficou); premissa corrigida após a medição', conf='E1_PREMISSA+CONTRATO_V5')
 caso('K13', 'G8', 'adversarial', "v := jsonb_build_object('apikey', v_p || '[omitido]');", cand="v := jsonb_build_object('apikey', v_p || '[omitido]');", pre='SEGUIR',
      esp='OMITIDO', mot='G8:candidata_invalida', just='o texto já contém marcador: a origem do marcador não é decidível (E2 §2.7)', conf='E1_PREMISSA+CONTRATO_V5')
 caso('K14', 'G8', 'adversarial', T, cand='R9:C11#r8', modo='None', origem=K, pre='G8', esp='OMITIDO', mot='G8:modo_residual_invalido', just='já falha fechada na E1 (CM4)', conf='E1_PREMISSA+CONTRATO_V5')
@@ -114,8 +114,8 @@ caso('K21', 'G8', 'adversarial', 'select 1', cand=None, origem='E1:G8d', pre='SE
      just='supersede proposto do G8d da E1 ("não avaliado") para a E3 (supersede-e3-proposto.tsv); a E1 não muda', conf='E1_PREMISSA+CONTRATO_V5')
 caso('K22', 'G8', 'negativo', 'select 1', cand='[omitido: x]', origem='E1:G8b', pre='SEGUIR', esp='OMITIDO', mot='candidata_omitida',
      just='omissão do campo inteiro é forma válida (fail-closed): não exige alinhamento', conf='E1_PREMISSA+CONTRATO_V5')
-caso('K23', 'G8', 'negativo', T, cand=T, origem=K, pre='SEGUIR', esp='MASCARADO', mot='R1+R8', lit="'def4'=MASCARAR(R1+R8)",
-     just='candidata idêntica à entrada é válida (R9_NAO_COBRE); a E3 projeta máscara e registra divergência', conf='E1_PREMISSA+CONTRATO_V5')
+caso('K23', 'G8', 'adversarial', T, cand=T, origem=K, pre='G8', esp='OMITIDO', mot='G8:vestigio_residual', lit="'def4'=MASCARAR(R1+R8) na projeção",
+     just='candidata idêntica à entrada é válida pelo contrato, mas o detector residual (inalterado) acha o par apikey; premissa e expectativa corrigidas após a medição', conf='E1_PREMISSA+CONTRATO_V5')
 caso('K24', 'G8', 'adversarial', T, cand='R9:C11#r8', inj='montagem da E3 devolve projeção vazia', origem=K, pre='SEGUIR', esp='OMITIDO', mot='G8:projecao_vazia',
      just='o contrato vale também para a projeção da própria E3', conf='NENHUMA')
 caso('K25', 'G8', 'adversarial', T, cand='R9:C11#r8', inj='montagem da E3 devolve NULL', origem=K, pre='SEGUIR', esp='OMITIDO', mot='G8:projecao_ausente',
@@ -164,7 +164,7 @@ caso('AN03', 'E2', 'adversarial', "select 1 from t where name = 'api_key' and va
      mot='E2:anotacao_duplicada', just='a E3 não escolhe entre anotações', conf='NENHUMA')
 caso('AN04', 'E2', 'adversarial', "select 1 from t where U&\"k!0065y\" UESCAPE '!' = 'abc';", e2='P28', e2c='INDETERMINADO', pre='G5', esp='OMITIDO', mot='G5',
      just='papel INDETERMINADO e G5: a anotação nunca libera', conf='E1_PREMISSA+E2_ANOT')
-caso('AN05', 'E2', 'positivo', "select 1 where api_kеy = 'x'", e2='Q33', e2c='AMBIGUO', pre='SEGUIR', esp='MASCARADO', mot='R2', lit="'x'=MASCARAR(R2)",
+caso('AN05', 'E2', 'positivo', "select 1 where api_kеy = 'x'", e2='N52', e2c='AMBIGUO', pre='SEGUIR', esp='MASCARADO', mot='R2', lit="'x'=MASCARAR(R2)",
      just='homóglifo: classe AMBIGUO (D-E2-3) e papel DESCONHECIDO; a sensibilidade prevalece', conf='E1_PREMISSA+E2_ANOT')
 caso('AN06', 'E2', 'adversarial', "select 1 from t where U&\"api\\005fkey\" = 'abc';", pre='G5', esp='OMITIDO', mot='G5',
      just='a E2 decodifica api_key, mas a decodificação não libera o G5 (D-E2-9)', conf='E1_PREMISSA')
