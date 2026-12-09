@@ -6,10 +6,12 @@
 #                          SEGUIR        decisão SEGUIR_E2 e nenhum diagnóstico, nas duas sessões;
 #                          SEM_SEGMENTO  nenhum segmento dinâmico na leitura léxica on NEM na off, nas duas sessões;
 #                          G2–G7         diagnóstico do portão na leitura léxica on E na off (ou registrado como '-',
-#                                        isto é, da entrada inteira, que vale para as duas), nas duas sessões;
-#                          G1            diagnóstico 'on/off' (o portão compara as leituras), nas duas sessões;
-#                          G8            diagnóstico presente (o G8 é da candidata, não de uma leitura léxica), nas duas
+#                                        isto é, da entrada inteira, que vale para as duas) E decisão OMITIR, nas duas
 #                                        sessões;
+#                          G1            diagnóstico 'on/off' (o portão compara as leituras) E decisão OMITIR;
+#                          G8            diagnóstico presente (o G8 é da candidata, não de uma leitura léxica) E decisão
+#                                        OMITIR;
+#                        (revisão corretiva 2: portão presente com decisão SEGUIR_E2 é fato contraditório e reprova)
 #                        e os fatos das duas sessões têm de ser idênticos.
 #   E2_ANOT              o caso da matriz E2 aprovada (00b0d1b) citado em e2_ref existe e a expectativa dele contém e2_contem
 #   ORACULO              a classe esperada na E3 pertence ao esperado_vigente do oráculo v4 para a chave id#grupo; se o caso
@@ -72,6 +74,8 @@ def premissa_ok(premissa, sessoes):
             elif p == 'SEM_SEGMENTO':
                 for lei in ('on', 'off'):
                     if f['din'][lei]: return False, f'segmento dinâmico na leitura {lei} (sessão {sess})'
+            elif p in ('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8') and f['decisao'] != 'OMITIR':
+                return False, f'{p} exige decisão OMITIR (sessão {sess}: {f["decisao"]})'
             elif p in ('G2', 'G3', 'G4', 'G5', 'G6', 'G7'):
                 mo = f['diag'].get(p, frozenset())
                 if not ('-' in mo or {'on', 'off'} <= mo): return False, f'{p} não está nas duas leituras (sessão {sess}: {sorted(mo)})'
@@ -107,7 +111,23 @@ AUTO = [
  ('premissa desconhecida → reprova', 'G9', _s(_f()), False),
  ('regra antiga (só dinamico on) aprovaria on sem / off com: demonstração da lacuna', 'ANTIGA', _s(_f(on=False, off=True)), True),
 ]
+# revisão corretiva 2: coerência entre diagnóstico e decisão da E1, para CADA portão G1–G8
+_LEI = {'G1': {'on/off'}, 'G8': {'sql'}}
+for _g in ('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'):
+    _d = {_g: _LEI.get(_g, {'on', 'off'})}
+    AUTO.append((f'{_g} presente + decisão SEGUIR_E2 → reprova (contraditório)', _g, _s(_f('SEGUIR_E2', _d)), False))
+    AUTO.append((f'{_g} presente + decisão OMITIR → aprova', _g, _s(_f('OMITIR', _d)), True))
+for _g in ('G2', 'G3', 'G4', 'G5', 'G7'):
+    AUTO.append((f'{_g} da entrada inteira (-) + decisão SEGUIR_E2 → reprova', _g, _s(_f('SEGUIR_E2', {_g: {'-'}})), False))
+AUTO += [
+ ('G6+G3 com G6 nas duas leituras e decisão SEGUIR_E2 → reprova', 'G3+G6', _s(_f('SEGUIR_E2', {'G3': {'on', 'off'}, 'G6': {'on', 'off'}})), False),
+ ('G6 com decisão OMITIR só numa sessão → reprova', 'G6', {'on': _f('OMITIR', {'G6': {'on', 'off'}}), 'off': _f('SEGUIR_E2', {'G6': {'on', 'off'}})}, False),
+ ('regra da revisão 1 aprovaria G6 + SEGUIR_E2: demonstração da lacuna', 'REV1', _s(_f('SEGUIR_E2', {'G6': {'on', 'off'}})), True),
+]
 def _antiga(sessoes): return not sessoes['on']['din']['on']  # regra da entrega 6943679, mantida só para demonstrar a lacuna
+def _rev1(sessoes):  # regra da revisão 1 (2e80f5f) para G6, mantida só para demonstrar a lacuna; não decide nada
+    if sessoes['on'] != sessoes['off']: return False
+    mo = sessoes['on']['diag'].get('G6', frozenset()); return '-' in mo or {'on', 'off'} <= mo
 res = []
 def reg(m, conf, ok, nota=''):
     res.append((m['id'], m['componente'], conf, ok if isinstance(ok, str) else ('OK' if ok else 'FALHA'), nota))
@@ -148,7 +168,7 @@ for c in tsv('conjuntos-regressao-e3.tsv'):
     else: n = len(tsv(p))
     glob('conjunto ' + c['conjunto'], h == c['sha256'] and str(n) == c['contagem'], f'sha256 {h[:12]}…, {n} {c["unidade"]}')
 for nome, prem, sess, esp in AUTO:
-    obt = _antiga(sess) if prem == 'ANTIGA' else premissa_ok(prem, sess)[0]
+    obt = _antiga(sess) if prem == 'ANTIGA' else _rev1(sess) if prem == 'REV1' else premissa_ok(prem, sess)[0]
     glob('autoteste E1_PREMISSA: ' + nome, obt == esp, f'esperado {esp}, obtido {obt}')
 k10 = [m for m in M if m['id'] == 'K10'][0]
 glob('K10 usa exatamente os 34 caracteres do contrato C2 da v5', candidata(k10) == V5.ESPACOS and len(V5.ESPACOS) == 34)

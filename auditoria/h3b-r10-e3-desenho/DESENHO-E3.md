@@ -1,4 +1,12 @@
-# H3-b · R10 · E3: desenho (especificação), revisão corretiva 1
+# H3-b · R10 · E3: desenho (especificação), revisão corretiva 2
+
+**Revisão corretiva 2 (auditoria independente de 09/12/2026, sobre o head `2e80f5f`).** Só o verificador e este
+documento mudaram. Nenhum caso da matriz, nenhuma expectativa e nenhuma decisão D-E3 mudou.
+
+| Item da auditoria | O que mudou | Onde |
+|---|---|---|
+| 1. Coerência entre diagnóstico e decisão da E1 | `premissa_ok` aceitava um portão presente com decisão `SEGUIR_E2`, combinação contraditória. Agora toda premissa de portão (G1 a G8) exige também a decisão `OMITIR`, em cada sessão. `SEGUIR` continua exigindo `SEGUIR_E2` sem diagnóstico, `SEM_SEGMENTO` continua exigindo ausência de segmento nas duas leituras e nas duas sessões, e os fatos das duas sessões continuam tendo de ser iguais | `verifica-matriz-e3.py` (`premissa_ok`) |
+| 2. Autotestes | 24 novos, somando 44, que rodam em toda execução. Para **cada** portão G1 a G8: presente + `SEGUIR_E2` reprova e presente + `OMITIR` aprova (16, incluindo os 6 pedidos para G1, G6 e G8). Para G2, G3, G4, G5 e G7 registrados como da entrada inteira (`-`): + `SEGUIR_E2` reprova (5). Mais 3: dois portões com decisão contraditória, decisão `OMITIR` só numa sessão, e a demonstração de que a regra da revisão 1 aprovava G6 + `SEGUIR_E2`. As 92 premissas reais da matriz continuam OK | `verifica-matriz-e3.py` (`AUTO`), `verifica-desenho-e3.sh` |
 
 **Revisão corretiva 1 (auditoria independente de 09/12/2026, sobre o head `6943679`).** Só correções documentais e
 nos verificadores desta pasta. Nenhum caso da matriz, nenhuma expectativa e nenhuma decisão D-E3 mudou.
@@ -31,7 +39,7 @@ Restrições respeitadas nesta entrega:
 | Pasta | `auditoria/h3b-r10-e3-desenho/` (único diretório criado ou alterado) |
 | Registro da aprovação da E2 | [`REGISTRO-APROVACAO-E2.md`](REGISTRO-APROVACAO-E2.md) |
 | Matriz proposta | [`matriz-e3-proposta.tsv`](matriz-e3-proposta.tsv): **98 casos** (25 positivos, 14 negativos, 59 adversariais), registrada no commit `8f21589` **antes** de qualquer medição |
-| Conferência de consistência | 92 casos com conferência executável, 146 conferências OK, **1 conflito declarado** (R30), 0 falha, 6 casos sem conferência (injeção de falha); 35 conferências globais OK (20 delas são autotestes do verificador); **0 testes de comportamento** (§8) |
+| Conferência de consistência | 92 casos com conferência executável, 146 conferências OK, **1 conflito declarado** (R30), 0 falha, 6 casos sem conferência (injeção de falha); 59 conferências globais OK (44 delas são autotestes do verificador); **0 testes de comportamento** (§8) |
 | Linha de base | [`linha-de-base-e3.tsv`](linha-de-base-e3.tsv): E1 aprovada e motor exato da R9 (SHA-256 `43502ea5…`, o mesmo da linha de base do v3) nos 98 casos, leituras on e off |
 | Material real | [`projecao-real-e3.tsv`](projecao-real-e3.tsv): **contagem lexical** em 1.186 entradas reais (217 funções, 529 expressões, 440 corpus). Não executa nenhuma regra da E3 |
 | PostgreSQL local | 16.15, `server_encoding = UTF8` |
@@ -348,14 +356,14 @@ embutidas são idênticas.
 | ARV | 12 | 5 | 4 | 3 | 12 | 12 | 0 | 0 | 0 |
 | **Total** | **98** | 25 | 14 | 59 | 92 | 146 | 1 | 0 | 6 |
 
-Conferências globais: 35 OK, 0 falha. **Testes de comportamento da E3 executados: 0** (o código da E3 não existe).
+Conferências globais: 59 OK, 0 falha. **Testes de comportamento da E3 executados: 0** (o código da E3 não existe).
 <!-- fim: tabela-conferencias-e3.md -->
 
 **O que as conferências provam e o que não provam.**
 
 | Conferência | Prova | Não prova |
 |---|---|---|
-| `E1_PREMISSA` | A premissa do caso sobre a E1 aprovada é verdadeira em todas as leituras léxicas que se aplicam à natureza dela e nas duas sessões (`premissa_ok`, coberta por 20 autotestes) | O que a E3 vai decidir |
+| `E1_PREMISSA` | A premissa do caso sobre a E1 aprovada é verdadeira em todas as leituras léxicas que se aplicam à natureza dela e nas duas sessões, com decisão da E1 coerente com o diagnóstico (`premissa_ok`, coberta por 44 autotestes) | O que a E3 vai decidir |
 | `E2_ANOT` | O caso da E2 citado existe e diz o que o caso da E3 consome | Que a E2 implementada produzirá isso |
 | `ORACULO` | A classe projetada é aceita pelo oráculo v4. O caso R30 aparece como CONFLITO | Que a saída da E3 atenderá `deve_sumir`/`deve_permanecer` |
 | `R9_LOCAL_PUBLICADO` | O harness local reproduz a saída publicada da R9 | Nada sobre a E3 |

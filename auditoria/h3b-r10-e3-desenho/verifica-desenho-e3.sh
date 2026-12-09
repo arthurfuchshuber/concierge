@@ -26,7 +26,7 @@ AUDITADO=6943679014c5656c2df43c4186e910f942273972
 chk "98 casos idênticos ao head auditado 6943679 (gerador e matriz sem mudança)" "git diff --quiet $AUDITADO HEAD -- gen_matriz_e3.py matriz-e3-proposta.tsv && [ \"\$(awk 'NR>1' matriz-e3-proposta.tsv | wc -l)\" = 98 ]"
 chk "6 casos de injeção de falha explícitos e sem conferência executável" "[ \"\$(awk -F'\t' 'NR>1 && \$7!=\"-\"' matriz-e3-proposta.tsv | wc -l)\" = 6 ] && [ \"\$(grep -c 'SEM_CONFERENCIA' resultado-verificacao-e3.tsv)\" = 6 ]"
 chk "R30 segue CONFLITO declarado; G8d segue supersede proposto" "grep -q -P '^Y05\tG6\tORACULO\tCONFLITO' resultado-verificacao-e3.tsv && grep -q -P '^G8d\t' supersede-e3-proposto.tsv && grep -q -P '^R30#r8-complemento\t.*NÃO PROPOSTO' supersede-e3-proposto.tsv"
-chk "20 autotestes de E1_PREMISSA OK" "[ \"\$(grep -c -P '^GLOBAL\t-\tautoteste E1_PREMISSA: .*\tOK\t' resultado-verificacao-e3.tsv)\" = 20 ]"
+chk "44 autotestes de E1_PREMISSA OK (coerência diagnóstico × decisão incluída)" "[ \"\$(grep -c -P '^GLOBAL\t-\tautoteste E1_PREMISSA: .*\tOK\t' resultado-verificacao-e3.tsv)\" = 44 ]"
 chk "referências cruzadas: todo arquivo citado nos documentos existe" "python3 confere-referencias-e3.py"
 python3 projeta-real-e3.py > /dev/null
 chk "projeção no material real idêntica (0 G6c com fragmento, 0 chave dinâmica, 0 EXECUTE)" "mesmo projecao-real-e3.tsv && [ \"\$(grep -c -P '^(G6c|CHD|OPQ)\t' projecao-real-e3.tsv)\" = 0 ]"

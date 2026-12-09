@@ -182,6 +182,30 @@ GLOBAL	-	autoteste E1_PREMISSA: SEGUIR+SEM_SEGMENTO com segmento só em off → 
 GLOBAL	-	autoteste E1_PREMISSA: G3+G6 com G3 só em on → reprova	OK	esperado False, obtido False
 GLOBAL	-	autoteste E1_PREMISSA: premissa desconhecida → reprova	OK	esperado False, obtido False
 GLOBAL	-	autoteste E1_PREMISSA: regra antiga (só dinamico on) aprovaria on sem / off com: demonstração da lacuna	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G1 presente + decisão SEGUIR_E2 → reprova (contraditório)	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G1 presente + decisão OMITIR → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G2 presente + decisão SEGUIR_E2 → reprova (contraditório)	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G2 presente + decisão OMITIR → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G3 presente + decisão SEGUIR_E2 → reprova (contraditório)	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G3 presente + decisão OMITIR → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G4 presente + decisão SEGUIR_E2 → reprova (contraditório)	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G4 presente + decisão OMITIR → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G5 presente + decisão SEGUIR_E2 → reprova (contraditório)	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G5 presente + decisão OMITIR → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G6 presente + decisão SEGUIR_E2 → reprova (contraditório)	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G6 presente + decisão OMITIR → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G7 presente + decisão SEGUIR_E2 → reprova (contraditório)	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G7 presente + decisão OMITIR → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G8 presente + decisão SEGUIR_E2 → reprova (contraditório)	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G8 presente + decisão OMITIR → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G2 da entrada inteira (-) + decisão SEGUIR_E2 → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G3 da entrada inteira (-) + decisão SEGUIR_E2 → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G4 da entrada inteira (-) + decisão SEGUIR_E2 → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G5 da entrada inteira (-) + decisão SEGUIR_E2 → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G7 da entrada inteira (-) + decisão SEGUIR_E2 → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G6+G3 com G6 nas duas leituras e decisão SEGUIR_E2 → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G6 com decisão OMITIR só numa sessão → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: regra da revisão 1 aprovaria G6 + SEGUIR_E2: demonstração da lacuna	OK	esperado True, obtido True
 GLOBAL	-	K10 usa exatamente os 34 caracteres do contrato C2 da v5	OK	
 GLOBAL	-	supersede proposto: G8d existe na E1 e R30 no oráculo	OK	
 GLOBAL	-	motor r9 da linha de base = motor da linha de base do v3	OK	43502ea50762…
