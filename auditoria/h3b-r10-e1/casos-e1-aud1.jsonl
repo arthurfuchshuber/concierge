@@ -1,0 +1,18 @@
+{"candidata": null, "descricao": "contraexemplo da auditoria: ([)]", "grupo": "A", "id": "A01", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select ([)]"}
+{"candidata": null, "descricao": "cruzamento inverso: [(])", "grupo": "A", "id": "A02", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select [(])"}
+{"candidata": null, "descricao": "( fechado por ]", "grupo": "A", "id": "A03", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select (]"}
+{"candidata": null, "descricao": "[ fechado por )", "grupo": "A", "id": "A04", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select [)"}
+{"candidata": null, "descricao": "subscrito fechado por )", "grupo": "A", "id": "A05", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select a[1)"}
+{"candidata": null, "descricao": "par interno trocado: ((])", "grupo": "A", "id": "A06", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select ((])"}
+{"candidata": null, "descricao": "cruzamento no meio de uma lista", "grupo": "A", "id": "A07", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select (a, [b)], c"}
+{"candidata": null, "descricao": "cruzamento em chamada com subscrito", "grupo": "A", "id": "A08", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select f(x[1)] + 1"}
+{"candidata": null, "descricao": "quatro níveis com o último fechamento trocado", "grupo": "A", "id": "A09", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select ((((a)))]"}
+{"candidata": null, "descricao": "cruzamento com espaços: ( [ ( ] ) )", "grupo": "A", "id": "A10", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select ([ ( ] ) )"}
+{"candidata": null, "descricao": "cruzamento só na leitura on (na off fica dentro de literal; G1 e G2 também)", "grupo": "A", "id": "A11", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G1", "G2", "G7"], "texto": "select 'a\\', ([)], 'b'"}
+{"candidata": null, "descricao": "desbalanceado já coberto antes (regressão): ())(", "grupo": "A", "id": "A12", "integridade_lexica": true, "modo_residual": "sql", "portoes": ["G7"], "texto": "select ())("}
+{"candidata": null, "descricao": "([a]) correto", "grupo": "V", "id": "V01", "integridade_lexica": true, "modo_residual": "sql", "portoes": [], "texto": "select ([a])"}
+{"candidata": null, "descricao": "a[(1)] correto", "grupo": "V", "id": "V02", "integridade_lexica": true, "modo_residual": "sql", "portoes": [], "texto": "select a[(1)]"}
+{"candidata": null, "descricao": "fatia e subscrito duplo", "grupo": "V", "id": "V03", "integridade_lexica": true, "modo_residual": "sql", "portoes": [], "texto": "select a[1:2], b[1][2], f((a), array[b])"}
+{"candidata": null, "descricao": "delimitadores cruzados só em literal, identificador, comentário e dólar", "grupo": "V", "id": "V04", "integridade_lexica": true, "modo_residual": "sql", "portoes": [], "texto": "select '([)]' || \"(]\" -- ([)]\n /* [) */ $$([)]$$"}
+{"candidata": null, "descricao": "64 níveis alternando ( e [ corretamente (no limite)", "grupo": "V", "id": "V05", "integridade_lexica": true, "modo_residual": "sql", "portoes": [], "texto": "select ([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([([x])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])])"}
+{"candidata": null, "descricao": "vários grupos irmãos corretos", "grupo": "V", "id": "V06", "integridade_lexica": true, "modo_residual": "sql", "portoes": [], "texto": "select (a)[1], [b](c), ((d)[2])"}

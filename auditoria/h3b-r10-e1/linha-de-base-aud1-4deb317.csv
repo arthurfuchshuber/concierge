@@ -1,0 +1,19 @@
+id,decisao,portoes,integridade_lexica,tokens_on,tokens_off,profundidade_max,diagnosticos
+A01,SEGUIR_E2,,t,6,6,2,[]
+A02,SEGUIR_E2,,t,6,6,2,[]
+A03,SEGUIR_E2,,t,4,4,1,[]
+A04,SEGUIR_E2,,t,4,4,1,[]
+A05,SEGUIR_E2,,t,6,6,1,[]
+A06,SEGUIR_E2,,t,6,6,2,[]
+A07,SEGUIR_E2,,t,13,13,2,[]
+A08,SEGUIR_E2,,t,13,13,2,[]
+A09,SEGUIR_E2,,t,11,11,4,[]
+A10,SEGUIR_E2,,t,12,12,3,[]
+A11,OMITIR,"G1,G2",t,12,4,2,"[{""motivo"": ""leituras_divergentes"", ""portao"": ""G1"", ""leitura"": ""on/off"", ""posicao"": 8, ""evidencia"": ""primeiro token divergente na posição 3""}, {""motivo"": ""erro_literal_aberto"", ""portao"": ""G2"", ""leitura"": ""off"", ""posicao"": 21, ""evidencia"": ""token erro_literal_aberto (2 caractere)""}]"
+A12,OMITIR,G7,t,6,6,1,"[{""motivo"": ""profundidade_indefinida"", ""portao"": ""G7"", ""leitura"": ""off"", ""posicao"": 10, ""evidencia"": ""parênteses/colchetes desbalanceados (mínimo -1, final 0)""}, {""motivo"": ""profundidade_indefinida"", ""portao"": ""G7"", ""leitura"": ""on"", ""posicao"": 10, ""evidencia"": ""parênteses/colchetes desbalanceados (mínimo -1, final 0)""}]"
+V01,SEGUIR_E2,,t,7,7,2,[]
+V02,SEGUIR_E2,,t,8,8,2,[]
+V03,SEGUIR_E2,,t,31,31,2,[]
+V04,SEGUIR_E2,,t,13,13,0,[]
+V05,SEGUIR_E2,,t,131,131,64,[]
+V06,SEGUIR_E2,,t,26,26,2,[]
