@@ -34,11 +34,17 @@ async function requireOperationEdit(
   return ownerId;
 }
 
-async function audit(db: AnyClient, row: Record<string, unknown>) {
+/**
+ * Auditoria de melhor esforço (Fase 5, 08/12/2026): grava pelo gravador único (`audit-log.server.ts`), que usa as
+ * colunas reais de `audit_logs` e o service role. Antes gravava com a sessão (sem permissão de INSERT) e colunas
+ * inexistentes, e o catch vazio escondia a falha. Nunca aborta a edição; falha vira `console.warn`.
+ */
+async function audit(_db: AnyClient, row: import("@/lib/audit-log.server").AuditRow) {
   try {
-    await db.from("audit_logs").insert(row as never);
-  } catch {
-    /* auditoria é best-effort */
+    const { writeAuditLog } = await import("@/lib/audit-log.server");
+    await writeAuditLog("finance-audit", row);
+  } catch (err) {
+    console.warn("[finance-audit] falha ao gravar log de auditoria", err);
   }
 }
 

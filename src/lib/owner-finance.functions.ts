@@ -48,6 +48,15 @@ async function writeScope(
   return accountId;
 }
 
+/**
+ * Trilha de auditoria do financeiro do proprietário (Fase 5, 08/12/2026). Melhor esforço: nunca aborta a ação
+ * (que já foi autorizada e gravada); falha vira `console.warn` (ver `audit-log.server.ts`).
+ */
+async function auditLedger(row: import("@/lib/audit-log.server").AuditRow) {
+  const { writeAuditLog } = await import("@/lib/audit-log.server");
+  await writeAuditLog("owner-finance-audit", row);
+}
+
 /** H2: UPDATE/DELETE que não alcançou nenhuma linha (RLS ou id de outra conta) não é sucesso. */
 function requireOneRow(rows: unknown[] | null, what: string) {
   if (!rows || rows.length === 0) throw new Error(`${what} não encontrado.`);
@@ -118,7 +127,7 @@ export const saveOwnerLedgerEntry = createServerFn({ method: "POST" })
       // Preserva a data de pagamento original se já estava pago e continua pago.
       const { data: cur } = await supabase
         .from("owner_ledger_entries")
-        .select("paid_at")
+        .select("paid_at, direction, description, amount, due_date, property_id")
         .eq("id", data.id)
         .eq("account_owner_id", accountId)
         .maybeSingle();
@@ -132,6 +141,31 @@ export const saveOwnerLedgerEntry = createServerFn({ method: "POST" })
         .select("id");
       if (error) throw new Error(error.message);
       requireOneRow(upd, "Lançamento");
+      await auditLedger({
+        action: "owner_ledger_entry_update",
+        user_id: userId,
+        table_name: "owner_ledger_entries",
+        record_id: data.id,
+        old_data: cur
+          ? {
+              direction: cur.direction,
+              description: cur.description,
+              amount: Number(cur.amount),
+              due_date: cur.due_date,
+              property_id: cur.property_id,
+              paid: !!cur.paid_at,
+            }
+          : null,
+        new_data: {
+          direction: data.direction,
+          description: data.description,
+          amount: data.amount,
+          dueDate: data.dueDate,
+          propertyId: data.propertyId ?? null,
+          paid: data.paid,
+        },
+        metadata: { account_owner_id: accountId, stakeholder_id: data.ownerId },
+      });
       return { id: data.id };
     }
     const { data: ins, error } = await supabase
@@ -146,6 +180,21 @@ export const saveOwnerLedgerEntry = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    await auditLedger({
+      action: "owner_ledger_entry_create",
+      user_id: userId,
+      table_name: "owner_ledger_entries",
+      record_id: ins.id as string,
+      new_data: {
+        direction: data.direction,
+        description: data.description,
+        amount: data.amount,
+        dueDate: data.dueDate,
+        propertyId: data.propertyId ?? null,
+        paid: data.paid,
+      },
+      metadata: { account_owner_id: accountId, stakeholder_id: data.ownerId },
+    });
     return { id: ins.id as string };
   });
 
@@ -166,6 +215,14 @@ export const setOwnerLedgerPaid = createServerFn({ method: "POST" })
       .select("id");
     if (error) throw new Error(error.message);
     requireOneRow(upd, "Lançamento");
+    await auditLedger({
+      action: "owner_ledger_entry_paid_toggle",
+      user_id: userId,
+      table_name: "owner_ledger_entries",
+      record_id: data.id,
+      new_data: { paid: data.paid },
+      metadata: { account_owner_id: accountId, stakeholder_id: data.ownerId },
+    });
     return { ok: true };
   });
 
@@ -175,6 +232,14 @@ export const deleteOwnerLedgerEntry = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const accountId = await writeScope(supabase, userId, data);
+    // Retrato do lançamento ANTES de apagar, para a trilha de auditoria.
+    const { data: cur } = await supabase
+      .from("owner_ledger_entries")
+      .select("direction, description, amount, due_date, property_id, paid_at")
+      .eq("id", data.id)
+      .eq("account_owner_id", accountId)
+      .eq("stakeholder_id", data.ownerId)
+      .maybeSingle();
     const { data: del, error } = await supabase
       .from("owner_ledger_entries")
       .delete()
@@ -184,6 +249,23 @@ export const deleteOwnerLedgerEntry = createServerFn({ method: "POST" })
       .select("id");
     if (error) throw new Error(error.message);
     requireOneRow(del, "Lançamento");
+    await auditLedger({
+      action: "owner_ledger_entry_delete",
+      user_id: userId,
+      table_name: "owner_ledger_entries",
+      record_id: data.id,
+      old_data: cur
+        ? {
+            direction: cur.direction,
+            description: cur.description,
+            amount: Number(cur.amount),
+            due_date: cur.due_date,
+            property_id: cur.property_id,
+            paid: !!cur.paid_at,
+          }
+        : null,
+      metadata: { account_owner_id: accountId, stakeholder_id: data.ownerId },
+    });
     return { ok: true };
   });
 
@@ -288,7 +370,7 @@ export const deleteOwnerLooseDoc = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: doc } = await supabase
       .from("owner_loose_documents")
-      .select("storage_path, account_owner_id, stakeholder_id")
+      .select("name, storage_path, account_owner_id, stakeholder_id")
       .eq("id", data.id)
       .maybeSingle();
     if (!doc) throw new Error("Documento não encontrado.");
@@ -311,5 +393,13 @@ export const deleteOwnerLooseDoc = createServerFn({ method: "POST" })
     requireOneRow(del, "Documento");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (pathOk) await supabaseAdmin.storage.from(BUCKET).remove([path]);
+    await auditLedger({
+      action: "owner_loose_doc_delete",
+      user_id: userId,
+      table_name: "owner_loose_documents",
+      record_id: data.id,
+      old_data: { name: doc.name, storage_path: doc.storage_path },
+      metadata: { account_owner_id: doc.account_owner_id, stakeholder_id: doc.stakeholder_id },
+    });
     return { ok: true };
   });

@@ -145,16 +145,17 @@ export const setCleaningPriceOverride = createServerFn({ method: "POST" })
       .eq("id", r.id);
     if (error) throw new Error("Você não tem permissão para ajustar esta limpeza.");
     try {
-      await context.supabase.from("audit_logs").insert({
+      const { writeAuditLog } = await import("@/lib/audit-log.server");
+      await writeAuditLog("cleaning-price-audit", {
         user_id: context.userId,
         action: "cleaning_price_override",
         table_name: "guest_arrival_status",
         record_id: r.id,
         old_data: { cents: r.cleaning_type ? r.cleaning_price_cents : r.cleaning_price_override_cents },
         new_data: { cents: data.cents, reason: data.reason ?? null },
-      } as never);
-    } catch {
-      /* auditoria é best-effort */
+      });
+    } catch (err) {
+      console.warn("[cleaning-price-audit] falha ao gravar log de auditoria", err);
     }
     return { ok: true };
   });
@@ -205,16 +206,17 @@ export const setCleaningType = createServerFn({ method: "POST" })
       .eq("id", r.id);
     if (error) throw new Error("Você não tem permissão para alterar esta limpeza.");
     try {
-      await context.supabase.from("audit_logs").insert({
+      const { writeAuditLog } = await import("@/lib/audit-log.server");
+      await writeAuditLog("cleaning-price-audit", {
         user_id: context.userId,
         action: "cleaning_type_change",
         table_name: "guest_arrival_status",
         record_id: r.id,
         old_data: { type: r.cleaning_type, cents: r.cleaning_price_cents },
         new_data: { type: data.type, cents: price ?? r.cleaning_price_cents },
-      } as never);
-    } catch {
-      /* best-effort */
+      });
+    } catch (err) {
+      console.warn("[cleaning-price-audit] falha ao gravar log de auditoria", err);
     }
     return { ok: true };
   });

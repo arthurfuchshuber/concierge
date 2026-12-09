@@ -35,6 +35,31 @@ async function isFullMode(sb: any, userId: string, ownerId: string | null | unde
   return (await getAccountMode(tenantId)).mode === "full";
 }
 
+/**
+ * Trilha de auditoria dos bloqueios manuais (Fase 5, 08/12/2026): quem bloqueou, alterou ou liberou datas de um
+ * imóvel. Melhor esforço: nunca desfaz nem aborta o bloqueio já gravado; falha vira `console.warn`
+ * (ver `audit-log.server.ts`).
+ */
+async function auditBlock(row: import("@/lib/audit-log.server").AuditRow) {
+  const { writeAuditLog } = await import("@/lib/audit-log.server");
+  await writeAuditLog("manual-block-audit", row);
+}
+
+/** Período atual do bloqueio (para o `old_data` da auditoria); nulo se não der para ler. */
+async function currentBlock(sb: any, id: string, propertyId: string) {
+  try {
+    const { data } = await sb
+      .from("property_reservations")
+      .select("checkin_date, checkout_date, raw_summary")
+      .eq("id", id)
+      .eq("property_id", propertyId)
+      .maybeSingle();
+    return data ? { from: data.checkin_date as string, to: data.checkout_date as string, note: (data.raw_summary as string | null) ?? null } : null;
+  } catch {
+    return null;
+  }
+}
+
 const LIGHT_MSG = "Bloqueio de datas só está disponível no Modo Full. No Modo Leve, bloqueie direto na plataforma de hospedagem.";
 
 /**
@@ -154,10 +179,19 @@ export const createManualBlockFn = createServerFn({ method: "POST" })
     const ids = await blockStep("permissão", () => editableProperties(context.supabase, context.userId, data.ownerId));
     if (!ids.includes(data.propertyId)) throw new Error("Sem permissão para bloquear este imóvel.");
     if (!(await blockStep("modo da conta", () => isFullMode(context.supabase, context.userId, data.ownerId)))) throw new Error(LIGHT_MSG);
-    return blockStep("gravação", async () => {
+    const res = await blockStep("gravação", async () => {
       const { createManualBlock } = await import("@/lib/manual-blocks.server");
       return createManualBlock({ ...data, userId: context.userId, push: false });
     });
+    await auditBlock({
+      action: "manual_block_create",
+      user_id: context.userId,
+      table_name: "property_reservations",
+      record_id: res.id,
+      new_data: { propertyId: data.propertyId, from: data.from, to: data.to, note: data.note ?? null },
+      metadata: { propertyId: data.propertyId, merged: res.merged },
+    });
+    return res;
   });
 
 const UpdateBlockInput = BlockInput.extend({ id: z.string().uuid() });
@@ -178,10 +212,22 @@ export const updateManualBlockFn = createServerFn({ method: "POST" })
     const ids = await blockStep("permissão", () => editableProperties(context.supabase, context.userId, data.ownerId));
     if (!ids.includes(data.propertyId)) throw new Error("Sem permissão para alterar este bloqueio.");
     if (!(await blockStep("modo da conta", () => isFullMode(context.supabase, context.userId, data.ownerId)))) throw new Error(LIGHT_MSG);
-    return blockStep("alteração", async () => {
+    const before = await currentBlock(context.supabase, data.id, data.propertyId);
+    const res = await blockStep("alteração", async () => {
       const { updateManualBlock } = await import("@/lib/manual-blocks.server");
       return updateManualBlock({ ...data, userId: context.userId, push: false });
     });
+    await auditBlock({
+      action: "manual_block_update",
+      user_id: context.userId,
+      table_name: "property_reservations",
+      record_id: data.id,
+      old_data: before,
+      new_data: { from: data.from, to: data.to, note: data.note ?? null },
+      // Alteração que encostou em outro bloqueio pode ser absorvida por ele (`res.id` diferente do original).
+      metadata: { propertyId: data.propertyId, resultId: res.id, merged: res.merged },
+    });
+    return res;
   });
 
 export const removeManualBlockFn = createServerFn({ method: "POST" })
@@ -191,8 +237,18 @@ export const removeManualBlockFn = createServerFn({ method: "POST" })
     const ids = await editableProperties(context.supabase, context.userId, data.ownerId);
     if (!ids.includes(data.propertyId)) throw new Error("Sem permissão para desbloquear este imóvel.");
     if (!(await isFullMode(context.supabase, context.userId, data.ownerId))) throw new Error(LIGHT_MSG);
+    const before = await currentBlock(context.supabase, data.id, data.propertyId);
     const { removeManualBlock } = await import("@/lib/manual-blocks.server");
-    return removeManualBlock({ ...data, userId: context.userId, push: false });
+    const res = await removeManualBlock({ ...data, userId: context.userId, push: false });
+    await auditBlock({
+      action: "manual_block_delete",
+      user_id: context.userId,
+      table_name: "property_reservations",
+      record_id: data.id,
+      old_data: before,
+      metadata: { propertyId: data.propertyId },
+    });
+    return res;
   });
 
 /**
