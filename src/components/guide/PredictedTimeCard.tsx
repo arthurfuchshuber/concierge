@@ -274,7 +274,7 @@ export function PredictedTimeCard({
 
       {allowedPhrase && (
         <div className="mt-3.5 flex justify-center px-1">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.04em] text-amber-600 dark:text-amber-500">
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.04em] text-warning">
             Permitido {allowedPhrase}
           </span>
         </div>

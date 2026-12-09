@@ -1432,7 +1432,7 @@ function RecCard({ rec }: { rec: Rec }) {
           )}
           {walk && (
             <span
-              className={`inline-flex w-fit items-center gap-1.5 ${isPertinhoRec(rec) ? "text-amber-600 dark:text-amber-300 font-medium" : ""}`}
+              className={`inline-flex w-fit items-center gap-1.5 ${isPertinhoRec(rec) ? "text-warning font-medium" : ""}`}
             >
               <Footprints className="size-3.5" strokeWidth={1.75} />
               {walk}
@@ -1529,7 +1529,7 @@ function RecRow({ rec }: { rec: Rec }) {
           )}
           {walk && (
             <span
-              className={`inline-flex w-fit items-center gap-1.5 ${isPertinhoRec(rec) ? "text-amber-600 dark:text-amber-300 font-medium" : ""}`}
+              className={`inline-flex w-fit items-center gap-1.5 ${isPertinhoRec(rec) ? "text-warning font-medium" : ""}`}
             >
               <Footprints className="size-3.5" strokeWidth={1.75} />
               {walk}

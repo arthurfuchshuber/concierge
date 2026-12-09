@@ -1899,11 +1899,11 @@ function Guide({ data }: { data: GuideOk }) {
                 (checkoutNoticeVisible && (p.checkout_note || p.checkout_time))) && (
                 <div className="px-4 md:px-10 lg:px-16 mt-3">
                   <div
-                    className={`rounded-[0.3rem] border px-4 py-4 flex flex-col gap-4 ${theme === "dark" ? "border-amber-300/22 bg-amber-300/10 text-amber-50" : "border-amber-200/80 bg-amber-50/90 text-amber-950"}`}
+                    className={`rounded-[0.3rem] border px-4 py-4 flex flex-col gap-4 border-warning/30 bg-warning/10 text-foreground`}
                   >
                     {checkinNoticeVisible && p.checkin_note && (
                       <div className="flex items-start gap-3 md:flex-1 md:min-w-0">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-[0.3rem] bg-amber-400/15 text-amber-400">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-[0.3rem] bg-warning/15 text-warning">
                           <LogIn className="size-[18px]" strokeWidth={2} />
                         </span>
                         <div className="min-w-0">
@@ -1922,7 +1922,7 @@ function Guide({ data }: { data: GuideOk }) {
                     )}
                     {checkoutNoticeVisible && (p.checkout_note || p.checkout_time) && (
                       <div className="flex items-start gap-3 md:flex-1 md:min-w-0">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-[0.3rem] bg-amber-400/15 text-amber-400">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-[0.3rem] bg-warning/15 text-warning">
                           <LogOut className="size-[18px]" strokeWidth={2} />
                         </span>
                         <div className="min-w-0">
@@ -2013,6 +2013,7 @@ function Guide({ data }: { data: GuideOk }) {
                       </Link>
                     ) : (
                       <button
+                        type="button"
                         key={c.key}
                         data-demo-card={c.key}
                         onClick={() => {
@@ -5014,7 +5015,7 @@ const RULE_CATEGORIES: RuleCategory[] = [
     key: "animais",
     label: "Animais",
     icon: <PawPrint className="size-[14px]" strokeWidth={1.9} />,
-    tone: "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-amber-200/60 dark:ring-amber-400/20",
+    tone: "bg-warning/10 text-warning ring-warning/20",
     patterns: [/pet|animal|animais|c[ãa]o|gato/i],
   },
   {
@@ -5468,6 +5469,7 @@ function CopyCard({
   if (flat) {
     return (
       <button
+        type="button"
         onClick={copy}
         className="w-full flex items-center justify-between gap-3 px-3.5 py-3 text-left hover:bg-card/40 active:bg-card/60 transition-colors"
       >
@@ -5500,6 +5502,7 @@ function CopyCard({
   }
   return (
     <button
+      type="button"
       onClick={copy}
       className="w-full bg-card border border-border rounded-[0.3rem] p-5 flex items-center justify-between gap-4 active:scale-[0.99] transition-transform hover:border-accent/40"
     >
@@ -5595,6 +5598,7 @@ function GatedCopyCard({
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
         <button
+          type="button"
           onClick={copy}
           aria-label="Copiar"
           className="size-8 rounded-full bg-secondary grid place-items-center"
@@ -5607,6 +5611,7 @@ function GatedCopyCard({
         </button>
         {hasPin && (
           <button
+            type="button"
             onClick={eye}
             aria-label={showing ? "Ocultar" : "Visualizar"}
             className="size-8 rounded-full bg-foreground text-background grid place-items-center"
@@ -5677,7 +5682,7 @@ function CodesTrigger({
           <p
             className={`text-[12px] font-medium inline-flex items-center gap-1.5 ${isLight ? "text-foreground/80" : "text-white/85"}`}
           >
-            <KeyRound className="size-3.5 text-amber-400" strokeWidth={2} />
+            <KeyRound className="size-3.5 text-warning" strokeWidth={2} />
             {open ? "Ocultar senhas de acesso" : "Ver senhas de acesso"}
           </p>
           <ChevronDown
@@ -5791,6 +5796,7 @@ function WifiStrip({
         </div>
         {hasPwd && (
           <button
+            type="button"
             onClick={showing ? copyPwd : handleEyeClick}
             aria-label={showing ? "Copiar senha do Wi-Fi" : "Ver senha do Wi-Fi"}
             className={`grid size-5 shrink-0 place-items-center rounded-md transition-colors ${isLight ? "text-foreground/60 hover:text-foreground" : "text-slate-100/85 hover:text-white"}`}
@@ -5984,6 +5990,7 @@ function AccessCodesStrip({
           ) : null
         ) : (
           <button
+            type="button"
             onClick={handleEyeClick}
             aria-label="Ver senhas de acesso"
             className={`grid size-5 shrink-0 place-items-center rounded-md transition-colors ${isLight ? "text-foreground/60 hover:text-foreground" : "text-slate-100/85 hover:text-white"}`}

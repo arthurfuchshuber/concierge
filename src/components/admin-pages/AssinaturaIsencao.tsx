@@ -7,9 +7,9 @@ import { fmtDayMonth, type buildAssinatura } from "./assinatura-data";
  * de destaque no topo, e o resto da tela segue normal. Todo cliente precisa de um cartão válido,
  * conferido todo dia 20 (cinco dias antes do vencimento do dia 25).
  */
-const OK = "#efd27a";
-const FAIL = "#f0a3a3";
-const INK = "#2b2418";
+const OK = "var(--color-ds-ok)";
+const FAIL = "var(--destructive)";
+const INK = "var(--foreground)";
 
 type View = ReturnType<typeof buildAssinatura>;
 

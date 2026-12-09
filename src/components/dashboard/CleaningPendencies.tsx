@@ -515,12 +515,12 @@ function TaskDetail({ t, row, onResolve }: { t: TaskRow; row: ArrivalRow; onReso
                 type="button"
                 aria-label="Ver foto do registro"
                 onClick={() => setVendo(true)}
-                className="relative grid size-14 flex-none place-items-center overflow-hidden rounded-[10px] bg-[linear-gradient(135deg,#8a7a68,#4a4038)] text-white/85"
+                className="relative grid size-14 flex-none place-items-center overflow-hidden rounded-[10px] bg-muted text-muted-foreground"
               >
                 <img src={origin.photo} alt="" className="absolute inset-0 size-full object-cover" />
               </button>
             ) : (
-              <div className="relative grid size-14 flex-none place-items-center overflow-hidden rounded-[10px] bg-[linear-gradient(135deg,#8a7a68,#4a4038)] text-white/85">
+              <div className="relative grid size-14 flex-none place-items-center overflow-hidden rounded-[10px] bg-muted text-muted-foreground">
                 <Camera className="size-[18px]" strokeWidth={2} />
               </div>
             )}
