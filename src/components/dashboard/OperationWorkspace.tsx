@@ -4610,6 +4610,7 @@ function KpiCard({
         {deskTile === "bar" ? (
           <button
             type="button"
+            aria-label={`${label}: ${loading ? "carregando" : rows.length}`}
             className="flex h-full items-center gap-2 whitespace-nowrap border-r border-border/50 px-[22px] text-left transition-colors hover:bg-foreground/[0.04] focus:outline-none focus-visible:bg-foreground/[0.06]"
           >
             <Icon className="size-3 shrink-0 text-muted-foreground" strokeWidth={2.2} />
@@ -4620,6 +4621,7 @@ function KpiCard({
           highlight === "amber" ? (
             <button
               type="button"
+              aria-label={`${label}: ${loading ? "carregando" : rows.length}`}
               // Pedido explícito: arredondamento igual ao dos demais cards
               // (`rounded-[0.3rem]`, não o `rounded-lg` mais arredondado que
               // estava aqui) — só o raio das pontas mudou, resto do
@@ -4663,6 +4665,7 @@ function KpiCard({
           ) : (
             <button
               type="button"
+              aria-label={`${label}: ${loading ? "carregando" : rows.length}`}
               className={`flex w-full items-center gap-2.5 rounded-[14px] border-0 bg-card px-3.5 py-3 text-left transition hover:bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${shadowClass}`}
             >
               <span
@@ -4959,6 +4962,7 @@ function FreePropertiesCard({
         {bar ? (
           <button
             type="button"
+            aria-label={`Imóveis livres: ${loading ? "carregando" : properties.length}`}
             title={`Imóveis livres ${dayLabel}`}
             className="flex h-full items-center gap-2 whitespace-nowrap border-r border-border/50 px-[22px] text-left transition-colors hover:bg-foreground/[0.04] focus:outline-none focus-visible:bg-foreground/[0.06]"
           >
@@ -4975,6 +4979,7 @@ function FreePropertiesCard({
             ícone, número no meio, data no canto inferior direito. */
         <button
           type="button"
+          aria-label={`Imóveis livres: ${loading ? "carregando" : properties.length}`}
           className="ds-3d ds-3d-hover flex h-full w-full flex-col gap-1 rounded-[14px] border-0 bg-card px-2.5 pb-2.5 pt-3 text-left transition hover:bg-secondary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:h-[54px] lg:flex-row lg:items-center lg:gap-2.5 lg:px-3 lg:py-0"
         >
           <StatHead
@@ -8318,6 +8323,9 @@ function OccupancyPanel({
                                         return (
                                           <div
                                             key={d}
+                                            // Noite acionável (Enter/Espaço/setas): `button`, não `gridcell` — a faixa não
+                                            // tem `grid`/`row` em volta, e `gridcell` solto é ARIA inválido.
+                                            role="button"
                                             className={`absolute top-0 h-6 cursor-pointer select-none [-webkit-touch-callout:none] rounded-[4px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
                                               a === "free" && b === "free" ? "hover:bg-foreground/[0.06]" : ""
                                             }`}
@@ -8629,7 +8637,7 @@ function OccupancyPanel({
   );
 }
 
-function RangeDropdown<T extends string>({
+export function RangeDropdown<T extends string>({
   value,
   onChange,
   options,
@@ -8644,6 +8652,7 @@ function RangeDropdown<T extends string>({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          aria-label={`Filtrar por período: ${current}`}
           className="h-9 box-border shrink-0 inline-flex items-center gap-1.5 rounded-none border-0 bg-secondary/50 px-3.5 text-xs font-medium leading-none text-foreground/80 hover:bg-secondary transition-colors"
         >
           {current} <ChevronDown className="size-3.5 opacity-60" />

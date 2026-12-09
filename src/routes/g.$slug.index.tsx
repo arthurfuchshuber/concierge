@@ -132,6 +132,7 @@ import { cn } from "@/lib/utils";
 import { guideUrl } from "@/lib/site-url";
 import { useRestorableState } from "@/lib/window-restore";
 import { toWhatsappNumber } from "@/lib/masks";
+import { readStoredGuideTheme } from "@/lib/guide-theme";
 
 /** Contexto para que qualquer bloco de texto do guia (incluindo a lista de
  *  passos) renderize `[[tag:...]]` como link clicável e `[[info:...]]` com o
@@ -1353,11 +1354,8 @@ function Guide({ data }: { data: GuideOk }) {
 
   // Theme: admin default, override per-visitor via localStorage
   const adminTheme: "dark" | "light" = p.guide_theme === "light" ? "light" : "dark";
-  const [theme, setTheme] = useState<"dark" | "light">(() => {
-    if (typeof window === "undefined") return adminTheme;
-    const stored = window.localStorage.getItem(`guide-theme:${slug}`);
-    return stored === "dark" || stored === "light" ? stored : adminTheme;
-  });
+  // Leitura protegida: navegação privada pode lançar SecurityError (ver readStoredGuideTheme).
+  const [theme, setTheme] = useState<"dark" | "light">(() => readStoredGuideTheme(slug, adminTheme));
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);

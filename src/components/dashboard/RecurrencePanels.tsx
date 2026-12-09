@@ -45,6 +45,7 @@ export function RecurrenceChip({
   return (
     <button
       type="button"
+      aria-label={`${count} recorrências`}
       {...rest}
       className={cn(
         "inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-full bg-[color-mix(in_oklab,var(--accent)_12%,transparent)] px-2 text-[11px] font-bold tabular-nums text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_35%,transparent)] transition-colors hover:bg-[color-mix(in_oklab,var(--accent)_20%,transparent)]",
