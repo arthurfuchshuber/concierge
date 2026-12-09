@@ -148,7 +148,12 @@ function AdminLayout() {
   // entre sessões.
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
-    const saved = window.localStorage.getItem("sidebar-collapsed");
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem("sidebar-collapsed");
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
     if (saved !== null) return saved === "1";
     // Sem preferência explícita: recolhida em tablets (768–1023px) para preservar área útil
     return window.innerWidth >= 768 && window.innerWidth < 1024;

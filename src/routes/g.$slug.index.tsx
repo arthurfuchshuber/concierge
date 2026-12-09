@@ -148,13 +148,18 @@ const GuideTagCtx = createContext<GuideTagCtxValue>({});
 function getGuideSessionId(slug: string): string {
   if (typeof window === "undefined") return "anon-ssr-session";
   const key = `guide-chat-session:${slug}`;
-  const existing = localStorage.getItem(key);
+  let existing: string | null = null;
+  try {
+    existing = localStorage.getItem(key);
+  } catch {
+    /* silent — browser storage may be restricted */
+  }
   if (existing && existing.length >= 8) return existing;
   const generated = `anon-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
   try {
     localStorage.setItem(key, generated);
   } catch {
-    /* storage indisponível */
+    /* silent — browser storage may be restricted */
   }
   return generated;
 }
@@ -555,7 +560,12 @@ function Guide({ data }: { data: GuideOk }) {
   // Auto-detect browser language on first visit (if no saved preference)
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const saved = localStorage.getItem("sg-lang");
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("sg-lang");
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
     if (saved === "pt" || saved === "en") return; // respect saved preference
     const nav = navigator.language ?? navigator.languages?.[0] ?? "";
     if (nav.toLowerCase().startsWith("pt")) setLang("pt");
@@ -1030,7 +1040,15 @@ function Guide({ data }: { data: GuideOk }) {
     if (typeof window === "undefined") return;
     const key = `guide-checkin-done:${slug}`;
     const outKey = `guide-checkout-done:${slug}`;
-    const confirmed = () => localStorage.getItem(key) === "1";
+    const storedFlag = (k: string) => {
+      try {
+        return localStorage.getItem(k) === "1";
+      } catch {
+        /* silent — browser storage may be restricted */
+        return false;
+      }
+    };
+    const confirmed = () => storedFlag(key);
     const passedCheckinMoment = () => {
       const d = accessRec?.checkinDate;
       if (!d) return false;
@@ -1063,7 +1081,7 @@ function Guide({ data }: { data: GuideOk }) {
       const confirmadoDeFato = confirmed() || hostStatus.checkinDone || hostStatus.checkoutDone;
       setCheckinConfirmado(confirmadoDeFato);
       setCheckinConcluded(confirmadoDeFato || passedCheckinMoment());
-      setCheckoutConcluded(localStorage.getItem(outKey) === "1" || hostStatus.checkoutDone);
+      setCheckoutConcluded(storedFlag(outKey) || hostStatus.checkoutDone);
     };
     evaluate();
     // "Consegui fazer o check-in!" (tela final do onboarding) e qualquer outro

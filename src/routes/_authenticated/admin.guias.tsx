@@ -207,13 +207,21 @@ function Dashboard() {
     "root",
   );
   useEffect(() => {
-    const v = window.localStorage.getItem("guias-view");
-    if (v === "split" || v === "grid") setView(v);
+    try {
+      const v = window.localStorage.getItem("guias-view");
+      if (v === "split" || v === "grid") setView(v);
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
   }, []);
   function cycleView() {
     const next = view === "split" ? "grid" : "split";
     setView(next);
-    window.localStorage.setItem("guias-view", next);
+    try {
+      window.localStorage.setItem("guias-view", next);
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
   }
 
   function closePreview() {

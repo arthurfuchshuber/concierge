@@ -53,7 +53,12 @@ export function SyncRequiredGate() {
   const snoozeKey = `sync-gate-snooze:${accountOwnerId ?? "self"}`;
   const [snoozedUntil, setSnoozedUntil] = useState(0);
   useEffect(() => {
-    const v = Number(window.localStorage.getItem(snoozeKey) || 0);
+    let v = 0;
+    try {
+      v = Number(window.localStorage.getItem(snoozeKey) || 0);
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
     setSnoozedUntil(v > Date.now() ? v : 0);
   }, [snoozeKey]);
   useEffect(() => {
@@ -63,7 +68,11 @@ export function SyncRequiredGate() {
   }, [snoozedUntil]);
   function snooze() {
     const until = Date.now() + 60 * 60 * 1000;
-    window.localStorage.setItem(snoozeKey, String(until));
+    try {
+      window.localStorage.setItem(snoozeKey, String(until));
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
     setSnoozedUntil(until);
   }
 

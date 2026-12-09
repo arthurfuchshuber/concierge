@@ -70,12 +70,21 @@ const TOUR_PENDING_PREFIX = "sg-tour-pending-";
  */
 export function hasPendingOnboarding(slug: string): boolean {
   if (typeof window === "undefined") return false;
-  return window.localStorage.getItem(TOUR_PENDING_PREFIX + slug) === "1";
+  try {
+    return window.localStorage.getItem(TOUR_PENDING_PREFIX + slug) === "1";
+  } catch {
+    /* silent — browser storage may be restricted */
+    return false;
+  }
 }
 
 export function clearPendingOnboarding(slug: string): void {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem(TOUR_PENDING_PREFIX + slug);
+  try {
+    window.localStorage.removeItem(TOUR_PENDING_PREFIX + slug);
+  } catch {
+    /* silent — browser storage may be restricted */
+  }
 }
 
 export type AccessRecord = {
@@ -667,12 +676,20 @@ export function GuideAccessGate({
         phone: phone ?? null,
         phoneCountry: country,
       };
-      window.localStorage.setItem(STORAGE_PREFIX + slug, JSON.stringify(rec));
+      try {
+        window.localStorage.setItem(STORAGE_PREFIX + slug, JSON.stringify(rec));
+      } catch {
+        /* silent — browser storage may be restricted */
+      }
       // Marca que esta é uma submissão nova de verdade (não uma visita de
       // retorno lendo o registro já salvo) — quem consome isso é o tour de
       // primeiro acesso na página do guia, que só deve aparecer uma vez por
       // reserva (telefone+nome+data+imóvel já identificam essa reserva aqui).
-      window.localStorage.setItem(TOUR_PENDING_PREFIX + slug, "1");
+      try {
+        window.localStorage.setItem(TOUR_PENDING_PREFIX + slug, "1");
+      } catch {
+        /* silent — browser storage may be restricted */
+      }
       // Só mostra a tela de notificações quando ela tem saída neste aparelho:
       // já inscrito, bloqueado ou sem suporte não rendem tela nenhuma.
       if (shouldShowGuestPushStep(slug)) {
