@@ -31,6 +31,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -310,10 +311,10 @@ function MergeCategoriesDialog({ categories, saving, onClose, onConfirm }: {
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-sm">
         <DialogHeader><DialogTitle>Unificar Categorias</DialogTitle></DialogHeader>
-        <p className="ds-meta">
+        <DialogDescription className="ds-meta">
           As tags de todas as selecionadas serão movidas para uma única categoria.
           As categorias absorvidas serão excluídas (categorias padrão não podem ser absorvidas).
-        </p>
+        </DialogDescription>
         <Label className="ds-meta">Nome da categoria unificada</Label>
         <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} />
         <DialogFooter>
@@ -336,7 +337,10 @@ function SimpleNewDialog({ title, placeholder, onClose, onSave }: {
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-sm">
-        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="sr-only">Criar uma nova categoria de pontos de interesse</DialogDescription>
+        </DialogHeader>
         <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={placeholder} maxLength={60} />
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
@@ -367,6 +371,7 @@ function EditCategoryDialog({ cat, onClose, onSave, onDelete }: {
             <DialogTitle>Editar Categoria</DialogTitle>
             <PresenceAvatars users={presence.users} />
           </div>
+          <DialogDescription className="sr-only">Editar o nome da categoria selecionada</DialogDescription>
         </DialogHeader>
         <Input
           value={label}
@@ -436,6 +441,7 @@ function EditTagDialog({ tag, categories, onClose, onSave, onDelete }: {
             <DialogTitle>Editar Tag</DialogTitle>
             <PresenceAvatars users={presence.users} />
           </div>
+          <DialogDescription className="sr-only">Editar detalhes e raio de recomendação da tag</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div>
@@ -577,7 +583,10 @@ function NewTagDialog({ categoryId, categoryLabel, onClose, onSave }: {
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>Nova tag em "{categoryLabel}"</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>Nova tag em "{categoryLabel}"</DialogTitle>
+          <DialogDescription className="sr-only">Criar uma nova tag na categoria selecionada</DialogDescription>
+        </DialogHeader>
         <div className="space-y-3">
           <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nome (ex: Cachoeira)" maxLength={60} />
           <button type="button" onClick={() => setShowAi(!showAi)} className="ds-meta underline">

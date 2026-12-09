@@ -128,7 +128,7 @@ function SigmaPacksIndex() {
                 {p.cover_url && <img src={p.cover_url} alt={p.city_label} className="absolute inset-0 size-full object-cover" />}
                 <div className="absolute top-2 right-2">
                   <span className={`text-[10px] uppercase tracking-wider font-medium px-2 py-1 rounded-full backdrop-blur ${
-                    p.is_published ? "bg-success/20 text-success ring-1 ring-success/30" : "bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/30"
+                    p.is_published ? "bg-success/20 text-success ring-1 ring-success/30" : "bg-warning/20 text-warning ring-1 ring-warning/30"
                   }`}>
                     {p.is_published ? "Publicado" : "Rascunho"}
                   </span>
@@ -177,7 +177,7 @@ function SigmaPacksIndex() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="ds-card-title text-base truncate">{p.city_label}</h3>
                   <span className={`text-[9px] uppercase tracking-wider font-medium px-1.5 py-0.5 rounded-full ${
-                    p.is_published ? "bg-success/20 text-success" : "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                    p.is_published ? "bg-success/20 text-success" : "bg-warning/20 text-warning"
                   }`}>
                     {p.is_published ? "Publicado" : "Rascunho"}
                   </span>
@@ -242,7 +242,7 @@ function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string
 
 function Metric({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
   return (
-    <div className={`rounded-lg py-1.5 ${highlight ? "bg-amber-500/10 ring-1 ring-amber-400/20" : "bg-muted/30"}`}>
+    <div className={`rounded-lg py-1.5 ${highlight ? "bg-warning/10 ring-1 ring-warning/20" : "bg-muted/30"}`}>
       <div className="text-sm font-semibold tabular-nums">{value}</div>
       <div className="ds-eyebrow">{label}</div>
     </div>

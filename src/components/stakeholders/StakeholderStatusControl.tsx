@@ -7,7 +7,7 @@ import { ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -197,6 +197,11 @@ export function StakeholderStatusControl({
             <DialogTitle className="font-display text-lg font-extrabold leading-[1.2] tracking-[-0.01em]">
               {statusDraft?.status === "canceled" ? "Data final do contrato" : "Marcar como Ativo"}
             </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {statusDraft?.status === "canceled"
+                ? "Defina a data final do contrato do cliente."
+                : "Defina a data em que o cliente passa a ficar ativo."}
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor="status-date" className="text-xs font-semibold">

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, FileText, Loader2 } from "lucide-react";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getClicksignDocumentFile } from "@/lib/clicksign.functions";
 import { getOwnerLooseDocFile } from "@/lib/owner-finance.functions";
 
@@ -50,8 +50,10 @@ export function DocPreviewDialog({ doc, onClose }: { doc: PreviewTarget; onClose
               {doc?.name}
             </DialogTitle>
             {doc?.subtitle ? (
-              <p className="truncate text-[12px] text-muted-foreground">{doc.subtitle}</p>
-            ) : null}
+              <DialogDescription className="truncate text-[12px] text-muted-foreground">{doc.subtitle}</DialogDescription>
+            ) : (
+              <DialogDescription className="sr-only">Visualizador de documento</DialogDescription>
+            )}
           </div>
         </DialogHeader>
         {doc && (

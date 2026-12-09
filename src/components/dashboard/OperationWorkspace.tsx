@@ -455,8 +455,8 @@ function buildReceiptNode(title: string, rows: ArrivalRow[]): HTMLDivElement {
 
   for (const row of rows) {
     const done = row.status === "done";
-    const dotClass = done ? "bg-success" : "bg-amber-800";
-    const tagClass = done ? "bg-success/10 text-success" : "bg-amber-800/15 text-amber-700";
+    const dotClass = done ? "bg-success" : "bg-warning";
+    const tagClass = done ? "bg-success/10 text-success" : "bg-warning/15 text-warning";
     const guestLabel =
       row.guestName && row.guestName !== row.reservationCode ? row.guestName : (row.reservationCode ?? "Hóspede");
     const dates = row.guestCheckin
@@ -4857,7 +4857,7 @@ function EngagementFlags({
         {flags.map((f) => (
           <span
             key={f.label}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 border bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 border bg-warning/10 text-warning border-warning/25"
           >
             <f.icon className="size-3" /> {f.label}
           </span>
@@ -4893,7 +4893,7 @@ function EngagementAlertDropdown({ flags }: { flags: Array<{ icon: typeof Eye; l
              só o ícone na cor — sem o círculo âmbar por trás. A palavra
              "ALERTA" saiu; o nome acessível e o `title` continuam dizendo o
              que é. */
-          className="grid size-7 place-items-center rounded-[7px] border-0 bg-[var(--action-sq-bg)] text-amber-600 transition-colors hover:bg-primary/[0.08] dark:text-amber-400"
+          className="grid size-7 place-items-center rounded-[7px] border-0 bg-[var(--action-sq-bg)] text-warning transition-colors hover:bg-primary/[0.08]"
           title="Ver alertas"
           aria-label="Ver alertas"
         >
@@ -4903,12 +4903,12 @@ function EngagementAlertDropdown({ flags }: { flags: Array<{ icon: typeof Eye; l
       <PopoverContent
         align="start"
         sideOffset={4}
-        className="w-auto min-w-[190px] space-y-1 rounded-[0.3rem] border border-amber-500/25 bg-popover px-2 py-1.5 shadow-lg"
+        className="w-auto min-w-[190px] space-y-1 rounded-[0.3rem] border border-warning/25 bg-popover px-2 py-1.5 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <ul className="space-y-1">
           {flags.map((f) => (
-            <li key={f.label} className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+            <li key={f.label} className="flex items-center gap-1.5 text-[11px] text-warning">
               <f.icon className="size-3 shrink-0" />
               <span className="min-w-0">{f.label}</span>
             </li>
@@ -8901,7 +8901,7 @@ function EngagementBreakdownDialog({
             {value} de {total} {total === 1 ? "check-in" : "check-ins"}
           </div>
           {todayOnly && (
-            <span className="mt-2 inline-flex h-[22px] w-fit items-center rounded-full border border-amber-500/30 bg-amber-500/[0.14] px-2.5 text-[11px] font-bold text-amber-600 max-md:h-auto max-md:border-0 max-md:bg-transparent max-md:px-0 dark:text-amber-300">
+            <span className="mt-2 inline-flex h-[22px] w-fit items-center rounded-full border border-warning/30 bg-warning/[0.14] px-2.5 text-[11px] font-bold text-warning max-md:h-auto max-md:border-0 max-md:bg-transparent max-md:px-0">
               Entradas Pendentes de Hoje!
             </span>
           )}
@@ -10149,7 +10149,7 @@ function ArrivalCard({
                   <span className="min-w-0">Sem reserva correspondente no Airbnb</span>
                 </div>
               ) : dateMismatch ? (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-none border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-none border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
                   <span className="inline-flex items-center gap-1 font-medium">
                     <AlertTriangle className="size-3 shrink-0" />
                     Data Divergente Hóspede-Airbnb
@@ -10168,7 +10168,7 @@ function ArrivalCard({
                         ...(iOut ? { checkoutDate: iOut } : {}),
                       })
                     }
-                    className="ml-auto rounded-md border border-amber-500/40 px-2 py-0.5 font-semibold hover:bg-amber-500/20 disabled:opacity-50"
+                    className="ml-auto rounded-md border border-warning/40 px-2 py-0.5 font-semibold hover:bg-warning/20 disabled:opacity-50"
                   >
                     Usar Airbnb
                   </button>
@@ -10176,7 +10176,7 @@ function ArrivalCard({
               ) : null}
 
               {divergent && (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-none border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-none border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
                   <span className="inline-flex items-center gap-1">
                     <AlertTriangle className="size-3 shrink-0" />
                     Horário divergente do padrão{stdWindow ? ` (${stdWindow})` : ""}
@@ -10185,7 +10185,7 @@ function ArrivalCard({
                     type="button"
                     disabled={busy}
                     onClick={() => onAlignTime(row)}
-                    className="ml-auto rounded-md border border-amber-500/40 px-2 py-0.5 font-semibold hover:bg-amber-500/20 disabled:opacity-50"
+                    className="ml-auto rounded-md border border-warning/40 px-2 py-0.5 font-semibold hover:bg-warning/20 disabled:opacity-50"
                   >
                     Alinhar
                   </button>
@@ -10242,7 +10242,7 @@ function ArrivalCard({
               <span />
             )}
             <div className="flex gap-2">
-              <button onClick={() => setNoteOpen(false)} className="text-xs px-2 py-1 rounded-md hover:bg-secondary">
+              <button type="button" onClick={() => setNoteOpen(false)} className="text-xs px-2 py-1 rounded-md hover:bg-secondary">
                 Cancelar
               </button>
               <button
