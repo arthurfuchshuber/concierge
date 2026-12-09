@@ -216,7 +216,7 @@ function AuthPage() {
             {/* Mini mockup de chat */}
             <div className="mt-6 rounded-2xl bg-white/10 backdrop-blur p-4 border border-white/20 space-y-2.5">
               <div className="flex justify-end">
-                <div className="bg-white text-black text-[13px] rounded-2xl rounded-br-sm px-3 py-2 max-w-[80%] shadow">
+                <div className="bg-card text-card-foreground border border-border text-[13px] rounded-2xl rounded-br-sm px-3 py-2 max-w-[80%] shadow">
                   Qual o wifi da casa?
                 </div>
               </div>
@@ -237,16 +237,16 @@ function AuthPage() {
               { icon: MessageCircle, label: "PT · EN · ES" },
               { icon: ShieldCheck, label: "LGPD" },
             ].map((f) => (
-              <div key={f.label} className="rounded-2xl bg-white p-4 border border-black/5 shadow-sm">
+              <div key={f.label} className="rounded-2xl bg-card text-card-foreground p-4 border border-border shadow-sm">
                 <f.icon className="size-5 text-brand-purple" />
-                <div className="mt-2 text-xs font-semibold text-black">{f.label}</div>
+                <div className="mt-2 text-xs font-semibold">{f.label}</div>
               </div>
             ))}
           </div>
         </aside>
 
         {/* Card de login */}
-        <div className="w-full max-w-md mx-auto lg:mx-0 lg:ml-auto bg-white rounded-3xl shadow-xl border border-black/5 p-8 sm:p-10">
+        <div className="w-full max-w-md mx-auto lg:mx-0 lg:ml-auto bg-card text-card-foreground rounded-3xl shadow-xl border border-border p-8 sm:p-10">
           <div className="flex flex-col items-center text-center mb-6 lg:hidden">
             <img src={conciergeLogo} alt="ConciergeIA" className="size-14 object-contain" />
           </div>
@@ -256,11 +256,11 @@ function AuthPage() {
               ficar maior que o espaço disponível e cortar na margem direita.
               text-balance já deixa a quebra de linha (quando necessária)
               visualmente equilibrada. */}
-          <h1 className="font-display text-[26px] sm:text-3xl text-black text-balance">
+          <h1 className="font-display text-[26px] sm:text-3xl text-foreground text-balance">
             {mode === "signin" ? "Bem-vindo de volta" : "Crie sua conta"}
           </h1>
 
-          <p className="text-sm text-black/60 mt-2 mb-7">
+          <p className="text-sm text-muted-foreground mt-2 mb-7">
             {mode === "signin" ? "Acesse seu ConciergeIA" : "Comece grátis por 7 dias"}
           </p>
 
@@ -268,7 +268,7 @@ function AuthPage() {
             onClick={handleGoogle}
             disabled={loading}
             variant="outline"
-            className="w-full rounded-full h-11 border-black/10 bg-white text-black hover:bg-black/5"
+            className="w-full rounded-full h-11 border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground"
           >
             Continuar com Google
           </Button>
@@ -277,7 +277,7 @@ function AuthPage() {
             onClick={handleApple}
             disabled={loading}
             variant="outline"
-            className="w-full rounded-full h-11 mt-3 border-black/10 bg-white text-black hover:bg-black/5"
+            className="w-full rounded-full h-11 mt-3 border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground"
           >
             Continuar com Apple
           </Button>
@@ -294,31 +294,31 @@ function AuthPage() {
           </Button>
 
           <div className="flex items-center gap-3 my-6">
-            <div className="flex-1 h-px bg-black/10" />
-            <span className="text-[10px] uppercase tracking-widest text-black/40">ou</span>
-            <div className="flex-1 h-px bg-black/10" />
+            <div className="flex-1 h-px bg-border" />
+            <span className="text-[10px] uppercase tracking-widest text-muted-foreground/60">ou</span>
+            <div className="flex-1 h-px bg-border" />
           </div>
 
           <form onSubmit={handleEmail} className="space-y-3">
             {mode === "signup" && (
               <div>
-                <Label htmlFor="name" className="text-black">Nome</Label>
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="bg-white border-black/10 text-black" />
+                <Label htmlFor="name">Nome</Label>
+                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="bg-card border-border text-foreground" />
               </div>
             )}
             <div>
-              <Label htmlFor="email" className="text-black">Email</Label>
-              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={200} className="bg-white border-black/10 text-black" />
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={200} className="bg-card border-border text-foreground" />
             </div>
             <div>
-              <Label htmlFor="password" className="text-black">Senha</Label>
-              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} maxLength={72} className="bg-white border-black/10 text-black" />
+              <Label htmlFor="password">Senha</Label>
+              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} maxLength={72} className="bg-card border-border text-foreground" />
               {mode === "signin" && (
                 <div className="mt-1.5 text-right">
                   <button
                     type="button"
                     onClick={handleForgot}
-                    className="text-xs font-semibold text-black/70 underline"
+                    className="text-xs font-semibold text-muted-foreground underline"
                   >
                     Esqueci minha senha
                   </button>
@@ -335,11 +335,11 @@ function AuthPage() {
             </Button>
           </form>
 
-          <p className="text-xs text-center text-black/60 mt-6">
+          <p className="text-xs text-center text-muted-foreground mt-6">
             {mode === "signin" ? "Novo por aqui?" : "Já tem conta?"}{" "}
             <button type="button"
               onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-              className="underline font-semibold text-black"
+              className="underline font-semibold text-foreground"
             >
               {mode === "signin" ? "Crie uma conta" : "Entre"}
             </button>

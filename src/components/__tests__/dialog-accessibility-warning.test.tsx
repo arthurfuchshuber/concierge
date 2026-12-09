@@ -17,6 +17,7 @@ vi.mock("@/lib/cleaning-price.functions", () => ({
 }));
 vi.mock("@/lib/engagement-guests.functions", () => ({ getGuestDetail: vi.fn(() => new Promise(() => {})) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/reservation-journey.functions", () => ({ getReservationJourney: vi.fn(() => new Promise(() => {})) }));
 
 import { DocPreviewDialog } from "@/components/stakeholders/DocPreviewDialog";
 import { CleaningPriceDialog } from "@/components/dashboard/CleaningPriceDialog";
@@ -25,6 +26,11 @@ import { FilterSheetButton } from "@/components/guide/FilterSheet";
 import { CommandDialog, CommandInput, CommandList } from "@/components/ui/command";
 import { DetailSheet } from "@/components/engagement/DetailSheet";
 import type { EngagementAnalytics } from "@/lib/engagement-analytics.functions";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { PropertyInfoDialog } from "@/components/stakeholders/PropertyInfoDialog";
+import { PropertyInstructionsDialog } from "@/components/stakeholders/PropertyInstructionsDialog";
+import { ReservationJourneyDialog } from "@/components/dashboard/ReservationJourneyDialog";
+import { IntegrationShell } from "@/components/admin-pages/integration-window";
 
 function wrap(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -161,5 +167,46 @@ describe("fase 20: sheets e CommandDialog com título e descrição acessíveis"
     );
     expectNamedAndDescribed("Visualização analítica de detalhe");
     expect(screen.getAllByText("Detalhes do engajamento")).toHaveLength(1);
+  });
+});
+
+/** A janela tem UM título (sem duplicar id) e ele é o nome acessível dela. */
+function expectSingleTitle(name: string | RegExp) {
+  const dialog = screen.getByRole("dialog");
+  const titleId = dialog.getAttribute("aria-labelledby");
+  expect(titleId).toBeTruthy();
+  expect(document.querySelectorAll(`[id="${titleId}"]`)).toHaveLength(1);
+  expect(document.getElementById(titleId!)?.textContent ?? "").toMatch(name);
+}
+
+describe("fase 26: diálogos da capa do imóvel e das integrações já nomeados (sem título duplicado)", () => {
+  const property = { id: "p1", slug: "casa-azul", name: "Casa Azul", checkin_time: "15:00:00", checkin_instructions: "Pegue a chave" };
+
+  it("Informações do imóvel: título vem da capa (PropertyCover)", () => {
+    wrap(<PropertyInfoDialog property={property} ownerName="Ana" onOpenChange={() => {}} />);
+    expectSingleTitle("Casa Azul");
+  });
+
+  it("Instruções do imóvel: título vem da capa (PropertyCover)", () => {
+    wrap(<PropertyInstructionsDialog property={property} kind="checkin" onOpenChange={() => {}} />);
+    expectSingleTitle("Casa Azul");
+  });
+
+  it("Jornada da reserva carregando já tem título", () => {
+    wrap(<ReservationJourneyDialog open onOpenChange={() => {}} logId="l1" reservationId={null} />);
+    expectSingleTitle(/.+/);
+  });
+
+  it("Janela de integração (Integrações, Novos Cadastros Clicksign): título vem do IntegrationShell", () => {
+    wrap(
+      <Dialog open onOpenChange={() => {}}>
+        <DialogContent aria-describedby={undefined}>
+          <IntegrationShell inWindow title="Novos Cadastros" subtitle="Clicksign" bodyDeps={[]}>
+            <p>lista</p>
+          </IntegrationShell>
+        </DialogContent>
+      </Dialog>,
+    );
+    expectSingleTitle("Novos Cadastros");
   });
 });

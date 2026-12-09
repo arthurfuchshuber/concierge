@@ -1,4 +1,5 @@
 import { AI_GATEWAY_BASE_URL, meteredFetch } from "@/lib/ai-cost/metered-fetch.server";
+import { parseJsonObject } from "@/lib/safe-json";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { AI_MODELS } from "@/lib/llm/models";
@@ -98,11 +99,14 @@ Retorne JSON estrito no formato: {"greeting":"...","title":"...","body":"..."}.
   if (!r.ok) throw new Error(`AI ${r.status}`);
   const j = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
   const raw = j.choices?.[0]?.message?.content ?? "{}";
-  const parsed = JSON.parse(raw) as { greeting?: string; title?: string; body?: string };
+  // Payload malformado do modelo não derruba a dica: cai nos textos padrão.
+  const parsed = parseJsonObject(raw);
+  if (!parsed) console.warn("[daily-tip] resposta do modelo sem JSON válido; usando textos padrão");
+  const str = (v: unknown) => (typeof v === "string" ? v : undefined);
   return {
-    greeting: (parsed.greeting ?? "Olá!").slice(0, 60),
-    title: (parsed.title ?? "Um bom dia por aí").slice(0, 90),
-    body: (parsed.body ?? "").slice(0, 260),
+    greeting: (str(parsed?.greeting) ?? "Olá!").slice(0, 60),
+    title: (str(parsed?.title) ?? "Um bom dia por aí").slice(0, 90),
+    body: (str(parsed?.body) ?? "").slice(0, 260),
   };
 }
 
