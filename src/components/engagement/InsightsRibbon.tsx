@@ -12,7 +12,7 @@ const ICON = {
 const TONE = {
   positive: "border-success/30 bg-success/5 text-success",
   info: "border-border bg-muted/30 text-foreground",
-  warn: "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300",
+  warn: "border-warning/30 bg-warning/5 text-warning",
   critical: "border-destructive/30 bg-destructive/5 text-destructive",
 } as const;
 

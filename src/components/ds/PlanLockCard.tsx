@@ -28,21 +28,21 @@ export function PlanLockCard({
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-xl border border-amber-500/40 bg-amber-500/[0.04] p-6 text-center ds-surface",
+        "mx-auto w-full max-w-xl border border-warning/40 bg-warning/[0.04] p-6 text-center ds-surface",
         className,
       )}
     >
-      <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-amber-500/15">
-        <Lock className="size-6 text-amber-500" />
+      <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-warning/15">
+        <Lock className="size-6 text-warning" />
       </div>
-      <h2 className="ds-section-title text-amber-500">{title}</h2>
+      <h2 className="ds-section-title text-warning">{title}</h2>
       <p className="ds-body mt-2 text-muted-foreground">{description}</p>
 
       {bullets && bullets.length > 0 ? (
         <ul className="mx-auto mt-5 grid max-w-sm gap-1.5 text-left">
           {bullets.map((b) => (
             <li key={b} className="ds-body flex items-start gap-2">
-              <Check className="mt-0.5 size-4 shrink-0 text-amber-500" />
+              <Check className="mt-0.5 size-4 shrink-0 text-warning" />
               <span>{b}</span>
             </li>
           ))}

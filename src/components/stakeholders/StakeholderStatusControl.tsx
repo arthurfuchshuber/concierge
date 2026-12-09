@@ -228,7 +228,7 @@ export function StakeholderStatusControl({
                       onClick={() => setStatusDraft((d) => (d ? { ...d, stage: opt.value } : d))}
                       className={`w-full text-left rounded-md border px-3 py-2 transition ${
                         statusDraft.stage === opt.value
-                          ? "border-amber-500/50 bg-amber-500/10"
+                          ? "border-warning/50 bg-warning/10"
                           : "border-border hover:bg-secondary/60"
                       }`}
                     >

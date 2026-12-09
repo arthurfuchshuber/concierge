@@ -134,7 +134,7 @@ export function GuestPushStep({ slug, sessionId, guestFirstName, onDone }: Props
             de algo durante a estadia.
           </p>
           {erro && (
-            <p className="rounded-[12px] border border-amber-500/35 bg-amber-500/[0.08] px-3 py-2 text-center text-[12px] leading-snug text-amber-300">
+            <p className="rounded-[12px] border border-warning/35 bg-warning/[0.08] px-3 py-2 text-center text-[12px] leading-snug text-warning">
               {erro}
             </p>
           )}

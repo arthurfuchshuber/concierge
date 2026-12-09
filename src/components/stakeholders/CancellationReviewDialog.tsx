@@ -74,7 +74,7 @@ export function CancellationReviewDialog() {
         onInteractOutside={(e) => e.preventDefault()}
       >
         <DialogHeader>
-          <div className="flex items-center gap-2 text-yellow-500">
+          <div className="flex items-center gap-2 text-warning">
             <AlertTriangle className="size-4" />
             <span className="text-[11px] uppercase tracking-wider">Cancelamento agendado</span>
           </div>

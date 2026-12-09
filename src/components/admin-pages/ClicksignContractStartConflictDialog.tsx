@@ -46,7 +46,7 @@ export function ClicksignContractStartConflictDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
-            <AlertTriangle className="size-4 text-amber-500" /> Datas de início divergentes
+            <AlertTriangle className="size-4 text-warning" /> Datas de início divergentes
           </DialogTitle>
           <DialogDescription className="text-xs">
             {conflicts.length} cadastro(s) já têm uma "Início do contrato" definida manualmente, diferente da data do

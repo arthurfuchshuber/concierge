@@ -94,7 +94,7 @@ function SectionDetail({ data, section }: { data: EngagementAnalytics; section: 
             {s.autoResolveRate >= 80
               ? <p className="text-success">Sessões que abrem essa seção raramente precisam do chat.</p>
               : s.autoResolveRate <= 40
-              ? <p className="text-amber-700 dark:text-amber-400">Muitas sessões que abrem essa seção acabam recorrendo ao chat. Vale revisar o conteúdo.</p>
+              ? <p className="text-warning">Muitas sessões que abrem essa seção acabam recorrendo ao chat. Vale revisar o conteúdo.</p>
               : <p>Comportamento equilibrado nessa seção.</p>}
           </div>
         </>
