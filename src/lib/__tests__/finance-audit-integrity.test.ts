@@ -366,3 +366,45 @@ describe("finance-entry assina cada arquivo uma vez", () => {
     expect(src).toMatch(/createSignedUrls\(paths,/);
   });
 });
+
+describe("serviços extras e limpeza manual usam o gravador único", () => {
+  it.each([
+    ["service-situations.functions.ts", "service-situations"],
+    ["manual-cleaning.functions.ts", "manual-cleaning"],
+  ])("%s não grava direto em audit_logs", (file, tag) => {
+    const src = readFileSync(resolve(process.cwd(), "src/lib", file), "utf8");
+    expect(src).toContain(`writeAuditLog("${tag}"`);
+    expect(src).not.toMatch(/from\(["']audit_logs["']\)/);
+    expect(src).not.toMatch(/catch \{\s*\/\*[^*]*auditoria nunca derruba[^*]*\*\/\s*\}/);
+  });
+
+  it("nenhum arquivo de src/lib fora da IA grava em audit_logs sem o gravador único", async () => {
+    const { readdirSync, statSync } = await import("node:fs");
+    const root = resolve(process.cwd(), "src/lib");
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = resolve(dir, name);
+        if (statSync(full).isDirectory()) {
+          if (name === "__tests__" || name.startsWith("guest-ai") || name.startsWith("assistant"))
+            continue;
+          walk(full);
+          continue;
+        }
+        if (
+          !/\.tsx?$/.test(name) ||
+          /^(assistant|guest-ai)/.test(name) ||
+          name === "audit-log.server.ts"
+        )
+          continue;
+        const src = readFileSync(full, "utf8");
+        // Só o padrão quebrado: `.from("audit_logs").insert` (sessão do usuário, sem INSERT). O service role com as
+        // colunas reais (`untypedTable(supabaseAdmin, "audit_logs")`, admin-subs e properties) segue permitido.
+        if (/\.from\(\s*["']audit_logs["']\s*\)[\s\S]{0,40}?\.insert\(/.test(src))
+          offenders.push(full.slice(root.length + 1));
+      }
+    };
+    walk(root);
+    expect(offenders).toEqual([]);
+  });
+});

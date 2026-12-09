@@ -541,18 +541,19 @@ async function pushToProvider(
   }
 }
 
-async function audit(sb: Sb, userId: string, action: string, recordId: string | null, d: unknown) {
-  try {
-    await sb.from("audit_logs").insert({
-      user_id: userId,
-      action,
-      table_name: "guest_arrival_status",
-      record_id: recordId,
-      new_data: d,
-    });
-  } catch {
-    /* auditoria nunca derruba a operação */
-  }
+/**
+ * Auditoria pelo gravador único (08/12/2026): colunas reais de `audit_logs` e service role, depois da gravação
+ * autorizada. Melhor esforço: `writeAuditLog` nunca lança; falha vira `console.warn`.
+ */
+async function audit(_sb: Sb, userId: string, action: string, recordId: string | null, d: unknown) {
+  const { writeAuditLog } = await import("@/lib/audit-log.server");
+  await writeAuditLog("manual-cleaning", {
+    action,
+    user_id: userId,
+    table_name: "guest_arrival_status",
+    record_id: recordId,
+    new_data: d && typeof d === "object" ? (d as Record<string, unknown>) : { value: d },
+  });
 }
 
 type ExistingRow = {
