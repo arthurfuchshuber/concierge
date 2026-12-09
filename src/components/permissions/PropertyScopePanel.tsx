@@ -267,7 +267,7 @@ export function PropertyScopePanel({
                         ) : null}
                         <p className="text-xs">
                           <span className="text-muted-foreground">Guia: </span>
-                          <span className={p.published ? "text-emerald-500" : "text-amber-500"}>
+                          <span className={p.published ? "text-success" : "text-amber-500"}>
                             {p.published ? "Publicado" : "Desativado"}
                           </span>
                         </p>

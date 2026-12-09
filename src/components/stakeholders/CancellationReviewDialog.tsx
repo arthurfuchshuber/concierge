@@ -88,7 +88,7 @@ export function CancellationReviewDialog() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
           <Button
             variant="outline"
-            className="rounded-full border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10"
+            className="rounded-full border-success/40 text-success hover:bg-success/10"
             disabled={!!busy}
             onClick={() => resolve("active")}
           >

@@ -638,7 +638,7 @@ function RecordBlock({
           <span
             className={`ml-auto shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide ${
               head.taskStatus === "done"
-                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                ? "bg-success/15 text-success"
                 : head.taskStatus === "canceled"
                   ? "bg-zinc-500/15 text-muted-foreground"
                   : "bg-destructive/15 text-destructive"

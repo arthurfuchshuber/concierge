@@ -175,7 +175,7 @@ export function ManualCleaningCard({ row }: { row: ArrivalRow }) {
 
       <div className="flex min-w-0 items-center gap-1.5">
         {concluded ? (
-          <span className="box-border inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-2 rounded-[7px] bg-emerald-600/15 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+          <span className="box-border inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-2 rounded-[7px] bg-success/15 px-2.5 text-[11px] font-semibold text-success">
             <CheckCircle2 className="size-3 shrink-0" />
             <span className="truncate">Concluído</span>
           </span>
@@ -186,7 +186,7 @@ export function ManualCleaningCard({ row }: { row: ArrivalRow }) {
           disabled={busy}
           aria-label="Concluir limpeza"
           title="Concluir limpeza"
-          className="box-border inline-flex h-7 max-h-7 min-h-7 min-w-0 flex-1 items-center justify-center gap-2 self-center rounded-[7px] bg-emerald-600 px-2.5 text-[11px] font-semibold leading-none tracking-tight text-white transition-all hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
+          className="box-border inline-flex h-7 max-h-7 min-h-7 min-w-0 flex-1 items-center justify-center gap-2 self-center rounded-[7px] bg-success px-2.5 text-[11px] font-semibold leading-none tracking-tight text-success-foreground transition-all hover:bg-success/90 active:scale-[0.99] disabled:opacity-60"
         >
           <Check className="size-3 shrink-0" />
           <span className="truncate">Finalizar Limpeza</span>

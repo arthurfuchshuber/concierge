@@ -66,12 +66,12 @@ export type CardStage = "checkin" | "stay" | "checkout" | "cleaning" | "done" | 
 
 const STAGE_BAR: Record<CardStage, string> = {
   checkin: "bg-sky-400",
-  stay: "bg-emerald-400",
+  stay: "bg-success",
   checkout: "bg-orange-400",
   cleaning: "bg-amber-400",
   done: "bg-muted-foreground/40",
   no_show: "bg-muted-foreground/40",
-  late: "bg-red-500",
+  late: "bg-destructive",
 };
 
 export function stageBarClass(stage: CardStage): string {
@@ -85,12 +85,12 @@ export function stageBarClass(stage: CardStage): string {
  */
 const STAGE_TEXT: Record<CardStage, string> = {
   checkin: "text-sky-700 dark:text-sky-300",
-  stay: "text-emerald-700 dark:text-emerald-300",
+  stay: "text-success",
   checkout: "text-orange-600 dark:text-orange-400",
   cleaning: "text-amber-600 dark:text-amber-400",
   done: "text-muted-foreground",
   no_show: "text-muted-foreground",
-  late: "text-red-800 dark:text-red-400",
+  late: "text-destructive",
 };
 
 export function stageTextClass(stage: CardStage): string {
@@ -105,8 +105,8 @@ export function periodColorClass(state: {
   /** Etapa já concluída (check-in feito = estadia em curso). */
   done?: boolean;
 }): string {
-  if (state.overdue) return "text-red-800 dark:text-red-400";
+  if (state.overdue) return "text-destructive";
   if (state.kind === "checkout") return "text-orange-600 dark:text-orange-400";
-  if (state.done) return "text-emerald-700 dark:text-emerald-300";
+  if (state.done) return "text-success";
   return "text-sky-700 dark:text-sky-300";
 }

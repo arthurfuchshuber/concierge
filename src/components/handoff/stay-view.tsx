@@ -92,11 +92,11 @@ export function stayBarClass(s: Pick<StayView, "tone">): string {
     case "sky":
       return "bg-sky-400";
     case "emerald":
-      return "bg-emerald-400";
+      return "bg-success";
     case "orange":
       return "bg-orange-400";
     case "red":
-      return "bg-red-500";
+      return "bg-destructive";
     default:
       return "bg-muted-foreground/40";
   }
@@ -110,9 +110,9 @@ export function stayToneText(s: Pick<StayView, "tone">, fallback = "text-foregro
     case "sky":
       return "text-sky-700 dark:text-sky-300";
     case "emerald":
-      return "text-emerald-700 dark:text-emerald-300";
+      return "text-success";
     case "red":
-      return "text-red-800 dark:text-red-400";
+      return "text-destructive";
     default:
       return fallback;
   }
@@ -129,9 +129,9 @@ export function stayTagClass(s: Pick<StayView, "tone">): string {
     case "sky":
       return `bg-sky-500/12 ${stayToneText(s)}`;
     case "emerald":
-      return `bg-emerald-500/12 ${stayToneText(s)}`;
+      return `bg-success/15 ${stayToneText(s)}`;
     case "red":
-      return `bg-red-500/10 ${stayToneText(s)}`;
+      return `bg-destructive/10 ${stayToneText(s)}`;
     default:
       return "bg-foreground/[0.06] text-muted-foreground";
   }

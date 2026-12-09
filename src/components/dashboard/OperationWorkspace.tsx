@@ -455,8 +455,8 @@ function buildReceiptNode(title: string, rows: ArrivalRow[]): HTMLDivElement {
 
   for (const row of rows) {
     const done = row.status === "done";
-    const dotClass = done ? "bg-emerald-500" : "bg-amber-800";
-    const tagClass = done ? "bg-emerald-500/10 text-emerald-500" : "bg-amber-800/15 text-amber-700";
+    const dotClass = done ? "bg-success" : "bg-amber-800";
+    const tagClass = done ? "bg-success/10 text-success" : "bg-amber-800/15 text-amber-700";
     const guestLabel =
       row.guestName && row.guestName !== row.reservationCode ? row.guestName : (row.reservationCode ?? "Hóspede");
     const dates = row.guestCheckin
@@ -4182,26 +4182,26 @@ export function OperationShell({
    divergir. Ver o comentário de abertura daquele arquivo. */
 
 const KANBAN_TONE: Record<string, string> = {
-  emerald: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 ring-emerald-500/20",
+  emerald: "text-success bg-success/10 ring-success/20",
   amber: "text-amber-600 dark:text-amber-400 bg-amber-500/10 ring-amber-500/20",
   sky: "text-sky-600 dark:text-sky-400 bg-sky-500/10 ring-sky-500/20",
   violet: "text-violet-600 dark:text-violet-400 bg-violet-500/10 ring-violet-500/20",
   orange: "text-orange-600 dark:text-orange-400 bg-orange-500/10 ring-orange-500/20",
   zinc: "text-muted-foreground bg-muted ring-border",
-  rose: "text-rose-600 dark:text-rose-400 bg-rose-500/10 ring-rose-500/20",
+  rose: "text-destructive bg-destructive/10 ring-destructive/20",
 };
 
 // Mesmo mapa de cor das colunas do desktop, só que como aba ativa (borda +
 // fundo sólido leve) — usa os tokens de tema do próprio Tailwind
 // (emerald/amber/sky/violet + text-muted-foreground), não cor fixa.
 const KANBAN_TONE_ACTIVE: Record<string, string> = {
-  emerald: "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  emerald: "border-success bg-success/10 text-success",
   amber: "border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400",
   sky: "border-sky-500 bg-sky-500/10 text-sky-600 dark:text-sky-400",
   violet: "border-violet-500 bg-violet-500/10 text-violet-600 dark:text-violet-400",
   orange: "border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400",
   zinc: "border-primary bg-primary/10 text-primary",
-  rose: "border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400",
+  rose: "border-destructive bg-destructive/10 text-destructive",
 };
 
 /** LINHA DE ACENTO DO TOPO DA COLUNA (pedido explícito, 15/10/2026, mockup
@@ -4211,11 +4211,11 @@ const KANBAN_TONE_ACTIVE: Record<string, string> = {
  * cards. */
 const KANBAN_COLUMN_LINE: Record<string, string> = {
   sky: "border-sky-400",
-  emerald: "border-emerald-400",
+  emerald: "border-success",
   orange: "border-orange-400",
   amber: "border-amber-400",
   violet: "border-violet-400",
-  rose: "border-rose-400",
+  rose: "border-destructive",
   zinc: "border-muted-foreground/40",
 };
 
@@ -4965,7 +4965,7 @@ function FreePropertiesCard({
             <Home className="size-3 shrink-0 text-muted-foreground" strokeWidth={2.2} />
             <span className="text-sm font-semibold leading-none text-foreground/70">Imóveis Livres</span>
             <span
-              className={`font-display text-sm font-bold leading-none tabular-nums ${hasFree ? "text-red-500 dark:text-red-400" : "text-foreground"}`}
+              className={`font-display text-sm font-bold leading-none tabular-nums ${hasFree ? "text-destructive" : "text-foreground"}`}
             >
               {loading ? "—" : properties.length}
             </span>
@@ -4985,7 +4985,7 @@ function FreePropertiesCard({
             labelClassName="lg:text-[10.5px] lg:font-extrabold lg:tracking-[0.12em]"
           />
           <div
-            className={`w-full pt-1.5 text-center font-display font-bold tabular-nums leading-none whitespace-nowrap ${valueSizeClass} lg:w-auto lg:pt-0 lg:text-right lg:text-[24px] lg:font-extrabold lg:leading-6 ${hasFree ? "text-red-500 dark:text-red-400" : "text-foreground"}`}
+            className={`w-full pt-1.5 text-center font-display font-bold tabular-nums leading-none whitespace-nowrap ${valueSizeClass} lg:w-auto lg:pt-0 lg:text-right lg:text-[24px] lg:font-extrabold lg:leading-6 ${hasFree ? "text-destructive" : "text-foreground"}`}
           >
             {loading ? "—" : properties.length}
           </div>
@@ -5591,14 +5591,14 @@ const TASK_BUCKET_SHORT: Record<TaskBucket, string> = {
   none: "Sem prazo",
 };
 const TASK_BUCKET_TEXT: Record<TaskBucket, string> = {
-  late: "text-rose-500",
+  late: "text-destructive",
   today: "text-amber-500",
   upcoming: "text-sky-400",
   none: "text-muted-foreground",
 };
 /** Fundo do contador: só as duas faixas que exigem ação ganham cor. */
 const TASK_BUCKET_CARD: Record<TaskBucket, string> = {
-  late: "bg-rose-500/10",
+  late: "bg-destructive/10",
   today: "bg-amber-500/10",
   upcoming: "bg-card",
   none: "bg-card",
@@ -5613,13 +5613,13 @@ const TASK_BUCKET_CARD: Record<TaskBucket, string> = {
  * parecer um pedaço solto de borda.
  */
 const TASK_BUCKET_SELECTED: Record<TaskBucket, string> = {
-  late: "bg-rose-500",
+  late: "bg-destructive",
   today: "bg-amber-500",
   upcoming: "bg-sky-400",
   none: "bg-muted-foreground",
 };
 const TASK_BUCKET_FADE: Record<TaskBucket, string> = {
-  late: "from-transparent to-rose-500/12",
+  late: "from-transparent to-destructive/12",
   today: "from-transparent to-amber-500/12",
   upcoming: "from-transparent to-sky-400/12",
   none: "from-transparent to-foreground/10",
@@ -7860,7 +7860,7 @@ function OccupancyPanel({
     s === "blocked"
       ? "bg-muted-foreground/50"
       : s === "in"
-        ? "bg-emerald-500"
+        ? "bg-success"
         : s === "out"
           ? "bg-orange-600"
           : s === "busy"
@@ -8028,7 +8028,7 @@ function OccupancyPanel({
                     </div>
                   )}
                   {r.checkin && (
-                    <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-emerald-400">
+                    <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-success">
                       <CalendarRange className="size-[11px]" strokeWidth={1.9} />
                       <span>{fmtDateBR(r.checkin)}</span>
                       <ArrowRight className="size-[10px]" strokeWidth={2} />
@@ -8883,7 +8883,7 @@ function EngagementBreakdownDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className={cn(WIDE_WINDOW_CLASS, TELA_CHEIA_CLASS)}>
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-500/60 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-success/60 to-transparent" />
         {/* JANELA PADRÃO (29/10/2026): título 14px negrito com iniciais
             maiúsculas ("Instruções Check-In" / "Senhas de Acesso" — sem a
             palavra "Viram"), subtítulo 12px em caixa normal concordando em
@@ -8893,7 +8893,7 @@ function EngagementBreakdownDialog({
           {/* Celular (tela cheia, 22/11/2026): o percentual fica logo depois do título. */}
           <div className="flex items-center gap-2.5 lg:justify-between lg:gap-3">
             <DialogTitle className={cn("min-w-0", WINDOW_TITLE_CLASS)}>{windowTitle(engagementWindowTitle(label))}</DialogTitle>
-            <span className="shrink-0 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="shrink-0 rounded-full bg-success/15 px-2.5 py-1 text-[11px] font-bold text-success">
               {pct}%
             </span>
           </div>
@@ -9883,7 +9883,7 @@ function ArrivalCard({
               aria-label="Atrasado"
               title="Atrasado"
               onClick={(e) => e.stopPropagation()}
-              className="late-dot absolute left-1/2 top-0 z-[2] grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50"
+              className="late-dot absolute left-1/2 top-0 z-[2] grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
             >
               <span aria-hidden className="late-dot__core" />
             </button>
@@ -9893,7 +9893,7 @@ function ArrivalCard({
             className="ds-overlay-compact w-auto max-w-[min(18rem,calc(100vw-32px))] px-3 py-2 text-xs leading-snug"
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="font-bold text-red-600 dark:text-red-400">Atrasado</p>
+            <p className="font-bold text-destructive">Atrasado</p>
             <p className="mt-0.5 text-muted-foreground">
               {kind === "checkout" ? "Checkout" : "Check-in"} previsto para {fmtDateBR(row.date)} e ainda não
               confirmado.
@@ -9986,7 +9986,7 @@ function ArrivalCard({
                   <span
                     className={`block text-[9px] font-bold uppercase leading-tight tracking-[0.1em] ${
                       predictionDay.tone === "late"
-                        ? "text-red-500 dark:text-red-400"
+                        ? "text-destructive"
                         : predictionDay.tone === "accent"
                           ? "text-amber-600 dark:text-amber-400"
                           : "text-muted-foreground"
@@ -10144,7 +10144,7 @@ function ArrivalCard({
           return (
             <div className="flex flex-col gap-1.5">
               {noMatch ? (
-                <div className="flex items-center gap-1.5 rounded-none border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-700 dark:text-red-400">
+                <div className="flex items-center gap-1.5 rounded-none border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-[11px] text-destructive">
                   <AlertTriangle className="size-3 shrink-0" />
                   <span className="min-w-0">Sem reserva correspondente no Airbnb</span>
                 </div>
@@ -10232,7 +10232,7 @@ function ArrivalCard({
                   setNoteOpen(false);
                   setNoteText("");
                 }}
-                className="text-xs px-2 py-1 rounded-md text-rose-600 hover:bg-rose-500/10 inline-flex items-center gap-1"
+                className="text-xs px-2 py-1 rounded-md text-destructive hover:bg-destructive/10 inline-flex items-center gap-1"
                 disabled={busy}
                 title="Excluir nota"
               >
@@ -10293,7 +10293,7 @@ function ArrivalCard({
             aria-label="Esteira concluída"
             className="inline-flex flex-1 min-w-0 items-center justify-center gap-2 rounded-[0.3rem] bg-muted/40 text-muted-foreground border border-border/60 font-semibold h-7 px-2.5 text-[11px]"
           >
-            <CheckCircle2 className="size-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="size-3 shrink-0 text-success" />
             <span className="truncate">Concluído</span>
           </span>
         ) : mode === "no_show" ? (
@@ -10302,7 +10302,7 @@ function ArrivalCard({
             aria-label="Hóspede não compareceu"
             className="inline-flex flex-1 min-w-0 items-center justify-center gap-2 rounded-[0.3rem] bg-muted/40 text-muted-foreground border border-border/60 font-semibold h-7 px-2.5 text-[11px]"
           >
-            <UserX className="size-3 shrink-0 text-rose-600 dark:text-rose-400" />
+            <UserX className="size-3 shrink-0 text-destructive" />
             <span className="truncate">Não compareceu</span>
           </span>
         ) : (
@@ -10373,10 +10373,10 @@ function ArrivalCard({
                   : blockCheck
                     ? "bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/40 cursor-not-allowed"
                     : mode === "cleaning" || mode === "stay"
-                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                      ? "bg-success text-success-foreground hover:bg-success/90"
                       : done
                         ? "bg-secondary text-foreground/80 hover:bg-secondary/80"
-                        : "bg-emerald-600 text-white hover:bg-emerald-700"
+                        : "bg-success text-success-foreground hover:bg-success/90"
             }`}
           >
             <Check className="size-3 shrink-0" />
@@ -10789,7 +10789,7 @@ function ForecastDiff({ side }: { side: Parameters<typeof forecastDiffLabel>[0] 
   if (!label) return null;
   return (
     <span
-      className="block text-red-500 font-bold text-[10px] tabular-nums leading-tight"
+      className="block text-destructive font-bold text-[10px] tabular-nums leading-tight"
       title={side?.kind === "checkin" ? "Antes do check-in permitido" : "Depois do limite de check-out"}
     >
       {label}

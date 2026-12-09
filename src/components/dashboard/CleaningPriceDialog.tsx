@@ -176,7 +176,7 @@ export function CleaningInlineEditor({ row, onConclude }: { row: ArrivalRow; onC
           <button
             type="button"
             onClick={onConclude}
-            className="box-border inline-flex h-7 min-h-7 min-w-0 flex-1 items-center justify-center gap-2 rounded-[7px] bg-emerald-600 px-2.5 text-[11px] font-semibold leading-none tracking-tight text-white transition-all hover:bg-emerald-700 active:scale-[0.99]"
+            className="box-border inline-flex h-7 min-h-7 min-w-0 flex-1 items-center justify-center gap-2 rounded-[7px] bg-success px-2.5 text-[11px] font-semibold leading-none tracking-tight text-success-foreground transition-all hover:bg-success/90 active:scale-[0.99]"
           >
             <Check className="size-3 shrink-0" />
             <span className="truncate">Finalizar Limpeza</span>
