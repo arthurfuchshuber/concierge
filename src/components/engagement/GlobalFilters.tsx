@@ -1,7 +1,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { PropertyMultiSelect } from "./PropertyMultiSelect";
 import { AccountMultiSelect } from "./AccountMultiSelect";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +58,7 @@ export function FiltersIconButton({
       <SheetContent side="right" className="w-[min(92vw,380px)] sm:max-w-md">
         <SheetHeader>
           <SheetTitle>Filtros</SheetTitle>
+          <SheetDescription className="sr-only">Filtros de engajamento</SheetDescription>
         </SheetHeader>
         <div className="space-y-5 py-4">
           <div>

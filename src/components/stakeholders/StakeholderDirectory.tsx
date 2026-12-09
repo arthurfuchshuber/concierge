@@ -36,7 +36,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
@@ -825,6 +825,8 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
                 : "w-full sm:max-w-3xl overflow-y-auto p-0"
             }
           >
+            <SheetTitle className="sr-only">Ficha do proprietário</SheetTitle>
+            <SheetDescription className="sr-only">Visualização detalhada da ficha do proprietário</SheetDescription>
             {detailId && renderDetail()}
           </SheetContent>
         </Sheet>

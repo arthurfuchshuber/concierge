@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,11 +15,16 @@ vi.mock("@/lib/cleaning-price.functions", () => ({
   getCleaningPriceInfo: vi.fn(() => new Promise(() => {})),
   setCleaningPriceOverride: vi.fn(),
 }));
+vi.mock("@/lib/engagement-guests.functions", () => ({ getGuestDetail: vi.fn(() => new Promise(() => {})) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { DocPreviewDialog } from "@/components/stakeholders/DocPreviewDialog";
 import { CleaningPriceDialog } from "@/components/dashboard/CleaningPriceDialog";
 import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogTitle } from "@/components/ResponsiveDialog";
+import { FilterSheetButton } from "@/components/guide/FilterSheet";
+import { CommandDialog, CommandInput, CommandList } from "@/components/ui/command";
+import { DetailSheet } from "@/components/engagement/DetailSheet";
+import type { EngagementAnalytics } from "@/lib/engagement-analytics.functions";
 
 function wrap(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -62,6 +67,7 @@ afterEach(() => {
   expect(radix).toEqual([]);
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("fase 14: janelas com título e descrição acessíveis", () => {
@@ -101,5 +107,59 @@ describe("fase 14: janelas com título e descrição acessíveis", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("data-testid")).toBe("rdc");
     expect(dialog.hasAttribute("aria-describedby")).toBe(false);
+  });
+});
+
+describe("fase 20: sheets e CommandDialog com título e descrição acessíveis", () => {
+  it("FilterSheet aberto tem título e descrição", () => {
+    wrap(
+      <FilterSheetButton
+        sortBy="distance"
+        setSortBy={() => {}}
+        minReviews={0}
+        setMinReviews={() => {}}
+        showNear
+        setShowNear={() => {}}
+        showRefs
+        setShowRefs={() => {}}
+        reviewOptions={[{ value: 0, label: "Todas" }]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Filtros/ }));
+    expectNamedAndDescribed("Opções de ordenação e filtros do guia");
+  });
+
+  it("CommandDialog tem título só para leitor de tela e nenhuma descrição pendurada", () => {
+    // cmdk mede a lista com ResizeObserver, que o jsdom não tem.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    wrap(
+      <CommandDialog open onOpenChange={() => {}}>
+        <CommandInput placeholder="Buscar" />
+        <CommandList />
+      </CommandDialog>,
+    );
+    const dialog = screen.getByRole("dialog");
+    const titleId = dialog.getAttribute("aria-labelledby");
+    expect(titleId && document.getElementById(titleId)?.textContent).toBe("Busca rápida");
+    expect(dialog.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("DetailSheet carregando o hóspede tem título e descrição de reserva, sem duplicar", () => {
+    wrap(
+      <DetailSheet
+        target={{ kind: "guest", guestKey: "g1" }}
+        onClose={() => {}}
+        data={{} as EngagementAnalytics}
+      />,
+    );
+    expectNamedAndDescribed("Visualização analítica de detalhe");
+    expect(screen.getAllByText("Detalhes do engajamento")).toHaveLength(1);
   });
 });

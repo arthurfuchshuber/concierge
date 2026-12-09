@@ -5774,18 +5774,18 @@ function WifiStrip({
 
   return (
     <div
-      className={`wifi-shimmer relative overflow-hidden rounded-[0.8rem] border px-3.5 py-3 ${isLight ? "border-border bg-card shadow-[0_4px_18px_-8px_rgba(0,0,0,0.10)]" : "border-amber-500/15 bg-[linear-gradient(135deg,oklch(0.20_0.04_55/0.9)_0%,oklch(0.15_0.03_50/0.9)_60%,oklch(0.12_0.02_45/0.92)_100%)]"}`}
+      className={`wifi-shimmer relative overflow-hidden rounded-[0.8rem] border px-3.5 py-3 ${isLight ? "border-border bg-card shadow-[0_4px_18px_-8px_rgba(0,0,0,0.10)]" : "border-warning/20 bg-[linear-gradient(135deg,oklch(0.20_0.04_55/0.9)_0%,oklch(0.15_0.03_50/0.9)_60%,oklch(0.12_0.02_45/0.92)_100%)]"}`}
     >
       <div className="relative flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
           <span
-            className={`grid size-8 shrink-0 place-items-center rounded-lg ${isLight ? "bg-accent/10 text-accent/70" : "bg-amber-400/8 text-amber-300/75"}`}
+            className={`grid size-8 shrink-0 place-items-center rounded-lg ${isLight ? "bg-accent/10 text-accent/70" : "bg-warning/10 text-warning"}`}
           >
             <Wifi className="size-[15px]" strokeWidth={1.9} />
           </span>
           <div className="min-w-0">
             <p
-              className={`truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] ${isLight ? "text-accent/60" : "text-amber-300/50"}`}
+              className={`truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] ${isLight ? "text-accent/60" : "text-warning/70"}`}
             >
               {ssid || "Rede da casa"}
             </p>
@@ -5922,14 +5922,14 @@ function AccessCodesStrip({
   const hint =
     hasGate && hasLock ? `${gLabel} e ${lLabel.toLowerCase()}` : hasGate ? gLabel : lLabel;
 
-  const labelCls = `min-w-0 flex-1 truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] ${isLight ? "text-accent/60" : "text-amber-300/50"}`;
+  const labelCls = `min-w-0 flex-1 truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] ${isLight ? "text-accent/60" : "text-warning/70"}`;
   const codeCls = "mt-0.5 block truncate font-mono text-[14px] font-semibold tracking-[0.14em]";
   const helpBtn = hasInstructions ? (
     <button
       type="button"
       onClick={() => setInstrOpen(true)}
       aria-label="Ver instruções de acesso"
-      className={`grid size-5 shrink-0 place-items-center rounded-full transition-colors ${isLight ? "text-accent/60 hover:text-accent" : "text-amber-300/60 hover:text-amber-200"}`}
+      className={`grid size-5 shrink-0 place-items-center rounded-full transition-colors ${isLight ? "text-accent/60 hover:text-accent" : "text-warning/70 hover:text-warning"}`}
     >
       <HelpCircle className="size-[15px]" strokeWidth={1.9} />
     </button>
@@ -5937,12 +5937,12 @@ function AccessCodesStrip({
 
   return (
     <div
-      className={`wifi-shimmer relative overflow-hidden rounded-[0.8rem] border px-3.5 py-3 ${isLight ? "border-border bg-card shadow-[0_4px_18px_-8px_rgba(0,0,0,0.10)]" : "border-amber-500/15 bg-[linear-gradient(135deg,oklch(0.20_0.04_55/0.9)_0%,oklch(0.15_0.03_50/0.9)_60%,oklch(0.12_0.02_45/0.92)_100%)]"}`}
+      className={`wifi-shimmer relative overflow-hidden rounded-[0.8rem] border px-3.5 py-3 ${isLight ? "border-border bg-card shadow-[0_4px_18px_-8px_rgba(0,0,0,0.10)]" : "border-warning/20 bg-[linear-gradient(135deg,oklch(0.20_0.04_55/0.9)_0%,oklch(0.15_0.03_50/0.9)_60%,oklch(0.12_0.02_45/0.92)_100%)]"}`}
     >
       <div className="relative flex items-start justify-between gap-2.5">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
           <span
-            className={`grid size-8 shrink-0 place-items-center rounded-lg ${isLight ? "bg-accent/10 text-accent/70" : "bg-amber-400/8 text-amber-300/75"}`}
+            className={`grid size-8 shrink-0 place-items-center rounded-lg ${isLight ? "bg-accent/10 text-accent/70" : "bg-warning/10 text-warning"}`}
           >
             <KeyRound className="size-[15px]" strokeWidth={1.9} />
           </span>
@@ -5984,7 +5984,7 @@ function AccessCodesStrip({
               type="button"
               onClick={() => setInstrOpen(true)}
               aria-label="Ver instruções de acesso"
-              className={`grid size-5 shrink-0 place-items-center rounded-md transition-colors ${isLight ? "text-accent/60 hover:text-accent" : "text-amber-300/60 hover:text-amber-200"}`}
+              className={`grid size-5 shrink-0 place-items-center rounded-md transition-colors ${isLight ? "text-accent/60 hover:text-accent" : "text-warning/70 hover:text-warning"}`}
 
             >
               <HelpCircle className="size-[17px]" strokeWidth={1.9} />
@@ -6069,7 +6069,7 @@ function CheckoutNoticeStrip({
     : "Hoje é o seu dia de check-out";
   return (
     <div
-      className={`relative overflow-hidden rounded-[0.3rem] border ${isLight ? "border-border bg-card shadow-[0_4px_18px_-8px_rgba(0,0,0,0.10)]" : "border-amber-500/25 bg-[linear-gradient(135deg,oklch(0.22_0.05_55/0.95)_0%,oklch(0.16_0.04_50/0.92)_60%,oklch(0.12_0.03_45/0.95)_100%)] shadow-[0_14px_40px_-18px_oklch(from_var(--accent)_l_c_h/0.55)]"}`}
+      className={`relative overflow-hidden rounded-[0.3rem] border ${isLight ? "border-border bg-card shadow-[0_4px_18px_-8px_rgba(0,0,0,0.10)]" : "border-warning/30 bg-[linear-gradient(135deg,oklch(0.22_0.05_55/0.95)_0%,oklch(0.16_0.04_50/0.92)_60%,oklch(0.12_0.03_45/0.95)_100%)] shadow-[0_14px_40px_-18px_oklch(from_var(--accent)_l_c_h/0.55)]"}`}
     >
       <div
         className={`pointer-events-none absolute inset-0 ${isLight ? "opacity-[0.04]" : "opacity-[0.07]"} [background-image:radial-gradient(oklch(var(--accent))_1px,transparent_1px)] [background-size:14px_14px]`}

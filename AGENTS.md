@@ -1,5 +1,7 @@
 # Architecture rules
 
+- PHASE 20 (09/12/2026): SheetContent and DrawerContent require SheetTitle/SheetDescription or sr-only equivalents (StakeholderDirectory sheet, GlobalFilters, FilterSheet, DetailSheet); CommandDialog passes aria-describedby={undefined} with sr-only title; guest guide WifiCard, AccessCodesStrip and CheckoutNoticeStrip use warning tokens instead of amber-*. DetailSheet renders its sr-only fallback title only in states without a visible SheetHeader (no target, loading, error, not found): two SheetTitle elements would share the same id.
+
 - PERMANENT RULE (owner, 02/12/2026): every fix to an extractor, parser or business rule MUST ship with an idempotent retroactive repair of ALL affected historical rows in the database (applied, not just written); a fix that only covers future events is incomplete and rejected.
 
 - Channex proxy message POSTs retry up to 3 times on the same chosen channel before the caller falls back (a single blip used to sign as the listing owner); they send unchanged caller text in `request.payload` and use the returned `data.id` as delivery evidence; `request.params` does not carry a POST body, and fabricated IDs cannot prove delivery.
