@@ -99,3 +99,31 @@ CONFLITO Y05 ORACULO oráculo aceita ['MASCARADO']; E3 projeta OMITIDO (CONFLITO
 # sha256 b78f61e7e5ef8088c96345d7d0e8d1417c65eb18b24eed963e843f9487e70fdc  tabela-diferencas-r9-e3.md
 # sha256 046fb751a99b494c3fa38cede37dcb637fed8412ee2a7087da4bd9606e7e62a0  verifica-desenho-e3.sh
 # sha256 7b0e1abf60462590c48e47abef1df0065871a53c6ac58583bb27ab8d5f89367f  verifica-matriz-e3.py
+
+# ================================================================================================
+# FASE 2 — modo estrito no checkout 0857bfc0df46b8eb625d81395ed3fd49a083fbb4 (evidência da fase 1; conteúdo 2c81038 inalterado)
+# data: 2026-12-09 12:35 UTC; executada pelo próprio processo de validação, não pelo auditor
+# PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+OK    commit da pasta de auditoria = 2e59ed3
+OK    commit-base = head aprovado da E2 (00b0d1b) e ancestral do HEAD
+OK    diff desde 00b0d1b só em auditoria/h3b-r10-e3-desenho/
+OK    artefatos da E1 intactos (SHA256SUMS da E1)
+OK    artefatos da E2 aprovada intactos (SHA256SUMS da E2)
+OK    matriz regenerada idêntica
+OK    linha de base E1/R9 regenerada (motor r9 exato, PostgreSQL local)
+OK    linha de base idêntica (linha-de-base-e3.tsv)
+OK    matriz conferida (consistência, não testes da E3)
+OK    resultado da verificação idêntico (resultado-verificacao-e3.tsv)
+OK    tabelas geradas idênticas
+OK    tabela embutida no DESENHO-E3.md = tabela-conferencias-e3.md (byte a byte)
+OK    tabela embutida no DESENHO-E3.md = tabela-diferencas-r9-e3.md (byte a byte)
+OK    98 casos idênticos ao head auditado 6943679 (gerador e matriz sem mudança)
+OK    6 casos de injeção de falha explícitos e sem conferência executável
+OK    R30 segue CONFLITO declarado; G8d segue supersede proposto
+OK    20 autotestes de E1_PREMISSA OK
+OK    referências cruzadas: todo arquivo citado nos documentos existe
+OK    projeção no material real idêntica (0 G6c com fragmento, 0 chave dinâmica, 0 EXECUTE)
+OK    diff entre o commit de conteúdo do log (2c81038eb1ac4ceaaf585f73b66935fda39ca5bf) e o HEAD só em reproducao-desenho-e3.log e SHA256SUMS
+OK    SHA-256 registrados no log = arquivos atuais
+verificações: 21/21
+# código de saída: 0
