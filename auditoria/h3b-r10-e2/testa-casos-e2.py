@@ -9,7 +9,7 @@ def carrega():
     T = list(csv.DictReader(open(os.path.join(AQUI, 'textos-e2.tsv'), encoding='utf-8'), delimiter='\t', quoting=csv.QUOTE_NONE))
     return M, T
 def ev(a): return json.loads(a['evidencia'])
-def primeira_palavra(s): return re.split(r'[\s;(]', s.strip(), 1)[0]
+def primeira_palavra(s): return re.split(r'[\s;(]', s.strip(), maxsplit=1)[0]
 def julga(caso, texto, A, scs):
     """A: anotações da entrada na leitura = sessão. Devolve (ok, obtido)."""
     comp, esp, ctx = caso['componente'], caso['esperado'], caso['contexto']
