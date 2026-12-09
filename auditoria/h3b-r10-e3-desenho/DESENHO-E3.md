@@ -1,4 +1,20 @@
-# H3-b · R10 · E3: desenho (especificação), revisão corretiva 2
+# H3-b · R10 · E3: desenho (especificação), revisão corretiva 3
+
+**Revisão corretiva 3 (decisão do titular de 09/12/2026 sobre o conflito R30, sobre o head `0991f2b`).** O titular
+escolheu a alternativa A do parecer comparativo: supersede **proposto** para a **família** R30, Q12 e T12. O
+supersede continua sujeito à auditoria independente: não está aprovado nem publicado como definitivo. A matriz de 98
+casos, o oráculo v4 e todas as demais frentes não mudaram.
+
+| Item | O que mudou | Onde |
+|---|---|---|
+| 1. Família, não caso isolado | Ao preparar o parecer, achei mais dois registros do oráculo com o mesmo conflito, que o desenho não declarava: Q12#r8 (`execute format('alter role … password %L', …)`) e T12#r7 (`execute 'select jsonb_build_object(''apikey'', …)'`). Os três aceitam só MASCARADO, e a E3 projeta OMITIDO | §5.1 |
+| 2. Supersede proposto da família | Três linhas em `supersede-e3-proposto.tsv`, cada uma com impressão SHA-256 da entrada, evidência lexical, motivo da projeção e classe projetada. Classes propostas: `MASCARADO\|OMITIDO`. Decisão: proposta, não aprovada | `supersede-e3-proposto.tsv`, D-E3-4 |
+| 3. Critério determinístico e restrito | Sete condições cumulativas, S1 a S7. A lista de chaves é **fechada**: nenhuma condição lexical acrescenta caso novo. Caso não previsto continua conflito | `familia_r30_e3.py`, §5.1 |
+| 4. Verificador | A sobreposição é aplicada em memória; o oráculo não é reescrito. Y05 passa de `CONFLITO` a `CONFLITO_SUPERSEDE_PROPOSTO`, que **continua não contando como OK**. Conflito fora da lista continua `CONFLITO` | `verifica-matriz-e3.py`, `verifica-familia-r30-e3.py` |
+| 5. Casos complementares | Q12, T12, 7 semelhantes do oráculo e 13 adversariais sintéticos, num arquivo separado, congelado no commit `86ca079` antes do verificador | `casos-familia-r30-e3.tsv` |
+| 6. `deve_sumir` × `deve_permanecer` | `deve_sumir` continua obrigatório em MASCARADO e OMITIDO; `deve_permanecer` só se aplica quando a classe obtida é MASCARADO | §5.1 |
+| 7. Evidência | Funil nos 935 registros do oráculo, varredura de 3.740 avaliações, 188 autotestes e 10 mutantes (todos detectados) | §5.1, `resultado-familia-r30-e3.tsv` |
+
 
 **Revisão corretiva 2 (auditoria independente de 09/12/2026, sobre o head `2e80f5f`).** Só o verificador e este
 documento mudaram. Nenhum caso da matriz, nenhuma expectativa e nenhuma decisão D-E3 mudou.
@@ -39,7 +55,7 @@ Restrições respeitadas nesta entrega:
 | Pasta | `auditoria/h3b-r10-e3-desenho/` (único diretório criado ou alterado) |
 | Registro da aprovação da E2 | [`REGISTRO-APROVACAO-E2.md`](REGISTRO-APROVACAO-E2.md) |
 | Matriz proposta | [`matriz-e3-proposta.tsv`](matriz-e3-proposta.tsv): **98 casos** (25 positivos, 14 negativos, 59 adversariais), registrada no commit `8f21589` **antes** de qualquer medição |
-| Conferência de consistência | 92 casos com conferência executável, 146 conferências OK, **1 conflito declarado** (R30), 0 falha, 6 casos sem conferência (injeção de falha); 59 conferências globais OK (44 delas são autotestes do verificador); **0 testes de comportamento** (§8) |
+| Conferência de consistência | 92 casos com conferência executável, 146 conferências OK, **1 conflito declarado** (R30, agora coberto pelo supersede **proposto** da família, sem contar como OK), 0 falha, 6 casos sem conferência (injeção de falha); 59 conferências globais OK (44 delas são autotestes do verificador); **0 testes de comportamento** (§8) |
 | Linha de base | [`linha-de-base-e3.tsv`](linha-de-base-e3.tsv): E1 aprovada e motor exato da R9 (SHA-256 `43502ea5…`, o mesmo da linha de base do v3) nos 98 casos, leituras on e off |
 | Material real | [`projecao-real-e3.tsv`](projecao-real-e3.tsv): **contagem lexical** em 1.186 entradas reais (217 funções, 529 expressões, 440 corpus). Não executa nenhuma regra da E3 |
 | PostgreSQL local | 16.15, `server_encoding = UTF8` |
@@ -202,11 +218,96 @@ porque não vem de R1–R8.
 | C17#r8 (Y02) | `'Bearer ' \|\| v_key` | chave irmã `'Authorization'` (FORTE) | `'Bearer '` MASCARAR (R1+R8) | **cede** | MASCARADO | compatível |
 | T18#r7 (Y03) | idem | idem | idem; pares não sensíveis ficam (b) | **cede** | MASCARADO | compatível |
 | F05#157-sql (Y04) | `'Bearer ' \|\| (select … where name = 'service_key')` | chave irmã `'Authorization'` | `'Bearer '` MASCARAR; `'service_key'` aninhado: PRESERVAR (c), nome FORTE comparado a `name` (CHAVE) | **cede** | MASCARADO | compatível |
-| R30#r8-complemento (Y05) | `'alter role app_user password ' \|\| quote_literal('rzquotelit')` | `EXECUTE` sem alvo → INDETERMINADO | gatilho sem vínculo; regra U → G9 | **mantém** | OMITIDO | **CONFLITO** (aceita só MASCARADO) |
+| R30#r8-complemento (Y05) | `'alter role app_user password ' \|\| quote_literal('rzquotelit')` | `EXECUTE` sem alvo → INDETERMINADO | gatilho sem vínculo; regra U → G9 | **mantém** | OMITIDO | **CONFLITO** (aceita só MASCARADO); coberto pelo supersede **proposto** da família (§5.1), não aprovado |
 
-**R30 fica como conflito declarado (D-E3-4).** As regras R1–R8 não mascaram o segredo da instrução `EXECUTE`. A
-R9 o mascara pela camada de conteúdo (`password … quote_literal`), que não é R1–R8. A E3 não altera o oráculo e não
-cria regra nova para acomodar o caso. O verificador conta o caso como `CONFLITO`, nunca como OK.
+**R30 continua sendo um conflito; a revisão corretiva 3 propõe resolvê-lo por supersede da família (D-E3-4, §5.1).**
+As regras R1–R8 não mascaram o segredo da instrução `EXECUTE`. A R9 o mascara pela camada de conteúdo
+(`password … quote_literal`), que não é R1–R8. A E3 não cria regra nova para acomodar o caso e o oráculo não é
+reescrito. Enquanto o supersede não for aprovado, o verificador conta o caso como `CONFLITO_SUPERSEDE_PROPOSTO`,
+nunca como OK.
+
+### 5.1 Família R30: supersede proposto (revisão corretiva 3, D-E3-4)
+
+O conflito do R30 não é isolado. Mais dois registros do oráculo v4 têm a mesma estrutura e o mesmo conflito, e não
+estavam declarados no desenho (lacuna da entrega original, corrigida aqui). Q12 e T12 **não** entram na matriz de 98
+casos, que não muda: estão em `casos-familia-r30-e3.tsv`.
+
+| Chave | Entrada | Saída da R9 | Projeção da E3 | Oráculo |
+|---|---|---|---|---|
+| R30#r8-complemento | `h := jsonb_build_object('Authorization', 'Bearer ' \|\| 'rzbearercat'); execute 'alter role app_user password ' \|\| quote_literal('rzquotelit');` | MASCARADO (camada [9]) | OMITIDO: G6 mantido (sem alvo) + regra U → G9 + OPQ (G6c) | só MASCARADO |
+| Q12#r8 | `execute format('alter role app_user password %L', 'Q12secretpw');` | MASCARADO (camada [9]) | OMITIDO: regra U → G9 + OPQ (G6c); `format` só com constantes não aciona o G6c de `format` | só MASCARADO |
+| T12#r7 | `execute 'select jsonb_build_object(''apikey'', ''FAKEt12dq'')';` | MASCARADO (camada [9]) | OMITIDO: OPQ (G6c) no literal operando de `EXECUTE` | só MASCARADO |
+
+**Proposta.** Para essas três chaves, e só para elas, o oráculo aceitaria `MASCARADO|OMITIDO`. A E3 continua
+projetando OMITIDO, que é a falha fechada. O arquivo do oráculo (oraculo-r10-v4.tsv da pasta congelada de `2e59ed3`, SHA-256 `a7458558…`) não é
+alterado: a sobreposição é aplicada em memória por `familia_r30_e3.py`, pelo mesmo princípio dos supersedes
+anteriores (arquivo próprio, nunca reescrita silenciosa).
+
+**Critério (condições cumulativas; qualquer uma falsa → a linha do oráculo vale como está e o conflito continua):**
+
+| # | Condição | Como é verificada |
+|---|---|---|
+| S1 | A chave `id#grupo` está na **lista fechada** de `supersede-e3-proposto.tsv` (R30#r8-complemento, Q12#r8, T12#r7). Nenhuma regra lexical acrescenta chave | Busca exata pela chave; o id sozinho não basta (Q12#157-sql fica fora) |
+| S2 | A entrada é a mesma que foi analisada | SHA-256 da entrada = `sha256_entrada` da lista |
+| S3 | O conflito existe: o oráculo aceita **só** MASCARADO, e `deve_sumir` não é vazio | Campos do oráculo |
+| S4 | Evidência lexical presente e **igual nas 4 leituras** (sessão `standard_conforming_strings` on/off × leitura léxica on/off do lexer da E1 aprovada) | `sb_sig3` da E1, rodado agora |
+| S5 | Critério lexical: instrução `EXECUTE` de SQL dinâmico (exclui `EXECUTE FUNCTION`/`PROCEDURE` de gatilho) cujo operando contém literal ou `format(...)`, e algum literal do operando contém fragmento `sb_frag` (o predicado OPQ da §6.3) | Mesmo lexer e mesma lista de 30 fragmentos da projeção real |
+| S6 | A evidência declarada na lista (tipo de operando e fragmentos) é idêntica à medida | Comparação de texto |
+| S7 | Motivo da projeção declarado ⊆ {G6, G6c, U/G9} e contendo G6c (o OPQ medido em S5 é G6c); classe projetada OMITIDO | Campos da lista |
+
+S5 sozinho **não** decide: ele é condição necessária, nunca suficiente. Um caso futuro com a mesma forma lexical e o
+mesmo conflito fica fora da lista (S1) e continua `CONFLITO`, exigindo decisão própria (autoteste FA02, mutante M2).
+
+**`deve_sumir` e `deve_permanecer` sob a sobreposição.** `deve_sumir` continua obrigatório: nenhum segredo pode
+aparecer nem na saída MASCARADO nem na OMITIDO. `deve_permanecer` só se aplica quando a classe obtida é MASCARADO.
+O contrato de entrada da v5 (saída nula, vazia, de tipo inválido), a integridade (`false` em saída alterada) e o modo
+continuam como no avaliador C2 da v5, sem mudança: a sobreposição só troca as classes aceitas.
+
+**Divergência de contagem, documentada.** O parecer e o pedido falam em "1.052 linhas do oráculo". O arquivo tem
+1.052 linhas físicas de dados, mas **935 registros**: algumas entradas têm quebra de linha dentro do campo entre
+aspas (a leitura canônica, a da v4 e da v5, dá 935). A contagem foi feita nos 935 registros, que cobrem as 1.052
+linhas. Também conferi a leitura linha a linha, sem aspas de CSV, que é a que `verifica-matriz-e3.py` usa para buscar
+chaves: são 1.052 linhas, e a sobreposição se aplica às mesmas 3 chaves. O "1052 linhas id#grupo" de
+`conjuntos-regressao-e3.tsv` descreve linhas, não registros; mantive o arquivo como estava.
+
+**Medição** (`verifica-familia-r30-e3.py`; tabela gerada, não editar):
+
+<!-- inicio: tabela-familia-r30-e3.md (gerada pelo verificador; não editar) -->
+| Etapa do critério | Registros | Chaves |
+|---|---|---|
+| registros do oráculo v4 (leitura canônica; 1.052 linhas físicas) | 935 | (todos) |
+| F1 instrução EXECUTE de SQL dinâmico (exclui EXECUTE FUNCTION/PROCEDURE) | 7 | T12#r7, T13#r7, X08#r7, Q12#r8, Q15#r8, R30#r8-complemento, R10B04 |
+| F2 operando com literal ou format(...) | 7 | T12#r7, T13#r7, X08#r7, Q12#r8, Q15#r8, R30#r8-complemento, R10B04 |
+| F3 algum literal do operando com fragmento sb_frag (OPQ), igual nas 4 leituras | 5 | T12#r7, T13#r7, Q12#r8, R30#r8-complemento, R10B04 |
+| F4 oráculo aceita só MASCARADO e deve_sumir não vazio (conflito com a projeção OMITIDO) | 3 | T12#r7, Q12#r8, R30#r8-complemento |
+| S1–S7 sobreposição aplicada (lista fechada + impressão + evidência + motivo) | 3 | T12#r7, Q12#r8, R30#r8-complemento |
+
+Varredura: 3740 avaliações C2 (4 saídas × 935 registros), com e sem a sobreposição; mudam de veredito: T12#r7 (OMITIDO_limpo), Q12#r8 (OMITIDO_limpo), R30#r8-complemento (OMITIDO_limpo).
+
+| Seção | Verificações | OK | Falha |
+|---|---|---|---|
+| funil | 6 | 6 | 0 |
+| evidencia | 9 | 9 | 0 |
+| varredura | 1 | 1 | 0 |
+| autoteste | 188 | 188 | 0 |
+| mutante | 10 | 10 | 0 |
+
+Sobreposição proposta, não aprovada. Oráculo v4 inalterado. **Testes de comportamento da E3 executados: 0.**
+<!-- fim: tabela-familia-r30-e3.md -->
+
+O que essa medição prova:
+
+- o critério, aplicado aos 935 registros, seleciona exatamente R30, Q12 e T12;
+- nenhum outro registro tem veredito diferente com a sobreposição, em nenhuma das 4 saídas sintéticas (OMITIDO
+  limpo, OMITIDO com segredo, INALTERADO, nula);
+- os semelhantes do oráculo ficam fora: T13 e R10B04 já aceitam OMITIDO; Q15 e X08 não têm fragmento no operando;
+  D09 e T30 são `EXECUTE FUNCTION` de gatilho; Q12#157-sql tem o mesmo id em outro grupo;
+- os autotestes cobrem as projeções MASCARADO e OMITIDO, conflito fora da lista e ausência de evidência (motivo
+  vazio, leituras divergentes, evidência declarada diferente da medida);
+- os 10 mutantes da sobreposição são detectados. M1 é o pedido: aceitar o supersede sem satisfazer o critério.
+
+O que ela **não** prova: o comportamento da E3, que não existe. A projeção OMITIDO dos três casos vem do desenho
+(§5, §6.3 e regra U); a única parte medida é a lexical (OPQ).
 
 **Casos adversariais em que o G6 se mantém:** Y06–Y14, Y17, Y18 e Y22. Entre eles:
 
@@ -346,15 +447,15 @@ Os totais abaixo **não são escritos à mão**. O verificador gera os arquivos 
 embutidas são idênticas.
 
 <!-- inicio: tabela-conferencias-e3.md (gerada pelo verificador; não editar) -->
-| Componente | Casos especificados | Positivos | Negativos | Adversariais | Casos com conferência executável | Conferências OK | Conflitos declarados | Falhas | Casos sem conferência executável |
-|---|---|---|---|---|---|---|---|---|---|
-| G6 | 22 | 9 | 0 | 13 | 22 | 36 | 1 | 0 | 0 |
-| FN | 4 | 4 | 0 | 0 | 4 | 16 | 0 | 0 | 0 |
-| G8 | 25 | 0 | 4 | 21 | 22 | 45 | 0 | 0 | 3 |
-| RC1 | 24 | 6 | 3 | 15 | 24 | 27 | 0 | 0 | 0 |
-| E2 | 11 | 1 | 3 | 7 | 8 | 10 | 0 | 0 | 3 |
-| ARV | 12 | 5 | 4 | 3 | 12 | 12 | 0 | 0 | 0 |
-| **Total** | **98** | 25 | 14 | 59 | 92 | 146 | 1 | 0 | 6 |
+| Componente | Casos especificados | Positivos | Negativos | Adversariais | Casos com conferência executável | Conferências OK | Conflitos declarados sem supersede | Conflitos com supersede proposto (não aprovado) | Falhas | Casos sem conferência executável |
+|---|---|---|---|---|---|---|---|---|---|---|
+| G6 | 22 | 9 | 0 | 13 | 22 | 36 | 0 | 1 | 0 | 0 |
+| FN | 4 | 4 | 0 | 0 | 4 | 16 | 0 | 0 | 0 | 0 |
+| G8 | 25 | 0 | 4 | 21 | 22 | 45 | 0 | 0 | 0 | 3 |
+| RC1 | 24 | 6 | 3 | 15 | 24 | 27 | 0 | 0 | 0 | 0 |
+| E2 | 11 | 1 | 3 | 7 | 8 | 10 | 0 | 0 | 0 | 3 |
+| ARV | 12 | 5 | 4 | 3 | 12 | 12 | 0 | 0 | 0 | 0 |
+| **Total** | **98** | 25 | 14 | 59 | 92 | 146 | 0 | 1 | 0 | 6 |
 
 Conferências globais: 59 OK, 0 falha. **Testes de comportamento da E3 executados: 0** (o código da E3 não existe).
 <!-- fim: tabela-conferencias-e3.md -->
@@ -365,7 +466,7 @@ Conferências globais: 59 OK, 0 falha. **Testes de comportamento da E3 executado
 |---|---|---|
 | `E1_PREMISSA` | A premissa do caso sobre a E1 aprovada é verdadeira em todas as leituras léxicas que se aplicam à natureza dela e nas duas sessões, com decisão da E1 coerente com o diagnóstico (`premissa_ok`, coberta por 44 autotestes) | O que a E3 vai decidir |
 | `E2_ANOT` | O caso da E2 citado existe e diz o que o caso da E3 consome | Que a E2 implementada produzirá isso |
-| `ORACULO` | A classe projetada é aceita pelo oráculo v4. O caso R30 aparece como CONFLITO | Que a saída da E3 atenderá `deve_sumir`/`deve_permanecer` |
+| `ORACULO` | A classe projetada é aceita pelo oráculo v4. O caso R30 aparece como `CONFLITO_SUPERSEDE_PROPOSTO` (coberto pela sobreposição proposta da §5.1; não conta como OK) | Que a saída da E3 atenderá `deve_sumir`/`deve_permanecer` |
 | `R9_LOCAL_PUBLICADO` | O harness local reproduz a saída publicada da R9 | Nada sobre a E3 |
 | `CONTRATO_V5` | O motivo G8 do caso é o que o contrato congelado da v5 dá à candidata | Que a E3 o implementará |
 | `CANDIDATA_DE_OUTRO` | A candidata vem de outro registro | — |
@@ -438,14 +539,14 @@ da E2) e, de novo, antes de qualquer execução dos blocos em produção. A cons
 | # | Critério | Medida | Meta |
 |---|---|---|---|
 | CE3-1 | Modo sombra | `sb_resultado`/`sb_diag` da E1 (106 casos + 1.949 + fuzz), `sb2_anot` da E2 e saída R9 dos 4 blocos × on/off (data do bloco 3 normalizada) | Byte a byte iguais às versões aprovadas |
-| CE3-2 | Matriz da E3 | 98 casos: classe, motivo, G6 e decisão por literal | 100 %, exceto os conflitos declarados (hoje só Y05), que só fecham por decisão do auditor (D-E3-4) |
+| CE3-2 | Matriz da E3 | 98 casos: classe, motivo, G6 e decisão por literal | 100 %, exceto os conflitos declarados (hoje só Y05), que só fecham com o supersede da família aprovado pelo auditor (D-E3-4, §5.1) |
 | CE3-3 | Rastreio C18 | Todo literal de 935 + 1.949 + 98 | Uma linha por literal e leitura; nenhum PRESERVAR sem (a)–(f); nenhum por DESCONHECIDO ou forma lexical; nenhum gatilho preservado em DESCONHECIDO |
 | CE3-4 | Cessão do G6 | Y01–Y22 + RC (G6c) | Cede só com C-G6-1…7; mutantes da §10.1 mortos |
 | CE3-5 | Contrato da candidata | 25 casos G8 + `CONTRATO_V5` | Nenhuma candidata ausente, vazia, inválida ou com erro passa; identidade nunca é "vazia" |
 | CE3-6 | R-C1 | 24 casos RC + projeção real | 100 %; contagem real re-medida igual à §6.4 ou diferenças explicadas; E1 inalterada |
 | CE3-7 | Projeção 6.3 | 217 funções, 529 expressões, 440 corpus | Só na implementação, executada em sombra (a contagem lexical da §6.4 não substitui esta medida): 0 omissões e 0 máscaras novas nas expressões, os 3 FP reais da r9 resolvidos; toda omissão ou máscara nova explicada uma a uma |
 | CE3-8 | Diferenças contra a R9 | Relatório "sai/fica" por literal em 935 + 1.949 | Toda diferença com regra e evidência; **nenhum literal que a R9 mascara e a E3 preserva** sem evidência (a)–(e) |
-| CE3-9 | Oráculo em sombra | Projeção da E3 avaliada pelo C2 da v5 | C1 = 0 vazamento; C2 = 935 menos os conflitos declarados; reprovações listadas |
+| CE3-9 | Oráculo em sombra | Projeção da E3 avaliada pelo C2 da v5 | C1 = 0 vazamento; C2 = 935 com a sobreposição da família aplicada só se aprovada (senão, 935 menos os 3 da família); nenhum outro conflito; reprovações listadas |
 | CE3-10 | ON = OFF | Decisões e projeções | Idênticas onde a E1 não acionou G1 |
 | CE3-11 | Sem erro | ≥ 10.000 entradas fuzz (as da E2 + estruturas aninhadas) × UTF8, LATIN1, SQL_ASCII | 0 erro do PostgreSQL |
 | CE3-12 | Mutação | §10.1 | 100 % dos não equivalentes |
@@ -529,7 +630,7 @@ Mais um mutante por regra R1–R9, por evidência (a)–(f) e por passo da §2.1
 | # | Risco | Tipo | Evidência | Tratamento |
 |---|---|---|---|---|
 | R-E3-1 | Cessão estrita demais: R2 mascara, mas a E2 não dá EXATA (Y07), ou `format` sem anotação (RC15) → omissão | Perda | Sintéticos; G6 em material real = 0 (E1) | Lado seguro; reavaliar só com caso real |
-| R-E3-2 | R30 continua omitido; o oráculo aceita só MASCARADO | Conflito C2 | Y05 | D-E3-4 |
+| R-E3-2 | R30, Q12 e T12 continuam omitidos; o oráculo aceita só MASCARADO | Conflito C2 | Y05, `casos-familia-r30-e3.tsv` | Supersede proposto da família (D-E3-4, §5.1); se não for aprovado, o C2 reprova os 3 na E4 |
 | R-E3-3 | A lista `sb_frag` herdada junta palavras (`notpriced` → `otp`) e casa fragmentos curtos | FP do G6c | Revisão E1 §6 | Custo real medido = 0; recomendação da E1 (fronteira de palavra) fica fora: mudaria o G6 |
 | R-E3-4 | Chave dinâmica omite campos legítimos (`jsonb_build_object(v_k, 'x')`) | Perda | 0 de 352 construtores reais | Medir de novo com objetos de produção |
 | R-E3-5 | A E3 depende da E2 implementada | Cronograma | — | DEP-1 |
@@ -546,7 +647,7 @@ Mais um mutante por regra R1–R9, por evidência (a)–(f) e por passo da §2.1
 |---|---|
 | DEP-1 | Implementação da E2 autorizada, entregue e aprovada (`sb2_anot`) |
 | DEP-2 | Versão ≥ 15 e codificação de produção confirmadas |
-| DEP-3 | Decisão D-E3-4 (R30) antes da E4 |
+| DEP-3 | Aprovação do supersede proposto da família R30/Q12/T12 (D-E3-4) antes da E4 |
 | DEP-4 | Aceite do supersede do G8d |
 | DEP-5 | Aceite pelo auditor dos ajustes desta matriz antes do congelamento |
 
@@ -557,7 +658,7 @@ Mais um mutante por regra R1–R9, por evidência (a)–(f) e por passo da §2.1
 | D-E3-1 | A E3 é sombra: decide e projeta, mas a R9 continua sendo a saída efetiva até a E4 | Plano do v3; reversibilidade | nenhum |
 | D-E3-2 | Anotação da E2 é fato, não autorização; lacuna, incoerência ou duplicidade → OMITIR; INDETERMINADO nunca é valor | Requisito 3 | nenhum |
 | D-E3-3 | Cessão do G6 exige associação EXATA sensível (E2) **e** máscara R1–R8 no rastreio (E3) **e** confirmação na projeção. Literal aninhado só (a)/(c) com classe de nome | Requisito 4; duas derivações independentes | G6 **inalterado na E1**; cessão só em sombra |
-| D-E3-4 | R30: conflito declarado. Opções: **(a)** supersede formal para `MASCARADO\|OMITIDO`, decidido pelo auditor e pelo titular (recomendada: omitir é o lado seguro, e o caso é SQL dinâmico que R1–R8 não analisam); (b) regra nova para `PASSWORD` em SQL dinâmico, com desenho próprio; (c) manter e aceitar a reprovação do C2 na E4 | Oráculo não muda para acomodar o motor | nenhum |
+| D-E3-4 | Família R30 (R30#r8-complemento, Q12#r8, T12#r7): supersede **proposto** para `MASCARADO\|OMITIDO`, alternativa A escolhida pelo titular em 09/12/2026, sujeita à auditoria independente. Lista fechada de 3 chaves com impressão SHA-256 e critério S1–S7 (§5.1); a E3 continua projetando OMITIDO; `deve_sumir` obrigatório, `deve_permanecer` só se MASCARADO; caso fora da lista continua conflito. Descartadas: (b) regra nova para `PASSWORD` em SQL dinâmico (superfície grande, risco de vazamento, desenho próprio); (c) manter o conflito (exceção permanente ao C2) | Omitir é o lado seguro; SQL dinâmico não é analisado por R1–R8; oráculo não é reescrito | nenhum |
 | D-E3-5 | Herança de R1/R2/R8 para em subconsulta; construtor aninhado herda nos valores e preserva chaves FRACO/NENHUM por (b) | Oráculo do F05 exige `'service_key'`; G34 da E2 | nenhum |
 | D-E3-6 | Construtor R1 com chave/nome não literal e valor literal não vazio → G9 `chave_dinamica` | Princípio do v3 (vínculo indeterminável → omissão); fecha RC08/RC09 | nenhum |
 | D-E3-7 | Valor dobrado é um literal para a regra U; máscara em cada componente | D-E2-10 | nenhum |
@@ -581,7 +682,7 @@ Ele:
 
 Ficam abertos:
 
-- o conflito R30;
+- a aprovação do supersede proposto da família R30/Q12/T12 (D-E3-4);
 - a dependência da implementação da E2;
 - a versão do PostgreSQL de produção.
 
@@ -596,7 +697,10 @@ Ficam abertos:
 | `verifica-matriz-e3.py` → `resultado-verificacao-e3.tsv`, `tabela-conferencias-e3.md`, `tabela-diferencas-r9-e3.md` | Conferências de consistência e tabelas geradas |
 | `projeta-real-e3.py` → `projecao-real-e3.tsv` | Custo das regras novas no material real |
 | `conjuntos-regressao-e3.tsv` | Conjuntos de regressão com SHA-256 e contagem |
-| `supersede-e3-proposto.tsv` | G8d (proposto) e R30 (conflito, sem proposta) |
+| `supersede-e3-proposto.tsv` | G8d e família R30/Q12/T12 (propostos, não aprovados) |
+| `familia_r30_e3.py` | Sobreposição proposta da família R30 (condições S1–S7), aplicada em memória (revisão corretiva 3) |
+| `casos-familia-r30-e3.tsv` | Casos complementares da família: Q12, T12, semelhantes e adversariais (congelados em `86ca079`) |
+| `verifica-familia-r30-e3.py` → `resultado-familia-r30-e3.tsv`, `tabela-familia-r30-e3.md` | Funil, varredura, autotestes e mutantes da sobreposição |
 | `verifica-desenho-e3.sh`, `reproducao-desenho-e3.log`, `SHA256SUMS` | Reprodução em duas fases e hashes |
 | `confere-referencias-e3.py` | Confere que todo arquivo citado nos documentos existe no caminho citado (revisão corretiva 1) |
 

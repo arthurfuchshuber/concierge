@@ -16,7 +16,10 @@
 #   E2_ANOT              o caso da matriz E2 aprovada (00b0d1b) citado em e2_ref existe e a expectativa dele contém e2_contem
 #   ORACULO              a classe esperada na E3 pertence ao esperado_vigente do oráculo v4 para a chave id#grupo; se o caso
 #                        declara CONFLITO, a conferência só passa se o conflito for real (classe fora do aceito) e é contada
-#                        como CONFLITO, nunca como OK
+#                        como CONFLITO, nunca como OK. Revisão corretiva 3: se o conflito real é coberto pela sobreposição
+#                        PROPOSTA da família R30 (familia_r30_e3.sobreposicao, condições S1–S7, lista fechada), a conferência
+#                        é contada como CONFLITO_SUPERSEDE_PROPOSTO: continua não sendo OK (o supersede não está aprovado);
+#                        conflito fora da lista continua CONFLITO
 #   R9_LOCAL_PUBLICADO   o motor r9 exato, rodado agora (linha-de-base-e3.tsv), dá a mesma saída publicada no registro id#grupo
 #                        (valida o harness da linha de base)
 #   CONTRATO_V5          o contrato de entrada do avaliador C2 da v5 (oraculo_c2_v5.contrato, importado do pacote congelado)
@@ -31,6 +34,7 @@ import ast, collections, csv, hashlib, importlib.util, json, os, sys
 sys.dont_write_bytecode = True  # não grava __pycache__ no pacote congelado (AUD)
 sys.path.insert(0, '../h3b-r10-e1')
 from sombra_comum import consulta, roda, linhas
+import familia_r30_e3 as FAM
 AUD = sys.argv[1]
 csv.field_size_limit(10**9)
 def tsv(p): return list(csv.DictReader((l for l in open(p, encoding='utf-8') if not l.startswith('# ')), delimiter='\t', quoting=csv.QUOTE_NONE))
@@ -55,6 +59,14 @@ fim = """select r.id, r.decisao, r.portoes,
 from sb_resultado r order by r.id"""
 ent = [(m['id'], m['entrada'], candidata(m), ast.literal_eval(m['modo_residual'])) for m in M]
 E1 = {s: {r['id']: r for r in linhas(roda(consulta(ent, SB, fim), s)[0])} for s in ('on', 'off')}
+# evidência lexical da sobreposição proposta (revisão corretiva 3), nas 4 leituras, para os casos que declaram CONFLITO
+FRAG = FAM.carrega_frag(SB); TK = collections.defaultdict(list)
+entc = [e for e, m in zip(ent, M) if m['oraculo'].startswith('CONFLITO')]
+for s_ in ('on', 'off'):
+    for r in linhas(roda(consulta(entc, SB, "select s.id, s.modo, s.n, s.tipo, s.tok from sb_sig3 s order by s.id, s.modo, s.n"), s_)[0]):
+        TK[(r['id'], s_, r['modo'])].append((r['tipo'], r['tok']))
+SUP = {s['id']: s for s in tsv('supersede-e3-proposto.tsv') if s['origem'] == 'oráculo v4'}
+EVM = {m['origem']: FAM.evidencia({(s_, l): FAM.execucoes(TK[(m['id'], s_, l)], FRAG) for s_ in ('on', 'off') for l in ('on', 'off')}) for m in M if m['oraculo'].startswith('CONFLITO')}
 def fatos(r):
     """Fatos da E1 numa sessão: decisão, {portão: conjunto de leituras do diagnóstico}, segmento por leitura léxica."""
     d = collections.defaultdict(set)
@@ -142,7 +154,12 @@ for m in M:
             e = E2.get(m['e2_ref']); reg(m, conf, bool(e) and m['e2_contem'] in e['esperado'], e and e['esperado'][:80] or 'caso E2 ausente')
         elif conf == 'ORACULO':
             o = OR.get(m['origem']); ac = o['esperado_vigente'].split('|') if o else []
-            if m['oraculo'].startswith('CONFLITO'): reg(m, conf, 'CONFLITO' if o and m['esperado_campo'] not in ac else 'FALHA', f"oráculo aceita {ac}; E3 projeta {m['esperado_campo']} ({m['oraculo']})")
+            if m['oraculo'].startswith('CONFLITO'):
+                real = bool(o) and m['esperado_campo'] not in ac
+                cob, mot = FAM.sobreposicao(o, SUP, EVM) if real else (False, '-')
+                cob = cob and m['esperado_campo'] == 'OMITIDO'
+                reg(m, conf, ('CONFLITO_SUPERSEDE_PROPOSTO' if cob else 'CONFLITO') if real else 'FALHA',
+                    f"oráculo aceita {ac}; E3 projeta {m['esperado_campo']} ({m['oraculo']}); sobreposição proposta: {mot}" + (' (não aprovada; não conta como OK)' if cob else ''))
             else: reg(m, conf, bool(o) and m['esperado_campo'] in ac, f'oráculo aceita {ac}')
         elif conf == 'R9_LOCAL_PUBLICADO':
             p = PUB.get(m['origem'], []); lb = LB[m['id']]['r9_obtido'].replace('\\n', '\n').replace('\\t', '\t')
@@ -174,7 +191,7 @@ k10 = [m for m in M if m['id'] == 'K10'][0]
 glob('K10 usa exatamente os 34 caracteres do contrato C2 da v5', candidata(k10) == V5.ESPACOS and len(V5.ESPACOS) == 34)
 S = tsv('supersede-e3-proposto.tsv')
 e1ids = {json.loads(l)['id'] for f in ('casos-e1.jsonl', 'casos-e1-aud1.jsonl', 'casos-e1-compl.jsonl') for l in open('../h3b-r10-e1/' + f, encoding='utf-8') if l.strip()}
-glob('supersede proposto: G8d existe na E1 e R30 no oráculo', 'G8d' in e1ids and 'R30#r8-complemento' in OR and len(S) == 2)
+glob('supersede proposto: G8d existe na E1; família = exatamente R30, Q12 e T12, todos no oráculo', 'G8d' in e1ids and [s['id'] for s in S] == ['G8d', 'R30#r8-complemento', 'Q12#r8', 'T12#r7'] and all(k in OR for k in SUP))
 mot = open('linha-de-base-e3.tsv', encoding='utf-8').readline().split()[4]
 glob('motor r9 da linha de base = motor da linha de base do v3', mot in open(f'{AUD}/h3b-r10-desenho-v3/linha-de-base-r9-casos-r10-v3.sql', encoding='utf-8').read(), mot[:12] + '…')
 glob('linha de base: R9 on = off em todos os casos', all(r['r9_on_igual_off'] == 'true' for r in LB.values()))
@@ -191,12 +208,12 @@ for m in M:
     if any(r[3] != 'SEM_CONFERENCIA' for r in rs): d['com'] += 1
     else: d['sem'] += 1
     for r in rs: d[r[3]] += 1
-L = ['| Componente | Casos especificados | Positivos | Negativos | Adversariais | Casos com conferência executável | Conferências OK | Conflitos declarados | Falhas | Casos sem conferência executável |',
-     '|---|---|---|---|---|---|---|---|---|---|']
+L = ['| Componente | Casos especificados | Positivos | Negativos | Adversariais | Casos com conferência executável | Conferências OK | Conflitos declarados sem supersede | Conflitos com supersede proposto (não aprovado) | Falhas | Casos sem conferência executável |',
+     '|---|---|---|---|---|---|---|---|---|---|---|']
 tot = collections.Counter()
 for c, d in comp.items():
-    L.append(f"| {c} | {d['casos']} | {d['positivo']} | {d['negativo']} | {d['adversarial']} | {d['com']} | {d['OK']} | {d['CONFLITO']} | {d['FALHA']} | {d['sem']} |"); tot.update(d)
-L.append(f"| **Total** | **{tot['casos']}** | {tot['positivo']} | {tot['negativo']} | {tot['adversarial']} | {tot['com']} | {tot['OK']} | {tot['CONFLITO']} | {tot['FALHA']} | {tot['sem']} |")
+    L.append(f"| {c} | {d['casos']} | {d['positivo']} | {d['negativo']} | {d['adversarial']} | {d['com']} | {d['OK']} | {d['CONFLITO']} | {d['CONFLITO_SUPERSEDE_PROPOSTO']} | {d['FALHA']} | {d['sem']} |"); tot.update(d)
+L.append(f"| **Total** | **{tot['casos']}** | {tot['positivo']} | {tot['negativo']} | {tot['adversarial']} | {tot['com']} | {tot['OK']} | {tot['CONFLITO']} | {tot['CONFLITO_SUPERSEDE_PROPOSTO']} | {tot['FALHA']} | {tot['sem']} |")
 L.append(''); L.append(f"Conferências globais: {sum(g[1] == 'OK' for g in G)} OK, {sum(g[1] == 'FALHA' for g in G)} falha. "
                        f"**Testes de comportamento da E3 executados: 0** (o código da E3 não existe).")
 open('tabela-conferencias-e3.md', 'w', encoding='utf-8').write('\n'.join(L) + '\n')
@@ -214,5 +231,5 @@ print('Testes de comportamento da E3 executados: 0 (código da E3 inexistente).'
 print(open('tabela-conferencias-e3.md', encoding='utf-8').read())
 for g in G: print('GLOBAL', g[1], g[0], g[2])
 for r in res:
-    if r[3] in ('FALHA', 'CONFLITO'): print(r[3], r[0], r[2], r[4])
+    if r[3] in ('FALHA', 'CONFLITO', 'CONFLITO_SUPERSEDE_PROPOSTO'): print(r[3], r[0], r[2], r[4])
 sys.exit(1 if any(r[3] == 'FALHA' for r in res) or any(g[1] == 'FALHA' for g in G) else 0)

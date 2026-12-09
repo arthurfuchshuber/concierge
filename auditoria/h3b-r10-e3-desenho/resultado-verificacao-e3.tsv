@@ -17,7 +17,7 @@ Y04	G6	ORACULO	OK	oráculo aceita ['MASCARADO']
 Y04	G6	R9_LOCAL_PUBLICADO	OK	saída local = publicada
 Y05	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
 Y05	G6	E2_ANOT	OK	ASSOC=INDETERMINADO(sem_alvo); NOME=-; FRAG=SENSIVEL(password)
-Y05	G6	ORACULO	CONFLITO	oráculo aceita ['MASCARADO']; E3 projeta OMITIDO (CONFLITO:D-E3-4)
+Y05	G6	ORACULO	CONFLITO_SUPERSEDE_PROPOSTO	oráculo aceita ['MASCARADO']; E3 projeta OMITIDO (CONFLITO:D-E3-4); sobreposição proposta: sobreposicao_proposta (não aprovada; não conta como OK)
 Y05	G6	R9_LOCAL_PUBLICADO	OK	saída local = publicada
 Y06	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
 Y07	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
@@ -207,7 +207,7 @@ GLOBAL	-	autoteste E1_PREMISSA: G6+G3 com G6 nas duas leituras e decisão SEGUIR
 GLOBAL	-	autoteste E1_PREMISSA: G6 com decisão OMITIR só numa sessão → reprova	OK	esperado False, obtido False
 GLOBAL	-	autoteste E1_PREMISSA: regra da revisão 1 aprovaria G6 + SEGUIR_E2: demonstração da lacuna	OK	esperado True, obtido True
 GLOBAL	-	K10 usa exatamente os 34 caracteres do contrato C2 da v5	OK	
-GLOBAL	-	supersede proposto: G8d existe na E1 e R30 no oráculo	OK	
+GLOBAL	-	supersede proposto: G8d existe na E1; família = exatamente R30, Q12 e T12, todos no oráculo	OK	
 GLOBAL	-	motor r9 da linha de base = motor da linha de base do v3	OK	43502ea50762…
 GLOBAL	-	linha de base: R9 on = off em todos os casos	OK	
 GLOBAL	-	linha de base cobre todos os casos da matriz	OK	

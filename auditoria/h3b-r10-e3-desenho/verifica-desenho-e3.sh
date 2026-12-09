@@ -19,13 +19,18 @@ chk "linha de base idêntica (linha-de-base-e3.tsv)" "mesmo linha-de-base-e3.tsv
 chk "matriz conferida (consistência, não testes da E3)" "python3 verifica-matriz-e3.py \"$AUD\""
 chk "resultado da verificação idêntico (resultado-verificacao-e3.tsv)" "mesmo resultado-verificacao-e3.tsv"
 chk "tabelas geradas idênticas" "mesmo tabela-conferencias-e3.md tabela-diferencas-r9-e3.md"
-for T in tabela-conferencias-e3.md tabela-diferencas-r9-e3.md; do
+for T in tabela-conferencias-e3.md tabela-diferencas-r9-e3.md tabela-familia-r30-e3.md; do
   chk "tabela embutida no DESENHO-E3.md = $T (byte a byte)" "diff <(sed -n '/^<!-- inicio: $T/,/^<!-- fim: $T/p' DESENHO-E3.md | sed '1d;\$d') $T"
 done
 AUDITADO=6943679014c5656c2df43c4186e910f942273972
 chk "98 casos idênticos ao head auditado 6943679 (gerador e matriz sem mudança)" "git diff --quiet $AUDITADO HEAD -- gen_matriz_e3.py matriz-e3-proposta.tsv && [ \"\$(awk 'NR>1' matriz-e3-proposta.tsv | wc -l)\" = 98 ]"
 chk "6 casos de injeção de falha explícitos e sem conferência executável" "[ \"\$(awk -F'\t' 'NR>1 && \$7!=\"-\"' matriz-e3-proposta.tsv | wc -l)\" = 6 ] && [ \"\$(grep -c 'SEM_CONFERENCIA' resultado-verificacao-e3.tsv)\" = 6 ]"
-chk "R30 segue CONFLITO declarado; G8d segue supersede proposto" "grep -q -P '^Y05\tG6\tORACULO\tCONFLITO' resultado-verificacao-e3.tsv && grep -q -P '^G8d\t' supersede-e3-proposto.tsv && grep -q -P '^R30#r8-complemento\t.*NÃO PROPOSTO' supersede-e3-proposto.tsv"
+chk "Y05 (R30) = CONFLITO_SUPERSEDE_PROPOSTO, não OK; G8d e família R30/Q12/T12 só propostos" "grep -q -P '^Y05\tG6\tORACULO\tCONFLITO_SUPERSEDE_PROPOSTO\t' resultado-verificacao-e3.tsv && [ \"\$(awk -F'\t' 'NR>1' supersede-e3-proposto.tsv | cut -f1 | tr '\n' ' ')\" = 'G8d R30#r8-complemento Q12#r8 T12#r7 ' ] && [ \"\$(grep -c 'NÃO aprovada nem publicada' supersede-e3-proposto.tsv)\" = 3 ]"
+chk "oráculo v4 inalterado (SHA-256 a7458558…)" "[ \"\$(sha256sum < \"$AUD/h3b-r10-desenho-v4/oraculo-r10-v4.tsv\" | cut -c1-64)\" = a74585581f4a49154e749d1771abb07a32cf9410378b48f391a23c9751e107eb ]"
+chk "casos complementares da família idênticos ao congelamento 86ca079 (antes do verificador)" "git diff --quiet 86ca079 HEAD -- casos-familia-r30-e3.tsv"
+chk "família R30: funil, varredura, autotestes e mutantes (verifica-familia-r30-e3.py)" "python3 verifica-familia-r30-e3.py \"$AUD\""
+chk "resultado da família idêntico (resultado-familia-r30-e3.tsv, tabela-familia-r30-e3.md)" "mesmo resultado-familia-r30-e3.tsv tabela-familia-r30-e3.md"
+chk "critério seleciona exatamente R30, Q12, T12; só eles mudam na varredura; 10/10 mutantes detectados; 0 falha" "grep -q -P '^funil\t-\tsobreposição aplicada exatamente a R30, Q12, T12\tOK\t' resultado-familia-r30-e3.tsv && grep -q -P '^varredura\t.*\tOK\t' resultado-familia-r30-e3.tsv && [ \"\$(grep -c -P '^mutante\t.*\tOK\t' resultado-familia-r30-e3.tsv)\" = 10 ] && ! grep -q -P '\tFALHA\t' resultado-familia-r30-e3.tsv"
 chk "44 autotestes de E1_PREMISSA OK (coerência diagnóstico × decisão incluída)" "[ \"\$(grep -c -P '^GLOBAL\t-\tautoteste E1_PREMISSA: .*\tOK\t' resultado-verificacao-e3.tsv)\" = 44 ]"
 chk "referências cruzadas: todo arquivo citado nos documentos existe" "python3 confere-referencias-e3.py"
 python3 projeta-real-e3.py > /dev/null
