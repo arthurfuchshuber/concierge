@@ -1,0 +1,8 @@
+OK    commit da pasta de auditoria = 2e59ed3
+OK    diff desde o head aprovado da E1 só em auditoria/h3b-r10-e2-desenho/
+OK    artefatos da E1 intactos (SHA256SUMS da E1)
+OK    matriz regenerada idêntica
+OK    matriz conferida no PostgreSQL e no material publicado
+OK    inventário de identificadores reais idêntico
+OK    projeção de exposição idêntica (794 pares, todos NENHUM)
+verificações: 7/7
