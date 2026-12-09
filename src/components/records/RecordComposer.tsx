@@ -178,7 +178,7 @@ export function RecordComposer({
       <div className="flex min-h-9 items-end gap-2.5 rounded-[18px] border border-border bg-background py-[8px] pl-3.5 pr-3">
         {recording ? (
           <div className="flex h-[19px] min-w-0 flex-1 items-center gap-2.5 text-xs">
-            <span className="size-2 shrink-0 animate-pulse rounded-full bg-red-500" />
+            <span className="size-2 shrink-0 animate-pulse rounded-full bg-destructive" />
             <span className="shrink-0 font-bold tabular-nums text-foreground">{mmss}</span>
             <span
               className="min-w-0 flex-1 truncate text-center text-[12px] text-muted-foreground"
@@ -221,7 +221,7 @@ export function RecordComposer({
             onPointerCancel={onMicUp}
             onContextMenu={(e) => e.preventDefault()}
             className={`grid h-[19px] shrink-0 touch-none select-none place-items-center ${
-              recording ? "scale-125 text-red-500" : "text-muted-foreground hover:text-foreground"
+              recording ? "scale-125 text-destructive" : "text-muted-foreground hover:text-foreground"
             } transition-transform`}
           >
             <Mic className="size-3.5" />

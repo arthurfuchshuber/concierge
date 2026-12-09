@@ -1470,7 +1470,7 @@ function OpenRecordCard({
           <button
             type="button"
             onClick={onResolve}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-emerald-600 text-[13px] font-bold text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-success text-[13px] font-bold text-success-foreground transition-opacity hover:opacity-90"
           >
             <Check className="size-[13px]" strokeWidth={2.6} />
             Marcar como resolvido
@@ -2661,7 +2661,7 @@ function PendingCard({
             onClick={onResolve}
             aria-label="Marcar como resolvido"
             title="Marcar como resolvido"
-            className="grid size-[18px] place-items-center rounded-[5px] border-[1.5px] border-foreground/25 transition-colors hover:border-emerald-500 hover:bg-emerald-500/15"
+            className="grid size-[18px] place-items-center rounded-[5px] border-[1.5px] border-foreground/25 transition-colors hover:border-success hover:bg-success/15"
           />
         )}
       </div>
@@ -3241,7 +3241,7 @@ function RecordViewerBody({
             <button
               type="button"
               onClick={onResolve}
-              className="box-border mr-px inline-flex h-[25px] min-h-[25px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-emerald-600 px-2.5 text-[12.5px] font-semibold leading-none tracking-tight text-white transition-all hover:bg-emerald-700 active:scale-[0.99]"
+              className="box-border mr-px inline-flex h-[25px] min-h-[25px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-success px-2.5 text-[12.5px] font-semibold leading-none tracking-tight text-success-foreground transition-all hover:bg-success/90 active:scale-[0.99]"
             >
               <Check className="size-[13px] shrink-0" />
               <span className="truncate">Resolvido</span>

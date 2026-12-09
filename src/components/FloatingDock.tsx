@@ -226,7 +226,7 @@ export function FloatingDock({
           >
             <Headphones className="size-4 shrink-0 text-primary" />
             <span className="flex-1">Atendimento</span>
-            {pendingCount > 0 && <span className="text-[11px] font-semibold text-red-500">{pendingCount}</span>}
+            {pendingCount > 0 && <span className="text-[11px] font-semibold text-destructive">{pendingCount}</span>}
           </button>
           <div className="h-px bg-border" />
           <button

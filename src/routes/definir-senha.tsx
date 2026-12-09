@@ -156,7 +156,7 @@ function DefinirSenhaPage() {
 
           {done && (
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="size-5 text-emerald-500 mt-0.5" />
+              <CheckCircle2 className="size-5 text-success mt-0.5" />
               <p className="text-sm">
                 Senha criada! Estamos abrindo o seu painel…
               </p>

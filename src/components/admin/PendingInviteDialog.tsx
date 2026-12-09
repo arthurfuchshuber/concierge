@@ -86,7 +86,7 @@ export function PendingInviteDialog() {
           )}
 
           {errorMsg && (
-            <p className="text-xs text-red-500">{errorMsg}</p>
+            <p className="text-xs text-destructive">{errorMsg}</p>
           )}
         </div>
 

@@ -1341,7 +1341,7 @@ function PropertyEditor() {
                               }
                             />
                             <div
-                              className={`text-[11px] tabular-nums text-right ${m.description.trim().length < 100 || m.description.trim().length > 200 ? "text-rose-500" : "text-muted-foreground"}`}
+                              className={`text-[11px] tabular-nums text-right ${m.description.trim().length < 100 || m.description.trim().length > 200 ? "text-destructive" : "text-muted-foreground"}`}
                             >
                               {m.description.trim().length}/200{" "}
                               {m.description.trim().length < 100
@@ -1650,7 +1650,7 @@ function PropertyEditor() {
                       <div className="absolute top-1 left-1/2 -translate-x-1/2 z-10 h-5 w-24 rounded-b-2xl bg-neutral-900" />
                       <div className="flex flex-col h-[78vh] max-h-[720px] overflow-hidden rounded-[1.7rem] bg-background">
                         <div className="flex items-center justify-between gap-2 px-3 h-7 bg-background/95 backdrop-blur border-b border-border/40 shrink-0">
-                          <span className="inline-flex size-1.5 rounded-full bg-emerald-500/80" />
+                          <span className="inline-flex size-1.5 rounded-full bg-success/80" />
                           <p className="text-[10px] font-medium text-muted-foreground/80 truncate flex-1">
                             /g/{previewSlug}
                           </p>
@@ -1683,7 +1683,7 @@ function PropertyEditor() {
                   <div className="flex flex-col h-[85vh] max-h-[820px] ds-surface overflow-hidden bg-background shadow-[0_30px_80px_-20px_rgba(0,0,0,0.45)] ring-1 ring-black/10">
                     <div className="flex items-center justify-between gap-3 px-4 h-9 bg-background/95 backdrop-blur border-b border-border/40 shrink-0">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="inline-flex size-1.5 rounded-full bg-emerald-500/80" />
+                        <span className="inline-flex size-1.5 rounded-full bg-success/80" />
                         <p className="text-[11px] font-medium text-muted-foreground/80 truncate">/g/{previewSlug}</p>
                       </div>
                       <div className="flex items-center gap-1">
@@ -3128,7 +3128,7 @@ function InlineCategoryRename({
           type="button"
           onClick={commit}
           disabled={saving}
-          className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted text-emerald-600"
+          className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted text-success"
           aria-label="Salvar"
         >
           {saving ? <Loader2 className="size-3.5 animate-spin" /> : <CheckIcon className="size-3.5" />}

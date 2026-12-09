@@ -141,9 +141,9 @@ function guideCompleteness(p: {
     !!p.checkout_time,
   ];
   const score = Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  if (score >= 90) return { score, label: "Completo", color: "bg-emerald-500" };
+  if (score >= 90) return { score, label: "Completo", color: "bg-success" };
   if (score >= 60) return { score, label: "Bom", color: "bg-amber-400" };
-  return { score, label: "Incompleto", color: "bg-red-400" };
+  return { score, label: "Incompleto", color: "bg-destructive" };
 }
 
 const GUIA_TABS = [
@@ -892,7 +892,7 @@ function Dashboard() {
             >
               <div className="flex items-center justify-between gap-3 px-4 h-9 bg-background/95 backdrop-blur border-b border-border/40 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="inline-flex size-1.5 rounded-full bg-emerald-500/80" />
+                  <span className="inline-flex size-1.5 rounded-full bg-success/80" />
                   <p className="text-[11px] font-medium text-muted-foreground/80 truncate">
                     /g/{viewSlug}
                   </p>

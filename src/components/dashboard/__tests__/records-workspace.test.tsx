@@ -290,7 +290,7 @@ describe("Aba Registros", () => {
     expect(screen.queryByText("Prestador")).toBeNull();
     const resolvido = screen.getByRole("button", { name: /Resolvido/ });
     expect(resolvido.className).toContain("h-[25px]");
-    expect(resolvido.className).toContain("bg-emerald-600");
+    expect(resolvido.className).toContain("bg-success");
     expect(screen.getByRole("button", { name: "Excluir" }).className).toContain("size-[25px]");
   });
 

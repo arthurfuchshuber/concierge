@@ -384,7 +384,7 @@ function EquipePage() {
                 </button>
               </form>
               {invite.isError && (
-                <p className="text-xs text-red-500 mt-2">{(invite.error as Error).message}</p>
+                <p className="text-xs text-destructive mt-2">{(invite.error as Error).message}</p>
               )}
               {feedback && <p className="text-xs text-primary mt-2">{feedback}</p>}
               <p className="text-[11px] text-muted-foreground mt-2">
@@ -464,7 +464,7 @@ function EquipePage() {
                               <div className="flex items-center justify-end">
                                 <button
                                   onClick={() => setPendingRemoveId(m.id as string)}
-                                  className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md text-red-500 hover:bg-red-500/10 border border-transparent hover:border-red-500/30"
+                                  className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/30"
                                 >
                                   <Trash2 className="size-3.5" /> Remover
                                 </button>
