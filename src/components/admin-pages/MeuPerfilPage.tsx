@@ -389,7 +389,7 @@ export function MeuPerfilPage() {
 
       <input
         ref={fileRef}
-        type="file"
+        type="file" aria-label="Upload de foto de perfil"
         accept="image/png,image/jpeg,image/webp"
         className="hidden"
         onChange={onPickFile}

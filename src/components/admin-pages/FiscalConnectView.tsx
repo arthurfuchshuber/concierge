@@ -34,7 +34,7 @@ export function CertificateFields({ file, setFile, password, setPassword }: { fi
   return (
     <>
       <div>
-        <input ref={ref} type="file" accept=".pfx,.p12" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+        <input ref={ref} type="file" aria-label="Upload de certificado digital A1" accept=".pfx,.p12" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" onClick={() => ref.current?.click()} className="flex w-full items-center gap-2.5 rounded-[10px] border border-dashed border-border bg-[color-mix(in_oklab,var(--card),var(--background)_55%)] px-3 py-2.5 text-left">
           <span className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-[var(--action-sq-bg)]">{file ? <Check className="size-3.5" /> : <Upload className="size-3.5" />}</span>
           <span className="min-w-0">

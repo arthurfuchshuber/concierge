@@ -1195,8 +1195,8 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             </div>
           ) : null}
           <div className="flex items-end gap-2">
-            <input ref={fileInputRef} type="file" accept="image/*,application/pdf,video/mp4,video/webm,video/quicktime" className="hidden" onChange={onFilePicked} />
-            <input ref={cameraInputRef} type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={onFilePicked} />
+            <input ref={fileInputRef} type="file" aria-label="Anexar arquivo ou mídia" accept="image/*,application/pdf,video/mp4,video/webm,video/quicktime" className="hidden" onChange={onFilePicked} />
+            <input ref={cameraInputRef} type="file" aria-label="Tirar foto ou gravar vídeo" accept="image/*,video/*" capture="environment" className="hidden" onChange={onFilePicked} />
             <ComposerPlusMenu
               disabled={uploading || sendingDecision}
               onAttach={() => fileInputRef.current?.click()}

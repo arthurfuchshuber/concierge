@@ -82,7 +82,7 @@ export function DocPreviewDialog({ doc, onClose }: { doc: PreviewTarget; onClose
                 <a
                   href={externalUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <ExternalLink className="size-3.5" /> Abrir em nova aba

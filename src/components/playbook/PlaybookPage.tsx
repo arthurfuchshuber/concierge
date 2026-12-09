@@ -624,7 +624,17 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                         return (
                           <div
                             key={r.id}
+                            role="button"
+                            tabIndex={0}
                             onClick={() => { if (editing) return; setAudPick(false); setView({ idx, id: r.id, tab: "texto" }); }}
+                            onKeyDown={(e) => {
+                              // Só a própria linha: Enter/Espaço num botão de dentro não pode abrir a linha também.
+                              if (e.target !== e.currentTarget) return;
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                if (!editing) { setAudPick(false); setView({ idx, id: r.id, tab: "texto" }); }
+                              }
+                            }}
                             className={`cursor-pointer ${i > 0 ? "mt-[18px]" : ""}`}
                           >
                             <div className="text-[13px] leading-5 text-muted-foreground">
@@ -761,7 +771,17 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                       return (
                         <div
                           key={r.id}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => setOpenRows((cur) => toggleRow(cur, r.id))}
+                          onKeyDown={(e) => {
+                            // Só a própria linha: Enter/Espaço num botão de dentro não pode abrir a linha também.
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setOpenRows((cur) => toggleRow(cur, r.id));
+                            }
+                          }}
                           className={`relative cursor-pointer border-b border-[var(--panel-div)] text-[13px] font-medium leading-normal transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_2.5%,transparent)] ${ROW_GRID} ${open ? "bg-[var(--panel-well)]" : ""}`}
                         >
                           <div className="min-w-0 break-words px-4 py-3 font-extrabold text-foreground">
@@ -1473,7 +1493,7 @@ function EditField({ row, draft, onChange, placeholder }: { row: PlaybookRow; dr
   }
   if (row.edit === "bool") {
     return (
-      <select value={draft} onChange={(e) => onChange(e.target.value)} className={`h-10 ${base}`}>
+      <select aria-label={row.label || "Tipo de condomínio"} value={draft} onChange={(e) => onChange(e.target.value)} className={`h-10 ${base}`}>
         <option value="false">Não · casa independente, sem portaria</option>
         <option value="true">Sim · em condomínio</option>
       </select>
@@ -1481,7 +1501,7 @@ function EditField({ row, draft, onChange, placeholder }: { row: PlaybookRow; dr
   }
   if (row.edit === "access") {
     return (
-      <select value={draft} onChange={(e) => onChange(e.target.value)} className={`h-10 ${base}`}>
+      <select aria-label={row.label || "Tipo de acesso"} value={draft} onChange={(e) => onChange(e.target.value)} className={`h-10 ${base}`}>
         <option value="public">Público · sem fechadura eletrônica</option>
         <option value="pin">Com código (PIN)</option>
       </select>

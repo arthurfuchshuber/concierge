@@ -210,9 +210,9 @@ export function AttachmentPicker({
 
   return (
     <div>
-      <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPicked} />
-      <input ref={videoRef} type="file" accept="video/*" capture="environment" className="hidden" onChange={onPicked} />
-      <input ref={fileRef} type="file" className="hidden" onChange={onPicked} />
+      <input ref={photoRef} type="file" aria-label="Tirar foto da pendência" accept="image/*" capture="environment" className="hidden" onChange={onPicked} />
+      <input ref={videoRef} type="file" aria-label="Gravar vídeo da pendência" accept="video/*" capture="environment" className="hidden" onChange={onPicked} />
+      <input ref={fileRef} type="file" aria-label="Anexar arquivo da pendência" className="hidden" onChange={onPicked} />
 
       {recording ? (
         <AudioRecorderButton autoStart maxSeconds={120} onRecorded={onAudio} onCancel={() => setRecording(false)} compact />

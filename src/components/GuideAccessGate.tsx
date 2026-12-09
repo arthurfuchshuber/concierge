@@ -1716,14 +1716,14 @@ function DocUploadCard({
 
       <input
         ref={fileRef}
-        type="file"
+        type="file" aria-label="Upload de documento (foto ou PDF)"
         accept="image/*,application/pdf"
         className="hidden"
         onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
       />
       <input
         ref={cameraRef}
-        type="file"
+        type="file" aria-label="Tirar foto do documento"
         accept="image/*"
         capture="environment"
         className="hidden"

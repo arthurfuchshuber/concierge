@@ -405,10 +405,10 @@ function ProofBox({
 
   return (
     <div className="rounded-lg border border-input bg-background px-2.5 pb-1.5 pt-2">
-      <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={picked} />
-      <input ref={videoRef} type="file" accept="video/*" capture="environment" className="hidden" onChange={picked} />
-      <input ref={galRef} type="file" accept="image/*,video/*" className="hidden" onChange={picked} />
-      <input ref={fileRef} type="file" className="hidden" onChange={picked} />
+      <input ref={photoRef} type="file" aria-label="Tirar foto da resolução" accept="image/*" capture="environment" className="hidden" onChange={picked} />
+      <input ref={videoRef} type="file" aria-label="Gravar vídeo da resolução" accept="video/*" capture="environment" className="hidden" onChange={picked} />
+      <input ref={galRef} type="file" aria-label="Selecionar mídia da galeria" accept="image/*,video/*" className="hidden" onChange={picked} />
+      <input ref={fileRef} type="file" aria-label="Anexar arquivo da resolução" className="hidden" onChange={picked} />
       <textarea
         value={note}
         onChange={(e) => onNote(e.target.value)}
