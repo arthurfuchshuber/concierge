@@ -72,6 +72,7 @@ function activeAccountIdSync(): string | null {
     const parsed = JSON.parse(raw) as { userId?: string } | null;
     return parsed?.userId ? String(parsed.userId) : null;
   } catch {
+    /* silent — browser storage may be restricted or corrupt */
     return null;
   }
 }
@@ -94,7 +95,7 @@ function purgePersistedCache() {
     }
     keys.forEach((k) => window.localStorage.removeItem(k));
   } catch {
-    /* noop */
+    /* silent — browser storage may be restricted */
   }
   /* SAIR APAGA TUDO (decisão do cliente, 11/09/2026). Celular de operação é
      compartilhado, e a partir de agora o aparelho guarda bem mais do que
@@ -346,7 +347,7 @@ function RootComponent() {
         try {
           supabase.realtime.setAuth(session?.access_token ?? null);
         } catch {
-          /* noop */
+          /* silent — realtime client may be disconnected or uninitialized */
         }
       }
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
@@ -357,7 +358,7 @@ function RootComponent() {
         try {
           window.sessionStorage.removeItem("sg-impersonate");
         } catch {
-          /* noop */
+          /* silent — browser storage may be restricted */
         }
         queryClient.clear();
       }
@@ -539,7 +540,7 @@ function RootComponent() {
     try {
       window.sessionStorage.setItem("ci-app-retomou", "1");
     } catch {
-      /* noop */
+      /* silent — browser storage may be restricted */
     }
     // Painel: nunca volta para a última página — a abertura cai na primeira página do menu
     // de quem entrou (`/admin` resolve pela permissão; ver regra de 30/11/2026 abaixo).
@@ -563,6 +564,7 @@ function RootComponent() {
       jaAberto = window.sessionStorage.getItem(SESSAO_ABERTA_KEY) === "1";
       window.sessionStorage.setItem(SESSAO_ABERTA_KEY, "1");
     } catch {
+      /* silent — browser storage may be restricted */
       return;
     }
     if (jaAberto) return;

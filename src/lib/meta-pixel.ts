@@ -60,7 +60,7 @@ export function initMetaPixel(): void {
   try {
     window.fbq?.("init", META_PIXEL_ID);
   } catch {
-    /* noop */
+    /* silent — Meta Pixel script blocked by browser or ad blocker */
   }
 }
 
@@ -79,7 +79,7 @@ export function metaPixelPageView(path?: string): void {
   try {
     fbq("track", "PageView");
   } catch {
-    /* noop */
+    /* silent — Meta Pixel script blocked by browser or ad blocker */
   }
 }
 
@@ -91,7 +91,7 @@ export function metaPixelTrack(event: string, params?: FbqParams): void {
     if (params) fbq("track", event, params);
     else fbq("track", event);
   } catch {
-    /* noop */
+    /* silent — Meta Pixel script blocked by browser or ad blocker */
   }
 }
 
@@ -103,7 +103,7 @@ export function metaPixelTrackCustom(event: string, params?: FbqParams): void {
     if (params) fbq("trackCustom", event, params);
     else fbq("trackCustom", event);
   } catch {
-    /* noop */
+    /* silent — Meta Pixel script blocked by browser or ad blocker */
   }
 }
 

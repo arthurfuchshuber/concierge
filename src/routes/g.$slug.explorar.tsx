@@ -342,6 +342,7 @@ function SearchBar({
     <div className={`relative w-full ${compact ? "" : "mt-3"}`}>
       <input
         type="search"
+        aria-label={placeholder ?? "Buscar pontos de interesse"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder ?? "Buscar por nome, categoria ou descrição…"}

@@ -132,6 +132,7 @@ export function readAccessRecord(slug: string, timeZone?: string | null): Access
       phoneCountry: parsed.phoneCountry ?? null,
     };
   } catch {
+    /* silent — browser storage may be restricted or corrupt */
     return null;
   }
 }
@@ -152,7 +153,7 @@ export function clearAccessRecord(slug: string) {
   try {
     window.localStorage.removeItem(STORAGE_PREFIX + slug);
   } catch {
-    /* noop */
+    /* silent — browser storage may be restricted */
   }
 }
 
@@ -657,7 +658,7 @@ export function GuideAccessGate({
         try {
           localStorage.setItem(`ci-stay:${slug}`, res.stay_token);
         } catch {
-          /* sem armazenamento: segue */
+          /* silent — browser storage may be restricted */
         }
       }
       if (!res.ok) {
