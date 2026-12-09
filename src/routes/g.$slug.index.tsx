@@ -440,7 +440,10 @@ function Guide({ data }: { data: GuideOk }) {
     if (typeof window !== "undefined") {
       try {
         window.history.replaceState(null, "", `#${s}`);
-      } catch {}
+      } catch (err) {
+        // Navegador sem acesso ao histórico (modo restrito/embutido): a seção muda mesmo assim.
+        console.warn("[guia:storage]", err);
+      }
     }
   }, []);
   const trackEventRaw = useServerFn(trackGuideEvent);
@@ -1340,7 +1343,10 @@ function Guide({ data }: { data: GuideOk }) {
     setTheme(next);
     try {
       window.localStorage.setItem(`guide-theme:${slug}`, next);
-    } catch {}
+    } catch (err) {
+      // Armazenamento bloqueado (navegação privada, cota): o tema muda só nesta visita.
+      console.warn("[guia:storage]", err);
+    }
   }
 
   function toggleLang() {
@@ -3262,7 +3268,10 @@ function LocWifiDialog({
       await navigator.clipboard.writeText(value);
       setCopied(label);
       setTimeout(() => setCopied((c) => (c === label ? null : c)), 1600);
-    } catch {}
+    } catch (err) {
+      // Área de transferência negada pelo navegador: o valor continua visível para copiar à mão.
+      console.warn("[guia:clipboard]", err);
+    }
   }
   const hasLoc = !!(address || mapsUrl);
   const hasWifi = !!(wifiSsid || wifiPassword || wifiPasswordSet);

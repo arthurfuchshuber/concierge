@@ -9,6 +9,9 @@
  * - Webhooks são a fonte da verdade: o recebedor só valida/enfileira e a fila
  *   (`malvo_webhook_events`) é drenada aqui, sem polling em intervalo fixo.
  */
+// Comparação canônica em tempo constante (Fase 6, 08/12/2026): sem cópia local.
+import { safeEqual } from "@/lib/cron-auth.server";
+
 const BASE = "https://api.malvo.io";
 
 let cachedKey: { key: string; exp: number } | null = null;
@@ -273,13 +276,6 @@ export async function syncMalvoItem(itemId: string, ownerHint?: string | null) {
 
 function hex(buf: ArrayBuffer) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function safeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
 }
 
 /** HMAC-SHA256 de `{t}.{corpo cru}` com o signing secret (incluindo `whsec_`), janela de 5 min. */

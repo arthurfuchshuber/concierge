@@ -8,7 +8,7 @@
  *   - `/api/public/version` responde 429 acima de 120 chamadas/min por IP.
  *   - O limitador em memória expurga janelas vencidas a partir de 2.000 chaves.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,6 +30,34 @@ vi.mock("@/lib/channex-webhook.server", () => ({
   processarFilaChannex: work.drain,
 }));
 vi.mock("@/lib/asaas.server", () => ({ syncAsaas: work.asaas }));
+// `safeEqual` real, só observado: prova que toda recusa passa pela comparação em tempo constante.
+const eq = vi.hoisted(() => ({ calls: [] as Array<[string, string]> }));
+vi.mock("@/lib/cron-auth.server", async (orig) => {
+  const real = await orig<typeof import("@/lib/cron-auth.server")>();
+  return {
+    ...real,
+    safeEqual: (a: string, b: string) => {
+      eq.calls.push([a, b]);
+      return real.safeEqual(a, b);
+    },
+  };
+});
+// ClickSign: segredo da conta lido do banco e auditoria de segurança observada.
+const clicksign = vi.hoisted(() => ({
+  secret: "ck-segredo-da-conta" as string | null,
+  audit: vi.fn(async () => {}),
+}));
+vi.mock("@/integrations/supabase/client.server", () => {
+  const q: Record<string, unknown> = {};
+  q.select = () => q;
+  q.eq = () => q;
+  q.maybeSingle = async () => ({
+    data: clicksign.secret ? { webhook_secret: clicksign.secret } : null,
+    error: null,
+  });
+  return { supabaseAdmin: { from: () => q } };
+});
+vi.mock("@/lib/audit/platform.server", () => ({ auditSecurity: clicksign.audit }));
 
 vi.stubGlobal("__APP_BUILD_ID__", "build-teste");
 
@@ -38,6 +66,9 @@ import { Route as PosPausaRoute } from "@/routes/api/public/cron.pos-pausa";
 import { Route as ChannexRoute } from "@/routes/api/public/webhook-channex-reservas";
 import { Route as AsaasRoute } from "@/routes/api/public/webhooks.asaas";
 import { Route as VersionRoute } from "@/routes/api/public/version";
+import { Route as ClicksignRoute } from "@/routes/api/public/clicksign-webhook";
+import { verifyMalvoSignature } from "@/lib/malvo.server";
+import { createHmac } from "node:crypto";
 import {
   PUBLIC_RATE_PURGE_AT,
   __publicRateBucketCountForTests,
@@ -295,5 +326,122 @@ describe("expurgo de memória do limitador público", () => {
       allowPublicRate(`ip:${i}`, 30, 1_000); // cada janela dura 1 s = 100 chaves vivas por vez
     }
     expect(__publicRateBucketCountForTests()).toBeLessThanOrEqual(PUBLIC_RATE_PURGE_AT);
+  });
+});
+
+describe("ClickSign e Malvo usam o safeEqual canônico", () => {
+  it.each([["src/routes/api/public/clicksign-webhook.ts"], ["src/lib/malvo.server.ts"]])(
+    "%s importa safeEqual de @/lib/cron-auth.server e não tem cópia local",
+    (file) => {
+      const src = readFileSync(resolve(process.cwd(), file), "utf8");
+      expect(src).toMatch(/import \{ safeEqual \} from "@\/lib\/cron-auth\.server"/);
+      expect(src).not.toMatch(/function safeEqual/);
+      expect(src).not.toMatch(/timingSafeEqual/);
+    },
+  );
+
+  it("nenhuma rota pública nem integração mantém safeEqual próprio", () => {
+    const files = [
+      ...readdirSync(resolve(process.cwd(), "src/routes/api/public")).map(
+        (f) => `src/routes/api/public/${f}`,
+      ),
+      "src/lib/malvo.server.ts",
+      "src/lib/asaas.server.ts",
+    ].filter((f) => /\.tsx?$/.test(f));
+    const offenders = files.filter((f) =>
+      /function safeEqual/.test(readFileSync(resolve(process.cwd(), f), "utf8")),
+    );
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("webhook da ClickSign", () => {
+  const OWNER = "a0000000-0000-4000-8000-000000000001";
+  const post = handler(ClicksignRoute, "POST");
+  const body = "nao-e-json"; // assinatura certa chega até o parse e devolve 400
+  const sign = (b: string, secret = "ck-segredo-da-conta") =>
+    createHmac("sha256", secret).update(b).digest("hex");
+  const call = (hmac: string | null, owner = OWNER) =>
+    post({
+      request: req(
+        `/api/public/clicksign-webhook?o=${owner}`,
+        "POST",
+        hmac === null ? {} : { "content-hmac": hmac },
+        body,
+      ),
+    });
+
+  beforeEach(() => {
+    clicksign.secret = "ck-segredo-da-conta";
+    eq.calls.length = 0;
+  });
+
+  it("assinatura certa (com ou sem prefixo sha256=) passa pela verificação", async () => {
+    expect((await call(sign(body))).status).toBe(400);
+    expect((await call(`sha256=${sign(body)}`)).status).toBe(400);
+    expect(clicksign.audit).not.toHaveBeenCalled();
+  });
+
+  it("comprimento diferente e conteúdo errado são recusados da mesma forma, pelo safeEqual", async () => {
+    const good = sign(body);
+    const cases = {
+      curta: good.slice(0, 32),
+      longa: `${good}00`,
+      "mesmo tamanho, 1 caractere": `${good.slice(0, -1)}${good.endsWith("0") ? "1" : "0"}`,
+      "outro segredo": sign(body, "outro"),
+    };
+    const statuses: number[] = [];
+    const bodies: string[] = [];
+    for (const [nome, hmac] of Object.entries(cases)) {
+      eq.calls.length = 0;
+      const res = await call(hmac);
+      statuses.push(res.status);
+      bodies.push(await res.text());
+      // Toda recusa compara pelo safeEqual (nenhum atalho por tamanho antes dele).
+      expect(eq.calls, nome).toEqual([[hmac, good]]);
+    }
+    expect(new Set(statuses)).toEqual(new Set([401]));
+    expect(new Set(bodies)).toEqual(new Set(["Invalid signature"]));
+    expect(clicksign.audit).toHaveBeenCalledTimes(4);
+  });
+
+  it("sem cabeçalho, sem segredo da conta ou conta inválida: 401", async () => {
+    expect((await call(null)).status).toBe(401);
+    clicksign.secret = null;
+    expect((await call(sign(body))).status).toBe(401);
+    expect((await call(sign(body), "nao-uuid")).status).toBe(401);
+  });
+});
+
+describe("assinatura do Malvo", () => {
+  const T = 1_700_000_000;
+  const body = '{"type":"item.updated"}';
+  const sign = (secret: string) =>
+    createHmac("sha256", secret).update(`${T}.${body}`).digest("hex");
+
+  beforeEach(() => {
+    eq.calls.length = 0;
+  });
+
+  it("assinatura certa passa; com rotação de segredo também", async () => {
+    const good = sign("whsec_certo");
+    expect(await verifyMalvoSignature(body, `t=${T},v1=${good}`, ["whsec_certo"], T)).toBe(true);
+    expect(
+      await verifyMalvoSignature(body, `t=${T},v1=${good}`, ["whsec_velho", "whsec_certo"], T),
+    ).toBe(true);
+  });
+
+  it("comprimento diferente e conteúdo errado são recusados, sempre pelo safeEqual", async () => {
+    const good = sign("whsec_certo");
+    for (const sig of [
+      good.slice(0, 20),
+      `${good}ab`,
+      `${good.slice(0, -1)}${good.endsWith("0") ? "1" : "0"}`,
+      sign("whsec_outro"),
+    ]) {
+      eq.calls.length = 0;
+      expect(await verifyMalvoSignature(body, `t=${T},v1=${sig}`, ["whsec_certo"], T)).toBe(false);
+      expect(eq.calls).toEqual([[sig, good]]);
+    }
   });
 });
