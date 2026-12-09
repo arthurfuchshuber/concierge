@@ -576,7 +576,7 @@ function ReservationDetailView({ r, property, owner }: { r: FinanceReservation; 
             <PhoneActionButton
               phone={r.guestPhone}
               country={r.guestPhoneCountry}
-              className="p-0 text-[#7a746a] hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
+              className="p-0 text-muted-foreground hover:text-foreground"
             />
           </div>
         </div>

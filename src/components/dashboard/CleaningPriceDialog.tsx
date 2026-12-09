@@ -168,7 +168,7 @@ export function CleaningInlineEditor({ row, onConclude }: { row: ArrivalRow; onC
   return (
     <>
       <div className={rowCls}>
-        <span className="shrink-0 text-[#8f8781]">Prestador</span>
+        <span className="shrink-0 text-muted-foreground">Prestador</span>
         <CleaningProviderAvatar propertyId={row.propertyId} logId={row.logId} reservationId={row.reservationId} rowStyle />
       </div>
       {onConclude && (

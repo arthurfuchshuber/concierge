@@ -21,7 +21,7 @@ export function CheckoutConfirming({
       <section className="ds-3d grid w-full max-w-[440px] justify-items-center gap-3 rounded-[14px] bg-card px-[22px] pb-6 pt-7 text-center">
         {late ? (
           <span className="grid size-[46px] place-items-center rounded-full bg-warning/15">
-            <Clock3 className="size-[22px] text-[#a8873a]" strokeWidth={1.9} />
+            <Clock3 className="size-[22px] text-warning" strokeWidth={1.9} />
           </span>
         ) : (
           <span

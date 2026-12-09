@@ -38,7 +38,7 @@ function loadState(): DockState {
   return { open: false, minimized: false };
 }
 function saveState(s: DockState) {
-  try { localStorage.setItem(DOCK_STATE_KEY, JSON.stringify({ ...s, open: false })); } catch {}
+  try { localStorage.setItem(DOCK_STATE_KEY, JSON.stringify({ ...s, open: false })); } catch { /* silent — browser storage may be restricted */ }
 }
 
 function loadDockBottom(): number {
@@ -48,12 +48,12 @@ function loadDockBottom(): number {
     if (!raw) return 88;
     const parsed = JSON.parse(raw) as { bottom?: number };
     if (typeof parsed.bottom === "number" && Number.isFinite(parsed.bottom)) return parsed.bottom;
-  } catch {}
+  } catch { /* silent — browser storage may be restricted */ }
   return 88;
 }
 
 function saveDockBottom(bottom: number) {
-  try { localStorage.setItem(DOCK_POSITION_KEY, JSON.stringify({ bottom })); } catch {}
+  try { localStorage.setItem(DOCK_POSITION_KEY, JSON.stringify({ bottom })); } catch { /* silent — browser storage may be restricted */ }
 }
 
 /** Intervalo mínimo entre bipes: rajadas de eventos nunca ficam apitando. */
@@ -81,7 +81,7 @@ function playBeep() {
     g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
     o.start();
     o.stop(ctx.currentTime + 0.6);
-  } catch {}
+  } catch { /* silent — browser storage may be restricted */ }
 }
 
 export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } = {}) {
@@ -194,7 +194,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
       },
     };
     dragRef.current = drag;
-    try { button.setPointerCapture(e.pointerId); } catch {}
+    try { button.setPointerCapture(e.pointerId); } catch { /* silent — pointer capture may fail or not be supported */ }
     window.addEventListener("pointermove", drag.move, { passive: false });
     window.addEventListener("pointerup", drag.up);
     window.addEventListener("pointercancel", drag.up);
@@ -254,9 +254,9 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
       setBubbleIds((cur) => cur.filter((id) => ids.includes(id) || id === openBubbleRef.current));
     }
     if (n > 0) {
-      try { if ("setAppBadge" in navigator) (navigator as any).setAppBadge(n); } catch {}
+      try { if ("setAppBadge" in navigator) (navigator as any).setAppBadge(n); } catch { /* silent — app badge capability may be denied or not supported */ }
     } else {
-      try { if ("clearAppBadge" in navigator) (navigator as any).clearAppBadge(); } catch {}
+      try { if ("clearAppBadge" in navigator) (navigator as any).clearAppBadge(); } catch { /* silent — app badge capability may be denied or not supported */ }
     }
   }, [pendingQ.data]);
 

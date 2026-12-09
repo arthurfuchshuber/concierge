@@ -763,7 +763,7 @@ export function StakeholderFormDialog({
                 <button
                   type="button"
                   onClick={() => onCnpjChange(cnpjMasked)}
-                  className="shrink-0 rounded-full bg-[#f7ecd0] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#9a6a00]"
+                  className="shrink-0 rounded-full bg-warning/15 px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-warning hover:bg-warning/25 transition-colors"
                 >
                   Tentar de novo
                 </button>

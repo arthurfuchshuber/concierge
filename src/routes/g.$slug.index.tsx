@@ -3703,9 +3703,7 @@ function HeroCompact({
 
           <div className="absolute inset-0 flex flex-col justify-end p-5 pb-6 md:p-8">
             <h1
-              className={`text-[26px] md:text-[34px] leading-[1.06] tracking-[-0.01em] max-w-[300px] md:max-w-[460px] font-black line-clamp-2 ${
-                isDark ? "text-[#f5efe4]" : "text-foreground"
-              }`}
+              className={`text-[26px] md:text-[34px] leading-[1.06] tracking-[-0.01em] max-w-[300px] md:max-w-[460px] font-black line-clamp-2 text-foreground`}
               title={tagline ? `${name} ${tagline}` : name}
             >
               {name}
