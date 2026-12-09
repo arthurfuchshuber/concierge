@@ -721,7 +721,7 @@ export function GuideAccessGate({
         <span>Reserva Airbnb encontrada para estas datas.</span>
       </div>
     ) : resCheck.state === "no-match" ? (
-      <div className="flex items-start gap-2 rounded-[14px] border border-amber-500/35 bg-amber-500/[0.08] px-3.5 py-3 text-[12.5px] text-amber-300">
+      <div className="flex items-start gap-2 rounded-[14px] border border-warning/35 bg-warning/10 px-3.5 py-3 text-[12.5px] text-warning">
         <AlertTriangle className="size-4 shrink-0 mt-0.5" />
         <span>
           Não encontramos uma reserva Airbnb para estas datas.
@@ -849,11 +849,11 @@ export function GuideAccessGate({
                         <CheckCircle2 className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-success" />
                       )}
                       {codeCheck.state === "invalid" && (
-                        <X className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-amber-400" />
+                        <X className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-warning" />
                       )}
                     </FieldShell>
                     {codeCheck.state === "invalid" && (
-                      <div className="flex items-start gap-2 rounded-[14px] border border-amber-500/35 bg-amber-500/[0.08] px-3.5 py-2.5 text-[12.5px] text-amber-300">
+                      <div className="flex items-start gap-2 rounded-[14px] border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-[12.5px] text-warning">
                         <AlertTriangle className="size-4 shrink-0 mt-0.5" />
                         <span>
                           {codeCheck.reason === "expired"
@@ -1684,12 +1684,12 @@ function DocUploadCard({
           className={cn(
             "rounded-[10px] p-2 flex items-start gap-2 border",
             doc.legible === false
-              ? "border-amber-500/40 bg-amber-500/10"
+              ? "border-warning/40 bg-warning/10"
               : "border-success/30 bg-success/10",
           )}
         >
           {doc.legible === false ? (
-            <AlertTriangle className="size-4 text-amber-400 shrink-0 mt-0.5" />
+            <AlertTriangle className="size-4 text-warning shrink-0 mt-0.5" />
           ) : (
             <CheckCircle2 className="size-4 text-success shrink-0 mt-0.5" />
           )}

@@ -44,7 +44,7 @@ export type Fatura = {
 };
 
 /** Cinza do traço lateral das faturas isentas que já passaram. */
-const MUTED = "#8a8a93";
+const MUTED = "var(--muted-foreground)";
 
 /** Próximo vencimento (dia âncora, 00:00 de Brasília) a partir de agora. */
 export function nextAnchor(anchorDay: number, from = new Date()): Date {
