@@ -55,7 +55,7 @@ export function AccountSwitcher() {
         <ul className="py-1 max-h-80 overflow-y-auto">
           {hasOwn && (
             <li>
-              <button
+              <button type="button"
                 onClick={pickOwn}
                 className={`w-full px-3 py-2 flex items-center gap-2 text-left text-sm ${!impersonation ? "bg-accent/10" : "hover:bg-secondary/60"}`}
               >
@@ -69,7 +69,7 @@ export function AccountSwitcher() {
             const name = a.name || a.email || "(sem nome)";
             return (
               <li key={a.ownerId}>
-                <button
+                <button type="button"
                   onClick={() => pick(a.ownerId, name, a.email)}
                   className={`w-full px-3 py-2 flex items-center gap-2 text-left ${active ? "bg-accent/10" : "hover:bg-secondary/60"}`}
                 >

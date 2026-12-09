@@ -5592,14 +5592,14 @@ const TASK_BUCKET_SHORT: Record<TaskBucket, string> = {
 };
 const TASK_BUCKET_TEXT: Record<TaskBucket, string> = {
   late: "text-destructive",
-  today: "text-amber-500",
+  today: "text-warning",
   upcoming: "text-sky-400",
   none: "text-muted-foreground",
 };
 /** Fundo do contador: só as duas faixas que exigem ação ganham cor. */
 const TASK_BUCKET_CARD: Record<TaskBucket, string> = {
   late: "bg-destructive/10",
-  today: "bg-amber-500/10",
+  today: "bg-warning/10",
   upcoming: "bg-card",
   none: "bg-card",
 };
@@ -5614,7 +5614,7 @@ const TASK_BUCKET_CARD: Record<TaskBucket, string> = {
  */
 const TASK_BUCKET_SELECTED: Record<TaskBucket, string> = {
   late: "bg-destructive",
-  today: "bg-amber-500",
+  today: "bg-warning text-warning-foreground",
   upcoming: "bg-sky-400",
   none: "bg-muted-foreground",
 };
@@ -9961,7 +9961,7 @@ function ArrivalCard({
                     <span className="block text-[8.5px] font-extrabold uppercase leading-tight tracking-[0.12em] text-muted-foreground">
                       Previsão
                     </span>
-                    <span className="block font-display text-[16px] font-bold leading-tight tabular-nums text-amber-500 dark:text-amber-400">
+                    <span className="block font-display text-[16px] font-bold leading-tight tabular-nums text-warning">
                       <span className="ds-editable [text-underline-offset:3px]">{predictionTime}</span>
                     </span>
                   </>
@@ -9988,7 +9988,7 @@ function ArrivalCard({
                       predictionDay.tone === "late"
                         ? "text-destructive"
                         : predictionDay.tone === "accent"
-                          ? "text-amber-600 dark:text-amber-400"
+                          ? "text-warning"
                           : "text-muted-foreground"
                     }`}
                   >
@@ -10367,11 +10367,11 @@ function ArrivalCard({
             }
             className={`flex-1 min-w-0 self-center box-border leading-none inline-flex items-center justify-center gap-2 font-semibold tracking-tight rounded-[7px] transition-all active:scale-[0.99] h-7 max-h-7 min-h-7 px-2.5 text-[11px] ${
               awaitingCheckout
-                ? "bg-amber-900/20 text-amber-800 dark:text-amber-600 border border-amber-800/40 cursor-not-allowed"
+                ? "bg-warning/15 text-warning border border-warning/40 cursor-not-allowed"
                 : cleaningBlock
                   ? "bg-orange-500/25 text-orange-700 dark:text-orange-400 border border-orange-500/50 cursor-not-allowed"
                   : blockCheck
-                    ? "bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/40 cursor-not-allowed"
+                    ? "bg-warning/15 text-warning border border-warning/40 cursor-not-allowed"
                     : mode === "cleaning" || mode === "stay"
                       ? "bg-success text-success-foreground hover:bg-success/90"
                       : done
@@ -10475,7 +10475,7 @@ function ArrivalCard({
                 title="Nota interna e alertas"
                 className={`grid place-items-center rounded-[7px] size-7 ${
                   isMutedNow
-                    ? "border bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400"
+                    ? "border bg-warning/15 border-warning/50 text-warning"
                     : "border-0 bg-[var(--action-sq-bg)] hover:bg-primary/[0.08]"
                 }`}
               >
@@ -10961,7 +10961,7 @@ function PredictedEditor({
   // Horário (à DIREITA do título — isso continua com fundo, é um chip de
   // texto, não um ícone).
   const kindPillClass = (kind: "checkin" | "checkout") =>
-    kind === "checkout" ? "bg-amber-500/15 text-amber-500 dark:text-amber-400" : "bg-sky-500/15 text-sky-500 dark:text-sky-400";
+    kind === "checkout" ? "bg-warning/15 text-warning" : "bg-sky-500/15 text-sky-500 dark:text-sky-400";
   /**
    * Cor do ícone de info, SEM fundo (pedido explícito, 24/09/2026: "o icone
    * ao lado esquerdo dos titulos não pode ter o fundo, somente o ícone na
@@ -10969,7 +10969,7 @@ function PredictedEditor({
    * cor) no botão "i" — o fundo saiu, a cor do ícone ficou.
    */
   const kindIconColorClass = (kind: "checkin" | "checkout") =>
-    kind === "checkout" ? "text-amber-500 dark:text-amber-400" : "text-sky-500 dark:text-sky-400";
+    kind === "checkout" ? "text-warning" : "text-sky-500 dark:text-sky-400";
 
   const selected = activeDate ? parseISODateLocal(activeDate) : undefined;
   const minDate = active?.dateMin ? parseISODateLocal(active.dateMin) : undefined;
@@ -11020,7 +11020,7 @@ function PredictedEditor({
         </button>
         {infoOpen && janela && (
           <div className="absolute left-0 top-[34px] z-20 whitespace-nowrap rounded-[10px] border border-border bg-popover px-2.5 py-2 shadow-lg">
-            <span className="inline-flex items-center gap-1.5 text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-amber-500 dark:text-amber-400">
+            <span className="inline-flex items-center gap-1.5 text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-warning">
               {/* Vão de 1 gap flex, não texto+espaço (corrigido 24/09/2026) —
                   mesma correção do card do Kanban/tooltips. */}
               <span className="inline-flex items-baseline gap-1">
@@ -11236,7 +11236,7 @@ function PredictedEditor({
           />
           {activeJanela && (
             <div className="px-3.5 pt-2.5">
-              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-amber-500 dark:text-amber-400">
+              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-warning">
                 {/* Vão de 1 gap flex, não texto+espaço (corrigido 24/09/2026). */}
                 <span className="inline-flex items-baseline gap-1">
                   <span>Permitido</span>
@@ -11300,7 +11300,7 @@ function PredictedEditor({
           />
           {activeJanela && (
             <div className="px-3.5 pt-2.5">
-              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-amber-500 dark:text-amber-400">
+              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.06em] text-warning">
                 {/* Vão de 1 gap flex, não texto+espaço (corrigido 24/09/2026). */}
                 <span className="inline-flex items-baseline gap-1">
                   <span>Permitido</span>

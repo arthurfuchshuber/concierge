@@ -104,13 +104,13 @@ export function GuestNotificationsPrompt({ slug, sessionId, conversationId, visi
                 Ative as notificações para receber um aviso assim que ele responder.
               </p>
               <div className="mt-2 flex gap-2">
-                <button
+                <button type="button"
                   onClick={() => enable(false)}
                   className="text-[11.5px] font-semibold px-3 py-1.5 rounded-lg bg-foreground text-background hover:opacity-90 transition-opacity"
                 >
                   Ativar notificações
                 </button>
-                <button
+                <button type="button"
                   onClick={dismiss}
                   className="text-[11.5px] font-medium px-3 py-1.5 rounded-lg text-muted-foreground hover:text-foreground transition-colors"
                 >
@@ -156,7 +156,7 @@ export function GuestNotificationsPrompt({ slug, sessionId, conversationId, visi
             </>
           )}
         </div>
-        <button
+        <button type="button"
           onClick={dismiss}
           className="size-6 grid place-items-center rounded-full text-muted-foreground hover:text-foreground transition-colors shrink-0"
           aria-label="Fechar"
