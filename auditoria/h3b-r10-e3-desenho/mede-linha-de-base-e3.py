@@ -21,7 +21,8 @@ def candidata(m):
     return ast.literal_eval(c)
 SB = open('../h3b-r10-e1/sombra-e1.sql', encoding='utf-8').read()
 fim = """select r.id, r.decisao, r.portoes,
-  exists (select 1 from sb_seg_din g where g.id = r.id and g.modo = 'on') as dinamico
+  exists (select 1 from sb_seg_din g where g.id = r.id and g.modo = 'on') as dinamico,
+  exists (select 1 from sb_seg_din g where g.id = r.id and g.modo = 'off') as dinamico_off
 from sb_resultado r order by r.id"""
 ent = [(m['id'], m['entrada'], candidata(m), ast.literal_eval(m['modo_residual'])) for m in M]
 E1 = {s: {r['id']: r for r in linhas(roda(consulta(ent, SB, fim), s)[0])} for s in ('on', 'off')}
@@ -42,7 +43,7 @@ def classe(ent, obt):
     if obt == ent: return 'INALTERADO'
     if obt.startswith('[omitido: '): return 'OMITIDO'
     return 'MASCARADO'
-H = ['id', 'componente', 'e1_decisao', 'e1_portoes_on', 'e1_portoes_off', 'e1_segmento_dinamico', 'r9_classe', 'r9_on_igual_off', 'r9_obtido',
+H = ['id', 'componente', 'e1_decisao', 'e1_portoes_on', 'e1_portoes_off', 'e1_segmento_leitura_on', 'e1_segmento_leitura_off', 'r9_classe', 'r9_on_igual_off', 'r9_obtido',
      'e3_esperado', 'e3_motivo', 'r9_x_e3']
 w = open('linha-de-base-e3.tsv', 'w', encoding='utf-8')
 w.write('# motor r9 SHA-256 ' + hashlib.sha256(MOTOR.encode()).hexdigest() + ' (recorte de h3b-r10-desenho-v3/motores/bloco4-r9.sql)\n')
@@ -53,7 +54,7 @@ for m in M:
     i = m['id']; e = E1['on'][i]; ro = R9['on'].get(i); c = classe(m['entrada'], ro)
     d = 'IGUAL' if c == m['esperado_campo'] else f"{c}→{m['esperado_campo']}"
     cont[d] += 1
-    row = [i, m['componente'], e['decisao'], e['portoes'] or '-', E1['off'][i]['portoes'] or '-', e['dinamico'], c, str(ro == R9['off'].get(i)).lower(),
+    row = [i, m['componente'], e['decisao'], e['portoes'] or '-', E1['off'][i]['portoes'] or '-', e['dinamico'], e['dinamico_off'], c, str(ro == R9['off'].get(i)).lower(),
            (ro or '').replace('\t', '\\t').replace('\n', '\\n'), m['esperado_campo'], m['motivo'], d]
     w.write('\t'.join(row) + '\n')
 w.close()

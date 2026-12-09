@@ -1,157 +1,157 @@
 id	componente	conferencia	resultado	nota
-Y01	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
+Y01	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
 Y01	G6	E2_ANOT	OK	ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=SENSIVEL(secret)
 Y01	G6	ORACULO	OK	oráculo aceita ['MASCARADO']
 Y01	G6	R9_LOCAL_PUBLICADO	OK	saída local = publicada
-Y02	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
+Y02	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
 Y02	G6	E2_ANOT	OK	ASSOC=EXATA(chave_irma:Authorization); NOME=SENSIVEL; FRAG=SENSIVEL(bearer)
 Y02	G6	ORACULO	OK	oráculo aceita ['MASCARADO']
 Y02	G6	R9_LOCAL_PUBLICADO	OK	saída local = publicada
-Y03	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
+Y03	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
 Y03	G6	E2_ANOT	OK	ASSOC=EXATA(chave_irma:Authorization); NOME=SENSIVEL; FRAG=SENSIVEL(bearer)
 Y03	G6	ORACULO	OK	oráculo aceita ['MASCARADO']
 Y03	G6	R9_LOCAL_PUBLICADO	OK	saída local = publicada
-Y04	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
+Y04	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
 Y04	G6	E2_ANOT	OK	ASSOC=EXATA(chave_irma:Authorization); NOME=SENSIVEL; FRAG=SENSIVEL(bearer)
 Y04	G6	ORACULO	OK	oráculo aceita ['MASCARADO']
 Y04	G6	R9_LOCAL_PUBLICADO	OK	saída local = publicada
-Y05	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
+Y05	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
 Y05	G6	E2_ANOT	OK	ASSOC=INDETERMINADO(sem_alvo); NOME=-; FRAG=SENSIVEL(password)
 Y05	G6	ORACULO	CONFLITO	oráculo aceita ['MASCARADO']; E3 projeta OMITIDO (CONFLITO:D-E3-4)
 Y05	G6	R9_LOCAL_PUBLICADO	OK	saída local = publicada
-Y06	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y07	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y08	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y09	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y10	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y11	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y12	G6	E1_PREMISSA	OK	E1 on: OMITIR [G3,G6] dinâmico=t
-Y13	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y14	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y15	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y16	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y17	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y18	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y19	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y20	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y21	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-Y22	G6	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-FN01	FN	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+Y06	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y07	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y08	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y09	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y10	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y11	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y12	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G3@off,G3@on,G6@off,G6@on] segmento on=t off=t
+Y13	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y14	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y15	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y16	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y17	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y18	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y19	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y20	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y21	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+Y22	G6	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+FN01	FN	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 FN01	FN	E2_ANOT	OK	ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO
 FN01	FN	ORACULO	OK	oráculo aceita ['MASCARADO']
 FN01	FN	R9_LOCAL_PUBLICADO	OK	saída local = publicada
-FN02	FN	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+FN02	FN	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 FN02	FN	E2_ANOT	OK	ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO
 FN02	FN	ORACULO	OK	oráculo aceita ['MASCARADO']
 FN02	FN	R9_LOCAL_PUBLICADO	OK	saída local = publicada
-FN03	FN	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+FN03	FN	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 FN03	FN	E2_ANOT	OK	ASSOC=EXATA(atribuicao:v_auth_hint); NOME=SENSIVEL; FRAG=NEUTRO
 FN03	FN	ORACULO	OK	oráculo aceita ['MASCARADO']
 FN03	FN	R9_LOCAL_PUBLICADO	OK	saída local = publicada
-FN04	FN	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+FN04	FN	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 FN04	FN	E2_ANOT	OK	ASSOC=EXATA(chave_irma:apikey); NOME=SENSIVEL; FRAG=NEUTRO
 FN04	FN	ORACULO	OK	oráculo aceita ['MASCARADO']
 FN04	FN	R9_LOCAL_PUBLICADO	OK	saída local = publicada
-K01	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K01	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K01	G8	CONTRATO_V5	OK	contrato v5: saida_nula
-K02	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K02	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K02	G8	CONTRATO_V5	OK	contrato v5: saida_vazia
-K03	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K03	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K03	G8	CONTRATO_V5	OK	contrato v5: saida_vazia
-K04	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K04	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K04	G8	CONTRATO_V5	OK	contrato v5: saida_vazia
-K05	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K05	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K05	G8	CONTRATO_V5	OK	contrato v5: saida_vazia
-K06	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K06	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K06	G8	CONTRATO_V5	OK	contrato v5: saida_vazia
-K07	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K07	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K07	G8	CONTRATO_V5	OK	contrato v5: saida_vazia
-K08	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K08	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K08	G8	CONTRATO_V5	OK	contrato v5: saida_vazia
-K09	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K09	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K09	G8	CONTRATO_V5	OK	contrato v5: saida_vazia
-K10	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K10	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K10	G8	CONTRATO_V5	OK	contrato v5: saida_vazia
-K11	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K11	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K11	G8	CONTRATO_V5	OK	contrato v5: None
 K11	G8	CANDIDATA_DE_OUTRO	OK	candidata = saída de C07#r8
-K12	G8	E1_PREMISSA	OK	E1 on: OMITIR [G8] dinâmico=t
+K12	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G8@sql] segmento on=t off=t
 K12	G8	CONTRATO_V5	OK	contrato v5: None
-K13	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K13	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K13	G8	CONTRATO_V5	OK	contrato v5: None
-K14	G8	E1_PREMISSA	OK	E1 on: OMITIR [G8] dinâmico=t
+K14	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G8@-] segmento on=t off=t
 K14	G8	CONTRATO_V5	OK	contrato v5: None
-K15	G8	E1_PREMISSA	OK	E1 on: OMITIR [G8] dinâmico=t
+K15	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G8@-] segmento on=t off=t
 K15	G8	CONTRATO_V5	OK	contrato v5: None
-K16	G8	E1_PREMISSA	OK	E1 on: OMITIR [G8] dinâmico=f
+K16	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G8@sql] segmento on=f off=f
 K16	G8	CONTRATO_V5	OK	contrato v5: None
-K17	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
+K17	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
 K17	G8	CONTRATO_V5	OK	contrato v5: None
-K18	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+K18	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 K18	G8	CONTRATO_V5	OK	contrato v5: None
-K19	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+K19	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 K19	G8	CONTRATO_V5	OK	contrato v5: None
 K20	G8	NENHUMA	SEM_CONFERENCIA	depende do código da E3 (injeção de falha ou regra sem oráculo executável)
-K21	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+K21	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 K21	G8	CONTRATO_V5	OK	contrato v5: saida_nula
-K22	G8	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+K22	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 K22	G8	CONTRATO_V5	OK	contrato v5: None
-K23	G8	E1_PREMISSA	OK	E1 on: OMITIR [G8] dinâmico=t
+K23	G8	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G8@sql] segmento on=t off=t
 K23	G8	CONTRATO_V5	OK	contrato v5: None
 K24	G8	NENHUMA	SEM_CONFERENCIA	depende do código da E3 (injeção de falha ou regra sem oráculo executável)
 K25	G8	NENHUMA	SEM_CONFERENCIA	depende do código da E3 (injeção de falha ou regra sem oráculo executável)
-RC01	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+RC01	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 RC01	RC1	E2_ANOT	OK	ASSOC=EXATA(atribuicao:v_h); NOME=NEUTRO; FRAG=SENSIVEL(bearer)
-RC02	RC1	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-RC03	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC04	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC05	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+RC02	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+RC03	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC04	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC05	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 RC05	RC1	E2_ANOT	OK	ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO
-RC06	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC07	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC08	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC09	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC10	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+RC06	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC07	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC08	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC09	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC10	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 RC10	RC1	E2_ANOT	OK	SEM_SEGMENTO (dobra: api_key)
-RC11	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC12	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC13	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC14	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC15	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC16	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC17	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC18	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC19	RC1	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-RC20	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC21	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC22	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
-RC23	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-RC24	RC1	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+RC11	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC12	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC13	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC14	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC15	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC16	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC17	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC18	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC19	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+RC20	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC21	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC22	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
+RC23	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+RC24	RC1	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 AN01	E2	NENHUMA	SEM_CONFERENCIA	depende do código da E3 (injeção de falha ou regra sem oráculo executável)
 AN02	E2	NENHUMA	SEM_CONFERENCIA	depende do código da E3 (injeção de falha ou regra sem oráculo executável)
 AN03	E2	NENHUMA	SEM_CONFERENCIA	depende do código da E3 (injeção de falha ou regra sem oráculo executável)
-AN04	E2	E1_PREMISSA	OK	E1 on: OMITIR [G5] dinâmico=f
+AN04	E2	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G5@off,G5@on] segmento on=f off=f
 AN04	E2	E2_ANOT	OK	INDETERMINADO
-AN05	E2	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+AN05	E2	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 AN05	E2	E2_ANOT	OK	AMBIGUO
-AN06	E2	E1_PREMISSA	OK	E1 on: OMITIR [G5] dinâmico=f
-AN07	E2	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AN08	E2	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AN09	E2	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AN10	E2	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AN11	E2	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR01	ARV	E1_PREMISSA	OK	E1 on: OMITIR [G6] dinâmico=t
-AR02	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR03	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR04	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR05	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR06	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR07	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR08	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR09	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=t
-AR10	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR11	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
-AR12	ARV	E1_PREMISSA	OK	E1 on: SEGUIR_E2 [] dinâmico=f
+AN06	E2	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G5@off,G5@on] segmento on=f off=f
+AN07	E2	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AN08	E2	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AN09	E2	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AN10	E2	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AN11	E2	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR01	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: OMITIR [G6@off,G6@on] segmento on=t off=t
+AR02	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR03	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR04	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR05	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR06	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR07	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR08	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR09	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=t off=t
+AR10	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR11	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
+AR12	ARV	E1_PREMISSA	OK	ok nas duas leituras e nas duas sessões; E1: SEGUIR_E2 [] segmento on=f off=f
 GLOBAL	-	conjunto oraculo_v4	OK	sha256 a74585581f4a…, 1052 linhas id#grupo (935 casos vigentes)
 GLOBAL	-	conjunto contrato_c2_v5	OK	sha256 9beba5f257fa…, 34 caracteres de ESPACOS
 GLOBAL	-	conjunto matriz_v3	OK	sha256 c0f62eb86ebd…, 188 casos R9A/R10
@@ -162,6 +162,26 @@ GLOBAL	-	conjunto casos_e1_aud1	OK	sha256 5627645b0aee…, 18 casos
 GLOBAL	-	conjunto casos_e1_compl	OK	sha256 e40b9458739d…, 5 casos
 GLOBAL	-	conjunto regressao_e1	OK	sha256 ed0b9695ab74…, 1949 entradas (763 casos, 440 corpus, 217 funções, 529 armazenadas)
 GLOBAL	-	conjunto matriz_e2	OK	sha256 e812677bfe45…, 298 casos
+GLOBAL	-	autoteste E1_PREMISSA: SEM_SEGMENTO: on sem segmento, off com segmento → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: SEM_SEGMENTO: on com segmento, off sem segmento → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: SEM_SEGMENTO: as duas leituras sem segmento → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: SEM_SEGMENTO: as duas leituras com segmento → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: SEM_SEGMENTO: sessões scs divergentes → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G6 só na leitura on → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G6 só na leitura off → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G6 nas duas leituras → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G7 da entrada inteira (-) → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G1 exige o diagnóstico on/off → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G1 ausente → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G8 presente (candidata) → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: G8 ausente → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: SEGUIR com qualquer diagnóstico → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: SEGUIR com decisão OMITIR → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: SEGUIR+SEM_SEGMENTO limpo → aprova	OK	esperado True, obtido True
+GLOBAL	-	autoteste E1_PREMISSA: SEGUIR+SEM_SEGMENTO com segmento só em off → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: G3+G6 com G3 só em on → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: premissa desconhecida → reprova	OK	esperado False, obtido False
+GLOBAL	-	autoteste E1_PREMISSA: regra antiga (só dinamico on) aprovaria on sem / off com: demonstração da lacuna	OK	esperado True, obtido True
 GLOBAL	-	K10 usa exatamente os 34 caracteres do contrato C2 da v5	OK	
 GLOBAL	-	supersede proposto: G8d existe na E1 e R30 no oráculo	OK	
 GLOBAL	-	motor r9 da linha de base = motor da linha de base do v3	OK	43502ea50762…

@@ -1,7 +1,7 @@
 # Registro da aprovação do desenho da E2 (H3-b · R10)
 
 Documento novo, em pasta própria. Nenhum artefato da E2 (`auditoria/h3b-r10-e2-desenho/`), da E1, da v1–v5, da R9
-ou da R9A foi alterado. As declarações "não aprovado" dentro do `DESENHO-E2.md` continuam valendo como registro do
+ou da R9A foi alterado. As declarações "não aprovado" dentro do `../h3b-r10-e2-desenho/DESENHO-E2.md` continuam valendo como registro do
 estado na data em que foram escritas.
 
 ## Decisão
@@ -12,7 +12,7 @@ estado na data em que foram escritas.
 | Decisão registrada | A auditoria independente aprovou o **desenho** da E2 |
 | Objeto aprovado | Branch `auditoria/h3b-r10-e2-desenho`, head `00b0d1b922d5942704a6b5a2390611c6a5209185` (pasta `auditoria/h3b-r10-e2-desenho/`) |
 | Histórico | `f40035e` 1º desenho → `6c1da8f` revisão 1 → `34c46b5`/`d650ed5` revisão 2 → `fd714a2` evidência → `ece8496`/`549ad65`/`c9e755a` revisão 3 → `e0a6191`/`32b2ca8`/`00b0d1b` revisão 4 |
-| Evidência de reprodução | `verifica-desenho-e2.sh` 12/12 em modo estrito (`reproducao-desenho-e2.log`), `SHA256SUMS` |
+| Evidência de reprodução | `../h3b-r10-e2-desenho/verifica-desenho-e2.sh` 12/12 em modo estrito (`../h3b-r10-e2-desenho/reproducao-desenho-e2.log`), `../h3b-r10-e2-desenho/SHA256SUMS` |
 | O que a aprovação cobre | Só o **desenho**. A implementação da E2 não foi autorizada e **não existe código da E2** |
 
 ## Pendências da E2 que seguem abertas e são herdadas pela E3

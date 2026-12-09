@@ -1,8 +1,16 @@
 # Verificador de CONSISTÊNCIA da matriz proposta da E3. NÃO testa comportamento da E3: o código da E3 não existe.
 # Conferências por caso (coluna `conferencia`):
-#   E1_PREMISSA          a sombra da E1 APROVADA (inalterada), rodada agora no PostgreSQL local, confirma o fato que o caso
-#                        pressupõe (SEGUIR = decisão SEGUIR_E2; Gn = portão n acionado nas leituras on e off;
-#                        SEM_SEGMENTO = a E1 não acha segmento dinâmico)
+#   E1_PREMISSA          a sombra da E1 APROVADA (inalterada), rodada agora no PostgreSQL local nas DUAS sessões
+#                        (standard_conforming_strings on e off), confirma o fato que o caso pressupõe em TODAS as leituras
+#                        que se aplicam à natureza da premissa (revisão corretiva 1; ver premissa_ok e os autotestes):
+#                          SEGUIR        decisão SEGUIR_E2 e nenhum diagnóstico, nas duas sessões;
+#                          SEM_SEGMENTO  nenhum segmento dinâmico na leitura léxica on NEM na off, nas duas sessões;
+#                          G2–G7         diagnóstico do portão na leitura léxica on E na off (ou registrado como '-',
+#                                        isto é, da entrada inteira, que vale para as duas), nas duas sessões;
+#                          G1            diagnóstico 'on/off' (o portão compara as leituras), nas duas sessões;
+#                          G8            diagnóstico presente (o G8 é da candidata, não de uma leitura léxica), nas duas
+#                                        sessões;
+#                        e os fatos das duas sessões têm de ser idênticos.
 #   E2_ANOT              o caso da matriz E2 aprovada (00b0d1b) citado em e2_ref existe e a expectativa dele contém e2_contem
 #   ORACULO              a classe esperada na E3 pertence ao esperado_vigente do oráculo v4 para a chave id#grupo; se o caso
 #                        declara CONFLITO, a conferência só passa se o conflito for real (classe fora do aceito) e é contada
@@ -38,10 +46,68 @@ def candidata(m):
     return ast.literal_eval(c)
 # sombra E1 aprovada, rodada aqui (independente da linha de base)
 SB = open('../h3b-r10-e1/sombra-e1.sql', encoding='utf-8').read()
-fim = """select r.id, r.decisao, r.portoes, exists (select 1 from sb_seg_din g where g.id = r.id and g.modo = 'on') as dinamico
+fim = """select r.id, r.decisao, r.portoes,
+  coalesce((select string_agg(distinct d.portao || '@' || d.modo, ',') from sb_diag d where d.id = r.id), '') as diag,
+  exists (select 1 from sb_seg_din g where g.id = r.id and g.modo = 'on') as din_on,
+  exists (select 1 from sb_seg_din g where g.id = r.id and g.modo = 'off') as din_off
 from sb_resultado r order by r.id"""
 ent = [(m['id'], m['entrada'], candidata(m), ast.literal_eval(m['modo_residual'])) for m in M]
 E1 = {s: {r['id']: r for r in linhas(roda(consulta(ent, SB, fim), s)[0])} for s in ('on', 'off')}
+def fatos(r):
+    """Fatos da E1 numa sessão: decisão, {portão: conjunto de leituras do diagnóstico}, segmento por leitura léxica."""
+    d = collections.defaultdict(set)
+    for x in filter(None, r['diag'].split(',')):
+        g, mo = x.split('@', 1); d[g].add(mo)
+    return {'decisao': r['decisao'], 'diag': {k: frozenset(v) for k, v in d.items()},
+            'din': {'on': r['din_on'] == 't', 'off': r['din_off'] == 't'}}
+def premissa_ok(premissa, sessoes):
+    """sessoes: {'on': fatos, 'off': fatos} (sessão = standard_conforming_strings). Devolve (bool, motivo).
+    Cada premissa vale em todas as leituras que se aplicam à sua natureza, e os fatos das duas sessões são iguais."""
+    if set(sessoes) != {'on', 'off'}: return False, 'faltam sessões'
+    if sessoes['on'] != sessoes['off']: return False, 'fatos diferentes entre as sessões scs on e off'
+    for p in premissa.split('+'):
+        for sess, f in sessoes.items():
+            if p == 'SEGUIR':
+                if f['decisao'] != 'SEGUIR_E2' or f['diag']: return False, f'SEGUIR falha na sessão {sess}'
+            elif p == 'SEM_SEGMENTO':
+                for lei in ('on', 'off'):
+                    if f['din'][lei]: return False, f'segmento dinâmico na leitura {lei} (sessão {sess})'
+            elif p in ('G2', 'G3', 'G4', 'G5', 'G6', 'G7'):
+                mo = f['diag'].get(p, frozenset())
+                if not ('-' in mo or {'on', 'off'} <= mo): return False, f'{p} não está nas duas leituras (sessão {sess}: {sorted(mo)})'
+            elif p == 'G1':
+                if 'on/off' not in f['diag'].get('G1', frozenset()): return False, f'G1 ausente (sessão {sess})'
+            elif p == 'G8':
+                if not f['diag'].get('G8'): return False, f'G8 ausente (sessão {sess})'
+            else: return False, 'premissa desconhecida ' + p
+    return True, 'ok nas duas leituras e nas duas sessões'
+def _f(decisao='SEGUIR_E2', diag=None, on=False, off=False):
+    return {'decisao': decisao, 'diag': {k: frozenset(v) for k, v in (diag or {}).items()}, 'din': {'on': on, 'off': off}}
+def _s(f): return {'on': f, 'off': f}
+# AUTOTESTES de premissa_ok (rodam em toda execução; revisão corretiva 1). (nome, premissa, sessões, esperado)
+AUTO = [
+ ('SEM_SEGMENTO: on sem segmento, off com segmento → reprova', 'SEM_SEGMENTO', _s(_f(on=False, off=True)), False),
+ ('SEM_SEGMENTO: on com segmento, off sem segmento → reprova', 'SEM_SEGMENTO', _s(_f(on=True, off=False)), False),
+ ('SEM_SEGMENTO: as duas leituras sem segmento → aprova', 'SEM_SEGMENTO', _s(_f()), True),
+ ('SEM_SEGMENTO: as duas leituras com segmento → reprova', 'SEM_SEGMENTO', _s(_f(on=True, off=True)), False),
+ ('SEM_SEGMENTO: sessões scs divergentes → reprova', 'SEM_SEGMENTO', {'on': _f(), 'off': _f(off=True)}, False),
+ ('G6 só na leitura on → reprova', 'G6', _s(_f('OMITIR', {'G6': {'on'}})), False),
+ ('G6 só na leitura off → reprova', 'G6', _s(_f('OMITIR', {'G6': {'off'}})), False),
+ ('G6 nas duas leituras → aprova', 'G6', _s(_f('OMITIR', {'G6': {'on', 'off'}})), True),
+ ('G7 da entrada inteira (-) → aprova', 'G7', _s(_f('OMITIR', {'G7': {'-'}})), True),
+ ('G1 exige o diagnóstico on/off → aprova', 'G1', _s(_f('OMITIR', {'G1': {'on/off'}})), True),
+ ('G1 ausente → reprova', 'G1', _s(_f('OMITIR', {'G6': {'on', 'off'}})), False),
+ ('G8 presente (candidata) → aprova', 'G8', _s(_f('OMITIR', {'G8': {'sql'}})), True),
+ ('G8 ausente → reprova', 'G8', _s(_f()), False),
+ ('SEGUIR com qualquer diagnóstico → reprova', 'SEGUIR', _s(_f('SEGUIR_E2', {'G8': {'sql'}})), False),
+ ('SEGUIR com decisão OMITIR → reprova', 'SEGUIR', _s(_f('OMITIR')), False),
+ ('SEGUIR+SEM_SEGMENTO limpo → aprova', 'SEGUIR+SEM_SEGMENTO', _s(_f()), True),
+ ('SEGUIR+SEM_SEGMENTO com segmento só em off → reprova', 'SEGUIR+SEM_SEGMENTO', _s(_f(off=True)), False),
+ ('G3+G6 com G3 só em on → reprova', 'G3+G6', _s(_f('OMITIR', {'G3': {'on'}, 'G6': {'on', 'off'}})), False),
+ ('premissa desconhecida → reprova', 'G9', _s(_f()), False),
+ ('regra antiga (só dinamico on) aprovaria on sem / off com: demonstração da lacuna', 'ANTIGA', _s(_f(on=False, off=True)), True),
+]
+def _antiga(sessoes): return not sessoes['on']['din']['on']  # regra da entrega 6943679, mantida só para demonstrar a lacuna
 res = []
 def reg(m, conf, ok, nota=''):
     res.append((m['id'], m['componente'], conf, ok if isinstance(ok, str) else ('OK' if ok else 'FALHA'), nota))
@@ -49,12 +115,9 @@ for m in M:
     for conf in m['conferencia'].split('+'):
         if conf == 'NENHUMA': reg(m, conf, 'SEM_CONFERENCIA', 'depende do código da E3 (injeção de falha ou regra sem oráculo executável)'); continue
         if conf == 'E1_PREMISSA':
-            on, off = E1['on'][m['id']], E1['off'][m['id']]; ok = True
-            for p in m['premissa_e1'].split('+'):
-                if p == 'SEGUIR': ok &= on['decisao'] == 'SEGUIR_E2' and off['decisao'] == 'SEGUIR_E2'
-                elif p == 'SEM_SEGMENTO': ok &= on['dinamico'] == 'f'
-                else: ok &= p in on['portoes'].split(',') and p in off['portoes'].split(',')
-            reg(m, conf, ok, f"E1 on: {on['decisao']} [{on['portoes']}] dinâmico={on['dinamico']}")
+            on = E1['on'][m['id']]
+            ok, mot = premissa_ok(m['premissa_e1'], {s_: fatos(E1[s_][m['id']]) for s_ in ('on', 'off')})
+            reg(m, conf, ok, f"{mot}; E1: {on['decisao']} [{on['diag']}] segmento on={on['din_on']} off={on['din_off']}")
         elif conf == 'E2_ANOT':
             e = E2.get(m['e2_ref']); reg(m, conf, bool(e) and m['e2_contem'] in e['esperado'], e and e['esperado'][:80] or 'caso E2 ausente')
         elif conf == 'ORACULO':
@@ -84,6 +147,9 @@ for c in tsv('conjuntos-regressao-e3.tsv'):
     elif p.endswith('.csv'): n = sum(1 for _ in csv.DictReader(open(p, encoding='utf-8', newline='')))
     else: n = len(tsv(p))
     glob('conjunto ' + c['conjunto'], h == c['sha256'] and str(n) == c['contagem'], f'sha256 {h[:12]}…, {n} {c["unidade"]}')
+for nome, prem, sess, esp in AUTO:
+    obt = _antiga(sess) if prem == 'ANTIGA' else premissa_ok(prem, sess)[0]
+    glob('autoteste E1_PREMISSA: ' + nome, obt == esp, f'esperado {esp}, obtido {obt}')
 k10 = [m for m in M if m['id'] == 'K10'][0]
 glob('K10 usa exatamente os 34 caracteres do contrato C2 da v5', candidata(k10) == V5.ESPACOS and len(V5.ESPACOS) == 34)
 S = tsv('supersede-e3-proposto.tsv')

@@ -1,4 +1,13 @@
-# H3-b · R10 · E3: desenho (especificação), primeira entrega
+# H3-b · R10 · E3: desenho (especificação), revisão corretiva 1
+
+**Revisão corretiva 1 (auditoria independente de 09/12/2026, sobre o head `6943679`).** Só correções documentais e
+nos verificadores desta pasta. Nenhum caso da matriz, nenhuma expectativa e nenhuma decisão D-E3 mudou.
+
+| Item da auditoria | O que mudou | Onde |
+|---|---|---|
+| 1. Premissas ON/OFF | `E1_PREMISSA` conferia `SEM_SEGMENTO` só na leitura léxica on. Agora cada premissa é conferida em todas as leituras que se aplicam à natureza dela: `SEM_SEGMENTO` exige ausência de segmento nas leituras on **e** off; G2–G7 exigem o diagnóstico nas duas leituras (ou da entrada inteira); G1 exige o diagnóstico `on/off`; G8, que é da candidata e não de uma leitura, exige presença; `SEGUIR` exige decisão SEGUIR_E2 sem nenhum diagnóstico. Tudo isso nas duas sessões (`standard_conforming_strings` on e off), cujos fatos têm de ser idênticos. A lógica virou a função pura `premissa_ok`, com 20 autotestes que rodam em toda execução (3 pedidos pela auditoria, 16 de cobertura e 1 que demonstra a lacuna da regra antiga). Nas 98 entradas, as leituras on e off dão o mesmo segmento em todos os casos, e as 92 premissas continuam OK com a regra nova. A linha de base passou a registrar o segmento das duas leituras | `verifica-matriz-e3.py` (`fatos`, `premissa_ok`, `AUTO`), `mede-linha-de-base-e3.py`, §8 |
+| 2. Referências de reprodução | CE3-16 citava "verifica-reproducao-e3.sh", e a §10.2 citava "supersede-e3.tsv", dois arquivos que não existem (nomes antigos, citados aqui só como histórico). Os nomes foram uniformizados para os artefatos publicados (`verifica-desenho-e3.sh`, `supersede-e3-proposto.tsv`). Todas as referências a arquivos foram conferidas: as de outras pastas agora têm o caminho relativo | §10, §10.2, Anexo, `REGISTRO-APROVACAO-E2.md` |
+| 3. Critérios e evidência | Sem mudança de conteúdo. Ficou explícito que a projeção no material real é contagem lexical e não executa regra nenhuma da E3, e que o CE3-7 é medido só na implementação | §6.4, §10 |
 
 Este documento é **só desenho**. A E3 **não está autorizada para implementação**, e não existe nenhuma linha de
 código ou de SQL da E3. Os scripts desta pasta só fazem quatro coisas, todas em sessões read-only do PostgreSQL local:
@@ -22,9 +31,9 @@ Restrições respeitadas nesta entrega:
 | Pasta | `auditoria/h3b-r10-e3-desenho/` (único diretório criado ou alterado) |
 | Registro da aprovação da E2 | [`REGISTRO-APROVACAO-E2.md`](REGISTRO-APROVACAO-E2.md) |
 | Matriz proposta | [`matriz-e3-proposta.tsv`](matriz-e3-proposta.tsv): **98 casos** (25 positivos, 14 negativos, 59 adversariais), registrada no commit `8f21589` **antes** de qualquer medição |
-| Conferência de consistência | 92 casos com conferência executável, 146 conferências OK, **1 conflito declarado** (R30), 0 falha, 6 casos sem conferência; 15 conferências globais OK; **0 testes de comportamento** (§8) |
+| Conferência de consistência | 92 casos com conferência executável, 146 conferências OK, **1 conflito declarado** (R30), 0 falha, 6 casos sem conferência (injeção de falha); 35 conferências globais OK (20 delas são autotestes do verificador); **0 testes de comportamento** (§8) |
 | Linha de base | [`linha-de-base-e3.tsv`](linha-de-base-e3.tsv): E1 aprovada e motor exato da R9 (SHA-256 `43502ea5…`, o mesmo da linha de base do v3) nos 98 casos, leituras on e off |
-| Material real | [`projecao-real-e3.tsv`](projecao-real-e3.tsv): 1.186 entradas reais (217 funções, 529 expressões, 440 corpus) |
+| Material real | [`projecao-real-e3.tsv`](projecao-real-e3.tsv): **contagem lexical** em 1.186 entradas reais (217 funções, 529 expressões, 440 corpus). Não executa nenhuma regra da E3 |
 | PostgreSQL local | 16.15, `server_encoding = UTF8` |
 | PostgreSQL de produção | **Versão e codificação desconhecidas.** Não consultei a produção (§9) |
 
@@ -252,7 +261,7 @@ Os demais pontos:
 
 ### 6.4 Custo no material real (`projecao-real-e3.tsv`)
 
-Contagem lexical nas 1.186 entradas reais. Examinados:
+Contagem **lexical** nas 1.186 entradas reais, feita com o lexer da E1 aprovada por `projeta-real-e3.py`. Ela não executa nenhuma regra da E3 (o código não existe): só localiza as formas que as regras novas tocariam. Examinados:
 
 - 352 `jsonb_build_object`;
 - 22 `set_config`;
@@ -339,14 +348,14 @@ embutidas são idênticas.
 | ARV | 12 | 5 | 4 | 3 | 12 | 12 | 0 | 0 | 0 |
 | **Total** | **98** | 25 | 14 | 59 | 92 | 146 | 1 | 0 | 6 |
 
-Conferências globais: 15 OK, 0 falha. **Testes de comportamento da E3 executados: 0** (o código da E3 não existe).
+Conferências globais: 35 OK, 0 falha. **Testes de comportamento da E3 executados: 0** (o código da E3 não existe).
 <!-- fim: tabela-conferencias-e3.md -->
 
 **O que as conferências provam e o que não provam.**
 
 | Conferência | Prova | Não prova |
 |---|---|---|
-| `E1_PREMISSA` | A premissa do caso sobre a E1 aprovada é verdadeira, nas leituras on e off | O que a E3 vai decidir |
+| `E1_PREMISSA` | A premissa do caso sobre a E1 aprovada é verdadeira em todas as leituras léxicas que se aplicam à natureza dela e nas duas sessões (`premissa_ok`, coberta por 20 autotestes) | O que a E3 vai decidir |
 | `E2_ANOT` | O caso da E2 citado existe e diz o que o caso da E3 consome | Que a E2 implementada produzirá isso |
 | `ORACULO` | A classe projetada é aceita pelo oráculo v4. O caso R30 aparece como CONFLITO | Que a saída da E3 atenderá `deve_sumir`/`deve_permanecer` |
 | `R9_LOCAL_PUBLICADO` | O harness local reproduz a saída publicada da R9 | Nada sobre a E3 |
@@ -426,7 +435,7 @@ da E2) e, de novo, antes de qualquer execução dos blocos em produção. A cons
 | CE3-4 | Cessão do G6 | Y01–Y22 + RC (G6c) | Cede só com C-G6-1…7; mutantes da §10.1 mortos |
 | CE3-5 | Contrato da candidata | 25 casos G8 + `CONTRATO_V5` | Nenhuma candidata ausente, vazia, inválida ou com erro passa; identidade nunca é "vazia" |
 | CE3-6 | R-C1 | 24 casos RC + projeção real | 100 %; contagem real re-medida igual à §6.4 ou diferenças explicadas; E1 inalterada |
-| CE3-7 | Projeção 6.3 | 217 funções, 529 expressões, 440 corpus | Executada em sombra: 0 omissões e 0 máscaras novas nas expressões, os 3 FP reais da r9 resolvidos; toda omissão ou máscara nova explicada uma a uma |
+| CE3-7 | Projeção 6.3 | 217 funções, 529 expressões, 440 corpus | Só na implementação, executada em sombra (a contagem lexical da §6.4 não substitui esta medida): 0 omissões e 0 máscaras novas nas expressões, os 3 FP reais da r9 resolvidos; toda omissão ou máscara nova explicada uma a uma |
 | CE3-8 | Diferenças contra a R9 | Relatório "sai/fica" por literal em 935 + 1.949 | Toda diferença com regra e evidência; **nenhum literal que a R9 mascara e a E3 preserva** sem evidência (a)–(e) |
 | CE3-9 | Oráculo em sombra | Projeção da E3 avaliada pelo C2 da v5 | C1 = 0 vazamento; C2 = 935 menos os conflitos declarados; reprovações listadas |
 | CE3-10 | ON = OFF | Decisões e projeções | Idênticas onde a E1 não acionou G1 |
@@ -435,7 +444,7 @@ da E2) e, de novo, antes de qualquer execução dos blocos em produção. A cons
 | CE3-13 | Desempenho | E1 + E2 + E3 por bloco (tpol) | ≤ 2× R9 e < 30 s; volume de produção continua não medido |
 | CE3-14 | SQL puro e versão | Leitura estática | Invariantes da §2; nenhum recurso acima do PostgreSQL 15 |
 | CE3-15 | Processo | git | Matriz e mutantes congelados antes do código; complementares e supersede em arquivos próprios |
-| CE3-16 | Reprodução | `verifica-reproducao-e3.sh` | 100 %; consistência separada de comportamento; totais gerados |
+| CE3-16 | Reprodução | `verifica-desenho-e3.sh`, estendido no commit de congelamento com os testes de comportamento | 100 %; consistência separada de comportamento; totais gerados |
 
 ### 10.1 Mutantes obrigatórios (escritos antes da 1ª execução completa)
 
@@ -484,7 +493,7 @@ Mais um mutante por regra R1–R9, por evidência (a)–(f) e por passo da §2.1
   - antes do código, o commit "congela E3" traz a matriz com os ajustes do auditor, os mutantes da §10.1, a linha
     de base da E1 e da R9 nesses casos e o verificador;
   - a reprodução confere, por `git diff <congelamento> HEAD`, que nada disso mudou;
-  - expectativa corrigida só por `supersede-e3.tsv`, com justificativa.
+  - expectativa corrigida só por `supersede-e3-proposto.tsv` (ou pelo arquivo que o auditor indicar ao aprová-lo), com justificativa e aprovação.
 - **Relatório:** separa conferência de consistência de teste de comportamento e lista os conflitos declarados à
   parte.
 - **Protocolo de evidência em duas fases** (o mesmo da E2): commit de conteúdo → execução `MODO=gerar` → commit de
@@ -581,6 +590,7 @@ Ficam abertos:
 | `conjuntos-regressao-e3.tsv` | Conjuntos de regressão com SHA-256 e contagem |
 | `supersede-e3-proposto.tsv` | G8d (proposto) e R30 (conflito, sem proposta) |
 | `verifica-desenho-e3.sh`, `reproducao-desenho-e3.log`, `SHA256SUMS` | Reprodução em duas fases e hashes |
+| `confere-referencias-e3.py` | Confere que todo arquivo citado nos documentos existe no caminho citado (revisão corretiva 1) |
 
 **Reprodução:**
 
@@ -591,7 +601,7 @@ PSQL="runuser -u postgres -- psql" bash auditoria/h3b-r10-e3-desenho/verifica-de
 ```
 
 O PostgreSQL local precisa ter o banco `t3`, onde rodam a sombra da E1 e o motor da R9 (é o banco padrão de
-`sombra_comum.py`).
+`../h3b-r10-e1/sombra_comum.py`).
 
 **Protocolo:**
 

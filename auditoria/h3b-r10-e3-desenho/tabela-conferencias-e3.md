@@ -8,4 +8,4 @@
 | ARV | 12 | 5 | 4 | 3 | 12 | 12 | 0 | 0 | 0 |
 | **Total** | **98** | 25 | 14 | 59 | 92 | 146 | 1 | 0 | 6 |
 
-Conferências globais: 15 OK, 0 falha. **Testes de comportamento da E3 executados: 0** (o código da E3 não existe).
+Conferências globais: 35 OK, 0 falha. **Testes de comportamento da E3 executados: 0** (o código da E3 não existe).
