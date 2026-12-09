@@ -272,8 +272,8 @@ export function HomeIntelligence({
                 </p>
                 {live && (
                   <span className="relative flex size-1.5 shrink-0 translate-y-[-1px]">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75" />
-                    <span className="relative inline-flex rounded-full size-1.5 bg-amber-300" />
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75" />
+                    <span className="relative inline-flex rounded-full size-1.5 bg-warning" />
                   </span>
                 )}
               </div>
