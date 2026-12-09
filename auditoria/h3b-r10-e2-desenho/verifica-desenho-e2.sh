@@ -11,10 +11,11 @@ chk "diff desde o head aprovado da E1 só em auditoria/h3b-r10-e2-desenho/" "[ -
 chk "artefatos da E1 intactos (SHA256SUMS da E1)" "(cd ../h3b-r10-e1 && sha256sum -c --quiet SHA256SUMS)"
 python3 gen_matriz_e2.py > matriz-e2-proposta.tsv
 chk "matriz regenerada idêntica" "mesmo matriz-e2-proposta.tsv"
-chk "matriz conferida no PostgreSQL e no material publicado" "python3 verifica-matriz-e2.py \"$AUD\""
+chk "matriz conferida no PostgreSQL e no material publicado (conferências de consistência, não testes da E2)" "python3 verifica-matriz-e2.py \"$AUD\""
+chk "resultado da verificação idêntico (resultado-verificacao-e2.tsv)" "mesmo resultado-verificacao-e2.tsv"
 python3 extrai-identificadores-e2.py > /dev/null
 chk "inventário de identificadores reais idêntico" "mesmo inventario-identificadores-reais.tsv"
 python3 projeta-exposicao-e2.py > /dev/null
-chk "projeção de exposição idêntica (794 pares, todos NENHUM)" "mesmo projecao-exposicao-e2.tsv && [ \"\$(awk -F'\t' 'NR>1 && \$5!=\"NENHUM\"' projecao-exposicao-e2.tsv | wc -l)\" = 0 ]"
+chk "projeção de exposição idêntica (902 pares em 4 formas adjacentes, todos NENHUM)" "mesmo projecao-exposicao-e2.tsv && [ \"\$(awk -F'\t' 'NR>1' projecao-exposicao-e2.tsv | wc -l)\" = 902 ] && [ \"\$(awk -F'\t' 'NR>1 && \$5!=\"NENHUM\"' projecao-exposicao-e2.tsv | wc -l)\" = 0 ]"
 rm -rf __pycache__ ../h3b-r10-e1/__pycache__
 echo "verificações: $ok/$tot"; [ "$ok" = "$tot" ]

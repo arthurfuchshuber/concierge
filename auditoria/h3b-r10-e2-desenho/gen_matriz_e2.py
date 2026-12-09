@@ -1,18 +1,22 @@
 # Matriz PROPOSTA de casos da E2 (desenho; ainda NÃO congelada para implementação — ver DESENHO-E2.md §5).
 # Uso: python3 gen_matriz_e2.py > matriz-e2-proposta.tsv
-# Colunas: id, componente, natureza (positivo|negativo|adversarial), entrada, contexto, esperado, justificativa, origem.
+# Colunas: id, componente, natureza (positivo|negativo|adversarial), entrada, contexto, esperado, justificativa, origem,
+#   conferencia = o que verifica-matriz-e2.py consegue conferir HOJE sem código da E2 (consistência da especificação):
+#   PG_VALOR | PG_REJEITA | PG_TIPO_BIT | E1_G5_E_PG_ACEITA | V3_NOME | E1_LEX | E1_SEGMENTO_DINAMICO | PUBLICADO |
+#   FORMA | NENHUMA. Nenhuma delas testa comportamento da E2 (que não existe): ver DESENHO-E2.md §3.
 #   DEC   decodificação de literal: esperado = valor (JSON) | REJEITADO (o PostgreSQL recusa) | NAO_DECODIFICAR (G5
 #         mantém a omissão) | NAO_TEXTO; contexto = scs da sessão. Conferido no PostgreSQL por verifica-matriz-e2.py.
 #   NOME  classe do nome pela 5.3 do v3 (FORTE|AMBIGUO|FRACO|NENHUM, grafia do nomes-r10-v3.tsv); contexto = forma (sem aspas | entre aspas).
 #   PAPEL papel da coluna pela 5.4 (lista exata) e, quando houver, a sensibilidade.
 #   POS   posição sintática do identificador ou literal indicado no contexto.
 #   DOBRA dobra de constantes concatenadas: esperado = valor (JSON) | NAO_DOBRAVEL.
-#   DIN   anotação do segmento com concatenação dinâmica: SENSIVEL_POR_NOME | SENSIVEL_POR_FRAGMENTO | ambos | NEUTRO.
+#   DIN   anotação do segmento dinâmico: ASSOC=EXATA(<via>:<alvo>)|INDETERMINADO(<motivo>); NOME=SENSIVEL|NEUTRO|-;
+#         FRAG=SENSIVEL(<x>)|NEUTRO. Sensibilidade por nome só com associação EXATA (DESENHO-E2.md §2.6).
 #   ALIN  alinhamento texto × saída da R9: R9_COBRE | R9_NAO_COBRE | INDETERMINADO; contexto = candidata (saída r9).
 import json
 L = []
-def c(i, comp, nat, ent, ctx, esp, just, orig='E2'):
-    L.append((i, comp, nat, ent, ctx, esp, just, orig))
+def c(i, comp, nat, ent, ctx, esp, just, orig='E2', conf=None):
+    L.append([i, comp, nat, ent, ctx, esp, just, orig, conf])
 J = lambda s: json.dumps(s, ensure_ascii=False)
 # ---------------- DEC ----------------
 c('D01','DEC','adversarial',r"E'p\x61ssword'",'scs=on',J('password'),'escape hexadecimal esconde nome FORTE')
@@ -89,6 +93,11 @@ c('N44','NOME','adversarial','pаssword','sem aspas (а = U+0430)','AMBIGUO','pr
 c('N45','NOME','adversarial','api key','entre aspas','FORTE','proposta D-E2-4: espaço como separador em identificador entre aspas')
 c('N46','NOME','adversarial','session_user','sem aspas','NENHUM','proposta D-E2-5: função SQL sem parênteses; pela regra literal do v3 daria AMBÍGUO')
 c('N47','NOME','adversarial','city_key','sem aspas','AMBIGUO','código real; key de negócio fora da lista (risco R-N1; D-E2-7)')
+c('N48','NOME','adversarial',r'U&"p\0061ssword"','identificador Unicode com escape','FORTE','decodifica o identificador (password) e classifica; o G5 da E1 continua acionando (u&_com_escape) — a classe é anotação, não libera', conf='E1_G5')
+c('N49','NOME','adversarial','U&"p!0061ssword" UESCAPE \'!\'','identificador Unicode com UESCAPE','INDETERMINADO','UESCAPE não é decodificado; classe INDETERMINADO (nunca NENHUM); G5 da E1 aciona (uescape)', conf='E1_G5')
+c('N50','NOME','adversarial',r'U&"p\D800ssword"','identificador Unicode com substituto isolado','INDETERMINADO','escape inválido: não decodifica, não classifica como NENHUM; G5 da E1 aciona', conf='E1_G5')
+c('N51','NOME','negativo','U&"status"','identificador Unicode sem escape','NENHUM','sem barra invertida: tratado como identificador entre aspas comum', conf='NENHUMA')
+c('N52','NOME','adversarial','api_kеy','sem aspas (е = U+0435)','AMBIGUO','homóglifo (D-E2-3)')
 # ---------------- PAPEL ----------------
 for i, (n, ctx, esp, j) in enumerate([
   ('key','sem aspas','CHAVE','lista exata'), ('KEY','sem aspas','CHAVE','sem aspas o PostgreSQL dobra para minúsculas'),
@@ -100,6 +109,11 @@ for i, (n, ctx, esp, j) in enumerate([
   ('setting_name','sem aspas','CHAVE','lista exata'), ('key_name','sem aspas','DESCONHECIDO; sensibilidade FRACO','fora da lista exata'),
   ('secret_value','sem aspas','DESCONHECIDO; sensibilidade FORTE ⇒ VALOR sensível','invariante 1 da 5.4'),
   ('"value "','entre aspas','DESCONHECIDO','espaço no nome: não é value'), ('role','sem aspas','CLASSIFICADOR','lista exata'),
+  ('t.Key','qualificado sem aspas','CHAVE','sem aspas dobra: key'), ('"T"."key"','qualificado entre aspas','CHAVE','último componente key'),
+  ('"T"."Key"','qualificado entre aspas','DESCONHECIDO','Key entre aspas ≠ key'), ('s.t.value','qualificado em 3 partes','VALOR','último componente'),
+  ('kеy','sem aspas (е = U+0435)','DESCONHECIDO','homóglifo não entra na lista exata'), ('v_value','sem aspas','DESCONHECIDO','prefixo v_ só é removido para sensibilidade, não para papel'),
+  ('k','sem aspas','CHAVE','lista exata'), ('v','sem aspas','VALOR','lista exata'), (r'U&"k\0065y"','identificador Unicode','CHAVE (anotação)','decodifica para key; G5 da E1 continua acionando (o campo segue omitido)'),
+  ('keys','sem aspas','DESCONHECIDO','plural fora da lista exata'), ('type_','sem aspas','DESCONHECIDO','sufixo _ fora da lista exata'),
 ]):
     c(f'P{i+1:02d}', 'PAPEL', 'positivo' if not esp.startswith('DESCONHECIDO') else 'negativo', n, ctx, esp, j)
 # ---------------- POS ----------------
@@ -118,8 +132,33 @@ for i, (s, alvo, esp, j) in enumerate([
   ('select "password"(x)', '"password"', 'FUNCAO', 'identificador entre aspas seguido de ('),
   ("select 1 where t.password = 'x'", 'password', 'OPERANDO_COMPARACAO', 'membro qualificado antes de ='),
   ("update t set api_key = 'x'", 'api_key', 'ALVO_SET', 'SET col ='),
+  ("select 1 -- api_key = 'x'", 'api_key', 'NAO_IDENTIFICADOR', 'dentro de comentário de linha: não é identificador'),
+  ("select 1 /* where api_key = 'x' */", 'api_key', 'NAO_IDENTIFICADOR', 'dentro de comentário de bloco'),
+  ("select 'api_key = x'", 'api_key', 'NAO_IDENTIFICADOR', 'dentro de literal'),
+  ("select $$api_key := 'x'$$", 'api_key', 'NAO_IDENTIFICADOR', 'dentro de corpo dólar opaco (não $function$)'),
+  ("select 1 where s.t.api_key = 'x'", 'api_key', 'OPERANDO_COMPARACAO', 'nome qualificado em 3 partes'),
+  ("select 1 where g(api_key) = 'x'", 'api_key', 'ARGUMENTO_FUNCAO', 'aninhado: o operando da comparação é g(...), não api_key'),
+  ("select 1 where (api_key) = 'x'", 'api_key', 'OPERANDO_COMPARACAO', 'parêntese de agrupamento não muda a posição'),
+  ("select 1 where api_key::text = 'x'", 'api_key', 'OPERANDO_COMPARACAO', 'cast antes do operador'),
+  ("select 1 where 'x' = api_key", 'api_key', 'OPERANDO_COMPARACAO', 'literal à esquerda'),
+  ("select 1 where api_key >= 'x'", 'api_key', 'OPERANDO_ORDEM', '>= não é gatilho de R2 (não confundir com =>)'),
+  ("select api_key || 'x'", 'api_key', 'OPERANDO_CONCAT', 'concatenação não é comparação'),
+  ("select 1 from t order by api_key", 'api_key', 'OUTRA', 'ORDER BY: posição sem gatilho'),
+  ("select api_key from t where api_key is null", 'api_key', 'OUTRA', 'IS NULL: sem literal; sem gatilho'),
+  ("select coalesce(api_key, '')", 'api_key', 'ARGUMENTO_FUNCAO', 'argumento de função: sem gatilho direto'),
+  ("declare v_token text := 'x';", 'v_token', 'ALVO_DECLARACAO', 'DECLARE nome tipo := valor (o tipo fica entre alvo e operador)'),
+  ("alter role r password 'x'", 'password', 'OPCAO_COMANDO_SENSIVEL', 'palavra-chave PASSWORD de CREATE/ALTER ROLE/USER: o literal seguinte é segredo'),
+  ("select \"user\" from t", '"user"', 'OUTRA', 'entre aspas é coluna, não a função user'),
+  ("select user", 'user', 'FUNCAO_SEM_PARENTESES', 'palavra reservada sem aspas (D-E2-5)'),
+  ("select 1 where api_kеy = 'x'", 'api_kеy', 'OPERANDO_COMPARACAO', 'homóglifo (е cirílico): posição normal; classe AMBIGUO por D-E2-3'),
+  ("select f(x => 1) where api_key => 'x'", 'api_key', 'OUTRA', '=> fora de lista de argumentos não é parâmetro nomeado (erro de sintaxe no PG; não é gatilho)'),
+  ('select U&"p\\0061ssword" from t', 'U&"p\\0061ssword"', 'OUTRA', 'identificador Unicode no select-list; classe FORTE por N48; G5 continua'),
 ]):
-    c(f'Q{i+1:02d}', 'POS', 'positivo', s, alvo, esp, j)
+    GAT = {'OPERANDO_COMPARACAO', 'ALVO_ATRIBUICAO', 'ALVO_SET', 'ALVO_DECLARACAO', 'PARAMETRO_NOMEADO', 'CHAVE_JSON',
+           'ARG_CONSTRUTOR_CHAVE', 'OPCAO_COMANDO_SENSIVEL'}
+    ADV = ('homóglifo', 'aninhado', '=>', 'Unicode', 'PASSWORD', 'dólar', 'entre aspas é coluna', 'comentário', 'literal', '>=')
+    nat = 'adversarial' if any(k in j for k in ADV) else ('positivo' if esp in GAT else 'negativo')
+    c(f'Q{i+1:02d}', 'POS', nat, s, alvo, esp, j)
 # ---------------- DOBRA ----------------
 for i, (s, esp, nat, j) in enumerate([
   ("'pa' || 'ssword'", J('password'), 'adversarial', 'nome FORTE partido em dois literais'),
@@ -139,23 +178,51 @@ for i, (s, esp, nat, j) in enumerate([
 ]):
     c(f'F{i+1:02d}', 'DOBRA', nat, s, '-', esp, j)
 # ---------------- DIN ----------------
+# Associação EXATA (DESENHO-E2.md §2.6): (1) alvo de := / SET col = / DECLARE := / AS alias cuja expressão à direita É o
+# segmento (só parênteses de agrupamento, casts e a própria cadeia || no caminho); (2) chave irmã literal do argumento
+# ímpar anterior em jsonb_build_object/json_build_object, e chaves ancestrais de construtores aninhados diretamente;
+# (3) operando do outro lado de = / <> quando o segmento é o operando inteiro. Qualquer outra coisa → INDETERMINADO.
 for i, (s, esp, nat, j, o) in enumerate([
-  ("api_key := ('abcp') || ('def123p');", 'SENSIVEL_POR_NOME (alvo api_key FORTE)', 'adversarial', 'FN C03 da E1', 'regressão C03#r8'),
-  ("api_key := ('abcq')::text || (('defq'))::text;", 'SENSIVEL_POR_NOME (alvo api_key FORTE)', 'adversarial', 'FN C24 da E1', 'regressão C24#r8'),
-  ("v_auth_hint := 'abc9' || v_mid || 'def9';", 'SENSIVEL_POR_NOME (alvo v_auth_hint AMBIGUO)', 'adversarial', 'FN C06 da E1', 'regressão C06#r8'),
-  ("v := jsonb_build_object('apikey', v_p || 'def4');", 'SENSIVEL_POR_NOME (chave irmã apikey FORTE)', 'adversarial', 'FN C11 da E1', 'regressão C11#r8'),
-  ("api_key := v_prefix || 'tailsecret9';", 'SENSIVEL_POR_NOME+FRAGMENTO', 'positivo', 'conflito G6 C07', 'regressão C07#r8'),
-  ("h := jsonb_build_object('Authorization', 'Bearer ' || v_key);", 'SENSIVEL_POR_NOME+FRAGMENTO (chave irmã Authorization)', 'positivo', 'conflito G6 C17', 'regressão C17#r8'),
-  ("headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key)", 'SENSIVEL_POR_NOME+FRAGMENTO (chave irmã Authorization)', 'positivo', 'conflito G6 T18', 'regressão T18#r7'),
-  ("jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))", 'SENSIVEL_POR_NOME+FRAGMENTO (chave irmã Authorization)', 'positivo', 'conflito G6 F05', 'regressão F05#157-sql'),
-  ("execute 'alter role app_user password ' || quote_literal('rzquotelit');", 'SENSIVEL_POR_FRAGMENTO (password no comando)', 'positivo', 'conflito G6 R30 (2ª instrução)', 'regressão R30#r8-complemento'),
-  ("v_msg := 'reservation ' || p_id;", 'NEUTRO', 'negativo', 'padrão de código real (corpus:111)', 'corpus'),
-  ("v_result := 'insert' || v_op;", 'NEUTRO', 'negativo', 'padrão de código real (corpus:7)', 'corpus'),
-  ("v_label := 'max' || 'tokens' || v_n;", 'NEUTRO', 'negativo', 'dobra em maxtokens (FRACO)', 'E2'),
-  ("v_note := 'not' || ' priced' || v_x;", 'NEUTRO', 'negativo', 'FP potencial da E1 (otp por continência) desaparece', 'revisão E1'),
-  ("v_x := 'pin' || v_code;", 'SENSIVEL_POR_FRAGMENTO (pin)', 'positivo', 'núcleo pin no literal', 'E2'),
-  ("v_url := 'https://h/?token=' || v_tok;", 'SENSIVEL_POR_FRAGMENTO (token na query)', 'adversarial', 'nome dentro de URL', 'E2'),
-  ("v_city_key := 'sp-' || v_n;", 'SENSIVEL_POR_NOME (alvo city_key AMBIGUO)', 'adversarial', 'risco R-N1: key de negócio vira sensível', 'código real'),
+  ("api_key := ('abcp') || ('def123p');", 'ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO', 'adversarial', 'FN C03 da E1', 'regressão C03#r8'),
+  ("api_key := ('abcq')::text || (('defq'))::text;", 'ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO', 'adversarial', 'FN C24 da E1 (casts no caminho)', 'regressão C24#r8'),
+  ("v_auth_hint := 'abc9' || v_mid || 'def9';", 'ASSOC=EXATA(atribuicao:v_auth_hint); NOME=SENSIVEL; FRAG=NEUTRO', 'adversarial', 'FN C06 da E1', 'regressão C06#r8'),
+  ("v := jsonb_build_object('apikey', v_p || 'def4');", 'ASSOC=EXATA(chave_irma:apikey); NOME=SENSIVEL; FRAG=NEUTRO', 'adversarial', 'FN C11 da E1', 'regressão C11#r8'),
+  ("api_key := v_prefix || 'tailsecret9';", 'ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=SENSIVEL(secret)', 'positivo', 'conflito G6 C07', 'regressão C07#r8'),
+  ("h := jsonb_build_object('Authorization', 'Bearer ' || v_key);", 'ASSOC=EXATA(chave_irma:Authorization); NOME=SENSIVEL; FRAG=SENSIVEL(bearer)', 'positivo', 'conflito G6 C17', 'regressão C17#r8'),
+  ("headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key)", 'ASSOC=EXATA(chave_irma:Authorization); NOME=SENSIVEL; FRAG=SENSIVEL(bearer)', 'positivo', 'conflito G6 T18 (chave irmã é o 3º argumento, não o 1º)', 'regressão T18#r7'),
+  ("jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_key'))", 'ASSOC=EXATA(chave_irma:Authorization); NOME=SENSIVEL; FRAG=SENSIVEL(bearer)', 'positivo', 'conflito G6 F05 (a comparação name = ... da subconsulta é independente)', 'regressão F05#157-sql'),
+  ("execute 'alter role app_user password ' || quote_literal('rzquotelit');", 'ASSOC=INDETERMINADO(sem_alvo); NOME=-; FRAG=SENSIVEL(password)', 'positivo', 'conflito G6 R30 (2ª instrução): EXECUTE não tem alvo', 'regressão R30#r8-complemento'),
+  ("v_msg := 'reservation ' || p_id;", 'ASSOC=EXATA(atribuicao:v_msg); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'padrão de código real (corpus:111)', 'corpus'),
+  ("v_result := 'insert' || v_op;", 'ASSOC=EXATA(atribuicao:v_result); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'padrão de código real (corpus:7)', 'corpus'),
+  ("v_label := 'max' || 'tokens' || v_n;", 'ASSOC=EXATA(atribuicao:v_label); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'dobra em maxtokens (FRACO)', 'E2'),
+  ("v_note := 'not' || ' priced' || v_x;", 'ASSOC=EXATA(atribuicao:v_note); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'FP potencial da E1 (otp por continência) desaparece', 'revisão E1'),
+  ("v_x := 'pin' || v_code;", 'ASSOC=EXATA(atribuicao:v_x); NOME=NEUTRO; FRAG=SENSIVEL(pin)', 'positivo', 'núcleo pin no literal', 'E2'),
+  ("v_url := 'https://h/?token=' || v_tok;", 'ASSOC=EXATA(atribuicao:v_url); NOME=NEUTRO; FRAG=SENSIVEL(token)', 'adversarial', 'nome dentro de URL', 'E2'),
+  ("v_city_key := 'sp-' || v_n;", 'ASSOC=EXATA(atribuicao:v_city_key); NOME=SENSIVEL; FRAG=NEUTRO', 'adversarial', 'risco R-N1: key de negócio vira sensível', 'código real'),
+  # --- revisão corretiva: múltiplas atribuições, subconsultas, aninhamento, comparações independentes
+  ("update t set api_key = 'k', note = 'a' || v;", 'ASSOC=EXATA(set:note); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'duas atribuições na mesma instrução: o segmento é de note, não de api_key', 'E2'),
+  ("update t set note = 'a' || v, api_key = 'k';", 'ASSOC=EXATA(set:note); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'ordem invertida', 'E2'),
+  ("update t set api_key = 'a' || v, note = 'k';", 'ASSOC=EXATA(set:api_key); NOME=SENSIVEL; FRAG=NEUTRO', 'positivo', 'a atribuição certa é a sensível', 'E2'),
+  ("v_y := 'a' || v; api_key := 'k';", 'ASSOC=EXATA(atribuicao:v_y); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'atribuição sensível na instrução seguinte não contamina', 'E2'),
+  ("api_key := coalesce('a' || v, 'b');", 'ASSOC=INDETERMINADO(funcao_no_caminho); NOME=-; FRAG=NEUTRO', 'adversarial', 'função entre alvo e segmento: não se infere', 'E2'),
+  ("api_key := (select 'a' || v from t);", 'ASSOC=INDETERMINADO(subconsulta); NOME=-; FRAG=NEUTRO', 'adversarial', 'segmento dentro de subconsulta', 'E2'),
+  ("v_x := (select 'a' || v from t where api_key = 'k');", 'ASSOC=INDETERMINADO(subconsulta); NOME=-; FRAG=NEUTRO', 'adversarial', 'comparação sensível na mesma subconsulta não associa', 'E2'),
+  ("select 1 from t where api_key = 'k' and note = 'a' || v;", 'ASSOC=EXATA(comparacao:note); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'comparações independentes no mesmo WHERE', 'E2'),
+  ("select 1 from t where note = 'a' || v and api_key = 'k';", 'ASSOC=EXATA(comparacao:note); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'ordem invertida', 'E2'),
+  ("select 1 from t where api_key = 'a' || v;", 'ASSOC=EXATA(comparacao:api_key); NOME=SENSIVEL; FRAG=NEUTRO', 'positivo', 'segmento é o operando inteiro', 'E2'),
+  ("select 1 from t where 'a' || v = api_key;", 'ASSOC=EXATA(comparacao:api_key); NOME=SENSIVEL; FRAG=NEUTRO', 'positivo', 'operando à esquerda', 'E2'),
+  ("select 1 from t where api_key in ('a' || v, 'b');", 'ASSOC=INDETERMINADO(lista); NOME=-; FRAG=NEUTRO', 'adversarial', 'lista IN: associação fica para R6 na E3', 'E2'),
+  ("select 1 from t where api_key = 'a' || v || 'b' and x = 1;", 'ASSOC=EXATA(comparacao:api_key); NOME=SENSIVEL; FRAG=NEUTRO', 'positivo', 'AND fecha o operando', 'E2'),
+  ("select 1 from t where api_key = upper('a' || v);", 'ASSOC=INDETERMINADO(funcao_no_caminho); NOME=-; FRAG=NEUTRO', 'adversarial', 'função envolve o segmento', 'E2'),
+  ("select jsonb_build_object('apikey', 'x', 'note', 'a' || v);", 'ASSOC=EXATA(chave_irma:note); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'chave irmã é a do par, não a primeira do construtor', 'E2'),
+  ("select jsonb_build_object(v_k, 'a' || v);", 'ASSOC=INDETERMINADO(chave_nao_literal); NOME=-; FRAG=NEUTRO', 'adversarial', 'chave vinda de variável', 'E2'),
+  ("select jsonb_build_object('note', jsonb_build_object('apikey', 'a' || v));", 'ASSOC=EXATA(chave_irma:apikey); NOME=SENSIVEL; FRAG=NEUTRO', 'positivo', 'construtor aninhado: a chave irmã é a do construtor interno', 'E2'),
+  ("select jsonb_build_object('apikey', jsonb_build_object('n', 'a' || v));", 'ASSOC=EXATA(chave_ancestral:apikey); NOME=SENSIVEL; FRAG=NEUTRO', 'adversarial', 'chave ancestral sensível em construtores diretamente aninhados', 'E2'),
+  ("select jsonb_build_object('apikey', 'x') || jsonb_build_object('n', 'a' || v);", 'ASSOC=EXATA(chave_irma:n); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'construtores irmãos concatenados não se associam', 'E2'),
+  ("select 'a' || v as api_key;", 'ASSOC=EXATA(alias:api_key); NOME=SENSIVEL; FRAG=NEUTRO', 'positivo', 'alias da expressão', 'E2'),
+  ("select 'a' || v as note, api_key from t;", 'ASSOC=EXATA(alias:note); NOME=NEUTRO; FRAG=NEUTRO', 'negativo', 'coluna sensível vizinha no select-list', 'E2'),
+  ("perform f(api_key, 'a' || v);", 'ASSOC=INDETERMINADO(argumento_de_funcao); NOME=-; FRAG=NEUTRO', 'adversarial', 'argumento vizinho de função desconhecida não associa', 'E2'),
+  ("select case when api_key = 'k' then 'a' || v end;", 'ASSOC=INDETERMINADO(case); NOME=-; FRAG=NEUTRO', 'adversarial', 'CASE: associação é R5 na E3', 'E2'),
 ]):
     c(f'G{i+1:02d}', 'DIN', nat, s, '-', esp, j, o)
 # ---------------- ALIN ----------------
@@ -173,7 +240,19 @@ for i, (s, cand, esp, nat, j) in enumerate([
   ("api_key := 'a' || v;", None, 'INDETERMINADO', 'adversarial', 'candidata ausente (falha fechada, cf. G8 na E3)'),
 ]):
     c(f'A{i+1:02d}', 'ALIN', nat, s, 'candidata=' + ('NULL' if cand is None else cand), esp, j)
-print('id\tcomponente\tnatureza\tentrada\tcontexto\tesperado\tjustificativa\torigem')
+def conferencia(x):
+    i, comp, nat, ent, ctx, esp, just, orig, conf = x
+    if conf: return conf
+    if comp == 'DEC': return {'REJEITADO': 'PG_REJEITA', 'NAO_TEXTO': 'PG_TIPO_BIT', 'NAO_DECODIFICAR': 'E1_G5_E_PG_ACEITA'}.get(esp, 'PG_VALOR')
+    if comp == 'DOBRA': return 'FORMA' if esp == 'NAO_DOBRAVEL' else 'PG_VALOR'
+    if comp == 'PAPEL' and ent.startswith('U&'): return 'E1_G5'
+    if comp == 'NOME': return 'V3_NOME?'
+    if comp == 'POS': return 'E1_LEX'
+    if comp == 'DIN': return 'E1_SEGMENTO_DINAMICO+PUBLICADO' if orig.startswith('regressão') else 'E1_SEGMENTO_DINAMICO'
+    if comp == 'ALIN': return 'PUBLICADO' if nat == 'positivo' else 'NENHUMA'
+    return 'NENHUMA'
+for x in L: x[8] = conferencia(x)
+print('id\tcomponente\tnatureza\tentrada\tcontexto\tesperado\tjustificativa\torigem\tconferencia')
 for x in L:
     assert all('\t' not in str(y) and '\n' not in str(y) for y in x), x
     print('\t'.join(x))
