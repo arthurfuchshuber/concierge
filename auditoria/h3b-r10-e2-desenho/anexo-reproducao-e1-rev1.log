@@ -1,0 +1,72 @@
+OK    commit da pasta de auditoria = 2e59ed3
+OK    entradas congeladas (23 arquivos) por SHA-256
+OK    diff base..HEAD só em auditoria/h3b-r10-e1/
+OK    casos congelados no commit c6f1512 (antes do código) iguais aos atuais
+OK    casos-e1.jsonl regenerado idêntico
+OK    casos-e1-compl.jsonl regenerado idêntico
+OK    casos de auditoria 1 congelados em d34ed61 (antes da correção) iguais aos atuais
+OK    casos-e1-aud1.jsonl regenerado idêntico
+sombra-e1.sql 6771ac7d0195f650f053dfcace22e48c359e4117b4d92d0a067bd1476a50cb7f residuos 61
+OK    sombra-e1.sql regenerado idêntico (inclui leitura estática de barras invertidas)
+casos 83 conferem 83 falhas 0
+complementares 5 conferem 5 falhas 0
+auditoria1 18 conferem 18 falhas 0
+sessão on = off (byte a byte): True
+OK    83/83 casos congelados conferem
+OK    5/5 casos complementares (pós-mutantes) conferem
+OK    18/18 casos de auditoria 1 (G7) conferem
+OK    casos: sessão on = off
+OK    casos: saídas idênticas às publicadas
+OK    regressão 1.949: saídas idênticas às publicadas
+OK    regressão: resumo idêntico (fora tempo_s), 0 perda, on = off
+OK    fuzz 4.000: resumo idêntico, reconstrução 4.000/4.000, G1 coerente, on = off
+OK    G5 × PostgreSQL: 0 literal rejeitado sem G5/G2, saídas idênticas
+OK    G7 exaustivo: 21.844 sequências de delimitadores iguais à pilha de referência
+OK    análise dos 12 falsos positivos do G5 idêntica
+OK    análise do G6/sb_frag idêntica
+1 on {'t_r9_s': 3.405, 't_sombra_s': 0.122, 'razao': 1.036, 'total_s': 3.527, 'saida_r9_igual_publicada_r9a': True, 'datas_normalizadas': 0, 'saida_r9_na_mesma_transacao_igual': True, 'campos_sql_analisados': 79, 'omitir': 0, 'sha256_saida_r9': 'b6d37107b37e685d'}
+1 off {'t_r9_s': 3.501, 't_sombra_s': 0.121, 'razao': 1.035, 'total_s': 3.622, 'saida_r9_igual_publicada_r9a': True, 'datas_normalizadas': 0, 'saida_r9_na_mesma_transacao_igual': True, 'campos_sql_analisados': 79, 'omitir': 0, 'sha256_saida_r9': 'b6d37107b37e685d'}
+2 on {'t_r9_s': 0.798, 't_sombra_s': 0.254, 'razao': 1.318, 'total_s': 1.051, 'saida_r9_igual_publicada_r9a': True, 'datas_normalizadas': 0, 'saida_r9_na_mesma_transacao_igual': True, 'campos_sql_analisados': 19, 'omitir': 0, 'sha256_saida_r9': '2b964845466e6f92'}
+2 off {'t_r9_s': 0.801, 't_sombra_s': 0.263, 'razao': 1.329, 'total_s': 1.064, 'saida_r9_igual_publicada_r9a': True, 'datas_normalizadas': 0, 'saida_r9_na_mesma_transacao_igual': True, 'campos_sql_analisados': 19, 'omitir': 0, 'sha256_saida_r9': '2b964845466e6f92'}
+3 on {'t_r9_s': 0.238, 't_sombra_s': 0.046, 'razao': 1.194, 'total_s': 0.284, 'saida_r9_igual_publicada_r9a': True, 'datas_normalizadas': 2, 'saida_r9_na_mesma_transacao_igual': True, 'campos_sql_analisados': 0, 'omitir': 0, 'sha256_saida_r9': 'f69e8f9dc2e56569'}
+3 off {'t_r9_s': 0.236, 't_sombra_s': 0.048, 'razao': 1.203, 'total_s': 0.284, 'saida_r9_igual_publicada_r9a': True, 'datas_normalizadas': 2, 'saida_r9_na_mesma_transacao_igual': True, 'campos_sql_analisados': 0, 'omitir': 0, 'sha256_saida_r9': 'f69e8f9dc2e56569'}
+4 on {'t_r9_s': 0.251, 't_sombra_s': 0.04, 'razao': 1.161, 'total_s': 0.292, 'saida_r9_igual_publicada_r9a': True, 'datas_normalizadas': 0, 'saida_r9_na_mesma_transacao_igual': True, 'campos_sql_analisados': 0, 'omitir': 0, 'sha256_saida_r9': '24b7ca17c72e4230'}
+4 off {'t_r9_s': 0.254, 't_sombra_s': 0.041, 'razao': 1.162, 'total_s': 0.295, 'saida_r9_igual_publicada_r9a': True, 'datas_normalizadas': 0, 'saida_r9_na_mesma_transacao_igual': True, 'campos_sql_analisados': 0, 'omitir': 0, 'sha256_saida_r9': '28602859ab0094d3'}
+C13 e não interferência: True
+OK    C13 (≤2× e <30 s) e saída r9 = publicada R9A nos 4 blocos × on/off
+OK    blocos: SQL da sombra e diagnósticos idênticos aos publicados
+M01 G1 removido MORTO {'casos': 4, 'reg': 2} 
+M02 leitura off igual à on (lexer) MORTO {'casos': 4, 'reg': 2} 
+M03 G2 sem literal/identificador aberto MORTO {'casos': 7, 'reg': 9} 
+M04 G2 sem texto nulo MORTO {'casos': 1, 'reg': 0} 
+M05 G2 sem conferência de reconstrução VIVO {'casos': 0, 'reg': 0} 
+M06 lexer sem a alternativa final (perde caracteres) MORTO {'casos': 47, 'reg': 1810} 
+M07 G3 removido MORTO {'casos': 3, 'reg': 2} 
+M08 G4 aceita um $function$ MORTO {'casos': 1, 'reg': 0} 
+M09 G4 sem tag sem par MORTO {'casos': 5, 'reg': 0} 
+M10 G5 sem UESCAPE MORTO {'casos': 2, 'reg': 0} 
+M11 G5 sem U& com escape MORTO {'casos': 1, 'reg': 2} 
+M12 G5 sem escapes que não decodificam MORTO {'casos': 8, 'reg': 0} 
+M13 G5 aceita \u substituto MORTO {'casos': 1, 'reg': 0} 
+M14 G5 aceita byte cru \x MORTO {'casos': 1, 'reg': 0} 
+M15 G6 removido MORTO {'casos': 9, 'reg': 5} 
+M16 G6 só olha o operando à direita MORTO {'casos': 3, 'reg': 1} 
+M17 G6 sem chr() de variável MORTO {'casos': 1, 'reg': 0} 
+M18 G6 só fragmento contido (sem prefixo parcial) MORTO {'casos': 7, 'reg': 0} 
+M19 G7 profundidade 65 MORTO {'casos': 1, 'reg': 0} 
+M20 G7 50.001 tokens MORTO {'casos': 1, 'reg': 0} 
+M21 G7 262.145 bytes MORTO {'casos': 2, 'reg': 0} 
+M22 G7 sem profundidade indefinida MORTO {'casos': 3, 'reg': 1} 
+M23 G8 removido MORTO {'casos': 3, 'reg': 0} 
+M24 G8 aceita modo residual inválido MORTO {'casos': 2, 'reg': 0} 
+M25 lexer sem o grupo de não fechados MORTO {'casos': 1, 'reg': 0} 
+M26 identificador absorve $function$ MORTO {'casos': 0, 'reg': 81} 
+M27 decisão segue quando só o G8 acionou MORTO {'casos': 5, 'reg': 0} 
+M29 G7 sem delimitador cruzado MORTO {'casos': 11, 'reg': 0} 
+M30 G7 nível só pela profundidade (sem +1 no fechamento) MORTO {'casos': 14, 'reg': 67} 
+M31 G7 aceita [ fechado por ) MORTO {'casos': 8, 'reg': 0} 
+M28 lexer com perda E sem conferência de reconstrução MORTO {'casos': 47, 'reg': 1810} 
+mortos 30 de 31
+OK    mutantes: resultado idêntico ao publicado
+OK    mutantes: só M05 (equivalente) sobrevive
+verificações: 25/25

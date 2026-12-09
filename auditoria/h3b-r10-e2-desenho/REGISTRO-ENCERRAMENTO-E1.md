@@ -45,3 +45,13 @@ documento novo.
 - Alterar a R9, a R9A, os quatro blocos ou a `main`.
 - Migrations; Supabase, Lovable ou produção.
 - PR ou merge.
+
+## Correção de rastreabilidade (achada ao montar este pacote)
+
+O `RELATORIO-E1.md` cita `reproducao-e1.log`, mas o `.gitignore` do repositório (`*.log`) impediu que esse arquivo
+entrasse na branch da E1. Ele também não está no `SHA256SUMS` da E1 nem no espelho. A branch aprovada não foi
+alterada.
+
+O log da reprodução integral 25/25 da revisão de auditoria 1 foi publicado aqui como
+`anexo-reproducao-e1-rev1.log`, idêntico byte a byte ao arquivo local que o relatório descreve. O script
+`verifica-reproducao-e1.sh` da E1 continua sendo a evidência primária: rodá-lo reproduz o log.
