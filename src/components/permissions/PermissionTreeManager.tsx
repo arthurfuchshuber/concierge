@@ -347,7 +347,7 @@ export function PermissionTreeManager({ context = "account" as "account" | "saas
             >
               <div className="flex items-center gap-2">
                 <span className="truncate text-sm font-medium">{s.name}</span>
-                {s.isOwner && <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
+                {s.isOwner && <Crown className="h-3.5 w-3.5 shrink-0 text-warning" />}
               </div>
               <p className="truncate text-[11px] text-muted-foreground">{s.roleLabel}</p>
             </button>
@@ -369,7 +369,7 @@ export function PermissionTreeManager({ context = "account" as "account" | "saas
             </p>
           </div>
           {isOwner ? (
-            <Badge className="gap-1 bg-amber-500/15 text-amber-600 dark:text-amber-300">
+            <Badge className="gap-1 bg-warning/15 text-warning">
               <Lock className="h-3 w-3" /> Acesso total (OWNER)
             </Badge>
           ) : (
@@ -388,7 +388,7 @@ export function PermissionTreeManager({ context = "account" as "account" | "saas
         </Card>
 
         {isOwner && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+          <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
             Usuários OWNER possuem acesso total aos recursos disponíveis no plano contratado. Suas
             permissões são gerenciadas automaticamente pelo sistema.
           </div>

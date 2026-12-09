@@ -1,5 +1,5 @@
 import { FilterMultiSelect } from "@/components/dashboard/filter-panel";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -21,13 +21,15 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Link as LinkIcon, Loader2, Unlink, Save } from "lucide-react";
 import { toast } from "sonner";
+import { useRestorableState } from "@/lib/window-restore";
 
 /**
  * Botão + dialog para vincular outros guias da mesma cidade ao mesmo grupo de
  * "Referências na Cidade". Membros de um grupo compartilham as referências.
  */
 export function LinkGuidesButton({ propertyId }: { propertyId: string }) {
-  const [open, setOpen] = useState(false);
+  // Recarregar a tela com a janela aberta reabre a mesma janela, no mesmo imóvel.
+  const [open, setOpen] = useRestorableState("dialog:link-guides:" + propertyId, false);
   const groupFn = useServerFn(getPropertyGroup);
   const groupQ = useQuery({
     queryKey: ["city-ref-group", propertyId],
@@ -77,7 +79,13 @@ function LinkGuidesDialog({
 
   const group = groupQ.data;
   const linkable = linkableQ.data ?? [];
-  const currentName = useMemo(() => group?.name ?? "", [group]);
+  // Nome do grupo em estado controlado: o objeto da consulta nunca é alterado na mão.
+  const [editGroupName, setEditGroupName] = useState(group?.name ?? "");
+  useEffect(() => {
+    if (group?.name) setEditGroupName(group.name);
+  }, [group?.name]);
+  // Sair do campo e tocar em Salvar em seguida não pode renomear duas vezes.
+  const renamingRef = useRef(false);
 
   async function handleLink() {
     setSaving(true);
@@ -113,13 +121,17 @@ function LinkGuidesDialog({
   }
 
   async function handleRename() {
-    if (!group) return;
+    if (!group || !editGroupName.trim() || editGroupName.trim() === group.name) return;
+    if (renamingRef.current) return;
+    renamingRef.current = true;
     try {
-      await renameFn({ data: { groupId: group.id, name: currentName } });
+      await renameFn({ data: { groupId: group.id, name: editGroupName.trim() } });
       toast.success("Renomeado");
-      groupQ.refetch();
+      await groupQ.refetch();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro");
+    } finally {
+      renamingRef.current = false;
     }
   }
 
@@ -142,9 +154,11 @@ function LinkGuidesDialog({
             </div>
             <div className="flex gap-2">
               <Input
-                defaultValue={currentName}
-                onBlur={(e) => { if (e.target.value !== currentName) { (group as { name: string }).name = e.target.value; handleRename(); } }}
+                value={editGroupName}
+                onChange={(e) => setEditGroupName(e.target.value)}
+                onBlur={() => void handleRename()}
                 placeholder="Nome do grupo"
+                aria-label="Nome do grupo"
               />
               <Button aria-label="Salvar" variant="ghost" size="icon" onClick={handleRename}><Save className="size-3.5" /></Button>
             </div>

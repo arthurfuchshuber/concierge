@@ -262,7 +262,7 @@ export function RecordComposer({
           )}
         </button>
       </div>
-      {error && <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">{error}</p>}
+      {error && <p className="mt-1 text-[11px] text-warning">{error}</p>}
     </div>
   );
 }

@@ -316,9 +316,9 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
               </p>
 
               {checkoutFailed && (
-                <div className="ds-surface border border-amber-500/40 bg-amber-500/[0.06] p-3.5 mt-3 text-xs">
+                <div className="ds-surface border border-warning/40 bg-warning/[0.06] p-3.5 mt-3 text-xs">
                   <p className="font-medium text-foreground inline-flex items-center gap-1.5">
-                    <AlertTriangle className="size-4 text-amber-500 shrink-0" />
+                    <AlertTriangle className="size-4 text-warning shrink-0" />
                     O pagamento está indisponível no momento
                   </p>
                   <p className="text-muted-foreground mt-1">

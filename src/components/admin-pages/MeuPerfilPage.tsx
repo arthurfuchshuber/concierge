@@ -327,7 +327,7 @@ export function MeuPerfilPage() {
                 <span
                   title="Não Confirmado"
                   aria-label="Não Confirmado"
-                  className="grid size-3.5 place-items-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                  className="grid size-3.5 place-items-center rounded-full bg-warning/15 text-warning"
                 >
                   <Clock className="size-[9px]" strokeWidth={2.8} />
                 </span>

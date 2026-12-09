@@ -2136,7 +2136,7 @@ export function StakeholderDetailSheet({
                       }
                     : {
                         label: "Pendente",
-                        cls: "border-amber-500/25 bg-amber-500/10 text-amber-500",
+                        cls: "border-warning/25 bg-warning/10 text-warning",
                       };
                   return (
                     <div
@@ -2429,7 +2429,7 @@ function MoneyCard({
   tone: "emerald" | "primary" | "amber";
 }) {
   const toneCls =
-    tone === "emerald" ? "text-success" : tone === "amber" ? "text-amber-500" : "text-primary";
+    tone === "emerald" ? "text-success" : tone === "amber" ? "text-warning" : "text-primary";
   return (
     <div className="min-w-0 ds-surface bg-card px-3 py-3 sm:px-4 sm:py-4">
       <p className={`text-[10px] uppercase tracking-wide truncate ${toneCls}`}>{label}</p>

@@ -441,7 +441,7 @@ export function CleaningDayDetailContent({
               <span className="whitespace-nowrap">{whenShort(r.concludedAt)}</span>
               {r.cleaningType ? <span className={TAG}>{r.cleaningType === "completa" ? "Completa" : "Normal"}</span> : null}
               {r.pending ? (
-                <span className="shrink-0 text-[9.5px] font-extrabold text-amber-500 dark:text-amber-400">em análise</span>
+                <span className="shrink-0 text-[9.5px] font-extrabold text-warning">em análise</span>
               ) : null}
               {r.logId || r.reservationId ? (
                 <ProviderTag
@@ -574,7 +574,7 @@ export function CleaningDayDetailContent({
                       {a.label ? a.label : a.types.size > 1 ? "Normal + completa" : (a.types.has("completa") ? "Completa" : "Normal")}
                     </span>
                     {a.pending && (
-                      <span className="shrink-0 text-[9.5px] font-extrabold text-amber-500 dark:text-amber-400">em análise</span>
+                      <span className="shrink-0 text-[9.5px] font-extrabold text-warning">em análise</span>
                     )}
                   </BottomRow>
                 </PropertyCell>
@@ -597,7 +597,7 @@ export function CleaningDayDetailContent({
             {brl(total)}
           </span>
           {pending.length > 0 && (
-            <span className="block text-[10.5px] font-bold text-amber-500 dark:text-amber-400">
+            <span className="block text-[10.5px] font-bold text-warning">
               +{brl(pendingTotal)} em análise
             </span>
           )}
