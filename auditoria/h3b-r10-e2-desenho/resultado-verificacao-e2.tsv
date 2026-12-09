@@ -194,7 +194,7 @@ F04	DOBRA	FORMA	OK	motivo variavel
 F05	DOBRA	PG_VALOR	OK	
 F06	DOBRA	FORMA	OK	motivo funcao_fora_da_lista
 F07	DOBRA	PG_VALOR	OK	
-F08	DOBRA	FORMA	OK	motivo nulo
+F08	DOBRA	FORMA	OK	motivo resultado_nulo
 F09	DOBRA	FORMA	OK	motivo variavel
 F10	DOBRA	PG_VALOR	OK	
 F11	DOBRA	PG_VALOR	OK	
@@ -219,8 +219,8 @@ F29	DOBRA	FORMA	OK	motivo variavel
 F30	DOBRA	FORMA	OK	motivo variavel
 F31	DOBRA	FORMA	OK	motivo variavel
 F32	DOBRA	FORMA	OK	motivo variavel
-F33	DOBRA	FORMA	OK	motivo nulo
-F34	DOBRA	FORMA	OK	motivo nulo
+F33	DOBRA	FORMA	OK	motivo resultado_nulo
+F34	DOBRA	FORMA	OK	motivo resultado_nulo
 F35	DOBRA	FORMA	OK	motivo tipo_nao_texto
 F36	DOBRA	FORMA	OK	motivo cast_restrito
 F37	DOBRA	FORMA	OK	motivo cast_restrito
@@ -231,6 +231,14 @@ F41	DOBRA	FORMA	OK	motivo collate
 F42	DOBRA	FORMA	OK	motivo erro_pg
 F43	DOBRA	FORMA	OK	motivo subconsulta
 F44	DOBRA	FORMA	OK	motivo funcao_sem_parenteses
+F45	DOBRA	FORMA	OK	motivo resultado_nulo
+F46	DOBRA	FORMA	OK	motivo resultado_nulo
+F47	DOBRA	FORMA	OK	motivo resultado_nulo
+F48	DOBRA	PG_VALOR	OK	
+F49	DOBRA	PG_VALOR	OK	
+F50	DOBRA	PG_VALOR	OK	
+F51	DOBRA	PG_VALOR	OK	
+F52	DOBRA	PG_VALOR	OK	
 G01	DIN	E1_SEGMENTO_DINAMICO	OK	
 G01	DIN	PUBLICADO	OK	registro C03#r8, instrução 1/1; saída publicada: api_key := ([omitido]) || ([omitido]);
 G02	DIN	E1_SEGMENTO_DINAMICO	OK	

@@ -236,7 +236,7 @@ for i, (s, esp, nat, j) in enumerate([
 # motivos de NAO_DOBRAVEL dos casos anteriores (conferência FORMA por motivo)
 for x in L:
     if x[1] == 'DOBRA' and x[5] == 'NAO_DOBRAVEL':
-        x[4] = {'F04': 'motivo=variavel', 'F06': 'motivo=funcao_fora_da_lista', 'F08': 'motivo=nulo',
+        x[4] = {'F04': 'motivo=variavel', 'F06': 'motivo=funcao_fora_da_lista', 'F08': 'motivo=resultado_nulo',
                 'F09': 'motivo=variavel', 'F14': 'motivo=erro_pg'}[x[0]]
 # --- revisão corretiva 2: contrato de concat/concat_ws (D-E2-6, §2.5.1). Valor esperado = valor do PostgreSQL.
 for s, ctx, esp, nat, j in [
@@ -258,8 +258,8 @@ for s, ctx, esp, nat, j in [
   ("concat_ws(v, 'api', 'key')", 'motivo=variavel', 'NAO_DOBRAVEL', 'adversarial', 'separador variável'),
   ("concat('pa', v, 'ssword')", 'motivo=variavel', 'NAO_DOBRAVEL', 'adversarial', 'sem dobra parcial em volta da variável'),
   ("concat_ws('_', 'api', $1)", 'motivo=variavel', 'NAO_DOBRAVEL', 'adversarial', 'parâmetro posicional é variável'),
-  ("concat_ws(NULL, 'api', 'key')", 'motivo=nulo', 'NAO_DOBRAVEL', 'adversarial', 'separador NULL: o PG devolve NULL; não há nome'),
-  ("concat_ws(NULL::text, 'api', 'key')", 'motivo=nulo', 'NAO_DOBRAVEL', 'adversarial', 'separador NULL com cast'),
+  ("concat_ws(NULL, 'api', 'key')", 'motivo=resultado_nulo', 'NAO_DOBRAVEL', 'adversarial', 'todos constantes, mas o separador NULL faz o PG devolver NULL: sem texto, não há dobra útil (exceção explícita da §2.5.1)'),
+  ("concat_ws(NULL::text, 'api', 'key')", 'motivo=resultado_nulo', 'NAO_DOBRAVEL', 'adversarial', 'separador NULL com cast'),
   ("concat('pass', 1)", 'motivo=tipo_nao_texto', 'NAO_DOBRAVEL', 'negativo', 'argumento numérico: saída depende do tipo; fora do contrato'),
   ("concat('pa'::varchar(1), 'ssword')", 'motivo=cast_restrito', 'NAO_DOBRAVEL', 'adversarial', 'varchar com tamanho trunca (o PG dá pssword)'),
   ("concat('pa '::char(3), 'ssword')", 'motivo=cast_restrito', 'NAO_DOBRAVEL', 'adversarial', 'char(n) tem semântica de brancos própria'),
@@ -270,6 +270,15 @@ for s, ctx, esp, nat, j in [
   ("concat()", 'motivo=erro_pg', 'NAO_DOBRAVEL', 'negativo', 'sem argumentos: o PG recusa'),
   ("concat_ws('_', 'api', (select 'key'))", 'motivo=subconsulta', 'NAO_DOBRAVEL', 'adversarial', 'subconsulta não é constante na E2, mesmo que o PG a avalie'),
   ("concat_ws('_', 'api', current_user)", 'motivo=funcao_sem_parenteses', 'NAO_DOBRAVEL', 'adversarial', 'current_user é função (D-E2-5), não constante'),
+  # --- revisão corretiva 3: resultado NULL × resultado vazio (regra única da §2.5.1)
+  ("concat_ws(NULL, NULL)", 'motivo=resultado_nulo', 'NAO_DOBRAVEL', 'negativo', 'tudo NULL com separador NULL: o PG devolve NULL'),
+  ("concat_ws(NULL::text, 'pass', 'word')", 'motivo=resultado_nulo', 'NAO_DOBRAVEL', 'adversarial', 'NULL não é tratado como separador vazio: não surge password (os literais seguem examinados um a um na FRAG)'),
+  ("'pa' || NULL::text", 'motivo=resultado_nulo', 'NAO_DOBRAVEL', 'negativo', '|| com NULL: o PG devolve NULL'),
+  ("concat('pa', NULL)", '-', J('pa'), 'negativo', 'concat ignora o NULL: dobra para pa'),
+  ("concat_ws('_', 'api', NULL)", '-', J('api'), 'negativo', 'concat_ws pula o NULL e não acrescenta separador'),
+  ("concat_ws('_', NULL)", '-', J(''), 'negativo', 'separador não NULL e só NULL a juntar: o PG devolve cadeia vazia; dobra para vazio, sem nome'),
+  ("concat(NULL)", '-', J(''), 'negativo', 'concat só de NULL: cadeia vazia (não NULL)'),
+  ("concat(NULL::text, NULL)", '-', J(''), 'negativo', 'idem, com cast'),
 ]:
     c(f'F{sum(1 for x in L if x[1] == "DOBRA") + 1:02d}', 'DOBRA', nat, s, ctx, esp, j)
 # ---------------- DIN ----------------

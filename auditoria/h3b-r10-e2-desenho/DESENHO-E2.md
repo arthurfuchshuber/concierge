@@ -1,4 +1,4 @@
-# H3-b · R10 · E2: desenho (diagnóstico e especificação), revisão corretiva 2
+# H3-b · R10 · E2: desenho (diagnóstico e especificação), revisão corretiva 3
 
 Este documento é **só desenho**. A E2 **não está autorizada para implementação**, e não existe nenhuma linha de
 código da E2. Os scripts desta pasta só fazem duas coisas, ambas em sessões read-only:
@@ -15,7 +15,15 @@ Restrições respeitadas:
 - R9, R9A, os 4 blocos e a `main` intocados;
 - sem PR, merge, migration ou produção.
 
-**Revisão corretiva 2 (auditoria independente de 09/12/2026, sobre o head `6c1da8f`).** Mudanças desta versão:
+**Revisão corretiva 3 (auditoria independente de 09/12/2026, sobre o head `d650ed5`).** Mudanças desta versão:
+
+| Item da auditoria | O que mudou | Onde |
+|---|---|---|
+| 1. Divergência da reprodução | O log publicado em `d650ed5` só tinha a execução que o gerou (10/10, rastreabilidade N/A). A reexecução real em `d650ed5` (12/12, rastreabilidade executada e aprovada) foi registrada no commit de evidência `fd714a2`, sem mudar conteúdo. O protocolo passou a ter duas fases, as duas no log, e o modo estrito é o padrão do script | Anexo, `verifica-desenho-e2.sh` |
+| 2. Scanner de instruções do PUBLICADO | `instrucoes()` virou um scanner lexical: `""` duplicado, `--`, `/* */` aninhado, tag dólar com dígitos, `E''`, `$1` e `a$b$`. O que ele não reconhece com segurança (construção não terminada, barra invertida em literal comum, `;` dentro de parênteses, `BEGIN ATOMIC`) lança `NaoSuportado`, e o pareamento vira `SEM_CONFERENCIA`. São 38 autotestes novos | §3.1, `verifica-matriz-e2.py` |
+| 3. `NULL` em `concat_ws` | Regra única: dobra exige argumentos constantes **e** resultado não `NULL`. Resultado `NULL` → `NAO_DOBRAVEL(resultado_nulo)`. Resultado vazio dobra para `''`, sem nome. Há 8 casos novos (F45–F52) | §2.5.1, D-E2-6 |
+
+**Revisão corretiva 2 (histórico; números da época, `d650ed5`).** Mudanças daquela versão:
 
 | Item da auditoria | O que mudou | Onde |
 |---|---|---|
@@ -31,8 +39,8 @@ Restrições respeitadas:
 | Branch | `auditoria/h3b-r10-e2-desenho`, criada do head aprovado da E1 (`65cc421`) |
 | Pasta | `auditoria/h3b-r10-e2-desenho/` (único diretório tocado) |
 | Encerramento da E1 | [`REGISTRO-ENCERRAMENTO-E1.md`](REGISTRO-ENCERRAMENTO-E1.md) |
-| Matriz proposta | [`matriz-e2-proposta.tsv`](matriz-e2-proposta.tsv): **290 casos especificados** (eram 207 na revisão 1 e 147 no primeiro desenho) |
-| Verificação de consistência | [`resultado-verificacao-e2.tsv`](resultado-verificacao-e2.tsv) e [`tabela-conferencias-e2.md`](tabela-conferencias-e2.md): 248 casos com conferência executável hoje, 257 conferências OK, 0 falha; **42 casos sem conferência executável**; 25 conferências globais OK; **0 testes de comportamento** (§3) |
+| Matriz proposta | [`matriz-e2-proposta.tsv`](matriz-e2-proposta.tsv): **298 casos especificados** (290 na revisão 2, 207 na revisão 1 e 147 no primeiro desenho) |
+| Verificação de consistência | [`resultado-verificacao-e2.tsv`](resultado-verificacao-e2.tsv) e [`tabela-conferencias-e2.md`](tabela-conferencias-e2.md): 256 casos com conferência executável hoje, 265 conferências OK, 0 falha; **42 casos sem conferência executável**; 63 conferências globais OK (18 autotestes do pareamento, 38 do scanner de instruções, 2 de cruzamento e 5 de presença); **0 testes de comportamento** (§3) |
 | Material real | [`inventario-identificadores-reais.tsv`](inventario-identificadores-reais.tsv) (1.276 identificadores, nenhum com caractere não ASCII), [`projecao-exposicao-e2.tsv`](projecao-exposicao-e2.tsv) (902 pares em 4 formas adjacentes) |
 | PostgreSQL local das conferências | **PostgreSQL 16.15** (Ubuntu 16.15-0ubuntu0.24.04.1, x86_64), `server_encoding = UTF8` |
 | PostgreSQL de produção | **Versão e codificação desconhecidas** (pendência desde o desenho v1). Não consultei a produção. A consulta só leitura `select version(); show server_encoding;` cabe ao titular, se ele quiser. A §2.3.1 passou a depender dela (`normalize` existe a partir do PostgreSQL 13) |
@@ -272,14 +280,22 @@ Semântica do PostgreSQL (conferida no 16.15):
    - cast `::text`, `::varchar` ou `CAST(… AS text|varchar)`, sem tamanho, de uma destas formas;
    - `||` de constantes;
    - `concat`/`concat_ws` aninhado que também dobra.
-3. O valor é calculado pela semântica acima. O resultado entra na classificação de nomes (§2.3.1) e na FRAG.
+3. O valor calculado pela semântica acima **não é `NULL`**. Esta é a única exceção à condição 2: todos os
+   argumentos podem ser constantes e mesmo assim o resultado é `NULL`, como com separador `NULL` em `concat_ws`
+   ou `||` com `NULL`. Nesse caso não há texto a classificar, e a anotação é `NAO_DOBRAVEL`, motivo
+   `resultado_nulo`. A expressão **não** é dobrada para "constante `NULL`", e o separador `NULL` **não** vira
+   separador vazio (F46: `concat_ws(NULL::text, 'pass', 'word')` não produz `password`).
+4. Resultado **vazio** (`''`) é dobra válida, com valor vazio e sem nome. É o caso de `concat(NULL)` e de
+   `concat_ws('_', NULL)` (F50–F52). A semântica do PostgreSQL não muda: o que se escolhe é só se a anotação
+   registra um valor.
+5. O valor dobrado entra na classificação de nomes (§2.3.1) e na FRAG.
 
 **`NAO_DOBRAVEL`**, com motivo anotado:
 
 | Motivo | Forma | Casos |
 |---|---|---|
 | `variavel` | algum argumento é variável, coluna ou parâmetro (`v`, `$1`). **Separador literal não torna o resto constante** | F29–F32 |
-| `nulo` | separador `NULL`: o PG devolve `NULL`, não há nome | F33, F34, F08 |
+| `resultado_nulo` | argumentos constantes, mas o PG devolve `NULL` (separador `NULL` em `concat_ws`; `\|\|` com `NULL`): não há texto | F33, F34, F45–F47, F08 |
 | `tipo_nao_texto` | argumento numérico ou booleano: a saída depende do tipo; fora do contrato | F35 |
 | `cast_restrito` | cast com tamanho (`varchar(1)` trunca: o PG dá `pssword`), `char(n)` (brancos), `name` (trunca em 63 bytes) ou outro tipo | F36–F38 |
 | `variadic` | `concat(VARIADIC ARRAY[…])` | F39 |
@@ -300,11 +316,11 @@ os mesmos motivos de INDETERMINADO (G40, G41). Se todos os argumentos são const
 3 casos. Isto **não** muda a E1. A lacuna fica documentada como entrada para o desenho da E3, que decide se e como
 tratá-la, com auditoria e autorização próprias.
 
-Conferências nos 44 casos DOBRA:
+Conferências nos 52 casos DOBRA:
 
-- **`PG_VALOR`**, nos 22 que dobram (13 novos): o valor esperado é o do PostgreSQL.
-- **`FORMA`**, nos 22 que não dobram (17 novos): o predicado do motivo vale para a expressão. Para `variavel`, o PG
-  recusa a expressão por coluna ou parâmetro inexistente. Para `nulo`, o PG devolve `NULL`.
+- **`PG_VALOR`**, nos 27 que dobram: o valor esperado, inclusive `""` e `"pa"`, é o do PostgreSQL.
+- **`FORMA`**, nos 25 que não dobram: o predicado do motivo vale para a expressão. Para `variavel`, o PG recusa a
+  expressão por coluna ou parâmetro inexistente. Para `resultado_nulo`, o PG devolve `NULL`.
 
 Nenhuma das duas prova o que a E2 vai calcular.
 
@@ -362,7 +378,7 @@ Resultado:
 
 ## 3. Matriz: casos especificados × conferências × testes de comportamento
 
-**290 casos especificados** em `matriz-e2-proposta.tsv`, gerados por `gen_matriz_e2.py`. Valem também, sem
+**298 casos especificados** em `matriz-e2-proposta.tsv`, gerados por `gen_matriz_e2.py`. Valem também, sem
 alteração, os **111 nomes** de `nomes-r10-v3.tsv` (C11) e a lista de papéis do v3 (C19).
 
 Os totais abaixo **não são escritos à mão**:
@@ -377,11 +393,11 @@ Os totais abaixo **não são escritos à mão**:
 | ALIN | 16 | 6 | 1 | 9 | 14 | 14 | 0 | 2 |
 | DEC | 30 | 10 | 7 | 13 | 30 | 30 | 0 | 0 |
 | DIN | 42 | 12 | 13 | 17 | 42 | 51 | 0 | 0 |
-| DOBRA | 44 | 0 | 12 | 32 | 44 | 44 | 0 | 0 |
+| DOBRA | 52 | 0 | 19 | 33 | 52 | 52 | 0 | 0 |
 | NOME | 71 | 18 | 32 | 21 | 31 | 31 | 0 | 40 |
 | PAPEL | 52 | 15 | 11 | 26 | 52 | 52 | 0 | 0 |
 | POS | 35 | 9 | 11 | 15 | 35 | 35 | 0 | 0 |
-| **Total** | **290** | **70** | **87** | **133** | **248** | **257** | **0** | **42** |
+| **Total** | **298** | **70** | **94** | **134** | **256** | **265** | **0** | **42** |
 
 | Conferência | Componente | OK | FALHA | SEM_CONFERENCIA |
 |---|---|---|---|---|
@@ -391,7 +407,7 @@ Os totais abaixo **não são escritos à mão**:
 | `E1_LEX` | POS | 35 | 0 | 0 |
 | `E1_SEGMENTO_DINAMICO` | DIN | 39 | 0 | 0 |
 | `E1_SEM_SEGMENTO` | DIN | 3 | 0 | 0 |
-| `FORMA` | DOBRA | 22 | 0 | 0 |
+| `FORMA` | DOBRA | 25 | 0 | 0 |
 | `LISTA_V3` | PAPEL | 48 | 0 | 0 |
 | `NENHUMA` | ALIN | 0 | 0 | 2 |
 | `NENHUMA` | NOME | 0 | 0 | 40 |
@@ -399,13 +415,13 @@ Os totais abaixo **não são escritos à mão**:
 | `PG_REJEITA` | DEC | 3 | 0 | 0 |
 | `PG_TIPO_BIT` | DEC | 2 | 0 | 0 |
 | `PG_VALOR` | DEC | 24 | 0 | 0 |
-| `PG_VALOR` | DOBRA | 22 | 0 | 0 |
+| `PG_VALOR` | DOBRA | 27 | 0 | 0 |
 | `PUBLICADO` | ALIN | 8 | 0 | 0 |
 | `PUBLICADO` | DIN | 9 | 0 | 0 |
 | `PUBLICADO_DIVERGE` | ALIN | 6 | 0 | 0 |
 | `V3_NOME` | NOME | 7 | 0 | 0 |
 
-Testes de comportamento da E2 executados: **0** (código da E2 inexistente). Conferências globais: 25, das quais 18 autotestes do pareamento PUBLICADO e 2 de cruzamento no material publicado.
+Testes de comportamento da E2 executados: **0** (código da E2 inexistente). Conferências globais: 63, das quais 18 autotestes do pareamento PUBLICADO, 38 autotestes do scanner de instruções (com pareamento) e 2 de cruzamento no material publicado.
 <!-- fim: tabela-conferencias-e2.md -->
 
 **Leitura dos números de NOME** (é a inconsistência apontada na auditoria):
@@ -442,20 +458,46 @@ acima.
 
 1. O caso declara, na coluna `origem`, o registro publicado de onde vem (`id#grupo` de
    `h3b-coleta/resultado-execucao-on.csv`, no pacote congelado `2e59ed3`). O par `(id, grupo)` é único no arquivo.
-2. Entrada e saída do registro são divididas em instruções, no `;` fora de literal, identificador entre aspas e
-   corpo dólar. A entrada do caso tem de ser **exatamente** uma instrução da entrada do registro, e uma só.
+2. Entrada e saída do registro são divididas em instruções no `;` de nível superior por um **scanner lexical**
+   (revisão corretiva 3). Ele reconhece:
+   - literal `'…'` com `''` e os prefixos `E`/`U&`/`N`/`B`/`X`; em `E'…'`, a barra escapa o caractere seguinte;
+   - identificador `"…"` com `""`, inclusive `U&"…"`;
+   - comentário `--` até o fim da linha;
+   - comentário `/* */` com aninhamento;
+   - corpo `$tag$…$tag$`, com tag vazia ou identificador com dígitos depois do 1º caractere. `$1` e `a$b$` não
+     abrem corpo.
+
+   **Formas não suportadas → `SEM_CONFERENCIA`:** literal, identificador, comentário, corpo dólar ou parêntese não
+   terminado; barra invertida em literal comum (o sentido depende de `standard_conforming_strings`); `;` dentro de
+   parênteses; `BEGIN ATOMIC`. O scanner nunca tenta adivinhar.
+
+   A entrada do caso também passa pelo scanner: tem de ser **uma** instrução, igual a **exatamente uma** instrução
+   da entrada do registro.
 3. A saída correspondente é a instrução de **mesma posição** na saída do registro. Se o número de instruções
    difere, não há par.
 4. **DIN:** OK quando o par existe. A nota grava a saída publicada pareada.
    **ALIN:** OK só se a candidata é **igual** a essa saída.
    **`PUBLICADO_DIVERGE`:** OK só se é **diferente**.
 5. **Sem par inequívoco**, a conferência é `SEM_CONFERENCIA`, nunca OK. Isso vale para registro ausente ou repetido,
-   entrada que não é instrução dele, instrução repetida ou contagem diferente.
+   entrada que não é instrução dele, instrução repetida, contagem diferente ou forma lexical não suportada.
 6. **Não há busca global.** A regra da revisão 1 aceitava a candidata se ela aparecesse em **qualquer** saída
    publicada. O cruzamento abaixo mede o defeito.
 
 **Testes do próprio verificador** (conferências globais, rodam em toda execução):
 
+- **38 autotestes do scanner de instruções** (revisão corretiva 3):
+  - **16 positivos.** O `;` interno não divide em: `""` duplicado, `U&"…"`, `--` (também no fim, sem quebra),
+    `/* */`, `/* */` aninhado, tag dólar com dígitos, tag vazia, tag diferente dentro do corpo, `$1`, `a$b$`,
+    `E'…\'…'`, `''` duplicado, `--` e `/*` dentro de literal. Há também um caso combinado com aspas, comentários
+    aninhados, dólar com dígitos e `E''`.
+  - **8 negativos.** Retornam `NaoSuportado`: literal, identificador, comentário e corpo dólar não terminados;
+    barra invertida em literal comum; `;` em parênteses; parêntese não fechado; `BEGIN ATOMIC`.
+  - **5 demonstrações do defeito.** A versão da revisão 2 dividia errado em `--`, `/* */`, `/* */` aninhado e tag
+    com dígitos. Em `""` duplicado ela acertava só por coincidência, porque fechava e reabria aspas em sequência.
+    Isso ficou registrado como igual.
+  - **9 de pareamento sobre registros com esses elementos.** A instrução certa pareia. A saída de outra instrução
+    **não** aprova. Um pedaço partido pelo `;` de um comentário não é instrução. Um registro com literal ambíguo
+    dá sem conferência, e uma entrada com duas instruções também.
 - **18 autotestes do pareamento** sobre registros sintéticos, entre eles:
   - saída de outro registro não aprova;
   - trecho da própria saída não aprova;
@@ -465,15 +507,16 @@ acima.
   - `;` dentro de literal não divide;
   - a regra antiga aprovava a saída de outro registro.
 - **Cruzamento no material publicado:** para cada caso ALIN `PUBLICADO`, toda instrução de saída de **todos os
-  outros** registros foi usada como candidata. Resultado: **6.382 tentativas, 0 aprovadas** pela regra nova. A regra
-  da revisão 1 aprovaria **6.286**.
+  outros** registros foi usada como candidata. Resultado: **6.326 tentativas, 0 aprovadas** pela regra nova. A regra
+  da revisão 1 aprovaria **6.246**. Os 48 pares caso × registro cujo registro tem forma não suportada pelo scanner
+  ficaram fora do cruzamento (são 6 registros do material publicado, nenhum referenciado pela matriz: 8 casos × 6).
 - **Casos na matriz:** A12, A14 (saída de C24 e de C11 como candidata), A13 (trecho da saída) e A15 (outra
   instrução do mesmo registro R30) conferem como `PUBLICADO_DIVERGE`. A16 confere a 2ª instrução do R30 como
   `PUBLICADO`.
 
-**Testes de comportamento da E2: 0 executados.** Todos os 290 casos estão pendentes de implementação.
+**Testes de comportamento da E2: 0 executados.** Todos os 298 casos estão pendentes de implementação.
 
-Mesmo nos 248 casos conferidos, o que se confere é a especificação: valores, esqueletos, listas, presença de tokens e
+Mesmo nos 256 casos conferidos, o que se confere é a especificação: valores, esqueletos, listas, presença de tokens e
 segmentos, saídas publicadas. A classe, o papel, a posição, a associação e o alinhamento que a E2 vai atribuir **não
 têm nenhuma verificação executável** antes do código. Valem pela revisão do auditor.
 
@@ -495,7 +538,7 @@ A matriz é **proposta**. Depois da aprovação do desenho e da autorização:
 4. **Os mutantes** são escritos antes da 1ª execução completa e cobrem cada componente, passo de precedência, papel,
    posição, via de associação, motivo de INDETERMINADO, guarda de decodificação, condição de dobra e regra de
    alinhamento.
-5. **O teste de comportamento** compara `sb2_anot` com a coluna `esperado` dos 290 casos e é reportado separado da
+5. **O teste de comportamento** compara `sb2_anot` com a coluna `esperado` dos 298 casos e é reportado separado da
    consistência.
 
 ## 5. Critérios objetivos de aprovação da E2
@@ -506,7 +549,7 @@ A matriz é **proposta**. Depois da aprovação do desenho e da autorização:
 | CE2 | Nomes | 111 do v3 + 71 NOME (inclui `U&"…"`, acentos, homóglifos e os FP da política) | 100 %; nenhum `U&"…"` com escape classificado como NENHUM; nenhum nome com caractere que não decompõe em ASCII + marca abaixo de AMBIGUO; nenhum nome com acento latino legítimo forçado a AMBIGUO; mutantes "ignora marca combinante", "aplica esqueleto fora de UTF8", "trata ß como ASCII" mortos |
 | CE3 | Papéis | 52 PAPEL: 15 positivos, 11 negativos, **26 adversariais**. Cobrem `U&` válido, `UESCAPE` e escape inválido; homóglifos e largura total entre aspas; qualificados de 2 e 3 partes, inclusive com o nome-chave no qualificador; caixa em delimitado; acentos; português; fragmentos `key`/`value`/`type` dentro de nomes maiores | 100 %, **lista exata do v3 inalterada**; nenhum `UESCAPE`/escape inválido com papel diferente de INDETERMINADO; mutantes mortos: "dobra caixa em aspas", "remove v_ no papel", "aceita *_type", "aceita plural", "usa esqueleto no papel", "papel por fragmento", "papel pelo primeiro componente" |
 | CE4 | Posições | 35 POS: comentário, literal, corpo dólar, qualificado, aninhado, cast, lados da comparação, `>=` × `=>`, `\|\|`, ORDER BY, IS NULL, DECLARE, PASSWORD, `user` × `"user"`, homóglifo, `U&` | 100 %; nenhuma posição sem gatilho produz gatilho (mutantes por posição mortos) |
-| CE5 | Dobra | 44 DOBRA (30 de `concat`/`concat_ws`) | 100 %; `NAO_DOBRAVEL` nunca dobra; motivo anotado igual ao da matriz; separador literal com argumento variável nunca dobra; mutantes "dobra com separador literal", "ignora NULL do separador", "aceita varchar(n)" mortos |
+| CE5 | Dobra | 52 DOBRA (37 de `concat`/`concat_ws` e 1 de `||` com `NULL`) | 100 %; `NAO_DOBRAVEL` nunca dobra; motivo anotado igual ao da matriz; separador literal com argumento variável nunca dobra; resultado `NULL` nunca dobra e separador `NULL` nunca vira vazio; mutantes "dobra com separador literal", "ignora NULL do separador", "aceita varchar(n)" mortos |
 | CE6 | Associação dinâmica | 42 DIN | 100 %; NOME=SENSIVEL **só** com ASSOC=EXATA; 4 FN com EXATA; todos os INDETERMINADO com o motivo certo; `concat`/`concat_ws` com variável anotado como segmento (G40, G41); mutante "associa por proximidade na instrução" morto |
 | CE7 | Alinhamento | 16 ALIN | 100 %; nenhum INDETERMINADO vira R9_COBRE; candidata de outra entrada (A12–A15) nunca dá R9_COBRE |
 | CE8 | Modo sombra | saída R9 (4 blocos × on/off, data do bloco 3 normalizada); `sb_resultado` e `sb_diag` da E1 nos 106 casos + 1.949 + fuzz | Byte a byte iguais ao head aprovado da E1 |
@@ -582,7 +625,7 @@ Nenhuma decisão muda o comportamento de G5, G6 ou G8. **A E2 é exclusivamente 
 | D-E2-3 (revista) | **Política conservadora de caracteres**, não detecção de homóglifos (§2.3.1): esqueleto NFD sem marcas após letra ASCII; esqueleto ASCII → classe pelo esqueleto; qualquer outro não ASCII → AMBIGUO; fora de UTF8 → todo não ASCII AMBIGUO; papel nunca usa o esqueleto | A regra da revisão 1 tratava acento latino legítimo como homóglifo (FP em N53–N57). Separar confusáveis de letras legítimas que não decompõem exigiria tabela externa (UTS #39), vetada. O custo (FP em ß, ø, ı e nomes em outro alfabeto) está quantificado: 5 casos sintéticos, 0 no material real | nenhum |
 | D-E2-4 | Espaço separa componentes em identificador entre aspas | `"api key"` é nome legítimo no PG; sem isso seria FN | nenhum |
 | D-E2-5 | Lista fechada de funções SQL sem parênteses (`user`, `current_user`, `session_user`, `current_role`, `current_schema`, `current_catalog`), sem aspas → FUNCAO_SEM_PARENTESES | São funções, não colunas; entre aspas viram identificador comum (Q31) | nenhum |
-| D-E2-6 (revista) | `concat`/`concat_ws` dobram **só** com **todos** os argumentos constantes, inclusive o separador, pela semântica de `NULL` do PG; casts só `text`/`varchar` sem tamanho; `VARIADIC`, `COLLATE`, schema diferente de `pg_catalog`, subconsulta, função e tipo não texto → `NAO_DOBRAVEL` com motivo; com argumento variável a chamada é **segmento dinâmico** (§2.5.1); `format` nunca | São determinísticos só com argumentos constantes; o separador literal não diz nada sobre os outros argumentos; formas fora da lista fechada têm semântica que a anotação teria de reimplementar (truncamento, brancos, colação, função de usuário) | nenhum (a lacuna R-C1 da E1 fica registrada, não corrigida) |
+| D-E2-6 (revista na rev. 3) | `concat`/`concat_ws` dobram **só** com **todos** os argumentos constantes, inclusive o separador, **e** resultado não `NULL` (resultado `NULL` → `NAO_DOBRAVEL(resultado_nulo)`; resultado vazio dobra para `''`), pela semântica de `NULL` do PG; casts só `text`/`varchar` sem tamanho; `VARIADIC`, `COLLATE`, schema diferente de `pg_catalog`, subconsulta, função e tipo não texto → `NAO_DOBRAVEL` com motivo; com argumento variável a chamada é **segmento dinâmico** (§2.5.1); `format` nunca | São determinísticos só com argumentos constantes; o separador literal não diz nada sobre os outros argumentos; formas fora da lista fechada têm semântica que a anotação teria de reimplementar (truncamento, brancos, colação, função de usuário) | nenhum (a lacuna R-C1 da E1 fica registrada, não corrigida) |
 | D-E2-7 | Não ampliar o QUALIFICADOR DE NEGÓCIO nem o léxico para outros idiomas agora | Não há evidência de exposição nas formas examinadas (§7); ampliar por intuição foi vetado | nenhum |
 | D-E2-8 | Conflito G6 × oráculo: a E2 **só anota** ASSOC/FRAG (§2.6) e o alinhamento com a R9 (§2.7). Qualquer mudança no G6, inclusive para a R-C1, fica fora da E2 e exige desenho da E3, auditoria e autorização própria | O oráculo não pode mudar; a evidência precisa existir antes de qualquer proposta de comportamento | **nenhum na E2** |
 | D-E2-9 | Decodificação conforme §2.2 (codificação lida em tempo de execução; fora de UTF8 só ASCII). O G5 permanece; **nenhuma liberação está proposta**. `UESCAPE` nunca é decodificado | Segurança sem depender de dado de produção desconhecido; a liberação do G5 seria mudança de comportamento, fora do escopo | **nenhum** |
@@ -590,10 +633,17 @@ Nenhuma decisão muda o comportamento de G5, G6 ou G8. **A E2 é exclusivamente 
 
 ## 9. Parecer
 
-**O desenho da E2 foi revisado pela segunda vez e vai para nova auditoria independente. Não está aprovado nem
+**O desenho da E2 foi revisado pela terceira vez e vai para nova auditoria independente. Não está aprovado nem
 autorizado.**
 
-Nesta revisão:
+Na revisão corretiva 3:
+
+- a reprodução de `d650ed5` foi registrada com a saída real (12/12);
+- o protocolo de evidência passou a ter duas fases;
+- o pareamento PUBLICADO passou a usar um scanner lexical que devolve `SEM_CONFERENCIA` para o que não reconhece;
+- a exceção de `NULL` em `concat_ws` virou regra única.
+
+Na revisão corretiva 2:
 
 - a conferência PUBLICADO passou a exigir par exato no mesmo registro, com autotestes e cruzamento;
 - os totais do documento passaram a ser gerados do resultado;
@@ -607,7 +657,7 @@ O verificador distingue consistência de comportamento: **0 testes de comportame
 
 ## 10. Limitações e riscos que continuam
 
-1. **Nenhum teste de comportamento** existe antes da implementação. 42 dos 290 casos não têm nem conferência de
+1. **Nenhum teste de comportamento** existe antes da implementação. 42 dos 298 casos não têm nem conferência de
    consistência (40 NOME, 2 ALIN). Classe, papel, posição, associação e alinhamento dependem da revisão do auditor.
 2. **A projeção cobre só formas adjacentes** no material das 1.949 entradas (§7).
 3. **A versão e a codificação do PostgreSQL de produção são desconhecidas.** A codificação é tratada em tempo de
@@ -616,7 +666,9 @@ O verificador distingue consistência de comportamento: **0 testes de comportame
 4. **As garantias contra erro são especificação.** Só o CE11 e o CE14, na implementação, as comprovam.
 5. **O alinhamento com a R9** depende dos formatos de marcador da R9 conhecidos hoje. Formato novo → INDETERMINADO.
 6. **A conferência PUBLICADO** depende de a entrada do caso ser instrução inteira de um registro. Casos sintéticos
-   (A10, A11) ficam sem conferência.
+   (A10, A11) ficam sem conferência. O scanner não cobre literal comum com barra invertida, `;` em parênteses nem
+   `BEGIN ATOMIC`, e devolve `SEM_CONFERENCIA` nesses casos. São 6 registros do material publicado, nenhum usado pela
+   matriz.
 7. **A política de caracteres** tem FP assumidos (R-N7) e não cobre idiomas (R-N6).
 8. **A lacuna R-C1 da E1** continua: `concat`/`concat_ws` com variável não aciona o G6.
 9. **O inventário real tem 10 nomes marcados com decisões pendentes** (D-E2-1/2/5). A classe deles depende da
@@ -628,7 +680,7 @@ O verificador distingue consistência de comportamento: **0 testes de comportame
 |---|---|
 | `REGISTRO-ENCERRAMENTO-E1.md` | Encerramento formal da E1 |
 | `DESENHO-E2.md` | Este documento |
-| `gen_matriz_e2.py` → `matriz-e2-proposta.tsv` | Matriz proposta (290 casos, colunas `origem` e `conferencia`) |
+| `gen_matriz_e2.py` → `matriz-e2-proposta.tsv` | Matriz proposta (298 casos, colunas `origem` e `conferencia`) |
 | `verifica-matriz-e2.py` → `resultado-verificacao-e2.tsv`, `tabela-conferencias-e2.md` | Conferência de consistência por caso, autotestes, cruzamento e tabela de totais |
 | `extrai-identificadores-e2.py` → `inventario-identificadores-reais.tsv` | Inventário real |
 | `projeta-exposicao-e2.py` → `projecao-exposicao-e2.tsv` | 902 pares em 4 formas adjacentes |
@@ -638,20 +690,29 @@ O verificador distingue consistência de comportamento: **0 testes de comportame
 
 Reprodução: `PSQL="runuser -u postgres -- psql" bash verifica-desenho-e2.sh <auditoria/ de 2e59ed3>`.
 
-**Rastreabilidade da reprodução.** O log não pode conter o hash do commit que o publica, então o pacote é publicado em
-dois commits:
+**Rastreabilidade da reprodução (protocolo da revisão corretiva 3).** O log não pode conter o hash do commit que o
+publica. Por isso o pacote sai em **três commits**, e as duas execuções ficam no log:
 
-1. **Conteúdo:** tudo, menos o log e o `SHA256SUMS`.
-2. **Evidência:** acrescenta só `reproducao-desenho-e2.log` e `SHA256SUMS`.
+1. **Conteúdo (C):** tudo, menos o log e o `SHA256SUMS`.
+2. **Evidência, fase 1 (E1).** `MODO=gerar bash verifica-desenho-e2.sh …` roda no checkout de C. As verificações de
+   rastreabilidade não se aplicam e não contam no total; a saída imprime `N/A` e diz por quê. O log é escrito com:
+   - o commit de conteúdo C;
+   - a versão do PostgreSQL;
+   - o SHA-256 de cada arquivo verificado.
 
-O log registra:
+   E1 acrescenta só o log e o `SHA256SUMS`.
+3. **Evidência, fase 2 (E2, head final).** `bash verifica-desenho-e2.sh …`, em **modo estrito** (o padrão), roda no
+   checkout de E1. Ele exige que o log registre C, que o diff C→HEAD só toque o log e o `SHA256SUMS` e que os SHA-256
+   do log batam com os arquivos. A saída **real e completa** é acrescentada ao log como "FASE 2". E2 acrescenta só o
+   log e o `SHA256SUMS`.
 
-- o commit de conteúdo em que a execução foi feita;
-- a versão do PostgreSQL;
-- o SHA-256 de cada arquivo verificado.
+Rodado depois em qualquer checkout de E2, o modo estrito continua passando, porque E2 também só mudou o log e o
+`SHA256SUMS`. Uma execução no próprio E2 não pode ficar registrada dentro de E2 (seria preciso outro commit). Ela é
+informada só na mensagem de entrega.
 
-Esses hashes são os mesmos do `SHA256SUMS` do head final. O `verifica-desenho-e2.sh` também confere, quando rodado
-depois, que o diff entre o commit de conteúdo registrado no log e o `HEAD` só toca esses dois arquivos.
+**Correção da revisão 2.** O log publicado em `d650ed5` só tinha a fase 1 (10/10 com `N/A`), embora a reexecução
+em `d650ed5` tivesse dado 12/12. O commit de evidência `fd714a2` acrescentou a saída real dessa reexecução, sem mudar
+conteúdo.
 
 A reprodução foi executada **pelo próprio processo de validação** desta revisão, e não pelo auditor. Nenhuma
 reprodução independente é declarada aqui.

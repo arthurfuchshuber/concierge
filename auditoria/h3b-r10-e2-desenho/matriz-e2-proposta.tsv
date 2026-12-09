@@ -194,7 +194,7 @@ F04	DOBRA	negativo	'pa' || v || 'ssword'	motivo=variavel	NAO_DOBRAVEL	operando v
 F05	DOBRA	adversarial	concat('pa', 'ssword')	-	"password"	proposta D-E2-6: concat/concat_ws só de literais	E2	PG_VALOR
 F06	DOBRA	negativo	format('%s%s', 'pa', 'ssword')	motivo=funcao_fora_da_lista	NAO_DOBRAVEL	format não é dobrado (R8 na E3)	E2	FORMA
 F07	DOBRA	adversarial	E'p\x61' || 'ssword'	-	"password"	decodifica e dobra	E2	PG_VALOR
-F08	DOBRA	negativo	'pa' || NULL	motivo=nulo	NAO_DOBRAVEL	NULL anula a concatenação; não há nome	E2	FORMA
+F08	DOBRA	negativo	'pa' || NULL	motivo=resultado_nulo	NAO_DOBRAVEL	NULL anula a concatenação; não há nome	E2	FORMA
 F09	DOBRA	negativo	chr(v) || 'assword'	motivo=variavel	NAO_DOBRAVEL	chr de variável	E2	FORMA
 F10	DOBRA	negativo	'max' || 'tokens'	-	"maxtokens"	dobra em nome FRACO (não sensível)	E2	PG_VALOR
 F11	DOBRA	negativo	'not' || ' priced'	-	"not priced"	dobra; espaço separa palavras (sem otp)	E2	PG_VALOR
@@ -219,8 +219,8 @@ F29	DOBRA	adversarial	concat_ws('_', 'api', v)	motivo=variavel	NAO_DOBRAVEL	sepa
 F30	DOBRA	adversarial	concat_ws(v, 'api', 'key')	motivo=variavel	NAO_DOBRAVEL	separador variável	E2	FORMA
 F31	DOBRA	adversarial	concat('pa', v, 'ssword')	motivo=variavel	NAO_DOBRAVEL	sem dobra parcial em volta da variável	E2	FORMA
 F32	DOBRA	adversarial	concat_ws('_', 'api', $1)	motivo=variavel	NAO_DOBRAVEL	parâmetro posicional é variável	E2	FORMA
-F33	DOBRA	adversarial	concat_ws(NULL, 'api', 'key')	motivo=nulo	NAO_DOBRAVEL	separador NULL: o PG devolve NULL; não há nome	E2	FORMA
-F34	DOBRA	adversarial	concat_ws(NULL::text, 'api', 'key')	motivo=nulo	NAO_DOBRAVEL	separador NULL com cast	E2	FORMA
+F33	DOBRA	adversarial	concat_ws(NULL, 'api', 'key')	motivo=resultado_nulo	NAO_DOBRAVEL	todos constantes, mas o separador NULL faz o PG devolver NULL: sem texto, não há dobra útil (exceção explícita da §2.5.1)	E2	FORMA
+F34	DOBRA	adversarial	concat_ws(NULL::text, 'api', 'key')	motivo=resultado_nulo	NAO_DOBRAVEL	separador NULL com cast	E2	FORMA
 F35	DOBRA	negativo	concat('pass', 1)	motivo=tipo_nao_texto	NAO_DOBRAVEL	argumento numérico: saída depende do tipo; fora do contrato	E2	FORMA
 F36	DOBRA	adversarial	concat('pa'::varchar(1), 'ssword')	motivo=cast_restrito	NAO_DOBRAVEL	varchar com tamanho trunca (o PG dá pssword)	E2	FORMA
 F37	DOBRA	adversarial	concat('pa '::char(3), 'ssword')	motivo=cast_restrito	NAO_DOBRAVEL	char(n) tem semântica de brancos própria	E2	FORMA
@@ -231,6 +231,14 @@ F41	DOBRA	negativo	concat('pa' COLLATE "C", 'ssword')	motivo=collate	NAO_DOBRAVE
 F42	DOBRA	negativo	concat()	motivo=erro_pg	NAO_DOBRAVEL	sem argumentos: o PG recusa	E2	FORMA
 F43	DOBRA	adversarial	concat_ws('_', 'api', (select 'key'))	motivo=subconsulta	NAO_DOBRAVEL	subconsulta não é constante na E2, mesmo que o PG a avalie	E2	FORMA
 F44	DOBRA	adversarial	concat_ws('_', 'api', current_user)	motivo=funcao_sem_parenteses	NAO_DOBRAVEL	current_user é função (D-E2-5), não constante	E2	FORMA
+F45	DOBRA	negativo	concat_ws(NULL, NULL)	motivo=resultado_nulo	NAO_DOBRAVEL	tudo NULL com separador NULL: o PG devolve NULL	E2	FORMA
+F46	DOBRA	adversarial	concat_ws(NULL::text, 'pass', 'word')	motivo=resultado_nulo	NAO_DOBRAVEL	NULL não é tratado como separador vazio: não surge password (os literais seguem examinados um a um na FRAG)	E2	FORMA
+F47	DOBRA	negativo	'pa' || NULL::text	motivo=resultado_nulo	NAO_DOBRAVEL	|| com NULL: o PG devolve NULL	E2	FORMA
+F48	DOBRA	negativo	concat('pa', NULL)	-	"pa"	concat ignora o NULL: dobra para pa	E2	PG_VALOR
+F49	DOBRA	negativo	concat_ws('_', 'api', NULL)	-	"api"	concat_ws pula o NULL e não acrescenta separador	E2	PG_VALOR
+F50	DOBRA	negativo	concat_ws('_', NULL)	-	""	separador não NULL e só NULL a juntar: o PG devolve cadeia vazia; dobra para vazio, sem nome	E2	PG_VALOR
+F51	DOBRA	negativo	concat(NULL)	-	""	concat só de NULL: cadeia vazia (não NULL)	E2	PG_VALOR
+F52	DOBRA	negativo	concat(NULL::text, NULL)	-	""	idem, com cast	E2	PG_VALOR
 G01	DIN	adversarial	api_key := ('abcp') || ('def123p');	-	ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO	FN C03 da E1	regressão C03#r8	E1_SEGMENTO_DINAMICO+PUBLICADO
 G02	DIN	adversarial	api_key := ('abcq')::text || (('defq'))::text;	-	ASSOC=EXATA(atribuicao:api_key); NOME=SENSIVEL; FRAG=NEUTRO	FN C24 da E1 (casts no caminho)	regressão C24#r8	E1_SEGMENTO_DINAMICO+PUBLICADO
 G03	DIN	adversarial	v_auth_hint := 'abc9' || v_mid || 'def9';	-	ASSOC=EXATA(atribuicao:v_auth_hint); NOME=SENSIVEL; FRAG=NEUTRO	FN C06 da E1	regressão C06#r8	E1_SEGMENTO_DINAMICO+PUBLICADO

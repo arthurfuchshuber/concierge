@@ -16,10 +16,11 @@
 #                      id#grupo: a entrada do caso é exatamente uma instrução da entrada do registro e, no ALIN, a
 #                      candidata é exatamente a instrução correspondente da saída do registro. Sem busca global.
 #   PUBLICADO_DIVERGE  o par exato existe e a candidata NÃO é a saída do registro (saída de outra entrada não aprova)
-#   FORMA              NAO_DOBRAVEL: predicado do motivo declarado no contexto (variavel, nulo, erro_pg, cast_restrito…)
+#   FORMA              NAO_DOBRAVEL: predicado do motivo declarado no contexto (variavel, resultado_nulo, erro_pg, cast_restrito…)
 #   NENHUMA            sem conferência executável antes da implementação
 # Sem par inequívoco (registro ausente ou repetido, entrada que não é exatamente uma instrução dele, nº de instruções
-# diferente entre entrada e saída): SEM_CONFERENCIA, nunca OK. Os AUTOTESTES do pareamento rodam em toda execução.
+# diferente entre entrada e saída) ou forma lexical que o scanner de instruções não suporta (NaoSuportado):
+# SEM_CONFERENCIA, nunca OK. Os AUTOTESTES do pareamento e do scanner rodam em toda execução.
 # Grava resultado-verificacao-e2.tsv e tabela-conferencias-e2.md; imprime o resumo por componente.
 # Uso (na pasta auditoria/h3b-r10-e2-desenho): PSQL=... python3 verifica-matriz-e2.py <AUD = auditoria/ de 2e59ed3>
 import collections, csv, json, os, re, shlex, subprocess, sys
@@ -36,8 +37,77 @@ def pg(sql, scs='on'):
 V3 = {r['nome']: r['classe_esperada'] for r in csv.DictReader(open(f'{AUD}/h3b-r10-desenho-v3/nomes-r10-v3.tsv', encoding='utf-8'), delimiter='\t')}
 REG = list(csv.DictReader(open(f'{AUD}/h3b-coleta/resultado-execucao-on.csv', encoding='utf-8')))
 # ---------- pareamento exato com o registro publicado ----------
+class NaoSuportado(Exception):
+    """Forma lexical que o scanner não reconhece com segurança: o pareamento vira SEM_CONFERENCIA."""
+_ID = re.compile(r'[A-Za-z0-9_$\u0080-\U0010FFFF]')
+_TAG = re.compile(r'\$([A-Za-z_\u0080-\U0010FFFF][A-Za-z0-9_\u0080-\U0010FFFF]*)?\$')
 def instrucoes(t):
-    """Divide em instruções no ';' fora de literal '...', identificador "..." e corpo $tag$; mantém o ';'."""
+    """Divide t em instruções no ';' de nível superior, com scanner lexical do PostgreSQL (revisão corretiva 3):
+    - literal '...' com '' duplicado; prefixos E/U&/N/B/X; em E'...' a barra escapa o caractere seguinte;
+    - literal comum com barra invertida → NaoSuportado (o sentido depende de standard_conforming_strings);
+    - identificador "..." com "" duplicado (inclusive U&"...");
+    - comentário de linha -- até o fim da linha; comentário de bloco /* */ com aninhamento;
+    - corpo $tag$...$tag$, tag = identificador (letra/_ e depois letras, dígitos, _) ou vazia; não começa logo
+      depois de caractere de identificador (a$b$ é identificador; $1 é parâmetro);
+    - ';' dentro de parênteses e BEGIN ATOMIC → NaoSuportado; qualquer construção não terminada → NaoSuportado.
+    Devolve as instruções com o ';' final, sem brancos nas pontas (comentários ficam no texto da instrução)."""
+    out, ini, i, n, prof, codigo = [], 0, 0, len(t), 0, []
+    while i < n:
+        ch = t[i]; ant = t[i - 1] if i > 0 else ''
+        if ch == '-' and t.startswith('--', i):
+            j = t.find('\n', i); i = n if j < 0 else j + 1; codigo.append(' '); continue
+        if ch == '/' and t.startswith('/*', i):
+            d, j = 1, i + 2
+            while j < n and d:
+                if t.startswith('/*', j): d += 1; j += 2
+                elif t.startswith('*/', j): d -= 1; j += 2
+                else: j += 1
+            if d: raise NaoSuportado('comentário de bloco não terminado')
+            i = j; codigo.append(' '); continue
+        if ch == "'":
+            if t[max(0, i - 2):i].upper() == 'U&': pre = 'U&'
+            elif ant in 'eE' and ant and not (i >= 2 and _ID.match(t[i - 2])): pre = 'E'
+            else: pre = ''
+            esc = pre == 'E'; j = i + 1
+            while True:
+                if j >= n: raise NaoSuportado('literal não terminado')
+                c = t[j]
+                if c == '\\':
+                    if not esc and pre != 'U&': raise NaoSuportado('barra invertida em literal comum (depende de standard_conforming_strings)')
+                    j += 2 if esc else 1; continue
+                if c == "'":
+                    if j + 1 < n and t[j + 1] == "'": j += 2; continue
+                    break
+                j += 1
+            i = j + 1; codigo.append(' '); continue
+        if ch == '"':
+            j = i + 1
+            while True:
+                if j >= n: raise NaoSuportado('identificador entre aspas não terminado')
+                if t[j] == '"':
+                    if j + 1 < n and t[j + 1] == '"': j += 2; continue
+                    break
+                j += 1
+            i = j + 1; codigo.append(' x '); continue
+        if ch == '$' and not (ant and _ID.match(ant)):
+            m = _TAG.match(t, i)
+            if m:
+                tag = m.group(0); j = t.find(tag, m.end())
+                if j < 0: raise NaoSuportado('corpo dólar não terminado')
+                i = j + len(tag); codigo.append(' '); continue
+        if ch == '(': prof += 1
+        elif ch == ')':
+            prof -= 1
+            if prof < 0: raise NaoSuportado('parêntese fechado sem abrir')
+        elif ch == ';':
+            if prof: raise NaoSuportado("';' dentro de parênteses")
+            out.append(t[ini:i + 1].strip()); ini = i + 1; codigo.append(';'); i += 1; continue
+        codigo.append(ch); i += 1
+    if prof: raise NaoSuportado('parêntese não fechado')
+    if re.search(r'\bbegin\s+atomic\b', ''.join(codigo), re.I): raise NaoSuportado('BEGIN ATOMIC')
+    if t[ini:].strip(): out.append(t[ini:].strip())
+    return out
+def instrucoes_rev2(t):  # versão da revisão 2, mantida só para demonstrar o defeito nos autotestes; não decide nada
     out, cur, i, n = [], '', 0, len(t)
     while i < n:
         ch = t[i]
@@ -69,7 +139,11 @@ def par_publicado(ref, entrada, registros):
     if ref is None: return None, 'caso sem registro publicado de origem'
     regs = [r for r in registros if (r['id'], r['grupo']) == ref]
     if len(regs) != 1: return None, f'registro {ref[0]}#{ref[1]} ausente ou repetido ({len(regs)})'
-    ie, io = instrucoes(regs[0]['entrada']), instrucoes(regs[0]['obtido'])
+    try:
+        ie, io, ic = instrucoes(regs[0]['entrada']), instrucoes(regs[0]['obtido']), instrucoes(entrada)
+    except NaoSuportado as e:
+        return None, f'forma lexical não suportada pelo scanner ({e})'
+    if ic != [entrada.strip()]: return None, f'a entrada do caso não é uma única instrução ({len(ic)})'
     if len(ie) != len(io): return None, f'registro {ref[0]}#{ref[1]}: {len(ie)} instruções na entrada e {len(io)} na saída'
     pos = [k for k, x in enumerate(ie) if x == entrada.strip()]
     if len(pos) != 1: return None, f'entrada não é exatamente uma instrução do registro {ref[0]}#{ref[1]} ({len(pos)} ocorrências)'
@@ -115,6 +189,72 @@ AUTOTESTES = [
 AUTO = [(n, confere_publicado(*a, _S)[0] is esp) for n, a, esp in AUTOTESTES]
 # a regra antiga aprovava a saída de outro registro (demonstração do defeito apontado pela auditoria)
 AUTO.append(('regra antiga (revisão 1) aprovava saída de outro registro', regra_antiga_alin('a := 1;', 'b := [omitido];', _S) is True))
+N_AUTO_PAR = len(AUTO)
+
+# ---------- autotestes do scanner de instruções (revisão corretiva 3) ----------
+NS = 'NAO_SUPORTADO'
+def _instr(t):
+    try: return instrucoes(t)
+    except NaoSuportado: return NS
+PARSER_TESTES = [
+  # positivos: o ';' interno não divide
+  ('aspas duplas com "" duplicado', 'select "a"";" from t; c := 1;', ['select "a"";" from t;', 'c := 1;']),
+  ('identificador U&"..." com ;', 'select U&"a;b" from t; c := 1;', ['select U&"a;b" from t;', 'c := 1;']),
+  ('comentário de linha com ;', "a := 1; -- x; y\nb := 2;", ['a := 1;', "-- x; y\nb := 2;"]),
+  ('comentário de linha no fim, sem quebra', "a := 1; -- x; y", ['a := 1;', '-- x; y']),
+  ('comentário de bloco com ;', 'a := 1 /* x; y */; b := 2;', ['a := 1 /* x; y */;', 'b := 2;']),
+  ('comentário de bloco aninhado com ;', 'a := 1 /* x /* ; */ ; */; b := 2;', ['a := 1 /* x /* ; */ ; */;', 'b := 2;']),
+  ('dólar com tag com dígitos', 'a := $t1$x;y$t1$; b := 2;', ['a := $t1$x;y$t1$;', 'b := 2;']),
+  ('dólar com tag vazia', '$$a;b$$; c := 1;', ['$$a;b$$;', 'c := 1;']),
+  ('tag diferente dentro do corpo não fecha', 'a := $f$ $g$;$g$ ;$f$; b := 2;', ['a := $f$ $g$;$g$ ;$f$;', 'b := 2;']),
+  ('$1 é parâmetro, não dólar', 'a := $1; b := $2;', ['a := $1;', 'b := $2;']),
+  ('a$b$ é identificador, não dólar', 'select a$b$; c := 1;', ['select a$b$;', 'c := 1;']),
+  ("E'' com \\' e ;", "a := E'x\\';y'; b := 2;", ["a := E'x\\';y';", 'b := 2;']),
+  ("'' duplicado com ;", "a := 'x'';y'; b := 2;", ["a := 'x'';y';", 'b := 2;']),
+  ('-- dentro de literal não é comentário', "a := '--;'; b := 2;", ["a := '--;';", 'b := 2;']),
+  ('/* dentro de literal não é comentário', "a := '/*'; b := 2; c := '*/';", ["a := '/*';", 'b := 2;', "c := '*/';"]),
+  ('combinado: aspas, comentários, dólar com dígitos',
+   'select "x"";y" /* a; /* b; */ c; */ from t; -- z; w\nv := $q9$p;q$q9$ || E\'\\\';\'; u := 1;',
+   ['select "x"";y" /* a; /* b; */ c; */ from t;', '-- z; w\nv := $q9$p;q$q9$ || E\'\\\';\';', 'u := 1;']),
+  # negativos: forma não suportada → NAO_SUPORTADO (vira SEM_CONFERENCIA no pareamento)
+  ('literal não terminado', "a := 'x; b := 2;", NS),
+  ('identificador entre aspas não terminado', 'select "a; b := 2;', NS),
+  ('comentário de bloco não terminado', 'a := 1 /* x /* y */; b := 2;', NS),
+  ('dólar não terminado', 'a := $t1$x; b := 2;', NS),
+  ('barra invertida em literal comum', "a := 'x\\';y'; b := 2;", NS),
+  ("';' dentro de parênteses", 'select f(a; b); c := 1;', NS),
+  ('parêntese não fechado', 'select f(a; c := 1;', NS),
+  ('BEGIN ATOMIC', 'create function f() returns int begin atomic select 1; end;', NS),
+]
+for nome, txt, esp in PARSER_TESTES:
+    AUTO.append((nome, _instr(txt) == esp))
+# a versão da revisão 2 dividia errado nestes (demonstração do defeito apontado; não decide nada). Com "" duplicado a
+# revisão 2 dava a divisão certa por coincidência (fecha e reabre aspas em sequência): registrado como igual.
+AUTO.append(('revisão 2 acertava "" duplicado só por coincidência (mesma divisão)', instrucoes_rev2('select "a"";" from t; c := 1;') == ['select "a"";" from t;', 'c := 1;']))
+for nome, txt, esp in PARSER_TESTES:
+    if nome in ('comentário de linha com ;', 'comentário de bloco com ;',
+                'comentário de bloco aninhado com ;', 'dólar com tag com dígitos'):
+        AUTO.append(('revisão 2 dividia errado: ' + nome, instrucoes_rev2(txt) != esp))
+# pareamento sobre registros com esses elementos: nunca associa uma instrução à saída de outra
+_C = "select \"x\"\";y\" /* a; /* b; */ c; */ from t; -- z; w\nv := $q9$p;q$q9$; u := 1;"
+_Co = "select \"x\"\";y\" /* a; /* b; */ c; */ from t; -- z; w\nv := [omitido]; u := [omitido];"
+_P = [dict(id='Y1', grupo='g', entrada=_C, obtido=_Co),
+      dict(id='Y2', grupo='g', entrada='a := 1; -- ; b := 2;', obtido='a := [omitido]; -- ; b := 2;'),
+      dict(id='Y3', grupo='g', entrada="a := 'x\\'; b := 2;", obtido='a := [omitido]; b := [omitido];'),
+      dict(id='Y4', grupo='g', entrada='a := $t1$;$t1$; b := 2;', obtido='a := [omitido]; b := [omitido];')]
+PAR_PARSER = [
+  ('combinado: 3ª instrução pareia com a 3ª saída', ('PUBLICADO', 'ALIN', ('Y1', 'g'), 'u := 1;', 'u := [omitido];'), True),
+  ('combinado: 3ª instrução não aceita a 2ª saída', ('PUBLICADO', 'ALIN', ('Y1', 'g'), 'u := 1;', "-- z; w\nv := [omitido];"), False),
+  ('combinado: 2ª instrução (com comentário) pareia com a 2ª saída', ('PUBLICADO', 'ALIN', ('Y1', 'g'), "-- z; w\nv := $q9$p;q$q9$;", "-- z; w\nv := [omitido];"), True),
+  ('combinado: pedaço partido pelo ; do comentário não é instrução', ('PUBLICADO', 'ALIN', ('Y1', 'g'), "w\nv := $q9$p;q$q9$;", "v := [omitido];"), None),
+  ('comentário de linha: o b := 2 do comentário não é instrução', ('PUBLICADO', 'ALIN', ('Y2', 'g'), 'b := 2;', 'b := 2;'), None),
+  ('registro com literal ambíguo → sem conferência', ('PUBLICADO', 'ALIN', ('Y3', 'g'), 'b := 2;', 'b := [omitido];'), None),
+  ('dólar com dígitos: 2ª instrução pareia com a 2ª saída', ('PUBLICADO', 'ALIN', ('Y4', 'g'), 'b := 2;', 'b := [omitido];'), True),
+  ('dólar com dígitos: 2ª instrução não aceita a 1ª saída', ('PUBLICADO', 'ALIN', ('Y4', 'g'), 'b := 2;', 'a := [omitido];'), False),
+  ('entrada do caso com duas instruções → sem conferência', ('PUBLICADO', 'ALIN', ('Y4', 'g'), 'a := $t1$;$t1$; b := 2;', 'a := [omitido];'), None),
+]
+AUTO += [('pareamento × scanner: ' + n, confere_publicado(*a, _P)[0] is esp) for n, a, esp in PAR_PARSER]
+N_AUTO_PARSER = len(PARSER_TESTES) + 5 + len(PAR_PARSER)
 # ---------- listas exatas de papel do v3 (§5.4) e conferência de papel ----------
 _v3 = open(f'{AUD}/h3b-r10-desenho-v3/DESENHO-R10-v3.md', encoding='utf-8').read().split('\n')
 _k = next(i for i, x in enumerate(_v3) if x.startswith('| Papel | Lista exata'))
@@ -151,7 +291,7 @@ def forma(motivo, e):
     a, v, err = pg(f'select {e}')
     if motivo == 'variavel': return (not a) and ('does not exist' in err or 'there is no parameter' in err)
     if motivo == 'erro_pg': return not a
-    if motivo == 'nulo': return pg(f'select ({e}) is null')[1] == 't'
+    if motivo == 'resultado_nulo': return pg(f'select ({e}) is null')[1] == 't'
     if motivo == 'funcao_fora_da_lista':
         m = re.match(r'\s*([A-Za-z_][\w.]*)\s*\(', e); return bool(m) and m.group(1).lower() not in ('concat', 'concat_ws', 'pg_catalog.concat', 'pg_catalog.concat_ws', 'chr')
     if motivo == 'tipo_nao_texto': return bool(re.search(r'[(,]\s*(-?\d+(\.\d+)?|true|false)\s*[,)]', e, re.I))
@@ -228,13 +368,15 @@ for m in M:
             else: regista(m, conf, forma(mot, m['entrada']), 'motivo ' + mot)
         else: regista(m, 'NENHUMA', None)
 # defeito da revisão 1, medido no material publicado: candidatas = saídas de OUTROS registros, para cada caso PUBLICADO do ALIN
-cruz_total = cruz_ok_novo = cruz_ok_antigo = 0
+cruz_total = cruz_ok_novo = cruz_ok_antigo = cruz_ns = 0
 for m in M:
     if m['componente'] == 'ALIN' and m['conferencia'] == 'PUBLICADO':
         ref = ref_de(m['origem'])
         for r in REG:
             if (r['id'], r['grupo']) == ref: continue
-            for out in instrucoes(r['obtido']):
+            try: outs = instrucoes(r['obtido'])
+            except NaoSuportado: cruz_ns += 1; continue
+            for out in outs:
                 if out == m['contexto'][len('candidata='):]: continue  # saída idêntica em outro registro não é "outra saída"
                 cruz_total += 1
                 cruz_ok_novo += confere_publicado('PUBLICADO', 'ALIN', ref, m['entrada'], out, REG)[0] is True
@@ -244,8 +386,8 @@ glob = [('ids únicos', len({m['id'] for m in M}) == len(M)), ('codificação do
         ('4 FN da revisão E1 presentes (DIN)', all(any(('FN ' + k) in m['justificativa'] for m in M) for k in ('C03', 'C24', 'C06', 'C11'))),
         ('5 conflitos do G6 presentes (DIN)', all(any(('conflito G6 ' + k) in m['justificativa'] for m in M) for k in ('C07', 'C17', 'T18', 'F05', 'R30'))),
         ('PAPEL tem casos adversariais', any(m['componente'] == 'PAPEL' and m['natureza'] == 'adversarial' for m in M))]
-glob += [('autoteste do pareamento: ' + n, ok) for n, ok in AUTO]
-glob += [(f'cruzamento no material publicado: {cruz_total} saídas de outros registros como candidata; aprovadas pela regra nova: {cruz_ok_novo}', cruz_total > 0 and cruz_ok_novo == 0),
+glob += [(('autoteste do pareamento: ' if k < N_AUTO_PAR else 'autoteste do scanner: ') + n, ok) for k, (n, ok) in enumerate(AUTO)]
+glob += [(f'cruzamento no material publicado: {cruz_total} saídas de outros registros como candidata; aprovadas pela regra nova: {cruz_ok_novo} (pares caso×registro ignorados por forma não suportada pelo scanner: {cruz_ns})', cruz_total > 0 and cruz_ok_novo == 0),
          (f'cruzamento: a regra antiga (revisão 1) aprovaria {cruz_ok_antigo} de {cruz_total} (defeito confirmado)', cruz_ok_antigo > 0)]
 open('resultado-verificacao-e2.tsv', 'w', encoding='utf-8').write(
     'id\tcomponente\tconferencia\tresultado\tnota\n' + ''.join('\t'.join(r) + '\n' for r in res))
@@ -269,7 +411,8 @@ T += ['', '| Conferência | Componente | OK | FALHA | SEM_CONFERENCIA |', '|---|
 for (conf, comp) in sorted(tipos):
     t = tipos[(conf, comp)]; T.append(f"| `{conf}` | {comp} | {t['OK']} | {t['FALHA']} | {t['SEM_CONFERENCIA']} |")
 T += ['', f'Testes de comportamento da E2 executados: **0** (código da E2 inexistente). Conferências globais: {len(glob)}, '
-      f'das quais {len(AUTO)} autotestes do pareamento PUBLICADO e 2 de cruzamento no material publicado.']
+      f'das quais {N_AUTO_PAR} autotestes do pareamento PUBLICADO, {N_AUTO_PARSER} autotestes do scanner de instruções '
+      f'(com pareamento) e 2 de cruzamento no material publicado.']
 open('tabela-conferencias-e2.md', 'w', encoding='utf-8').write('\n'.join(T) + '\n')
 print('Testes de comportamento da E2 executados: 0 (código da E2 inexistente; todos pendentes).')
 print('componente  casos_especificados  casos_com_conferencia_executavel  conferencias_OK  FALHA  casos_sem_conferencia')

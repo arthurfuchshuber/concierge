@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Reprodução do pacote de desenho da E2 (só leitura). Uso:
 #   PSQL="runuser -u postgres -- psql" bash verifica-desenho-e2.sh <pasta auditoria/ do commit 2e59ed3>
+#   (MODO=gerar só para a execução que produz o log de um commit de conteúdo novo; ver Anexo do DESENHO-E2.md)
 set -u
 AUD="$1"; cd "$(dirname "$0")"; ok=0; tot=0
 chk() { tot=$((tot+1)); if eval "$2" >/dev/null 2>&1; then ok=$((ok+1)); echo "OK    $1"; else echo "FALHA $1"; fi; }
@@ -20,12 +21,15 @@ chk "inventário de identificadores reais idêntico" "mesmo inventario-identific
 python3 projeta-exposicao-e2.py > /dev/null
 chk "projeção de exposição idêntica (902 pares em 4 formas adjacentes, todos NENHUM)" "mesmo projecao-exposicao-e2.tsv && [ \"\$(awk -F'\t' 'NR>1' projecao-exposicao-e2.tsv | wc -l)\" = 902 ] && [ \"\$(awk -F'\t' 'NR>1 && \$5!=\"NENHUM\"' projecao-exposicao-e2.tsv | wc -l)\" = 0 ]"
 rm -rf __pycache__ ../h3b-r10-e1/__pycache__
-# rastreabilidade: só quando o log já registra um commit de conteúdo (execução depois da publicação)
-CONT=$(sed -n 's/^# commit de conteúdo verificado: \([0-9a-f]\{40\}\).*/\1/p' reproducao-desenho-e2.log 2>/dev/null)
-if [ -n "$CONT" ]; then
-  chk "diff entre o commit de conteúdo do log ($CONT) e o HEAD só em reproducao-desenho-e2.log e SHA256SUMS" "[ -z \"\$(git diff --name-only $CONT HEAD | grep -v -e '^auditoria/h3b-r10-e2-desenho/reproducao-desenho-e2.log$' -e '^auditoria/h3b-r10-e2-desenho/SHA256SUMS$')\" ]"
-  chk "SHA-256 registrados no log = arquivos atuais" "grep '^# sha256 ' reproducao-desenho-e2.log | sed 's/^# sha256 //' | sha256sum -c --quiet"
+# rastreabilidade (revisão corretiva 3). Modo padrão (estrito): o log TEM de registrar um commit de conteúdo, o diff
+# entre ele e o HEAD só pode tocar o log e o SHA256SUMS, e os SHA-256 do log têm de bater com os arquivos atuais.
+# MODO=gerar só na execução que produz o log de um commit de conteúdo novo: as duas verificações não se aplicam e
+# não contam no total (a saída diz isso).
+CONT=$(sed -n 's/^# commit de conteúdo verificado: \([0-9a-f]\{40\}\).*/\1/p' reproducao-desenho-e2.log 2>/dev/null | head -1)
+if [ "${MODO:-}" = gerar ]; then
+  echo "N/A   rastreabilidade: MODO=gerar (esta execução produz o log do commit de conteúdo $(git rev-parse HEAD)); não conta no total"
 else
-  echo "N/A   rastreabilidade: o log presente não registra commit de conteúdo (execução que vai gerar o log)"
+  chk "diff entre o commit de conteúdo do log (${CONT:-ausente}) e o HEAD só em reproducao-desenho-e2.log e SHA256SUMS" "[ -n \"$CONT\" ] && [ -z \"\$(git diff --name-only $CONT HEAD | grep -v -e '^auditoria/h3b-r10-e2-desenho/reproducao-desenho-e2.log$' -e '^auditoria/h3b-r10-e2-desenho/SHA256SUMS$')\" ]"
+  chk "SHA-256 registrados no log = arquivos atuais" "[ -n \"$CONT\" ] && grep '^# sha256 ' reproducao-desenho-e2.log | sed 's/^# sha256 //' | sha256sum -c --quiet"
 fi
 echo "verificações: $ok/$tot"; [ "$ok" = "$tot" ]
