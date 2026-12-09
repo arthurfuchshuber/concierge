@@ -40,6 +40,7 @@ export function LockedField({ label, value, className, style, optional }: { labe
           value={value}
           size={Math.max(1, value.length)}
           aria-readonly="true"
+          aria-label={label}
           className="min-w-0 max-w-full truncate bg-transparent pl-3 text-[13px] text-muted-foreground/80 outline-none [field-sizing:content]"
         />
         <span className={cn(ADORN, "w-auto pl-2")} aria-hidden><Lock /></span>
@@ -81,7 +82,7 @@ export function TextAreaField({ label, value, onChange, optional, maxLength }: {
   return (
     <Field label={label} optional={optional}>
       <textarea
-        value={value} maxLength={maxLength} onChange={(e) => onChange(e.target.value)}
+        value={value} maxLength={maxLength} onChange={(e) => onChange(e.target.value)} aria-label={label} placeholder={label}
         className="h-16 min-w-0 resize-none rounded-[10px] border border-border bg-[color-mix(in_oklab,var(--card),var(--background)_55%)] px-3 py-2 text-[13px] leading-[1.4] outline-none"
       />
     </Field>

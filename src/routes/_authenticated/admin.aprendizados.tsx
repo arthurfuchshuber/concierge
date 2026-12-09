@@ -249,6 +249,8 @@ function LearnCard({ item, tab }: { item: LearningItem; tab: Tab }) {
             onChange={(e) => setText(e.target.value)}
             rows={4}
             maxLength={400}
+            aria-label="Texto do aprendizado"
+            placeholder="Fato ou instrução aprendida…"
             className="min-h-[78px] w-full resize-none rounded-[9px] bg-[var(--panel-well)] px-2.5 py-[9px] text-[12.5px] font-medium leading-[1.45] text-foreground focus:outline-none"
           />
         </div>
