@@ -1,4 +1,5 @@
 import { placePhotoUrl } from "@/lib/place-photo-sign";
+import { parseJsonObject } from "@/lib/safe-json";
 import { createServerFn } from "@tanstack/react-start";
 import { crossBorderCategory } from "@/lib/poi-country";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -655,7 +656,11 @@ Responda APENAS com JSON válido (sem markdown) no formato:
     const j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
     const content = j.choices?.[0]?.message?.content ?? "";
     const cleaned = content.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
-    const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+    const parsed = parseJsonObject(cleaned);
+    if (!parsed) {
+      console.warn("[Gemini] fetchIconicPlacesFromGemini: resposta sem JSON válido");
+      return {};
+    }
     const out: Record<string, string[]> = {};
     for (const cat of TYPE_MAP) {
       const arr = parsed[cat.type];

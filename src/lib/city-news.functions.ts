@@ -1,4 +1,5 @@
 import { AI_GATEWAY_BASE_URL, meteredFetch } from "@/lib/ai-cost/metered-fetch.server";
+import { parseJsonObject } from "@/lib/safe-json";
 import { placePhotoUrl } from "@/lib/place-photo-sign";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -317,7 +318,10 @@ async function verifyEventDates(items: NewsItem[], today: string): Promise<NewsI
         }, { cost: { origin: "guide.city_event_dates", unattributedReason: "platform_shared_city_content" }, model: AI_MODELS.cityPulse, wire: "chat" });
         if (!r.ok) return;
         const j = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
-        const parsed = JSON.parse(j.choices?.[0]?.message?.content ?? "{}") as {
+        // JSON malformado: segue em silêncio para este evento, sem abortar os demais.
+        const obj = parseJsonObject(j.choices?.[0]?.message?.content ?? "{}");
+        if (!obj) return;
+        const parsed = obj as {
           startDate?: string | null;
           endDate?: string | null;
           venue?: string | null;
