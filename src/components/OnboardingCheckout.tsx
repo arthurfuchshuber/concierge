@@ -205,7 +205,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                 : "Validamos os dígitos verificadores oficiais da Receita Federal."}
             </p>
 
-            <button
+            <button type="button"
               onClick={validateAndContinue}
               disabled={!canValidate || validating}
               className="mt-4 w-full h-11 rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-opacity"
@@ -218,7 +218,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
             </button>
 
             {onSignOut && (
-              <button
+              <button type="button"
                 onClick={onSignOut}
                 className="mt-3 w-full text-[11px] text-muted-foreground hover:text-foreground underline"
               >
@@ -230,7 +230,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
           <div className="grid lg:grid-cols-[1fr_1.4fr] gap-5 lg:gap-6">
             {/* Tabela por anúncio */}
             <div className="space-y-1.5">
-              <button
+              <button type="button"
                 onClick={() => setStep(1)}
                 className="ds-eyebrow text-accent hover:opacity-80 inline-flex items-center gap-1 mb-1"
               >
@@ -251,7 +251,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                 <ShieldCheck className="size-3.5" /> Tudo incluso · anúncio desativado deixa de ser cobrado
               </div>
               {onSignOut && (
-                <button
+                <button type="button"
                   onClick={onSignOut}
                   className="block text-[11px] text-muted-foreground hover:text-foreground underline px-1"
                 >
@@ -300,7 +300,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                 </p>
               </div>
 
-              <button
+              <button type="button"
                 onClick={goToCheckout}
                 disabled={!user || opening}
                 className="w-full h-11 rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta text-white text-sm font-semibold hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-opacity"
@@ -325,7 +325,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                     Sua conta e seus dados já estão salvos. Tente de novo em alguns minutos.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button
+                    <button type="button"
                       onClick={goToCheckout}
                       className="h-9 rounded-full border border-border px-4 text-xs font-semibold hover:border-foreground/40"
                     >

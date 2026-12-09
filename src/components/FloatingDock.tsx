@@ -156,7 +156,7 @@ export function FloatingDock({
   const node = (
     <>
       {!assistantOpen && !windowOpen && (
-        <button
+        <button type="button"
           onPointerDown={onPointerDown}
           onClick={() => {
             if (justDraggedRef.current) return;
@@ -217,7 +217,7 @@ export function FloatingDock({
           className="fixed right-[19px] w-56 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl lg:right-6"
           style={{ ...anchor, bottom: dockBottomCss(menuOffset) }}
         >
-          <button
+          <button type="button"
             onClick={() => {
               setMenuOpen(false);
               window.dispatchEvent(new CustomEvent(HANDOFF_DOCK_OPEN_EVENT, { detail: {} }));
@@ -229,7 +229,7 @@ export function FloatingDock({
             {pendingCount > 0 && <span className="text-[11px] font-semibold text-destructive">{pendingCount}</span>}
           </button>
           <div className="h-px bg-border" />
-          <button
+          <button type="button"
             onClick={() => {
               setMenuOpen(false);
               setAssistantOpen(true);

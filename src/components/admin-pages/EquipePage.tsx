@@ -337,7 +337,7 @@ function EquipePage() {
                   </>
                 )}
               </p>
-              <button
+              <button type="button"
                 onClick={togglePush}
                 disabled={pushBusy || pushOn === null}
                 className="inline-flex items-center gap-2 rounded-xl px-4 py-2 border border-border font-medium hover:bg-secondary disabled:opacity-50"
@@ -462,7 +462,7 @@ function EquipePage() {
                           <div className="p-5 border-t border-border space-y-6">
                             {!isSelf && (
                               <div className="flex items-center justify-end">
-                                <button
+                                <button type="button"
                                   onClick={() => setPendingRemoveId(m.id as string)}
                                   className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/30"
                                 >
@@ -581,7 +581,7 @@ function EquipePage() {
             <div className="px-4 lg:px-6 pb-5 pt-2 border-t border-border/60">
               {(team.data?.invites?.length ?? 0) > 0 && (
                 <div className="flex justify-end pt-3">
-                  <button
+                  <button type="button"
                     onClick={() => resendAll.mutate()}
                     disabled={resendAll.isPending}
                     className="text-xs px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium inline-flex items-center gap-1.5 disabled:opacity-60"
@@ -609,7 +609,7 @@ function EquipePage() {
                           Expira {new Date(i.expires_at as string).toLocaleDateString("pt-BR")}
                         </div>
                       </div>
-                      <button
+                      <button type="button"
                         onClick={() => resend.mutate(i.id as string)}
                         disabled={isResending}
                         className="text-xs px-2 py-1 rounded-md border border-border hover:bg-secondary inline-flex items-center gap-1 disabled:opacity-60"
@@ -621,7 +621,7 @@ function EquipePage() {
                         )}
                         Reenviar
                       </button>
-                      <button
+                      <button type="button"
                         onClick={() => revoke.mutate(i.id as string)}
                         className="text-xs px-2 py-1 rounded-md border border-border hover:bg-secondary"
                       >
