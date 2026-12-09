@@ -1902,9 +1902,13 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
     background: var(--background);
   }
   /* Rodapé de ações (quando a janela tem um) colado embaixo da tela, por cima do conteúdo que rola. Com pouco
-     conteúdo ele desce até a base da tela (mockups "Ver Informações" e "Instruções", 02/12/2026). */
+     conteúdo ele desce até a base da tela (mockups "Ver Informações" e "Instruções", 02/12/2026). Fase 25:
+     vale também para rodapés aninhados (ex.: total do Detalhe do dia); o invólucro `contents` do slot de
+     rodapé do Dialog fica de fora (sem caixa, sticky nele não teria efeito). */
   [role="dialog"].sg-tela-cheia > [data-window-foot] > *,
-  [role="dialog"].sg-tela-cheia > .sg-foot-row {
+  [role="dialog"].sg-tela-cheia > .sg-foot-row,
+  [role="dialog"].sg-tela-cheia [data-window-foot]:not(.contents),
+  [role="dialog"].sg-tela-cheia .sg-foot-row {
     position: sticky;
     bottom: 0;
     z-index: 20;

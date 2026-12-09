@@ -300,7 +300,10 @@ function CleaningPendenciesWindow({
                 )}
               </div>
               {total > 0 && (
-                <div className="flex shrink-0 items-center justify-between border-t border-foreground/[0.08] bg-foreground/[0.04] px-[18px] py-3.5">
+                <div
+                  data-window-foot
+                  className="sticky bottom-0 z-20 mt-auto flex shrink-0 items-center justify-between border-t border-foreground/[0.08] bg-[var(--panel)] px-[18px] py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))]"
+                >
                   <span className="text-[13px] text-muted-foreground">Total em aberto</span>
                   <span className="text-base font-extrabold tabular-nums">{money(total)}</span>
                 </div>

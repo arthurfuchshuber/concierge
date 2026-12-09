@@ -635,7 +635,10 @@ export function CleaningDayDetailContent({
         </div>
       )}
       {footer && (
-        <div className="flex shrink-0 items-baseline justify-between gap-3 overflow-hidden border-t border-border bg-foreground/[0.03] px-4 py-3.5 sm:px-10 [scrollbar-gutter:stable]">
+        <div
+          data-window-foot
+          className="sticky bottom-0 z-20 mt-auto flex shrink-0 items-baseline justify-between gap-3 border-t border-border bg-[var(--panel)] px-4 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:px-10 [scrollbar-gutter:stable]"
+        >
           {footer}
         </div>
       )}
