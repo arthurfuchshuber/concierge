@@ -94,18 +94,18 @@ export function CheckinCountdown({
             <div
               className={`relative rounded-[0.3rem] border backdrop-blur-xl px-4 py-3 flex items-center gap-2.5 overflow-hidden ${
                 isLight
-                  ? "border-emerald-500/30 bg-emerald-500/5"
-                  : "border-emerald-400/25 bg-emerald-500/[0.08]"
+                  ? "border-success/30 bg-success/5"
+                  : "border-success/25 bg-success/[0.08]"
               }`}
             >
-              <span className="absolute -inset-px rounded-[0.3rem] bg-gradient-to-r from-emerald-400/10 via-transparent to-emerald-400/10 opacity-60 pointer-events-none" />
+              <span className="absolute -inset-px rounded-[0.3rem] bg-gradient-to-r from-success/10 via-transparent to-success/10 opacity-60 pointer-events-none" />
               <span className="relative flex size-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full size-2 bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
+                <span className="relative inline-flex rounded-full size-2 bg-success shadow-[0_0_8px_color-mix(in_oklab,var(--color-success)_90%,transparent)]" />
               </span>
               <p className="relative flex-1 text-[12px] font-medium text-foreground/90">
                 Check-in liberado —{" "}
-                <span className="text-emerald-400 font-semibold">
+                <span className="text-success font-semibold">
                   {expandable ? "toque para ver senhas" : "pode chegar quando quiser"}
                 </span>
               </p>

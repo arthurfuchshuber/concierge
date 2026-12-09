@@ -280,7 +280,7 @@ export function PredictedTimeCard({
         </div>
       )}
 
-      {error && <p className="mt-3 text-[12px] font-medium text-red-500">{error}</p>}
+      {error && <p className="mt-3 text-[12px] font-medium text-destructive">{error}</p>}
 
       <button
         type="button"

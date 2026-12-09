@@ -125,7 +125,7 @@ export function GuestNotificationsPrompt({ slug, sessionId, conversationId, visi
           )}
 
           {state === "enabled" && (
-            <p className="text-[12px] font-medium text-emerald-700">
+            <p className="text-[12px] font-medium text-success">
               Notificações ativadas! Você será avisado quando o anfitrião responder.
             </p>
           )}

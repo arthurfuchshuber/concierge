@@ -211,7 +211,7 @@ function LearnCard({ item, tab }: { item: LearningItem; tab: Tab }) {
                 type="button"
                 disabled={review.isPending}
                 onClick={() => review.mutate("approve")}
-                className="inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-2 rounded-[7px] bg-emerald-600 px-2.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                className="inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-2 rounded-[7px] bg-success px-2.5 text-[11px] font-semibold text-success-foreground hover:bg-success/90 disabled:opacity-50"
               >
                 <Check className="size-3.5" />
                 Aprovar

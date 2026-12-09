@@ -64,7 +64,7 @@ export function PhoneActionButton({
           aria-label={`Contato ${label}`}
           className={cn(
             // Pedido explícito: sem fundo — só o ícone em verde.
-            "inline-flex shrink-0 items-center justify-center rounded-full p-1.5 text-emerald-600 transition hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300",
+            "inline-flex shrink-0 items-center justify-center rounded-full p-1.5 text-success transition hover:text-success/80",
             showNumber && "gap-2 justify-start px-0",
             className,
           )}
@@ -121,7 +121,7 @@ export function PhoneActionButton({
               window.open(`https://wa.me/${waNumber}`, "_blank", "noopener,noreferrer");
             }}
           >
-            <MessageSquare className="size-3.5 text-emerald-500" /> WhatsApp
+            <MessageSquare className="size-3.5 text-success" /> WhatsApp
           </DropdownMenuItem>
         )}
         {!rich && (
@@ -153,7 +153,7 @@ function RichItem({
         className={cn(
           "grid size-8 shrink-0 place-items-center rounded-[10px]",
           tone === "wa"
-            ? "bg-emerald-400/[0.12] text-emerald-500 dark:text-emerald-400"
+            ? "bg-success/15 text-success"
             : "bg-foreground/[0.05] text-muted-foreground",
         )}
       >

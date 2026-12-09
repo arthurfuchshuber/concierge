@@ -92,7 +92,7 @@ function SectionDetail({ data, section }: { data: EngagementAnalytics; section: 
           </dl>
           <div className="mt-6 text-sm space-y-2">
             {s.autoResolveRate >= 80
-              ? <p className="text-emerald-700 dark:text-emerald-400">Sessões que abrem essa seção raramente precisam do chat.</p>
+              ? <p className="text-success">Sessões que abrem essa seção raramente precisam do chat.</p>
               : s.autoResolveRate <= 40
               ? <p className="text-amber-700 dark:text-amber-400">Muitas sessões que abrem essa seção acabam recorrendo ao chat. Vale revisar o conteúdo.</p>
               : <p>Comportamento equilibrado nessa seção.</p>}

@@ -3281,7 +3281,7 @@ function LocWifiDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[400px] overflow-hidden rounded-[1.4rem] p-0">
         <div className="px-6 pb-6 pt-8 text-center">
-          <div className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-emerald-500/12 text-emerald-400 ring-1 ring-emerald-500/25">
+          <div className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-success/15 text-success ring-1 ring-success/25">
             <Wifi className="size-7" strokeWidth={1.9} />
           </div>
           <DialogTitle className="font-display text-[22px] font-semibold leading-[1.5] tracking-tight">
@@ -3628,8 +3628,8 @@ function HeroCompact({
               }`}
             >
               <span className="relative flex size-1.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full size-1.5 bg-emerald-400" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
+                <span className="relative inline-flex rounded-full size-1.5 bg-success" />
               </span>
               {city}
             </span>
@@ -3847,7 +3847,7 @@ function SectionCard({
     : tone === "purple"
       ? "bg-violet-50"
       : tone === "green"
-        ? "bg-emerald-50"
+        ? "bg-success/10"
         : tone === "blue"
           ? "bg-blue-50"
           : "bg-pink-50";
@@ -3856,7 +3856,7 @@ function SectionCard({
     : tone === "purple"
       ? "text-violet-600"
       : tone === "green"
-        ? "text-emerald-600"
+        ? "text-success"
         : tone === "blue"
           ? "text-blue-600"
           : "text-pink-600";
@@ -4179,8 +4179,8 @@ function OnboardingPasswordCard({
         <div className="min-w-0 flex-1">
           <div className="text-[12.5px] font-bold">{name}</div>
           {ready ? (
-            <div className="text-[10px] text-emerald-400 flex items-center gap-1">
-              <span className="size-1.5 rounded-full bg-emerald-400" /> Liberada agora
+            <div className="text-[10px] text-success flex items-center gap-1">
+              <span className="size-1.5 rounded-full bg-success" /> Liberada agora
             </div>
           ) : (
             <div className="text-[10px] text-muted-foreground [text-wrap:auto]">{detail}</div>
@@ -4803,7 +4803,7 @@ function PostAccessOnboarding({
           {/* Passo 4: encerramento — pergunta direta, chat só aqui, por último */}
           {current === "final" && (
             <div className="text-center">
-              <div className="mx-auto mb-4 size-13 rounded-full bg-emerald-500/15 border-2 border-emerald-500 grid place-items-center text-[22px]">
+              <div className="mx-auto mb-4 size-13 rounded-full bg-success/15 border-2 border-success grid place-items-center text-[22px]">
                 ✓
               </div>
               <DialogTitleFallback className="mb-1.5 text-[19px]">
@@ -4987,7 +4987,7 @@ const RULE_CATEGORIES: RuleCategory[] = [
     key: "substancias",
     label: "Substâncias",
     icon: <Flame className="size-[14px]" strokeWidth={1.9} />,
-    tone: "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 ring-rose-200/60 dark:ring-rose-400/20",
+    tone: "bg-destructive/10 text-destructive ring-destructive/20",
     patterns: [/fumar|cigarr|tabac|vape|narguil/i, /[áa]lcool|bebid/i, /drog|entorpec/i],
   },
   {
@@ -5001,7 +5001,7 @@ const RULE_CATEGORIES: RuleCategory[] = [
     key: "limpeza",
     label: "Limpeza e cuidado",
     icon: <Trash2 className="size-[14px]" strokeWidth={1.9} />,
-    tone: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-amber-50 ring-emerald-200/60 dark:ring-emerald-400/20",
+    tone: "bg-success/10 text-success ring-success/20",
     patterns: [/lixo|residu|sujei|limpe/i, /toalha|len[çc]ol|cama/i, /dano|estragar|quebrar/i],
   },
   {

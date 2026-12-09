@@ -43,11 +43,11 @@ function PoiList({ rows, showEmpty }: { rows: Row[]; showEmpty: boolean }) {
           </span>
           {!showEmpty && (
             <>
-              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-success">
                 <Heart className="size-3" /> {r.likes}
               </span>
               {r.dislikes > 0 && (
-                <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
+                <span className="inline-flex items-center gap-1 text-destructive">
                   <ThumbsDown className="size-3" /> {r.dislikes}
                 </span>
               )}

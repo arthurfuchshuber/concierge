@@ -98,7 +98,7 @@ export function PrimaryAction({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-2 rounded-[7px] bg-emerald-600 px-2.5 text-[12px] font-semibold leading-none tracking-tight text-white transition-colors hover:bg-emerald-600/90 disabled:opacity-60"
+      className="inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-2 rounded-[7px] bg-success px-2.5 text-[12px] font-semibold leading-none tracking-tight text-success-foreground transition-colors hover:bg-success/90 disabled:opacity-60"
     >
       <span className="grid shrink-0 place-items-center [&_svg]:size-3.5">{icon}</span>
       <span className="truncate">{children}</span>
