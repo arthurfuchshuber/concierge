@@ -1,11 +1,11 @@
-# reprodução do desenho E3 (revisão corretiva 1), executada pelo próprio processo de validação (não pelo auditor)
-# commit de conteúdo verificado: 2c81038eb1ac4ceaaf585f73b66935fda39ca5bf
+# reprodução do desenho E3 (revisão corretiva 2), executada pelo próprio processo de validação (não pelo auditor)
+# commit de conteúdo verificado: d645ec750542eee636e4e4b986e179d674e9cad4
 # protocolo (Anexo do DESENHO-E3.md): FASE 1 = MODO=gerar no checkout do commit de conteúdo (rastreabilidade N/A,
 # fora do total); FASE 2 = modo estrito no checkout do commit de evidência da fase 1, acrescentada abaixo.
 # commits de evidência alteram só reproducao-desenho-e3.log e SHA256SUMS
-# log da entrega anterior (conteúdo 29bec40, 16/16): no commit 6943679 (git show 6943679:auditoria/h3b-r10-e3-desenho/reproducao-desenho-e3.log)
+# logs anteriores: revisão corretiva 1 em 2e80f5f e primeira entrega em 6943679 (git show <commit>:auditoria/h3b-r10-e3-desenho/reproducao-desenho-e3.log)
 # ================================================================================================
-# FASE 1 — checkout 2c81038eb1ac4ceaaf585f73b66935fda39ca5bf (conteúdo); data: 2026-12-09 12:34 UTC
+# FASE 1 — checkout d645ec750542eee636e4e4b986e179d674e9cad4 (conteúdo); data: 2026-12-09 14:55 UTC
 # PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
 # server_encoding local: UTF8
 OK    commit da pasta de auditoria = 2e59ed3
@@ -24,10 +24,10 @@ OK    tabela embutida no DESENHO-E3.md = tabela-diferencas-r9-e3.md (byte a byte
 OK    98 casos idênticos ao head auditado 6943679 (gerador e matriz sem mudança)
 OK    6 casos de injeção de falha explícitos e sem conferência executável
 OK    R30 segue CONFLITO declarado; G8d segue supersede proposto
-OK    20 autotestes de E1_PREMISSA OK
+OK    44 autotestes de E1_PREMISSA OK (coerência diagnóstico × decisão incluída)
 OK    referências cruzadas: todo arquivo citado nos documentos existe
 OK    projeção no material real idêntica (0 G6c com fragmento, 0 chave dinâmica, 0 EXECUTE)
-N/A   rastreabilidade: MODO=gerar (esta execução produz o log do commit de conteúdo 2c81038eb1ac4ceaaf585f73b66935fda39ca5bf); não conta no total
+N/A   rastreabilidade: MODO=gerar (esta execução produz o log do commit de conteúdo d645ec750542eee636e4e4b986e179d674e9cad4); não conta no total
 verificações: 19/19
 # código de saída: 0
 
@@ -43,7 +43,7 @@ Testes de comportamento da E3 executados: 0 (código da E3 inexistente).
 | ARV | 12 | 5 | 4 | 3 | 12 | 12 | 0 | 0 | 0 |
 | **Total** | **98** | 25 | 14 | 59 | 92 | 146 | 1 | 0 | 6 |
 
-Conferências globais: 35 OK, 0 falha. **Testes de comportamento da E3 executados: 0** (o código da E3 não existe).
+Conferências globais: 59 OK, 0 falha. **Testes de comportamento da E3 executados: 0** (o código da E3 não existe).
 
 GLOBAL OK conjunto oraculo_v4 sha256 a74585581f4a…, 1052 linhas id#grupo (935 casos vigentes)
 GLOBAL OK conjunto contrato_c2_v5 sha256 9beba5f257fa…, 34 caracteres de ESPACOS
@@ -75,6 +75,30 @@ GLOBAL OK autoteste E1_PREMISSA: SEGUIR+SEM_SEGMENTO com segmento só em off →
 GLOBAL OK autoteste E1_PREMISSA: G3+G6 com G3 só em on → reprova esperado False, obtido False
 GLOBAL OK autoteste E1_PREMISSA: premissa desconhecida → reprova esperado False, obtido False
 GLOBAL OK autoteste E1_PREMISSA: regra antiga (só dinamico on) aprovaria on sem / off com: demonstração da lacuna esperado True, obtido True
+GLOBAL OK autoteste E1_PREMISSA: G1 presente + decisão SEGUIR_E2 → reprova (contraditório) esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G1 presente + decisão OMITIR → aprova esperado True, obtido True
+GLOBAL OK autoteste E1_PREMISSA: G2 presente + decisão SEGUIR_E2 → reprova (contraditório) esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G2 presente + decisão OMITIR → aprova esperado True, obtido True
+GLOBAL OK autoteste E1_PREMISSA: G3 presente + decisão SEGUIR_E2 → reprova (contraditório) esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G3 presente + decisão OMITIR → aprova esperado True, obtido True
+GLOBAL OK autoteste E1_PREMISSA: G4 presente + decisão SEGUIR_E2 → reprova (contraditório) esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G4 presente + decisão OMITIR → aprova esperado True, obtido True
+GLOBAL OK autoteste E1_PREMISSA: G5 presente + decisão SEGUIR_E2 → reprova (contraditório) esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G5 presente + decisão OMITIR → aprova esperado True, obtido True
+GLOBAL OK autoteste E1_PREMISSA: G6 presente + decisão SEGUIR_E2 → reprova (contraditório) esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G6 presente + decisão OMITIR → aprova esperado True, obtido True
+GLOBAL OK autoteste E1_PREMISSA: G7 presente + decisão SEGUIR_E2 → reprova (contraditório) esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G7 presente + decisão OMITIR → aprova esperado True, obtido True
+GLOBAL OK autoteste E1_PREMISSA: G8 presente + decisão SEGUIR_E2 → reprova (contraditório) esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G8 presente + decisão OMITIR → aprova esperado True, obtido True
+GLOBAL OK autoteste E1_PREMISSA: G2 da entrada inteira (-) + decisão SEGUIR_E2 → reprova esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G3 da entrada inteira (-) + decisão SEGUIR_E2 → reprova esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G4 da entrada inteira (-) + decisão SEGUIR_E2 → reprova esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G5 da entrada inteira (-) + decisão SEGUIR_E2 → reprova esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G7 da entrada inteira (-) + decisão SEGUIR_E2 → reprova esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G6+G3 com G6 nas duas leituras e decisão SEGUIR_E2 → reprova esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: G6 com decisão OMITIR só numa sessão → reprova esperado False, obtido False
+GLOBAL OK autoteste E1_PREMISSA: regra da revisão 1 aprovaria G6 + SEGUIR_E2: demonstração da lacuna esperado True, obtido True
 GLOBAL OK K10 usa exatamente os 34 caracteres do contrato C2 da v5 
 GLOBAL OK supersede proposto: G8d existe na E1 e R30 no oráculo 
 GLOBAL OK motor r9 da linha de base = motor da linha de base do v3 43502ea50762…
@@ -83,7 +107,7 @@ GLOBAL OK linha de base cobre todos os casos da matriz
 CONFLITO Y05 ORACULO oráculo aceita ['MASCARADO']; E3 projeta OMITIDO (CONFLITO:D-E3-4)
 # código de saída: 0
 
-# sha256 393e8eedb455f508f82772c44cd301c20307c8590332ecd9179a0bd92fdf30da  DESENHO-E3.md
+# sha256 e09d61177cddde39256c14998d76346f920a0cc164c5ada25eae7cde67da4f1c  DESENHO-E3.md
 # sha256 ac1384d7e779a5dcc42965e49607278cd10492ced383acf774f071c15d2f9b23  REGISTRO-APROVACAO-E2.md
 # sha256 29396c98f93f3096487778801e51d4a0a0fca8953fbab22857ffb7435ec57723  confere-referencias-e3.py
 # sha256 5b21dca7e370972157af225978f3bb266ada7463aa9a933c93c0ceafc99b8aa0  conjuntos-regressao-e3.tsv
@@ -93,37 +117,9 @@ CONFLITO Y05 ORACULO oráculo aceita ['MASCARADO']; E3 projeta OMITIDO (CONFLITO
 # sha256 83ab005bf38338c1a9d2c02976c90cff103cbe16fb1946d85c595b8a68478c68  mede-linha-de-base-e3.py
 # sha256 f4cd81ecfa88c08c2d56e749bb3f5e0c223be9a638428f137b3e555964fe847a  projecao-real-e3.tsv
 # sha256 fe6b50f7bf8cc181311bcf1feb9a66ada943048c17e51a5c5114ae32c1ce7f10  projeta-real-e3.py
-# sha256 74cdbfe3b27905a9313ed941409b7c04cc1ddf36bcfb60fb15babbac1ceab162  resultado-verificacao-e3.tsv
+# sha256 780d8894b63131060008a0bc1df7c994b1f709a8f4fb0e4f2df1955cc2f0adcb  resultado-verificacao-e3.tsv
 # sha256 ff5bcc2f6fed993c834f3fb9c267eef690396be578d025dc3396b363315d1400  supersede-e3-proposto.tsv
-# sha256 1161e2e2270032025cd7da598bd749d1a842a71f4848480b27ee18d9a071550d  tabela-conferencias-e3.md
+# sha256 da3718275b5d0b451406e6fcf7fd05b04784c6326296b372debc57432d5c1c8d  tabela-conferencias-e3.md
 # sha256 b78f61e7e5ef8088c96345d7d0e8d1417c65eb18b24eed963e843f9487e70fdc  tabela-diferencas-r9-e3.md
-# sha256 046fb751a99b494c3fa38cede37dcb637fed8412ee2a7087da4bd9606e7e62a0  verifica-desenho-e3.sh
-# sha256 7b0e1abf60462590c48e47abef1df0065871a53c6ac58583bb27ab8d5f89367f  verifica-matriz-e3.py
-
-# ================================================================================================
-# FASE 2 — modo estrito no checkout 0857bfc0df46b8eb625d81395ed3fd49a083fbb4 (evidência da fase 1; conteúdo 2c81038 inalterado)
-# data: 2026-12-09 12:35 UTC; executada pelo próprio processo de validação, não pelo auditor
-# PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
-OK    commit da pasta de auditoria = 2e59ed3
-OK    commit-base = head aprovado da E2 (00b0d1b) e ancestral do HEAD
-OK    diff desde 00b0d1b só em auditoria/h3b-r10-e3-desenho/
-OK    artefatos da E1 intactos (SHA256SUMS da E1)
-OK    artefatos da E2 aprovada intactos (SHA256SUMS da E2)
-OK    matriz regenerada idêntica
-OK    linha de base E1/R9 regenerada (motor r9 exato, PostgreSQL local)
-OK    linha de base idêntica (linha-de-base-e3.tsv)
-OK    matriz conferida (consistência, não testes da E3)
-OK    resultado da verificação idêntico (resultado-verificacao-e3.tsv)
-OK    tabelas geradas idênticas
-OK    tabela embutida no DESENHO-E3.md = tabela-conferencias-e3.md (byte a byte)
-OK    tabela embutida no DESENHO-E3.md = tabela-diferencas-r9-e3.md (byte a byte)
-OK    98 casos idênticos ao head auditado 6943679 (gerador e matriz sem mudança)
-OK    6 casos de injeção de falha explícitos e sem conferência executável
-OK    R30 segue CONFLITO declarado; G8d segue supersede proposto
-OK    20 autotestes de E1_PREMISSA OK
-OK    referências cruzadas: todo arquivo citado nos documentos existe
-OK    projeção no material real idêntica (0 G6c com fragmento, 0 chave dinâmica, 0 EXECUTE)
-OK    diff entre o commit de conteúdo do log (2c81038eb1ac4ceaaf585f73b66935fda39ca5bf) e o HEAD só em reproducao-desenho-e3.log e SHA256SUMS
-OK    SHA-256 registrados no log = arquivos atuais
-verificações: 21/21
-# código de saída: 0
+# sha256 e6f6889ada582171da86b3f79b11c1ba251e670b79eadb49711b793b5e4ff2fb  verifica-desenho-e3.sh
+# sha256 cb6ffb8ec6bc7de609605a83dc58796b34a0b3587df51c51f92c1a963aa6961f  verifica-matriz-e3.py
