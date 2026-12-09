@@ -994,7 +994,7 @@ function AirbnbAccountFlowInner({
     try {
       localStorage.removeItem("airbnb-oauth-return");
     } catch {
-      /* sem armazenamento */
+      /* silent — browser storage may be restricted */
     }
     qc.invalidateQueries({ queryKey: ["airbnb-accounts"] });
     setStep("start");
@@ -1007,7 +1007,7 @@ function AirbnbAccountFlowInner({
     try {
       localStorage.removeItem("airbnb-oauth-return");
     } catch {
-      /* sem armazenamento */
+      /* silent — browser storage may be restricted */
     }
     try {
       const r = await startFn({ data: { accountOwnerId, reauthChannelId: reauth } });

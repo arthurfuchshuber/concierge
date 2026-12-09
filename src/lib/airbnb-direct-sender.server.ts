@@ -170,7 +170,7 @@ async function postViaChannexProxyOnce(
     return null;
   }
   let j: any = null;
-  try { j = JSON.parse(body); } catch { /* ignore */ }
+  try { j = JSON.parse(body); } catch { /* silent — response body may not be JSON */ }
   if (j?.errors || j?.data?.error || j?.error) {
     console.error("[airbnb-proxy] erro no corpo", body.slice(0, 200));
     return null;

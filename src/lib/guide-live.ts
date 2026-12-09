@@ -35,7 +35,7 @@ export function startGuideLive(slug: string): () => void {
     try {
       if (channel) void supabase.removeChannel(channel);
     } catch {
-      /* ignore */
+      /* silent — realtime channel cleanup on unmount */
     }
   };
 }

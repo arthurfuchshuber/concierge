@@ -51,7 +51,7 @@ function guestName(): string | undefined {
       if (rec?.name) return rec.name;
     }
   } catch {
-    /* ignore */
+    /* silent — client-side analytics failure must never interrupt app */
   }
   return undefined;
 }

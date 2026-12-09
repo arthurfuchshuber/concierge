@@ -760,7 +760,7 @@ function ExplorePage() {
                             },
                           });
                         } catch {
-                          /* noop */
+                          /* silent — marketplace telemetry failure must never block link opening */
                         }
                       }}
                       className="group flex items-start gap-3 rounded-2xl border border-border bg-card/40 hover:bg-card hover:border-accent/50 hover:shadow-md transition-all p-4"

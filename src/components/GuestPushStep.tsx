@@ -47,7 +47,7 @@ export function GuestPushStep({ slug, sessionId, guestFirstName, onDone }: Props
     try {
       window.localStorage.setItem(GUEST_PUSH_DISMISS_KEY(slug), "1");
     } catch {
-      /* ignore */
+      /* silent — browser storage may be restricted */
     }
     onDone();
   }
