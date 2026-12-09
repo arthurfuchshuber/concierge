@@ -384,7 +384,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
         >
           <Headphones className="size-6" />
           {count > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold grid place-items-center">
+            <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold grid place-items-center">
               {count}
             </span>
           )}
@@ -424,7 +424,7 @@ export function FloatingHandoffDock({ launcher = true }: { launcher?: boolean } 
             <div className="flex h-[60px] shrink-0 items-center gap-2.5 border-b border-foreground/[0.065] px-4">
               <Headphones className="size-[18px] shrink-0 text-muted-foreground" />
               <span className="min-w-0 truncate text-[15px] font-bold">
-                Atendimento {count > 0 && <span className="ml-1 text-red-500">({count})</span>}
+                Atendimento {count > 0 && <span className="ml-1 text-destructive">({count})</span>}
               </span>
               <div className="ml-auto flex shrink-0 items-center gap-2">
                 <Link

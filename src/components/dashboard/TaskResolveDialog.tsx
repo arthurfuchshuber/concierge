@@ -284,7 +284,7 @@ function ProviderPicker({
                       </span>
                     )}
                   </span>
-                  {value === p.id && <Check className="size-3.5 shrink-0 text-emerald-500" />}
+                  {value === p.id && <Check className="size-3.5 shrink-0 text-success" />}
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -345,7 +345,7 @@ function PartyPicker({
               className="flex w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
             >
               <span className="min-w-0 flex-1 truncate font-medium">{shown(p)}</span>
-              {value === p && <Check className="size-3.5 shrink-0 text-emerald-500" />}
+              {value === p && <Check className="size-3.5 shrink-0 text-success" />}
             </button>
           );
         })}

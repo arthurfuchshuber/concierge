@@ -217,7 +217,7 @@ function Field({
   return (
     <div>
       <label className="text-xs font-medium text-foreground/80 mb-1 block">
-        {label} {required && <span className="text-red-500">*</span>}
+        {label} {required && <span className="text-destructive">*</span>}
       </label>
       {children}
       {hint && <p className="text-[11px] text-muted-foreground mt-1">{hint}</p>}

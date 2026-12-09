@@ -85,7 +85,7 @@ const TYPE_LABEL: Record<string, string> = {
 const LEVEL_META: Record<Level, { label: string; icon: typeof Eye; className: string }> = {
   NONE: { label: "Sem acesso", icon: ShieldOff, className: "bg-muted text-muted-foreground" },
   READ: { label: "Visualizar", icon: Eye, className: "bg-sky-500/15 text-sky-600 dark:text-sky-300" },
-  WRITE: { label: "Editar", icon: Pencil, className: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" },
+  WRITE: { label: "Editar", icon: Pencil, className: "bg-success/15 text-success" },
 };
 
 function LevelPicker({

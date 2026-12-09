@@ -168,11 +168,11 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
           )}
           <ul className="text-xs text-muted-foreground space-y-1.5">
             <li className="flex gap-2">
-              <Check className="size-3.5 text-emerald-400 mt-0.5 shrink-0" /> Conteúdo curado e atualizado pela equipe
+              <Check className="size-3.5 text-success mt-0.5 shrink-0" /> Conteúdo curado e atualizado pela equipe
               ConciergeIA.
             </li>
             <li className="flex gap-2">
-              <Check className="size-3.5 text-emerald-400 mt-0.5 shrink-0" /> Suas edições atuais são salvas e
+              <Check className="size-3.5 text-success mt-0.5 shrink-0" /> Suas edições atuais são salvas e
               restauradas se desativar.
             </li>
             <li className="flex gap-2">

@@ -574,7 +574,7 @@ function AdminLayout() {
                 )}
                 {!collapsed && <span className="flex-1" />}
                 {badge > 0 && collapsed && (
-                  <span className="absolute ml-6 -mt-5 size-2 rounded-full bg-red-500" aria-hidden />
+                  <span className="absolute ml-6 -mt-5 size-2 rounded-full bg-destructive" aria-hidden />
                 )}
               </Link>
             );

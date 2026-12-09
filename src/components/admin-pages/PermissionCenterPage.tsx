@@ -85,7 +85,7 @@ function LoadingState() {
 const OPTIONS: Array<{ value: Level; label: string; icon: typeof Eye; active: string }> = [
   { value: "NONE", label: "Sem acesso", icon: ShieldOff, active: "bg-muted text-foreground" },
   { value: "READ", label: "Visualizar", icon: Eye, active: "bg-sky-500/15 text-sky-600 dark:text-sky-300" },
-  { value: "WRITE", label: "Editar", icon: Pencil, active: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" },
+  { value: "WRITE", label: "Editar", icon: Pencil, active: "bg-success/15 text-success" },
 ];
 
 function LevelSwitch({
