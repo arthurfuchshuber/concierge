@@ -1,4 +1,7 @@
-# reprodução do desenho E2 (revisão corretiva 1) — commit 93be795 — 2026-12-09 00:54 UTC
+# reprodução do desenho E2 (revisão corretiva 2), executada pelo próprio processo de validação (não pelo auditor)
+# commit de conteúdo verificado: 34c46b57c396423d98be9a7c0f55e4d9d3c7ef0a
+# o commit seguinte acrescenta só este log e o SHA256SUMS; os SHA-256 abaixo são dos arquivos verificados neste commit
+# data: 2026-12-09 01:40 UTC
 # PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
 # server_encoding local: UTF8
 OK    commit da pasta de auditoria = 2e59ed3
@@ -7,22 +10,62 @@ OK    artefatos da E1 intactos (SHA256SUMS da E1)
 OK    matriz regenerada idêntica
 OK    matriz conferida no PostgreSQL e no material publicado (conferências de consistência, não testes da E2)
 OK    resultado da verificação idêntico (resultado-verificacao-e2.tsv)
+OK    tabela de totais idêntica (tabela-conferencias-e2.md)
+OK    tabela embutida no DESENHO-E2.md = tabela-conferencias-e2.md (byte a byte)
 OK    inventário de identificadores reais idêntico
 OK    projeção de exposição idêntica (902 pares em 4 formas adjacentes, todos NENHUM)
-verificações: 8/8
+N/A   rastreabilidade: o log presente não registra commit de conteúdo (execução que vai gerar o log)
+verificações: 10/10
+# código de saída: 0
 
 # saída do verificador da matriz (escopo discriminado)
 Testes de comportamento da E2 executados: 0 (código da E2 inexistente; todos pendentes).
 componente  casos_especificados  casos_com_conferencia_executavel  conferencias_OK  FALHA  casos_sem_conferencia
-ALIN                         11                                 6                6      0                      5
+ALIN                         16                                14               14      0                      2
 DEC                          30                                30               30      0                      0
-DIN                          39                                39               48      0                      0
-DOBRA                        14                                14               14      0                      0
-NOME                         52                                10               10      0                     42
-PAPEL                        26                                 1                1      0                     25
+DIN                          42                                42               51      0                      0
+DOBRA                        44                                44               44      0                      0
+NOME                         71                                31               31      0                     40
+PAPEL                        52                                52               52      0                      0
 POS                          35                                35               35      0                      0
-TOTAL                       207                               135              144      0                     72
+TOTAL                       290                               248              257      0                     42
 OK    ids únicos
 OK    codificação do banco local = UTF8
 OK    4 FN da revisão E1 presentes (DIN)
 OK    5 conflitos do G6 presentes (DIN)
+OK    PAPEL tem casos adversariais
+OK    autoteste do pareamento: par correto aprova
+OK    autoteste do pareamento: saída de OUTRO registro não aprova
+OK    autoteste do pareamento: trecho da própria saída não aprova
+OK    autoteste do pareamento: candidata contida em outra saída não aprova
+OK    autoteste do pareamento: registro inexistente → sem conferência
+OK    autoteste do pareamento: sem origem → sem conferência
+OK    autoteste do pareamento: entrada de outro registro → sem conferência
+OK    autoteste do pareamento: instrução de registro com várias, ; dentro de literal
+OK    autoteste do pareamento: outra instrução do mesmo registro não aprova
+OK    autoteste do pareamento: instrução repetida no registro → sem conferência
+OK    autoteste do pareamento: nº de instruções difere → sem conferência
+OK    autoteste do pareamento: registro repetido → sem conferência
+OK    autoteste do pareamento: DIN: par exato aprova
+OK    autoteste do pareamento: DIN: entrada só contida no registro → sem conferência
+OK    autoteste do pareamento: DIVERGE: saída de outro registro confere como divergente
+OK    autoteste do pareamento: DIVERGE: a própria saída não é divergente
+OK    autoteste do pareamento: DIVERGE sem registro → sem conferência
+OK    autoteste do pareamento: regra antiga (revisão 1) aprovava saída de outro registro
+OK    cruzamento no material publicado: 6382 saídas de outros registros como candidata; aprovadas pela regra nova: 0
+OK    cruzamento: a regra antiga (revisão 1) aprovaria 6286 de 6382 (defeito confirmado)
+
+# SHA-256 dos arquivos verificados (todos os arquivos versionados da pasta, menos este log e o SHA256SUMS)
+# sha256 38dd2f6a3457f7aacf381371c962a1ad9ebc5638722d76243094e3d020fb80b6  DESENHO-E2.md
+# sha256 c73afc08551e8a93e649671fa01fa9cedb6854bc872c91390c9337f7606fde36  REGISTRO-ENCERRAMENTO-E1.md
+# sha256 64096cdc09604d74e8620da247b3b9690493c81b90940e09683a6d2de0657d64  anexo-reproducao-e1-rev1.log
+# sha256 6e3e798fa137d523cf997e27139abfa691b1f42700e0310c9d4ae6fda25abea5  extrai-identificadores-e2.py
+# sha256 c6e2024c1eda31db5fb24ca42742a305e15e82086dae6a79ca96efd270614c04  gen_matriz_e2.py
+# sha256 51d667e7be0f1d546f077265c861b944c376a8ec2559e972c8eebc577bfb268e  inventario-identificadores-reais.tsv
+# sha256 5bf63094426a1e622d8fd4f99d279321ead0662854a73a0cd1d79026f2bcdd0e  matriz-e2-proposta.tsv
+# sha256 50b84978e3a35b63e1c4d0c196a9841dd47fc8c4c8f6b33d4276b3259a8a2d90  projecao-exposicao-e2.tsv
+# sha256 2bc51881eb35039cbbb77809e697ba9602df97c19578b43231b33a808bfeb0ec  projeta-exposicao-e2.py
+# sha256 731fc6b215f0a15274114186fa70fd36276e77e495875ba3047234d6315a6490  resultado-verificacao-e2.tsv
+# sha256 bde25f97bad21cc7af963b5dfb336aa9e6f05f4dc7299137bc15dba4ed390579  tabela-conferencias-e2.md
+# sha256 eec1ebbc6bd1bd86d634303e9601e61e46d7c6602e5e36b50f20e793dc5cf112  verifica-desenho-e2.sh
+# sha256 7cae5d1df85432a5055dc6e1f03725596b64eee7d4f2d03e80530087f343964c  verifica-matriz-e2.py
