@@ -1885,6 +1885,11 @@ html[data-kb] [role="dialog"]:not([data-page-like]) [data-window-foot] {
     *:has(> :is([class*="overflow-y-auto"], [class*="overflow-y-scroll"], .overflow-auto, [data-window-body], [data-whole-cards-list], [data-card-list], [data-cover-body])) {
     flex-shrink: 0 !important;
     max-height: none !important;
+    /* Base no CONTEÚDO, não 0 (Fase 24, 09/12/2026): um invólucro `flex-1` (base 0%) + `min-h-0` ficava com a
+       altura exata da tela; com `overflow-hidden` ele cortava a lista e a janela não tinha o que rolar
+       (medido: rolagem 740 = altura 740). Com a base no conteúdo ele cresce com a lista e a janela rola;
+       `flex-grow` continua valendo para encher a tela quando há pouco conteúdo. */
+    flex-basis: auto !important;
   }
   /* Barra do sistema parada no topo enquanto a página rola (a data e o "‹ Voltar" rolam junto, como na página). */
   [role="dialog"].sg-tela-cheia [data-tela-cheia-top] {

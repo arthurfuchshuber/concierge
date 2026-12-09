@@ -59,7 +59,7 @@ import {
   type SituationOption,
 } from "@/components/dashboard/ServiceSituationUi";
 import { getServiceExtras } from "@/lib/service-situations.functions";
-import { SYSTEM_SITUATIONS, type ExtraServiceItem } from "@/lib/service-situations";
+import { SYSTEM_SITUATIONS, isCleaningLikeExtra, type ExtraServiceItem } from "@/lib/service-situations";
 import { PeriodQuickFilterButton } from "@/components/dashboard/PeriodQuickFilterButton";
 import { barLabelGeometry } from "@/components/dashboard/calendar-bar-geometry";
 import { CalendarBlockBar, CalendarBlockDialog } from "@/components/dashboard/CalendarBlockUI";
@@ -2283,9 +2283,16 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     const none = wanted.has(NO_PROVIDER_LABEL);
     return items.filter((i) => (i.doneByName ? wanted.has(i.doneByName) : none));
   }, [extrasActive, extrasQ.data?.items, providerFilters]);
+  /** Extras que são limpeza na prática ("Limpeza Personalizada" etc.): também entram no filtro "Limpeza". */
+  const cleaningLikeExtras = useMemo(() => extrasAll.filter(isCleaningLikeExtra), [extrasAll]);
   const extrasSel = useMemo<ExtraServiceItem[]>(
-    () => (sel === "cleaning" ? [] : sel === null ? extrasAll : extrasAll.filter((i) => i.situation === sel)),
-    [extrasAll, sel],
+    () =>
+      sel === "cleaning"
+        ? cleaningLikeExtras
+        : sel === null
+          ? extrasAll
+          : extrasAll.filter((i) => i.situation === sel),
+    [extrasAll, cleaningLikeExtras, sel],
   );
   const selName =
     sel === null
@@ -2298,7 +2305,9 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     for (const i of extrasAll) counts.set(i.situation, (counts.get(i.situation) ?? 0) + 1);
     const rows: SituationOption[] = [];
     const cleaningCount = cleaningScreen.countValue;
-    if (cleaningCount > 0 || sel === "cleaning") rows.push({ id: "cleaning", label: "Limpeza", count: cleaningCount });
+    // "Limpeza" conta as limpezas + os extras que são limpeza (eles também aparecem na própria situação).
+    const cleaningTotal = cleaningCount + cleaningLikeExtras.length;
+    if (cleaningTotal > 0 || sel === "cleaning") rows.push({ id: "cleaning", label: "Limpeza", count: cleaningTotal });
     for (const x of SYSTEM_SITUATIONS) {
       if (x.key === "cleaning") continue;
       const c = counts.get(x.key) ?? 0;
@@ -2310,8 +2319,9 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
       .map((id) => ({ id, label: situationNames[id] ?? "Serviço", count: counts.get(id) ?? 0 }))
       .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"))
       .forEach((r) => rows.push(r));
-    return [{ id: null, label: "Todos os serviços", count: rows.reduce((n, r) => n + r.count, 0) }, ...rows];
-  }, [extrasAll, cleaningScreen.countValue, sel, situationNames]);
+    // Total sem contar duas vezes o extra que é limpeza (ele está na linha "Limpeza" e na própria situação).
+    return [{ id: null, label: "Todos os serviços", count: cleaningCount + extrasAll.length }, ...rows];
+  }, [extrasAll, cleaningLikeExtras, cleaningScreen.countValue, sel, situationNames]);
 
   const extrasCount = extrasSel.length;
   const extrasCents = extrasSel.reduce((n, i) => n + (i.priceCents ?? 0), 0);

@@ -87,10 +87,15 @@ function CleaningSplitLegend() {
  * respiro dos dois lados. É esse número que garante que dois dias vizinhos
  * nunca fiquem "muito próximos um do outro" — a condição que o pedido usa
  * para acionar a rolagem.
+ *
+ * Fase 24 (09/12/2026): 56 → 40. Com 56 os 7 dias do período padrão (392px) não cabiam no quadrante de um
+ * celular de 360–430px (~300–370px úteis): o gráfico rolava, o 7º dia sumia e sobrava um espaçador vazio à
+ * direita. Com 40 (280px) os 7 dias cabem e esticam para a largura toda; períodos longos continuam rolando
+ * de dia inteiro em dia inteiro (regra anti-corte).
  */
-const CLEANING_DAY_MIN_PX = 56;
+export const CLEANING_DAY_MIN_PX = 40;
 /** Desktop: coluna mínima menor, para os 7 dias caberem na largura inteira do card (a regra anti-corte continua valendo se ainda não couber). */
-const CLEANING_DAY_MIN_PX_LG = 38;
+export const CLEANING_DAY_MIN_PX_LG = 38;
 
 /** Rótulo curto do eixo horizontal: "08/09". */
 function dayTick(v: string): string {
@@ -313,7 +318,7 @@ export function CleaningDailyBarChart({
           width={width}
           height={height}
           data={data}
-          margin={{ top: isLg ? 26 : 14, right: isLg ? 10 : 8, left: isLg ? 10 : 8, bottom: 0 }}
+          margin={{ top: isLg ? 26 : 14, right: isLg ? 10 : 8, left: isLg ? 10 : 14, bottom: 0 }}
           onClick={pick.onPick}
         >
           <CartesianGrid
@@ -458,7 +463,7 @@ export function CleaningDailyAreaChart({
           width={width}
           height={height}
           data={data}
-          margin={{ top: isLg ? 30 : 16, right: isLg ? 34 : 8, left: isLg ? 34 : 8, bottom: 0 }}
+          margin={{ top: isLg ? 30 : 16, right: isLg ? 34 : 14, left: isLg ? 34 : 18, bottom: 0 }}
           onClick={pick.onPick}
         >
           <defs>
