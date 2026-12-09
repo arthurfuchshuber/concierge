@@ -97,7 +97,7 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
           size="sm"
           variant="outline"
           onClick={() => setConfirmOff(true)}
-          className="shrink-0 h-8 w-8 sm:w-auto rounded-full text-xs bg-amber-500/10 border-amber-400/40 text-amber-200 hover:bg-amber-500/20 px-2 sm:px-3"
+          className="shrink-0 h-8 w-8 sm:w-auto rounded-full text-xs bg-warning/10 border-warning/40 text-warning hover:bg-warning/20 px-2 sm:px-3"
           title="Recomendações ativas — clique para desativar"
         >
           <Lock className="size-3.5" /> <span className="hidden sm:inline">Recomendações ativas</span>
@@ -134,7 +134,7 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
         size="sm"
         variant="outline"
         onClick={() => setOpen(true)}
-        className="shrink-0 h-8 w-8 sm:w-auto rounded-full text-xs border-amber-400/40 text-amber-200 hover:bg-amber-500/10 px-2 sm:px-3"
+        className="shrink-0 h-8 w-8 sm:w-auto rounded-full text-xs border-warning/40 text-warning hover:bg-warning/10 px-2 sm:px-3"
         title="Usar Recomendações ConciergeIA"
       >
         <Star className="size-3.5" /> <span className="hidden sm:inline">Usar Recomendações ConciergeIA</span>
@@ -143,7 +143,7 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Star className="size-5 text-amber-400" /> Recomendações ConciergeIA
+              <Star className="size-5 text-warning" /> Recomendações ConciergeIA
             </DialogTitle>
             <DialogDescription>
               Em 1 clique, importe a curadoria oficial para <strong>{state?.available_pack?.city_label}</strong>:
@@ -176,7 +176,7 @@ export function SigmaImportButton({ propertyId }: { propertyId: string }) {
               restauradas se desativar.
             </li>
             <li className="flex gap-2">
-              <Lock className="size-3.5 text-amber-300 mt-0.5 shrink-0" /> Enquanto ativo, esses campos ficam bloqueados
+              <Lock className="size-3.5 text-warning mt-0.5 shrink-0" /> Enquanto ativo, esses campos ficam bloqueados
               para edição.
             </li>
           </ul>

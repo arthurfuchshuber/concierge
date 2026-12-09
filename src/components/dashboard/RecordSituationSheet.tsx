@@ -1332,7 +1332,7 @@ export function RecordSituationSheet({
             pessoa precisa ler o que houve E ter o botão de tentar de novo
             embaixo, sem perder nada do que já digitou. */}
         {erro && (
-          <p className="mx-4 mb-3 flex shrink-0 items-start gap-1.5 rounded-[0.3rem] border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+          <p className="mx-4 mb-3 flex shrink-0 items-start gap-1.5 rounded-[0.3rem] border border-warning/30 bg-warning/[0.08] px-3 py-2 text-[11px] leading-snug text-warning">
             <AlertTriangle className="mt-px size-3.5 shrink-0" />
             <span>{erro}</span>
           </p>
@@ -1342,14 +1342,14 @@ export function RecordSituationSheet({
             operacional mata o envio. A barra e a porcentagem existem para
             segurá-la aqui — foi a falta delas que fez o envio parecer travado. */}
         {progresso && (
-          <div className="mx-4 mb-3 shrink-0 rounded-[0.3rem] bg-amber-500/[0.07] px-3 py-2">
-            <div className="h-1 w-full overflow-hidden rounded-full bg-amber-500/20">
+          <div className="mx-4 mb-3 shrink-0 rounded-[0.3rem] bg-warning/[0.07] px-3 py-2">
+            <div className="h-1 w-full overflow-hidden rounded-full bg-warning/20">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-brand-purple to-brand-magenta transition-[width] duration-300"
                 style={{ width: `${Math.max(3, pctGeral)}%` }}
               />
             </div>
-            <p className="mt-1.5 text-center text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+            <p className="mt-1.5 text-center text-[11px] leading-snug text-warning">
               Enviando… pode fechar esta janela, o envio continua. Mantenha o navegador aberto até terminar.
             </p>
           </div>

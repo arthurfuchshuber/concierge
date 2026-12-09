@@ -51,7 +51,8 @@ export function ResponsiveDialogContent({
   className,
   children,
   scrollable = true,
-}: {
+  ...props
+}: Omit<React.ComponentPropsWithoutRef<typeof DialogContent>, "className" | "children"> & {
   className?: string;
   children: React.ReactNode;
   /**
@@ -67,13 +68,16 @@ export function ResponsiveDialogContent({
   const isMobile = useIsMobile();
   if (isMobile) {
     return (
-      <DrawerContent className={cn("max-h-[90dvh] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]", className)}>
+      <DrawerContent
+        {...(props as React.ComponentPropsWithoutRef<typeof DrawerContent>)}
+        className={cn("max-h-[90dvh] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]", className)}
+      >
         {scrollable ? <DrawerScrollBody>{children}</DrawerScrollBody> : children}
       </DrawerContent>
     );
   }
   return (
-    <DialogContent className={cn(!scrollable && "p-0 sm:p-0 gap-0 overflow-y-hidden flex flex-col", className)}>
+    <DialogContent {...props} className={cn(!scrollable && "p-0 sm:p-0 gap-0 overflow-y-hidden flex flex-col", className)}>
       {children}
     </DialogContent>
   );

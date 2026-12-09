@@ -27,7 +27,7 @@ import { toast } from "sonner";
 import { useUndoableRecordDelete } from "@/hooks/useUndoableRecordDelete";
 import { useRealtimeInvalidate } from "@/hooks/useRealtimeInvalidate";
 import { supabase } from "@/integrations/supabase/client";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -407,6 +407,7 @@ function RecordEditDialog({
       <DialogContent className="w-[calc(100vw-2rem)] gap-0 p-0 sm:max-w-sm">
         <DialogHeader className="px-4 pb-2.5 pt-3 pr-12 text-left">
           <DialogTitle className="truncate text-sm font-bold leading-5 text-foreground">Editar registro</DialogTitle>
+          <DialogDescription className="sr-only">Edição de título e descrição do registro da reserva</DialogDescription>
         </DialogHeader>
         <div className="space-y-2.5 px-4 pb-4">
           <input
@@ -695,7 +696,7 @@ function CategorySheet({
         {/* Título e subtítulo na largura total da janela (board de 08/11/2026); só o título guarda o canto do X. */}
         <DialogHeader className="px-4 pb-2.5 pt-3 text-left">
           <DialogTitle className="truncate pr-8 text-sm font-bold leading-5 text-foreground">O que você vai registrar?</DialogTitle>
-          <p className="text-xs leading-4 text-muted-foreground">Escolha a categoria — só depois a captura começa.</p>
+          <DialogDescription className="text-xs leading-4 text-muted-foreground">Escolha a categoria — só depois a captura começa.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1.5 px-3 pb-3.5">
           {CATEGORIES.map((c) => {
@@ -885,6 +886,7 @@ export function ReservationRecordsDialog({
                 ? row.guestName
                 : "Registros da reserva"}
             </DialogTitle>
+            <DialogDescription className="sr-only">Registros e ocorrências associados a esta reserva</DialogDescription>
             {/* Regra global (29/10/2026): título do imóvel primeiro, proprietário + chat logo abaixo. */}
             <div className="ds-meta mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5">
               <ClampName text={row.propertyName ?? "Imóvel"} className="max-w-full" />

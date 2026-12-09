@@ -39,6 +39,7 @@ import {
   Dialog,
   DialogContent,
   DialogDateRow,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -901,6 +902,7 @@ export function StakeholderDetailSheet({
               <DialogTitle className="ds-eyebrow text-[10.5px] font-normal leading-[22px] tracking-[0.2em] text-[color:var(--faint)]">
                 Dados cadastrais
               </DialogTitle>
+              <DialogDescription className="sr-only">Visualização detalhada dos dados cadastrais do cliente</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               {(

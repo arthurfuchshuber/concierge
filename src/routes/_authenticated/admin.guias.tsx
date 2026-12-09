@@ -29,7 +29,7 @@ import { LoadingState } from "@/components/ds/LoadingState";
 
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   ExternalLink,
@@ -860,6 +860,7 @@ function Dashboard() {
           }
         >
           <DialogTitle className="sr-only">Pré-visualização do guia</DialogTitle>
+          <DialogDescription className="sr-only">Visualização do guia nos modos celular e computador</DialogDescription>
           {previewMode === null ? (
             <div className="p-6 bg-background">
               <div className="text-center mb-5">

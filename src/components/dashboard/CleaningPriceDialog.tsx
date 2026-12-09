@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import type { ArrivalRow } from "@/lib/dashboard-arrival-types";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { WINDOW_HEADER_CLASS, WINDOW_SUBTITLE_CLASS, WINDOW_TITLE_CLASS } from "./window-header";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -103,7 +103,7 @@ export function CleaningPriceDialog({
       <DialogContent className="w-[calc(100vw-2rem)] gap-0 p-0 sm:w-full sm:max-w-sm">
         <DialogHeader className={WINDOW_HEADER_CLASS}>
           <DialogTitle className={WINDOW_TITLE_CLASS}>Ajustar valor da limpeza</DialogTitle>
-          <p className={WINDOW_SUBTITLE_CLASS} title={title}>{title}</p>
+          <DialogDescription className={WINDOW_SUBTITLE_CLASS} title={title}>{title}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 px-4 pb-4 pt-2.5">
         <div className="flex items-center justify-between rounded-[0.5rem] border border-border/60 bg-muted/30 px-3 py-2 text-[12.5px]">

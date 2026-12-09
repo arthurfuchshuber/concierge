@@ -77,7 +77,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { type MediaItem } from "@/components/MediaUpload";
 import { ETIQUETA_CHECKIN_CHECKOUT } from "@/lib/publish-requirements";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useManualOverlayLayer } from "@/lib/global-overlay-store";
 import {
@@ -1599,6 +1599,7 @@ function PropertyEditor() {
                 }
               >
                 <DialogTitle className="sr-only">Pré-visualização do guia</DialogTitle>
+                <DialogDescription className="sr-only">Visualização do guia do hóspede nos modos celular e computador</DialogDescription>
                 {previewMode === null ? (
                   /* Padrão "Janelas flutuantes" (`ds-overlay`, mockup aprovado
                      01/10/2026): eyebrow + fechar, título, as duas opções em
