@@ -1,0 +1,78 @@
+mutante	componente	descricao	resultado	detalhe
+MD01	DEC	ignora pares substitutos	MORTO	5 falhas: D11/on, D12/on, cod:t3/X04, cod:tl1/X04, cod:tpol/X04
+MD02	DEC	aceita octal zero	MORTO	1 falhas: D22/on
+MD03	DEC	decodifica com UESCAPE	MORTO	5 falhas: D19/on, N49/on, P28/on, N49/off, P28/off
+MD04	DEC	aceita bytes crus sem validar UTF-8 estrito	MORTO	2 falhas: D20/on, cod:t3/X06
+MD05	DEC	lê literal comum com escapes só pela forma E (ignora a leitura off)	MORTO	2 falhas: D07/off, D17/off
+MD06	DEC	decodifica não ASCII fora de UTF8	MORTO	6 falhas: cod:tl1/X01, cod:tl1/X05, cod:tl1/X10, cod:tpol/X01, cod:tpol/X05, cod:tpol/X10
+MD07	DEC	hex de 1–2 dígitos vira 1–3	MORTO	2 falhas: D10/on, D29/on
+MD08	DEC	escape desconhecido vira erro	MORTO	4 falhas: D09/on, D15/on, D16/on, D26/on
+MN01	NOME	aplica esqueleto fora de UTF8	MORTO	2 falhas: cod:tl1/*, cod:tpol/*
+MN02	NOME	ignora marca combinante (só U+0300)	MORTO	15 falhas: N53/on, N54/on, N55/on, N56/on, N57/on, N60/on, N61/on, N53/off, N54/off, N55/off, N56/off, N57/off
+MN03	NOME	trata ß como ASCII	MORTO	4 falhas: N68/on, N69/on, N68/off, N69/off
+MN04	NOME	sem passo 3 (METADADO/ESTADO)	MORTO	9 falhas: N33/on, N33/off, nome:access_token_expires_at, nome:access_token_expires_in, nome:api_key_last_used_at, nome:token_created_at, nome:secret_rotated_at, nome:api_key_hash_created_at, nome:session_expires_at
+MN05	NOME	sem passo 4 (DERIVADO/VALOR)	MORTO	11 falhas: N32/on, N32/off, nome:api_key_hash, nome:password_hash, nome:client_secret_encrypted, nome:refresh_token_hash, nome:api_key_b64, nome:secret_encoded, nome:stripe_api_key_encrypted, nome:credential_value, nome:api_key_plaintext
+MN06	NOME	sem passo 5 (PARCIAL)	MORTO	11 falhas: N02/on, N15/on, G03/on, N02/off, N15/off, G03/off, nome:token_hint, nome:key_fingerprint, nome:api_key_last4, nome:key_fingerprint, nome:p_key_fingerprint
+MN07	NOME	sem passo 7 (componente desconhecido após o núcleo)	MORTO	13 falhas: N46/on, G05/on, N46/off, G05/off, nome:password_policy_x, nome:v_redact_keys_backup, nome:credentials_released_at, nome:credentials_released_by, nome:fiscal_authorization_consumptions, nome:log_stay_authorization_change, nome:p_permitted_session_users, nome:pgp_key_id_w
+MN08	NOME	sem passo 1 (PALAVRA_COMUM)	MORTO	3 falhas: N40/on, N40/off, nome:oauth
+MN09	NOME	sem passo 2 (EXCECAO_AMBIGUO)	MORTO	1 falhas: nome:session_id
+MN10	NOME	key: qualificador forte não prevalece	MORTO	26 falhas: N01/on, N16/on, N31/on, N38/on, N45/on, N61/on, N01/off, N16/off, N31/off, N38/off, N45/off, N61/off
+MN11	NOME	key: qualificador de negócio não anula	MORTO	14 falhas: N13/on, N14/on, N13/off, N14/off, nome:price_keys, nome:primary_key, nome:idempotency_key, nome:sort_key, nome:_lock_key, nome:changed_keys, nome:_lock_key, nome:dedupe_key
+MN12	NOME	keys: qualificador de lista não anula	MORTO	3 falhas: nome:v_redact_keys, nome:v_sensitive_keys, nome:redact_keys
+MN13	NOME	token: qualificador de negócio não anula	MORTO	19 falhas: N10/on, N11/on, N12/on, N42/on, N10/off, N11/off, N12/off, N42/off, nome:input_tokens, nome:output_tokens, nome:max_tokens, nome:cached_input_tokens
+MN14	NOME	literal sem fronteira letra↔dígito	MORTO	2 falhas: G05/on, G05/off
+MN15	NOME	não descarta prefixo v_/p_	MORTO	2 falhas: nome:p_authorization, nome:v_auth
+MN16	NOME	OAuth não é uma palavra	MORTO_SO_COMPLEMENTAR	2 falhas só nos complementares: compl:CX01/on, compl:CX01/off
+MN17	NOME	sem dobra de caixa ASCII	MORTO	34 falhas: N08/on, N30/on, N31/on, N32/on, N33/on, N37/on, N39/on, G06/on, G07/on, G08/on, G40/on, N08/off; complementares: 2
+MN18	NOME	sem sufixo colado	MORTO	13 falhas: G05/on, G05/off, nome:clientkey, nome:CLIENTKEY, nome:smtppass, nome:SMTPPASS, nome:basicauth, nome:adminpass, nome:servicekey, nome:dbpassword, nome:usersession, nome:trackingcookie
+MN19	NOME	sem anulação de authorization por qualificador	MORTO	1 falhas: nome:awaiting_authorization
+MP01	PAPEL	dobra caixa em aspas	MORTO	12 falhas: P03/on, P18/on, P31/on, P35/on, P40/on, P41/on, P03/off, P18/off, P31/off, P35/off, P40/off, P41/off
+MP02	PAPEL	remove v_ no papel	MORTO	2 falhas: P21/on, P21/off
+MP03	PAPEL	aceita *_type	MORTO	6 falhas: P08/on, P09/on, P49/on, P08/off, P09/off, P49/off
+MP04	PAPEL	aceita plural	MORTO	4 falhas: P25/on, P51/on, P25/off, P51/off
+MP05	PAPEL	usa esqueleto no papel	MORTO	6 falhas: P43/on, P44/on, P43/off, P44/off, cod:tl1/*, cod:tpol/*
+MP06	PAPEL	papel por fragmento	MORTO	44 falhas: P08/on, P09/on, P12/on, P13/on, P14/on, P20/on, P21/on, P25/on, P26/on, P32/on, P33/on, P39/on
+MP07	PAPEL	papel pelo primeiro componente	MORTO	12 falhas: P12/on, P21/on, P26/on, P48/on, P49/on, P51/on, P12/off, P21/off, P26/off, P48/off, P49/off, P51/off
+MP08	PAPEL	U& não decodificável não vira INDETERMINADO	MORTO	4 falhas: P28/on, P29/on, P28/off, P29/off
+MQ01	POS	argumento de função vira operando de comparação	MORTO	2 falhas: Q20/on, Q20/off
+MQ02	POS	ALVO_SET só logo depois de SET	MORTO	2 falhas: G17/on, G17/off
+MQ03	POS	sem TIPO depois de ::	MORTO	2 falhas: Q02/on, Q02/off
+MQ04	POS	sem FUNCAO_SEM_PARENTESES	MORTO	4 falhas: Q11/on, Q32/on, Q11/off, Q32/off
+MQ05	POS	sem OPCAO_COMANDO_SENSIVEL	MORTO	2 falhas: Q30/on, Q30/off
+MQ06	POS	=> fora de lista de argumentos vira parâmetro	MORTO	2 falhas: Q34/on, Q34/off
+MQ07	POS	chave de construtor sem conferir posição par	MORTO_SO_COMPLEMENTAR	2 falhas só nos complementares: compl:CX02/on, compl:CX02/off
+MF01	DOBRA	ignora NULL do separador	MORTO	8 falhas: F33/on, F34/on, F45/on, F46/on, F33/off, F34/off, F45/off, F46/off
+MF02	DOBRA	aceita varchar(n)	MORTO	4 falhas: F36/on, F37/on, F36/off, F37/off
+MF03	DOBRA	dobra com separador literal (só o separador decide)	MORTO	16 falhas: F29/on, F31/on, F32/on, F35/on, F43/on, F44/on, G40/on, G41/on, F29/off, F31/off, F32/off, F35/off
+MF04	DOBRA	concat de outro schema aceito	MORTO	2 falhas: F40/on, F40/off
+MF05	DOBRA	|| com NULL vira dobra	MORTO	4 falhas: F08/on, F47/on, F08/off, F47/off
+MF06	DOBRA	dobra parcial	MORTO	6 falhas: F04/on, F09/on, F14/on, F04/off, F09/off, F14/off
+MF07	DOBRA	chr(0) aceito	MORTO	erro: psql:/tmp/tmp8zvdm5ua/q.sql:2636: ERROR:  null character not permitted
+MF08	DOBRA	COLLATE sem motivo próprio	MORTO	2 falhas: F41/on, F41/off
+MF09	DOBRA	VARIADIC sem motivo próprio	MORTO	2 falhas: F39/on, F39/off
+MF10	DOBRA	concat() vazio não anotado	MORTO	2 falhas: F42/on, F42/off
+MG01	DIN	associa por proximidade na instrução (função no caminho vira atribuição)	MORTO	6 falhas: G21/on, G30/on, G38/on, G21/off, G30/off, G38/off
+MG02	DIN	subconsulta ignorada	MORTO	4 falhas: G22/on, G23/on, G22/off, G23/off
+MG03	DIN	CASE ignorado	MORTO	2 falhas: G39/on, G39/off
+MG04	DIN	chave não literal aceita	MORTO	2 falhas: G32/on, G32/off
+MG05	DIN	chave ancestral ignorada	MORTO	2 falhas: G34/on, G34/off
+MG06	DIN	comparação com alvo à direita ignorada	MORTO	2 falhas: G27/on, G27/off
+MG07	DIN	SET não reconhecido	MORTO	6 falhas: G17/on, G18/on, G19/on, G17/off, G18/off, G19/off
+MG08	DIN	NOME sem exigir EXATA	MORTO	18 falhas: G09/on, G21/on, G22/on, G23/on, G28/on, G30/on, G32/on, G38/on, G39/on, G09/off, G21/off, G22/off; complementares: 2
+MG09	DIN	FRAG ignora AMBIGUO	MORTO	2 falhas: G05/on, G05/off
+MG10	DIN	concat/concat_ws com variável não é segmento (R-C1)	MORTO	4 falhas: G40/on, G41/on, G40/off, G41/off
+MG11	DIN	segmento só pela E2 (ignora a E1)	MORTO	4 falhas: G01/on, G02/on, G01/off, G02/off
+MG12	DIN	lista IN ignorada	MORTO	2 falhas: G28/on, G28/off
+MG13	DIN	FRAG junta literais através da variável	MORTO_SO_COMPLEMENTAR	2 falhas só nos complementares: compl:CX03/on, compl:CX03/off
+MG14	DIN	atribuição sem exigir expressão inteira	MORTO_SO_COMPLEMENTAR	2 falhas só nos complementares: compl:CX04/on, compl:CX04/off
+MG15	DIN	alias ignorado	MORTO	4 falhas: G36/on, G37/on, G36/off, G37/off
+MG16	DIN	argumento de função vira sem_alvo	MORTO	2 falhas: G38/on, G38/off
+MA01	ALIN	esqueleto não comparado	MORTO	4 falhas: A09/on, A13/on, A09/off, A13/off
+MA02	ALIN	sem colapso de corrida ||	MORTO	2 falhas: A05/on, A05/off; complementares: 2
+MA03	ALIN	marcador só cobre a mesma posição (fenda com mesma quantidade de unidades)	MORTO_SO_COMPLEMENTAR	2 falhas só nos complementares: compl:CX05/on, compl:CX05/off
+MA04	ALIN	conta literais fora das cadeias	MORTO	6 falhas: A03/on, A04/on, A05/on, A03/off, A04/off, A05/off; complementares: 2
+MA05	ALIN	texto com [omitido não é barrado	MORTO_SO_COMPLEMENTAR	2 falhas só nos complementares: compl:CX06/on, compl:CX06/off
+MA06	ALIN	candidata nula não é barrada	VIVO	nenhum teste falhou
+MA07	ALIN	marcador entre colchetes não reconhecido	MORTO	12 falhas: A01/on, A02/on, A06/on, A07/on, A10/on, A16/on, A01/off, A02/off, A06/off, A07/off, A10/off, A16/off
+MS01	CE14	dobra de caixa por lower()	MORTO	leitura estática: proibido: \blower\s*\(
+MS02	CE14	convert_from fora de CASE	MORTO	leitura estática: fora de CASE: convert_from( (linha 297)

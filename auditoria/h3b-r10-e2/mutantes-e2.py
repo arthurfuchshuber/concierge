@@ -9,6 +9,8 @@ def _mod(nome, arq):
     spec.loader.exec_module(m); return m
 G = _mod('gera_e2', 'gera-sombra-e2.py'); TC = _mod('testa_casos_e2', 'testa-casos-e2.py')
 TN = _mod('testa_nomes_e2', 'testa-nomes-e2.py'); TX = _mod('testa_cod_e2', 'testa-codificacao-e2.py')
+# complementares (escritos depois da 1ª rodada de mutantes, não cegos): contados à parte na coluna detalhe
+TK = _mod('testa_compl_e2', 'testa-complementares-e2.py')
 M = [
 # --- [D] decodificação
 ('MD01', 'DEC', 'ignora pares substitutos',
@@ -95,11 +97,11 @@ M = [
 # --- [A] alinhamento
 ('MA01', 'ALIN', 'esqueleto não comparado', "when eo.esq is distinct from ec.esq then 'INDETERMINADO'", "when false then 'INDETERMINADO'"),
 ('MA02', 'ALIN', 'sem colapso de corrida ||', "lead(u.classe) over w in ('lit', 'marca') then 'liga' else u.classe end as cl", "lead(u.classe) over w in ('lit', 'marca') then 'esq' else u.classe end as cl"),
-('MA03', 'ALIN', 'marcador em qualquer posição cobre', "when o.c_nunid = o.o_nunid and o.c_cls[i.ord] = 'marca' then 'coberto'", "when o.c_nunid = o.o_nunid and o.c_marca then 'coberto'"),
+('MA03', 'ALIN', 'marcador só cobre a mesma posição (fenda com mesma quantidade de unidades)', "           when o.c_marca then 'coberto'\n", "           when o.c_nunid = o.o_nunid and o.c_cls[i.ord] = 'marca' then 'coberto'\n           when o.c_nunid = o.o_nunid then 'nao_coberto'\n           when o.c_marca then 'coberto'\n"),
 ('MA04', 'ALIN', 'conta literais fora das cadeias', "    on x.id = s.id and x.modo = s.modo and s.k between x.k_ini and x.k_fim", "    on x.id = s.id and x.modo = s.modo"),
 ('MA05', 'ALIN', 'texto com [omitido não é barrado', "when strpos(e.texto, '[omitido') > 0 then 'INDETERMINADO'", "when false then 'INDETERMINADO'"),
 ('MA06', 'ALIN', 'candidata nula não é barrada', "when e.candidata is null then 'INDETERMINADO'", "when false then 'INDETERMINADO'"),
-('MA07', 'ALIN', 'marcador entre colchetes não reconhecido', "case when a.lado = 'c' and a.tok = '[' and lead(a.tok) over w = 'omitido' then a.n end as ini_marca", "null::int as ini_marca"),
+('MA07', 'ALIN', 'marcador entre colchetes não reconhecido', "case when a.lado = 'c' and a.tok = '[' and lead(a.tok) over w = 'omitido' then a.n end as ini_marca", "nullif(0, 0) as ini_marca"),
 # --- leitura estática
 ('MS01', 'CE14', 'dobra de caixa por lower()', "then translate(s.tok, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') end as dob", "then lower(s.tok) end as dob"),
 ('MS02', 'CE14', 'convert_from fora de CASE', "         string_agg(d.val, '' order by d.p) as val", "         string_agg(d.val, '' order by d.p) || convert_from(decode('61', 'hex'), 'UTF8') as val"),
@@ -118,9 +120,12 @@ def roda_um(m):
         f = ['%s/%s' % (r[0], r[2]) for r in rc if not r[5]]
         rn = TN.executa(sb); f += ['nome:%s' % r[1] for r in rn if not r[5]]
         rx = TX.executa(sb); f += ['cod:%s/%s' % (r[0], r[1]) for r in rx if not r[5]]
+        rk = TK.executa(sb); fk = ['compl:%s/%s' % (r[0], r[2]) for r in rk if not r[5]]
     except Exception as e:
         return (mid, comp, desc, 'MORTO', 'erro: ' + str(e).splitlines()[0][:150])
-    return (mid, comp, desc, 'MORTO' if f else 'VIVO', ('%d falhas: ' % len(f) + ', '.join(f[:12])) if f else 'nenhum teste falhou')
+    if f: return (mid, comp, desc, 'MORTO', '%d falhas: ' % len(f) + ', '.join(f[:12]) + ('; complementares: %d' % len(fk) if fk else ''))
+    if fk: return (mid, comp, desc, 'MORTO_SO_COMPLEMENTAR', '%d falhas só nos complementares: ' % len(fk) + ', '.join(fk[:12]))
+    return (mid, comp, desc, 'VIVO', 'nenhum teste falhou')
 if __name__ == '__main__':
     args = sys.argv[1:]; j = 3
     if '-j' in args: i = args.index('-j'); j = int(args[i + 1]); del args[i:i + 2]
@@ -132,5 +137,7 @@ if __name__ == '__main__':
             f.write('mutante\tcomponente\tdescricao\tresultado\tdetalhe\n')
             for r in R: f.write('\t'.join(r) + '\n')
     for r in R: print('\t'.join(r))
-    print('mortos %d de %d; vivos: %s; trocas inválidas: %s' % (sum(r[3] == 'MORTO' for r in R), len(R),
+    print('mortos pelos testes congelados %d; mortos só pelos complementares %d (%s); de %d; vivos: %s; trocas inválidas: %s' % (
+          sum(r[3] == 'MORTO' for r in R), sum(r[3] == 'MORTO_SO_COMPLEMENTAR' for r in R),
+          [r[0] for r in R if r[3] == 'MORTO_SO_COMPLEMENTAR'], len(R),
           [r[0] for r in R if r[3] == 'VIVO'], [r[0] for r in R if r[3] == 'TROCA_INVALIDA']))

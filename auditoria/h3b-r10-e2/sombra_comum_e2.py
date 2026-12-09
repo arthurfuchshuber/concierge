@@ -1,6 +1,6 @@
 # Utilitários dos harnesses da E2: montagem da consulta (mesma citação da E1, sombra_comum.consulta) e execução no
-# PostgreSQL local, só leitura. JIT: as execuções de teste usam jit=off (com o custo estimado alto da consulta, o JIT
-# do PG gasta ~10 s compilando; ver relatório, CE13). PSQL e PGBANCO vêm do ambiente.
+# PostgreSQL local, só leitura. JIT: as execuções de teste usam jit=off por padrão; o custo
+# estimado da consulta ficou abaixo de jit_above_cost (100.000), então o JIT padrão não dispara (CE13 medido nos dois modos). PSQL e PGBANCO vêm do ambiente.
 import csv, io, os, shlex, subprocess, sys, tempfile, time
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, '..', 'h3b-r10-e1'))

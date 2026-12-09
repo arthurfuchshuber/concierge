@@ -1,0 +1,192 @@
+{
+ "CE10_anotacoes_on_igual_off": {
+  "casos106_e1": true,
+  "casos298": true,
+  "fuzz_t3": true,
+  "fuzz_tl1": true,
+  "fuzz_tpol": true,
+  "regressao1949": true
+ },
+ "casos106_e1/off": {
+  "anotacoes": {
+   "ALIN": 31,
+   "DEC": 100549,
+   "DIN": 28,
+   "DOBRA": 35,
+   "NOME": 100573,
+   "PAPEL": 100184,
+   "POS": 100545
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 106,
+  "sha256": "dd4bfe8ef5d4e596",
+  "sha256_anotacoes": "32876f3cab09184f",
+  "tempo_s": 125.98
+ },
+ "casos106_e1/on": {
+  "anotacoes": {
+   "ALIN": 31,
+   "DEC": 100549,
+   "DIN": 28,
+   "DOBRA": 35,
+   "NOME": 100573,
+   "PAPEL": 100184,
+   "POS": 100545
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 106,
+  "sha256": "dd4bfe8ef5d4e596",
+  "sha256_anotacoes": "32876f3cab09184f",
+  "tempo_s": 125.45
+ },
+ "casos298/off": {
+  "anotacoes": {
+   "ALIN": 212,
+   "DEC": 2032,
+   "DIN": 132,
+   "DOBRA": 228,
+   "NOME": 2172,
+   "PAPEL": 782,
+   "POS": 2028
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 298,
+  "sha256": "be93549857c001fe",
+  "sha256_anotacoes": "4390802e255bc095",
+  "tempo_s": 0.97
+ },
+ "casos298/on": {
+  "anotacoes": {
+   "ALIN": 212,
+   "DEC": 2032,
+   "DIN": 132,
+   "DOBRA": 228,
+   "NOME": 2172,
+   "PAPEL": 782,
+   "POS": 2028
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 298,
+  "sha256": "be93549857c001fe",
+  "sha256_anotacoes": "4390802e255bc095",
+  "tempo_s": 0.94
+ },
+ "fuzz_t3/off": {
+  "anotacoes": {
+   "DEC": 45834,
+   "NOME": 43092,
+   "PAPEL": 5008,
+   "POS": 43092
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 10000,
+  "sha256": "3c8abfcbc2eaf98d",
+  "sha256_anotacoes": "345f59048ccfe933",
+  "tempo_s": 5.21
+ },
+ "fuzz_t3/on": {
+  "anotacoes": {
+   "DEC": 45834,
+   "NOME": 43092,
+   "PAPEL": 5008,
+   "POS": 43092
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 10000,
+  "sha256": "3c8abfcbc2eaf98d",
+  "sha256_anotacoes": "345f59048ccfe933",
+  "tempo_s": 5.01
+ },
+ "fuzz_tl1/off": {
+  "anotacoes": {
+   "DEC": 45880,
+   "NOME": 43230,
+   "PAPEL": 5075,
+   "POS": 43230
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 10000,
+  "sha256": "5406e884dc9068ad",
+  "sha256_anotacoes": "2b1d00af0580ef8f",
+  "tempo_s": 5.47
+ },
+ "fuzz_tl1/on": {
+  "anotacoes": {
+   "DEC": 45880,
+   "NOME": 43230,
+   "PAPEL": 5075,
+   "POS": 43230
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 10000,
+  "sha256": "5406e884dc9068ad",
+  "sha256_anotacoes": "2b1d00af0580ef8f",
+  "tempo_s": 5.09
+ },
+ "fuzz_tpol/off": {
+  "anotacoes": {
+   "DEC": 45880,
+   "NOME": 43230,
+   "PAPEL": 5075,
+   "POS": 43230
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 10000,
+  "sha256": "de591d535fd068ef",
+  "sha256_anotacoes": "eba22dc59016260e",
+  "tempo_s": 4.88
+ },
+ "fuzz_tpol/on": {
+  "anotacoes": {
+   "DEC": 45880,
+   "NOME": 43230,
+   "PAPEL": 5075,
+   "POS": 43230
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 10000,
+  "sha256": "de591d535fd068ef",
+  "sha256_anotacoes": "eba22dc59016260e",
+  "tempo_s": 5.28
+ },
+ "regressao1949/off": {
+  "anotacoes": {
+   "ALIN": 112,
+   "DEC": 99601,
+   "DIN": 128,
+   "DOBRA": 174,
+   "NOME": 99673,
+   "PAPEL": 42843,
+   "POS": 99601
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 1949,
+  "sha256": "b6224b252a6b0902",
+  "sha256_anotacoes": "27d9ba831e1b39e7",
+  "tempo_s": 193.01
+ },
+ "regressao1949/on": {
+  "anotacoes": {
+   "ALIN": 112,
+   "DEC": 99601,
+   "DIN": 128,
+   "DOBRA": 174,
+   "NOME": 99673,
+   "PAPEL": 42843,
+   "POS": 99601
+  },
+  "igual_e1_aprovada": true,
+  "linhas": 1949,
+  "sha256": "b6224b252a6b0902",
+  "sha256_anotacoes": "27d9ba831e1b39e7",
+  "tempo_s": 232.93
+ },
+ "saida_e1_on_igual_off": {
+  "casos106_e1": true,
+  "casos298": true,
+  "fuzz_t3": true,
+  "fuzz_tl1": true,
+  "fuzz_tpol": true,
+  "regressao1949": true
+ }
+}

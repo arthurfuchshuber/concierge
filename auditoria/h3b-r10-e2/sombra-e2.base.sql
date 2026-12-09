@@ -1429,11 +1429,10 @@ sb2_alfp as materialized (
 sb2_allit as (
   select o.id, o.modo, o.fenda, i.n, i.ord,
          case
-           -- mesma quantidade de unidades: posição a posição; quantidade diferente: o marcador cobre a fenda inteira
-           -- (colapso de constantes da R9); sem marcador e quantidade diferente: incompatível
-           when o.c_nunid = o.o_nunid and o.c_cls[i.ord] = 'marca' then 'coberto'
-           when o.c_nunid = o.o_nunid then 'nao_coberto'
+           -- §2.7 passo 4: uma fenda com marcador cobre todos os literais constantes da fenda (inclui o colapso da R9);
+           -- sem marcador: mesma quantidade de unidades = não coberto; quantidade diferente = incompatível
            when o.c_marca then 'coberto'
+           when o.c_nunid = o.o_nunid then 'nao_coberto'
            else 'incompativel'
          end as estado
   from sb2_alfp o
