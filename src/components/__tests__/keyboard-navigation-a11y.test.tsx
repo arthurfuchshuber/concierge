@@ -31,9 +31,17 @@ vi.mock("@/lib/cleaning-approval.functions", () => ({
   decideCleaningApproval: vi.fn(() => new Promise(() => {})),
   undoCleaningDecision: vi.fn(),
 }));
-vi.mock("@/components/dashboard/FinanceEntryDetail", () => ({
-  FinanceEntryDetail: () => <div data-testid="finance-detail" />,
-}));
+// O detalhe real traz o título da janela; o dublê também traz, para o Radix não avisar no stderr.
+vi.mock("@/components/dashboard/FinanceEntryDetail", async () => {
+  const { DialogTitle } = await import("@/components/ui/dialog");
+  return {
+    FinanceEntryDetail: () => (
+      <div data-testid="finance-detail">
+        <DialogTitle className="sr-only">Detalhe da limpeza</DialogTitle>
+      </div>
+    ),
+  };
+});
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { CleaningApprovalPanel } from "@/components/dashboard/CleaningApprovalPanel";

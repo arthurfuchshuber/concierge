@@ -1861,7 +1861,7 @@ function StatusSection({ label, children }: { label: string; children: React.Rea
  * e aria-* aqui dentro. O texto que a linha antiga dizia ("2 pendências") vai
  * para `aria-label` e `title`, para leitor de tela e para o toque longo.
  */
-const StatChip = forwardRef<
+export const StatChip = forwardRef<
   HTMLButtonElement,
   {
     tone: "pending" | "records";
@@ -1874,6 +1874,7 @@ const StatChip = forwardRef<
     <button
       ref={ref}
       type="button"
+      aria-label={pending ? `${count} pendências` : `${count} registros`}
       {...rest}
       className={`inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-full border px-2 text-[11px] font-bold tabular-nums transition-colors ${
         pending
