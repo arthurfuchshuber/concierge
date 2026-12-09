@@ -47,7 +47,7 @@ MF03	DOBRA	dobra com separador literal (só o separador decide)	MORTO	16 falhas:
 MF04	DOBRA	concat de outro schema aceito	MORTO	2 falhas: F40/on, F40/off
 MF05	DOBRA	|| com NULL vira dobra	MORTO	4 falhas: F08/on, F47/on, F08/off, F47/off
 MF06	DOBRA	dobra parcial	MORTO	6 falhas: F04/on, F09/on, F14/on, F04/off, F09/off, F14/off
-MF07	DOBRA	chr(0) aceito	MORTO	erro: psql:/tmp/tmp8zvdm5ua/q.sql:2636: ERROR:  null character not permitted
+MF07	DOBRA	chr(0) aceito	MORTO	erro: psql:<tmp>/q.sql:2636: ERROR:  null character not permitted
 MF08	DOBRA	COLLATE sem motivo próprio	MORTO	2 falhas: F41/on, F41/off
 MF09	DOBRA	VARIADIC sem motivo próprio	MORTO	2 falhas: F39/on, F39/off
 MF10	DOBRA	concat() vazio não anotado	MORTO	2 falhas: F42/on, F42/off

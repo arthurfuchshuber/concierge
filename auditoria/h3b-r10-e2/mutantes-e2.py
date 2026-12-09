@@ -2,7 +2,7 @@
 # sombra-e2.base.sql (a troca tem de casar exatamente uma vez), gera a sombra e roda: os 298 casos (sessões on e
 # off), os 111 nomes do v3 + 1.276 do inventário e o teste de codificação (t3/tl1/tpol). Morto = algum teste falha,
 # a consulta dá erro ou a leitura estática (CE14) recusa. Uso: AUD=... python3 mutantes-e2.py [saida.tsv] [-j N] [ids...]
-import concurrent.futures as cf, importlib.util, os, sys, traceback
+import concurrent.futures as cf, importlib.util, os, re, sys, traceback
 from sombra_comum_e2 import AQUI
 def _mod(nome, arq):
     spec = importlib.util.spec_from_file_location(nome, os.path.join(AQUI, arq)); m = importlib.util.module_from_spec(spec)
@@ -122,7 +122,7 @@ def roda_um(m):
         rx = TX.executa(sb); f += ['cod:%s/%s' % (r[0], r[1]) for r in rx if not r[5]]
         rk = TK.executa(sb); fk = ['compl:%s/%s' % (r[0], r[2]) for r in rk if not r[5]]
     except Exception as e:
-        return (mid, comp, desc, 'MORTO', 'erro: ' + str(e).splitlines()[0][:150])
+        return (mid, comp, desc, 'MORTO', 'erro: ' + re.sub(r'/tmp/tmp[^/]+/', '<tmp>/', str(e).splitlines()[0])[:150])  # caminho temporário fora do registro (determinismo)
     if f: return (mid, comp, desc, 'MORTO', '%d falhas: ' % len(f) + ', '.join(f[:12]) + ('; complementares: %d' % len(fk) if fk else ''))
     if fk: return (mid, comp, desc, 'MORTO_SO_COMPLEMENTAR', '%d falhas só nos complementares: ' % len(fk) + ', '.join(fk[:12]))
     return (mid, comp, desc, 'VIVO', 'nenhum teste falhou')

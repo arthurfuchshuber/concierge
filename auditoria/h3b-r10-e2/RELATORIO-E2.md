@@ -19,7 +19,8 @@
 | `bea29c7` | Correção pós-1ª execução (P28) e 1ª reescrita de desempenho; harnesses de E1 inalterada, blocos e fuzz |
 | `555686a` | 2ª reescrita de desempenho (sem mudança de anotação); mutantes MA03/MQ04 ajustados ao texto novo |
 | `3f8117f` | Harness do fuzz corrigido (referência do PG por token, isolada; valores em hexadecimal) |
-| conteúdo final | Alinhamento ao §2.7 passo 4, 7 casos complementares, relatório, tabela gerada, reprodução |
+| `d878d2c` | Alinhamento ao §2.7 passo 4, 7 casos complementares, relatório, tabela gerada, reprodução. A fase 1 da reprodução neste commit deu **19/20**: o detalhe do mutante MF07 trazia o caminho do arquivo temporário do psql, que muda a cada execução. Log preservado em `reproducao-e2-fase1-d878d2c.log` |
+| conteúdo final | Harness dos mutantes: caminho temporário trocado por `<tmp>/` no detalhe de erro (nenhum resultado muda) |
 | evidência fase 1 / fase 2 | Log da reprodução (`reproducao-e2.log`) e `SHA256SUMS` (ver §8) |
 
 ## 2. O que foi implementado
@@ -190,6 +191,8 @@ Tabela H acima (gerada). Os tempos variam entre execuções. A reprodução mede
      recusa) e a referência é **por token** (o mesmo token que a E2 anotou). Valores trafegam em hexadecimal dos
      bytes do servidor, porque o cliente convertia `\r` em `\n`;
    - `mede-blocos-e2.py`: corrigida a extração das folhas de teste do `mede-blocos-e1.py` (deslocamento de 1).
+   - `mutantes-e2.py`: o detalhe de erro registrava o caminho temporário do psql (`/tmp/tmpXXXX/q.sql`), o que fez a
+     fase 1 em `d878d2c` falhar (19/20). Agora grava `<tmp>/q.sql`. O resultado de cada mutante não muda.
 
 ## 5. Mutantes (CE12)
 
@@ -299,5 +302,6 @@ do repositório ignora `*.log`).
 | `mutantes-e2.py` → `resultado-mutantes-e2.tsv`, `resultado-mutantes-e2-1a-rodada.tsv` | CE12 |
 | `gera-tabela-e2.py` → `tabela-resultados-e2.md` | Tabela da §3 |
 | `verifica-reproducao-e2.sh`, `reproducao-e2.log` | Reprodução |
+| `reproducao-e2-fase1-d878d2c.log` | Fase 1 que falhou (19/20) no commit `d878d2c`, preservada |
 | `SHA256SUMS` | SHA-256 de todos os arquivos da pasta |
 | Arquivos do congelamento `145e5a2` | Ver `CONGELAMENTO-E2.md` (inalterados) |
