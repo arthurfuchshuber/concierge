@@ -118,6 +118,8 @@ export const Route = createFileRoute("/g/$slug/explorar")({
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
         ...(p.hero_image_url ? [{ property: "og:image", content: p.hero_image_url as string }] : []),
+        { name: "twitter:card", content: "summary_large_image" },
+        ...(p.hero_image_url ? [{ name: "twitter:image", content: p.hero_image_url as string }] : []),
       ],
       links: [{ rel: "canonical", href: url }],
     };

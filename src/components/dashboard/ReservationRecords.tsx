@@ -413,6 +413,7 @@ function RecordEditDialog({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={50}
+            aria-label="Título do registro"
             placeholder="Em poucas palavras, o que houve"
             className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs outline-none placeholder:text-muted-foreground"
           />
@@ -420,6 +421,7 @@ function RecordEditDialog({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={4}
+            aria-label="Descrição do registro"
             placeholder="Onde, desde quando, o que precisa ser feito"
             className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none placeholder:text-muted-foreground"
           />
@@ -457,6 +459,7 @@ function RecordEditDialog({
             <input
               ref={addRef}
               type="file"
+              aria-label="Anexar arquivo"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -987,6 +990,7 @@ export function ReservationRecordsDialog({
             <input
               ref={photoInputRef}
               type="file"
+              aria-label="Anexar foto"
               accept="image/*"
               capture="environment"
               className="hidden"
@@ -995,12 +999,13 @@ export function ReservationRecordsDialog({
             <input
               ref={videoInputRef}
               type="file"
+              aria-label="Anexar vídeo"
               accept="video/*"
               capture="environment"
               className="hidden"
               onChange={onFilePicked}
             />
-            <input ref={fileInputRef} type="file" multiple className="hidden" onChange={onFilePicked} />
+            <input ref={fileInputRef} type="file" aria-label="Anexar arquivo" multiple className="hidden" onChange={onFilePicked} />
 
             {/* Foto, Vídeo e Arquivo; o microfone mora DENTRO do campo, ao lado do enviar (board de 08/11/2026). */}
             <div className="mb-2 flex flex-wrap items-center gap-1.5">

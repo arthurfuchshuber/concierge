@@ -1300,6 +1300,7 @@ export function RecordSituationSheet({
         <input
           ref={photoRef}
           type="file"
+          aria-label="Anexar foto"
           accept="image/*"
           capture="environment"
           className="hidden"
@@ -1308,6 +1309,7 @@ export function RecordSituationSheet({
         <input
           ref={videoRef}
           type="file"
+          aria-label="Anexar vídeo"
           accept="video/*"
           capture="environment"
           className="hidden"
@@ -1317,12 +1319,13 @@ export function RecordSituationSheet({
         <input
           ref={galleryRef}
           type="file"
+          aria-label="Selecionar da galeria"
           accept="image/*,video/*"
           multiple
           className="hidden"
           onChange={onPicked}
         />
-        <input ref={fileRef} type="file" multiple className="hidden" onChange={onPicked} />
+        <input ref={fileRef} type="file" aria-label="Anexar arquivo" multiple className="hidden" onChange={onPicked} />
 
 
         {/* O ERRO MORA NA FOLHA, não num toast que some (11/09/2026): a

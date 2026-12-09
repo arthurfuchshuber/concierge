@@ -51,7 +51,7 @@ export function CertificateFields({ file, setFile, password, setPassword }: { fi
           </FieldAction>
         }
       >
-        <input type={show ? "text" : "password"} autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full min-w-0 bg-transparent text-[13px] outline-none" />
+        <input type={show ? "text" : "password"} aria-label="Senha do certificado" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full min-w-0 bg-transparent text-[13px] outline-none" />
       </MergedField>
     </>
   );

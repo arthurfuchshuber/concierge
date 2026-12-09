@@ -1655,7 +1655,7 @@ export async function generateCityReferencesFromMaps(input: {
     }
   }
 
-  console.log(
+  console.info(
     `[CityRefs] ${cityQ} center=${cityCenter.lat.toFixed(3)},${cityCenter.lng.toFixed(3)} (${input.origin ? "imóvel" : "cidade"}) raio=30km `
     + `drop=${JSON.stringify(drop)} out=${out.length}`,
   );
