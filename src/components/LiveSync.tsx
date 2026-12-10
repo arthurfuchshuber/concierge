@@ -281,7 +281,7 @@ export function LiveSync() {
         if (p) lastPulse = p;
         if (c) lastCounts = c;
       } catch {
-        /* a próxima rodada tenta de novo */
+        /* silent — transient pulse failure will retry next tick */
       } finally {
         pulsing = false;
       }

@@ -36,7 +36,7 @@ async function handleUnauthorized() {
       window.location.replace("/auth");
     }
   } catch {
-    /* erro transitório: não desloga */
+    /* silent — transient session read error preserves active session */
   } finally {
     checkingSession = false;
   }

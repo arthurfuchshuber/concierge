@@ -27,10 +27,10 @@ import { useRestorableState } from "@/lib/window-restore";
 
 function fmt(iso: string) {
   try { return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
-  catch { return iso; }
+  catch { /* silent — malformed ISO string falls back to raw */ return iso; }
 }
 function fmtDate(d: string) {
-  try { const [y, m, day] = d.split("-"); return `${day}/${m}/${y}`; } catch { return d; }
+  try { const [y, m, day] = d.split("-"); return `${day}/${m}/${y}`; } catch { /* silent — malformed date string falls back to raw */ return d; }
 }
 /** Hoje no fuso do Brasil (YYYY-MM-DD) — usado só para decidir a cor da data. */
 const todayISO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());

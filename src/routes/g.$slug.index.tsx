@@ -5223,6 +5223,21 @@ function AccessBlock({
     <div className="rounded-[0.3rem] border border-border/60 bg-background/40 overflow-hidden">
       <div
         onClick={() => hasMore && setOpen((o) => !o)}
+        {...(hasMore
+          ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-expanded": open,
+              "aria-label": open ? `Ocultar instruções de ${resolvedLabel}` : `Ver instruções de ${resolvedLabel}`,
+              onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setOpen((o) => !o);
+                }
+              },
+            }
+          : {})}
         className={`flex items-center gap-3 px-4 py-3.5 ${hasMore ? "cursor-pointer select-none hover:bg-card/30 active:bg-card/50 transition-colors" : ""}`}
       >
         <div className="grid size-8 shrink-0 place-items-center rounded-[0.3rem] bg-accent/10 text-accent/75">

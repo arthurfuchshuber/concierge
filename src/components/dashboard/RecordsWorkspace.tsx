@@ -2998,10 +2998,11 @@ function RecordViewerBody({
           a.remove();
           setTimeout(() => URL.revokeObjectURL(href), 10_000);
         } catch {
+          /* silent — blob download failure falls back to direct URL navigation */
           const a = document.createElement("a");
           a.href = m.url;
           a.target = "_blank";
-          a.rel = "noreferrer";
+          a.rel = "noopener noreferrer";
           a.download = `${base}-${n}`;
           document.body.appendChild(a);
           a.click();

@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/public/cron/refresh-recommendations")
           const body = (await request.json()) as { limit?: number };
           if (typeof body?.limit === "number" && body.limit > 0) limit = body.limit;
         } catch {
-          // body opcional
+          /* silent — optional request body parse failure uses default limit */
         }
         try {
           const result = await refreshStaleRecommendations(limit);

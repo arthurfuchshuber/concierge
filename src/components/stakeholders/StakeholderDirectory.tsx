@@ -874,6 +874,7 @@ function StakeholderCard({
         <div
           role="button"
           tabIndex={0}
+          aria-label={`Ações de ${row.trade_name || row.name}`}
           className={`group cursor-pointer ${PANEL_SHELL} min-w-0 overflow-hidden px-3.5 pb-3.5 pt-3.5 text-left transition-all`}
         >
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">

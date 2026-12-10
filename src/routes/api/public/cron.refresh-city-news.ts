@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/public/cron/refresh-city-news")({
           if (typeof body?.limit === "number" && body.limit > 0) limit = Math.min(body.limit, 15);
           if (typeof body?.force === "boolean") force = body.force;
         } catch {
-          // body opcional
+          /* silent — optional request body parse failure uses defaults */
         }
 
         try {

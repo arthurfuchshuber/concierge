@@ -270,7 +270,7 @@ async function processarUm(job: TrabalhoSituacao): Promise<void> {
             m.mime = f.mime || m.mime;
           }
         } catch {
-          /* sem otimização: sobe o original */
+          /* silent — media compression failure uploads uncompressed blob */
         }
         m.pronta = true;
         m.path = caminhoMidia(job, m);

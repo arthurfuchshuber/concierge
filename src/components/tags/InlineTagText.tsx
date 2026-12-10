@@ -93,6 +93,7 @@ function InfoInline({
         <button
           type="button"
           title={title}
+          aria-label={title}
           onClick={(e) => {
             e.preventDefault();
             ctx!.onRequestUnlock!();

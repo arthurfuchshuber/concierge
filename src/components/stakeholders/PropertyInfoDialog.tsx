@@ -94,7 +94,8 @@ function Locked() {
       title="Vem do Airbnb. Para alterar, edite no anúncio."
       className="grid size-6 place-items-center text-muted-foreground/60"
     >
-      <Lock className="size-[13px]" />
+      <Lock className="size-[13px]" aria-hidden="true" />
+      <span className="sr-only">Vem do Airbnb. Para alterar, edite no anúncio.</span>
     </span>
   );
 }
