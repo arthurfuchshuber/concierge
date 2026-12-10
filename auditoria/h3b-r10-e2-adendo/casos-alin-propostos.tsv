@@ -1,0 +1,42 @@
+id	categoria	texto	candidata	esperado_classe	esperado_valor	esperado_motivo	depende	justificativa
+AL-V01	1-visivel	api_key := 'sk_live_abc' || 'def';	api_key := 'sk_live_abc' || '[omitido]';	R9_NAO_COBRE	1/2	-	-	literal original visível ao lado do marcador não está coberto (sonda da auditoria)
+AL-V02	1-visivel	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]' || 'def';	R9_NAO_COBRE	1/2	-	-	idem, marcador à esquerda
+AL-V03	1-visivel	h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat');	h := jsonb_build_object('Authorization', 'Bearer ' || '[omitido]');	R9_NAO_COBRE	1/2	-	Q-ALIN-4	forma do CX05: Bearer visível não está coberto; o CX05 (R9_COBRE 2/2) fica substituído
+AL-V04	1-visivel	api_key := 'sk_live_abc' || 'def';	api_key := 'sk_live_abc' || [omitido];	R9_NAO_COBRE	1/2	-	-	marcador solto (sem aspas) com literal visível
+AL-V05	1-visivel	api_key := 'a1' || v_x || 'b2';	api_key := 'a1' || v_x || 'b2';	R9_NAO_COBRE	0/2	-	-	candidata idêntica: nenhum literal coberto
+AL-D01	2-divergente	api_key := 'sk_live_abc' || 'def';	api_key := 'zzz_outro' || '[omitido]';	INDETERMINADO	-	literal_divergente	-	literal diferente do original (sonda da auditoria)
+AL-D02	2-divergente	api_key := 'a' || 'b' || 'c';	api_key := '[omitido]' || 'b' || 'zz';	INDETERMINADO	-	literal_divergente	-	sonda da auditoria: hoje R9_COBRE 3/3
+AL-D03	2-divergente	api_key := 'abc' || 'def';	api_key := E'\x61bc' || '[omitido]';	INDETERMINADO	-	literal_divergente	-	igualdade é do token bruto: grafia diferente com o mesmo valor também diverge
+AL-D04	2-divergente	api_key := 'Bearer abc' || v_k;	api_key := 'Bearer [omitido]' || v_k;	INDETERMINADO	-	literal_divergente	-	marcador embutido num literal com outro texto não é marcador; o literal diverge
+AL-D05	2-divergente	api_key := 'abc' || 'def';	api_key := 'ABC' || '[omitido]';	INDETERMINADO	-	literal_divergente	-	diferença só de caixa
+AL-D06	2-divergente	api_key := 'abc' || 'def';	api_key := '[omitido] abc' || '[omitido]';	INDETERMINADO	-	marcador_invalido	-	literal que começa por [omitido mas tem texto depois não é marcador (hoje é tratado como marcador)
+AL-D07	2-divergente	api_key := 'abc' || 'def';	api_key := [omitido abc] || [omitido];	INDETERMINADO	-	marcador_invalido	-	sequência solta [ omitido … ] fora da lista fechada não é marcador
+AL-D08	2-divergente	api_key := 'abc' || 'def';	api_key := '[omitido:sk_live_x]' || '[omitido]';	INDETERMINADO	-	marcador_invalido	-	código fora da lista fechada
+AL-D09	2-divergente	select net.http_post(url:='https://u:pw1@x.example.com', headers:=jsonb_build_object('Authorization','Bearer '||'FAKEtok'))	select net.http_post(url:='https://[omitido]@x.example.com', headers:=jsonb_build_object('Authorization','[omitido]'))	INDETERMINADO	-	literal_divergente	Q-ALIN-2	forma do C01#157-sql: literal fora de cadeia mascarado em parte (variante A); na variante B daria R9_COBRE 2/2
+AL-D10	2-divergente	x := f('k1', 'a' || 'b');	x := f('k2', '[omitido]');	INDETERMINADO	-	literal_divergente	Q-ALIN-2	literal fora de cadeia diferente: candidata de outra entrada com a mesma forma (variante A); na B daria R9_COBRE 2/2
+AL-P01	3-parcial	api_key := 'a9' || v_mid || 'b9';	api_key := [omitido] || v_mid || 'b9';	R9_NAO_COBRE	1/2	-	-	= A10
+AL-P02	3-parcial	api_key := 'a' || 'b' || 'c';	api_key := '[omitido]' || 'b' || '[omitido]';	R9_NAO_COBRE	2/3	-	-	1:1, literal do meio visível
+AL-P03	3-parcial	x_key := 'a1' || 'b1'; y_key := 'c1' || 'd1';	x_key := '[omitido]'; y_key := 'c1' || 'd1';	R9_NAO_COBRE	2/4	-	-	corrida colapsada inteira (2 cobertos) e outra corrida visível (2 não cobertos)
+AL-P04	3-parcial	api_key := 'a' || 'b' || 'c';	api_key := '[omitido]' || '[omitido]';	INDETERMINADO	-	fenda_incompativel	Q-ALIN-3	colapso parcial (3 → 2 marcadores) não é colapso integral nem 1:1
+AL-P05	3-parcial	api_key := 'a' || 'b' || 'c';	api_key := '[omitido]' || 'c';	INDETERMINADO	-	fenda_incompativel	Q-ALIN-3	colapso de parte da corrida com sobra visível
+AL-C01	4-colapso	h := 'Bearer ' || 'rzbearercat';	h := '[omitido]';	R9_COBRE	2/2	-	-	= A05, colapso da R30
+AL-C02	4-colapso	api_key := 'a' || 'b' || 'c';	api_key := '[omitido]';	R9_COBRE	3/3	-	-	colapso integral de 3 literais
+AL-C03	4-colapso	api_key := 'a' || 'b' || 'c';	api_key := [omitido];	R9_COBRE	3/3	-	-	colapso em marcador solto
+AL-C04	4-colapso	api_key := 'a' || 'b' || 'c';	api_key := '[omitido:chave]';	R9_COBRE	3/3	-	-	colapso em marcador com código da lista
+AL-C05	4-colapso	h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat');	h := jsonb_build_object('Authorization', '[omitido]');	R9_COBRE	2/2	-	-	forma da R30 (primeira instrução de R30#r8-complemento)
+AL-C06	4-colapso	h := jsonb_build_object('Authorization', 'Bearer ' || 'rzbearercat'); execute 'alter role app_user password ' || quote_literal('rzquotelit');	h := jsonb_build_object('Authorization', '[omitido]'); execute 'alter role app_user password ' || quote_literal([omitido]);	R9_NAO_COBRE	3/4	-	-	R30#r8-complemento inteiro: igual à 9124ecb (texto da quote_literal visível de propósito)
+AL-C07	4-colapso	api_key := ('abcp') || ('def123p');	api_key := ([omitido]) || ([omitido]);	R9_COBRE	2/2	-	-	= A01
+AL-C08	4-colapso	api_key := 'abc9' || v_mid || 'def9';	api_key := [omitido] || v_mid || [omitido];	R9_COBRE	2/2	-	-	= A06
+AL-C09	4-colapso	api_key := 'abc'::text || 'def'::text;	api_key := '[omitido]'::text || '[omitido]'::text;	R9_COBRE	2/2	-	-	casts separam as fendas (A07)
+AL-E01	5-estrutural	api_key := 'a' || 'b';	key := '[omitido]';	INDETERMINADO	-	esqueleto_diferente	-	= A09
+AL-E02	5-estrutural	api_key := v_a || 'b';	api_key := '[omitido]';	INDETERMINADO	-	esqueleto_diferente	-	marcador engoliu uma variável
+AL-E03	5-estrutural	api_key := 'a' || 'b';	select 1;	INDETERMINADO	-	esqueleto_diferente	-	saída de outra entrada
+AL-E04	5-estrutural	api_key := 'a' || 'b';	api_key := 'a';	INDETERMINADO	-	fenda_incompativel	-	literal sumiu sem marcador
+AL-E05	5-estrutural	api_key := 'a' || 'b';	api_key := '[omitido]' || '[omitido]' || '[omitido]';	INDETERMINADO	-	fenda_incompativel	-	mais unidades que o original
+AL-E06	5-estrutural	api_key := 'a' || v_b;	api_key := 'a' || [omitido];	INDETERMINADO	-	esqueleto_diferente	-	marcador no lugar de variável
+AL-F01	6-falha-fechada	api_key := 'a' || 'b';	NULL	INDETERMINADO	-	candidata_nula	-	= A11
+AL-F02	6-falha-fechada	api_key := '[omitido]' || 'b';	api_key := '[omitido]' || '[omitido]';	INDETERMINADO	-	texto_com_marcador	-	texto já contém marcador
+AL-F03	6-falha-fechada	api_key := 'a' || 'b';	<vazia>	INDETERMINADO	-	esqueleto_diferente	-	candidata vazia
+AL-F04	6-falha-fechada	api_key := 'a' || 'b';	<brancos>	INDETERMINADO	-	esqueleto_diferente	-	candidata só com espaços
+AL-F05	6-falha-fechada	api_key := 'a' || 'b';	api_key := '[omitido] || 'b';	INDETERMINADO	-	esqueleto_diferente	-	candidata com aspa sem fechar
+AL-F06	6-falha-fechada	api_key := 'a' || 'b';	<pad:262200>api_key := '[omitido]';	INDETERMINADO	-	candidata_nao_lexavel	-	candidata acima do limite de 262.144 octetos do lexer
