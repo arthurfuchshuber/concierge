@@ -1,0 +1,28 @@
+# fase 2: modo estrito em git clone --no-local limpo, checkout 1578d2c (fase 1)
+commit: 1578d2c5daea7bdd155c8ae50f657b4f9e081d2a
+modo: estrito
+OK    git -C /tmp/rev2/clone diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    git -C /tmp/rev2/clone diff --quiet 9d1e54d HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-propostos.tsv
+OK    git -C /tmp/rev2/clone diff --quiet af6f3f8 HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-consolidados.tsv auditoria/h3b-r10-e2-adendo/casos-lexico-conso
+OK    git -C /tmp/rev2/clone diff --quiet 6ae7340 HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-revisao1.tsv
+OK    git -C /tmp/rev2/clone diff --quiet 976429c HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-revisao2.tsv auditoria/h3b-r10-e2-adendo/casos-comentarios-r9.t
+OK    git -C /tmp/rev2/clone diff --quiet f89f9d8 HEAD -- auditoria/h3b-r10-e2-adendo/alin_ref.py auditoria/h3b-r10-e2-adendo/ADENDO-E2-ALIN-REV1.md auditoria/h
+OK    sh -c echo 'a74585581f4a49154e749d1771abb07a32cf9410378b48f391a23c9751e107eb  /tmp/aud-e2/aud5/auditoria/h3b-r10-desenho-v4/oraculo-r10-v4.tsv' | sha256su
+OK    quieto python3 -I -B verifica-casos-revisao2.py /tmp/tmp.NgIG6FD3Xa/resultado-casos-revisao2.tsv
+OK    confere resultado-casos-revisao2.tsv
+OK    quieto python3 -I -B valida-ref-alin2.py /tmp/tmp.NgIG6FD3Xa/resultado-valida-ref-alin2.tsv
+OK    confere resultado-valida-ref-alin2.tsv
+OK    confere resultado-valida-ref-alin2.json
+OK    quieto python3 -I -B mutantes-ref-alin2.py /tmp/tmp.NgIG6FD3Xa/resultado-mutantes-ref-alin2.tsv
+OK    confere resultado-mutantes-ref-alin2.tsv
+OK    quieto python3 -I -B /tmp/rev2/clone/auditoria/h3b-r10-e2-adendo/mede-comentarios-r9.py /tmp/tmp.NgIG6FD3Xa/resultado-comentarios-r9
+OK    confere resultado-comentarios-r9-casos.tsv
+OK    confere resultado-comentarios-r9-efeito.tsv
+OK    confere resultado-comentarios-r9-camada9.tsv
+OK    confere resultado-comentarios-r9.json
+OK    quieto python3 -I -B verifica-casos-revisao1.py /tmp/tmp.NgIG6FD3Xa/resultado-casos-revisao1.tsv
+OK    confere resultado-casos-revisao1.tsv
+OK    quieto python3 -I -B mutantes-ref-alin.py /tmp/tmp.NgIG6FD3Xa/resultado-mutantes-ref-alin.tsv
+OK    confere resultado-mutantes-ref-alin.tsv
+OK    sha256sum -c --quiet SHA256SUMS
+resultado: 24 OK, 0 FALHA
