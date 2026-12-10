@@ -57,7 +57,7 @@ function write(s: Store) {
     if (hasAny) window.sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
     else window.sessionStorage.removeItem(STORE_KEY);
   } catch {
-    /* sem sessionStorage: só não restaura */
+    /* silent — browser storage may be restricted */
   }
 }
 

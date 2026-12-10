@@ -153,7 +153,7 @@ export async function carregarEtapas(): Promise<void> {
       memoria.set(chave, job);
     }
   } catch {
-    /* sem IndexedDB: segue só com a memória */
+    /* silent — IndexedDB may be restricted in private browsing */
   }
   emitir({ tipo: "mudou" });
 }

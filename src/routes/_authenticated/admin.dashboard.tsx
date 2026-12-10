@@ -20,7 +20,7 @@ function OperationLayout() {
     try {
       localStorage.setItem("airbnb-oauth-return", JSON.stringify({ status, at: Date.now() }));
     } catch {
-      /* sem armazenamento: a janela segue pelo tempo limite */
+      /* silent — browser storage may be restricted */
     }
     url.searchParams.delete("airbnb");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);

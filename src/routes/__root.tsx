@@ -528,7 +528,7 @@ function RootComponent() {
     try {
       jaFez = window.sessionStorage.getItem("ci-app-retomou") === "1";
     } catch {
-      /* sem sessionStorage: tenta mesmo assim, no máximo repete uma vez */
+      /* silent — browser storage may be restricted */
     }
     if (jaFez && !eraGuia) return;
     const nav = window.navigator as Navigator & { standalone?: boolean };

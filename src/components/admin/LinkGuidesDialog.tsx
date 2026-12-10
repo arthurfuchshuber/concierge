@@ -15,6 +15,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
   ResponsiveDialogFooter,
+  ResponsiveDialogDescription,
 } from "@/components/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -142,10 +143,10 @@ function LinkGuidesDialog({
           <ResponsiveDialogTitle>Vincular guias da mesma cidade</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
 
-        <p className="text-xs text-muted-foreground">
+        <ResponsiveDialogDescription className="text-xs text-muted-foreground">
           Guias vinculados compartilham automaticamente as "Referências na Cidade".
           Alterações em um aparecem em todos.
-        </p>
+        </ResponsiveDialogDescription>
 
         {group && (
           <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2">

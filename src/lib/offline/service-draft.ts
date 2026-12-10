@@ -66,7 +66,7 @@ export async function gravarRascunhoServico(r: RascunhoServico): Promise<void> {
     }
     await idbGravar(chave, r);
   } catch {
-    /* sem IndexedDB (aba anônima): segue sem rascunho */
+    /* silent — IndexedDB may be restricted in private browsing */
   }
 }
 
@@ -74,6 +74,6 @@ export async function apagarRascunhoServico(situationId: string): Promise<void> 
   try {
     await idbApagar(chaveRascunhoServico(situationId));
   } catch {
-    /* idem */
+    /* silent — IndexedDB may be restricted in private browsing */
   }
 }

@@ -60,7 +60,8 @@ export function ClientSwitcher() {
     navigate({ to: "/admin/guias" });
   }
 
-  function exit(e: React.MouseEvent) {
+  function exit(e: React.SyntheticEvent) {
+    e.preventDefault();
     e.stopPropagation();
     clear();
     navigate({ to: "/admin/guias" });
@@ -91,6 +92,9 @@ export function ClientSwitcher() {
               role="button"
               tabIndex={0}
               onClick={exit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") exit(e);
+              }}
               aria-label="Sair da visualização"
               className="size-5 shrink-0 grid place-items-center rounded text-muted-foreground hover:text-foreground hover:bg-background/60"
             >
