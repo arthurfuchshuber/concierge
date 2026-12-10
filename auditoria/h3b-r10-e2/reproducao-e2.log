@@ -63,3 +63,29 @@ OK    tabela-resultados-e2.md regenerada idêntica e embutida sem alteração no
       tempos desta execução: bloco1/off r9=3.87s e1+e2=0.33s razão=1.09 (jit padrão 1.09); bloco1/on r9=3.87s e1+e2=0.34s razão=1.09 (jit padrão 1.08); bloco2/off r9=1.04s e1+e2=0.81s razão=1.78 (jit padrão 1.78); bloco2/on r9=1.05s e1+e2=0.78s razão=1.75 (jit padrão 1.77); bloco3/off r9=0.32s e1+e2=0.15s razão=1.46 (jit padrão 1.46); bloco3/on r9=0.31s e1+e2=0.14s razão=1.46 (jit padrão 1.46); bloco4/off r9=0.35s e1+e2=0.14s razão=1.40 (jit padrão 1.43); bloco4/on r9=0.34s e1+e2=0.14s razão=1.40 (jit padrão 1.39)
 N/A   rastreabilidade: MODO=gerar (esta execução produz o log do commit de conteúdo 77ea7810d598887a01f91b03e002c99808e72c76); não conta no total
 verificações: 20/20
+
+# ===== fase 2 (modo estrito) no checkout de 839f86f
+OK    commit da pasta de auditoria = 2e59ed3
+OK    diff desde o desenho aprovado (00b0d1b) só em auditoria/h3b-r10-e2/
+OK    E1 aprovada intacta (SHA256SUMS da E1)
+OK    desenho da E2 intacto (SHA256SUMS do desenho)
+OK    congelamento (145e5a2): artefatos congelados iguais aos atuais
+OK    congelamento conferido (verifica-congelamento-e2.py)
+OK    1ª execução dos casos (antes da correção do P28) preservada: 2 falhas, só P28
+OK    sombra-e2.sql regenerada idêntica (leitura estática CE14 aprovada)
+OK    298 casos congelados × sessões: resultado idêntico ao publicado e 0 falha
+OK    7 complementares (pós-mutantes, não cegos) × sessões: resultado idêntico e 0 falha
+OK    nomes: 111 do v3 + 1.276 do inventário, resultado idêntico e 0 falha
+OK    codificação X01–X10 × t3/tl1/tpol: resultado idêntico e 0 falha
+OK    CE1/CE11 fuzz 10.000 × 3 bancos × 2 sessões: resumo idêntico, 0 erro, 0 divergência
+OK    CE8/CE10: E1 byte a byte (298 + 106 da E1 + 1.949 + fuzz 3 bancos, on/off); anotações on = off; resumo idêntico (fora tempo_s)
+OK    CE8 blocos: E1 byte a byte nos 4 blocos × on/off (jit off e padrão), R9 inalterada na mesma transação
+OK    CE13: razão ≤ 2 e total < 30 s nos 4 blocos × on/off (jit off e padrão)
+OK    blocos: contagem de anotações idêntica à publicada
+OK    1ª rodada de mutantes (antes dos complementares) preservada: 7 vivos
+OK    CE12 mutantes: resultado idêntico ao publicado; só MA06 (equivalente, ver relatório) sobrevive
+OK    tabela-resultados-e2.md regenerada idêntica e embutida sem alteração no RELATORIO-E2.md
+      tempos desta execução: bloco1/off r9=3.87s e1+e2=0.33s razão=1.09 (jit padrão 1.09); bloco1/on r9=3.83s e1+e2=0.35s razão=1.09 (jit padrão 1.09); bloco2/off r9=1.03s e1+e2=0.83s razão=1.81 (jit padrão 1.78); bloco2/on r9=1.07s e1+e2=0.80s razão=1.75 (jit padrão 1.77); bloco3/off r9=0.32s e1+e2=0.14s razão=1.46 (jit padrão 1.46); bloco3/on r9=0.32s e1+e2=0.14s razão=1.45 (jit padrão 1.45); bloco4/off r9=0.36s e1+e2=0.15s razão=1.41 (jit padrão 1.41); bloco4/on r9=0.35s e1+e2=0.14s razão=1.41 (jit padrão 1.40)
+OK    diff entre o commit de conteúdo do log (77ea7810d598887a01f91b03e002c99808e72c76) e o HEAD só em reproducao-e2.log e SHA256SUMS
+OK    SHA-256 registrados no log = arquivos atuais
+verificações: 22/22
