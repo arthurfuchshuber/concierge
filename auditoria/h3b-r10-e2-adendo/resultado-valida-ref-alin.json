@@ -1,0 +1,98 @@
+{
+ "casos298/on": {
+  "anotacoes": 212,
+  "texto_com_comentario": 0,
+  "contagem_aprox_igual_e2": 170,
+  "modelo_igual_ref_consolidada": 212,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "complementares/on": {
+  "anotacoes": 10,
+  "texto_com_comentario": 0,
+  "contagem_aprox_igual_e2": 10,
+  "modelo_igual_ref_consolidada": 10,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "casos106_e1/on": {
+  "anotacoes": 31,
+  "texto_com_comentario": 2,
+  "contagem_aprox_igual_e2": 25,
+  "modelo_igual_ref_consolidada": 31,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "regressao1949/on": {
+  "anotacoes": 112,
+  "texto_com_comentario": 24,
+  "contagem_aprox_igual_e2": 76,
+  "modelo_igual_ref_consolidada": 112,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "bloco1/on": {},
+ "bloco2/on": {
+  "anotacoes": 2,
+  "texto_com_comentario": 0,
+  "contagem_aprox_igual_e2": 0,
+  "modelo_igual_ref_consolidada": 2,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "bloco3/on": {},
+ "bloco4/on": {},
+ "casos298/off": {
+  "anotacoes": 212,
+  "texto_com_comentario": 0,
+  "contagem_aprox_igual_e2": 170,
+  "modelo_igual_ref_consolidada": 212,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "complementares/off": {
+  "anotacoes": 10,
+  "texto_com_comentario": 0,
+  "contagem_aprox_igual_e2": 10,
+  "modelo_igual_ref_consolidada": 10,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "casos106_e1/off": {
+  "anotacoes": 31,
+  "texto_com_comentario": 2,
+  "contagem_aprox_igual_e2": 25,
+  "modelo_igual_ref_consolidada": 31,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "regressao1949/off": {
+  "anotacoes": 112,
+  "texto_com_comentario": 24,
+  "contagem_aprox_igual_e2": 76,
+  "modelo_igual_ref_consolidada": 112,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "bloco1/off": {},
+ "bloco2/off": {
+  "anotacoes": 2,
+  "texto_com_comentario": 0,
+  "contagem_aprox_igual_e2": 0,
+  "modelo_igual_ref_consolidada": 2,
+  "revisao_muda": 0,
+  "revisao_cobre_vira_outro": 0,
+  "revisao_outro_vira_cobre": 0
+ },
+ "bloco3/off": {},
+ "bloco4/off": {}
+}

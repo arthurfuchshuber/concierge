@@ -1,0 +1,31 @@
+mutante	descricao	grupo_declarado	casos_que_matam	mortos_no_grupo	resultado
+MR01	limite 262.143 (262.144 deixa de ser lexável)	AL-R1-F01 AL-R1-F03	2	AL-R1-F01 AL-R1-F03	MORTO
+MR02	limite 262.145	AL-R1-F02	2	AL-R1-F02	MORTO
+MR03	limite contado em caracteres, não octetos	AL-R1-F04	1	AL-R1-F04	MORTO
+MR04	comentários ignorados (regra consolidada)	AL-R1-C01 AL-R1-C02 AL-R1-C03 AL-R1-C05	10	AL-R1-C01 AL-R1-C02 AL-R1-C03 AL-R1-C05	MORTO
+MR05	comentários não comparados	AL-R1-C01 AL-R1-C02 AL-R1-C03 AL-R1-C04 AL-R1-C07 AL-R1-C09 AL-R1-C15	8	AL-R1-C01 AL-R1-C02 AL-R1-C03 AL-R1-C04 AL-R1-C07 AL-R1-C09 AL-R1-C15	MORTO
+MR06	posição do comentário ignorada	AL-R1-C09	1	AL-R1-C09	MORTO
+MR07	sem comentario_nao_verificavel	AL-R1-C05 AL-R1-C08	2	AL-R1-C05 AL-R1-C08	MORTO
+MR08	forma de marcador sensível a maiúsculas	AL-R1-P09 AL-R1-B11	2	AL-R1-B11 AL-R1-P09	MORTO
+MR09	prefixos E/U&/N aceitos como marcador	AL-R1-P01 AL-R1-P02 AL-R1-P05	4	AL-R1-P01 AL-R1-P02 AL-R1-P05	MORTO
+MR10	literal dólar fora da forma de marcador	AL-R1-P03 AL-R1-P04	2	AL-R1-P03 AL-R1-P04	MORTO
+MR11	sem ignorar espaço inicial do corpo	AL-R1-P11	1	AL-R1-P11	MORTO
+MR12	marcador solto sem ] vira esqueleto	AL-R1-B03	1	AL-R1-B03	MORTO
+MR13	sem conferência do que vem depois do ]	AL-R1-B05 AL-R1-B15	1	AL-R1-B05	MORTO
+MR14	sem conferência do que vem antes do [	AL-R1-B08	1	AL-R1-B08	MORTO
+MR15	token de erro da E1 não torna a candidata não lexável	AL-R1-X01 AL-R1-X02 AL-R1-X03 AL-R1-X04 AL-R1-X05 AL-R1-X06 AL-R1-C13 AL-F05	10	AL-F05 AL-R1-C13 AL-R1-X01 AL-R1-X02 AL-R1-X03 AL-R1-X04 AL-R1-X05 AL-R1-X06	MORTO
+MR16	comentario_divergente antes de esqueleto_diferente	AL-R1-C11	2	AL-R1-C11	MORTO
+MR17	marcador_invalido antes de comentario_divergente	AL-R1-C12	1	AL-R1-C12	MORTO
+MR18	texto_com_marcador antes de candidata_nao_lexavel	AL-R1-X07	2	AL-R1-X07	MORTO
+MR19	marcador reconhecido por prefixo (G-2 da 9124ecb)	AL-D06 AL-D07 AL-D08	10	AL-D06 AL-D07 AL-D08	MORTO
+MR20	colapso parcial aceito (G-4)	AL-P04 AL-P05	2	AL-P04 AL-P05	MORTO
+MR21	sem comparação de conteúdo (G-1)	AL-D01 AL-D02 AL-D03 AL-R1-P14	15	AL-D01 AL-D02 AL-D03 AL-R1-P14	MORTO
+MR22	marcadores a mais aceitos (G-3)	AL-E05	1	AL-E05	MORTO
+MR23	motivo do último conflito no texto, não do primeiro	AL-Q07 AL-Q08	2	AL-Q07 AL-Q08	MORTO
+MR24	comparação sem distinguir caixa	AL-D05	1	AL-D05	MORTO
+MR25	comparação decodificada	AL-D03	2	AL-D03	MORTO
+MR26	literal não contado sem conferência (variante B)	AL-A01 AL-A02 AL-A03 AL-A04 AL-X01 AL-D10	7	AL-A01 AL-A02 AL-A03 AL-A04 AL-D10 AL-X01	MORTO
+MR27	máscara interna aceita (variante C)	AL-D04 AL-A05	8	AL-A05 AL-D04	MORTO
+MR28	esqueleto_diferente antes de texto_com_marcador	AL-Q03	1	AL-Q03	MORTO
+MR29	marcador_invalido antes de esqueleto_diferente	AL-Q04	4	AL-Q04	MORTO
+MR30	marcador_invalido só depois dos conflitos de fenda	AL-Q06	2	AL-Q06	MORTO
