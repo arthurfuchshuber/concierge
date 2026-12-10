@@ -3110,6 +3110,7 @@ function InlineCategoryRename({
       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
         <Input
           autoFocus
+          aria-label="Nome da categoria"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {

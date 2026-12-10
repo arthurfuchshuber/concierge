@@ -432,6 +432,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
         Nota do anfitrião
       </span>
       <textarea
+        aria-label="Nota do anfitrião"
         rows={2}
         value={noteVal}
         onChange={(e) => setNotes((p) => ({ ...p, [r.id]: e.target.value }))}
@@ -1325,6 +1326,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                   Texto<span className="font-semibold normal-case tracking-[0.04em] text-warning"> · Obrigatório</span>
                 </div>
                 <textarea
+                  aria-label="Texto da instrução"
                   rows={2}
                   value={adding.value}
                   onChange={(e) => setAdding({ ...adding, value: e.target.value })}
@@ -1337,6 +1339,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                   Nota do Anfitrião<span className="font-semibold normal-case tracking-[0.04em] text-muted-foreground"> · Opcional</span>
                 </div>
                 <textarea
+                  aria-label="Nota do anfitrião"
                   rows={1}
                   value={adding.note}
                   onChange={(e) => setAdding({ ...adding, note: e.target.value })}
@@ -1521,11 +1524,11 @@ function EditField({ row, draft, onChange, placeholder }: { row: PlaybookRow; dr
   if (row.edit === "int") {
     return <input inputMode="numeric" aria-label={row.label || "Valor numérico"} placeholder="0" value={draft} onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))} className={`h-10 ${base}`} />;
   }
-  return <AutoGrowField value={draft} onChange={onChange} placeholder={placeholder} />;
+  return <AutoGrowField value={draft} onChange={onChange} placeholder={placeholder} ariaLabel={row.label} />;
 }
 
 /** Caixa de resposta de 1 linha que cresce para baixo conforme o texto (nunca para o lado). */
-function AutoGrowField({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+function AutoGrowField({ value, onChange, placeholder, ariaLabel }: { value: string; onChange: (v: string) => void; placeholder?: string; ariaLabel?: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -1538,6 +1541,7 @@ function AutoGrowField({ value, onChange, placeholder }: { value: string; onChan
     <textarea
       ref={ref}
       rows={1}
+      aria-label={ariaLabel || placeholder || "Valor da instrução"}
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}

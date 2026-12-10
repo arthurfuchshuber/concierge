@@ -231,10 +231,11 @@ export function CardSetupDialog({
 
 function Label({ text, children }: { text: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0">
-      <div className="mb-[5px] text-[11.5px] font-semibold text-muted-foreground">{text}</div>
+    // Fase 35: <label> envolve o campo, então o input do nome no cartão é nomeado pelo texto do rótulo.
+    <label className="block min-w-0">
+      <span className="mb-[5px] block text-[11.5px] font-semibold text-muted-foreground">{text}</span>
       {children}
-    </div>
+    </label>
   );
 }
 

@@ -39,8 +39,7 @@ export const Route = createFileRoute("/api/public/webhook-channex-reservas")({
         try {
           await enfileirarWebhookChannex(payload);
         } catch {
-          // Mesmo se a fila falhar, respondemos 200 para não gerar reentregas
-          // durante a certificação; o erro fica registrado nos logs.
+          /* silent — queue ingestion failure returns 200 to avoid delivery storms */
           return new Response(JSON.stringify({ ok: true }), {
             status: 200,
             headers: { "Content-Type": "application/json" },

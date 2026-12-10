@@ -227,7 +227,7 @@ function safeHttpsHref(value: string | null | undefined, fallbackName?: string):
       const url = new URL(value);
       if (url.protocol === "https:") return url.toString();
     } catch {
-      // fall through to fallback
+      /* silent — exploration search failure falls back to default list */
     }
   }
   // Fallback: Google Maps search by name

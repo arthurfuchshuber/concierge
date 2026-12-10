@@ -61,7 +61,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, State> {
     try {
       reportLovableError(error, { boundary: `error_boundary:${name}`, componentStack: info.componentStack ?? undefined });
     } catch {
-      /* telemetria nunca derruba o fallback */
+      /* silent — telemetry reporting failure must not break error boundary fallback */
     }
   }
 

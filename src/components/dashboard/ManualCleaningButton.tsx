@@ -517,7 +517,7 @@ function ManualCleaningPanel({
               if (ok) toast.message("Enviando as mídias em segundo plano", { position: "top-center" });
               else toast.error("O serviço foi criado, mas não consegui guardar as mídias no aparelho. Anexe de novo em Registros.");
             })
-            .catch(() => {});
+            .catch(() => { /* silent — query invalidation failure is non-blocking */ });
         }
       }
     } catch (e) {

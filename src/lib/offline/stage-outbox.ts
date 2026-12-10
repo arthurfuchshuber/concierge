@@ -148,7 +148,7 @@ export async function carregarEtapas(): Promise<void> {
       // Trabalho gravado antes de 08/12/2026 (chave = só o card): regrava na chave nova.
       if (k !== PREFIXO + chave) {
         await idbGravar(PREFIXO + chave, job).catch(() => false);
-        await idbApagar(k).catch(() => undefined);
+        await idbApagar(k).catch(() => { /* silent — IndexedDB deletion failure ignored */ return undefined; });
       }
       memoria.set(chave, job);
     }

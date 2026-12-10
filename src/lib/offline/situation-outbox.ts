@@ -101,7 +101,7 @@ function emitir(e: EventoFila) {
     try {
       fn(e);
     } catch {
-      /* ouvinte não derruba a fila */
+      /* silent — outbox listener error does not interrupt sync queue */
     }
   }
 }

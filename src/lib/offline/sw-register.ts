@@ -139,7 +139,7 @@ export async function procurarAtualizacao(agora = Date.now()): Promise<void> {
     const reg = await navigator.serviceWorker.getRegistration(ESCOPO);
     await reg?.update();
   } catch {
-    /* sem rede ou sem registro: tenta na próxima volta */
+    /* silent — offline or unready service worker retries on next event */
   }
 }
 
@@ -157,7 +157,7 @@ function ouvirTrocaDeVersao(): void {
       if (tipo === "ci-nova-versao-publicada" && jaControlada) recarregarPorVersaoNova();
     });
   } catch {
-    /* navegador sem suporte aos eventos: segue a checagem de versão do app */
+    /* silent — browser without service worker lifecycle events falls back to app version check */
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void procurarAtualizacao();
@@ -176,12 +176,12 @@ async function registrarAgora(): Promise<void> {
       // Já há alguém no escopo (um dos de push). Ele carrega o cache por
       // dentro; só pedimos que procure atualização do script (a cada abertura).
       ultimaChecagem = Date.now();
-      void existente.update().catch(() => {});
+      void existente.update().catch(() => { /* silent — service worker update check is best effort */ });
       return;
     }
     await navigator.serviceWorker.register(CAMINHO, { scope: ESCOPO });
   } catch {
-    /* navegador sem suporte, modo anônimo, política do site: segue sem cache */
+    /* silent — private mode or unsupported service worker proceeds without caching */
   }
 }
 

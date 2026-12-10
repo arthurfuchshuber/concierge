@@ -7372,7 +7372,7 @@ function OccupancyPanel({
             }
           }
         } catch (partialErr) {
-          // Não deixa o bloqueio original "sumir" se a recriação do que sobrou falhar: devolve ele inteiro.
+          /* silent — preserve original block state if split recreation fails */
           await createBlockFn({ data: { ownerId: blockOwnerId, propertyId: realId, from: tapped.from, to: tapped.to, note: tapped.note ?? null } }).catch(() => {});
           throw partialErr;
         }
@@ -7386,7 +7386,7 @@ function OccupancyPanel({
       // anúncios sai PRIMEIRO; a recarga pesada do calendário só depois, para não atrasar nem derrubar o envio na
       // rede do celular (06/12/2026, mesma ordem do `saveBlock`).
       void syncListings(realId, true).finally(() => {
-        qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => {});
+        qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => { /* silent — occupancy cache invalidation is best effort */ });
         qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});
       });
     } catch (e) {
@@ -7469,7 +7469,7 @@ function OccupancyPanel({
       setEditSub(null);
       setBlockTap(null);
       void syncListings(realId, false, true).finally(() => {
-        qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => {});
+        qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => { /* silent — occupancy cache invalidation is best effort */ });
         qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});
       });
     } catch (e) {
@@ -7516,7 +7516,7 @@ function OccupancyPanel({
       // Fechar nos anúncios primeiro (não disputa com a recarga pesada do calendário);
       // a recarga em segundo plano só confirma o que já está na tela.
       void syncListings(realId, false).finally(() => {
-        qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => {});
+        qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => { /* silent — occupancy cache invalidation is best effort */ });
         qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});
       });
     } catch (e) {
@@ -10236,6 +10236,7 @@ function ArrivalCard({
       {noteOpen && (
         <div className="space-y-2">
           <textarea
+            aria-label="Nota interna"
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
             rows={2}

@@ -31,7 +31,7 @@ async function handleUnauthorized() {
     const e = error as { status?: number; name?: string } | null;
     const revoked = e?.status === 401 || e?.name === "AuthSessionMissingError";
     if (!revoked) return; // rede/lentidão/erro pontual: mantém a sessão
-    await supabase.auth.signOut().catch(() => {});
+    await supabase.auth.signOut().catch(() => { /* silent — sign-out cleanup is best effort on session reset */ });
     if (!window.location.pathname.startsWith("/auth")) {
       window.location.replace("/auth");
     }

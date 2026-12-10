@@ -895,7 +895,7 @@ function AirbnbAccountFlowInner({
           setStep("connected");
         }
       } catch {
-        /* tenta de novo no próximo ciclo */
+        /* silent — status check retried on next poll cycle */
       }
     };
     id = window.setInterval(tick, 4000);
