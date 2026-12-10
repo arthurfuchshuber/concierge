@@ -147,12 +147,18 @@ export function GuestsTable({
             <thead className="bg-muted/40 text-[10px] uppercase tracking-wider text-muted-foreground select-none">
               <tr>
                 <th
-                  onClick={() => toggle("guestName", "asc")}
-                  className="text-left px-3 py-2 font-medium whitespace-nowrap sticky left-0 bg-muted/60 backdrop-blur z-10 cursor-pointer hover:text-foreground transition-colors w-[160px] max-w-[160px]"
+                  aria-sort={active("guestName") ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
+                  className="text-left px-3 py-2 font-medium whitespace-nowrap sticky left-0 bg-muted/60 backdrop-blur z-10 transition-colors w-[160px] max-w-[160px]"
                 >
-                  <span className="inline-flex items-center gap-1">
+                  {/* Fase 32: o cabeçalho continua cabeçalho (columnheader + aria-sort); a ordenação é um botão de verdade dentro dele. */}
+                  <button
+                    type="button"
+                    onClick={() => toggle("guestName", "asc")}
+                    aria-label="Ordenar por hóspede"
+                    className="inline-flex w-full cursor-pointer items-center gap-1 rounded-sm bg-transparent p-0 font-[inherit] uppercase tracking-[inherit] text-inherit hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
                     Hóspede <SortIndicator active={active("guestName")} dir={sort.dir} />
-                  </span>
+                  </button>
                 </th>
 
                 <ThSort onClick={() => toggle("accountName", "asc")} active={active("accountName")} dir={sort.dir} icon={Building2} align="left">Conta</ThSort>
@@ -184,7 +190,17 @@ export function GuestsTable({
                 <tr
                   key={g.key}
                   onClick={() => onSelect(g.key)}
-                  className="border-t border-border cursor-pointer hover:bg-muted/40 transition-colors"
+                  tabIndex={0}
+                  aria-label={`Ver detalhes do hóspede ${g.guestName || "sem nome"}`}
+                  onKeyDown={(e) => {
+                    // Teclas em controles internos (telefone, links) ficam com eles.
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelect(g.key);
+                    }
+                  }}
+                  className="border-t border-border cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none transition-colors"
                 >
                   <td className="px-3 py-3 pr-3 sticky left-0 bg-card z-10 w-[160px] max-w-[160px]">
                     <div className="font-medium truncate" title={g.guestName}>{g.guestName || "—"}</div>
@@ -308,14 +324,19 @@ function ThSort({
 }) {
   return (
     <th
-      onClick={onClick}
-      className={`px-3 py-2 font-medium whitespace-nowrap cursor-pointer hover:text-foreground transition-colors ${align === "left" ? "text-left" : "text-right"}`}
+      aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}
+      className={`px-3 py-2 font-medium whitespace-nowrap transition-colors ${align === "left" ? "text-left" : "text-right"}`}
     >
-      <span className={`inline-flex items-center gap-1 ${align === "left" ? "" : "justify-end"}`}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={typeof children === "string" ? `Ordenar por ${children}` : undefined}
+        className={`inline-flex w-full cursor-pointer items-center gap-1 rounded-sm bg-transparent p-0 font-[inherit] uppercase tracking-[inherit] text-inherit hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${align === "left" ? "" : "justify-end"}`}
+      >
         {Icon && <Icon className="size-3 shrink-0" />}
         <span>{children}</span>
         <SortIndicator active={active} dir={dir} />
-      </span>
+      </button>
     </th>
   );
 }

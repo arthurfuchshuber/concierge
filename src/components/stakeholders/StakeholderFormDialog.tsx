@@ -320,7 +320,7 @@ export function StakeholderFormDialog({
         state: j.uf || p.state,
       }));
     } catch {
-      /* silencioso: a pessoa pode digitar manualmente */
+      /* silent — CEP lookup failure allows manual input */
     } finally {
       setLoadingCep(false);
     }

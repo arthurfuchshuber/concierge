@@ -397,7 +397,7 @@ function useLongPress(onLongPress?: () => void, ms = 450) {
               try {
                 navigator.vibrate?.(12);
               } catch {
-                /* sem vibração: tudo bem */
+                /* silent — vibration API may be restricted or unsupported */
               }
               cb.current?.();
             }, ms);

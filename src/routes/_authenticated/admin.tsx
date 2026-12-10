@@ -326,7 +326,7 @@ function AdminLayout() {
       await recordClientEvent({
         data: { eventType: "logout", eventCategory: "AUTHENTICATION", description: "Sessão encerrada pelo usuário." },
       });
-    } catch { /* auditoria nunca bloqueia o logout */ }
+    } catch { /* silent — audit log failure must never block logout */ }
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
@@ -648,7 +648,7 @@ function AdminLayout() {
 
       {/* Backdrop mobile */}
       {open && (
-        <div className="md:hidden fixed inset-0 z-30 bg-black/40" onClick={() => setOpen(false)} />
+        <div aria-hidden="true" className="md:hidden fixed inset-0 z-30 bg-black/40" onClick={() => setOpen(false)} />
       )}
 
       {/* Main */}

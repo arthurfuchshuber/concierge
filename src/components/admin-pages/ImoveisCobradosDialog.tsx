@@ -110,8 +110,14 @@ export function ImoveisCobradosDialog({ open, onOpenChange }: { open: boolean; o
                     role="button"
                     aria-expanded={isOpen}
                     tabIndex={0}
+                    aria-label={`Imóveis de ${g.owner}`}
                     onClick={() => setOpenOwner(isOpen ? null : g.owner)}
-                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setOpenOwner(isOpen ? null : g.owner)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setOpenOwner(isOpen ? null : g.owner);
+                      }
+                    }}
                     className={`flex h-12 min-w-0 cursor-pointer items-center gap-2 ${gi === 0 ? "" : "border-t border-foreground/[0.11]"}`}
                   >
                     <div className="min-w-0 flex-1 text-[13px]">

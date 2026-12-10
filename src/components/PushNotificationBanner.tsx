@@ -100,7 +100,7 @@ export function PushNotificationBanner() {
         if (!vivo) return;
         status.onchange = () => void ativarSeLiberado();
       } catch {
-        /* Safari não sabe consultar "notifications": fica o visibilitychange */
+        /* silent — permission query unsupported on some browsers */
       }
     })();
 

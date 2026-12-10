@@ -1592,7 +1592,7 @@ function CityMap({ items }: { items: Rec[] }) {
           const href = it.maps_url ?? undefined;
           const color = categoryColors[it.type] ?? "bg-accent";
           const inner = (
-            <div className="group relative overflow-hidden rounded-xl aspect-square cursor-pointer hover:scale-[1.03] transition-transform">
+            <div className={`group relative overflow-hidden rounded-xl aspect-square transition-transform ${href ? "cursor-pointer hover:scale-[1.03]" : "cursor-default"}`}>
               <img
                 src={it.image_url!}
                 alt={it.name}

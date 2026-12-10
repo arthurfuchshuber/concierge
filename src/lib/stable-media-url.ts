@@ -25,7 +25,7 @@ function signedExpiry(url: string, now: number): number {
       }
     }
   } catch {
-    /* sem token legível */
+    /* silent — invalid or unreadable token */
   }
   return now + FALLBACK_TTL_MS;
 }

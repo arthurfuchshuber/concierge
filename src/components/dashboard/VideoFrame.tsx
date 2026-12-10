@@ -41,7 +41,7 @@ function writeStored(key: string, data: string) {
     if (keys.length >= MAX_STORED) for (const k of keys.slice(0, keys.length - MAX_STORED + 1)) localStorage.removeItem(k);
     localStorage.setItem(STORE + key, data);
   } catch {
-    /* cota cheia / bloqueado: segue só em memória */
+    /* silent — browser storage may be restricted or quota exceeded */
   }
 }
 

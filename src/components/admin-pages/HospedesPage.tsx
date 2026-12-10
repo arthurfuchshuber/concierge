@@ -189,8 +189,15 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
                     role="button"
                     tabIndex={0}
                     aria-expanded={isOpen}
+                    aria-label={`Ações do hóspede ${r.guest_name}`}
                     onClick={() => setExpanded(isOpen ? null : r.id)}
-                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setExpanded(isOpen ? null : r.id)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setExpanded(isOpen ? null : r.id);
+                      }
+                    }}
                     className="grid w-full cursor-pointer items-center gap-3 px-3.5 pb-3.5 pt-3 text-left sm:grid-cols-[1.2fr_1fr_.8fr_.6fr]"
                   >
                     <div className="min-w-0 ds-card-lines">
