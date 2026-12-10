@@ -3,6 +3,7 @@ import { ensureRealtimeAuth } from "@/lib/realtime-auth";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { SearchActionRow } from "./SearchActionRow";
 import { cleaningStatsQueryOptions } from "./cleaning-stats-query";
+import { financePropertyScope } from "./finance-property-scope";
 import { searchScore } from "@/lib/search-score";
 import { POLICY_LABEL } from "@/lib/reservation-rich";
 import { trimSeries } from "@/lib/trim-series";
@@ -1142,14 +1143,13 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
     }
     return out;
   }, [occupancyQ.data?.stays, occupancyTwinRows]);
-  // Filtros movem a página inteira (cards, gráficos, aprovação, ranking),
-  // inclusive prestador; lista vazia = nada encontrado (não "todos").
+  // Escopo financeiro por imóvel/proprietário/cidade/busca, nunca pelo vínculo
+  // atual do prestador. Quem executou é filtrado no histórico, separadamente.
   const cleaningStatsPropertyIds = useMemo(
-    () =>
-      ownerFilters.length > 0 || cityFilters.length > 0 || propertyFilters.length > 0 || providerFilters.length > 0 || !!opSearch.trim()
-        ? calendarProperties.map((p) => p.id)
-        : undefined,
-    [ownerFilters, cityFilters, propertyFilters, providerFilters, opSearch, calendarProperties],
+    () => financePropertyScope(filteredOccupancyProperties, {
+      ownerFilters, cityFilters, propertyFilters, search: opSearch,
+    }),
+    [ownerFilters, cityFilters, propertyFilters, opSearch, filteredOccupancyProperties],
   );
   /**
    * OS CARDS LEEM EXATAMENTE O MESMO INTERVALO DOS GRÁFICOS (pedido explícito,
