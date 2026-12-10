@@ -1,0 +1,23 @@
+# Fase 2: modo estrito em clone limpo (git clone --no-local) no checkout de 243a208
+commit: 243a2087fd6c3b40d031c863866ba2e3f02907d8
+modo: estrito
+OK    git -C /tmp/rev1/clone/r diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    git -C /tmp/rev1/clone/r diff --quiet 9d1e54d HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-propostos.tsv
+OK    git -C /tmp/rev1/clone/r diff --quiet af6f3f8 HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-consolidados.tsv auditoria/h3b-r10-e2-adendo/casos-lexico-con
+OK    git -C /tmp/rev1/clone/r diff --quiet 6ae7340 HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-revisao1.tsv
+OK    quieto python3 -I -B verifica-casos-alin.py /tmp/tmp.IoFOVmwZ9n/resultado-casos-alin.tsv
+OK    confere resultado-casos-alin.tsv
+OK    quieto python3 -I -B valida-ref-alin.py /tmp/tmp.IoFOVmwZ9n/resultado-valida-ref-alin.tsv
+OK    confere resultado-valida-ref-alin.tsv
+OK    confere resultado-valida-ref-alin.json
+OK    quieto python3 -I -B verifica-casos-revisao1.py /tmp/tmp.IoFOVmwZ9n/resultado-casos-revisao1.tsv
+OK    confere resultado-casos-revisao1.tsv
+OK    quieto python3 -I -B mutantes-ref-alin.py /tmp/tmp.IoFOVmwZ9n/resultado-mutantes-ref-alin.tsv
+OK    confere resultado-mutantes-ref-alin.tsv
+OK    quieto python3 -I -B /tmp/rev1/clone/r/auditoria/h3b-r10-e2-adendo/simula-s4-familia.py /tmp/tmp.IoFOVmwZ9n/resultado-simula-s4-familia.tsv
+OK    confere resultado-simula-s4-familia.tsv
+OK    quieto env -C /tmp/tmp.IoFOVmwZ9n python3 -I -B /tmp/rev1/clone/r/auditoria/h3b-r10-e2-adendo/analisa-c01-oraculo.py /tmp/tmp.IoFOVmwZ9n/resultado-c01-ora
+OK    confere resultado-c01-oraculo.tsv
+OK    nega quieto env -C /tmp/tmp.NSnR5KYTwT AUD=/tmp/tmp.NSnR5KYTwT python3 -I -B /tmp/rev1/clone/r/auditoria/h3b-r10-e2-adendo/analisa-c01-oraculo.py
+OK    sha256sum -c --quiet SHA256SUMS
+resultado: 19 OK, 0 FALHA
