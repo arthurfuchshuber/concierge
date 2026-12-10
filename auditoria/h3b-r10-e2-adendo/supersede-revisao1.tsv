@@ -1,0 +1,2 @@
+id	esperado_anterior	esperado_revisado	regra	justificativa
+AL-F05	INDETERMINADO esqueleto_diferente	INDETERMINADO candidata_nao_lexavel	R-ALIN-11 revisada (L2)	candidata com aspa sem fechamento tem token de erro da E1 (erro_literal_aberto): passa a candidata_nao_lexavel, que precede esqueleto_diferente; continua INDETERMINADO (falha fechada)
