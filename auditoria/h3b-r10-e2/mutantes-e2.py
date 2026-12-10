@@ -41,7 +41,7 @@ M = [
 ('MN14', 'NOME', 'literal sem fronteira letra↔dígito', "'([A-Za-z])([0-9])', E'\\\\1_\\\\2', 'g'), '([0-9])([A-Za-z])', E'\\\\1_\\\\2', 'g')", "'([A-Za-z])([0-9])', E'\\\\1\\\\2', 'g'), '([0-9])([A-Za-z])', E'\\\\1\\\\2', 'g')"),
 ('MN15', 'NOME', 'não descarta prefixo v_/p_', "and not (x.o = 1 and x.tot > 1 and x.c in ('v', 'p'))", ""),
 ('MN16', 'NOME', 'OAuth não é uma palavra', "regexp_replace(n.nm, 'OAuth', 'Oauth', 'g') end", "n.nm end"),
-('MN17', 'NOME', 'sem dobra de caixa ASCII', "select c.id, c.modo, c.ref, translate(c.c, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') as c, c.o,", "select c.id, c.modo, c.ref, c.c, c.o,"),
+('MN17', 'NOME', 'sem dobra de caixa ASCII', "select c.tipo_nome, c.txt, translate(c.c, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') as c, c.o,", "select c.tipo_nome, c.txt, c.c, c.o,"),
 ('MN18', 'NOME', 'sem sufixo colado', "when x.algum or x.co or x.col_termo is null then null", "when true then null"),
 ('MN19', 'NOME', 'sem anulação de authorization por qualificador', "when x.az and (x.tot = 1 or x.p_qa or x.i < x.tot) then 'FORTE'", "when x.az then 'FORTE'"),
 # --- [P] papel

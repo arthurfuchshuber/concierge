@@ -6,6 +6,8 @@
 #   * fuzz da E2 (10.000 entradas por banco, t3/tl1/tpol): E1 sozinha × E1+E2 na mesma sessão.
 # CE10: assinatura (contagem por componente + SHA-256 de todas as linhas de sb2_anot) igual nas sessões on e off.
 # Uso: PSQL=... python3 testa-e1-inalterada-e2.py [resumo.json]
+#   E1I_CACHE=<pasta> (opcional): grava cada unidade (conjunto × sessão) ao terminar e pula as já gravadas ao
+#   rodar de novo (retomada depois de reinício do ambiente). A reprodução não usa cache.
 import csv, hashlib, json, os, sys
 from sombra_comum_e2 import AQUI, consulta, roda, sombra, linhas
 E1 = os.path.join(AQUI, '..', 'h3b-r10-e1')
@@ -27,6 +29,16 @@ def troca(arq, sb1, sb2):
 def executa(sombra_sql=None):
     sb2 = sombra_sql or sombra(); sb1 = open(os.path.join(E1, 'sombra-e1.sql'), encoding='utf-8').read()
     res = {}; saidas = {}; ass = {}
+    cache = os.environ.get('E1I_CACHE')
+    def feito(nome, m):
+        if not cache or not os.path.exists(os.path.join(cache, f'{nome}-{m}.json')): return False
+        c = json.load(open(os.path.join(cache, f'{nome}-{m}.json')))
+        res[f'{nome}/{m}'] = c['res']; ass[(nome, m)] = c['ass']; saidas[(nome, m)] = c['saida']; return True
+    def guarda(nome, m):
+        if cache:
+            os.makedirs(cache, exist_ok=True)
+            json.dump({'res': res[f'{nome}/{m}'], 'ass': ass[(nome, m)], 'saida': saidas[(nome, m)]},
+                      open(os.path.join(cache, f'{nome}-{m}.json'), 'w'))
     def registra(nome, m, o, dt, base, pre_ou_ent):
         if isinstance(pre_ou_ent, str): a, _ = roda(pre_ou_ent + sb2 + '\n' + ASSINA + ';\n', m)
         else: a, _ = roda(consulta(pre_ou_ent, sb2, ASSINA), m)
@@ -34,18 +46,20 @@ def executa(sombra_sql=None):
         res[f'{nome}/{m}'] = {'igual_e1_aprovada': o == base, 'linhas': o.count('\n') - 1, 'sha256': h(o)[:16],
                               'tempo_s': round(dt, 2), 'anotacoes': json.loads(a['contagem'] or '{}'),
                               'sha256_anotacoes': a['sha256'][:16]}
-        saidas[(nome, m)] = o
+        saidas[(nome, m)] = h(o); guarda(nome, m)
     # 298 casos da E2: linha de base gravada no congelamento (145e5a2)
     T = list(csv.DictReader(open(os.path.join(AQUI, 'textos-e2.tsv'), encoding='utf-8'), delimiter='\t', quoting=csv.QUOTE_NONE))
     ent = [(t['id'], t['texto'], None if t['candidata'] in ('-', 'NULL') else t['candidata'], 'sql') for t in T]
     for m in ('on', 'off'):
         base = open(os.path.join(AQUI, f'linha-de-base-e1-e2-{m}.csv'), encoding='utf-8').read()
+        if feito('casos298', m): continue
         o, dt = roda(consulta(ent, sb2, FORCA), m); registra('casos298', m, o, dt, base, ent)
     # 106 casos da E1 (83 + 5 complementares + 18 da auditoria 1) e 1.949 entradas da regressão: saídas aprovadas da E1
     for nome, arq, pub in (('casos106_e1', 'testa-casos-e1.sql', 'resultado-casos-e1-{m}.csv'),
                            ('regressao1949', 'testa-regressao-e1.sql', 'regressao-e1-{m}.csv')):
         pre = troca(arq, sb1, sb2)
         for m in ('on', 'off'):
+            if feito(nome, m): continue
             base = open(os.path.join(E1, pub.format(m=m)), encoding='utf-8').read()
             o, dt = roda(pre + sb2 + '\n' + FORCA + ';\n', m); registra(nome, m, o, dt, base, pre)
     # fuzz da E2 (10.000 entradas por banco, mesma semente): saída da E1 sozinha × E1+E2, nos 3 bancos
@@ -55,13 +69,15 @@ def executa(sombra_sql=None):
     for banco in fz.BANCOS:
         ents = [(i, ('select ' + x) if t == 'lit' else ('select 1 as ' + x), None, 'sql') for i, t, x in fz.gera(banco)]
         for m in ('on', 'off'):
+            if feito(f'fuzz_{banco}', m): continue
             o1, _ = roda(consulta(ents, sb1, f"select {COLS} from sb_resultado r order by r.id"), m, banco)
             o2, dt = roda(consulta(ents, sb2, FORCA), m, banco)
             a, _ = roda(consulta(ents, sb2, ASSINA), m, banco); a = linhas(a)[0]
-            nome = f'fuzz_{banco}'; ass[(nome, m)] = a['sha256']; saidas[(nome, m)] = o2
+            nome = f'fuzz_{banco}'; ass[(nome, m)] = a['sha256']; saidas[(nome, m)] = h(o2)
             res[f'{nome}/{m}'] = {'igual_e1_aprovada': o1 == o2, 'linhas': o2.count('\n') - 1, 'sha256': h(o2)[:16],
                                   'tempo_s': round(dt, 2), 'anotacoes': json.loads(a['contagem'] or '{}'),
                                   'sha256_anotacoes': a['sha256'][:16]}
+            guarda(nome, m)
     nomes = sorted({k[0] for k in saidas})
     # CE10: anotações da sessão on = da sessão off (a E1 lê as duas leituras em cada sessão; a anotação traz a leitura)
     res['CE10_anotacoes_on_igual_off'] = {k: ass[(k, 'on')] == ass[(k, 'off')] for k in nomes}

@@ -21,7 +21,7 @@
   "linhas": 106,
   "sha256": "dd4bfe8ef5d4e596",
   "sha256_anotacoes": "32876f3cab09184f",
-  "tempo_s": 125.98
+  "tempo_s": 109.03
  },
  "casos106_e1/on": {
   "anotacoes": {
@@ -37,7 +37,7 @@
   "linhas": 106,
   "sha256": "dd4bfe8ef5d4e596",
   "sha256_anotacoes": "32876f3cab09184f",
-  "tempo_s": 125.45
+  "tempo_s": 109.18
  },
  "casos298/off": {
   "anotacoes": {
@@ -53,7 +53,7 @@
   "linhas": 298,
   "sha256": "be93549857c001fe",
   "sha256_anotacoes": "4390802e255bc095",
-  "tempo_s": 0.97
+  "tempo_s": 0.86
  },
  "casos298/on": {
   "anotacoes": {
@@ -69,7 +69,7 @@
   "linhas": 298,
   "sha256": "be93549857c001fe",
   "sha256_anotacoes": "4390802e255bc095",
-  "tempo_s": 0.94
+  "tempo_s": 0.85
  },
  "fuzz_t3/off": {
   "anotacoes": {
@@ -82,7 +82,7 @@
   "linhas": 10000,
   "sha256": "3c8abfcbc2eaf98d",
   "sha256_anotacoes": "345f59048ccfe933",
-  "tempo_s": 5.21
+  "tempo_s": 4.68
  },
  "fuzz_t3/on": {
   "anotacoes": {
@@ -95,7 +95,7 @@
   "linhas": 10000,
   "sha256": "3c8abfcbc2eaf98d",
   "sha256_anotacoes": "345f59048ccfe933",
-  "tempo_s": 5.01
+  "tempo_s": 4.69
  },
  "fuzz_tl1/off": {
   "anotacoes": {
@@ -108,7 +108,7 @@
   "linhas": 10000,
   "sha256": "5406e884dc9068ad",
   "sha256_anotacoes": "2b1d00af0580ef8f",
-  "tempo_s": 5.47
+  "tempo_s": 4.48
  },
  "fuzz_tl1/on": {
   "anotacoes": {
@@ -121,7 +121,7 @@
   "linhas": 10000,
   "sha256": "5406e884dc9068ad",
   "sha256_anotacoes": "2b1d00af0580ef8f",
-  "tempo_s": 5.09
+  "tempo_s": 4.57
  },
  "fuzz_tpol/off": {
   "anotacoes": {
@@ -134,7 +134,7 @@
   "linhas": 10000,
   "sha256": "de591d535fd068ef",
   "sha256_anotacoes": "eba22dc59016260e",
-  "tempo_s": 4.88
+  "tempo_s": 4.48
  },
  "fuzz_tpol/on": {
   "anotacoes": {
@@ -147,7 +147,7 @@
   "linhas": 10000,
   "sha256": "de591d535fd068ef",
   "sha256_anotacoes": "eba22dc59016260e",
-  "tempo_s": 5.28
+  "tempo_s": 4.51
  },
  "regressao1949/off": {
   "anotacoes": {
@@ -163,7 +163,7 @@
   "linhas": 1949,
   "sha256": "b6224b252a6b0902",
   "sha256_anotacoes": "27d9ba831e1b39e7",
-  "tempo_s": 193.01
+  "tempo_s": 158.96
  },
  "regressao1949/on": {
   "anotacoes": {
@@ -179,7 +179,7 @@
   "linhas": 1949,
   "sha256": "b6224b252a6b0902",
   "sha256_anotacoes": "27d9ba831e1b39e7",
-  "tempo_s": 232.93
+  "tempo_s": 157.2
  },
  "saida_e1_on_igual_off": {
   "casos106_e1": true,

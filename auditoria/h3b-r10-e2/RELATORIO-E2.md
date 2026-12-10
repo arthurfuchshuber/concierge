@@ -20,7 +20,8 @@
 | `555686a` | 2ª reescrita de desempenho (sem mudança de anotação); mutantes MA03/MQ04 ajustados ao texto novo |
 | `3f8117f` | Harness do fuzz corrigido (referência do PG por token, isolada; valores em hexadecimal) |
 | `d878d2c` | Alinhamento ao §2.7 passo 4, 7 casos complementares, relatório, tabela gerada, reprodução. A fase 1 da reprodução neste commit deu **19/20**: o detalhe do mutante MF07 trazia o caminho do arquivo temporário do psql, que muda a cada execução. Log preservado em `reproducao-e2-fase1-d878d2c.log` |
-| conteúdo final | Harness dos mutantes: caminho temporário trocado por `<tmp>/` no detalhe de erro (nenhum resultado muda) |
+| `e7af14c` | Harness dos mutantes: caminho temporário trocado por `<tmp>/` no detalhe de erro (nenhum resultado muda). A fase 1 neste commit deu **19/20**: o CE13 falhou no bloco 2, sessão off (razão 2,08 com jit off; 2,00 com jit padrão), por variação de tempo da máquina; todo o resto passou. Log preservado em `reproducao-e2-fase1-e7af14c.log` |
+| conteúdo final | 3ª reescrita de desempenho (classificação de nomes uma vez por nome distinto; saída de `sb2_anot` idêntica); CE13 com mediana de 5 execuções (antes 3); mutante MN17 ajustado ao texto novo |
 | evidência fase 1 / fase 2 | Log da reprodução (`reproducao-e2.log`) e `SHA256SUMS` (ver §8) |
 
 ## 2. O que foi implementado
@@ -142,14 +143,14 @@ Anotações por bloco e sessão: bloco1/off 5.548; bloco1/on 5.548; bloco2/off 1
 
 | Bloco | Sessão | t_r9 (s) | E1+E2, jit off (s) | E1+E2, jit padrão (s) | Razão jit off | Razão jit padrão | Total jit off (s) |
 |---|---|---|---|---|---|---|---|
-| bloco1 | off | 3,88 | 0,39 | 0,36 | 1,10 | 1,09 | 4,27 |
-| bloco1 | on | 3,91 | 0,38 | 0,40 | 1,10 | 1,10 | 4,29 |
-| bloco2 | off | 1,11 | 0,90 | 0,90 | 1,81 | 1,81 | 2,00 |
-| bloco2 | on | 1,03 | 0,91 | 0,92 | 1,88 | 1,89 | 1,94 |
-| bloco3 | off | 0,31 | 0,15 | 0,15 | 1,48 | 1,50 | 0,46 |
-| bloco3 | on | 0,32 | 0,15 | 0,15 | 1,47 | 1,48 | 0,47 |
-| bloco4 | off | 0,34 | 0,14 | 0,15 | 1,42 | 1,44 | 0,49 |
-| bloco4 | on | 0,37 | 0,15 | 0,14 | 1,42 | 1,39 | 0,53 |
+| bloco1 | off | 3,84 | 0,34 | 0,33 | 1,09 | 1,08 | 4,18 |
+| bloco1 | on | 3,80 | 0,34 | 0,34 | 1,09 | 1,09 | 4,14 |
+| bloco2 | off | 1,01 | 0,80 | 0,79 | 1,79 | 1,77 | 1,81 |
+| bloco2 | on | 1,01 | 0,81 | 0,79 | 1,80 | 1,78 | 1,82 |
+| bloco3 | off | 0,33 | 0,15 | 0,15 | 1,45 | 1,45 | 0,47 |
+| bloco3 | on | 0,32 | 0,15 | 0,15 | 1,46 | 1,47 | 0,47 |
+| bloco4 | off | 0,33 | 0,14 | 0,14 | 1,42 | 1,42 | 0,46 |
+| bloco4 | on | 0,35 | 0,14 | 0,14 | 1,38 | 1,38 | 0,49 |
 <!-- fim: tabela-resultados-e2.md -->
 
 **Teste de comportamento × conferência.** Os resultados A, B, C, D e E são **testes de comportamento**: comparam a
@@ -160,7 +161,7 @@ não interferência e de desempenho. Nada aqui é "conferência de consistência
 ### 3.1 CE13 (desempenho)
 
 Tabela H acima (gerada). Os tempos variam entre execuções. A reprodução mede de novo e confere só a meta. **A margem do bloco 2 é pequena**
-(razão entre 1,8 e 1,95 nas medições deste trabalho).
+(razão entre 1,63 e 1,89 depois da 3ª reescrita; uma execução em `e7af14c` deu 2,08).
 
 ## 4. Correções feitas depois da 1ª execução (todas registradas em commit)
 
@@ -178,6 +179,17 @@ Tabela H acima (gerada). Os tempos variam entre execuções. A reprodução mede
      ~2.000 funções com otimização: **~33 s** por bloco. Com o fator 30 e a troca de `regexp_split_to_table` por
      `unnest(regexp_split_to_array(…))` (mesma ordem, estimativa de 100 em vez de 1.000 linhas), o custo estimado
      ficou entre ~10 mil e ~40 mil, abaixo de `jit_above_cost` (100 mil, padrão do PG): **o JIT não dispara**.
+   - **3ª reescrita, depois da falha do CE13 na fase 1 em `e7af14c`.** A classe 5.3 de um nome depende só do tipo
+     (identificador ou literal) e do texto. A 1ª versão classificava cada ocorrência; agora `sb2_n1`…`sb2_n9`
+     classificam cada par distinto (tipo, texto) uma vez e `sb2_nome` junta o resultado a cada ocorrência. No bloco 2
+     (4.298 ocorrências) o perfil do `count(*)` de `sb2_anot` caiu de ~1,06 s para ~0,74 s. A mediana passou de 3 para
+     5 execuções para reduzir o efeito de variação da máquina; a meta (≤ 2) não mudou.
+   - **Regressão de plano achada e corrigida antes do commit.** Com a 3ª reescrita, a estimativa de linhas de
+     `sb2_nome` caiu, e o PG passou a juntar a saída NOME com `sb2_s` por (id, modo) com filtro em k (junção por
+     intercalação com produto dentro de cada entrada): os 106 casos da E1 (uma entrada tem ~100 mil nomes) passaram
+     de ~110 s para mais de 10 min. Correção: `sb2_nome` agora junta os valores por nome às ocorrências por janela
+     sobre a união (sem junção), e o token de cada nome virou coluna materializada (`sb2_nomek.k_alvo`), juntada com
+     `sb2_s` por (id, modo, k). Voltou a ~110 s.
    - **Prova de que nada mudou:** a saída completa de `sb2_anot` (298 casos on/off e blocos 1 e 2) foi comparada
      linha a linha antes e depois de cada reescrita: idêntica (mesmo SHA-256).
 3. **§2.7 passo 4 (ALIN), achado pela análise dos mutantes sobreviventes.** A 1ª versão cobria "posição a
@@ -217,7 +229,7 @@ e roda os 298 casos (on/off), os 1.387 nomes, a codificação e, na rodada final
   `MORTO_SO_COMPLEMENTAR`) e o equivalente MA06 vivo.
 - **Ajustes de texto de mutante** (o código mudou depois de `45e1107`, a intenção do mutante não): MQ04
   (`sb2_lex` → `sb2_lexfsp`), MA03 (redefinido, acima), MA07 (`null::int` → `nullif(0, 0)`, para não ser morto
-  pela leitura estática por um motivo alheio ao mutante).
+  pela leitura estática por um motivo alheio ao mutante); MN17 (chave `c.id, c.modo, c.ref` → `c.tipo_nome, c.txt`, depois da 3ª reescrita).
 
 ## 6. Interpretações adotadas onde o desenho não fixa o detalhe
 
@@ -246,7 +258,7 @@ Nenhuma muda expectativa congelada. Todas valem para os 298 casos e os complemen
 
 ## 7. Limitações e riscos que ficam
 
-1. **CE13 com margem pequena no bloco 2** (razão ~1,8 a 1,95). Variação de máquina pode passar de 2.
+1. **CE13 com margem pequena no bloco 2** (razão ~1,63 a 1,89 depois da 3ª reescrita; 2,08 numa execução anterior). Variação de máquina ainda pode passar de 2.
 2. **JIT em produção.** O custo estimado ficou abaixo de `jit_above_cost` padrão (100 mil). Se produção usar
    limiar menor, o JIT pode disparar e somar segundos. A configuração de JIT de produção **não foi consultada**.
 3. **Superlinearidade residual.** A regressão de 1.949 entradas (~100 mil tokens) leva ~200 s por sessão. Os
@@ -254,6 +266,8 @@ Nenhuma muda expectativa congelada. Todas valem para os 298 casos e os complemen
 4. **Fator de correção de estimativa (30).** É um artifício de planejamento: não muda o resultado (provado pela
    saída idêntica), mas depende do comportamento do planejador do PG 16 local. Produção é PG 17.6 (informado pelo
    titular); o plano lá não foi medido.
+   O plano é sensível a estimativas: na 3ª reescrita, uma estimativa menor de `sb2_nome` multiplicou por mais de 5
+   o tempo dos 106 casos da E1 (§4). Entradas muito diferentes das medidas podem cair num plano ruim.
 5. **Exercício durante o desenvolvimento.** Antes do commit `45e1107`, casos isolados de NOME, DIN e ALIN foram
    rodados para depurar o código. A 1ª execução **completa** foi depois do registro do código e dos mutantes, mas
    ela não é cega para esses componentes.
@@ -269,7 +283,7 @@ PSQL="runuser -u postgres -- psql" bash verifica-reproducao-e2.sh <pasta auditor
 ```
 
 Requer Postgres local com os bancos `t3` (UTF8), `tl1` (LATIN1) e `tpol` (SQL_ASCII, objetos reais reproduzidos na
-R9A), e esta pasta num checkout git da branch. Tempo aproximado: 1 h (mutantes ~25 min, E1 inalterada ~20 min).
+R9A), e esta pasta num checkout git da branch. Tempo aproximado: 1 h (mutantes ~10 min, E1 inalterada ~15 min, blocos ~5 min).
 
 Protocolo em duas fases, igual ao do desenho:
 
@@ -303,5 +317,6 @@ do repositório ignora `*.log`).
 | `gera-tabela-e2.py` → `tabela-resultados-e2.md` | Tabela da §3 |
 | `verifica-reproducao-e2.sh`, `reproducao-e2.log` | Reprodução |
 | `reproducao-e2-fase1-d878d2c.log` | Fase 1 que falhou (19/20) no commit `d878d2c`, preservada |
+| `reproducao-e2-fase1-e7af14c.log` | Fase 1 que falhou (19/20, CE13) no commit `e7af14c`, preservada |
 | `SHA256SUMS` | SHA-256 de todos os arquivos da pasta |
 | Arquivos do congelamento `145e5a2` | Ver `CONGELAMENTO-E2.md` (inalterados) |

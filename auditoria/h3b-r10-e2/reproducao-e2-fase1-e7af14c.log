@@ -1,0 +1,65 @@
+# commit de conteúdo verificado: e7af14c03ad5c086139ae109d416094d42535441
+# sha256 32dae3052f331ee34d628ef535709b301259a45df7c7522c4d35dcf49873f00b  .gitignore
+# sha256 5628a1b4a373535677b5127496ed87ca594ae9c5252207edd83bfac9f9610695  CONGELAMENTO-E2.md
+# sha256 684c47e84c5f1af4c21ec07b76e9fdbbd82a6b5c7d54de2026b3e00a5ba3f04b  RELATORIO-E2.md
+# sha256 9a519d84d94d445f2c16756a9ed3a63e53f93a4fdfee4c6184cc24a04a43b942  casos-complementares-e2.tsv
+# sha256 48c3e407dfe1e1002d3e1220c2e5a7fcd1d06e480e9c5627849b4bac895c49ee  gera-sombra-e2.py
+# sha256 06f4e5925bf0330f3d6a2360ae9c077fbdc2f219adb0afe82c6e34b437ecc95a  gera-tabela-e2.py
+# sha256 d3c598fecc1f0633158f119f633c11093b0f3d1a2770ddddde7156b482008b84  gera-textos-e2.py
+# sha256 426850b00a89568428c51ca80a0dd8347a7cbadd6feb48ab9b69c7e84675f949  inventario-e2.tsv
+# sha256 713e310cec376d43a4a7ff503accef3da5fb4dcfb0b7ee722fbf4a319f64b6d3  lexico-e2.tsv
+# sha256 be93549857c001fe699d6bb2e707d818d2da5edf660d44536d3b0f7fcfa5090e  linha-de-base-e1-e2-off.csv
+# sha256 be93549857c001fe699d6bb2e707d818d2da5edf660d44536d3b0f7fcfa5090e  linha-de-base-e1-e2-on.csv
+# sha256 a84cc88945b67f3fe7a396014ef27df4d448af36fb87b3f1e95332434db54df6  linha-de-base-e1-e2.py
+# sha256 63897d20ad3794f060407bddb8a1f515a0096bfa40ea2b5495f9d4966299606d  matriz-e2.tsv
+# sha256 3642459c62536934c781738d6e73f0f6f7bdc4b9ddbf09d5e8e0b5ee467066e7  mede-blocos-e2.py
+# sha256 381372abaf9dada9d151547209fe03249490d584bfcd394fcf60775466123144  mutantes-e2.py
+# sha256 8885b8b59457143f1e13e66071408fc3d15a90e7567dd13d2f4e3393047e28ea  referencias-e2.sha256
+# sha256 1c5868c8134693b7dc71fecb854f3ecfe8d5ca6d2c62f1905eb2cf9d2a9d5ee6  reproducao-e2-fase1-d878d2c.log
+# sha256 e9819b38783c60df3ec2dd6f8a2acb4ea561d91df294e6956f6310c240c249be  resultado-casos-e2-1a-execucao.tsv
+# sha256 ad4544ce7f680036729b2a5a9e621caddf549221bc7a9a241f6cd7df0671c378  resultado-casos-e2.tsv
+# sha256 68a3f90c9ca3aaf6b07535c1e974d7dccb2e1da6871cc53205922e1c2c933ff6  resultado-codificacao-e2.txt
+# sha256 83239d1583bd1abd3e80fb6666af979a996c7bc2948a29316128dd441436b085  resultado-complementares-e2.tsv
+# sha256 e8fbd4e876a0a400013dbb6726e4b12455ad395ca7f194ce29425ecb6699b616  resultado-mutantes-e2-1a-rodada.tsv
+# sha256 164ea68e3349c9185e4751362176af05fe61ad34cccfecb507e46df90061efbe  resultado-mutantes-e2.tsv
+# sha256 7f50661ed7995781f65a960d66ffba549698f35d7f6e6ff84d0ed954fd8b9758  resultado-nomes-e2.tsv
+# sha256 5b08591522be52dd6abe43673453c0fc0cc075dcfecf2e61f8dd5cab5c0767a5  resumo-blocos-e2.json
+# sha256 58c5bf8b1ecdd8d4394facc0f89a2d91ffd36ab42e9411ee9c79763ac16537eb  resumo-e1-inalterada-e2.json
+# sha256 7b57de3d0e89f25e76d16acc357f5462baa6c47370611d7b57a430384e68fa89  resumo-fuzz-e2.json
+# sha256 ac15b806163cacaa1d56374c2eb0c44b6f7f51ff98d1f4ef8ea4c8cb5244e28f  sombra-e2.base.sql
+# sha256 e57efbc26a142cf1510008da1185b0687b83f566657f4973ee222a8249f60483  sombra-e2.sql
+# sha256 4d7372bce33aee7b1d76a512d5349defad55da4ef43e05f2edbd3be85cfb933b  sombra_comum_e2.py
+# sha256 d72ba678249a6d4d379bbd6ff8dbf4a9ed38bbba02f0663db84a1db29ef5348c  tabela-resultados-e2.md
+# sha256 b3d55575be19649a4d45cf63578d24629fb42b8667971788a5d1626e2c526fdc  testa-casos-e2.py
+# sha256 0675103eb18d46a3505ac9e6c739cb2856bfd2baa361ff9a4f0e3b378d9c3141  testa-codificacao-e2.py
+# sha256 5df980ac6785b9ee70296fc7d4783ff29812f8e7953f53b2bd102dfb983747a1  testa-complementares-e2.py
+# sha256 b5736c1fbc573123c7b2f3fe83e3c2c422f585156cb14157ec52c4ef3e0f177f  testa-e1-inalterada-e2.py
+# sha256 5c01212ebb81faa0d918013af9a208ed349a7f5eaefd1e916e8342b36df6ba49  testa-fuzz-e2.py
+# sha256 32615aae16560dc1f14c488917e0db05242a85bea3646183db9f051923485afc  testa-nomes-e2.py
+# sha256 4e67dde2d94eb6517218d24d3626ce8a46a60c0389d31c43eeaee9d645d27950  textos-e2.tsv
+# sha256 c8980c25e958971b832700e7a005525440f5803fc3e89c1d0f9809b68ac478fd  verifica-congelamento-e2.py
+# sha256 ee9cc68a8c293b44532a7126fc2b0534a934c4fe1a28ad6900db1b02e6789043  verifica-reproducao-e2.sh
+OK    commit da pasta de auditoria = 2e59ed3
+OK    diff desde o desenho aprovado (00b0d1b) só em auditoria/h3b-r10-e2/
+OK    E1 aprovada intacta (SHA256SUMS da E1)
+OK    desenho da E2 intacto (SHA256SUMS do desenho)
+OK    congelamento (145e5a2): artefatos congelados iguais aos atuais
+OK    congelamento conferido (verifica-congelamento-e2.py)
+OK    1ª execução dos casos (antes da correção do P28) preservada: 2 falhas, só P28
+OK    sombra-e2.sql regenerada idêntica (leitura estática CE14 aprovada)
+OK    298 casos congelados × sessões: resultado idêntico ao publicado e 0 falha
+OK    7 complementares (pós-mutantes, não cegos) × sessões: resultado idêntico e 0 falha
+OK    nomes: 111 do v3 + 1.276 do inventário, resultado idêntico e 0 falha
+OK    codificação X01–X10 × t3/tl1/tpol: resultado idêntico e 0 falha
+OK    CE1/CE11 fuzz 10.000 × 3 bancos × 2 sessões: resumo idêntico, 0 erro, 0 divergência
+OK    CE8/CE10: E1 byte a byte (298 + 106 da E1 + 1.949 + fuzz 3 bancos, on/off); anotações on = off; resumo idêntico (fora tempo_s)
+OK    CE8 blocos: E1 byte a byte nos 4 blocos × on/off (jit off e padrão), R9 inalterada na mesma transação
+FALHA CE13: razão ≤ 2 e total < 30 s nos 4 blocos × on/off (jit off e padrão)
+OK    blocos: contagem de anotações idêntica à publicada
+OK    1ª rodada de mutantes (antes dos complementares) preservada: 7 vivos
+OK    CE12 mutantes: resultado idêntico ao publicado; só MA06 (equivalente, ver relatório) sobrevive
+OK    tabela-resultados-e2.md regenerada idêntica e embutida sem alteração no RELATORIO-E2.md
+      tempos desta execução: bloco1/off r9=4.54s e1+e2=0.48s razão=1.10 (jit padrão 1.09); bloco1/on r9=4.74s e1+e2=0.41s razão=1.09 (jit padrão 1.08); bloco2/off r9=1.16s e1+e2=1.25s razão=2.08 (jit padrão 2.00); bloco2/on r9=1.11s e1+e2=0.94s razão=1.85 (jit padrão 2.02); bloco3/off r9=0.40s e1+e2=0.19s razão=1.49 (jit padrão 1.40); bloco3/on r9=0.34s e1+e2=0.17s razão=1.49 (jit padrão 1.48); bloco4/off r9=0.45s e1+e2=0.19s razão=1.42 (jit padrão 1.37); bloco4/on r9=0.41s e1+e2=0.15s razão=1.38 (jit padrão 1.37)
+N/A   rastreabilidade: MODO=gerar (esta execução produz o log do commit de conteúdo e7af14c03ad5c086139ae109d416094d42535441); não conta no total
+verificações: 19/20
+rc=1

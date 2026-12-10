@@ -1607,18 +1607,18 @@ sb2_n1 as (
          n.txt ~ E'[^\\x01-\\x7F]' as nao_ascii,
          case when n.txt ~ E'[^\\x01-\\x7F]' and (select c.enc from sb2_cfg c) = 'UTF8'
               then regexp_replace(normalize(n.txt, NFD), E'([A-Za-z])[\\u0300-\\u036F]+', E'\\1', 'g') end as esq
-  from sb2_n0 n
-  where not n.indet
+  -- a classe depende só de (tipo_nome, txt): classifica cada nome distinto uma vez (desempenho; mesmo resultado)
+  from (select distinct d.tipo_nome, d.txt from sb2_n0 d where not d.indet) n
 ),
 sb2_n2 as (
-  select n.id, n.modo, n.ref, n.tipo_nome, n.nao_ascii, n.esq,
+  select n.tipo_nome, n.txt, n.nao_ascii, n.esq,
          case when not n.nao_ascii then n.txt when n.esq !~ E'[^\\x01-\\x7F]' then n.esq end as nm
   from sb2_n1 n
 ),
 -- componentes: OAuth é uma palavra; camelCase; em literal também letra↔dígito; separadores _ - . espaço (literal:
 -- qualquer não alfanumérico); dobra ASCII; descarta o 1º componente v, p ou vazio (se houver outro)
 sb2_n3 as (
-  select n.id, n.modo, n.ref, n.tipo_nome, c.c, c.o
+  select n.tipo_nome, n.txt, c.c, c.o
   from sb2_n2 n
   -- unnest(regexp_split_to_array(..)) = regexp_split_to_table(..) na ordem; estimativa de 100 linhas em vez de 1.000
   -- (mantém o custo estimado da consulta abaixo do limiar de JIT)
@@ -1633,12 +1633,12 @@ sb2_n3 as (
   where n.nm is not null
 ),
 sb2_n4 as (
-  select x.id, x.modo, x.ref, x.c, row_number() over (partition by x.id, x.modo, x.ref order by x.o) as i
+  select x.tipo_nome, x.txt, x.c, row_number() over (partition by x.tipo_nome, x.txt order by x.o) as i
   from (
-    select c.id, c.modo, c.ref, translate(c.c, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') as c, c.o,
-           count(*) over (partition by c.id, c.modo, c.ref) as tot,
+    select c.tipo_nome, c.txt, translate(c.c, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') as c, c.o,
+           count(*) over (partition by c.tipo_nome, c.txt) as tot,
            first_value(translate(c.c, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'))
-             over (partition by c.id, c.modo, c.ref order by c.o) as c1
+             over (partition by c.tipo_nome, c.txt order by c.o) as c1
     from sb2_n3 c
   ) x
   where x.c <> '' and not (x.o = 1 and x.tot > 1 and x.c in ('v', 'p'))
@@ -1725,19 +1725,19 @@ sb2_n6 as (
            coalesce(pr.qt, false) as pre_qt
     from sb2_n5 c
     left join sb2_lexa pr on pr.termo = c.col_prefixo
-    window w0 as (partition by c.id, c.modo, c.ref), w as (partition by c.id, c.modo, c.ref order by c.i)
+    window w0 as (partition by c.tipo_nome, c.txt), w as (partition by c.tipo_nome, c.txt order by c.i)
   ) x
 ),
 -- precedência 5.3 (leitura fixada no CONGELAMENTO-E2.md §4), por nome: j = último núcleo FORTE/AMBIGUO
 -- por nome: total de componentes, j = último núcleo FORTE/AMBIGUO e agregados; os valores por nome entram nas linhas
 -- dos componentes por janela (sem junção da tabela com ela mesma)
 sb2_n7 as (
-  select x.*, lead(x.c) over (partition by x.id, x.modo, x.ref order by x.i) as prox,
-         max(x.i) filter (where x.nucleo in ('FORTE', 'AMBIGUO')) over (partition by x.id, x.modo, x.ref) as j
+  select x.*, lead(x.c) over (partition by x.tipo_nome, x.txt order by x.i) as prox,
+         max(x.i) filter (where x.nucleo in ('FORTE', 'AMBIGUO')) over (partition by x.tipo_nome, x.txt) as j
   from sb2_n6 x
 ),
 sb2_n8 as (
-  select c.id, c.modo, c.ref, max(c.tot) as tot, max(c.j) as j,
+  select c.tipo_nome, c.txt, max(c.tot) as tot, max(c.j) as j,
          bool_or(c.nucleo is not null or c.mo) as sensivel_algum,
          string_agg(c.c, '_' order by c.i) as junto,
          max(c.nucleo) filter (where c.i = c.j) as nucleo_j, max(c.termo) filter (where c.i = c.j) as termo_j,
@@ -1749,7 +1749,7 @@ sb2_n8 as (
          coalesce(bool_or(c.i > c.j and (c.pa or (c.c = 'last' and c.prox = 'four'))), false) as p5,
          coalesce(bool_or(c.i > c.j and not (c.algum or c.co or c.nucleo is not null)), false) as p7
   from sb2_n7 c
-  group by c.id, c.modo, c.ref
+  group by c.tipo_nome, c.txt
 ),
 sb2_n9 as (
   select c.*,
@@ -1793,28 +1793,36 @@ sb2_nome as materialized (
            when c.j = c.tot then 'passo6' when c.p7 then 'passo7' else 'passo8'
          end as passo,
          c.junto as componentes, p.esq as esqueleto
-  -- n0, n2 e n9 têm no máximo uma linha por (id, modo, ref): reunidas por agrupamento em vez de junção
+  -- n0 tem no máximo uma linha por (id, modo, ref); n2 e n9, uma por (tipo_nome, txt). Os valores por nome entram
+  -- nas linhas de n0 por janela sobre a união (sem junção: o planejador escolhia laço aninhado nas entradas grandes)
   from (
-    select u.id, u.modo, u.ref, max(u.tipo_nome) as tipo_nome, bool_or(u.indet) as indet, bool_or(u.de_n0) as de_n0,
-           max(u.nm) as nm, max(u.esq) as esq, max(u.junto) as junto, bool_or(u.comum) as comum,
-           bool_or(u.excecao) as excecao, max(u.j) as j, max(u.tot) as tot, bool_or(u.sensivel_algum) as sensivel_algum,
-           bool_or(u.p3) as p3, bool_or(u.p4) as p4, bool_or(u.p5) as p5, bool_or(u.p7) as p7,
-           max(u.nucleo_j) as nucleo_j, max(u.termo_j) as termo_j
+    select u.id, u.modo, u.ref, u.tipo_nome, u.indet, u.de_n0,
+           max(u.nm) over k as nm, max(u.esq) over k as esq, max(u.junto) over k as junto,
+           bool_or(u.comum) over k as comum, bool_or(u.excecao) over k as excecao, max(u.j) over k as j,
+           max(u.tot) over k as tot, bool_or(u.sensivel_algum) over k as sensivel_algum, bool_or(u.p3) over k as p3,
+           bool_or(u.p4) over k as p4, bool_or(u.p5) over k as p5, bool_or(u.p7) over k as p7,
+           max(u.nucleo_j) over k as nucleo_j, max(u.termo_j) over k as termo_j
     from (
-      select c.id, c.modo, c.ref, null::text as tipo_nome, null::boolean as indet, false as de_n0, null::text as nm,
-             null::text as esq, c.junto, c.comum, c.excecao, c.j, c.tot, c.sensivel_algum, c.p3, c.p4, c.p5, c.p7,
-             c.nucleo_j, c.termo_j
-      from sb2_n9 c
+      select n.id, n.modo, n.ref, n.tipo_nome, n.txt, n.indet, true as de_n0, null::text as nm, null::text as esq,
+             null::text as junto, null::boolean as comum, null::boolean as excecao, nullif(0, 0) as j, nullif(0, 0) as tot,
+             null::boolean as sensivel_algum, null::boolean as p3, null::boolean as p4, null::boolean as p5,
+             null::boolean as p7, null::text as nucleo_j, null::text as termo_j
+      from sb2_n0 n where not n.indet
       union all
-      select p.id, p.modo, p.ref, null, null, false, p.nm, p.esq, null, null, null, null, null, null, null, null, null,
-             null, null, null
+      select null, null, null, p.tipo_nome, p.txt, false, false, p.nm, p.esq, null, null, null, null, null, null, null,
+             null, null, null, null, null
       from sb2_n2 p
       union all
-      select n.id, n.modo, n.ref, n.tipo_nome, n.indet, true, null, null, null, null, null, null, null, null, null, null,
-             null, null, null, null
-      from sb2_n0 n
+      select null, null, null, c.tipo_nome, c.txt, false, false, null, null, c.junto, c.comum, c.excecao, c.j, c.tot,
+             c.sensivel_algum, c.p3, c.p4, c.p5, c.p7, c.nucleo_j, c.termo_j
+      from sb2_n9 c
     ) u
-    group by u.id, u.modo, u.ref
+    window k as (partition by u.tipo_nome, u.txt)
+    union all
+    -- não decodificáveis: sem classificação por nome
+    select n.id, n.modo, n.ref, n.tipo_nome, true, true, null, null, null, null, null, null, null, null, null, null,
+           null, null, null, null
+    from sb2_n0 n where n.indet
   ) n
   cross join lateral (select n.nm, n.esq) p
   cross join lateral (select n.junto, n.comum, n.excecao, n.j, n.tot, n.sensivel_algum, n.p3, n.p4, n.p5, n.p7,
@@ -2284,6 +2292,17 @@ sb2_alin as materialized (
     group by o.id, o.modo
   ) fx on fx.id = l.id and fx.modo = l.modo
 ),
+-- token de cada nome anotado: k da referência 'k<n>' ou início do segmento da referência 'r:…', como coluna
+-- (materializada) para a saída juntar com sb2_s por (id, modo, k): com o k como expressão sobre duas tabelas o
+-- planejador fazia junção por (id, modo) com filtro em k, um produto dentro de cada entrada grande
+sb2_nomek as materialized (
+  select n.*, x.txt as x_txt, n.ref ~ '^k[0-9]{1,9}$' as ref_k,
+         case when n.ref ~ '^k[0-9]{1,9}$' then substr(n.ref, 2)::int else sg.k_ini end as k_alvo
+  from sb2_nome n
+  left join sb2_nomes_extra x on n.ref like 'r:%' and x.id = n.id and x.modo = n.modo and x.ref = n.ref
+  left join sb2_seg sg on n.ref like 'r:%' and sg.id = n.id and sg.modo = n.modo
+        and sg.seg = split_part(n.ref, ':', 2) || case when n.ref like 'r:c%' then ':' || split_part(n.ref, ':', 3) else '' end
+),
 -- SAÍDA ÚNICA DA E2: anotações por entrada e leitura (evidencia traz a leitura); nada aqui altera sb_diag/sb_resultado
 sb2_anot as materialized (
   select d.id, 'DEC' as componente, d.tok as alvo, d.pos as posicao, d.valor,
@@ -2293,16 +2312,11 @@ sb2_anot as materialized (
                             'motivo', d.motivo) as evidencia
   from sb2_dec d
   union all
-  select n.id, 'NOME', coalesce(s.tok, x.txt), coalesce(s.pos, sx.pos), n.termo, n.classe,
+  select n.id, 'NOME', coalesce(case when n.ref_k then s.tok end, n.x_txt), s.pos, n.termo, n.classe,
          jsonb_build_object('leitura', n.modo, 'ref', n.ref, 'tipo_nome', n.tipo_nome, 'passo', n.passo,
                             'componentes', n.componentes, 'esqueleto', n.esqueleto)
-  from sb2_nome n
-  left join sb2_s s on s.id = n.id and s.modo = n.modo
-        and s.k = case when n.ref ~ '^k[0-9]{1,9}$' then substr(n.ref, 2)::int end
-  left join sb2_nomes_extra x on n.ref like 'r:%' and x.id = n.id and x.modo = n.modo and x.ref = n.ref
-  left join sb2_seg sg on n.ref like 'r:%' and sg.id = n.id and sg.modo = n.modo
-        and sg.seg = split_part(n.ref, ':', 2) || case when n.ref like 'r:c%' then ':' || split_part(n.ref, ':', 3) else '' end
-  left join sb2_s sx on sx.id = n.id and sx.modo = n.modo and sx.k = sg.k_ini
+  from sb2_nomek n
+  left join sb2_s s on s.id = n.id and s.modo = n.modo and s.k = n.k_alvo
   union all
   select p.id, 'PAPEL', p.referencia, p.pos, null, p.papel, jsonb_build_object('leitura', p.modo, 'k', p.k, 'tipo', p.tipo)
   from sb2_papel p

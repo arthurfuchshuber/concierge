@@ -1,7 +1,7 @@
 # CE8 (blocos) e CE13 (custo). Para cada um dos 4 blocos r9 (lidos de <AUD>/h3b-coleta, sem alteração), monta o mesmo
 # comando de sombra da E1 (../h3b-r10-e1/mede-blocos-e1.py: prefixo do bloco + folhas SQL de b0 + sombra), agora com
 # a sombra E1+E2, e um SELECT final que força sb2_anot e imprime só as colunas da E1. Comando separado: o bloco
-# operacional não é editado. No banco tpol (objetos reais da R9A), 3 execuções de cada (mediana), sessões on e off:
+# operacional não é editado. No banco tpol (objetos reais da R9A), 5 execuções de cada (mediana), sessões on e off:
 #   * CE8: saída da sombra E1+E2 = ../h3b-r10-e1/sombra-bloco{n}-tpol-{m}.csv (E1 aprovada), byte a byte;
 #   * CE13: razão = (t_r9 + t_sombra_e2) / t_r9 ≤ 2 e total < 30 s, medida com jit=off e com o jit padrão do
 #     servidor (o PG decide pelo custo estimado; com o custo alto da consulta, o JIT pode dominar o tempo);
@@ -38,7 +38,7 @@ def executa(sombra_sql=None):
         for m in ('on', 'off'):
             e1 = open(os.path.join(E1, f'sombra-bloco{n}-tpol-{m}.csv'), encoding='utf-8').read()
             tb, ts, tsj = [], [], []
-            for _ in range(3):
+            for _ in range(5):
                 saida, t = run([pb], m); tb.append(t)
                 o2, t2 = run([ps], m, jit='off'); ts.append(t2)
                 o3, t3 = run([ps], m); tsj.append(t3)
