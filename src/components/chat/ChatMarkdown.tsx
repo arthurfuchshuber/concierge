@@ -69,6 +69,7 @@ function internalPath(href: string | undefined): string | null {
     const u = new URL(href);
     return u.origin === window.location.origin ? `${u.pathname}${u.search}${u.hash}` : null;
   } catch {
+    /* silent — malformed URL returns null */
     return null;
   }
 }

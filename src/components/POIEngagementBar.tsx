@@ -121,7 +121,7 @@ export function POIEngagementBar({
         data: { slug, poi_key: poiKey, poi_type: poiType, event_type: "view", anon_id: getAnonId(), guest_pass: readPass(`guide:${slug}`) },
       });
     } catch {
-      // silencioso — não atrapalha o hóspede
+      /* silent — telemetry view failure does not interrupt guest experience */
     }
   }
 
@@ -164,7 +164,7 @@ export function POIEngagementBar({
         data: { slug, poi_key: poiKey, poi_type: poiType, event_type: "share", anon_id: getAnonId(), guest_pass: readPass(`guide:${slug}`) },
       });
     } catch {
-      // user canceled share — undo optimistic share count
+      /* silent — share cancellation reverts optimistic counter */
       setCounts((c) => ({ ...c, shares: Math.max(0, c.shares - 1) }));
     }
   }

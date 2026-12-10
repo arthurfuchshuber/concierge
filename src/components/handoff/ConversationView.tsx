@@ -729,7 +729,13 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
         aria-expanded={false}
         aria-label="Mostrar todas as informações da reserva"
         onClick={() => setStayOverride(false)}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setStayOverride(false)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setStayOverride(false);
+          }
+        }}
         className={`${STAY_BOX} flex min-w-0 cursor-pointer items-center gap-2 py-1.5 pl-3 pr-2`}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3 whitespace-nowrap text-[12px] font-medium">
@@ -751,7 +757,13 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
         aria-expanded
         aria-label="Recolher as informações da reserva"
         onClick={() => setStayOverride(true)}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setStayOverride(true)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setStayOverride(true);
+          }
+        }}
         className={`${STAY_BOX} flex min-w-0 cursor-pointer items-start gap-2 py-2.5 pl-3 pr-2`}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
@@ -1764,8 +1776,15 @@ export function ConversationList({
               role="button"
               tabIndex={0}
               data-clip-row
+              aria-label={`Conversa com ${displayName || "hóspede"} - ${title}`}
               onClick={() => onSelect(c.id)}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onSelect(c.id))}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect(c.id);
+                }
+              }}
               className={`group relative isolate flex shrink-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-[12px] p-3.5 text-left ds-3d${sel}`}
             >
               <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[3px] ${stayBarClass(stay)}`} />
@@ -1796,8 +1815,15 @@ export function ConversationList({
             tabIndex={0}
             aria-current={isActive || undefined}
             data-clip-row
+            aria-label={`Conversa com ${displayName || "hóspede"} - ${title}`}
             onClick={() => onSelect(c.id)}
-            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onSelect(c.id))}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect(c.id);
+              }
+            }}
             style={isActive ? { boxShadow: CARD_LIFT_SHADOW } : undefined}
             className={`group relative isolate flex shrink-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-[12px] p-3.5 text-left ds-3d bg-card ${
               isActive

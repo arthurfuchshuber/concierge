@@ -125,7 +125,7 @@ export function FloatingDock({
     try {
       button.setPointerCapture(e.pointerId);
     } catch {
-      /* sem captura o arrasto ainda funciona pelos listeners de window */
+      /* silent — pointer capture may fail on unsupported touch devices */
     }
     window.addEventListener("pointermove", drag.move, { passive: false });
     window.addEventListener("pointerup", drag.up);

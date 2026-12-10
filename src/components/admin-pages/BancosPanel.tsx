@@ -85,7 +85,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
           try {
             await syncFn({ data: { itemId: id, ownerId } });
           } catch {
-            /* o aviso automático do banco conclui a importação */
+            /* silent — bank sync failure will be handled by webhook notification */
           }
           qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
         },

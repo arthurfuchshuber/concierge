@@ -114,6 +114,7 @@ export async function uploadPendingAttachments(
       try {
         blob = await comprimirImagem(f.blob, f.mime);
       } catch {
+        /* silent — compression failure falls back to raw blob */
         blob = f.blob;
       }
     }

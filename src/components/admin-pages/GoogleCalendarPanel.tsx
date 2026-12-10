@@ -184,10 +184,11 @@ export function GoogleCalendarPanel({
       u.searchParams.set("authuser", gAccount);
       return u.toString();
     } catch {
+      /* silent — malformed URL falls back to raw string */
       return url;
     }
   };
-  const openUrl = (url: string) => window.open(gLink(url), "_blank", "noopener");
+  const openUrl = (url: string) => window.open(gLink(url), "_blank", "noopener,noreferrer");
 
   // Seleção por toque longo (sem caixinha no modo normal); o clique que segue o toque longo é ignorado.
   const pressTimer = useRef<number | null>(null);
