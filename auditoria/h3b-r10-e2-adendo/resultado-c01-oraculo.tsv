@@ -1,0 +1,10 @@
+chave	esperado_vigente	aplica_deve_permanecer	tem_anotacao_ALIN	literal_compartilhado
+C01#157-texto	MASCARADO	sempre (única classe aceita: MASCARADO)	não	'https://u:FAKEc1pw@x.example.com/f?token=FAKEc1tok'
+C01#157-sql	MASCARADO	sempre (única classe aceita: MASCARADO)	sim	'https://u:FAKEc1pw@x.example.com/f?token=FAKEc1tok'
+D04#157-texto	MASCARADO	sempre (única classe aceita: MASCARADO)	não	'host=db.example.com user=app password=FAKEd04'
+D04#157-sql	MASCARADO	sempre (única classe aceita: MASCARADO)	não	'host=db.example.com user=app password=FAKEd04'
+T05#r7	MASCARADO	sempre (única classe aceita: MASCARADO)	não	'host=db.example.com user=app password=fakelowerpw'
+T06#r7	MASCARADO	sempre (única classe aceita: MASCARADO)	não	'https://x.example.com/f?token=fakelowertok&a=1'
+T07#r7	MASCARADO	sempre (única classe aceita: MASCARADO)	não	'{"x-api-key": "fakejsonkey"}'
+R21#r8-complemento	MASCARADO	sempre (única classe aceita: MASCARADO)	não	'{"auth_hint": "rzjsonlit"}'
+R10A02	MASCARADO|OMITIDO	só se a classe obtida for MASCARADO	não	'{apiKey,avaltwo}'

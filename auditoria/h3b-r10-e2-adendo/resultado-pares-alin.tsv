@@ -1,9 +1,9 @@
-conjunto	sessao	id	leitura	implementacao_9124ecb	variante_A	variante_B	variante_C_recomendada
-complementares	off	CX05	off	R9_COBRE 2/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2
-complementares	off	CX05	on	R9_COBRE 2/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2
-complementares	on	CX05	off	R9_COBRE 2/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2
-complementares	on	CX05	on	R9_COBRE 2/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2
-regressao1949	off	caso:C01#157-sql	off	R9_COBRE 2/2	INDETERMINADO literal_divergente	R9_COBRE 2/2	R9_COBRE 2/2
-regressao1949	off	caso:C01#157-sql	on	R9_COBRE 2/2	INDETERMINADO literal_divergente	R9_COBRE 2/2	R9_COBRE 2/2
-regressao1949	on	caso:C01#157-sql	off	R9_COBRE 2/2	INDETERMINADO literal_divergente	R9_COBRE 2/2	R9_COBRE 2/2
-regressao1949	on	caso:C01#157-sql	on	R9_COBRE 2/2	INDETERMINADO literal_divergente	R9_COBRE 2/2	R9_COBRE 2/2
+conjunto	sessao	id	leitura	implementacao_9124ecb	regra_consolidada
+complementares	off	CX05	off	R9_COBRE 2/2	R9_NAO_COBRE 1/2
+complementares	off	CX05	on	R9_COBRE 2/2	R9_NAO_COBRE 1/2
+complementares	on	CX05	off	R9_COBRE 2/2	R9_NAO_COBRE 1/2
+complementares	on	CX05	on	R9_COBRE 2/2	R9_NAO_COBRE 1/2
+regressao1949	off	caso:C01#157-sql	off	R9_COBRE 2/2	INDETERMINADO literal_divergente
+regressao1949	off	caso:C01#157-sql	on	R9_COBRE 2/2	INDETERMINADO literal_divergente
+regressao1949	on	caso:C01#157-sql	off	R9_COBRE 2/2	INDETERMINADO literal_divergente
+regressao1949	on	caso:C01#157-sql	on	R9_COBRE 2/2	INDETERMINADO literal_divergente

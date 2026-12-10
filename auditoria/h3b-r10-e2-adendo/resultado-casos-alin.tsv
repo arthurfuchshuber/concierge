@@ -1,165 +1,221 @@
-id	sessao	leitura	esperado	implementacao_9124ecb	modelo_regra_proposta	modelo_x_esperado	9124ecb_x_esperado	modelo_variante_C
-AL-V01	on	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V01	on	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V02	on	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V02	on	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V03	on	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V03	on	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V04	on	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V04	on	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V05	on	off	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	OK	igual	R9_NAO_COBRE 0/2
-AL-V05	on	on	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	OK	igual	R9_NAO_COBRE 0/2
-AL-D01	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D01	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D02	on	off	INDETERMINADO literal_divergente	R9_COBRE 3/3	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D02	on	on	INDETERMINADO literal_divergente	R9_COBRE 3/3	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D03	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D03	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D04	on	off	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D04	on	on	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D05	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D05	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D06	on	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D06	on	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D07	on	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D07	on	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D08	on	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D08	on	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D09	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	R9_COBRE 2/2
-AL-D09	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	R9_COBRE 2/2
-AL-D10	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D10	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-P01	on	off	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	OK	igual	R9_NAO_COBRE 1/2
-AL-P01	on	on	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	OK	igual	R9_NAO_COBRE 1/2
-AL-P02	on	off	R9_NAO_COBRE 2/3	R9_COBRE 3/3	R9_NAO_COBRE 2/3	OK	DIFERE	R9_NAO_COBRE 2/3
-AL-P02	on	on	R9_NAO_COBRE 2/3	R9_COBRE 3/3	R9_NAO_COBRE 2/3	OK	DIFERE	R9_NAO_COBRE 2/3
-AL-P03	on	off	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	OK	igual	R9_NAO_COBRE 2/4
-AL-P03	on	on	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	OK	igual	R9_NAO_COBRE 2/4
-AL-P04	on	off	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-P04	on	on	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-P05	on	off	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-P05	on	on	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-C01	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C01	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C02	on	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C02	on	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C03	on	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C03	on	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C04	on	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C04	on	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C05	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C05	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C06	on	off	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	OK	igual	R9_NAO_COBRE 3/4
-AL-C06	on	on	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	OK	igual	R9_NAO_COBRE 3/4
-AL-C07	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C07	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C08	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C08	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C09	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C09	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-E01	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E01	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E02	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E02	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E03	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E03	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E04	on	off	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual	INDETERMINADO fenda_incompativel
-AL-E04	on	on	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual	INDETERMINADO fenda_incompativel
-AL-E05	on	off	INDETERMINADO fenda_incompativel	R9_COBRE 2/2	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-E05	on	on	INDETERMINADO fenda_incompativel	R9_COBRE 2/2	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-E06	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E06	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F01	on	off	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual	INDETERMINADO candidata_nula
-AL-F01	on	on	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual	INDETERMINADO candidata_nula
-AL-F02	on	off	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual	INDETERMINADO texto_com_marcador
-AL-F02	on	on	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual	INDETERMINADO texto_com_marcador
-AL-F03	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F03	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F04	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F04	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F05	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F05	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F06	on	off	INDETERMINADO candidata_nao_lexavel	INDETERMINADO esqueleto_diferente	INDETERMINADO candidata_nao_lexavel	OK	igual	INDETERMINADO candidata_nao_lexavel
-AL-F06	on	on	INDETERMINADO candidata_nao_lexavel	INDETERMINADO esqueleto_diferente	INDETERMINADO candidata_nao_lexavel	OK	igual	INDETERMINADO candidata_nao_lexavel
-AL-V01	off	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V01	off	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V02	off	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V02	off	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V03	off	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V03	off	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V04	off	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V04	off	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE	R9_NAO_COBRE 1/2
-AL-V05	off	off	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	OK	igual	R9_NAO_COBRE 0/2
-AL-V05	off	on	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	OK	igual	R9_NAO_COBRE 0/2
-AL-D01	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D01	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D02	off	off	INDETERMINADO literal_divergente	R9_COBRE 3/3	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D02	off	on	INDETERMINADO literal_divergente	R9_COBRE 3/3	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D03	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D03	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D04	off	off	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D04	off	on	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D05	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D05	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D06	off	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D06	off	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D07	off	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D07	off	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D08	off	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D08	off	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE	INDETERMINADO marcador_invalido
-AL-D09	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	R9_COBRE 2/2
-AL-D09	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	R9_COBRE 2/2
-AL-D10	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-D10	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE	INDETERMINADO literal_divergente
-AL-P01	off	off	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	OK	igual	R9_NAO_COBRE 1/2
-AL-P01	off	on	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	OK	igual	R9_NAO_COBRE 1/2
-AL-P02	off	off	R9_NAO_COBRE 2/3	R9_COBRE 3/3	R9_NAO_COBRE 2/3	OK	DIFERE	R9_NAO_COBRE 2/3
-AL-P02	off	on	R9_NAO_COBRE 2/3	R9_COBRE 3/3	R9_NAO_COBRE 2/3	OK	DIFERE	R9_NAO_COBRE 2/3
-AL-P03	off	off	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	OK	igual	R9_NAO_COBRE 2/4
-AL-P03	off	on	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	OK	igual	R9_NAO_COBRE 2/4
-AL-P04	off	off	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-P04	off	on	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-P05	off	off	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-P05	off	on	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-C01	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C01	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C02	off	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C02	off	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C03	off	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C03	off	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C04	off	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C04	off	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual	R9_COBRE 3/3
-AL-C05	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C05	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C06	off	off	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	OK	igual	R9_NAO_COBRE 3/4
-AL-C06	off	on	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	OK	igual	R9_NAO_COBRE 3/4
-AL-C07	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C07	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C08	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C08	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C09	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-C09	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual	R9_COBRE 2/2
-AL-E01	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E01	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E02	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E02	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E03	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E03	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E04	off	off	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual	INDETERMINADO fenda_incompativel
-AL-E04	off	on	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual	INDETERMINADO fenda_incompativel
-AL-E05	off	off	INDETERMINADO fenda_incompativel	R9_COBRE 2/2	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-E05	off	on	INDETERMINADO fenda_incompativel	R9_COBRE 2/2	INDETERMINADO fenda_incompativel	OK	DIFERE	INDETERMINADO fenda_incompativel
-AL-E06	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-E06	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F01	off	off	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual	INDETERMINADO candidata_nula
-AL-F01	off	on	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual	INDETERMINADO candidata_nula
-AL-F02	off	off	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual	INDETERMINADO texto_com_marcador
-AL-F02	off	on	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual	INDETERMINADO texto_com_marcador
-AL-F03	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F03	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F04	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F04	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F05	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F05	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual	INDETERMINADO esqueleto_diferente
-AL-F06	off	off	INDETERMINADO candidata_nao_lexavel	INDETERMINADO esqueleto_diferente	INDETERMINADO candidata_nao_lexavel	OK	igual	INDETERMINADO candidata_nao_lexavel
-AL-F06	off	on	INDETERMINADO candidata_nao_lexavel	INDETERMINADO esqueleto_diferente	INDETERMINADO candidata_nao_lexavel	OK	igual	INDETERMINADO candidata_nao_lexavel
+id	sessao	leitura	esperado	implementacao_9124ecb	modelo_regra_consolidada	modelo_x_esperado	9124ecb_x_esperado
+AL-V01	on	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V01	on	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V02	on	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V02	on	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V03	on	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V03	on	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V04	on	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V04	on	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V05	on	off	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	OK	igual
+AL-V05	on	on	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	OK	igual
+AL-D01	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D01	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D02	on	off	INDETERMINADO literal_divergente	R9_COBRE 3/3	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D02	on	on	INDETERMINADO literal_divergente	R9_COBRE 3/3	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D03	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D03	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D04	on	off	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D04	on	on	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D05	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D05	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D06	on	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D06	on	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D07	on	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D07	on	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D08	on	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D08	on	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D09	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D09	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D10	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D10	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-P01	on	off	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	OK	igual
+AL-P01	on	on	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	OK	igual
+AL-P02	on	off	R9_NAO_COBRE 2/3	R9_COBRE 3/3	R9_NAO_COBRE 2/3	OK	DIFERE
+AL-P02	on	on	R9_NAO_COBRE 2/3	R9_COBRE 3/3	R9_NAO_COBRE 2/3	OK	DIFERE
+AL-P03	on	off	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	OK	igual
+AL-P03	on	on	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	OK	igual
+AL-P04	on	off	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-P04	on	on	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-P05	on	off	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-P05	on	on	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-C01	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C01	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C02	on	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C02	on	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C03	on	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C03	on	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C04	on	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C04	on	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C05	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C05	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C06	on	off	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	OK	igual
+AL-C06	on	on	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	OK	igual
+AL-C07	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C07	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C08	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C08	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C09	on	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C09	on	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-E01	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E01	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E02	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E02	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E03	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E03	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E04	on	off	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual
+AL-E04	on	on	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual
+AL-E05	on	off	INDETERMINADO fenda_incompativel	R9_COBRE 2/2	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-E05	on	on	INDETERMINADO fenda_incompativel	R9_COBRE 2/2	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-E06	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E06	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F01	on	off	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual
+AL-F01	on	on	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual
+AL-F02	on	off	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual
+AL-F02	on	on	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual
+AL-F03	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F03	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F04	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F04	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F05	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F05	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F06	on	off	INDETERMINADO candidata_nao_lexavel	INDETERMINADO esqueleto_diferente	INDETERMINADO candidata_nao_lexavel	OK	igual
+AL-F06	on	on	INDETERMINADO candidata_nao_lexavel	INDETERMINADO esqueleto_diferente	INDETERMINADO candidata_nao_lexavel	OK	igual
+AL-A01	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A01	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A02	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A02	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A03	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A03	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A04	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A04	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A05	on	off	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A05	on	on	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE
+AL-X01	on	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-X01	on	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-Q01	on	off	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual
+AL-Q01	on	on	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual
+AL-Q02	on	off	INDETERMINADO candidata_nao_lexavel	INDETERMINADO texto_com_marcador	INDETERMINADO candidata_nao_lexavel	OK	igual
+AL-Q02	on	on	INDETERMINADO candidata_nao_lexavel	INDETERMINADO texto_com_marcador	INDETERMINADO candidata_nao_lexavel	OK	igual
+AL-Q03	on	off	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual
+AL-Q03	on	on	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual
+AL-Q04	on	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-Q04	on	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-Q05	on	off	INDETERMINADO marcador_invalido	INDETERMINADO fenda_incompativel	INDETERMINADO marcador_invalido	OK	igual
+AL-Q05	on	on	INDETERMINADO marcador_invalido	INDETERMINADO fenda_incompativel	INDETERMINADO marcador_invalido	OK	igual
+AL-Q06	on	off	INDETERMINADO marcador_invalido	R9_NAO_COBRE 2/4	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-Q06	on	on	INDETERMINADO marcador_invalido	R9_NAO_COBRE 2/4	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-Q07	on	off	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual
+AL-Q07	on	on	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual
+AL-Q08	on	off	INDETERMINADO literal_divergente	INDETERMINADO fenda_incompativel	INDETERMINADO literal_divergente	OK	igual
+AL-Q08	on	on	INDETERMINADO literal_divergente	INDETERMINADO fenda_incompativel	INDETERMINADO literal_divergente	OK	igual
+AL-V01	off	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V01	off	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V02	off	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V02	off	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V03	off	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V03	off	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V04	off	off	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V04	off	on	R9_NAO_COBRE 1/2	R9_COBRE 2/2	R9_NAO_COBRE 1/2	OK	DIFERE
+AL-V05	off	off	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	OK	igual
+AL-V05	off	on	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	R9_NAO_COBRE 0/2	OK	igual
+AL-D01	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D01	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D02	off	off	INDETERMINADO literal_divergente	R9_COBRE 3/3	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D02	off	on	INDETERMINADO literal_divergente	R9_COBRE 3/3	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D03	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D03	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D04	off	off	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D04	off	on	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D05	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D05	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D06	off	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D06	off	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D07	off	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D07	off	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D08	off	off	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D08	off	on	INDETERMINADO marcador_invalido	R9_COBRE 2/2	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-D09	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D09	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D10	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-D10	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-P01	off	off	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	OK	igual
+AL-P01	off	on	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	OK	igual
+AL-P02	off	off	R9_NAO_COBRE 2/3	R9_COBRE 3/3	R9_NAO_COBRE 2/3	OK	DIFERE
+AL-P02	off	on	R9_NAO_COBRE 2/3	R9_COBRE 3/3	R9_NAO_COBRE 2/3	OK	DIFERE
+AL-P03	off	off	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	OK	igual
+AL-P03	off	on	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	R9_NAO_COBRE 2/4	OK	igual
+AL-P04	off	off	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-P04	off	on	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-P05	off	off	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-P05	off	on	INDETERMINADO fenda_incompativel	R9_COBRE 3/3	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-C01	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C01	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C02	off	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C02	off	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C03	off	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C03	off	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C04	off	off	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C04	off	on	R9_COBRE 3/3	R9_COBRE 3/3	R9_COBRE 3/3	OK	igual
+AL-C05	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C05	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C06	off	off	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	OK	igual
+AL-C06	off	on	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	R9_NAO_COBRE 3/4	OK	igual
+AL-C07	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C07	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C08	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C08	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C09	off	off	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-C09	off	on	R9_COBRE 2/2	R9_COBRE 2/2	R9_COBRE 2/2	OK	igual
+AL-E01	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E01	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E02	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E02	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E03	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E03	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E04	off	off	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual
+AL-E04	off	on	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual
+AL-E05	off	off	INDETERMINADO fenda_incompativel	R9_COBRE 2/2	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-E05	off	on	INDETERMINADO fenda_incompativel	R9_COBRE 2/2	INDETERMINADO fenda_incompativel	OK	DIFERE
+AL-E06	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-E06	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F01	off	off	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual
+AL-F01	off	on	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual
+AL-F02	off	off	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual
+AL-F02	off	on	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual
+AL-F03	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F03	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F04	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F04	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F05	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F05	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-F06	off	off	INDETERMINADO candidata_nao_lexavel	INDETERMINADO esqueleto_diferente	INDETERMINADO candidata_nao_lexavel	OK	igual
+AL-F06	off	on	INDETERMINADO candidata_nao_lexavel	INDETERMINADO esqueleto_diferente	INDETERMINADO candidata_nao_lexavel	OK	igual
+AL-A01	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A01	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A02	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A02	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A03	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A03	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A04	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A04	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A05	off	off	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE
+AL-A05	off	on	INDETERMINADO literal_divergente	R9_NAO_COBRE 0/1	INDETERMINADO literal_divergente	OK	DIFERE
+AL-X01	off	off	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-X01	off	on	INDETERMINADO literal_divergente	R9_COBRE 2/2	INDETERMINADO literal_divergente	OK	DIFERE
+AL-Q01	off	off	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual
+AL-Q01	off	on	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	INDETERMINADO candidata_nula	OK	igual
+AL-Q02	off	off	INDETERMINADO candidata_nao_lexavel	INDETERMINADO texto_com_marcador	INDETERMINADO candidata_nao_lexavel	OK	igual
+AL-Q02	off	on	INDETERMINADO candidata_nao_lexavel	INDETERMINADO texto_com_marcador	INDETERMINADO candidata_nao_lexavel	OK	igual
+AL-Q03	off	off	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual
+AL-Q03	off	on	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	INDETERMINADO texto_com_marcador	OK	igual
+AL-Q04	off	off	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-Q04	off	on	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	OK	igual
+AL-Q05	off	off	INDETERMINADO marcador_invalido	INDETERMINADO fenda_incompativel	INDETERMINADO marcador_invalido	OK	igual
+AL-Q05	off	on	INDETERMINADO marcador_invalido	INDETERMINADO fenda_incompativel	INDETERMINADO marcador_invalido	OK	igual
+AL-Q06	off	off	INDETERMINADO marcador_invalido	R9_NAO_COBRE 2/4	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-Q06	off	on	INDETERMINADO marcador_invalido	R9_NAO_COBRE 2/4	INDETERMINADO marcador_invalido	OK	DIFERE
+AL-Q07	off	off	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual
+AL-Q07	off	on	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	OK	igual
+AL-Q08	off	off	INDETERMINADO literal_divergente	INDETERMINADO fenda_incompativel	INDETERMINADO literal_divergente	OK	igual
+AL-Q08	off	on	INDETERMINADO literal_divergente	INDETERMINADO fenda_incompativel	INDETERMINADO literal_divergente	OK	igual

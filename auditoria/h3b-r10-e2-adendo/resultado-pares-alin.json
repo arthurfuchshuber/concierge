@@ -1,107 +1,67 @@
 {
  "casos298/on": {
   "anotacoes": 212,
-  "muda_A": 0,
-  "muda_B": 0,
-  "muda_C": 0,
-  "cobre_vira_outro_A": 0,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 0,
+  "cobre_vira_outro": 0,
+  "outro_vira_cobre": 0
  },
  "complementares/on": {
   "anotacoes": 10,
-  "muda_A": 2,
-  "muda_B": 2,
-  "muda_C": 2,
-  "cobre_vira_outro_A": 2,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 2,
+  "cobre_vira_outro": 2,
+  "outro_vira_cobre": 0
  },
  "casos106_e1/on": {
   "anotacoes": 31,
-  "muda_A": 0,
-  "muda_B": 0,
-  "muda_C": 0,
-  "cobre_vira_outro_A": 0,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 0,
+  "cobre_vira_outro": 0,
+  "outro_vira_cobre": 0
  },
  "regressao1949/on": {
   "anotacoes": 112,
-  "muda_A": 2,
-  "muda_B": 0,
-  "muda_C": 0,
-  "cobre_vira_outro_A": 2,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 2,
+  "cobre_vira_outro": 2,
+  "outro_vira_cobre": 0
  },
  "bloco1/on": {},
  "bloco2/on": {
   "anotacoes": 2,
-  "muda_A": 0,
-  "muda_B": 0,
-  "muda_C": 0,
-  "cobre_vira_outro_A": 0,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 0,
+  "cobre_vira_outro": 0,
+  "outro_vira_cobre": 0
  },
  "bloco3/on": {},
  "bloco4/on": {},
  "casos298/off": {
   "anotacoes": 212,
-  "muda_A": 0,
-  "muda_B": 0,
-  "muda_C": 0,
-  "cobre_vira_outro_A": 0,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 0,
+  "cobre_vira_outro": 0,
+  "outro_vira_cobre": 0
  },
  "complementares/off": {
   "anotacoes": 10,
-  "muda_A": 2,
-  "muda_B": 2,
-  "muda_C": 2,
-  "cobre_vira_outro_A": 2,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 2,
+  "cobre_vira_outro": 2,
+  "outro_vira_cobre": 0
  },
  "casos106_e1/off": {
   "anotacoes": 31,
-  "muda_A": 0,
-  "muda_B": 0,
-  "muda_C": 0,
-  "cobre_vira_outro_A": 0,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 0,
+  "cobre_vira_outro": 0,
+  "outro_vira_cobre": 0
  },
  "regressao1949/off": {
   "anotacoes": 112,
-  "muda_A": 2,
-  "muda_B": 0,
-  "muda_C": 0,
-  "cobre_vira_outro_A": 2,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 2,
+  "cobre_vira_outro": 2,
+  "outro_vira_cobre": 0
  },
  "bloco1/off": {},
  "bloco2/off": {
   "anotacoes": 2,
-  "muda_A": 0,
-  "muda_B": 0,
-  "muda_C": 0,
-  "cobre_vira_outro_A": 0,
-  "outro_vira_cobre_A": 0,
-  "outro_vira_cobre_B": 0,
-  "outro_vira_cobre_C": 0
+  "muda": 0,
+  "cobre_vira_outro": 0,
+  "outro_vira_cobre": 0
  },
  "bloco3/off": {},
  "bloco4/off": {}
