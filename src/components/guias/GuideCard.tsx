@@ -83,8 +83,20 @@ export function GuideCard({
     else onOpenMenu?.();
   };
   const interactiveCard = !!onOpenMenu || !!onToggleSelect;
+  // Teclado (Fase 31): Enter/Espaço no próprio card faz o mesmo que o toque; teclas em controles internos ficam com eles.
+  const onCardKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    if (selectionMode) onToggleSelect?.();
+    else onOpenMenu?.();
+  };
   const cardProps = {
     onClick: interactiveCard ? onCardClick : undefined,
+    role: interactiveCard ? "button" : undefined,
+    tabIndex: interactiveCard ? 0 : undefined,
+    "aria-label": interactiveCard ? `${selectionMode ? "Selecionar" : "Ações do"} guia ${p.name}` : undefined,
+    onKeyDown: interactiveCard ? onCardKeyDown : undefined,
     ...(onLongPressSelect ? pressHandlers : {}),
   };
   const cardFx = `select-none [-webkit-touch-callout:none] transition-all duration-150 ${

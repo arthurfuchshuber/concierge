@@ -1041,10 +1041,21 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                             {viewRow.edit ? (
                               <span
                                 className="ds-editable cursor-pointer"
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`Editar ${viewRow.label}`}
                                 onClick={() => {
                                   const r = viewRow;
                                   closeView();
                                   startEdit(r);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    const r = viewRow;
+                                    closeView();
+                                    startEdit(r);
+                                  }
                                 }}
                               >
                                 {line}

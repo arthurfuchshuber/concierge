@@ -340,6 +340,17 @@ export function OwnerPropertiesPanel({
                   // Toque no card abre o menu de ações (sem botão "⋯", 02/12/2026).
                   setMenuId(p.id);
                 }}
+                onKeyDown={(e) => {
+                  // Teclado (Fase 31): Enter/Espaço no próprio card abre o menu; teclas em controles internos ficam com eles.
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setMenuId(p.id);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                aria-label={`Ações do imóvel ${p.name}`}
                 className={`${PANEL_SHELL} flex h-[96px] min-w-0 cursor-pointer overflow-hidden transition-all`}
               >
                 <span className="relative w-24 shrink-0 overflow-hidden bg-foreground/[0.05] text-muted-foreground">
