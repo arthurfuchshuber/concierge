@@ -74,6 +74,7 @@ export async function verifyGuidePreviewToken(slug: string, token: string | null
   try {
     return await stillHasAccess(slug, userId);
   } catch {
+    /* silent — preview access check failure returns false */
     return false;
   }
 }

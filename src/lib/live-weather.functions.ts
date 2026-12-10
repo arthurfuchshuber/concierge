@@ -163,6 +163,7 @@ export const getLiveWeather = createServerFn({ method: "POST" })
         forecast,
       };
     } catch {
+      /* silent — weather fetch failure returns null */
       return null;
     }
   });

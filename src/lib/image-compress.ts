@@ -31,6 +31,7 @@ export async function comprimirImagem(blob: Blob, mime: string): Promise<Blob> {
     const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, mime, QUALIDADE));
     return out && out.size < blob.size ? out : blob;
   } catch {
+    /* silent — image compression failure falls back to raw blob */
     return blob;
   }
 }

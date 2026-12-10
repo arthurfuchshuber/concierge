@@ -76,6 +76,7 @@ export async function resolveGuideContext(
     const category = s(hit.category, 80);
     return { kind: "city_event", id: input.id, name: s(hit.title, 200)!, type: category, category };
   } catch {
+    /* silent — event parsing failure returns null */
     return null;
   }
 }

@@ -106,6 +106,7 @@ function fmtDateBR(d: string) {
     const [y, m, day] = d.split("-");
     return `${day}/${m}/${y}`;
   } catch {
+    /* silent — malformed date string falls back to raw */
     return d;
   }
 }

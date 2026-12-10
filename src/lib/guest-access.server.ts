@@ -254,6 +254,7 @@ export async function verifyGuestToken<T>(
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     return JSON.parse(new TextDecoder().decode(bytes)) as T;
   } catch {
+    /* silent — malformed token payload returns null */
     return null;
   }
 }

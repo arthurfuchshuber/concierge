@@ -232,7 +232,7 @@ export function ClicksignPanel({
     if (!url) return;
     // Visão de outra conta (admin): o leitor busca pelo dono logado, então abre o link direto.
     if (accountOwnerId) {
-      window.open(url, "_blank", "noopener");
+      window.open(url, "_blank", "noopener,noreferrer");
       return;
     }
     setPreview({ name: d.name ?? d.document_key ?? "Contrato", docId: d.id });

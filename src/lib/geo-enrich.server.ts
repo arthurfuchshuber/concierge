@@ -37,6 +37,7 @@ async function fromCep(cep: string): Promise<{ city?: string; state?: string; di
       street: j["street"] ? String(j["street"]) : undefined,
     };
   } catch {
+    /* silent — geocoding lookup failure returns null */
     return null;
   }
 }
@@ -72,6 +73,7 @@ async function fromNominatim(query: string): Promise<{ city?: string; state?: st
       : UF_BY_NAME[stateName.toLowerCase()];
     return { city: city ? String(city) : undefined, state: uf };
   } catch {
+    /* silent — reverse geocoding lookup failure returns null */
     return null;
   }
 }

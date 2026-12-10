@@ -11,6 +11,7 @@ export function parseJsonObject<T extends object = Record<string, unknown>>(
     const v: unknown = JSON.parse(raw);
     return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as T) : null;
   } catch {
+    /* silent — malformed JSON string returns null */
     return null;
   }
 }

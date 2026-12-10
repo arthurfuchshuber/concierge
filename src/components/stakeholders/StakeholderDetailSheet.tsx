@@ -157,6 +157,7 @@ function fmt(iso: string) {
   try {
     return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   } catch {
+    /* silent — malformed ISO date string falls back to raw */
     return iso;
   }
 }
@@ -168,6 +169,7 @@ function fmtDateBR(d: string | null | undefined) {
     const [y, m, day] = d.split("-");
     return `${day}/${m}/${y}`;
   } catch {
+    /* silent — malformed date string falls back to raw */
     return d;
   }
 }
@@ -631,6 +633,7 @@ export function StakeholderDetailSheet({
       u.searchParams.set("authuser", gAccount);
       return u.toString();
     } catch {
+      /* silent — malformed URL string falls back to raw */
       return url;
     }
   }
@@ -675,7 +678,7 @@ export function StakeholderDetailSheet({
           {ev.htmlLink && (
             <button
               type="button"
-              onClick={() => window.open(gLink(ev.htmlLink as string), "_blank", "noopener")}
+              onClick={() => window.open(gLink(ev.htmlLink as string), "_blank", "noopener,noreferrer")}
               className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
             >
               <Eye className="size-3" /> Abrir convite
@@ -687,7 +690,7 @@ export function StakeholderDetailSheet({
                 <button
                   key={a.url}
                   type="button"
-                  onClick={() => window.open(gLink(a.url), "_blank", "noopener")}
+                  onClick={() => window.open(gLink(a.url), "_blank", "noopener,noreferrer")}
                   className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                 >
                   {a.kind === "transcript" ? (

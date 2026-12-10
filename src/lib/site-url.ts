@@ -107,6 +107,7 @@ export function legacyHostRedirect(request: Request): Response | null {
   try {
     url = new URL(request.url);
   } catch {
+    /* silent — malformed request URL returns null */
     return null;
   }
 

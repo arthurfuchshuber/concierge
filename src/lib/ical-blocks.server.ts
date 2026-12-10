@@ -26,6 +26,7 @@ function isAirbnbIcsLink(url: string) {
   try {
     return /\.ics$/i.test(new URL(url).pathname);
   } catch {
+    /* silent — malformed URL string returns false */
     return false;
   }
 }

@@ -12,6 +12,7 @@ function isHttpsUrl(value: string): boolean {
   try {
     return new URL(value).protocol === "https:";
   } catch {
+    /* silent — malformed URL string returns false */
     return false;
   }
 }

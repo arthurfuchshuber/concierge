@@ -27,6 +27,7 @@ function readStored(key: string): string | null {
   try {
     return localStorage.getItem(STORE + key);
   } catch {
+    /* silent — browser storage may be restricted */
     return null;
   }
 }

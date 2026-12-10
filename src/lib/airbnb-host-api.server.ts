@@ -80,7 +80,7 @@ export async function fetchAirbnbNightlyPrices(
       const prices = parseAirbnbCalendarPrices(await res.json());
       if (prices && prices.size) return prices;
     } catch {
-      /* tenta o próximo formato */
+      /* silent — format lookup failure tries next format */
     }
   }
   console.warn("[airbnb-host-api] diárias não lidas", listingId);

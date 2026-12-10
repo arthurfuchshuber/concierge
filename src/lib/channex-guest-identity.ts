@@ -20,6 +20,7 @@ export function otaGuestAccountId(
     try {
       parsed = JSON.parse(raw);
     } catch {
+      /* silent — malformed JSON string returns null */
       return null;
     }
   }

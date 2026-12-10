@@ -38,6 +38,7 @@ export function isAllowedContractUrl(url: string): boolean {
     const u = new URL(url);
     return u.protocol === "https:" && !u.port && CONTRACT_HOSTS.some((r) => r.test(u.hostname));
   } catch {
+    /* silent — malformed contract URL returns false */
     return false;
   }
 }

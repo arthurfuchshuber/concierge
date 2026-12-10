@@ -47,6 +47,7 @@ async function fetchWeather(lat: number, lng: number): Promise<DailyTip["weather
     const m = map[code] ?? { label: "Tempo estável", icon: "🌤️" };
     return { tempC: Math.round(c.temperature_2m), label: m.label, icon: m.icon };
   } catch {
+    /* silent — weather API fetch failure returns null */
     return null;
   }
 }
@@ -184,6 +185,7 @@ export const getDailyTip = createServerFn({ method: "POST" })
       });
       content = { ...ai, weather };
     } catch {
+      /* silent — tip generation failure returns null */
       return null;
     }
 

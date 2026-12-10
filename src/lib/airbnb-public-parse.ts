@@ -103,6 +103,7 @@ export function parsePublicListingHtml(html: string): PublicListing | null {
   try {
     root = JSON.parse(m[1]!);
   } catch {
+    /* silent — malformed state JSON returns null */
     return null;
   }
   const descriptions = new Set<string>();

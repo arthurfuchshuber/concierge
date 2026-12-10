@@ -23,6 +23,7 @@ export function isAllowedIcalUrl(raw: string): boolean {
   try {
     u = new URL(raw);
   } catch {
+    /* silent — malformed URL string returns false */
     return false;
   }
   if (u.protocol !== "https:") return false;
