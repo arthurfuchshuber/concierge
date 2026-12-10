@@ -1,5 +1,5 @@
 # Roadmap
-- [ ] Corrigir filtro financeiro da Esther preservando o histórico sem vínculo fixo; testar R$ 300 da Casa do Éder e publicar com ativação da versão nova e purga de caches.
+- [x] Corrigir filtro financeiro da Esther preservando o histórico sem vínculo fixo: R$ 300 da Casa do Éder confirmados na conta Sigma com Esther selecionada; 28 testes passaram; publicação solicitada com nova versão do worker e purga automática de caches.
 - [x] Sincronização Channex: envio sem reenvios iguais, consulta de canal com cache, pausa respeitada, falha local explícita e fatos recalculados; leitura pública por evento após 30 min, sem aumentar varreduras Channex; 39 testes passaram.
 - [x] Regras estruturadas no Dossiê: pets, crianças, bebês, fumo, festas, capacidade de pets e estadia mínima/máxima projetados de raw_settings; envio explícito, sem cópias paralelas; 77 testes passaram e controles verificados em 360/393/1280px.
 - [ ] Comprovação externa/reparo histórico: exige leitura autoritativa atual e teste controlado de edição + readback nos dois lados; nenhuma alteração OTA ou reparo de conteúdo foi executado. Consulta local: 13 conexões ativas completas, sem divergências de horários, livro de writeback vazio.
