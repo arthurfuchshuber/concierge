@@ -74,9 +74,7 @@ export const Route = createFileRoute("/_authenticated")({
       const { data } = await supabase.auth.getSession();
       sessao = data.session ?? null;
     } catch {
-      // Aqui é o armazenamento do navegador em estado ruim — não há sessão
-      // para preservar. É o único caso em que a tela de entrada é a resposta
-      // certa sem consultar mais ninguém.
+      /* silent — restricted browser storage proceeds to redirect */
       throw redirect({ to: "/auth", search: { next: undefined } });
     }
 
@@ -95,7 +93,7 @@ export const Route = createFileRoute("/_authenticated")({
           try {
             await supabase.auth.signOut();
           } catch {
-            // Mesmo sem conseguir limpar, o redirect abaixo tem que acontecer.
+            /* silent — storage cleanup failure does not prevent unauthenticated redirect */
           }
           throw redirect({ to: "/auth", search: { next: undefined } });
         }

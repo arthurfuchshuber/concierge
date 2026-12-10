@@ -215,12 +215,14 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div>
-      <label className="text-xs font-medium text-foreground/80 mb-1 block">
+    // O RÓTULO ENVOLVE O CAMPO (fase 35, padrão UField): o input em `children` recebe o nome acessível do texto
+    // do rótulo sem id artificial. Só conteúdo de frase dentro do <label> (span, não div/p).
+    <label className="block">
+      <span className="text-xs font-medium text-foreground/80 mb-1 block">
         {label} {required && <span className="text-destructive">*</span>}
-      </label>
+      </span>
       {children}
-      {hint && <p className="text-[11px] text-muted-foreground mt-1">{hint}</p>}
-    </div>
+      {hint && <span className="block text-[11px] text-muted-foreground mt-1">{hint}</span>}
+    </label>
   );
 }

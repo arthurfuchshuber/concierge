@@ -13,9 +13,7 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   try {
     return await next();
   } catch (error) {
-    // Respostas já formadas (401 da autenticação, redirects, notFound) precisam
-    // chegar inteiras ao cliente. Engolir isso num 500 genérico deixava a tela
-    // branca quando a sessão expirava no meio do uso.
+    /* silent — preformed response bypasses error middleware */
     if (error instanceof Response) {
       throw error;
     }

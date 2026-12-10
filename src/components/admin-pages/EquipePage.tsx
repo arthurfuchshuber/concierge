@@ -370,6 +370,7 @@ function EquipePage() {
                 <input
                   type="email"
                   required
+                  aria-label="E-mail do novo membro"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="email@atendente.com"

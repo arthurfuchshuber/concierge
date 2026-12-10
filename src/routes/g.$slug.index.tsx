@@ -449,7 +449,7 @@ function Guide({ data }: { data: GuideOk }) {
       try {
         window.history.replaceState(null, "", `#${s}`);
       } catch (err) {
-        // Navegador sem acesso ao histórico (modo restrito/embutido): a seção muda mesmo assim.
+        /* silent — restricted history API still allows section change */
         console.warn("[guia:storage]", err);
       }
     }
@@ -697,7 +697,7 @@ function Guide({ data }: { data: GuideOk }) {
             : "Sua reserva não está mais ativa. O acesso a este guia foi encerrado.",
         );
       } catch {
-        /* rede instável: mantém o acesso e tenta de novo no próximo ciclo */
+        /* silent — network glitch keeps current access and retries next cycle */
       }
     };
     void check();
@@ -880,7 +880,7 @@ function Guide({ data }: { data: GuideOk }) {
         });
         setStayStatusReady(true);
       } catch {
-        /* offline: mantém o último estado conhecido */
+        /* silent — offline mode preserves last known state */
       }
     };
     void load();
@@ -962,7 +962,7 @@ function Guide({ data }: { data: GuideOk }) {
       if (done) localStorage.setItem(k, "1");
       else localStorage.removeItem(k);
     } catch {
-      /* navegador sem armazenamento: o estado do servidor continua valendo */
+      /* silent — restricted browser storage relies on server-side state */
     }
     setHostStatus((s) =>
       kind === "checkin" ? { ...s, checkinDone: done } : { ...s, checkoutDone: done },
@@ -1362,7 +1362,7 @@ function Guide({ data }: { data: GuideOk }) {
     try {
       window.localStorage.setItem(`guide-theme:${slug}`, next);
     } catch (err) {
-      // Armazenamento bloqueado (navegação privada, cota): o tema muda só nesta visita.
+      /* silent — private mode theme change is session-only */
       console.warn("[guia:storage]", err);
     }
   }
@@ -3289,7 +3289,7 @@ function LocWifiDialog({
       setCopied(label);
       setTimeout(() => setCopied((c) => (c === label ? null : c)), 1600);
     } catch (err) {
-      // Área de transferência negada pelo navegador: o valor continua visível para copiar à mão.
+      /* silent — denied clipboard access leaves text visible for manual copy */
       console.warn("[guia:clipboard]", err);
     }
   }

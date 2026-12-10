@@ -616,6 +616,7 @@ function NewTagDialog({ categories, presetCategoryId, onClose, onSaved }: {
           <div>
             <Label className="text-xs">Nomes</Label>
             <textarea
+              aria-label="Nomes das tags"
               value={labels}
               onChange={(e) => setLabels(e.target.value)}
               rows={3}
@@ -626,7 +627,7 @@ function NewTagDialog({ categories, presetCategoryId, onClose, onSaved }: {
           <div>
             <Label className="text-xs">Categoria</Label>
             <Select value={catId} onValueChange={setCatId}>
-              <SelectTrigger><SelectValue placeholder="Escolha" /></SelectTrigger>
+              <SelectTrigger aria-label="Categoria da tag"><SelectValue placeholder="Escolha" /></SelectTrigger>
               <SelectContent>
                 {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
               </SelectContent>

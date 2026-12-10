@@ -31,8 +31,7 @@ export function horaDoCacheLocal(): number | null {
     }
     return maior;
   } catch {
-    // localStorage bloqueado ou conteúdo corrompido: a faixa aparece sem a
-    // hora, que é bem melhor do que a faixa não aparecer.
+    /* silent — restricted or corrupt browser storage falls back to unknown age */
     return null;
   }
 }
