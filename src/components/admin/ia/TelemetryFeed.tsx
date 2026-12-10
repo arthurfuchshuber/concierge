@@ -84,8 +84,15 @@ export function TelemetryFeed({
                   <tr
                     key={r.id}
                     onClick={() => onOpen(r.id)}
-                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpen(r.id)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onOpen(r.id);
+                      }
+                    }}
                     tabIndex={0}
+                    aria-label={`Ver detalhes do turno de ${r.propertyName}`}
                     className="cursor-pointer border-t border-foreground/[0.06] align-top text-[13px] transition-colors hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.04] focus-visible:outline-none"
                   >
                     <td className="px-3 py-3 tabular-nums text-muted-foreground">
@@ -130,8 +137,15 @@ export function TelemetryFeed({
                 <div
                   role="button"
                   tabIndex={0}
+                  aria-label={`Ver detalhes do turno de ${r.propertyName}`}
                   onClick={() => onOpen(r.id)}
-                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpen(r.id)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpen(r.id);
+                    }
+                  }}
                   className="flex w-full cursor-pointer min-w-0 flex-col gap-1.5 rounded-[12px] bg-foreground/[0.025] p-3 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_7%,transparent)]"
                 >
                   <span className="flex justify-between gap-2 text-[11.5px] text-muted-foreground">

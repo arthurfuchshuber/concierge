@@ -54,7 +54,7 @@ function AuthPage() {
           return;
         }
       } catch {
-        /* cai no padrão */
+        /* silent — invalid redirect URL falls back to default */
       }
       navigate({ to: "/admin" });
     }
@@ -125,7 +125,7 @@ function AuthPage() {
               description: "Login por e-mail e senha.",
             },
           });
-        } catch { /* auditoria nunca bloqueia o login */ }
+        } catch { /* silent — audit log failure must never block login */ }
         goPostAuth();
 
       }

@@ -698,8 +698,15 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
                         key={r.id}
                         role="button"
                         tabIndex={0}
+                        aria-label={`Detalhes de ${r.trade_name || r.name}`}
                         onClick={() => setDetailId(r.id)}
-                        onKeyDown={(e) => e.key === "Enter" && setDetailId(r.id)}
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return;
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setDetailId(r.id);
+                          }
+                        }}
                         className={`cursor-pointer px-4 py-[13px] ${i > 0 ? "border-t border-foreground/[0.06]" : ""}`}
                       >
                         <div className="flex min-w-0 items-center gap-1.5">

@@ -44,7 +44,7 @@ export function useLongPress(
         try {
           navigator.vibrate?.(40);
         } catch {
-          /* sem vibração disponível */
+          /* silent — vibration API may be restricted or unsupported */
         }
         cb.current();
       }, delay);

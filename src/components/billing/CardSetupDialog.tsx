@@ -116,7 +116,7 @@ export function CardSetupDialog({
         try {
           el.destroy();
         } catch {
-          /* já destruído */
+          /* silent — Stripe element already destroyed or unmounted */
         }
       }
     };
@@ -250,7 +250,7 @@ function useMountField(
       try {
         el.unmount();
       } catch {
-        /* já solto */
+        /* silent — Stripe element already destroyed or unmounted */
       }
     };
   }, [el, node]);

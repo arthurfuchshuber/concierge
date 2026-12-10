@@ -17,6 +17,7 @@ export function usePushWindow(): { win: PushWindow; nonce: number } | null {
     try {
       url = new URL(href, "https://x.invalid");
     } catch {
+      /* silent — invalid URL input */
       return;
     }
     const value = url.searchParams.get("janela");
