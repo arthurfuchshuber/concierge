@@ -1,0 +1,7 @@
+id	categoria	texto	candidata	esperado_classe	esperado_valor	esperado_motivo	depende	justificativa
+AL-M01	variante-C	select f(url:='https://u:p@h', h:='a' || 'b')	select f(url:='https://[omitido]@h', h:='[omitido]')	R9_COBRE	2/2	-	-	máscara interna ancorada aceita; colapso integral cobre a cadeia
+AL-M02	variante-C	select f(x:='ab', h:='a' || 'b')	select f(x:='ab[omitido]', h:='[omitido]')	INDETERMINADO	-	literal_divergente	-	marcador que não cobre nenhum caractere
+AL-M03	variante-C	select f(x:='yxz', h:='a' || 'b')	select f(x:='x[omitido]', h:='[omitido]')	INDETERMINADO	-	literal_divergente	-	sobra fora da âncora
+AL-M04	variante-C	select f(url:='u:p@h', h:='a' || 'b')	select f(url:='u:[omitido:zz]@h', h:='[omitido]')	INDETERMINADO	-	literal_divergente	-	código fora da lista dentro do literal
+AL-M05	variante-C	api_key := 'Bearer abc' || v_k;	api_key := 'Bearer [omitido]' || v_k;	INDETERMINADO	-	literal_divergente	-	máscara interna em literal contado continua INDETERMINADO (= AL-D04)
+AL-D09-S	supersede	select net.http_post(url:='https://u:pw1@x.example.com', headers:=jsonb_build_object('Authorization','Bearer '||'FAKEtok'))	select net.http_post(url:='https://[omitido]@x.example.com', headers:=jsonb_build_object('Authorization','[omitido]'))	R9_COBRE	2/2	-	-	supersede do AL-D09 pela escolha da variante C (titular, 10/12/2026 12:36 UTC)
