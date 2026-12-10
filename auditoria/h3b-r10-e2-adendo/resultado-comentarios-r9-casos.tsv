@@ -1,0 +1,35 @@
+id	sessao	modo_r9	motivo_r9	saida_r9	segredo_na_saida_r9	previsao	previsao_confere	pc1	saida_r9_pc1	segredo_pc1	deve_permanecer_faltando_pc1	criterio_pc1
+CM01	on	sql	-	perform f(1); -- senha antiga: abc123	abc123	sql/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM02	on	sql	-	perform f(1); -- password abc123	abc123	sql/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM03	on	texto	comentário de bloco	perform f(1); /* abc123 */	abc123	texto/vaza	previsao_ok	mascarou	perform f(1); /* [omitido: comentario] */	-	-	OK
+CM04	on	sql	-	v := 'abc' || 'def'; -- rzsenhacomentario	rzsenhacomentario	sql/vaza	previsao_ok	mascarou	v := 'abc' || 'def'; -- [omitido: comentario]	-	-	OK
+CM05	on	sql	-	perform f(1); -- [omitido:chave]	-	sql/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM06	on	sql	-	perform f(1); -- [omitido:jwt]	-	sql/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM07	on	texto	comentário de linha com aspas em número ímpar ou nome sensível com separador	perform f(1); -- password=[omitido]	-	texto/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM08	on	texto	comentário de linha com aspas em número ímpar ou nome sensível com separador	perform f(1); -- token: [omitido]	-	texto/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM09	on	texto	comentário de bloco	perform f(1); /* password: [omitido] */	-	texto/nao_vaza	previsao_ok	mascarou	perform f(1); /* [omitido: comentario] */	-	-	OK
+CM10	on	sql	-	perform f(1); -- recalcula o saldo	-	sql/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM11	on	texto	comentário de bloco	perform f(1); -- a: abc123\nperform g(2); /* xyz789 */ -- fim	abc123,xyz789	texto/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]\nperform g(2); /* [omitido: comentario] */ -- [omitido: comentario]	-	-	OK
+CM12	on	texto	comentário de bloco	perform f(1); /* a /* b */ abc123 */	abc123	texto/vaza	previsao_ok	mascarou	perform f(1); /* [omitido: comentario] */	-	-	OK
+CM13	on	sql	-	v := 'a--b'; -- nota abc123	abc123	sql/vaza	previsao_ok	mascarou	v := 'a--b'; -- [omitido: comentario]	-	-	OK
+CM14	on	texto	aspas simples em número ímpar	perform f(1); -- it's abc123	abc123	texto/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM15	on	sql	-	perform f(1); -- abc123\nperform g(2);	abc123	sql/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]\nperform g(2);	-	-	OK
+CM16	on	sql	-	perform f(1); --abc123	abc123	sql/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM17	on	texto	string com $tag$ além do $function$ externo	perform f($x$ -- abc $x$);	-	texto/nao_vaza	previsao_ok	mascarou	perform f($x$ -- [omitido: comentario]	-	-	OK
+CM01	off	sql	-	perform f(1); -- senha antiga: abc123	abc123	sql/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM02	off	sql	-	perform f(1); -- password abc123	abc123	sql/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM03	off	texto	comentário de bloco	perform f(1); /* abc123 */	abc123	texto/vaza	previsao_ok	mascarou	perform f(1); /* [omitido: comentario] */	-	-	OK
+CM04	off	sql	-	v := 'abc' || 'def'; -- rzsenhacomentario	rzsenhacomentario	sql/vaza	previsao_ok	mascarou	v := 'abc' || 'def'; -- [omitido: comentario]	-	-	OK
+CM05	off	sql	-	perform f(1); -- [omitido:chave]	-	sql/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM06	off	sql	-	perform f(1); -- [omitido:jwt]	-	sql/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM07	off	texto	comentário de linha com aspas em número ímpar ou nome sensível com separador	perform f(1); -- password=[omitido]	-	texto/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM08	off	texto	comentário de linha com aspas em número ímpar ou nome sensível com separador	perform f(1); -- token: [omitido]	-	texto/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM09	off	texto	comentário de bloco	perform f(1); /* password: [omitido] */	-	texto/nao_vaza	previsao_ok	mascarou	perform f(1); /* [omitido: comentario] */	-	-	OK
+CM10	off	sql	-	perform f(1); -- recalcula o saldo	-	sql/nao_vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM11	off	texto	comentário de bloco	perform f(1); -- a: abc123\nperform g(2); /* xyz789 */ -- fim	abc123,xyz789	texto/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]\nperform g(2); /* [omitido: comentario] */ -- [omitido: comentario]	-	-	OK
+CM12	off	texto	comentário de bloco	perform f(1); /* a /* b */ abc123 */	abc123	texto/vaza	previsao_ok	mascarou	perform f(1); /* [omitido: comentario] */	-	-	OK
+CM13	off	sql	-	v := 'a--b'; -- nota abc123	abc123	sql/vaza	previsao_ok	mascarou	v := 'a--b'; -- [omitido: comentario]	-	-	OK
+CM14	off	texto	aspas simples em número ímpar	perform f(1); -- it's abc123	abc123	texto/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM15	off	sql	-	perform f(1); -- abc123\nperform g(2);	abc123	sql/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]\nperform g(2);	-	-	OK
+CM16	off	sql	-	perform f(1); --abc123	abc123	sql/vaza	previsao_ok	mascarou	perform f(1); -- [omitido: comentario]	-	-	OK
+CM17	off	texto	string com $tag$ além do $function$ externo	perform f($x$ -- abc $x$);	-	texto/nao_vaza	previsao_ok	mascarou	perform f($x$ -- [omitido: comentario]	-	-	OK

@@ -1,0 +1,19 @@
+id	sessao	passos_sql_que_dispararam_no_r9	saida_camada9_emulada	segredo_na_saida
+CM01	on	-	perform f(1); -- senha antiga: abc123	abc123
+CM02	on	-	perform f(1); -- password abc123	abc123
+CM04	on	-	v := 'abc' || 'def'; -- rzsenhacomentario	rzsenhacomentario
+CM05	on	M3a	perform f(1); -- [omitido:chave]	-
+CM06	on	M2	perform f(1); -- [omitido:jwt]	-
+CM10	on	-	perform f(1); -- recalcula o saldo	-
+CM13	on	-	v := 'a--b'; -- nota abc123	abc123
+CM15	on	-	perform f(1); -- abc123\nperform g(2);	abc123
+CM16	on	-	perform f(1); --abc123	abc123
+CM01	off	-	perform f(1); -- senha antiga: abc123	abc123
+CM02	off	-	perform f(1); -- password abc123	abc123
+CM04	off	-	v := 'abc' || 'def'; -- rzsenhacomentario	rzsenhacomentario
+CM05	off	M3a	perform f(1); -- [omitido:chave]	-
+CM06	off	M2	perform f(1); -- [omitido:jwt]	-
+CM10	off	-	perform f(1); -- recalcula o saldo	-
+CM13	off	-	v := 'a--b'; -- nota abc123	abc123
+CM15	off	-	perform f(1); -- abc123\nperform g(2);	abc123
+CM16	off	-	perform f(1); --abc123	abc123
