@@ -1,0 +1,15 @@
+id	categoria	texto	candidata	esperado_classe	esperado_valor	esperado_motivo	justificativa
+AL-A01	variante-A	select f(url:='https://u:p@h', h:='a' || 'b')	select f(url:='https://[omitido]@h', h:='[omitido]')	INDETERMINADO	-	literal_divergente	máscara interna fora de cadeia não é aceita (Q-ALIN-2 = A)
+AL-A02	variante-A	select f(x:='ab', h:='a' || 'b')	select f(x:='ab[omitido]', h:='[omitido]')	INDETERMINADO	-	literal_divergente	marcador embutido que não cobre nada
+AL-A03	variante-A	select f(x:='yxz', h:='a' || 'b')	select f(x:='x[omitido]', h:='[omitido]')	INDETERMINADO	-	literal_divergente	literal fora de cadeia trocado
+AL-A04	variante-A	select f(url:='u:p@h', h:='a' || 'b')	select f(url:='u:[omitido:zz]@h', h:='[omitido]')	INDETERMINADO	-	literal_divergente	código fora da lista dentro de literal fora de cadeia
+AL-A05	variante-A	api_key := 'Bearer abc' || v_k;	api_key := 'Bearer [omitido]' || v_k;	INDETERMINADO	-	literal_divergente	máscara interna em literal contado (= AL-D04)
+AL-X01	conflito-C01	select net.http_post(url:='https://u:FAKEc1pw@x.example.com/f?token=FAKEc1tok', headers:=jsonb_build_object('Authorization','Bearer '||'FAKEc1bear', 'apikey','sb_secret_FAKEc1sb000000'))	select net.http_post(url:='https://[omitido]@x.example.com/f?token=[omitido]', headers:=jsonb_build_object('Authorization','[omitido]', 'apikey','[omitido:chave]'))	INDETERMINADO	-	literal_divergente	C01#157-sql com a saída real da R9: a URL mascarada em parte diverge do original (conflito declarado com o oráculo, §3 do adendo)
+AL-Q01	precedencia	api_key := '[omitido]' || 'b';	NULL	INDETERMINADO	-	candidata_nula	nula antes de texto_com_marcador
+AL-Q02	precedencia	api_key := '[omitido]' || 'b';	<pad:262200>api_key := '[omitido]';	INDETERMINADO	-	candidata_nao_lexavel	não lexável antes de texto_com_marcador
+AL-Q03	precedencia	api_key := '[omitido]' || 'b';	select 1;	INDETERMINADO	-	texto_com_marcador	texto_com_marcador antes de esqueleto_diferente
+AL-Q04	precedencia	api_key := 'a' || 'b';	key := '[omitido] x';	INDETERMINADO	-	esqueleto_diferente	esqueleto_diferente antes de marcador_invalido
+AL-Q05	precedencia	x := 'a' || 'b'; y := 'c' || 'd';	x := '[omitido:zz]'; y := 'c';	INDETERMINADO	-	marcador_invalido	marcador_invalido antes de fenda_incompativel
+AL-Q06	precedencia	x := 'a' || 'b'; y := 'c' || 'd';	x := 'z' || 'b'; y := '[omitido:zz]';	INDETERMINADO	-	marcador_invalido	marcador_invalido antes de literal_divergente, mesmo aparecendo depois no texto
+AL-Q07	precedencia	x := 'a' || 'b'; y := 'c' || 'd';	x := 'a'; y := 'z' || 'd';	INDETERMINADO	-	fenda_incompativel	entre fenda_incompativel e literal_divergente vale o primeiro no texto
+AL-Q08	precedencia	x := 'a' || 'b'; y := 'c' || 'd';	x := 'z' || 'b'; y := 'c';	INDETERMINADO	-	literal_divergente	idem, ordem inversa
