@@ -11,6 +11,7 @@ function secret(): string | null {
   try {
     return (typeof process !== "undefined" && process.env?.["GUEST_PASS_SECRET"]) || null;
   } catch {
+    /* silent — process.env may not be accessible in client bundle */
     return null;
   }
 }

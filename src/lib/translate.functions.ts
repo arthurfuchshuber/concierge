@@ -52,6 +52,7 @@ async function staffSessionUserId(): Promise<string | null> {
     const sub = !error ? data?.claims?.sub : null;
     return typeof sub === "string" && sub ? sub : null;
   } catch {
+    /* silent — claims retrieval failure returns null */
     return null;
   }
 }

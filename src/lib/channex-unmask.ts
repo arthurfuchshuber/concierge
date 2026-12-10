@@ -37,6 +37,7 @@ function asJsonObject(v: unknown): Obj | null {
     const o = JSON.parse(v) as unknown;
     return isObj(o) ? o : null;
   } catch {
+    /* silent — malformed JSON payload returns null */
     return null;
   }
 }

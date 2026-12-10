@@ -79,7 +79,7 @@ export function extractFileLinks(body: unknown): { xml: string | null; pdf: stri
 export function resolveFileUrl(environment: FocusEnvironment, link: string): { url: string; sendAuth: boolean } | null {
   const base = new URL(FOCUS_BASE_URL[environment]);
   let u: URL;
-  try { u = link.startsWith("/") && !link.startsWith("//") ? new URL(link, base) : new URL(link); } catch { return null; }
+  try { u = link.startsWith("/") && !link.startsWith("//") ? new URL(link, base) : new URL(link); } catch { /* silent — malformed URL returns null */ return null; }
   if (u.protocol !== "https:" || u.username || u.password) return null;
   const host = u.hostname.toLowerCase();
   if (!(host === "focusnfe.com.br" || host.endsWith(".focusnfe.com.br"))) return null;
@@ -105,7 +105,7 @@ export class FocusClient {
       });
       const text = await res.text();
       let parsed: unknown = text;
-      try { parsed = text ? JSON.parse(text) : null; } catch { /* corpo não-JSON preservado como texto */ }
+      try { parsed = text ? JSON.parse(text) : null; } catch { /* silent — non-JSON response body preserved as raw text */ }
       return { status: res.status, body: parsed };
     } catch (e) {
       const aborted = (e as { name?: string })?.name === "AbortError";

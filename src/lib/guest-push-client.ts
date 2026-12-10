@@ -22,6 +22,7 @@ function isPreviewMode(): boolean {
   try {
     return new URLSearchParams(window.location.search).get("preview") === "1";
   } catch {
+    /* silent — search params parsing failure returns false */
     return false;
   }
 }

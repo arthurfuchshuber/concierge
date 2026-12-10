@@ -19,6 +19,7 @@ const AirbnbInput = z.object({
         const pathOk = /^\/(rooms|h)\//i.test(parsed.pathname);
         return hostOk && pathOk;
       } catch {
+        /* silent — malformed URL string returns false */
         return false;
       }
     }, "Use um link público do anúncio (airbnb.com/h/... ou /rooms/...)"),

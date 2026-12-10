@@ -61,6 +61,7 @@ export function verifyGuestPassInfo(
     if (p.s !== scope || typeof p.e !== "number" || p.e < Date.now()) return null;
     return p.n ? { name: p.n, verified: p.v === 1 } : null;
   } catch {
+    /* silent — malformed pass payload returns null */
     return null;
   }
 }

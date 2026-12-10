@@ -130,6 +130,7 @@ export const getPropertyAccessInfo = createServerFn({ method: "POST" })
           .limit(1);
         whatsappEnabled = (wa ?? []).length > 0;
       } catch {
+        /* silent — WhatsApp status lookup failure defaults to false */
         whatsappEnabled = false;
       }
     }

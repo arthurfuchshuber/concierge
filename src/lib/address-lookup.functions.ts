@@ -50,7 +50,7 @@ export const searchBrAddress = createServerFn({ method: "POST" })
         place_id: r.place_id,
       }));
     } catch {
-      // Silencioso: a pessoa pode preencher manualmente (mesmo racional de antes).
+      /* silent — address lookup failure allows manual input */
       return [];
     }
   });

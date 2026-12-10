@@ -11,6 +11,7 @@ export function readPass(scope: string): string | null {
   try {
     return window.localStorage.getItem(KEY(scope));
   } catch {
+    /* silent — browser storage may be restricted */
     return null;
   }
 }
@@ -28,6 +29,7 @@ function passIsVerified(pass: string): boolean {
     const body = pass.split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
     return JSON.parse(atob(body)).v === 1;
   } catch {
+    /* silent — malformed pass token returns false */
     return false;
   }
 }
@@ -49,6 +51,7 @@ export async function ensureGuidePass(
     savePass(`guide:${slug}`, pass);
     return pass;
   } catch {
+    /* silent — pass issuance failure returns null */
     return null;
   }
 }

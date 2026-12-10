@@ -14,6 +14,7 @@ function hiRes(url: string) {
     if (u.hostname.endsWith("muscache.com")) u.searchParams.delete("im_w");
     return u.toString();
   } catch {
+    /* silent — malformed URL returns raw string */
     return url;
   }
 }

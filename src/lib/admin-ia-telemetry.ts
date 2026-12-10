@@ -256,6 +256,7 @@ export function formatClock(iso: string, timeZone?: string): string {
       ...(timeZone ? { timeZone } : {}),
     }).format(new Date(iso));
   } catch {
+    /* silent — invalid ISO timestamp falls back to dash */
     return "—";
   }
 }

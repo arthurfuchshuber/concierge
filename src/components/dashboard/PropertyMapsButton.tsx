@@ -83,7 +83,7 @@ export function PropertyMapsButton({
           url: mapsHref,
         })
         .catch(() => {
-          // Cancelado pelo usuário ou não suportado neste contexto — sem fallback forçado.
+          /* silent — native share sheet dismissed or unsupported */
         });
       return;
     }

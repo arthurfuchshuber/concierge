@@ -38,6 +38,7 @@ const InputSchema = z.object({
           if (u.protocol !== "https:" && u.protocol !== "http:") return false;
           return ALLOWED_MAPS_HOSTS.has(u.hostname.toLowerCase());
         } catch {
+          /* silent — malformed maps URL returns false */
           return false;
         }
       },
@@ -242,6 +243,7 @@ async function resolveShortUrl(url: string): Promise<string> {
   try {
     parsed = new URL(url);
   } catch {
+    /* silent — malformed URL returns raw string */
     return url;
   }
   if (parsed.protocol !== "https:") return url;
@@ -255,10 +257,12 @@ async function resolveShortUrl(url: string): Promise<string> {
       const finalHost = new URL(res.url).hostname.toLowerCase();
       if (!ALLOWED_MAPS_HOSTS.has(finalHost)) return url;
     } catch {
+      /* silent — malformed redirect URL returns raw string */
       return url;
     }
     return res.url || url;
   } catch {
+    /* silent — short URL redirect resolution failure returns raw string */
     return url;
   }
 }
@@ -1111,6 +1115,7 @@ async function refreshRecommendationsForProperty(
         try {
           return await fetchPlaceDetails(r.place_id!);
         } catch {
+          /* silent — place details fetch failure returns null */
           return null;
         }
       }),
@@ -1779,6 +1784,7 @@ function isAllowedMapsUrl(raw: string): boolean {
     if (u.protocol !== "https:" && u.protocol !== "http:") return false;
     return ALLOWED_MAPS_HOSTS.has(u.hostname.toLowerCase());
   } catch {
+    /* silent — malformed maps URL string returns false */
     return false;
   }
 }

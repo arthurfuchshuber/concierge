@@ -17,6 +17,7 @@ export function fmtDateBR(iso: string) {
     const [y, m, d] = iso.split("-");
     return `${d}/${m}/${y}`;
   } catch {
+    /* silent — malformed ISO string falls back to raw */
     return iso;
   }
 }

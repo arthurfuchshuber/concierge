@@ -182,6 +182,7 @@ export async function garantirToken(): Promise<string | null> {
       return sessao.access_token;
     }
   } catch {
+    /* silent — session retrieval failure returns null */
     return null;
   }
 }
