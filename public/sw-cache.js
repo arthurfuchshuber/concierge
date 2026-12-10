@@ -24,7 +24,7 @@
 // Online, o comportamento é idêntico ao de antes.
 
 const PREFIXO = "ci-";
-const VERSAO = "3-finance-provider-20261210";
+const VERSAO = "4-finance-linked-provider-20261210";
 const C_HTML = PREFIXO + "html-" + VERSAO;
 const C_ASSET = PREFIXO + "asset-" + VERSAO;
 const C_IMG = PREFIXO + "img-" + VERSAO;

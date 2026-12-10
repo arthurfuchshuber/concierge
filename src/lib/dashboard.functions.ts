@@ -216,11 +216,10 @@ const CleaningStatsInput = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
-  // Filtro de Prestador (pedido explícito, 23/09/2026): aqui, "realizada",
-  // conta por QUEM CONCLUIU a limpeza (`cleaning_done_by`) — não pelo
-  // prestador atualmente vinculado ao imóvel (esse vínculo pode ter mudado
-  // desde então; ver `providerName` em `getOccupancyBoard` para a regra das
-  // "previstas", que já é por vínculo do imóvel). Ausente/vazio = todos.
+  // Filtro de Prestador: a realizada conta para o prestador VINCULADO
+  // (atribuição pontual → padrão do imóvel), nunca para quem clicou em
+  // "Finalizar Limpeza" (regra do titular, 10/12/2026; ver
+  // `resolveCleaningProviderId`). Ausente/vazio = todos.
   providerNames: z.array(z.string()).optional(),
 });
 
@@ -264,7 +263,7 @@ export const getCleaningStats = createServerFn({ method: "GET" })
     const { data: rows, error } = await context.supabase
       .from("guest_arrival_status")
       .select(
-        "id, property_id, cleaning_type, cleaning_price_cents, concluded_at, cleaning_approval_status, cleaning_done_by, log_id, reservation_id",
+        "id, property_id, cleaning_type, cleaning_price_cents, concluded_at, cleaning_approval_status, cleaning_done_by, assigned_provider_id, log_id, reservation_id",
       )
       .in("property_id", propIds)
       .eq("kind", "checkout")
@@ -282,6 +281,7 @@ export const getCleaningStats = createServerFn({ method: "GET" })
       concluded_at: string | null;
       cleaning_approval_status: string | null;
       cleaning_done_by: string | null;
+      assigned_provider_id: string | null;
       log_id: string | null;
       reservation_id: string | null;
     };
@@ -336,15 +336,51 @@ export const getCleaningStats = createServerFn({ method: "GET" })
       }
     }
 
-    // Filtro de Prestador (pedido explícito, 23/09/2026) — aplicado ANTES de
-    // separar aprovadas/pendentes, para os dois grupos (e o aviso de "+N
-    // aguardando aprovação") já saírem consistentes com o prestador escolhido.
+    // Filtro de Prestador — aplicado ANTES de separar aprovadas/pendentes.
+    // Regra do titular (10/12/2026): o valor vai para o prestador VINCULADO à
+    // limpeza (atribuição pontual → padrão do imóvel), nunca para quem clicou
+    // em "Finalizar Limpeza"; quem concluiu só decide quando não há vínculo.
     let all = rawAll;
     if (data.providerNames && data.providerNames.length > 0) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const rowPropIds = Array.from(new Set(rawAll.map((r) => r.property_id)));
+      const { data: ownerRows } = await supabaseAdmin
+        .from("properties")
+        .select("owner_id")
+        .in("id", rowPropIds);
+      const accountIds = Array.from(
+        new Set(((ownerRows ?? []) as Array<{ owner_id: string | null }>).map((o) => o.owner_id).filter((v): v is string => !!v)),
+      );
+      const [{ data: links }, { data: provs }] = await Promise.all([
+        supabaseAdmin.from("property_providers").select("property_id, provider_id").in("property_id", rowPropIds),
+        accountIds.length > 0
+          ? supabaseAdmin
+              .from("service_providers")
+              .select("id, member_user_id, name, trade_name")
+              .in("account_owner_id", accountIds)
+          : Promise.resolve({ data: [] as Array<{ id: string; member_user_id: string | null; name: string | null; trade_name: string | null }> }),
+      ]);
+      const provNameById = new Map<string, string>();
+      const provIdByUser = new Map<string, string>();
+      for (const pr of (provs ?? []) as Array<{ id: string; member_user_id: string | null; name: string | null; trade_name: string | null }>) {
+        const label = (pr.trade_name || pr.name || "").trim();
+        if (label) provNameById.set(pr.id, label);
+        if (pr.member_user_id) provIdByUser.set(pr.member_user_id, pr.id);
+      }
+      const defaultByProperty = new Map<string, string>();
+      for (const l of (links ?? []) as Array<{ property_id: string; provider_id: string }>)
+        if (!defaultByProperty.has(l.property_id) && provNameById.has(l.provider_id))
+          defaultByProperty.set(l.property_id, l.provider_id);
+      const { resolveCleaningProviderId } = await import("@/lib/cleaning-provider-attribution");
       const wanted = new Set(data.providerNames);
       const wantsNone = wanted.has(NO_PROVIDER_LABEL);
       all = rawAll.filter((r) => {
-        const name = r.cleaning_done_by ? providerNameByUser.get(r.cleaning_done_by) : undefined;
+        const providerId = resolveCleaningProviderId({
+          assignedProviderId: r.assigned_provider_id && provNameById.has(r.assigned_provider_id) ? r.assigned_provider_id : null,
+          propertyProviderId: defaultByProperty.get(r.property_id) ?? null,
+          doneByProviderId: r.cleaning_done_by ? (provIdByUser.get(r.cleaning_done_by) ?? null) : null,
+        });
+        const name = providerId ? provNameById.get(providerId) : undefined;
         return name ? wanted.has(name) : wantsNone;
       });
     }
