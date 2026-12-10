@@ -40,7 +40,17 @@ for nome, retira in (('sem_smtp', ['smtp']), ('sem_basic', ['basic']), ('sem_amb
     for k in d: out.append((nome, k.split('|')[1], k.split('|')[2], base_n.get(k), n.get(k)))
     res[nome] = {'nomes_alterados': {f: sum(1 for k in d if k.split('|')[1] == f) for f in ('v3', 'inventario', 'sonda')},
                  'anotacoes_298_diferentes': {m: len(base_c[m] ^ c[m]) for m in c}}
+# casos de léxico consolidados (af6f3f8): classe esperada com o léxico decidido (Q-LEX-1: sem smtp e basic)
+LX = list(csv.DictReader(open(os.path.join(AQUI, 'casos-lexico-consolidados.tsv'), encoding='utf-8'), delimiter='\t', quoting=csv.QUOTE_NONE))
+A, _ = anotacoes([(str(i), 'select ' + tn.ident(r['nome']), None) for i, r in enumerate(LX)], 'on', None, variante(['smtp', 'basic']))
+ob = {a['id']: a['classe'] for a in A if a['componente'] == 'NOME' and json.loads(a['evidencia'])['ref'] == 'k2' and json.loads(a['evidencia'])['leitura'] == 'on'}
+lx_falhas = 0
+for i, r in enumerate(LX):
+    ok = ob.get(str(i)) == r['classe_esperada']; lx_falhas += not ok
+    out.append(('caso_lexico', 'sem_ambos', r['nome'], r['classe_esperada'], ob.get(str(i)) or '-') + (() if ok else ('FALHA',)))
+res['casos_lexico_consolidados'] = {'total': len(LX), 'falhas': lx_falhas}
 txt = ''.join('\t'.join(map(str, x)) + '\n' for x in out)
 if len(sys.argv) > 1: open(sys.argv[1], 'w', encoding='utf-8').write(txt)
 print(txt); print(json.dumps(res, indent=1))
-assert all(v['nomes_alterados']['v3'] == 0 and v['nomes_alterados']['inventario'] == 0 and not any(v['anotacoes_298_diferentes'].values()) for v in res.values())
+assert lx_falhas == 0
+assert all(v['nomes_alterados']['v3'] == 0 and v['nomes_alterados']['inventario'] == 0 and not any(v['anotacoes_298_diferentes'].values()) for k, v in res.items() if k.startswith('sem_'))

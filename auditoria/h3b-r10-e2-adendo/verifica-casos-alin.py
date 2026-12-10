@@ -1,4 +1,5 @@
-# Ferramenta de DESENHO (não é teste de comportamento): para cada caso de casos-alin-propostos.tsv, nas sessões
+# Ferramenta de DESENHO (não é teste de comportamento): para cada caso de casos-alin-propostos.tsv (41, 9d1e54d) e
+# casos-alin-consolidados.tsv (14, af6f3f8), nas sessões
 # standard_conforming_strings on e off e nas duas leituras léxicas, compara o esperado com
 #   (a) a implementação E2 9124ecb (linha de base: o que ela dá hoje) e
 #   (b) o modelo de referência da regra proposta (modelo_alin.py) aplicado às unidades exportadas da própria E2.
@@ -14,7 +15,8 @@ def cand(c):
     if c.startswith('<pad:'):
         n, resto = c[5:].split('>', 1); return resto + ' /*' + 'x' * int(n) + '*/'
     return c
-C = list(csv.DictReader(open(os.path.join(AQUI, 'casos-alin-propostos.tsv'), encoding='utf-8'), delimiter='\t', quoting=csv.QUOTE_NONE))
+C = [c for f in ('casos-alin-propostos.tsv', 'casos-alin-consolidados.tsv')
+     for c in csv.DictReader(open(os.path.join(AQUI, f), encoding='utf-8'), delimiter='\t', quoting=csv.QUOTE_NONE)]
 ent = [(c['id'], c['texto'], cand(c['candidata']), 'sql') for c in C]
 saida = []; tot = collections.Counter()
 for scs in ('on', 'off'):
@@ -30,13 +32,12 @@ for scs in ('on', 'off'):
             m = M.novo(r)
             mod = m[0] + (' ' + (m[1] or '') if m[0] == 'INDETERMINADO' else f' {m[3]}/{m[2]}')
             esp = c['esperado_classe'] + (' ' + c['esperado_motivo'] if c['esperado_classe'] == 'INDETERMINADO' else ' ' + c['esperado_valor'])
-            mc = M.novo(r, 'C'); modc = mc[0] + (' ' + (mc[1] or '') if mc[0] == 'INDETERMINADO' else f' {mc[3]}/{mc[2]}')
             ok_mod = mod == esp
             ok_atual = r['classe'] == c['esperado_classe'] and (r['classe'] == 'INDETERMINADO' or r['n_cob'] + '/' + r['n_lit'] == c['esperado_valor'])
             saida.append((c['id'], scs, r['modo'], esp, atual + (' ' + r['motivo'] if r['motivo'] else ''), mod,
-                          'OK' if ok_mod else 'FALHA', 'igual' if ok_atual else 'DIFERE', modc))
+                          'OK' if ok_mod else 'FALHA', 'igual' if ok_atual else 'DIFERE'))
             tot['modelo_' + ('ok' if ok_mod else 'falha')] += 1; tot['9124ecb_' + ('igual' if ok_atual else 'difere')] += 1
-cab = ('id', 'sessao', 'leitura', 'esperado', 'implementacao_9124ecb', 'modelo_regra_proposta', 'modelo_x_esperado', '9124ecb_x_esperado', 'modelo_variante_C')
+cab = ('id', 'sessao', 'leitura', 'esperado', 'implementacao_9124ecb', 'modelo_regra_consolidada', 'modelo_x_esperado', '9124ecb_x_esperado')
 txt = '\t'.join(cab) + '\n' + ''.join('\t'.join(map(str, s)) + '\n' for s in saida)
 if len(sys.argv) > 1: open(sys.argv[1], 'w', encoding='utf-8').write(txt)
 print(txt); print(dict(tot))
