@@ -12,7 +12,7 @@ ok=0; falha=0
 quieto() { "$@" >/dev/null 2>&1; }
 passo() { if "$@"; then ok=$((ok+1)); echo "OK    $*" | cut -c1-160; else falha=$((falha+1)); echo "FALHA $*" | cut -c1-160; fi; }
 nega() { ! "$@"; }
-confere() { [ "$OUT" = . ] || cmp -s "$OUT/$1" "$1"; }
+confere() { [ -s "$1" ] && { [ "$OUT" = . ] || cmp -s "$OUT/$1" "$1"; }; }
 echo "commit: $(git rev-parse HEAD)"; echo "modo: ${MODO:-estrito}"
 # 1. E1 e E2 (9124ecb) intactas; congelamentos anteriores e novos intactos
 passo git -C "$RAIZ" diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2

@@ -8,7 +8,7 @@
 # sensível (§3 do desenho da E3); as projeções abaixo seguem isso à mão, uma por registro, e estão escritas no arquivo.
 # Uso: E4DIR=<auditoria/h3b-r10-e4-desenho de 042cb04> AUD=<auditoria/ de 2e59ed3> PSQL=... python3 -I -B simula-s4-familia.py [saida.tsv]
 import os, sys, csv
-E4DIR = os.environ['E4DIR']; AUD = os.environ['AUD']; SAIDA = sys.argv[1] if len(sys.argv) > 1 else None
+E4DIR = os.environ['E4DIR']; AUD = os.environ['AUD']; SAIDA = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else None
 os.chdir(E4DIR); sys.argv = [sys.argv[0], AUD]; sys.path.insert(0, E4DIR)
 import motor_r9_e4 as H
 sys.path.insert(0, f'{AUD}/h3b-r10-desenho-v5'); import oraculo_c2_v5 as V5

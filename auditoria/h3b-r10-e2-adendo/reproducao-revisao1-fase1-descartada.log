@@ -1,0 +1,23 @@
+# Fase 1 descartada: simula-s4-familia.py gravou a saída na pasta da E4 (caminho relativo depois de chdir) e confere() não exigia o arquivo. Corrigido no commit seguinte.
+commit: a562da58b2ab8dc98fe4fb34d823cfc607f20527
+modo: gerar
+OK    git -C /tmp/e2a diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    git -C /tmp/e2a diff --quiet 9d1e54d HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-propostos.tsv
+OK    git -C /tmp/e2a diff --quiet af6f3f8 HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-consolidados.tsv auditoria/h3b-r10-e2-adendo/casos-lexico-consolidados
+OK    git -C /tmp/e2a diff --quiet 6ae7340 HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-revisao1.tsv
+OK    quieto python3 -I -B verifica-casos-alin.py ./resultado-casos-alin.tsv
+OK    confere resultado-casos-alin.tsv
+OK    quieto python3 -I -B valida-ref-alin.py ./resultado-valida-ref-alin.tsv
+OK    confere resultado-valida-ref-alin.tsv
+OK    confere resultado-valida-ref-alin.json
+OK    quieto python3 -I -B verifica-casos-revisao1.py ./resultado-casos-revisao1.tsv
+OK    confere resultado-casos-revisao1.tsv
+OK    quieto python3 -I -B mutantes-ref-alin.py ./resultado-mutantes-ref-alin.tsv
+OK    confere resultado-mutantes-ref-alin.tsv
+OK    quieto python3 -I -B /tmp/e2a/auditoria/h3b-r10-e2-adendo/simula-s4-familia.py ./resultado-simula-s4-familia.tsv
+OK    confere resultado-simula-s4-familia.tsv
+OK    quieto env -C . python3 -I -B /tmp/e2a/auditoria/h3b-r10-e2-adendo/analisa-c01-oraculo.py ./resultado-c01-oraculo.tsv
+OK    confere resultado-c01-oraculo.tsv
+OK    nega quieto env -C /tmp/tmp.bLGNu265Ws AUD=/tmp/tmp.bLGNu265Ws python3 -I -B /tmp/e2a/auditoria/h3b-r10-e2-adendo/analisa-c01-oraculo.py
+OK    sha256sum -c --quiet SHA256SUMS
+resultado: 19 OK, 0 FALHA
