@@ -45,6 +45,19 @@ export function PropertiesDotPlot({ rows, onSelect }: { rows: Row[]; onSelect?: 
                     onSelect && "cursor-pointer hover:bg-muted/40 px-2 -mx-2",
                   )}
                   onClick={() => onSelect?.(r.id)}
+                  role={onSelect ? "button" : undefined}
+                  tabIndex={onSelect ? 0 : undefined}
+                  aria-label={onSelect ? `Ver detalhes de engajamento de ${r.name}` : undefined}
+                  onKeyDown={
+                    onSelect
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onSelect(r.id);
+                          }
+                        }
+                      : undefined
+                  }
                 >
                   <div className="min-w-0">
                     <div className="text-sm font-medium truncate" title={r.name}>{r.name}</div>
