@@ -32,7 +32,7 @@ export async function limparCachesDoNavegador(): Promise<void> {
   try {
     navigator.serviceWorker.controller?.postMessage({ tipo: "ci-limpar-cache" });
   } catch {
-    /* segue para a limpeza direta */
+    /* silent — service worker controller may not be active */
   }
   // Direto também: se nenhum service worker estiver no comando, a mensagem
   // acima cai no vazio e os caches ficariam lá.
@@ -42,7 +42,7 @@ export async function limparCachesDoNavegador(): Promise<void> {
       await Promise.all(nomes.filter((n) => n.startsWith("ci-")).map((n) => caches.delete(n)));
     }
   } catch {
-    /* nada a fazer */
+    /* silent — cache storage API may fail or be restricted */
   }
 }
 
@@ -54,7 +54,7 @@ export async function desligarOffline(): Promise<void> {
     const regs = await navigator.serviceWorker.getRegistrations();
     await Promise.all(regs.map((r) => r.unregister()));
   } catch {
-    /* nada a fazer */
+    /* silent — service worker registrations may fail */
   }
 }
 
@@ -195,7 +195,7 @@ export function lembrarRota(caminho: string): void {
     if (caminho && caminho !== "/auth" && caminho !== "/")
       window.localStorage.setItem(CHAVE_ROTA, caminho);
   } catch {
-    /* sem localStorage, sem memória de rota — e tudo bem */
+    /* silent — browser storage may be restricted */
   }
 }
 
@@ -203,6 +203,7 @@ export function ultimaRota(): string | null {
   try {
     return window.localStorage.getItem(CHAVE_ROTA);
   } catch {
+    /* silent — browser storage may be restricted */
     return null;
   }
 }
@@ -211,6 +212,6 @@ export function esquecerRota(): void {
   try {
     window.localStorage.removeItem(CHAVE_ROTA);
   } catch {
-    /* nada a fazer */
+    /* silent — browser storage may be restricted */
   }
 }

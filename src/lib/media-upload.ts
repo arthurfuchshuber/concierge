@@ -231,7 +231,7 @@ function tentarUmaVez(params: {
         try {
           xhr.abort();
         } catch {
-          /* já estava morto */
+          /* silent — XHR request already aborted or terminated */
         }
         finalizar({ ok: false, motivo: "tempo", repetivel: true });
       }
@@ -241,7 +241,7 @@ function tentarUmaVez(params: {
       try {
         xhr.abort();
       } catch {
-        /* idem */
+        /* silent — XHR request already aborted or terminated */
       }
       finalizar({ ok: false, motivo: "cancelado", repetivel: false });
     };

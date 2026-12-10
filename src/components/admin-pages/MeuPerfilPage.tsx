@@ -264,13 +264,9 @@ export function MeuPerfilPage() {
             <UField label="Número do CPF">
               <div aria-disabled="true" className={`${UROW} cursor-not-allowed text-muted-foreground`}>
                 <span className="min-w-0 truncate">{cpfDigits ? formatCPF(cpfDigits) : "—"}</span>
-                <span
-                  role="button"
-                  aria-label="Alteração apenas via suporte"
-                  title="Alteração apenas via suporte"
-                  className="flex cursor-help text-[var(--faint)]"
-                >
-                  <Lock className="size-3.5" />
+                <span title="Alteração apenas via suporte" className="flex cursor-help text-[var(--faint)]">
+                  <Lock className="size-3.5" aria-hidden="true" />
+                  <span className="sr-only">Alteração apenas via suporte</span>
                 </span>
               </div>
             </UField>

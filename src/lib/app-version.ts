@@ -27,7 +27,7 @@ export function registerReloadAttempt(serverId: string, now = Date.now()): boole
     }
     window.sessionStorage.setItem(RELOAD_FLAG, JSON.stringify({ id: serverId, n: st.n + 1, at: now }));
   } catch {
-    /* sem sessionStorage (modo privado/iOS): recarrega mesmo assim */
+    /* silent — browser storage may be restricted */
   }
   return true;
 }
@@ -69,7 +69,7 @@ export async function dropStaleAppShell(): Promise<void> {
       });
     }
   } catch {
-    /* segue */
+    /* silent — service worker messaging may fail */
   }
   try {
     if (typeof caches !== "undefined") {
@@ -81,7 +81,7 @@ export async function dropStaleAppShell(): Promise<void> {
       );
     }
   } catch {
-    /* segue para a recarga */
+    /* silent — cache storage API may fail or be restricted */
   }
   try {
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
@@ -89,7 +89,7 @@ export async function dropStaleAppShell(): Promise<void> {
       await reg?.update().catch(() => {});
     }
   } catch {
-    /* segue para a recarga */
+    /* silent — service worker update may fail or be offline */
   }
 }
 

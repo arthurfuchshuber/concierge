@@ -410,13 +410,13 @@ function ExplorePage() {
         const c = await fetchCounts({ data: { slug } });
         if (alive) setEngCounts(c.counts);
       } catch {
-        /* silencioso */
+        /* silent — POI engagement fetch is non-blocking */
       }
       try {
         const rx = await fetchReactions({ data: { slug, anon_id: getAnonIdClient() } });
         if (alive) setEngReactions(rx.reactions);
       } catch {
-        /* silencioso */
+        /* silent — POI engagement fetch is non-blocking */
       }
     })();
     return () => {

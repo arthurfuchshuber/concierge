@@ -54,7 +54,7 @@ export function friendlyErrorMessage(
       if (inner) msg = inner;
       else return "Verifique os campos preenchidos e tente novamente.";
     } catch {
-      /* segue */
+      /* silent — message is not a valid JSON string */
     }
   }
 
