@@ -33,7 +33,16 @@ apresentar contraexemplos próprios. Não se limite aos casos do autor.
 | `reproduz-pacote.sh` | reprodução autocontida, sem git |
 | `MANIFESTO.sha256` | hash de todos os arquivos do pacote |
 
-## 3. Commits (branch local `auditoria/h3b-r10-e2-adendo-alin`, sem push)
+## 3. Commits
+
+A branch `auditoria/h3b-r10-e2-adendo-alin` está **publicada no GitHub** (repositório `arthurfuchshuber/concierge`),
+com todos os commits preservados:
+<https://github.com/arthurfuchshuber/concierge/tree/auditoria/h3b-r10-e2-adendo-alin>
+
+HEAD original publicado em 11/12/2026: `9fb12987180e4c5ae3f05e1375fcdd94797f2b8d`. Nenhum PR foi aberto e nada
+foi integrado à `main`.
+
+Sequência real desta etapa, conferida com `git log --oneline 4c24a72..9fb1298` (mais antigo primeiro):
 
 | commit | conteúdo |
 |---|---|
@@ -41,11 +50,19 @@ apresentar contraexemplos próprios. Não se limite aos casos do autor.
 | 2917232 | congelamento dos 59 casos F-1/F-2, antes de qualquer modelo ou medição |
 | d5a23e9 | congelamento AP2, antes de rodar |
 | 7ba62f3 | conteúdo da correção F-1/F-2 |
-| 69c8762 | fase 1 (MODO=gerar), 24/24 |
-| 8dd08ed | fase 2 (estrito, clone limpo), 24/24 |
-| 860fa4f | congelamento corretivo de F1-17, antes de qualquer nova execução |
+| 69c8762 | fase 1 (MODO=gerar no conteúdo 7ba62f3), 24/24 |
+| 8dd08ed | fase 2 (estrito, clone limpo de 69c8762), 24/24, e SHA256SUMS |
+| 860fa4f | congelamento corretivo de F1-17, antes de qualquer nova execução; original preservado |
 | 1c8270b | adendo de decisões, TA-1 vigente, casos vigentes 61/61 |
-| (pacote, fases) | ver `codigo/reproducao-decisoes-fase*.log` na branch e a mensagem de entrega |
+| 7475f8b | este pacote e o verificador da etapa (`verifica-decisoes-e2.sh`); reprodução do pacote em cluster novo 19/19 |
+| f6da320 | fase 1 (MODO=gerar em 7475f8b), 14/14 |
+| b1580ab | inclui os 11 logs de `codigo/` que o `.gitignore` (`*.log`) deixara fora; registra a fase 2 que falhou em f6da320 (12/15) |
+| fcadf7a | fase 1 refeita em b1580ab (MODO=gerar), 14/14 |
+| 9fb1298 | fase 2 (estrito, clone limpo de fcadf7a), 15/15, e SHA256SUMS: **HEAD original publicado** |
+
+Depois de 9fb1298 entrou só uma correção documental deste `LEIA-ME.md` (esta seção) e do `MANIFESTO.sha256`. Nenhum
+caso, oráculo, modelo, script, resultado, log ou evidência mudou. Confira com
+`git diff --stat 9fb1298 HEAD`, que deve listar apenas esses dois arquivos.
 
 ## 4. Reprodução
 
