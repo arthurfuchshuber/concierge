@@ -1,0 +1,26 @@
+== pré-validação PG 17.6 · b9fbeeafb1a0b1c97465aca6d73fa5a09634f922 · modo estrito · 2026-12-11T18:57:25Z
+OK   SHA256SUMS de h3b-r10-e2-revisao3 (intacta)
+OK   SHA256SUMS de h3b-r10-e2-p6 (intacta)
+OK   SHA256SUMS de h3b-r10-e2-adendo (intacta)
+OK   SHA256SUMS de h3b-r10-e2-consolidacao (intacta)
+OK   casos e expectativas iguais ao congelamento efe942b
+OK   passo 1: PostgreSQL 17.6 da tag REL_17_6 (7885b94) isolado em /opt/pg17, porta 5437; fixtures copiadas
+E-1 códigos de token 17.6 = pgscan.c: OK | demais: {'TYPECAST': '268', 'DOT_DOT': '269', 'COLON_EQUALS': '270', 'EQUALS_GREATER': '271', 'LESS_EQUALS': '272', 'GREATER_EQUALS': '273', 'ABORT_P': '275'}
+t3 (UTF8 C.UTF-8): restaurado, avisos 0
+t9 (UTF8 C.UTF-8): restaurado, avisos 0
+tpol (SQL_ASCII C): restaurado, avisos 0
+t_lexer (UTF8 C.UTF-8): restaurado, avisos 0
+oraculo 17 ok: PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit / [[0, 6, 649, "select"], [7, 19, 261, "ab"]]
+passo 1: PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit | 170006 | UTF8 | scs on
+OK   passo 2: códigos de token do gram.h 17.6 = pgscan.c; oráculo compilado contra o 17.6
+OK   passos 4–5: 17 casos de \v e R4e (lexer real 16 e 17, modelo)
+OK   passo 3: diferencial modelo x core_yylex 17.6, on e off: 0 divergência
+OK   passo 3b: lexer real 16.16 x 17.6: toda mudança de fronteira contém \v
+OK   passo 6: linha de base rodou no servidor 17.6
+OK   passo 6: linha de base P6 da R9 atual no 17.6 = referência
+OK   passo 6: testes negativos P6 no 17.6 (40/40)
+OK   adendo: reconstituição determinística da 1ª execução (R07 e classificação 16 x 17)
+OK   adendo: controles C0 e L0 iguais aos resultados vigentes
+OK   resultados regenerados idênticos aos commitados
+OK   SHA256SUMS da pasta
+== falhas: 0
