@@ -1,0 +1,13 @@
+id	grupo	campo	coluna	texto	candidata	esperado_estado	esperado_regra	esperado_texto	esperado_cm	metadados_original	segredo	deve_aparecer	justificativa
+CX3-01	CX3	qual		(x = 1)-- c	-	OMITIDO_PC1	R4e	OM	null	-			\v fora de literal: símbolo no PG 16, espaço no PG 17
+CX3-02	CX3	qual		(x = 'ab') -- c	-	MASCARADO_PC1	R6	(x = 'ab') -- comentário omitido	1	-			\v dentro de literal é conteúdo nas duas versões
+CX3-03	CX3	qual		(x = 1f) -- c	-	OMITIDO_PC1	R4e	OM	null	-			lixo depois de número (PG >= 15 rejeita)
+CX3-04	CX3	qual		(x = 1_000) -- c	-	MASCARADO_PC1	R6	(x = 1_000) -- comentário omitido	1	-			número com sublinhado é válido no PG 16
+CX3-05	CX3	qual		(x = 1.5e3$a) -- c	-	OMITIDO_PC1	R3	OM	null	-			numeric_junk: 1.5 seguido do identificador e3$a (a E1 já recusa antes: R3)
+CX3-06	CX3	qual		(x = 0x1F) -- c	-	MASCARADO_PC1	R6	(x = 0x1F) -- comentário omitido	1	-			hexadecimal válido (empate com integer_junk resolve para o válido)
+CX3-07	CX3	qual		(x = "") -- c	-	OMITIDO_PC1	R4e	OM	null	-			identificador entre aspas vazio é erro no servidor
+CX3-08	CX3	qual		(x = E'\u0041') -- c	-	OMITIDO_PC1	R4e	OM	null	-			escape Unicode em E'' depende da validação do servidor
+CX3-09	CX3	qual		(x = $1f) -- c	-	OMITIDO_PC1	R4e	OM	null	-			param_junk
+CX3-10	CX3	qual		(x = e'a') -- c	-	MASCARADO_PC1	R6	(x = e'a') -- comentário omitido	1	-			prefixo e minúsculo depois de espaço
+CX3-11	CX3	qual		(x = $e'a') -- c	-	OMITIDO_PC1	R3	OM	null	-			$e seguido de aspa: a E1 não lexa (R3, falha fechada); o lexer real lê $ e um literal E
+CX3-12	CX3	definicao		CREATE FUNCTION f() RETURNS int LANGUAGE sql AS $function$select 1 -- c{{NL}}$function$	-	MASCARADO_PC1	R6	CREATE FUNCTION f() RETURNS int LANGUAGE sql AS $function$select 1 -- comentário omitido{{NL}}$function$	1	-			\v dentro do comentário de linha é conteúdo do comentário nas duas versões
