@@ -440,7 +440,7 @@ def main():
     H = lambda p: sha(open(os.path.join(AQUI, p), 'rb').read())
     res = {'servidor': tag, 'server_version_num': srv, 'modelo_VERSAO': N.VERSAO,
            'sha256': {p: H(p) for p in ('engine-pc1.sql', 'c2sql.py', 'c3sql.py', 'build-pc1.py', 'testa-c4.py', 'pc1r_l1_ref.py', 'alin_ref3.py', 'casos-l1.tsv')
-                      | {f'bloco{n}-pc1.sql': H(f'bloco{n}-pc1.sql') for n in range(1, 5)}},
+                      + tuple(f'bloco{n}-pc1.sql' for n in range(1, 5))},
            'sha256_emula_pc1r3': sha(open(os.path.join(R3DIR, 'emula_pc1r3.py'), 'rb').read()), 'T9': {}, 'T10': {}, 'T11': {}, 'T12': {}, 'tempos_s': {}}
     rnd = random.Random(4)
     pops = {'PC': C2.pop_pc()}
