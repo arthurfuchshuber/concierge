@@ -1,0 +1,157 @@
+{
+ "RESULTADO": "APROVADO",
+ "T4": {
+  "DF/off": {
+   "divergencias": 0,
+   "exemplos_div": [],
+   "explicadas": [
+    "('definicao', \"$function$E'||-*)\\t( \\\\\\n1_0\\t\\ra--'\", ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4c'))",
+    "('qual', \"$function$E'||-*)\\t( \\\\\\n1_0\\t\\ra--'\", ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4c'))"
+   ],
+   "explicadas_lexer_e1": 2,
+   "itens": 33814,
+   "tempo_s": 47.3
+  },
+  "DF/on": {
+   "divergencias": 0,
+   "exemplos_div": [],
+   "explicadas": [
+    "('definicao', \"$function$E'||-*)\\t( \\\\\\n1_0\\t\\ra--'\", ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4c'))",
+    "('qual', \"$function$E'||-*)\\t( \\\\\\n1_0\\t\\ra--'\", ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4c'))"
+   ],
+   "explicadas_lexer_e1": 2,
+   "itens": 33814,
+   "tempo_s": 47.78
+  },
+  "FZ/off": {
+   "divergencias": 0,
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_lexer_e1": 0,
+   "itens": 63953,
+   "tempo_s": 221.8
+  },
+  "FZ/on": {
+   "divergencias": 0,
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_lexer_e1": 0,
+   "itens": 63953,
+   "tempo_s": 225.1
+  },
+  "PC/off": {
+   "divergencias": 0,
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_lexer_e1": 0,
+   "itens": 394,
+   "tempo_s": 6.45
+  },
+  "PC/on": {
+   "divergencias": 0,
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_lexer_e1": 0,
+   "itens": 394,
+   "tempo_s": 6.55
+  },
+  "RI/off": {
+   "divergencias": 0,
+   "exemplos_div": [],
+   "explicadas": [
+    "('definicao', '\"\"1_0\\x0b\\nN\\'--\\'\\n\\'/**/1e1_0--\\\\0041$1.5E\\'1e+ée\\'\\\\\\n$1a1_0u&\"\\n1..\\x0c\\nE\\'', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('qual', '\"\"1_0\\x0b\\nN\\'--\\'\\n\\'/**/1e1_0--\\\\0041$1.5E\\'1e+ée\\'\\\\\\n$1a1_0u&\"\\n1..\\x0c\\nE\\'', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('definicao', \"1e+/B'/*/'/*\\\\+00end;*/E'\\\\\\nX' 1_00x1F0b20x1F'\\n'\\\\Ué\", ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('qual', \"1e+/B'/*/'/*\\\\+00end;*/E'\\\\\\nX' 1_00x1F0b20x1F'\\n'\\\\Ué\", ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('definicao', ';\\x0c \\'\\n\\'1..N\\'\\\\0041AS\\'\\n\\'é\"/--\\\\\\nbegin $a$-- c\\nASB\\'1e5$1;', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('qual', ';\\x0c \\'\\n\\'1..N\\'\\\\0041AS\\'\\n\\'é\"/--\\\\\\nbegin $a$-- c\\nASB\\'1e5$1;', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('definicao', 'E\\';\\'\\'-1./*/$function$\\r.5\\x0c\\\\U\\\\0041\\\\u\\r*/*/1_0\"UESCAPEend;\\\\\\n/*1../**/-- c\\ne\\'\\x0c', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('qual', 'E\\';\\'\\'-1./*/$function$\\r.5\\x0c\\\\U\\\\0041\\\\u\\r*/*/1_0\"UESCAPEend;\\\\\\n/*1../**/-- c\\ne\\'\\x0c', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))"
+   ],
+   "explicadas_lexer_e1": 8,
+   "itens": 33838,
+   "tempo_s": 119.22
+  },
+  "RI/on": {
+   "divergencias": 0,
+   "exemplos_div": [],
+   "explicadas": [
+    "('definicao', '\"\"1_0\\x0b\\nN\\'--\\'\\n\\'/**/1e1_0--\\\\0041$1.5E\\'1e+ée\\'\\\\\\n$1a1_0u&\"\\n1..\\x0c\\nE\\'', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('qual', '\"\"1_0\\x0b\\nN\\'--\\'\\n\\'/**/1e1_0--\\\\0041$1.5E\\'1e+ée\\'\\\\\\n$1a1_0u&\"\\n1..\\x0c\\nE\\'', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('definicao', \"1e+/B'/*/'/*\\\\+00end;*/E'\\\\\\nX' 1_00x1F0b20x1F'\\n'\\\\Ué\", ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('qual', \"1e+/B'/*/'/*\\\\+00end;*/E'\\\\\\nX' 1_00x1F0b20x1F'\\n'\\\\Ué\", ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('definicao', ';\\x0c \\'\\n\\'1..N\\'\\\\0041AS\\'\\n\\'é\"/--\\\\\\nbegin $a$-- c\\nASB\\'1e5$1;', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('qual', ';\\x0c \\'\\n\\'1..N\\'\\\\0041AS\\'\\n\\'é\"/--\\\\\\nbegin $a$-- c\\nASB\\'1e5$1;', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('definicao', 'E\\';\\'\\'-1./*/$function$\\r.5\\x0c\\\\U\\\\0041\\\\u\\r*/*/1_0\"UESCAPEend;\\\\\\n/*1../**/-- c\\ne\\'\\x0c', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))",
+    "('qual', 'E\\';\\'\\'-1./*/$function$\\r.5\\x0c\\\\U\\\\0041\\\\u\\r*/*/1_0\"UESCAPEend;\\\\\\n/*1../**/-- c\\ne\\'\\x0c', ('OMITIDO_PC1', 'R3'), ('OMITIDO_PC1', 'R4e'))"
+   ],
+   "explicadas_lexer_e1": 8,
+   "itens": 33838,
+   "tempo_s": 120.28
+  }
+ },
+ "T5": {
+  "off": {
+   "falhas": [],
+   "fora_da_entrada_R1_R2": [
+    [
+     "NG-10",
+     "R1"
+    ],
+    [
+     "NG-12",
+     "R2"
+    ]
+   ],
+   "itens": 33,
+   "tempo_s": 8.74
+  },
+  "on": {
+   "falhas": [],
+   "fora_da_entrada_R1_R2": [
+    [
+     "NG-10",
+     "R1"
+    ],
+    [
+     "NG-12",
+     "R2"
+    ]
+   ],
+   "itens": 33,
+   "tempo_s": 9.06
+  }
+ },
+ "T6": {
+  "off": {
+   "itens": 394,
+   "lotes_diferentes": 0,
+   "tempo_motor_s": 6.98
+  },
+  "on": {
+   "itens": 394,
+   "lotes_diferentes": 0,
+   "tempo_motor_s": 6.9
+  }
+ },
+ "modelo_VERSAO": 160016,
+ "populacoes": {
+  "DF": 33814,
+  "FZ": 63953,
+  "PC": 394,
+  "RI": 33838
+ },
+ "server_version_num": 160016,
+ "servidor": "16.16",
+ "sha256": {
+  "alin_ref3.py": "b46eb9b9e74a9a730281af86dd1038e8dab7d2af347e4a2b0ab1dfdcdfef43c9",
+  "build-pc1.py": "97f50c071e6f1d74730de4e24ed4e5a23a98803bdf64b4c8a851a04db976859a",
+  "c2sql.py": "9884077f4da12f7a92e5ba18875f90eb6843578543a2268ae5e8110695102d67",
+  "casos-l1-limites.tsv": "81d268117fb6de034bbff33126bac022b2c4fd106354764175a472a81028a25c",
+  "casos-l1.tsv": "80b78670880c0a18b6ba64a8edca17fb6679f6885b15aeb285b371bc97815e9f",
+  "engine-pc1.sql": "664f2dec8df01f6fd447709840d270a90c5ed3f9a97327394600db798256f990",
+  "pc1r_l1_ref.py": "3cfce852c8d1c275a4172730d20f706269e18ffaeec47de7233f1e10010f2b99",
+  "testa-c2.py": "be33ab6ec5ca0cd781dec4a98fd8d5cfa1cfc0cb011f66bd344019fc268122dd"
+ },
+ "sha256_fuzz_revisao3": "089763aa6d6f3db5e56541998a0fc201b8eb9686414200a860ea5b48d967ece5"
+}
