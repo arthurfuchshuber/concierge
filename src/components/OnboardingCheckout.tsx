@@ -149,7 +149,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
           <p className="ds-body text-muted-foreground mt-2 max-w-lg mx-auto">
             {step === 1
               ? "Usamos isso pra identificar sua conta com segurança. Cada CPF/CNPJ só pode ter uma conta."
-              : `Um plano com tudo incluso, cobrado por anúncio conectado. Vencimento todo dia ${BILLING_ANCHOR_DAY}.`}
+              : `Um plano com tudo incluso. Cobrado por imóvel físico gerenciado. Vencimento todo dia ${BILLING_ANCHOR_DAY}.`}
           </p>
         </div>
 
@@ -229,7 +229,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
           </div>
         ) : (
           <div className="grid lg:grid-cols-[1fr_1.4fr] gap-5 lg:gap-6">
-            {/* Tabela por anúncio */}
+            {/* Tabela por imóvel físico */}
             <div className="space-y-1.5">
               <button type="button"
                 onClick={() => setStep(1)}
@@ -248,8 +248,17 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                   </div>
                 ))}
               </div>
-              <div className="ds-meta flex items-center gap-1.5 px-1 pt-1.5">
-                <ShieldCheck className="size-3.5" /> Tudo incluso · anúncio desativado deixa de ser cobrado
+              <p data-testid="billing-per-property" className="ds-meta min-w-0 break-words px-1 pt-1.5">
+                <strong className="font-semibold text-foreground">Cobrado por imóvel físico gerenciado.</strong> Conecte quantas plataformas quiser (Airbnb, Booking, etc.) sem custo adicional por canal. Unidades gêmeas contam como imóvel adicional.
+              </p>
+              <div
+                data-testid="refund-guarantee"
+                className="flex min-w-0 items-start gap-2 rounded-xl border border-success/30 bg-success/10 px-3 py-2.5 text-xs leading-snug text-foreground"
+              >
+                <ShieldCheck className="mt-px size-4 shrink-0 text-success" aria-hidden="true" />
+                <span className="min-w-0 break-words">
+                  <strong className="font-semibold">Garantia de 7 dias:</strong> qualquer imóvel desativado em até 7 dias da sua 1ª ativação é estornado automaticamente no seu cartão.
+                </span>
               </div>
               {onSignOut && (
                 <button type="button"
@@ -268,7 +277,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                   <CreditCard className="size-4 text-muted-foreground" />
                   <span className="ds-card-title">Pagamento</span>
                 </div>
-                <span className="text-sm font-semibold tabular-nums">{b?.courtesy ? "Cortesia" : "R$ 119/anúncio"}</span>
+                <span className="text-sm font-semibold tabular-nums">{b?.courtesy ? "Cortesia" : "R$ 119/imóvel"}</span>
               </div>
 
               {docCheck?.ok && (
@@ -297,7 +306,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                     ? "Sua conta tem cortesia total combinada com a ConciergeIA. O cartão fica salvo e nada é cobrado."
                     : b?.courtesyUntil
                       ? `Carência combinada até ${new Date(b.courtesyUntil).toLocaleDateString("pt-BR")}. O cartão fica salvo e a primeira cobrança é nessa data.`
-                      : `Proporcional de hoje até ${ddmm(anchor)}. Depois, todo dia ${BILLING_ANCHOR_DAY}, o valor dos seus anúncios ativos (mínimo R$ 357).`}
+                      : `Proporcional de hoje até ${ddmm(anchor)}. Depois, todo dia ${BILLING_ANCHOR_DAY}, o valor dos seus imóveis ativos (mínimo R$ 357).`}
                 </p>
               </div>
 

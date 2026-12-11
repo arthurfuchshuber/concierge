@@ -6499,7 +6499,7 @@ function EmptyOccupancyBody() {
       </span>
       <b className="max-w-full truncate text-[14px] font-bold">Seus imóveis aparecem aqui</b>
       <p className="max-w-[360px] text-[12.5px] leading-[1.55] text-muted-foreground">
-        Reservas, bloqueios e imóveis livres aparecem aqui após a importação dos anúncios.
+        Boas-vindas ao ConciergeIA! Cadastre seu primeiro imóvel ou conecte sua conta do Airbnb: reservas, bloqueios e imóveis livres aparecem aqui logo depois.
       </p>
     </div>
   );

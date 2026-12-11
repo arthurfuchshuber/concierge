@@ -317,3 +317,142 @@ export function cycleMaxFromMetadata(
   if (start === periodStart && Number.isFinite(max) && max > 0) return Math.max(max, quantity);
   return quantity;
 }
+
+// ───────────────── Fase 40: cobrança por IMÓVEL FÍSICO (+ gêmeos) ─────────────────
+//
+// Unidade faturável = imóvel físico ativo da conta, MAIS cada vínculo gêmeo ativo. O número de
+// plataformas/canais ligados ao mesmo imóvel (Airbnb, Booking, Vrbo…) não muda a contagem: 1 imóvel em
+// 4 plataformas = 1 unidade. A tabela por faixas e o piso de 3 unidades continuam os de cima.
+
+/** Unidade gerenciada (o que a Stripe cobra). `primary` = imóvel físico; `twin` = vínculo gêmeo ativo. */
+export type ManagedUnitRef = {
+  kind: "primary" | "twin";
+  propertyId: string;
+  /** Só gêmeo: id do vínculo em `channex_twin_links` (ou o anúncio gêmeo, na falta dele). */
+  twinLinkId?: string | null;
+};
+
+/** Chave única da unidade: o mesmo imóvel conectado a várias plataformas gera sempre a mesma chave. */
+export function managedUnitKey(u: ManagedUnitRef): string {
+  return u.kind === "primary" ? `p:${u.propertyId}` : `t:${u.twinLinkId ?? u.propertyId}`;
+}
+
+/** Remove duplicatas (várias conexões de canal do mesmo imóvel/gêmeo), mantendo a primeira ocorrência. */
+export function dedupeManagedUnits<T extends ManagedUnitRef>(units: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const u of units) {
+    const k = managedUnitKey(u);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(u);
+  }
+  return out;
+}
+
+/** Quantidade de unidades gerenciadas ativas (antes do piso): imóveis distintos + gêmeos distintos. */
+export function countManagedUnits(units: readonly ManagedUnitRef[]): number {
+  return dedupeManagedUnits(units).length;
+}
+
+/** Dia 25 (00:00 de Brasília) imediatamente anterior ao próximo vencimento = início do ciclo atual. */
+export function previousBillingAnchor(fromSeconds: number): number {
+  const next = new Date(nextBillingAnchor(fromSeconds) * 1000);
+  return Date.UTC(next.getUTCFullYear(), next.getUTCMonth() - 1, BILLING_ANCHOR_DAY, ANCHOR_UTC_HOUR) / 1000;
+}
+
+export type ActivationChargeInput = {
+  /** Maior quantidade de unidades já paga no ciclo atual. */
+  paidUnits: number;
+  /** Unidades ativas DEPOIS da ativação. */
+  activeUnitsAfter: number;
+  nowSeconds: number;
+  /** Ciclo atual (padrão: dia 25 anterior → próximo dia 25). */
+  periodStart?: number;
+  periodEnd?: number;
+  terms?: BillingTerms;
+};
+
+export type ActivationCharge = {
+  /** Total a cobrar agora, em centavos (soma de `perUnitCents`). */
+  chargeCents: number;
+  /** Valor de cada unidade nova, na ordem em que passam do já pago (unidade paid+1, paid+2…). */
+  perUnitCents: number[];
+  /** Próximo vencimento (dia 25), em segundos. */
+  nextBillingAnchor: number;
+  /** Dias (arredondados para cima) até o próximo dia 25. */
+  daysRemaining: number;
+};
+
+/**
+ * Cobrança instantânea da ativação: só o que passa do máximo já pago no ciclo, proporcional aos dias que
+ * faltam até o próximo dia 25. Cada unidade nova paga a diferença do total mensal que ela provoca
+ * (ex.: da 1ª à 3ª o piso de R$ 357 já cobre; a 4ª soma R$ 119; numa troca de faixa para baixo a
+ * diferença pode ser zero), então a soma é exatamente o pró-rata da diferença do total mensal.
+ */
+export function calculatePropertyActivationCharge(input: ActivationChargeInput): ActivationCharge {
+  const terms = input.terms ?? STANDARD_TERMS;
+  const end = input.periodEnd ?? nextBillingAnchor(input.nowSeconds);
+  const start = input.periodStart ?? previousBillingAnchor(input.nowSeconds);
+  const daysRemaining = Math.max(0, Math.ceil((end - input.nowSeconds) / 86_400));
+  const paid = Math.max(0, Math.floor(input.paidUnits));
+  const after = Math.max(0, Math.floor(input.activeUnitsAfter));
+  const perUnitCents: number[] = [];
+  if (!terms.courtesy) {
+    for (let k = paid + 1; k <= after; k++) {
+      const diff = monthlyTotalCents(k, terms) - monthlyTotalCents(k - 1, terms);
+      perUnitCents.push(Math.max(0, proratedCents(diff, input.nowSeconds, start, end)));
+    }
+  }
+  return {
+    chargeCents: perUnitCents.reduce((a, b) => a + b, 0),
+    perUnitCents,
+    nextBillingAnchor: end,
+    daysRemaining,
+  };
+}
+
+/** Janela da garantia: 7 dias corridos desde a 1ª ativação. */
+export const REFUND_WINDOW_SECONDS = 7 * 86_400;
+
+export type RefundReason =
+  | "first_activation_7_day_window"
+  | "past_7_days"
+  | "already_refunded_once"
+  | "subsequent_activation"
+  | "no_charge"
+  | "invalid_dates";
+
+export type RefundEvaluation = { eligible: boolean; refundCents: number; reason: RefundReason };
+
+export type RefundInput = {
+  activatedAt: Date | string | number;
+  deactivatedAt: Date | string | number;
+  isFirstActivation: boolean;
+  hasPreviousRefund: boolean;
+  chargeCents: number;
+};
+
+/** Datas: `Date`, ISO ou epoch em milissegundos. */
+function toMs(v: Date | string | number): number {
+  if (v instanceof Date) return v.getTime();
+  if (typeof v === "number") return v;
+  return Date.parse(v);
+}
+
+/**
+ * Estorno automático: só a 1ª ativação histórica do imóvel/gêmeo, nunca estornado antes, desativado em até
+ * 7 dias corridos e com cobrança efetiva. Devolve sempre o valor integral cobrado na ativação.
+ */
+export function evaluatePropertyRefund(input: RefundInput): RefundEvaluation {
+  const no = (reason: RefundReason): RefundEvaluation => ({ eligible: false, refundCents: 0, reason });
+  const a = toMs(input.activatedAt);
+  const d = toMs(input.deactivatedAt);
+  if (!Number.isFinite(a) || !Number.isFinite(d) || d < a) return no("invalid_dates");
+  if (!input.isFirstActivation) return no("subsequent_activation");
+  if (input.hasPreviousRefund) return no("already_refunded_once");
+  if ((d - a) / 1000 > REFUND_WINDOW_SECONDS) return no("past_7_days");
+  const cents = Math.floor(Number(input.chargeCents) || 0);
+  if (cents <= 0) return no("no_charge");
+  return { eligible: true, refundCents: cents, reason: "first_activation_7_day_window" };
+}
