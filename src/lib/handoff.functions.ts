@@ -1695,6 +1695,8 @@ export const listConversationTransferTargets = createServerFn({ method: "POST" }
       .maybeSingle();
     const ownerId = ownerIdOfJoin(conv?.properties);
     if (!ownerId) return { targets: [] };
+    // Security: only someone allowed to respond in this conversation may see the transfer list.
+    await requireChatRespondForConversation(supabase, userId, data.conversationId, ownerId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: members } = await supabaseAdmin

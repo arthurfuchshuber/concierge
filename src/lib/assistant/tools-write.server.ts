@@ -50,9 +50,9 @@ async function storeExport(ctx: AssistantToolContext, ext: "xlsx" | "pdf", bytes
   const mime = ext === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf";
   const up = await st.upload(path, bytes, { contentType: mime, upsert: false });
   if (up.error) return { erro: "Não consegui guardar o arquivo agora. Tente de novo em instantes." };
-  const { data } = await st.createSignedUrl(path, 24 * 3600, { download: path.split("/").pop() });
+  const { data } = await st.createSignedUrl(path, 3600, { download: path.split("/").pop() });
   if (!data?.signedUrl) return { erro: "O arquivo foi gerado, mas não consegui criar o link de download." };
-  return { arquivo: path.split("/").pop(), formato: ext, tamanhoKB: Math.max(1, Math.round(bytes.length / 1024)), link: data.signedUrl, validoPor: "24 horas" };
+  return { arquivo: path.split("/").pop(), formato: ext, tamanhoKB: Math.max(1, Math.round(bytes.length / 1024)), link: data.signedUrl, validoPor: "1 hora" };
 }
 
 export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[] {

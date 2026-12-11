@@ -270,7 +270,7 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
         let csDoc = summary;
         let signers = (summary["signers"] as Array<Record<string, unknown>>) ?? [];
         try {
-          const detail = await cs.csFetch(token, env, `/api/v1/documents/${String(key)}`);
+          const detail = await cs.csFetch(token, env, `/api/v1/documents/${safeClicksignKey(key)}`);
           const d = (detail["document"] ?? detail) as Record<string, unknown>;
           csDoc = { ...summary, ...d };
           const sigs =
@@ -556,7 +556,7 @@ export const getClicksignDocumentUrl = createServerFn({ method: "POST" })
       const detail = await cs.csFetch(
         token,
         "production",
-        `/api/v1/documents/${String(doc.document_key)}`,
+        `/api/v1/documents/${safeClicksignKey(doc.document_key)}`,
       );
       const d = (detail["document"] ?? detail) as Record<string, unknown>;
       const downloads = (d["downloads"] as Record<string, unknown> | undefined) ?? {};
@@ -618,7 +618,7 @@ export const getClicksignDocumentFile = createServerFn({ method: "POST" })
         const detail = await cs.csFetch(
           token,
           "production",
-          `/api/v1/documents/${String(doc.document_key)}`,
+          `/api/v1/documents/${safeClicksignKey(doc.document_key)}`,
         );
         const d = (detail["document"] ?? detail) as Record<string, unknown>;
         const downloads = (d["downloads"] as Record<string, unknown> | undefined) ?? {};
@@ -715,7 +715,7 @@ export const extractClicksignPartyData = createServerFn({ method: "POST" })
         const detail = await cs.csFetch(
           token,
           "production",
-          `/api/v1/documents/${String(doc.document_key)}`,
+          `/api/v1/documents/${safeClicksignKey(doc.document_key)}`,
         );
         const d = (detail["document"] ?? detail) as Record<string, unknown>;
         const dl = (d["downloads"] as Record<string, unknown> | undefined) ?? {};
@@ -921,3 +921,12 @@ export const refreshClicksignStakeholderData = createServerFn({ method: "POST" }
       withAnySignedDoc,
     };
   });
+
+/** Security: ClickSign document keys are UUIDs; anything else never reaches the ClickSign API. */
+function safeClicksignKey(key: unknown): string {
+  const k = String(key ?? "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k)) {
+    throw new Error("Documento ClickSign inválido.");
+  }
+  return k;
+}

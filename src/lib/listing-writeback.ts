@@ -140,7 +140,10 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
 
   // ---- availability
   if (patch.availability && Object.keys(patch.availability).length) {
-    const a = patch.availability;
+    // Security: only the four known availability fields ever reach Channex or the saved listing.
+    const AVAIL_KEYS = ["default_min_nights", "default_max_nights", "booking_lead_time", "max_days_notice"] as const;
+    const a: Any = {};
+    for (const k of AVAIL_KEYS) if ((patch.availability as Any)[k] !== undefined) a[k] = (patch.availability as Any)[k];
     const bad = [
       a.default_min_nights !== undefined && !inRange(a.default_min_nights, 1, 1000) && "estadia mínima",
       a.default_max_nights !== undefined && !inRange(a.default_max_nights, 1, 1000) && "estadia máxima",
@@ -148,7 +151,7 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
       a.max_days_notice !== undefined && !inRange(a.max_days_notice, 0, 1095) && "janela de reservas",
     ].filter(Boolean);
     if (bad.length) errors.push(`Valor fora do limite: ${bad.join(", ")}.`);
-    else if (Object.entries(a).some(([k, v]) => !sameValue(v, cur.availability_rule?.[k])))
+    else if (Object.keys(a).length && Object.entries(a).some(([k, v]) => !sameValue(v, cur.availability_rule?.[k])))
       requests.push({
         operation: "listing_availability_settings",
         method: "PUT",
