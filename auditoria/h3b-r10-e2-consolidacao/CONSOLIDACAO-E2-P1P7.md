@@ -220,18 +220,14 @@ Não libera código.
 
 Sem L0 nada avança. Sem L1 nenhum código é escrito.
 
-## 5. Parecer do autor (não independente)
+## 5. Parecer do autor (não independente) e registro de L0
 
-O desenho da E2 tem, hoje, os sete pareceres independentes favoráveis com ressalvas. Não existe bloqueador técnico de desenho conhecido.
+L0 ACEITO pelo avaliador independente (GPT) na versão `420e7c2`, em 11/12/2026, depois dos ajustes §4.1 e §4.2.
+- O desenho da E2 está formalmente encerrado: P1–P7 aprovados com ressalvas.
+- L0 encerra SOMENTE o desenho.
+- A implementação NÃO está autorizada. L1 depende de autorização expressa do titular.
+- Integração real, TA-12, TA-13 (PostgreSQL 17.6) e reprodução independente seguem pendentes.
+- TA-14 fica fora da E2.
+- Os supersedes estão decididos (sobreposição) e não aplicados.
 
-Ainda não existem:
-- execução no PG 17.6;
-- medida de desempenho real;
-- validação de produção;
-- integração real.
-
-Recomendo:
-1. registrar L0 se o avaliador aceitar esta consolidação;
-2. depois, o titular decidir L1, informando a versão do PostgreSQL de produção e a decisão sobre os supersedes.
-
-Não declaro a implementação autorizada.
+A preparação de L1, ainda sem código, está em `PREPARACAO-L1-E2.md`.
