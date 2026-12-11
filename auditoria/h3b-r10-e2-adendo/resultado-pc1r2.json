@@ -1,0 +1,183 @@
+{
+ "efeito": {
+  "blocos/off/MASCARADO_PC1/R6": 3,
+  "blocos/on/MASCARADO_PC1/R6": 3,
+  "oraculo/off/I2/c2_aprova->aprova": 12,
+  "oraculo/off/I2/c2_aprova->reprova": 7,
+  "oraculo/off/I2/com_supersede_aprova": 7,
+  "oraculo/off/INALTERADO_PC1/R7": 3,
+  "oraculo/off/M2/c2_aprova->aprova": 12,
+  "oraculo/off/M2/c2_aprova->reprova": 7,
+  "oraculo/off/M2/com_supersede_aprova": 7,
+  "oraculo/off/MASCARADO_PC1/R6": 13,
+  "oraculo/off/OMITIDO_PC1/R3": 1,
+  "oraculo/off/OMITIDO_PC1/R4": 1,
+  "oraculo/off/OMITIDO_PC1/R5": 1,
+  "oraculo/on/I2/c2_aprova->aprova": 12,
+  "oraculo/on/I2/c2_aprova->reprova": 7,
+  "oraculo/on/I2/com_supersede_aprova": 7,
+  "oraculo/on/INALTERADO_PC1/R7": 3,
+  "oraculo/on/M2/c2_aprova->aprova": 12,
+  "oraculo/on/M2/c2_aprova->reprova": 7,
+  "oraculo/on/M2/com_supersede_aprova": 7,
+  "oraculo/on/MASCARADO_PC1/R6": 13,
+  "oraculo/on/OMITIDO_PC1/R3": 1,
+  "oraculo/on/OMITIDO_PC1/R4": 1,
+  "oraculo/on/OMITIDO_PC1/R5": 1
+ },
+ "supersede_necessario": {
+  "M2": {
+   "N06#157-sql": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ],
+   "R03#r8-complemento": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ],
+   "S36#r7": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ],
+   "T34#r7-complemento": [
+    [
+     "off",
+     "deve_permanecer_ausente"
+    ],
+    [
+     "on",
+     "deve_permanecer_ausente"
+    ]
+   ],
+   "X03#r7": [
+    [
+     "off",
+     "deve_permanecer_ausente"
+    ],
+    [
+     "on",
+     "deve_permanecer_ausente"
+    ]
+   ],
+   "X12#r7-complemento2": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ],
+   "X14#r7-complemento2": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ]
+  },
+  "I2": {
+   "N06#157-sql": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ],
+   "R03#r8-complemento": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ],
+   "S36#r7": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ],
+   "T34#r7-complemento": [
+    [
+     "off",
+     "deve_permanecer_ausente"
+    ],
+    [
+     "on",
+     "deve_permanecer_ausente"
+    ]
+   ],
+   "X03#r7": [
+    [
+     "off",
+     "deve_permanecer_ausente"
+    ],
+    [
+     "on",
+     "deve_permanecer_ausente"
+    ]
+   ],
+   "X12#r7-complemento2": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ],
+   "X14#r7-complemento2": [
+    [
+     "off",
+     "classe_nao_aceita"
+    ],
+    [
+     "on",
+     "classe_nao_aceita"
+    ]
+   ]
+  }
+ },
+ "supersede_proposto": [
+  "N06#157-sql",
+  "R03#r8-complemento",
+  "S36#r7",
+  "T34#r7-complemento",
+  "X03#r7",
+  "X12#r7-complemento2",
+  "X14#r7-complemento2"
+ ]
+}

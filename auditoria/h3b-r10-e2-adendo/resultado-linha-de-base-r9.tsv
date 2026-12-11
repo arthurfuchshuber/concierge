@@ -1,0 +1,21 @@
+artefato	sessao	linhas	sha256_novo	sha256_referencia	igual	obs
+suite-r9 (teste-mascara.sql)	on	747	36644a1843384321	36644a1843384321	SIM	; aprovado=True 747/747
+corpus-r9 (inspecao-repositorio.sql)	on	440	db9c25a1d556daab	db9c25a1d556daab	SIM	
+bloco1 (t9, fixture)	on	10	324fc49355ad1c50	324fc49355ad1c50	SIM	; segredos semeados presentes: 0 de 55
+bloco2 (t9, fixture)	on	14	f0132b85e52df464	f0132b85e52df464	SIM	; segredos semeados presentes: 0 de 55
+bloco3 (t9, fixture)	on	6	db37265559a9cda4	26236001f3f064de	NAO	datas normalizadas; segredos semeados presentes: 0 de 55
+bloco4 (t9, fixture)	on	4	694d1a0568320608	0bc84d428872ca80	NAO	; segredos semeados presentes: 0 de 55
+R9A armazenadas-r9	on	529	ad89a0a44d4f9d91	ad89a0a44d4f9d91	SIM	
+R9A funcoes-r9	on	217	d738a2a564ab4edf	d738a2a564ab4edf	SIM	
+suite-r9 (teste-mascara.sql)	off	747	36644a1843384321	36644a1843384321	SIM	; aprovado=True 747/747
+corpus-r9 (inspecao-repositorio.sql)	off	440	db9c25a1d556daab	db9c25a1d556daab	SIM	
+bloco1 (t9, fixture)	off	10	324fc49355ad1c50	324fc49355ad1c50	SIM	; segredos semeados presentes: 0 de 55
+bloco2 (t9, fixture)	off	14	f0132b85e52df464	f0132b85e52df464	SIM	; segredos semeados presentes: 0 de 55
+bloco3 (t9, fixture)	off	6	db37265559a9cda4	26236001f3f064de	NAO	datas normalizadas; segredos semeados presentes: 0 de 55
+bloco4 (t9, fixture)	off	4	7f2a1c9f63aca826	89b1723c90a58b27	NAO	; segredos semeados presentes: 0 de 55
+R9A armazenadas-r9	off	529	ad89a0a44d4f9d91	ad89a0a44d4f9d91	SIM	
+R9A funcoes-r9	off	217	d738a2a564ab4edf	d738a2a564ab4edf	SIM	
+bloco3 consultas diferentes (on)	on	-	-	-	so_relogio	Q15
+bloco4 consultas diferentes (on)	on	-	-	-	so_relogio	Q13c
+bloco3 consultas diferentes (off)	off	-	-	-	so_relogio	Q15
+bloco4 consultas diferentes (off)	off	-	-	-	so_relogio	Q13c

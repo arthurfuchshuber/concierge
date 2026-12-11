@@ -1,0 +1,9 @@
+modelo: textos 168312; regras {'I2:MASCARADO_I2': 5946, 'I2:OMITIDO_I2': 75, 'R2': 100428, 'R3': 46023, 'R4': 745, 'R4b': 11449, 'R4c': 1931, 'R5': 689, 'R6': 6021, 'R7': 1026}; violações fora do portão 0
+sem_R4b: textos 168312; regras {'R2': 100428, 'R3': 46023, 'R4': 745, 'R4c': 8659, 'R5': 719, 'R6': 6021, 'R6v': 4691, 'R7': 1026}; violações fora do portão 0
+sem_R4b_R4c: textos 168312; regras {'R2': 100428, 'R3': 46023, 'R4': 745, 'R5': 719, 'R6': 6021, 'R6v': 12496, 'R7': 1880}; violações fora do portão 0
+sem_R4b_R4c_R6v: textos 168312; regras {'R2': 100428, 'R3': 46023, 'R4': 745, 'R5': 719, 'R6': 18517, 'R7': 1880}; violações fora do portão {'VE-1': 11419, 'VE-2e': 7716, 'DELIM_PERDIDO': 11419, 'VE-2a': 89}
+   exemplo VE-1: ('definicao', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$--$function$', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$-- comentário omitido')
+   exemplo VE-2e: ('definicao', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$--$function$', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$-- comentário omitido')
+   exemplo DELIM_PERDIDO: ('definicao', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$--$function$', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$-- comentário omitido')
+   exemplo VE-2a: ('definicao', "CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$--$$$function$$\r$function$\r1\r--||$||/*-'' a$function$", 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$-- comentário omitido\r$function$\r1\r-- comentário omitido')
+RESULTADO OK
