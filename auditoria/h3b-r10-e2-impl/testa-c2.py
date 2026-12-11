@@ -12,7 +12,8 @@
 #       quando (a) os tokens do lexer E1 SQL (aprovado, C1) diferem dos tokens do lexer Python do modelo
 #       (alin_ref3.lex) para aquele texto e (b) o modelo, recebendo os tokens da E1 SQL no lugar dos seus, dá o
 #       mesmo resultado do SQL. Toda diferença explicada é listada; diferença não explicada reprova.
-#   T5  casos congelados com esperado por versão: casos-l1.tsv (estado/regra/cm por versão) e
+#   T5  casos congelados com esperado por versão: casos-l1.tsv (estado/regra por versão; cm só fora de MASCARADO,
+#       porque a coluna cm é a FINAL, depois da PC1-I2) e
 #       casos-l1-limites.tsv mais LG-01 (estado/regra/cm e saída da etapa como sha256:octetos).
 #   T6  integração: os textos da PC dentro do motor inteiro (b0 -> textos -> pc1_entrada -> ... -> pc1_res), com
 #       a mesma saída do T4 (prova que o trecho funciona com a entrada real do motor).
@@ -115,7 +116,10 @@ def t5(scs, srv, W):
     itens = []
     for r in rows:
         t = GER[r['id']] if r['texto'].startswith('GERADO:') else dec(r['texto'])
-        esp = (r[f'estado_{vv}'], r[f'regra_{vv}'], None, None if r[f'cm_{vv}'] == 'None' else int(r[f'cm_{vv}']))
+        # cm_16/cm_17 de casos-l1.tsv é o valor FINAL (depois da reinserção PC1-I2, C3): para MASCARADO_PC1 não é o
+        # cm da etapa (correção do teste após a 1ª execução, 6aee6fe); o cm da etapa de MASCARADO é conferido no T4.
+        cmf = None if r[f'cm_{vv}'] == 'None' else int(r[f'cm_{vv}'])
+        esp = (r[f'estado_{vv}'], r[f'regra_{vv}'], None, 'NAO_CONFERIR' if r[f'estado_{vv}'] == 'MASCARADO_PC1' else cmf)
         itens.append((r['id'], r['campo'], t, esp))
     for r in csv.DictReader(open(os.path.join(AQUI, 'casos-l1-limites.tsv'), encoding='utf-8', newline=''), delimiter='\t', quoting=csv.QUOTE_NONE):
         t = GER[r['id']]; assert sha(t.encode()) == r['sha256_texto']
@@ -132,7 +136,7 @@ def t5(scs, srv, W):
     for i, (cid, c, t, (est, reg, sai, cm)) in enumerate(itens):
         r = got.get(i)
         if r is None: falhas.append((cid, 'sem linha')); continue
-        ok = r[1] == est and r[2] == reg and (None if r[4] == 'None' else int(r[4])) == cm
+        ok = r[1] == est and r[2] == reg and (cm == 'NAO_CONFERIR' or (None if r[4] == 'None' else int(r[4])) == cm)
         if sai and sai.startswith('sha256:'): ok = ok and 'sha256:' + r[3] == sai
         if not ok: falhas.append((cid, est, reg, cm, sai, r[1:5]))
     falhas += [(cid, 'fora da entrada (D-L1-7) com esperado', g) for cid, g in fora if g not in ('R1', 'R2')]
