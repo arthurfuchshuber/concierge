@@ -1,0 +1,18 @@
+# fase 2: modo estrito em git clone --no-local limpo, checkout f2c2646 (fase 1)
+commit: f2c2646ce107084044435c583c640c38776c84df
+modo: estrito
+OK    git -C /tmp/rev2c/clone diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    git -C /tmp/rev2c/clone diff --quiet 46115ce HEAD -- auditoria/h3b-r10-e2-adendo/casos-aceitacao-pc1.tsv auditoria/h3b-r10-e2-adendo/CONGELAMENTO-REVISAO2
+OK    sh -c git -C '/tmp/rev2c/clone' diff --name-only 07307ee HEAD -- auditoria/h3b-r10-e2-adendo | grep -v -x -e 'auditoria/h3b-r10-e2-adendo/SHA256SUMS' | wh
+OK    quieto python3 -I -B verifica-aceitacao-pc1.py /tmp/tmp.UZDebEych6/resultado-aceitacao-pc1.tsv
+OK    confere resultado-aceitacao-pc1.tsv
+OK    quieto python3 -I -B /tmp/rev2c/clone/auditoria/h3b-r10-e2-adendo/mede-pc1r.py /tmp/tmp.UZDebEych6/resultado-pc1r
+OK    confere resultado-pc1r.tsv
+OK    confere resultado-pc1r.json
+OK    quieto python3 -I -B confere-consistencia-rev2c.py
+OK    quieto python3 -I -B verifica-casos-revisao2.py /tmp/tmp.UZDebEych6/resultado-casos-revisao2.tsv
+OK    confere resultado-casos-revisao2.tsv
+OK    quieto python3 -I -B mutantes-ref-alin2.py /tmp/tmp.UZDebEych6/resultado-mutantes-ref-alin2.tsv
+OK    confere resultado-mutantes-ref-alin2.tsv
+OK    sha256sum -c --quiet SHA256SUMS
+resultado: 14 OK, 0 FALHA
