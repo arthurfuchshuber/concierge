@@ -1,6 +1,6 @@
 # Architecture rules
 
-- GOVERNANÇA (11/12/2026): regras permanentes do fluxo de desenvolvimento (branch de integração `main`, GOV-1 merge automático de fases concluídas com critérios comprovados; não cobre deploy, produção, migrations nem secrets) em `docs/governanca/GOVERNANCA-DESENVOLVIMENTO.md`.
+- GOVERNANÇA (11/12/2026): regras permanentes do fluxo de desenvolvimento (branch de integração `main`, GOV-1 merge automático de fases concluídas com critérios comprovados, sem deploy/produção/migrations/secrets; GOV-2 apagar sem resquícios tudo o que ficar sem uso ao concluir cada fase, inclusive a branch do PR após o merge) em `docs/governanca/GOVERNANCA-DESENVOLVIMENTO.md`.
 
 - PHASE 38 (11/12/2026): server routes and functions read env from `process.env` first (`process.env['SUPABASE_URL'] ?? process.env['VITE_SUPABASE_URL'] ?? import.meta.env[...]`); `import.meta.env` alone is only guaranteed on the client/Vite. No empty `.catch(() => {})`: every intentional promise swallow is `.catch(() => { /* silent — <reason> */ })`. Regression lock: `src/lib/__tests__/fase38-server-env-and-promise-catches.test.ts`.
 - PHASE 37 (11/12/2026): residual operational catches (`inline-field-follow`, `regional-suggest.server`, `host-milestone/standby.server`) are canonical `/* silent — <reason> */`; no `catch` in the SaaS (outside AI modules) may be empty or open with a legacy `//`/Portuguese comment. Regression lock: `src/lib/__tests__/fase37-final-catches.test.ts`.
