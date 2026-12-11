@@ -96,7 +96,7 @@ que não tem esse limite, então isso não muda a decisão.
 2. `brutos/` e `logs/` só recebem saídas geradas pelas execuções autorizadas (uma subpasta por execução, nome
    `AAAAMMDD-HHMM-<etapa>-<servidor>`), nunca arquivos editados à mão.
 3. Nenhum arquivo auxiliar fora da lista do CONGELAMENTO-L1.md §3 (mais `CONGELAMENTO-L1-AJUSTES.md`,
-   `gera-casos-l1-limites.py`, `casos-l1-limites.tsv` e a pasta `logs/` deste commit) pode ser criado para viabilizar
+   `gera-casos-l1-limites.py`, `casos-l1-limites.tsv`, `SHA256SUMS-AJUSTES` e a pasta `logs/`) pode ser criado para viabilizar
    a implementação. `verifica-l1.sh` lista os arquivos da pasta e falha se houver nome fora da lista.
 4. Qualquer necessidade adicional é registrada como pendência no relatório da etapa e só entra depois de aprovada.
 
