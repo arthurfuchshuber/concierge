@@ -1,0 +1,362 @@
+{
+ "RESULTADO": "APROVADO",
+ "T1": {
+  "P1/off": {
+   "divergencias": 0,
+   "linhas_motor": 269421,
+   "linhas_ref": 269421,
+   "sha256_motor": "e4c387f309f97f2f129445b49f0aba92a3294df7abe33a8b28c0036abd8e8a97",
+   "sha256_ref": "e4c387f309f97f2f129445b49f0aba92a3294df7abe33a8b28c0036abd8e8a97",
+   "tokens_T": 263574
+  },
+  "P1/on": {
+   "divergencias": 0,
+   "linhas_motor": 269421,
+   "linhas_ref": 269421,
+   "sha256_motor": "e4c387f309f97f2f129445b49f0aba92a3294df7abe33a8b28c0036abd8e8a97",
+   "sha256_ref": "e4c387f309f97f2f129445b49f0aba92a3294df7abe33a8b28c0036abd8e8a97",
+   "tokens_T": 263574
+  },
+  "P2/off": {
+   "divergencias": 0,
+   "linhas_motor": 5628,
+   "linhas_ref": 5628,
+   "sha256_motor": "014122f5c7e6365520e604159b8f4b271dd8a6d39bae5a6292af5aa51e9da2a4",
+   "sha256_ref": "014122f5c7e6365520e604159b8f4b271dd8a6d39bae5a6292af5aa51e9da2a4",
+   "tokens_T": 4734
+  },
+  "P2/on": {
+   "divergencias": 0,
+   "linhas_motor": 5628,
+   "linhas_ref": 5628,
+   "sha256_motor": "014122f5c7e6365520e604159b8f4b271dd8a6d39bae5a6292af5aa51e9da2a4",
+   "sha256_ref": "014122f5c7e6365520e604159b8f4b271dd8a6d39bae5a6292af5aa51e9da2a4",
+   "tokens_T": 4734
+  },
+  "P3/off": {
+   "divergencias": 0,
+   "linhas_motor": 202700,
+   "linhas_ref": 202700,
+   "sha256_motor": "fa8a0c546f2c5bd497facd2fc8e6b3ac41fb0a9412eb190d5c4141b539980f46",
+   "sha256_ref": "fa8a0c546f2c5bd497facd2fc8e6b3ac41fb0a9412eb190d5c4141b539980f46",
+   "tokens_T": 202388
+  },
+  "P3/on": {
+   "divergencias": 0,
+   "linhas_motor": 202700,
+   "linhas_ref": 202700,
+   "sha256_motor": "fa8a0c546f2c5bd497facd2fc8e6b3ac41fb0a9412eb190d5c4141b539980f46",
+   "sha256_ref": "fa8a0c546f2c5bd497facd2fc8e6b3ac41fb0a9412eb190d5c4141b539980f46",
+   "tokens_T": 202388
+  },
+  "P4/off": {
+   "divergencias": 0,
+   "linhas_motor": 200074,
+   "linhas_ref": 200074,
+   "sha256_motor": "b30d0976941fbbf220076e9a4a9a95a557256a6617e6e097f2ff100bade991b9",
+   "sha256_ref": "b30d0976941fbbf220076e9a4a9a95a557256a6617e6e097f2ff100bade991b9",
+   "tokens_T": 200056
+  },
+  "P4/on": {
+   "divergencias": 0,
+   "linhas_motor": 200074,
+   "linhas_ref": 200074,
+   "sha256_motor": "b30d0976941fbbf220076e9a4a9a95a557256a6617e6e097f2ff100bade991b9",
+   "sha256_ref": "b30d0976941fbbf220076e9a4a9a95a557256a6617e6e097f2ff100bade991b9",
+   "tokens_T": 200056
+  }
+ },
+ "T2": {
+  "P1/off": {
+   "com_comentario": 83,
+   "divergencias": 0,
+   "fora_do_filtro_no_lexer": 0,
+   "ids_no_lexer": 83,
+   "textos": 1949
+  },
+  "P1/on": {
+   "com_comentario": 83,
+   "divergencias": 0,
+   "fora_do_filtro_no_lexer": 0,
+   "ids_no_lexer": 83,
+   "textos": 1949
+  },
+  "P2/off": {
+   "com_comentario": 2,
+   "divergencias": 0,
+   "fora_do_filtro_no_lexer": 0,
+   "ids_no_lexer": 2,
+   "textos": 298
+  },
+  "P2/on": {
+   "com_comentario": 2,
+   "divergencias": 0,
+   "fora_do_filtro_no_lexer": 0,
+   "ids_no_lexer": 2,
+   "textos": 298
+  },
+  "P3/off": {
+   "com_comentario": 9,
+   "divergencias": 0,
+   "fora_do_filtro_no_lexer": 0,
+   "ids_no_lexer": 9,
+   "textos": 106
+  },
+  "P3/on": {
+   "com_comentario": 9,
+   "divergencias": 0,
+   "fora_do_filtro_no_lexer": 0,
+   "ids_no_lexer": 9,
+   "textos": 106
+  },
+  "P4/off": {
+   "com_comentario": 8,
+   "divergencias": 0,
+   "fora_do_filtro_no_lexer": 0,
+   "ids_no_lexer": 8,
+   "textos": 8
+  },
+  "P4/on": {
+   "com_comentario": 8,
+   "divergencias": 0,
+   "fora_do_filtro_no_lexer": 0,
+   "ids_no_lexer": 8,
+   "textos": 8
+  }
+ },
+ "T3": {
+  "bloco1/t3/off": {
+   "iguais": true,
+   "linhas": 10
+  },
+  "bloco1/t3/on": {
+   "iguais": true,
+   "linhas": 10
+  },
+  "bloco1/t9/off": {
+   "iguais": true,
+   "linhas": 10
+  },
+  "bloco1/t9/on": {
+   "iguais": true,
+   "linhas": 10
+  },
+  "bloco1/tpol/off": {
+   "iguais": true,
+   "linhas": 10
+  },
+  "bloco1/tpol/on": {
+   "iguais": true,
+   "linhas": 10
+  },
+  "bloco2/t3/off": {
+   "iguais": true,
+   "linhas": 0
+  },
+  "bloco2/t3/on": {
+   "iguais": true,
+   "linhas": 0
+  },
+  "bloco2/t9/off": {
+   "iguais": true,
+   "linhas": 14
+  },
+  "bloco2/t9/on": {
+   "iguais": true,
+   "linhas": 14
+  },
+  "bloco2/tpol/off": {
+   "iguais": true,
+   "linhas": 19
+  },
+  "bloco2/tpol/on": {
+   "iguais": true,
+   "linhas": 19
+  },
+  "bloco3/t3/off": {
+   "iguais": true,
+   "linhas": 6
+  },
+  "bloco3/t3/on": {
+   "iguais": true,
+   "linhas": 6
+  },
+  "bloco3/t9/off": {
+   "iguais": true,
+   "linhas": 6
+  },
+  "bloco3/t9/on": {
+   "iguais": true,
+   "linhas": 6
+  },
+  "bloco3/tpol/off": {
+   "iguais": true,
+   "linhas": 6
+  },
+  "bloco3/tpol/on": {
+   "iguais": true,
+   "linhas": 6
+  },
+  "bloco4/t3/off": {
+   "iguais": true,
+   "linhas": 4
+  },
+  "bloco4/t3/on": {
+   "iguais": true,
+   "linhas": 4
+  },
+  "bloco4/t9/off": {
+   "iguais": true,
+   "linhas": 4
+  },
+  "bloco4/t9/on": {
+   "iguais": true,
+   "linhas": 4
+  },
+  "bloco4/tpol/off": {
+   "iguais": true,
+   "linhas": 4
+  },
+  "bloco4/tpol/on": {
+   "iguais": true,
+   "linhas": 4
+  },
+  "oraculo/off": {
+   "iguais": true,
+   "registros": 935
+  },
+  "oraculo/on": {
+   "iguais": true,
+   "registros": 935
+  },
+  "r9a-armazenadas/off": {
+   "iguais": true,
+   "registros": 529
+  },
+  "r9a-armazenadas/on": {
+   "iguais": true,
+   "registros": 529
+  },
+  "r9a-funcoes/off": {
+   "iguais": true,
+   "registros": 217
+  },
+  "r9a-funcoes/on": {
+   "iguais": true,
+   "registros": 217
+  }
+ },
+ "bases": {
+  "h3b-r10-e1/sombra-e1.sql": "6771ac7d0195f650f053dfcace22e48c359e4117b4d92d0a067bd1476a50cb7f",
+  "h3b-r10-e2-adendo/casos-aceitacao-pc1.tsv": "75948a28553b6020d386398b7a75aadb0089e1f7d4a0e578c95b25c6c12944f4",
+  "h3b-r10-e2-adendo/casos-correcao-f1f2-ap2.tsv": "e6082527dbc76d65b6906cfff835ec6d809b65da60d84960f5e889cb9c9bcf64",
+  "h3b-r10-e2-adendo/casos-correcao-f1f2.tsv": "20a320f44df5ea4118c0d63bd44e86c3aabd3a1cc200d324553fd7b712ccb67d",
+  "h3b-r10-e2-adendo/correcao-congelamento-f1-17.tsv": "63b55e328466aa929d40532bce8c8c40696c73e17529a115473d12f64edbbbcf",
+  "h3b-r10-e2-adendo/supersede-pc1-proposto.tsv": "1f9db0c212d103cc3790766283137b4afed3662ef9b81585e41477cf6c5b8d65",
+  "h3b-r10-e2-p6/catalogo-relogio-p6.tsv": "631f658eba4d2f1b810827247339d79a8a05bb0af20bcf257cef35ffa77bb768",
+  "h3b-r10-e2-p6/testes-negativos-p6.tsv": "2a0fa9f1674a2ddb5f8c66045fcb5c34c1a724ea3e19f72f65ab94d242b934e3",
+  "h3b-r10-e2-revisao3/alin_ref3.py": "b46eb9b9e74a9a730281af86dd1038e8dab7d2af347e4a2b0ab1dfdcdfef43c9",
+  "h3b-r10-e2-revisao3/correcao-congelamento-revisao3.tsv": "ee294c6a11becbeb561e81ffa0a484c2f2606acedd55c4b1f2949af8fed90b68",
+  "h3b-r10-e2-revisao3/pc1r3_ref.py": "932ca5bf3f66b2ea579840ec7715a8ae0427420580c04aec4aba157e9927f4bf",
+  "h3b-r10-e2/sombra-e2.base.sql": "3d00d5465d2e53b27e79e13699b9cbd70c6c4f436eed21e66b80736d2fb79735",
+  "h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-coleta/assemble9.py": "a5d951aadd8be0b7c504a814acaedb9c9926a19c88030fd55f198efecb1f6a38",
+  "h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-coleta/build9.py": "22bdc05a95b70940161d8feafbf458561011c01092eb9ad963606bd06d69854b",
+  "h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-coleta/casos-teste.tsv": "6275bf58f16648484f0e816c60e51ea88ff30bece60521c0826a240297e1e561",
+  "h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-coleta/engine.sql": "43502ea50762efe7560f3cb013195e0549498f5c523a55b5db935d5fd75fda40",
+  "h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-r10-desenho-v4/oraculo-r10-v4.tsv": "a74585581f4a49154e749d1771abb07a32cf9410378b48f391a23c9751e107eb"
+ },
+ "engine_pc1_sha256": "dbd404822353a6088da27713958e08d04eb61afd36f979aee5719399feaea1b1",
+ "server_version_num": "160016",
+ "servidor": "16.16",
+ "tempos_s": {
+  "T1-P1-off": {
+   "lexer_no_motor": 3.1,
+   "referencia_e1": 2.88
+  },
+  "T1-P1-on": {
+   "lexer_no_motor": 3.21,
+   "referencia_e1": 2.87
+  },
+  "T1-P2-off": {
+   "lexer_no_motor": 0.09,
+   "referencia_e1": 0.1
+  },
+  "T1-P2-on": {
+   "lexer_no_motor": 0.1,
+   "referencia_e1": 0.1
+  },
+  "T1-P3-off": {
+   "lexer_no_motor": 2.32,
+   "referencia_e1": 2.0
+  },
+  "T1-P3-on": {
+   "lexer_no_motor": 2.31,
+   "referencia_e1": 1.99
+  },
+  "T1-P4-off": {
+   "lexer_no_motor": 2.19,
+   "referencia_e1": 1.95
+  },
+  "T1-P4-on": {
+   "lexer_no_motor": 2.21,
+   "referencia_e1": 1.95
+  },
+  "T2-P1-off": 1.17,
+  "T2-P1-on": 1.18,
+  "T2-P2-off": 0.05,
+  "T2-P2-on": 0.05,
+  "T2-P3-off": 0.06,
+  "T2-P3-on": 0.07,
+  "T2-P4-off": 2.24,
+  "T2-P4-on": 2.24,
+  "T3-bloco1-t3-off": 1.4,
+  "T3-bloco1-t3-on": 1.38,
+  "T3-bloco1-t9-off": 1.75,
+  "T3-bloco1-t9-on": 1.68,
+  "T3-bloco1-tpol-off": 6.23,
+  "T3-bloco1-tpol-on": 6.13,
+  "T3-bloco2-t3-off": 0.05,
+  "T3-bloco2-t3-on": 0.05,
+  "T3-bloco2-t9-off": 1.36,
+  "T3-bloco2-t9-on": 1.37,
+  "T3-bloco2-tpol-off": 1.61,
+  "T3-bloco2-tpol-on": 1.76,
+  "T3-bloco3-t3-off": 0.47,
+  "T3-bloco3-t3-on": 0.47,
+  "T3-bloco3-t9-off": 0.57,
+  "T3-bloco3-t9-on": 0.55,
+  "T3-bloco3-tpol-off": 0.52,
+  "T3-bloco3-tpol-on": 0.49,
+  "T3-bloco4-t3-off": 0.7,
+  "T3-bloco4-t3-on": 0.73,
+  "T3-bloco4-t9-off": 0.69,
+  "T3-bloco4-t9-on": 0.65,
+  "T3-bloco4-tpol-off": 0.56,
+  "T3-bloco4-tpol-on": 0.48,
+  "T3-oraculo-off": {
+   "engine": 9.72,
+   "engine_pc1": 9.84
+  },
+  "T3-oraculo-on": {
+   "engine": 9.8,
+   "engine_pc1": 9.86
+  },
+  "T3-r9a-armazenadas-off": {
+   "engine": 2.67,
+   "engine_pc1": 2.65
+  },
+  "T3-r9a-armazenadas-on": {
+   "engine": 2.73,
+   "engine_pc1": 2.67
+  },
+  "T3-r9a-funcoes-off": {
+   "engine": 2.75,
+   "engine_pc1": 2.82
+  },
+  "T3-r9a-funcoes-on": {
+   "engine": 2.82,
+   "engine_pc1": 2.87
+  }
+ },
+ "trecho_lexer_sha256": "96ac09073922bba573e69be055e6c52fe8ca81fadc270c59d3c9fec3e1cdc509"
+}
