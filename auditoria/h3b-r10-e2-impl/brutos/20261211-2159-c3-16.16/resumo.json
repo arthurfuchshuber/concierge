@@ -1,0 +1,219 @@
+{
+ "RESULTADO": "APROVADO",
+ "T7": {
+  "DF/off": {
+   "divergencias": 0,
+   "estados_modelo": {
+    "MASCARADO_I2:": 948,
+    "OMITIDO_CADEIA:cadeia_omitiu": 250,
+    "OMITIDO_I2:P1_quebras_de_linha_a_menos_na_lacuna": 26,
+    "OMITIDO_I2:P2_marcador_de_linha_sem_quebra_depois": 26,
+    "OMITIDO_I2:U1_unidades_nao_alinham": 250,
+    "OMITIDO_I2:U2_unidade_nao_literal_mudou": 86
+   },
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_REF_PC1R_01": 0,
+   "itens": 1586,
+   "tempo_s": 93.73
+  },
+  "DF/on": {
+   "divergencias": 0,
+   "estados_modelo": {
+    "MASCARADO_I2:": 948,
+    "OMITIDO_CADEIA:cadeia_omitiu": 250,
+    "OMITIDO_I2:P1_quebras_de_linha_a_menos_na_lacuna": 26,
+    "OMITIDO_I2:P2_marcador_de_linha_sem_quebra_depois": 26,
+    "OMITIDO_I2:U1_unidades_nao_alinham": 250,
+    "OMITIDO_I2:U2_unidade_nao_literal_mudou": 86
+   },
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_REF_PC1R_01": 0,
+   "itens": 1586,
+   "tempo_s": 94.24
+  },
+  "FZ/off": {
+   "divergencias": 0,
+   "estados_modelo": {
+    "MASCARADO_I2:": 912,
+    "OMITIDO_CADEIA:cadeia_omitiu": 250,
+    "OMITIDO_I2:P1_quebras_de_linha_a_menos_na_lacuna": 27,
+    "OMITIDO_I2:P2_marcador_de_linha_sem_quebra_depois": 61,
+    "OMITIDO_I2:U1_unidades_nao_alinham": 250,
+    "OMITIDO_I2:U2_unidade_nao_literal_mudou": 147
+   },
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_REF_PC1R_01": 0,
+   "itens": 1647,
+   "tempo_s": 344.12
+  },
+  "FZ/on": {
+   "divergencias": 0,
+   "estados_modelo": {
+    "MASCARADO_I2:": 912,
+    "OMITIDO_CADEIA:cadeia_omitiu": 250,
+    "OMITIDO_I2:P1_quebras_de_linha_a_menos_na_lacuna": 27,
+    "OMITIDO_I2:P2_marcador_de_linha_sem_quebra_depois": 61,
+    "OMITIDO_I2:U1_unidades_nao_alinham": 250,
+    "OMITIDO_I2:U2_unidade_nao_literal_mudou": 147
+   },
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_REF_PC1R_01": 0,
+   "itens": 1647,
+   "tempo_s": 341.49
+  },
+  "PC/off": {
+   "divergencias": 0,
+   "estados_modelo": {
+    "MASCARADO_I2:": 878,
+    "OMITIDO_CADEIA:cadeia_omitiu": 244,
+    "OMITIDO_I2:P1_quebras_de_linha_a_menos_na_lacuna": 4,
+    "OMITIDO_I2:P2_marcador_de_linha_sem_quebra_depois": 92,
+    "OMITIDO_I2:U1_unidades_nao_alinham": 244,
+    "OMITIDO_I2:U2_unidade_nao_literal_mudou": 240,
+    "OMITIDO_I2:V2_tokens_ou_comentarios_diferentes": 2
+   },
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_REF_PC1R_01": 0,
+   "itens": 1704,
+   "tempo_s": 714.4
+  },
+  "PC/on": {
+   "divergencias": 0,
+   "estados_modelo": {
+    "MASCARADO_I2:": 878,
+    "OMITIDO_CADEIA:cadeia_omitiu": 244,
+    "OMITIDO_I2:P1_quebras_de_linha_a_menos_na_lacuna": 4,
+    "OMITIDO_I2:P2_marcador_de_linha_sem_quebra_depois": 92,
+    "OMITIDO_I2:U1_unidades_nao_alinham": 244,
+    "OMITIDO_I2:U2_unidade_nao_literal_mudou": 240,
+    "OMITIDO_I2:V2_tokens_ou_comentarios_diferentes": 2
+   },
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_REF_PC1R_01": 0,
+   "itens": 1704,
+   "tempo_s": 710.18
+  },
+  "RI/off": {
+   "divergencias": 0,
+   "estados_modelo": {
+    "MASCARADO_I2:": 921,
+    "OMITIDO_CADEIA:cadeia_omitiu": 250,
+    "OMITIDO_I2:P1_quebras_de_linha_a_menos_na_lacuna": 12,
+    "OMITIDO_I2:P2_marcador_de_linha_sem_quebra_depois": 64,
+    "OMITIDO_I2:U1_unidades_nao_alinham": 250,
+    "OMITIDO_I2:U2_unidade_nao_literal_mudou": 154
+   },
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_REF_PC1R_01": 0,
+   "itens": 1651,
+   "tempo_s": 188.59
+  },
+  "RI/on": {
+   "divergencias": 0,
+   "estados_modelo": {
+    "MASCARADO_I2:": 921,
+    "OMITIDO_CADEIA:cadeia_omitiu": 250,
+    "OMITIDO_I2:P1_quebras_de_linha_a_menos_na_lacuna": 12,
+    "OMITIDO_I2:P2_marcador_de_linha_sem_quebra_depois": 64,
+    "OMITIDO_I2:U1_unidades_nao_alinham": 250,
+    "OMITIDO_I2:U2_unidade_nao_literal_mudou": 154
+   },
+   "exemplos_div": [],
+   "explicadas": [],
+   "explicadas_REF_PC1R_01": 0,
+   "itens": 1651,
+   "tempo_s": 187.44
+  }
+ },
+ "T8": {
+  "off": {
+   "casos": [
+    "T6-01",
+    "T6-04",
+    "T6-06",
+    "T7-01",
+    "T7-02",
+    "T7-03",
+    "T7-04",
+    "T7-05",
+    "NG-03",
+    "NG-04",
+    "VT-03"
+   ],
+   "estados_sql": {
+    "NG-03": "MASCARADO_I2:",
+    "NG-04": "MASCARADO_I2:",
+    "T6-01": "MASCARADO_I2:",
+    "T6-04": "MASCARADO_I2:",
+    "T6-06": "MASCARADO_I2:",
+    "T7-01": "MASCARADO_I2:",
+    "T7-02": "MASCARADO_I2:",
+    "T7-03": "MASCARADO_I2:",
+    "T7-04": "MASCARADO_I2:",
+    "T7-05": "MASCARADO_I2:",
+    "VT-03": "MASCARADO_I2:"
+   },
+   "falhas": [],
+   "itens": 11,
+   "tempo_s": 0.17
+  },
+  "on": {
+   "casos": [
+    "T6-01",
+    "T6-04",
+    "T6-06",
+    "T7-01",
+    "T7-02",
+    "T7-03",
+    "T7-04",
+    "T7-05",
+    "NG-03",
+    "NG-04",
+    "VT-03"
+   ],
+   "estados_sql": {
+    "NG-03": "MASCARADO_I2:",
+    "NG-04": "MASCARADO_I2:",
+    "T6-01": "MASCARADO_I2:",
+    "T6-04": "MASCARADO_I2:",
+    "T6-06": "MASCARADO_I2:",
+    "T7-01": "MASCARADO_I2:",
+    "T7-02": "MASCARADO_I2:",
+    "T7-03": "MASCARADO_I2:",
+    "T7-04": "MASCARADO_I2:",
+    "T7-05": "MASCARADO_I2:",
+    "VT-03": "MASCARADO_I2:"
+   },
+   "falhas": [],
+   "itens": 11,
+   "tempo_s": 0.15
+  }
+ },
+ "modelo_VERSAO": 160016,
+ "populacoes": {
+  "DF": 1586,
+  "FZ": 1647,
+  "PC": 1704,
+  "RI": 1651
+ },
+ "server_version_num": 160016,
+ "servidor": "16.16",
+ "sha256": {
+  "alin_ref3.py": "b46eb9b9e74a9a730281af86dd1038e8dab7d2af347e4a2b0ab1dfdcdfef43c9",
+  "build-pc1.py": "d5314d78a7108425036fc68cc1706338271c117c37a3bfcef9b7ae488d1a19c6",
+  "c2sql.py": "9884077f4da12f7a92e5ba18875f90eb6843578543a2268ae5e8110695102d67",
+  "c3sql.py": "f448eb989fc91302440ffc99d9803c2826fcb38bcc1bbaec3066ae24b10bbe03",
+  "casos-l1.tsv": "80b78670880c0a18b6ba64a8edca17fb6679f6885b15aeb285b371bc97815e9f",
+  "engine-pc1.sql": "4a145367521549da432efbb441b6a5f9eb7a9ad7ed107541e35e1cfb7a1c6d06",
+  "pc1r_l1_ref.py": "3cfce852c8d1c275a4172730d20f706269e18ffaeec47de7233f1e10010f2b99",
+  "testa-c3.py": "0a55f667e5d88441e59183a21dae603b0759581d22422a848fc87dede8b7dca9"
+ },
+ "sha256_emula_pc1r3": "4f383965bc32c5f31bac46c02f49c00b5e4b3b900ec4b309635322ed11b478b5"
+}
