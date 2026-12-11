@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/tmp/e2impl/auditoria/h3b-r10-e2-impl/testa-c1.py", line 203, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/tmp/e2impl/auditoria/h3b-r10-e2-impl/testa-c1.py", line 160, in main
+    com = {f'{k}:{i}' for i, t in enumerate(tx) if '--' in t or '/*' in t}
+                                                   ^^^^^^^^^
+TypeError: argument of type 'NoneType' is not iterable
+saida=1
