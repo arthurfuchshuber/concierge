@@ -1,0 +1,21 @@
+ta	servidor	estado	evidencia	commit_codigo	observacao
+C1/T1 lexer x E1 (TA-2 parcial, TA-13 parcial no 17.6)	16.16	APROVADO	brutos/20261211-1950-c1-16.16/resumo.json; T1-*	dd1adf9	2.361 entradas x 2 sessões; 0 divergência em lexavel, (n,pos,tipo,sha256 tok), tokens, reconstroi
+C1/T2 lexer dentro do motor (D-L1-7)	16.16	APROVADO	brutos/20261211-1950-c1-16.16/resumo.json; T2-*	dd1adf9	102 textos com comentário (P1 83, P2 2, P3 9, P4 8): tokens = referência; 0 texto sem comentário no lexer
+C1/T3 preservação da R9	16.16	APROVADO	brutos/20261211-1950-c1-16.16/resumo.json; T3-*	dd1adf9	oráculo 935, R9A 529+217, blocos 1-4 em t3/t9/tpol, on/off: saída byte a byte igual a engine.sql
+C1/T1 lexer x E1 (TA-2 parcial, TA-13 parcial no 17.6)	17.6	APROVADO	brutos/20261211-1953-c1-17.6/resumo.json; T1-*	dd1adf9	2.361 entradas x 2 sessões; 0 divergência em lexavel, (n,pos,tipo,sha256 tok), tokens, reconstroi
+C1/T2 lexer dentro do motor (D-L1-7)	17.6	APROVADO	brutos/20261211-1953-c1-17.6/resumo.json; T2-*	dd1adf9	102 textos com comentário (P1 83, P2 2, P3 9, P4 8): tokens = referência; 0 texto sem comentário no lexer
+C1/T3 preservação da R9	17.6	APROVADO	brutos/20261211-1953-c1-17.6/resumo.json; T3-*	dd1adf9	oráculo 935, R9A 529+217, blocos 1-4 em t3/t9/tpol, on/off: saída byte a byte igual a engine.sql
+TA-1	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-2	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-3	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-4	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-5	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-6	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-7	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-8	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-9	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-10	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-11	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-12	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-13	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
+TA-14	produção	NÃO EXECUTADO	-	-	fora do escopo autorizado (L3)
