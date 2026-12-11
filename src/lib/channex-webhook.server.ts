@@ -439,6 +439,27 @@ export const KNOWN_CHANNEX_EVENTS: ReadonlySet<string> = new Set([
   "booking_unmapped_room", "booking_unmapped_rate",
 ]);
 
+/** Fase 39: conferência do Preço Básico após um webhook ARI (só anúncio mapeado de conta em Modo Full). */
+async function alignBasePriceAfterAri(payload: unknown): Promise<void> {
+  try {
+    const p = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
+    const cpid = typeof p?.["property_id"] === "string" ? (p["property_id"] as string) : null;
+    if (!cpid) return;
+    // Só lotes com diária: mudanças só de disponibilidade/restrição não mexem na menor diária.
+    const list = Array.isArray(p?.["payload"]) ? (p["payload"] as unknown[]) : [];
+    if (!list.some((e) => !!e && typeof e === "object" && "rate" in (e as Record<string, unknown>))) return;
+    const { propertyIdByChannexProperty, syncListingBasePriceToMinRate, ARI_ALIGN_MIN_INTERVAL_MS } = await import(
+      "@/lib/channex-pricing-align.server"
+    );
+    const propertyId = await propertyIdByChannexProperty(cpid);
+    if (!propertyId) return;
+    await syncListingBasePriceToMinRate(propertyId, { minIntervalMs: ARI_ALIGN_MIN_INTERVAL_MS, source: "webhook:ari" });
+  } catch (e) {
+    /* silent — base price alignment must not fail the ARI queue item */
+    console.warn("[channex-webhook] alinhamento do Preço Básico", e instanceof Error ? e.message : String(e));
+  }
+}
+
 export async function processarFilaChannex(limite = 20): Promise<{ processados: number; falhas: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: pendentes } = await supabaseAdmin
@@ -461,6 +482,9 @@ export async function processarFilaChannex(limite = 20): Promise<{ processados: 
         // Calendário do Airbnb: importado na hora (somente leitura).
         const { importAriWebhook } = await import("@/lib/calendar-import.server");
         await importAriWebhook(item.payload);
+        // Fase 39: a ferramenta de preços acabou de publicar diárias; se a menor mudou, o Preço Básico do anúncio
+        // (Modo Full) acompanha. Trava de 10 min por imóvel (lotes chegam em rajada); nunca derruba o item da fila.
+        await alignBasePriceAfterAri(item.payload);
       } else if (!evento || evento.startsWith("booking")) {
         await aplicarReserva(supabaseAdmin, item.payload);
       } else if (evento === "reservation_request" || evento === "accepted_reservation" || evento === "declined_reservation") {
