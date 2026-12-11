@@ -25,14 +25,15 @@ TR = B.trecho_lexer(ENG) + '\n' + B.trecho_c2(ENG); TR3 = B.trecho_c3(ENG)
 roda, linhas, q, dec, sha = C2.roda, C2.linhas, C2.q, C2.dec, C2.sha
 R3DIR = os.path.join(AQUI, '..', 'h3b-r10-e2-revisao3')
 
-def consulta(itens):
-    """itens: (id, campo, texto, saida_cadeia)."""
+def consulta(itens, tokens=False):
+    """itens: (id, campo, texto, saida_cadeia). tokens=True só para reconsultar as linhas divergentes (os json_agg
+    correlacionados sobre pc1_tok/pc1i_tok em todas as linhas deixavam o teste ~5 min por lote: correção após 9390c7f)."""
     v = ',\n'.join(f"('{i}', array['x', '{c}'], {q(t)})" for i, c, t, _ in itens)
     cv = ',\n'.join(f"('{i}', array['x', '{c}'], {q(cd)})" for i, c, _, cd in itens)
     return (f"with recursive pc1_entrada(id, caminho, texto) as (values\n{v}\n),\n{TR}\npc1_i2_cadeia(id, caminho, saida_cadeia) as (values\n{cv}\n),\n{TR3}\n"
-            "pc1_fim_teste as (select 1)\nselect r.id, r.estado, r.saida, coalesce(r.motivo, '') as motivo,\n"
+            "pc1_fim_teste as (select 1)\nselect r.id, r.estado, r.saida, coalesce(r.motivo, '') as motivo" + (",\n"
             "  (select json_agg(json_build_array('o', t.modo, t.tipo, t.tok) order by t.modo, t.n) from pc1_tok t where t.id = r.id) as tk_o,\n"
-            "  (select json_agg(json_build_array(t.caminho[3], t.modo, t.tipo, t.tok) order by t.caminho[3], t.modo, t.n) from pc1i_tok t where t.id = r.id) as tk_i\n"
+            "  (select json_agg(json_build_array(t.caminho[3], t.modo, t.tipo, t.tok) order by t.caminho[3], t.modo, t.n) from pc1i_tok t where t.id = r.id) as tk_i" if tokens else "") + "\n"
             "from pc1_i2_res r order by r.id::int;\n")
 
 KIND = C2.KIND
@@ -71,16 +72,22 @@ def t7(itens, scs, W, nome, lote=300):
         out, tt = roda(consulta(parte), scs); tempo += tt
         W(f'T7-{nome}-{scs}-{k // lote:03d}.csv', out)
         got = {int(r[0]): r for r in linhas(out)}
+        esp, mo = {}, {}
         for i, c, t, cd in parte:
-            e, s = N.reinsere(t, cd, c); mot[e + ':' + (N.MOTIVO_I2 or '')] += 1
+            esp[i] = N.reinsere(t, cd, c); mo[i] = N.MOTIVO_I2; mot[esp[i][0] + ':' + (mo[i] or '')] += 1
+        ruins = [x for x in parte if got.get(x[0]) is None or (got[x[0]][1], got[x[0]][2]) != esp[x[0]]]
+        if ruins:
+            out2, _ = roda(consulta(ruins, tokens=True), scs); W(f'T7-{nome}-{scs}-{k // lote:03d}-divergentes.csv', out2)
+            got.update({int(r[0]): r for r in linhas(out2)})
+        for i, c, t, cd in ruins:
+            e, s = esp[i]
             g = got.get(i)
-            if g is not None and (g[1], g[2]) == (e, s): continue
             if g is not None:
                 tk = (json.loads(g[4]) if g[4] else []) + (json.loads(g[5]) if g[5] else [])
                 lexdif = any(kinds(tk, qq, md) != L.lex(x, md) for qq, x in (('o', t), ('#s', N.sem_comentarios(t)), ('#c', cd))
                              for md in ('on', 'off') if kinds(tk, qq, md))
                 if lexdif and injetado(c, t, cd, tk) == (g[1], g[2]): expl.append((c, t, cd, e, g[1])); continue
-            div.append((c, t, cd, (e, N.MOTIVO_I2), g and (g[1], g[3])))
+            div.append((c, t, cd, (e, mo[i]), g and (g[1], g[3])))
     return {'itens': sum(1 for _ in itens), 'divergencias': len(div), 'explicadas_REF_PC1R_01': len(expl), 'tempo_s': round(tempo, 2),
             'estados_modelo': dict(mot), 'exemplos_div': [repr(x)[:500] for x in div[:20]], 'explicadas': [repr(x)[:400] for x in expl[:40]]}
 
