@@ -1,0 +1,18 @@
+id	texto_repr	scs	esperado_real_16	esperado_real_17	esperado_modelo	nota
+V01	'select\x0b1'	on	ACEITA_COM_SIMBOLO_VT	ACEITA_VT_ESPACO	RECUSA_R4E	\v fora de literal entre tokens
+V02	'select 1\x0b-- c\n'	on	ACEITA_COM_SIMBOLO_VT	ACEITA_VT_ESPACO	RECUSA_R4E	\v antes de comentário de linha
+V03	"""select 'a'\x0b\n'b'"""	on	SEM_CONTINUACAO	CONTINUACAO	RECUSA_R4E	\v entre literal e quebra: no 17 vira continuação (non_newline_space)
+V04	"""select 'a'\n\x0b'b'"""	on	SEM_CONTINUACAO	CONTINUACAO	RECUSA_R4E	\v depois da quebra (special_whitespace)
+V05	"""select E'x\\vy'"""	on	MESMOS_TOKENS	MESMOS_TOKENS	ACEITA	escape \v em E'': só o VALOR muda no 17 (0x0B), fronteiras iguais
+V06	"""select 'x\x0by'"""	on	MESMOS_TOKENS	MESMOS_TOKENS	ACEITA	\v dentro de literal
+V07	'select 1 /* a\x0bb */'	on	MESMOS_TOKENS	MESMOS_TOKENS	ACEITA	\v dentro de comentário
+V08	'select $$a\x0b$$'	on	MESMOS_TOKENS	MESMOS_TOKENS	ACEITA	\v dentro de literal dólar
+V09	'select\x0b1'	off	ACEITA_COM_SIMBOLO_VT	ACEITA_VT_ESPACO	RECUSA_R4E	V01 com scs off
+R01	'select 1f'	on	ERRO	ERRO	RECUSA_R4E	lixo depois de número (PG>=15)
+R02	'select $1f'	on	ERRO	ERRO	RECUSA_R4E	lixo depois de parâmetro
+R03	'select 1_000$1'	on	ERRO	ERRO	RECUSA_R4E	número com sublinhado seguido de parâmetro
+R04	"'select """"'"	on	ERRO	ERRO	RECUSA_R4E	identificador delimitado vazio
+R05	"""select U&'x'"""	off	ERRO	ERRO	RECUSA_R4E	U& com scs off
+R06	"""select E'\\u12'"""	on	ERRO	ERRO	RECUSA_R4E	escape Unicode inválido em E''
+R07	"""select U&'\\00'"""	on	ERRO	ERRO	RECUSA_R4E	escape Unicode inválido em U&''
+R08	"""select U&'d!0061' UESCAPE '!'"""	on	MESMOS_TOKENS	MESMOS_TOKENS	RECUSA_R4E	UESCAPE válido: R4e omite por conservadorismo
