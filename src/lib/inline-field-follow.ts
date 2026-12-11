@@ -32,7 +32,7 @@ function seguirFim(el: HTMLInputElement) {
     inicio = el.selectionStart;
     fim = el.selectionEnd;
   } catch {
-    /* tipo sem seleção */
+    /* silent — input element does not support selection range */
   }
   const tamanho = el.value.length;
   if (inicio !== null && fim !== null && (inicio !== tamanho || fim !== tamanho)) return;

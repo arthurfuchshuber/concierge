@@ -42,7 +42,7 @@ export async function releaseStandbyCheckins(propertyId: string): Promise<number
         await runAdvanceArrival(admin as never, { reservationId: r.reservation_id!, from: "checkin" } as never, { origin: "ai" });
         n++;
       } catch {
-        // outra trava ainda segura o imóvel: continua em espera até a próxima liberação
+        /* silent — another lock holds the property; remains on standby until next release */
       }
     }
     return n;

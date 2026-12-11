@@ -54,7 +54,7 @@ export async function suggestRegionalFromTeamMessage(p: { conversationId: string
       source_message_id: p.messageId,
     });
   } catch {
-    /* melhor esforço */
+    /* silent — regional situation suggestion is non-blocking best effort */
   }
 }
 
@@ -69,6 +69,6 @@ export async function recordRegionalUse(p: { situationIds: string[]; conversatio
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (db as any).rpc("guest_ai_regional_record_use", { p_ids: p.situationIds, p_conversation_id: p.conversationId });
   } catch {
-    /* melhor esforço */
+    /* silent — regional situation usage recording is non-blocking best effort */
   }
 }
