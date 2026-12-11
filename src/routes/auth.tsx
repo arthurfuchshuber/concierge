@@ -261,8 +261,19 @@ function AuthPage() {
           </h1>
 
           <p className="text-sm text-muted-foreground mt-2 mb-7">
-            {mode === "signin" ? "Acesse seu ConciergeIA" : "Comece grátis por 7 dias"}
+            {mode === "signin" ? "Acesse seu ConciergeIA" : "Cobrança por imóvel físico gerenciado"}
           </p>
+          {mode === "signup" && (
+            <div
+              data-testid="signup-guarantee"
+              className="-mt-4 mb-6 flex min-w-0 items-start gap-2 rounded-2xl border border-success/30 bg-success/10 px-3 py-2.5 text-left text-xs leading-snug text-foreground"
+            >
+              <ShieldCheck className="mt-px size-4 shrink-0 text-success" aria-hidden="true" />
+              <span className="min-w-0 break-words">
+                <strong className="font-semibold">Garantia de 7 dias:</strong> imóvel desativado em até 7 dias da 1ª ativação é estornado automaticamente no cartão.
+              </span>
+            </div>
+          )}
 
           <Button
             onClick={handleGoogle}
@@ -341,7 +352,7 @@ function AuthPage() {
               onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
               className="underline font-semibold text-foreground"
             >
-              {mode === "signin" ? "Crie uma conta" : "Entre"}
+              {mode === "signin" ? "Crie sua conta" : "Entre"}
             </button>
           </p>
         </div>

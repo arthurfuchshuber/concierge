@@ -24,7 +24,7 @@ function publicTitle(t: string) {
 /**
  * Janela "Imóveis Cobrados" (mockup aprovado, 05/11/2026): busca, proprietários em sanfona (um aberto
  * por vez), anúncios com a chavinha de ativar/desativar e, nos que têm, a bolinha numerada do anúncio
- * gêmeo (abre o tooltip). A cobrança é por anúncio, então o gêmeo conta como qualquer outro.
+ * gêmeo (abre o tooltip). A cobrança é por imóvel físico gerenciado; o gêmeo conta como imóvel adicional.
  * Desativar não apaga dados: só para de receber informações a partir do dia.
  */
 export function ImoveisCobradosDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
@@ -81,7 +81,7 @@ export function ImoveisCobradosDialog({ open, onOpenChange }: { open: boolean; o
   }, [listings.data, inventory.data, q]);
 
   const inv = inventory.data;
-  const subtitle = inv ? `${inv.totalCount} anúncios · ${inv.primaryCount} principais · ${inv.twinCount} gêmeos` : "";
+  const subtitle = inv ? `${inv.totalCount} ${inv.totalCount === 1 ? "imóvel cobrado" : "imóveis cobrados"} · ${inv.primaryCount} principais · ${inv.twinCount} gêmeos` : "";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -164,7 +164,7 @@ export function ImoveisCobradosDialog({ open, onOpenChange }: { open: boolean; o
                                         </p>
                                         <div className="flex items-center gap-2 text-[11.5px] font-medium leading-[1.45] text-[var(--faint)]">
                                           <Receipt className="size-3.5 shrink-0" strokeWidth={2} />
-                                          A cobrança é por anúncio: o gêmeo é cobrado como qualquer outro.
+                                          A cobrança é por imóvel físico: o gêmeo conta como imóvel adicional.
                                         </div>
                                       </div>
                                     </PopoverContent>

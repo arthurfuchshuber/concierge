@@ -10,6 +10,7 @@
  * A decisão é de `decideBillingAction` (regra pura, testada). Aqui só há I/O.
  */
 import {
+  calculatePropertyActivationCharge,
   cycleMaxFromMetadata,
   decideBillingAction,
   type BillingDecision,
@@ -91,6 +92,27 @@ export async function syncListingBilling(ownerId: string, trigger: string): Prom
   const zeroSince = Number(sub.metadata?.zero_since ?? "");
   const now = Math.floor(Date.now() / 1000);
 
+  // Fase 40: livro de ativações por unidade (estorno de 7 dias na 1ª ativação + cobrança avulsa por unidade).
+  // Sem livro legível, segue a regra anterior (proporcional da Stripe), nunca deixa de cobrar nem cobra 2 vezes.
+  const PA = await import("@/lib/billing/property-activation.server");
+  let ledger: Awaited<ReturnType<typeof PA.loadLedger>> | null = null;
+  try {
+    ledger = await PA.loadLedger(db, ownerId);
+  } catch (e) {
+    /* silent — missing/unreadable activation ledger falls back to Stripe proration (logged) */
+    console.warn("[billing] livro de ativações indisponível; cobrança proporcional da Stripe", ownerId, e instanceof Error ? e.message : String(e));
+  }
+  let refundedUnits = 0;
+  if (ledger) {
+    const activeKeys = new Set(listings.map((l) => l.unitKey));
+    for (const r of ledger.filter((x) => !x.deactivatedAt && !activeKeys.has(PA.ledgerUnitKey(x)))) {
+      const res = await PA.recordPropertyDeactivation(ownerId, r.propertyId, r.unitKind, r.twinLinkId, { ledger });
+      if (res.refunded) refundedUnits += 1;
+    }
+  }
+  // Unidade estornada sai do máximo pago do ciclo: reativar no mesmo ciclo volta a cobrar.
+  const cycleMaxPaid = Math.max(1, cycleMaxFromMetadata(sub.metadata, period.start, item.quantity) - refundedUnits);
+
   const decision = decideBillingAction(
     listings.length,
     {
@@ -100,11 +122,43 @@ export async function syncListingBilling(ownerId: string, trigger: string): Prom
       zeroSince: Number.isFinite(zeroSince) && zeroSince > 0 ? zeroSince : null,
       periodStart: period.start,
       periodEnd: period.end,
-      cycleMaxPaid: cycleMaxFromMetadata(sub.metadata, period.start, item.quantity),
+      cycleMaxPaid,
     },
     now,
     terms,
   );
+
+  if (ledger) {
+    const openKeys = new Set(ledger.filter((x) => !x.deactivatedAt).map((x) => PA.ledgerUnitKey(x)));
+    const fresh = listings
+      .filter((l) => !openKeys.has(l.unitKey))
+      .sort((a, b) => String(a.connectedAt ?? "").localeCompare(String(b.connectedAt ?? "")));
+    const increase = decision.kind === "update_same_cycle" && decision.steps.some((st) => st.prorationBehavior === "always_invoice");
+    const perUnit = increase
+      ? calculatePropertyActivationCharge({ paidUnits: cycleMaxPaid, activeUnitsAfter: listings.length, nowSeconds: now, periodStart: period.start, periodEnd: period.end, terms }).perUnitCents
+      : [];
+    // As unidades mais novas são as que passam do já pago; se faltar unidade nova para atribuir o valor
+    // (histórico incompleto), a Stripe cobra o proporcional como antes.
+    const perUnitFits = perUnit.length <= fresh.length;
+    const firstCharged = fresh.length - (perUnitFits ? perUnit.length : 0);
+    for (const [i, u] of fresh.entries()) {
+      const chargeCents = perUnitFits && i >= firstCharged ? (perUnit[i - firstCharged] ?? 0) : 0;
+      await PA.recordPropertyActivation(ownerId, u.propertyId, u.kind, u.twinLinkId, u.name, {
+        subscriptionId: sub.id,
+        customerId: customerId(sub),
+        periodStart: period.start,
+        periodEnd: period.end,
+        chargeCents,
+        ledger,
+      }, now);
+    }
+    if (increase && perUnitFits) {
+      // Já cobrado unidade a unidade acima: a quantidade sobe sem novo proporcional da Stripe.
+      for (const st of decision.steps) if (st.prorationBehavior === "always_invoice") st.prorationBehavior = "none";
+    } else if (increase) {
+      console.warn("[billing] ativações sem unidade nova suficiente; proporcional da Stripe", ownerId, perUnit.length, fresh.length);
+    }
+  }
 
   let latest: StripeSubscription = sub;
   for (const [i, step] of decision.steps.entries()) {

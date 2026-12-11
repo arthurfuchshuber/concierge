@@ -2,14 +2,14 @@ import { Check } from "lucide-react";
 import { MIN_BILLABLE_LISTINGS } from "@/lib/billing/listing-billing";
 
 /**
- * Tabela oficial por anúncio conectado ativo (06/11/2026) — a mesma usada pela Stripe
+ * Tabela oficial por imóvel físico gerenciado ativo (06/11/2026; unidade = imóvel + gêmeos desde a Fase 40) — a mesma usada pela Stripe
  * (`listing-billing.ts`). Usada na landing, no onboarding e na Assinatura: nunca divergem.
  */
 export const PRICE_BANDS = [
-  { label: "1 a 29 anúncios", unit: 119, note: `Mínimo de ${MIN_BILLABLE_LISTINGS} anúncios · R$ 357/mês` },
-  { label: "30 a 39 anúncios", unit: 99, note: "~17% de desconto" },
-  { label: "40 a 49 anúncios", unit: 96, note: "~19% de desconto" },
-  { label: "50 anúncios ou mais", unit: 89, note: "~25% de desconto" },
+  { label: "1 a 29 imóveis", unit: 119, note: `Mínimo de ${MIN_BILLABLE_LISTINGS} imóveis · R$ 357/mês` },
+  { label: "30 a 39 imóveis", unit: 99, note: "~17% de desconto" },
+  { label: "40 a 49 imóveis", unit: 96, note: "~19% de desconto" },
+  { label: "50 imóveis ou mais", unit: 89, note: "~25% de desconto" },
 ] as const;
 
 /** Tudo o que a assinatura inclui (plano único: todos os recursos). */
@@ -40,7 +40,7 @@ export function PriceBands({ highlight }: { highlight?: number }) {
           <div className="text-[13.5px] font-bold leading-[1.3]">{b.label}</div>
           <div className="mt-2 flex items-baseline gap-1">
             <span className="font-display text-[26px] font-bold leading-none tabular-nums tracking-[-0.03em]">R$ {b.unit}</span>
-            <span className="text-[12px] text-muted-foreground">/anúncio</span>
+            <span className="text-[12px] text-muted-foreground">/imóvel</span>
           </div>
           <p className="mt-2 text-[11.5px] font-medium leading-[1.45] text-[var(--faint)]">{b.note}</p>
         </div>

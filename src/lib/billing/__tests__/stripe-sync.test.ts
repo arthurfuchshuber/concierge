@@ -59,7 +59,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
       return { error: null };
     },
   };
-  return { supabaseAdmin: { from: () => chain } };
+  // Fase 40: sem o livro de ativações (estado anterior ao DDL) a sincronização segue o proporcional da Stripe;
+  // o caminho com livro é coberto por fase40-property-billing-and-refund.test.ts.
+  const noLedger: any = { select: () => noLedger, eq: () => noLedger, order: async () => ({ data: null, error: { message: "relation does not exist" } }) };
+  return { supabaseAdmin: { from: (t: string) => (t === "property_activation_ledger" ? noLedger : chain) } };
 });
 
 const { syncListingBilling } = await import("../billing-sync.server");

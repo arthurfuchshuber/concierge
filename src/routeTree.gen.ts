@@ -40,6 +40,7 @@ import { Route as AuthenticatedAdminGuiasRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminHospedesRouteImport } from './routes/_authenticated/admin.hospedes'
 import { Route as AuthenticatedAdminIaRouteImport } from './routes/_authenticated/admin.ia'
 import { Route as AuthenticatedAdminIntegracoesRouteImport } from './routes/_authenticated/admin.integracoes'
+import { Route as AuthenticatedAdminJornadaOnboardingRouteImport } from './routes/_authenticated/admin.jornada-onboarding'
 import { Route as AuthenticatedAdminPrestadoresRouteImport } from './routes/_authenticated/admin.prestadores'
 import { Route as AuthenticatedAdminProprietariosRouteImport } from './routes/_authenticated/admin.proprietarios'
 import { Route as AuthenticatedAdminStakeholdersRouteImport } from './routes/_authenticated/admin.stakeholders'
@@ -258,6 +259,12 @@ const AuthenticatedAdminIntegracoesRoute =
   AuthenticatedAdminIntegracoesRouteImport.update({
     id: '/integracoes',
     path: '/integracoes',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminJornadaOnboardingRoute =
+  AuthenticatedAdminJornadaOnboardingRouteImport.update({
+    id: '/jornada-onboarding',
+    path: '/jornada-onboarding',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminPrestadoresRoute =
@@ -602,6 +609,7 @@ export interface FileRoutesByFullPath {
   '/admin/hospedes': typeof AuthenticatedAdminHospedesRoute
   '/admin/ia': typeof AuthenticatedAdminIaRoute
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
+  '/admin/jornada-onboarding': typeof AuthenticatedAdminJornadaOnboardingRoute
   '/admin/prestadores': typeof AuthenticatedAdminPrestadoresRoute
   '/admin/proprietarios': typeof AuthenticatedAdminProprietariosRoute
   '/admin/stakeholders': typeof AuthenticatedAdminStakeholdersRoute
@@ -686,6 +694,7 @@ export interface FileRoutesByTo {
   '/admin/hospedes': typeof AuthenticatedAdminHospedesRoute
   '/admin/ia': typeof AuthenticatedAdminIaRoute
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
+  '/admin/jornada-onboarding': typeof AuthenticatedAdminJornadaOnboardingRoute
   '/admin/prestadores': typeof AuthenticatedAdminPrestadoresRoute
   '/admin/proprietarios': typeof AuthenticatedAdminProprietariosRoute
   '/admin/stakeholders': typeof AuthenticatedAdminStakeholdersRoute
@@ -775,6 +784,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/hospedes': typeof AuthenticatedAdminHospedesRoute
   '/_authenticated/admin/ia': typeof AuthenticatedAdminIaRoute
   '/_authenticated/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
+  '/_authenticated/admin/jornada-onboarding': typeof AuthenticatedAdminJornadaOnboardingRoute
   '/_authenticated/admin/prestadores': typeof AuthenticatedAdminPrestadoresRoute
   '/_authenticated/admin/proprietarios': typeof AuthenticatedAdminProprietariosRoute
   '/_authenticated/admin/stakeholders': typeof AuthenticatedAdminStakeholdersRoute
@@ -864,6 +874,7 @@ export interface FileRouteTypes {
     | '/admin/hospedes'
     | '/admin/ia'
     | '/admin/integracoes'
+    | '/admin/jornada-onboarding'
     | '/admin/prestadores'
     | '/admin/proprietarios'
     | '/admin/stakeholders'
@@ -948,6 +959,7 @@ export interface FileRouteTypes {
     | '/admin/hospedes'
     | '/admin/ia'
     | '/admin/integracoes'
+    | '/admin/jornada-onboarding'
     | '/admin/prestadores'
     | '/admin/proprietarios'
     | '/admin/stakeholders'
@@ -1036,6 +1048,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/hospedes'
     | '/_authenticated/admin/ia'
     | '/_authenticated/admin/integracoes'
+    | '/_authenticated/admin/jornada-onboarding'
     | '/_authenticated/admin/prestadores'
     | '/_authenticated/admin/proprietarios'
     | '/_authenticated/admin/stakeholders'
@@ -1370,6 +1383,13 @@ declare module '@tanstack/react-router' {
       path: '/integracoes'
       fullPath: '/admin/integracoes'
       preLoaderRoute: typeof AuthenticatedAdminIntegracoesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/jornada-onboarding': {
+      id: '/_authenticated/admin/jornada-onboarding'
+      path: '/jornada-onboarding'
+      fullPath: '/admin/jornada-onboarding'
+      preLoaderRoute: typeof AuthenticatedAdminJornadaOnboardingRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/prestadores': {
@@ -1802,6 +1822,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminHospedesRoute: typeof AuthenticatedAdminHospedesRoute
   AuthenticatedAdminIaRoute: typeof AuthenticatedAdminIaRoute
   AuthenticatedAdminIntegracoesRoute: typeof AuthenticatedAdminIntegracoesRoute
+  AuthenticatedAdminJornadaOnboardingRoute: typeof AuthenticatedAdminJornadaOnboardingRoute
   AuthenticatedAdminPrestadoresRoute: typeof AuthenticatedAdminPrestadoresRoute
   AuthenticatedAdminProprietariosRoute: typeof AuthenticatedAdminProprietariosRoute
   AuthenticatedAdminStakeholdersRoute: typeof AuthenticatedAdminStakeholdersRoute
@@ -1826,6 +1847,8 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminHospedesRoute: AuthenticatedAdminHospedesRoute,
   AuthenticatedAdminIaRoute: AuthenticatedAdminIaRoute,
   AuthenticatedAdminIntegracoesRoute: AuthenticatedAdminIntegracoesRoute,
+  AuthenticatedAdminJornadaOnboardingRoute:
+    AuthenticatedAdminJornadaOnboardingRoute,
   AuthenticatedAdminPrestadoresRoute: AuthenticatedAdminPrestadoresRoute,
   AuthenticatedAdminProprietariosRoute: AuthenticatedAdminProprietariosRoute,
   AuthenticatedAdminStakeholdersRoute: AuthenticatedAdminStakeholdersRoute,
