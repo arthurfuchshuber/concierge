@@ -1,0 +1,27 @@
+{
+ "totais": {
+  "off/FALHA": 2,
+  "off/I2_OK": 43,
+  "off/OK": 41,
+  "off/extra_4c24a72>0": 12,
+  "off/falta>0": 2,
+  "off/neutro_4c24a72=False": 13,
+  "off/neutro_4c24a72=True": 30,
+  "off/neutro_novo=False": 3,
+  "off/neutro_novo=True": 40,
+  "off/r9_real_modo_igual=False": 1,
+  "off/r9_real_modo_igual=True": 42,
+  "on/FALHA": 2,
+  "on/I2_OK": 43,
+  "on/OK": 41,
+  "on/extra_4c24a72>0": 12,
+  "on/falta>0": 2,
+  "on/neutro_4c24a72=False": 13,
+  "on/neutro_4c24a72=True": 30,
+  "on/neutro_novo=False": 3,
+  "on/neutro_novo=True": 40,
+  "on/r9_real_modo_igual=False": 1,
+  "on/r9_real_modo_igual=True": 42
+ },
+ "passos_so_com_marcador": {}
+}

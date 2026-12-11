@@ -1,0 +1,30 @@
+{
+ "casos": {
+  "r9_vaza": 20,
+  "previsao_ok": 34,
+  "pc1_ok": 34,
+  "camada9_vaza": 12
+ },
+ "efeito": {
+  "blocos/off/fora_da_pc1": 647,
+  "blocos/off/mascarou": 3,
+  "blocos/off/saida_muda": 3,
+  "blocos/off/sem_comentario": 95,
+  "blocos/on/fora_da_pc1": 647,
+  "blocos/on/mascarou": 3,
+  "blocos/on/saida_muda": 3,
+  "blocos/on/sem_comentario": 95,
+  "oraculo/off/c2_aprova->aprova": 10,
+  "oraculo/off/c2_aprova->reprova": 6,
+  "oraculo/off/fora_da_pc1": 172,
+  "oraculo/off/mascarou": 16,
+  "oraculo/off/saida_muda": 16,
+  "oraculo/off/sem_comentario": 747,
+  "oraculo/on/c2_aprova->aprova": 10,
+  "oraculo/on/c2_aprova->reprova": 6,
+  "oraculo/on/fora_da_pc1": 172,
+  "oraculo/on/mascarou": 16,
+  "oraculo/on/saida_muda": 16,
+  "oraculo/on/sem_comentario": 747
+ }
+}

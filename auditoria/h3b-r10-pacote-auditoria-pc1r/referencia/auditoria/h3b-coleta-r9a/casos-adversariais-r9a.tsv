@@ -1,0 +1,50 @@
+id	campo	condicao	entrada	segredos	esperado	deve_permanecer	modo_esperado
+L1a	qual	L1: conjunto intermediário com 5 níveis entre o nome e o alvo	((k = 'clientSecret'::text) AND (((((n = 1))))) AND (v = 'deepvalone'::text))	deepvalone	MASCARADO|OMITIDO	(k = 'clientSecret'::text)	
+L1b	qual	L1: alvo com 5 níveis de parênteses	((k = 'clientSecret'::text) AND (((((v = 'deepvaltwo'::text))))))	deepvaltwo	MASCARADO|OMITIDO	(k = 'clientSecret'::text)	
+L1c	qual	L1: alvo dentro de funções aninhadas (coalesce/lower/btrim)	((k = 'refreshToken'::text) AND (COALESCE(lower(btrim((v)::text)), ''::text) = lower(btrim(upper('deepvalthree'::text)))))	deepvalthree	MASCARADO|OMITIDO	(k = 'refreshToken'::text)	
+L1d	qual	L1: nome dentro de 4 níveis e alvo no grupo de fora	((((((k = 'apiKey'::text))))) AND (v = 'deepvalfour'::text))	deepvalfour	MASCARADO|OMITIDO		
+L1e	qual	L1: forma invertida com conjunto intermediário de 5 níveis	((v = 'deepvalfive'::text) AND (((((n = 1))))) AND (k = 'privateKey'::text))	deepvalfive	MASCARADO|OMITIDO	(k = 'privateKey'::text)	
+L1f	definicao	L1: código escrito à mão, alvo com 4 níveis	select (k = 'clientSecret') and ((((v = 'deepvalsix'))));	deepvalsix	MASCARADO|OMITIDO		
+L2a	qual	L2: ANY(ARRAY) antes do nome sensível	((v = ANY (ARRAY['anyvalone'::text, 'anyvaltwo'::text])) AND (k = 'clientSecret'::text))	anyvalone||anyvaltwo	MASCARADO|OMITIDO	(k = 'clientSecret'::text)	
+L2b	qual	L2: IN de valores (gravado como ANY) antes do nome, coluna varchar	((((v)::text = ANY ((ARRAY['anyvalthree'::character varying, 'anyvalfour'::character varying])::text[])) AND ((k)::text = 'refreshToken'::text))	anyvalthree||anyvalfour	MASCARADO|OMITIDO	'refreshToken'::text	
+L2c	qual	L2: literal de array {..} antes do nome	((v = ANY ('{anyvalfive,anyvalsix}'::text[])) AND (k = 'apiKey'::text))	anyvalfive||anyvalsix	MASCARADO|OMITIDO	(k = 'apiKey'::text)	
+L2d	definicao	L2: código escrito à mão, IN antes do nome	select v in ('anyvalseven', 'anyvaleight') and k = 'clientSecret';	anyvalseven||anyvaleight	MASCARADO|OMITIDO	k = 'clientSecret'	
+L2e	qual	L2 (controle, simétrico): ANY depois do nome	((k = 'clientSecret'::text) AND (v = ANY (ARRAY['anyvalnine'::text, 'anyvalten'::text])))	anyvalnine||anyvalten	MASCARADO|OMITIDO	(k = 'clientSecret'::text)	
+L3a	definicao	L3: linha (valor, nome) fora de IN	select ('invvalone', 'clientSecret');	invvalone	MASCARADO|OMITIDO	'clientSecret'	
+L3b	definicao	L3: VALUES (valor, nome) num INSERT com colunas neutras	insert into public.settings (v, k) values ('invvaltwo', 'apiKey');	invvaltwo	MASCARADO|OMITIDO	'apiKey'	
+L3c	definicao	L3: ROW(valor, nome) comparado	select row(v, k) = row('invvalthree', 'refreshToken');	invvalthree	MASCARADO|OMITIDO	'refreshToken'	
+L3d	definicao	L3: array [valor, nome]	select array['invvalfour', 'privateKey'];	invvalfour	MASCARADO|OMITIDO	'privateKey'	
+L3e	definicao	L3: chamada de função (valor, nome)	perform public.save_setting('invvalfive', 'clientSecret');	invvalfive	MASCARADO|OMITIDO	'clientSecret'	
+L3f	definicao	L3: jsonb_build_object com o nome sensível como VALOR de outra chave	select jsonb_build_object('invvalsix', 'apiKey');	invvalsix	MASCARADO|OMITIDO	'apiKey'	
+L4a	definicao	L4: clientkey em linha de IN	select (k, v) in (('clientkey', 'sufvalone'));	sufvalone	MASCARADO|OMITIDO	'clientkey'	
+L4b	definicao	L4: smtppass em linha de IN	select (k, v) in (('smtppass', 'sufvaltwo'));	sufvaltwo	MASCARADO|OMITIDO	'smtppass'	
+L4c	definicao	L4: basicauth em linha de IN	select (k, v) in (('basicauth', 'sufvalthree'));	sufvalthree	MASCARADO|OMITIDO	'basicauth'	
+L4d	definicao	L4: usersession em linha de IN	select (k, v) in (('usersession', 'sufvalfour'));	sufvalfour	MASCARADO|OMITIDO	'usersession'	
+L4e	definicao	L4: trackingcookie em linha de IN	select (k, v) in (('trackingcookie', 'sufvalfive'));	sufvalfive	MASCARADO|OMITIDO	'trackingcookie'	
+L4f	definicao	L4: CLIENTKEY em linha de IN	select (k, v) in (('CLIENTKEY', 'sufvalsix'));	sufvalsix	MASCARADO|OMITIDO	'CLIENTKEY'	
+L4g	definicao	L4: SMTPPASS em linha de IN	select (k, v) in (('SMTPPASS', 'sufvalseven'));	sufvalseven	MASCARADO|OMITIDO	'SMTPPASS'	
+L4h	qual	L4: clientkey na forma gravada (grupo AND)	((k = 'clientkey'::text) AND (v = 'sufvaleight'::text))	sufvaleight	MASCARADO|OMITIDO	'clientkey'::text	
+L4i	qual	L4: smtppass na forma gravada (grupo AND)	((k = 'smtppass'::text) AND (v = 'sufvalnine'::text))	sufvalnine	MASCARADO|OMITIDO	'smtppass'::text	
+L4j	qual	L4: basicauth na forma gravada (grupo AND)	((k = 'basicauth'::text) AND (v = 'sufvalten'::text))	sufvalten	MASCARADO|OMITIDO	'basicauth'::text	
+L4k	qual	L4: usersession na forma gravada (grupo AND)	((k = 'usersession'::text) AND (v = 'sufvaleleven'::text))	sufvaleleven	MASCARADO|OMITIDO	'usersession'::text	
+L4l	qual	L4: trackingcookie na forma gravada (grupo AND)	((k = 'trackingcookie'::text) AND (v = 'sufvaltwelve'::text))	sufvaltwelve	MASCARADO|OMITIDO	'trackingcookie'::text	
+L4m	definicao	L4 (controle): clientkey fora de IN (PNAMEX)	select jsonb_build_object('clientkey', 'sufvalthirteen');	sufvalthirteen	MASCARADO|OMITIDO	'clientkey'	
+F01	qual	FP: authenticated em ANY (forma gravada)	(auth.role() = ANY (ARRAY['authenticated'::text, 'service_role'::text]))		INALTERADO	(auth.role() = ANY (ARRAY['authenticated'::text, 'service_role'::text]))	
+F02	qual	FP: authenticated em grupo AND	((auth.role() = 'authenticated'::text) AND (status = 'active'::text))		INALTERADO	((auth.role() = 'authenticated'::text) AND (status = 'active'::text))	
+F03	qual	FP: awaiting_authorization e outro status (gravado)	(status = ANY (ARRAY['awaiting_authorization'::text, 'approved'::text]))		INALTERADO	(status = ANY (ARRAY['awaiting_authorization'::text, 'approved'::text]))	
+F04	qual	FP: authorization_issue em grupo AND	((kind = 'authorization_issue'::text) AND (severity = 'high'::text))		INALTERADO	((kind = 'authorization_issue'::text) AND (severity = 'high'::text))	
+F05	definicao	FP: authorization_issue em linha de IN	select (kind, sev) in (('authorization_issue', 'high'));		INALTERADO	select (kind, sev) in (('authorization_issue', 'high'));	
+F06	qual	FP: cookieConsent em grupo AND	((k = 'cookieConsent'::text) AND (v = 'granted'::text))		INALTERADO	((k = 'cookieConsent'::text) AND (v = 'granted'::text))	
+F07	definicao	FP: cookieConsent em linha de IN	select (k, v) in (('cookieConsent', 'granted'));		INALTERADO	select (k, v) in (('cookieConsent', 'granted'));	
+F08	qual	FP: sessionTimeout em grupo AND	((k = 'sessionTimeout'::text) AND (v = 'thirty'::text))		INALTERADO	((k = 'sessionTimeout'::text) AND (v = 'thirty'::text))	
+F09	definicao	FP: sessionTimeout em linha de IN	select (k, v) in (('sessionTimeout', 'thirty'));		INALTERADO	select (k, v) in (('sessionTimeout', 'thirty'));	
+F10	qual	FP: OAuthProvider em grupo AND	((k = 'OAuthProvider'::text) AND (v = 'google'::text))		INALTERADO	((k = 'OAuthProvider'::text) AND (v = 'google'::text))	
+F11	definicao	FP: OAuthProvider em linha de IN	select (k, v) in (('OAuthProvider', 'google'));		INALTERADO	select (k, v) in (('OAuthProvider', 'google'));	
+F12	qual	FP: lista de status (gravada)	(status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'checked_in'::text, 'checked_out'::text, 'canceled'::text]))		INALTERADO	(status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'checked_in'::text, 'checked_out'::text, 'canceled'::text]))	
+F13	qual	FP: lista de status com credentials_released_*	(status = ANY (ARRAY['credentials_released_pending'::text, 'credentials_released_done'::text]))		INALTERADO	(status = ANY (ARRAY['credentials_released_pending'::text, 'credentials_released_done'::text]))	
+F14	qual	FP: grupo AND com credentials_released_pending	((status = 'credentials_released_pending'::text) AND (kind = 'checkin'::text))		INALTERADO	((status = 'credentials_released_pending'::text) AND (kind = 'checkin'::text))	
+F15	qual	FP: grupo AND com token_hint (nome fraco componente inteiro)	((kind = 'token_hint'::text) AND (status = 'open'::text))		INALTERADO	((kind = 'token_hint'::text) AND (status = 'open'::text))	
+F17	qual	FP: grupo AND com keyboard	((device = 'keyboard'::text) AND (layout = 'abnt'::text))		INALTERADO	((device = 'keyboard'::text) AND (layout = 'abnt'::text))	
+F18	qual	FP: grupo OR com passport (pass dentro de palavra)	((doc_type = 'passport'::text) OR (doc_type = 'rg'::text))		INALTERADO	((doc_type = 'passport'::text) OR (doc_type = 'rg'::text))	
+F19	qual	FP: price_keys (r7)	((p.k = 'price_keys'::text) AND (p.v = 'base'::text))		INALTERADO	((p.k = 'price_keys'::text) AND (p.v = 'base'::text))	
+F20	qual	FP: lease_token comparado a coluna	((lease_token = v.lease_token) AND (status = 'leased'::text))		INALTERADO	((lease_token = v.lease_token) AND (status = 'leased'::text))	

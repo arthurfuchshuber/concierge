@@ -1,0 +1,38 @@
+mutante	descricao	matadores_individuais	origem_da_lista	casos_que_matam	matadores_que_nao_matam	resultado
+MR01	limite 262.143 (262.144 deixa de ser lexável)	AL-R1-F01 AL-R1-F03	pos_execucao_rev1	2	-	MORTO_POR_TODOS
+MR02	limite 262.145	AL-R1-F02	pos_execucao_rev1	2	-	MORTO_POR_TODOS
+MR03	limite contado em caracteres, não octetos	AL-R1-F04	pos_execucao_rev1	1	-	MORTO_POR_TODOS
+MR04	comentários ignorados (regra consolidada)	AL-R1-C01 AL-R1-C02 AL-R1-C03 AL-R1-C05	pos_execucao_rev1	32	-	MORTO_POR_TODOS
+MR05	comentários não comparados	AL-R1-C01 AL-R1-C02 AL-R1-C03 AL-R1-C04 AL-R1-C07 AL-R1-C09 AL-R1-C15	pos_execucao_rev1	21	-	MORTO_POR_TODOS
+MR06	posição do comentário ignorada	AL-R1-C09	pos_execucao_rev1	8	-	MORTO_POR_TODOS
+MR07	sem comentario_nao_verificavel	AL-R1-C05 AL-R1-C08	pos_execucao_rev1	11	-	MORTO_POR_TODOS
+MR08	forma de marcador sensível a maiúsculas	AL-R1-B11 AL-R1-P09	pos_execucao_rev1	3	-	MORTO_POR_TODOS
+MR09	prefixos E/U&/N aceitos como marcador	AL-R1-P01 AL-R1-P02 AL-R1-P05	pos_execucao_rev1	4	-	MORTO_POR_TODOS
+MR10	literal dólar fora da forma de marcador	AL-R1-P03 AL-R1-P04	pos_execucao_rev1	2	-	MORTO_POR_TODOS
+MR11	sem ignorar espaço inicial do corpo	AL-R1-P11	pos_execucao_rev1	3	-	MORTO_POR_TODOS
+MR12	marcador solto sem ] vira esqueleto	AL-R1-B03	pos_execucao_rev1	1	-	MORTO_POR_TODOS
+MR13	sem conferência do que vem depois do ]	AL-R1-B05	pos_execucao_rev1	1	-	MORTO_POR_TODOS
+MR14	sem conferência do que vem antes do [	AL-R1-B08	pos_execucao_rev1	1	-	MORTO_POR_TODOS
+MR15	token de erro da E1 não torna a candidata não lexável	AL-F05 AL-R1-C13 AL-R1-X01 AL-R1-X02 AL-R1-X03 AL-R1-X04 AL-R1-X05 AL-R1-X06	pos_execucao_rev1	10	-	MORTO_POR_TODOS
+MR16	comentario_divergente antes de esqueleto_diferente	AL-R1-C11	pos_execucao_rev1	3	-	MORTO_POR_TODOS
+MR17	marcador_invalido antes de comentario_divergente	AL-R1-C12	pos_execucao_rev1	1	-	MORTO_POR_TODOS
+MR18	texto_com_marcador antes de candidata_nao_lexavel	AL-R1-X07	pos_execucao_rev1	2	-	MORTO_POR_TODOS
+MR19	marcador reconhecido por prefixo (G-2 da 9124ecb)	AL-D06 AL-D07 AL-D08	pos_execucao_rev1	10	-	MORTO_POR_TODOS
+MR20	colapso parcial aceito (G-4)	AL-P04 AL-P05	pos_execucao_rev1	2	-	MORTO_POR_TODOS
+MR21	sem comparação de conteúdo (G-1)	AL-D01 AL-D02 AL-D03 AL-R1-P14	pos_execucao_rev1	15	-	MORTO_POR_TODOS
+MR22	marcadores a mais aceitos (G-3)	AL-E05	pos_execucao_rev1	1	-	MORTO_POR_TODOS
+MR23	motivo do último conflito no texto, não do primeiro	AL-Q07 AL-Q08	pos_execucao_rev1	2	-	MORTO_POR_TODOS
+MR24	comparação sem distinguir caixa	AL-D05	pos_execucao_rev1	1	-	MORTO_POR_TODOS
+MR25	comparação decodificada	AL-D03	pos_execucao_rev1	2	-	MORTO_POR_TODOS
+MR26	literal não contado sem conferência (variante B)	AL-A01 AL-A02 AL-A03 AL-A04 AL-D10 AL-X01	pos_execucao_rev1	7	-	MORTO_POR_TODOS
+MR27	máscara interna aceita (variante C)	AL-A05 AL-D04	pos_execucao_rev1	8	-	MORTO_POR_TODOS
+MR28	esqueleto_diferente antes de texto_com_marcador	AL-Q03	pos_execucao_rev1	1	-	MORTO_POR_TODOS
+MR29	marcador_invalido antes de esqueleto_diferente	AL-Q04	pos_execucao_rev1	4	-	MORTO_POR_TODOS
+MR30	marcador_invalido só depois dos conflitos de fenda	AL-Q06	pos_execucao_rev1	2	-	MORTO_POR_TODOS
+MR31	posição interior sem distinguir antes/depois do elo	AL-R2-C01 AL-R2-C02	declarado_antes_da_execucao	2	-	MORTO_POR_TODOS
+MR32	posição de comentário da revisão 1 (tokens do esqueleto, unidades da fenda)	AL-R2-C01 AL-R2-C02 AL-R2-C03 AL-R2-C08 AL-R2-C24	declarado_antes_da_execucao	6	-	MORTO_POR_TODOS
+MR33	ordem dos comentários dentro da mesma lacuna ignorada	AL-R2-C14	declarado_antes_da_execucao	1	-	MORTO_POR_TODOS
+MR34	comentários vazios ignorados	AL-R2-C10 AL-R2-C11	declarado_antes_da_execucao	2	-	MORTO_POR_TODOS
+MR35	texto_com_marcador sensível a caixa e sem espaços (regra da revisão 1)	AL-R2-W06 AL-R2-W07 AL-R2-W08	declarado_antes_da_execucao	3	-	MORTO_POR_TODOS
+MR36	espaços = só os da E1 (forma de marcador e texto_com_marcador)	AL-R2-W01 AL-R2-W02 AL-R2-W03 AL-R2-W04 AL-R2-W09	declarado_antes_da_execucao	5	-	MORTO_POR_TODOS
+MR37	comentário não interrompe a delimitação do marcador solto	AL-R2-W05	declarado_antes_da_execucao	1	-	MORTO_POR_TODOS

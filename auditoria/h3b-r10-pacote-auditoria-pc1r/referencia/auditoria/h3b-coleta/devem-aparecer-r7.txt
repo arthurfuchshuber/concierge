@@ -1,0 +1,8 @@
+'authenticated', 'anon'
+credentials_released_at = CASE WHEN _release THEN now() ELSE NULL END
+credentials_released_by = CASE WHEN _release THEN _actor ELSE NULL END
+NEW.credentials_released_at := now();
+NEW.credentials_released_by := v_actor;
+NEW.credentials_released_at := NULL;
+IF current_user = 'authenticated' THEN
+lease_token = v.lease_token

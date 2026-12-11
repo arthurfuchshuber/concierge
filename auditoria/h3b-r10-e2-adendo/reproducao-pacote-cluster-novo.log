@@ -1,0 +1,23 @@
+# reproduz-pacote.sh --criar-bancos num cluster PostgreSQL 16.15 NOVO (initdb em /tmp/pk, porta 5433, PGHOST=/tmp/pk), cópia do pacote em /tmp/pkcopy, 11/12/2026; cluster e cópia apagados depois
+OK    sha256sum -c --quiet MANIFESTO.sha256
+OK    sh -c runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -d t3 -f '/tmp/pkcopy/referencia/bancos/t3.sql' > /dev/null 2>&1
+OK    sh -c runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -d t9 -f '/tmp/pkcopy/referencia/bancos/t9.sql' > /dev/null 2>&1
+OK    sh -c runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -d tpol -f '/tmp/pkcopy/referencia/bancos/tpol.sql' > /dev/null 2>&1
+casos 59 {'F1': 18, 'F2': 22, 'NC': 8, 'PA': 6, 'AP': 5} OK
+OK    python3 -I -B verifica-casos-f1f2.py
+OK    igual /tmp/tmp.S64vDKjdCP/vig.tsv resultado-vigente-f1f2.tsv
+OK    grep -q confere 61, falha 0 /tmp/tmp.S64vDKjdCP/vig.txt
+OK    igual /tmp/tmp.S64vDKjdCP/rc.tsv resultado-correcao-f1f2.tsv
+OK    igual /tmp/tmp.S64vDKjdCP/rc.txt resumo-correcao-f1f2.txt
+OK    igual /tmp/tmp.S64vDKjdCP/fz.txt resultado-fuzz-estrutura.txt
+OK    igual /tmp/tmp.S64vDKjdCP/f2.tsv resultado-f2-r9.tsv
+OK    igual /tmp/tmp.S64vDKjdCP/f2.json resultado-f2-r9.json
+OK    igual /tmp/tmp.S64vDKjdCP/m-oraculo.tsv resultado-pc1r2-oraculo.tsv
+OK    igual /tmp/tmp.S64vDKjdCP/m-deve-sumir.tsv resultado-pc1r2-deve-sumir.tsv
+OK    igual /tmp/tmp.S64vDKjdCP/m-blocos.tsv resultado-pc1r2-blocos.tsv
+OK    igual /tmp/tmp.S64vDKjdCP/m.json resultado-pc1r2.json
+OK    grep -q ^LINHA_DE_BASE OK_EXCETO_RELOGIO$ /tmp/tmp.S64vDKjdCP/lb.log
+OK    sh -c grep -c 'segredos semeados presentes: 0 de 55' '/tmp/tmp.S64vDKjdCP/lb/linha-de-base-r9.tsv' | grep -qx 8
+OK    sh -c cut -f1,2,3,5,6 '/tmp/tmp.S64vDKjdCP/lb/linha-de-base-r9.tsv' | grep -v '^bloco[34] (t9' > '/tmp/tmp.S64vDKjdCP/a'; cut -f1,2,3,5,6 result
+resultado: 19 OK, 0 FALHA
+rc=0

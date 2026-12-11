@@ -1,0 +1,283 @@
+i,nome,args,tamanho,modo,motivo_modo_texto,resultado,texto_protegido
+1,_may_inspect_user,_user_id uuid,404,sql,,INALTERADO,
+2,accept_account_invite_on_signup,,282,sql,,INALTERADO,
+3,accept_admin_invite_on_signup,,1078,sql,,INALTERADO,
+4,accept_my_account_invite,_invite_id uuid,1802,sql,,INALTERADO,
+5,account_member_role_of,"_user_id uuid, _owner_id uuid",426,sql,,INALTERADO,
+6,ai_cost_adjust,p jsonb,3313,sql,,INALTERADO,
+7,ai_cost_ledger_guard,,750,sql,,INALTERADO,
+8,ai_cost_open_attempt,p jsonb,9035,sql,,INALTERADO,
+9,ai_cost_origin_domain,p_origin text,1416,sql,,INALTERADO,
+10,ai_cost_rollup,"p_level text, p_from timestamp with time zone, p_to timestamp with time zone, p_tenant_id uuid",1940,sql,,INALTERADO,
+11,ai_cost_settle_attempt,p jsonb,4758,sql,,INALTERADO,
+12,ai_price_rates_at,"p_route text, p_model_id text, p_modality text, p_at timestamp with time zone",835,sql,,INALTERADO,
+13,ai_price_versions_guard,,2003,sql,,INALTERADO,
+14,armor,bytea,157,sql,,INALTERADO,
+15,armor,"bytea, text[], text[]",173,sql,,INALTERADO,
+16,assistant_budget_state,p_tenant uuid,1275,sql,,INALTERADO,
+17,can_access_stakeholder_data,"_user_id uuid, _owner_id uuid",604,sql,,INALTERADO,
+18,can_edit_task_finance,_tenant uuid,372,sql,,INALTERADO,
+19,can_join_presence_topic,_topic text,1513,sql,,INALTERADO,
+20,can_manage_stay_authorizations,"_user_id uuid, _property_id uuid",892,sql,,INALTERADO,
+21,can_read_permission_catalog,_user_id uuid,715,sql,,INALTERADO,
+22,can_read_system_doc,_audience text[],552,sql,,INALTERADO,
+23,can_write_owner_finance,_account_owner_id uuid,568,sql,,INALTERADO,
+24,claim_billing_sync,_limit integer,701,sql,,INALTERADO,
+25,crypt,"text, text",162,sql,,INALTERADO,
+26,current_verified_email,,296,sql,,MASCARADO,"CREATE OR REPLACE FUNCTION public.current_verified_email()
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'auth', '[omitido]'
+AS $function$
+  SELECT lower(u.email)
+  FROM auth.users u
+  WHERE u.id = auth.uid()
+    AND u.email_confirmed_at IS NOT NULL
+$function$
+"
+27,dearmor,text,161,sql,,INALTERADO,
+28,decline_my_account_invite,_invite_id uuid,810,sql,,INALTERADO,
+29,decrypt,"bytea, bytea, text",175,sql,,INALTERADO,
+30,decrypt_iv,"bytea, bytea, bytea, text",188,sql,,INALTERADO,
+31,digest,"bytea, text",166,sql,,INALTERADO,
+32,digest,"text, text",165,sql,,INALTERADO,
+33,dispatch_guest_ai_turn,p_turn jsonb,883,sql,,INALTERADO,
+34,encrypt,"bytea, bytea, text",175,sql,,INALTERADO,
+35,encrypt_iv,"bytea, bytea, bytea, text",188,sql,,INALTERADO,
+36,enforce_poi_engagement_rate_limit,,497,sql,,INALTERADO,
+37,enforce_published_property_engagement,,410,sql,,INALTERADO,
+38,enqueue_billing_sync,_owner_id uuid,602,sql,,INALTERADO,
+39,finish_billing_sync,"_owner_id uuid, _requested_at timestamp with time zone, _error text",737,sql,,INALTERADO,
+40,fiscal_attempt_mark_sent,"p_attempt uuid, p_authorization uuid, p_permitted_session_users text[], p_dispatch_owner text, p_epsilon interval, p_trigger_origin text, p_trigger_request_id text",3932,sql,,INALTERADO,
+41,fiscal_attempt_mark_unknown,"p_attempt uuid, p_reason text",1536,sql,,INALTERADO,
+42,fiscal_attempt_plan,"p_operation uuid, p_adapter_version text",1100,sql,,INALTERADO,
+43,fiscal_attempt_record_payload,"p_attempt uuid, p_body_hash text, p_body_redacted jsonb",1006,sql,,INALTERADO,
+44,fiscal_attempt_record_response,"p_attempt uuid, p_response_class text, p_http_status integer, p_body_hash text, p_body_redacted jsonb",2908,sql,,INALTERADO,
+45,fiscal_attempt_sweep_unknown,p_threshold interval,739,sql,,INALTERADO,
+46,fiscal_attempt_transition_allowed,"p_from text, p_to text",350,sql,,INALTERADO,
+47,fiscal_authorization_issue,"p_operation uuid, p_authorized_by uuid, p_payload_hash text, p_config_version bigint, p_key_fingerprint text, p_signature text, p_ttl interval",1873,sql,,MASCARADO,"CREATE OR REPLACE FUNCTION public.fiscal_authorization_issue(p_operation uuid, p_authorized_by uuid, p_payload_hash text, p_config_version bigint, p_key_fingerprint text, p_signature text, p_ttl interval)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare v_op public.fiscal_operations; v_id uuid := gen_random_uuid();
+begin
+  select * into v_op from public.fiscal_operations where id = p_operation for update;
+  if not found then raise exception 'fiscal_operation_not_found' using errcode = 'P0001'; end if;
+  if v_op.state <> 'awaiting_authorization' then raise exception 'fiscal_operation_state: %', v_op.state using errcode = 'P0001'; end if;
+  if p_payload_hash is distinct from v_op.payload_hash then raise exception 'fiscal_payload_mismatch' using errcode = 'P0001'; end if;
+  if p_ttl is null or p_ttl <= interval '0' or p_ttl > interval '60 minutes' then raise exception 'fiscal_ttl_invalid' using errcode = 'P0001'; end if;
+  if p_signature is null or length(p_signature) < 16 or p_key_fingerprint is null then raise exception 'fiscal_signature_required' using errcode = 'P0001'; end if;
+  insert into public.fiscal_operation_authorizations (id, operation_id, owner_id, authorized_by, payload_hash, config_version, key_fingerprint, signature, created_at, expires_at)
+  values (v_id, p_operation, v_op.owner_id, p_authorized_by, p_payload_hash, p_config_version, p_key_fingerprint, p_signature, clock_timestamp(), clock_timestamp() + p_ttl);
+  update public.fiscal_operations set state = 'authorized_by_human' where id = p_operation;
+  insert into public.fiscal_audit (owner_id, actor, action, entity, entity_id, detail)
+  values (v_op.owner_id, p_authorized_by, 'authorization_issue', '[omitido]', v_id, jsonb_build_object('operation_id', p_operation));
+  return v_id;
+end $function$
+"
+48,fiscal_document_apply_query,"p_operation uuid, p_result text, p_provider_status text, p_protocol text, p_access_key text, p_body_hash text, p_body_redacted jsonb",3704,sql,,INALTERADO,
+49,fiscal_document_transition_allowed,"p_from text, p_to text",920,sql,,INALTERADO,
+50,fiscal_file_guard,,645,sql,,INALTERADO,
+51,fiscal_forbid_mutation,,288,sql,,INALTERADO,
+52,fiscal_guard_attempt,,656,sql,,INALTERADO,
+53,fiscal_guard_document,,442,sql,,INALTERADO,
+54,fiscal_guard_operation,,757,sql,,INALTERADO,
+55,fiscal_operation_confirm_absence,"p_operation uuid, p_min_queries integer, p_min_span interval",2429,sql,,INALTERADO,
+56,fiscal_operation_create,"p_owner uuid, p_company uuid, p_document uuid, p_kind text, p_payload jsonb, p_created_by uuid",2093,sql,,INALTERADO,
+57,fiscal_operation_transition_allowed,"p_from text, p_to text",812,sql,,INALTERADO,
+58,fiscal_reconcile_candidates,"p_stale interval, p_limit integer",824,sql,,INALTERADO,
+59,fiscal_webhook_claim,p_limit integer,659,sql,,INALTERADO,
+60,fiscal_webhook_finish,"p_event uuid, p_status text, p_error text",769,sql,,INALTERADO,
+61,fiscal_webhook_ingest,"p_connection uuid, p_dedupe_key text, p_body_hash text, p_body jsonb, p_ref text",1099,sql,,INALTERADO,
+62,gen_random_bytes,integer,168,sql,,INALTERADO,
+63,gen_random_uuid,,151,sql,,INALTERADO,
+64,gen_salt,text,152,sql,,INALTERADO,
+65,gen_salt,"text, integer",168,sql,,INALTERADO,
+66,gin_extract_query_trgm,"text, internal, smallint, internal, internal, internal, internal",250,sql,,INALTERADO,
+67,gin_extract_value_trgm,"text, internal",200,sql,,INALTERADO,
+68,gin_trgm_consistent,"internal, smallint, text, integer, internal, internal, internal, internal",252,sql,,INALTERADO,
+69,gin_trgm_triconsistent,"internal, smallint, text, integer, internal, internal, internal",247,sql,,INALTERADO,
+70,gtrgm_compress,internal,178,sql,,INALTERADO,
+71,gtrgm_consistent,"internal, text, smallint, oid, internal",212,sql,,INALTERADO,
+72,gtrgm_decompress,internal,182,sql,,INALTERADO,
+73,gtrgm_distance,"internal, text, smallint, oid, internal",217,sql,,INALTERADO,
+74,gtrgm_in,cstring,162,sql,,INALTERADO,
+75,gtrgm_options,internal,165,sql,,INALTERADO,
+76,gtrgm_out,gtrgm,164,sql,,INALTERADO,
+77,gtrgm_penalty,"internal, internal, internal",196,sql,,INALTERADO,
+78,gtrgm_picksplit,"internal, internal",190,sql,,INALTERADO,
+79,gtrgm_same,"gtrgm, gtrgm, internal",184,sql,,INALTERADO,
+80,gtrgm_union,"internal, internal",179,sql,,INALTERADO,
+81,guard_city_reference_group_creator,,450,sql,,INALTERADO,
+82,guard_cleaning_approval,,1946,sql,,INALTERADO,
+83,guard_cleaning_price_change,,776,sql,,INALTERADO,
+84,guard_invite_email_immutable,,336,sql,,INALTERADO,
+85,guard_stay_authorizations,,4439,sql,,INALTERADO,
+86,guard_task_finance,,2816,sql,,INALTERADO,
+87,guest_ai_budget_state,"p_tenant_id uuid, p_property_id uuid, p_daily_cost_limit_usd numeric, p_reserve numeric",3313,sql,,INALTERADO,
+88,guest_ai_claim_stay_memory,"p_reservation_id uuid, p_lease_seconds integer",3597,sql,,INALTERADO,
+89,guest_ai_claim_turn,"p_tenant_id uuid, p_property_id uuid, p_conversation_id uuid, p_trigger_message_id uuid, p_surface text, p_daily_cost_limit_usd numeric, p_turn_cost_ceiling_usd numeric",4554,sql,,INALTERADO,
+90,guest_ai_decision_claim,"p_decision_id uuid, p_actor uuid, p_option_id text",1689,sql,,INALTERADO,
+91,guest_ai_decision_consolidate,"p_decision_id uuid, p_user uuid, p_choice text, p_scope text",570,sql,,INALTERADO,
+92,guest_ai_decision_consolidation_release,"p_decision_id uuid, p_user uuid",432,sql,,INALTERADO,
+93,guest_ai_decision_expire,p_decision_id uuid,448,sql,,INALTERADO,
+94,guest_ai_decision_mark_reply,"p_decision_id uuid, p_status text, p_message_id uuid",878,sql,,INALTERADO,
+95,guest_ai_decision_open,"p_tenant_id uuid, p_property_id uuid, p_conversation_id uuid, p_trigger_message_id uuid, p_kind text, p_question_text text, p_options jsonb",2649,sql,,INALTERADO,
+96,guest_ai_finish_stay_memory,"p_reservation_id uuid, p_token uuid, p_status text, p_reason text, p_call_sent boolean",2001,sql,,INALTERADO,
+97,guest_ai_guest_name_compatible,"a text, b text",1045,sql,,INALTERADO,
+98,guest_ai_link_guest_identity,"p_tenant_id uuid, p_canonical_id uuid, p_kind text, p_value text, p_guest_name text",3225,sql,,INALTERADO,
+99,guest_ai_listing_ai_periods_track,,1054,sql,,INALTERADO,
+100,guest_ai_normalize_phone,p_phone text,366,sql,,INALTERADO,
+101,guest_ai_ops_claim,"p_tenant_id uuid, p_property_id uuid, p_conversation_id uuid, p_trigger_message_id uuid, p_reservation_id uuid, p_suggestion_id uuid, p_action text, p_evidence_message_id uuid, p_proposed_date date, p_proposed_time text, p_madrugada boolean, p_card_before jsonb",2874,sql,,INALTERADO,
+102,guest_ai_ops_finish,"p_id uuid, p_outcome text, p_code text, p_card_after jsonb",1130,sql,,INALTERADO,
+103,guest_ai_ops_record,"p_tenant_id uuid, p_property_id uuid, p_conversation_id uuid, p_trigger_message_id uuid, p_reservation_id uuid, p_suggestion_id uuid, p_action text, p_mode text, p_outcome text, p_code text, p_evidence_message_id uuid, p_proposed_date date, p_proposed_time text, p_madrugada boolean, p_card_before jsonb",3438,sql,,INALTERADO,
+104,guest_ai_pending_stay_memories,p_limit integer,1730,sql,,INALTERADO,
+105,guest_ai_property_ai_on,p_property_id uuid,699,sql,,INALTERADO,
+106,guest_ai_purge_turns,,365,sql,,INALTERADO,
+107,guest_ai_record_stay_summary,"p_reservation_id uuid, p_token uuid, p_summary jsonb, p_behavioral_notes jsonb, p_internal_assessment jsonb, p_call_sent boolean",3524,sql,,INALTERADO,
+108,guest_ai_record_trace,p_trace jsonb,1030,sql,,INALTERADO,
+109,guest_ai_regional_record_use,"p_ids uuid[], p_conversation_id uuid",478,sql,,INALTERADO,
+110,guest_ai_release_unsent_turn,"p_conversation_id uuid, p_trigger_message_id uuid, p_before timestamp with time zone",699,sql,,INALTERADO,
+111,guest_ai_resolve_guest_profile,"p_tenant_id uuid, p_ota_account_id text, p_phones text[]",1743,sql,,INALTERADO,
+112,guest_ai_stay_memory_backlog,,954,sql,,INALTERADO,
+113,guest_ai_stay_memory_bind_titular,"p_reservation_id uuid, p_token uuid",2131,sql,,INALTERADO,
+114,guest_ai_stay_memory_profile,"p_reservation_id uuid, p_token uuid",1396,sql,,INALTERADO,
+115,guest_ai_stay_memory_scope,p_reservation_id uuid,1884,sql,,INALTERADO,
+116,guest_ai_stay_memory_titular,p_reservation_id uuid,3545,sql,,INALTERADO,
+117,guest_ai_stay_memory_titular_matches,"p_reservation_id uuid, p_tenant_id uuid, p_canonical_id uuid",1160,sql,,INALTERADO,
+118,guest_ai_store_turn,"p_suggestion_id uuid, p_attempt integer, p_state text, p_text text, p_internal_question text, p_intents text[], p_strategy text, p_handoff_needed boolean, p_handoff_urgency text, p_outcome_kind text, p_outcome_code text, p_warnings text[], p_context_stay_phase text, p_context_reservation_linked boolean, p_context_history_messages integer, p_context_dossier_entries integer, p_context_credential_policy text, p_context_sender_identity text, p_context_human_in_command boolean, p_model_id text, p_input_tokens integer, p_output_tokens integer, p_cost_usd numeric, p_latency_ms integer, p_gateway_error text",2803,sql,,INALTERADO,
+119,guest_ai_try_jsonb,p text,309,sql,,INALTERADO,
+120,guest_ai_turn_state,p_suggestion_id uuid,444,sql,,INALTERADO,
+121,guest_ai_turn_summary,r guest_ai_turns,498,sql,,INALTERADO,
+122,guest_ai_upsert_titular_profile,"p_tenant_id uuid, p_ota_account_id text, p_phones text[], p_guest_name text",2510,sql,,INALTERADO,
+123,guide_live_ping,,1043,sql,,INALTERADO,
+124,handle_new_user,,464,sql,,INALTERADO,
+125,has_active_subscription,"user_uuid uuid, check_env text",565,sql,,INALTERADO,
+126,has_member_permission,"_user_id uuid, _owner_id uuid, _permission member_permission",847,sql,,INALTERADO,
+127,has_role,"_user_id uuid, _role app_role",584,sql,,INALTERADO,
+128,hmac,"bytea, bytea, text",169,sql,,INALTERADO,
+129,hmac,"text, text, text",167,sql,,INALTERADO,
+130,internal_set_checkin_credentials_release,"_arrival_status_id uuid, _actor uuid, _release boolean",827,sql,,INALTERADO,
+131,internal_set_late_checkout,"_arrival_status_id uuid, _actor uuid, _time text",655,sql,,INALTERADO,
+132,is_account_member,"_user_id uuid, _owner_id uuid",418,sql,,INALTERADO,
+133,kick_billing_snapshot,,564,sql,,INALTERADO,
+134,kick_billing_sync,,800,sql,,INALTERADO,
+135,kick_card_check,,552,sql,,INALTERADO,
+136,log_reservation_event,,2736,sql,,INALTERADO,
+137,log_stay_authorization_change,,2234,sql,,INALTERADO,
+138,log_table_change,,1636,sql,,INALTERADO,
+139,match_ai_system_docs,"query_embedding vector, match_count integer",729,sql,,INALTERADO,
+140,member_can_see_property,"_user_id uuid, _owner_id uuid, _property_id uuid",751,sql,,INALTERADO,
+141,member_sees_all_properties,"_user_id uuid, _owner_id uuid",498,sql,,INALTERADO,
+142,merge_duplicate_stay,"_keep uuid, _dup uuid",1441,sql,,INALTERADO,
+143,pgp_armor_headers,"text, OUT key text, OUT value text",215,sql,,INALTERADO,
+144,pgp_key_id,bytea,166,sql,,INALTERADO,
+145,pgp_pub_decrypt,"bytea, bytea",186,sql,,INALTERADO,
+146,pgp_pub_decrypt,"bytea, bytea, text",192,sql,,INALTERADO,
+147,pgp_pub_decrypt,"bytea, bytea, text, text",198,sql,,INALTERADO,
+148,pgp_pub_decrypt_bytea,"bytea, bytea",194,sql,,INALTERADO,
+149,pgp_pub_decrypt_bytea,"bytea, bytea, text",200,sql,,INALTERADO,
+150,pgp_pub_decrypt_bytea,"bytea, bytea, text, text",206,sql,,INALTERADO,
+151,pgp_pub_encrypt,"text, bytea",176,sql,,INALTERADO,
+152,pgp_pub_encrypt,"text, bytea, text",182,sql,,INALTERADO,
+153,pgp_pub_encrypt_bytea,"bytea, bytea",184,sql,,INALTERADO,
+154,pgp_pub_encrypt_bytea,"bytea, bytea, text",190,sql,,INALTERADO,
+155,pgp_sym_decrypt,"bytea, text",185,sql,,INALTERADO,
+156,pgp_sym_decrypt,"bytea, text, text",191,sql,,INALTERADO,
+157,pgp_sym_decrypt_bytea,"bytea, text",193,sql,,INALTERADO,
+158,pgp_sym_decrypt_bytea,"bytea, text, text",199,sql,,INALTERADO,
+159,pgp_sym_encrypt,"text, text",175,sql,,INALTERADO,
+160,pgp_sym_encrypt,"text, text, text",181,sql,,INALTERADO,
+161,pgp_sym_encrypt_bytea,"bytea, text",183,sql,,INALTERADO,
+162,pgp_sym_encrypt_bytea,"bytea, text, text",189,sql,,INALTERADO,
+163,place_photo_known,_name text,1278,sql,,INALTERADO,
+164,property_is_published,_property_id uuid,299,sql,,INALTERADO,
+165,property_playbook_entries_touch,,208,sql,,INALTERADO,
+166,public_rate_hit,"p_key text, p_max integer, p_window_seconds integer",876,sql,,INALTERADO,
+167,record_property_slug_change,,544,sql,,INALTERADO,
+168,replace_permission_assignment,"_tenant_id uuid, _user_id uuid, _permission_node_id uuid, _access_level permission_access_level, _scope_type permission_scope_type, _scope_id uuid, _created_by uuid",1227,sql,,MASCARADO,"CREATE OR REPLACE FUNCTION public.replace_permission_assignment(_tenant_id uuid, _user_id uuid, _permission_node_id uuid, _access_level permission_access_level, _scope_type permission_scope_type, _scope_id uuid DEFAULT NULL::uuid, _created_by uuid DEFAULT NULL::uuid)
+ RETURNS permission_assignments
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  _result public.permission_assignments;
+  _lock_key bigint;
+BEGIN
+  _lock_key := hashtextextended(
+    concat_ws([omitido], _tenant_id::text, _user_id::text, _permission_node_id::text, _scope_type::text, coalesce(_scope_id::text, [omitido])),
+    0
+  );
+  PERFORM pg_advisory_xact_lock(_lock_key);
+
+  DELETE FROM public.permission_assignments
+  WHERE tenant_id = _tenant_id
+    AND user_id = _user_id
+    AND permission_node_id = _permission_node_id
+    AND scope_type = _scope_type
+    AND scope_id IS NOT DISTINCT FROM _scope_id;
+
+  INSERT INTO public.permission_assignments (
+    tenant_id, user_id, permission_node_id, access_level, scope_type, scope_id, created_by
+  ) VALUES (
+    _tenant_id, _user_id, _permission_node_id, _access_level, _scope_type, _scope_id, _created_by
+  )
+  RETURNING * INTO _result;
+
+  RETURN _result;
+END;
+$function$
+"
+169,search_ai_system_docs_text,"_query text, match_count integer",667,sql,,INALTERADO,
+170,set_limit,real,136,sql,,INALTERADO,
+171,set_permission_migration_updated_at,,212,sql,,INALTERADO,
+172,show_limit,,155,sql,,INALTERADO,
+173,show_trgm,text,162,sql,,INALTERADO,
+174,similarity,"text, text",168,sql,,INALTERADO,
+175,similarity_dist,"text, text",178,sql,,INALTERADO,
+176,similarity_op,"text, text",174,sql,,INALTERADO,
+177,strict_word_similarity,"text, text",192,sql,,INALTERADO,
+178,strict_word_similarity_commutator_op,"text, text",220,sql,,INALTERADO,
+179,strict_word_similarity_dist_commutator_op,"text, text",230,sql,,INALTERADO,
+180,strict_word_similarity_dist_op,"text, text",208,sql,,INALTERADO,
+181,strict_word_similarity_op,"text, text",198,sql,,INALTERADO,
+182,sync_nearby_recommendations,,3871,sql,,INALTERADO,
+183,sync_stakeholder_member_scope,"_owner_id uuid, _user_id uuid",2476,sql,,INALTERADO,
+184,task_completion_visible,"_user_id uuid, _task_id uuid, _log_id uuid, _reservation_id uuid",875,sql,,INALTERADO,
+185,task_link_visible,"_user_id uuid, _property_id uuid, _owner_contact_id uuid, _log_id uuid, _reservation_id uuid",1315,sql,,INALTERADO,
+186,touch_updated_at,,189,sql,,INALTERADO,
+187,trg_billing_sync_listing,,526,sql,,INALTERADO,
+188,trg_billing_sync_property,,439,sql,,INALTERADO,
+189,trg_billing_sync_twin,,470,sql,,INALTERADO,
+190,trg_stakeholder_scope_links,,696,sql,,INALTERADO,
+191,trg_stakeholder_scope_member,,369,sql,,INALTERADO,
+192,unaccent,"regdictionary, text",176,sql,,INALTERADO,
+193,unaccent,text,161,sql,,INALTERADO,
+194,unaccent_init,internal,160,sql,,INALTERADO,
+195,unaccent_lexize,"internal, internal, internal, internal",194,sql,,INALTERADO,
+196,unify_ical_channex_stay,,1182,sql,,INALTERADO,
+197,update_conversation_last_message,,339,sql,,INALTERADO,
+198,update_updated_at_column,,197,sql,,INALTERADO,
+199,user_can_access_property,"_user_id uuid, _property_id uuid",425,sql,,INALTERADO,
+200,user_is_group_member,"_user_id uuid, _group_id uuid",402,sql,,INALTERADO,
+201,user_owns_property_in_city,"_user_id uuid, _city_key text",442,sql,,INALTERADO,
+202,uuid_generate_v1,,162,sql,,INALTERADO,
+203,uuid_generate_v1mc,,166,sql,,INALTERADO,
+204,uuid_generate_v3,"namespace uuid, name text",197,sql,,INALTERADO,
+205,uuid_generate_v4,,162,sql,,INALTERADO,
+206,uuid_generate_v5,"namespace uuid, name text",197,sql,,INALTERADO,
+207,uuid_nil,,156,sql,,INALTERADO,
+208,uuid_ns_dns,,162,sql,,INALTERADO,
+209,uuid_ns_oid,,162,sql,,INALTERADO,
+210,uuid_ns_url,,162,sql,,INALTERADO,
+211,uuid_ns_x500,,164,sql,,INALTERADO,
+212,validate_profile_birth_date,,348,sql,,INALTERADO,
+213,word_similarity,"text, text",178,sql,,INALTERADO,
+214,word_similarity_commutator_op,"text, text",206,sql,,INALTERADO,
+215,word_similarity_dist_commutator_op,"text, text",216,sql,,INALTERADO,
+216,word_similarity_dist_op,"text, text",194,sql,,INALTERADO,
+217,word_similarity_op,"text, text",184,sql,,INALTERADO,

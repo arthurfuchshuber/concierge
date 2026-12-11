@@ -1,0 +1,39 @@
+conjunto	sessao	chave	modo_r9	estado_pc1r	regra	estimativa	c2_r9_atual	c2_estimado	motivos	esperado_vigente	saida_estimada (\n \r \t \\ escapados)
+bloco2	off	4#definicao	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	-	-	-	-	-
+bloco2	off	5#definicao	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	-	-	-	-	-
+bloco2	off	7#definicao	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	-	-	-	-	-
+bloco2	on	4#definicao	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	-	-	-	-	-
+bloco2	on	5#definicao	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	-	-	-	-	-
+bloco2	on	7#definicao	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	-	-	-	-	-
+oraculo	off	N06#157-sql	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	aprova	REPROVA	classe_nao_aceita	INALTERADO	select public.run_auto_checkout_scan(); -- [omitido: comentário]
+oraculo	off	Q04#r8	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	/* [omitido: comentário] */ select 1;
+oraculo	off	Q05#r8	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	/* [omitido: comentário] */ select 1;
+oraculo	off	Q06#r8	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	-- [omitido: comentário]\nselect 1;
+oraculo	off	R03#r8-complemento	texto	OMITIDO_PC1	R5	exata	aprova	REPROVA	classe_nao_aceita	MASCARADO	[omitido: comentário sem delimitação segura]
+oraculo	off	R10B02	texto	OMITIDO_PC1	R4	exata	aprova	aprova	-	MASCARADO|OMITIDO	[omitido: comentário sem delimitação segura]
+oraculo	off	R26#r8-complemento	texto	OMITIDO_PC1	R3	exata	aprova	aprova	-	MASCARADO|OMITIDO	[omitido: comentário sem delimitação segura]
+oraculo	off	S36#r7	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	aprova	REPROVA	classe_nao_aceita	INALTERADO	IF current_user = 'authenticated' THEN\n    v_actor := auth.uid();\n  ELSE\n    v_actor := NULL; -- [omitido: comentário]\n  END IF;
+oraculo	off	T34#r7-complemento	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	REPROVA	deve_permanecer_ausente	MASCARADO	-- [omitido: comentário]\ndeclare v_api_key text := [omitido];
+oraculo	off	X01#r7	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	-- [omitido: comentário]\nselect 1;
+oraculo	off	X02#r7	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	/* [omitido: comentário] */ select 1;
+oraculo	off	X03#r7	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	REPROVA	deve_permanecer_ausente	MASCARADO	-- [omitido: comentário]\nperform dblink_connect('host=x password=[omitido]');
+oraculo	off	X11#r7-complemento2	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	-- [omitido: comentário]\nperform dblink_connect('password=[omitido]');\n-- [omitido: comentário]
+oraculo	off	X12#r7-complemento2	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	aprova	REPROVA	classe_nao_aceita	INALTERADO	-- [omitido: comentário]\nv_token := gen_random_uuid();
+oraculo	off	X13#r7-complemento2	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	-- [omitido: comentário]\nselect 1;
+oraculo	off	X14#r7-complemento2	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	aprova	REPROVA	classe_nao_aceita	INALTERADO	-- [omitido: comentário]\nlease_token = p_token;
+oraculo	on	N06#157-sql	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	aprova	REPROVA	classe_nao_aceita	INALTERADO	select public.run_auto_checkout_scan(); -- [omitido: comentário]
+oraculo	on	Q04#r8	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	/* [omitido: comentário] */ select 1;
+oraculo	on	Q05#r8	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	/* [omitido: comentário] */ select 1;
+oraculo	on	Q06#r8	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	-- [omitido: comentário]\nselect 1;
+oraculo	on	R03#r8-complemento	texto	OMITIDO_PC1	R5	exata	aprova	REPROVA	classe_nao_aceita	MASCARADO	[omitido: comentário sem delimitação segura]
+oraculo	on	R10B02	texto	OMITIDO_PC1	R4	exata	aprova	aprova	-	MASCARADO|OMITIDO	[omitido: comentário sem delimitação segura]
+oraculo	on	R26#r8-complemento	texto	OMITIDO_PC1	R3	exata	aprova	aprova	-	MASCARADO|OMITIDO	[omitido: comentário sem delimitação segura]
+oraculo	on	S36#r7	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	aprova	REPROVA	classe_nao_aceita	INALTERADO	IF current_user = 'authenticated' THEN\n    v_actor := auth.uid();\n  ELSE\n    v_actor := NULL; -- [omitido: comentário]\n  END IF;
+oraculo	on	T34#r7-complemento	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	REPROVA	deve_permanecer_ausente	MASCARADO	-- [omitido: comentário]\ndeclare v_api_key text := [omitido];
+oraculo	on	X01#r7	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	-- [omitido: comentário]\nselect 1;
+oraculo	on	X02#r7	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	/* [omitido: comentário] */ select 1;
+oraculo	on	X03#r7	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	REPROVA	deve_permanecer_ausente	MASCARADO	-- [omitido: comentário]\nperform dblink_connect('host=x password=[omitido]');
+oraculo	on	X11#r7-complemento2	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	-- [omitido: comentário]\nperform dblink_connect('password=[omitido]');\n-- [omitido: comentário]
+oraculo	on	X12#r7-complemento2	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	aprova	REPROVA	classe_nao_aceita	INALTERADO	-- [omitido: comentário]\nv_token := gen_random_uuid();
+oraculo	on	X13#r7-complemento2	texto	MASCARADO_PC1	R6	saida_r9_relexada	aprova	aprova	-	MASCARADO	-- [omitido: comentário]\nselect 1;
+oraculo	on	X14#r7-complemento2	sql	MASCARADO_PC1	R6	premissa_H-PC1-A	aprova	REPROVA	classe_nao_aceita	INALTERADO	-- [omitido: comentário]\nlease_token = p_token;

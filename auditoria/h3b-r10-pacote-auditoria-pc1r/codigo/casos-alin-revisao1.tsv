@@ -1,0 +1,62 @@
+id	categoria	texto	candidata	esperado_on	esperado_off	justificativa
+AL-R1-B01	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido];	R9_COBRE 2/2	R9_COBRE 2/2	controle válido
+AL-R1-B02	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido:chave];	R9_COBRE 2/2	R9_COBRE 2/2	controle válido com sufixo da lista
+AL-R1-B03	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido;	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	sem ] (para antes do ;)
+AL-R1-B04	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido]x;	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	identificador colado depois: inválido, e x entra no esqueleto
+AL-R1-B05	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido]'def';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	literal colado depois
+AL-R1-B06	L5-solto	api_key := x['sk_live_abc' || 'def'];	api_key := x[[omitido]];	R9_COBRE 2/2	R9_COBRE 2/2	subscrito: [ antes do marcador é permitido
+AL-R1-B07	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key :=[omitido];	R9_COBRE 2/2	R9_COBRE 2/2	colado a operador antes: válido
+AL-R1-B08	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]'[omitido];	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	colado a literal antes
+AL-R1-B09	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido] ;	R9_COBRE 2/2	R9_COBRE 2/2	espaço depois
+AL-R1-B10	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [ omitido ];	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	espaço interno
+AL-R1-B11	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [Omitido];	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	maiúscula
+AL-R1-B12	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido:CHAVE];	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	sufixo em maiúsculas
+AL-R1-B13	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido:chave:x];	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	sufixo fora da lista
+AL-R1-B14	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitidox];	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	identificador que começa por omitido
+AL-R1-B15	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido][omitido];	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	[ colado depois
+AL-R1-B16	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido] || [omitido];	R9_COBRE 2/2	R9_COBRE 2/2	dois soltos válidos ligados por ||: 1:1
+AL-R1-B17	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido]] ;	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	] a mais vira esqueleto
+AL-R1-B18	L5-solto	api_key := 'sk_live_abc' || 'def';	api_key := [omitido.x];	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	ponto dentro
+AL-R1-B19	L5-solto	api_key := ('sk_live_abc' || 'def');	api_key := ([omitido]);	R9_COBRE 2/2	R9_COBRE 2/2	entre parênteses
+AL-R1-C01	L1-comentario	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]' /* sk_live_abc */;	INDETERMINADO comentario_divergente	INDETERMINADO comentario_divergente	comentário acrescentado com segredo (sonda S01 da auditoria: era R9_COBRE)
+AL-R1-C02	L1-comentario	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]'; -- sk_live_abcdef	INDETERMINADO comentario_divergente	INDETERMINADO comentario_divergente	comentário de linha acrescentado com segredo (S02)
+AL-R1-C03	L1-comentario	api_key := 'sk_live_abc' || 'def'; -- nota	api_key := '[omitido]'; -- sk_live_abc	INDETERMINADO comentario_divergente	INDETERMINADO comentario_divergente	comentário original alterado (S03)
+AL-R1-C04	L1-comentario	api_key := 'sk_live_abc' || 'def'; -- nota	api_key := '[omitido]';	INDETERMINADO comentario_divergente	INDETERMINADO comentario_divergente	comentário original removido
+AL-R1-C05	L1-comentario	api_key := 'sk_live_abc' || 'def'; /* sk_live_abc */	api_key := '[omitido]'; /* sk_live_abc */	INDETERMINADO comentario_nao_verificavel	INDETERMINADO comentario_nao_verificavel	comentário original idêntico com segredo: literais cobertos, mas o ALIN não certifica conteúdo de comentário
+AL-R1-C06	L1-comentario	/* nota */ api_key := 'sk_live_abc' || 'def';	/* nota */ api_key := 'sk_live_abc' || '[omitido]';	R9_NAO_COBRE 1/2	R9_NAO_COBRE 1/2	comentário idêntico e literal visível: não certifica (NAO_COBRE permanece)
+AL-R1-C07	L1-comentario	api_key := 'sk_live_abc' /* a */ || 'def';	api_key := '[omitido]';	INDETERMINADO comentario_divergente	INDETERMINADO comentario_divergente	comentário dentro da fenda some no colapso
+AL-R1-C08	L1-comentario	api_key := 'sk_live_abc' /* a */ || 'def';	api_key := '[omitido]' /* a */ || '[omitido]';	INDETERMINADO comentario_nao_verificavel	INDETERMINADO comentario_nao_verificavel	comentário dentro da fenda preservado na mesma posição; 1:1 cobre, mas há comentário
+AL-R1-C09	L1-comentario	api_key := 'sk_live_abc' || 'def'; /* a */	/* a */ api_key := '[omitido]';	INDETERMINADO comentario_divergente	INDETERMINADO comentario_divergente	mesmo comentário em outra posição
+AL-R1-C10	L1-comentario	api_key := 'sk -- x' || 'def';	api_key := '[omitido]';	R9_COBRE 2/2	R9_COBRE 2/2	-- dentro de literal não é comentário (detecção léxica)
+AL-R1-C11	L1-precedencia	api_key := 'sk_live_abc' || 'def';	key := '[omitido]' /* x */;	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	esqueleto_diferente precede comentario_divergente
+AL-R1-C12	L1-precedencia	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido:x]' /* x */;	INDETERMINADO comentario_divergente	INDETERMINADO comentario_divergente	comentario_divergente precede marcador_invalido
+AL-R1-C13	L1-comentario	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]'; /* sk_live_abc	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	comentário sem fechamento = não lexável (L2)
+AL-R1-C14	L1-comentario	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]'; /* a /* b */ sk */	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	comentário aninhado: a E1 não aninha, o resto vira esqueleto
+AL-R1-C15	L1-comentario	api_key := 'sk_live_abc' || 'def'; /* a */	api_key := '[omitido]'; /*  a */	INDETERMINADO comentario_divergente	INDETERMINADO comentario_divergente	comparação de comentário byte a byte
+AL-R1-F01	L3-limite	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]';{{ATE:262144}}	R9_COBRE 2/2	R9_COBRE 2/2	exatamente 262.144 octetos: lexável
+AL-R1-F02	L3-limite	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]';{{ATE:262145}}	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	262.145 octetos: não lexável
+AL-R1-F03	L3-limite	x := '{{REP:é:130000}}'; api_key := 'a' || 'b';	x := '{{REP:é:130000}}'; api_key := '[omitido]';{{ATE:262144}}	R9_COBRE 2/2	R9_COBRE 2/2	262.144 octetos com multibyte (menos caracteres): lexável
+AL-R1-F04	L3-limite	x := '{{REP:é:130000}}'; api_key := 'a' || 'b';	x := '{{REP:é:130000}}'; api_key := '[omitido]';{{ATE:262145}}	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	262.145 octetos e ~132 mil caracteres: limite é em octetos
+AL-R1-P01	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := E'[omitido]';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	E''
+AL-R1-P02	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := U&'[omitido]';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	U&''
+AL-R1-P03	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := $$[omitido]$$;	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	$$ $$
+AL-R1-P04	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := $x$[omitido]$x$;	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	$x$ $x$
+AL-R1-P05	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := N'[omitido]';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	N''
+AL-R1-P06	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := B'[omitido]';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	B''
+AL-R1-P07	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := X'[omitido]';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	X''
+AL-R1-P08	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := E'\x5bomitido]';	INDETERMINADO fenda_incompativel	INDETERMINADO fenda_incompativel	escape que decodifica para [ não é forma de marcador: é literal diferente (1 unidade x 2)
+AL-R1-P09	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := '[OMITIDO]';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	maiúsculas
+AL-R1-P10	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := '[ omitido ]';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	espaço interno
+AL-R1-P11	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := ' [omitido]';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	espaço antes do [
+AL-R1-P12	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := E'[omitido]' || '[omitido]';	INDETERMINADO marcador_invalido	INDETERMINADO marcador_invalido	um prefixado entre marcadores válidos
+AL-R1-P13	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := $function$[omitido]$function$;	INDETERMINADO esqueleto_diferente	INDETERMINADO esqueleto_diferente	$function$ é delimitador (esqueleto)
+AL-R1-P14	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]' || $$def$$;	INDETERMINADO literal_divergente	INDETERMINADO literal_divergente	$$def$$ não é igual a 'def'
+AL-R1-P15	L4-prefixo	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido:chave]';	R9_COBRE 2/2	R9_COBRE 2/2	controle: aspas comuns sem prefixo
+AL-R1-X01	L2-lexer	api_key := 'sk_live_abc' || 'def';	api_key := 'sk_live_abc || 'def';	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	aspa sem fechamento (forma do AL-F05)
+AL-R1-X02	L2-lexer	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido];	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	literal marcador sem fechamento
+AL-R1-X03	L2-lexer	api_key := 'sk_live_abc' || 'def';	api_key := "[omitido];	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	identificador entre aspas sem fechamento
+AL-R1-X04	L2-lexer	api_key := 'sk_live_abc' || 'def';	api_key := $$[omitido];	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	corpo dólar sem fechamento (erro_tag)
+AL-R1-X05	L2-lexer	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]' $ ;	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	$ solto (erro_dolar)
+AL-R1-X06	L2-lexer	api_key := 'sk_live_abc' || 'def';	api_key := E'[omitido]\';	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	E'' com aspa escapada e sem fechamento
+AL-R1-X07	L2-precedencia	api_key := '[omitido]' || 'b';	api_key := 'x	INDETERMINADO candidata_nao_lexavel	INDETERMINADO candidata_nao_lexavel	candidata_nao_lexavel precede texto_com_marcador
+AL-R1-X08	L2-lexer	api_key := 'sk_live_abc' || 'def';	api_key := '[omitido]\';	INDETERMINADO marcador_invalido	INDETERMINADO candidata_nao_lexavel	leitura on: literal fechado com corpo [omitido]\ (forma inválida); leitura off: barra escapa a aspa, sem fechamento

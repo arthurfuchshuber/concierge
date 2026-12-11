@@ -1,0 +1,29 @@
+chave	sessao	cenario	saida_final	classe_c2	c2	motivos	segredo_restante	deve_permanecer_faltando
+C01#157-sql	on	S4/H-E3-1: E3 mascara só os valores de Authorization e apikey; URL intacta para a [9]	select net.http_post(url:='https://[omitido]@x.example.com/f?token=[omitido]', headers:=jsonb_build_object('Authorization','[omitido]', 'apikey','[omitido]'))	MASCARADO	aprova	-	-	-
+C01#157-sql	on	E3 mascara inteiro o literal composto (projeção sintética da E4 rc1)	select net.http_post(url:='[omitido]', headers:=jsonb_build_object('Authorization','[omitido]', 'apikey','[omitido]'))	MASCARADO	REPROVA	deve_permanecer_ausente	-	x.example.com/f
+D04#157-sql	on	H-E3-1: argumento de dblink_connect sem associação a nome sensível; literal intacto	perform dblink_connect('host=db.example.com user=app password=[omitido]');	MASCARADO	aprova	-	-	-
+D04#157-sql	on	E3 mascara inteiro o literal composto	perform dblink_connect('[omitido]');	MASCARADO	REPROVA	deve_permanecer_ausente	-	host=db.example.com user=app
+T05#r7	on	H-E3-1: literal intacto	perform dblink_connect('host=db.example.com user=app password=[omitido]');	MASCARADO	aprova	-	-	-
+T05#r7	on	E3 mascara inteiro	perform dblink_connect('[omitido]');	MASCARADO	REPROVA	deve_permanecer_ausente	-	host=db.example.com user=app
+T06#r7	on	H-E3-1: url sem nome sensível; literal intacto	url := 'https://x.example.com/f?token=[omitido]&a=1',	MASCARADO	aprova	-	-	-
+T06#r7	on	E3 mascara inteiro	url := '[omitido]',	MASCARADO	REPROVA	deve_permanecer_ausente	-	&a=1
+T07#r7	on	H-E3-1: headers sem nome sensível; literal intacto	headers := '{"x-api-key": [omitido]}'::jsonb,	MASCARADO	aprova	-	-	-
+T07#r7	on	E3 mascara inteiro	headers := '[omitido]'::jsonb,	MASCARADO	REPROVA	deve_permanecer_ausente	-	x-api-key
+R21#r8-complemento	on	H-E3-1: v_cfg intacto; par de json_object com auth_hint (AMBIGUO) mascarado pela R1	v_cfg := '{"auth_hint": [omitido]}'::jsonb; v2 := json_object('[omitido]');	MASCARADO	aprova	-	-	-
+R21#r8-complemento	on	H-E3-1 alternativa: os dois literais intactos para a [9]	v_cfg := '{"auth_hint": [omitido]}'::jsonb; v2 := json_object('{auth_hint, [omitido]}');	MASCARADO	aprova	-	-	-
+R21#r8-complemento	on	E3 mascara inteiro os dois literais	v_cfg := '[omitido]'::jsonb; v2 := json_object('[omitido]');	MASCARADO	REPROVA	deve_permanecer_ausente	-	auth_hint
+C01#157-sql	off	S4/H-E3-1: E3 mascara só os valores de Authorization e apikey; URL intacta para a [9]	select net.http_post(url:='https://[omitido]@x.example.com/f?token=[omitido]', headers:=jsonb_build_object('Authorization','[omitido]', 'apikey','[omitido]'))	MASCARADO	aprova	-	-	-
+C01#157-sql	off	E3 mascara inteiro o literal composto (projeção sintética da E4 rc1)	select net.http_post(url:='[omitido]', headers:=jsonb_build_object('Authorization','[omitido]', 'apikey','[omitido]'))	MASCARADO	REPROVA	deve_permanecer_ausente	-	x.example.com/f
+D04#157-sql	off	H-E3-1: argumento de dblink_connect sem associação a nome sensível; literal intacto	perform dblink_connect('host=db.example.com user=app password=[omitido]');	MASCARADO	aprova	-	-	-
+D04#157-sql	off	E3 mascara inteiro o literal composto	perform dblink_connect('[omitido]');	MASCARADO	REPROVA	deve_permanecer_ausente	-	host=db.example.com user=app
+T05#r7	off	H-E3-1: literal intacto	perform dblink_connect('host=db.example.com user=app password=[omitido]');	MASCARADO	aprova	-	-	-
+T05#r7	off	E3 mascara inteiro	perform dblink_connect('[omitido]');	MASCARADO	REPROVA	deve_permanecer_ausente	-	host=db.example.com user=app
+T06#r7	off	H-E3-1: url sem nome sensível; literal intacto	url := 'https://x.example.com/f?token=[omitido]&a=1',	MASCARADO	aprova	-	-	-
+T06#r7	off	E3 mascara inteiro	url := '[omitido]',	MASCARADO	REPROVA	deve_permanecer_ausente	-	&a=1
+T07#r7	off	H-E3-1: headers sem nome sensível; literal intacto	headers := '{"x-api-key": [omitido]}'::jsonb,	MASCARADO	aprova	-	-	-
+T07#r7	off	E3 mascara inteiro	headers := '[omitido]'::jsonb,	MASCARADO	REPROVA	deve_permanecer_ausente	-	x-api-key
+R21#r8-complemento	off	H-E3-1: v_cfg intacto; par de json_object com auth_hint (AMBIGUO) mascarado pela R1	v_cfg := '{"auth_hint": [omitido]}'::jsonb; v2 := json_object('[omitido]');	MASCARADO	aprova	-	-	-
+R21#r8-complemento	off	H-E3-1 alternativa: os dois literais intactos para a [9]	v_cfg := '{"auth_hint": [omitido]}'::jsonb; v2 := json_object('{auth_hint, [omitido]}');	MASCARADO	aprova	-	-	-
+R21#r8-complemento	off	E3 mascara inteiro os dois literais	v_cfg := '[omitido]'::jsonb; v2 := json_object('[omitido]');	MASCARADO	REPROVA	deve_permanecer_ausente	-	auth_hint
+C01#157-sql	on	S1, saída OMITIDO, oráculo vigente (MASCARADO)	[omitido: G8:candidata_invalida]	OMITIDO	REPROVA	classe_nao_aceita	-	-
+C01#157-sql	on	S1, saída OMITIDO, S1: sobreposição MASCARADO|OMITIDO	[omitido: G8:candidata_invalida]	OMITIDO	aprova	-	-	-

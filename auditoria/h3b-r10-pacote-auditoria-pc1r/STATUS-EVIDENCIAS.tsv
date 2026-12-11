@@ -1,0 +1,23 @@
+item	classe	evidencia	observacao
+R4b, R4c, R6v, VE-1, VE-2 (regras da PC-1r revisada)	especificado	codigo/REVISAO2-CORRECAO-F1F2.md §2-§3	sem código na R9
+PC-1r revisada nos casos vigentes (61)	executado no modelo de desenho	codigo/resultado-vigente-f1f2.tsv	modelo Python pc1r2_ref.py; não é a R9
+PC-1r: varredura exaustiva até 4 caracteres + 60 mil aleatórios, 3 mutantes de desenho	executado no modelo de desenho	codigo/resultado-fuzz-estrutura.txt	168.312 textos por variante
+PC-1r de 4c24a72 perde delimitador (F-1)	executado no modelo	codigo/resumo-correcao-f1f2.txt	10 casos
+Saídas reais de pg_get_functiondef (F1-01..03)	executado no PostgreSQL 16.15	codigo/casos-correcao-f1f2.tsv (origem real:)	transação desfeita; não em 17.6
+F-2: marcador sem colchetes na cadeia	emulado (motor exato da R9, modo do original forçado)	codigo/resultado-f2-r9.tsv/json	on e off; EXTRA 0/43
+F-2: marcador de 4c24a72	emulado	codigo/resultado-f2-r9.tsv	EXTRA em 12/43 (reproduz o achado)
+R9 real sem mudança sobre a saída da PC-1r	executado (R9 atual)	codigo/resultado-f2-r9.tsv coluna modo_r9_real_sobre_pc1r	mostra que o roteador precisa do original (F2-20)
+PC1-I2 (cadeia sem comentários + reinserção)	especificado; reinserção executada no modelo; cadeia emulada	codigo/pc1r2_ref.py reinsere; resultado-f2-r9.tsv; resultado-pc1r2-oraculo.tsv	43/43 casos; 26/26 oráculo
+Integração na R9 (CTEs comentarios_pc1, reinsercao_pc1, seguros, contagem)	especificado	codigo/REVISAO2-CORRECAO-F1F2.md §5	não implementado; emulação troca só o modo
+Oráculo C2 v5: 7 supersedes remedidos	emulado	codigo/resultado-pc1r2.json, resultado-pc1r2-oraculo.tsv	mesmos 7 em M2 e I2; on e off
+deve_sumir dos 7 supersedes	emulado	codigo/resultado-pc1r2-deve-sumir.tsv	28/28 sem segredo
+Blocos reais (bloco 2, ids 4, 5, 7)	emulado	codigo/resultado-pc1r2-blocos.tsv	delimitadores preservados
+Controles negativos NC-01..08	emulado + R9 atual	codigo/resultado-f2-r9.tsv	saem intactos
+R-ALIN-19	especificado; modelado	codigo/resultado-vigente-f1f2.tsv (AP2)	alin_ref2.py não alterado
+comentarios_mascarados	especificado; modelado	pc1r2_ref.py (4º valor); casos esperado_cm	sem código
+Linha de base: suíte 747, corpus 440, R9A 529+217, fixture 55	executado (R9 atual, PG 16.15)	codigo/resultado-linha-de-base-r9.tsv	blocos 3/4 dependem do relógio; Q13c sem linhas hoje
+runall-r9a.sh, mktest9.py, mkinspecao9.py, build9.py, assemble9.py, verifica9.py, mktest-r9a.py, mede-pares-alin.py, ce13-parcela-alin.py	especificado (plano), não executado nesta etapa	codigo/plano-linha-de-base.md	-
+TA-12 desempenho	não testado	-	exige código
+TA-13 PostgreSQL 17.6	não testado	-	ambiente indisponível
+TA-14 produção	não testado	-	exige autorização
+Reprodução autocontida deste pacote em cluster PostgreSQL novo	executado	log na branch: auditoria/h3b-r10-e2-adendo/reproducao-pacote-cluster-novo.log	porta separada, bancos criados dos dumps

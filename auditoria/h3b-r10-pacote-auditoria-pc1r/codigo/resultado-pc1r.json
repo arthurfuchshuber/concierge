@@ -1,0 +1,128 @@
+{
+ "efeito": {
+  "blocos/off/FORA_PC1/R1": 647,
+  "blocos/off/INALTERADO_PC1/R2": 95,
+  "blocos/off/MASCARADO_PC1/R6": 3,
+  "blocos/on/FORA_PC1/R1": 647,
+  "blocos/on/INALTERADO_PC1/R2": 95,
+  "blocos/on/MASCARADO_PC1/R6": 3,
+  "oraculo/off/FORA_PC1/R1": 172,
+  "oraculo/off/INALTERADO_PC1/R2": 744,
+  "oraculo/off/INALTERADO_PC1/R7": 3,
+  "oraculo/off/MASCARADO_PC1/R6": 13,
+  "oraculo/off/OMITIDO_PC1/R3": 1,
+  "oraculo/off/OMITIDO_PC1/R4": 1,
+  "oraculo/off/OMITIDO_PC1/R5": 1,
+  "oraculo/off/c2_aprova->aprova": 9,
+  "oraculo/off/c2_aprova->reprova": 7,
+  "oraculo/on/FORA_PC1/R1": 172,
+  "oraculo/on/INALTERADO_PC1/R2": 744,
+  "oraculo/on/INALTERADO_PC1/R7": 3,
+  "oraculo/on/MASCARADO_PC1/R6": 13,
+  "oraculo/on/OMITIDO_PC1/R3": 1,
+  "oraculo/on/OMITIDO_PC1/R4": 1,
+  "oraculo/on/OMITIDO_PC1/R5": 1,
+  "oraculo/on/c2_aprova->aprova": 9,
+  "oraculo/on/c2_aprova->reprova": 7
+ },
+ "supersede_necessario": {
+  "N06#157-sql": [
+   [
+    "off",
+    "classe_nao_aceita",
+    "MASCARADO_PC1",
+    "R6"
+   ],
+   [
+    "on",
+    "classe_nao_aceita",
+    "MASCARADO_PC1",
+    "R6"
+   ]
+  ],
+  "R03#r8-complemento": [
+   [
+    "off",
+    "classe_nao_aceita",
+    "OMITIDO_PC1",
+    "R5"
+   ],
+   [
+    "on",
+    "classe_nao_aceita",
+    "OMITIDO_PC1",
+    "R5"
+   ]
+  ],
+  "S36#r7": [
+   [
+    "off",
+    "classe_nao_aceita",
+    "MASCARADO_PC1",
+    "R6"
+   ],
+   [
+    "on",
+    "classe_nao_aceita",
+    "MASCARADO_PC1",
+    "R6"
+   ]
+  ],
+  "T34#r7-complemento": [
+   [
+    "off",
+    "deve_permanecer_ausente",
+    "MASCARADO_PC1",
+    "R6"
+   ],
+   [
+    "on",
+    "deve_permanecer_ausente",
+    "MASCARADO_PC1",
+    "R6"
+   ]
+  ],
+  "X03#r7": [
+   [
+    "off",
+    "deve_permanecer_ausente",
+    "MASCARADO_PC1",
+    "R6"
+   ],
+   [
+    "on",
+    "deve_permanecer_ausente",
+    "MASCARADO_PC1",
+    "R6"
+   ]
+  ],
+  "X12#r7-complemento2": [
+   [
+    "off",
+    "classe_nao_aceita",
+    "MASCARADO_PC1",
+    "R6"
+   ],
+   [
+    "on",
+    "classe_nao_aceita",
+    "MASCARADO_PC1",
+    "R6"
+   ]
+  ],
+  "X14#r7-complemento2": [
+   [
+    "off",
+    "classe_nao_aceita",
+    "MASCARADO_PC1",
+    "R6"
+   ],
+   [
+    "on",
+    "classe_nao_aceita",
+    "MASCARADO_PC1",
+    "R6"
+   ]
+  ]
+ }
+}

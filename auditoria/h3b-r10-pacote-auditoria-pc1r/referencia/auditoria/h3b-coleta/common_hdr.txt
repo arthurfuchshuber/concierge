@@ -1,0 +1,15 @@
+-- Proteção de segredos (revisão 9, igual nos 4 blocos):
+--   * TODO texto do resultado passa pelo motor de proteção antes de sair do banco. Números, booleanos, datas e
+--     nulos não são texto e saem como estão.
+--   * Campos de texto livre (comandos de cron, retornos, configurações, nomes) usam o modo texto: a cadeia M1..M8
+--     da revisão 6 com os passos da revisão 8 (E'' com escapes, $tag$, comparações, forma invertida,
+--     format/RAISE, funções de chave, PASSWORD, literais segmentados e propagação) e o detector residual.
+--   * Campos de código SQL (definicao, qual, with_check, indexdef, column_default) usam o modo SQL quando a
+--     estrutura de literais pode ser lida com segurança; senão voltam ao modo texto, com o motivo informado.
+--   * Se sobrar vestígio de segredo, o texto inteiro vira "[omitido: possível segredo não mascarado com
+--     segurança]". As colunas textos_alterados_pela_mascara, textos_omitidos_inteiros,
+--     campos_sql_lidos_por_contexto, campos_sql_em_modo_texto e textos_nao_exibidos_integralmente dizem
+--     exatamente quais textos não saíram inteiros e por quê.
+--   * As referências de grupo da substituição usam literais E'\\1' etc. (iguais em standard_conforming_strings
+--     ON e OFF). Nenhum outro literal usa barra invertida: onde o padrão precisa de uma barra, ela é montada com
+--     chr(92), que também não depende de standard_conforming_strings.

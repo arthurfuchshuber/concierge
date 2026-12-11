@@ -1,0 +1,367 @@
+schemaname,tablename,policyname,cmd,roles,qual,with_check
+public,account_card_checks,service_role_manage_all,ALL,{service_role},true,true
+public,account_companies,account_companies_owner_read,SELECT,{authenticated},(( SELECT auth.uid() AS uid) = owner_id),
+public,account_member_invites,Invitee can view own invite,SELECT,{authenticated},((status = 'pending'::text) AND (lower(email) = current_verified_email())),
+public,account_member_invites,Owners manage invites,ALL,{authenticated},(owner_id = auth.uid()),(owner_id = auth.uid())
+public,account_member_invites,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,account_member_permissions,Member reads own permissions,SELECT,{authenticated},(auth.uid() = member_user_id),
+public,account_member_permissions,Owner manages permissions,ALL,{authenticated},(auth.uid() = owner_id),"((auth.uid() = owner_id) AND (EXISTS ( SELECT 1
+   FROM account_members m
+  WHERE ((m.owner_id = account_member_permissions.owner_id) AND (m.member_user_id = account_member_permissions.member_user_id) AND (m.status = ANY (ARRAY['active'::account_member_status, 'pending'::account_member_status]))))))"
+public,account_member_permissions,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,account_members,Members can view their memberships,SELECT,{authenticated},((member_user_id = auth.uid()) OR (owner_id = auth.uid())),
+public,account_members,Owners manage their members,ALL,{authenticated},(owner_id = auth.uid()),(owner_id = auth.uid())
+public,account_members,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,admin_invites,Admins can view invites,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,ai_alerts,Admins manage alerts,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,ai_alerts,Tenant reads own alerts,SELECT,{authenticated},"((tenant_id = auth.uid()) OR is_account_member(auth.uid(), tenant_id))",
+public,ai_alerts,Tenant updates own alerts,UPDATE,{authenticated},(tenant_id = auth.uid()),(tenant_id = auth.uid())
+public,ai_cost_ledger,service_role_manage_all,ALL,{service_role},true,true
+public,ai_price_versions,service_role_manage_all,ALL,{service_role},true,true
+public,ai_system_docs,system docs read,SELECT,{authenticated},can_read_system_doc(audience),
+public,ai_system_events,Tenant reads own system events,SELECT,{authenticated},"(has_role(auth.uid(), 'admin'::app_role) OR (tenant_id = auth.uid()) OR ((tenant_id IS NOT NULL) AND is_account_member(auth.uid(), tenant_id)))",
+public,ai_usage_events,service_role_manage_all,ALL,{service_role},true,true
+public,airbnb_accounts,service_role_manage_all,ALL,{service_role},true,true
+public,airbnb_sender_credentials,service_role_manage_all,ALL,{service_role},true,true
+public,app_user_connections,app_user_connections own rows,ALL,{authenticated},(auth.uid() = user_id),(auth.uid() = user_id)
+public,assistant_budget_settings,assistant_budget_settings_owner_read,SELECT,{authenticated},(tenant_id = auth.uid()),
+public,assistant_messages,assistant messages own,ALL,{authenticated},(user_id = auth.uid()),(user_id = auth.uid())
+public,assistant_threads,assistant threads own,ALL,{authenticated},(user_id = auth.uid()),(user_id = auth.uid())
+public,assistant_turn_costs,assistant_turn_costs_read,SELECT,{authenticated},((user_id = auth.uid()) OR (account_id = auth.uid())),
+public,audit_logs,Admins can view audit logs,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,billing_period_snapshots,billing_snapshots_owner_read,SELECT,{authenticated},(( SELECT auth.uid() AS uid) = owner_id),
+public,billing_sync_queue,service_role_manage_all,ALL,{service_role},true,true
+public,billing_terms,billing_terms_owner_read,SELECT,{authenticated},(( SELECT auth.uid() AS uid) = owner_id),
+public,channex_api_logs,SaaS admins read channex logs,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,channex_ari_calendar,SaaS admins read ari calendar,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,channex_ari_outbox,SaaS admins read ari outbox,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,channex_booking_acks,SaaS admins read booking acks,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,channex_calendar_import,calendar_import_select,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = channex_calendar_import.property_id) AND (p.owner_id = auth.uid()))))",
+public,channex_pricing_keys,service_role_manage_all,ALL,{service_role},true,true
+public,channex_raw_records,Admins read channex raw records,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,channex_schema_registry,saas admins read schema registry,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM user_roles r
+  WHERE ((r.user_id = auth.uid()) AND (r.role = 'admin'::app_role))))",
+public,channex_twin_links,"Twin links visible to owner, members and admins",SELECT,{authenticated},"(has_role(auth.uid(), 'admin'::app_role) OR (owner_id = auth.uid()) OR ((owner_id IS NOT NULL) AND is_account_member(auth.uid(), owner_id)))",
+public,channex_unit_locks,service_role_manage_all,ALL,{service_role},true,true
+public,channex_writeback_log,writeback_log_owner_select,SELECT,{public},(owner_id = auth.uid()),
+public,chat_message_feedback,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,chat_message_feedback,chat_feedback owner all,ALL,{authenticated},(owner_id = auth.uid()),(owner_id = auth.uid())
+public,city_daily_news,SaaS admin reads,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,city_daily_pulse,SaaS admin reads,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,city_reference_group_members,members: authorized owner can add,INSERT,{authenticated},,"((EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = city_reference_group_members.property_id) AND (p.owner_id = auth.uid())))) AND (has_role(auth.uid(), 'admin'::app_role) OR (EXISTS ( SELECT 1
+   FROM city_reference_groups g
+  WHERE ((g.id = city_reference_group_members.group_id) AND (g.created_by = auth.uid())))) OR user_is_group_member(auth.uid(), group_id)))"
+public,city_reference_group_members,members: group members can remove,DELETE,{authenticated},"(user_is_group_member(auth.uid(), group_id) OR (EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = city_reference_group_members.property_id) AND (p.owner_id = auth.uid())))) OR has_role(auth.uid(), 'admin'::app_role))",
+public,city_reference_group_members,members: visible to group members,SELECT,{authenticated},"(user_is_group_member(auth.uid(), group_id) OR has_role(auth.uid(), 'admin'::app_role))",
+public,city_reference_groups,groups: account holders can create,INSERT,{authenticated},,"((auth.uid() = created_by) AND (has_role(auth.uid(), 'admin'::app_role) OR (EXISTS ( SELECT 1
+   FROM properties p
+  WHERE (p.owner_id = auth.uid())))))"
+public,city_reference_groups,groups: members delete,DELETE,{authenticated},"(user_is_group_member(auth.uid(), id) OR has_role(auth.uid(), 'admin'::app_role))",
+public,city_reference_groups,groups: members read,SELECT,{authenticated},"(user_is_group_member(auth.uid(), id) OR has_role(auth.uid(), 'admin'::app_role))",
+public,city_reference_groups,groups: members update,UPDATE,{authenticated},"(user_is_group_member(auth.uid(), id) OR has_role(auth.uid(), 'admin'::app_role))","(user_is_group_member(auth.uid(), id) OR has_role(auth.uid(), 'admin'::app_role))"
+public,city_reference_jobs,city_reference_jobs admin all,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,city_references,admin all city refs,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,city_references,city_references admin read all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,city_references,city_references admin write,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,city_references,city_references public read visible,SELECT,"{anon,authenticated}",((is_hidden = false) AND ((property_id IS NULL) OR property_is_published(property_id))),
+public,city_references,city_references: owners write via group or property,ALL,{authenticated},"(((group_id IS NOT NULL) AND user_is_group_member(auth.uid(), group_id)) OR ((property_id IS NOT NULL) AND user_can_access_property(auth.uid(), property_id)))","(((group_id IS NOT NULL) AND user_is_group_member(auth.uid(), group_id)) OR ((property_id IS NOT NULL) AND user_can_access_property(auth.uid(), property_id)))"
+public,clicksign_documents,Account can view clicksign documents,SELECT,{authenticated},"((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))",
+public,clicksign_documents,Owner manages clicksign documents,ALL,{authenticated},(account_owner_id = auth.uid()),(account_owner_id = auth.uid())
+public,clicksign_documents,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,email_send_log,Service role can insert send log,INSERT,{service_role},,true
+public,email_send_log,Service role can read send log,SELECT,{service_role},true,
+public,email_send_log,Service role can update send log,UPDATE,{service_role},true,true
+public,email_send_state,Service role can manage send state,ALL,{service_role},true,true
+public,email_unsubscribe_tokens,Service role can insert tokens,INSERT,{service_role},,true
+public,email_unsubscribe_tokens,Service role can mark tokens as used,UPDATE,{service_role},true,true
+public,email_unsubscribe_tokens,Service role can read tokens,SELECT,{service_role},true,
+public,fila_webhooks_channex,Admins can read fila_webhooks_channex,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,fiscal_attempt_evidence,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_audit,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_authorization_consumptions,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_companies,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_document_files,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_documents,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_operation_attempts,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_operation_authorizations,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_operations,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_provider_connections,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_services,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_tenant_enablement,service_role_manage_all,ALL,{service_role},true,true
+public,fiscal_webhook_events,service_role_manage_all,ALL,{service_role},true,true
+public,full_connect_conductors,service_role_manage_all,ALL,{service_role},true,true
+public,guest_ai_generation_traces,service_role_manage_all,ALL,{service_role},true,true
+public,guest_ai_guest_identities,service_role_manage_all,ALL,{service_role},true,true
+public,guest_ai_guest_profiles,service_role_manage_all,ALL,{service_role},true,true
+public,guest_ai_human_decisions,decisões: membros do imóvel leem,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,guest_ai_incidents,ocorrências: membros do imóvel leem,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,guest_ai_listing_ai_periods,service_role_manage_all,ALL,{service_role},true,true
+public,guest_ai_ops_actions,ops: membros do imóvel leem a auditoria,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,guest_ai_regional_situations,situações regionais: equipe da conta lê,SELECT,{public},"((owner_id = auth.uid()) OR has_role(auth.uid(), 'admin'::app_role) OR is_account_member(auth.uid(), owner_id))",
+public,guest_ai_stay_memory_attempts,service_role_manage_all,ALL,{service_role},true,true
+public,guest_ai_stay_memory_runs,service_role_manage_all,ALL,{service_role},true,true
+public,guest_ai_turns,ia: membros do imóvel leem turnos vigentes,SELECT,{authenticated},"((expires_at > now()) AND user_can_access_property(auth.uid(), property_id))",
+public,guest_arrival_status,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,guest_arrival_status,arrival_status_delete_property_access,DELETE,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,guest_arrival_status,arrival_status_insert_property_access,INSERT,{authenticated},,"user_can_access_property(auth.uid(), property_id)"
+public,guest_arrival_status,arrival_status_select_property_access,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,guest_arrival_status,arrival_status_update_property_access,UPDATE,{authenticated},"user_can_access_property(auth.uid(), property_id)","user_can_access_property(auth.uid(), property_id)"
+public,guest_itineraries,Owners can view itineraries of their properties,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = guest_itineraries.property_id) AND (p.owner_id = auth.uid()))))",
+public,guest_push_subscriptions,No direct API access,ALL,"{anon,authenticated}",false,false
+public,guide_access_logs,Members can update guide access logs,UPDATE,{authenticated},"user_can_access_property(auth.uid(), property_id)","user_can_access_property(auth.uid(), property_id)"
+public,guide_access_logs,Owners can read their guide access logs,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = guide_access_logs.property_id) AND (p.owner_id = auth.uid()))))",
+public,guide_access_logs,Owners can update their guide access logs,UPDATE,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = guide_access_logs.property_id) AND (p.owner_id = auth.uid()))))","(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = guide_access_logs.property_id) AND (p.owner_id = auth.uid()))))"
+public,guide_access_logs,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,guide_access_logs,guide_access_logs deny client inserts,INSERT,"{anon,authenticated}",,false
+public,guide_access_logs,guide_access_logs member read,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,guide_section_events,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,guide_section_events,guide_section_events deny client delete,DELETE,"{anon,authenticated}",false,
+public,guide_section_events,guide_section_events deny client insert,INSERT,"{anon,authenticated}",,false
+public,guide_section_events,guide_section_events deny client update,UPDATE,"{anon,authenticated}",false,
+public,guide_section_events,guide_section_events insert anon,INSERT,"{anon,authenticated}",,true
+public,guide_section_events,guide_section_events member read,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,guide_section_events,guide_section_events owner read,SELECT,{authenticated},"(property_id IN ( SELECT properties.id
+   FROM properties
+  WHERE (properties.owner_id = auth.uid())))",
+public,guide_section_events,guide_section_events owner select,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = guide_section_events.property_id) AND (p.owner_id = auth.uid()))))",
+public,host_behavior,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,host_behavior,host_behavior owner all,ALL,{authenticated},(owner_id = auth.uid()),(owner_id = auth.uid())
+public,host_faqs,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,host_faqs,host_faqs owner all,ALL,{authenticated},(owner_id = auth.uid()),(owner_id = auth.uid())
+public,host_integration_credentials,Owner manages own integration credentials,ALL,{authenticated},(owner_id = auth.uid()),(owner_id = auth.uid())
+public,host_knowledge,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,host_knowledge,host_knowledge owner all,ALL,{authenticated},(owner_id = auth.uid()),(owner_id = auth.uid())
+public,host_whatsapp_config,Owner manages own whatsapp config,ALL,{authenticated},"((auth.uid() = owner_id) OR has_role(auth.uid(), 'admin'::app_role))","((auth.uid() = owner_id) OR has_role(auth.uid(), 'admin'::app_role))"
+public,landing_leads,Admins can read landing leads,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,malvo_accounts,Dono da conta lê suas contas bancárias,SELECT,{authenticated},(account_owner_id = auth.uid()),
+public,malvo_items,Dono da conta lê suas conexões bancárias,SELECT,{authenticated},(account_owner_id = auth.uid()),
+public,malvo_raw_records,Dono da conta lê seus dados brutos do Malvo,SELECT,{authenticated},(account_owner_id = auth.uid()),
+public,malvo_transactions,Dono da conta lê suas transações,SELECT,{authenticated},(account_owner_id = auth.uid()),
+public,malvo_webhook_events,service_role_manage_all,ALL,{service_role},true,true
+public,ops_push_log,Owners can view their own ops push log,SELECT,{authenticated},(owner_id = auth.uid()),
+public,ops_push_log,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,owner_ledger_entries,Account reads ledger,SELECT,{authenticated},"((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))",
+public,owner_ledger_entries,Clients managers delete ledger,DELETE,{authenticated},can_write_owner_finance(account_owner_id),
+public,owner_ledger_entries,Clients managers insert ledger,INSERT,{authenticated},,can_write_owner_finance(account_owner_id)
+public,owner_ledger_entries,Clients managers update ledger,UPDATE,{authenticated},can_write_owner_finance(account_owner_id),can_write_owner_finance(account_owner_id)
+public,owner_loose_documents,Account reads loose docs,SELECT,{authenticated},"((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))",
+public,owner_loose_documents,Clients managers delete loose docs,DELETE,{authenticated},can_write_owner_finance(account_owner_id),
+public,owner_loose_documents,Clients managers insert loose docs,INSERT,{authenticated},,can_write_owner_finance(account_owner_id)
+public,owner_loose_documents,Clients managers update loose docs,UPDATE,{authenticated},can_write_owner_finance(account_owner_id),can_write_owner_finance(account_owner_id)
+public,permission_assignments,Members read their own permission assignments,SELECT,{authenticated},(user_id = auth.uid()),
+public,permission_assignments,Owners manage permission assignments,ALL,{authenticated},(tenant_id = auth.uid()),"((tenant_id = auth.uid()) AND ((user_id = auth.uid()) OR (EXISTS ( SELECT 1
+   FROM account_members m
+  WHERE ((m.owner_id = permission_assignments.tenant_id) AND (m.member_user_id = permission_assignments.user_id) AND (m.status = ANY (ARRAY['active'::account_member_status, 'pending'::account_member_status])))))))"
+public,permission_assignments,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,permission_audit,Owners read permission audit,SELECT,{authenticated},(tenant_id = auth.uid()),
+public,permission_audit,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,permission_migration_status,Admins do SaaS podem ler o status de migracao,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,permission_node_slug_history,SaaS admins read slug history,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,permission_nodes,Permission catalog readable by account context,SELECT,{authenticated},can_read_permission_catalog(auth.uid()),
+public,permission_nodes,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,permission_sync_runs,SaaS admins read sync runs,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,poi_categories,Admins manage categories,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,poi_engagement_events,Owners and admins read engagement events,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = poi_engagement_events.property_id) AND ((p.owner_id = auth.uid()) OR has_role(auth.uid(), 'admin'::app_role)))))",
+public,poi_tags,Admins manage tags,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,profiles,Admins can view all profiles,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,profiles,profiles insert own,INSERT,{authenticated},,(id = auth.uid())
+public,profiles,profiles select own,SELECT,{authenticated},(id = auth.uid()),
+public,profiles,profiles update own,UPDATE,{authenticated},(id = auth.uid()),(id = auth.uid())
+public,properties,admin all properties,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,properties,properties member read,SELECT,{authenticated},"member_can_see_property(auth.uid(), owner_id, id)",
+public,properties,properties owner all,ALL,{authenticated},(owner_id = auth.uid()),(owner_id = auth.uid())
+public,property_assignments,Members read their own property assignments,SELECT,{authenticated},(user_id = auth.uid()),
+public,property_assignments,Owners manage property assignments,ALL,{authenticated},(tenant_id = auth.uid()),(tenant_id = auth.uid())
+public,property_assignments,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_chat_conversations,Account members can update conversations,UPDATE,{authenticated},"user_can_access_property(auth.uid(), property_id)","user_can_access_property(auth.uid(), property_id)"
+public,property_chat_conversations,Account members can view conversations,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,property_chat_conversations,Owners can view their property conversations,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_chat_conversations.property_id) AND (p.owner_id = auth.uid()))))",
+public,property_chat_conversations,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_chat_messages,Account members can delete messages,DELETE,{authenticated},"(EXISTS ( SELECT 1
+   FROM property_chat_conversations c
+  WHERE ((c.id = property_chat_messages.conversation_id) AND user_can_access_property(auth.uid(), c.property_id))))",
+public,property_chat_messages,Account members can insert messages,INSERT,{authenticated},,"(EXISTS ( SELECT 1
+   FROM property_chat_conversations c
+  WHERE ((c.id = property_chat_messages.conversation_id) AND user_can_access_property(auth.uid(), c.property_id))))"
+public,property_chat_messages,Account members can update messages,UPDATE,{authenticated},"(EXISTS ( SELECT 1
+   FROM property_chat_conversations c
+  WHERE ((c.id = property_chat_messages.conversation_id) AND user_can_access_property(auth.uid(), c.property_id))))","(EXISTS ( SELECT 1
+   FROM property_chat_conversations c
+  WHERE ((c.id = property_chat_messages.conversation_id) AND user_can_access_property(auth.uid(), c.property_id))))"
+public,property_chat_messages,Account members can view messages,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM property_chat_conversations c
+  WHERE ((c.id = property_chat_messages.conversation_id) AND user_can_access_property(auth.uid(), c.property_id))))",
+public,property_chat_messages,Owners can view messages of their property conversations,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM (property_chat_conversations c
+     JOIN properties p ON ((p.id = c.property_id)))
+  WHERE ((c.id = property_chat_messages.conversation_id) AND (p.owner_id = auth.uid()))))",
+public,property_chat_messages,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_checkout_items,admin all checkout,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,property_checkout_items,checkout owner all,ALL,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_checkout_items.property_id) AND (p.owner_id = auth.uid()))))","(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_checkout_items.property_id) AND (p.owner_id = auth.uid()))))"
+public,property_daily_tips,No direct API access,ALL,"{anon,authenticated}",false,false
+public,property_daily_tips,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_details,Owners and team can read property details,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,property_details,Owners and team can write property details,ALL,{authenticated},"user_can_access_property(auth.uid(), property_id)","user_can_access_property(auth.uid(), property_id)"
+public,property_details,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_emergency_contacts,admin all emergency,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,property_emergency_contacts,emergency owner all,ALL,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_emergency_contacts.property_id) AND (p.owner_id = auth.uid()))))","(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_emergency_contacts.property_id) AND (p.owner_id = auth.uid()))))"
+public,property_faqs,admin all faqs,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,property_faqs,faqs owner all,ALL,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_faqs.property_id) AND (p.owner_id = auth.uid()))))","(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_faqs.property_id) AND (p.owner_id = auth.uid()))))"
+public,property_listing_raw_data,"Owner, members and admins read listing data",SELECT,{authenticated},"((owner_id = auth.uid()) OR has_role(auth.uid(), 'admin'::app_role) OR member_can_see_property(auth.uid(), owner_id, property_id))",
+public,property_manual_items,admin all manual,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,property_manual_items,manual owner all,ALL,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_manual_items.property_id) AND (p.owner_id = auth.uid()))))","(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_manual_items.property_id) AND (p.owner_id = auth.uid()))))"
+public,property_owners,Account can manage owners,ALL,{authenticated},"can_access_stakeholder_data(auth.uid(), account_owner_id)","can_access_stakeholder_data(auth.uid(), account_owner_id)"
+public,property_owners,Account can read owners,SELECT,{authenticated},"can_access_stakeholder_data(auth.uid(), account_owner_id)",
+public,property_owners,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_owners,Scoped members see related owners,ALL,{authenticated},"(has_role(auth.uid(), 'admin'::app_role) OR member_sees_all_properties(auth.uid(), account_owner_id) OR (EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.owner_contact_id = property_owners.id) AND user_can_access_property(auth.uid(), p.id)))))",
+public,property_playbook_entries,property_playbook_entries_access,ALL,{public},"user_can_access_property(auth.uid(), property_id)","user_can_access_property(auth.uid(), property_id)"
+public,property_providers,Account can manage property providers,ALL,{authenticated},"((account_owner_id = auth.uid()) OR (is_account_member(auth.uid(), account_owner_id) AND user_can_access_property(auth.uid(), property_id)))","((account_owner_id = auth.uid()) OR (is_account_member(auth.uid(), account_owner_id) AND user_can_access_property(auth.uid(), property_id)))"
+public,property_providers,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_rec_exclusions,SaaS admin reads,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_recommendations,admin all recs,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,property_recommendations,rec owner all,ALL,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_recommendations.property_id) AND (p.owner_id = auth.uid()))))","(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = property_recommendations.property_id) AND (p.owner_id = auth.uid()))))"
+public,property_reservations,Owners/members can manage reservations,ALL,{authenticated},"user_can_access_property(auth.uid(), property_id)","user_can_access_property(auth.uid(), property_id)"
+public,property_reservations,Owners/members can read reservations,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,property_reservations,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_reservations,property_reservations member read,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,property_slug_history,Owners and members can read slug history,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,property_slug_history,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,property_types,Account can manage property types,ALL,{authenticated},"((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))","((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))"
+public,property_types,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,propriedades,Admins can manage propriedades,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,provider_categories,Account can manage provider categories,ALL,{authenticated},"((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))","((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))"
+public,provider_categories,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,public_rate_hits,service_role_manage_all,ALL,{service_role},true,true
+public,push_subscriptions,Users manage own push subs,ALL,{authenticated},(user_id = auth.uid()),(user_id = auth.uid())
+public,recs_category_repair_20260924,SaaS admin reads,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,recs_dedupe_backup_20260924,SaaS admin reads,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,recs_orphan_cleanup_20260924,SaaS admin reads,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,recs_radius_cleanup_20260924,SaaS admin reads,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,reservas,Admins can manage reservas,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,reservation_events,reservation_events_select,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,reservation_group_votes,Owners can view votes of their properties,SELECT,{authenticated},"(EXISTS ( SELECT 1
+   FROM properties p
+  WHERE ((p.id = reservation_group_votes.property_id) AND (p.owner_id = auth.uid()))))",
+public,reservation_records,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,reservation_records,Staff can delete reservation records,DELETE,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,reservation_records,Staff can insert reservation records,INSERT,{authenticated},,"user_can_access_property(auth.uid(), property_id)"
+public,reservation_records,Staff can update reservation records,UPDATE,{authenticated},"user_can_access_property(auth.uid(), property_id)","user_can_access_property(auth.uid(), property_id)"
+public,reservation_records,Staff can view reservation records,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,reservation_records_trash,service_role_manage_all,ALL,{service_role},true,true
+public,service_providers,Account can manage providers,ALL,{authenticated},"can_access_stakeholder_data(auth.uid(), account_owner_id)","can_access_stakeholder_data(auth.uid(), account_owner_id)"
+public,service_providers,Account can read providers,SELECT,{authenticated},"can_access_stakeholder_data(auth.uid(), account_owner_id)",
+public,service_providers,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,service_providers,Scoped members see related providers,ALL,{authenticated},"(has_role(auth.uid(), 'admin'::app_role) OR member_sees_all_properties(auth.uid(), account_owner_id) OR (member_user_id = auth.uid()) OR (EXISTS ( SELECT 1
+   FROM property_providers pp
+  WHERE ((pp.provider_id = service_providers.id) AND user_can_access_property(auth.uid(), pp.property_id)))))",
+public,service_situations,Account can manage situations,ALL,{authenticated},"((auth.uid() = account_owner_id) OR is_account_member(auth.uid(), account_owner_id))","((auth.uid() = account_owner_id) OR is_account_member(auth.uid(), account_owner_id))"
+public,sigma_city_faqs,sigma_faqs_admin_write,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,sigma_city_faqs,sigma_faqs_public_read_published,SELECT,"{anon,authenticated}","(EXISTS ( SELECT 1
+   FROM sigma_city_packs p
+  WHERE ((p.city_key = sigma_city_faqs.city_key) AND (p.is_published = true))))",
+public,sigma_city_marketplace,sigma_mkt_admin_write,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,sigma_city_marketplace,sigma_mkt_public_read_published,SELECT,"{anon,authenticated}","(EXISTS ( SELECT 1
+   FROM sigma_city_packs p
+  WHERE ((p.city_key = sigma_city_marketplace.city_key) AND (p.is_published = true))))",
+public,sigma_city_packs,sigma_packs_admin_write,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,sigma_city_packs,sigma_packs_public_read_published,SELECT,"{anon,authenticated}",(is_published = true),
+public,sigma_city_recommendations,sigma_recs_admin_write,ALL,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,sigma_city_recommendations,sigma_recs_public_read_published,SELECT,"{anon,authenticated}","(EXISTS ( SELECT 1
+   FROM sigma_city_packs p
+  WHERE ((p.city_key = sigma_city_recommendations.city_key) AND (p.is_published = true))))",
+public,stakeholder_activities,Account can manage activities,ALL,{authenticated},"can_access_stakeholder_data(auth.uid(), account_owner_id)","can_access_stakeholder_data(auth.uid(), account_owner_id)"
+public,stakeholder_activities,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,stakeholder_events,Account can manage events,ALL,{authenticated},"can_access_stakeholder_data(auth.uid(), account_owner_id)","can_access_stakeholder_data(auth.uid(), account_owner_id)"
+public,stakeholder_events,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,stakeholder_link_aliases,Account can manage own stakeholder aliases,ALL,{authenticated},"((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))","((account_owner_id = auth.uid()) OR is_account_member(auth.uid(), account_owner_id))"
+public,stakeholder_link_aliases,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,subscriptions,Admins can insert subscriptions,INSERT,{authenticated},,"has_role(auth.uid(), 'admin'::app_role)"
+public,subscriptions,Admins can update all subscriptions,UPDATE,{authenticated},"has_role(auth.uid(), 'admin'::app_role)","has_role(auth.uid(), 'admin'::app_role)"
+public,subscriptions,Admins can view all subscriptions,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,subscriptions,Service role can manage subscriptions,ALL,{service_role},true,true
+public,subscriptions,Users can view own subscription,SELECT,{authenticated},(auth.uid() = user_id),
+public,suppressed_emails,Service role can insert suppressed emails,INSERT,{service_role},,true
+public,suppressed_emails,Service role can read suppressed emails,SELECT,{service_role},true,
+public,task_completions,Account can manage task completions,ALL,{authenticated},"(EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_completions.task_id) AND ((auth.uid() = t.account_owner_id) OR is_account_member(auth.uid(), t.account_owner_id)))))","(EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_completions.task_id) AND ((auth.uid() = t.account_owner_id) OR is_account_member(auth.uid(), t.account_owner_id)))))"
+public,task_completions,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,task_completions,task_completions_delete_access,DELETE,{authenticated},"task_completion_visible(auth.uid(), task_id, log_id, reservation_id)",
+public,task_completions,task_completions_insert_access,INSERT,{authenticated},,"task_completion_visible(auth.uid(), task_id, log_id, reservation_id)"
+public,task_completions,task_completions_select_access,SELECT,{authenticated},"task_completion_visible(auth.uid(), task_id, log_id, reservation_id)",
+public,task_recurrences,task_recurrences_delete,DELETE,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,task_recurrences,task_recurrences_insert,INSERT,{authenticated},,"user_can_access_property(auth.uid(), property_id)"
+public,task_recurrences,task_recurrences_select,SELECT,{authenticated},"user_can_access_property(auth.uid(), property_id)",
+public,task_recurrences,task_recurrences_update,UPDATE,{authenticated},"user_can_access_property(auth.uid(), property_id)","user_can_access_property(auth.uid(), property_id)"
+public,tasks,Account can manage tasks,ALL,{authenticated},"((auth.uid() = account_owner_id) OR (is_account_member(auth.uid(), account_owner_id) AND (((property_id IS NOT NULL) AND user_can_access_property(auth.uid(), property_id)) OR ((property_id IS NULL) AND member_sees_all_properties(auth.uid(), account_owner_id)))))","((auth.uid() = account_owner_id) OR (is_account_member(auth.uid(), account_owner_id) AND (((property_id IS NOT NULL) AND user_can_access_property(auth.uid(), property_id)) OR ((property_id IS NULL) AND member_sees_all_properties(auth.uid(), account_owner_id)))))"
+public,tasks,SaaS admin reads all,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,tasks,tasks_delete_access,DELETE,{authenticated},"task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id)",
+public,tasks,tasks_insert_access,INSERT,{authenticated},,"task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id)"
+public,tasks,tasks_select_access,SELECT,{authenticated},"task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id)",
+public,tasks,tasks_update_access,UPDATE,{authenticated},"task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id)","task_link_visible(auth.uid(), property_id, owner_contact_id, log_id, reservation_id)"
+public,user_roles,Admins can view all roles,SELECT,{authenticated},"has_role(auth.uid(), 'admin'::app_role)",
+public,user_roles,user_roles select own,SELECT,{authenticated},(user_id = auth.uid()),
+public,whatsapp_templates,Owner manages own whatsapp templates,ALL,{authenticated},"((auth.uid() = owner_id) OR has_role(auth.uid(), 'admin'::app_role))","((auth.uid() = owner_id) OR has_role(auth.uid(), 'admin'::app_role))"
+realtime,messages,presence: authorized users can read topic,SELECT,{authenticated},can_join_presence_topic(( SELECT realtime.topic() AS topic)),
+realtime,messages,presence: authorized users can write topic,INSERT,{authenticated},,can_join_presence_topic(( SELECT realtime.topic() AS topic))
+storage,objects,Authenticated delete own property-images,DELETE,{authenticated},((bucket_id = 'property-images'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)),
+storage,objects,Authenticated read own property-images,SELECT,{authenticated},((bucket_id = 'property-images'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)),
+storage,objects,Authenticated update own property-images,UPDATE,{authenticated},((bucket_id = 'property-images'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)),
+storage,objects,Authenticated upload property-images in own folder,INSERT,{authenticated},,((bucket_id = 'property-images'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))
+storage,objects,Staff can delete reservation record files,DELETE,{authenticated},"((bucket_id = 'reservation-records'::text) AND user_can_access_property(auth.uid(), ((regexp_split_to_array(name, '/'::text))[1])::uuid))",
+storage,objects,Staff can delete their chat attachments,DELETE,{authenticated},"((bucket_id = 'chat-attachments'::text) AND user_can_access_property(auth.uid(), ((regexp_split_to_array(name, '/'::text))[1])::uuid))",
+storage,objects,Staff can read chat attachments,SELECT,{authenticated},"((bucket_id = 'chat-attachments'::text) AND user_can_access_property(auth.uid(), ((regexp_split_to_array(name, '/'::text))[1])::uuid))",
+storage,objects,Staff can read reservation record files,SELECT,{authenticated},"((bucket_id = 'reservation-records'::text) AND user_can_access_property(auth.uid(), ((regexp_split_to_array(name, '/'::text))[1])::uuid))",
+storage,objects,Staff can upload chat attachments,INSERT,{authenticated},,"((bucket_id = 'chat-attachments'::text) AND user_can_access_property(auth.uid(), ((regexp_split_to_array(name, '/'::text))[1])::uuid))"
+storage,objects,Staff can upload reservation record files,INSERT,{authenticated},,"((bucket_id = 'reservation-records'::text) AND user_can_access_property(auth.uid(), ((regexp_split_to_array(name, '/'::text))[1])::uuid))"
+storage,objects,assistant-exports owner insert,INSERT,{authenticated},,((bucket_id = 'assistant-exports'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))
+storage,objects,assistant-exports owner select,SELECT,{authenticated},((bucket_id = 'assistant-exports'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)),
+storage,objects,avatars owner delete,DELETE,{authenticated},((bucket_id = 'avatars'::text) AND ((auth.uid())::text = (storage.foldername(name))[1])),
+storage,objects,avatars owner insert,INSERT,{authenticated},,((bucket_id = 'avatars'::text) AND ((auth.uid())::text = (storage.foldername(name))[1]))
+storage,objects,avatars owner select,SELECT,{authenticated},((bucket_id = 'avatars'::text) AND ((auth.uid())::text = (storage.foldername(name))[1])),
+storage,objects,avatars owner update,UPDATE,{authenticated},((bucket_id = 'avatars'::text) AND ((auth.uid())::text = (storage.foldername(name))[1])),((bucket_id = 'avatars'::text) AND ((auth.uid())::text = (storage.foldername(name))[1]))

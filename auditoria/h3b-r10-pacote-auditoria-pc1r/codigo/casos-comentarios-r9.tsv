@@ -1,0 +1,18 @@
+id	entrada	deve_sumir	deve_permanecer	previsao_r9_modo	previsao_r9_atual	origem	justificativa
+CM01	perform f(1); -- senha antiga: abc123	abc123	perform f(1);	sql	vaza	equivalente_previo:K1	linha, baixa entropia, sem nome sensível
+CM02	perform f(1); -- password abc123	abc123	perform f(1);	sql	vaza	equivalente_previo:K3	linha, nome sensível sem separador
+CM03	perform f(1); /* abc123 */	abc123	perform f(1);	texto	vaza	equivalente_previo:K5	bloco, rebaixado a texto
+CM04	v := 'abc' || 'def'; -- rzsenhacomentario	rzsenhacomentario	'abc'	sql	vaza	equivalente_previo:K7	segredo depois de cadeia SQL
+CM05	perform f(1); -- sk_live_51Habcdefghijklmnopqrstu	sk_live_51Habcdefghijklmnopqrstu	perform f(1);	sql	nao_vaza	equivalente_previo:K2	formato conhecido
+CM06	perform f(1); -- eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcdefghijklmnop	eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcdefghijklmnop	perform f(1);	sql	nao_vaza	equivalente_previo:K6	jwt
+CM07	perform f(1); -- password=abc123	abc123	perform f(1);	texto	nao_vaza	equivalente_previo:K4	nome sensível com separador
+CM08	perform f(1); -- token: abc123	abc123	perform f(1);	texto	nao_vaza	novo_autor	nome sensível com separador :
+CM09	perform f(1); /* password: abc123 */	abc123	perform f(1);	texto	nao_vaza	novo_autor	bloco com nome e separador
+CM10	perform f(1); -- recalcula o saldo		perform f(1);	sql	nao_vaza	novo_autor	controle sem segredo
+CM11	perform f(1); -- a: abc123{{NL}}perform g(2); /* xyz789 */ -- fim	abc123||xyz789	perform g(2);	texto	vaza	novo_autor	vários comentários
+CM12	perform f(1); /* a /* b */ abc123 */	abc123	perform f(1);	texto	vaza	novo_autor	bloco aninhado (o PostgreSQL aninha; a E1 não)
+CM13	v := 'a--b'; -- nota abc123	abc123	'a--b'	sql	vaza	novo_autor	-- dentro de literal (controle) + segredo no comentário
+CM14	perform f(1); -- it's abc123	abc123	perform f(1);	texto	vaza	novo_autor	aspa ímpar no comentário de linha
+CM15	perform f(1); -- abc123{{NL}}perform g(2);	abc123	perform g(2);	sql	vaza	novo_autor	comentário e código na linha seguinte
+CM16	perform f(1); --abc123	abc123	perform f(1);	sql	vaza	novo_autor	sem espaço depois de --
+CM17	perform f($x$ -- abc $x$);		perform f(	texto	nao_vaza	novo_autor	controle: -- dentro de literal dólar (rebaixado a texto)

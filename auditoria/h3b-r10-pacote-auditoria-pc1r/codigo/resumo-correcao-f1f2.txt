@@ -1,0 +1,7 @@
+casos novos 66 (AP sem literal contado: 5, não exercitam): confere 60, falha 1 ['F1-17']; PA30 mesma decisão 30/30; PC-1r de 4c24a72 perde delimitador em 10 casos
+   F1-17 F1 OMITIDO_PC1 R4c None - - FALHA INALTERADO_PC1/R7
+   AP-01 AP SEM_ANOTACAO - - - - NAO_EXERCITA caso sem literal contado
+   AP-02 AP SEM_ANOTACAO - - - - NAO_EXERCITA caso sem literal contado
+   AP-03 AP SEM_ANOTACAO - - - - NAO_EXERCITA caso sem literal contado
+   AP-04 AP SEM_ANOTACAO - - - - NAO_EXERCITA caso sem literal contado
+   AP-05 AP SEM_ANOTACAO - - - - NAO_EXERCITA caso sem literal contado

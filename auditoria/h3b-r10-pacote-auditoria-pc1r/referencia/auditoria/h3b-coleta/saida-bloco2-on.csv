@@ -1,0 +1,201 @@
+consulta,funcao,argumentos,security_definer,volatilidade,configuracao,tamanho_original_da_definicao,textos_alterados_pela_mascara,textos_omitidos_inteiros,definicao_integral,situacao_da_definicao,modo_da_definicao,motivo_do_modo_texto,textos_nao_exibidos_integralmente,definicao
+Q6,_may_inspect_user,_uid uuid,f,volatile,,299,1,0,f,mascarada em 1 trecho(s): não é a definição integral,texto,string com $tag$ além do $function$ externo,"[{""modo"": ""texto"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 1 trecho(s)"", ""motivo_do_modo_texto"": ""string com $tag$ além do $function$ externo""}]","CREATE OR REPLACE FUNCTION public._may_inspect_user(_uid uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+AS $function$
+begin
+  -- estrutura não reconhecida: $tag$ interna; segredo com espaço dentro de $tag$
+  execute $q$ select 1 $q$;
+  v_api_key := [omitido];
+  return true;
+end;
+$function$
+"
+Q6,account_member_role_of,"_uid uuid, _owner uuid",f,stable,,350,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.account_member_role_of(_uid uuid, _owner uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select case when (_uid, _owner) in (('00000000-0000-4000-8000-000000000001'::uuid, '00000000-0000-4000-8000-000000000002'::uuid))
+              then 'authorized_by_human' else 'awaiting_authorization' end;
+$function$
+"
+Q6,can_manage_stay_authorizations,"_user_id uuid, _property_id uuid",t,stable,search_path=public,881,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.can_manage_stay_authorizations(_user_id uuid, _property_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select _user_id is not null
+    -- Um cliente comum só pode perguntar sobre SI MESMO (impede sondar a autoridade de terceiros).
+    and (coalesce(current_setting('role', true), 'none') not in ('authenticated', 'anon') or _user_id = auth.uid())
+    and exists (
+      select 1 from public.properties p
+      where p.id = _property_id
+        and (
+          p.owner_id = _user_id
+          or public.has_role(_user_id, 'admin'::public.app_role)
+          or (
+            public.member_can_see_property(_user_id, p.owner_id, p.id)
+            and public.has_member_permission(_user_id, p.owner_id, 'operation_edit'::public.member_permission)
+          )
+        )
+    );
+$function$
+"
+Q6,guard_cleaning_approval,,t,volatile,search_path=public,598,1,0,f,mascarada em 7 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 7 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.guard_cleaning_approval()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_auth_hint text := [omitido];
+  v_x text := '[omitido:literal]';
+  api_key text := [omitido] || [omitido];
+  v_token text := coalesce(new.token, [omitido]);
+  v_secret text := [omitido];
+begin
+  if new.status in ('authorized', 'rejected') then return new; end if;
+  if v_auth_hint <> [omitido] then return new; end if;
+  return new;
+end;
+$function$
+"
+Q6,guard_stay_authorizations,,t,volatile,search_path=public,709,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.guard_stay_authorizations()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_actor uuid;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.credentials_released_at := NULL;
+    NEW.credentials_released_by := NULL;
+    RETURN NEW;
+  END IF;
+  IF current_user = 'authenticated' THEN
+    v_actor := auth.uid();
+  ELSE
+    v_actor := NULL; -- service_role/postgres direto, anon, sem identidade confiável
+  END IF;
+  IF OLD.credentials_released_at IS NULL AND NEW.credentials_released_at IS NOT NULL THEN
+    NEW.credentials_released_at := now();
+    NEW.credentials_released_by := v_actor;
+  END IF;
+  RETURN NEW;
+END;
+$function$
+"
+Q6,has_member_permission,"uuid, uuid, text",f,volatile,,142,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.has_member_permission(uuid, uuid, text)
+ RETURNS boolean
+ LANGUAGE sql
+AS $function$ select true $function$
+"
+Q6,internal_set_checkin_credentials_release,"_arrival_status_id uuid, _actor uuid, _release boolean",t,volatile,search_path=public,827,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.internal_set_checkin_credentials_release(_arrival_status_id uuid, _actor uuid, _release boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF _actor IS NULL OR _release IS NULL THEN RAISE EXCEPTION 'internal_actor_required' USING ERRCODE = '22004'; END IF;
+  PERFORM set_config('conciergeia.internal_actor', _actor::text, true);
+  UPDATE public.guest_arrival_status
+     SET credentials_released_at = CASE WHEN _release THEN now() ELSE NULL END,
+         credentials_released_by = CASE WHEN _release THEN _actor ELSE NULL END
+   WHERE id = _arrival_status_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'arrival_status_not_found' USING ERRCODE = 'P0002'; END IF;
+  PERFORM set_config('conciergeia.internal_actor', '', true);
+END;
+$function$
+"
+Q6,internal_set_late_checkout,,f,volatile,,228,1,0,f,mascarada em 1 trecho(s): não é a definição integral,texto,comentário de linha com aspas em número ímpar ou nome sensível com separador,"[{""modo"": ""texto"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 1 trecho(s)"", ""motivo_do_modo_texto"": ""comentário de linha com aspas em número ímpar ou nome sensível com separador""}]","CREATE OR REPLACE FUNCTION public.internal_set_late_checkout()
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+begin
+  -- token=[omitido] (comentário com segredo: o campo inteiro volta ao modo texto)
+  perform 1;
+end;
+$function$
+"
+Q6,log_reservation_event,,t,volatile,search_path=public,497,1,0,f,mascarada em 3 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 3 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.log_reservation_event()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_api_key text := [omitido];
+begin
+  perform dblink_connect('host=db.example.com user=app password=[omitido]');
+  perform net.http_post(url := 'https://x.example.com/f', headers := '{""apikey"": [omitido]}'::jsonb);
+  update public.x set lease_token = p_token where lease_token = v.lease_token;
+  return new;
+end;
+$function$
+"
+Q6,log_stay_authorization_change,,t,volatile,search_path=public,404,1,0,f,mascarada em 3 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 3 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.log_stay_authorization_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  execute format('alter role app_user password %L', [omitido]);
+  perform set_config('app.auth_hint', '[omitido]', false);
+  insert into public.app_settings (name, api_token) values ('x', '[omitido]');
+  return new;
+end;
+$function$
+"
+Q6,member_can_see_property,"_uid uuid, _property uuid",f,stable,,518,1,0,f,mascarada em 3 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 3 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.member_can_see_property(_uid uuid, _property uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+AS $function$
+  select current_setting('app.k', true) = any (array['refreshToken'::text, '[omitido]'::text])
+      or (current_setting('app.k', true), current_setting('app.v', true)) in ((cast('accessToken' as text), cast('[omitido]' as text)))
+      or (current_setting('app.k', true), current_setting('app.v', true)) in (('privateKey'::""text"", '[omitido]'::""text""));
+$function$
+"
+Q6,merge_duplicate_stay,p_id uuid,f,volatile,,276,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.merge_duplicate_stay(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+begin
+  if not has_member_permission(p_id, auth.uid(), 'operation_edit') then
+    raise exception 'sem permissão' using errcode = '42501';
+  end if;
+end $function$
+"
+Q6,touch_updated_at,,f,volatile,,329,1,0,f,mascarada em 2 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 2 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.touch_updated_at()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('apikey', '[omitido]'));
+  perform dblink_connect('host=db.example.com user=app password=[omitido]');
+  return new;
+end $function$
+"
+Q6,user_can_access_property,"_uid uuid, _property uuid",t,stable,search_path=public,646,1,0,f,mascarada em 2 trecho(s): não é a definição integral,sql,,"[{""modo"": ""sql"", ""caminho"": ""definicao"", ""situacao"": ""mascarado em 2 trecho(s)"", ""motivo_do_modo_texto"": null}]","CREATE OR REPLACE FUNCTION public.user_can_access_property(_uid uuid, _property uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if (current_setting('app.k', true), current_setting('app.v', true)) in (('clientSecret', '[omitido]')) then
+    return true;
+  end if;
+  if (current_setting('app.k', true), current_setting('app.v', true)) in (('CLIENTSECRET'::text, '[omitido]'::text)) then
+    return true;
+  end if;
+  return exists (select 1 from public.properties p where p.id = _property and p.status in ('authenticated', 'awaiting_authorization'));
+end;
+$function$
+"

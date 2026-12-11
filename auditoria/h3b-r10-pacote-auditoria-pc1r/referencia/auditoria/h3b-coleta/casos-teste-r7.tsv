@@ -1,0 +1,144 @@
+id	campo	condicao	entrada	segredos	esperado	deve_permanecer	modo_esperado
+S01	definicao	repo can_manage_stay_authorizations: 'authenticated' e 'anon'	and (coalesce(current_setting('role', true), 'none') not in ('authenticated', 'anon') or _user_id = auth.uid())		INALTERADO	'authenticated', 'anon'	sql
+S02	definicao	'service_role' em lista com 'authenticated'	and (coalesce(current_setting('role', true), 'none') not in ('authenticated', 'service_role') or _user_id = auth.uid())		INALTERADO	'authenticated', 'service_role'	sql
+S03	definicao	comparação com 'service_role'	if current_setting('role', true) = 'service_role' then return true; end if;		INALTERADO	= 'service_role'	sql
+S04	definicao	repo guard_stay_authorizations: credentials_released_* := NULL	"NEW.credentials_released_at := NULL;
+    NEW.credentials_released_by := NULL;"		INALTERADO	NEW.credentials_released_at := NULL;||NEW.credentials_released_by := NULL;	sql
+S05	definicao	repo guard_stay_authorizations: := now() e := v_actor	"NEW.credentials_released_at := now();
+      NEW.credentials_released_by := v_actor;"		INALTERADO	NEW.credentials_released_at := now();||NEW.credentials_released_by := v_actor;	sql
+S06	definicao	repo internal_set_checkin_credentials_release: = CASE	"UPDATE public.guest_arrival_status
+     SET credentials_released_at = CASE WHEN _release THEN now() ELSE NULL END,
+         credentials_released_by = CASE WHEN _release THEN _actor ELSE NULL END
+   WHERE id = _arrival_status_id;"		INALTERADO	credentials_released_at = CASE WHEN _release THEN now() ELSE NULL END||credentials_released_by = CASE WHEN _release THEN _actor ELSE NULL END	sql
+S07	definicao	credentials_released_* em comparação (IS NULL / IS DISTINCT FROM)	"IF NEW.credentials_released_at IS DISTINCT FROM OLD.credentials_released_at
+     OR NEW.credentials_released_by IS DISTINCT FROM OLD.credentials_released_by THEN"		INALTERADO	NEW.credentials_released_at IS DISTINCT FROM OLD.credentials_released_at	sql
+S08	qual	repo política sigma_city_faqs (texto da migration)	"EXISTS (
+    SELECT 1
+    FROM public.sigma_city_packs p
+    WHERE p.city_key = sigma_city_faqs.city_key
+      AND p.is_published = true
+  )"		INALTERADO	p.city_key = sigma_city_faqs.city_key	sql
+S09	qual	política sigma_city_recommendations no formato de pg_policies.qual	"(EXISTS ( SELECT 1
+   FROM sigma_city_packs p
+  WHERE ((p.city_key = sigma_city_recommendations.city_key) AND ((p.is_published = true) OR has_role(auth.uid(), 'admin'::app_role)))))"		INALTERADO	(p.city_key = sigma_city_recommendations.city_key)	sql
+S10	qual	política sigma_city_marketplace no formato de pg_policies.qual	"(EXISTS ( SELECT 1
+   FROM sigma_city_packs p
+  WHERE ((p.city_key = sigma_city_marketplace.city_key) AND (p.is_published = true))))"		INALTERADO	(p.city_key = sigma_city_marketplace.city_key)	sql
+S11	with_check	repo city_references: city_key como argumento	((group_id IS NOT NULL) AND user_is_group_member(auth.uid(), group_id)) OR ((group_id IS NULL) AND user_owns_property_in_city(auth.uid(), city_key))		INALTERADO	user_owns_property_in_city(auth.uid(), city_key)	sql
+S12	definicao	repo guest_ai_claim_stay_memory: lease_token = v.lease_token	where lease_token = v.lease_token and finished_at is null;		INALTERADO	lease_token = v.lease_token	sql
+S13	definicao	repo: lease_token = null em lista de atribuições	lease_token = null, lease_expires_at = null, canonical_id = null, updated_at = v_now		INALTERADO	lease_token = null	sql
+S14	definicao	repo: v_token := gen_random_uuid()	v_token := gen_random_uuid();		INALTERADO	v_token := gen_random_uuid();	sql
+S15	definicao	repo: lease_token = p_token depois de literal	where status = 'processing' and lease_token = p_token		INALTERADO	lease_token = p_token	sql
+S16	definicao	repo guest_ai_store_turn: *_credential_policy e *_tokens = p_*	"context_credential_policy = p_context_credential_policy,
+    gateway_input_tokens = p_input_tokens,
+    gateway_output_tokens = p_output_tokens,"		INALTERADO	context_credential_policy = p_context_credential_policy||gateway_output_tokens = p_output_tokens	sql
+S17	definicao	repo ai_cost_settle_attempt: nullif(p->>'input_tokens', '')	"v_in := nullif(p->>'input_tokens', '')::bigint;
+  v_out := nullif(p->>'output_tokens', '')::bigint;"		INALTERADO	nullif(p->>'input_tokens', '')::bigint||nullif(p->>'output_tokens', '')::bigint	sql
+S18	definicao	repo ai_cost_open_attempt: (p->'price_keys') = 'object'	case when jsonb_typeof(p->'price_keys') = 'object' then p->'price_keys' end, nullif(p->>'catalog_version', ''),		INALTERADO	jsonb_typeof(p->'price_keys') = 'object'	sql
+S19	definicao	repo ai_price_versions_guard: version_key = new.version_key	select * into v_existing from public.ai_price_versions where version_key = new.version_key;		INALTERADO	version_key = new.version_key	sql
+S20	definicao	repo fiscal_attempt_mark_sent: session_* = 0 / = any	"elsif p_permitted_session_users is null or cardinality(p_permitted_session_users) = 0
+     or not (session_user = any (p_permitted_session_users)) then v_deny := 'trigger_identity_denied';"		INALTERADO	cardinality(p_permitted_session_users) = 0||session_user = any (p_permitted_session_users)	sql
+S21	definicao	repo fiscal_attempt_mark_sent: authorization_id = p_authorization	elsif exists (select 1 from public.fiscal_authorization_consumptions where authorization_id = p_authorization) then v_deny := 'authorization_consumed';		INALTERADO	authorization_id = p_authorization	sql
+S22	definicao	repo fiscal_authorization_issue: 'authorization_issue', 'authorization'	values (v_op.owner_id, p_authorized_by, 'authorization_issue', 'authorization', v_id, jsonb_build_object('operation_id', p_operation));		INALTERADO	'authorization_issue', 'authorization', v_id	sql
+S23	definicao	repo fiscal_document_apply_query: lista ('authorized', 'rejected', ...)	if p_result not in ('authorized', 'rejected', 'processing', 'cancelled', 'absent', 'unmapped') then raise exception 'fiscal_query_result_invalid' using errcode = 'P0001'; end if;		INALTERADO	('authorized', 'rejected', 'processing'	sql
+S24	definicao	repo fiscal_document_apply_query: access_key = coalesce, authorized_at = coalesce	update public.fiscal_documents set status = 'authorized', protocol = coalesce(p_protocol, protocol), access_key = coalesce(p_access_key, access_key), authorized_at = coalesce(authorized_at, clock_timestamp()) where id = v_doc.id;		INALTERADO	access_key = coalesce(p_access_key, access_key)||authorized_at = coalesce(authorized_at, clock_timestamp())	sql
+S25	definicao	repo fiscal_document_transition_allowed: ('authorized', 'cancel_requested')	"('authorized', 'cancel_requested'),
+    ('authorized', 'cancelled')"		INALTERADO	('authorized', 'cancel_requested')	sql
+S26	definicao	repo fiscal_operation_transition_allowed: pares com 'awaiting_authorization'	"('awaiting_authorization', 'authorized_by_human'), ('awaiting_authorization', 'expired'), ('awaiting_authorization', 'failed_definitive'),
+    ('authorized_by_human', 'queued'), ('authorized_by_human', 'expired'),"		INALTERADO	('awaiting_authorization', 'expired')||('authorized_by_human', 'queued')	sql
+S27	definicao	repo match_ai_memories: subject_key = _subject_key	AND (_subject_key IS NULL OR m.subject_key IS NULL OR m.subject_key = _subject_key OR m.scope <> 'guest')		INALTERADO	m.subject_key = _subject_key	sql
+S28	definicao	repo replace_permission_assignment: _lock_key := hashtextextended(	_lock_key := hashtextextended(p_owner::text || p_member::text, 0);		INALTERADO	_lock_key := hashtextextended(	sql
+S29	definicao	repo dispatch_guest_ai_turn: URL com id do projeto (prefixo + UUID)	url := 'https://project--c6a061b9-4ae8-4241-9a99-3375bda32242.lovable.app/api/public/ia/turno',		INALTERADO	project--c6a061b9-4ae8-4241-9a99-3375bda32242	sql
+S30	definicao	variável com nome sensível recebe outra variável	v_secret := v_other_secret;		INALTERADO	v_secret := v_other_secret;	sql
+S31	definicao	contador com nome sensível	token_count := token_count + 1;		INALTERADO	token_count := token_count + 1;	sql
+S32	definicao	sessão lida de current_setting	v_session := current_setting('request.jwt.claims', true)::jsonb;		INALTERADO	v_session := current_setting('request.jwt.claims', true)::jsonb;	sql
+S33	definicao	coluna password_changed_at = now()	set password_changed_at = now() where id = p_id;		INALTERADO	password_changed_at = now()	sql
+S34	definicao	parâmetro posicional $1	where api_key_hash = $1 and revoked_at is null		INALTERADO	api_key_hash = $1	sql
+S35	definicao	número curto e decimal	if v_token_ttl = 300 or v_key_ratio = 0.5 then		INALTERADO	v_token_ttl = 300||v_key_ratio = 0.5	sql
+S36	definicao	IF current_user = 'authenticated'	"IF current_user = 'authenticated' THEN
+    v_actor := auth.uid();
+  ELSE
+    v_actor := NULL; -- service_role/postgres direto, anon, sem identidade confiável
+  END IF;"		INALTERADO	IF current_user = 'authenticated' THEN||-- service_role/postgres direto	sql
+T01	definicao	atribuição plpgsql com nome forte e literal	v_api_key := 'FAKEt01abc';	FAKEt01abc	MASCARADO	v_api_key := 	sql
+T02	definicao	nome forte com valor só de letras minúsculas	v_password := 'sunshinefake';	sunshinefake	MASCARADO	v_password := 	sql
+T03	definicao	comparação de parâmetro com literal secreto	if p_token = 'FAKEt03xyz' then return true; end if;	FAKEt03xyz	MASCARADO	if p_token = 	sql
+T04	qual	política: cabeçalho comparado com literal (pg_get_expr)	(((current_setting('request.headers'::text, true))::json ->> 'apikey'::text) = 'FAKEt04'::text)	FAKEt04	MASCARADO	->> 'apikey'::text)	sql
+T05	definicao	conninfo dentro de literal com senha minúscula	perform dblink_connect('host=db.example.com user=app password=fakelowerpw');	fakelowerpw	MASCARADO	host=db.example.com user=app	sql
+T06	definicao	token minúsculo na query de URL dentro de literal	url := 'https://x.example.com/f?token=fakelowertok&a=1',	fakelowertok	MASCARADO	&a=1	sql
+T07	definicao	JSON com x-api-key dentro de literal	"headers := '{""x-api-key"": ""fakejsonkey""}'::jsonb,"	fakejsonkey	MASCARADO	x-api-key	sql
+T08	definicao	par jsonb com nome forte e valor só de letras	headers := jsonb_build_object('apikey', 'fakelowerkey')	fakelowerkey	MASCARADO	'apikey', '[omitido]'	sql
+T09	definicao	par jsonb com nome não forte e valor opaco	headers := jsonb_build_object('x-auth-hint', 'FAKEt09Mixed')	FAKEt09Mixed	MASCARADO	'x-auth-hint'	sql
+T10	definicao	literal E'' com nome forte	v_secret := E'FAKEt10esc';	FAKEt10esc	MASCARADO	v_secret := 	sql
+T11	definicao	número longo atribuído a nome forte	v_pin_token := 98765432;	98765432	MASCARADO	v_pin_token := 	sql
+T12	definicao	par com aspas dobradas dentro de literal (EXECUTE)	execute 'select jsonb_build_object(''apikey'', ''FAKEt12dq'')';	FAKEt12dq	MASCARADO	execute 'select jsonb_build_object(	sql
+T13	definicao	nome = valor com aspas dobradas dentro de literal	execute 'set app.token = ''FAKEt13dq''';	FAKEt13dq	OMITIDO		sql
+T14	definicao	valor sem aspas e com maiúsculas e minúsculas no código	password = FAKEt14Mixed	FAKEt14Mixed	MASCARADO	password = 	sql
+T15	definicao	valor sem aspas em maiúsculas com dígito no código	token=FAKET15UP9	FAKET15UP9	MASCARADO	token=	sql
+T16	definicao	valor sem aspas só de maiúsculas (não é palavra-chave SQL)	key=FAKEUPPERONLY&q=a	FAKEUPPERONLY	MASCARADO	&q=a	sql
+T17	definicao	Bearer dentro de JSON em literal (preserva 'Bearer [omitido]')	"headers := '{""Authorization"": ""Bearer FAKEt17""}'::jsonb"	FAKEt17	MASCARADO	Bearer [omitido]	sql
+T18	definicao	Authorization concatenado com variável (perde só o literal)	headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key)		MASCARADO	'Content-Type', 'application/json'||v_key	sql
+T19	definicao	literal opaco minúsculo com dígitos (24+)	v_hook := 'k3j4h5g6f7d8s9a0q1w2e3r4';	k3j4h5g6f7d8s9a0q1w2e3r4	MASCARADO	v_hook := 	sql
+T20	definicao	literal base64 opaco sem nome	v_x := 'QmFzZTY0RkFLRXQyMHNlY3JldA==';	QmFzZTY0RkFLRXQyMHNlY3JldA	MASCARADO	v_x := 	sql
+T21	definicao	literal com prefixo legível e trecho opaco de 16	v_x := 'abc_def_Ab12Cd34Ef56Gh78';	Ab12Cd34Ef56Gh78	MASCARADO	v_x := 	sql
+T22	definicao	sequência longa base64url com maiúsculas e separadores	v_x := 'Xy7_Ab3-Kq9Zt2Wv8Lm4Np6Rs1Tu5Vw0Yz3Ab7Cd';	Kq9Zt2Wv8Lm4Np6Rs1Tu5Vw0Yz3Ab7Cd	MASCARADO	v_x := 	sql
+T23	definicao	JWT em literal no código	v_jwt := 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiZmFrZSJ9.RkFLRXQyM3NpZw';	eyJyb2xlIjoiZmFrZSJ9	MASCARADO	v_jwt := 	sql
+T24	definicao	chave Stripe em literal no código	v_x := 'sk_live_FAKEt24abcdefghijkl';	FAKEt24abcdefghijkl	MASCARADO	v_x := 	sql
+T25	definicao	definição completa (formato pg_get_functiondef) com segredos e trechos legítimos	"CREATE OR REPLACE FUNCTION public.log_reservation_event()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  NEW.credentials_released_at := now();
+  perform net.http_post(url := 'https://x.example.com/f', headers := jsonb_build_object('Authorization', 'Bearer FAKEt25bear', 'apikey', 'FAKEt25key'));
+  if current_user = 'authenticated' then return new; end if;
+  return new;
+end;
+$function$
+"	FAKEt25bear||FAKEt25key	MASCARADO	CREATE OR REPLACE FUNCTION public.log_reservation_event()||SET search_path TO 'public'||NEW.credentials_released_at := now();||if current_user = 'authenticated' then	sql
+T26	qual	política com cabeçalho de webhook comparado a literal	(((current_setting('request.headers'::text, true))::json ->> 'x-webhook-secret'::text) = 'FAKEt26sec'::text)	FAKEt26sec	MASCARADO	'x-webhook-secret'	sql
+T27	column_default	valor padrão de coluna com literal opaco	'Ab12FAKEt27Cd34Ef56Gh78Z'::text	Ab12FAKEt27Cd34Ef56Gh78Z	MASCARADO	::text	sql
+T28	definicao	senha minúscula no fim do literal	perform dblink_connect('dbname=x password=fakeend');	fakeend	MASCARADO	dblink_connect('dbname=x password=	sql
+T29	definicao	nome forte com valor enum (mascara mesmo assim)	v_secret := 'production';	production	MASCARADO	v_secret := 	sql
+T30	definicao	pg_get_triggerdef com URL e token na query	CREATE TRIGGER t AFTER UPDATE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.notify_hook('https://h.example.com/x?token=fakelowertrg')	fakelowertrg	MASCARADO	EXECUTE FUNCTION public.notify_hook(	sql
+X01	definicao	comentário de linha com segredo	"-- token=FAKEx01cmt
+select 1;"	FAKEx01cmt	MASCARADO	select 1;	texto
+X02	definicao	comentário de bloco com segredo	/* password: FAKEx02blk */ select 1;	FAKEx02blk	MASCARADO	select 1;	texto
+X03	definicao	apóstrofo em comentário inverteria a leitura de literais	"-- it's ok
+perform dblink_connect('host=x password=fakeflip');"	fakeflip	MASCARADO	-- it's ok	texto
+X04	definicao	string com $tag$ interna	perform dblink_connect($c$host=x password=fakedollar$c$);	fakedollar	MASCARADO	perform dblink_connect(	texto
+X05	definicao	identificador entre aspas duplas com apóstrofo	"select ""it's"", 'password=fakeident';"	fakeident	MASCARADO	"select ""it"	texto
+X06	definicao	barra invertida antes de aspas em E''	v := E'it\'s'; perform dblink_connect('password=fakebslash');	fakebslash	MASCARADO	perform dblink_connect(	texto
+X07	definicao	número ímpar de aspas simples	v := 'sem fechamento password=fakeodd	fakeodd	MASCARADO	v := 'sem fechamento	texto
+X08	definicao	definição com duas tags $function$ e outra $q$	"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+begin
+  execute $q$select 1$q$;
+  lease_token = p_token;
+end;
+$function$
+"		MASCARADO	CREATE OR REPLACE FUNCTION public.f()	texto
+X09	texto_livre	campo de texto livre nunca usa o modo SQL (lease_token = p_token)	lease_token = p_token		MASCARADO	lease_token = 	texto
+X10	texto_livre	campo de texto livre: senha minúscula (rígido)	could not connect: password=fakeretlower host=x	fakeretlower	MASCARADO	could not connect	texto
+L01	definicao	UUID literal em comparação	if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then		INALTERADO	'6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid	sql
+L02	definicao	UUID em par jsonb	jsonb_build_object('property_id', '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b')		INALTERADO	'property_id', '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'	sql
+L03	definicao	nome de trava (identificador longo com dígito)	perform pg_advisory_xact_lock(hashtext('guest_ai_turn_dispatch_v2_owner'));		INALTERADO	'guest_ai_turn_dispatch_v2_owner'	sql
+L04	definicao	valor de enum longo com dígito	if v_state = 'awaiting_authorization_by_human_v2' then		INALTERADO	'awaiting_authorization_by_human_v2'	sql
+L05	definicao	nome de objeto longo em literal	perform 'public.reconcile_superseded_stays_v2_and_postponed'::regproc;		INALTERADO	'public.reconcile_superseded_stays_v2_and_postponed'	sql
+L06	definicao	nome de configuração longo	v_url := current_setting('app.settings.guest_ai_dispatch_url_v3', true);		INALTERADO	'app.settings.guest_ai_dispatch_url_v3'	sql
+L07	definicao	máscara de data com aspas duplas dentro do literal	"v_iso := to_char(now(), 'YYYY-MM-DD""T""HH24:MI:SS.MS');"		INALTERADO	"'YYYY-MM-DD""T""HH24:MI:SS.MS'"	sql
+L08	definicao	versão de prompt longa	v_versao := 'prompt.system.2026-12-06.1-guest-ai-v7';		INALTERADO	'prompt.system.2026-12-06.1-guest-ai-v7'	sql
+L09	definicao	código de erro e mensagem longos	raise exception 'fiscal_query_result_invalid_2026_12' using errcode = 'P0001';		INALTERADO	'fiscal_query_result_invalid_2026_12'	sql
+L10	definicao	identificador snake_case longo com dígito fora de literal (40+)	perform public.reconcile_superseded_stays_v2_and_postponed_checkouts();		INALTERADO	reconcile_superseded_stays_v2_and_postponed_checkouts	sql
+L11	qual	UUID em expressão de política	(owner_id = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid)		INALTERADO	'6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid	sql
+L12	definicao	falso positivo aceito: hexadecimal de 32 sem hífens	if v_id = 'a1b2c3d4e5f60718293a4b5c6d7e8f90' then		MASCARADO	if v_id = 	sql
+L13	definicao	falso positivo aceito: nome forte com valor enum	_permission_key := 'operation_edit';		MASCARADO	_permission_key := 	sql
+L14	texto_livre	modo texto continua rígido: UUID literal mascarado pela M8	if auth.uid() = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b'::uuid then		MASCARADO	if auth.uid() = 	texto
+E05	definicao	limitação: nome fraco com valor só de letras minúsculas	v_auth_hint := 'sunshinepass';		INALTERADO	v_auth_hint := 'sunshinepass';	sql
+E06	definicao	limitação: literal opaco quebrado em trechos curtos (<16)	v_x := 'aB3dE5fG7h-J9kL1mN3pQ_5rS7tU9v';		INALTERADO	'aB3dE5fG7h-J9kL1mN3pQ_5rS7tU9v'	sql
+E07	definicao	limitação: valor sem aspas só de minúsculas no código (é identificador para o SQL)	password = hunterfake		INALTERADO	password = hunterfake	sql
+E08	definicao	limitação: sequência minúscula segmentada (segmentos ≤12)	v_x := 'a1b2c3d4e5f6-g7h8i9j0k1l2-m3n4o5p6q7r8-s9t0';		INALTERADO	'a1b2c3d4e5f6-g7h8i9j0k1l2-m3n4o5p6q7r8-s9t0'	sql

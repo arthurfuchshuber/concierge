@@ -1,0 +1,4 @@
+'authenticated', 'awaiting_authorization'
+'clientSecret'
+'refreshToken'::text
+'CLIENTSECRET'::text

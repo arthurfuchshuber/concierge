@@ -1,0 +1,502 @@
+consulta,funcao,argumentos,security_definer,volatilidade,configuracao,tamanho_original_da_definicao,textos_alterados_pela_mascara,textos_omitidos_inteiros,definicao_integral,situacao_da_definicao,modo_da_definicao,motivo_do_modo_texto,textos_nao_exibidos_integralmente,definicao
+Q6,_may_inspect_user,_user_id uuid,t,stable,"search_path=public, pg_temp",404,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public._may_inspect_user(_user_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT CASE
+    WHEN auth.uid() IS NULL THEN coalesce(auth.role(), '') NOT IN ('anon', 'authenticated')
+    WHEN _user_id = auth.uid() THEN true
+    ELSE public.has_role(auth.uid(), 'admin'::public.app_role)
+  END
+$function$
+"
+Q6,account_member_role_of,"_user_id uuid, _owner_id uuid",t,stable,"search_path=public, pg_temp",426,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.account_member_role_of(_user_id uuid, _owner_id uuid)
+ RETURNS account_member_role
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT role FROM public.account_members
+  WHERE member_user_id = _user_id AND owner_id = _owner_id AND status = 'active'
+    AND (public._may_inspect_user(_user_id) OR _owner_id = auth.uid())
+  LIMIT 1;
+$function$
+"
+Q6,can_access_stakeholder_data,"_user_id uuid, _owner_id uuid",t,stable,"search_path=public, pg_temp",604,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.can_access_stakeholder_data(_user_id uuid, _owner_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT _user_id IS NOT NULL
+     AND _owner_id IS NOT NULL
+     AND (auth.uid() IS NULL OR _user_id = auth.uid())
+     AND (
+       _user_id = _owner_id
+       OR public.account_member_role_of(_user_id, _owner_id) = 'owner'
+       OR public.has_member_permission(_user_id, _owner_id, 'clients_manage')
+       OR public.has_member_permission(_user_id, _owner_id, 'operation_edit')
+     );
+$function$
+"
+Q6,can_manage_stay_authorizations,"_user_id uuid, _property_id uuid",t,stable,"search_path=public, pg_temp",893,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.can_manage_stay_authorizations(_user_id uuid, _property_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select _user_id is not null
+    -- Um cliente comum só pode perguntar sobre SI MESMO (impede sondar a autoridade de terceiros).
+    and (coalesce(current_setting('role', true), 'none') not in ('authenticated', 'anon') or _user_id = auth.uid())
+    and exists (
+      select 1 from public.properties p
+      where p.id = _property_id
+        and (
+          p.owner_id = _user_id
+          or public.has_role(_user_id, 'admin'::public.app_role)
+          or (
+            public.member_can_see_property(_user_id, p.owner_id, p.id)
+            and public.has_member_permission(_user_id, p.owner_id, 'operation_edit'::public.member_permission)
+          )
+        )
+    );
+$function$
+"
+Q6,guard_cleaning_approval,,f,volatile,search_path=public,1954,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.guard_cleaning_approval()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  privileged boolean := current_user IN ('service_role', 'postgres', 'supabase_admin');
+BEGIN
+  IF privileged THEN
+    -- Mesmo pela chave de serviço, completa sem decisão nasce pendente.
+    IF NEW.cleaning_type = 'completa' AND NEW.cleaning_approval_status IS NULL THEN
+      NEW.cleaning_approval_status := 'pending';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  -- Sessão comum: uma decisão (approved/rejected) só sobrevive se já existia
+  -- e a limpeza não mudou. Criar ou alterar uma decisão daqui, nunca.
+  IF NEW.cleaning_approval_status IN ('approved', 'rejected') THEN
+    IF TG_OP = 'INSERT'
+       OR OLD.cleaning_approval_status IS DISTINCT FROM NEW.cleaning_approval_status
+       OR OLD.cleaning_type IS DISTINCT FROM NEW.cleaning_type
+       OR OLD.cleaning_price_cents IS DISTINCT FROM NEW.cleaning_price_cents THEN
+      NEW.cleaning_approval_status := NULL;
+    END IF;
+  END IF;
+
+  IF NEW.cleaning_type = 'completa' THEN
+    IF NEW.cleaning_approval_status IS DISTINCT FROM 'approved' THEN
+      NEW.cleaning_approval_status := 'pending';
+    END IF;
+  ELSIF NEW.cleaning_approval_status IS DISTINCT FROM 'rejected' THEN
+    NEW.cleaning_approval_status := NULL;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    NEW.cleaning_approval_by := NULL;
+    NEW.cleaning_approval_at := NULL;
+    NEW.cleaning_requested_price_cents := NULL;
+  ELSIF NEW.cleaning_approval_status IS NOT DISTINCT FROM OLD.cleaning_approval_status THEN
+    NEW.cleaning_approval_by := OLD.cleaning_approval_by;
+    NEW.cleaning_approval_at := OLD.cleaning_approval_at;
+    NEW.cleaning_requested_price_cents := OLD.cleaning_requested_price_cents;
+  ELSE
+    NEW.cleaning_approval_by := NULL;
+    NEW.cleaning_approval_at := NULL;
+    NEW.cleaning_requested_price_cents := NULL;
+  END IF;
+
+  RETURN NEW;
+END;
+$function$
+"
+Q6,guard_cleaning_price_change,,t,volatile,"search_path=public, pg_temp",777,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.guard_cleaning_price_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE v_owner uuid;
+BEGIN
+  IF NEW.cleaning_price_cents IS NOT DISTINCT FROM OLD.cleaning_price_cents THEN RETURN NEW; END IF;
+  IF auth.uid() IS NULL THEN RETURN NEW; END IF;
+  IF public.has_role(auth.uid(), 'admin'::public.app_role) THEN RETURN NEW; END IF;
+  SELECT owner_id INTO v_owner FROM public.properties WHERE id = NEW.property_id;
+  IF v_owner IS NOT NULL AND public.has_member_permission(auth.uid(), v_owner, 'operation_edit'::public.member_permission) THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Sem permissão para alterar o valor da limpeza' USING ERRCODE = '42501';
+END;
+$function$
+"
+Q6,guard_stay_authorizations,,f,volatile,search_path=public,4468,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.guard_stay_authorizations()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_internal boolean := current_user IN ('postgres', 'supabase_admin')
+                        AND coalesce(current_setting('conciergeia.internal_actor', true), '') <> '';
+  v_actor uuid;
+  v_official text;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    -- Criar um cartão NUNCA concede liberação nem autorização.
+    NEW.credentials_released_at := NULL;
+    NEW.credentials_released_by := NULL;
+    NEW.late_checkout_time := NULL;
+    NEW.late_checkout_approved_at := NULL;
+    NEW.late_checkout_by := NULL;
+    RETURN NEW;
+  END IF;
+
+  IF current_user = 'authenticated' THEN
+    v_actor := auth.uid();
+  ELSIF v_internal THEN
+    v_actor := nullif(current_setting('conciergeia.internal_actor', true), '')::uuid;
+  ELSE
+    v_actor := NULL; -- service_role/postgres direto, anon, sem identidade confiável
+  END IF;
+
+  -- ── D13: liberação manual das credenciais
+  IF NEW.credentials_released_at IS DISTINCT FROM OLD.credentials_released_at
+     OR NEW.credentials_released_by IS DISTINCT FROM OLD.credentials_released_by THEN
+    IF OLD.credentials_released_at IS NULL AND NEW.credentials_released_at IS NOT NULL THEN
+      IF v_actor IS NULL THEN RAISE EXCEPTION 'credentials_release_requires_identity' USING ERRCODE = '42501'; END IF;
+      IF NEW.kind IS DISTINCT FROM 'checkin' THEN RAISE EXCEPTION 'credentials_release_checkin_only' USING ERRCODE = '23514'; END IF;
+      IF NOT public.can_manage_stay_authorizations(v_actor, NEW.property_id) THEN
+        RAISE EXCEPTION 'credentials_release_forbidden' USING ERRCODE = '42501';
+      END IF;
+      NEW.credentials_released_at := now();
+      NEW.credentials_released_by := v_actor;
+    ELSIF OLD.credentials_released_at IS NOT NULL AND NEW.credentials_released_at IS NULL THEN
+      IF v_actor IS NULL THEN RAISE EXCEPTION 'credentials_release_requires_identity' USING ERRCODE = '42501'; END IF;
+      IF NOT public.can_manage_stay_authorizations(v_actor, OLD.property_id) THEN
+        RAISE EXCEPTION 'credentials_release_forbidden' USING ERRCODE = '42501';
+      END IF;
+      NEW.credentials_released_by := NULL;
+    ELSE
+      RAISE EXCEPTION 'credentials_release_tamper' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  IF NEW.credentials_released_at IS NOT NULL AND NEW.property_id IS DISTINCT FROM OLD.property_id THEN
+    RAISE EXCEPTION 'credentials_release_property_change' USING ERRCODE = '42501';
+  END IF;
+
+  -- ── R6: autorização formal de late checkout
+  IF NEW.late_checkout_time IS DISTINCT FROM OLD.late_checkout_time
+     OR NEW.late_checkout_approved_at IS DISTINCT FROM OLD.late_checkout_approved_at
+     OR NEW.late_checkout_by IS DISTINCT FROM OLD.late_checkout_by THEN
+    IF NEW.late_checkout_time IS NOT DISTINCT FROM OLD.late_checkout_time THEN
+      RAISE EXCEPTION 'late_checkout_tamper' USING ERRCODE = '42501';
+    END IF;
+    IF v_actor IS NULL THEN RAISE EXCEPTION 'late_checkout_requires_identity' USING ERRCODE = '42501'; END IF;
+    IF NOT public.can_manage_stay_authorizations(v_actor, coalesce(NEW.property_id, OLD.property_id)) THEN
+      RAISE EXCEPTION 'late_checkout_forbidden' USING ERRCODE = '42501';
+    END IF;
+    IF NEW.late_checkout_time IS NULL THEN
+      -- Revogação: invalida a autorização vigente (o histórico fica em audit_logs).
+      NEW.late_checkout_approved_at := NULL;
+      NEW.late_checkout_by := NULL;
+    ELSE
+      IF NEW.kind IS DISTINCT FROM 'checkout' THEN RAISE EXCEPTION 'late_checkout_checkout_only' USING ERRCODE = '23514'; END IF;
+      IF NEW.late_checkout_time !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' THEN
+        RAISE EXCEPTION 'late_checkout_invalid_time' USING ERRCODE = '22007';
+      END IF;
+      SELECT left(p.checkout_time, 5) INTO v_official FROM public.properties p WHERE p.id = NEW.property_id;
+      IF v_official IS NULL OR v_official !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' THEN
+        RAISE EXCEPTION 'late_checkout_requires_official_checkout' USING ERRCODE = '23514';
+      END IF;
+      IF NEW.late_checkout_time <= v_official THEN
+        RAISE EXCEPTION 'late_checkout_must_be_after_official' USING ERRCODE = '23514';
+      END IF;
+      -- Aprovação nova OU alteração: sempre nova aprovação, carimbada pelo banco.
+      NEW.late_checkout_approved_at := now();
+      NEW.late_checkout_by := v_actor;
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$function$
+"
+Q6,has_member_permission,"_user_id uuid, _owner_id uuid, _permission member_permission",t,stable,"search_path=public, pg_temp",847,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.has_member_permission(_user_id uuid, _owner_id uuid, _permission member_permission)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_row public.account_member_permissions%ROWTYPE;
+BEGIN
+  IF _user_id IS NULL OR _owner_id IS NULL THEN RETURN false; END IF;
+  IF NOT (public._may_inspect_user(_user_id) OR _owner_id = auth.uid()) THEN RETURN false; END IF;
+  IF _user_id = _owner_id THEN RETURN true; END IF;
+  IF NOT public.is_account_member(_user_id, _owner_id) THEN RETURN false; END IF;
+  SELECT * INTO v_row FROM public.account_member_permissions
+    WHERE owner_id = _owner_id AND member_user_id = _user_id AND permission = _permission;
+  IF FOUND THEN RETURN COALESCE(v_row.granted, false); END IF;
+  RETURN false;
+END;
+$function$
+"
+Q6,has_role,"_user_id uuid, _role app_role",t,stable,"search_path=public, pg_temp",584,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role app_role)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select case
+    when auth.uid() is null then exists (select 1 from public.user_roles where user_id = _user_id and role = _role)
+    when _user_id = auth.uid()
+      or exists (select 1 from public.user_roles where user_id = auth.uid() and role = 'admin'::public.app_role)
+      then exists (select 1 from public.user_roles where user_id = _user_id and role = _role)
+    else false
+  end
+$function$
+"
+Q6,internal_set_checkin_credentials_release,"_arrival_status_id uuid, _actor uuid, _release boolean",t,volatile,search_path=public,827,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.internal_set_checkin_credentials_release(_arrival_status_id uuid, _actor uuid, _release boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF _actor IS NULL OR _release IS NULL THEN RAISE EXCEPTION 'internal_actor_required' USING ERRCODE = '22004'; END IF;
+  PERFORM set_config('conciergeia.internal_actor', _actor::text, true);
+  UPDATE public.guest_arrival_status
+     SET credentials_released_at = CASE WHEN _release THEN now() ELSE NULL END,
+         credentials_released_by = CASE WHEN _release THEN _actor ELSE NULL END
+   WHERE id = _arrival_status_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'arrival_status_not_found' USING ERRCODE = 'P0002'; END IF;
+  PERFORM set_config('conciergeia.internal_actor', '', true);
+END;
+$function$
+"
+Q6,internal_set_late_checkout,"_arrival_status_id uuid, _actor uuid, _time text",t,volatile,search_path=public,655,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.internal_set_late_checkout(_arrival_status_id uuid, _actor uuid, _time text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF _actor IS NULL THEN RAISE EXCEPTION 'internal_actor_required' USING ERRCODE = '22004'; END IF;
+  PERFORM set_config('conciergeia.internal_actor', _actor::text, true);
+  UPDATE public.guest_arrival_status SET late_checkout_time = _time WHERE id = _arrival_status_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'arrival_status_not_found' USING ERRCODE = 'P0002'; END IF;
+  PERFORM set_config('conciergeia.internal_actor', '', true);
+END;
+$function$
+"
+Q6,is_account_member,"_user_id uuid, _owner_id uuid",t,stable,"search_path=public, pg_temp",418,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.is_account_member(_user_id uuid, _owner_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT (public._may_inspect_user(_user_id) OR auth.uid() = _owner_id) AND EXISTS (
+    SELECT 1 FROM public.account_members
+    WHERE member_user_id = _user_id AND owner_id = _owner_id AND status = 'active'
+  );
+$function$
+"
+Q6,log_reservation_event,,t,volatile,search_path=public,2736,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.log_reservation_event()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  actor uuid := auth.uid();
+  old_done timestamptz;
+  old_conc timestamptz;
+  old_status text;
+  old_time text;
+  old_date text;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    old_done := OLD.done_at;
+    old_conc := OLD.concluded_at;
+    old_status := OLD.status;
+    old_time := OLD.arrival_time_override::text;
+    old_date := OLD.arrival_date_override::text;
+  END IF;
+
+  IF NEW.kind = 'checkin' THEN
+    IF NEW.done_at IS NOT NULL AND old_done IS NULL AND NEW.status IS DISTINCT FROM 'no_show' THEN
+      INSERT INTO reservation_events (property_id, log_id, reservation_id, kind, actor_id)
+      VALUES (NEW.property_id, NEW.log_id, NEW.reservation_id, 'checkin', actor);
+    END IF;
+    IF NEW.status = 'no_show' AND old_status IS DISTINCT FROM 'no_show' THEN
+      INSERT INTO reservation_events (property_id, log_id, reservation_id, kind, actor_id)
+      VALUES (NEW.property_id, NEW.log_id, NEW.reservation_id, 'no_show', actor);
+    END IF;
+  END IF;
+
+  IF NEW.kind = 'checkout' THEN
+    IF NEW.done_at IS NOT NULL AND old_done IS NULL THEN
+      INSERT INTO reservation_events (property_id, log_id, reservation_id, kind, actor_id)
+      VALUES (NEW.property_id, NEW.log_id, NEW.reservation_id, 'checkout', actor);
+    END IF;
+    IF NEW.concluded_at IS NOT NULL AND old_conc IS NULL THEN
+      INSERT INTO reservation_events (property_id, log_id, reservation_id, kind, actor_id, detail)
+      VALUES (
+        NEW.property_id, NEW.log_id, NEW.reservation_id, 'concluded',
+        COALESCE(NEW.cleaning_done_by, actor),
+        jsonb_build_object('cleaning_type', NEW.cleaning_type, 'price_cents', NEW.cleaning_price_cents)
+      );
+    END IF;
+  END IF;
+
+  IF NEW.arrival_time_override::text IS DISTINCT FROM old_time
+     AND (TG_OP = 'UPDATE' OR NEW.arrival_time_override IS NOT NULL) THEN
+    INSERT INTO reservation_events (property_id, log_id, reservation_id, kind, actor_id, detail)
+    VALUES (
+      NEW.property_id, NEW.log_id, NEW.reservation_id, 'previsao_hora', actor,
+      jsonb_build_object('side', NEW.kind, 'from', old_time, 'to', NEW.arrival_time_override::text)
+    );
+  END IF;
+
+  IF NEW.arrival_date_override::text IS DISTINCT FROM old_date
+     AND (TG_OP = 'UPDATE' OR NEW.arrival_date_override IS NOT NULL) THEN
+    INSERT INTO reservation_events (property_id, log_id, reservation_id, kind, actor_id, detail)
+    VALUES (
+      NEW.property_id, NEW.log_id, NEW.reservation_id, 'previsao_data', actor,
+      jsonb_build_object('side', NEW.kind, 'from', old_date, 'to', NEW.arrival_date_override::text)
+    );
+  END IF;
+
+  RETURN NEW;
+END;
+$function$
+"
+Q6,log_stay_authorization_change,,t,volatile,search_path=public,2234,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.log_stay_authorization_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_internal_actor uuid := nullif(current_setting('conciergeia.internal_actor', true), '')::uuid;
+  v_actor uuid := coalesce(auth.uid(), v_internal_actor);
+  v_base jsonb := jsonb_build_object(
+    'property_id', NEW.property_id, 'reservation_id', NEW.reservation_id, 'log_id', NEW.log_id,
+    'kind', NEW.kind, 'internal', (auth.uid() IS NULL AND v_internal_actor IS NOT NULL));
+BEGIN
+  IF NEW.credentials_released_at IS DISTINCT FROM OLD.credentials_released_at THEN
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, metadata)
+    VALUES (v_actor,
+            CASE WHEN NEW.credentials_released_at IS NULL THEN 'guest_arrival_status.credentials.revoke'
+                 ELSE 'guest_arrival_status.credentials.release' END,
+            'guest_arrival_status', NEW.id::text,
+            v_base || jsonb_build_object('released_at', NEW.credentials_released_at,
+                                         'previous_released_at', OLD.credentials_released_at,
+                                         'previous_released_by', OLD.credentials_released_by));
+  END IF;
+  IF NEW.late_checkout_time IS DISTINCT FROM OLD.late_checkout_time THEN
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, metadata)
+    VALUES (v_actor,
+            CASE WHEN NEW.late_checkout_time IS NULL THEN 'guest_arrival_status.late_checkout.revoke'
+                 WHEN OLD.late_checkout_time IS NULL THEN 'guest_arrival_status.late_checkout.approve'
+                 ELSE 'guest_arrival_status.late_checkout.change' END,
+            'guest_arrival_status', NEW.id::text,
+            v_base || jsonb_build_object('new_time', NEW.late_checkout_time,
+                                         'previous_time', OLD.late_checkout_time,
+                                         'approved_at', NEW.late_checkout_approved_at,
+                                         'previous_approved_at', OLD.late_checkout_approved_at,
+                                         'previous_approved_by', OLD.late_checkout_by));
+  END IF;
+  RETURN NULL;
+END;
+$function$
+"
+Q6,member_can_see_property,"_user_id uuid, _owner_id uuid, _property_id uuid",t,stable,"search_path=public, pg_temp",751,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.member_can_see_property(_user_id uuid, _owner_id uuid, _property_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT (public._may_inspect_user(_user_id) OR _owner_id = auth.uid())
+    AND public.is_account_member(_user_id, _owner_id)
+    AND (
+      EXISTS (SELECT 1 FROM public.account_members am
+        WHERE am.member_user_id = _user_id AND am.owner_id = _owner_id
+          AND am.status = 'active' AND am.all_properties IS TRUE)
+      OR EXISTS (SELECT 1 FROM public.property_assignments pa
+        WHERE pa.user_id = _user_id AND pa.property_id = _property_id
+          AND COALESCE(pa.status, 'active') = 'active')
+    );
+$function$
+"
+Q6,member_sees_all_properties,"_user_id uuid, _owner_id uuid",t,stable,"search_path=public, pg_temp",498,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.member_sees_all_properties(_user_id uuid, _owner_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT (public._may_inspect_user(_user_id) OR auth.uid() = _owner_id) AND (_user_id = _owner_id OR EXISTS (
+    SELECT 1 FROM public.account_members am
+    WHERE am.member_user_id = _user_id AND am.owner_id = _owner_id
+      AND am.status = 'active' AND am.all_properties IS TRUE));
+$function$
+"
+Q6,merge_duplicate_stay,"_keep uuid, _dup uuid",t,volatile,search_path=public,1441,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.merge_duplicate_stay(_keep uuid, _dup uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE d record; k record;
+BEGIN
+  FOR d IN SELECT * FROM guest_arrival_status WHERE reservation_id = _dup LOOP
+    SELECT * INTO k FROM guest_arrival_status WHERE reservation_id = _keep AND kind = d.kind LIMIT 1;
+    IF k.id IS NULL THEN
+      UPDATE guest_arrival_status SET reservation_id = _keep WHERE id = d.id;
+    ELSE
+      UPDATE guest_arrival_status SET
+        status = CASE WHEN k.status = 'pending' AND d.status <> 'pending' THEN d.status ELSE k.status END,
+        done_at = COALESCE(k.done_at, d.done_at),
+        concluded_at = COALESCE(k.concluded_at, d.concluded_at),
+        arrival_time_override = COALESCE(k.arrival_time_override, d.arrival_time_override),
+        arrival_date_override = COALESCE(k.arrival_date_override, d.arrival_date_override),
+        cleaning_type = COALESCE(k.cleaning_type, d.cleaning_type),
+        cleaning_price_cents = COALESCE(k.cleaning_price_cents, d.cleaning_price_cents),
+        cleaning_approval_status = COALESCE(k.cleaning_approval_status, d.cleaning_approval_status),
+        note = COALESCE(k.note, d.note)
+      WHERE id = k.id;
+      DELETE FROM guest_arrival_status WHERE id = d.id;
+    END IF;
+  END LOOP;
+  UPDATE property_reservations SET status = 'cancelled_duplicate' WHERE id = _dup;
+END $function$
+"
+Q6,touch_updated_at,,f,volatile,search_path=public,189,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.touch_updated_at()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin new.updated_at = now(); return new; end; $function$
+"
+Q6,user_can_access_property,"_user_id uuid, _property_id uuid",t,stable,"search_path=public, pg_temp",425,0,0,t,integral,sql,,[],"CREATE OR REPLACE FUNCTION public.user_can_access_property(_user_id uuid, _property_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT EXISTS (
+    SELECT 1 FROM public.properties p
+    WHERE p.id = _property_id
+      AND (
+        p.owner_id = _user_id
+        OR public.member_can_see_property(_user_id, p.owner_id, p.id)
+      )
+  );
+$function$
+"
