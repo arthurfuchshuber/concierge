@@ -18,3 +18,10 @@ de formas $...$ na saída ('-' = nenhuma). esperado_r9: saída esperada da R9 co
 ('=' igual à entrada; 'REL' = critério relacional: igual à R9 sobre o texto sem comentários, com os marcadores
 reinseridos; '-' = não se aplica). Marcador CANDIDATO congelado: '-- comentário omitido' / '/* comentário omitido */'
 (sem colchetes). Para AP: texto = original, esperado_texto = candidata, esperado_estado/regra = classe/motivo ALIN.
+
+## Complemento AP2 (congelado antes de rodar)
+
+Ao rodar os AP-01..05 a ALIN deu SEM_ANOTACAO: os textos não têm literal contado (|| ou concat), então os casos
+congelados não exercitam a regra. Defeito de especificação dos casos, registrado sem editar o arquivo congelado.
+Complemento: `casos-correcao-f1f2-ap2.tsv` (7 casos com literal contado), sha256 `e6082527dbc76d65b6906cfff835ec6d809b65da60d84960f5e889cb9c9bcf64`, gerador `gera-casos-ap2.py`.
+'esqueleto_ou_comentario' = qualquer INDETERMINADO com motivo esqueleto_diferente ou comentario_divergente.
