@@ -1,0 +1,18 @@
+commit: fcadf7a72f8b61a80f368a658e406b73e9f32943
+modo: estrito
+OK    git -C /tmp/rev2d/clone3 diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    sh -c git -C '/tmp/rev2d/clone3' diff --name-only 8dd08ed HEAD -- auditoria/h3b-r10-e2-adendo | grep -v -x -e 'auditoria/h3b-r10-e2-adendo/SHA256SUMS' | w
+OK    sh -c [ "$(git -C '/tmp/rev2d/clone3' show --name-only --format= 860fa4f | sort | tr '\n' ' ')" = 'auditoria/h3b-r10-e2-adendo/CONGELAMENTO-CORRETIVO-F1-1
+OK    sh -c ! git -C '/tmp/rev2d/clone3' cat-file -e 860fa4f:auditoria/h3b-r10-e2-adendo/verifica-vigente-f1f2.py 2>/dev/null
+OK    git -C /tmp/rev2d/clone3 diff --quiet 860fa4f HEAD -- auditoria/h3b-r10-e2-adendo/correcao-congelamento-f1-17.tsv auditoria/h3b-r10-e2-adendo/CONGELAMENTO
+OK    git -C /tmp/rev2d/clone3 diff --quiet 2917232 HEAD -- auditoria/h3b-r10-e2-adendo/casos-correcao-f1f2.tsv
+OK    grep -q 63b55e328466aa929d40532bce8c8c40696c73e17529a115473d12f64edbbbcf ADENDO-DECISOES-F1F2.md
+OK    grep -q confere 61, falha 0 /tmp/tmp.crUVaBBdFB/resumo-vigente.txt
+OK    cmp -s /tmp/tmp.crUVaBBdFB/resultado-vigente-f1f2.tsv resultado-vigente-f1f2.tsv
+OK    sh -c cd '/tmp/rev2d/clone3/auditoria/h3b-r10-pacote-auditoria-pc1r' && sha256sum -c --quiet MANIFESTO.sha256
+OK    sh -c cd '/tmp/rev2d/clone3/auditoria/h3b-r10-pacote-auditoria-pc1r/codigo' && find . -type f | while read f; do [ "$f" = ./SHA256SUMS ] && continue; cmp 
+OK    sh -c for f in $(cd '/tmp/rev2d/clone3/auditoria/h3b-r10-pacote-auditoria-pc1r/codigo' && git -C '/tmp/rev2d/clone3' ls-tree -r --name-only 1c8270b -- aud
+OK    sh -c cd '/tmp/rev2d/clone3/auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/auditoria' && grep -E ' h3b-coleta/bloco[1-4].sql$| h3b-r10-desenho-v4/orac
+OK    grep -q FALHA 0\|, 0 FALHA /tmp/tmp.crUVaBBdFB/resumo-pacote.txt
+OK    sha256sum -c --quiet SHA256SUMS
+resultado: 15 OK, 0 FALHA
