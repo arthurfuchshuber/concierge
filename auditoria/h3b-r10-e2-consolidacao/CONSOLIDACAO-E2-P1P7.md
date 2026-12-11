@@ -164,8 +164,8 @@ Não libera código.
 **L1 — autorizar a implementação da E2** (PC-1r + PC1-I2 + R-ALIN-19 no motor). Exige:
 - L0;
 - autorização expressa do titular, com escopo (E2 só; E3 e E4 fora) e base de código;
-- decisão sobre os supersedes. Opções: aplicar S-PC1-1..7 por sobreposição autorizada, ou manter o oráculo e aceitar 7 reprovações documentadas;
-- versão EXATA do PostgreSQL de produção informada, que vira a versão-alvo do TA-13 (§4.1).
+- decisão sobre os supersedes (tomada: sobreposição, §4.3). Opções: aplicar S-PC1-1..7 por sobreposição autorizada, ou manter o oráculo e aceitar 7 reprovações documentadas;
+- versão EXATA do PostgreSQL de produção informada, que vira a versão-alvo do TA-13 (§4.1). Obtida: 17.6 (§4.3).
 
 **L2 — aceite da implementação.** Exige L1 e o código congelado antes da 1ª execução completa. Depois disso:
 - TA-1 a TA-11 re-executados contra o motor real, e não mais emulados;
@@ -187,6 +187,25 @@ Não libera código.
   - valida-se a versão exata de destino;
   - a compatibilidade com o PostgreSQL 17 vira uma matriz adicional separada, só se for necessária (por exemplo, numa migração planejada).
 - As execuções em PG 16.16 desta etapa NÃO são evidência de compatibilidade com o 17. Também não substituem a validação na versão exata de destino, se ela for outra versão 16.x.
+
+### 4.3 Entradas de L1 já obtidas (11/12/2026, ~15:20 em São Paulo)
+
+1. **Versão de destino.** Consultei a produção só para leitura, pelo conector do Lovable, por delegação do titular no chat do projeto. O resultado:
+   - `select version()` devolve PostgreSQL 17.6 em aarch64, com server_version_num 170006;
+   - server_encoding é UTF8;
+   - standard_conforming_strings está on.
+
+   Por isso, o TA-13 obrigatório é no PostgreSQL 17.6 e segue o ramo 17.x do §4.1:
+   - diferencial lexical com o `core_yylex` do 17.6;
+   - `\v` tratado como espaço no 17;
+   - R4e revista para o 17.
+
+   As execuções em 16.16 não servem de prova para o 17. O ambiente desta nuvem não instala o 17 (apt.postgresql.org bloqueado), então o TA-13 exige outro ambiente.
+2. **Supersedes.** O titular delegou a decisão ao Claude ("essas respostas você mesmo pode conceder"). A escolha foi aplicar S-PC1-1..7 como SOBREPOSIÇÃO autorizada, sem editar o oráculo congelado:
+   - o mesmo mecanismo do corretivo F1-17;
+   - aplicação só dentro da implementação, depois da autorização L1;
+   - continua valendo a conferência do P5 (necessários e suficientes, 0 segredo de deve_sumir).
+3. **Ainda falta para L1:** a autorização expressa do titular para escrever código da E2, com escopo só E2 (E3 e E4 fora) e base de código definida. Nada disso foi concedido até agora.
 
 ### 4.2 Reprodução pelo autor × reprodução independente (ajuste 2 pedido pelo avaliador)
 
