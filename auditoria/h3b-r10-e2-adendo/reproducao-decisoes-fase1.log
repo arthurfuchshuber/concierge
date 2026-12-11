@@ -1,4 +1,4 @@
-commit: 7475f8b6f2cbe71235c0de32b42316c5d98f4126
+commit: b1580ab4cab26faf95a9345bfe6f4005ecae676a
 modo: gerar
 OK    git -C /tmp/e2a diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
 OK    sh -c git -C '/tmp/e2a' diff --name-only 8dd08ed HEAD -- auditoria/h3b-r10-e2-adendo | grep -v -x -e 'auditoria/h3b-r10-e2-adendo/SHA256SUMS' | while read
@@ -15,4 +15,3 @@ OK    sh -c cd '/tmp/e2a/auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/audi
 OK    grep -q FALHA 0\|, 0 FALHA ./resumo-pacote.txt
 OK    sha256sum -c --quiet SHA256SUMS
 resultado: 14 OK, 0 FALHA
-rc=0
