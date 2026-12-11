@@ -1,6 +1,8 @@
 # L1.1 · gerador do motor da E2 (engine-pc1.sql) e dos blocos (bloco{1..4}-pc1.sql), por transformação MECÂNICA e
 # conferida das bases congeladas. Nada é escrito fora desta pasta; as bases não são editadas.
-# Etapa atual: C1 (só o lexer E1 dentro do motor). Componentes seguintes entram aqui, um por vez.
+# Etapas: C1 (lexer E1 dentro do motor, trecho intacto desde dd1adf9) e C2 (regras da PC-1r e varredura independente,
+# texto em c2sql.py, CTEs pc1_versao .. pc1_res). Nesta etapa nenhuma CTE da R9 lê pc1_res (a saída do motor não muda).
+# Componentes seguintes entram aqui, um por vez.
 # Uso: python3 -I -B build-pc1.py   (na pasta auditoria/h3b-r10-e2-impl/)
 import hashlib, os, sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -10,6 +12,7 @@ SHA = {'engine.sql': '43502ea50762efe7560f3cb013195e0549498f5c523a55b5db935d5fd7
        'sombra-e1.sql': '6771ac7d0195f650f053dfcace22e48c359e4117b4d92d0a067bd1476a50cb7f'}
 A_ = '-- ===== MOTOR DE PROTEÇÃO'; Z_ = '-- ===== FIM DO MOTOR ====='
 INI = '-- >>> PC1-C1 LEXER E1 (início)'; FIM = '-- <<< PC1-C1 LEXER E1 (fim)'
+INI2 = '-- >>> PC1-C2 REGRAS PC-1r (início)'; FIM2 = '-- <<< PC1-C2 REGRAS PC-1r (fim)'
 
 def le(p, nome):
     b = open(p, 'rb').read(); h = hashlib.sha256(b).hexdigest()
@@ -64,15 +67,23 @@ def motor():
     bloco = (INI + '\n-- Trecho gerado por build-pc1.py a partir de h3b-r10-e1/sombra-e1.sql §[1] (sha256 6771ac7d…): mesmas\n'
              '-- expressões, nomes sb_* -> pc1_* e chave (id, caminho). Nesta etapa (C1) nenhuma CTE do motor o referencia.\n'
              + lexer_c1() + ',\n' + FIM + '\n')
+    sys.path.insert(0, AQUI); import c2sql
+    bloco += (INI2 + '\n-- Gerado por build-pc1.py com c2sql.py: regras R3, R4, R4b, R5, R4e (versão do servidor), R4c, R4d, R7, R6v,\n'
+              '-- R6 da PC-1r (modelo pc1r_l1_ref.py) e varredura independente (D-L1-5). Saída: pc1_res. Nenhuma CTE da R9 a lê.\n'
+              + c2sql.secao_c2() + ',\n' + FIM2 + '\n')
     ancora = "  from folhas f\n  where jsonb_typeof(f.valor) = 'string'\n),\n"
     eng = troca(eng, ancora, ancora + ENTRADA_C1 + '\n' + bloco)
     eng = troca(eng, '-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 =====',
-                '-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1) =====')
+                '-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1+C2) =====')
     return eng
 
 def trecho_lexer(eng):
     """o trecho entre os marcadores, como está no motor (usado pelos testes)."""
     return eng[eng.index(INI):eng.index(FIM) + len(FIM)]
+
+def trecho_c2(eng):
+    """o trecho C2 entre os marcadores, como está no motor (usado por testa-c2.py)."""
+    return eng[eng.index(INI2):eng.index(FIM2) + len(FIM2)]
 
 def blocos(eng):
     """bloco{n}-pc1.sql = bloco{n}.sql da R9 (pacote, ba9ee85) com o trecho do motor trocado por engine-pc1.sql. O
