@@ -24,7 +24,8 @@ grep -q "^LINHA_DE_BASE	-	OK" resultado-linha-de-base-r9-p6-pg17.tsv; ok $? "pas
 grep -q "^TESTES_NEGATIVOS_P6.*OK" resultado-testes-negativos-p6-pg17.tsv; ok $? "passo 6: testes negativos P6 no 17.6 (40/40)"
 python3 -I -B reconstroi-primeira-execucao.py resultado-reconstrucao-primeira-execucao.tsv > /dev/null 2>&1; ok $? "adendo: reconstituição determinística da 1ª execução (R07 e classificação 16 x 17)"
 grep -q "^C0	controle	-	IGUAL" resultado-reconstrucao-primeira-execucao.tsv && grep -q "^L0	controle	-	IGUAL" resultado-reconstrucao-primeira-execucao.tsv; ok $? "adendo: controles C0 e L0 iguais aos resultados vigentes"
-R="resultado-reconstrucao-primeira-execucao.tsv resultado-casos-pg17.tsv resultado-diferencial-lexer-pg17.tsv resultado-lexer-16-17.tsv resultado-linha-de-base-r9-p6-pg17.tsv resultado-testes-negativos-p6-pg17.tsv"
+python3 -I -B evidencias-revisao-dirigida.py resultado-evidencias-revisao-dirigida.tsv > /dev/null 2>&1; ok $? "pacote da revisão dirigida: tokens crus 16/17 e resposta do servidor a R06/R07"
+R="resultado-evidencias-revisao-dirigida.tsv resultado-reconstrucao-primeira-execucao.tsv resultado-casos-pg17.tsv resultado-diferencial-lexer-pg17.tsv resultado-lexer-16-17.tsv resultado-linha-de-base-r9-p6-pg17.tsv resultado-testes-negativos-p6-pg17.tsv"
 if [ "$MODO" = estrito ]; then git diff --exit-code --stat -- $R; ok $? "resultados regenerados idênticos aos commitados"
   sha256sum -c SHA256SUMS --quiet; ok $? "SHA256SUMS da pasta"
 else sha256sum $(git ls-files . | grep -v -e SHA256SUMS -e '\.log$') $R | sort -k2 -u > SHA256SUMS; echo "SHA256SUMS regravado"; fi

@@ -1,0 +1,23 @@
+tipo	id	versao	valor
+TOKENS_CRUS	V03	16	[(0, 6, 633, 'select'), (7, 10, 261, 'a'), (10, 11, 11, '\x0b'), (12, 15, 261, 'b')]
+TOKENS_CRUS	V03	17	[(0, 6, 649, 'select'), (7, 15, 261, 'ab')]
+TOKENS_CRUS	V04	16	[(0, 6, 633, 'select'), (7, 10, 261, 'a'), (11, 12, 11, '\x0b'), (12, 15, 261, 'b')]
+TOKENS_CRUS	V04	17	[(0, 6, 649, 'select'), (7, 15, 261, 'ab')]
+TOKENS_CRUS	V05	16	[(0, 6, 633, 'select'), (7, 14, 261, 'xvy')]
+TOKENS_CRUS	V05	17	[(0, 6, 649, 'select'), (7, 14, 261, 'x\x0by')]
+TOKENS_CRUS	V06	16	[(0, 6, 633, 'select'), (7, 12, 261, 'x\x0by')]
+TOKENS_CRUS	V06	17	[(0, 6, 649, 'select'), (7, 12, 261, 'x\x0by')]
+TOKENS_CRUS	V07	16	[(0, 6, 633, 'select'), (7, 8, 266, '1')]
+TOKENS_CRUS	V07	17	[(0, 6, 649, 'select'), (7, 8, 266, '1')]
+TOKENS_CRUS	V08	16	[(0, 6, 633, 'select'), (7, 13, 261, 'a\x0b')]
+TOKENS_CRUS	V08	17	[(0, 6, 649, 'select'), (7, 13, 261, 'a\x0b')]
+TOKENS_CRUS	R06	16	('erro', 'invalid Unicode escape')
+TOKENS_CRUS	R06	17	('erro', 'invalid Unicode escape')
+TOKENS_CRUS	R07	16	[(0, 6, 633, 'select'), (7, 14, 262, '\\00')]
+TOKENS_CRUS	R07	17	[(0, 6, 649, 'select'), (7, 14, 262, '\\00')]
+TOKENS_CRUS	R08	16	[(0, 6, 633, 'select'), (7, 17, 262, 'd!0061'), (18, 25, 694, 'uescape'), (26, 29, 261, '!')]
+TOKENS_CRUS	R08	17	[(0, 6, 649, 'select'), (7, 17, 262, 'd!0061'), (18, 25, 713, 'uescape'), (26, 29, 261, '!')]
+SERVIDOR	R06	16	ERROR:  22025: invalid Unicode escape | LINE 1: select E'\u12' | ^ | HINT:  Unicode escapes must be \uXXXX or \UXXXXXXXX. | LOCATION:  core_yylex, scan.l:714
+SERVIDOR	R06	17	ERROR:  22025: invalid Unicode escape | LINE 1: select E'\u12' | ^ | HINT:  Unicode escapes must be \uXXXX or \UXXXXXXXX. | LOCATION:  core_yylex, scan.l:714
+SERVIDOR	R07	16	ERROR:  42601: invalid Unicode escape | LINE 1: select U&'\00' | ^ | HINT:  Unicode escapes must be \XXXX or \+XXXXXX. | LOCATION:  str_udeescape, parser.c:492
+SERVIDOR	R07	17	ERROR:  42601: invalid Unicode escape | LINE 1: select U&'\00' | ^ | HINT:  Unicode escapes must be \XXXX or \+XXXXXX. | LOCATION:  str_udeescape, parser.c:492
