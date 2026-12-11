@@ -1,0 +1,1 @@
+casos vigentes avaliáveis 61: confere 61, falha 0 []; AP sem literal contado (não exercitam) 5
