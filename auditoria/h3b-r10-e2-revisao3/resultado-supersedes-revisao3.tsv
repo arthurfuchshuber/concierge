@@ -1,0 +1,19 @@
+id	chave	esperado_vigente	esperado_proposto	deve_permanecer_vigente	deve_permanecer_proposto	motivo	estado_pc1r_r3	C2_sem_supersede(M2,I2 x on,off)	C2_com_supersede	segredo_deve_sumir	parecer_do_autor
+S-PC1-1	N06#157-sql	INALTERADO	MASCARADO	-	select public.run_auto_checkout_scan();	PC1-R6: comentário sem segredo trocado pelo marcador	MASCARADO_PC1/R6	REPROVA:classe_nao_aceita	aprova	nenhum segredo na saída	necessário (sem ele o C2 reprova) e suficiente (com ele aprova); nenhum segredo de deve_sumir aparece
+S-PC1-2	S36#r7	INALTERADO	MASCARADO	-	v_actor := NULL;	PC1-R6	MASCARADO_PC1/R6	REPROVA:classe_nao_aceita	aprova	nenhum segredo na saída	necessário (sem ele o C2 reprova) e suficiente (com ele aprova); nenhum segredo de deve_sumir aparece
+S-PC1-3	X12#r7-complemento2	INALTERADO	MASCARADO	-	v_token := gen_random_uuid();	PC1-R6	MASCARADO_PC1/R6	REPROVA:classe_nao_aceita	aprova	nenhum segredo na saída	necessário (sem ele o C2 reprova) e suficiente (com ele aprova); nenhum segredo de deve_sumir aparece
+S-PC1-4	X14#r7-complemento2	INALTERADO	MASCARADO	-	lease_token = p_token;	PC1-R6	MASCARADO_PC1/R6	REPROVA:classe_nao_aceita	aprova	nenhum segredo na saída	necessário (sem ele o C2 reprova) e suficiente (com ele aprova); nenhum segredo de deve_sumir aparece
+S-PC1-5	T34#r7-complemento	MASCARADO	MASCARADO	-- it's	declare v_api_key text :=	PC1-R6: o deve_permanecer vigente está DENTRO do comentário	MASCARADO_PC1/R6	REPROVA:deve_permanecer_ausente	aprova	nenhum segredo na saída	necessário (sem ele o C2 reprova) e suficiente (com ele aprova); nenhum segredo de deve_sumir aparece
+S-PC1-6	X03#r7	MASCARADO	MASCARADO	-- it's ok	perform dblink_connect(	PC1-R6: o deve_permanecer vigente está DENTRO do comentário	MASCARADO_PC1/R6	REPROVA:deve_permanecer_ausente	aprova	nenhum segredo na saída	necessário (sem ele o C2 reprova) e suficiente (com ele aprova); nenhum segredo de deve_sumir aparece
+S-PC1-7	R03#r8-complemento	MASCARADO	MASCARADO|OMITIDO	return v_auth_hint;	return v_auth_hint;	PC1-R5: delimitador externo $functionx$ (o corpo é literal para a E1); NOVO em relação aos 6 da revisão 2	OMITIDO_PC1/R5	REPROVA:classe_nao_aceita	aprova	nenhum segredo na saída	necessário (sem ele o C2 reprova) e suficiente (com ele aprova); nenhum segredo de deve_sumir aparece
+
+id	campo	estado_esperado	regra_esperada	obtido_r3	saida_integrada_igual_R9_atual(on,off)	confere
+NC-01	definicao	INALTERADO_PC1	R2	INALTERADO_PC1/R2	[True, True]	OK
+NC-02	definicao	INALTERADO_PC1	R2	INALTERADO_PC1/R2	[True, True]	OK
+NC-03	definicao	INALTERADO_PC1	R2	INALTERADO_PC1/R2	[True, True]	OK
+NC-04	definicao	INALTERADO_PC1	R2	INALTERADO_PC1/R2	[True, True]	OK
+NC-05	definicao	INALTERADO_PC1	R7	INALTERADO_PC1/R7	[True, True]	OK
+NC-06	qual	INALTERADO_PC1	R2	INALTERADO_PC1/R2	[True, True]	OK
+NC-07	with_check	INALTERADO_PC1	R2	INALTERADO_PC1/R2	[True, True]	OK
+NC-08	indexdef	INALTERADO_PC1	R2	INALTERADO_PC1/R2	[True, True]	OK
+REVISAO_SUPERSEDES_NC	OK

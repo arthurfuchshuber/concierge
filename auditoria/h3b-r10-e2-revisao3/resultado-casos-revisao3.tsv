@@ -1,0 +1,53 @@
+id	obtido_estado	obtido_regra	obtido_cm	confere	lexer_real_on	lexer_real_off	VR	nota
+LX-01	OMITIDO_PC1	R4d	None	OK	5 tokens	5 tokens	-	
+LX-02	OMITIDO_PC1	R4d	None	OK	5 tokens	5 tokens	-	
+LX-03	MASCARADO_PC1	R6	1	OK	6 tokens	6 tokens	OK	
+LX-04	OMITIDO_PC1	R4d	None	OK	5 tokens	5 tokens	-	
+LX-05	OMITIDO_PC1	R4d	None	OK	1 tokens	1 tokens	-	
+LX-06	OMITIDO_PC1	R4d	None	OK	1 tokens	1 tokens	-	
+LX-07	OMITIDO_PC1	R4e	None	OK	5 tokens	erro:unsafe use of string constant with Unicode escapes	-	
+LX-08	OMITIDO_PC1	R4d	None	OK	5 tokens	5 tokens	-	
+LX-09	OMITIDO_PC1	R4d	None	OK	5 tokens	5 tokens	-	
+LX-10	OMITIDO_PC1	R4d	None	OK	5 tokens	5 tokens	-	
+LX-11	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+LX-12	MASCARADO_PC1	R6	1	OK	7 tokens	7 tokens	OK	
+LX-13	MASCARADO_PC1	R6	1	OK	7 tokens	7 tokens	OK	
+LX-14	MASCARADO_PC1	R6	1	OK	7 tokens	7 tokens	OK	
+LX-15	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+LX-16	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+LX-17	OMITIDO_PC1	R3	None	OK	5 tokens	erro:unterminated bit string literal	-	
+LX-18	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+LX-19	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+LX-20	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+LX-21	OMITIDO_PC1	R4d	None	OK	18 tokens	18 tokens	-	
+LX-22	OMITIDO_PC1	R4e	None	OK	7 tokens	7 tokens	-	
+LX-23	OMITIDO_PC1	R4	None	OK	5 tokens	5 tokens	-	
+LX-24	MASCARADO_PC1	R6	1	OK	6 tokens	6 tokens	OK	
+LX-25	OMITIDO_PC1	R4d	None	OK	5 tokens	5 tokens	-	
+LX-26	OMITIDO_PC1	R4d	None	OK	5 tokens	5 tokens	-	
+CX3-01	OMITIDO_PC1	R4e	None	OK	6 tokens	6 tokens	-	
+CX3-02	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+CX3-03	OMITIDO_PC1	R4e	None	OK	erro:trailing junk after numeric literal	erro:trailing junk after numeric literal	-	
+CX3-04	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+CX3-05	OMITIDO_PC1	R3	None	OK	erro:trailing junk after numeric literal	erro:trailing junk after numeric literal	-	
+CX3-06	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+CX3-07	OMITIDO_PC1	R4e	None	OK	erro:zero-length delimited identifier	erro:zero-length delimited identifier	-	
+CX3-08	OMITIDO_PC1	R4e	None	OK	5 tokens	5 tokens	-	
+CX3-09	OMITIDO_PC1	R4e	None	OK	erro:trailing junk after parameter	erro:trailing junk after parameter	-	
+CX3-10	MASCARADO_PC1	R6	1	OK	5 tokens	5 tokens	OK	
+CX3-11	OMITIDO_PC1	R3	None	OK	6 tokens	6 tokens	-	
+CX3-12	MASCARADO_PC1	R6	1	OK	14 tokens	14 tokens	OK	
+AL3-01	INDETERMINADO	comentario_nao_verificavel	-	OK	-	-	-	
+AL3-02	INDETERMINADO	comentario_divergente	-	OK	-	-	-	
+AL3-03	INDETERMINADO	comentario_divergente	-	OK	-	-	-	
+AL3-04	INDETERMINADO	comentario_nao_verificavel	-	OK	-	-	-	
+AL3-05	INDETERMINADO	comentario_divergente	-	OK	-	-	-	
+AL3-06	R9_NAO_COBRE	None	-	OK	-	-	-	
+AL3-07	SEM_ANOTACAO	None	-	OK	-	-	-	
+AL3-08	INDETERMINADO	comentario_divergente	-	OK	-	-	-	
+AL3-09	INDETERMINADO	comentario_nao_verificavel	-	OK	-	-	-	
+AL3-10	INDETERMINADO	comentario_divergente	-	OK	-	-	-	
+AL3-11	INDETERMINADO	comentario_divergente	-	OK	-	-	-	
+AL3-12	INDETERMINADO	literal_divergente	-	OK	-	-	-	
+#MR40	morto
+#TOTAL	LX+CX3 38 + AL3 12	falhas 0

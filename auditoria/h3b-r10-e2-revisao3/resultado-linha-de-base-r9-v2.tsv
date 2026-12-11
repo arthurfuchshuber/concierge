@@ -1,0 +1,34 @@
+artefato	sessao	linhas	sha256_novo	sha256_referencia	resultado	obs
+suite-r9 (teste-mascara.sql)	on	747	36644a1843384321	36644a1843384321	IGUAL	; aprovado 747/747
+corpus-r9 (inspecao-repositorio.sql)	on	440	db9c25a1d556daab	db9c25a1d556daab	IGUAL	
+bloco1 (t9)	on	10	324fc49355ad1c50	324fc49355ad1c50	IGUAL	
+bloco2 (t9)	on	14	f0132b85e52df464	f0132b85e52df464	IGUAL	
+bloco3 (t9)	on	6	depende_da_data	26236001f3f064de	SO_RELOGIO	consultas diferentes: Q15
+bloco4 (t9)	on	4	depende_da_data	0bc84d428872ca80	SO_RELOGIO	consultas diferentes: Q13c
+bloco3 (tr, fixture temporal)	on	6	depende_da_data	26236001f3f064de	IGUAL	só datas e nome do banco normalizados
+bloco4 (tr, fixture temporal)	on	4	depende_da_data	0bc84d428872ca80	IGUAL	só datas e nome do banco normalizados
+bloco1 (t9) segredos semeados	on	-	-	-	NENHUM	0 de 55
+bloco2 (t9) segredos semeados	on	-	-	-	NENHUM	0 de 55
+bloco3 (t9) segredos semeados	on	-	-	-	NENHUM	0 de 55
+bloco3 (tr) segredos semeados	on	-	-	-	NENHUM	0 de 55
+bloco4 (t9) segredos semeados	on	-	-	-	NENHUM	0 de 55
+bloco4 (tr) segredos semeados	on	-	-	-	NENHUM	0 de 55
+R9A armazenadas-r9	on	529	ad89a0a44d4f9d91	ad89a0a44d4f9d91	IGUAL	
+R9A funcoes-r9	on	217	d738a2a564ab4edf	d738a2a564ab4edf	IGUAL	
+suite-r9 (teste-mascara.sql)	off	747	36644a1843384321	36644a1843384321	IGUAL	; aprovado 747/747
+corpus-r9 (inspecao-repositorio.sql)	off	440	db9c25a1d556daab	db9c25a1d556daab	IGUAL	
+bloco1 (t9)	off	10	324fc49355ad1c50	324fc49355ad1c50	IGUAL	
+bloco2 (t9)	off	14	f0132b85e52df464	f0132b85e52df464	IGUAL	
+bloco3 (t9)	off	6	depende_da_data	26236001f3f064de	SO_RELOGIO	consultas diferentes: Q15
+bloco4 (t9)	off	4	depende_da_data	89b1723c90a58b27	SO_RELOGIO	consultas diferentes: Q13c
+bloco3 (tr, fixture temporal)	off	6	depende_da_data	26236001f3f064de	IGUAL	só datas e nome do banco normalizados
+bloco4 (tr, fixture temporal)	off	4	depende_da_data	89b1723c90a58b27	IGUAL	só datas e nome do banco normalizados
+bloco1 (t9) segredos semeados	off	-	-	-	NENHUM	0 de 55
+bloco2 (t9) segredos semeados	off	-	-	-	NENHUM	0 de 55
+bloco3 (t9) segredos semeados	off	-	-	-	NENHUM	0 de 55
+bloco3 (tr) segredos semeados	off	-	-	-	NENHUM	0 de 55
+bloco4 (t9) segredos semeados	off	-	-	-	NENHUM	0 de 55
+bloco4 (tr) segredos semeados	off	-	-	-	NENHUM	0 de 55
+R9A armazenadas-r9	off	529	ad89a0a44d4f9d91	ad89a0a44d4f9d91	IGUAL	
+R9A funcoes-r9	off	217	d738a2a564ab4edf	d738a2a564ab4edf	IGUAL	
+LINHA_DE_BASE	-	-	-	-	OK	

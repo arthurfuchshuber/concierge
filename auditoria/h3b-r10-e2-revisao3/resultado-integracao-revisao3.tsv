@@ -1,0 +1,15 @@
+id	sessao	estado_pc1	regra	meta_original	meta_usada	segredo_ausente	esperado_presente	confere	texto_final
+IN-01	on	MASCARADO_PC1	R6	sql|t|-	sql|t|-	True	True	OK	ETURNS text{{NL}} LANGUAGE sql{{NL}}AS $function$-- comentário omitido{{NL}}select '[omitido]'$function${{NL}}
+IN-02	on	MASCARADO_PC1	R6	texto|f|aspas simples em número ímpar	texto|f|aspas simples em número ímpar	True	True	OK	 text{{NL}} LANGUAGE sql{{NL}}AS $function$select 'tok_in02_valor' -- comentário omitido{{NL}}$function${{NL}}
+IN-03	on	MASCARADO_PC1	R6	texto|f|texto já contém a marca [omitido	texto|f|texto já contém a marca [omitido	True	True	OK	 text{{NL}} LANGUAGE sql{{NL}}AS $function$select 'tok_in03_valor' -- comentário omitido{{NL}}$function${{NL}}
+IN-04	on	MASCARADO_PC1	R6	texto|t|comentário de bloco	texto|t|comentário de bloco	True	True	OK	[omitido: literal em contexto sensível sem leitura segura do SQL]
+IN-05	on	MASCARADO_PC1	R6	sql|t|-	sql|t|-	True	True	OK	'[omitido]'::text -- comentário omitido
+IN-06	on	MASCARADO_PC1	R6	sql|t|-	sql|t|-	True	True	OK	(nome = '[omitido]') -- comentário omitido
+IN-01	off	MASCARADO_PC1	R6	sql|t|-	sql|t|-	True	True	OK	ETURNS text{{NL}} LANGUAGE sql{{NL}}AS $function$-- comentário omitido{{NL}}select '[omitido]'$function${{NL}}
+IN-02	off	MASCARADO_PC1	R6	texto|f|aspas simples em número ímpar	texto|f|aspas simples em número ímpar	True	True	OK	 text{{NL}} LANGUAGE sql{{NL}}AS $function$select 'tok_in02_valor' -- comentário omitido{{NL}}$function${{NL}}
+IN-03	off	MASCARADO_PC1	R6	texto|f|texto já contém a marca [omitido	texto|f|texto já contém a marca [omitido	True	True	OK	 text{{NL}} LANGUAGE sql{{NL}}AS $function$select 'tok_in03_valor' -- comentário omitido{{NL}}$function${{NL}}
+IN-04	off	MASCARADO_PC1	R6	texto|t|comentário de bloco	texto|t|comentário de bloco	True	True	OK	[omitido: literal em contexto sensível sem leitura segura do SQL]
+IN-05	off	MASCARADO_PC1	R6	sql|t|-	sql|t|-	True	True	OK	'[omitido]'::text -- comentário omitido
+IN-06	off	MASCARADO_PC1	R6	sql|t|-	sql|t|-	True	True	OK	(nome = '[omitido]') -- comentário omitido
+#EM1	morto	vaza em IN-01,IN-04
+#TOTAL	IN 6 x 2 sessões	falhas 0

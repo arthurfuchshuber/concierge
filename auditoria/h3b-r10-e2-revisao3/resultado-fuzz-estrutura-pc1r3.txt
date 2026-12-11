@@ -1,0 +1,43 @@
+modelo: textos 651465; regras {'I2:MASCARADO_I2': 13849, 'I2:OMITIDO_I2': 1, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4b': 14268, 'R4c': 1841, 'R4d': 21, 'R4e': 638, 'R5': 689, 'R6': 13850, 'R7': 1175}; violações modelo 0; lexer real 0
+   omissões I2 por motivo: {'V2_tokens_ou_comentarios_diferentes': 1}
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "a1\r--'tok'---- $1'tok'''\n--")
+sem_R4b: textos 651465; regras {'I2:MASCARADO_I2': 13849, 'I2:OMITIDO_I2': 1, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4c': 10985, 'R4d': 29, 'R4e': 1193, 'R5': 719, 'R6': 13850, 'R6v': 4531, 'R7': 1175}; violações modelo 0; lexer real 0
+   omissões I2 por motivo: {'V2_tokens_ou_comentarios_diferentes': 1}
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "a1\r--'tok'---- $1'tok'''\n--")
+sem_R4c: textos 651465; regras {'I2:MASCARADO_I2': 13849, 'I2:OMITIDO_I2': 1, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4b': 14268, 'R5': 689, 'R6': 13850, 'R6v': 1568, 'R7': 2107}; violações modelo 0; lexer real 0
+   omissões I2 por motivo: {'V2_tokens_ou_comentarios_diferentes': 1}
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "a1\r--'tok'---- $1'tok'''\n--")
+sem_R4d: textos 651465; regras {'I2:MASCARADO_I2': 13849, 'I2:OMITIDO_I2': 1, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4b': 14268, 'R4c': 1841, 'R4e': 638, 'R5': 689, 'R6': 13850, 'R6v': 21, 'R7': 1175}; violações modelo 0; lexer real 0
+   omissões I2 por motivo: {'V2_tokens_ou_comentarios_diferentes': 1}
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "a1\r--'tok'---- $1'tok'''\n--")
+sem_R4e: textos 651465; regras {'I2:MASCARADO_I2': 14318, 'I2:OMITIDO_I2': 1, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4b': 14268, 'R4c': 1933, 'R4d': 22, 'R5': 689, 'R6': 14319, 'R7': 1251}; violações modelo 0; lexer real {'entrada_rejeitada_pelo_servidor:on': 469, 'entrada_rejeitada_pelo_servidor:off': 469}
+   omissões I2 por motivo: {'V2_tokens_ou_comentarios_diferentes': 1}
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "a1\r--'tok'---- $1'tok'''\n--")
+sem_R6v: textos 651465; regras {'I2:MASCARADO_I2': 13849, 'I2:OMITIDO_I2': 1, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4b': 14268, 'R4c': 1841, 'R4d': 21, 'R4e': 638, 'R5': 689, 'R6': 13850, 'R7': 1175}; violações modelo 0; lexer real 0
+   omissões I2 por motivo: {'V2_tokens_ou_comentarios_diferentes': 1}
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "a1\r--'tok'---- $1'tok'''\n--")
+sem_cont: textos 651465; regras {'I2:MASCARADO_I2': 13870, 'I2:OMITIDO_I2': 1, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4b': 14268, 'R4c': 1841, 'R4e': 638, 'R5': 689, 'R6': 13871, 'R7': 1175}; violações modelo 0; lexer real {'VR-2b:on': 21, 'VR-2b:off': 21}
+   omissões I2 por motivo: {'V2_tokens_ou_comentarios_diferentes': 1}
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "a1\r--'tok'---- $1'tok'''\n--")
+   exemplo real_VR-2b: ('definicao', "||\rAS f'tok'--\n'tok'f/1'tok'a*$1", "||\rAS f'tok'-- comentário omitido\n'tok'f/1'tok'a*$1")
+sem_cont+sem_R4c: textos 651465; regras {'I2:MASCARADO_I2': 13870, 'I2:OMITIDO_I2': 1, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4b': 14268, 'R5': 689, 'R6': 13871, 'R6v': 1547, 'R7': 2107}; violações modelo 0; lexer real {'VR-2b:on': 21, 'VR-2b:off': 21}
+   omissões I2 por motivo: {'V2_tokens_ou_comentarios_diferentes': 1}
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "a1\r--'tok'---- $1'tok'''\n--")
+   exemplo real_VR-2b: ('definicao', "||\rAS f'tok'--\n'tok'f/1'tok'a*$1", "||\rAS f'tok'-- comentário omitido\n'tok'f/1'tok'a*$1")
+sem_R4b+R4c+R6v(antigo): textos 651465; regras {'I2:MASCARADO_I2': 18726, 'I2:OMITIDO_I2': 10930, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R5': 719, 'R6': 29656, 'R7': 2107}; violações modelo {'VE-1': 14238, 'VE-2e': 11163, 'DELIM_PERDIDO': 14238, 'I2_DIFERE_DE_M2': 4877, 'VE-2a': 112, 'VE-2d': 31}; lexer real {'VR-erro:on': 7321, 'entrada_rejeitada_pelo_servidor:on': 3842, 'VR-2b:on': 31, 'VR-1:on': 83, 'VR-erro:off': 7321, 'entrada_rejeitada_pelo_servidor:off': 3842, 'VR-2b:off': 31, 'VR-1:off': 83}
+   omissões I2 por motivo: {'V1_saida_nao_varre': 10840, 'V2_tokens_ou_comentarios_diferentes': 90}
+   exemplo omissão V1_saida_nao_varre: ('definicao', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$--$function$')
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "'' --*/ --AS ||$1$$\n'tok'\n--a,")
+   exemplo VE-1: ('definicao', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$--$function$', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$-- comentário omitido')
+   exemplo VE-2e: ('definicao', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$--$function$', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$-- comentário omitido')
+   exemplo DELIM_PERDIDO: ('definicao', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$--$function$', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$-- comentário omitido')
+   exemplo I2_DIFERE_DE_M2: ('definicao', '--$$', '-- comentário omitido', '-- comentário omitido')
+sem_I2ws: textos 651465; regras {'I2:MASCARADO_I2': 12914, 'I2:OMITIDO_I2': 936, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4b': 14268, 'R4c': 1841, 'R4d': 21, 'R4e': 638, 'R5': 689, 'R6': 13850, 'R7': 1175}; violações modelo 0; lexer real 0
+   omissões I2 por motivo: {'V2_tokens_ou_comentarios_diferentes': 936}
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', '\r--')
+sem_I2cr: textos 651465; regras {'I2:MASCARADO_I2': 13779, 'I2:OMITIDO_I2': 71, 'R2': 553047, 'R3': 65188, 'R4': 748, 'R4b': 14268, 'R4c': 1841, 'R4d': 21, 'R4e': 638, 'R5': 689, 'R6': 13850, 'R7': 1175}; violações modelo 0; lexer real 0
+   omissões I2 por motivo: {'P2_marcador_de_linha_sem_quebra_depois': 70, 'V2_tokens_ou_comentarios_diferentes': 1}
+   exemplo omissão P2_marcador_de_linha_sem_quebra_depois: ('definicao', 'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $function$\r--\n$function$')
+   exemplo omissão V2_tokens_ou_comentarios_diferentes: ('definicao', "a1\r--'tok'---- $1'tok'''\n--")
+MUTANTES: sem_R4b=vivo(R6v 4531, I2 omitidos 1), sem_R4c=vivo(R6v 1568, I2 omitidos 1), sem_R4d=vivo(R6v 21, I2 omitidos 1), sem_R4e=vivo(R6v 0, I2 omitidos 1), sem_R6v=vivo(R6v 0, I2 omitidos 1), sem_cont=morto(R6v 0, I2 omitidos 1), sem_cont+sem_R4c=morto(R6v 1547, I2 omitidos 1), sem_R4b+R4c+R6v(antigo)=morto(R6v 0, I2 omitidos 10930), sem_I2ws=vivo(R6v 0, I2 omitidos 936), sem_I2cr=vivo(R6v 0, I2 omitidos 71)
+RESULTADO OK (modelo sem violação no modelo nem no lexer real; R6v nunca precisou agir)

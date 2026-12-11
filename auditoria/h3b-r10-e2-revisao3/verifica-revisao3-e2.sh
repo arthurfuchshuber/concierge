@@ -8,7 +8,7 @@ set -u; D=$(cd "$(dirname "$0")" && pwd); cd "$D"; MODO=${MODO:-estrito}; F=0
 ok(){ if [ "$1" = 0 ]; then echo "OK   $2"; else echo "FALHA $2"; F=$((F+1)); fi; }
 echo "== revisão 3 · $(git rev-parse HEAD) · modo $MODO · $(date -u +%FT%TZ)"
 runuser -u postgres -- psql -X -Atc "select version()"
-sha256sum -c ../h3b-r10-e2-adendo/SHA256SUMS --quiet >/dev/null 2>&1; ok $? "pasta do adendo intacta (SHA256SUMS da revisão 2)"
+( cd ../h3b-r10-e2-adendo && sha256sum -c SHA256SUMS --quiet >/dev/null 2>&1 ); ok $? "pasta do adendo intacta (SHA256SUMS da revisão 2)"
 bash instala-oraculo-lexer.sh > /tmp/r3-oraculo.log 2>&1; ok $? "oráculo do lexer instalado (t_lexer)"
 python3 -I -B verifica-casos-revisao3.py resultado-casos-revisao3.tsv > /dev/null; ok $? "casos LX/CX3/AL3 vigentes (congelado + corretivo)"
 python3 -I -B verifica-integracao-revisao3.py resultado-integracao-revisao3.tsv > /dev/null; ok $? "P3 integração IN (on/off) + mutante EM1"

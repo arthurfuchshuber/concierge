@@ -1,0 +1,12 @@
+teste	descricao	esperado	obtido	confere
+N1	Q1 do bloco 1 alterada (1 caractere)	FALHA	FALHA	SIM
+N2	Q10 do bloco 3 (não depende do relógio) alterada	FALHA	FALHA	SIM
+N3	linha a menos no bloco 4 (Q13a removida)	FALHA	FALHA	SIM
+N4	linha a menos no bloco 3 justamente na consulta de relógio (Q15 removida)	FALHA	FALHA	SIM
+N5	segredo semeado injetado na Q15 do bloco 3 (consulta de relógio)	FALHA	FALHA	SIM
+N6	Q15 alterada no fixture temporal tr (deixa de ser só data)	FALHA	FALHA	SIM
+N7	Q13c alterada no fixture temporal tr	FALHA	FALHA	SIM
+N8	suíte R9 com 1 caractere a mais	FALHA	FALHA	SIM
+N9	Q13c alterada só no fixture t9 (aceita como relógio; coberta pelo tr)	OK	OK	SIM
+N0	controle: nenhuma alteração	OK	OK	SIM
+TESTES_NEGATIVOS	-	-	-	OK
