@@ -20,10 +20,20 @@ da R9 tem de ficar byte a byte igual (§1.4).
 | P3 casos E1 106 | `h3b-r10-e1/casos-e1.jsonl` (83) + `casos-e1-aud1.jsonl` (18) + `casos-e1-compl.jsonl` (5) | casos de aceitação da própria E1 (portões, erros léxicos) | 106 | 99 |
 | P4 limites | `casos-l1-limites.tsv` (LG-02..LG-08, §2) + LG-01 de `casos-l1.tsv` | fronteira de 262.144 octetos e de 50.000 tokens | 8 | 8 |
 
-Execuções por servidor: cada entrada é lida nas duas leituras do lexer (`on`, `off`) e a consulta roda nas duas
-sessões (`standard_conforming_strings` on e off). Por servidor: P1 1.949 × 2 sessões, P2 298 × 2, P3 106 × 2,
-P4 8 × 2 = 4.722 execuções de entrada, 9.444 sequências de tokens. Servidores: 16.16 e 17.6 (total 9.444 execuções
-de entrada).
+Contagem (corrigida em 11/12 a pedido do avaliador). Termos:
+- entrada = um texto de uma população (P1–P4);
+- sessão = valor de `standard_conforming_strings` da conexão (on ou off);
+- execução de entrada = uma entrada processada em uma sessão de um servidor;
+- sequência de tokens = o resultado de UMA leitura do lexer (`on` ou `off`) em uma execução de entrada (toda
+  execução produz as duas leituras).
+
+| | conta | total |
+|---|---|---|
+| entradas | 1.949 + 298 + 106 + 8 | 2.361 |
+| execuções de entrada por servidor | 2.361 × 2 sessões | 4.722 |
+| sequências de tokens por servidor | 4.722 × 2 leituras | 9.444 |
+| execuções de entrada nos dois servidores (16.16 e 17.6) | 4.722 × 2 | 9.444 |
+| sequências de tokens nos dois servidores | 9.444 × 2 | 18.888 |
 
 ### 1.2 Critério exato da comparação byte a byte
 
