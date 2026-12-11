@@ -1,0 +1,30 @@
+corpus	sessao	classe	textos
+adversarial	off	igual	103144
+adversarial	off	muda_com_vt	4756
+adversarial	on	igual	102616
+adversarial	on	muda_com_vt	5284
+casos	off	igual	634
+casos	off	muda_com_vt	1
+casos	on	igual	634
+casos	on	muda_com_vt	1
+catalogo	off	igual	888
+catalogo	off	so_palavra_chave_nova	6
+catalogo	on	igual	888
+catalogo	on	so_palavra_chave_nova	6
+fuzz	off	igual	48312
+fuzz	on	igual	48312
+oraculo_v4	off	igual	920
+oraculo_v4	off	so_palavra_chave_nova	9
+oraculo_v4	on	igual	920
+oraculo_v4	on	so_palavra_chave_nova	9
+EXEMPLO	casos	on	com \v '(x = 1)\x0b-- c'
+EXEMPLO	adversarial	on	com \v 'á<\x0b,$1'
+EXEMPLO	adversarial	on	com \v 'CREATE FUNCTION f() RETURNS text LANGUAGE sql AS $function$á<\x0b,$1$function$'
+EXEMPLO	adversarial	on	com \v "N'n'\x0b"
+EXEMPLO	adversarial	on	com \v "CREATE FUNCTION f() RETURNS text LANGUAGE sql AS $function$N'n'\x0b$function$"
+EXEMPLO	adversarial	on	com \v "X'1F'AS-- c -- é\nN'n'(!=\x0b UESCAPE x"
+EXEMPLO	adversarial	on	com \v "CREATE FUNCTION f() RETURNS text LANGUAGE sql AS $function$X'1F'AS-- c -- é\nN'n'(!=\x0b UESCAPE x$function$"
+EXEMPLO	adversarial	on	com \v "N'n'..<>.\x0b'a'--\rAS( -- é\n/* b */1.5e3"
+PALAVRAS_CHAVE_NOVAS_17	error (12), keep (2), path (2), plan (4), source (22)
+TOTAL	158670 textos por sessão	mudam com \v: 10042	mudam SEM \v: 0
+E3_LEXER_16_17	-	-	OK

@@ -1,0 +1,2 @@
+id	campo	congelado	corrigido	justificativa
+R07	esperado_real_16;;esperado_real_17	ERRO;;ERRO	ACEITA;;ACEITA	Erro meu no congelamento: o escape Unicode de U&'' é decodificado no base_yylex do parser (parser.c, str_udeescape), não no core_yylex; o lexer real aceita nas duas versões. O modelo recusa (R4e): falha fechada, sentido seguro. Em E'' (R06) o escape é tratado no scan.l e o erro é do lexer.

@@ -1,0 +1,43 @@
+artefato	sessao	resultado	obs
+V2 relogio t9 (oráculo antes = depois)	-	OK	
+V2 relogio tr (oráculo antes = depois)	-	OK	
+V1 validade t9 (eventos de Q10/Q10b na janela de 30 dias)	-	OK	
+V3 fixture tr uniforme (t9 + D = tr por coluna)	-	OK	10/10 colunas (D e dt dependem do dia: estão em fixture-tr.json e no log)
+relogio-t9-antes.json segredos semeados	-	NENHUM	0 de 55
+relogio-t9-depois.json segredos semeados	-	NENHUM	0 de 55
+relogio-tr-antes.json segredos semeados	-	NENHUM	0 de 55
+relogio-tr-depois.json segredos semeados	-	NENHUM	0 de 55
+fixture-tr.json segredos semeados	-	NENHUM	0 de 55
+suite-r9 (teste-mascara.sql)	on	IGUAL	sha256 36644a1843384321 / ref 36644a1843384321; aprovado 747/747
+corpus-r9 (inspecao-repositorio.sql)	on	IGUAL	sha256 db9c25a1d556daab / ref db9c25a1d556daab
+bloco1 (t9)	on	IGUAL	sha256 324fc49355ad1c50 / ref 324fc49355ad1c50
+bloco2 (t9)	on	IGUAL	sha256 f0132b85e52df464 / ref f0132b85e52df464
+bloco3 (t9)	on	IGUAL	exceções aplicadas: R1–R7
+bloco4 (t9)	on	IGUAL	exceções aplicadas: R1–R7
+bloco3 (tr)	on	IGUAL	exceções aplicadas: R1–R7, D1–D4
+bloco4 (tr)	on	IGUAL	exceções aplicadas: R1–R7, D1–D4
+bloco1 (t9) segredos semeados	on	NENHUM	0 de 55
+bloco2 (t9) segredos semeados	on	NENHUM	0 de 55
+bloco3 (t9) segredos semeados	on	NENHUM	0 de 55
+bloco3 (tr) segredos semeados	on	NENHUM	0 de 55
+bloco4 (t9) segredos semeados	on	NENHUM	0 de 55
+bloco4 (tr) segredos semeados	on	NENHUM	0 de 55
+R9A armazenadas-r9	on	IGUAL	sha256 ad89a0a44d4f9d91 / ref ad89a0a44d4f9d91
+R9A funcoes-r9	on	IGUAL	sha256 d738a2a564ab4edf / ref d738a2a564ab4edf
+suite-r9 (teste-mascara.sql)	off	IGUAL	sha256 36644a1843384321 / ref 36644a1843384321; aprovado 747/747
+corpus-r9 (inspecao-repositorio.sql)	off	IGUAL	sha256 db9c25a1d556daab / ref db9c25a1d556daab
+bloco1 (t9)	off	IGUAL	sha256 324fc49355ad1c50 / ref 324fc49355ad1c50
+bloco2 (t9)	off	IGUAL	sha256 f0132b85e52df464 / ref f0132b85e52df464
+bloco3 (t9)	off	IGUAL	exceções aplicadas: R1–R7
+bloco4 (t9)	off	IGUAL	exceções aplicadas: R1–R7
+bloco3 (tr)	off	IGUAL	exceções aplicadas: R1–R7, D1–D4
+bloco4 (tr)	off	IGUAL	exceções aplicadas: R1–R7, D1–D4
+bloco1 (t9) segredos semeados	off	NENHUM	0 de 55
+bloco2 (t9) segredos semeados	off	NENHUM	0 de 55
+bloco3 (t9) segredos semeados	off	NENHUM	0 de 55
+bloco3 (tr) segredos semeados	off	NENHUM	0 de 55
+bloco4 (t9) segredos semeados	off	NENHUM	0 de 55
+bloco4 (tr) segredos semeados	off	NENHUM	0 de 55
+R9A armazenadas-r9	off	IGUAL	sha256 ad89a0a44d4f9d91 / ref ad89a0a44d4f9d91
+R9A funcoes-r9	off	IGUAL	sha256 d738a2a564ab4edf / ref d738a2a564ab4edf
+LINHA_DE_BASE	-	OK	
