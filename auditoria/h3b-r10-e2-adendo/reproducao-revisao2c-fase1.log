@@ -1,0 +1,17 @@
+commit: bf7675d8b4cd1423fb20bae7b8cdadfe43603144
+modo: gerar
+OK    git -C /tmp/e2a diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    git -C /tmp/e2a diff --quiet 46115ce HEAD -- auditoria/h3b-r10-e2-adendo/casos-aceitacao-pc1.tsv auditoria/h3b-r10-e2-adendo/CONGELAMENTO-REVISAO2C.md
+OK    sh -c git -C '/tmp/e2a' diff --name-only 07307ee HEAD -- auditoria/h3b-r10-e2-adendo | grep -v -x -e 'auditoria/h3b-r10-e2-adendo/SHA256SUMS' | while read
+OK    quieto python3 -I -B verifica-aceitacao-pc1.py ./resultado-aceitacao-pc1.tsv
+OK    confere resultado-aceitacao-pc1.tsv
+OK    quieto python3 -I -B /tmp/e2a/auditoria/h3b-r10-e2-adendo/mede-pc1r.py ./resultado-pc1r
+OK    confere resultado-pc1r.tsv
+OK    confere resultado-pc1r.json
+OK    quieto python3 -I -B confere-consistencia-rev2c.py
+OK    quieto python3 -I -B verifica-casos-revisao2.py ./resultado-casos-revisao2.tsv
+OK    confere resultado-casos-revisao2.tsv
+OK    quieto python3 -I -B mutantes-ref-alin2.py ./resultado-mutantes-ref-alin2.tsv
+OK    confere resultado-mutantes-ref-alin2.tsv
+OK    sha256sum -c --quiet SHA256SUMS
+resultado: 14 OK, 0 FALHA
