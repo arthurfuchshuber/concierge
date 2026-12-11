@@ -50,7 +50,114 @@ export type TaxIdCheck = {
   name?: string | null;
   status?: string | null;
   error?: string;
+  /** Aviso não bloqueante (ex.: Receita fora do ar, validado só pelos dígitos). */
+  warning?: string;
 };
+
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+export const CNPJ_PRIMARY_TIMEOUT_MS = 5000;
+export const CNPJ_SECONDARY_TIMEOUT_MS = 4000;
+export const CNPJ_OFFLINE_WARNING =
+  "Receita Federal temporariamente indisponível; validado pelos dígitos verificadores.";
+
+function formatCnpj(d: string) {
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`;
+}
+
+type AuthorityAnswer =
+  | { kind: "found"; name: string | null; situacao: string }
+  | { kind: "not_found" }
+  | { kind: "unavailable" };
+
+async function askBrasilApi(d: string, fetchImpl: FetchLike): Promise<AuthorityAnswer> {
+  try {
+    const res = await fetchImpl(`https://brasilapi.com.br/api/cnpj/v1/${d}`, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(CNPJ_PRIMARY_TIMEOUT_MS),
+    });
+    if (res.status === 404) return { kind: "not_found" };
+    if (!res.ok) return { kind: "unavailable" };
+    const json: any = await res.json();
+    return {
+      kind: "found",
+      name: json?.razao_social ?? json?.nome_fantasia ?? null,
+      situacao: String(json?.descricao_situacao_cadastral ?? json?.situacao ?? "").toUpperCase(),
+    };
+  } catch {
+    /* silent — primary tax authority api timeout or failure falls back to ReceitaWS */
+    return { kind: "unavailable" };
+  }
+}
+
+async function askReceitaWs(d: string, fetchImpl: FetchLike): Promise<AuthorityAnswer> {
+  try {
+    const res = await fetchImpl(`https://receitaws.com.br/v1/cnpj/${d}`, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(CNPJ_SECONDARY_TIMEOUT_MS),
+    });
+    if (res.status === 404) return { kind: "not_found" };
+    if (!res.ok) return { kind: "unavailable" };
+    const json: any = await res.json();
+    if (String(json?.status ?? "").toUpperCase() === "ERROR") return { kind: "not_found" };
+    return {
+      kind: "found",
+      name: json?.nome || json?.fantasia || null,
+      situacao: String(json?.situacao ?? "").toUpperCase(),
+    };
+  } catch {
+    /* silent — secondary tax authority api timeout or failure falls back to check digits */
+    return { kind: "unavailable" };
+  }
+}
+
+/**
+ * Valida um CNPJ (só dígitos) contra a Receita: dígitos verificadores primeiro
+ * (sem rede), depois BrasilAPI (5 s), ReceitaWS (4 s) e, se ambas falharem,
+ * aceita pelos dígitos com `warning` — a queda de um serviço externo nunca
+ * trava o cadastro.
+ */
+export async function checkCnpjWithAuthorities(
+  d: string,
+  fetchImpl: FetchLike = (input, init) => fetch(input, init),
+): Promise<TaxIdCheck> {
+  const kind = "cnpj" as const;
+  const formatted = formatCnpj(d);
+  if (!isValidCNPJDigits(d)) {
+    return { ok: false, kind, digits: d, formatted, error: "CNPJ inválido." };
+  }
+
+  let answer = await askBrasilApi(d, fetchImpl);
+  if (answer.kind === "unavailable") answer = await askReceitaWs(d, fetchImpl);
+
+  if (answer.kind === "not_found") {
+    return { ok: false, kind, digits: d, formatted, error: "CNPJ não encontrado na Receita Federal." };
+  }
+  if (answer.kind === "unavailable") {
+    return {
+      ok: true,
+      kind,
+      digits: d,
+      formatted,
+      name: null,
+      status: "ATIVA",
+      warning: CNPJ_OFFLINE_WARNING,
+    };
+  }
+  const { name, situacao } = answer;
+  if (situacao && situacao !== "ATIVA") {
+    return {
+      ok: false,
+      kind,
+      digits: d,
+      formatted,
+      name,
+      status: situacao,
+      error: `CNPJ encontrado, mas a situação cadastral é "${situacao}". Só é possível prosseguir com CNPJ ATIVO.`,
+    };
+  }
+  return { ok: true, kind, digits: d, formatted, name, status: situacao || "ATIVA" };
+}
 
 export const validateTaxId = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -91,49 +198,5 @@ export const validateTaxId = createServerFn({ method: "POST" })
       return { ok: true, kind, digits: d, formatted };
     }
 
-    const formatted = `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`;
-    if (!isValidCNPJDigits(d)) {
-      return { ok: false, kind, digits: d, formatted, error: "CNPJ inválido." };
-    }
-
-    try {
-      const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${d}`, {
-        headers: { accept: "application/json" },
-      });
-      if (res.status === 404) {
-        return { ok: false, kind, digits: d, formatted, error: "CNPJ não encontrado na Receita Federal." };
-      }
-      if (!res.ok) {
-        return {
-          ok: false,
-          kind,
-          digits: d,
-          formatted,
-          error: "Não foi possível confirmar o CNPJ junto à Receita Federal agora. Tente novamente em instantes.",
-        };
-      }
-      const json: any = await res.json();
-      const situacao: string = String(json?.descricao_situacao_cadastral ?? json?.situacao ?? "").toUpperCase();
-      const name: string | null = json?.razao_social ?? json?.nome_fantasia ?? null;
-      if (situacao && situacao !== "ATIVA") {
-        return {
-          ok: false,
-          kind,
-          digits: d,
-          formatted,
-          name,
-          status: situacao,
-          error: `CNPJ encontrado, mas a situação cadastral é "${situacao}". Só é possível prosseguir com CNPJ ATIVO.`,
-        };
-      }
-      return { ok: true, kind, digits: d, formatted, name, status: situacao || "ATIVA" };
-    } catch {
-      return {
-        ok: false,
-        kind,
-        digits: d,
-        formatted,
-        error: "Falha de rede ao consultar a Receita Federal. Verifique sua conexão e tente novamente.",
-      };
-    }
+    return checkCnpjWithAuthorities(d);
   });
