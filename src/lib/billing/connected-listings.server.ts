@@ -4,9 +4,10 @@
  *
  * Um único lugar decide o que é cobrado: a tela "Imóveis Cobrados", o corte do dia 25 e a sincronização
  * com a Stripe leem daqui.
- *  - `primary`: cada imóvel da conta não arquivado (`properties.archived_at IS NULL`) cuja sincronização não
- *    esteja pausada. Imóvel sem nenhum anúncio conectado conta (é gerenciado do mesmo jeito); imóvel com
- *    anúncio(s) só deixa de contar quando TODOS estão pausados (chavinha "desativar" ou conta desconectada).
+ *  - `primary`: cada imóvel da conta não arquivado (`properties.archived_at IS NULL`) com AO MENOS UM anúncio/canal
+ *    conectado em `property_listing_raw_data` cuja sincronização não esteja pausada (Fase 41). Imóvel sem nenhum
+ *    anúncio (rascunho, teste, guia manual) NÃO conta; com todos os anúncios pausados (chavinha "desativar" ou
+ *    conta desconectada) também não.
  *  - `twin`: cada vínculo gêmeo ativo (`channex_twin_links.status = 'active'`) de um imóvel que conta.
  *  - Várias conexões de canal do mesmo `property_id` (Airbnb, Booking, Vrbo…) geram UMA unidade só.
  */
@@ -15,7 +16,7 @@ import { dedupeManagedUnits, managedUnitKey } from "@/lib/billing/listing-billin
 export type ConnectedListing = {
   /** Chave única da unidade (`p:<property_id>` ou `t:<vínculo gêmeo>`). */
   unitKey: string;
-  /** Anúncio da unidade: principal = anúncio do Airbnb (ou o id do imóvel sem anúncio); gêmeo = anúncio gêmeo. */
+  /** Anúncio da unidade: principal = anúncio ativo do imóvel; gêmeo = anúncio gêmeo. */
   listingId: string;
   name: string;
   kind: "primary" | "twin";
@@ -55,12 +56,14 @@ export async function loadConnectedListings(admin: any, ownerId: string): Promis
   const nameByProp = new Map<string, string>();
   for (const p of (props.data ?? []) as any[]) {
     const st = listingState.get(p.id);
-    if (st?.any && st.activeListing == null) continue; // todos os anúncios pausados = imóvel desativado
+    // Fase 41: só conta imóvel com ao menos um canal conectado e não pausado. Sem nenhum anúncio = rascunho/não
+    // conectado (não fatura); todos os anúncios pausados = desativado.
+    if (!st?.any || st.activeListing == null) continue;
     const n = p.name ?? "Imóvel";
     nameByProp.set(p.id, n);
     items.push({
       unitKey: managedUnitKey({ kind: "primary", propertyId: p.id }),
-      listingId: st?.activeListing ?? String(p.id),
+      listingId: st.activeListing,
       name: n,
       kind: "primary",
       propertyId: String(p.id),

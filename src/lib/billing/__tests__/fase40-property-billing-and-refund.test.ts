@@ -98,7 +98,7 @@ describe("Fase 40 — unidade faturável = imóvel físico (+ gêmeos)", () => {
     expect(billedUnits(units.length)).toBe(3);
   });
 
-  it("imóvel sem anúncio conta; imóvel com todos os anúncios pausados e seu gêmeo não contam", async () => {
+  it("imóvel sem anúncio (Fase 41) e imóvel com todos os anúncios pausados, com seu gêmeo, não contam", async () => {
     db.tables.properties = [
       { id: "p1", name: "Manual", owner_id: "o1", archived_at: null, created_at: "2026-12-01" },
       { id: "p2", name: "Pausado", owner_id: "o1", archived_at: null, created_at: "2026-12-01" },
@@ -106,7 +106,7 @@ describe("Fase 40 — unidade faturável = imóvel físico (+ gêmeos)", () => {
     db.tables.property_listing_raw_data = [{ property_id: "p2", owner_id: "o1", airbnb_listing_id: "AIR9", sync_paused_at: "2026-12-05" }];
     db.tables.channex_twin_links = [{ id: "tl9", property_id: "p2", owner_id: "o1", status: "active", twin_listing_id: "AIR10", created_at: "2026-12-02" }];
     const units = await loadConnectedListings((await import("@/integrations/supabase/client.server")).supabaseAdmin, "o1");
-    expect(units.map((u) => u.unitKey)).toEqual(["p:p1"]);
+    expect(units.map((u) => u.unitKey)).toEqual([]);
   });
 });
 
