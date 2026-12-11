@@ -555,7 +555,7 @@ function Guide({ data }: { data: GuideOk }) {
         guestPhone: accessRec?.phone ?? null,
         pagePath,
       },
-    }).catch(() => {});
+    }).catch(() => { /* silent — best-effort guide access analytics */ });
   }
 
   const { lang, setLang } = useI18n();
@@ -606,7 +606,7 @@ function Guide({ data }: { data: GuideOk }) {
           guestPhone: accessRec?.phone ?? null,
           pagePath: typeof window !== "undefined" ? window.location.pathname : null,
         },
-      }).catch(() => {});
+      }).catch(() => { /* silent — best-effort guide access analytics */ });
     }, 5000);
     return () => clearTimeout(t);
   }, [section, slug, accessRec?.name, accessRec?.phone]);
@@ -1320,7 +1320,7 @@ function Guide({ data }: { data: GuideOk }) {
         guestPhone: accessRec?.phone ?? null,
         pagePath,
       },
-    }).catch(() => {});
+    }).catch(() => { /* silent — best-effort guide access analytics */ });
   };
 
   // Expansividade da barra "check-in libera em" — abre wi-fi/senhas
@@ -3103,7 +3103,7 @@ function Guide({ data }: { data: GuideOk }) {
                   });
                 }
               })
-              .catch(() => {});
+              .catch(() => { /* silent — guide access code validation is best-effort */ });
           }
           const cb = pinDialog.cb;
           setPinDialog({ open: false, cb: null });
@@ -5345,7 +5345,7 @@ function CopyCode({ value }: { value: string }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 1400);
           })
-          .catch(() => {});
+          .catch(() => { /* silent — clipboard write may be blocked by browser permissions */ });
       }}
       className="shrink-0 inline-flex items-center gap-1.5 rounded-[0.3rem] border border-border/70 bg-background/60 px-3 py-2 text-[13px] font-medium text-foreground hover:bg-foreground/[0.04] active:bg-foreground/[0.06] transition-colors"
     >

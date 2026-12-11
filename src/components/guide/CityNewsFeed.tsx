@@ -120,7 +120,7 @@ export function CityNewsFeed({
       data: { cityKey: cityKey(city), cityLabel: city, country: country ?? undefined, lang },
     })
       .then((r) => alive && setItems(r?.items ?? null))
-      .catch(() => {})
+      .catch(() => { /* silent — city news feed fetch is optional */ })
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;

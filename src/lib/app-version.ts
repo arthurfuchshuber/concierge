@@ -86,7 +86,7 @@ export async function dropStaleAppShell(): Promise<void> {
   try {
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
       const reg = await navigator.serviceWorker.getRegistration("/");
-      await reg?.update().catch(() => {});
+      await reg?.update().catch(() => { /* silent — service worker update check may fail when offline */ });
     }
   } catch {
     /* silent — service worker update may fail or be offline */
@@ -137,7 +137,7 @@ export function useAppVersionWatcher() {
         }
       });
       removeChannel = () => { void supabase.removeChannel(ch); };
-    }).catch(() => {});
+    }).catch(() => { /* silent — realtime channel subscription may fail or be offline */ });
 
     return () => {
       removeChannel?.();
