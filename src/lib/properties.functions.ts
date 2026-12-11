@@ -1160,7 +1160,7 @@ export const transferPropertyOwner = createServerFn({ method: "POST" })
       },
     });
     } catch (e) {
-      // Falha de auditoria não desfaz a transferência já gravada, mas não pode passar em silêncio.
+      /* silent — audit failure never undoes owner transfer */
       console.warn("[properties] Falha ao registrar auditoria de transferência de proprietário:", e);
     }
 

@@ -65,7 +65,7 @@ async function flush(): Promise<void> {
       data: { events, deviceId: deviceId(), sessionId, guideSlug, actorName: guestName() },
     });
   } catch {
-    /* rastro nunca pode atrapalhar o uso do app */
+    /* silent — trail ingestion never interrupts app usage */
   }
 }
 

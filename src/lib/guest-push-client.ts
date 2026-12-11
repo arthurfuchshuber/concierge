@@ -81,7 +81,7 @@ export function guestPushState(slug: string): GuestPushState {
   try {
     if (window.localStorage.getItem(GUEST_PUSH_ENDPOINT_KEY(slug))) return "enabled";
   } catch {
-    /* localStorage bloqueado: segue o fluxo normal */
+    /* silent — browser storage restricted */
   }
   if (isIOS() && !isStandalone()) return "ios-install";
   if (!guestPushSupported()) return "unsupported";
@@ -177,7 +177,7 @@ export async function enableGuestPush(params: {
     try {
       window.localStorage.setItem(GUEST_PUSH_ENDPOINT_KEY(params.slug), json.endpoint);
     } catch {
-      /* sem localStorage a inscrição continua valendo no servidor */
+      /* silent — browser storage restricted */
     }
     return { ok: true };
   } catch {

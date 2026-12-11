@@ -282,7 +282,7 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
               : []);
           signers = (sigs as Array<Record<string, unknown>>) ?? [];
         } catch {
-          /* mantém o resumo */
+          /* silent — signer detail failure keeps document summary */
         }
         docs.push({ csDoc, signers });
       }
@@ -464,7 +464,7 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
         const r = await fillFromContract(supabase, userId, t.kind, t.id);
         if (r.filled.length) dataFilled += 1;
       } catch {
-        /* documento sem arquivo legível — não bloqueia o restante */
+        /* silent — unreadable contract file does not block remaining documents */
       }
       try {
         const csr = await fillContractStartFromClicksign(
@@ -486,7 +486,7 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
           });
         }
       } catch {
-        /* não bloqueia o restante */
+        /* silent — contract start sync failure does not block remaining documents */
       }
     }
 
@@ -575,7 +575,7 @@ export const getClicksignDocumentUrl = createServerFn({ method: "POST" })
         return { url: fresh };
       }
     } catch {
-      /* usa o fallback salvo */
+      /* silent — clicksign fallback url preserved */
     }
     return { url: fallback };
   });
@@ -628,7 +628,7 @@ export const getClicksignDocumentFile = createServerFn({ method: "POST" })
           url;
       }
     } catch {
-      /* usa o link salvo */
+      /* silent — clicksign saved url preserved */
     }
 
     if (!url) throw new Error("Documento sem arquivo disponível.");
@@ -638,7 +638,7 @@ export const getClicksignDocumentFile = createServerFn({ method: "POST" })
       const u = new URL(url);
       if (u.protocol === "https:") host = u.hostname.toLowerCase();
     } catch {
-      /* inválido */
+      /* silent — malformed url rejected by host allowlist below */
     }
     const allowed = /(^|\.)clicksign\.com$/.test(host) || /^[a-z0-9.-]+\.s3[a-z0-9.-]*\.amazonaws\.com$/.test(host);
     if (!allowed) throw new Error("Documento sem arquivo disponível.");
@@ -722,7 +722,7 @@ export const extractClicksignPartyData = createServerFn({ method: "POST" })
         url = (dl["signed_file_url"] as string) ?? (dl["original_file_url"] as string) ?? url;
       }
     } catch {
-      /* usa a URL salva */
+      /* silent — clicksign saved url preserved */
     }
     if (!url) {
       return {
@@ -906,7 +906,7 @@ export const refreshClicksignStakeholderData = createServerFn({ method: "POST" }
           });
         }
       } catch {
-        /* não bloqueia o restante da sincronização */
+        /* silent — contract start sync failure does not block remaining sync */
       }
     }
 

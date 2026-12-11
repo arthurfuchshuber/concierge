@@ -19,7 +19,7 @@ export async function waitForReservationCode(
       const code = await find();
       if (code) return code;
     } catch {
-      /* tenta de novo */
+      /* silent — reservation link retry */
     }
   }
   return null;

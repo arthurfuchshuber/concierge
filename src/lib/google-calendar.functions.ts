@@ -105,7 +105,7 @@ export const disconnectMyGoogleCalendar = createServerFn({ method: "POST" })
       try {
         await disconnectAppUser({ gatewayBaseUrl: GATEWAY_BASE_URL, connectionAPIKey, connectorId: CONNECTOR_ID });
       } catch {
-        // Mesmo que o gateway falhe, removemos o vínculo local.
+        /* silent — calendar unlink local cleanup */
       }
     }
     await deleteConnectionForUser(context.userId, CONNECTOR_ID);

@@ -39,7 +39,7 @@ export const trackGuideEvent = createServerFn({ method: "POST" })
         })
         .throwOnError();
     } catch {
-      // Analytics failure never surfaces to user
+      /* silent — analytics failure never surfaces to user */
     }
     return { ok: true };
   });

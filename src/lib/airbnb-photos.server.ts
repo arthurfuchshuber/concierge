@@ -58,7 +58,7 @@ export async function mirrorExternalPhotos(
       const { data } = await storage.createSignedUrl(path, 60); // curto: a leitura reassina pelo caminho
       if (data?.signedUrl) out.push(data.signedUrl);
     } catch {
-      // descarta a foto que não baixou
+      /* silent — photo download failure skips that photo */
     }
   }
   if (opts.replaceFolder && newPaths.size > 0) {

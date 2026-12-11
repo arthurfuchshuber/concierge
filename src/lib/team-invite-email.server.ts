@@ -44,8 +44,7 @@ export async function sendBrandedAccountInvite(params: {
       ?.action_link;
     if (!error && link) actionUrl = link;
   } catch {
-    // Se a geração do link falhar, mantemos o link do painel — a pessoa
-    // consegue entrar/recuperar a senha normalmente e aceitar o convite.
+    /* silent — magic link generation failure keeps panel invite link */
   }
 
   return sendAppEmail({

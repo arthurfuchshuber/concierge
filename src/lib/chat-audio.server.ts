@@ -74,7 +74,7 @@ export async function transcribeChatAttachment(
 
     return text;
   } catch (e) {
-    // Enriquecimento nunca derruba o envio — ver cabeçalho.
+    /* silent — audio enrichment failure preserves upload */
     console.error("[chat-audio] transcrição falhou", (e as Error)?.message);
     return null;
   }

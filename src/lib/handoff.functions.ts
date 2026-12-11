@@ -316,7 +316,7 @@ export const listHandoffConversations = createServerFn({ method: "POST" })
           void chooseNearestVisualLog;
         }
       } catch {
-        // silencioso — se falhar, seguimos apenas com o que temos na conversa
+        /* silent — identity lookup failure keeps conversation data */
       }
     }
 
@@ -821,7 +821,7 @@ export const getHandoffConversation = createServerFn({ method: "POST" })
         }
       }
     } catch {
-      // silencioso — se não achar, seguimos com o que temos
+      /* silent — guest identity lookup failure keeps conversation data */
     }
 
     // -------- Reserva oficial (código + status ativo) --------
@@ -897,7 +897,7 @@ export const getHandoffConversation = createServerFn({ method: "POST" })
         }
       }
     } catch {
-      // silencioso
+      /* silent — reservation names lookup failure keeps current set */
     }
 
     // -------- Histórico unificado --------
@@ -970,7 +970,7 @@ export const getHandoffConversation = createServerFn({ method: "POST" })
         }
       }
     } catch {
-      // silencioso — na falha, mostramos apenas a conversa atual
+      /* silent — related conversations lookup failure shows current conversation only */
     }
 
     type MsgRow = {
@@ -1466,7 +1466,7 @@ export const editHandoffMessage = createServerFn({ method: "POST" })
       content = expandInfoTags(content, propRow as never, { markdownLinks: true });
       if (slug) content = expandTagsAsMarkdown(content, { slug });
     } catch {
-      // mantém o texto original
+      /* silent — formatting failure preserves original message text */
     }
 
     const { error } = await supabase
@@ -1522,7 +1522,7 @@ export const deleteHandoffMessage = createServerFn({ method: "POST" })
         const { closeLearningForDeletedMessage } = await import("@/lib/guest-ai-learning/silent.server");
         await closeLearningForDeletedMessage({ messageId: data.messageId, userId });
       } catch {
-        /* nunca derruba a exclusão */
+        /* silent — learning cleanup never blocks message deletion */
       }
     }
     // AUDITORIA (10/11/2026): mensagem da IA apagada pela equipe vira só uma MÉTRICA (evento sem o texto).
@@ -1543,8 +1543,9 @@ export const deleteHandoffMessage = createServerFn({ method: "POST" })
           messageId: data.messageId,
           channel: msg.channel ?? null,
         }));
-      } catch {
-        /* auditoria nunca derruba a exclusão */
+      } catch (e) {
+        /* silent — audit failure never blocks message deletion */
+        console.warn("[handoff] falha ao gravar auditoria de mensagem da IA apagada", e instanceof Error ? e.message : String(e));
       }
     }
     return { ok: true };
@@ -1795,7 +1796,7 @@ export const resolveConversationForGuest = createServerFn({ method: "POST" })
           if (pMatch || nMatch) sessionIds.add(e.guest_session_id);
         }
       } catch {
-        /* falls through */
+        /* silent — guest session lookup failure keeps matched sessions */
       }
     }
 

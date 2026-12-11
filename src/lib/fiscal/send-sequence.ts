@@ -44,7 +44,7 @@ export async function runSendSequence(
   try {
     await ports.recordResponse(attempt, cls, res.status, args.hashBody(res.body), args.redactBody(res.body));   // S4
   } catch {
-    // resposta recebida mas não persistida: não perde a intenção; vira unknown e a consulta resolve
+    /* silent — fiscal response receipt unpersisted, query will resolve */
     await ports.markUnknown(attempt, "response_not_persisted");
     return { kind: "unknown", reason: "response_not_persisted" };
   }

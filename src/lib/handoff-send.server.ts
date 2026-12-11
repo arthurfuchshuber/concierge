@@ -81,7 +81,7 @@ export async function sendHumanMessageToConversation(
     content = expandInfoTags(content, propRow as never, { markdownLinks: true });
     if (slug) content = expandTagsAsMarkdown(content, { slug });
   } catch {
-    // Se algo falhar, envia o texto original.
+    /* silent — formatting failure preserves original message text */
   }
   const session = String(
     (cur as { guest_session_id?: string | null } | null)?.guest_session_id ?? "",

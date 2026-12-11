@@ -111,7 +111,7 @@ export async function runSchemaSentinel(
     try {
       registry = await loadSchemaRegistry(admin, args.source);
     } catch {
-      // tabela ainda não criada: só a autocura dos mascarados segue
+      /* silent — schema table not present yet */
       return { ...empty, toHeal: toHealFromSnapshot };
     }
     const { updates, newPaths, drift } = observeSchema(args.source, registry, snapshot, nowIso, { alerts: args.alerts !== false });

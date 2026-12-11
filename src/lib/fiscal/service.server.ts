@@ -576,7 +576,7 @@ export async function reconcileCandidate(db: Db, ownerId: string, c: ReconcileCa
       const op = (await db.from("fiscal_operations").select("document_id").eq("id", c.operationId).maybeSingle()).data;
       if (op?.document_id) await captureDocumentFiles(db, ownerId, op.document_id as string, fetchImpl);
     } catch (e) {
-      // Reparado pela varredura (`repairMissingFiles`); registrado para não passar em silêncio.
+      /* silent — file capture repaired by repairMissingFiles sweep */
       warnFiscal("nota autorizada: falha ao guardar XML/PDF", { ownerId, operationId: c.operationId }, e);
     }
   }

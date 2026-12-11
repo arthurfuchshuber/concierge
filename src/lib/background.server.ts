@@ -85,7 +85,7 @@ export const runInBackground = createServerOnlyFn((task: () => Promise<unknown>)
       store.waitUntil(done);
       return Promise.resolve();
     } catch {
-      // `waitUntil` recusou: cai para a lista da requisição
+      /* silent — waitUntil rejected, task queued for request execution */
     }
   }
   store.pending.push(done);

@@ -1078,7 +1078,7 @@ async function routeLegs(
         const parsed = res.ok ? parseDistanceMatrix(await res.json(), part.length, mode) : part.map(() => null);
         parsed.forEach((leg, j) => (legs[i + j] = leg));
       } catch {
-        /* sem rota: fica nulo */
+        /* silent — route lookup failure leaves leg null */
       }
     }
     return legs;

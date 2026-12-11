@@ -1455,7 +1455,7 @@ export async function dispatchArrivalPushes(pushes: Array<() => Promise<unknown>
     const { runInBackground } = await import("@/lib/background.server");
     await runInBackground(all);
   } catch (err) {
-    // Sem o módulo de ciclo de vida (não deveria acontecer): entrega aguardando, como antes, em vez de soltar.
+    /* silent — lifecycle module unavailable, notifications delivered inline */
     console.error("[advanceArrival] runInBackground indisponível; avisos enviados em linha:", err);
     await all();
   }

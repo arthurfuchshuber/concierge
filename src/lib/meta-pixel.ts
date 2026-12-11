@@ -118,7 +118,7 @@ export function metaPixelTrackCustomOnce(event: string, params?: FbqParams): voi
     if (window.sessionStorage.getItem(key)) return;
     window.sessionStorage.setItem(key, "1");
   } catch {
-    /* If storage unavailable, still fire once per tab via a module flag. */
+    /* silent — browser storage restricted, module flag fires once per tab */
     const w = window as unknown as { __fbOnce?: Record<string, boolean> };
     w.__fbOnce = w.__fbOnce || {};
     if (w.__fbOnce[event]) return;

@@ -120,7 +120,7 @@ async function resolveSystemRoles(userId: string, tenantId: string): Promise<Sys
       .maybeSingle();
     if (data) roles.push("ADMIN_SAAS");
   } catch {
-    /* papéis do SaaS são opcionais para a decisão */
+    /* silent — permission check fallback preserved */
   }
   return roles;
 }

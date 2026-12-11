@@ -78,7 +78,7 @@ export const submitLandingLead = createServerFn({ method: "POST" })
         },
       });
     } catch (e) {
-      // O contato já está salvo: falha no aviso não pode quebrar o envio.
+      /* silent — lead notification failure does not break contact save */
       console.error("[landing-lead] falha ao enviar aviso por e-mail", e);
     }
 

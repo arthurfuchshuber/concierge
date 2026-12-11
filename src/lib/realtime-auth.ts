@@ -14,7 +14,7 @@ export async function ensureRealtimeAuth(): Promise<void> {
     const { data } = await supabase.auth.getSession();
     if (data.session?.access_token) await supabase.realtime.setAuth(data.session.access_token);
   } catch {
-    /* sem sessão: nada a fazer */
+    /* silent — no session to authenticate realtime */
   }
   if (bound) return;
   bound = true;

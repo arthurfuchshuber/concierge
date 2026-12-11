@@ -122,7 +122,7 @@ export async function handleStripeEvent(evt: StripeEvent): Promise<void> {
         try {
           await stripeRequest("POST", `/invoices/${encodeURIComponent(inv.id)}/pay`, { payment_method: obj.id });
         } catch {
-          // Cartão novo também recusado: a janela continua até um cartão válido.
+          /* silent — payment method retry rejected */
         }
       }
       return;

@@ -136,7 +136,8 @@ async function record(
       },
       result: error ? "failure" : "success",
     });
-  } catch {
-    /* nunca propaga */
+  } catch (e) {
+    /* silent — audit failure must not break main server action */
+    console.warn("[audit-fn] falha ao gravar auditoria da server function", name, e instanceof Error ? e.message : String(e));
   }
 }
