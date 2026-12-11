@@ -1,0 +1,25 @@
+variante	id_ou_classe	sessao	valor
+C0	controle	-	IGUAL ao resultado-casos-pg17.tsv
+C1	R07	on	esperado 16/17/modelo=ERRO/ERRO/RECUSA_R4E obtido=ACEITA/ACEITA/RECUSA_R4E
+C1	TOTAL	-	DIVERGE (rc=1)
+C2	V05	on	esperado 16/17/modelo=MESMOS_TOKENS/MESMOS_TOKENS/ACEITA obtido=DIFERENTES(ACEITA/ACEITA)/DIFERENTES(ACEITA/ACEITA)/ACEITA
+C2	V06	on	esperado 16/17/modelo=MESMOS_TOKENS/MESMOS_TOKENS/ACEITA obtido=DIFERENTES(ACEITA/ACEITA)/DIFERENTES(ACEITA/ACEITA)/ACEITA
+C2	V07	on	esperado 16/17/modelo=MESMOS_TOKENS/MESMOS_TOKENS/ACEITA obtido=DIFERENTES(ACEITA/ACEITA)/DIFERENTES(ACEITA/ACEITA)/ACEITA
+C2	V08	on	esperado 16/17/modelo=MESMOS_TOKENS/MESMOS_TOKENS/ACEITA obtido=DIFERENTES(ACEITA/ACEITA)/DIFERENTES(ACEITA/ACEITA)/ACEITA
+C2	R07	on	esperado 16/17/modelo=ERRO/ERRO/RECUSA_R4E obtido=ACEITA/ACEITA/RECUSA_R4E
+C2	R08	on	esperado 16/17/modelo=MESMOS_TOKENS/MESMOS_TOKENS/RECUSA_R4E obtido=DIFERENTES(ACEITA/ACEITA)/DIFERENTES(ACEITA/ACEITA)/RECUSA_R4E
+C2	TOTAL	-	DIVERGE (rc=1)
+C3	V03	on	esperado 16/17/modelo=SEM_CONTINUACAO/CONTINUACAO/RECUSA_R4E obtido=ACEITA_COM_SIMBOLO_VT/CONTINUACAO/RECUSA_R4E
+C3	V04	on	esperado 16/17/modelo=SEM_CONTINUACAO/CONTINUACAO/RECUSA_R4E obtido=ACEITA_COM_SIMBOLO_VT/CONTINUACAO/RECUSA_R4E
+C3	R07	on	esperado 16/17/modelo=ERRO/ERRO/RECUSA_R4E obtido=ACEITA/ACEITA/RECUSA_R4E
+C3	TOTAL	-	DIVERGE (rc=1)
+L0	controle	-	IGUAL ao resultado-lexer-16-17.tsv
+L1	catalogo:MUDA_SEM_VT	off	6
+L1	catalogo:MUDA_SEM_VT	on	6
+L1	oraculo_v4:MUDA_SEM_VT	off	9
+L1	oraculo_v4:MUDA_SEM_VT	on	9
+L1	TOTAL	-	158670 textos por sessão | mudam com \v: 10042 | mudam SEM \v: 30
+L1	REGISTROS_SEM_VT	off	catalogo: 6 registros, 6 textos distintos (120 primeiros caracteres), sha256[:12] 48e62e21b711 7ddb95d7b286 a06a9ea1aec5 d5cea591a875 e131ebc6dadc f30592c17526
+L1	REGISTROS_SEM_VT	off	oraculo_v4: 9 registros, 5 textos distintos (120 primeiros caracteres), sha256[:12] 014f26cc8231 1811da2ba0a0 c0b706c2ad41 d47f38ca85cc f38ad6630771
+L1	REGISTROS_SEM_VT	on	catalogo: 6 registros, 6 textos distintos (120 primeiros caracteres), sha256[:12] 48e62e21b711 7ddb95d7b286 a06a9ea1aec5 d5cea591a875 e131ebc6dadc f30592c17526
+L1	REGISTROS_SEM_VT	on	oraculo_v4: 9 registros, 5 textos distintos (120 primeiros caracteres), sha256[:12] 014f26cc8231 1811da2ba0a0 c0b706c2ad41 d47f38ca85cc f38ad6630771
