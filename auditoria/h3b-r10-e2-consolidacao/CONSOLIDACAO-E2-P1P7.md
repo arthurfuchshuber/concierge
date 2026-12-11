@@ -134,17 +134,27 @@ Regra: nenhuma pendência de execução é contada como aprovação.
 | TA-10 situação, integridade, comentarios_mascarados | ESPECIFICADO | Precisa de código |
 | TA-11 mutantes por regra | EXECUTADO (modelo) | |
 | TA-12 desempenho (razão ≤ 1,15, +2 s por bloco, CE13 ≤ 2) | ESPECIFICADO | Precisa de código |
-| TA-13 PG 17.6 completo, incluindo o diferencial | ESPECIFICADO | Ambiente indisponível aqui (apt.postgresql.org bloqueado) |
+| TA-13 versão exata do PostgreSQL de destino (e, se for 17.x, diferencial lexical e `\v` no 17) | ESPECIFICADO | Ver §4.1. PG 16.16 NÃO é evidência de compatibilidade com o 17. Ambiente 17 indisponível aqui (apt.postgresql.org bloqueado) |
 | TA-14 produção | DEPENDE_AUTORIZACAO | |
 | Integração real PC-1r/R9 | EMULADO | Implementação não autorizada |
 | R-ALIN-19 no motor | APROVADO_DESENHO | Implementação não autorizada |
 | Aplicação dos supersedes S-PC1-1..7 | DEPENDE_AUTORIZACAO | |
 | Revisão independente da semântica do oráculo de relógio | ESPECIFICADO | Ressalva do P6 |
-| Reprodução independente das execuções (PG 16.16) | ESPECIFICADO | O avaliador só inspecionou |
+| Reprodução independente das execuções pelo avaliador | ESPECIFICADO | Pendência para L2 (ver §4.2). O clone limpo do autor não substitui esta reprodução |
 
 ## 4. Critérios objetivos de liberação
 
-**L0 — encerramento formal do desenho da E2.** Condições:
+**L0 — encerramento formal do desenho da E2.** O avaliador aceitou L0 condicionado aos ajustes §4.1 e §4.2, já feitos nesta versão. L0 encerra SOMENTE o desenho da E2. Registro:
+- P1–P7: desenho aprovado com ressalvas;
+- E2: desenho formalmente encerrado;
+- implementação: não autorizada;
+- integração real: pendente;
+- TA-12: pendente;
+- TA-13: pendente conforme a versão-alvo;
+- TA-14: fora da E2 e dependente de autorização expressa;
+- supersedes: não aplicados, dependentes de decisão do titular.
+
+Condições:
 - 7/7 pareceres favoráveis (já atendido: todos com ressalvas);
 - este documento aceito pelo avaliador;
 - registro do titular.
@@ -155,16 +165,37 @@ Não libera código.
 - L0;
 - autorização expressa do titular, com escopo (E2 só; E3 e E4 fora) e base de código;
 - decisão sobre os supersedes. Opções: aplicar S-PC1-1..7 por sobreposição autorizada, ou manter o oráculo e aceitar 7 reprovações documentadas;
-- versão do PostgreSQL de produção informada. Ela decide se o TA-13 é bloqueante (se a produção for 17.x, o `\v` muda a R4e).
+- versão EXATA do PostgreSQL de produção informada, que vira a versão-alvo do TA-13 (§4.1).
 
 **L2 — aceite da implementação.** Exige L1 e o código congelado antes da 1ª execução completa. Depois disso:
 - TA-1 a TA-11 re-executados contra o motor real, e não mais emulados;
 - TA-12 dentro do limite;
-- TA-13 no PG 17.6, ou na versão de produção;
+- TA-13 na versão exata de destino, conforme §4.1;
 - linha de base com o comparador P6 OK no servidor de destino;
 - 0/55 segredos;
 - reprodução estrita em clone limpo;
+- reprodução independente pelo avaliador (§4.2);
 - nova avaliação independente da implementação.
+
+### 4.1 Versão do PostgreSQL e TA-13 (ajuste 1 pedido pelo avaliador)
+
+- O TA-13 é executado na versão EXATA do PostgreSQL de destino da implementação, informada pelo titular em L1.
+- Se o destino for 17.x:
+  - a validação na versão exata inclui o diferencial lexical modelo × servidor, com o oráculo `core_yylex` compilado para essa versão;
+  - inclui o comportamento de `\v`, que é símbolo no 16 e espaço no 17, e a regra R4e revista para essa versão.
+- Se o destino for 16.x:
+  - valida-se a versão exata de destino;
+  - a compatibilidade com o PostgreSQL 17 vira uma matriz adicional separada, só se for necessária (por exemplo, numa migração planejada).
+- As execuções em PG 16.16 desta etapa NÃO são evidência de compatibilidade com o 17. Também não substituem a validação na versão exata de destino, se ela for outra versão 16.x.
+
+### 4.2 Reprodução pelo autor × reprodução independente (ajuste 2 pedido pelo avaliador)
+
+- As verificações em clone limpo continuam com status EXECUTADO e não mudam:
+  - revisão 3: 13/13;
+  - correção P6: 7/7;
+  - consolidação: 17/17.
+- Elas foram feitas pelo autor e provam só a reprodutibilidade do pacote pelo autor.
+- A reprodução independente, isto é, a re-execução pelo avaliador ou por terceiro dos testes executados, segue PENDENTE. Ela é condição para L2 e não se confunde com o clone limpo do autor.
 
 **L3 — produção (TA-14).** Exige L2, autorização expressa e coleta só leitura conforme o pacote H3-b. Fora do escopo da E2.
 
