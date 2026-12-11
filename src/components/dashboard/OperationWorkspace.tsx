@@ -7373,7 +7373,7 @@ function OccupancyPanel({
           }
         } catch (partialErr) {
           /* silent — preserve original block state if split recreation fails */
-          await createBlockFn({ data: { ownerId: blockOwnerId, propertyId: realId, from: tapped.from, to: tapped.to, note: tapped.note ?? null } }).catch(() => {});
+          await createBlockFn({ data: { ownerId: blockOwnerId, propertyId: realId, from: tapped.from, to: tapped.to, note: tapped.note ?? null } }).catch(() => { /* silent — rollback of original manual block is best-effort */ });
           throw partialErr;
         }
       }
@@ -7387,11 +7387,11 @@ function OccupancyPanel({
       // rede do celular (06/12/2026, mesma ordem do `saveBlock`).
       void syncListings(realId, true).finally(() => {
         qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => { /* silent — occupancy cache invalidation is best effort */ });
-        qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});
+        qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => { /* silent — query cache invalidation is best effort */ });
       });
     } catch (e) {
-      qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => {});
-      qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});
+      qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => { /* silent — occupancy cache invalidation is best effort */ });
+      qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => { /* silent — query cache invalidation is best effort */ });
       toast.error("Não foi possível liberar", { description: e instanceof Error && e.message ? e.message : "Tente novamente." });
     } finally {
       setBlockBusy(false);
@@ -7470,12 +7470,12 @@ function OccupancyPanel({
       setBlockTap(null);
       void syncListings(realId, false, true).finally(() => {
         qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => { /* silent — occupancy cache invalidation is best effort */ });
-        qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});
+        qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => { /* silent — query cache invalidation is best effort */ });
       });
     } catch (e) {
       console.error("[manual-block] erro ao alterar o bloqueio", e);
-      qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => {});
-      qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});
+      qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => { /* silent — occupancy cache invalidation is best effort */ });
+      qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => { /* silent — query cache invalidation is best effort */ });
       toast.error("Não foi possível alterar o bloqueio", { description: (e instanceof Error ? e.message : "").replace(/^Não é possível bloquear — /, "") || "Tente novamente." });
     } finally {
       setBlockBusy(false);
@@ -7517,7 +7517,7 @@ function OccupancyPanel({
       // a recarga em segundo plano só confirma o que já está na tela.
       void syncListings(realId, false).finally(() => {
         qcBlock.invalidateQueries({ queryKey: ["dash-occupancy"] }).catch(() => { /* silent — occupancy cache invalidation is best effort */ });
-        qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => {});
+        qcBlock.invalidateQueries({ queryKey: ["manual-blocks"] }).catch(() => { /* silent — query cache invalidation is best effort */ });
       });
     } catch (e) {
       console.error("[manual-block] erro ao bloquear", e);

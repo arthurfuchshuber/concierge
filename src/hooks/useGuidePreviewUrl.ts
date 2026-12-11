@@ -24,7 +24,7 @@ export function useGuidePreviewUrl(slug: string | null | undefined) {
         if (!active || !r?.token) return;
         setUrl(`/g/${slug}?preview=1&t=${encodeURIComponent(r.token)}`);
       })
-      .catch(() => {});
+      .catch(() => { /* silent — guide preview token fetch is optional */ });
 
     return () => {
       active = false;

@@ -94,7 +94,8 @@ describe("Fase 35 — aria-label nos campos sem rótulo associado", () => {
 
 const CATCHES: Array<[string, string, number?]> = [
   ["src/components/dashboard/OperationWorkspace.tsx", "preserve original block state if split recreation fails"],
-  ["src/components/dashboard/OperationWorkspace.tsx", "occupancy cache invalidation is best effort", 3],
+  // 3 da Fase 35 (dentro dos .finally) + 2 da Fase 38 (caminhos de erro).
+  ["src/components/dashboard/OperationWorkspace.tsx", "occupancy cache invalidation is best effort", 5],
   ["src/components/dashboard/ManualCleaningButton.tsx", "query invalidation failure is non-blocking"],
   ["src/components/stakeholders/AirbnbAccountFlow.tsx", "status check retried on next poll cycle"],
   ["src/components/ui/error-boundary.tsx", "telemetry reporting failure must not break error boundary fallback"],

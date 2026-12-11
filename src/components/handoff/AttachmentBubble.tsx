@@ -59,7 +59,7 @@ export function AttachmentBubble({ attachment }: { attachment: AttachmentInfo })
         objectUrl = URL.createObjectURL(new Blob([bytes], { type: res.mime }));
         setResolvedUrl(objectUrl);
       })
-      .catch(() => {})
+      .catch(() => { /* silent — attachment preview download may fail or be offline */ })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });

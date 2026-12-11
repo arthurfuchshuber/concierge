@@ -80,7 +80,7 @@ export function aguardarRegistroDeCache(): Promise<void> {
   // pessoa veria "Erro ao ativar notificações" por causa do cache — que não
   // tem nada a ver com push. O registro do cache nunca pode atrapalhar o
   // caminho feliz do botão Ativar.
-  return (registroEmAndamento ?? Promise.resolve()).catch(() => {});
+  return (registroEmAndamento ?? Promise.resolve()).catch(() => { /* silent — offline cache registration must not block push activation */ });
 }
 
 export async function registrarCacheOffline(): Promise<void> {

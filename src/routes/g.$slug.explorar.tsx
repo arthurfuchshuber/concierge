@@ -451,7 +451,7 @@ function ExplorePage() {
         guestPhone: rec?.phone ?? null,
         pagePath,
       },
-    }).catch(() => {});
+    }).catch(() => { /* silent — best-effort guide explore access analytics */ });
   }, [slug, activeKey, trackEvent]);
 
 

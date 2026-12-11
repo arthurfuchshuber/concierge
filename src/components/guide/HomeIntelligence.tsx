@@ -206,7 +206,7 @@ export function HomeIntelligence({
     (slug ? ensureGuidePass(slug, { name: guestName, code: reservationCode }) : Promise.resolve(null))
       .then((pass) => dailyFn({ data: { propertyId, lang, pass } }))
       .then((r) => alive && setTip(r))
-      .catch(() => {})
+      .catch(() => { /* silent — daily tip fetch is optional */ })
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
@@ -219,7 +219,7 @@ export function HomeIntelligence({
     const tick = () => {
       liveWeatherFn({ data: { propertyId, fromDate: checkinDate ?? undefined } })
         .then((w) => alive && w && setLive(w))
-        .catch(() => {})
+        .catch(() => { /* silent — live weather fetch is optional */ })
         .finally(() => alive && setWeatherLoading(false));
     };
     tick();
