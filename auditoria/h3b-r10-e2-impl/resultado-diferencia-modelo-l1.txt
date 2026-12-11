@@ -1,0 +1,5 @@
+textos 36724 x 2 campos
+VERSAO=160000 difere do pc1r3_ref: 0
+VERSAO=170000 difere em texto com \v: 622
+VERSAO=170000 difere em texto SEM \v: 0
+RESULTADO	OK
