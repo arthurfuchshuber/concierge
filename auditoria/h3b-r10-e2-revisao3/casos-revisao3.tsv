@@ -1,0 +1,45 @@
+id	grupo	campo	coluna	texto	candidata	esperado_estado	esperado_regra	esperado_texto	esperado_cm	metadados_original	segredo	deve_aparecer	justificativa
+LX-01	LX	qual		(x = 'a' -- c{{NL}}'b')	-	OMITIDO_PC1	R4d	OM	null	-			continuação: o scan.l junta 'a' e 'b' atravessando o comentário de linha (contraexemplo P1-01)
+LX-02	LX	qual		(x = 'a'{{NL}}-- c{{NL}}'b')	-	OMITIDO_PC1	R4d	OM	null	-			continuação com o comentário numa linha própria
+LX-03	LX	qual		(x = 'a' /* c */{{NL}}'b')	-	MASCARADO_PC1	R6	(x = 'a' /* comentário omitido */{{NL}}'b')	1	-			comentário de bloco NÃO participa da continuação (o PostgreSQL dá erro de sintaxe); léxico: dois literais
+LX-04	LX	qual		(x = E'a' -- c{{NL}}'b')	-	OMITIDO_PC1	R4d	OM	null	-			continuação também vale para E''
+LX-05	LX	column_default		B'01' -- c{{NL}}'1'	-	OMITIDO_PC1	R4d	OM	null	-			continuação de B''
+LX-06	LX	column_default		X'0F' -- c{{NL}}'F'	-	OMITIDO_PC1	R4d	OM	null	-			continuação de X''
+LX-07	LX	qual		(x = U&'a' -- c{{NL}}'b')	-	OMITIDO_PC1	R4d	OM	null	-			continuação de U&''
+LX-08	LX	qual		(v = 'a' -- sk_live_lx08segredo{{NL}}'b')	-	OMITIDO_PC1	R4d	OM	null	-	sk_live_lx08segredo		segredo dentro do comentário que fica dentro da continuação
+LX-09	LX	qual		(x = 'a' -- c{{CR}}{{NL}}'b')	-	OMITIDO_PC1	R4d	OM	null	-			continuação com CRLF
+LX-10	LX	qual		(x = 'a' -- c{{NL}}  -- d{{NL}}'b')	-	OMITIDO_PC1	R4d	OM	null	-			dois comentários dentro da mesma continuação
+LX-11	LX	qual		(x = 'a'{{NL}}'b') -- fim	-	MASCARADO_PC1	R6	(x = 'a'{{NL}}'b') -- comentário omitido	1	-			continuação sem comentário dentro; comentário fora dela
+LX-12	LX	qual		(x = 'a' -- c{{NL}}|| 'b')	-	MASCARADO_PC1	R6	(x = 'a' -- comentário omitido{{NL}}|| 'b')	1	-			próximo token não é aspa: não há continuação
+LX-13	LX	qual		(x+--c{{NL}}1 > 0)	-	MASCARADO_PC1	R6	(x+-- comentário omitido{{NL}}1 > 0)	1	-			operador termina antes de --
+LX-14	LX	qual		(x*/*c*/1 > 0)	-	MASCARADO_PC1	R6	(x*/* comentário omitido */1 > 0)	1	-			operador termina antes de /*
+LX-15	LX	qual		(x<--c{{NL}}1)	-	MASCARADO_PC1	R6	(x<-- comentário omitido{{NL}}1)	1	-			< seguido de comentário
+LX-16	LX	qual		("a--b" = 1) -- c	-	MASCARADO_PC1	R6	("a--b" = 1) -- comentário omitido	1	-			-- dentro de identificador entre aspas não é comentário
+LX-17	LX	qual		(x = 'a\' -- c{{NL}}'b')	-	OMITIDO_PC1	R3	OM	null	-			barra invertida: leitura on e off diferem
+LX-18	LX	qual		(x = $a$--x$a$) -- c	-	MASCARADO_PC1	R6	(x = $a$--x$a$) -- comentário omitido	1	-			-- dentro de literal dólar não é comentário
+LX-19	LX	qual		(x = 1--c{{NL}})	-	MASCARADO_PC1	R6	(x = 1-- comentário omitido{{NL}})	1	-			número seguido de comentário
+LX-20	LX	qual		(x = 0x1F--c{{NL}})	-	MASCARADO_PC1	R6	(x = 0x1F-- comentário omitido{{NL}})	1	-			inteiro hexadecimal (PG 16) seguido de comentário
+LX-21	LX	definicao		CREATE OR REPLACE FUNCTION public.f(){{NL}} RETURNS text{{NL}} LANGUAGE sql{{NL}}AS $function$select 'a' -- c{{NL}}'b'$function${{NL}}	-	OMITIDO_PC1	R4d	OM	null	-			continuação com comentário dentro do corpo da função
+LX-22	LX	qual		(U&"d!0061t" UESCAPE '!' = 1) -- c	-	MASCARADO_PC1	R6	(U&"d!0061t" UESCAPE '!' = 1) -- comentário omitido	1	-			UESCAPE
+LX-23	LX	qual		(x = '*/') /* a /* b */ c */	-	OMITIDO_PC1	R4	OM	null	-			comentário aninhado (regra R4 inalterada)
+LX-24	LX	qual		(x = 'a' -- c{{NL}}E'b')	-	MASCARADO_PC1	R6	(x = 'a' -- comentário omitido{{NL}}E'b')	1	-			continuação exige aspa simples pura: E'b' começa outro token
+LX-25	LX	qual		(x = 'a'   -- c{{NL}}{{NL}}'b')	-	OMITIDO_PC1	R4d	OM	null	-			continuação com linha em branco entre as partes
+LX-26	LX	qual		(x = 'a' -- c{{NL}}  'b' -- d{{NL}}'c')	-	OMITIDO_PC1	R4d	OM	null	-			continuação de três partes
+IN-01	IN	definicao		CREATE OR REPLACE FUNCTION public.f(){{NL}} RETURNS text{{NL}} LANGUAGE sql{{NL}}AS $function$-- FUNCTION get_api_key({{NL}}select 'tok_in01_valor'$function${{NL}}	-	-	-	-	-	sql|t|-	tok_in01_valor	-- comentário omitido	contraexemplo P3 do auditor: o comentário dá todos_literais=true no original; sem ele, a cadeia não mascararia o literal
+IN-02	IN	definicao		CREATE OR REPLACE FUNCTION public.f(){{NL}} RETURNS text{{NL}} LANGUAGE sql{{NL}}AS $function$select 'tok_in02_valor' -- it's{{NL}}$function${{NL}}	-	-	-	-	-	texto|f|comentário de linha com aspas em número ímpar ou nome sensível com separador	tok_in02_valor	-- comentário omitido	motivo do modo texto vem de aspas no comentário: o original vai ao modo texto, e a emulação tem de manter
+IN-03	IN	definicao		CREATE OR REPLACE FUNCTION public.f(){{NL}} RETURNS text{{NL}} LANGUAGE sql{{NL}}AS $function$select 'tok_in03_valor' -- [omitido x]{{NL}}$function${{NL}}	-	-	-	-	-	texto|f|texto já contém a marca [omitido	tok_in03_valor	-- comentário omitido	motivo "texto já contém a marca" vem só do comentário
+IN-04	IN	definicao		CREATE OR REPLACE FUNCTION public.f(){{NL}} RETURNS text{{NL}} LANGUAGE sql{{NL}}AS $function$/* FUNCTION get_api_key( */ select 'tok_in04_valor'$function${{NL}}	-	-	-	-	-	texto|t|comentário de bloco	tok_in04_valor	/* comentário omitido */	comentário de bloco: original em modo texto com todos_literais; omitido inteiro pela regra de modo texto sensível
+IN-05	IN	column_default	api_token	'tok_in05_valor'::text -- c	-	-	-	-	-	sql|t|-	tok_in05_valor	-- comentário omitido	todos_literais pela coluna irmã (não depende do texto): continua verdadeiro
+IN-06	IN	qual		(nome = 'publico') -- FUNCTION get_api_key(	-	-	-	-	-	sql|f|-		'publico'	controle: todos_literais só olha FUNCTION no código; aqui o campo é qual e o literal não é sensível; deve permanecer
+AL3-01	AL3	-		v := 'tok_al1x' || v_s; -- nota	v := '[omitido]' || v_s; -- comentário omitido	INDETERMINADO	comentario_nao_verificavel	-	-	-			marcador exato, mesmo tipo e posição, literal coberto
+AL3-02	AL3	-		v := 'tok_al2x' || v_s; -- nota	v := '[omitido]' || v_s; /* comentário omitido */	INDETERMINADO	comentario_divergente	-	-	-			marcador de bloco no lugar de comentário de linha
+AL3-03	AL3	-		v := 'tok_al3x' -- nota{{NL}}|| v_s;	v := '[omitido]'{{NL}}|| v_s; -- comentário omitido	INDETERMINADO	comentario_divergente	-	-	-			marcador movido para outro intervalo entre tokens
+AL3-04	AL3	-		v := 'tok_al4x' || v_s; -- nota	v := '[omitido]' || v_s; -- nota	INDETERMINADO	comentario_nao_verificavel	-	-	-			comentário original intacto na candidata (regra anterior)
+AL3-05	AL3	-		v := 'tok_al5x' || v_s; -- nota	v := '[omitido]' || v_s; -- comentário omitido x	INDETERMINADO	comentario_divergente	-	-	-			marcador com texto a mais
+AL3-06	AL3	-		v := 'tok_al6x' || v_s; -- nota	v := 'tok_al6x' || v_s; -- comentário omitido	R9_NAO_COBRE	-	-	-	-			marcador exato mas literal visível: nunca R9_COBRE
+AL3-07	AL3	-		v := 1; -- nota	v := 1; -- comentário omitido	SEM_ANOTACAO	-	-	-	-			sem literal contado
+AL3-08	AL3	-		v := 'tok_al8x' || v_s;	v := '[omitido]' || v_s; -- comentário omitido	INDETERMINADO	comentario_divergente	-	-	-			marcador onde o original não tinha comentário
+AL3-09	AL3	-		v := 'tok_al9x' || v_s; -- a{{NL}}/* b */	v := '[omitido]' || v_s; -- comentário omitido{{NL}}/* comentário omitido */	INDETERMINADO	comentario_nao_verificavel	-	-	-			dois comentários, ambos trocados pelo marcador do mesmo tipo
+AL3-10	AL3	-		v := 'tok_a10x' || v_s; -- a{{NL}}/* b */	v := '[omitido]' || v_s; -- comentário omitido{{NL}}/* c */	INDETERMINADO	comentario_divergente	-	-	-			um trocado pelo marcador e outro alterado
+AL3-11	AL3	-		v := 'tok_a11x' || v_s; -- nota	v := '[omitido]' || v_s; -- COMENTÁRIO OMITIDO	INDETERMINADO	comentario_divergente	-	-	-			marcador em maiúsculas não é o marcador
+AL3-12	AL3	-		v := 'tok_a12x' || v_s; -- nota	v := 'tok_a12y' || v_s; -- comentário omitido	INDETERMINADO	literal_divergente	-	-	-			marcador exato e literal diferente do original

@@ -1,0 +1,4 @@
+comment = 'oraculo de teste: lexer real'
+default_version = '1.0'
+module_pathname = '$libdir/pgscan'
+relocatable = true
