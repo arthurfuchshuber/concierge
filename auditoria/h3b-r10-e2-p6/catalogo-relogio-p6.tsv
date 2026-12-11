@@ -1,0 +1,15 @@
+id	fixture	bloco	consulta	caminho	depende_de	regra
+R1	t9,tr	3	Q15	resultado[0].data_de_referencia_america_sao_paulo	(now() at time zone 'America/Sao_Paulo')::date	igual ao oráculo de relógio (hoje_sp)
+R2	t9,tr	3	Q15	resultado[0].data_do_servidor_do_banco	current_date no fuso da sessão (Etc/UTC)	igual ao oráculo de relógio (data_servidor)
+R3	t9,tr	3	Q15	resultado[0].leitura1_* (10 campos)	hoje_sp por checkin_date <= hoje e checkout_date < hoje (substituidas)	igual ao oráculo de relógio (recalculado com SQL próprio, sem funções de janela)
+R4	t9,tr	3	Q15	resultado[0].leitura2_adiadas_linhas_sem_corte, leitura2_excede_limite, leitura2_candidatas_a_cura	hoje_sp por checkout_date > hoje	igual ao oráculo de relógio
+R5	t9,tr	3	Q15	colunas linhas e tamanho_caracteres	derivadas do resultado	recalculadas a partir do resultado esperado
+R6	t9,tr	4	Q13c	resultado (conjunto de grupos jobid,status)	start_time >= now() - 24 h	um elemento por grupo do oráculo, copiado da referência (jobid, jobname mascarado, status); execucoes e maior_duracao do oráculo; grupo do oráculo sem elemento na referência = FALHA
+R7	t9,tr	4	Q13c	colunas linhas, tamanho_caracteres, textos_alterados_pela_mascara, textos_nao_exibidos_integralmente	derivadas do resultado	recalculadas: caminhos de mascaramento da referência só dos elementos mantidos, renumerados
+D1	tr	3	Q10	resultado[*].ultimo	deslocamento da fixture (D dias em public)	referência + D dias exatos
+D2	tr	3	Q10b	resultado[*].ultimo	deslocamento da fixture (D dias em public)	referência + D dias exatos
+D3	tr	4	Q13b	resultado[*].start_time, resultado[*].end_time	deslocamento do cron (dt em segundos inteiros)	referência + dt exato
+D4	tr	4	Q15c	resultado[1].banco	nome do banco da fixture	referência t9 trocado por tr só neste caminho
+V1	t9	3	Q10, Q10b	(validade)	janela de 30 dias	min(reservation_events.created_at) >= now() - 30 dias; senão o t9 está fora da validade e o comparador FALHA (o tr continua cobrindo)
+V2	t9,tr	-	-	(estabilidade)	relógio	oráculo antes e depois das execuções do banco idênticos; senão FALHA (virada de dia durante a execução)
+V3	tr	-	-	(fixture)	deslocamento	cada coluna date/timestamp de public no tr = t9 + D e cron.job_run_details no tr = t9 + dt (md5 por coluna); senão FALHA

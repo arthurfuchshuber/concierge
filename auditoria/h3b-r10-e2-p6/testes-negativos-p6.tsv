@@ -1,0 +1,30 @@
+id	descricao	esperado_novo	motivo_esperado	esperado_antigo
+C1	contraexemplo do GPT: data de Q10[0].ultimo no tr alterada (+1 dia), consulta sem relógio	FALHA	bloco3 (tr)	OK
+C2	contraexemplo do GPT: Q15 do t9 com limite_assumido 1000 -> 1001 (campo sem relógio)	FALHA	bloco3 (t9)	OK
+T01a	data de Q10b[0].ultimo alterada (-1 dia) no t9	FALHA	bloco3 (t9)	FALHA
+T01b	data de Q10b[0].ultimo alterada (-1 dia) no tr	FALHA	bloco3 (tr)	OK
+T02a	timestamp Q13b[0].end_time +1 s no t9	FALHA	bloco4 (t9)	FALHA
+T02b	timestamp Q13b[0].end_time +1 s no tr	FALHA	bloco4 (tr)	OK
+T03a	campo sem relógio da Q15 (fuso_da_sessao_do_banco) alterado no t9	FALHA	bloco3 (t9)	OK
+T03b	campo sem relógio da Q15 (fuso_da_sessao_do_banco) alterado no tr	FALHA	bloco3 (tr)	FALHA
+T04a	campo sem relógio da Q13c (status do jobid 1) alterado no tr	FALHA	bloco4 (tr)	FALHA
+T04b	campo sem relógio da Q13c (jobname) alterado no t9 com janela simulada coerente no oráculo	FALHA	bloco4 (t9)	OK
+T05a	campo de relógio da Q15 (data_do_servidor_do_banco +1 dia) alterado só na saída do t9	FALHA	bloco3 (t9)	OK
+T05b	campo de relógio da Q15 (leitura2_adiadas_linhas_sem_corte 0 -> 1) alterado só na saída do t9	FALHA	bloco3 (t9)	OK
+T05c	campo de relógio da Q15 (data_de_referencia_america_sao_paulo +1 dia) alterado só na saída do tr	FALHA	bloco3 (tr)	OK
+T06a	Q13c do t9 ganha elemento da referência sem apoio do oráculo	FALHA	bloco4 (t9)	OK
+T06b	Q13c do tr com execucoes 1 -> 2 no jobid 1	FALHA	bloco4 (tr)	FALHA
+T07a	variação válida: oráculo do t9 (antes e depois) e Q15 com data do dia seguinte, coerentes	OK	-	OK
+T07b	variação válida: oráculo do t9 com o grupo (1, succeeded) na janela e Q13c com o elemento correspondente	OK	-	OK
+T07c	variação válida: oráculo do t9 com o grupo (5, failed) e Q13c com o elemento mascarado renumerado (caminho 0.jobname)	OK	-	OK
+T08a	sequência de consultas trocada (Q11 <-> Q12) no bloco 3 do t9	FALHA	bloco3 (t9)	FALHA
+T08b	sequência de consultas trocada (Q13a <-> Q13b) no bloco 4 do tr	FALHA	bloco4 (tr)	FALHA
+T09a	linha removida (Q13a) no bloco 4 do t9	FALHA	bloco4 (t9)	FALHA
+T09b	linha removida (Q15) no bloco 3 do tr	FALHA	bloco3 (tr)	FALHA
+T10	segredo semeado injetado, uma saída por vez: 4 blocos do t9 e 2 do tr, on e off (12 variantes)	FALHA	segredo	FALHA
+T11	relógio instável: oráculo do t9 antes difere do depois	FALHA	relogio t9	OK
+T12	fixture tr não uniforme: conferência de deslocamento de uma coluna falha	FALHA	fixture tr	OK
+T13	t9 fora da validade V1 (eventos fora da janela de 30 dias)	FALHA	validade t9	OK
+T14	suíte R9 com 1 caractere a mais	FALHA	suite-r9	FALHA
+T15	Q1 do bloco 1 alterada (1 caractere)	FALHA	bloco1 (t9)	FALHA
+N0	controle: nenhuma alteração	OK	-	OK
