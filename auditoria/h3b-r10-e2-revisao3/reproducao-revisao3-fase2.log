@@ -1,0 +1,17 @@
+== revisão 3 · 7c37cce0bc1117043fedda2a5b6b30b3fcb46dfb · modo estrito · 2026-12-11T17:35:29Z
+PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+OK   pasta do adendo intacta (SHA256SUMS da revisão 2)
+OK   oráculo do lexer instalado (t_lexer)
+OK   casos LX/CX3/AL3 vigentes (congelado + corretivo)
+OK   P3 integração IN (on/off) + mutante EM1
+OK   P1 diferencial modelo x lexer real: 0 divergência
+OK   P2/TA-11 fuzz estrutural com lexer real e mutantes
+OK   P2/P3 remedição oráculo e blocos
+OK   P5 supersedes e NC
+OK   P4 R-ALIN-19 nos 734 pares reais
+OK   P6 linha de base v2 (PG local)
+OK   P6 testes negativos
+OK   resultados regenerados idênticos aos commitados
+OK   SHA256SUMS da pasta
+== falhas: 0
+FIM 0
