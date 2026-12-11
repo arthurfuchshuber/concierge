@@ -2,7 +2,8 @@
 # conferida das bases congeladas. Nada é escrito fora desta pasta; as bases não são editadas.
 # Etapas: C1 (lexer E1 dentro do motor, trecho intacto desde dd1adf9) e C2 (regras da PC-1r e varredura independente,
 # texto em c2sql.py, CTEs pc1_versao .. pc1_res). Nesta etapa nenhuma CTE da R9 lê pc1_res (a saída do motor não muda).
-# Componentes seguintes entram aqui, um por vez.
+# C3 (PC1-I2, texto em c3sql.py, CTEs pc1_i2_* / pc1i_* / pc1_t*, saída pc1_i2_res) com ligação provisória vazia à
+# cadeia (pc1_i2_cadeia), ligada de fato em C4. Componentes seguintes entram aqui, um por vez.
 # Uso: python3 -I -B build-pc1.py   (na pasta auditoria/h3b-r10-e2-impl/)
 import hashlib, os, sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -13,6 +14,8 @@ SHA = {'engine.sql': '43502ea50762efe7560f3cb013195e0549498f5c523a55b5db935d5fd7
 A_ = '-- ===== MOTOR DE PROTEÇÃO'; Z_ = '-- ===== FIM DO MOTOR ====='
 INI = '-- >>> PC1-C1 LEXER E1 (início)'; FIM = '-- <<< PC1-C1 LEXER E1 (fim)'
 INI2 = '-- >>> PC1-C2 REGRAS PC-1r (início)'; FIM2 = '-- <<< PC1-C2 REGRAS PC-1r (fim)'
+INI3L = '-- >>> PC1-C3 LIGAÇÃO PROVISÓRIA (início)'; FIM3L = '-- <<< PC1-C3 LIGAÇÃO PROVISÓRIA (fim)'
+INI3 = '-- >>> PC1-C3 REINSERÇÃO PC1-I2 (início)'; FIM3 = '-- <<< PC1-C3 REINSERÇÃO PC1-I2 (fim)'
 
 def le(p, nome):
     b = open(p, 'rb').read(); h = hashlib.sha256(b).hexdigest()
@@ -55,6 +58,8 @@ def lexer_c1():
     assert 'sb_' not in L and 'entradas_sombra' not in L and 'candidata' not in L
     return L
 
+LIGACAO_C3 = "pc1_i2_cadeia as (\n  select e.id, e.caminho, null::text as saida_cadeia from pc1_entrada e where false\n)"
+
 ENTRADA_C1 = """-- PC1 · entrada do lexer (D-L1-7): só campos SQL cujo texto tem '--' ou '/*'; os demais seguem a R9 sem mudança.
 pc1_entrada as (
   select t.id, t.caminho, t.original as texto
@@ -71,15 +76,24 @@ def motor():
     bloco += (INI2 + '\n-- Gerado por build-pc1.py com c2sql.py: regras R3, R4, R4b, R5, R4e (versão do servidor), R4c, R4d, R7, R6v,\n'
               '-- R6 da PC-1r (modelo pc1r_l1_ref.py) e varredura independente (D-L1-5). Saída: pc1_res. Nenhuma CTE da R9 a lê.\n'
               + c2sql.secao_c2() + ',\n' + FIM2 + '\n')
+    import c3sql
+    bloco += (INI3L + '\n-- Saída da cadeia da R9 sobre sem_comentarios(original). Em C3 fica VAZIA (nenhuma linha): a ligação real é C4.\n'
+              + LIGACAO_C3 + ',\n' + FIM3L + '\n')
+    bloco += (INI3 + '\n-- Gerado por build-pc1.py com c3sql.py: PC1-I2 (sem_comentarios, alinhamento U1/U2, inserção P1/P2, verificação\n'
+              '-- V1/V2/V3). Saída: pc1_i2_res. Nenhuma CTE da R9 a lê.\n' + c3sql.secao_c3(lexer_c1()) + ',\n' + FIM3 + '\n')
     ancora = "  from folhas f\n  where jsonb_typeof(f.valor) = 'string'\n),\n"
     eng = troca(eng, ancora, ancora + ENTRADA_C1 + '\n' + bloco)
     eng = troca(eng, '-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 =====',
-                '-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1+C2) =====')
+                '-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1+C2+C3) =====')
     return eng
 
 def trecho_lexer(eng):
     """o trecho entre os marcadores, como está no motor (usado pelos testes)."""
     return eng[eng.index(INI):eng.index(FIM) + len(FIM)]
+
+def trecho_c3(eng):
+    """o trecho C3 entre os marcadores, como está no motor (usado por testa-c3.py)."""
+    return eng[eng.index(INI3):eng.index(FIM3) + len(FIM3)]
 
 def trecho_c2(eng):
     """o trecho C2 entre os marcadores, como está no motor (usado por testa-c2.py)."""

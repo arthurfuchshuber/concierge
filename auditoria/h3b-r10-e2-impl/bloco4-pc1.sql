@@ -113,7 +113,7 @@ with recursive b0 as (
              'observacao', 'Variáveis de ambiente e arquivo de configuração do serviço PostgREST (por exemplo PGRST_DB_MAX_ROWS ou o campo Max rows do painel) não aparecem no banco. Ausência de valor acima não prova que não existe limite: o padrão do Supabase é 1000.')
          )
 ),
--- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1+C2) =====
+-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1+C2+C3) =====
 -- Percorre TODO texto do resultado (qualquer profundidade do JSON). Cada texto é lido em um de três modos:
 --   * modo texto: cadeia M1..M8 da revisão 6 mais os passos novos (E'' com escapes, $tag$, comparações,
 --     forma invertida, format/RAISE, funções de chave, PASSWORD, literais segmentados, propagação por || e por
@@ -550,6 +550,558 @@ pc1_res as (
            else 'R6' end as regra) r
 ),
 -- <<< PC1-C2 REGRAS PC-1r (fim)
+-- >>> PC1-C3 LIGAÇÃO PROVISÓRIA (início)
+-- Saída da cadeia da R9 sobre sem_comentarios(original). Em C3 fica VAZIA (nenhuma linha): a ligação real é C4.
+pc1_i2_cadeia as (
+  select e.id, e.caminho, null::text as saida_cadeia from pc1_entrada e where false
+),
+-- <<< PC1-C3 LIGAÇÃO PROVISÓRIA (fim)
+-- >>> PC1-C3 REINSERÇÃO PC1-I2 (início)
+-- Gerado por build-pc1.py com c3sql.py: PC1-I2 (sem_comentarios, alinhamento U1/U2, inserção P1/P2, verificação
+-- V1/V2/V3). Saída: pc1_i2_res. Nenhuma CTE da R9 a lê.
+pc1_i2_ent as (
+  select r.id, r.caminho, e.texto, r.caminho[cardinality(r.caminho)] = 'definicao' as defin
+  from pc1_res r join pc1_entrada e on e.id = r.id and e.caminho = r.caminho
+  where r.estado = 'MASCARADO_PC1'
+),
+-- [C3.1] sem_comentarios(original): linha -> '' (ou ' ' logo depois de CR); bloco -> ' ' se a saída não termina em espaço
+pc1_i2_t0 as (
+  select t.id, t.caminho, t.n, t.tok, t.tipo = 'comentario' as com,
+         sum(case when t.tipo <> 'comentario' then 1 else 0 end) over (partition by t.id, t.caminho order by t.n) as run
+  from pc1_tok t
+  where t.modo = 'on' and exists (select 1 from pc1_i2_ent i where i.id = t.id and i.caminho = t.caminho)
+),
+pc1_i2_t1 as (
+  select x.*, coalesce(max(case when not x.com then right(x.tok, 1) end) over (partition by x.id, x.caminho, x.run), '') as ult
+  from pc1_i2_t0 x
+),
+pc1_i2_t2 as (
+  select y.*, y.com and ((left(y.tok, 2) <> '--' and y.ult not in (' ', E'\t', E'\n', E'\r')) or (left(y.tok, 2) = '--' and y.ult = E'\r')) as poe
+  from pc1_i2_t1 y
+),
+pc1_i2_semc as (
+  select z.id, z.caminho,
+         string_agg(case when not z.com then z.tok when z.poe and z.rk = 1 then ' ' else '' end, '' order by z.n) as sem
+  from (select w.*, row_number() over (partition by w.id, w.caminho, w.run, w.poe order by w.n) as rk from pc1_i2_t2 w) z
+  group by z.id, z.caminho
+),
+-- [C3.2] textos a lexar: sem_comentarios ('#s') e saída da cadeia ('#c')
+pc1i_entrada as (
+  select s.id, s.caminho || array['#s'] as caminho, s.sem as texto
+  from pc1_i2_semc s join pc1_i2_cadeia c on c.id = s.id and c.caminho = s.caminho
+  where c.saida_cadeia not like '[omitido: %'
+  union all
+  select c.id, c.caminho || array['#c'], c.saida_cadeia
+  from pc1_i2_cadeia c join pc1_i2_ent i on i.id = c.id and i.caminho = c.caminho
+  where c.saida_cadeia not like '[omitido: %'
+),
+-- >>> cópia mecânica do lexer E1 de C1 (pc1_* -> pc1i_*)
+pc1i_lim(max_octetos, max_tokens, max_prof) as (values (262144, 50000, 64)),
+pc1i_ent as (
+  select e.id, e.caminho, e.texto,
+         e.texto is not null and octet_length(e.texto) <= (select l.max_octetos from pc1i_lim l) as lexavel
+  from pc1i_entrada e
+),
+-- [1] LÉXICO. Um padrão por entrada e por leitura (on = standard_conforming_strings ligado, off = desligado).
+-- As tags $tag$ presentes no texto viram alternativas próprias (sem retrorreferência). Alternância POSIX = maior
+-- casamento; a alternativa final '.' garante cobertura contígua (todo caractere cai em algum token).
+pc1i_tag as (
+  select e.id, e.caminho, e.texto,
+         coalesce((select string_agg(distinct
+                     E'\\$' || t.tag || E'\\$(?:[^$]|\\$(?!' || t.tag || E'\\$))*\\$' || t.tag || E'\\$', '|')
+                   from (select m[1] as tag
+                           from regexp_matches(e.texto, E'\\$((?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?)\\$', 'g') m) t
+                   where t.tag <> 'function'), '') as alt_tags
+  from pc1i_ent e
+  where e.lexavel
+),
+pc1i_pad as (
+  select t.id, t.caminho, t.texto, v.modo,
+         '('
+         || E'--[^\\n\\r]*'
+         || E'|/\\*(?:[^*]|\\*+[^*/])*\\*+/'
+         || E'|[Ee]''(?:[^''\\\\]|\\\\.|'''')*'''
+         || E'|[Uu]&''(?:[^'']|'''')*'''
+         || E'|[Uu]&"(?:[^"]|"")*"'
+         || E'|[BbXx]''[^'']*'''
+         || case v.modo when 'on' then E'|[Nn]?''(?:[^'']|'''')*'''
+                        else E'|[Nn]?''(?:[^''\\\\]|\\\\.|'''')*''' end
+         || case when t.alt_tags <> '' then '|' || t.alt_tags else '' end
+         || E'|\\$function\\$'
+         || E'|\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$'
+         || E'|\\$[0-9]+'
+         || E'|"(?:[^"]|"")*"'
+         || E'|0[xX][0-9A-Fa-f_]+|0[oO][0-7_]+|0[bB][01_]+'
+         || E'|[0-9][0-9_]*(?:[.][0-9_]*)?(?:[eE][+-]?[0-9]+)?|[.][0-9][0-9_]*(?:[eE][+-]?[0-9]+)?'
+         -- identificador: '$' interno é aceito, menos quando começa o delimitador $function$ (corpo de função C/SQL
+         -- colado ao delimitador, ex.: $function$pg_hmac$function$)
+         || E'|[A-Za-z_\\u0080-\\U0010FFFF](?:[A-Za-z0-9_\\u0080-\\U0010FFFF]|\\$(?!function\\$))*'
+         || E'|::|:=|=>|<>|!=|<=|>=|->>|->|#>>|#>|\\|\\||@>|<@|\\?\\||\\?&'
+         || E'|[ \\t\\n\\r\\f\\v]+'
+         || '|.)'
+         -- grupo 2: literal, identificador entre aspas ou comentário SEM FECHAMENTO (vai até o fim do texto; só vence
+         -- quando não há delimitador de fechamento, porque não pode atravessá-lo)
+         || '|('
+         || E'/\\*(?:[^*]|\\*+[^*/])*\\**$'
+         || E'|[Ee]''(?:[^''\\\\]|\\\\.|'''')*\\\\?$'
+         || E'|[Uu]&''(?:[^'']|'''')*$'
+         || E'|[Uu]&"(?:[^"]|"")*$'
+         || E'|[BbXx]''[^'']*$'
+         || case v.modo when 'on' then E'|[Nn]?''(?:[^'']|'''')*$'
+                        else E'|[Nn]?''(?:[^''\\\\]|\\\\.|'''')*\\\\?$' end
+         || E'|"(?:[^"]|"")*$'
+         || ')' as padrao
+  from pc1i_tag t
+  cross join (values ('on'), ('off')) v(modo)
+),
+pc1i_tok0 as (
+  select p.id, p.caminho, p.modo, m.n::int as n, coalesce(m.t[1], m.t[2]) as tok, m.t[2] is not null as aberto
+  from pc1i_pad p
+  cross join lateral regexp_matches(p.texto, p.padrao, 'g') with ordinality as m(t, n)
+),
+pc1i_tok as materialized (
+  select k.id, k.caminho, k.modo, k.n, k.tok,
+         (sum(length(k.tok)) over (partition by k.id, k.caminho, k.modo order by k.n) - length(k.tok) + 1)::int as pos,
+         case
+           when k.aberto and k.tok ~ '^/' then 'erro_comentario'
+           when k.aberto and k.tok ~ '^(?:[Uu]&)?"' then 'erro_ident_aberto'
+           when k.aberto then 'erro_literal_aberto'
+           when k.tok ~ E'^[ \\t\\n\\r\\f\\v]+$' then 'espaco'
+           when k.tok ~ '^--' then 'comentario'
+           when k.tok ~ '^/[*]' then 'comentario'
+           when k.tok = '$function$' then 'delim_funcao'
+           when k.tok ~ '^[$][0-9]+$' then 'parametro'
+           when k.tok = '$' then 'erro_dolar'
+           when k.tok ~ '^[$]'
+                and length(k.tok) >= 2 * length(substring(k.tok from '^[$]([^$]*)[$]')) + 4
+                and right(k.tok, length(substring(k.tok from '^[$]([^$]*)[$]')) + 2)
+                    = '$' || substring(k.tok from '^[$]([^$]*)[$]') || '$' then 'literal_dolar'
+           when k.tok ~ '^[$]' then 'erro_tag'
+           when k.tok = '''' then 'erro_aspa'
+           when k.tok ~ '^(?:[EeNnBbXx]|[Uu]&)?''' then 'literal'
+           when k.tok ~ '^[Uu]&"' then 'ident_unicode'
+           when k.tok = '"' then 'erro_aspas_duplas'
+           when k.tok ~ '^"' then 'ident_aspas'
+           when k.tok ~ '^[0-9.]' and k.tok ~ '[0-9]' then 'numero'
+           when k.tok ~ E'^[A-Za-z_\\u0080-\\U0010FFFF]' then 'identificador'
+           else 'operador'
+         end as tipo
+  from pc1i_tok0 k
+),
+pc1i_rec0 as (
+  select t.id, t.caminho, t.modo, string_agg(t.tok, '' order by t.n) as junta, count(*) as tokens
+  from pc1i_tok t group by t.id, t.caminho, t.modo
+),
+pc1i_rec as (
+  select e.id, e.caminho, v.modo, coalesce(r.junta, '') = e.texto as reconstroi, coalesce(r.tokens, 0) as tokens
+  from pc1i_ent e
+  cross join (values ('on'), ('off')) v(modo)
+  left join pc1i_rec0 r on r.id = e.id and r.caminho = e.caminho and r.modo = v.modo
+  where e.lexavel
+),
+-- <<< fim da cópia do lexer
+pc1_i2_lim as (
+  select e.id, e.caminho[1:cardinality(e.caminho) - 1] as caminho,
+         bool_or(not e.lexavel or exists (select 1 from pc1i_rec r where r.id = e.id and r.caminho = e.caminho and r.tokens > (select l.max_tokens from pc1i_lim l))) as fora
+  from pc1i_ent e group by e.id, e.caminho[1:cardinality(e.caminho) - 1]
+),
+-- [C3.3] unidades: tokens não espaço; '[' seguido do token 'omitido' até o primeiro ']' = uma unidade 'mask'
+pc1_i2_u0 as (
+  select t.id, t.caminho[1:cardinality(t.caminho) - 1] as caminho, t.caminho[cardinality(t.caminho)] as qual, t.n, t.tok, t.tipo,
+         case t.tipo when 'espaco' then 'esp' when 'comentario' then 'com' when 'delim_funcao' then 'delim' when 'parametro' then 'param' when 'literal_dolar' then 'lit' when 'literal' then 'lit' when 'ident_unicode' then 'qid' when 'ident_aspas' then 'qid' when 'numero' then 'num' when 'identificador' then 'ident' when 'operador' then 'op' else 'erro' end as kind,
+         t.tok = '[' and t.tipo = 'operador' and lead(t.tok) over (partition by t.id, t.caminho order by t.n) = 'omitido' as abre,
+         min(case when t.tok = ']' then t.n end) over (partition by t.id, t.caminho order by t.n rows between current row and unbounded following) as prox_fecha
+  from pc1i_tok t where t.modo = 'on'
+),
+pc1_i2_u1 as (
+  select u.*, min(case when u.abre then u.n end) over (partition by u.id, u.caminho, u.qual, u.prox_fecha) as ini_mask
+  from pc1_i2_u0 u
+),
+pc1_i2_u2 as (
+  select u.*, (u.ini_mask is not null and u.prox_fecha is not null and u.n >= u.ini_mask) as na_mask,
+         (u.ini_mask is not null and u.prox_fecha is not null and u.n = u.ini_mask) or
+           (not (u.ini_mask is not null and u.prox_fecha is not null and u.n >= u.ini_mask) and u.tipo <> 'espaco') as eh_unid
+  from pc1_i2_u1 u
+),
+pc1_i2_u3 as (
+  select u.*, sum(case when u.eh_unid then 1 else 0 end) over (partition by u.id, u.caminho, u.qual order by u.n) - case when u.eh_unid then 1 else 0 end as idx
+  from pc1_i2_u2 u
+),
+pc1_i2_unid as (
+  select u.id, u.caminho, u.qual, u.idx,
+         case when u.na_mask then 'mask' else u.kind end as kind,
+         case when u.na_mask then (select string_agg(v.tok, '' order by v.n) from pc1_i2_u0 v
+                                    where v.id = u.id and v.caminho = u.caminho and v.qual = u.qual and v.n between u.ini_mask and u.prox_fecha)
+              else u.tok end as tok
+  from pc1_i2_u3 u where u.eh_unid
+),
+pc1_i2_nunid as (
+  select e.id, e.caminho[1:cardinality(e.caminho) - 1] as caminho, e.caminho[cardinality(e.caminho)] as qual,
+         (select count(*) from pc1_i2_unid u where u.id = e.id and u.caminho = e.caminho[1:cardinality(e.caminho) - 1] and u.qual = e.caminho[cardinality(e.caminho)]) as nu,
+         exists (select 1 from pc1_i2_u0 u where u.id = e.id and u.caminho = e.caminho[1:cardinality(e.caminho) - 1] and u.qual = e.caminho[cardinality(e.caminho)]
+                   and u.abre and u.prox_fecha is null) as mask_aberta
+  from pc1i_ent e
+),
+pc1_i2_lac as (
+  select u.id, u.caminho, u.qual, u.idx as c, string_agg(u.tok, '' order by u.n) as w
+  from pc1_i2_u3 u where u.tipo = 'espaco' and not u.na_mask
+  group by u.id, u.caminho, u.qual, u.idx
+),
+-- U1/U2: mesmas unidades (literal da entrada pode virar literal ou mask na saída)
+pc1_i2_alin as (
+  select i.id, i.caminho,
+         coalesce((select a.mask_aberta or b.mask_aberta or a.nu <> b.nu from pc1_i2_nunid a, pc1_i2_nunid b
+                    where a.id = i.id and a.caminho = i.caminho and a.qual = '#s' and b.id = i.id and b.caminho = i.caminho and b.qual = '#c'), true) as u1,
+         exists (select 1 from pc1_i2_unid a join pc1_i2_unid b on b.id = a.id and b.caminho = a.caminho and b.qual = '#c' and b.idx = a.idx
+                  where a.id = i.id and a.caminho = i.caminho and a.qual = '#s'
+                    and not ((a.kind = 'lit' and b.kind in ('mask', 'lit')) or (a.kind = b.kind and a.tok = b.tok))) as u2
+  from pc1_i2_ent i
+),
+-- [C3.4] comentários do original: unidade anterior (contagem crua), nº de quebras e recuo na lacuna antes dele
+pc1_i2_c0 as (
+  select t.id, t.caminho, t.n, t.tok, t.tipo,
+         sum(case when t.tipo not in ('espaco', 'comentario') then 1 else 0 end) over (partition by t.id, t.caminho order by t.n) as u,
+         max(case when t.tipo not in ('espaco', 'comentario') then t.n end) over (partition by t.id, t.caminho order by t.n) as ult_unid
+  from pc1_tok t
+  where t.modo = 'on' and exists (select 1 from pc1_i2_ent i where i.id = t.id and i.caminho = t.caminho)
+),
+pc1_i2_coms as (
+  select c.id, c.caminho, row_number() over (partition by c.id, c.caminho order by c.n) as k, c.u as c, left(c.tok, 2) = '--' as linha,
+         array_length(g.p, 1) - 1 as nq, length(g.p[array_length(g.p, 1)]) as rec
+  from pc1_i2_c0 c
+  cross join lateral (select regexp_split_to_array(coalesce((select string_agg(x.tok, '' order by x.n) from pc1_i2_c0 x
+                                                               where x.id = c.id and x.caminho = c.caminho and x.tipo = 'espaco'
+                                                                 and x.n > coalesce(c.ult_unid, 0) and x.n < c.n), ''), E'\r\n|\r|\n') as p) g
+  where c.tipo = 'comentario'
+),
+-- quebras de cada lacuna da saída da cadeia: posição logo depois de cada quebra (CRLF conta uma vez)
+pc1_i2_qb as (
+  select l.id, l.caminho, l.c, q.k, q.p
+  from pc1_i2_lac l cross join lateral (
+    select row_number() over (order by m.o) as k, sum(length(m.t[1])) over (order by m.o) as p, m.t[1] ~ E'^[\r\n]' as qb
+    from regexp_matches(l.w, E'(\r\n|\r|\n|[^\r\n]+)', 'g') with ordinality m(t, o)) q0
+  cross join lateral (select q0.k, q0.p) q
+  where l.qual = '#c' and q0.qb
+),
+pc1_i2_qb2 as (
+  select q.id, q.caminho, q.c, row_number() over (partition by q.id, q.caminho, q.c order by q.k) as k, q.p from pc1_i2_qb q
+),
+-- [C3.5] inserção (P1/P2), comentário a comentário, com a posição do marcador anterior na mesma lacuna (CTE recursiva)
+pc1_i2_rec as (
+  select c.id, c.caminho, c.k, c.c, c.linha, s.j, s.falha
+  from pc1_i2_coms c
+  cross join lateral (select case when c.c > nb.nu then 'IDX_lacuna_inexistente'
+                   when c.nq > qn.nq_lac then 'P1_quebras_de_linha_a_menos_na_lacuna'
+                   when c.linha and c.c <> nb.nu and not exists (select 1 from pc1_i2_qb2 q where q.id = c.id and q.caminho = c.caminho and q.c = c.c and q.p - 1 >= j2.j)
+                     then 'P2_marcador_de_linha_sem_quebra_depois' end as falha, j2.j
+    from (select n.nu from pc1_i2_nunid n where n.id = c.id and n.caminho = c.caminho and n.qual = '#c') nb
+    cross join lateral (select coalesce((select l.w from pc1_i2_lac l where l.id = c.id and l.caminho = c.caminho and l.qual = '#c' and l.c = c.c), '') as w) lw
+    cross join lateral (select count(*) as nq_lac from pc1_i2_qb2 q where q.id = c.id and q.caminho = c.caminho and q.c = c.c) qn
+    cross join lateral (select coalesce((select q.p from pc1_i2_qb2 q where q.id = c.id and q.caminho = c.caminho and q.c = c.c and q.k = c.nq), 0)::int as p0) p0
+    cross join lateral (select (p0.p0 + least(c.rec, length(substring(substr(lw.w, p0.p0 + 1) from E'^[ \t]*'))))::int as j0) j0
+    cross join lateral (select case when null::int = c.c and null::int > j0.j0 then null::int else j0.j0 end as j1) j1
+    cross join lateral (select case when c.linha then j1.j1 + length(substring(substr(lw.w, j1.j1 + 1) from E'^[ \t\f]*')) else j1.j1 end as j) j2) s
+  where c.k = 1
+  union all
+  select c.id, c.caminho, c.k, c.c, c.linha, s.j, s.falha
+  from pc1_i2_rec r
+  join pc1_i2_coms c on c.id = r.id and c.caminho = r.caminho and c.k = r.k + 1
+  cross join lateral (select case when c.c > nb.nu then 'IDX_lacuna_inexistente'
+                   when c.nq > qn.nq_lac then 'P1_quebras_de_linha_a_menos_na_lacuna'
+                   when c.linha and c.c <> nb.nu and not exists (select 1 from pc1_i2_qb2 q where q.id = c.id and q.caminho = c.caminho and q.c = c.c and q.p - 1 >= j2.j)
+                     then 'P2_marcador_de_linha_sem_quebra_depois' end as falha, j2.j
+    from (select n.nu from pc1_i2_nunid n where n.id = c.id and n.caminho = c.caminho and n.qual = '#c') nb
+    cross join lateral (select coalesce((select l.w from pc1_i2_lac l where l.id = c.id and l.caminho = c.caminho and l.qual = '#c' and l.c = c.c), '') as w) lw
+    cross join lateral (select count(*) as nq_lac from pc1_i2_qb2 q where q.id = c.id and q.caminho = c.caminho and q.c = c.c) qn
+    cross join lateral (select coalesce((select q.p from pc1_i2_qb2 q where q.id = c.id and q.caminho = c.caminho and q.c = c.c and q.k = c.nq), 0)::int as p0) p0
+    cross join lateral (select (p0.p0 + least(c.rec, length(substring(substr(lw.w, p0.p0 + 1) from E'^[ \t]*'))))::int as j0) j0
+    cross join lateral (select case when r.c = c.c and r.j > j0.j0 then r.j else j0.j0 end as j1) j1
+    cross join lateral (select case when c.linha then j1.j1 + length(substring(substr(lw.w, j1.j1 + 1) from E'^[ \t\f]*')) else j1.j1 end as j) j2) s
+  where r.falha is null
+),
+pc1_i2_pfalha as (
+  select r.id, r.caminho, (array_agg(r.falha order by r.k) filter (where r.falha is not null))[1] as falha
+  from pc1_i2_rec r group by r.id, r.caminho
+),
+-- [C3.6] montagem: lacunas da saída da cadeia com os marcadores + unidades da saída da cadeia
+pc1_i2_pecas as (
+  select g.id, g.caminho, g.c, 0 as ord, x.pk, x.peca
+  from (select n.id, n.caminho, gs.c from pc1_i2_nunid n cross join lateral generate_series(0, n.nu::int) gs(c) where n.qual = '#c') g
+  cross join lateral (
+    select coalesce((select l.w from pc1_i2_lac l where l.id = g.id and l.caminho = g.caminho and l.qual = '#c' and l.c = g.c), '') as w) lw
+  cross join lateral (
+    select r.k as pk, substr(lw.w, coalesce(lag(r.j) over (order by r.k), 0) + 1, r.j - coalesce(lag(r.j) over (order by r.k), 0))
+                      || case when r.linha then E'-- comentário omitido' else E'/* comentário omitido */' end as peca
+    from pc1_i2_rec r where r.id = g.id and r.caminho = g.caminho and r.c = g.c
+    union all
+    select 2147483647, substr(lw.w, coalesce((select max(r.j) from pc1_i2_rec r where r.id = g.id and r.caminho = g.caminho and r.c = g.c), 0) + 1)) x
+  union all
+  select u.id, u.caminho, u.idx, 1, 0, u.tok from pc1_i2_unid u where u.qual = '#c'
+),
+pc1_i2_final as (
+  select p.id, p.caminho, string_agg(p.peca, '' order by p.c, p.ord, p.pk) as final
+  from pc1_i2_pecas p group by p.id, p.caminho
+),
+pc1_i2_pre as (
+  select i.id, i.caminho, i.texto, i.defin, cd.saida_cadeia, f.final,
+         case
+           when cd.saida_cadeia is null then null
+           when cd.saida_cadeia like '[omitido: %' then 'cadeia_omitiu'
+           when coalesce(lm.fora, true) then 'LIM_lexer'
+           when al.u1 then 'U1_unidades_nao_alinham'
+           when al.u2 then 'U2_unidade_nao_literal_mudou'
+           when pf.falha is not null then pf.falha
+         end as motivo_pre
+  from pc1_i2_ent i
+  left join pc1_i2_cadeia cd on cd.id = i.id and cd.caminho = i.caminho
+  left join pc1_i2_lim lm on lm.id = i.id and lm.caminho = i.caminho
+  left join pc1_i2_alin al on al.id = i.id and al.caminho = i.caminho
+  left join pc1_i2_pfalha pf on pf.id = i.id and pf.caminho = i.caminho
+  left join pc1_i2_final f on f.id = i.id and f.caminho = i.caminho
+),
+-- [C3.7] verificação final V1/V2/V3 (cópia mecânica da varredura de C2)
+pc1_tjob as (
+  select p.id, p.caminho, 'f'::text as fonte, v.modo, p.defin, 0::bigint as base, p.final as texto
+  from pc1_i2_pre p cross join (values ('on'), ('off')) v(modo) where p.saida_cadeia is not null and p.motivo_pre is null
+  union all
+  select p.id, p.caminho, 'c'::text, v.modo, p.defin, 0::bigint, p.saida_cadeia
+  from pc1_i2_pre p cross join (values ('on'), ('off')) v(modo) where p.saida_cadeia is not null and p.motivo_pre is null
+),
+pc1_t0_pad as (
+  select j.id, j.caminho, j.fonte, j.modo, j.defin, j.base, j.texto,
+         position('/*' in j.texto) > 0 and position('/*' in substr(j.texto, position('/*' in j.texto) + 2)) > 0 as multi,
+         case when not (select v.v17 from pc1_versao v) and j.modo = 'on' then E'(--[^\\n\\r]*|/\\*(?:[^*]|\\*+[^*/])*\\*+/|[Ee]''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Uu]&''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[BbXx]''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[Nn]?''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|(?:[Uu]&)?"(?:[^"]|"")*"|\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$|\\$[0-9]+[A-Za-z_\\u0080-\\U0010FFFF]|\\$[0-9]+|[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:[0-9](?:_?[0-9])*(?:\\.(?:[0-9](?:_?[0-9])*)?)?|\\.[0-9](?:_?[0-9])*)[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[ \\t\\n\\r\\f]+|.' || coalesce((select string_agg(distinct E'|\\$' || q.p || E'\\$(?:[^$]|\\$(?!' || q.p || E'\\$))*\\$' || q.p || E'\\$', '')
+                    from (select s.p, s.k, count(*) over () as n from regexp_split_to_table(j.texto, E'\\$') with ordinality s(p, k)) q
+                    where q.k > 1 and q.k < q.n and q.p ~ E'^(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?$'), '') || E')|(/\\*(?:[^*]|\\*+[^*/])*\\**$|[Ee]''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Uu]&''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[BbXx]''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[Nn]?''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|(?:[Uu]&)?"(?:[^"]|"")*$)'
+              when not (select v.v17 from pc1_versao v) and j.modo = 'off' then E'(--[^\\n\\r]*|/\\*(?:[^*]|\\*+[^*/])*\\*+/|[Ee]''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Nn]?''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Uu]&''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[BbXx]''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|(?:[Uu]&)?"(?:[^"]|"")*"|\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$|\\$[0-9]+[A-Za-z_\\u0080-\\U0010FFFF]|\\$[0-9]+|[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:[0-9](?:_?[0-9])*(?:\\.(?:[0-9](?:_?[0-9])*)?)?|\\.[0-9](?:_?[0-9])*)[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[ \\t\\n\\r\\f]+|.' || coalesce((select string_agg(distinct E'|\\$' || q.p || E'\\$(?:[^$]|\\$(?!' || q.p || E'\\$))*\\$' || q.p || E'\\$', '')
+                    from (select s.p, s.k, count(*) over () as n from regexp_split_to_table(j.texto, E'\\$') with ordinality s(p, k)) q
+                    where q.k > 1 and q.k < q.n and q.p ~ E'^(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?$'), '') || E')|(/\\*(?:[^*]|\\*+[^*/])*\\**$|[Ee]''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Nn]?''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Uu]&''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[BbXx]''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|(?:[Uu]&)?"(?:[^"]|"")*$)'
+              when (select v.v17 from pc1_versao v) and j.modo = 'on' then E'(--[^\\n\\r]*|/\\*(?:[^*]|\\*+[^*/])*\\*+/|[Ee]''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Uu]&''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[BbXx]''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[Nn]?''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|(?:[Uu]&)?"(?:[^"]|"")*"|\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$|\\$[0-9]+[A-Za-z_\\u0080-\\U0010FFFF]|\\$[0-9]+|[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:[0-9](?:_?[0-9])*(?:\\.(?:[0-9](?:_?[0-9])*)?)?|\\.[0-9](?:_?[0-9])*)[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[ \\t\\n\\r\\f\\v]+|.' || coalesce((select string_agg(distinct E'|\\$' || q.p || E'\\$(?:[^$]|\\$(?!' || q.p || E'\\$))*\\$' || q.p || E'\\$', '')
+                    from (select s.p, s.k, count(*) over () as n from regexp_split_to_table(j.texto, E'\\$') with ordinality s(p, k)) q
+                    where q.k > 1 and q.k < q.n and q.p ~ E'^(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?$'), '') || E')|(/\\*(?:[^*]|\\*+[^*/])*\\**$|[Ee]''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Uu]&''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[BbXx]''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[Nn]?''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|(?:[Uu]&)?"(?:[^"]|"")*$)'
+              when (select v.v17 from pc1_versao v) and j.modo = 'off' then E'(--[^\\n\\r]*|/\\*(?:[^*]|\\*+[^*/])*\\*+/|[Ee]''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Nn]?''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Uu]&''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[BbXx]''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|(?:[Uu]&)?"(?:[^"]|"")*"|\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$|\\$[0-9]+[A-Za-z_\\u0080-\\U0010FFFF]|\\$[0-9]+|[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:[0-9](?:_?[0-9])*(?:\\.(?:[0-9](?:_?[0-9])*)?)?|\\.[0-9](?:_?[0-9])*)[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[ \\t\\n\\r\\f\\v]+|.' || coalesce((select string_agg(distinct E'|\\$' || q.p || E'\\$(?:[^$]|\\$(?!' || q.p || E'\\$))*\\$' || q.p || E'\\$', '')
+                    from (select s.p, s.k, count(*) over () as n from regexp_split_to_table(j.texto, E'\\$') with ordinality s(p, k)) q
+                    where q.k > 1 and q.k < q.n and q.p ~ E'^(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?$'), '') || E')|(/\\*(?:[^*]|\\*+[^*/])*\\**$|[Ee]''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Nn]?''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Uu]&''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[BbXx]''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|(?:[Uu]&)?"(?:[^"]|"")*$)' end as padrao
+  from pc1_tjob j
+),
+pc1_t0_seg as (
+  select p.id, p.caminho, p.fonte, p.modo, p.defin, p.base, p.texto, p.multi, p.padrao, 1 as o, x.c::int as c, x.e::int as e
+  from pc1_t0_pad p cross join lateral (select n.c, w.e
+    from (select min(q.p) as c
+            from (select 1 + sum(length(coalesce(m.t[1], m.t[2]))) over (order by m.k) - length(coalesce(m.t[1], m.t[2])) as p, m.t
+                    from regexp_matches(case when p.multi then substr(p.texto, 1) else '' end, p.padrao, 'g') with ordinality m(t, k)) q
+           where left(q.t[1], 2) = '/*' and position('/*' in substr(q.t[1], 3)) > 0) n
+    left join lateral (
+      select min(z.p) as e
+      from (select n.c + sum(length(m.t[1])) over (order by m.k) as p,
+                   sum(case m.t[1] when '/*' then 1 when '*/' then -1 else 0 end) over (order by m.k) as d
+              from regexp_matches(substr(p.texto, n.c::int), E'(/\\*|\\*/|[^/*]+|.)', 'g') with ordinality m(t, k)) z
+      where z.d = 0) w on n.c is not null) x
+  union all
+  select s.id, s.caminho, s.fonte, s.modo, s.defin, s.base, s.texto, s.multi, s.padrao, s.e, x.c::int, x.e::int
+  from pc1_t0_seg s cross join lateral (select n.c, w.e
+    from (select min(q.p) as c
+            from (select s.e + sum(length(coalesce(m.t[1], m.t[2]))) over (order by m.k) - length(coalesce(m.t[1], m.t[2])) as p, m.t
+                    from regexp_matches(case when s.multi then substr(s.texto, s.e) else '' end, s.padrao, 'g') with ordinality m(t, k)) q
+           where left(q.t[1], 2) = '/*' and position('/*' in substr(q.t[1], 3)) > 0) n
+    left join lateral (
+      select min(z.p) as e
+      from (select n.c + sum(length(m.t[1])) over (order by m.k) as p,
+                   sum(case m.t[1] when '/*' then 1 when '*/' then -1 else 0 end) over (order by m.k) as d
+              from regexp_matches(substr(s.texto, n.c::int), E'(/\\*|\\*/|[^/*]+|.)', 'g') with ordinality m(t, k)) z
+      where z.d = 0) w on n.c is not null) x
+  where s.e is not null
+),
+pc1_t0_tk as (
+  select s.id, s.caminho, s.fonte, s.modo, s.defin, s.base, q.p, q.tok, q.aberto
+  from pc1_t0_seg s cross join lateral (
+    select s.o + sum(length(coalesce(m.t[1], m.t[2]))) over (order by m.k) - length(coalesce(m.t[1], m.t[2])) as p, coalesce(m.t[1], m.t[2]) as tok, m.t[2] is not null as aberto
+    from regexp_matches(case when s.o = 1 then s.texto else substr(s.texto, s.o) end, s.padrao, 'g') with ordinality m(t, k)) q
+  where s.c is null or q.p < s.c
+  union all
+  select s.id, s.caminho, s.fonte, s.modo, s.defin, s.base, s.c, case when s.e is null then substr(s.texto, s.c) else substr(s.texto, s.c, (s.e - s.c)::int) end, s.e is null
+  from pc1_t0_seg s where s.c is not null
+),
+pc1_t0_cl as (
+  select t.id, t.caminho, t.fonte, t.modo, t.defin, t.base + t.p - 1 as a, t.tok,
+         case
+           when t.aberto and left(t.tok, 2) = '/*' then 'R4c'
+           when t.modo = 'off' and t.tok ~ E'^[Uu]&''' then 'R4e'
+           when t.aberto then 'R4c'
+           when t.tok in ('''', '"') then 'R4c'
+           when t.tok = E'\x0b' and not (select v.v17 from pc1_versao v) then 'R4e'
+           when t.tok ~ E'^[0-9]|^[.][0-9]' and t.tok !~ E'^(?:[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+)$' then 'R4e'
+           when t.tok ~ E'^[$][0-9]+[^0-9]' then 'R4e'
+           when t.tok ~ E'^\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$$' then 'R4c'
+           when (t.tok ~ E'^[Ee]''' or (t.modo = 'off' and t.tok ~ E'^[Nn]?'''))
+                and replace(t.tok, E'\\\\', '') ~ E'[\\\\][uU]' then 'R4e'
+           when t.tok ~ E'^[Uu]&''' and position(E'\\' in regexp_replace(t.tok, E'\\\\(?:[0-9A-Fa-f]{4}|\\+[0-9A-Fa-f]{6}|\\\\)', '', 'g')) > 0 then 'R4e'
+           when t.tok in ('""', 'U&""', 'u&""') then 'R4e'
+           when t.tok ~ E'^[Uu][Ee][Ssſ][Cc][Aa][Pp][Ee]$' then 'R4e'
+         end as err,
+         case
+           when t.tok ~ E'^[ \\t\\n\\r\\f\\v]' then 'esp'
+           when left(t.tok, 2) in ('--', '/*') then 'com'
+           when t.tok ~ E'^(?:[EeNnBbXx]|[Uu]&)?''' then 'lit'
+           when t.tok ~ E'^(?:[Uu]&)?"' then 'qid'
+           when t.tok ~ E'^[$][^0-9]' and length(t.tok) > 1 then 'dol'
+           else 'cod'
+         end as kind
+  from pc1_t0_tk t
+),
+-- corpo de função: literal dólar precedido de AS (nível de topo de 'definicao') é varrido como código
+pc1_t0x as (
+  select c.*, lag(c.tok) over (partition by c.id, c.caminho, c.fonte, c.modo order by c.a) as ant
+  from pc1_t0_cl c where c.kind not in ('esp', 'com')
+),
+pc1_t0y as (
+  select x.*, length(substring(x.tok from E'^[$]([^$]*)[$]')) + 2 as lt,
+         x.kind = 'dol' and x.err is null and x.defin and coalesce(x.ant ~ E'^[Aa][Ssſ]$', false) as corpo
+  from pc1_t0x x
+),
+pc1_tjob1 as (
+  select y.id, y.caminho, y.fonte, y.modo, false as defin, y.a + y.lt as base, substr(y.tok, y.lt + 1, length(y.tok) - 2 * y.lt) as texto
+  from pc1_t0y y where y.corpo
+),
+pc1_t1_pad as (
+  select j.id, j.caminho, j.fonte, j.modo, j.defin, j.base, j.texto,
+         position('/*' in j.texto) > 0 and position('/*' in substr(j.texto, position('/*' in j.texto) + 2)) > 0 as multi,
+         case when not (select v.v17 from pc1_versao v) and j.modo = 'on' then E'(--[^\\n\\r]*|/\\*(?:[^*]|\\*+[^*/])*\\*+/|[Ee]''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Uu]&''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[BbXx]''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[Nn]?''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|(?:[Uu]&)?"(?:[^"]|"")*"|\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$|\\$[0-9]+[A-Za-z_\\u0080-\\U0010FFFF]|\\$[0-9]+|[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:[0-9](?:_?[0-9])*(?:\\.(?:[0-9](?:_?[0-9])*)?)?|\\.[0-9](?:_?[0-9])*)[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[ \\t\\n\\r\\f]+|.' || coalesce((select string_agg(distinct E'|\\$' || q.p || E'\\$(?:[^$]|\\$(?!' || q.p || E'\\$))*\\$' || q.p || E'\\$', '')
+                    from (select s.p, s.k, count(*) over () as n from regexp_split_to_table(j.texto, E'\\$') with ordinality s(p, k)) q
+                    where q.k > 1 and q.k < q.n and q.p ~ E'^(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?$'), '') || E')|(/\\*(?:[^*]|\\*+[^*/])*\\**$|[Ee]''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Uu]&''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[BbXx]''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[Nn]?''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|(?:[Uu]&)?"(?:[^"]|"")*$)'
+              when not (select v.v17 from pc1_versao v) and j.modo = 'off' then E'(--[^\\n\\r]*|/\\*(?:[^*]|\\*+[^*/])*\\*+/|[Ee]''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Nn]?''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Uu]&''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[BbXx]''(?:[^'']|'''')*''(?:(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|(?:[Uu]&)?"(?:[^"]|"")*"|\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$|\\$[0-9]+[A-Za-z_\\u0080-\\U0010FFFF]|\\$[0-9]+|[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:[0-9](?:_?[0-9])*(?:\\.(?:[0-9](?:_?[0-9])*)?)?|\\.[0-9](?:_?[0-9])*)[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[ \\t\\n\\r\\f]+|.' || coalesce((select string_agg(distinct E'|\\$' || q.p || E'\\$(?:[^$]|\\$(?!' || q.p || E'\\$))*\\$' || q.p || E'\\$', '')
+                    from (select s.p, s.k, count(*) over () as n from regexp_split_to_table(j.texto, E'\\$') with ordinality s(p, k)) q
+                    where q.k > 1 and q.k < q.n and q.p ~ E'^(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?$'), '') || E')|(/\\*(?:[^*]|\\*+[^*/])*\\**$|[Ee]''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Nn]?''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Uu]&''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[BbXx]''(?:(?:[^'']|'''')*''(?:[ \\t\\f]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|(?:[Uu]&)?"(?:[^"]|"")*$)'
+              when (select v.v17 from pc1_versao v) and j.modo = 'on' then E'(--[^\\n\\r]*|/\\*(?:[^*]|\\*+[^*/])*\\*+/|[Ee]''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Uu]&''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[BbXx]''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[Nn]?''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|(?:[Uu]&)?"(?:[^"]|"")*"|\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$|\\$[0-9]+[A-Za-z_\\u0080-\\U0010FFFF]|\\$[0-9]+|[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:[0-9](?:_?[0-9])*(?:\\.(?:[0-9](?:_?[0-9])*)?)?|\\.[0-9](?:_?[0-9])*)[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[ \\t\\n\\r\\f\\v]+|.' || coalesce((select string_agg(distinct E'|\\$' || q.p || E'\\$(?:[^$]|\\$(?!' || q.p || E'\\$))*\\$' || q.p || E'\\$', '')
+                    from (select s.p, s.k, count(*) over () as n from regexp_split_to_table(j.texto, E'\\$') with ordinality s(p, k)) q
+                    where q.k > 1 and q.k < q.n and q.p ~ E'^(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?$'), '') || E')|(/\\*(?:[^*]|\\*+[^*/])*\\**$|[Ee]''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Uu]&''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[BbXx]''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[Nn]?''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|(?:[Uu]&)?"(?:[^"]|"")*$)'
+              when (select v.v17 from pc1_versao v) and j.modo = 'off' then E'(--[^\\n\\r]*|/\\*(?:[^*]|\\*+[^*/])*\\*+/|[Ee]''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Nn]?''(?:[^''\\\\]|\\\\.|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^''\\\\]|\\\\.|'''')*'')*|[Uu]&''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|[BbXx]''(?:[^'']|'''')*''(?:(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*''(?:[^'']|'''')*'')*|(?:[Uu]&)?"(?:[^"]|"")*"|\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$|\\$[0-9]+[A-Za-z_\\u0080-\\U0010FFFF]|\\$[0-9]+|[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|(?:[0-9](?:_?[0-9])*(?:\\.(?:[0-9](?:_?[0-9])*)?)?|\\.[0-9](?:_?[0-9])*)[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_$\\u0080-\\U0010FFFF]*|[ \\t\\n\\r\\f\\v]+|.' || coalesce((select string_agg(distinct E'|\\$' || q.p || E'\\$(?:[^$]|\\$(?!' || q.p || E'\\$))*\\$' || q.p || E'\\$', '')
+                    from (select s.p, s.k, count(*) over () as n from regexp_split_to_table(j.texto, E'\\$') with ordinality s(p, k)) q
+                    where q.k > 1 and q.k < q.n and q.p ~ E'^(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?$'), '') || E')|(/\\*(?:[^*]|\\*+[^*/])*\\**$|[Ee]''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Nn]?''(?:(?:[^''\\\\]|\\\\.|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^''\\\\]|\\\\.|'''')*\\\\?$|[Uu]&''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|[BbXx]''(?:(?:[^'']|'''')*''(?:[ \\t\\f\\v]|--[^\\n\\r]*(?=[\\n\\r]))*[\\n\\r](?:[ \\t\\f\\v]|[\\n\\r]|--[^\\n\\r]*(?=[\\n\\r]))*'')*(?:[^'']|'''')*$|(?:[Uu]&)?"(?:[^"]|"")*$)' end as padrao
+  from pc1_tjob1 j
+),
+pc1_t1_seg as (
+  select p.id, p.caminho, p.fonte, p.modo, p.defin, p.base, p.texto, p.multi, p.padrao, 1 as o, x.c::int as c, x.e::int as e
+  from pc1_t1_pad p cross join lateral (select n.c, w.e
+    from (select min(q.p) as c
+            from (select 1 + sum(length(coalesce(m.t[1], m.t[2]))) over (order by m.k) - length(coalesce(m.t[1], m.t[2])) as p, m.t
+                    from regexp_matches(case when p.multi then substr(p.texto, 1) else '' end, p.padrao, 'g') with ordinality m(t, k)) q
+           where left(q.t[1], 2) = '/*' and position('/*' in substr(q.t[1], 3)) > 0) n
+    left join lateral (
+      select min(z.p) as e
+      from (select n.c + sum(length(m.t[1])) over (order by m.k) as p,
+                   sum(case m.t[1] when '/*' then 1 when '*/' then -1 else 0 end) over (order by m.k) as d
+              from regexp_matches(substr(p.texto, n.c::int), E'(/\\*|\\*/|[^/*]+|.)', 'g') with ordinality m(t, k)) z
+      where z.d = 0) w on n.c is not null) x
+  union all
+  select s.id, s.caminho, s.fonte, s.modo, s.defin, s.base, s.texto, s.multi, s.padrao, s.e, x.c::int, x.e::int
+  from pc1_t1_seg s cross join lateral (select n.c, w.e
+    from (select min(q.p) as c
+            from (select s.e + sum(length(coalesce(m.t[1], m.t[2]))) over (order by m.k) - length(coalesce(m.t[1], m.t[2])) as p, m.t
+                    from regexp_matches(case when s.multi then substr(s.texto, s.e) else '' end, s.padrao, 'g') with ordinality m(t, k)) q
+           where left(q.t[1], 2) = '/*' and position('/*' in substr(q.t[1], 3)) > 0) n
+    left join lateral (
+      select min(z.p) as e
+      from (select n.c + sum(length(m.t[1])) over (order by m.k) as p,
+                   sum(case m.t[1] when '/*' then 1 when '*/' then -1 else 0 end) over (order by m.k) as d
+              from regexp_matches(substr(s.texto, n.c::int), E'(/\\*|\\*/|[^/*]+|.)', 'g') with ordinality m(t, k)) z
+      where z.d = 0) w on n.c is not null) x
+  where s.e is not null
+),
+pc1_t1_tk as (
+  select s.id, s.caminho, s.fonte, s.modo, s.defin, s.base, q.p, q.tok, q.aberto
+  from pc1_t1_seg s cross join lateral (
+    select s.o + sum(length(coalesce(m.t[1], m.t[2]))) over (order by m.k) - length(coalesce(m.t[1], m.t[2])) as p, coalesce(m.t[1], m.t[2]) as tok, m.t[2] is not null as aberto
+    from regexp_matches(case when s.o = 1 then s.texto else substr(s.texto, s.o) end, s.padrao, 'g') with ordinality m(t, k)) q
+  where s.c is null or q.p < s.c
+  union all
+  select s.id, s.caminho, s.fonte, s.modo, s.defin, s.base, s.c, case when s.e is null then substr(s.texto, s.c) else substr(s.texto, s.c, (s.e - s.c)::int) end, s.e is null
+  from pc1_t1_seg s where s.c is not null
+),
+pc1_t1_cl as (
+  select t.id, t.caminho, t.fonte, t.modo, t.defin, t.base + t.p - 1 as a, t.tok,
+         case
+           when t.aberto and left(t.tok, 2) = '/*' then 'R4c'
+           when t.modo = 'off' and t.tok ~ E'^[Uu]&''' then 'R4e'
+           when t.aberto then 'R4c'
+           when t.tok in ('''', '"') then 'R4c'
+           when t.tok = E'\x0b' and not (select v.v17 from pc1_versao v) then 'R4e'
+           when t.tok ~ E'^[0-9]|^[.][0-9]' and t.tok !~ E'^(?:[0-9](?:_?[0-9])*(?:\\.(?!\\.)(?:[0-9](?:_?[0-9])*)?)?(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|\\.[0-9](?:_?[0-9])*(?:[Ee][+-]?[0-9](?:_?[0-9])*)?|0[xX](?:_?[0-9A-Fa-f])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+)$' then 'R4e'
+           when t.tok ~ E'^[$][0-9]+[^0-9]' then 'R4e'
+           when t.tok ~ E'^\\$(?:[A-Za-z_\\u0080-\\U0010FFFF][A-Za-z0-9_\\u0080-\\U0010FFFF]*)?\\$$' then 'R4c'
+           when (t.tok ~ E'^[Ee]''' or (t.modo = 'off' and t.tok ~ E'^[Nn]?'''))
+                and replace(t.tok, E'\\\\', '') ~ E'[\\\\][uU]' then 'R4e'
+           when t.tok ~ E'^[Uu]&''' and position(E'\\' in regexp_replace(t.tok, E'\\\\(?:[0-9A-Fa-f]{4}|\\+[0-9A-Fa-f]{6}|\\\\)', '', 'g')) > 0 then 'R4e'
+           when t.tok in ('""', 'U&""', 'u&""') then 'R4e'
+           when t.tok ~ E'^[Uu][Ee][Ssſ][Cc][Aa][Pp][Ee]$' then 'R4e'
+         end as err,
+         case
+           when t.tok ~ E'^[ \\t\\n\\r\\f\\v]' then 'esp'
+           when left(t.tok, 2) in ('--', '/*') then 'com'
+           when t.tok ~ E'^(?:[EeNnBbXx]|[Uu]&)?''' then 'lit'
+           when t.tok ~ E'^(?:[Uu]&)?"' then 'qid'
+           when t.tok ~ E'^[$][^0-9]' and length(t.tok) > 1 then 'dlit'
+           else 'cod'
+         end as kind
+  from pc1_t1_tk t
+),
+pc1_tall as (
+  select c.id, c.caminho, c.fonte, c.modo, c.a, c.tok, c.err, case c.kind when 'dol' then 'dlit' else c.kind end as kind
+  from pc1_t0_cl c
+  where not exists (select 1 from pc1_t0y y where y.corpo and y.id = c.id and y.caminho = c.caminho and y.fonte = c.fonte and y.modo = c.modo and y.a = c.a)
+  union all
+  select y.id, y.caminho, y.fonte, y.modo, y.a, left(y.tok, y.lt), null, 'dabre' from pc1_t0y y where y.corpo
+  union all
+  select y.id, y.caminho, y.fonte, y.modo, y.a + length(y.tok) - y.lt, right(y.tok, y.lt), null, 'dfecha' from pc1_t0y y where y.corpo
+  union all
+  select c.id, c.caminho, c.fonte, c.modo, c.a, c.tok, c.err, c.kind from pc1_t1_cl c
+),
+-- comentários dentro da continuação de literal (com_cont)
+pc1_tcc as (
+  select s.id, s.caminho, s.fonte, s.modo, s.a + q.p - 1 as a, q.tok
+  from pc1_tall s cross join lateral (
+    select sum(length(m.t[1])) over (order by m.k) - length(m.t[1]) + 1 as p, m.t[1] as tok
+    from regexp_matches(s.tok, case when s.tok ~ E'^[Ee]''' or (s.modo = 'off' and s.tok ~ E'^[Nn]?''')
+                                    then E'((?:[EeNnBbXx]|[Uu]&)?''(?:[^''\\\\]|\\\\.|'''')*''|--[^\\n\\r]*|.)' else E'((?:[EeNnBbXx]|[Uu]&)?''(?:[^'']|'''')*''|--[^\\n\\r]*|.)' end, 'g') with ordinality m(t, k)) q
+  where s.kind = 'lit' and s.err is null and position('--' in s.tok) > 0 and left(q.tok, 2) = '--'
+),
+pc1_tres as (
+  select j.id, j.caminho, j.fonte, j.modo,
+         (select s.err from pc1_tall s where s.id = j.id and s.caminho = j.caminho and s.fonte = j.fonte and s.modo = j.modo and s.err is not null
+           order by s.a limit 1) as err,
+         coalesce((select array_agg(z.a || ':' || (z.a + length(z.tok)) order by z.a)
+                     from (select s.a, s.tok from pc1_tall s where s.id = j.id and s.caminho = j.caminho and s.fonte = j.fonte and s.modo = j.modo and s.kind = 'com'
+                           union all
+                           select c.a, c.tok from pc1_tcc c where c.id = j.id and c.caminho = j.caminho and c.fonte = j.fonte and c.modo = j.modo) z), '{}') as spans,
+         exists (select 1 from pc1_tcc c where c.id = j.id and c.caminho = j.caminho and c.fonte = j.fonte and c.modo = j.modo) as cc,
+         coalesce((select array_agg(s.kind || ':' || s.tok order by s.a) from pc1_tall s
+                    where s.id = j.id and s.caminho = j.caminho and s.fonte = j.fonte and s.modo = j.modo and s.kind not in ('esp', 'com')), '{}') as naocom,
+         coalesce((select bool_and(s.tok in (E'-- comentário omitido', E'/* comentário omitido */')) from pc1_tall s
+                    where s.id = j.id and s.caminho = j.caminho and s.fonte = j.fonte and s.modo = j.modo and s.kind = 'com'), true) as comok
+  from pc1_tjob j
+),
+pc1_i2_res as (
+  select p.id, p.caminho,
+         case when m.motivo is null then 'MASCARADO_I2' when m.motivo = 'cadeia_omitiu' then 'OMITIDO_CADEIA' else 'OMITIDO_I2' end as estado,
+         case when m.motivo is null then p.final when m.motivo = 'cadeia_omitiu' then p.saida_cadeia else E'[omitido: comentário sem delimitação segura]' end as saida,
+         m.motivo
+  from pc1_i2_pre p
+  left join pc1_tres f1 on f1.id = p.id and f1.caminho = p.caminho and f1.fonte = 'f' and f1.modo = 'on'
+  left join pc1_tres c1 on c1.id = p.id and c1.caminho = p.caminho and c1.fonte = 'c' and c1.modo = 'on'
+  left join pc1_tres f2 on f2.id = p.id and f2.caminho = p.caminho and f2.fonte = 'f' and f2.modo = 'off'
+  left join pc1_tres c2 on c2.id = p.id and c2.caminho = p.caminho and c2.fonte = 'c' and c2.modo = 'off'
+  cross join lateral (select case
+           when p.motivo_pre is not null then p.motivo_pre
+           when f1.err is not null or c1.err is not null then 'V1_saida_nao_varre'
+           when f1.naocom <> c1.naocom or not f1.comok or f1.cc then 'V2_tokens_ou_comentarios_diferentes'
+           when f2.err is not null or c2.err is not null then 'V1_saida_nao_varre'
+           when f2.naocom <> c2.naocom or not f2.comok or f2.cc then 'V2_tokens_ou_comentarios_diferentes'
+           when array(select x[1] from regexp_matches(p.final, E'(\\$[A-Za-z0-9_\\u0080-\\U0010FFFF]*\\$)', 'g') x) <> array(select x[1] from regexp_matches(p.saida_cadeia, E'(\\$[A-Za-z0-9_\\u0080-\\U0010FFFF]*\\$)', 'g') x)
+             then 'V3_forma_dolar_diferente'
+         end as motivo) m
+  where p.saida_cadeia is not null
+),
+-- <<< PC1-C3 REINSERÇÃO PC1-I2 (fim)
 classificados as (
   select t.id, t.caminho, t.original, t.campo_sql, t.campo_acl,
          -- todos os literais do campo são mascarados quando o contexto sensível está fora do texto: função cujo
