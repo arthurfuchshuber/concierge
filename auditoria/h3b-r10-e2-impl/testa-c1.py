@@ -157,7 +157,7 @@ def main():
         for k, tx in POP.items():
             c, tc = roda(q_integrado(tx, k + ':'), scs); W(f'T2-{k}-{scs}-motor.csv', c)
             lc = linhas(c)[1:]
-            com = {f'{k}:{i}' for i, t in enumerate(tx) if '--' in t or '/*' in t}
+            com = {f'{k}:{i}' for i, t in enumerate(tx) if t is not None and ('--' in t or '/*' in t)}   # texto nulo: não é string no b0
             esp = [[x[0], x[1] + '|qual'] + x[2:] for x in REFS[(k, scs)] if x[1] in com]
             esp.sort(); lc.sort()
             ids_motor = {x[1].split('|')[0] for x in lc}
@@ -195,7 +195,8 @@ def main():
     res['RESULTADO'] = 'APROVADO' if ok else 'REPROVADO'
     W('resumo.json', json.dumps(res, ensure_ascii=False, indent=1, sort_keys=True))
     hs = sorted((f, hashlib.sha256(open(os.path.join(dst, f), 'rb').read()).hexdigest()) for f in os.listdir(dst))
-    W('SHA256SUMS', ''.join(f'{h}  {f}\n' for f, h in hs))
+    W('SHA256SUMS', ''.join(f'{h}  {f}\n' for f, h in hs))       # sobre o conteúdo descomprimido
+    subprocess.run(['gzip', '-9', '-n'] + [os.path.join(dst, f) for f, _ in hs if f.endswith('.csv')], check=True)
     print(dst, res['RESULTADO'])
     return 0 if ok else 1
 
