@@ -1,0 +1,28 @@
+commit: 7ba62f3d708bc146cfd6dd59cdcb63b1aacb42ab
+modo: gerar
+OK    git -C /tmp/e2a diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    sh -c git -C '/tmp/e2a' diff --name-only 4c24a72 HEAD -- auditoria/h3b-r10-e2-adendo | grep -v -x -e 'auditoria/h3b-r10-e2-adendo/SHA256SUMS' | while read
+OK    git -C /tmp/e2a diff --quiet 2917232 HEAD -- auditoria/h3b-r10-e2-adendo/casos-correcao-f1f2.tsv
+OK    git -C /tmp/e2a diff --quiet d5a23e9 HEAD -- auditoria/h3b-r10-e2-adendo/casos-correcao-f1f2-ap2.tsv
+OK    sh -c ! git -C '/tmp/e2a' cat-file -e d5a23e9:auditoria/h3b-r10-e2-adendo/pc1r2_ref.py 2>/dev/null
+OK    quieto python3 -I -B verifica-casos-f1f2.py
+OK    grep -q confere 60, falha 1 \['F1-17'\]; PA30 mesma decisão 30/30; PC-1r de 4c24a72 perde delimitador em 10 casos ./resumo-correcao-f1f2.txt
+OK    confere resultado-correcao-f1f2.tsv
+OK    grep -q ^RESULTADO OK$ ./resultado-fuzz-estrutura.txt
+OK    confere resultado-fuzz-estrutura.txt
+OK    quieto python3 -I -B mede-f2-r9.py ./resultado-f2-r9
+OK    confere resultado-f2-r9.tsv
+OK    confere resultado-f2-r9.json
+OK    quieto python3 -I -B mede-pc1r2.py ./resultado-pc1r2
+OK    confere resultado-pc1r2-oraculo.tsv
+OK    confere resultado-pc1r2-deve-sumir.tsv
+OK    confere resultado-pc1r2-blocos.tsv
+OK    confere resultado-pc1r2.json
+OK    grep -q ^LINHA_DE_BASE OK_EXCETO_RELOGIO$ /tmp/tmp.dDosxIIVtS/log.txt
+OK    sh -c grep -c 'segredos semeados presentes: 0 de 55' '/tmp/tmp.dDosxIIVtS/linha-de-base-r9.tsv' | grep -qx 8
+OK    sh -c cut -f1,2,3,5,6 '/tmp/tmp.dDosxIIVtS/linha-de-base-r9.tsv' | grep -v '^bloco[34] (t9' > '/tmp/tmp.dDosxIIVtS/a'; cut -f1,2,3,5,6 resultado-linha-de-
+OK    confere plano-linha-de-base.md
+OK    quieto python3 -I -B confere-consistencia-f1f2.py
+OK    sha256sum -c --quiet SHA256SUMS
+resultado: 24 OK, 0 FALHA
+rc=0

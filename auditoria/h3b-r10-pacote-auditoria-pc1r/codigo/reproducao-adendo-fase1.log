@@ -1,0 +1,25 @@
+commit: e9902adc43010f8d8bad4312ec5feddaa6c4d2ff
+modo: gerar
+OK    git -C /tmp/e2a diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    git -C /tmp/e2a diff --quiet 9d1e54d HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-propostos.tsv
+OK    git -C /tmp/e2a diff --quiet af6f3f8 HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-consolidados.tsv auditoria/h3b-r10-e2-adendo/casos-lexico-consolidados
+OK    quieto python3 -I -B verifica-casos-alin.py ./resultado-casos-alin.tsv
+OK    confere resultado-casos-alin.tsv
+OK    quieto python3 -I -B mede-pares-alin.py ./resultado-pares-alin.tsv
+OK    confere resultado-pares-alin.tsv
+OK    confere resultado-pares-alin.json
+OK    confere resultado-pares-alin-ids-regressao.txt
+OK    quieto env -C . python3 -I -B /tmp/e2a/auditoria/h3b-r10-e2-adendo/analisa-c01-oraculo.py ./resultado-c01-oraculo.tsv
+OK    confere resultado-c01-oraculo.tsv
+OK    quieto python3 -I -B lexico-smtp-basic.py ./resultado-lexico-smtp-basic.tsv
+OK    confere resultado-lexico-smtp-basic.tsv
+OK    sha256sum -c --quiet SHA256SUMS
+bloco2	on	E1 (sb_resultado)	mediana_s=0.162	min_s=0.146	max_s=0.177
+bloco2	on	E1 + ALIN (sb2_alin)	mediana_s=0.515	min_s=0.473	max_s=0.617
+bloco2	on	E1 + E2 sem ALIN	mediana_s=0.618	min_s=0.590	max_s=0.831
+bloco2	on	E1 + E2 completa (sb2_anot)	mediana_s=0.873	min_s=0.680	max_s=0.909
+bloco2	off	E1 (sb_resultado)	mediana_s=0.138	min_s=0.134	max_s=0.159
+bloco2	off	E1 + ALIN (sb2_alin)	mediana_s=0.538	min_s=0.452	max_s=0.680
+bloco2	off	E1 + E2 sem ALIN	mediana_s=0.821	min_s=0.736	max_s=0.880
+bloco2	off	E1 + E2 completa (sb2_anot)	mediana_s=0.819	min_s=0.766	max_s=1.027
+resultado: 14 OK, 0 FALHA

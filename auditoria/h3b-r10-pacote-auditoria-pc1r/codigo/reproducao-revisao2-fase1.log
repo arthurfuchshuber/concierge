@@ -1,0 +1,27 @@
+commit: d02ab8b64497a07a433273714a882a1ae6c74bea
+modo: gerar
+OK    git -C /tmp/e2a diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    git -C /tmp/e2a diff --quiet 9d1e54d HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-propostos.tsv
+OK    git -C /tmp/e2a diff --quiet af6f3f8 HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-consolidados.tsv auditoria/h3b-r10-e2-adendo/casos-lexico-consolidados
+OK    git -C /tmp/e2a diff --quiet 6ae7340 HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-revisao1.tsv
+OK    git -C /tmp/e2a diff --quiet 976429c HEAD -- auditoria/h3b-r10-e2-adendo/casos-alin-revisao2.tsv auditoria/h3b-r10-e2-adendo/casos-comentarios-r9.tsv audi
+OK    git -C /tmp/e2a diff --quiet f89f9d8 HEAD -- auditoria/h3b-r10-e2-adendo/alin_ref.py auditoria/h3b-r10-e2-adendo/ADENDO-E2-ALIN-REV1.md auditoria/h3b-r10-
+OK    sh -c echo 'a74585581f4a49154e749d1771abb07a32cf9410378b48f391a23c9751e107eb  /tmp/aud-e2/aud5/auditoria/h3b-r10-desenho-v4/oraculo-r10-v4.tsv' | sha256su
+OK    quieto python3 -I -B verifica-casos-revisao2.py ./resultado-casos-revisao2.tsv
+OK    confere resultado-casos-revisao2.tsv
+OK    quieto python3 -I -B valida-ref-alin2.py ./resultado-valida-ref-alin2.tsv
+OK    confere resultado-valida-ref-alin2.tsv
+OK    confere resultado-valida-ref-alin2.json
+OK    quieto python3 -I -B mutantes-ref-alin2.py ./resultado-mutantes-ref-alin2.tsv
+OK    confere resultado-mutantes-ref-alin2.tsv
+OK    quieto python3 -I -B /tmp/e2a/auditoria/h3b-r10-e2-adendo/mede-comentarios-r9.py ./resultado-comentarios-r9
+OK    confere resultado-comentarios-r9-casos.tsv
+OK    confere resultado-comentarios-r9-efeito.tsv
+OK    confere resultado-comentarios-r9-camada9.tsv
+OK    confere resultado-comentarios-r9.json
+OK    quieto python3 -I -B verifica-casos-revisao1.py ./resultado-casos-revisao1.tsv
+OK    confere resultado-casos-revisao1.tsv
+OK    quieto python3 -I -B mutantes-ref-alin.py ./resultado-mutantes-ref-alin.tsv
+OK    confere resultado-mutantes-ref-alin.tsv
+OK    sha256sum -c --quiet SHA256SUMS
+resultado: 24 OK, 0 FALHA

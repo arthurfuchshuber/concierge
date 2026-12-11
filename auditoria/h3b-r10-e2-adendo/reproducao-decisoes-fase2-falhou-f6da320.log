@@ -1,0 +1,42 @@
+commit: f6da3202b34e390cb43a4a3e5c7436359d578aa5
+modo: estrito
+OK    git -C /tmp/rev2d/clone2 diff --quiet 9124ecb HEAD -- auditoria/h3b-r10-e1 auditoria/h3b-r10-e2
+OK    sh -c git -C '/tmp/rev2d/clone2' diff --name-only 8dd08ed HEAD -- auditoria/h3b-r10-e2-adendo | grep -v -x -e 'auditoria/h3b-r10-e2-adendo/SHA256SUMS' | w
+OK    sh -c [ "$(git -C '/tmp/rev2d/clone2' show --name-only --format= 860fa4f | sort | tr '\n' ' ')" = 'auditoria/h3b-r10-e2-adendo/CONGELAMENTO-CORRETIVO-F1-1
+OK    sh -c ! git -C '/tmp/rev2d/clone2' cat-file -e 860fa4f:auditoria/h3b-r10-e2-adendo/verifica-vigente-f1f2.py 2>/dev/null
+OK    git -C /tmp/rev2d/clone2 diff --quiet 860fa4f HEAD -- auditoria/h3b-r10-e2-adendo/correcao-congelamento-f1-17.tsv auditoria/h3b-r10-e2-adendo/CONGELAMENTO
+OK    git -C /tmp/rev2d/clone2 diff --quiet 2917232 HEAD -- auditoria/h3b-r10-e2-adendo/casos-correcao-f1f2.tsv
+OK    grep -q 63b55e328466aa929d40532bce8c8c40696c73e17529a115473d12f64edbbbcf ADENDO-DECISOES-F1F2.md
+OK    grep -q confere 61, falha 0 /tmp/tmp.Wp0jCodb69/resumo-vigente.txt
+OK    cmp -s /tmp/tmp.Wp0jCodb69/resultado-vigente-f1f2.tsv resultado-vigente-f1f2.tsv
+sha256sum: ./codigo/reproducao-adendo-fase1.log: No such file or directory
+./codigo/reproducao-adendo-fase1.log: FAILED open or read
+sha256sum: ./codigo/reproducao-adendo-fase2.log: No such file or directory
+./codigo/reproducao-adendo-fase2.log: FAILED open or read
+sha256sum: ./codigo/reproducao-correcao-f1f2-fase1.log: No such file or directory
+./codigo/reproducao-correcao-f1f2-fase1.log: FAILED open or read
+sha256sum: ./codigo/reproducao-correcao-f1f2-fase2.log: No such file or directory
+./codigo/reproducao-correcao-f1f2-fase2.log: FAILED open or read
+sha256sum: ./codigo/reproducao-revisao1-fase1-descartada.log: No such file or directory
+./codigo/reproducao-revisao1-fase1-descartada.log: FAILED open or read
+sha256sum: ./codigo/reproducao-revisao1-fase1.log: No such file or directory
+./codigo/reproducao-revisao1-fase1.log: FAILED open or read
+sha256sum: ./codigo/reproducao-revisao1-fase2.log: No such file or directory
+./codigo/reproducao-revisao1-fase2.log: FAILED open or read
+sha256sum: ./codigo/reproducao-revisao2-fase1.log: No such file or directory
+./codigo/reproducao-revisao2-fase1.log: FAILED open or read
+sha256sum: ./codigo/reproducao-revisao2-fase2.log: No such file or directory
+./codigo/reproducao-revisao2-fase2.log: FAILED open or read
+sha256sum: ./codigo/reproducao-revisao2c-fase1.log: No such file or directory
+./codigo/reproducao-revisao2c-fase1.log: FAILED open or read
+sha256sum: ./codigo/reproducao-revisao2c-fase2.log: No such file or directory
+./codigo/reproducao-revisao2c-fase2.log: FAILED open or read
+sha256sum: WARNING: 11 listed files could not be read
+FALHA sh -c cd '/tmp/rev2d/clone2/auditoria/h3b-r10-pacote-auditoria-pc1r' && sha256sum -c --quiet MANIFESTO.sha256
+OK    sh -c cd '/tmp/rev2d/clone2/auditoria/h3b-r10-pacote-auditoria-pc1r/codigo' && find . -type f | while read f; do [ "$f" = ./SHA256SUMS ] && continue; cmp 
+FALHA sh -c for f in $(cd '/tmp/rev2d/clone2/auditoria/h3b-r10-pacote-auditoria-pc1r/codigo' && git -C '/tmp/rev2d/clone2' ls-tree -r --name-only 1c8270b -- aud
+OK    sh -c cd '/tmp/rev2d/clone2/auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/auditoria' && grep -E ' h3b-coleta/bloco[1-4].sql$| h3b-r10-desenho-v4/orac
+FALHA grep -q FALHA 0\|, 0 FALHA /tmp/tmp.Wp0jCodb69/resumo-pacote.txt
+OK    sha256sum -c --quiet SHA256SUMS
+resultado: 12 OK, 3 FALHA
+rc=1
