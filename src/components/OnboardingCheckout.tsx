@@ -218,6 +218,8 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
               )}
             </button>
 
+            <p className="mt-3 text-[11px] text-muted-foreground text-center">Ao prosseguir, você concorda com nossos <a href="/termos" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Termos de Uso</a> e <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Política de Privacidade</a>.</p>
+
             {onSignOut && (
               <button type="button"
                 onClick={onSignOut}
@@ -292,6 +294,9 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                         {docCheck.name}{docCheck.status ? ` · ${docCheck.status}` : ""}
                       </p>
                     )}
+                    {docCheck.warning && (
+                      <p data-testid="taxid-warning" className="text-warning break-words">{docCheck.warning}</p>
+                    )}
                   </div>
                 </div>
               )}
@@ -324,6 +329,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
               <p className="ds-meta mt-2 text-center">
                 Você vai para a página segura de pagamento do ConciergeIA. O cartão de crédito é obrigatório.
               </p>
+              <p className="mt-2 text-[11px] text-muted-foreground text-center">Ao assinar, você concorda com os <a href="/termos" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Termos de Uso</a> e autoriza a cobrança recorrente conforme a <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Política de Privacidade</a>.</p>
 
               {checkoutFailed && (
                 <div className="ds-surface border border-warning/40 bg-warning/[0.06] p-3.5 mt-3 text-xs">

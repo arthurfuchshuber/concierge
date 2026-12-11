@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { MessageCircle, Sparkles, Zap, ShieldCheck, Grid2X2 } from "lucide-react";
+import { MessageCircle, Sparkles, Zap, ShieldCheck, Grid2X2, MailCheck } from "lucide-react";
 import conciergeLogo from "@/assets/concierge-logo.png";
 
 export const Route = createFileRoute("/auth")({
@@ -65,6 +65,17 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  // Cadastro feito, mas o Supabase exige confirmação por e-mail (sem sessão):
+  // mostramos a tela "Confirme seu e-mail" em vez de deixar o formulário mudo.
+  const [pendingConfirmEmail, setPendingConfirmEmail] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = window.setTimeout(() => setResendCooldown((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendCooldown]);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
@@ -106,13 +117,18 @@ function AuthPage() {
     setLoading(true);
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: { data: { full_name: name }, emailRedirectTo: postAuthAbsolute() },
         });
         if (error) throw error;
-        toast.success("Conta criada! Verifique seu email para confirmar.");
+        if (data?.session) {
+          goPostAuth();
+        } else {
+          setPendingConfirmEmail(email.trim());
+          setResendCooldown(0);
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -133,6 +149,25 @@ function AuthPage() {
       toast.error(err instanceof Error ? err.message : "Erro ao autenticar");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResendConfirmation() {
+    if (!pendingConfirmEmail || resendCooldown > 0 || resending) return;
+    setResending(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: pendingConfirmEmail,
+        options: { emailRedirectTo: postAuthAbsolute() },
+      });
+      if (error) throw error;
+      toast.success("E-mail de confirmação reenviado. Confira também a caixa de spam.");
+      setResendCooldown(30);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível reenviar agora.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -256,6 +291,41 @@ function AuthPage() {
               ficar maior que o espaço disponível e cortar na margem direita.
               text-balance já deixa a quebra de linha (quando necessária)
               visualmente equilibrada. */}
+          {pendingConfirmEmail ? (
+            <div data-testid="confirm-email-pending" className="flex min-w-0 flex-col items-center text-center">
+              <div className="size-12 rounded-2xl bg-success/10 text-success grid place-items-center mb-4">
+                <MailCheck className="size-6" aria-hidden="true" />
+              </div>
+              <h1 className="font-display text-[26px] sm:text-3xl text-foreground text-balance">Confirme seu e-mail</h1>
+              <p className="text-sm text-muted-foreground mt-3 min-w-0 break-words">
+                Enviamos um link de ativação para <strong className="text-foreground break-all">{pendingConfirmEmail}</strong>. Clique no link para ativar sua conta e prosseguir para o cadastro do seu plano.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResendConfirmation}
+                disabled={resending || resendCooldown > 0}
+                className="w-full min-w-0 rounded-full h-11 mt-6 text-sm"
+              >
+                {resendCooldown > 0
+                  ? `Reenviar em ${resendCooldown}s`
+                  : resending
+                    ? "Reenviando…"
+                    : "Reenviar e-mail de confirmação"}
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingConfirmEmail(null);
+                  setResendCooldown(0);
+                }}
+                className="mt-4 text-xs font-semibold text-muted-foreground underline hover:text-foreground"
+              >
+                Usar outro e-mail / Voltar
+              </button>
+            </div>
+          ) : (
+          <>
           <h1 className="font-display text-[26px] sm:text-3xl text-foreground text-balance">
             {mode === "signin" ? "Bem-vindo de volta" : "Crie sua conta"}
           </h1>
@@ -346,6 +416,8 @@ function AuthPage() {
             </Button>
           </form>
 
+          <p className="text-[11px] text-center text-muted-foreground mt-4">Ao continuar, você concorda com nossos <a href="/termos" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Termos de Uso</a> e <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Política de Privacidade</a>.</p>
+
           <p className="text-xs text-center text-muted-foreground mt-6">
             {mode === "signin" ? "Novo por aqui?" : "Já tem conta?"}{" "}
             <button type="button"
@@ -355,6 +427,8 @@ function AuthPage() {
               {mode === "signin" ? "Crie sua conta" : "Entre"}
             </button>
           </p>
+          </>
+          )}
         </div>
       </main>
     </div>
