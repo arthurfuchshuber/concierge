@@ -5610,6 +5610,91 @@ export type Database = {
           },
         ]
       }
+      property_activation_ledger: {
+        Row: {
+          activated_at: string
+          charge_cents: number
+          created_at: string
+          cycle_anchor_date: string | null
+          deactivated_at: string | null
+          id: string
+          is_first_activation: boolean
+          owner_id: string
+          property_id: string
+          prorated_days: number
+          refund_eligible: boolean
+          refund_reason: string | null
+          refunded_at: string | null
+          stripe_charge_id: string | null
+          stripe_invoice_id: string | null
+          stripe_refund_id: string | null
+          title: string
+          twin_link_id: string | null
+          unit_kind: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string
+          charge_cents?: number
+          created_at?: string
+          cycle_anchor_date?: string | null
+          deactivated_at?: string | null
+          id?: string
+          is_first_activation?: boolean
+          owner_id: string
+          property_id: string
+          prorated_days?: number
+          refund_eligible?: boolean
+          refund_reason?: string | null
+          refunded_at?: string | null
+          stripe_charge_id?: string | null
+          stripe_invoice_id?: string | null
+          stripe_refund_id?: string | null
+          title: string
+          twin_link_id?: string | null
+          unit_kind?: string
+          updated_at?: string
+        }
+        Update: {
+          activated_at?: string
+          charge_cents?: number
+          created_at?: string
+          cycle_anchor_date?: string | null
+          deactivated_at?: string | null
+          id?: string
+          is_first_activation?: boolean
+          owner_id?: string
+          property_id?: string
+          prorated_days?: number
+          refund_eligible?: boolean
+          refund_reason?: string | null
+          refunded_at?: string | null
+          stripe_charge_id?: string | null
+          stripe_invoice_id?: string | null
+          stripe_refund_id?: string | null
+          title?: string
+          twin_link_id?: string | null
+          unit_kind?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_activation_ledger_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_activation_ledger_twin_link_id_fkey"
+            columns: ["twin_link_id"]
+            isOneToOne: false
+            referencedRelation: "channex_twin_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       property_assignments: {
         Row: {
           created_at: string
