@@ -160,7 +160,7 @@ from (
 ) x
   ) u
 ),
--- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1+C2+C3) =====
+-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1+C2+C3+C4) =====
 -- Percorre TODO texto do resultado (qualquer profundidade do JSON). Cada texto é lido em um de três modos:
 --   * modo texto: cadeia M1..M8 da revisão 6 mais os passos novos (E'' com escapes, $tag$, comparações,
 --     forma invertida, format/RAISE, funções de chave, PASSWORD, literais segmentados, propagação por || e por
@@ -598,9 +598,12 @@ pc1_res as (
 ),
 -- <<< PC1-C2 REGRAS PC-1r (fim)
 -- >>> PC1-C3 LIGAÇÃO PROVISÓRIA (início)
--- Saída da cadeia da R9 sobre sem_comentarios(original). Em C3 fica VAZIA (nenhuma linha): a ligação real é C4.
+-- Saída da cadeia da R9 sobre sem_comentarios(original). Em C3 era VAZIA; em C4 lê seguros_r9 (ligação real).
 pc1_i2_cadeia as (
-  select e.id, e.caminho, null::text as saida_cadeia from pc1_entrada e where false
+  select s.id, s.caminho, s.texto_seguro as saida_cadeia
+  from seguros_r9 s
+  join pc1_res p on p.id = s.id and p.caminho = s.caminho
+  where p.estado = 'MASCARADO_PC1'
 ),
 -- <<< PC1-C3 LIGAÇÃO PROVISÓRIA (fim)
 -- >>> PC1-C3 REINSERÇÃO PC1-I2 (início)
@@ -1440,10 +1443,15 @@ passos(modo, n, passo, padrao, substituicao, flags) as (values
   -- PK2.8: literal depois de máscara sem aspas, por ||, vírgula de argumentos ou adjacência
   ('sql', 65, 'PK2.8', '((?<!'')[[]omitido[^]'']*[]](?:::(?:[A-Za-z_][A-Za-z0-9_$]*|"[A-Za-z_][A-Za-z0-9_ ]*")(?:[.](?:[A-Za-z_][A-Za-z0-9_$]*|"[A-Za-z_][A-Za-z0-9_ ]*"))*(?:[[:space:]]+(?:(?:[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]|[Vv][Aa][Rr][Yy][Ii][Nn][Gg])))?(?:[(][0-9, ]*[)])?(?:[[][]])*|[])])*[[:space:]]*(?:(?:,|[|][|])[[:space:]]*(?:(?:[(]|[[](?!omitido)|[)]|[]]|,|[|][|]|::(?:[A-Za-z_][A-Za-z0-9_$]*|"[A-Za-z_][A-Za-z0-9_ ]*")(?:[.](?:[A-Za-z_][A-Za-z0-9_$]*|"[A-Za-z_][A-Za-z0-9_ ]*"))*(?:[[:space:]]+(?:(?:[Pp][Rr][Ee][Cc][Ii][Ss][Ii][Oo][Nn]|[Vv][Aa][Rr][Yy][Ii][Nn][Gg])))?(?:[(][0-9, ]*[)])?(?:[[][]])*|(?<![[])(?!(?:[Rr][Ee][Tt][Uu][Rr][Nn][Ii][Nn][Gg]|[Bb][Ee][Tt][Ww][Ee][Ee][Nn]|[Pp][Ee][Rr][Ff][Oo][Rr][Mm]|[Ee][Xx][Ee][Cc][Uu][Tt][Ee]|[Dd][Ee][Cc][Ll][Aa][Rr][Ee]|[Ss][Ee][Ll][Ee][Cc][Tt]|[Rr][Ee][Tt][Uu][Rr][Nn]|[Hh][Aa][Vv][Ii][Nn][Gg]|[Vv][Aa][Ll][Uu][Ee][Ss]|[Ww][Hh][Ee][Rr][Ee]|[Ii][Ll][Ii][Kk][Ee]|[Uu][Ss][Ii][Nn][Gg]|[Oo][Rr][Dd][Ee][Rr]|[Gg][Rr][Oo][Uu][Pp]|[Ll][Ii][Mm][Ii][Tt]|[Rr][Aa][Ii][Ss][Ee]|[Ee][Ll][Ss][Ii][Ff]|[Bb][Ee][Gg][Ii][Nn]|[Tt][Hh][Ee][Nn]|[Ee][Ll][Ss][Ee]|[Ww][Hh][Ee][Nn]|[Ff][Rr][Oo][Mm]|[Ii][Nn][Tt][Oo]|[Ll][Oo][Oo][Pp]|[Cc][Aa][Ss][Ee]|[Ll][Ii][Kk][Ee]|[Aa][Nn][Dd]|[Nn][Oo][Tt]|[Ee][Nn][Dd]|[Ss][Ee][Tt]|[Oo][Rr]|[Ii][Ss]|[Ii][Nn]|[Aa][Ss]|[Oo][Nn]|[Bb][Yy]|[Ii][Ff]|[Tt][Oo])(?![A-Za-z0-9_$]))[A-Za-z_][A-Za-z0-9_$]*(?:[.][A-Za-z_][A-Za-z0-9_$]*)*(?=[[:space:]]*(?:[]()[,]|[|][|]|::)|[[:space:]]+'')|[$][0-9]+|-?[0-9]+(?:[.][0-9]+)?(?![A-Za-z_]))[[:space:]]*)*)?)(?<=^[^'']*(?:''[^'']*''[^'']*)*)(?!''''(?![[:space:]]*(?:[|][|]|'')))(?!(?:[Uu]&|[EeBbXxNn])?''[[]omitido)(?:[Uu]&|[EeBbXxNn])?''(?:[^'']|'''')*''', E'\\1[omitido]', 'g')
 ),
+-- >>> PC1-C4 INTEGRAÇÃO (início) · cadeia
 cadeia as (
-  select c.id, c.caminho, c.modo, 0 as n, c.original as txt
+  -- PC1-C4: passo 0 = sem_comentarios(original) nos campos MASCARADO_PC1 (metadados continuam os do original);
+  -- campo OMITIDO_PC1 não passa pela cadeia (sai o marcador de omissão em `seguros`).
+  select c.id, c.caminho, c.modo, 0 as n, coalesce(s.sem, c.original) as txt
   from classificados_m c
+  left join pc1_i2_semc s on s.id = c.id and s.caminho = c.caminho
   where c.modo <> 'acl'
+    and not exists (select 1 from pc1_res p where p.id = c.id and p.caminho = c.caminho and p.estado = 'OMITIDO_PC1')
   union all
   select k.id, k.caminho, k.modo, k.n + 1, regexp_replace(k.txt, p.padrao, p.substituicao, p.flags)
   from cadeia k
@@ -1534,7 +1542,8 @@ verificacao as (
   join residuos r on r.modo = v.modo and r.n = v.n + 1
   join mascarados m on m.id = v.id and m.caminho = v.caminho
 ),
-seguros as (
+-- >>> PC1-C4 INTEGRAÇÃO · seguros_r9 = seguros da R9, texto intacto
+seguros_r9 as (
   select m.id, m.caminho, m.original, m.campo_sql, m.modo, m.motivo_modo_texto, m.todos_literais,
          case
            when m.modo = 'acl' then m.original
@@ -1547,6 +1556,23 @@ seguros as (
          end as texto_seguro
   from mascarados m
 ),
+-- >>> PC1-C4 INTEGRAÇÃO · seguros (escolha por campo)
+seguros as (
+  select s.id, s.caminho, s.original, s.campo_sql, s.modo, s.motivo_modo_texto, s.todos_literais,
+         case when p.estado = 'OMITIDO_PC1' then p.saida
+              when p.estado = 'MASCARADO_PC1' then coalesce(i.saida, E'[omitido: comentário sem delimitação segura]')
+              else s.texto_seguro end as texto_seguro,
+         -- D-L1-4 / P-PC1-2: só campo SQL; nº de comentários trocados por marcador; 0 sem comentário trocado; nulo se omitido
+         case when not s.campo_sql then null
+              when p.estado = 'OMITIDO_PC1' then null
+              when p.estado = 'MASCARADO_PC1' then case when i.estado = 'MASCARADO_I2' then p.cm end
+              else coalesce(p.cm, 0) end as comentarios_mascarados,
+         p.estado as pc1_estado, p.regra as pc1_regra, i.estado as pc1_i2_estado, i.motivo as pc1_i2_motivo
+  from seguros_r9 s
+  left join pc1_res p on p.id = s.id and p.caminho = s.caminho
+  left join pc1_i2_res i on i.id = s.id and i.caminho = s.caminho
+),
+-- <<< PC1-C4 INTEGRAÇÃO (fim)
 alteradas as (
   select s.id, s.caminho, s.texto_seguro,
          row_number() over (partition by s.id order by s.caminho) as n
@@ -1579,8 +1605,9 @@ contagem as (
              'situacao', case when s.original like '[omitido: %' then 'omitido inteiro pela própria consulta'
                               when s.texto_seguro like '[omitido: %' then 'omitido inteiro'
                               when s.texto_seguro is distinct from s.original
-                                then 'mascarado em ' || regexp_count(s.texto_seguro, '[[]omitido') || ' trecho(s)'
+                                then 'mascarado em ' || (regexp_count(s.texto_seguro, '[[]omitido') + coalesce(s.comentarios_mascarados, 0)) || ' trecho(s)'
                               else 'intacto' end)
+             || case when s.campo_sql then jsonb_build_object('comentarios_mascarados', s.comentarios_mascarados) else '{}'::jsonb end
            order by s.caminho)
            filter (where s.texto_seguro is distinct from s.original or s.texto_seguro like '[omitido: %'
                     or (s.campo_sql and s.modo = 'texto')), '[]'::jsonb)

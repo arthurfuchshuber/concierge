@@ -4,6 +4,13 @@
 # texto em c2sql.py, CTEs pc1_versao .. pc1_res). Nesta etapa nenhuma CTE da R9 lê pc1_res (a saída do motor não muda).
 # C3 (PC1-I2, texto em c3sql.py, CTEs pc1_i2_* / pc1i_* / pc1_t*, saída pc1_i2_res) com ligação provisória vazia à
 # cadeia (pc1_i2_cadeia), ligada de fato em C4. Componentes seguintes entram aqui, um por vez.
+# C4 (integração com a R9, REVISAO2-CORRECAO-F1F2 §6 e D-L1-2/D-L1-4): o roteador e todos os metadados continuam sobre
+# o ORIGINAL (classificados/classificados_m intactos); o passo 0 da cadeia usa sem_comentarios(original) nos campos
+# MASCARADO_PC1; campo OMITIDO_PC1 não entra na cadeia; o `seguros` da R9 passa a se chamar seguros_r9 (texto
+# intacto) e a saída dele nos campos MASCARADO_PC1 é a saída da cadeia lida pela PC1-I2 (pc1_i2_cadeia); o novo
+# `seguros` escolhe, por campo: OMITIDO_PC1 -> marcador de omissão; MASCARADO_PC1 -> saída da PC1-I2 (MASCARADO_I2,
+# OMITIDO_I2 ou OMITIDO_CADEIA); senão o texto da R9. `contagem`: N de 'mascarado em N trecho(s)' soma
+# comentarios_mascarados, e o objeto de campo SQL ganha a chave comentarios_mascarados (P-PC1-2 / D-L1-4).
 # Uso: python3 -I -B build-pc1.py   (na pasta auditoria/h3b-r10-e2-impl/)
 import hashlib, os, sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -16,6 +23,7 @@ INI = '-- >>> PC1-C1 LEXER E1 (início)'; FIM = '-- <<< PC1-C1 LEXER E1 (fim)'
 INI2 = '-- >>> PC1-C2 REGRAS PC-1r (início)'; FIM2 = '-- <<< PC1-C2 REGRAS PC-1r (fim)'
 INI3L = '-- >>> PC1-C3 LIGAÇÃO PROVISÓRIA (início)'; FIM3L = '-- <<< PC1-C3 LIGAÇÃO PROVISÓRIA (fim)'
 INI3 = '-- >>> PC1-C3 REINSERÇÃO PC1-I2 (início)'; FIM3 = '-- <<< PC1-C3 REINSERÇÃO PC1-I2 (fim)'
+INI4 = '-- >>> PC1-C4 INTEGRAÇÃO (início)'; FIM4 = '-- <<< PC1-C4 INTEGRAÇÃO (fim)'
 
 def le(p, nome):
     b = open(p, 'rb').read(); h = hashlib.sha256(b).hexdigest()
@@ -59,6 +67,57 @@ def lexer_c1():
     return L
 
 LIGACAO_C3 = "pc1_i2_cadeia as (\n  select e.id, e.caminho, null::text as saida_cadeia from pc1_entrada e where false\n)"
+# C4: a ligação passa a ler a saída da R9 (seguros_r9) nos campos MASCARADO_PC1, cuja cadeia rodou sobre
+# sem_comentarios(original). Referência adiante dentro do WITH RECURSIVE (sem ciclo: a cadeia lê pc1_i2_semc e pc1_res,
+# nunca pc1_i2_res).
+LIGACAO_C4 = """pc1_i2_cadeia as (
+  select s.id, s.caminho, s.texto_seguro as saida_cadeia
+  from seguros_r9 s
+  join pc1_res p on p.id = s.id and p.caminho = s.caminho
+  where p.estado = 'MASCARADO_PC1'
+)"""
+
+CADEIA_R9 = """cadeia as (
+  select c.id, c.caminho, c.modo, 0 as n, c.original as txt
+  from classificados_m c
+  where c.modo <> 'acl'
+  union all"""
+CADEIA_C4 = """cadeia as (
+  -- PC1-C4: passo 0 = sem_comentarios(original) nos campos MASCARADO_PC1 (metadados continuam os do original);
+  -- campo OMITIDO_PC1 não passa pela cadeia (sai o marcador de omissão em `seguros`).
+  select c.id, c.caminho, c.modo, 0 as n, coalesce(s.sem, c.original) as txt
+  from classificados_m c
+  left join pc1_i2_semc s on s.id = c.id and s.caminho = c.caminho
+  where c.modo <> 'acl'
+    and not exists (select 1 from pc1_res p where p.id = c.id and p.caminho = c.caminho and p.estado = 'OMITIDO_PC1')
+  union all"""
+
+SEGUROS_R9 = "),\nseguros as (\n  select m.id, m.caminho, m.original, m.campo_sql, m.modo, m.motivo_modo_texto, m.todos_literais,\n"
+SEGUROS_C4 = """seguros as (
+  select s.id, s.caminho, s.original, s.campo_sql, s.modo, s.motivo_modo_texto, s.todos_literais,
+         case when p.estado = 'OMITIDO_PC1' then p.saida
+              when p.estado = 'MASCARADO_PC1' then coalesce(i.saida, E'[omitido: comentário sem delimitação segura]')
+              else s.texto_seguro end as texto_seguro,
+         -- D-L1-4 / P-PC1-2: só campo SQL; nº de comentários trocados por marcador; 0 sem comentário trocado; nulo se omitido
+         case when not s.campo_sql then null
+              when p.estado = 'OMITIDO_PC1' then null
+              when p.estado = 'MASCARADO_PC1' then case when i.estado = 'MASCARADO_I2' then p.cm end
+              else coalesce(p.cm, 0) end as comentarios_mascarados,
+         p.estado as pc1_estado, p.regra as pc1_regra, i.estado as pc1_i2_estado, i.motivo as pc1_i2_motivo
+  from seguros_r9 s
+  left join pc1_res p on p.id = s.id and p.caminho = s.caminho
+  left join pc1_i2_res i on i.id = s.id and i.caminho = s.caminho
+),"""
+
+SIT_R9 = """                              when s.texto_seguro is distinct from s.original
+                                then 'mascarado em ' || regexp_count(s.texto_seguro, '[[]omitido') || ' trecho(s)'
+                              else 'intacto' end)
+           order by s.caminho)"""
+SIT_C4 = """                              when s.texto_seguro is distinct from s.original
+                                then 'mascarado em ' || (regexp_count(s.texto_seguro, '[[]omitido') + coalesce(s.comentarios_mascarados, 0)) || ' trecho(s)'
+                              else 'intacto' end)
+             || case when s.campo_sql then jsonb_build_object('comentarios_mascarados', s.comentarios_mascarados) else '{}'::jsonb end
+           order by s.caminho)"""
 
 ENTRADA_C1 = """-- PC1 · entrada do lexer (D-L1-7): só campos SQL cujo texto tem '--' ou '/*'; os demais seguem a R9 sem mudança.
 pc1_entrada as (
@@ -77,14 +136,18 @@ def motor():
               '-- R6 da PC-1r (modelo pc1r_l1_ref.py) e varredura independente (D-L1-5). Saída: pc1_res. Nenhuma CTE da R9 a lê.\n'
               + c2sql.secao_c2() + ',\n' + FIM2 + '\n')
     import c3sql
-    bloco += (INI3L + '\n-- Saída da cadeia da R9 sobre sem_comentarios(original). Em C3 fica VAZIA (nenhuma linha): a ligação real é C4.\n'
-              + LIGACAO_C3 + ',\n' + FIM3L + '\n')
+    bloco += (INI3L + '\n-- Saída da cadeia da R9 sobre sem_comentarios(original). Em C3 era VAZIA; em C4 lê seguros_r9 (ligação real).\n'
+              + LIGACAO_C4 + ',\n' + FIM3L + '\n')
     bloco += (INI3 + '\n-- Gerado por build-pc1.py com c3sql.py: PC1-I2 (sem_comentarios, alinhamento U1/U2, inserção P1/P2, verificação\n'
               '-- V1/V2/V3). Saída: pc1_i2_res. Nenhuma CTE da R9 a lê.\n' + c3sql.secao_c3(lexer_c1()) + ',\n' + FIM3 + '\n')
     ancora = "  from folhas f\n  where jsonb_typeof(f.valor) = 'string'\n),\n"
     eng = troca(eng, ancora, ancora + ENTRADA_C1 + '\n' + bloco)
+    eng = troca(eng, CADEIA_R9, INI4 + ' · cadeia\n' + CADEIA_C4)
+    eng = troca(eng, SEGUROS_R9, "),\n" + INI4.replace('(início)', '· seguros_r9 = seguros da R9, texto intacto') + "\nseguros_r9 as (\n  select m.id, m.caminho, m.original, m.campo_sql, m.modo, m.motivo_modo_texto, m.todos_literais,\n")
+    eng = troca(eng, "  from mascarados m\n),\nalteradas as (", "  from mascarados m\n),\n" + INI4.replace('(início)', '· seguros (escolha por campo)') + "\n" + SEGUROS_C4 + "\n" + FIM4 + "\nalteradas as (")
+    eng = troca(eng, SIT_R9, SIT_C4)
     eng = troca(eng, '-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 =====',
-                '-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1+C2+C3) =====')
+                '-- ===== MOTOR DE PROTEÇÃO (idêntico nos 4 blocos) · revisão 9 + E2/L1 (PC1: C1+C2+C3+C4) =====')
     return eng
 
 def trecho_lexer(eng):
@@ -108,6 +171,10 @@ def blocos(eng):
         i, j = t.index(A_), t.index(Z_) + len(Z_)
         if hashlib.sha256(t[i:j].encode()).hexdigest() != SHA['engine.sql']: sys.exit(f'bloco{n}.sql: motor diferente do congelado')
         out[n] = t[:i] + eng + t[j:]
+    # C4: o bloco 2 calcula a própria situação da definição FORA do motor (lê seguros); o N passa a somar
+    # comentarios_mascarados (D-L1-4), senão um campo só com comentários trocados sairia 'mascarada em 0 trecho(s)'.
+    out[2] = troca(out[2], "then 'mascarada em ' || regexp_count(s.texto_seguro, '[[]omitido') || ' trecho(s): não é a definição integral'",
+                   "then 'mascarada em ' || (regexp_count(s.texto_seguro, '[[]omitido') + coalesce(s.comentarios_mascarados, 0)) || ' trecho(s): não é a definição integral'")
     return out
 
 if __name__ == '__main__':
