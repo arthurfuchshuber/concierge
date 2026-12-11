@@ -1,0 +1,275 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/**
+ * Fase 39 — Preço Básico do Airbnb = menor diária da ferramenta de preços, nos dois sentidos, só em anúncio
+ * mapeado de conta em Modo Full. Cobre o alinhador e os quatro gatilhos (conexão Full, `price_too_low`,
+ * webhook ARI e cron) e trava as invariantes do onboarding.
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  row: null as any,
+  mode: "full" as string | null,
+  lastAlign: null as string | null,
+  channel: null as any,
+  rates: {} as Record<string, { rate?: number | string }>,
+  inserts: [] as Array<{ table: string; values: any }>,
+  propertyRows: [] as Array<{ property_id: string }>,
+  recentAlerts: [] as any[],
+}));
+
+const channexRequest = vi.hoisted(() => vi.fn(async (_req: any) => ({ ok: true, status: 200, json: {}, error: null as string | null })));
+const refreshChannel = vi.hoisted(() => vi.fn(async () => null));
+const saveRawRecords = vi.hoisted(() => vi.fn(async () => undefined));
+const notifySaasAdmins = vi.hoisted(() => vi.fn(async () => undefined));
+
+/** Banco falso encadeável: cada tabela devolve o que o estado do teste mandar. */
+function fakeDb() {
+  return {
+    from(table: string) {
+      const filters: Record<string, unknown> = {};
+      const result = () => {
+        if (table === "property_listing_raw_data") {
+          return "channex_property_id" in filters ? { data: state.propertyRows, error: null } : { data: state.row, error: null };
+        }
+        if (table === "channex_account_settings") return { data: state.mode ? { operation_mode: state.mode, owner_id: "owner-1" } : null, error: null };
+        if (table === "channex_raw_records") {
+          if (filters["entity_type"] === "sync:base_price_align") return { data: state.lastAlign ? { last_synced_at: state.lastAlign } : null, error: null };
+          return { data: null, error: null };
+        }
+        if (table === "ai_alerts") return { data: state.recentAlerts, error: null };
+        return { data: null, error: null };
+      };
+      const b: any = {
+        select: () => b,
+        eq: (k: string, v: unknown) => ((filters[k] = v), b),
+        in: () => b,
+        is: () => b,
+        not: () => b,
+        gte: () => b,
+        limit: () => b,
+        contains: () => b,
+        maybeSingle: async () => result(),
+        single: async () => result(),
+        then: (ok: any, ko: any) => Promise.resolve(result()).then(ok, ko),
+        insert: (values: any) => {
+          state.inserts.push({ table, values });
+          return Promise.resolve({ data: null, error: null });
+        },
+      };
+      return b;
+    },
+  };
+}
+
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: fakeDb() }));
+vi.mock("@/lib/channex-channel-cache.server", () => ({ getChannelCached: vi.fn(async () => state.channel), refreshChannel }));
+vi.mock("@/lib/channex-ari.server", () => ({ channexRequest }));
+vi.mock("@/lib/channex-raw.server", () => ({ saveRawRecords, channexPropertyOf: () => null }));
+vi.mock("@/lib/saas-admin-push.server", () => ({ notifySaasAdmins }));
+
+import { minPublishedRate, syncListingBasePriceToMinRate } from "@/lib/channex-pricing-align.server";
+import { alertRateError } from "@/lib/channex-platform-events.server";
+import { SEED_BASE_RATE } from "@/lib/channex-full-connect.server";
+
+const RP = "rp-1";
+const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
+
+function setup(defaultPrice: number, rates: number[]) {
+  state.row = {
+    owner_id: "owner-1",
+    airbnb_listing_id: "L1",
+    channex_channel_id: "ch-1",
+    channex_property_id: "cp-1",
+    channex_rate_plan_id: RP,
+    sync_paused_at: null,
+  };
+  state.channel = {
+    data: {
+      attributes: {
+        rate_plans: [
+          {
+            id: "map-1",
+            settings: {
+              listing_id: "L1",
+              availability_rule: { max_days_notice: 30 },
+              pricing_setting: { currency: "BRL", default_daily_price: defaultPrice, guests_included: 2, price_per_extra_person: 0 },
+            },
+          },
+        ],
+      },
+    },
+  };
+  state.rates = Object.fromEntries(rates.map((r, i) => [`2027-01-${String(i + 1).padStart(2, "0")}`, { rate: r }]));
+}
+
+const sentPrice = () => (channexRequest.mock.calls.at(-1)?.[0] as any)?.body?.pricing_settings?.default_daily_price;
+
+beforeEach(() => {
+  process.env["CHANNEX_API_KEY"] = "test-key";
+  state.mode = "full";
+  state.lastAlign = null;
+  state.inserts = [];
+  state.propertyRows = [{ property_id: "prop-1" }];
+  state.recentAlerts = [];
+  channexRequest.mockClear();
+  refreshChannel.mockClear();
+  saveRawRecords.mockClear();
+  notifySaasAdmins.mockClear();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ data: { [RP]: state.rates } }), { status: 200, headers: { "content-type": "application/json" } })),
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Fase 39 — alinhador do Preço Básico", () => {
+  it("1. para baixo: 330 → 260 envia PUT de 260", async () => {
+    setup(330, [300, 260, 410]);
+    const r = await syncListingBasePriceToMinRate("prop-1");
+    expect(r).toMatchObject({ updated: true, oldPrice: 330, newPrice: 260 });
+    expect(channexRequest).toHaveBeenCalledTimes(1);
+    const req = channexRequest.mock.calls[0]![0] as any;
+    expect(req.method).toBe("PUT");
+    expect(req.path).toBe("/channels/ch-1/mappings/map-1/pricing_settings");
+    expect(sentPrice()).toBe(260);
+    // bloco de preços inteiro: só o Preço Básico muda
+    expect(req.body.pricing_settings).toMatchObject({ currency: "BRL", guests_included: 2 });
+    expect(refreshChannel).toHaveBeenCalledWith("ch-1");
+    expect(state.inserts.find((i) => i.table === "channex_writeback_log")?.values).toMatchObject({ operation: "listing_base_price_align", status: "sent" });
+  });
+
+  it("2. para cima: 260 → 350 envia PUT de 350", async () => {
+    setup(260, [350, 420, 380]);
+    const r = await syncListingBasePriceToMinRate("prop-1");
+    expect(r).toMatchObject({ updated: true, oldPrice: 260, newPrice: 350 });
+    expect(sentPrice()).toBe(350);
+  });
+
+  it("3. valor igual: nenhuma chamada de escrita", async () => {
+    setup(280, [280, 300]);
+    const r = await syncListingBasePriceToMinRate("prop-1");
+    expect(r).toMatchObject({ updated: false, reason: "already_aligned" });
+    expect(channexRequest).not.toHaveBeenCalled();
+  });
+
+  it("3b. force reenvia mesmo igual (onboarding e autocura)", async () => {
+    setup(280, [280, 300]);
+    const r = await syncListingBasePriceToMinRate("prop-1", { force: true });
+    expect(r.updated).toBe(true);
+    expect(sentPrice()).toBe(280);
+  });
+
+  it("4. tarifa-semente e valores <= 0 são ignorados", async () => {
+    expect(SEED_BASE_RATE).toBe(100);
+    setup(330, [SEED_BASE_RATE, 0, -5, 270]);
+    await syncListingBasePriceToMinRate("prop-1");
+    expect(sentPrice()).toBe(270);
+    expect(minPublishedRate({ a: { rate: SEED_BASE_RATE }, b: { rate: 0 }, c: { rate: -1 }, d: { rate: "abc" } })).toBeNull();
+    setup(330, [SEED_BASE_RATE, 0]);
+    channexRequest.mockClear();
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "invalid_min_rate" });
+    expect(channexRequest).not.toHaveBeenCalled();
+  });
+
+  it("5. valores fora de 50–50.000 são ignorados", async () => {
+    setup(330, [10, 49, 60_000, 290]);
+    await syncListingBasePriceToMinRate("prop-1");
+    expect(sentPrice()).toBe(290);
+    setup(330, [10, 49, 60_000]);
+    channexRequest.mockClear();
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "invalid_min_rate" });
+    expect(channexRequest).not.toHaveBeenCalled();
+  });
+
+  it("escopo: fora do Modo Full, sem mapeamento ou pausado não envia nada", async () => {
+    setup(330, [260]);
+    state.mode = "channel";
+    expect((await syncListingBasePriceToMinRate("prop-1")).reason).toBe("not_full_mode");
+    state.mode = "full";
+    state.channel.data.attributes.rate_plans[0].settings.listing_id = "OUTRO";
+    expect((await syncListingBasePriceToMinRate("prop-1")).reason).toBe("not_mapped");
+    setup(330, [260]);
+    state.row.sync_paused_at = "2026-12-01T00:00:00Z";
+    expect((await syncListingBasePriceToMinRate("prop-1")).reason).toBe("sync_paused");
+    expect(channexRequest).not.toHaveBeenCalled();
+  });
+
+  it("trava por imóvel: conferência recente pula a nova", async () => {
+    setup(330, [260]);
+    state.lastAlign = new Date().toISOString();
+    expect((await syncListingBasePriceToMinRate("prop-1", { minIntervalMs: 60_000 })).reason).toBe("throttled");
+    expect(channexRequest).not.toHaveBeenCalled();
+  });
+
+  it("Channex recusa ou cai: não lança e devolve o motivo", async () => {
+    setup(330, [260]);
+    channexRequest.mockResolvedValueOnce({ ok: false, status: 422, json: {}, error: "invalid" });
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "channex_rejected" });
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new Error("rede");
+    }));
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "error" });
+  });
+});
+
+describe("Fase 39 — gatilhos", () => {
+  it("6. price_too_low em alertRateError dispara a autocura e registra no alerta", async () => {
+    setup(330, [260, 300]);
+    const ok = await alertRateError(fakeDb(), { event: "rate_error", payload: { error_type: "price_too_low", property_id: "cp-1" } });
+    expect(ok).toBe(true);
+    expect(sentPrice()).toBe(260);
+    expect((channexRequest.mock.calls[0]![0] as any).operation).toBe("listing_base_price_align");
+    const alert = state.inserts.find((i) => i.table === "ai_alerts")!.values;
+    expect(alert.detail).toMatch(/Autocura: Preço Básico ajustado de R\$ 330 para R\$ 260/);
+    expect(alert.metadata.base_price_align).toMatchObject({ updated: true, old_price: 330, new_price: 260 });
+  });
+
+  it("6b. outro tipo de erro de tarifa não mexe no Preço Básico", async () => {
+    setup(330, [260]);
+    await alertRateError(fakeDb(), { event: "rate_error", payload: { error_type: "invalid_restriction", property_id: "cp-1" } });
+    expect(channexRequest).not.toHaveBeenCalled();
+  });
+
+  it("6c. autocura roda mesmo quando o alerta é deduplicado", async () => {
+    setup(330, [260]);
+    state.recentAlerts = [{ id: "a1" }];
+    expect(await alertRateError(fakeDb(), { event: "rate_error", payload: { error_type: "price_too_low", property_id: "cp-1" } })).toBe(false);
+    expect(sentPrice()).toBe(260);
+  });
+
+  it("7. confirmFullConnection dispara o alinhamento forçado logo após safeMapAirbnbListing", () => {
+    const s = src("channex-full-connect.server.ts");
+    const fn = s.slice(s.indexOf("export async function confirmFullConnection"));
+    const map = fn.indexOf("await safeMapAirbnbListing(");
+    const align = fn.indexOf('syncListingBasePriceToMinRate(propertyId, { force: true, source: "full_connect" })');
+    const scrap = fn.indexOf("scrapePublicListingForProperty(propertyId)");
+    expect(map).toBeGreaterThan(-1);
+    expect(align).toBeGreaterThan(map);
+    expect(align).toBeLessThan(scrap);
+    expect(fn.slice(map, align)).toMatch(/await runInBackground\(\(\) =>/);
+  });
+
+  it("webhook ARI confere com trava de 10 min; cron confere todos (dois sentidos)", () => {
+    const wh = src("channex-webhook.server.ts");
+    expect(wh).toMatch(/await importAriWebhook\(item\.payload\);\s*\/\/[^\n]*\n[^\n]*\n\s*await alignBasePriceAfterAri\(item\.payload\);/);
+    expect(wh).toMatch(/minIntervalMs: ARI_ALIGN_MIN_INTERVAL_MS, source: "webhook:ari"/);
+    const es = src("channex-entity-sync.server.ts");
+    expect(es).toMatch(/if \(opts\.force\) \{[\s\S]*?alignAllFullModeListings\(opts\.source \?\? "cron"\)/);
+  });
+});
+
+describe("Fase 39 — invariantes do onboarding", () => {
+  it("SEED_BASE_RATE, 30 dias de diárias e disponibilidade real intactos", () => {
+    const s = src("channex-full-connect.server.ts");
+    expect(s).toMatch(/export const SEED_BASE_RATE = 100;/);
+    expect(s).toMatch(/if \(toolPricedDays\(res\.data\?\.\[fresh\.channex_rate_plan_id\]\) < 30\) return \{ ok: false as const, reason: "no_rates" as const \};/);
+    expect(src("channex-pricing-align.server.ts")).not.toMatch(/syncRealAvailability/);
+  });
+
+  it("trava de listing-writeback.server.ts continua recusando preço manual", () => {
+    const s = src("listing-writeback.server.ts");
+    expect(s).toMatch(/if \(args\.patch\.pricing\) \{\s*return \{ ok: false, sent: \[\], errors: \["Preço não é enviado ao Airbnb/);
+  });
+});

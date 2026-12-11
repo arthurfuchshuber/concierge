@@ -454,6 +454,17 @@ export async function confirmFullConnection(ownerId: string, propertyId: string,
     },
     userId,
   );
+  // Fase 39: anúncio recém-mapeado já nasce com o Preço Básico igual à menor diária da ferramenta de preços
+  // (senão o Airbnb recusa as diárias abaixo dele com `price_too_low`). Em segundo plano; nunca lança.
+  const { runInBackground } = await import("@/lib/background.server");
+  await runInBackground(() =>
+    import("@/lib/channex-pricing-align.server")
+      .then(({ syncListingBasePriceToMinRate }) => syncListingBasePriceToMinRate(propertyId, { force: true, source: "full_connect" }))
+      .catch((e: unknown) => {
+        /* silent — base price alignment is retried by the ARI webhook and the cron */
+        console.warn("[full-connect] alinhamento do Preço Básico", e instanceof Error ? e.message : String(e));
+      }),
+  );
   // Imóvel sincronizado por completo: scrap público integral (dados + capa), custo zero.
   const { scrapePublicListingForProperty } = await import("@/lib/channex-listing.server");
   await scrapePublicListingForProperty(propertyId).catch((e) => console.error("[full-connect] scrap", e));

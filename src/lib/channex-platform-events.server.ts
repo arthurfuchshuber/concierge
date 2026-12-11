@@ -162,6 +162,24 @@ async function upsertListingReview(admin: Admin, propertyId: string, e: ReviewEn
     .eq("property_id", propertyId);
 }
 
+const brl = (v: number | undefined) => (typeof v === "number" ? `R$ ${v.toLocaleString("pt-BR")}` : "valor anterior desconhecido");
+
+/** Autocura do `price_too_low` (Fase 39): nunca lança; sem imóvel único vinculado, não faz nada. */
+async function healPriceTooLow(channexPropertyId: string) {
+  try {
+    const { propertyIdByChannexProperty, syncListingBasePriceToMinRate, RATE_ERROR_ALIGN_MIN_INTERVAL_MS } = await import(
+      "@/lib/channex-pricing-align.server"
+    );
+    const propertyId = await propertyIdByChannexProperty(channexPropertyId);
+    if (!propertyId) return null;
+    return await syncListingBasePriceToMinRate(propertyId, { force: true, minIntervalMs: RATE_ERROR_ALIGN_MIN_INTERVAL_MS, source: "rate_error:price_too_low" });
+  } catch (e) {
+    /* silent — self-heal failure must not block the rate-error alert */
+    console.warn("[channex-eventos] autocura do Preço Básico", e instanceof Error ? e.message : String(e));
+    return null;
+  }
+}
+
 /** Erro de tarifa/calendário recusado pelo canal. */
 export async function alertRateError(admin: Admin, payload: unknown, now = new Date()): Promise<boolean> {
   try {
@@ -169,6 +187,9 @@ export async function alertRateError(admin: Admin, payload: unknown, now = new D
     const type = typeof p?.["error_type"] === "string" ? (p["error_type"] as string).replace(/[^a-z0-9_]/gi, "").slice(0, 40) : "desconhecido";
     const channexProperty = typeof p?.["property_id"] === "string" ? (p["property_id"] as string) : null;
     const kind = `channex_rate_error_${type || "desconhecido"}`;
+    // Fase 39 — autocura: `price_too_low` = diária abaixo do Preço Básico do anúncio. Alinha o Preço Básico à
+    // menor diária da ferramenta de preços ANTES da deduplicação, para que um novo lote recusado também cure.
+    const heal = type === "price_too_low" && channexProperty ? await healPriceTooLow(channexProperty) : null;
     const since = new Date(now.getTime() - RATE_ERROR_DEDUPE_MS).toISOString();
     let q = admin.from("ai_alerts").select("id").eq("kind", kind).gte("created_at", since).limit(1);
     if (channexProperty) q = q.contains("metadata", { channex_property_id: channexProperty });
@@ -180,14 +201,20 @@ export async function alertRateError(admin: Admin, payload: unknown, now = new D
     const title = (prop as { payload?: { attributes?: { title?: string } } } | null)?.payload?.attributes?.title ?? null;
     const text =
       type === "price_too_low"
-        ? `O Airbnb recusou uma tarifa por estar abaixo do mínimo${title ? ` (${title})` : ""}. Confira os preços na ferramenta de precificação.`
+        ? heal?.updated
+          ? `O Airbnb recusou uma tarifa por estar abaixo do mínimo${title ? ` (${title})` : ""}. Autocura: Preço Básico ajustado de ${brl(heal.oldPrice)} para ${brl(heal.newPrice)} (menor diária da ferramenta de precificação) para destravar as próximas diárias.`
+          : `O Airbnb recusou uma tarifa por estar abaixo do mínimo${title ? ` (${title})` : ""}. Confira os preços na ferramenta de precificação.`
         : `O canal recusou uma atualização de tarifa ou calendário (${type})${title ? ` em ${title}` : ""}.`;
     const { error } = await admin.from("ai_alerts").insert({
       kind,
       severity: "warning",
       title: "Erro de tarifa no canal",
       detail: text,
-      metadata: { channex_property_id: channexProperty, error_type: type },
+      metadata: {
+        channex_property_id: channexProperty,
+        error_type: type,
+        ...(heal ? { base_price_align: { updated: heal.updated, reason: heal.reason ?? null, old_price: heal.oldPrice ?? null, new_price: heal.newPrice ?? null } } : {}),
+      },
     });
     if (error) return false;
     const { notifySaasAdmins } = await import("@/lib/saas-admin-push.server");

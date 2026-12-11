@@ -9,7 +9,9 @@ import { structuredListing } from "@/lib/listing-structured";
  *  - título do anúncio alterado → renomeia o quarto vinculado na Channex
  *    (PriceLabs lê o nome a partir daí);
  *  - anúncio piloto alterado → atualiza `property_listing_raw_data` e reindexa a IA.
- * Nunca envia ARI (preço/disponibilidade) nem cria mapping.
+ * Nunca envia ARI (preço/disponibilidade) nem cria mapping. Única escrita de preço (Fase 39): na rodada
+ * periódica (`force`, cron 4x/dia), o Preço Básico dos anúncios mapeados em Modo Full é conferido contra a
+ * menor diária da ferramenta de preços e corrigido nos dois sentidos (`alignAllFullModeListings`).
  */
 const BASE = "https://app.channex.io/api/v1";
 const MIN_INTERVAL_MS = 5 * 60_000;
@@ -336,6 +338,17 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
   // Auto-cura: todo anúncio ativo precisa do app Messages, senão as mensagens do Airbnb nunca chegam.
   const { healMissingMessagesApps } = await import("@/lib/channex-messages-app.server");
   await healMissingMessagesApps(admin).catch((e) => console.error("[entity-sync] messages heal", e));
+  // Fase 39: conferência periódica do Preço Básico × menor diária (só na rodada do cron, para não multiplicar
+  // leituras da Channex a cada webhook). Divergência em qualquer sentido é corrigida; nunca lança.
+  if (opts.force) {
+    try {
+      const { alignAllFullModeListings } = await import("@/lib/channex-pricing-align.server");
+      await alignAllFullModeListings(opts.source ?? "cron");
+    } catch (e) {
+      /* silent — base price alignment never breaks the entity sync */
+      console.warn("[entity-sync] alinhamento do Preço Básico", e instanceof Error ? e.message : String(e));
+    }
+  }
   return { entities: recs.length, changed: changedRecs.length, renamedRoomTypes: renamed, listingsUpdated };
 }
 
