@@ -295,6 +295,10 @@ export const listMyPropertiesBrief = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
+    {
+      const meta = (context as { claims?: { user_metadata?: Record<string, unknown> } }).claims?.user_metadata;
+      if (meta?.["must_change_password"] === true) throw new Error("Troque a senha temporária antes de continuar.");
+    }
     const { data, error } = await context.supabase
       .from("properties")
       .select("id, name, city, published")

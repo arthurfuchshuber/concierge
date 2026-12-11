@@ -45,7 +45,22 @@ export function isAllowedContractUrl(url: string): boolean {
 
 export async function firstPageText(url: string): Promise<string> {
   if (!isAllowedContractUrl(url)) throw new Error("Endereço do contrato não permitido.");
-  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  // Redirecionamentos são seguidos à mão, conferindo cada destino na lista permitida.
+  let current = url;
+  let res: Response | null = null;
+  for (let hop = 0; hop < 5; hop++) {
+    const r = await fetch(current, { signal: AbortSignal.timeout(30_000), redirect: "manual" });
+    if (r.status >= 300 && r.status < 400) {
+      const loc = r.headers.get("location");
+      if (!loc) throw new Error("Endereço do contrato não permitido.");
+      current = new URL(loc, current).toString();
+      if (!isAllowedContractUrl(current)) throw new Error("Endereço do contrato não permitido.");
+      continue;
+    }
+    res = r;
+    break;
+  }
+  if (!res) throw new Error("Endereço do contrato não permitido.");
   if (!res.ok) throw new Error(`Não foi possível baixar o contrato (${res.status}).`);
   const buf = new Uint8Array(await res.arrayBuffer());
   const { extractText, getDocumentProxy } = await import("unpdf");

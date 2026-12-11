@@ -2202,6 +2202,12 @@ export const markNoShow = createServerFn({ method: "POST" })
         .eq("id", data.reservationId)
         .maybeSingle();
       const row = res as { property_id: string; checkin_date: string | null } | null;
+      // Registro e reserva precisam ser do MESMO imóvel: senão a permissão
+      // conferida para um imóvel alteraria a chegada de outro.
+      if (propertyId && row?.property_id && row.property_id !== propertyId) {
+        throw new Error("Registro e reserva pertencem a imóveis diferentes.");
+      }
+      if (data.reservationId && !row) throw new Error("Registro não encontrado.");
       propertyId = propertyId ?? row?.property_id ?? null;
       checkinDate = checkinDate ?? row?.checkin_date ?? null;
     }

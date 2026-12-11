@@ -119,7 +119,7 @@ export const Route = createFileRoute("/api/public/guide-chat-upload")({
         // Validate conversation ownership by (slug, session).
         const { data: prop } = await supabaseAdmin
           .from("properties")
-          .select("id, published")
+          .select("id, published, access_mode, pin_code")
           .eq("slug", meta.slug)
           .eq("published", true)
           .maybeSingle();
@@ -128,6 +128,26 @@ export const Route = createFileRoute("/api/public/guide-chat-upload")({
             status: 404,
             headers: { "Content-Type": "application/json" },
           });
+        }
+        // Guia com PIN: só quem provou o PIN (cookie assinado e válido) envia arquivo.
+        {
+          const p = prop as { id: string; access_mode?: string | null; pin_code?: string | null };
+          if (p.access_mode === "pin") {
+            const { getCookie } = await import("@tanstack/react-start/server");
+            const guestAccess = await import("@/lib/guest-access.server");
+            const pinOk = await guestAccess.verifyPinCookie(
+              "pin",
+              p.id,
+              p.pin_code ?? null,
+              getCookie(guestAccess.pinCookieName("pin", p.id)) ?? null,
+            );
+            if (!pinOk) {
+              return new Response(JSON.stringify({ error: "forbidden" }), {
+                status: 403,
+                headers: { "Content-Type": "application/json" },
+              });
+            }
+          }
         }
         // Exige o passe assinado do hóspede identificado neste guia.
         const { verifyGuestPass } = await import("@/lib/guest-pass.server");

@@ -328,6 +328,7 @@ export const startAirbnbConnect = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
+    assertAccountOwner(context.userId, accountId);
     const { startConnect, registry } = await import("@/lib/airbnb-accounts.server");
     if (data.reauthChannelId) {
       const mine = await registry(admin, accountId, true);
@@ -673,6 +674,7 @@ export const listUnsyncedProperties = createServerFn({ method: "GET" })
           .from("property_owners")
           .select("id, name, trade_name, phone, phone_country")
           .in("id", ownerIds)
+          .eq("account_owner_id", accountId)
       : {
           data: [] as Array<{
             id: string;
