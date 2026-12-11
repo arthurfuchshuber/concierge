@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/tmp/e2impl/auditoria/h3b-r10-e2-impl/testa-c4.py", line 472, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/tmp/e2impl/auditoria/h3b-r10-e2-impl/testa-c4.py", line 442, in main
+    'sha256': {p: H(p) for p in ('engine-pc1.sql', 'c2sql.py', 'c3sql.py', 'build-pc1.py', 'testa-c4.py', 'pc1r_l1_ref.py', 'alin_ref3.py', 'casos-l1.tsv')
+                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+               | {f'bloco{n}-pc1.sql': H(f'bloco{n}-pc1.sql') for n in range(1, 5)}},
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+TypeError: unsupported operand type(s) for |: 'tuple' and 'dict'
