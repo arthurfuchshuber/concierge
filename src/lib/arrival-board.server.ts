@@ -671,7 +671,7 @@ export async function buildArrivalRows(
             }
           }
         } catch {
-          // Falha ao consultar o chat nunca derruba o painel: só perde esse atalho.
+          /* silent — chat query failure preserves arrival board load */
         }
       }
     }

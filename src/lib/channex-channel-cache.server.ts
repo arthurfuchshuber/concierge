@@ -45,7 +45,7 @@ async function fetchChannel(id: string): Promise<any> {
       const { captureChannelToken } = await import("@/lib/airbnb-sender-credentials.server");
       await captureChannelToken(supabaseAdmin as any, id, data?.attributes?.settings);
     } catch {
-      /* melhor esforço */
+      /* silent — sender token vault capture is best effort */
     }
   }
   return data;
@@ -78,7 +78,7 @@ export async function getChannelCached(id: string, maxAgeMs = CHANNEL_CACHE_MAX_
       return { data: row.payload };
     }
   } catch {
-    /* espelho indisponível → API */
+    /* silent — channel cache read failure falls back to api */
   }
   return { data: await refreshChannel(id) };
 }

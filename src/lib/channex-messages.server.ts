@@ -443,7 +443,7 @@ export async function deliverToAirbnbThread(
         return { ok: false, externalId: null, text, failure: "duplicate_suppressed" };
       }
     } catch {
-      /* leitura falhou: segue o envio (nunca perder a resposta por erro de leitura) */
+      /* silent — duplicate check read failure proceeds with send */
     }
   }
   let externalId: string | null = null;
@@ -1044,7 +1044,7 @@ export async function pauseOnHostMessage(m: Inbound, automated = false): Promise
         .map((r) => ({ conversationId: r.conversation_id, content: String(r.content) }));
       automated = isRecurringTemplate(m.text, others);
     } catch {
-      // leitura falhou: segue como fala humana (pausa), o lado seguro
+      /* silent — read failure falls back to safe pause state */
     }
   }
   let learnedFromHost = false;

@@ -20,7 +20,7 @@ export function savePass(scope: string, pass: string) {
   try {
     window.localStorage.setItem(KEY(scope), pass);
   } catch {
-    /* sem armazenamento: o passe vale só nesta tela */
+    /* silent — browser storage restricted */
   }
 }
 

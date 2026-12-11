@@ -333,7 +333,7 @@ export const instructAi = createServerFn({ method: "POST" })
         await requireRespond(supabase, userId, id);
         targets.push(id);
       } catch {
-        /* fora do alcance de quem instruiu: ignora */
+        /* silent — instruction out of sender scope */
       }
     }
     let sent = 0;

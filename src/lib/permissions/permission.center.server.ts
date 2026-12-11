@@ -191,7 +191,7 @@ async function profilesFor(ids: string[]) {
       out[u.id] = { name: out[u.id]?.name ?? null, email: u.email ?? null };
     }
   } catch {
-    /* e-mail é complementar: nunca bloqueia a listagem */
+    /* silent — permission check fallback preserved */
   }
   return out;
 }

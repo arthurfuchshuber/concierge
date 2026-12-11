@@ -28,7 +28,7 @@ export function startGuideLive(slug: string): () => void {
       .on("broadcast", { event: "ping" }, fire)
       .subscribe();
   } catch {
-    /* sem socket: o polling cobre */
+    /* silent — realtime socket disconnected, polling active */
   }
   return () => {
     if (timer != null) window.clearTimeout(timer);

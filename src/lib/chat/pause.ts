@@ -101,8 +101,7 @@ export async function resolvePause(
   try {
     await client.from("property_chat_conversations").update(resumePatch()).eq("id", conversationId);
   } catch {
-    /* a expiração não pode derrubar o atendimento; na pior hipótese, o próximo
-       leitor tenta de novo. */
+    /* silent — pause expiration failure ignored */
   }
   return false;
 }

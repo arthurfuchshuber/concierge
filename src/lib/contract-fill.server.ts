@@ -56,7 +56,7 @@ async function freshDocUrl(
       url = (dl["signed_file_url"] as string) ?? (dl["original_file_url"] as string) ?? url;
     }
   } catch {
-    /* usa a URL salva */
+    /* silent — contract preview url fallback */
   }
   return url;
 }

@@ -334,7 +334,7 @@ async function verifyEventDates(items: NewsItem[], today: string): Promise<NewsI
         if (parsed.venue) items[i].venue = String(parsed.venue).slice(0, 120);
         verified.add(i);
       } catch {
-        /* sem confirmação — o item cai no filtro abaixo */
+        /* silent — unconfirmed item dropped by filter below */
       }
     }),
   );
@@ -392,7 +392,7 @@ async function attachPlacePhotos(items: NewsItem[], cityLabel: string, country: 
           items[idx].imageUrl = placePhotoUrl(photoName, 800);
         }
       } catch {
-        // ignora — mantém fallback
+        /* silent — photo lookup failure keeps fallback image */
       }
     }),
   );
@@ -451,7 +451,7 @@ export async function generateAndCacheCityNews(input: {
             .from("city_daily_news")
             .upsert({ city_key: input.cityKey, date: today, items: cachedItems }, { onConflict: "city_key,date" });
         } catch {
-          // segue com o cache original
+          /* silent — cache refresh failure keeps original cache */
         }
       }
       cachedItems = filterUpcoming(cachedItems, today);

@@ -109,7 +109,7 @@ export async function getTenantPermissionMode(tenantId: string): Promise<TenantM
       .maybeSingle();
     if (data) value = toStatus(data as unknown as Row);
   } catch {
-    /* qualquer falha mantém o tenant no modo legado (nunca bloqueia) */
+    /* silent — permission check fallback preserved */
   }
 
   cache.set(tenantId, { value, at: Date.now() });

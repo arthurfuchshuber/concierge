@@ -254,7 +254,7 @@ export const recordGuideAccess = createServerFn({ method: "POST" })
         }
         if (writes.length > 0) await Promise.all(writes);
       } catch {
-        // Não derruba o cadastro do hóspede por falha ao gravar a previsão.
+        /* silent — forecast write failure must not block guest access */
       }
     }
 
@@ -267,7 +267,7 @@ export const recordGuideAccess = createServerFn({ method: "POST" })
     try {
       console.info(`[guide-access] acesso registrado no imóvel ${prop.id}`);
     } catch {
-      // Falha de log nunca bloqueia o acesso do hóspede
+      /* silent — access log failure must not block guest access */
     }
 
 
@@ -784,8 +784,7 @@ export const markGuideStayStep = createServerFn({ method: "POST" })
         from: data.kind === "checkin" ? "checkin" : "checkout",
       }, { skipStaffPush: true, origin: "guest" });
     } catch (err) {
-      // A trava operacional do painel continua valendo (ex.: estadia anterior
-      // ainda aberta no imóvel). O hóspede vê um aviso e a equipe resolve.
+      /* silent — operational lock still applies; guest sees a blocked notice and the team resolves it */
       console.error("[markGuideStayStep] avanço recusado:", err);
       return { ok: false as const, reason: "blocked" as const };
     }

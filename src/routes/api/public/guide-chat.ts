@@ -527,7 +527,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
               try {
                 controller.close();
               } catch {
-                /* já fechado */
+                /* silent — stream writer already closed by client */
               }
             }
           },

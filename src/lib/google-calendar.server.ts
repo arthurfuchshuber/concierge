@@ -212,7 +212,7 @@ export async function fetchAllEvents(supabase: SupabaseClient, userId: string): 
       const raws = await fetchRawEvents(userId, cal.id);
       out.push(...raws.filter(isMeeting).map((r) => mapEvent(r, cal.id, cal.summary, index)));
     } catch {
-      // Uma agenda inacessível não pode derrubar a importação inteira.
+      /* silent — individual calendar failure does not abort full sync */
     }
   }
   return out.sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""));

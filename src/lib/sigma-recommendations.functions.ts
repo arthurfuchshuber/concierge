@@ -502,11 +502,11 @@ async function propagateSigmaPackToSubscribers(supabaseAdmin: any, cityKey: stri
       try {
         await applySigmaPackToPropertyInternal(supabaseAdmin, id, cityKey);
       } catch {
-        // ignora falha individual para não bloquear o restante
+        /* silent — individual propagation failure does not block remaining properties */
       }
     }
   } catch {
-    // Propagação é best-effort; não derruba a edição.
+    /* silent — propagation is best effort and never blocks the edit */
   }
 }
 // Helper: descobre o city_key de uma linha filha do pack para propagar.

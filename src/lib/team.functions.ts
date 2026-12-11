@@ -149,8 +149,7 @@ export const inviteTeamMember = createServerFn({ method: "POST" })
       };
 
     } catch (e) {
-      // Convite fica registrado mesmo se o envio falhar — o titular pode
-      // usar o botão "Reenviar" na lista de convites pendentes.
+      /* silent — email dispatch failure preserves recorded invite; owner can resend from pending list */
       return {
         ok: true,
         id: inserted.id,
