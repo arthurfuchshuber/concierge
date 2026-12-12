@@ -14,3 +14,13 @@
 - C3: `sem_comentarios` e `reinsere` também usam `L.lex`; a verificação de C3 aplica o mesmo critério de injeção.
 - Decisão final: revisão GPT / validação independente de L2.
 - Estado: ABERTA, não bloqueante para C2.
+
+## Ressalvas da avaliação de C4 (12/12/2026)
+- R1 — C1/T3 byte a byte deixa de valer em C4: regularizado por SUP-T3-C4 (SUPERSEDE-T3-C4.md, SUP-T3-C4.tsv); aguarda conferência do avaliador.
+- R2 — P6 (linha de base de relógio) não executado sobre a saída PC-1r: obrigatório em L2.4.
+- R3 — REF-PC1R-01 aberta: revisão independente em L2.
+- R4 — mutantes ML01–ML23 (TA-11) não executados: L2.
+- R5 — rótulo genérico de omissão no bloco 2: pendência de contrato, sem alterar agora.
+- R6 — interpretação de comentarios_mascarados = 0 em campos SQL sem atuação da PC-1r: confirmar em revisão independente.
+- R7 — modelo, código e testes do mesmo autor: verificação independente em L2.
+- R8 — execução duplicada e 1ª execução interrompida por erro do teste: evidências preservadas (097473f, 8e52ed3, b335439).

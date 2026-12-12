@@ -1,0 +1,77 @@
+servidor	sessao	populacao	campos	campos_fora_pc1	fora_iguais_byte_a_byte	fora_difere_so_chave_cm	fora_outra_diferenca	campos_alvo_pc1	alvo_texto_igual_r9	alvo_texto_mudou	registros	reg_sem_alvo_contagem_igual	reg_com_alvo	reg_com_alvo_contagem_mudou	t3_original	estado
+16.16	on	oraculo	941	922	426	496	0	19	3	16	935	916	19	7	T3 original: 513/936 registros diferem; 17 com campo-alvo; 0 sem campo SQL	OK
+16.16	on	r9a-armazenadas	529	529	529	0	0	0	0	0	529	529	0	0	T3 original: 0/529 registros diferem; 0 com campo-alvo; 0 sem campo SQL	OK
+16.16	on	r9a-funcoes	217	185	182	3	0	32	3	29	217	185	32	29	T3 original: 32/217 registros diferem; 29 com campo-alvo; 0 sem campo SQL	OK
+16.16	on	bloco1-t3	113	113	113	0	0	0	0	0	6	6	0	0	T3 original: saída inteira igual	OK
+16.16	on	bloco1-t9	205	205	196	9	0	0	0	0	10	10	0	0	T3 original: saída inteira difere	OK
+16.16	on	bloco1-tpol	615	615	615	0	0	0	0	0	10	10	0	0	T3 original: saída inteira igual	OK
+16.16	on	bloco1-tr	205	205	196	9	0	0	0	0	10	10	0	0	-	OK
+16.16	on	bloco2-t3	0	0	0	0	0	0	0	0	0	0	0	0	T3 original: saída inteira igual	OK
+16.16	on	bloco2-t9	63	59	53	6	0	4	0	4	14	10	4	3	T3 original: saída inteira difere	OK
+16.16	on	bloco2-tpol	95	92	92	0	0	3	0	3	19	16	3	3	T3 original: saída inteira difere	OK
+16.16	on	bloco2-tr	63	59	53	6	0	4	0	4	14	10	4	3	-	OK
+16.16	on	bloco3-t3	24	24	24	0	0	0	0	0	5	5	0	0	T3 original: saída inteira igual	OK
+16.16	on	bloco3-t9	32	32	32	0	0	0	0	0	5	5	0	0	T3 original: saída inteira igual	OK
+16.16	on	bloco3-tpol	8	8	8	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+16.16	on	bloco3-tr	32	32	32	0	0	0	0	0	5	5	0	0	-	OK
+16.16	on	bloco4-t3	81	81	81	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+16.16	on	bloco4-t9	73	73	73	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+16.16	on	bloco4-tpol	27	27	27	0	0	0	0	0	2	2	0	0	T3 original: saída inteira igual	OK
+16.16	on	bloco4-tr	88	88	88	0	0	0	0	0	4	4	0	0	-	OK
+16.16	off	oraculo	941	922	426	496	0	19	3	16	935	916	19	7	T3 original: 513/936 registros diferem; 17 com campo-alvo; 0 sem campo SQL	OK
+16.16	off	r9a-armazenadas	529	529	529	0	0	0	0	0	529	529	0	0	T3 original: 0/529 registros diferem; 0 com campo-alvo; 0 sem campo SQL	OK
+16.16	off	r9a-funcoes	217	185	182	3	0	32	3	29	217	185	32	29	T3 original: 32/217 registros diferem; 29 com campo-alvo; 0 sem campo SQL	OK
+16.16	off	bloco1-t3	113	113	113	0	0	0	0	0	6	6	0	0	T3 original: saída inteira igual	OK
+16.16	off	bloco1-t9	205	205	196	9	0	0	0	0	10	10	0	0	T3 original: saída inteira difere	OK
+16.16	off	bloco1-tpol	615	615	615	0	0	0	0	0	10	10	0	0	T3 original: saída inteira igual	OK
+16.16	off	bloco1-tr	205	205	196	9	0	0	0	0	10	10	0	0	-	OK
+16.16	off	bloco2-t3	0	0	0	0	0	0	0	0	0	0	0	0	T3 original: saída inteira igual	OK
+16.16	off	bloco2-t9	63	59	53	6	0	4	0	4	14	10	4	3	T3 original: saída inteira difere	OK
+16.16	off	bloco2-tpol	95	92	92	0	0	3	0	3	19	16	3	3	T3 original: saída inteira difere	OK
+16.16	off	bloco2-tr	63	59	53	6	0	4	0	4	14	10	4	3	-	OK
+16.16	off	bloco3-t3	24	24	24	0	0	0	0	0	5	5	0	0	T3 original: saída inteira igual	OK
+16.16	off	bloco3-t9	32	32	32	0	0	0	0	0	5	5	0	0	T3 original: saída inteira igual	OK
+16.16	off	bloco3-tpol	8	8	8	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+16.16	off	bloco3-tr	32	32	32	0	0	0	0	0	5	5	0	0	-	OK
+16.16	off	bloco4-t3	81	81	81	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+16.16	off	bloco4-t9	73	73	73	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+16.16	off	bloco4-tpol	27	27	27	0	0	0	0	0	2	2	0	0	T3 original: saída inteira igual	OK
+16.16	off	bloco4-tr	88	88	88	0	0	0	0	0	4	4	0	0	-	OK
+17.6	on	oraculo	941	922	426	496	0	19	3	16	935	916	19	7	T3 original: 513/936 registros diferem; 17 com campo-alvo; 0 sem campo SQL	OK
+17.6	on	r9a-armazenadas	529	529	529	0	0	0	0	0	529	529	0	0	T3 original: 0/529 registros diferem; 0 com campo-alvo; 0 sem campo SQL	OK
+17.6	on	r9a-funcoes	217	185	182	3	0	32	3	29	217	185	32	29	T3 original: 32/217 registros diferem; 29 com campo-alvo; 0 sem campo SQL	OK
+17.6	on	bloco1-t3	113	113	113	0	0	0	0	0	6	6	0	0	T3 original: saída inteira igual	OK
+17.6	on	bloco1-t9	205	205	196	9	0	0	0	0	10	10	0	0	T3 original: saída inteira difere	OK
+17.6	on	bloco1-tpol	615	615	615	0	0	0	0	0	10	10	0	0	T3 original: saída inteira igual	OK
+17.6	on	bloco1-tr	205	205	196	9	0	0	0	0	10	10	0	0	-	OK
+17.6	on	bloco2-t3	0	0	0	0	0	0	0	0	0	0	0	0	T3 original: saída inteira igual	OK
+17.6	on	bloco2-t9	63	59	53	6	0	4	0	4	14	10	4	3	T3 original: saída inteira difere	OK
+17.6	on	bloco2-tpol	95	92	92	0	0	3	0	3	19	16	3	3	T3 original: saída inteira difere	OK
+17.6	on	bloco2-tr	63	59	53	6	0	4	0	4	14	10	4	3	-	OK
+17.6	on	bloco3-t3	24	24	24	0	0	0	0	0	5	5	0	0	T3 original: saída inteira igual	OK
+17.6	on	bloco3-t9	32	32	32	0	0	0	0	0	5	5	0	0	T3 original: saída inteira igual	OK
+17.6	on	bloco3-tpol	8	8	8	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+17.6	on	bloco3-tr	32	32	32	0	0	0	0	0	5	5	0	0	-	OK
+17.6	on	bloco4-t3	63	63	63	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+17.6	on	bloco4-t9	73	73	73	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+17.6	on	bloco4-tpol	27	27	27	0	0	0	0	0	2	2	0	0	T3 original: saída inteira igual	OK
+17.6	on	bloco4-tr	88	88	88	0	0	0	0	0	4	4	0	0	-	OK
+17.6	off	oraculo	941	922	426	496	0	19	3	16	935	916	19	7	T3 original: 513/936 registros diferem; 17 com campo-alvo; 0 sem campo SQL	OK
+17.6	off	r9a-armazenadas	529	529	529	0	0	0	0	0	529	529	0	0	T3 original: 0/529 registros diferem; 0 com campo-alvo; 0 sem campo SQL	OK
+17.6	off	r9a-funcoes	217	185	182	3	0	32	3	29	217	185	32	29	T3 original: 32/217 registros diferem; 29 com campo-alvo; 0 sem campo SQL	OK
+17.6	off	bloco1-t3	113	113	113	0	0	0	0	0	6	6	0	0	T3 original: saída inteira igual	OK
+17.6	off	bloco1-t9	205	205	196	9	0	0	0	0	10	10	0	0	T3 original: saída inteira difere	OK
+17.6	off	bloco1-tpol	615	615	615	0	0	0	0	0	10	10	0	0	T3 original: saída inteira igual	OK
+17.6	off	bloco1-tr	205	205	196	9	0	0	0	0	10	10	0	0	-	OK
+17.6	off	bloco2-t3	0	0	0	0	0	0	0	0	0	0	0	0	T3 original: saída inteira igual	OK
+17.6	off	bloco2-t9	63	59	53	6	0	4	0	4	14	10	4	3	T3 original: saída inteira difere	OK
+17.6	off	bloco2-tpol	95	92	92	0	0	3	0	3	19	16	3	3	T3 original: saída inteira difere	OK
+17.6	off	bloco2-tr	63	59	53	6	0	4	0	4	14	10	4	3	-	OK
+17.6	off	bloco3-t3	24	24	24	0	0	0	0	0	5	5	0	0	T3 original: saída inteira igual	OK
+17.6	off	bloco3-t9	32	32	32	0	0	0	0	0	5	5	0	0	T3 original: saída inteira igual	OK
+17.6	off	bloco3-tpol	8	8	8	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+17.6	off	bloco3-tr	32	32	32	0	0	0	0	0	5	5	0	0	-	OK
+17.6	off	bloco4-t3	63	63	63	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+17.6	off	bloco4-t9	73	73	73	0	0	0	0	0	3	3	0	0	T3 original: saída inteira igual	OK
+17.6	off	bloco4-tpol	27	27	27	0	0	0	0	0	2	2	0	0	T3 original: saída inteira igual	OK
+17.6	off	bloco4-tr	88	88	88	0	0	0	0	0	4	4	0	0	-	OK
