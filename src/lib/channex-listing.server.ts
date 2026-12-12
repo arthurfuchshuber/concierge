@@ -6,7 +6,7 @@ import { structuredListing, houseRulesText } from "@/lib/listing-structured";
  */
 import { getChannelCached } from "@/lib/channex-channel-cache.server";
 import { untypedTable } from "@/lib/untyped-table";
-import { HOUSE_MANUAL_ENTRY, discoverChannexFacts, extractUnitFromAddress, fullDescriptionText, hostPropertyPatch, houseManualText, mergeHostFacts, type HostCurrent, type HostListing } from "@/lib/airbnb-host-api";
+import { HOUSE_MANUAL_ENTRY, checkoutTaskLines, discoverChannexFacts, extractUnitFromAddress, fullDescriptionText, hostPropertyPatch, houseManualText, mergeHostFacts, type HostCurrent, type HostListing } from "@/lib/airbnb-host-api";
 const CHANNEX_BASE = "https://app.channex.io/api/v1";
 const AIRBNB_CHANNEL_ID = "9f7f35ab-3b40-4b84-8483-693122d9604b";
 const CLAYTON_CHANNEL_ID = "24c871d9-d6fd-46f5-944d-a38b8a4df189";
@@ -68,15 +68,117 @@ export async function channexGet<T>(path: string): Promise<T> {
 const yn = (v: unknown) => (v === true ? "permitido" : v === false ? "não permitido" : null);
 const brl = (v: unknown) => (typeof v === "number" ? `R$ ${v.toFixed(2).replace(".", ",")}` : null);
 
-const FEE_LABEL: Record<string, string> = {
+export const FEE_LABEL: Record<string, string> = {
   PASS_THROUGH_CLEANING_FEE: "Taxa de limpeza",
   PASS_THROUGH_SHORT_TERM_CLEANING_FEE: "Taxa de limpeza para estadias curtas",
-  PASS_THROUGH_PET_FEE: "Taxa de pet",
+  PASS_THROUGH_PET_FEE: "Taxa pet",
+  PASS_THROUGH_MANAGEMENT_FEE: "Taxa de administração / gestão",
+  PASS_THROUGH_COMMUNITY_FEE: "Taxa comunitária / condomínio",
   PASS_THROUGH_RESORT_FEE: "Taxa de resort",
   PASS_THROUGH_LINEN_FEE: "Taxa de roupa de cama",
 };
 const PERIOD: Record<string, string> = { PER_BOOKING: "por reserva", PER_NIGHT: "por noite" };
-const CHARGE: Record<string, string> = { PER_GROUP: "", PER_PET: "por pet", PER_PERSON: "por pessoa" };
+const CHARGE: Record<string, string> = { PER_GROUP: "por grupo", PER_PET: "por pet", PER_PERSON: "por hóspede" };
+
+/** Palavras comuns dos tipos de taxa, para o nome de uma taxa nova sair em português. */
+const FEE_WORD: Record<string, string> = {
+  CLEANING: "limpeza", SHORT: "curta", TERM: "", PET: "pet", MANAGEMENT: "administração", COMMUNITY: "comunitária",
+  RESORT: "resort", LINEN: "roupa de cama", SERVICE: "serviço", BOOKING: "reserva", ELECTRICITY: "energia",
+  WATER: "água", GAS: "gás", HEATING: "aquecimento", PARKING: "estacionamento", TOURIST: "turística", CITY: "municipal",
+  TAX: "imposto", AMENITY: "comodidades", POOL: "piscina", TOWEL: "toalhas", LAUNDRY: "lavanderia", EXTRA: "extra",
+  GUEST: "hóspede", ADDITIONAL: "adicional", EARLY: "antecipado", LATE: "tardio", CHECKIN: "check-in", CHECKOUT: "check-out",
+  INTERNET: "internet", KEY: "chave", ADMIN: "administração", ADMINISTRATIVE: "administrativa", MAINTENANCE: "manutenção",
+};
+/**
+ * Nome legível de qualquer taxa `PASS_THROUGH_*`: as conhecidas pelo `FEE_LABEL`; as demais sem o prefixo, sem `_FEE`,
+ * com sublinhados virando espaços e as palavras comuns traduzidas ("PASS_THROUGH_PARKING_FEE" → "Taxa de estacionamento").
+ */
+export function feeLabel(type: unknown): string {
+  const t = String(type ?? "").trim().toUpperCase();
+  if (FEE_LABEL[t]) return FEE_LABEL[t];
+  const words = t.replace(/^PASS_THROUGH_/, "").replace(/_?FEE$/, "").split(/[_\s]+/).filter(Boolean)
+    .map((w) => FEE_WORD[w] ?? w.toLowerCase()).filter(Boolean);
+  return words.length ? `Taxa de ${words.join(" ")}` : "Taxa do anúncio";
+}
+
+/** Valor na moeda do anúncio: R$ para BRL (ou sem moeda informada); outras moedas com o código ("USD 10,00"). */
+export function money(v: unknown, currency?: unknown): string | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return null;
+  const code = typeof currency === "string" && /^[A-Za-z]{3}$/.test(currency.trim()) ? currency.trim().toUpperCase() : "BRL";
+  const txt = n.toFixed(2).replace(".", ",");
+  return code === "BRL" ? `R$ ${txt}` : `${code} ${txt}`;
+}
+
+/** "Taxa pet: R$ 50,00 por reserva, por pet" — valor, período e tipo de cobrança. */
+export function feeLine(f: Record<string, any>, currency?: unknown): string | null {
+  const value = money(f.amount, currency);
+  if (!value) return null;
+  const rest = [PERIOD[f.charge_period] ?? null, CHARGE[f.charge_type] ?? null].filter(Boolean).join(", ");
+  return `${feeLabel(f.fee_type)}: ${value}${rest ? ` ${rest}` : ""}`;
+}
+/** Fator do Airbnb (0,9 = 10% de desconto). */
+const discount = (factor: unknown) => {
+  const f = typeof factor === "number" ? factor : Number(factor);
+  if (!Number.isFinite(f) || f <= 0 || f >= 1) return null;
+  return `${Math.round((1 - f) * 100)}% de desconto (fator ${String(f).replace(".", ",")})`;
+};
+
+const WEEKDAY = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+const dayName = (d: unknown) => {
+  const n = typeof d === "number" ? d : Number((d as { day_of_week?: unknown } | null)?.day_of_week ?? d);
+  return Number.isInteger(n) && n >= 0 && n <= 6 ? WEEKDAY[n] : null;
+};
+/** Restrições por dia da semana do anúncio (Airbnb: 0 = domingo). */
+export function weekdayRestrictionLines(a: Record<string, any>): string[] {
+  const out: string[] = [];
+  const days = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(dayName).filter(Boolean))] : []);
+  const cin = days(a.day_of_week_check_in);
+  if (cin.length && cin.length < 7) out.push(`Check-in só em: ${cin.join(", ")}`);
+  const cout = days(a.day_of_week_check_out);
+  if (cout.length && cout.length < 7) out.push(`Check-out só em: ${cout.join(", ")}`);
+  for (const m of Array.isArray(a.day_of_week_min_nights) ? a.day_of_week_min_nights : []) {
+    const d = dayName(m);
+    const min = Number(m?.min_nights);
+    if (d && Number.isInteger(min) && min > 0) out.push(`Chegada em ${d}: mínimo ${min} noite(s)`);
+  }
+  const tv = a.turnover_days;
+  const tvDays = typeof tv === "number" ? tv : Number(tv?.days);
+  if (Number.isInteger(tvDays) && tvDays > 0) out.push(`Dias bloqueados entre reservas (preparação): ${tvDays}`);
+  return out;
+}
+
+/**
+ * Tarefas de check-out oficiais do Airbnb pela Channex (ação do canal, changelog de 10/12/2024). Somente leitura,
+ * uma chamada por anúncio; resposta em forma desconhecida, erro ou vazio = `null` (nunca apaga o que já existe).
+ * Devolve os itens como a Channex entregou (`raw`, vai para `raw_settings.checkout_tasks`) e o resposta inteira (`payload`).
+ */
+export async function fetchChannexCheckoutTasks(channelId: string, listingId: string): Promise<{ raw: unknown; lines: string[]; payload: unknown } | null> {
+  if (!/^[0-9a-f-]{8,}$/i.test(channelId) || !/^\d{3,}$/.test(listingId)) return null;
+  const payload = await channexGet<unknown>(`/channels/${channelId}/action/get_checkout_tasks?listing_id=${listingId}`).catch(() => null);
+  const raw = checkoutTasksNode(payload);
+  const lines = checkoutTaskLines(raw).slice(0, 30);
+  return lines.length ? { raw, lines, payload } : null;
+}
+
+/** Nó com a lista de tarefas em qualquer das formas conhecidas (`data`, `data.attributes`, `check_out_tasks`, `checkout_tasks`, `tasks`). */
+export function checkoutTasksNode(json: unknown): unknown {
+  const seen = new Set<unknown>();
+  const pick = (n: unknown, depth: number): unknown => {
+    if (!n || typeof n !== "object" || depth > 4 || seen.has(n)) return null;
+    seen.add(n);
+    const o = n as Record<string, unknown>;
+    for (const k of ["check_out_tasks", "checkout_tasks", "tasks"]) if (o[k] && typeof o[k] === "object") return o[k];
+    for (const k of ["data", "attributes", "result"]) {
+      const v = o[k];
+      if (Array.isArray(v)) return v;
+      const inner = pick(v, depth + 1);
+      if (inner) return inner;
+    }
+    return null;
+  };
+  return pick(json, 0);
+}
 
 /** Converte as configurações do anúncio em fatos legíveis para a IA. */
 export function normalizeListing(meta: Record<string, unknown>, s: Record<string, any>): Fact[] {
@@ -122,12 +224,10 @@ export function normalizeListing(meta: Record<string, unknown>, s: Record<string
     p.guests_included ? `Hóspedes incluídos na diária: ${p.guests_included}` : null,
     p.price_per_extra_person ? `Por hóspede adicional: ${brl(p.price_per_extra_person)} por noite` : null,
     p.weekend_price ? `Diária de fim de semana: ${brl(p.weekend_price)}` : null,
-    p.weekly_price_factor ? `Desconto semanal: fator ${p.weekly_price_factor}` : null,
-    p.monthly_price_factor ? `Desconto mensal: fator ${p.monthly_price_factor}` : null,
+    discount(p.weekly_price_factor) ? `Desconto semanal: ${discount(p.weekly_price_factor)}` : null,
+    discount(p.monthly_price_factor) ? `Desconto mensal: ${discount(p.monthly_price_factor)}` : null,
     p.security_deposit ? `Caução: ${brl(p.security_deposit)}` : null,
-    ...((p.standard_fees ?? []) as Array<Record<string, any>>).map((f) =>
-      [FEE_LABEL[f.fee_type] ?? f.fee_type, brl(f.amount), PERIOD[f.charge_period] ?? "", CHARGE[f.charge_type] ?? ""].filter(Boolean).join(" "),
-    ),
+    ...(Array.isArray(p.standard_fees) ? (p.standard_fees as Array<Record<string, any>>) : []).map((f) => (f && typeof f === "object" ? feeLine(f, p.listing_currency ?? p.currency) : null)),
   ]);
   add("estadia", "Estadia mínima, máxima e antecedência", [
     a.default_min_nights ? `Mínimo padrão: ${a.default_min_nights} noite(s)` : null,
@@ -139,7 +239,10 @@ export function normalizeListing(meta: Record<string, unknown>, s: Record<string
       .slice()
       .sort((x, y) => x.start_date.localeCompare(y.start_date))
       .map((x) => `De ${x.start_date} a ${x.end_date}: mínimo ${x.min_nights} noite(s)`),
+    ...weekdayRestrictionLines(a),
   ]);
+  // Tarefas de check-out oficiais do anúncio, lidas pela ação da Channex e guardadas em `raw_settings.checkout_tasks`.
+  add("tarefas_checkout", "Instruções de Check-out do Anúncio", checkoutTaskLines(s.checkout_tasks).map((t) => `• ${t}`));
   // Auto-descoberta: o que a Channex trouxer de novo vira fato `extra_channex_*` com etiqueta dinâmica.
   const known = new Set(facts.map((f) => f.key));
   for (const f of discoverChannexFacts(meta, s)) if (!known.has(f.key)) facts.push(f);
@@ -192,7 +295,7 @@ export async function syncPilotListings(): Promise<Array<{ listingId: string; pr
     // A Channex não entrega descrição nem comodidades: lê do anúncio público do Airbnb.
     const pub = await fetchPublicListing(listingId).catch(() => null);
     const prevHost = ((prev as { normalized?: { host_listing?: HostListing } } | null)?.normalized?.host_listing) ?? null;
-    const facts = mergeHostFacts([...normalizeListing(meta, rp.settings), ...(pub ? publicFacts(pub) : [])], prevHost);
+    const facts = buildListingFacts(meta, rp.settings, pub, prevHost);
     const { error } = await supabaseAdmin.from("property_listing_raw_data" as never).upsert(
       {
         property_id: prop.id,
@@ -263,6 +366,21 @@ export function usefulPhotoCaptions(photos: PublicListing["photos"]): string[] {
     if (out.length >= MAX_PHOTO_CAPTION_FACTS) break;
   }
   return out;
+}
+
+/**
+ * Fatos do anúncio para o Dossiê: Channex (oficial) + página pública, uma vez por chave (a primeira fonte vence:
+ * a Channex antes da página pública), e por cima a API do anfitrião, que substitui as mesmas chaves.
+ */
+export function buildListingFacts(
+  meta: Record<string, unknown>,
+  settings: Record<string, any> | null | undefined,
+  pub: PublicListing | null | undefined,
+  host: HostListing | null | undefined,
+) {
+  const seen = new Set<string>();
+  const base = [...normalizeListing(meta, settings ?? {}), ...(pub ? publicFacts(pub) : [])].filter((f) => (seen.has(f.key) ? false : (seen.add(f.key), true)));
+  return mergeHostFacts(base, host ?? null);
 }
 
 export function publicFacts(p: PublicListing): Fact[] {
@@ -587,7 +705,7 @@ export async function syncAccountListing(args: {
       .catch((e) => (console.warn("[syncAccountListing] api do anfitrião", e), null)),
   ]);
   const host = freshHost ?? ((prevRow?.normalized as { host_listing?: HostListing } | undefined)?.host_listing ?? null);
-  const facts = mergeHostFacts([...normalizeListing(meta, rp.settings), ...(pub ? publicFacts(pub) : [])], host);
+  const facts = buildListingFacts(meta, rp.settings, pub, host);
   const { error } = await supabaseAdmin.from("property_listing_raw_data" as never).upsert(
     {
       property_id: args.propertyId,
@@ -665,7 +783,7 @@ export async function scrapePublicListingForProperty(propertyId: string, opts: {
   if (row.normalized) row.normalized = { ...row.normalized, public_checked_at: new Date().toISOString() };
   else row.normalized = { public_checked_at: new Date().toISOString() };
   if (pub) {
-    const facts = mergeHostFacts([...normalizeListing(meta, settings), ...publicFacts(pub)], row.normalized?.host_listing ?? null);
+    const facts = buildListingFacts(meta, settings, pub, row.normalized?.host_listing ?? null);
     await supabaseAdmin
       .from("property_listing_raw_data" as never)
       .update({ normalized: { ...(row.normalized ?? {}), facts, public_listing: pub }, updated_at: new Date().toISOString() } as never)

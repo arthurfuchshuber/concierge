@@ -9,6 +9,10 @@ import {
 } from "@/lib/playbook-catalog";
 import { partsFor, partsFromProperty } from "@/lib/playbook-parts";
 import { floorLabel, spotsLabel, cleanLocationText } from "@/lib/property-location";
+import { dynamicFactAudience } from "@/lib/airbnb-host-api";
+
+/** Chaves `extra_channex_*` que viram linha do Dossiê: calendário, estadia, preços e taxas. O resto fica só nos fatos. */
+const USEFUL_CHANNEX_EXTRA = /day_of_week|turnover|nights|stay|lead_time|notice|availability|calendar|restriction|price|pricing|fee|discount|deposit|los_/i;
 
 /**
  * PLAYBOOK DO IMÓVEL — monta as linhas a partir do cadastro (puro, testável).
@@ -457,7 +461,13 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
     politica_de_cancelamento: cancellation,
     taxa_de_limpeza: priceLine(/^Taxa de limpeza(?! para)/i),
     taxa_hospede_adicional: [priceLine(/^Hóspedes incluídos/i), priceLine(/^Por hóspede adicional/i)].filter(Boolean).join("\n"),
-    taxa_pet: priceLine(/^Taxa de pet/i),
+    taxa_pet: priceLine(/^Taxa (de )?pet\b/i),
+    taxa_de_limpeza_curta: priceLine(/^Taxa de limpeza para estadias curtas/i),
+    taxa_de_gestao: priceLine(/^Taxa de (administra[cç][aã]o|gest[aã]o)/i),
+    outras_taxas_do_anuncio: priceLines.filter((l) => /^Taxa /i.test(l) && !/^Taxa (de limpeza|(de )?pet\b|de administra[cç][aã]o|de gest[aã]o)/i.test(l)).join("\n"),
+    descontos_do_anuncio: priceLines.filter((l) => /^Desconto (semanal|mensal)/i.test(l)).join("\n"),
+    caucao: priceLine(/^Cau[cç][aã]o/i),
+    checklist_de_saida_anuncio: factLines("tarefas_checkout").join("\n"),
     link_mapa_garagem: s(p.garage_maps_url),
     link_do_anuncio: s(p.airbnb_listing_url),
     elevador: elevatorText,
@@ -529,6 +539,21 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
         });
       }
     }
+  }
+
+  // Dados do canal descobertos sozinhos (`extra_channex_*`) úteis à operação (restrições de calendário, preços e
+  // taxas, estadia): linhas somente leitura na seção 4. Vazio não vira linha; credenciais já ficam fora na descoberta.
+  for (const f of src.listingFacts ?? []) {
+    if (!f.key.startsWith("extra_channex_") || !USEFUL_CHANNEX_EXTRA.test(f.key)) continue;
+    const raw = f.content.trim();
+    if (!raw) continue;
+    const id = `f:${f.key}`;
+    put(4, {
+      id, label: f.title.replace(/\s*\(Channex\)\s*$/i, "").trim() || "Dado do anúncio", value: raw, raw, empty: false,
+      secret: false, copy: false, au: dynamicFactAudience(f.key), note: noteOf(id),
+      obs: "Valor do anúncio, somente leitura. Dado do canal lido automaticamente; a IA deve usar só como referência do que está configurado no anúncio.",
+      edit: null, deletable: false, removesRow: false,
+    });
   }
 
   // FAQs (seção 6, "FAQ & Contatos") — uma linha por pergunta cadastrada.

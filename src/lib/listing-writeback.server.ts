@@ -87,7 +87,9 @@ export async function pushListingSettings(args: {
     const { normalizeListing, publicFacts } = await import("@/lib/channex-listing.server");
     const { mergeHostFacts } = await import("@/lib/airbnb-host-api");
     const pub = t.normalized?.public_listing;
-    const facts = mergeHostFacts([...normalizeListing(t.listing_meta ?? {}, settings), ...(pub ? publicFacts(pub) : [])], t.normalized?.host_listing ?? null);
+    const seen = new Set<string>(); // uma vez por chave: a Channex vence a página pública (mesma regra de `buildListingFacts`)
+    const base = [...normalizeListing(t.listing_meta ?? {}, settings), ...(pub ? publicFacts(pub) : [])].filter((f) => (seen.has(f.key) ? false : (seen.add(f.key), true)));
+    const facts = mergeHostFacts(base, t.normalized?.host_listing ?? null);
     const { error } = await sb
       .from("property_listing_raw_data")
       .update({ raw_settings: settings, normalized: { ...(t.normalized ?? {}), facts, ...structuredListing(settings, hadCohost) }, updated_at: new Date().toISOString() } as never)

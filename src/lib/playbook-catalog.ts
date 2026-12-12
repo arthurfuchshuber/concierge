@@ -638,6 +638,60 @@ const BASE_FIELDS: FieldMeta[] = [
     "obs": "Valor cobrado por animal de estimação, quando o anúncio tem essa taxa. A IA deve usar junto da regra de animais de estimação."
   },
   {
+    "key": "taxa_de_limpeza_curta",
+    "section": 4,
+    "label": "Taxa de limpeza para estadias curtas",
+    "au": "P",
+    "copy": false,
+    "secret": false,
+    "obs": "Valor do anúncio, somente leitura. Taxa de limpeza cobrada em estadias curtas. A IA deve usar quando o hóspede perguntar sobre custos extras de estadias curtas, informando só o que está escrito."
+  },
+  {
+    "key": "taxa_de_gestao",
+    "section": 4,
+    "label": "Taxa de gestão",
+    "au": "P",
+    "copy": false,
+    "secret": false,
+    "obs": "Valor do anúncio, somente leitura. Taxa de gestão/administração cobrada na reserva. A IA deve usar quando o hóspede perguntar sobre as taxas da reserva, informando só o que está escrito."
+  },
+  {
+    "key": "outras_taxas_do_anuncio",
+    "section": 4,
+    "label": "Outras taxas do anúncio",
+    "au": "P",
+    "copy": false,
+    "secret": false,
+    "obs": "Valor do anúncio, somente leitura. Demais taxas cobradas pelo anúncio (roupa de cama, resort, condomínio). A IA deve usar quando o hóspede perguntar sobre custos extras, informando só o que está escrito."
+  },
+  {
+    "key": "descontos_do_anuncio",
+    "section": 4,
+    "label": "Descontos por estadia longa",
+    "au": "P",
+    "copy": false,
+    "secret": false,
+    "obs": "Valor do anúncio, somente leitura. Descontos semanal e mensal configurados no anúncio. A IA deve usar quando o hóspede perguntar sobre desconto para estadias longas, lembrando que o preço final aparece na plataforma."
+  },
+  {
+    "key": "caucao",
+    "section": 4,
+    "label": "Caução",
+    "au": "P",
+    "copy": false,
+    "secret": false,
+    "obs": "Valor do anúncio, somente leitura. Caução (depósito de segurança) configurado no anúncio. A IA deve usar quando o hóspede perguntar sobre caução ou depósito, informando só o que está escrito."
+  },
+  {
+    "key": "checklist_de_saida_anuncio",
+    "section": 2,
+    "label": "Tarefas de check-out do anúncio",
+    "au": "G",
+    "copy": false,
+    "secret": false,
+    "obs": "Tarefas de check-out cadastradas no anúncio do Airbnb via Channex."
+  },
+  {
     "key": "regras_adicionais_da_casa",
     "section": 4,
     "label": "Regras adicionais da casa",
@@ -753,7 +807,7 @@ export const PLAYBOOK_LAYOUT: Array<Array<[string, string[]]>> = [
     ["Portão e acesso externo", ["modo_de_acesso", "ponto_de_acesso", "codigo_do_portao", "instrucoes_do_portao"]],
     ["Porta e fechadura", ["ponto_da_porta", "codigo_da_porta", "instrucoes_da_porta", "senhas_temporarias_por_reserva", "fechadura_eletronica"]],
     ["Check-in", ["horario_de_check_in", "instrucoes_de_check_in", "aviso_de_check_in"]],
-    ["Check-out", ["horario_de_check_out", "instrucoes_de_check_out", "checklist_de_saida", "aviso_de_check_out"]],
+    ["Check-out", ["horario_de_check_out", "instrucoes_de_check_out", "checklist_de_saida", "checklist_de_saida_anuncio", "aviso_de_check_out"]],
   ],
   [
     ["Internet", ["nome_da_rede_wi_fi", "senha_do_wi_fi"]],
@@ -764,7 +818,7 @@ export const PLAYBOOK_LAYOUT: Array<Array<[string, string[]]>> = [
   [
     ["Convivência", ["horario_de_silencio", "maximo_de_hospedes", "animais_de_estimacao", "fumar", "festas_e_eventos", "criancas_e_bebes", "fotografia_comercial", "regras_adicionais_da_casa"]],
     ["Segurança", ["cameras_aviso_ao_hospede", "texto_de_seguranca"]],
-    ["Políticas e taxas do anúncio", ["politica_de_cancelamento", "estadia_e_reserva", "taxa_hospede_adicional", "taxa_pet", "mensagem_de_reserva"]],
+    ["Políticas e taxas do anúncio", ["politica_de_cancelamento", "estadia_e_reserva", "taxa_hospede_adicional", "taxa_pet", "taxa_de_limpeza_curta", "taxa_de_gestao", "outras_taxas_do_anuncio", "descontos_do_anuncio", "caucao", "mensagem_de_reserva"]],
   ],
   [
     ["Limpeza", ["taxa_de_limpeza", "limpeza_operacional"]],
@@ -797,7 +851,11 @@ export const PLAYBOOK_FIELDS: FieldMeta[] = (() => {
 
 const GROUP_BY_KEY = new Map(PLAYBOOK_FIELDS.map((f) => [f.key, f.group ?? "Outros"]));
 /** Grupo (situação) de uma linha do dossiê pelo seu id (`f:chave`, `faq:`, `prov:`...). */
+/** Linhas de dados do canal descobertos sozinhos (`extra_channex_*`), só leitura, na seção 4. */
+export const CHANNEX_EXTRA_GROUP = "Outros dados do anúncio";
+
 export function groupOfRow(id: string): string {
+  if (id.startsWith("f:extra_channex_")) return CHANNEX_EXTRA_GROUP;
   if (id.startsWith("f:")) return GROUP_BY_KEY.get(id.slice(2)) ?? "Outros";
   if (id.startsWith("faq:")) return "Perguntas frequentes";
   if (id.startsWith("prov")) return "Contatos de apoio";

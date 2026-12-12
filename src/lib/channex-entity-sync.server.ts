@@ -262,16 +262,29 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
   {
     const { data: rows } = await admin
       .from("property_listing_raw_data")
-      .select("property_id, airbnb_listing_id, raw_settings")
+      .select("property_id, airbnb_listing_id, raw_settings, channex_channel_id")
       .not("airbnb_listing_id", "is", null)
       .is("sync_paused_at", null);
-    for (const r of (rows ?? []) as Array<{ property_id: string; airbnb_listing_id: string; raw_settings: unknown }>) {
+    const { fetchChannexCheckoutTasks } = await import("@/lib/channex-listing.server");
+    const taskRecs: Array<Rec & { source: string }> = [];
+    for (const r of (rows ?? []) as Array<{ property_id: string; airbnb_listing_id: string; raw_settings: unknown; channex_channel_id?: string | null }>) {
       const lid = String(r.airbnb_listing_id);
+      const base = settingsByListing.get(lid);
+      if (base) {
+        // Tarefas de check-out oficiais (12/12/2026): só na rodada forçada do cron 4x/dia (uma chamada por anúncio ativo,
+        // nunca em webhook). Sem leitura nova, as já gravadas são mantidas: a releitura das configurações não as apaga.
+        const read = opts.force && r.channex_channel_id ? await fetchChannexCheckoutTasks(String(r.channex_channel_id), lid).catch(() => null) : null;
+        if (read) taskRecs.push({ entity_type: "channel_checkout_tasks", channex_id: lid, parent_id: String(r.channex_channel_id), payload: read.payload, source: opts.source ?? "sync" });
+        const kept = read?.raw ?? (r.raw_settings as { checkout_tasks?: unknown } | null)?.checkout_tasks;
+        if (kept != null) settingsByListing.set(lid, { ...base, checkout_tasks: kept });
+      }
       const fresh = settingsByListing.get(lid);
       if (!fresh || stableStringify(fresh) === stableStringify(r.raw_settings ?? {})) continue;
       const meta = metaOf(lid);
       if (meta) targets.set(lid, { propertyId: r.property_id, meta });
     }
+    // Resposta bruta da ação guardada sem filtro, como toda resposta da Channex.
+    if (taskRecs.length) await saveRawRecords(taskRecs).catch((e) => console.warn("[channex-entity-sync] tarefas de check-out", e instanceof Error ? e.message : e));
   }
   if (changedListingIds.size) {
     const ids = [...changedListingIds];
@@ -316,10 +329,9 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
         const settings = fresh ?? rr?.raw_settings ?? {};
         const pub = (rr?.normalized?.public_listing ?? null) as import("@/lib/channex-listing.server").PublicListing | null;
         await applyListingToProperty({ propertyId, listingId: lid, meta, settings, pub: null });
-        const { publicFacts } = await import("@/lib/channex-listing.server");
-        const { mergeHostFacts } = await import("@/lib/airbnb-host-api");
+        const { buildListingFacts } = await import("@/lib/channex-listing.server");
         // Fatos da API do anfitrião (como chegar, tarefas de saída, cômodos) não se perdem na releitura.
-        const facts = mergeHostFacts([...normalizeListing(meta, settings), ...(pub ? publicFacts(pub) : [])], rr?.normalized?.host_listing ?? null);
+        const facts = buildListingFacts(meta, settings, pub, rr?.normalized?.host_listing ?? null);
         await admin
           .from("property_listing_raw_data")
           .update({
