@@ -1,7 +1,7 @@
 import { SituationOutboxRunner } from "@/components/dashboard/SituationOutboxRunner";
 import { StageOutboxRunner } from "@/components/dashboard/StageOutboxRunner";
 import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LogOut, LayoutDashboard, Settings2, Menu, Users, Shield, Activity, Star, Headphones, Wrench, Home, Contact, Cpu, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap, Tags } from "lucide-react";
+import { LogOut, LayoutDashboard, Settings2, Menu, Users, Shield, Activity, Star, Headphones, Wrench, Home, Contact, Cpu, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap, Tags, Landmark } from "lucide-react";
 import conciergeLogo from "@/assets/concierge-logo.png";
 import { ABRIR_MENU_EVENT } from "@/components/ui/tela-cheia-top";
 import { LiveSync, useFallbackInterval } from "@/components/LiveSync";
@@ -109,6 +109,8 @@ const adminOnlyNav = [
   { to: "/admin/engajamento", label: "Engajamento", icon: Activity, exact: false },
   { to: "/admin/recomendacoes-sigma", label: "Recomendações", icon: Star, exact: false },
   { to: "/admin/ia", label: "Telemetria IA", icon: Cpu, exact: false },
+  // World HQ (Fase HQ-2, 12/12/2026): Central de Comando da diretoria; a página inteira vem sob demanda.
+  { to: "/admin/hq", label: "World HQ", icon: Landmark, exact: false },
   { to: "/admin/taxonomia", label: "Taxonomia", icon: Tags, exact: false },
 ] as const;
 
