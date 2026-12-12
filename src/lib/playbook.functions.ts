@@ -6,6 +6,7 @@ import { COLUMN_FIELDS, CREDENTIAL_ENTRY_KEY_PREFIX, ENTRY_FIELDS, LIST_FIELDS, 
 import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
 import { partsFor, partsToColumns } from "@/lib/playbook-parts";
 import { dossierListingSettings } from "@/lib/playbook-listing-fields";
+import type { PublicAmenityCategory } from "@/lib/airbnb-public-parse";
 
 /**
  * PLAYBOOK DO IMÓVEL — leitura e gravação (21/10/2026).
@@ -55,6 +56,11 @@ export type PlaybookData = {
   owner: { name: string | null; phone: string | null; country: string | null } | null;
   /** Capa + galeria do imóvel, em ordem de tentativa (cabeçalho de capa da página). */
   coverUrls?: string[];
+  /**
+   * Comodidades do anúncio PÚBLICO agrupadas pelas categorias oficiais do Airbnb (Fase 45). Só exibição na
+   * seção 3 do Dossiê: fica FORA de `source`/`buildPlaybook`, então não muda o que a IA lê.
+   */
+  amenityCategories?: PublicAmenityCategory[];
   source: PlaybookSource;
 };
 
@@ -131,7 +137,7 @@ export const getPlaybook = createServerFn({ method: "POST" })
     }
 
     // Título bruto do anúncio (Channex): dele saem o nome interno e o título público.
-    const listingRes = await dbq<{ listing_meta: { title?: string } | null; normalized: { facts?: PlaybookSource["listingFacts"]; host_listing?: HostListing } | null; raw_settings: Record<string, unknown> | null; channex_channel_id: string | null; channex_rate_plan_id: string | null; sync_paused_at: string | null }>(() =>
+    const listingRes = await dbq<{ listing_meta: { title?: string } | null; normalized: { facts?: PlaybookSource["listingFacts"]; host_listing?: HostListing; public_listing?: { amenityCategories?: unknown } } | null; raw_settings: Record<string, unknown> | null; channex_channel_id: string | null; channex_rate_plan_id: string | null; sync_paused_at: string | null }>(() =>
       sb.from("property_listing_raw_data").select("listing_meta, normalized, raw_settings, channex_channel_id, channex_rate_plan_id, sync_paused_at").eq("property_id", id).maybeSingle(),
     );
     if (listingRes.error) throw safeDbError("playbook_listing", listingRes.error);
@@ -169,6 +175,7 @@ export const getPlaybook = createServerFn({ method: "POST" })
       propertyId: id,
       propertyName: String(property.name ?? ""),
       coverUrls,
+      amenityCategories: publicAmenityCategories(listingRes.data?.normalized?.public_listing?.amenityCategories),
       owner: o ? { name: (o.trade_name || o.name || null) as string | null, phone: o.phone, country: o.phone_country } : null,
       source: {
         property,
@@ -193,6 +200,23 @@ export const getPlaybook = createServerFn({ method: "POST" })
       },
     };
   });
+
+/** Só categorias com nome e itens disponíveis com nome (ausências declaradas ficam de fora). */
+export function publicAmenityCategories(raw: unknown): PublicAmenityCategory[] {
+  if (!Array.isArray(raw)) return [];
+  const out: PublicAmenityCategory[] = [];
+  for (const c of raw) {
+    const category = typeof (c as { category?: unknown })?.category === "string" ? (c as { category: string }).category.trim() : "";
+    const items = Array.isArray((c as { items?: unknown })?.items) ? ((c as { items: unknown[] }).items) : [];
+    const kept = items
+      .filter((i) => (i as { available?: unknown })?.available !== false)
+      .map((i) => (typeof (i as { name?: unknown })?.name === "string" ? (i as { name: string }).name.trim() : ""))
+      .filter(Boolean)
+      .map((name) => ({ name, available: true }));
+    if (category && kept.length > 0) out.push({ category, items: kept });
+  }
+  return out;
+}
 
 const RowInput = z.object({ propertyId: z.string().uuid(), rowId: z.string().min(3).max(80) });
 

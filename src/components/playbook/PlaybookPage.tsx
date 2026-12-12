@@ -8,6 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { BookOpen, Check, ChevronDown, Copy, CopyPlus, Eye, EyeOff, Info, KeyRound, Lock, Plus, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { PublicAmenitiesBlock, PUBLIC_AMENITIES_SECTION_ID } from "@/components/playbook/PublicAmenitiesBlock";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { ACTION_BUTTON_TONE, ACTION_ICON, ACTION_SEGMENT } from "@/components/dashboard/panel-chrome";
 import {
@@ -675,6 +676,9 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                       {rows.length === 0 ? (
                         <div className="text-[13px] font-medium text-muted-foreground">Nenhum campo corresponde à busca.</div>
                       ) : null}
+                      {meta.id === PUBLIC_AMENITIES_SECTION_ID ? (
+                        <PublicAmenitiesBlock categories={query.data?.amenityCategories} query={qq} narrow />
+                      ) : null}
                       {(() => {
                         // "+ Campo" lista TODO campo vazio da categoria (os que só existem no anúncio vão com cadeado).
                         const empties = (sec?.rows ?? []).filter(
@@ -866,6 +870,10 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                     })}
                     </div>
                    </div>
+
+                    {meta.id === PUBLIC_AMENITIES_SECTION_ID ? (
+                      <PublicAmenitiesBlock categories={query.data?.amenityCategories} query={qq} />
+                    ) : null}
 
                     {rows.length === 0 ? (
                       <div className="px-5 py-6 text-[13px] font-medium text-muted-foreground">Nenhum campo corresponde à busca.</div>
