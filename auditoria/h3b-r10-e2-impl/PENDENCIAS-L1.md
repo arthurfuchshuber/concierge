@@ -73,3 +73,25 @@ conferidos no congelamento do código; (3) daqui em diante, nota de interrupçã
   atualizar essa referência; os resultados de C6 (31e6d9c3) NÃO são alterados. Tratamento final no congelamento L1.2.
 - Lacuna apontada pelo avaliador em C7.5 (o cabeçalho de testa-c7 citava sombra e testa-c1..c6, mas o dicionário APROVADO
   não os conferia): fechada pelo modo `--complemento` (C7-A/B), commitado antes de rodar.
+
+## L1.2 — reconciliação documental (ressalvas do parecer de L1.2, 12/12/2026; registro append-only)
+- Contagem final: a pasta versiona 3.549 arquivos = 3.546 do manifesto (inclui RELATORIO-L1.md) + verifica-l1.sh + 2 registros POS (logs/l12-verifica-worktree.log e logs/l12-verifica-clone-limpo.log, ambos sobre b742e25e). O RELATORIO-L1.md (congelado no manifesto) cita 3.547 porque foi escrito antes dos registros POS; não é editado, esta linha o complementa.
+- Verificação do estado final b5109c8f (clone limpo novo do GitHub, saída integral abaixo). O commit que acrescenta esta seção só altera PENDENCIAS-L1.md (APPEND), o que o próprio V3 confere pelo prefixo congelado. Autoverificação, não independente.
+
+```
+== verifica-l1.sh  HEAD=b5109c8fa4dd9bb2e00f3bde6a9b9d46bf1ba084
+== V1 bases imutáveis
+== V2 nada fora da pasta mudou desde 420e7c2
+== V3 lista fechada (3546 arquivos no manifesto + verifica-l1.sh + registros POS)
+   registros POS versionados: 2
+   MATRIZ-TA-L1.tsv: 827 octetos acrescentados depois do congelamento (append-only)
+   categorias: ADENDO-G1=7 APPEND=2 BRUTO=3496 CODIGO=8 DOC-L1.2=1 EXCECAO-HISTORICA=1 GERADO-C7=2 L1.0-AJUSTES=4 L1.0-CONGELADO=8 LOG=10 TESTE=7 
+== V4 árvore de trabalho
+== V5 hashes históricos no git
+== V6 hashes citados nas evidências brutas
+== V7 integridade interna dos brutos
+== V8 SHA256SUMS do L1.0
+== V9 nomes das pastas de brutos
+== RESULTADO: 7064 conferências OK, 0 falhas
+CONGELAMENTO L1 ÍNTEGRO
+```
