@@ -1,0 +1,105 @@
+{
+ "RESULTADO": "APROVADO",
+ "falhas": [],
+ "server_version_num": 170006,
+ "servidor": "17.6",
+ "sessoes": {
+  "off": {
+   "armazenadas": {
+    "diferentes_com_comentario": 0,
+    "diferentes_sem_comentario": 0,
+    "iguais": 529,
+    "linhas_pc1": 529,
+    "linhas_r9": 529,
+    "r9_igual_congelado": true,
+    "tempo_s": {
+     "pc1": 4.0,
+     "r9": 3.8
+    },
+    "transicoes": {}
+   },
+   "funcoes": {
+    "diferentes_com_comentario": 29,
+    "diferentes_sem_comentario": 0,
+    "iguais": 188,
+    "linhas_pc1": 217,
+    "linhas_r9": 217,
+    "r9_igual_congelado": true,
+    "tempo_s": {
+     "pc1": 57.4,
+     "r9": 3.5
+    },
+    "transicoes": {
+     "INALTERADO->MASCARADO": 29
+    }
+   }
+  },
+  "on": {
+   "armazenadas": {
+    "diferentes_com_comentario": 0,
+    "diferentes_sem_comentario": 0,
+    "iguais": 529,
+    "linhas_pc1": 529,
+    "linhas_r9": 529,
+    "r9_igual_congelado": true,
+    "tempo_s": {
+     "pc1": 4.0,
+     "r9": 3.9
+    },
+    "transicoes": {}
+   },
+   "funcoes": {
+    "diferentes_com_comentario": 29,
+    "diferentes_sem_comentario": 0,
+    "iguais": 188,
+    "linhas_pc1": 217,
+    "linhas_r9": 217,
+    "r9_igual_congelado": true,
+    "tempo_s": {
+     "pc1": 58.8,
+     "r9": 3.8
+    },
+    "transicoes": {
+     "INALTERADO->MASCARADO": 29
+    }
+   }
+  }
+ },
+ "sha256_arquivos": {
+  "armazenadas-pc1.sql": "b50121f289c3387cca4c5742bc730d706fcd7759d3018faf87f99d39d9f9c403",
+  "armazenadas-r9.sql": "680a182845bee058731fdf2e4a6ee3bd0afb8a321fb93375d0def217131f9979",
+  "bloco1-pc1.sql": "34d71d3f02389871e2e040f262486462c68a1768f38e5416c975981adbd5d51f",
+  "bloco2-pc1.sql": "a68c88928fdfdca984bb3ec890a5dc99add861d41c525c47d4e8ae56ebbd5c2b",
+  "bloco3-pc1.sql": "57ae1914bac552d80d766b788d6c4e226a9ff47850a0133af422589c386d8c62",
+  "bloco4-pc1.sql": "063e2f173bd68d934576f4d5908e881234db3343a5a84fb9f9df25e4a7f793c4",
+  "c2sql.py": "9884077f4da12f7a92e5ba18875f90eb6843578543a2268ae5e8110695102d67",
+  "c3sql.py": "f448eb989fc91302440ffc99d9803c2826fcb38bcc1bbaec3066ae24b10bbe03",
+  "engine-pc1.sql": "1a8c27673e973822fddb0577bf137cc5a8a8cdd7d6bed6244574571b3753d55d",
+  "funcoes-pc1.sql": "707f5a9bc25c511afad9a1269334687b09476dc072b855b9a46904b27fe0b5ea",
+  "funcoes-r9.sql": "ff0a414180b5a9ab706817f4eb30308fc3ee5a6c4b2cc747b516526f99088d1f",
+  "supersede-pc1.tsv": "1f9db0c212d103cc3790766283137b4afed3662ef9b81585e41477cf6c5b8d65",
+  "testa-c4.py": "4d58cd5ac08b4be8a9ac126acc37d0a99515e9451b577f83c099adbef8c1db29"
+ },
+ "sha256_build_pc1": "50d05ff0742d637bee32d67e8ac712f6db02cb0d73173443d47a33f66f41437a",
+ "sha256_entradas_r9a": {
+  "final-funcoes.csv": "d28e71bea866dab6119ae75f7b6d109ddb547fe936d509b3115183ccd62d53a8",
+  "final-pg_policies.csv": "0fc8c5d66207bf95de5728825e0f5f39406f5df5aa03d8d9ae535144bd728ebe",
+  "mkarmazenadas.py": "2764a373a9cf157af5501cbd218ee9ce02ffa6735aed3d2e3462409ff4ecd2ba",
+  "mkfuncoes.py": "519c9de7267f88624072da734d67dbb72f9a89d8d2ee42b5de7d9d5aa61ccd4e",
+  "politicas-armazenadas.tsv": "a24aa3ac68db24b18ea3cc708b2058d22d5af60ef3be3cf9d213cf79e8c1322c"
+ },
+ "sha256_gerado_build": {
+  "bloco1-pc1.sql": "34d71d3f02389871e2e040f262486462c68a1768f38e5416c975981adbd5d51f",
+  "bloco2-pc1.sql": "a68c88928fdfdca984bb3ec890a5dc99add861d41c525c47d4e8ae56ebbd5c2b",
+  "bloco3-pc1.sql": "57ae1914bac552d80d766b788d6c4e226a9ff47850a0133af422589c386d8c62",
+  "bloco4-pc1.sql": "063e2f173bd68d934576f4d5908e881234db3343a5a84fb9f9df25e4a7f793c4",
+  "engine-pc1.sql": "1a8c27673e973822fddb0577bf137cc5a8a8cdd7d6bed6244574571b3753d55d"
+ },
+ "sha256_r9a_congelada": {
+  "armazenadas-r9-off.csv": "ad89a0a44d4f9d91cccadd73c6689131fecf1511e1f264f8e9930a0a0ceb5d3d",
+  "armazenadas-r9-on.csv": "ad89a0a44d4f9d91cccadd73c6689131fecf1511e1f264f8e9930a0a0ceb5d3d",
+  "funcoes-r9-off.csv": "d738a2a564ab4edf9aee61478a43e1d16646c1cb550dfeb177da5fcfbc013e82",
+  "funcoes-r9-on.csv": "d738a2a564ab4edf9aee61478a43e1d16646c1cb550dfeb177da5fcfbc013e82"
+ },
+ "sha256_testa_c7": "4777cf4d21d6c9f406b3011de48c62f550f75dbfe4725cfeaf9695c57cef2727"
+}

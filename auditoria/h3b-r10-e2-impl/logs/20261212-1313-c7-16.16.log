@@ -1,0 +1,5 @@
+on armazenadas {"linhas_r9": 529, "linhas_pc1": 529, "iguais": 529, "diferentes_com_comentario": 0, "diferentes_sem_comentario": 0, "transicoes": {}, "r9_igual_congelado": true, "tempo_s": {"r9": 4.9, "pc1": 27.2}}
+on funcoes {"linhas_r9": 217, "linhas_pc1": 217, "iguais": 188, "diferentes_com_comentario": 29, "diferentes_sem_comentario": 0, "transicoes": {"INALTERADO->MASCARADO": 29}, "r9_igual_congelado": true, "tempo_s": {"r9": 5.0, "pc1": 61.7}}
+off armazenadas {"linhas_r9": 529, "linhas_pc1": 529, "iguais": 529, "diferentes_com_comentario": 0, "diferentes_sem_comentario": 0, "transicoes": {}, "r9_igual_congelado": true, "tempo_s": {"r9": 4.8, "pc1": 25.2}}
+off funcoes {"linhas_r9": 217, "linhas_pc1": 217, "iguais": 188, "diferentes_com_comentario": 29, "diferentes_sem_comentario": 0, "transicoes": {"INALTERADO->MASCARADO": 29}, "r9_igual_congelado": true, "tempo_s": {"r9": 4.9, "pc1": 60.8}}
+/tmp/e2impl/auditoria/h3b-r10-e2-impl/brutos/20261212-1313-c7-16.16 APROVADO []
