@@ -16,9 +16,9 @@ Autoverificação, NÃO independente. Não declara a E2 aprovada: L2 é a valida
 
 Fonte de cada entrada: (a) CONGELAMENTO-L1 §1–§3; (b) CONGELAMENTO-L1-AJUSTES §3.3; (c) adendo G-1 regularizado pelo
 avaliador (PENDENCIAS-L1, registro de 12/12/2026) mais `testa-c5-t15-17.py` registrado antes do commit; (d) registros
-aprovados de C1–C7; (e) BUILD-C7. O verificador embute o caminho exato e o sha256 completo de cada um dos 3.546 arquivos
-versionados da pasta (3.545 no manifesto + este relatório; `verifica-l1.sh` é conferido pelo relatório de L1.2 enviado ao
-avaliador, pois não pode conter o próprio hash).
+aprovados de C1–C7; (e) BUILD-C7. O verificador embute o caminho exato e o sha256 completo de 3.546 arquivos (manifesto,
+inclui este relatório); a pasta versiona 3.547 = manifesto + `verifica-l1.sh`, cujo hash vai no relatório de L1.2 ao
+avaliador, pois o arquivo não pode conter o próprio hash.
 
 | categoria | nº | origem |
 |---|---|---|
