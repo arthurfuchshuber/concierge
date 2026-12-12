@@ -1,0 +1,134 @@
+{
+ "C7-A/B": {
+  "sombra-e2-impl.base.sql": {
+   "atual": "63f94b17f2ac0dd35d38c13a322d75ac1441d98f2af6029ea1df18f9196ec20b",
+   "commit_da_execucao_de_referencia": "8d576082",
+   "fonte": "brutos/20261212-0222-c5-16.16/resumo.json",
+   "igual": true,
+   "referencia": "63f94b17f2ac0dd35d38c13a322d75ac1441d98f2af6029ea1df18f9196ec20b",
+   "ultimo_commit_do_arquivo": "f09bca91",
+   "ultimo_commit_e_ancestral": true
+  },
+  "testa-c1.py": {
+   "atual": "23eb202161ce0089fbc8963f1c3d42b10b38a7114aee10753515976071e54fb0",
+   "commit_da_execucao_de_referencia": "2440561e",
+   "fonte": "git show 2440561e:testa-c1.py (commit dos brutos 20261212-0008-c1-16.16)",
+   "igual": true,
+   "referencia": "23eb202161ce0089fbc8963f1c3d42b10b38a7114aee10753515976071e54fb0",
+   "ultimo_commit_do_arquivo": "d931a915",
+   "ultimo_commit_e_ancestral": true
+  },
+  "testa-c2.py": {
+   "atual": "be33ab6ec5ca0cd781dec4a98fd8d5cfa1cfc0cb011f66bd344019fc268122dd",
+   "commit_da_execucao_de_referencia": "2440561e",
+   "fonte": "brutos/20261212-0008-c2-16.16/resumo.json",
+   "igual": true,
+   "referencia": "be33ab6ec5ca0cd781dec4a98fd8d5cfa1cfc0cb011f66bd344019fc268122dd",
+   "ultimo_commit_do_arquivo": "ef908136",
+   "ultimo_commit_e_ancestral": true
+  },
+  "testa-c3.py": {
+   "atual": "0a55f667e5d88441e59183a21dae603b0759581d22422a848fc87dede8b7dca9",
+   "commit_da_execucao_de_referencia": "e31504f1",
+   "fonte": "brutos/20261212-0032-c3-16.16/resumo.json",
+   "igual": true,
+   "referencia": "0a55f667e5d88441e59183a21dae603b0759581d22422a848fc87dede8b7dca9",
+   "ultimo_commit_do_arquivo": "f3467f2f",
+   "ultimo_commit_e_ancestral": true
+  },
+  "testa-c4.py": {
+   "atual": "4d58cd5ac08b4be8a9ac126acc37d0a99515e9451b577f83c099adbef8c1db29",
+   "commit_da_execucao_de_referencia": "a8434ffb",
+   "fonte": "brutos/20261211-2352-c4-16.16/resumo.json",
+   "igual": true,
+   "referencia": "4d58cd5ac08b4be8a9ac126acc37d0a99515e9451b577f83c099adbef8c1db29",
+   "ultimo_commit_do_arquivo": "fce884a6",
+   "ultimo_commit_e_ancestral": true
+  },
+  "testa-c5.py": {
+   "atual": "e0d7a8f391df2864decc0fe2be243ef65663f653f69525a0f67697ea4816b4b3",
+   "commit_da_execucao_de_referencia": "8d576082",
+   "fonte": "brutos/20261212-0222-c5-16.16/resumo.json",
+   "igual": true,
+   "referencia": "e0d7a8f391df2864decc0fe2be243ef65663f653f69525a0f67697ea4816b4b3",
+   "ultimo_commit_do_arquivo": "f09bca91",
+   "ultimo_commit_e_ancestral": true
+  },
+  "testa-c6.py": {
+   "atual": "4a48c010ad95311f3e191d3d18b30517e877e02fcf197bba75bdde2f7450114c",
+   "commit_da_execucao_de_referencia": "31e6d9c3",
+   "fonte": "brutos/20261212-1304-c6-16.16/resumo.json",
+   "igual": true,
+   "referencia": "4a48c010ad95311f3e191d3d18b30517e877e02fcf197bba75bdde2f7450114c",
+   "ultimo_commit_do_arquivo": "fa464131",
+   "ultimo_commit_e_ancestral": true
+  }
+ },
+ "C7-C": {
+  "acrescimo_main_so_r9a": true,
+  "imports_antigos": [
+   "hashlib",
+   "os",
+   "sys"
+  ],
+  "imports_novos": [
+   "hashlib",
+   "os",
+   "shutil",
+   "subprocess",
+   "sys",
+   "tempfile"
+  ],
+  "main_antigo_e_prefixo": true,
+  "nos_antigos_iguais": {
+   "AQUI": true,
+   "A_": true,
+   "CADEIA_C4": true,
+   "CADEIA_R9": true,
+   "E1": true,
+   "ENTRADA_C1": true,
+   "FIM": true,
+   "FIM2": true,
+   "FIM3": true,
+   "FIM3L": true,
+   "FIM4": true,
+   "INI": true,
+   "INI2": true,
+   "INI3": true,
+   "INI3L": true,
+   "INI4": true,
+   "LIGACAO_C3": true,
+   "LIGACAO_C4": true,
+   "REF": true,
+   "SEGUROS_C4": true,
+   "SEGUROS_R9": true,
+   "SHA": true,
+   "SIT_C4": true,
+   "SIT_R9": true,
+   "Z_": true,
+   "blocos": true,
+   "le": true,
+   "lexer_c1": true,
+   "motor": true,
+   "trecho_c2": true,
+   "trecho_c3": true,
+   "trecho_lexer": true,
+   "troca": true
+  },
+  "nos_novos": [
+   "R9A",
+   "R9A_SHA",
+   "r9a",
+   "r9a_sha"
+  ]
+ },
+ "C7-D": {
+  "20261212-1313-c7-16.16/off": 29,
+  "20261212-1313-c7-16.16/on": 29,
+  "20261212-1313-c7-17.6/off": 29,
+  "20261212-1313-c7-17.6/on": 29
+ },
+ "RESULTADO": "APROVADO",
+ "falhas": [],
+ "sha256_testa_c7": "921a829e537416057eb2548fa36722ae8989d4bac0a2d69b79a8196c84a5d076"
+}
