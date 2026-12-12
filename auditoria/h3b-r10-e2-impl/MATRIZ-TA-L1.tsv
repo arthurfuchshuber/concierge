@@ -27,6 +27,12 @@ C4/T9 casos-l1 integrados (texto final, cm, modo, situação)	17.6	APROVADO	brut
 C4/T10 cadeia real x emulação do desenho	17.6	APROVADO	brutos/20261211-2352-c4-17.6/resumo.json; T10-*	92c57ef (teste fce884a)	PC 394, DF/RI/FZ 350 cada x 2 sessões; 0 divergência; 0 explicada por REF-PC1R-01
 C4/T11 IN-01..06 e CM01–CM17 (TA-9 parcial)	17.6	APROVADO	brutos/20261211-2352-c4-17.6/resumo.json; T11-*	92c57ef (teste fce884a)	IN 12/12; CM 0 segredo, 0 divergência da emulação; CM12 e CM17 omitidos (perda de utilidade listada)
 C4/T12 R9 com e sem PC-1r: oráculo 935, R9A 746, blocos t3/t9/tpol/tr, 55 segredos, suíte 747 (TA-3/TA-5/TA-10 parciais)	17.6	APROVADO	brutos/20261211-2352-c4-17.6/resumo.json; T12-*	92c57ef (teste fce884a)	0 falha de classificação; 0 divergência da emulação; oráculo e suíte: reprovações novas = exatamente os 7 S-PC1 (aplicados só em C6); 0 dos 55 segredos
+regressão C1 com motor C1+C2+C3+C4	16.16	APROVADO	brutos/20261212-0008-c1-16.16/resumo.json	92c57ef	T1/T2 0 divergência; T3 (R9 byte a byte) difere por desenho só onde a PC-1r atua (substituído pelo C4/T12 classificado)
+regressão C2 com motor C1+C2+C3+C4	16.16	APROVADO	brutos/20261212-0008-c2-16.16/resumo.json	92c57ef	T4 0 não explicada (mesmas 10 REF-PC1R-01); T5/T6 OK
+regressão C3 com motor C1+C2+C3+C4	16.16	APROVADO	brutos/20261212-0032-c3-16.16/resumo.json	92c57ef	T7 0 divergência; T8 0 falha (1ª tentativa interrompida pelo reinício do ambiente: b335439)
+regressão C1 com motor C1+C2+C3+C4	17.6	APROVADO	brutos/20261212-0008-c1-17.6/resumo.json	92c57ef	T1/T2 0 divergência; T3 (R9 byte a byte) difere por desenho só onde a PC-1r atua (substituído pelo C4/T12 classificado)
+regressão C2 com motor C1+C2+C3+C4	17.6	APROVADO	brutos/20261212-0008-c2-17.6/resumo.json	92c57ef	T4 0 não explicada (mesmas 10 REF-PC1R-01); T5/T6 OK
+regressão C3 com motor C1+C2+C3+C4	17.6	APROVADO	brutos/20261212-0032-c3-17.6/resumo.json	92c57ef	T7 0 divergência; T8 0 falha (1ª tentativa interrompida pelo reinício do ambiente: b335439)
 TA-1	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
 TA-2	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
 TA-3	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
