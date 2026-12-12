@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mergeHostFacts, type HostListing } from "@/lib/airbnb-host-api";
-import { COLUMN_FIELDS, CREDENTIAL_ENTRY_KEY_PREFIX, ENTRY_FIELDS, LIST_FIELDS, type PlaybookSource } from "@/lib/playbook-build";
+import { COLUMN_FIELDS, CREDENTIAL_ENTRY_KEY_PREFIX, ENTRY_FIELDS, LIST_FIELDS, LISTING_CHECKOUT_TASKS_KEY, type PlaybookSource } from "@/lib/playbook-build";
 import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
 import { partsFor, partsToColumns } from "@/lib/playbook-parts";
 import { dossierListingSettings } from "@/lib/playbook-listing-fields";
@@ -311,6 +311,12 @@ export const savePlaybookRow = createServerFn({ method: "POST" })
       await replaceList(sb, "property_checkout_items", data.propertyId, data.value);
     } else if (kind === "f" && key === "contatos_de_emergencia") {
       await replaceList(sb, "property_emergency_contacts", data.propertyId, data.value);
+    } else if (kind === "f" && key === LISTING_CHECKOUT_TASKS_KEY) {
+      // Fase 46: tarefas de check-out do anúncio vão ao Airbnb (Channex `update_checkout_tasks`); recusa ⇒ o sistema
+      // volta ao valor do anúncio e a pessoa vê o motivo em linguagem simples.
+      const { pushOrRestore } = await import("@/lib/listing-writeback.server");
+      const r = await pushOrRestore({ propertyId: data.propertyId, patch: { checkout_tasks: cleanLines(data.value) }, userId: context.userId, source: "dossie" });
+      if (!r.ok) throw new Error(r.errors[0] ?? "Não conseguimos enviar as tarefas de check-out ao Airbnb agora.");
     } else if (kind === "f" && ENTRY_FIELDS.has(key)) {
       await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
     } else if (kind === "faq") {

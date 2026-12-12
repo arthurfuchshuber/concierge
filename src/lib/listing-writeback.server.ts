@@ -40,6 +40,59 @@ async function mappingIdOf(channelId: string, ratePlanId: string): Promise<strin
 }
 
 /** Envia alterações do anúncio (horários, política, regras, estadia, preço, publicação). */
+type Target = NonNullable<Awaited<ReturnType<typeof loadTarget>>>;
+
+/**
+ * TAREFAS DE SAÍDA → AIRBNB (Fase 46, 12/12/2026): envia pela ação `update_checkout_tasks` da Channex, registra em
+ * `channex_writeback_log` e na trilha de auditoria (sem conteúdo, só a operação e a contagem) e, aceito o envio, reflete
+ * no MESMO update de `property_listing_raw_data`: `raw_settings.checkout_tasks`, `normalized.host_listing.checkoutTasks`
+ * e o fato `tarefas_checkout` (o Dossiê e o imóvel mostram já o novo texto). Recusa ⇒ nada local muda.
+ */
+async function pushCheckoutTasks(t: Target, args: { propertyId: string; userId: string | null; source?: string }, lines: string[]): Promise<Result> {
+  if (!t.channex_channel_id || !t.airbnb_listing_id) return { ok: false, sent: [], errors: ["Este anúncio não está conectado para receber alterações."] };
+  const clean = lines.map((l) => l.replace(/^\s*(?:[•\-*]|\d+[.)])\s*/, "").trim()).filter(Boolean).slice(0, 30);
+  const { updateChannexCheckoutTasks } = await import("@/lib/channex-listing.server");
+  const before = t.raw_settings?.checkout_tasks ?? null;
+  const { buildCheckoutTasksPayload } = await import("@/lib/airbnb-host-api");
+  const res = await updateChannexCheckoutTasks(t.channex_channel_id, t.airbnb_listing_id, buildCheckoutTasksPayload(clean, before));
+  await log({
+    property_id: args.propertyId, owner_id: t.owner_id, user_id: args.userId, source: args.source ?? "system",
+    operation: "update_checkout_tasks", request: { listing_id: t.airbnb_listing_id, checkout_tasks: res.payload ?? null }, before, after: res.payload ?? null,
+    status: res.ok ? "sent" : "failed", http_status: res.status ?? null, response: res.response ?? null, error: res.ok ? null : res.error ?? "falhou",
+  });
+  const { writeAuditLog } = await import("@/lib/audit-log.server");
+  await writeAuditLog("listing-writeback-audit", {
+    action: res.ok ? "listing.checkout_tasks.update" : "listing.checkout_tasks.update_failed",
+    user_id: args.userId,
+    table_name: "property_listing_raw_data",
+    record_id: args.propertyId,
+    metadata: { source: args.source ?? "system", tasks: clean.length },
+  });
+  if (!res.ok) return { ok: false, sent: [], errors: [res.error ?? "O Airbnb não aceitou as tarefas de check-out."] };
+  const settings = { ...(t.raw_settings ?? {}), checkout_tasks: res.payload };
+  const { checkoutTaskLines, mergeHostFacts } = await import("@/lib/airbnb-host-api");
+  const shown = checkoutTaskLines(res.payload);
+  const host = t.normalized?.host_listing ? { ...t.normalized.host_listing, checkoutTasks: shown } : null;
+  const { normalizeListing, publicFacts } = await import("@/lib/channex-listing.server");
+  const pub = t.normalized?.public_listing;
+  const seen = new Set<string>();
+  const base = [...normalizeListing(t.listing_meta ?? {}, settings), ...(pub ? publicFacts(pub) : [])].filter((f) => (seen.has(f.key) ? false : (seen.add(f.key), true)));
+  const facts = mergeHostFacts(base, host);
+  const sb = await admin();
+  const { error } = await sb
+    .from("property_listing_raw_data")
+    .update({ raw_settings: settings, normalized: { ...(t.normalized ?? {}), facts, ...(host ? { host_listing: host } : {}) }, updated_at: new Date().toISOString() } as never)
+    .eq("property_id", args.propertyId);
+  if (error) return { ok: false, sent: ["update_checkout_tasks"], errors: ["As tarefas foram enviadas ao Airbnb, mas não conseguimos atualizar o Dossiê. Sincronize o anúncio."] };
+  try {
+    const { applyListingToProperty } = await import("@/lib/channex-listing.server");
+    await applyListingToProperty({ propertyId: args.propertyId, listingId: t.airbnb_listing_id, meta: t.listing_meta ?? {}, settings, pub: null, ...(host ? { host } : {}) });
+  } catch (e) {
+    console.error("[writeback] reflexo das tarefas no imóvel", e);
+  }
+  return { ok: true, sent: ["update_checkout_tasks"], errors: [] };
+}
+
 export async function pushListingSettings(args: {
   propertyId: string;
   patch: ListingPatch;
@@ -49,6 +102,16 @@ export async function pushListingSettings(args: {
   source?: string;
 }): Promise<Result> {
   const t = await loadTarget(args.propertyId);
+  if (args.patch.checkout_tasks !== undefined) {
+    const { checkout_tasks, ...rest } = args.patch;
+    if (t?.sync_paused_at) return { ok: false, sent: [], errors: ["A sincronização deste anúncio está pausada."] };
+    if (!t) return { ok: false, sent: [], errors: ["Este anúncio não está conectado para receber alterações."] };
+    if (args.dryRun) return { ok: true, sent: [], errors: [], dryRun: true, preview: { checkout_tasks } as Record<string, any> };
+    const tasks = await pushCheckoutTasks(t, args, checkout_tasks);
+    if (Object.keys(rest).length === 0) return tasks;
+    const others = await pushListingSettings({ ...args, patch: rest });
+    return { ok: tasks.ok && others.ok, sent: [...tasks.sent, ...others.sent], errors: [...tasks.errors, ...others.errors] };
+  }
   if (t?.sync_paused_at) return { ok: false, sent: [], errors: ["A sincronização deste anúncio está pausada."] };
   if (t?.airbnb_listing_id && (!t.channex_channel_id || !t.channex_rate_plan_id)) return { ok: false, sent: [], errors: ["O anúncio ainda não tem conexão configurada para receber alterações."] };
   // Imóvel sem anúncio conectado: não há o que enviar, o sistema é a fonte (não é erro).

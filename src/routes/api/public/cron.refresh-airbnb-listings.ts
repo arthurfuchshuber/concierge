@@ -55,8 +55,9 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
               console.warn("[cron:refresh-airbnb-listings] anúncio público", { property_id: propertyId, error: "leitura da página pública falhou" });
             } else if (res.value.changed) listingsChanged++;
           });
-          // API oficial do anfitrião (19/11/2026): endereço, coordenadas, cômodos, fotos e tarefas de
-          // saída de TODOS os anúncios conectados. Falha aqui nunca derruba o restante.
+          // Dados do anfitrião de TODOS os anúncios conectados (endereço, coordenadas, cômodos, fotos, Wi-Fi,
+          // check-in e tarefas de saída). Fase 46: fonte primária = ação `listing_details` da Channex, em lotes de 3
+          // (`settleInChunks`); a API direta do Airbnb só como reserva. Falha aqui nunca derruba o restante.
           let hostApi: { checked: number; updated: number; failed: number } | null = null;
           try {
             const { backfillHostListings } = await import("@/lib/channex-listing.server");

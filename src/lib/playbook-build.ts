@@ -119,6 +119,9 @@ export const COLUMN_FIELDS: Record<string, { column: string; kind: EditKind }> =
   telefone_do_anfitriao: { column: "host_phone", kind: "text" },
 };
 
+/** Linha do Dossiê com as tarefas de check-out do anúncio (Fase 43c leitura; Fase 46 edição pelo Airbnb). */
+export const LISTING_CHECKOUT_TASKS_KEY = "checklist_de_saida_anuncio";
+
 /** Campos sem coluna própria: o valor mora em `property_playbook_entries`. */
 export const ENTRY_FIELDS = new Set([
   "bairro",
@@ -495,8 +498,11 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
     const isEntry = ENTRY_FIELDS.has(meta.key);
     const hasEntryOverride = isEntry && !!entryValue(meta.key);
     const isParts = !!partsFor(meta.key);
-    const editable = !!col || isList || isEntry || isParts;
-    const kind: EditKind | null = isParts ? "parts" : col ? col.kind : isList || isEntry ? "textarea" : null;
+    // Fase 46: as tarefas de check-out do anúncio são editáveis quando o anúncio está conectado para receber alterações;
+    // o texto vai ao Airbnb pela ação `update_checkout_tasks` (`savePlaybookRow`), nunca fica só no sistema.
+    const listingTasks = meta.key === LISTING_CHECKOUT_TASKS_KEY && src.listingEditable === true;
+    const editable = !!col || isList || isEntry || isParts || listingTasks;
+    const kind: EditKind | null = isParts ? "parts" : col ? col.kind : isList || isEntry || listingTasks ? "textarea" : null;
     const empty = !raw;
     // Manuais: se a lista do guia tem itens, eles mandam — editar aqui só vale para o texto próprio.
     const editLocked = meta.key === "manuais_de_equipamentos" && src.manuals.length > 0 && !hasEntryOverride;
