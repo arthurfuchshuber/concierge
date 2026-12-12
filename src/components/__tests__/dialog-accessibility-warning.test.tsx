@@ -15,7 +15,6 @@ vi.mock("@/lib/cleaning-price.functions", () => ({
   getCleaningPriceInfo: vi.fn(() => new Promise(() => {})),
   setCleaningPriceOverride: vi.fn(),
 }));
-vi.mock("@/lib/engagement-guests.functions", () => ({ getGuestDetail: vi.fn(() => new Promise(() => {})) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/reservation-journey.functions", () => ({ getReservationJourney: vi.fn(() => new Promise(() => {})) }));
 
@@ -24,8 +23,6 @@ import { CleaningPriceDialog } from "@/components/dashboard/CleaningPriceDialog"
 import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogTitle } from "@/components/ResponsiveDialog";
 import { FilterSheetButton } from "@/components/guide/FilterSheet";
 import { CommandDialog, CommandInput, CommandList } from "@/components/ui/command";
-import { DetailSheet } from "@/components/engagement/DetailSheet";
-import type { EngagementAnalytics } from "@/lib/engagement-analytics.functions";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { PropertyInfoDialog } from "@/components/stakeholders/PropertyInfoDialog";
 import { PropertyInstructionsDialog } from "@/components/stakeholders/PropertyInstructionsDialog";
@@ -155,18 +152,6 @@ describe("fase 20: sheets e CommandDialog com título e descrição acessíveis"
     const titleId = dialog.getAttribute("aria-labelledby");
     expect(titleId && document.getElementById(titleId)?.textContent).toBe("Busca rápida");
     expect(dialog.hasAttribute("aria-describedby")).toBe(false);
-  });
-
-  it("DetailSheet carregando o hóspede tem título e descrição de reserva, sem duplicar", () => {
-    wrap(
-      <DetailSheet
-        target={{ kind: "guest", guestKey: "g1" }}
-        onClose={() => {}}
-        data={{} as EngagementAnalytics}
-      />,
-    );
-    expectNamedAndDescribed("Visualização analítica de detalhe");
-    expect(screen.getAllByText("Detalhes do engajamento")).toHaveLength(1);
   });
 });
 

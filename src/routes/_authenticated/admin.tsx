@@ -1,7 +1,7 @@
 import { SituationOutboxRunner } from "@/components/dashboard/SituationOutboxRunner";
 import { StageOutboxRunner } from "@/components/dashboard/StageOutboxRunner";
 import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LogOut, LayoutDashboard, Settings2, Menu, Users, Shield, Activity, Star, Headphones, Wrench, Home, Contact, Cpu, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap, Tags, Landmark } from "lucide-react";
+import { LogOut, LayoutDashboard, Settings2, Menu, Users, Shield, Star, Headphones, Wrench, Home, Contact, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap } from "lucide-react";
 import conciergeLogo from "@/assets/concierge-logo.png";
 import { ABRIR_MENU_EVENT } from "@/components/ui/tela-cheia-top";
 import { LiveSync, useFallbackInterval } from "@/components/LiveSync";
@@ -106,12 +106,7 @@ const SIDEBAR_GROUPS = [
 const SIDEBAR_ORDER = ["group:dashboard", "group:stakeholders", "/admin/guias", "/admin/atendimento", "/admin/aprendizados", "/admin/administrativo"] as const;
 
 const adminOnlyNav = [
-  { to: "/admin/engajamento", label: "Engajamento", icon: Activity, exact: false },
   { to: "/admin/recomendacoes-sigma", label: "Recomendações", icon: Star, exact: false },
-  { to: "/admin/ia", label: "Telemetria IA", icon: Cpu, exact: false },
-  // World HQ (Fase HQ-2, 12/12/2026): Central de Comando da diretoria; a página inteira vem sob demanda.
-  { to: "/admin/hq", label: "World HQ", icon: Landmark, exact: false },
-  { to: "/admin/taxonomia", label: "Taxonomia", icon: Tags, exact: false },
 ] as const;
 
 
@@ -367,12 +362,10 @@ function AdminLayout() {
   const hasPendingInvite = (pendingInvites.data?.length ?? 0) > 0;
 
   const allowedWithoutPlan =
-    pathname.startsWith("/admin/engajamento") ||
     pathname.startsWith("/admin/hospedes") ||
     pathname.startsWith("/admin/stakeholders") ||
     pathname.startsWith("/admin/proprietarios") ||
     pathname.startsWith("/admin/prestadores") ||
-    pathname.startsWith("/admin/taxonomia") ||
     pathname.startsWith("/admin/recomendacoes-sigma");
   // Rule: without an invite in play AND without being a team member, the user
   // can only see the panel after completing the account creation + validation

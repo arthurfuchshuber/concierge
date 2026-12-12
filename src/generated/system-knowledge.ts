@@ -87,15 +87,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ca82058a3b7906aca3dc8019e89c9cd2"
   },
   {
-    "doc_key": "route:/admin/engajamento",
-    "kind": "route",
-    "title": "Engajamento — tela /admin/engajamento",
-    "content": "Caminho no sistema: /admin/engajamento\n\nNo menu do painel esta tela se chama \"Engajamento\".\n\nMétricas de uso do guia digital, acessos dos hóspedes e desempenho por imóvel.",
-    "source_path": "src/routes/_authenticated/admin.engajamento.tsx",
-    "audience": [],
-    "content_hash": "d9c1e1431a8c772f5becdea9dcd9d0a3"
-  },
-  {
     "doc_key": "route:/admin/equipe",
     "kind": "route",
     "title": "Equipe — tela /admin/equipe",
@@ -121,15 +112,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/routes/_authenticated/admin.hospedes.tsx",
     "audience": [],
     "content_hash": "0efcc22a05bc6e2b99cc09ec1c91da7e"
-  },
-  {
-    "doc_key": "route:/admin/ia",
-    "kind": "route",
-    "title": "Telemetria IA — tela /admin/ia",
-    "content": "Caminho no sistema: /admin/ia\n\nNo menu do painel esta tela se chama \"Telemetria IA\".\n\nAuditoria e métricas financeiras das respostas da IA.",
-    "source_path": "src/routes/_authenticated/admin.ia.tsx",
-    "audience": [],
-    "content_hash": "beb8c35920aea87bde0bc2cb558e5bf8"
   },
   {
     "doc_key": "route:/admin/playbook/$id",
@@ -175,15 +157,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/routes/_authenticated/admin.recomendacoes-sigma.index.tsx",
     "audience": [],
     "content_hash": "906a9fc3bfe33b245ef665fd45a6de68"
-  },
-  {
-    "doc_key": "route:/admin/taxonomia",
-    "kind": "route",
-    "title": "Taxonomia — tela /admin/taxonomia",
-    "content": "Caminho no sistema: /admin/taxonomia\n\nNo menu do painel esta tela se chama \"Taxonomia\".\n\nGerenciamento de categorias e tags compartilhadas para pontos de interesse e guias.",
-    "source_path": "src/routes/_authenticated/admin.taxonomia.tsx",
-    "audience": [],
-    "content_hash": "d5efabb771144eade3e67d71b6adabfb"
   },
   {
     "doc_key": "route:/auth",
@@ -1174,15 +1147,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/RecordsWorkspace.tsx",
     "audience": [],
     "content_hash": "4c196526bd47a11b81a5a5ce93afbb90"
-  },
-  {
-    "doc_key": "rule:cardSnapshotRows",
-    "kind": "rule",
-    "title": "Regra — cardSnapshotRows",
-    "content": "Foto do card (antes: chaves camelCase do executor; depois: colunas do banco) em linhas legíveis.\nSó campos conhecidos; nenhum valor sensível (o card não guarda credenciais).",
-    "source_path": "src/lib/admin-ia-telemetry.ts",
-    "audience": [],
-    "content_hash": "f44b1bfa0cbc65fceaca68c435019dfc"
   },
   {
     "doc_key": "rule:CardStage",
@@ -3309,15 +3273,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b4bff121ebd930b703a62f0b6e4ff524"
   },
   {
-    "doc_key": "rule:InputSchema",
-    "kind": "rule",
-    "title": "Regra — InputSchema",
-    "content": "Motor de dados da página Engajamento (visão gerencial multi-cliente).\n\nO DTO já vem consolidado — cliente só renderiza. Foco: tempo de permanência,\nprofundidade de leitura, atrito no chat, e ranking real de imóveis por\nengajamento (não apenas volume).",
-    "source_path": "src/lib/engagement-analytics.functions.ts",
-    "audience": [],
-    "content_hash": "259251e76ccdf3c4b518c36cdb76c99e"
-  },
-  {
     "doc_key": "rule:instantKey",
     "kind": "rule",
     "title": "Regra — instantKey",
@@ -3973,15 +3928,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/landing/sections.tsx",
     "audience": [],
     "content_hash": "53addeb3d83e742c75ac60e0b4641fad"
-  },
-  {
-    "doc_key": "rule:modelNote",
-    "kind": "rule",
-    "title": "Regra — modelNote",
-    "content": "Nota do cartão \"Modelo\" (10/11/2026): a IA roda no Gemini Flash como TITULAR; contar \"reserva usada\"\npara ele enganava. Só quando o titular é outro (ex.: Astra pela variável) o Flash é contado como reserva.",
-    "source_path": "src/lib/admin-ia-telemetry.ts",
-    "audience": [],
-    "content_hash": "3db2f399e8c4feeceb4b8c0b0cf2a1d1"
   },
   {
     "doc_key": "rule:monthBounds",
@@ -5089,15 +5035,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/orchestrator/decision.ts",
     "audience": [],
     "content_hash": "5e0f19030a8eda081656abe54a50ce71"
-  },
-  {
-    "doc_key": "rule:QueryResult",
-    "kind": "rule",
-    "title": "Regra — QueryResult",
-    "content": "Helpers das telas de engajamento/analytics.\n\nAntes, cada consulta era consumida como `q.data ?? []` — quando o banco\ncortava a leitura por demora (código 57014), o painel mostrava zero em vez\nde avisar. Agora a falha aparece: o operador vê um recado claro e tenta de\nnovo, em vez de olhar números errados.",
-    "source_path": "src/lib/engagement-query.server.ts",
-    "audience": [],
-    "content_hash": "e233cc5bd29082ab6fc90427ece32bec"
   },
   {
     "doc_key": "rule:QUESTIONS",
@@ -7296,24 +7233,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "472982f8ac09b0dc9a5fe604246e974b"
   },
   {
-    "doc_key": "rule:src/lib/admin-ia-telemetry.functions.ts:490",
-    "kind": "rule",
-    "title": "Regra em admin-ia-telemetry.functions.ts",
-    "content": "Telemetria IA (Admin SaaS, /admin/ia) — SOMENTE LEITURA.\n\nSó administradores do SaaS (`has_role(admin)`); a leitura cruza contas, então usa o cliente\nadministrativo depois da verificação. Nenhuma escrita, nenhuma migration: lê\n`guest_ai_turns` (janela de 14 dias = retenção), `guest_ai_ops_actions` e, desde 10/11/2026,\nsó status/origem/data de `guest_ai_learning_entries` (nunca o texto do fato).",
-    "source_path": "src/lib/admin-ia-telemetry.functions.ts",
-    "audience": [],
-    "content_hash": "50df62169a8cf404f41e3e5582ad23a8"
-  },
-  {
-    "doc_key": "rule:src/lib/admin-ia-telemetry.ts:0",
-    "kind": "rule",
-    "title": "Regra em admin-ia-telemetry.ts",
-    "content": "TELEMETRIA (Admin SaaS, /admin/ia) — regras puras de leitura.\n\nFonte: tabelas já existentes `guest_ai_turns` (uma linha por mensagem do hóspede que o\nIA avaliou; retenção de 14 dias por `expires_at`) e `guest_ai_ops_actions` (ações nos cards).\nNada aqui escreve, nada aqui chama modelo. Sem migrations: o que o banco não grava não é inventado\n(fatos do Dossiê = só a contagem `context_dossier_entries`; D9 = só `allow`/`deny`).",
-    "source_path": "src/lib/admin-ia-telemetry.ts",
-    "audience": [],
-    "content_hash": "8129c54afde4f31b05f449e59477cc0c"
-  },
-  {
     "doc_key": "rule:src/lib/airbnb-accounts.server.ts:0",
     "kind": "rule",
     "title": "Regra em airbnb-accounts.server.ts",
@@ -8095,15 +8014,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-learning.server.ts",
     "audience": [],
     "content_hash": "99772fc3a07bfeb40c89be7171f41e4b"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai-learning/divergence.ts:0",
-    "kind": "rule",
-    "title": "Regra em divergence.ts",
-    "content": "DIVERGÊNCIAS COM O DOSSIÊ (10/11/2026) — PURO.\n\nPara cada aprendizado ATIVO do Documento Vivo, procura no dossiê do mesmo imóvel (playbook, manual, FAQ) um\ntrecho que fale do MESMO objeto (os termos do tema: \"ferro passar\", \"wi-fi varanda\"). Achou ⇒ possível\ndivergência: o painel mostra lado a lado o que o cadastro diz e o que a IA está respondendo agora. É\nsobreposição de assunto, não prova de contradição: a equipe decide (manter ou reverter ao dossiê).\nTrechos passam pelo varredor de segredos antes de qualquer exibição; campos de credencial nunca entram.",
-    "source_path": "src/lib/guest-ai-learning/divergence.ts",
-    "audience": [],
-    "content_hash": "5f028a25d75c7642acce0bb421235778"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-learning/dossier-catalog.ts:0",
@@ -10644,15 +10554,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9d3fffbd67a92d9b0240b59a7d358147"
   },
   {
-    "doc_key": "rule:TelemetryLearningTools",
-    "kind": "rule",
-    "title": "Regra — TelemetryLearningTools",
-    "content": "Aprendizado contínuo e ferramentas externas (Etapa 4, 10/11/2026) — mesmo cartão de número padrão\n(Limpeza) da barra de cima. Somente leitura. Sem dado (`null`/sem registro) a página nunca quebra.",
-    "source_path": "src/components/admin/ia/TelemetryLearningTools.tsx",
-    "audience": [],
-    "content_hash": "ec684faf7b0438ec59702ce5548a5aec"
-  },
-  {
     "doc_key": "rule:templateSimilarity",
     "kind": "rule",
     "title": "Regra — templateSimilarity",
@@ -10696,15 +10597,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/playbook-build.ts",
     "audience": [],
     "content_hash": "b5a08f4025a8c30197e44a4d2ef4cd29"
-  },
-  {
-    "doc_key": "rule:ToolKpis",
-    "kind": "rule",
-    "title": "Regra — ToolKpis",
-    "content": "Ferramentas externas (clima, voos, Places/Routes): o banco NÃO registra as execuções hoje (só existem na\nmemória do turno). Sem migration, a tela mostra \"sem registro\" em vez de inventar números. A proposta de\npersistência (SQL) está no relatório da Etapa 4.",
-    "source_path": "src/lib/admin-ia-telemetry.ts",
-    "audience": [],
-    "content_hash": "877d5ad92232c6f8e672042116dc5cdb"
   },
   {
     "doc_key": "rule:TOOLS_AND_INVESTIGATION",

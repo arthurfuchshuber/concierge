@@ -75,11 +75,9 @@ const SLUG_ALIASES: Record<string, string> = {
   "tenant.imoveis": "tenant.guias",
   "tenant.conversas": "tenant.atendimento",
   "tenant.administrativo.equipe": "tenant.administrativo.permissoes",
-  "tenant.engajamento": "admin.engajamento",
   "tenant.inteligencia": "admin.inteligencia",
   "tenant.clientes": "admin.clientes",
   "tenant.crm.clientes": "admin.clientes",
-  "tenant.taxonomia": "admin.taxonomia",
   "tenant.recomendacoes-sigma": "admin.recomendacoes-sigma",
 };
 
@@ -126,10 +124,8 @@ const NON_PERMISSIONABLE_PATTERNS = [
 /** Rotas do Admin do SaaS (namespace `admin.*`). */
 const SAAS_ROUTES = new Set([
   "/admin/admins",
-  "/admin/engajamento",
   "/admin/clientes",
   "/admin/recomendacoes-sigma",
-  "/admin/taxonomia",
 ]);
 
 /** Decide se uma rota descoberta pode virar Permission Node. */
