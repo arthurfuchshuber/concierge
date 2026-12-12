@@ -649,8 +649,14 @@ describe("HQ-1 · isolamento de desempenho (tudo sob demanda)", () => {
         "src/lib/hq/hq-access.ts",
       ].map((f) => path.join(ROOT, f)),
     );
+    // Fase HQ-2: os módulos do próprio HQ (src/components/hq, src/lib/hq) podem importar uns aos outros.
+    const insideHq = (f: string) =>
+      f.startsWith(path.join(ROOT, "src/components/hq") + path.sep) ||
+      f.startsWith(path.join(ROOT, "src/lib/hq") + path.sep);
     const offenders = walk(path.join(ROOT, "src"))
-      .filter((f) => !allowed.has(f) && !f.includes(`${path.sep}__tests__${path.sep}`))
+      .filter(
+        (f) => !allowed.has(f) && !insideHq(f) && !f.includes(`${path.sep}__tests__${path.sep}`),
+      )
       .filter((f) =>
         /["']@\/(components\/hq|lib\/hq)\/|["']\.\.?\/(?:.*\/)?hq\//.test(readFileSync(f, "utf8")),
       );
@@ -709,6 +715,10 @@ describe("HQ-1 · padrões de UI", () => {
     });
     render(createElement(RouterProvider, { router } as never));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toBeTruthy());
+    // Fase HQ-2: a cena das mesas vem sob demanda (React.lazy)
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 2, name: "Concierge Hóspede" })).toBeTruthy(),
+    );
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
       "World HQ · Central de Inteligência Autônoma",
@@ -741,7 +751,9 @@ describe("HQ-1 · padrões de UI", () => {
         hasError: true,
       }),
     );
-    expect(screen.getByText("Nenhuma decisão pendente. A IA segue no comando.")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByText("Nenhuma decisão pendente. A IA segue no comando.")).toBeTruthy(),
+    );
     expect(screen.getByText("Nenhuma mensagem de hóspede nos últimos 15 minutos.")).toBeTruthy();
     expect(screen.getByText(/Não conseguimos atualizar os números agora/)).toBeTruthy();
     expect(screen.queryByText("Abrir decisão")).toBeNull();

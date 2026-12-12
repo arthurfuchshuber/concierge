@@ -21,8 +21,9 @@ import {
  * 2. Um canal de tempo real com as 4 tabelas que JÁ estão na publicação `supabase_realtime`
  *    (`property_chat_messages`, `tasks`, `guest_arrival_status`, `guest_ai_human_decisions`): cada evento entra
  *    na hora pelo `applyHqEvent` (puro) e agenda UMA releitura curta da fotografia, que é a verdade.
- * 3. Rede de segurança: releitura a cada 30 s com a aba visível (evento perdido, RLS que não entrega a linha de
- *    outra conta, canal fora do ar) e um relógio de 15 s que vence a janela de 15 minutos sem evento novo.
+ * 3. SEM CONSULTA PERIÓDICA AO BANCO (Fase HQ-2): a fotografia só é relida por um acontecimento — evento do tempo
+ *    real, canal que volta depois de cair, aba que volta a ficar visível ou conexão que volta. O único relógio é
+ *    local (15 s, sem rede): vence a janela de 15 minutos, as liberações de 24 h e a virada do dia.
  *
  * Reconexão no mesmo padrão do `LiveSync`: o canal antigo sai de cena ANTES de ser removido e só o callback do
  * canal atual decide (remover dispara `CLOSED` no antigo e, tratado como queda, virava laço).
@@ -34,7 +35,6 @@ export const HQ_TABLES = [
   "guest_arrival_status",
   "guest_ai_human_decisions",
 ] as const;
-export const HQ_REFETCH_MS = 30_000;
 export const HQ_TICK_MS = 15_000;
 export const HQ_RESYNC_DEBOUNCE_MS = 1_500;
 
@@ -85,8 +85,10 @@ export function useHqTelemetry(): {
   const q = useQuery({
     queryKey: ["hq-telemetry"],
     queryFn: () => fetchSnapshot(),
-    refetchInterval: HQ_REFETCH_MS,
-    refetchIntervalInBackground: false,
+    // Nada de releitura por tempo: só por acontecimento (ver acima).
+    refetchInterval: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     staleTime: 2_000,
   });
 
