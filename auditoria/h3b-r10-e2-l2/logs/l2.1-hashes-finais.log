@@ -1,0 +1,11 @@
+# l2.1-hashes-finais.log — sha256 das saídas de L2.1 (2026-12-12T14:38:37Z). Não inclui a si mesmo nem o RELATORIO-L2.1.md (o RELATORIO cita o hash deste arquivo; o hash do RELATORIO vai no relatório ao avaliador).
+b1cf884926720ba18e6e99a2adcd79baab2b344676ebb50584cba09e135369d8  auditoria/h3b-r10-e2-l2/README-L2.md
+8e72c60933d9a11c3bb49ea23311f6e6958c7c4d409912c04b74eb95ecd05b5d  auditoria/h3b-r10-e2-l2/ESCOPO-L2.1.md
+1a97fd709aa410c3692a8a3ae8cff53319817c842c3c93ece565b49bf7efe1da  auditoria/h3b-r10-e2-l2/MANIFESTO-L2.1.sha256
+be736ae28f2505cd1ed9725ecd27204c278b3e083238ccf7e9cbde830af7abae  auditoria/h3b-r10-e2-l2/logs/l2.1-execucao-autor.log
+c95a48e19085ade6b60a10b5dd28185ca8d838818f94136da44ae9aed7f3fdc5  auditoria/h3b-r10-e2-l2/logs/l2.1-clone-independente.log
+e21621f08f49970784480af89db6a75ff59d855a1f7867562307333be6efd225  auditoria/h3b-r10-e2-l2/logs/l2.1-verificacao-independente.log
+cffc21d0b2eca62606b75e5cfb8377f5091d299772d3e6626a88bc3f29282174  auditoria/h3b-r10-e2-l2/logs/l2.1-testes-negativos.log
+# scripts temporários (iguais aos do MANIFESTO, conferidos depois da execução)
+a6572edf317b77f937beb9e788d672eff5e7e0f86f0cca871005cf2e1346d577  /tmp/l21/neg-l21.sh
+b62bbbd59020b8765c1051ab85661757b300a8ebc0ad4efc22c948e44dd3e603  /tmp/l21/cruza.py

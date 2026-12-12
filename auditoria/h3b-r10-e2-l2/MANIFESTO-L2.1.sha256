@@ -1,0 +1,33 @@
+# MANIFESTO-L2.1.sha256 — registrado ANTES da execução de L2.1 (2026-12-12T14:24:03Z). Não contém o próprio hash (vai em logs/l2.1-hashes-finais.log).
+# referencia_commit 9d7ec12b6c360e398761acb6dc2bc17654c7e86c (branch h3b-r10-e2-impl)
+# branch_L2 h3b-r10-e2-l2 criada em 9d7ec12b6c360e398761acb6dc2bc17654c7e86c
+# ambiente Linux 6.18.44-fc-v1607 x86_64; Ubuntu 24.04.5 LTS; git version 2.43.0; bash 5.2.21(1)-release; sha256sum (GNU coreutils) 9.4; gzip 1.12; Python 3.13.18; PostgreSQL: não usado em L2.1
+# executor: Claude (autor/operador, NÃO independente). Avaliação independente: não realizada (titular, 12/12/2026 14:22 UTC: sem pessoa por enquanto).
+# entradas de L1 (caminhos relativos à raiz do repositório)
+31e241287cc6f1fa5377b61ed26fda1ac1ced3ae7fe4b91ad14649f54b4bbf95  auditoria/h3b-r10-e2-impl/verifica-l1.sh
+6a13e45f4302d1112500c87f7b342963d89921ffd21d67f02707c8df3d6e74d1  auditoria/h3b-r10-e2-impl/RELATORIO-L1.md
+4c14bbab8fbdff88f270b5ae9b441978b31c54c21d00d048393187ee102e3912  auditoria/h3b-r10-e2-impl/PENDENCIAS-L1.md
+1a9d1f0b591480ec80f312b12aa68bd30eac84072e4e4901771bc208987b2bf4  auditoria/h3b-r10-e2-impl/MATRIZ-TA-L1.tsv
+fd391c4fdc99528859fb7750b833fb432bf3bad3b811532e8ae1121990b98e3f  auditoria/h3b-r10-e2-impl/CONGELAMENTO-L1.md
+902b79d6478c9e2d33fd18f2388179009d46338a66fe28366605639bf814472c  auditoria/h3b-r10-e2-impl/CONGELAMENTO-L1-AJUSTES.md
+# 17 bases (CONGELAMENTO-L1 §1)
+43502ea50762efe7560f3cb013195e0549498f5c523a55b5db935d5fd75fda40  auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-coleta/engine.sql
+22bdc05a95b70940161d8feafbf458561011c01092eb9ad963606bd06d69854b  auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-coleta/build9.py
+a5d951aadd8be0b7c504a814acaedb9c9926a19c88030fd55f198efecb1f6a38  auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-coleta/assemble9.py
+6275bf58f16648484f0e816c60e51ea88ff30bece60521c0826a240297e1e561  auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-coleta/casos-teste.tsv
+a74585581f4a49154e749d1771abb07a32cf9410378b48f391a23c9751e107eb  auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-r10-desenho-v4/oraculo-r10-v4.tsv
+6771ac7d0195f650f053dfcace22e48c359e4117b4d92d0a067bd1476a50cb7f  auditoria/h3b-r10-e1/sombra-e1.sql
+3d00d5465d2e53b27e79e13699b9cbd70c6c4f436eed21e66b80736d2fb79735  auditoria/h3b-r10-e2/sombra-e2.base.sql
+932ca5bf3f66b2ea579840ec7715a8ae0427420580c04aec4aba157e9927f4bf  auditoria/h3b-r10-e2-revisao3/pc1r3_ref.py
+b46eb9b9e74a9a730281af86dd1038e8dab7d2af347e4a2b0ab1dfdcdfef43c9  auditoria/h3b-r10-e2-revisao3/alin_ref3.py
+ee294c6a11becbeb561e81ffa0a484c2f2606acedd55c4b1f2949af8fed90b68  auditoria/h3b-r10-e2-revisao3/correcao-congelamento-revisao3.tsv
+1f9db0c212d103cc3790766283137b4afed3662ef9b81585e41477cf6c5b8d65  auditoria/h3b-r10-e2-adendo/supersede-pc1-proposto.tsv
+75948a28553b6020d386398b7a75aadb0089e1f7d4a0e578c95b25c6c12944f4  auditoria/h3b-r10-e2-adendo/casos-aceitacao-pc1.tsv
+20a320f44df5ea4118c0d63bd44e86c3aabd3a1cc200d324553fd7b712ccb67d  auditoria/h3b-r10-e2-adendo/casos-correcao-f1f2.tsv
+e6082527dbc76d65b6906cfff835ec6d809b65da60d84960f5e889cb9c9bcf64  auditoria/h3b-r10-e2-adendo/casos-correcao-f1f2-ap2.tsv
+63b55e328466aa929d40532bce8c8c40696c73e17529a115473d12f64edbbbcf  auditoria/h3b-r10-e2-adendo/correcao-congelamento-f1-17.tsv
+631f658eba4d2f1b810827247339d79a8a05bb0af20bcf257cef35ffa77bb768  auditoria/h3b-r10-e2-p6/catalogo-relogio-p6.tsv
+2a0fa9f1674a2ddb5f8c66045fcb5c34c1a724ea3e19f72f65ab94d242b934e3  auditoria/h3b-r10-e2-p6/testes-negativos-p6.tsv
+# scripts temporários de L2.1 (fora do repositório; conteúdo integral nos logs)
+a6572edf317b77f937beb9e788d672eff5e7e0f86f0cca871005cf2e1346d577  /tmp/l21/neg-l21.sh
+b62bbbd59020b8765c1051ab85661757b300a8ebc0ad4efc22c948e44dd3e603  /tmp/l21/cruza.py

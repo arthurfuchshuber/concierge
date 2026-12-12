@@ -1,0 +1,158 @@
+# l2.1-execucao-autor.log — operador: Claude (autor de L1; NÃO independente)
+data_utc: 2026-12-12T14:22:21Z
+ambiente: Linux 6.18.44-fc-v1607 x86_64; Ubuntu 24.04.5 LTS
+git: git version 2.43.0
+bash: 5.2.21(1)-release
+coreutils: sha256sum (GNU coreutils) 9.4
+gzip: gzip 1.12
+
+## estado antes de qualquer escrita (worktree de L1 /tmp/e2impl)
+$ git rev-parse h3b-r10-e2-impl
+9d7ec12b6c360e398761acb6dc2bc17654c7e86c
+$ git fetch origin h3b-r10-e2-impl && git rev-parse FETCH_HEAD   (o clone local não tem refspec de rastreio para essa branch)
+9d7ec12b6c360e398761acb6dc2bc17654c7e86c
+$ git ls-remote origin h3b-r10-e2-impl
+9d7ec12b6c360e398761acb6dc2bc17654c7e86c	refs/heads/h3b-r10-e2-impl
+$ git ls-remote origin h3b-r10-e2-l2 (esperado vazio: branch ainda não existe)
+(fim)
+$ git status --porcelain --ignored -- auditoria/h3b-r10-e2-impl (esperado vazio)
+(fim)
+
+## criação da branch L2 (2026-12-12T14:22:34Z, por Claude/operador)
+$ git branch h3b-r10-e2-l2 9d7ec12b; git worktree add /tmp/e2l2 h3b-r10-e2-l2
+$ git rev-parse h3b-r10-e2-l2
+9d7ec12b6c360e398761acb6dc2bc17654c7e86c
+$ git rev-parse HEAD
+9d7ec12b6c360e398761acb6dc2bc17654c7e86c
+$ git rev-parse h3b-r10-e2-impl
+9d7ec12b6c360e398761acb6dc2bc17654c7e86c
+$ git status --porcelain --ignored (esperado vazio)
+(fim)
+$ bash auditoria/h3b-r10-e2-impl/verifica-l1.sh  (na branch L2, antes de qualquer escrita)
+== verifica-l1.sh  HEAD=9d7ec12b6c360e398761acb6dc2bc17654c7e86c
+== V1 bases imutáveis
+== V2 nada fora da pasta mudou desde 420e7c2
+== V3 lista fechada (3546 arquivos no manifesto + verifica-l1.sh + registros POS)
+   registros POS versionados: 2
+   MATRIZ-TA-L1.tsv: 827 octetos acrescentados depois do congelamento (append-only)
+   PENDENCIAS-L1.md: 1484 octetos acrescentados depois do congelamento (append-only)
+   categorias: ADENDO-G1=7 APPEND=2 BRUTO=3496 CODIGO=8 DOC-L1.2=1 EXCECAO-HISTORICA=1 GERADO-C7=2 L1.0-AJUSTES=4 L1.0-CONGELADO=8 LOG=10 TESTE=7 
+== V4 árvore de trabalho
+== V5 hashes históricos no git
+== V6 hashes citados nas evidências brutas
+== V7 integridade interna dos brutos
+== V8 SHA256SUMS do L1.0
+== V9 nomes das pastas de brutos
+== RESULTADO: 7064 conferências OK, 0 falhas
+CONGELAMENTO L1 ÍNTEGRO
+rc=0
+
+## reprodução em clone COMPLETO novo do GitHub (2026-12-12T14:24:12Z)
+$ git clone --branch h3b-r10-e2-impl https://github.com/arthurfuchshuber/concierge /tmp/l21/ref
+rc=0
+$ git rev-parse HEAD
+9d7ec12b6c360e398761acb6dc2bc17654c7e86c
+$ git rev-parse --is-shallow-repository
+false
+## ancestralidade, um commit por vez (git merge-base --is-ancestor <c> HEAD)
+420e7c2 420e7c29807426bd4cd3fbb76aee3b4379ba2813 ancestral_rc=0 H3-b R10 E2 consolidação: entradas de L1 (produção = PostgreSQL 17
+f87abbd3 f87abbd305cbc75e9bee0d3a7019e712c29d2a4f ancestral_rc=0 H3-b R10 E2 L1.0: congelamento antes do código (bases imutáveis por 
+93f52134 93f52134d0b63f2c6600f9b3ef2358a2cc388d81 ancestral_rc=0 H3-b R10 E2 L1.0: ajustes do avaliador ao congelamento (matriz de acei
+efc6f10e efc6f10ef2cf5825b9a06e030f1fe5f1641820a1 ancestral_rc=0 H3-b R10 E2 L1.0: corrige a contagem de execuções e sequências de t
+dd1adf99 dd1adf996bb95d029efe5ac10021df4cd5ba67cf ancestral_rc=0 H3-b R10 E2 L1.1 C1: lexer E1 dentro do motor (engine-pc1.sql e bloco{
+47003599 4700359931d8e5ba874bb7e0e567732bb0353c83 ancestral_rc=0 H3-b R10 E2 L1.1 C2: regras da PC-1r e varredura independente em SQL (
+e6dc4717 e6dc4717cb425dd8b6cbedef7dc85bb4d7139749 ancestral_rc=0 H3-b R10 E2 L1.1 C3: PC1-I2 em SQL (c3sql.py -> trecho C3: sem_comenta
+92c57ef6 92c57ef6a86c157a39f5d4f24edbcaef5327d749 ancestral_rc=0 H3-b R10 E2 L1.1 C4: CÓDIGO da integração com a R9 (cadeia sobre se
+f09bca91 f09bca912e3787afcf9270552b3bff1eea833b62 ancestral_rc=0 H3-b R10 E2 L1.1 C5: código do ALIN da revisão 3 (R-ALIN-19 integrad
+fa464131 fa4641316873384b54cf1edd9277fc9626d07a94 ancestral_rc=0 C6: supersede-pc1.tsv (cópia byte a byte do proposto S-PC1-1..7) e te
+ac22fa03 ac22fa03860fb6edee8b4005f1495c48884bf726 ancestral_rc=0 C7: build-pc1.py gera armazenadas-pc1.sql e funcoes-pc1.sql (geradores
+d8d4d014 d8d4d014601f9b96d9749477c955eea8d57e08e7 ancestral_rc=0 C7 complemento (C7-A..C7-D) em testa-c7.py --complemento e registro BU
+bea494c9 bea494c92208092cbf2baa48685c7bdd75b36b40 ancestral_rc=0 C7 complemento: APROVADO (C7-A..C7-D); matriz
+16295a5b 16295a5b50538894ae923eac35f6c70a2395b253 ancestral_rc=0 L1.2: RELATORIO-L1.md (inventário, lista fechada reconciliada, hashes
+226728a8 226728a852cee1d3794edf33370ab77a9633b051 ancestral_rc=0 L1.2: RELATORIO-L1.md corrige a contagem do manifesto (3.546 + verific
+ab0e5eff ab0e5effaae908d113740af87388f588824f80a1 ancestral_rc=0 L1.2: verifica-l1.sh (congelamento final: caminhos exatos e sha256 com
+ad92b8e4 ad92b8e4116450c26d64c133da8db2fdb4583b68 ancestral_rc=0 L1.2: verifica-l1.sh regenerado com o hash do RELATORIO-L1.md corrigid
+b742e25e b742e25e81fbc1a1f3626c7dcdd59e2968089de7 ancestral_rc=0 L1.2: verifica-l1.sh V4 passa a ver arquivos ignorados pelo .gitignore
+b5109c8f b5109c8fa4dd9bb2e00f3bde6a9b9d46bf1ba084 ancestral_rc=0 L1.2: registros pós-congelamento declarados (logs do verificador: ár
+9d7ec12b 9d7ec12b6c360e398761acb6dc2bc17654c7e86c ancestral_rc=0 L1.2: reconciliação documental (contagem 3.549 e saída integral do 
+$ git ls-files auditoria/h3b-r10-e2-impl | wc -l   (esperado 3549)
+3549
+$ git status --porcelain --ignored (esperado vazio)
+(fim)
+$ bash auditoria/h3b-r10-e2-impl/verifica-l1.sh
+== verifica-l1.sh  HEAD=9d7ec12b6c360e398761acb6dc2bc17654c7e86c
+== V1 bases imutáveis
+== V2 nada fora da pasta mudou desde 420e7c2
+== V3 lista fechada (3546 arquivos no manifesto + verifica-l1.sh + registros POS)
+   registros POS versionados: 2
+   MATRIZ-TA-L1.tsv: 827 octetos acrescentados depois do congelamento (append-only)
+   PENDENCIAS-L1.md: 1484 octetos acrescentados depois do congelamento (append-only)
+   categorias: ADENDO-G1=7 APPEND=2 BRUTO=3496 CODIGO=8 DOC-L1.2=1 EXCECAO-HISTORICA=1 GERADO-C7=2 L1.0-AJUSTES=4 L1.0-CONGELADO=8 LOG=10 TESTE=7 
+== V4 árvore de trabalho
+== V5 hashes históricos no git
+== V6 hashes citados nas evidências brutas
+== V7 integridade interna dos brutos
+== V8 SHA256SUMS do L1.0
+== V9 nomes das pastas de brutos
+== RESULTADO: 7064 conferências OK, 0 falhas
+CONGELAMENTO L1 ÍNTEGRO
+rc=0
+
+## conferência cruzada independente da lógica do verificador: python3 /tmp/l21/cruza.py /tmp/l21/ref
+### conteúdo integral de /tmp/l21/cruza.py (sha256 b62bbbd59020b8765c1051ab85661757b300a8ebc0ad4efc22c948e44dd3e603)
+# L2.1 — conferência cruzada SEM usar a lógica do verificador: hash próprio de todos os arquivos versionados da pasta (git ls-files -z),
+# comparado com o manifesto embutido em verifica-l1.sh e com os SHA256SUMS internos das pastas de brutos. Só leitura.
+import hashlib, gzip, os, subprocess, sys
+REF=sys.argv[1]; P='auditoria/h3b-r10-e2-impl'
+os.chdir(REF)
+fs=subprocess.run(['git','ls-files','-z','--',P],capture_output=True,check=True).stdout.split(b'\0')
+fs=[f.decode() for f in fs if f]
+h={f:hashlib.sha256(open(f,'rb').read()).hexdigest() for f in fs}
+src=open(P+'/verifica-l1.sh').read()
+man=src.split("MAN=$(cat <<'M'\n",1)[1].split('\nM\n',1)[0].splitlines()
+m={}
+for l in man:
+    s,c,r=l.split(' ',2); m[P+'/'+r]=(s,c)
+pos={P+'/logs/l12-verifica-worktree.log',P+'/logs/l12-verifica-clone-limpo.log',P+'/verifica-l1.sh'}
+print('arquivos versionados:',len(fs)); print('entradas no manifesto:',len(m))
+extra=sorted(set(fs)-set(m)-pos); falta=sorted(set(m)-set(fs))
+print('fora do manifesto (além de verifica-l1.sh e 2 POS):',extra); print('do manifesto ausentes:',falta)
+ok=div=app=0
+for f,(s,c) in m.items():
+    if f not in h: continue
+    if c.startswith('APPEND:'):
+        n=int(c.split(':')[1]); d=open(f,'rb').read()
+        if hashlib.sha256(d[:n]).hexdigest()==s: app+=1; print('APPEND prefixo OK',f,'+%d octetos'%(len(d)-n))
+        else: div+=1; print('APPEND DIVERGENTE',f)
+    elif h[f]==s: ok+=1
+    else: div+=1; print('DIVERGENTE',f)
+print('iguais:',ok,'append ok:',app,'divergentes:',div)
+# SHA256SUMS internos dos brutos
+b=sorted({os.path.dirname(f) for f in fs if f.startswith(P+'/brutos/')})
+bo=bd=bs=0
+for d in b:
+    sf=d+'/SHA256SUMS'
+    if not os.path.exists(sf): bs+=1; print('sem SHA256SUMS:',d); continue
+    for l in open(sf):
+        s,n=l.split(None,1); n=n.strip().lstrip('*')
+        p=d+'/'+n
+        x=open(p,'rb').read() if os.path.exists(p) else gzip.open(p+'.gz').read()
+        if hashlib.sha256(x).hexdigest()==s: bo+=1
+        else: bd+=1; print('BRUTO DIVERGENTE',p)
+print('pastas de brutos:',len(b),'| itens SHA256SUMS conferidos:',bo,'| divergentes:',bd,'| pastas sem SHA256SUMS:',bs)
+print('RESULTADO_CRUZADO:', 'OK' if not (extra or falta or div or bd) else 'FALHA')
+### fim do script
+arquivos versionados: 3549
+entradas no manifesto: 3546
+fora do manifesto (além de verifica-l1.sh e 2 POS): []
+do manifesto ausentes: []
+APPEND prefixo OK auditoria/h3b-r10-e2-impl/MATRIZ-TA-L1.tsv +827 octetos
+APPEND prefixo OK auditoria/h3b-r10-e2-impl/PENDENCIAS-L1.md +1484 octetos
+iguais: 3544 append ok: 2 divergentes: 0
+sem SHA256SUMS: auditoria/h3b-r10-e2-impl/brutos/20261211-2350-c4-16.16
+sem SHA256SUMS: auditoria/h3b-r10-e2-impl/brutos/20261211-2350-c4-17.6
+sem SHA256SUMS: auditoria/h3b-r10-e2-impl/brutos/20261212-0016-c3-16.16
+sem SHA256SUMS: auditoria/h3b-r10-e2-impl/brutos/20261212-0016-c3-17.6
+pastas de brutos: 40 | itens SHA256SUMS conferidos: 3423 | divergentes: 0 | pastas sem SHA256SUMS: 4
+RESULTADO_CRUZADO: OK
+rc=0

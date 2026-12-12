@@ -1,0 +1,47 @@
+# l2.1-testes-negativos.log — operador: Claude (NÃO independente). Cópias descartáveis de /tmp/l21/ref (clone completo de 9d7ec12b).
+# comando: bash /tmp/l21/neg-l21.sh /tmp/l21/ref   (sha256 a6572edf317b77f937beb9e788d672eff5e7e0f86f0cca871005cf2e1346d577)
+### conteúdo integral de /tmp/l21/neg-l21.sh
+#!/bin/bash
+# L2.1 — testes negativos/positivos do verifica-l1.sh em cópias descartáveis de um clone completo (só /tmp)
+# uso: bash neg-l21.sh <clone-completo-de-referencia>
+REF=$1; P=auditoria/h3b-r10-e2-impl; W=/tmp/l21/n
+G="git -c user.email=l21@local -c user.name=l21"
+t(){ esp=$1; nome=$2; shift 2; rm -rf $W; cp -a "$REF" $W; ( cd $W && eval "$@" ) >/dev/null 2>&1
+  out=$(cd $W && bash $P/verifica-l1.sh 2>&1); rc=$?
+  if [ "$esp" = REJEITA ]; then [ $rc -ne 0 ] && r=OK || r=DIVERGENTE; else [ $rc -eq 0 ] && r=OK || r=DIVERGENTE; fi
+  echo "$r esperado=$esp rc=$rc $nome :: $(echo "$out" | grep -m3 '^FALHA' | tr '\n' ' ')"; }
+t REJEITA N01-extra-commitado "touch $P/extra.txt && git add $P/extra.txt && $G commit -qm x"
+t REJEITA N02-extra-ignorado-pelo-gitignore "touch $P/logs/novo.log"
+t REJEITA N03-falta-arquivo "git rm -q $P/testa-c6.py && $G commit -qm x"
+t REJEITA N04-codigo-divergente "echo >> $P/engine-pc1.sql && $G commit -qam x"
+t REJEITA N05-bruto-divergente "f=\$(ls $P/brutos/20261212-1313-c7-16.16/*.gz|head -1); printf x >> \$f && $G commit -qam x"
+t REJEITA N06-base-alterada "echo >> auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-r10-desenho-v4/oraculo-r10-v4.tsv"
+t REJEITA N07-fora-da-pasta "echo x > README-x.md && git add README-x.md && $G commit -qm x"
+t REJEITA N08-append-prefixo-alterado "sed -i '1s/^/x/' $P/PENDENCIAS-L1.md && $G commit -qam x"
+t ACEITA  N09-append-acrescimo "echo 'linha nova' >> $P/MATRIZ-TA-L1.tsv && $G commit -qam x"
+t REJEITA N10-renomeia-arquivo "git mv $P/c2sql.py $P/c2sql2.py && $G commit -qm x"
+t REJEITA N11-modificado-sem-commit "echo >> $P/testa-c1.py"
+t ACEITA  N12-pycache-local-ignorado "mkdir -p $P/__pycache__ && touch $P/__pycache__/x.cpython-312.pyc"
+t REJEITA N14-historico-reescrito-V5 "$G commit -q --allow-empty -m x && git replace \$(git rev-parse 92c57ef6) \$(git rev-parse 9d7ec12b) 2>/dev/null; true"
+# N13 clone raso real
+rm -rf /tmp/l21/raso; git clone -q --depth 1 --branch h3b-r10-e2-impl "file://$REF" /tmp/l21/raso
+out=$(cd /tmp/l21/raso && bash $P/verifica-l1.sh 2>&1); rc=$?
+[ $rc -ne 0 ] && r=OK || r=DIVERGENTE; echo "$r esperado=REJEITA rc=$rc N13-clone-raso-depth1 :: $(echo "$out" | grep -m2 '^FALHA' | tr '\n' ' ')"
+### fim do script
+### saída integral
+OK esperado=REJEITA rc=1 N01-extra-commitado :: FALHA: V3 arquivos fora da lista fechada: 
+OK esperado=REJEITA rc=1 N02-extra-ignorado-pelo-gitignore :: FALHA: V4 alterações não commitadas na pasta: 
+OK esperado=REJEITA rc=1 N03-falta-arquivo :: FALHA: V3 arquivos ausentes: 
+OK esperado=REJEITA rc=1 N04-codigo-divergente :: FALHA: V3 hash divergente engine-pc1.sql (CODIGO) 
+OK esperado=REJEITA rc=1 N05-bruto-divergente :: FALHA: V3 hash divergente brutos/20261212-1313-c7-16.16/armazenadas-r9.sql.gz (BRUTO) 
+OK esperado=REJEITA rc=1 N06-base-alterada :: FALHA: V1 auditoria/h3b-r10-pacote-auditoria-pc1r/referencia/auditoria/h3b-r10-desenho-v4/oraculo-r10-v4.tsv 
+OK esperado=REJEITA rc=1 N07-fora-da-pasta :: FALHA: V2 alterados fora da pasta: 
+OK esperado=REJEITA rc=1 N08-append-prefixo-alterado :: FALHA: V3 APPEND PENDENCIAS-L1.md 
+OK esperado=ACEITA rc=0 N09-append-acrescimo :: 
+OK esperado=REJEITA rc=1 N10-renomeia-arquivo :: FALHA: V3 arquivos fora da lista fechada: FALHA: V3 arquivos ausentes: 
+OK esperado=REJEITA rc=1 N11-modificado-sem-commit :: FALHA: V3 hash divergente testa-c1.py (TESTE) FALHA: V4 alterações não commitadas na pasta: 
+OK esperado=ACEITA rc=0 N12-pycache-local-ignorado :: 
+OK esperado=REJEITA rc=1 N14-historico-reescrito-V5 :: FALHA: V5 build-pc1.py@92c57ef6 (HISTORICO-C1-C6(BUILD-C7)) FALHA: V5 testa-c4.py@92c57ef6 (1a-EXECUCAO-PARADA-POR-ERRO-DO-TESTE) 
+OK esperado=REJEITA rc=1 N13-clone-raso-depth1 :: FALHA: V2 commit 420e7c2 ausente (clone raso?) FALHA: V5 build-pc1.py@92c57ef6 (HISTORICO-C1-C6(BUILD-C7)) 
+fim
+### resumo: 14 OK, 0 divergentes (12 REJEITA + 2 ACEITA esperados)
