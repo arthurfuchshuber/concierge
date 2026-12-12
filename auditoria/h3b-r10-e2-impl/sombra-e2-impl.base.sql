@@ -1,0 +1,1659 @@
+-- ===== SOMBRA R10 · E2 (L1 · C5: ALIN revisão 3 / R-ALIN-19): ANOTAÇÕES (decodificação, nomes, papel, posição, dobra, segmentos, alinhamento) =====
+-- Acrescentada depois das CTEs da sombra E1 aprovada (65cc421), que não são alteradas. Lê só sb_ent, sb_tok, sb_sig3,
+-- sb_dinamico e sb_lim.
+-- Produz só sb2_anot(id, componente, alvo, posicao, valor, classe, evidencia). Não toca sb_diag nem sb_resultado.
+-- Somente SELECT; sem DDL, extensão ou função criada; léxico em VALUES (gerado de lexico-e2.tsv); todo padrão com barra
+-- invertida em E''; sem lower/upper/initcap (dobra de caixa ASCII por translate); chr/convert_from/normalize e casts
+-- numéricos só dentro de CASE com guarda sobre o dado; codificação do servidor lida em tempo de execução.
+sb2_cfg as (
+  select current_setting('server_encoding') as enc
+),
+sb2_lex(tipo, termo) as (values
+@@LEXICO@@
+),
+-- recortes do léxico (consultados por token): papéis e funções sem parênteses
+sb2_lexpap as materialized (select l.tipo, l.termo from sb2_lex l where l.tipo like 'PAPEL%'),
+sb2_lexfsp as materialized (select l.tipo, l.termo from sb2_lex l where l.tipo = 'FUNCAO_SEM_PARENTESES'),
+-- palavras-chave: símbolo próprio na codificação estrutural (um caractere por token significativo)
+sb2_kw(kw, sym) as (values
+  ('set', 'S'), ('declare', 'D'), ('select', 'Q'), ('with', 'Q'), ('as', 'a'), ('null', 'Z'), ('true', 'b'),
+  ('false', 'b'), ('collate', 'k'), ('variadic', 'w'), ('case', 'c'), ('when', 'c'), ('then', 'c'), ('else', 'c'),
+  ('end', 'c'), ('execute', 'e'), ('return', 'e'), ('raise', 'e'), ('perform', 'e'), ('in', 'i'),
+  ('from', 'K'), ('where', 'K'), ('and', 'K'), ('or', 'K'), ('not', 'K'), ('on', 'K'), ('is', 'K'), ('order', 'K'),
+  ('by', 'K'), ('group', 'K'), ('having', 'K'), ('limit', 'K'), ('offset', 'K'), ('if', 'K'), ('elsif', 'K'),
+  ('loop', 'K'), ('while', 'K'), ('for', 'K'), ('foreach', 'K'), ('returns', 'K'), ('returning', 'K'),
+  ('into', 'K'), ('values', 'K'), ('update', 'K'), ('insert', 'K'), ('delete', 'K'), ('begin', 'K'), ('using', 'K'),
+  ('distinct', 'K'), ('all', 'K'), ('any', 'K'), ('some', 'K'), ('like', 'K'), ('ilike', 'K'), ('similar', 'K'),
+  ('between', 'K'), ('exists', 'K'), ('join', 'K'), ('left', 'K'), ('right', 'K'), ('inner', 'K'), ('outer', 'K'),
+  ('full', 'K'), ('cross', 'K'), ('union', 'K'), ('intersect', 'K'), ('except', 'K'), ('create', 'K'),
+  ('alter', 'K'), ('drop', 'K'), ('grant', 'K'), ('revoke', 'K'), ('table', 'K'), ('language', 'K'),
+  ('security', 'K'), ('definer', 'K'), ('stable', 'K'), ('immutable', 'K'), ('volatile', 'K'), ('strict', 'K'),
+  ('notice', 'K'), ('exception', 'K'), ('constant', 'K'), ('default', 'K'), ('asc', 'K'), ('desc', 'K'),
+  ('nulls', 'K'), ('over', 'K'), ('partition', 'K'), ('window', 'K'), ('filter', 'K'), ('within', 'K'),
+  ('lateral', 'K'), ('only', 'K'), ('cascade', 'K'), ('restrict', 'K'), ('cast', 'K'), ('array', 'K'),
+  ('interval', 'K'), ('escape', 'K'), ('do', 'K'), ('continue', 'K'), ('exit', 'K'), ('call', 'K')),
+-- [S] tokens significativos da E1 com dobra ASCII, palavra-chave e símbolo estrutural
+sb2_s0 as (
+  -- k (bigint de row_number) vira int com guarda: a E1 limita a 50.000 tokens por entrada
+  select s.id, s.modo, s.n, case when s.k between 1 and 2147483647 then s.k::int end as k, s.pos, s.tok, s.tipo,
+         s.prof, s.grp, s.seg,
+         case when s.tipo = 'identificador'
+              then translate(s.tok, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') end as dob
+  from sb_sig3 s
+),
+sb2_s1 as (
+  select s.*,
+         case
+           when s.tipo = 'identificador' then coalesce(w.sym, 'I')
+           when s.tipo in ('ident_aspas', 'ident_unicode') then 'I'
+           when s.tipo = 'parametro' then 'p'
+           when s.tipo = 'literal' and s.tok ~ '^[BbXx]''' then 'X'
+           when s.tipo in ('literal', 'literal_dolar') then 'L'
+           when s.tipo = 'numero' then 'N'
+           when s.tok = '.' then '.'
+           when s.tok in ('(', '[') then '('
+           when s.tok in (')', ']') then ')'
+           when s.tok = '::' then 'C'
+           when s.tok in ('=', '<>', '!=') then '='
+           when s.tok in ('<', '<=', '>', '>=') then 'o'
+           when s.tok = ':=' then 'A'
+           when s.tok = '=>' then 'R'
+           when s.tok = '||' then 'P'
+           when s.tok = ',' then ','
+           when s.tok = ';' then ';'
+           when s.tok in ('->', '->>', '#>', '#>>', '?') then 'J'
+           else 'x'
+         end as sym
+  from sb2_s0 s
+  left join sb2_kw w on w.kw = s.dob
+),
+-- vizinhos de cada token por janela (sem junção por deslocamento de k, que o planejador executa em laço aninhado)
+sb2_s as materialized (
+  select x.*,
+         lag(x.sym) over w as sym_m1, lag(x.dob) over w as dob_m1, lag(x.tipo) over w as tipo_m1, lag(x.seg) over w as seg_m1,
+         lag(x.sym, 2) over w as sym_m2, lag(x.dob, 2) over w as dob_m2, lag(x.tok, 2) over w as tok_m2,
+         lag(x.sym, 3) over w as sym_m3, lag(x.dob, 3) over w as dob_m3,
+         lead(x.sym) over w as sym_p1, lead(x.dob) over w as dob_p1, lead(x.sym, 2) over w as sym_p2,
+         lead(x.sym, 3) over w as sym_p3, lead(x.sym, 4) over w as sym_p4
+  from sb2_s1 x
+  -- correção de estimativa: o planejador estima dezenas de tokens para o lexer da E1 (função de conjunto com
+  -- estimativa fixa) e escolheria laço aninhado nas junções; uma constante de 1 linha estimada em 30 linhas (filtro
+  -- de desigualdade sobre VALUES: seletividade padrão 1/3) multiplica a estimativa sem mudar o resultado
+  cross join (select v.u from (values (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12),(13),(14),(15),(16),(17),(18),(19),(20),(21),(22),(23),(24),(25),(26),(27),(28),(29),(30),(31),(32),(33),(34),(35),(36),(37),(38),(39),(40),(41),(42),(43),(44),(45),(46),(47),(48),(49),(50),(51),(52),(53),(54),(55),(56),(57),(58),(59),(60),(61),(62),(63),(64),(65),(66),(67),(68),(69),(70),(71),(72),(73),(74),(75),(76),(77),(78),(79),(80),(81),(82),(83),(84),(85),(86),(87),(88),(89),(90)) v(u) where v.u <= 1) infla
+  window w as (partition by x.id, x.modo order by x.k)
+),
+-- cadeia de símbolos por entrada e leitura: o caractere k corresponde ao token significativo k
+sb2_str as materialized (
+  select s.id, s.modo, string_agg(s.sym, '' order by s.k) as str, max(s.k) as kmax
+  from sb2_s s group by s.id, s.modo
+),
+-- pares de delimitadores (mesma técnica do G7 da E1): fechamento ↔ último abridor do mesmo nível
+sb2_par0 as (
+  select x.*,
+         lag(x.k) over w as k_ab, lag(x.tok) over w as tok_ab, lag(x.prof) over w as prof_ab,
+         lag(x.sym_m1) over w as sym_m1_ab, lag(x.dob_m1) over w as dob_m1_ab, lag(x.tipo_m1) over w as tipo_m1_ab,
+         lag(x.sym_m2) over w as sym_m2_ab, lag(x.dob_m2) over w as dob_m2_ab, lag(x.tok_m2) over w as tok_m2_ab,
+         lag(x.dob_m3) over w as dob_m3_ab
+  from (select s.*, case when s.tok in ('(', '[') then s.prof else s.prof + 1 end as nivel
+          from sb2_s s where s.tok in ('(', '[', ')', ']')) x
+  window w as (partition by x.id, x.modo, x.nivel order by x.n)
+),
+-- grupo = (abridor, fechamento); profundidade do conteúdo = prof do abridor; chamador = token antes do abridor;
+-- qualificado = esquema '.' antes do chamador
+sb2_grp as materialized (
+  select p.id, p.modo, p.k_ab, p.k as k_fe, p.prof_ab as d,
+         case when p.sym_m1_ab is not null then p.k_ab - 1 end as k_cham, p.sym_m1_ab as sym_cham, p.dob_m1_ab as dob_cham,
+         p.tipo_m1_ab as tipo_cham,
+         case when p.tok_m2_ab = '.' and p.k_ab > 3 then p.dob_m3_ab end as dob_esquema,
+         coalesce(p.tok_m2_ab = '.' and p.k_ab > 3, false) as qualificado,
+         p.sym_m2_ab as sym_ant_cham, p.dob_m2_ab as dob_ant_cham
+  from sb2_par0 p
+  where p.tok in (')', ']') and p.tok_ab in ('(', '[')
+),
+-- [D] DECODIFICAÇÃO (§2.2). Forma de cada token de texto, corpo sem delimitadores e modo de escape por leitura.
+sb2_d0 as (
+  select s.id, s.modo, s.k, s.pos, s.tok, s.tipo,
+         case
+           when s.tipo = 'literal_dolar' then 'DOLAR'
+           when s.tipo = 'literal' and s.tok ~ '^[BbXx]''' then 'BIT'
+           when s.tipo = 'literal' and s.tok ~ '^[Ee]''' then 'E'
+           when s.tipo = 'literal' and s.tok ~ '^[Uu]&''' then 'U'
+           when s.tipo = 'literal' and s.tok ~ '^[Nn]''' then 'N'
+           when s.tipo = 'literal' then 'S'
+           when s.tipo = 'ident_unicode' then 'UI'
+           when s.tipo = 'ident_aspas' then 'QI'
+           else 'II'
+         end as forma,
+         (s.dob_p1 = 'uescape') as uescape
+  from sb2_s s
+  where s.tipo in ('literal', 'literal_dolar', 'ident_unicode', 'ident_aspas', 'identificador')
+),
+sb2_d1 as (
+  select d.*,
+         case d.forma
+           when 'DOLAR' then substring(d.tok from E'^\\$[^$]*\\$(.*)\\$[^$]*\\$$')
+           when 'E' then substr(d.tok, 3, length(d.tok) - 3)
+           when 'N' then substr(d.tok, 3, length(d.tok) - 3)
+           when 'S' then substr(d.tok, 2, length(d.tok) - 2)
+           when 'U' then substr(d.tok, 4, length(d.tok) - 4)
+           when 'UI' then substr(d.tok, 4, length(d.tok) - 4)
+           when 'QI' then substr(d.tok, 2, length(d.tok) - 2)
+           else d.tok
+         end as corpo,
+         case
+           when d.forma = 'BIT' then 'NAO_TEXTO'
+           when d.forma in ('U', 'UI') and d.uescape then 'UESCAPE'
+           when d.forma = 'U' and d.modo = 'off' then 'U_SCS_OFF'
+           when d.forma in ('U', 'UI') then 'ESC_U'
+           when d.forma = 'E' or (d.forma in ('S', 'N') and d.modo = 'off') then 'ESC_E'
+           else 'CRU'
+         end as esc
+  from sb2_d0 d
+),
+-- pedaços: escape, aspas duplicadas ou trecho sem escape (alternância POSIX = maior casamento)
+sb2_d2 as (
+  select d.id, d.modo, d.k, m.o as p, m.t[1] as pc, d.esc
+  from sb2_d1 d
+  cross join lateral regexp_matches(d.corpo,
+    E'\\\\(?:[0-7]{1,3}|x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)|''''|[^\\\\'']+', 'g')
+    with ordinality as m(t, o)
+  where d.esc = 'ESC_E'
+  union all
+  select d.id, d.modo, d.k, m.o, m.t[1], d.esc
+  from sb2_d1 d
+  cross join lateral regexp_matches(d.corpo,
+    case when d.forma = 'U' then E'\\\\\\\\|\\\\\\+[0-9A-Fa-f]{6}|\\\\[0-9A-Fa-f]{4}|\\\\|''''|[^\\\\'']+'
+         else E'\\\\\\\\|\\\\\\+[0-9A-Fa-f]{6}|\\\\[0-9A-Fa-f]{4}|\\\\|""|[^\\\\"]+' end, 'g')
+    with ordinality as m(t, o)
+  where d.esc = 'ESC_U'
+),
+-- valor de cada pedaço: classe (OCT, HEX, UNI, INC, CHR, BS, INV, QQ, TXT) → tipo t (texto), c (ponto de código),
+-- y (byte cru >= 0x80) ou e (erro, com motivo)
+sb2_d3 as (
+  select x.id, x.modo, x.k, x.p, x.pc, x.cls,
+         case
+           when x.cls = 'OCT' then case when x.v8 = 0 then 'e' when x.v8 < 128 then 'c' else 'y' end
+           when x.cls = 'HEX' then case when x.vh = 0 then 'e' when x.vh < 128 then 'c' else 'y' end
+           when x.cls = 'UNI' then case when x.vh = 0 or x.vh > 1114111 then 'e' else 'c' end
+           when x.cls in ('INC', 'INV') then 'e'
+           else 't'
+         end as tp,
+         case when x.cls = 'OCT' then x.v8 when x.cls in ('HEX', 'UNI') then x.vh end as v,
+         case
+           when x.cls = 'OCT' and x.v8 = 0 then 'octal_zero'
+           when x.cls = 'HEX' and x.vh = 0 then 'hex_zero'
+           when x.cls = 'UNI' and x.vh = 0 then 'unicode_zero'
+           when x.cls = 'UNI' and x.vh > 1114111 then 'unicode_fora_do_intervalo'
+           when x.cls = 'INC' then 'unicode_incompleto'
+           when x.cls = 'INV' then 'escape_unicode_invalido'
+         end as erro,
+         case x.cls
+           when 'CHR' then case substr(x.pc, 2, 1) when 'b' then chr(8) when 'f' then chr(12) when 'n' then chr(10)
+                                                when 'r' then chr(13) when 't' then chr(9) else substr(x.pc, 2, 1) end
+           when 'BS' then E'\\'
+           when 'QQ' then substr(x.pc, 1, 1)
+           when 'TXT' then x.pc
+         end as txt
+  from (
+    select y.*,
+           -- octal: até 3 dígitos, valor módulo 256 (como o PostgreSQL); aritmética por ascii(), sem cast
+           case when y.cls = 'OCT' then
+             (case length(y.pc) - 1
+                when 1 then ascii(substr(y.pc, 2, 1)) - 48
+                when 2 then (ascii(substr(y.pc, 2, 1)) - 48) * 8 + ascii(substr(y.pc, 3, 1)) - 48
+                else (ascii(substr(y.pc, 2, 1)) - 48) * 64 + (ascii(substr(y.pc, 3, 1)) - 48) * 8
+                     + ascii(substr(y.pc, 4, 1)) - 48 end) % 256 end as v8,
+           -- hexadecimal: só sobre 1–8 dígitos já casados; ('x' || lpad(h, 16, '0'))::bit(64)::bigint não estoura
+           case when y.cls in ('HEX', 'UNI') and substring(y.pc from '([0-9A-Fa-f]+)$') ~ '^[0-9A-Fa-f]{1,8}$' then
+             ('x' || lpad(substring(y.pc from '([0-9A-Fa-f]+)$'), 16, '0'))::bit(64)::bigint
+           end as vh
+    from (
+      select z.*,
+             case
+               when z.esc = 'ESC_E' then
+                 case when z.pc ~ E'^\\\\[0-7]{1,3}$' then 'OCT'
+                      when z.pc ~ E'^\\\\x[0-9A-Fa-f]{1,2}$' then 'HEX'
+                      when z.pc ~ E'^\\\\u[0-9A-Fa-f]{4}$' or z.pc ~ E'^\\\\U[0-9A-Fa-f]{8}$' then 'UNI'
+                      when z.pc in (E'\\u', E'\\U') then 'INC'
+                      when z.pc ~ E'^\\\\' then 'CHR'
+                      when z.pc = '''''' then 'QQ'
+                      else 'TXT' end
+               else
+                 case when z.pc = E'\\\\' then 'BS'
+                      when z.pc ~ E'^\\\\[0-9A-Fa-f]{4}$' or z.pc ~ E'^\\\\\\+[0-9A-Fa-f]{6}$' then 'UNI'
+                      when z.pc = E'\\' then 'INV'
+                      when z.pc in ('''''', '""') then 'QQ'
+                      else 'TXT' end
+             end as cls
+      from sb2_d2 z
+    ) y
+  ) x
+),
+-- pares substitutos: alto (D800–DBFF) seguido imediatamente de baixo (DC00–DFFF) vira um ponto de código
+sb2_d4 as (
+  select z.*,
+         case
+           when z.tp = 'c' and z.v between 55296 and 56319 and z.prox_tp = 'c' and z.prox_v between 56320 and 57343
+             then 'par_alto'
+           when z.tp = 'c' and z.v between 56320 and 57343 and z.ant_tp = 'c' and z.ant_v between 55296 and 56319
+             then 'par_baixo'
+           when z.tp = 'c' and z.v between 55296 and 57343 then 'substituto_isolado'
+         end as subst
+  from (
+    select d.*, lead(d.tp) over w as prox_tp, lead(d.v) over w as prox_v,
+           lag(d.tp) over w as ant_tp, lag(d.v) over w as ant_v
+    from sb2_d3 d
+    window w as (partition by d.id, d.modo, d.k order by d.p)
+  ) z
+),
+-- bytes crus consecutivos formam uma sequência; só vira texto se for UTF-8 estrito e o servidor for UTF8
+sb2_d5 as (
+  select d.*, (select c.enc from sb2_cfg c) as enc,
+         case when d.tp = 'y' then d.p - row_number() over (partition by d.id, d.modo, d.k, d.tp order by d.p) end as ilha
+  from sb2_d4 d
+),
+sb2_d6 as (
+  select d.id, d.modo, d.k, d.ilha, min(d.p) as p0,
+         string_agg(lpad(to_hex(d.v), 2, '0'), '' order by d.p) as hx, max(d.enc) as enc
+  from sb2_d5 d where d.tp = 'y' group by d.id, d.modo, d.k, d.ilha
+),
+sb2_d7 as (
+  select h.*,
+         h.hx ~ ('^(?:[0-7][0-9a-f]|(?:c[2-9a-f]|d[0-9a-f])[89ab][0-9a-f]|e0[ab][0-9a-f][89ab][0-9a-f]'
+                 || '|(?:e[1-9a-c]|e[ef])[89ab][0-9a-f][89ab][0-9a-f]|ed[89][0-9a-f][89ab][0-9a-f]'
+                 || '|f0[9ab][0-9a-f][89ab][0-9a-f][89ab][0-9a-f]|f[1-3][89ab][0-9a-f][89ab][0-9a-f][89ab][0-9a-f]'
+                 || '|f48[0-9a-f][89ab][0-9a-f][89ab][0-9a-f])+$') as utf8_estrito
+  from sb2_d6 h
+),
+sb2_d8 as (
+  select d.id, d.modo, d.k, d.p,
+         case
+           when d.tp = 'e' then d.erro
+           when d.subst = 'substituto_isolado' then 'substituto_isolado'
+           when d.tp = 'c' and d.subst is null and d.v > 127 and d.enc <> 'UTF8' then 'codificacao_nao_utf8'
+           when d.tp = 'c' and d.subst = 'par_alto' and d.enc <> 'UTF8' then 'codificacao_nao_utf8'
+           when d.tp = 'y' and d.enc <> 'UTF8' then 'codificacao_nao_utf8'
+           when d.tp = 'y' and not h.utf8_estrito then 'utf8_invalido'
+         end as erro,
+         case
+           when d.tp = 't' then d.txt
+           when d.subst = 'par_baixo' then ''
+           when d.tp = 'c' then
+             case when d.subst = 'par_alto' then
+                    case when d.enc = 'UTF8' then chr((65536 + (d.v - 55296) * 1024 + (d.prox_v - 56320))::int) end
+                  when d.v between 1 and 127
+                       or (d.enc = 'UTF8' and d.v between 128 and 1114111 and d.v not between 55296 and 57343)
+                    then chr(d.v::int) end
+           when d.tp = 'y' then
+             case when d.p = h.p0 and d.enc = 'UTF8' and h.utf8_estrito then convert_from(decode(h.hx, 'hex'), 'UTF8')
+                  when d.enc = 'UTF8' and h.utf8_estrito then '' end
+         end as val
+  from sb2_d5 d
+  left join sb2_d7 h on h.id = d.id and h.modo = d.modo and h.k = d.k and h.ilha = d.ilha and d.tp = 'y'
+),
+sb2_d9 as (
+  select d.id, d.modo, d.k,
+         (array_agg(d.erro order by d.p) filter (where d.erro is not null))[1] as erro,
+         string_agg(d.val, '' order by d.p) as val
+  from sb2_d8 d group by d.id, d.modo, d.k
+),
+-- valor por token de texto: decodificavel, valor (nulo se não decodificável), motivo
+sb2_dec as materialized (
+  select d.id, d.modo, d.k, d.pos, d.tok, d.tipo, d.forma, d.esc,
+         case
+           when d.esc = 'NAO_TEXTO' then null
+           when d.esc in ('UESCAPE', 'U_SCS_OFF') then false
+           when d.esc in ('ESC_E', 'ESC_U') then coalesce(x.erro is null, true)
+           else true
+         end as decodificavel,
+         case
+           when d.esc = 'NAO_TEXTO' then 'nao_texto'
+           when d.esc = 'UESCAPE' then 'uescape'
+           when d.esc = 'U_SCS_OFF' then 'u&_com_scs_off'
+           else x.erro
+         end as motivo,
+         case
+           when d.esc in ('NAO_TEXTO', 'UESCAPE', 'U_SCS_OFF') then null
+           when d.esc in ('ESC_E', 'ESC_U') then case when x.erro is null then coalesce(x.val, '') end
+           when d.forma = 'S' or d.forma = 'N' then replace(d.corpo, '''''', '''')
+           when d.forma = 'QI' then replace(d.corpo, '""', '"')
+           else d.corpo
+         end as valor
+  from sb2_d1 d
+  left join sb2_d9 x on x.id = d.id and x.modo = d.modo and x.k = d.k
+),
+-- grupo que envolve cada token (abridor do mesmo nível mais recente) e seu chamador
+sb2_env as materialized (
+  select x.id, x.modo, x.k, x.k_env, g.k_cham, g.sym_cham, g.dob_cham, g.qualificado, g.dob_esquema
+  from (
+    select s.id, s.modo, s.k,
+           case when s.prof > 0 and s.sym <> '(' then
+             max(case when s.sym = '(' then s.k end) over (partition by s.id, s.modo, s.prof order by s.k) end as k_env
+    from sb2_s s
+  ) x
+  left join sb2_grp g on g.id = x.id and g.modo = x.modo and g.k_ab = x.k_env
+),
+-- instrução com comando de papel (CREATE/ALTER ROLE|USER|GROUP), para OPCAO_COMANDO_SENSIVEL
+sb2_si as materialized (
+  select s.id, s.modo, s.k, lag(s.dob) over w as ant,
+         sum(case when s.sym = ';' then 1 else 0 end) over w as instr
+  from sb2_s s window w as (partition by s.id, s.modo order by s.k)
+),
+sb2_cmdrole as (
+  select distinct s.id, s.modo, s.instr
+  from sb2_si s join sb2_s t on t.id = s.id and t.modo = s.modo and t.k = s.k
+  where t.dob in ('role', 'user', 'group') and s.ant in ('create', 'alter')
+),
+-- [Q] POSIÇÃO (§2.4), por contexto lexical sobre a cadeia de símbolos (janela de 128 tokens de cada lado)
+sb2_q0 as (
+  select s.id, s.modo, s.k, s.pos, s.tok, s.tipo, s.sym, s.dob,
+         substr(t.str, greatest(1, s.k - 128), s.k - greatest(1, s.k - 128)) as esq,
+         substr(t.str, s.k + 1, 128) as dir,
+         e.k_env, e.sym_cham, e.dob_cham,
+         s.sym_m1 as s_ant, s.dob_m1 as d_ant, s.seg,
+         (r.instr is not null) as cmd_role
+  from sb2_s s
+  join sb2_str t on t.id = s.id and t.modo = s.modo
+  join sb2_env e on e.id = s.id and e.modo = s.modo and e.k = s.k
+  join sb2_si si on si.id = s.id and si.modo = s.modo and si.k = s.k
+  left join sb2_cmdrole r on r.id = s.id and r.modo = s.modo and r.instr = si.instr
+  where s.sym in ('I', 'L') or (s.tipo = 'identificador' and s.sym not in ('I', 'L'))
+),
+sb2_pos as materialized (
+  select q.id, q.modo, q.k, q.pos, q.tok,
+         case
+           when q.sym not in ('I', 'L') then 'OUTRA'
+           when q.sym = 'I' and q.dir ~ E'^\\.' then 'QUALIFICADOR'
+           when q.sym = 'I' and q.dir ~ E'^\\(' then 'FUNCAO'
+           when q.sym = 'I' and (q.s_ant = 'C' or (q.d_ant = 'as' and q.dob_cham = 'cast')) then 'TIPO'
+           when q.sym = 'I' and q.esq ~ '[D;]I[IK]*$' and q.dir ~ E'^(?:\\([N,]*\\))?(?:\\(\\))*A' then 'TIPO'
+           when q.tipo = 'identificador' and q.esq !~ E'\\.$'
+                and exists (select 1 from sb2_lexfsp l where l.tipo = 'FUNCAO_SEM_PARENTESES' and l.termo = q.dob)
+             then 'FUNCAO_SEM_PARENTESES'
+           when q.tipo = 'identificador' and q.dob = 'password' and q.cmd_role then 'OPCAO_COMANDO_SENSIVEL'
+           when q.sym = 'I' and q.dir ~ E'^(?:\\.I)*=' and q.esq ~ E'S(?:[^;QSKce]*,)?(?:I\\.)*$' then 'ALVO_SET'
+           when q.sym = 'I' and q.esq ~ '(?:D|;)$' and q.dir ~ E'^[IK]+(?:\\([N,]*\\))?(?:\\(\\))*A' then 'ALVO_DECLARACAO'
+           when q.sym = 'I' and q.dir ~ E'^(?:\\.I)*A' then 'ALVO_ATRIBUICAO'
+           when q.sym = 'I' and q.dir ~ '^R' and q.sym_cham = 'I' then 'PARAMETRO_NOMEADO'
+           when q.sym = 'L' and q.esq ~ 'J$' then 'CHAVE_JSON'
+           when q.sym = 'L' and q.dob_cham in ('jsonb_build_object', 'json_build_object') and q.sym_cham = 'I'
+                and q.esq ~ '[(,]$' and q.dir ~ '^[,)]' and q.seg % 2 = 0 then 'ARG_CONSTRUTOR_CHAVE'
+           -- valor à direita de SET col = (não é operando de comparação)
+           when q.esq ~ E'S(?:[^;QSKce]*,)?(?:I\\.)*I=\\(*(?:I\\.)*$' then 'OUTRA'
+           when (q.esq ~ E'(?:^|[KcSDe,;=ARoQi])\\(*(?:I\\.)*$'
+                 and q.dir ~ E'^(?:\\.I)*(?:\\)|C[IK]+(?:\\([N,]*\\))?(?:\\(\\))*)*=')
+             or (q.esq ~ E'=\\(*(?:I\\.)*$'
+                 and q.dir ~ E'^(?:\\.I)*(?:\\)|C[IK]+(?:\\([N,]*\\))?(?:\\(\\))*)*(?:$|[KcS,;)=o])') then 'OPERANDO_COMPARACAO'
+           when (q.esq ~ E'(?:^|[KcSDe,;=ARoQi])\\(*(?:I\\.)*$'
+                 and q.dir ~ E'^(?:\\.I)*(?:\\)|C[IK]+(?:\\([N,]*\\))?(?:\\(\\))*)*o')
+             or (q.esq ~ E'o\\(*(?:I\\.)*$'
+                 and q.dir ~ E'^(?:\\.I)*(?:\\)|C[IK]+(?:\\([N,]*\\))?(?:\\(\\))*)*(?:$|[KcS,;)=o])') then 'OPERANDO_ORDEM'
+           when q.esq ~ E'P\\(*(?:I\\.)*$' or q.dir ~ E'^(?:\\.I)*(?:\\)|C[IK]+(?:\\([N,]*\\))?(?:\\(\\))*)*P' then 'OPERANDO_CONCAT'
+           when q.sym_cham = 'I' then 'ARGUMENTO_FUNCAO'
+           when q.esq ~ E'\\.$' then 'MEMBRO_QUALIFICADO'
+           else 'OUTRA'
+         end as posicao
+  from sb2_q0 q
+),
+-- [P] PAPEL (§2.4): último componente de cada referência (identificador não seguido de '.'), lista exata do v3
+-- início de cada referência qualificada (lag com deslocamento = nº de tokens "I." antes) e cláusula UESCAPE do U&"…"
+sb2_sref as materialized (
+  select x.id, x.modo, x.k, x.pos, x.sym, x.sym_p1, x.tipo, x.dob,
+         lag(x.pos, x.m) over w as pos_ini,
+         case when lead(x.dob) over w = 'uescape' and lead(x.tipo, 2) over w = 'literal'
+              then lead(x.pos, 2) over w + length(lead(x.tok, 2) over w) else x.pos + length(x.tok) end as pos_fim
+  from (
+    select s.*, coalesce(length(substring(substr(t.str, greatest(1, s.k - 128), s.k - greatest(1, s.k - 128))
+                                          from E'(?:I\\.)*$')), 0) as m
+    from sb2_s s join sb2_str t on t.id = s.id and t.modo = s.modo
+  ) x
+  window w as (partition by x.id, x.modo order by x.k)
+),
+sb2_papel0 as materialized (
+  select s.id, s.modo, s.k, s.pos, r.pos_ini, r.pos_fim,
+         case
+           when s.tipo = 'ident_unicode' and not d.decodificavel then 'INDETERMINADO'
+           else coalesce((select max(case l.tipo when 'PAPEL_CHAVE' then 'CHAVE' when 'PAPEL_VALOR' then 'VALOR'
+                                                 else 'CLASSIFICADOR' end)
+                            from sb2_lexpap l where l.tipo like 'PAPEL%'
+                              and l.termo = case when s.tipo = 'identificador' then s.dob else d.valor end), 'DESCONHECIDO')
+         end as papel,
+         s.tipo
+  -- token (sb2_sref) e decodificação (sb2_dec), no máximo uma linha de cada por (id, modo, k): reunidos por agrupamento
+  from (
+    select u.id, u.modo, u.k, bool_or(u.de_r) as de_r, max(u.pos) as pos, max(u.pos_ini) as pos_ini,
+           max(u.pos_fim) as pos_fim, max(u.tipo) as tipo, max(u.dob) as dob, bool_or(u.decodificavel) as decodificavel,
+           max(u.valor) as valor
+    from (
+      select r.id, r.modo, r.k, true as de_r, r.pos, r.pos_ini, r.pos_fim, r.tipo, r.dob, null::boolean as decodificavel,
+             null::text as valor
+      from sb2_sref r where r.sym = 'I' and coalesce(r.sym_p1, '') <> '.'
+      union all
+      select d.id, d.modo, d.k, false, null, null, null, null, null, d.decodificavel, d.valor from sb2_dec d
+    ) u
+    group by u.id, u.modo, u.k
+  ) x
+  cross join lateral (select x.id, x.modo, x.k, x.pos, x.tipo, x.dob) s
+  cross join lateral (select x.pos_ini, x.pos_fim) r
+  cross join lateral (select x.decodificavel, x.valor) d
+  where x.de_r
+),
+sb2_papel as materialized (
+  select p.id, p.modo, p.k, p.pos, substr(e.texto, p.pos_ini, p.pos_fim - p.pos_ini) as referencia, p.papel, p.tipo
+  from sb2_papel0 p join sb_ent e on e.id = p.id
+),
+-- [F] DOBRA DE CONSTANTES (§2.5, §2.5.1). Avaliação de baixo para cima: a cada passo, os grupos ( ) mais profundos
+-- viram um único átomo no lugar do fechamento. Átomos: T texto constante, Z NULL, N não texto, E recusado pelo PG,
+-- D não decodificável, V variável, U função sem parênteses, F outra função, H concat fora de pg_catalog,
+-- S subconsulta, O lista/linha, R constante não dobrável (motivo em mot), C ::, Y text/varchar, W outro tipo,
+-- y tamanho/arranjo de tipo, k COLLATE, q nome da colação, w VARIADIC, P ||; demais símbolos como em sb2_s.
+-- Prioridade dos motivos (o de menor ordem vence): erro_pg, variavel, subconsulta, funcao_sem_parenteses,
+-- funcao_fora_da_lista, qualificado_fora, variadic, collate, cast_restrito, tipo_nao_texto, nao_decodificavel,
+-- nao_expressao.
+sb2_mot(rk, mot, atomo) as (values
+  (1, 'erro_pg', 'E'), (2, 'variavel', 'V'), (3, 'subconsulta', 'S'), (4, 'funcao_sem_parenteses', 'U'),
+  (5, 'funcao_fora_da_lista', 'F'), (6, 'qualificado_fora', 'H'), (7, 'variadic', 'R'), (8, 'collate', 'R'),
+  (9, 'cast_restrito', 'R'), (10, 'tipo_nao_texto', 'R'), (11, 'nao_decodificavel', 'R'), (12, 'nao_expressao', 'O')),
+-- atributos de cada grupo: chamador é tipo (tamanho/arranjo), início da expressão do grupo (chamador ou abridor)
+sb2_gattr as materialized (
+  select g.*,
+         (g.sym_ant_cham = 'C' or (g.dob_ant_cham = 'as' and e.dob_cham = 'cast')) and g.sym_cham = 'I' as cham_tipo,
+         case when g.sym_cham = 'I' and g.qualificado then g.k_cham - 2 when g.sym_cham = 'I' then g.k_cham
+              else g.k_ab end as k_ini
+  from sb2_grp g
+  left join sb2_env e on e.id = g.id and e.modo = g.modo and e.k = g.k_cham
+),
+-- (nulo inteiro tipado como nullif(0, 0), sem conversão ::int)
+-- cada busca por chave (id, modo, k) é feita por agrupamento ou janela sobre a união das fontes, sem junção entre
+-- tabelas grandes (o planejador estima poucas linhas para o lexer da E1 e escolheria laço aninhado)
+-- A: por token k — token, grupo envolvente (sb2_env), decodificação, grupo fechado em k (f), grupo cujo chamador é k
+--    (c), ou o esquema/ponto de um chamador qualificado (c2 em k_cham-1, c3 em k_cham-2)
+sb2_r0a as (
+  select u.id, u.modo, u.k,
+         bool_or(u.src = 's') as de_s, max(u.prof) as prof, max(u.sym) as sym, max(u.sym_m1) as sym_m1,
+         max(u.dob_m1) as dob_m1, max(u.sym_p1) as sym_p1, max(u.dob) as dob, max(u.tipo) as tipo, max(u.tok) as tok,
+         max(u.k_env) as k_env, max(u.env_dob_cham) as env_dob_cham,
+         bool_or(u.d_decodificavel) as d_decodificavel, max(u.d_esc) as d_esc, max(u.d_motivo) as d_motivo,
+         max(u.d_valor) as d_valor,
+         max(u.g_k_ab) filter (where u.src = 'f') as f_k_ab, max(u.g_d) filter (where u.src = 'f') as f_d,
+         bool_or(u.g_cham_tipo) filter (where u.src = 'f') as f_cham_tipo,
+         max(u.g_sym_cham) filter (where u.src = 'f') as f_sym_cham, max(u.g_dob_cham) filter (where u.src = 'f') as f_dob_cham,
+         bool_or(u.g_qualificado) filter (where u.src = 'f') as f_qualificado,
+         max(u.g_dob_esquema) filter (where u.src = 'f') as f_dob_esquema,
+         max(u.g_k_ab) filter (where u.src = 'c') as c_k_ab, max(u.g_d) filter (where u.src = 'c') as c_d,
+         bool_or(u.g_cham_tipo) filter (where u.src = 'c') as c_cham_tipo,
+         max(u.g_k_ab) filter (where u.src = 'c2') as c2_k_ab, max(u.g_d) filter (where u.src = 'c2') as c2_d,
+         max(u.g_k_ab) filter (where u.src = 'c3') as c3_k_ab, max(u.g_d) filter (where u.src = 'c3') as c3_d
+  from (
+    select s.id, s.modo, s.k, 's' as src, s.prof, s.sym, s.sym_m1, s.dob_m1, s.sym_p1, s.dob, s.tipo, s.tok,
+           nullif(0, 0) as k_env, null::text as env_dob_cham, null::boolean as d_decodificavel, null::text as d_esc,
+           null::text as d_motivo, null::text as d_valor, nullif(0, 0) as g_k_ab, nullif(0, 0) as g_d,
+           null::boolean as g_cham_tipo, null::text as g_sym_cham, null::text as g_dob_cham, null::boolean as g_qualificado,
+           null::text as g_dob_esquema
+    from sb2_s s where s.sym <> '('
+    union all
+    select e.id, e.modo, e.k, 'e', null, null, null, null, null, null, null, null, e.k_env, e.dob_cham,
+           null, null, null, null, null, null, null, null, null, null, null
+    from sb2_env e
+    union all
+    select d.id, d.modo, d.k, 'd', null, null, null, null, null, null, null, null, null, null,
+           d.decodificavel, d.esc, d.motivo, d.valor, null, null, null, null, null, null, null
+    from sb2_dec d
+    union all
+    select g.id, g.modo, g.k_fe, 'f', null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+           g.k_ab, g.d, g.cham_tipo, g.sym_cham, g.dob_cham, g.qualificado, g.dob_esquema
+    from sb2_gattr g
+    union all
+    -- chamador que faz parte da expressão do grupo: nome de função ou palavra-chave de construção (CAST, ARRAY, EXISTS,
+    -- ANY/SOME/ALL, VALUES); operador, vírgula, := ou || antes do parêntese não são chamadores
+    select g.id, g.modo, g.k_cham, 'c', null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+           g.k_ab, g.d, g.cham_tipo, null, null, null, null
+    from sb2_gattr g
+    where g.k_cham is not null
+      and (g.sym_cham = 'I' or g.dob_cham in ('cast', 'array', 'exists', 'any', 'some', 'all', 'values'))
+    union all
+    select g.id, g.modo, g.k_cham - 1, 'c2', null, null, null, null, null, null, null, null, null, null, null, null, null,
+           null, g.k_ab, g.d, null, null, null, null, null
+    from sb2_gattr g where g.qualificado and g.sym_cham = 'I'
+    union all
+    select g.id, g.modo, g.k_cham - 2, 'c3', null, null, null, null, null, null, null, null, null, null, null, null, null,
+           null, g.k_ab, g.d, null, null, null, null, null
+    from sb2_gattr g where g.qualificado and g.sym_cham = 'I'
+  ) u
+  group by u.id, u.modo, u.k
+),
+-- B: atributos do grupo envolvente (abridor k_env) por janela; entradas sem || nem concat/concat_ws/chr/format não têm
+--    dobra a fazer (sb2_fent)
+sb2_r0b as (
+  select v.* from (
+    select v.*,
+           bool_or(v.de_s and (v.sym = 'P' or (v.sym = 'I' and v.dob in ('concat', 'concat_ws', 'chr', 'format'))))
+             over (partition by v.id, v.modo) as fent,
+           bool_or(v.g_cham_tipo) filter (where not v.de_s) over wg as eg_cham_tipo,
+           max(v.g_sym_cham) filter (where not v.de_s) over wg as eg_sym_cham,
+           max(v.g_dob_cham) filter (where not v.de_s) over wg as eg_dob_cham,
+           bool_or(v.g_qualificado) filter (where not v.de_s) over wg as eg_qualificado,
+           max(v.g_dob_esquema) filter (where not v.de_s) over wg as eg_dob_esquema
+    from (
+      select a.*, a.k_env as chave, null::boolean as g_cham_tipo, null::text as g_sym_cham, null::text as g_dob_cham,
+             null::boolean as g_qualificado, null::text as g_dob_esquema
+      from sb2_r0a a where a.de_s
+      union all
+      select a.*, g.k_ab, g.cham_tipo, g.sym_cham, g.dob_cham, g.qualificado, g.dob_esquema
+      from sb2_gattr g
+      cross join lateral (select g.id, g.modo, nullif(0, 0) as k, false as de_s, nullif(0, 0) as prof, null::text as sym,
+                                 null::text as sym_m1, null::text as dob_m1, null::text as sym_p1, null::text as dob,
+                                 null::text as tipo, null::text as tok, nullif(0, 0) as k_env, null::text as env_dob_cham,
+                                 null::boolean as d_decodificavel, null::text as d_esc, null::text as d_motivo,
+                                 null::text as d_valor, nullif(0, 0) as f_k_ab, nullif(0, 0) as f_d, null::boolean as f_cham_tipo,
+                                 null::text as f_sym_cham, null::text as f_dob_cham, null::boolean as f_qualificado,
+                                 null::text as f_dob_esquema, nullif(0, 0) as c_k_ab, nullif(0, 0) as c_d,
+                                 null::boolean as c_cham_tipo, nullif(0, 0) as c2_k_ab, nullif(0, 0) as c2_d,
+                                 nullif(0, 0) as c3_k_ab, nullif(0, 0) as c3_d) a
+    ) v
+    window wg as (partition by v.id, v.modo, v.chave)
+  ) v
+  where v.de_s and v.fent
+),
+sb2_r0 as (
+  select s.id, s.modo, s.k, coalesce(e.k_env, 0) as gk, s.prof as d,
+         x.eg_cham_tipo, x.eg_sym_cham, x.eg_dob_cham, x.eg_qualificado, x.eg_dob_esquema,
+         f.cham_tipo as f_cham_tipo, f.sym_cham as f_sym_cham, f.dob_cham as f_dob_cham, f.qualificado as f_qualificado,
+         f.dob_esquema as f_dob_esquema,
+         f.k_ab as fecha, f.d as fecha_d,
+         coalesce(c.k_ab, c2.k_ab, c3.k_ab) as cham, coalesce(c.d, c2.d, c3.d) as cham_d,
+         coalesce(c.cham_tipo, false) as cham_tipo,
+         case
+           when s.sym = 'L' then case when d.decodificavel then 'T' when d.esc = 'NAO_TEXTO' then 'N'
+                                      when d.motivo in ('uescape', 'codificacao_nao_utf8') then 'D' else 'E' end
+           when s.sym in ('N', 'b', 'X') then 'N'
+           when s.sym = 'p' then 'V'
+           when s.sym = 'I' and (s.sym_m1 = 'C' or (s.dob_m1 = 'as' and e.dob_cham = 'cast'))
+             then case when s.dob in ('text', 'varchar') then 'Y' else 'W' end
+           when s.sym = 'I' and s.sym_m1 = 'k' then 'q'
+           when s.sym = 'I' and s.tipo = 'identificador' and coalesce(s.sym_m1, '') <> '.'
+                and coalesce(s.sym_p1, '') not in ('(', '.')
+                and exists (select 1 from sb2_lexfsp l where l.tipo = 'FUNCAO_SEM_PARENTESES' and l.termo = s.dob) then 'U'
+           when s.sym = 'I' then 'V'
+           else s.sym
+         end as atomo,
+         case when s.sym = 'L' and d.decodificavel then d.valor when s.sym = 'N' then s.tok end as v
+  from sb2_r0b x
+  cross join lateral (select x.id, x.modo, x.k, x.prof, x.sym, x.sym_m1, x.dob_m1, x.sym_p1, x.dob, x.tipo, x.tok) s
+  cross join lateral (select x.k_env, x.env_dob_cham as dob_cham) e
+  cross join lateral (select x.d_decodificavel as decodificavel, x.d_esc as esc, x.d_motivo as motivo, x.d_valor as valor) d
+  cross join lateral (select x.f_k_ab as k_ab, x.f_d as d, x.f_cham_tipo as cham_tipo, x.f_sym_cham as sym_cham,
+                             x.f_dob_cham as dob_cham, x.f_qualificado as qualificado, x.f_dob_esquema as dob_esquema) f
+  cross join lateral (select x.c_k_ab as k_ab, x.c_d as d, x.c_cham_tipo as cham_tipo) c
+  cross join lateral (select x.c2_k_ab as k_ab, x.c2_d as d) c2
+  cross join lateral (select x.c3_k_ab as k_ab, x.c3_d as d) c3
+),
+sb2_red as materialized (
+  with recursive r(it, id, modo, k, gk, d, fecha, fecha_d, cham, cham_d, cham_tipo, atomo, v, mot, linha, anot,
+                   eg_cham_tipo, eg_sym_cham, eg_dob_cham, eg_qualificado, eg_dob_esquema, f_cham_tipo, f_sym_cham, f_dob_cham, f_qualificado, f_dob_esquema) as (
+    select 0, x.id, x.modo, x.k, x.gk, x.d, x.fecha, x.fecha_d, x.cham, x.cham_d, x.cham_tipo, x.atomo, x.v,
+           null::text, 'estado', null::text,
+           x.eg_cham_tipo, x.eg_sym_cham, x.eg_dob_cham, x.eg_qualificado, x.eg_dob_esquema, x.f_cham_tipo, x.f_sym_cham, x.f_dob_cham, x.f_qualificado, x.f_dob_esquema
+    from sb2_r0 x
+    union all
+    select y.it + 1, y.id, y.modo, y.k, y.gk, y.d, y.fecha, y.fecha_d, y.cham, y.cham_d, y.cham_tipo,
+           case when lo.linha = 'estado' and y.fecha_d = y.dmax then y.g_atomo else y.atomo end,
+           case when lo.linha = 'estado' and y.fecha_d = y.dmax then y.g_v else y.v end,
+           case when lo.linha = 'estado' and y.fecha_d = y.dmax then y.g_mot else y.mot end,
+           lo.linha,
+           case when lo.linha = 'estado' and y.fecha_d = y.dmax then y.g_anot end,
+           y.eg_cham_tipo, y.eg_sym_cham, y.eg_dob_cham, y.eg_qualificado, y.eg_dob_esquema, y.f_cham_tipo, y.f_sym_cham, y.f_dob_cham, y.f_qualificado, y.f_dob_esquema
+    from (
+      -- L5: resultado do grupo (usado só na linha do fechamento)
+      select z.*,
+             case
+               when z.ga_cham_tipo then 'y'
+               when z.e_concat and z.ga_qualificado and z.ga_dob_esquema is distinct from 'pg_catalog' then 'H'
+               when z.e_concat then
+                 case when z.g_nargs = 0 or (z.ga_dob_cham = 'concat_ws' and z.g_nargs = 1) then 'E'
+                      when z.g_rk is not null then (select m.atomo from sb2_mot m where m.rk = z.g_rk)
+                      when z.ga_dob_cham = 'concat_ws' and z.g_sep_nulo then 'Z'
+                      else 'T' end
+               when z.e_chr then
+                 case when z.g_cs = 'N' and z.g_cp_ok then 'T' when z.g_cs = 'N' then 'E'
+                      when z.g_rk = 2 then 'V' else 'F' end
+               when z.ga_sym_cham = 'I' then 'F'
+               when z.g_cs ~ '^Q' then 'S'
+               when z.ga_dob_cham in ('in', 'values', 'array', 'exists', 'any', 'some', 'all') or z.g_cs ~ ','
+                    or z.g_cs = '' then 'O'
+               when z.g_rk is not null then (select m.atomo from sb2_mot m where m.rk = z.g_rk)
+               when z.g_tem_z then 'Z'
+               else 'T'
+             end as g_atomo,
+             case
+               when z.ga_cham_tipo then null
+               when z.e_concat and z.ga_qualificado and z.ga_dob_esquema is distinct from 'pg_catalog' then null
+               when z.e_concat and z.ga_dob_cham = 'concat' and z.g_nargs > 0 and z.g_rk is null
+                 then coalesce(z.g_concat, '')
+               when z.e_concat and z.ga_dob_cham = 'concat_ws' and z.g_nargs > 1 and z.g_rk is null and not z.g_sep_nulo
+                 then coalesce(z.g_concat_ws, '')
+               when z.e_chr then case when z.g_cs = 'N' and z.g_cp_ok then chr(z.g_cp) end
+               when z.ga_sym_cham = 'I' or z.g_cs ~ '^Q' or z.g_cs ~ ',' or z.g_cs = '' then null
+               when z.ga_dob_cham in ('in', 'values', 'array', 'exists', 'any', 'some', 'all') then null
+               when z.g_rk is null and not z.g_tem_z then coalesce(z.g_val, '')
+             end as g_v,
+             case
+               when z.ga_cham_tipo then 'cast_restrito'
+               when z.e_concat and z.ga_qualificado and z.ga_dob_esquema is distinct from 'pg_catalog' then 'qualificado_fora'
+               when z.e_concat then
+                 case when z.g_nargs = 0 or (z.ga_dob_cham = 'concat_ws' and z.g_nargs = 1) then 'erro_pg'
+                      when z.g_rk is not null then (select m.mot from sb2_mot m where m.rk = z.g_rk)
+                      when z.ga_dob_cham = 'concat_ws' and z.g_sep_nulo then 'resultado_nulo' end
+               when z.e_chr then
+                 case when z.g_cs = 'N' and z.g_cp_ok then null when z.g_cs = 'N' then 'erro_pg'
+                      when z.g_rk = 2 then 'variavel' else 'funcao_fora_da_lista' end
+               when z.ga_sym_cham = 'I' then 'funcao_fora_da_lista'
+               when z.g_cs ~ '^Q' then 'subconsulta'
+               when z.ga_dob_cham in ('in', 'values', 'array', 'exists', 'any', 'some', 'all') or z.g_cs ~ ','
+                    or z.g_cs = '' then 'nao_expressao'
+               when z.g_rk is not null then (select m.mot from sb2_mot m where m.rk = z.g_rk)
+               when z.g_tem_z then 'resultado_nulo'
+             end as g_mot,
+             case when z.ga_sym_cham = 'I' and z.ga_dob_cham in ('concat', 'concat_ws', 'format') then z.ga_dob_cham end as g_anot
+      from (
+        -- L4: agregados do grupo
+        select w.*,
+               coalesce(string_agg(w.atomo, '') filter (where w.conteudo) over wg, '') as g_cs,
+               count(*) filter (where w.conteudo and w.primeiro) over wg0 as g_nargs,
+               min(w.a_rk) filter (where w.conteudo and w.primeiro) over wg0 as g_rk,
+               coalesce(bool_or(w.a_nulo) filter (where w.conteudo and w.primeiro) over wg0, false) as g_tem_z,
+               coalesce(bool_or(w.argn = 0 and w.a_nulo) filter (where w.conteudo and w.primeiro) over wg0, false) as g_sep_nulo,
+               string_agg(w.v, '') filter (where w.conteudo and w.atomo = 'T') over wg as g_val,
+               string_agg(w.a_val, '') filter (where w.conteudo and w.primeiro and not w.a_nulo) over wg as g_concat,
+               string_agg(w.a_val, w.sep) filter (where w.conteudo and w.primeiro and not w.a_nulo and w.argn > 0) over wg as g_concat_ws,
+               case when max(case when w.conteudo and w.atomo = 'N' then w.v end) over wg0 ~ '^[0-9]{1,7}$'
+                    then (max(case when w.conteudo and w.atomo = 'N' then w.v end) over wg0)::int end as g_cp,
+               coalesce(ga.cham_tipo, false) as ga_cham_tipo, ga.sym_cham as ga_sym_cham, ga.dob_cham as ga_dob_cham,
+               coalesce(ga.qualificado, false) as ga_qualificado, ga.dob_esquema as ga_dob_esquema,
+               coalesce(ga.sym_cham = 'I' and ga.dob_cham in ('concat', 'concat_ws'), false) as e_concat,
+               coalesce(ga.sym_cham = 'I' and ga.dob_cham = 'chr' and not ga.qualificado, false) as e_chr
+        from (
+          -- L3: resultado de cada argumento; separador do concat_ws
+          select v3.*,
+                 max(case when v3.argn = 0 and v3.primeiro then v3.a_val end) over (partition by v3.id, v3.modo, v3.g) as sep
+          from (
+            select u2.*,
+                   u2.a_cs ~ '^[TZ](?:[Ca]Y)*(?:P[TZ](?:[Ca]Y)*)*$' as a_ok,
+                   case when u2.a_cs ~ '^[TZ](?:[Ca]Y)*(?:P[TZ](?:[Ca]Y)*)*$' then null else coalesce(u2.a_rk0, 12) end as a_rk,
+                   u2.a_cs ~ '^[TZ](?:[Ca]Y)*(?:P[TZ](?:[Ca]Y)*)*$' and u2.a_nulo0 as a_nulo,
+                   u2.a_val0 as a_val
+            from (
+              -- L2: por argumento (separado por vírgula do próprio nível)
+              select u.*,
+                     coalesce(string_agg(u.atomo, '') filter (where u.atomo <> ',') over wa, '') as a_cs,
+                     coalesce(string_agg(u.v, '') filter (where u.atomo = 'T') over wa, '') as a_val0,
+                     coalesce(bool_or(u.atomo = 'Z') over wa, false) as a_nulo0,
+                     min(u.rk) over wa as a_rk0,
+                     coalesce(u.k = min(u.k) filter (where u.atomo <> ',') over (partition by u.id, u.modo, u.g, u.argn), false) as primeiro
+              from (
+                -- L1: linha de conteúdo do grupo mais profundo; grupo; nº do argumento; ordem do motivo
+                select t.*,
+                       t.d = t.dmax and t.dmax > 0 as conteudo,
+                       case when t.d = t.dmax and t.dmax > 0 then t.gk when t.fecha_d = t.dmax then t.fecha end as g,
+                       -- atributos do grupo g (sb2_gattr do abridor g), pela mesma escolha de g: envolvente ou fechado
+                       case when t.d = t.dmax and t.dmax > 0 then t.eg_cham_tipo when t.fecha_d = t.dmax then t.f_cham_tipo end as ga0_cham_tipo,
+                       case when t.d = t.dmax and t.dmax > 0 then t.eg_sym_cham when t.fecha_d = t.dmax then t.f_sym_cham end as ga0_sym_cham,
+                       case when t.d = t.dmax and t.dmax > 0 then t.eg_dob_cham when t.fecha_d = t.dmax then t.f_dob_cham end as ga0_dob_cham,
+                       case when t.d = t.dmax and t.dmax > 0 then t.eg_qualificado when t.fecha_d = t.dmax then t.f_qualificado end as ga0_qualificado,
+                       case when t.d = t.dmax and t.dmax > 0 then t.eg_dob_esquema when t.fecha_d = t.dmax then t.f_dob_esquema end as ga0_dob_esquema,
+                       case when t.d = t.dmax and t.dmax > 0
+                            then sum(case when t.atomo = ',' then 1 else 0 end) over (partition by t.id, t.modo, t.gk, t.d order by t.k)
+                       end as argn,
+                       case when t.atomo in ('T', 'Z', 'C', 'Y', 'P', 'a', ',') then null
+                            when t.atomo = 'E' then 1 when t.atomo = 'V' then 2 when t.atomo = 'S' then 3
+                            when t.atomo = 'U' then 4 when t.atomo = 'F' then 5 when t.atomo = 'H' then 6
+                            when t.atomo = 'w' then 7 when t.atomo in ('k', 'q') then 8 when t.atomo in ('W', 'y') then 9
+                            when t.atomo = 'N' then 10 when t.atomo = 'D' then 11
+                            when t.atomo = 'R' then (select m.rk from sb2_mot m where m.mot = t.mot)
+                            else 12 end as rk
+                from (select r.*, max(r.d) over (partition by r.id, r.modo) as dmax from r where r.linha = 'estado') t
+              ) u
+              window wa as (partition by u.id, u.modo, u.g, u.argn order by u.k rows between unbounded preceding and unbounded following)
+            ) u2
+          ) v3
+        ) w
+        cross join lateral (select w.ga0_cham_tipo as cham_tipo, w.ga0_sym_cham as sym_cham, w.ga0_dob_cham as dob_cham,
+                                   w.ga0_qualificado as qualificado, w.ga0_dob_esquema as dob_esquema) ga
+        window wg as (partition by w.id, w.modo, w.g order by w.k rows between unbounded preceding and unbounded following),
+               wg0 as (partition by w.id, w.modo, w.g)
+      ) z0
+      cross join lateral (select z0.*,
+                                 z0.g_cp is not null and (z0.g_cp between 1 and 127
+                                   or ((select c.enc from sb2_cfg c) = 'UTF8' and z0.g_cp between 128 and 1114111
+                                       and z0.g_cp not between 55296 and 57343)) as g_cp_ok) z
+    ) y
+    cross join (values ('estado'), ('nivel')) lo(linha)
+    where y.dmax > 0
+      and ((lo.linha = 'estado' and not y.conteudo and not (coalesce(y.cham_d = y.dmax, false) and not y.cham_tipo))
+           or (lo.linha = 'nivel' and y.conteudo))
+  )
+  select * from r
+),
+-- linhas de cada nível já reduzido: conteúdo dos grupos (no passo em que foram reduzidos) e o nível superior final
+sb2_niv as materialized (
+  select r.id, r.modo, r.gk as g, r.k, r.atomo, r.v, r.mot, r.fecha
+  from sb2_red r where r.linha = 'nivel'
+  union all
+  select r.id, r.modo, 0, r.k, r.atomo, r.v, r.mot, r.fecha
+  from (select x.*, max(x.it) over (partition by x.id, x.modo) as itmax from sb2_red x) r
+  where r.linha = 'estado' and r.d = 0 and r.it = r.itmax
+),
+-- cadeias ||: operandos (cabeça + casts/COLLATE) ligados por P no mesmo nível
+sb2_c0 as (
+  select n.*,
+         n.atomo in ('T', 'Z', 'N', 'E', 'D', 'V', 'U', 'F', 'H', 'S', 'O', 'R') as cabeca,
+         n.atomo in ('C', 'Y', 'W', 'y', 'k', 'q') as cauda,
+         lag(n.atomo) over (partition by n.id, n.modo, n.g order by n.k) as ant
+  from sb2_niv n
+),
+sb2_c1 as (
+  select c.*,
+         sum(case when not (c.cabeca or c.cauda or c.atomo = 'P') then 1
+                  when c.cabeca and coalesce(c.ant, '') <> 'P' then 1 else 0 end)
+           over (partition by c.id, c.modo, c.g order by c.k) as cid
+  from sb2_c0 c
+),
+sb2_c2 as (
+  select c.*,
+         sum(case when c.cabeca then 1 else 0 end) over (partition by c.id, c.modo, c.g, c.cid order by c.k) as opn,
+         bool_or(c.atomo = 'P') over (partition by c.id, c.modo, c.g, c.cid) as tem_p
+  from sb2_c1 c
+),
+-- operando: cabeça, valor, restrição por cast/COLLATE
+sb2_op as (
+  select c.id, c.modo, c.g, c.cid, c.opn,
+         min(c.k) as k0, max(c.k) as k1,
+         max(c.atomo) filter (where c.cabeca) as cab, max(c.v) filter (where c.cabeca) as v,
+         max(c.mot) filter (where c.cabeca) as mot, max(c.fecha) filter (where c.cabeca) as fecha,
+         bool_or(c.atomo in ('W', 'y', 'k', 'q')) as restrito,
+         min(case when c.atomo in ('W', 'y') then 9 when c.atomo in ('k', 'q') then 8 end) as rk_cauda
+  from sb2_c2 c where c.tem_p and c.atomo <> 'P' and c.opn > 0
+  group by c.id, c.modo, c.g, c.cid, c.opn
+),
+sb2_op2 as (
+  select o.*,
+         case when o.cab = 'T' and not o.restrito then 'T' when o.cab = 'Z' and not o.restrito then 'Z' end as const,
+         least(case o.cab when 'E' then 1 when 'V' then 2 when 'S' then 3 when 'U' then 4 when 'F' then 5
+                          when 'H' then 6 when 'N' then 10 when 'D' then 11 when 'O' then 12
+                          when 'R' then (select m.rk from sb2_mot m where m.mot = o.mot) end, o.rk_cauda) as rk,
+         o.cab in ('V', 'S', 'U', 'F', 'H') as dinamico,
+         case when o.fecha is not null then a.k_ini else o.k0 end as k_ini
+  from sb2_op o
+  left join sb2_gattr a on a.id = o.id and a.modo = o.modo and a.k_ab = o.fecha
+),
+-- cadeia: valor dobrado, motivo, se é segmento dinâmico, extensão em tokens
+sb2_cad as materialized (
+  select o.id, o.modo, o.g, o.cid, min(o.k_ini) as k_ini, max(o.k1) as k_fim, count(*) as nop,
+         bool_and(o.const is not null) as todos_const, bool_or(o.const = 'Z') as tem_nulo,
+         string_agg(o.v, '' order by o.opn) filter (where o.const = 'T') as valor,
+         (select m.mot from sb2_mot m where m.rk = min(o.rk)) as mot, bool_or(o.dinamico) as dinamico
+  from sb2_op2 o
+  group by o.id, o.modo, o.g, o.cid
+),
+-- cadeia é segmento dinâmico se tem operando não constante (E2) ou se a E1 a marca como dinâmica (sb_dinamico: o
+-- G6 da E1 trata '(' e ')' junto a || como dinâmicos, G01/G02); a anotação [G] segue a E1 para não perder segmento
+sb2_cadseg as materialized (
+  select c.*, p.e1din, c.nop >= 2 and (c.dinamico or p.e1din) as segmento
+  from sb2_cad c
+  join (select c.id, c.modo, c.g, c.cid, bool_or(d.n is not null) as e1din
+          from sb2_c2 c
+          join sb2_s s on s.id = c.id and s.modo = c.modo and s.k = c.k
+          left join sb_dinamico d on d.id = s.id and d.modo = s.modo and d.n = s.n
+         where c.atomo = 'P'
+         group by c.id, c.modo, c.g, c.cid) p
+    on p.id = c.id and p.modo = c.modo and p.g = c.g and p.cid = c.cid
+),
+-- corridas de operandos constantes consecutivos (FRAG examina a dobra de cada corrida)
+sb2_corr_cad as (
+  select x.id, x.modo, 'c' || x.g || ':' || x.cid as seg, x.corr, string_agg(x.v, '' order by x.opn) as valor
+  from (
+    select o.*, sum(case when o.const = 'T' then 0 else 1 end) over (partition by o.id, o.modo, o.g, o.cid order by o.opn) as corr
+    from sb2_op2 o
+  ) x
+  join sb2_cadseg c on c.id = x.id and c.modo = x.modo and c.g = x.g and c.cid = x.cid
+  where x.const = 'T' and c.segmento
+  group by x.id, x.modo, x.g, x.cid, x.corr
+),
+-- chamadas concat/concat_ws: resultado (linha do fechamento) e argumentos (conteúdo do grupo)
+sb2_cc as materialized (
+  select r.id, r.modo, r.fecha as g, r.anot as funcao, r.atomo, r.v, r.mot, a.k_ini, a.k_fe as k_fim,
+         r.atomo in ('V', 'S', 'U', 'F') and r.anot in ('concat', 'concat_ws') as dinamico
+  from sb2_red r
+  join sb2_gattr a on a.id = r.id and a.modo = r.modo and a.k_ab = r.fecha
+  where r.anot is not null
+),
+sb2_ccarg as (
+  select n.id, n.modo, n.g, n.argn,
+         string_agg(n.atomo, '' order by n.k) as cs, string_agg(n.v, '' order by n.k) filter (where n.atomo = 'T') as v
+  from (
+    select n.*, sum(case when n.atomo = ',' then 1 else 0 end) over (partition by n.id, n.modo, n.g order by n.k) as argn
+    from sb2_niv n
+    join (select distinct c.id, c.modo, c.g from sb2_cc c where c.dinamico) c on c.id = n.id and c.modo = n.modo and c.g = n.g
+  ) n
+  where n.atomo <> ','
+  group by n.id, n.modo, n.g, n.argn
+),
+sb2_corr_cc as (
+  select y.id, y.modo, 'f' || y.g as seg, y.corr,
+         string_agg(y.v, case when c.funcao = 'concat_ws' then coalesce(s0.v, '') else '' end order by y.argn) as valor
+  from (
+    select a.*, a.cs ~ '^T(?:[Ca]Y)*$' as const,
+           sum(case when a.cs ~ '^T(?:[Ca]Y)*$' then 0 else 1 end) over (partition by a.id, a.modo, a.g order by a.argn) as corr
+    from sb2_ccarg a
+  ) y
+  join sb2_cc c on c.id = y.id and c.modo = y.modo and c.g = y.g
+  left join sb2_ccarg s0 on s0.id = y.id and s0.modo = y.modo and s0.g = y.g and s0.argn = 0 and s0.cs ~ '^T(?:[Ca]Y)*$'
+  where y.const and not (c.funcao = 'concat_ws' and y.argn = 0)
+  group by y.id, y.modo, y.g, y.corr, c.funcao, s0.v
+),
+-- valores dobrados que entram na classificação de nomes (FRAG)
+sb2_nomes_extra as (
+  select c.id, c.modo, 'r:' || c.seg || ':' || c.corr as ref, 'lit' as tipo_nome, c.valor as txt from sb2_corr_cad c
+  union all
+  select c.id, c.modo, 'r:' || c.seg || ':' || c.corr, 'lit', c.valor from sb2_corr_cc c
+),
+-- [N] NOMES (5.3 do v3; §2.3, §2.3.1). Fontes: identificadores (sem aspas: texto original, para o camelCase; entre
+-- aspas e U&"…": valor decodificado), literais (valor decodificado) e valores dobrados/alvos de associação (abaixo).
+-- ref identifica a fonte; tipo_nome 'ident' ou 'lit'; indet = não decodificável (→ INDETERMINADO).
+sb2_n0 as (
+  select d.id, d.modo, 'k' || d.k as ref,
+         case when d.tipo like 'literal%' then 'lit' else 'ident' end as tipo_nome,
+         case when d.tipo = 'identificador' then d.tok else d.valor end as txt,
+         not coalesce(d.decodificavel, true) as indet
+  from sb2_dec d
+  where d.esc <> 'NAO_TEXTO'
+  union all
+  select x.id, x.modo, x.ref, x.tipo_nome, x.txt, x.txt is null from sb2_nomes_extra x
+),
+-- caracteres não ASCII: esqueleto NFD sem marcas combinantes após letra ASCII, só com servidor UTF8 (D-E2-3)
+sb2_n1 as (
+  select n.*,
+         n.txt ~ E'[^\\x01-\\x7F]' as nao_ascii,
+         case when n.txt ~ E'[^\\x01-\\x7F]' and (select c.enc from sb2_cfg c) = 'UTF8'
+              then regexp_replace(normalize(n.txt, NFD), E'([A-Za-z])[\\u0300-\\u036F]+', E'\\1', 'g') end as esq
+  -- a classe depende só de (tipo_nome, txt): classifica cada nome distinto uma vez (desempenho; mesmo resultado)
+  from (select distinct d.tipo_nome, d.txt from sb2_n0 d where not d.indet) n
+),
+sb2_n2 as (
+  select n.tipo_nome, n.txt, n.nao_ascii, n.esq,
+         case when not n.nao_ascii then n.txt when n.esq !~ E'[^\\x01-\\x7F]' then n.esq end as nm
+  from sb2_n1 n
+),
+-- componentes: OAuth é uma palavra; camelCase; em literal também letra↔dígito; separadores _ - . espaço (literal:
+-- qualquer não alfanumérico); dobra ASCII; descarta o 1º componente v, p ou vazio (se houver outro)
+sb2_n3 as (
+  select n.tipo_nome, n.txt, c.c, c.o
+  from sb2_n2 n
+  -- unnest(regexp_split_to_array(..)) = regexp_split_to_table(..) na ordem; estimativa de 100 linhas em vez de 1.000
+  -- (mantém o custo estimado da consulta abaixo do limiar de JIT)
+  cross join lateral unnest(regexp_split_to_array(
+    regexp_replace(regexp_replace(
+      case when n.tipo_nome = 'lit'
+           then regexp_replace(regexp_replace(regexp_replace(n.nm, 'OAuth', 'Oauth', 'g'),
+                                              '([A-Za-z])([0-9])', E'\\1_\\2', 'g'), '([0-9])([A-Za-z])', E'\\1_\\2', 'g')
+           else regexp_replace(n.nm, 'OAuth', 'Oauth', 'g') end,
+      '([a-z0-9])([A-Z])', E'\\1_\\2', 'g'), '([A-Z])([A-Z][a-z])', E'\\1_\\2', 'g'),
+    case when n.tipo_nome = 'lit' then '[^A-Za-z0-9]+' else '[-_. ]+' end)) with ordinality as c(c, o)
+  where n.nm is not null
+),
+sb2_n4 as (
+  select x.tipo_nome, x.txt, x.c, row_number() over (partition by x.tipo_nome, x.txt order by x.o) as i
+  from (
+    select c.tipo_nome, c.txt, translate(c.c, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') as c, c.o,
+           count(*) over (partition by c.tipo_nome, c.txt) as tot,
+           first_value(translate(c.c, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'))
+             over (partition by c.tipo_nome, c.txt order by c.o) as c1
+    from sb2_n3 c
+  ) x
+  where x.c <> '' and not (x.o = 1 and x.tot > 1 and x.c in ('v', 'p'))
+),
+-- tipos de cada componente (léxico) e sufixo colado mais longo
+-- léxico agregado por termo (uma linha por termo; junção por igualdade em vez de varredura por componente)
+sb2_lexa as materialized (
+  select l.termo, bool_or(l.tipo = 'NUCLEO_FORTE') as nf, bool_or(l.tipo = 'NUCLEO_KEY') as ky,
+           bool_or(l.tipo = 'NUCLEO_CODE') as cd, bool_or(l.tipo = 'NUCLEO_COMPOSTO') as cp,
+           bool_or(l.tipo = 'NUCLEO_AUTHORIZATION') as az, bool_or(l.tipo = 'NUCLEO_AMBIGUO') as na,
+           bool_or(l.tipo = 'QUALIFICADOR_FORTE') as qf, bool_or(l.tipo = 'QUALIFICADOR_CODE') as qc,
+           bool_or(l.tipo = 'QUALIFICADOR_NEGOCIO_KEY') as qk, bool_or(l.tipo = 'QUALIFICADOR_NEGOCIO_TOKEN') as qt,
+           bool_or(l.tipo = 'QUALIFICADOR_LISTA') as ql, bool_or(l.tipo = 'QUALIFICADOR_AUTHORIZATION') as qa,
+           bool_or(l.tipo = 'DERIVADO') as dv, bool_or(l.tipo = 'VALOR') as vl, bool_or(l.tipo = 'PARCIAL') as pa,
+           bool_or(l.tipo = 'METADADO') as me, bool_or(l.tipo = 'ESTADO') as es,
+           bool_or(l.tipo = 'PALAVRA_COMUM') as co, bool_or(l.tipo = 'MODIFICADOR_SENSIVEL') as mo,
+           -- "algum tipo" do passo 7 = as linhas da tabela de tipos da 5.3 (QUALIFICADOR_AUTHORIZATION só vale como
+           -- qualificador de authorization e não é linha da tabela)
+           bool_or(l.tipo not in ('PAPEL_CHAVE', 'PAPEL_VALOR', 'PAPEL_CLASSIFICADOR', 'FUNCAO_SEM_PARENTESES',
+                                  'PREFIXO_VARIAVEL', 'COLADO_LONGO', 'COLADO_CURTO', 'EXCECAO_AMBIGUO',
+                                  'QUALIFICADOR_AUTHORIZATION')) as algum
+  from sb2_lex l group by l.termo
+),
+-- termos colados (COLADO_LONGO/COLADO_CURTO), separados para a busca de sufixo por componente
+sb2_lexcol as materialized (
+  select l.termo, l.tipo from sb2_lex l where l.tipo in ('COLADO_LONGO', 'COLADO_CURTO')
+),
+sb2_n5 as (
+  select c.*,
+         coalesce(t.nf, false) as nf, coalesce(t.ky, false) as ky, coalesce(t.cd, false) as cd,
+         coalesce(t.cp, false) as cp, coalesce(t.az, false) as az, coalesce(t.na, false) as na,
+         coalesce(t.qf, false) as qf, coalesce(t.qc, false) as qc, coalesce(t.qk, false) as qk,
+         coalesce(t.qt, false) as qt, coalesce(t.ql, false) as ql, coalesce(t.qa, false) as qa,
+         coalesce(t.dv, false) as dv, coalesce(t.vl, false) as vl, coalesce(t.pa, false) as pa,
+         coalesce(t.me, false) as me, coalesce(t.es, false) as es, coalesce(t.co, false) as co,
+         coalesce(t.mo, false) as mo, coalesce(t.algum, false) as algum,
+         g.termo as col_termo, g.tipo as col_tipo, g.prefixo as col_prefixo
+  from sb2_n4 c
+  left join sb2_lexa t on t.termo = c.c
+  left join lateral (
+    select l.termo, l.tipo, left(c.c, length(c.c) - length(l.termo)) as prefixo
+    from sb2_lexcol l
+    where length(c.c) > length(l.termo)
+      and right(c.c, length(l.termo)) = l.termo
+    order by l.tipo = 'COLADO_LONGO' desc, length(l.termo) desc
+    limit 1
+  ) g on true
+),
+-- núcleo de cada componente: FORTE, AMBIGUO, ANULADO (núcleo anulado por qualificador) ou nulo; termo = rótulo
+sb2_n6 as (
+  select x.*,
+         case
+           when x.nf and x.c in ('token', 'tokens') and x.p_qt then 'ANULADO'
+           when x.nf then 'FORTE'
+           when x.ky and x.qf_antes then 'FORTE'
+           when x.ky and x.p_qk then 'ANULADO'
+           when x.ky and x.c = 'keys' and x.i = x.tot and x.p_ql then 'ANULADO'
+           when x.ky then 'AMBIGUO'
+           when x.cd and x.p_qc then 'FORTE'
+           when x.cp and x.tot > 1 then 'FORTE'
+           when x.cp then 'AMBIGUO'
+           when x.az and (x.tot = 1 or x.p_qa or x.i < x.tot) then 'FORTE'
+           when x.az then 'ANULADO'
+           when x.na then 'AMBIGUO'
+           -- colado (componente fora do léxico e fora de PALAVRA_COMUM, terminado num termo sensível)
+           when x.algum or x.co or x.col_termo is null then null
+           when x.col_termo in ('token', 'tokens') and x.pre_qt then 'ANULADO'
+           when x.col_termo in ('key', 'keys') and x.pre_qf then 'FORTE'
+           when x.col_termo in ('key', 'keys') and x.pre_qk then 'ANULADO'
+           when x.col_termo in ('key', 'keys', 'session', 'cookie') then 'AMBIGUO'
+           else 'FORTE'
+         end as nucleo,
+         case when x.nf or x.ky or x.cd or x.cp or x.az or x.na then x.c
+              when not (x.algum or x.co) then x.col_termo end as termo
+  from (
+    select c.*,
+           count(*) over w0 as tot,
+           coalesce(lag(c.qt) over w, false) as p_qt, coalesce(lag(c.qk) over w, false) as p_qk,
+           coalesce(lag(c.ql) over w, false) as p_ql, coalesce(lag(c.qc) over w, false) as p_qc,
+           coalesce(lag(c.qa) over w, false) as p_qa,
+           coalesce(bool_or(c.qf) over (w rows between unbounded preceding and 1 preceding), false) as qf_antes,
+           coalesce(pr.qf, false) as pre_qf,
+           coalesce(pr.qk, false) as pre_qk,
+           coalesce(pr.qt, false) as pre_qt
+    from sb2_n5 c
+    left join sb2_lexa pr on pr.termo = c.col_prefixo
+    window w0 as (partition by c.tipo_nome, c.txt), w as (partition by c.tipo_nome, c.txt order by c.i)
+  ) x
+),
+-- precedência 5.3 (leitura fixada no CONGELAMENTO-E2.md §4), por nome: j = último núcleo FORTE/AMBIGUO
+-- por nome: total de componentes, j = último núcleo FORTE/AMBIGUO e agregados; os valores por nome entram nas linhas
+-- dos componentes por janela (sem junção da tabela com ela mesma)
+sb2_n7 as (
+  select x.*, lead(x.c) over (partition by x.tipo_nome, x.txt order by x.i) as prox,
+         max(x.i) filter (where x.nucleo in ('FORTE', 'AMBIGUO')) over (partition by x.tipo_nome, x.txt) as j
+  from sb2_n6 x
+),
+sb2_n8 as (
+  select c.tipo_nome, c.txt, max(c.tot) as tot, max(c.j) as j,
+         bool_or(c.nucleo is not null or c.mo) as sensivel_algum,
+         string_agg(c.c, '_' order by c.i) as junto,
+         max(c.nucleo) filter (where c.i = c.j) as nucleo_j, max(c.termo) filter (where c.i = c.j) as termo_j,
+         -- últimas unidades de 1, 2 e 3 componentes (só as que começam depois do núcleo)
+         max(c.c) filter (where c.i = c.tot and c.tot > c.j) as u1,
+         string_agg(c.c, '_' order by c.i) filter (where c.i >= c.tot - 1 and c.tot - 1 > c.j) as u2,
+         string_agg(c.c, '_' order by c.i) filter (where c.i >= c.tot - 2 and c.tot - 2 > c.j) as u3,
+         coalesce(bool_or((c.i > c.j and (c.dv or c.vl)) or (c.i < c.j and c.dv)), false) as p4,
+         coalesce(bool_or(c.i > c.j and (c.pa or (c.c = 'last' and c.prox = 'four'))), false) as p5,
+         coalesce(bool_or(c.i > c.j and not (c.algum or c.co or c.nucleo is not null)), false) as p7
+  from sb2_n7 c
+  group by c.tipo_nome, c.txt
+),
+sb2_n9 as (
+  select c.*,
+         c.j is not null and exists (select 1 from sb2_lex l where l.tipo in ('METADADO', 'ESTADO')
+                                       and l.termo in (c.u1, c.u2, c.u3)) as p3,
+         exists (select 1 from sb2_lex l where l.tipo = 'PALAVRA_COMUM' and l.termo = c.junto) as comum,
+         exists (select 1 from sb2_lex l where l.tipo = 'EXCECAO_AMBIGUO' and l.termo = c.junto) as excecao
+  from sb2_n8 c
+),
+sb2_nome as materialized (
+  select n.id, n.modo, n.ref, n.tipo_nome,
+         case
+           when n.indet then 'INDETERMINADO'
+           when p.nm is null then 'AMBIGUO'
+           when c.junto is null then 'NENHUM'
+           when c.comum then 'NENHUM'
+           when c.excecao then 'AMBIGUO'
+           when c.j is null then case when c.sensivel_algum then 'FRACO' else 'NENHUM' end
+           when c.p3 then 'FRACO'
+           when c.p4 then 'FORTE'
+           when c.p5 then 'AMBIGUO'
+           when c.j = c.tot then c.nucleo_j
+           when c.p7 then 'AMBIGUO'
+           else 'FRACO'
+         end as classe,
+         case
+           when n.indet then 'indeterminado'
+           when p.nm is null then 'nao_ascii'
+           when c.junto is null then null
+           when c.excecao then c.junto
+           else c.termo_j
+         end as termo,
+         case
+           when n.indet then 'nao_decodificavel'
+           when p.nm is null then 'caractere_nao_ascii'
+           when c.junto is null then 'sem_componente'
+           when c.comum then 'passo1'
+           when c.excecao then 'passo2'
+           when c.j is null then case when c.sensivel_algum then 'passo8' else 'passo9' end
+           when c.p3 then 'passo3' when c.p4 then 'passo4' when c.p5 then 'passo5'
+           when c.j = c.tot then 'passo6' when c.p7 then 'passo7' else 'passo8'
+         end as passo,
+         c.junto as componentes, p.esq as esqueleto
+  -- n0 tem no máximo uma linha por (id, modo, ref); n2 e n9, uma por (tipo_nome, txt). Os valores por nome entram
+  -- nas linhas de n0 por janela sobre a união (sem junção: o planejador escolhia laço aninhado nas entradas grandes)
+  from (
+    select u.id, u.modo, u.ref, u.tipo_nome, u.indet, u.de_n0,
+           max(u.nm) over k as nm, max(u.esq) over k as esq, max(u.junto) over k as junto,
+           bool_or(u.comum) over k as comum, bool_or(u.excecao) over k as excecao, max(u.j) over k as j,
+           max(u.tot) over k as tot, bool_or(u.sensivel_algum) over k as sensivel_algum, bool_or(u.p3) over k as p3,
+           bool_or(u.p4) over k as p4, bool_or(u.p5) over k as p5, bool_or(u.p7) over k as p7,
+           max(u.nucleo_j) over k as nucleo_j, max(u.termo_j) over k as termo_j
+    from (
+      select n.id, n.modo, n.ref, n.tipo_nome, n.txt, n.indet, true as de_n0, null::text as nm, null::text as esq,
+             null::text as junto, null::boolean as comum, null::boolean as excecao, nullif(0, 0) as j, nullif(0, 0) as tot,
+             null::boolean as sensivel_algum, null::boolean as p3, null::boolean as p4, null::boolean as p5,
+             null::boolean as p7, null::text as nucleo_j, null::text as termo_j
+      from sb2_n0 n where not n.indet
+      union all
+      select null, null, null, p.tipo_nome, p.txt, false, false, p.nm, p.esq, null, null, null, null, null, null, null,
+             null, null, null, null, null
+      from sb2_n2 p
+      union all
+      select null, null, null, c.tipo_nome, c.txt, false, false, null, null, c.junto, c.comum, c.excecao, c.j, c.tot,
+             c.sensivel_algum, c.p3, c.p4, c.p5, c.p7, c.nucleo_j, c.termo_j
+      from sb2_n9 c
+    ) u
+    window k as (partition by u.tipo_nome, u.txt)
+    union all
+    -- não decodificáveis: sem classificação por nome
+    select n.id, n.modo, n.ref, n.tipo_nome, true, true, null, null, null, null, null, null, null, null, null, null,
+           null, null, null, null
+    from sb2_n0 n where n.indet
+  ) n
+  cross join lateral (select n.nm, n.esq) p
+  cross join lateral (select n.junto, n.comum, n.excecao, n.j, n.tot, n.sensivel_algum, n.p3, n.p4, n.p5, n.p7,
+                             n.nucleo_j, n.termo_j) c
+  where n.de_n0
+),
+-- [F] anotação da dobra: cadeias || (2+ operandos) e chamadas concat/concat_ws/format
+sb2_dobra as materialized (
+  select c.id, c.modo, c.k_ini, c.k_fim, 'cadeia' as origem,
+         c.todos_const and not c.tem_nulo as dobra,
+         case when c.todos_const and not c.tem_nulo then coalesce(c.valor, '') end as valor,
+         case when c.todos_const and c.tem_nulo then 'resultado_nulo'
+              when not c.todos_const then coalesce(c.mot, 'nao_expressao') end as motivo
+  from sb2_cadseg c where c.nop >= 2
+  union all
+  select c.id, c.modo, c.k_ini, c.k_fim, c.funcao, c.atomo = 'T',
+         case when c.atomo = 'T' then coalesce(c.v, '') end,
+         case when c.atomo = 'T' then null when c.atomo = 'Z' then 'resultado_nulo' else coalesce(c.mot, 'nao_expressao') end
+  from sb2_cc c
+  union all
+  -- concat() e concat_ws() sem argumento (grupo vazio): o PG recusa
+  select g.id, g.modo, g.k_ini, g.k_fe, g.dob_cham, false, null, 'erro_pg'
+  from sb2_gattr g
+  where g.k_fe = g.k_ab + 1 and g.sym_cham = 'I' and g.dob_cham in ('concat', 'concat_ws')
+    and (not g.qualificado or g.dob_esquema = 'pg_catalog')
+    and not exists (select 1 from sb2_cc c where c.id = g.id and c.modo = g.modo and c.g = g.k_ab)
+),
+-- [G] SEGMENTOS DINÂMICOS (§2.6): cadeias || da E1/E2 com operando não constante e chamadas concat/concat_ws com
+-- argumento não constante (R-C1)
+sb2_seg as (
+  select c.id, c.modo, 'c' || c.g || ':' || c.cid as seg, 'cadeia' as forma, c.k_ini, c.k_fim
+  from sb2_cadseg c where c.segmento
+  union all
+  select c.id, c.modo, 'f' || c.g, c.funcao, c.k_ini, c.k_fim from sb2_cc c where c.dinamico
+),
+-- expressão do segmento: estende por parênteses de agrupamento (sem chamador de função/lista) e casts ::tipo
+sb2_segx as materialized (
+  with recursive x(id, modo, seg, forma, k_ini, k_fim, a, b, passo) as (
+    select s.id, s.modo, s.seg, s.forma, s.k_ini, s.k_fim, s.k_ini,
+           s.k_fim + length(substring(substr(t.str, s.k_fim + 1, 256) from E'^(?:CI+(?:\\([N,]*\\))*)*')), 0
+    from sb2_seg s join sb2_str t on t.id = s.id and t.modo = s.modo
+    union all
+    select x.id, x.modo, x.seg, x.forma, x.k_ini, x.k_fim, g.k_ab,
+           g.k_fe + length(substring(substr(t.str, g.k_fe + 1, 256) from E'^(?:CI+(?:\\([N,]*\\))*)*')), x.passo + 1
+    from x
+    join sb2_grp g on g.id = x.id and g.modo = x.modo and g.k_ab = x.a - 1 and g.k_fe = x.b + 1
+    join sb2_str t on t.id = x.id and t.modo = x.modo
+    where coalesce(g.sym_cham, '') not in ('I', 'i', 'Q')
+      and coalesce(g.dob_cham, '') not in ('values', 'any', 'all', 'some', 'array', 'exists', 'cast', 'over', 'filter',
+                                           'within', 'using', 'check')
+      and x.passo < 64
+  )
+  select distinct on (x.id, x.modo, x.seg) x.* from x order by x.id, x.modo, x.seg, x.passo desc
+),
+-- construtor json(b)_build_object que é valor direto de um par de outro construtor: chave literal do par externo
+sb2_jctor as materialized (
+  select g.id, g.modo, g.k_ab, g.k_ini, g.k_fe, g.d
+  from sb2_gattr g
+  where g.sym_cham = 'I' and g.dob_cham in ('jsonb_build_object', 'json_build_object')
+    and (not g.qualificado or g.dob_esquema = 'pg_catalog')
+),
+sb2_jpar as materialized (
+  -- símbolos: k_ini-3 = ',' ou '(' do externo, k_ini-2 = literal (chave), k_ini-1 = ','; depois do fecho: ',' ou ')';
+  -- o externo é o grupo que envolve o chamador (sb2_env); posição de valor = seg ímpar da vírgula antes
+  select c.id, c.modo, c.k_ab, o.k_ab as k_ab_ext, c.k_ini - 2 as k_chave
+  from sb2_jctor c
+  join sb2_str t on t.id = c.id and t.modo = c.modo
+  join sb2_env e on e.id = c.id and e.modo = c.modo and e.k = c.k_ini
+  join sb2_jctor o on o.id = e.id and o.modo = e.modo and o.k_ab = e.k_env
+  join sb2_s v on v.id = c.id and v.modo = c.modo and v.k = c.k_ini
+  where c.k_ini > 3 and substr(t.str, c.k_ini - 3, 3) ~ '^[,(]L,$' and substr(t.str, c.k_fe + 1, 1) in (',', ')')
+    and (substr(t.str, c.k_ini - 3, 1) = ',' or c.k_ini - 3 = o.k_ab)
+    and v.seg_m1 % 2 = 1
+),
+-- grupo pai de cada grupo (abridor que envolve o fechamento) e último ';' antes de cada token
+sb2_gpar as materialized (
+  select g.id, g.modo, g.k_ab, e.k_env as k_par
+  from sb2_grp g join sb2_env e on e.id = g.id and e.modo = g.modo and e.k = g.k_fe
+),
+sb2_pv as materialized (
+  select s.id, s.modo, s.k,
+         max(case when s.sym = ';' then s.k end) over (partition by s.id, s.modo order by s.k rows between unbounded preceding and 1 preceding) as k_pv,
+         -- último alvo de atribuição/declaração até este token (inclusive)
+         max(case when p.posicao in ('ALVO_ATRIBUICAO', 'ALVO_DECLARACAO') then s.k end)
+           over (partition by s.id, s.modo order by s.k) as k_alvo_atr
+  from sb2_s s left join sb2_pos p on p.id = s.id and p.modo = s.modo and p.k = s.k
+),
+-- grupo imediato: abridor que envolve o último token da expressão (sb2_env); ancestrais pela cadeia de pais
+sb2_seg1 as materialized (
+  select x.*, e.k_env as ge_ab
+  from sb2_segx x left join sb2_env e on e.id = x.id and e.modo = x.modo and e.k = x.b
+),
+sb2_sanc as materialized (
+  with recursive a(id, modo, seg, k_ab, nivel) as (
+    select x.id, x.modo, x.seg, x.ge_ab, 1 from sb2_seg1 x where x.ge_ab is not null
+    union all
+    select a.id, a.modo, a.seg, p.k_par, a.nivel + 1
+    from a join sb2_gpar p on p.id = a.id and p.modo = a.modo and p.k_ab = a.k_ab
+    where p.k_par is not null and a.nivel < 128
+  )
+  select a.*, g.k_ini, g.k_fe, g.sym_cham, substr(t.str, a.k_ab + 1, 1) = 'Q' as subconsulta,
+         (j.k_ab is not null) as ctor
+  from a
+  join sb2_gattr g on g.id = a.id and g.modo = a.modo and g.k_ab = a.k_ab
+  join sb2_str t on t.id = a.id and t.modo = a.modo
+  left join sb2_jctor j on j.id = a.id and j.modo = a.modo and j.k_ab = a.k_ab
+),
+sb2_sanc_ag as (
+  select a.id, a.modo, a.seg, bool_or(a.subconsulta) as em_subconsulta, bool_or(a.ctor and a.nivel > 1) as ctor_fora,
+         (array_agg(a.k_ini order by a.nivel desc) filter (where a.sym_cham = 'I'))[1] as ft_ini,
+         (array_agg(a.k_fe order by a.nivel desc) filter (where a.sym_cham = 'I'))[1] as ft_fe
+  from sb2_sanc a group by a.id, a.modo, a.seg
+),
+-- contexto imediato da expressão do segmento
+sb2_segc as materialized (
+  select x.id, x.modo, x.seg, x.forma, x.k_ini, x.k_fim, x.a, x.b, x.passo,
+         sa.sym_m1 as s_p1, sa.sym_m2 as s_p2, sb.sym_p1 as s_n1, sb.sym_p2 as s_n2, sb.sym_p3 as s_n3,
+         sb.sym_p4 as s_n4, sa.sym_m3 as s_p3, x.a - 3 as k_p3,
+         ge.k_ab as ge_ab, ge.sym_cham as ge_sym, ge.dob_cham as ge_dob, ge.d as ge_d,
+         (ge.qualificado and ge.dob_esquema <> 'pg_catalog') as ge_qualif_fora,
+         coalesce(an.em_subconsulta, false) as em_subconsulta,
+         case when sa.sym_m1 = ',' then sa.seg_m1 when sa.sym_m1 = '(' then 0 end as ge_arg,
+         an.ft_ini, an.ft_fe, coalesce(an.ctor_fora, false) as ctor_fora,
+         pv.k_pv, pv2.k_alvo_atr
+  from sb2_seg1 x
+  join sb2_s sa on sa.id = x.id and sa.modo = x.modo and sa.k = x.a
+  join sb2_s sb on sb.id = x.id and sb.modo = x.modo and sb.k = x.b
+  left join sb2_grp ge on ge.id = x.id and ge.modo = x.modo and ge.k_ab = x.ge_ab
+  left join sb2_sanc_ag an on an.id = x.id and an.modo = x.modo and an.seg = x.seg
+  left join sb2_pv pv on pv.id = x.id and pv.modo = x.modo and pv.k = x.a
+  left join sb2_pv pv2 on pv2.id = x.id and pv2.modo = x.modo and pv2.k = x.a - 2
+),
+-- associação: vias EXATA (atribuição/set/declaração/alias, chave irmã/ancestral, comparação) ou INDETERMINADO com motivo
+sb2_assoc0 as (
+  select c.*,
+         case
+           when c.em_subconsulta then 'I:subconsulta'
+           when c.s_p1 = 'c' or c.s_n1 = 'c' then 'I:case'
+           when c.s_p1 in ('(', ',') and c.s_n1 in (',', ')') and c.ge_sym = 'I'
+                and c.ge_dob in ('jsonb_build_object', 'json_build_object') and not coalesce(c.ge_qualif_fora, false) then
+             case when c.ge_arg % 2 = 0 then 'I:argumento_de_funcao'
+                  when c.s_p1 = ',' and c.s_p2 = 'L' and (c.s_p3 = ',' or c.k_p3 = c.ge_ab) then 'E:chave_irma'
+                  else 'I:chave_nao_literal' end
+           when c.s_p1 in ('(', ',') and c.s_n1 in (',', ')') and c.ge_sym = 'I' then 'F'
+           when c.s_p1 in ('(', ',') and c.s_n1 in (',', ')')
+                and (c.ge_sym = 'i' or c.ge_dob in ('values', 'any', 'all', 'some', 'array')
+                     or c.s_p1 = ',' or c.s_n1 = ',') then 'I:lista'
+           when c.s_p1 = 'A' and (c.s_n1 is null or c.s_n1 in (';', ',', ')')) then 'E:atribuicao'
+           when c.s_p1 = '=' and c.s_p2 = 'I' and qp2.posicao = 'ALVO_SET'
+                and (c.s_n1 is null or c.s_n1 in (';', ',', ')', 'K')) then 'E:set'
+           when c.s_p1 = '=' and c.s_p2 = 'I' and qp2.posicao = 'OPERANDO_COMPARACAO'
+                and (c.s_n1 is null or c.s_n1 in (';', ',', ')', 'K', 'c')) then 'E:comparacao_esq'
+           when c.s_n1 = '=' and (c.s_p1 is null or c.s_p1 in ('K', '(', ',', 'c', 'Q', ';'))
+                and c.s_n2 = 'I' and (c.s_n3 is distinct from '.') and qn2.posicao = 'OPERANDO_COMPARACAO' then 'E:comparacao_dir'
+           when c.s_n1 = '=' and (c.s_p1 is null or c.s_p1 in ('K', '(', ',', 'c', 'Q', ';'))
+                and c.s_n2 = 'I' and c.s_n3 = '.' and c.s_n4 = 'I' and qn4.posicao = 'OPERANDO_COMPARACAO' then 'E:comparacao_dir2'
+           when c.s_n1 = 'a' and c.s_n2 = 'I' then 'E:alias'
+           when c.s_p1 = 'e' then 'I:sem_alvo'
+           when c.ge_sym = 'I' then 'F'
+           else 'I:sem_alvo'
+         end as via0
+  from sb2_segc c
+  left join sb2_pos qp2 on qp2.id = c.id and qp2.modo = c.modo and qp2.k = c.a - 2
+  left join sb2_pos qn2 on qn2.id = c.id and qn2.modo = c.modo and qn2.k = c.b + 2
+  left join sb2_pos qn4 on qn4.id = c.id and qn4.modo = c.modo and qn4.k = c.b + 4
+),
+-- sensibilidade de um nome-alvo (identificador ou chave literal) pela classe 5.3
+sb2_nsens as (
+  select n.id, n.modo, n.ref, n.classe, n.classe in ('FORTE', 'AMBIGUO', 'INDETERMINADO') as sensivel from sb2_nome n
+),
+-- cadeia de chaves ancestrais (construtor valor direto de par de outro construtor), com profundidade
+sb2_janc as materialized (
+  with recursive a(id, modo, seg, k_ab, k_chave, prof) as (
+    select c.id, c.modo, c.seg, j.k_ab_ext, j.k_chave, 1
+    from sb2_assoc0 c join sb2_jpar j on j.id = c.id and j.modo = c.modo and j.k_ab = c.ge_ab
+    where c.via0 = 'E:chave_irma'
+    union all
+    select a.id, a.modo, a.seg, j.k_ab_ext, j.k_chave, a.prof + 1
+    from a join sb2_jpar j on j.id = a.id and j.modo = a.modo and j.k_ab = a.k_ab
+    where a.prof < 64
+  )
+  select * from a
+),
+sb2_assoc as materialized (
+  select c.id, c.modo, c.seg, c.forma, c.k_ini, c.k_fim, c.a, c.b,
+         case
+           when c.via0 like 'E:%' and alvo.k is not null then 'EXATA' else 'INDETERMINADO'
+         end as assoc,
+         case
+           when c.via0 = 'E:chave_irma' and not coalesce(si.sensivel, false) and anc.k_chave is not null then 'chave_ancestral'
+           when c.via0 like 'E:comparacao%' then 'comparacao'
+           when c.via0 = 'E:atribuicao' and alvo.posicao = 'ALVO_DECLARACAO' then 'declaracao'
+           when c.via0 like 'E:%' and alvo.k is not null then substr(c.via0, 3)
+         end as via,
+         case
+           when c.via0 like 'E:%' and alvo.k is null then 'sem_alvo'
+           when c.via0 like 'I:%' then substr(c.via0, 3)
+           when c.via0 = 'F' and (pft.sym_m1 in ('A', '=', 'o') or nft.sym_p1 in ('a', '=', 'o') or c.ctor_fora) then 'funcao_no_caminho'
+           when c.via0 = 'F' then 'argumento_de_funcao'
+         end as motivo,
+         case when c.via0 = 'E:chave_irma' and not coalesce(si.sensivel, false) and anc.k_chave is not null
+              then anc.k_chave else alvo.k end as k_alvo
+  from sb2_assoc0 c
+  left join lateral (
+    select case
+             when c.via0 = 'E:atribuicao' then
+               case when c.k_alvo_atr > coalesce(c.k_pv, 0) then c.k_alvo_atr end
+             when c.via0 in ('E:set', 'E:comparacao_esq', 'E:chave_irma') then c.a - 2
+             when c.via0 in ('E:comparacao_dir', 'E:alias') then c.b + 2
+             when c.via0 = 'E:comparacao_dir2' then c.b + 4
+           end as k
+  ) k0 on true
+  left join sb2_pos alvo on alvo.id = c.id and alvo.modo = c.modo and alvo.k = k0.k
+  left join sb2_nsens si on si.id = c.id and si.modo = c.modo and si.ref = 'k' || k0.k
+  left join lateral (
+    select a.k_chave from sb2_janc a
+    join sb2_nsens s on s.id = a.id and s.modo = a.modo and s.ref = 'k' || a.k_chave
+    where a.id = c.id and a.modo = c.modo and a.seg = c.seg and s.sensivel
+    order by a.prof limit 1
+  ) anc on true
+  left join sb2_s pft on pft.id = c.id and pft.modo = c.modo and pft.k = c.ft_ini
+  left join sb2_s nft on nft.id = c.id and nft.modo = c.modo and nft.k = c.ft_fe
+),
+-- FRAG: classe 5.3 de cada corrida de constantes do segmento (literal isolado = corrida de 1)
+sb2_frag as (
+  select x.id, x.modo, split_part(x.ref, ':', 2) || case when x.ref like 'r:c%' then ':' || split_part(x.ref, ':', 3) else '' end as seg,
+         string_agg(distinct n.termo, ',' order by n.termo) filter (where n.classe in ('FORTE', 'AMBIGUO', 'INDETERMINADO')) as termos,
+         jsonb_agg(jsonb_build_object('valor', x.txt, 'classe', n.classe, 'termo', n.termo, 'passo', n.passo) order by x.ref) as corridas
+  from sb2_nomes_extra x
+  join sb2_nome n on n.id = x.id and n.modo = x.modo and n.ref = x.ref
+  group by 1, 2, 3
+),
+sb2_din as materialized (
+  select a.id, a.modo, a.seg, a.forma, a.k_ini, a.k_fim, a.a, a.b, a.assoc, a.via, a.motivo, a.k_alvo,
+         case when s.tipo = 'identificador' then s.tok else d.valor end as alvo,
+         case when a.assoc <> 'EXATA' then '-' when n.classe in ('FORTE', 'AMBIGUO', 'INDETERMINADO') then 'SENSIVEL'
+              else 'NEUTRO' end as nome,
+         n.classe as nome_classe,
+         case when f.termos is not null then 'SENSIVEL(' || f.termos || ')' else 'NEUTRO' end as frag,
+         f.corridas
+  from sb2_assoc a
+  left join sb2_s s on s.id = a.id and s.modo = a.modo and s.k = a.k_alvo and a.assoc = 'EXATA'
+  left join sb2_dec d on d.id = a.id and d.modo = a.modo and d.k = a.k_alvo and a.assoc = 'EXATA'
+  left join sb2_nome n on n.id = a.id and n.modo = a.modo and n.ref = 'k' || a.k_alvo and a.assoc = 'EXATA'
+  left join sb2_frag f on f.id = a.id and f.modo = a.modo and f.seg = a.seg
+),
+-- [A] ALINHAMENTO COM A SAÍDA DA R9 (§2.7) — L1/C5: regra ALIN da revisão 3 (alin_ref3.py, D-E2-ALIN-01 variante A,
+-- R-ALIN-11'..18, R-ALIN-12'' e R-ALIN-19), literal a literal e com falha fechada. A candidata é lexada por uma cópia do
+-- lexer da E1 (só nomes trocados); o original usa os tokens da E1 (sb_tok). Só anota: nada aqui altera sb_diag/sb_resultado.
+-- Espaços da forma de marcador = ESP34 (contrato C2 v5); 'omitido' sem distinguir caixa ASCII (classe [Oo][Mm]...).
+sb2c_ent as (
+  select e.id, e.candidata as texto,
+         e.candidata is not null and octet_length(e.candidata) <= (select l.max_octetos from sb_lim l) as lexavel
+  from sb_ent e
+),
+@@LEXER_CANDIDATA@@,
+-- literais contados (§2.4, inalterado): dentro de cadeias || (2+ operandos) e de chamadas concat/concat_ws
+sb2_alcont as (
+  select distinct s.id, s.modo, s.n
+  from sb2_s s
+  join (select c.id, c.modo, c.k_ini, c.k_fim from sb2_cadseg c where c.nop >= 2
+        union all
+        select c.id, c.modo, c.k_ini, c.k_fim from sb2_cc c where c.funcao in ('concat', 'concat_ws')) x
+    on x.id = s.id and x.modo = s.modo and s.k between x.k_ini and x.k_fim
+  where s.sym = 'L'
+),
+sb2_alalvo as materialized (
+  select distinct k.id, k.modo from sb2_alcont k
+),
+-- tokens dos dois lados (o = original, c = candidata) com o tipo do modelo: esp, com, lit, erro, ident, qid, num,
+-- param, delim, op
+sb2_alt as materialized (
+  select x.lado, x.id, x.modo, x.n, x.tok,
+         case
+           when x.tipo = 'espaco' then 'esp'
+           when x.tipo = 'comentario' then 'com'
+           when x.tipo in ('literal', 'literal_dolar') then 'lit'
+           when x.tipo like 'erro%' then 'erro'
+           when x.tipo = 'identificador' then 'ident'
+           when x.tipo in ('ident_aspas', 'ident_unicode') then 'qid'
+           when x.tipo = 'numero' then 'num'
+           when x.tipo = 'parametro' then 'param'
+           when x.tipo = 'delim_funcao' then 'delim'
+           else 'op'
+         end as tp
+  from (select 'o' as lado, t.id, t.modo, t.n, t.tok, t.tipo
+          from sb_tok t join sb2_alalvo a on a.id = t.id and a.modo = t.modo
+        union all
+        select 'c', t.id, t.modo, t.n, t.tok, t.tipo
+          from sb2c_tok t join sb2_alalvo a on a.id = t.id and a.modo = t.modo) x
+),
+-- marcador entre colchetes (só na candidata, R-ALIN-13/14): '[' cujo próximo token não espaço é identificador que
+-- começa por 'omitido' (depois de ESP34); vai até o primeiro ']' e para antes de literal, erro, comentário, ';', '['
+-- ou espaço com quebra de linha (aí não fecha). Válido = fechado, texto exato da lista fechada, e vizinhos
+-- (token imediatamente anterior e o seguinte ao marcador) não colados.
+sb2_alc1 as (
+  select t.*,
+         lag(t.tp) over w as tp_ant, lag(t.tok) over w as tok_ant,
+         min(case when t.tok = ']' or t.tp in ('lit', 'erro', 'com') or t.tok in (';', '[')
+                       or (t.tp = 'esp' and t.tok ~ E'[\\n\\r]') then t.n end)
+           over (w rows between 1 following and unbounded following) as para,
+         min(case when t.tok = ']' then t.n end) over (w rows between 1 following and unbounded following) as fecha,
+         max(t.n) over (partition by t.id, t.modo) as ultimo
+  from sb2_alt t where t.lado = 'c'
+  window w as (partition by t.id, t.modo order by t.n)
+),
+sb2_alc2 as (
+  select s.id, s.modo, s.n, lead(s.tp) over w as tp_prox, lead(s.tok) over w as tok_prox
+  from sb2_alt s where s.lado = 'c' and s.tp <> 'esp'
+  window w as (partition by s.id, s.modo order by s.n)
+),
+sb2_almk as materialized (
+  select c.id, c.modo, c.n as k, c.tp_ant, c.tok_ant,
+         c.para is not null and c.para = c.fecha as fechado,
+         case when c.para is not null and c.para = c.fecha then c.para + 1 else coalesce(c.para, c.ultimo + 1) end as fim
+  from sb2_alc1 c
+  join sb2_alc2 j on j.id = c.id and j.modo = c.modo and j.n = c.n
+  where c.tp = 'op' and c.tok = '[' and j.tp_prox = 'ident'
+    and j.tok_prox ~ E'^[\\x09-\\x0d\\x1c-\\x20\\u0085\\u00a0\\u1680\\u2000-\\u200d\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]*[Oo][Mm][Ii][Tt][Ii][Dd][Oo]'
+),
+-- dono de cada token da candidata: o marcador cujo intervalo [k, fim) o contém (os intervalos não se sobrepõem e
+-- crescem com k)
+sb2_alc3 as (
+  select t.*, m.k as mk, m.fim as mfim
+  from (select t.*,
+               max(m.k) over (partition by t.id, t.modo order by t.n) as k_ult
+          from sb2_alt t
+          left join sb2_almk m on m.id = t.id and m.modo = t.modo and m.k = t.n
+         where t.lado = 'c') t
+  left join sb2_almk m on m.id = t.id and m.modo = t.modo and m.k = t.k_ult and t.n < m.fim
+),
+sb2_almv as materialized (
+  select m.id, m.modo, m.k,
+         m.fechado
+         and x.txt in ('[omitido]', '[omitido:chave]', '[omitido:hex]', '[omitido:jwt]', '[omitido:literal]', '[omitido:longo]')
+         and not coalesce(m.tp_ant in ('ident', 'qid', 'num', 'lit', 'param', 'delim') or m.tok_ant in (')', ']'), false)
+         and not coalesce(p.tp in ('ident', 'qid', 'num', 'lit', 'param', 'erro', 'delim') or p.tok in ('[', '.'), false) as valido
+  from sb2_almk m
+  join (select c.id, c.modo, c.mk, string_agg(c.tok, '' order by c.n) as txt from sb2_alc3 c where c.mk is not null
+        group by c.id, c.modo, c.mk) x on x.id = m.id and x.modo = m.modo and x.mk = m.k
+  left join sb2_alt p on p.lado = 'c' and p.id = m.id and p.modo = m.modo and p.n = m.fim
+),
+-- unidades (sem espaço): esq | lit | marca | com; na candidata, literal com forma de marcador (corpo, depois de
+-- ESP34, começa por '[' ESP34* 'omitido') é marca, válida só sem prefixo e com corpo exato da lista fechada
+sb2_alu as (
+  select 'o' as lado, t.id, t.modo, t.n, t.tok,
+         case t.tp when 'lit' then 'lit' when 'com' then 'com' else 'esq' end as cl, null::boolean as valido
+  from sb2_alt t where t.lado = 'o' and t.tp <> 'esp'
+  union all
+  select 'c', c.id, c.modo, c.n, c.tok,
+         case
+           when c.mk = c.n then 'marca'
+           when c.tp = 'lit' and (c.tok ~ E'^(?:[Uu]&|[EeNnBbXx])?''[\\x09-\\x0d\\x1c-\\x20\\u0085\\u00a0\\u1680\\u2000-\\u200d\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]*\\[[\\x09-\\x0d\\x1c-\\x20\\u0085\\u00a0\\u1680\\u2000-\\u200d\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]*[Oo][Mm][Ii][Tt][Ii][Dd][Oo]'
+                                 or c.tok ~ E'^\\$[^$]*\\$[\\x09-\\x0d\\x1c-\\x20\\u0085\\u00a0\\u1680\\u2000-\\u200d\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]*\\[[\\x09-\\x0d\\x1c-\\x20\\u0085\\u00a0\\u1680\\u2000-\\u200d\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]*[Oo][Mm][Ii][Tt][Ii][Dd][Oo]') then 'marca'
+           when c.tp = 'lit' then 'lit'
+           when c.tp = 'com' then 'com'
+           else 'esq'
+         end,
+         case
+           when c.mk = c.n then v.valido
+           when c.tp = 'lit' then c.tok in ('''[omitido]''', '''[omitido:chave]''', '''[omitido:hex]''', '''[omitido:jwt]''',
+                                            '''[omitido:literal]''', '''[omitido:longo]''')
+         end
+  from sb2_alc3 c
+  left join sb2_almv v on v.id = c.id and v.modo = c.modo and v.k = c.n
+  where c.tp <> 'esp' and (c.mk is null or c.mk = c.n)
+),
+-- '||' entre duas unidades significativas lit/marca liga a corrida (não é esqueleto); fenda = corrida de unidades
+-- entre dois tokens de esqueleto, com chave = nº de tokens de esqueleto antes dela
+sb2_als1 as (
+  select u.*,
+         case when u.cl = 'esq' and u.tok = '||' and lag(u.cl) over w in ('lit', 'marca') and lead(u.cl) over w in ('lit', 'marca')
+              then 'liga' else u.cl end as cs
+  from sb2_alu u where u.cl <> 'com'
+  window w as (partition by u.lado, u.id, u.modo order by u.n)
+),
+sb2_als as materialized (
+  select s.*,
+         count(*) filter (where s.cs = 'esq') over (partition by s.lado, s.id, s.modo order by s.n
+                                                     rows between unbounded preceding and 1 preceding) as chave
+  from sb2_als1 s
+),
+sb2_als2 as materialized (
+  select s.*,
+         count(*) filter (where s.cs in ('lit', 'marca')) over (partition by s.lado, s.id, s.modo, s.chave order by s.n) as cuf
+  from sb2_als s
+),
+-- comentários (R-ALIN-12''): assinatura interior ('i', fenda, unidades da fenda antes, antes/depois do elo) quando o
+-- item significativo anterior e o seguinte são da mesma fenda; senão exterior ('e', esqueleto antes, fase)
+sb2_alcm0 as (
+  select u.lado, u.id, u.modo, u.n, u.tok, u.cl,
+         max(case when u.cl <> 'com' then u.n end) over (partition by u.lado, u.id, u.modo order by u.n
+                                                         rows between unbounded preceding and 1 preceding) as n_ant,
+         min(case when u.cl <> 'com' then u.n end) over (partition by u.lado, u.id, u.modo order by u.n
+                                                         rows between 1 following and unbounded following) as n_seg
+  from sb2_alu u
+),
+sb2_alcm as materialized (
+  select c.lado, c.id, c.modo, c.n, c.tok,
+         case
+           when a.cs in ('lit', 'marca', 'liga') and b.cs in ('lit', 'marca', 'liga')
+             then 'i:' || a.chave || ':' || a.cuf || ':' || case when b.cs = 'liga' then 'antes' else 'depois' end
+           else 'e:' || coalesce(case when a.cs = 'esq' then a.chave + 1 else a.chave end, 0) || ':'
+                || case when a.cs in ('lit', 'marca', 'liga') then '1' else '0' end
+         end as assin,
+         row_number() over (partition by c.lado, c.id, c.modo order by c.n) as ord
+  from sb2_alcm0 c
+  left join sb2_als2 a on a.lado = c.lado and a.id = c.id and a.modo = c.modo and a.n = c.n_ant
+  left join sb2_als2 b on b.lado = c.lado and b.id = c.id and b.modo = c.modo and b.n = c.n_seg
+  where c.cl = 'com'
+),
+-- comparação dos comentários: iguais (lista ordenada de assinatura e texto) ou R-ALIN-19 (mesmas assinaturas e todo
+-- comentário que difere trocado pelo marcador EXATO do mesmo tipo)
+sb2_alcmp as (
+  select coalesce(o.id, c.id) as id, coalesce(o.modo, c.modo) as modo,
+         bool_and(o.ord is not null and c.ord is not null and o.assin = c.assin and o.tok = c.tok) as iguais,
+         bool_and(o.ord is not null and c.ord is not null and o.assin = c.assin
+                  and (o.tok = c.tok or c.tok = case when o.tok like '--%' then '-- comentário omitido'
+                                                     else '/* comentário omitido */' end)) as r19
+  from (select x.id, x.modo, x.ord, x.assin, x.tok from sb2_alcm x where x.lado = 'o') o
+  full join (select x.id, x.modo, x.ord, x.assin, x.tok from sb2_alcm x where x.lado = 'c') c
+    on c.id = o.id and c.modo = o.modo and c.ord = o.ord
+  group by 1, 2
+),
+-- fendas: unidades lit/marca por chave, na ordem; contado = literal do original na contagem §2.4
+sb2_alfu as materialized (
+  select s.lado, s.id, s.modo, s.chave, s.cuf as ordf, s.cs, s.tok, s.n,
+         s.lado = 'o' and k.n is not null as cont
+  from sb2_als2 s
+  left join sb2_alcont k on s.lado = 'o' and k.id = s.id and k.modo = s.modo and k.n = s.n
+  where s.cs in ('lit', 'marca')
+),
+sb2_alfk as (
+  select coalesce(o.id, c.id) as id, coalesce(o.modo, c.modo) as modo, coalesce(o.chave, c.chave) as chave,
+         coalesce(o.nu, 0) as no, coalesce(o.ncont, 0) as ncont, coalesce(c.nu, 0) as nc, coalesce(c.so_marca, false) as so_marca
+  from (select f.id, f.modo, f.chave, count(*) as nu, count(*) filter (where f.cont) as ncont
+          from sb2_alfu f where f.lado = 'o' group by f.id, f.modo, f.chave) o
+  full join (select f.id, f.modo, f.chave, count(*) as nu, count(*) = 1 and bool_and(f.cs = 'marca') as so_marca
+               from sb2_alfu f where f.lado = 'c' group by f.id, f.modo, f.chave) c
+    on c.id = o.id and c.modo = o.modo and c.chave = o.chave
+),
+-- por fenda: só na candidata -> fenda_incompativel; candidata = um único marcador -> cobre todos os contados; número
+-- de unidades diferente -> fenda_incompativel; senão literal a literal: marcador cobre, literal igual (texto exato)
+-- não cobre, literal diferente -> literal_divergente. Motivo = o primeiro no texto (chave, posição na fenda).
+sb2_alev as (
+  select k.id, k.modo, k.chave, 0 as ordf, 'fenda_incompativel' as motivo, 0 as cob
+  from sb2_alfk k where k.no = 0 or (not k.so_marca and k.no <> k.nc)
+  union all
+  select k.id, k.modo, k.chave, 0, null, k.ncont from sb2_alfk k where k.no > 0 and k.so_marca
+  union all
+  select k.id, k.modo, k.chave, o.ordf,
+         case when c.cs = 'marca' or c.tok = o.tok then null else 'literal_divergente' end,
+         case when c.cs = 'marca' and o.cont then 1 else 0 end
+  from sb2_alfk k
+  join sb2_alfu o on o.lado = 'o' and o.id = k.id and o.modo = k.modo and o.chave = k.chave
+  join sb2_alfu c on c.lado = 'c' and c.id = k.id and c.modo = k.modo and c.chave = k.chave and c.ordf = o.ordf
+  where k.no > 0 and not k.so_marca and k.no = k.nc
+),
+sb2_alres as (
+  select e.id, e.modo, sum(e.cob) as n_cob,
+         (array_agg(e.motivo order by e.chave, e.ordf) filter (where e.motivo is not null))[1] as motivo
+  from sb2_alev e group by e.id, e.modo
+),
+sb2_alesq as (
+  select u.lado, u.id, u.modo, array_agg(u.tok order by u.n) as esq
+  from sb2_als u where u.cs = 'esq' group by u.lado, u.id, u.modo
+),
+sb2_alnl as (
+  select k.id, k.modo, count(*) as n_lit from sb2_alcont k group by k.id, k.modo
+),
+sb2_alerr as (
+  select distinct t.id, t.modo from sb2_alt t where t.lado = 'c' and t.tp = 'erro'
+),
+sb2_alinv as (
+  select distinct u.id, u.modo from sb2_alu u where u.lado = 'c' and u.cl = 'marca' and not u.valido
+),
+-- precedência (alin_ref3.avalia): candidata nula > não lexável > texto com marcador > esqueleto > comentário >
+-- marcador inválido > fenda/literal (o primeiro no texto) > comentario_nao_verificavel (tudo coberto e há comentário)
+sb2_alin0 as (
+  select a.id, a.modo, nl.n_lit, coalesce(r.n_cob, 0) as n_cob, r.motivo as motivo1, cm.id is not null as tem_com,
+         case
+           when e.candidata is null then 'candidata_nula'
+           when not ce.lexavel or er.id is not null then 'candidata_nao_lexavel'
+           when e.texto ~ E'\\[[\\x09-\\x0d\\x1c-\\x20\\u0085\\u00a0\\u1680\\u2000-\\u200d\\u2028\\u2029\\u202f\\u205f\\u2060\\u3000\\ufeff]*[Oo][Mm][Ii][Tt][Ii][Dd][Oo]'
+             then 'texto_com_marcador'
+           when coalesce(eo.esq, '{}') is distinct from coalesce(ec.esq, '{}') then 'esqueleto_diferente'
+           when cm.id is not null and not cm.iguais and not cm.r19 then 'comentario_divergente'
+           when iv.id is not null then 'marcador_invalido'
+         end as motivo0
+  from sb2_alalvo a
+  join sb2_alnl nl on nl.id = a.id and nl.modo = a.modo
+  join sb_ent e on e.id = a.id
+  join sb2c_ent ce on ce.id = a.id
+  left join sb2_alerr er on er.id = a.id and er.modo = a.modo
+  left join sb2_alinv iv on iv.id = a.id and iv.modo = a.modo
+  left join sb2_alres r on r.id = a.id and r.modo = a.modo
+  left join sb2_alcmp cm on cm.id = a.id and cm.modo = a.modo
+  left join sb2_alesq eo on eo.lado = 'o' and eo.id = a.id and eo.modo = a.modo
+  left join sb2_alesq ec on ec.lado = 'c' and ec.id = a.id and ec.modo = a.modo
+),
+sb2_alin as materialized (
+  select x.id, x.modo,
+         case when x.motivo0 is null then x.n_lit end as n_lit,
+         case when x.motivo0 is null then x.n_cob end as n_cob,
+         case when coalesce(x.motivo0, x.motivo1) is not null or (x.n_cob = x.n_lit and x.tem_com) then 'INDETERMINADO'
+              when x.n_cob = x.n_lit then 'R9_COBRE' else 'R9_NAO_COBRE' end as classe,
+         coalesce(x.motivo0, x.motivo1, case when x.n_cob = x.n_lit and x.tem_com then 'comentario_nao_verificavel' end) as motivo
+  from sb2_alin0 x
+),
+-- token de cada nome anotado: k da referência 'k<n>' ou início do segmento da referência 'r:…', como coluna
+-- (materializada) para a saída juntar com sb2_s por (id, modo, k): com o k como expressão sobre duas tabelas o
+-- planejador fazia junção por (id, modo) com filtro em k, um produto dentro de cada entrada grande
+sb2_nomek as materialized (
+  select n.*, x.txt as x_txt, n.ref ~ '^k[0-9]{1,9}$' as ref_k,
+         case when n.ref ~ '^k[0-9]{1,9}$' then substr(n.ref, 2)::int else sg.k_ini end as k_alvo
+  from sb2_nome n
+  left join sb2_nomes_extra x on n.ref like 'r:%' and x.id = n.id and x.modo = n.modo and x.ref = n.ref
+  left join sb2_seg sg on n.ref like 'r:%' and sg.id = n.id and sg.modo = n.modo
+        and sg.seg = split_part(n.ref, ':', 2) || case when n.ref like 'r:c%' then ':' || split_part(n.ref, ':', 3) else '' end
+),
+-- SAÍDA ÚNICA DA E2: anotações por entrada e leitura (evidencia traz a leitura); nada aqui altera sb_diag/sb_resultado
+sb2_anot as materialized (
+  select d.id, 'DEC' as componente, d.tok as alvo, d.pos as posicao, d.valor,
+         case when d.esc = 'NAO_TEXTO' then 'NAO_TEXTO' when d.decodificavel then 'DECODIFICAVEL'
+              else 'NAO_DECODIFICAVEL' end as classe,
+         jsonb_build_object('leitura', d.modo, 'k', d.k, 'tipo', d.tipo, 'forma', d.forma, 'escape', d.esc,
+                            'motivo', d.motivo) as evidencia
+  from sb2_dec d
+  union all
+  select n.id, 'NOME', coalesce(case when n.ref_k then s.tok end, n.x_txt), s.pos, n.termo, n.classe,
+         jsonb_build_object('leitura', n.modo, 'ref', n.ref, 'tipo_nome', n.tipo_nome, 'passo', n.passo,
+                            'componentes', n.componentes, 'esqueleto', n.esqueleto)
+  from sb2_nomek n
+  left join sb2_s s on s.id = n.id and s.modo = n.modo and s.k = n.k_alvo
+  union all
+  select p.id, 'PAPEL', p.referencia, p.pos, null, p.papel, jsonb_build_object('leitura', p.modo, 'k', p.k, 'tipo', p.tipo)
+  from sb2_papel p
+  union all
+  select q.id, 'POS', q.tok, q.pos, null, q.posicao, jsonb_build_object('leitura', q.modo, 'k', q.k)
+  from sb2_pos q
+  union all
+  select f.id, 'DOBRA', substr(e.texto, s0.pos, s1.pos + length(s1.tok) - s0.pos), s0.pos, f.valor,
+         case when f.dobra then 'DOBRA' else 'NAO_DOBRAVEL' end,
+         jsonb_build_object('leitura', f.modo, 'origem', f.origem, 'motivo', f.motivo, 'k_ini', f.k_ini, 'k_fim', f.k_fim)
+  from sb2_dobra f
+  join sb_ent e on e.id = f.id
+  join sb2_s s0 on s0.id = f.id and s0.modo = f.modo and s0.k = f.k_ini
+  join sb2_s s1 on s1.id = f.id and s1.modo = f.modo and s1.k = f.k_fim
+  union all
+  select g.id, 'DIN', substr(e.texto, s0.pos, s1.pos + length(s1.tok) - s0.pos), s0.pos,
+         'ASSOC=' || g.assoc || '(' || coalesce(g.via || ':' || g.alvo, g.motivo, '?') || '); NOME=' || g.nome || '; FRAG=' || g.frag,
+         g.assoc,
+         jsonb_build_object('leitura', g.modo, 'segmento', g.seg, 'forma', g.forma, 'via', g.via, 'motivo', g.motivo,
+                            'alvo', g.alvo, 'k_alvo', g.k_alvo, 'nome', g.nome, 'nome_classe', g.nome_classe,
+                            'frag', g.frag, 'corridas', g.corridas, 'k_ini', g.k_ini, 'k_fim', g.k_fim,
+                            'expr_ini', g.a, 'expr_fim', g.b)
+  from sb2_din g
+  join sb_ent e on e.id = g.id
+  join sb2_s s0 on s0.id = g.id and s0.modo = g.modo and s0.k = g.k_ini
+  join sb2_s s1 on s1.id = g.id and s1.modo = g.modo and s1.k = g.k_fim
+  union all
+  select a.id, 'ALIN', null, null, a.n_cob || '/' || a.n_lit, a.classe,
+         jsonb_build_object('leitura', a.modo, 'motivo', a.motivo, 'literais', a.n_lit, 'cobertos', a.n_cob)
+  from sb2_alin a
+),
