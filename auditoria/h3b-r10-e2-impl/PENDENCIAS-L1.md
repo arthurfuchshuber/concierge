@@ -53,3 +53,11 @@ conferidos no congelamento do código; (3) daqui em diante, nota de interrupçã
   a E1 sozinha leva 3 s nos dois. Fora do escopo de C5 (o ALIN não muda a DIN). Risco para TA-12/TA-13 (produção 17.6).
 - Decisão do avaliador (parecer de C5): investigação específica, fora de C5; o T15 das populações pesadas no 17.6 fica
   PENDENTE para a validação integrada de L2 e não pode ser inferido do 16.16.
+
+## G-1 — decisão do avaliador (parecer de C5/G-1, 12/12/2026) e registro append-only
+- REGULARIZADA como governança (não aprovação técnica dos conteúdos): os 7 arquivos do inventário acima entram como
+  adendo formal à lista fechada; INTERROMPIDA.md fica como exceção histórica intacta, sem repetição (novas notas em
+  `logs/`). CONGELAMENTO-L1.md e CONGELAMENTO-L1-AJUSTES.md não são editados. `verifica-l1.sh` (L1.2) aceita só os
+  caminhos enumerados, sem curinga, com sha256 completos conferidos no congelamento. Este arquivo passa a ser append-only.
+- Registro ANTES do commit de criação (condição 4): `testa-c5-t15-17.py` — variante declarada só do T15 de C5 no 17.6,
+  pedida no mesmo parecer ("resolver o T15 de C5 em PG17.6 antes de C6"); aguarda aceite do avaliador no relatório.
