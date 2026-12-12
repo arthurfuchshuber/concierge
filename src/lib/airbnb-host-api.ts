@@ -932,6 +932,7 @@ const CHANNEX_MAPPED: ReadonlySet<string> = new Set([
   "default_daily_price", "guests_included", "price_per_extra_person", "weekend_price", "weekly_price_factor", "monthly_price_factor",
   "security_deposit", "standard_fees",
   "default_min_nights", "default_max_nights", "booking_lead_time", "max_days_notice", "instant_booking_allowed_category", "seasonal_min_nights",
+  "day_of_week_check_in", "day_of_week_check_out", "day_of_week_min_nights", "turnover_days", "checkout_tasks",
 ]);
 
 /**
