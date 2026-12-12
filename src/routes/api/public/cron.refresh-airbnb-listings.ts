@@ -6,6 +6,9 @@ import { createFileRoute } from "@tanstack/react-router";
 //    webhook — a Channex não avisa quando o anfitrião edita o anúncio no Airbnb;
 // 2) foto de capa, 3) releitura da página pública do anúncio e 4) API oficial do anfitrião
 //    (endereço, coordenadas, cômodos, galeria completa e tarefas de saída).
+/** Anúncios públicos relidos ao mesmo tempo (lote). */
+const PUBLIC_LISTING_CONCURRENCY = 3;
+
 export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")({
   server: {
     handlers: {
@@ -35,11 +38,23 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
             .select("property_id, airbnb_listing_id")
             .not("airbnb_listing_id", "is", null)
             .is("sync_paused_at", null);
+          // Lotes de 3 em paralelo (Fase 44): 14+ anúncios em fila, até 2 × 12 s cada, estouravam o tempo do Worker.
+          // Cada anúncio é isolado: falha ou página indisponível só gera aviso com o imóvel e o resto segue.
+          const { settleInChunks } = await import("@/lib/chunked-concurrency");
+          const rows = (data ?? []) as Array<{ property_id: string }>;
+          const results = await settleInChunks(rows, PUBLIC_LISTING_CONCURRENCY, (r) => scrapePublicListingForProperty(r.property_id, { onlyIfChanged: false }));
           let listingsChanged = 0;
-          for (const r of (data ?? []) as Array<{ property_id: string }>) {
-            const res = await scrapePublicListingForProperty(r.property_id, { onlyIfChanged: false }).catch(() => null);
-            if (res?.changed) listingsChanged++;
-          }
+          let listingsFailed = 0;
+          results.forEach((res, i) => {
+            const propertyId = rows[i]?.property_id;
+            if (res.status === "rejected") {
+              listingsFailed++;
+              console.warn("[cron:refresh-airbnb-listings] anúncio público", { property_id: propertyId, error: res.reason instanceof Error ? res.reason.message : String(res.reason) });
+            } else if (!res.value?.ok) {
+              listingsFailed++;
+              console.warn("[cron:refresh-airbnb-listings] anúncio público", { property_id: propertyId, error: "leitura da página pública falhou" });
+            } else if (res.value.changed) listingsChanged++;
+          });
           // API oficial do anfitrião (19/11/2026): endereço, coordenadas, cômodos, fotos e tarefas de
           // saída de TODOS os anúncios conectados. Falha aqui nunca derruba o restante.
           let hostApi: { checked: number; updated: number; failed: number } | null = null;
@@ -62,7 +77,7 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
           } catch (err) {
             console.error("[cron:refresh-airbnb-listings] fatos da estadia", err);
           }
-          return Response.json({ ok: true, ...covers, listingsChanged, channex, hostApi, reservationFacts });
+          return Response.json({ ok: true, ...covers, listingsChanged, listingsFailed, channex, hostApi, reservationFacts });
         } catch (err) {
           console.error("[cron:refresh-airbnb-listings]", err);
           return Response.json({ ok: false }, { status: 500 });

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const { sync, covers, scrape, hostApi } = vi.hoisted(() => ({
   sync: vi.fn(),
   covers: vi.fn(async () => ({ covers: 0 })),
-  scrape: vi.fn(async () => ({ changed: false })),
+  scrape: vi.fn(async () => ({ ok: true, changed: false })),
   hostApi: vi.fn(async () => ({ checked: 1, updated: 1, failed: 0 })),
 }));
 

@@ -71,25 +71,48 @@ const brl = (v: unknown) => (typeof v === "number" ? `R$ ${v.toFixed(2).replace(
 export const FEE_LABEL: Record<string, string> = {
   PASS_THROUGH_CLEANING_FEE: "Taxa de limpeza",
   PASS_THROUGH_SHORT_TERM_CLEANING_FEE: "Taxa de limpeza para estadias curtas",
-  PASS_THROUGH_PET_FEE: "Taxa de pet",
-  PASS_THROUGH_MANAGEMENT_FEE: "Taxa de gestão/administração",
+  PASS_THROUGH_PET_FEE: "Taxa pet",
+  PASS_THROUGH_MANAGEMENT_FEE: "Taxa de administração / gestão",
+  PASS_THROUGH_COMMUNITY_FEE: "Taxa comunitária / condomínio",
   PASS_THROUGH_RESORT_FEE: "Taxa de resort",
   PASS_THROUGH_LINEN_FEE: "Taxa de roupa de cama",
-  PASS_THROUGH_COMMUNITY_FEE: "Taxa comunitária/condomínio",
 };
 const PERIOD: Record<string, string> = { PER_BOOKING: "por reserva", PER_NIGHT: "por noite" };
 const CHARGE: Record<string, string> = { PER_GROUP: "por grupo", PER_PET: "por pet", PER_PERSON: "por hóspede" };
 
-/** Taxa desconhecida (`PASS_THROUGH_NOVA_TAXA`) vira "Taxa nova taxa": nunca o código cru. */
-const feeLabel = (type: unknown) => {
-  const t = String(type ?? "").trim();
-  if (FEE_LABEL[t]) return FEE_LABEL[t];
-  const words = t.replace(/^PASS_THROUGH_/, "").replace(/_FEE$/, "").replace(/_/g, " ").toLowerCase().trim();
-  return words ? `Taxa ${words}` : "Taxa do anúncio";
+/** Palavras comuns dos tipos de taxa, para o nome de uma taxa nova sair em português. */
+const FEE_WORD: Record<string, string> = {
+  CLEANING: "limpeza", SHORT: "curta", TERM: "", PET: "pet", MANAGEMENT: "administração", COMMUNITY: "comunitária",
+  RESORT: "resort", LINEN: "roupa de cama", SERVICE: "serviço", BOOKING: "reserva", ELECTRICITY: "energia",
+  WATER: "água", GAS: "gás", HEATING: "aquecimento", PARKING: "estacionamento", TOURIST: "turística", CITY: "municipal",
+  TAX: "imposto", AMENITY: "comodidades", POOL: "piscina", TOWEL: "toalhas", LAUNDRY: "lavanderia", EXTRA: "extra",
+  GUEST: "hóspede", ADDITIONAL: "adicional", EARLY: "antecipado", LATE: "tardio", CHECKIN: "check-in", CHECKOUT: "check-out",
+  INTERNET: "internet", KEY: "chave", ADMIN: "administração", ADMINISTRATIVE: "administrativa", MAINTENANCE: "manutenção",
 };
-/** "Taxa de pet: R$ 50,00 por reserva, por pet" — valor, período e tipo de cobrança. */
-export function feeLine(f: Record<string, any>): string | null {
-  const value = brl(typeof f.amount === "string" && f.amount.trim() ? Number(f.amount) : f.amount);
+/**
+ * Nome legível de qualquer taxa `PASS_THROUGH_*`: as conhecidas pelo `FEE_LABEL`; as demais sem o prefixo, sem `_FEE`,
+ * com sublinhados virando espaços e as palavras comuns traduzidas ("PASS_THROUGH_PARKING_FEE" → "Taxa de estacionamento").
+ */
+export function feeLabel(type: unknown): string {
+  const t = String(type ?? "").trim().toUpperCase();
+  if (FEE_LABEL[t]) return FEE_LABEL[t];
+  const words = t.replace(/^PASS_THROUGH_/, "").replace(/_?FEE$/, "").split(/[_\s]+/).filter(Boolean)
+    .map((w) => FEE_WORD[w] ?? w.toLowerCase()).filter(Boolean);
+  return words.length ? `Taxa de ${words.join(" ")}` : "Taxa do anúncio";
+}
+
+/** Valor na moeda do anúncio: R$ para BRL (ou sem moeda informada); outras moedas com o código ("USD 10,00"). */
+export function money(v: unknown, currency?: unknown): string | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return null;
+  const code = typeof currency === "string" && /^[A-Za-z]{3}$/.test(currency.trim()) ? currency.trim().toUpperCase() : "BRL";
+  const txt = n.toFixed(2).replace(".", ",");
+  return code === "BRL" ? `R$ ${txt}` : `${code} ${txt}`;
+}
+
+/** "Taxa pet: R$ 50,00 por reserva, por pet" — valor, período e tipo de cobrança. */
+export function feeLine(f: Record<string, any>, currency?: unknown): string | null {
+  const value = money(f.amount, currency);
   if (!value) return null;
   const rest = [PERIOD[f.charge_period] ?? null, CHARGE[f.charge_type] ?? null].filter(Boolean).join(", ");
   return `${feeLabel(f.fee_type)}: ${value}${rest ? ` ${rest}` : ""}`;
@@ -204,7 +227,7 @@ export function normalizeListing(meta: Record<string, unknown>, s: Record<string
     discount(p.weekly_price_factor) ? `Desconto semanal: ${discount(p.weekly_price_factor)}` : null,
     discount(p.monthly_price_factor) ? `Desconto mensal: ${discount(p.monthly_price_factor)}` : null,
     p.security_deposit ? `Caução: ${brl(p.security_deposit)}` : null,
-    ...(Array.isArray(p.standard_fees) ? (p.standard_fees as Array<Record<string, any>>) : []).map((f) => (f && typeof f === "object" ? feeLine(f) : null)),
+    ...(Array.isArray(p.standard_fees) ? (p.standard_fees as Array<Record<string, any>>) : []).map((f) => (f && typeof f === "object" ? feeLine(f, p.listing_currency ?? p.currency) : null)),
   ]);
   add("estadia", "Estadia mínima, máxima e antecedência", [
     a.default_min_nights ? `Mínimo padrão: ${a.default_min_nights} noite(s)` : null,

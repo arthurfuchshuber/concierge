@@ -46,15 +46,15 @@ describe("Channex: taxas, descontos e regras de estadia no Dossiê", () => {
     const p = fact("precos");
     expect(p).toContain("Taxa de limpeza: R$ 120,00 por reserva, por grupo");
     expect(p).toContain("Taxa de limpeza para estadias curtas: R$ 60,00 por reserva, por grupo");
-    expect(p).toContain("Taxa de pet: R$ 50,00 por reserva, por pet");
-    expect(p).toContain("Taxa de gestão/administração: R$ 35,50 por noite, por hóspede");
-    expect(p).toContain("Taxa comunitária/condomínio: R$ 20,00 por reserva, por grupo");
+    expect(p).toContain("Taxa pet: R$ 50,00 por reserva, por pet");
+    expect(p).toContain("Taxa de administração / gestão: R$ 35,50 por noite, por hóspede");
+    expect(p).toContain("Taxa comunitária / condomínio: R$ 20,00 por reserva, por grupo");
     expect(p).toContain("Taxa de roupa de cama: R$ 15,00 por reserva, por grupo");
     expect(p).not.toMatch(/PASS_THROUGH/);
   });
 
   it("taxa desconhecida nunca aparece como código cru; valor ausente não vira linha", () => {
-    expect(feeLine({ fee_type: "PASS_THROUGH_NEW_THING_FEE", amount: 10, charge_period: "PER_BOOKING" })).toBe("Taxa new thing: R$ 10,00 por reserva");
+    expect(feeLine({ fee_type: "PASS_THROUGH_NEW_THING_FEE", amount: 10, charge_period: "PER_BOOKING" })).toBe("Taxa de new thing: R$ 10,00 por reserva");
     expect(feeLine({ fee_type: "PASS_THROUGH_PET_FEE" })).toBeNull();
   });
 
@@ -126,9 +126,9 @@ describe("Dossiê: projeção das taxas e tarefas do anúncio", () => {
       expect(r.removesRow, k).toBe(false);
       expect(r.au, k).toBe("P");
     }
-    expect(row(src(), "f:taxa_de_gestao")!.raw).toBe("Taxa de gestão/administração: R$ 35,50 por noite, por hóspede");
+    expect(row(src(), "f:taxa_de_gestao")!.raw).toBe("Taxa de administração / gestão: R$ 35,50 por noite, por hóspede");
     expect(row(src(), "f:caucao")!.section).toBe(4);
-    expect(row(src(), "f:outras_taxas_do_anuncio")!.raw).toBe("Taxa comunitária/condomínio: R$ 20,00 por reserva, por grupo\nTaxa de roupa de cama: R$ 15,00 por reserva, por grupo");
+    expect(row(src(), "f:outras_taxas_do_anuncio")!.raw).toBe("Taxa comunitária / condomínio: R$ 20,00 por reserva, por grupo\nTaxa de roupa de cama: R$ 15,00 por reserva, por grupo");
   });
 
   it("tarefas de check-out do anúncio: linha própria, somente leitura, com a observação da origem", () => {
