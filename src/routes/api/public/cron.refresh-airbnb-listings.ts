@@ -24,8 +24,10 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
         try {
           const { refreshAllListingCovers } = await import("@/lib/airbnb-cover.server");
           const covers = await refreshAllListingCovers();
-          // Releitura diária do anúncio público (custo zero): capacidade, cômodos, regras,
-          // segurança, descrição e comodidades. Só regrava/reindexa quando algo mudou.
+          // Releitura do anúncio público 4x ao dia (custo zero): capacidade, cômodos, regras, horário de
+          // silêncio, tarefas de saída, comodidades por categoria, galeria completa, coordenadas e selos.
+          // Sempre reaplica no Dossiê (`onlyIfChanged: false`): é também o reparo retroativo de todos os
+          // imóveis já sincronizados quando o parser ganha campos novos.
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { scrapePublicListingForProperty } = await import("@/lib/channex-listing.server");
           const { data } = await supabaseAdmin
@@ -35,7 +37,7 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
             .is("sync_paused_at", null);
           let listingsChanged = 0;
           for (const r of (data ?? []) as Array<{ property_id: string }>) {
-            const res = await scrapePublicListingForProperty(r.property_id, { onlyIfChanged: true }).catch(() => null);
+            const res = await scrapePublicListingForProperty(r.property_id, { onlyIfChanged: false }).catch(() => null);
             if (res?.changed) listingsChanged++;
           }
           // API oficial do anfitrião (19/11/2026): endereço, coordenadas, cômodos, fotos e tarefas de

@@ -6,6 +6,12 @@
 
 type PublicRoom = { room: string; beds: string };
 
+/** Foto da galeria completa (`mediaTour`): URL original sem parâmetro de redimensionamento. */
+export type PublicPhoto = { url: string; room: string | null; caption: string | null };
+/** Comodidades na categoria oficial do anúncio, com as ausências declaradas (`available: false`). */
+export type PublicAmenityCategory = { category: string; items: Array<{ name: string; available: boolean }> };
+export type PublicCategoryRating = { category: string; rating: string };
+
 export type PublicListing = {
   descriptions: string[];
   amenities: string[];
@@ -23,6 +29,22 @@ export type PublicListing = {
   /** Segurança e propriedade, uma por linha. */
   safety?: string | null;
   cover?: string | null;
+  /** Galeria completa por cômodo (`pdpPresentation.mediaTour.stops[].items[]`). */
+  photos?: PublicPhoto[];
+  /** Comodidades agrupadas (`pdpPresentation.amenities.seeAllAmenitiesGroups[]`). */
+  amenityCategories?: PublicAmenityCategory[];
+  latitude?: number | null;
+  longitude?: number | null;
+  isGuestFavorite?: boolean | null;
+  categoryRatings?: PublicCategoryRating[];
+  /** Destaques do anúncio (ex.: "Self check-in"). */
+  highlights?: string[];
+  /** Horário de silêncio declarado nas regras (ex.: "22:00 - 08:00"). */
+  quietHours?: string | null;
+  /** Tarefas da seção "Antes do checkout" das regras. */
+  checkoutTasks?: string[];
+  /** Rede/senha do Wi-Fi escritas em texto público (descrição ou regras), quando houver. */
+  detectedWifi?: { ssid: string; password: string } | null;
 };
 
 const stripHtml = (h: string) =>
@@ -96,6 +118,110 @@ function findPdp(root: any): any {
   return found;
 }
 
+const MAX_PHOTOS = 200;
+const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const txt = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : ugc(v)).replace(/\s+/g, " ").trim();
+/** URL de foto em resolução original: só https, sem `im_w`/parâmetros de redimensionamento. */
+export function originalPhotoUrl(raw: unknown): string | null {
+  const u = typeof raw === "string" ? raw.replace(/&amp;/g, "&").trim() : "";
+  if (!/^https:\/\/[^\s"'<>]+$/i.test(u)) return null;
+  return u.replace(/\?.*$/, "");
+}
+
+/** Galeria completa por cômodo. Tolerante a variações de forma (items/mediaItems, uri/baseUrl/url). */
+export function parseMediaTour(pdp: any): PublicPhoto[] {
+  const out: PublicPhoto[] = [];
+  const seen = new Set<string>();
+  const push = (img: any, room: string | null) => {
+    const url = originalPhotoUrl(img?.uri ?? img?.baseUrl ?? img?.url ?? img?.pictureUrl);
+    if (!url || seen.has(url) || out.length >= MAX_PHOTOS) return;
+    seen.add(url);
+    const caption = txt(img?.caption ?? img?.accessibilityLabel ?? img?.altText) || null;
+    out.push({ url, room, caption: caption ? caption.slice(0, 300) : null });
+  };
+  for (const stop of arr(pdp?.mediaTour?.stops)) {
+    const room = txt(stop?.name ?? stop?.title).slice(0, 80) || null;
+    for (const it of [...arr(stop?.items), ...arr(stop?.mediaItems)]) push(it?.image ?? it, room);
+  }
+  return out;
+}
+
+/** Comodidades na categoria oficial, com itens ausentes declarados. Itens repetidos na mesma categoria saem uma vez. */
+export function parseAmenityGroups(pdp: any): PublicAmenityCategory[] {
+  const out: PublicAmenityCategory[] = [];
+  for (const g of arr(pdp?.amenities?.seeAllAmenitiesGroups)) {
+    const category = txt(g?.title).slice(0, 80);
+    if (!category) continue;
+    const seen = new Set<string>();
+    const items: Array<{ name: string; available: boolean }> = [];
+    for (const it of [...arr(g?.items), ...arr(g?.amenities)]) {
+      const name = txt(it?.title ?? it?.name).slice(0, 120);
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      items.push({ name, available: it?.available !== false });
+    }
+    if (items.length) out.push({ category, items });
+  }
+  return out;
+}
+
+const coord = (v: unknown, lim: number): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+  return Number.isFinite(n) && Math.abs(n) <= lim && n !== 0 ? n : null;
+};
+
+function parseRatings(q: any): PublicCategoryRating[] {
+  const out: PublicCategoryRating[] = [];
+  for (const r of arr(q?.categoryRatings)) {
+    const category = txt(r?.label ?? r?.title ?? r?.localizedName ?? r?.category ?? r?.name).slice(0, 80);
+    const rating = txt(r?.localizedRating ?? r?.rating ?? r?.value).slice(0, 20);
+    if (category && rating) out.push({ category, rating });
+  }
+  return out;
+}
+
+const QUIET = /sil[eê]ncio|quiet hours|silencio/i;
+const BEFORE_CHECKOUT = /antes (do|de fazer o) (check-?out|sair)|before (you leave|check-?out)|antes de salir|antes del check-?out/i;
+
+/** Horário de silêncio e tarefas de "Antes do checkout" das regras do anúncio. */
+export function parseRuleExtras(rules: any): { quietHours: string | null; checkoutTasks: string[] } {
+  let quietHours: string | null = null;
+  const tasks: string[] = [];
+  for (const g of arr(rules?.groupItems)) {
+    const groupTitle = txt(g?.title);
+    const isCheckout = BEFORE_CHECKOUT.test(groupTitle);
+    for (const it of arr(g?.items)) {
+      const title = txt(it?.title);
+      const desc = stripHtml(ugc(it?.description)).replace(/\s+/g, " ").trim();
+      if (!quietHours && QUIET.test(title)) {
+        const inTitle = title.replace(/^[^:]*sil[eê]ncio[^:]*:?/i, "").replace(/^quiet hours:?/i, "").trim();
+        quietHours = (desc || inTitle || null)?.slice(0, 120) ?? null;
+      }
+      if (isCheckout && title) tasks.push((desc ? `${title}: ${desc}` : title).slice(0, 300));
+    }
+  }
+  return { quietHours, checkoutTasks: [...new Set(tasks)].slice(0, 30) };
+}
+
+const WIFI_RE =
+  /(?:wi-?fi|wireless|rede)(?:\s*\(?(?:rede|network|ssid|nome)\)?)?\s*[:=-]\s*["“]?([^\s"”/|,;]{2,64})["”]?\s*(?:[/|,;]|\n|\s)\s*(?:senha|password|pass|contrase[nñ]a|pw)\s*[:=-]\s*["“]?([^\s"”/|,;]{4,64})["”]?/i;
+
+/** Palavras que aparecem depois de "Wi-Fi:"/"Senha:" em frases comuns e nunca são rede/senha reais. */
+const WIFI_STOPWORDS =
+  /^(dispon[ií]vel|gratuit[oa]|gr[aá]tis|r[aá]pid[oa]|inclus[oa]|incluíd[oa]|enviad[oa]|fornecid[oa]|ser[aá]|ser|no|na|nos|via|pelo|pela|com|de|do|da|e|em|available|free|fast|included|provided|sent|will|in|on|at|the|by|disponible|gratis|incluido|enviada|enviado|ilimitad[oa]|unlimited|fibra|fiber|mbps|\d+mbps|\d+\s*mega)$/i;
+
+/** Detecção passiva de "Wi-Fi: <rede> / Senha: <senha>" em texto público. Nada é inventado: sem par completo, null. */
+export function detectWifi(texts: Array<string | null | undefined>): { ssid: string; password: string } | null {
+  for (const t of texts) {
+    if (!t) continue;
+    const m = WIFI_RE.exec(t);
+    const ssid = m?.[1]?.trim().replace(/[.:]+$/, "");
+    const password = m?.[2]?.trim().replace(/[.]+$/, "");
+    if (ssid && password && !WIFI_STOPWORDS.test(ssid) && !WIFI_STOPWORDS.test(password)) return { ssid, password };
+  }
+  return null;
+}
+
 export function parsePublicListingHtml(html: string): PublicListing | null {
   const m = html.match(/<script id="data-deferred-state-0"[^>]*>([\s\S]*?)<\/script>/);
   if (!m) return null;
@@ -151,6 +277,18 @@ export function parsePublicListingHtml(html: string): PublicListing | null {
     html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1]?.replace(/&amp;/g, "&") ?? null;
   const cover = coverRaw && /^https:\/\//.test(coverRaw) ? coverRaw.replace(/\?im_w=\d+.*$/, "") : null;
 
+  const photos = parseMediaTour(pdp);
+  const amenityCategories = parseAmenityGroups(pdp);
+  // Ausências declaradas nas categorias completam a lista de não oferecidas (sem repetir).
+  for (const c of amenityCategories) for (const it of c.items) if (!it.available) unavailable.add(it.name);
+  const loc = pdp.location ?? {};
+  const latitude = coord(loc.latitude ?? loc.lat, 90);
+  const longitude = coord(loc.longitude ?? loc.lng, 180);
+  const quality = pdp.quality ?? {};
+  const highlights = [...new Set(arr(pdp.highlights).map((h: any) => txt(h?.title ?? h).slice(0, 120)).filter(Boolean))].slice(0, 20);
+  const { quietHours, checkoutTasks } = parseRuleExtras(pdp.rules);
+  const houseRules = detailGroups(pdp.rules) || null;
+
   return {
     descriptions: [...descriptions],
     amenities: [...amenities],
@@ -158,8 +296,18 @@ export function parsePublicListingHtml(html: string): PublicListing | null {
     spaceType: spaceType || null,
     ...cap,
     roomsBeds,
-    houseRules: detailGroups(pdp.rules) || null,
+    houseRules,
     safety: detailGroups(pdp.safetyAndProperty) || null,
-    cover,
+    cover: cover ?? photos[0]?.url ?? null,
+    photos,
+    amenityCategories,
+    latitude: latitude != null && longitude != null ? latitude : null,
+    longitude: latitude != null && longitude != null ? longitude : null,
+    isGuestFavorite: typeof quality.isGuestFavorite === "boolean" ? quality.isGuestFavorite : null,
+    categoryRatings: parseRatings(quality),
+    highlights,
+    quietHours,
+    checkoutTasks,
+    detectedWifi: detectWifi([...descriptions, houseRules]),
   };
 }

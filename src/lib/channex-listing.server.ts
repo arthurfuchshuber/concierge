@@ -234,10 +234,54 @@ async function fetchPublicListing(listingId: string): Promise<PublicListing | nu
   return html ? parsePublicListingHtml(html) : null;
 }
 
+/** Slug da categoria oficial (`Cozinha e sala de jantar` → `cozinha_e_sala_de_jantar`), igual às chaves da API do anfitrião. */
+export function amenityCategorySlug(category: string): string {
+  return category
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+}
+
+/** Limite de legendas de foto no Dossiê (evita inchaço): só legendas úteis, sem repetir. */
+export const MAX_PHOTO_CAPTION_FACTS = 30;
+
+/** Legendas úteis: texto próprio (não só o nome do cômodo nem genéricas tipo "Imagem 3"), uma vez cada. */
+export function usefulPhotoCaptions(photos: PublicListing["photos"]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const ph of photos ?? []) {
+    const c = (ph.caption ?? "").trim();
+    if (c.length < 8 || /^(imagem|image|foto|photo|listing image)\s*\d*$/i.test(c)) continue;
+    if (ph.room && c.toLowerCase() === ph.room.toLowerCase()) continue;
+    const k = c.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(ph.room ? `• ${ph.room}: ${c}` : `• ${c}`);
+    if (out.length >= MAX_PHOTO_CAPTION_FACTS) break;
+  }
+  return out;
+}
+
 export function publicFacts(p: PublicListing): Fact[] {
   const out: Fact[] = [];
   p.descriptions.forEach((d, i) => out.push({ key: `descricao_${i}`, title: "Descrição do anúncio no Airbnb (inclui o que o hóspede recebe)", content: d }));
-  if (p.amenities.length) out.push({ key: "comodidades", title: "Comodidades oferecidas (anúncio Airbnb)", content: p.amenities.join("\n") });
+  const cats = p.amenityCategories ?? [];
+  if (cats.length) {
+    // Categoria oficial do anúncio: uma linha por comodidade oferecida; a lista plana deixa de repetir os mesmos itens.
+    const bySlug = new Map<string, { title: string; lines: string[] }>();
+    for (const c of cats) {
+      const slug = amenityCategorySlug(c.category);
+      const lines = c.items.filter((i) => i.available).map((i) => `• ${i.name}`);
+      if (!slug || !lines.length) continue;
+      const cur = bySlug.get(slug) ?? { title: c.category, lines: [] };
+      for (const l of lines) if (!cur.lines.includes(l)) cur.lines.push(l);
+      bySlug.set(slug, cur);
+    }
+    for (const [slug, v] of bySlug) out.push({ key: `comodidade_${slug}`, title: `Comodidades: ${v.title} (anúncio Airbnb)`, content: v.lines.join("\n") });
+  } else if (p.amenities.length) out.push({ key: "comodidades", title: "Comodidades oferecidas (anúncio Airbnb)", content: p.amenities.join("\n") });
   if (p.unavailable.length) out.push({ key: "comodidades_ausentes", title: "Comodidades NÃO oferecidas (anúncio Airbnb)", content: p.unavailable.join("\n") });
   const cap = [
     p.spaceType,
@@ -250,6 +294,58 @@ export function publicFacts(p: PublicListing): Fact[] {
   if (p.roomsBeds?.length) out.push({ key: "onde_dormir", title: "Onde você vai dormir (anúncio Airbnb)", content: p.roomsBeds.map((r) => `${r.room}: ${r.beds}`).join("\n") });
   if (p.houseRules) out.push({ key: "regras_publicas", title: "Regras da casa (anúncio Airbnb)", content: p.houseRules });
   if (p.safety) out.push({ key: "seguranca_publica", title: "Segurança e propriedade (anúncio Airbnb)", content: p.safety });
+  if (p.quietHours) out.push({ key: "horario_silencio", title: "Horário de silêncio (anúncio Airbnb)", content: p.quietHours });
+  if (p.checkoutTasks?.length) out.push({ key: "tarefas_checkout", title: "Antes do checkout (anúncio Airbnb)", content: p.checkoutTasks.map((t) => `• ${t}`).join("\n") });
+  const selos = [
+    p.isGuestFavorite ? "Anúncio é Preferido dos hóspedes" : null,
+    ...(p.categoryRatings ?? []).map((r) => `Nota de ${r.category}: ${r.rating}`),
+  ].filter(Boolean);
+  if (selos.length) out.push({ key: "selos_anuncio", title: "Selos e notas do anúncio (Airbnb)", content: selos.join("\n") });
+  if (p.highlights?.length) out.push({ key: "destaques_anuncio", title: "Destaques do anúncio (Airbnb)", content: p.highlights.map((h) => `• ${h}`).join("\n") });
+  const legendas = usefulPhotoCaptions(p.photos);
+  if (legendas.length) out.push({ key: "fotos_legendas", title: "Fotos do anúncio e o que mostram (Airbnb)", content: legendas.join("\n") });
+  return out;
+}
+
+/** Tarefas de saída do anúncio público em texto para `properties.checkout_instructions`. */
+export function publicCheckoutText(p: PublicListing | null | undefined): string | null {
+  const t = (p?.checkoutTasks ?? []).map((x) => `• ${x}`).join("\n").trim();
+  return t ? t.slice(0, 10_000) : null;
+}
+
+const validCoord = (v: unknown, lim: number) => typeof v === "number" && Number.isFinite(v) && v !== 0 && Math.abs(v) <= lim;
+
+/**
+ * Complemento do anúncio público aos campos nativos do imóvel (PURO, testável).
+ * Só preenche o que está vazio (coordenadas, instruções de saída, Wi-Fi) e só troca a galeria
+ * quando ela está vazia ou é inteira do Airbnb — fotos enviadas pelo usuário nunca são apagadas.
+ * A API do anfitrião, quando trouxe o mesmo campo (`patch`), sempre prevalece.
+ */
+export function publicPropertyPatch(
+  pub: PublicListing | null | undefined,
+  cur: { lat?: number | null; lng?: number | null; checkout_instructions?: string | null; wifi_ssid?: string | null; wifi_password?: string | null; gallery_images?: string[] | null },
+  patch: Record<string, unknown>,
+  hostHasPhotos: boolean,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!pub) return out;
+  if (!("lat" in patch) && !("lng" in patch) && !(validCoord(cur.lat, 90) && validCoord(cur.lng, 180)) && validCoord(pub.latitude, 90) && validCoord(pub.longitude, 180)) {
+    out["lat"] = pub.latitude;
+    out["lng"] = pub.longitude;
+  }
+  const co = publicCheckoutText(pub);
+  if (co && !("checkout_instructions" in patch) && !(cur.checkout_instructions ?? "").trim()) out["checkout_instructions"] = co;
+  const w = pub.detectedWifi;
+  if (w && !("wifi_ssid" in patch) && !("wifi_password" in patch) && !(cur.wifi_ssid ?? "").trim() && !(cur.wifi_password ?? "").trim()) {
+    out["wifi_ssid"] = w.ssid.slice(0, 120);
+    out["wifi_password"] = w.password.slice(0, 120);
+  }
+  const urls = (pub.photos ?? []).map((ph) => ph.url).filter(Boolean);
+  if (!hostHasPhotos && urls.length) {
+    const gallery = (cur.gallery_images ?? []).filter(Boolean);
+    const onlyAirbnb = gallery.every((u) => /muscache\.com\//.test(u));
+    if (onlyAirbnb && JSON.stringify(gallery) !== JSON.stringify(urls)) out["gallery_images"] = urls;
+  }
   return out;
 }
 
@@ -310,10 +406,16 @@ export async function applyListingToProperty(args: {
   if (args.pub) {
     patch["airbnb_description_full"] = args.pub.descriptions.join("\n\n").slice(0, 20_000);
     // Mesmo formato do editor do imóvel: { name, category, available }.
-    patch["airbnb_amenities"] = [
-      ...args.pub.amenities.map((name) => ({ name: name.slice(0, 120), category: null, available: true })),
-      ...args.pub.unavailable.map((name) => ({ name: name.slice(0, 120), category: null, available: false })),
-    ].slice(0, 300);
+    // Com as categorias oficiais do anúncio, cada item leva a sua categoria (ausências declaradas inclusive).
+    const cats = args.pub.amenityCategories ?? [];
+    patch["airbnb_amenities"] = (
+      cats.length
+        ? cats.flatMap((c) => c.items.map((i) => ({ name: i.name.slice(0, 120), category: c.category.slice(0, 80), available: i.available })))
+        : [
+            ...args.pub.amenities.map((name) => ({ name: name.slice(0, 120), category: null, available: true })),
+            ...args.pub.unavailable.map((name) => ({ name: name.slice(0, 120), category: null, available: false })),
+          ]
+    ).slice(0, 300);
     // Espaço, capacidade e cômodos (27/10/2026): o anúncio é soberano; ausente não zera o salvo.
     const pb = args.pub;
     if (pb.bedrooms != null) patch["airbnb_bedroom_count"] = Math.min(200, Math.round(pb.bedrooms));
@@ -363,6 +465,9 @@ export async function applyListingToProperty(args: {
       if (cover && fromAirbnb(cur.hero_image_url)) patch["hero_image_url"] = cover;
       if (cover && !(cur.gallery_images ?? []).filter(Boolean).length) patch["gallery_images"] = [cover];
     }
+    // Anúncio público (galeria completa, coordenadas, tarefas de saída, Wi-Fi escrito no texto): só no Dossiê
+    // do imóvel (`properties`), nunca no Guia Digital; só preenche o vazio e a API do anfitrião prevalece.
+    Object.assign(patch, publicPropertyPatch(args.pub, cur, patch, Boolean(args.host?.photos.length)));
   }
   if (Object.keys(patch).length) {
     const { error } = await supabaseAdmin.from("properties").update(patch as never).eq("id", args.propertyId);
