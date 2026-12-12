@@ -161,6 +161,73 @@ export async function fetchChannexCheckoutTasks(channelId: string, listingId: st
   return lines.length ? { raw, lines, payload } : null;
 }
 
+/**
+ * DETALHES OFICIAIS DO ANÚNCIO PELA AÇÃO DA CHANNEX (Fase 46, 12/12/2026): `GET /channels/:id/action/listing_details?listing_id=`
+ * devolve o objeto completo do anúncio autenticado com o Airbnb (Wi-Fi, check-in, tarefas de saída, manual da casa, fotos,
+ * cômodos, andar, coordenadas). É a fonte PRIMÁRIA dos dados do anfitrião; a API direta do Airbnb (token do canal, hoje
+ * mascarado) fica só como reserva. A resposta inteira vai sem filtro para `channex_raw_records` (`channel_listing_details`).
+ * Ids inválidos, erro da Channex ou resposta vazia ⇒ `null` (nada é apagado).
+ */
+export async function fetchChannexListingDetails(channelId: string, listingId: string): Promise<Record<string, any> | null> {
+  if (!/^[0-9a-f-]{8,}$/i.test(channelId) || !/^\d{3,}$/.test(listingId)) return null;
+  const json = await channexGet<{ data: { listing: Record<string, any> } }>(
+    `/channels/${channelId}/action/listing_details?listing_id=${encodeURIComponent(listingId)}`,
+  ).catch((e) => {
+    console.warn("[channex-listing-details]", listingId, e instanceof Error ? e.message : e);
+    return null;
+  });
+  const { listingDetailsNode } = await import("@/lib/airbnb-host-api");
+  const listing = listingDetailsNode(json);
+  if (!listing) return null;
+  const { saveRawRecords } = await import("@/lib/channex-raw.server");
+  await saveRawRecords([{ entity_type: "channel_listing_details", channex_id: listingId, parent_id: channelId, payload: json, source: "listing_details" }]).catch(
+    (e) => console.warn("[channex-listing-details] bruto", listingId, e instanceof Error ? e.message : e),
+  );
+  return listing;
+}
+
+/**
+ * Dados do anfitrião no formato canônico `HostListing`: 1º a ação `listing_details` da Channex; só se ela não responder,
+ * a API direta do Airbnb. Nunca lança.
+ */
+export async function fetchHostListingPreferChannex(channelId: string, listingId: string): Promise<HostListing | null> {
+  const details = await fetchChannexListingDetails(channelId, listingId).catch(() => null);
+  if (details) {
+    const { hostListingFromChannexDetails } = await import("@/lib/airbnb-host-api");
+    const h = hostListingFromChannexDetails(listingId, { data: { listing: details } });
+    if (h) return h;
+  }
+  const { fetchAirbnbHostListingData } = await import("@/lib/airbnb-host-api.server");
+  return fetchAirbnbHostListingData(channelId, listingId).catch((e) => {
+    console.warn("[host-listing] api do anfitrião", listingId, e instanceof Error ? e.message : e);
+    return null;
+  });
+}
+
+/**
+ * ENVIO DAS TAREFAS DE SAÍDA AO AIRBNB (Fase 46): `POST /channels/:id/action/update_checkout_tasks` com
+ * `{ listing_id, checkout_tasks }`. Lista de linhas vira o formato oficial (`buildCheckoutTasksPayload`). O formato do corpo
+ * segue o da leitura (`{ TIPO: { is_present, task_detail } }`); recusa da Channex volta como erro em linguagem simples.
+ */
+export async function updateChannexCheckoutTasks(
+  channelId: string,
+  listingId: string,
+  tasks: Record<string, any> | string[],
+): Promise<{ ok: boolean; error?: string; payload?: Record<string, any>; response?: unknown; status?: number | null }> {
+  if (!/^[0-9a-f-]{8,}$/i.test(channelId) || !/^\d{3,}$/.test(listingId)) return { ok: false, error: "Este anúncio não está conectado para receber alterações." };
+  const { buildCheckoutTasksPayload } = await import("@/lib/airbnb-host-api");
+  const payload = Array.isArray(tasks) ? buildCheckoutTasksPayload(tasks) : tasks;
+  const { channexRequest } = await import("@/lib/channex-ari.server");
+  const res = await channexRequest({
+    operation: "update_checkout_tasks",
+    method: "POST",
+    path: `/channels/${channelId}/action/update_checkout_tasks`,
+    body: { listing_id: listingId, checkout_tasks: payload },
+  });
+  if (!res.ok) return { ok: false, error: "O Airbnb não aceitou as tarefas de check-out agora. Tente de novo em instantes.", payload, response: res.json, status: res.status };
+  return { ok: true, payload, response: res.json, status: res.status };
+}
+
 /** Nó com a lista de tarefas em qualquer das formas conhecidas (`data`, `data.attributes`, `check_out_tasks`, `checkout_tasks`, `tasks`). */
 export function checkoutTasksNode(json: unknown): unknown {
   const seen = new Set<unknown>();
@@ -700,9 +767,8 @@ export async function syncAccountListing(args: {
   const [pub, freshHost] = await Promise.all([
     fetchPublicListing(args.listingId).catch(() => null),
     // API oficial do anfitrião já no ato da vinculação/importação (19/11/2026).
-    import("@/lib/airbnb-host-api.server")
-      .then((m) => m.fetchAirbnbHostListingData(args.channelId, args.listingId))
-      .catch((e) => (console.warn("[syncAccountListing] api do anfitrião", e), null)),
+    // Fase 46: ação `listing_details` da Channex primeiro (o imóvel já nasce com Wi-Fi, check-in e fotos); API direta só de reserva.
+    fetchHostListingPreferChannex(args.channelId, args.listingId).catch((e) => (console.warn("[syncAccountListing] dados do anfitrião", e), null)),
   ]);
   const host = freshHost ?? ((prevRow?.normalized as { host_listing?: HostListing } | undefined)?.host_listing ?? null);
   const facts = buildListingFacts(meta, rp.settings, pub, host);
@@ -799,9 +865,8 @@ export async function scrapePublicListingForProperty(propertyId: string, opts: {
  * cômodos, fotos e tarefas de saída, grava em `normalized.host_listing` + fatos do dossiê e
  * aplica nos campos nativos de `properties`. Somente GET no Airbnb; nada é enviado.
  */
-export async function backfillHostListings(opts: { propertyIds?: string[] } = {}): Promise<{ checked: number; updated: number; failed: number }> {
+export async function backfillHostListings(opts: { propertyIds?: string[]; concurrency?: number } = {}): Promise<{ checked: number; updated: number; failed: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { fetchAirbnbHostListingData } = await import("@/lib/airbnb-host-api.server");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let q: any = supabaseAdmin
     .from("property_listing_raw_data" as never)
@@ -812,33 +877,38 @@ export async function backfillHostListings(opts: { propertyIds?: string[] } = {}
   if (opts.propertyIds?.length) q = q.in("property_id", opts.propertyIds);
   const { data } = await q;
   type Row = { property_id: string; airbnb_listing_id: string; channex_channel_id: string; listing_meta?: Record<string, unknown>; raw_settings?: Record<string, any>; normalized?: Record<string, any> };
-  let checked = 0, updated = 0, failed = 0;
-  for (const r of (data ?? []) as Row[]) {
-    checked++;
-    try {
-      const host = await fetchAirbnbHostListingData(r.channex_channel_id, String(r.airbnb_listing_id));
-      if (!host) { failed++; continue; }
-      const norm = r.normalized ?? {};
-      const facts = mergeHostFacts((norm.facts ?? []) as Fact[], host);
-      await supabaseAdmin
-        .from("property_listing_raw_data" as never)
-        .update({ normalized: { ...norm, facts, host_listing: host }, updated_at: new Date().toISOString() } as never)
-        .eq("property_id", r.property_id);
-      await applyListingToProperty({
-        propertyId: r.property_id,
-        listingId: String(r.airbnb_listing_id),
-        meta: r.listing_meta ?? {},
-        settings: r.raw_settings ?? {},
-        pub: (norm.public_listing as PublicListing | null) ?? null,
-        host,
-      });
-      updated++;
-    } catch (e) {
+  const rows = (data ?? []) as Row[];
+  // Fase 46: fonte primária = ação `listing_details` da Channex, em lotes de 3 (mesmo controle do cron, Fase 44)
+  // para proteger o limite de chamadas; cada anúncio é isolado e falha só conta.
+  const { settleInChunks } = await import("@/lib/chunked-concurrency");
+  const results = await settleInChunks(rows, opts.concurrency ?? 3, async (r) => {
+    const host = await fetchHostListingPreferChannex(r.channex_channel_id, String(r.airbnb_listing_id));
+    if (!host) return false;
+    const norm = r.normalized ?? {};
+    const facts = mergeHostFacts((norm.facts ?? []) as Fact[], host);
+    await supabaseAdmin
+      .from("property_listing_raw_data" as never)
+      .update({ normalized: { ...norm, facts, host_listing: host }, updated_at: new Date().toISOString() } as never)
+      .eq("property_id", r.property_id);
+    await applyListingToProperty({
+      propertyId: r.property_id,
+      listingId: String(r.airbnb_listing_id),
+      meta: r.listing_meta ?? {},
+      settings: r.raw_settings ?? {},
+      pub: (norm.public_listing as PublicListing | null) ?? null,
+      host,
+    });
+    return true;
+  });
+  let updated = 0, failed = 0;
+  results.forEach((res, i) => {
+    if (res.status === "fulfilled" && res.value) updated++;
+    else {
       failed++;
-      console.error("[backfillHostListings]", r.property_id, e instanceof Error ? e.message : e);
+      if (res.status === "rejected") console.error("[backfillHostListings]", rows[i]?.property_id, res.reason instanceof Error ? res.reason.message : res.reason);
     }
-  }
-  return { checked, updated, failed };
+  });
+  return { checked: rows.length, updated, failed };
 }
 
 /** Releitura por evento: só relê o anúncio público se a última checagem passou de `LISTING_STALE_MS`. Custo zero. */

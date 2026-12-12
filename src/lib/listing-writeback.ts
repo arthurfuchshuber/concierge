@@ -49,6 +49,11 @@ export type ListingPatch = {
   pricing?: PricingPatch;
   published?: boolean;
   unpublish_reason?: string;
+  /**
+   * Tarefas de saída do anúncio (Fase 46), uma linha por tarefa como aparecem no Dossiê. Não é configuração do rate
+   * plan: vai pela ação `update_checkout_tasks` da Channex (`pushCheckoutTasks`), não por `buildWriteback`.
+   */
+  checkout_tasks?: string[];
 };
 
 export type WritebackRequest = {

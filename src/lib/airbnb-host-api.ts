@@ -226,7 +226,7 @@ export function parseRooms(raw: unknown): HostRoom[] {
 export function parsePhotos(raw: unknown): HostPhoto[] {
   const out: HostPhoto[] = [];
   for (const p of list(raw, "listing_photos")) {
-    const url = str(p.extra_medium_url ?? p.large_url ?? p.x_large_url ?? p.xl_picture_url ?? p.picture ?? p.url);
+    const url = str(p.extra_medium_url ?? p.large_url ?? p.x_large_url ?? p.xl_picture_url ?? p.picture ?? p.url ?? p.thumbnail_url);
     if (!url || !/^https:\/\//.test(url)) continue;
     out.push({ url, caption: str(p.caption), sortOrder: num(p.sort_order) ?? 9999, roomId: str(p.room_id) });
   }
@@ -308,6 +308,69 @@ export function parseHostListing(
     out.street || out.city || out.lat != null || out.directions || out.personCapacity != null ||
     out.rooms.length || out.photos.length || out.description || out.checkoutTasks.length || out.name || out.space || out.houseRules;
   return anything ? out : null;
+}
+
+/**
+ * ADAPTADOR DA AÇÃO `listing_details` DA CHANNEX (Fase 46, 12/12/2026): a Channex devolve o objeto completo do anúncio
+ * autenticado com o Airbnb (`data.listing`). Ele tem o MESMO formato da API do anfitrião (`wifi_network`, `check_in_option`,
+ * `check_out_tasks`, `house_manual`, `property_details`, `lat/lng/street/zipcode/city`), mais `images` e `rooms` embutidos;
+ * então passa pelo MESMO `parseHostListing` (uma regra só para as duas fontes). Pura, sem rede.
+ */
+export function listingDetailsNode(json: unknown): Record<string, any> | null {
+  if (!json || typeof json !== "object") return null;
+  const o = json as Record<string, any>;
+  const data = o.data && typeof o.data === "object" && !Array.isArray(o.data) ? (o.data as Record<string, any>) : null;
+  const cands = [data?.listing, data?.attributes?.listing, o.listing, data?.attributes, data];
+  for (const c of cands) if (c && typeof c === "object" && !Array.isArray(c) && Object.keys(c).length) return c as Record<string, any>;
+  return null;
+}
+
+export function hostListingFromChannexDetails(listingId: string, json: unknown, now = new Date()): HostListing | null {
+  const l = listingDetailsNode(json);
+  if (!l) return null;
+  const arr = (v: unknown) => (Array.isArray(v) ? v : []);
+  const images = arr(l.images ?? l.photos ?? l.listing_photos);
+  const rooms = arr(l.rooms ?? l.listing_rooms);
+  const descriptions = Array.isArray(l.listing_descriptions) ? { listing_descriptions: l.listing_descriptions } : l;
+  return parseHostListing(listingId, { listing: l, descriptions, rooms: { listing_rooms: rooms }, photos: { listing_photos: images } }, now);
+}
+
+/** Tipos oficiais de tarefa de saída do Airbnb, na ordem em que a tela do anúncio mostra. */
+export const CHECKOUT_TASK_TYPES = ["GATHER_TOWELS", "THROW_TRASH", "TURN_OFF_APPLIANCES", "LOCK_UP", "RETURN_KEYS", "STRIP_BEDS", "WASH_DISHES"] as const;
+
+/**
+ * Monta as tarefas de saída para o envio ao Airbnb (`update_checkout_tasks`) a partir das linhas do Dossiê: cada linha
+ * que é o rótulo de uma tarefa oficial liga aquele tipo (`is_present: true`); as oficiais ausentes ficam desligadas; o
+ * resto vira o texto livre de `ADDITIONAL_REQUESTS`. Mesmo formato que a leitura devolve (`{ TIPO: { is_present, task_detail } }`).
+ */
+export function buildCheckoutTasksPayload(
+  lines: string[],
+  current?: unknown,
+): Record<string, { is_present: boolean; task_detail?: string }> {
+  const norm = (t: string) => t.trim().toLowerCase().replace(/[.;!]+$/, "");
+  // Os tipos que o próprio anúncio já usa (lidos do Airbnb) têm preferência sobre os nomes padrão do mesmo rótulo
+  // (ex.: TURN_THINGS_OFF × TURN_OFF_APPLIANCES), para o envio falar a mesma língua da leitura.
+  const known = current && typeof current === "object" && !Array.isArray(current)
+    ? Object.keys(current as Record<string, unknown>).map((k) => k.toUpperCase()).filter((k) => k !== "ADDITIONAL_REQUESTS" && CHECKOUT_TASK_LABEL[k])
+    : [];
+  const byLabel = new Map<string, string>();
+  for (const k of CHECKOUT_TASK_TYPES) byLabel.set(norm(CHECKOUT_TASK_LABEL[k] ?? humanize(k)), k);
+  for (const k of known) byLabel.set(norm(CHECKOUT_TASK_LABEL[k]!), k);
+  const types = [...new Set(byLabel.values())];
+  const present = new Set<string>();
+  const extra: string[] = [];
+  for (const raw of lines) {
+    const line = raw.replace(/^\s*(?:[•\-*]|\d+[.)])\s*/, "").trim();
+    if (!line) continue;
+    const [head, ...rest] = line.split(":");
+    const key = byLabel.get(norm(line)) ?? byLabel.get(norm(head ?? ""));
+    if (key && (rest.length === 0 || !rest.join(":").trim())) present.add(key);
+    else extra.push(/^(pedidos adicionais|additional requests)$/i.test(norm(head ?? "")) && rest.length ? rest.join(":").trim() : line);
+  }
+  const out: Record<string, { is_present: boolean; task_detail?: string }> = {};
+  for (const k of types) out[k] = { is_present: present.has(k) };
+  out.ADDITIONAL_REQUESTS = extra.length ? { is_present: true, task_detail: extra.join("\n").slice(0, 2000) } : { is_present: false };
+  return out;
 }
 
 /** Endereço composto: rua, complemento e CEP (o CEP não tem coluna própria). */
@@ -1019,10 +1082,21 @@ export function hostFacts(h: HostListing | null | undefined): HostFact[] {
 
 /** Remove fatos antigos com as mesmas chaves e anexa os do anfitrião. */
 export function mergeHostFacts<T extends { key: string }>(facts: T[], h: HostListing | null | undefined): Array<T | HostFact> {
-  const extra = hostFacts(h);
+  const extra = hostFacts(h).map((f) => {
+    // Fase 46: a API oficial vence em toda chave, exceto onde a página pública traz o que a API não expõe. Os selos e
+    // notas por quesito ("Preferido dos hóspedes", Limpeza 4,9…) só existem na página pública: somam-se aos da API.
+    if (!ENRICH_ONLY_KEYS.has(f.key)) return f;
+    const old = facts.find((x) => x.key === f.key) as (T & { content?: unknown }) | undefined;
+    const oldLines = typeof old?.content === "string" ? old.content.split("\n").filter(Boolean) : [];
+    const lines = [...new Set([...f.content.split("\n").filter(Boolean), ...oldLines])];
+    return { ...f, content: lines.join("\n") };
+  });
   const keys = new Set(extra.map((f) => f.key));
   return [...facts.filter((f) => !keys.has(f.key)), ...extra];
 }
+
+/** Chaves em que a página pública só ENRIQUECE a API oficial (as linhas se somam, nada é perdido). */
+const ENRICH_ONLY_KEYS: ReadonlySet<string> = new Set(["selos_anuncio"]);
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 

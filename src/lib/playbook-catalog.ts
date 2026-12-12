@@ -689,7 +689,7 @@ const BASE_FIELDS: FieldMeta[] = [
     "au": "G",
     "copy": false,
     "secret": false,
-    "obs": "Tarefas de check-out cadastradas no anúncio do Airbnb via Channex."
+    "obs": "Tarefas de check-out cadastradas no anúncio do Airbnb. Editar aqui atualiza o anúncio. A IA usa com o hóspede que tem reserva."
   },
   {
     "key": "regras_adicionais_da_casa",

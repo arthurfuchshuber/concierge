@@ -131,11 +131,12 @@ describe("Dossiê: projeção das taxas e tarefas do anúncio", () => {
     expect(row(src(), "f:outras_taxas_do_anuncio")!.raw).toBe("Taxa comunitária / condomínio: R$ 20,00 por reserva, por grupo\nTaxa de roupa de cama: R$ 15,00 por reserva, por grupo");
   });
 
-  it("tarefas de check-out do anúncio: linha própria, somente leitura, com a observação da origem", () => {
+  it("tarefas de check-out do anúncio: linha própria, editável com anúncio conectado (Fase 46), nunca excluível", () => {
     const r = row(src(), "f:checklist_de_saida_anuncio")!;
-    expect(r.edit).toBeNull();
+    expect(r.edit).toBe("textarea");
     expect(r.deletable).toBe(false);
-    expect(r.obs).toBe("Tarefas de check-out cadastradas no anúncio do Airbnb via Channex.");
+    expect(r.obs).toBe("Tarefas de check-out cadastradas no anúncio do Airbnb. Editar aqui atualiza o anúncio. A IA usa com o hóspede que tem reserva.");
+    expect(r.obs).not.toMatch(/channex/i);
     expect(r.raw).toContain("Deixe as chaves no cofre");
     // O checklist manual da equipe continua editável.
     expect(row(src(), "f:checklist_de_saida")!.edit).toBe("textarea");
