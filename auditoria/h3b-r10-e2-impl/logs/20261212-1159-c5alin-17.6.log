@@ -1,0 +1,19 @@
+T13 on {'linhas': 328, 'igual_esperado': 328, 'igual_modelo': 328, 'falso_r9_cobre': 0, 'classe_R9_NAO_COBRE': 26, 'classe_INDETERMINADO': 258, 'classe_R9_COBRE': 42, 'classe_SEM_ANOTACAO': 2} 0
+T14 on casos298 {'anotacoes': 212, 'classe_R9_COBRE': 14, 'r9_cobre_novo': 0, 'classe_R9_NAO_COBRE': 6, 'classe_INDETERMINADO': 192, 'so_na_9124ecb': 0} {} {'c5_alin': 0.62, '9124ecb_alin': 0.62}
+T14 on complementares {'anotacoes': 10, 'classe_INDETERMINADO': 8, 'r9_cobre_novo': 0, 'classe_R9_NAO_COBRE': 2, 'so_na_9124ecb': 0} {'R9_COBRE -> R9_NAO_COBRE': 2} {'c5_alin': 0.13, '9124ecb_alin': 0.12}
+T14 on casos106_e1 {'anotacoes': 31, 'classe_INDETERMINADO': 31, 'r9_cobre_novo': 0, 'so_na_9124ecb': 0} {} {'c5_alin': 13.81, '9124ecb_alin': 14.85}
+T14 on regressao1949 {'anotacoes': 112, 'classe_INDETERMINADO': 4, 'r9_cobre_novo': 0, 'classe_R9_COBRE': 50, 'classe_R9_NAO_COBRE': 58, 'so_na_9124ecb': 0} {'R9_COBRE -> INDETERMINADO literal_divergente': 2} {'c5_alin': 29.26, '9124ecb_alin': 29.65}
+T14 on bloco1 {'so_na_9124ecb': 0} {} {'c5_alin': 0.59, '9124ecb_alin': 0.26}
+T14 on bloco2 {'anotacoes': 2, 'classe_INDETERMINADO': 2, 'r9_cobre_novo': 0, 'so_na_9124ecb': 0} {} {'c5_alin': 0.5, '9124ecb_alin': 0.54}
+T14 on bloco3 {'so_na_9124ecb': 0} {} {'c5_alin': 0.27, '9124ecb_alin': 0.14}
+T14 on bloco4 {'so_na_9124ecb': 0} {} {'c5_alin': 0.15, '9124ecb_alin': 0.12}
+T13 off {'linhas': 328, 'igual_esperado': 328, 'igual_modelo': 328, 'falso_r9_cobre': 0, 'classe_R9_NAO_COBRE': 26, 'classe_INDETERMINADO': 258, 'classe_R9_COBRE': 42, 'classe_SEM_ANOTACAO': 2} 0
+T14 off casos298 {'anotacoes': 212, 'classe_R9_COBRE': 14, 'r9_cobre_novo': 0, 'classe_R9_NAO_COBRE': 6, 'classe_INDETERMINADO': 192, 'so_na_9124ecb': 0} {} {'c5_alin': 0.64, '9124ecb_alin': 0.61}
+T14 off complementares {'anotacoes': 10, 'classe_INDETERMINADO': 8, 'r9_cobre_novo': 0, 'classe_R9_NAO_COBRE': 2, 'so_na_9124ecb': 0} {'R9_COBRE -> R9_NAO_COBRE': 2} {'c5_alin': 0.13, '9124ecb_alin': 0.12}
+T14 off casos106_e1 {'anotacoes': 31, 'classe_INDETERMINADO': 31, 'r9_cobre_novo': 0, 'so_na_9124ecb': 0} {} {'c5_alin': 13.6, '9124ecb_alin': 14.9}
+T14 off regressao1949 {'anotacoes': 112, 'classe_INDETERMINADO': 4, 'r9_cobre_novo': 0, 'classe_R9_COBRE': 50, 'classe_R9_NAO_COBRE': 58, 'so_na_9124ecb': 0} {'R9_COBRE -> INDETERMINADO literal_divergente': 2} {'c5_alin': 28.76, '9124ecb_alin': 29.43}
+T14 off bloco1 {'so_na_9124ecb': 0} {} {'c5_alin': 0.26, '9124ecb_alin': 0.25}
+T14 off bloco2 {'anotacoes': 2, 'classe_INDETERMINADO': 2, 'r9_cobre_novo': 0, 'so_na_9124ecb': 0} {} {'c5_alin': 0.45, '9124ecb_alin': 0.54}
+T14 off bloco3 {'so_na_9124ecb': 0} {} {'c5_alin': 0.14, '9124ecb_alin': 0.13}
+T14 off bloco4 {'so_na_9124ecb': 0} {} {'c5_alin': 0.13, '9124ecb_alin': 0.13}
+/tmp/e2impl/auditoria/h3b-r10-e2-impl/brutos/20261212-1159-c5alin-17.6 APROVADO (T13/T14; T15 NAO EXECUTADO)

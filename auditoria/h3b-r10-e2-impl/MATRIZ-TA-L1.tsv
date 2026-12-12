@@ -51,3 +51,10 @@ TA-11	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrad
 TA-12	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
 TA-13	16.16 e 17.6	NÃO EXECUTADO	-	-	critério completo só com C1..C7 integrados (L2)
 TA-14	produção	NÃO EXECUTADO	-	-	fora do escopo autorizado (L3)
+C5/T13 casos congelados do ALIN (164 x 2 leituras)	16.16	APROVADO	brutos/20261212-0222-c5-16.16/resumo.json; T13-*	f09bca91	328/328 por sessão = esperado vigente e = alin_ref3; 0 falso R9_COBRE
+C5/T14 pares reais (8 populações)	16.16	APROVADO	brutos/20261212-0222-c5-16.16/resumo.json; T14-*	f09bca91	367 anotações por sessão = alin_ref3; 0 divergência de lexer; transições previstas CX05 e C01#157-sql; 0 R9_COBRE novo
+C5/T15 modo sombra (sb_resultado, sb_diag, anotações não ALIN)	16.16	APROVADO	brutos/20261212-0222-c5-16.16/resumo.json; T15-*	f09bca91	byte a byte 9124ecb x C5 nas 8 populações e 2 sessões
+C5 execução oficial completa (testa-c5.py)	17.6	NÃO EXECUTADO	brutos/20261212-0223-c5-17.6/ (parcial, INTERROMPIDA.md)	f09bca91	interrompida pelo reinício do ambiente (~04:00 UTC 12/12); concluído só T13 on e T14/T15 casos298/complementares on
+C5/T13 complementar declarada sem DIN (alternativa B)	17.6	APROVADO	brutos/20261212-1159-c5alin-17.6/resumo.json; T13-*	f09bca91 (teste 55b38fa7)	328/328 por sessão = esperado vigente e = alin_ref3; 0 falso R9_COBRE; lê só sb2_alin
+C5/T14 complementar declarada sem DIN (alternativa B)	17.6	APROVADO	brutos/20261212-1159-c5alin-17.6/resumo.json; T14-*	f09bca91 (teste 55b38fa7)	367 anotações por sessão = alin_ref3; 0 divergência de lexer; mesmas transições do 16.16; 0 R9_COBRE novo
+C5/T15 modo sombra	17.6	NÃO EXECUTADO	-	f09bca91	PENDENTE para a validação integrada de L2 (PERF-DIN-17); não inferido do 16.16

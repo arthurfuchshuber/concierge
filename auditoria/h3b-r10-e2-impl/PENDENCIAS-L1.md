@@ -25,7 +25,31 @@
 - R7 — modelo, código e testes do mesmo autor: verificação independente em L2.
 - R8 — execução duplicada e 1ª execução interrompida por erro do teste: evidências preservadas (097473f, 8e52ed3, b335439).
 
-## G-1 — arquivos fora da lista fechada (CONGELAMENTO-L1 §3, condição G)
-- `SUPERSEDE-T3-C4.md`, `formaliza-t3-c4.py` e `SUP-T3-C4.tsv` (ebc2f5f) não estão na lista fechada do §3. Foram criados
-  a pedido do avaliador para encerrar R1 (avaliação de C4, 12/12/2026); são só documento e derivação sobre brutos já
-  commitados, sem código do motor. Registrado aqui como exige a condição G; decisão: avaliador / L2.
+## G-1 — arquivos fora da lista fechada (CONGELAMENTO-L1 §3, condição G) — inventário completo para regularização
+
+Inventário mecânico de 12/12/2026 (`git ls-tree HEAD` da pasta × lista do CONGELAMENTO-L1 §3 + AJUSTES §3.3; commit de
+criação por `git log --diff-filter=A`). Nenhum arquivo fora de `auditoria/h3b-r10-e2-impl/` foi alterado. Os arquivos do
+L1.0 (alin_ref3.py, pc1r_l1_ref.py, casos-l1*.tsv, gera-casos-l1*.py, diferencia-modelo-l1.py,
+resultado-diferencia-modelo-l1.txt, CONGELAMENTO*, SHA256SUMS*) fazem parte do congelamento aprovado e não entram aqui.
+
+| arquivo | criado em | sha256 (16) | natureza | motivo |
+|---|---|---|---|---|
+| `c2sql.py` | 4700359 | 9884077f4da12f7a | gerador de código (C2) | trecho SQL da PC-1r gerado à parte e incluído por build-pc1.py; declarado no relatório de C2 |
+| `c3sql.py` | e6dc471 | f448eb989fc91302 | gerador de código (C3) | trecho SQL da PC1-I2; declarado no relatório de C3 |
+| `PENDENCIAS-L1.md` | 9fffee8 | (muda a cada registro) | documento | registro de pendências exigido pela regra 4 do AJUSTES §3 e pelo avaliador (REF-PC1R-01, R1–R8) |
+| `SUPERSEDE-T3-C4.md` | ebc2f5f | dc8c6b5c4fbd9f23 | documento | R1 da avaliação de C4 (pedido do avaliador) |
+| `formaliza-t3-c4.py` | ebc2f5f | a7a19b515bf00ae7 | derivação sobre brutos (só leitura) | R1 |
+| `SUP-T3-C4.tsv` | ebc2f5f | 47eaa31694620af5 | saída de formaliza-t3-c4.py | R1 |
+| `testa-c5-alin17.py` | 55b38fa | 79f8418ee7273070 | teste (variante declarada) | alternativa B do parecer de C5 (17.6 sem DIN) |
+| `brutos/20261212-0223-c5-17.6/INTERROMPIDA.md` | a3acd785 | 4c657e43cba1c8a3 | nota escrita à mão DENTRO de brutos/ | registra a interrupção ambiental; fere a regra 2 do AJUSTES §3 (brutos só com saídas geradas). Os brutos em si não foram tocados (SHA256SUMS cobre a nota e os arquivos gerados) |
+
+Proposta de regularização (decisão do avaliador): (1) aprovar esta lista como adendo formal à lista fechada, sem editar
+os documentos congelados; (2) `verifica-l1.sh` (L1.2) passa a aceitar exatamente estes nomes, com os sha256 finais
+conferidos no congelamento do código; (3) daqui em diante, nota de interrupção vai para `logs/`, não para `brutos/`;
+(4) qualquer arquivo novo fora da lista volta a ser registrado aqui ANTES do commit que o cria.
+
+## PERF-DIN-17 — desempenho da DIN (sb2_din, E2 já aprovada) no PG 17.6
+- Medido em C5 (casos106 da E1, sombra 9124ecb, jit off): sb2_din 90,5 s no 16.16 e mais de 150 s no 17.6 (limite);
+  a E1 sozinha leva 3 s nos dois. Fora do escopo de C5 (o ALIN não muda a DIN). Risco para TA-12/TA-13 (produção 17.6).
+- Decisão do avaliador (parecer de C5): investigação específica, fora de C5; o T15 das populações pesadas no 17.6 fica
+  PENDENTE para a validação integrada de L2 e não pode ser inferido do 16.16.

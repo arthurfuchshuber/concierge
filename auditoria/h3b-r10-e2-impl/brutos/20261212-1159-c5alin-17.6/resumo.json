@@ -1,0 +1,304 @@
+{
+ "RESULTADO": "APROVADO (T13/T14; T15 NAO EXECUTADO)",
+ "T13": {
+  "off": {
+   "contagem": {
+    "classe_INDETERMINADO": 258,
+    "classe_R9_COBRE": 42,
+    "classe_R9_NAO_COBRE": 26,
+    "classe_SEM_ANOTACAO": 2,
+    "falso_r9_cobre": 0,
+    "igual_esperado": 328,
+    "igual_modelo": 328,
+    "linhas": 328
+   },
+   "falhas": [],
+   "tempo_s": 1.82
+  },
+  "on": {
+   "contagem": {
+    "classe_INDETERMINADO": 258,
+    "classe_R9_COBRE": 42,
+    "classe_R9_NAO_COBRE": 26,
+    "classe_SEM_ANOTACAO": 2,
+    "falso_r9_cobre": 0,
+    "igual_esperado": 328,
+    "igual_modelo": 328,
+    "linhas": 328
+   },
+   "falhas": [],
+   "tempo_s": 1.8
+  }
+ },
+ "T14": {
+  "off": {
+   "bloco1": {
+    "contagem": {
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "bloco2": {
+    "contagem": {
+     "anotacoes": 2,
+     "classe_INDETERMINADO": 2,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "bloco3": {
+    "contagem": {
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "bloco4": {
+    "contagem": {
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "casos106_e1": {
+    "contagem": {
+     "anotacoes": 31,
+     "classe_INDETERMINADO": 31,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "casos298": {
+    "contagem": {
+     "anotacoes": 212,
+     "classe_INDETERMINADO": 192,
+     "classe_R9_COBRE": 14,
+     "classe_R9_NAO_COBRE": 6,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "complementares": {
+    "contagem": {
+     "anotacoes": 10,
+     "classe_INDETERMINADO": 8,
+     "classe_R9_NAO_COBRE": 2,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {
+     "R9_COBRE -> R9_NAO_COBRE": 2
+    }
+   },
+   "regressao1949": {
+    "contagem": {
+     "anotacoes": 112,
+     "classe_INDETERMINADO": 4,
+     "classe_R9_COBRE": 50,
+     "classe_R9_NAO_COBRE": 58,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {
+     "R9_COBRE -> INDETERMINADO literal_divergente": 2
+    }
+   }
+  },
+  "on": {
+   "bloco1": {
+    "contagem": {
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "bloco2": {
+    "contagem": {
+     "anotacoes": 2,
+     "classe_INDETERMINADO": 2,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "bloco3": {
+    "contagem": {
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "bloco4": {
+    "contagem": {
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "casos106_e1": {
+    "contagem": {
+     "anotacoes": 31,
+     "classe_INDETERMINADO": 31,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "casos298": {
+    "contagem": {
+     "anotacoes": 212,
+     "classe_INDETERMINADO": 192,
+     "classe_R9_COBRE": 14,
+     "classe_R9_NAO_COBRE": 6,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {}
+   },
+   "complementares": {
+    "contagem": {
+     "anotacoes": 10,
+     "classe_INDETERMINADO": 8,
+     "classe_R9_NAO_COBRE": 2,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {
+     "R9_COBRE -> R9_NAO_COBRE": 2
+    }
+   },
+   "regressao1949": {
+    "contagem": {
+     "anotacoes": 112,
+     "classe_INDETERMINADO": 4,
+     "classe_R9_COBRE": 50,
+     "classe_R9_NAO_COBRE": 58,
+     "r9_cobre_novo": 0,
+     "so_na_9124ecb": 0
+    },
+    "divergencias": [],
+    "transicoes_9124ecb_para_c5": {
+     "R9_COBRE -> INDETERMINADO literal_divergente": 2
+    }
+   }
+  }
+ },
+ "T15": "NAO_EXECUTADO (pendente L2)",
+ "bases": {
+  "h3b-r10-e1/sombra-e1.sql": "6771ac7d0195f650f053dfcace22e48c359e4117b4d92d0a067bd1476a50cb7f",
+  "h3b-r10-e2-revisao3/alin_ref3.py": "b46eb9b9e74a9a730281af86dd1038e8dab7d2af347e4a2b0ab1dfdcdfef43c9",
+  "h3b-r10-e2/sombra-e2.base.sql": "3d00d5465d2e53b27e79e13699b9cbd70c6c4f436eed21e66b80736d2fb79735"
+ },
+ "leitura_estatica_ce14": [
+  "::int@38",
+  "chr(@191",
+  "chr(@191",
+  "chr(@191",
+  "chr(@192",
+  "chr(@192",
+  "::bit@208",
+  "::bigint@208",
+  "chr(@283",
+  "::int@283",
+  "chr(@286",
+  "::int@286",
+  "convert_from(@288",
+  "chr(@635",
+  "::int@670",
+  "normalize(@878",
+  "::int@1609"
+ ],
+ "server_version_num": 170006,
+ "servidor": "17.6",
+ "sha256": {
+  "sombra-e2-impl.base.sql": "63f94b17f2ac0dd35d38c13a322d75ac1441d98f2af6029ea1df18f9196ec20b",
+  "testa-c5-alin17.py": "79f8418ee72730706923b5b353a0c1ec62ab2430f2434ea6612c5ca5b1f9ad8d",
+  "testa-c5.py": "e0d7a8f391df2864decc0fe2be243ef65663f653f69525a0f67697ea4816b4b3"
+ },
+ "sha256_sombra_9124ecb": "6058bc8b234a184000cda2e7ec708528d26b77f2344edf8ea07848ba850ba846",
+ "sha256_sombra_gerada": "a82848db5553d1b46bd0e9472291e71bc49131760fecda352eaa93b8a8f6c47b",
+ "tempos_s": {
+  "off": {
+   "bloco1": {
+    "9124ecb_alin": 0.25,
+    "c5_alin": 0.26
+   },
+   "bloco2": {
+    "9124ecb_alin": 0.54,
+    "c5_alin": 0.45
+   },
+   "bloco3": {
+    "9124ecb_alin": 0.13,
+    "c5_alin": 0.14
+   },
+   "bloco4": {
+    "9124ecb_alin": 0.13,
+    "c5_alin": 0.13
+   },
+   "casos106_e1": {
+    "9124ecb_alin": 14.9,
+    "c5_alin": 13.6
+   },
+   "casos298": {
+    "9124ecb_alin": 0.61,
+    "c5_alin": 0.64
+   },
+   "complementares": {
+    "9124ecb_alin": 0.12,
+    "c5_alin": 0.13
+   },
+   "regressao1949": {
+    "9124ecb_alin": 29.43,
+    "c5_alin": 28.76
+   }
+  },
+  "on": {
+   "bloco1": {
+    "9124ecb_alin": 0.26,
+    "c5_alin": 0.59
+   },
+   "bloco2": {
+    "9124ecb_alin": 0.54,
+    "c5_alin": 0.5
+   },
+   "bloco3": {
+    "9124ecb_alin": 0.14,
+    "c5_alin": 0.27
+   },
+   "bloco4": {
+    "9124ecb_alin": 0.12,
+    "c5_alin": 0.15
+   },
+   "casos106_e1": {
+    "9124ecb_alin": 14.85,
+    "c5_alin": 13.81
+   },
+   "casos298": {
+    "9124ecb_alin": 0.62,
+    "c5_alin": 0.62
+   },
+   "complementares": {
+    "9124ecb_alin": 0.12,
+    "c5_alin": 0.13
+   },
+   "regressao1949": {
+    "9124ecb_alin": 29.65,
+    "c5_alin": 29.26
+   }
+  }
+ },
+ "variante": "complementar declarada, alternativa B (sem sb2_anot/DIN; T15 pendente L2)"
+}
