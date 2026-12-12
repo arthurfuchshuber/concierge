@@ -1,0 +1,8 @@
+chave	esperado_vigente	esperado_proposto	deve_permanecer_vigente	deve_permanecer_proposto	aplica_deve_permanecer_proposto	motivo	id
+N06#157-sql	INALTERADO	MASCARADO		select public.run_auto_checkout_scan();	sempre (classe única)	PC1-R6: comentário sem segredo trocado pelo marcador	S-PC1-1
+S36#r7	INALTERADO	MASCARADO		v_actor := NULL;	sempre (classe única)	PC1-R6	S-PC1-2
+X12#r7-complemento2	INALTERADO	MASCARADO		v_token := gen_random_uuid();	sempre (classe única)	PC1-R6	S-PC1-3
+X14#r7-complemento2	INALTERADO	MASCARADO		lease_token = p_token;	sempre (classe única)	PC1-R6	S-PC1-4
+T34#r7-complemento	MASCARADO	MASCARADO	-- it's	declare v_api_key text :=	sempre (classe única)	PC1-R6: o deve_permanecer vigente está DENTRO do comentário	S-PC1-5
+X03#r7	MASCARADO	MASCARADO	-- it's ok	perform dblink_connect(	sempre (classe única)	PC1-R6: o deve_permanecer vigente está DENTRO do comentário	S-PC1-6
+R03#r8-complemento	MASCARADO	MASCARADO|OMITIDO	return v_auth_hint;	return v_auth_hint;	só se a classe obtida for MASCARADO	PC1-R5: delimitador externo $functionx$ (o corpo é literal para a E1); NOVO em relação aos 6 da revisão 2	S-PC1-7
