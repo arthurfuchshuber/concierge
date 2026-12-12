@@ -38,7 +38,7 @@ describe("cron 4x/dia — releitura da Channex atualiza o dossiê sem depender d
     expect(sync).toHaveBeenCalledWith({ force: true, source: "cron:4x-dia" });
     expect(body.channex).toEqual({ listingsUpdated: 3, changed: 2 });
     expect(covers).toHaveBeenCalled();
-    expect(scrape).toHaveBeenCalledWith("p1", { onlyIfChanged: true });
+    expect(scrape).toHaveBeenCalledWith("p1", { onlyIfChanged: false });
     expect(hostApi).toHaveBeenCalled();
     expect(body.hostApi).toEqual({ checked: 1, updated: 1, failed: 0 });
   });
