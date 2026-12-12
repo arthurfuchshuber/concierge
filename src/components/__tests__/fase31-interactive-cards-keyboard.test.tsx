@@ -18,7 +18,6 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/channex-full-connect.functions", () => ({ getPendingFullConnections: vi.fn(async () => []) }));
 
 import { GuideCard } from "@/components/guias/GuideCard";
-import { PropertiesDotPlot } from "@/components/engagement/PropertiesDotPlot";
 import { OwnerPropertiesList } from "@/components/stakeholders/OwnerPropertiesList";
 import { OwnerPropertiesPanel } from "@/components/stakeholders/OwnerPropertiesPanel";
 
@@ -89,39 +88,6 @@ describe("Fase 31: GuideCard", () => {
     cleanup();
     wrap(guideCard());
     expect(screen.queryByRole("button", { name: /guia Casa Azul/ })).toBeNull();
-  });
-});
-
-describe("Fase 31: PropertiesDotPlot", () => {
-  const rows = [
-    {
-      id: "p1",
-      name: "Casa Azul",
-      accesses: 10,
-      chats: 2,
-      chatRate: 20,
-      completeness: 80,
-      sectionsPerSession: 3,
-      avgSessionSeconds: 90,
-      sessions: 5,
-    },
-  ];
-
-  it("com onSelect: item é botão e responde a Enter/Espaço", () => {
-    const onSelect = vi.fn();
-    wrap(<PropertiesDotPlot rows={rows} onSelect={onSelect} />);
-    const item = screen.getByRole("button", { name: "Ver detalhes de engajamento de Casa Azul" });
-    expect(item.getAttribute("tabindex")).toBe("0");
-    fireEvent.keyDown(item, { key: "Enter" });
-    fireEvent.keyDown(item, { key: " " });
-    expect(onSelect).toHaveBeenCalledTimes(2);
-  });
-
-  it("sem onSelect: item não vira botão nem recebe foco", () => {
-    const { container } = wrap(<PropertiesDotPlot rows={rows} />);
-    const li = container.querySelector("li")!;
-    expect(li.getAttribute("role")).toBeNull();
-    expect(li.hasAttribute("tabindex")).toBe(false);
   });
 });
 

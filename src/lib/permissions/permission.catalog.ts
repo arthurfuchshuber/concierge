@@ -201,15 +201,6 @@ const ADMINISTRATIVO: Def[] = [
 
 /* ================================================================ ADMIN SAAS */
 
-const SAAS_ENGAJAMENTO: Def[] = [
-  page("admin.engajamento", "Engajamento", "/admin/engajamento", "Activity", 10,
-    "Panorama de uso dos guias pelos hóspedes."),
-  tab("admin.engajamento.panorama", "Panorama", 10),
-  tab("admin.engajamento.jornada", "Jornada", 20),
-  tab("admin.engajamento.conteudo", "Conteúdo", 30),
-  tab("admin.engajamento.hospedes", "Hóspedes", 40),
-];
-
 const SAAS_CLIENTES: Def[] = [
   page("admin.clientes", "Clientes", "/admin/clientes", "Users", 20,
     "Carteira de clientes, assinaturas e planos."),
@@ -231,10 +222,6 @@ const SAAS_RECOMENDACOES: Def[] = [
   tab("admin.recomendacoes-sigma.recomendacoes", "Recomendações", 20),
   tab("admin.recomendacoes-sigma.faqs", "FAQs", 30),
   tab("admin.recomendacoes-sigma.marketplace", "Marketplace", 40),
-  sub("admin.taxonomia", "Taxonomia", 60, { route: "/admin/taxonomia", parentSlug: "admin.recomendacoes-sigma" }),
-  act("admin.taxonomia.categorias", "Categorias", 10, { parentSlug: "admin.taxonomia" }),
-  act("admin.taxonomia.tags", "Etiquetas", 20, { parentSlug: "admin.taxonomia" }),
-  act("admin.taxonomia.mesclar", "Mesclar categorias", 30, { parentSlug: "admin.taxonomia" }),
 ];
 
 const SAAS_ADMINS: Def[] = [
@@ -276,7 +263,6 @@ const RAW_CATALOG: Def[] = [
   ...STAKEHOLDERS,
   ...ATENDIMENTO,
   ...ADMINISTRATIVO,
-  ...SAAS_ENGAJAMENTO,
   ...SAAS_CLIENTES,
   ...SAAS_RECOMENDACOES,
   ...SAAS_ADMINS,

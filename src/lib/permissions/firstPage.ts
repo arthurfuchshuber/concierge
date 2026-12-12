@@ -15,10 +15,8 @@ export const FIRST_PAGE_ORDER: Array<{ to: string; permission: string }> = [
   { to: "/admin/atendimento", permission: "tenant.atendimento" },
   { to: "/admin/administrativo", permission: "tenant.administrativo" },
   // Admin do SaaS (sem conta de cliente selecionada o menu do cliente fica oculto).
-  { to: "/admin/engajamento", permission: "admin.engajamento" },
   { to: "/admin/clientes", permission: "admin.clientes" },
   { to: "/admin/recomendacoes-sigma", permission: "admin.recomendacoes-sigma" },
-  { to: "/admin/taxonomia", permission: "admin.taxonomia" },
   { to: "/admin/admins", permission: "admin.admins" },
 ];
 

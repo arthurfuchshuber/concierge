@@ -81,7 +81,6 @@ const PAGE_PT: Array<[RegExp, string]> = [
   [/^\/admin\/guias?/, "Página Guias"],
   [/^\/admin\/atendimento/, "Central de Atendimento"],
   [/^\/admin\/hospedes/, "Página Hóspedes"],
-  [/^\/admin\/engajamento/, "Página Engajamento"],
   [/^\/admin\/administrativo/, "Página Administrativo"],
   [/^\/admin\/permissoes/, "Página Permissões"],
   [/^\/admin\/clientes/, "Página Clientes"],

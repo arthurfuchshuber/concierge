@@ -39,7 +39,6 @@ const CATCHES: Array<[string, string]> = [
   ["src/lib/airbnb-photos.server.ts", "malformed URL returns raw string"],
   ["src/lib/airbnb-public-parse.ts", "malformed state JSON returns null"],
   ["src/lib/airbnb.functions.ts", "malformed URL string returns false"],
-  ["src/lib/admin-ia-telemetry.ts", "invalid ISO timestamp falls back to dash"],
   ["src/lib/address-lookup.functions.ts", "address lookup failure allows manual input"],
   ["src/lib/airbnb-host-api.server.ts", "format lookup failure tries next format"],
   ["src/lib/channex-guest-identity.ts", "malformed JSON string returns null"],

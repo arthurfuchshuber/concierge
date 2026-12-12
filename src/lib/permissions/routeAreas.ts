@@ -20,10 +20,8 @@ export const ROUTE_PERMISSIONS: Array<{ prefix: string; permission: string }> = 
   // Membros da equipe: mesma permissão das operações `equipe.read`/`equipe.write`.
   { prefix: "/admin/equipe", permission: "tenant.administrativo.permissoes" },
   // Admin do SaaS
-  { prefix: "/admin/engajamento", permission: "admin.engajamento" },
   { prefix: "/admin/clientes", permission: "admin.clientes" },
   { prefix: "/admin/recomendacoes-sigma", permission: "admin.recomendacoes-sigma" },
-  { prefix: "/admin/taxonomia", permission: "admin.taxonomia" },
   { prefix: "/admin/admins", permission: "admin.admins" },
 ];
 

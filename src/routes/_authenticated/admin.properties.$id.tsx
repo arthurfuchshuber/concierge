@@ -2783,16 +2783,6 @@ export function RecGroup({
                     ))
                   )}
                 </div>
-                {isAdmin && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <Link to="/admin/taxonomia" className="text-xs">
-                        <Settings2 className="size-3.5" /> Taxonomia global (admin)
-                      </Link>
-                    </DropdownMenuItem>
-                  </>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

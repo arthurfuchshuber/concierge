@@ -34,18 +34,14 @@ import { Route as AuthenticatedAdminAprendizadosRouteImport } from './routes/_au
 import { Route as AuthenticatedAdminAssinaturaRouteImport } from './routes/_authenticated/admin.assinatura'
 import { Route as AuthenticatedAdminAtendimentoRouteImport } from './routes/_authenticated/admin.atendimento'
 import { Route as AuthenticatedAdminDashboardRouteImport } from './routes/_authenticated/admin.dashboard'
-import { Route as AuthenticatedAdminEngajamentoRouteImport } from './routes/_authenticated/admin.engajamento'
 import { Route as AuthenticatedAdminEquipeRouteImport } from './routes/_authenticated/admin.equipe'
 import { Route as AuthenticatedAdminGuiasRouteImport } from './routes/_authenticated/admin.guias'
 import { Route as AuthenticatedAdminHospedesRouteImport } from './routes/_authenticated/admin.hospedes'
-import { Route as AuthenticatedAdminHqRouteImport } from './routes/_authenticated/admin.hq'
-import { Route as AuthenticatedAdminIaRouteImport } from './routes/_authenticated/admin.ia'
 import { Route as AuthenticatedAdminIntegracoesRouteImport } from './routes/_authenticated/admin.integracoes'
 import { Route as AuthenticatedAdminJornadaOnboardingRouteImport } from './routes/_authenticated/admin.jornada-onboarding'
 import { Route as AuthenticatedAdminPrestadoresRouteImport } from './routes/_authenticated/admin.prestadores'
 import { Route as AuthenticatedAdminProprietariosRouteImport } from './routes/_authenticated/admin.proprietarios'
 import { Route as AuthenticatedAdminStakeholdersRouteImport } from './routes/_authenticated/admin.stakeholders'
-import { Route as AuthenticatedAdminTaxonomiaRouteImport } from './routes/_authenticated/admin.taxonomia'
 import { Route as ApiPublicChannexProcessarFilaRouteImport } from './routes/api/public/channex-processar-fila'
 import { Route as ApiPublicClicksignWebhookRouteImport } from './routes/api/public/clicksign-webhook'
 import { Route as ApiPublicGuestDocUploadRouteImport } from './routes/api/public/guest-doc-upload'
@@ -228,12 +224,6 @@ const AuthenticatedAdminDashboardRoute =
     path: '/dashboard',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminEngajamentoRoute =
-  AuthenticatedAdminEngajamentoRouteImport.update({
-    id: '/engajamento',
-    path: '/engajamento',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
 const AuthenticatedAdminEquipeRoute =
   AuthenticatedAdminEquipeRouteImport.update({
     id: '/equipe',
@@ -251,16 +241,6 @@ const AuthenticatedAdminHospedesRoute =
     path: '/hospedes',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminHqRoute = AuthenticatedAdminHqRouteImport.update({
-  id: '/hq',
-  path: '/hq',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
-const AuthenticatedAdminIaRoute = AuthenticatedAdminIaRouteImport.update({
-  id: '/ia',
-  path: '/ia',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
 const AuthenticatedAdminIntegracoesRoute =
   AuthenticatedAdminIntegracoesRouteImport.update({
     id: '/integracoes',
@@ -289,12 +269,6 @@ const AuthenticatedAdminStakeholdersRoute =
   AuthenticatedAdminStakeholdersRouteImport.update({
     id: '/stakeholders',
     path: '/stakeholders',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminTaxonomiaRoute =
-  AuthenticatedAdminTaxonomiaRouteImport.update({
-    id: '/taxonomia',
-    path: '/taxonomia',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const ApiPublicChannexProcessarFilaRoute =
@@ -609,18 +583,14 @@ export interface FileRoutesByFullPath {
   '/admin/assinatura': typeof AuthenticatedAdminAssinaturaRoute
   '/admin/atendimento': typeof AuthenticatedAdminAtendimentoRoute
   '/admin/dashboard': typeof AuthenticatedAdminDashboardRouteWithChildren
-  '/admin/engajamento': typeof AuthenticatedAdminEngajamentoRoute
   '/admin/equipe': typeof AuthenticatedAdminEquipeRoute
   '/admin/guias': typeof AuthenticatedAdminGuiasRoute
   '/admin/hospedes': typeof AuthenticatedAdminHospedesRoute
-  '/admin/hq': typeof AuthenticatedAdminHqRoute
-  '/admin/ia': typeof AuthenticatedAdminIaRoute
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/admin/jornada-onboarding': typeof AuthenticatedAdminJornadaOnboardingRoute
   '/admin/prestadores': typeof AuthenticatedAdminPrestadoresRoute
   '/admin/proprietarios': typeof AuthenticatedAdminProprietariosRoute
   '/admin/stakeholders': typeof AuthenticatedAdminStakeholdersRoute
-  '/admin/taxonomia': typeof AuthenticatedAdminTaxonomiaRoute
   '/api/public/channex-processar-fila': typeof ApiPublicChannexProcessarFilaRoute
   '/api/public/clicksign-webhook': typeof ApiPublicClicksignWebhookRoute
   '/api/public/guest-doc-upload': typeof ApiPublicGuestDocUploadRoute
@@ -695,18 +665,14 @@ export interface FileRoutesByTo {
   '/admin/aprendizados': typeof AuthenticatedAdminAprendizadosRoute
   '/admin/assinatura': typeof AuthenticatedAdminAssinaturaRoute
   '/admin/atendimento': typeof AuthenticatedAdminAtendimentoRoute
-  '/admin/engajamento': typeof AuthenticatedAdminEngajamentoRoute
   '/admin/equipe': typeof AuthenticatedAdminEquipeRoute
   '/admin/guias': typeof AuthenticatedAdminGuiasRoute
   '/admin/hospedes': typeof AuthenticatedAdminHospedesRoute
-  '/admin/hq': typeof AuthenticatedAdminHqRoute
-  '/admin/ia': typeof AuthenticatedAdminIaRoute
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/admin/jornada-onboarding': typeof AuthenticatedAdminJornadaOnboardingRoute
   '/admin/prestadores': typeof AuthenticatedAdminPrestadoresRoute
   '/admin/proprietarios': typeof AuthenticatedAdminProprietariosRoute
   '/admin/stakeholders': typeof AuthenticatedAdminStakeholdersRoute
-  '/admin/taxonomia': typeof AuthenticatedAdminTaxonomiaRoute
   '/api/public/channex-processar-fila': typeof ApiPublicChannexProcessarFilaRoute
   '/api/public/clicksign-webhook': typeof ApiPublicClicksignWebhookRoute
   '/api/public/guest-doc-upload': typeof ApiPublicGuestDocUploadRoute
@@ -786,18 +752,14 @@ export interface FileRoutesById {
   '/_authenticated/admin/assinatura': typeof AuthenticatedAdminAssinaturaRoute
   '/_authenticated/admin/atendimento': typeof AuthenticatedAdminAtendimentoRoute
   '/_authenticated/admin/dashboard': typeof AuthenticatedAdminDashboardRouteWithChildren
-  '/_authenticated/admin/engajamento': typeof AuthenticatedAdminEngajamentoRoute
   '/_authenticated/admin/equipe': typeof AuthenticatedAdminEquipeRoute
   '/_authenticated/admin/guias': typeof AuthenticatedAdminGuiasRoute
   '/_authenticated/admin/hospedes': typeof AuthenticatedAdminHospedesRoute
-  '/_authenticated/admin/hq': typeof AuthenticatedAdminHqRoute
-  '/_authenticated/admin/ia': typeof AuthenticatedAdminIaRoute
   '/_authenticated/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/_authenticated/admin/jornada-onboarding': typeof AuthenticatedAdminJornadaOnboardingRoute
   '/_authenticated/admin/prestadores': typeof AuthenticatedAdminPrestadoresRoute
   '/_authenticated/admin/proprietarios': typeof AuthenticatedAdminProprietariosRoute
   '/_authenticated/admin/stakeholders': typeof AuthenticatedAdminStakeholdersRoute
-  '/_authenticated/admin/taxonomia': typeof AuthenticatedAdminTaxonomiaRoute
   '/api/public/channex-processar-fila': typeof ApiPublicChannexProcessarFilaRoute
   '/api/public/clicksign-webhook': typeof ApiPublicClicksignWebhookRoute
   '/api/public/guest-doc-upload': typeof ApiPublicGuestDocUploadRoute
@@ -877,18 +839,14 @@ export interface FileRouteTypes {
     | '/admin/assinatura'
     | '/admin/atendimento'
     | '/admin/dashboard'
-    | '/admin/engajamento'
     | '/admin/equipe'
     | '/admin/guias'
     | '/admin/hospedes'
-    | '/admin/hq'
-    | '/admin/ia'
     | '/admin/integracoes'
     | '/admin/jornada-onboarding'
     | '/admin/prestadores'
     | '/admin/proprietarios'
     | '/admin/stakeholders'
-    | '/admin/taxonomia'
     | '/api/public/channex-processar-fila'
     | '/api/public/clicksign-webhook'
     | '/api/public/guest-doc-upload'
@@ -963,18 +921,14 @@ export interface FileRouteTypes {
     | '/admin/aprendizados'
     | '/admin/assinatura'
     | '/admin/atendimento'
-    | '/admin/engajamento'
     | '/admin/equipe'
     | '/admin/guias'
     | '/admin/hospedes'
-    | '/admin/hq'
-    | '/admin/ia'
     | '/admin/integracoes'
     | '/admin/jornada-onboarding'
     | '/admin/prestadores'
     | '/admin/proprietarios'
     | '/admin/stakeholders'
-    | '/admin/taxonomia'
     | '/api/public/channex-processar-fila'
     | '/api/public/clicksign-webhook'
     | '/api/public/guest-doc-upload'
@@ -1053,18 +1007,14 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/assinatura'
     | '/_authenticated/admin/atendimento'
     | '/_authenticated/admin/dashboard'
-    | '/_authenticated/admin/engajamento'
     | '/_authenticated/admin/equipe'
     | '/_authenticated/admin/guias'
     | '/_authenticated/admin/hospedes'
-    | '/_authenticated/admin/hq'
-    | '/_authenticated/admin/ia'
     | '/_authenticated/admin/integracoes'
     | '/_authenticated/admin/jornada-onboarding'
     | '/_authenticated/admin/prestadores'
     | '/_authenticated/admin/proprietarios'
     | '/_authenticated/admin/stakeholders'
-    | '/_authenticated/admin/taxonomia'
     | '/api/public/channex-processar-fila'
     | '/api/public/clicksign-webhook'
     | '/api/public/guest-doc-upload'
@@ -1355,13 +1305,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminDashboardRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/engajamento': {
-      id: '/_authenticated/admin/engajamento'
-      path: '/engajamento'
-      fullPath: '/admin/engajamento'
-      preLoaderRoute: typeof AuthenticatedAdminEngajamentoRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
     '/_authenticated/admin/equipe': {
       id: '/_authenticated/admin/equipe'
       path: '/equipe'
@@ -1381,20 +1324,6 @@ declare module '@tanstack/react-router' {
       path: '/hospedes'
       fullPath: '/admin/hospedes'
       preLoaderRoute: typeof AuthenticatedAdminHospedesRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/hq': {
-      id: '/_authenticated/admin/hq'
-      path: '/hq'
-      fullPath: '/admin/hq'
-      preLoaderRoute: typeof AuthenticatedAdminHqRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/ia': {
-      id: '/_authenticated/admin/ia'
-      path: '/ia'
-      fullPath: '/admin/ia'
-      preLoaderRoute: typeof AuthenticatedAdminIaRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/integracoes': {
@@ -1430,13 +1359,6 @@ declare module '@tanstack/react-router' {
       path: '/stakeholders'
       fullPath: '/admin/stakeholders'
       preLoaderRoute: typeof AuthenticatedAdminStakeholdersRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/taxonomia': {
-      id: '/_authenticated/admin/taxonomia'
-      path: '/taxonomia'
-      fullPath: '/admin/taxonomia'
-      preLoaderRoute: typeof AuthenticatedAdminTaxonomiaRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/api/public/channex-processar-fila': {
@@ -1835,18 +1757,14 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminAssinaturaRoute: typeof AuthenticatedAdminAssinaturaRoute
   AuthenticatedAdminAtendimentoRoute: typeof AuthenticatedAdminAtendimentoRoute
   AuthenticatedAdminDashboardRoute: typeof AuthenticatedAdminDashboardRouteWithChildren
-  AuthenticatedAdminEngajamentoRoute: typeof AuthenticatedAdminEngajamentoRoute
   AuthenticatedAdminEquipeRoute: typeof AuthenticatedAdminEquipeRoute
   AuthenticatedAdminGuiasRoute: typeof AuthenticatedAdminGuiasRoute
   AuthenticatedAdminHospedesRoute: typeof AuthenticatedAdminHospedesRoute
-  AuthenticatedAdminHqRoute: typeof AuthenticatedAdminHqRoute
-  AuthenticatedAdminIaRoute: typeof AuthenticatedAdminIaRoute
   AuthenticatedAdminIntegracoesRoute: typeof AuthenticatedAdminIntegracoesRoute
   AuthenticatedAdminJornadaOnboardingRoute: typeof AuthenticatedAdminJornadaOnboardingRoute
   AuthenticatedAdminPrestadoresRoute: typeof AuthenticatedAdminPrestadoresRoute
   AuthenticatedAdminProprietariosRoute: typeof AuthenticatedAdminProprietariosRoute
   AuthenticatedAdminStakeholdersRoute: typeof AuthenticatedAdminStakeholdersRoute
-  AuthenticatedAdminTaxonomiaRoute: typeof AuthenticatedAdminTaxonomiaRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminPlaybookIdRoute: typeof AuthenticatedAdminPlaybookIdRoute
   AuthenticatedAdminPropertiesIdRoute: typeof AuthenticatedAdminPropertiesIdRoute
@@ -1861,19 +1779,15 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminAtendimentoRoute: AuthenticatedAdminAtendimentoRoute,
   AuthenticatedAdminDashboardRoute:
     AuthenticatedAdminDashboardRouteWithChildren,
-  AuthenticatedAdminEngajamentoRoute: AuthenticatedAdminEngajamentoRoute,
   AuthenticatedAdminEquipeRoute: AuthenticatedAdminEquipeRoute,
   AuthenticatedAdminGuiasRoute: AuthenticatedAdminGuiasRoute,
   AuthenticatedAdminHospedesRoute: AuthenticatedAdminHospedesRoute,
-  AuthenticatedAdminHqRoute: AuthenticatedAdminHqRoute,
-  AuthenticatedAdminIaRoute: AuthenticatedAdminIaRoute,
   AuthenticatedAdminIntegracoesRoute: AuthenticatedAdminIntegracoesRoute,
   AuthenticatedAdminJornadaOnboardingRoute:
     AuthenticatedAdminJornadaOnboardingRoute,
   AuthenticatedAdminPrestadoresRoute: AuthenticatedAdminPrestadoresRoute,
   AuthenticatedAdminProprietariosRoute: AuthenticatedAdminProprietariosRoute,
   AuthenticatedAdminStakeholdersRoute: AuthenticatedAdminStakeholdersRoute,
-  AuthenticatedAdminTaxonomiaRoute: AuthenticatedAdminTaxonomiaRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminPlaybookIdRoute: AuthenticatedAdminPlaybookIdRoute,
   AuthenticatedAdminPropertiesIdRoute: AuthenticatedAdminPropertiesIdRoute,
