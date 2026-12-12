@@ -1,0 +1,343 @@
+id,estado,saida,motivo
+600,MASCARADO_I2,.5-- comentário omitido,
+601,MASCARADO_I2,.5-- comentário omitido,
+602,MASCARADO_I2,.5-- comentário omitido,
+603,MASCARADO_I2,.5-- comentário omitido,
+604,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+605,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+606,MASCARADO_I2,''-- comentário omitido,
+607,MASCARADO_I2,[omitido:literal]-- comentário omitido,
+608,MASCARADO_I2,''-- comentário omitido,
+609,MASCARADO_I2,''-- comentário omitido,
+610,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+611,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+612,MASCARADO_I2,*-- comentário omitido,
+613,MASCARADO_I2,*-- comentário omitido,
+614,MASCARADO_I2,*-- comentário omitido,
+615,MASCARADO_I2,*-- comentário omitido,
+616,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+617,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+618,MASCARADO_I2,\-- comentário omitido,
+619,MASCARADO_I2,\-- comentário omitido,
+620,MASCARADO_I2,\-- comentário omitido,
+621,MASCARADO_I2,\-- comentário omitido,
+622,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+623,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+624,MASCARADO_I2,||/-- comentário omitido,
+625,MASCARADO_I2,||/-- comentário omitido,
+626,MASCARADO_I2,||/-- comentário omitido,
+627,MASCARADO_I2,||/-- comentário omitido,
+628,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+629,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+630,MASCARADO_I2,"
+é-- comentário omitido",
+631,MASCARADO_I2,"
+é-- comentário omitido",
+632,MASCARADO_I2,"
+é-- comentário omitido",
+633,MASCARADO_I2, é-- comentário omitido,
+634,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+635,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+636,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+637,MASCARADO_I2,"
+,(-- comentário omitido",
+638,MASCARADO_I2,"
+,(-- comentário omitido",
+639,MASCARADO_I2,"
+,(-- comentário omitido",
+640,MASCARADO_I2," ,(-- comentário omitido",
+641,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+642,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+643,MASCARADO_I2,-- comentário omitido,
+644,MASCARADO_I2,-- comentário omitido,
+645,MASCARADO_I2,-- comentário omitido,
+646,MASCARADO_I2,-- comentário omitido,
+647,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+648,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+649,MASCARADO_I2,"*
+*-- comentário omitido
+''-- comentário omitido",
+650,MASCARADO_I2,"*
+*-- comentário omitido
+[omitido:literal]-- comentário omitido",
+651,MASCARADO_I2,"*
+*-- comentário omitido
+[omitido]-- comentário omitido",
+652,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+653,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+654,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+655,MASCARADO_I2,"	-,,;||-- comentário omitido",
+656,MASCARADO_I2,"	-,,;||-- comentário omitido",
+657,MASCARADO_I2,"	-,,;||-- comentário omitido",
+658,MASCARADO_I2,"	-,,; ||-- comentário omitido",
+659,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+660,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+661,MASCARADO_I2,"b-- comentário omitido",
+662,MASCARADO_I2,"b-- comentário omitido",
+663,MASCARADO_I2,"b-- comentário omitido",
+664,MASCARADO_I2,b -- comentário omitido,
+665,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+666,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+667,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+668,MASCARADO_I2,éb-- comentário omitido,
+669,MASCARADO_I2,éb-- comentário omitido,
+670,MASCARADO_I2,éb-- comentário omitido,
+671,MASCARADO_I2,éb-- comentário omitido,
+672,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+673,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+674,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+675,MASCARADO_I2,	.5-- comentário omitido,
+676,MASCARADO_I2,	.5-- comentário omitido,
+677,MASCARADO_I2,	.5-- comentário omitido,
+678,MASCARADO_I2,	.5-- comentário omitido,
+679,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+680,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+681,MASCARADO_I2,-- comentário omitido,
+682,MASCARADO_I2,-- comentário omitido,
+683,MASCARADO_I2,-- comentário omitido,
+684,MASCARADO_I2,-- comentário omitido,
+685,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+686,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+687,MASCARADO_I2,"()
+1	.5 *'E''(''U&')-- comentário omitido",
+688,MASCARADO_I2,"()
+1	.5 *[omitido:literal])-- comentário omitido",
+689,MASCARADO_I2,"()
+1	.5 *'E''(''U&')-- comentário omitido",
+690,MASCARADO_I2,() 1	.5 *'E''(''U&')-- comentário omitido,
+691,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+692,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+693,MASCARADO_I2,-- comentário omitido,
+694,MASCARADO_I2,-- comentário omitido,
+695,MASCARADO_I2,-- comentário omitido,
+696,MASCARADO_I2,-- comentário omitido,
+697,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+698,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+699,MASCARADO_I2,"*/
+-- comentário omitido",
+700,MASCARADO_I2,"*/
+-- comentário omitido",
+701,MASCARADO_I2,"*/
+-- comentário omitido",
+702,OMITIDO_I2,[omitido: comentário sem delimitação segura],P1_quebras_de_linha_a_menos_na_lacuna
+703,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+704,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+705,MASCARADO_I2,bAS\*/-- comentário omitido,
+706,MASCARADO_I2,bAS\*/-- comentário omitido,
+707,MASCARADO_I2,bAS\*/-- comentário omitido,
+708,MASCARADO_I2,bAS\*/-- comentário omitido,
+709,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+710,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+711,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+712,MASCARADO_I2,-- comentário omitido,
+713,MASCARADO_I2,-- comentário omitido,
+714,MASCARADO_I2,-- comentário omitido,
+715,MASCARADO_I2,-- comentário omitido,
+716,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+717,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+718,MASCARADO_I2,";-- comentário omitidoAS.5",
+719,MASCARADO_I2,";-- comentário omitidoAS.5",
+720,MASCARADO_I2,";-- comentário omitidoAS.5",
+721,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+722,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+723,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+724,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+725,MASCARADO_I2,-- comentário omitido,
+726,MASCARADO_I2,-- comentário omitido,
+727,MASCARADO_I2,-- comentário omitido,
+728,MASCARADO_I2,-- comentário omitido,
+729,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+730,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+731,MASCARADO_I2,/ax1_0AS1'.5E'x-- comentário omitido,
+732,MASCARADO_I2,/ax1_0AS1[omitido:literal]x-- comentário omitido,
+733,MASCARADO_I2,/ax1_0AS1[omitido]x-- comentário omitido,
+734,MASCARADO_I2,/ax1_0AS1'.5E'x-- comentário omitido,
+735,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+736,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+737,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+738,MASCARADO_I2,;(-- comentário omitido,
+739,MASCARADO_I2,;(-- comentário omitido,
+740,MASCARADO_I2,;(-- comentário omitido,
+741,MASCARADO_I2,;(-- comentário omitido,
+742,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+743,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+744,MASCARADO_I2,"-- comentário omitido 1_0(",
+745,MASCARADO_I2,"-- comentário omitido 1_0(",
+746,MASCARADO_I2,"-- comentário omitido 1_0(",
+747,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+748,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+749,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+750,MASCARADO_I2,-- comentário omitido,
+751,MASCARADO_I2,-- comentário omitido,
+752,MASCARADO_I2,-- comentário omitido,
+753,MASCARADO_I2,-- comentário omitido,
+754,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+755,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+756,MASCARADO_I2,"*/\-- comentário omitido
+",
+757,MASCARADO_I2,"*/\-- comentário omitido
+",
+758,MASCARADO_I2,"*/\-- comentário omitido
+",
+759,MASCARADO_I2,*/\ -- comentário omitido,
+760,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+761,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+762,MASCARADO_I2,.5''-- comentário omitido,
+763,MASCARADO_I2,.5[omitido:literal]-- comentário omitido,
+764,MASCARADO_I2,.5''-- comentário omitido,
+765,MASCARADO_I2,.5''-- comentário omitido,
+766,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+767,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+768,MASCARADO_I2,"-- comentário omitido
+",
+769,MASCARADO_I2,"-- comentário omitido
+",
+770,MASCARADO_I2,"-- comentário omitido
+",
+771,MASCARADO_I2, -- comentário omitido,
+772,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+773,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+774,MASCARADO_I2,-- comentário omitido,
+775,MASCARADO_I2,-- comentário omitido,
+776,MASCARADO_I2,-- comentário omitido,
+777,MASCARADO_I2,-- comentário omitido,
+778,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+779,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+780,MASCARADO_I2,**-- comentário omitido,
+781,MASCARADO_I2,**-- comentário omitido,
+782,MASCARADO_I2,**-- comentário omitido,
+783,MASCARADO_I2,**-- comentário omitido,
+784,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+785,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+786,MASCARADO_I2,"''1_0
+-- comentário omitido
+
+",
+787,MASCARADO_I2,"[omitido:literal]1_0
+-- comentário omitido
+
+",
+788,MASCARADO_I2,"''1_0
+-- comentário omitido
+
+",
+789,OMITIDO_I2,[omitido: comentário sem delimitação segura],P1_quebras_de_linha_a_menos_na_lacuna
+790,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+791,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+792,MASCARADO_I2,-- comentário omitido,
+793,MASCARADO_I2,-- comentário omitido,
+794,MASCARADO_I2,-- comentário omitido,
+795,MASCARADO_I2,-- comentário omitido,
+796,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+797,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+798,MASCARADO_I2,//* comentário omitido */ AS,
+799,MASCARADO_I2,//* comentário omitido */ AS,
+800,MASCARADO_I2,//* comentário omitido */ AS,
+801,MASCARADO_I2,//* comentário omitido */ AS,
+802,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+803,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+804,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+805,MASCARADO_I2,"
+''-- comentário omitido",
+806,MASCARADO_I2,"
+[omitido:literal]-- comentário omitido",
+807,MASCARADO_I2,"
+''-- comentário omitido",
+808,MASCARADO_I2, ''-- comentário omitido,
+809,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+810,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+811,MASCARADO_I2,"\,-- comentário omitido",
+812,MASCARADO_I2,"\,-- comentário omitido",
+813,MASCARADO_I2,"\,-- comentário omitido",
+814,MASCARADO_I2,"\,-- comentário omitido",
+815,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+816,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+817,MASCARADO_I2,aé-- comentário omitido,
+818,MASCARADO_I2,aé-- comentário omitido,
+819,MASCARADO_I2,aé-- comentário omitido,
+820,MASCARADO_I2,aé-- comentário omitido,
+821,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+822,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+823,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+824,MASCARADO_I2,	-- comentário omitido,
+825,MASCARADO_I2,	-- comentário omitido,
+826,MASCARADO_I2,	-- comentário omitido,
+827,MASCARADO_I2,	-- comentário omitido,
+828,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+829,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+830,MASCARADO_I2,"x-- comentário omitidox*/",
+831,MASCARADO_I2,"x-- comentário omitidox*/",
+832,MASCARADO_I2,"x-- comentário omitidox*/",
+833,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+834,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+835,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+836,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+837,MASCARADO_I2,"-/1_0x''	-- comentário omitido",
+838,MASCARADO_I2,"-/1_0[omitido:literal]	-- comentário omitido",
+839,MASCARADO_I2,"-/1_0[omitido]	-- comentário omitido",
+840,MASCARADO_I2,-/1_0 x''	-- comentário omitido,
+841,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+842,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+843,MASCARADO_I2,"
+11_0(; -- comentário omitido1_0	AS$$(-- comentário omitido",
+844,MASCARADO_I2,"
+11_0(; -- comentário omitido1_0	AS$$(-- comentário omitido",
+845,MASCARADO_I2,"
+11_0(; -- comentário omitido1_0	AS$$(-- comentário omitido",
+846,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+847,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+848,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+849,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+850,MASCARADO_I2,*/1''	-- comentário omitido,
+851,MASCARADO_I2,*/1[omitido:literal]	-- comentário omitido,
+852,MASCARADO_I2,*/1''	-- comentário omitido,
+853,MASCARADO_I2,*/1''	-- comentário omitido,
+854,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+855,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+856,MASCARADO_I2," -- comentário omitido)é;.51_0)",
+857,MASCARADO_I2," -- comentário omitido)é;.51_0)",
+858,MASCARADO_I2," -- comentário omitido)é;.51_0)",
+859,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+860,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+861,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+862,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+863,MASCARADO_I2,x-- comentário omitido,
+864,MASCARADO_I2,x-- comentário omitido,
+865,MASCARADO_I2,x-- comentário omitido,
+866,MASCARADO_I2,x-- comentário omitido,
+867,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+868,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+869,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+870,MASCARADO_I2,"	-,,;||-- comentário omitido",
+871,MASCARADO_I2,"	-,,;||-- comentário omitido",
+872,MASCARADO_I2,"	-,,;||-- comentário omitido",
+873,MASCARADO_I2,"	-,,; ||-- comentário omitido",
+874,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+875,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+876,MASCARADO_I2,1-- comentário omitido,
+877,MASCARADO_I2,1-- comentário omitido,
+878,MASCARADO_I2,1-- comentário omitido,
+879,MASCARADO_I2,1-- comentário omitido,
+880,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+881,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+882,MASCARADO_I2,"1_0""b*/x(/*'*/1_0U&'/;)'""-- comentário omitido",
+883,MASCARADO_I2,"1_0""b*/x(/*'*/1_0U&'/;)'""-- comentário omitido",
+884,MASCARADO_I2,"1_0""b*/x(/*'*/1_0U&'/;)'""-- comentário omitido",
+885,MASCARADO_I2,"1_0""b*/x(/*'*/1_0U&'/;)'""-- comentário omitido",
+886,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+887,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+888,MASCARADO_I2,"''x1-- comentário omitido",
+889,MASCARADO_I2,"[omitido:literal]x1-- comentário omitido",
+890,MASCARADO_I2,"''x1-- comentário omitido",
+891,MASCARADO_I2,''x 1-- comentário omitido,
+892,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+893,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+894,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+895,MASCARADO_I2,"'$f$(E'-- comentário omitido
+",
+896,MASCARADO_I2,"[omitido:literal]-- comentário omitido
+",
+897,MASCARADO_I2,"[omitido]-- comentário omitido
+",
+898,MASCARADO_I2,'$f$(E' -- comentário omitido,
+899,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu

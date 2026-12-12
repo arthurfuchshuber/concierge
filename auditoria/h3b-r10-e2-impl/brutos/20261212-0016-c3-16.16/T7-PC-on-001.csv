@@ -1,0 +1,425 @@
+id,estado,saida,motivo
+300,MASCARADO_I2,"(x = 0x1F-- comentário omitido
+)",
+301,MASCARADO_I2,"(x = 0x1F-- comentário omitido
+)",
+302,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+303,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+304,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+305,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+306,MASCARADO_I2,"(x = 0x1F-- comentário omitido
+)",
+307,MASCARADO_I2,"(x = 0x1F-- comentário omitido
+)",
+308,MASCARADO_I2,"(x = 0x1F-- comentário omitido
+)",
+309,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+310,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+311,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+312,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+313,MASCARADO_I2,"(x = 1-- comentário omitido
+)",
+314,MASCARADO_I2,"(x = 1-- comentário omitido
+)",
+315,MASCARADO_I2,"(x = 1-- comentário omitido
+)",
+316,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+317,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+318,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+319,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+320,MASCARADO_I2,"(x = 1-- comentário omitido
+)",
+321,MASCARADO_I2,"(x = 1-- comentário omitido
+)",
+322,MASCARADO_I2,"(x = 1-- comentário omitido
+)",
+323,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+324,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+325,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+326,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+327,MASCARADO_I2,(x = 1_000) -- comentário omitido,
+328,MASCARADO_I2,(x = 1_000) -- comentário omitido,
+329,MASCARADO_I2,(x = 1_000) -- comentário omitido,
+330,MASCARADO_I2,(x = 1_000) -- comentário omitido,
+331,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+332,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+333,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+334,MASCARADO_I2,(x = 1_000) -- comentário omitido,
+335,MASCARADO_I2,(x = 1_000) -- comentário omitido,
+336,MASCARADO_I2,(x = 1_000) -- comentário omitido,
+337,MASCARADO_I2,(x = 1_000) -- comentário omitido,
+338,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+339,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+340,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+341,MASCARADO_I2,(x = e'a') -- comentário omitido,
+342,MASCARADO_I2,(x = [omitido:literal]) -- comentário omitido,
+343,MASCARADO_I2,(x = e'a') -- comentário omitido,
+344,MASCARADO_I2,(x = e'a') -- comentário omitido,
+345,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+346,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+347,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+348,MASCARADO_I2,(x = e'a') -- comentário omitido,
+349,MASCARADO_I2,(x = [omitido:literal]) -- comentário omitido,
+350,MASCARADO_I2,(x = e'a') -- comentário omitido,
+351,MASCARADO_I2,(x = e'a') -- comentário omitido,
+352,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+353,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+354,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+355,MASCARADO_I2,(x*/* comentário omitido */ 1 > 0),
+356,MASCARADO_I2,(x*/* comentário omitido */ 1 > 0),
+357,MASCARADO_I2,(x*/* comentário omitido */ 1 > 0),
+358,MASCARADO_I2,(x*/* comentário omitido */ 1 > 0),
+359,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+360,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+361,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+362,MASCARADO_I2,(x*/* comentário omitido */ 1 > 0),
+363,MASCARADO_I2,(x*/* comentário omitido */ 1 > 0),
+364,MASCARADO_I2,(x*/* comentário omitido */ 1 > 0),
+365,MASCARADO_I2,(x*/* comentário omitido */ 1 > 0),
+366,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+367,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+368,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+369,MASCARADO_I2,"(x+-- comentário omitido
+1 > 0)",
+370,MASCARADO_I2,"(x+-- comentário omitido
+1 > 0)",
+371,MASCARADO_I2,"(x+-- comentário omitido
+1 > 0)",
+372,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+373,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+374,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+375,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+376,MASCARADO_I2,"(x+-- comentário omitido
+1 > 0)",
+377,MASCARADO_I2,"(x+-- comentário omitido
+1 > 0)",
+378,MASCARADO_I2,"(x+-- comentário omitido
+1 > 0)",
+379,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+380,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+381,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+382,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+383,MASCARADO_I2,"(x<-- comentário omitido
+1)",
+384,MASCARADO_I2,"(x<-- comentário omitido
+1)",
+385,MASCARADO_I2,"(x<-- comentário omitido
+1)",
+386,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+387,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+388,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+389,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+390,MASCARADO_I2,"(x<-- comentário omitido
+1)",
+391,MASCARADO_I2,"(x<-- comentário omitido
+1)",
+392,MASCARADO_I2,"(x<-- comentário omitido
+1)",
+393,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+394,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+395,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+396,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+397,MASCARADO_I2,-- comentário omitido,
+398,MASCARADO_I2,-- comentário omitido,
+399,MASCARADO_I2,-- comentário omitido,
+400,MASCARADO_I2,-- comentário omitido,
+401,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+402,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+403,MASCARADO_I2,-- comentário omitido,
+404,MASCARADO_I2,-- comentário omitido,
+405,MASCARADO_I2,-- comentário omitido,
+406,MASCARADO_I2,-- comentário omitido,
+407,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+408,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+409,MASCARADO_I2,"-- comentário omitido
+v := 'tok_ap5x' || v_s;",
+410,MASCARADO_I2,"-- comentário omitido
+v := [omitido:literal] || v_s;",
+411,MASCARADO_I2,"-- comentário omitido
+v := 'tok_ap5x' || v_s;",
+412,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+413,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+414,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+415,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+416,MASCARADO_I2,"-- comentário omitido
+v := 'tok_ap5x' || v_s;",
+417,MASCARADO_I2,"-- comentário omitido
+v := [omitido:literal] || v_s;",
+418,MASCARADO_I2,"-- comentário omitido
+v := 'tok_ap5x' || v_s;",
+419,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+420,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+421,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+422,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+423,MASCARADO_I2,"-- comentário omitido
+v_token := 'tok_ap05x';",
+424,MASCARADO_I2,"-- comentário omitido
+v_token := [omitido:literal];",
+425,MASCARADO_I2,"-- comentário omitido
+v_token := [omitido];",
+426,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+427,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+428,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+429,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+430,MASCARADO_I2,"-- comentário omitido
+v_token := 'tok_ap05x';",
+431,MASCARADO_I2,"-- comentário omitido
+v_token := [omitido:literal];",
+432,MASCARADO_I2,"-- comentário omitido
+v_token := 'tok_ap05x';",
+433,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+434,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+435,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+436,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+437,MASCARADO_I2,/* comentário omitido */  api_key := 'sk_live_abc' || 'def';,
+438,MASCARADO_I2,/* comentário omitido */  api_key := [omitido:literal] || [omitido:literal];,
+439,MASCARADO_I2,/* comentário omitido */  api_key := 'sk_live_abc' || 'def';,
+440,MASCARADO_I2,/* comentário omitido */  api_key := 'sk_live_abc' || 'def';,
+441,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+442,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+443,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+444,MASCARADO_I2,/* comentário omitido */  api_key := 'sk_live_abc' || 'def';,
+445,MASCARADO_I2,/* comentário omitido */  api_key := [omitido:literal] || [omitido:literal];,
+446,MASCARADO_I2,/* comentário omitido */  api_key := 'sk_live_abc' || 'def';,
+447,MASCARADO_I2,/* comentário omitido */  api_key := 'sk_live_abc' || 'def';,
+448,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+449,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+450,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+451,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || 'def'; /* comentário omitido */,
+452,MASCARADO_I2,/* comentário omitido */  api_key := [omitido:literal] || [omitido:literal]; /* comentário omitido */,
+453,MASCARADO_I2,/* comentário omitido */  api_key := [omitido] || 'def'; /* comentário omitido */,
+454,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || 'def'; /* comentário omitido */,
+455,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+456,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+457,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+458,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || 'def'; /* comentário omitido */,
+459,MASCARADO_I2,/* comentário omitido */  api_key := [omitido:literal] || [omitido:literal]; /* comentário omitido */,
+460,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || [omitido]; /* comentário omitido */,
+461,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || 'def'; /* comentário omitido */,
+462,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+463,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+464,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+465,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || 'def';,
+466,MASCARADO_I2,/* comentário omitido */  api_key := [omitido:literal] || [omitido:literal];,
+467,MASCARADO_I2,/* comentário omitido */  api_key := [omitido] || 'def';,
+468,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || 'def';,
+469,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+470,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+471,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+472,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || 'def';,
+473,MASCARADO_I2,/* comentário omitido */  api_key := [omitido:literal] || [omitido:literal];,
+474,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || [omitido];,
+475,MASCARADO_I2,/* comentário omitido */  api_key := 'sk' || 'def';,
+476,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+477,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+478,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+479,MASCARADO_I2,"CREATE FUNCTION f() RETURNS int LANGUAGE sql AS $function$select 1 -- comentário omitido
+$function$",
+480,MASCARADO_I2,"CREATE FUNCTION f() RETURNS int LANGUAGE sql AS $function$select 1 -- comentário omitido
+$function$",
+481,MASCARADO_I2,"CREATE FUNCTION f() RETURNS int LANGUAGE sql AS $function$select 1 -- comentário omitido
+$function$",
+482,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+483,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+484,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+485,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+486,MASCARADO_I2,"CREATE INDEX i ON public.t USING btree (x) -- comentário omitido
+WHERE (y = 'b')",
+487,MASCARADO_I2,"CREATE INDEX i ON public.t USING btree (x) -- comentário omitido
+WHERE (y = [omitido:literal])",
+488,MASCARADO_I2,"CREATE INDEX i ON public.t USING btree (x) -- comentário omitido
+WHERE (y = 'b')",
+489,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+490,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+491,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+492,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+493,MASCARADO_I2,"CREATE INDEX i ON public.t USING btree (x) -- comentário omitido
+WHERE (y = 'b')",
+494,MASCARADO_I2,"CREATE INDEX i ON public.t USING btree (x) -- comentário omitido
+WHERE (y = [omitido:literal])",
+495,MASCARADO_I2,"CREATE INDEX i ON public.t USING btree (x) -- comentário omitido
+WHERE (y = [omitido])",
+496,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+497,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+498,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+499,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+500,MASCARADO_I2,CREATE INDEX i ON public.t USING btree (x) /* comentário omitido */,
+501,MASCARADO_I2,CREATE INDEX i ON public.t USING btree (x) /* comentário omitido */,
+502,MASCARADO_I2,CREATE INDEX i ON public.t USING btree (x) /* comentário omitido */,
+503,MASCARADO_I2,CREATE INDEX i ON public.t USING btree (x) /* comentário omitido */,
+504,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+505,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+506,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+507,MASCARADO_I2,CREATE INDEX i ON public.t USING btree (x) /* comentário omitido */,
+508,MASCARADO_I2,CREATE INDEX i ON public.t USING btree (x) /* comentário omitido */,
+509,MASCARADO_I2,CREATE INDEX i ON public.t USING btree (x) /* comentário omitido */,
+510,MASCARADO_I2,CREATE INDEX i ON public.t USING btree (x) /* comentário omitido */,
+511,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+512,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+513,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+514,MASCARADO_I2,CREATE INDEX i1 ON public.t USING btree (c) /* comentário omitido */,
+515,MASCARADO_I2,CREATE INDEX i1 ON public.t USING btree (c) /* comentário omitido */,
+516,MASCARADO_I2,CREATE INDEX i1 ON public.t USING btree (c) /* comentário omitido */,
+517,MASCARADO_I2,CREATE INDEX i1 ON public.t USING btree (c) /* comentário omitido */,
+518,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+519,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+520,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+521,MASCARADO_I2,CREATE INDEX i1 ON public.t USING btree (c) /* comentário omitido */,
+522,MASCARADO_I2,CREATE INDEX i1 ON public.t USING btree (c) /* comentário omitido */,
+523,MASCARADO_I2,CREATE INDEX i1 ON public.t USING btree (c) /* comentário omitido */,
+524,MASCARADO_I2,CREATE INDEX i1 ON public.t USING btree (c) /* comentário omitido */,
+525,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+526,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+527,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+528,MASCARADO_I2,"CREATE INDEX i3 ON public.t USING btree (c) -- comentário omitido
+WHERE (d > 0)",
+529,MASCARADO_I2,"CREATE INDEX i3 ON public.t USING btree (c) -- comentário omitido
+WHERE (d > 0)",
+530,MASCARADO_I2,"CREATE INDEX i3 ON public.t USING btree (c) -- comentário omitido
+WHERE (d > 0)",
+531,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+532,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+533,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+534,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+535,MASCARADO_I2,"CREATE INDEX i3 ON public.t USING btree (c) -- comentário omitido
+WHERE (d > 0)",
+536,MASCARADO_I2,"CREATE INDEX i3 ON public.t USING btree (c) -- comentário omitido
+WHERE (d > 0)",
+537,MASCARADO_I2,"CREATE INDEX i3 ON public.t USING btree (c) -- comentário omitido
+WHERE (d > 0)",
+538,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+539,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+540,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+541,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+542,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$-- comentário omitido
+select 'tok_in01_valor'$function$
+",
+543,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$-- comentário omitido
+select [omitido:literal]$function$
+",
+544,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$-- comentário omitido
+select [omitido]$function$
+",
+545,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+546,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+547,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+548,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+549,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$/* comentário omitido */  select 'tok_in04_valor'$function$
+",
+550,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$/* comentário omitido */  select [omitido:literal]$function$
+",
+551,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$/* comentário omitido */  select [omitido]$function$
+",
+552,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f()  RETURNS text  LANGUAGE sql AS $function$/* comentário omitido */  select 'tok_in04_valor'$function$ ,
+553,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+554,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+555,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+556,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$select 'tok_in02_valor' -- comentário omitido
+$function$
+",
+557,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$select [omitido:literal] -- comentário omitido
+$function$
+",
+558,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$select 'tok_in02_valor' -- comentário omitido
+$function$
+",
+559,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+560,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+561,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+562,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+563,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$select 'tok_in03_valor' -- comentário omitido
+$function$
+",
+564,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$select [omitido:literal] -- comentário omitido
+$function$
+",
+565,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f()
+ RETURNS text
+ LANGUAGE sql
+AS $function$select 'tok_in03_valor' -- comentário omitido
+$function$
+",
+566,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+567,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+568,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+569,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+570,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$/* comentário omitido */  begin v := 1; -- comentário omitido
+-- comentário omitido
+end;$function$",
+571,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$/* comentário omitido */  begin v := 1; -- comentário omitido
+-- comentário omitido
+end;$function$",
+572,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$/* comentário omitido */  begin v := 1; -- comentário omitido
+-- comentário omitido
+end;$function$",
+573,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+574,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+575,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+576,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+577,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin -- comentário omitido
+perform g(2); end;$function$",
+578,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin -- comentário omitido
+perform g(2); end;$function$",
+579,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin -- comentário omitido
+perform g(2); end;$function$",
+580,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+581,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+582,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+583,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+584,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+585,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+586,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+587,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+588,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+589,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+590,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+591,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+592,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+593,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+594,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+595,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+596,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+597,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+598,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+599,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",

@@ -1,0 +1,347 @@
+id,estado,saida,motivo
+600,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin -- comentário omitido
+perform g(2); end;$function$",
+601,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+602,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+603,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+604,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+605,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+606,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+607,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+608,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+609,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+610,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+611,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+612,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+613,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+614,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+615,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+616,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+617,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+618,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+619,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+620,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+621,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+622,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+623,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+624,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+625,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+626,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+627,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+628,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; -- comentário omitido
+end;$function$",
+629,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+630,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+631,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+632,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+633,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; /* comentário omitido */ end;$function$,
+634,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; /* comentário omitido */ end;$function$,
+635,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; /* comentário omitido */ end;$function$,
+636,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform 1; /* comentário omitido */ end;$function$,
+637,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+638,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+639,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+640,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f($x$ -- keep $x$); /* comentário omitido */ end;$function$,
+641,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f([omitido:literal]); /* comentário omitido */ end;$function$,
+642,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f([omitido]); /* comentário omitido */ end;$function$,
+643,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f($x$ -- keep $x$); /* comentário omitido */ end;$function$,
+644,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+645,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+646,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+647,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); -- comentário omitido
+end;$function$",
+648,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); -- comentário omitido
+end;$function$",
+649,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); -- comentário omitido
+end;$function$",
+650,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+651,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+652,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+653,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+654,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); -- comentário omitido
+end;$function$",
+655,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); -- comentário omitido
+end;$function$",
+656,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); -- comentário omitido
+end;$function$",
+657,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+658,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+659,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+660,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+661,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); -- comentário omitido
+end;$function$",
+662,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); -- comentário omitido
+end;$function$",
+663,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); -- comentário omitido
+end;$function$",
+664,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+665,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+666,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+667,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+668,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); /* comentário omitido */ end;$function$,
+669,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); /* comentário omitido */ end;$function$,
+670,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); /* comentário omitido */ end;$function$,
+671,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); /* comentário omitido */ end;$function$,
+672,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+673,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+674,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+675,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); /* comentário omitido */ end;$function$,
+676,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); /* comentário omitido */ end;$function$,
+677,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); /* comentário omitido */ end;$function$,
+678,MASCARADO_I2,CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(1); /* comentário omitido */ end;$function$,
+679,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+680,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+681,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+682,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(E'it\'s'); -- comentário omitido
+end;$function$",
+683,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f([omitido:literal]); -- comentário omitido
+end;$function$",
+684,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin perform f(E'it\'s'); -- comentário omitido
+end;$function$",
+685,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+686,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+687,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+688,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+689,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin select ""a--b"" into v from t; -- comentário omitido
+end;$function$",
+690,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin select ""a--b"" into v from t; -- comentário omitido
+end;$function$",
+691,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin select ""a--b"" into v from t; -- comentário omitido
+end;$function$",
+692,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+693,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+694,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+695,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+696,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 'a--b'; -- comentário omitido
+end;$function$",
+697,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := [omitido:literal]; -- comentário omitido
+end;$function$",
+698,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := [omitido]; -- comentário omitido
+end;$function$",
+699,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+700,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+701,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+702,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+703,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 1-- comentário omitido
+; end;$function$",
+704,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 1-- comentário omitido
+; end;$function$",
+705,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 1-- comentário omitido
+; end;$function$",
+706,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+707,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+708,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+709,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+710,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 1; -- comentário omitidoperform g(1); end;$function$",
+711,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 1; -- comentário omitidoperform g(1); end;$function$",
+712,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 1; -- comentário omitidoperform g(1); end;$function$",
+713,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+714,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+715,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+716,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+717,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 2 */ 3; -- comentário omitido
+end;$function$",
+718,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 2 */ 3; -- comentário omitido
+end;$function$",
+719,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := 2 */ 3; -- comentário omitido
+end;$function$",
+720,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+721,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+722,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+723,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+724,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := g(1) -- comentário omitido
+|| 'publico'; end;$function$",
+725,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := g(1) -- comentário omitido
+|| [omitido:literal]; end;$function$",
+726,MASCARADO_I2,"CREATE OR REPLACE FUNCTION public.f() RETURNS void LANGUAGE plpgsql AS $function$begin v := g(1) -- comentário omitido
+|| 'publico'; end;$function$",
+727,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+728,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+729,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+730,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+731,MASCARADO_I2,api_key := 'a' /* comentário omitido */ || 'b' || 'c';,
+732,MASCARADO_I2,api_key := [omitido:literal] /* comentário omitido */ || [omitido:literal] || [omitido:literal];,
+733,MASCARADO_I2,api_key := [omitido] /* comentário omitido */ || 'b' || 'c';,
+734,MASCARADO_I2,api_key := 'a' /* comentário omitido */ || 'b' || 'c';,
+735,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+736,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+737,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+738,MASCARADO_I2,api_key := 'a' /* comentário omitido */ || 'b' || 'c';,
+739,MASCARADO_I2,api_key := [omitido:literal] /* comentário omitido */ || [omitido:literal] || [omitido:literal];,
+740,MASCARADO_I2,api_key := 'a' /* comentário omitido */ || 'b' || [omitido];,
+741,MASCARADO_I2,api_key := 'a' /* comentário omitido */ || 'b' || 'c';,
+742,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+743,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+744,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+745,MASCARADO_I2,"api_key := 'sk' -- comentário omitido
+|| 'def';",
+746,MASCARADO_I2,"api_key := [omitido:literal] -- comentário omitido
+|| [omitido:literal];",
+747,MASCARADO_I2,"api_key := [omitido] -- comentário omitido
+|| 'def';",
+748,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+749,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+750,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+751,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+752,MASCARADO_I2,"api_key := 'sk' -- comentário omitido
+|| 'def';",
+753,MASCARADO_I2,"api_key := [omitido:literal] -- comentário omitido
+|| [omitido:literal];",
+754,MASCARADO_I2,"api_key := [omitido] -- comentário omitido
+|| [omitido];",
+755,OMITIDO_I2,[omitido: comentário sem delimitação segura],P2_marcador_de_linha_sem_quebra_depois
+756,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+757,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+758,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+759,MASCARADO_I2,api_key := 'sk' /* comentário omitido */ || 'def';,
+760,MASCARADO_I2,api_key := [omitido:literal] /* comentário omitido */ || [omitido:literal];,
+761,MASCARADO_I2,api_key := [omitido] /* comentário omitido */ || 'def';,
+762,MASCARADO_I2,api_key := 'sk' /* comentário omitido */ || 'def';,
+763,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+764,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+765,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+766,MASCARADO_I2,api_key := 'sk' /* comentário omitido */ || 'def';,
+767,MASCARADO_I2,api_key := [omitido:literal] /* comentário omitido */ || [omitido:literal];,
+768,MASCARADO_I2,api_key := [omitido] /* comentário omitido */ || [omitido];,
+769,MASCARADO_I2,api_key := 'sk' /* comentário omitido */ || 'def';,
+770,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+771,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+772,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+773,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */ /* comentário omitido */;,
+774,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal] /* comentário omitido */ /* comentário omitido */;,
+775,MASCARADO_I2,api_key := 'sk' || [omitido] /* comentário omitido */ /* comentário omitido */;,
+776,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */ /* comentário omitido */;,
+777,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+778,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+779,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+780,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */ /* comentário omitido */;,
+781,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal] /* comentário omitido */ /* comentário omitido */;,
+782,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */ /* comentário omitido */;,
+783,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */ /* comentário omitido */;,
+784,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+785,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+786,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+787,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */;,
+788,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal] /* comentário omitido */;,
+789,MASCARADO_I2,api_key := [omitido] || [omitido] /* comentário omitido */;,
+790,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */;,
+791,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+792,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+793,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+794,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */;,
+795,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal] /* comentário omitido */;,
+796,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */;,
+797,MASCARADO_I2,api_key := 'sk' || 'def' /* comentário omitido */;,
+798,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+799,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+800,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+801,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+802,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; -- comentário omitido,
+803,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+804,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+805,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+806,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+807,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+808,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+809,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; -- comentário omitido,
+810,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+811,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+812,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+813,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+814,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+815,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+816,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; -- comentário omitido,
+817,MASCARADO_I2,api_key := 'sk' || [omitido]; -- comentário omitido,
+818,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+819,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+820,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+821,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+822,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+823,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; -- comentário omitido,
+824,MASCARADO_I2,api_key := 'sk' || [omitido]; -- comentário omitido,
+825,MASCARADO_I2,api_key := 'sk' || 'def'; -- comentário omitido,
+826,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+827,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+828,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+829,MASCARADO_I2,api_key := 'sk' || 'def'; /* comentário omitido */,
+830,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; /* comentário omitido */,
+831,MASCARADO_I2,api_key := [omitido] || 'def'; /* comentário omitido */,
+832,MASCARADO_I2,api_key := 'sk' || 'def'; /* comentário omitido */,
+833,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+834,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+835,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+836,MASCARADO_I2,api_key := 'sk' || 'def'; /* comentário omitido */,
+837,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; /* comentário omitido */,
+838,MASCARADO_I2,api_key := 'sk' || 'def'; /* comentário omitido */,
+839,MASCARADO_I2,api_key := 'sk' || 'def'; /* comentário omitido */,
+840,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+841,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+842,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+843,MASCARADO_I2,api_key := 'sk' || /* comentário omitido */ 'def';,
+844,MASCARADO_I2,api_key := [omitido:literal] || /* comentário omitido */ [omitido:literal];,
+845,MASCARADO_I2,api_key := [omitido] || /* comentário omitido */ [omitido];,
+846,MASCARADO_I2,api_key := 'sk' || /* comentário omitido */ 'def';,
+847,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+848,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+849,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+850,MASCARADO_I2,api_key := 'sk' || /* comentário omitido */ 'def';,
+851,MASCARADO_I2,api_key := [omitido:literal] || /* comentário omitido */ [omitido:literal];,
+852,MASCARADO_I2,api_key := 'sk' || /* comentário omitido */ [omitido];,
+853,MASCARADO_I2,api_key := 'sk' || /* comentário omitido */ 'def';,
+854,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+855,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+856,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+857,MASCARADO_I2,api_key := 'sk_live_abc' /* comentário omitido */ || 'def';,
+858,MASCARADO_I2,api_key := [omitido:literal] /* comentário omitido */ || [omitido:literal];,
+859,MASCARADO_I2,api_key := 'sk_live_abc' /* comentário omitido */ || 'def';,
+860,MASCARADO_I2,api_key := 'sk_live_abc' /* comentário omitido */ || 'def';,
+861,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+862,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+863,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+864,MASCARADO_I2,api_key := 'sk_live_abc' /* comentário omitido */ || 'def';,
+865,MASCARADO_I2,api_key := [omitido:literal] /* comentário omitido */ || [omitido:literal];,
+866,MASCARADO_I2,api_key := [omitido] /* comentário omitido */ || 'def';,
+867,MASCARADO_I2,api_key := 'sk_live_abc' /* comentário omitido */ || 'def';,
+868,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+869,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+870,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+871,MASCARADO_I2,api_key := 'sk_live_abc' || 'def'; -- comentário omitido,
+872,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; -- comentário omitido,
+873,MASCARADO_I2,api_key := [omitido] || 'def'; -- comentário omitido,
+874,MASCARADO_I2,api_key := 'sk_live_abc' || 'def'; -- comentário omitido,
+875,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+876,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+877,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+878,MASCARADO_I2,api_key := 'sk_live_abc' || 'def'; -- comentário omitido,
+879,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; -- comentário omitido,
+880,MASCARADO_I2,api_key := [omitido] || 'def'; -- comentário omitido,
+881,MASCARADO_I2,api_key := 'sk_live_abc' || 'def'; -- comentário omitido,
+882,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+883,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+884,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+885,MASCARADO_I2,api_key := 'sk_live_abc' || 'def'; /* comentário omitido */,
+886,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; /* comentário omitido */,
+887,MASCARADO_I2,api_key := 'sk_live_abc' || [omitido]; /* comentário omitido */,
+888,MASCARADO_I2,api_key := 'sk_live_abc' || 'def'; /* comentário omitido */,
+889,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+890,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+891,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+892,MASCARADO_I2,api_key := 'sk_live_abc' || 'def'; /* comentário omitido */,
+893,MASCARADO_I2,api_key := [omitido:literal] || [omitido:literal]; /* comentário omitido */,
+894,MASCARADO_I2,api_key := [omitido] || 'def'; /* comentário omitido */,
+895,MASCARADO_I2,api_key := 'sk_live_abc' || 'def'; /* comentário omitido */,
+896,OMITIDO_CADEIA,[omitido: x],cadeia_omitiu
+897,OMITIDO_I2,[omitido: comentário sem delimitação segura],U1_unidades_nao_alinham
+898,OMITIDO_I2,[omitido: comentário sem delimitação segura],U2_unidade_nao_literal_mudou
+899,MASCARADO_I2,api_key := 'sk_live_abc' || 'def'; /* comentário omitido */,
