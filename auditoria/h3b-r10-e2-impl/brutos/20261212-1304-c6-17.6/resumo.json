@@ -1,0 +1,97 @@
+{
+ "RESULTADO": "APROVADO",
+ "falhas": [],
+ "server_version_num": 170006,
+ "servidor": "17.6",
+ "sessoes": {
+  "off": {
+   "corrigidas_pc1_sob_vs_r9": [],
+   "deve_sumir_presente_nos_7": [],
+   "mudam_veredito_pc1": [
+    "N06#157-sql",
+    "R03#r8-complemento",
+    "S36#r7",
+    "T34#r7-complemento",
+    "X03#r7",
+    "X12#r7-complemento2",
+    "X14#r7-complemento2"
+   ],
+   "mudam_veredito_r9": [
+    "N06#157-sql",
+    "S36#r7",
+    "X12#r7-complemento2",
+    "X14#r7-complemento2"
+   ],
+   "novas_pc1_sob_vs_r9": [],
+   "os_7_reprovam_vigente_e_aprovam_sobreposicao": true,
+   "pc1_sob_igual_r9_vig": true,
+   "registros": 935,
+   "reprovados_pc1_sobreposicao": 109,
+   "reprovados_pc1_vigente": 116,
+   "reprovados_r9_sobreposicao": 113,
+   "reprovados_r9_vigente": 109,
+   "tempo_s": 23.2
+  },
+  "on": {
+   "corrigidas_pc1_sob_vs_r9": [],
+   "deve_sumir_presente_nos_7": [],
+   "mudam_veredito_pc1": [
+    "N06#157-sql",
+    "R03#r8-complemento",
+    "S36#r7",
+    "T34#r7-complemento",
+    "X03#r7",
+    "X12#r7-complemento2",
+    "X14#r7-complemento2"
+   ],
+   "mudam_veredito_r9": [
+    "N06#157-sql",
+    "S36#r7",
+    "X12#r7-complemento2",
+    "X14#r7-complemento2"
+   ],
+   "novas_pc1_sob_vs_r9": [],
+   "os_7_reprovam_vigente_e_aprovam_sobreposicao": true,
+   "pc1_sob_igual_r9_vig": true,
+   "registros": 935,
+   "reprovados_pc1_sobreposicao": 109,
+   "reprovados_pc1_vigente": 116,
+   "reprovados_r9_sobreposicao": 113,
+   "reprovados_r9_vigente": 109,
+   "tempo_s": 22.5
+  }
+ },
+ "sha256_antes": {
+  "oraculo": "a74585581f4a49154e749d1771abb07a32cf9410378b48f391a23c9751e107eb",
+  "proposto": "1f9db0c212d103cc3790766283137b4afed3662ef9b81585e41477cf6c5b8d65",
+  "supersede-pc1.tsv": "1f9db0c212d103cc3790766283137b4afed3662ef9b81585e41477cf6c5b8d65",
+  "v5": "9beba5f257fab886130714507816c2c70b493e8c622d1d543ea92ab06d7bd19f"
+ },
+ "sha256_codigo_c1_c5": {
+  "bloco1-pc1.sql": "34d71d3f02389871e2e040f262486462c68a1768f38e5416c975981adbd5d51f",
+  "bloco2-pc1.sql": "a68c88928fdfdca984bb3ec890a5dc99add861d41c525c47d4e8ae56ebbd5c2b",
+  "bloco3-pc1.sql": "57ae1914bac552d80d766b788d6c4e226a9ff47850a0133af422589c386d8c62",
+  "bloco4-pc1.sql": "063e2f173bd68d934576f4d5908e881234db3343a5a84fb9f9df25e4a7f793c4",
+  "build-pc1.py": "20356759beb53d9147f545b9b1aaec54a7cb315f226c4b0b0af5d6eb7d61530c",
+  "c2sql.py": "9884077f4da12f7a92e5ba18875f90eb6843578543a2268ae5e8110695102d67",
+  "c3sql.py": "f448eb989fc91302440ffc99d9803c2826fcb38bcc1bbaec3066ae24b10bbe03",
+  "engine-pc1.sql": "1a8c27673e973822fddb0577bf137cc5a8a8cdd7d6bed6244574571b3753d55d",
+  "sombra-e2-impl.base.sql": "63f94b17f2ac0dd35d38c13a322d75ac1441d98f2af6029ea1df18f9196ec20b"
+ },
+ "sha256_depois": {
+  "oraculo": "a74585581f4a49154e749d1771abb07a32cf9410378b48f391a23c9751e107eb",
+  "proposto": "1f9db0c212d103cc3790766283137b4afed3662ef9b81585e41477cf6c5b8d65",
+  "supersede-pc1.tsv": "1f9db0c212d103cc3790766283137b4afed3662ef9b81585e41477cf6c5b8d65",
+  "v5": "9beba5f257fab886130714507816c2c70b493e8c622d1d543ea92ab06d7bd19f"
+ },
+ "sha256_testa_c6": "4a48c010ad95311f3e191d3d18b30517e877e02fcf197bba75bdde2f7450114c",
+ "supersedes": [
+  "N06#157-sql",
+  "R03#r8-complemento",
+  "S36#r7",
+  "T34#r7-complemento",
+  "X03#r7",
+  "X12#r7-complemento2",
+  "X14#r7-complemento2"
+ ]
+}
