@@ -61,3 +61,15 @@ conferidos no congelamento do código; (3) daqui em diante, nota de interrupçã
   caminhos enumerados, sem curinga, com sha256 completos conferidos no congelamento. Este arquivo passa a ser append-only.
 - Registro ANTES do commit de criação (condição 4): `testa-c5-t15-17.py` — variante declarada só do T15 de C5 no 17.6,
   pedida no mesmo parecer ("resolver o T15 de C5 em PG17.6 antes de C6"); aguarda aceite do avaliador no relatório.
+
+## BUILD-C7 — build-pc1.py modificado em C7 (registro append-only, modelo do SUP-T3-C4; decisão do avaliador no parecer de C7)
+- Hash histórico (referência de C1–C6, preservado nos resumos de C2–C6): `build-pc1.py` = 20356759beb53d9147f545b9b1aaec54a7cb315f226c4b0b0af5d6eb7d61530c.
+- Hash da versão modificada em C7 (ac22fa03): 50d05ff0742d637bee32d67e8ac712f6db02cb0d73173443d47a33f66f41437a.
+- Trecho acrescentado: imports shutil/subprocess/tempfile; R9A, R9A_SHA, r9a_sha(), r9a(); no `__main__`, um laço que grava
+  armazenadas-pc1.sql e funcoes-pc1.sql. motor(), blocos() e os demais nós de topo são iguais pela árvore sintática
+  (verificação C7-C em testa-c7.py --complemento).
+- motor() e blocos() continuam gerando engine-pc1.sql (1a8c2767…) e bloco1..4-pc1.sql com o sha256 aprovado (testa-c7 C7.5).
+- testa-c6.py fixa o hash histórico de build-pc1.py: não pode ser reproduzido literalmente contra a versão nova sem
+  atualizar essa referência; os resultados de C6 (31e6d9c3) NÃO são alterados. Tratamento final no congelamento L1.2.
+- Lacuna apontada pelo avaliador em C7.5 (o cabeçalho de testa-c7 citava sombra e testa-c1..c6, mas o dicionário APROVADO
+  não os conferia): fechada pelo modo `--complemento` (C7-A/B), commitado antes de rodar.

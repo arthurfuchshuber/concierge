@@ -19,6 +19,23 @@
 #              c7-{armazenadas,funcoes}-{scs}.tsv.
 # Saídas: brutos/<UTC>-c7-<servidor>/, resumo.json, SHA256SUMS, gzip -9 -n.
 # Uso: AUD=... PSQL="runuser -u postgres -- psql" [PGHOST=/tmp PGPORT=5437] python3 -I -B testa-c7.py
+#
+# COMPLEMENTO (parecer de C7, 12/12/2026: C7-A..C7-D), acrescentado DEPOIS da execução oficial ac22fa03/682f882f e
+# commitado antes de rodar; a função main() acima NÃO mudou. Modo `--complemento`: só leitura de arquivos, do git e dos
+# brutos já commitados (sem banco). Saída em brutos/<UTC>-c7comp/.
+#   C7-A/C7-B  sha256 atual de sombra-e2-impl.base.sql e testa-c1.py..testa-c6.py = referência tirada de evidência JÁ
+#              congelada (nunca recalculada do arquivo atual): o sha256 gravado no resumo.json da execução aprovada; onde
+#              o resumo não grava (testa-c1.py), o blob do arquivo no commit que publicou os brutos aprovados. Também:
+#              o último commit que mudou cada arquivo é ancestral do commit da execução de referência.
+#   C7-C       build-pc1.py de ac22fa03^ (antes de C7) x atual, pela árvore sintática (ast.dump): todo nó de topo antigo
+#              existe igual; nós novos só imports (shutil, subprocess, tempfile), R9A, R9A_SHA, r9a_sha(), r9a(); no
+#              bloco __main__, o corpo antigo é prefixo do novo e o acréscimo só grava a saída de r9a().
+#   C7-D       as 29 funções diferentes, uma a uma, sobre os brutos da execução oficial (c7-funcoes-{r9,pc1}-{on,off}):
+#              (1) o original tem comentário segundo o lexer E1 do modelo (alin_ref3.lex, leituras on e off);
+#              (2) R9 = original (INALTERADO); (3) os tokens que não são comentário nem espaço são IGUAIS entre original
+#              e texto PC1; (4) cada comentário do original vira, na mesma ordem, o marcador do mesmo tipo
+#              (-- comentário omitido / /* comentário omitido */) e o texto PC1 não tem outro comentário;
+#              (5) nenhum corpo de comentário do original (fora o próprio marcador) aparece no texto PC1.
 import csv, hashlib, importlib.util, io, json, os, shlex, subprocess, sys, tempfile, time
 AQUI = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('build_pc1', os.path.join(AQUI, 'build-pc1.py')); B = importlib.util.module_from_spec(spec); spec.loader.exec_module(B)
@@ -120,5 +137,78 @@ def main():
     print(dst, res['RESULTADO'], falhas[:10])
     return 0 if not falhas else 1
 
+def complemento():
+    import ast, gzip
+    git = lambda *a: subprocess.run(['git', '-C', AQUI] + list(a), capture_output=True, check=True).stdout
+    BR = os.path.join(AQUI, 'brutos'); P = 'auditoria/h3b-r10-e2-impl/'
+    rj = lambda d: json.load(open(os.path.join(BR, d, 'resumo.json'), encoding='utf-8'))
+    def commit_de(d): return git('log', '--diff-filter=A', '--format=%H', '-1', '--', ':(top)' + P + 'brutos/' + d).decode().strip()
+    falhas = []; res = {'C7-A/B': {}, 'C7-C': {}, 'C7-D': {}}
+    REFS = {'sombra-e2-impl.base.sql': ('20261212-0222-c5-16.16', lambda r: r['sha256']['sombra-e2-impl.base.sql']),
+            'testa-c2.py': ('20261212-0008-c2-16.16', lambda r: r['sha256']['testa-c2.py']),
+            'testa-c3.py': ('20261212-0032-c3-16.16', lambda r: r['sha256']['testa-c3.py']),
+            'testa-c4.py': ('20261211-2352-c4-16.16', lambda r: r['sha256']['testa-c4.py']),
+            'testa-c5.py': ('20261212-0222-c5-16.16', lambda r: r['sha256']['testa-c5.py']),
+            'testa-c6.py': ('20261212-1304-c6-16.16', lambda r: r['sha256_testa_c6']),
+            'testa-c1.py': ('20261212-0008-c1-16.16', None)}
+    for f, (d, get) in REFS.items():
+        c = commit_de(d)
+        if get: ref, fonte = get(rj(d)), f'brutos/{d}/resumo.json'
+        else: ref, fonte = sha(git('show', f'{c}:{P}{f}')), f'git show {c[:8]}:{f} (commit dos brutos {d})'
+        atual = H(os.path.join(AQUI, f))
+        ult = git('log', '--format=%H', '-1', '--', ':(top)' + P + f).decode().strip()
+        anc = subprocess.run(['git', '-C', AQUI, 'merge-base', '--is-ancestor', ult, c]).returncode == 0
+        res['C7-A/B'][f] = {'referencia': ref, 'fonte': fonte, 'atual': atual, 'igual': atual == ref, 'ultimo_commit_do_arquivo': ult[:8],
+                            'commit_da_execucao_de_referencia': c[:8], 'ultimo_commit_e_ancestral': anc}
+        if atual != ref or not anc: falhas.append(f'C7-A/B {f}')
+    # C7-C
+    old = ast.parse(git('show', f'ac22fa03^:{P}build-pc1.py').decode()); new = ast.parse(open(os.path.join(AQUI, 'build-pc1.py'), encoding='utf-8').read())
+    nome = lambda n: n.name if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else (n.targets[0].id if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) else ('__main__' if isinstance(n, ast.If) else ('import' if isinstance(n, (ast.Import, ast.ImportFrom)) else ast.dump(n)[:40])))
+    O = {nome(n): n for n in old.body if nome(n) not in ('import', '__main__')}; N = {nome(n): n for n in new.body if nome(n) not in ('import', '__main__')}
+    iguais = {k: (k in N and ast.dump(O[k]) == ast.dump(N[k])) for k in O}
+    novos = sorted(set(N) - set(O))
+    imp = lambda t: sorted(a.name for n in t.body if isinstance(n, ast.Import) for a in n.names)
+    mo = [n for n in old.body if nome(n) == '__main__'][0].body; mn = [n for n in new.body if nome(n) == '__main__'][0].body
+    prefixo = [ast.dump(x) for x in mn[:len(mo)]] == [ast.dump(x) for x in mo]
+    extra = ''.join(ast.dump(x) for x in mn[len(mo):])
+    res['C7-C'] = {'nos_antigos_iguais': iguais, 'nos_novos': novos, 'imports_antigos': imp(old), 'imports_novos': imp(new),
+                   'main_antigo_e_prefixo': prefixo, 'acrescimo_main_so_r9a': ("attr='items'" in extra and "id='r9a'" in extra and len(mn) - len(mo) == 1)}
+    if not all(iguais.values()) or novos != ['R9A', 'R9A_SHA', 'r9a', 'r9a_sha'] or set(imp(new)) - set(imp(old)) != {'shutil', 'subprocess', 'tempfile'} \
+       or not set(imp(old)) <= set(imp(new)) or not prefixo or not res['C7-C']['acrescimo_main_so_r9a']: falhas.append('C7-C')
+    # C7-D
+    sys.path.insert(0, AQUI); import alin_ref3 as L
+    ML, MB = '-- comentário omitido', '/* comentário omitido */'
+    fx = {str(i): f['definicao'] for i, f in enumerate(csv.DictReader(open(os.path.join(B.R9A, 'final-funcoes.csv'), encoding='utf-8')), 1)}
+    lin = []
+    for d in ('20261212-1313-c7-16.16', '20261212-1313-c7-17.6'):
+        for scs in ('on', 'off'):
+            le = lambda n: {r['i']: r for r in csv.DictReader(io.StringIO(gzip.open(os.path.join(BR, d, n + '.gz')).read().decode('utf-8'), newline=''))}
+            A, Bq = le(f'c7-funcoes-r9-{scs}.csv'), le(f'c7-funcoes-pc1-{scs}.csv')
+            dif = sorted((k for k in A if A[k] != Bq[k]), key=int)
+            res['C7-D'][f'{d}/{scs}'] = len(dif)
+            for k in dif:
+                o = fx[k]; t = Bq[k]['texto_protegido'] or ''
+                ok = {}
+                for m in ('on', 'off'):
+                    To, Tt = L.lex(o, m), L.lex(t, m)
+                    co = [x for kk, x in To if kk == 'com']; ct = [x for kk, x in Tt if kk == 'com']
+                    ok[m] = (len(co) > 0 and [(kk, x) for kk, x in To if kk not in ('com', 'esp')] == [(kk, x) for kk, x in Tt if kk not in ('com', 'esp')]
+                             and ct == [ML if x.startswith('--') else MB for x in co]
+                             and not any(x in t for x in co if x not in (ML, MB)))
+                    ok[m + '_n'] = len(co)
+                r9_ok = A[k]['resultado'] == 'INALTERADO' and (A[k]['texto_protegido'] or '') == ''
+                lin.append([d, scs, k, A[k]['nome'], ok['on_n'], int(r9_ok), int(ok['on']), int(ok['off'])])
+                if not (r9_ok and ok['on'] and ok['off']): falhas.append(f'C7-D {d} {scs} i={k}')
+    if any(v != 29 for v in res['C7-D'].values()): falhas.append('C7-D: número de diferenças != 29')
+    res['falhas'] = falhas; res['RESULTADO'] = 'REPROVADO' if falhas else 'APROVADO'
+    res['sha256_testa_c7'] = H(os.path.abspath(__file__))
+    dst = os.path.join(BR, time.strftime('%Y%m%d-%H%M', time.gmtime()) + '-c7comp'); os.makedirs(dst)
+    open(os.path.join(dst, 'c7d-29-funcoes.tsv'), 'w', encoding='utf-8').write('\t'.join(['execucao', 'sessao', 'i', 'funcao', 'comentarios_no_original', 'r9_inalterado', 'ligado_ao_comentario_on', 'ligado_ao_comentario_off']) + '\n' + ''.join('\t'.join(map(str, l)) + '\n' for l in lin))
+    open(os.path.join(dst, 'resumo.json'), 'w', encoding='utf-8').write(json.dumps(res, ensure_ascii=False, indent=1, sort_keys=True))
+    hs = sorted((f, H(os.path.join(dst, f))) for f in os.listdir(dst))
+    open(os.path.join(dst, 'SHA256SUMS'), 'w').write(''.join(f'{h}  {f}\n' for f, h in hs))
+    print(json.dumps({k: res[k] for k in ('C7-D', 'falhas', 'RESULTADO')}, ensure_ascii=False)); print(dst)
+    return 0 if not falhas else 1
+
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(complemento() if '--complemento' in sys.argv else main())
