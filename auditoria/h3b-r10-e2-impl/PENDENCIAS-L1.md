@@ -24,3 +24,8 @@
 - R6 — interpretação de comentarios_mascarados = 0 em campos SQL sem atuação da PC-1r: confirmar em revisão independente.
 - R7 — modelo, código e testes do mesmo autor: verificação independente em L2.
 - R8 — execução duplicada e 1ª execução interrompida por erro do teste: evidências preservadas (097473f, 8e52ed3, b335439).
+
+## G-1 — arquivos fora da lista fechada (CONGELAMENTO-L1 §3, condição G)
+- `SUPERSEDE-T3-C4.md`, `formaliza-t3-c4.py` e `SUP-T3-C4.tsv` (ebc2f5f) não estão na lista fechada do §3. Foram criados
+  a pedido do avaliador para encerrar R1 (avaliação de C4, 12/12/2026); são só documento e derivação sobre brutos já
+  commitados, sem código do motor. Registrado aqui como exige a condição G; decisão: avaliador / L2.
