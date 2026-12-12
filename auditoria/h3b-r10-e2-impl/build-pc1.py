@@ -11,8 +11,13 @@
 # `seguros` escolhe, por campo: OMITIDO_PC1 -> marcador de omissão; MASCARADO_PC1 -> saída da PC1-I2 (MASCARADO_I2,
 # OMITIDO_I2 ou OMITIDO_CADEIA); senão o texto da R9. `contagem`: N de 'mascarado em N trecho(s)' soma
 # comentarios_mascarados, e o objeto de campo SQL ganha a chave comentarios_mascarados (P-PC1-2 / D-L1-4).
+# C7 (R9A e preservação): armazenadas-pc1.sql e funcoes-pc1.sql = saída dos geradores ORIGINAIS da R9A
+# (h3b-coleta-r9a/mkarmazenadas.py e mkfuncoes.py do pacote, sha256 conferido, executados sem edição numa pasta
+# temporária) com o motor trocado: o gerador lê o motor de motores/bloco4-<rev>.sql; aqui recebe bloco4-pc1.sql (rev
+# 'pc1') e, para a referência, o bloco4.sql da R9 (rev 'r9'). Entradas (politicas-armazenadas.tsv, final-pg_policies.csv,
+# final-funcoes.csv) copiadas do pacote com sha256 conferido. motor() e blocos() não mudam.
 # Uso: python3 -I -B build-pc1.py   (na pasta auditoria/h3b-r10-e2-impl/)
-import hashlib, os, sys
+import hashlib, os, shutil, subprocess, sys, tempfile
 AQUI = os.path.dirname(os.path.abspath(__file__))
 REF = os.path.join(AQUI, '..', 'h3b-r10-pacote-auditoria-pc1r', 'referencia', 'auditoria', 'h3b-coleta')
 E1 = os.path.join(AQUI, '..', 'h3b-r10-e1', 'sombra-e1.sql')
@@ -177,6 +182,34 @@ def blocos(eng):
                    "then 'mascarada em ' || (regexp_count(s.texto_seguro, '[[]omitido') + coalesce(s.comentarios_mascarados, 0)) || ' trecho(s): não é a definição integral'")
     return out
 
+R9A = os.path.join(AQUI, '..', 'h3b-r10-pacote-auditoria-pc1r', 'referencia', 'auditoria', 'h3b-coleta-r9a')
+R9A_SHA = {'mkarmazenadas.py': None, 'mkfuncoes.py': None, 'politicas-armazenadas.tsv': None, 'final-pg_policies.csv': None, 'final-funcoes.csv': None}
+
+def r9a_sha():
+    """sha256 das entradas da R9A = SHA256SUMS do próprio pacote R9A (congelado com ele)."""
+    ref = {}
+    for l in open(os.path.join(R9A, 'SHA256SUMS'), encoding='utf-8'):
+        h, f = l.split(None, 1); ref[f.strip().lstrip('*')] = h
+    for f in R9A_SHA:
+        h = hashlib.sha256(open(os.path.join(R9A, f), 'rb').read()).hexdigest()
+        if ref.get(f) != h: sys.exit(f'R9A ALTERADA: {f}')
+        R9A_SHA[f] = h
+    return dict(R9A_SHA)
+
+def r9a(bloco4, rev):
+    """Roda mkarmazenadas.py e mkfuncoes.py ORIGINAIS com motores/bloco4-<rev>.sql = bloco4. Devolve
+    {'armazenadas': sql, 'funcoes': sql}."""
+    r9a_sha()
+    d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, 'motores'))
+    for f in R9A_SHA: shutil.copyfile(os.path.join(R9A, f), os.path.join(d, f))
+    open(os.path.join(d, 'motores', f'bloco4-{rev}.sql'), 'w', encoding='utf-8').write(bloco4)
+    out = {}
+    for g, nome in (('mkarmazenadas.py', 'armazenadas'), ('mkfuncoes.py', 'funcoes')):
+        subprocess.run([sys.executable, '-I', '-B', g, rev], cwd=d, check=True, capture_output=True)
+        out[nome] = open(os.path.join(d, f'{nome}-{rev}.sql'), encoding='utf-8').read()
+    shutil.rmtree(d)
+    return out
+
 if __name__ == '__main__':
     eng = motor()
     open(os.path.join(AQUI, 'engine-pc1.sql'), 'w', encoding='utf-8').write(eng)
@@ -184,3 +217,6 @@ if __name__ == '__main__':
     for n, t in blocos(eng).items():
         open(os.path.join(AQUI, f'bloco{n}-pc1.sql'), 'w', encoding='utf-8').write(t)
         print(f'bloco{n}-pc1.sql', hashlib.sha256(t.encode()).hexdigest())
+    for nome, t in r9a(blocos(eng)[4], 'pc1').items():
+        open(os.path.join(AQUI, f'{nome}-pc1.sql'), 'w', encoding='utf-8').write(t)
+        print(f'{nome}-pc1.sql', hashlib.sha256(t.encode()).hexdigest())
