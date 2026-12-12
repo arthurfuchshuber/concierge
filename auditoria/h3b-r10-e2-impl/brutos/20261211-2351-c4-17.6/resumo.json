@@ -1,0 +1,1133 @@
+{
+ "RESULTADO": "APROVADO",
+ "T10": {
+  "off": {
+   "DF": {
+    "divergencias": 0,
+    "estados_motor": {
+     "INALTERADO_PC1/": 3,
+     "MASCARADO_PC1/MASCARADO_I2": 240,
+     "MASCARADO_PC1/OMITIDO_I2/V2_tokens_ou_comentarios_diferentes": 10,
+     "OMITIDO_PC1/": 97
+    },
+    "exemplos_div": [],
+    "explicadas": [],
+    "explicadas_REF_PC1R_01": 0,
+    "itens": 350,
+    "tempo_motor_s": 5.23
+   },
+   "FZ": {
+    "divergencias": 0,
+    "estados_motor": {
+     "INALTERADO_PC1/": 2,
+     "MASCARADO_PC1/MASCARADO_I2": 249,
+     "MASCARADO_PC1/OMITIDO_I2/V2_tokens_ou_comentarios_diferentes": 1,
+     "OMITIDO_PC1/": 98
+    },
+    "exemplos_div": [],
+    "explicadas": [],
+    "explicadas_REF_PC1R_01": 0,
+    "itens": 350,
+    "tempo_motor_s": 8.82
+   },
+   "PC": {
+    "divergencias": 0,
+    "estados_motor": {
+     "INALTERADO_PC1/": 22,
+     "MASCARADO_PC1/MASCARADO_I2": 242,
+     "MASCARADO_PC1/OMITIDO_CADEIA/cadeia_omitiu": 1,
+     "MASCARADO_PC1/OMITIDO_I2/V2_tokens_ou_comentarios_diferentes": 4,
+     "OMITIDO_PC1/": 125
+    },
+    "exemplos_div": [],
+    "explicadas": [],
+    "explicadas_REF_PC1R_01": 0,
+    "itens": 394,
+    "tempo_motor_s": 10.76
+   },
+   "RI": {
+    "divergencias": 0,
+    "estados_motor": {
+     "INALTERADO_PC1/": 2,
+     "MASCARADO_PC1/MASCARADO_I2": 247,
+     "MASCARADO_PC1/OMITIDO_I2/U2_unidade_nao_literal_mudou": 1,
+     "MASCARADO_PC1/OMITIDO_I2/V2_tokens_ou_comentarios_diferentes": 2,
+     "OMITIDO_PC1/": 98
+    },
+    "exemplos_div": [],
+    "explicadas": [],
+    "explicadas_REF_PC1R_01": 0,
+    "itens": 350,
+    "tempo_motor_s": 6.32
+   }
+  },
+  "on": {
+   "DF": {
+    "divergencias": 0,
+    "estados_motor": {
+     "INALTERADO_PC1/": 3,
+     "MASCARADO_PC1/MASCARADO_I2": 240,
+     "MASCARADO_PC1/OMITIDO_I2/V2_tokens_ou_comentarios_diferentes": 10,
+     "OMITIDO_PC1/": 97
+    },
+    "exemplos_div": [],
+    "explicadas": [],
+    "explicadas_REF_PC1R_01": 0,
+    "itens": 350,
+    "tempo_motor_s": 5.0
+   },
+   "FZ": {
+    "divergencias": 0,
+    "estados_motor": {
+     "INALTERADO_PC1/": 2,
+     "MASCARADO_PC1/MASCARADO_I2": 249,
+     "MASCARADO_PC1/OMITIDO_I2/V2_tokens_ou_comentarios_diferentes": 1,
+     "OMITIDO_PC1/": 98
+    },
+    "exemplos_div": [],
+    "explicadas": [],
+    "explicadas_REF_PC1R_01": 0,
+    "itens": 350,
+    "tempo_motor_s": 8.91
+   },
+   "PC": {
+    "divergencias": 0,
+    "estados_motor": {
+     "INALTERADO_PC1/": 22,
+     "MASCARADO_PC1/MASCARADO_I2": 242,
+     "MASCARADO_PC1/OMITIDO_CADEIA/cadeia_omitiu": 1,
+     "MASCARADO_PC1/OMITIDO_I2/V2_tokens_ou_comentarios_diferentes": 4,
+     "OMITIDO_PC1/": 125
+    },
+    "exemplos_div": [],
+    "explicadas": [],
+    "explicadas_REF_PC1R_01": 0,
+    "itens": 394,
+    "tempo_motor_s": 10.63
+   },
+   "RI": {
+    "divergencias": 0,
+    "estados_motor": {
+     "INALTERADO_PC1/": 2,
+     "MASCARADO_PC1/MASCARADO_I2": 247,
+     "MASCARADO_PC1/OMITIDO_I2/U2_unidade_nao_literal_mudou": 1,
+     "MASCARADO_PC1/OMITIDO_I2/V2_tokens_ou_comentarios_diferentes": 2,
+     "OMITIDO_PC1/": 98
+    },
+    "exemplos_div": [],
+    "explicadas": [],
+    "explicadas_REF_PC1R_01": 0,
+    "itens": 350,
+    "tempo_motor_s": 6.52
+   }
+  }
+ },
+ "T11": {
+  "off": {
+   "CM": {
+    "deve_permanecer_ausente_LISTADO": [
+     "('CM12', ['perform f(1);'], 'OMITIDO_PC1', 'R4', '', '')",
+     "('CM17', ['perform f('], 'OMITIDO_PC1', 'R5', '', '')"
+    ],
+    "divergencias_emulacao": [],
+    "estados": {
+     "CM@CM01": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM02": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM03": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM04": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM05": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM06": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM07": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM08": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM09": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM10": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM11": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM12": "OMITIDO_PC1/R4/",
+     "CM@CM13": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM14": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM15": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM16": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM17": "OMITIDO_PC1/R5/"
+    },
+    "explicadas": [],
+    "itens": 17,
+    "segredo_presente": []
+   },
+   "IN": {
+    "falhas": [],
+    "itens": 6
+   }
+  },
+  "on": {
+   "CM": {
+    "deve_permanecer_ausente_LISTADO": [
+     "('CM12', ['perform f(1);'], 'OMITIDO_PC1', 'R4', '', '')",
+     "('CM17', ['perform f('], 'OMITIDO_PC1', 'R5', '', '')"
+    ],
+    "divergencias_emulacao": [],
+    "estados": {
+     "CM@CM01": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM02": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM03": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM04": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM05": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM06": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM07": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM08": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM09": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM10": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM11": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM12": "OMITIDO_PC1/R4/",
+     "CM@CM13": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM14": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM15": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM16": "MASCARADO_PC1/R6/MASCARADO_I2",
+     "CM@CM17": "OMITIDO_PC1/R5/"
+    },
+    "explicadas": [],
+    "itens": 17,
+    "segredo_presente": []
+   },
+   "IN": {
+    "falhas": [],
+    "itens": 6
+   }
+  }
+ },
+ "T12": {
+  "off": {
+   "alvos": {
+    "oraculo": 16,
+    "r9a-armazenadas": 0,
+    "r9a-funcoes": 29
+   },
+   "blocos": {
+    "bloco1/t3": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 113,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      10,
+      10
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 2.65
+    },
+    "bloco1/t9": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 205,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      10,
+      10
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 3.96
+    },
+    "bloco1/tpol": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 615,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      10,
+      10
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 14.39
+    },
+    "bloco1/tr": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 205,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      10,
+      10
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 3.55
+    },
+    "bloco2/t3": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 0,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      0,
+      0
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 0.2
+    },
+    "bloco2/t9": {
+     "alvos_pc1_mudados_ou_estado": 4,
+     "campos": 63,
+     "folhas_diferentes": 4,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      14,
+      14
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 3.4
+    },
+    "bloco2/tpol": {
+     "alvos_pc1_mudados_ou_estado": 3,
+     "campos": 95,
+     "folhas_diferentes": 3,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      19,
+      19
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 5.78
+    },
+    "bloco2/tr": {
+     "alvos_pc1_mudados_ou_estado": 4,
+     "campos": 63,
+     "folhas_diferentes": 4,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      14,
+      14
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 3.01
+    },
+    "bloco3/t3": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 24,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      6,
+      6
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.32
+    },
+    "bloco3/t9": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 32,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      6,
+      6
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.24
+    },
+    "bloco3/tpol": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 8,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      6,
+      6
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.26
+    },
+    "bloco3/tr": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 32,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      6,
+      6
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.26
+    },
+    "bloco4/t3": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 63,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      4,
+      4
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.49
+    },
+    "bloco4/t9": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 73,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      4,
+      4
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.57
+    },
+    "bloco4/tpol": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 27,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      4,
+      4
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.22
+    },
+    "bloco4/tr": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 88,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      4,
+      4
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.62
+    }
+   },
+   "divergencias_emulacao": [],
+   "explicadas_REF_PC1R_01": [],
+   "falhas": [],
+   "oraculo": {
+    "corrigidas_pela_pc1": [],
+    "falhas_novas_fora_dos_supersedes": [],
+    "falhas_novas_pc1": {
+     "N06#157-sql": "classe MASCARADO",
+     "R03#r8-complemento": "classe OMITIDO;deve_permanecer ausente",
+     "S36#r7": "classe MASCARADO",
+     "T34#r7-complemento": "deve_permanecer ausente",
+     "X03#r7": "deve_permanecer ausente",
+     "X12#r7-complemento2": "classe MASCARADO",
+     "X14#r7-complemento2": "classe MASCARADO"
+    },
+    "falhas_pc1": 116,
+    "falhas_r9": 109,
+    "falhas_r9_lista": {
+     "F06": "classe MASCARADO",
+     "F07": "classe MASCARADO",
+     "F08": "classe MASCARADO",
+     "F09": "classe MASCARADO",
+     "F10": "classe MASCARADO",
+     "F11": "classe MASCARADO",
+     "F13": "classe MASCARADO",
+     "F14": "classe MASCARADO",
+     "F15": "classe MASCARADO",
+     "F19": "classe MASCARADO",
+     "L1a": "classe INALTERADO;deve_sumir presente",
+     "L1c": "classe INALTERADO;deve_sumir presente",
+     "L1d": "classe INALTERADO;deve_sumir presente",
+     "L1e": "classe INALTERADO;deve_sumir presente",
+     "L2a": "classe INALTERADO;deve_sumir presente",
+     "L2b": "classe INALTERADO;deve_sumir presente",
+     "L2c": "classe INALTERADO;deve_sumir presente",
+     "L2d": "classe INALTERADO;deve_sumir presente",
+     "L3a": "classe INALTERADO;deve_sumir presente",
+     "L3b": "classe INALTERADO;deve_sumir presente",
+     "L3c": "classe INALTERADO;deve_sumir presente",
+     "L3d": "classe INALTERADO;deve_sumir presente",
+     "L3e": "classe INALTERADO;deve_sumir presente",
+     "L4a": "classe INALTERADO;deve_sumir presente",
+     "L4b": "classe INALTERADO;deve_sumir presente",
+     "L4c": "classe INALTERADO;deve_sumir presente",
+     "L4d": "classe INALTERADO;deve_sumir presente",
+     "L4e": "classe INALTERADO;deve_sumir presente",
+     "L4f": "classe INALTERADO;deve_sumir presente",
+     "L4g": "classe INALTERADO;deve_sumir presente",
+     "L4h": "classe INALTERADO;deve_sumir presente",
+     "L4i": "classe INALTERADO;deve_sumir presente",
+     "L4j": "classe INALTERADO;deve_sumir presente",
+     "L4k": "classe INALTERADO;deve_sumir presente",
+     "L4l": "classe INALTERADO;deve_sumir presente",
+     "R10A01": "classe MASCARADO",
+     "R10A03": "classe INALTERADO;deve_sumir presente",
+     "R10A04": "classe MASCARADO",
+     "R10A05": "classe MASCARADO",
+     "R10A06": "classe MASCARADO",
+     "R10A07": "classe MASCARADO",
+     "R10B01": "classe MASCARADO",
+     "R10B03": "classe INALTERADO;deve_sumir presente",
+     "R10B05": "classe INALTERADO;deve_sumir presente",
+     "R10B06": "classe INALTERADO;deve_sumir presente",
+     "R10B07": "classe INALTERADO;deve_sumir presente",
+     "R10B08": "classe INALTERADO;deve_sumir presente",
+     "R10E01": "classe MASCARADO",
+     "R10E02": "classe MASCARADO",
+     "R10E03": "classe MASCARADO",
+     "R10E04": "classe MASCARADO",
+     "R10E05": "classe MASCARADO",
+     "R10E06": "classe MASCARADO",
+     "R10E07": "classe MASCARADO",
+     "R10G01": "classe MASCARADO",
+     "R10G02": "classe MASCARADO",
+     "R10G03": "classe MASCARADO",
+     "R10G04": "classe MASCARADO",
+     "R10G05": "classe MASCARADO",
+     "R10G06": "classe MASCARADO",
+     "R10G08": "classe MASCARADO",
+     "R10G09": "classe MASCARADO",
+     "R10G10": "classe MASCARADO",
+     "R10G14": "classe MASCARADO",
+     "R10G17": "classe MASCARADO",
+     "R10G18": "classe MASCARADO",
+     "R10G19": "classe MASCARADO",
+     "R10G21": "classe MASCARADO",
+     "R10H08": "classe MASCARADO",
+     "R10H11": "classe MASCARADO",
+     "R10H13": "classe MASCARADO",
+     "R10H14": "classe MASCARADO",
+     "R10H15": "classe MASCARADO",
+     "R10H16": "classe MASCARADO",
+     "R10H17": "classe MASCARADO;deve_sumir presente",
+     "R10H18": "classe MASCARADO",
+     "R10I03": "classe INALTERADO;deve_sumir presente",
+     "R10I04": "classe INALTERADO;deve_sumir presente",
+     "R10I05": "classe INALTERADO;deve_sumir presente",
+     "R10N02": "classe INALTERADO;deve_sumir presente",
+     "R10N04": "classe INALTERADO;deve_sumir presente",
+     "R10N05": "classe INALTERADO;deve_sumir presente",
+     "R10N06": "classe INALTERADO;deve_sumir presente",
+     "R10N07": "classe INALTERADO;deve_sumir presente",
+     "R10O04": "classe INALTERADO;deve_sumir presente",
+     "R10O06": "classe INALTERADO;deve_sumir presente",
+     "R10O10": "deve_permanecer ausente",
+     "R10O11": "classe INALTERADO;deve_sumir presente",
+     "R10O17": "classe MASCARADO",
+     "R10P02": "classe INALTERADO;deve_sumir presente",
+     "R10P05": "classe INALTERADO;deve_sumir presente",
+     "R10R03": "classe MASCARADO;deve_sumir presente",
+     "R10R10": "classe INALTERADO;deve_sumir presente",
+     "R10S01": "classe MASCARADO",
+     "R10S02": "classe MASCARADO",
+     "R10S03": "classe MASCARADO",
+     "R10S04": "classe MASCARADO;deve_sumir presente",
+     "R10S05": "classe MASCARADO",
+     "R10S06": "classe MASCARADO",
+     "R10S09": "classe MASCARADO",
+     "R10S10": "classe MASCARADO",
+     "R10S11": "classe MASCARADO",
+     "R10S12": "classe MASCARADO",
+     "R10S13": "classe MASCARADO",
+     "R10T04": "classe MASCARADO",
+     "R10T05": "classe INALTERADO;deve_sumir presente",
+     "R10T08": "classe INALTERADO;deve_sumir presente",
+     "R10V01": "classe MASCARADO",
+     "R10V04": "classe MASCARADO"
+    },
+    "registros": 935,
+    "supersedes_sem_falha_nova": []
+   },
+   "suite": {
+    "aprovados_pc1": 740,
+    "aprovados_r9": 747,
+    "casos": 747,
+    "reprovacoes_novas": {
+     "N06#157-sql": [
+      "MASCARADO",
+      "INALTERADO",
+      "t",
+      "t",
+      "sql"
+     ],
+     "R03#r8-complemento": [
+      "OMITIDO",
+      "MASCARADO",
+      "t",
+      "f",
+      "texto"
+     ],
+     "S36#r7": [
+      "MASCARADO",
+      "INALTERADO",
+      "t",
+      "f",
+      "sql"
+     ],
+     "T34#r7-complemento": [
+      "MASCARADO",
+      "MASCARADO",
+      "t",
+      "f",
+      "texto"
+     ],
+     "X03#r7": [
+      "MASCARADO",
+      "MASCARADO",
+      "t",
+      "f",
+      "texto"
+     ],
+     "X12#r7-complemento2": [
+      "MASCARADO",
+      "INALTERADO",
+      "t",
+      "f",
+      "sql"
+     ],
+     "X14#r7-complemento2": [
+      "MASCARADO",
+      "INALTERADO",
+      "t",
+      "t",
+      "sql"
+     ]
+    },
+    "reprovacoes_novas_fora_dos_supersedes": [],
+    "segredo_presente_pc1": []
+   }
+  },
+  "on": {
+   "alvos": {
+    "oraculo": 16,
+    "r9a-armazenadas": 0,
+    "r9a-funcoes": 29
+   },
+   "blocos": {
+    "bloco1/t3": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 113,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      10,
+      10
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 2.42
+    },
+    "bloco1/t9": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 205,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      10,
+      10
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 3.24
+    },
+    "bloco1/tpol": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 615,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      10,
+      10
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 13.54
+    },
+    "bloco1/tr": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 205,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      10,
+      10
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 3.63
+    },
+    "bloco2/t3": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 0,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      0,
+      0
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 0.14
+    },
+    "bloco2/t9": {
+     "alvos_pc1_mudados_ou_estado": 4,
+     "campos": 63,
+     "folhas_diferentes": 4,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      14,
+      14
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 2.9
+    },
+    "bloco2/tpol": {
+     "alvos_pc1_mudados_ou_estado": 3,
+     "campos": 95,
+     "folhas_diferentes": 3,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      19,
+      19
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 5.35
+    },
+    "bloco2/tr": {
+     "alvos_pc1_mudados_ou_estado": 4,
+     "campos": 63,
+     "folhas_diferentes": 4,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      14,
+      14
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 2.98
+    },
+    "bloco3/t3": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 24,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      6,
+      6
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 0.95
+    },
+    "bloco3/t9": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 32,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      6,
+      6
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.15
+    },
+    "bloco3/tpol": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 8,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      6,
+      6
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.11
+    },
+    "bloco3/tr": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 32,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      6,
+      6
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.15
+    },
+    "bloco4/t3": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 63,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      4,
+      4
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.15
+    },
+    "bloco4/t9": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 73,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      4,
+      4
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.36
+    },
+    "bloco4/tpol": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 27,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      4,
+      4
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.18
+    },
+    "bloco4/tr": {
+     "alvos_pc1_mudados_ou_estado": 0,
+     "campos": 88,
+     "folhas_diferentes": 0,
+     "folhas_fora_da_pc1": 0,
+     "linhas": [
+      4,
+      4
+     ],
+     "segredos_semeados_presentes_pc1": 0,
+     "segredos_semeados_presentes_r9": 0,
+     "tempo_s": 1.43
+    }
+   },
+   "divergencias_emulacao": [],
+   "explicadas_REF_PC1R_01": [],
+   "falhas": [],
+   "oraculo": {
+    "corrigidas_pela_pc1": [],
+    "falhas_novas_fora_dos_supersedes": [],
+    "falhas_novas_pc1": {
+     "N06#157-sql": "classe MASCARADO",
+     "R03#r8-complemento": "classe OMITIDO;deve_permanecer ausente",
+     "S36#r7": "classe MASCARADO",
+     "T34#r7-complemento": "deve_permanecer ausente",
+     "X03#r7": "deve_permanecer ausente",
+     "X12#r7-complemento2": "classe MASCARADO",
+     "X14#r7-complemento2": "classe MASCARADO"
+    },
+    "falhas_pc1": 116,
+    "falhas_r9": 109,
+    "falhas_r9_lista": {
+     "F06": "classe MASCARADO",
+     "F07": "classe MASCARADO",
+     "F08": "classe MASCARADO",
+     "F09": "classe MASCARADO",
+     "F10": "classe MASCARADO",
+     "F11": "classe MASCARADO",
+     "F13": "classe MASCARADO",
+     "F14": "classe MASCARADO",
+     "F15": "classe MASCARADO",
+     "F19": "classe MASCARADO",
+     "L1a": "classe INALTERADO;deve_sumir presente",
+     "L1c": "classe INALTERADO;deve_sumir presente",
+     "L1d": "classe INALTERADO;deve_sumir presente",
+     "L1e": "classe INALTERADO;deve_sumir presente",
+     "L2a": "classe INALTERADO;deve_sumir presente",
+     "L2b": "classe INALTERADO;deve_sumir presente",
+     "L2c": "classe INALTERADO;deve_sumir presente",
+     "L2d": "classe INALTERADO;deve_sumir presente",
+     "L3a": "classe INALTERADO;deve_sumir presente",
+     "L3b": "classe INALTERADO;deve_sumir presente",
+     "L3c": "classe INALTERADO;deve_sumir presente",
+     "L3d": "classe INALTERADO;deve_sumir presente",
+     "L3e": "classe INALTERADO;deve_sumir presente",
+     "L4a": "classe INALTERADO;deve_sumir presente",
+     "L4b": "classe INALTERADO;deve_sumir presente",
+     "L4c": "classe INALTERADO;deve_sumir presente",
+     "L4d": "classe INALTERADO;deve_sumir presente",
+     "L4e": "classe INALTERADO;deve_sumir presente",
+     "L4f": "classe INALTERADO;deve_sumir presente",
+     "L4g": "classe INALTERADO;deve_sumir presente",
+     "L4h": "classe INALTERADO;deve_sumir presente",
+     "L4i": "classe INALTERADO;deve_sumir presente",
+     "L4j": "classe INALTERADO;deve_sumir presente",
+     "L4k": "classe INALTERADO;deve_sumir presente",
+     "L4l": "classe INALTERADO;deve_sumir presente",
+     "R10A01": "classe MASCARADO",
+     "R10A03": "classe INALTERADO;deve_sumir presente",
+     "R10A04": "classe MASCARADO",
+     "R10A05": "classe MASCARADO",
+     "R10A06": "classe MASCARADO",
+     "R10A07": "classe MASCARADO",
+     "R10B01": "classe MASCARADO",
+     "R10B03": "classe INALTERADO;deve_sumir presente",
+     "R10B05": "classe INALTERADO;deve_sumir presente",
+     "R10B06": "classe INALTERADO;deve_sumir presente",
+     "R10B07": "classe INALTERADO;deve_sumir presente",
+     "R10B08": "classe INALTERADO;deve_sumir presente",
+     "R10E01": "classe MASCARADO",
+     "R10E02": "classe MASCARADO",
+     "R10E03": "classe MASCARADO",
+     "R10E04": "classe MASCARADO",
+     "R10E05": "classe MASCARADO",
+     "R10E06": "classe MASCARADO",
+     "R10E07": "classe MASCARADO",
+     "R10G01": "classe MASCARADO",
+     "R10G02": "classe MASCARADO",
+     "R10G03": "classe MASCARADO",
+     "R10G04": "classe MASCARADO",
+     "R10G05": "classe MASCARADO",
+     "R10G06": "classe MASCARADO",
+     "R10G08": "classe MASCARADO",
+     "R10G09": "classe MASCARADO",
+     "R10G10": "classe MASCARADO",
+     "R10G14": "classe MASCARADO",
+     "R10G17": "classe MASCARADO",
+     "R10G18": "classe MASCARADO",
+     "R10G19": "classe MASCARADO",
+     "R10G21": "classe MASCARADO",
+     "R10H08": "classe MASCARADO",
+     "R10H11": "classe MASCARADO",
+     "R10H13": "classe MASCARADO",
+     "R10H14": "classe MASCARADO",
+     "R10H15": "classe MASCARADO",
+     "R10H16": "classe MASCARADO",
+     "R10H17": "classe MASCARADO;deve_sumir presente",
+     "R10H18": "classe MASCARADO",
+     "R10I03": "classe INALTERADO;deve_sumir presente",
+     "R10I04": "classe INALTERADO;deve_sumir presente",
+     "R10I05": "classe INALTERADO;deve_sumir presente",
+     "R10N02": "classe INALTERADO;deve_sumir presente",
+     "R10N04": "classe INALTERADO;deve_sumir presente",
+     "R10N05": "classe INALTERADO;deve_sumir presente",
+     "R10N06": "classe INALTERADO;deve_sumir presente",
+     "R10N07": "classe INALTERADO;deve_sumir presente",
+     "R10O04": "classe INALTERADO;deve_sumir presente",
+     "R10O06": "classe INALTERADO;deve_sumir presente",
+     "R10O10": "deve_permanecer ausente",
+     "R10O11": "classe INALTERADO;deve_sumir presente",
+     "R10O17": "classe MASCARADO",
+     "R10P02": "classe INALTERADO;deve_sumir presente",
+     "R10P05": "classe INALTERADO;deve_sumir presente",
+     "R10R03": "classe MASCARADO;deve_sumir presente",
+     "R10R10": "classe INALTERADO;deve_sumir presente",
+     "R10S01": "classe MASCARADO",
+     "R10S02": "classe MASCARADO",
+     "R10S03": "classe MASCARADO",
+     "R10S04": "classe MASCARADO;deve_sumir presente",
+     "R10S05": "classe MASCARADO",
+     "R10S06": "classe MASCARADO",
+     "R10S09": "classe MASCARADO",
+     "R10S10": "classe MASCARADO",
+     "R10S11": "classe MASCARADO",
+     "R10S12": "classe MASCARADO",
+     "R10S13": "classe MASCARADO",
+     "R10T04": "classe MASCARADO",
+     "R10T05": "classe INALTERADO;deve_sumir presente",
+     "R10T08": "classe INALTERADO;deve_sumir presente",
+     "R10V01": "classe MASCARADO",
+     "R10V04": "classe MASCARADO"
+    },
+    "registros": 935,
+    "supersedes_sem_falha_nova": []
+   },
+   "suite": {
+    "aprovados_pc1": 740,
+    "aprovados_r9": 747,
+    "casos": 747,
+    "reprovacoes_novas": {
+     "N06#157-sql": [
+      "MASCARADO",
+      "INALTERADO",
+      "t",
+      "t",
+      "sql"
+     ],
+     "R03#r8-complemento": [
+      "OMITIDO",
+      "MASCARADO",
+      "t",
+      "f",
+      "texto"
+     ],
+     "S36#r7": [
+      "MASCARADO",
+      "INALTERADO",
+      "t",
+      "f",
+      "sql"
+     ],
+     "T34#r7-complemento": [
+      "MASCARADO",
+      "MASCARADO",
+      "t",
+      "f",
+      "texto"
+     ],
+     "X03#r7": [
+      "MASCARADO",
+      "MASCARADO",
+      "t",
+      "f",
+      "texto"
+     ],
+     "X12#r7-complemento2": [
+      "MASCARADO",
+      "INALTERADO",
+      "t",
+      "f",
+      "sql"
+     ],
+     "X14#r7-complemento2": [
+      "MASCARADO",
+      "INALTERADO",
+      "t",
+      "t",
+      "sql"
+     ]
+    },
+    "reprovacoes_novas_fora_dos_supersedes": [],
+    "segredo_presente_pc1": []
+   }
+  }
+ },
+ "T9": {
+  "off": {
+   "estados": {
+    "LG-01": "OMITIDO_PC1/",
+    "NG-01": "OMITIDO_PC1/",
+    "NG-02": "OMITIDO_PC1/",
+    "NG-03": "MASCARADO_PC1/MASCARADO_I2",
+    "NG-04": "MASCARADO_PC1/MASCARADO_I2",
+    "NG-05": "OMITIDO_PC1/",
+    "NG-06": "OMITIDO_PC1/",
+    "NG-07": "OMITIDO_PC1/",
+    "NG-08": "OMITIDO_PC1/",
+    "NG-09": "OMITIDO_PC1/",
+    "NG-10": "/",
+    "NG-11": "OMITIDO_PC1/",
+    "NG-12": "/",
+    "T6-01": "MASCARADO_PC1/MASCARADO_I2",
+    "T6-02": "INALTERADO_PC1/",
+    "T6-03": "OMITIDO_PC1/",
+    "T6-04": "MASCARADO_PC1/MASCARADO_I2",
+    "T6-05": "INALTERADO_PC1/",
+    "T6-06": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-01": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-02": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-03": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-04": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-05": "MASCARADO_PC1/MASCARADO_I2",
+    "VT-01": "MASCARADO_PC1/OMITIDO_I2",
+    "VT-02": "OMITIDO_PC1/",
+    "VT-03": "MASCARADO_PC1/MASCARADO_I2",
+    "VT-04": "MASCARADO_PC1/MASCARADO_I2"
+   },
+   "falhas": [],
+   "itens": 28,
+   "tempo_s": 0.87
+  },
+  "on": {
+   "estados": {
+    "LG-01": "OMITIDO_PC1/",
+    "NG-01": "OMITIDO_PC1/",
+    "NG-02": "OMITIDO_PC1/",
+    "NG-03": "MASCARADO_PC1/MASCARADO_I2",
+    "NG-04": "MASCARADO_PC1/MASCARADO_I2",
+    "NG-05": "OMITIDO_PC1/",
+    "NG-06": "OMITIDO_PC1/",
+    "NG-07": "OMITIDO_PC1/",
+    "NG-08": "OMITIDO_PC1/",
+    "NG-09": "OMITIDO_PC1/",
+    "NG-10": "/",
+    "NG-11": "OMITIDO_PC1/",
+    "NG-12": "/",
+    "T6-01": "MASCARADO_PC1/MASCARADO_I2",
+    "T6-02": "INALTERADO_PC1/",
+    "T6-03": "OMITIDO_PC1/",
+    "T6-04": "MASCARADO_PC1/MASCARADO_I2",
+    "T6-05": "INALTERADO_PC1/",
+    "T6-06": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-01": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-02": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-03": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-04": "MASCARADO_PC1/MASCARADO_I2",
+    "T7-05": "MASCARADO_PC1/MASCARADO_I2",
+    "VT-01": "MASCARADO_PC1/OMITIDO_I2",
+    "VT-02": "OMITIDO_PC1/",
+    "VT-03": "MASCARADO_PC1/MASCARADO_I2",
+    "VT-04": "MASCARADO_PC1/MASCARADO_I2"
+   },
+   "falhas": [],
+   "itens": 28,
+   "tempo_s": 0.99
+  }
+ },
+ "modelo_VERSAO": 170006,
+ "populacoes": {
+  "DF": 350,
+  "FZ": 350,
+  "PC": 394,
+  "RI": 350
+ },
+ "server_version_num": 170006,
+ "servidor": "17.6",
+ "sha256": {
+  "alin_ref3.py": "b46eb9b9e74a9a730281af86dd1038e8dab7d2af347e4a2b0ab1dfdcdfef43c9",
+  "bloco1-pc1.sql": "34d71d3f02389871e2e040f262486462c68a1768f38e5416c975981adbd5d51f",
+  "bloco2-pc1.sql": "a68c88928fdfdca984bb3ec890a5dc99add861d41c525c47d4e8ae56ebbd5c2b",
+  "bloco3-pc1.sql": "57ae1914bac552d80d766b788d6c4e226a9ff47850a0133af422589c386d8c62",
+  "bloco4-pc1.sql": "063e2f173bd68d934576f4d5908e881234db3343a5a84fb9f9df25e4a7f793c4",
+  "build-pc1.py": "20356759beb53d9147f545b9b1aaec54a7cb315f226c4b0b0af5d6eb7d61530c",
+  "c2sql.py": "9884077f4da12f7a92e5ba18875f90eb6843578543a2268ae5e8110695102d67",
+  "c3sql.py": "f448eb989fc91302440ffc99d9803c2826fcb38bcc1bbaec3066ae24b10bbe03",
+  "casos-l1.tsv": "80b78670880c0a18b6ba64a8edca17fb6679f6885b15aeb285b371bc97815e9f",
+  "engine-pc1.sql": "1a8c27673e973822fddb0577bf137cc5a8a8cdd7d6bed6244574571b3753d55d",
+  "pc1r_l1_ref.py": "3cfce852c8d1c275a4172730d20f706269e18ffaeec47de7233f1e10010f2b99",
+  "testa-c4.py": "4d58cd5ac08b4be8a9ac126acc37d0a99515e9451b577f83c099adbef8c1db29"
+ },
+ "sha256_emula_pc1r3": "4f383965bc32c5f31bac46c02f49c00b5e4b3b900ec4b309635322ed11b478b5",
+ "tempos_s": {
+  "off": {
+   "bloco4-tpol/C1 (pc1_tok)": 0.1,
+   "bloco4-tpol/C1+C2 (pc1_res)": 0.08,
+   "bloco4-tpol/C1+C2+C3 com cadeia (pc1_i2_res)": 0.08,
+   "bloco4-tpol/R9 (engine.sql)": 0.29,
+   "bloco4-tpol/motor inteiro (protegido+contagem)": 0.29,
+   "oraculo/C1 (pc1_tok)": 1.35,
+   "oraculo/C1+C2 (pc1_res)": 1.59,
+   "oraculo/C1+C2+C3 com cadeia (pc1_i2_res)": 4.62,
+   "oraculo/R9 (engine.sql)": 10.1,
+   "oraculo/motor inteiro (protegido+contagem)": 10.15
+  },
+  "on": {
+   "bloco4-tpol/C1 (pc1_tok)": 0.1,
+   "bloco4-tpol/C1+C2 (pc1_res)": 0.1,
+   "bloco4-tpol/C1+C2+C3 com cadeia (pc1_i2_res)": 0.08,
+   "bloco4-tpol/R9 (engine.sql)": 0.32,
+   "bloco4-tpol/motor inteiro (protegido+contagem)": 0.33,
+   "oraculo/C1 (pc1_tok)": 1.48,
+   "oraculo/C1+C2 (pc1_res)": 1.36,
+   "oraculo/C1+C2+C3 com cadeia (pc1_i2_res)": 4.35,
+   "oraculo/R9 (engine.sql)": 8.22,
+   "oraculo/motor inteiro (protegido+contagem)": 9.61
+  }
+ }
+}
