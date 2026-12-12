@@ -1,0 +1,14 @@
+{
+ "bases": {
+  "h3b-r10-e1/sombra-e1.sql": "6771ac7d0195f650f053dfcace22e48c359e4117b4d92d0a067bd1476a50cb7f",
+  "h3b-r10-e2-revisao3/alin_ref3.py": "b46eb9b9e74a9a730281af86dd1038e8dab7d2af347e4a2b0ab1dfdcdfef43c9",
+  "h3b-r10-e2/sombra-e2.base.sql": "3d00d5465d2e53b27e79e13699b9cbd70c6c4f436eed21e66b80736d2fb79735"
+ },
+ "server_version_num": 170006,
+ "servidor": "17.6",
+ "sha256_base": "63f94b17f2ac0dd35d38c13a322d75ac1441d98f2af6029ea1df18f9196ec20b",
+ "sha256_script": "f0faed15716ee854abe4beb682b660e41376df6b0f128ec6dcfa3aec5e3690fc",
+ "sha256_sombra_9124ecb": "6058bc8b234a184000cda2e7ec708528d26b77f2344edf8ea07848ba850ba846",
+ "sha256_sombra_gerada": "a82848db5553d1b46bd0e9472291e71bc49131760fecda352eaa93b8a8f6c47b",
+ "sha256_testa_c5": "e0d7a8f391df2864decc0fe2be243ef65663f653f69525a0f67697ea4816b4b3"
+}

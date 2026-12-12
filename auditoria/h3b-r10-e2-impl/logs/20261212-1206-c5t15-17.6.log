@@ -1,0 +1,36 @@
+/tmp/e2impl/auditoria/h3b-r10-e2-impl/brutos/20261212-1206-c5t15-17.6 unidades: 32 faltam: 32
+/tmp/e2impl/auditoria/h3b-r10-e2-impl/brutos/20261212-1206-c5t15-17.6 unidades: 32 faltam: 32
+unidade {'populacao': 'casos106_e1', 'sessao': 'off', 'sombra': '9124ecb', 'sha256': '449e3d6792123093c2eafca192e5147e762e04075804b2fd8dda696220e4e816', 'linhas': 402145, 'tempo_s': 1781.43}
+unidade {'populacao': 'casos106_e1', 'sessao': 'on', 'sombra': 'c5', 'sha256': '449e3d6792123093c2eafca192e5147e762e04075804b2fd8dda696220e4e816', 'linhas': 402145, 'tempo_s': 1782.27}
+unidade {'populacao': 'casos106_e1', 'sessao': 'off', 'sombra': 'c5', 'sha256': '449e3d6792123093c2eafca192e5147e762e04075804b2fd8dda696220e4e816', 'linhas': 402145, 'tempo_s': 1782.89}
+unidade {'populacao': 'casos106_e1', 'sessao': 'on', 'sombra': '9124ecb', 'sha256': '449e3d6792123093c2eafca192e5147e762e04075804b2fd8dda696220e4e816', 'linhas': 402145, 'tempo_s': 1782.88}
+unidade {'populacao': 'regressao1949', 'sessao': 'on', 'sombra': '9124ecb', 'sha256': '5e1f14b069e84223278351f5ce2372a37602fd5ff3c458a044aacb4eadc6ed29', 'linhas': 344007, 'tempo_s': 44.42}
+unidade {'populacao': 'bloco1', 'sessao': 'on', 'sombra': '9124ecb', 'sha256': 'db77fd764b262a9a8dc175b06242c9e56be79fed5fd5b4c738fb2a56e866094f', 'linhas': 5627, 'tempo_s': 0.9}
+unidade {'populacao': 'regressao1949', 'sessao': 'on', 'sombra': 'c5', 'sha256': '5e1f14b069e84223278351f5ce2372a37602fd5ff3c458a044aacb4eadc6ed29', 'linhas': 344007, 'tempo_s': 44.68}
+unidade {'populacao': 'regressao1949', 'sessao': 'off', 'sombra': '9124ecb', 'sha256': '5e1f14b069e84223278351f5ce2372a37602fd5ff3c458a044aacb4eadc6ed29', 'linhas': 344007, 'tempo_s': 44.43}
+unidade {'populacao': 'bloco1', 'sessao': 'on', 'sombra': 'c5', 'sha256': 'db77fd764b262a9a8dc175b06242c9e56be79fed5fd5b4c738fb2a56e866094f', 'linhas': 5627, 'tempo_s': 0.83}
+unidade {'populacao': 'bloco1', 'sessao': 'off', 'sombra': '9124ecb', 'sha256': 'db77fd764b262a9a8dc175b06242c9e56be79fed5fd5b4c738fb2a56e866094f', 'linhas': 5627, 'tempo_s': 0.83}
+unidade {'populacao': 'regressao1949', 'sessao': 'off', 'sombra': 'c5', 'sha256': '5e1f14b069e84223278351f5ce2372a37602fd5ff3c458a044aacb4eadc6ed29', 'linhas': 344007, 'tempo_s': 44.91}
+unidade {'populacao': 'bloco1', 'sessao': 'off', 'sombra': 'c5', 'sha256': 'db77fd764b262a9a8dc175b06242c9e56be79fed5fd5b4c738fb2a56e866094f', 'linhas': 5627, 'tempo_s': 0.81}
+unidade {'populacao': 'bloco2', 'sessao': 'on', 'sombra': '9124ecb', 'sha256': '5939920dc4e26e5b68105a1003f79e79799952d0a339ed34392641ea3bdf5eea', 'linhas': 14501, 'tempo_s': 10.64}
+unidade {'populacao': 'bloco2', 'sessao': 'on', 'sombra': 'c5', 'sha256': '5939920dc4e26e5b68105a1003f79e79799952d0a339ed34392641ea3bdf5eea', 'linhas': 14501, 'tempo_s': 10.55}
+unidade {'populacao': 'bloco3', 'sessao': 'on', 'sombra': '9124ecb', 'sha256': '67226fcde1565e5d9eaf13488dadf5a9c9c094a42aea2fb6a89a8612b5eef0cf', 'linhas': 0, 'tempo_s': 0.14}
+unidade {'populacao': 'bloco3', 'sessao': 'on', 'sombra': 'c5', 'sha256': '67226fcde1565e5d9eaf13488dadf5a9c9c094a42aea2fb6a89a8612b5eef0cf', 'linhas': 0, 'tempo_s': 0.14}
+unidade {'populacao': 'bloco3', 'sessao': 'off', 'sombra': '9124ecb', 'sha256': '67226fcde1565e5d9eaf13488dadf5a9c9c094a42aea2fb6a89a8612b5eef0cf', 'linhas': 0, 'tempo_s': 0.12}
+unidade {'populacao': 'bloco3', 'sessao': 'off', 'sombra': 'c5', 'sha256': '67226fcde1565e5d9eaf13488dadf5a9c9c094a42aea2fb6a89a8612b5eef0cf', 'linhas': 0, 'tempo_s': 0.14}
+unidade {'populacao': 'bloco4', 'sessao': 'on', 'sombra': '9124ecb', 'sha256': '67226fcde1565e5d9eaf13488dadf5a9c9c094a42aea2fb6a89a8612b5eef0cf', 'linhas': 0, 'tempo_s': 0.12}
+unidade {'populacao': 'bloco4', 'sessao': 'on', 'sombra': 'c5', 'sha256': '67226fcde1565e5d9eaf13488dadf5a9c9c094a42aea2fb6a89a8612b5eef0cf', 'linhas': 0, 'tempo_s': 0.12}
+unidade {'populacao': 'bloco4', 'sessao': 'off', 'sombra': '9124ecb', 'sha256': '67226fcde1565e5d9eaf13488dadf5a9c9c094a42aea2fb6a89a8612b5eef0cf', 'linhas': 0, 'tempo_s': 0.11}
+unidade {'populacao': 'bloco2', 'sessao': 'off', 'sombra': '9124ecb', 'sha256': '5939920dc4e26e5b68105a1003f79e79799952d0a339ed34392641ea3bdf5eea', 'linhas': 14501, 'tempo_s': 10.64}
+unidade {'populacao': 'bloco2', 'sessao': 'off', 'sombra': 'c5', 'sha256': '5939920dc4e26e5b68105a1003f79e79799952d0a339ed34392641ea3bdf5eea', 'linhas': 14501, 'tempo_s': 10.67}
+unidade {'populacao': 'bloco4', 'sessao': 'off', 'sombra': 'c5', 'sha256': '67226fcde1565e5d9eaf13488dadf5a9c9c094a42aea2fb6a89a8612b5eef0cf', 'linhas': 0, 'tempo_s': 0.15}
+unidade {'populacao': 'casos298', 'sessao': 'on', 'sombra': '9124ecb', 'sha256': '04ab8ea84b76ad828c8d8371ad55cad2c59a91d1b1a5212f72937bae2a2421b6', 'linhas': 7752, 'tempo_s': 1.68}
+unidade {'populacao': 'casos298', 'sessao': 'on', 'sombra': 'c5', 'sha256': '04ab8ea84b76ad828c8d8371ad55cad2c59a91d1b1a5212f72937bae2a2421b6', 'linhas': 7752, 'tempo_s': 1.66}
+unidade {'populacao': 'casos298', 'sessao': 'off', 'sombra': '9124ecb', 'sha256': '04ab8ea84b76ad828c8d8371ad55cad2c59a91d1b1a5212f72937bae2a2421b6', 'linhas': 7752, 'tempo_s': 1.67}
+unidade {'populacao': 'casos298', 'sessao': 'off', 'sombra': 'c5', 'sha256': '04ab8ea84b76ad828c8d8371ad55cad2c59a91d1b1a5212f72937bae2a2421b6', 'linhas': 7752, 'tempo_s': 1.63}
+unidade {'populacao': 'complementares', 'sessao': 'on', 'sombra': '9124ecb', 'sha256': '765385324e0503544c341307c8054260b791fdaaaf3c2051b14d128659868b3f', 'linhas': 218, 'tempo_s': 0.26}
+unidade {'populacao': 'complementares', 'sessao': 'on', 'sombra': 'c5', 'sha256': '765385324e0503544c341307c8054260b791fdaaaf3c2051b14d128659868b3f', 'linhas': 218, 'tempo_s': 0.26}
+unidade {'populacao': 'complementares', 'sessao': 'off', 'sombra': '9124ecb', 'sha256': '765385324e0503544c341307c8054260b791fdaaaf3c2051b14d128659868b3f', 'linhas': 218, 'tempo_s': 0.25}
+unidade {'populacao': 'complementares', 'sessao': 'off', 'sombra': 'c5', 'sha256': '765385324e0503544c341307c8054260b791fdaaaf3c2051b14d128659868b3f', 'linhas': 218, 'tempo_s': 0.28}
+{"off": {"bloco1": {"iguais": true, "linhas": 5627}, "bloco2": {"iguais": true, "linhas": 14501}, "bloco3": {"iguais": true, "linhas": 0}, "bloco4": {"iguais": true, "linhas": 0}, "casos106_e1": {"iguais": true, "linhas": 402145}, "casos298": {"iguais": true, "linhas": 7752}, "complementares": {"iguais": true, "linhas": 218}, "regressao1949": {"iguais": true, "linhas": 344007}}, "on": {"bloco1": {"iguais": true, "linhas": 5627}, "bloco2": {"iguais": true, "linhas": 14501}, "bloco3": {"iguais": true, "linhas": 0}, "bloco4": {"iguais": true, "linhas": 0}, "casos106_e1": {"iguais": true, "linhas": 402145}, "casos298": {"iguais": true, "linhas": 7752}, "complementares": {"iguais": true, "linhas": 218}, "regressao1949": {"iguais": true, "linhas": 344007}}}
+/tmp/e2impl/auditoria/h3b-r10-e2-impl/brutos/20261212-1206-c5t15-17.6 APROVADO

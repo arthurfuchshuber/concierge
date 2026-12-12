@@ -1,0 +1,145 @@
+{
+ "RESULTADO": "APROVADO",
+ "T15": {
+  "off": {
+   "bloco1": {
+    "iguais": true,
+    "linhas": 5627
+   },
+   "bloco2": {
+    "iguais": true,
+    "linhas": 14501
+   },
+   "bloco3": {
+    "iguais": true,
+    "linhas": 0
+   },
+   "bloco4": {
+    "iguais": true,
+    "linhas": 0
+   },
+   "casos106_e1": {
+    "iguais": true,
+    "linhas": 402145
+   },
+   "casos298": {
+    "iguais": true,
+    "linhas": 7752
+   },
+   "complementares": {
+    "iguais": true,
+    "linhas": 218
+   },
+   "regressao1949": {
+    "iguais": true,
+    "linhas": 344007
+   }
+  },
+  "on": {
+   "bloco1": {
+    "iguais": true,
+    "linhas": 5627
+   },
+   "bloco2": {
+    "iguais": true,
+    "linhas": 14501
+   },
+   "bloco3": {
+    "iguais": true,
+    "linhas": 0
+   },
+   "bloco4": {
+    "iguais": true,
+    "linhas": 0
+   },
+   "casos106_e1": {
+    "iguais": true,
+    "linhas": 402145
+   },
+   "casos298": {
+    "iguais": true,
+    "linhas": 7752
+   },
+   "complementares": {
+    "iguais": true,
+    "linhas": 218
+   },
+   "regressao1949": {
+    "iguais": true,
+    "linhas": 344007
+   }
+  }
+ },
+ "servidor": "17.6",
+ "tempos_s": {
+  "off": {
+   "bloco1": {
+    "9124ecb_inv": 0.83,
+    "c5_inv": 0.81
+   },
+   "bloco2": {
+    "9124ecb_inv": 10.64,
+    "c5_inv": 10.67
+   },
+   "bloco3": {
+    "9124ecb_inv": 0.12,
+    "c5_inv": 0.14
+   },
+   "bloco4": {
+    "9124ecb_inv": 0.11,
+    "c5_inv": 0.15
+   },
+   "casos106_e1": {
+    "9124ecb_inv": 1781.43,
+    "c5_inv": 1782.89
+   },
+   "casos298": {
+    "9124ecb_inv": 1.67,
+    "c5_inv": 1.63
+   },
+   "complementares": {
+    "9124ecb_inv": 0.25,
+    "c5_inv": 0.28
+   },
+   "regressao1949": {
+    "9124ecb_inv": 44.43,
+    "c5_inv": 44.91
+   }
+  },
+  "on": {
+   "bloco1": {
+    "9124ecb_inv": 0.9,
+    "c5_inv": 0.83
+   },
+   "bloco2": {
+    "9124ecb_inv": 10.64,
+    "c5_inv": 10.55
+   },
+   "bloco3": {
+    "9124ecb_inv": 0.14,
+    "c5_inv": 0.14
+   },
+   "bloco4": {
+    "9124ecb_inv": 0.12,
+    "c5_inv": 0.12
+   },
+   "casos106_e1": {
+    "9124ecb_inv": 1782.88,
+    "c5_inv": 1782.27
+   },
+   "casos298": {
+    "9124ecb_inv": 1.68,
+    "c5_inv": 1.66
+   },
+   "complementares": {
+    "9124ecb_inv": 0.26,
+    "c5_inv": 0.26
+   },
+   "regressao1949": {
+    "9124ecb_inv": 44.42,
+    "c5_inv": 44.68
+   }
+  }
+ },
+ "variante": "T15 declarado no 17.6 (parecer C5/G-1)"
+}
