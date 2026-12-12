@@ -9,7 +9,8 @@
 #     mais este arquivo e os 2 registros pós-congelamento declarados em POS; cada arquivo confere por sha256 completo.
 #     APPEND (MATRIZ-TA-L1.tsv e PENDENCIAS-L1.md, append-only): os N primeiros octetos conferem com o hash congelado;
 #     acréscimo posterior é permitido e listado.
-# V4  árvore de trabalho da pasta sem arquivo modificado ou não versionado (exceto os registros POS ainda não commitados).
+# V4  árvore de trabalho da pasta sem arquivo modificado, não versionado ou ignorado pelo .gitignore (exceto os registros POS
+#     ainda não commitados).
 # V5  hashes HISTÓRICOS (versões anteriores aprovadas ou supersedidas) conferidos no próprio histórico do git.
 # V6  ligação dos hashes às evidências: os resumos brutos das execuções citam os hashes esperados.
 # V7  integridade interna de cada pasta de brutos (SHA256SUMS da pasta sobre o conteúdo descomprimido);
@@ -3635,7 +3636,8 @@ done <<< "$MAN"
 echo "   categorias: $(echo "$MAN" | awk '{split($2,a,":");print a[1]}' | sort | uniq -c | awk '{printf "%s=%s ",$2,$1}')"
 
 echo "== V4 árvore de trabalho"
-st=$(git status --porcelain --untracked-files=all -- "$P" | grep -v -e '__pycache__/' | while read -r a b; do r=${b#$P/}; echo "$POS" | grep -qxF "$r" && [ "$a" = "??" ] || echo "$a $b"; done)
+# --ignored: o .gitignore do repositório ignora *.log e logs/; arquivo ignorado na pasta também conta como extra
+st=$(git status --porcelain --untracked-files=all --ignored -- "$P" | grep -v -e '__pycache__/' | while read -r a b; do r=${b#$P/}; echo "$POS" | grep -qxF "$r" && { [ "$a" = "??" ] || [ "$a" = "!!" ]; } || echo "$a $b"; done)
 [ -z "$st" ] && ok "V4" || { falha "V4 alterações não commitadas na pasta:"; echo "$st"; }
 [ -n "$(find "$P" -name __pycache__ 2>/dev/null)" ] && echo "   aviso: __pycache__ local (não versionado; ignorado)"
 
