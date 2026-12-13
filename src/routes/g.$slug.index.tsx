@@ -3331,11 +3331,7 @@ function LocWifiDialog({
                     onClick={() => copy("address", address)}
                     className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-foreground py-3 text-[13.5px] font-semibold text-background transition-transform active:scale-95"
                   >
-                    {copied === "address" ? (
-                      <Check className="size-4" strokeWidth={2.4} />
-                    ) : (
-                      <Copy className="size-4" strokeWidth={2.4} />
-                    )}
+                    {copied === "address" ? <Check className="size-4" strokeWidth={2.4} /> : null}
                     {copied === "address" ? "Copiado" : "Copiar"}
                   </button>
                 )}
@@ -5349,7 +5345,7 @@ function CopyCode({ value }: { value: string }) {
       }}
       className="shrink-0 inline-flex items-center gap-1.5 rounded-[0.3rem] border border-border/70 bg-background/60 px-3 py-2 text-[13px] font-medium text-foreground hover:bg-foreground/[0.04] active:bg-foreground/[0.06] transition-colors"
     >
-      {copied ? <Check className="size-3.5 text-accent" /> : <Copy className="size-3.5" />}
+      {copied ? <Check className="size-3.5 text-accent" /> : null}
       <span>{copied ? "Copiado" : "Copiar"}</span>
     </button>
   );
@@ -5506,11 +5502,7 @@ function CopyCard({
           </div>
         </div>
         <div className="size-8 rounded-full bg-secondary grid place-items-center shrink-0">
-          {copied ? (
-            <Check className="size-3.5 text-accent" />
-          ) : (
-            <Copy className="size-3.5 text-muted-foreground" />
-          )}
+          {copied ? <Check className="size-3.5 text-accent" /> : null}
         </div>
       </button>
     );
@@ -5540,11 +5532,7 @@ function CopyCard({
         </div>
       </div>
       <div className="size-9 rounded-full bg-secondary grid place-items-center shrink-0">
-        {copied ? (
-          <Check className="size-4 text-accent" />
-        ) : (
-          <Copy className="size-4 text-muted-foreground" />
-        )}
+        {copied ? <Check className="size-4 text-accent" /> : null}
       </div>
     </button>
   );
@@ -5618,11 +5606,7 @@ function GatedCopyCard({
           aria-label="Copiar"
           className="size-8 rounded-full bg-secondary grid place-items-center"
         >
-          {copied ? (
-            <Check className="size-3.5 text-accent" />
-          ) : (
-            <Copy className="size-3.5 text-muted-foreground" />
-          )}
+          {copied ? <Check className="size-3.5 text-accent" /> : null}
         </button>
         {hasPin && (
           <button

@@ -8,8 +8,8 @@
  *    (regra global de 24/11/2026).
  * A barra lateral do card continua na cor da fase (`stayBarClass`).
  */
-import { CalendarDays, Copy, Moon, User } from "lucide-react";
-import { toast } from "sonner";
+import { CalendarDays, Moon, User } from "lucide-react";
+import { CopyValue } from "@/components/ds/CopyValue";
 import type { HandoffGuestDetail, HandoffReservationMatch } from "@/lib/handoff.schemas";
 import { formatDayBR, relativeDayWord, todaySaoPauloIso } from "@/lib/relative-day";
 
@@ -164,25 +164,12 @@ export function RelDayTime({ iso, strongClass = "font-bold text-foreground/80" }
 export const nightsLabel = (n: number) => `${n} ${n === 1 ? "noite" : "noites"}`;
 export const guestsLabel = (n: number) => `${n} ${n === 1 ? "hóspede" : "hóspedes"}`;
 
-/** Botão de copiar o código da reserva (mesma cor cinza do texto secundário). */
+/** Código da reserva: clicar nele copia (não há ícone de copiar). */
 export function CopyCode({ code, className = "" }: { code: string; className?: string }) {
   return (
-    <button
-      type="button"
-      aria-label="Copiar código da reserva"
-      title="Copiar código da reserva"
-      onClick={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        navigator.clipboard
-          ?.writeText(code)
-          .then(() => toast.success("Código copiado"))
-          .catch(() => toast.error("Não foi possível copiar"));
-      }}
-      className={`-m-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground ${className}`}
-    >
-      <Copy className="size-3" />
-    </button>
+    <CopyValue value={code} label="Código copiado" className={className}>
+      {code}
+    </CopyValue>
   );
 }
 
@@ -247,12 +234,11 @@ export function StayNightsLine({ stay, size = "text-[12px]" }: { stay: StayView;
         {stay.code ? (
           <>
             {parts.length ? " · " : ""}
-            <span className="tracking-[0.02em] text-foreground/75">{stay.code}</span>
+            <CopyCode code={stay.code} className="tracking-[0.02em] text-foreground/75" />
           </>
         ) : null}
       </span>
-      {stay.code ? <CopyCode code={stay.code} /> : null}
-    </div>
+          </div>
   );
 }
 

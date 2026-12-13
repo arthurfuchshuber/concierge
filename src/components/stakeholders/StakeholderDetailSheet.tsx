@@ -60,7 +60,7 @@ import {
 import { getStakeholderIntegrationFeed } from "@/lib/stakeholder-feed.functions";
 import { getStakeholderSystemTrail } from "@/lib/stakeholder-trail.functions";
 import { getClicksignDocumentFile, extractClicksignPartyData } from "@/lib/clicksign.functions";
-import { CopyButton } from "@/components/CopyButton";
+import { CopyValue } from "@/components/ds/CopyValue";
 import { SensitiveMaskedField } from "@/components/ds/SensitiveMaskedField";
 import { isMaskedValue } from "@/lib/pii-mask";
 import { getStakeholderAccess } from "@/lib/stakeholder-access.functions";
@@ -2426,17 +2426,20 @@ function Field({
     <div className="min-w-0">
       <div className="flex items-center gap-1.5">
         <dt className="ds-eyebrow">{label}</dt>
-        {copy && <CopyButton value={copy} size={11} />}
       </div>
       <dd className={`mt-0.5 text-sm break-words ${mono ? "font-mono tabular-nums" : ""}`}>
-        {children ??
+        {copy ? (
+          <CopyValue value={copy}>{children ?? value}</CopyValue>
+        ) : (
+          children ??
           (onEdit ? (
             <button type="button" onClick={onEdit} className="max-w-full break-words text-left">
               <span className="ds-editable">{value}</span>
             </button>
           ) : (
             value
-          ))}
+          ))
+        )}
       </dd>
     </div>
   );

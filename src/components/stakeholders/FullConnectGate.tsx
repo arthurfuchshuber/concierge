@@ -12,7 +12,7 @@ import { useUnsyncedProperties } from "./useUnsyncedProperties";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ClampName } from "@/components/ui/clamp-name";
 import { PropertyThumb } from "@/components/ui/property-thumb";
-import { CopyButton } from "@/components/CopyButton";
+import { CopyValue } from "@/components/ds/CopyValue";
 import { useRestorableState } from "@/lib/window-restore";
 
 /**
@@ -274,8 +274,7 @@ export function FullConnectGate() {
           <span className={eyebrow}>Chave de API · uma só para todos</span>
           {apiKey ? (
             <div className="flex min-w-0 items-center gap-2 rounded-sm bg-foreground/[0.04] px-3 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]">
-              <code className="min-w-0 flex-1 truncate text-[12px] text-foreground">{apiKey}</code>
-              <CopyButton value={apiKey} size={14} className="size-7 text-foreground/85" />
+              <CopyValue value={apiKey} label="Chave copiada" className="flex-1 truncate"><code className="text-[12px] text-foreground">{apiKey}</code></CopyValue>
             </div>
           ) : (
             <p className="text-[12px] text-muted-foreground">Preparando a chave de acesso…</p>

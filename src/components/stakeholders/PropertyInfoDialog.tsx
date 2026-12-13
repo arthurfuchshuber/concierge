@@ -1,7 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { AIRBNB_LOCKED_MESSAGE } from "@/components/ds/LockedHint";
-import { BookOpen, Copy, ExternalLink, Power } from "lucide-react";
-import { toast } from "sonner";
+import { BookOpen, ExternalLink, Power } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
 import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
 import { cn } from "@/lib/utils";
@@ -12,6 +10,8 @@ import {
   WINDOW_FOOT_ROW,
 } from "@/components/ds/PropertyCover";
 import type { PropertyListItem } from "./property-actions";
+import { SyncedDot } from "@/components/ds/SyncedDot";
+import { CopyValue } from "@/components/ds/CopyValue";
 import {
   accessItemsOf,
   airbnbUrlOf,
@@ -29,79 +29,40 @@ import {
  * Rodapé: Abrir no Airbnb + Ver/Ativar Guia Digital (sem "Editar", pois o dado
  * de origem só se edita no anúncio). Capa do imóvel no topo (regra de 02/12/2026).
  */
-function copy(value: string, label: string) {
-  navigator.clipboard
-    .writeText(value)
-    .then(() => toast.success(`${label} copiado`))
-    .catch(() => toast.error("Não foi possível copiar"));
-}
-
 function InfoRow({
   label,
   children,
-  aside,
+  copy,
   locked,
 }: {
   label: string;
   children: ReactNode;
-  aside?: ReactNode;
-  /** Dado do Airbnb: sem cadeado; ao tocar aparece o motivo do bloqueio. */
+  /** Texto copiado ao clicar na informação (não existe ícone de copiar). */
+  copy?: string;
+  /** Dado que chega sozinho do Airbnb e não se edita aqui: bolinha verde (ou triângulo amarelo se vazio). */
   locked?: boolean;
 }) {
-  // Valor longo cortado por falta de espaço: um toque abre por completo.
-  const [open, setOpen] = useState(false);
-  const [tip, setTip] = useState(false);
+  const empty = locked && (children === null || children === undefined || children === "");
   return (
-    <div className="relative grid min-h-[36px] grid-cols-[112px_minmax(0,max-content)_1fr] items-center gap-2 px-3 py-1">
-      {locked && tip ? (
-        <span
-          role="status"
-          className="absolute left-3 top-[calc(100%-2px)] z-50 w-[min(250px,calc(100%-24px))] rounded-[10px] bg-card px-3 py-2 text-[12px] font-semibold leading-[1.4] text-foreground shadow-[0_12px_28px_-8px_rgba(0,0,0,0.3),0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]"
-        >
-          {AIRBNB_LOCKED_MESSAGE}
-        </span>
-      ) : null}
-      <span className="text-[9.5px] font-extrabold uppercase leading-tight tracking-[0.12em] text-muted-foreground">
+    <div className="relative grid min-h-[36px] grid-cols-[112px_minmax(0,1fr)] items-center gap-2 px-3 py-1">
+      <span className="flex items-center gap-1.5 text-[9.5px] font-extrabold uppercase leading-tight tracking-[0.12em] text-muted-foreground">
         {label}
+        {locked ? <SyncedDot empty={empty} /> : null}
       </span>
-      <span
-        role="button"
-        tabIndex={0}
-        aria-expanded={open}
-        title={open ? "Toque para recolher" : "Toque para ver completo"}
-        onClick={() => {
-          setOpen((v) => !v);
-          if (locked) setTip((v) => !v);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setOpen((v) => !v);
-            if (locked) setTip((v) => !v);
-          }
-        }}
-        className={`min-w-0 cursor-pointer text-[13px] ${locked ? "font-normal text-muted-foreground" : "font-bold"} ${
-          open ? "whitespace-normal break-words" : "truncate"
-        }`}
-      >
-        {children}
-      </span>
-      <span className="justify-self-start">{aside}</span>
+      {copy ? (
+        <CopyValue
+          value={copy}
+          label={`${label} copiado`}
+          className={`truncate text-[13px] ${locked ? "font-normal text-muted-foreground" : "font-bold"}`}
+        >
+          {children}
+        </CopyValue>
+      ) : (
+        <span className={`min-w-0 truncate text-[13px] ${locked ? "font-normal text-muted-foreground" : "font-bold"}`}>
+          {empty ? "Não informado" : children}
+        </span>
+      )}
     </div>
-  );
-}
-
-function CopyBtn({ value, label }: { value: string; label: string }) {
-  return (
-    <button
-      type="button"
-      onClick={() => copy(value, label)}
-      title={`Copiar ${label.toLowerCase()}`}
-      aria-label={`Copiar ${label.toLowerCase()}`}
-      className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
-    >
-      <Copy className="size-[13px]" />
-    </button>
   );
 }
 
@@ -163,15 +124,17 @@ export function PropertyInfoDialog({
                       <InfoRow
                         key={it.key}
                         label={it.label}
-                        aside={<CopyBtn value={it.value} label={it.label} />}
+                        copy={it.value}
                       >
                         <span className="tracking-[0.14em]">{it.value}</span>
                       </InfoRow>
                     ))}
+                  </div>
+                  <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-foreground/[0.04]">
                     {p.wifi_ssid && (
                       <InfoRow
                         label="Wi-Fi" locked
-                        aside={<CopyBtn value={p.wifi_ssid} label="Nome do Wi-Fi" />}
+                        copy={p.wifi_ssid}
                       >
                         {p.wifi_ssid}
                       </InfoRow>
@@ -179,7 +142,7 @@ export function PropertyInfoDialog({
                     {p.wifi_password && (
                       <InfoRow
                         label="Senha do Wi-Fi" locked
-                        aside={<CopyBtn value={p.wifi_password} label="Senha do Wi-Fi" />}
+                        copy={p.wifi_password}
                       >
                         {p.wifi_password}
                       </InfoRow>
@@ -193,23 +156,23 @@ export function PropertyInfoDialog({
                     {address && (
                       <InfoRow
                         label="Endereço" locked
-                        aside={<CopyBtn value={address} label="Endereço" />}
+                        copy={address}
                       >
                         {address}
                       </InfoRow>
                     )}
                     {checkin && (
-                      <InfoRow label="Check-In" locked>
+                      <InfoRow label="Check-In" locked copy={checkin}>
                         {checkin}
                       </InfoRow>
                     )}
                     {checkout && (
-                      <InfoRow label="Checkout" locked>
+                      <InfoRow label="Checkout" locked copy={checkout}>
                         {checkout}
                       </InfoRow>
                     )}
                     {capacity && (
-                      <InfoRow label="Capacidade" locked>
+                      <InfoRow label="Capacidade" locked copy={capacity}>
                         {capacity}
                       </InfoRow>
                     )}
