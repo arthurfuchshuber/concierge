@@ -7,7 +7,7 @@ import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { COLUMN_FIELDS, ENTRY_FIELDS } from "@/lib/playbook-build";
 import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
-import { buildPdf, buildXlsx, type Cell } from "./export-files";
+import { buildPdf, buildXlsx, type Cell, type ExportAuthor } from "./export-files";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -42,7 +42,37 @@ export function dossierWillBeOverwritten(key: string): boolean {
 const cellsSchema = { type: "array", items: { type: ["string", "number", "null"] } };
 
 // Sobe o arquivo na pasta da PRÓPRIA pessoa (bucket privado) e devolve um link temporário de 24 h.
-async function storeExport(ctx: AssistantToolContext, ext: "xlsx" | "pdf", bytes: Uint8Array, titulo: string) {
+// Fase 48 (DLP): quem gerou (nome + e-mail da SESSÃO, nunca do modelo) vai no carimbo do arquivo.
+async function exportAuthor(ctx: AssistantToolContext): Promise<ExportAuthor> {
+  const generatedAt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date());
+  let userEmail = "e-mail não identificado";
+  let userName = "Usuário";
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (ctx.supabase as any).auth.getUser();
+    if (data?.user?.email) userEmail = String(data.user.email);
+    const meta = (data?.user?.user_metadata ?? {}) as Record<string, unknown>;
+    if (typeof meta.full_name === "string" && meta.full_name.trim()) userName = meta.full_name.trim();
+  } catch {
+    /* silent — the stamp falls back to a generic author; the export itself is still audited with the user id */
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: prof } = await (ctx.supabase as any).from("profiles").select("full_name").eq("id", ctx.userId).maybeSingle();
+    if (prof?.full_name && String(prof.full_name).trim()) userName = String(prof.full_name).trim();
+  } catch {
+    /* silent — profile name is optional in the stamp */
+  }
+  return { userName, userEmail, generatedAt };
+}
+
+async function storeExport(
+  ctx: AssistantToolContext,
+  ext: "xlsx" | "pdf",
+  bytes: Uint8Array,
+  titulo: string,
+  rowCount = 0,
+) {
   const slug = titulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "relatorio";
   const path = `${ctx.userId}/${new Date().toISOString().slice(0, 10)}-${slug}-${Date.now().toString(36)}.${ext}`;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -50,6 +80,15 @@ async function storeExport(ctx: AssistantToolContext, ext: "xlsx" | "pdf", bytes
   const mime = ext === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf";
   const up = await st.upload(path, bytes, { contentType: mime, upsert: false });
   if (up.error) return { erro: "Não consegui guardar o arquivo agora. Tente de novo em instantes." };
+  // Fase 48: toda exportação fica na trilha de auditoria (formato e quantidade de linhas, nunca o conteúdo).
+  const { writeAuditLog } = await import("@/lib/audit-log.server");
+  await writeAuditLog("assistant-export", {
+    action: "data.export",
+    user_id: ctx.userId,
+    table_name: "assistant_exports",
+    record_id: path,
+    metadata: { format: ext, row_count: rowCount, title: titulo.slice(0, 120) },
+  });
   const { data } = await st.createSignedUrl(path, 3600, { download: path.split("/").pop() });
   if (!data?.signedUrl) return { erro: "O arquivo foi gerado, mas não consegui criar o link de download." };
   return { arquivo: path.split("/").pop(), formato: ext, tamanhoKB: Math.max(1, Math.round(bytes.length / 1024)), link: data.signedUrl, validoPor: "1 hora" };
@@ -290,7 +329,8 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
           colunas: (Array.isArray(a.colunas) ? a.colunas : []).map((c) => String(c)),
           linhas: (Array.isArray(a.linhas) ? a.linhas : []).map((l) => (Array.isArray(l) ? (l as Cell[]) : [])),
         }));
-        const out = await storeExport(ctx, "xlsx", buildXlsx(sheets), String(args.titulo ?? "relatorio"));
+        const linhas = sheets.reduce((n, sh) => n + sh.linhas.length, 0);
+        const out = await storeExport(ctx, "xlsx", buildXlsx(sheets, await exportAuthor(ctx)), String(args.titulo ?? "relatorio"), linhas);
         return out;
       },
     },
@@ -324,7 +364,8 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
         if (!secoes.length) return { erro: "Informe ao menos uma seção." };
         const titulo = String(args.titulo ?? "Relatório");
         const quando = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date());
-        return storeExport(ctx, "pdf", buildPdf(titulo, secoes, quando), titulo);
+        const linhas = secoes.reduce((n, sc) => n + (Array.isArray(sc.linhas) ? sc.linhas.length : 0), 0);
+        return storeExport(ctx, "pdf", buildPdf(titulo, secoes, quando, await exportAuthor(ctx)), titulo, linhas);
       },
     },
   ];

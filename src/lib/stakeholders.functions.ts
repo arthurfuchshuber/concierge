@@ -22,6 +22,17 @@ const ListInput = z.object({
   accountOwnerId: z.string().uuid().optional().nullable(),
 });
 
+/**
+ * Fase 48: quem NÃO tem `financial_view` (titular sempre tem) recebe CPF/CNPJ, Pix e banco mascarados.
+ * Falha na consulta da permissão = mascarado (falha fechada).
+ */
+async function financialMaskFor(supabase: unknown, userId: string, accountId: string) {
+  const { hasMemberPermission } = await import("@/lib/member-permissions.server");
+  const { maskStakeholderFinancial } = await import("@/lib/pii-mask");
+  const allowed = await hasMemberPermission(supabase as never, userId, accountId, "financial_view");
+  return <T extends Record<string, unknown>>(row: T): T => (allowed ? row : maskStakeholderFinancial(row));
+}
+
 export const listStakeholders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => ListInput.parse(i))
@@ -91,9 +102,11 @@ export const listStakeholders = createServerFn({ method: "GET" })
       }));
     }
 
+    // Fase 48 (privacidade por padrão): sem `financial_view`, CPF/CNPJ, Pix e banco saem mascarados.
+    const protect = await financialMaskFor(supabase, userId, accountId);
     return {
       accountId,
-      rows: rows ?? [],
+      rows: (rows ?? []).map(protect),
       activities: acts ?? [],
       properties: props ?? [],
       connections,
@@ -326,8 +339,12 @@ export const saveStakeholder = createServerFn({ method: "POST" })
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId, data.accountOwnerId);
     const { kind, id, category, categories, accountOwnerId: _accountOwnerId, ...rest } = data;
 
+    // Fase 48: quem recebeu o CPF/CNPJ mascarado e salva o cadastro devolve a máscara; ela NUNCA substitui o
+    // documento gravado (o campo fica fora da gravação).
+    const { isMaskedValue } = await import("@/lib/pii-mask");
+    const keepStoredDoc = isMaskedValue(rest.doc);
     // Validação real do documento no servidor (dígitos verificadores oficiais).
-    const doc = onlyDigits(rest.doc);
+    const doc = keepStoredDoc ? "" : onlyDigits(rest.doc);
     if (doc) {
       if (rest.doc_type === "cnpj" && !isValidCNPJDigits(doc)) throw new Error("CNPJ inválido.");
       if (rest.doc_type === "cpf" && !isValidCPFDigits(doc)) throw new Error("CPF inválido.");
@@ -370,6 +387,7 @@ export const saveStakeholder = createServerFn({ method: "POST" })
       cep: onlyDigits(rest.cep) || null,
       account_owner_id: accountId,
     };
+    if (keepStoredDoc) delete payload.doc;
 
     // Cidade/UF são conferíveis online (CEP na BrasilAPI, endereço no
     // OpenStreetMap). Se vierem vazias, completamos automaticamente em vez de
@@ -623,8 +641,9 @@ export const getStakeholderDetail = createServerFn({ method: "GET" })
       }
     }
 
+    const protect = await financialMaskFor(supabase, userId, accountId);
     return {
-      row: row ?? null,
+      row: row ? (protect(row as never) as typeof row) : null,
       events: (events ?? []).map((e) => {
         const by = (e as { created_by?: string | null }).created_by ?? null;
         return { ...e, author_name: by ? (authorNames.get(by) ?? null) : null };

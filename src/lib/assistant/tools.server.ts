@@ -19,6 +19,10 @@ import type { AgentTool } from "@/lib/llm/gateway.server";
 import { scorePropertyMatch } from "@/lib/fuzzy-match";
 import type { AssistantAction, PendingAction } from "@/lib/assistant-types";
 import { buildReadOnlyAssistantTools } from "./tools-readonly.server";
+import { withPiiRedaction } from "./pii-redaction";
+
+/** Fase 48: ferramentas de leitura deste arquivo cujo resultado passa pela sanitização de dados pessoais. */
+export const PII_REDACTED_TOOLS = new Set(["listar_imoveis", "reservas_do_imovel", "agenda", "listar_pendencias"]);
 import { buildWriteAssistantTools } from "./tools-write.server";
 import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
@@ -260,7 +264,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     return { hits: [], sugestoes: scored.slice(0, 5).map(out) };
   }
 
-  return [
+  const tools: AgentTool[] = [
     // ───────────────────────────── leitura ─────────────────────────────
     {
       name: "listar_imoveis",
@@ -1435,4 +1439,6 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     ...buildImageAssistantTools(ctx),
     ...buildLookupAssistantTools(ctx),
   ];
+  // Fase 48: consultas que listam imóveis/proprietários e reservas devolvem dados pessoais mascarados ao modelo.
+  return tools.map((t) => (PII_REDACTED_TOOLS.has(t.name) ? withPiiRedaction(t) : t));
 }

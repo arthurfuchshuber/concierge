@@ -8,7 +8,9 @@ import {
   removeMyAvatar,
   requestEmailChange,
 } from "@/lib/profile.functions";
-import { Camera, Check, Clock, Loader2, Trash2, Mail, Lock } from "lucide-react";
+import { Camera, Check, Clock, Loader2, Trash2, Mail, Lock, ShieldOff } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { auditRevokeOtherSessions } from "@/lib/data-protection.functions";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ActionButton } from "@/components/admin-pages/admin-mobile-ui";
@@ -53,6 +55,27 @@ export function MeuPerfilPage() {
   const [phone, setPhone] = useState("");
   const [phoneCountry, setPhoneCountry] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [revoking, setRevoking] = useState(false);
+  const revokeAuditFn = useServerFn(auditRevokeOtherSessions);
+
+  // Fase 48: derruba as sessões dos outros aparelhos (esta continua) e registra na auditoria.
+  async function revokeOthers() {
+    setRevoking(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "others" });
+      if (error) throw error;
+      try {
+        await revokeAuditFn();
+      } catch (err) {
+        console.warn("[revoke-sessions] auditoria não registrada", { error: (err as Error).message });
+      }
+      toast.success("Pronto! Os outros aparelhos foram desconectados.");
+    } catch {
+      toast.error("Não foi possível encerrar as outras sessões agora. Tente de novo.");
+    } finally {
+      setRevoking(false);
+    }
+  }
 
   useEffect(() => {
     if (!q.data) return;
@@ -373,6 +396,28 @@ export function MeuPerfilPage() {
 
       {/* Somos uma Empresa (CNPJ): chave + quadrante Empresa (mockups 17/11/2026). */}
       <CompanySection ownerId={accountOwnerId} readOnly={!(isOwner || isAdmin)} />
+
+      {/* Fase 48: Segurança de Acesso — encerra a sessão em todos os OUTROS aparelhos e navegadores. */}
+      <section className={`${PANEL_SHELL} px-4 pb-[18px] pt-4`} aria-labelledby="seguranca-acesso">
+        <div id="seguranca-acesso" className="text-[13.5px] font-bold leading-tight">
+          Segurança de Acesso
+        </div>
+        <div className="mt-3 flex">
+          <ActionButton
+            kind="danger"
+            full
+            disabled={revoking}
+            icon={revoking ? <Loader2 className="size-3 animate-spin" /> : <ShieldOff className="size-3" strokeWidth={2.2} />}
+            onClick={revokeOthers}
+          >
+            Encerrar Outras Sessões Ativas
+          </ActionButton>
+        </div>
+        <p className="mt-2.5 text-center text-[11.5px] font-medium leading-[1.45] text-[var(--faint)]">
+          <Lock className="mr-1 inline size-3 align-[-1px]" aria-hidden />
+          Você continua conectado neste aparelho; os outros precisarão entrar de novo.
+        </p>
+      </section>
 
       {/* O "Salvo" saiu a pedido; só aparece o que exige atenção. */}
       {autosave.status === "saving" ? (

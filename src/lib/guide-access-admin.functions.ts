@@ -107,6 +107,21 @@ export const listGuideAccessLogs = createServerFn({ method: "GET" })
     };
   });
 
+/** Acima disto a leitura dos formulários de hóspedes vira `data.bulk_read` na auditoria (Fase 48). */
+export const GUEST_FORMS_BULK_READ_THRESHOLD = 50;
+
+export const GUEST_FORMS_ACCESS_DENIED = "Acesso negado: você não tem permissão para ver os dados dos hóspedes desta conta.";
+
+/** Titular, ou membro com `clients_manage` ou `guests_view` (falha fechada: erro na consulta = recusa). */
+async function requireGuestFormsReader(supabase: unknown, userId: string, accountId: string) {
+  if (userId === accountId) return;
+  const { hasMemberPermission } = await import("@/lib/member-permissions.server");
+  for (const perm of ["clients_manage", "guests_view"] as const) {
+    if (await hasMemberPermission(supabase as never, userId, accountId, perm)) return;
+  }
+  throw new Error(GUEST_FORMS_ACCESS_DENIED);
+}
+
 // Lista todos os formulários de acesso preenchidos por hóspedes,
 // agregando todas as propriedades do anfitrião (owner) atual.
 export const listOwnerGuestForms = createServerFn({ method: "GET" })
@@ -121,6 +136,9 @@ export const listOwnerGuestForms = createServerFn({ method: "GET" })
       context.userId,
       data.accountOwnerId,
     );
+    // Fase 48: os formulários trazem telefone, documentos e placas dos hóspedes. Só o titular, quem gerencia
+    // clientes ou quem tem "Ver hóspedes" lê a lista; o resto é recusado com uma frase simples.
+    await requireGuestFormsReader(context.supabase, context.userId, accountId);
     const { data: props, error: propErr } = await context.supabase
       .from("properties")
       .select("id, name, portaria_email, owner_contact_id")
@@ -195,6 +213,18 @@ export const listOwnerGuestForms = createServerFn({ method: "GET" })
       };
     });
     const signed = (await signGuestDocs(enriched as unknown as { guest_documents: unknown }[])) as unknown as EnrichedLog[];
+
+    // Fase 48 (DLP): leitura em massa de dados de hóspedes fica registrada (só a contagem, nunca o conteúdo).
+    if (signed.length > GUEST_FORMS_BULK_READ_THRESHOLD) {
+      const { writeAuditLog } = await import("@/lib/audit-log.server");
+      await writeAuditLog("guest-forms-bulk-read", {
+        action: "data.bulk_read",
+        user_id: context.userId,
+        table_name: "guide_access_logs",
+        record_id: accountId,
+        metadata: { account_owner_id: accountId, row_count: signed.length, source: "listOwnerGuestForms" },
+      });
+    }
 
     return {
       accountId,

@@ -33,6 +33,7 @@ import {
   type TaxRegime,
 } from "@/lib/company-profile.shared";
 import { formatBRPhone, formatCNPJ, formatCPF, isValidCPF } from "@/lib/masks";
+import { isMaskedValue } from "@/lib/pii-mask";
 import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
 import { cn } from "@/lib/utils";
 import { type StakeholderKind } from "./constants";
@@ -326,7 +327,10 @@ export function StakeholderFormDialog({
     }
   }
 
-  const doc = digitsOf(form.doc);
+  // Fase 48: sem permissão financeira o CPF chega mascarado do servidor; fica só para leitura e é mantido ao salvar.
+  const docMasked = isMaskedValue(form.doc);
+  const doc = docMasked ? "" : digitsOf(form.doc);
+  const docOk = docMasked || isValidCPF(doc);
   const phoneOk = digitsOf(form.phone).length >= 10;
   const emailOk = EMAIL_RE.test(form.email.trim());
   const companyMissing = useMemo(
@@ -336,7 +340,7 @@ export function StakeholderFormDialog({
 
   // Selos das linhas ("● Completo" / "● Faltam dados" / "● Falta endereço").
   const dadosOk = isProvider
-    ? !!form.name.trim() && isValidCPF(doc) && !!form.birth_date && form.categories.length > 0
+    ? !!form.name.trim() && docOk && !!form.birth_date && form.categories.length > 0
     : !!form.name.trim() && (!doc || isValidCPF(doc));
   const contatoOk = phoneOk && emailOk;
   const enderecoOk = isProvider
@@ -356,7 +360,7 @@ export function StakeholderFormDialog({
     if (doc && !isValidCPF(doc)) errs.doc = "CPF inválido";
     if (form.email.trim() && !emailOk) errs.email = "E-mail inválido";
     if (isProvider) {
-      if (!doc) errs.doc = "CPF obrigatório";
+      if (!doc && !docMasked) errs.doc = "CPF obrigatório";
       if (!form.birth_date) errs.birth_date = "Data de nascimento obrigatória";
       if (form.categories.length === 0) errs.category = "Selecione ao menos uma categoria";
       if (!phoneOk) errs.phone = "Telefone obrigatório";
@@ -414,7 +418,7 @@ export function StakeholderFormDialog({
           trade_name: form.trade_name.trim() || null,
           category: isProvider ? (form.categories[0] ?? "outros") : null,
           categories: isProvider ? form.categories : undefined,
-          doc: doc || null,
+          doc: docMasked ? form.doc : doc || null,
           birth_date: form.birth_date || null,
           email: form.email.trim() || null,
           phone: digitsOf(form.phone) || null,
@@ -521,7 +525,9 @@ export function StakeholderFormDialog({
         <UField label="CPF" required={req}>
           <div className={UROW}>
             <input
-              value={formatCPF(form.doc)}
+              value={docMasked ? form.doc : formatCPF(form.doc)}
+              readOnly={docMasked}
+              title={docMasked ? "Você não tem permissão para ver ou alterar o CPF completo." : undefined}
               inputMode="numeric"
               placeholder="000.000.000-00"
               aria-label="CPF"

@@ -716,7 +716,7 @@ export function StakeholderDirectory({ kind }: { kind: StakeholderKind }) {
                           >
                             {r.trade_name || r.name}
                           </span>
-                          <span onClick={(e) => e.stopPropagation()}>
+                          <span className="select-none" onClick={(e) => e.stopPropagation()}>
                             <PhoneActionButton
                               phone={r.phone}
                               country={r.phone_country}
@@ -886,7 +886,7 @@ function StakeholderCard({
               >
                 {row.trade_name || row.name}
               </span>
-              <span onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+              <span className="select-none" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
                 <PhoneActionButton
                   phone={row.phone}
                   country={row.phone_country}
