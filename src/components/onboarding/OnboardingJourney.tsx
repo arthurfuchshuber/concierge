@@ -49,6 +49,21 @@ export function OnboardingJourney({ email, onSignOut, page }: { email: string; o
   const q = useQuery({ queryKey: ["onboarding-state"], queryFn: () => stateFn(), staleTime: 0 });
   const [stage, setStage] = React.useState<Stage | null>(null);
 
+  // Retorno da autorização do Airbnb (?airbnb=conectado|falhou): avisa a aba do passo a passo e limpa o endereço.
+  // Esta aba segue a jornada pelo estado do servidor (com a conta já conectada, abre direto na 7.4).
+  React.useEffect(() => {
+    const url = new URL(window.location.href);
+    const status = url.searchParams.get("airbnb");
+    if (!status) return;
+    try {
+      localStorage.setItem("airbnb-oauth-return", JSON.stringify({ status, at: Date.now() }));
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
+    url.searchParams.delete("airbnb");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, []);
+
   React.useEffect(() => {
     if (q.data && stage === null) setStage(stageOf(q.data, email));
   }, [q.data, stage, email]);

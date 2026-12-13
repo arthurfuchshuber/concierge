@@ -3,7 +3,7 @@
  * Fase 40 — cobrança por IMÓVEL FÍSICO (+ gêmeos), ativação com pró-rata até o dia 25 e estorno automático de
  * 7 dias só na 1ª ativação histórica.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -70,7 +70,7 @@ beforeEach(() => {
 
 describe("Fase 40 — unidade faturável = imóvel físico (+ gêmeos)", () => {
   it("1. um imóvel conectado a 3 plataformas é cobrado como 1 unidade", async () => {
-    db.tables.properties = [{ id: "p1", name: "Casa", owner_id: "o1", archived_at: null, created_at: "2026-12-01" }];
+    db.tables.properties = [{ id: "p1", name: "Casa", owner_id: "o1", archived_at: null, created_at: "2026-12-01", activated_at: "2026-12-02" }];
     db.tables.property_listing_raw_data = [
       { property_id: "p1", owner_id: "o1", airbnb_listing_id: "AIR1", sync_paused_at: null },
       { property_id: "p1", owner_id: "o1", airbnb_listing_id: "BKG1", sync_paused_at: null },
@@ -89,7 +89,7 @@ describe("Fase 40 — unidade faturável = imóvel físico (+ gêmeos)", () => {
   });
 
   it("2. imóvel principal + 1 gêmeo = 2 unidades", async () => {
-    db.tables.properties = [{ id: "p1", name: "Casa", owner_id: "o1", archived_at: null, created_at: "2026-12-01" }];
+    db.tables.properties = [{ id: "p1", name: "Casa", owner_id: "o1", archived_at: null, created_at: "2026-12-01", activated_at: "2026-12-02" }];
     db.tables.property_listing_raw_data = [{ property_id: "p1", owner_id: "o1", airbnb_listing_id: "AIR1", sync_paused_at: null }];
     db.tables.channex_twin_links = [{ id: "tl1", property_id: "p1", owner_id: "o1", status: "active", twin_listing_id: "AIR2", twin_title: "Gêmeo", created_at: "2026-12-02" }];
     const units = await loadConnectedListings((await import("@/integrations/supabase/client.server")).supabaseAdmin, "o1");
@@ -100,8 +100,8 @@ describe("Fase 40 — unidade faturável = imóvel físico (+ gêmeos)", () => {
 
   it("imóvel sem anúncio (Fase 41) e imóvel com todos os anúncios pausados, com seu gêmeo, não contam", async () => {
     db.tables.properties = [
-      { id: "p1", name: "Manual", owner_id: "o1", archived_at: null, created_at: "2026-12-01" },
-      { id: "p2", name: "Pausado", owner_id: "o1", archived_at: null, created_at: "2026-12-01" },
+      { id: "p1", name: "Manual", owner_id: "o1", archived_at: null, created_at: "2026-12-01", activated_at: "2026-12-02" },
+      { id: "p2", name: "Pausado", owner_id: "o1", archived_at: null, created_at: "2026-12-01", activated_at: "2026-12-02" },
     ];
     db.tables.property_listing_raw_data = [{ property_id: "p2", owner_id: "o1", airbnb_listing_id: "AIR9", sync_paused_at: "2026-12-05" }];
     db.tables.channex_twin_links = [{ id: "tl9", property_id: "p2", owner_id: "o1", status: "active", twin_listing_id: "AIR10", created_at: "2026-12-02" }];
@@ -210,17 +210,15 @@ describe("Fase 40 — orquestração e telas", () => {
     expect(s).toMatch(/st\.prorationBehavior === "always_invoice"\) st\.prorationBehavior = "none"/);
   });
 
-  it("textos da jornada: cadastro, checkout, painel zerado e simulador", () => {
+  it("textos da jornada: cadastro, passo a passo sem checkout antigo e painel zerado", () => {
     const auth = src("routes/auth.tsx");
     expect(auth).toContain('"Crie sua conta" : "Entre"');
-    expect(auth).toContain("Garantia de 7 dias:");
-    const co = src("components/OnboardingCheckout.tsx");
-    expect(co).toContain("Cobrado por imóvel físico gerenciado.");
-    expect(co).toContain("Conecte quantas plataformas quiser (Airbnb, Booking, etc.) sem custo adicional por canal. Unidades gêmeas contam como imóvel adicional.");
-    expect(co).toContain("qualquer imóvel desativado em até 7 dias da sua 1ª ativação é estornado automaticamente no seu cartão.");
+    expect(auth).toContain("Garantia de reembolso em até 7 dias!");
+    const pg = src("components/onboarding/StepPagamento.tsx");
+    expect(pg).toContain("A cobrança em seu cartão de crédito iniciará apenas quando o primeiro anúncio for ativado.");
     expect(src("components/dashboard/OperationWorkspace.tsx")).toContain("Cadastre seu primeiro imóvel ou conecte sua conta do Airbnb");
-    const sim = src("routes/_authenticated/admin.jornada-onboarding.tsx");
-    for (const l of ["Cadastro", "Documento/Plano", "Aguardando Stripe", "Painel Zerado", "Conexão Concluída"]) expect(sim).toContain(`"${l}"`);
-    expect(sim).not.toMatch(/stripeRequest|useServerFn|createCheckoutSession/);
+    for (const gone of ["components/OnboardingCheckout.tsx", "routes/_authenticated/admin.jornada-onboarding.tsx", "components/billing/CheckoutConfirming.tsx"]) {
+      expect(existsSync(resolve(__dirname, "../../../", gone))).toBe(false);
+    }
   });
 });

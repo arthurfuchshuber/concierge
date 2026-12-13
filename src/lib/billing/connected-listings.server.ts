@@ -10,6 +10,8 @@
  *    conta desconectada) também não.
  *  - `twin`: cada vínculo gêmeo ativo (`channex_twin_links.status = 'active'`) de um imóvel que conta.
  *  - Várias conexões de canal do mesmo `property_id` (Airbnb, Booking, Vrbo…) geram UMA unidade só.
+ *  - Jornada do novo assinante (13/12/2026): só conta imóvel ATIVADO (`properties.activated_at`). Importar não
+ *    cobra nada; a ativação (passo a passo ou depois dele) é que coloca o imóvel na cobrança.
  */
 import { dedupeManagedUnits, managedUnitKey } from "@/lib/billing/listing-billing";
 
@@ -29,8 +31,8 @@ export type ConnectedListing = {
 
 /** Unidades gerenciadas ativas (nome antigo mantido: todos os chamadores da cobrança já usam este). */
 export async function loadConnectedListings(admin: any, ownerId: string): Promise<ConnectedListing[]> {
-  const [props, raws, twins] = await Promise.all([
-    admin.from("properties").select("id, name, created_at").eq("owner_id", ownerId).is("archived_at", null),
+  const [first, raws, twins] = await Promise.all([
+    admin.from("properties").select("id, name, created_at, activated_at").eq("owner_id", ownerId).is("archived_at", null),
     admin.from("property_listing_raw_data").select("property_id, airbnb_listing_id, sync_paused_at").eq("owner_id", ownerId),
     admin
       .from("channex_twin_links")
@@ -38,6 +40,13 @@ export async function loadConnectedListings(admin: any, ownerId: string): Promis
       .eq("owner_id", ownerId)
       .eq("status", "active"),
   ]);
+  // Banco ainda sem `activated_at` (migration da jornada pendente): lê como antes, sem o filtro de ativação.
+  let props = first;
+  let hasActivation = true;
+  if (first.error && /activated_at|42703/.test(`${first.error.code ?? ""} ${first.error.message ?? ""}`)) {
+    hasActivation = false;
+    props = await admin.from("properties").select("id, name, created_at").eq("owner_id", ownerId).is("archived_at", null);
+  }
   // Na cobrança, um erro de leitura não pode virar "zero imóveis" (pausaria a cobrança).
   if (props.error) throw new Error(`Falha ao ler imóveis: ${props.error.message}`);
   if (raws.error) throw new Error(`Falha ao ler anúncios conectados: ${raws.error.message}`);
@@ -59,6 +68,8 @@ export async function loadConnectedListings(admin: any, ownerId: string): Promis
     // Fase 41: só conta imóvel com ao menos um canal conectado e não pausado. Sem nenhum anúncio = rascunho/não
     // conectado (não fatura); todos os anúncios pausados = desativado.
     if (!st?.any || st.activeListing == null) continue;
+    // Jornada do novo assinante (13/12/2026): importar não cobra; o imóvel só entra na cobrança depois de ATIVADO.
+    if (hasActivation && !p.activated_at) continue;
     const n = p.name ?? "Imóvel";
     nameByProp.set(p.id, n);
     items.push({
