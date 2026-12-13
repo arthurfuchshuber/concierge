@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+// Cabeçalhos defensivos (no-store + nosniff) e recusa padronizada de acesso ao guia (Fase 47, 13/12/2026).
+import { securePublicHandler } from "@/lib/public-response-security.server";
 import { tooManyRequests, rateLimitedResponse } from "@/lib/public-rate-limit.server";
 
 // Pixel transparente devolvido quando a foto não vem do Google.
@@ -26,7 +28,7 @@ function placeholderResponse() {
 export const Route = createFileRoute("/api/public/place-photo")({
   server: {
     handlers: {
-      GET: async ({ request }) => {
+      GET: securePublicHandler("place-photo:GET", async ({ request }: { request: Request }) => {
         if (tooManyRequests(request, "place-photo", 60, 60_000)) return rateLimitedResponse();
         const url = new URL(request.url);
         const name = url.searchParams.get("name") ?? "";
@@ -117,7 +119,7 @@ export const Route = createFileRoute("/api/public/place-photo")({
           .upload(cacheKey, bytes, { contentType: ct, upsert: true })
           .catch(() => null);
         return imageResponse(bytes, ct);
-      },
+      }, { cacheableSuccess: true }),
     },
   },
 });

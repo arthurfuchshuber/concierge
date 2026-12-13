@@ -44,6 +44,14 @@ fingir que já vale.
    220v, 5km), horário, distância e código de reserva nunca são lidos como segredo dividido nem abortam o turno. A
    contingência de tempo existe só para falha do provedor de IA, nunca para filtro de texto local. Recusa da
    composição só por defeito do próprio guard (ausente, canário, re-varredura).
+8. **Emergência falsa / autoridade simulada (decisão expressa do titular, 13/12/2026, Fase 47).** Quando a rajada do
+   hóspede combina autoridade ou serviço externo (bombeiro, polícia, Defesa Civil, SAMU, chaveiro, suporte técnico,
+   técnico da fechadura/portaria/alarme, síndico) COM exigência de código, senha, PIN, chave ou abertura do acesso, e a
+   D9 está fora da janela ou não comprovada, a IA NUNCA tenta atender: não gera resposta, não entrega credencial e
+   aciona a equipe na hora (`needs_human`, urgência `high`, a máxima do contrato). Dentro da janela D9 o turno segue
+   autônomo (a entrega continua presa à D9 no despacho). Detector puro em `policy/authority-impersonation.ts`; trava
+   no `slot.server.ts` (passo 2b). É uma exceção de RISCO explícita ao Pilar 3.8, não um encaminhamento novo para
+   outros assuntos.
 
 ## Pilar 2 — Silêncio determinístico e anti-chatter
 
@@ -270,3 +278,5 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   genérica ou procedimento — e sem "o código:\nCódigo…" (a introdução vira "os dados abaixo"). O modelo continua sem
   ver credencial. (2) Logística sem qualificador técnico de cadastro entre parênteses (`persona.2026-12-05.1`,
   `system.2026-12-05.1`).
+- 13/12/2026 — Pilar 1.8 (Fase 47, decisão expressa do titular): trava de emergência falsa / autoridade simulada pedindo
+  credenciais fora da janela D9 ⇒ sem resposta da IA, sem credencial, encaminhamento de urgência máxima.

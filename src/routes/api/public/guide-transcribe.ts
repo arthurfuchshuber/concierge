@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+// Cabeçalhos defensivos (no-store + nosniff) e recusa padronizada de acesso ao guia (Fase 47, 13/12/2026).
+import { securePublicHandler, guideAccessDeniedResponse } from "@/lib/public-response-security.server";
 import { z } from "zod";
 
 /**
@@ -34,7 +36,7 @@ function json(body: unknown, status = 200) {
 export const Route = createFileRoute("/api/public/guide-transcribe")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: securePublicHandler("guide-transcribe:POST", async ({ request }: { request: Request }) => {
         // Transcrição é paga e a rota é pública (o slug está no sitemap): sem
         // limite, virava um conversor de áudio de graça (16/09/2026).
         const { tooManyRequests, rateLimitedResponse } =
@@ -55,7 +57,8 @@ export const Route = createFileRoute("/api/public/guide-transcribe")({
           .eq("slug", body.slug)
           .eq("published", true)
           .maybeSingle();
-        if (!prop) return json({ error: "Guia não encontrado." }, 404);
+        // ANTI-ENUMERAÇÃO (Fase 47): inexistente e bloqueado respondem igual.
+        if (!prop) return guideAccessDeniedResponse();
 
         // Só hóspede identificado (passe assinado) aciona a transcrição paga.
         {
@@ -79,7 +82,7 @@ export const Route = createFileRoute("/api/public/guide-transcribe")({
             p.pin_code ?? null,
             getCookie(guestAccess.pinCookieName("pin", p.id)) ?? null,
           );
-          if (!ok) return json({ error: "Acesso bloqueado." }, 403);
+          if (!ok) return guideAccessDeniedResponse();
         }
 
         // Teto de custo do dia: por sessão do hóspede, por imóvel e global.
@@ -104,12 +107,10 @@ export const Route = createFileRoute("/api/public/guide-transcribe")({
           return json({ text });
         } catch (err) {
           console.error("[guide-transcribe]", err);
-          return json(
-            { error: err instanceof Error ? err.message : "Não consegui transcrever o áudio." },
-            502,
-          );
+          // Mensagem técnica do provedor fica só no log; o hóspede recebe frase simples (Fase 47).
+          return json({ error: "Não consegui transcrever o áudio. Tente de novo ou escreva a mensagem." }, 502);
         }
-      },
+      }),
     },
   },
 });

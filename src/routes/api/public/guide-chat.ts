@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+// Cabeçalhos defensivos (no-store + nosniff) e recusa padronizada de acesso ao guia (Fase 47, 13/12/2026).
+import { securePublicHandler, guideAccessDeniedResponse } from "@/lib/public-response-security.server";
+import { sanitizeGuestMessage } from "@/lib/guest-input-sanitizer";
 import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
@@ -92,12 +95,8 @@ async function runGuideChat(
       .eq("published", true)
       .maybeSingle<PropertyRow>();
 
-    if (!prop) {
-      return new Response(JSON.stringify({ error: "Guia não encontrado." }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
+    // ANTI-ENUMERAÇÃO (Fase 47): guia inexistente, despublicado ou bloqueado por PIN = mesma resposta.
+    if (!prop) return guideAccessDeniedResponse();
     const guestAccess = await import("@/lib/guest-access.server");
     if (prop.access_mode === "pin") {
       // Cookie assinado — o valor fixo "ok" podia ser forjado (16/09/2026).
@@ -107,12 +106,7 @@ async function runGuideChat(
         (prop as { pin_code?: string | null }).pin_code ?? null,
         getCookie(guestAccess.pinCookieName("pin", prop.id)) ?? null,
       );
-      if (!pinOk) {
-        return new Response(JSON.stringify({ error: "Acesso bloqueado." }), {
-          status: 403,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
+      if (!pinOk) return guideAccessDeniedResponse();
     }
 
     // Gate: guest chat is available from the Pro plan onwards.
@@ -360,12 +354,24 @@ async function runGuideChat(
 export const Route = createFileRoute("/api/public/guide-chat")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: securePublicHandler("guide-chat:POST", async ({ request }: { request: Request }) => {
         let body: z.infer<typeof Body>;
         try {
           body = Body.parse(await request.json());
         } catch {
           return new Response(JSON.stringify({ error: "Entrada inválida." }), {
+            status: 400,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+
+        // SANITIZADOR SEMÂNTICO (Fase 47, 13/12/2026): antes de gravar e de chegar ao motor conversacional, a
+        // mensagem (e o nome informado) perdem caracteres de controle e têm os marcadores de injeção de sistema
+        // (### System:, [INST], <<SYS>>, Assistant:, Human:, <|im_start|>…) convertidos em texto literal.
+        body.message = sanitizeGuestMessage(body.message);
+        if (body.guestName) body.guestName = sanitizeGuestMessage(body.guestName) || undefined;
+        if (!body.message) {
+          return new Response(JSON.stringify({ error: "Escreva sua mensagem para continuar." }), {
             status: 400,
             headers: { "Content-Type": "application/json" },
           });
@@ -542,10 +548,10 @@ export const Route = createFileRoute("/api/public/guide-chat")({
             "X-Accel-Buffering": "no",
           },
         });
-      },
+      }),
       // Poll for new messages in a conversation (used after human handoff so the
       // guest widget can surface agent replies without a page reload).
-      GET: async ({ request }) => {
+      GET: securePublicHandler("guide-chat:GET", async ({ request }: { request: Request }) => {
         const url = new URL(request.url);
         const conversationId = url.searchParams.get("conversationId") ?? "";
         const sessionId = url.searchParams.get("sessionId") ?? "";
@@ -584,10 +590,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
               headers: { "Content-Type": "application/json" },
             });
           }
-          return new Response(JSON.stringify({ error: "not_found" }), {
-            status: 404,
-            headers: { "Content-Type": "application/json" },
-          });
+          return guideAccessDeniedResponse();
         }
         // Guia protegido por PIN: o histórico também exige o PIN provado.
         {
@@ -598,12 +601,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
             .maybeSingle();
           const p = prop as { id: string; access_mode?: string | null; pin_code?: string | null; published?: boolean | null } | null;
           // Guia despublicado: o histórico deixa de ser servido (igual ao envio).
-          if (!p || p.published !== true) {
-            return new Response(JSON.stringify({ error: "not_found" }), {
-              status: 404,
-              headers: { "Content-Type": "application/json" },
-            });
-          }
+          if (!p || p.published !== true) return guideAccessDeniedResponse();
           if (p && p.access_mode === "pin") {
             const guestAccess = await import("@/lib/guest-access.server");
             const pinOk = await guestAccess.verifyPinCookie(
@@ -612,12 +610,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
               p.pin_code ?? null,
               getCookie(guestAccess.pinCookieName("pin", p.id)) ?? null,
             );
-            if (!pinOk) {
-              return new Response(JSON.stringify({ error: "forbidden" }), {
-                status: 403,
-                headers: { "Content-Type": "application/json" },
-              });
-            }
+            if (!pinOk) return guideAccessDeniedResponse();
           }
         }
 
@@ -671,7 +664,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
-      },
+      }),
     },
   },
 });
