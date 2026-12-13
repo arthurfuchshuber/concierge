@@ -2,7 +2,6 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Check, Info, Loader2, MapPin, Search, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { InfoTip } from "@/components/ds/InfoTitle";
 
 /**
  * Peças do passo a passo do novo assinante (board da jornada, quadros 3.1 a 9.2). Um lugar só para as medidas
@@ -10,7 +9,7 @@ import { InfoTip } from "@/components/ds/InfoTitle";
  * (centralizadas, depois dos botões, ícone colado à frase) e a barra das 6 etapas fora do cartão.
  */
 
-export const ONBOARDING_STEPS = [
+const ONBOARDING_STEPS = [
   "Seus dados",
   "Pagamento",
   "Conectar o Airbnb",
@@ -22,7 +21,7 @@ export const ONBOARDING_STEPS = [
 export type StepIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 /** Barra única das 6 etapas (fora do cartão). `current` 6 = todas concluídas. */
-export function StepsBar({ current }: { current: StepIndex }) {
+function StepsBar({ current }: { current: StepIndex }) {
   const n = ONBOARDING_STEPS.length;
   const pct = (Math.min(current, n - 1) / (n - 1)) * 100;
   return (
@@ -202,20 +201,6 @@ export function StatusBadge({ kind, icon: Icon, spin = false }: { kind: "ok" | "
   );
 }
 
-/** Cabeçalho centralizado: selo + título (com o "i") + conteúdo extra. */
-export function CenterHead({ badge, title, info, children }: { badge?: React.ReactNode; title: React.ReactNode; info?: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <div className="grid justify-items-center gap-3 pb-1 pt-2 text-center md:pt-4">
-      {badge}
-      <h1 className="font-display text-[19px] font-bold leading-[1.25] text-foreground text-balance md:text-[21px]">
-        {title}
-        {info ? <InfoTip>{info}</InfoTip> : null}
-      </h1>
-      {children}
-    </div>
-  );
-}
-
 /** Linha da conta do Airbnb logo abaixo do título (1 linha, centralizada). */
 export function AccountLine({ icon: Icon, text }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; text: string }) {
   return (
@@ -271,17 +256,6 @@ export function PropertyMeta({ name, city, owner, nameClassName }: { name: strin
         {owner ? <span className="block min-w-0 truncate text-[12px] font-semibold leading-[1.3] text-muted-foreground">{owner}</span> : null}
       </span>
     </span>
-  );
-}
-
-/** Card de imóvel padrão: foto + nome/cidade/proprietário. */
-export function PropertyRow({ name, city, owner, image, right, className }: { name: string; city?: string | null; owner?: string | null; image?: string | null; right?: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("flex min-w-0 items-center gap-3", className)}>
-      <PropertyThumb src={image} size={owner ? 54 : 36} />
-      <PropertyMeta name={name} city={city} owner={owner} />
-      {right}
-    </div>
   );
 }
 

@@ -178,7 +178,7 @@ export function MergedField({
 }: {
   label: string;
   children: ReactNode;
-  action: ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <label className="grid min-w-0 gap-1.5">

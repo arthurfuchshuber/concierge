@@ -6,7 +6,7 @@
  * empresa, cartão, contas do Airbnb, anúncios importados, conexões do modo Full e checklist de cada imóvel).
  * Assim o sistema sempre reabre no passo em que o cliente parou, em qualquer aparelho.
  */
-import { methodFromLockLabel, ACCESS_METHODS, type AccessMethodId } from "@/lib/property-credentials";
+import { methodFromLockLabel, type AccessMethodId } from "@/lib/property-credentials";
 
 export type ChecklistKey = "horarios" | "acesso" | "limpeza" | "precos" | "guia";
 
@@ -129,4 +129,3 @@ export async function loadSetupItems(db: any, ownerId: string): Promise<SetupIte
   });
 }
 
-export { ACCESS_METHODS };

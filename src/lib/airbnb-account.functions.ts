@@ -403,16 +403,32 @@ async function markActivatedIfSubscribed(admin: Admin, propertyId: string) {
   const db = admin as any;
   const { data: prop } = await db.from("properties").select("owner_id").eq("id", propertyId).maybeSingle();
   if (!prop?.owner_id) return;
+  const { stripeEnv } = await import("@/lib/billing/stripe.server");
   const { data: subs } = await db
     .from("subscriptions")
     .select("id")
     .eq("user_id", prop.owner_id)
+    .eq("environment", stripeEnv())
+    .not("stripe_subscription_id", "is", null)
     .in("status", ["active", "past_due", "trialing", "unpaid"])
     .limit(1);
   if (!(subs ?? []).length) return;
-  const { error } = await db.from("properties").update({ activated_at: new Date().toISOString() }).eq("id", propertyId).is("activated_at", null);
-  if (error && !/activated_at|42703/.test(`${error.code ?? ""} ${error.message ?? ""}`))
-    console.warn("[link] ativação do imóvel", propertyId, error.message);
+  const { data: marked, error } = await db
+    .from("properties")
+    .update({ activated_at: new Date().toISOString() })
+    .eq("id", propertyId)
+    .is("activated_at", null)
+    .select("id");
+  if (error) {
+    if (!/activated_at|42703/.test(`${error.code ?? ""} ${error.message ?? ""}`))
+      console.warn("[link] ativação do imóvel", propertyId, error.message);
+    return;
+  }
+  // A quantidade da assinatura acompanha a ativação (o gatilho do banco só vê o anúncio entrar, antes da ativação).
+  if ((marked ?? []).length) {
+    const { enqueueBillingSync } = await import("@/lib/billing/billing-sync.server");
+    await enqueueBillingSync(prop.owner_id);
+  }
 }
 
 /**
