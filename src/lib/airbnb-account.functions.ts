@@ -394,6 +394,28 @@ const slugify = (t: string) =>
     .slice(0, 40) || "imovel";
 
 /**
+ * Jornada do novo assinante (13/12/2026): importar não cobra; a cobrança conta só imóvel ATIVADO
+ * (`properties.activated_at`). Na conta que já tem assinatura (depois do passo a passo), importar ou vincular
+ * um anúncio continua entrando na cobrança na hora, como antes: o imóvel já nasce ativado.
+ */
+async function markActivatedIfSubscribed(admin: Admin, propertyId: string) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = admin as any;
+  const { data: prop } = await db.from("properties").select("owner_id").eq("id", propertyId).maybeSingle();
+  if (!prop?.owner_id) return;
+  const { data: subs } = await db
+    .from("subscriptions")
+    .select("id")
+    .eq("user_id", prop.owner_id)
+    .in("status", ["active", "past_due", "trialing", "unpaid"])
+    .limit(1);
+  if (!(subs ?? []).length) return;
+  const { error } = await db.from("properties").update({ activated_at: new Date().toISOString() }).eq("id", propertyId).is("activated_at", null);
+  if (error && !/activated_at|42703/.test(`${error.code ?? ""} ${error.message ?? ""}`))
+    console.warn("[link] ativação do imóvel", propertyId, error.message);
+}
+
+/**
  * Depois de ler o anúncio: liga o chat (app Messages) e confere se há rate plan na Channex.
  * Chat falhou → "pendente de chat" (há retentativa); sem rate plan → "pendente de configuração".
  */
@@ -410,6 +432,7 @@ async function finishLinked(
     await runPropertyDataPipeline(propertyId, { source: "vinculo" }).catch((e) => console.warn("[link] pipeline do imóvel", e));
   }
   if (!(await enableChat(admin, propertyId)).ok) pending.push({ propertyId, title, kind: "chat" });
+  await markActivatedIfSubscribed(admin, propertyId);
   // Sem rate plan na Channex: "pendente de configuração" — nenhum ARI é enviado, nada é mapeado.
   const { data: rp } = await admin
     .from("property_listing_raw_data")

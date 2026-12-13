@@ -554,7 +554,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
             />
             {/* A Receita não informa a inscrição municipal: é o único campo sempre aberto. */}
             {phase === "ok" && readOnly ? (
-              <UField label="Inscrição municipal" required>
+              <UField label="Inscrição municipal">
                 <LockedHint message="Alteração apenas via suporte.">
                   <div aria-disabled="true" className={`${UROW} text-[13px] font-normal text-muted-foreground`}>
                     <span className="min-w-0 truncate">{form.municipalRegistration || "—"}</span>
@@ -562,7 +562,7 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
                 </LockedHint>
               </UField>
             ) : phase === "ok" ? (
-              <UField label="Inscrição municipal" required>
+              <UField label="Inscrição municipal">
                 <div className={UROW}>
                   <input
                     value={form.municipalRegistration}
@@ -570,14 +570,14 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
                       set("municipalRegistration", e.target.value.replace(/\D+/g, "").slice(0, 20))
                     }
                     inputMode="numeric"
-                    placeholder="Somente números — não consta na Receita"
+                    placeholder="Insira a inscrição municipal (se houver)"
                     className={UINPUT_BARE}
                     aria-label="Inscrição municipal"
                   />
                 </div>
               </UField>
             ) : (
-              <UField label="Inscrição municipal" required>
+              <UField label="Inscrição municipal">
                 <div aria-disabled="true" className={`${UROW} text-[var(--faint)]`}>
                   —
                 </div>

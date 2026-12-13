@@ -35,16 +35,17 @@ describe("JSON.parse protegido nas funções de servidor", () => {
 describe("card de autenticação com tokens semânticos", () => {
   it("o card e seus controles não usam branco/preto fixos", () => {
     const src = read("routes/auth.tsx");
-    const card = src.slice(src.indexOf("lg:ml-auto bg-card"));
+    // Jornada (13/12/2026): card centralizado do login/cadastro (1.x do board).
+    const card = src.slice(src.indexOf("max-w-[448px] rounded-[32px] bg-card"));
     expect(card.length).toBeGreaterThan(100);
     expect(card).not.toMatch(/\b(bg-white|text-black|border-black|bg-black)(\/\d+)?\b/);
     expect(src).not.toMatch(/<Label[^>]*className="text-black"/);
-    expect(card).toContain("hover:bg-accent hover:text-accent-foreground");
+    expect(card).toContain("hover:bg-accent/10");
   });
   it("cartões informativos da coluna esquerda usam bg-card/text-card-foreground/border-border", () => {
     const src = read("routes/auth.tsx");
-    expect(src).toContain("rounded-2xl bg-card text-card-foreground p-4 border border-border shadow-sm");
+    expect(src).toContain("rounded-3xl bg-card p-4 text-card-foreground");
     // Fase 27: o balão do mini-mockup fica branco fixo (mensagem de hóspede sobre o degradê roxo, nos dois temas).
-    expect(src).toContain("bg-white text-zinc-900 border-0 text-[13px]");
+    expect(src).toContain("bg-white px-3 py-2 text-[13px] text-zinc-900");
   });
 });

@@ -60,7 +60,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ClampName } from "@/components/ui/clamp-name";
 import { PropertyThumb } from "@/components/ui/property-thumb";
-import { OnbProgress, OnbSteps } from "@/components/stakeholders/AirbnbOnboardingSteps";
 import { PhoneActionButton } from "@/components/PhoneActionButton";
 import { useUnsyncedProperties } from "./useUnsyncedProperties";
 import { StakeholderFormDialog, emptyStakeholderForm } from "./StakeholderFormDialog";
@@ -1507,23 +1506,6 @@ function AirbnbAccountFlowInner({
                 <Title>Conta conectada.</Title>
                 <Desc>Agora traga os anúncios para o ConciergeIA.</Desc>
               </div>
-              <OnbProgress doneCount={1} />
-              <OnbSteps
-                done={[true, false, false, false, false]}
-                subs={[
-                  account ? `${account.title} conectada` : "",
-                  account?.listings != null
-                    ? plural(
-                        Math.max(0, account.listings - account.imported),
-                        "anúncio disponível",
-                        "anúncios disponíveis",
-                      )
-                    : "",
-                  "",
-                  "",
-                  "",
-                ]}
-              />
               <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
                 <PrimaryBtn onClick={() => setStep(afterConnect)}>Escolher os anúncios</PrimaryBtn>
                 <SecondaryBtn onClick={close}>Continuar depois</SecondaryBtn>

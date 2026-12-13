@@ -26,7 +26,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
 import { loadConnectedListings } from "../connected-listings.server";
 
 const load = async () => loadConnectedListings((await import("@/integrations/supabase/client.server")).supabaseAdmin, "o1");
-const prop = { id: "p1", name: "Casa", owner_id: "o1", archived_at: null, created_at: "2026-12-01" };
+const prop = { id: "p1", name: "Casa", owner_id: "o1", archived_at: null, created_at: "2026-12-01", activated_at: "2026-12-02" };
 const listing = (id: string, paused: string | null = null) => ({ property_id: "p1", owner_id: "o1", airbnb_listing_id: id, sync_paused_at: paused });
 
 beforeEach(() => {
@@ -63,5 +63,14 @@ describe("Fase 41 — só unidades com canal conectado", () => {
   it("gêmeo de imóvel sem canal não conta", async () => {
     tables.value.channex_twin_links = [{ id: "tl1", property_id: "p1", owner_id: "o1", status: "active", twin_listing_id: "AIR2", created_at: "2026-12-02" }];
     expect(await load()).toHaveLength(0);
+  });
+
+  it("jornada (13/12/2026): imóvel importado e ainda não ativado não conta, nem o gêmeo dele", async () => {
+    tables.value.properties = [{ ...prop, activated_at: null }];
+    tables.value.property_listing_raw_data = [listing("AIR1")];
+    tables.value.channex_twin_links = [{ id: "tl1", property_id: "p1", owner_id: "o1", status: "active", twin_listing_id: "AIR2", created_at: "2026-12-02" }];
+    expect(await load()).toHaveLength(0);
+    tables.value.properties = [prop];
+    expect((await load()).map((u) => u.kind)).toEqual(["primary", "twin"]);
   });
 });

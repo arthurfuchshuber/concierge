@@ -101,6 +101,8 @@
 
   --destructive: oklch(0.55 0.21 27);
   --success: oklch(0.5 0.09 160);
+  /* Garantia de reembolso (jornada 4.1): verde mais escuro no claro, mais claro no escuro. */
+  --guarantee: oklch(0.42 0.1 160);
   --warning: oklch(0.52 0.1 80);
   --destructive-foreground: oklch(0.985 0.005 80);
 
@@ -221,6 +223,7 @@
 
   --destructive: oklch(0.65 0.2 27);
   --success: oklch(0.76 0.08 160);
+  --guarantee: oklch(0.78 0.1 160);
   --warning: oklch(0.78 0.09 90);
   --destructive-foreground: oklch(0.96 0.008 80);
 
@@ -1990,6 +1993,26 @@ html {
     animation: none;
   }
 }
+/* Balão de boas-vindas do botão de ajuda (titular, 13/12/2026): sobe ~14 px, cresce de leve e surge aos poucos, 0,8 s. */
+@keyframes balao-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.balao-in {
+  transform-origin: 90% 100%;
+  animation: balao-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .balao-in {
+    animation: none;
+  }
+}
 
 
 /* BARRAS PADRÃO NO CELULAR (mockup "Atendimento · barra de abas + busca e filtro", aprovado 27/11/2026):
@@ -2066,4 +2089,22 @@ html[data-scroll-indicators-active]::-webkit-scrollbar {
   html[data-tela-cheia] [data-app-shell] [data-tela-cheia-layer] {
     visibility: visible;
   }
+}
+
+/* Jornada 4.1 (Tabela de Preços): curva de preço animada — linha desenhando, luz correndo, nó final pulsante,
+   cartões subindo e brilho passando no cartão de destaque. */
+@keyframes tlDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tlFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tlRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes tlPulse { 0% { transform: scale(0.6); opacity: 0.7; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes tlSweep { 0% { transform: translateX(-120%); } 60%, 100% { transform: translateX(120%); } }
+@keyframes tlFlow { to { stroke-dashoffset: -1; } }
+.tl-draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: tlDraw 1.6s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both; }
+.tl-flow { stroke-dasharray: 0.07 0.93; animation: tlFlow 3.2s linear 1.8s infinite; }
+.tl-fade { animation: tlFade 1s ease 1s both; }
+.tl-rise { animation: tlRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.tl-pulse { animation: tlPulse 2.4s ease-out 1.6s infinite; }
+.tl-sweep { animation: tlSweep 3.6s ease-in-out 2s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .tl-draw, .tl-flow, .tl-fade, .tl-rise, .tl-pulse, .tl-sweep { animation: none; }
 }

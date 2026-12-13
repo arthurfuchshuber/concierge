@@ -25,6 +25,7 @@ import { useAnyWindowOpen, useManualOverlayLayer } from "@/lib/global-overlay-st
 import { useRestorableState } from "@/lib/window-restore";
 
 const POSITION_KEY = "handoff-dock-position-v1";
+const WELCOME_KEY = "onboarding-welcome-balloon-closed-v1";
 
 /** Altura do menu "Atendimento / Assistente" (2 linhas de 44px + divisória) e folga em volta. */
 const MENU_HEIGHT = 90;
@@ -56,7 +57,13 @@ function saveDockBottom(bottom: number) {
 export function FloatingDock({
   handoffAvailable,
   pendingCount = 0,
+  welcome = false,
+  suggestions,
 }: {
+  /** Passo a passo (regra do titular, 13/12): balão de boas-vindas acima do botão, 10 s depois de a tela abrir. */
+  welcome?: boolean;
+  /** Atalhos do Assistente conforme a etapa do passo a passo. */
+  suggestions?: string[];
   /** false para quem não atende hóspede (prestador de limpeza, por exemplo):
    * o menu passa a ter só o Assistente. */
   handoffAvailable: boolean;
@@ -75,6 +82,28 @@ export function FloatingDock({
   useLockBodyScroll(assistantOpen);
   const justDraggedRef = useRef(false);
   const menuRef = useManualOverlayLayer<HTMLDivElement>(menuOpen, () => setMenuOpen(false));
+  // Balão de boas-vindas do passo a passo: surge 10 s depois de a tela abrir; fechado no X, não volta mais.
+  const [balao, setBalao] = useState(false);
+  useEffect(() => {
+    if (!welcome) return;
+    let dismissed = false;
+    try {
+      dismissed = localStorage.getItem(WELCOME_KEY) === "1";
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
+    if (dismissed) return;
+    const t = window.setTimeout(() => setBalao(true), 10_000);
+    return () => window.clearTimeout(t);
+  }, [welcome]);
+  const fecharBalao = () => {
+    setBalao(false);
+    try {
+      localStorage.setItem(WELCOME_KEY, "1");
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -210,6 +239,45 @@ export function FloatingDock({
         </button>
       )}
 
+      {welcome && balao && !assistantOpen && !windowOpen && !menuOpen && (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            setBalao(false);
+            setAssistantOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setBalao(false);
+              setAssistantOpen(true);
+            }
+          }}
+          aria-label="Abrir o Assistente"
+          className="balao-in fixed right-[19px] flex w-[312px] max-w-[calc(100vw-38px)] cursor-pointer items-start gap-2.5 rounded-2xl bg-card px-3.5 py-3 text-[13px] leading-[1.5] text-foreground shadow-[0_18px_40px_-10px_rgba(0,0,0,0.28),0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)] lg:right-6 lg:w-[330px]"
+          style={{ ...anchor, bottom: dockBottomCss(FAB + 14) }}
+        >
+          <span className="min-w-0 flex-1">
+            <b className="mb-0.5 block text-[13.5px]">Olá! Vamos dominar o mundo juntos?</b>
+            Se precisar de qualquer ajuda, é só chamar por aqui. Nossa IA responderá em segundos.
+          </span>
+          <button
+            type="button"
+            aria-label="Fechar"
+            onClick={(e) => {
+              e.stopPropagation();
+              fecharBalao();
+            }}
+            className="mt-px inline-flex shrink-0 text-muted-foreground/70 hover:text-foreground"
+          >
+            <X className="size-3.5" strokeWidth={2.2} />
+          </button>
+          <span aria-hidden className="absolute -bottom-1.5 right-[18px] size-3 rotate-45 bg-card shadow-[1px_1px_0_0_color-mix(in_oklab,var(--foreground)_12%,transparent)]" />
+        </div>
+      )}
+
       {menuOpen && !assistantOpen && (
         <div
           ref={menuRef}
@@ -225,7 +293,7 @@ export function FloatingDock({
             className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left text-sm hover:bg-secondary/50"
           >
             <Headphones className="size-4 shrink-0 text-primary" />
-            <span className="flex-1">Atendimento</span>
+            <span className="flex-1">Hóspedes</span>
             {pendingCount > 0 && <span className="text-[11px] font-semibold text-destructive">{pendingCount}</span>}
           </button>
           <div className="h-px bg-border" />
@@ -250,7 +318,7 @@ export function FloatingDock({
             style={{ zIndex: 2147483000, pointerEvents: "auto" }}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <AssistantPanel onClose={() => setAssistantOpen(false)} />
+            <AssistantPanel onClose={() => setAssistantOpen(false)} suggestions={suggestions} />
           </div>
 
           {/* Celular: TELA CHEIA logo abaixo da barra do sistema (mockup "Assistente", 02/12/2026), como as
@@ -269,7 +337,7 @@ export function FloatingDock({
               aria-modal="true"
               aria-label="Assistente da Operação"
             >
-              <AssistantPanel onClose={() => setAssistantOpen(false)} />
+              <AssistantPanel onClose={() => setAssistantOpen(false)} suggestions={suggestions} />
             </section>
           </div>
         </>

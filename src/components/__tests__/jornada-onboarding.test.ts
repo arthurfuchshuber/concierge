@@ -1,0 +1,91 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Jornada do novo assinante (13/12/2026, board 1.1 até 9.2): passo a passo único de 6 etapas no lugar do checkout
+ * antigo, cadastro do cartão sem cobrança e cobrança só a partir da ativação do imóvel.
+ */
+const root = resolve(__dirname, "../../..");
+const read = (p: string) => readFileSync(resolve(root, p), "utf8");
+
+describe("Jornada do novo assinante — estrutura", () => {
+  it("o painel sem anúncio ativo abre o passo a passo (sem menu) e o checkout antigo não existe mais", () => {
+    const admin = read("src/routes/_authenticated/admin.tsx");
+    expect(admin).toContain("<OnboardingJourney");
+    expect(admin).not.toMatch(/OnboardingCheckout|CheckoutConfirming|checkoutWait/);
+    for (const gone of [
+      "src/components/OnboardingCheckout.tsx",
+      "src/components/billing/CheckoutConfirming.tsx",
+      "src/routes/_authenticated/admin.jornada-onboarding.tsx",
+      "src/components/stakeholders/AirbnbOnboarding.tsx",
+      "src/components/stakeholders/AirbnbOnboardingSteps.tsx",
+      "src/lib/tax-id.functions.ts",
+    ]) expect(existsSync(resolve(root, gone))).toBe(false);
+    expect(read("src/routeTree.gen.ts")).not.toContain("jornada-onboarding");
+  });
+
+  it("6 etapas na ordem do board e etapas ligadas ao estado do servidor", () => {
+    const ui = read("src/components/onboarding/ui.tsx");
+    const order = ["Seus dados", "Pagamento", "Conectar o Airbnb", "Importar anúncios", "Configurar o imóvel", "Ativar o imóvel"];
+    let at = -1;
+    for (const label of order) {
+      const i = ui.indexOf(label);
+      expect(i, label).toBeGreaterThan(at);
+      at = i;
+    }
+    const j = read("src/components/onboarding/OnboardingJourney.tsx");
+    for (const s of ["StepSeusDados", "StepPagamento", "CartaoOk", "StepAirbnb", "StepImportar", "StepConfigurar"]) expect(j).toContain(`<${s}`);
+    // Volta da autorização do Airbnb: avisa a aba do passo a passo e limpa o endereço.
+    expect(j).toContain('searchParams.get("airbnb")');
+    expect(j).toContain("airbnb-oauth-return");
+  });
+});
+
+describe("Jornada do novo assinante — cobrança", () => {
+  it("cadastrar o cartão não cobra: SetupIntent, sem Checkout da Stripe", () => {
+    const pg = read("src/components/onboarding/StepPagamento.tsx");
+    expect(pg).toContain("createCardSetupIntent");
+    expect(pg).toContain("confirmCardSetup");
+    expect(pg).not.toMatch(/createCheckoutSession|redirectToCheckout/);
+    expect(pg).toContain("A cobrança em seu cartão de crédito iniciará apenas quando o primeiro anúncio for ativado.");
+  });
+
+  it("só imóvel ativado conta como unidade; a ativação revalida e reverte se a Stripe recusar", () => {
+    const cl = read("src/lib/billing/connected-listings.server.ts");
+    expect(cl).toContain("hasActivation && !p.activated_at");
+    const bf = read("src/lib/billing/billing.functions.ts");
+    expect(bf).toContain("export const activateProperties");
+    expect(bf).toMatch(/update\(\{ activated_at: null \}/);
+    const acc = read("src/lib/airbnb-account.functions.ts");
+    expect(acc).toContain("await markActivatedIfSubscribed(admin, propertyId)");
+  });
+
+  it("a migration da coluna de ativação existe e preenche quem já paga", () => {
+    const sql = read("supabase/migrations/20261213210000_properties_activated_at.sql");
+    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS activated_at timestamptz/);
+    expect(sql).toMatch(/'active', 'past_due', 'trialing', 'unpaid'/);
+  });
+});
+
+describe("Jornada do novo assinante — textos e regras globais", () => {
+  it("nenhuma tela da jornada cita o provedor de integração fora das instruções do Full", () => {
+    for (const f of ["StepSeusDados", "StepPagamento", "StepAirbnb", "StepConfigurar", "OnboardingShell", "OnboardingJourney"]) {
+      expect(read(`src/components/onboarding/${f}.tsx`), f).not.toMatch(/Channex/);
+    }
+  });
+
+  it("links legais abrem em nova aba com rel seguro", () => {
+    for (const f of ["StepSeusDados", "StepPagamento"]) {
+      const s = read(`src/components/onboarding/${f}.tsx`);
+      for (const m of s.matchAll(/target="_blank"[^>]*>/g)) expect(m[0], f).toContain('rel="noopener noreferrer"');
+    }
+  });
+
+  it("botões da jornada declaram type", () => {
+    for (const f of ["StepSeusDados", "StepPagamento", "StepAirbnb", "StepImportar", "StepConfigurar", "OnboardingShell", "ui", "fields"]) {
+      const s = read(`src/components/onboarding/${f}.tsx`);
+      for (const m of s.matchAll(/<button\b[^>]*>/g)) expect(m[0], f).toMatch(/type=/);
+    }
+  });
+});

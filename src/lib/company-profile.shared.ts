@@ -62,7 +62,7 @@ export type CompanyLookupResult =
   | { ok: true; data: CompanyData; locked: CompanyFieldKey[]; checkedAt: string; receita?: ReceitaExtra }
   | { ok: false; code: "invalid" | "not_found" | "inactive" | "unavailable" | "in_use"; situation?: string };
 
-/** Campos obrigatórios que ainda estão vazios (todos são obrigatórios no quadrante Empresa). */
+/** Campos obrigatórios que ainda estão vazios (todos, menos a inscrição municipal, que é opcional). */
 export function missingCompanyFields(d: CompanyData): CompanyFieldKey[] {
   const out: CompanyFieldKey[] = [];
   const need: CompanyFieldKey[] = [
@@ -76,8 +76,8 @@ export function missingCompanyFields(d: CompanyData): CompanyFieldKey[] {
     "city",
     "state",
     "taxRegime",
-    "municipalRegistration",
   ];
+  // Inscrição municipal é opcional (board 3.7, titular 13/12/2026): "se houver". Só o formato é conferido.
   for (const k of need) if (!String(d[k] ?? "").trim()) out.push(k);
   if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim())) out.push("email");
   if (d.phone.trim() && d.phone.replace(/\D+/g, "").length < 10) out.push("phone");
