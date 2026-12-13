@@ -411,11 +411,12 @@ function AdminLayout() {
     // `data-app-shell`: some no celular enquanto uma tela cheia está aberta (regra "uma página nunca fica sobre outra").
     <div data-app-shell className="min-h-screen bg-background text-foreground flex">
       {/* Fase 48: 20 min sem toque bloqueia a tela (senha para voltar); 2 h encerra a sessão. */}
+      {/* Fase 48.2: a saída pela tela de bloqueio volta para a mesma tela (`next`) com as janelas congeladas. */}
       <SessionLockGuard
-        onSignedOut={async () => {
+        onSignedOut={async (next) => {
           await qc.cancelQueries();
           qc.clear();
-          navigate({ to: "/auth", replace: true, search: { next: undefined } });
+          navigate({ to: "/auth", replace: true, search: { next } });
         }}
       />
       {/* Sidebar */}

@@ -38,9 +38,13 @@ function AuthPage() {
   const navigate = useNavigate();
   const { next } = Route.useSearch();
   // Todo acesso cai na PRIMEIRA página do menu (15/11/2026): `next` só vale para link
-  // profundo de um item específico (tem `?`); página solta como "/admin/atendimento"
-  // volta para a porta de entrada, que escolhe a primeira página liberada.
-  const deepNext = next && next.includes("?") ? next : undefined;
+  // profundo de um item específico (tem `?`); página solta volta para a porta de entrada,
+  // que escolhe a primeira página liberada.
+  // EXCEÇÃO (Fase 48.2, 13/12/2026): rota interna do painel (`/admin…`, mesmo sem `?`) é
+  // respeitada por inteiro — é a volta da tela de bloqueio para a tela exata onde a pessoa estava.
+  const isInternalAdminNext =
+    typeof next === "string" && /^\/admin(?:[/?#]|$)/.test(next) && /^\/(?![/\\])[^\\\s]*$/.test(next);
+  const deepNext = isInternalAdminNext ? next : next && next.includes("?") ? next : undefined;
   const postAuthTo = deepNext ?? "/admin";
   const postAuthAbsolute = () =>
     typeof window !== "undefined" ? `${window.location.origin}${postAuthTo}` : postAuthTo;

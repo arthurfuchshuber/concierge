@@ -33,6 +33,8 @@ import {
 } from "@/lib/offline/sw-register";
 import { idbLimparTudo } from "@/lib/offline/idb";
 import { SITE_ORIGIN, siteUrl } from "@/lib/site-url";
+import { currentAuthUserIdSync } from "@/lib/auth-user-sync";
+import { consumeReauthFreeze, discardWindowRestore, reauthFreezeOwner } from "@/lib/window-restore";
 
 /** Marca da sessão do app/aba: some quando o app é fechado por completo. */
 const SESSAO_ABERTA_KEY = "ci-sessao-aberta";
@@ -40,27 +42,6 @@ const SESSAO_ABERTA_KEY = "ci-sessao-aberta";
 /** Prefixo das chaves de cache offline (uma por usuário). */
 const CACHE_PREFIX = "cia-cache-v2:";
 
-/**
- * Lê o id do usuário da sessão do Supabase de forma síncrona, direto do
- * localStorage — o cache precisa saber de quem é ANTES de reidratar a tela.
- */
-function currentAuthUserIdSync(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const k = window.localStorage.key(i) ?? "";
-      if (!k.startsWith("sb-") || !k.endsWith("-auth-token")) continue;
-      const raw = window.localStorage.getItem(k);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw.startsWith("base64-") ? atob(raw.slice(7)) : raw);
-      const id = parsed?.user?.id ?? parsed?.currentSession?.user?.id ?? null;
-      if (id) return String(id);
-    }
-  } catch {
-    /* silent — browser storage may be restricted or corrupt */
-  }
-  return null;
-}
 
 /** Apaga todo cache offline guardado no aparelho (qualquer usuário). */
 /** Empresa ativa no painel (impersonação) — participa da chave do cache. */
@@ -559,8 +540,33 @@ function RootComponent() {
    * este efeito nem roda). Recarregar a mesma aba também mantém a tela, porque a marca
    * da sessão (sessionStorage) só some quando o app/aba é fechado de vez.
    * Toque em notificação push NÃO entra na regra: abre direto a tela da notificação.
+   *
+   * VOLTA DA REAUTENTICAÇÃO (Fase 48.2, 13/12/2026): saiu pela tela de bloqueio e entrou de
+   * novo ⇒ a mesma tela, com as janelas congeladas (`freezeWindowRestoreForReauth`), mesmo se a
+   * marca da aba se perdeu no caminho. Se entrou outra pessoa, o congelado é descartado e vale a
+   * primeira página do menu.
    */
   useEffect(() => {
+    const path = window.location.pathname;
+    let voltaDeReauth = false;
+    if (path.startsWith("/admin")) {
+      const dono = reauthFreezeOwner();
+      voltaDeReauth = consumeReauthFreeze();
+      const atual = currentAuthUserIdSync();
+      if (voltaDeReauth && dono && atual && dono !== atual) {
+        discardWindowRestore();
+        voltaDeReauth = false;
+        if (path.startsWith("/admin/")) {
+          try {
+            window.sessionStorage.setItem(SESSAO_ABERTA_KEY, "1");
+          } catch {
+            /* silent — browser storage may be restricted */
+          }
+          void router.navigate({ to: "/admin", replace: true });
+          return;
+        }
+      }
+    }
     let jaAberto = true;
     try {
       jaAberto = window.sessionStorage.getItem(SESSAO_ABERTA_KEY) === "1";
@@ -569,8 +575,7 @@ function RootComponent() {
       /* silent — browser storage may be restricted */
       return;
     }
-    if (jaAberto) return;
-    const path = window.location.pathname;
+    if (jaAberto || voltaDeReauth) return;
     if (!path.startsWith("/admin/")) return;
     // Toque numa notificação push abre DIRETO a tela daquela notificação (o nível mais
     // baixo do funil: `?janela=`, `?conv=`…), mesmo com o app fechado. O SW marca `push=1`;

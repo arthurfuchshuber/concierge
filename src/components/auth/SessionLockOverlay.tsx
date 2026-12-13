@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Loader2, Lock, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useIdleLock } from "@/lib/use-idle-lock";
+import { freezeWindowRestoreForReauth } from "@/lib/window-restore";
 
 /**
  * TELA BLOQUEADA POR INATIVIDADE (Fase 48, 13/12/2026). Fica por cima de TUDO (inclusive janelas abertas),
@@ -161,15 +162,23 @@ export function SessionLockOverlay({
 
 /**
  * Monta o bloqueio no painel: liga o `useIdleLock` e, bloqueado, mostra a `SessionLockOverlay`.
- * `onSignedOut` leva para a entrada depois que a sessão é encerrada (manual ou pelas 2 h).
+ * `onSignedOut(next)` leva para a entrada depois que a sessão é encerrada (manual ou pelas 2 h).
+ *
+ * Fase 48.2 (13/12/2026): sair pela tela de bloqueio é REAUTENTICAR, não abandonar o trabalho.
+ * Antes de encerrar a sessão, congela as janelas abertas (`freezeWindowRestoreForReauth`) e guarda
+ * o endereço completo (caminho + filtros + âncora) em `next`, para a entrada devolver a pessoa à
+ * mesma tela, com as mesmas janelas e etapas abertas.
  */
-export function SessionLockGuard({ onSignedOut }: { onSignedOut: () => void | Promise<void> }) {
+export function SessionLockGuard({ onSignedOut }: { onSignedOut: (next: string) => void | Promise<void> }) {
   const [user, setUser] = useState<{ email: string | null; canUsePassword: boolean } | null>(null);
+  const userIdRef = useRef<string | null>(null);
   const signOut = async () => {
+    freezeWindowRestoreForReauth(userIdRef.current);
+    const current = window.location.pathname + window.location.search + window.location.hash;
     try {
       await supabase.auth.signOut();
     } finally {
-      await onSignedOut();
+      await onSignedOut(current);
     }
   };
   const { isLocked, unlock, reset } = useIdleLock({ onSignOut: signOut });
@@ -180,6 +189,7 @@ export function SessionLockGuard({ onSignedOut }: { onSignedOut: () => void | Pr
       if (!alive) return;
       const u = data.user;
       const providers = (u?.app_metadata?.providers as string[] | undefined) ?? [u?.app_metadata?.provider as string];
+      userIdRef.current = u?.id ?? null;
       setUser({ email: u?.email ?? null, canUsePassword: !!u?.email && providers.includes("email") });
     });
     return () => {
