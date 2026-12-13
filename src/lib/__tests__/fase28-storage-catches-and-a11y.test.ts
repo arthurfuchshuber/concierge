@@ -37,7 +37,9 @@ describe("Fase 28: catches silenciosos documentados", () => {
   it("comentários canônicos nos pontos citados", () => {
     const root = read("routes/__root.tsx");
     expect(root).toContain("/* silent — realtime client may be disconnected or uninitialized */");
-    expect(root.match(/\/\* silent — browser storage may be restricted or corrupt \*\//g)?.length).toBeGreaterThanOrEqual(2);
+    // Fase 48.2: `currentAuthUserIdSync` saiu do __root para `lib/auth-user-sync.ts` (usado também pelo window-restore).
+    const rootAndAuthSync = root + read("lib/auth-user-sync.ts");
+    expect(rootAndAuthSync.match(/\/\* silent — browser storage may be restricted or corrupt \*\//g)?.length).toBeGreaterThanOrEqual(2);
     expect(read("lib/meta-pixel.ts").match(/Meta Pixel script blocked by browser or ad blocker/g)).toHaveLength(4);
     expect(read("lib/reservation-records.functions.ts")).toContain(
       "/* silent — best-effort storage file cleanup; orphan paths cleaned by storage maintenance */",

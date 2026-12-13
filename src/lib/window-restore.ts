@@ -9,6 +9,10 @@
  * - Fechar a janela (valor volta ao inicial) apaga o registro.
  * - Sair da página/desmontar a janela apaga o registro (navegação normal não reabre nada).
  *   Recarregar não roda a desmontagem do React, então o registro sobrevive só ao reload.
+ * - EXCEÇÃO (Fase 48.2, 13/12/2026): saída pela tela de bloqueio (reautenticação ou as 2 h)
+ *   CONGELA o registro (`freezeWindowRestoreForReauth`): a desmontagem não apaga nada, e a volta
+ *   pela entrada (carregamento completo na mesma aba) reabre a mesma tela, janelas e etapas.
+ *   Se quem entrar de volta for outra pessoa, o registro congelado é descartado.
  * - App fechado de vez = sessionStorage zerado: nada volta (regra da primeira página do menu).
  * - Os dados de dentro da janela são relidos do servidor; guardamos só QUAL janela e QUAIS
  *   identificadores (ids, datas, filtros), nunca os números.
@@ -26,8 +30,13 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
+import { currentAuthUserIdSync } from "@/lib/auth-user-sync";
 
 const STORE_KEY = "ci-janelas";
+/** Marca de congelamento: a página está saindo para reautenticar (tela de bloqueio). */
+const REAUTH_FLAG = "ci-reauthing";
+/** Dono do registro congelado: outra pessoa entrando na mesma aba não herda as janelas. */
+const REAUTH_OWNER = "ci-reauthing-owner";
 
 type Store = Record<string, unknown>;
 
@@ -62,10 +71,71 @@ function write(s: Store) {
 }
 
 /** Retrato do que estava aberto ANTES deste carregamento: cada chave é consumida uma vez. */
-let snapshot: Store | null = typeof window === "undefined" ? null : read();
+let snapshot: Store | null = null;
+
+/** Congela o registro das janelas: a desmontagem da página não apaga nada até a volta. */
+export function freezeWindowRestoreForReauth(ownerId?: string | null) {
+  try {
+    window.sessionStorage.setItem(REAUTH_FLAG, "1");
+    if (ownerId) window.sessionStorage.setItem(REAUTH_OWNER, ownerId);
+    else window.sessionStorage.removeItem(REAUTH_OWNER);
+  } catch {
+    /* silent — browser storage may be restricted */
+  }
+}
+
+/** Dono do congelamento ativo (ou null). */
+export function reauthFreezeOwner(): string | null {
+  try {
+    if (window.sessionStorage.getItem(REAUTH_FLAG) !== "1") return null;
+    return window.sessionStorage.getItem(REAUTH_OWNER);
+  } catch {
+    /* silent — browser storage may be restricted */
+    return null;
+  }
+}
+
+/** Encerra o congelamento (chamado na volta ao painel). Diz se havia um congelamento ativo. */
+export function consumeReauthFreeze(): boolean {
+  try {
+    const active = window.sessionStorage.getItem(REAUTH_FLAG) === "1";
+    window.sessionStorage.removeItem(REAUTH_FLAG);
+    window.sessionStorage.removeItem(REAUTH_OWNER);
+    return active;
+  } catch {
+    /* silent — browser storage may be restricted */
+    return false;
+  }
+}
+
+/** Esquece tudo o que estava guardado (registro, retrato deste carregamento e congelamento). */
+export function discardWindowRestore() {
+  snapshot = {};
+  hasAny = false;
+  try {
+    window.sessionStorage.removeItem(STORE_KEY);
+    window.sessionStorage.removeItem(REAUTH_FLAG);
+    window.sessionStorage.removeItem(REAUTH_OWNER);
+  } catch {
+    /* silent — browser storage may be restricted */
+  }
+}
+
+/** Primeiro retrato: um registro congelado por outra pessoa nunca reabre para quem entrou agora. */
+function initialSnapshot(): Store {
+  const owner = reauthFreezeOwner();
+  const current = owner ? currentAuthUserIdSync() : null;
+  if (owner && current && owner !== current) {
+    discardWindowRestore();
+    return {};
+  }
+  return read();
+}
+
+if (typeof window !== "undefined") snapshot = initialSnapshot();
 function takeFromSnapshot(key: string): { found: boolean; value?: unknown } {
   if (typeof window === "undefined") return { found: false };
-  if (snapshot === null) snapshot = read();
+  if (snapshot === null) snapshot = initialSnapshot();
   if (!(key in snapshot)) return { found: false };
   const value = snapshot[key];
   delete snapshot[key];
@@ -153,6 +223,13 @@ export function useRestorableState<T>(
     // para que o valor restaurado seja o último a valer.
     if (got.found) queueMicrotask(() => setValue(got.value as T));
     return () => {
+      // Saindo para reautenticar (tela de bloqueio): NÃO apaga; o registro fica congelado
+      // para reabrir a mesma tela logo depois da entrada.
+      try {
+        if (window.sessionStorage.getItem(REAUTH_FLAG) === "1") return;
+      } catch {
+        /* silent — browser storage may be restricted */
+      }
       // Desmontou (fechou a página/componente): não reabre em navegação futura.
       if (!hasAny) return;
       const s = read();
