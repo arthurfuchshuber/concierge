@@ -28,24 +28,24 @@ function state(p: Partial<BillingSubscriptionState> = {}): BillingSubscriptionSt
   };
 }
 
-describe("tabela por anúncio (confere com a simulação da Stripe em 06/11/2026)", () => {
+describe("tabela por anúncio (tabela de 13/12/2026 (v2))", () => {
   it.each([
     [0, 0],
-    [1, 35_700],
-    [3, 35_700],
-    [4, 47_600],
-    [29, 345_100],
-    [30, 297_000],
-    [39, 386_100],
-    [40, 384_000],
-    [50, 445_000],
+    [1, 47_700],
+    [3, 47_700],
+    [4, 63_600],
+    [29, 461_100],
+    [30, 381_000],
+    [39, 495_300],
+    [40, 416_000],
+    [50, 440_000],
   ])("%i anúncios → %i centavos", (n, cents) => {
     expect(monthlyTotalCents(n)).toBe(cents);
   });
 
-  it("mostra R$ 119 por anúncio na faixa do piso", () => {
-    expect(displayUnitCents(1)).toBe(11_900);
-    expect(displayUnitCents(35)).toBe(9_900);
+  it("mostra R$ 159 por anúncio na faixa do piso", () => {
+    expect(displayUnitCents(1)).toBe(15_900);
+    expect(displayUnitCents(35)).toBe(12_700);
   });
 });
 
@@ -91,8 +91,8 @@ describe("reativação", () => {
     expect(d.steps).toEqual([
       expect.objectContaining({ pause: false, quantity: 2, prorationBehavior: "none" }),
     ]);
-    // 20 de 30 dias restantes × R$ 357 (piso) = R$ 238,00
-    expect(d.charge).toMatchObject({ amountCents: 23_800, periodStart: NOW, periodEnd: PERIOD + 30 * 86_400 });
+    // 20 de 30 dias restantes × R$ 477 (piso) = R$ 318,00
+    expect(d.charge).toMatchObject({ amountCents: 31_800, periodStart: NOW, periodEnd: PERIOD + 30 * 86_400 });
   });
 
   it("reativação com cortesia total não gera cobrança avulsa", () => {
@@ -177,7 +177,7 @@ describe("vencimento único no dia 25 (00:00 de Brasília = 03:00 UTC)", () => {
     const start = at("2026-10-25T03:00:00Z");
     const end = at("2026-11-25T03:00:00Z");
     const from = at("2026-11-20T03:00:00Z");
-    expect(proratedCents(35_700, from, start, end)).toBe(Math.round((35_700 * 5) / 31));
+    expect(proratedCents(47_700, from, start, end)).toBe(Math.round((47_700 * 5) / 31));
   });
 });
 
@@ -193,9 +193,9 @@ describe("condição comercial negociada", () => {
   });
 
   it("tabela oficial com piso diferente", () => {
-    expect(monthlyTotalCents(1, T({ minUnits: 1 }))).toBe(11_900);
-    expect(monthlyTotalCents(3, T({ minUnits: 5 }))).toBe(59_500);
-    expect(monthlyTotalCents(35, T({ minUnits: 5 }))).toBe(346_500);
+    expect(monthlyTotalCents(1, T({ minUnits: 1 }))).toBe(15_900);
+    expect(monthlyTotalCents(3, T({ minUnits: 5 }))).toBe(79_500);
+    expect(monthlyTotalCents(35, T({ minUnits: 5 }))).toBe(444_500);
   });
 
   it("cortesia total: nada a pagar", () => {
@@ -224,11 +224,11 @@ describe("condição comercial negociada", () => {
 
   it("a tabela oficial gera exatamente as faixas do preço vigente na Stripe", () => {
     expect(stripeTiersFor(STANDARD_TERMS)).toEqual([
-      { up_to: 3, unit_amount: 0, flat_amount: 35_700 },
-      { up_to: 29, unit_amount: 11_900 },
-      { up_to: 39, unit_amount: 9_900 },
-      { up_to: 49, unit_amount: 9_600 },
-      { up_to: "inf", unit_amount: 8_900 },
+      { up_to: 3, unit_amount: 0, flat_amount: 47_700 },
+      { up_to: 29, unit_amount: 15_900 },
+      { up_to: 39, unit_amount: 12_700 },
+      { up_to: 49, unit_amount: 10_400 },
+      { up_to: "inf", unit_amount: 8_800 },
     ]);
   });
 });

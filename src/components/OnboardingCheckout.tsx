@@ -279,7 +279,7 @@ export function OnboardingCheckout({ onSignOut }: { onSignOut?: () => void }) {
                   <CreditCard className="size-4 text-muted-foreground" />
                   <span className="ds-card-title">Pagamento</span>
                 </div>
-                <span className="text-sm font-semibold tabular-nums">{b?.courtesy ? "Cortesia" : "R$ 119/imóvel"}</span>
+                <span className="text-sm font-semibold tabular-nums">{b?.courtesy ? "Cortesia" : "R$ 159/imóvel"}</span>
               </div>
 
               {docCheck?.ok && (

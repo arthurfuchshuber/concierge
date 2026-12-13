@@ -85,7 +85,7 @@ describe("Fase 40 — unidade faturável = imóvel físico (+ gêmeos)", () => {
       { kind: "primary", propertyId: "p1" },
       { kind: "primary", propertyId: "p1" },
     ])).toBe(1);
-    expect(monthlyTotalCents(units.length)).toBe(35_700); // piso de 3
+    expect(monthlyTotalCents(units.length)).toBe(47_700); // piso de 3
   });
 
   it("2. imóvel principal + 1 gêmeo = 2 unidades", async () => {
@@ -118,7 +118,7 @@ describe("Fase 40 — ativação instantânea com pró-rata até o dia 25", () =
     expect(new Date(end * 1000).toISOString()).toBe("2026-12-25T03:00:00.000Z");
     expect(new Date(start * 1000).toISOString()).toBe("2026-11-25T03:00:00.000Z");
     const r = calculatePropertyActivationCharge({ paidUnits: 4, activeUnitsAfter: 5, nowSeconds: now });
-    const expected = Math.round((11_900 * (end - now)) / (end - start));
+    const expected = Math.round((15_900 * (end - now)) / (end - start));
     expect(r.chargeCents).toBe(expected);
     expect(r.perUnitCents).toEqual([expected]);
     expect(r.nextBillingAnchor).toBe(end);

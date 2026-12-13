@@ -81,7 +81,7 @@ export function buildAssinatura(
   const b = info.billing;
   const qtd = b?.activeListings ?? 0;
   const monthly = b?.monthlyCents ?? 0;
-  const unit = b?.unitCents ?? 11_900;
+  const unit = b?.unitCents ?? 15_900;
   const custom = !!b?.custom;
   const courtesy = !!b?.courtesy;
   const courtesyUntil = b?.courtesyUntil ?? null;

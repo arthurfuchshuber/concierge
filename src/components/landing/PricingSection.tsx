@@ -46,7 +46,7 @@ export function PricingSection() {
               <p className="text-[12px] font-bold uppercase tracking-[0.22em] text-[#e97bd6]">ConciergeIA</p>
               <p className="mt-3 flex items-baseline gap-1.5 lg:mt-4">
                 <span className="text-[15px] text-[#a9a39b]">a partir de</span>
-                <span className="font-display text-[40px] font-bold tracking-[-0.02em] lg:text-[44px]">R$ 89</span>
+                <span className="font-display text-[40px] font-bold tracking-[-0.02em] lg:text-[44px]">R$ 88</span>
                 <span className="text-[15px] text-[#a9a39b]">/anúncio</span>
               </p>
               <p className="mt-2 text-[14px] leading-relaxed text-[#a9a39b] lg:mt-3 lg:text-[15px]">

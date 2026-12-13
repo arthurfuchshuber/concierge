@@ -2,14 +2,14 @@ import { Check } from "lucide-react";
 import { MIN_BILLABLE_LISTINGS } from "@/lib/billing/listing-billing";
 
 /**
- * Tabela oficial por imóvel físico gerenciado ativo (06/11/2026; unidade = imóvel + gêmeos desde a Fase 40) — a mesma usada pela Stripe
+ * Tabela oficial por imóvel físico gerenciado ativo (13/12/2026, descontos sobre a faixa anterior; unidade = imóvel + gêmeos desde a Fase 40) — a mesma usada pela Stripe
  * (`listing-billing.ts`). Usada na landing, no onboarding e na Assinatura: nunca divergem.
  */
 export const PRICE_BANDS = [
-  { label: "1 a 29 imóveis", unit: 119, note: `Mínimo de ${MIN_BILLABLE_LISTINGS} imóveis · R$ 357/mês` },
-  { label: "30 a 39 imóveis", unit: 99, note: "~17% de desconto" },
-  { label: "40 a 49 imóveis", unit: 96, note: "~19% de desconto" },
-  { label: "50 imóveis ou mais", unit: 89, note: "~25% de desconto" },
+  { label: "1 a 29 imóveis", unit: 159, note: `Mínimo de ${MIN_BILLABLE_LISTINGS} imóveis · R$ 477/mês` },
+  { label: "30 a 39 imóveis", unit: 127, note: "20% de desconto" },
+  { label: "40 a 49 imóveis", unit: 104, note: "18% de desconto" },
+  { label: "50 imóveis ou mais", unit: 88, note: "15% de desconto" },
 ] as const;
 
 /** Tudo o que a assinatura inclui (plano único: todos os recursos). */

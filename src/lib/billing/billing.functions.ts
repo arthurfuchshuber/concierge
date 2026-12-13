@@ -264,7 +264,7 @@ function originUrl(path: string): Promise<string> {
 
 /**
  * Abre o checkout da Stripe (página hospedada). Quantidade = anúncios ativos (mínimo 1; o piso
- * de R$ 357 já está na tabela). Após o pagamento, o webhook grava a assinatura e a fila acerta a
+ * de R$ 477 já está na tabela). Após o pagamento, o webhook grava a assinatura e a fila acerta a
  * quantidade com a contagem real.
  */
 export const createCheckoutSession = createServerFn({ method: "POST" })
