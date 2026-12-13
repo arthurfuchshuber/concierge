@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, Info, Loader2, MapPin, Search, Home } from "lucide-react";
+import { AlertTriangle, Check, Info, Loader2, MapPin, Search, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/ds/InfoTitle";
 
@@ -230,26 +230,28 @@ export function SearchField({ value, onChange, placeholder }: { value: string; o
 export function PropertyThumb({ src, size = 54 }: { src?: string | null; size?: 36 | 54 }) {
   return (
     <span
-      className="grid shrink-0 place-items-center overflow-hidden rounded-[10px] bg-[linear-gradient(135deg,#c9b8a3,#a8957f)] text-white/90"
+      className="grid shrink-0 place-items-center self-center overflow-hidden rounded-[8px] bg-[linear-gradient(135deg,#d8c7b0,#a8917a)] text-white/85"
       style={{ width: size, height: size }}
     >
-      {src ? <img src={src} alt="" className="size-full object-cover" loading="lazy" /> : <Home className="size-4" aria-hidden />}
+      {src ? <img src={src} alt="" className="size-full object-cover" loading="lazy" /> : <Home className="size-[18px]" strokeWidth={2} aria-hidden />}
     </span>
   );
 }
 
 /** Nome → alfinete + Cidade/UF → proprietário (ordem do sistema). */
-export function PropertyMeta({ name, city, owner, nameClassName }: { name: string; city?: string | null; owner?: string | null; nameClassName?: string }) {
+export function PropertyMeta({ name, city, owner, nameClassName }: { name: string; city?: string | null; owner?: React.ReactNode; nameClassName?: string }) {
   return (
     <span className="grid min-w-0 flex-1 gap-1">
-      <b className={cn("block min-w-0 truncate text-[13.5px] font-bold", nameClassName)}>{name}</b>
-      {city ? (
-        <span className="flex min-w-0 items-center gap-1 text-[12px] font-semibold text-foreground/80">
-          <MapPin className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">{city}</span>
-        </span>
-      ) : null}
-      {owner ? <span className="truncate text-[12px] text-muted-foreground">{owner}</span> : null}
+      <b className={cn("block min-w-0 truncate text-[13px] font-bold leading-[1.25]", nameClassName)}>{name}</b>
+      <span className="grid min-w-0 gap-[3px]">
+        {city ? (
+          <span className="flex min-w-0 items-center gap-[5px] text-[11.5px] leading-[1.3] text-muted-foreground">
+            <MapPin className="size-3 shrink-0" aria-hidden />
+            <span className="min-w-0 truncate font-medium text-foreground">{city}</span>
+          </span>
+        ) : null}
+        {owner ? <span className="block min-w-0 truncate text-[12px] font-semibold leading-[1.3] text-muted-foreground">{owner}</span> : null}
+      </span>
     </span>
   );
 }
@@ -275,23 +277,49 @@ export function DividedList({ children }: { children: React.ReactNode }) {
 }
 
 /** Caixa de aviso (ok/falta) com itens. */
-export function InfoBox({ kind, items }: { kind: "ok" | "falta"; items: Array<{ icon?: React.ComponentType<{ className?: string }>; text: React.ReactNode }> }) {
+export function InfoBox({ kind, items }: { kind: "ok" | "falta"; items: Array<{ icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>; text: React.ReactNode }> }) {
   return (
     <div
       className={cn(
-        "grid gap-2 rounded-[14px] px-4 py-3 text-left text-[13px] leading-[1.45]",
-        kind === "ok" ? "bg-foreground/[0.05]" : "bg-destructive/[0.08] text-destructive",
+        "grid w-full gap-2 rounded-[12px] px-[13px] py-3 text-left",
+        kind === "ok"
+          ? "bg-success/[0.07] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--success)_25%,transparent)]"
+          : "bg-destructive/[0.07] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--destructive)_25%,transparent)]",
       )}
     >
       {items.map((it, i) => {
-        const Icon = it.icon ?? Check;
+        const Icon = it.icon ?? (kind === "ok" ? Check : AlertTriangle);
         return (
-          <div key={i} className="flex items-start gap-2.5 font-semibold">
-            <Icon className={cn("mt-0.5 size-[14px] shrink-0", kind === "ok" && "text-success")} />
+          <div key={i} className="flex items-start gap-[9px] text-[12px] leading-[1.45] text-foreground/85">
+            <Icon className={cn("mt-[2.5px] size-[13px] shrink-0", kind === "ok" ? "text-success" : "text-destructive")} strokeWidth={2} />
             <span className="min-w-0">{it.text}</span>
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Caixa de seleção do board (16 px, curva 5, gradiente quando marcada). */
+export function CheckBox({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid size-4 shrink-0 place-items-center rounded-[5px] text-white",
+        on ? "bg-[linear-gradient(135deg,#7c1ad8_0%,#e82dae_100%)]" : "shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--foreground)_25%,transparent)]",
+      )}
+    >
+      {on ? <Check className="size-2.5" strokeWidth={3} /> : null}
+    </span>
+  );
+}
+
+/** Barra de progresso fina (gradiente da marca). */
+export function ProgressBar({ pct, className }: { pct: number; className?: string }) {
+  return (
+    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-foreground/[0.08]", className)}>
+      <div className="h-full bg-[linear-gradient(135deg,#7c1ad8_0%,#e82dae_100%)] transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
     </div>
   );
 }
