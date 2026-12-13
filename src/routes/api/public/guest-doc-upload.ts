@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+// Cabeçalhos defensivos (no-store + nosniff) e recusa padronizada de acesso ao guia (Fase 47, 13/12/2026).
+import { securePublicHandler, guideAccessDeniedResponse } from "@/lib/public-response-security.server";
 import { z } from "zod";
 import { AI_MODELS } from "@/lib/llm/models";
 import { parseJsonObject } from "@/lib/safe-json";
@@ -79,7 +81,7 @@ import { tooManyRequests, rateLimitedResponse } from "@/lib/public-rate-limit.se
 export const Route = createFileRoute("/api/public/guest-doc-upload")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: securePublicHandler("guest-doc-upload:POST", async ({ request }: { request: Request }) => {
         // Upload anônimo com custo de storage + visão de IA: limita por IP.
         if (tooManyRequests(request, "guest-doc-upload", 10, 60_000)) return rateLimitedResponse();
         let form: FormData;
@@ -111,9 +113,8 @@ export const Route = createFileRoute("/api/public/guest-doc-upload")({
           .eq("slug", parsed.data.slug)
           .eq("published", true)
           .maybeSingle();
-        if (!prop) {
-          return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
-        }
+        // ANTI-ENUMERAÇÃO (Fase 47): inexistente e bloqueado por PIN respondem igual.
+        if (!prop) return guideAccessDeniedResponse();
 
         // PASSE DE IDENTIFICAÇÃO (25/09/2026): só hóspede identificado aciona
         // a conferência paga do documento.
@@ -138,9 +139,7 @@ export const Route = createFileRoute("/api/public/guest-doc-upload")({
             p.pin_code ?? null,
             getCookie(guestAccess.pinCookieName("pin", p.id)) ?? null,
           );
-          if (!pinOk) {
-            return new Response(JSON.stringify({ error: "forbidden" }), { status: 403 });
-          }
+          if (!pinOk) return guideAccessDeniedResponse();
         }
 
         // Teto de custo do dia (storage + visão de IA) por imóvel, por origem
@@ -192,7 +191,7 @@ export const Route = createFileRoute("/api/public/guest-doc-upload")({
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
-      },
+      }),
     },
   },
 });

@@ -293,6 +293,9 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     return { status: "ok" as const, property: signedProp, ...children, aiEnabled, cityReferences };
   });
 
+/** Motivo único de recusa dos formulários de PIN do guia (anti-enumeração, Fase 47). */
+export const GUIDE_PIN_DENIED = "denied" as const;
+
 const AccessPinSubmit = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,64}$/),
   pin: z.string().min(1).max(32),
@@ -319,12 +322,14 @@ export const submitAccessPin = createServerFn({ method: "POST" })
       .eq("published", true)
       .maybeSingle();
     if (error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", error);
-    if (!prop) return { ok: false as const, reason: "not_found" };
+    // ANTI-ENUMERAÇÃO (Fase 47, 13/12/2026): guia inexistente, guia sem senha de acesso e senha errada devolvem
+    // o MESMO motivo, para que uma varredura não descubra quais slugs existem.
+    if (!prop) return { ok: false as const, reason: GUIDE_PIN_DENIED };
     const stored = ((prop as any).access_codes_pin ?? "").toString().trim();
-    if (!stored) return { ok: false as const, reason: "not_required" };
+    if (!stored) return { ok: false as const, reason: GUIDE_PIN_DENIED };
     const { safeEqual, signPinCookie, pinCookieName, isReservationGated } =
       await import("@/lib/guest-access.server");
-    if (!safeEqual(stored, data.pin.trim())) return { ok: false as const, reason: "wrong" };
+    if (!safeEqual(stored, data.pin.trim())) return { ok: false as const, reason: GUIDE_PIN_DENIED };
     // Nos guias com código de reserva, o PIN libera a visualização mas as
     // senhas continuam vindo de `revealGuideAccessCodes` (prova da reserva).
     const gated = isReservationGated(prop as never);
@@ -398,13 +403,14 @@ export const submitPin = createServerFn({ method: "POST" })
       .eq("published", true)
       .maybeSingle();
     if (error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", error);
-    if (!prop || prop.access_mode !== "pin") return { ok: false as const, reason: "not_found" };
+    // ANTI-ENUMERAÇÃO (Fase 47, 13/12/2026): guia inexistente, sem PIN, expirado ou PIN errado = mesmo motivo.
+    if (!prop || prop.access_mode !== "pin") return { ok: false as const, reason: GUIDE_PIN_DENIED };
     if (prop.pin_expires_at && new Date(prop.pin_expires_at) < new Date()) {
-      return { ok: false as const, reason: "expired" };
+      return { ok: false as const, reason: GUIDE_PIN_DENIED };
     }
     const { safeEqual, signPinCookie, pinCookieName } = await import("@/lib/guest-access.server");
     if (!prop.pin_code || !safeEqual(String(prop.pin_code), data.pin)) {
-      return { ok: false as const, reason: "wrong" };
+      return { ok: false as const, reason: GUIDE_PIN_DENIED };
     }
     // maxAge alinhado com pin_expires_at: o cookie expira junto com o guia.
     // Fallback de 24h quando não há data de expiração configurada.

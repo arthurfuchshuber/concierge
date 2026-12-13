@@ -485,16 +485,11 @@ export const bulkUpdateProperties = createServerFn({ method: "POST" })
     await enforce(context.userId, "imoveis.bulk-edit", { resource: null });
     const sb = context.supabase;
     {
-      // Só edita guias de contas das quais o usuário é titular ou membro ativo:
-      // administrador do SaaS visualizando outra conta fica somente leitura.
-      const own = await sb.from("properties").select("id, owner_id").in("id", data.ids);
-      if (own.error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", own.error);
-      const tenants = Array.from(new Set((own.data ?? []).map((r) => String((r as { owner_id: string }).owner_id))));
-      for (const t of tenants) {
-        if (t === context.userId) continue;
-        const { data: member } = await sb.rpc("is_account_member", { _user_id: context.userId, _owner_id: t });
-        if (!member) throw new Error("Esta conta está aberta somente para leitura.");
-      }
+      // ESCOPO DO LOTE (Fase 47, 13/12/2026): todo id precisa existir e ser editável pelo usuário (titular, ou
+      // membro ativo que enxerga AQUELE imóvel). Um único id fora do escopo recusa a transação inteira; antes, o
+      // RLS só pulava em silêncio os imóveis alheios. Administrador do SaaS sem vínculo continua somente leitura.
+      const scope = await import("@/lib/tenant-scope.server");
+      await scope.assertPropertiesWritable(await scope.tenantScopeFromContext(context), data.ids);
     }
     const patch: Record<string, unknown> = Object.fromEntries(
       Object.entries(data.patch).map(([k, v]) => [k, v === "" ? null : v]),

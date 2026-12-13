@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+// Cabeçalhos defensivos (no-store + nosniff) e recusa padronizada de acesso ao guia (Fase 47, 13/12/2026).
+import { securePublicHandler, guideAccessDeniedResponse } from "@/lib/public-response-security.server";
 import { z } from "zod";
 
 // Guest uploads for chat: multipart form. Validated by (conversationId, sessionId) pair.
@@ -57,7 +59,7 @@ function extFromMime(mime: string): string {
 export const Route = createFileRoute("/api/public/guide-chat-upload")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: securePublicHandler("guide-chat-upload:POST", async ({ request }: { request: Request }) => {
         // Upload anônimo (até 20 MB) com transcrição paga: limita por IP (16/09/2026).
         const { tooManyRequests, rateLimitedResponse } =
           await import("@/lib/public-rate-limit.server");
@@ -123,12 +125,8 @@ export const Route = createFileRoute("/api/public/guide-chat-upload")({
           .eq("slug", meta.slug)
           .eq("published", true)
           .maybeSingle();
-        if (!prop) {
-          return new Response(JSON.stringify({ error: "not_found" }), {
-            status: 404,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
+        // ANTI-ENUMERAÇÃO (Fase 47): guia inexistente, bloqueado ou conversa alheia respondem igual.
+        if (!prop) return guideAccessDeniedResponse();
         // Guia com PIN: só quem provou o PIN (cookie assinado e válido) envia arquivo.
         {
           const p = prop as { id: string; access_mode?: string | null; pin_code?: string | null };
@@ -141,12 +139,7 @@ export const Route = createFileRoute("/api/public/guide-chat-upload")({
               p.pin_code ?? null,
               getCookie(guestAccess.pinCookieName("pin", p.id)) ?? null,
             );
-            if (!pinOk) {
-              return new Response(JSON.stringify({ error: "forbidden" }), {
-                status: 403,
-                headers: { "Content-Type": "application/json" },
-              });
-            }
+            if (!pinOk) return guideAccessDeniedResponse();
           }
         }
         // Exige o passe assinado do hóspede identificado neste guia.
@@ -163,10 +156,7 @@ export const Route = createFileRoute("/api/public/guide-chat-upload")({
           .eq("id", meta.conversationId)
           .maybeSingle();
         if (!conv || conv.property_id !== prop.id || conv.guest_session_id !== meta.sessionId) {
-          return new Response(JSON.stringify({ error: "not_found" }), {
-            status: 404,
-            headers: { "Content-Type": "application/json" },
-          });
+          return guideAccessDeniedResponse();
         }
 
         // Only allow guest uploads while a human is handling — reduces abuse surface.
@@ -252,7 +242,7 @@ export const Route = createFileRoute("/api/public/guide-chat-upload")({
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
-      },
+      }),
     },
   },
 });

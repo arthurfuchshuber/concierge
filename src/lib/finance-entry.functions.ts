@@ -1,6 +1,7 @@
 // Detalhe de UM lançamento das janelas de limpeza/serviços (Financeiro, Serviços, Limpeza):
 // o que o lançamento da lista não carrega — descrição, reserva ligada e fotos/vídeos/áudios.
-// Tudo lido com o cliente do usuário (RLS): quem não enxerga o imóvel não enxerga o detalhe.
+// Tudo lido com o cliente do usuário (RLS): quem não enxerga o imóvel não enxerga o detalhe. Desde a Fase 47 o escopo
+// também é conferido em código antes da leitura (`assertFinanceEntryReadable`).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -71,6 +72,18 @@ export const getFinanceEntryDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => Input.parse(i))
   .handler(async ({ data, context }): Promise<FinanceEntryDetail> => {
+    // ISOLAMENTO MULTI-TENANT (Fase 47, 13/12/2026): antes de ler qualquer detalhe, a tarefa/conclusão e TODA
+    // reserva ou acesso do guia citados (inclusive os ids mandados pelo navegador) precisam ser de imóveis que o
+    // usuário enxerga. Prestador ou membro de uma conta nunca lê lançamento de outro anfitrião pelo UUID.
+    {
+      const scope = await import("@/lib/tenant-scope.server");
+      await scope.assertFinanceEntryReadable(await scope.tenantScopeFromContext(context), {
+        kind: data.kind,
+        id: data.id,
+        reservationId: data.reservationId ?? null,
+        logId: data.logId ?? null,
+      });
+    }
     const db = context.supabase as unknown as AnyClient;
     let logId = data.logId ?? null;
     let reservationId = data.reservationId ?? null;

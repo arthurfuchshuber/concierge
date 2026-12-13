@@ -1,15 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
+// Comparação canônica em tempo constante (Fase 47, 13/12/2026): `!==` vazava, pelo tempo de resposta, quantos
+// caracteres iniciais do segredo o chamador acertou.
+import { safeEqual } from "@/lib/cron-auth.server";
+import { securePublicHandler } from "@/lib/public-response-security.server";
 
 /**
  * TURNO DA IA EM REQUISIÇÃO PRÓPRIA (17/11/2026). Disparado pelo banco (`dispatch_guest_ai_turn`, pg_net com espera
  * de 150 s) logo depois que o webhook grava a mensagem do hóspede. Roda o MESMO turno do webhook
  * (`runAirbnbAiTurn`: geração, barreira pré-envio, encaminhamento, entrega) com os prazos de `LONG_TURN`.
- * FAIL-CLOSED: sem `CRON_SECRET` ou com cabeçalho diferente ⇒ 401; corpo inválido ⇒ 400.
+ * FAIL-CLOSED: sem `CRON_SECRET` ou com cabeçalho diferente ⇒ 401; corpo inválido ⇒ 400. O segredo é comparado
+ * em tempo constante (`safeEqual`) e toda resposta sai com `no-store` + `nosniff` (Fase 47).
  */
 async function handle(request: Request): Promise<Response> {
   const secret = process.env["CRON_SECRET"];
   const given = request.headers.get("x-cron-secret") ?? request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  if (!secret || given !== secret) return new Response("unauthorized", { status: 401 });
+  if (!secret || !safeEqual(given, secret)) return new Response("unauthorized", { status: 401 });
   let body: unknown = null;
   try {
     body = await request.json();
@@ -31,5 +36,5 @@ async function handle(request: Request): Promise<Response> {
 }
 
 export const Route = createFileRoute("/api/public/ia/turno")({
-  server: { handlers: { POST: ({ request }) => handle(request) } },
+  server: { handlers: { POST: securePublicHandler("ia/turno", ({ request }: { request: Request }) => handle(request)) } },
 });

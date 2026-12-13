@@ -39,6 +39,16 @@ function addDaysISO(iso: string, n: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+/**
+ * ESCOPO MULTI-TENANT (Fase 47, 13/12/2026): antes de qualquer escrita, as tarefas (e os vínculos de uma tarefa
+ * nova) são conferidas contra a conta autorizada, em código, além do RLS. UUID de outro anfitrião ⇒
+ * "Acesso negado: recurso não pertence à sua conta." e nada é gravado.
+ */
+async function tenantScope(context: { supabase: unknown; userId: string }) {
+  const mod = await import("@/lib/tenant-scope.server");
+  return { mod, deps: await mod.tenantScopeFromContext(context) };
+}
+
 const ScopeInput = z.object({ ownerId: z.string().uuid().nullable().optional() }).optional();
 
 // ----- Opções pra vincular uma pendência (imóveis + proprietários) -----
@@ -518,6 +528,16 @@ export const createTask = createServerFn({ method: "POST" })
       context.userId,
       data.ownerId ?? null,
     );
+    {
+      const { mod, deps } = await tenantScope(context);
+      await mod.assertTaskLinksInScope(deps, {
+        accountOwnerId,
+        propertyId: data.propertyId ?? null,
+        ownerContactId: data.ownerContactId ?? null,
+        reservationId: data.reservationId ?? null,
+        logId: data.logId ?? null,
+      });
+    }
     const db = context.supabase as unknown as AnyClient;
     const showInCleaning = data.showInCleaning ?? defaultShowInCleaning(data.category);
     // Toda pendência que entra no checklist precisa estar presa a um card de checkout (13/11/2026):
@@ -679,6 +699,10 @@ export const setTaskStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => SetTaskStatusInput.parse(i))
   .handler(async ({ data, context }) => {
+    {
+      const { mod, deps } = await tenantScope(context);
+      await mod.assertTasksWritable(deps, [data.taskId]);
+    }
     const db = context.supabase as unknown as AnyClient;
     // Foto de antes, para o "Desfazer" (17/09/2026) devolver exatamente o
     // que havia — inclusive o prazo de uma recorrente que andou sozinho.
@@ -842,6 +866,14 @@ export const toggleCleaningCompletion = createServerFn({ method: "POST" })
       data,
       context,
     }): Promise<{ checked: boolean; removed: CompletionSnapshot | null }> => {
+      {
+        const { mod, deps } = await tenantScope(context);
+        await mod.assertTasksWritable(deps, [data.taskId]);
+        await mod.assertStayMatchesTask(deps, data.taskId, {
+          reservationId: data.reservationId ?? null,
+          logId: data.logId ?? null,
+        });
+      }
       const db = context.supabase as unknown as AnyClient;
       const orParts: string[] = [];
       if (data.logId) orParts.push(`log_id.eq.${data.logId}`);
@@ -925,6 +957,10 @@ export const skipTaskOccurrence = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => SkipTaskOccurrenceInput.parse(i))
   .handler(async ({ data, context }): Promise<{ dueDate: string; before: TaskSnapshot }> => {
+    {
+      const { mod, deps } = await tenantScope(context);
+      await mod.assertTasksWritable(deps, [data.taskId]);
+    }
     const db = context.supabase as unknown as AnyClient;
     const { data: row, error: readErr } = await db
       .from("tasks")
@@ -977,6 +1013,11 @@ export const deleteTasks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => DeleteTasksInput.parse(i))
   .handler(async ({ data, context }): Promise<{ deleted: number }> => {
+    // Lote inteiro recusado se UM id for de outra conta (antes, o RLS só pulava a linha em silêncio).
+    {
+      const { mod, deps } = await tenantScope(context);
+      await mod.assertTasksWritable(deps, data.taskIds);
+    }
     const db = context.supabase as unknown as AnyClient;
     const { data: rows, error } = await db
       .from("tasks")
@@ -1001,6 +1042,10 @@ export const setTasksStatusBulk = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => SetTasksStatusInput.parse(i))
   .handler(async ({ data, context }): Promise<{ updated: number }> => {
+    {
+      const { mod, deps } = await tenantScope(context);
+      await mod.assertTasksWritable(deps, data.taskIds);
+    }
     const db = context.supabase as unknown as AnyClient;
     const { data: rows, error } = await db
       .from("tasks")

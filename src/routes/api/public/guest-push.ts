@@ -3,6 +3,8 @@
 // que o conversationId (quando informado) pertence à property/slug indicada.
 
 import { createFileRoute } from "@tanstack/react-router";
+// Cabeçalhos defensivos (no-store + nosniff) e recusa padronizada de acesso ao guia (Fase 47, 13/12/2026).
+import { securePublicHandler, guideAccessDeniedResponse } from "@/lib/public-response-security.server";
 import { z } from "zod";
 import { tooManyRequests, rateLimitedResponse } from "@/lib/public-rate-limit.server";
 
@@ -63,12 +65,12 @@ function jsonResponse(body: unknown, status = 200) {
 export const Route = createFileRoute("/api/public/guest-push")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: securePublicHandler("guest-push:GET", async () => {
         const publicKey = process.env.VAPID_PUBLIC_KEY;
-        if (!publicKey) return jsonResponse({ error: "VAPID não configurado" }, 500);
+        if (!publicKey) return jsonResponse({ error: "As notificações não estão disponíveis agora." }, 500);
         return jsonResponse({ publicKey });
-      },
-      POST: async ({ request }) => {
+      }),
+      POST: securePublicHandler("guest-push:POST", async ({ request }: { request: Request }) => {
         if (tooManyRequests(request, "guest-push", 30, 60_000)) return rateLimitedResponse();
         let raw: unknown;
         try {
@@ -113,7 +115,8 @@ export const Route = createFileRoute("/api/public/guest-push")({
           .eq("slug", b.slug)
           .eq("published", true)
           .maybeSingle();
-        if (!prop) return jsonResponse({ error: "Imóvel não encontrado" }, 404);
+        // ANTI-ENUMERAÇÃO (Fase 47): mesma recusa de qualquer acesso negado ao guia.
+        if (!prop) return guideAccessDeniedResponse();
         const propertyId = (prop as { id: string }).id;
 
         // 3) Se a sessão já é conhecida, ela pertence a UM imóvel. Tentar
@@ -187,7 +190,7 @@ export const Route = createFileRoute("/api/public/guest-push")({
         }
         return jsonResponse({ ok: true });
 
-      },
+      }),
     },
   },
 });

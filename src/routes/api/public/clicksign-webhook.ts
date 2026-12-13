@@ -28,7 +28,20 @@ export const Route = createFileRoute("/api/public/clicksign-webhook")({
           .maybeSingle();
 
         const secret = (cred?.webhook_secret as string | null) ?? null;
-        if (!secret) return new Response("Invalid signature", { status: 401 });
+        if (!secret) {
+          // FAIL-CLOSED AUDITADO (Fase 47, 13/12/2026): conta sem credencial da ClickSign (ou id que não existe)
+          // também deixa rastro, com a MESMA resposta da assinatura inválida. Varredura de ids de anfitrião fica
+          // registrada e não distingue conta existente de inexistente.
+          const { auditSecurity } = await import("@/lib/audit/platform.server");
+          await auditSecurity("webhook_unconfigured_host", {
+            description: "Webhook da ClickSign recusado: nenhuma credencial configurada para a conta informada.",
+            entityType: "webhook",
+            entityId: "clicksign",
+            severity: "warning",
+            metadata: { requested_owner_id: ownerId },
+          });
+          return new Response("Invalid signature", { status: 401 });
+        }
 
         const header =
           request.headers.get("content-hmac") ??

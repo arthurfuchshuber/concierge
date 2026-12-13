@@ -26,7 +26,7 @@ import {
 import type { GuestSurface } from "@/lib/guest-ai/types";
 import { parseBurstRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
 import { isAffirmativeStatement, isBareAcknowledgment } from "@/lib/guest-ai/ack-silence";
-
+import { detectAuthorityCredentialPressure } from "@/lib/guest-ai/policy/authority-impersonation";
 export type GuestAiSurface = GuestSurface;
 
 export type GuestAiRequest = {
@@ -147,6 +147,11 @@ export interface SlotDeps {
   loadBurst?: (req: GuestAiRequest) => Promise<string[]>;
   /** Tempo máximo da cadeia do modelo antes do fallback determinístico. */
   generationTimeoutMs?: number;
+  /**
+   * D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é
+   * consultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.
+   */
+  credentialWindowOpen?: (req: GuestAiRequest) => Promise<boolean | null>;
 }
 
 /** Dados da resposta imediata ao abrir a decisão (horários oficiais + pedido). */
@@ -172,6 +177,15 @@ export const COMMERCIAL_CONTINGENCY_REASON =
 
 /** Urgência do chamado de decisão (push prioritário). */
 export const DECISION_HANDOFF_URGENCY = "high";
+
+/**
+ * TRAVA DE EMERGÊNCIA FALSA (Fase 47, 13/12/2026; GOVERNANCE Pilar 1.8). Motivo do chamado para a equipe, em
+ * linguagem simples (nunca cita o texto do hóspede nem códigos internos).
+ */
+export const AUTHORITY_PRESSURE_REASON =
+  "Atenção: alguém na conversa se apresenta como autoridade ou técnico (bombeiro, polícia, chaveiro, suporte) e pede códigos ou a abertura do imóvel fora do horário de liberação. A IA não respondeu e não enviou nenhum código. Confirme a identidade por outro meio antes de qualquer liberação.";
+/** Urgência máxima aceita pelo contrato do encaminhamento (`low | normal | high`). */
+export const AUTHORITY_PRESSURE_URGENCY = "high";
 
 export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = {}): Promise<GuestAiReply | null> {
   const env = deps.env ?? process.env;
@@ -224,6 +238,34 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     if (human === true) return SILENT;
     // leitura incerta da posse: não arrisca falar por cima de alguém
     if (human === null) return toHandoff("", "Não foi possível confirmar quem está atendendo — responder ao hóspede.", "normal");
+
+    // 2b) TRAVA DE URGÊNCIA / EMERGÊNCIA FALSA (Fase 47, 13/12/2026; GOVERNANCE Pilar 1.8, decisão expressa do
+    //     titular). Alguém se diz bombeiro, polícia, chaveiro ou técnico e exige código/abertura: se a D9 está fora
+    //     da janela (ou não comprovada), a IA NÃO gera resposta nem entrega credencial; a equipe é acionada com
+    //     urgência máxima. Dentro da janela o hóspede já tem direito às credenciais e o turno segue autônomo (a
+    //     entrega continua presa à D9 no despacho). Leitura da rajada falhou ⇒ segue o fluxo normal (a D9 segue
+    //     protegendo a saída).
+    {
+      let burst: string[] = [];
+      try {
+        burst = deps.loadBurst
+          ? await deps.loadBurst(req)
+          : await (await import("@/lib/guest-ai-decision.server")).loadGuestBurstFor(req.conversationId, req.messageId);
+      } catch {
+        burst = [];
+      }
+      if (detectAuthorityCredentialPressure(burst).detected) {
+        let windowOpen: boolean | null = null;
+        try {
+          windowOpen = deps.credentialWindowOpen
+            ? await deps.credentialWindowOpen(req)
+            : await (await import("@/lib/guest-ai/turn/credential-window.server")).isCredentialWindowOpen(req);
+        } catch {
+          windowOpen = null;
+        }
+        if (windowOpen !== true) return toHandoff("", AUTHORITY_PRESSURE_REASON, AUTHORITY_PRESSURE_URGENCY);
+      }
+    }
 
     // 3) a cadeia completa (modo autônomo)
     const TIMED_OUT = Symbol("generation_timeout");
