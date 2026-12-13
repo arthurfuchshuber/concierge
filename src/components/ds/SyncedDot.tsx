@@ -27,7 +27,7 @@ export function SyncedDot({ empty = false, className }: { empty?: boolean; class
         }}
         className={cn(
           "inline-grid size-3 place-items-center",
-          empty ? "text-warning" : "rounded-full bg-success text-white",
+          empty ? "text-warning" : "rounded-full bg-[var(--color-ds-ok)] text-white",
         )}
       >
         {empty ? <AlertTriangle className="size-3.5 fill-current [&>*]:stroke-white" /> : <Check className="size-2" strokeWidth={3.6} />}

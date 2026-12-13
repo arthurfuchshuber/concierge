@@ -173,7 +173,7 @@ export function StepAirbnb({ state, onModeChosen }: { state: OnboardingState; on
         <div className="grid justify-items-center gap-3 pb-1 pt-2 text-center md:pt-4">
           <StatusBadge kind="neutral" icon={Loader2} spin />
           <InfoTitle
-            title="Aguardando sua Autorização no Airbnb"
+            title="Aguardando Autorização no Airbnb"
             short="Aguardando Autorização"
             info="Entre na sua conta e toque em “Autorizar”. Depois, volte para esta aba: ela avançará sozinha."
             raw

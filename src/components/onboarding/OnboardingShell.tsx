@@ -85,6 +85,7 @@ export function OnboardingShell({
     <div className="min-h-dvh bg-background text-foreground">
       {/* Celular: cabeçalho padrão, o botão de menu abre só as opções da conta. */}
       <BrandHeader
+        mobileOnly
         left={
           <button
             type="button"

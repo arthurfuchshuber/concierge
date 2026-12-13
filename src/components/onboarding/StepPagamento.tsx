@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Calendar, Check, CreditCard, Lock, ShieldCheck, User } from "lucide-react";
 import type { Stripe, StripeCardCvcElement, StripeCardExpiryElement, StripeCardNumberElement } from "@stripe/stripe-js";
 import { Link } from "@tanstack/react-router";
-import { InfoTitle } from "@/components/ds/InfoTitle";
+import { InfoTip, InfoTitle } from "@/components/ds/InfoTitle";
 import { ButtonPair, PrimaryButton, SecondaryButton, StatusBadge, SupportNote } from "@/components/onboarding/ui";
 import { STRIPE_PUBLISHABLE_KEY } from "@/components/billing/CardSetupDialog";
 import { createCardSetupIntent, finishCardSetup, getAccountPaymentMethod } from "@/lib/billing/billing.functions";
@@ -228,7 +228,7 @@ function getStripe(): Promise<Stripe | null> {
 }
 
 /** Campo do cartão no padrão da etapa 1: 50 px, curva 14, ícone e máscara dentro, sem título acima. */
-function CardField({ icon: Icon, error, children }: { icon: React.ComponentType<{ className?: string }>; error?: boolean; children: React.ReactNode }) {
+function CardField({ icon: Icon, error, filled, name, children }: { icon: React.ComponentType<{ className?: string }>; error?: boolean; filled?: boolean; name: string; children: React.ReactNode }) {
   return (
     <div
       className={cn(
@@ -238,6 +238,19 @@ function CardField({ icon: Icon, error, children }: { icon: React.ComponentType<
     >
       <Icon className="size-[17px] shrink-0 text-[var(--faint)]" />
       <div className="min-w-0 flex-1">{children}</div>
+      {/* Regra global: campo preenchido mostra o "i" com o nome do campo. */}
+      {filled ? (
+        <InfoTip
+          label={`Nome do campo: ${name}`}
+          side="top"
+          align="end"
+          className="ml-0 size-[17px] text-foreground/[0.28]"
+          iconClassName="size-[17px]"
+          contentClassName="w-auto whitespace-nowrap px-3 py-[7px] text-[12.5px] font-semibold"
+        >
+          {name}
+        </InfoTip>
+      ) : null}
     </div>
   );
 }
@@ -263,7 +276,7 @@ function friendlyCardError(code?: string, decline?: string): string {
   if (code === "incorrect_cvc" || code === "invalid_cvc") return "O código de segurança (CVC) está incorreto.";
   if (code === "incomplete_number" || code === "incomplete_expiry" || code === "incomplete_cvc") return "Preencha todos os dados do cartão.";
   if (decline === "insufficient_funds") return "Cartão recusado por falta de limite. Tente outro cartão.";
-  return "Cartão recusado pelo banco. Confira os dados ou use outro cartão.";
+  return "Seu cartão foi recusado. Tente outro cartão.";
 }
 
 /** 4.2 a 4.4: formulário, validação e recusa dentro do cartão do passo a passo. */
@@ -285,6 +298,7 @@ function FormularioCartao({ onBack, onDone }: { onBack: () => void; onDone: () =
   const [name, setName] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [numberError, setNumberError] = React.useState(false);
+  const [filled, setFilled] = React.useState({ number: false, expiry: false, cvc: false });
   const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
@@ -304,7 +318,12 @@ function FormularioCartao({ onBack, onDone }: { onBack: () => void; onDone: () =
         const number = elements.create("cardNumber", { style, showIcon: false, placeholder: "0000 0000 0000 0000" });
         const expiry = elements.create("cardExpiry", { style, placeholder: "MM/AA" });
         const cvc = elements.create("cardCvc", { style, placeholder: "CVC (000)" });
-        number.on("change", (e) => setNumberError(!!e.error));
+        number.on("change", (e) => {
+          setNumberError(!!e.error);
+          setFilled((f) => ({ ...f, number: !e.empty }));
+        });
+        expiry.on("change", (e) => setFilled((f) => ({ ...f, expiry: !e.empty })));
+        cvc.on("change", (e) => setFilled((f) => ({ ...f, cvc: !e.empty })));
         created = [number, expiry, cvc];
         setSession({ stripe, clientSecret: intent.clientSecret, setupIntentId: intent.setupIntentId, number, expiry, cvc });
       } catch (e) {
@@ -348,7 +367,7 @@ function FormularioCartao({ onBack, onDone }: { onBack: () => void; onDone: () =
       ]);
       onDone();
     } catch (e) {
-      setError(friendlyErrorMessage(e, "Cartão recusado pelo banco. Confira os dados ou use outro cartão."));
+      setError(friendlyErrorMessage(e, "Seu cartão foi recusado. Tente outro cartão."));
     } finally {
       setBusy(false);
     }
@@ -359,18 +378,18 @@ function FormularioCartao({ onBack, onDone }: { onBack: () => void; onDone: () =
     <>
       <InfoTitle title="Cartão de Crédito" info="Cadastre um cartão de crédito válido. Ele é verificado na hora, sem nenhuma cobrança." />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-        <CardField icon={CreditCard} error={numberError}>
+        <CardField icon={CreditCard} error={numberError} filled={filled.number} name="Número do cartão">
           <div ref={setNumberNode} className={elementBox} aria-label="Número do cartão" />
         </CardField>
         <div className="grid grid-cols-2 gap-3">
-          <CardField icon={Calendar}>
+          <CardField icon={Calendar} filled={filled.expiry} name="Validade">
             <div ref={setExpiryNode} className={elementBox} aria-label="Validade" />
           </CardField>
-          <CardField icon={Lock}>
+          <CardField icon={Lock} filled={filled.cvc} name="Código de segurança">
             <div ref={setCvcNode} className={elementBox} aria-label="Código de segurança" />
           </CardField>
         </div>
-        <CardField icon={User}>
+        <CardField icon={User} filled={!!name} name="Nome impresso no cartão">
           <label className="block">
             <span className="sr-only">Nome impresso no cartão</span>
             <input

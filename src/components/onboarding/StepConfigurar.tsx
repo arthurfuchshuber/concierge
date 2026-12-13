@@ -30,6 +30,7 @@ import { LockedHint } from "@/components/ds/LockedHint";
 import { CopyValue } from "@/components/ds/CopyValue";
 import { SelectField } from "@/components/onboarding/fields";
 import {
+  AfterCard,
   ButtonPair,
   DividedList,
   PrimaryButton,
@@ -172,6 +173,15 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
     );
   }
 
+  // Todos ativados: o painel completo abre assim que a assinatura recém-criada chega (admin.tsx).
+  if (items.isSuccess && list.length === 0) {
+    return (
+      <p className="flex items-center justify-center gap-2 py-10 text-[12.5px] text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Abrindo seu painel…
+      </p>
+    );
+  }
+
   const item = list.find((i) => i.id === sel) ?? null;
   const many = list.length > 1;
   const back = many ? () => { setSel(null); setView("lista"); } : null;
@@ -231,7 +241,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
         </DividedList>
       </div>
       <PrimaryButton icon={Power} disabled={ready.length === 0} loading={activating} onClick={() => activate(ready.map((i) => i.id))}>
-        Ativar {ready.length} {ready.length === 1 ? "imóvel pronto" : "imóveis prontos"}
+        {ready.length === 0 ? "Ativar imóveis prontos" : `Ativar ${ready.length} ${ready.length === 1 ? "imóvel pronto" : "imóveis prontos"}`}
       </PrimaryButton>
       <SupportNote icon={Info}>Os imóveis que faltam continuam aqui para você terminar depois.</SupportNote>
       {confirmDialog}
@@ -593,11 +603,15 @@ function Checklist({
         </div>
       </div>
       {onTrocar ? (
-        <ButtonPair primary={ativar} secondary={<SecondaryButton onClick={onTrocar}>Trocar de imóvel</SecondaryButton>} />
+        <ButtonPair primary={ativar} secondary={<SecondaryButton outline onClick={onTrocar}>Trocar de imóvel</SecondaryButton>} />
       ) : (
         ativar
       )}
-      <SupportNote icon={Info}>Importar não cobra nada. A cobrança proporcional até o dia 25 acontece só na ativação.</SupportNote>
+      {/* Board 9.1: no celular a nota fica dentro do cartão; no computador, logo abaixo dele. */}
+      <SupportNote icon={Info} className="md:hidden">Importar não cobra nada. A cobrança proporcional até o dia 25 acontece só na ativação.</SupportNote>
+      <AfterCard>
+        <SupportNote icon={Info} className="mt-2 hidden md:block">Importar não cobra nada. A cobrança proporcional até o dia 25 acontece só na ativação.</SupportNote>
+      </AfterCard>
     </>
   );
 }
@@ -691,7 +705,7 @@ function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
           </PrimaryButton>
         }
         secondary={
-          <SecondaryButton icon={ExternalLink} disabled={!d?.airbnbUrl} onClick={() => d?.airbnbUrl && window.open(d.airbnbUrl, "_blank", "noopener,noreferrer")}>
+          <SecondaryButton outline icon={ExternalLink} disabled={!d?.airbnbUrl} onClick={() => d?.airbnbUrl && window.open(d.airbnbUrl, "_blank", "noopener,noreferrer")}>
             Abrir no Airbnb
           </SecondaryButton>
         }

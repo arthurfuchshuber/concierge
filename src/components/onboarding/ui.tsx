@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, Check, Info, Loader2, MapPin, Search, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/ds/InfoTitle";
@@ -71,17 +72,29 @@ export function StepsBar({ current }: { current: StepIndex }) {
 }
 
 /** Página + cartão do passo a passo. */
+const AfterCardSlot = React.createContext<HTMLElement | null>(null);
+
 export function StepPage({ current, children }: { current: StepIndex; children: React.ReactNode }) {
+  const [after, setAfter] = React.useState<HTMLElement | null>(null);
   return (
     <div className="px-4 pb-4 pt-5 md:bg-[radial-gradient(1200px_420px_at_50%_-120px,color-mix(in_oklab,var(--accent)_10%,transparent),transparent)] md:px-8 md:py-12">
       <div className="mx-auto max-w-[760px]">
         <StepsBar current={current} />
-        <section className="grid grid-cols-[minmax(0,1fr)] gap-[18px] rounded-[16px] bg-card p-5 shadow-[var(--ds3d,0_1px_0_rgba(0,0,0,0.04)),0_24px_40px_-12px_rgba(0,0,0,0.10)] ds-3d md:gap-6 md:p-10">
-          {children}
-        </section>
+        <AfterCardSlot.Provider value={after}>
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-[18px] rounded-[16px] bg-card p-5 shadow-[var(--ds3d-shadow),0_24px_40px_-12px_rgba(0,0,0,0.10)] md:gap-6 md:p-10">
+            {children}
+          </section>
+        </AfterCardSlot.Provider>
+        <div ref={setAfter} />
       </div>
     </div>
   );
+}
+
+/** Conteúdo logo abaixo do cartão do passo a passo (fora dele), como no board quando a nota fica do lado de fora. */
+export function AfterCard({ children }: { children: React.ReactNode }) {
+  const el = React.useContext(AfterCardSlot);
+  return el ? createPortal(children, el) : null;
 }
 
 const GRAD = "bg-[linear-gradient(135deg,#7c1ad8_0%,#e82dae_100%)]";
@@ -116,21 +129,24 @@ export function PrimaryButton({
   );
 }
 
-/** Botão secundário (fundo suave com contorno fino). */
+/** Botão secundário (fundo suave com contorno fino; `outline` = fundo do cartão, como o .foot-sec do board). */
 export function SecondaryButton({
   children,
   icon: Icon,
   className,
   loading = false,
+  outline = false,
   ...rest
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: React.ComponentType<{ className?: string }>; loading?: boolean }) {
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: React.ComponentType<{ className?: string }>; loading?: boolean; outline?: boolean }) {
   return (
     <button
       type="button"
       {...rest}
       disabled={rest.disabled || loading}
       className={cn(
-        "flex h-[46px] w-full min-w-0 items-center justify-center gap-2 rounded-[12px] bg-foreground/[0.05] px-4 text-[13px] font-bold text-foreground/85 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)] transition-colors hover:bg-foreground/[0.08] disabled:cursor-not-allowed disabled:opacity-45 md:h-[50px]",
+        "flex h-[46px] w-full min-w-0 items-center justify-center gap-2 rounded-[12px] px-4 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)] transition-colors disabled:cursor-not-allowed disabled:opacity-45 md:h-[50px]",
+        // `outline`: botão do rodapé do board (.foot-sec): fundo do cartão, contorno fino, 14 px semibold.
+        outline ? "bg-card text-[14px] font-semibold text-foreground hover:bg-foreground/[0.04]" : "bg-foreground/[0.05] text-[13px] font-bold text-foreground/85 hover:bg-foreground/[0.08]",
         className,
       )}
     >
@@ -155,13 +171,15 @@ export function SupportNote({
   icon: Icon = Info,
   children,
   iconClassName,
+  className,
 }: {
   icon?: React.ComponentType<{ className?: string }>;
   children: React.ReactNode;
   iconClassName?: string;
+  className?: string;
 }) {
   return (
-    <p className="text-center text-[12px] leading-[1.45] text-[var(--faint)]">
+    <p className={cn("text-center text-[12px] leading-[1.45] text-[var(--faint)]", className)}>
       <Icon className={cn("mr-1.5 inline-block size-[13px] align-[-2px]", iconClassName)} />
       {children}
     </p>
