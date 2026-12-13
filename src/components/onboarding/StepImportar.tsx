@@ -215,6 +215,8 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
   const [since, setSince] = React.useState(() => Date.now());
   const [incompleto, setIncompleto] = React.useState(false);
   const checking = React.useRef(false);
+  // Anúncio que já sincronizou não é consultado de novo (cada consulta usa o limite do fornecedor da integração).
+  const synced = React.useRef<Set<string>>(new Set());
   const check = React.useCallback(async () => {
     if (checking.current) return;
     const items = (pending.data?.items ?? []).filter((i) => i.unitCode);
@@ -223,20 +225,21 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
     try {
       const next: Record<string, "ok" | "wait" | "falha"> = {};
       for (const it of items) {
+        if (synced.current.has(it.propertyId)) continue;
         try {
           const r = await confirmFn({ data: { propertyId: it.propertyId } });
+          if (r.ok) synced.current.add(it.propertyId);
           next[it.propertyId] = r.ok ? "ok" : Date.now() - since > 15 * 60_000 ? "falha" : "wait";
         } catch {
           next[it.propertyId] = "wait";
         }
       }
       setStatus((s) => ({ ...s, ...next }));
-      const all = Object.values(next);
-      if (all.length && all.every((v) => v === "ok")) {
+      if (items.every((i) => synced.current.has(i.propertyId))) {
         await qc.invalidateQueries({ queryKey: ["onboarding-state"] });
         await qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] });
         onDone();
-      } else if (all.some((v) => v === "falha")) setIncompleto(true);
+      } else if (Object.values(next).some((v) => v === "falha")) setIncompleto(true);
     } finally {
       checking.current = false;
     }
@@ -727,7 +730,7 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
               icon={RefreshCw}
               onClick={() => {
                 setSince(Date.now());
-                setStatus({});
+                setStatus((s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v === "ok")));
                 setIncompleto(false);
               }}
             >
@@ -739,7 +742,7 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
               onClick={() => {
                 setIncompleto(false);
                 setSince(Date.now());
-                setStatus({});
+                setStatus((s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v === "ok")));
                 setBlocks("");
                 setView("bloqueios");
               }}
