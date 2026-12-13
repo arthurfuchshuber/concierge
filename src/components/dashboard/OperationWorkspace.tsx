@@ -9425,7 +9425,7 @@ function ArrivalCard({
   const blockCheck = (kind === "checkin" && !done && confirmedCheckinFuture) || cleaningBlock;
 
   // Código da reserva agora é clicável (sem o botão "copiar" ao lado,
-  // pedido explícito) — mesmo texto de confirmação do antigo CopyButton.
+  // pedido explícito) — mesmo texto de confirmação usado no resto do sistema.
   const copyReservationCode = async (e: React.MouseEvent, code: string) => {
     e.stopPropagation();
     e.preventDefault();

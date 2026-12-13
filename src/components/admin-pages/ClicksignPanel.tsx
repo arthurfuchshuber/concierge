@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, DatabaseZap, Eye, EyeOff, Loader2, Lock, Plug, Save } from "lucide-react";
+import { DatabaseZap, Eye, EyeOff, Loader2, Lock, Plug, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   getMyClicksignConfig,
@@ -20,6 +20,7 @@ import {
   type ClicksignContractStartConflict,
 } from "@/components/admin-pages/ClicksignContractStartConflictDialog";
 import { DocPreviewDialog, type PreviewTarget } from "@/components/stakeholders/DocPreviewDialog";
+import { CopyValue } from "@/components/ds/CopyValue";
 import { CLICKSIGN_STATUS as STATUS, sortClicksignDocs } from "@/lib/clicksign-doc-order";
 import {
   ActionSquare,
@@ -124,11 +125,6 @@ export function ClicksignPanel({
   const webhookUrl = cfg.data?.ownerId
     ? `${origin}/api/public/clicksign-webhook?o=${cfg.data.ownerId}`
     : "";
-
-  const copy = (value: string, msg: string) => {
-    if (!value) return;
-    void navigator.clipboard.writeText(value).then(() => toast.success(msg));
-  };
 
   // Um único "Salvar": grava a chave de API (revalidando a conexão) e o segredo do webhook.
   const save = useMutation({
@@ -361,17 +357,10 @@ export function ClicksignPanel({
       >
         {view === "webhook" ? (
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5">
-            <MergedField
-              label="URL do Webhook"
-              action={
-                <FieldAction label="Copiar URL" onClick={() => copy(webhookUrl, "URL copiada.")}>
-                  <Copy strokeWidth={1.8} />
-                </FieldAction>
-              }
-            >
-              <span className="block truncate font-mono text-[11.5px]">
+            <MergedField label="URL do Webhook">
+              <CopyValue value={webhookUrl} label="URL copiada." className="block truncate font-mono text-[11.5px]">
                 {webhookUrl.replace(/^https?:\/\//, "")}
-              </span>
+              </CopyValue>
             </MergedField>
             <MergedField
               label="Segredo (HMAC-SHA256)"

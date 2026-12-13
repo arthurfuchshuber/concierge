@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * Regra do titular (13/12/2026, sistema inteiro): NÃO existe ícone de copiar. Quem quer copiar
  * uma informação clica direto em cima dela; o sistema copia e avisa "Copiado".
  */
-export async function copyText(value: string, label = "Copiado"): Promise<boolean> {
+async function copyText(value: string, label = "Copiado"): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(value);
     toast.success(label);

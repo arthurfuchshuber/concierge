@@ -96,3 +96,16 @@ describe("8.7 — consulta das tarifas", () => {
     expect(src).toMatch(/if \(synced\.current\.has\(it\.propertyId\)\) continue;/);
   });
 });
+
+describe("cobrança acompanha a ativação", () => {
+  const link = readFileSync(resolve(__dirname, "../../lib/airbnb-account.functions.ts"), "utf8");
+  it("ativação automática (conta já assinante) recalcula a assinatura", () => {
+    const fn = link.slice(link.indexOf("async function markActivatedIfSubscribed"), link.indexOf("async function finishLinked"));
+    expect(fn).toContain('.eq("environment", stripeEnv())');
+    expect(fn).toContain("enqueueBillingSync(prop.owner_id)");
+  });
+  it("gatilho do banco também reage à ativação", () => {
+    const sql = readFileSync(resolve(__dirname, "../../../supabase/migrations/20261213233000_billing_sync_on_activation.sql"), "utf8");
+    expect(sql).toMatch(/old\.activated_at is distinct from new\.activated_at/);
+  });
+});

@@ -6,7 +6,7 @@ import { PropertyCover } from "@/components/ds/PropertyCover";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { BookOpen, Check, ChevronDown, Copy, CopyPlus, Eye, EyeOff, Info, KeyRound, Plus, Printer, Trash2 } from "lucide-react";
+import { BookOpen, Check, ChevronDown, CopyPlus, Eye, EyeOff, Info, KeyRound, Plus, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PublicAmenitiesBlock, PUBLIC_AMENITIES_SECTION_ID } from "@/components/playbook/PublicAmenitiesBlock";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";

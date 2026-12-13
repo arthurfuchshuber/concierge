@@ -28,7 +28,7 @@ import type { StepIndex } from "@/components/onboarding/ui";
  */
 
 /** Atalhos do chat do Assistente por etapa: nunca citam algo que a pessoa ainda não viu. */
-export const CHIPS_ETAPA: Record<number, string[]> = {
+const CHIPS_ETAPA: Record<number, string[]> = {
   0: ["Por que pedem esses dados?", "Preciso cadastrar uma empresa?"],
   1: ["Quando vou ser cobrado?", "Meu cartão está seguro?"],
   2: ["Não consigo conectar o Airbnb", "O que é o Modo Leve?"],
