@@ -52,7 +52,7 @@ function InfoRow({
   const [open, setOpen] = useState(false);
   const [tip, setTip] = useState(false);
   return (
-    <div className="relative grid min-h-[36px] grid-cols-[112px_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1">
+    <div className="relative grid min-h-[36px] grid-cols-[112px_minmax(0,max-content)_1fr] items-center gap-2 px-3 py-1">
       {locked && tip ? (
         <span
           role="status"
@@ -86,7 +86,7 @@ function InfoRow({
       >
         {children}
       </span>
-      {aside ?? <span />}
+      <span className="justify-self-start">{aside}</span>
     </div>
   );
 }
@@ -102,16 +102,6 @@ function CopyBtn({ value, label }: { value: string; label: string }) {
     >
       <Copy className="size-[13px]" />
     </button>
-  );
-}
-
-function SectionTitle({ children, extra }: { children: ReactNode; extra?: string }) {
-  return (
-    <div className="flex items-center gap-2.5 px-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-      {children}
-      {extra && <em className="not-italic tracking-[0.04em] text-muted-foreground/60">{extra}</em>}
-      <i className="h-px flex-1 bg-foreground/[0.08]" />
-    </div>
   );
 }
 
@@ -168,7 +158,6 @@ export function PropertyInfoDialog({
             <div data-cover-body className="sg-elegant-scroll grid min-h-0 flex-1 content-start gap-2.5 overflow-y-auto px-4 pb-3 pt-1.5">
               {access.length > 0 && (
                 <>
-                  <SectionTitle>Acesso</SectionTitle>
                   <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-foreground/[0.04]">
                     {access.map((it) => (
                       <InfoRow
@@ -181,7 +170,7 @@ export function PropertyInfoDialog({
                     ))}
                     {p.wifi_ssid && (
                       <InfoRow
-                        label="Wi-Fi"
+                        label="Wi-Fi" locked
                         aside={<CopyBtn value={p.wifi_ssid} label="Nome do Wi-Fi" />}
                       >
                         {p.wifi_ssid}
@@ -189,7 +178,7 @@ export function PropertyInfoDialog({
                     )}
                     {p.wifi_password && (
                       <InfoRow
-                        label="Senha do Wi-Fi"
+                        label="Senha do Wi-Fi" locked
                         aside={<CopyBtn value={p.wifi_password} label="Senha do Wi-Fi" />}
                       >
                         {p.wifi_password}
@@ -200,25 +189,22 @@ export function PropertyInfoDialog({
               )}
               {hasAirbnbData && (
                 <>
-                  <SectionTitle extra="bloqueado">
-                    Do Airbnb
-                  </SectionTitle>
                   <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-foreground/[0.04]">
                     {address && (
                       <InfoRow
-                        label="Endereço"
+                        label="Endereço" locked
                         aside={<CopyBtn value={address} label="Endereço" />}
                       >
                         {address}
                       </InfoRow>
                     )}
                     {checkin && (
-                      <InfoRow label="Entrada" locked>
+                      <InfoRow label="Check-In" locked>
                         {checkin}
                       </InfoRow>
                     )}
                     {checkout && (
-                      <InfoRow label="Saída" locked>
+                      <InfoRow label="Checkout" locked>
                         {checkout}
                       </InfoRow>
                     )}
