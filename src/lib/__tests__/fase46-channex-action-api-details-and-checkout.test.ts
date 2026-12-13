@@ -160,33 +160,39 @@ describe("Fase 46 — fetchChannexListingDetails", () => {
 describe("Fase 46 — update_checkout_tasks", () => {
   it("linhas do Dossiê viram o formato oficial (tipos ligados/desligados + pedidos adicionais)", () => {
     const p = buildCheckoutTasksPayload(["• Jogar o lixo fora", "2) Trancar a porta ao sair", "Deixe a louça lavada", "  "]);
-    expect(p.THROW_TRASH).toEqual({ is_present: true });
-    expect(p.LOCK_UP).toEqual({ is_present: true });
-    expect(p.RETURN_KEYS).toEqual({ is_present: false });
-    expect(p.ADDITIONAL_REQUESTS).toEqual({ is_present: true, task_detail: "Deixe a louça lavada" });
+    expect(p.throw_trash).toEqual({ is_present: true });
+    expect(p.lock_up).toEqual({ is_present: true });
+    expect(p.return_keys).toEqual({ is_present: false });
+    expect(p.additional_requests).toEqual({ is_present: true, task_detail: "Deixe a louça lavada" });
+    // Só as chaves oficiais, todas em snake_case minúsculo, nesta ordem.
+    expect(Object.keys(p)).toEqual(["return_keys", "turn_things_off", "throw_trash", "lock_up", "gather_towels", "additional_requests"]);
     // Ida e volta: a leitura do que foi enviado devolve as mesmas tarefas.
     expect(checkoutTaskLines(p)).toEqual(["Jogar o lixo fora", "Trancar a porta ao sair", "Deixe a louça lavada"]);
-    expect(buildCheckoutTasksPayload([]).ADDITIONAL_REQUESTS).toEqual({ is_present: false });
+    expect(buildCheckoutTasksPayload([]).additional_requests).toEqual({ is_present: false });
   });
 
-  it("envia POST com { listing_id, checkout_tasks } e devolve o payload", async () => {
+  it("envia POST com listing_id na query e corpo só { checkout_tasks }", async () => {
     const r = await updateChannexCheckoutTasks(CHANNEL, LISTING, ["Jogar o lixo fora", "Regar as plantas"]);
     expect(r.ok).toBe(true);
     expect(h.calls).toHaveLength(1);
     const call = h.calls[0]!;
     expect(call.method).toBe("POST");
-    expect(call.path).toBe(`/channels/${CHANNEL}/action/update_checkout_tasks`);
+    expect(call.path).toBe(`/channels/${CHANNEL}/action/update_checkout_tasks?listing_id=${LISTING}`);
     expect(call.body).toEqual({
-      listing_id: LISTING,
-      checkout_tasks: expect.objectContaining({
-        THROW_TRASH: { is_present: true },
-        ADDITIONAL_REQUESTS: { is_present: true, task_detail: "Regar as plantas" },
-      }),
+      checkout_tasks: {
+        return_keys: { is_present: false },
+        turn_things_off: { is_present: false },
+        throw_trash: { is_present: true },
+        lock_up: { is_present: false },
+        gather_towels: { is_present: false },
+        additional_requests: { is_present: true, task_detail: "Regar as plantas" },
+      },
     });
+    expect(Object.keys(call.body as object)).toEqual(["checkout_tasks"]);
   });
 
   it("objeto já pronto passa como está; recusa vira frase simples; id inválido não chama a rede", async () => {
-    const obj = { LOCK_UP: { is_present: true } };
+    const obj = { lock_up: { is_present: true } };
     await updateChannexCheckoutTasks(CHANNEL, LISTING, obj);
     expect((h.calls[0]!.body as { checkout_tasks: unknown }).checkout_tasks).toBe(obj);
     h.ok = false;
@@ -294,17 +300,36 @@ describe("Fase 46 — hierarquia: API oficial soberana, página pública só enr
     expect(selos[0]!.content).toMatch(/Localização/);
   });
 
-  it("payload do update_checkout_tasks no formato combinado (THROW_TRASH, TURN_OFF_APPLIANCES, LOCK_UP, ADDITIONAL_REQUESTS)", () => {
-    const p = buildCheckoutTasksPayload(["Jogar o lixo fora", "Desligar luzes e aparelhos", "Trancar a porta ao sair", "Texto das instruções adicionais"]);
-    expect(p).toMatchObject({
-      THROW_TRASH: { is_present: true },
-      TURN_OFF_APPLIANCES: { is_present: true },
-      LOCK_UP: { is_present: true },
-      ADDITIONAL_REQUESTS: { is_present: true, task_detail: "Texto das instruções adicionais" },
+  it("payload do update_checkout_tasks com as chaves oficiais em minúsculas (formato confirmado pela Channex)", () => {
+    const p = buildCheckoutTasksPayload([
+      "Devolver as chaves",
+      "Jogar o lixo fora",
+      "Desligar luzes e aparelhos",
+      "Trancar a porta ao sair",
+      "Juntar as toalhas usadas",
+      "Texto das instruções adicionais",
+    ]);
+    expect(p).toEqual({
+      return_keys: { is_present: true },
+      turn_things_off: { is_present: true },
+      throw_trash: { is_present: true },
+      lock_up: { is_present: true },
+      gather_towels: { is_present: true },
+      additional_requests: { is_present: true, task_detail: "Texto das instruções adicionais" },
     });
-    // Se o anúncio já usa outro nome para o mesmo rótulo, o envio repete o nome do anúncio.
-    const q = buildCheckoutTasksPayload(["Desligar luzes e aparelhos"], { TURN_THINGS_OFF: { is_present: true } });
-    expect(q.TURN_THINGS_OFF).toEqual({ is_present: true });
-    expect(q.TURN_OFF_APPLIANCES).toBeUndefined();
+    for (const k of Object.keys(p)) expect(k).toMatch(/^[a-z_]+$/);
+    // Nomes antigos em maiúsculas do anúncio não voltam no envio: viram a chave oficial minúscula.
+    const q = buildCheckoutTasksPayload(["Desligar luzes e aparelhos"], { TURN_OFF_APPLIANCES: { is_present: true }, THROW_TRASH_AWAY: { is_present: false } });
+    expect(q.turn_things_off).toEqual({ is_present: true });
+    expect(Object.keys(q).some((k) => k !== k.toLowerCase())).toBe(false);
+    // Outras chaves minúsculas que o anúncio já tem continuam (fallback); aliases de chave oficial não duplicam.
+    const r = buildCheckoutTasksPayload(["Retirar a roupa de cama", "Jogar o lixo fora"], { strip_beds: { is_present: false }, throw_trash_away: { is_present: true }, additional_requests: { is_present: false } });
+    expect(r.strip_beds).toEqual({ is_present: true });
+    expect(r.throw_trash).toEqual({ is_present: true });
+    expect(r.throw_trash_away).toBeUndefined();
+    expect(r.additional_requests).toEqual({ is_present: false });
+    expect(Object.keys(r)).toEqual(["return_keys", "turn_things_off", "throw_trash", "lock_up", "gather_towels", "strip_beds", "additional_requests"]);
+    // Ida e volta: a leitura entende as chaves minúsculas.
+    expect(checkoutTaskLines(r)).toEqual(["Jogar o lixo fora", "Retirar a roupa de cama"]);
   });
 });

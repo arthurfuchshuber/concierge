@@ -205,9 +205,10 @@ export async function fetchHostListingPreferChannex(channelId: string, listingId
 }
 
 /**
- * ENVIO DAS TAREFAS DE SAÍDA AO AIRBNB (Fase 46): `POST /channels/:id/action/update_checkout_tasks` com
- * `{ listing_id, checkout_tasks }`. Lista de linhas vira o formato oficial (`buildCheckoutTasksPayload`). O formato do corpo
- * segue o da leitura (`{ TIPO: { is_present, task_detail } }`); recusa da Channex volta como erro em linguagem simples.
+ * ENVIO DAS TAREFAS DE SAÍDA AO AIRBNB (Fase 46.1, formato confirmado pelo suporte da Channex em 13/12/2026):
+ * `POST /channels/:id/action/update_checkout_tasks?listing_id=:listing_id` com corpo `{ checkout_tasks }` apenas (o
+ * `listing_id` vai só na query). Lista de linhas vira o formato oficial (`buildCheckoutTasksPayload`, chaves em
+ * snake_case minúsculo `{ return_keys: { is_present, task_detail } }`); recusa volta como erro em linguagem simples.
  */
 export async function updateChannexCheckoutTasks(
   channelId: string,
@@ -221,8 +222,8 @@ export async function updateChannexCheckoutTasks(
   const res = await channexRequest({
     operation: "update_checkout_tasks",
     method: "POST",
-    path: `/channels/${channelId}/action/update_checkout_tasks`,
-    body: { listing_id: listingId, checkout_tasks: payload },
+    path: `/channels/${channelId}/action/update_checkout_tasks?listing_id=${encodeURIComponent(listingId)}`,
+    body: { checkout_tasks: payload },
   });
   if (!res.ok) return { ok: false, error: "O Airbnb não aceitou as tarefas de check-out agora. Tente de novo em instantes.", payload, response: res.json, status: res.status };
   return { ok: true, payload, response: res.json, status: res.status };
