@@ -35,8 +35,9 @@ export function SyncedDot({ empty = false, className }: { empty?: boolean; class
       {open ? (
         <span
           role="status"
-          className="absolute left-0 top-[calc(100%+4px)] z-50 w-max max-w-[220px] rounded-[10px] bg-card px-3 py-2 text-[12px] font-semibold normal-case leading-[1.4] tracking-normal text-foreground shadow-[0_12px_28px_-8px_rgba(0,0,0,0.3),0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]"
+          className="absolute -left-10 top-[calc(100%+8px)] z-50 w-max max-w-[200px] rounded-[10px] bg-card px-3 py-2 text-[12px] font-semibold normal-case leading-[1.4] tracking-normal text-foreground shadow-[0_12px_28px_-8px_rgba(0,0,0,0.3),0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]"
         >
+          <span aria-hidden className="absolute -top-[5px] left-[41px] size-2.5 rotate-45 bg-card shadow-[-1px_-1px_0_0_color-mix(in_oklab,var(--foreground)_12%,transparent)]" />
           {text}
         </span>
       ) : null}

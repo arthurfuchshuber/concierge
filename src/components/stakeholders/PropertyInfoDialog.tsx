@@ -119,7 +119,7 @@ export function PropertyInfoDialog({
             <div data-cover-body className="sg-elegant-scroll grid min-h-0 flex-1 content-start gap-2.5 overflow-y-auto px-4 pb-3 pt-1.5">
               {access.length > 0 && (
                 <>
-                  <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-foreground/[0.04]">
+                  <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-card shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]">
                     {access.map((it) => (
                       <InfoRow
                         key={it.key}
@@ -161,6 +161,8 @@ export function PropertyInfoDialog({
                         {address}
                       </InfoRow>
                     )}
+                  </div>
+                  <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-foreground/[0.04]">
                     {checkin && (
                       <InfoRow label="Check-In" locked copy={checkin}>
                         {checkin}
@@ -171,6 +173,8 @@ export function PropertyInfoDialog({
                         {checkout}
                       </InfoRow>
                     )}
+                  </div>
+                  <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-foreground/[0.04]">
                     {capacity && (
                       <InfoRow label="Capacidade" locked copy={capacity}>
                         {capacity}
