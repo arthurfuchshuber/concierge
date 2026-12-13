@@ -682,3 +682,116 @@ export const finishCardSetup = createServerFn({ method: "POST" })
     await saveCardCheck(ownerId, customer, { status: "ok", message: null });
     return { ok: true as const };
   });
+
+/**
+ * ATIVAÇÃO DE IMÓVEIS (jornada do novo assinante, quadros 9.1 e 10.1; decisão do titular, 11/12/2026).
+ *
+ * Importar não cobra nada: o imóvel só entra na cobrança quando é ATIVADO (`properties.activated_at`).
+ *  - 1ª ativação da conta (sem assinatura): cria a assinatura na Stripe com o cartão já validado no
+ *    passo a passo (`account_card_checks`), vencimento no dia 25 e o proporcional de hoje até lá.
+ *  - Conta que já tem assinatura: marca a ativação e a fila de cobrança ajusta a quantidade
+ *    (`syncListingBilling`, com o livro de ativações e o estorno de 7 dias).
+ * O servidor confere de novo se cada imóvel está pronto; nada vindo do navegador é aceito sem conferir.
+ */
+export const activateProperties = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ propertyIds: z.array(z.string().uuid()).min(1).max(100) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const ownerId = await ownerFor(context, null);
+    await assertTitularOrAdmin(context, ownerId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const { loadSetupItems } = await import("@/lib/onboarding.server");
+    const items = await loadSetupItems(db, ownerId);
+    const ids = Array.from(new Set(data.propertyIds));
+    const notReady = ids.filter((id) => !items.find((i) => i.id === id)?.ready);
+    if (notReady.length)
+      throw new Error("Algum imóvel ainda não está pronto. Conclua o checklist antes de ativar.");
+
+    const { stripeRequest, stripeEnv } = await import("@/lib/billing/stripe.server");
+    const { data: live } = await db
+      .from("subscriptions")
+      .select("id, stripe_subscription_id")
+      .eq("user_id", ownerId)
+      .eq("environment", stripeEnv())
+      .not("stripe_subscription_id", "is", null)
+      .in("status", ["active", "past_due", "trialing", "unpaid"])
+      .limit(1);
+
+    const now = new Date().toISOString();
+    const { error: upErr } = await db
+      .from("properties")
+      .update({ activated_at: now } as never)
+      .eq("owner_id", ownerId)
+      .in("id", ids)
+      .is("activated_at", null);
+    if (upErr) {
+      console.error("[billing] activated_at", upErr.message);
+      throw new Error("Não conseguimos ativar agora. Tente de novo em instantes.");
+    }
+
+    if ((live ?? []).length) {
+      const { enqueueBillingSync } = await import("@/lib/billing/billing-sync.server");
+      await enqueueBillingSync(ownerId);
+      return { ok: true as const, created: false };
+    }
+
+    // Primeira ativação: a assinatura nasce agora, com o cartão validado no passo a passo.
+    try {
+      const { customer } = await customerOf(ownerId);
+      if (!customer) throw new Error("Cadastre um cartão de crédito antes de ativar.");
+      const cus = await stripeRequest<{ invoice_settings?: { default_payment_method?: string | null } }>(
+        "GET",
+        `/customers/${encodeURIComponent(customer)}`,
+      );
+      const pm = cus.invoice_settings?.default_payment_method ?? null;
+      if (!pm) throw new Error("Cadastre um cartão de crédito antes de ativar.");
+      const { loadBillingTerms, priceIdForTerms, ensureCourtesyCoupon, courtesyEndSeconds } =
+        await import("@/lib/billing/billing-terms.server");
+      const { nextBillingAnchor } = await import("@/lib/billing/listing-billing");
+      const { loadConnectedListings } = await import("@/lib/billing/connected-listings.server");
+      const terms = await loadBillingTerms(supabaseAdmin, ownerId);
+      const [priceId, units] = await Promise.all([
+        priceIdForTerms(ownerId, terms),
+        loadConnectedListings(supabaseAdmin, ownerId),
+      ]);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const trialEnd = courtesyEndSeconds(terms, nowSec);
+      const sub = await stripeRequest<any>(
+        "POST",
+        "/subscriptions",
+        {
+          customer,
+          default_payment_method: pm,
+          items: [{ price: priceId, quantity: Math.max(1, units.length) }],
+          ...(terms.courtesy ? { discounts: [{ coupon: await ensureCourtesyCoupon() }] } : {}),
+          ...(trialEnd
+            ? { trial_end: trialEnd }
+            : { billing_cycle_anchor: nextBillingAnchor(nowSec), proration_behavior: "create_prorations" }),
+          payment_behavior: "error_if_incomplete",
+          metadata: { user_id: ownerId, app: "conciergeia", origin: "first_activation" },
+        },
+        { idempotencyKey: `first-activation:${ownerId}:${ids.sort().join(",")}` },
+      );
+      const { upsertSubscriptionFromStripe } = await import("@/lib/billing/billing-sync.server");
+      await upsertSubscriptionFromStripe(sub);
+      const { auditBilling } = await import("@/lib/audit/platform.server");
+      await auditBilling("first_activation", {
+        userId: ownerId,
+        entityId: sub.id,
+        description: `Primeira ativação: ${ids.length} imóvel(is); assinatura criada com o cartão validado.`,
+        metadata: { properties: ids.length, units: units.length },
+      });
+      return { ok: true as const, created: true };
+    } catch (e) {
+      // Sem assinatura, nenhum imóvel fica marcado como ativo (o cliente tenta de novo).
+      await db.from("properties").update({ activated_at: null } as never).eq("owner_id", ownerId).in("id", ids);
+      const { friendlyErrorMessage } = await import("@/lib/friendly-error");
+      const raw = e instanceof Error ? e.message : "";
+      if (/card|cart[aã]o|declin|recus/i.test(raw))
+        throw new Error("O cartão foi recusado. Atualize o cartão e tente de novo.");
+      throw new Error(friendlyErrorMessage(e, "Não conseguimos ativar agora. Tente de novo em instantes."));
+    }
+  });

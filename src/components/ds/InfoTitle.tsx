@@ -3,6 +3,7 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { titleCase } from "@/lib/title-case";
+import { useOverlayLayer } from "@/lib/global-overlay-store";
 
 /**
  * Regra do titular (13/12/2026, sistema inteiro): o subtítulo de todo título (tela, janela, cartão do passo a
@@ -10,12 +11,18 @@ import { titleCase } from "@/lib/title-case";
  * contorno do próprio ícone (sem círculo de fundo); a setinha do balão aponta sempre para o "i" e o balão nunca
  * encosta na lateral da janela (margem mínima de 16 px, a do cartão).
  */
-export function InfoTip({ children, className, label = "Mais informações" }: {
+export function InfoTip({ children, className, label = "Mais informações", side = "bottom", align = "center", iconClassName, contentClassName }: {
   children: React.ReactNode;
   className?: string;
   label?: string;
+  side?: "top" | "bottom";
+  align?: "start" | "center" | "end";
+  iconClassName?: string;
+  contentClassName?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  // Toda superfície flutuante entra na central de camadas (desfoque e ordem do clique fora).
+  const [, layerRef] = useOverlayLayer<HTMLDivElement>("float");
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger asChild>
@@ -27,17 +34,21 @@ export function InfoTip({ children, className, label = "Mais informações" }: {
             className,
           )}
         >
-          <Info className="size-5" strokeWidth={1.8} aria-hidden />
+          <Info className={cn("size-5", iconClassName)} strokeWidth={1.8} aria-hidden />
         </button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
-          side="bottom"
-          align="center"
+          ref={layerRef}
+          side={side}
+          align={align}
           sideOffset={8}
           collisionPadding={16}
           avoidCollisions
-          className="z-[200] w-[min(300px,calc(100vw-32px))] rounded-[14px] bg-card px-3.5 py-3 text-left font-sans text-[12.5px] font-medium normal-case leading-[1.5] tracking-normal text-foreground shadow-[0_18px_40px_-8px_rgba(0,0,0,0.28),0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)] outline-none"
+          className={cn(
+            "z-[200] w-[min(300px,calc(100vw-32px))] rounded-[14px] bg-card px-3.5 py-3 text-left font-sans text-[12.5px] font-medium normal-case leading-[1.5] tracking-normal text-foreground shadow-[0_18px_40px_-8px_rgba(0,0,0,0.28),0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)] outline-none",
+            contentClassName,
+          )}
         >
           {children}
           <PopoverPrimitive.Arrow width={14} height={7} className="fill-card" />
