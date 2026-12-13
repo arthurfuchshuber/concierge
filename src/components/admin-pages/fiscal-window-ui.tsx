@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, Lock, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useRestorableState } from "@/lib/window-restore";
@@ -43,7 +43,6 @@ export function LockedField({ label, value, className, style, optional }: { labe
           aria-label={label}
           className="min-w-0 max-w-full truncate bg-transparent pl-3 text-[13px] text-muted-foreground/80 outline-none [field-sizing:content]"
         />
-        <span className={cn(ADORN, "w-auto pl-2")} aria-hidden><Lock /></span>
       </span>
     </Field>
   );

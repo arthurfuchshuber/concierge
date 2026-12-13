@@ -13,7 +13,6 @@ import {
   Home,
   Link2,
   Loader2,
-  Lock,
   MessageCircle,
   MoreHorizontal,
   Plus,
@@ -23,6 +22,7 @@ import {
   TriangleAlert,
   X,
   RefreshCcw,
+  Info,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -1395,7 +1395,7 @@ function AirbnbAccountFlowInner({
                   ))}
                 </div>
                 <p className="flex items-start gap-2 text-[12.5px] leading-[1.5] text-muted-foreground">
-                  <Lock className="mt-[2px] size-3.5 shrink-0" />
+                  <Info className="mt-[2px] size-3.5 shrink-0" />
                   Tudo que vem do Airbnb fica bloqueado aqui. Para alterar, edite direto no anúncio.
                 </p>
                 <button
@@ -1869,7 +1869,6 @@ function AirbnbAccountFlowInner({
                       </span>
                       {locked && !l.notFound ? (
                         <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
-                          <Lock className="size-[13px]" />
                           Importado
                         </span>
                       ) : null}

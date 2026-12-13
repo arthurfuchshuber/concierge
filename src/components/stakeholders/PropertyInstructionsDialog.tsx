@@ -1,4 +1,4 @@
-import { Clock, Copy, ExternalLink, Lock } from "lucide-react";
+import { Clock, Copy, ExternalLink, Info } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
 import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
@@ -128,7 +128,7 @@ export function PropertyInstructionsDialog({
                   )}
                 </div>
                 <p className="flex items-start gap-2 px-1 text-[12px] font-medium leading-[1.45] text-muted-foreground">
-                  <Lock className="mt-0.5 size-[13px] shrink-0" />
+                  <Info className="mt-0.5 size-[13px] shrink-0" />
                   Estes dados vêm do anúncio e só podem ser alterados no Airbnb.
                 </p>
               </div>

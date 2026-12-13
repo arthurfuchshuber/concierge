@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LockedHint } from "@/components/ds/LockedHint";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Building2, Loader2, Lock, RotateCw, TriangleAlert } from "lucide-react";
+import { Building2, Loader2, RotateCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
 import { Switch } from "@/components/ui/switch";
@@ -103,17 +104,11 @@ export function CompanyFieldRow({
   if (locked.includes(k)) {
     return (
       <UField label={label} required>
-        <div aria-disabled="true" className={`${UROW} cursor-not-allowed text-muted-foreground`}>
-          <span className="min-w-0 flex-1 truncate">{shown}</span>
-          <span
-            role="img"
-            aria-label="Alteração apenas via suporte"
-            title="Alteração apenas via suporte"
-            className="flex cursor-help text-[var(--faint)]"
-          >
-            <Lock className="size-3.5" />
-          </span>
-        </div>
+        <LockedHint message="Alteração apenas via suporte.">
+          <div aria-disabled="true" className={`${UROW} text-[13px] font-normal text-muted-foreground`}>
+            <span className="min-w-0 flex-1 truncate">{shown}</span>
+          </div>
+        </LockedHint>
       </UField>
     );
   }
@@ -437,14 +432,6 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
                   <span className="rounded-full bg-[rgba(127,183,154,0.16)] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-success">
                     Ativa
                   </span>
-                  <span
-                    role="img"
-                    aria-label="Alteração apenas via suporte"
-                    title="Alteração apenas via suporte"
-                    className="flex cursor-help text-[var(--faint)]"
-                  >
-                    <Lock className="size-3.5" />
-                  </span>
                 </div>
               ) : (
                 <div className={UROW}>
@@ -568,10 +555,11 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
             {/* A Receita não informa a inscrição municipal: é o único campo sempre aberto. */}
             {phase === "ok" && readOnly ? (
               <UField label="Inscrição municipal" required>
-                <div aria-disabled="true" className={`${UROW} cursor-not-allowed text-muted-foreground`}>
-                  <span className="min-w-0 truncate">{form.municipalRegistration || "—"}</span>
-                  <Lock className="size-3.5 text-[var(--faint)]" />
-                </div>
+                <LockedHint message="Alteração apenas via suporte.">
+                  <div aria-disabled="true" className={`${UROW} text-[13px] font-normal text-muted-foreground`}>
+                    <span className="min-w-0 truncate">{form.municipalRegistration || "—"}</span>
+                  </div>
+                </LockedHint>
               </UField>
             ) : phase === "ok" ? (
               <UField label="Inscrição municipal" required>

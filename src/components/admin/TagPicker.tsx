@@ -46,7 +46,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Trash2, Plus, Lock, ChevronDown, ChevronRight, Loader2, MoveRight, CheckSquare, X as XIcon } from "lucide-react";
+import { Trash2, Plus, ChevronDown, ChevronRight, Loader2, MoveRight, CheckSquare, X as XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useRestorableState } from "@/lib/window-restore";
@@ -390,7 +390,7 @@ function CategoryRow({
           </span>
         )}
         <span className="text-[10px] text-muted-foreground/60 shrink-0">({count})</span>
-        {cat.is_protected && <Lock className="size-2.5 opacity-40 shrink-0" />}
+        
       </button>
       {manageMode && (
         <div className="flex items-center gap-0.5">
@@ -502,7 +502,7 @@ function TagRow({
           className={`flex-1 text-left text-sm py-1.5 px-1 truncate ${selected ? "font-medium" : ""}`}
         >
           <span className={manageMode && !selectMode && !tag.is_protected ? "ds-editable" : undefined}>{tag.label}</span>
-          {tag.is_protected && <Lock className="inline size-2.5 ml-1 opacity-40" />}
+          
         </button>
       )}
       {manageMode && !editing && !selectMode && (

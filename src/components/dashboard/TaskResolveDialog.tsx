@@ -38,7 +38,6 @@ import {
   FileText,
   Home,
   Image as ImageIcon,
-  Lock,
   Mic,
   Paperclip,
   User,
@@ -360,7 +359,6 @@ function LockedField({ label, value }: { label: string; value: string }) {
     <Field label={label} locked>
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 truncate text-[12.5px] font-bold">{value}</span>
-        <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Não editável" />
       </span>
     </Field>
   );
