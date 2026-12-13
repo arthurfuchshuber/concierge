@@ -23,6 +23,7 @@ import {
   Mic,
   ChevronUp,
   Check,
+  Sparkles,
 } from "lucide-react";
 import {
   askAssistant,
@@ -84,7 +85,14 @@ const SUGESTOES = [
   "Por que a pendência de manutenção já aparece na limpeza?",
 ];
 
-export function AssistantPanel({ onClose }: { onClose: () => void }) {
+export function AssistantPanel({
+  onClose,
+  suggestions,
+}: {
+  onClose: () => void;
+  /** Passo a passo (regra do titular, 13/12): atalhos da etapa atual, que nunca citam algo que a pessoa ainda não viu. */
+  suggestions?: string[];
+}) {
   const qc = useQueryClient();
   const viewport = useVisualViewport();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -689,7 +697,30 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
-        {empty && (
+        {empty && suggestions ? (
+          <div className="grid gap-3.5 py-1">
+            <div className="flex items-end gap-2">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-r from-brand-purple to-brand-magenta text-white">
+                <Sparkles className="size-3.5" strokeWidth={2} aria-hidden />
+              </span>
+              <span className="max-w-[84%] rounded-[16px_16px_16px_4px] bg-card px-3.5 py-2.5 text-[13.5px] leading-[1.5] shadow-[0_0_0_1px_var(--border)]">
+                Olá! Eu sou a IA do ConciergeIA. Posso ajudar com qualquer etapa do seu cadastro. Sobre o que você quer falar?
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2 pl-9">
+              {suggestions.map((s) => (
+                <button
+                  type="button"
+                  key={s}
+                  onClick={() => send(s)}
+                  className="inline-flex items-center rounded-full bg-foreground/[0.05] px-3 py-[7px] text-[12.5px] font-semibold text-muted-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)] transition-colors hover:text-foreground"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : empty ? (
           <div className="space-y-3 py-2">
             <p className="text-sm text-muted-foreground">
               Pergunte como algo funciona, consulte a sua operação ou peça para eu preparar uma
@@ -698,6 +729,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
             <div className="flex flex-col gap-1.5">
               {SUGESTOES.map((s) => (
                 <button
+                  type="button"
                   key={s}
                   onClick={() => send(s)}
                   className="rounded-lg border border-border bg-card px-3 py-2 text-left text-[12.5px] hover:bg-secondary/50"
@@ -707,7 +739,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           </div>
-        )}
+        ) : null}
 
         {/* O histórico é contínuo: a divisória marca onde alguém começou uma
             conversa nova, sem esconder o que veio antes. */}

@@ -1990,6 +1990,26 @@ html {
     animation: none;
   }
 }
+/* Balão de boas-vindas do botão de ajuda (titular, 13/12/2026): sobe ~14 px, cresce de leve e surge aos poucos, 0,8 s. */
+@keyframes balao-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.balao-in {
+  transform-origin: 90% 100%;
+  animation: balao-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .balao-in {
+    animation: none;
+  }
+}
 
 
 /* BARRAS PADRÃO NO CELULAR (mockup "Atendimento · barra de abas + busca e filtro", aprovado 27/11/2026):
