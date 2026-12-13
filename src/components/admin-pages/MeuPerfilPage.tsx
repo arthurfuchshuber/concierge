@@ -21,6 +21,7 @@ import { useImpersonation } from "@/hooks/useImpersonation";
 import { useAutosave } from "@/hooks/useAutosave";
 import { UField, UHAIR, UINPUT, UINPUT_BARE, UROW } from "@/components/admin-pages/profile-fields";
 import { CompanySection } from "@/components/admin-pages/CompanySection";
+import { BiometricUnlockSetting } from "@/components/auth/BiometricUnlockSetting";
 import { DateField } from "@/components/dashboard/CalendarWindow";
 import { useMyPermissions } from "@/hooks/useMyPermissions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -401,6 +402,8 @@ export function MeuPerfilPage() {
         <div id="seguranca-acesso" className="text-[13.5px] font-bold leading-tight">
           Segurança de Acesso
         </div>
+        {/* Fase 48.3: biometria do aparelho para destrancar a tela bloqueada (some sem suporte). */}
+        <BiometricUnlockSetting />
         <div className="mt-3 flex">
           <ActionButton
             kind="danger"

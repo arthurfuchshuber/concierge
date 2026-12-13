@@ -1,22 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, Lock, LogOut } from "lucide-react";
+import { Fingerprint, Loader2, Lock, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useIdleLock } from "@/lib/use-idle-lock";
 import { freezeWindowRestoreForReauth } from "@/lib/window-restore";
+import { isBiometricsEnrolled, verifyBiometricCredential } from "@/lib/biometrics";
 
 /**
  * TELA BLOQUEADA POR INATIVIDADE (Fase 48, 13/12/2026). Fica por cima de TUDO (inclusive janelas abertas),
  * opaca e desfocada, sem nenhum dado legível por trás. A página de trás continua montada (rascunhos e
  * formulários preservados) e fica `inert` (sem foco nem clique) enquanto a tela estiver bloqueada.
  * Destrava com a senha da própria pessoa (`signInWithPassword` com o e-mail da sessão) ou sai da conta.
+ * Fase 48.3: com biometria ativada NESTE aparelho (Meu Perfil), "Desbloquear com Biometria" destrava na hora,
+ * sem recarregar (a página de trás continua montada com os rascunhos).
  */
 export function SessionLockOverlay({
+  userId,
   email,
   canUsePassword,
   onUnlocked,
   onSignOut,
 }: {
+  /** Dono da sessão: procura a biometria registrada para ele neste aparelho. */
+  userId?: string | null;
   email: string | null;
   /** Conta que entra só pelo Google/Microsoft não tem senha: resta sair e entrar de novo. */
   canUsePassword: boolean;
@@ -24,7 +30,8 @@ export function SessionLockOverlay({
   onSignOut: () => void | Promise<void>;
 }) {
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"unlock" | "signout" | null>(null);
+  const [busy, setBusy] = useState<"unlock" | "bio" | "signout" | null>(null);
+  const [bioEnrolled, setBioEnrolled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -48,6 +55,26 @@ export function SessionLockOverlay({
       }
     };
   }, []);
+
+  useEffect(() => {
+    setBioEnrolled(!!userId && isBiometricsEnrolled(userId));
+  }, [userId]);
+
+  async function unlockWithBiometrics() {
+    if (!userId || busy) return;
+    setBusy("bio");
+    setError(null);
+    try {
+      if (await verifyBiometricCredential(userId)) {
+        setPassword("");
+        onUnlocked();
+        return;
+      }
+      setError("Identificação biométrica não reconhecida. Use sua senha ou entre novamente.");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function unlock(e: React.FormEvent) {
     e.preventDefault();
@@ -104,6 +131,18 @@ export function SessionLockOverlay({
         </p>
         {email && <p className="mt-3 truncate text-[12.5px] font-semibold text-foreground">{email}</p>}
 
+        {bioEnrolled && (
+          <button
+            type="button"
+            onClick={() => void unlockWithBiometrics()}
+            disabled={busy !== null}
+            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-foreground text-[13.5px] font-semibold text-background disabled:opacity-50"
+          >
+            {busy === "bio" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" aria-hidden />}
+            Desbloquear com Biometria
+          </button>
+        )}
+
         {canUsePassword ? (
           <label className="mt-4 block text-left">
             <span className="sr-only">Senha</span>
@@ -121,7 +160,7 @@ export function SessionLockOverlay({
               className="h-11 w-full rounded-[10px] border border-border bg-background px-3 text-[14px] text-foreground outline-none focus:ring-2 focus:ring-ring"
             />
           </label>
-        ) : (
+        ) : bioEnrolled ? null : (
           <p className="mt-4 text-[12.5px] leading-[1.45] text-muted-foreground">
             Sua conta entra sem senha (Google ou Microsoft). Saia e entre de novo para continuar.
           </p>
@@ -170,7 +209,7 @@ export function SessionLockOverlay({
  * mesma tela, com as mesmas janelas e etapas abertas.
  */
 export function SessionLockGuard({ onSignedOut }: { onSignedOut: (next: string) => void | Promise<void> }) {
-  const [user, setUser] = useState<{ email: string | null; canUsePassword: boolean } | null>(null);
+  const [user, setUser] = useState<{ id: string | null; email: string | null; canUsePassword: boolean } | null>(null);
   const userIdRef = useRef<string | null>(null);
   const signOut = async () => {
     freezeWindowRestoreForReauth(userIdRef.current);
@@ -190,7 +229,7 @@ export function SessionLockGuard({ onSignedOut }: { onSignedOut: (next: string) 
       const u = data.user;
       const providers = (u?.app_metadata?.providers as string[] | undefined) ?? [u?.app_metadata?.provider as string];
       userIdRef.current = u?.id ?? null;
-      setUser({ email: u?.email ?? null, canUsePassword: !!u?.email && providers.includes("email") });
+      setUser({ id: u?.id ?? null, email: u?.email ?? null, canUsePassword: !!u?.email && providers.includes("email") });
     });
     return () => {
       alive = false;
@@ -200,6 +239,7 @@ export function SessionLockGuard({ onSignedOut }: { onSignedOut: (next: string) 
   if (!isLocked) return null;
   return (
     <SessionLockOverlay
+      userId={user?.id ?? null}
       email={user?.email ?? null}
       canUsePassword={user?.canUsePassword ?? true}
       onUnlocked={unlock}

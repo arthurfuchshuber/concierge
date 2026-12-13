@@ -59,13 +59,14 @@ describe("Fase 30: acessibilidade de diálogos e controles", () => {
     expect(src).toContain('<ResponsiveDialogDescription className="text-xs text-muted-foreground">');
   });
 
-  it("MeuPerfilPage: cadeado do CPF não finge ser botão", () => {
+  it("MeuPerfilPage: CPF bloqueado não finge ser botão", () => {
+    // 13/12/2026 (PR #371): campo bloqueado sem cadeado; o motivo aparece ao clicar (LockedHint).
     const src = read("components/admin-pages/MeuPerfilPage.tsx");
-    const at = src.indexOf('<Lock className="size-3.5"');
+    const at = src.indexOf('<LockedHint message="Alteração apenas via suporte.">');
     expect(at).toBeGreaterThan(-1);
-    const wrapper = src.slice(src.lastIndexOf("<span", src.lastIndexOf("title=\"Alteração apenas via suporte\"", at)), at);
-    expect(wrapper).not.toContain('role="button"');
-    expect(src.slice(at, at + 200)).toContain("Alteração apenas via suporte");
+    const field = src.slice(at, src.indexOf("</LockedHint>", at));
+    expect(field).not.toContain('role="button"');
+    expect(field).toContain('aria-disabled="true"');
   });
 
   it("ClientSwitcher: sair da visualização responde a Enter/Espaço", () => {
