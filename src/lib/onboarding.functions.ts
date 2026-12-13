@@ -151,6 +151,9 @@ export type AccessSetup = {
   wifiPassword: string;
   hasLockCode: boolean;
   hasGateCode: boolean;
+  /** Só o titular chega aqui (`ownProperty`): ele vê os próprios códigos na 9.2, como na janela do imóvel. */
+  lockCode: string;
+  gateCode: string;
   airbnbUrl: string | null;
   checkinTime: string | null;
   checkoutTime: string | null;
@@ -158,7 +161,7 @@ export type AccessSetup = {
   capacity: string | null;
 };
 
-/** 9.0 / 9.2: o que veio do Airbnb para o imóvel. Os códigos já salvos NUNCA voltam ao navegador. */
+/** 9.0 / 9.2: o que veio do Airbnb para o imóvel e os códigos de acesso (só para o titular do imóvel). */
 export const getAccessSetup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ propertyId: z.string().uuid() }).parse(d))
@@ -193,6 +196,8 @@ export const getAccessSetup = createServerFn({ method: "POST" })
       wifiPassword: s(p.wifi_password),
       hasLockCode: !!s(p.lock_code),
       hasGateCode: !!s(p.gate_code),
+      lockCode: s(p.lock_code),
+      gateCode: s(p.gate_code),
       airbnbUrl: s(p.airbnb_listing_url) || null,
       checkinTime: s(p.checkin_time).slice(0, 5) || null,
       checkoutTime: s(p.checkout_time).slice(0, 5) || null,

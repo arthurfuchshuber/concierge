@@ -1,0 +1,701 @@
+import * as React from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  BookOpen,
+  Brush,
+  Building2,
+  Check,
+  Clock,
+  DoorOpen,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Info,
+  KeyRound,
+  Loader2,
+  Lock,
+  Power,
+  TrendingUp,
+  User,
+  Wifi,
+} from "lucide-react";
+import { toast } from "sonner";
+import { InfoTitle } from "@/components/ds/InfoTitle";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { SyncedDot } from "@/components/ds/SyncedDot";
+import { LockedHint } from "@/components/ds/LockedHint";
+import { CopyValue } from "@/components/ds/CopyValue";
+import { SelectField } from "@/components/onboarding/fields";
+import {
+  ButtonPair,
+  DividedList,
+  PrimaryButton,
+  PropertyMeta,
+  PropertyThumb,
+  SearchField,
+  SecondaryButton,
+  SupportNote,
+} from "@/components/onboarding/ui";
+import { activateProperties } from "@/lib/billing/billing.functions";
+import { bulkUpdateProperties } from "@/lib/properties.functions";
+import { getAccessSetup, listSetupItems, saveAccessSetup, type AccessSetup } from "@/lib/onboarding.functions";
+import type { ChecklistKey, SetupItem } from "@/lib/onboarding.server";
+import type { AccessMethodId } from "@/lib/property-credentials";
+import { friendlyErrorMessage } from "@/lib/friendly-error";
+import { cn } from "@/lib/utils";
+
+/**
+ * Etapa 5 do passo a passo (board 9.0a, 9.0, 9.0b, 9.1 e 9.2): lista dos imóveis importados com o progresso de
+ * cada um (pulada quando há só um), acesso do hóspede, checklist de ativação e as informações do imóvel. A
+ * ativação aqui é simples (a etapa 6 ainda será desenhada pelo titular): confirma e ativa; a cobrança começa nela.
+ */
+
+const METODOS: Array<{ id: AccessMethodId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: "fechadura_digital", label: "Fechadura digital", icon: KeyRound },
+  { id: "lockbox", label: "Cofre de chaves", icon: Lock },
+  { id: "portaria", label: "Portaria 24 h", icon: Building2 },
+  { id: "presencial", label: "Entrega em mãos", icon: User },
+];
+const usaCodigo = (m: AccessMethodId | null) => m === "fechadura_digital" || m === "lockbox";
+
+const NOMES: Record<ChecklistKey, string> = { horarios: "horários", acesso: "acesso", limpeza: "limpeza", precos: "preços", guia: "guia" };
+
+function faltaTexto(it: SetupItem) {
+  if (it.ready) return "Pronto para ativar";
+  const falta = (Object.keys(it.checklist) as ChecklistKey[]).filter((k) => it.checklist[k] === false);
+  if (falta.length >= 3) return "Falta quase tudo";
+  return `Falta ${falta.map((k) => NOMES[k]).join(" e ")}`;
+}
+
+function PropertyHead({ item, big = false }: { item: { name: string; city: string | null; ownerName: string | null; imageUrl: string | null }; big?: boolean }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <PropertyThumb src={item.imageUrl} size={54} />
+      <PropertyMeta name={item.name} city={item.city} owner={item.ownerName} nameClassName={big ? "font-display text-[15px]" : "text-[13.5px]"} />
+    </div>
+  );
+}
+
+function SecTitle({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <b className="text-[13px]">{title}</b>
+      {children}
+    </div>
+  );
+}
+
+export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
+  const qc = useQueryClient();
+  const listFn = useServerFn(listSetupItems);
+  const activateFn = useServerFn(activateProperties);
+  const items = useQuery({ queryKey: ["onboarding-setup-items"], queryFn: () => listFn() });
+  const list = (items.data?.items ?? []).filter((i) => !i.activated);
+  const [sel, setSel] = React.useState<string | null>(null);
+  const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info">("lista");
+  const [q, setQ] = React.useState("");
+  const [activating, setActivating] = React.useState(false);
+
+  // Com um imóvel só, a lista é pulada.
+  React.useEffect(() => {
+    if (!items.data || sel) return;
+    if (list.length === 1) open(list[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.data]);
+
+  function open(it: SetupItem) {
+    setSel(it.id);
+    setView(it.checklist.acesso ? "checklist" : "acesso");
+  }
+
+  const [confirmIds, setConfirmIds] = React.useState<string[] | null>(null);
+  function activate(ids: string[]) {
+    if (ids.length) setConfirmIds(ids);
+  }
+  async function doActivate(ids: string[]) {
+    const n = ids.length;
+    setActivating(true);
+    try {
+      await activateFn({ data: { propertyIds: ids } });
+      toast.success(n === 1 ? "Imóvel ativado!" : `${n} imóveis ativados!`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["onboarding-state"] }),
+        qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] }),
+        qc.invalidateQueries({ queryKey: ["my-subscription"] }),
+      ]);
+      setConfirmIds(null);
+      onActivated();
+    } catch (e) {
+      toast.error(friendlyErrorMessage(e, "Não foi possível ativar agora. Tente de novo."));
+    } finally {
+      setActivating(false);
+    }
+  }
+  const confirmDialog = (
+    <Dialog open={!!confirmIds} onOpenChange={(o) => (!o && !activating ? setConfirmIds(null) : undefined)}>
+      <DialogContent className="max-w-[400px] gap-[18px] p-5 md:p-[26px]">
+        <div className="grid justify-items-center gap-2.5 text-center">
+          <span className="grid size-12 place-items-center rounded-full bg-[color-mix(in_oklab,var(--accent)_12%,transparent)] text-accent">
+            <Power className="size-[22px]" />
+          </span>
+          <DialogTitle className="font-display text-[19px] font-bold leading-[1.25] md:text-[21px]">
+            {confirmIds && confirmIds.length > 1 ? `Ativar ${confirmIds.length} Imóveis` : "Ativar Imóvel"}
+          </DialogTitle>
+          <DialogDescription className="text-[13px] leading-[1.5] text-muted-foreground">
+            A partir da ativação, o ConciergeIA assume o atendimento, a limpeza e as senhas. A cobrança proporcional até o dia 25 começa agora.
+          </DialogDescription>
+        </div>
+        <ButtonPair
+          primary={
+            <PrimaryButton icon={Power} loading={activating} onClick={() => confirmIds && doActivate(confirmIds)}>
+              Ativar
+            </PrimaryButton>
+          }
+          secondary={
+            <SecondaryButton disabled={activating} onClick={() => setConfirmIds(null)}>
+              Voltar
+            </SecondaryButton>
+          }
+        />
+      </DialogContent>
+    </Dialog>
+  );
+
+  if (items.isLoading) {
+    return (
+      <p className="flex items-center justify-center gap-2 py-10 text-[12.5px] text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Carregando seus imóveis…
+      </p>
+    );
+  }
+
+  const item = list.find((i) => i.id === sel) ?? null;
+  const many = list.length > 1;
+  const back = many ? () => { setSel(null); setView("lista"); } : null;
+
+  if (item && view === "acesso") return <Acesso item={item} onSaved={() => setView("checklist")} />;
+  if (item && view === "info") return <InfoImovel item={item} onBack={() => setView("checklist")} />;
+  if (item && view === "checklist")
+    return (
+      <>
+      {confirmDialog}
+      <Checklist
+        item={item}
+        onAcesso={() => setView("acesso")}
+        onInfo={() => setView("info")}
+        onTrocar={back}
+        onActivate={() => activate([item.id])}
+        activating={activating}
+      />
+      </>
+    );
+
+  // 9.0a
+  const shown = list.filter((i) => !q.trim() || i.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const ready = list.filter((i) => i.ready);
+  return (
+    <>
+      <InfoTitle
+        title="Configuração dos Imóveis"
+        info="Conclua a configuração de cada imóvel. Você já pode ativar aqueles que estão 100%."
+        raw
+      />
+      <div className="grid gap-2.5">
+        <SearchField value={q} onChange={setQ} placeholder="Buscar imóvel…" />
+        <DividedList>
+          {shown.map((it) => {
+            const pct = Math.round((it.done / Math.max(1, it.total)) * 100);
+            return (
+              <button key={it.id} type="button" onClick={() => open(it)} className="grid w-full min-w-0 gap-2.5 p-3.5 text-left" aria-label={`Configurar ${it.name}`}>
+                <PropertyHead item={it} />
+                <div className="grid gap-1.5">
+                  <div className="h-[5px] overflow-hidden rounded-full bg-foreground/[0.08]">
+                    <div className={cn("h-full rounded-full", it.ready ? "bg-[#16a34a]" : "bg-accent")} style={{ width: `${pct}%` }} />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                    <span className={cn("inline-flex items-center gap-1", it.ready ? "font-bold text-[color-mix(in_oklab,#16a34a_80%,var(--foreground))]" : "font-medium text-muted-foreground")}>
+                      {it.ready ? <Check className="size-[11px]" strokeWidth={2.6} /> : null}
+                      {faltaTexto(it)}
+                    </span>
+                    <span className="shrink-0 text-[var(--faint)]">
+                      {it.done} de {it.total}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </DividedList>
+      </div>
+      <PrimaryButton icon={Power} disabled={ready.length === 0} loading={activating} onClick={() => activate(ready.map((i) => i.id))}>
+        Ativar {ready.length} {ready.length === 1 ? "imóvel pronto" : "imóveis prontos"}
+      </PrimaryButton>
+      <SupportNote icon={Info}>Os imóveis que faltam continuam aqui para você terminar depois.</SupportNote>
+      {confirmDialog}
+    </>
+  );
+}
+
+/** Campo de código (Portão / Porta de Entrada) no padrão dos campos, com o olho para mostrar. */
+function CodeField({ icon: Icon, label, value, onChange }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; onChange: (v: string) => void }) {
+  const [show, setShow] = React.useState(false);
+  return (
+    <div className="relative flex h-[50px] min-w-0 items-center gap-2.5 rounded-[14px] border border-foreground/[0.12] bg-card px-3.5 text-[14px]">
+      <Icon className="hidden size-[17px] shrink-0 text-[var(--faint)] md:block" />
+      <label className="min-w-0 flex-1">
+        <span className="sr-only">{label}</span>
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          type={show ? "text" : "password"}
+          autoComplete="off"
+          placeholder={label}
+          className="w-full min-w-0 bg-transparent font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground placeholder:opacity-80"
+        />
+      </label>
+      <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? `Esconder ${label}` : `Mostrar ${label}`} className="hidden shrink-0 text-[var(--faint)] md:inline-flex">
+        {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+    </div>
+  );
+}
+
+/** 9.0 / 9.0b: como o hóspede entra no imóvel. */
+function Acesso({ item, onSaved }: { item: SetupItem; onSaved: () => void }) {
+  const getFn = useServerFn(getAccessSetup);
+  const saveFn = useServerFn(saveAccessSetup);
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["onboarding-access", item.id], queryFn: () => getFn({ data: { propertyId: item.id } }) });
+  const [method, setMethod] = React.useState<AccessMethodId | null>(null);
+  const [gate, setGate] = React.useState("");
+  const [door, setDoor] = React.useState("");
+  const [showPwd, setShowPwd] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => {
+    if (!q.data) return;
+    setMethod((m) => m ?? q.data.method ?? "fechadura_digital");
+    setGate((g) => g || q.data.gateCode);
+    setDoor((d) => d || q.data.lockCode);
+  }, [q.data]);
+
+  if (!q.data || !method) {
+    return (
+      <p className="flex items-center justify-center gap-2 py-10 text-[12.5px] text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Carregando o acesso do imóvel…
+      </p>
+    );
+  }
+  const d: AccessSetup = q.data;
+  const codigos = usaCodigo(method);
+  const sel = METODOS.find((m) => m.id === method)!;
+
+  async function salvar() {
+    setBusy(true);
+    try {
+      await saveFn({ data: { propertyId: item.id, method: method!, lockCode: codigos ? door : undefined, gateCode: codigos ? gate : undefined } });
+      await Promise.all([qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] }), qc.invalidateQueries({ queryKey: ["onboarding-access", item.id] })]);
+      onSaved();
+    } catch (e) {
+      toast.error(friendlyErrorMessage(e, "Não conseguimos salvar agora. Tente de novo."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const lockedBox = "rounded-[14px] bg-foreground/[0.05] text-[13px] font-normal leading-[1.6] text-muted-foreground";
+  return (
+    <>
+      <InfoTitle
+        title="Acesso do Hóspede ao Imóvel"
+        short="Acesso ao Imóvel"
+        info={
+          codigos
+            ? "Importamos direto do Airbnb o acesso e o Wi-Fi. Se tiver, informe os códigos de entrada."
+            : "Importamos direto do seu anúncio no Airbnb as instruções de acesso e o Wi-Fi. Confira se está tudo certo."
+        }
+        raw
+      />
+      <PropertyHead item={d} />
+      <div className="grid gap-2.5">
+        <SecTitle title="Como o hóspede entra">{d.methodFromAirbnb ? <SyncedDot /> : null}</SecTitle>
+        <div className="md:hidden">
+          <SelectField
+            icon={sel.icon}
+            name="Como o hóspede entra"
+            value={method}
+            onChange={(v) => setMethod(v as AccessMethodId)}
+            options={METODOS.map((m) => ({ value: m.id, label: m.label }))}
+          />
+        </div>
+        <div role="radiogroup" aria-label="Como o hóspede entra" className="hidden grid-cols-4 gap-2 md:grid">
+          {METODOS.map((m) => {
+            const on = m.id === method;
+            const Icon = m.icon;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setMethod(m.id)}
+                className={cn(
+                  "flex h-11 min-w-0 items-center justify-center gap-[7px] rounded-[12px] px-2 text-[13px]",
+                  on
+                    ? "bg-[color-mix(in_oklab,var(--accent)_10%,var(--card))] font-bold text-accent shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--accent)_55%,transparent)]"
+                    : "bg-card font-medium text-muted-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]",
+                )}
+              >
+                <Icon className="size-[15px] shrink-0" />
+                <span className="truncate">{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="grid gap-2.5">
+        <SecTitle title="Instruções de check-in">
+          <SyncedDot empty={!d.checkinInstructions} />
+        </SecTitle>
+        <LockedHint>
+          <div className={cn(lockedBox, "whitespace-pre-line px-3.5 py-3")}>{d.checkinInstructions || "Não informado"}</div>
+        </LockedHint>
+      </div>
+      {codigos ? (
+        <div className="grid gap-2.5">
+          <SecTitle title="Códigos de acesso">
+            <span className="text-[11px] font-semibold text-[var(--faint)]">Opcional</span>
+          </SecTitle>
+          <div className="grid grid-cols-2 gap-2.5">
+            <CodeField icon={Building2} label="Portão" value={gate} onChange={setGate} />
+            <CodeField icon={KeyRound} label="Porta de Entrada" value={door} onChange={setDoor} />
+          </div>
+        </div>
+      ) : null}
+      <div className="grid gap-2.5">
+        <SecTitle title="Wi-Fi">
+          <SyncedDot empty={!d.wifiSsid} />
+        </SecTitle>
+        <div className="grid grid-cols-2 gap-2.5">
+          <LockedHint>
+            <div className={cn(lockedBox, "flex h-auto min-w-0 items-center gap-2.5 px-3 py-3 md:h-[50px] md:px-3.5 md:py-0")}>
+              <Wifi className="hidden size-[17px] shrink-0 text-[var(--faint)] md:block" />
+              <span className="min-w-0 flex-1 truncate">{d.wifiSsid || "Não informado"}</span>
+            </div>
+          </LockedHint>
+          <LockedHint>
+            <div className={cn(lockedBox, "flex h-auto min-w-0 items-center gap-2.5 px-3 py-3 md:h-[50px] md:px-3.5 md:py-0")}>
+              <KeyRound className="hidden size-[17px] shrink-0 text-[var(--faint)] md:block" />
+              <span className="min-w-0 flex-1 truncate">{d.wifiPassword ? (showPwd ? d.wifiPassword : "••••••••••") : "Não informado"}</span>
+              {d.wifiPassword ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowPwd((v) => !v);
+                  }}
+                  aria-label={showPwd ? "Esconder a senha do Wi-Fi" : "Mostrar a senha do Wi-Fi"}
+                  className="inline-flex shrink-0 text-[var(--faint)]"
+                >
+                  {showPwd ? <EyeOff className="size-[13px] md:size-4" /> : <Eye className="size-[13px] md:size-4" />}
+                </button>
+              ) : null}
+            </div>
+          </LockedHint>
+        </div>
+      </div>
+      <ButtonPair
+        primary={
+          <PrimaryButton onClick={salvar} loading={busy}>
+            Salvar e continuar
+          </PrimaryButton>
+        }
+        secondary={
+          <SecondaryButton
+            icon={ExternalLink}
+            disabled={!d.airbnbUrl}
+            onClick={() => d.airbnbUrl && window.open(d.airbnbUrl, "_blank", "noopener,noreferrer")}
+          >
+            Alterar no Airbnb
+          </SecondaryButton>
+        }
+      />
+      <SupportNote icon={Info}>
+        {codigos ? "O que veio do Airbnb só muda no anúncio. Os códigos só são enviados ao hóspede no dia da chegada." : "O que veio do Airbnb só muda no anúncio."}
+      </SupportNote>
+    </>
+  );
+}
+
+type Row = { key: ChecklistKey; icon: React.ComponentType<{ className?: string }>; title: string; sub: string; st: "ok" | "falta" | "aten"; action?: { label: string; run: () => void; busy?: boolean } };
+
+/** 9.1: checklist de ativação do imóvel. */
+function Checklist({
+  item,
+  onAcesso,
+  onInfo,
+  onTrocar,
+  onActivate,
+  activating,
+}: {
+  item: SetupItem;
+  onAcesso: () => void;
+  onInfo: () => void;
+  onTrocar: (() => void) | null;
+  onActivate: () => void;
+  activating: boolean;
+}) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const publishFn = useServerFn(bulkUpdateProperties);
+  const [publishing, setPublishing] = React.useState(false);
+  const c = item.checklist;
+
+  async function publicar() {
+    setPublishing(true);
+    try {
+      await publishFn({ data: { ids: [item.id], patch: { published: true }, mode: "overwrite" } });
+      await qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] });
+      toast.success("Guia publicado!");
+    } catch (e) {
+      toast.error(friendlyErrorMessage(e, "Não foi possível publicar o guia agora. Tente de novo."));
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  const rows: Row[] = [
+    {
+      key: "horarios",
+      icon: Clock,
+      title: "Horários de entrada e saída",
+      sub: c.horarios ? `Check-In ${item.checkinTime} · Checkout ${item.checkoutTime} · do Airbnb` : "Defina os horários no anúncio do Airbnb",
+      st: c.horarios ? "ok" : "falta",
+    },
+    {
+      key: "acesso",
+      icon: KeyRound,
+      title: "Acesso do hóspede",
+      sub: c.acesso ? "Fechadura, Wi-Fi e portaria no Dossiê · liberados 24 h antes" : "Informe como o hóspede entra no imóvel",
+      st: c.acesso ? "ok" : "falta",
+      action: c.acesso ? undefined : { label: "Configurar", run: onAcesso },
+    },
+    {
+      key: "limpeza",
+      icon: Brush,
+      title: "Prestador de limpeza",
+      sub: c.limpeza ? `Limpeza com ${item.providerName || "prestador vinculado"}` : "Nenhum prestador vinculado ao imóvel",
+      st: c.limpeza ? "ok" : "falta",
+      action: c.limpeza ? undefined : { label: "Vincular", run: () => void navigate({ to: "/admin/prestadores" }) },
+    },
+    {
+      key: "precos",
+      icon: TrendingUp,
+      title: "Ferramenta de preços",
+      sub: c.precos ? "Diárias recebidas da sua ferramenta de precificação" : "Aguardando as diárias da sua ferramenta de precificação",
+      st: c.precos ? "ok" : "falta",
+    },
+    {
+      key: "guia",
+      icon: BookOpen,
+      title: "Guia do hóspede",
+      sub: c.guia ? `Publicado · /g/${item.slug ?? ""}` : "Guia em rascunho · publique para liberar o link",
+      st: c.guia ? "ok" : "aten",
+      action: c.guia ? undefined : { label: "Publicar", run: publicar, busy: publishing },
+    },
+  ].filter((r) => c[r.key as ChecklistKey] !== null) as Row[];
+
+  const pct = Math.round((item.done / Math.max(1, item.total)) * 100);
+  const ativar = (
+    <PrimaryButton icon={Power} disabled={!item.ready} loading={activating} onClick={onActivate}>
+      Ativar imóvel
+    </PrimaryButton>
+  );
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <PropertyHead item={item} big />
+        {item.ready ? (
+          <div className="flex min-w-0 items-center gap-2.5 rounded-[12px] bg-success/[0.09] px-[13px] py-3 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--success)_32%,transparent)]">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-success/15 text-success">
+              <Check className="size-[18px]" strokeWidth={2.6} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="font-display text-[14px] font-extrabold">Pronto para Operar</div>
+              <div className="text-[11.5px] leading-[1.4] text-muted-foreground">
+                {item.total === 5 ? "Os 5 requisitos estão completos." : `Os ${item.total} requisitos estão completos.`} A cobrança começa só quando você ativar.
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-1.5">
+            <div className="flex justify-between text-[11.5px] font-bold">
+              <span className="text-muted-foreground">
+                {item.done} de {item.total} etapas
+              </span>
+              <span className={pct === 100 ? "text-success" : "text-foreground"}>{pct}%</span>
+            </div>
+            <div className="h-[5px] overflow-hidden rounded-full bg-foreground/[0.08]">
+              <div className="h-full bg-[linear-gradient(90deg,#7c1ad8,#e82dae)]" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        )}
+        <div className="grid gap-1.5">
+          {rows.map((r) => {
+            const Icon = r.icon;
+            const clickable = r.key === "horarios" || r.key === "acesso";
+            const body = (
+              <>
+                <Icon className="size-4 shrink-0 text-muted-foreground" />
+                <span className="grid min-w-0 flex-1 gap-[3px]">
+                  <b className="truncate text-[13px] font-bold leading-[1.25]">{r.title}</b>
+                  <small className="truncate text-[11px] text-muted-foreground">{r.sub}</small>
+                </span>
+              </>
+            );
+            return (
+              <div
+                key={r.key}
+                className="flex w-full min-w-0 items-center gap-[11px] rounded-[14px] bg-foreground/[0.03] px-3 py-2.5 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]"
+              >
+                {clickable ? (
+                  <button
+                    type="button"
+                    onClick={r.key === "horarios" ? onInfo : onAcesso}
+                    className="flex min-w-0 flex-1 items-center gap-[11px] text-left"
+                    aria-label={r.key === "horarios" ? "Ver as informações do imóvel" : "Abrir o acesso do hóspede"}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  body
+                )}
+                {r.action ? (
+                  <button type="button" onClick={r.action.run} disabled={r.action.busy} className="shrink-0 text-[12px] font-bold text-accent disabled:opacity-60">
+                    {r.action.busy ? <Loader2 className="size-3.5 animate-spin" /> : r.action.label}
+                  </button>
+                ) : null}
+                <span
+                  className={cn(
+                    "grid size-[22px] shrink-0 place-items-center rounded-full",
+                    r.st === "ok" && "bg-success/15 text-success",
+                    r.st === "falta" && "bg-destructive/[0.12] text-destructive",
+                    r.st === "aten" && "bg-warning/15 text-warning",
+                  )}
+                >
+                  {r.st === "ok" ? <Check className="size-3" strokeWidth={2.6} /> : <AlertTriangle className="size-3" strokeWidth={2.4} />}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {onTrocar ? (
+        <ButtonPair primary={ativar} secondary={<SecondaryButton onClick={onTrocar}>Trocar de imóvel</SecondaryButton>} />
+      ) : (
+        ativar
+      )}
+      <SupportNote icon={Info}>Importar não cobra nada. A cobrança proporcional até o dia 25 acontece só na ativação.</SupportNote>
+    </>
+  );
+}
+
+/** Linha de informação (rótulo + valor que copia ao clicar). */
+function InfoLine({ label, value, synced, edit = false, mono = false }: { label: string; value: string | null; synced?: boolean; edit?: boolean; mono?: boolean }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 px-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+          {label}
+          {synced ? <SyncedDot empty={!value} /> : null}
+        </div>
+        {value ? (
+          <CopyValue value={value} className={cn("block min-w-0 [overflow-wrap:anywhere]", edit ? "text-[13px] font-semibold leading-[1.35]" : "text-[13px] font-normal leading-[1.6] text-muted-foreground")}>
+            <span className={mono ? "tracking-[.14em]" : undefined}>{value}</span>
+          </CopyValue>
+        ) : (
+          <span className="text-[13px] font-normal leading-[1.6] text-muted-foreground">Não informado</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Group({ children, edit = false }: { children: React.ReactNode; edit?: boolean }) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-[12px] [&>*+*]:border-t [&>*+*]:border-foreground/[0.08]",
+        edit ? "bg-card shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]" : "bg-foreground/[0.05]",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** 9.2: informações do imóvel (horários lado a lado, código editável, Wi-Fi, endereço e capacidade). */
+function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
+  const getFn = useServerFn(getAccessSetup);
+  const q = useQuery({ queryKey: ["onboarding-access", item.id], queryFn: () => getFn({ data: { propertyId: item.id } }) });
+  const d = q.data;
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <PropertyHead item={item} big />
+        {!d ? (
+          <p className="flex items-center justify-center gap-2 py-6 text-[12.5px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Carregando…
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { icon: DoorOpen, label: "Check-In", pre: "a partir de", v: d.checkinTime },
+                { icon: Clock, label: "Checkout", pre: "até", v: d.checkoutTime },
+              ].map((t) => (
+                <div key={t.label} className="rounded-[12px] bg-foreground/[0.05] px-3 py-2.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                    <t.icon className="size-[13px]" />
+                    {t.label}
+                    <SyncedDot empty={!t.v} />
+                  </div>
+                  <div className="mt-1 text-[13px] font-normal leading-[1.6] tabular-nums text-muted-foreground">{t.v ? `${t.pre} ${t.v}` : "Não informado"}</div>
+                </div>
+              ))}
+            </div>
+            {d.lockCode ? (
+              <Group edit>
+                <InfoLine label="Código da fechadura" value={d.lockCode} edit mono />
+              </Group>
+            ) : null}
+            <Group>
+              <InfoLine label="Wi-Fi" value={d.wifiSsid || null} synced />
+              <InfoLine label="Senha do Wi-Fi" value={d.wifiPassword || null} synced />
+            </Group>
+            <Group>
+              <InfoLine label="Endereço" value={d.address} synced />
+            </Group>
+            <Group>
+              <InfoLine label="Capacidade" value={d.capacity} synced />
+            </Group>
+          </>
+        )}
+      </div>
+      <ButtonPair
+        primary={
+          <PrimaryButton icon={Check} onClick={onBack}>
+            Voltar ao checklist
+          </PrimaryButton>
+        }
+        secondary={
+          <SecondaryButton icon={ExternalLink} disabled={!d?.airbnbUrl} onClick={() => d?.airbnbUrl && window.open(d.airbnbUrl, "_blank", "noopener,noreferrer")}>
+            Abrir no Airbnb
+          </SecondaryButton>
+        }
+      />
+    </>
+  );
+}

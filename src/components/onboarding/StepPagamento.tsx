@@ -221,8 +221,9 @@ function TabelaPrecos({ onCadastrar }: { onCadastrar: () => void }) {
 
 let stripePromise: Promise<Stripe | null> | null = null;
 function getStripe(): Promise<Stripe | null> {
-  if (!STRIPE_PUBLISHABLE_KEY) return Promise.resolve(null);
-  stripePromise ??= import("@stripe/stripe-js").then((m) => m.loadStripe(STRIPE_PUBLISHABLE_KEY));
+  const key = STRIPE_PUBLISHABLE_KEY;
+  if (!key) return Promise.resolve(null);
+  stripePromise ??= import("@stripe/stripe-js").then((m) => m.loadStripe(key));
   return stripePromise;
 }
 

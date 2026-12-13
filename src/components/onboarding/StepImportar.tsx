@@ -139,7 +139,7 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
   const pendingItems = (pending.data?.items ?? []).map((p) => ({ ...p, city: metaOf(p.propertyId)?.city ?? null }));
 
   const match = (t: string) => !q.trim() || norm(t).includes(norm(q.trim()));
-  const ownerOf = (id: string) => (twinOf[id] ? ownerOf(twinOf[id]) : exceptions[id] || general);
+  const ownerOf = (id: string): string => (twinOf[id] ? ownerOf(twinOf[id]) : exceptions[id] || general);
 
   async function runImport(only?: string[]) {
     const ids = only ?? picked;

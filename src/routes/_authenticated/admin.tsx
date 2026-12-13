@@ -13,8 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useSubscription } from "@/hooks/useSubscription";
-import { OnboardingCheckout } from "@/components/OnboardingCheckout";
-import { CheckoutConfirming } from "@/components/billing/CheckoutConfirming";
+import { OnboardingJourney } from "@/components/onboarding/OnboardingJourney";
 import { ClientSwitcher } from "@/components/admin/ClientSwitcher";
 import { AccountSwitcher } from "@/components/admin/AccountSwitcher";
 import { FloatingHandoffDock } from "@/components/handoff/FloatingHandoffDock";
@@ -336,7 +335,7 @@ function AdminLayout() {
   const { info: sub, isSuccess: subSuccess, refetch: refetchSub } = useSubscription();
 
   // Team members of another owner's account don't need their own plan — they
-  // ride on the owner's subscription. Skip the OnboardingCheckout gate for them.
+  // ride on the owner's subscription. They never see the new-subscriber journey.
   const accountsFn = useServerFn(listMyAccounts);
   // Mesma consulta (e formato) do useActiveAccount. Só roda com sessão
   // pronta: antes, após limpar o cache, ela disparava sem token, o erro era
@@ -368,44 +367,29 @@ function AdminLayout() {
     pathname.startsWith("/admin/proprietarios") ||
     pathname.startsWith("/admin/prestadores") ||
     pathname.startsWith("/admin/recomendacoes-sigma");
-  // Rule: without an invite in play AND without being a team member, the user
-  // can only see the panel after completing the account creation + validation
-  // (CPF/CNPJ + plan) flow inside OnboardingCheckout. Só decide com respostas
-  // confirmadas — falha ou carregamento nunca vira "sem plano".
-  const needsPlan =
+  // PASSO A PASSO DO NOVO ASSINANTE (board da jornada, 13/12/2026): conta sem assinatura (nenhum anúncio ativo)
+  // não vê o painel; vê só o passo a passo, sem menu. Só decide com respostas confirmadas — falha ou
+  // carregamento nunca vira "sem plano". Membro de equipe, convite pendente e admin do SaaS nunca passam por ele.
+  const inOnboarding =
     subSuccess && !adminLoading && myAccounts.isSuccess && pendingInvites.isSuccess &&
     !resolvingAccount &&
-    !sub.plan && !allowedWithoutPlan && !isAdmin && !isTeamMember && !hasPendingInvite;
+    !sub.plan && !isAdmin && !isTeamMember && !hasPendingInvite;
 
-  /* VOLTA DO PAGAMENTO (`/admin?checkout=success`, decisão de 05/12/2026): a confirmação da assinatura
-     pode chegar segundos depois. Enquanto o plano não é reconhecido, a consulta é refeita a cada 1,5 s por
-     até 30 s, com a tela "Pagamento Recebido"; passado o prazo, "Confirmação Pendente" com "Verificar
-     Novamente". A tela de cobrança NUNCA reabre nesse retorno (evita cobrança em dobro). Reconhecido o
-     plano, o `?checkout=success` sai do endereço para um recarregamento não refazer a espera. */
-  const [checkoutWait, setCheckoutWait] = useState<"off" | "waiting" | "late">(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("checkout") === "success"
-      ? "waiting"
-      : "off",
-  );
-  useEffect(() => {
-    if (checkoutWait === "off") return;
-    if (sub.plan) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("checkout");
-      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-      setCheckoutWait("off");
-      return;
-    }
-    if (checkoutWait !== "waiting") return;
-    const tick = window.setInterval(() => void refetchSub(), 1500);
-    const limit = window.setTimeout(() => setCheckoutWait("late"), 30_000);
-    return () => {
-      window.clearInterval(tick);
-      window.clearTimeout(limit);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checkoutWait, sub.plan]);
-
+  if (inOnboarding) {
+    return (
+      <>
+        <SessionLockGuard
+          onSignedOut={async (next) => {
+            await qc.cancelQueries();
+            qc.clear();
+            navigate({ to: "/auth", replace: true, search: { next } });
+          }}
+        />
+        <OnboardingJourney email={email} onSignOut={signOut} page={allowedWithoutPlan ? <Outlet /> : undefined} />
+        <ForcePasswordChangeDialog />
+      </>
+    );
+  }
 
   return (
     // `data-app-shell`: some no celular enquanto uma tela cheia está aberta (regra "uma página nunca fica sobre outra").
@@ -698,15 +682,6 @@ function AdminLayout() {
               <Skeleton className="h-10 w-64" />
               <Skeleton className="h-40 w-full" />
             </div>
-          ) : needsPlan && checkoutWait !== "off" ? (
-            <CheckoutConfirming late={checkoutWait === "late"} onRetry={() => {
-              setCheckoutWait("waiting");
-              void refetchSub();
-            }}
-            />
-          ) : needsPlan ? (
-            <OnboardingCheckout onSignOut={signOut} />
-
           ) : (routePermission || pathname.replace(/\/+$/, "") === "/admin") && areaAccess.failed ? (
             <AccessCheckFailed onRetry={areaAccess.retry} />
           ) : routePermission && !areaAccess.can(routePermission) ? (
