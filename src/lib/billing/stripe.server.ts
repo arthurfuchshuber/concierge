@@ -4,7 +4,7 @@
  * Segredos (Lovable → Secrets): `STRIPE_SECRET_KEY` (sk_live_/sk_test_/rk_…) e
  * `STRIPE_WEBHOOK_SECRET` (whsec_…). Nunca são logados nem devolvidos ao navegador.
  */
-import { PRICE_LOOKUP_KEY } from "@/lib/billing/listing-billing";
+import { PRICE_LOOKUP_KEY, PREVIOUS_PRICE_LOOKUP_KEY } from "@/lib/billing/listing-billing";
 
 /** Versão fixa: as respostas mudam de forma entre versões (ex.: período no item da assinatura). */
 export const STRIPE_API_VERSION = "2025-03-31.basil";
@@ -106,12 +106,13 @@ let priceCache: { at: number; id: string; productId: string } | null = null;
 /** Preço vigente buscado pela chave de consulta (nunca por ID fixo no código). */
 export async function getListingPrice(): Promise<{ id: string; productId: string }> {
   if (priceCache && Date.now() - priceCache.at < 10 * 60_000) return priceCache;
-  const list = await stripeRequest<{ data: Array<{ id: string; product: string; active: boolean }> }>(
-    "GET",
-    "/prices",
-    { lookup_keys: [PRICE_LOOKUP_KEY], active: true, limit: 1 },
-  );
-  const p = list.data[0];
+  type PriceList = { data: Array<{ id: string; product: string; active: boolean }> };
+  let p = (await stripeRequest<PriceList>("GET", "/prices", { lookup_keys: [PRICE_LOOKUP_KEY], active: true, limit: 1 })).data[0];
+  if (!p) {
+    // Tabela de 13/12/2026 (v2) ainda não criada na Stripe: usa a anterior (v1) até ela existir, sem derrubar a cobrança.
+    console.warn(`[billing] Preço '${PRICE_LOOKUP_KEY}' não encontrado; usando '${PREVIOUS_PRICE_LOOKUP_KEY}'.`);
+    p = (await stripeRequest<PriceList>("GET", "/prices", { lookup_keys: [PREVIOUS_PRICE_LOOKUP_KEY], active: true, limit: 1 })).data[0];
+  }
   if (!p) throw new Error(`Preço '${PRICE_LOOKUP_KEY}' não encontrado no sistema de pagamento.`);
   priceCache = { at: Date.now(), id: p.id, productId: typeof p.product === "string" ? p.product : (p.product as any).id };
   return priceCache;

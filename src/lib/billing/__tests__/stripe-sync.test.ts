@@ -145,9 +145,9 @@ describe("syncListingBilling (Stripe e banco simulados)", () => {
     expect(calls[0].params).toMatchObject({ pause_collection: "", proration_behavior: "none", items: [{ id: "si_1", quantity: 1 }] });
     expect(calls[0].params.billing_cycle_anchor).toBeUndefined();
     const item = calls.find((c) => c.path === "/invoiceitems");
-    // ~20 de 30 dias × R$ 357
-    expect(item?.params.amount).toBeGreaterThan(23_000);
-    expect(item?.params.amount).toBeLessThan(24_000);
+    // ~20 de 30 dias × R$ 477
+    expect(item?.params.amount).toBeGreaterThan(31_000);
+    expect(item?.params.amount).toBeLessThan(32_000);
     expect(item?.params.currency).toBe("brl");
     expect(calls.map((c) => c.path)).toEqual([
       "/subscriptions/sub_1",

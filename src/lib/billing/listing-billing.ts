@@ -1,13 +1,14 @@
 /**
  * Cobrança por anúncio conectado ativo (Stripe) — regra pura, sem I/O.
  *
- * Tabela oficial (06/11/2026), preço `PRICE_LOOKUP_KEY`, modo volume, imposto incluso:
- *   1–3 anúncios → R$ 357,00 fixo (piso mínimo de 3)
- *   4–29 → R$ 119,00 / anúncio · 30–39 → R$ 99,00 · 40–49 → R$ 96,00 · 50+ → R$ 89,00
+ * Tabela oficial (13/12/2026; antes 06/11/2026), preço `PRICE_LOOKUP_KEY`, modo volume, imposto incluso:
+ *   1–3 anúncios → R$ 477,00 fixo (piso mínimo de 3)
+ *   4–29 → R$ 159,00 / anúncio · 30–39 → R$ 127,00 (−20%) · 40–49 → R$ 104,00 (−18%) · 50+ → R$ 88,00 (−15%)
+ *   (quedas sobre a faixa anterior; só 4 faixas, definido pelo titular em 13/12/2026)
  *
  * Regras de ciclo decididas pelo titular (06/11/2026):
  *  - O ciclo é pago adiantado. Reduzir anúncios (inclusive para zero) não devolve nada.
- *  - BLINDAGEM DO ZERO: a quantidade enviada à Stripe NUNCA é 0 (a faixa fixa cobraria R$ 357).
+ *  - BLINDAGEM DO ZERO: a quantidade enviada à Stripe NUNCA é 0 (a faixa fixa cobraria R$ 477).
  *    Com zero anúncios a assinatura entra em pausa de cobrança (`pause_collection: void`) e a
  *    fatura da renovação é anulada.
  *  - VENCIMENTO ÚNICO: todo cliente vence no dia 25 (00:00 de Brasília). A contratação cobra na
@@ -19,7 +20,9 @@
  *    do máximo já pago no ciclo (nunca cobra duas vezes o mesmo anúncio no mesmo ciclo).
  */
 
-export const PRICE_LOOKUP_KEY = "conciergeia_connected_listings_monthly_brl_v1";
+export const PRICE_LOOKUP_KEY = "conciergeia_connected_listings_monthly_brl_v2";
+/** Tabela anterior (06/11/2026): usada só como reserva enquanto o preço v2 não existir na Stripe. */
+export const PREVIOUS_PRICE_LOOKUP_KEY = "conciergeia_connected_listings_monthly_brl_v1";
 export const MIN_BILLABLE_LISTINGS = 3;
 
 export type ListingTier = {
@@ -32,11 +35,11 @@ export type ListingTier = {
 };
 
 export const LISTING_TIERS: readonly ListingTier[] = [
-  { upTo: 3, unitCents: 0, flatCents: 35_700 },
-  { upTo: 29, unitCents: 11_900, flatCents: 0 },
-  { upTo: 39, unitCents: 9_900, flatCents: 0 },
-  { upTo: 49, unitCents: 9_600, flatCents: 0 },
-  { upTo: null, unitCents: 8_900, flatCents: 0 },
+  { upTo: 3, unitCents: 0, flatCents: 47_700 },
+  { upTo: 29, unitCents: 15_900, flatCents: 0 },
+  { upTo: 39, unitCents: 12_700, flatCents: 0 },
+  { upTo: 49, unitCents: 10_400, flatCents: 0 },
+  { upTo: null, unitCents: 8_800, flatCents: 0 },
 ];
 
 export function tierIndexFor(count: number): number {
@@ -68,10 +71,10 @@ export function hasCustomPricing(t: BillingTerms | null | undefined): boolean {
 /** Valor por anúncio da tabela oficial para quem paga `billed` anúncios (sem o piso). */
 export function officialUnitCents(billed: number): number {
   const n = Math.max(1, Math.floor(billed));
-  if (n <= 29) return 11_900;
-  if (n <= 39) return 9_900;
-  if (n <= 49) return 9_600;
-  return 8_900;
+  if (n <= 29) return 15_900;
+  if (n <= 39) return 12_700;
+  if (n <= 49) return 10_400;
+  return 8_800;
 }
 
 /** Anúncios efetivamente cobrados: os ativos, nunca abaixo do piso. */
@@ -82,7 +85,7 @@ export function billedUnits(count: number, terms: BillingTerms = STANDARD_TERMS)
 /**
  * Valor mensal em centavos para `count` anúncios ativos. Zero anúncios = nada a cobrar.
  * Regra única: max(anúncios, piso) × valor por anúncio (tabela oficial ou valor negociado).
- * Com piso 3 e tabela oficial, é exatamente o preço vigente da Stripe (1–3 = R$ 357).
+ * Com piso 3 e tabela oficial, é exatamente o preço vigente da Stripe (1–3 = R$ 477).
  */
 export function monthlyTotalCents(count: number, terms: BillingTerms = STANDARD_TERMS): number {
   if (Math.floor(count) <= 0 || terms.courtesy) return 0;
@@ -110,7 +113,7 @@ export function stripeTiersFor(terms: BillingTerms): Array<{ up_to: number | "in
       { up_to: "inf", unit_amount: terms.unitCents },
     ];
   }
-  const bands: Array<[number | "inf", number]> = [[29, 11_900], [39, 9_900], [49, 9_600], ["inf", 8_900]];
+  const bands: Array<[number | "inf", number]> = [[29, 15_900], [39, 12_700], [49, 10_400], ["inf", 8_800]];
   const out: Array<{ up_to: number | "inf"; unit_amount: number; flat_amount?: number }> = [];
   if (min > 1) out.push({ up_to: min, unit_amount: 0, flat_amount: min * officialUnitCents(min) });
   for (const [upTo, unit] of bands) {
@@ -387,7 +390,7 @@ export type ActivationCharge = {
 /**
  * Cobrança instantânea da ativação: só o que passa do máximo já pago no ciclo, proporcional aos dias que
  * faltam até o próximo dia 25. Cada unidade nova paga a diferença do total mensal que ela provoca
- * (ex.: da 1ª à 3ª o piso de R$ 357 já cobre; a 4ª soma R$ 119; numa troca de faixa para baixo a
+ * (ex.: da 1ª à 3ª o piso de R$ 477 já cobre; a 4ª soma R$ 159; numa troca de faixa para baixo a
  * diferença pode ser zero), então a soma é exatamente o pró-rata da diferença do total mensal.
  */
 export function calculatePropertyActivationCharge(input: ActivationChargeInput): ActivationCharge {
