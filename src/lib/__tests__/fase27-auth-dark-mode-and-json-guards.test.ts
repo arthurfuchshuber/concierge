@@ -30,11 +30,14 @@ describe("Fase 27: login no tema escuro", () => {
     expect(src).toContain("bg-[#FDF9F2] dark:bg-background");
   });
   it("marca do cabeçalho sem text-black", () => {
-    expect(src).toContain('<span className="font-display text-xl text-foreground">ConciergeIA</span>');
-    expect(src).not.toMatch(/font-display text-xl text-black/);
+    // Jornada (13/12/2026): logo + nome vêm do BrandHeader, no mesmo lugar em todas as telas.
+    expect(src).toContain("<BrandHeader />");
+    const brand = read("components/onboarding/BrandHeader.tsx");
+    expect(brand).toContain("text-foreground\">ConciergeIA</span>");
+    expect(src + brand).not.toMatch(/font-display text-xl text-black/);
   });
   it("balão de hóspede do mini-mockup legível sobre o degradê nos dois temas", () => {
-    expect(src).toContain("bg-white text-zinc-900 border-0");
+    expect(src).toContain("bg-white px-3 py-2 text-[13px] text-zinc-900");
   });
 });
 

@@ -258,7 +258,9 @@ describe("SensitiveMaskedField e telas", () => {
     expect(hospedes.match(/<SensitiveMaskedField/g)?.length).toBeGreaterThanOrEqual(3);
     expect(hospedes).toContain('field="guest_phone"');
     expect(hospedes).toContain("select-none");
-    expect(hospedes).toContain("<CopyButton");
+    // Regra de 13/12/2026: sem ícone de copiar; tocar no valor copia (CopyValue / copyLabel do campo mascarado).
+    expect(hospedes).toContain("<CopyValue");
+    expect(hospedes).toContain('copyLabel="Telefone copiado"');
     expect(src("src/components/stakeholders/StakeholderDetailSheet.tsx")).toMatch(/<SensitiveMaskedField[\s\S]*field="doc"/);
     expect(src("src/components/stakeholders/StakeholderDirectory.tsx")).toContain('className="select-none"');
   });
