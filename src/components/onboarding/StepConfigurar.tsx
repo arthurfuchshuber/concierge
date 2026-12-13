@@ -617,7 +617,7 @@ function Checklist({
 }
 
 /** Linha de informação (rótulo + valor que copia ao clicar). */
-function InfoLine({ label, value, synced, edit = false, mono = false }: { label: string; value: string | null; synced?: boolean; edit?: boolean; mono?: boolean }) {
+function InfoLine({ label, value, synced }: { label: string; value: string | null; synced?: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5 px-3 py-2.5">
       <div className="min-w-0 flex-1">
@@ -626,8 +626,8 @@ function InfoLine({ label, value, synced, edit = false, mono = false }: { label:
           {synced ? <SyncedDot empty={!value} /> : null}
         </div>
         {value ? (
-          <CopyValue value={value} className={cn("block min-w-0 [overflow-wrap:anywhere]", edit ? "text-[13px] font-semibold leading-[1.35]" : "text-[13px] font-normal leading-[1.6] text-muted-foreground")}>
-            <span className={mono ? "tracking-[.14em]" : undefined}>{value}</span>
+          <CopyValue value={value} className="block min-w-0 text-[13px] font-normal leading-[1.6] text-muted-foreground [overflow-wrap:anywhere]">
+            {value}
           </CopyValue>
         ) : (
           <span className="text-[13px] font-normal leading-[1.6] text-muted-foreground">Não informado</span>
@@ -637,20 +637,11 @@ function InfoLine({ label, value, synced, edit = false, mono = false }: { label:
   );
 }
 
-function Group({ children, edit = false }: { children: React.ReactNode; edit?: boolean }) {
-  return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-[12px] [&>*+*]:border-t [&>*+*]:border-foreground/[0.08]",
-        edit ? "bg-card shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]" : "bg-foreground/[0.05]",
-      )}
-    >
-      {children}
-    </div>
-  );
+function Group({ children }: { children: React.ReactNode }) {
+  return <div className="overflow-hidden rounded-[12px] bg-foreground/[0.05] [&>*+*]:border-t [&>*+*]:border-foreground/[0.08]">{children}</div>;
 }
 
-/** 9.2: informações do imóvel (horários lado a lado, código editável, Wi-Fi, endereço e capacidade). */
+/** 9.2: informações do imóvel (horários lado a lado, códigos do portão e da porta lado a lado, Wi-Fi, endereço e capacidade). */
 function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
   const getFn = useServerFn(getAccessSetup);
   const q = useQuery({ queryKey: ["onboarding-access", item.id], queryFn: () => getFn({ data: { propertyId: item.id } }) });
@@ -680,10 +671,27 @@ function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
                 </div>
               ))}
             </div>
-            {d.lockCode ? (
-              <Group edit>
-                <InfoLine label="Código da fechadura" value={d.lockCode} edit mono />
-              </Group>
+            {d.gateCode || d.lockCode ? (
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { icon: Building2, label: "Portão", v: d.gateCode },
+                  { icon: KeyRound, label: "Porta de Entrada", v: d.lockCode },
+                ].map((c) => (
+                  <div key={c.label} className="min-w-0 rounded-[12px] bg-card px-3 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                      <c.icon className="size-[13px]" />
+                      <span className="truncate">{c.label}</span>
+                    </div>
+                    {c.v ? (
+                      <CopyValue value={c.v} className="mt-1 block min-w-0 truncate text-[13px] font-semibold leading-[1.35]">
+                        <span className="tracking-[.14em]">{c.v}</span>
+                      </CopyValue>
+                    ) : (
+                      <div className="mt-1 text-[13px] font-normal leading-[1.6] text-muted-foreground">Não informado</div>
+                    )}
+                  </div>
+                ))}
+              </div>
             ) : null}
             <Group>
               <InfoLine label="Wi-Fi" value={d.wifiSsid || null} synced />

@@ -109,3 +109,12 @@ describe("cobrança acompanha a ativação", () => {
     expect(sql).toMatch(/old\.activated_at is distinct from new\.activated_at/);
   });
 });
+
+describe("9.2 — códigos de acesso", () => {
+  const cfg = readFileSync(resolve(__dirname, "../onboarding/StepConfigurar.tsx"), "utf8");
+  it("Portão e Porta de Entrada lado a lado, como na 9.0", () => {
+    expect(cfg).toContain('{ icon: Building2, label: "Portão", v: d.gateCode }');
+    expect(cfg).toContain('{ icon: KeyRound, label: "Porta de Entrada", v: d.lockCode }');
+    expect(cfg).not.toContain('label="Código da fechadura"');
+  });
+});
