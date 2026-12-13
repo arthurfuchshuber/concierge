@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Lock } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -736,14 +736,6 @@ export function StakeholderFormDialog({
               <span className="min-w-0 flex-1 truncate">{formatCNPJ(company.cnpj)}</span>
               <span className="rounded-full bg-[rgba(127,183,154,0.16)] px-2 py-[3px] text-[10.5px] font-bold uppercase tracking-[0.04em] text-success">
                 Ativa
-              </span>
-              <span
-                role="img"
-                aria-label="Validado na Receita Federal"
-                title="Validado na Receita Federal"
-                className="flex cursor-help text-[var(--faint)]"
-              >
-                <Lock className="size-3.5" />
               </span>
             </div>
           ) : (

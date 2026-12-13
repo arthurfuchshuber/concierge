@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Lock, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { AtdWindow, BTN_BRAND, BTN_SOFT, Seg, WinLabel } from "./atd-window";
@@ -85,7 +85,6 @@ export function RegionalWindow({
           <WinLabel>Cidade</WinLabel>
           <div className={`${FIELD} flex items-center gap-2`}>
             <span className="min-w-0 truncate">{initial?.city ?? city}</span>
-            <Lock className="size-3 shrink-0 text-muted-foreground" />
           </div>
         </div>
         <label className="block">

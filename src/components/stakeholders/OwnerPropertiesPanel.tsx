@@ -14,13 +14,13 @@ import {
   Filter,
   Home,
   Link2,
-  Lock,
   MapPin,
   Pencil,
   RefreshCw,
   Search,
   Unlink,
   X,
+  Info,
 } from "lucide-react";
 import { toast } from "sonner";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
@@ -496,7 +496,7 @@ export function OwnerPropertiesPanel({
       )}
 
       <p className="flex items-start gap-[7px] text-[11px] leading-[1.45] text-[color:var(--faint)]">
-        <Lock className="mt-px size-3 shrink-0" />
+        <Info className="mt-px size-3 shrink-0" />
         Dados vindos do Airbnb são somente leitura. Para alterar, edite no anúncio.
       </p>
 
@@ -792,7 +792,6 @@ export function ReimportWindow({
         </span>
         {locked ? (
           <span className="flex shrink-0 items-center gap-[5px] text-[10.5px] font-bold text-[color:var(--faint)]">
-            <Lock className="size-3" />
             Importado
           </span>
         ) : null}

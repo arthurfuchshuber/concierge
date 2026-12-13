@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { BookOpen, Copy, ExternalLink, Lock, Power } from "lucide-react";
+import { AIRBNB_LOCKED_MESSAGE } from "@/components/ds/LockedHint";
+import { BookOpen, Copy, ExternalLink, Power } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
 import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
@@ -39,15 +40,27 @@ function InfoRow({
   label,
   children,
   aside,
+  locked,
 }: {
   label: string;
   children: ReactNode;
   aside?: ReactNode;
+  /** Dado do Airbnb: sem cadeado; ao tocar aparece o motivo do bloqueio. */
+  locked?: boolean;
 }) {
   // Valor longo cortado por falta de espaço: um toque abre por completo.
   const [open, setOpen] = useState(false);
+  const [tip, setTip] = useState(false);
   return (
-    <div className="grid min-h-[36px] grid-cols-[112px_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1">
+    <div className="relative grid min-h-[36px] grid-cols-[112px_minmax(0,1fr)_auto] items-center gap-2 px-3 py-1">
+      {locked && tip ? (
+        <span
+          role="status"
+          className="absolute left-3 top-[calc(100%-2px)] z-50 w-[min(250px,calc(100%-24px))] rounded-[10px] bg-card px-3 py-2 text-[12px] font-semibold leading-[1.4] text-foreground shadow-[0_12px_28px_-8px_rgba(0,0,0,0.3),0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]"
+        >
+          {AIRBNB_LOCKED_MESSAGE}
+        </span>
+      ) : null}
       <span className="text-[9.5px] font-extrabold uppercase leading-tight tracking-[0.12em] text-muted-foreground">
         {label}
       </span>
@@ -56,14 +69,18 @@ function InfoRow({
         tabIndex={0}
         aria-expanded={open}
         title={open ? "Toque para recolher" : "Toque para ver completo"}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpen((v) => !v);
+          if (locked) setTip((v) => !v);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             setOpen((v) => !v);
+            if (locked) setTip((v) => !v);
           }
         }}
-        className={`min-w-0 cursor-pointer text-[13px] font-bold ${
+        className={`min-w-0 cursor-pointer text-[13px] ${locked ? "font-normal text-muted-foreground" : "font-bold"} ${
           open ? "whitespace-normal break-words" : "truncate"
         }`}
       >
@@ -85,18 +102,6 @@ function CopyBtn({ value, label }: { value: string; label: string }) {
     >
       <Copy className="size-[13px]" />
     </button>
-  );
-}
-
-function Locked() {
-  return (
-    <span
-      title="Vem do Airbnb. Para alterar, edite no anúncio."
-      className="grid size-6 place-items-center text-muted-foreground/60"
-    >
-      <Lock className="size-[13px]" aria-hidden="true" />
-      <span className="sr-only">Vem do Airbnb. Para alterar, edite no anúncio.</span>
-    </span>
   );
 }
 
@@ -196,7 +201,6 @@ export function PropertyInfoDialog({
               {hasAirbnbData && (
                 <>
                   <SectionTitle extra="bloqueado">
-                    <Lock className="size-[11px]" />
                     Do Airbnb
                   </SectionTitle>
                   <div className="divide-y divide-foreground/[0.08] overflow-hidden rounded-[12px] bg-foreground/[0.04]">
@@ -209,17 +213,17 @@ export function PropertyInfoDialog({
                       </InfoRow>
                     )}
                     {checkin && (
-                      <InfoRow label="Entrada" aside={<Locked />}>
+                      <InfoRow label="Entrada" locked>
                         {checkin}
                       </InfoRow>
                     )}
                     {checkout && (
-                      <InfoRow label="Saída" aside={<Locked />}>
+                      <InfoRow label="Saída" locked>
                         {checkout}
                       </InfoRow>
                     )}
                     {capacity && (
-                      <InfoRow label="Capacidade" aside={<Locked />}>
+                      <InfoRow label="Capacidade" locked>
                         {capacity}
                       </InfoRow>
                     )}

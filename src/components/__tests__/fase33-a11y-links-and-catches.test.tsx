@@ -26,7 +26,7 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("Fase 33: rótulos acessíveis renderizados", () => {
-  it("PropertyInfoDialog: cadeado com ícone aria-hidden e texto sr-only", () => {
+  it("PropertyInfoDialog: dado do Airbnb sem cadeado e com o motivo ao clicar", () => {
     render(
       <PropertyInfoDialog
         property={{ id: "p1", slug: "casa", name: "Casa Azul", checkin_time: "15:00:00" }}
@@ -34,10 +34,9 @@ describe("Fase 33: rótulos acessíveis renderizados", () => {
         onOpenChange={() => {}}
       />,
     );
-    const hint = screen.getByText("Vem do Airbnb. Para alterar, edite no anúncio.");
-    expect(hint.className).toContain("sr-only");
-    const lock = hint.parentElement!.querySelector("svg")!;
-    expect(lock.getAttribute("aria-hidden")).toBe("true");
+    // Regra de 13/12/2026: nenhum cadeado; o motivo aparece só ao clicar no dado bloqueado.
+    expect(screen.queryByText("Informação recebida do Airbnb e só pode ser editada direto na plataforma.")).toBeNull();
+    expect(document.querySelector("svg.lucide-lock")).toBeNull();
   });
 
   it("InlineTagText: botão de desbloqueio tem nome acessível", () => {

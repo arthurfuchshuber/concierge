@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LockedHint } from "@/components/ds/LockedHint";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -283,15 +284,13 @@ export function MeuPerfilPage() {
             />
           </UField>
           <div className="grid grid-cols-1 gap-[18px]">
-            {/* Mockup adm-d-perfil-assinatura: o cadeado fica DENTRO da linha, colado ao valor (regra de 01/12/2026: ícone junto do dado). */}
+            {/* Campo bloqueado (13/12/2026): sem cadeado; só a cor discreta e, ao clicar, o motivo. */}
             <UField label="Número do CPF">
-              <div aria-disabled="true" className={`${UROW} cursor-not-allowed text-muted-foreground`}>
-                <span className="min-w-0 truncate">{cpfDigits ? formatCPF(cpfDigits) : "—"}</span>
-                <span title="Alteração apenas via suporte" className="flex cursor-help text-[var(--faint)]">
-                  <Lock className="size-3.5" aria-hidden="true" />
-                  <span className="sr-only">Alteração apenas via suporte</span>
-                </span>
-              </div>
+              <LockedHint message="Alteração apenas via suporte.">
+                <div aria-disabled="true" className={`${UROW} text-[13px] font-normal text-muted-foreground`}>
+                  <span className="min-w-0 truncate">{cpfDigits ? formatCPF(cpfDigits) : "—"}</span>
+                </div>
+              </LockedHint>
             </UField>
             {/* Mockup: o ícone do calendário fica dentro da linha; tocar em qualquer ponto abre o seletor. */}
             <UField label="Nascimento" required>

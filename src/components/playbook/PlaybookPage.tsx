@@ -6,7 +6,7 @@ import { PropertyCover } from "@/components/ds/PropertyCover";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { BookOpen, Check, ChevronDown, Copy, CopyPlus, Eye, EyeOff, Info, KeyRound, Lock, Plus, Printer, Trash2 } from "lucide-react";
+import { BookOpen, Check, ChevronDown, Copy, CopyPlus, Eye, EyeOff, Info, KeyRound, Plus, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PublicAmenitiesBlock, PUBLIC_AMENITIES_SECTION_ID } from "@/components/playbook/PublicAmenitiesBlock";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
@@ -840,7 +840,6 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                           >
                             {open ? (
                               <span className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase leading-tight tracking-[0.08em] text-[var(--faint)]">
-                                <Lock className="size-[11px]" />
                                 Observação da IA · padrão do sistema
                               </span>
                             ) : null}
@@ -1088,7 +1087,6 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                   {view.tab === "ia" ? (
                     <div className="text-sm leading-5 text-muted-foreground">
                       <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase leading-tight tracking-[0.08em] text-[var(--faint)]">
-                        <Lock className="size-[11px]" />
                         Observação da IA · padrão do sistema
                       </span>
                       {viewRow.obs}
@@ -1266,7 +1264,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
                         className="flex min-h-11 w-full items-center gap-2.5 border-t border-[var(--panel-div)] px-1 text-left"
                       >
                         <span className="grid w-4 flex-none place-items-center text-muted-foreground">
-                          {isLocked ? <Lock className="size-[13px]" strokeWidth={1.8} /> : <Plus className="size-3.5" strokeWidth={1.8} />}
+                          {isLocked ? null : <Plus className="size-3.5" strokeWidth={1.8} />}
                         </span>
                         <span className={`min-w-0 flex-1 text-sm leading-5 ${isLocked ? "text-muted-foreground" : "text-foreground"}`}>{r.label}</span>
                         {isLocked ? (

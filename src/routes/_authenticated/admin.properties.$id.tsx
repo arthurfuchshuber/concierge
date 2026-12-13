@@ -65,7 +65,7 @@ import {
   Share2,
   X,
   MoveRight,
-
+  Info,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -1258,7 +1258,7 @@ function PropertyEditor() {
                 >
                   {sigmaLocked && (
                     <div className="ds-well ds-atencao flex items-center gap-1.5 px-3 py-2 text-xs">
-                      <Lock className="size-3.5" /> Links gerenciados pelo ConciergeIA — edição bloqueada.
+                      <Info className="size-3.5" /> Links gerenciados pelo ConciergeIA — edição bloqueada.
                     </div>
                   )}
                   <fieldset
@@ -2620,7 +2620,7 @@ export function RecGroup({
       {locked && (
         <div className="ds-well flex flex-wrap items-center justify-between gap-2 px-3 py-2">
           <span className="ds-atencao text-xs inline-flex items-center gap-1.5">
-            <Lock className="size-3.5" /> Conteúdo gerenciado pelo ConciergeIA — edição bloqueada.
+            <Info className="size-3.5" /> Conteúdo gerenciado pelo ConciergeIA — edição bloqueada.
           </span>
           <div className="flex items-center gap-1.5">{headerExtra}</div>
         </div>
