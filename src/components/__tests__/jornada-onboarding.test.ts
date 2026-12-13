@@ -89,3 +89,10 @@ describe("Jornada do novo assinante — textos e regras globais", () => {
     }
   });
 });
+
+describe("8.7 — consulta das tarifas", () => {
+  const src = readFileSync(resolve(__dirname, "../onboarding/StepImportar.tsx"), "utf8");
+  it("não consulta de novo o anúncio que já sincronizou", () => {
+    expect(src).toMatch(/if \(synced\.current\.has\(it\.propertyId\)\) continue;/);
+  });
+});
