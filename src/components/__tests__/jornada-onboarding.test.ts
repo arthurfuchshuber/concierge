@@ -118,3 +118,10 @@ describe("9.2 — códigos de acesso", () => {
     expect(cfg).not.toContain('label="Código da fechadura"');
   });
 });
+
+describe("9.2 — códigos sempre visíveis", () => {
+  const cfg = readFileSync(resolve(__dirname, "../onboarding/StepConfigurar.tsx"), "utf8");
+  it("mostra Portão e Porta de Entrada mesmo sem código", () => {
+    expect(cfg).not.toContain("{d.gateCode || d.lockCode ? (");
+  });
+});

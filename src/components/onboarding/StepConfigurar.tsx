@@ -671,28 +671,27 @@ function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
                 </div>
               ))}
             </div>
-            {d.gateCode || d.lockCode ? (
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { icon: Building2, label: "Portão", v: d.gateCode },
-                  { icon: KeyRound, label: "Porta de Entrada", v: d.lockCode },
-                ].map((c) => (
-                  <div key={c.label} className="min-w-0 rounded-[12px] bg-card px-3 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                      <c.icon className="size-[13px]" />
-                      <span className="truncate">{c.label}</span>
-                    </div>
-                    {c.v ? (
-                      <CopyValue value={c.v} className="mt-1 block min-w-0 truncate text-[13px] font-semibold leading-[1.35]">
-                        <span className="tracking-[.14em]">{c.v}</span>
-                      </CopyValue>
-                    ) : (
-                      <div className="mt-1 text-[13px] font-normal leading-[1.6] text-muted-foreground">Não informado</div>
-                    )}
+            {/* Titular (13/12): sempre os dois campos, mesmo vazios (é cadastro e configuração do imóvel). */}
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { icon: Building2, label: "Portão", v: d.gateCode },
+                { icon: KeyRound, label: "Porta de Entrada", v: d.lockCode },
+              ].map((c) => (
+                <div key={c.label} className="min-w-0 rounded-[12px] bg-card px-3 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                    <c.icon className="size-[13px]" />
+                    <span className="truncate">{c.label}</span>
                   </div>
-                ))}
-              </div>
-            ) : null}
+                  {c.v ? (
+                    <CopyValue value={c.v} className="mt-1 block min-w-0 truncate text-[13px] font-semibold leading-[1.35]">
+                      <span className="tracking-[.14em]">{c.v}</span>
+                    </CopyValue>
+                  ) : (
+                    <div className="mt-1 text-[13px] font-normal leading-[1.6] text-muted-foreground">Não informado</div>
+                  )}
+                </div>
+              ))}
+            </div>
             <Group>
               <InfoLine label="Wi-Fi" value={d.wifiSsid || null} synced />
               <InfoLine label="Senha do Wi-Fi" value={d.wifiPassword || null} synced />
