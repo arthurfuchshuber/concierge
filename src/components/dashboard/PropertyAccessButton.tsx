@@ -216,9 +216,11 @@ function AccessChip({
       >
         {value}
       </span>
-      <span className={`absolute right-2 top-2 ${copied ? "text-accent" : "text-foreground/35"}`}>
-        {copied ? <Check className="size-3" strokeWidth={3} /> : <Copy className="size-3" />}
-      </span>
+      {copied ? (
+        <span className="absolute right-2 top-2 text-accent">
+          <Check className="size-3" strokeWidth={3} />
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -250,7 +252,6 @@ function CodeBox({
       >
         {value}
       </span>
-      <Copy className="ml-auto size-3 shrink-0 text-foreground/35" />
     </button>
   );
 }

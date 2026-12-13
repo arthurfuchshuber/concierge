@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { CopyButton } from "@/components/CopyButton";
+import { CopyValue } from "@/components/ds/CopyValue";
 import { auditPiiReveal } from "@/lib/data-protection.functions";
 import { isMaskedValue, maskDocument, maskPhone, maskPixKey, maskTaxId } from "@/lib/pii-mask";
 
@@ -77,7 +77,11 @@ export function SensitiveMaskedField({
       className={`inline-flex min-w-0 select-none items-center gap-1 ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
-      <span className="min-w-0 truncate tabular-nums">{shown ? full : masked}</span>
+      {shown && copyable ? (
+        <CopyValue value={raw} label={copyLabel} className="truncate tabular-nums">{full}</CopyValue>
+      ) : (
+        <span className="min-w-0 truncate tabular-nums">{shown ? full : masked}</span>
+      )}
       {!alreadyMasked && (
         <button
           type="button"
@@ -96,7 +100,6 @@ export function SensitiveMaskedField({
           )}
         </button>
       )}
-      {shown && copyable && <CopyButton value={raw} label={copyLabel} size={11} />}
     </span>
   );
 }

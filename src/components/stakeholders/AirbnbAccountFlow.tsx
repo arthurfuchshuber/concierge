@@ -1,3 +1,4 @@
+import { CopyValue } from "@/components/ds/CopyValue";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -2290,20 +2291,9 @@ function AirbnbAccountFlowInner({
                     Channex e use o código do imóvel abaixo. O calendário do Airbnb continua livre.
                   </span>
                   <div className="flex min-w-0 items-center gap-2">
-                    <code className="min-w-0 flex-1 truncate rounded-[8px] bg-background px-2 py-1.5 text-[11.5px]">
-                      {syncRes.channexPropertyId}
-                    </code>
-                    <button
-                      type="button"
-                      aria-label="Copiar"
-                      className="grid size-8 shrink-0 place-items-center rounded-[8px] shadow-[inset_0_0_0_1px_var(--border)]"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(syncRes.channexPropertyId ?? "");
-                        toast.success("Código copiado");
-                      }}
-                    >
-                      <Copy className="size-3.5" />
-                    </button>
+                    <CopyValue value={syncRes.channexPropertyId ?? ""} label="Código copiado" className="flex-1 truncate rounded-[8px] bg-background px-2 py-1.5">
+                      <code className="text-[11.5px]">{syncRes.channexPropertyId}</code>
+                    </CopyValue>
                   </div>
                 </div>
               ) : null}

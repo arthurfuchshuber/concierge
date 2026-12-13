@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { listOwnerGuestForms, savePortariaEmail } from "@/lib/guide-access-admin.functions";
 import { toast } from "sonner";
-import { CopyButton } from "@/components/CopyButton";
+import { CopyValue } from "@/components/ds/CopyValue";
 import { SensitiveMaskedField } from "@/components/ds/SensitiveMaskedField";
 import { openHandoffDock } from "@/lib/handoff-dock";
 import { useImpersonation } from "@/hooks/useImpersonation";
@@ -207,10 +207,9 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
                         <span className="min-w-0 truncate">{r.property_name ?? "—"}</span>
                         {r.reservation_code && (
                           <span className="inline-flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                            <span className="rounded-[5px] bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[10.5px] text-foreground/70">
+                            <CopyValue value={r.reservation_code} label="Código copiado" className="rounded-[5px] bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[10.5px] text-foreground/70">
                               {r.reservation_code}
-                            </span>
-                            <CopyButton value={r.reservation_code} size={11} />
+                            </CopyValue>
                           </span>
                         )}
                       </div>
@@ -257,8 +256,7 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
                       )}
                       {r.reservation_code && (
                         <div className="flex items-center gap-1 text-[13px] text-muted-foreground">
-                          Reserva: <span className="font-medium text-foreground">{r.reservation_code}</span>
-                          <CopyButton value={r.reservation_code} size={11} />
+                          Reserva: <CopyValue value={r.reservation_code} label="Código copiado" className="font-medium text-foreground">{r.reservation_code}</CopyValue>
                         </div>
                       )}
 
