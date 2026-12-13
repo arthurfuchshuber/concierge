@@ -6,6 +6,14 @@
 export type Cell = string | number | null;
 export type Sheet = { nome: string; colunas: string[]; linhas: Cell[][] };
 
+// CARIMBO FORENSE (Fase 48, 13/12/2026): todo arquivo exportado diz quem gerou e quando. PDF = rodapé em
+// TODAS as páginas; XLSX = última linha de cada planilha + metadados do arquivo (docProps/core.xml).
+export type ExportAuthor = { userName: string; userEmail: string; generatedAt: string };
+
+export function forensicStamp(a: ExportAuthor): string {
+  return `CONFIDENCIAL \u2014 Gerado por ${a.userName} (${a.userEmail}) em ${a.generatedAt}`;
+}
+
 const enc = new TextEncoder();
 
 // CRC32 do zip
@@ -81,7 +89,7 @@ export function safeSheetName(n: string, used: Set<string>): string {
   return name;
 }
 
-function sheetXml(s: Sheet): string {
+function sheetXml(s: Sheet, stamp: string): string {
   const row = (cells: Cell[], r: number, header: boolean) =>
     `<row r="${r}">${cells
       .map((v, c) => {
@@ -91,7 +99,9 @@ function sheetXml(s: Sheet): string {
         return `<c r="${ref}"${header ? ' s="1"' : ""} t="inlineStr"><is><t xml:space="preserve">${xml(String(v))}</t></is></c>`;
       })
       .join("")}</row>`;
-  const rows = [row(s.colunas, 1, true), ...s.linhas.slice(0, 50000).map((l, i) => row(l, i + 2, false))].join("");
+  const data = s.linhas.slice(0, 50000);
+  // Linha em branco e o carimbo de autoria logo abaixo dos dados.
+  const rows = [row(s.colunas, 1, true), ...data.map((l, i) => row(l, i + 2, false)), row([stamp], data.length + 3, false)].join("");
   const widths = s.colunas
     .map((c, i) => {
       const w = Math.min(60, Math.max(10, c.length + 2, ...s.linhas.slice(0, 200).map((l) => String(l[i] ?? "").length + 2)));
@@ -101,7 +111,8 @@ function sheetXml(s: Sheet): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths}</cols><sheetData>${rows}</sheetData></worksheet>`;
 }
 
-export function buildXlsx(sheets: Sheet[]): Uint8Array {
+export function buildXlsx(sheets: Sheet[], author: ExportAuthor): Uint8Array {
+  const stamp = forensicStamp(author);
   const used = new Set<string>();
   const list = (sheets.length ? sheets : [{ nome: "Planilha", colunas: ["Sem dados"], linhas: [] }]).slice(0, 20).map((s) => ({
     ...s,
@@ -111,9 +122,13 @@ export function buildXlsx(sheets: Sheet[]): Uint8Array {
   return zipStore([
     f(
       "[Content_Types].xml",
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${list.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${list.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`,
     ),
-    f("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    f("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`),
+    f(
+      "docProps/core.xml",
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>${xml(author.userEmail)}</dc:creator><cp:lastModifiedBy>${xml(author.userEmail)}</cp:lastModifiedBy><dc:description>${xml(stamp)}</dc:description><cp:keywords>CONFIDENCIAL</cp:keywords><dcterms:created xsi:type="dcterms:W3CDTF">${xml(isoOrNow(author.generatedAt))}</dcterms:created></cp:coreProperties>`,
+    ),
     f(
       "xl/workbook.xml",
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${list.map((s, i) => `<sheet name="${xml(s.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`,
@@ -126,8 +141,14 @@ export function buildXlsx(sheets: Sheet[]): Uint8Array {
       "xl/styles.xml",
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
     ),
-    ...list.map((s, i) => f(`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s))),
+    ...list.map((s, i) => f(`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s, stamp))),
   ]);
+}
+
+/** `dcterms:created` exige data ISO; o carimbo legível pode vir em pt-BR, então cai no instante atual. */
+function isoOrNow(v: string): string {
+  const t = Date.parse(v);
+  return (Number.isFinite(t) ? new Date(t) : new Date()).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 // ─────────────────────────── PDF ───────────────────────────
@@ -141,7 +162,8 @@ function winAnsi(s: string): string {
     const c = ch.codePointAt(0)!;
     if (c === 0x2019 || c === 0x2018) o += "'";
     else if (c === 0x201c || c === 0x201d) o += '"';
-    else if (c === 0x2013 || c === 0x2014 || c === 0x2212) o += "-";
+    else if (c === 0x2014) o += String.fromCharCode(0x97); // travessão = 0x97 no WinAnsi
+    else if (c === 0x2013 || c === 0x2212) o += "-";
     else if (c === 0x2022) o += "-";
     else if (c >= 32 && c <= 255) o += ch;
     else if (c === 9 || c === 10) o += " ";
@@ -166,7 +188,7 @@ function wrap(text: string, max: number): string[] {
   return out;
 }
 
-export function buildPdf(titulo: string, secoes: PdfSection[], geradoEm: string): Uint8Array {
+export function buildPdf(titulo: string, secoes: PdfSection[], geradoEm: string, author: ExportAuthor): Uint8Array {
   const W = 595;
   const H = 842;
   const M = 48;
@@ -199,6 +221,9 @@ export function buildPdf(titulo: string, secoes: PdfSection[], geradoEm: string)
       for (const r of rows.slice(1)) put(fmt(r), 8.5, "F3", 11);
     }
   }
+  // Rodapé forense em TODAS as páginas (abaixo da margem de conteúdo, que nunca chega a y < M).
+  const footer = forensicStamp(author);
+  for (const p of pages) p.push(`BT /F1 7.5 Tf ${M} 26 Td (${pdfStr(footer.length > 140 ? `${footer.slice(0, 139)}...` : footer)}) Tj ET`);
   const objs: string[] = [];
   const add = (b: string) => (objs.push(b), objs.length);
   add("<< /Type /Catalog /Pages 2 0 R >>");

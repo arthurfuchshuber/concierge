@@ -66,14 +66,15 @@ describe("ferramentas de escrita do Copiloto", () => {
 });
 
 import { buildPdf, buildXlsx } from "../export-files";
+const AUTOR = { userName: "Ana", userEmail: "ana@exemplo.com", generatedAt: "13/12/2026 14:00" };
 describe("arquivos de exportação", () => {
   it("xlsx começa com assinatura de zip e traz o conteúdo", () => {
-    const b = buildXlsx([{ nome: "A/B:C", colunas: ["x"], linhas: [["ção", 1]] }]);
+    const b = buildXlsx([{ nome: "A/B:C", colunas: ["x"], linhas: [["ção", 1]] }], AUTOR);
     expect(Array.from(b.slice(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04]);
     expect(new TextDecoder().decode(b)).toContain("sheet1.xml");
   });
   it("pdf tem cabeçalho e fim válidos, com acento e parênteses escapados", () => {
-    const s = new TextDecoder("latin1").decode(buildPdf("Título (x)", [{ texto: "ação" }], "hoje"));
+    const s = new TextDecoder("latin1").decode(buildPdf("Título (x)", [{ texto: "ação" }], "hoje", AUTOR));
     expect(s.startsWith("%PDF-1.4")).toBe(true);
     expect(s.trimEnd().endsWith("%%EOF")).toBe(true);
     expect(s).toContain("Título \\(x\\)");

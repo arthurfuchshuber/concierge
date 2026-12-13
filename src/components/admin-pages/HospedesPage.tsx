@@ -17,6 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { listOwnerGuestForms, savePortariaEmail } from "@/lib/guide-access-admin.functions";
 import { toast } from "sonner";
 import { CopyButton } from "@/components/CopyButton";
+import { SensitiveMaskedField } from "@/components/ds/SensitiveMaskedField";
 import { openHandoffDock } from "@/lib/handoff-dock";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { PageHeader } from "@/components/ds/PageHeader";
@@ -215,8 +216,16 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
                       </div>
                       {r.owner_name ? <div className="truncate text-[13px] font-semibold text-muted-foreground">{r.owner_name}</div> : null}
                     </div>
-                    <div className="ds-meta hidden truncate sm:block">
-                      {r.guest_phone ? `${r.guest_phone_country ?? ""} ${r.guest_phone}` : "—"}
+                    <div className="ds-meta hidden min-w-0 select-none truncate sm:block">
+                      <SensitiveMaskedField
+                        value={r.guest_phone}
+                        kind="phone"
+                        entityType="guide_access_logs"
+                        entityId={r.id}
+                        field="guest_phone"
+                        format={(v) => `${r.guest_phone_country ?? ""} ${v}`.trim()}
+                        copyLabel="Telefone copiado"
+                      />
                     </div>
                     {/* Data na cor de ESTADO, como em todo card do sistema (card-colors.ts). */}
                     <div className={`ds-meta hidden sm:block ${r.checkin_date >= todayISO ? periodColorClass({ kind: "checkin" }) : ""}`}>
@@ -232,8 +241,18 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
                         </div>
                       )}
                       {r.guest_phone && (
-                        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                          <Phone className="size-4" /> Telefone: <span className="font-medium text-foreground">{r.guest_phone_country ?? ""} {r.guest_phone}</span>
+                        <div className="flex select-none items-center gap-2 text-[13px] text-muted-foreground">
+                          <Phone className="size-4" /> Telefone:{" "}
+                          <SensitiveMaskedField
+                            value={r.guest_phone}
+                            kind="phone"
+                            entityType="guide_access_logs"
+                            entityId={r.id}
+                            field="guest_phone"
+                            format={(v) => `${r.guest_phone_country ?? ""} ${v}`.trim()}
+                            copyLabel="Telefone copiado"
+                            className="font-medium text-foreground"
+                          />
                         </div>
                       )}
                       {r.reservation_code && (
@@ -261,10 +280,22 @@ export function HospedesPage({ embedded = false }: { embedded?: boolean } = {}) 
                           <FileText className="mt-1.5 size-4 shrink-0 text-muted-foreground" />
                           <div className="min-w-0 flex-1 space-y-1.5">
                             {r.guest_documents.map((d, i) => (
-                              <div key={i} className="flex flex-wrap items-center gap-2 rounded-[10px] bg-foreground/[0.04] px-3 py-2 text-xs text-foreground">
+                              <div key={i} className="flex select-none flex-wrap items-center gap-2 rounded-[10px] bg-foreground/[0.04] px-3 py-2 text-xs text-foreground">
                                 <span>{d.guest_name ?? r.guest_name}</span>
                                 {d.doc_type && <span className="text-muted-foreground">· {d.doc_type}</span>}
-                                {d.doc_number && <span className="text-muted-foreground">· {d.doc_number}</span>}
+                                {d.doc_number && (
+                                  <span className="inline-flex items-center gap-1 text-muted-foreground">
+                                    ·{" "}
+                                    <SensitiveMaskedField
+                                      value={d.doc_number}
+                                      kind="document"
+                                      entityType="guide_access_logs"
+                                      entityId={r.id}
+                                      field={`guest_document_${i}`}
+                                      copyLabel="Documento copiado"
+                                    />
+                                  </span>
+                                )}
                                 {d.file_url && (
                                   <a href={d.file_url} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-1 text-accent hover:underline">
                                     <Download className="size-3.5" /> Baixar

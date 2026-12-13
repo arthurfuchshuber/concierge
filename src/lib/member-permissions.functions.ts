@@ -17,6 +17,7 @@ export const MEMBER_PERMISSIONS = [
   "clients_manage",
   "trial_manage",
   "pricing_override",
+  "financial_view",
 ] as const;
 export type MemberPermission = (typeof MEMBER_PERMISSIONS)[number];
 
@@ -38,6 +39,7 @@ const DEFAULTS: Record<MemberPermission, boolean> = {
   clients_manage: false,
   trial_manage: false,
   pricing_override: false,
+  financial_view: false,
 };
 
 export type PermissionArea = "library" | "ai" | "chat" | "operation" | "guests";
@@ -133,6 +135,13 @@ export const PERMISSION_META: Record<
     description: "Personalizar o valor da recorrência.",
     group: "admin",
   },
+  // Fase 48 (13/12/2026): ver CPF/CNPJ, Pix e dados bancários inteiros de proprietários e prestadores.
+  // Sem concessão (e enquanto o banco não conhecer o valor) o servidor sempre devolve mascarado.
+  financial_view: {
+    label: "Ver dados financeiros",
+    description: "Ver CPF/CNPJ, chave Pix e dados bancários completos de proprietários e prestadores.",
+    group: "admin",
+  },
 };
 
 /**
@@ -154,6 +163,7 @@ export const PERMISSION_FEATURE: Record<MemberPermission, keyof PlanFeatures | n
   clients_manage: null,
   trial_manage: null,
   pricing_override: null,
+  financial_view: null,
 };
 
 // Owner lists team members + full permission matrix
@@ -288,7 +298,7 @@ export const updateMemberPermission = createServerFn({ method: "POST" })
 
     const { error } = await supabase
       .from("account_member_permissions")
-      .upsert(rowsToUpsert, { onConflict: "owner_id,member_user_id,permission" });
+      .upsert(rowsToUpsert as never, { onConflict: "owner_id,member_user_id,permission" });
     if (error) throw new Error(error.message);
 
     // Audit Trail: quem alterou, qual permissão, quem foi afetado, antes/depois.

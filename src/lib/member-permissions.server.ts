@@ -15,6 +15,7 @@ const MEMBER_PERMISSION_DEFAULTS: Record<MemberPermission, boolean> = {
   clients_manage: false,
   trial_manage: false,
   pricing_override: false,
+  financial_view: false,
 };
 
 /**
@@ -58,10 +59,36 @@ export async function requireMemberPermission(
     .select("granted")
     .eq("owner_id", ownerId)
     .eq("member_user_id", userId)
-    .eq("permission", permission)
+    .eq("permission", permission as never)
     .maybeSingle();
   if (rowError) throw new Error("Não foi possível validar as permissões.");
 
   const granted = row ? !!row.granted : MEMBER_PERMISSION_DEFAULTS[permission];
   if (!granted) throw new Error("Sem permissão para esta ação.");
+}
+
+/**
+ * Fase 48: versão que NÃO lança. `true` só com prova: o titular sempre passa; membro só se o banco confirmar
+ * (`has_member_permission`). Qualquer erro (rede, permissão que o banco ainda não conhece) = `false`
+ * (falha fechada, sem cair em padrão nenhum).
+ */
+export async function hasMemberPermission(
+  supabase: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> },
+  userId: string,
+  ownerId: string,
+  permission: MemberPermission,
+): Promise<boolean> {
+  if (!userId || !ownerId) return false;
+  if (userId === ownerId) return true;
+  try {
+    const { data, error } = await supabase.rpc("has_member_permission", {
+      _user_id: userId,
+      _owner_id: ownerId,
+      _permission: permission,
+    });
+    return !error && data === true;
+  } catch {
+    /* silent — a failed permission lookup is treated as "not granted" (fail-closed) */
+    return false;
+  }
 }

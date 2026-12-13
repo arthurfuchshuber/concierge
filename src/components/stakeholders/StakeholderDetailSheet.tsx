@@ -61,6 +61,8 @@ import { getStakeholderIntegrationFeed } from "@/lib/stakeholder-feed.functions"
 import { getStakeholderSystemTrail } from "@/lib/stakeholder-trail.functions";
 import { getClicksignDocumentFile, extractClicksignPartyData } from "@/lib/clicksign.functions";
 import { CopyButton } from "@/components/CopyButton";
+import { SensitiveMaskedField } from "@/components/ds/SensitiveMaskedField";
+import { isMaskedValue } from "@/lib/pii-mask";
 import { getStakeholderAccess } from "@/lib/stakeholder-access.functions";
 import { UserAccess } from "@/components/admin-pages/PermissionCenterPage";
 import { listProviderCategories } from "@/lib/provider-categories.functions";
@@ -913,7 +915,22 @@ export function StakeholderDetailSheet({
                   { l: "Nome completo", v: row.name, wide: true },
                   row.trade_name ? { l: "Nome fantasia", v: row.trade_name, wide: true } : null,
                   row.doc
-                    ? { l: String(row.doc_type ?? "cpf").toUpperCase(), v: formatTaxId(row.doc) }
+                    ? {
+                        l: String(row.doc_type ?? "cpf").toUpperCase(),
+                        v: String(row.doc),
+                        // Fase 48: mascarado por padrão; revelar grava `pii.reveal` (vem mascarado sem `financial_view`).
+                        node: (
+                          <SensitiveMaskedField
+                            value={String(row.doc)}
+                            kind="taxId"
+                            entityType={kind === "owner" ? "property_owners" : "service_providers"}
+                            entityId={String(row.id)}
+                            field="doc"
+                            format={(v) => (isMaskedValue(v) ? v : formatTaxId(v))}
+                            copyLabel="Documento copiado"
+                          />
+                        ),
+                      }
                     : null,
                   row.birth_date
                     ? {
@@ -927,16 +944,16 @@ export function StakeholderDetailSheet({
                     ? { l: "Telefone", v: formatIntlPhone(row.phone, row.phone_country) }
                     : null,
                   row.email ? { l: "E-mail", v: row.email } : null,
-                ] as Array<{ l: string; v: string; wide?: boolean } | null>
+                ] as Array<{ l: string; v: string; wide?: boolean; node?: React.ReactNode } | null>
               )
-                .filter((x): x is { l: string; v: string; wide?: boolean } => !!x && !!x.v)
+                .filter((x): x is { l: string; v: string; wide?: boolean; node?: React.ReactNode } => !!x && !!x.v)
                 .map((f) => (
                   <div key={f.l} className={`min-w-0 ${f.wide ? "col-span-2" : ""}`}>
                     <p className="ds-eyebrow mb-1.5 text-[10.5px] tracking-[0.2em] text-[color:var(--faint)]">
                       {f.l}
                     </p>
                     <p className="break-words text-[13px] font-medium leading-[1.4] text-foreground">
-                      {f.v}
+                      {f.node ?? f.v}
                     </p>
                   </div>
                 ))}
@@ -1753,12 +1770,17 @@ export function StakeholderDetailSheet({
               <Field label="Categorias de serviço" value={categoryLabels.join(", ")} />
             )}
             {row.doc && (
-              <Field
-                label={String(row.doc_type ?? "cpf").toUpperCase()}
-                value={formatTaxId(row.doc)}
-                mono
-                copy={formatTaxId(row.doc)}
-              />
+              <Field label={String(row.doc_type ?? "cpf").toUpperCase()} mono>
+                <SensitiveMaskedField
+                  value={String(row.doc)}
+                  kind="taxId"
+                  entityType={kind === "owner" ? "property_owners" : "service_providers"}
+                  entityId={String(row.id)}
+                  field="doc"
+                  format={(v) => (isMaskedValue(v) ? v : formatTaxId(v))}
+                  copyLabel="Documento copiado"
+                />
+              </Field>
             )}
             {row.email && (
               <Field label="E-mail" copy={row.email}>

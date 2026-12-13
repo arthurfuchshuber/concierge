@@ -3,6 +3,7 @@
 // que pode ser falta de acesso. Nenhuma devolve segredo (senha de fechadura, portão, Wi-Fi, PIN): essas colunas nem são
 // selecionadas. Nenhuma importa o cliente administrativo (`assistant-governance.test.ts` confere).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import { withPiiRedaction } from "./pii-redaction";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { buildDisputeDossier } from "./dispute-dossier";
@@ -99,6 +100,11 @@ export function weatherAlerts(day: {
 }
 
 export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentTool[] {
+  // Fase 48: nenhuma consulta devolve CPF/CNPJ, Pix, senhas ou telefone completo ao modelo.
+  return buildReadOnlyAssistantToolsRaw(ctx).map(withPiiRedaction);
+}
+
+function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] {
   const db = ctx.supabase as unknown as AnyClient;
   const visible = new Set(ctx.propertyIds);
   const notVisible = {
