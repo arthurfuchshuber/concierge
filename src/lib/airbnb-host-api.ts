@@ -335,28 +335,36 @@ export function hostListingFromChannexDetails(listingId: string, json: unknown, 
   return parseHostListing(listingId, { listing: l, descriptions, rooms: { listing_rooms: rooms }, photos: { listing_photos: images } }, now);
 }
 
-/** Tipos oficiais de tarefa de saída do Airbnb, na ordem em que a tela do anúncio mostra. */
-export const CHECKOUT_TASK_TYPES = ["GATHER_TOWELS", "THROW_TRASH", "TURN_OFF_APPLIANCES", "LOCK_UP", "RETURN_KEYS", "STRIP_BEDS", "WASH_DISHES"] as const;
+/**
+ * Chaves oficiais de tarefa de saída no envio ao Airbnb (`update_checkout_tasks`), confirmadas pelo suporte da Channex
+ * em 13/12/2026: sempre em snake_case minúsculo. `additional_requests` é o texto livre e vem por último.
+ */
+export const CHECKOUT_TASK_TYPES = ["return_keys", "turn_things_off", "throw_trash", "lock_up", "gather_towels"] as const;
+export const CHECKOUT_ADDITIONAL_REQUESTS = "additional_requests";
 
 /**
  * Monta as tarefas de saída para o envio ao Airbnb (`update_checkout_tasks`) a partir das linhas do Dossiê: cada linha
  * que é o rótulo de uma tarefa oficial liga aquele tipo (`is_present: true`); as oficiais ausentes ficam desligadas; o
- * resto vira o texto livre de `ADDITIONAL_REQUESTS`. Mesmo formato que a leitura devolve (`{ TIPO: { is_present, task_detail } }`).
+ * resto vira o texto livre de `additional_requests`. Formato `{ chave_minuscula: { is_present, task_detail } }`.
+ * Outras chaves que o anúncio já tenha (lidas do Airbnb) em minúsculas e com rótulo conhecido continuam valendo
+ * (ex.: `strip_beds`), desde que o rótulo não seja o de uma chave oficial; nomes antigos em maiúsculas não são reenviados.
  */
 export function buildCheckoutTasksPayload(
   lines: string[],
   current?: unknown,
 ): Record<string, { is_present: boolean; task_detail?: string }> {
   const norm = (t: string) => t.trim().toLowerCase().replace(/[.;!]+$/, "");
-  // Os tipos que o próprio anúncio já usa (lidos do Airbnb) têm preferência sobre os nomes padrão do mesmo rótulo
-  // (ex.: TURN_THINGS_OFF × TURN_OFF_APPLIANCES), para o envio falar a mesma língua da leitura.
-  const known = current && typeof current === "object" && !Array.isArray(current)
-    ? Object.keys(current as Record<string, unknown>).map((k) => k.toUpperCase()).filter((k) => k !== "ADDITIONAL_REQUESTS" && CHECKOUT_TASK_LABEL[k])
-    : [];
+  const labelOf = (k: string) => CHECKOUT_TASK_LABEL[k.toUpperCase()];
   const byLabel = new Map<string, string>();
-  for (const k of CHECKOUT_TASK_TYPES) byLabel.set(norm(CHECKOUT_TASK_LABEL[k] ?? humanize(k)), k);
-  for (const k of known) byLabel.set(norm(CHECKOUT_TASK_LABEL[k]!), k);
-  const types = [...new Set(byLabel.values())];
+  for (const k of CHECKOUT_TASK_TYPES) byLabel.set(norm(labelOf(k)!), k);
+  const extraTypes =
+    current && typeof current === "object" && !Array.isArray(current)
+      ? Object.keys(current as Record<string, unknown>).filter(
+          (k) => /^[a-z][a-z0-9_]*$/.test(k) && k !== CHECKOUT_ADDITIONAL_REQUESTS && labelOf(k) && !byLabel.has(norm(labelOf(k)!)),
+        )
+      : [];
+  for (const k of extraTypes) byLabel.set(norm(labelOf(k)!), k);
+  const types = [...CHECKOUT_TASK_TYPES, ...new Set(extraTypes)];
   const present = new Set<string>();
   const extra: string[] = [];
   for (const raw of lines) {
@@ -369,7 +377,7 @@ export function buildCheckoutTasksPayload(
   }
   const out: Record<string, { is_present: boolean; task_detail?: string }> = {};
   for (const k of types) out[k] = { is_present: present.has(k) };
-  out.ADDITIONAL_REQUESTS = extra.length ? { is_present: true, task_detail: extra.join("\n").slice(0, 2000) } : { is_present: false };
+  out[CHECKOUT_ADDITIONAL_REQUESTS] = extra.length ? { is_present: true, task_detail: extra.join("\n").slice(0, 2000) } : { is_present: false };
   return out;
 }
 
