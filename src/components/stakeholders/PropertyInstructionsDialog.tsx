@@ -84,9 +84,9 @@ export function PropertyInstructionsDialog({
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="text-[12px] font-medium text-muted-foreground">
-                        {isIn ? "Horário de Entrada" : "Horário de Saída"}
+                        {isIn ? "Check-In" : "Checkout"}
                       </div>
-                      <div className="truncate font-display text-[15px] font-bold">
+                      <div className="truncate text-[13px] font-normal text-muted-foreground">
                         {time ? (isIn ? `A partir das ${time}` : `Até às ${time}`) : "Não informado"}
                       </div>
                     </div>
