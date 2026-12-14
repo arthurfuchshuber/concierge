@@ -30,6 +30,7 @@ import { LockedHint } from "@/components/ds/LockedHint";
 import { SelectField } from "@/components/onboarding/fields";
 import {
   AfterCard,
+  AirbnbLockNote,
   ButtonPair,
   DividedList,
   PrimaryButton,
@@ -38,6 +39,7 @@ import {
   SearchField,
   SecondaryButton,
   SupportNote,
+  WithBack,
 } from "@/components/onboarding/ui";
 import { activateProperties } from "@/lib/billing/billing.functions";
 import { bulkUpdateProperties } from "@/lib/properties.functions";
@@ -148,18 +150,11 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
             A partir da ativação, o ConciergeIA assume o atendimento, a limpeza e as senhas. A cobrança proporcional até o dia 25 começa agora.
           </DialogDescription>
         </div>
-        <ButtonPair
-          primary={
-            <PrimaryButton icon={Power} loading={activating} onClick={() => confirmIds && doActivate(confirmIds)}>
-              Ativar
-            </PrimaryButton>
-          }
-          secondary={
-            <SecondaryButton disabled={activating} onClick={() => setConfirmIds(null)}>
-              Voltar
-            </SecondaryButton>
-          }
-        />
+        <WithBack onBack={() => setConfirmIds(null)} backDisabled={activating}>
+          <PrimaryButton icon={Power} loading={activating} onClick={() => confirmIds && doActivate(confirmIds)}>
+            Ativar
+          </PrimaryButton>
+        </WithBack>
       </DialogContent>
     </Dialog>
   );
@@ -185,7 +180,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
   const many = list.length > 1;
   const back = many ? () => { setSel(null); setView("lista"); } : null;
 
-  if (item && view === "acesso") return <Acesso item={item} onSaved={() => setView("checklist")} />;
+  if (item && view === "acesso") return <Acesso item={item} onSaved={() => setView("checklist")} onBack={back} />;
   if (item && view === "info") return <InfoImovel item={item} onBack={() => setView("checklist")} />;
   if (item && view === "checklist")
     return (
@@ -273,7 +268,7 @@ function CodeField({ icon: Icon, label, value, onChange }: { icon: React.Compone
 }
 
 /** 9.0 / 9.0b: como o hóspede entra no imóvel. */
-function Acesso({ item, onSaved }: { item: SetupItem; onSaved: () => void }) {
+function Acesso({ item, onSaved, onBack }: { item: SetupItem; onSaved: () => void; /** Só com vários imóveis: volta à lista (9.0a). */ onBack: (() => void) | null }) {
   const getFn = useServerFn(getAccessSetup);
   const saveFn = useServerFn(saveAccessSetup);
   const qc = useQueryClient();
@@ -314,19 +309,14 @@ function Acesso({ item, onSaved }: { item: SetupItem; onSaved: () => void }) {
     }
   }
 
+  const salvarBtn = (
+    <PrimaryButton onClick={salvar} loading={busy}>
+      Salvar e continuar
+    </PrimaryButton>
+  );
   const lockedBox = "rounded-[14px] bg-foreground/[0.05] text-[13px] font-normal leading-[1.6] text-muted-foreground";
   return (
     <>
-      <InfoTitle
-        title="Acesso do Hóspede ao Imóvel"
-        short="Acesso ao Imóvel"
-        info={
-          codigos
-            ? "Importamos direto do Airbnb o acesso e o Wi-Fi. Se tiver, informe os códigos de entrada."
-            : "Importamos direto do seu anúncio no Airbnb as instruções de acesso e o Wi-Fi. Confira se está tudo certo."
-        }
-        raw
-      />
       <PropertyHead item={d} />
       <div className="grid gap-2.5">
         <SecTitle title="Como o hóspede entra">{d.methodFromAirbnb ? <SyncedDot /> : null}</SecTitle>
@@ -412,25 +402,15 @@ function Acesso({ item, onSaved }: { item: SetupItem; onSaved: () => void }) {
           </LockedHint>
         </div>
       </div>
-      <ButtonPair
-        primary={
-          <PrimaryButton onClick={salvar} loading={busy}>
-            Salvar e continuar
-          </PrimaryButton>
-        }
-        secondary={
-          <SecondaryButton
-            icon={ExternalLink}
-            disabled={!d.airbnbUrl}
-            onClick={() => d.airbnbUrl && window.open(d.airbnbUrl, "_blank", "noopener,noreferrer")}
-          >
-            Alterar no Airbnb
-          </SecondaryButton>
-        }
-      />
-      <SupportNote icon={Info}>
-        {codigos ? "O que veio do Airbnb só muda no anúncio. Os códigos só são enviados ao hóspede no dia da chegada." : "O que veio do Airbnb só muda no anúncio."}
-      </SupportNote>
+      <AirbnbLockNote />
+      {onBack ? (
+        <WithBack onBack={onBack} backDisabled={busy}>
+          {salvarBtn}
+        </WithBack>
+      ) : (
+        salvarBtn
+      )}
+      {codigos ? <SupportNote icon={Info}>Os códigos só são enviados ao hóspede no dia da chegada.</SupportNote> : null}
     </>
   );
 }
@@ -599,7 +579,9 @@ function Checklist({
         </div>
       </div>
       {onTrocar ? (
-        <ButtonPair primary={ativar} secondary={<SecondaryButton outline onClick={onTrocar}>Trocar de imóvel</SecondaryButton>} />
+        <WithBack onBack={onTrocar}>
+          <ButtonPair primary={ativar} secondary={<SecondaryButton outline onClick={onTrocar}>Trocar de imóvel</SecondaryButton>} />
+        </WithBack>
       ) : (
         ativar
       )}

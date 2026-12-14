@@ -5,7 +5,7 @@ import { AlertTriangle, Check, ExternalLink, Home, Link2, Loader2, Plus, Power, 
 import { toast } from "sonner";
 import { InfoTitle } from "@/components/ds/InfoTitle";
 import { SelectField } from "@/components/onboarding/fields";
-import { AccountLine, ButtonPair, PrimaryButton, SecondaryButton, StatusBadge } from "@/components/onboarding/ui";
+import { AccountLine, ButtonPair, PrimaryButton, SecondaryButton, StatusBadge, WithBack } from "@/components/onboarding/ui";
 import { detectAirbnbConnection, startAirbnbConnect } from "@/lib/airbnb-account.functions";
 import { chooseOnboardingMode, type OnboardingState } from "@/lib/onboarding.functions";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
@@ -45,13 +45,27 @@ function anuncios(n: number | null) {
   return `${n} ${n === 1 ? "anúncio encontrado" : "anúncios encontrados"}`;
 }
 
-export function StepAirbnb({ state, onModeChosen }: { state: OnboardingState; onModeChosen: () => void }) {
+export function StepAirbnb({
+  state,
+  onModeChosen,
+  onBack,
+  start = null,
+}: {
+  state: OnboardingState;
+  onModeChosen: () => void;
+  /** Voltar da 7.1: volta ao "Cartão de Crédito OK" (5.1). */
+  onBack: () => void;
+  /** "modo": abre direto na 7.5 (Voltar da 8.1). */
+  start?: "modo" | null;
+}) {
   const startFn = useServerFn(startAirbnbConnect);
   const detectFn = useServerFn(detectAirbnbConnection);
   const modeFn = useServerFn(chooseOnboardingMode);
   const qc = useQueryClient();
   const accounts = state.airbnbAccounts;
-  const [view, setView] = React.useState<View>(accounts.length ? "conectada" : "inicio");
+  const [view, setView] = React.useState<View>(start === "modo" && accounts.length ? "modo" : accounts.length ? "conectada" : "inicio");
+  // Voltar da 7.4b mostra a 7.4 da conta mais recente.
+  const [single, setSingle] = React.useState(false);
   const [busy, setBusy] = React.useState<"open" | "copy" | "mode" | null>(null);
   const [baseline, setBaseline] = React.useState<string[]>([]);
   const [url, setUrl] = React.useState<string | null>(null);
@@ -125,6 +139,7 @@ export function StepAirbnb({ state, onModeChosen }: { state: OnboardingState; on
         }
         stopped = true;
         setNewId(r.found.channelId);
+        setSingle(false);
         await qc.invalidateQueries({ queryKey: ["onboarding-state"] });
         setView("conectada");
       } catch {
@@ -284,16 +299,28 @@ export function StepAirbnb({ state, onModeChosen }: { state: OnboardingState; on
             );
           })}
         </div>
-        <PrimaryButton onClick={saveMode} loading={busy === "mode"}>
-          Continuar
-        </PrimaryButton>
+        <WithBack onBack={() => setView("conectada")} backDisabled={busy === "mode"}>
+          <PrimaryButton onClick={saveMode} loading={busy === "mode"}>
+            Continuar
+          </PrimaryButton>
+        </WithBack>
       </>
     );
   }
 
   if (view === "conectada" && accounts.length > 0) {
-    const several = accounts.length > 1;
-    const one = accounts[0];
+    const pair = (
+      <ButtonPair
+        primary={<PrimaryButton onClick={continuar}>Continuar</PrimaryButton>}
+        secondary={
+          <SecondaryButton icon={Plus} onClick={() => begin(false)} loading={busy === "open"}>
+            Conectar outra conta
+          </SecondaryButton>
+        }
+      />
+    );
+    const several = accounts.length > 1 && !single;
+    const one = (single ? (accounts.find((a) => a.channelId === newId) ?? accounts[accounts.length - 1]) : null) ?? accounts[0];
     return (
       <>
         <div className="grid justify-items-center gap-3 pb-1 pt-2 text-center md:pt-4">
@@ -340,14 +367,11 @@ export function StepAirbnb({ state, onModeChosen }: { state: OnboardingState; on
             </>
           )}
         </div>
-        <ButtonPair
-          primary={<PrimaryButton onClick={continuar}>Continuar</PrimaryButton>}
-          secondary={
-            <SecondaryButton icon={Plus} onClick={() => begin(false)} loading={busy === "open"}>
-              Conectar outra conta
-            </SecondaryButton>
-          }
-        />
+        {several ? (
+          <WithBack onBack={() => setSingle(true)}>{pair}</WithBack>
+        ) : (
+          pair
+        )}
       </>
     );
   }
@@ -368,18 +392,20 @@ export function StepAirbnb({ state, onModeChosen }: { state: OnboardingState; on
           </div>
         ))}
       </div>
-      <ButtonPair
-        primary={
-          <PrimaryButton icon={ExternalLink} onClick={() => begin(false)} loading={busy === "open"}>
-            Continuar com o Airbnb
-          </PrimaryButton>
-        }
-        secondary={
-          <SecondaryButton icon={Link2} onClick={() => begin(true)} loading={busy === "copy"}>
-            Copiar link de conexão
-          </SecondaryButton>
-        }
-      />
+      <WithBack onBack={onBack}>
+        <ButtonPair
+          primary={
+            <PrimaryButton icon={ExternalLink} onClick={() => begin(false)} loading={busy === "open"}>
+              Continuar com o Airbnb
+            </PrimaryButton>
+          }
+          secondary={
+            <SecondaryButton icon={Link2} onClick={() => begin(true)} loading={busy === "copy"}>
+              Copiar link de conexão
+            </SecondaryButton>
+          }
+        />
+      </WithBack>
     </>
   );
 }

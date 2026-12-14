@@ -48,6 +48,8 @@ export function OnboardingJourney({ email, onSignOut, page }: { email: string; o
   const stateFn = useServerFn(getOnboardingState);
   const q = useQuery({ queryKey: ["onboarding-state"], queryFn: () => stateFn(), staleTime: 0 });
   const [stage, setStage] = React.useState<Stage | null>(null);
+  // Voltar da 8.1 reabre a 7.5 (modo de operação) dentro da etapa do Airbnb.
+  const [airbnbStart, setAirbnbStart] = React.useState<"modo" | null>(null);
 
   // Retorno da autorização do Airbnb (?airbnb=conectado|falhou): avisa a aba do passo a passo e limpa o endereço.
   // Esta aba segue a jornada pelo estado do servidor (com a conta já conectada, abre direto na 7.4).
@@ -102,7 +104,7 @@ export function OnboardingJourney({ email, onSignOut, page }: { email: string; o
           {current === "dados" ? (
             <StepSeusDados email={email} onDone={advance} />
           ) : current === "pagamento" ? (
-            <StepPagamento onValidated={advance} />
+            <StepPagamento onValidated={advance} onBack={() => setStage("dados")} />
           ) : current === "cartaoOk" ? (
             <CartaoOk
               onContinue={() => {
@@ -115,9 +117,25 @@ export function OnboardingJourney({ email, onSignOut, page }: { email: string; o
               }}
             />
           ) : current === "airbnb" ? (
-            <StepAirbnb state={q.data} onModeChosen={advance} />
+            <StepAirbnb
+              key={airbnbStart ?? "inicio"}
+              state={q.data}
+              start={airbnbStart}
+              onModeChosen={() => {
+                setAirbnbStart(null);
+                void advance();
+              }}
+              onBack={() => setStage("cartaoOk")}
+            />
           ) : current === "importar" ? (
-            <StepImportar state={q.data} onDone={advance} />
+            <StepImportar
+              state={q.data}
+              onDone={advance}
+              onBack={() => {
+                setAirbnbStart("modo");
+                setStage("airbnb");
+              }}
+            />
           ) : (
             <StepConfigurar onActivated={advance} />
           )}
