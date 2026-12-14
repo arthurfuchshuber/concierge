@@ -432,9 +432,9 @@ export function ReservationJourneyDialog({
             {/* CARTÃO DO MOMENTO */}
             <div
               data-clip-row
-              className="relative mt-[18px] h-auto snap-start overflow-hidden rounded-[12px] border border-foreground/[0.07] bg-[var(--card-surface)] py-3 pl-4 pr-3.5"
+              className="relative mt-[18px] h-auto snap-start rounded-[12px] border border-foreground/[0.07] bg-[var(--card-surface)] py-3 pl-4 pr-3.5"
             >
-              <span aria-hidden className="absolute inset-y-0 left-0 w-[3px]" style={{ background: now.bar }} />
+              <span aria-hidden className="edge-bar-b" style={{ background: now.bar }} />
               <div className="flex items-start justify-between gap-3">
                 <span className="min-w-0 truncate text-sm font-bold leading-[18px]">{now.title}</span>
                 {now.since && (

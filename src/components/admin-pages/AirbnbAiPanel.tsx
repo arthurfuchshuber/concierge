@@ -257,7 +257,7 @@ function ListingCard({
       <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[12px]">
         <span
           className={cn(
-            "absolute inset-y-0 left-0 w-[3px]",
+            "edge-bar",
             on ? "bg-success" : "bg-muted-foreground/30",
           )}
         />

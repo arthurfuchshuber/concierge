@@ -234,7 +234,7 @@ function ListView({
                   onClick={p.onDetails}
                   className="ds-3d relative grid min-w-0 overflow-hidden rounded-[14px] bg-card py-3 pl-[17px] pr-3.5 text-left transition-colors hover:bg-foreground/[0.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-destructive" />
+                  <span aria-hidden className="edge-bar bg-destructive [--edge-r:14px]" />
                   <span className="flex min-w-0 items-baseline gap-2">
                     <span className="min-w-0 flex-1 truncate font-display text-[14px] font-bold leading-[19px]">{p.title}</span>
                     <span
