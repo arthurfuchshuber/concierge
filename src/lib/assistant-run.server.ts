@@ -32,6 +32,10 @@ import {
   propertyFromPath,
 } from "@/lib/assistant/budget";
 import { looksLikeAction, maxStepsFor, reasoningFor } from "@/lib/assistant/reasoning";
+import { runToolWithTimeout } from "@/lib/assistant/tool-timeout";
+
+/** Retomada pedida para uma pergunta que não existe, não é desta pessoa ou não é desta conversa. */
+const RESUME_NOT_FOUND = "Não encontrei essa pergunta para continuar. Pode mandar de novo?";
 
 type AnyClient = { from: (t: string) => any };
 
@@ -105,7 +109,8 @@ export async function runAssistantTurn(params: {
   onEvent?: (event: AssistantEvent) => void;
   signal?: AbortSignal;
 }): Promise<AssistantAsk> {
-  const { data, userId } = params;
+  const { userId } = params;
+  let data = params.data;
   const db = params.supabase as unknown as AnyClient;
   const emit = (e: AssistantEvent) => {
     try {
@@ -132,6 +137,8 @@ export async function runAssistantTurn(params: {
       .maybeSingle();
     if (!owned) threadId = null;
   }
+  const resumeId = data.existingUserMessageId ?? null;
+  if (resumeId && !threadId) throw new Error(RESUME_NOT_FOUND);
   if (!threadId) {
     const { data: created, error } = await db
       .from("assistant_threads")
@@ -149,7 +156,22 @@ export async function runAssistantTurn(params: {
    * a pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do
    * turno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).
    */
-  const userMessageId = await persistUserMessage({ db, threadId, userId, message: data.message });
+  let userMessageId: string | null;
+  if (resumeId) {
+    /**
+     * RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela
+     * é DESTA pessoa e DESTA conversa (o RLS também filtra), responde ao texto GRAVADO (não ao que a tela mandou) e,
+     * se a resposta já existe (o turno anterior terminou depois que a tela desistiu de esperar), devolve a mesma
+     * resposta em vez de rodar e cobrar o turno outra vez.
+     */
+    const stored = await loadResumableQuestion({ db, threadId, userId, messageId: resumeId });
+    if (!stored) throw new Error(RESUME_NOT_FOUND);
+    if (stored.answer) return stored.answer;
+    data = { ...data, message: stored.content };
+    userMessageId = resumeId;
+  } else {
+    userMessageId = await persistUserMessage({ db, threadId, userId, message: data.message });
+  }
   const turnThreadId: string = threadId;
   try {
     return await continueTurn(turnThreadId, userMessageId);
@@ -247,6 +269,9 @@ export async function runAssistantTurn(params: {
     }
 
     const prepared: { current: PendingAction | null } = { current: null };
+    // A ação preparada que vale é a deixada por uma ferramenta que respondeu NO PRAZO: uma que estourou o prazo e
+    // terminou depois não pode pôr um cartão de confirmação na tela sem o modelo saber dele.
+    let acceptedPrepared: PendingAction | null = null;
     const baseTools = buildAssistantTools({
       supabase: params.supabase as never,
       userId,
@@ -260,7 +285,13 @@ export async function runAssistantTurn(params: {
       ...t,
       execute: async (args: Record<string, unknown>) => {
         emit({ type: "stage", label: stageLabel(t.name) });
-        return t.execute(args);
+        const out = await runToolWithTimeout(t.name, () => t.execute(args));
+        if (out.timedOut) {
+          console.warn("[assistant-run] ferramenta sem resposta no prazo", { tool: t.name });
+        } else {
+          acceptedPrepared = prepared.current;
+        }
+        return out.value;
       },
     }));
 
@@ -356,7 +387,7 @@ export async function runAssistantTurn(params: {
       userMessageId,
       answer,
       sources,
-      pendingAction: prepared.current,
+      pendingAction: acceptedPrepared,
       meta: {
         tools: run.toolCalls.map((c) => c.name),
         usage: run.usage,
@@ -365,6 +396,61 @@ export async function runAssistantTurn(params: {
       supabase: params.supabase,
     });
   }
+}
+
+/**
+ * Pergunta gravada que pode ser retomada: precisa ser `user`, desta pessoa e desta conversa. Devolve o texto
+ * gravado e, se já houver resposta do assistente depois dela, essa resposta pronta (a retomada não roda de novo).
+ */
+async function loadResumableQuestion(p: {
+  db: AnyClient;
+  threadId: string;
+  userId: string;
+  messageId: string;
+}): Promise<{ content: string; answer: AssistantAsk | null } | null> {
+  const { data: row } = await p.db
+    .from("assistant_messages")
+    .select("id, role, content, created_at")
+    .eq("id", p.messageId)
+    .eq("thread_id", p.threadId)
+    .eq("user_id", p.userId)
+    .maybeSingle();
+  const q = row as { id: string; role: string; content: string; created_at: string } | null;
+  if (!q || q.role !== "user") return null;
+  const { data: after } = await p.db
+    .from("assistant_messages")
+    .select("id, role, content, meta, created_at")
+    .eq("thread_id", p.threadId)
+    .eq("user_id", p.userId)
+    .gt("created_at", q.created_at)
+    .order("created_at", { ascending: true })
+    .limit(1);
+  type Row = {
+    id: string;
+    role: string;
+    content: string;
+    meta: Record<string, unknown> | null;
+    created_at: string;
+  };
+  const next = ((after ?? []) as Row[])[0];
+  if (!next || next.role !== "assistant") return { content: q.content, answer: null };
+  return {
+    content: q.content,
+    answer: {
+      threadId: p.threadId,
+      autoConfirm: false,
+      userMessageId: q.id,
+      message: {
+        id: next.id,
+        role: "assistant",
+        content: next.content,
+        createdAt: next.created_at,
+        sources: (next.meta?.["sources"] as AssistantSource[] | undefined) ?? [],
+        // Ação preparada não sobrevive ao turno que a propôs (mesma regra do histórico).
+        pendingAction: null,
+      },
+    },
+  };
 }
 
 /** Grava a pergunta assim que o turno começa. Devolve o id gravado, ou `null` se a gravação falhou. */
