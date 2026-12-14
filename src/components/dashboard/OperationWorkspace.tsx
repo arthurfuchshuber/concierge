@@ -10172,8 +10172,11 @@ function ArrivalCard({
                     }`}
                   >
                     <span className={`shrink-0 ${CARD_MUTED}`}>{l.label}</span>
-                    {/* Sem pontilhado em lugar nenhum (titular, 14/12/2026): só um espaçador entre rótulo e valor. */}
-                    <span aria-hidden className="min-w-3 flex-1" />
+                    {/* Pontilhado entre rótulo e valor, igual ao mockup aprovado (titular, 14/12/2026). */}
+                    <span
+                      aria-hidden
+                      className="min-w-3 flex-1 -translate-y-[3px] border-b-[1.5px] border-dotted border-muted-foreground/55"
+                    />
                     <span className="flex min-w-0 max-w-[68%] items-center gap-[7px] font-bold text-foreground">{l.value}</span>
                   </div>
                 ))}
@@ -10192,8 +10195,16 @@ function ArrivalCard({
           {finRows.map((d, i) => (
             <div key={`platform-${i}`} className="flex min-w-0 items-baseline gap-[7px] text-[11.5px]">
               <span className={`shrink-0 ${CARD_MUTED}`}>{d.label}</span>
-              <span aria-hidden className="min-w-3 flex-1" />
-              <span className="flex min-w-0 max-w-[68%] items-center gap-[7px] font-bold text-foreground">
+              <span
+                aria-hidden
+                className="min-w-3 flex-1 -translate-y-[3px] border-b-[1.5px] border-dotted border-muted-foreground/55"
+              />
+              {/* Estilo DRE: só o valor muda de cor (verde "+", vermelho "−"). */}
+              <span
+                className={`flex min-w-0 max-w-[68%] items-center gap-[7px] font-bold ${
+                  d.tone === "neg" ? "text-destructive" : d.tone === "pos" ? "text-success" : "text-foreground"
+                }`}
+              >
                 <span className="truncate">{d.value}</span>
               </span>
             </div>

@@ -14,6 +14,11 @@ export type ReservationIdentitySource = {
   status?: string | null;
   /** Payload cru da API: último recurso quando a coluna nativa vem vazia. */
   raw_payload?: unknown;
+  /** Colunas financeiras nativas (o webhook regrava a cada alteração da reserva): têm prioridade sobre o texto das notas. */
+  net_total?: number | string | null;
+  cohost_payout?: number | string | null;
+  cleaning_fee?: number | string | null;
+  channel_host_fee?: number | string | null;
 };
 
 export type ReservationIdentity = {
@@ -30,7 +35,7 @@ export type ReservationIdentity = {
   /** Mensagem/observação que o hóspede deixou na reserva (só leitura). */
   guestMessage: string | null;
   /** Dados informados pela plataforma no campo de notas ("Rótulo: valor"), já em português e sem os vazios (N/A). */
-  platformDetails: Array<{ label: string; value: string }>;
+  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" }>;
 };
 
 const CODE_RE = /^[A-Z0-9]{6,14}$/;
@@ -126,7 +131,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   // Notas da reserva: a plataforma grava texto livre do hóspede e/ou linhas "Rótulo: valor" (valores da reserva).
   // As linhas viram campos (rótulo + valor) e só entram os preenchidos; o resto é a mensagem. Texto mascarado (***) fica de fora.
   const notesRaw = [str(raw["notes"]), str(raw["raw_message"]), str(rawAttrs["notes"])].filter((t): t is string => !!t && !t.includes("***"));
-  const platformDetails: Array<{ label: string; value: string }> = [];
+  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" }> = [];
   // Valores em dinheiro no formato do sistema (R$ 1.137,60), na moeda da reserva quando ela vem no payload.
   const currency = (str(raw["currency"]) ?? str(rawAttrs["currency"]) ?? "BRL").toUpperCase();
   const money = (v: string): string => {
@@ -159,15 +164,62 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       }
     }
   }
-  const amount = (k: string): number | null => (k in finance && /^-?\d+(\.\d+)?$/.test(finance[k].trim()) ? Number(finance[k]) : null);
-  const total = amount(PAYOUT_KEY);
-  const cohost = amount(COHOST_KEY);
-  const cleaning = amount(CLEANING_KEY);
-  const fmt = (n: number) => money(n.toFixed(2));
-  if (total != null) platformDetails.push({ label: "Anfitrião", value: fmt(total - (cohost ?? 0)) });
-  if (cohost != null) platformDetails.push({ label: "Coanfitrião", value: fmt(cohost) });
-  if (cleaning != null) platformDetails.push({ label: "Taxa de limpeza", value: fmt(cleaning) });
-  if (total != null) platformDetails.push({ label: cancelled ? "Repasse por cancelamento" : "Repasse", value: fmt(total) });
+  const fromNotes = (k: string): number | null => (k in finance && /^-?\d+(\.\d+)?$/.test(finance[k].trim()) ? Number(finance[k]) : null);
+  const col = (v: unknown): number | null => {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const asNum = (v: unknown): number | null =>
+    typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null;
+  // Valores soltos do payload da reserva (Airbnb) que não viram coluna: impostos e multa ao anfitrião.
+  const rawMessage = (() => {
+    const m = raw["raw_message"];
+    if (m && typeof m === "object") return rec(m);
+    if (typeof m === "string") {
+      try {
+        return rec(JSON.parse(m));
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  })();
+  const airbnbRes = rec(rawMessage["reservation"]);
+  const payloadNum = (k: string): number | null => {
+    for (const o of [airbnbRes, raw, rawAttrs]) {
+      const n = asNum(o[k]);
+      if (n != null) return n;
+    }
+    return null;
+  };
+  const roomTaxes = rawRooms.reduce<number | null>((acc, room) => {
+    const list = Array.isArray(rec(room)["taxes"]) ? (rec(room)["taxes"] as unknown[]) : [];
+    for (const t of list) {
+      const o = rec(t);
+      const n = asNum(o["total_price"] ?? o["price"] ?? o["amount"]);
+      if (n != null) acc = (acc ?? 0) + n;
+    }
+    return acc;
+  }, null);
+  const total = col(r.net_total) ?? fromNotes(PAYOUT_KEY);
+  const cohost = col(r.cohost_payout) ?? fromNotes(COHOST_KEY);
+  const cleaning = col(r.cleaning_fee) ?? fromNotes(CLEANING_KEY);
+  const channelFee = col(r.channel_host_fee);
+  const taxes = payloadNum("pass_through_tax_amount") ?? payloadNum("airbnb_collected_tax_amount") ?? roomTaxes;
+  const hostCancelFee = cancelled ? payloadNum("cancellation_host_fee") : null;
+  const pos = (n: number | null): n is number => n != null && n > 0;
+  // Estilo DRE (titular, 14/12/2026): só o VALOR muda de cor, com o sinal junto: verde "+" (entradas) e vermelho "−" (deduções).
+  // Ordem: Taxa do Airbnb, Taxas e impostos, Anfitrião, Coanfitrião e, por último, Taxa de limpeza; o repasse fica na linha de cima.
+  const plus = (n: number) => `+ ${money(n.toFixed(2))}`;
+  const minus = (n: number) => `− ${money(n.toFixed(2))}`;
+  if (pos(channelFee)) platformDetails.push({ label: "Taxa do Airbnb", value: minus(channelFee), tone: "neg" });
+  if (pos(taxes)) platformDetails.push({ label: "Taxas e impostos", value: minus(taxes), tone: "neg" });
+  if (pos(hostCancelFee)) platformDetails.push({ label: "Multa ao anfitrião (cancelamento)", value: minus(hostCancelFee), tone: "neg" });
+  if (total != null) platformDetails.push({ label: "Anfitrião", value: plus(total - (cohost ?? 0)), tone: "pos" });
+  if (cohost != null) platformDetails.push({ label: "Coanfitrião", value: plus(cohost), tone: "pos" });
+  if (cleaning != null) platformDetails.push({ label: "Taxa de limpeza", value: plus(cleaning), tone: "pos" });
+  if (total != null) platformDetails.push({ label: cancelled ? "Repasse por cancelamento" : "Repasse", value: money(total.toFixed(2)) });
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
 
   return {
@@ -190,4 +242,5 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
 /** Colunas extras a selecionar em `property_reservations` para o resolvedor. */
 // As colunas nativas `occupancy` e `ota_name` (preenchidas pela sincronização) NÃO podem ser apelidadas aqui:
 // um apelido com o mesmo nome as encobria com um caminho do payload que a API não preenche.
-export const RESERVATION_IDENTITY_COLUMNS = "source, guest_contacts, occupancy, ota_name, raw_payload";
+export const RESERVATION_IDENTITY_COLUMNS =
+  "source, guest_contacts, occupancy, ota_name, raw_payload, net_total, cohost_payout, cleaning_fee, channel_host_fee";

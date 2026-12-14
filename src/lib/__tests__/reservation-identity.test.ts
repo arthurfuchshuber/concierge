@@ -75,8 +75,8 @@ describe("resolveReservationIdentity", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes } });
     expect(r.guestMessage).toBeNull();
     expect(r.platformDetails).toEqual([
-      { label: "Anfitrião", value: "R$\u00a01.061,27" },
-      { label: "Taxa de limpeza", value: "R$\u00a0160,00" },
+      { label: "Anfitrião", value: "+ R$\u00a01.061,27", tone: "pos" },
+      { label: "Taxa de limpeza", value: "+ R$\u00a0160,00", tone: "pos" },
       { label: "Repasse", value: "R$\u00a01.061,27" },
     ]);
   });
@@ -86,15 +86,15 @@ describe("resolveReservationIdentity", () => {
       raw_payload: { notes: "Listing Cancellation Host Fee: 236.33\nNumber Of Pets: 2\nCohost Payout: 50.00" },
     });
     expect(r.guestMessage).toBeNull();
-    expect(r.platformDetails).toEqual([{ label: "Coanfitrião", value: "R$\u00a050,00" }]);
+    expect(r.platformDetails).toEqual([{ label: "Coanfitrião", value: "+ R$\u00a050,00", tone: "pos" }]);
   });
-  it("splits the net total between host and cohost, in the order Anfitrião, Coanfitrião, Taxa de limpeza, Repasse", () => {
+  it("splits the net total between host and cohost; the cleaning fee comes last and the repasse closes the list", () => {
     const r = resolveReservationIdentity({
       source: "channex",
       raw_payload: { notes: "Cleaning Fee: 160.00\nCohost Payout: 390.31\nListing Cancellation Payout: 1161.37\nListing Base Price: 1260.00" },
     });
     expect(r.platformDetails.map((d) => d.label)).toEqual(["Anfitrião", "Coanfitrião", "Taxa de limpeza", "Repasse"]);
-    expect(r.platformDetails.map((d) => d.value)).toEqual(["R$\u00a0771,06", "R$\u00a0390,31", "R$\u00a0160,00", "R$\u00a01.161,37"]);
+    expect(r.platformDetails.map((d) => d.value)).toEqual(["+ R$\u00a0771,06", "+ R$\u00a0390,31", "+ R$\u00a0160,00", "R$\u00a01.161,37"]);
   });
   it("never calls the payout a fine; a cancelled reservation says 'Repasse por cancelamento'", () => {
     const notes = "Listing Cancellation Payout: 1061.27";
@@ -107,10 +107,28 @@ describe("resolveReservationIdentity", () => {
   it("keeps a free text written by the guest next to the fields", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes: "Chegamos às 22h\nCleaning Fee: 90.00" } });
     expect(r.guestMessage).toBe("Chegamos às 22h");
-    expect(r.platformDetails).toEqual([{ label: "Taxa de limpeza", value: "R$\u00a090,00" }]);
+    expect(r.platformDetails).toEqual([{ label: "Taxa de limpeza", value: "+ R$\u00a090,00", tone: "pos" }]);
   });
   it("normalizes the channel name and uses the payload when the column is empty", () => {
     expect(resolveReservationIdentity({ source: "channex", ota_name: "AirBNB" }).channel).toBe("Airbnb");
     expect(resolveReservationIdentity({ source: "channex", raw_payload: { ota_name: "BookingCom" } }).channel).toBe("Booking.com");
+  });
+  it("reads the native columns first (the platform masks the notes) and shows the deductions in red, DRE style", () => {
+    const r = resolveReservationIdentity({
+      source: "channex",
+      net_total: "842.50",
+      cohost_payout: 244.38,
+      cleaning_fee: 100,
+      channel_host_fee: 160,
+      raw_payload: { raw_message: { reservation: { pass_through_tax_amount: "37.50" } }, notes: "***" },
+    });
+    expect(r.platformDetails).toEqual([
+      { label: "Taxa do Airbnb", value: "\u2212 R$\u00a0160,00", tone: "neg" },
+      { label: "Taxas e impostos", value: "\u2212 R$\u00a037,50", tone: "neg" },
+      { label: "Anfitrião", value: "+ R$\u00a0598,12", tone: "pos" },
+      { label: "Coanfitrião", value: "+ R$\u00a0244,38", tone: "pos" },
+      { label: "Taxa de limpeza", value: "+ R$\u00a0100,00", tone: "pos" },
+      { label: "Repasse", value: "R$\u00a0842,50" },
+    ]);
   });
 });
