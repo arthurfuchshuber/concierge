@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Fingerprint, Loader2, Lock, LogOut } from "lucide-react";
+import { Fingerprint, Loader2, Lock, LogIn, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable";
+import { Button } from "@/components/ui/button";
+import { WINDOW_FOOT_BUTTONS } from "@/components/ui/dialog";
+import { endSessionWithin, reauthProviderOf, type ReauthProvider } from "@/lib/session-lock-reauth";
 import { useIdleLock } from "@/lib/use-idle-lock";
 import { freezeWindowRestoreForReauth } from "@/lib/window-restore";
 import { isBiometricsEnrolled, verifyBiometricCredential } from "@/lib/biometrics";
@@ -13,13 +17,22 @@ import { isBiometricsEnrolled, verifyBiometricCredential } from "@/lib/biometric
  * Destrava com a senha da própria pessoa (`signInWithPassword` com o e-mail da sessão) ou sai da conta.
  * Fase 48.3: com biometria ativada NESTE aparelho (Meu Perfil), "Desbloquear com Biometria" destrava na hora,
  * sem recarregar (a página de trás continua montada com os rascunhos).
+ * Fase 48.4 (14/12/2026): layout mantido; só o rodapé segue a regra oficial `WINDOW_FOOT_BUTTONS` (dois botões
+ * meio a meio, 40px, secundário com contorno à esquerda e principal com o degradê da marca à direita).
+ * A tela recebe `pointer-events-auto`: com uma janela Radix aberta por trás, o Radix põe `pointer-events: none`
+ * no `body` e, sem isso, nenhum toque chegava aos botões (era o "Sair da Conta" que não respondia).
+ * Conta sem senha (Google/Microsoft/Apple) ganha o principal "Entrar novamente": congela as janelas, encerra a
+ * sessão local e abre DIRETO o provedor da conta (sem passar pela tela de entrada); a volta cai na mesma tela.
  */
+
 export function SessionLockOverlay({
   userId,
   email,
   canUsePassword,
   onUnlocked,
   onSignOut,
+  onReauth,
+  reauthProvider = null,
 }: {
   /** Dono da sessão: procura a biometria registrada para ele neste aparelho. */
   userId?: string | null;
@@ -28,13 +41,18 @@ export function SessionLockOverlay({
   canUsePassword: boolean;
   onUnlocked: () => void;
   onSignOut: () => void | Promise<void>;
+  /** "Entrar novamente": encerra a sessão atual e limpa o bloqueio guardado, SEM navegar. */
+  onReauth?: () => void | Promise<void>;
+  /** Provedor da conta; sem ele, "Entrar novamente" leva à tela de entrada com `next`. */
+  reauthProvider?: ReauthProvider | null;
 }) {
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState<"unlock" | "bio" | "signout" | null>(null);
+  const [busy, setBusy] = useState<"unlock" | "bio" | "signout" | "reauth" | null>(null);
   const [bioEnrolled, setBioEnrolled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const reauthRef = useRef<HTMLButtonElement>(null);
 
   // Tudo o que está fora da tela de bloqueio fica inerte (teclado, leitor de tela e cliques).
   useEffect(() => {
@@ -47,7 +65,7 @@ export function SessionLockOverlay({
       el.setAttribute("aria-hidden", "true");
       touched.push(el);
     }
-    inputRef.current?.focus();
+    (inputRef.current ?? reauthRef.current)?.focus();
     return () => {
       for (const el of touched) {
         el.removeAttribute("inert");
@@ -109,6 +127,45 @@ export function SessionLockOverlay({
     }
   }
 
+  /**
+   * Reautenticação imediata preservando o estado: congela as janelas, encerra a sessão e abre direto o provedor
+   * da conta. A volta cai na mesma tela (Microsoft passa pela entrada, que segue o `next` já validado).
+   */
+  async function reAuth() {
+    if (busy) return;
+    setBusy("reauth");
+    setError(null);
+    freezeWindowRestoreForReauth(userId);
+    const current = window.location.pathname + window.location.search + window.location.hash;
+    const authNext = `/auth?next=${encodeURIComponent(current)}`;
+    try {
+      await onReauth?.();
+    } catch {
+      /* silent — the provider sign-in below replaces the session anyway */
+    }
+    if (reauthProvider) {
+      try {
+        const origin = window.location.origin;
+        const result = await lovable.auth.signInWithOAuth(reauthProvider, {
+          redirect_uri:
+            reauthProvider === "microsoft" ? `${origin}${authNext}` : `${origin}${current}`,
+          ...(reauthProvider === "google" && email ? { extraParams: { login_hint: email } } : {}),
+        });
+        if (!result.error) {
+          if (!result.redirected) window.location.href = current;
+          return;
+        }
+      } catch {
+        /* silent — falls back to the sign-in page below */
+      }
+    }
+    window.location.href = authNext;
+  }
+
+  const secondaryCls = "border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] bg-card";
+  const primaryCls =
+    "border-0 bg-gradient-to-r from-brand-purple to-brand-magenta text-white shadow-none hover:opacity-95";
+
   const node = (
     <div
       ref={hostRef}
@@ -117,30 +174,43 @@ export function SessionLockOverlay({
       aria-modal="true"
       aria-labelledby="session-lock-title"
       aria-describedby="session-lock-desc"
-      className="fixed inset-0 z-[2147483600] grid place-items-center bg-background/95 p-4 backdrop-blur-md"
+      className="pointer-events-auto fixed inset-0 z-[2147483600] grid place-items-center bg-background/95 p-4 backdrop-blur-md"
     >
-      <form onSubmit={unlock} className="w-full max-w-[400px] rounded-[18px] bg-card p-6 text-center shadow-xl ring-1 ring-border">
+      <form
+        onSubmit={unlock}
+        className="w-full max-w-[400px] rounded-[18px] bg-card p-6 text-center shadow-xl ring-1 ring-border"
+      >
         <span className="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-foreground/[0.06] text-foreground">
           <Lock className="size-5" aria-hidden />
         </span>
-        <h2 id="session-lock-title" className="font-display text-[19px] leading-tight text-foreground lg:text-[21px]">
+        <h2
+          id="session-lock-title"
+          className="font-display text-[19px] leading-tight text-foreground lg:text-[21px]"
+        >
           Sessão Bloqueada por Inatividade
         </h2>
         <p id="session-lock-desc" className="mt-2 text-[13px] leading-[1.45] text-muted-foreground">
           Para proteger dados confidenciais, confirme sua senha para continuar de onde parou.
         </p>
-        {email && <p className="mt-3 truncate text-[12.5px] font-semibold text-foreground">{email}</p>}
+        {email && (
+          <p className="mt-3 truncate text-[12.5px] font-semibold text-foreground">{email}</p>
+        )}
 
         {bioEnrolled && (
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => void unlockWithBiometrics()}
             disabled={busy !== null}
-            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-foreground text-[13.5px] font-semibold text-background disabled:opacity-50"
+            className={`mt-4 h-10 w-full rounded-[12px] text-[14px] font-semibold ${secondaryCls}`}
           >
-            {busy === "bio" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" aria-hidden />}
+            {busy === "bio" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Fingerprint className="size-4 text-brand-purple" aria-hidden />
+            )}
             Desbloquear com Biometria
-          </button>
+          </Button>
         )}
 
         {canUsePassword ? (
@@ -157,12 +227,13 @@ export function SessionLockOverlay({
                 setPassword(e.target.value);
                 setError(null);
               }}
-              className="h-11 w-full rounded-[10px] border border-border bg-background px-3 text-[14px] text-foreground outline-none focus:ring-2 focus:ring-ring"
+              className="h-10 w-full rounded-[10px] border border-border bg-background px-3 text-[14px] text-foreground outline-none focus:ring-2 focus:ring-ring"
             />
           </label>
         ) : bioEnrolled ? null : (
           <p className="mt-4 text-[12.5px] leading-[1.45] text-muted-foreground">
-            Sua conta entra sem senha (Google ou Microsoft). Saia e entre de novo para continuar.
+            Sua conta entra sem senha (Google ou Microsoft). Toque em “Entrar novamente” para
+            continuar.
           </p>
         )}
         {error && (
@@ -171,26 +242,48 @@ export function SessionLockOverlay({
           </p>
         )}
 
-        {/* Computador: lado a lado, principal à direita. Celular: um embaixo do outro. */}
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
-          <button
+        {/* Rodapé oficial de janela (WINDOW_FOOT_BUTTONS): meio a meio, 40px, principal (degradê) à direita. */}
+        <div data-session-lock-foot className={`mt-5 flex flex-row gap-2.5 ${WINDOW_FOOT_BUTTONS}`}>
+          <Button
             type="button"
+            variant="outline"
             onClick={signOut}
             disabled={busy !== null}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-[10px] border border-border bg-muted text-[13px] font-semibold text-foreground transition-colors hover:bg-muted/80 disabled:opacity-50"
+            className={secondaryCls}
           >
-            {busy === "signout" ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" aria-hidden />}
+            {busy === "signout" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <LogOut className="size-4" aria-hidden />
+            )}
             Sair da Conta
-          </button>
-          {canUsePassword && (
-            <button
+          </Button>
+          {canUsePassword ? (
+            <Button
               type="submit"
+              variant="default"
               disabled={busy !== null || !password}
-              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-[10px] bg-foreground text-[13px] font-semibold text-background disabled:opacity-50"
+              className={primaryCls}
             >
               {busy === "unlock" && <Loader2 className="size-4 animate-spin" />}
               Desbloquear
-            </button>
+            </Button>
+          ) : (
+            <Button
+              ref={reauthRef}
+              type="button"
+              variant="default"
+              onClick={() => void reAuth()}
+              disabled={busy !== null}
+              className={primaryCls}
+            >
+              {busy === "reauth" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <LogIn className="size-4" aria-hidden />
+              )}
+              Entrar novamente
+            </Button>
           )}
         </div>
       </form>
@@ -208,14 +301,23 @@ export function SessionLockOverlay({
  * o endereço completo (caminho + filtros + âncora) em `next`, para a entrada devolver a pessoa à
  * mesma tela, com as mesmas janelas e etapas abertas.
  */
-export function SessionLockGuard({ onSignedOut }: { onSignedOut: (next: string) => void | Promise<void> }) {
-  const [user, setUser] = useState<{ id: string | null; email: string | null; canUsePassword: boolean } | null>(null);
+export function SessionLockGuard({
+  onSignedOut,
+}: {
+  onSignedOut: (next: string) => void | Promise<void>;
+}) {
+  const [user, setUser] = useState<{
+    id: string | null;
+    email: string | null;
+    canUsePassword: boolean;
+    provider: ReauthProvider | null;
+  } | null>(null);
   const userIdRef = useRef<string | null>(null);
   const signOut = async () => {
     freezeWindowRestoreForReauth(userIdRef.current);
     const current = window.location.pathname + window.location.search + window.location.hash;
     try {
-      await supabase.auth.signOut();
+      await endSessionWithin(supabase.auth.signOut());
     } finally {
       await onSignedOut(current);
     }
@@ -227,9 +329,16 @@ export function SessionLockGuard({ onSignedOut }: { onSignedOut: (next: string) 
     void supabase.auth.getUser().then(({ data }) => {
       if (!alive) return;
       const u = data.user;
-      const providers = (u?.app_metadata?.providers as string[] | undefined) ?? [u?.app_metadata?.provider as string];
+      const providers = (u?.app_metadata?.providers as string[] | undefined) ?? [
+        u?.app_metadata?.provider as string,
+      ];
       userIdRef.current = u?.id ?? null;
-      setUser({ id: u?.id ?? null, email: u?.email ?? null, canUsePassword: !!u?.email && providers.includes("email") });
+      setUser({
+        id: u?.id ?? null,
+        email: u?.email ?? null,
+        canUsePassword: !!u?.email && providers.includes("email"),
+        provider: reauthProviderOf(providers),
+      });
     });
     return () => {
       alive = false;
@@ -246,6 +355,12 @@ export function SessionLockGuard({ onSignedOut }: { onSignedOut: (next: string) 
       onSignOut={async () => {
         reset();
         await signOut();
+      }}
+      reauthProvider={user?.provider ?? null}
+      onReauth={async () => {
+        // Fase 48.4: limpa o bloqueio guardado e encerra só a sessão deste aparelho (rápido); o provedor abre em seguida.
+        reset();
+        await endSessionWithin(supabase.auth.signOut({ scope: "local" }));
       }}
     />
   );
