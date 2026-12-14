@@ -11,6 +11,20 @@ import { CORNER_BACK_CLASS, CORNER_CLOSE_CLASS, CORNER_COVER_BACK_CLASS, CORNER_
 import { ownsScroll, splitWindowChildren, WindowBody } from "@/components/ui/window-body";
 import { hojeExtenso, TelaCheiaTop } from "@/components/ui/tela-cheia-top";
 import { TELA_CHEIA_QUERY } from "@/lib/tela-cheia";
+import { InfoTip } from "@/components/ds/InfoTitle";
+
+/**
+ * REGRA DO TITULAR (13/12/2026, sistema inteiro): o subtítulo de TODO título de janela sai de baixo do título e vira um
+ * balão aberto pelo "i" colado à direita do título. A janela (`DialogContent`) abre este contexto: a `DialogDescription`
+ * se registra (continua no DOM, escondida, para leitores de tela) e o `DialogTitle` mostra o "i" com o mesmo texto.
+ * Descrição já escondida (`sr-only`/`hidden`) não gera "i".
+ */
+const WindowInfoContext = React.createContext<{ textRef: React.MutableRefObject<string>; has: boolean; setHas: (v: boolean) => void } | null>(null);
+
+function DescricaoNoBalao({ textRef }: { textRef: React.MutableRefObject<string> }) {
+  const [txt] = React.useState(() => textRef.current);
+  return <>{txt}</>;
+}
 
 const Dialog = DialogPrimitive.Root;
 
@@ -76,8 +90,12 @@ const DialogContent = React.forwardRef<
   const top = telaCheia ? <TelaCheiaTop onBack={onBack} /> : null;
   const wrapBody = !ownsScroll(className);
   const split = splitWindowChildren(children);
+  const textRef = React.useRef("");
+  const [hasInfo, setHasInfo] = React.useState(false);
+  const infoCtx = React.useMemo(() => ({ textRef, has: hasInfo, setHas: setHasInfo }), [hasInfo]);
   return (
     <DialogPortal>
+      <WindowInfoContext.Provider value={infoCtx}>
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         ref={layerNodeRef}
@@ -148,6 +166,7 @@ const DialogContent = React.forwardRef<
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
+      </WindowInfoContext.Provider>
     </DialogPortal>
   );
 });
@@ -202,25 +221,55 @@ DialogFooter.displayName = "DialogFooter";
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title
-    ref={ref}
-    className={cn("sg-win-title text-lg font-semibold leading-none tracking-tight", className)}
-    {...props}
-  />
-));
+>(({ className, children, ...props }, ref) => {
+  const info = React.useContext(WindowInfoContext);
+  return (
+    <DialogPrimitive.Title
+      ref={ref}
+      className={cn("sg-win-title text-lg font-semibold leading-none tracking-tight", className)}
+      {...props}
+    >
+      {children}
+      {info?.has ? (
+        <InfoTip>
+          <DescricaoNoBalao textRef={info.textRef} />
+        </InfoTip>
+      ) : null}
+    </DialogPrimitive.Title>
+  );
+});
 DialogTitle.displayName = "DialogTitle";
 
 const DialogDescription = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Description>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Description
-    ref={ref}
-    className={cn("sg-win-sub text-sm text-muted-foreground", className)}
-    {...props}
-  />
-));
+>(({ className, ...props }, ref) => {
+  const localRef = React.useRef<HTMLParagraphElement | null>(null);
+  const info = React.useContext(WindowInfoContext);
+  const escondida = /(^|\s)(sr-only|hidden)(\s|$)/.test(className ?? "");
+  const setHas = info?.setHas;
+  React.useEffect(() => {
+    if (!setHas || escondida) return;
+    setHas(true);
+    return () => setHas(false);
+  }, [setHas, escondida]);
+  // O texto do balão acompanha a descrição a cada renderização (sem mexer em estado, para não gerar laço).
+  React.useEffect(() => {
+    if (info && !escondida) info.textRef.current = localRef.current?.textContent ?? "";
+  });
+  const viraBalao = !!info && !escondida;
+  return (
+    <DialogPrimitive.Description
+      ref={(el) => {
+        localRef.current = el;
+        if (typeof ref === "function") ref(el);
+        else if (ref) (ref as React.MutableRefObject<HTMLParagraphElement | null>).current = el;
+      }}
+      className={cn("sg-win-sub text-sm text-muted-foreground", className, viraBalao && "sr-only")}
+      {...props}
+    />
+  );
+});
 DialogDescription.displayName = "DialogDescription";
 
 export {
