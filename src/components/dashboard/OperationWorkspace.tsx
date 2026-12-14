@@ -9742,7 +9742,7 @@ function ArrivalCard({
 
   // Espaço medido do pontilhado/sublinhado das datas até o ícone (titular, 14/12/2026): 5 px de margem ≈ 8 px visíveis.
   const occupantsLine = occupantsText ? (
-    <div className={`mt-[5px] flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`} title="Ocupantes">
+    <div className={`mt-[5px] flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 text-foreground`} title="Ocupantes">
       <Users className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
       <span className="min-w-0 truncate">{occupantsText}</span>
       {chevronBtn}
@@ -9750,7 +9750,7 @@ function ArrivalCard({
   ) : null;
 
   const netLine = netRow ? (
-    <div className={`flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED} ${openFull ? "" : "-mt-[3px]"}`} title="Repasse">
+    <div className={`flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 text-foreground ${openFull ? "" : "-mt-[3px]"}`} title="Repasse">
       <Wallet className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
       <span className="min-w-0 truncate">
         {netRow.label} {netRow.value}
@@ -10171,7 +10171,7 @@ function ArrivalCard({
                       l.copy ? `-mx-1 rounded-[6px] px-1 ${longPressCopyClass(linePress.isHighlighted(l.key))}` : ""
                     }`}
                   >
-                    <span className={`shrink-0 ${CARD_MUTED}`}>{l.label}</span>
+                    <span className={`shrink-0 text-foreground`}>{l.label}</span>
                     {/* Pontilhado entre rótulo e valor, igual ao mockup aprovado (titular, 14/12/2026). */}
                     <span
                       aria-hidden
@@ -10192,14 +10192,9 @@ function ArrivalCard({
       {/* Dados de repasse (Anfitrião, Coanfitrião, Taxa de limpeza), abertos pela seta da linha "Repasse". */}
       {openFin && finRows.length > 0 && (
         <div className="flex flex-col gap-1 pl-[30px] pr-0.5">
-          {finRows.map((d, i) =>
-            d.tone === "note" ? (
-              <p key={`platform-${i}`} className="text-xs text-muted-foreground">
-                {d.label}: {d.value}
-              </p>
-            ) : (
+          {finRows.map((d, i) => (
             <div key={`platform-${i}`} className="flex min-w-0 items-baseline gap-[7px] text-[11.5px]">
-              <span className={`shrink-0 ${CARD_MUTED}`}>{d.label}</span>
+              <span className={`shrink-0 text-foreground`}>{d.label}</span>
               <span
                 aria-hidden
                 className="min-w-3 flex-1 -translate-y-[3px] border-b-[1.5px] border-dotted border-muted-foreground/55"
@@ -10213,8 +10208,7 @@ function ArrivalCard({
                 <span className="truncate">{d.value}</span>
               </span>
             </div>
-            ),
-          )}
+          ))}
         </div>
       )}
 
@@ -10398,7 +10392,7 @@ function ArrivalCard({
       {showPrediction && allowedPhrase && (
         /* Mesmo padrão das outras linhas do card (período, pessoas, repasse): ícone à esquerda, fonte 11.5 px, sem
            caixa alta nem negrito (titular, 14/12/2026). */
-        <div className={`flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`}>
+        <div className={`flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 text-foreground`}>
           <Clock3 className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
           <span className="min-w-0 truncate first-letter:uppercase">
             {!cleaningWindowPhrase && predictionPrimary ? `${predictionPrimary.kind === "checkout" ? "Checkout" : "Check-in"} ` : ""}

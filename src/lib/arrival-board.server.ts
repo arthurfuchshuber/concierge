@@ -524,18 +524,6 @@ export async function buildArrivalRows(
       }
     }
 
-    // Imóveis com coanfitrião (anúncio com repasse automático): só neles o card explica o rateio.
-    const cohostPropIds = new Set<string>();
-    if (propIds.length > 0) {
-      const { data: rawListings } = await memo<any>("cohost-listings", () => context.supabase
-        .from("property_listing_raw_data")
-        .select("property_id, normalized")
-        .in("property_id", propIds));
-      for (const l of (rawListings ?? []) as Array<{ property_id: string; normalized: { cohosts?: unknown[] } | null }>) {
-        if (Array.isArray(l.normalized?.cohosts) && l.normalized.cohosts.length > 0) cohostPropIds.add(l.property_id);
-      }
-    }
-
     const propMap = new Map<
       string,
       {
@@ -1243,7 +1231,7 @@ export async function buildArrivalRows(
 
 
 
-      const ident = resolveReservationIdentity({ ...r, hasCohost: cohostPropIds.has(r.property_id) });
+      const ident = resolveReservationIdentity(r);
       return {
         logId: matchedLog?.id ?? `ical:${r.id}`,
         reservationId: r.id,
