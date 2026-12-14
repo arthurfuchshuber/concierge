@@ -9715,11 +9715,28 @@ function ArrivalCard({
           .filter(Boolean)
           .join(", ")
       : null;
+  // SETA DE EXPANDIR ao lado da quantidade de pessoas (titular, 14/12/2026); sem ocupantes, fica na linha do período.
+  const chevronBtn = (
+    <button
+      type="button"
+      aria-label={openFull ? "Recolher card" : "Expandir card"}
+      aria-expanded={openFull}
+      onClick={(e) => {
+        e.stopPropagation();
+        toggleOpenFull();
+      }}
+      className="inline-grid size-4 place-items-center rounded text-muted-foreground/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+    >
+      <ChevronDown className={`size-3.5 transition-transform duration-200 ${openFull ? "rotate-180" : ""}`} />
+    </button>
+  );
+
   // Espaço medido do pontilhado/sublinhado das datas até o ícone (titular, 14/12/2026): 5 px de margem ≈ 8 px visíveis.
   const occupantsLine = occupantsText ? (
     <div className={`mt-[5px] flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`} title="Ocupantes">
       <Users className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
       <span className="min-w-0 truncate">{occupantsText}</span>
+      {chevronBtn}
     </div>
   ) : null;
 
@@ -9755,18 +9772,7 @@ function ArrivalCard({
           <RelPeriod checkin={row.guestCheckin} checkout={row.guestCheckout} />
         </>
       )}
-      <button
-        type="button"
-        aria-label={openFull ? "Recolher card" : "Expandir card"}
-        aria-expanded={openFull}
-        onClick={(e) => {
-          e.stopPropagation();
-          toggleOpenFull();
-        }}
-        className="inline-grid size-4 place-items-center rounded text-muted-foreground/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-      >
-        <ChevronDown className={`size-3.5 transition-transform duration-200 ${openFull ? "rotate-180" : ""}`} />
-      </button>
+      {!occupantsText ? chevronBtn : null}
     </div>
   );
 
@@ -10139,7 +10145,7 @@ function ArrivalCard({
             );
             if (lines.length === 0) return null;
             return (
-              <div className="-mt-0.5 flex flex-col gap-1 pb-1 pl-[30px] pr-0.5 pt-1">
+              <div className="flex flex-col gap-1 pl-[30px] pr-0.5">
                 {lines.map((l) => (
                   <div
                     key={l.key}
