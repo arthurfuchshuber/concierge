@@ -75,9 +75,9 @@ describe("resolveReservationIdentity", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes } });
     expect(r.guestMessage).toBeNull();
     expect(r.platformDetails).toEqual([
-      { label: "Diária total", value: "1137.60" },
-      { label: "Multa ao hóspede (cancelamento)", value: "1061.27" },
-      { label: "Taxa de limpeza", value: "160.00" },
+      { label: "Diária total", value: "R$\u00a01.137,60" },
+      { label: "Multa ao hóspede (cancelamento)", value: "R$\u00a01.061,27" },
+      { label: "Taxa de limpeza", value: "R$\u00a0160,00" },
     ]);
   });
   it("hides the host fee and the pet count from the platform fields (pets live next to the guests)", () => {
@@ -86,12 +86,12 @@ describe("resolveReservationIdentity", () => {
       raw_payload: { notes: "Listing Cancellation Host Fee: 236.33\nNumber Of Pets: 2\nCohost Payout: 50.00" },
     });
     expect(r.guestMessage).toBeNull();
-    expect(r.platformDetails).toEqual([{ label: "Repasse ao coanfitrião", value: "50.00" }]);
+    expect(r.platformDetails).toEqual([{ label: "Repasse ao coanfitrião", value: "R$\u00a050,00" }]);
   });
   it("keeps a free text written by the guest next to the fields", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes: "Chegamos às 22h\nCleaning Fee: 90.00" } });
     expect(r.guestMessage).toBe("Chegamos às 22h");
-    expect(r.platformDetails).toEqual([{ label: "Taxa de limpeza", value: "90.00" }]);
+    expect(r.platformDetails).toEqual([{ label: "Taxa de limpeza", value: "R$\u00a090,00" }]);
   });
   it("normalizes the channel name and uses the payload when the column is empty", () => {
     expect(resolveReservationIdentity({ source: "channex", ota_name: "AirBNB" }).channel).toBe("Airbnb");
