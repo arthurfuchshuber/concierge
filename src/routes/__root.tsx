@@ -319,6 +319,16 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
+  // A suspensão de tela por inatividade foi descontinuada: apaga as marcas que ela deixou em navegadores já bloqueados.
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem("concierge:idle:locked");
+      window.localStorage.removeItem("concierge:idle:last-activity");
+    } catch {
+      /* silent — browser storage may be restricted */
+    }
+  }, []);
+
   useEffect(() => {
     const {
       data: { subscription },

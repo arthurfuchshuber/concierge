@@ -218,19 +218,9 @@ describe("useRestorableState — congelamento na reautenticação (Fase 48.2)", 
   });
 });
 
-describe("Fase 48.2 — tela de bloqueio, entrada e abertura preservam a tela exata", () => {
+describe("Fase 48.2 — entrada e abertura preservam a tela exata", () => {
   const ROOT = path.resolve(__dirname, "../../..");
   const src = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
-
-  it("a saída pela tela de bloqueio congela as janelas e leva o endereço completo em `next`", () => {
-    const guard = src("src/components/auth/SessionLockOverlay.tsx");
-    expect(guard).toContain("freezeWindowRestoreForReauth(");
-    expect(guard).toContain("window.location.pathname + window.location.search + window.location.hash");
-    expect(guard.indexOf("freezeWindowRestoreForReauth(userIdRef.current)")).toBeLessThan(
-      guard.indexOf("await endSessionWithin(supabase.auth.signOut())"), // Fase 48.4: signOut com prazo
-    );
-    expect(src("src/routes/_authenticated/admin.tsx")).toContain('navigate({ to: "/auth", replace: true, search: { next } })');
-  });
 
   it("a entrada respeita rota interna do painel sem `?` e a abertura não força a primeira página", () => {
     const auth = src("src/routes/auth.tsx");

@@ -41,7 +41,6 @@ import { AccessCheckFailed, AccessDenied } from "@/components/permissions/AreaGa
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { AdminAreaError, adminAreaShouldCatch } from "@/components/admin/AdminAreaError";
-import { SessionLockGuard } from "@/components/auth/SessionLockOverlay";
 
 
 
@@ -378,13 +377,6 @@ function AdminLayout() {
   if (inOnboarding) {
     return (
       <>
-        <SessionLockGuard
-          onSignedOut={async (next) => {
-            await qc.cancelQueries();
-            qc.clear();
-            navigate({ to: "/auth", replace: true, search: { next } });
-          }}
-        />
         <OnboardingJourney email={email} onSignOut={signOut} page={allowedWithoutPlan ? <Outlet /> : undefined} />
         <ForcePasswordChangeDialog />
       </>
@@ -394,15 +386,6 @@ function AdminLayout() {
   return (
     // `data-app-shell`: some no celular enquanto uma tela cheia está aberta (regra "uma página nunca fica sobre outra").
     <div data-app-shell className="min-h-screen bg-background text-foreground flex">
-      {/* Fase 48: 20 min sem toque bloqueia a tela (senha para voltar); 2 h encerra a sessão. */}
-      {/* Fase 48.2: a saída pela tela de bloqueio volta para a mesma tela (`next`) com as janelas congeladas. */}
-      <SessionLockGuard
-        onSignedOut={async (next) => {
-          await qc.cancelQueries();
-          qc.clear();
-          navigate({ to: "/auth", replace: true, search: { next } });
-        }}
-      />
       {/* Sidebar */}
       <aside
         className={`fixed md:sticky top-0 left-0 z-40 h-dvh md:h-dvh [--nav-h:44px] md:[--nav-h:clamp(32px,calc((100dvh_-_372px)/9.8),56px)] shrink-0 border-r border-border bg-surface flex flex-col transition-[transform,width] duration-300 ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"} ${collapsed ? "md:w-[76px]" : "w-72 md:w-[268px]"}`}
