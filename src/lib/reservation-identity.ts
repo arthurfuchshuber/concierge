@@ -56,17 +56,13 @@ function channelLabel(raw: string | null): string | null {
   return raw;
 }
 
-// "Listing Cancellation Payout" é o REPASSE LÍQUIDO do anfitrião (nunca multa ao hóspede). Reserva cancelada: "Repasse por cancelamento".
+// Valores financeiros mostrados no card (titular, 14/12/2026), nesta ordem: Anfitrião, Coanfitrião, Taxa de limpeza, Valor líquido total.
+// "Listing Cancellation Payout" é o repasse líquido TOTAL (nunca multa); "Cohost Payout" é a parte do coanfitrião;
+// Anfitrião = total − coanfitrião. Reserva cancelada: o total vira "Repasse por cancelamento".
 const PAYOUT_KEY = "listing cancellation payout";
-const PLATFORM_LABELS: Record<string, string> = {
-  "listing base price": "Diária total",
-  "cleaning fee": "Taxa de limpeza",
-  "extra guest fee": "Hóspede adicional",
-  [PAYOUT_KEY]: "Repasse líquido",
-  "cohost payout": "Coanfitrião",
-  "transient occupancy tax paid amount": "Taxa de turismo",
-  "occupancy tax amount paid to host": "Taxa de turismo repassada",
-};
+const COHOST_KEY = "cohost payout";
+const CLEANING_KEY = "cleaning fee";
+const FINANCE_KEYS = new Set([PAYOUT_KEY, COHOST_KEY, CLEANING_KEY]);
 
 export function resolveReservationIdentity(r: ReservationIdentitySource): ReservationIdentity {
   const c = (r.guest_contacts && typeof r.guest_contacts === "object" ? r.guest_contacts : {}) as Record<
@@ -142,6 +138,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
     }
   };
   const cancelled = /^cancel/i.test(str(r.status) ?? "");
+  const finance: Record<string, string> = {};
   const freeText: string[] = [];
   for (const t of notesRaw) {
     // Texto técnico da plataforma (JSON de webhook) nunca é mensagem do hóspede: não aparece em lugar nenhum.
@@ -155,17 +152,22 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
         if (/^[^\d]*0+([.,]0+)?[^\d]*$/.test(value)) continue;
         // Só rótulos que sabemos escrever em português: nada fica em outra língua na tela.
         const key = m[1].trim().toLowerCase();
-        const label = key === PAYOUT_KEY && cancelled ? "Repasse por cancelamento" : PLATFORM_LABELS[key];
-        if (!label) continue;
-        if (!platformDetails.some((d) => d.label === label)) platformDetails.push({ label, value: money(value) });
+        if (!FINANCE_KEYS.has(key)) continue;
+        if (!(key in finance)) finance[key] = value;
       } else if (line.trim() && !freeText.includes(line.trim())) {
         freeText.push(line.trim());
       }
     }
   }
-  // O repasse líquido (total que o anfitrião recebe) fecha a lista.
-  const isPayout = (l: string) => l === PLATFORM_LABELS[PAYOUT_KEY] || l === "Repasse por cancelamento";
-  platformDetails.sort((a, b) => Number(isPayout(a.label)) - Number(isPayout(b.label)));
+  const amount = (k: string): number | null => (k in finance && /^-?\d+(\.\d+)?$/.test(finance[k].trim()) ? Number(finance[k]) : null);
+  const total = amount(PAYOUT_KEY);
+  const cohost = amount(COHOST_KEY);
+  const cleaning = amount(CLEANING_KEY);
+  const fmt = (n: number) => money(n.toFixed(2));
+  if (total != null) platformDetails.push({ label: "Anfitrião", value: fmt(total - (cohost ?? 0)) });
+  if (cohost != null) platformDetails.push({ label: "Coanfitrião", value: fmt(cohost) });
+  if (cleaning != null) platformDetails.push({ label: "Taxa de limpeza", value: fmt(cleaning) });
+  if (total != null) platformDetails.push({ label: cancelled ? "Repasse líquido por cancelamento" : "Valor líquido total", value: fmt(total) });
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
 
   return {
