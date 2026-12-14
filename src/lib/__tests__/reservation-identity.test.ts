@@ -75,10 +75,18 @@ describe("resolveReservationIdentity", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes } });
     expect(r.guestMessage).toBeNull();
     expect(r.platformDetails).toEqual([
-      { label: "Diária base", value: "1137.60" },
-      { label: "Repasse se Cancelada", value: "1061.27" },
+      { label: "Diária total", value: "1137.60" },
+      { label: "Multa ao hóspede (cancelamento)", value: "1061.27" },
       { label: "Taxa de limpeza", value: "160.00" },
     ]);
+  });
+  it("hides the host fee and the pet count from the platform fields (pets live next to the guests)", () => {
+    const r = resolveReservationIdentity({
+      source: "channex",
+      raw_payload: { notes: "Listing Cancellation Host Fee: 236.33\nNumber Of Pets: 2\nCohost Payout: 50.00" },
+    });
+    expect(r.guestMessage).toBeNull();
+    expect(r.platformDetails).toEqual([{ label: "Repasse ao coanfitrião", value: "50.00" }]);
   });
   it("keeps a free text written by the guest next to the fields", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes: "Chegamos às 22h\nCleaning Fee: 90.00" } });
