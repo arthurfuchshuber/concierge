@@ -38,6 +38,25 @@ async function cx<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknow
   return (await res.json()) as T;
 }
 
+/**
+ * Garante nos canais do Airbnb as duas opções da Channex que liberam o repasse do coanfitrião:
+ * `cohost_payout_calculations` (extrai e calcula as cotas no webhook) e `allow_payout_update`
+ * (aceita as atualizações de repasse enviadas depois pela plataforma). Ambas precisam estar `true`.
+ * Melhor esforço: nunca derruba a conexão nem a sincronização. Mantém as demais opções do canal.
+ */
+export async function ensureChannelCohostSettings(channelId: string): Promise<void> {
+  try {
+    const cur = await cx<{ data?: { attributes?: { settings?: Record<string, unknown> | null } } }>("GET", `/channels/${channelId}`);
+    const settings = (cur.data?.attributes?.settings ?? {}) as Record<string, unknown>;
+    if (settings["cohost_payout_calculations"] === true && settings["allow_payout_update"] === true) return;
+    await cx("PUT", `/channels/${channelId}`, {
+      channel: { settings: { ...settings, cohost_payout_calculations: true, allow_payout_update: true } },
+    });
+  } catch {
+    /* silent — channel settings update is best-effort */
+  }
+}
+
 export type AirbnbAccount = {
   channelId: string;
   title: string;
@@ -292,6 +311,7 @@ export async function detectNew(
     },
     { onConflict: "owner_id,channex_channel_id" },
   );
+  await ensureChannelCohostSettings(pick.id);
   // Liga o canal já na conexão (sem anúncios mapeados é inofensivo); a confirmação obrigatória
   // acontece de novo antes de mapear, em safeMapAirbnbListing.
   try {

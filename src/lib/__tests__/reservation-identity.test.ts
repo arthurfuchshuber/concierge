@@ -75,27 +75,28 @@ describe("resolveReservationIdentity", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes } });
     expect(r.guestMessage).toBeNull();
     expect(r.platformDetails).toEqual([
-      { label: "Diárias Brutas", value: "+ R$\u00a01.137,60", tone: "pos" },
+      { label: "Diárias", value: "+ R$\u00a01.137,60", tone: "pos" },
       { label: "Taxa de Limpeza", value: "+ R$\u00a0160,00", tone: "pos" },
       { label: "Repasse Líquido Total", value: "R$\u00a01.061,27", tone: "info" },
+      { label: "Rateio de coanfitrião", value: "Processado diretamente no extrato do canal", tone: "note" },
       { label: "Repasse", value: "R$\u00a01.061,27" },
     ]);
   });
-  it("hides the host fee and the pet count from the platform fields (pets live next to the guests)", () => {
+  it("shows no financial line without the net total (host fee and pet count stay hidden)", () => {
     const r = resolveReservationIdentity({
       source: "channex",
       raw_payload: { notes: "Listing Cancellation Host Fee: 236.33\nNumber Of Pets: 2\nCohost Payout: 50.00" },
     });
     expect(r.guestMessage).toBeNull();
-    expect(r.platformDetails).toEqual([{ label: "Repasse do Coanfitrião", value: "R$\u00a050,00", tone: "info" }]);
+    expect(r.platformDetails).toEqual([]);
   });
-  it("shows only the certain fields in order (no computed host share) and the repasse closes the list", () => {
+  it("with a cohost share, host + cohost add up to the net total and the repasse closes the list", () => {
     const r = resolveReservationIdentity({
       source: "channex",
       raw_payload: { notes: "Cleaning Fee: 160.00\nCohost Payout: 390.31\nListing Cancellation Payout: 1161.37\nListing Base Price: 1260.00" },
     });
-    expect(r.platformDetails.map((d) => d.label)).toEqual(["Diárias Brutas", "Taxa de Limpeza", "Repasse Líquido Total", "Repasse do Coanfitrião", "Repasse"]);
-    expect(r.platformDetails.map((d) => d.value)).toEqual(["+ R$\u00a01.260,00", "+ R$\u00a0160,00", "R$\u00a01.161,37", "R$\u00a0390,31", "R$\u00a01.161,37"]);
+    expect(r.platformDetails.map((d) => d.label)).toEqual(["Diárias", "Taxa de Limpeza", "Repasse Líquido Total", "Repasse do Anfitrião", "Repasse do Coanfitrião", "Repasse"]);
+    expect(r.platformDetails.map((d) => d.value)).toEqual(["+ R$\u00a01.260,00", "+ R$\u00a0160,00", "R$\u00a01.161,37", "R$\u00a0771,06", "R$\u00a0390,31", "R$\u00a01.161,37"]);
   });
   it("never calls the payout a fine; a cancelled reservation says 'Repasse por cancelamento'", () => {
     const notes = "Listing Cancellation Payout: 1061.27";
@@ -125,10 +126,11 @@ describe("resolveReservationIdentity", () => {
       raw_payload: { raw_message: { reservation: { pass_through_tax_amount: "0", extra_guest_fee: "0.00" } }, notes: "***" },
     });
     expect(r.platformDetails).toEqual([
-      { label: "Diárias Brutas", value: "+ R$\u00a0759,60", tone: "pos" },
+      { label: "Diárias", value: "+ R$\u00a0759,60", tone: "pos" },
       { label: "Taxa de Limpeza", value: "+ R$\u00a0160,00", tone: "pos" },
       { label: "Comissão do Airbnb", value: "\u2212 R$\u00a0167,49", tone: "neg" },
       { label: "Repasse Líquido Total", value: "R$\u00a0752,11", tone: "info" },
+      { label: "Repasse do Anfitrião", value: "R$\u00a0455,92", tone: "info" },
       { label: "Repasse do Coanfitrião", value: "R$\u00a0296,19", tone: "info" },
       { label: "Repasse", value: "R$\u00a0752,11" },
     ]);
@@ -139,6 +141,17 @@ describe("resolveReservationIdentity", () => {
       net_total: 500,
       raw_payload: { raw_message: { reservation: { pass_through_tax_amount: "37.50", extra_guest_fee: "40.00" } } },
     });
-    expect(r.platformDetails.map((d) => d.label)).toEqual(["Hóspede Extra ou Pets", "Impostos ou Retenções", "Repasse Líquido Total", "Repasse"]);
+    expect(r.platformDetails.map((d) => d.label)).toEqual(["Hóspede Extra ou Pets", "Impostos ou Retenções", "Repasse Líquido Total", "Rateio de coanfitrião", "Repasse"]);
+  });
+  it("host + cohost always add up to the net total", () => {
+    const r = resolveReservationIdentity({ source: "channex", net_total: "1061.27", cohost_payout: "693.97" });
+    const v = (l: string) => Number(r.platformDetails.find((d) => d.label === l)!.value.replace(/[^\d,]/g, "").replace(",", "."));
+    expect(v("Repasse do Anfitrião") + v("Repasse do Coanfitrião")).toBeCloseTo(v("Repasse Líquido Total"), 2);
+  });
+  it("without the cohost share shows only the net total and the channel note, with no invented split", () => {
+    const r = resolveReservationIdentity({ source: "channex", net_total: "1061.27", cohost_payout: null });
+    const labels = r.platformDetails.map((d) => d.label);
+    expect(labels).toEqual(["Repasse Líquido Total", "Rateio de coanfitrião", "Repasse"]);
+    expect(labels).not.toContain("Repasse do Anfitrião");
   });
 });
