@@ -56,7 +56,7 @@ function channelLabel(raw: string | null): string | null {
   return raw;
 }
 
-// Valores financeiros mostrados no card (titular, 14/12/2026), nesta ordem: Anfitrião, Coanfitrião, Taxa de limpeza, Valor líquido total.
+// Valores financeiros mostrados no card (titular, 14/12/2026), nesta ordem: Anfitrião, Coanfitrião, Taxa de limpeza, Repasse.
 // "Listing Cancellation Payout" é o repasse líquido TOTAL (nunca multa); "Cohost Payout" é a parte do coanfitrião;
 // Anfitrião = total − coanfitrião. Reserva cancelada: o total vira "Repasse por cancelamento".
 const PAYOUT_KEY = "listing cancellation payout";
@@ -167,7 +167,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   if (total != null) platformDetails.push({ label: "Anfitrião", value: fmt(total - (cohost ?? 0)) });
   if (cohost != null) platformDetails.push({ label: "Coanfitrião", value: fmt(cohost) });
   if (cleaning != null) platformDetails.push({ label: "Taxa de limpeza", value: fmt(cleaning) });
-  if (total != null) platformDetails.push({ label: cancelled ? "Repasse líquido por cancelamento" : "Valor líquido total", value: fmt(total) });
+  if (total != null) platformDetails.push({ label: cancelled ? "Repasse por cancelamento" : "Repasse", value: fmt(total) });
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
 
   return {
