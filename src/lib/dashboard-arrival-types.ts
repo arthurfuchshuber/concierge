@@ -73,6 +73,9 @@ export type ArrivalRow = {
   guestAdults?: number | null;
   guestChildren?: number | null;
   guestInfants?: number | null;
+  guestPets?: number | null;
+  /** Mensagem/observação que o hóspede deixou na reserva da plataforma (só leitura). */
+  platformNote?: string | null;
   createdAt: string;
   status: "pending" | "done";
   note: string | null;

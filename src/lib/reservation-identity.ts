@@ -10,6 +10,8 @@ export type ReservationIdentitySource = {
   guest_contacts?: unknown;
   occupancy?: unknown;
   ota_name?: string | null;
+  /** Payload cru da API: último recurso quando a coluna nativa vem vazia. */
+  raw_payload?: unknown;
 };
 
 export type ReservationIdentity = {
@@ -20,6 +22,11 @@ export type ReservationIdentity = {
   adults: number | null;
   children: number | null;
   infants: number | null;
+  pets: number | null;
+  /** Demais hóspedes da reserva (nomes[1..]) — a plataforma informa quem vem junto. */
+  additionalGuestNames: string[];
+  /** Mensagem/observação que o hóspede deixou na reserva (só leitura). */
+  guestMessage: string | null;
 };
 
 const CODE_RE = /^[A-Z0-9]{6,14}$/;
@@ -66,37 +73,64 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       adults: null,
       children: null,
       infants: null,
+      pets: null,
+      additionalGuestNames: [],
+      guestMessage: null,
     };
   }
 
-  let guestName: string | null = (names[0] as string | undefined) ?? null;
-  let reservationCode: string | null = str(c["code"]);
-  if (fromApi) {
-    if (!guestName && hint && !looksLikeReservationCode(hint)) guestName = hint;
-    if (!reservationCode && hint && looksLikeReservationCode(hint)) reservationCode = hint.toUpperCase();
-  } else if (hint) {
-    if (looksLikeReservationCode(hint)) reservationCode = hint.toUpperCase();
-    else guestName = hint;
-  }
+  const rec = (v: unknown): Record<string, unknown> =>
+    v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const raw = rec(r.raw_payload);
+  const rawAttrs = rec(raw["attributes"]);
+  const rawRooms = Array.isArray(raw["rooms"]) ? (raw["rooms"] as unknown[]) : Array.isArray(rawAttrs["rooms"]) ? (rawAttrs["rooms"] as unknown[]) : [];
+  const lookup = rec(c["ota_guest_lookup"]);
+  const lookupDetails = rec(lookup["guest_details"]);
 
-  let phone = (phones[0] as string | undefined) ?? null;
+  let guestName: string | null = (names[0] as string | undefined) ?? null;
+  let reservationCode: string | null =
+    str(c["code"]) ?? str(raw["ota_reservation_code"]) ?? str(rawAttrs["ota_reservation_code"]) ?? str(raw["confirmation_code"]) ?? null;
+  if (!guestName && hint && !looksLikeReservationCode(hint)) guestName = hint;
+  if (!reservationCode && hint && looksLikeReservationCode(hint)) reservationCode = hint.toUpperCase();
+
+  // Telefone: contatos → cliente da reserva → consulta da plataforma.
+  const lookupPhones = Array.isArray(lookup["guest_phone_numbers"]) ? (lookup["guest_phone_numbers"] as unknown[]).map(str).filter(Boolean) : [];
+  const rawCustomer = rec(raw["customer"]);
+  let phone = (phones[0] as string | undefined) ?? str(rawCustomer["phone"]) ?? (lookupPhones[0] as string | undefined) ?? null;
   if (phone) {
     const digits = phone.replace(/\D/g, "");
     phone = digits ? `+${digits}` : null;
   }
 
-  const occ = (r.occupancy && typeof r.occupancy === "object" ? r.occupancy : {}) as Record<string, unknown>;
+  // Ocupação: coluna nativa → payload (plano, attributes ou 1º quarto) → consulta da plataforma.
+  const hasCounts = (o: Record<string, unknown>) =>
+    ["adults", "children", "infants", "pets"].some((k) => num(o[k]) != null);
+  const candidates = [rec(r.occupancy), rec(raw["occupancy"]), rec(rawAttrs["occupancy"]), rec(rec(rawRooms[0])["occupancy"])];
+  const occ = candidates.find(hasCounts) ?? {};
+  const fromLookup = (k: string) => num(lookupDetails[`number_of_${k}`]);
+  const pick = (k: string) => num(occ[k]) ?? fromLookup(k);
+
+  // Mensagem da reserva: ignora o texto mascarado da plataforma (***).
+  const msgRaw = str(raw["notes"]) ?? str(raw["raw_message"]) ?? str(rawAttrs["notes"]);
+  const guestMessage = msgRaw && !/^\*+$/.test(msgRaw) && !msgRaw.includes("***") ? msgRaw : null;
+
   return {
     guestName,
     reservationCode,
     guestPhone: phone,
-    channel: channelLabel(str(r.ota_name)) ?? (r.source === "airbnb" || r.source === "channex" ? "Airbnb" : null),
-    adults: num(occ["adults"]),
-    children: num(occ["children"]),
-    infants: num(occ["infants"]),
+    channel:
+      channelLabel(str(r.ota_name) ?? str(raw["ota_name"]) ?? str(rawAttrs["ota_name"])) ??
+      (r.source === "airbnb" || r.source === "channex" ? "Airbnb" : null),
+    adults: pick("adults"),
+    children: pick("children"),
+    infants: pick("infants"),
+    pets: pick("pets"),
+    additionalGuestNames: names.slice(1) as string[],
+    guestMessage,
   };
 }
 
 /** Colunas extras a selecionar em `property_reservations` para o resolvedor. */
-export const RESERVATION_IDENTITY_COLUMNS =
-  "source, guest_contacts, occupancy:raw_payload->attributes->occupancy, ota_name:raw_payload->attributes->>ota_name";
+// As colunas nativas `occupancy` e `ota_name` (preenchidas pela sincronização) NÃO podem ser apelidadas aqui:
+// um apelido com o mesmo nome as encobria com um caminho do payload que a API não preenche.
+export const RESERVATION_IDENTITY_COLUMNS = "source, guest_contacts, occupancy, ota_name, raw_payload";

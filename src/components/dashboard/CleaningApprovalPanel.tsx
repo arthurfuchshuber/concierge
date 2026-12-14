@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Clock3 } from "lucide-react";
+import { ClipboardCheck } from "lucide-react";
+import { InfoTip } from "@/components/ds/InfoTitle";
 import { toast } from "sonner";
 import { FinanceEntryDetail } from "@/components/dashboard/FinanceEntryDetail";
 import { FINANCE_WINDOW_CLASS } from "@/components/dashboard/wide-window";
@@ -146,7 +147,7 @@ export function CleaningApprovalPanel({
        comum às três abas (`PanelHeading`). Continua sendo a primeira coisa
        que se vê depois dos números, sem ser a mais barulhenta. */
     <section
-      aria-label="Limpezas completas para aprovar"
+      aria-label="Limpezas a aprovar"
       /* Sem `mt-1.5`: o respiro vem do `ds-stack` da aba (regra de
          18/09/2026, ver `styles.css`). */
       className={`${PANEL_SHELL} px-1.5 pb-1.5 pt-3`}
@@ -155,21 +156,25 @@ export function CleaningApprovalPanel({
         aria-hidden
         className="absolute inset-x-3 top-0 h-[2px] rounded-b-[3px] bg-gradient-to-r from-warning to-transparent"
       />
+      {/* Título curto + explicação no "i" à direita (regra do titular, 13–14/12/2026, sistema inteiro); ícone no
+          quadradinho de fundo suave igual ao das colunas do Kanban (diferente do "i"). */}
       <PanelHeading
-        title="Limpezas completas para aprovar"
+        title="Limpezas a Aprovar"
         dot={
-          <span className="ds-atencao grid size-[22px] shrink-0 place-items-center rounded-md bg-warning/15 text-warning">
-            <Clock3 className="size-[13px]" strokeWidth={2.2} />
+          <span className="ds-atencao grid size-[30px] shrink-0 place-items-center rounded-[9px] bg-warning/15 text-warning">
+            <ClipboardCheck className="size-[14px]" strokeWidth={2} />
           </span>
+        }
+        afterTitle={
+          <InfoTip className="ml-0 size-[13px]" iconClassName="size-[13px]" align="start" label="Mais informações sobre as limpezas a aprovar">
+            {canApprove
+              ? "Só entram no custo depois de aprovadas. “Foi normal” registra com o valor da limpeza normal."
+              : "Só entram no custo depois que o gestor aprovar."}
+          </InfoTip>
         }
         right={<CountPill>{items.length}</CountPill>}
         className="mb-1 px-1.5"
       />
-      <p className="px-1.5 pb-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-        {canApprove
-          ? "Só entram no custo depois de aprovadas. “Foi normal” registra com o valor da limpeza normal."
-          : "Só entram no custo depois que o gestor aprovar."}
-      </p>
       <div className="grid gap-1.5 lg:grid-cols-2">
         {items.map((it) => (
           <ApprovalRow
@@ -271,7 +276,7 @@ function ApprovalRow({
 }) {
   const meta = item.concludedAt || item.doneByName ? <ApprovalMeta item={item} /> : null;
   return (
-    <div className={`${PANEL_SHELL} flex flex-col gap-2.5 p-3`}>
+    <div className="flex flex-col gap-2.5 rounded-[10px] bg-foreground/[0.04] p-3">
       <div
         role="button"
         tabIndex={0}
@@ -294,8 +299,8 @@ function ApprovalRow({
       >
         <div className="min-w-0">
           {/* Regra global (29/10/2026): título do imóvel primeiro, proprietário + chat logo abaixo; título em 1 linha. */}
-          {/* Mockup det-lanc-d: o nome do imóvel quebra em até 2 linhas. */}
-          <p className="ds-card-title line-clamp-2 break-words">{item.propertyName}</p>
+          {/* Nome do imóvel SEMPRE em 1 linha com reticências (titular, 14/12/2026). */}
+          <p className="ds-card-title truncate">{item.propertyName}</p>
           <OwnerLine
             name={item.ownerName}
             phone={item.ownerPhone}
