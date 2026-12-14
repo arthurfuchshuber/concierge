@@ -1284,6 +1284,8 @@ export async function buildArrivalRows(
         guestAdults: ident.adults,
         guestChildren: ident.children,
         guestInfants: ident.infants,
+        guestPets: ident.pets,
+        platformNote: ident.guestMessage,
         guestArrivalTime: matchedLog?.guest_arrival_time ?? null,
         standardTime: data.kind === "checkin" ? (p?.checkin_time ?? null) : (p?.checkout_time ?? null),
         standardTimeMax: data.kind === "checkin" ? (p?.checkin_time_max ?? null) : (p?.checkout_time_min ?? null),
@@ -1312,14 +1314,25 @@ export async function buildArrivalRows(
         doneAt: s?.done_at ?? null,
         pendingFill: !matchedLog,
         ical: { hasIcal: true, matched: true, icalCheckin: r.checkin_date, icalCheckout: r.checkout_date },
-        additionalGuests: extras.map((e) => ({
-          logId: e.id,
-          name: e.guest_name,
-          phone: e.guest_phone,
-          phoneCountry: e.guest_phone_country,
-          reservationCode: e.reservation_code,
-          arrivalTime: e.guest_arrival_time,
-        })),
+        // Quem vem junto: os formulários do guia mandam; sem eles, os nomes extras que a plataforma informou.
+        additionalGuests:
+          extras.length > 0
+            ? extras.map((e) => ({
+                logId: e.id,
+                name: e.guest_name,
+                phone: e.guest_phone,
+                phoneCountry: e.guest_phone_country,
+                reservationCode: e.reservation_code,
+                arrivalTime: e.guest_arrival_time,
+              }))
+            : ident.additionalGuestNames.map((name, i) => ({
+                logId: `platform:${r.id}:${i}`,
+                name,
+                phone: null,
+                phoneCountry: null,
+                reservationCode: null,
+                arrivalTime: null,
+              })),
       };
     }
 

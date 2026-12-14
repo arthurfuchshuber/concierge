@@ -78,6 +78,7 @@ import {
   LogIn,
   LogOut,
   StickyNote,
+  MessageSquareText,
   Check,
   AlertTriangle,
   Loader2,
@@ -9709,12 +9710,14 @@ function ArrivalCard({
           `${row.guestAdults} ${row.guestAdults === 1 ? "adulto" : "adultos"}`,
           row.guestChildren ? `${row.guestChildren} ${row.guestChildren === 1 ? "criança" : "crianças"}` : null,
           row.guestInfants ? `${row.guestInfants} ${row.guestInfants === 1 ? "bebê" : "bebês"}` : null,
+          row.guestPets ? `${row.guestPets} ${row.guestPets === 1 ? "pet" : "pets"}` : null,
         ]
           .filter(Boolean)
           .join(", ")
       : null;
+  // Espaço medido do pontilhado/sublinhado das datas até o ícone (titular, 14/12/2026): 5 px de margem ≈ 8 px visíveis.
   const occupantsLine = occupantsText ? (
-    <div className={`mt-[3px] flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`} title="Ocupantes">
+    <div className={`mt-[5px] flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`} title="Ocupantes">
       <Users className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
       <span className="min-w-0 truncate">{occupantsText}</span>
     </div>
@@ -10148,10 +10151,8 @@ function ArrivalCard({
                     }`}
                   >
                     <span className={`shrink-0 ${CARD_MUTED}`}>{l.label}</span>
-                    <span
-                      aria-hidden
-                      className="min-w-3 flex-1 -translate-y-[3px] border-b-[1.5px] border-dotted border-foreground/20"
-                    />
+                    {/* Sem pontilhado ligando rótulo e valor (titular, 14/12/2026): só um espaçador. */}
+                    <span aria-hidden className="min-w-3 flex-1" />
                     <span className="flex min-w-0 max-w-[68%] items-center gap-[7px] font-bold text-foreground">{l.value}</span>
                   </div>
                 ))}
@@ -10267,6 +10268,18 @@ function ArrivalCard({
           <StickyNote className="size-3.5 mt-0.5 shrink-0" />
           <span className="ds-editable whitespace-pre-wrap flex-1">{row.note}</span>
         </button>
+      )}
+
+      {/* MENSAGEM DA RESERVA (titular, 14/12/2026): o que o hóspede escreveu na plataforma aparece, só para
+          leitura, quando a equipe ainda não escreveu nota. Mesmo molde da nota, com ícone de mensagem. */}
+      {row.platformNote && !noteOpen && (!row.note || /^Confirmad[oa] /.test(row.note.trim())) && (
+        <div
+          className="w-full text-left text-xs rounded-lg bg-secondary/40 px-2 py-1.5 flex items-start gap-1.5 text-muted-foreground"
+          title="Mensagem do hóspede na reserva"
+        >
+          <MessageSquareText className="size-3.5 mt-0.5 shrink-0" aria-hidden />
+          <span className="whitespace-pre-wrap flex-1">{row.platformNote}</span>
+        </div>
       )}
 
       {noteOpen && (

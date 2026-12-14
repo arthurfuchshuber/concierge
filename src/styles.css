@@ -897,11 +897,12 @@ dd {
   font-size: 15px;
   line-height: 1.25;
 }
-/* INFORMAÇÃO EDITÁVEL (opção A aprovada em 22/11/2026): o próprio dado ganha um sublinhado pontilhado
-   discreto; tocar nele abre a edição. Nada de lápis, botão "Editar" ou cor especial para dizer que edita. */
+/* INFORMAÇÃO EDITÁVEL (opção A aprovada em 22/11/2026; titular, 14/12/2026: sublinhado CONTÍNUO, sem pontilhados em
+   lugar nenhum do sistema): o próprio dado ganha um sublinhado discreto; tocar nele abre a edição. Nada de lápis,
+   botão "Editar" ou cor especial. Informação que NÃO se edita nunca leva sublinhado. */
 @utility ds-editable {
   text-decoration-line: underline;
-  text-decoration-style: dotted;
+  text-decoration-style: solid;
   text-decoration-thickness: 1.5px;
   text-decoration-color: color-mix(in oklab, var(--foreground) 32%, transparent);
   text-underline-offset: 4px;

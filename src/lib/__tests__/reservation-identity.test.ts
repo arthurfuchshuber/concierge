@@ -21,4 +21,42 @@ describe("resolveReservationIdentity", () => {
     expect(r.reservationCode).toBe("HMFKFBK9TC");
     expect(r.guestName).toBeNull();
   });
+
+  it("occupancy comes from the native column, including pets", () => {
+    const r = resolveReservationIdentity({
+      source: "channex",
+      guest_contacts: { code: "HMAAAAAAAA", names: ["Ana"] },
+      occupancy: { adults: 2, children: 1, infants: 0, pets: 1 },
+    });
+    expect([r.adults, r.children, r.infants, r.pets]).toEqual([2, 1, 0, 1]);
+  });
+  it("falls back to a flat raw payload occupancy and the rooms list", () => {
+    const flat = resolveReservationIdentity({ source: "channex", raw_payload: { occupancy: { adults: 3 } } });
+    expect(flat.adults).toBe(3);
+    const rooms = resolveReservationIdentity({ source: "channex", raw_payload: { rooms: [{ occupancy: { adults: 4, pets: 2 } }] } });
+    expect([rooms.adults, rooms.pets]).toEqual([4, 2]);
+  });
+  it("falls back to the platform lookup (number_of_*) and its phone", () => {
+    const r = resolveReservationIdentity({
+      source: "channex",
+      guest_contacts: { ota_guest_lookup: { guest_details: { number_of_adults: 2, number_of_pets: 1 }, guest_phone_numbers: ["5541999990000"] } },
+    });
+    expect([r.adults, r.pets]).toEqual([2, 1]);
+    expect(r.guestPhone).toBe("+5541999990000");
+  });
+  it("extra names become additional guests; the platform message ignores masked text", () => {
+    const r = resolveReservationIdentity({
+      source: "channex",
+      guest_contacts: { names: ["Ana Souza", "Pedro Souza", "Lia Souza"] },
+      raw_payload: { notes: "Chegamos de carro" },
+    });
+    expect(r.guestName).toBe("Ana Souza");
+    expect(r.additionalGuestNames).toEqual(["Pedro Souza", "Lia Souza"]);
+    expect(r.guestMessage).toBe("Chegamos de carro");
+    expect(resolveReservationIdentity({ source: "channex", raw_payload: { notes: "***" } }).guestMessage).toBeNull();
+  });
+  it("normalizes the channel name and uses the payload when the column is empty", () => {
+    expect(resolveReservationIdentity({ source: "channex", ota_name: "AirBNB" }).channel).toBe("Airbnb");
+    expect(resolveReservationIdentity({ source: "channex", raw_payload: { ota_name: "BookingCom" } }).channel).toBe("Booking.com");
+  });
 });
