@@ -1061,6 +1061,29 @@ const BatchInput = z.object({
     .max(12),
 });
 
+/**
+ * REGRA (titular, 14/12/2026): informação financeira NUNCA aparece para usuário externo. Sem `financial_view`
+ * (o titular sempre tem), o card não recebe repasse nem os dados financeiros da reserva; a taxa de limpeza
+ * (informação de limpeza) continua. Falha na consulta da permissão = sem financeiro (falha fechada).
+ */
+async function stripArrivalFinancials(
+  context: { supabase: unknown; userId: string },
+  ownerId: string | null | undefined,
+  rows: ArrivalRow[],
+): Promise<ArrivalRow[]> {
+  const { hasMemberPermission } = await import("@/lib/member-permissions.server");
+  const allowed = await hasMemberPermission(context.supabase as never, context.userId, ownerId ?? context.userId, "financial_view");
+  if (allowed) return rows;
+  return rows.map((r) => ({
+    ...r,
+    platformDetails: [],
+    payoutAmount: null,
+    netTotal: null,
+    hostNetPayout: null,
+    cohostPayout: null,
+  }));
+}
+
 export const listDashboardArrivalsBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => BatchInput.parse(i))
@@ -1111,7 +1134,10 @@ export const listDashboardArrivalsBatch = createServerFn({ method: "POST" })
       if (r.kind !== "checkout" || r.range === "tomorrow" || manual.length === 0) return b;
       return { rows: [...b.rows, ...manual] };
     });
-    return { results };
+    const gated = await Promise.all(
+      results.map(async (g) => ({ ...g, rows: await stripArrivalFinancials(context, data.ownerId, g.rows) })),
+    );
+    return { results: gated };
   });
 
 // ----- Mutations -----
@@ -2986,7 +3012,7 @@ export const listConcludedArrivals = createServerFn({ method: "GET" })
       }
     }
 
-    if (!searching) return { rows: out };
+    if (!searching) return { rows: await stripArrivalFinancials(context, data?.ownerId, out) };
 
     // Busca (sem acento, sem caixa) por hóspede, imóvel, proprietário ou
     // código da reserva — só entra em ação quando `q` vem preenchido, então
@@ -2998,7 +3024,7 @@ export const listConcludedArrivals = createServerFn({ method: "GET" })
         (v) => v && normalize(v).includes(term),
       ),
     );
-    return { rows: filtered };
+    return { rows: await stripArrivalFinancials(context, data?.ownerId, filtered) };
   });
 
 // ----- Não Compareceu: cards marcados como no-show (coluna própria, depois
@@ -3183,7 +3209,7 @@ export const listNoShowArrivals = createServerFn({ method: "GET" })
       });
     }
 
-    if (!searching) return { rows: out };
+    if (!searching) return { rows: await stripArrivalFinancials(context, data?.ownerId, out) };
 
     const { normalize } = await import("@/lib/clicksign.server");
     const term = normalize(data!.q);
@@ -3192,5 +3218,5 @@ export const listNoShowArrivals = createServerFn({ method: "GET" })
         (v) => v && normalize(v).includes(term),
       ),
     );
-    return { rows: filtered };
+    return { rows: await stripArrivalFinancials(context, data?.ownerId, filtered) };
   });

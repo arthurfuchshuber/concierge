@@ -107,6 +107,7 @@ import {
   CalendarClock,
   User,
   Users,
+  Wallet,
   Eraser,
   Filter,
   ChevronLeft,
@@ -9494,6 +9495,11 @@ function ArrivalCard({
     if (onToggleExpanded) onToggleExpanded(!openFull);
     else setLocalOpenFull((v) => !v);
   };
+  // REPASSE LÍQUIDO: linha própria sob as pessoas, com a própria seta (titular, 14/12/2026). Abre Anfitrião,
+  // Coanfitrião e Taxa de limpeza, independente da seta das pessoas.
+  const [openFin, setOpenFin] = useRestorableState(`card:${row.logId}:fin`, false);
+  const netRow = (row.platformDetails ?? []).find((d) => d.label === "Repasse" || d.label === "Repasse por cancelamento");
+  const finRows = (row.platformDetails ?? []).filter((d) => d !== netRow);
   const compact = openFull ? false : (compactProp ?? true);
   // O "card mínimo" de Concluídos/Não Compareceu SAIU (pedido explícito,
   // 09/10/2026: "os cards de concluídos, não compareceu etc. precisam ser do
@@ -9740,6 +9746,29 @@ function ArrivalCard({
     </div>
   ) : null;
 
+  const netLine = netRow ? (
+    <div className={`mt-[5px] flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`} title="Repasse">
+      <Wallet className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
+      <span className="min-w-0 truncate">
+        {netRow.label} <b className="font-bold text-foreground">{netRow.value}</b>
+      </span>
+      {finRows.length > 0 ? (
+        <button
+          type="button"
+          aria-label={openFin ? "Recolher repasse" : "Expandir repasse"}
+          aria-expanded={openFin}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpenFin((v) => !v);
+          }}
+          className="inline-grid size-4 place-items-center rounded text-muted-foreground/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        >
+          <ChevronDown className={`size-3.5 transition-transform duration-200 ${openFin ? "rotate-180" : ""}`} />
+        </button>
+      ) : null}
+    </div>
+  ) : null;
+
   const periodoBlock = (
     /* PERÍODO + SETA NA MESMA LINHA (pedido explícito, 18/10/2026): a seta
        que ficava numa faixa abaixo do card veio para logo depois das datas.
@@ -9747,31 +9776,9 @@ function ArrivalCard({
        são texto simples (o clique chega ao card e alterna); aberto, voltam a
        ser editáveis (DateEditor é um botão e, por isso, não alterna). */
     <div className={`flex flex-wrap items-center gap-1.5 text-[11.5px] tabular-nums ${periodoColorClass}`}>
-      {openFull ? (
-        <>
-          <DateEditor
-            value={row.guestCheckin}
-            disabled={busy || isPendingFill}
-            onChange={(v) => onEditDates(row, { checkinDate: v })}
-          />
-          {row.guestCheckout && (
-            <>
-              <span>→</span>
-              <DateEditor
-                value={row.guestCheckout}
-                disabled={busy || isPendingFill}
-                onChange={(v) => onEditDates(row, { checkoutDate: v })}
-              />
-            </>
-          )}
-        </>
-      ) : (
-        <>
-          {/* Palavra relativa em negrito, SEM cor própria: herda a cor da etapa
-              (`periodoColorClass`) do container (titular, 14/12/2026). */}
-          <RelPeriod checkin={row.guestCheckin} checkout={row.guestCheckout} />
-        </>
-      )}
+      {/* Datas da reserva NÃO são editáveis aqui: só mudam se forem alteradas na própria reserva, direto na plataforma
+          (titular, 14/12/2026). Palavra relativa em negrito, SEM cor própria: herda a cor da etapa. */}
+      <RelPeriod checkin={row.guestCheckin} checkout={row.guestCheckout} />
       {!occupantsText ? chevronBtn : null}
     </div>
   );
@@ -9974,6 +9981,7 @@ function ArrivalCard({
               Checkouts, Check-ins, Limpeza — não só quando o card está aberto. */}
           {periodoBlock}
           {occupantsLine}
+          {netLine}
         </div>
 
         {/* A COLUNA DA PREVISÃO — rótulo, horário, dia. Largura fixa de 78px
@@ -10140,9 +10148,6 @@ function ArrivalCard({
                 });
             }
             // Dados que a plataforma informou na reserva (rótulo + valor, só os preenchidos): mesmo layout do detalhamento.
-            (row.platformDetails ?? []).forEach((d, i) =>
-              lines.push({ key: `platform-${i}`, label: d.label, value: <span className="truncate">{d.value}</span> }),
-            );
             if (lines.length === 0) return null;
             return (
               <div className="flex flex-col gap-1 pl-[30px] pr-0.5">
@@ -10170,6 +10175,21 @@ function ArrivalCard({
             );
           })()}
         </>
+      )}
+
+      {/* Dados de repasse (Anfitrião, Coanfitrião, Taxa de limpeza), abertos pela seta da linha "Repasse". */}
+      {openFin && finRows.length > 0 && (
+        <div className="flex flex-col gap-1 pl-[30px] pr-0.5">
+          {finRows.map((d, i) => (
+            <div key={`platform-${i}`} className="flex min-w-0 items-baseline gap-[7px] text-[11.5px]">
+              <span className={`shrink-0 ${CARD_MUTED}`}>{d.label}</span>
+              <span aria-hidden className="min-w-3 flex-1" />
+              <span className="flex min-w-0 max-w-[68%] items-center gap-[7px] font-bold text-foreground">
+                <span className="truncate">{d.value}</span>
+              </span>
+            </div>
+          ))}
+        </div>
       )}
 
       {/* "PERMITIDO ENTRE/ATÉ X" — pedido explícito, 24/09/2026, print
@@ -10673,83 +10693,6 @@ function addDaysISO(iso: string | null | undefined, days: number): string | unde
   const dt = new Date(Date.UTC(y, m - 1, d));
   dt.setUTCDate(dt.getUTCDate() + days);
   return dt.toISOString().slice(0, 10);
-}
-
-/**
- * Calendário no MESMO padrão já usado em outros pontos do sistema (ex.:
- * "Prazo" do card de tarefa) — Popover + Calendar do design system, em vez
- * do seletor nativo do navegador (que além de destoar do tema, em alguns
- * ambientes simplesmente parava de abrir depois do primeiro valor
- * escolhido). Pedido explícito, 05/09/2026.
- *
- * A confirmação (`onChange`) só dispara quando o popover FECHA, nunca no
- * clique do dia em si — assim o card não "pula" de lista/ordenação no meio
- * da edição, dando tempo do usuário ajustar também o horário antes da
- * previsão ser efetivamente salva (mesmo pedido). Fechar sem escolher nada
- * não altera o valor.
- */
-function DateEditor({
-  value,
-  disabled,
-  onChange,
-  min,
-  max,
-  blankWhen,
-  placeholder,
-  valueClassName,
-}: {
-  value: string;
-  disabled: boolean;
-  onChange: (v: string) => void;
-  min?: string;
-  max?: string;
-  /** Quando o valor for igual a esta data, o campo aparece em branco. */
-  blankWhen?: string;
-  placeholder?: string;
-  /** Classes extras pro texto do valor — usado quando este campo precisa
-      seguir a fonte de um rótulo específico (ex.: linha "Previsto"). */
-  valueClassName?: string;
-}) {
-  const [open, setOpen] = useRestorableState("OperationWorkspace:DateEditor:open", false, { perInstance: true });
-  const shown = value;
-  const blank = !shown || (!!blankWhen && shown === blankWhen);
-  const selected = shown ? parseISODateLocal(shown) : undefined;
-
-  // Calendário padrão do sistema (janela "Ir para", 18/11/2026): tocar no dia escolhe e fecha; só então
-  // a nova data é gravada — o card não "pula" de lista no meio da escolha.
-  return (
-    <>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen(true);
-        }}
-        className={`relative inline-flex items-center cursor-pointer rounded focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed ${blank ? "text-muted-foreground" : ""}`}
-        title="Clique para corrigir a data"
-      >
-        <span className={`tabular-nums ${disabled ? "" : "ds-editable"} ${valueClassName ?? ""}`}>
-          {blank ? (placeholder ?? "—") : <RelDay iso={shown} />}
-        </span>
-      </button>
-      {/* A janela vive num portal: os cliques nela não podem chegar ao cartão. */}
-      <span className="contents" onClick={(e) => e.stopPropagation()}>
-      <CalendarWindow
-        open={open}
-        onOpenChange={setOpen}
-        title="Corrigir Data"
-        value={selected}
-        min={min ? parseISODateLocal(min) : undefined}
-        max={max ? parseISODateLocal(max) : undefined}
-        onPick={(d) => {
-          const iso = dateToISOLocal(d);
-          if (iso !== value) onChange(iso);
-        }}
-      />
-      </span>
-    </>
-  );
 }
 
 const TIME_SLOTS = Array.from({ length: 48 }, (_, i) => {
