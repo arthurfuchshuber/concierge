@@ -63,6 +63,36 @@ describe("política de raciocínio", () => {
     expect(reasoningFor("qual é a senha do wifi?")).toBe("medium");
   });
 
+  /**
+   * 14/12/2026 — polidez não é complexidade: "por gentileza" estourava a contagem de 8 palavras e uma consulta
+   * de cadastro ia para "high". Sem a polidez, até 16 palavras de uma pergunta só seguem em "medium".
+   */
+  it("consulta de cadastro com polidez continua pontual", () => {
+    for (const m of [
+      "Qual é o número do apartamento da Lívia, por gentileza?",
+      "Por favor, qual o endereço do Studio 105?",
+      "Quem é o proprietário do apartamento 302 do Edifício Atlântico, por favor?",
+      "qual a senha do portão do condomínio onde fica o studio 101 da rua das flores?",
+      "Bom dia! Onde fica a caixa de chaves do 204?",
+    ]) {
+      expect(reasoningFor(m), m).toBe("medium");
+    }
+  });
+
+  it("a calibragem não rebaixa o que precisa pensar", () => {
+    // Assunto sensível, julgamento, indicação e várias perguntas não viram consulta pontual por ter polidez.
+    expect(reasoningFor("Qual o valor do reembolso da reserva do 105, por favor?")).toBe("max");
+    expect(reasoningFor("Qual a diferença entre limpeza normal e completa, por gentileza?")).toBe("max");
+    expect(reasoningFor("Qual o melhor horário para a limpeza do 105, por favor?")).toBe("high");
+    expect(reasoningFor("Qual o endereço do 105? E quem é o proprietário, por favor?")).toBe("max");
+    // Pergunta longa demais continua fora do degrau pontual.
+    expect(
+      reasoningFor(
+        "qual imóvel teve mais pendências de manutenção abertas nos últimos três meses considerando só os do centro e os da praia",
+      ),
+    ).toBe("high");
+  });
+
   it("nunca deixa um pedido de ação no mínimo", () => {
     // "ok" sozinho é trivial, mas no painel toda mensagem pode virar gravação.
     expect(reasoningFor("ok", { isAction: true })).toBe("max");

@@ -91,7 +91,7 @@ const DEEP = [
 const ADVICE = ["melhor", "pior", "vale a pena", "recomend", "sugest", "prefer"];
 
 
-/** Pergunta objetiva de um dado só: um "qual/que horas/onde" curto e único. */
+/** Pergunta objetiva de um dado só: um "qual/que horas/onde/quem" curto e único. */
 const FACTUAL_START = [
   "qual",
   "quais",
@@ -99,9 +99,52 @@ const FACTUAL_START = [
   "onde",
   "quando",
   "quanto",
+  "quem",
   "tem ",
   "existe",
 ];
+
+/**
+ * POLIDEZ NÃO É COMPLEXIDADE (14/12/2026, caso "Qual é o número do apartamento da Lívia, por gentileza?").
+ *
+ * A contagem de palavras decidia sozinha: "por favor"/"por gentileza" estouravam o limite e uma consulta de
+ * cadastro ia para "high", com dezenas de segundos de raciocínio para ler uma linha. Estas expressões saem da
+ * contagem; o que sobra é o que a pessoa realmente perguntou.
+ */
+const POLITENESS = [
+  "por gentileza",
+  "por favor",
+  "pfvr",
+  "pfv",
+  "pf",
+  "obrigado",
+  "obrigada",
+  "me diz",
+  "me diga",
+  "me fala",
+  "me fale",
+  "voce sabe",
+  "sabe me dizer",
+  "saberia me dizer",
+  "poderia me dizer",
+  "pode me dizer",
+  "bom dia",
+  "boa tarde",
+  "boa noite",
+  "oi",
+  "ola",
+];
+
+/** Tira expressões de polidez (inteiras, nunca pedaço de palavra) do texto já normalizado. */
+function withoutPoliteness(text: string): string {
+  let out = ` ${text.replace(/[!?.…,;:]+/g, " ")} `;
+  for (const p of POLITENESS) out = out.split(` ${p} `).join(" ");
+  return out.replace(/\s+/g, " ").trim();
+}
+
+/** Limites da consulta pontual, já sem a polidez: uma pergunta de cadastro cabe aqui com folga. */
+const FACTUAL_MAX_WORDS = 16;
+const FACTUAL_MAX_CHARS = 120;
 
 function norm(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
@@ -217,14 +260,16 @@ export function reasoningFor(
   const questions = (message.match(/\?/g) ?? []).length;
   const deep = DEEP.some((k) => text.includes(norm(k)));
   const advice = ADVICE.some((k) => text.includes(norm(k)));
+  // A pergunta em si, sem a polidez (que pode vir antes: "por favor, qual o endereço do 105?").
+  const core = withoutPoliteness(text);
+  const coreWords = core.split(" ").filter(Boolean);
   const factual =
     !deep &&
     !advice &&
-
     questions <= 1 &&
-    words.length <= 8 &&
-    message.length <= 80 &&
-    FACTUAL_START.some((k) => bare.startsWith(norm(k)));
+    coreWords.length <= FACTUAL_MAX_WORDS &&
+    core.length <= FACTUAL_MAX_CHARS &&
+    FACTUAL_START.some((k) => core.startsWith(norm(k)));
   if (factual) return "medium";
   // Julgamento, várias perguntas de uma vez ou um texto longo: é aí que a
   // pessoa realmente escreveu algo que exige pensar.
