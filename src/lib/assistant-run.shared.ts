@@ -10,6 +10,11 @@ import { z } from "zod";
 export const AssistantAskInput = z.object({
   threadId: z.string().uuid().nullable().optional(),
   message: z.string().trim().min(1).max(2000),
+  /**
+   * RETOMADA (14/12/2026): id da pergunta JÁ gravada cuja resposta foi interrompida (app fechado, Worker encerrado).
+   * Com ele, o turno não grava a pergunta de novo: confere que ela é desta pessoa e desta conversa e responde a ela.
+   */
+  existingUserMessageId: z.string().uuid().nullable().optional(),
   /** Rota em que a pessoa está — "onde eu marco isso?" depende disso. */
   currentPath: z.string().max(300).nullable().optional(),
   /**

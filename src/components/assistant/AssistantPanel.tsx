@@ -46,6 +46,7 @@ import { enviarMidia } from "@/lib/media-upload";
 import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assistant-types";
 import { requiresExplicitConfirmation } from "@/lib/assistant-types";
 import { mergeAssistantMessages } from "@/lib/assistant/merge-messages";
+import { orphanState } from "@/lib/assistant/orphan-question";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
 import { LazyChatChart, isChartBlock } from "@/components/assistant/chat-chart-lazy";
@@ -83,8 +84,6 @@ function blobToBase64(blob: Blob): Promise<string> {
 
 /** A conexão caiu depois que o servidor recebeu a pergunta: a resposta é terminada em segundo plano. */
 const BACKGROUND_REASON = "em-segundo-plano";
-/** Quanto tempo a tela espera por uma resposta terminada em segundo plano (o prazo de segurança do turno). */
-const BACKGROUND_WAIT_MS = 300_000;
 /** Altura máxima do campo de mensagem antes de rolar por dentro. */
 const DRAFT_MAX_PX = 128;
 
@@ -180,14 +179,14 @@ export function AssistantPanel({
   const [stage, setStage] = useState<string | null>(null);
   const [streamed, setStreamed] = useState("");
 
-  /** Há uma pergunta gravada esperando a resposta que o servidor termina em segundo plano. */
-  const [awaitingBackground, setAwaitingBackground] = useState(false);
+  /** Há uma pergunta gravada esperando a resposta que o servidor termina em segundo plano (ver `orphanState`). */
+  const waitingRef = useRef(false);
   const history = useQuery({
     queryKey: ["assistant-thread"],
     queryFn: () => listFn({ data: {} }),
     staleTime: 60_000,
     // Enquanto a resposta é terminada em segundo plano, confere de tempos em tempos (o tempo real também avisa).
-    refetchInterval: awaitingBackground ? 5_000 : false,
+    refetchInterval: () => (waitingRef.current ? 5_000 : false),
   });
 
   /**
@@ -255,22 +254,6 @@ export function AssistantPanel({
     return () => clearTimeout(t);
   }, [messages.length, pending, streamed, viewport.keyboardOpen, viewport.height, scrollToEnd]);
 
-  // A resposta terminada em segundo plano chegou (ou a última mensagem já não é a pergunta): para de conferir.
-  const lastMessage = messages[messages.length - 1];
-  useEffect(() => {
-    if (awaitingBackground && lastMessage?.role === "assistant") setAwaitingBackground(false);
-  }, [awaitingBackground, lastMessage?.role]);
-  // Reabriu o app com uma pergunta recente ainda sem resposta: o servidor está terminando, então espera por ela.
-  useEffect(() => {
-    if (ask.isPending || awaitingBackground || lastMessage?.role !== "user") return;
-    if (Date.now() - Date.parse(lastMessage.createdAt) < BACKGROUND_WAIT_MS) setAwaitingBackground(true);
-  }, [lastMessage?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!awaitingBackground) return;
-    const t = setTimeout(() => setAwaitingBackground(false), BACKGROUND_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [awaitingBackground]);
-
   /**
    * RESPOSTA EM TEMPO REAL (20/09/2026 — "está demorando MUITO para responder").
    *
@@ -281,6 +264,7 @@ export function AssistantPanel({
    */
   async function askStreaming(v: {
     text: string;
+    existingUserMessageId: string | null;
     imageDataUrl: string | null;
     attachment: AskAttachment | null;
   }): Promise<AssistantAsk> {
@@ -294,6 +278,7 @@ export function AssistantPanel({
       body: JSON.stringify({
         threadId,
         message: v.text,
+        existingUserMessageId: v.existingUserMessageId,
         currentPath: pathname,
         imageDataUrl: v.imageDataUrl,
         attachment: v.attachment,
@@ -362,6 +347,8 @@ export function AssistantPanel({
       /** Id da bolha provisória desta pergunta. */
       localId: string;
       text: string;
+      /** Retomada: id da pergunta já gravada (não grava de novo). */
+      existingUserMessageId: string | null;
       imageDataUrl: string | null;
       attachment: AskAttachment | null;
     }) => {
@@ -376,6 +363,7 @@ export function AssistantPanel({
           data: {
             threadId,
             message: v.text,
+            existingUserMessageId: v.existingUserMessageId,
             currentPath: pathname,
             imageDataUrl: v.imageDataUrl,
             attachment: v.attachment,
@@ -424,7 +412,6 @@ export function AssistantPanel({
     onError: (e: unknown) => {
       // A conexão caiu depois que o servidor recebeu a pergunta: a resposta chega pelo histórico, sem erro na tela.
       if (e instanceof Error && e.message === BACKGROUND_REASON) {
-        setAwaitingBackground(true);
         void qc.invalidateQueries({ queryKey: ["assistant-thread"] });
         return;
       }
@@ -436,6 +423,25 @@ export function AssistantPanel({
   });
 
   const busy = ask.isPending || transcribing;
+
+  /**
+   * PERGUNTA SEM RESPOSTA (14/12/2026). Última mensagem é uma pergunta e nenhum envio está em andamento nesta
+   * tela: até 45 s do envio, a resposta ainda pode estar sendo terminada em segundo plano ("Terminando a
+   * resposta…", conferindo a cada 5 s); depois disso, o turno foi interrompido e a pessoa retoma com um toque.
+   */
+  const lastMessage = messages[messages.length - 1];
+  const [clock, setClock] = useState(() => Date.now());
+  const orphan = orphanState(lastMessage, clock, ask.isPending);
+  waitingRef.current = orphan.kind === "waiting";
+  useEffect(() => {
+    if (orphan.kind !== "waiting") return;
+    const t = setTimeout(() => setClock(Date.now()), orphan.msLeft + 50);
+    return () => clearTimeout(t);
+  }, [orphan.kind, orphan.kind === "waiting" ? orphan.msLeft : 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Mensagem nova (inclusive a que chega pelo tempo real): recalcula com o relógio de agora.
+  useEffect(() => {
+    setClock(Date.now());
+  }, [lastMessage?.id, ask.isPending]);
 
   function send(text: string) {
     const clean = text.trim();
@@ -465,6 +471,7 @@ export function AssistantPanel({
     ]);
     ask.mutate({
       localId,
+      existingUserMessageId: null,
       text: clean,
       imageDataUrl: attached?.dataUrl ?? null,
       attachment: attached
@@ -475,6 +482,25 @@ export function AssistantPanel({
             kind: attached.kind,
           }
         : null,
+    });
+  }
+
+  /**
+   * CONTINUAR RESPOSTA (14/12/2026). Pergunta já gravada: o servidor responde a ela sem gravá-la de novo (e, se a
+   * resposta já tiver chegado nesse meio-tempo, devolve a mesma). Bolha que nunca chegou ao servidor vai como
+   * pergunta nova. Foto ou arquivo da pergunta original não são reenviados: ficam só no aparelho de quem enviou.
+   */
+  function resume(m: AssistantMessage) {
+    if (busy || sendingRef.current) return;
+    sendingRef.current = true;
+    setPending(null);
+    const stored = !optimisticRef.current.has(m.id);
+    ask.mutate({
+      localId: m.id,
+      existingUserMessageId: stored ? m.id : null,
+      text: optimisticRef.current.get(m.id) ?? m.content,
+      imageDataUrl: null,
+      attachment: null,
     });
   }
 
@@ -918,10 +944,26 @@ export function AssistantPanel({
           );
         })}
 
-        {awaitingBackground && !ask.isPending && (
+        {orphan.kind === "waiting" && (
           <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin" />
             <span className="min-w-0 break-words">Terminando a resposta…</span>
+          </div>
+        )}
+
+        {orphan.kind === "interrupted" && !histQuery.trim() && (
+          <div className="ml-auto flex max-w-[85%] flex-col items-end gap-2 rounded-lg bg-warning/10 px-3 py-2 text-right">
+            <p className="text-[12px] leading-snug text-warning">
+              A resposta foi interrompida enquanto o aplicativo estava fechado.
+            </p>
+            <button
+              type="button"
+              onClick={() => resume(orphan.message)}
+              disabled={busy}
+              className="inline-flex h-7 items-center rounded-full bg-warning px-3 text-[12px] font-semibold text-warning-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              Continuar resposta
+            </button>
           </div>
         )}
 
