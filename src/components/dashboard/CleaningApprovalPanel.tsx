@@ -20,6 +20,7 @@ import {
 } from "@/lib/cleaning-approval.functions";
 import type { CleaningDayItem, CleaningDailyPoint } from "@/lib/dashboard.functions";
 import { useRestorableState } from "@/lib/window-restore";
+import { RelDayTime } from "@/lib/relative-day";
 
 /**
  * "LIMPEZAS COMPLETAS PARA APROVAR" — aba Limpeza (mockup aprovado,
@@ -38,20 +39,17 @@ function brl(cents: number | null): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-/** "hoje, 14:20" / "ontem, 16:05" / "12/09, 09:30" — fuso de São Paulo. */
-function whenLabel(iso: string | null): string {
-  if (!iso) return "";
-  const tz = "America/Sao_Paulo";
-  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: tz });
-  const d = new Date(iso);
-  const time = d.toLocaleTimeString("pt-BR", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
-  const today = day(new Date());
-  const yesterday = day(new Date(Date.now() - 86_400_000));
-  const dd = day(d);
-  if (dd === today) return `hoje, ${time}`;
-  if (dd === yesterday) return `ontem, ${time}`;
-  const short = d.toLocaleDateString("pt-BR", { timeZone: tz, day: "2-digit", month: "2-digit" });
-  return `${short}, ${time}`;
+/** "Hoje · 14:20 · por Fulana" — dia relativo em negrito (módulo canônico `@/lib/relative-day`), fuso de São Paulo. */
+function ApprovalMeta({ item }: { item: CleaningApprovalItem }) {
+  const by = item.doneByName ? `por ${item.doneByName}` : null;
+  if (!item.concludedAt && !by) return null;
+  return (
+    <>
+      {item.concludedAt ? <RelDayTime iso={item.concludedAt} /> : null}
+      {item.concludedAt && by ? " · " : null}
+      {by}
+    </>
+  );
 }
 
 export function CleaningApprovalPanel({
@@ -271,9 +269,7 @@ function ApprovalRow({
   onDecide: (decision: "approve" | "normal") => void;
   onOpen: () => void;
 }) {
-  const meta = [whenLabel(item.concludedAt), item.doneByName ? `por ${item.doneByName}` : null]
-    .filter(Boolean)
-    .join(" · ");
+  const meta = item.concludedAt || item.doneByName ? <ApprovalMeta item={item} /> : null;
   return (
     <div className={`${PANEL_SHELL} flex flex-col gap-2.5 p-3`}>
       <div
@@ -364,9 +360,7 @@ function ApprovalWindowRow({
   onOpen: () => void;
   onDecide: (decision: "approve" | "normal") => void;
 }) {
-  const meta = [whenLabel(item.concludedAt), item.doneByName ? `por ${item.doneByName}` : null]
-    .filter(Boolean)
-    .join(" · ");
+  const meta = item.concludedAt || item.doneByName ? <ApprovalMeta item={item} /> : null;
   return (
     <div
       className={`relative border-t border-foreground/[0.08] px-[18px] py-3 ${

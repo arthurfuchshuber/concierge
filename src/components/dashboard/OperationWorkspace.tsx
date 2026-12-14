@@ -249,6 +249,7 @@ import { computePropertyCells, type CellPart, type PropertyCells } from "@/lib/o
 import { barBox, computeBarSegments, edgeBox, type BarSegment } from "@/lib/occupancy-bars";
 import { usePushWindow } from "@/hooks/usePushWindow";
 import { RestoreScope, useRestorableState } from "@/lib/window-restore";
+import { RelDay, RelPeriod, formatRelDayHtml, formatRelDayText, relativeDayWord } from "@/lib/relative-day";
 import type { PushWindow } from "@/lib/push-format";
 
 /** Prazo máximo do aviso "Fechando/Reabrindo as datas nos anúncios…" (06/12/2026): nunca fica preso na tela. */
@@ -460,9 +461,10 @@ function buildReceiptNode(title: string, rows: ArrivalRow[]): HTMLDivElement {
     const tagClass = done ? "bg-success/10 text-success" : "bg-warning/15 text-warning";
     const guestLabel =
       row.guestName && row.guestName !== row.reservationCode ? row.guestName : (row.reservationCode ?? "Hóspede");
-    const dates = row.guestCheckin
-      ? `${fmtDateBR(row.guestCheckin)}${row.guestCheckout ? ` → ${fmtDateBR(row.guestCheckout)}` : ""}`
-      : fmtDateBR(row.date);
+    // Palavra relativa em negrito dentro de ±2 dias (regra global, `@/lib/relative-day`); HTML já escapado.
+    const datesHtml = row.guestCheckin
+      ? `${formatRelDayHtml(row.guestCheckin)}${row.guestCheckout ? ` → ${formatRelDayHtml(row.guestCheckout)}` : ""}`
+      : formatRelDayHtml(row.date);
     const line = document.createElement("div");
     line.className = "flex items-start gap-2 px-3.5 py-2 border-b border-border/40 last:border-b-0";
     line.innerHTML = `
@@ -472,7 +474,7 @@ function buildReceiptNode(title: string, rows: ArrivalRow[]): HTMLDivElement {
         <div class="text-[10.5px] text-muted-foreground truncate">${escapeHtml(row.propertyName ?? "Sem imóvel")}</div>
         <div class="text-[9px] text-muted-foreground mt-0.5 flex gap-1.5 flex-wrap">
           ${row.reservationCode ? `<span>${escapeHtml(row.reservationCode)}</span><span>·</span>` : ""}
-          <span>${escapeHtml(dates)}</span>
+          <span>${datesHtml}</span>
         </div>
       </div>
       <span class="shrink-0 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${tagClass}">${done ? "Concluído" : "Pendente"}</span>
@@ -3975,7 +3977,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
               <strong className="text-foreground">{titleCaseName(confirmAdvance.row.guestName)}</strong>
               {confirmAdvance.row.propertyName ? ` (${confirmAdvance.row.propertyName})` : ""} está previsto para{" "}
               <strong className="text-foreground">
-                {new Date(`${confirmAdvance.row.date}T12:00:00`).toLocaleDateString("pt-BR")}
+                <RelDay iso={confirmAdvance.row.date} />
               </strong>
               . Confirmar agora move o card para{" "}
               <strong className="text-foreground">
@@ -4955,8 +4957,7 @@ function FreePropertiesCard({
   // o título dizia "hoje" em qualquer caso. Abrir outro dia no calendário e
   // ler "Imóveis livres hoje" com o número de outro dia é o tipo de erro que
   // ninguém percebe até tomar uma decisão errada por causa dele.
-  const isToday = day === todayISOSaoPaulo();
-  const dayLabel = isToday ? "hoje" : fmtDateBR(day);
+  const dayLabel = formatRelDayText(day);
   // Vermelho claro quando há imóvel livre (chama atenção pra ociosidade);
   // sem cor especial quando zero.
   const hasFree = properties.length > 0;
@@ -5024,10 +5025,10 @@ function FreePropertiesCard({
             maiúsculas, subtítulo 12px com singular/plural, recuo de 16px. */}
         <DialogHeader className={WINDOW_HEADER_CLASS}>
           <DialogTitle className={WINDOW_TITLE_CLASS}>
-            {windowTitle(`Imóveis livres ${isToday ? "hoje" : dayLabel}`)}
+            {windowTitle(`Imóveis livres ${dayLabel}`)}
           </DialogTitle>
           <DialogDescription className={WINDOW_SUBTITLE_CLASS}>
-            {isToday ? "Hoje" : dayLabel} · {properties.length} {properties.length === 1 ? "imóvel" : "imóveis"}
+            <RelDay iso={day} /> · {properties.length} {properties.length === 1 ? "imóvel" : "imóveis"}
           </DialogDescription>
         </DialogHeader>
         <div className="sg-elegant-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2.5">
@@ -5036,7 +5037,7 @@ function FreePropertiesCard({
               <Loader2 className="size-5 animate-spin" />
             </div>
           ) : properties.length === 0 ? (
-            <div className="py-10 text-center text-sm text-muted-foreground">Nenhum imóvel livre {dayLabel}.</div>
+            <div className="py-10 text-center text-sm text-muted-foreground">Nenhum imóvel livre <RelDay iso={day} />.</div>
           ) : (
             <ul className="space-y-2.5 pb-4">
               {properties.map((p) => (
@@ -7618,7 +7619,7 @@ function OccupancyPanel({
       title: st.guest?.trim() || "Reserva",
       lines: [
         ["Imóvel", propertyName],
-        ["Estadia", `${fmtDateBR(st.checkin)} (${dow(st.checkin)}) → ${fmtDateBR(co)} (${dow(co)}) · ${plural(nights(st.checkin, co))}`],
+        ["Estadia", `${formatRelDayText(st.checkin)} (${dow(st.checkin)}) → ${formatRelDayText(co)} (${dow(co)}) · ${plural(nights(st.checkin, co))}`],
         ["Valor total", brl(st.amount, st.currency) ?? "—"],
         ["Canal", st.channel?.trim() || "—"],
       ],
@@ -8045,9 +8046,9 @@ function OccupancyPanel({
                   {r.checkin && (
                     <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-success">
                       <CalendarRange className="size-[11px]" strokeWidth={1.9} />
-                      <span>{fmtDateBR(r.checkin)}</span>
+                      <RelDay iso={r.checkin} />
                       <ArrowRight className="size-[10px]" strokeWidth={2} />
-                      <span>{r.checkout ? fmtDateBR(r.checkout) : "—"}</span>
+                      <RelDay iso={r.checkout} />
                     </div>
                   )}
                 </div>
@@ -9662,16 +9663,18 @@ function ArrivalCard({
   const showSkipCleaningMenuItem = !!onSkipCleaning && !awaitingCheckout;
 
   // Confirmação quando o check acontece fora do horário/data comum da esteira.
-  const [confirmMsg, setConfirmMsg] = useRestorableState<string | null>("OperationWorkspace:ArrivalCard:confirmMsg", null, { perInstance: true });
-  function earlyCheckMessage(): string | null {
+  // A data fica separada do texto para a palavra relativa ("Amanhã"…) sair em negrito (`@/lib/relative-day`).
+  type EarlyMsg = { before: string; iso: string; after: string };
+  const [confirmMsg, setConfirmMsg] = useRestorableState<EarlyMsg | null>("OperationWorkspace:ArrivalCard:confirmMsg", null, { perInstance: true });
+  function earlyCheckMessage(): EarlyMsg | null {
     if (mode === "stay" && row.guestCheckout && row.guestCheckout > todayISO) {
-      return `O checkout desta reserva está previsto para ${fmtDateBR(row.guestCheckout)}. Tem certeza que deseja antecipar o checkout?`;
+      return { before: "O checkout desta reserva está previsto para ", iso: row.guestCheckout, after: ". Tem certeza que deseja antecipar o checkout?" };
     }
     if (mode === "checkout" && row.date > todayISO) {
-      return `Este checkout está previsto para ${fmtDateBR(row.date)}. Tem certeza que deseja antecipá-lo?`;
+      return { before: "Este checkout está previsto para ", iso: row.date, after: ". Tem certeza que deseja antecipá-lo?" };
     }
     if (mode === "cleaning" && row.guestCheckout && row.guestCheckout > todayISO) {
-      return `A estadia só termina em ${fmtDateBR(row.guestCheckout)}. Confirma concluir a limpeza agora?`;
+      return { before: "A estadia só termina ", iso: row.guestCheckout, after: ". Confirma concluir a limpeza agora?" };
     }
     return null;
   }
@@ -9721,13 +9724,9 @@ function ArrivalCard({
         </>
       ) : (
         <>
-          <span>{row.guestCheckin ? fmtDateBR(row.guestCheckin) : "—"}</span>
-          {row.guestCheckout && (
-            <>
-              <span>→</span>
-              <span>{fmtDateBR(row.guestCheckout)}</span>
-            </>
-          )}
+          {/* Palavra relativa em negrito, SEM cor própria: herda a cor da etapa
+              (`periodoColorClass`) do container (titular, 14/12/2026). */}
+          <RelPeriod checkin={row.guestCheckin} checkout={row.guestCheckout} />
         </>
       )}
       <button
@@ -9914,7 +9913,7 @@ function ArrivalCard({
           >
             <p className="font-bold text-destructive">Atrasado</p>
             <p className="mt-0.5 text-muted-foreground">
-              {kind === "checkout" ? "Checkout" : "Check-in"} previsto para {fmtDateBR(row.date)} e ainda não
+              {kind === "checkout" ? "Checkout" : "Check-in"} previsto para <RelDay iso={row.date} /> e ainda não
               confirmado.
             </p>
           </PopoverContent>
@@ -10174,9 +10173,8 @@ function ArrivalCard({
                     Data Divergente Hóspede-Airbnb
                   </span>
                   <span className="tabular-nums">
-                    Informada: {fmtDateBR(row.guestCheckin)}
-                    {row.guestCheckout ? ` → ${fmtDateBR(row.guestCheckout)}` : ""} · Correta: {fmtDateBR(iIn)}
-                    {iOut ? ` → ${fmtDateBR(iOut)}` : ""}
+                    Informada: <RelPeriod checkin={row.guestCheckin} checkout={row.guestCheckout} layout="inline" /> · Correta:{" "}
+                    <RelPeriod checkin={iIn} checkout={iOut} layout="inline" />
                   </span>
                   <button
                     type="button"
@@ -10344,7 +10342,7 @@ function ArrivalCard({
               }
               if (blockCheck) {
                 toast.warning(
-                  `Check-in confirmado para ${fmtDateBR(row.guestCheckin)}. Só é possível marcar a partir do dia da chegada.`,
+                  `Check-in confirmado para ${formatRelDayText(row.guestCheckin)}. Só é possível marcar a partir do dia da chegada.`,
                 );
                 return;
               }
@@ -10376,7 +10374,7 @@ function ArrivalCard({
                     ? "Check-out anterior pendente — limpeza precisa ser concluída antes de liberar o check-in"
                     : "Limpeza ainda em andamento — check-in bloqueado"
                   : blockCheck
-                    ? `Só é possível marcar a partir de ${fmtDateBR(row.guestCheckin)}`
+                    ? `Só é possível marcar a partir de ${formatRelDayText(row.guestCheckin)}`
                     : mode === "cleaning"
                       ? "Concluir limpeza (finaliza a estadia)"
                       : mode === "stay"
@@ -10565,12 +10563,22 @@ function ArrivalCard({
           no card, que é quem de fato alterna. */}
 
       {/* Confirmação de check antecipado */}
-      <Dialog open={!!confirmMsg} onOpenChange={(o) => !o && setConfirmMsg(null)}>
+      <Dialog open={!!confirmMsg && typeof confirmMsg === "object"} onOpenChange={(o) => !o && setConfirmMsg(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="font-display text-xl">Confirmar Antecipação</DialogTitle>
           </DialogHeader>
-          <DialogDescription className="text-sm text-muted-foreground">{confirmMsg}</DialogDescription>
+          <DialogDescription className="text-sm text-muted-foreground">
+            {confirmMsg && typeof confirmMsg === "object" ? (
+              <>
+                {confirmMsg.before}
+                {/* "termina Amanhã" / "termina em 18/12/2026": a preposição só cabe antes da data. */}
+                {confirmMsg.before.endsWith("termina ") && !relativeDayWord(confirmMsg.iso) ? "em " : null}
+                <RelDay iso={confirmMsg.iso} />
+                {confirmMsg.after}
+              </>
+            ) : null}
+          </DialogDescription>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -10662,7 +10670,7 @@ function DateEditor({
         title="Clique para corrigir a data"
       >
         <span className={`tabular-nums ${disabled ? "" : "ds-editable"} ${valueClassName ?? ""}`}>
-          {blank ? (placeholder ?? "—") : fmtDateBR(shown)}
+          {blank ? (placeholder ?? "—") : <RelDay iso={shown} />}
         </span>
       </button>
       {/* A janela vive num portal: os cliques nela não podem chegar ao cartão. */}
@@ -11068,7 +11076,7 @@ function PredictedEditor({
           className="flex h-9 min-w-0 w-full items-center justify-center gap-1.5 rounded-[9px] border border-border bg-[var(--panel-well)] px-2 text-[12px] font-semibold tabular-nums hover:border-accent/50 disabled:opacity-50"
         >
           <CalendarRange className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className={d ? "" : "text-muted-foreground"}>{d ? fmtDateBR(d) : "Data"}</span>
+          <span className={d ? "" : "text-muted-foreground"}>{d ? <RelDay iso={d} /> : "Data"}</span>
         </button>
         {/* Largura FIXA nos dois botões (pedido explícito, 24/09/2026, print
             marcado: "os campos data e horário não estão alinhados") — sem

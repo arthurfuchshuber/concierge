@@ -37,6 +37,7 @@ import {
   PropertyContextCard,
 } from "@/components/dashboard/FinanceEditWindows";
 import { useRestorableState } from "@/lib/window-restore";
+import { RelDay, RelDayTime, RelPeriod, dayIsoOf, formatDayBR, formatDayShortBR, formatRelPeriodText } from "@/lib/relative-day";
 
 export type FinanceEntry =
   | { kind: "extra"; item: import("@/lib/service-situations").ExtraServiceItem }
@@ -47,28 +48,6 @@ const EDIT_PERMISSION = "tenant.dashboard.chegadas.limpeza";
 
 function brl(cents: number | null | undefined): string {
   return ((cents ?? 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-function fmtDay(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-}
-
-function fmtShort(iso: string | null | undefined): string | null {
-  const f = fmtDay(iso);
-  return f ? f.slice(0, 5) : null;
-}
-
-function fmtWhenFull(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const day = d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  const time = d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-  return `${day} · ${time}`;
 }
 
 /** Valor dos quadrantes (mockups Fin-05/06/22): 14px, semibold. */
@@ -196,10 +175,20 @@ export function FinanceEntryDetail({
       ? "Limpeza Completa"
       : "Limpeza Normal";
   const subtitle = approval ? "Aguardando aprovação" : ext ? "Serviço extra · concluído" : "Limpeza · concluída";
-  const stay = d?.reservation
-    ? [fmtShort(d.reservation.checkin), fmtShort(d.reservation.checkout)].filter(Boolean).join(" → ")
-    : null;
-  const reservaTxt = d?.reservation ? [d.reservation.guestName, stay].filter(Boolean).join(" · ") : "";
+  // Período da reserva: palavra relativa em negrito dentro de ±2 dias, senão "dd/mm" (`@/lib/relative-day`).
+  const res = d?.reservation ?? null;
+  const hasStay = !!(res && (res.checkin || res.checkout));
+  const stay = res && hasStay ? formatRelPeriodText(res.checkin, res.checkout, undefined, { formatDateFn: formatDayShortBR, fallback: "" }) : null;
+  const reservaTxt = res ? [res.guestName, stay].filter(Boolean).join(" · ") : "";
+  const reservaNode = res ? (
+    <>
+      {res.guestName}
+      {res.guestName && hasStay ? " · " : null}
+      {hasStay ? (
+        <RelPeriod checkin={res.checkin} checkout={res.checkout} formatDateFn={formatDayShortBR} fallback="" layout="inline" />
+      ) : null}
+    </>
+  ) : null;
   const media = d?.media.filter((m) => m.kind === "photo" || m.kind === "video") ?? [];
   const situationTitle = ext ? (patch.title ?? (entry.item as { title: string }).title) : "";
   const situationDesc = patch.description !== undefined ? patch.description : (d?.description ?? null);
@@ -224,7 +213,7 @@ export function FinanceEntryDetail({
     <Tap onClick={() => setSub("reserva")} label="Ver detalhes da reserva" className={FIN_CARD}>
       <div className={FIN_CAP}>{ext ? "Reserva" : "Reserva (saída)"}</div>
       <div className={VAL} title={reservaTxt}>
-        {reservaTxt}
+        {reservaNode}
       </div>
     </Tap>
   ) : null;
@@ -247,7 +236,7 @@ export function FinanceEntryDetail({
       >
         <div className={FIN_CAP}>{ext ? "Concluído em" : "Concluída em"}</div>
         <div className={VAL}>
-          <span className={cn(concludedAt && canEdit && "ds-editable")}>{fmtWhenFull(concludedAt) ?? "—"}</span>
+          <span className={cn(concludedAt && canEdit && "ds-editable")}>{concludedAt ? <RelDayTime iso={concludedAt} formatDateFn={formatDayBR} /> : "—"}</span>
         </div>
       </Tap>
     </div>
@@ -538,7 +527,7 @@ function guestsLabel(r: FinanceReservation): string | null {
   return parts.length ? parts.join(", ") : null;
 }
 
-function DetailPair({ a, b }: { a: [string, string | null]; b: [string, string | null] }) {
+function DetailPair({ a, b }: { a: [string, ReactNode]; b: [string, ReactNode] }) {
   return (
     <div className={cn(FIN_CARD, "grid grid-cols-2")}>
       <div className="min-w-0 pr-2.5">
@@ -555,10 +544,14 @@ function DetailPair({ a, b }: { a: [string, string | null]; b: [string, string |
 
 function ReservationDetailView({ r, property, owner }: { r: FinanceReservation; property: string; owner: string | null }) {
   const nights = nightsBetween(r.checkin, r.checkout);
-  const when = (date: string | null, time: string | null) => {
-    const d = fmtDay(date);
-    return d ? [d, time].filter(Boolean).join(" · ") : null;
-  };
+  /** "Hoje · 15:00" (negrito) ou "18/12/2026 · 15:00": dia da reserva + horário combinado. */
+  const when = (date: string | null, time: string | null) =>
+    dayIsoOf(date) ? (
+      <>
+        <RelDay iso={date} />
+        {time ? ` · ${time}` : null}
+      </>
+    ) : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Detalhes da Reserva">
       <DialogHeader className="shrink-0 space-y-0 py-3 pl-4 pr-24 text-left">

@@ -72,6 +72,7 @@ import { cn } from "@/lib/utils";
 import { Check as CheckIcon, CircleX, Clock } from "lucide-react";
 import type { TaskLinkProvider, TaskParty, TaskRow } from "@/lib/tasks-types";
 import { useRestorableState } from "@/lib/window-restore";
+import { RelDayTime } from "@/lib/relative-day";
 
 /** Tudo que a janela devolve ao gatilho (Pendências ou checklist da limpeza). */
 export type ResolveValues = {
@@ -975,10 +976,8 @@ function ProviderReportBlock({
   const [vendo, setVendo] = useState<number | null>(null);
   const AMB = "var(--color-ds-atencao)";
   const brl = (c: number | null) => (c == null ? "—" : (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
-  const when = report.at ? new Date(report.at) : null;
-  const whenTxt = when
-    ? `${String(when.getDate()).padStart(2, "0")}/${String(when.getMonth() + 1).padStart(2, "0")} · ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`
-    : "";
+  // "Hoje · 14:30" (negrito) ou "18/12 · 11:00" — módulo canônico `@/lib/relative-day`, fuso de São Paulo.
+  const whenTxt = report.at ? <RelDayTime iso={report.at} /> : null;
   const ok = report.status === "resolved";
   const row = "mt-1 flex items-center justify-between gap-2 text-[12.5px]";
   return (
