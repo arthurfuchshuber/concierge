@@ -34,6 +34,7 @@ function fakeDb() {
   const chain = (table: string): any => ({
     select: () => chain(table),
     eq: () => chain(table),
+    neq: () => chain(table),
     order: () => chain(table),
     limit: () => Promise.resolve({ data: [] }),
     maybeSingle: async () => ({ data: table === "assistant_threads" ? { id: "th-1" } : null }),
@@ -68,8 +69,14 @@ describe("turno do assistente com o teto esgotado", () => {
     expect(runAgent).not.toHaveBeenCalled();
     expect(out.message.content).toContain("orçamento diário");
     expect(events.some((e) => e.type === "delta")).toBe(true);
-    const msgs = inserts.find((i) => i.table === "assistant_messages")!.rows as Row[];
-    expect(msgs.map((m) => m["user_id"])).toEqual(["user-A", "user-A"]);
+    // Pergunta gravada na chegada, resposta no fim: cada uma uma vez só (14/12/2026).
+    const msgs = inserts
+      .filter((i) => i.table === "assistant_messages")
+      .flatMap((i) => (Array.isArray(i.rows) ? i.rows : [i.rows]));
+    expect(msgs.map((m) => [m["role"], m["user_id"]])).toEqual([
+      ["user", "user-A"],
+      ["assistant", "user-A"],
+    ]);
     expect(recordAssistantTurnCost).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "user-A",
@@ -127,5 +134,47 @@ describe("turno do assistente com o teto esgotado", () => {
       data: { message: "oi", threadId: "th-1" } as never,
     });
     expect(runAgent).toHaveBeenCalledOnce();
+  });
+
+  it("grava a pergunta ANTES de chamar o modelo e não a repete no fim (14/12/2026)", async () => {
+    readAssistantBudget.mockResolvedValue(null);
+    const { db, inserts } = fakeDb();
+    runAgent.mockImplementation(async () => {
+      // No momento em que o modelo é chamado, a pergunta já está no histórico.
+      const before = inserts.filter((i) => i.table === "assistant_messages");
+      expect(before).toHaveLength(1);
+      expect((before[0]!.rows as Row)["role"]).toBe("user");
+      return { text: "Rua X, 10.", toolCalls: [], usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 }, model: "m", steps: 1 };
+    });
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const out = await runAssistantTurn({
+      supabase: db,
+      userId: "user-A",
+      data: { message: "Qual o endereço do 105?", threadId: "th-1" } as never,
+    });
+    const rows = inserts
+      .filter((i) => i.table === "assistant_messages")
+      .flatMap((i) => (Array.isArray(i.rows) ? i.rows : [i.rows]));
+    expect(rows.map((r) => r["role"])).toEqual(["user", "assistant"]);
+    expect(out.userMessageId).toBe("th-1");
+  });
+
+  it("se o turno falhar depois de gravar a pergunta, a conversa registra a falha (14/12/2026)", async () => {
+    readAssistantBudget.mockResolvedValue(null);
+    runAgent.mockRejectedValue(new Error("modelo fora do ar"));
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const { db, inserts } = fakeDb();
+    await expect(
+      runAssistantTurn({
+        supabase: db,
+        userId: "user-A",
+        data: { message: "oi", threadId: "th-1" } as never,
+      }),
+    ).rejects.toThrow("modelo fora do ar");
+    const rows = inserts
+      .filter((i) => i.table === "assistant_messages")
+      .flatMap((i) => (Array.isArray(i.rows) ? i.rows : [i.rows]));
+    expect(rows.map((r) => r["role"])).toEqual(["user", "assistant"]);
+    expect(String(rows[1]!["content"])).toContain("Pode mandar de novo");
   });
 });

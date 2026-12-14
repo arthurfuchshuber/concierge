@@ -311,6 +311,11 @@ export type AssistantAsk = {
   threadId: string;
   message: AssistantMessage;
   /**
+   * Id gravado da PERGUNTA (14/12/2026). A pergunta entra em `assistant_messages` assim que o turno começa;
+   * a tela troca o id provisório da bolha por este, e o histórico relido nunca mostra a mesma pergunta duas vezes.
+   */
+  userMessageId?: string | null;
+  /**
    * A pessoa dispensou o cartão de confirmação (`profiles.assistant_auto_
    * confirm`). Com `true`, a interface executa a `pendingAction` na hora, em
    * vez de esperar o clique.

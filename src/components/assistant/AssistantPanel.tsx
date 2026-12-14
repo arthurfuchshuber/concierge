@@ -11,7 +11,7 @@
  * Por isso também as queries do painel são invalidadas depois de confirmar —
  * o quadro atrás precisa refletir o que acabou de acontecer.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
@@ -45,6 +45,7 @@ import { extFor, inferKind } from "@/components/dashboard/record-draft";
 import { enviarMidia } from "@/lib/media-upload";
 import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assistant-types";
 import { requiresExplicitConfirmation } from "@/lib/assistant-types";
+import { mergeAssistantMessages } from "@/lib/assistant/merge-messages";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
 import { LazyChatChart, isChartBlock } from "@/components/assistant/chat-chart-lazy";
@@ -78,6 +79,25 @@ function blobToBase64(blob: Blob): Promise<string> {
     reader.onerror = () => reject(new Error("Não consegui ler o áudio gravado."));
     reader.readAsDataURL(blob);
   });
+}
+
+/** A conexão caiu depois que o servidor recebeu a pergunta: a resposta é terminada em segundo plano. */
+const BACKGROUND_REASON = "em-segundo-plano";
+/** Quanto tempo a tela espera por uma resposta terminada em segundo plano (o prazo de segurança do turno). */
+const BACKGROUND_WAIT_MS = 300_000;
+/** Altura máxima do campo de mensagem antes de rolar por dentro. */
+const DRAFT_MAX_PX = 128;
+
+/** Ajusta a altura do campo ao texto, de uma linha até `DRAFT_MAX_PX`. */
+function fitDraftHeight(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = `${Math.min(el.scrollHeight, DRAFT_MAX_PX)}px`;
+}
+
+/** Celular/tablet: teclado sem Shift, então Enter quebra a linha e quem envia é o botão. */
+function isTouchDevice(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches === true;
 }
 
 const SUGESTOES = [
@@ -127,6 +147,15 @@ export function AssistantPanel({
   const [doneActions, setDoneActions] = useState<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
+  /**
+   * Bolhas PROVISÓRIAS da pergunta (id local → texto enviado). Quando o servidor devolve o id gravado, a bolha
+   * passa a usá-lo; se a resposta veio em segundo plano (a conexão caiu), o histórico relido absorve a bolha pelo
+   * texto. Assim a mesma pergunta nunca aparece duas vezes.
+   */
+  const optimisticRef = useRef(new Map<string, string>());
+  /** Trava de duplo toque: o estado do envio só chega no próximo render. */
+  const sendingRef = useRef(false);
   /**
    * ARQUIVO ANEXADO À PRÓXIMA PERGUNTA (21/09/2026).
    *
@@ -151,10 +180,14 @@ export function AssistantPanel({
   const [stage, setStage] = useState<string | null>(null);
   const [streamed, setStreamed] = useState("");
 
+  /** Há uma pergunta gravada esperando a resposta que o servidor termina em segundo plano. */
+  const [awaitingBackground, setAwaitingBackground] = useState(false);
   const history = useQuery({
     queryKey: ["assistant-thread"],
     queryFn: () => listFn({ data: {} }),
     staleTime: 60_000,
+    // Enquanto a resposta é terminada em segundo plano, confere de tempos em tempos (o tempo real também avisa).
+    refetchInterval: awaitingBackground ? 5_000 : false,
   });
 
   /**
@@ -191,15 +224,52 @@ export function AssistantPanel({
     if (history.data?.threadId && !threadId) setThreadId(history.data.threadId);
   }, [history.data?.threadId, threadId]);
 
+  /**
+   * SEM DUPLICIDADE (14/12/2026). O histórico gravado é relido pelo tempo real (`LiveSync`) e depois de cada ação
+   * confirmada; as mensagens desta sessão (`live`) continuam na tela para não piscar. Antes as duas listas eram só
+   * concatenadas, e pergunta e resposta apareciam repetidas. Agora o que já veio do banco (mesmo id) sai de `live`,
+   * e a bolha provisória da pergunta é absorvida pela pergunta gravada com o mesmo texto.
+   */
   const messages = useMemo(
-    () => [...older, ...(history.data?.messages ?? []), ...live],
+    () => mergeAssistantMessages(older, history.data?.messages ?? [], live, optimisticRef.current),
     [older, history.data?.messages, live],
   );
 
+  // Enviou (ou limpou o campo): volta para uma linha.
   useEffect(() => {
+    if (!draft) fitDraftHeight(draftRef.current);
+  }, [draft]);
+
+  const scrollToEnd = useCallback(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, pending, streamed]);
+  }, []);
+
+  /**
+   * ROLAGEM QUANDO O TECLADO ABRE (14/12/2026). No celular o teclado encolhe a área visível; sem acompanhar a
+   * altura, as últimas mensagens ficavam escondidas atrás dele. Rola na hora e de novo depois da animação do iOS.
+   */
+  useEffect(() => {
+    scrollToEnd();
+    const t = setTimeout(scrollToEnd, 120);
+    return () => clearTimeout(t);
+  }, [messages.length, pending, streamed, viewport.keyboardOpen, viewport.height, scrollToEnd]);
+
+  // A resposta terminada em segundo plano chegou (ou a última mensagem já não é a pergunta): para de conferir.
+  const lastMessage = messages[messages.length - 1];
+  useEffect(() => {
+    if (awaitingBackground && lastMessage?.role === "assistant") setAwaitingBackground(false);
+  }, [awaitingBackground, lastMessage?.role]);
+  // Reabriu o app com uma pergunta recente ainda sem resposta: o servidor está terminando, então espera por ela.
+  useEffect(() => {
+    if (ask.isPending || awaitingBackground || lastMessage?.role !== "user") return;
+    if (Date.now() - Date.parse(lastMessage.createdAt) < BACKGROUND_WAIT_MS) setAwaitingBackground(true);
+  }, [lastMessage?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!awaitingBackground) return;
+    const t = setTimeout(() => setAwaitingBackground(false), BACKGROUND_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [awaitingBackground]);
 
   /**
    * RESPOSTA EM TEMPO REAL (20/09/2026 — "está demorando MUITO para responder").
@@ -230,7 +300,8 @@ export function AssistantPanel({
       }),
     });
     if (!res.ok || !res.body) throw new Error("sem-streaming");
-
+    // Daqui em diante o servidor JÁ gravou a pergunta e o turno roda sozinho: se a conexão cair (app minimizado,
+    // rede oscilou), a resposta é terminada em segundo plano. Repetir pela reserva rodaria o turno duas vezes.
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -255,7 +326,12 @@ export function AssistantPanel({
     };
 
     while (true) {
-      const chunk = await reader.read();
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try {
+        chunk = await reader.read();
+      } catch {
+        throw new Error(BACKGROUND_REASON);
+      }
       if (chunk.done) break;
       buffer += decoder.decode(chunk.value, { stream: true });
       const blocks = buffer.split("\n\n");
@@ -277,12 +353,14 @@ export function AssistantPanel({
     }
 
     if (failure) throw new Error(failure);
-    if (!done) throw new Error("sem-streaming");
+    if (!done) throw new Error(BACKGROUND_REASON);
     return done;
   }
 
   const ask = useMutation({
     mutationFn: async (v: {
+      /** Id da bolha provisória desta pergunta. */
+      localId: string;
       text: string;
       imageDataUrl: string | null;
       attachment: AskAttachment | null;
@@ -308,9 +386,16 @@ export function AssistantPanel({
         setStreamed("");
       }
     },
-    onSuccess: (res) => {
+    onSuccess: (res, v) => {
       setThreadId(res.threadId);
-      setLive((prev) => [...prev, res.message]);
+      // A bolha provisória passa a ter o id gravado: o histórico relido reconhece a mesma pergunta.
+      setLive((prev) => [
+        ...prev.map((m) =>
+          m.id === v.localId && res.userMessageId ? { ...m, id: res.userMessageId } : m,
+        ),
+        res.message,
+      ]);
+      if (res.userMessageId) optimisticRef.current.delete(v.localId);
       /**
        * CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: "se o usuário
        * pedir 'dispense a confirmação', então ela tem que acatar e manter isso
@@ -337,7 +422,16 @@ export function AssistantPanel({
       setPending(res.message.pendingAction);
     },
     onError: (e: unknown) => {
+      // A conexão caiu depois que o servidor recebeu a pergunta: a resposta chega pelo histórico, sem erro na tela.
+      if (e instanceof Error && e.message === BACKGROUND_REASON) {
+        setAwaitingBackground(true);
+        void qc.invalidateQueries({ queryKey: ["assistant-thread"] });
+        return;
+      }
       toast.error(e instanceof Error ? e.message : "Não consegui responder agora.");
+    },
+    onSettled: () => {
+      sendingRef.current = false;
     },
   });
 
@@ -345,8 +439,11 @@ export function AssistantPanel({
 
   function send(text: string) {
     const clean = text.trim();
-    if (!clean || busy) return;
+    if (!clean || busy || sendingRef.current) return;
+    sendingRef.current = true;
     const attached = image;
+    const localId = crypto.randomUUID();
+    optimisticRef.current.set(localId, clean);
     setDraft("");
     setImage(null);
     setPending(null);
@@ -356,7 +453,7 @@ export function AssistantPanel({
     setLive((prev) => [
       ...prev,
       {
-        id: crypto.randomUUID(),
+        id: localId,
         // Marca o arquivo na própria bolha: sem isso, a pessoa manda um print
         // e a conversa não guarda sinal nenhum de que ele foi junto.
         content: attached ? `${clean}\n\n📎 ${attached.name}` : clean,
@@ -367,6 +464,7 @@ export function AssistantPanel({
       },
     ]);
     ask.mutate({
+      localId,
       text: clean,
       imageDataUrl: attached?.dataUrl ?? null,
       attachment: attached
@@ -676,10 +774,7 @@ export function AssistantPanel({
   const empty = !messages.length && !history.isLoading;
 
   return (
-    <div
-      className="flex h-full min-h-0 flex-col bg-background"
-      style={{ paddingBottom: viewport.keyboardOpen ? 0 : "env(safe-area-inset-bottom, 0px)" }}
-    >
+    <div className="flex h-full min-h-0 flex-col bg-background">
       {/* CELULAR (tela cheia): só a barra do sistema (menu, marca e tema); o "‹ Voltar" fica DENTRO do cabeçalho em degradê. */}
       <TelaCheiaTop onClose={onClose} compact={viewport.keyboardOpen} hideDate />
       {/* CABEÇALHO DO CHAT (board 3.1b, 14/12/2026): degradê roxo→magenta, avatar com brilho, "Assistente ConciergeIA" e
@@ -823,6 +918,13 @@ export function AssistantPanel({
           );
         })}
 
+        {awaitingBackground && !ask.isPending && (
+          <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" />
+            <span className="min-w-0 break-words">Terminando a resposta…</span>
+          </div>
+        )}
+
         {ask.isPending && (
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
@@ -852,7 +954,11 @@ export function AssistantPanel({
           e.preventDefault();
           send(draft);
         }}
-        className="shrink-0 border-t border-border bg-surface px-3 py-2"
+        /* ÁREA SEGURA DO iOS (14/12/2026): com o teclado fechado, a barra fica acima do indicador de início do
+           aparelho (nunca menos de 8px); com o teclado aberto, a área visível já termina acima dele. */
+        className={`shrink-0 border-t border-border bg-surface px-3 pt-2 ${
+          viewport.keyboardOpen ? "pb-2" : "pb-[max(8px,env(safe-area-inset-bottom,0px))]"
+        }`}
       >
         <input ref={fileRef} type="file" className="hidden" onChange={onPickImage} />
 
@@ -890,7 +996,7 @@ export function AssistantPanel({
 
         {/* Anexo à esquerda, áudio à direita — a mesma disposição do resto do
             sistema, para o gesto não mudar de lugar entre uma tela e outra. */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-end gap-2">
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
@@ -902,13 +1008,34 @@ export function AssistantPanel({
             <Paperclip className="size-4" />
           </button>
 
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={transcribing ? "transcrevendo…" : "Pergunte alguma coisa…"}
-            disabled={transcribing}
-            className={`${COMPOSER_FIELD} text-sm`}
-          />
+          {/* CAMPO QUE CRESCE (14/12/2026, estilo WhatsApp): começa com uma linha (36px) e cresce até 128px conforme o
+              texto, em vez de rolar para o lado. No computador Enter envia e Shift+Enter quebra a linha; no celular
+              Enter quebra a linha e quem envia é o botão (o teclado do celular não tem Shift). */}
+          <div className={`${COMPOSER_FIELD} !h-auto min-h-9 !items-end !rounded-[18px] py-[7px]`}>
+            <textarea
+              ref={draftRef}
+              value={draft}
+              rows={1}
+              aria-label="Mensagem para o Assistente"
+              onChange={(e) => {
+                setDraft(e.target.value);
+                fitDraftHeight(e.target);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+                if (isTouchDevice()) return;
+                e.preventDefault();
+                send(draft);
+              }}
+              onFocus={() => {
+                scrollToEnd();
+                setTimeout(scrollToEnd, 300);
+              }}
+              placeholder={transcribing ? "transcrevendo…" : "Pergunte alguma coisa…"}
+              disabled={transcribing}
+              className="block max-h-32 min-h-0 w-full min-w-0 resize-none overflow-y-auto border-0 bg-transparent p-0 text-sm leading-[1.35rem] shadow-none outline-none placeholder:text-muted-foreground focus:ring-0 focus-visible:ring-0"
+            />
+          </div>
 
           {/* Enviar só toma o lugar do microfone quando há texto — do contrário
               o botão de falar sumiria justamente de quem prefere falar. */}

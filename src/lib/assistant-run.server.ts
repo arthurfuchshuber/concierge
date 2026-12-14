@@ -142,195 +142,262 @@ export async function runAssistantTurn(params: {
     threadId = (created as { id: string }).id;
   }
 
-  emit({ type: "stage", label: "Lendo a documentação do sistema" });
+  /**
+   * PERGUNTA GRAVADA NA CHEGADA (14/12/2026, caso "minimizei o app e ela esqueceu a pergunta").
+   *
+   * Antes a pergunta só era gravada no fim (`finishTurn`), junto com a resposta: se a conexão caísse no meio,
+   * a pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do
+   * turno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).
+   */
+  const userMessageId = await persistUserMessage({ db, threadId, userId, message: data.message });
+  const turnThreadId: string = threadId;
+  try {
+    return await continueTurn(turnThreadId, userMessageId);
+  } catch (err) {
+    // A pergunta já está no histórico: se o turno falhar, a conversa registra isso, para quem reabrir o app não
+    // ficar olhando uma pergunta sem resposta. O erro segue para a tela que ainda estiver ouvindo.
+    if (userMessageId) {
+      try {
+        await db.from("assistant_messages").insert({
+          thread_id: turnThreadId,
+          user_id: userId,
+          role: "assistant",
+          content: "Não consegui terminar a resposta desta pergunta. Pode mandar de novo?",
+          meta: { failed: true },
+        });
+      } catch {
+        /* silent — the original error is rethrown below and the route reports it */
+      }
+    }
+    throw err;
+  }
 
-  // conta de quem pergunta (sem presunção): origem do custo do assistente e da busca na base de conhecimento
-  const { userCostContext } = await import("@/lib/ai-cost/tenant.server");
-  const assistantCost = await userCostContext("panel.assistant", userId);
-  const [propertyIds, knowledge, history] = await Promise.all([
-    accessiblePropertyIds(params.supabase as never, null, userId),
-    retrieveSystemKnowledge({
+  async function continueTurn(
+    threadId: string,
+    userMessageId: string | null,
+  ): Promise<AssistantAsk> {
+    emit({ type: "stage", label: "Lendo a documentação do sistema" });
+
+    // conta de quem pergunta (sem presunção): origem do custo do assistente e da busca na base de conhecimento
+    const { userCostContext } = await import("@/lib/ai-cost/tenant.server");
+    const assistantCost = await userCostContext("panel.assistant", userId);
+    const [propertyIds, knowledge, history] = await Promise.all([
+      accessiblePropertyIds(params.supabase as never, null, userId),
+      retrieveSystemKnowledge({
+        supabase: params.supabase as never,
+        cost: { ...assistantCost, origin: "knowledge.query_embedding" },
+        query: data.message,
+        limit: 6,
+      }),
+      (() => {
+        // A pergunta desta rodada já está gravada: fica fora do histórico, porque ela vai ao modelo logo abaixo.
+        let q = db.from("assistant_messages").select("role, content").eq("thread_id", threadId);
+        if (userMessageId) q = q.neq("id", userMessageId);
+        return q.order("created_at", { ascending: false }).limit(HISTORY_TURNS);
+      })(),
+    ]);
+
+    const past = ((history as { data?: Array<{ role: string; content: string }> }).data ?? [])
+      .slice()
+      .reverse();
+
+    const startedAt = Date.now();
+    const scope = await loadAssistantScope({ supabase: params.supabase, userId, propertyIds });
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+      new Date(),
+    );
+    const accountId = assistantCost.tenantId ?? null;
+    const turnProperty = propertyFromPath(data.currentPath ?? null, propertyIds);
+
+    // ORÇAMENTO PRÓPRIO (02/12/2026): esgotado o teto elástico, o turno NÃO chama o modelo. A pessoa recebe a situação
+    // na própria conversa (mesmo caminho do streaming e da reserva), nada é gravado e o painel segue normal.
+    const { readAssistantBudget, recordAssistantTurnCost } =
+      await import("@/lib/assistant/budget.server");
+    const budget = await readAssistantBudget(accountId);
+    const budgetStatus = budget ? assistantBudgetStatus(budget) : "ok";
+    if (budget && budgetStatus === "blocked") {
+      const blockedText = budgetExhaustedMessage(budget);
+      emit({ type: "delta", text: blockedText, step: 0 });
+      return await finishTurn({
+        db,
+        threadId,
+        userId,
+        message: data.message,
+        userMessageId,
+        answer: blockedText,
+        sources: [],
+        pendingAction: null,
+        meta: { budget: "blocked" },
+        supabase: params.supabase,
+      }).finally(() =>
+        recordAssistantTurnCost({
+          userId,
+          accountId,
+          propertyId: turnProperty,
+          threadId,
+          modelId: null,
+          steps: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          latencyMs: Date.now() - startedAt,
+          budgetStatus: "blocked",
+          blocked: true,
+        }),
+      );
+    }
+
+    const prepared: { current: PendingAction | null } = { current: null };
+    const baseTools = buildAssistantTools({
       supabase: params.supabase as never,
-      cost: { ...assistantCost, origin: "knowledge.query_embedding" },
-      query: data.message,
-      limit: 6,
-    }),
-    db
-      .from("assistant_messages")
-      .select("role, content")
-      .eq("thread_id", threadId)
-      .order("created_at", { ascending: false })
-      .limit(HISTORY_TURNS),
-  ]);
+      userId,
+      propertyIds,
+      prepared,
+      attachment: data.attachment ?? null,
+    });
+    // Cada ferramenta avisa antes de rodar: é isso que troca o "pensando…" mudo
+    // por "consultando pendências" na tela de quem espera.
+    const tools = baseTools.map((t) => ({
+      ...t,
+      execute: async (args: Record<string, unknown>) => {
+        emit({ type: "stage", label: stageLabel(t.name) });
+        return t.execute(args);
+      },
+    }));
 
-  const past = ((history as { data?: Array<{ role: string; content: string }> }).data ?? [])
-    .slice()
-    .reverse();
+    /**
+     * ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).
+     *
+     * Aqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em
+     * TODA mensagem do painel — inclusive "como faço para anexar um vídeo?",
+     * que levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido
+     * de ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta
+     * informativa roda em "alto", que responde igual e chega bem antes.
+     */
+    // Mensagem com arquivo anexado é pedido de ação por definição: vai virar
+    // registro no imóvel de alguém, então o raciocínio não desce.
+    const effort = reasoningFor(data.message, {
+      isAction: looksLikeAction(data.message) || Boolean(data.attachment),
+    });
 
-  const startedAt = Date.now();
-  const scope = await loadAssistantScope({ supabase: params.supabase, userId, propertyIds });
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
-    new Date(),
-  );
-  const accountId = assistantCost.tenantId ?? null;
-  const turnProperty = propertyFromPath(data.currentPath ?? null, propertyIds);
+    const run = await runAgent({
+      task: "internal",
+      cost: assistantCost,
+      instructions: instructions({
+        knowledge: renderSystemDocs(knowledge.docs),
+        contextBlock: renderAssistantContext({
+          today,
+          currentPath: data.currentPath ?? null,
+          scope,
+        }),
+        attachment: data.attachment ?? null,
+      }),
+      input: [
+        ...past.map((m) => ({ type: "message", role: m.role, content: m.content })),
+        ...(() => {
+          const ctx = userContext(data.currentPath ?? null, data.attachment ?? null);
+          return ctx ? [{ type: "message", role: "user", content: ctx }] : [];
+        })(),
+        data.imageDataUrl
+          ? {
+              type: "message",
+              role: "user",
+              content: [
+                { type: "input_text", text: data.message },
+                { type: "input_image", image_url: data.imageDataUrl },
+              ],
+            }
+          : { type: "message", role: "user", content: data.message },
+      ],
+      tools,
+      maxSteps: maxStepsFor(effort),
+      reasoningEffort: effort,
+      signal: params.signal,
+      onTextDelta: params.onEvent ? (text, step) => emit({ type: "delta", text, step }) : undefined,
+    });
 
-  // ORÇAMENTO PRÓPRIO (02/12/2026): esgotado o teto elástico, o turno NÃO chama o modelo. A pessoa recebe a situação
-  // na própria conversa (mesmo caminho do streaming e da reserva), nada é gravado e o painel segue normal.
-  const { readAssistantBudget, recordAssistantTurnCost } =
-    await import("@/lib/assistant/budget.server");
-  const budget = await readAssistantBudget(accountId);
-  const budgetStatus = budget ? assistantBudgetStatus(budget) : "ok";
-  if (budget && budgetStatus === "blocked") {
-    const blockedText = budgetExhaustedMessage(budget);
-    emit({ type: "delta", text: blockedText, step: 0 });
-    return await finishTurn({
+    // Fontes: os trechos que de fato entraram no prompt, mais as consultas de
+    // dados que rodaram. É o que a pessoa vê abaixo da resposta — e o que
+    // permite conferir de onde veio a informação.
+    const KIND_LABEL: Record<string, string> = {
+      guide: "guia",
+      rule: "regra do sistema",
+      route: "tela",
+    };
+    const sources: AssistantSource[] = knowledge.docs
+      .slice(0, 3)
+      .map((d) => ({ label: d.title.replace(/^Regra — /, ""), kind: KIND_LABEL[d.kind] ?? "doc" }));
+    for (const call of run.toolCalls) {
+      if (call.name.startsWith("preparar_")) continue;
+      sources.push({ label: call.name.replace(/_/g, " "), kind: "consulta" });
+    }
+
+    const answer =
+      run.text.trim() ||
+      "Não achei o que você pediu com essas informações. Pode me dizer o nome do imóvel como está cadastrado, o bairro ou o nome do proprietário?";
+
+    await recordAssistantTurnCost({
+      userId,
+      accountId,
+      propertyId: turnProperty,
+      threadId,
+      modelId: run.model,
+      steps: run.steps,
+      inputTokens: run.usage.inputTokens,
+      outputTokens: run.usage.outputTokens,
+      latencyMs: Date.now() - startedAt,
+      budgetStatus,
+    });
+
+    return finishTurn({
       db,
       threadId,
       userId,
       message: data.message,
-      answer: blockedText,
-      sources: [],
-      pendingAction: null,
-      meta: { budget: "blocked" },
+      userMessageId,
+      answer,
+      sources,
+      pendingAction: prepared.current,
+      meta: {
+        tools: run.toolCalls.map((c) => c.name),
+        usage: run.usage,
+        ...(budgetStatus === "elastic" ? { budget: "elastic" } : {}),
+      },
       supabase: params.supabase,
-    }).finally(() =>
-      recordAssistantTurnCost({
-        userId,
-        accountId,
-        propertyId: turnProperty,
-        threadId,
-        modelId: null,
-        steps: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        latencyMs: Date.now() - startedAt,
-        budgetStatus: "blocked",
-        blocked: true,
-      }),
-    );
+    });
   }
-
-  const prepared: { current: PendingAction | null } = { current: null };
-  const baseTools = buildAssistantTools({
-    supabase: params.supabase as never,
-    userId,
-    propertyIds,
-    prepared,
-    attachment: data.attachment ?? null,
-  });
-  // Cada ferramenta avisa antes de rodar: é isso que troca o "pensando…" mudo
-  // por "consultando pendências" na tela de quem espera.
-  const tools = baseTools.map((t) => ({
-    ...t,
-    execute: async (args: Record<string, unknown>) => {
-      emit({ type: "stage", label: stageLabel(t.name) });
-      return t.execute(args);
-    },
-  }));
-
-  /**
-   * ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).
-   *
-   * Aqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em
-   * TODA mensagem do painel — inclusive "como faço para anexar um vídeo?",
-   * que levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido
-   * de ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta
-   * informativa roda em "alto", que responde igual e chega bem antes.
-   */
-  // Mensagem com arquivo anexado é pedido de ação por definição: vai virar
-  // registro no imóvel de alguém, então o raciocínio não desce.
-  const effort = reasoningFor(data.message, {
-    isAction: looksLikeAction(data.message) || Boolean(data.attachment),
-  });
-
-  const run = await runAgent({
-    task: "internal",
-    cost: assistantCost,
-    instructions: instructions({
-      knowledge: renderSystemDocs(knowledge.docs),
-      contextBlock: renderAssistantContext({
-        today,
-        currentPath: data.currentPath ?? null,
-        scope,
-      }),
-      attachment: data.attachment ?? null,
-    }),
-    input: [
-      ...past.map((m) => ({ type: "message", role: m.role, content: m.content })),
-      ...(() => {
-        const ctx = userContext(data.currentPath ?? null, data.attachment ?? null);
-        return ctx ? [{ type: "message", role: "user", content: ctx }] : [];
-      })(),
-      data.imageDataUrl
-        ? {
-            type: "message",
-            role: "user",
-            content: [
-              { type: "input_text", text: data.message },
-              { type: "input_image", image_url: data.imageDataUrl },
-            ],
-          }
-        : { type: "message", role: "user", content: data.message },
-    ],
-    tools,
-    maxSteps: maxStepsFor(effort),
-    reasoningEffort: effort,
-    signal: params.signal,
-    onTextDelta: params.onEvent ? (text, step) => emit({ type: "delta", text, step }) : undefined,
-  });
-
-  // Fontes: os trechos que de fato entraram no prompt, mais as consultas de
-  // dados que rodaram. É o que a pessoa vê abaixo da resposta — e o que
-  // permite conferir de onde veio a informação.
-  const KIND_LABEL: Record<string, string> = {
-    guide: "guia",
-    rule: "regra do sistema",
-    route: "tela",
-  };
-  const sources: AssistantSource[] = knowledge.docs
-    .slice(0, 3)
-    .map((d) => ({ label: d.title.replace(/^Regra — /, ""), kind: KIND_LABEL[d.kind] ?? "doc" }));
-  for (const call of run.toolCalls) {
-    if (call.name.startsWith("preparar_")) continue;
-    sources.push({ label: call.name.replace(/_/g, " "), kind: "consulta" });
-  }
-
-  const answer =
-    run.text.trim() ||
-    "Não achei o que você pediu com essas informações. Pode me dizer o nome do imóvel como está cadastrado, o bairro ou o nome do proprietário?";
-
-  await recordAssistantTurnCost({
-    userId,
-    accountId,
-    propertyId: turnProperty,
-    threadId,
-    modelId: run.model,
-    steps: run.steps,
-    inputTokens: run.usage.inputTokens,
-    outputTokens: run.usage.outputTokens,
-    latencyMs: Date.now() - startedAt,
-    budgetStatus,
-  });
-
-  return finishTurn({
-    db,
-    threadId,
-    userId,
-    message: data.message,
-    answer,
-    sources,
-    pendingAction: prepared.current,
-    meta: {
-      tools: run.toolCalls.map((c) => c.name),
-      usage: run.usage,
-      ...(budgetStatus === "elastic" ? { budget: "elastic" } : {}),
-    },
-    supabase: params.supabase,
-  });
 }
 
-// Grava o par pergunta/resposta e devolve o payload final. A ação preparada vai no meta: é o registro de que o sistema
+/** Grava a pergunta assim que o turno começa. Devolve o id gravado, ou `null` se a gravação falhou. */
+async function persistUserMessage(p: {
+  db: AnyClient;
+  threadId: string;
+  userId: string;
+  message: string;
+}): Promise<string | null> {
+  try {
+    const { data: row, error } = await p.db
+      .from("assistant_messages")
+      .insert({
+        thread_id: p.threadId,
+        user_id: p.userId,
+        role: "user",
+        content: p.message,
+        meta: {},
+      })
+      .select("id")
+      .single();
+    if (error || !row) {
+      console.warn("[assistant-run] pergunta não gravada na chegada", { threadId: p.threadId });
+      return null;
+    }
+    return (row as { id: string }).id;
+  } catch {
+    console.warn("[assistant-run] pergunta não gravada na chegada", { threadId: p.threadId });
+    return null;
+  }
+}
+
+// Grava a resposta (e a pergunta só se ela não entrou na chegada) e devolve o payload final. A ação preparada vai no meta: é o registro de que o sistema
 // propôs aquilo, independente de a pessoa ter confirmado. Ação preparada também entra na trilha `audit_logs`, com o
 // usuário logado (GOVERNANCE.md, Pilar 2). Usado pelo turno normal e pelo turno barrado pelo orçamento.
 async function finishTurn(p: {
@@ -338,6 +405,8 @@ async function finishTurn(p: {
   threadId: string;
   userId: string;
   message: string;
+  /** Id da pergunta gravada na chegada; `null` = não gravou, então ela entra aqui junto com a resposta. */
+  userMessageId: string | null;
   answer: string;
   sources: AssistantSource[];
   pendingAction: PendingAction | null;
@@ -346,16 +415,34 @@ async function finishTurn(p: {
 }): Promise<AssistantAsk> {
   const { db, threadId, userId } = p;
   const nowIso = new Date().toISOString();
-  await db.from("assistant_messages").insert([
-    { thread_id: threadId, user_id: userId, role: "user", content: p.message, meta: {} },
-    {
-      thread_id: threadId,
-      user_id: userId,
-      role: "assistant",
-      content: p.answer,
-      meta: { sources: p.sources, pendingAction: p.pendingAction, ...p.meta },
-    },
-  ]);
+  const assistantRow = {
+    thread_id: threadId,
+    user_id: userId,
+    role: "assistant",
+    content: p.answer,
+    meta: { sources: p.sources, pendingAction: p.pendingAction, ...p.meta },
+  };
+  let userMessageId = p.userMessageId;
+  let answerId: string | null = null;
+  if (userMessageId) {
+    const { data: row } = await db
+      .from("assistant_messages")
+      .insert(assistantRow)
+      .select("id")
+      .single();
+    answerId = (row as { id: string } | null)?.id ?? null;
+  } else {
+    const { data: rows } = await db
+      .from("assistant_messages")
+      .insert([
+        { thread_id: threadId, user_id: userId, role: "user", content: p.message, meta: {} },
+        assistantRow,
+      ])
+      .select("id, role");
+    const list = (rows ?? []) as Array<{ id: string; role: string }>;
+    userMessageId = list.find((r) => r.role === "user")?.id ?? null;
+    answerId = list.find((r) => r.role === "assistant")?.id ?? null;
+  }
   await db.from("assistant_threads").update({ updated_at: nowIso }).eq("id", threadId);
   if (p.pendingAction) {
     try {
@@ -386,8 +473,10 @@ async function finishTurn(p: {
   return {
     threadId,
     autoConfirm,
+    userMessageId,
     message: {
-      id: crypto.randomUUID(),
+      // O id GRAVADO: é ele que impede a mesma resposta de aparecer duas vezes quando o histórico é relido.
+      id: answerId ?? crypto.randomUUID(),
       role: "assistant",
       content: p.answer,
       createdAt: nowIso,

@@ -18,6 +18,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { AssistantAskInput } from "@/lib/assistant-run.shared";
 
+/**
+ * Prazo de segurança do turno: só existe para nenhuma rodada ficar pendurada para sempre. Fica acima do turno
+ * mais longo medido (topo do raciocínio com 12 passos de ferramenta), então nunca corta uma resposta legítima.
+ */
+const TURN_SAFETY_TIMEOUT_MS = 300_000;
+
 export const Route = createFileRoute("/api/assistant-stream")({
   server: {
     handlers: {
@@ -52,49 +58,74 @@ export const Route = createFileRoute("/api/assistant-stream")({
           return new Response("Pergunta inválida", { status: 400 });
         }
 
+        /**
+         * TURNO DESACOPLADO DA CONEXÃO (14/12/2026, caso "minimizei o Safari e ela parou de pensar").
+         *
+         * Antes o turno recebia `request.signal`: minimizar o app ou fechar a aba derrubava a conexão e cancelava o
+         * modelo e as ferramentas no meio, sem gravar nada. Agora o turno roda por conta própria e o stream é só um
+         * ouvinte: se a pessoa sair, ele termina e grava a resposta (a pergunta já foi gravada na chegada). Ao
+         * reabrir, a conversa já tem as duas. O único freio é um prazo de segurança longo, nunca a conexão.
+         * Com `waitUntil` do Worker, o turno fica sob o ciclo de vida da requisição (`runInBackground`).
+         */
         const encoder = new TextEncoder();
-        const stream = new ReadableStream<Uint8Array>({
-          async start(controller) {
-            let closed = false;
-            const send = (event: string, payload: unknown) => {
-              if (closed) return;
-              try {
-                controller.enqueue(
-                  encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`),
-                );
-              } catch {
-                closed = true;
-              }
-            };
+        let closed = false;
+        let controllerRef: ReadableStreamDefaultController<Uint8Array> | null = null;
+        const send = (event: string, payload: unknown) => {
+          if (closed || !controllerRef) return;
+          try {
+            controllerRef.enqueue(
+              encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`),
+            );
+          } catch {
+            closed = true;
+          }
+        };
+        const finish = () => {
+          if (closed) return;
+          closed = true;
+          try {
+            controllerRef?.close();
+          } catch {
+            /* silent — the client already closed the stream */
+          }
+        };
 
-            try {
-              const { runAssistantTurn } = await import("@/lib/assistant-run.server");
-              const result = await runAssistantTurn({
-                supabase,
-                userId,
-                data: parsed,
-                onEvent: (e) => send(e.type, e),
-                // Sem timeout artificial aqui: o turno pode legitimamente
-                // pensar bastante, e o texto já está fluindo enquanto isso.
-                signal: request.signal,
-              });
-              send("done", result);
-            } catch (err) {
-              console.error("[assistant-stream]", err);
-              const { friendlyErrorMessage } = await import("@/lib/friendly-error");
-              send("error", {
-                message: friendlyErrorMessage(err, "Não consegui responder agora. Tente de novo."),
-              });
-            } finally {
-              closed = true;
-              try {
-                controller.close();
-              } catch {
-                /* já fechado pelo cliente */
-              }
-            }
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controllerRef = controller;
+          },
+          cancel() {
+            // A pessoa saiu: para de escrever na conexão, mas o turno continua até gravar a resposta.
+            closed = true;
           },
         });
+
+        const turn = (async () => {
+          try {
+            const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+            const result = await runAssistantTurn({
+              supabase,
+              userId,
+              data: parsed,
+              onEvent: (e) => send(e.type, e),
+              signal: AbortSignal.timeout(TURN_SAFETY_TIMEOUT_MS),
+            });
+            send("done", result);
+          } catch (err) {
+            console.error("[assistant-stream]", err);
+            const { friendlyErrorMessage } = await import("@/lib/friendly-error");
+            send("error", {
+              message: friendlyErrorMessage(err, "Não consegui responder agora. Tente de novo."),
+            });
+          } finally {
+            finish();
+          }
+        })();
+
+        // Com o Worker, o turno segue sob o `waitUntil` mesmo depois que a conexão cair. Sem ele, a promessa já
+        // está rodando por conta própria (nada a aguardar aqui: aguardar travaria o stream até o fim).
+        const { backgroundAvailable, runInBackground } = await import("@/lib/background.server");
+        if (backgroundAvailable()) await runInBackground(() => turn);
 
         return new Response(stream, {
           headers: {
