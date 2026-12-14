@@ -227,7 +227,7 @@ describe("Fase 48.2 — tela de bloqueio, entrada e abertura preservam a tela ex
     expect(guard).toContain("freezeWindowRestoreForReauth(");
     expect(guard).toContain("window.location.pathname + window.location.search + window.location.hash");
     expect(guard.indexOf("freezeWindowRestoreForReauth(userIdRef.current)")).toBeLessThan(
-      guard.indexOf("await supabase.auth.signOut()"),
+      guard.indexOf("await endSessionWithin(supabase.auth.signOut())"), // Fase 48.4: signOut com prazo
     );
     expect(src("src/routes/_authenticated/admin.tsx")).toContain('navigate({ to: "/auth", replace: true, search: { next } })');
   });

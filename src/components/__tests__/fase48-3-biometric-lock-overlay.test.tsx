@@ -48,6 +48,6 @@ describe("SessionLockOverlay — biometria (Fase 48.3)", () => {
     bio.enrolled = false;
     renderOverlay();
     expect(screen.queryByRole("button", { name: /Desbloquear com Biometria/ })).toBeNull();
-    expect(screen.getByText(/Saia e entre de novo para continuar/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Entrar novamente/ })).toBeTruthy(); // Fase 48.4
   });
 });
