@@ -11,7 +11,7 @@
 import { CalendarDays, Moon, User } from "lucide-react";
 import { CopyValue } from "@/components/ds/CopyValue";
 import type { HandoffGuestDetail, HandoffReservationMatch } from "@/lib/handoff.schemas";
-import { formatDayBR, relativeDayWord, todaySaoPauloIso } from "@/lib/relative-day";
+import { RelDay as CanonRelDay, RelDayTime as CanonRelDayTime, todaySaoPauloIso } from "@/lib/relative-day";
 
 type StayTone = "sky" | "emerald" | "orange" | "cream" | "red" | "none";
 
@@ -137,27 +137,17 @@ export function stayTagClass(s: Pick<StayView, "tone">): string {
   }
 }
 
-/** Data ou palavra relativa (negrito + cor do status). */
+/** Data ou palavra relativa (negrito + cor do status). Delega ao módulo canônico `@/lib/relative-day`. */
 export function RelDay({ iso, toneClass }: { iso: string | null; toneClass: string }) {
-  const word = relativeDayWord(iso);
-  if (word) return <strong className={`font-bold ${toneClass}`}>{word}</strong>;
-  return <>{formatDayBR(iso)}</>;
+  return <CanonRelDay iso={iso} wordClassName={toneClass} fallback="" />;
 }
 
 /**
  * "Hoje · 13:41" / "20/11 · 13:41" (etiquetas e origens, mockups CANC e APR): palavra relativa em negrito quando
- * couber; senão o dia e o mês. Fuso de São Paulo.
+ * couber; senão o dia e o mês. Fuso de São Paulo. Delega ao módulo canônico `@/lib/relative-day`.
  */
 export function RelDayTime({ iso, strongClass = "font-bold text-foreground/80" }: { iso: string; strongClass?: string }) {
-  const d = new Date(iso);
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
-  const hm = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(d);
-  const word = relativeDayWord(day);
-  return (
-    <>
-      {word ? <strong className={strongClass}>{word}</strong> : `${day.slice(8, 10)}/${day.slice(5, 7)}`} · {hm}
-    </>
-  );
+  return <CanonRelDayTime iso={iso} wordClassName={strongClass} />;
 }
 
 /** Plural certo de noites/hóspedes. */

@@ -14,6 +14,7 @@
  *   · tudo rola junto abaixo da capa (anticorte global das janelas), altura automática até 90% da tela.
  */
 import { cn } from "@/lib/utils";
+import { RelDay, RelDayTime, dayIsoOf, formatDayShortBR, relativeDayWord } from "@/lib/relative-day";
 import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -28,23 +29,6 @@ import {
   type JourneyActor,
   type JourneyStep,
 } from "@/lib/reservation-journey.functions";
-
-/** "04/10 · 15:46" no fuso de São Paulo — hora exata, não "há 1 dia". */
-function fmtWhen(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const p = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(d);
-  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
-  return `${g("day")}/${g("month")} · ${g("hour")}:${g("minute")}`;
-}
 
 /** "15/10/2026 às 14:32" no fuso de São Paulo. */
 function fmtFull(iso: string | null): string | null {
@@ -64,12 +48,19 @@ function fmtFull(iso: string | null): string | null {
   return `${g("day")}/${g("month")}/${g("year")} às ${g("hour")}:${g("minute")}`;
 }
 
-function fmtDateBR(d: string | null): string | null {
-  if (!d) return null;
-  const [y, m, day] = d.slice(0, 10).split("-");
-  return day ? `${day}/${m}/${y}` : d;
+/** "Hoje às 14:32" (palavra em negrito, janela de ±2 dias) ou "15/10/2026 às 14:32" — fuso de São Paulo. */
+function FullWhen({ iso }: { iso: string | null }) {
+  const full = fmtFull(iso);
+  if (!full) return null;
+  const word = relativeDayWord(dayIsoOf(iso));
+  if (!word) return <>{full}</>;
+  return (
+    <>
+      <strong className="font-bold">{word}</strong>
+      {full.slice(full.indexOf(" às "))}
+    </>
+  );
 }
-
 
 type TimelineEntry =
   | { kind: "step"; step: JourneyStep }
@@ -343,8 +334,12 @@ export function ReservationJourneyDialog({
     const a = data?.checkinDate?.slice(0, 10);
     const b = data?.checkoutDate?.slice(0, 10);
     if (!a && !b) return null;
-    const short = (d: string | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
-    return `${short(a)} → ${b ? `${short(b)}/${b.slice(0, 4)}` : ""}`;
+    // Palavra relativa em negrito dentro de ±2 dias (regra global); fora dela, chegada "dd/mm" e saída "dd/mm/aaaa".
+    return (
+      <>
+        {a ? <RelDay iso={a} formatDateFn={formatDayShortBR} /> : null} → {b ? <RelDay iso={b} /> : null}
+      </>
+    );
   })();
 
   const status = data?.statusLabel ?? "";
@@ -354,21 +349,29 @@ export function ReservationJourneyDialog({
   const now = (() => {
     switch (status) {
       case "Concluída":
-        return { bar: SAGE, title: "Concluída", since: fmtWhen(stepAt("concluido")), sub: "Esteira concluída", subCol: SAGE };
+        return { bar: SAGE, title: "Concluída", since: stepAt("concluido") ? <RelDayTime iso={stepAt("concluido")} /> : null, sub: "Esteira concluída", subCol: SAGE };
       case "Em limpeza":
-        return { bar: AMBER, title: "Em limpeza", since: stepAt("checkout") ? `desde ${fmtWhen(stepAt("checkout"))}` : null, sub: "Limpeza em andamento", subCol: AMBER };
+        return { bar: AMBER, title: "Em limpeza", since: stepAt("checkout") ? <>desde <RelDayTime iso={stepAt("checkout")} /></> : null, sub: "Limpeza em andamento", subCol: AMBER };
       case "Em estadia":
-        return { bar: SAGE, title: "Em estadia", since: stepAt("checkin") ? `desde ${fmtWhen(stepAt("checkin"))}` : null, sub: null, subCol: AMBER };
+        return { bar: SAGE, title: "Em estadia", since: stepAt("checkin") ? <>desde <RelDayTime iso={stepAt("checkin")} /></> : null, sub: null, subCol: AMBER };
       case "Cancelada":
-        return { bar: ROSE, title: "Cancelada", since: fmtWhen(stepAt("cancelada")), sub: "Cancelada na plataforma", subCol: ROSE };
+        return { bar: ROSE, title: "Cancelada", since: stepAt("cancelada") ? <RelDayTime iso={stepAt("cancelada")} /> : null, sub: "Cancelada na plataforma", subCol: ROSE };
       case "Não compareceu":
         // `sub: null` — o título "Não compareceu" já diz tudo (sem repetir "Hóspede não compareceu").
-        return { bar: ROSE, title: "Não compareceu", since: fmtWhen(stepAt("no_show")), sub: null, subCol: ROSE };
+        return { bar: ROSE, title: "Não compareceu", since: stepAt("no_show") ? <RelDayTime iso={stepAt("no_show")} /> : null, sub: null, subCol: ROSE };
       default:
         return {
           bar: AMBER,
           title: "Aguardando check-in",
-          since: data?.checkinDate ? `chegada em ${fmtDateBR(data.checkinDate)?.slice(0, 5)}` : null,
+          since: data?.checkinDate ? (
+            relativeDayWord(dayIsoOf(data.checkinDate)) ? (
+              <>
+                chegada <RelDay iso={data.checkinDate} />
+              </>
+            ) : (
+              <>chegada em {formatDayShortBR(dayIsoOf(data.checkinDate))}</>
+            )
+          ) : null,
           sub: null,
           subCol: AMBER,
         };
@@ -493,7 +496,7 @@ export function ReservationJourneyDialog({
                 </div>
                 <ol className="relative mt-3">
                   {history.map((h, i) => {
-                    const when = fmtFull(h.at);
+                    const when = fmtFull(h.at) ? <FullWhen iso={h.at} /> : null;
                     const tagCol = h.tag ? TAG_COLOR[h.tag] : undefined;
                     const Tag = h.opens && onOpenRecords ? "button" : "div";
                     return (

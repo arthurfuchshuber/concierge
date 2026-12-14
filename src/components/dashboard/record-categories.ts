@@ -6,6 +6,7 @@
  */
 import { Package, AlertTriangle, Sparkles, Wrench, StickyNote, Siren, Brush } from "lucide-react";
 import type { RecordCategory } from "@/lib/reservation-records.functions";
+import { dayIsoOf, relativeDayWord } from "@/lib/relative-day";
 
 // "Registros da reserva" (pedido explícito, 07/09/2026): mesmo ícone em
 // QUALQUER status do card abrindo uma linha do tempo ÚNICA por reserva.
@@ -129,14 +130,9 @@ export const SELECTABLE_CATEGORIES: CategoryMeta[] = CATEGORIES.filter((c) => c.
 
 export const CATEGORY_BY_KEY = new Map(CATEGORIES.map((c) => [c.key, c]));
 
-/** "Hoje" / "Ontem" / "04 set" — cabeçalho de cada bloco de dia. */
+/** "Hoje" / "Ontem" / "Anteontem" / "04 set" — cabeçalho de cada bloco de dia (palavra pelo módulo canônico). */
 export function fmtDayLabel(iso: string): string {
-  const d = new Date(iso);
-  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const today = new Date();
-  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const diff = Math.round((t0.getTime() - day.getTime()) / 86_400_000);
-  if (diff === 0) return "Hoje";
-  if (diff === 1) return "Ontem";
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  const word = relativeDayWord(dayIsoOf(iso));
+  if (word) return word;
+  return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "short" });
 }

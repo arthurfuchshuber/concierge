@@ -14,6 +14,7 @@ import { useAreaAccess } from "@/lib/permissions/useAreaAccess";
 import type { CleaningDayItem } from "@/lib/dashboard.functions";
 import type { ExtraServiceItem } from "@/lib/service-situations";
 import { useRestorableState } from "@/lib/window-restore";
+import { RelDay, RelDayTime, formatRelDayTimeText, relativeDayWord } from "@/lib/relative-day";
 
 /**
  * A TABELA DO DIA (mockup aprovado, 17/09/2026).
@@ -71,32 +72,8 @@ function dayTitle(iso: string): string {
   return `${wd}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
 }
 
-function dateSP(iso: string | null): string | null {
-  if (!iso) return null;
-  return new Date(iso).toLocaleDateString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
-}
-
 /** Namespace que decide quem pode alterar tipo, valor e prestador da limpeza. */
 const CLEANING_EDIT_PERMISSION = "tenant.dashboard.chegadas.limpeza";
-
-function dateISO(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
-}
-
-function timeSP(iso: string | null): string | null {
-  if (!iso) return null;
-  return new Date(iso).toLocaleTimeString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 const TD = "min-w-0 max-w-full overflow-hidden border-t border-border/60 py-3 align-top text-[12.5px]";
 
@@ -129,14 +106,6 @@ function PropertyCell({
 /** Etiqueta neutra dos cartões (tipo da limpeza, situação do serviço extra). */
 const TAG =
   "shrink-0 whitespace-nowrap rounded-[6px] bg-card px-2 py-0.5 text-[11.5px] font-medium text-foreground/75 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_9%,transparent)]";
-
-/** "18/11 · 15:58" no fuso de São Paulo. */
-function whenShort(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  const day = d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
-  return `${day} · ${timeSP(iso)}`;
-}
 
 /**
  * CARTÃO DE LANÇAMENTO (mockups Fin-01 a Fin-04): altura fixa por tipo para a lista sempre parar numa linha
@@ -366,6 +335,10 @@ export function CleaningDayDetailContent({
   const canEdit = access.ready && access.can(CLEANING_EDIT_PERMISSION);
   // Janela de custo do período todo: "Custo por Serviço Realizado" (04/11/2026).
   const heading = source.mode === "cost" && date === "all" ? "Custo por Serviço Realizado" : (title ?? dayTitle(date));
+  // Dia dentro de ±2 dias no cabeçalho: a palavra relativa em negrito no lugar de "Segunda, 14/12" (regra global).
+  const headingWord = !title && date !== "all" ? relativeDayWord(date) : null;
+  const headingNode = headingWord ? <strong className="font-bold">{headingWord}</strong> : heading;
+  const headingText = headingWord ?? heading;
   let subtitle = "";
   let body: React.ReactNode = null;
   let footer: React.ReactNode = null;
@@ -384,7 +357,7 @@ export function CleaningDayDetailContent({
           {rows.map((r) => (
             <tr key={r.id} className="snap-start">
               <PropertyCell name={r.propertyName} owner={r.ownerName} phone={r.ownerPhone} country={r.ownerPhoneCountry}>
-                <span className={`mt-0.5 block truncate ${LINE}`}>Data de Saída: {dateISO(r.date)}</span>
+                <span className={`mt-0.5 block truncate ${LINE}`}>Data de Saída: <RelDay iso={r.date} /></span>
                 <BottomRow value={<span className="whitespace-nowrap">{brl(r.estimateCents)}</span>}>
                   <span className="min-w-0 truncate">Horário de Saída: {r.timeLabel ?? "—"}</span>
                 </BottomRow>
@@ -438,7 +411,7 @@ export function CleaningDayDetailContent({
               value={brl(r.priceCents)}
               onOpen={onEntryChange ? () => onEntryChange({ kind: "cleaning", item: r }) : undefined}
             >
-              <span className="whitespace-nowrap">{whenShort(r.concludedAt)}</span>
+              <span className="whitespace-nowrap">{r.concludedAt ? <RelDayTime iso={r.concludedAt} /> : "—"}</span>
               {r.cleaningType ? <span className={TAG}>{r.cleaningType === "completa" ? "Completa" : "Normal"}</span> : null}
               {r.pending ? (
                 <span className="shrink-0 text-[9.5px] font-extrabold text-warning">em análise</span>
@@ -468,9 +441,10 @@ export function CleaningDayDetailContent({
                   tipo da situação no canto direito, alinhada ao meio dessa linha. */}
               <span
                 className="min-w-0 flex-1 truncate leading-4"
-                title={[whenShort(r.concludedAt), r.title].filter(Boolean).join(" · ")}
+                title={[formatRelDayTimeText(r.concludedAt), r.title].filter(Boolean).join(" · ")}
               >
-                {[whenShort(r.concludedAt), r.title].filter(Boolean).join(" · ")}
+                {r.concludedAt ? <RelDayTime iso={r.concludedAt} /> : "—"}
+                {r.title ? ` · ${r.title}` : null}
               </span>
               <span className={cn(TAG, "ml-auto max-w-[45%] shrink-0 truncate")} title={r.situationName}>
                 {r.situationName}
@@ -614,8 +588,8 @@ export function CleaningDayDetailContent({
           amanhã"): sem ícone, título 14px negrito em 1 linha e subtítulo 12px;
           o `pr-14` deixa o "X" oficial (canto superior direito) livre. */}
       <DialogHeader className={cn(WINDOW_HEADER_CLASS, "sm:mx-6")}>
-        <DialogTitle className={WINDOW_TITLE_CLASS} title={heading}>
-          {heading}
+        <DialogTitle className={WINDOW_TITLE_CLASS} title={headingText}>
+          {headingNode}
         </DialogTitle>
         <p className={WINDOW_SUBTITLE_CLASS}>{subtitle}</p>
       </DialogHeader>

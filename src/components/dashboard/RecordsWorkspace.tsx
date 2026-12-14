@@ -125,6 +125,7 @@ import {
   type RecordCategory,
 } from "@/lib/reservation-records.functions";
 import { useRestorableState } from "@/lib/window-restore";
+import { RelDay, RelDayTime, dayIsoOf, formatDayShortBR, relativeDayWord, todaySaoPauloIso } from "@/lib/relative-day";
 
 /**
  * ABA "REGISTROS" — mockup aprovado "filtrado por dano, agrupado por imóvel".
@@ -186,16 +187,9 @@ function RecordCover({ record, size }: { record: AccountRecord; size: "xs" | "sm
   return <Icon className={`${size === "xs" ? "size-3.5" : "size-4"} text-muted-foreground`} />;
 }
 
-/** "hoje" / "ontem" / "08/09" — a data curta da linha e do rodapé. */
-function fmtShortDate(iso: string): string {
-  const d = new Date(iso);
-  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const now = new Date();
-  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const diff = Math.round((t0.getTime() - day.getTime()) / 86_400_000);
-  if (diff === 0) return "hoje";
-  if (diff === 1) return "ontem";
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+/** "Hoje" / "Ontem" / "08/09" — a data curta da linha e do rodapé (palavra relativa em negrito, `@/lib/relative-day`). */
+function ShortDate({ iso }: { iso: string }) {
+  return <RelDay iso={iso} formatDateFn={formatDayShortBR} />;
 }
 
 /**
@@ -219,12 +213,9 @@ const latestIso = (rs: { createdAt: string }[]) =>
 const oldestIso = (rs: { createdAt: string }[]) =>
   rs.reduce((m, r) => (m === "" || r.createdAt < m ? r.createdAt : m), "");
 
-/** "hoje, 09:33" / "ontem, 14:05" / "01/10" — o último registro do imóvel. */
-function fmtLast(iso: string): string {
-  const base = fmtShortDate(iso);
-  if (base !== "hoje" && base !== "ontem") return base;
-  const hm = new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  return `${base}, ${hm}`;
+/** "Hoje · 09:33" / "Ontem · 14:05" / "01/10" — o último registro do imóvel (hora só dentro da janela de ±2 dias). */
+function LastStamp({ iso }: { iso: string }) {
+  return relativeDayWord(dayIsoOf(iso)) ? <RelDayTime iso={iso} /> : <ShortDate iso={iso} />;
 }
 
 /**
@@ -270,14 +261,11 @@ const PENDING_TAG_LABEL: Partial<Record<string, string>> = {
 
 /** Tempo relativo da janela Pendências do imóvel: "Hoje / Ontem / Anteontem" (em destaque) ou "Há N dias". */
 function agoLabel(iso: string): { label: string; hot: boolean } {
-  const d = new Date(iso);
-  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const n = new Date();
-  const b = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
-  const days = Math.max(0, Math.round((b - a) / 86_400_000));
-  if (days === 0) return { label: "Hoje", hot: true };
-  if (days === 1) return { label: "Ontem", hot: true };
-  if (days === 2) return { label: "Anteontem", hot: true };
+  // Mesma conta do módulo canônico (`@/lib/relative-day`, fuso de São Paulo).
+  const day = dayIsoOf(iso);
+  const word = relativeDayWord(day);
+  if (word) return { label: word, hot: true };
+  const days = day ? Math.max(0, Math.round((Date.parse(todaySaoPauloIso()) - Date.parse(day)) / 86_400_000)) : 0;
   return { label: `Há ${days} dias`, hot: false };
 }
 
@@ -1210,24 +1198,12 @@ function CategoryPendingDialog({
   );
 }
 
-/** "hoje" / "ontem" / "há N dias" — a idade do registro no card compacto. */
-function agoShort(iso: string): string {
-  const d = new Date(iso);
-  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const n = new Date();
-  const b = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
-  const days = Math.max(0, Math.round((b - a) / 86_400_000));
-  if (days === 0) return "hoje";
-  if (days === 1) return "ontem";
-  return `há ${days} dias`;
-}
-
-/** "19/11 · 12:45" — o selo de data sobre a foto do registro aberto. */
-function fmtStamp(iso: string): string {
-  const d = new Date(iso);
-  const dm = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-  const hm = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  return `${dm} · ${hm}`;
+/** "Hoje" / "Ontem" / "Anteontem" (negrito) / "há N dias" — a idade do registro no card compacto. */
+function AgoShort({ iso }: { iso: string }) {
+  const day = dayIsoOf(iso);
+  if (relativeDayWord(day)) return <RelDay iso={iso} />;
+  const days = day ? Math.max(0, Math.round((Date.parse(todaySaoPauloIso()) - Date.parse(day)) / 86_400_000)) : 0;
+  return <>{`há ${days} dias`}</>;
 }
 
 function visualMedia(r: AccountRecord) {
@@ -1358,7 +1334,7 @@ function CompactRecordCard({ record, onClick }: { record: AccountRecord; onClick
             {title}
           </span>
           <span className="shrink-0 text-[11.5px] font-semibold leading-[15px] text-[var(--faint)]">
-            {agoShort(record.createdAt)}
+            <AgoShort iso={record.createdAt} />
           </span>
         </span>
         {description && (
@@ -1434,7 +1410,7 @@ function OpenRecordCard({
         )}
         <span className="absolute bottom-2.5 left-2.5 inline-flex h-6 items-center gap-[5px] rounded-[8px] bg-black/55 px-[9px] text-[11px] font-bold text-white">
           <CalendarDays className="size-[13px]" strokeWidth={2} />
-          {fmtStamp(record.createdAt)}
+          <RelDayTime iso={record.createdAt} />
         </span>
         {m && (
           <span className="absolute bottom-2.5 right-2.5 inline-flex h-6 items-center gap-1 rounded-[8px] bg-black/55 px-[9px] text-[11px] font-bold text-white">
@@ -1977,8 +1953,17 @@ function PropertyCard({
   const subtitle =
     !hasPending && showRest
       ? historyOfCategory
-        ? `${group.rest.length} ${group.rest.length === 1 ? "resolvido" : "resolvidos"} · Último: ${fmtLast(group.rest[0].createdAt)}`
-        : `Último registro: ${fmtLast(group.rest[0].createdAt)}`
+        ? (
+            <>
+              {`${group.rest.length} ${group.rest.length === 1 ? "resolvido" : "resolvidos"} · Último: `}
+              <LastStamp iso={group.rest[0].createdAt} />
+            </>
+          )
+        : (
+            <>
+              Último registro: <LastStamp iso={group.rest[0].createdAt} />
+            </>
+          )
       : null;
 
   return (
@@ -2413,7 +2398,7 @@ function MoreRecordsBody({
                         {done ? (r.createdByName ?? "Equipe") : hasTitle(r) ? recordTitle(r) : (meta?.label ?? "Registro")}
                       </span>
                       <span className="block text-[10.5px] tabular-nums text-muted-foreground">
-                        {fmtShortDate(r.createdAt)}
+                        <ShortDate iso={r.createdAt} />
                       </span>
                     </button>
                   );
@@ -2455,7 +2440,7 @@ function MoreRecordsBody({
                         </span>
                       </span>
                       <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">
-                        {fmtShortDate(r.createdAt)}
+                        <ShortDate iso={r.createdAt} />
                       </span>
                     </button>
                   );
@@ -2654,7 +2639,7 @@ function PendingCard({
       </button>
       <div className="flex shrink-0 flex-col items-end gap-2">
         <span className="text-[11.5px] leading-tight tabular-nums text-muted-foreground">
-          {fmtShortDate(record.createdAt)}
+          <ShortDate iso={record.createdAt} />
         </span>
         {onResolve && (
           <button
@@ -2726,7 +2711,7 @@ function Thumb({
         )}
       </span>
       <span className="mt-1 block text-center text-[8.5px] tabular-nums text-muted-foreground">
-        {fmtShortDate(record.createdAt)}
+        <ShortDate iso={record.createdAt} />
       </span>
     </button>
   );
@@ -2872,14 +2857,6 @@ function fmtClockMs(ms: number | null | undefined): string | null {
   if (!ms || ms <= 0) return null;
   const sec = Math.round(ms / 1000);
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-}
-
-/** "18/10 · 12:14" — data e hora do registro, no fuso de São Paulo. */
-function fmtRecordStamp(iso: string): string {
-  const d = new Date(iso);
-  const day = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
-  const time = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-  return `${day} · ${time}`;
 }
 
 /**
@@ -3141,7 +3118,7 @@ function RecordViewerBody({
               {meta?.label ?? "Registro"}
             </span>
             <span className="shrink-0 text-[11.5px] leading-[15px] tabular-nums text-muted-foreground">
-              {fmtRecordStamp(record.createdAt)}
+              <RelDayTime iso={record.createdAt} />
             </span>
           </div>
 
@@ -3545,7 +3522,7 @@ function ResolveDialog({
                   chips={
                     <>
                       <OverlayChip dot={meta?.dot}>{meta?.short ?? "Registro"}</OverlayChip>
-                      <OverlayChip>{fmtShortDate(record.createdAt)}</OverlayChip>
+                      <OverlayChip><ShortDate iso={record.createdAt} /></OverlayChip>
                       {record.createdByName && (
                         <OverlayChip>por {record.createdByName}</OverlayChip>
                       )}
