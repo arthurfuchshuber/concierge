@@ -127,6 +127,16 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   // As linhas viram campos (rótulo + valor) e só entram os preenchidos; o resto é a mensagem. Texto mascarado (***) fica de fora.
   const notesRaw = [str(raw["notes"]), str(raw["raw_message"]), str(rawAttrs["notes"])].filter((t): t is string => !!t && !t.includes("***"));
   const platformDetails: Array<{ label: string; value: string }> = [];
+  // Valores em dinheiro no formato do sistema (R$ 1.137,60), na moeda da reserva quando ela vem no payload.
+  const currency = (str(raw["currency"]) ?? str(rawAttrs["currency"]) ?? "BRL").toUpperCase();
+  const money = (v: string): string => {
+    if (!/^-?\d+(\.\d+)?$/.test(v.trim())) return v;
+    try {
+      return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(Number(v));
+    } catch {
+      return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v));
+    }
+  };
   const freeText: string[] = [];
   for (const t of notesRaw) {
     // Texto técnico da plataforma (JSON de webhook) nunca é mensagem do hóspede: não aparece em lugar nenhum.
@@ -141,7 +151,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
         // Só rótulos que sabemos escrever em português: nada fica em outra língua na tela.
         const label = PLATFORM_LABELS[m[1].trim().toLowerCase()];
         if (!label) continue;
-        if (!platformDetails.some((d) => d.label === label)) platformDetails.push({ label, value });
+        if (!platformDetails.some((d) => d.label === label)) platformDetails.push({ label, value: money(value) });
       } else if (line.trim() && !freeText.includes(line.trim())) {
         freeText.push(line.trim());
       }

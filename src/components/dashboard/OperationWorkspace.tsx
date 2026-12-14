@@ -10155,8 +10155,11 @@ function ArrivalCard({
                     }`}
                   >
                     <span className={`shrink-0 ${CARD_MUTED}`}>{l.label}</span>
-                    {/* Sem pontilhado ligando rótulo e valor (titular, 14/12/2026): só um espaçador. */}
-                    <span aria-hidden className="min-w-3 flex-1" />
+                    {/* Pontilhado ligando rótulo e valor: layout aprovado pelo titular (restaurado em 14/12/2026). */}
+                    <span
+                      aria-hidden
+                      className="min-w-3 flex-1 -translate-y-[3px] border-b-[1.5px] border-dotted border-foreground/20"
+                    />
                     <span className="flex min-w-0 max-w-[68%] items-center gap-[7px] font-bold text-foreground">{l.value}</span>
                   </div>
                 ))}
