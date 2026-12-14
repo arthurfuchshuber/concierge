@@ -147,16 +147,11 @@ describe("resolveReservationIdentity", () => {
     const v = (l: string) => Number(r.platformDetails.find((d) => d.label === l)!.value.replace(/[^\d,]/g, "").replace(",", "."));
     expect(v("Repasse do Anfitrião") + v("Repasse do Coanfitrião")).toBeCloseTo(v("Repasse Líquido Total"), 2);
   });
-  it("without the cohost share, on a property with a cohost, shows only the net total and the channel note, with no invented split", () => {
-    const r = resolveReservationIdentity({ source: "channex", net_total: "1061.27", cohost_payout: null, hasCohost: true });
+  it("without the cohost share ends at the net total, with no invented split and no note", () => {
+    const r = resolveReservationIdentity({ source: "channex", net_total: "1061.27", cohost_payout: null });
     const labels = r.platformDetails.map((d) => d.label);
-    expect(labels).toEqual(["Repasse Líquido Total", "Rateio de coanfitrião", "Repasse"]);
+    expect(labels).toEqual(["Repasse Líquido Total", "Repasse"]);
+    expect(labels).not.toContain("Rateio de coanfitrião");
     expect(labels).not.toContain("Repasse do Anfitrião");
-  });
-  it("on a property without a cohost the card ends cleanly at the net total, with no note", () => {
-    for (const hasCohost of [false, null, undefined]) {
-      const r = resolveReservationIdentity({ source: "channex", net_total: "1061.27", cohost_payout: null, hasCohost });
-      expect(r.platformDetails.map((d) => d.label)).toEqual(["Repasse Líquido Total", "Repasse"]);
-    }
   });
 });

@@ -19,8 +19,6 @@ export type ReservationIdentitySource = {
   cohost_payout?: number | string | null;
   cleaning_fee?: number | string | null;
   listing_base_price?: number | string | null;
-  /** O imóvel tem coanfitrião (repasse automático no anúncio): só então a nota de rateio aparece. */
-  hasCohost?: boolean | null;
   channel_host_fee?: number | string | null;
 };
 
@@ -38,7 +36,7 @@ export type ReservationIdentity = {
   /** Mensagem/observação que o hóspede deixou na reserva (só leitura). */
   guestMessage: string | null;
   /** Dados informados pela plataforma no campo de notas ("Rótulo: valor"), já em português e sem os vazios (N/A). */
-  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" | "note" }>;
+  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }>;
 };
 
 const CODE_RE = /^[A-Z0-9]{6,14}$/;
@@ -135,7 +133,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   // Notas da reserva: a plataforma grava texto livre do hóspede e/ou linhas "Rótulo: valor" (valores da reserva).
   // As linhas viram campos (rótulo + valor) e só entram os preenchidos; o resto é a mensagem. Texto mascarado (***) fica de fora.
   const notesRaw = [str(raw["notes"]), str(raw["raw_message"]), str(rawAttrs["notes"])].filter((t): t is string => !!t && !t.includes("***"));
-  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" | "note" }> = [];
+  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }> = [];
   // Valores em dinheiro no formato do sistema (R$ 1.137,60), na moeda da reserva quando ela vem no payload.
   const currency = (str(raw["currency"]) ?? str(rawAttrs["currency"]) ?? "BRL").toUpperCase();
   const money = (v: string): string => {
@@ -234,9 +232,6 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       const host = Math.round((total - cohost) * 100) / 100;
       platformDetails.push({ label: "Repasse do Anfitrião", value: money(host.toFixed(2)), tone: "info" });
       platformDetails.push({ label: "Repasse do Coanfitrião", value: money(cohost.toFixed(2)), tone: "info" });
-    } else if (Boolean(r.hasCohost) || pos(cohost)) {
-      // Imóvel com coanfitrião, mas sem a cota no canal: nada de números inventados, só o aviso.
-      platformDetails.push({ label: "Rateio de coanfitrião", value: "Processado diretamente no extrato do canal", tone: "note" });
     }
   }
   // A linha "Repasse" (abaixo da linha de hóspedes) é o mesmo total e abre este quadrante.
