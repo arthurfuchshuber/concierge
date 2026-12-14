@@ -807,7 +807,7 @@ export function AssistantPanel({
           "IA interna · responde em segundos". Computador: X de canto translúcido. Celular: pílula "‹ Voltar" no canto.
           A busca no histórico continua disponível pela lupa, que abre a linha de busca logo abaixo (sem poluir o topo). */}
       <div
-        className="relative flex shrink-0 items-center gap-3 py-3.5 pl-4 pr-[52px] text-white max-md:pr-[96px]"
+        className="relative flex shrink-0 items-center gap-3 py-3.5 pl-4 pr-[84px] text-white max-md:pr-4"
         style={{ background: "linear-gradient(135deg,#7c1ad8 0%,#e82dae 100%)" }}
       >
         <button
@@ -820,35 +820,49 @@ export function AssistantPanel({
         </button>
         <button
           type="button"
-          data-window-back
-          onClick={onClose}
-          className="absolute right-[14px] top-[13px] z-10 inline-flex h-[26px] cursor-pointer items-center gap-0.5 rounded-[8px] bg-white/[0.22] pl-1.5 pr-2.5 text-[12px] font-bold text-white transition-colors hover:bg-white/[0.32] focus:outline-none focus-visible:ring-2 focus-visible:ring-white md:hidden"
-        >
-          <ChevronLeft className="size-[15px]" strokeWidth={2.4} />
-          Voltar
-        </button>
-        <span className="grid size-[38px] shrink-0 place-items-center rounded-full bg-white/[0.2]">
-          <Sparkles className="size-[19px]" strokeWidth={2} aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[14.5px] font-bold leading-tight">Assistente ConciergeIA</h2>
-          <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] leading-tight opacity-90">
-            <span className="size-1.5 shrink-0 rounded-full bg-[#7ee2a8]" aria-hidden />
-            IA interna · responde em segundos
-          </p>
-        </div>
-        <button
-          type="button"
           onClick={() => {
             if (showSearch) setHistQuery("");
             setShowSearch((v) => !v);
           }}
           aria-label="Buscar no histórico"
           aria-pressed={showSearch}
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-white/[0.14] text-white transition-colors hover:bg-white/[0.24]"
+          className="absolute right-[38px] top-0 z-10 grid size-8 cursor-pointer place-items-center rounded-bl-[12px] bg-white/[0.22] text-white transition-colors hover:bg-white/[0.32] focus:outline-none focus-visible:ring-2 focus-visible:ring-white max-md:hidden"
         >
           <Search className="size-[15px]" strokeWidth={2} />
         </button>
+        <div className="absolute right-[14px] top-[13px] z-10 flex items-center gap-1.5 md:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              if (showSearch) setHistQuery("");
+              setShowSearch((v) => !v);
+            }}
+            aria-label="Buscar no histórico"
+            aria-pressed={showSearch}
+            className="grid size-[26px] cursor-pointer place-items-center rounded-[8px] bg-white/[0.22] text-white transition-colors hover:bg-white/[0.32] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <Search className="size-[14px]" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            data-window-back
+            onClick={onClose}
+            className="inline-flex h-[26px] cursor-pointer items-center gap-0.5 rounded-[8px] bg-white/[0.22] pl-1.5 pr-2.5 text-[12px] font-bold text-white transition-colors hover:bg-white/[0.32] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <ChevronLeft className="size-[15px]" strokeWidth={2.4} />
+            Voltar
+          </button>
+        </div>
+        <span className="grid size-[38px] shrink-0 place-items-center rounded-full bg-white/[0.2]">
+          <Sparkles className="size-[19px]" strokeWidth={2} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[14.5px] font-bold leading-tight max-md:mr-[112px]">Assistente ConciergeIA</h2>
+          <p className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-[12px] leading-tight opacity-90">
+            <span className="size-1.5 shrink-0 rounded-full bg-[#7ee2a8]" aria-hidden />
+            IA interna · responde em segundos
+          </p>
+        </div>
       </div>
       {showSearch ? (
         <div className="shrink-0 border-b border-border px-3 py-2">
