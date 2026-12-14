@@ -129,7 +129,7 @@ export const listSetupItems = createServerFn({ method: "POST" })
 async function ownProperty(db: any, ownerId: string, propertyId: string) {
   const { data, error } = await db
     .from("properties")
-    .select("id, name, city, state, hero_image_url, owner_contact_id, lock_label, access_mode, lock_code, gate_code, checkin_instructions, lock_instructions, wifi_ssid, wifi_password, airbnb_listing_url, address, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count")
+    .select("id, name, city, state, hero_image_url, owner_contact_id, lock_label, access_mode, lock_code, gate_code, checkin_instructions, lock_instructions, wifi_ssid, wifi_password, airbnb_listing_url, checkin_time, checkout_time")
     .eq("id", propertyId)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -151,14 +151,12 @@ export type AccessSetup = {
   wifiPassword: string;
   hasLockCode: boolean;
   hasGateCode: boolean;
-  /** Só o titular chega aqui (`ownProperty`): ele vê os próprios códigos na 9.2, como na janela do imóvel. */
+  /** Só o titular chega aqui (`ownProperty`): os códigos já salvos preenchem os campos da 9.0. */
   lockCode: string;
   gateCode: string;
   airbnbUrl: string | null;
   checkinTime: string | null;
   checkoutTime: string | null;
-  address: string | null;
-  capacity: string | null;
 };
 
 /** 9.0 / 9.2: o que veio do Airbnb para o imóvel e os códigos de acesso (só para o titular do imóvel). */
@@ -178,11 +176,6 @@ export const getAccessSetup = createServerFn({ method: "POST" })
     const saved = methodFromLockLabel(p.lock_label);
     const fromAirbnb = methodFromAirbnbCategory(airbnbCategoryOf(raw?.normalized));
     const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-    const capacity = [
-      p.airbnb_guest_count ? `${p.airbnb_guest_count} hóspedes` : null,
-      p.airbnb_bedroom_count ? `${p.airbnb_bedroom_count} quartos` : null,
-      p.airbnb_bed_count ? `${p.airbnb_bed_count} camas` : null,
-    ].filter(Boolean).join(" · ");
     return {
       id: String(p.id),
       name: String(p.name ?? "Imóvel"),
@@ -201,8 +194,6 @@ export const getAccessSetup = createServerFn({ method: "POST" })
       airbnbUrl: s(p.airbnb_listing_url) || null,
       checkinTime: s(p.checkin_time).slice(0, 5) || null,
       checkoutTime: s(p.checkout_time).slice(0, 5) || null,
-      address: [s(p.address), cityLabel(p.city, p.state)].filter(Boolean).join(" · ") || null,
-      capacity: capacity || null,
     };
   });
 

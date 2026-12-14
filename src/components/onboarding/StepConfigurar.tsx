@@ -27,7 +27,6 @@ import { InfoTitle } from "@/components/ds/InfoTitle";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SyncedDot } from "@/components/ds/SyncedDot";
 import { LockedHint } from "@/components/ds/LockedHint";
-import { CopyValue } from "@/components/ds/CopyValue";
 import { SelectField } from "@/components/onboarding/fields";
 import {
   AfterCard,
@@ -613,32 +612,7 @@ function Checklist({
   );
 }
 
-/** Linha de informação (rótulo + valor que copia ao clicar). */
-function InfoLine({ label, value, synced }: { label: string; value: string | null; synced?: boolean }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5 px-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-          {label}
-          {synced ? <SyncedDot empty={!value} /> : null}
-        </div>
-        {value ? (
-          <CopyValue value={value} className="block min-w-0 text-[13px] font-normal leading-[1.6] text-muted-foreground [overflow-wrap:anywhere]">
-            {value}
-          </CopyValue>
-        ) : (
-          <span className="text-[13px] font-normal leading-[1.6] text-muted-foreground">Não informado</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Group({ children }: { children: React.ReactNode }) {
-  return <div className="overflow-hidden rounded-[12px] bg-foreground/[0.05] [&>*+*]:border-t [&>*+*]:border-foreground/[0.08]">{children}</div>;
-}
-
-/** 9.2: informações do imóvel (horários lado a lado, códigos do portão e da porta lado a lado, Wi-Fi, endereço e capacidade). */
+/** 9.2: só o item do checklist que a abriu (Horários de entrada e saída), regra do titular 13/12. */
 function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
   const getFn = useServerFn(getAccessSetup);
   const q = useQuery({ queryKey: ["onboarding-access", item.id], queryFn: () => getFn({ data: { propertyId: item.id } }) });
@@ -652,8 +626,7 @@ function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
             <Loader2 className="size-4 animate-spin" /> Carregando…
           </p>
         ) : (
-          <>
-            <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2">
               {[
                 { icon: DoorOpen, label: "Check-In", pre: "a partir de", v: d.checkinTime },
                 { icon: Clock, label: "Checkout", pre: "até", v: d.checkoutTime },
@@ -667,39 +640,7 @@ function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
                   <div className="mt-1 text-[13px] font-normal leading-[1.6] tabular-nums text-muted-foreground">{t.v ? `${t.pre} ${t.v}` : "Não informado"}</div>
                 </div>
               ))}
-            </div>
-            {/* Titular (13/12): sempre os dois campos, mesmo vazios (é cadastro e configuração do imóvel). */}
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { icon: Building2, label: "Código do Portão", v: d.gateCode },
-                { icon: KeyRound, label: "Código da Porta", v: d.lockCode },
-              ].map((c) => (
-                <div key={c.label} className="min-w-0 rounded-[12px] bg-card px-3 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                    <c.icon className="size-[13px]" />
-                    <span className="truncate">{c.label}</span>
-                  </div>
-                  {c.v ? (
-                    <CopyValue value={c.v} className="mt-1 block min-w-0 truncate text-[13px] font-semibold leading-[1.35]">
-                      <span className="tracking-[.14em]">{c.v}</span>
-                    </CopyValue>
-                  ) : (
-                    <div className="mt-1 text-[13px] font-normal leading-[1.6] text-muted-foreground">Não informado</div>
-                  )}
-                </div>
-              ))}
-            </div>
-            <Group>
-              <InfoLine label="Wi-Fi" value={d.wifiSsid || null} synced />
-              <InfoLine label="Senha do Wi-Fi" value={d.wifiPassword || null} synced />
-            </Group>
-            <Group>
-              <InfoLine label="Endereço" value={d.address} synced />
-            </Group>
-            <Group>
-              <InfoLine label="Capacidade" value={d.capacity} synced />
-            </Group>
-          </>
+          </div>
         )}
       </div>
       <ButtonPair

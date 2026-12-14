@@ -110,19 +110,19 @@ describe("cobrança acompanha a ativação", () => {
   });
 });
 
-describe("9.2 — códigos de acesso", () => {
+describe("9.2 — só o item do checklist (Horários de entrada e saída)", () => {
   const cfg = readFileSync(resolve(__dirname, "../onboarding/StepConfigurar.tsx"), "utf8");
-  it("Código do Portão e Código da Porta lado a lado, como na 9.0", () => {
-    expect(cfg).toContain('{ icon: Building2, label: "Código do Portão", v: d.gateCode }');
-    expect(cfg).toContain('{ icon: KeyRound, label: "Código da Porta", v: d.lockCode }');
-    expect(cfg).not.toContain('label="Código da fechadura"');
-    expect(cfg).not.toContain('title="Códigos de acesso"');
+  const info = cfg.slice(cfg.indexOf("function InfoImovel"));
+  it("mostra só Check-In e Checkout, com Voltar ao checklist e Abrir no Airbnb", () => {
+    expect(info).toContain('label: "Check-In"');
+    expect(info).toContain('label: "Checkout"');
+    expect(info).toContain("Voltar ao checklist");
+    expect(info).toContain("Abrir no Airbnb");
+    for (const fora of ["Código do Portão", "Código da Porta", "Wi-Fi", "Endereço", "Capacidade"]) expect(info).not.toContain(fora);
   });
-});
-
-describe("9.2 — códigos sempre visíveis", () => {
-  const cfg = readFileSync(resolve(__dirname, "../onboarding/StepConfigurar.tsx"), "utf8");
-  it("mostra Código do Portão e Código da Porta mesmo sem código", () => {
-    expect(cfg).not.toContain("{d.gateCode || d.lockCode ? (");
+  it("9.0 sem etiqueta de seção nos códigos", () => {
+    expect(cfg).not.toContain('title="Códigos de acesso"');
+    expect(cfg).toContain('label="Código do Portão (opcional)"');
+    expect(cfg).toContain('label="Código da Porta (opcional)"');
   });
 });
