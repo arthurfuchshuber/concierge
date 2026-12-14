@@ -24,7 +24,7 @@ export const COMPOSER_BAR =
 
 /** A pílula que envolve o campo de texto. */
 export const COMPOSER_FIELD =
-  "flex h-8 min-w-0 flex-1 items-center rounded-full border border-border bg-background px-3";
+  "flex h-9 min-w-0 flex-1 items-center rounded-full border border-border bg-background px-3.5";
 
 /**
  * O campo em si. Altura de linha travada para a pílula não crescer sozinha —
