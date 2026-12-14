@@ -35,7 +35,8 @@ import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { ComposerPlusMenu } from "@/components/handoff/ComposerPlusMenu";
 import { LearnedBadge, useConversationLearnings } from "@/components/handoff/LearnedBadge";
 import { DecisionRecord, DecisionStrip, decisionSending, useConversationDecisions } from "@/components/handoff/DecisionCard";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,6 +59,7 @@ import { MessageText } from "@/components/handoff/MessageText";
 import { attachStaffMessage } from "@/lib/chat-attachments.functions";
 import { isPausedNow, minutesLeft } from "@/lib/chat/pause";
 import { messageActions } from "@/lib/chat/message-actions";
+import { longPressCopyClass, useLongPressCopyGroup } from "@/lib/use-long-press-copy";
 import {
   ArrowRightLeft,
   Check,
@@ -298,17 +300,11 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   // opção da decisão clicada agora (bloqueia o campo antes mesmo do banco confirmar)
   const [pickedOption, setPickedOption] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useRestorableState<ActionMsg | null>("ConversationView:ConversationView:actionMsg", null, { perInstance: true });
-  const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const startLongPress = (m: ActionMsg) => {
-    if (longPressRef.current) clearTimeout(longPressRef.current);
-    longPressRef.current = setTimeout(() => setActionMsg(m), 450);
-  };
-  const cancelLongPress = () => {
-    if (longPressRef.current) {
-      clearTimeout(longPressRef.current);
-      longPressRef.current = null;
-    }
-  };
+  // TOQUE LONGO NO ESTILO DO WHATSAPP (14/12/2026): segurar o balão (ou a nota interna) acende o balão,
+  // vibra e copia o texto inteiro na hora. A janela "Opções da Mensagem" só abre quando a mensagem tem
+  // ação além de copiar (editar/apagar, pela regra do canal em `messageActions`). No computador, o botão
+  // direito faz o mesmo; arrastar com o mouse continua selecionando texto.
+  const press = useLongPressCopyGroup();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [editingId, setEditingId] = useRestorableState<string | null>("ConversationView:ConversationView:editingId", null, { perInstance: true });
   const [editingText, setEditingText] = useRestorableState("ConversationView:ConversationView:editingText", "", { perInstance: true });
@@ -549,6 +545,23 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   const actionAllowed = actionMsg
     ? messageActions({ channel: actionMsg.channel, sessionId: conv?.guest_session_id ?? null, isNote: actionMsg.isNote, isGuest: actionMsg.isGuest })
     : NO_MESSAGE_ACTIONS;
+  const pressCopyOptions = (m: ActionMsg) => {
+    const openIfActions = () => {
+      const allowed = messageActions({ channel: m.channel, sessionId: conv?.guest_session_id ?? null, isNote: m.isNote, isGuest: m.isGuest });
+      if (allowed.edit || allowed.delete) setActionMsg(m);
+    };
+    const opts = {
+      textToCopy: m.content,
+      label: "Mensagem copiada",
+      disabled: editingId === m.id,
+      onLongPress: openIfActions,
+      onContextMenu: (e: ReactMouseEvent<HTMLElement>) => {
+        e.preventDefault();
+        press.trigger(m.id, { ...opts, onContextMenu: undefined });
+      },
+    };
+    return opts;
+  };
   const allMsgs = q.data?.messages ?? [];
   // NOTA INTERNA (25/11/2026): não vira balão — fica na faixa do rodapé (a mais recente) e na janela Notas Internas.
   const msgs = allMsgs.filter((m) => !m.is_internal_note);
@@ -964,17 +977,14 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             {label ? <SectionLabel text={label} /> : null}
             <div className={`flex flex-col ${isGuest ? "items-start" : "items-end"} gap-1`}>
               <div
-                onPointerDown={() => startLongPress(toActionMsg(m))}
-                onPointerUp={cancelLongPress}
-                onPointerLeave={cancelLongPress}
-                onPointerCancel={cancelLongPress}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setActionMsg(toActionMsg(m));
-                }}
-                className={`max-w-[85%] select-none whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${
-                  m.sender_type === "system" ? "bg-foreground/[0.05] text-foreground" : BUBBLE_BG
-                } ${failed ? "opacity-55" : ""}`}
+                {...press.bind(m.id, pressCopyOptions(toActionMsg(m)))}
+                className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${
+                  press.isHighlighted(m.id)
+                    ? "text-foreground"
+                    : m.sender_type === "system"
+                      ? "bg-foreground/[0.05] text-foreground"
+                      : BUBBLE_BG
+                } ${failed ? "opacity-55" : ""} ${longPressCopyClass(press.isHighlighted(m.id))}`}
               >
                 {labelEl}
                 {attachment ? (
@@ -1320,7 +1330,11 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
           sub="Copia o texto da mensagem"
           last={!actionAllowed.edit && !actionAllowed.delete}
           onClick={() => {
-            if (actionMsg) navigator.clipboard?.writeText(actionMsg.content);
+            if (actionMsg)
+              void navigator.clipboard
+                ?.writeText(actionMsg.content)
+                .then(() => toast.success("Mensagem copiada", { duration: 1500 }))
+                .catch(() => toast.error("Não foi possível copiar"));
             setActionMsg(null);
           }}
         />
@@ -1406,14 +1420,8 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             return (
               <div
                 key={n.id}
-                className="ds-well px-3 py-2.5"
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setActionMsg(toActionMsg(n));
-                }}
-                onPointerDown={() => startLongPress(toActionMsg(n))}
-                onPointerUp={cancelLongPress}
-                onPointerLeave={cancelLongPress}
+                {...press.bind(n.id, pressCopyOptions(toActionMsg(n)))}
+                className={`px-3 py-2.5 ${press.isHighlighted(n.id) ? "rounded-[12px]" : "ds-well"} ${longPressCopyClass(press.isHighlighted(n.id))}`}
               >
                 <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                   <span className="font-semibold text-foreground/80">{who}</span>
@@ -1434,7 +1442,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
                     </div>
                   </div>
                 ) : (
-                  <div className="select-text whitespace-pre-wrap text-[12.5px] leading-[1.45]">{n.content}</div>
+                  <div className="whitespace-pre-wrap text-[12.5px] leading-[1.45]">{n.content}</div>
                 )}
               </div>
             );

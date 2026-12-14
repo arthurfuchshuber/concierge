@@ -251,6 +251,7 @@ import { usePushWindow } from "@/hooks/usePushWindow";
 import { RestoreScope, useRestorableState } from "@/lib/window-restore";
 import { RelDay, RelPeriod, formatRelDayHtml, formatRelDayText, relativeDayWord } from "@/lib/relative-day";
 import type { PushWindow } from "@/lib/push-format";
+import { longPressCopyClass, useLongPressCopyGroup } from "@/lib/use-long-press-copy";
 
 /** Prazo máximo do aviso "Fechando/Reabrindo as datas nos anúncios…" (06/12/2026): nunca fica preso na tela. */
 const SYNC_TOAST_TIMEOUT_MS = 12_000;
@@ -9427,12 +9428,15 @@ function ArrivalCard({
 
   // Código da reserva agora é clicável (sem o botão "copiar" ao lado,
   // pedido explícito) — mesmo texto de confirmação usado no resto do sistema.
+  // TOQUE LONGO (14/12/2026): segurar a linha do código da reserva ou do telefone acende a linha inteira,
+  // vibra e copia, com o aviso próprio ("Código da reserva copiado"). O clique no código continua copiando.
+  const linePress = useLongPressCopyGroup();
   const copyReservationCode = async (e: React.MouseEvent, code: string) => {
     e.stopPropagation();
     e.preventDefault();
     try {
       await navigator.clipboard.writeText(code);
-      toast.success("Código copiado");
+      toast.success("Código da reserva copiado");
     } catch {
       toast.error("Não foi possível copiar");
     }
@@ -10065,7 +10069,12 @@ function ArrivalCard({
           {(() => {
             const hasName = !!row.guestName && row.guestName !== row.reservationCode;
             const phoneLabel = row.guestPhone ? formatIntlPhone(row.guestPhone, row.guestPhoneCountry) || row.guestPhone : null;
-            const lines: Array<{ key: string; label: string; value: React.ReactNode }> = [];
+            const lines: Array<{
+              key: string;
+              label: string;
+              value: React.ReactNode;
+              copy?: { text: string; label: string };
+            }> = [];
             if (hasName)
               lines.push({
                 key: "guest",
@@ -10079,7 +10088,13 @@ function ArrivalCard({
                   </>
                 ),
               });
-            if (phoneLabel) lines.push({ key: "phone", label: "Telefone", value: <span className="truncate">{phoneLabel}</span> });
+            if (phoneLabel)
+              lines.push({
+                key: "phone",
+                label: "Telefone",
+                value: <span className="truncate">{phoneLabel}</span>,
+                copy: { text: phoneLabel, label: "Telefone copiado" },
+              });
             if (row.reservationCode)
               lines.push({
                 key: "code",
@@ -10094,6 +10109,7 @@ function ArrivalCard({
                     {row.reservationCode}
                   </button>
                 ),
+                copy: { text: row.reservationCode, label: "Código da reserva copiado" },
               });
             if (row.bookingChannel) lines.push({ key: "channel", label: "Canal", value: <span className="truncate">{row.bookingChannel}</span> });
             // "Ocupantes" saiu do quadrante expansivo (14/12/2026): é a linha fixa sob o período (`occupantsLine`).
@@ -10118,7 +10134,19 @@ function ArrivalCard({
             return (
               <div className="-mt-0.5 flex flex-col gap-1 pb-1 pl-[30px] pr-0.5 pt-1">
                 {lines.map((l) => (
-                  <div key={l.key} className="flex min-w-0 items-baseline gap-[7px] text-[11.5px]">
+                  <div
+                    key={l.key}
+                    {...(l.copy
+                      ? linePress.bind(l.key, {
+                          textToCopy: l.copy.text,
+                          label: l.copy.label,
+                          ignoreInteractiveChildren: false,
+                        })
+                      : {})}
+                    className={`flex min-w-0 items-baseline gap-[7px] text-[11.5px] ${
+                      l.copy ? `-mx-1 rounded-[6px] px-1 ${longPressCopyClass(linePress.isHighlighted(l.key))}` : ""
+                    }`}
+                  >
                     <span className={`shrink-0 ${CARD_MUTED}`}>{l.label}</span>
                     <span
                       aria-hidden

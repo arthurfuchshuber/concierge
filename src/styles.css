@@ -2108,3 +2108,14 @@ html[data-scroll-indicators-active]::-webkit-scrollbar {
 @media (prefers-reduced-motion: reduce) {
   .tl-draw, .tl-flow, .tl-fade, .tl-rise, .tl-pulse, .tl-sweep { animation: none; }
 }
+
+/* CÓPIA POR TOQUE LONGO (14/12/2026, `src/lib/use-long-press-copy.ts`): em telas de toque, o container
+   copiável não abre a lupa, as alças azuis nem o menu nativo de seleção; no computador (mouse), arrastar
+   continua selecionando texto normalmente. */
+@media (pointer: coarse) {
+  .sg-press-copy {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
