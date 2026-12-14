@@ -27,6 +27,8 @@ export type ReservationIdentity = {
   additionalGuestNames: string[];
   /** Mensagem/observação que o hóspede deixou na reserva (só leitura). */
   guestMessage: string | null;
+  /** Dados informados pela plataforma no campo de notas ("Rótulo: valor"), já em português e sem os vazios (N/A). */
+  platformDetails: Array<{ label: string; value: string }>;
 };
 
 const CODE_RE = /^[A-Z0-9]{6,14}$/;
@@ -52,6 +54,18 @@ function channelLabel(raw: string | null): string | null {
   return raw;
 }
 
+const PLATFORM_LABELS: Record<string, string> = {
+  "listing base price": "Diária base",
+  "transient occupancy tax paid amount": "Imposto de hospedagem pago",
+  "listing cancellation payout": "Repasse em cancelamento",
+  "listing cancellation host fee": "Taxa do anfitrião em cancelamento",
+  "occupancy tax amount paid to host": "Imposto de hospedagem pago ao anfitrião",
+  "extra guest fee": "Taxa de hóspede extra",
+  "cohost payout": "Repasse do coanfitrião",
+  "number of pets": "Número de pets",
+  "cleaning fee": "Taxa de limpeza",
+};
+
 export function resolveReservationIdentity(r: ReservationIdentitySource): ReservationIdentity {
   const c = (r.guest_contacts && typeof r.guest_contacts === "object" ? r.guest_contacts : {}) as Record<
     string,
@@ -76,6 +90,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       pets: null,
       additionalGuestNames: [],
       guestMessage: null,
+      platformDetails: [],
     };
   }
 
@@ -110,9 +125,29 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   const fromLookup = (k: string) => num(lookupDetails[`number_of_${k}`]);
   const pick = (k: string) => num(occ[k]) ?? fromLookup(k);
 
-  // Mensagem da reserva: ignora o texto mascarado da plataforma (***).
-  const msgRaw = str(raw["notes"]) ?? str(raw["raw_message"]) ?? str(rawAttrs["notes"]);
-  const guestMessage = msgRaw && !/^\*+$/.test(msgRaw) && !msgRaw.includes("***") ? msgRaw : null;
+  // Notas da reserva: a plataforma grava texto livre do hóspede e/ou linhas "Rótulo: valor" (valores da reserva).
+  // As linhas viram campos (rótulo + valor) e só entram os preenchidos; o resto é a mensagem. Texto mascarado (***) fica de fora.
+  const notesRaw = [str(raw["notes"]), str(raw["raw_message"]), str(rawAttrs["notes"])].filter((t): t is string => !!t && !t.includes("***"));
+  const platformDetails: Array<{ label: string; value: string }> = [];
+  const freeText: string[] = [];
+  for (const t of notesRaw) {
+    for (const line of t.split(/\r?\n/)) {
+      const m = /^\s*([A-Za-z][A-Za-z ]{2,50}):\s*(.*?)\s*$/.exec(line);
+      if (m) {
+        const value = m[2];
+        if (!value || /^(n\/?a|null|none|-)$/i.test(value)) continue;
+        // Linha dinâmica: valor zerado (0, 0.00, 0,00) também fica oculto.
+        if (/^[^\d]*0+([.,]0+)?[^\d]*$/.test(value)) continue;
+        // Só rótulos que sabemos escrever em português: nada fica em outra língua na tela.
+        const label = PLATFORM_LABELS[m[1].trim().toLowerCase()];
+        if (!label) continue;
+        if (!platformDetails.some((d) => d.label === label)) platformDetails.push({ label, value });
+      } else if (line.trim() && !freeText.includes(line.trim())) {
+        freeText.push(line.trim());
+      }
+    }
+  }
+  const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
 
   return {
     guestName,
@@ -127,6 +162,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
     pets: pick("pets"),
     additionalGuestNames: names.slice(1) as string[],
     guestMessage,
+    platformDetails,
   };
 }
 
