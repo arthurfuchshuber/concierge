@@ -231,7 +231,7 @@ function AuthPage() {
       <BrandHeader />
 
       <main className="flex flex-1 items-center justify-center px-6 pb-[76px]">
-        <div className="grid w-full max-w-[1152px] items-center gap-10 lg:grid-cols-2">
+        <div className="grid w-full max-w-[1152px] items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
         {/* Ilustração / side visual — só desktop */}
         <aside className="hidden flex-col gap-6 pr-8 lg:flex">
           <div
@@ -282,7 +282,7 @@ function AuthPage() {
 
         {/* Card de login */}
         <div className="flex justify-center lg:justify-end">
-        <div className="ds-3d w-full max-w-[448px] rounded-[32px] bg-card p-8 text-card-foreground shadow-[0_20px_25px_-5px_rgba(0,0,0,0.08)] lg:p-10">
+        <div className="ds-3d w-full max-w-[448px] rounded-[32px] bg-card p-8 text-card-foreground shadow-[0_20px_25px_-5px_rgba(0,0,0,0.08)] lg:max-w-[520px] lg:p-10">
           {pendingConfirmEmail ? (
             <div data-testid="confirm-email-pending" className="flex min-w-0 flex-col items-center text-center">
               <div className="mb-4 grid size-12 place-items-center rounded-full bg-success/10 text-success">

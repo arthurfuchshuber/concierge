@@ -42,6 +42,14 @@ describe("card de autenticação com tokens semânticos", () => {
     expect(src).not.toMatch(/<Label[^>]*className="text-black"/);
     expect(card).toContain("hover:bg-accent/10");
   });
+  it("no computador o card tem 520 px para título e aviso de termos caberem em uma linha (14/12/2026)", () => {
+    const src = read("routes/auth.tsx");
+    // Sora 700 21 px "Hospedagem no Piloto Automático" + ícone ≈ 410 px; aviso Manrope 11 px ≈ 410 px.
+    // 520 − 2×40 (lg:p-10) = 440 px de conteúdo. Celular segue com max-w-[448px].
+    expect(src).toContain("max-w-[448px] rounded-[32px] bg-card");
+    expect(src).toContain("lg:max-w-[520px] lg:p-10");
+    expect(src).toContain("lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)]");
+  });
   it("cartões informativos da coluna esquerda usam bg-card/text-card-foreground/border-border", () => {
     const src = read("routes/auth.tsx");
     expect(src).toContain("rounded-3xl bg-card p-4 text-card-foreground");
