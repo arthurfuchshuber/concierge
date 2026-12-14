@@ -75,9 +75,9 @@ describe("resolveReservationIdentity", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes } });
     expect(r.guestMessage).toBeNull();
     expect(r.platformDetails).toEqual([
-      { label: "Diária total", value: "R$\u00a01.137,60" },
+      { label: "Diárias", value: "R$\u00a01.137,60" },
       { label: "Taxa de limpeza", value: "R$\u00a0160,00" },
-      { label: "Multa ao hóspede (cancelamento)", value: "R$\u00a01.061,27" },
+      { label: "Repasse líquido", value: "R$\u00a01.061,27" },
     ]);
   });
   it("hides the host fee and the pet count from the platform fields (pets live next to the guests)", () => {
@@ -87,6 +87,14 @@ describe("resolveReservationIdentity", () => {
     });
     expect(r.guestMessage).toBeNull();
     expect(r.platformDetails).toEqual([{ label: "Repasse ao coanfitrião", value: "R$\u00a050,00" }]);
+  });
+  it("calls the cancellation payout 'Repasse líquido' (never a fine) and 'Repasse por cancelamento' only when cancelled", () => {
+    const notes = "Listing Cancellation Payout: 1061.27";
+    const ok = resolveReservationIdentity({ source: "channex", status: "confirmed", raw_payload: { notes } });
+    expect(ok.platformDetails).toEqual([{ label: "Repasse líquido", value: "R$\u00a01.061,27" }]);
+    const cx = resolveReservationIdentity({ source: "channex", status: "cancelled", raw_payload: { notes } });
+    expect(cx.platformDetails).toEqual([{ label: "Repasse por cancelamento", value: "R$\u00a01.061,27" }]);
+    expect(JSON.stringify(ok.platformDetails)).not.toMatch(/multa|cancelamento/i);
   });
   it("keeps a free text written by the guest next to the fields", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes: "Chegamos às 22h\nCleaning Fee: 90.00" } });

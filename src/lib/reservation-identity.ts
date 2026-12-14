@@ -10,6 +10,8 @@ export type ReservationIdentitySource = {
   guest_contacts?: unknown;
   occupancy?: unknown;
   ota_name?: string | null;
+  /** Situação da reserva (ex.: "cancelled"): muda o rótulo do repasse líquido. */
+  status?: string | null;
   /** Payload cru da API: último recurso quando a coluna nativa vem vazia. */
   raw_payload?: unknown;
 };
@@ -54,14 +56,16 @@ function channelLabel(raw: string | null): string | null {
   return raw;
 }
 
+// "Listing Cancellation Payout" é o REPASSE LÍQUIDO do anfitrião (nunca multa ao hóspede). Reserva cancelada: "Repasse por cancelamento".
+const PAYOUT_KEY = "listing cancellation payout";
 const PLATFORM_LABELS: Record<string, string> = {
-  "listing base price": "Diária total",
-  "transient occupancy tax paid amount": "Imposto de hospedagem pago",
-  "listing cancellation payout": "Multa ao hóspede (cancelamento)",
-  "occupancy tax amount paid to host": "Imposto de hospedagem pago ao anfitrião",
-  "extra guest fee": "Taxa de hóspede extra",
-  "cohost payout": "Repasse ao coanfitrião",
+  "listing base price": "Diárias",
   "cleaning fee": "Taxa de limpeza",
+  "extra guest fee": "Hóspede adicional",
+  [PAYOUT_KEY]: "Repasse líquido",
+  "cohost payout": "Repasse ao coanfitrião",
+  "transient occupancy tax paid amount": "Taxa de turismo",
+  "occupancy tax amount paid to host": "Taxa de turismo repassada",
 };
 
 export function resolveReservationIdentity(r: ReservationIdentitySource): ReservationIdentity {
@@ -137,6 +141,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v));
     }
   };
+  const cancelled = /^cancel/i.test(str(r.status) ?? "");
   const freeText: string[] = [];
   for (const t of notesRaw) {
     // Texto técnico da plataforma (JSON de webhook) nunca é mensagem do hóspede: não aparece em lugar nenhum.
@@ -149,7 +154,8 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
         // Linha dinâmica: valor zerado (0, 0.00, 0,00) também fica oculto.
         if (/^[^\d]*0+([.,]0+)?[^\d]*$/.test(value)) continue;
         // Só rótulos que sabemos escrever em português: nada fica em outra língua na tela.
-        const label = PLATFORM_LABELS[m[1].trim().toLowerCase()];
+        const key = m[1].trim().toLowerCase();
+        const label = key === PAYOUT_KEY && cancelled ? "Repasse por cancelamento" : PLATFORM_LABELS[key];
         if (!label) continue;
         if (!platformDetails.some((d) => d.label === label)) platformDetails.push({ label, value: money(value) });
       } else if (line.trim() && !freeText.includes(line.trim())) {
@@ -157,9 +163,9 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       }
     }
   }
-  // A multa de cancelamento fica sempre por último (titular, 14/12/2026).
-  const MULTA = PLATFORM_LABELS["listing cancellation payout"];
-  platformDetails.sort((a, b) => Number(a.label === MULTA) - Number(b.label === MULTA));
+  // O repasse líquido (total que o anfitrião recebe) fecha a lista.
+  const isPayout = (l: string) => l === PLATFORM_LABELS[PAYOUT_KEY] || l === "Repasse por cancelamento";
+  platformDetails.sort((a, b) => Number(isPayout(a.label)) - Number(isPayout(b.label)));
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
 
   return {
