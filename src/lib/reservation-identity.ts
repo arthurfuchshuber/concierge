@@ -19,6 +19,8 @@ export type ReservationIdentitySource = {
   cohost_payout?: number | string | null;
   cleaning_fee?: number | string | null;
   listing_base_price?: number | string | null;
+  /** O imóvel tem coanfitrião (repasse automático no anúncio): só então a nota de rateio aparece. */
+  hasCohost?: boolean | null;
   channel_host_fee?: number | string | null;
 };
 
@@ -232,8 +234,8 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       const host = Math.round((total - cohost) * 100) / 100;
       platformDetails.push({ label: "Repasse do Anfitrião", value: money(host.toFixed(2)), tone: "info" });
       platformDetails.push({ label: "Repasse do Coanfitrião", value: money(cohost.toFixed(2)), tone: "info" });
-    } else {
-      // Sem a cota do coanfitrião no canal: nada de números inventados, só o aviso.
+    } else if (Boolean(r.hasCohost) || pos(cohost)) {
+      // Imóvel com coanfitrião, mas sem a cota no canal: nada de números inventados, só o aviso.
       platformDetails.push({ label: "Rateio de coanfitrião", value: "Processado diretamente no extrato do canal", tone: "note" });
     }
   }
