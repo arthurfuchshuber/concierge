@@ -1286,6 +1286,7 @@ export async function buildArrivalRows(
         guestInfants: ident.infants,
         guestPets: ident.pets,
         platformNote: ident.guestMessage,
+        platformDetails: ident.platformDetails,
         guestArrivalTime: matchedLog?.guest_arrival_time ?? null,
         standardTime: data.kind === "checkin" ? (p?.checkin_time ?? null) : (p?.checkout_time ?? null),
         standardTimeMax: data.kind === "checkin" ? (p?.checkin_time_max ?? null) : (p?.checkout_time_min ?? null),

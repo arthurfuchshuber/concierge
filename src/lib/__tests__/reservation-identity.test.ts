@@ -44,7 +44,7 @@ describe("resolveReservationIdentity", () => {
     expect([r.adults, r.pets]).toEqual([2, 1]);
     expect(r.guestPhone).toBe("+5541999990000");
   });
-  it("extra names become additional guests; the platform message ignores masked text", () => {
+  it("extra names become additional guests; masked platform text is ignored", () => {
     const r = resolveReservationIdentity({
       source: "channex",
       guest_contacts: { names: ["Ana Souza", "Pedro Souza", "Lia Souza"] },
@@ -54,6 +54,30 @@ describe("resolveReservationIdentity", () => {
     expect(r.additionalGuestNames).toEqual(["Pedro Souza", "Lia Souza"]);
     expect(r.guestMessage).toBe("Chegamos de carro");
     expect(resolveReservationIdentity({ source: "channex", raw_payload: { notes: "***" } }).guestMessage).toBeNull();
+  });
+  it("turns the platform's 'Label: value' notes into Portuguese fields and drops the empty ones", () => {
+    const notes = [
+      "Listing Base Price: 1137.60",
+      "Transient Occupancy Tax Paid Amount: N/A",
+      "Listing Cancellation Payout: 1061.27",
+      "Cohost Payout: N/A",
+      "Number Of Pets: 0",
+      "Extra Guest Fee: 0.00",
+      "Cleaning Fee: 160.00",
+      "Some Unknown Field: 9",
+    ].join("\n");
+    const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes } });
+    expect(r.guestMessage).toBeNull();
+    expect(r.platformDetails).toEqual([
+      { label: "Diária base", value: "1137.60" },
+      { label: "Repasse em cancelamento", value: "1061.27" },
+      { label: "Taxa de limpeza", value: "160.00" },
+    ]);
+  });
+  it("keeps a free text written by the guest next to the fields", () => {
+    const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes: "Chegamos às 22h\nCleaning Fee: 90.00" } });
+    expect(r.guestMessage).toBe("Chegamos às 22h");
+    expect(r.platformDetails).toEqual([{ label: "Taxa de limpeza", value: "90.00" }]);
   });
   it("normalizes the channel name and uses the payload when the column is empty", () => {
     expect(resolveReservationIdentity({ source: "channex", ota_name: "AirBNB" }).channel).toBe("Airbnb");

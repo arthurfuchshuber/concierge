@@ -10133,6 +10133,10 @@ function ArrivalCard({
                   ),
                 });
             }
+            // Dados que a plataforma informou na reserva (rótulo + valor, só os preenchidos): mesmo layout do detalhamento.
+            (row.platformDetails ?? []).forEach((d, i) =>
+              lines.push({ key: `platform-${i}`, label: d.label, value: <span className="truncate">{d.value}</span> }),
+            );
             if (lines.length === 0) return null;
             return (
               <div className="-mt-0.5 flex flex-col gap-1 pb-1 pl-[30px] pr-0.5 pt-1">
