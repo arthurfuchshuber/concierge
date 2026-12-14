@@ -63,6 +63,7 @@ import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { CORNER_CLOSE_CLASS } from "@/components/ui/corner-close";
 import { TelaCheiaTop } from "@/components/ui/tela-cheia-top";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
+import { longPressCopyClass, useLongPressCopy } from "@/lib/use-long-press-copy";
 
 /** Ficha do arquivo que segue com a pergunta (o conteúdo fica no aparelho). */
 type AskAttachment = {
@@ -1158,6 +1159,9 @@ const ASSISTANT_MD = {
 
 function MessageBubble({ message }: { message: AssistantMessage }) {
   const mine = message.role === "user";
+  // TOQUE LONGO (14/12/2026): segurar o balão copia a mensagem inteira (o Markdown puro da resposta),
+  // com o balão aceso, vibração e o aviso "Mensagem copiada" — sem arrastar as alças de seleção.
+  const press = useLongPressCopy({ textToCopy: message.content ?? "", label: "Mensagem copiada" });
 
   /**
    * Uma DECISÃO não é uma fala — e não pode se parecer com uma.
@@ -1188,11 +1192,12 @@ function MessageBubble({ message }: { message: AssistantMessage }) {
   return (
     <div className={`flex flex-col gap-1.5 ${mine ? "items-end" : "items-start"}`}>
       <div
+        {...press.handlers}
         className={`max-w-[88%] break-words rounded-xl px-3 py-2 text-[13px] leading-relaxed ${
           mine
             ? "whitespace-pre-wrap bg-primary text-primary-foreground"
-            : "border border-border bg-card"
-        }`}
+            : `border border-border ${press.isCopiedHighlight ? "" : "bg-card"}`
+        } ${longPressCopyClass(press.isCopiedHighlight, mine ? "onPrimary" : "default")}`}
       >
         {/* O que a pessoa digitou é texto puro — se ela escrever asteriscos,
             deve ver asteriscos. Só a resposta da IA passa pelo Markdown. */}
