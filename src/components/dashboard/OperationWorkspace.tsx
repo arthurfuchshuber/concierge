@@ -9750,7 +9750,7 @@ function ArrivalCard({
     <div className={`mt-[5px] flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`} title="Repasse">
       <Wallet className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
       <span className="min-w-0 truncate">
-        {netRow.label} <b className="font-bold text-foreground">{netRow.value}</b>
+        {netRow.label} {netRow.value}
       </span>
       {finRows.length > 0 ? (
         <button
