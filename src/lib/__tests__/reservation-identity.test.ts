@@ -76,8 +76,8 @@ describe("resolveReservationIdentity", () => {
     expect(r.guestMessage).toBeNull();
     expect(r.platformDetails).toEqual([
       { label: "Diária total", value: "R$\u00a01.137,60" },
-      { label: "Multa ao hóspede (cancelamento)", value: "R$\u00a01.061,27" },
       { label: "Taxa de limpeza", value: "R$\u00a0160,00" },
+      { label: "Multa ao hóspede (cancelamento)", value: "R$\u00a01.061,27" },
     ]);
   });
   it("hides the host fee and the pet count from the platform fields (pets live next to the guests)", () => {

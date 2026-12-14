@@ -157,6 +157,9 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       }
     }
   }
+  // A multa de cancelamento fica sempre por último (titular, 14/12/2026).
+  const MULTA = PLATFORM_LABELS["listing cancellation payout"];
+  platformDetails.sort((a, b) => Number(a.label === MULTA) - Number(b.label === MULTA));
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
 
   return {
