@@ -262,12 +262,12 @@ export function IntegracoesPage() {
             <div
               key={cfg.key}
               className={cn(
-                "relative min-h-[108px] min-w-0 overflow-hidden rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm",
+                "relative min-h-[108px] min-w-0 rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm",
               )}
             >
-              {act && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-success" />}
+              {act && <span aria-hidden className="edge-bar-b bg-success" />}
               {statusKey === "inativa" && (
-                <span aria-hidden data-testid="inactive-strip" className="absolute inset-y-0 left-0 w-[3px] bg-muted-foreground/30" />
+                <span aria-hidden data-testid="inactive-strip" className="edge-bar-b bg-muted-foreground/30" />
               )}
               <div className="flex min-h-[79px] flex-col">
                 <div className="min-w-0">

@@ -60,7 +60,7 @@ describe("IntegracoesPage — sem flash de cards desconectados", () => {
     resolvers.gcal({ connected: false });
     await waitFor(() => expect(screen.queryAllByTestId("integration-skeleton")).toHaveLength(0));
     expect(screen.getAllByText("Gerenciar").length).toBeGreaterThan(0);
-    expect(container.querySelector(".bg-success.w-\\[3px\\]")).not.toBeNull();
+    expect(container.querySelector(".bg-success.edge-bar-b")).not.toBeNull();
     expect(screen.getAllByText("Conectar").length).toBeGreaterThan(0);
   });
 

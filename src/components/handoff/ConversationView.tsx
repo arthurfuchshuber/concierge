@@ -1795,7 +1795,7 @@ export function ConversationList({
               }}
               className={`group relative isolate flex shrink-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-[12px] p-3.5 text-left ds-3d${sel}`}
             >
-              <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[3px] ${stayBarClass(stay)}`} />
+              <span aria-hidden="true" className={`edge-bar ${stayBarClass(stay)}`} />
               <div className="ds-card-lines min-w-0 w-full">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="ds-card-title flex-1 leading-tight" title={title}>
@@ -1839,7 +1839,7 @@ export function ConversationList({
                 : "transition-[margin,padding,box-shadow] duration-200 ease-out hover:-mx-3 hover:px-[26px] hover:shadow-[0_22px_44px_-18px_rgba(40,25,20,0.34),0_4px_10px_rgba(40,25,20,0.06)]"
             }`}
           >
-            <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[3px] ${stayBarClass(stay)}`} />
+            <span aria-hidden="true" className={`edge-bar ${stayBarClass(stay)}`} />
             <div className="ds-card-lines min-w-0 w-full">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="ds-card-title flex-1 leading-tight" title={title}>

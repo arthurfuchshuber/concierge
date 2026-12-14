@@ -511,7 +511,7 @@ function TaskDetail({ t, row, onResolve }: { t: TaskRow; row: ArrivalRow; onReso
       )}
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
         <div className="relative overflow-hidden rounded-xl bg-foreground/[0.04] py-3.5 pl-[17px] pr-3.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]">
-          <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: color }} />
+          <span className="edge-bar" style={{ background: color }} />
           <div className="flex items-start gap-3">
             {origin?.photo ? (
               <button

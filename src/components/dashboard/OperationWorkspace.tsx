@@ -5055,7 +5055,7 @@ function FreePropertiesCard({
                   className="relative flex items-center gap-2.5 rounded-[12px] border border-border bg-[var(--card-surface)] py-2.5 pl-4 pr-4"
                 >
                   {/* Faixa lateral = cor oficial do status "imóvel sem uso" (ds-ok, sálvia #7fb79a). */}
-                  <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] rounded-l-[12px] bg-ds-ok" />
+                  <span aria-hidden className="edge-bar-b bg-ds-ok" />
                   <div className="min-w-0 flex-1 space-y-0.5">
                     {/* Regra global (29/10/2026): título do imóvel primeiro, proprietário logo abaixo. */}
                     <div className="truncate text-[14px] font-bold leading-tight" title={p.name}>
@@ -8777,11 +8777,11 @@ function GuestMarkGroup({ group, tone }: { group: GuestMark[]; tone: "ok" | "off
   return (
     <li
       data-whole-card
-      className="relative snap-start overflow-hidden rounded-[12px] border border-border bg-[var(--card-surface)] py-2.5 pl-4 pr-4"
+      className="relative snap-start rounded-[12px] border border-border bg-[var(--card-surface)] py-2.5 pl-4 pr-4"
     >
       <span
         aria-hidden
-        className={`absolute inset-y-0 left-0 w-[3px] ${tone === "ok" ? "bg-ds-ok" : "bg-destructive"}`}
+        className={`edge-bar-b ${tone === "ok" ? "bg-ds-ok" : "bg-destructive"}`}
       />
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 space-y-0.5">
@@ -9913,7 +9913,7 @@ function ArrivalCard({
           inteira dá para ver em que fase cada reserva está sem parar em
           nenhuma. Substitui as antigas bordas de "atrasado"/"data futura",
           que só existiam em dois casos e deixavam o resto sem sinal. */}
-      <span aria-hidden className={`absolute inset-y-0 left-0 w-[3px] rounded-l-[12px] ${stageBarClass(stage)}`} />
+      <span aria-hidden className={`edge-bar-b ${stageBarClass(stage)}`} />
 
       {/* PONTO DE ATRASO (pedido explícito, 18/10/2026, mockup A aprovado): no
           lugar das etiquetas "Atrasados"/"No prazo", cada card atrasado ganha

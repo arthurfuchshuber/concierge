@@ -1163,6 +1163,30 @@ dd {
    três camadas — um degradê de cima para baixo no fundo, um fio de luz de 1px
    na aresta SUPERIOR (a luz vem de cima, como no mundo real) e uma sombra que
    descola o card do fundo. Nenhuma delas tem cor. */
+/* BARRA DE COR LATERAL DOS CARDS (titular, 14/12/2026, quadros "Cards do sistema"): a barra é um pedaço do próprio
+   contorno do card. Raio externo = raio do card (--edge-r, padrão 12px), largura visível --edge-w (padrão 4px), recortada
+   por clip-path para afinar até a ponta junto com a curva, sem degrau nem sobra para fora. `edge-bar` serve a card sem
+   borda (sombra) ou quando a barra já está dentro da borda; `edge-bar-b` cobre também a borda de 1px do card. */
+@utility edge-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--edge-r, 12px);
+  border-radius: var(--edge-r, 12px) 0 0 var(--edge-r, 12px);
+  clip-path: inset(0 calc(var(--edge-r, 12px) - var(--edge-w, 4px)) 0 0);
+  pointer-events: none;
+}
+@utility edge-bar-b {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: -1px;
+  width: var(--edge-r, 12px);
+  border-radius: var(--edge-r, 12px) 0 0 var(--edge-r, 12px);
+  clip-path: inset(0 calc(var(--edge-r, 12px) - var(--edge-w, 4px)) 0 0);
+  pointer-events: none;
+}
 @utility ds-3d {
   border: 0 !important;
   background-image: var(--ds3d-bg);

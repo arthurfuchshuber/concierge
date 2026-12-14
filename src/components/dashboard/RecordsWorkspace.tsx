@@ -3110,9 +3110,9 @@ function RecordViewerBody({
             reserva e os do registro, separados por um fio. */}
         <div
           data-clip-row
-          className="relative snap-start overflow-hidden rounded-[12px] border border-foreground/[0.07] bg-[var(--card-surface)] py-3 pl-4 pr-3.5"
+          className="relative snap-start rounded-[12px] border border-foreground/[0.07] bg-[var(--card-surface)] py-3 pl-4 pr-3.5"
         >
-          <span aria-hidden className="absolute inset-y-0 left-0 w-[3px]" style={{ background: statusColor }} />
+          <span aria-hidden className="edge-bar-b" style={{ background: statusColor }} />
           <div className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 truncate text-sm font-bold leading-[18px] text-foreground">
               {meta?.label ?? "Registro"}
