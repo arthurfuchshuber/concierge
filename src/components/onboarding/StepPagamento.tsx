@@ -5,7 +5,7 @@ import { ArrowDown, Calendar, Check, CreditCard, Lock, ShieldCheck, User } from 
 import type { Stripe, StripeCardCvcElement, StripeCardExpiryElement, StripeCardNumberElement } from "@stripe/stripe-js";
 import { Link } from "@tanstack/react-router";
 import { InfoTip, InfoTitle } from "@/components/ds/InfoTitle";
-import { ButtonPair, PrimaryButton, SecondaryButton, StatusBadge, SupportNote } from "@/components/onboarding/ui";
+import { PrimaryButton, StatusBadge, SupportNote, WithBack } from "@/components/onboarding/ui";
 import { STRIPE_PUBLISHABLE_KEY } from "@/components/billing/CardSetupDialog";
 import { createCardSetupIntent, finishCardSetup, getAccountPaymentMethod } from "@/lib/billing/billing.functions";
 import { LISTING_TIERS } from "@/lib/billing/listing-billing";
@@ -178,7 +178,7 @@ function useIsMobile() {
 }
 
 /** 4.1 Tabela de Preços. */
-function TabelaPrecos({ onCadastrar }: { onCadastrar: () => void }) {
+function TabelaPrecos({ onCadastrar, onBack }: { onCadastrar: () => void; onBack: () => void }) {
   const mobile = useIsMobile();
   const tiers = vitrine();
   return (
@@ -196,9 +196,11 @@ function TabelaPrecos({ onCadastrar }: { onCadastrar: () => void }) {
         A cobrança em seu cartão de crédito iniciará apenas quando o primeiro anúncio for ativado.
       </p>
       <div>
-        <PrimaryButton icon={Lock} onClick={onCadastrar}>
-          Cadastrar cartão
-        </PrimaryButton>
+        <WithBack onBack={onBack}>
+          <PrimaryButton icon={Lock} onClick={onCadastrar}>
+            Cadastrar cartão
+          </PrimaryButton>
+        </WithBack>
         <p className="mt-3.5 flex items-center justify-center gap-2 text-[13px] font-semibold text-[var(--guarantee)]">
           <ShieldCheck className="size-[17px] shrink-0" />
           Garantia de reembolso em até 7 dias!
@@ -376,7 +378,6 @@ function FormularioCartao({ onBack, onDone }: { onBack: () => void; onDone: () =
   const elementBox = "[&>*]:w-full";
   return (
     <>
-      <InfoTitle title="Cartão de Crédito" info="Cadastre um cartão de crédito válido. Ele é verificado na hora, sem nenhuma cobrança." />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <CardField icon={CreditCard} error={numberError} filled={filled.number} name="Número do cartão">
           <div ref={setNumberNode} className={elementBox} aria-label="Número do cartão" />
@@ -407,18 +408,11 @@ function FormularioCartao({ onBack, onDone }: { onBack: () => void; onDone: () =
           {error}
         </p>
       ) : null}
-      <ButtonPair
-        primary={
-          <PrimaryButton onClick={save} loading={busy} disabled={!session}>
-            {busy ? "Validando seu cartão…" : error ? "Tentar de novo" : "Salvar cartão"}
-          </PrimaryButton>
-        }
-        secondary={
-          <SecondaryButton onClick={onBack} disabled={busy}>
-            Voltar
-          </SecondaryButton>
-        }
-      />
+      <WithBack onBack={onBack} backDisabled={busy}>
+        <PrimaryButton onClick={save} loading={busy} disabled={!session}>
+          {busy ? "Validando seu cartão…" : error ? "Tentar de novo" : "Salvar cartão"}
+        </PrimaryButton>
+      </WithBack>
       <SupportNote icon={Lock} iconClassName="text-success">
         Os dados do cartão são criptografados e não são salvos no sistema do ConciergeIA!
       </SupportNote>
@@ -464,8 +458,8 @@ export function CartaoOk({ onContinue }: { onContinue: () => void }) {
   );
 }
 
-export function StepPagamento({ onValidated }: { onValidated: () => void }) {
+export function StepPagamento({ onValidated, onBack }: { onValidated: () => void; onBack: () => void }) {
   const [view, setView] = React.useState<"precos" | "cartao">("precos");
   if (view === "cartao") return <FormularioCartao onBack={() => setView("precos")} onDone={onValidated} />;
-  return <TabelaPrecos onCadastrar={() => setView("cartao")} />;
+  return <TabelaPrecos onCadastrar={() => setView("cartao")} onBack={onBack} />;
 }

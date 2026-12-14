@@ -10,6 +10,7 @@ import { StakeholderFormDialog, emptyStakeholderForm } from "@/components/stakeh
 import {
   AccountLine,
   ButtonPair,
+  WithBack,
   CheckBox,
   DividedList,
   InfoBox,
@@ -66,7 +67,7 @@ function OwnerSelect({ value, owners, onChange, label, children, className }: { 
   );
 }
 
-export function StepImportar({ state, onDone }: { state: OnboardingState; onDone: () => void }) {
+export function StepImportar({ state, onDone, onBack }: { state: OnboardingState; onDone: () => void; /** Voltar da 8.1 → 7.5. */ onBack: () => void }) {
   const qc = useQueryClient();
   const listingsFn = useServerFn(listAirbnbAccountListings);
   const ownersFn = useServerFn(listStakeholders);
@@ -304,9 +305,11 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
             </div>
           )}
         </div>
-        <PrimaryButton disabled={n === 0} onClick={() => setView("proprietarios")}>
-          Continuar com {plural(n, "anúncio", "anúncios")}
-        </PrimaryButton>
+        <WithBack onBack={onBack}>
+          <PrimaryButton disabled={n === 0} onClick={() => setView("proprietarios")}>
+            Continuar com {plural(n, "anúncio", "anúncios")}
+          </PrimaryButton>
+        </WithBack>
       </>
     );
   }
@@ -421,18 +424,20 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
             Marcar anúncios do mesmo imóvel (gêmeos)
           </button>
         ) : null}
-        <ButtonPair
-          primary={
-            <PrimaryButton icon={RefreshCw} disabled={!ready} onClick={() => runImport()}>
-              Importar {plural(rows.length, "anúncio", "anúncios")}
-            </PrimaryButton>
-          }
-          secondary={
-            <SecondaryButton icon={Plus} onClick={() => setFormOpen(true)}>
-              Novo proprietário
-            </SecondaryButton>
-          }
-        />
+        <WithBack onBack={() => setView("anuncios")}>
+          <ButtonPair
+            primary={
+              <PrimaryButton icon={RefreshCw} disabled={!ready} onClick={() => runImport()}>
+                Importar {plural(rows.length, "anúncio", "anúncios")}
+              </PrimaryButton>
+            }
+            secondary={
+              <SecondaryButton icon={Plus} onClick={() => setFormOpen(true)}>
+                Novo proprietário
+              </SecondaryButton>
+            }
+          />
+        </WithBack>
         <StakeholderFormDialog
           kind="owner"
           open={formOpen}
@@ -536,6 +541,25 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
         </button>
       );
     };
+    const continuar = (
+      <PrimaryButton
+        disabled={!canGo}
+        onClick={() => {
+          setQ("");
+          if (blocks === "sim") setView("links");
+          else {
+            try {
+              localStorage.setItem("onb-bloqueios-ok", "1");
+            } catch {
+              /* silent — browser storage may be restricted */
+            }
+            setView("finalizar");
+          }
+        }}
+      >
+        Continuar
+      </PrimaryButton>
+    );
     return (
       <>
         <div className="grid gap-1.5">
@@ -577,23 +601,18 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
             </DividedList>
           </div>
         ) : null}
-        <PrimaryButton
-          disabled={!canGo}
-          onClick={() => {
-            setQ("");
-            if (blocks === "sim") setView("links");
-            else {
-              try {
-                localStorage.setItem("onb-bloqueios-ok", "1");
-              } catch {
-                /* silent — browser storage may be restricted */
-              }
-              setView("finalizar");
-            }
-          }}
-        >
-          Continuar
-        </PrimaryButton>
+        {blocks === "sim" ? (
+          <WithBack
+            onBack={() => {
+              setQ("");
+              setBlocks("");
+            }}
+          >
+            {continuar}
+          </WithBack>
+        ) : (
+          continuar
+        )}
       </>
     );
   }
@@ -661,9 +680,17 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
             ))}
           </DividedList>
         </div>
-        <PrimaryButton icon={CalendarDays} onClick={importar} loading={busy}>
-          Importar bloqueios e continuar
-        </PrimaryButton>
+        <WithBack
+          onBack={() => {
+            setQ("");
+            setView("bloqueios");
+          }}
+          backDisabled={busy}
+        >
+          <PrimaryButton icon={CalendarDays} onClick={importar} loading={busy}>
+            Importar bloqueios e continuar
+          </PrimaryButton>
+        </WithBack>
       </>
     );
   }
@@ -724,33 +751,16 @@ export function StepImportar({ state, onDone }: { state: OnboardingState; onDone
           <InfoBox kind="falta" items={[{ icon: AlertTriangle, text: `${failedN} de ${pendingItems.length} anúncios não receberam as tarifas.` }]} />
         </div>
         {lista}
-        <ButtonPair
-          primary={
-            <PrimaryButton
-              icon={RefreshCw}
-              onClick={() => {
-                setSince(Date.now());
-                setStatus((s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v === "ok")));
-                setIncompleto(false);
-              }}
-            >
-              Validar de novo
-            </PrimaryButton>
-          }
-          secondary={
-            <SecondaryButton
-              onClick={() => {
-                setIncompleto(false);
-                setSince(Date.now());
-                setStatus((s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v === "ok")));
-                setBlocks("");
-                setView("bloqueios");
-              }}
-            >
-              Voltar à etapa anterior
-            </SecondaryButton>
-          }
-        />
+        <PrimaryButton
+          icon={RefreshCw}
+          onClick={() => {
+            setSince(Date.now());
+            setStatus((st) => Object.fromEntries(Object.entries(st).filter(([, v]) => v === "ok")));
+            setIncompleto(false);
+          }}
+        >
+          Validar de novo
+        </PrimaryButton>
       </>
     );
   }

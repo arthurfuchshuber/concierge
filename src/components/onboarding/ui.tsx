@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, Check, Info, Loader2, MapPin, Search, Home } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, Info, Loader2, MapPin, Search, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -162,6 +162,48 @@ export function ButtonPair({ primary, secondary }: { primary: React.ReactNode; s
       <div className="md:order-2">{primary}</div>
       <div className="md:order-1">{secondary}</div>
     </div>
+  );
+}
+
+/**
+ * Botão "Voltar" (titular, 14/12): mesmo padrão dos botões oficiais (50 px, curva 12), sem a cor. No computador fica
+ * À ESQUERDA dos botões de ação, com 170 px; no celular fica embaixo deles, com a largura toda. Só aparece onde voltar
+ * não atrapalha a ação daquele momento.
+ */
+export function BackButton({ onClick, disabled, className }: { onClick: () => void; disabled?: boolean; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "flex h-[50px] w-full min-w-0 items-center justify-center gap-2 rounded-[12px] bg-foreground/[0.05] px-4 text-[14px] font-bold text-foreground/85 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)] transition-colors hover:bg-foreground/[0.08] disabled:cursor-not-allowed disabled:opacity-45",
+        className,
+      )}
+    >
+      <ChevronLeft className="size-4 shrink-0" strokeWidth={2.2} aria-hidden />
+      <span className="min-w-0 truncate">Voltar</span>
+    </button>
+  );
+}
+
+/** Botões de ação + Voltar: computador = Voltar (170 px) à esquerda na mesma linha; celular = Voltar embaixo. */
+export function WithBack({ onBack, backDisabled, children }: { onBack: () => void; backDisabled?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-2.5 md:flex md:items-center md:gap-3">
+      <div className="min-w-0 md:order-2 md:flex-1">{children}</div>
+      <BackButton onClick={onBack} disabled={backDisabled} className="md:order-1 md:w-[170px] md:shrink-0" />
+    </div>
+  );
+}
+
+/** Aviso dos dados que vêm do Airbnb (titular, 14/12): centralizado, ACIMA dos botões, laranja no claro e amarelo no escuro. */
+export function AirbnbLockNote() {
+  return (
+    <p className="text-center text-[12.5px] font-semibold leading-[1.5] text-[#e0620d] dark:text-[#facc15]">
+      <Info className="mr-1.5 inline-block size-[13px] align-[-2px]" aria-hidden />
+      Caso queira alterar alguma informação que esteja bloqueada, faça direto no anúncio do Airbnb.
+    </p>
   );
 }
 

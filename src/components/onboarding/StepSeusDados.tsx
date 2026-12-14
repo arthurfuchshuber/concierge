@@ -3,7 +3,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Building2, Calendar, IdCard, Loader2, Mail, Phone, RefreshCw, User } from "lucide-react";
 import { toast } from "sonner";
-import { InfoTitle } from "@/components/ds/InfoTitle";
 import { HintField, LockedField, MiniSwitch, ReadonlyRows, SelectField } from "@/components/onboarding/fields";
 import { PrimaryButton } from "@/components/onboarding/ui";
 import { getMyProfile, setMissingCpf, updateMyProfile } from "@/lib/profile.functions";
@@ -257,7 +256,6 @@ export function StepSeusDados({ email, onDone }: { email: string; onDone: () => 
 
   return (
     <>
-      <InfoTitle title="Seus Dados" info="Estes dados aparecerão em seu perfil." />
       <div className="grid gap-3">
         <HintField icon={User} hint="Insira seu nome completo" name="Nome completo" value={name} onChange={setName} autoComplete="name" maxLength={120} />
         <div className="grid gap-3 md:grid-cols-2">

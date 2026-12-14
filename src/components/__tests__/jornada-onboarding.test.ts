@@ -126,3 +126,38 @@ describe("9.2 — só o item do checklist (Horários de entrada e saída)", () =
     expect(cfg).toContain('label="Código da Porta (opcional)"');
   });
 });
+
+describe("Board 14/12 — Voltar, aviso do Airbnb e formulários sem título", () => {
+  const src = (f: string) => readFileSync(resolve(__dirname, `../onboarding/${f}`), "utf8");
+  const ui = src("ui.tsx");
+  it("Voltar no padrão dos botões: 50 px, curva 12, sem cor; 170 px à esquerda no computador e embaixo no celular", () => {
+    const back = ui.slice(ui.indexOf("export function BackButton"), ui.indexOf("export function AirbnbLockNote"));
+    expect(back).toContain("h-[50px]");
+    expect(back).toContain("rounded-[12px]");
+    expect(back).not.toMatch(/linear-gradient/);
+    expect(back).toContain("md:order-1 md:w-[170px]");
+    expect(back).toContain("md:order-2 md:flex-1");
+  });
+  it("Voltar só nas telas permitidas (4.1, 4.2, 7.1, 7.4b, 7.5, 8.1, 8.2, 8.6a, 8.6b, 9.0, 9.0b, 9.1, 9.1a)", () => {
+    const n = (f: string) => (src(f).match(/<WithBack\b/g) ?? []).length;
+    expect(n("StepPagamento.tsx")).toBe(2);
+    expect(n("StepAirbnb.tsx")).toBe(3);
+    expect(n("StepImportar.tsx")).toBe(4);
+    expect(n("StepConfigurar.tsx")).toBe(3);
+    expect(n("StepSeusDados.tsx")).toBe(0);
+    expect(src("StepImportar.tsx")).not.toContain("Voltar à etapa anterior");
+  });
+  it("sem botão Alterar no Airbnb; aviso laranja (claro) / amarelo (escuro) acima dos botões", () => {
+    const cfg = src("StepConfigurar.tsx");
+    expect(cfg).not.toContain("Alterar no Airbnb");
+    const acesso = cfg.slice(cfg.indexOf("function Acesso"), cfg.indexOf("function Checklist"));
+    expect(acesso.indexOf("<AirbnbLockNote />")).toBeLessThan(acesso.indexOf("{salvarBtn}"));
+    expect(ui).toContain("Caso queira alterar alguma informação que esteja bloqueada, faça direto no anúncio do Airbnb.");
+    expect(ui).toContain("text-[#e0620d] dark:text-[#facc15]");
+  });
+  it("formulários com campos claros sem título (Seus Dados, Cartão, Acesso)", () => {
+    expect(src("StepSeusDados.tsx")).not.toContain('title="Seus Dados"');
+    expect(src("StepPagamento.tsx")).not.toContain('title="Cartão de Crédito"');
+    expect(src("StepConfigurar.tsx")).not.toContain("Acesso do Hóspede ao Imóvel");
+  });
+});
