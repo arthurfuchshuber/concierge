@@ -249,7 +249,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
   );
 }
 
-/** Campo de código (Portão / Porta de Entrada) no padrão dos campos, com o olho para mostrar. */
+/** Campo de código (Código do Portão / Código da Porta) no padrão dos campos, com o olho para mostrar. */
 function CodeField({ icon: Icon, label, value, onChange }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; onChange: (v: string) => void }) {
   const [show, setShow] = React.useState(false);
   return (
@@ -375,12 +375,9 @@ function Acesso({ item, onSaved }: { item: SetupItem; onSaved: () => void }) {
       </div>
       {codigos ? (
         <div className="grid gap-2.5">
-          <SecTitle title="Códigos de acesso">
-            <span className="text-[11px] font-semibold text-[var(--faint)]">Opcional</span>
-          </SecTitle>
           <div className="grid grid-cols-2 gap-2.5">
-            <CodeField icon={Building2} label="Portão" value={gate} onChange={setGate} />
-            <CodeField icon={KeyRound} label="Porta de Entrada" value={door} onChange={setDoor} />
+            <CodeField icon={Building2} label="Código do Portão (opcional)" value={gate} onChange={setGate} />
+            <CodeField icon={KeyRound} label="Código da Porta (opcional)" value={door} onChange={setDoor} />
           </div>
         </div>
       ) : null}
@@ -674,8 +671,8 @@ function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
             {/* Titular (13/12): sempre os dois campos, mesmo vazios (é cadastro e configuração do imóvel). */}
             <div className="grid grid-cols-2 gap-2">
               {[
-                { icon: Building2, label: "Portão", v: d.gateCode },
-                { icon: KeyRound, label: "Porta de Entrada", v: d.lockCode },
+                { icon: Building2, label: "Código do Portão", v: d.gateCode },
+                { icon: KeyRound, label: "Código da Porta", v: d.lockCode },
               ].map((c) => (
                 <div key={c.label} className="min-w-0 rounded-[12px] bg-card px-3 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_12%,transparent)]">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">

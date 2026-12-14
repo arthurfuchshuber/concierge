@@ -59,14 +59,14 @@ describe("PlaybookPage", () => {
     expect(screen.getByText("Link do mapa")).toBeTruthy();
     fireEvent.click(pills[1]);
     expect(screen.queryByText("Link do mapa")).toBeNull();
-    expect(screen.getByText("Código do portão")).toBeTruthy();
+    expect(screen.getByText("Código do Portão")).toBeTruthy();
   });
 
   it("mascara o código e a busca abre a seção com resultado", async () => {
     mount();
     await screen.findByText("Arthur Tenório");
     fireEvent.change(screen.getByPlaceholderText("Buscar campo, valor ou observação"), { target: { value: "portão" } });
-    expect(screen.getByText("Código do portão")).toBeTruthy();
+    expect(screen.getByText("Código do Portão")).toBeTruthy();
     expect(screen.queryByText("9999")).toBeNull();
     expect(screen.getAllByText("••••••").length).toBeGreaterThan(0);
   });

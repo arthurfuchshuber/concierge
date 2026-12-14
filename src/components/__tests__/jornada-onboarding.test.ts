@@ -112,16 +112,17 @@ describe("cobrança acompanha a ativação", () => {
 
 describe("9.2 — códigos de acesso", () => {
   const cfg = readFileSync(resolve(__dirname, "../onboarding/StepConfigurar.tsx"), "utf8");
-  it("Portão e Porta de Entrada lado a lado, como na 9.0", () => {
-    expect(cfg).toContain('{ icon: Building2, label: "Portão", v: d.gateCode }');
-    expect(cfg).toContain('{ icon: KeyRound, label: "Porta de Entrada", v: d.lockCode }');
+  it("Código do Portão e Código da Porta lado a lado, como na 9.0", () => {
+    expect(cfg).toContain('{ icon: Building2, label: "Código do Portão", v: d.gateCode }');
+    expect(cfg).toContain('{ icon: KeyRound, label: "Código da Porta", v: d.lockCode }');
     expect(cfg).not.toContain('label="Código da fechadura"');
+    expect(cfg).not.toContain('title="Códigos de acesso"');
   });
 });
 
 describe("9.2 — códigos sempre visíveis", () => {
   const cfg = readFileSync(resolve(__dirname, "../onboarding/StepConfigurar.tsx"), "utf8");
-  it("mostra Portão e Porta de Entrada mesmo sem código", () => {
+  it("mostra Código do Portão e Código da Porta mesmo sem código", () => {
     expect(cfg).not.toContain("{d.gateCode || d.lockCode ? (");
   });
 });

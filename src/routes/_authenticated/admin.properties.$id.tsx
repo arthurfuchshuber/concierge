@@ -305,9 +305,9 @@ function emptyForm(): FormState {
       checkout_time_min: "",
       checkout_note: "",
       lock_code: "",
-      lock_label: "Fechadura",
+      lock_label: "Código da Porta",
       gate_code: "",
-      gate_label: "Portão",
+      gate_label: "Código do Portão",
       access_codes_pin: "",
       address_note: "",
       checkin_instructions: "",
@@ -641,9 +641,9 @@ function PropertyEditor() {
       checkout_time_min: (p.checkout_time_min as string) ?? "",
       checkout_note: (p.checkout_note as string) ?? "",
       lock_code: (p.lock_code as string) ?? "",
-      lock_label: (p.lock_label as string) ?? "Fechadura",
+      lock_label: (p.lock_label as string) ?? "Código da Porta",
       gate_code: (p.gate_code as string) ?? "",
-      gate_label: (p.gate_label as string) ?? "Portão",
+      gate_label: (p.gate_label as string) ?? "Código do Portão",
       access_codes_pin: (p.access_codes_pin as string) ?? "",
       address_note: (p.address_note as string) ?? "",
       checkin_instructions: (p.checkin_instructions as string) ?? "",
@@ -976,7 +976,7 @@ function PropertyEditor() {
     }
     if (!silent && lockOpen) {
       if (!formToSave.property.lock_code.trim()) {
-        toast.error("Informe o código da fechadura ou desative essa opção.");
+        toast.error("Informe o código da porta ou desative essa opção.");
         return;
       }
       if (!formToSave.property.lock_label.trim()) {

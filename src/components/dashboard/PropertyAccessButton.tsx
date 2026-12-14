@@ -478,8 +478,8 @@ export function PropertyAccessButton({ row }: { row: Row }) {
   const hasSecret = !!(info?.gateCode || info?.lockCode || info?.wifiPassword);
   const gateSteps = splitSteps(info?.gateInstructions ?? null);
   const lockSteps = splitSteps(info?.lockInstructions ?? null);
-  const gateName = info?.gateLabel ?? "Portão";
-  const lockName = info?.lockLabel ?? "Fechadura";
+  const gateName = info?.gateLabel ?? "Código do Portão";
+  const lockName = info?.lockLabel ?? "Código da Porta";
   // Mesmo critério do guia: instruções, vídeo ou fotos/vídeos do passo.
   const hasGateGuide = !!(gateSteps.length || info?.gateVideoUrl || info?.gateMedia.length);
   const hasLockGuide = !!(lockSteps.length || info?.lockVideoUrl || info?.lockMedia.length);
