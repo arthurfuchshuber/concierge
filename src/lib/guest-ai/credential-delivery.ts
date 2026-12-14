@@ -76,8 +76,8 @@ export function credentialEntries(
   const want = wantsWifi(ctx.reply.split(CREDENTIAL_MARKER).join(" "), ctx.guestText ?? "");
   const items: Array<{ label: string; value: string }> = [];
   if (want.access) {
-    if (creds.lockCode) items.push({ label: "Código da fechadura/cofre", value: creds.lockCode });
-    if (creds.gateCode) items.push({ label: "Código do portão", value: creds.gateCode });
+    if (creds.lockCode) items.push({ label: "Código da Porta", value: creds.lockCode });
+    if (creds.gateCode) items.push({ label: "Código do Portão", value: creds.gateCode });
     if (creds.pinCode) items.push({ label: "PIN de acesso", value: creds.pinCode });
   }
   if (want.wifi && creds.wifiPassword) items.push({ label: "Senha do Wi-Fi", value: creds.wifiPassword });

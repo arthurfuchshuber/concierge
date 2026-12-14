@@ -84,8 +84,8 @@ export function accessItemsOf(
 ): Array<{ key: string; label: string; value: string }> {
   const items: Array<{ key: string; label: string; value: string }> = [];
   const gate = clean(p.gate_code);
-  if (gate) items.push({ key: "gate", label: clean(p.gate_label) ?? "Portão", value: gate });
+  if (gate) items.push({ key: "gate", label: clean(p.gate_label) ?? "Código do Portão", value: gate });
   const lock = clean(p.lock_code);
-  if (lock) items.push({ key: "lock", label: clean(p.lock_label) ?? "Fechadura", value: lock });
+  if (lock) items.push({ key: "lock", label: clean(p.lock_label) ?? "Código da Porta", value: lock });
   return items;
 }

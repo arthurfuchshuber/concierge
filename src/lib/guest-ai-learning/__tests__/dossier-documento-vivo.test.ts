@@ -129,7 +129,7 @@ describe("gravação no Dossiê", () => {
     expect(a.t.ai_system_events!.map((e) => e["event_type"])).toEqual([DOSSIER_EVENT, DOSSIER_EVENT]);
     expect(JSON.stringify([a.t.audit_logs, a.t.ai_system_events])).not.toMatch(/minha casa 2026|4821#/);
     const note = String(a.t.property_chat_messages!.find((x) => x["is_internal_note"])!["content"]);
-    expect(note).toContain("Senha do Wi-Fi, Código da porta");
+    expect(note).toContain("Senha do Wi-Fi, Código da Porta");
     expect(note).toContain("entrada autônoma");
     expect(note).not.toMatch(/minha casa 2026|4821#/);
   });

@@ -100,7 +100,7 @@ describe("Fase 45 — janela Credenciais rápidas", () => {
     expect(within(dialog).getByText("Florianópolis")).toBeTruthy();
     expect(within(dialog).getByText("Maria Souza")).toBeTruthy();
 
-    const code = within(dialog).getByLabelText("Código da porta") as HTMLInputElement;
+    const code = within(dialog).getByLabelText("Código da Porta") as HTMLInputElement;
     expect(code.type).toBe("password");
     expect(code.placeholder).toBe("Ex: 4821 ou 1234#");
     fireEvent.click(within(dialog).getByRole("button", { name: "Mostrar código da porta" }));
@@ -126,7 +126,7 @@ describe("Fase 45 — janela Credenciais rápidas", () => {
     wrap(<QuickCredentialsDialog open onOpenChange={onOpenChange} propertyIds={[PROP.id]} />);
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText("Studio Vista Mar");
-    fireEvent.change(within(dialog).getByLabelText("Código da porta"), { target: { value: "4821" } });
+    fireEvent.change(within(dialog).getByLabelText("Código da Porta"), { target: { value: "4821" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar Credenciais" }));
     await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(h.saved).toEqual([

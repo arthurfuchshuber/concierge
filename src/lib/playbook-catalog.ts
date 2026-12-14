@@ -289,7 +289,7 @@ const BASE_FIELDS: FieldMeta[] = [
   {
     "key": "codigo_do_portao",
     "section": 2,
-    "label": "Código do portão",
+    "label": "Código do Portão",
     "au": "G",
     "copy": true,
     "secret": true,
@@ -325,7 +325,7 @@ const BASE_FIELDS: FieldMeta[] = [
   {
     "key": "codigo_da_porta",
     "section": 2,
-    "label": "Código da porta",
+    "label": "Código da Porta",
     "au": "G",
     "copy": true,
     "secret": true,

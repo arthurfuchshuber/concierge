@@ -88,7 +88,7 @@ describe("PlaybookPage (celular)", () => {
     expect(screen.getAllByRole("button", { name: /Explicação: Público/ }).length).toBeGreaterThan(0);
     fireEvent.click(heads[1]);
     expect(screen.queryByText(/Link do mapa/)).toBeNull();
-    expect(screen.getByText(/Código do portão/)).toBeTruthy();
+    expect(screen.getByText(/Código do Portão/)).toBeTruthy();
     // Audiência: linha própria abaixo do valor, com o nome atual "Reserva Ativa" (o antigo "Hóspede Ativo" não aparece).
     expect(screen.getAllByText(/Quem Pode Ver:/).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /Explicação: (Reserva Ativa|Equipe Interna)/ }).length).toBeGreaterThan(0);

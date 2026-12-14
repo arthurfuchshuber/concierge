@@ -1852,8 +1852,8 @@ function Guide({ data }: { data: GuideOk }) {
                                   lockCode={p.lock_code as string | null}
                                   gateCodeSet={!!((p as any).gate_code_set || p.gate_code)}
                                   lockCodeSet={!!((p as any).lock_code_set || p.lock_code)}
-                                  gateLabel={(p.gate_label as string | null) || "Portão"}
-                                  lockLabel={(p.lock_label as string | null) || "Fechadura"}
+                                  gateLabel={(p.gate_label as string | null) || "Código do Portão"}
+                                  lockLabel={(p.lock_label as string | null) || "Código da Porta"}
                                   unlocked={unlocked}
                                   requestUnlock={requestUnlock}
                                   checkinLocked={checkinLocked}
@@ -2511,11 +2511,11 @@ function Guide({ data }: { data: GuideOk }) {
                               {hasAcesso &&
                                 (() => {
                                   const gateLabel =
-                                    ((p.gate_label as string | null) || "Portão").trim() ||
-                                    "Portão";
+                                    ((p.gate_label as string | null) || "Código do Portão").trim() ||
+                                    "Código do Portão";
                                   const lockLabel =
-                                    ((p.lock_label as string | null) || "Fechadura").trim() ||
-                                    "Fechadura";
+                                    ((p.lock_label as string | null) || "Código da Porta").trim() ||
+                                    "Código da Porta";
                                   return (
                                     <Lockable locked={checkinLocked}>
                                       <div className="space-y-4">
@@ -4715,7 +4715,7 @@ function PostAccessOnboarding({
                 {lockCode && (
                   <OnboardingPasswordCard
                     icon="🔒"
-                    name={(lockLabel || "").trim() || "Fechadura"}
+                    name={(lockLabel || "").trim() || "Código da Porta"}
                     value={lockCode}
                     ready
                     requestUnlock={requestUnlock}
@@ -4750,7 +4750,7 @@ function PostAccessOnboarding({
                 {gateCode && (
                   <OnboardingPasswordCard
                     icon="🚪"
-                    name={(gateLabel || "").trim() || "Portão da garagem"}
+                    name={(gateLabel || "").trim() || "Código do Portão"}
                     value={gateCode}
                     ready
                     requestUnlock={requestUnlock}
@@ -5178,7 +5178,7 @@ function AccessBlock({
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
   const Icon = kind === "gate" ? KeyRound : Lock;
-  const resolvedLabel = label?.trim() || (kind === "gate" ? "Portão" : "Fechadura");
+  const resolvedLabel = label?.trim() || (kind === "gate" ? "Código do Portão" : "Código da Porta");
 
   const hasMore = !!(instructions || videoUrl || media.length > 0);
   const showing = !hasPin || (unlocked && revealed);
@@ -5865,8 +5865,8 @@ function AccessCodesStrip({
   const [revealed, setRevealed] = useState(false);
   const [instrOpen, setInstrOpen] = useRestorableState("g.$slug.index:AccessCodesStrip:instrOpen", false, { perInstance: true });
   const isLight = theme === "light";
-  const gLabel = (gateLabel || "").trim() || "Portão";
-  const lLabel = (lockLabel || "").trim() || "Fechadura";
+  const gLabel = (gateLabel || "").trim() || "Código do Portão";
+  const lLabel = (lockLabel || "").trim() || "Código da Porta";
   const hasGate = !!gateCode || !!gateCodeSet;
   const hasLock = !!lockCode || !!lockCodeSet;
   const showing = unlocked && revealed && (!!gateCode || !!lockCode);

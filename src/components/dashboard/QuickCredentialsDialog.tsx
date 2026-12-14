@@ -141,11 +141,11 @@ function PropertyCredentialsCard({
 
       <div className="grid min-w-0 gap-1">
         <span className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
-          <KeyRound className="size-3.5" aria-hidden /> Código da porta
+          <KeyRound className="size-3.5" aria-hidden /> Código da Porta
         </span>
         <SecretInput
           name={`lock_code_${p.id}`}
-          label="Código da porta"
+          label="Código da Porta"
           placeholder={p.hasLockCode ? "Já existe um código salvo. Digite só para trocar." : "Ex: 4821 ou 1234#"}
           value={draft.lockCode}
           onChange={(v) => onChange({ lockCode: v })}
