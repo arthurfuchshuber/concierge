@@ -9778,6 +9778,8 @@ function ArrivalCard({
     <div className={`flex flex-wrap items-center gap-1.5 text-[11.5px] tabular-nums ${periodoColorClass}`}>
       {/* Datas da reserva NÃO são editáveis aqui: só mudam se forem alteradas na própria reserva, direto na plataforma
           (titular, 14/12/2026). Palavra relativa em negrito, SEM cor própria: herda a cor da etapa. */}
+      {/* Ícone de calendário à esquerda do período, na mesma cor dele (herda da etapa) — titular, 14/12/2026. */}
+      <Calendar className="-mr-px size-[13px] shrink-0" strokeWidth={2} aria-hidden />
       <RelPeriod checkin={row.guestCheckin} checkout={row.guestCheckout} />
       {!occupantsText ? chevronBtn : null}
     </div>
