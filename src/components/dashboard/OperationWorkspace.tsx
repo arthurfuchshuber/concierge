@@ -9492,12 +9492,15 @@ function ArrivalCard({
   const [localOpenFull, setLocalOpenFull] = useRestorableState(`card:${row.logId}:full`, false);
   const openFull = onToggleExpanded ? (expanded ?? false) : localOpenFull;
   const toggleOpenFull = () => {
+    if (!openFull) setOpenFinRef.current?.(false);
     if (onToggleExpanded) onToggleExpanded(!openFull);
     else setLocalOpenFull((v) => !v);
   };
   // REPASSE LÍQUIDO: linha própria sob as pessoas, com a própria seta (titular, 14/12/2026). Abre Anfitrião,
   // Coanfitrião e Taxa de limpeza, independente da seta das pessoas.
   const [openFin, setOpenFin] = useRestorableState(`card:${row.logId}:fin`, false);
+  const setOpenFinRef = useRef(setOpenFin);
+  setOpenFinRef.current = setOpenFin;
   const netRow = (row.platformDetails ?? []).find((d) => d.label === "Repasse" || d.label === "Repasse por cancelamento");
   const finRows = (row.platformDetails ?? []).filter((d) => d !== netRow);
   const compact = openFull ? false : (compactProp ?? true);
@@ -9747,7 +9750,7 @@ function ArrivalCard({
   ) : null;
 
   const netLine = netRow ? (
-    <div className={`mt-[5px] flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`} title="Repasse">
+    <div className={`flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED} ${openFull ? "" : "-mt-[3px]"}`} title="Repasse">
       <Wallet className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
       <span className="min-w-0 truncate">
         {netRow.label} {netRow.value}
@@ -9759,6 +9762,8 @@ function ArrivalCard({
           aria-expanded={openFin}
           onClick={(e) => {
             e.stopPropagation();
+            // Só um aberto por vez: abrir o repasse fecha os dados da reserva.
+            if (!openFin && openFull) toggleOpenFull();
             setOpenFin((v) => !v);
           }}
           className="inline-grid size-4 place-items-center rounded text-muted-foreground/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
@@ -9983,7 +9988,6 @@ function ArrivalCard({
               Checkouts, Check-ins, Limpeza — não só quando o card está aberto. */}
           {periodoBlock}
           {occupantsLine}
-          {netLine}
         </div>
 
         {/* A COLUNA DA PREVISÃO — rótulo, horário, dia. Largura fixa de 78px
@@ -10179,6 +10183,9 @@ function ArrivalCard({
         </>
       )}
 
+      {/* Linha "Repasse" logo abaixo dos dados da reserva (que abrem pela seta das pessoas); só um dos dois abre por vez. */}
+      {netLine}
+
       {/* Dados de repasse (Anfitrião, Coanfitrião, Taxa de limpeza), abertos pela seta da linha "Repasse". */}
       {openFin && finRows.length > 0 && (
         <div className="flex flex-col gap-1 pl-[30px] pr-0.5">
@@ -10372,11 +10379,14 @@ function ArrivalCard({
           card recolhido, logo abaixo do período). Cor NEUTRA — a mesma
           (`CARD_MUTED`) do nome do proprietário —, em todos os status. */}
       {showPrediction && allowedPhrase && (
-        <div className={`flex items-baseline gap-1 text-[9.5px] font-bold uppercase tracking-wide ${CARD_MUTED}`}>
-          {!cleaningWindowPhrase && predictionPrimary && (
-            <span>{predictionPrimary.kind === "checkout" ? "Checkout" : "Check-in"}</span>
-          )}
-          <span className="font-semibold">{allowedPhrase}</span>
+        /* Mesmo padrão das outras linhas do card (período, pessoas, repasse): ícone à esquerda, fonte 11.5 px, sem
+           caixa alta nem negrito (titular, 14/12/2026). */
+        <div className={`flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`}>
+          <Clock3 className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
+          <span className="min-w-0 truncate first-letter:uppercase">
+            {!cleaningWindowPhrase && predictionPrimary ? `${predictionPrimary.kind === "checkout" ? "Checkout" : "Check-in"} ` : ""}
+            {allowedPhrase}
+          </span>
         </div>
       )}
 
