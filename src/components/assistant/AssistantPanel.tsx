@@ -24,6 +24,8 @@ import {
   ChevronUp,
   Check,
   Sparkles,
+  ChevronLeft,
+  Search,
 } from "lucide-react";
 import {
   askAssistant,
@@ -59,7 +61,6 @@ import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { CORNER_CLOSE_CLASS } from "@/components/ui/corner-close";
 import { TelaCheiaTop } from "@/components/ui/tela-cheia-top";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
-import { hojeExtenso } from "@/components/ui/tela-cheia-top";
 
 /** Ficha do arquivo que segue com a pergunta (o conteúdo fica no aparelho). */
 type AskAttachment = {
@@ -117,6 +118,7 @@ export function AssistantPanel({
 
   const [threadId, setThreadId] = useState<string | null>(null);
   const [histQuery, setHistQuery] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
   const [draft, setDraft] = useState("");
   // Mensagens desta sessão de tela — o histórico gravado entra por baixo delas
   // na primeira carga e depois não é mais relido, pra não piscar a conversa.
@@ -678,25 +680,62 @@ export function AssistantPanel({
       className="flex h-full min-h-0 flex-col bg-background"
       style={{ paddingBottom: viewport.keyboardOpen ? 0 : "env(safe-area-inset-bottom, 0px)" }}
     >
-      {/* CELULAR (tela cheia, regra de 22/11/2026): topo oficial do sistema com data e "‹ Voltar"; o X de canto fica só no desktop. */}
-      <TelaCheiaTop onClose={onClose} compact={viewport.keyboardOpen} />
-      {/* CABEÇALHO NO MOLDE DA PÁGINA (mockup "Assistente", 02/12/2026): data em eyebrow (desktop), título da tela,
-          o X oficial de canto (desktop) e a busca no histórico logo abaixo do título. O histórico fica sempre inteiro. */}
-      <div className="relative shrink-0 border-b border-[color-mix(in_oklab,var(--foreground)_7%,transparent)] px-[14px] pb-[15px] pt-4 md:pt-5">
-        <button type="button" onClick={onClose} aria-label="Fechar" className={`${CORNER_CLOSE_CLASS} max-md:hidden`}>
+      {/* CELULAR (tela cheia): só a barra do sistema (menu, marca e tema); o "‹ Voltar" fica DENTRO do cabeçalho em degradê. */}
+      <TelaCheiaTop onClose={onClose} compact={viewport.keyboardOpen} hideDate />
+      {/* CABEÇALHO DO CHAT (board 3.1b, 14/12/2026): degradê roxo→magenta, avatar com brilho, "Assistente ConciergeIA" e
+          "IA interna · responde em segundos". Computador: X de canto translúcido. Celular: pílula "‹ Voltar" no canto.
+          A busca no histórico continua disponível pela lupa, que abre a linha de busca logo abaixo (sem poluir o topo). */}
+      <div
+        className="relative flex shrink-0 items-center gap-3 py-3.5 pl-4 pr-[52px] text-white max-md:pr-[96px]"
+        style={{ background: "linear-gradient(135deg,#7c1ad8 0%,#e82dae 100%)" }}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar"
+          className={`${CORNER_CLOSE_CLASS} max-md:hidden !bg-white/[0.22] !text-white hover:!bg-white/[0.32]`}
+        >
           <X className="size-[15px]" strokeWidth={1.8} />
         </button>
-        <p className="ds-eyebrow ds-data truncate pr-10 text-[10.5px] tracking-[0.2em] max-md:hidden">{hojeExtenso()}</p>
-        <h2 className="ds-page-title mt-1.5 truncate pr-10 !text-lg max-md:mt-0">Assistente da Operação</h2>
-        <SearchActionRow
-          value={histQuery}
-          onChange={setHistQuery}
-          placeholder="Buscar no histórico"
-          className="mt-[14px] !h-[34px] md:!h-[34px]"
-        />
+        <button
+          type="button"
+          data-window-back
+          onClick={onClose}
+          className="absolute right-[14px] top-[13px] z-10 inline-flex h-[26px] cursor-pointer items-center gap-0.5 rounded-[8px] bg-white/[0.22] pl-1.5 pr-2.5 text-[12px] font-bold text-white transition-colors hover:bg-white/[0.32] focus:outline-none focus-visible:ring-2 focus-visible:ring-white md:hidden"
+        >
+          <ChevronLeft className="size-[15px]" strokeWidth={2.4} />
+          Voltar
+        </button>
+        <span className="grid size-[38px] shrink-0 place-items-center rounded-full bg-white/[0.2]">
+          <Sparkles className="size-[19px]" strokeWidth={2} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[14.5px] font-bold leading-tight">Assistente ConciergeIA</h2>
+          <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] leading-tight opacity-90">
+            <span className="size-1.5 shrink-0 rounded-full bg-[#7ee2a8]" aria-hidden />
+            IA interna · responde em segundos
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (showSearch) setHistQuery("");
+            setShowSearch((v) => !v);
+          }}
+          aria-label="Buscar no histórico"
+          aria-pressed={showSearch}
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-white/[0.14] text-white transition-colors hover:bg-white/[0.24]"
+        >
+          <Search className="size-[15px]" strokeWidth={2} />
+        </button>
       </div>
+      {showSearch ? (
+        <div className="shrink-0 border-b border-border px-3 py-2">
+          <SearchActionRow value={histQuery} onChange={setHistQuery} placeholder="Buscar no histórico" className="!h-[34px] md:!h-[34px]" />
+        </div>
+      ) : null}
 
-      <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[color-mix(in_oklab,var(--foreground)_3%,var(--background))] p-4">
         {empty && suggestions ? (
           <div className="grid gap-3.5 py-1">
             <div className="flex items-end gap-2">
