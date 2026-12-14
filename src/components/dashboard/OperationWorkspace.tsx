@@ -9697,6 +9697,25 @@ function ArrivalCard({
    * com o card aberto. Agora o bloco sai de dentro do `!compact` para todo
    * mundo — por isso é montado uma vez só, fora da área expansível.
    */
+  // OCUPANTES FORA DO QUADRANTE EXPANSIVO (titular, 14/12/2026, mockup "Cards do sistema"): linha curta com
+  // ícone, logo abaixo do período e SEMPRE visível (card recolhido ou aberto).
+  const occupantsText =
+    row.guestAdults != null
+      ? [
+          `${row.guestAdults} ${row.guestAdults === 1 ? "adulto" : "adultos"}`,
+          row.guestChildren ? `${row.guestChildren} ${row.guestChildren === 1 ? "criança" : "crianças"}` : null,
+          row.guestInfants ? `${row.guestInfants} ${row.guestInfants === 1 ? "bebê" : "bebês"}` : null,
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : null;
+  const occupantsLine = occupantsText ? (
+    <div className={`mt-[3px] flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 ${CARD_MUTED}`} title="Ocupantes">
+      <Users className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
+      <span className="min-w-0 truncate">{occupantsText}</span>
+    </div>
+  ) : null;
+
   const periodoBlock = (
     /* PERÍODO + SETA NA MESMA LINHA (pedido explícito, 18/10/2026): a seta
        que ficava numa faixa abaixo do card veio para logo depois das datas.
@@ -9941,6 +9960,7 @@ function ArrivalCard({
               para "Em Estadia" (23/09/2026); agora vale para toda lista —
               Checkouts, Check-ins, Limpeza — não só quando o card está aberto. */}
           {periodoBlock}
+          {occupantsLine}
         </div>
 
         {/* A COLUNA DA PREVISÃO — rótulo, horário, dia. Largura fixa de 78px
@@ -10045,16 +10065,6 @@ function ArrivalCard({
           {(() => {
             const hasName = !!row.guestName && row.guestName !== row.reservationCode;
             const phoneLabel = row.guestPhone ? formatIntlPhone(row.guestPhone, row.guestPhoneCountry) || row.guestPhone : null;
-            const occupants =
-              row.guestAdults != null
-                ? [
-                    `${row.guestAdults} ${row.guestAdults === 1 ? "adulto" : "adultos"}`,
-                    row.guestChildren ? `${row.guestChildren} ${row.guestChildren === 1 ? "criança" : "crianças"}` : null,
-                    row.guestInfants ? `${row.guestInfants} ${row.guestInfants === 1 ? "bebê" : "bebês"}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")
-                : null;
             const lines: Array<{ key: string; label: string; value: React.ReactNode }> = [];
             if (hasName)
               lines.push({
@@ -10086,7 +10096,7 @@ function ArrivalCard({
                 ),
               });
             if (row.bookingChannel) lines.push({ key: "channel", label: "Canal", value: <span className="truncate">{row.bookingChannel}</span> });
-            if (occupants) lines.push({ key: "occupants", label: "Ocupantes", value: <span className="truncate">{occupants}</span> });
+            // "Ocupantes" saiu do quadrante expansivo (14/12/2026): é a linha fixa sob o período (`occupantsLine`).
             // Política de cancelamento DA RESERVA (mockup "Selos", 17/10/2026). A linha "Modalidade" saiu dos
             // cards (pedido explícito, 25/10/2026); o dado `bookingModality` continua nos tipos e na IA.
             if (row.cancellationPolicy || row.isNonRefundable) {
@@ -10293,7 +10303,6 @@ function ArrivalCard({
           {!cleaningWindowPhrase && predictionPrimary && (
             <span>{predictionPrimary.kind === "checkout" ? "Checkout" : "Check-in"}</span>
           )}
-          <span>Permitido</span>
           <span className="font-semibold">{allowedPhrase}</span>
         </div>
       )}
