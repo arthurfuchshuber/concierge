@@ -57,8 +57,8 @@ function channelLabel(raw: string | null): string | null {
 const PLATFORM_LABELS: Record<string, string> = {
   "listing base price": "Diária base",
   "transient occupancy tax paid amount": "Imposto de hospedagem pago",
-  "listing cancellation payout": "Repasse em cancelamento",
-  "listing cancellation host fee": "Taxa do anfitrião em cancelamento",
+  "listing cancellation payout": "Repasse se Cancelada",
+  "listing cancellation host fee": "Comissão do Airbnb se Cancelada",
   "occupancy tax amount paid to host": "Imposto de hospedagem pago ao anfitrião",
   "extra guest fee": "Taxa de hóspede extra",
   "cohost payout": "Repasse do coanfitrião",
@@ -131,6 +131,8 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   const platformDetails: Array<{ label: string; value: string }> = [];
   const freeText: string[] = [];
   for (const t of notesRaw) {
+    // Texto técnico da plataforma (JSON de webhook) nunca é mensagem do hóspede: não aparece em lugar nenhum.
+    if (/^\s*[{\[]/.test(t) || /"[a-z_]{3,}"\s*:/.test(t)) continue;
     for (const line of t.split(/\r?\n/)) {
       const m = /^\s*([A-Za-z][A-Za-z ]{2,50}):\s*(.*?)\s*$/.exec(line);
       if (m) {

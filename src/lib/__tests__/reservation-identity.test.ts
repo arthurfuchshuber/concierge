@@ -55,6 +55,12 @@ describe("resolveReservationIdentity", () => {
     expect(r.guestMessage).toBe("Chegamos de carro");
     expect(resolveReservationIdentity({ source: "channex", raw_payload: { notes: "***" } }).guestMessage).toBeNull();
   });
+  it("never shows the platform's raw JSON as the guest message", () => {
+    const json = '{"action":"reservation_acceptance_confirmation","reservation":{"nights":5,"instant_booked":true}}';
+    const r = resolveReservationIdentity({ source: "channex", raw_payload: { raw_message: json, notes: "Chegamos às 22h" } });
+    expect(r.guestMessage).toBe("Chegamos às 22h");
+    expect(resolveReservationIdentity({ source: "channex", raw_payload: { raw_message: json } }).guestMessage).toBeNull();
+  });
   it("turns the platform's 'Label: value' notes into Portuguese fields and drops the empty ones", () => {
     const notes = [
       "Listing Base Price: 1137.60",
@@ -70,7 +76,7 @@ describe("resolveReservationIdentity", () => {
     expect(r.guestMessage).toBeNull();
     expect(r.platformDetails).toEqual([
       { label: "Diária base", value: "1137.60" },
-      { label: "Repasse em cancelamento", value: "1061.27" },
+      { label: "Repasse se Cancelada", value: "1061.27" },
       { label: "Taxa de limpeza", value: "160.00" },
     ]);
   });
