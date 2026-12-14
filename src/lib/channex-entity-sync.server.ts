@@ -134,6 +134,18 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
   for (const r of ratePlans) recs.push({ entity_type: "rate_plan", channex_id: r.id, payload: r, channex_property_id: channexPropertyOf(r) });
   for (const c of channels) recs.push({ entity_type: "channel", channex_id: c.id, payload: c });
 
+  // Autocura: todo canal do Airbnb precisa ter as opções de repasse do coanfitrião ligadas (melhor esforço).
+  const needCohost = channels.filter((c) => {
+    const a = c?.attributes ?? {};
+    if (String(a.channel ?? "").toLowerCase() !== "airbnb") return false;
+    const st = (a.settings ?? {}) as Record<string, unknown>;
+    return st["cohost_payout_calculations"] !== true || st["allow_payout_update"] !== true;
+  });
+  if (needCohost.length > 0) {
+    const { ensureChannelCohostSettings } = await import("@/lib/airbnb-accounts.server");
+    for (const c of needCohost) await ensureChannelCohostSettings(String(c.id));
+  }
+
   // Catálogo completo de anúncios por canal (edições feitas na OTA aparecem aqui).
   const listingsByChannel = new Map<string, any[]>();
   for (const c of channels) {

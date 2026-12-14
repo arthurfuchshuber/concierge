@@ -10192,7 +10192,12 @@ function ArrivalCard({
       {/* Dados de repasse (Anfitrião, Coanfitrião, Taxa de limpeza), abertos pela seta da linha "Repasse". */}
       {openFin && finRows.length > 0 && (
         <div className="flex flex-col gap-1 pl-[30px] pr-0.5">
-          {finRows.map((d, i) => (
+          {finRows.map((d, i) =>
+            d.tone === "note" ? (
+              <p key={`platform-${i}`} className="text-xs text-muted-foreground">
+                {d.label}: {d.value}
+              </p>
+            ) : (
             <div key={`platform-${i}`} className="flex min-w-0 items-baseline gap-[7px] text-[11.5px]">
               <span className={`shrink-0 ${CARD_MUTED}`}>{d.label}</span>
               <span
@@ -10208,7 +10213,8 @@ function ArrivalCard({
                 <span className="truncate">{d.value}</span>
               </span>
             </div>
-          ))}
+            ),
+          )}
         </div>
       )}
 

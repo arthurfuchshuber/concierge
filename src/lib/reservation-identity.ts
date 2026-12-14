@@ -36,7 +36,7 @@ export type ReservationIdentity = {
   /** Mensagem/observação que o hóspede deixou na reserva (só leitura). */
   guestMessage: string | null;
   /** Dados informados pela plataforma no campo de notas ("Rótulo: valor"), já em português e sem os vazios (N/A). */
-  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }>;
+  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" | "note" }>;
 };
 
 const CODE_RE = /^[A-Z0-9]{6,14}$/;
@@ -133,7 +133,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   // Notas da reserva: a plataforma grava texto livre do hóspede e/ou linhas "Rótulo: valor" (valores da reserva).
   // As linhas viram campos (rótulo + valor) e só entram os preenchidos; o resto é a mensagem. Texto mascarado (***) fica de fora.
   const notesRaw = [str(raw["notes"]), str(raw["raw_message"]), str(rawAttrs["notes"])].filter((t): t is string => !!t && !t.includes("***"));
-  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }> = [];
+  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" | "note" }> = [];
   // Valores em dinheiro no formato do sistema (R$ 1.137,60), na moeda da reserva quando ela vem no payload.
   const currency = (str(raw["currency"]) ?? str(rawAttrs["currency"]) ?? "BRL").toUpperCase();
   const money = (v: string): string => {
@@ -216,13 +216,27 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   const minus = (n: number) => `− ${money(n.toFixed(2))}`;
   const grossDays = col(r.listing_base_price) ?? fromNotes(BASE_KEY);
   const extraGuestFee = payloadNum("extra_guest_fee");
-  if (pos(grossDays)) platformDetails.push({ label: "Diárias Brutas", value: plus(grossDays), tone: "pos" });
+  const channelName =
+    channelLabel(str(r.ota_name) ?? str(raw["ota_name"]) ?? str(rawAttrs["ota_name"])) ??
+    (r.source === "airbnb" || r.source === "channex" ? "Airbnb" : null) ??
+    "Airbnb";
+  if (pos(grossDays)) platformDetails.push({ label: "Diárias", value: plus(grossDays), tone: "pos" });
   if (pos(cleaning)) platformDetails.push({ label: "Taxa de Limpeza", value: plus(cleaning), tone: "pos" });
   if (pos(extraGuestFee)) platformDetails.push({ label: "Hóspede Extra ou Pets", value: plus(extraGuestFee), tone: "pos" });
-  if (pos(channelFee)) platformDetails.push({ label: "Comissão do Airbnb", value: minus(channelFee), tone: "neg" });
+  if (pos(channelFee)) platformDetails.push({ label: `Comissão do ${channelName}`, value: minus(channelFee), tone: "neg" });
   if (pos(taxes)) platformDetails.push({ label: "Impostos ou Retenções", value: minus(taxes), tone: "neg" });
-  if (pos(total)) platformDetails.push({ label: "Repasse Líquido Total", value: money(total.toFixed(2)), tone: "info" });
-  if (pos(cohost)) platformDetails.push({ label: "Repasse do Coanfitrião", value: money(cohost.toFixed(2)), tone: "info" });
+  if (pos(total)) {
+    platformDetails.push({ label: "Repasse Líquido Total", value: money(total.toFixed(2)), tone: "info" });
+    if (pos(cohost) && cohost < total) {
+      // Anfitrião + Coanfitrião fecham no Repasse Líquido Total.
+      const host = Math.round((total - cohost) * 100) / 100;
+      platformDetails.push({ label: "Repasse do Anfitrião", value: money(host.toFixed(2)), tone: "info" });
+      platformDetails.push({ label: "Repasse do Coanfitrião", value: money(cohost.toFixed(2)), tone: "info" });
+    } else {
+      // Sem a cota do coanfitrião no canal: nada de números inventados, só o aviso.
+      platformDetails.push({ label: "Rateio de coanfitrião", value: "Processado diretamente no extrato do canal", tone: "note" });
+    }
+  }
   // A linha "Repasse" (abaixo da linha de hóspedes) é o mesmo total e abre este quadrante.
   if (total != null) platformDetails.push({ label: cancelled ? "Repasse por cancelamento" : "Repasse", value: money(total.toFixed(2)) });
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
