@@ -59,11 +59,11 @@ function channelLabel(raw: string | null): string | null {
 // "Listing Cancellation Payout" é o REPASSE LÍQUIDO do anfitrião (nunca multa ao hóspede). Reserva cancelada: "Repasse por cancelamento".
 const PAYOUT_KEY = "listing cancellation payout";
 const PLATFORM_LABELS: Record<string, string> = {
-  "listing base price": "Diárias",
+  "listing base price": "Diária total",
   "cleaning fee": "Taxa de limpeza",
   "extra guest fee": "Hóspede adicional",
   [PAYOUT_KEY]: "Repasse líquido",
-  "cohost payout": "Repasse ao coanfitrião",
+  "cohost payout": "Coanfitrião",
   "transient occupancy tax paid amount": "Taxa de turismo",
   "occupancy tax amount paid to host": "Taxa de turismo repassada",
 };

@@ -75,7 +75,7 @@ describe("resolveReservationIdentity", () => {
     const r = resolveReservationIdentity({ source: "channex", raw_payload: { notes } });
     expect(r.guestMessage).toBeNull();
     expect(r.platformDetails).toEqual([
-      { label: "Diárias", value: "R$\u00a01.137,60" },
+      { label: "Diária total", value: "R$\u00a01.137,60" },
       { label: "Taxa de limpeza", value: "R$\u00a0160,00" },
       { label: "Repasse líquido", value: "R$\u00a01.061,27" },
     ]);
@@ -86,7 +86,7 @@ describe("resolveReservationIdentity", () => {
       raw_payload: { notes: "Listing Cancellation Host Fee: 236.33\nNumber Of Pets: 2\nCohost Payout: 50.00" },
     });
     expect(r.guestMessage).toBeNull();
-    expect(r.platformDetails).toEqual([{ label: "Repasse ao coanfitrião", value: "R$\u00a050,00" }]);
+    expect(r.platformDetails).toEqual([{ label: "Coanfitrião", value: "R$\u00a050,00" }]);
   });
   it("calls the cancellation payout 'Repasse líquido' (never a fine) and 'Repasse por cancelamento' only when cancelled", () => {
     const notes = "Listing Cancellation Payout: 1061.27";
