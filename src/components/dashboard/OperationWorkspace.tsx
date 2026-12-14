@@ -10202,7 +10202,7 @@ function ArrivalCard({
               {/* Estilo DRE: só o valor muda de cor (verde "+", vermelho "−"). */}
               <span
                 className={`flex min-w-0 max-w-[68%] items-center gap-[7px] font-bold ${
-                  d.tone === "neg" ? "text-destructive" : d.tone === "pos" ? "text-success" : "text-foreground"
+                  d.tone === "neg" ? "text-destructive" : d.tone === "pos" ? "text-success" : d.tone === "info" ? "text-blue-900 dark:text-blue-300" : "text-foreground"
                 }`}
               >
                 <span className="truncate">{d.value}</span>

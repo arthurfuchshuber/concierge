@@ -18,6 +18,7 @@ export type ReservationIdentitySource = {
   net_total?: number | string | null;
   cohost_payout?: number | string | null;
   cleaning_fee?: number | string | null;
+  listing_base_price?: number | string | null;
   channel_host_fee?: number | string | null;
 };
 
@@ -35,7 +36,7 @@ export type ReservationIdentity = {
   /** Mensagem/observação que o hóspede deixou na reserva (só leitura). */
   guestMessage: string | null;
   /** Dados informados pela plataforma no campo de notas ("Rótulo: valor"), já em português e sem os vazios (N/A). */
-  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" }>;
+  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }>;
 };
 
 const CODE_RE = /^[A-Z0-9]{6,14}$/;
@@ -61,13 +62,14 @@ function channelLabel(raw: string | null): string | null {
   return raw;
 }
 
-// Valores financeiros mostrados no card (titular, 14/12/2026), nesta ordem: Anfitrião, Coanfitrião, Taxa de limpeza, Repasse.
+// Valores financeiros do card: só campos de certeza da Channex (titular, 14/12/2026).
 // "Listing Cancellation Payout" é o repasse líquido TOTAL (nunca multa); "Cohost Payout" é a parte do coanfitrião;
 // Anfitrião = total − coanfitrião. Reserva cancelada: o total vira "Repasse por cancelamento".
 const PAYOUT_KEY = "listing cancellation payout";
 const COHOST_KEY = "cohost payout";
 const CLEANING_KEY = "cleaning fee";
-const FINANCE_KEYS = new Set([PAYOUT_KEY, COHOST_KEY, CLEANING_KEY]);
+const BASE_KEY = "listing base price";
+const FINANCE_KEYS = new Set([PAYOUT_KEY, COHOST_KEY, CLEANING_KEY, BASE_KEY]);
 
 export function resolveReservationIdentity(r: ReservationIdentitySource): ReservationIdentity {
   const c = (r.guest_contacts && typeof r.guest_contacts === "object" ? r.guest_contacts : {}) as Record<
@@ -131,7 +133,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   // Notas da reserva: a plataforma grava texto livre do hóspede e/ou linhas "Rótulo: valor" (valores da reserva).
   // As linhas viram campos (rótulo + valor) e só entram os preenchidos; o resto é a mensagem. Texto mascarado (***) fica de fora.
   const notesRaw = [str(raw["notes"]), str(raw["raw_message"]), str(rawAttrs["notes"])].filter((t): t is string => !!t && !t.includes("***"));
-  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" }> = [];
+  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }> = [];
   // Valores em dinheiro no formato do sistema (R$ 1.137,60), na moeda da reserva quando ela vem no payload.
   const currency = (str(raw["currency"]) ?? str(rawAttrs["currency"]) ?? "BRL").toUpperCase();
   const money = (v: string): string => {
@@ -207,18 +209,21 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   const cleaning = col(r.cleaning_fee) ?? fromNotes(CLEANING_KEY);
   const channelFee = col(r.channel_host_fee);
   const taxes = payloadNum("pass_through_tax_amount") ?? payloadNum("airbnb_collected_tax_amount") ?? roomTaxes;
-  const hostCancelFee = cancelled ? payloadNum("cancellation_host_fee") : null;
   const pos = (n: number | null): n is number => n != null && n > 0;
-  // Estilo DRE (titular, 14/12/2026): só o VALOR muda de cor, com o sinal junto: verde "+" (entradas) e vermelho "−" (deduções).
-  // Ordem: Taxa do Airbnb, Taxas e impostos, Anfitrião, Coanfitrião e, por último, Taxa de limpeza; o repasse fica na linha de cima.
+  // Quadrante financeiro (titular, 14/12/2026): SÓ campos de certeza absoluta da Channex, nesta ordem, e linha com valor zero fica oculta.
+  // Estilo DRE: só o VALOR muda de cor: verde "+" entradas, vermelho "−" deduções e azul (sem sinal) para Repasse Líquido Total e Repasse do Coanfitrião.
   const plus = (n: number) => `+ ${money(n.toFixed(2))}`;
   const minus = (n: number) => `− ${money(n.toFixed(2))}`;
-  if (pos(channelFee)) platformDetails.push({ label: "Taxa do Airbnb", value: minus(channelFee), tone: "neg" });
-  if (pos(taxes)) platformDetails.push({ label: "Taxas e impostos", value: minus(taxes), tone: "neg" });
-  if (pos(hostCancelFee)) platformDetails.push({ label: "Multa ao anfitrião (cancelamento)", value: minus(hostCancelFee), tone: "neg" });
-  if (total != null) platformDetails.push({ label: "Anfitrião", value: plus(total - (cohost ?? 0)), tone: "pos" });
-  if (cohost != null) platformDetails.push({ label: "Coanfitrião", value: plus(cohost), tone: "pos" });
-  if (cleaning != null) platformDetails.push({ label: "Taxa de limpeza", value: plus(cleaning), tone: "pos" });
+  const grossDays = col(r.listing_base_price) ?? fromNotes(BASE_KEY);
+  const extraGuestFee = payloadNum("extra_guest_fee");
+  if (pos(grossDays)) platformDetails.push({ label: "Diárias Brutas", value: plus(grossDays), tone: "pos" });
+  if (pos(cleaning)) platformDetails.push({ label: "Taxa de Limpeza", value: plus(cleaning), tone: "pos" });
+  if (pos(extraGuestFee)) platformDetails.push({ label: "Hóspede Extra ou Pets", value: plus(extraGuestFee), tone: "pos" });
+  if (pos(channelFee)) platformDetails.push({ label: "Comissão do Airbnb", value: minus(channelFee), tone: "neg" });
+  if (pos(taxes)) platformDetails.push({ label: "Impostos ou Retenções", value: minus(taxes), tone: "neg" });
+  if (pos(total)) platformDetails.push({ label: "Repasse Líquido Total", value: money(total.toFixed(2)), tone: "info" });
+  if (pos(cohost)) platformDetails.push({ label: "Repasse do Coanfitrião", value: money(cohost.toFixed(2)), tone: "info" });
+  // A linha "Repasse" (abaixo da linha de hóspedes) é o mesmo total e abre este quadrante.
   if (total != null) platformDetails.push({ label: cancelled ? "Repasse por cancelamento" : "Repasse", value: money(total.toFixed(2)) });
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
 
@@ -243,4 +248,4 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
 // As colunas nativas `occupancy` e `ota_name` (preenchidas pela sincronização) NÃO podem ser apelidadas aqui:
 // um apelido com o mesmo nome as encobria com um caminho do payload que a API não preenche.
 export const RESERVATION_IDENTITY_COLUMNS =
-  "source, guest_contacts, occupancy, ota_name, raw_payload, net_total, cohost_payout, cleaning_fee, channel_host_fee";
+  "source, guest_contacts, occupancy, ota_name, raw_payload, net_total, cohost_payout, cleaning_fee, channel_host_fee, listing_base_price";
