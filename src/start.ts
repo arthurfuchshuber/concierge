@@ -4,6 +4,7 @@ import { renderErrorPage } from "./lib/error-page";
 import { attachFreshSupabaseAuth } from "@/lib/fresh-auth-middleware";
 import { auditServerCalls } from "@/lib/audit-fn-middleware";
 import { translateServerErrors } from "@/lib/translate-errors-middleware";
+import { requirePasswordChanged } from "@/lib/password-change-gate-middleware";
 
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   const url = new URL(request.url);
@@ -39,5 +40,6 @@ export const startInstance = createStart(() => ({
   // original, e o usuário recebe a frase em português.
   // attachFreshSupabaseAuth substitui o attacher gerado de propósito: renova o
   // token antes de vencer (queda horária). Não re-adicionar attachSupabaseAuth.
-  functionMiddleware: [attachFreshSupabaseAuth, translateServerErrors, auditServerCalls],
+  // requirePasswordChanged: sessão com senha temporária não lê nem grava nada no servidor.
+  functionMiddleware: [attachFreshSupabaseAuth, translateServerErrors, requirePasswordChanged, auditServerCalls],
 }));

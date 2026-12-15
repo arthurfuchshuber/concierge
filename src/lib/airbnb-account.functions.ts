@@ -262,6 +262,8 @@ async function loadInventory(
           .from("property_owners")
           .select("id, name, trade_name, phone, phone_country")
           .in("id", ownerIds)
+          // Only contacts of this account: owner_contact_id is not account-bound in the schema.
+          .eq("account_owner_id", accountId)
       : {
           data: [] as Array<{
             id: string;

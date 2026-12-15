@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ACTION_BAR, ACTION_SEGMENT } from "@/components/dashboard/panel-chrome";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ export function ForcePasswordChangeDialog() {
   const [show, setShow] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const met = REQUIREMENTS.filter((r) => r.test(pwd)).length;
   const allOk = met === REQUIREMENTS.length;
@@ -67,6 +69,10 @@ export function ForcePasswordChangeDialog() {
         data: { must_change_password: false },
       });
       if (err) throw new Error(err.message);
+      // The server refuses every call while the token still carries the flag: renew the token,
+      // then reload what was refused behind this screen.
+      await supabase.auth.refreshSession();
+      await queryClient.invalidateQueries();
       toast.success("Senha criada com sucesso. Bem-vindo(a)!");
       setRequired(false);
       setPwd("");

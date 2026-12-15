@@ -67,6 +67,9 @@ async function exportAuthor(ctx: AssistantToolContext): Promise<ExportAuthor> {
   return { userName, userEmail, generatedAt };
 }
 
+/** Download link lifetime: short, so a link outlives a revoked membership by minutes, not an hour. */
+const EXPORT_LINK_TTL_S = 15 * 60;
+
 async function storeExport(
   ctx: AssistantToolContext,
   ext: "xlsx" | "pdf",
@@ -90,9 +93,9 @@ async function storeExport(
     record_id: path,
     metadata: { format: ext, row_count: rowCount, title: titulo.slice(0, 120) },
   });
-  const { data } = await st.createSignedUrl(path, 3600, { download: path.split("/").pop() });
+  const { data } = await st.createSignedUrl(path, EXPORT_LINK_TTL_S, { download: path.split("/").pop() });
   if (!data?.signedUrl) return { erro: "O arquivo foi gerado, mas não consegui criar o link de download." };
-  return { arquivo: path.split("/").pop(), formato: ext, tamanhoKB: Math.max(1, Math.round(bytes.length / 1024)), link: data.signedUrl, validoPor: "1 hora" };
+  return { arquivo: path.split("/").pop(), formato: ext, tamanhoKB: Math.max(1, Math.round(bytes.length / 1024)), link: data.signedUrl, validoPor: "15 minutos" };
 }
 
 export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[] {

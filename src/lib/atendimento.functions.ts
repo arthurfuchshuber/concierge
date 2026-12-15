@@ -154,7 +154,12 @@ async function accountProperties(ownerId: string): Promise<AccountProperty[]> {
   const contactIds = [...new Set(list.map((p) => p.owner_contact_id).filter((x): x is string => !!x))];
   const names = new Map<string, string | null>();
   if (contactIds.length) {
-    const { data: owners } = await db.from("property_owners").select("id, name, trade_name").in("id", contactIds);
+    const { data: owners } = await db
+      .from("property_owners")
+      .select("id, name, trade_name")
+      .in("id", contactIds)
+      // Only contacts of this account: owner_contact_id is not account-bound in the schema.
+      .eq("account_owner_id", ownerId);
     for (const o of (owners ?? []) as Array<{ id: string; name?: string | null; trade_name?: string | null }>)
       names.set(o.id, ((o.trade_name || o.name) ?? "").trim() || null);
   }

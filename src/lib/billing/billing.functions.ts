@@ -85,12 +85,33 @@ async function assertTitularOrAdmin(context: any, ownerId: string): Promise<void
   if (!isAdmin) throw new Error("Apenas o titular da conta pode gerenciar a assinatura.");
 }
 
+/**
+ * Billing figures (contract terms, statement, card check, admin notes) are for whoever answers
+ * for the account: titular, co-titular (active member with role `owner`) or SaaS admin.
+ * Other team members only get what unlocks the panel (access, status, features).
+ */
+async function canSeeBillingDetails(context: any, ownerId: string): Promise<boolean> {
+  if (ownerId === context.userId) return true;
+  const [{ data: isAdmin }, { data: member }] = await Promise.all([
+    context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+    context.supabase
+      .from("account_members")
+      .select("role")
+      .eq("owner_id", ownerId)
+      .eq("member_user_id", context.userId)
+      .eq("status", "active")
+      .maybeSingle(),
+  ]);
+  return !!isAdmin || (member as { role?: string } | null)?.role === "owner";
+}
+
 /** Assinatura efetiva da conta + o que ela libera. */
 export const getAccountBilling = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { ownerId?: string | null } | undefined) => OwnerInput.parse(d))
   .handler(async ({ data, context }) => {
     const ownerId = await ownerFor(context, data?.ownerId);
+    const seesDetails = await canSeeBillingDetails(context, ownerId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { resolveOwnerPlanAdmin } = await import("@/lib/plan-guard.server");
     const [{ data: rows, error }, plan] = await Promise.all([
@@ -154,6 +175,28 @@ export const getAccountBilling = createServerFn({ method: "POST" })
     const nextChargeAt = sub?.hasStripeBilling
       ? (trialUntil ?? (sub.billingPaused ? null : sub.currentPeriodEnd))
       : null;
+    if (!seesDetails) {
+      // Team member: only what gates the panel. No contract terms, statement, card or admin notes.
+      return {
+        ownerId,
+        subscription: sub
+          ? {
+              ...sub,
+              currentPeriodEnd: null,
+              listingQuantity: null,
+              trialEndsAt: null,
+              maxGuidesOverride: null,
+              adminNotes: null,
+            }
+          : null,
+        hasAccess: plan.hasAccess,
+        status: plan.status,
+        maxGuides: plan.maxGuides,
+        features: plan.features as PlanFeatures,
+        cardCheck: { status: "missing" as "ok" | "failed" | "missing", checkedAt: null, failureMessage: null },
+        billing: null,
+      };
+    }
     return {
       ownerId,
       subscription: sub,

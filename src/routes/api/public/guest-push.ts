@@ -86,6 +86,10 @@ export const Route = createFileRoute("/api/public/guest-push")({
         if (parsed.data.action === "unsubscribe") {
           // Só a própria sessão pode remover sua inscrição (evita que
           // qualquer um derrube o push de outro hóspede com o endpoint).
+          // A sessão é o segredo do hóspede: sessões curtas (adivinháveis) não removem nada.
+          if (parsed.data.sessionId.replace(/^preview-/, "").length < 16) {
+            return jsonResponse({ ok: true });
+          }
           await supabaseAdmin
             .from("guest_push_subscriptions")
             .delete()

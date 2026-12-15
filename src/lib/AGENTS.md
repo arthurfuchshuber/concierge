@@ -70,3 +70,6 @@
 
 ## Financeiro de limpezas
 - A cleaning's value belongs to its linked provider (one-off `assigned_provider_id` → property default in `property_providers` → `cleaning_done_by` only if a registered provider and nothing is linked), never to whoever tapped "Finalizar Limpeza"; `resolveCleaningProviderId` (`src/lib/cleaning-provider-attribution.ts`) is the single rule used by the provider filter, matching the forecast filter.
+
+## Security pass (15/12/2026)
+- SECURITY PASS (15/12/2026): (1) `requirePasswordChanged` (`src/lib/password-change-gate-middleware.ts`, global `functionMiddleware`) refuses every server function while the token carries `must_change_password`; the dialog renews the token and invalidates queries after the change. (2) Any service-role lookup of `property_owners` by `properties.owner_contact_id` also filters `account_owner_id` (the FK is not account-bound). (3) `getAccountBilling` returns terms, statement, card check and admin notes only to titular, co-titular or SaaS admin (`canSeeBillingDetails`); other members get access/status/features. (4) Assistant export links last `EXPORT_LINK_TTL_S` (15 min). Test: `src/lib/__tests__/security-findings-2026-12-15.test.ts`.
