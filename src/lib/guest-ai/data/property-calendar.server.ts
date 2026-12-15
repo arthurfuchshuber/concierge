@@ -318,6 +318,9 @@ export const CALENDAR_GUEST_TEXT_MESSAGES = 6;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Só o id do hóspede no canal sai de `guest_contacts` (nada de telefone ou e-mail). */
+const GUEST_ID_COLUMN = "ota_guest_id:guest_contacts->>ota_guest_id";
+
 export async function fetchPropertyOccupancy(
   turn: ValidatedTurn,
   opts: { today: string; guestTexts?: readonly string[]; inquiryPeriod?: RequestedPeriod | null; partySize?: number | null },
@@ -331,13 +334,17 @@ export async function fetchPropertyOccupancy(
   // 1) estadia da conversa (só se for do MESMO imóvel)
   let stay: { checkin: string; checkout: string } | null = null;
   let stayCancelled = false;
+  // identidade do hóspede da estadia (só o id do canal, nunca os contatos) para reconhecer reservas consecutivas dele
+  let stayGuest: { id: string; source: string | null } | null = null;
   if (turn.reservationId) {
-    const { data, error } = await db.from("property_reservations").select(cols(RESERVATION_COLUMNS)).eq("id", turn.reservationId).maybeSingle();
+    const { data, error } = await db.from("property_reservations").select(`${cols(RESERVATION_COLUMNS)}, ${GUEST_ID_COLUMN}`).eq("id", turn.reservationId).maybeSingle();
     if (error) throw new Error("property_calendar_lookup_failed");
     const r = (data ?? null) as CalendarRow | null;
     if (r && r.property_id === turn.propertyId && ISO_DATE.test(r.checkin_date ?? "") && ISO_DATE.test(r.checkout_date ?? "")) {
       stay = { checkin: r.checkin_date!, checkout: r.checkout_date! };
       stayCancelled = !!r.status && !["confirmed", "blocked"].includes(r.status);
+      const gid = typeof r.ota_guest_id === "string" ? r.ota_guest_id.trim() : "";
+      if (r.status === "confirmed" && gid) stayGuest = { id: gid, source: r.source };
     }
   }
 
@@ -375,26 +382,46 @@ export async function fetchPropertyOccupancy(
   ].sort();
 
   // 3) ocupação na janela dinâmica
+  const readOccupancy = async (win: { start: string; end: string }) => {
+    const { data, error } = await db
+      .from("property_reservations")
+      .select(`${cols(RESERVATION_COLUMNS)}, ${GUEST_ID_COLUMN}`)
+      .eq("property_id", turn.propertyId)
+      .in("status", ["confirmed", "blocked"])
+      .gt("checkout_date", win.start)
+      .lte("checkin_date", win.end)
+      .order("checkin_date", { ascending: true })
+      .limit(300);
+    if (error) throw new Error("property_calendar_lookup_failed");
+    const rows = (data ?? []) as CalendarRow[];
+    // D-M71-2 (M7.1 Guest F2): mesma conta (o imóvel é da conta), mesmo imóvel (filtro acima), mesmo hóspede pela
+    // identidade interna do canal, mesma origem, ambas confirmadas; o encadeamento das datas é conferido em buildOccupancy.
+    const sameGuestReservationIds =
+      stay && stayGuest
+        ? new Set(
+            rows
+              .filter((r) => r.id && r.id !== turn.reservationId && r.status === "confirmed" && r.source === stayGuest!.source && typeof r.ota_guest_id === "string" && r.ota_guest_id.trim() === stayGuest!.id)
+              .map((r) => r.id as string),
+          )
+        : null;
+    return buildOccupancy(rows, {
+      propertyId: turn.propertyId,
+      today: opts.today,
+      windowStart: win.start,
+      windowEnd: win.end,
+      excludeReservationId: turn.reservationId,
+      stay,
+      mentionedDates,
+      sameGuestReservationIds,
+    });
+  };
   const win = calendarWindow({ today: opts.today, stay, mentionedDates });
-  const { data, error } = await db
-    .from("property_reservations")
-    .select(cols(RESERVATION_COLUMNS))
-    .eq("property_id", turn.propertyId)
-    .in("status", ["confirmed", "blocked"])
-    .gt("checkout_date", win.start)
-    .lte("checkin_date", win.end)
-    .order("checkin_date", { ascending: true })
-    .limit(300);
-  if (error) throw new Error("property_calendar_lookup_failed");
-  const occ = buildOccupancy((data ?? []) as CalendarRow[], {
-    propertyId: turn.propertyId,
-    today: opts.today,
-    windowStart: win.start,
-    windowEnd: win.end,
-    excludeReservationId: turn.reservationId,
-    stay,
-    mentionedDates,
-  });
+  let occ = await readOccupancy(win);
+  // Sequência do mesmo hóspede passando da janela: relê com a janela das pontas, para viradas e prorrogação conferidas.
+  if (occ.stay?.continuousFrom && occ.stay.continuousUntil) {
+    const wider = calendarWindow({ today: opts.today, stay: { checkin: occ.stay.continuousFrom, checkout: occ.stay.continuousUntil }, mentionedDates });
+    if (wider.start < win.start || wider.end > win.end) occ = await readOccupancy({ start: wider.start < win.start ? wider.start : win.start, end: wider.end > win.end ? wider.end : win.end });
+  }
 
   // 3b) COM ESTADIA (16/11/2026, caso Marcela: pediu para antecipar uma noite e a IA não olhou o portfólio): a noite
   //     anterior à entrada e a noite da saída. Se aqui estiver ocupada, os imóveis do anfitrião livres nessa noite
@@ -408,7 +435,10 @@ export async function fetchPropertyOccupancy(
       return { checkin: night.checkin, checkout: night.checkout, freeHere, alternatives };
     };
     try {
-      const [before, after] = await Promise.all([edge(addDaysSafe(stay.checkin, -1)), edge(stay.checkout)]);
+      // com reservas consecutivas do mesmo hóspede, as noites vizinhas são as das pontas da sequência
+      const from = occ.stay?.continuousFrom ?? stay.checkin;
+      const until = occ.stay?.continuousUntil ?? stay.checkout;
+      const [before, after] = await Promise.all([edge(addDaysSafe(from, -1)), edge(until)]);
       return { ...occ, stayEdges: { before, after } };
     } catch {
       return occ;

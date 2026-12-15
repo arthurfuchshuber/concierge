@@ -287,3 +287,11 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   para alguém do grupo consulta o portfólio para as datas pedidas ou as da estadia, sem mexer na reserva. (3) Decisão
   D-M71-3: falha técnica da IA (prazo, recusa depois das novas tentativas, provedor) encaminha com urgência normal; a
   urgência alta fica para risco real (Pilares 1.4, 1.8, emergência e incidente grave), que não mudam.
+- 15/12/2026 — M7.1 Guest F2 (autorizada pelo titular; caso Rogério 2; decisão D-M71-2): reserva confirmada do MESMO
+  hóspede colada à estadia da conversa aparece no calendário como `reserva_consecutiva_do_mesmo_hospede`, com
+  `estadia_continua`, e a IA confirma sozinha a continuidade. Seis condições, todas no servidor: mesma conta e mesmo
+  imóvel (filtro do carregador), mesma identidade interna do hóspede no canal (`guest_contacts->>ota_guest_id`, nunca
+  nome; só esse campo sai de `guest_contacts`), mesma origem, ambas confirmadas, datas encadeadas (saída de uma = entrada
+  da outra). A noite segue ocupada para terceiros; viradas, prorrogação e noites vizinhas passam a olhar as pontas da
+  sequência; falar da continuidade não gera `text_calendar_collision`. Qualquer condição falhando mantém a ocupação de
+  terceiro. Sem migration. Teste: `__tests__/m71-reserva-consecutiva.test.ts`.
