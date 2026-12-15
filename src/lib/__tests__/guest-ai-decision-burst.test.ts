@@ -158,14 +158,14 @@ describe("slot · fallback determinístico (sem modelo)", () => {
       expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
     }
   });
-  it("sem pedido de exceção na mensagem ⇒ sem decisão; encaminhamento silencioso e equipe com urgência alta (caso Gilmar)", async () => {
+  it("sem pedido de exceção na mensagem ⇒ sem decisão; encaminhamento silencioso e equipe com urgência normal (M7.1, D-M71-3) (caso Gilmar)", async () => {
     const openDecision = vi.fn();
     const r = await requestGuestAiReply(
       REQ,
       base({ generate: async () => ({ status: "failed" }), loadBurst: async () => ["Qual o horário do check-in?"], openDecision }) as never,
     );
     expect(openDecision).not.toHaveBeenCalled();
-    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
+    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
   });
   it("já há decisão aberta: o fallback não duplica nem fala de novo", async () => {
     const r = await requestGuestAiReply(

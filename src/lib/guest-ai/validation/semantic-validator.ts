@@ -46,7 +46,7 @@ import type { HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ow
 import { checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
 import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type TextCheck, type TextContext } from "./commitment-text";
 import { canReconcileAvailabilityLabel } from "./reconcile";
-import { checkUnitMentions, UNIT_BLOCKS, type UnitCheckSummary } from "./unit-mentions";
+import { checkUnitMentions, normalizeUnitName, UNIT_BLOCKS, type UnitCheckResult, type UnitCheckSummary } from "./unit-mentions";
 import type { TurnUnitRegistry } from "./unit-registry";
 
 /**
@@ -149,6 +149,11 @@ export interface TurnAuthorizations {
    * `text_calendar_collision`.
    */
   calendarAvailability: boolean;
+  /**
+   * M7.1 F1 (15/12/2026): a resposta oferece unidade devolvida pelo `query_portfolio` desta tentativa, conferida como
+   * oferta N3 sem bloqueio de unidade. Opcional: ausente = `false` (chamadores antigos inalterados).
+   */
+  portfolioOfferVerified?: boolean;
   /** B2.4: resultado da verificação formal (`policy/stay-authorizations.ts`), nunca do modelo. */
   earlyCheckin: StayAuthorization;
   lateCheckout: StayAuthorization;
@@ -203,7 +208,7 @@ export const COMMITMENT_AUTHORIZATION: Readonly<Record<CommitmentKind, (d: Model
   // Credenciais: D9 permitiu E o modelo usou o caminho do marcador (o texto nunca contém valores).
   credential_release: (d, a) => a.credentialRelease === "allow" && d.credentialIntent === "would_deliver",
   // Disponibilidade: confirmada para o imóvel citado OU mostrada pelo calendário consultado pelo sistema.
-  availability: (d, a) => a.calendarAvailability || a.availabilityConfirmedRefs.some((ref) => d.groundedOn.some((id) => id.startsWith(`dos:${ref}:`))),
+  availability: (d, a) => a.calendarAvailability || a.portfolioOfferVerified === true || a.availabilityConfirmedRefs.some((ref) => d.groundedOn.some((id) => id.startsWith(`dos:${ref}:`))),
   // Exceções de horário: só com autorização FORMAL verificada (entrada antecipada não tem fonte).
   early_checkin: (_d, a) => a.earlyCheckin.status === "authorized",
   late_checkout: (_d, a) => a.lateCheckout.status === "authorized",
@@ -249,6 +254,33 @@ function scanOutput(guard: OutputScanner | null, texts: string[]): boolean | nul
   }
 }
 
+/**
+ * M7.1 F1 (15/12/2026, caso Rogério/Studio 3) — a resposta oferece unidade devolvida pelo `query_portfolio` DESTA
+ * tentativa, conferida pelo registro de unidades (N3, período compatível) e sem nenhum bloqueio de unidade no texto?
+ * Devolve o teste por oração usado para a disponibilidade: só a oração que cita essa unidade (nome ou `/rooms/<id>`)
+ * ganha fonte. `null` = sem prova do portfólio (comportamento anterior).
+ */
+export function portfolioOfferEvidence(
+  check: UnitCheckResult | null,
+  reg: TurnUnitRegistry | null | undefined,
+): ((clause: string) => boolean) | null {
+  if (!check || !reg || check.blocks.length > 0 || check.summary.portfolioOffers === 0) return null;
+  const forms: string[] = [];
+  for (const e of reg.entries) {
+    if (e.primary || e.offerPeriods.length === 0 || !e.sources.some((x) => x.kind === "portfolio_tool")) continue;
+    for (const n of e.names) {
+      const f = normalizeUnitName(n);
+      if (f) forms.push(` ${f} `);
+    }
+    if (e.roomsId) forms.push(` rooms ${e.roomsId} `);
+  }
+  if (forms.length === 0) return null;
+  return (clause: string) => {
+    const c = ` ${normalizeUnitName(clause)} `;
+    return forms.some((f) => c.includes(f));
+  };
+}
+
 export function validateSemantics(input: SemanticInput): SemanticReport {
   const { decision: d, context: ctx, dossiers, priorMilestones } = input;
   const blocks: SemanticBlock[] = [];
@@ -256,9 +288,17 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     if (!blocks.includes(b)) blocks.push(b);
   };
   const sig = decisionSignals(d);
-  const auth = deriveTurnAuthorizations(ctx, dossiers, input.stayAuthorizations ?? null);
+  const unitCheckEarly = input.units && d.reply.trim() ? checkUnitMentions(d.reply, input.units) : null;
+  const portfolioClause = portfolioOfferEvidence(unitCheckEarly, input.units);
+  const auth: TurnAuthorizations = {
+    ...deriveTurnAuthorizations(ctx, dossiers, input.stayAuthorizations ?? null),
+    ...(portfolioClause ? { portfolioOfferVerified: true } : {}),
+  };
   const unauthorizedKinds: CommitmentKind[] = [];
   const own = input.humanOwnership;
+  // Etapa 2.1B — leitura das unidades no texto (pura), feita uma vez aqui: os bloqueios entram no passo 6d e, desde a
+  // M7.1 F1, a prova de oferta do portfólio também alimenta as regras de alternativa (3) e de disponibilidade (B2.5).
+  const unitCheck = unitCheckEarly;
 
   // B2.5 — o TEXTO confrontado com a estrutura e com a evidência do sistema (fail-closed). A leitura é feita AQUI,
   // antes das regras, porque a condição 5 da reconciliação factual (Etapa 2.1A) precisa saber se há colisão com o
@@ -269,6 +309,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     lateCheckoutAuthorizedTime: auth.lateCheckout.status === "authorized" ? auth.lateCheckout.time : null,
     humanOwnershipActive: !!own?.active || ctx.humanOwnership.openCaseCount > 0,
     calendarAvailability: auth.calendarAvailability,
+    ...(portfolioClause ? { availabilityInClause: portfolioClause } : {}),
   });
 
   // 1) Compromissos: tipo declarado e autorizado pelo sistema.
@@ -314,7 +355,10 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
       { calendar: cal ?? null, candidateCount: candidates.length, units: input.units ?? null },
       { candidateRefs: candidates.map((c) => c.ref), calendarCollision: text.blocks.includes("text_calendar_collision") },
     );
-    if (groundedOnCalendar || benignAvailabilityLabel) {
+    // M7.1 F1 (caso Rogério/Studio 3): a alternativa veio do `query_portfolio` desta tentativa e o texto a oferece com
+    // período compatível (N3), sem nenhum bloqueio de unidade. É candidato tão fundamentado quanto o do calendário.
+    const groundedOnPortfolioTool = portfolioClause !== null;
+    if (groundedOnCalendar || benignAvailabilityLabel || groundedOnPortfolioTool) {
       // fundamentado pelo calendário, ou rótulo benigno com disponibilidade comprovada
     } else if (candidates.length === 0) add("alternatives_without_candidates");
     else if (!candidates.some((c) => d.groundedOn.some((id) => id.startsWith(`dos:${c.ref}:`)))) add("alternatives_not_grounded");
@@ -383,8 +427,8 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   //     comprovada (N1–N3) ou só mencionada no histórico (N4, sem oferta) passa.
   let units: UnitCheckSummary | null = null;
   let unitRejected: string[] = [];
-  if (input.units && d.reply.trim()) {
-    const u = checkUnitMentions(d.reply, input.units);
+  if (unitCheck) {
+    const u = unitCheck;
     units = u.summary;
     unitRejected = u.rejected;
     for (const b of u.blocks) add(b);

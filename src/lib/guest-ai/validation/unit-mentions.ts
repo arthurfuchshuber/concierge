@@ -1219,6 +1219,12 @@ export interface UnitCheckSummary {
   primaryLinkShared: number;
   /** Nomes compostos em frase de hospedagem sem moldura (resíduo L1/L2/L4 medido, nunca bloqueado). */
   residual: number;
+  /**
+   * M7.1 F1 (15/12/2026, caso Rogério/Studio 3): ofertas (nome em moldura de oferta ou link de anúncio) VERIFICADAS de
+   * unidade que veio do `query_portfolio` entregue nesta tentativa, com período compatível (N3). É a prova que o
+   * validador semântico aceita como alternativa fundamentada e como disponibilidade verificada.
+   */
+  portfolioOffers: number;
 }
 
 export interface UnitCheckResult {
@@ -1242,7 +1248,11 @@ const emptySummary = (): UnitCheckSummary => ({
   ambiguous: 0,
   primaryLinkShared: 0,
   residual: 0,
+  portfolioOffers: 0,
 });
+
+const fromPortfolioTool = (e: UnitRegistryEntry) =>
+  e.offerPeriods.length > 0 && e.sources.some((x) => x.kind === "portfolio_tool");
 
 /**
  * Confere o texto da resposta contra o registro do turno. Pura. Registro ausente ⇒ nada a conferir (o chamador da
@@ -1287,7 +1297,10 @@ export function checkUnitMentions(
       } else if (!periodCompatible(r.entry.offerPeriods, sentence, reg.today)) {
         summary.notOfferable += 1;
         add("text_unit_not_offerable", m.form);
-      } else summary.verified += 1;
+      } else {
+        summary.verified += 1;
+        if (fromPortfolioTool(r.entry)) summary.portfolioOffers += 1;
+      }
       continue;
     }
     if (r.status === "ambiguous") {
@@ -1311,6 +1324,7 @@ export function checkUnitMentions(
       continue;
     }
     summary.verified += 1;
+    if (m.offer && fromPortfolioTool(r.entry)) summary.portfolioOffers += 1;
   }
   // link e nome lado a lado: o link tem de ser do anúncio da unidade citada logo antes (ou logo depois) dele
   for (const l of mentions) {

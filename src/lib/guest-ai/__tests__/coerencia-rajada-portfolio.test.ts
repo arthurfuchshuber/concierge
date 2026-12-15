@@ -153,17 +153,17 @@ describe("contingência fora das consultas comerciais", () => {
     generate: () => new Promise(() => {}),
     ...over,
   });
-  it("pergunta de datas com timeout ⇒ nada no chat do hóspede; equipe avisada com urgência alta", async () => {
+  it("pergunta de datas com timeout ⇒ nada no chat do hóspede; equipe avisada com urgência normal (M7.1, D-M71-3)", async () => {
     const r = await requestGuestAiReply(REQ, deps({ validate: async () => ({ propertyId: "p1", reservationId: "r1" }), loadBurst: async () => ["Dia 18 vc tem disponibilidade?"] }) as never);
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: COMMERCIAL_CONTINGENCY_REASON, handoffUrgency: "high" });
+    expect(r).toEqual({ reply: "", handoff: true, handoffReason: COMMERCIAL_CONTINGENCY_REASON, handoffUrgency: "normal" });
   });
   it("consulta sem reserva (inquiry) ⇒ nada no chat, mesmo sem palavra comercial", async () => {
     const r = await requestGuestAiReply(REQ, deps({ validate: async () => ({ propertyId: "p1", reservationId: null }), loadBurst: async () => ["A casa tem garagem coberta pra dois carros"] }) as never);
-    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
+    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
   });
   it("dúvida operacional de hóspede com reserva ⇒ contingência sem texto ao hóspede, equipe avisada (caso Gilmar)", async () => {
     const r = await requestGuestAiReply(REQ, deps({ validate: async () => ({ propertyId: "p1", reservationId: "r1" }), loadBurst: async () => ["Boa noite, não consigo acesso à senha do wifi"] }) as never);
-    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
+    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
   });
   it("detector comercial: datas, vaga, valor, noites; 'boa noite' sozinho não conta", () => {
     for (const t of ["Dia 18 vc tem disponibilidade?", "Quanto fica a diária?", "Tem vaga de 19 a 21?", "Seria apenas uma noite"]) expect(isCommercialQuestion([t])).toBe(true);
@@ -323,7 +323,7 @@ describe("sugestão de portfólio", () => {
 // ─────────────── roteiro ───────────────
 describe("roteiro e persona (system.2026-12-02.3 / persona.2026-12-02.3)", () => {
   it("versões", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-06.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-15.1");
     expect(PERSONA_VERSION).toBe("persona.2026-12-05.1");
   });
 });

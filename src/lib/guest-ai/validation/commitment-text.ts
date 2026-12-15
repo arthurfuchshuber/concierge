@@ -249,6 +249,12 @@ export interface TextEvidence {
   humanOwnershipActive: boolean;
   /** O calendário do sistema mostra noites livres e reserváveis: afirmar disponibilidade tem fonte. */
   calendarAvailability?: boolean;
+  /**
+   * M7.1 F1 (15/12/2026, caso Rogério/Studio 3): a oração (já normalizada, sem acento e minúscula) cita uma unidade
+   * devolvida pelo `query_portfolio` desta tentativa e conferida como oferta verificada (N3, período compatível)? Só
+   * nesse caso a disponibilidade DAQUELA oração tem fonte. Outras orações seguem exigindo o calendário.
+   */
+  availabilityInClause?: (clause: string) => boolean;
 }
 
 export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host"] as const;
@@ -391,7 +397,7 @@ export interface TextClaimDetail extends TextClaim {
 }
 
 /** Analisa o texto final da resposta. Pura e determinística. */
-export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAnalysis & { claims: TextClaimDetail[]; grantsWithoutOfficialTime: number } {
+export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAnalysis & { claims: TextClaimDetail[]; grantsWithoutOfficialTime: number; clauses: string[] } {
   const text = strip(String(reply ?? "").replaceAll("[[CREDENCIAIS]]", " "));
   const lang = language(text);
   const hedgeRe = lang === "pt" || lang === "en" || lang === "es" ? HEDGES[lang] : MIXED_HEDGE;
@@ -465,7 +471,7 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
 
     for (const kind of found) push(kind, done && !promise ? "completed" : "promise");
   });
-  return { version: TEXT_COMMITMENT_VERSION, language: lang, claims, unclassifiable, grantsWithoutOfficialTime };
+  return { version: TEXT_COMMITMENT_VERSION, language: lang, claims, unclassifiable, grantsWithoutOfficialTime, clauses };
 }
 
 /**
@@ -507,7 +513,9 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
       }
       continue;
     }
-    if (!declared.has(c.kind)) {
+    const portfolioClause =
+      c.kind === "availability" && !!ev.availabilityInClause && ev.availabilityInClause(a.clauses[c.clause] ?? "");
+    if (!declared.has(c.kind) && !portfolioClause) {
       undeclared.add(c.kind);
       blocks.add("text_commitment_undeclared");
     }

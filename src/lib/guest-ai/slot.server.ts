@@ -171,6 +171,13 @@ export const GENERATION_FALLBACK_MS = 30_000;
  */
 export const CONTINGENCY_REASON = "Dúvida do hóspede sem resposta da IA (contingência de tempo): responder pela equipe.";
 /** Falha técnica numa consulta/pergunta comercial: a equipe responde; o chat do hóspede não recebe frase padrão. */
+/**
+ * M7.1 F1 (15/12/2026, decisão D-M71-3, invariante de autonomia): falha técnica da IA (prazo, recusa da validação
+ * depois das novas tentativas, provedor) NÃO é risco. A equipe continua avisada (o push sai do mesmo jeito), mas o
+ * chamado entra com urgência normal; urgência alta fica para risco real (credencial fora da janela, autoridade
+ * simulada, emergência, incidente grave), que segue pelos seus próprios caminhos.
+ */
+export const CONTINGENCY_URGENCY = "normal";
 export const COMMERCIAL_CONTINGENCY_REASON =
   "Consulta comercial ou de datas sem resposta da IA (contingência de tempo): responder pela equipe.";
 
@@ -460,8 +467,8 @@ async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: 
       const content = texts.filter((t) => (t ?? "").trim());
       if (!content.length || content.every((t) => isBareAcknowledgment(t) || isAffirmativeStatement(t))) return toHandoff("", undefined, "normal");
       // consulta (sem reserva) ou pergunta comercial/de datas: nada de frase de SAC no chat; a equipe responde
-      if (opts.inquiry || isCommercialQuestion(content)) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, "high");
-      return toHandoff("", CONTINGENCY_REASON, "high");
+      if (opts.inquiry || isCommercialQuestion(content)) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_URGENCY);
+      return toHandoff("", CONTINGENCY_REASON, CONTINGENCY_URGENCY);
     }
     const input = {
       conversationId: req.conversationId,
@@ -479,7 +486,7 @@ async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: 
     return toHandoff("", undefined, "normal");
   } catch {
     // nem a leitura da rajada deu certo: ainda assim o hóspede não fica sem resposta (consulta ⇒ só a equipe)
-    if (opts.inquiry) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, "high");
-    return toHandoff("", CONTINGENCY_REASON, "high");
+    if (opts.inquiry) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_URGENCY);
+    return toHandoff("", CONTINGENCY_REASON, CONTINGENCY_URGENCY);
   }
 }

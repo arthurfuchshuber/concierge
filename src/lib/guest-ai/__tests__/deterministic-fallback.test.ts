@@ -26,22 +26,22 @@ describe("tempos", () => {
 });
 
 describe("dúvida operacional com o modelo fora do ar", () => {
-  it("caso Gilmar (Wi-Fi) + timeout ⇒ encaminhamento SILENCIOSO à equipe com urgência alta (sem frase de SAC)", async () => {
+  it("caso Gilmar (Wi-Fi) + timeout ⇒ encaminhamento SILENCIOSO à equipe com urgência normal (M7.1, D-M71-3) (sem frase de SAC)", async () => {
     const openDecision = vi.fn();
     const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => ["Porém não consigo acesso a senha wifi"], openDecision }) as never);
     expect(openDecision).not.toHaveBeenCalled();
     expect(r?.reply).toBe("");
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "high" });
+    expect(r).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "normal" });
   });
   it("geração que falha (erro ou resultado inválido) ⇒ mesmo encaminhamento silencioso", async () => {
     for (const generate of [async () => { throw new Error("gateway"); }, async () => ({ status: "failed" })]) {
       const r = await requestGuestAiReply(REQ, deps({ generate, loadBurst: async () => ["O chuveiro não esquenta"] }) as never);
-      expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
+      expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
     }
   });
   it("falha até para ler a mensagem ⇒ equipe avisada, hóspede sem frase pré-fabricada", async () => {
     const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => { throw new Error("db"); } }) as never);
-    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
+    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
   });
   it("só cortesia ('ok, obrigado') ⇒ silêncio como no fluxo normal, só a equipe é avisada", async () => {
     const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => ["Ok, obrigado!"] }) as never);
