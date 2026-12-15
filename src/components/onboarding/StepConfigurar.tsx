@@ -726,7 +726,7 @@ function PrestadorLimpeza({ item, onBack }: { item: SetupItem; onBack: () => voi
       <ButtonPair
         primary={
           <PrimaryButton icon={Check} onClick={confirmar} disabled={!chosen || saving}>
-            Confirmar Prestador
+            Confirmar prestador
           </PrimaryButton>
         }
         secondary={
