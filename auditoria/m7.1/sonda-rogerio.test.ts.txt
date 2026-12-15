@@ -1,0 +1,55 @@
+/** SONDA M7.1 (descartável, fora do repo): família Rogério/Studio 3 — alternativa vinda do query_portfolio. */
+import { describe, expect, it } from "vitest";
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
+import { runTurnChain } from "@/lib/guest-ai/turn-chain";
+import { createTurnGenerator } from "@/lib/guest-ai/turn/generator.server";
+import type { LlmProvider, ProviderOutcome, ProviderRequest } from "@/lib/guest-ai/llm/providers/types";
+import type { PortfolioListing } from "@/lib/guest-ai/tools/contracts";
+import type { ConversationContext } from "@/lib/guest-ai/orchestrator/contracts";
+import { ctx as baseCtx, harness, history, turn as b23turn, v6 } from "./helpers/b23-chain";
+
+const TODAY = "2026-12-06";
+const P = { checkin: "2026-12-07", checkout: "2026-12-08", nights: 1 };
+const rooms = (n: number) => `https://www.airbnb.com.br/rooms/${9_000_000 + n}`;
+const LISTING = (name: string, n: number): PortfolioListing =>
+  ({ name, url: rooms(n), checkin: P.checkin, checkout: P.checkout, nights: 1, exactPeriod: true, minNights: 1, maxGuests: 4, bedrooms: 1, bathrooms: 1, amenities: ["Wi-Fi"], sameOwner: true, avgNightly: null, propertyId: "p9" }) as PortfolioListing;
+const REPLY = process.env.SONDA_REPLY === "b" ? `Nessas datas este imóvel está ocupado. Tenho o Studio Serena livre de 7 a 8 de dezembro: ${rooms(11)}` : `No mesmo local tenho o Studio Serena livre de 7 a 8 de dezembro: ${rooms(11)}`;
+const calendar = (propertyId: string, o: Record<string, unknown> = {}) => ({
+  status: "available", propertyId, today: TODAY, windowStart: TODAY, windowEnd: "2026-12-20", occupiedRanges: [], sameDayTurnovers: [], stay: null, mentionedDates: [],
+  requested: null, alternatives: [], nearestWindows: [], stayEdges: null, ...o,
+});
+function gen(strategy: string, askTools = true) {
+  const seen: ProviderRequest[] = [];
+  const final: ProviderOutcome = { kind: "ok", text: JSON.stringify(v6({ strategy, reply: REPLY, groundedOn: ["ctx:calendario_ocupacao"], intents: ["informational_query"] })), finishReason: "stop", usage: { inputTokens: 100, outputTokens: 10, totalTokens: 110 }, requestId: "r2" };
+  const first: ProviderOutcome = askTools ? { kind: "ok", text: "", finishReason: "tool_calls", toolCalls: [{ id: "c", name: "query_portfolio", arguments: JSON.stringify({ checkin: P.checkin, checkout: P.checkout }) }], usage: { inputTokens: 2000, outputTokens: 300, totalTokens: 2300 }, requestId: "r1" } : final;
+  const provider: LlmProvider = { id: "fake", async complete(req) { seen.push(req); return seen.length === 1 ? first : final; } };
+  return createTurnGenerator({
+    cost: TEST_COST, modelId: "google/gemini-3.8-flash", maxOutputTokens: 4096, minOutputTokens: 1536, reasoningEffort: "auto", remainingMs: () => 25_000, beforeNetwork: async () => true, traceId: "s-m71", provider, log: () => {},
+    loadToolContext: async () => ({ origin: null, city: "Foz do Iguaçu", region: "PR", country: "Brasil", surface: "airbnb", today: TODAY, portfolio: async () => [LISTING("Studio Serena", 11)], evidenceScope: { tenantId: "t1" } }),
+    toolAvailability: { weather: false, flights: false, webSearch: false },
+  });
+}
+async function run(strategy: string, withStay: boolean, askTools = true) {
+  const g = gen(strategy, askTools);
+  const base = withStay ? baseCtx() : baseCtx({ phase: "inquiry", stay: null });
+  const c = { ...base, guest: { ...base.guest, property: { ...base.guest.property, id: "p1", tenantId: "t1", name: "Studio 3" }, calendar: calendar("p1") } } as unknown as ConversationContext;
+  const h = harness(null, {
+    loadContext: async () => c,
+    loadHistory: async () => history("Bom dia! Gostaria sim! Tenho outros amigos que gostariam de ver", [{ content: "Mas há outros studios nesse mesmo local. Gostaria de verificar ?" }]),
+    generate: (prompt, sg) => g.generate(prompt, sg),
+    unitEvidence: () => g.unitEvidence?.() ?? [],
+  });
+  const r = await runTurnChain({ turn: b23turn(withStay ? {} : { reservationId: null }), traceId: "m71" }, h.deps);
+  return { r, evid: g.unitEvidence?.() ?? [] };
+}
+describe("SONDA M7.1 — Rogério/Studio 3", () => {
+  for (const withStay of [true, false]) {
+    for (const strategy of ["suggest_alternatives", "answer"]) {
+      it(`stay=${withStay} strategy=${strategy}`, async () => {
+        const { r, evid } = await run(strategy, withStay);
+        console.log(`SONDA stay=${withStay} strategy=${strategy} kind=${r.kind} evid=${evid.length} sem=${JSON.stringify(r.audit.semanticBlocks)} str=${JSON.stringify((r.audit as any).structuralBlocks ?? null)} text=${JSON.stringify((r.audit as any).checks?.text)}`);
+        expect(true).toBe(true);
+      });
+    }
+  }
+});
