@@ -78,7 +78,8 @@ describe("carregador", () => {
     expect(msgCall.select).toBe(CALENDAR_GUEST_TEXT_COLUMNS.join(", "));
     expect(msgCall.filters).toContainEqual(["eq", "conversation_id", "conv"]);
     const resCall = calls.filter((c) => c.table === "property_reservations").pop()!;
-    expect(resCall.select).toBe(RESERVATION_COLUMNS.join(", "));
+    // M7.1 Guest F2: só o id do hóspede no canal sai de guest_contacts (nunca telefone/e-mail)
+    expect(resCall.select).toBe(`${RESERVATION_COLUMNS.join(", ")}, ota_guest_id:guest_contacts->>ota_guest_id`);
     expect(resCall.filters).toContainEqual(["eq", "property_id", P]);
     expect(resCall.filters).toContainEqual(["in", "status", ["confirmed", "blocked"]]);
   });

@@ -19,6 +19,12 @@ export interface PropertyOccupancyRange {
   /** YYYY-MM-DD */
   checkout: string;
   status: "confirmed" | "blocked";
+  /**
+   * Reserva confirmada do MESMO hóspede da conversa, colada à estadia (M7.1 Guest F2, D-M71-2): mesmo imóvel, mesma
+   * identidade interna do hóspede no canal, ambas confirmadas, datas encadeadas. Continua ocupando o calendário para
+   * terceiros, mas não é "outro hóspede": não gera virada nem colisão quando a IA fala da continuidade.
+   */
+  sameGuest?: true;
 }
 
 /** Resumo determinístico da estadia da conversa (viradas no mesmo dia e prorrogação). */
@@ -31,6 +37,11 @@ export interface StayTurnoverSummary {
   sameDayArrivalOnCheckout: boolean;
   /** As noites seguintes à saída (até o fim da janela) estão livres no nosso calendário. */
   isExtensionAvailable: boolean;
+  /** Reservas consecutivas do mesmo hóspede (antes ou depois), em ordem; ausente quando não há. */
+  consecutiveOwn?: ReadonlyArray<{ checkin: string; checkout: string }>;
+  /** Primeira entrada e última saída da sequência contínua (estadia + consecutivas do mesmo hóspede). */
+  continuousFrom?: string;
+  continuousUntil?: string;
 }
 
 export interface MentionedDateSummary {
@@ -260,6 +271,8 @@ export interface CalendarRow {
   source: string | null;
   checkin_date: string | null;
   checkout_date: string | null;
+  /** Identidade do hóspede no canal (`guest_contacts->>ota_guest_id`), só para reconhecer reservas do mesmo hóspede. */
+  ota_guest_id?: string | null;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -319,6 +332,8 @@ export function buildOccupancy(
     excludeReservationId?: string | null;
     stay?: { checkin: string; checkout: string } | null;
     mentionedDates?: readonly string[];
+    /** Ids de reservas confirmadas do mesmo hóspede da conversa (identidade já conferida por quem chama). */
+    sameGuestReservationIds?: ReadonlySet<string> | null;
   },
 ): PropertyCalendarOccupancy {
   const win = calendarWindow({ today: opts.today, stay: opts.stay, mentionedDates: opts.mentionedDates });
@@ -326,6 +341,7 @@ export function buildOccupancy(
   const windowEnd = opts.windowEnd ?? win.end;
   const ranges: PropertyOccupancyRange[] = [];
   const seen = new Set<string>();
+  const ownCandidates: Array<{ checkin: string; checkout: string }> = [];
   for (const r of rows) {
     if (r.property_id !== opts.propertyId) continue;
     if (opts.excludeReservationId && r.id === opts.excludeReservationId) continue;
@@ -337,24 +353,43 @@ export function buildOccupancy(
     if (r.status === "confirmed") status = "confirmed";
     else if (r.status === "blocked" && r.source === "manual") status = "blocked";
     else continue;
+    if (status === "confirmed" && opts.stay && opts.sameGuestReservationIds?.has(r.id ?? "")) ownCandidates.push({ checkin: ci, checkout: co });
     const key = `${ci}|${co}|${status}`;
     if (seen.has(key)) continue;
     seen.add(key);
     ranges.push({ checkin: ci, checkout: co, status });
   }
+  // Só conta como continuidade a cadeia ENCADEADA à estadia (saída de uma = entrada da outra), para frente e para trás.
+  let chainStart = opts.stay?.checkin ?? "";
+  let chainEnd = opts.stay?.checkout ?? "";
+  const own: Array<{ checkin: string; checkout: string }> = [];
+  if (opts.stay) {
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const c of ownCandidates) {
+        if (own.includes(c)) continue;
+        if (c.checkin === chainEnd) (chainEnd = c.checkout), own.push(c), (grew = true);
+        else if (c.checkout === chainStart) (chainStart = c.checkin), own.push(c), (grew = true);
+      }
+    }
+    own.sort((a, b) => a.checkin.localeCompare(b.checkin));
+    for (const rg of ranges) if (rg.status === "confirmed" && own.some((o) => o.checkin === rg.checkin && o.checkout === rg.checkout)) rg.sameGuest = true;
+  }
   ranges.sort((a, b) => (a.checkin === b.checkin ? a.checkout.localeCompare(b.checkout) : a.checkin.localeCompare(b.checkin)));
-  const turnovers = [...new Set(ranges.filter((r) => r.status === "confirmed" && r.checkin >= windowStart).map((r) => r.checkin))].sort();
+  const turnovers = [...new Set(ranges.filter((r) => r.status === "confirmed" && !r.sameGuest && r.checkin >= windowStart).map((r) => r.checkin))].sort();
   const base = { occupiedRanges: ranges };
   const stay: StayTurnoverSummary | null = opts.stay
     ? {
         checkin: opts.stay.checkin,
         checkout: opts.stay.checkout,
-        sameDayDepartureOnCheckin: ranges.some((r) => r.status === "confirmed" && r.checkout === opts.stay!.checkin),
-        sameDayArrivalOnCheckout: turnovers.includes(opts.stay.checkout),
+        // com reservas consecutivas do mesmo hóspede, as viradas e a prorrogação olham as pontas da sequência
+        sameDayDepartureOnCheckin: ranges.some((r) => r.status === "confirmed" && !r.sameGuest && r.checkout === chainStart),
+        sameDayArrivalOnCheckout: turnovers.includes(chainEnd),
         isExtensionAvailable: (() => {
-          for (let d = opts.stay!.checkout; d < windowEnd; d = addDays(d, 1)) if (isNightOccupied(base, d)) return false;
+          for (let d = chainEnd; d < windowEnd; d = addDays(d, 1)) if (isNightOccupied(base, d)) return false;
           return true;
         })(),
+        ...(own.length ? { consecutiveOwn: own, continuousFrom: chainStart, continuousUntil: chainEnd } : {}),
       }
     : null;
   const mentionedDates = [...new Set(opts.mentionedDates ?? [])]
@@ -428,7 +463,8 @@ export function findCalendarCollisions(
       const night = EXIT_BEFORE.test(before) ? addDays(date, -1) : date;
       // só o que foi consultado: fora da janela não se afirma nada (nem colisão)
       if (night < occ.windowStart || night > occ.windowEnd) continue;
-      if (isNightOccupied(occ, night)) out.add(night);
+      // noite de reserva consecutiva do próprio hóspede: falar dela (continuidade) não é sugerir noite de terceiro
+      if (occ.occupiedRanges.some((r) => !r.sameGuest && r.checkin <= night && night < r.checkout)) out.add(night);
     }
   }
   return [...out].sort();
@@ -480,7 +516,7 @@ export function calendarFactValue(occ: PropertyCalendarOccupancy): Record<string
     intervalos_ocupados: occ.occupiedRanges.map((r) => ({
       entrada: r.checkin,
       saida: r.checkout,
-      tipo: r.status === "confirmed" ? "reserva_confirmada" : "bloqueio",
+      tipo: r.sameGuest ? "reserva_consecutiva_do_mesmo_hospede" : r.status === "confirmed" ? "reserva_confirmada" : "bloqueio",
     })),
     dias_com_outro_checkin: [...occ.sameDayTurnovers],
     ...(occ.stay
@@ -491,6 +527,12 @@ export function calendarFactValue(occ: PropertyCalendarOccupancy): Record<string
             outra_saida_no_dia_da_entrada: occ.stay.sameDayDepartureOnCheckin,
             outra_entrada_no_dia_da_saida: occ.stay.sameDayArrivalOnCheckout,
             prorrogacao_livre: occ.stay.isExtensionAvailable,
+            ...(occ.stay.consecutiveOwn?.length
+              ? {
+                  reservas_consecutivas_do_mesmo_hospede: occ.stay.consecutiveOwn.map((r) => ({ entrada: r.checkin, saida: r.checkout })),
+                  estadia_continua: { de: occ.stay.continuousFrom, ate: occ.stay.continuousUntil },
+                }
+              : {}),
           },
         }
       : {}),
