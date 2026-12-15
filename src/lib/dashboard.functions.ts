@@ -1,4 +1,9 @@
 import { resolveReservationIdentity, RESERVATION_IDENTITY_COLUMNS } from "@/lib/reservation-identity";
+import {
+  NO_SHOW_PAIR_PROBE,
+  NO_SHOW_PAIR_STATUSES,
+  uniqueLiveReservationId,
+} from "@/lib/no-show-pairing";
 import { noShowBlocksCheckin } from "@/lib/no-show-block";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -2258,13 +2263,15 @@ export const markNoShow = createServerFn({ method: "POST" })
      */
     if (checkinDate) {
       if (!data.reservationId) {
+        // M7.1 Op F3: só reserva viva e só se for a única do dia (cancelada/duplicada nunca recebe o no-show).
         const { data: res } = await context.supabase
           .from("property_reservations")
-          .select("id")
+          .select("id, status")
           .eq("property_id", propertyId)
           .eq("checkin_date", checkinDate)
-          .limit(1);
-        const found = (res?.[0] as { id: string } | undefined)?.id;
+          .in("status", [...NO_SHOW_PAIR_STATUSES])
+          .limit(NO_SHOW_PAIR_PROBE);
+        const found = uniqueLiveReservationId(res as never);
         if (found) data = { ...data, reservationId: found };
       }
       if (!data.logId) {
