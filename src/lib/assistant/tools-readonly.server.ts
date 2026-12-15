@@ -4,6 +4,7 @@
 // selecionadas. Nenhuma importa o cliente administrativo (`assistant-governance.test.ts` confere).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import { withPiiRedaction } from "./pii-redaction";
+import { fromDbError, hitLimit, TRUNCATION_NOTE } from "./tool-errors";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { buildDisputeDossier } from "./dispute-dossier";
@@ -175,11 +176,20 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .lte("due_date", ate)
             .limit(1000),
         ]);
-        if (res.error) return { erro: "Não consegui ler as reservas agora." };
+        if (res.error) return fromDbError(res.error, "leitura", "as reservas");
         const rec = reconcileProperty((res.data ?? []) as ReconcileReservation[]);
         const lanc = ledgerTotals(
-          (led.data ?? []) as Array<{ direction: string; amount: number; paid_at: string | null }>,
+          (led.error ? [] : (led.data ?? [])) as Array<{
+            direction: string;
+            amount: number;
+            paid_at: string | null;
+          }>,
         );
+        // Antes, falha no livro-caixa virava "zero despesas" em silêncio e o repasse saía maior que o real.
+        const avisosLeitura = [
+          ...(led.error ? ["não consegui ler o livro-caixa: despesas não incluídas"] : []),
+          ...(hitLimit(res.data, 1000) || hitLimit(led.data, 1000) ? [TRUNCATION_NOTE] : []),
+        ];
         const pctRaw = args.taxaGestaoPct;
         const pct =
           pctRaw == null ||
@@ -195,7 +205,16 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           ...rec,
           lancamentosLocais: lanc,
           repasse,
-          fechaSemDiscrepancia: rec.discrepancias.length === 0 && repasse.pendencias.length === 0,
+          fechaSemDiscrepancia:
+            rec.discrepancias.length === 0 &&
+            repasse.pendencias.length === 0 &&
+            avisosLeitura.length === 0,
+          ...(avisosLeitura.length
+            ? {
+                avisos: avisosLeitura,
+                truncado: avisosLeitura.includes(TRUNCATION_NOTE) || undefined,
+              }
+            : {}),
           premissas: [
             "diárias brutas = valor da reserva gravado (confirmadas e concluídas, check-in no período)",
             "taxa de gestão incide sobre as diárias brutas; livro-caixa filtrado por vencimento no período",
@@ -291,7 +310,11 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .gte("checkout_date", de)
             .limit(3000);
           if (r.error) lacunas.push("não consegui ler a ocupação");
-          else stays = r.data ?? [];
+          else {
+            stays = r.data ?? [];
+            if (hitLimit(stays, 3000))
+              lacunas.push("muitas reservas: a ocupação pode estar incompleta");
+          }
         }
         const occ = occupancyByProperty(stays, alvo, de, ate);
         const porEndereco = new Map<string, number>();
@@ -362,7 +385,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .limit(5000),
           db.from("properties").select("id, name").in("id", ids).limit(500),
         ]);
-        if (res.error) return { erro: "Não consegui ler as reservas agora." };
+        if (res.error) return fromDbError(res.error, "leitura", "as reservas");
+        const cortado = hitLimit(res.data, 5000) || hitLimit(led.data, 5000);
         const names = new Map<string, string>(
           ((props.data ?? []) as Array<{ id: string; name: string | null }>).map((p) => [
             p.id,
@@ -391,7 +415,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           avisos: [
             ...out.avisos,
             ...(led.error ? ["não consegui ler o livro-caixa: despesas não incluídas"] : []),
+            ...(cortado ? [TRUNCATION_NOTE] : []),
           ],
+          ...(cortado ? { truncado: true } : {}),
           premissas: [
             "diárias brutas = valor das reservas confirmadas e concluídas com check-in no período",
             "livro-caixa filtrado por vencimento no período; taxa de gestão incide sobre as diárias brutas",
@@ -459,11 +485,12 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
       ),
       execute: async (args) => {
         const rid = String(args.reservationId ?? "");
-        const { data: res } = await db
+        const { data: res, error: resErr } = await db
           .from("property_reservations")
           .select("id, property_id, checkin_date, checkout_date, guest_hint")
           .eq("id", rid)
           .maybeSingle();
+        if (resErr) return fromDbError(resErr, "leitura", "a reserva");
         if (!res || !visible.has(res.property_id)) return notVisible;
         const [prop, recs, tks, exps] = await Promise.all([
           db.from("properties").select("name").eq("id", res.property_id).maybeSingle(),
@@ -488,6 +515,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .lte("due_date", res.checkout_date)
             .limit(100),
         ]);
+        // Sem os registros não há dossiê: fotos ausentes por falha de leitura virariam "estado não comprovado".
+        if (recs.error) return fromDbError(recs.error, "leitura", "os registros da estadia");
         const rows = (recs.data ?? []) as Array<{
           id: string;
           kind: string;
@@ -540,8 +569,20 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
               ? Number(args.valorReivindicado)
               : null,
         });
+        // Seção que não pôde ser lida vira lacuna de leitura, nunca "não existe".
+        const falhas = [
+          ...(tks.error ? ["não consegui ler as pendências da estadia: seção não confirmada"] : []),
+          ...(exps.error ? ["não consegui ler as despesas do período: seção não confirmada"] : []),
+          ...(prop.error ? ["não consegui ler o nome do imóvel"] : []),
+        ];
+        const lacunas = [
+          ...falhas,
+          ...dossie.lacunas.filter((l) => !(exps.error && l.startsWith("sem despesa"))),
+        ];
         return {
           ...dossie,
+          lacunas,
+          ...(falhas.length ? { completo: false } : {}),
           orientacao:
             "Apresente as lacunas antes do rascunho. O envio é feito pela pessoa na Central de Resolução do Airbnb.",
         };
@@ -566,6 +607,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
                 .limit(500)
             : Promise.resolve({ data: [] }),
         ]);
+        if (accounts.error) return fromDbError(accounts.error, "leitura", "as contas do Airbnb");
+        const listingsError = "error" in listings ? listings.error : null;
         const acc = (accounts.data ?? []) as Array<{
           status: string;
           disconnected_at: string | null;
@@ -576,9 +619,14 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           resumo: {
             contasAtivas: acc.filter((a) => !a.disconnected_at).length,
             contasDesconectadas: acc.filter((a) => a.disconnected_at).length,
-            anuncios: lst.length,
-            anunciosComIaLigada: lst.filter((l) => l.airbnb_ai_enabled).length,
+            anuncios: listingsError ? null : lst.length,
+            anunciosComIaLigada: listingsError
+              ? null
+              : lst.filter((l) => l.airbnb_ai_enabled).length,
           },
+          ...(listingsError
+            ? { lacunas: ["não consegui ler os anúncios: contagem de anúncios não confirmada"] }
+            : {}),
           orientacao: acc.length ? undefined : NO_ACCESS_HINT,
         };
       },
@@ -634,11 +682,12 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         const id = String(args.propertyId ?? "");
         if (!visible.has(id)) return notVisible;
         const days = Math.min(7, Math.max(1, Number(args.dias) || 3));
-        const { data } = await db
+        const { data, error: propErr } = await db
           .from("properties")
           .select("name, lat, lng")
           .eq("id", id)
           .maybeSingle();
+        if (propErr) return fromDbError(propErr, "leitura", "o cadastro do imóvel");
         const p = data as { name: string; lat: number | null; lng: number | null } | null;
         if (!p) return notVisible;
         if (p.lat == null || p.lng == null)

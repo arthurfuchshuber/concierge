@@ -33,6 +33,7 @@ import {
 } from "@/lib/assistant/budget";
 import { looksLikeAction, maxStepsFor, reasoningFor } from "@/lib/assistant/reasoning";
 import { runToolWithTimeout } from "@/lib/assistant/tool-timeout";
+import { normalizeToolResult } from "@/lib/assistant/tool-errors";
 
 /** Retomada pedida para uma pergunta que não existe, não é desta pessoa ou não é desta conversa. */
 const RESUME_NOT_FOUND = "Não encontrei essa pergunta para continuar. Pode mandar de novo?";
@@ -291,7 +292,14 @@ export async function runAssistantTurn(params: {
         } else {
           acceptedPrepared = prepared.current;
         }
-        return out.value;
+        // Contrato único de erro (M7.1 Operational F1): todo `{ erro }` chega ao modelo com `codigo` e `orientacao`.
+        const value = normalizeToolResult(out.value);
+        if (value !== out.value)
+          console.warn("[assistant-run] ferramenta com erro", {
+            tool: t.name,
+            codigo: (value as { codigo?: string }).codigo,
+          });
+        return value;
       },
     }));
 
