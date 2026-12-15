@@ -12,8 +12,8 @@
  *   dois problemas (nenhum problema anterior some do chamado).
  * - Urgência de chamado aberto nunca é rebaixada; `handoff_at` do chamado original é mantido.
  * - Na dúvida (leitura falhou, motivo vazio/genérico, horário ilegível) ⇒ chamado novo / problema diferente: avisa.
- * - Turnos simultâneos: a gravação é condicionada ao `handoff_at` lido (compare-and-swap); se outro turno gravou
- *   antes, relê e replaneja, para não sair push duplicado.
+ * - Turnos simultâneos: a gravação é condicionada ao estado COMPLETO lido (status, handoff_at, handoff_urgency,
+ *   handoff_reason); se outro turno gravou antes, relê e replaneja, para não sair push duplicado nem motivo perdido.
  *
  * Não reduz autonomia: a IA segue respondendo o hóspede normalmente; muda só o número de alertas à equipe.
  */
@@ -235,13 +235,19 @@ export async function applyHandoffAlert(
     const prev = await readOpenHandoff(client, input.conversationId);
     const plan = planHandoffAlert(prev, input.reason, input.urgency, now());
     if (!prev) {
+      let outcome: string;
       try {
-        await base(plan).neq("status", "needs_human");
-      } catch {
-        /* sem gravação: o push ainda sai */
+        const { data, error } = await base(plan).neq("status", "needs_human").select("id");
+        outcome = error
+          ? `gravação falhou: ${String(error.message ?? error)}; a conversa pode estar fora da fila`
+          : Array.isArray(data) && data.length > 0
+            ? "chamado aberto"
+            : "nenhuma linha atualizada (chamado já aberto, conversa assumida ou inexistente); chamado não confirmado";
+      } catch (e) {
+        outcome = `gravação falhou: ${String(e)}; a conversa pode estar fora da fila`;
       }
       log(
-        `[handoff-alert] leitura do chamado falhou (${input.conversationId}); alerta enviado sem sobrescrever chamado aberto`,
+        `[handoff-alert] leitura do chamado falhou (${input.conversationId}); alerta enviado; ${outcome}`,
       );
       return { ...plan, push: true };
     }

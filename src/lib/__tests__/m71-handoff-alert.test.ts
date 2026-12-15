@@ -377,6 +377,32 @@ describe("applyHandoffAlert (gravação condicionada ao estado completo)", () =>
     expect(db.logs.join(" ")).toMatch(/leitura do chamado falhou/);
   });
 
+  it("leitura e gravação falharam: avisa e registra que o chamado não foi confirmado", async () => {
+    const db = fakeDb(fresh(), { failRead: true, failUpdate: true });
+    const p = await applyHandoffAlert(db.client, {
+      conversationId: "c1",
+      reason: CHUVEIRO[0],
+      urgency: "high",
+      now: () => NOW,
+      log: db.log,
+    });
+    expect(p.push).toBe(true);
+    expect(db.row.status).toBe("ai");
+    expect(db.logs.join(" ")).toMatch(/gravação falhou.*fora da fila/);
+  });
+
+  it("leitura falhou e nenhuma linha atualizada: registra chamado não confirmado", async () => {
+    const db = fakeDb(open(ESGOTO[0]) as Row, { failRead: true });
+    await applyHandoffAlert(db.client, {
+      conversationId: "c1",
+      reason: CHUVEIRO[0],
+      urgency: "high",
+      now: () => NOW,
+      log: db.log,
+    });
+    expect(db.logs.join(" ")).toMatch(/nenhuma linha atualizada/);
+  });
+
   it("leitura falhou sem chamado aberto: abre o chamado e avisa", async () => {
     const db = fakeDb(fresh(), { failRead: true });
     const p = await applyHandoffAlert(db.client, {
