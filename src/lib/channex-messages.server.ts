@@ -889,18 +889,11 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
       ? "Não foi possível confirmar quem está atendendo — responder ao hóspede."
       : ai?.handoffReason ?? NO_AI_HANDOFF_REASON;
     const urgency = unknownState ? "normal" : ai?.handoffUrgency ?? null;
-    await admin
-      .from("property_chat_conversations")
-      .update({
-        status: "needs_human",
-        handoff_reason: reason,
-        handoff_urgency: urgency,
-        handoff_at: new Date().toISOString(),
-      })
-      .eq("id", p.convId)
-      // nunca rebaixa uma conversa que um atendente acabou de assumir (corrida com o anfitrião/painel)
-      .neq("status", "assigned");
-    try {
+    // Um alerta por problema aberto (M7.1 Guest F3): mesmo problema ainda aguardando a equipe ⇒ só atualiza;
+    // problema diferente ou urgência maior ⇒ avisa. Nunca rebaixa uma conversa que um atendente acabou de assumir.
+    const { applyHandoffAlert } = await import("@/lib/handoff-alert");
+    const plan = await applyHandoffAlert(admin, { conversationId: p.convId, reason, urgency, excludeAssigned: true });
+    if (plan.push) try {
       const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
       const userIds = await getPropertyNotifiableUsers(admin, p.propertyId);
       await sendHandoffPush(admin, {
@@ -911,7 +904,7 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
         guestMessage: p.guestContent,
         checkinDate: null,
         reason,
-        urgency,
+        urgency: plan.urgency,
       });
     } catch (e) {
       console.error("[channex-messages] push de handoff falhou", e);

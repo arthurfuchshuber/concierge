@@ -290,17 +290,15 @@ async function runGuideChat(
     const reason = ai?.handoffReason ?? NO_AI_HANDOFF_REASON;
     const urgency = ai?.handoffUrgency ?? null;
     if (handoffTriggered) {
-      await supabaseAdmin
-        .from("property_chat_conversations")
-        .update({
-          status: "needs_human",
-          ai_paused: false,
-          handoff_reason: reason,
-          handoff_urgency: urgency,
-          handoff_at: new Date().toISOString(),
-        })
-        .eq("id", conversationId);
-      if (!body.demo) try {
+      // Um alerta por problema aberto (M7.1 Guest F3): ver `applyHandoffAlert`.
+      const { applyHandoffAlert } = await import("@/lib/handoff-alert");
+      const plan = await applyHandoffAlert(supabaseAdmin, {
+        conversationId,
+        reason,
+        urgency,
+        extra: { ai_paused: false },
+      });
+      if (!body.demo && plan.push) try {
         const { getPropertyNotifiableUsers, sendHandoffPush } =
           await import("@/lib/handoff.server");
         const userIds = await getPropertyNotifiableUsers(supabaseAdmin, prop.id);
@@ -323,7 +321,7 @@ async function runGuideChat(
           guestMessage: body.message,
           checkinDate: accessLog?.checkin_date ?? null,
           reason,
-          urgency,
+          urgency: plan.urgency,
         });
       } catch (e) {
         console.error("Handoff push failed", e);
