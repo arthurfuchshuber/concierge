@@ -1,7 +1,7 @@
 import { SituationOutboxRunner } from "@/components/dashboard/SituationOutboxRunner";
 import { StageOutboxRunner } from "@/components/dashboard/StageOutboxRunner";
 import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LogOut, LayoutDashboard, Settings2, Menu, Users, Shield, Star, Headphones, Wrench, Home, Contact, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap } from "lucide-react";
+import { LogOut, LayoutDashboard, Settings2, Menu, Users, Headphones, Wrench, Home, Contact, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap, Building2, Compass, Sparkles } from "lucide-react";
 import conciergeLogo from "@/assets/concierge-logo.png";
 import { ABRIR_MENU_EVENT } from "@/components/ui/tela-cheia-top";
 import { LiveSync, useFallbackInterval } from "@/components/LiveSync";
@@ -54,16 +54,15 @@ export const Route = createFileRoute("/_authenticated/admin")({
 const baseNav = [
   { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: false },
   { to: "/admin/guias", label: "Guias Digitais", icon: Home, exact: false },
-  { to: "/admin/proprietarios", label: "Proprietários", icon: Contact, exact: false },
   { to: "/admin/hospedes", label: "Hóspedes", icon: Users, exact: false },
   { to: "/admin/prestadores", label: "Prestadores", icon: Wrench, exact: false },
-  
+  { to: "/admin/proprietarios", label: "Proprietários", icon: Contact, exact: false },
 ] as const;
 /**
  * MENU LATERAL COM LISTAS EXPANSIVAS (mockups D/E aprovados no canvas,
  * 10/10/2026): grupos com um "+" (vira "−" aberto); só UM grupo fica aberto
  * por vez; clicar no título ou no "+" abre/fecha. O grupo da página atual
- * abre sozinho. Itens soltos (Guias Digitais, Atendimento, Administrativo)
+ * abre sozinho. Itens soltos (Chat Atendimento, Acomodações, Administrativo)
  * continuam links simples.
  */
 /** Filho do menu ativo? `except`: caminhos com item próprio que não contam. */
@@ -89,23 +88,47 @@ const SIDEBAR_GROUPS = [
     ],
   },
   {
-    key: "stakeholders",
-    label: "Stakeholders",
+    // "Envolvidos" (15/12/2026) substitui o antigo rótulo "Stakeholders".
+    key: "envolvidos",
+    label: "Envolvidos",
     icon: Contact,
     children: [
-      { to: "/admin/proprietarios", label: "Proprietários", exact: false },
       { to: "/admin/hospedes", label: "Hóspedes", exact: false },
       { to: "/admin/prestadores", label: "Prestadores", exact: false },
+      { to: "/admin/proprietarios", label: "Proprietários", exact: false },
       // Equipe (Fase 2, 07/12/2026): página de membros e permissões, só para quem tem `tenant.administrativo.permissoes`.
       { to: "/admin/equipe", label: "Equipe", exact: false },
     ],
   },
+  {
+    key: "guias_grupo",
+    label: "Guias Digitais",
+    icon: Compass,
+    children: [
+      { to: "/admin/guias", label: "Guias Digitais", exact: false },
+      // Recomendações: permissão `admin.recomendacoes-sigma` (Admin SaaS); some para quem não a tem.
+      { to: "/admin/recomendacoes-sigma", label: "Recomendações", exact: false },
+    ],
+  },
+  {
+    key: "ia_grupo",
+    label: "Inteligência Artificial",
+    icon: Sparkles,
+    children: [{ to: "/admin/aprendizados", label: "Aprendizados", exact: false }],
+  },
 ] as const;
-/** Ordem do menu (22/10/2026): Dashboard, Stakeholders, Guias Digitais, Atendimento, Administrativo. */
-const SIDEBAR_ORDER = ["group:dashboard", "group:stakeholders", "/admin/guias", "/admin/atendimento", "/admin/aprendizados", "/admin/administrativo"] as const;
-
-const adminOnlyNav = [
-  { to: "/admin/recomendacoes-sigma", label: "Recomendações", icon: Star, exact: false },
+/**
+ * Ordem do menu (15/12/2026): Dashboard, Envolvidos, Chat Atendimento, Acomodações, Guias Digitais,
+ * Inteligência Artificial, Administrativo.
+ */
+const SIDEBAR_ORDER = [
+  "group:dashboard",
+  "group:envolvidos",
+  "/admin/atendimento",
+  "/admin/acomodacoes",
+  "group:guias_grupo",
+  "group:ia_grupo",
+  "/admin/administrativo",
 ] as const;
 
 
@@ -114,13 +137,13 @@ const adminOnlyNav = [
 // Rótulos curtos pro menu inferior mobile — a barra é apertada, então só ali
 // (nunca na sidebar desktop nem na gaveta mobile, que têm espaço de sobra)
 // usa-se uma versão encurtada do nome real da seção.
-/** Páginas que dividem o botão "Stakeholders" da barra inferior mobile. */
-const BOTTOM_NAV_PEOPLE_PATHS: string[] = ["/admin/proprietarios", "/admin/prestadores"];
+/** Páginas que dividem o botão "Envolvidos" da barra inferior mobile. */
+const BOTTOM_NAV_PEOPLE_PATHS: string[] = ["/admin/hospedes", "/admin/prestadores", "/admin/proprietarios"];
 const PEOPLE_MENU_WIDTH = 208;
 
 const BOTTOM_NAV_SHORT_LABEL: Record<string, string> = {
+  "Chat Atendimento": "Chat",
   "Guias Digitais": "Guias",
-  "Atendimento": "Suporte",
   "Administrativo": "Config.",
 };
 
@@ -183,7 +206,8 @@ function AdminLayout() {
   const { resolving: resolvingAccount, awaitingAccountChoice } = useActiveAccount();
   const navAll = [
     ...baseNav,
-    { to: "/admin/atendimento", label: "Atendimento", icon: Headphones, exact: false, badge: pending.data?.count ?? 0 },
+    { to: "/admin/atendimento", label: "Chat Atendimento", icon: Headphones, exact: false, badge: pending.data?.count ?? 0 },
+    { to: "/admin/acomodacoes", label: "Acomodações", icon: Building2, exact: false },
     { to: "/admin/aprendizados", label: "Aprendizados", icon: GraduationCap, exact: false },
     { to: "/admin/administrativo", label: "Administrativo", icon: Settings2, exact: false },
   ] as const;
@@ -196,15 +220,15 @@ function AdminLayout() {
     });
 
   /**
-   * Barra inferior (mobile): no máximo 5 destinos — Dashboard, Guias,
-   * Pessoas, IA e Suporte, como no mockup. "Administrativo" continua na
-   * gaveta lateral; 6 itens não cabem numa tela de 390px sem virar rótulo
-   * cortado.
+   * Barra inferior (mobile): no máximo 5 botões, para nunca cortar nem estourar 390px. Hoje são 4:
+   * Dashboard, Envolvidos (Hóspedes, Prestadores e Proprietários num botão só), Guias e Chat. O resto
+   * (Acomodações, Inteligência Artificial, Administrativo) fica na gaveta lateral.
    */
   const BOTTOM_NAV_PATHS = [
     "/admin/dashboard",
-    "/admin/proprietarios",
+    "/admin/hospedes",
     "/admin/prestadores",
+    "/admin/proprietarios",
     "/admin/guias",
     "/admin/atendimento",
   ];
@@ -224,9 +248,9 @@ function AdminLayout() {
   if (navSettled || stableBottomNavRef.current.length === 0) stableBottomNavRef.current = liveBottomNav;
   const bottomNav = navSettled ? liveBottomNav : stableBottomNavRef.current;
   /**
-   * PROPRIETÁRIOS + PRESTADORES = UM BOTÃO SÓ (pedido explícito, 29/10/2026): na barra
-   * inferior mobile os dois viram "Stakeholders", que abre um menu pequeno com as duas
-   * páginas. Se a pessoa só tem acesso a uma delas, o botão leva direto a ela.
+   * HÓSPEDES + PRESTADORES + PROPRIETÁRIOS = UM BOTÃO SÓ (29/10/2026; Hóspedes entrou em 15/12/2026):
+   * na barra inferior mobile viram "Envolvidos", que abre um menu pequeno com as páginas liberadas.
+   * Se a pessoa só tem acesso a uma delas, o botão leva direto a ela.
    */
   const bottomEntries = bottomNav.reduce<
     Array<
@@ -420,8 +444,11 @@ function AdminLayout() {
           ))}
           {SIDEBAR_ORDER.map((entry) => {
             const canSee = (to: string) => {
-              if (awaitingAccountChoice) return false;
               const permission = permissionForPath(to);
+              // Páginas do Admin SaaS (ex.: Recomendações, dentro de "Guias Digitais") valem mesmo sem cliente
+              // escolhido, como antes na seção "Admin SaaS".
+              if (permission?.startsWith("admin.")) return isAdmin || areaAccess.can(permission);
+              if (awaitingAccountChoice) return false;
               return !permission || areaAccess.can(permission);
             };
             if (entry.startsWith("group:")) {
@@ -502,7 +529,7 @@ function AdminLayout() {
                                 className="absolute -left-[15px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-[3px] bg-gradient-to-b from-brand-purple to-brand-magenta"
                               />
                             )}
-                            {c.label}
+                            <span className="truncate">{c.label}</span>
                           </Link>
                         );
                       })}
@@ -557,37 +584,6 @@ function AdminLayout() {
             );
           })}
 
-          {isAdmin && (
-            <div className="pt-6 mt-2 border-t border-border/60">
-              {!collapsed && (
-                <div className="px-3 pb-2 flex items-center gap-2 ds-eyebrow">
-                  <Shield className="size-3" /> Admin SaaS
-                </div>
-              )}
-              {adminOnlyNav.map((item) => {
-                const active = pathname.startsWith(item.to);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.label}
-                    to={item.to}
-                    title={collapsed ? item.label : undefined}
-                    className={`relative flex items-center gap-3 rounded-xl px-3.5 py-0 h-[var(--nav-h)] text-sm transition-colors ${collapsed ? "justify-center" : ""} ${
-                      active
-                        ? "bg-accent/10 font-bold text-foreground"
-                        : "font-semibold text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-                    }`}
-                  >
-                    <Icon
-                      className={`size-4 shrink-0 ${active ? "text-accent" : ""}`}
-                      strokeWidth={2}
-                    />
-                    {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                  </Link>
-                );
-              })}
-            </div>
-          )}
         </nav>
 
         <div className={`border-t border-border p-3 space-y-2 shrink-0 ${collapsed ? "flex flex-col items-center" : ""}`}>
@@ -722,7 +718,7 @@ function AdminLayout() {
                         peopleActive ? "font-extrabold text-foreground" : "font-semibold ds-faint"
                       }`}
                     >
-                      Stakeholders
+                      Envolvidos
                     </span>
                   </>
                 );

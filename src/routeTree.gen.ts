@@ -29,6 +29,7 @@ import { Route as ApiFiscalConnectionRouteImport } from './routes/api/fiscal-con
 import { Route as GSlugRouteImport } from './routes/g.$slug'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as AuthenticatedAdminAcomodacoesRouteImport } from './routes/_authenticated/admin.acomodacoes'
 import { Route as AuthenticatedAdminAdministrativoRouteImport } from './routes/_authenticated/admin.administrativo'
 import { Route as AuthenticatedAdminAprendizadosRouteImport } from './routes/_authenticated/admin.aprendizados'
 import { Route as AuthenticatedAdminAssinaturaRouteImport } from './routes/_authenticated/admin.assinatura'
@@ -193,6 +194,12 @@ const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminAcomodacoesRoute =
+  AuthenticatedAdminAcomodacoesRouteImport.update({
+    id: '/acomodacoes',
+    path: '/acomodacoes',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminAdministrativoRoute =
   AuthenticatedAdminAdministrativoRouteImport.update({
     id: '/administrativo',
@@ -571,6 +578,7 @@ export interface FileRoutesByFullPath {
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
   '/g/$slug': typeof GSlugRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/admin/acomodacoes': typeof AuthenticatedAdminAcomodacoesRoute
   '/admin/administrativo': typeof AuthenticatedAdminAdministrativoRoute
   '/admin/aprendizados': typeof AuthenticatedAdminAprendizadosRoute
   '/admin/assinatura': typeof AuthenticatedAdminAssinaturaRoute
@@ -653,6 +661,7 @@ export interface FileRoutesByTo {
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/admin/acomodacoes': typeof AuthenticatedAdminAcomodacoesRoute
   '/admin/administrativo': typeof AuthenticatedAdminAdministrativoRoute
   '/admin/aprendizados': typeof AuthenticatedAdminAprendizadosRoute
   '/admin/assinatura': typeof AuthenticatedAdminAssinaturaRoute
@@ -738,6 +747,7 @@ export interface FileRoutesById {
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
   '/g/$slug': typeof GSlugRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/_authenticated/admin/acomodacoes': typeof AuthenticatedAdminAcomodacoesRoute
   '/_authenticated/admin/administrativo': typeof AuthenticatedAdminAdministrativoRoute
   '/_authenticated/admin/aprendizados': typeof AuthenticatedAdminAprendizadosRoute
   '/_authenticated/admin/assinatura': typeof AuthenticatedAdminAssinaturaRoute
@@ -824,6 +834,7 @@ export interface FileRouteTypes {
     | '/api/fiscal-connection'
     | '/g/$slug'
     | '/.lovable/oauth/consent'
+    | '/admin/acomodacoes'
     | '/admin/administrativo'
     | '/admin/aprendizados'
     | '/admin/assinatura'
@@ -906,6 +917,7 @@ export interface FileRouteTypes {
     | '/api/assistant-stream'
     | '/api/fiscal-connection'
     | '/.lovable/oauth/consent'
+    | '/admin/acomodacoes'
     | '/admin/administrativo'
     | '/admin/aprendizados'
     | '/admin/assinatura'
@@ -990,6 +1002,7 @@ export interface FileRouteTypes {
     | '/api/fiscal-connection'
     | '/g/$slug'
     | '/.lovable/oauth/consent'
+    | '/_authenticated/admin/acomodacoes'
     | '/_authenticated/admin/administrativo'
     | '/_authenticated/admin/aprendizados'
     | '/_authenticated/admin/assinatura'
@@ -1255,6 +1268,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/acomodacoes': {
+      id: '/_authenticated/admin/acomodacoes'
+      path: '/acomodacoes'
+      fullPath: '/admin/acomodacoes'
+      preLoaderRoute: typeof AuthenticatedAdminAcomodacoesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/administrativo': {
@@ -1732,6 +1752,7 @@ const AuthenticatedAdminDashboardRouteWithChildren =
   )
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminAcomodacoesRoute: typeof AuthenticatedAdminAcomodacoesRoute
   AuthenticatedAdminAdministrativoRoute: typeof AuthenticatedAdminAdministrativoRoute
   AuthenticatedAdminAprendizadosRoute: typeof AuthenticatedAdminAprendizadosRoute
   AuthenticatedAdminAssinaturaRoute: typeof AuthenticatedAdminAssinaturaRoute
@@ -1752,6 +1773,7 @@ interface AuthenticatedAdminRouteChildren {
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminAcomodacoesRoute: AuthenticatedAdminAcomodacoesRoute,
   AuthenticatedAdminAdministrativoRoute: AuthenticatedAdminAdministrativoRoute,
   AuthenticatedAdminAprendizadosRoute: AuthenticatedAdminAprendizadosRoute,
   AuthenticatedAdminAssinaturaRoute: AuthenticatedAdminAssinaturaRoute,
@@ -1869,13 +1891,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
