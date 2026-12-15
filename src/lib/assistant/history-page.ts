@@ -6,7 +6,7 @@
  *   nunca mais apareceria. O grupo do horário mais antigo da página é carregado inteiro.
  * - Pergunta sem resposta gravada: `running` ou `interrupted` (só leitura; ver `turnStatus`).
  */
-import { sortAssistantMessages, turnStatus } from "./turn-trace";
+import { findAnswerFor, sortAssistantMessages, turnStatus } from "./turn-trace";
 
 export interface HistoryRow {
   id: string;
@@ -43,11 +43,11 @@ export async function buildHistoryPage(p: {
   const turnStatusById = new Map<string, "running" | "interrupted">();
   rows.forEach((r, i) => {
     if (r.role !== "user" || !r.meta?.["turn"]) return;
-    // página antiga: a resposta da última pergunta pode estar na página mais nova, já carregada
-    if (p.before && i === rows.length - 1) return;
-    const next = rows[i + 1];
-    const answer = next && next.role === "assistant" ? { meta: next.meta } : null;
-    const st = turnStatus({ meta: r.meta }, answer, p.nowMs);
+    // mesma regra da retomada: a resposta é a que declara esta pergunta (ou, no legado, a imediatamente seguinte)
+    const answer = findAnswerFor(r.id, rows.slice(i + 1));
+    // página antiga sem a resposta: ela pode estar numa página mais nova, já carregada; não julga
+    if (!answer && p.before) return;
+    const st = turnStatus({ meta: r.meta }, answer ? { meta: answer.meta } : null, p.nowMs);
     if (st === "running" || st === "interrupted") turnStatusById.set(r.id, st);
   });
   return { rows, hasMore, turnStatusById };

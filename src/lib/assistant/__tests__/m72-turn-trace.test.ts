@@ -549,3 +549,52 @@ describe("A1/A4: página do histórico", () => {
     expect(built.turnStatusById.size).toBe(0);
   });
 });
+
+describe("A4 rodada 3: estado no histórico usa o mesmo pareamento da retomada", () => {
+  const row = (
+    id: string,
+    role: string,
+    ts: string,
+    meta: Record<string, unknown> | null = null,
+  ): HistoryRow => ({
+    id,
+    thread_id: "th",
+    role,
+    content: id,
+    meta,
+    created_at: ts,
+  });
+  it("Q1, Q2, A1(Q1), A2(Q2): nenhuma pergunta fica como interrompida", async () => {
+    const T = (s: number) => `2026-12-15T16:00:0${s}.000001+00:00`;
+    const raw = [
+      row("A2", "assistant", T(4), { turn: { state: "completed", questionId: "Q2" } }),
+      row("A1", "assistant", T(3), { turn: { state: "completed", questionId: "Q1" } }),
+      row("Q2", "user", T(2), startedTurnMeta(0)),
+      row("Q1", "user", T(1), startedTurnMeta(0)),
+    ];
+    const built = await buildHistoryPage({
+      raw,
+      pageSize: 10,
+      before: null,
+      nowMs: 10 ** 13,
+      loadTie: async () => [],
+    });
+    expect(built.turnStatusById.size).toBe(0);
+  });
+  it("Q1, Q2, A2(Q2): só Q1 fica interrompida", async () => {
+    const T = (s: number) => `2026-12-15T16:00:0${s}.000001+00:00`;
+    const raw = [
+      row("A2", "assistant", T(3), { turn: { state: "completed", questionId: "Q2" } }),
+      row("Q2", "user", T(2), startedTurnMeta(0)),
+      row("Q1", "user", T(1), startedTurnMeta(0)),
+    ];
+    const built = await buildHistoryPage({
+      raw,
+      pageSize: 10,
+      before: null,
+      nowMs: 10 ** 13,
+      loadTie: async () => [],
+    });
+    expect([...built.turnStatusById.entries()]).toEqual([["Q1", "interrupted"]]);
+  });
+});
