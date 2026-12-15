@@ -117,8 +117,28 @@ describe("SocialAuthButtons — quarteto global Gmail, Outlook, Hotmail e Apple"
     expect(auth).not.toContain("function SocialButton");
     expect(auth).toContain('next === "/checklist" ? next');
     const ck = read("src/routes/checklist.tsx");
-    expect(ck).toContain('<SocialAuthButtons variant="list" next="/checklist"');
+    expect(ck).toMatch(/<SocialAuthButtons\s+variant="compact"\s+next="\/checklist"/);
     expect(ck).not.toContain("signInWithOAuth");
+  });
+
+  it("/checklist: login completo no padrão do /auth, com a identidade Anfitrião Sigma", () => {
+    const ck = read("src/routes/checklist.tsx");
+    expect(ck).toContain('className="flex min-h-screen flex-col bg-[#FDF9F2] dark:bg-background"');
+    expect(ck).toContain('className="flex flex-1 items-center justify-center px-6 pb-[76px]"');
+    expect(ck).toMatch(/className="ds-3d w-full max-w-\[448px\] rounded-\[32px\][^"]*border border-border/);
+    expect(ck).toContain("CheckList de Imóvel");
+    expect(ck).toContain("Acesse com sua conta Anfitrião Sigma para gerenciar os itens do seu imóvel.");
+    expect(ck).toContain(">ou</span>");
+    expect(ck).toContain("supabase.auth.signInWithPassword({ email: alvo, password })");
+    expect(ck).toContain("toast.error(friendlyAuthError(err))");
+    expect(ck).toContain('href="/termos"');
+    expect(ck).toContain('href="/privacidade"');
+    // Classes antigas da caixa flutuante saíram do código e do CSS.
+    const css = read("src/routes/checklist.css");
+    for (const cls of [".lgp", ".lgc", ".mk", ".lgt2", "ckm-login", "ckm-social"]) {
+      expect(css).not.toContain(cls);
+    }
+    expect(ck).not.toMatch(/"lgp"|"lgc"|"mk"|"lgt2"|ckm-login|ckm-social/);
     expect(read("src/routeTree.gen.ts")).toContain("'/checklist': typeof ChecklistRoute");
   });
 });

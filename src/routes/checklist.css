@@ -265,22 +265,6 @@
 .ckm .ac .hd{align-items:flex-start}.ckm .ac .hd .cv{justify-content:flex-end;margin-top:-3px}
 .ckm .tb .pf{margin-left:auto;flex:none;width:36px;height:36px;border-radius:50%;background:#F2ECF8;border:1.5px solid #D2C5E3;display:flex;align-items:center;justify-content:center;font-style:normal}
 .ckm .tb .pf svg{width:20px;height:20px;fill:none;stroke:#431171;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.ckm .lgn{max-width:520px;margin:48px auto 0}
-.ckm .lgn .sb{margin-bottom:32px}
-.ckm .lgb{display:flex;align-items:center;gap:16px;padding:16px 20px;border:1.5px solid #E7E2EE;border-radius:18px;background:#fff;margin-bottom:12px}
-.ckm .lgb .ic{flex:none;width:40px;height:40px;border-radius:12px;background:#F2ECF8;color:#431171;font:700 18px 'Sora',sans-serif;display:flex;align-items:center;justify-content:center}
-.ckm .lgb b{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ckm .lgb svg{flex:none;width:18px;height:18px;fill:none;stroke:#431171;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.ckm .lgt{margin:22px 0 0;font-size:13.5px;line-height:1.5;color:#6F6781}
-.ckm .lgp{display:flex;justify-content:center;padding:96px 24px}
-.ckm .lgc{width:440px;max-width:100%;background:#fff;border:1px solid #E7E2EE;border-radius:28px;padding:40px 36px 32px;box-shadow:0 12px 40px rgba(67,17,114,.08)}
-.ckm .lgc .mk{width:52px;height:52px;border-radius:15px;background:linear-gradient(135deg,#D700A6,#FF4700);color:#fff;font:700 26px 'Sora',sans-serif;display:flex;align-items:center;justify-content:center;margin:0 auto 18px}
-.ckm .lgc h2{font:600 30px/1.1 'Sora',sans-serif;letter-spacing:-.03em;text-align:center;margin:0;color:#120A1C}
-.ckm .lgc .ls{text-align:center;color:#6F6781;font-size:15px;line-height:1.45;margin:10px 0 28px}
-.ckm .lgb2{display:flex;align-items:center;gap:12px;height:54px;padding:0 16px;border:1.5px solid #E7E2EE;border-radius:14px;background:#fff;margin-bottom:10px}
-.ckm .lgb2 .ic{flex:none;width:28px;height:28px;border-radius:8px;background:#F2ECF8;color:#431171;font:700 14px 'Sora',sans-serif;display:flex;align-items:center;justify-content:center}
-.ckm .lgb2 b{flex:1;text-align:center;padding-right:40px;font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ckm .lgc .lgt2{text-align:center;margin:20px 0 0;font-size:12.5px;line-height:1.5;color:#6F6781}
 .ckm .em{padding:18px 0 8px;font-size:14.5px;color:#6F6781}
 .ckm .lbr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 .ckm .lbr .lb{margin:0}.ckm .lbr a{font-size:14px;font-weight:600;color:#431171}
@@ -321,11 +305,6 @@
 .ckm .pg span{font-size:12.5px}
 .ckm .ac .hd .cv{margin-top:-4px}
 .ckm .tb .pf{width:34px;height:34px}
-.ckm .lgn{margin-top:8px}
-.ckm .lgb{padding:14px 16px;gap:14px}
-.ckm .lgb b{font-size:16px}
-.ckm .lgp{padding:28px 16px}
-.ckm .lgc{padding:32px 20px 26px;border-radius:24px}
 .ckm .ac .hd{padding:16px;gap:12px}
 .ckm .ac .hd h3{font-size:18px}
 .ckm .ac .hd small{font-size:12.5px}
@@ -339,7 +318,6 @@
 /* ── ajustes de página (fora do mockup) ── */
 .ckm{min-height:100vh}
 .ckm .fr{max-width:1240px;margin:0 auto}
-.ckm.ckm-login{background:#F7F4FA}
 .ckm button{font:inherit;cursor:pointer;color:inherit}
 .ckm .ckm-load{padding:96px 16px;text-align:center;color:#6F6781}
 .ckm .tb .pfw{margin-left:auto;position:relative}
@@ -354,12 +332,5 @@
 .ckm .btn{border:0;width:auto}
 .ckm .btn:disabled{cursor:not-allowed}
 .ckm .btn.off{background:rgba(255,255,255,.14);color:rgba(255,255,255,.5)}
-.ckm button.lgb2{width:100%;text-align:left;font:inherit;color:#120A1C}
-.ckm button.lgb2:disabled{opacity:.6}
-.ckm .ckm-err{color:#7A2A44;font-size:13.5px;text-align:center;margin:8px 0 0}
-.ckm .btn,.ckm .lgb2,.ckm .sel{font-family:'DM Sans',system-ui,sans-serif}
+.ckm .btn,.ckm .sel{font-family:'DM Sans',system-ui,sans-serif}
 
-/* Login social padrão (SocialAuthButtons): a página é sempre clara, então os
-   tokens do sistema usados pelos botões ficam fixos no tema claro aqui dentro. */
-.ckm .ckm-social{--card:#fff;--foreground:#120A1C;--border:#E7E2EE;--accent:#431171;color:#120A1C}
-.ckm .ckm-social button{border-width:1.5px}

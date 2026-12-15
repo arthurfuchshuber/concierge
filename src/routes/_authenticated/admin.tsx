@@ -1,7 +1,7 @@
 import { SituationOutboxRunner } from "@/components/dashboard/SituationOutboxRunner";
 import { StageOutboxRunner } from "@/components/dashboard/StageOutboxRunner";
 import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LogOut, LayoutDashboard, Settings2, Menu, Users, Headphones, Wrench, Home, Contact, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap, Building2, Compass, Sparkles } from "lucide-react";
+import { LogOut, LayoutDashboard, Settings2, Menu, Users, Headphones, Wrench, Contact, Shield, Star, ChevronsLeft, ChevronsRight, Plus, Minus, GraduationCap, Building2, Compass, Sparkles } from "lucide-react";
 import conciergeLogo from "@/assets/concierge-logo.png";
 import { ABRIR_MENU_EVENT } from "@/components/ui/tela-cheia-top";
 import { LiveSync, useFallbackInterval } from "@/components/LiveSync";
@@ -53,7 +53,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 
 const baseNav = [
   { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: false },
-  { to: "/admin/guias", label: "Guias Digitais", icon: Home, exact: false },
+  { to: "/admin/guias", label: "Guias Digitais", icon: Compass, exact: false },
   { to: "/admin/hospedes", label: "Hóspedes", icon: Users, exact: false },
   { to: "/admin/prestadores", label: "Prestadores", icon: Wrench, exact: false },
   { to: "/admin/proprietarios", label: "Proprietários", icon: Contact, exact: false },
@@ -62,7 +62,7 @@ const baseNav = [
  * MENU LATERAL COM LISTAS EXPANSIVAS (mockups D/E aprovados no canvas,
  * 10/10/2026): grupos com um "+" (vira "−" aberto); só UM grupo fica aberto
  * por vez; clicar no título ou no "+" abre/fecha. O grupo da página atual
- * abre sozinho. Itens soltos (Chat Atendimento, Acomodações)
+ * abre sozinho. Itens soltos (Chat Atendimento, Acomodações, Guias Digitais)
  * continuam links simples.
  */
 /** Filho do menu ativo? `except`: caminhos com item próprio que não contam. */
@@ -99,16 +99,6 @@ const SIDEBAR_GROUPS = [
     ],
   },
   {
-    key: "guias_grupo",
-    label: "Guias Digitais",
-    icon: Compass,
-    children: [
-      { to: "/admin/guias", label: "Guias Digitais", exact: false },
-      // Recomendações: permissão `admin.recomendacoes-sigma` (Admin SaaS); some para quem não a tem.
-      { to: "/admin/recomendacoes-sigma", label: "Recomendações", exact: false },
-    ],
-  },
-  {
     key: "ia_grupo",
     label: "Inteligência Artificial",
     icon: Sparkles,
@@ -128,7 +118,7 @@ const SIDEBAR_GROUPS = [
   },
 ] as const;
 /**
- * Ordem do menu (15/12/2026): Dashboard, Envolvidos, Chat Atendimento, Acomodações, Guias Digitais,
+ * Ordem do menu (15/12/2026): Dashboard, Envolvidos, Chat Atendimento, Acomodações, Guias Digitais (link direto),
  * Inteligência Artificial, Administrativo (Perfil & Assinatura, Integrações, Equipe & Permissões).
  */
 const SIDEBAR_ORDER = [
@@ -136,9 +126,17 @@ const SIDEBAR_ORDER = [
   "group:envolvidos",
   "/admin/atendimento",
   "/admin/acomodacoes",
-  "group:guias_grupo",
+  "/admin/guias",
   "group:ia_grupo",
   "group:administrativo_grupo",
+] as const;
+
+/**
+ * ADMIN SaaS (15/12/2026): Recomendações Globais da Plataforma não são dos Guias do cliente. Ficam na seção própria
+ * "Admin SaaS", no fim do menu lateral, só para quem é admin do SaaS (`isAdmin`).
+ */
+const adminOnlyNav = [
+  { to: "/admin/recomendacoes-sigma", label: "Recomendações", icon: Star, exact: false },
 ] as const;
 
 
@@ -452,11 +450,8 @@ function AdminLayout() {
           ))}
           {SIDEBAR_ORDER.map((entry) => {
             const canSee = (to: string) => {
-              const permission = permissionForPath(to);
-              // Páginas do Admin SaaS (ex.: Recomendações, dentro de "Guias Digitais") valem mesmo sem cliente
-              // escolhido, como antes na seção "Admin SaaS".
-              if (permission?.startsWith("admin.")) return isAdmin || areaAccess.can(permission);
               if (awaitingAccountChoice) return false;
+              const permission = permissionForPath(to);
               return !permission || areaAccess.can(permission);
             };
             if (entry.startsWith("group:")) {
@@ -592,6 +587,40 @@ function AdminLayout() {
             );
           })}
 
+          {isAdmin && (
+            <div className="pt-6 mt-2 border-t border-border/60">
+              {!collapsed && (
+                <div className="px-3 pb-2 flex items-center gap-2 ds-eyebrow">
+                  <Shield className="size-3" /> Admin SaaS
+                </div>
+              )}
+              {adminOnlyNav.map((item) => {
+                const active = pathname.startsWith(item.to);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.label}
+                    to={item.to}
+                    title={collapsed ? item.label : undefined}
+                    className={`relative flex items-center gap-3 rounded-xl px-3.5 py-0 h-[var(--nav-h)] text-sm transition-colors ${collapsed ? "justify-center" : ""} ${
+                      active
+                        ? "bg-accent/10 font-bold text-foreground"
+                        : "font-semibold text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                    }`}
+                  >
+                    {active && !collapsed && (
+                      <span
+                        aria-hidden
+                        className="absolute -left-2 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-[3px] bg-gradient-to-b from-brand-purple to-brand-magenta"
+                      />
+                    )}
+                    <Icon className={`size-4 shrink-0 ${active ? "text-accent" : ""}`} strokeWidth={2} />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </nav>
 
         <div className={`border-t border-border p-3 space-y-2 shrink-0 ${collapsed ? "flex flex-col items-center" : ""}`}>
