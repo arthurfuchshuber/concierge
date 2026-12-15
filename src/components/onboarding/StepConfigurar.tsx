@@ -43,6 +43,7 @@ import {
 } from "@/components/onboarding/ui";
 import { activateProperties } from "@/lib/billing/billing.functions";
 import { bulkUpdateProperties } from "@/lib/properties.functions";
+import { linkPropertyToProvider, listNearbyProviders } from "@/lib/stakeholders.functions";
 import { getAccessSetup, listSetupItems, saveAccessSetup, type AccessSetup } from "@/lib/onboarding.functions";
 import type { ChecklistKey, SetupItem } from "@/lib/onboarding.server";
 import type { AccessMethodId } from "@/lib/property-credentials";
@@ -97,7 +98,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
   const items = useQuery({ queryKey: ["onboarding-setup-items"], queryFn: () => listFn() });
   const list = (items.data?.items ?? []).filter((i) => !i.activated);
   const [sel, setSel] = React.useState<string | null>(null);
-  const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info">("lista");
+  const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info" | "limpeza">("lista");
   const [q, setQ] = React.useState("");
   const [activating, setActivating] = React.useState(false);
 
@@ -182,6 +183,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
 
   if (item && view === "acesso") return <Acesso item={item} onSaved={() => setView("checklist")} onBack={back} />;
   if (item && view === "info") return <InfoImovel item={item} onBack={() => setView("checklist")} />;
+  if (item && view === "limpeza") return <PrestadorLimpeza item={item} onBack={() => setView("checklist")} />;
   if (item && view === "checklist")
     return (
       <>
@@ -190,6 +192,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
         item={item}
         onAcesso={() => setView("acesso")}
         onInfo={() => setView("info")}
+        onLimpeza={() => setView("limpeza")}
         onTrocar={back}
         onActivate={() => activate([item.id])}
         activating={activating}
@@ -422,6 +425,7 @@ function Checklist({
   item,
   onAcesso,
   onInfo,
+  onLimpeza,
   onTrocar,
   onActivate,
   activating,
@@ -429,6 +433,7 @@ function Checklist({
   item: SetupItem;
   onAcesso: () => void;
   onInfo: () => void;
+  onLimpeza: () => void;
   onTrocar: (() => void) | null;
   onActivate: () => void;
   activating: boolean;
@@ -531,7 +536,7 @@ function Checklist({
         <div className="grid gap-1.5">
           {rows.map((r) => {
             const Icon = r.icon;
-            const clickable = r.key === "horarios" || r.key === "acesso";
+            const clickable = r.key === "horarios" || r.key === "acesso" || r.key === "limpeza";
             const body = (
               <>
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
@@ -549,9 +554,9 @@ function Checklist({
                 {clickable ? (
                   <button
                     type="button"
-                    onClick={r.key === "horarios" ? onInfo : onAcesso}
+                    onClick={r.key === "horarios" ? onInfo : r.key === "limpeza" ? onLimpeza : onAcesso}
                     className="flex min-w-0 flex-1 items-center gap-[11px] text-left"
-                    aria-label={r.key === "horarios" ? "Ver as informações do imóvel" : "Abrir o acesso do hóspede"}
+                    aria-label={r.key === "horarios" ? "Ver as informações do imóvel" : r.key === "limpeza" ? "Escolher o prestador de limpeza" : "Abrir o acesso do hóspede"}
                   >
                     {body}
                   </button>
@@ -634,6 +639,98 @@ function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
         secondary={
           <SecondaryButton outline icon={ExternalLink} disabled={!d?.airbnbUrl} onClick={() => d?.airbnbUrl && window.open(d.airbnbUrl, "_blank", "noopener,noreferrer")}>
             Abrir no Airbnb
+          </SecondaryButton>
+        }
+      />
+    </>
+  );
+}
+
+
+function fmtPhone(v: string | null): string {
+  const d = (v ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return d;
+}
+
+/** Campo bloqueado: só o valor, em cinza; o título fica no "i" (regra global de campos, 15/12). */
+function LockedValue({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="flex h-[46px] min-w-0 items-center justify-between gap-2 rounded-[12px] bg-foreground/[0.05] px-2.5">
+      <span className="min-w-0 truncate text-[13px] text-muted-foreground">{value || "Não informado"}</span>
+      <span title={title} aria-label={title} role="img" className="shrink-0 text-muted-foreground">
+        <Info className="size-[15px]" />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * 9.2b: só o item "Prestador de limpeza". Lista suspensa com os prestadores de limpeza a até 10 km do imóvel,
+ * em ordem alfabética (a 1ª opção é o título do campo). Nome e Contato do escolhido aparecem bloqueados.
+ */
+function PrestadorLimpeza({ item, onBack }: { item: SetupItem; onBack: () => void }) {
+  const qc = useQueryClient();
+  const listFn = useServerFn(listNearbyProviders);
+  const linkFn = useServerFn(linkPropertyToProvider);
+  const [sel, setSel] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const q = useQuery({
+    queryKey: ["onboarding-nearby-cleaners", item.id],
+    queryFn: () => listFn({ data: { propertyId: item.id, category: "limpeza" } }),
+  });
+  const providers = q.data?.providers ?? [];
+  const chosen = providers.find((p) => p.id === sel) ?? null;
+
+  async function confirmar() {
+    if (!chosen) return;
+    setSaving(true);
+    try {
+      await linkFn({ data: { providerId: chosen.id, propertyId: item.id, link: true } });
+      await qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] });
+      toast.success("Prestador vinculado!");
+      onBack();
+    } catch (e) {
+      toast.error(friendlyErrorMessage(e, "Não foi possível vincular o prestador agora. Tente de novo."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        <PropertyHead item={item} big />
+        {q.isLoading ? (
+          <p className="flex items-center justify-center gap-2 py-6 text-[12.5px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Carregando…
+          </p>
+        ) : (
+          <>
+            <SelectField
+              name="Prestador de limpeza"
+              value={sel}
+              onChange={setSel}
+              placeholder="Prestador de limpeza"
+              options={providers.map((p) => ({ value: p.id, label: p.name }))}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <LockedValue title="Nome" value={chosen?.name ?? ""} />
+              <LockedValue title="Contato" value={fmtPhone(chosen?.phone ?? null)} />
+            </div>
+          </>
+        )}
+      </div>
+      <ButtonPair
+        primary={
+          <PrimaryButton icon={Check} onClick={confirmar} disabled={!chosen || saving}>
+            Confirmar Prestador
+          </PrimaryButton>
+        }
+        secondary={
+          <SecondaryButton outline icon={Check} onClick={onBack}>
+            Voltar ao checklist
           </SecondaryButton>
         }
       />
