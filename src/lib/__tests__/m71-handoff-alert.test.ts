@@ -58,6 +58,14 @@ describe("identidade do problema pelo motivo (casos reais)", () => {
     [PORTAO[1], ALARME],
     [PORTAO[1], FECHADURA],
     [AR, PILHAS],
+    [
+      CHUVEIRO[0],
+      "Hóspede relatou que o chuveiro do banheiro está sem aquecimento, a água sai fria.",
+    ],
+    [
+      "Hóspede relatou que a geladeira não está gelando.",
+      "Hóspede relatou que a porta da geladeira não fecha direito.",
+    ],
   ])("problemas diferentes: %s", (a, b) => expect(isSameProblem(a, b)).toBe(false));
 
   it("motivo vazio ou só genérico nunca é o mesmo problema", () => {
@@ -205,9 +213,15 @@ type Row = {
 };
 function fakeDb(
   row: Row,
-  opts: { beforeUpdate?: (row: Row) => void; failRead?: boolean; failUpdate?: boolean } = {},
+  opts: {
+    beforeUpdate?: (row: Row) => void;
+    always?: boolean;
+    failRead?: boolean;
+    failUpdate?: boolean;
+  } = {},
 ) {
   const writes: Record<string, unknown>[] = [];
+  const logs: string[] = [];
   const client = {
     from: () => ({
       select: () => ({
@@ -223,7 +237,7 @@ function fakeDb(
         const exec = () => {
           if (opts.beforeUpdate) {
             const f = opts.beforeUpdate;
-            opts.beforeUpdate = undefined;
+            if (!opts.always) opts.beforeUpdate = undefined;
             f(row);
           }
           if (opts.failUpdate) return { data: null, error: { message: "x" } };
@@ -232,11 +246,12 @@ function fakeDb(
           writes.push(vals);
           return { data: [{ id: "c1" }], error: null };
         };
+        const get = (r: Row, col: string) => (r as unknown as Record<string, unknown>)[col] ?? null;
         const q = {
           eq: (col: string, v: unknown) =>
-            col === "id" ? q : (conds.push((r) => (r as never)[col] === v), q),
-          neq: (col: string, v: unknown) => (conds.push((r) => (r as never)[col] !== v), q),
-          is: (col: string, v: unknown) => (conds.push((r) => (r as never)[col] === v), q),
+            col === "id" ? q : (conds.push((r) => get(r, col) === v), q),
+          neq: (col: string, v: unknown) => (conds.push((r) => get(r, col) !== v), q),
+          is: (col: string, v: unknown) => (conds.push((r) => get(r, col) === v), q),
           select: async () => exec(),
           then: (res: (v: unknown) => void) => res(exec()),
         };
@@ -244,17 +259,19 @@ function fakeDb(
       },
     }),
   };
-  return { client, writes, row };
+  return { client, writes, row, logs, log: (m: string) => logs.push(m) };
 }
 
-describe("applyHandoffAlert (gravação condicionada)", () => {
+const fresh = (): Row => ({
+  status: "ai",
+  handoff_at: null,
+  handoff_urgency: null,
+  handoff_reason: null,
+});
+
+describe("applyHandoffAlert (gravação condicionada ao estado completo)", () => {
   it("chamado novo grava e avisa", async () => {
-    const db = fakeDb({
-      status: "ai",
-      handoff_at: null,
-      handoff_urgency: null,
-      handoff_reason: null,
-    });
+    const db = fakeDb(fresh());
     const p = await applyHandoffAlert(db.client, {
       conversationId: "c1",
       reason: CHUVEIRO[0],
@@ -269,38 +286,125 @@ describe("applyHandoffAlert (gravação condicionada)", () => {
     });
   });
 
-  it("turnos simultâneos do mesmo problema: o segundo vê a gravação do primeiro e não avisa de novo", async () => {
-    const db = fakeDb(
-      { status: "ai", handoff_at: null, handoff_urgency: null, handoff_reason: null },
-      {
-        // outro turno grava o chamado entre a leitura e a gravação deste
-        beforeUpdate: (r) =>
-          Object.assign(r, {
-            status: "needs_human",
-            handoff_at: ago(1000),
-            handoff_urgency: "high",
-            handoff_reason: CHUVEIRO[0],
-          }),
-      },
-    );
+  it("concorrência, mesmo problema, chamado JÁ aberto (handoff_at igual): o segundo replaneja e não avisa", async () => {
+    const start = open(CHUVEIRO[0]) as Row;
+    const db = fakeDb(start, {
+      // o turno A grava antes (mesmo handoff_at, motivo novo)
+      beforeUpdate: (r) => Object.assign(r, { handoff_reason: CHUVEIRO[1] }),
+    });
+    const p = await applyHandoffAlert(db.client, {
+      conversationId: "c1",
+      reason: CHUVEIRO[2],
+      urgency: "high",
+      now: () => NOW,
+    });
+    expect(p.push).toBe(false);
+    expect(db.writes).toHaveLength(1);
+    expect(splitOpenProblems(db.row.handoff_reason)).toEqual([CHUVEIRO[2]]);
+  });
+
+  it("concorrência, dois problemas DIFERENTES do mesmo estado inicial: nenhum motivo se perde e o segundo avisa", async () => {
+    const db = fakeDb(fresh(), {
+      // o turno A (esgoto) abre o chamado entre a leitura e a gravação do turno B (chuveiro)
+      beforeUpdate: (r) =>
+        Object.assign(r, {
+          status: "needs_human",
+          handoff_at: ago(1000),
+          handoff_urgency: "high",
+          handoff_reason: ESGOTO[0],
+        }),
+    });
+    const p = await applyHandoffAlert(db.client, {
+      conversationId: "c1",
+      reason: CHUVEIRO[0],
+      urgency: "high",
+      now: () => NOW,
+    });
+    expect(p.push).toBe(true);
+    expect(splitOpenProblems(db.row.handoff_reason)).toEqual([CHUVEIRO[0], ESGOTO[0]]);
+    expect(db.row.handoff_at).toBe(ago(1000));
+  });
+
+  it("concorrência, mesmo problema do mesmo estado inicial: só um push no total", async () => {
+    const db = fakeDb(fresh(), {
+      beforeUpdate: (r) =>
+        Object.assign(r, {
+          status: "needs_human",
+          handoff_at: ago(1000),
+          handoff_urgency: "high",
+          handoff_reason: CHUVEIRO[0],
+        }),
+    });
     const p = await applyHandoffAlert(db.client, {
       conversationId: "c1",
       reason: CHUVEIRO[1],
       urgency: "high",
       now: () => NOW,
     });
-    expect(p.push).toBe(false);
+    expect(p.push).toBe(false); // o turno A já avisou
     expect(db.row.handoff_reason).toBe(CHUVEIRO[1]);
-    expect(db.row.handoff_at).toBe(ago(1000));
+  });
+
+  it("disputa esgotada: não grava por cima, avisa e registra", async () => {
+    let n = 0;
+    const db = fakeDb(open(ESGOTO[0]) as Row, {
+      always: true,
+      beforeUpdate: (r) => Object.assign(r, { handoff_reason: `${ESGOTO[0]} v${++n}` }),
+    });
+    const p = await applyHandoffAlert(db.client, {
+      conversationId: "c1",
+      reason: CHUVEIRO[0],
+      urgency: "high",
+      now: () => NOW,
+      log: db.log,
+    });
+    expect(p.push).toBe(true);
+    expect(db.writes).toHaveLength(0);
+    expect(db.logs.join(" ")).toMatch(/disputas seguidas/);
+  });
+
+  it("leitura falhou com chamado aberto: avisa, mas não sobrescreve", async () => {
+    const db = fakeDb(open(ESGOTO[0]) as Row, { failRead: true });
+    const p = await applyHandoffAlert(db.client, {
+      conversationId: "c1",
+      reason: CHUVEIRO[0],
+      urgency: "high",
+      now: () => NOW,
+      log: db.log,
+    });
+    expect(p.push).toBe(true);
+    expect(db.row.handoff_reason).toBe(ESGOTO[0]);
+    expect(db.logs.join(" ")).toMatch(/leitura do chamado falhou/);
+  });
+
+  it("leitura falhou sem chamado aberto: abre o chamado e avisa", async () => {
+    const db = fakeDb(fresh(), { failRead: true });
+    const p = await applyHandoffAlert(db.client, {
+      conversationId: "c1",
+      reason: CHUVEIRO[0],
+      urgency: "high",
+      now: () => NOW,
+      log: db.log,
+    });
+    expect(p.push).toBe(true);
+    expect(db.row).toMatchObject({ status: "needs_human", handoff_reason: CHUVEIRO[0] });
+  });
+
+  it("gravação com erro: avisa e registra", async () => {
+    const db = fakeDb(open(CHUVEIRO[0]) as Row, { failUpdate: true });
+    const p = await applyHandoffAlert(db.client, {
+      conversationId: "c1",
+      reason: CHUVEIRO[1],
+      urgency: "high",
+      now: () => NOW,
+      log: db.log,
+    });
+    expect(p.push).toBe(true);
+    expect(db.logs).toHaveLength(1);
   });
 
   it("extra é gravado junto (chat do guia)", async () => {
-    const db = fakeDb({
-      status: "ai",
-      handoff_at: null,
-      handoff_urgency: null,
-      handoff_reason: null,
-    });
+    const db = fakeDb(fresh());
     await applyHandoffAlert(db.client, {
       conversationId: "c1",
       reason: ALARME,
@@ -327,31 +431,6 @@ describe("applyHandoffAlert (gravação condicionada)", () => {
     });
     expect(db.row.status).toBe("assigned");
     expect(db.writes).toHaveLength(0);
-  });
-
-  it("leitura ou gravação falhou ⇒ avisa (na dúvida)", async () => {
-    const a = fakeDb(open(CHUVEIRO[0]) as Row, { failRead: true });
-    expect(
-      (
-        await applyHandoffAlert(a.client, {
-          conversationId: "c1",
-          reason: CHUVEIRO[1],
-          urgency: "high",
-          now: () => NOW,
-        })
-      ).push,
-    ).toBe(true);
-    const b = fakeDb(open(CHUVEIRO[0]) as Row, { failUpdate: true });
-    expect(
-      (
-        await applyHandoffAlert(b.client, {
-          conversationId: "c1",
-          reason: CHUVEIRO[1],
-          urgency: "high",
-          now: () => NOW,
-        })
-      ).push,
-    ).toBe(true);
   });
 });
 

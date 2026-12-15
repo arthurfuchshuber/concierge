@@ -60,7 +60,7 @@ const GENERIC = new Set(
     "hospede hospedes equipe favor imovel verificar relatou relata informou informa necessario como deseja desejam " +
     "conduzir atendimento para esta estao pode podem quarto sala agora acabou chegar chegou sobre mesmo mesma muito " +
     "forte orientado orientada pergunta perguntou precisa precisamos realizar retornar aguarda aguardando confirmar " +
-    "confirmou ainda hoje amanha local residencia apartamento casa dados com sem que nao cheiro manutencao envio " +
+    "confirmou ainda hoje amanha local residencia apartamento casa dados com sem que nao manutencao envio " +
     "urgente problema dos das uma por nos nas ele ela vai foi tem ser seu sua the and"
   ).split(" "),
 );
@@ -80,8 +80,9 @@ export function problemWords(text: string | null | undefined): Set<string> {
 }
 
 /**
- * Mesmo problema? Pelo menos uma palavra específica em comum e sobreposição ≥ 25% do menor motivo. Motivo vazio ou
- * só genérico nunca é "o mesmo" (na dúvida, a equipe é avisada).
+ * Mesmo problema? Pelo menos DUAS palavras específicas em comum e sobreposição ≥ 25% do menor motivo. Uma palavra
+ * só costuma ser o equipamento ("chuveiro"), e o mesmo equipamento pode ter falhas diferentes (fio derretido ×
+ * sem aquecimento): nesse caso é outro problema e a equipe é avisada. Motivo vazio ou só genérico nunca é "o mesmo".
  */
 export function isSameProblem(a: string | null | undefined, b: string | null | undefined): boolean {
   const A = problemWords(a);
@@ -89,7 +90,7 @@ export function isSameProblem(a: string | null | undefined, b: string | null | u
   if (A.size === 0 || B.size === 0) return false;
   let inter = 0;
   for (const w of A) if (B.has(w)) inter++;
-  return inter >= 1 && inter / Math.min(A.size, B.size) >= 0.25;
+  return inter >= 2 && inter / Math.min(A.size, B.size) >= 0.25;
 }
 
 export function splitOpenProblems(reason: string | null | undefined): string[] {
@@ -190,12 +191,22 @@ export interface ApplyHandoffInput {
   /** Não mexe em conversa já assumida por um atendente. */
   excludeAssigned?: boolean;
   now?: () => number;
+  /** Registro de falha de persistência (padrão: console.error). */
+  log?: (msg: string) => void;
 }
+
+export const MAX_HANDOFF_CAS_ATTEMPTS = 3;
 
 /**
  * Grava o chamado (status `needs_human`) segundo o plano e diz se a equipe deve receber push.
- * Compare-and-swap pelo `handoff_at` lido: se outro turno gravou no meio, relê e replaneja (até 3 tentativas).
- * Erro de gravação ou leitura ⇒ gravação simples e push (na dúvida, avisa).
+ *
+ * Concorrência (parecer GPT, PR #427): a gravação é condicionada ao estado COMPLETO lido (status, handoff_at,
+ * handoff_urgency, handoff_reason; `IS NULL` para nulos). Se outro turno gravou no meio, nenhuma linha casa: relê e
+ * replaneja, até `MAX_HANDOFF_CAS_ATTEMPTS`. Esgotadas as tentativas, NÃO grava (preserva o estado do outro turno),
+ * avisa a equipe e registra a falha.
+ *
+ * Leitura falhou: avisa a equipe e só abre chamado onde ainda não há um aberto (`status <> needs_human`), para não
+ * sobrescrever um chamado aberto com base em estado desconhecido nem deixar a conversa fora da fila.
  */
 export async function applyHandoffAlert(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -203,6 +214,7 @@ export async function applyHandoffAlert(
   input: ApplyHandoffInput,
 ): Promise<HandoffAlertPlan> {
   const now = input.now ?? (() => Date.now());
+  const log = input.log ?? ((m: string) => console.error(m));
   const update = (plan: HandoffAlertPlan) => ({
     ...(input.extra ?? {}),
     status: "needs_human",
@@ -210,36 +222,53 @@ export async function applyHandoffAlert(
     handoff_urgency: plan.urgency,
     handoff_at: plan.handoffAt,
   });
-  let plan = planHandoffAlert(null, input.reason, input.urgency, now());
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const prev = await readOpenHandoff(client, input.conversationId);
-    plan = planHandoffAlert(prev, input.reason, input.urgency, now());
-    if (!prev) break; // leitura falhou: grava sem condição e avisa
-    try {
-      let q = client
-        .from("property_chat_conversations")
-        .update(update(plan))
-        .eq("id", input.conversationId);
-      if (input.excludeAssigned) q = q.neq("status", "assigned");
-      q = prev.handoff_at === null ? q.is("handoff_at", null) : q.eq("handoff_at", prev.handoff_at);
-      const { data, error } = await q.select("id");
-      if (error) break;
-      if (Array.isArray(data) && data.length > 0) return plan;
-      if (input.excludeAssigned && prev.status === "assigned") return plan; // atendente já assumiu: nada a gravar
-      // 0 linhas: outro turno gravou entre a leitura e a gravação ⇒ relê e replaneja
-    } catch {
-      break;
-    }
-  }
-  try {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const base = (plan: HandoffAlertPlan): any => {
     let q = client
       .from("property_chat_conversations")
       .update(update(plan))
       .eq("id", input.conversationId);
     if (input.excludeAssigned) q = q.neq("status", "assigned");
-    await q;
-  } catch {
-    /* gravação simples falhou: o push ainda sai */
+    return q;
+  };
+  for (let attempt = 0; attempt < MAX_HANDOFF_CAS_ATTEMPTS; attempt++) {
+    const prev = await readOpenHandoff(client, input.conversationId);
+    const plan = planHandoffAlert(prev, input.reason, input.urgency, now());
+    if (!prev) {
+      try {
+        await base(plan).neq("status", "needs_human");
+      } catch {
+        /* sem gravação: o push ainda sai */
+      }
+      log(
+        `[handoff-alert] leitura do chamado falhou (${input.conversationId}); alerta enviado sem sobrescrever chamado aberto`,
+      );
+      return { ...plan, push: true };
+    }
+    if (input.excludeAssigned && prev.status === "assigned") return plan; // atendente já assumiu: nada a gravar
+    try {
+      let q = base(plan);
+      for (const col of ["status", "handoff_at", "handoff_urgency", "handoff_reason"] as const) {
+        const v = prev[col] ?? null;
+        q = v === null ? q.is(col, null) : q.eq(col, v);
+      }
+      const { data, error } = await q.select("id");
+      if (error) {
+        log(
+          `[handoff-alert] gravação do chamado falhou (${input.conversationId}): ${String(error.message ?? error)}`,
+        );
+        return { ...plan, push: true };
+      }
+      if (Array.isArray(data) && data.length > 0) return plan;
+      // 0 linhas: outro turno gravou entre a leitura e a gravação ⇒ relê e replaneja
+    } catch (e) {
+      log(`[handoff-alert] gravação do chamado falhou (${input.conversationId}): ${String(e)}`);
+      return { ...plan, push: true };
+    }
   }
-  return { ...plan, push: true };
+  log(
+    `[handoff-alert] ${MAX_HANDOFF_CAS_ATTEMPTS} disputas seguidas no chamado (${input.conversationId}); estado preservado, alerta enviado`,
+  );
+  const prev = await readOpenHandoff(client, input.conversationId);
+  return { ...planHandoffAlert(prev, input.reason, input.urgency, now()), push: true };
 }
