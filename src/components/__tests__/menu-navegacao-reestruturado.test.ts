@@ -17,31 +17,21 @@ describe("menu de navegação reestruturado", () => {
       "group:envolvidos",
       "/admin/atendimento",
       "/admin/acomodacoes",
-      "group:guias_grupo",
+      "/admin/guias",
       "group:ia_grupo",
       "group:administrativo_grupo",
     ]);
   });
 
-  it("os 5 grupos existem com os rótulos e filhos certos, sem 'Stakeholders' na interface", () => {
-    for (const key of [
-      "dashboard",
-      "envolvidos",
-      "guias_grupo",
-      "ia_grupo",
-      "administrativo_grupo",
-    ]) {
+  it("os 4 grupos existem com os rótulos e filhos certos, sem 'Stakeholders' na interface", () => {
+    for (const key of ["dashboard", "envolvidos", "ia_grupo", "administrativo_grupo"]) {
       expect(admin).toContain(`key: "${key}"`);
     }
     expect(admin).toContain('label: "Envolvidos"');
     expect(admin).toContain('label: "Inteligência Artificial"');
-    expect(admin).toMatch(/to: "\/admin\/recomendacoes-sigma", label: "Recomendações"/);
     expect(admin).toMatch(/to: "\/admin\/aprendizados", label: "Aprendizados"/);
     // Envolvidos: exatamente Hóspedes, Prestadores, Proprietários (Equipe foi para Administrativo).
-    const env = admin.slice(
-      admin.indexOf('key: "envolvidos"'),
-      admin.indexOf('key: "guias_grupo"'),
-    );
+    const env = admin.slice(admin.indexOf('key: "envolvidos"'), admin.indexOf('key: "ia_grupo"'));
     const kids = [...env.matchAll(/to: "([^"]+)"/g)].map((m) => m[1]);
     expect(kids).toEqual(["/admin/hospedes", "/admin/prestadores", "/admin/proprietarios"]);
     // Nenhum texto "Stakeholders" visível (só nomes de código, como listStakeholders, fora daqui).
@@ -84,8 +74,22 @@ describe("menu de navegação reestruturado", () => {
   it("permissões: Acomodações na área dos Guias e Recomendações continua do Admin SaaS", () => {
     expect(permissionForPath("/admin/acomodacoes")).toBe("tenant.guias");
     expect(permissionForPath("/admin/recomendacoes-sigma")).toBe("admin.recomendacoes-sigma");
+    // Recomendações (Admin SaaS) fora dos Guias do cliente: seção própria no fim do menu, só com isAdmin.
+    expect(admin).not.toMatch(/key: "guias_grupo"/);
     expect(admin).toMatch(
-      /permission\?\.startsWith\("admin\."\)\) return isAdmin \|\| areaAccess\.can\(permission\)/,
+      /const adminOnlyNav = \[\s*\{ to: "\/admin\/recomendacoes-sigma", label: "Recomendações", icon: Star/,
+    );
+    expect(admin).toMatch(
+      /\{isAdmin && \(\s*<div className="pt-6 mt-2 border-t border-border\/60">/,
+    );
+    expect(admin).toMatch(/<Shield className="size-3" \/> Admin SaaS/);
+    const groups = admin.slice(
+      admin.indexOf("const SIDEBAR_GROUPS"),
+      admin.indexOf("const SIDEBAR_ORDER"),
+    );
+    expect(groups).not.toContain("recomendacoes-sigma");
+    expect(admin).toContain(
+      '{ to: "/admin/guias", label: "Guias Digitais", icon: Compass, exact: false }',
     );
     expect(routeLabelFor("/admin/acomodacoes")).toBe("Acomodações");
     expect(routeLabelFor("/admin/atendimento")).toBe("Chat Atendimento");

@@ -1,8 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { toast } from "sonner";
+import { Loader2, Lock, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
+import { HintField } from "@/components/onboarding/fields";
+import { friendlyAuthError } from "@/lib/friendly-auth-error";
 import {
   INFO_PADRAO,
   infoValida,
@@ -73,28 +77,154 @@ function ChecklistPage() {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  // O login fica FORA da casca `.ckm` (sempre clara): segue os tokens do sistema, inclusive o tema escuro.
+  if (pronto && !session) return <Login />;
   return (
-    <div className={`ckm${pronto && !session ? " ckm-login" : ""}`}>
-      {!pronto ? <div className="ckm-load">Carregando…</div> : session ? <App session={session} /> : <Login />}
+    <div className="ckm">
+      {!pronto ? <div className="ckm-load">Carregando…</div> : session ? <App session={session} /> : null}
     </div>
   );
 }
 
 /* ───────────────────────────── Login ───────────────────────────── */
 
-function Login() {
-  // Login social padrão do sistema (SocialAuthButtons, variante em lista).
-  // Depois de entrar, a pessoa volta direto para /checklist; a sessão é
-  // detectada pelo onAuthStateChange de ChecklistPage.
+/** Marca Anfitrião Sigma: símbolo σ no degradê da marca. */
+function SigmaMark({ className = "size-10 rounded-xl text-[20px]" }: { className?: string }) {
   return (
-    <div className="lgp">
-      <div className="lgc">
-        <div className="mk">σ</div>
-        <h2>Entrar</h2>
-        <p className="ls">Acesse o CheckList de Imóvel com a sua conta.</p>
-        <SocialAuthButtons variant="list" next="/checklist" emailFallback={false} className="ckm-social" />
-        <p className="lgt2">Ao continuar, você concorda com os Termos de Uso e a Política de Privacidade.</p>
-      </div>
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center bg-gradient-to-br from-brand-purple to-brand-magenta font-display font-bold leading-none text-white ${className}`}
+    >
+      σ
+    </span>
+  );
+}
+
+/** Cabeçalho da marca no MESMO lugar e tamanho do `BrandHeader` do /auth, com a identidade Anfitrião Sigma. */
+function SigmaBrandHeader() {
+  return (
+    <>
+      <header className="sticky top-0 z-20 flex h-[60px] items-center justify-center border-b border-border bg-background/85 px-3 backdrop-blur-xl md:hidden">
+        <Link to="/checklist" className="inline-flex min-w-0 items-center gap-2.5">
+          <SigmaMark className="size-9 rounded-lg text-[18px]" />
+          <span className="truncate font-display text-[18px] font-bold leading-none tracking-[-0.01em] text-foreground">
+            Anfitrião Sigma
+          </span>
+        </Link>
+      </header>
+      <header className="hidden items-center justify-between px-4 py-6 md:flex">
+        <Link to="/checklist" className="inline-flex min-w-0 items-center gap-2.5">
+          <SigmaMark />
+          <span className="whitespace-nowrap font-display text-[20px] leading-none text-foreground">Anfitrião Sigma</span>
+        </Link>
+      </header>
+    </>
+  );
+}
+
+/**
+ * LOGIN DO CHECKLIST (15/12/2026): identidade Anfitrião Sigma no MESMO padrão do /auth (fundo, cabeçalho da marca,
+ * cartão `ds-3d`, botões sociais globais, "ou" e e-mail/senha). Os campos seguem a regra do sistema: título dentro do
+ * campo e, preenchido, no "i" à direita. Depois de entrar, a sessão é detectada pelo `onAuthStateChange` da página.
+ */
+function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function entrar(e: React.FormEvent) {
+    e.preventDefault();
+    if (loading) return;
+    const alvo = email.trim();
+    if (!/^\S+@\S+\.\S+$/.test(alvo) || password.length === 0) {
+      toast.error("Digite seu e-mail e sua senha para entrar.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: alvo, password });
+      if (error) throw error;
+    } catch (err) {
+      toast.error(friendlyAuthError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#FDF9F2] dark:bg-background">
+      <SigmaBrandHeader />
+      <main className="flex flex-1 items-center justify-center px-6 pb-[76px]">
+        <div className="ds-3d w-full max-w-[448px] rounded-[32px] border border-border bg-card p-8 text-card-foreground shadow-[0_20px_25px_-5px_rgba(0,0,0,0.08)] lg:max-w-[480px] lg:p-10">
+          <div className="flex min-w-0 flex-col items-center text-center">
+            <SigmaMark className="mb-4 size-12 rounded-2xl text-[24px]" />
+            <h1 className="font-display text-[22px] font-bold tracking-tight text-foreground">CheckList de Imóvel</h1>
+            <p className="mb-7 mt-1 text-sm text-muted-foreground">
+              Acesse com sua conta Anfitrião Sigma para gerenciar os itens do seu imóvel.
+            </p>
+          </div>
+
+          <SocialAuthButtons
+            variant="compact"
+            next="/checklist"
+            disabled={loading}
+            onBusyChange={setLoading}
+            onSignedIn={() => window.location.reload()}
+          />
+
+          <div className="my-6 flex items-center gap-3">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-[10px] uppercase tracking-widest text-muted-foreground/60">ou</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+
+          <form onSubmit={entrar} className="flex flex-col gap-3" noValidate>
+            <HintField
+              icon={Mail}
+              type="email"
+              hint="E-mail"
+              name="E-mail"
+              value={email}
+              onChange={setEmail}
+              autoComplete="email"
+              inputMode="email"
+              maxLength={200}
+              disabled={loading}
+            />
+            <HintField
+              icon={Lock}
+              type="password"
+              hint="Senha"
+              name="Senha"
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+              maxLength={72}
+              disabled={loading}
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="mt-1 flex h-11 w-full min-w-0 items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-full border-0 bg-gradient-to-br from-brand-purple to-brand-magenta px-4 text-sm font-semibold text-white shadow-[0_10px_15px_-3px_rgba(124,26,216,0.25)] transition hover:opacity-95 disabled:opacity-60"
+            >
+              {loading ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /> : null}
+              <span className="min-w-0 truncate">{loading ? "Entrando…" : "Entrar"}</span>
+            </button>
+          </form>
+
+          <p className="mt-4 text-center text-[11px] text-muted-foreground">
+            Ao continuar, você concorda com nossos{" "}
+            <a href="/termos" target="_blank" rel="noopener noreferrer" className="hover:text-foreground">
+              Termos de Uso
+            </a>{" "}
+            e{" "}
+            <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="hover:text-foreground">
+              Política de Privacidade
+            </a>
+            .
+          </p>
+        </div>
+      </main>
     </div>
   );
 }
