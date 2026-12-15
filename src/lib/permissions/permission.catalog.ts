@@ -106,7 +106,7 @@ const DASHBOARD: Def[] = [
 /** Guias — /admin/guias */
 const GUIAS: Def[] = [
   page("tenant.guias", "Guias Digitais", "/admin/guias", "Home", 20,
-    "Residências, guias públicos e conteúdo do hóspede."),
+    "Residências, guias públicos, conteúdo do hóspede e a página Acomodações (/admin/acomodacoes)."),
 
   tab("tenant.guias.imoveis", "Imóveis", 10),
   act("tenant.guias.imoveis.publicar", "Publicar / despublicar", 30),
@@ -127,9 +127,9 @@ const GUIAS: Def[] = [
   act("tenant.guias.destinos.gerenciar", "Gerenciar destinos", 10),
 ];
 
-/** Stakeholders — /admin/stakeholders */
+/** Envolvidos (antigo "Stakeholders", renomeado em 15/12/2026) — /admin/stakeholders */
 const STAKEHOLDERS: Def[] = [
-  page("tenant.stakeholders", "Stakeholders", "/admin/stakeholders", "Contact", 30,
+  page("tenant.stakeholders", "Envolvidos", "/admin/stakeholders", "Contact", 30,
     "Proprietários, hóspedes e prestadores de serviço."),
 
   tab("tenant.stakeholders.proprietarios", "Proprietários", 10, { route: "/admin/proprietarios" }),
@@ -153,7 +153,7 @@ const STAKEHOLDERS: Def[] = [
 
 /** Atendimento — /admin/atendimento */
 const ATENDIMENTO: Def[] = [
-  page("tenant.atendimento", "Atendimento", "/admin/atendimento", "Headphones", 50,
+  page("tenant.atendimento", "Chat Atendimento", "/admin/atendimento", "Headphones", 50,
     "Filas de atendimento humano e conversas da IA."),
 
   tab("tenant.atendimento.pendentes", "Pendentes", 10),

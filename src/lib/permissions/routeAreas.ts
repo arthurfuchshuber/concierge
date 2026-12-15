@@ -6,6 +6,8 @@ export const ROUTE_PERMISSIONS: Array<{ prefix: string; permission: string }> = 
   // Conta do cliente
   { prefix: "/admin/dashboard", permission: "tenant.dashboard" },
   { prefix: "/admin/guias", permission: "tenant.guias" },
+  // Acomodações (15/12/2026, "Em construção"): mesma área dos Guias, para nenhuma conta ficar bloqueada.
+  { prefix: "/admin/acomodacoes", permission: "tenant.guias" },
   { prefix: "/admin/properties", permission: "tenant.guias.editor" },
   { prefix: "/admin/stakeholders", permission: "tenant.stakeholders" },
   { prefix: "/admin/proprietarios", permission: "tenant.stakeholders" },
