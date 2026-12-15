@@ -115,9 +115,80 @@ async function markRun(propertyId: string, payload: Record<string, unknown>, sou
   ]);
 }
 
+type AlignTarget = { propertyId: string; ownerId: string; channelId: string; listingId: string; channexPropertyId: string; ratePlanId: string };
+
+/** Alinha UM anúncio mapeado (o principal ou um gêmeo) à menor diária futura do rate plan dele. */
+async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source: string): Promise<AlignResult> {
+  const { getChannelCached, refreshChannel } = await import("@/lib/channex-channel-cache.server");
+  const { propertyId, channelId } = t;
+  const ch = await getChannelCached(channelId);
+  const rp = (ch?.data?.attributes?.rate_plans ?? []).find((x: any) => String(x?.settings?.listing_id) === t.listingId);
+  // Sem mapeamento o anúncio não está conectado no Airbnb: nada a alinhar (e mexer nele seria inútil).
+  if (!rp?.id) return { updated: false, reason: "not_mapped" };
+  const current = rp.settings ?? {};
+  const oldRaw = Number(current?.pricing_setting?.default_daily_price);
+  const oldPrice = Number.isFinite(oldRaw) ? oldRaw : undefined;
+
+  const maxDays = Number(current?.availability_rule?.max_days_notice);
+  const windowDays = Number.isFinite(maxDays) && maxDays > 0 ? Math.min(maxDays, 730) : 270;
+  const rates = await futureRates(t.channexPropertyId, t.ratePlanId, windowDays);
+  await markRun(propertyId, { stage: "checked", listing: t.listingId }, source);
+  if (!rates) return { updated: false, oldPrice, reason: "rates_unavailable" };
+  const minRate = minPublishedRate(rates);
+  if (minRate == null || !Number.isFinite(minRate) || minRate < MIN_SANE_RATE || minRate > MAX_SANE_RATE) {
+    return { updated: false, oldPrice, reason: "invalid_min_rate" };
+  }
+  const newPrice = Math.round(minRate);
+  if (newPrice === oldPrice && !options.force) return { updated: false, oldPrice, newPrice, reason: "already_aligned" };
+
+  // Mesmo formato do envio de anúncio (`buildWriteback`): o PUT leva o bloco de preços inteiro (moeda,
+  // hóspedes incluídos, valor por hóspede extra, fim de semana) com SÓ o Preço Básico trocado.
+  const { buildWriteback } = await import("@/lib/listing-writeback");
+  const built = buildWriteback({ channelId, mappingId: String(rp.id), current, patch: { pricing: { default_daily_price: newPrice } } });
+  const req = built.requests.find((r) => r.operation === "listing_pricing_settings");
+  if (!req || built.errors.length) {
+    console.warn("[pricing-align] bloco de preços inválido", propertyId, built.errors.join("; "));
+    return { updated: false, oldPrice, newPrice, reason: "invalid_pricing_settings" };
+  }
+  const { channexRequest } = await import("@/lib/channex-ari.server");
+  const res = await channexRequest({ operation: "listing_base_price_align", method: "PUT", path: req.path, body: req.body });
+  await d
+    .from("channex_writeback_log")
+    .insert({
+      property_id: propertyId,
+      owner_id: t.ownerId,
+      user_id: null,
+      source,
+      operation: "listing_base_price_align",
+      request: req.body,
+      before: current?.pricing_setting ?? null,
+      after: req.merge.values,
+      status: res.ok ? "sent" : "failed",
+      http_status: res.status,
+      response: res.json,
+      error: res.error,
+    } as never)
+    .then(undefined, (e: unknown) => {
+      /* silent — writeback log failure must not hide the Channex result */
+      console.warn("[pricing-align] registro do envio", propertyId, e instanceof Error ? e.message : String(e));
+    });
+  if (!res.ok) {
+    console.warn("[pricing-align] Channex recusou o Preço Básico", propertyId, res.status, res.error);
+    return { updated: false, oldPrice, newPrice, reason: "channex_rejected" };
+  }
+  // Leitura seguinte do canal já vê o Preço Básico novo; o sync de entidades reflete em `raw_settings` e nos
+  // fatos do imóvel (ele compara as configurações frescas do canal com as gravadas).
+  await refreshChannel(channelId).catch((e: unknown) => {
+    /* silent — next channel read refreshes the cache anyway */
+    console.warn("[pricing-align] releitura do canal", channelId, e instanceof Error ? e.message : String(e));
+  });
+  await markRun(propertyId, { stage: "updated", listing: t.listingId, oldPrice: oldPrice ?? null, newPrice }, source);
+  return { updated: true, oldPrice, newPrice };
+}
+
 /**
  * Alinha o Preço Básico do anúncio do imóvel à menor diária futura publicada pela ferramenta de preços.
- * Só age em anúncio MAPEADO de conta em Modo Full. Nunca lança.
+ * Só age em anúncio MAPEADO de conta em Modo Full; cobre também os gêmeos do imóvel. Nunca lança.
  */
 export async function syncListingBasePriceToMinRate(propertyId: string, options: AlignOptions = {}): Promise<AlignResult> {
   const source = options.source ?? "pricing_align";
@@ -136,71 +207,49 @@ export async function syncListingBasePriceToMinRate(propertyId: string, options:
     if (mode?.operation_mode !== "full") return { updated: false, reason: "not_full_mode" };
     if (await throttled(d, propertyId, options.minIntervalMs ?? 0)) return { updated: false, reason: "throttled" };
 
-    const { getChannelCached, refreshChannel } = await import("@/lib/channex-channel-cache.server");
-    const channelId = String(row.channex_channel_id);
-    const ch = await getChannelCached(channelId);
-    const rp = (ch?.data?.attributes?.rate_plans ?? []).find((x: any) => String(x?.settings?.listing_id) === String(row.airbnb_listing_id));
-    // Sem mapeamento o anúncio não está conectado no Airbnb: nada a alinhar (e mexer nele seria inútil).
-    if (!rp?.id) return { updated: false, reason: "not_mapped" };
-    const current = rp.settings ?? {};
-    const oldRaw = Number(current?.pricing_setting?.default_daily_price);
-    const oldPrice = Number.isFinite(oldRaw) ? oldRaw : undefined;
-
-    const maxDays = Number(current?.availability_rule?.max_days_notice);
-    const windowDays = Number.isFinite(maxDays) && maxDays > 0 ? Math.min(maxDays, 730) : 270;
-    const rates = await futureRates(String(row.channex_property_id), String(row.channex_rate_plan_id), windowDays);
-    await markRun(propertyId, { stage: "checked" }, source);
-    if (!rates) return { updated: false, oldPrice, reason: "rates_unavailable" };
-    const minRate = minPublishedRate(rates);
-    if (minRate == null || !Number.isFinite(minRate) || minRate < MIN_SANE_RATE || minRate > MAX_SANE_RATE) {
-      return { updated: false, oldPrice, reason: "invalid_min_rate" };
+    const primary = await alignTarget(
+      d,
+      {
+        propertyId,
+        ownerId: String(row.owner_id),
+        channelId: String(row.channex_channel_id),
+        listingId: String(row.airbnb_listing_id),
+        channexPropertyId: String(row.channex_property_id),
+        ratePlanId: String(row.channex_rate_plan_id),
+      },
+      options,
+      source,
+    );
+    // Anúncios gêmeos têm unidade e diárias próprias na ferramenta de preços: cada um acompanha a menor diária
+    // do PRÓPRIO rate plan (15/12/2026: só o principal era alinhado). Falha de um gêmeo não muda o resultado.
+    const { data: twins } = await d
+      .from("channex_twin_links")
+      .select("channel_id, twin_listing_id, twin_channex_property_id, twin_rate_plan_id")
+      .eq("property_id", propertyId)
+      .eq("status", "active");
+    for (const tw of (twins ?? []) as any[]) {
+      if (!tw?.channel_id || !tw.twin_listing_id || !tw.twin_channex_property_id || !tw.twin_rate_plan_id) continue;
+      try {
+        const twin = {
+          propertyId,
+          ownerId: String(row.owner_id),
+          channelId: String(tw.channel_id),
+          listingId: String(tw.twin_listing_id),
+          channexPropertyId: String(tw.twin_channex_property_id),
+          ratePlanId: String(tw.twin_rate_plan_id),
+        };
+        const res = await alignTarget(d, twin, options, `${source}:twin`);
+        // O par pode ter sido gravado com o canal errado: o gêmeo vive na mesma conta do Airbnb do principal.
+        const primaryChannel = String(row.channex_channel_id);
+        if (res.reason === "not_mapped" && twin.channelId !== primaryChannel) {
+          await alignTarget(d, { ...twin, channelId: primaryChannel }, options, `${source}:twin`);
+        }
+      } catch (e) {
+        /* silent — a twin listing failure must not change the primary listing result */
+        console.warn("[pricing-align] gêmeo", propertyId, String(tw.twin_listing_id), e instanceof Error ? e.message : String(e));
+      }
     }
-    const newPrice = Math.round(minRate);
-    if (newPrice === oldPrice && !options.force) return { updated: false, oldPrice, newPrice, reason: "already_aligned" };
-
-    // Mesmo formato do envio de anúncio (`buildWriteback`): o PUT leva o bloco de preços inteiro (moeda,
-    // hóspedes incluídos, valor por hóspede extra, fim de semana) com SÓ o Preço Básico trocado.
-    const { buildWriteback } = await import("@/lib/listing-writeback");
-    const built = buildWriteback({ channelId, mappingId: String(rp.id), current, patch: { pricing: { default_daily_price: newPrice } } });
-    const req = built.requests.find((r) => r.operation === "listing_pricing_settings");
-    if (!req || built.errors.length) {
-      console.warn("[pricing-align] bloco de preços inválido", propertyId, built.errors.join("; "));
-      return { updated: false, oldPrice, newPrice, reason: "invalid_pricing_settings" };
-    }
-    const { channexRequest } = await import("@/lib/channex-ari.server");
-    const res = await channexRequest({ operation: "listing_base_price_align", method: "PUT", path: req.path, body: req.body });
-    await d
-      .from("channex_writeback_log")
-      .insert({
-        property_id: propertyId,
-        owner_id: row.owner_id,
-        user_id: null,
-        source,
-        operation: "listing_base_price_align",
-        request: req.body,
-        before: current?.pricing_setting ?? null,
-        after: req.merge.values,
-        status: res.ok ? "sent" : "failed",
-        http_status: res.status,
-        response: res.json,
-        error: res.error,
-      } as never)
-      .then(undefined, (e: unknown) => {
-        /* silent — writeback log failure must not hide the Channex result */
-        console.warn("[pricing-align] registro do envio", propertyId, e instanceof Error ? e.message : String(e));
-      });
-    if (!res.ok) {
-      console.warn("[pricing-align] Channex recusou o Preço Básico", propertyId, res.status, res.error);
-      return { updated: false, oldPrice, newPrice, reason: "channex_rejected" };
-    }
-    // Leitura seguinte do canal já vê o Preço Básico novo; o sync de entidades reflete em `raw_settings` e nos
-    // fatos do imóvel (ele compara as configurações frescas do canal com as gravadas).
-    await refreshChannel(channelId).catch((e: unknown) => {
-      /* silent — next channel read refreshes the cache anyway */
-      console.warn("[pricing-align] releitura do canal", channelId, e instanceof Error ? e.message : String(e));
-    });
-    await markRun(propertyId, { stage: "updated", oldPrice: oldPrice ?? null, newPrice }, source);
-    return { updated: true, oldPrice, newPrice };
+    return primary;
   } catch (e) {
     /* silent — base price alignment never breaks the caller (webhook, cron, onboarding) */
     console.warn("[pricing-align] falha ao alinhar o Preço Básico", propertyId, e instanceof Error ? e.message : String(e));

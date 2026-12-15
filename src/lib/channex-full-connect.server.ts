@@ -408,6 +408,73 @@ export function toolPricedDays(days: Record<string, { rate?: string | number }> 
   }).length;
 }
 
+type DayRestriction = { rate?: string | number; min_stay_arrival?: string | number | null };
+type RestrictionDays = Record<string, Record<string, DayRestriction>>;
+
+/** Diária publicada pela ferramenta de preços: nem zerada, nem a tarifa-semente da carga inicial. */
+function isToolRate(v: unknown) {
+  const r = Number(v ?? 0);
+  return Number.isFinite(r) && r > 0 && r !== SEED_BASE_RATE;
+}
+
+export const SAME_DAY_HEAL_SOURCE = "full_connect_same_day_heal";
+
+/**
+ * NOITE DE HOJE (15/12/2026, caso Magda): a ferramenta de preços só precifica de amanhã em diante, então a
+ * noite de hoje ficava com a tarifa-semente e era mapeada ABERTA a R$ 100 no Airbnb. Regra: a noite de hoje
+ * nunca vai ao Airbnb com a semente; ela herda a diária e a estadia mínima de amanhã. Pura, testada.
+ *  - `ok`: hoje já tem diária da ferramenta;
+ *  - `heal`: hoje está na semente/zerado e amanhã tem diária da ferramenta (herda);
+ *  - `blocked`: nem amanhã tem diária da ferramenta: não mapeia.
+ */
+export function sameDaySeedDecision(
+  today: DayRestriction | undefined,
+  tomorrow: DayRestriction | undefined,
+): { kind: "ok" } | { kind: "blocked" } | { kind: "heal"; rate: number; minStay: number | null } {
+  if (isToolRate(today?.rate)) return { kind: "ok" };
+  if (!isToolRate(tomorrow?.rate)) return { kind: "blocked" };
+  const m = Number(tomorrow?.min_stay_arrival);
+  return { kind: "heal", rate: Number(tomorrow?.rate), minStay: Number.isFinite(m) && m >= 1 ? m : null };
+}
+
+const plusDays = (isoDate: string, n: number) => isoDay(new Date(Date.parse(`${isoDate}T00:00:00Z`) + n * 86_400_000));
+
+/**
+ * Garante que a noite de hoje (fuso do imóvel) não está com a tarifa-semente na Channex. Envia pela fila ARI
+ * oficial e só devolve `true` depois de RELER a Channex e ver a diária nova: sem confirmação, quem chama não mapeia.
+ */
+export async function healSameDaySeed(
+  ids: { propertyId: string; roomTypeId: string; ratePlanId: string },
+  userId: string | null,
+  today: string,
+): Promise<{ ok: boolean; healed: boolean }> {
+  const tomorrow = plusDays(today, 1);
+  const read = () =>
+    cx<{ data: RestrictionDays }>(
+      `/restrictions?filter[property_id]=${ids.propertyId}&filter[date][gte]=${today}&filter[date][lte]=${tomorrow}&filter[restrictions]=rate,min_stay_arrival`,
+    ).catch(() => null);
+  const first = await read();
+  if (!first) return { ok: false, healed: false };
+  const days = first.data?.[ids.ratePlanId] ?? {};
+  const decision = sameDaySeedDecision(days[today], days[tomorrow]);
+  if (decision.kind === "ok") return { ok: true, healed: false };
+  if (decision.kind === "blocked") return { ok: false, healed: false };
+  const { applyCalendarChanges, flushAriOutbox } = await import("@/lib/channex-ari.server");
+  await applyCalendarChanges(
+    [{ ...ids, dateFrom: today, dateTo: today, fields: { rate: decision.rate, min_stay: decision.minStay } }],
+    userId,
+    SAME_DAY_HEAL_SOURCE,
+  );
+  const flushed = await flushAriOutbox();
+  if (!flushed.batches.every((b) => b.kind !== "restrictions" || b.ok)) return { ok: false, healed: false };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const again = await read();
+    if (isToolRate(again?.data?.[ids.ratePlanId]?.[today]?.rate)) return { ok: true, healed: true };
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return { ok: false, healed: false };
+}
+
 export async function confirmFullConnection(ownerId: string, propertyId: string, userId: string) {
   if (!FULL_CONNECT_ACCOUNTS.has(ownerId)) throw new Error("Recurso indisponível para esta conta.");
   const r = (await unmappedRows(ownerId)).find((x) => x.property_id === propertyId);
@@ -419,10 +486,12 @@ export async function confirmFullConnection(ownerId: string, propertyId: string,
     .select("channex_property_id, channex_room_type_id, channex_rate_plan_id")
     .eq("property_id", propertyId)
     .single();
-  // A noite de hoje é ignorada: ferramentas de preço (ex.: PriceLabs) param de precificar o dia
-  // corrente após o horário de check-in, então ela pode ficar com a tarifa-semente sem ser vendável.
-  const start = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  const end = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  // Datas no fuso do imóvel (em UTC o dia vira às 21h e a noite de hoje ficava fora de qualquer conferência).
+  const { safeMapAirbnbListing, todayLocalIso } = await import("@/lib/channex-mapping.server");
+  const today = todayLocalIso();
+  // A ferramenta de preços precifica de amanhã em diante: os 30 dias exigidos contam a partir de amanhã.
+  const start = plusDays(today, 1);
+  const end = plusDays(today, 30);
   const res = await cx<{ data: Record<string, Record<string, { rate?: string | number }>> }>(
     `/restrictions?filter[property_id]=${fresh.channex_property_id}&filter[date][gte]=${start}&filter[date][lte]=${end}&filter[restrictions]=rate`,
   ).catch(() => ({ data: {} as Record<string, Record<string, { rate?: string | number }>> }));
@@ -432,8 +501,8 @@ export async function confirmFullConnection(ownerId: string, propertyId: string,
   // semente viraria preço real e sobrescreveria o original do calendário).
   const windowDays = await listingWindowDays(String(r.channex_channel_id), String(r.airbnb_listing_id));
   for (let from = 1; from <= windowDays; from += 180) {
-    const a = new Date(Date.now() + from * 86_400_000).toISOString().slice(0, 10);
-    const b = new Date(Date.now() + Math.min(from + 179, windowDays) * 86_400_000).toISOString().slice(0, 10);
+    const a = plusDays(today, from);
+    const b = plusDays(today, Math.min(from + 179, windowDays));
     const chunk = await cx<{ data: Record<string, Record<string, { rate?: string | number }>> }>(
       `/restrictions?filter[property_id]=${fresh.channex_property_id}&filter[date][gte]=${a}&filter[date][lte]=${b}&filter[restrictions]=rate`,
     ).catch(() => null);
@@ -442,7 +511,14 @@ export async function confirmFullConnection(ownerId: string, propertyId: string,
       return { ok: false as const, reason: "no_rates" as const };
     }
   }
-  const { safeMapAirbnbListing } = await import("@/lib/channex-mapping.server");
+  // A noite de HOJE também nunca vai ao Airbnb com a tarifa-semente: herda a diária e a estadia mínima de amanhã,
+  // e o mapeamento só acontece depois de a Channex confirmar a diária nova (caso Magda, 15/12/2026).
+  const sameDay = await healSameDaySeed(
+    { propertyId: fresh.channex_property_id, roomTypeId: fresh.channex_room_type_id, ratePlanId: fresh.channex_rate_plan_id },
+    userId,
+    today,
+  );
+  if (!sameDay.ok) return { ok: false as const, reason: "no_rates" as const };
   await safeMapAirbnbListing(
     {
       channelId: String(r.channex_channel_id),

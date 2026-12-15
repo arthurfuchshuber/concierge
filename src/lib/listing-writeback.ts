@@ -170,15 +170,18 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
   if (patch.pricing && Object.keys(patch.pricing).length) {
     const cp: Any = cur.pricing_setting ?? {};
     const p: Any = { ...cp, ...patch.pricing };
+    // A Channex devolve a moeda do anúncio em `listing_currency`, mas o envio pede `currency` (15/12/2026: sem
+    // isto todo alinhamento do Preço Básico abortava com "moeda" e a Fase 39 nunca escreveu nada).
+    const currency = p.currency ?? p.listing_currency;
     const out: Any = {
-      currency: p.currency,
+      currency,
       default_daily_price: p.default_daily_price,
       guests_included: p.guests_included,
       price_per_extra_person: p.price_per_extra_person ?? 0,
     };
     if (p.weekend_price != null) out.weekend_price = p.weekend_price;
     const bad: string[] = [];
-    if (!p.currency) bad.push("moeda");
+    if (!currency) bad.push("moeda");
     if (!inRange(out.default_daily_price, 10, 100000)) bad.push("diária base (10 a 100.000)");
     if (out.weekend_price != null && !inRange(out.weekend_price, 10, 100000)) bad.push("diária de fim de semana (10 a 100.000)");
     if (!inRange(out.guests_included, 1, 100)) bad.push("hóspedes incluídos (mínimo 1)");

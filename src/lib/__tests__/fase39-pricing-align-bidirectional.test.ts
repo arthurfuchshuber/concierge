@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   inserts: [] as Array<{ table: string; values: any }>,
   propertyRows: [] as Array<{ property_id: string }>,
   recentAlerts: [] as any[],
+  twins: [] as any[],
 }));
 
 const channexRequest = vi.hoisted(() => vi.fn(async (_req: any) => ({ ok: true, status: 200, json: {}, error: null as string | null })));
@@ -39,6 +40,7 @@ function fakeDb() {
           return { data: null, error: null };
         }
         if (table === "ai_alerts") return { data: state.recentAlerts, error: null };
+        if (table === "channex_twin_links") return { data: state.twins, error: null };
         return { data: null, error: null };
       };
       const b: any = {
@@ -71,7 +73,7 @@ vi.mock("@/lib/saas-admin-push.server", () => ({ notifySaasAdmins }));
 
 import { minPublishedRate, syncListingBasePriceToMinRate } from "@/lib/channex-pricing-align.server";
 import { alertRateError } from "@/lib/channex-platform-events.server";
-import { SEED_BASE_RATE } from "@/lib/channex-full-connect.server";
+import { SAME_DAY_HEAL_SOURCE, SEED_BASE_RATE, sameDaySeedDecision } from "@/lib/channex-full-connect.server";
 
 const RP = "rp-1";
 const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
@@ -113,6 +115,7 @@ beforeEach(() => {
   state.inserts = [];
   state.propertyRows = [{ property_id: "prop-1" }];
   state.recentAlerts = [];
+  state.twins = [];
   channexRequest.mockClear();
   refreshChannel.mockClear();
   saveRawRecords.mockClear();
@@ -271,5 +274,106 @@ describe("Fase 39 — invariantes do onboarding", () => {
   it("trava de listing-writeback.server.ts continua recusando preço manual", () => {
     const s = src("listing-writeback.server.ts");
     expect(s).toMatch(/if \(args\.patch\.pricing\) \{\s*return \{ ok: false, sent: \[\], errors: \["Preço não é enviado ao Airbnb/);
+  });
+});
+
+/** Moeda como a Channex realmente devolve: só `listing_currency`, sem `currency` (caso Magda, 15/12/2026). */
+function setupListingCurrency(defaultPrice: number, rates: number[], currency: string | null = "BRL") {
+  setup(defaultPrice, rates);
+  const ps = state.channel.data.attributes.rate_plans[0].settings.pricing_setting;
+  delete ps.currency;
+  if (currency) ps.listing_currency = currency;
+}
+
+describe("Preço Básico com a moeda em listing_currency (15/12/2026)", () => {
+  it("sobe: precificador de 200 para 300 leva o Preço Básico a 300", async () => {
+    setupListingCurrency(200, [300, 340, 410]);
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: true, oldPrice: 200, newPrice: 300 });
+    expect(sentPrice()).toBe(300);
+    expect((channexRequest.mock.calls[0]![0] as any).body.pricing_settings.currency).toBe("BRL");
+  });
+
+  it("desce: precificador de 300 para 200 leva o Preço Básico a 200", async () => {
+    setupListingCurrency(300, [200, 260, 410]);
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: true, oldPrice: 300, newPrice: 200 });
+    expect(sentPrice()).toBe(200);
+    expect((channexRequest.mock.calls[0]![0] as any).body.pricing_settings.currency).toBe("BRL");
+  });
+
+  it("usa a moeda do próprio anúncio, sem presumir real", async () => {
+    setupListingCurrency(300, [200], "USD");
+    await syncListingBasePriceToMinRate("prop-1");
+    expect((channexRequest.mock.calls[0]![0] as any).body.pricing_settings.currency).toBe("USD");
+  });
+
+  it("sem moeda nenhuma não envia", async () => {
+    setupListingCurrency(300, [200], null);
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "invalid_pricing_settings" });
+    expect(channexRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe("Noite de hoje nunca vai ao Airbnb com a tarifa-semente (15/12/2026)", () => {
+  it("hoje na semente herda a diária e a estadia mínima de amanhã", () => {
+    expect(sameDaySeedDecision({ rate: "100.00", min_stay_arrival: 1 }, { rate: "250.00", min_stay_arrival: 2 })).toEqual({ kind: "heal", rate: 250, minStay: 2 });
+    expect(sameDaySeedDecision({ rate: 0 }, { rate: 260 })).toEqual({ kind: "heal", rate: 260, minStay: null });
+    expect(sameDaySeedDecision(undefined, { rate: 260, min_stay_arrival: 3 })).toEqual({ kind: "heal", rate: 260, minStay: 3 });
+  });
+
+  it("hoje já precificado pela ferramenta fica como está", () => {
+    expect(sameDaySeedDecision({ rate: "230.00", min_stay_arrival: 1 }, { rate: "250.00", min_stay_arrival: 2 })).toEqual({ kind: "ok" });
+  });
+
+  it("amanhã sem diária da ferramenta: não mapeia", () => {
+    expect(sameDaySeedDecision({ rate: SEED_BASE_RATE }, { rate: SEED_BASE_RATE })).toEqual({ kind: "blocked" });
+    expect(sameDaySeedDecision({ rate: SEED_BASE_RATE }, undefined)).toEqual({ kind: "blocked" });
+  });
+
+  it("a conferência roda antes de mapear, relê a Channex e barra o mapeamento sem confirmação", () => {
+    const s = src("channex-full-connect.server.ts");
+    const fn = s.slice(s.indexOf("export async function confirmFullConnection"));
+    const heal = fn.indexOf("await healSameDaySeed(");
+    const map = fn.indexOf("await safeMapAirbnbListing(");
+    expect(heal).toBeGreaterThan(-1);
+    expect(heal).toBeLessThan(map);
+    expect(fn.slice(heal, map)).toMatch(/if \(!sameDay\.ok\) return \{ ok: false as const, reason: "no_rates" as const \};/);
+    expect(fn).toMatch(/const today = todayLocalIso\(\);/);
+    expect(SAME_DAY_HEAL_SOURCE).toBe("full_connect_same_day_heal");
+    const helper = s.slice(s.indexOf("export async function healSameDaySeed"), s.indexOf("export async function confirmFullConnection"));
+    expect(helper).toMatch(/applyCalendarChanges\(/);
+    expect(helper).toMatch(/isToolRate\(again\?\.data/);
+  });
+});
+
+describe("Anúncio gêmeo acompanha a menor diária do próprio rate plan (15/12/2026)", () => {
+  it("alinha o principal e o gêmeo, cada um com as suas diárias", async () => {
+    setup(1000, [260, 300]);
+    state.twins = [{ channel_id: "ch-1", twin_listing_id: "L2", twin_channex_property_id: "cp-2", twin_rate_plan_id: "rp-2" }];
+    state.channel.data.attributes.rate_plans.push({
+      id: "map-2",
+      settings: { listing_id: "L2", availability_rule: { max_days_notice: 30 }, pricing_setting: { listing_currency: "BRL", default_daily_price: 1000, guests_included: 2, price_per_extra_person: 0 } },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ data: { [RP]: state.rates, "rp-2": { "2027-01-01": { rate: 190 }, "2027-01-02": { rate: 240 } } } }), { status: 200 })),
+    );
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: true, oldPrice: 1000, newPrice: 260 });
+    const calls = channexRequest.mock.calls.map((c) => c[0] as any);
+    expect(calls.map((c) => [c.path, c.body.pricing_settings.default_daily_price])).toEqual([
+      ["/channels/ch-1/mappings/map-1/pricing_settings", 260],
+      ["/channels/ch-1/mappings/map-2/pricing_settings", 190],
+    ]);
+  });
+
+  it("gêmeo recusado pelo Airbnb não muda o resultado do principal", async () => {
+    setup(1000, [260]);
+    state.twins = [{ channel_id: "ch-1", twin_listing_id: "L2", twin_channex_property_id: "cp-2", twin_rate_plan_id: "rp-2" }];
+    state.channel.data.attributes.rate_plans.push({
+      id: "map-2",
+      settings: { listing_id: "L2", availability_rule: { max_days_notice: 30 }, pricing_setting: { listing_currency: "BRL", default_daily_price: 1000, guests_included: 2, price_per_extra_person: 0 } },
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: { [RP]: state.rates, "rp-2": { "2027-01-01": { rate: 190 } } } }), { status: 200 })));
+    channexRequest.mockResolvedValueOnce({ ok: true, status: 200, json: {}, error: null }).mockResolvedValueOnce({ ok: false, status: 422, json: {}, error: "invalid" });
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: true, newPrice: 260 });
   });
 });
