@@ -21,6 +21,7 @@ const REVIEWED_READS_WITH_SIDE_EFFECTS = new Set([
   "getTagItemsForProperty",
   "listCityReferences",
   "listConversationTransferTargets",
+  "listNearbyProviders", // só completa lat/lng de endereço (cache de geocodificação, 15/12/2026); não é decisão de ninguém
   "listProviderCategories",
   "searchPlacesForRec",
 ]);

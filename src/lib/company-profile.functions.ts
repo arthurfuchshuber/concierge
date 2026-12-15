@@ -220,6 +220,16 @@ export const saveMyCompany = createServerFn({ method: "POST" })
     const missing = missingCompanyFields(merged);
     if (missing.length) throw new Error("Preencha todos os campos da empresa.");
 
+    // Endereço da empresa também tem coordenadas (15/12/2026).
+    const { geocodeAddress } = await import("@/lib/address-coords.server");
+    const coords = await geocodeAddress({
+      address: [merged.street, merged.number].filter(Boolean).join(", "),
+      district: look.receita?.neighborhood ?? "",
+      city: merged.city,
+      state: merged.state,
+      cep: merged.cep,
+    });
+
     const now = new Date().toISOString();
     const { error } = await admin.from("account_companies").upsert(
       {
@@ -245,6 +255,8 @@ export const saveMyCompany = createServerFn({ method: "POST" })
         state: merged.state,
         tax_regime: merged.taxRegime || null,
         municipal_registration: merged.municipalRegistration,
+        lat: coords?.lat ?? null,
+        lng: coords?.lng ?? null,
         locked_fields: lockedNow,
         receita_checked_at: look.checkedAt,
         updated_at: now,

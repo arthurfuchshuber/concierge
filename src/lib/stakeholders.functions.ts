@@ -403,6 +403,35 @@ export const saveStakeholder = createServerFn({ method: "POST" })
       });
       Object.assign(payload, found);
     }
+    // Todo endereço tem coordenadas (15/12/2026). Recalcula quando o endereço mudou ou ainda não há lat/lng.
+    {
+      const { geocodeAddress, hasAddress } = await import("@/lib/address-coords.server");
+      let prev: Record<string, unknown> | null = null;
+      if (id) {
+        const { data: row } = await supabase
+          .from(TABLE[kind])
+          .select("address, district, city, state, cep, lat, lng")
+          .eq("id", id)
+          .eq("account_owner_id", accountId)
+          .maybeSingle();
+        prev = (row ?? null) as Record<string, unknown> | null;
+      }
+      const same = (k: string) => String(prev?.[k] ?? "") === String(payload[k] ?? "");
+      const unchanged = !!prev && ["address", "district", "city", "state", "cep"].every(same);
+      const hasCoords = prev?.["lat"] != null && prev?.["lng"] != null;
+      if (!(unchanged && hasCoords)) {
+        const parts = {
+          address: payload["address"] as string | null,
+          district: payload["district"] as string | null,
+          city: payload["city"] as string | null,
+          state: payload["state"] as string | null,
+          cep: payload["cep"] as string | null,
+        };
+        const c = hasAddress(parts) ? await geocodeAddress(parts) : null;
+        payload.lat = c?.lat ?? null;
+        payload.lng = c?.lng ?? null;
+      }
+    }
     if (kind === "provider") {
       const list = (categories ?? []).filter(Boolean);
       payload.categories = list;
@@ -1006,6 +1035,74 @@ export const listProvidersForProperty = createServerFn({ method: "POST" })
             : [],
         linked: linked.has(p.id as string),
       })),
+    };
+  });
+
+// Prestadores de uma categoria (padrão: limpeza) com endereço a até 10 km do imóvel, em ordem alfabética.
+// Quem ainda não tem coordenadas é geocodificado aqui mesmo (até 10 por chamada) e gravado para as próximas.
+export const listNearbyProviders = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ propertyId: z.string().uuid(), category: z.string().trim().max(60).default("limpeza") }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
+    const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
+    const { geocodeAddress, hasAddress, validCoords } = await import("@/lib/address-coords.server");
+    const { filterNearbyProviders } = await import("@/lib/nearby-providers");
+
+    const { data: prop } = await supabase
+      .from("properties")
+      .select("id, address, city, state, lat, lng")
+      .eq("id", data.propertyId)
+      .maybeSingle();
+    if (!prop) throw new Error("Imóvel não encontrado.");
+    let origin = validCoords(prop.lat, prop.lng);
+    if (!origin && hasAddress(prop as never)) {
+      origin = await geocodeAddress(prop as never);
+      if (origin) await supabase.from("properties").update({ lat: origin.lat, lng: origin.lng } as never).eq("id", prop.id);
+    }
+    if (!origin) return { propertyHasCoords: false, providers: [] as Array<{ id: string; name: string; phone: string | null; distanceKm: number }> };
+
+    const { data: rows, error } = await supabase
+      .from("service_providers")
+      .select("id, name, trade_name, phone, category, categories, status, address, district, city, state, cep, lat, lng")
+      .eq("account_owner_id", accountId)
+      .eq("status", "active");
+    if (error) {
+      const { safeDbError } = await import("@/lib/db-errors.server");
+      throw safeDbError("listNearbyProviders", error);
+    }
+    const inCategory = (rows ?? []).filter((r) => {
+      const cats = Array.isArray(r.categories) ? (r.categories as string[]) : r.category ? [r.category as string] : [];
+      return cats.includes(data.category);
+    });
+    let budget = 10;
+    const geo = [];
+    for (const r of inCategory) {
+      let lat = r.lat as number | null;
+      let lng = r.lng as number | null;
+      if ((lat == null || lng == null) && budget > 0 && hasAddress(r as never)) {
+        budget -= 1;
+        const c = await geocodeAddress(r as never);
+        if (c) {
+          lat = c.lat;
+          lng = c.lng;
+          await supabase.from("service_providers").update({ lat, lng } as never).eq("id", r.id as string).eq("account_owner_id", accountId);
+        }
+      }
+      geo.push({
+        id: r.id as string,
+        name: ((r.trade_name as string | null) || (r.name as string)) ?? "",
+        phone: (r.phone as string | null) ?? null,
+        lat,
+        lng,
+      });
+    }
+    return {
+      propertyHasCoords: true,
+      providers: filterNearbyProviders(origin, geo).map(({ id, name, phone, distanceKm }) => ({ id, name, phone, distanceKm })),
     };
   });
 
