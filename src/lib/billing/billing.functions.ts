@@ -500,6 +500,8 @@ export const listMyPayments = createServerFn({ method: "POST" })
   .inputValidator((d: { ownerId?: string | null } | undefined) => OwnerInput.parse(d))
   .handler(async ({ data, context }): Promise<{ payments: PaymentRow[] }> => {
     const ownerId = await ownerFor(context, data?.ownerId);
+    // Invoices are billing details: titular, co-titular or SaaS admin only (15/12/2026).
+    if (!(await canSeeBillingDetails(context, ownerId))) return { payments: [] };
     const { customer } = await customerOf(ownerId);
     if (!customer) return { payments: [] };
     const { stripeRequest } = await import("@/lib/billing/stripe.server");
@@ -537,6 +539,8 @@ export const getAccountPaymentMethod = createServerFn({ method: "POST" })
   .inputValidator((d: { ownerId?: string | null } | undefined) => OwnerInput.parse(d))
   .handler(async ({ data, context }): Promise<{ paymentMethod: PaymentMethodSummary | null }> => {
     const ownerId = await ownerFor(context, data?.ownerId);
+    // The saved card is a billing detail: titular, co-titular or SaaS admin only (15/12/2026).
+    if (!(await canSeeBillingDetails(context, ownerId))) return { paymentMethod: null };
     const { customer, subscription } = await customerOf(ownerId);
     if (!customer) return { paymentMethod: null };
     const { stripeRequest } = await import("@/lib/billing/stripe.server");

@@ -471,6 +471,24 @@ export const returnTaskToProvider = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ taskId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const db = context.supabase as unknown as AnyClient;
+    // Só o ANFITRIÃO devolve (15/12/2026): titular, membro com "Agir na operação" ou admin SaaS.
+    // Um prestador da conta nunca apaga o relato de outro. Falha fechada.
+    const { data: task, error: e1 } = await db
+      .from("tasks")
+      .select("account_owner_id")
+      .eq("id", data.taskId)
+      .maybeSingle();
+    if (e1) throw new Error("Não foi possível validar as permissões.");
+    const tenant = (task as { account_owner_id?: string | null } | null)?.account_owner_id;
+    if (!tenant) throw new Error("Pendência não encontrada.");
+    if (tenant !== context.userId) {
+      const [perm, admin] = await Promise.all([
+        context.supabase.rpc("has_member_permission", { _user_id: context.userId, _owner_id: tenant, _permission: "operation_edit" }),
+        context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      ]);
+      if (perm.error || admin.error) throw new Error("Não foi possível validar as permissões.");
+      if (perm.data !== true && admin.data !== true) throw new Error("Sem permissão para esta ação.");
+    }
     const { error } = await db
       .from("tasks")
       .update({ provider_report_status: null, provider_report_amount_cents: null, provider_report_at: null })

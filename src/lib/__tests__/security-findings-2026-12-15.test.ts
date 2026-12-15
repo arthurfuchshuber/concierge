@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { mustChangePasswordFromAuthHeader } from "@/lib/password-change-gate";
+import { rotaInternaSegura } from "@/lib/offline/sw-register";
 
 const read = (p: string) => readFileSync(p, "utf8");
 const token = (claims: unknown) =>
@@ -47,5 +48,37 @@ describe("assistant export link", () => {
     const src = read("src/lib/assistant/tools-write.server.ts");
     expect(src).toContain("const EXPORT_LINK_TTL_S = 15 * 60;");
     expect(src).not.toMatch(/createSignedUrl\(path, 3600/);
+  });
+});
+
+describe("resumed route never leaves the app", () => {
+  it("accepts only internal paths", () => {
+    expect(rotaInternaSegura("/admin/dashboard")).toBe(true);
+    expect(rotaInternaSegura("/g/studio-101?x=1")).toBe(true);
+    expect(rotaInternaSegura("//evil.example")).toBe(false);
+    expect(rotaInternaSegura("/\\evil.example")).toBe(false);
+    expect(rotaInternaSegura("/a\\b")).toBe(false);
+    expect(rotaInternaSegura("https://evil.example")).toBe(false);
+    expect(rotaInternaSegura(null)).toBe(false);
+  });
+});
+
+describe("invoices and saved card are billing details", () => {
+  it("both check canSeeBillingDetails before touching Stripe", () => {
+    const src = read("src/lib/billing/billing.functions.ts");
+    for (const name of ["listMyPayments", "getAccountPaymentMethod"]) {
+      const body = src.slice(src.indexOf(`export const ${name} =`));
+      expect(body.indexOf("canSeeBillingDetails(context, ownerId)")).toBeGreaterThan(0);
+      expect(body.indexOf("canSeeBillingDetails(context, ownerId)")).toBeLessThan(body.indexOf("customerOf(ownerId)"));
+    }
+  });
+});
+
+describe("only the host returns a task to the provider", () => {
+  it("checks owner, operation_edit or admin before clearing the report", () => {
+    const src = read("src/lib/tasks.functions.ts");
+    const body = src.slice(src.indexOf("export const returnTaskToProvider ="), src.indexOf("// ----- Criar -----"));
+    expect(body).toContain('"operation_edit"');
+    expect(body.indexOf("Sem permissão para esta ação.")).toBeLessThan(body.indexOf("provider_report_status: null"));
   });
 });

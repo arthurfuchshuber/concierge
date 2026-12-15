@@ -188,8 +188,17 @@ async function registrarAgora(): Promise<void> {
 /** Guarda a última rota aberta — a rede de segurança do "abriu em branco". */
 const CHAVE_ROTA = "ci-ultima-rota";
 
+/**
+ * Só caminho interno do próprio app: uma barra só no início, sem "\\" nem caracteres de controle.
+ * "//host" e "/\\host" são endereços de OUTRO site para o navegador e nunca são guardados nem retomados.
+ */
+export function rotaInternaSegura(caminho: string | null | undefined): caminho is string {
+  return typeof caminho === "string" && /^\/(?![/\\])[^\\\u0000-\u001f]*$/.test(caminho);
+}
+
 export function lembrarRota(caminho: string): void {
   try {
+    if (!rotaInternaSegura(caminho)) return;
     // A landing ("/") nunca é guardada: ela é justamente a tela que o atalho
     // do app abre sozinho, e guardá-la apagaria a última página de verdade.
     if (caminho && caminho !== "/auth" && caminho !== "/")
@@ -201,7 +210,8 @@ export function lembrarRota(caminho: string): void {
 
 export function ultimaRota(): string | null {
   try {
-    return window.localStorage.getItem(CHAVE_ROTA);
+    const salvo = window.localStorage.getItem(CHAVE_ROTA);
+    return rotaInternaSegura(salvo) ? salvo : null;
   } catch {
     /* silent — browser storage may be restricted */
     return null;
