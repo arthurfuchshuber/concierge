@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 import { Input } from "@/components/ui/input";
 import { InfoTitle } from "@/components/ds/InfoTitle";
 import { toast } from "sonner";
@@ -9,6 +8,7 @@ import { MessageCircle, Sparkles, Zap, ShieldCheck, MailCheck } from "lucide-rea
 import conciergeLogo from "@/assets/concierge-logo.png";
 import { BrandHeader } from "@/components/onboarding/BrandHeader";
 import { friendlyAuthError } from "@/lib/friendly-auth-error";
+import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -45,7 +45,8 @@ function AuthPage() {
   // respeitada por inteiro — é a volta da tela de bloqueio para a tela exata onde a pessoa estava.
   const isInternalAdminNext =
     typeof next === "string" && /^\/admin(?:[/?#]|$)/.test(next) && /^\/(?![/\\])[^\\\s]*$/.test(next);
-  const deepNext = isInternalAdminNext ? next : next && next.includes("?") ? next : undefined;
+  // /checklist (mini-app público) também é destino válido: a Microsoft volta por aqui com `next=/checklist`.
+  const deepNext = isInternalAdminNext ? next : next === "/checklist" ? next : next && next.includes("?") ? next : undefined;
   const postAuthTo = deepNext ?? "/admin";
   const postAuthAbsolute = () =>
     typeof window !== "undefined" ? `${window.location.origin}${postAuthTo}` : postAuthTo;
@@ -175,57 +176,6 @@ function AuthPage() {
     }
   }
 
-  async function handleGoogle() {
-    setLoading(true);
-    try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: postAuthAbsolute(),
-        extraParams: { prompt: "select_account" },
-      });
-      if (result.error) { toast.error("Erro com Google. Tente novamente."); return; }
-      if (result.redirected) return;
-      goPostAuth();
-    } finally { setLoading(false); }
-  }
-
-  async function handleApple() {
-    setLoading(true);
-    try {
-      const result = await lovable.auth.signInWithOAuth("apple", { redirect_uri: postAuthAbsolute() });
-      if (result.error) { toast.error("Erro com Apple. Tente novamente."); return; }
-      if (result.redirected) return;
-      goPostAuth();
-    } finally { setLoading(false); }
-  }
-
-  async function handleMicrosoft() {
-    setLoading(true);
-    try {
-      // OAuth returns to a public page; the existing validated `next` is
-      // followed only after Auth confirms the signed-in user.
-      const callback = new URL("/auth", window.location.origin);
-      if (deepNext) callback.searchParams.set("next", deepNext);
-      const result = await lovable.auth.signInWithOAuth("microsoft", {
-        redirect_uri: callback.href,
-      });
-      if (result.error) {
-        toast.error("Erro com Microsoft. Tente novamente.");
-        return;
-      }
-      if (result.redirected) return;
-      const { data, error } = await supabase.auth.getUser();
-      if (error || !data.user) {
-        toast.error("Não foi possível confirmar seu login Microsoft. Tente novamente.");
-        return;
-      }
-      goPostAuth();
-    } catch {
-      toast.error("Erro com Microsoft. Tente novamente.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="flex min-h-screen flex-col bg-[#FDF9F2] dark:bg-background">
       <BrandHeader />
@@ -341,17 +291,13 @@ function AuthPage() {
             </div>
           )}
 
-          <div className="flex gap-3">
-            <SocialButton label="Google" onClick={handleGoogle} disabled={loading}>
-              <GoogleIcon />
-            </SocialButton>
-            <SocialButton label="Apple" onClick={handleApple} disabled={loading}>
-              <AppleIcon />
-            </SocialButton>
-            <SocialButton label="Microsoft" onClick={handleMicrosoft} disabled={loading}>
-              <MicrosoftIcon />
-            </SocialButton>
-          </div>
+          <SocialAuthButtons
+            variant="compact"
+            next={deepNext}
+            disabled={loading}
+            onBusyChange={setLoading}
+            onSignedIn={goPostAuth}
+          />
 
           <div className="my-6 flex items-center gap-3">
             <div className="h-px flex-1 bg-border" />
@@ -411,54 +357,3 @@ function AuthPage() {
     </div>
   );
 }
-
-function SocialButton({ label, onClick, disabled, children }: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={`Continuar com ${label}`}
-      title={`Continuar com ${label}`}
-      onClick={onClick}
-      disabled={disabled}
-      className="flex h-12 min-w-0 flex-1 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-accent/10 disabled:opacity-50"
-    >
-      {children}
-    </button>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-    </svg>
-  );
-}
-
-function AppleIcon() {
-  return (
-    <svg width="20" height="22" viewBox="0 0 384 512" aria-hidden="true">
-      <path fill="currentColor" d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z" />
-    </svg>
-  );
-}
-
-function MicrosoftIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 23 23" aria-hidden="true">
-      <path fill="#F25022" d="M1 1h10v10H1z" />
-      <path fill="#7FBA00" d="M12 1h10v10H12z" />
-      <path fill="#00A4EF" d="M1 12h10v10H1z" />
-      <path fill="#FFB900" d="M12 12h10v10H12z" />
-    </svg>
-  );
-}
-

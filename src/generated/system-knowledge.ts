@@ -168,6 +168,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b78f16241f4c5c37c9a3ead90fc80bad"
   },
   {
+    "doc_key": "route:/checklist",
+    "kind": "route",
+    "title": "CheckList de Imóvel — Anfitrião Sigma — tela /checklist",
+    "content": "Caminho no sistema: /checklist\n\nQuantidades mínimas por ambiente para equipar o seu imóvel de temporada, calculadas a partir das informações do imóvel.",
+    "source_path": "src/routes/checklist.tsx",
+    "audience": [],
+    "content_hash": "5241b8519dd9a3491d4794d56739b0bb"
+  },
+  {
     "doc_key": "route:/confianca",
     "kind": "route",
     "title": "Segurança e Confiança | ConciergeIA — tela /confianca",
