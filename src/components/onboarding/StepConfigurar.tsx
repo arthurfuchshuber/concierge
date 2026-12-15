@@ -47,6 +47,7 @@ import { linkPropertyToProvider, listNearbyProviders } from "@/lib/stakeholders.
 import { getAccessSetup, listSetupItems, saveAccessSetup, type AccessSetup } from "@/lib/onboarding.functions";
 import type { ChecklistKey, SetupItem } from "@/lib/onboarding.server";
 import type { AccessMethodId } from "@/lib/property-credentials";
+import { formatTaxId } from "@/lib/masks";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { cn } from "@/lib/utils";
 
@@ -668,7 +669,7 @@ function LockedValue({ title, value }: { title: string; value: string }) {
 
 /**
  * 9.2b: só o item "Prestador de limpeza". Lista suspensa com os prestadores de limpeza a até 10 km do imóvel,
- * em ordem alfabética (a 1ª opção é o título do campo). Nome e Contato do escolhido aparecem bloqueados.
+ * em ordem alfabética (a 1ª opção é o título do campo). CNPJ (ou CPF, se não houver CNPJ) e Contato do escolhido aparecem bloqueados.
  */
 function PrestadorLimpeza({ item, onBack }: { item: SetupItem; onBack: () => void }) {
   const qc = useQueryClient();
@@ -715,8 +716,8 @@ function PrestadorLimpeza({ item, onBack }: { item: SetupItem; onBack: () => voi
               placeholder="Prestador de limpeza"
               options={providers.map((p) => ({ value: p.id, label: p.name }))}
             />
-            <div className="grid grid-cols-2 gap-2">
-              <LockedValue title="Nome" value={chosen?.name ?? ""} />
+            <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-[1.45fr_1fr]">
+              <LockedValue title="CNPJ ou CPF" value={chosen?.taxId ? `${chosen.taxId.label} ${chosen.taxId.value.includes("*") ? chosen.taxId.value : formatTaxId(chosen.taxId.value)}` : ""} />
               <LockedValue title="Contato" value={fmtPhone(chosen?.phone ?? null)} />
             </div>
           </>

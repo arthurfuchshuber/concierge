@@ -1063,11 +1063,11 @@ export const listNearbyProviders = createServerFn({ method: "POST" })
       origin = await geocodeAddress(prop as never);
       if (origin) await supabase.from("properties").update({ lat: origin.lat, lng: origin.lng } as never).eq("id", prop.id);
     }
-    if (!origin) return { propertyHasCoords: false, providers: [] as Array<{ id: string; name: string; phone: string | null; distanceKm: number }> };
+    if (!origin) return { propertyHasCoords: false, providers: [] as Array<{ id: string; name: string; phone: string | null; taxId: { label: "CNPJ" | "CPF"; value: string } | null; distanceKm: number }> };
 
     const { data: rows, error } = await supabase
       .from("service_providers")
-      .select("id, name, trade_name, phone, category, categories, status, address, district, city, state, cep, lat, lng")
+      .select("id, name, trade_name, phone, category, categories, status, address, district, city, state, cep, lat, lng, doc, doc_type, is_company, company")
       .eq("account_owner_id", accountId)
       .eq("status", "active");
     if (error) {
@@ -1078,6 +1078,19 @@ export const listNearbyProviders = createServerFn({ method: "POST" })
       const cats = Array.isArray(r.categories) ? (r.categories as string[]) : r.category ? [r.category as string] : [];
       return cats.includes(data.category);
     });
+    // CNPJ (da empresa ou do cadastro) e, na falta dele, CPF. Mascarado para quem não tem financial_view (Fase 48).
+    const { hasMemberPermission } = await import("@/lib/member-permissions.server");
+    const { maskTaxId } = await import("@/lib/pii-mask");
+    const canSeeDoc = await hasMemberPermission(supabase as never, userId, accountId, "financial_view");
+    const taxIdOf = (r: Record<string, unknown>): { label: "CNPJ" | "CPF"; value: string } | null => {
+      const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+      const co = r["company"] as Record<string, unknown> | null;
+      const cnpj = digits(co?.["cnpj"]) || (r["doc_type"] === "cnpj" ? digits(r["doc"]) : "");
+      const cpf = r["doc_type"] === "cpf" ? digits(r["doc"]) : "";
+      const [label, d] = cnpj ? (["CNPJ", cnpj] as const) : cpf ? (["CPF", cpf] as const) : [null, ""];
+      if (!label) return null;
+      return { label, value: canSeeDoc ? d : (maskTaxId(d) ?? "***") };
+    };
     let budget = 10;
     const geo = [];
     for (const r of inCategory) {
@@ -1096,13 +1109,14 @@ export const listNearbyProviders = createServerFn({ method: "POST" })
         id: r.id as string,
         name: ((r.trade_name as string | null) || (r.name as string)) ?? "",
         phone: (r.phone as string | null) ?? null,
+        taxId: taxIdOf(r as Record<string, unknown>),
         lat,
         lng,
       });
     }
     return {
       propertyHasCoords: true,
-      providers: filterNearbyProviders(origin, geo).map(({ id, name, phone, distanceKm }) => ({ id, name, phone, distanceKm })),
+      providers: filterNearbyProviders(origin, geo).map(({ id, name, phone, taxId, distanceKm }) => ({ id, name, phone, taxId, distanceKm })),
     };
   });
 
