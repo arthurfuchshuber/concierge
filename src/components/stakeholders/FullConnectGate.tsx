@@ -14,6 +14,7 @@ import { ClampName } from "@/components/ui/clamp-name";
 import { PropertyThumb } from "@/components/ui/property-thumb";
 import { CopyValue } from "@/components/ds/CopyValue";
 import { useRestorableState } from "@/lib/window-restore";
+import { activationNotice } from "@/lib/full-connect-status";
 
 /**
  * AVISO FIXO DO MODO FULL: anúncio vinculado que ainda não está "Conectado" no Airbnb.
@@ -73,8 +74,7 @@ export function FullConnectGate() {
       } else {
         setNotice((n) => ({
           ...n,
-          [propertyId]:
-            "Ainda não recebemos as diárias desta unidade. Confira se a importação na sua ferramenta de precificação terminou e clique de novo.",
+          [propertyId]: activationNotice(r),
         }));
       }
     } catch {
@@ -126,10 +126,10 @@ export function FullConnectGate() {
             done++;
             setNotice((n) => ({ ...n, [it.propertyId]: "" }));
           } else {
-            missing.push(it.propertyName);
+            missing.push(`${it.propertyName}: ${activationNotice(r)}`);
             setNotice((n) => ({
               ...n,
-              [it.propertyId]: "",
+              [it.propertyId]: activationNotice(r),
             }));
           }
         } catch {
@@ -151,7 +151,7 @@ export function FullConnectGate() {
           );
         if (missing.length)
           parts.push(
-            `Motivo: as diárias de ${missing.join(", ")} ainda não chegaram da sua ferramenta de precificação (são necessários pelo menos os próximos 30 dias com preço definido por ela).\n\nO que fazer: abra a ferramenta de precificação, confira se esses anúncios estão ativos e com a sincronização das diárias ligada, clique em sincronizar e aguarde alguns minutos antes de tentar de novo.`,
+            missing.join("\n\n"),
           );
         if (failed.length)
           parts.push(
@@ -341,6 +341,7 @@ export function FullConnectGate() {
                   )
                 ) : null}
                 {it.error ? <p className="text-xs text-destructive">{it.error}</p> : null}
+                {notice[it.propertyId] ? <p className="min-w-0 break-words text-xs text-muted-foreground" role="status">{notice[it.propertyId]}</p> : null}
               </div>
             ))}
           </div>

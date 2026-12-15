@@ -10,6 +10,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getChannelCached, refreshChannel } from "@/lib/channex-channel-cache.server";
+import type { PricingProgress } from "@/lib/full-connect-status";
 
 const B = "https://app.channex.io/api/v1";
 async function cx<T = any>(path: string, init?: RequestInit): Promise<T> {
@@ -17,6 +18,7 @@ async function cx<T = any>(path: string, init?: RequestInit): Promise<T> {
   if (!key) throw new Error("Conexão com o Airbnb não configurada.");
   const res = await fetch(`${B}${path}`, {
     ...init,
+    signal: init?.signal ?? AbortSignal.timeout(15_000),
     headers: { "user-api-key": key, "Content-Type": "application/json", Accept: "application/json" },
   });
   const text = await res.text();
@@ -71,12 +73,18 @@ async function unmappedRows(ownerId: string) {
     .not("airbnb_listing_id", "is", null)
     .not("channex_channel_id", "is", null);
   const list = (rows ?? []) as any[];
+  if (!list.length) return [];
   const mapped = new Set<string>();
   for (const ch of new Set(list.map((r) => String(r.channex_channel_id)))) {
     const c = await getChannelCached(ch);
     for (const rp of c.data?.attributes?.rate_plans ?? []) mapped.add(String(rp.settings?.listing_id));
   }
-  return list.filter((r) => !mapped.has(String(r.airbnb_listing_id)));
+  const { data: pending, error } = await d.from("channex_raw_records")
+    .select("property_id, payload").eq("entity_type", "sync:full_connect_pending")
+    .in("property_id", list.map((r) => r.property_id));
+  if (error) throw new Error("Não foi possível conferir as ativações pendentes.");
+  const pendingIds = new Set((pending ?? []).filter((p: any) => p.payload?.pending === true).map((p: any) => p.property_id));
+  return list.filter((r) => !mapped.has(String(r.airbnb_listing_id)) || pendingIds.has(r.property_id));
 }
 
 /** Cria a unidade própria na Channex (sem mapear e sem enviar nada ao Airbnb). Idempotente. */
@@ -439,6 +447,17 @@ export function sameDaySeedDecision(
 
 const plusDays = (isoDate: string, n: number) => isoDay(new Date(Date.parse(`${isoDate}T00:00:00Z`) + n * 86_400_000));
 
+export function pricingProgress(days: Record<string, DayRestriction> | undefined, start: string, required = 30): PricingProgress {
+  let priced = 0;
+  let firstMissing: string | null = null;
+  for (let i = 0; i < required; i++) {
+    const date = plusDays(start, i);
+    if (isToolRate(days?.[date]?.rate)) priced++;
+    else firstMissing ??= date;
+  }
+  return { priced, required, firstMissing };
+}
+
 /**
  * Garante que a noite de hoje (fuso do imóvel) não está com a tarifa-semente na Channex. Envia pela fila ARI
  * oficial e só devolve `true` depois de RELER a Channex e ver a diária nova: sem confirmação, quem chama não mapeia.
@@ -469,7 +488,8 @@ export async function healSameDaySeed(
   if (!flushed.batches.every((b) => b.kind !== "restrictions" || b.ok)) return { ok: false, healed: false };
   for (let attempt = 0; attempt < 5; attempt++) {
     const again = await read();
-    if (isToolRate(again?.data?.[ids.ratePlanId]?.[today]?.rate)) return { ok: true, healed: true };
+    const confirmed = again?.data?.[ids.ratePlanId]?.[today];
+    if (Number(confirmed?.rate) === decision.rate && (decision.minStay == null || Number(confirmed?.min_stay_arrival) === decision.minStay)) return { ok: true, healed: true };
     await new Promise((r) => setTimeout(r, 1000));
   }
   return { ok: false, healed: false };
@@ -495,7 +515,8 @@ export async function confirmFullConnection(ownerId: string, propertyId: string,
   const res = await cx<{ data: Record<string, Record<string, { rate?: string | number }>> }>(
     `/restrictions?filter[property_id]=${fresh.channex_property_id}&filter[date][gte]=${start}&filter[date][lte]=${end}&filter[restrictions]=rate`,
   ).catch(() => ({ data: {} as Record<string, Record<string, { rate?: string | number }>> }));
-  if (toolPricedDays(res.data?.[fresh.channex_rate_plan_id]) < 30) return { ok: false as const, reason: "no_rates" as const };
+  const progress = pricingProgress(res.data?.[fresh.channex_rate_plan_id], start);
+  if (progress.priced < progress.required) return { ok: false as const, reason: "no_rates" as const, progress };
   // Regra do anfitrião: preço só vai ao Airbnb depois de definido pela ferramenta de pricing.
   // Se sobrou QUALQUER dia futuro da janela ainda com a tarifa-semente, não mapeia (senão a
   // semente viraria preço real e sobrescreveria o original do calendário).
@@ -519,6 +540,20 @@ export async function confirmFullConnection(ownerId: string, propertyId: string,
     today,
   );
   if (!sameDay.ok) return { ok: false as const, reason: "no_rates" as const };
+  const { data: twins, error: twinError } = await d.from("channex_twin_links")
+    .select("twin_channex_property_id, twin_room_type_id, twin_rate_plan_id")
+    .eq("property_id", propertyId).eq("status", "active");
+  if (twinError) throw new Error("Não foi possível conferir os anúncios gêmeos.");
+  for (const twin of twins ?? []) {
+    if (!twin.twin_channex_property_id || !twin.twin_room_type_id || !twin.twin_rate_plan_id) {
+      return { ok: false as const, reason: "twin_no_rates" as const };
+    }
+    const healed = await healSameDaySeed({ propertyId: twin.twin_channex_property_id, roomTypeId: twin.twin_room_type_id, ratePlanId: twin.twin_rate_plan_id }, userId, today);
+    if (!healed.ok) return { ok: false as const, reason: "twin_no_rates" as const };
+  }
+  // Persist BEFORE mapping: a disconnected browser/worker must never lose the pending alignment.
+  const { setFullConnectPending } = await import("@/lib/channex-pricing-align.server");
+  await setFullConnectPending(propertyId, true, "alignment_pending");
   await safeMapAirbnbListing(
     {
       channelId: String(r.channex_channel_id),
@@ -530,17 +565,10 @@ export async function confirmFullConnection(ownerId: string, propertyId: string,
     },
     userId,
   );
-  // Fase 39: anúncio recém-mapeado já nasce com o Preço Básico igual à menor diária da ferramenta de preços
-  // (senão o Airbnb recusa as diárias abaixo dele com `price_too_low`). Em segundo plano; nunca lança.
-  const { runInBackground } = await import("@/lib/background.server");
-  await runInBackground(() =>
-    import("@/lib/channex-pricing-align.server")
-      .then(({ syncListingBasePriceToMinRate }) => syncListingBasePriceToMinRate(propertyId, { force: true, source: "full_connect" }))
-      .catch((e: unknown) => {
-        /* silent — base price alignment is retried by the ARI webhook and the cron */
-        console.warn("[full-connect] alinhamento do Preço Básico", e instanceof Error ? e.message : String(e));
-      }),
-  );
+  // The shared request path already retries network/429/5xx. Never announce success on a failed result.
+  const { syncListingBasePriceToMinRate, alignmentSucceeded } = await import("@/lib/channex-pricing-align.server");
+  const alignment = await syncListingBasePriceToMinRate(propertyId, { force: true, source: "full_connect" });
+  if (!alignmentSucceeded(alignment)) return { ok: false as const, reason: "alignment_pending" as const };
   // Imóvel sincronizado por completo: scrap público integral (dados + capa), custo zero.
   const { scrapePublicListingForProperty } = await import("@/lib/channex-listing.server");
   await scrapePublicListingForProperty(propertyId).catch((e) => console.error("[full-connect] scrap", e));

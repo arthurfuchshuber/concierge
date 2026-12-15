@@ -26,6 +26,7 @@ import {
 import { importAirbnbListings, listAirbnbAccountListings, retryAirbnbChat } from "@/lib/airbnb-account.functions";
 import { linkTwin } from "@/lib/channex-twins.functions";
 import { confirmFullConnectionFn, getPendingFullConnections, importIcalBlocksFn } from "@/lib/channex-full-connect.functions";
+import { activationNotice } from "@/lib/full-connect-status";
 import { listStakeholders } from "@/lib/stakeholders.functions";
 import { listSetupItems, type OnboardingState } from "@/lib/onboarding.functions";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
@@ -213,6 +214,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
 
   // ---------------------------------------------------------------- 8.7: avança sozinha quando todos sincronizam
   const [status, setStatus] = React.useState<Record<string, "ok" | "wait" | "falha">>({});
+  const [pricingNotice, setPricingNotice] = React.useState<Record<string, string>>({});
   const [since, setSince] = React.useState(() => Date.now());
   const [incompleto, setIncompleto] = React.useState(false);
   const checking = React.useRef(false);
@@ -230,6 +232,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
         try {
           const r = await confirmFn({ data: { propertyId: it.propertyId } });
           if (r.ok) synced.current.add(it.propertyId);
+          setPricingNotice((s) => ({ ...s, [it.propertyId]: r.ok ? "" : activationNotice(r) }));
           next[it.propertyId] = r.ok ? "ok" : Date.now() - since > 15 * 60_000 ? "falha" : "wait";
         } catch {
           next[it.propertyId] = "wait";
@@ -721,16 +724,17 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
               ) : (
                 <AlertTriangle className="size-3 shrink-0" />
               )}
-              <span className="min-w-0 truncate">{st === "ok" ? "Sincronizado" : st === "wait" ? "Sincronizando" : "Não recebeu as tarifas"}</span>
+              <span className="min-w-0">{st === "ok" ? "Sincronizado" : st === "wait" ? "Sincronizando" : "Confirmação pendente"}</span>
             </div>
           );
           return (
-            <div key={p.propertyId} className="grid gap-2.5 px-3.5 py-3 md:flex md:items-center md:gap-3 md:p-3.5">
+            <div key={p.propertyId} className="grid gap-2.5 px-3.5 py-3 md:flex md:flex-wrap md:items-center md:gap-3 md:p-3.5">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <PropertyThumb src={p.imageUrl} size={54} />
                 <PropertyMeta name={p.propertyName} city={p.city} owner={p.ownerName} />
               </div>
               {tag}
+              {pricingNotice[p.propertyId] ? <p className="min-w-0 break-words text-xs text-muted-foreground md:basis-full" role="status">{pricingNotice[p.propertyId]}</p> : null}
             </div>
           );
         })}
@@ -743,12 +747,12 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
         <div className="grid justify-items-center gap-3 pb-1 pt-2 text-center md:pt-4">
           <StatusBadge kind="falta" icon={AlertTriangle} />
           <InfoTitle
-            title="Tarifas Incompletas"
-            info={`${plural(failedN, "anúncio falhou", "anúncios falharam")}. Sincronize novamente as diárias na sua ferramenta de precificação para continuar.`}
+            title="Confirmação Pendente"
+            info={`${plural(failedN, "anúncio ainda não foi confirmado", "anúncios ainda não foram confirmados")}. Confira o motivo abaixo e tente novamente.`}
             raw
           />
           <AccountLine icon={UserRound} text={accountsLabel(state)} />
-          <InfoBox kind="falta" items={[{ icon: AlertTriangle, text: `${failedN} de ${pendingItems.length} anúncios não receberam as tarifas.` }]} />
+          <InfoBox kind="falta" items={[{ icon: AlertTriangle, text: `${failedN} de ${pendingItems.length} anúncios aguardam confirmação.` }]} />
         </div>
         {lista}
         <PrimaryButton

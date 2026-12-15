@@ -29,7 +29,17 @@ export const ARI_ALIGN_MIN_INTERVAL_MS = 10 * 60_000;
 /** Intervalo mínimo entre autocuras disparadas por `price_too_low` (o Airbnb manda um erro por lote recusado). */
 export const RATE_ERROR_ALIGN_MIN_INTERVAL_MS = 5 * 60_000;
 
-export type AlignResult = { updated: boolean; newPrice?: number; oldPrice?: number; reason?: string };
+export type AlignResult = { updated: boolean; newPrice?: number; oldPrice?: number; reason?: string; twinFailures?: string[] };
+export function alignmentSucceeded(result: AlignResult): boolean {
+  return (result.updated || result.reason === "already_aligned") && !result.twinFailures?.length;
+}
+
+/** Durable activation gate shared by onboarding and the existing webhook/cron recovery paths. */
+export async function setFullConnectPending(propertyId: string, pending: boolean, reason: string | null) {
+  const { saveRawRecords } = await import("@/lib/channex-raw.server");
+  const saved = await saveRawRecords([{ entity_type: "sync:full_connect_pending", channex_id: propertyId, property_id: propertyId, payload: { pending, reason }, source: "full_connect" }]);
+  if (saved !== 1) throw new Error("Não foi possível registrar o estado da ativação.");
+}
 export type AlignOptions = {
   /** Envia mesmo se o Preço Básico já for igual (onboarding e autocura de `price_too_low`). */
   force?: boolean;
@@ -64,7 +74,7 @@ async function db(): Promise<any> {
 async function cxGet<T = any>(path: string): Promise<T | null> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
   if (!key) return null;
-  const res = await fetch(`${B}${path}`, { headers: { "user-api-key": key, Accept: "application/json" } });
+  const res = await fetch(`${B}${path}`, { signal: AbortSignal.timeout(15_000), headers: { "user-api-key": key, Accept: "application/json" } });
   if (!res.ok) throw new Error(`Channex ${res.status} em ${path.split("?")[0]}`);
   const text = await res.text();
   try {
@@ -125,6 +135,10 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
   const rp = (ch?.data?.attributes?.rate_plans ?? []).find((x: any) => String(x?.settings?.listing_id) === t.listingId);
   // Sem mapeamento o anúncio não está conectado no Airbnb: nada a alinhar (e mexer nele seria inútil).
   if (!rp?.id) return { updated: false, reason: "not_mapped" };
+  if (String(rp.rate_plan_id ?? "") !== t.ratePlanId) {
+    console.warn("[pricing-align] mapeamento divergente", propertyId, t.listingId);
+    return { updated: false, reason: "mapping_mismatch" };
+  }
   const current = rp.settings ?? {};
   const oldRaw = Number(current?.pricing_setting?.default_daily_price);
   const oldPrice = Number.isFinite(oldRaw) ? oldRaw : undefined;
@@ -139,7 +153,10 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
     return { updated: false, oldPrice, reason: "invalid_min_rate" };
   }
   const newPrice = Math.round(minRate);
-  if (newPrice === oldPrice && !options.force) return { updated: false, oldPrice, newPrice, reason: "already_aligned" };
+  const fee = Number(current?.pricing_setting?.price_per_extra_person ?? 0);
+  const currency = current?.pricing_setting?.currency ?? current?.pricing_setting?.listing_currency;
+  const needsFeeRepair = currency === "BRL" && fee > 0 && fee < 29;
+  if (newPrice === oldPrice && !options.force && !needsFeeRepair) return { updated: false, oldPrice, newPrice, reason: "already_aligned" };
 
   // Mesmo formato do envio de anúncio (`buildWriteback`): o PUT leva o bloco de preços inteiro (moeda,
   // hóspedes incluídos, valor por hóspede extra, fim de semana) com SÓ o Preço Básico trocado.
@@ -151,7 +168,7 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
     return { updated: false, oldPrice, newPrice, reason: "invalid_pricing_settings" };
   }
   const { channexRequest } = await import("@/lib/channex-ari.server");
-  const res = await channexRequest({ operation: "listing_base_price_align", method: "PUT", path: req.path, body: req.body });
+  const res = await channexRequest({ operation: "listing_base_price_align", method: "PUT", path: req.path, body: req.body, timeoutMs: 15_000 });
   await d
     .from("channex_writeback_log")
     .insert({
@@ -178,10 +195,15 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
   }
   // Leitura seguinte do canal já vê o Preço Básico novo; o sync de entidades reflete em `raw_settings` e nos
   // fatos do imóvel (ele compara as configurações frescas do canal com as gravadas).
-  await refreshChannel(channelId).catch((e: unknown) => {
-    /* silent — next channel read refreshes the cache anyway */
+  const refreshed = await refreshChannel(channelId).catch((e: unknown) => {
+    /* silent — failed readback keeps the activation pending for recovery */
     console.warn("[pricing-align] releitura do canal", channelId, e instanceof Error ? e.message : String(e));
+    return null;
   });
+  const confirmed = refreshed?.attributes?.rate_plans?.find((x: any) => String(x?.settings?.listing_id) === t.listingId)?.settings?.pricing_setting;
+  if (Number(confirmed?.default_daily_price) !== newPrice || (needsFeeRepair && Number(confirmed?.price_per_extra_person) !== 29)) {
+    return { updated: false, oldPrice, newPrice, reason: "readback_pending" };
+  }
   await markRun(propertyId, { stage: "updated", listing: t.listingId, oldPrice: oldPrice ?? null, newPrice }, source);
   return { updated: true, oldPrice, newPrice };
 }
@@ -222,13 +244,18 @@ export async function syncListingBasePriceToMinRate(propertyId: string, options:
     );
     // Anúncios gêmeos têm unidade e diárias próprias na ferramenta de preços: cada um acompanha a menor diária
     // do PRÓPRIO rate plan (15/12/2026: só o principal era alinhado). Falha de um gêmeo não muda o resultado.
-    const { data: twins } = await d
+    const { data: twins, error: twinsError } = await d
       .from("channex_twin_links")
       .select("channel_id, twin_listing_id, twin_channex_property_id, twin_rate_plan_id")
       .eq("property_id", propertyId)
       .eq("status", "active");
+    if (twinsError) return { ...primary, updated: false, reason: "twins_unavailable" };
+    const twinFailures: string[] = [];
     for (const tw of (twins ?? []) as any[]) {
-      if (!tw?.channel_id || !tw.twin_listing_id || !tw.twin_channex_property_id || !tw.twin_rate_plan_id) continue;
+      if (!tw?.channel_id || !tw.twin_listing_id || !tw.twin_channex_property_id || !tw.twin_rate_plan_id) {
+        twinFailures.push(String(tw?.twin_listing_id ?? "incomplete_twin"));
+        continue;
+      }
       try {
         const twin = {
           propertyId,
@@ -238,18 +265,29 @@ export async function syncListingBasePriceToMinRate(propertyId: string, options:
           channexPropertyId: String(tw.twin_channex_property_id),
           ratePlanId: String(tw.twin_rate_plan_id),
         };
-        const res = await alignTarget(d, twin, options, `${source}:twin`);
+        let res = await alignTarget(d, twin, options, `${source}:twin`);
         // O par pode ter sido gravado com o canal errado: o gêmeo vive na mesma conta do Airbnb do principal.
         const primaryChannel = String(row.channex_channel_id);
         if (res.reason === "not_mapped" && twin.channelId !== primaryChannel) {
-          await alignTarget(d, { ...twin, channelId: primaryChannel }, options, `${source}:twin`);
+          res = await alignTarget(d, { ...twin, channelId: primaryChannel }, options, `${source}:twin`);
         }
+        if (!alignmentSucceeded(res)) twinFailures.push(twin.listingId);
       } catch (e) {
         /* silent — a twin listing failure must not change the primary listing result */
         console.warn("[pricing-align] gêmeo", propertyId, String(tw.twin_listing_id), e instanceof Error ? e.message : String(e));
+        twinFailures.push(String(tw.twin_listing_id));
       }
     }
-    return primary;
+    const result = { ...primary, twinFailures };
+    // A prior mapping/worker interruption stays recoverable even when the original browser is gone.
+    const { data: pending, error: pendingError } = await d.from("channex_raw_records").select("payload")
+      .eq("entity_type", "sync:full_connect_pending").eq("channex_id", propertyId).maybeSingle();
+    if (pendingError) return { ...result, updated: false, reason: "pending_state_unavailable" };
+    if (pending?.payload?.pending === true) {
+      if (alignmentSucceeded(result)) await setFullConnectPending(propertyId, false, null);
+      else await setFullConnectPending(propertyId, true, twinFailures.length ? "twin_alignment_failed" : (result.reason ?? "alignment_pending"));
+    }
+    return result;
   } catch (e) {
     /* silent — base price alignment never breaks the caller (webhook, cron, onboarding) */
     console.warn("[pricing-align] falha ao alinhar o Preço Básico", propertyId, e instanceof Error ? e.message : String(e));

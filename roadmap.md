@@ -17,3 +17,12 @@
 - [x] Remover vitrine e recriação automática do código/documentos internos; landing 393/1280px e Sigma autenticada após exclusão verificadas; 3 testes passaram.
 - [ ] Aplicar a remoção da vitrine à versão publicada — depende da publicação pelo titular; versão anterior pode recriar a conta técnica se o antigo link for acessado. Backups históricos e registros externos não foram apagados e não são verificáveis nesta limpeza.
 - [ ] Limpeza integral de editores concorrentes: editor em massa de FAQ retirado (932 linhas), curadoria impedida de regravar campos/listas do Dossiê; inventário dos demais fluxos ainda necessário antes de exclusões seguras. Reparo histórico depende de identificar divergências com fonte autoritativa; nenhuma informação histórica foi apagada.
+
+## Blindagem da ativação Full (15/12/2026)
+- [x] D+0 de principal e gêmeos conferido antes da confirmação; quatro gêmeos históricos já protegidos.
+- [x] Alinhamento aguardado com readback, prazo por tentativa, pendência durável e recuperação pelos gatilhos existentes.
+- [x] Taxa extra BRL normalizada sem aviso; 19 anúncios sem taxa abaixo do piso, cinco retratos locais antigos atualizados pelo sync oficial.
+- [x] Contagem exata e primeira data faltante nas duas telas; feedback de falha distinto de diárias ausentes.
+- [x] Integridade do rate plan validada; healer existente de Messages preservado, sem novo polling ou mudança de decisões da IA.
+- [x] 82 testes relacionados passaram; compilação automática OK; regras técnicas registradas em src/lib/AGENTS.md.
+- [ ] Publicação e ativação inédita ponta a ponta em produção: aguardam publicação e novo imóvel do titular; nenhum imóvel foi remapeado para teste.

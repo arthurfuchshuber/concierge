@@ -18,11 +18,17 @@ const state = vi.hoisted(() => ({
   propertyRows: [] as Array<{ property_id: string }>,
   recentAlerts: [] as any[],
   twins: [] as any[],
+  pendingAlign: false,
 }));
 
 const channexRequest = vi.hoisted(() => vi.fn(async (_req: any) => ({ ok: true, status: 200, json: {}, error: null as string | null })));
-const refreshChannel = vi.hoisted(() => vi.fn(async () => null));
-const saveRawRecords = vi.hoisted(() => vi.fn(async () => undefined));
+const refreshChannel = vi.hoisted(() => vi.fn(async () => {
+  const req = channexRequest.mock.calls.at(-1)?.[0] as any;
+  const listing = state.channel?.data?.attributes?.rate_plans?.find((r: any) => req?.path.includes(`/mappings/${r.id}/`));
+  if (listing && req?.body?.pricing_settings) Object.assign(listing.settings.pricing_setting, req.body.pricing_settings);
+  return state.channel?.data;
+}));
+const saveRawRecords = vi.hoisted(() => vi.fn(async () => 1));
 const notifySaasAdmins = vi.hoisted(() => vi.fn(async () => undefined));
 
 /** Banco falso encadeável: cada tabela devolve o que o estado do teste mandar. */
@@ -37,6 +43,7 @@ function fakeDb() {
         if (table === "channex_account_settings") return { data: state.mode ? { operation_mode: state.mode, owner_id: "owner-1" } : null, error: null };
         if (table === "channex_raw_records") {
           if (filters["entity_type"] === "sync:base_price_align") return { data: state.lastAlign ? { last_synced_at: state.lastAlign } : null, error: null };
+          if (filters["entity_type"] === "sync:full_connect_pending") return { data: { payload: { pending: state.pendingAlign } }, error: null };
           return { data: null, error: null };
         }
         if (table === "ai_alerts") return { data: state.recentAlerts, error: null };
@@ -71,9 +78,9 @@ vi.mock("@/lib/channex-ari.server", () => ({ channexRequest }));
 vi.mock("@/lib/channex-raw.server", () => ({ saveRawRecords, channexPropertyOf: () => null }));
 vi.mock("@/lib/saas-admin-push.server", () => ({ notifySaasAdmins }));
 
-import { minPublishedRate, syncListingBasePriceToMinRate } from "@/lib/channex-pricing-align.server";
+import { alignmentSucceeded, minPublishedRate, syncListingBasePriceToMinRate } from "@/lib/channex-pricing-align.server";
 import { alertRateError } from "@/lib/channex-platform-events.server";
-import { SAME_DAY_HEAL_SOURCE, SEED_BASE_RATE, sameDaySeedDecision } from "@/lib/channex-full-connect.server";
+import { SAME_DAY_HEAL_SOURCE, SEED_BASE_RATE, pricingProgress, sameDaySeedDecision } from "@/lib/channex-full-connect.server";
 
 const RP = "rp-1";
 const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
@@ -93,6 +100,7 @@ function setup(defaultPrice: number, rates: number[]) {
         rate_plans: [
           {
             id: "map-1",
+            rate_plan_id: RP,
             settings: {
               listing_id: "L1",
               availability_rule: { max_days_notice: 30 },
@@ -116,6 +124,7 @@ beforeEach(() => {
   state.propertyRows = [{ property_id: "prop-1" }];
   state.recentAlerts = [];
   state.twins = [];
+  state.pendingAlign = false;
   channexRequest.mockClear();
   refreshChannel.mockClear();
   saveRawRecords.mockClear();
@@ -251,7 +260,7 @@ describe("Fase 39 — gatilhos", () => {
     expect(map).toBeGreaterThan(-1);
     expect(align).toBeGreaterThan(map);
     expect(align).toBeLessThan(scrap);
-    expect(fn.slice(map, align)).toMatch(/await runInBackground\(\(\) =>/);
+    expect(fn.slice(map, align)).not.toMatch(/runInBackground/);
   });
 
   it("webhook ARI confere com trava de 10 min; cron confere todos (dois sentidos)", () => {
@@ -267,7 +276,7 @@ describe("Fase 39 — invariantes do onboarding", () => {
   it("SEED_BASE_RATE, 30 dias de diárias e disponibilidade real intactos", () => {
     const s = src("channex-full-connect.server.ts");
     expect(s).toMatch(/export const SEED_BASE_RATE = 100;/);
-    expect(s).toMatch(/if \(toolPricedDays\(res\.data\?\.\[fresh\.channex_rate_plan_id\]\) < 30\) return \{ ok: false as const, reason: "no_rates" as const \};/);
+    expect(s).toMatch(/if \(progress\.priced < progress\.required\)/);
     expect(src("channex-pricing-align.server.ts")).not.toMatch(/syncRealAvailability/);
   });
 
@@ -341,7 +350,7 @@ describe("Noite de hoje nunca vai ao Airbnb com a tarifa-semente (15/12/2026)", 
     expect(SAME_DAY_HEAL_SOURCE).toBe("full_connect_same_day_heal");
     const helper = s.slice(s.indexOf("export async function healSameDaySeed"), s.indexOf("export async function confirmFullConnection"));
     expect(helper).toMatch(/applyCalendarChanges\(/);
-    expect(helper).toMatch(/isToolRate\(again\?\.data/);
+    expect(helper).toMatch(/Number\(confirmed\?\.rate\) === decision\.rate/);
   });
 });
 
@@ -351,6 +360,7 @@ describe("Anúncio gêmeo acompanha a menor diária do próprio rate plan (15/12
     state.twins = [{ channel_id: "ch-1", twin_listing_id: "L2", twin_channex_property_id: "cp-2", twin_rate_plan_id: "rp-2" }];
     state.channel.data.attributes.rate_plans.push({
       id: "map-2",
+      rate_plan_id: "rp-2",
       settings: { listing_id: "L2", availability_rule: { max_days_notice: 30 }, pricing_setting: { listing_currency: "BRL", default_daily_price: 1000, guests_included: 2, price_per_extra_person: 0 } },
     });
     vi.stubGlobal(
@@ -370,10 +380,66 @@ describe("Anúncio gêmeo acompanha a menor diária do próprio rate plan (15/12
     state.twins = [{ channel_id: "ch-1", twin_listing_id: "L2", twin_channex_property_id: "cp-2", twin_rate_plan_id: "rp-2" }];
     state.channel.data.attributes.rate_plans.push({
       id: "map-2",
+      rate_plan_id: "rp-2",
       settings: { listing_id: "L2", availability_rule: { max_days_notice: 30 }, pricing_setting: { listing_currency: "BRL", default_daily_price: 1000, guests_included: 2, price_per_extra_person: 0 } },
     });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: { [RP]: state.rates, "rp-2": { "2027-01-01": { rate: 190 } } } }), { status: 200 })));
     channexRequest.mockResolvedValueOnce({ ok: true, status: 200, json: {}, error: null }).mockResolvedValueOnce({ ok: false, status: 422, json: {}, error: "invalid" });
     expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: true, newPrice: 260 });
+  });
+});
+
+
+describe("Blindagem da ativação — confirmação e taxas", () => {
+  it("mapeamento para outro rate plan não recebe preço nem libera ativação", async () => {
+    setup(1000, [260]);
+    state.channel.data.attributes.rate_plans[0].rate_plan_id = "wrong";
+    const result = await syncListingBasePriceToMinRate("prop-1");
+    expect(result.reason).toBe("mapping_mismatch");
+    expect(alignmentSucceeded(result)).toBe(false);
+    expect(channexRequest).not.toHaveBeenCalled();
+  });
+  it("recuperação confirma preço e limpa a pendência durável", async () => {
+    setup(1000, [260]);
+    state.pendingAlign = true;
+    expect(alignmentSucceeded(await syncListingBasePriceToMinRate("prop-1"))).toBe(true);
+    expect(saveRawRecords).toHaveBeenCalledWith([expect.objectContaining({ entity_type: "sync:full_connect_pending", payload: { pending: false, reason: null } })]);
+  });
+  it("não considera sucesso quando o readback diverge", async () => {
+    setup(1000, [260]);
+    refreshChannel.mockResolvedValueOnce({ attributes: { rate_plans: [{ settings: { listing_id: "L1", pricing_setting: { default_daily_price: 1000 } } }] } } as any);
+    const result = await syncListingBasePriceToMinRate("prop-1");
+    expect(result).toMatchObject({ updated: false, reason: "readback_pending" });
+    expect(alignmentSucceeded(result)).toBe(false);
+  });
+
+  it("normaliza taxa BRL 28 para 29 mesmo quando o Preço Básico já está certo", async () => {
+    setup(260, [260]);
+    state.channel.data.attributes.rate_plans[0].settings.pricing_setting.price_per_extra_person = 28;
+    expect((await syncListingBasePriceToMinRate("prop-1")).updated).toBe(true);
+    expect((channexRequest.mock.calls[0]![0] as any).body.pricing_settings.price_per_extra_person).toBe(29);
+  });
+
+  it("taxa zero e moeda diferente de BRL não são normalizadas", async () => {
+    setupListingCurrency(300, [200], "USD");
+    state.channel.data.attributes.rate_plans[0].settings.pricing_setting.price_per_extra_person = 7;
+    await syncListingBasePriceToMinRate("prop-1");
+    expect((channexRequest.mock.calls[0]![0] as any).body.pricing_settings.price_per_extra_person).toBe(7);
+    setup(300, [200]);
+    await syncListingBasePriceToMinRate("prop-1");
+    expect((channexRequest.mock.calls.at(-1)![0] as any).body.pricing_settings.price_per_extra_person).toBe(0);
+  });
+
+  it("gêmeo incompleto não permite concluir a ativação do grupo", async () => {
+    setup(300, [200]);
+    state.twins = [{ twin_listing_id: "L2" }];
+    const result = await syncListingBasePriceToMinRate("prop-1");
+    expect(result.twinFailures).toEqual(["L2"]);
+    expect(alignmentSucceeded(result)).toBe(false);
+  });
+
+  it("conta as datas exigidas, não aceita dias extras nem a semente", () => {
+    expect(pricingProgress({ "2026-12-16": { rate: 200 }, "2026-12-17": { rate: 100 }, "2026-12-20": { rate: 300 } }, "2026-12-16", 3)).toEqual({ priced: 1, required: 3, firstMissing: "2026-12-17" });
+    expect(pricingProgress({ "2026-12-31": { rate: 200 }, "2027-01-01": { rate: 220 } }, "2026-12-31", 2)).toEqual({ priced: 2, required: 2, firstMissing: null });
   });
 });

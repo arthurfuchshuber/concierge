@@ -173,11 +173,13 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
     // A Channex devolve a moeda do anúncio em `listing_currency`, mas o envio pede `currency` (15/12/2026: sem
     // isto todo alinhamento do Preço Básico abortava com "moeda" e a Fase 39 nunca escreveu nada).
     const currency = p.currency ?? p.listing_currency;
+    // Piso confirmado pelo Airbnb em BRL; zero significa sem taxa e outras moedas não são presumidas.
+    const extra = Number(p.price_per_extra_person ?? 0);
     const out: Any = {
       currency,
       default_daily_price: p.default_daily_price,
       guests_included: p.guests_included,
-      price_per_extra_person: p.price_per_extra_person ?? 0,
+      price_per_extra_person: currency === "BRL" && Number.isFinite(extra) && extra > 0 && extra < 29 ? 29 : (p.price_per_extra_person ?? 0),
     };
     if (p.weekend_price != null) out.weekend_price = p.weekend_price;
     const bad: string[] = [];

@@ -28,6 +28,8 @@ export type ChannexCall = {
   body?: unknown;
   isAri?: boolean;
   batchId?: string;
+  /** Optional per-attempt deadline; existing callers keep their current behaviour. */
+  timeoutMs?: number;
 };
 
 export type ChannexResult = {
@@ -77,6 +79,7 @@ export async function channexRequest(call: ChannexCall): Promise<ChannexResult> 
     try {
       const res = await fetch(`${CHANNEX_BASE}${call.path}`, {
         method: call.method,
+        ...(call.timeoutMs ? { signal: AbortSignal.timeout(call.timeoutMs) } : {}),
         headers: { "user-api-key": key, "Content-Type": "application/json", Accept: "application/json" },
         ...(call.body !== undefined ? { body: JSON.stringify(call.body) } : {}),
       });
