@@ -57,7 +57,9 @@ export type Database = {
           email: string | null
           ibge_city_code: string | null
           is_company: boolean | null
+          lat: number | null
           legal_name: string | null
+          lng: number | null
           locked_fields: string[]
           municipal_registration: string | null
           neighborhood: string | null
@@ -73,8 +75,6 @@ export type Database = {
           tax_regime: string | null
           trade_name: string | null
           updated_at: string
-          lat: number | null
-          lng: number | null
         }
         ComputedFields: never
         Insert: {
@@ -88,7 +88,9 @@ export type Database = {
           email?: string | null
           ibge_city_code?: string | null
           is_company?: boolean | null
+          lat?: number | null
           legal_name?: string | null
+          lng?: number | null
           locked_fields?: string[]
           municipal_registration?: string | null
           neighborhood?: string | null
@@ -104,8 +106,6 @@ export type Database = {
           tax_regime?: string | null
           trade_name?: string | null
           updated_at?: string
-          lat?: number | null
-          lng?: number | null
         }
         Update: {
           answered_at?: string | null
@@ -118,7 +118,9 @@ export type Database = {
           email?: string | null
           ibge_city_code?: string | null
           is_company?: boolean | null
+          lat?: number | null
           legal_name?: string | null
+          lng?: number | null
           locked_fields?: string[]
           municipal_registration?: string | null
           neighborhood?: string | null
@@ -134,8 +136,6 @@ export type Database = {
           tax_regime?: string | null
           trade_name?: string | null
           updated_at?: string
-          lat?: number | null
-          lng?: number | null
         }
         Relationships: [
           {
@@ -5292,6 +5292,7 @@ export type Database = {
         Row: {
           access_codes_pin: string | null
           access_mode: Database["public"]["Enums"]["access_mode"]
+          activated_at: string | null
           address: string | null
           address_note: string | null
           ai_evaluation_target: boolean
@@ -5396,6 +5397,7 @@ export type Database = {
         Insert: {
           access_codes_pin?: string | null
           access_mode?: Database["public"]["Enums"]["access_mode"]
+          activated_at?: string | null
           address?: string | null
           address_note?: string | null
           ai_evaluation_target?: boolean
@@ -5499,6 +5501,7 @@ export type Database = {
         Update: {
           access_codes_pin?: string | null
           access_mode?: Database["public"]["Enums"]["access_mode"]
+          activated_at?: string | null
           address?: string | null
           address_note?: string | null
           ai_evaluation_target?: boolean
@@ -6257,6 +6260,8 @@ export type Database = {
           email: string | null
           id: string
           is_company: boolean
+          lat: number | null
+          lng: number | null
           name: string
           notes: string | null
           person_type: string
@@ -6267,8 +6272,6 @@ export type Database = {
           status_changed_at: string | null
           trade_name: string | null
           updated_at: string
-          lat: number | null
-          lng: number | null
         }
         ComputedFields: never
         Insert: {
@@ -6289,6 +6292,8 @@ export type Database = {
           email?: string | null
           id?: string
           is_company?: boolean
+          lat?: number | null
+          lng?: number | null
           name: string
           notes?: string | null
           person_type?: string
@@ -6299,8 +6304,6 @@ export type Database = {
           status_changed_at?: string | null
           trade_name?: string | null
           updated_at?: string
-          lat?: number | null
-          lng?: number | null
         }
         Update: {
           account_owner_id?: string
@@ -6320,6 +6323,8 @@ export type Database = {
           email?: string | null
           id?: string
           is_company?: boolean
+          lat?: number | null
+          lng?: number | null
           name?: string
           notes?: string | null
           person_type?: string
@@ -6330,8 +6335,6 @@ export type Database = {
           status_changed_at?: string | null
           trade_name?: string | null
           updated_at?: string
-          lat?: number | null
-          lng?: number | null
         }
         Relationships: []
       }
@@ -7097,6 +7100,8 @@ export type Database = {
           hourly_rate_cents: number | null
           id: string
           is_company: boolean
+          lat: number | null
+          lng: number | null
           member_user_id: string | null
           name: string
           notes: string | null
@@ -7108,8 +7113,6 @@ export type Database = {
           status_changed_at: string | null
           trade_name: string | null
           updated_at: string
-          lat: number | null
-          lng: number | null
         }
         ComputedFields: never
         Insert: {
@@ -7133,6 +7136,8 @@ export type Database = {
           hourly_rate_cents?: number | null
           id?: string
           is_company?: boolean
+          lat?: number | null
+          lng?: number | null
           member_user_id?: string | null
           name: string
           notes?: string | null
@@ -7144,8 +7149,6 @@ export type Database = {
           status_changed_at?: string | null
           trade_name?: string | null
           updated_at?: string
-          lat?: number | null
-          lng?: number | null
         }
         Update: {
           account_owner_id?: string
@@ -7168,6 +7171,8 @@ export type Database = {
           hourly_rate_cents?: number | null
           id?: string
           is_company?: boolean
+          lat?: number | null
+          lng?: number | null
           member_user_id?: string | null
           name?: string
           notes?: string | null
@@ -7179,8 +7184,6 @@ export type Database = {
           status_changed_at?: string | null
           trade_name?: string | null
           updated_at?: string
-          lat?: number | null
-          lng?: number | null
         }
         Relationships: []
       }
