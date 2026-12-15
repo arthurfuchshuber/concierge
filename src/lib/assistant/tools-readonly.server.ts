@@ -515,6 +515,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .lte("due_date", res.checkout_date)
             .limit(100),
         ]);
+        // Sem os registros não há dossiê: fotos ausentes por falha de leitura virariam "estado não comprovado".
+        if (recs.error) return fromDbError(recs.error, "leitura", "os registros da estadia");
         const rows = (recs.data ?? []) as Array<{
           id: string;
           kind: string;
@@ -567,8 +569,20 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
               ? Number(args.valorReivindicado)
               : null,
         });
+        // Seção que não pôde ser lida vira lacuna de leitura, nunca "não existe".
+        const falhas = [
+          ...(tks.error ? ["não consegui ler as pendências da estadia: seção não confirmada"] : []),
+          ...(exps.error ? ["não consegui ler as despesas do período: seção não confirmada"] : []),
+          ...(prop.error ? ["não consegui ler o nome do imóvel"] : []),
+        ];
+        const lacunas = [
+          ...falhas,
+          ...dossie.lacunas.filter((l) => !(exps.error && l.startsWith("sem despesa"))),
+        ];
         return {
           ...dossie,
+          lacunas,
+          ...(falhas.length ? { completo: false } : {}),
           orientacao:
             "Apresente as lacunas antes do rascunho. O envio é feito pela pessoa na Central de Resolução do Airbnb.",
         };
@@ -593,6 +607,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
                 .limit(500)
             : Promise.resolve({ data: [] }),
         ]);
+        if (accounts.error) return fromDbError(accounts.error, "leitura", "as contas do Airbnb");
+        const listingsError = "error" in listings ? listings.error : null;
         const acc = (accounts.data ?? []) as Array<{
           status: string;
           disconnected_at: string | null;
@@ -603,9 +619,14 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           resumo: {
             contasAtivas: acc.filter((a) => !a.disconnected_at).length,
             contasDesconectadas: acc.filter((a) => a.disconnected_at).length,
-            anuncios: lst.length,
-            anunciosComIaLigada: lst.filter((l) => l.airbnb_ai_enabled).length,
+            anuncios: listingsError ? null : lst.length,
+            anunciosComIaLigada: listingsError
+              ? null
+              : lst.filter((l) => l.airbnb_ai_enabled).length,
           },
+          ...(listingsError
+            ? { lacunas: ["não consegui ler os anúncios: contagem de anúncios não confirmada"] }
+            : {}),
           orientacao: acc.length ? undefined : NO_ACCESS_HINT,
         };
       },

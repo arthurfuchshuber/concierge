@@ -387,3 +387,82 @@ describe("conciliação financeira: livro-caixa ilegível não some em silêncio
     expect(r.avisos).toContain(TRUNCATION_NOTE);
   });
 });
+
+describe("leituras secundárias (ajuste do parecer de 15/12)", () => {
+  const reserva = [
+    {
+      id: "r1",
+      property_id: "p1",
+      checkin_date: "2026-12-02",
+      checkout_date: "2026-12-04",
+      guest_hint: "Ana",
+    },
+  ];
+  const base = {
+    property_reservations: reserva,
+    properties: PROPS,
+    reservation_records: [],
+    tasks: [],
+    owner_ledger_entries: [],
+  };
+  const args = { reservationId: "r1", motivo: "sofá", valorReivindicado: null };
+
+  it("dossiê: falha nos registros devolve erro, não 'estado não comprovado'", async () => {
+    const r = await runRo(
+      ctx(base, { reservation_records: { message: RAW } }),
+      "compilar_dossie_disputa",
+      args,
+    );
+    expect(r.codigo).toBe("falha_leitura");
+    expect(JSON.stringify(r)).not.toContain("não comprovado");
+  });
+
+  it("dossiê: falha nas despesas vira lacuna de leitura, não 'sem despesa'", async () => {
+    const r = await runRo(
+      ctx(base, { owner_ledger_entries: { message: RAW } }),
+      "compilar_dossie_disputa",
+      args,
+    );
+    const lacunas = r.lacunas as string[];
+    expect(lacunas).toContain("não consegui ler as despesas do período: seção não confirmada");
+    expect(lacunas.some((l) => l.startsWith("sem despesa"))).toBe(false);
+    expect(r.completo).toBe(false);
+  });
+
+  it("dossiê: falha nas pendências vira lacuna de leitura", async () => {
+    const r = await runRo(ctx(base, { tasks: { message: RAW } }), "compilar_dossie_disputa", args);
+    expect(r.lacunas).toContain("não consegui ler as pendências da estadia: seção não confirmada");
+    expect(r.completo).toBe(false);
+  });
+
+  it("dossiê sem falha não marca incompleto", async () => {
+    const r = await runRo(ctx(base), "compilar_dossie_disputa", args);
+    expect(r.completo).toBeUndefined();
+    expect((r.lacunas as string[]).some((l) => l.startsWith("não consegui"))).toBe(false);
+  });
+
+  it("status do Airbnb: falha nas contas devolve erro, não 'zero contas'", async () => {
+    const r = await runRo(
+      ctx({ airbnb_accounts: [] }, { airbnb_accounts: { message: RAW } }),
+      "consultar_status_channex",
+      {},
+    );
+    expect(r.codigo).toBe("falha_leitura");
+    expect(r.resumo).toBeUndefined();
+  });
+
+  it("status do Airbnb: falha nos anúncios deixa a contagem como não confirmada", async () => {
+    const r = await runRo(
+      ctx(
+        { airbnb_accounts: [{ id: "a1", status: "active", disconnected_at: null }] },
+        { property_listing_raw_data: { message: RAW } },
+      ),
+      "consultar_status_channex",
+      {},
+    );
+    expect(r.resumo).toMatchObject({ contasAtivas: 1, anuncios: null, anunciosComIaLigada: null });
+    expect(r.lacunas).toEqual([
+      "não consegui ler os anúncios: contagem de anúncios não confirmada",
+    ]);
+  });
+});
