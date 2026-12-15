@@ -3,6 +3,7 @@
 // confirmação, pelas MESMAS server functions dos botões (permissão, Modo Full e RLS valem iguais).
 // Nenhuma importa o cliente administrativo (`assistant-governance.test.ts` confere).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import { fromDbError } from "./tool-errors";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { COLUMN_FIELDS, ENTRY_FIELDS } from "@/lib/playbook-build";
@@ -100,12 +101,14 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = ctx.supabase as unknown as { from: (t: string) => any };
 
+  // Falha de leitura não pode virar "imóvel fora do alcance": devolve o erro do contrato no lugar do imóvel.
   async function property(id: string) {
-    const { data } = await db
+    const { data, error } = await db
       .from("properties")
       .select("id, name, owner_contact_id")
       .eq("id", id)
       .maybeSingle();
+    if (error) return fromDbError(error, "leitura", "o imóvel");
     return data as { id: string; name: string | null; owner_contact_id: string | null } | null;
   }
 
@@ -132,6 +135,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
           return { erro: "Período inválido: use YYYY-MM-DD, com 'de' não depois de 'ate'." };
         const p = await property(id);
         if (!p) return notVisible;
+        if ("erro" in p) return p;
         const note = String(args.motivo ?? "").trim().slice(0, 200) || null;
         const name = p.name ?? "Imóvel";
         const preview = [
@@ -190,6 +194,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
         const b = rows[0]!;
         const p = await property(id);
         if (!p) return notVisible;
+        if ("erro" in p) return p;
         const name = p.name ?? "Imóvel";
         const preview = [
           { label: "Imóvel", value: name },
@@ -230,6 +235,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
         if (!ISO.test(dueDate)) return { erro: "Vencimento inválido: use YYYY-MM-DD." };
         const p = await property(id);
         if (!p) return notVisible;
+        if ("erro" in p) return p;
         if (!p.owner_contact_id)
           return { erro: "Este imóvel não tem proprietário vinculado; o lançamento é feito no livro do proprietário. Vincule um proprietário primeiro." };
         const categoria = String(args.categoria ?? "").trim();
@@ -284,6 +290,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
           };
         const p = await property(id);
         if (!p) return notVisible;
+        if ("erro" in p) return p;
         const name = p.name ?? "Imóvel";
         const preview = [
           { label: "Imóvel", value: name },

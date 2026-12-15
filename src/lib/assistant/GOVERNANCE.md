@@ -88,6 +88,14 @@ interface), não só de prompt.
    que repare 100% dos registros históricos afetados, aplicada e não só escrita.
 3. Testes automatizados cobrem: isolamento por usuário, agenda alheia inalcançável, livro de custos com os
    identificadores do operador e comportamento no estouro do teto.
+4. Contrato único de erro (M7.1 Operational F1, 15/12/2026, `tool-errors.ts`): todo resultado `{ erro }` chega ao modelo
+   com `codigo` (sem_permissao, fora_do_alcance, dados_invalidos, regra_de_negocio, estado_atual_impede, falha_leitura,
+   falha_gravacao, servico_externo, tempo_esgotado, limite_atingido, indeterminado), `recuperavel` e `orientacao`,
+   aplicado em `assistant-run.server.ts` depois do prazo da ferramenta. Mensagem crua do banco nunca chega ao modelo
+   (`fromDbError`); PGRST116 e vazio por RLS não provam inexistência; falha de leitura nunca vira "nada encontrado"; leitura
+   que bate no `.limit(n)` de agregação ou ação em lote devolve `truncado: true` com aviso. Classifica só o resultado em
+   tempo de execução: nenhum dado gravado muda, então não há reparo retroativo. Teste:
+   `__tests__/m71-operational-tool-errors.test.ts` (inclui varredura de toda frase fixa `erro:` das ferramentas).
 
 ---
 

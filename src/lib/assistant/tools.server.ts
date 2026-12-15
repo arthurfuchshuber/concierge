@@ -20,6 +20,7 @@ import { scorePropertyMatch } from "@/lib/fuzzy-match";
 import type { AssistantAction, PendingAction } from "@/lib/assistant-types";
 import { buildReadOnlyAssistantTools } from "./tools-readonly.server";
 import { withPiiRedaction } from "./pii-redaction";
+import { fromDbError, hitLimit, toolError, TRUNCATION_NOTE } from "./tool-errors";
 
 /** Fase 48: ferramentas de leitura deste arquivo cujo resultado passa pela sanitização de dados pessoais. */
 export const PII_REDACTED_TOOLS = new Set(["listar_imoveis", "reservas_do_imovel", "agenda", "listar_pendencias"]);
@@ -230,14 +231,15 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
    * endereço e cidade. Sempre dentro de `ctx.propertyIds` — não amplia acesso.
    */
   async function matchProperties(term: string) {
-    if (!ctx.propertyIds.length) return { hits: [], sugestoes: [] };
-    const { data } = await db
+    if (!ctx.propertyIds.length) return { hits: [], sugestoes: [], falhou: false };
+    const { data, error } = await db
       .from("properties")
       .select(
         `${PROP_COLS}, owner:property_owners!properties_owner_contact_id_fkey(name, trade_name)`,
       )
       .in("id", ctx.propertyIds)
       .limit(300);
+    if (error) return { hits: [], sugestoes: [], falhou: true };
     const rows = (data ?? []) as Array<
       PropRow & { owner?: { name?: string | null; trade_name?: string | null } | null }
     >;
@@ -260,8 +262,8 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       motivo: x.motivo,
     });
     const strong = scored.filter((x) => x.score >= 2);
-    if (strong.length) return { hits: strong.slice(0, 8).map(out), sugestoes: [] };
-    return { hits: [], sugestoes: scored.slice(0, 5).map(out) };
+    if (strong.length) return { hits: strong.slice(0, 8).map(out), sugestoes: [], falhou: false };
+    return { hits: [], sugestoes: scored.slice(0, 5).map(out), falhou: false };
   }
 
   const tools: AgentTool[] = [
@@ -283,7 +285,8 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       execute: async (args) => {
         const term = typeof args.busca === "string" ? args.busca : "";
         if (term) {
-          const { hits, sugestoes } = await matchProperties(term);
+          const { hits, sugestoes, falhou } = await matchProperties(term);
+          if (falhou) return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
           return hits.length
             ? { imoveis: hits, total: hits.length }
             : {
@@ -295,13 +298,16 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
                   : "Nada parecido. Pergunte o nome cadastrado, o bairro ou o proprietário.",
               };
         }
-        const { data } = await db
+        const { data, error } = await db
           .from("properties")
           .select(PROP_COLS)
           .in("id", ctx.propertyIds)
           .limit(200);
+        if (error) return fromDbError(error, "leitura", "os imóveis");
         const all = ((data ?? []) as PropRow[]).map(shape);
-        return { imoveis: all, total: all.length };
+        return hitLimit(data, 200)
+          ? { imoveis: all, total: all.length, truncado: true, aviso: TRUNCATION_NOTE }
+          : { imoveis: all, total: all.length };
       },
     },
     {
@@ -371,8 +377,15 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         if (typeof args.busca === "string" && args.busca.trim())
           q = q.ilike("title", `%${args.busca.trim()}%`);
         const { data, error } = await q;
-        if (error) return { erro: error.message };
-        return { total: (data ?? []).length, itens: data ?? [] };
+        if (error) return fromDbError(error, "leitura", "as pendências");
+        return hitLimit(data, 40)
+          ? {
+              total: (data ?? []).length,
+              itens: data ?? [],
+              truncado: true,
+              aviso: TRUNCATION_NOTE,
+            }
+          : { total: (data ?? []).length, itens: data ?? [] };
       },
     },
 
@@ -532,12 +545,13 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       execute: async (args) => {
         if (!ctx.propertyIds.length) return { erro: "Você não tem imóveis visíveis." };
         const term = typeof args.busca === "string" && args.busca.trim() ? args.busca.trim() : null;
-        const { data: propRows } = await db
+        const { data: propRows, error: propErr } = await db
           .from("properties")
           .select("id, name")
           .in("id", ctx.propertyIds)
           .order("name")
           .limit(500);
+        if (propErr) return fromDbError(propErr, "leitura", "os imóveis");
         const norm = (v: string) =>
           v
             .toLowerCase()
@@ -590,7 +604,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
          * previsibilidade vale mais, porque o custo do erro é duplicar
          * silenciosamente uma rotina em dezenas de imóveis.
          */
-        const { data: abertas } = await db
+        const { data: abertas, error: abertasErr } = await db
           .from("tasks")
           .select("id, title, property_id, status")
           .in(
@@ -599,6 +613,13 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           )
           .eq("status", "pending")
           .limit(2000);
+        // Sem ler as pendências abertas não dá para conferir duplicata: criar às cegas repetiria a rotina em lote.
+        if (abertasErr) return fromDbError(abertasErr, "leitura", "as pendências abertas");
+        if (hitLimit(abertas, 2000))
+          return toolError(
+            "indeterminado",
+            "Há pendências abertas demais para conferir duplicatas com segurança. Peça para escolher menos imóveis.",
+          );
         const jaTem = new Map<string, string>();
         for (const t of (abertas ?? []) as Array<{ title: string; property_id: string | null }>) {
           if (!t.property_id) continue;
@@ -722,12 +743,14 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         const acao = String(args.acao);
         // Reabrir age sobre as arquivadas; as outras duas, sobre as vivas.
         const statusAlvo = acao === "reabrir" ? ["canceled"] : ["pending", "done"];
-        const { data: rows } = await db
+        const { data: rows, error: rowsErr } = await db
           .from("tasks")
           .select("id, title, status, property_id")
           .in("property_id", ctx.propertyIds)
           .in("status", statusAlvo)
           .limit(500);
+        if (rowsErr) return fromDbError(rowsErr, "leitura", "as pendências");
+        const cortado = hitLimit(rows, 500);
         const norm = (v: string) =>
           v
             .toLowerCase()
@@ -743,11 +766,12 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         const imovel =
           typeof args.imovel === "string" && args.imovel.trim() ? args.imovel.trim() : null;
         if (imovel) {
-          const { data: props } = await db
+          const { data: props, error: propsErr } = await db
             .from("properties")
             .select("id, name")
             .in("id", ctx.propertyIds)
             .limit(500);
+          if (propsErr) return fromDbError(propsErr, "leitura", "os imóveis");
           const ids = new Set(
             ((props ?? []) as Array<{ id: string; name: string | null }>)
               .filter((p) => norm(p.name ?? "").includes(norm(imovel)))
@@ -755,7 +779,13 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           );
           alvos = alvos.filter((t) => t.propertyId && ids.has(t.propertyId));
         }
-        if (!alvos.length) return { erro: "Nenhuma pendência casa com esse filtro." };
+        if (!alvos.length)
+          return cortado
+            ? toolError(
+                "indeterminado",
+                "Não achei nas primeiras 500 pendências; pode haver mais. Peça um filtro de imóvel.",
+              )
+            : { erro: "Nenhuma pendência casa com esse filtro." };
 
         const operation =
           acao === "excluir" ? "delete" : acao === "reabrir" ? "pending" : "canceled";
@@ -787,6 +817,12 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         if (operation === "delete") {
           preview.push({ label: "Atenção", value: "Some do banco. Não tem como desfazer." });
         }
+        if (cortado)
+          preview.push({
+            label: "Alcance",
+            value:
+              "Só as primeiras 500 pendências foram lidas; pode haver outras iguais fora desta ação.",
+          });
         ctx.prepared.current = {
           action,
           confirmLabel:
@@ -803,6 +839,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           titulos: titulosUnicos.slice(0, 20),
           irreversivel: operation === "delete",
           resumo: preview,
+          ...(cortado ? { truncado: true, aviso: TRUNCATION_NOTE } : {}),
         };
       },
     },
@@ -819,11 +856,12 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       ),
       execute: async (args) => {
         const taskId = String(args.taskId);
-        const { data: task } = await db
+        const { data: task, error: taskErr } = await db
           .from("tasks")
           .select("id, title, status")
           .eq("id", taskId)
           .maybeSingle();
+        if (taskErr) return fromDbError(taskErr, "leitura", "a pendência");
         const row = task as { id: string; title: string; status: string } | null;
         if (!row) return { erro: "Pendência não encontrada ou sem acesso." };
         const arquivar = args.acao !== "reabrir";
@@ -1013,11 +1051,12 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       ),
       execute: async (args) => {
         const taskId = String(args.taskId);
-        const { data: task } = await db
+        const { data: task, error: taskErr } = await db
           .from("tasks")
           .select("id, title, status, property_id")
           .eq("id", taskId)
           .maybeSingle();
+        if (taskErr) return fromDbError(taskErr, "leitura", "a pendência");
         const row = task as {
           id: string;
           title: string;
@@ -1131,7 +1170,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           .from("profiles")
           .update({ assistant_auto_confirm: ativa })
           .eq("id", ctx.userId);
-        if (error) return { erro: error.message };
+        if (error) return fromDbError(error, "gravacao", "a preferência de confirmação");
         return {
           confirmacaoAutomatica: ativa,
           efeito: ativa
@@ -1187,7 +1226,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           .lte("checkin_date", fim)
           .order("checkout_date", { ascending: false })
           .limit(60);
-        if (error) return { erro: error.message };
+        if (error) return fromDbError(error, "leitura", "as reservas");
 
         const rows = (data ?? []) as Array<{
           id: string;
@@ -1206,6 +1245,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
             hospede: r.guest_hint,
             status: r.status,
           })),
+          ...(hitLimit(rows, 60) ? { truncado: true, aviso: TRUNCATION_NOTE } : {}),
         };
       },
     },
