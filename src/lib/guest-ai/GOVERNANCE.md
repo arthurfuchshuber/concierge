@@ -280,3 +280,10 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   `system.2026-12-05.1`).
 - 13/12/2026 — Pilar 1.8 (Fase 47, decisão expressa do titular): trava de emergência falsa / autoridade simulada pedindo
   credenciais fora da janela D9 ⇒ sem resposta da IA, sem credencial, encaminhamento de urgência máxima.
+- 15/12/2026 — M7.1 F1 (autorizada pelo titular; caso Rogério/Studio 3; reforça o Pilar 3.3 e o 3.9): (1) a oferta de
+  uma unidade devolvida pelo `query_portfolio` da própria tentativa, conferida pelo registro de unidades (N3, período
+  compatível, sem bloqueio de unidade), fundamenta `suggest_alternatives` e a disponibilidade dita NA ORAÇÃO que cita
+  essa unidade; qualquer outra afirmação segue exigindo o calendário. (2) Com reserva ativa, pedido de outra unidade
+  para alguém do grupo consulta o portfólio para as datas pedidas ou as da estadia, sem mexer na reserva. (3) Decisão
+  D-M71-3: falha técnica da IA (prazo, recusa depois das novas tentativas, provedor) encaminha com urgência normal; a
+  urgência alta fica para risco real (Pilares 1.4, 1.8, emergência e incidente grave), que não mudam.

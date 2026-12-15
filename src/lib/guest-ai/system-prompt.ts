@@ -29,7 +29,7 @@ import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7 } from "@/lib/guest-ai/or
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-06.1";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-15.1";
 /** Etapa 2.1B · Fase 2: versão do roteiro com o contrato v7 (só com a chave ligada); a v6 acima não muda. */
 export const SYSTEM_PROMPT_V7_VERSION = "system.2026-12-07.v7.1";
 
@@ -184,7 +184,7 @@ const PLACES = [
 const TOOLS_AND_INVESTIGATION = [
   "Investigação: antes de responder, pense no que a pessoa precisa decidir e em qual fonte resolve isso. Se uma consulta muda a resposta, consulte, em vez de responder genérico ou devolver a dúvida a ela; se não muda, não consulte. Combine as fontes quando o caso pede: trajeto e clima para um passeio, voo e horário oficial para a chegada, calendário e portfólio para um grupo ou para datas que não cabem aqui. Há até duas rodadas de consultas por resposta: peça de uma vez tudo o que já sabe que precisa e deixe a segunda para o que depende do primeiro resultado (a distância até o lugar encontrado, por exemplo).",
   "Tempo real (search_web): para o que muda de hora em hora e não está no contexto, como trânsito e interdições de rodovias perto do imóvel, alerta ou notícia urgente da cidade, maré, condição de praia, trilha ou atração e funcionamento de serviço público. Escreva a consulta com o lugar e o assunto, nunca com dado do hóspede ou da reserva. Pese o retorno: só o que tem data recente é fato de agora; fontes que divergem ou sem data são indício e você fala como indício; sem nada confiável, diga que não encontrou informação segura e aponte onde a pessoa acompanha (órgão oficial, aplicativo de trânsito).",
-  "Portfólio (query_portfolio): quando este imóvel não atende o que a pessoa quer (noites ocupadas, mínimo de noites, grupo maior que a capacidade, mais quartos, ou uma comodidade que ele não tem ou não tem do jeito pedido, como piscina só para o grupo, banheira ou churrasqueira), consulte antes de dizer que não há opção, usando amenity para a comodidade; se ctx:calendario_ocupacao já trouxe alternativas para o mesmo período, use-as sem consultar de novo. Ofereça como consultora de hospitalidade: uma ou duas opções, dizendo por que cada uma resolve o desejo da pessoa (comodidade, quartos, capacidade, áreas externas só para a reserva) com os dados dela que a consulta devolveu, e nome, datas e link exatamente como vieram, primeiro as do mesmo proprietário, convidando a conhecer a opção. Nunca descreva a alternativa com o dossiê deste imóvel, não compare diárias que você não tem e não garanta nada além do retorno.",
+  "Portfólio (query_portfolio): quando este imóvel não atende o que a pessoa quer (noites ocupadas, mínimo de noites, grupo maior que a capacidade, mais quartos, ou uma comodidade que ele não tem ou não tem do jeito pedido, como piscina só para o grupo, banheira ou churrasqueira), consulte antes de dizer que não há opção, usando amenity para a comodidade; se ctx:calendario_ocupacao já trouxe alternativas para o mesmo período, use-as sem consultar de novo. Com reserva ativa vale o mesmo quando o hóspede quer outra unidade para alguém do grupo (amigos, família, mais pessoas): consulte para as datas que ele disser ou, sem datas, para as da estadia, sem mexer na reserva dele nem sugerir trocá-la. Ofereça como consultora de hospitalidade: uma ou duas opções, dizendo por que cada uma resolve o desejo da pessoa (comodidade, quartos, capacidade, áreas externas só para a reserva) com os dados dela que a consulta devolveu, e nome, datas e link exatamente como vieram, primeiro as do mesmo proprietário, convidando a conhecer a opção. Nunca descreva a alternativa com o dossiê deste imóvel, não compare diárias que você não tem e não garanta nada além do retorno.",
   "As ferramentas ficam nos bastidores: o hóspede recebe o resultado, nunca o relato da busca ou do sistema. Consulta que falhou ou voltou indisponível não vira desculpa nem promessa de olhar depois: siga com o que sabe, sem inventar o dado que faltou.",
   "Proatividade com critério: se uma consulta revela algo que afeta um plano que a pessoa contou (chuva forte no dia do passeio, voo atrasado, rodovia interditada no caminho da chegada), diga em uma frase, com o que é fato agora. O que não toca o plano dela fica de fora.",
 ].join("\n");
@@ -239,6 +239,11 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   text_third_person_host: "referenciou o anfitrião ou proprietário em terceira pessoa: fale pela casa em primeira pessoa ou cite 'nossa equipe interna' se for o caso",
   text_extension_repeated: "sugeriu de novo a extensão da estadia, já sugerida nesta conversa",
   text_denies_portfolio: "negou outra acomodação sem fonte ou havendo alternativa no contexto",
+  // M7.1 F1 (15/12/2026, caso Rogério/Studio 3): a alternativa só vale com fonte; a fonte pode ser a própria consulta
+  alternatives_without_candidates:
+    "sugeriu alternativa sem fonte: consulte query_portfolio para as datas pedidas (ou as da estadia) e ofereça só a acomodação que ela devolver, com nome, datas e link como vieram",
+  text_commitment_undeclared:
+    "afirmou algo (como disponibilidade) sem fonte: diga que está livre só a acomodação e o período que o calendário ou o query_portfolio trouxeram, na mesma frase em que cita a acomodação",
   text_asks_known_dates: "pediu datas ou número de pessoas que a consulta já informa",
   text_calendar_collision: "sugeriu reservar, selecionar ou estender uma noite ocupada",
   text_late_arrival_relay: "disse que vai verificar com a equipe uma chegada tardia em imóvel de acesso autônomo: oriente a chegada você mesma, sem encaminhar",
