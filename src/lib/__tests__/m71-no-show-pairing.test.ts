@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  isDeadReservationStatus,
+  MSG_NO_SHOW_NOT_LIVE,
   NO_SHOW_PAIR_PROBE,
   NO_SHOW_PAIR_STATUSES,
   uniqueLiveReservationId,
@@ -70,5 +72,33 @@ describe("markNoShow usa a regra (trava de regressão)", () => {
     expect(body).not.toMatch(
       /from\("property_reservations"\)\s*\.select\("id"\)[\s\S]{0,200}\.limit\(1\)/,
     );
+  });
+});
+
+describe("reserva escolhida explicitamente (ajuste do parecer de 15/12)", () => {
+  it("cancelada, duplicada ou bloqueio são recusadas; estadia do quadro passa", () => {
+    for (const s of ["cancelled", "cancelled_duplicate", "CANCELED", "blocked"])
+      expect(isDeadReservationStatus(s)).toBe(true);
+    for (const s of ["confirmed", "completed", "new", null])
+      expect(isDeadReservationStatus(s)).toBe(false);
+  });
+
+  it("markNoShow confere a situação da reserva explícita antes de gravar, com mensagem simples", () => {
+    const src = readFileSync(join(__dirname, "..", "dashboard.functions.ts"), "utf8");
+    const start = src.indexOf("export const markNoShow");
+    const body = src.slice(start, src.indexOf("export const", start + 10));
+    const explicit = body.slice(
+      body.indexOf("if (data.reservationId) {"),
+      body.indexOf("requireOperationEditForProperty"),
+    );
+    expect(explicit).toContain('.select("property_id, checkin_date, status")');
+    expect(explicit).toContain(
+      "isDeadReservationStatus(row.status)) throw new Error(MSG_NO_SHOW_NOT_LIVE)",
+    );
+    expect(explicit).toContain("Registro e reserva pertencem a imóveis diferentes.");
+    expect(body.indexOf("MSG_NO_SHOW_NOT_LIVE")).toBeLessThan(
+      body.indexOf('.from("guest_arrival_status")'),
+    );
+    expect(MSG_NO_SHOW_NOT_LIVE).not.toMatch(/status|cancelled|null/);
   });
 });

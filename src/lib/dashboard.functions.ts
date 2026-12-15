@@ -1,5 +1,7 @@
 import { resolveReservationIdentity, RESERVATION_IDENTITY_COLUMNS } from "@/lib/reservation-identity";
 import {
+  isDeadReservationStatus,
+  MSG_NO_SHOW_NOT_LIVE,
   NO_SHOW_PAIR_PROBE,
   NO_SHOW_PAIR_STATUSES,
   uniqueLiveReservationId,
@@ -2229,16 +2231,22 @@ export const markNoShow = createServerFn({ method: "POST" })
     if (data.reservationId) {
       const { data: res } = await context.supabase
         .from("property_reservations")
-        .select("property_id, checkin_date")
+        .select("property_id, checkin_date, status")
         .eq("id", data.reservationId)
         .maybeSingle();
-      const row = res as { property_id: string; checkin_date: string | null } | null;
+      const row = res as {
+        property_id: string;
+        checkin_date: string | null;
+        status: string | null;
+      } | null;
       // Registro e reserva precisam ser do MESMO imóvel: senão a permissão
       // conferida para um imóvel alteraria a chegada de outro.
       if (propertyId && row?.property_id && row.property_id !== propertyId) {
         throw new Error("Registro e reserva pertencem a imóveis diferentes.");
       }
       if (data.reservationId && !row) throw new Error("Registro não encontrado.");
+      // M7.1 Op F3 (parecer de 15/12): a reserva escolhida explicitamente também precisa estar viva.
+      if (row && isDeadReservationStatus(row.status)) throw new Error(MSG_NO_SHOW_NOT_LIVE);
       propertyId = propertyId ?? row?.property_id ?? null;
       checkinDate = checkinDate ?? row?.checkin_date ?? null;
     }
