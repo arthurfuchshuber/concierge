@@ -1,0 +1,178 @@
+/**
+ * Rastro do turno do Assistente do Painel (M7.2 · 7.2.1-A/B/C, 15/12/2026).
+ *
+ * Diagnóstico 7.2.1: a pergunta de danos do titular ficou SEM resposta e sem registro em 14/12 e terminou em
+ * "Não consegui terminar" depois de 7 min 31 s em 15/12; turno que falha não gravava custo, latência nem passos.
+ * Este módulo é puro (sem banco): junta as medições do turno e devolve um `meta` JSON pequeno e sem conteúdo da
+ * conversa, que vai na própria pergunta (início, estado `running`) e na resposta (fim: concluído, parcial,
+ * bloqueado ou falhou). Turno encerrado à força não grava o fim: a pergunta fica `running` e a leitura a
+ * classifica como `interrompido` depois do prazo de segurança, sem nenhuma atualização em massa.
+ */
+
+export const TURN_TRACE_VERSION = 1;
+/** Acima disso um turno sem resposta é tratado como interrompido (prazo da rota + folga). */
+export const TURN_STALE_MS = 360_000;
+const MAX_ITEMS = 40;
+
+export type TurnState = "running" | "completed" | "partial" | "blocked" | "failed";
+export type TurnStatus = TurnState | "interrupted";
+
+export interface ModelCallTrace {
+  step: number;
+  final: boolean;
+  ms: number;
+  ok: boolean;
+  inputTokens: number | null;
+  outputTokens: number | null;
+}
+export interface ToolTrace {
+  name: string;
+  ms: number;
+  timedOut: boolean;
+  codigo: string | null;
+}
+
+export class TurnTrace {
+  readonly startedAt: number;
+  effort: string | null = null;
+  model: string | null = null;
+  knowledgeMs: number | null = null;
+  readonly modelCalls: ModelCallTrace[] = [];
+  readonly tools: ToolTrace[] = [];
+  constructor(private readonly now: () => number = Date.now) {
+    this.startedAt = now();
+  }
+  modelCall(c: ModelCallTrace & { model?: string }): void {
+    if (c.model) this.model = c.model;
+    if (this.modelCalls.length < MAX_ITEMS)
+      this.modelCalls.push({
+        step: c.step,
+        final: c.final,
+        ms: c.ms,
+        ok: c.ok,
+        inputTokens: c.inputTokens,
+        outputTokens: c.outputTokens,
+      });
+  }
+  tool(t: ToolTrace): void {
+    if (this.tools.length < MAX_ITEMS) this.tools.push(t);
+  }
+  /** Tokens das chamadas que terminaram (o que o provedor informou; nunca estimado). */
+  knownTokens(): { inputTokens: number; outputTokens: number } {
+    let inputTokens = 0;
+    let outputTokens = 0;
+    for (const c of this.modelCalls) {
+      inputTokens += c.inputTokens ?? 0;
+      outputTokens += c.outputTokens ?? 0;
+    }
+    return { inputTokens, outputTokens };
+  }
+  elapsedMs(): number {
+    return Math.max(0, this.now() - this.startedAt);
+  }
+  toMeta(state: TurnState, extra: { reason?: string | null } = {}): Record<string, unknown> {
+    return {
+      v: TURN_TRACE_VERSION,
+      state,
+      startedAt: new Date(this.startedAt).toISOString(),
+      totalMs: this.elapsedMs(),
+      effort: this.effort,
+      model: this.model,
+      knowledgeMs: this.knowledgeMs,
+      modelCalls: this.modelCalls,
+      tools: this.tools,
+      ...(extra.reason ? { reason: extra.reason } : {}),
+    };
+  }
+}
+
+/** Meta gravado na pergunta, ANTES de qualquer processamento. */
+export function startedTurnMeta(startedAtMs: number): Record<string, unknown> {
+  return {
+    turn: {
+      v: TURN_TRACE_VERSION,
+      state: "running",
+      startedAt: new Date(startedAtMs).toISOString(),
+    },
+  };
+}
+
+/**
+ * Motivo técnico da falha, só como código (sem mensagem do provedor nem conteúdo da conversa).
+ */
+export function turnFailureReason(err: unknown): string {
+  const e = err as { name?: unknown; status?: unknown; message?: unknown } | null;
+  const name = typeof e?.name === "string" ? e.name : "";
+  const msg = typeof e?.message === "string" ? e.message.toLowerCase() : "";
+  if (
+    name === "TimeoutError" ||
+    name === "AbortError" ||
+    msg.includes("aborted") ||
+    msg.includes("timeout")
+  )
+    return "tempo_esgotado";
+  if (name === "AiCostLedgerError") return "registro_de_custo";
+  if (typeof e?.status === "number") return `servico_externo_${e.status}`;
+  if (name === "AiGatewayError") return "servico_externo";
+  return "indeterminado";
+}
+
+/**
+ * Estado de um turno a partir do que está gravado: meta da pergunta e meta da resposta seguinte (ou `null`).
+ * Sem resposta: `running` até `TURN_STALE_MS`, depois `interrupted` (processo encerrado sem gravar o fim).
+ */
+export function turnStatus(
+  question: { meta: unknown },
+  answer: { meta: unknown } | null,
+  nowMs: number,
+  staleMs = TURN_STALE_MS,
+): TurnStatus | "unknown" {
+  if (answer) {
+    const m = (answer.meta ?? {}) as Record<string, unknown>;
+    const t = m["turn"] as { state?: unknown } | undefined;
+    if (t && typeof t.state === "string") return t.state as TurnState;
+    return m["failed"] === true ? "failed" : "completed";
+  }
+  const t = ((question.meta ?? {}) as Record<string, unknown>)["turn"] as
+    { startedAt?: unknown } | undefined;
+  const started = typeof t?.startedAt === "string" ? Date.parse(t.startedAt) : NaN;
+  if (!Number.isFinite(started)) return "unknown";
+  return nowMs - started > staleMs ? "interrupted" : "running";
+}
+
+/* ─────────── ordem estável do histórico (7.2.7-A/B) ─────────── */
+
+export interface OrderableMessage {
+  id: string;
+  role: string;
+  created_at?: string;
+  createdAt?: string;
+}
+
+/**
+ * Ordem do histórico: horário; no MESMO horário (pergunta e resposta gravadas no mesmo INSERT), a pergunta vem
+ * antes da resposta; por fim o id. Não altera horário nenhum: o desempate é só na leitura.
+ */
+export function compareAssistantMessages(a: OrderableMessage, b: OrderableMessage): number {
+  const sa = a.created_at ?? a.createdAt ?? "";
+  const sb = b.created_at ?? b.createdAt ?? "";
+  const ta = Date.parse(sa);
+  const tb = Date.parse(sb);
+  if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
+  // mesmo milissegundo: o banco guarda microssegundos ("…04.491999+00:00"); no mesmo formato, o texto desempata
+  if (Number.isFinite(ta) && Number.isFinite(tb) && sa !== sb && sa.length > 0 && sb.length > 0) {
+    const fa = /\.(\d+)/.exec(sa)?.[1] ?? "";
+    const fb = /\.(\d+)/.exec(sb)?.[1] ?? "";
+    const pa = fa.padEnd(6, "0");
+    const pb = fb.padEnd(6, "0");
+    if (pa !== pb) return pa < pb ? -1 : 1;
+  }
+  const ra = a.role === "user" ? 0 : 1;
+  const rb = b.role === "user" ? 0 : 1;
+  if (ra !== rb) return ra - rb;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+export function sortAssistantMessages<T extends OrderableMessage>(rows: readonly T[]): T[] {
+  return [...rows].sort(compareAssistantMessages);
+}

@@ -112,6 +112,11 @@ export async function runAssistantTurn(params: {
 }): Promise<AssistantAsk> {
   const { userId } = params;
   let data = params.data;
+  // Rastro do turno (M7.2 7.2.1): começa antes de qualquer gravação ou chamada a modelo.
+  const { TurnTrace, startedTurnMeta, turnFailureReason, sortAssistantMessages } = await import(
+    "@/lib/assistant/turn-trace"
+  );
+  const trace = new TurnTrace();
   const db = params.supabase as unknown as AnyClient;
   const emit = (e: AssistantEvent) => {
     try {
@@ -171,14 +176,24 @@ export async function runAssistantTurn(params: {
     data = { ...data, message: stored.content };
     userMessageId = resumeId;
   } else {
-    userMessageId = await persistUserMessage({ db, threadId, userId, message: data.message });
+    userMessageId = await persistUserMessage({
+      db,
+      threadId,
+      userId,
+      message: data.message,
+      meta: startedTurnMeta(trace.startedAt),
+    });
   }
   const turnThreadId: string = threadId;
+  // Preenchidos por `continueTurn` (o registro de falha precisa deles).
+  let turnAccountId: string | null = null;
+  let turnPropertyId: string | null = null;
   try {
     return await continueTurn(turnThreadId, userMessageId);
   } catch (err) {
     // A pergunta já está no histórico: se o turno falhar, a conversa registra isso, para quem reabrir o app não
     // ficar olhando uma pergunta sem resposta. O erro segue para a tela que ainda estiver ouvindo.
+    const reason = turnFailureReason(err);
     if (userMessageId) {
       try {
         await db.from("assistant_messages").insert({
@@ -186,12 +201,33 @@ export async function runAssistantTurn(params: {
           user_id: userId,
           role: "assistant",
           content: "Não consegui terminar a resposta desta pergunta. Pode mandar de novo?",
-          meta: { failed: true },
+          meta: { failed: true, turn: trace.toMeta("failed", { reason }) },
         });
       } catch {
         /* silent — the original error is rethrown below and the route reports it */
       }
     }
+    // M7.2 7.2.1-C: o turno que falha também entra na medição (latência, passos e os tokens que o provedor
+    // informou). Sem modelo no registro o custo fica "não precificado": nunca inventado.
+    try {
+      const { recordAssistantTurnCost } = await import("@/lib/assistant/budget.server");
+      const known = trace.knownTokens();
+      await recordAssistantTurnCost({
+        userId,
+        accountId: turnAccountId,
+        propertyId: turnPropertyId,
+        threadId: turnThreadId,
+        modelId: null,
+        steps: trace.modelCalls.length,
+        inputTokens: known.inputTokens,
+        outputTokens: known.outputTokens,
+        latencyMs: trace.elapsedMs(),
+        budgetStatus: "ok",
+      });
+    } catch {
+      /* medição nunca troca o erro original */
+    }
+    console.error("[assistant-run] turno falhou", { reason, ms: trace.elapsedMs(), calls: trace.modelCalls.length });
     throw err;
   }
 
@@ -206,23 +242,39 @@ export async function runAssistantTurn(params: {
     const assistantCost = await userCostContext("panel.assistant", userId);
     const [propertyIds, knowledge, history] = await Promise.all([
       accessiblePropertyIds(params.supabase as never, null, userId),
-      retrieveSystemKnowledge({
-        supabase: params.supabase as never,
-        cost: { ...assistantCost, origin: "knowledge.query_embedding" },
-        query: data.message,
-        limit: 6,
-      }),
+      (async () => {
+        const t0 = Date.now();
+        try {
+          return await retrieveSystemKnowledge({
+            supabase: params.supabase as never,
+            cost: { ...assistantCost, origin: "knowledge.query_embedding" },
+            query: data.message,
+            limit: 6,
+          });
+        } finally {
+          trace.knowledgeMs = Date.now() - t0;
+        }
+      })(),
       (() => {
         // A pergunta desta rodada já está gravada: fica fora do histórico, porque ela vai ao modelo logo abaixo.
-        let q = db.from("assistant_messages").select("role, content").eq("thread_id", threadId);
+        let q = db
+          .from("assistant_messages")
+          .select("id, role, content, created_at")
+          .eq("thread_id", threadId);
         if (userMessageId) q = q.neq("id", userMessageId);
-        return q.order("created_at", { ascending: false }).limit(HISTORY_TURNS);
+        // 7.2.7: no mesmo horário, a resposta conta como mais recente que a pergunta (desempate só na leitura)
+        return q
+          .order("created_at", { ascending: false })
+          .order("role", { ascending: true })
+          .order("id", { ascending: false })
+          .limit(HISTORY_TURNS);
       })(),
     ]);
 
-    const past = ((history as { data?: Array<{ role: string; content: string }> }).data ?? [])
-      .slice()
-      .reverse();
+    const past = sortAssistantMessages(
+      (history as { data?: Array<{ id: string; role: string; content: string; created_at: string }> }).data ??
+        [],
+    );
 
     const startedAt = Date.now();
     const scope = await loadAssistantScope({ supabase: params.supabase, userId, propertyIds });
@@ -231,6 +283,8 @@ export async function runAssistantTurn(params: {
     );
     const accountId = assistantCost.tenantId ?? null;
     const turnProperty = propertyFromPath(data.currentPath ?? null, propertyIds);
+    turnAccountId = accountId;
+    turnPropertyId = turnProperty;
 
     // ORÇAMENTO PRÓPRIO (02/12/2026): esgotado o teto elástico, o turno NÃO chama o modelo. A pessoa recebe a situação
     // na própria conversa (mesmo caminho do streaming e da reserva), nada é gravado e o painel segue normal.
@@ -250,7 +304,7 @@ export async function runAssistantTurn(params: {
         answer: blockedText,
         sources: [],
         pendingAction: null,
-        meta: { budget: "blocked" },
+        meta: { budget: "blocked", turn: trace.toMeta("blocked") },
         supabase: params.supabase,
       }).finally(() =>
         recordAssistantTurnCost({
@@ -286,6 +340,7 @@ export async function runAssistantTurn(params: {
       ...t,
       execute: async (args: Record<string, unknown>) => {
         emit({ type: "stage", label: stageLabel(t.name) });
+        const t0 = Date.now();
         const out = await runToolWithTimeout(t.name, () => t.execute(args));
         if (out.timedOut) {
           console.warn("[assistant-run] ferramenta sem resposta no prazo", { tool: t.name });
@@ -294,6 +349,15 @@ export async function runAssistantTurn(params: {
         }
         // Contrato único de erro (M7.1 Operational F1): todo `{ erro }` chega ao modelo com `codigo` e `orientacao`.
         const value = normalizeToolResult(out.value);
+        trace.tool({
+          name: t.name,
+          ms: Date.now() - t0,
+          timedOut: Boolean(out.timedOut),
+          codigo:
+            value && typeof value === "object" && typeof (value as { codigo?: unknown }).codigo === "string"
+              ? (value as { codigo: string }).codigo
+              : null,
+        });
         if (value !== out.value)
           console.warn("[assistant-run] ferramenta com erro", {
             tool: t.name,
@@ -318,6 +382,7 @@ export async function runAssistantTurn(params: {
       isAction: looksLikeAction(data.message) || Boolean(data.attachment),
     });
 
+    trace.effort = effort;
     const run = await runAgent({
       task: "internal",
       cost: assistantCost,
@@ -352,6 +417,7 @@ export async function runAssistantTurn(params: {
       reasoningEffort: effort,
       signal: params.signal,
       onTextDelta: params.onEvent ? (text, step) => emit({ type: "delta", text, step }) : undefined,
+      onModelCall: (c) => trace.modelCall(c),
     });
 
     // Fontes: os trechos que de fato entraram no prompt, mais as consultas de
@@ -399,6 +465,7 @@ export async function runAssistantTurn(params: {
       meta: {
         tools: run.toolCalls.map((c) => c.name),
         usage: run.usage,
+        turn: trace.toMeta(run.text.trim() ? "completed" : "partial"),
         ...(budgetStatus === "elastic" ? { budget: "elastic" } : {}),
       },
       supabase: params.supabase,
@@ -430,8 +497,12 @@ async function loadResumableQuestion(p: {
     .select("id, role, content, meta, created_at")
     .eq("thread_id", p.threadId)
     .eq("user_id", p.userId)
-    .gt("created_at", q.created_at)
+    .gte("created_at", q.created_at)
+    .neq("id", q.id)
     .order("created_at", { ascending: true })
+    // 7.2.7: no mesmo horário da pergunta, a resposta dela vem primeiro
+    .order("role", { ascending: true })
+    .order("id", { ascending: true })
     .limit(1);
   type Row = {
     id: string;
@@ -467,6 +538,7 @@ async function persistUserMessage(p: {
   threadId: string;
   userId: string;
   message: string;
+  meta?: Record<string, unknown>;
 }): Promise<string | null> {
   try {
     const { data: row, error } = await p.db
@@ -476,7 +548,7 @@ async function persistUserMessage(p: {
         user_id: p.userId,
         role: "user",
         content: p.message,
-        meta: {},
+        meta: p.meta ?? {},
       })
       .select("id")
       .single();

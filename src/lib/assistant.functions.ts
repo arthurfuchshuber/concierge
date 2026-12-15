@@ -118,6 +118,9 @@ export const listAssistantThread = createServerFn({ method: "GET" })
         .select("id, thread_id, role, content, meta, created_at")
         .eq("user_id", context.userId)
         .order("created_at", { ascending: false })
+        // 7.2.7 (M7.2): pergunta e resposta gravadas no mesmo instante não trocam de lugar
+        .order("role", { ascending: true })
+        .order("id", { ascending: false })
         .limit(HISTORY_PAGE + 1);
       if (data.before) q = q.lt("created_at", data.before);
       const { data: rows } = await q;
@@ -131,7 +134,8 @@ export const listAssistantThread = createServerFn({ method: "GET" })
         created_at: string;
       }>;
       const hasMore = raw.length > HISTORY_PAGE;
-      const page = (hasMore ? raw.slice(0, HISTORY_PAGE) : raw).reverse();
+      const { sortAssistantMessages } = await import("@/lib/assistant/turn-trace");
+      const page = sortAssistantMessages(hasMore ? raw.slice(0, HISTORY_PAGE) : raw);
 
       const messages: AssistantMessage[] = page.map((r) => ({
         id: r.id,
