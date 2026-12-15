@@ -14,7 +14,8 @@
 #   T3  segurança por efeito: leitura estática (CE14) da sombra e das partes da ferramenta; nenhuma função chamada é
 #       VOLATILE no catálogo nem colide com função de usuário; nenhum xid atribuído após a sombra (nada gravado);
 #       a transação da ferramenta é READ ONLY com statement_timeout/lock_timeout locais; tempo esgotado e tentativa de
-#       escrita param o psql sem saída; configuração fora da lista é recusada.
+#       escrita param o psql sem saída; só statement_timeout (inteiro de 1 a 900000 ms) é parametrizável: valor fora
+#       disso, texto, injeção e qualquer outra configuração são recusados.
 #   T4  desempenho: mediana de 3 execuções da R9 e da sombra, razão (R9 + sombra) / R9. Só registro, sem limiar.
 #   T5  reprodutibilidade: SHA256SUMS confere; regenerar sombra-e1.sql e sombra-e2-impl.sql dá os mesmos bytes;
 #       blocos R9 = hashes do ORACULO-A da L2.12+L2.13; sombra E2 = sha256_sombra da ALIN.
@@ -226,7 +227,7 @@ where p.proname in ({lista}) and (p.provolatile = 'v' or n.nspname <> 'pg_catalo
             reg('T3', f'nada gravado: xid após a sombra bloco{n} tpol PG{srv}', 'ATENDIDO' if ult == 'XID:NULO' else 'NAO_ATENDIDO', ult)
     pc = arq('t3-conf.sql', S.envolve("select current_setting('transaction_read_only') || '|' || current_setting('statement_timeout') || '|' || "
                                       "current_setting('lock_timeout') || '|' || current_setting('jit');\n"))
-    pt = arq('t3-timeout.sql', S.envolve(S.monta(2), (('statement_timeout', '300ms'), ('lock_timeout', '5s'), ('jit', 'off'))))
+    pt = arq('t3-timeout.sql', S.envolve(S.monta(2), 300))
     pw = arq('t3-escrita.sql', S.envolve('create temp table h3b_sonda_escrita (x int);\n'))
     for srv in SERVIDORES:
         env_o = dict(os.environ); s = SERVIDORES[srv]
@@ -240,10 +241,21 @@ where p.proname in ({lista}) and (p.provolatile = 'v' or n.nspname <> 'pg_catalo
         r = subprocess.run(base_cmd + [pw], capture_output=True, env=env_o)
         reg('T3', f'escrita recusada pela transação PG{srv}', 'ATENDIDO' if r.returncode != 0 and 'read-only transaction' in r.stderr.decode() else 'NAO_ATENDIDO',
             f'rc={r.returncode}', r.stderr.decode().strip().splitlines()[-1][:200] if r.stderr else '')
-    try:
-        S.envolve('select 1;\n', (('search_path', 'x'),)); reg('T3', 'configuração fora da lista recusada', 'NAO_ATENDIDO', 'aceitou search_path')
-    except ValueError as e:
-        reg('T3', 'configuração fora da lista recusada', 'ATENDIDO', str(e))
+    # política da transação: só statement_timeout inteiro de 1 a 900000 ms; nada mais é parametrizável
+    for v in (0, -1, 900001, 10**9, '300', '1s', "1s'; drop table x; --", True, 1.5, None):
+        try:
+            S.envolve('select 1;\n', v); reg('T3', f'valor de statement_timeout recusado: {v!r}', 'NAO_ATENDIDO', 'aceito')
+        except ValueError as e:
+            reg('T3', f'valor de statement_timeout recusado: {v!r}', 'ATENDIDO', str(e))
+    for k, v in (('jit', 'on'), ('lock_timeout', 0), ('search_path', 'x')):
+        try:
+            S.envolve('select 1;\n', **{k: v}); reg('T3', f'configuração não parametrizável recusada: {k}', 'NAO_ATENDIDO', 'aceito')
+        except TypeError as e:
+            reg('T3', f'configuração não parametrizável recusada: {k}', 'ATENDIDO', str(e)[:120])
+    cab = S.envolve('-- consulta\n').split('-- consulta')[0]
+    esperado = ('\\set ON_ERROR_STOP on\nbegin transaction isolation level repeatable read, read only;\n'
+                'set local statement_timeout = 900000;\nset local lock_timeout = 5000;\nset local jit = off;\n')
+    reg('T3', 'cabeçalho da transação = política fixa', 'ATENDIDO' if cab == esperado else 'NAO_ATENDIDO', repr(cab)[:200])
 
 
 for srv, s in SERVIDORES.items():

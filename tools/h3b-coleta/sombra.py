@@ -48,8 +48,13 @@ FINAL_OPERADOR = """select z.motor, z.id, z.detalhe from (
 order by z.motor, z.id collate "C", z.detalhe collate "C"
 """
 
-# Únicas configurações de sessão que a ferramenta altera, sempre com SET LOCAL (valem só dentro da transação).
-CONFIG_LOCAL = (('statement_timeout', '900s'), ('lock_timeout', '5s'), ('jit', 'off'))
+# Política fixa da transação (únicas configurações que a ferramenta altera, sempre com SET LOCAL):
+#   statement_timeout: inteiro em milissegundos, de 1 a 900000 (padrão 900000 = 900 s; só pode ser REDUZIDO, nunca
+#                      desligado nem ampliado; o valor é validado como inteiro e escrito pela própria ferramenta);
+#   lock_timeout = 5000 ms e jit = off: fixos, sem parâmetro.
+# Nenhum texto do chamador é interpolado nas configurações.
+TIMEOUT_MAX_MS = 900000
+LOCK_TIMEOUT_MS = 5000
 
 
 def bloco(n):
@@ -74,14 +79,16 @@ def monta(n, final=FINAL_OPERADOR, sb=None):
     return prefixo(n) + FOLHAS + (sombra() if sb is None else sb) + '\n' + final + ';\n'
 
 
-def envolve(consulta, config=CONFIG_LOCAL):
-    """Transação somente leitura, configurações locais autorizadas, ROLLBACK ao final; ON_ERROR_STOP no psql."""
-    for nome, _ in config:
-        if nome not in dict(CONFIG_LOCAL):
-            raise ValueError('configuração não autorizada: ' + nome)
-    linhas = ['\\set ON_ERROR_STOP on', 'begin transaction isolation level repeatable read, read only;']
-    linhas += [f"set local {nome} = '{valor}';" for nome, valor in config]
-    return '\n'.join(linhas) + '\n' + consulta + 'rollback;\n'
+def envolve(consulta, statement_timeout_ms=TIMEOUT_MAX_MS):
+    """Transação somente leitura com a política fixa acima e ROLLBACK ao final; ON_ERROR_STOP no psql."""
+    if type(statement_timeout_ms) is not int or not 1 <= statement_timeout_ms <= TIMEOUT_MAX_MS:
+        raise ValueError(f'statement_timeout_ms deve ser inteiro de 1 a {TIMEOUT_MAX_MS}')
+    return ('\\set ON_ERROR_STOP on\n'
+            'begin transaction isolation level repeatable read, read only;\n'
+            f"set local statement_timeout = {statement_timeout_ms:d};\n"
+            f"set local lock_timeout = {LOCK_TIMEOUT_MS:d};\n"
+            "set local jit = off;\n"
+            + consulta + 'rollback;\n')
 
 
 def main(argv):
