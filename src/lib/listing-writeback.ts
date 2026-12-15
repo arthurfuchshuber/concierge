@@ -92,6 +92,26 @@ function inRange(v: unknown, lo: number, hi: number) {
   return typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 }
 
+export const PET_FEE_TYPE = "PASS_THROUGH_PET_FEE";
+
+/**
+ * Parte do bloco de preços que este sistema NÃO altera mas precisa reenviar (pura): taxas (limpeza, estadia curta,
+ * pet), impostos repassados, caução, descontos semanal/mensal e regras de preço. Vazio, nulo ou zero fica de fora
+ * (é o mesmo que não ter). A taxa de pet só vai com pets aceitos no anúncio: o Airbnb recusa o pedido inteiro sem isso.
+ */
+export function preservedPricing(pricing: Any | null | undefined, booking: Any | null | undefined): Any {
+  const cp = pricing ?? {};
+  const out: Any = {};
+  const petsAllowed = booking?.guest_controls?.allows_pets_as_host === true;
+  const fees = Array.isArray(cp.standard_fees)
+    ? cp.standard_fees.filter((f: Any) => f && Number(f.amount) > 0 && (petsAllowed || f.fee_type !== PET_FEE_TYPE))
+    : [];
+  if (fees.length) out.standard_fees = fees;
+  for (const k of ["pass_through_taxes", "default_pricing_rules"] as const) if (Array.isArray(cp[k]) && cp[k].length) out[k] = cp[k];
+  for (const k of ["security_deposit", "cleaning_fee", "weekly_price_factor", "monthly_price_factor"] as const) if (Number(cp[k]) > 0) out[k] = cp[k];
+  return out;
+}
+
 export function buildWriteback(args: { channelId: string; mappingId: string; current: Any; patch: ListingPatch }): BuildResult {
   const { channelId, mappingId, current, patch } = args;
   const requests: WritebackRequest[] = [];
@@ -182,6 +202,10 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
       price_per_extra_person: currency === "BRL" && Number.isFinite(extra) && extra > 0 && extra < 29 ? 29 : (p.price_per_extra_person ?? 0),
     };
     if (p.weekend_price != null) out.weekend_price = p.weekend_price;
+    // O PUT de `pricing_settings` SUBSTITUI o bloco inteiro no Airbnb: o que não for reenviado é apagado
+    // (incidente de 15/12/2026: o alinhamento do Preço Básico zerou taxa de limpeza e de pet de todos os anúncios).
+    // Tudo o que o anúncio já tem volta no mesmo pedido, sem alteração.
+    Object.assign(out, preservedPricing(cp, bs));
     const bad: string[] = [];
     if (!currency) bad.push("moeda");
     if (!inRange(out.default_daily_price, 10, 100000)) bad.push("diária base (10 a 100.000)");

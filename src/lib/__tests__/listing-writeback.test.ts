@@ -72,3 +72,36 @@ describe("envio de volta ao Airbnb", () => {
     expect(r.requests).toEqual([]);
   });
 });
+
+describe("bloco de preços: o que o anúncio já tem volta no mesmo pedido (incidente de 15/12/2026)", () => {
+  const fee = (fee_type: string, amount: number) => ({ amount, offline: false, fee_type, amount_type: "flat", charge_type: "PER_GROUP", charge_period: "PER_BOOKING" });
+  const CLEAN = fee("PASS_THROUGH_CLEANING_FEE", 260);
+  const SHORT = fee("PASS_THROUGH_SHORT_TERM_CLEANING_FEE", 170);
+  const PET = fee("PASS_THROUGH_PET_FEE", 90);
+  const build = (pricing: Record<string, unknown>, pets: boolean | undefined) =>
+    (buildWriteback({
+      channelId: "c1",
+      mappingId: "m1",
+      current: { booking_setting: { guest_controls: pets === undefined ? {} : { allows_pets_as_host: pets } }, pricing_setting: { listing_currency: "BRL", default_daily_price: 300, guests_included: 4, price_per_extra_person: 90, ...pricing } },
+      patch: { pricing: { default_daily_price: 250 } },
+    }).requests[0]!.body as { pricing_settings: Record<string, unknown> }).pricing_settings;
+
+  it("limpeza, estadia curta e pet são reenviados sem alteração quando só o Preço Básico muda", () => {
+    expect(build({ standard_fees: [CLEAN, PET, SHORT] }, true)).toMatchObject({ default_daily_price: 250, standard_fees: [CLEAN, PET, SHORT] });
+  });
+
+  it("taxa de pet fica de fora quando o anúncio não aceita pets (o Airbnb recusaria o pedido inteiro)", () => {
+    expect(build({ standard_fees: [CLEAN, PET] }, false)["standard_fees"]).toEqual([CLEAN]);
+    expect(build({ standard_fees: [PET] }, undefined)).not.toHaveProperty("standard_fees");
+  });
+
+  it("taxa de valor zero não é enviada", () => {
+    expect(build({ standard_fees: [fee("PASS_THROUGH_MANAGEMENT_FEE", 0), CLEAN] }, true)["standard_fees"]).toEqual([CLEAN]);
+  });
+
+  it("caução, descontos e impostos repassados acompanham o pedido", () => {
+    const taxes = [{ tax_type: "pass_through_hotel_tax", amount: 5 }];
+    expect(build({ security_deposit: 500, weekly_price_factor: 0.9, monthly_price_factor: 0, pass_through_taxes: taxes }, true)).toMatchObject({ security_deposit: 500, weekly_price_factor: 0.9, pass_through_taxes: taxes });
+    expect(build({ monthly_price_factor: 0 }, true)).not.toHaveProperty("monthly_price_factor");
+  });
+});

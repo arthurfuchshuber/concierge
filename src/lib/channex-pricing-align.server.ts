@@ -125,6 +125,20 @@ async function markRun(propertyId: string, payload: Record<string, unknown>, sou
   ]);
 }
 
+/**
+ * Bloco de preços do anúncio lido AGORA do Airbnb (ação `listing_details` da Channex). Só vale com a lista de taxas
+ * presente; erro, corpo vazio ou formato inesperado ⇒ `null` (quem chama não envia nada).
+ */
+async function freshListingPricing(channelId: string, listingId: string): Promise<Record<string, any> | null> {
+  const json = await cxGet<any>(`/channels/${channelId}/action/listing_details?listing_id=${encodeURIComponent(listingId)}`).catch((e: unknown) => {
+    /* silent — unreadable live listing blocks the pricing write instead of risking a fee wipe */
+    console.warn("[pricing-align] listing_details", listingId, e instanceof Error ? e.message : String(e));
+    return null;
+  });
+  const ps = json?.data?.listing?.pricing_settings;
+  return ps && typeof ps === "object" && Array.isArray(ps.standard_fees) ? (ps as Record<string, any>) : null;
+}
+
 type AlignTarget = { propertyId: string; ownerId: string; channelId: string; listingId: string; channexPropertyId: string; ratePlanId: string };
 
 /** Alinha UM anúncio mapeado (o principal ou um gêmeo) à menor diária futura do rate plan dele. */
@@ -160,8 +174,17 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
 
   // Mesmo formato do envio de anúncio (`buildWriteback`): o PUT leva o bloco de preços inteiro (moeda,
   // hóspedes incluídos, valor por hóspede extra, fim de semana) com SÓ o Preço Básico trocado.
-  const { buildWriteback } = await import("@/lib/listing-writeback");
-  const built = buildWriteback({ channelId, mappingId: String(rp.id), current, patch: { pricing: { default_daily_price: newPrice } } });
+  // O PUT substitui o bloco inteiro no Airbnb, então a base é a leitura AO VIVO do anúncio (a cópia da Channex não
+  // enxerga o que foi editado direto no Airbnb). Sem essa leitura, com as taxas, nada é enviado (15/12/2026).
+  const fresh = await freshListingPricing(channelId, t.listingId);
+  if (!fresh) {
+    console.warn("[pricing-align] leitura ao vivo do bloco de preços indisponível; nada enviado", propertyId, t.listingId);
+    return { updated: false, oldPrice, newPrice, reason: "fresh_pricing_unavailable" };
+  }
+  const base = { ...current, pricing_setting: { ...(current?.pricing_setting ?? {}), ...fresh } };
+  const { buildWriteback, preservedPricing } = await import("@/lib/listing-writeback");
+  const keptFees = (preservedPricing(base.pricing_setting, base.booking_setting)["standard_fees"] ?? []) as Array<{ fee_type?: string; amount?: number }>;
+  const built = buildWriteback({ channelId, mappingId: String(rp.id), current: base, patch: { pricing: { default_daily_price: newPrice } } });
   const req = built.requests.find((r) => r.operation === "listing_pricing_settings");
   if (!req || built.errors.length) {
     console.warn("[pricing-align] bloco de preços inválido", propertyId, built.errors.join("; "));
@@ -178,7 +201,7 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
       source,
       operation: "listing_base_price_align",
       request: req.body,
-      before: current?.pricing_setting ?? null,
+      before: base.pricing_setting ?? null,
       after: req.merge.values,
       status: res.ok ? "sent" : "failed",
       http_status: res.status,
@@ -203,6 +226,12 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
   const confirmed = refreshed?.attributes?.rate_plans?.find((x: any) => String(x?.settings?.listing_id) === t.listingId)?.settings?.pricing_setting;
   if (Number(confirmed?.default_daily_price) !== newPrice || (needsFeeRepair && Number(confirmed?.price_per_extra_person) !== 29)) {
     return { updated: false, oldPrice, newPrice, reason: "readback_pending" };
+  }
+  const feesAfter = Array.isArray(confirmed?.standard_fees) ? (confirmed.standard_fees as Array<{ fee_type?: string; amount?: number }>) : [];
+  const lost = keptFees.filter((f) => !feesAfter.some((x) => x.fee_type === f.fee_type && Number(x.amount) === Number(f.amount)));
+  if (lost.length) {
+    console.warn("[pricing-align] taxas do anúncio não confirmadas após o envio", propertyId, t.listingId, lost.map((f) => f.fee_type).join(","));
+    return { updated: false, oldPrice, newPrice, reason: "fees_not_confirmed" };
   }
   await markRun(propertyId, { stage: "updated", listing: t.listingId, oldPrice: oldPrice ?? null, newPrice }, source);
   return { updated: true, oldPrice, newPrice };

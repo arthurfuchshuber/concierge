@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   recentAlerts: [] as any[],
   twins: [] as any[],
   pendingAlign: false,
+  liveFees: {} as Record<string, any[]>,
+  liveUnavailable: false,
 }));
 
 const channexRequest = vi.hoisted(() => vi.fn(async (_req: any) => ({ ok: true, status: 200, json: {}, error: null as string | null })));
@@ -114,6 +116,22 @@ function setup(defaultPrice: number, rates: number[]) {
   state.rates = Object.fromEntries(rates.map((r, i) => [`2027-01-${String(i + 1).padStart(2, "0")}`, { rate: r }]));
 }
 
+/** Rede falsa: diárias do rate plan e, para `listing_details`, o bloco de preços AO VIVO do anúncio (com as taxas). */
+function stubFetch(rates: () => Record<string, unknown>) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: unknown) => {
+      const u = String(url);
+      const m = /listing_details\?listing_id=([^&]+)/.exec(u);
+      if (!m) return new Response(JSON.stringify({ data: rates() }), { status: 200, headers: { "content-type": "application/json" } });
+      if (state.liveUnavailable) return new Response("{}", { status: 200 });
+      const rp = state.channel?.data?.attributes?.rate_plans?.find((r: any) => r.settings.listing_id === m[1]);
+      const pricing_settings = { ...(rp?.settings?.pricing_setting ?? {}), standard_fees: state.liveFees[m[1]!] ?? [] };
+      return new Response(JSON.stringify({ data: { listing: { id: m[1], pricing_settings } } }), { status: 200 });
+    }),
+  );
+}
+
 const sentPrice = () => (channexRequest.mock.calls.at(-1)?.[0] as any)?.body?.pricing_settings?.default_daily_price;
 
 beforeEach(() => {
@@ -129,10 +147,9 @@ beforeEach(() => {
   refreshChannel.mockClear();
   saveRawRecords.mockClear();
   notifySaasAdmins.mockClear();
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => new Response(JSON.stringify({ data: { [RP]: state.rates } }), { status: 200, headers: { "content-type": "application/json" } })),
-  );
+  state.liveFees = {};
+  state.liveUnavailable = false;
+  stubFetch(() => ({ [RP]: state.rates }));
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -223,6 +240,45 @@ describe("Fase 39 — alinhador do Preço Básico", () => {
       throw new Error("rede");
     }));
     expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "error" });
+  });
+});
+
+describe("Taxas do anúncio sobrevivem ao alinhamento do Preço Básico (incidente de 15/12/2026)", () => {
+  const CLEAN = { amount: 160, offline: false, fee_type: "PASS_THROUGH_CLEANING_FEE", amount_type: "flat", charge_type: "PER_GROUP", charge_period: "PER_BOOKING" };
+  const SHORT = { ...CLEAN, amount: 130, fee_type: "PASS_THROUGH_SHORT_TERM_CLEANING_FEE" };
+  const sentBlock = () => (channexRequest.mock.calls.at(-1)?.[0] as any)?.body?.pricing_settings;
+
+  it("o pedido reenvia a taxa de limpeza e a de estadia curta junto com o Preço Básico novo", async () => {
+    setup(330, [260]);
+    state.liveFees["L1"] = [CLEAN, SHORT];
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: true, newPrice: 260 });
+    expect(sentBlock()).toMatchObject({ default_daily_price: 260, standard_fees: [CLEAN, SHORT] });
+  });
+
+  it("vale a taxa lida AGORA do Airbnb, não a cópia antiga do canal", async () => {
+    setup(330, [260]);
+    state.channel.data.attributes.rate_plans[0].settings.pricing_setting.standard_fees = [CLEAN];
+    state.liveFees["L1"] = [{ ...CLEAN, amount: 200 }];
+    await syncListingBasePriceToMinRate("prop-1");
+    expect(sentBlock().standard_fees).toEqual([{ ...CLEAN, amount: 200 }]);
+  });
+
+  it("sem conseguir ler o anúncio ao vivo, nada é enviado", async () => {
+    setup(330, [260]);
+    state.liveUnavailable = true;
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "fresh_pricing_unavailable" });
+    expect(channexRequest).not.toHaveBeenCalled();
+  });
+
+  it("taxa que some depois do envio não conta como alinhado", async () => {
+    setup(330, [260]);
+    state.liveFees["L1"] = [CLEAN];
+    refreshChannel.mockImplementationOnce(async () => {
+      const rp = state.channel.data.attributes.rate_plans[0];
+      Object.assign(rp.settings.pricing_setting, { default_daily_price: 260, standard_fees: [] });
+      return state.channel.data;
+    });
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "fees_not_confirmed" });
   });
 });
 
@@ -363,10 +419,7 @@ describe("Anúncio gêmeo acompanha a menor diária do próprio rate plan (15/12
       rate_plan_id: "rp-2",
       settings: { listing_id: "L2", availability_rule: { max_days_notice: 30 }, pricing_setting: { listing_currency: "BRL", default_daily_price: 1000, guests_included: 2, price_per_extra_person: 0 } },
     });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ data: { [RP]: state.rates, "rp-2": { "2027-01-01": { rate: 190 }, "2027-01-02": { rate: 240 } } } }), { status: 200 })),
-    );
+    stubFetch(() => ({ [RP]: state.rates, "rp-2": { "2027-01-01": { rate: 190 }, "2027-01-02": { rate: 240 } } }));
     expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: true, oldPrice: 1000, newPrice: 260 });
     const calls = channexRequest.mock.calls.map((c) => c[0] as any);
     expect(calls.map((c) => [c.path, c.body.pricing_settings.default_daily_price])).toEqual([
@@ -383,7 +436,7 @@ describe("Anúncio gêmeo acompanha a menor diária do próprio rate plan (15/12
       rate_plan_id: "rp-2",
       settings: { listing_id: "L2", availability_rule: { max_days_notice: 30 }, pricing_setting: { listing_currency: "BRL", default_daily_price: 1000, guests_included: 2, price_per_extra_person: 0 } },
     });
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: { [RP]: state.rates, "rp-2": { "2027-01-01": { rate: 190 } } } }), { status: 200 })));
+    stubFetch(() => ({ [RP]: state.rates, "rp-2": { "2027-01-01": { rate: 190 } } }));
     channexRequest.mockResolvedValueOnce({ ok: true, status: 200, json: {}, error: null }).mockResolvedValueOnce({ ok: false, status: 422, json: {}, error: "invalid" });
     expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: true, newPrice: 260 });
   });
