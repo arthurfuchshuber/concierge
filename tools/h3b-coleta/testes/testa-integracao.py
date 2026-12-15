@@ -174,7 +174,7 @@ def t2_t4(fazer_t2, fazer_t4):
                             sombra_vazia = len(c1) == len(iso1)
                             reg('T2', caso, 'ATENDIDO' if a and b and not sombra_vazia else 'NAO_ATENDIDO',
                                 f'r9={sha(iso1)[:16]}', f'R9→sombra prefixo igual={a}; sombra→R9 sufixo igual={b}; '
-                                f'linhas_sombra={c1[len(iso1):].count(chr(10)) - 1}')
+                                f'linhas_sombra={c1[len(iso1):].count(b"\n") - 1}')
                             if banco == 'tpol':
                                 pub = git(COMMIT_R9A, f'auditoria/h3b-coleta-r9a/bloco{n}-tpol-{scs}.csv').decode()
                                 igual = DATA_Q15.sub(r'\1<data>', iso1.decode()) == DATA_Q15.sub(r'\1<data>', pub)
