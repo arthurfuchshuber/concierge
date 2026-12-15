@@ -344,7 +344,8 @@ export async function fetchPropertyOccupancy(
       stay = { checkin: r.checkin_date!, checkout: r.checkout_date! };
       stayCancelled = !!r.status && !["confirmed", "blocked"].includes(r.status);
       const gid = typeof r.ota_guest_id === "string" ? r.ota_guest_id.trim() : "";
-      if (r.status === "confirmed" && gid) stayGuest = { id: gid, source: r.source };
+      // origem desconhecida não prova "mesma origem" (parecer de 15/12): sem origem, sem continuidade
+      if (r.status === "confirmed" && gid && r.source) stayGuest = { id: gid, source: r.source };
     }
   }
 
@@ -400,7 +401,7 @@ export async function fetchPropertyOccupancy(
       stay && stayGuest
         ? new Set(
             rows
-              .filter((r) => r.id && r.id !== turn.reservationId && r.status === "confirmed" && r.source === stayGuest!.source && typeof r.ota_guest_id === "string" && r.ota_guest_id.trim() === stayGuest!.id)
+              .filter((r) => r.id && r.id !== turn.reservationId && r.status === "confirmed" && !!r.source && r.source === stayGuest!.source && typeof r.ota_guest_id === "string" && r.ota_guest_id.trim() === stayGuest!.id)
               .map((r) => r.id as string),
           )
         : null;

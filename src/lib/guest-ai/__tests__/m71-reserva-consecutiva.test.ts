@@ -159,6 +159,14 @@ describe("qualquer condição falhando mantém a ocupação de terceiro", () => 
       "origem diferente",
       [MINE, res("next", "2026-12-16", "2026-12-17", { source: "manual_guest" })],
     ],
+    [
+      "origem nula nas duas",
+      [{ ...MINE, source: null }, res("next", "2026-12-16", "2026-12-17", { source: null })],
+    ],
+    [
+      "origem nula só na consecutiva",
+      [MINE, res("next", "2026-12-16", "2026-12-17", { source: null })],
+    ],
     ["não encadeada (um dia de intervalo)", [MINE, res("next", "2026-12-17", "2026-12-18")]],
     ["outro imóvel", [MINE, res("next", "2026-12-16", "2026-12-17", { property_id: "outro" })]],
   ];
