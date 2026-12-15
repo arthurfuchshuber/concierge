@@ -14,7 +14,12 @@ export const TURN_TRACE_VERSION = 1;
 export const TURN_STALE_MS = 360_000;
 const MAX_ITEMS = 40;
 
-export type TurnState = "running" | "completed" | "partial" | "blocked" | "failed";
+/**
+ * `completed` = o modelo escreveu a resposta; `partial` = esgotou os passos e entregou o resumo do que achou;
+ * `empty` = o modelo não escreveu nada (a pessoa vê a frase de apoio, não uma resposta); `blocked` = orçamento;
+ * `failed` = erro.
+ */
+export type TurnState = "running" | "completed" | "partial" | "empty" | "blocked" | "failed";
 export type TurnStatus = TurnState | "interrupted";
 
 export interface ModelCallTrace {
@@ -57,23 +62,39 @@ export class TurnTrace {
   tool(t: ToolTrace): void {
     if (this.tools.length < MAX_ITEMS) this.tools.push(t);
   }
-  /** Tokens das chamadas que terminaram (o que o provedor informou; nunca estimado). */
-  knownTokens(): { inputTokens: number; outputTokens: number } {
+  /**
+   * Tokens que o provedor informou, nunca estimados. `complete: false` = alguma chamada não informou (falhou no
+   * meio, por exemplo): a soma é um piso, e o rastro guarda quantas chamadas ficaram sem dado.
+   */
+  knownTokens(): {
+    inputTokens: number;
+    outputTokens: number;
+    complete: boolean;
+    callsWithoutUsage: number;
+  } {
     let inputTokens = 0;
     let outputTokens = 0;
+    let callsWithoutUsage = 0;
     for (const c of this.modelCalls) {
+      if (c.inputTokens === null || c.outputTokens === null) callsWithoutUsage++;
       inputTokens += c.inputTokens ?? 0;
       outputTokens += c.outputTokens ?? 0;
     }
-    return { inputTokens, outputTokens };
+    return { inputTokens, outputTokens, complete: callsWithoutUsage === 0, callsWithoutUsage };
   }
   elapsedMs(): number {
     return Math.max(0, this.now() - this.startedAt);
   }
+  /** Pergunta deste turno: a resposta leva o id, para a retomada parear sem depender do horário. */
+  questionId: string | null = null;
   toMeta(state: TurnState, extra: { reason?: string | null } = {}): Record<string, unknown> {
+    const tokens = this.knownTokens();
     return {
       v: TURN_TRACE_VERSION,
       state,
+      questionId: this.questionId,
+      tokensComplete: tokens.complete,
+      callsWithoutUsage: tokens.callsWithoutUsage,
       startedAt: new Date(this.startedAt).toISOString(),
       totalMs: this.elapsedMs(),
       effort: this.effort,
@@ -138,6 +159,35 @@ export function turnStatus(
   const started = typeof t?.startedAt === "string" ? Date.parse(t.startedAt) : NaN;
   if (!Number.isFinite(started)) return "unknown";
   return nowMs - started > staleMs ? "interrupted" : "running";
+}
+
+/**
+ * Resposta de uma pergunta, entre as mensagens seguintes JÁ na ordem estável (7.2.7, retomada):
+ *  - resposta que declara `turn.questionId` só vale para essa pergunta (pareamento inequívoco);
+ *  - resposta antiga, sem `questionId`, só vale se vier imediatamente depois da pergunta (nenhuma outra
+ *    pergunta no meio) — senão pertence a outro turno.
+ */
+export function findAnswerFor<T extends { id: string; role: string; meta?: unknown }>(
+  questionId: string,
+  following: readonly T[],
+): T | null {
+  let userSeen = false;
+  for (const r of following) {
+    if (r.id === questionId) continue;
+    if (r.role !== "assistant") {
+      userSeen = true;
+      continue;
+    }
+    const t = ((r.meta ?? {}) as Record<string, unknown>)["turn"] as
+      { questionId?: unknown } | undefined;
+    const qid = typeof t?.questionId === "string" ? t.questionId : null;
+    if (qid !== null) {
+      if (qid === questionId) return r;
+      continue;
+    }
+    if (!userSeen) return r;
+  }
+  return null;
 }
 
 /* ─────────── ordem estável do histórico (7.2.7-A/B) ─────────── */

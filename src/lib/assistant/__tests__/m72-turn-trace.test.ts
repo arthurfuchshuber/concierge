@@ -146,7 +146,7 @@ describe("7.2.1-A/B: turno medido do começo ao fim", () => {
     expect(JSON.stringify(turn)).not.toContain("pendências");
   });
 
-  it("resposta vazia do modelo vira estado partial", async () => {
+  it("resposta vazia do modelo vira estado empty (não é parcial)", async () => {
     runAgent.mockResolvedValue({
       text: "",
       toolCalls: [],
@@ -162,7 +162,7 @@ describe("7.2.1-A/B: turno medido do começo ao fim", () => {
       data: { message: "x", threadId: "th-1" } as never,
     });
     const a = msgRows(inserts).find((r) => r["role"] === "assistant")!;
-    expect(((a["meta"] as Row)["turn"] as Row)["state"]).toBe("partial");
+    expect(((a["meta"] as Row)["turn"] as Row)["state"]).toBe("empty");
   });
 });
 
@@ -342,6 +342,210 @@ describe("TurnTrace", () => {
         outputTokens: 1,
       });
     expect(t.modelCalls).toHaveLength(40);
-    expect(t.knownTokens()).toEqual({ inputTokens: 200, outputTokens: 40 });
+    expect(t.knownTokens()).toEqual({
+      inputTokens: 200,
+      outputTokens: 40,
+      complete: false,
+      callsWithoutUsage: 20,
+    });
+  });
+});
+
+/* ─────────── rodada 2 (parecer GPT, PR #430) ─────────── */
+import { findAnswerFor } from "@/lib/assistant/turn-trace";
+import { buildHistoryPage, type HistoryRow } from "@/lib/assistant/history-page";
+
+describe("A2: retomada pareada com a pergunta certa", () => {
+  const q = { id: "q1", role: "user", meta: {} };
+  it("resposta com questionId só vale para a sua pergunta", () => {
+    const other = { id: "a0", role: "assistant", meta: { turn: { questionId: "q0" } } };
+    const mine = { id: "a1", role: "assistant", meta: { turn: { questionId: "q1" } } };
+    expect(findAnswerFor("q1", [q, other, mine])).toBe(mine);
+    expect(findAnswerFor("q1", [q, other])).toBeNull();
+  });
+  it("resposta antiga (sem questionId) só vale se vier logo depois, sem outra pergunta no meio", () => {
+    const legacy = { id: "a", role: "assistant", meta: {} };
+    expect(findAnswerFor("q1", [q, legacy])).toBe(legacy);
+    expect(findAnswerFor("q1", [q, { id: "q2", role: "user", meta: {} }, legacy])).toBeNull();
+  });
+  it("outra pergunta gravada antes da resposta pareada não atrapalha o pareamento explícito", () => {
+    const mine = { id: "a1", role: "assistant", meta: { turn: { questionId: "q1" } } };
+    expect(findAnswerFor("q1", [q, { id: "q2", role: "user", meta: {} }, mine])).toBe(mine);
+  });
+  it("o turno grava o questionId na resposta", async () => {
+    runAgent.mockResolvedValue({
+      text: "ok",
+      toolCalls: [],
+      usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 },
+      model: "m",
+      steps: 1,
+    });
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const { db, inserts } = fakeDb();
+    await runAssistantTurn({
+      supabase: db,
+      userId: "u",
+      data: { message: "x", threadId: "th-1" } as never,
+    });
+    const a = msgRows(inserts).find((r) => r["role"] === "assistant")!;
+    expect(((a["meta"] as Row)["turn"] as Row)["questionId"]).toBe("new-id");
+  });
+});
+
+describe("A3: token desconhecido ≠ zero", () => {
+  it("o rastro diz quantas chamadas ficaram sem dado", () => {
+    const t = new TurnTrace(() => 0);
+    t.modelCall({ step: 1, final: false, ms: 1, ok: true, inputTokens: 0, outputTokens: 0 });
+    expect(t.toMeta("completed")).toMatchObject({ tokensComplete: true, callsWithoutUsage: 0 });
+    t.modelCall({ step: 2, final: false, ms: 1, ok: false, inputTokens: null, outputTokens: null });
+    expect(t.toMeta("failed")).toMatchObject({ tokensComplete: false, callsWithoutUsage: 1 });
+  });
+});
+
+describe("A5: estados do fim do turno", () => {
+  const run = (text: string, steps: number) => ({
+    text,
+    toolCalls: [],
+    usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 },
+    model: "m",
+    steps,
+  });
+  it.each([
+    ["Resposta.", 3, "completed"],
+    ["Achei X; falta Y. Qual imóvel?", 13, "partial"],
+    ["", 12, "empty"],
+  ])("texto %j em %i passos ⇒ %s", async (text, steps, state) => {
+    runAgent.mockResolvedValue(run(text, steps));
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const { db, inserts } = fakeDb();
+    // "resumo detalhado" ⇒ esforço max ⇒ 12 passos; 13 = rodada final de resumo depois de esgotar
+    await runAssistantTurn({
+      supabase: db,
+      userId: "u",
+      data: { message: "resumo detalhado", threadId: "th-1" } as never,
+    });
+    const a = msgRows(inserts).find((r) => r["role"] === "assistant")!;
+    expect(((a["meta"] as Row)["turn"] as Row)["state"]).toBe(state);
+  });
+});
+
+describe("A6: falha antes do modelo", () => {
+  it("erro antes de chamar o agente: falha registrada sem chamadas ao modelo nem tokens inventados", async () => {
+    buildAssistantTools.mockImplementation(() => {
+      throw new Error("permissão");
+    });
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const { db, inserts } = fakeDb();
+    await expect(
+      runAssistantTurn({
+        supabase: db,
+        userId: "u",
+        data: { message: "x", threadId: "th-1" } as never,
+      }),
+    ).rejects.toThrow();
+    expect(runAgent).not.toHaveBeenCalled();
+    const a = msgRows(inserts).find((r) => r["role"] === "assistant")!;
+    expect((a["meta"] as Row)["turn"]).toMatchObject({
+      state: "failed",
+      reason: "indeterminado",
+      modelCalls: [],
+      tokensComplete: true,
+    });
+    expect(recordAssistantTurnCost.mock.calls[0]![0]).toMatchObject({
+      steps: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      modelId: null,
+    });
+  });
+});
+
+describe("A1/A4: página do histórico", () => {
+  const row = (
+    id: string,
+    role: string,
+    ts: string,
+    meta: Record<string, unknown> | null = null,
+  ): HistoryRow => ({
+    id,
+    thread_id: "th",
+    role,
+    content: id,
+    meta,
+    created_at: ts,
+  });
+  const T = (s: number) => `2026-12-12T17:00:${String(s).padStart(2, "0")}.491999+00:00`;
+
+  it("página que termina no meio de um grupo empatado carrega o grupo inteiro", async () => {
+    const raw = [
+      row("a3", "assistant", T(9)),
+      row("q3", "user", T(8)),
+      row("a2", "assistant", T(5)),
+      row("q2", "user", T(5)),
+    ];
+    const all = [...raw, row("x2", "assistant", T(5))];
+    const built = await buildHistoryPage({
+      raw,
+      pageSize: 3,
+      before: null,
+      nowMs: 0,
+      loadTie: async (ts) => all.filter((r) => r.created_at === ts),
+    });
+    expect(built.hasMore).toBe(true);
+    expect(built.rows.map((r) => r.id)).toEqual(["q2", "a2", "x2", "q3", "a3"]);
+  });
+
+  it("sem empate na borda, nada é carregado a mais", async () => {
+    let called = false;
+    const raw = [row("a", "assistant", T(9)), row("q", "user", T(8)), row("z", "assistant", T(1))];
+    const built = await buildHistoryPage({
+      raw,
+      pageSize: 2,
+      before: null,
+      nowMs: 0,
+      loadTie: async () => {
+        called = true;
+        return [];
+      },
+    });
+    expect(called).toBe(false);
+    expect(built.rows.map((r) => r.id)).toEqual(["q", "a"]);
+  });
+
+  it("pergunta sem resposta: running dentro do prazo, interrupted depois (caso de 14/12)", async () => {
+    const started = Date.parse("2026-12-14T14:31:49Z");
+    const raw = [row("q", "user", "2026-12-14T14:31:49.683967+00:00", startedTurnMeta(started))];
+    const mk = (nowMs: number) =>
+      buildHistoryPage({ raw, pageSize: 10, before: null, nowMs, loadTie: async () => [] });
+    expect((await mk(started + 60_000)).turnStatusById.get("q")).toBe("running");
+    expect((await mk(started + TURN_STALE_MS + 1)).turnStatusById.get("q")).toBe("interrupted");
+  });
+
+  it("pergunta respondida ou antiga sem rastro não recebe estado", async () => {
+    const raw = [
+      row("a", "assistant", T(9), { turn: { state: "completed" } }),
+      row("q", "user", T(8), startedTurnMeta(0)),
+      row("old", "user", T(1)),
+    ];
+    const built = await buildHistoryPage({
+      raw,
+      pageSize: 10,
+      before: null,
+      nowMs: 10 ** 13,
+      loadTie: async () => [],
+    });
+    expect(built.turnStatusById.size).toBe(0);
+  });
+
+  it("página antiga: a última pergunta não é julgada (a resposta pode estar na página mais nova)", async () => {
+    const raw = [row("q", "user", T(8), startedTurnMeta(0))];
+    const built = await buildHistoryPage({
+      raw,
+      pageSize: 10,
+      before: T(30),
+      nowMs: 10 ** 13,
+      loadTie: async () => [],
+    });
+    expect(built.turnStatusById.size).toBe(0);
   });
 });

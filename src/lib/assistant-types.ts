@@ -290,6 +290,11 @@ export type AssistantMessage = {
   role: "user" | "assistant";
   content: string;
   createdAt: string;
+  /**
+   * Só em pergunta sem resposta gravada (M7.2 7.2.1): `running` = o turno ainda pode estar rodando;
+   * `interrupted` = passou do prazo sem gravar o fim (processo encerrado). Lido, nunca gravado.
+   */
+  turnStatus?: "running" | "interrupted";
   sources: AssistantSource[];
   /**
    * O que foi EXECUTADO neste turno, em uma linha ("Criar em 9 imóveis").

@@ -185,6 +185,7 @@ export async function runAssistantTurn(params: {
     });
   }
   const turnThreadId: string = threadId;
+  trace.questionId = userMessageId;
   // Preenchidos por `continueTurn` (o registro de falha precisa deles).
   let turnAccountId: string | null = null;
   let turnPropertyId: string | null = null;
@@ -219,6 +220,7 @@ export async function runAssistantTurn(params: {
         threadId: turnThreadId,
         modelId: null,
         steps: trace.modelCalls.length,
+        // piso: as colunas não aceitam nulo; o rastro da resposta diz se ficou chamada sem dado (tokensComplete)
         inputTokens: known.inputTokens,
         outputTokens: known.outputTokens,
         latencyMs: trace.elapsedMs(),
@@ -465,7 +467,9 @@ export async function runAssistantTurn(params: {
       meta: {
         tools: run.toolCalls.map((c) => c.name),
         usage: run.usage,
-        turn: trace.toMeta(run.text.trim() ? "completed" : "partial"),
+        turn: trace.toMeta(
+          !run.text.trim() ? "empty" : run.steps > maxStepsFor(effort) ? "partial" : "completed",
+        ),
         ...(budgetStatus === "elastic" ? { budget: "elastic" } : {}),
       },
       supabase: params.supabase,
@@ -500,10 +504,9 @@ async function loadResumableQuestion(p: {
     .gte("created_at", q.created_at)
     .neq("id", q.id)
     .order("created_at", { ascending: true })
-    // 7.2.7: no mesmo horário da pergunta, a resposta dela vem primeiro
     .order("role", { ascending: true })
     .order("id", { ascending: true })
-    .limit(1);
+    .limit(20);
   type Row = {
     id: string;
     role: string;
@@ -511,8 +514,10 @@ async function loadResumableQuestion(p: {
     meta: Record<string, unknown> | null;
     created_at: string;
   };
-  const next = ((after ?? []) as Row[])[0];
-  if (!next || next.role !== "assistant") return { content: q.content, answer: null };
+  // 7.2.7 (parecer GPT, PR #430): a resposta precisa ser DESTA pergunta, não só a primeira depois dela.
+  const { sortAssistantMessages, findAnswerFor } = await import("@/lib/assistant/turn-trace");
+  const next = findAnswerFor(q.id, sortAssistantMessages((after ?? []) as Row[]));
+  if (!next) return { content: q.content, answer: null };
   return {
     content: q.content,
     answer: {
