@@ -73,6 +73,8 @@ export type Database = {
           tax_regime: string | null
           trade_name: string | null
           updated_at: string
+          lat: number | null
+          lng: number | null
         }
         ComputedFields: never
         Insert: {
@@ -102,6 +104,8 @@ export type Database = {
           tax_regime?: string | null
           trade_name?: string | null
           updated_at?: string
+          lat?: number | null
+          lng?: number | null
         }
         Update: {
           answered_at?: string | null
@@ -130,6 +134,8 @@ export type Database = {
           tax_regime?: string | null
           trade_name?: string | null
           updated_at?: string
+          lat?: number | null
+          lng?: number | null
         }
         Relationships: [
           {
@@ -6261,6 +6267,8 @@ export type Database = {
           status_changed_at: string | null
           trade_name: string | null
           updated_at: string
+          lat: number | null
+          lng: number | null
         }
         ComputedFields: never
         Insert: {
@@ -6291,6 +6299,8 @@ export type Database = {
           status_changed_at?: string | null
           trade_name?: string | null
           updated_at?: string
+          lat?: number | null
+          lng?: number | null
         }
         Update: {
           account_owner_id?: string
@@ -6320,6 +6330,8 @@ export type Database = {
           status_changed_at?: string | null
           trade_name?: string | null
           updated_at?: string
+          lat?: number | null
+          lng?: number | null
         }
         Relationships: []
       }
@@ -7096,6 +7108,8 @@ export type Database = {
           status_changed_at: string | null
           trade_name: string | null
           updated_at: string
+          lat: number | null
+          lng: number | null
         }
         ComputedFields: never
         Insert: {
@@ -7130,6 +7144,8 @@ export type Database = {
           status_changed_at?: string | null
           trade_name?: string | null
           updated_at?: string
+          lat?: number | null
+          lng?: number | null
         }
         Update: {
           account_owner_id?: string
@@ -7163,6 +7179,8 @@ export type Database = {
           status_changed_at?: string | null
           trade_name?: string | null
           updated_at?: string
+          lat?: number | null
+          lng?: number | null
         }
         Relationships: []
       }
