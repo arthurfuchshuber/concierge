@@ -5,6 +5,16 @@
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import { withPiiRedaction } from "./pii-redaction";
 import { fromDbError, hitLimit, TRUNCATION_NOTE } from "./tool-errors";
+import {
+  buildDamageOccurrences,
+  DAMAGE_LIST_MAX,
+  DAMAGE_MAX_DAYS,
+  DAMAGE_READ_LIMIT,
+  daysBetweenIso,
+  nextDayIso,
+  rankDamageByProperty,
+  type DamageRecordRow,
+} from "./damage-portfolio";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { buildDisputeDossier } from "./dispute-dossier";
@@ -424,6 +434,99 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             "custo do imóvel = comissão do canal + taxa de limpeza + despesas do livro-caixa",
           ],
           orientacao: out.estadias ? undefined : NO_ACCESS_HINT,
+        };
+      },
+    },
+    {
+      name: "consultar_danos_portfolio",
+      description:
+        "Danos registrados em VÁRIOS imóveis de uma vez (registros de dano feitos pela equipe entre `de` e `ate`, por data do registro): cada ocorrência com imóvel, data, reserva, descrição curta, quantidade de fotos/vídeos e situação da pendência ligada (aberta, concluída, arquivada), mais o ranking de imóveis com mais danos. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Período de até 366 dias. Só leitura; para o dossiê de UMA estadia use `compilar_dossie_disputa`.",
+      parameters: schema(
+        {
+          de: { type: "string", description: "YYYY-MM-DD." },
+          ate: { type: "string", description: "YYYY-MM-DD, inclusive." },
+          imovel_ids: { type: ["array", "null"], items: { type: "string" } },
+          somente_em_aberto: {
+            type: ["boolean", "null"],
+            description: "true = só ocorrências ainda não resolvidas (null = todas).",
+          },
+        },
+        ["de", "ate", "imovel_ids", "somente_em_aberto"],
+      ),
+      execute: async (args) => {
+        const de = String(args.de ?? "");
+        const ate = String(args.ate ?? "");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate) || de > ate)
+          return {
+            erro: "Período inválido: informe de/até em YYYY-MM-DD, com 'de' antes de 'até'.",
+          };
+        if (daysBetweenIso(de, ate) > DAMAGE_MAX_DAYS)
+          return { erro: "Período inválido: use no máximo 366 dias por consulta." };
+        const pedidos = Array.isArray(args.imovel_ids)
+          ? args.imovel_ids.map(String).filter(Boolean)
+          : [];
+        const ids = pedidos.length ? pedidos.filter((i) => visible.has(i)) : [...ctx.propertyIds];
+        const foraDoAlcance = pedidos.filter((i) => !visible.has(i));
+        if (!ids.length) return { ...notVisible, foraDoAlcance };
+        // Leitura por CONJUNTO: uma consulta para todos os imóveis, com uma linha a mais para saber se cortou.
+        const [recs, props] = await Promise.all([
+          db
+            .from("reservation_records")
+            .select(
+              "id, property_id, reservation_id, task_id, situation_id, group_id, kind, body, created_at, is_resolution",
+            )
+            .in("property_id", ids)
+            .eq("category", "damage")
+            .gte("created_at", `${de}T00:00:00Z`)
+            .lt("created_at", `${nextDayIso(ate)}T00:00:00Z`)
+            .order("created_at", { ascending: false })
+            .limit(DAMAGE_READ_LIMIT + 1),
+          db.from("properties").select("id, name").in("id", ids).limit(500),
+        ]);
+        if (recs.error) return fromDbError(recs.error, "leitura", "os registros de dano");
+        const all = (recs.data ?? []) as DamageRecordRow[];
+        const truncado = all.length > DAMAGE_READ_LIMIT;
+        const rows = truncado ? all.slice(0, DAMAGE_READ_LIMIT) : all;
+        const lacunas: string[] = [];
+        const names = new Map<string, string>(
+          ((props.data ?? []) as Array<{ id: string; name: string | null }>).map((p) => [
+            p.id,
+            p.name ?? "(sem nome)",
+          ]),
+        );
+        if (props.error) lacunas.push("não consegui ler os nomes dos imóveis");
+        const taskIds = [...new Set(rows.map((r) => r.task_id).filter((t): t is string => !!t))];
+        let tasks: Map<string, string | null> | null = new Map();
+        if (taskIds.length) {
+          const t = await db
+            .from("tasks")
+            .select("id, status")
+            .in("id", taskIds)
+            .limit(taskIds.length);
+          if (t.error) {
+            tasks = null;
+            lacunas.push("não consegui ler as pendências ligadas: situação não confirmada");
+          } else
+            for (const row of (t.data ?? []) as Array<{ id: string; status: string | null }>)
+              tasks.set(row.id, row.status);
+        }
+        let ocorrencias = buildDamageOccurrences(rows, names, tasks);
+        if (args.somente_em_aberto === true) ocorrencias = ocorrencias.filter((o) => !o.resolvida);
+        if (truncado) lacunas.push(TRUNCATION_NOTE);
+        return {
+          periodo: { de, ate },
+          imoveisConsultados: ids.length,
+          // Cortado pelo limite ⇒ sem total nem ranking (seriam números errados apresentados como certos).
+          totalOcorrencias: truncado ? null : ocorrencias.length,
+          rankingImoveis: truncado ? null : rankDamageByProperty(ocorrencias).slice(0, 10),
+          ocorrencias: ocorrencias.slice(0, DAMAGE_LIST_MAX),
+          listaCortada: ocorrencias.length > DAMAGE_LIST_MAX || undefined,
+          ...(truncado ? { truncado: true } : {}),
+          foraDoAlcance: foraDoAlcance.length ? foraDoAlcance : undefined,
+          lacunas,
+          orientacao: ocorrencias.length
+            ? "Fotos e vídeos ficam no dossiê de cada estadia (compilar_dossie_disputa)."
+            : NO_ACCESS_HINT,
         };
       },
     },
