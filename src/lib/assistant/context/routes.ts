@@ -38,9 +38,9 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { path: "/admin/atendimento", label: "Chat Atendimento", about: "conversas com hóspedes" },
   { path: "/admin/acomodacoes", label: "Acomodações", about: "central de acomodações (em construção)" },
   { path: "/admin/guias", label: "Guias Digitais", about: "guias dos imóveis" },
-  { path: "/admin/equipe", label: "Equipe", about: "membros e permissões" },
-  { path: "/admin/integracoes", label: "Integrações", about: "Airbnb, fiscal e conexões" },
-  { path: "/admin/administrativo", label: "Administrativo", about: "dados da empresa e perfil" },
+  { path: "/admin/administrativo", label: "Perfil & Assinatura", about: "dados do perfil e gestão da assinatura" },
+  { path: "/admin/integracoes", label: "Integrações", about: "canais e integrações da conta" },
+  { path: "/admin/equipe", label: "Equipe & Permissões", about: "membros da equipe, convites e controle de acessos" },
   { path: "/admin/assinatura", label: "Assinatura", about: "plano e cobrança" },
   { path: "/admin/aprendizados", label: "Aprendizados", about: "revisão do que a IA aprendeu" },
 ];

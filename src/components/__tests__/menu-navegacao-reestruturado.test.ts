@@ -19,30 +19,31 @@ describe("menu de navegação reestruturado", () => {
       "/admin/acomodacoes",
       "group:guias_grupo",
       "group:ia_grupo",
-      "/admin/administrativo",
+      "group:administrativo_grupo",
     ]);
   });
 
-  it("os 4 grupos existem com os rótulos e filhos certos, sem 'Stakeholders' na interface", () => {
-    for (const key of ["dashboard", "envolvidos", "guias_grupo", "ia_grupo"]) {
+  it("os 5 grupos existem com os rótulos e filhos certos, sem 'Stakeholders' na interface", () => {
+    for (const key of [
+      "dashboard",
+      "envolvidos",
+      "guias_grupo",
+      "ia_grupo",
+      "administrativo_grupo",
+    ]) {
       expect(admin).toContain(`key: "${key}"`);
     }
     expect(admin).toContain('label: "Envolvidos"');
     expect(admin).toContain('label: "Inteligência Artificial"');
     expect(admin).toMatch(/to: "\/admin\/recomendacoes-sigma", label: "Recomendações"/);
     expect(admin).toMatch(/to: "\/admin\/aprendizados", label: "Aprendizados"/);
-    // Envolvidos: Hóspedes, Prestadores, Proprietários (Equipe preservada por permissão).
+    // Envolvidos: exatamente Hóspedes, Prestadores, Proprietários (Equipe foi para Administrativo).
     const env = admin.slice(
       admin.indexOf('key: "envolvidos"'),
       admin.indexOf('key: "guias_grupo"'),
     );
     const kids = [...env.matchAll(/to: "([^"]+)"/g)].map((m) => m[1]);
-    expect(kids).toEqual([
-      "/admin/hospedes",
-      "/admin/prestadores",
-      "/admin/proprietarios",
-      "/admin/equipe",
-    ]);
+    expect(kids).toEqual(["/admin/hospedes", "/admin/prestadores", "/admin/proprietarios"]);
     // Nenhum texto "Stakeholders" visível (só nomes de código, como listStakeholders, fora daqui).
     expect(admin).not.toMatch(/>\s*Stakeholders\s*</);
     expect(admin).not.toMatch(/label: "Stakeholders"/);
@@ -54,7 +55,6 @@ describe("menu de navegação reestruturado", () => {
     );
     expect(admin).toContain('"Chat Atendimento": "Chat"');
     expect(admin).toContain('"Guias Digitais": "Guias"');
-    expect(admin).toContain('"Administrativo": "Config."');
   });
 
   it("grupos usam + e − e, recolhido, o ícone leva ao primeiro filho", () => {
@@ -103,5 +103,55 @@ describe("menu de navegação reestruturado", () => {
     expect(page).toMatch(/rounded-2xl/);
     expect(page).not.toMatch(/text-white|bg-\[#|text-\[#/);
     expect(read("src/routeTree.gen.ts")).toContain("'/admin/acomodacoes'");
+  });
+
+  it("grupo Administrativo: Perfil & Assinatura, Integrações e Equipe & Permissões", () => {
+    const start = admin.indexOf('key: "administrativo_grupo"');
+    const grp = admin.slice(start, admin.indexOf("] as const;", start));
+    expect(grp).toContain("icon: Settings2");
+    const kids = [...grp.matchAll(/to: "([^"]+)", label: "([^"]+)"/g)].map((m) => [m[1], m[2]]);
+    expect(kids).toEqual([
+      ["/admin/administrativo", "Perfil & Assinatura"],
+      ["/admin/integracoes", "Integrações"],
+      ["/admin/equipe", "Equipe & Permissões"],
+    ]);
+    expect(permissionForPath("/admin/administrativo")).toBe("tenant.administrativo");
+    expect(permissionForPath("/admin/integracoes")).toBe("tenant.administrativo.integracoes");
+    expect(permissionForPath("/admin/equipe")).toBe("tenant.administrativo.permissoes");
+    expect(routeLabelFor("/admin/administrativo")).toBe("Perfil & Assinatura");
+    expect(routeLabelFor("/admin/integracoes")).toBe("Integrações");
+    expect(routeLabelFor("/admin/equipe")).toBe("Equipe & Permissões");
+  });
+
+  it("sem menu repetido: Perfil e Assinatura não tem aba de Integrações e redireciona o link antigo", () => {
+    const page = read("src/routes/_authenticated/admin.administrativo.tsx");
+    expect(page).not.toMatch(
+      /IntegracoesPage|<EquipePage|value: "integracoes"|label: "Integrações"/,
+    );
+    expect(page).toMatch(
+      /\.tab === "integracoes"\) \{\s*throw redirect\(\{ to: "\/admin\/integracoes", replace: true \}\)/,
+    );
+    const tabs = page.match(/const tabs[^=]*= \[([\s\S]*?)\];/)?.[1] ?? "";
+    expect([...tabs.matchAll(/label: "([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "Perfil",
+      "Assinatura",
+    ]);
+    expect(page).toContain("const showMobileTabs = canSeeBilling && !isLg;");
+    expect(page).toContain("lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]");
+  });
+
+  it("Integrações e Equipe & Permissões são páginas próprias com a casca oficial e sem abas", () => {
+    const integ = read("src/routes/_authenticated/admin.integracoes.tsx");
+    expect(integ).not.toMatch(/redirect\(/);
+    expect(integ).toContain('<PageShell title="Integrações da Conta" />');
+    expect(integ).toContain("<IntegracoesPage />");
+    expect(integ).toContain('{ title: "Integrações da Conta | ConciergeIA" }');
+    const equipe = read("src/routes/_authenticated/admin.equipe.tsx");
+    expect(equipe).toContain('<PageShell title="Equipe & Permissões" />');
+    expect(equipe).toContain("<EquipePage />");
+    expect(equipe).toContain('{ title: "Equipe & Permissões | ConciergeIA" }');
+    for (const src of [integ, equipe]) {
+      expect(src).not.toMatch(/ds-tabs|<Tabs|Stepper|text-white|bg-\[#/);
+    }
   });
 });
