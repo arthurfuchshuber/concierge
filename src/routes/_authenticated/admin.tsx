@@ -62,7 +62,7 @@ const baseNav = [
  * MENU LATERAL COM LISTAS EXPANSIVAS (mockups D/E aprovados no canvas,
  * 10/10/2026): grupos com um "+" (vira "−" aberto); só UM grupo fica aberto
  * por vez; clicar no título ou no "+" abre/fecha. O grupo da página atual
- * abre sozinho. Itens soltos (Chat Atendimento, Acomodações, Administrativo)
+ * abre sozinho. Itens soltos (Chat Atendimento, Acomodações)
  * continuam links simples.
  */
 /** Filho do menu ativo? `except`: caminhos com item próprio que não contam. */
@@ -96,8 +96,6 @@ const SIDEBAR_GROUPS = [
       { to: "/admin/hospedes", label: "Hóspedes", exact: false },
       { to: "/admin/prestadores", label: "Prestadores", exact: false },
       { to: "/admin/proprietarios", label: "Proprietários", exact: false },
-      // Equipe (Fase 2, 07/12/2026): página de membros e permissões, só para quem tem `tenant.administrativo.permissoes`.
-      { to: "/admin/equipe", label: "Equipe", exact: false },
     ],
   },
   {
@@ -116,10 +114,22 @@ const SIDEBAR_GROUPS = [
     icon: Sparkles,
     children: [{ to: "/admin/aprendizados", label: "Aprendizados", exact: false }],
   },
+  {
+    // Administrativo (15/12/2026): cada item é página própria; nenhuma delas repete o menu como aba interna.
+    key: "administrativo_grupo",
+    label: "Administrativo",
+    icon: Settings2,
+    children: [
+      { to: "/admin/administrativo", label: "Perfil & Assinatura", exact: false },
+      { to: "/admin/integracoes", label: "Integrações", exact: false },
+      // Equipe (Fase 2, 07/12/2026): membros e permissões, só para quem tem `tenant.administrativo.permissoes`.
+      { to: "/admin/equipe", label: "Equipe & Permissões", exact: false },
+    ],
+  },
 ] as const;
 /**
  * Ordem do menu (15/12/2026): Dashboard, Envolvidos, Chat Atendimento, Acomodações, Guias Digitais,
- * Inteligência Artificial, Administrativo.
+ * Inteligência Artificial, Administrativo (Perfil & Assinatura, Integrações, Equipe & Permissões).
  */
 const SIDEBAR_ORDER = [
   "group:dashboard",
@@ -128,7 +138,7 @@ const SIDEBAR_ORDER = [
   "/admin/acomodacoes",
   "group:guias_grupo",
   "group:ia_grupo",
-  "/admin/administrativo",
+  "group:administrativo_grupo",
 ] as const;
 
 
@@ -144,7 +154,6 @@ const PEOPLE_MENU_WIDTH = 208;
 const BOTTOM_NAV_SHORT_LABEL: Record<string, string> = {
   "Chat Atendimento": "Chat",
   "Guias Digitais": "Guias",
-  "Administrativo": "Config.",
 };
 
 function AdminLayout() {
@@ -209,7 +218,6 @@ function AdminLayout() {
     { to: "/admin/atendimento", label: "Chat Atendimento", icon: Headphones, exact: false, badge: pending.data?.count ?? 0 },
     { to: "/admin/acomodacoes", label: "Acomodações", icon: Building2, exact: false },
     { to: "/admin/aprendizados", label: "Aprendizados", icon: GraduationCap, exact: false },
-    { to: "/admin/administrativo", label: "Administrativo", icon: Settings2, exact: false },
   ] as const;
   // Admin do SaaS sem conta selecionada: o menu da conta do cliente fica
   // oculto até que ele escolha um cliente no seletor acima.
