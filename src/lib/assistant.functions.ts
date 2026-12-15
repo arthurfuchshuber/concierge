@@ -118,6 +118,9 @@ export const listAssistantThread = createServerFn({ method: "GET" })
         .select("id, thread_id, role, content, meta, created_at")
         .eq("user_id", context.userId)
         .order("created_at", { ascending: false })
+        // 7.2.7 (M7.2): pergunta e resposta gravadas no mesmo instante não trocam de lugar
+        .order("role", { ascending: true })
+        .order("id", { ascending: false })
         .limit(HISTORY_PAGE + 1);
       if (data.before) q = q.lt("created_at", data.before);
       const { data: rows } = await q;
@@ -130,8 +133,24 @@ export const listAssistantThread = createServerFn({ method: "GET" })
         meta: Record<string, unknown> | null;
         created_at: string;
       }>;
-      const hasMore = raw.length > HISTORY_PAGE;
-      const page = (hasMore ? raw.slice(0, HISTORY_PAGE) : raw).reverse();
+      // 7.2.7/7.2.1 (M7.2): grupo de horário empatado inteiro, ordem estável e estado das perguntas sem resposta
+      const { buildHistoryPage } = await import("@/lib/assistant/history-page");
+      const built = await buildHistoryPage({
+        raw,
+        pageSize: HISTORY_PAGE,
+        before: data.before ?? null,
+        nowMs: Date.now(),
+        loadTie: async (createdAt) => {
+          const { data: tie } = await db
+            .from("assistant_messages")
+            .select("id, thread_id, role, content, meta, created_at")
+            .eq("user_id", context.userId)
+            .eq("created_at", createdAt);
+          return (tie ?? []) as typeof raw;
+        },
+      });
+      const { hasMore } = built;
+      const page = built.rows;
 
       const messages: AssistantMessage[] = page.map((r) => ({
         id: r.id,
@@ -147,6 +166,8 @@ export const listAssistantThread = createServerFn({ method: "GET" })
         // gravaria algo que já não faz sentido. O que fica registrado para
         // sempre é o que foi executado, não o que foi proposto.
         pendingAction: null,
+        // 7.2.1 (M7.2): pergunta sem resposta mostra se o turno ainda roda ou foi interrompido
+        ...(built.turnStatusById.has(r.id) ? { turnStatus: built.turnStatusById.get(r.id) } : {}),
       }));
 
       return { threadId, messages, hasMore };

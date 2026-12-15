@@ -42,7 +42,7 @@ const QUESTION = {
   created_at: "2026-12-14T10:00:00Z",
 };
 
-/** Banco falso com filtros reais (eq/gt) sobre `assistant_messages`. */
+/** Banco falso com filtros reais (eq/gt/gte) sobre `assistant_messages`. */
 function fakeDb(messages: Row[]) {
   const inserts: Array<{ table: string; rows: Row | Row[] }> = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -54,6 +54,7 @@ function fakeDb(messages: Row[]) {
       eq: (k: string, v: unknown) => chain(table, [...filters, (r) => r[k] === v]),
       neq: (k: string, v: unknown) => chain(table, [...filters, (r) => r[k] !== v]),
       gt: (k: string, v: string) => chain(table, [...filters, (r) => String(r[k]) > v]),
+      gte: (k: string, v: string) => chain(table, [...filters, (r) => String(r[k]) >= v]),
       order: () => chain(table, filters),
       limit: () => Promise.resolve({ data: rows() }),
       maybeSingle: async () => ({

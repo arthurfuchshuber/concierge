@@ -407,8 +407,39 @@ async function runAgentOnce(params: {
    * resposta final.
    */
   onTextDelta?: (delta: string, step: number) => void;
+  /**
+   * Medição de cada chamada ao modelo (M7.2 7.2.1-B): passo, duração e se terminou. Só observa; nunca muda o
+   * fluxo, e um erro dentro dela é engolido.
+   */
+  onModelCall?: (call: ModelCallTiming) => void;
 }): Promise<AgentRun> {
   const model = params.modelOverride ?? modelFor(params.task ?? "internal");
+  const timed = async <T>(step: number, final: boolean, fn: () => Promise<T>): Promise<T> => {
+    const t0 = Date.now();
+    const report = (ok: boolean, u?: { input_tokens?: number; output_tokens?: number } | null) => {
+      try {
+        params.onModelCall?.({
+          step,
+          final,
+          model,
+          ms: Date.now() - t0,
+          ok,
+          inputTokens: u?.input_tokens ?? null,
+          outputTokens: u?.output_tokens ?? null,
+        });
+      } catch {
+        /* medição nunca derruba o turno */
+      }
+    };
+    try {
+      const out = await fn();
+      report(true, (out as { usage?: { input_tokens?: number; output_tokens?: number } } | null)?.usage);
+      return out;
+    } catch (err) {
+      report(false);
+      throw err;
+    }
+  };
   const maxSteps = params.maxSteps ?? 5;
   /**
    * SEM RELÓGIO CONTRA O RACIOCÍNIO (22/09/2026).
@@ -443,7 +474,7 @@ async function runAgentOnce(params: {
   for (let step = 0; step < maxSteps; step += 1) {
     steps = step + 1;
     lastEndedWithTools = false;
-    const payload = await postResponses(
+    const payload = await timed(steps, false, () => postResponses(
       {
         model,
         instructions: params.instructions,
@@ -460,7 +491,7 @@ async function runAgentOnce(params: {
       params.cost,
       signal,
       params.onTextDelta ? (d) => params.onTextDelta?.(d, steps) : undefined,
-    );
+    ));
 
     const inputTokens = payload.usage?.input_tokens ?? 0;
     const outputTokens = payload.usage?.output_tokens ?? 0;
@@ -550,7 +581,7 @@ async function runAgentOnce(params: {
     try {
       steps += 1;
       const finalStep = steps;
-      const payload = await postResponses(
+      const payload = await timed(finalStep, true, () => postResponses(
         {
           model,
           instructions:
@@ -566,7 +597,7 @@ async function runAgentOnce(params: {
         params.cost,
         signal,
         params.onTextDelta ? (d) => params.onTextDelta?.(d, finalStep) : undefined,
-      );
+      ));
       const inT = payload.usage?.input_tokens ?? 0;
       const outT = payload.usage?.output_tokens ?? 0;
       usage = mergeUsage(usage, {
@@ -593,6 +624,18 @@ async function runAgentOnce(params: {
 }
 
 export { isResponsesModel };
+
+/** Uma chamada ao modelo dentro do agente (só medição). */
+export interface ModelCallTiming {
+  step: number;
+  /** `true` = rodada final de resumo depois de esgotar os passos. */
+  final: boolean;
+  model: string;
+  ms: number;
+  ok: boolean;
+  inputTokens: number | null;
+  outputTokens: number | null;
+}
 
 /**
  * Agente com modelo reserva: se o principal cair ANTES de começar a escrever, refaz uma vez no reserva —
