@@ -99,6 +99,15 @@ interface), não só de prompt.
 
 ---
 
+## M7.1 Operational F2 (15/12/2026): danos no portfólio (M3.10)
+
+`consultar_danos_portfolio` (só leitura, cliente da pessoa): registros `reservation_records` com `category = 'damage'`
+de vários imóveis numa consulta só (`in property_id`, até 366 dias, limite 1.000 + 1 linha de sonda), agrupados em
+ocorrências por situação/grupo (`damage-portfolio.ts`, puro), com a situação da pendência ligada e o ranking por
+imóvel. Cortado pelo limite ⇒ sem total nem ranking. Imóvel fora do alcance é recusado e apontado; falha de leitura
+segue o contrato único de erro; texto passa pela redação de PII das consultas. Sem migration nem índice novo: medir
+antes (`explain analyze` no relatório do PR).
+
 ## Fase 2 (02/12/2026): escrita, aprendizado e arquivos
 - Ferramentas `preparar_*` novas (`tools-write.server.ts`): `preparar_bloqueio_manual` (`createManualBlockFn` + `syncBlockAvailabilityFn`, fila `channex_ari_outbox`), `preparar_lancar_despesa` (`owner_ledger_entries`: o nome `financial_ledger_entries` do pedido não existe; categoria e fornecedor vão na descrição, sem coluna própria) e `preparar_atualizacao_dossie` (`savePlaybookRow`; campos secretos fora). Todas só montam o cartão; a tela grava pelas mesmas funções dos botões.
 - Conciliação: fórmula aprovada em `finance-reconcile.ts#repasseLiquido`; a taxa de gestão (%) não tem coluna cadastrada e entra como parâmetro.
