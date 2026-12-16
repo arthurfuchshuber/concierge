@@ -19,9 +19,9 @@ export type RichReservation = {
   cleaning_fee: number | null;
   channel_host_fee: number | null;
   cohost_payout: number | null;
-  /** Valor total LÍQUIDO: o que sobra depois da comissão do canal (o `amount` do Airbnb já vem líquido dela). */
+  /** Valor total LÍQUIDO de TODOS os repasses (anfitrião + coanfitrião), já sem a comissão do canal. */
   net_total: number | null;
-  /** Valor líquido do anfitrião: total líquido menos o repasse automático do co-anfitrião. */
+  /** Valor líquido do anfitrião: total líquido menos o repasse automático do co-anfitrião (com repasse já notificado, é o próprio `amount`). */
   host_net_payout: number | null;
   financial_breakdown: Record<string, number | null> | null;
 };
@@ -102,7 +102,13 @@ function structured(b: Obj) {
     }
   }
   const meta = (b["meta"] && typeof b["meta"] === "object" ? b["meta"] : {}) as Obj;
-  return { cleaning, daysSum, cohost: num(meta["cohost_payout"]), otaCommission: num(b["ota_commission"]) };
+  return {
+    cleaning,
+    daysSum,
+    cohost: num(meta["cohost_payout"]),
+    otaCommission: num(b["ota_commission"]),
+    paidOut: num(meta["paid_out_amount"]),
+  };
 }
 
 export function richReservationFields(booking: unknown): RichReservation {
@@ -126,27 +132,60 @@ export function richReservationFields(booking: unknown): RichReservation {
       ? st.daysSum + (hostFee ?? 0)
       : (notes["Listing Base Price"] ??
         (amount != null && amount > 0 ? Math.max(0, amount - (cleaning ?? 0) + (hostFee ?? 0)) : null));
+  // REPASSE JÁ NOTIFICADO (16/12/2026, regra do titular): depois que o Airbnb avisa o repasse bancário
+  // (`meta.paid_out_amount` / `meta.payout_notification`), a Channex troca `amount` e `rooms[].days` pela parte
+  // SÓ do anfitrião e mantém `meta.cohost_payout` à parte. O total líquido volta a ser anfitrião + coanfitrião,
+  // e o coanfitrião NÃO é descontado de novo. Conferido em produção: 246,28 + 203,56 = 449,84 (notes) e
+  // diárias 116,28 + comissão 100,16 + coanfitrião 203,56 = 420,00 (notes "Listing Base Price").
+  const notesPayout = notes["Listing Cancellation Payout"] ?? null;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
+  const amountIsHostOnly =
+    cohost != null &&
+    cohost > 0 &&
+    amount != null &&
+    amount > 0 &&
+    ((notesPayout != null && near(notesPayout, amount + cohost)) ||
+      (st.paidOut != null && near(st.paidOut, amount) && (notesPayout == null || notesPayout > amount)));
+  const netTotal = amountIsHostOnly
+    ? round(notesPayout ?? amount + (cohost ?? 0))
+    : amount != null && amount > 0
+      ? round(amount)
+      : null;
+  const hostNet = amountIsHostOnly
+    ? round(amount ?? 0)
+    : amount != null && amount > 0
+      ? round(Math.max(0, amount - (cohost ?? 0)))
+      : null;
+  const baseOut = amountIsHostOnly
+    ? notes["Listing Base Price"] != null
+      ? round(notes["Listing Base Price"])
+      : base != null
+        ? round(base + (cohost ?? 0))
+        : null
+    : base != null
+      ? round(base)
+      : null;
   const hasNotes = Object.keys(notes).length > 0;
   const breakdown: Record<string, number | null> | null = hasNotes
     ? notes
     : cleaning != null || cohost != null || base != null || hostFee != null
       ? {
-          "Listing Base Price": base != null ? round(base) : null,
+          "Listing Base Price": baseOut,
           "Cleaning Fee": cleaning != null ? round(cleaning) : null,
           "Listing Cancellation Host Fee": hostFee != null ? round(hostFee) : null,
-          "Listing Cancellation Payout": amount != null && amount > 0 ? round(amount) : null,
+          "Listing Cancellation Payout": netTotal,
           "Cohost Payout": cohost != null ? round(cohost) : null,
         }
       : null;
   return {
-    net_total: amount != null && amount > 0 ? round(amount) : null,
-    host_net_payout: amount != null && amount > 0 ? round(Math.max(0, amount - (cohost ?? 0))) : null,
+    net_total: netTotal,
+    host_net_payout: hostNet,
     booking_modality: ib === true || ib === "true" ? "instant_book" : ib === false || ib === "false" ? "request_to_book" : null,
     cancellation_policy_category: category,
     cancellation_policy_id: txt(res["cancellation_policy_id"]),
     is_non_refundable: category === "tiered_pricing_non_refundable",
     is_humanitarian_stay: res["is_airbnborg_stay"] === true || res["is_airbnborg_stay"] === "true",
-    listing_base_price: base != null ? round(base) : null,
+    listing_base_price: baseOut,
     cleaning_fee: cleaning != null ? round(cleaning) : null,
     channel_host_fee: hostFee != null ? round(hostFee) : null,
     cohost_payout: cohost != null ? round(cohost) : null,

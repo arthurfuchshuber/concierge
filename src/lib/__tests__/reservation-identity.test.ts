@@ -154,4 +154,43 @@ describe("resolveReservationIdentity", () => {
     expect(labels).not.toContain("Rateio de coanfitrião");
     expect(labels).not.toContain("Repasse do Anfitrião");
   });
+
+  // Regressão 16/12/2026: Repasse Líquido Total e "Repasse" = SOMA de todos os repasses (anfitrião + coanfitrião).
+  const brl = (v: string) => Number(v.replace(/[^\d,]/g, "").replace(",", "."));
+  const byLabel = (r: ReturnType<typeof resolveReservationIdentity>, l: string) => r.platformDetails.find((d) => d.label === l)?.value;
+  it("row already corrected (net_total = total): Repasse and Repasse Líquido Total show the sum of every payout", () => {
+    const r = resolveReservationIdentity({
+      source: "channex",
+      net_total: "449.84",
+      cohost_payout: "203.56",
+      raw_payload: { amount: "246.28", meta: { cohost_payout: "203.56", paid_out_amount: "246.28", payout_notification: true }, notes: "***" },
+    });
+    expect(byLabel(r, "Repasse Líquido Total")).toBe("R$\u00a0449,84");
+    expect(byLabel(r, "Repasse do Anfitrião")).toBe("R$\u00a0246,28");
+    expect(byLabel(r, "Repasse do Coanfitrião")).toBe("R$\u00a0203,56");
+    expect(byLabel(r, "Repasse")).toBe("R$\u00a0449,84");
+  });
+  it("stale row (net_total = host share only, flagged by paid_out_amount): consolidates instead of deducting the cohost again", () => {
+    const r = resolveReservationIdentity({
+      source: "channex",
+      net_total: "246.28",
+      cohost_payout: "203.56",
+      raw_payload: { amount: "246.28", meta: { cohost_payout: "203.56", paid_out_amount: "246.28", payout_notification: true }, notes: "***" },
+    });
+    expect(byLabel(r, "Repasse Líquido Total")).toBe("R$\u00a0449,84");
+    expect(byLabel(r, "Repasse do Anfitrião")).toBe("R$\u00a0246,28");
+    expect(byLabel(r, "Repasse")).toBe("R$\u00a0449,84");
+    expect(brl(byLabel(r, "Repasse do Anfitrião")!) + brl(byLabel(r, "Repasse do Coanfitrião")!)).toBeCloseTo(brl(byLabel(r, "Repasse Líquido Total")!), 2);
+  });
+  it("stale row flagged by the notes payout (net_total + cohost): uses the consolidated payout, also when cancelled", () => {
+    const r = resolveReservationIdentity({
+      source: "channex",
+      status: "cancelled",
+      net_total: 246.28,
+      cohost_payout: 203.56,
+      raw_payload: { notes: "Listing Cancellation Payout: 449.84\nCohost Payout: 203.56" },
+    });
+    expect(byLabel(r, "Repasse Líquido Total")).toBe("R$\u00a0449,84");
+    expect(byLabel(r, "Repasse por cancelamento")).toBe("R$\u00a0449,84");
+  });
 });

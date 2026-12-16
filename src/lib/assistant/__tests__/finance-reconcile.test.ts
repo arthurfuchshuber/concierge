@@ -48,6 +48,12 @@ describe("conciliação financeira", () => {
   it("tolera centavos de arredondamento", () => {
     expect(reconcileProperty([r({ host_net_payout: 900.04 })]).discrepancias).toEqual([]);
   });
+  it("repasse notificado (amount = só o anfitrião): usa net_total, sem dupla dedução nem falsa divergência", () => {
+    const out = reconcileProperty([r({ amount: 246.28, net_total: 449.84, cohost_payout: 203.56, host_net_payout: 246.28 })]);
+    expect(out.discrepancias).toEqual([]);
+    expect(out.totais.faturamentoBruto).toBe(449.84);
+    expect(out.totais.liquidoDoAnfitriao).toBe(246.28);
+  });
   it("totais dos lançamentos locais separam aberto de quitado", () => {
     expect(
       ledgerTotals([
