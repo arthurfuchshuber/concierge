@@ -10,6 +10,9 @@ export type ReconcileReservation = {
   status: string;
   source: string;
   amount: number | null;
+  // Total líquido de TODOS os repasses (anfitrião + coanfitrião). Depois do repasse notificado pelo Airbnb, `amount`
+  // passa a ser só a parte do anfitrião (16/12/2026): por isso o valor da reserva é `net_total` quando existe.
+  net_total?: number | null;
   ota_commission: number | null;
   cleaning_fee: number | null;
   cohost_payout: number | null;
@@ -21,6 +24,7 @@ export type Discrepancy = { reservaId: string; checkin: string; tipo: string; de
 const TOLERANCE = 0.05;
 const n = (v: number | null | undefined) => (v == null ? 0 : Number(v));
 const round2 = (v: number) => Math.round(v * 100) / 100;
+const valorDaReserva = (r: ReconcileReservation) => (r.net_total != null ? r.net_total : r.amount);
 
 export function reconcileProperty(rows: ReconcileReservation[]) {
   // só estadias reais: bloqueio manual não rende, cancelada não conta
@@ -28,7 +32,8 @@ export function reconcileProperty(rows: ReconcileReservation[]) {
   const discrepancias: Discrepancy[] = [];
   for (const r of stays) {
     const base = { reservaId: r.id, checkin: r.checkin_date };
-    if (r.amount == null)
+    const valor = valorDaReserva(r);
+    if (valor == null)
       discrepancias.push({
         ...base,
         tipo: "sem_valor",
@@ -41,7 +46,7 @@ export function reconcileProperty(rows: ReconcileReservation[]) {
         detalhe: "reserva com valor mas sem líquido do anfitrião",
       });
     else {
-      const esperado = n(r.amount) - n(r.cohost_payout);
+      const esperado = n(valor) - n(r.cohost_payout);
       if (Math.abs(esperado - n(r.host_net_payout)) > TOLERANCE)
         discrepancias.push({
           ...base,
@@ -49,7 +54,7 @@ export function reconcileProperty(rows: ReconcileReservation[]) {
           detalhe: `valor − co-anfitrião = ${round2(esperado)}, mas o líquido registrado é ${round2(n(r.host_net_payout))}`,
         });
     }
-    if (r.amount != null && r.cleaning_fee == null)
+    if (valor != null && r.cleaning_fee == null)
       discrepancias.push({
         ...base,
         tipo: "sem_taxa_limpeza",
@@ -61,7 +66,7 @@ export function reconcileProperty(rows: ReconcileReservation[]) {
   return {
     estadias: stays.length,
     totais: {
-      faturamentoBruto: sum((r) => r.amount),
+      faturamentoBruto: sum((r) => valorDaReserva(r)),
       comissaoCanal: sum((r) => r.ota_commission),
       taxaLimpeza: sum((r) => r.cleaning_fee),
       repasseCoAnfitriao: sum((r) => r.cohost_payout),

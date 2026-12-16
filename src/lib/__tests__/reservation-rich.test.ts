@@ -72,4 +72,58 @@ describe("campos ricos da reserva", () => {
     expect(f.cohost_payout).toBeNull();
     expect(f.host_net_payout).toBe(300);
   });
+
+  // Regressão 16/12/2026 (reserva real 6c4fbc09…, check-in 14/12): repasse já notificado pelo Airbnb.
+  const paidOut = {
+    amount: "246.28",
+    ota_commission: "100.16",
+    notes:
+      "Listing Base Price: 420.00\nListing Cancellation Payout: 449.84\nListing Cancellation Host Fee: 100.16\nCohost Payout: 203.56\nCleaning Fee: 130.00\n",
+    meta: { amount_type: "Payout Amount", cohost_payout: "203.56", paid_out_amount: "246.28", payout_notification: true },
+    rooms: [
+      {
+        amount: "246.28",
+        days: { "2026-12-14": "58.14", "2026-12-15": "58.14" },
+        services: [{ type: "Cleaning Fee", name: "Cleaning Fee", total_price: "130.00" }],
+      },
+    ],
+  };
+  it("repasse notificado: amount é só o anfitrião, o total soma anfitrião + coanfitrião sem descontar de novo", () => {
+    const f = richReservationFields(paidOut);
+    expect(f.net_total).toBe(449.84);
+    expect(f.host_net_payout).toBe(246.28);
+    expect(f.cohost_payout).toBe(203.56);
+    expect(f.listing_base_price).toBe(420);
+    expect(f.host_net_payout! + f.cohost_payout!).toBeCloseTo(f.net_total!, 2);
+  });
+  it("repasse notificado com notes mascaradas: total = amount + coanfitrião e diárias somam a parte do coanfitrião", () => {
+    const f = richReservationFields({ ...paidOut, notes: "***" });
+    expect(f.net_total).toBe(449.84);
+    expect(f.host_net_payout).toBe(246.28);
+    // diárias 116,28 + comissão 100,16 + coanfitrião 203,56 = 420,00 (o antigo "Listing Base Price")
+    expect(f.listing_base_price).toBe(420);
+    expect(f.financial_breakdown?.["Listing Cancellation Payout"]).toBe(449.84);
+    expect(f.financial_breakdown?.["Listing Base Price"]).toBe(420);
+  });
+  it("só payout_notification sem paid_out_amount: nada muda (não presume)", () => {
+    const { paid_out_amount: _p, ...meta } = paidOut.meta;
+    void _p;
+    const f = richReservationFields({ ...paidOut, notes: "***", meta });
+    expect(f.net_total).toBe(246.28);
+    expect(f.host_net_payout).toBe(42.72);
+  });
+  it("sem payout_update (amount já é o total): comportamento idêntico ao de antes", () => {
+    const f = richReservationFields({
+      amount: "449.84",
+      notes: "Listing Cancellation Payout: 449.84\nCohost Payout: 203.56\n",
+      meta: { cohost_payout: "203.56" },
+    });
+    expect(f.net_total).toBe(449.84);
+    expect(f.host_net_payout).toBe(246.28);
+    expect(f.cohost_payout).toBe(203.56);
+    // Aviso de repasse já chegou mas `amount` ainda é o total (paid_out ≠ amount): não dobra.
+    const g = richReservationFields({ amount: "449.84", notes: "***", meta: { cohost_payout: "203.56", paid_out_amount: "246.28", payout_notification: true } });
+    expect(g.net_total).toBe(449.84);
+    expect(g.host_net_payout).toBe(246.28);
+  });
 });

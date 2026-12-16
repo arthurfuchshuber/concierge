@@ -204,12 +204,28 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
     }
     return acc;
   }, null);
-  const total = col(r.net_total) ?? fromNotes(PAYOUT_KEY);
+  const pos = (n: number | null): n is number => n != null && n > 0;
   const cohost = col(r.cohost_payout) ?? fromNotes(COHOST_KEY);
+  // Repasse Líquido Total = SOMA de todos os repasses (anfitrião + coanfitrião), regra do titular (16/12/2026).
+  // Linha gravada antes da correção de `richReservationFields` pode ter só a parte do anfitrião em `net_total`
+  // (o Airbnb já notificou o repasse e a Channex trocou `amount` pela parte dele): as notas ou o
+  // `meta.paid_out_amount` do payload denunciam isso, e aí vale o consolidado.
+  const total = (() => {
+    const stored = col(r.net_total);
+    const notesPayout = fromNotes(PAYOUT_KEY);
+    if (stored == null) return notesPayout;
+    if (!pos(cohost) || stored <= 0) return stored;
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
+    if (notesPayout != null && near(notesPayout, stored + cohost)) return notesPayout;
+    const meta = rec(raw["meta"] ?? rawAttrs["meta"]);
+    const paidOut = asNum(meta["paid_out_amount"]);
+    if (paidOut != null && near(paidOut, stored) && (notesPayout == null || notesPayout > stored))
+      return Math.round((stored + cohost) * 100) / 100;
+    return stored;
+  })();
   const cleaning = col(r.cleaning_fee) ?? fromNotes(CLEANING_KEY);
   const channelFee = col(r.channel_host_fee);
   const taxes = payloadNum("pass_through_tax_amount") ?? payloadNum("airbnb_collected_tax_amount") ?? roomTaxes;
-  const pos = (n: number | null): n is number => n != null && n > 0;
   // Quadrante financeiro (titular, 14/12/2026): SÓ campos de certeza absoluta da Channex, nesta ordem, e linha com valor zero fica oculta.
   // Estilo DRE: só o VALOR muda de cor: verde "+" entradas, vermelho "−" deduções e azul (sem sinal) para Repasse Líquido Total e Repasse do Coanfitrião.
   const plus = (n: number) => `+ ${money(n.toFixed(2))}`;
