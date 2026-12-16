@@ -15,6 +15,8 @@ import {
   AUTHORIZED_TEXT_MODELS as CORE_AUTHORIZED_TEXT_MODELS,
   CONVENTIONAL_FALLBACK_MODELS,
   EMBEDDING_MODEL,
+  MODEL_RESERVA,
+  MODEL_TITULAR,
   isResponsesModel as coreIsResponsesModel,
 } from "@/lib/ai-core/catalog";
 
@@ -23,15 +25,15 @@ export const AI_GATEWAY_ROUTE = "lovable-gateway";
 
 export const AI_MODELS = {
   /** Tradução bidirecional de mensagens (Atendimento, chat do guia). */
-  translate: "google/gemini-3.8-flash",
+  translate: MODEL_RESERVA,
   /** City Pulse: clima, eventos, notícias, informações locais. */
-  cityPulse: "google/gemini-3.8-flash",
+  cityPulse: MODEL_RESERVA,
   /** Extração inteligente de documentos (RG, passaporte, CNH, comprovantes). */
-  documents: "google/gemini-3.8-flash",
+  documents: MODEL_RESERVA,
   /** Interpretação de contratos (ClickSign). */
-  contracts: "openai/gpt-6-astra",
+  contracts: MODEL_TITULAR,
   /** Geração de conteúdo (dica do dia, descrições). */
-  content: "google/gemini-3.8-flash",
+  content: MODEL_RESERVA,
   /**
    * Assistente do Painel — o concierge interno dos operadores.
    *
@@ -39,11 +41,11 @@ export const AI_MODELS = {
    * arquitetura (`runAgent` fala com a Responses API), e o assistente depende
    * de ferramentas tanto para ler a operação quanto para montar uma ação.
    */
-  internal: "openai/gpt-6-astra",
+  internal: MODEL_TITULAR,
   /** Organização e justificativa de recomendações turísticas. */
-  recommendations: "google/gemini-3.8-flash",
+  recommendations: MODEL_RESERVA,
   /** Embeddings do conhecimento do sistema (`ai_system_docs`, Assistente do Painel). */
-  embeddings: "google/gemini-embedding-2",
+  embeddings: EMBEDDING_MODEL,
 } as const;
 
 export type AiTask = keyof typeof AI_MODELS;

@@ -147,3 +147,27 @@ describe("fronteira da fundação comum", () => {
     ]);
   });
 });
+
+describe("fonte única dos identificadores (parecer GPT, PR #433)", () => {
+  const SRC = path.resolve(__dirname, "../../..");
+  const walkAll = (d: string): string[] =>
+    readdirSync(d).flatMap((n) => {
+      const full = path.join(d, n);
+      if (statSync(full).isDirectory()) return n === "__tests__" || n === "generated" ? [] : walkAll(full);
+      return /\.(ts|tsx)$/.test(n) && !/\.test\.tsx?$/.test(n) ? [full] : [];
+    });
+  it("nenhum código fora do catálogo escreve o identificador de um modelo (o catálogo de PREÇOS é por id, por desenho)", () => {
+    const ids = /"(openai\/gpt-6-astra|google\/gemini-3\.8-flash|google\/gemini-embedding-2)"/;
+    const offenders = walkAll(SRC)
+      .filter((f) => ids.test(readFileSync(f, "utf8")))
+      .map((f) => path.relative(SRC, f).split(path.sep).join("/"))
+      .sort();
+    expect(offenders).toEqual(["lib/ai-core/catalog.ts", "lib/ai-pricing/price-catalog.ts", "lib/ai-pricing/sync.ts"]);
+  });
+  it("as seleções por tarefa e as constantes da Guest AI apontam para as constantes do catálogo", () => {
+    expect(new Set(Object.values(conventional.AI_MODELS))).toEqual(new Set([MODEL_TITULAR, MODEL_RESERVA, EMBEDDING_MODEL]));
+    const g = readFileSync(path.resolve(SRC, "lib/guest-ai/orchestrator/contracts.ts"), "utf8");
+    expect(g).toMatch(/GUEST_AI_DEFAULT_MODEL = MODEL_TITULAR;/);
+    expect(g).toMatch(/GUEST_AI_RESERVE_MODEL = MODEL_RESERVA;/);
+  });
+});

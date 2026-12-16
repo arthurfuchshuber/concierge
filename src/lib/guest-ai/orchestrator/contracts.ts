@@ -5,6 +5,7 @@
  * Estes tipos são o vocabulário entre Orchestrator, contexto, Gateway (F2-A), validação e
  * (na B3) o shadow. Nenhum deles carrega credenciais nem texto de resposta para persistência.
  */
+import { MODEL_RESERVA, MODEL_TITULAR } from "@/lib/ai-core/catalog";
 import type { VisualDiagnosis } from "../vision/analyzer";
 import type { LlmErrorCode, LlmTelemetry, ReasoningEffort } from "@/lib/guest-ai/llm/contracts";
 import type { AccessPolicyReason, GuestContext, GuestSurface } from "@/lib/guest-ai/types";
@@ -17,8 +18,8 @@ import type { CapabilityId } from "./capabilities";
  * Reserva `google/gemini-3.8-flash` (reserva automática do Titular e rotinas de fundo de baixo custo, como a
  * extração de memória do hóspede). Nenhum outro modelo de texto é registrado (`llm/models.ts`).
  */
-export const GUEST_AI_DEFAULT_MODEL = "openai/gpt-6-astra";
-export const GUEST_AI_RESERVE_MODEL = "google/gemini-3.8-flash";
+export const GUEST_AI_DEFAULT_MODEL = MODEL_TITULAR;
+export const GUEST_AI_RESERVE_MODEL = MODEL_RESERVA;
 export const GUEST_AI_DEFAULT_REASONING: ReasoningEffort = "low";
 /** Prazo total de um turno (contexto + modelo + validação). Máximo absoluto do produto: 15 s. */
 export const TURN_MAX_DEADLINE_MS = 15_000;
