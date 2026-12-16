@@ -84,7 +84,7 @@ function rulesFrom(rows: readonly ListingRuleRow[], propertyId: string): { rules
 
 /** Página da leitura do calendário dinâmico e teto de páginas (acima dele a leitura não se prova completa). */
 export const DYNAMIC_PAGE_SIZE = 1000;
-export const DYNAMIC_MAX_PAGES = 20;
+export const DYNAMIC_MAX_PAGES = 21; // 20 páginas cheias + a vazia que prova o fim
 
 /**
  * Calendário DINÂMICO por data (M7.5.5): restrições de `channex_calendar_import` dos imóveis no intervalo, lidas por
@@ -107,6 +107,8 @@ async function loadDynamicRestrictions(
   };
   try {
     const cutoff = new Date(now.getTime() - DYNAMIC_STALE_AFTER_HOURS * 3_600_000).toISOString();
+    // avança pelo número de linhas RECEBIDAS e só termina numa página vazia: um limite de linhas do servidor menor
+    // que a página (max-rows do PostgREST) nunca é lido como fim. Ordem total = chave primária (rate_plan_id, date).
     const readAll = async (): Promise<DynamicRestrictionRow[] | null> => {
       const all: DynamicRestrictionRow[] = [];
       for (let page = 0; page < DYNAMIC_MAX_PAGES; page++) {
@@ -119,10 +121,10 @@ async function loadDynamicRestrictions(
           .order("property_id", { ascending: true })
           .order("date", { ascending: true })
           .order("rate_plan_id", { ascending: true })
-          .range(page * DYNAMIC_PAGE_SIZE, (page + 1) * DYNAMIC_PAGE_SIZE - 1);
+          .range(all.length, all.length + DYNAMIC_PAGE_SIZE - 1);
         if (res.error || !Array.isArray(res.data)) return null;
+        if (res.data.length === 0) return all;
         all.push(...(res.data as DynamicRestrictionRow[]));
-        if (res.data.length < DYNAMIC_PAGE_SIZE) return all;
       }
       return null; // passou do teto: não se prova completa
     };

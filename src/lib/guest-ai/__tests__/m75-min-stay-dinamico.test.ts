@@ -154,7 +154,7 @@ describe("M7.5.5 · oráculo do mínimo de noites dinâmico", () => {
 });
 
 /** Banco falso com os filtros do carregador (eq, is, in, gt, gte, lt, lte, order, limit, maybeSingle). */
-function fakeDb(tables: Record<string, Array<Record<string, unknown>>>, opts: { failAlive?: boolean; failRows?: boolean } = {}) {
+function fakeDb(tables: Record<string, Array<Record<string, unknown>>>, opts: { failAlive?: boolean; failRows?: boolean; maxRows?: number } = {}) {
   const calls: Array<{ table: string; select: string; range?: [number, number] }> = [];
   return {
     calls,
@@ -178,7 +178,7 @@ function fakeDb(tables: Record<string, Array<Record<string, unknown>>>, opts: { 
             Promise.resolve(table === "channex_calendar_import" && opts.failAlive ? { data: null, error: { message: "x" } } : { data: rows(), error: null }),
           range: (a: number, b: number) => (
             (call.range = [a, b]),
-            Promise.resolve(opts.failRows ? { data: null, error: { message: "x" } } : { data: rows().slice(a, b + 1), error: null })
+            Promise.resolve(opts.failRows ? { data: null, error: { message: "x" } } : { data: rows().slice(a, Math.min(b + 1, a + (opts.maxRows ?? Infinity))), error: null })
           ),
           maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
         };
@@ -225,7 +225,7 @@ describe("M7.5.5 · carregador lê o calendário dinâmico (projeção fechada)"
     expect(dynCall.range).toEqual([0, DYNAMIC_PAGE_SIZE - 1]);
   });
 
-  it("paginação: lê todas as páginas até a incompleta (uma restrição na 2ª página continua valendo)", async () => {
+  it("paginação: lê todas as páginas até a vazia (uma restrição na 2ª página continua valendo)", async () => {
     const t = tables();
     // 25 planos × 60 dias = 1.500 linhas (2 páginas); o plano de ordem mais alta fecha a venda da noite pedida
     const plans = Array.from({ length: 25 }, (_, i) => `rp${String(i).padStart(2, "0")}`);
@@ -234,13 +234,25 @@ describe("M7.5.5 · carregador lê o calendário dinâmico (projeção fechada)"
     );
     const { db, calls } = fakeDb(t);
     const o = await fetchPropertyOccupancy(turn, { today: TODAY }, { db, prices: null });
-    expect(calls.filter((c) => c.range).map((c) => c.range![0])).toEqual([0, DYNAMIC_PAGE_SIZE]);
+    expect(calls.filter((c) => c.range).map((c) => c.range![0])).toEqual([0, DYNAMIC_PAGE_SIZE, 1050]); // 25 planos × 42 dias da janela = 1.050 linhas + a página vazia;
     expect(o.requested).toMatchObject({ checkin: "2026-12-20", bookable: "desconhecido", divergentCalendarBlocks: ["venda_fechada"] });
+  });
+
+  it("limite de linhas do servidor menor que a página não é lido como fim (avança pelo recebido até a página vazia)", async () => {
+    const t = tables();
+    const plans = Array.from({ length: 25 }, (_, i) => `rp${String(i).padStart(2, "0")}`);
+    t.channex_calendar_import = plans.flatMap((rp) =>
+      days("2026-12-01", 60).map((r) => ({ ...r, rate_plan_id: rp, synced_at: NOW.toISOString(), stop_sell: rp === "rp24" && r.date === "2026-12-20" })),
+    );
+    const { db, calls } = fakeDb(t, { maxRows: 300 });
+    const o = await fetchPropertyOccupancy(turn, { today: TODAY }, { db, prices: null });
+    expect(calls.filter((c) => c.range).length).toBe(5); // 1.050 linhas em 300 + 300 + 300 + 150 e a vazia
+    expect(o.requested).toMatchObject({ bookable: "desconhecido", divergentCalendarBlocks: ["venda_fechada"] });
   });
 
   it("sem prova de completude (passa do teto de páginas) ⇒ falha de leitura: nunca 'sim'", async () => {
     const t = tables();
-    t.channex_calendar_import = Array.from({ length: DYNAMIC_PAGE_SIZE * DYNAMIC_MAX_PAGES + 1 }, (_, i) => ({
+    t.channex_calendar_import = Array.from({ length: DYNAMIC_PAGE_SIZE * DYNAMIC_MAX_PAGES }, (_, i) => ({
       ...row("2026-12-20", { rate_plan_id: `rp${i}` }),
       synced_at: NOW.toISOString(),
     }));
