@@ -122,6 +122,7 @@ describe("provedores, contratos e erros movidos: os caminhos antigos entregam o 
 });
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import ts from "typescript";
 import path from "node:path";
 
 describe("fronteira da fundação comum", () => {
@@ -156,10 +157,33 @@ describe("fonte única dos identificadores (parecer GPT, PR #433)", () => {
       if (statSync(full).isDirectory()) return n === "__tests__" || n === "generated" ? [] : walkAll(full);
       return /\.(ts|tsx)$/.test(n) && !/\.test\.tsx?$/.test(n) ? [full] : [];
     });
-  // Rodada 3 do parecer: qualquer aspa (dupla, simples ou crase), fora de comentário.
-  const MODEL_ID = /["'`](openai\/gpt-6-astra|google\/gemini-3\.8-flash|google\/gemini-embedding-2)["'`]/;
-  const withoutComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
-  const writesModelId = (src: string) => MODEL_ID.test(withoutComments(src));
+  // Rodada 4 do parecer: varredura LÉXICA pelo scanner do próprio TypeScript. Só conta o VALOR de literais de
+  // texto (aspas duplas, simples, crase e partes de template); comentário nunca é literal, e "//" ou "/*" dentro
+  // de uma string não escondem o que vem depois na linha.
+  const MODEL_IDS = new Set(["openai/gpt-6-astra", "google/gemini-3.8-flash", "google/gemini-embedding-2"]);
+  // Varredura pela árvore sintática do TypeScript: strings, templates e comentários
+  // são reconhecidos pelo próprio compilador (delimitadores casados, sem regex).
+  const writesModelId = (src: string) => {
+    const sf = ts.createSourceFile("x.tsx", src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+    let found = false;
+    const visit = (n: ts.Node): void => {
+      if (found) return;
+      if (
+        (ts.isStringLiteral(n) ||
+          ts.isNoSubstitutionTemplateLiteral(n) ||
+          ts.isTemplateHead(n) ||
+          ts.isTemplateMiddle(n) ||
+          ts.isTemplateTail(n)) &&
+        MODEL_IDS.has(n.text)
+      ) {
+        found = true;
+        return;
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return found;
+  };
 
   it("a varredura pega o identificador com qualquer aspa e ignora comentário", () => {
     expect(writesModelId(`const a = "openai/gpt-6-astra";`)).toBe(true);
@@ -169,6 +193,15 @@ describe("fonte única dos identificadores (parecer GPT, PR #433)", () => {
     expect(writesModelId("/** usa o `openai/gpt-6-astra` */\nconst a = MODEL_TITULAR;")).toBe(false);
     expect(writesModelId("// reserva: `google/gemini-3.8-flash`\nconst b = 1;")).toBe(false);
     expect(writesModelId(`const url = "https://x.y/z"; // 'openai/gpt-6-astra'`)).toBe(false);
+    // "//" e "/* */" DENTRO de string não escondem o identificador seguinte na mesma linha
+    expect(writesModelId(`const url = "prefix//suffix"; const model = 'openai/gpt-6-astra';`)).toBe(true);
+    expect(writesModelId(`const a = "x /* y"; const m = "google/gemini-3.8-flash"; const b = "*/";`)).toBe(true);
+    // delimitadores diferentes não formam literal; texto parecido não conta
+    expect(writesModelId(`const a = "openai/gpt-6-astra-mini";`)).toBe(false);
+    // parte de template depois de uma expressão
+    expect(writesModelId("const a = `${x}google/gemini-embedding-2`;")).toBe(true);
+    expect(writesModelId("const a = `${x}google/gemini-embedding-2/v`;")).toBe(false);
+    expect(writesModelId("const a = `${x}`; const b = `openai/gpt-6-astra`;")).toBe(true);
   });
 
   it("nenhum código fora do catálogo escreve o identificador de um modelo (o catálogo de PREÇOS é por id, por desenho)", () => {
