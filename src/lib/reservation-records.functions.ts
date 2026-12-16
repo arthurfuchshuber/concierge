@@ -16,7 +16,9 @@ import { resolveReservationIdentity } from "@/lib/reservation-identity";
 type AnyClient = { from: (table: string) => any; storage: any; rpc: any };
 
 const BUCKET = "reservation-records";
-const SIGN_TTL_SECONDS = 3600; // 1 h — com 60 s o Safari mostrava [?] (403) ao abrir um cartão depois de 1 min na tela.
+// 15 min (16/12/2026, segurança): o link é uma chave ao portador e sobrevive à remoção do membro, então dura pouco.
+// Com 60 s o Safari mostrava [?] (403); a tela aberta renova os links a cada 4 min (ReservationRecords).
+const SIGN_TTL_SECONDS = 900;
 
 /**
  * URLS ASSINADAS ESTÁVEIS (03/10/2026: "as imagens demoram, deveria ser

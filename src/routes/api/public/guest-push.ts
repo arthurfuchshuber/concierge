@@ -171,6 +171,24 @@ export const Route = createFileRoute("/api/public/guest-push")({
           }
         }
 
+        // 5) O endereço de entrega já registrado por OUTRA sessão só muda de dono
+        // para quem prova ser o mesmo navegador (mesmas chaves da inscrição).
+        // Sem isso, quem soubesse o endereço trocava as chaves e a sessão de
+        // outro hóspede e o deixava sem avisos (16/12/2026).
+        const { data: atual } = await supabaseAdmin
+          .from("guest_push_subscriptions")
+          .select("guest_session_id, p256dh, auth")
+          .eq("endpoint", b.endpoint)
+          .maybeSingle();
+        const dono = atual as { guest_session_id: string; p256dh: string; auth: string } | null;
+        if (
+          dono &&
+          dono.guest_session_id !== b.sessionId &&
+          (dono.p256dh !== b.keys.p256dh || dono.auth !== b.keys.auth)
+        ) {
+          return jsonResponse({ error: "Sessão inválida" }, 403);
+        }
+
         const { error } = await supabaseAdmin.from("guest_push_subscriptions").upsert(
           {
             guest_session_id: b.sessionId,

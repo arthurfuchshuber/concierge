@@ -759,6 +759,8 @@ export function ReservationRecordsDialog({
     queryFn: () => listFn({ data: target }),
     enabled: open,
     staleTime: 10_000,
+    // Os links dos arquivos duram 15 min: a janela aberta os renova antes de vencerem.
+    refetchInterval: open ? 4 * 60_000 : false,
   });
 
   // Conteúdo do campo único (texto ou áudio gravado), guardado até a categoria ser escolhida.

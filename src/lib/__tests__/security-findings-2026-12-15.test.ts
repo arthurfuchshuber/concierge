@@ -173,3 +173,17 @@ describe("security pass 4 (16/12/2026)", () => {
     expect(guard).toBeLessThan(fn.indexOf(".update(patch)"));
   });
 });
+
+describe("security pass 5 (16/12/2026)", () => {
+  it("a push address owned by another guest session is not taken over without the same keys", () => {
+    const src = read("src/routes/api/public/guest-push.ts");
+    const guard = src.indexOf("dono.guest_session_id !== b.sessionId");
+    expect(guard).toBeGreaterThan(0);
+    expect(src).toContain("dono.p256dh !== b.keys.p256dh || dono.auth !== b.keys.auth");
+    expect(guard).toBeLessThan(src.indexOf('{ onConflict: "endpoint" }'));
+  });
+  it("reservation file links last 15 minutes and the open window renews them", () => {
+    expect(read("src/lib/reservation-records.functions.ts")).toContain("const SIGN_TTL_SECONDS = 900;");
+    expect(read("src/components/dashboard/ReservationRecords.tsx")).toContain("refetchInterval: open ? 4 * 60_000 : false");
+  });
+});
