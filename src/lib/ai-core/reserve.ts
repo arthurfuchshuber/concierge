@@ -17,7 +17,7 @@
 import type { LlmErrorCode } from "./contracts";
 import type { ModelSpec } from "./catalog";
 
-export type ReserveReason = "network" | "rate_limited" | "provider_unavailable" | "timeout";
+export type ReserveReason = "network" | "rate_limited" | "provider_unavailable" | "timeout" | "breaker_open";
 
 export const RESERVE_ON: ReadonlySet<LlmErrorCode> = new Set<LlmErrorCode>(["network", "rate_limited", "provider_unavailable"]);
 

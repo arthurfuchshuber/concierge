@@ -19,6 +19,10 @@ import type { AgentLlmProvider, AgentProviderRequest, RawUsage } from "./provide
 import { levelFromLegacyEffort, providerEffort } from "./levels";
 import { reserveReasonFor, type ReserveReason, type ReserveSwitch } from "./reserve";
 import { toGeminiToolSchema } from "./tool-schema";
+import { verdictFor, type BreakerPermit, type CircuitBreaker } from "./router/breaker";
+import { ExecutionTracker, scoreEscalates } from "./router/signals";
+import { ESCALATE_MIN_MS, type RouteDecision } from "./router/policy";
+import { levelForEffort } from "./router/select";
 
 export type ToolAgentEffort = "auto" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -63,6 +67,24 @@ export interface ToolAgentCallTiming {
   outputTokens: number | null;
   effort?: string;
   timedOut?: boolean;
+  /** Só com o router (C.2, AJ-07): nível pedido e esforço de fato enviado ao modelo que atendeu. */
+  level?: string;
+  sentEffort?: string;
+}
+
+/**
+ * C.2 (Router Elástico) dentro do laço. Ausente = laço da A3, sem nenhuma mudança. O MODELO INICIAL já vem decidido
+ * em `spec` (rota inicial, `router/policy.ts`); aqui ficam o escalonamento no meio do turno (só em fronteira segura:
+ * depois de uma rodada de ferramentas e antes da próxima chamada), o circuito por fornecedor e o rastro.
+ */
+export interface ToolAgentRouter {
+  /** Modelo de escalonamento (Astra). Ausente = o turno já começou no topo e não escala. */
+  escalation?: ModelSpec;
+  breaker?: CircuitBreaker;
+  /** Mensagem do usuário + contexto inicial: o que já era conhecido antes das ferramentas (prova de dependência). */
+  initialContext: string;
+  contextTokens: number;
+  onDecision?: (d: RouteDecision) => void;
 }
 
 export interface ToolAgentParams {
@@ -95,6 +117,8 @@ export interface ToolAgentParams {
   /** Consumo de CADA chamada ao modelo, na ordem, com o modelo que a atendeu (quem chama soma e precifica). */
   onUsage?: (usage: RawUsage | null, model: string) => void;
   orchestration?: ToolAgentOrchestration;
+  /** C.2: router (só com a chave `ASSISTANT_AI_ROUTER`). */
+  router?: ToolAgentRouter;
 }
 
 export interface ToolAgentRun {
@@ -108,6 +132,8 @@ export interface ToolAgentRun {
   stop?: ToolAgentStop | null;
   partial?: boolean;
   synthesis?: "done" | "skipped" | null;
+  /** Só com o router: decisões do turno (escalonamento, reserva, circuito). */
+  routeDecisions?: RouteDecision[];
 }
 
 /** Falha classificada do provedor (o chamador traduz para o erro que a sua camada já usa). */
@@ -142,7 +168,9 @@ const NATIVE = new Set(["low", "medium", "high", "xhigh", "max"]);
  * fornecedor aceita (`levels.ts`): `max`/`xhigh` nunca chegam ao Gemini.
  */
 export function effortFor(target: ModelSpec, primary: ModelSpec, effort: Effort): Effort {
-  if (target.vendor === primary.vendor || effort === "auto" || effort === "none") return effort;
+  if (effort === "auto" || effort === "none") return effort;
+  // C.2: com o Gemini como primário, o esforço também é traduzido no próprio Gemini (`max` nunca chega a ele)
+  if (target.vendor === primary.vendor && target.vendor !== "google") return effort;
   if (!NATIVE.has(effort)) return effort;
   const native = effort === "xhigh" ? "max" : (effort as "low" | "medium" | "high" | "max");
   return providerEffort(target.vendor, levelFromLegacyEffort(native)) as Effort;
@@ -152,6 +180,19 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   const primary = params.spec;
   let active = primary;
   const reserveSwitches: ReserveSwitch[] = [];
+  const router = params.router;
+  const decisions: RouteDecision[] = [];
+  const tracker = router ? new ExecutionTracker(router.initialContext) : null;
+  let escalated = false;
+  const canUse = (vendor: ModelSpec["vendor"]) => !router?.breaker || router.breaker.canUse(vendor);
+  const decide = (d: RouteDecision) => {
+    decisions.push(d);
+    try {
+      router?.onDecision?.(d);
+    } catch {
+      /* registro nunca derruba o turno */
+    }
+  };
   const orch = params.orchestration;
   const signal = params.signal;
   const toolMap = new Map(params.tools.map((t) => [t.name, t]));
@@ -174,9 +215,14 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   };
   /** Troca para o reserva (uma vez por turno). `false` = não há reserva disponível. */
   const switchToReserve = (reason: ReserveReason, step: number): boolean => {
-    const r = params.reserve;
-    if (!r || active !== primary || r.id === primary.id || !r.supportsTools) return false;
-    const sw: ReserveSwitch = { from: primary.id, to: r.id, reason, step };
+    if (reserveSwitches.length) return false;
+    // depois de um escalonamento (C.2), a reserva por falha do Astra é voltar ao primário; senão, a reserva do catálogo
+    const r = escalated ? primary : params.reserve;
+    if (!r || r.id === active.id || !r.supportsTools) return false;
+    if (!escalated && active !== primary) return false;
+    if (!canUse(r.vendor)) return false;
+    const sw: ReserveSwitch = { from: active.id, to: r.id, reason, step };
+    if (router) decide({ step, from: active.id, to: r.id, kind: "reserve", reasonCodes: [reason], score: 0 });
     active = r;
     reserveSwitches.push(sw);
     try {
@@ -208,6 +254,12 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
           outputTokens: u?.outputTokens ?? null,
           ...(extra.effort ? { effort: extra.effort } : {}),
           ...(extra.isTimedOut?.() ? { timedOut: true } : {}),
+          ...(router && extra.effort
+            ? {
+                level: String(levelForEffort(extra.effort === "none" ? "auto" : (extra.effort as Parameters<typeof levelForEffort>[0]))),
+                sentEffort: String(effortFor(active, primary, toProviderEffort(extra.effort))),
+              }
+            : {}),
         });
       } catch {
         /* medição nunca derruba o turno */
@@ -235,10 +287,21 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     toolChoice: "auto" | "none",
     callSignal: AbortSignal,
     onDelta?: (d: string) => void,
+    isTimedOut?: () => boolean,
   ) => {
     for (;;) {
       const target = active;
       let streamed = false;
+      // C.2 · B5: o circuito do fornecedor libera (ou não) esta chamada; a vaga de prova é tomada aqui, de forma síncrona
+      let permit: BreakerPermit | null = null;
+      if (router?.breaker) {
+        permit = router.breaker.acquire(target.vendor);
+        if (!permit) {
+          if (switchToReserve("breaker_open", step)) continue;
+          if (router) decide({ step, from: target.id, to: target.id, kind: "breaker", reasonCodes: [`breaker_open:${target.vendor}`], score: 0 });
+          throw new ToolAgentProviderError({ code: "provider_unavailable", retryable: true, httpStatus: 503 });
+        }
+      }
       const specs = toolSpecs(target);
       const req: AgentProviderRequest = {
         spec: target,
@@ -258,10 +321,18 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
             }
           : {}),
       };
-      const outcome = await params.provider.complete(req, callSignal);
+      let outcome: Awaited<ReturnType<AgentLlmProvider["complete"]>>;
+      try {
+        outcome = await params.provider.complete(req, callSignal);
+      } catch (err) {
+        permit?.settle(isTimedOut?.() ? "fail" : "ignore");
+        throw err;
+      }
+      permit?.settle(outcome.kind === "ok" ? "ok" : verdictFor(outcome.error.code, isTimedOut?.() ?? false));
       if (outcome.kind === "error") {
         if (outcome.usage) params.onUsage?.(outcome.usage, target.id);
         const reason = reserveReasonFor(outcome.error.code);
+        if (reason) tracker?.recordRecoverableFailure();
         if (reason && !streamed && !callSignal.aborted && !params.blockReserve?.() && switchToReserve(reason, step)) continue;
         throw new ToolAgentProviderError(outcome.error);
       }
@@ -333,6 +404,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
                     params.onTextDelta?.(d, seq);
                   }
                 : undefined,
+              () => timedOut,
             ),
           { effort: current, isTimedOut: () => timedOut },
         );
@@ -342,6 +414,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         // A3: prazo estourado = a repetição vai ao reserva, no esforço de repetição, só se NENHUM texto chegou à tela
         // nesta tentativa (senão a repetição fica no mesmo modelo, como na 7.2.2, e a tela descarta pelo índice novo).
         reserveOnRetry = !streamed;
+        tracker?.recordRecoverableFailure();
         current = orch!.policy.retryEffort(current);
       } finally {
         clearTimeout(timer);
@@ -351,6 +424,33 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   };
 
   const neverAbort = new AbortController().signal;
+
+  /**
+   * C.2 · B1.3: escalonamento numa fronteira segura (depois das ferramentas da rodada, antes da próxima chamada):
+   * pontuação ≥ limiar, orçamento para o Astra (AJ-03) e circuito do Astra disponível. No máximo 1 por turno.
+   */
+  let breakerNoted = false;
+  const maybeEscalate = (step: number, emptyAnswer: boolean): boolean => {
+    const esc = router?.escalation;
+    if (!esc || !tracker || escalated || active.vendor === esc.vendor) return false;
+    const s = tracker.evaluate({ emptyAnswer, steps: step, maxSteps, contextTokens: router!.contextTokens });
+    if (!scoreEscalates(s)) return false;
+    if (orch) {
+      const budget = orch.budget.callTimeoutMs();
+      if (budget === null || budget < ESCALATE_MIN_MS) return false;
+    }
+    if (!canUse(esc.vendor)) {
+      if (!breakerNoted) {
+        breakerNoted = true;
+        decide({ step, from: active.id, to: active.id, kind: "breaker", reasonCodes: [`breaker_open:${esc.vendor}`, ...s.reasonCodes], score: s.score });
+      }
+      return false;
+    }
+    decide({ step, from: active.id, to: esc.id, kind: "escalate", reasonCodes: s.reasonCodes, score: s.score });
+    active = esc;
+    escalated = true;
+    return true;
+  };
 
   for (let step = 0; step < maxSteps; step += 1) {
     steps = step + 1;
@@ -381,6 +481,11 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     if (stepText) text = stepText;
 
     if (!calls.length) {
+      // C.2: resposta vazia depois de ferramentas é falha de planejamento; com escalonamento, a próxima chamada vai ao Astra
+      if (router && !text && toolCalls.length > 0 && step + 1 < maxSteps && maybeEscalate(steps, true)) {
+        lastEndedWithTools = true;
+        continue;
+      }
       textEffort = stepEffort ?? null;
       break;
     }
@@ -425,6 +530,10 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
       });
     }
     lastEndedWithTools = true;
+    if (tracker) {
+      tracker.recordRound(settled.map((r) => ({ name: r.name, args: r.args, result: r.result })));
+      if (step + 1 < maxSteps) maybeEscalate(steps, false);
+    }
   }
 
   const closingCall = async (instructions: string, effort: string): Promise<string | null> => {
@@ -446,7 +555,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     if (stop || (!text && lastEndedWithTools)) {
       stop ??= "passos";
       text = (await closingCall(orch.partialInstructions, "low")) ?? "";
-      return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), steps, stop, partial: true, synthesis: null };
+      return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), ...(router ? { routeDecisions: decisions } : {}), steps, stop, partial: true, synthesis: null };
     }
     const target = orch.policy.synthesisEffort;
     if (text && target && toolCalls.length > 0 && textEffort !== target) {
@@ -456,7 +565,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         synthesis = "done";
       } else synthesis = "skipped";
     }
-    return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), steps, stop: null, partial: false, synthesis };
+    return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), ...(router ? { routeDecisions: decisions } : {}), steps, stop: null, partial: false, synthesis };
   }
 
   if (!text && lastEndedWithTools && !signal?.aborted) {
@@ -472,5 +581,5 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     }
   }
 
-  return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), steps };
+  return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), ...(router ? { routeDecisions: decisions } : {}), steps };
 }

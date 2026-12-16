@@ -238,13 +238,33 @@ export function reasoningFor(
   message: string,
   opts?: { isAction?: boolean; highRisk?: boolean },
 ): ReasoningEffort {
-  if (opts?.highRisk || opts?.isAction) return "max";
-  if (TOUCHY.some((k) => norm(message).includes(norm(k)))) return "max";
+  return classifyMessage(message, opts).effort;
+}
+
+/**
+ * C.2 (Router Elástico): categoria estruturada da mensagem, da MESMA escada que decide o esforço (uma fonte só).
+ * O router recebe a categoria daqui e nunca reimplementa a regra; mudar a escada muda os dois juntos.
+ */
+export type MessageCategory = "trivial" | "lookup" | "informativa" | "analitica" | "acao";
+
+export function categoryOf(message: string, opts?: { isAction?: boolean; highRisk?: boolean }): MessageCategory {
+  return classifyMessage(message, opts).category;
+}
+
+/** Classificação única: categoria + esforço. `reasoningFor` e `categoryOf` leem daqui. */
+export function classifyMessage(
+  message: string,
+  opts?: { isAction?: boolean; highRisk?: boolean },
+): { category: MessageCategory; effort: ReasoningEffort } {
+  const r = (category: MessageCategory, effort: ReasoningEffort) => ({ category, effort });
+  if (opts?.isAction) return r("acao", "max");
+  if (opts?.highRisk) return r("analitica", "max");
+  if (TOUCHY.some((k) => norm(message).includes(norm(k)))) return r("analitica", "max");
   // 25/09/2026: montar uma ação (achar imóvel, preparar rascunho) não precisa
   // do topo — a gravação passa por cartão de confirmação. "high" responde bem
   // mais rápido com o mesmo modelo.
   if (looksLikeAction(message)) {
-    return /\b(exclu|apag|delet|remov|cancel)/.test(norm(message)) ? "max" : "high";
+    return r("acao", /\b(exclu|apag|delet|remov|cancel)/.test(norm(message)) ? "max" : "high");
   }
 
   const text = norm(message);
@@ -254,7 +274,7 @@ export function reasoningFor(
   // Saudação solta e afins: só quando a mensagem inteira é isso, para "ok, mas
   // por que a limpeza mudou de dia?" não cair aqui por começar com "ok".
   if (words.length <= 3 && TRIVIAL.map(norm).some((k) => bare === k || bare.startsWith(`${k} `))) {
-    return "low";
+    return r("trivial", "low");
   }
 
   const questions = (message.match(/\?/g) ?? []).length;
@@ -270,11 +290,11 @@ export function reasoningFor(
     coreWords.length <= FACTUAL_MAX_WORDS &&
     core.length <= FACTUAL_MAX_CHARS &&
     FACTUAL_START.some((k) => core.startsWith(norm(k)));
-  if (factual) return "medium";
+  if (factual) return r("lookup", "medium");
   // Julgamento, várias perguntas de uma vez ou um texto longo: é aí que a
   // pessoa realmente escreveu algo que exige pensar.
   // Texto longo sozinho não é motivo para o topo (25/09/2026 — demora).
-  if (deep || questions > 1) return "max";
+  if (deep || questions > 1) return r("analitica", "max");
 
   /**
    * PERGUNTA INFORMATIVA (20/09/2026 — "não pode demorar tanto para responder,
@@ -286,7 +306,7 @@ export function reasoningFor(
    * mão, respondendo em uma fração do tempo. O topo continua sendo o padrão de
    * tudo que DECIDE ou GRAVA algo.
    */
-  return "high";
+  return r("informativa", "high");
 }
 
 /**

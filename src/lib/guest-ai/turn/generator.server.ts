@@ -25,6 +25,7 @@ import {
 } from "@/lib/guest-ai/llm/contracts";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
+import type { CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import { estimateCostUsd, guestFallbackModel, modelSpec } from "@/lib/guest-ai/llm/models";
@@ -165,6 +166,8 @@ export interface TurnGeneratorDeps {
   spentBeforeUsd?: number;
   /** Transporte injetável (testes usam transporte falso; nenhuma chamada externa). */
   provider?: LlmProvider;
+  /** C.2 (só com `GUEST_AI_ROUTER`): circuito por fornecedor, passado ao gateway em cada envio. */
+  breaker?: CircuitBreaker;
   log?: LlmLogger;
   now?: () => number;
   /**
@@ -483,7 +486,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
             cost: deps.cost,
             ...(tools.length > 0 && toolChoice ? { tools, toolChoice } : {}),
           },
-          { provider: deps.provider, log: deps.log },
+          { provider: deps.provider, log: deps.log, ...(deps.breaker ? { breaker: deps.breaker } : {}) },
         );
       // Flash como titular (10/11/2026): já responde em ~2 s; corrida paralela ou segunda tentativa só somaria custo.
       const hedgeId =

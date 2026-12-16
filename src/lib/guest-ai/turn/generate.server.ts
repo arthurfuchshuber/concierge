@@ -88,9 +88,15 @@ import {
   TURN_REASONING_EFFORT,
   turnListingDailyCostUsd,
   selectTurnModel,
+  criticalKindOf,
   type TurnGenerationRequest,
   type TurnWarning,
 } from "./contracts";
+import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
+import { ESCALATE_MIN_MS, initialRoute, ROUTER_ESCALATION_MODEL, ROUTER_POLICY_VERSION, ROUTER_PRIMARY_MODEL } from "@/lib/ai-core/router/policy";
+import { guestStrong } from "@/lib/ai-core/router/signals";
+import { catalogSpec } from "@/lib/ai-core/catalog";
+import { guestRouterEnabled } from "./router-flag";
 import {
   createTurnGenerator,
   TurnGeneratorStop,
@@ -156,6 +162,8 @@ export interface TurnGenerateDeps {
   now?: () => number;
   schedule?: (fn: () => void, ms: number) => () => void;
   env?: Record<string, string | undefined>;
+  /** C.2: circuito por fornecedor (testes injetam um próprio). Padrão: o compartilhado da instância. */
+  breaker?: CircuitBreaker;
   deadlineMs?: number;
   /**
    * Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`
@@ -881,6 +889,26 @@ export async function generateGuestAiTurn(
     // histórico), conhecido só depois que a cadeia lê o histórico; até lá vale o modelo de rotina. Escolhido o
     // modelo, as novas tentativas do turno usam o mesmo.
     let turnModel = selectTurnModel(null, env);
+    /**
+     * C.2 (Router Elástico, chave `GUEST_AI_ROUTER`): Gemini primário; Astra na rota inicial só com incidente/conflito
+     * (mesmo léxico de hoje, `criticalKindOf`), orçamento e circuito; e na 1ª nova tentativa de bloqueio CORRIGÍVEL
+     * (`retryReason`, AJ-04). Desligada (padrão), `GUEST_AI_MODEL` fixado ou `GUEST_AI_MODEL_TIERING=off`: nada aqui
+     * roda e o turno é idêntico ao de antes.
+     */
+    const routerOn = guestRouterEnabled(env) && !deps.generator;
+    const breaker = deps.breaker ?? sharedBreaker;
+    const astraMinMs = () => Math.max(timings.retryMinMs, ESCALATE_MIN_MS);
+    let routedInitial = false;
+    const routeLog = (attempt: number, kind: "inicial" | "nova_tentativa", model: string, reasonCodes: string[], score = 0) => {
+      try {
+        console.info(
+          "[guest-ai-router]",
+          JSON.stringify({ turnId: claimed!.suggestionId, attempt, policy: ROUTER_POLICY_VERSION, kind, model, reasonCodes, score }),
+        );
+      } catch {
+        /* registro nunca derruba o turno */
+      }
+    };
     // Etapa 2.1B · Fase 2: chave do contrato v7 lida UMA vez por turno e repetida em todas as tentativas (sem mistura
     // v6/v7 dentro do turno; desligar vale a partir do turno seguinte). Só "on" exato liga; ausente = desligada.
     const unitRefsV7 = unitRefsV7Enabled(env);
@@ -905,6 +933,7 @@ export async function generateGuestAiTurn(
             loadVision,
             loadToolContext,
             toolHttp: deps.toolHttp,
+            ...(routerOn ? { breaker } : {}),
           });
     let generator = makeGenerator();
     const chainDeps: ChainDeps = {
@@ -930,9 +959,31 @@ export async function generateGuestAiTurn(
       loadCityEvents: ports.loadCityEvents,
       loadLivingDocument: ports.loadLivingDocument,
       generate: (prompt, sg) => {
+        // C.2: rota inicial pelo router (tabela do AJ-01 + orçamento do AJ-03); só uma vez, antes da 1ª chamada
+        if (routerOn && !routedInitial && generator.telemetry().calls === 0) {
+          routedInitial = true;
+          const category = criticalKindOf(currentGuestText(history)) ?? "rotina";
+          const left = remainingMs();
+          const route = initialRoute({
+            strong: guestStrong(category),
+            primary: catalogSpec(ROUTER_PRIMARY_MODEL)!,
+            escalation: catalogSpec(ROUTER_ESCALATION_MODEL)!,
+            canUse: (v) => breaker.canUse(v),
+            // na Guest o Astra exige max(retryMinMs, 25 s) (AJ-03)
+            budgetMs: left >= astraMinMs() ? left : Math.min(left, ESCALATE_MIN_MS - 1),
+          });
+          // sem modelo disponível: segue no primário e o circuito recusa no gateway = falha técnica explícita
+          const wantedModel = route.model?.id ?? ROUTER_PRIMARY_MODEL;
+          routeLog(chainRuns, "inicial", wantedModel, [route.reason, `categoria:${category}`]);
+          if (wantedModel !== turnModel) {
+            turnModel = wantedModel;
+            generator = makeGenerator();
+          }
+          return generator.generate(prompt, sg);
+        }
         // 1ª chamada do turno: com o histórico lido, escolhe o modelo pela criticidade da mensagem do hóspede
         const wanted = selectTurnModel(currentGuestText(history), env);
-        if (wanted !== turnModel && generator.telemetry().calls === 0 && !deps.generator) {
+        if (!routerOn && wanted !== turnModel && generator.telemetry().calls === 0 && !deps.generator) {
           turnModel = wanted;
           generator = makeGenerator();
         }
@@ -1011,6 +1062,11 @@ export async function generateGuestAiTurn(
       if (!seen.includes(reason)) seen.push(reason);
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
+      // C.2 · AJ-04: só a 1ª nova tentativa de bloqueio corrigível troca para o Astra (as seguintes ficam nele)
+      if (routerOn && i === 0 && turnModel === ROUTER_PRIMARY_MODEL && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
+        turnModel = ROUTER_ESCALATION_MODEL;
+        routeLog(chainRuns + 1, "nova_tentativa", turnModel, ["bloqueio_corrigivel", reason]);
+      }
       generator = makeGenerator();
       chainRuns += 1;
       retryUsed = note.slice(0, 120);

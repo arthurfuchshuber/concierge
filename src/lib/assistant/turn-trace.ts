@@ -9,6 +9,7 @@
  * classifica como `interrompido` depois do prazo de segurança, sem nenhuma atualização em massa.
  */
 
+import { capRouteTrace, type RouteTrace } from "@/lib/ai-core/router/policy";
 export const TURN_TRACE_VERSION = 1;
 /** Acima disso um turno sem resposta é tratado como interrompido (prazo da rota + folga). */
 export const TURN_STALE_MS = 360_000;
@@ -34,6 +35,10 @@ export interface ModelCallTrace {
   effort?: string;
   /** Chamada cortada pelo prazo do turno (7.2.2). */
   timedOut?: boolean;
+  /** C.2 (só com o router): modelo da chamada, nível pedido e esforço enviado (AJ-07). */
+  model?: string;
+  level?: string;
+  sentEffort?: string;
 }
 export interface ToolTrace {
   name: string;
@@ -50,6 +55,8 @@ export class TurnTrace {
   /** 7.2.10-A3: trocas para o modelo reserva (de, para, motivo, passo); ausente no rastro quando não houve. */
   readonly reserveSwitches: Array<{ from: string; to: string; reason: string; step: number }> = [];
   model: string | null = null;
+  /** C.2: rastro do router (`meta.turn.route`), só quando a chave `ASSISTANT_AI_ROUTER` está ligada. */
+  route: RouteTrace | null = null;
   knowledgeMs: number | null = null;
   readonly modelCalls: ModelCallTrace[] = [];
   readonly tools: ToolTrace[] = [];
@@ -68,6 +75,7 @@ export class TurnTrace {
         outputTokens: c.outputTokens,
         ...(c.effort ? { effort: c.effort } : {}),
         ...(c.timedOut ? { timedOut: true } : {}),
+        ...(c.level ? { model: c.model, level: c.level, ...(c.sentEffort ? { sentEffort: c.sentEffort } : {}) } : {}),
       });
   }
   tool(t: ToolTrace): void {
@@ -111,6 +119,7 @@ export class TurnTrace {
       effort: this.effort,
       ...(this.engine ? { engine: this.engine } : {}),
       ...(this.reserveSwitches.length ? { reserveSwitches: this.reserveSwitches } : {}),
+      ...(this.route ? { route: capRouteTrace(this.route) } : {}),
       model: this.model,
       knowledgeMs: this.knowledgeMs,
       modelCalls: this.modelCalls,

@@ -8,3 +8,14 @@ export function assistantAgentEngine(env: Record<string, string | undefined> = p
   const v = (env["ASSISTANT_AI_CORE"] ?? "").trim().toLowerCase();
   return v === "on" || v === "1" || v === "true" ? "ai-core" : "legacy";
 }
+
+/**
+ * C.2: chave do Router Elástico do Assistente do Painel. DESLIGADA por padrão; só vale junto com o laço da fundação
+ * comum (`ASSISTANT_AI_CORE`). Ligada, o turno começa no Gemini e escala ao Astra por sinais estruturais. Ligar em
+ * produção é decisão do titular (C.3).
+ */
+export function assistantRouterEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  if (assistantAgentEngine(env) !== "ai-core") return false;
+  const v = (env["ASSISTANT_AI_ROUTER"] ?? "").trim().toLowerCase();
+  return v === "on" || v === "1" || v === "true";
+}

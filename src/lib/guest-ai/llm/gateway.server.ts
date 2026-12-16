@@ -50,6 +50,7 @@ import { failure, isTransient, type ClassifiedError } from "./errors";
 import { estimateTokensFromChars, guestFallbackModel, modelSpec, type ModelSpec } from "./models";
 import { createLovableGatewayProvider } from "./providers/lovable-gateway.server";
 import type { LlmProvider, ProviderOutcome, ProviderRequest, RawUsage } from "./providers/types";
+import { verdictFor, type BreakerPermit, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import { buildLogEvent, defaultLlmLogger, type LlmLogger } from "./telemetry";
 
 export const RETRY_BACKOFF_MS = 250;
@@ -68,6 +69,11 @@ export interface GatewayDeps {
   costLedger?: AiCostLedger;
   /** Relógio de parede em ms (vigência do preço). Padrão `Date.now`. */
   wallClock?: () => number;
+  /**
+   * C.2 (só com `GUEST_AI_ROUTER`): circuito por fornecedor. Cada envio ao provedor pede passagem ANTES do livro de
+   * custos (fornecedor indisponível = nada é aberto nem enviado) e liquida o resultado (AJ-05). Ausente = como antes.
+   */
+  breaker?: CircuitBreaker;
 }
 
 /** Falhas em que o provedor recusou o pedido sem processá-lo: nenhum consumo. */
@@ -468,12 +474,27 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
     const fallbackId = guestFallbackModel(v.spec.id);
     const vFallback = fallbackId ? validateLlmRequest({ ...request, model: fallbackId }) : null;
     let cur: ValidatedRequest = v;
+    // C.2: permissão do circuito da tentativa em curso (liquidada no resultado; o que sobrar sai como "ignore")
+    let permit: BreakerPermit | null = null;
     try {
       while (attempts < v.maxAttempts) {
+        permit?.settle("ignore");
+        permit = null;
         if (deadline.firedReason) {
           // Cancelado/estourado antes de (re)tentar: nada vai à rede.
           lastError = failure(deadline.firedReason === "timeout" ? "timeout" : "aborted");
           break;
+        }
+        if (deps.breaker) {
+          permit = deps.breaker.acquire(cur.spec.vendor);
+          if (!permit) {
+            lastError = failure("provider_unavailable", 503);
+            if (cur === v && vFallback && deps.breaker.canUse(vFallback.spec.vendor)) {
+              cur = vFallback;
+              continue;
+            }
+            break;
+          }
         }
         // preço do catálogo e registro da tentativa ANTES da rede; qualquer recusa aqui encerra sem consumo
         const pricing = pricingFor(cur.spec.provider, cur.spec.id, wallClock());
@@ -523,6 +544,7 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
           outcome = await deadline.race(provider.complete(cur.provider, deadline.controller.signal));
         } catch {
           const reason = deadline.firedReason;
+          permit?.settle(reason === "timeout" ? "fail" : reason === "aborted" ? "ignore" : "fail");
           lastError = failure(reason === "timeout" ? "timeout" : reason === "aborted" ? "aborted" : "network");
           // prazo, cancelamento ou queda sem resposta: não dá para saber o que o provedor processou ⇒ pior caso
           await settle(attemptId, reserved.usd, null, {
@@ -536,6 +558,7 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
           attemptId = null; // já liquidada acima
         }
         requestId = outcome.requestId ?? requestId;
+        permit?.settle(outcome.kind === "ok" ? "ok" : verdictFor(outcome.error.code));
 
         if (outcome.kind === "ok") {
           const text = outcome.text;
@@ -604,6 +627,7 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
         }
       }
     } finally {
+      permit?.settle("ignore");
       deadline.dispose();
     }
     return emit(fail(lastError, telemetryBase(provider.id, cur.spec.id, attempts, usage, cur.spec, requestId)), { ...extraBase, outputChars: 0 });

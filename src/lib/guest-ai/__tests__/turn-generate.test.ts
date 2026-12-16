@@ -1310,3 +1310,132 @@ describe("roteamento por criticidade no turno (02/12/2026)", () => {
     expect(seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
   });
 });
+
+describe("C.2 · Router Elástico na Guest AI (chave GUEST_AI_ROUTER)", () => {
+  const ROUTER = { ...ON, GUEST_AI_ROUTER: "on" };
+  const capture = (outcome: Parameters<typeof fakeProvider>[0] = okJson(v6())) => {
+    const seen: ProviderRequest[] = [];
+    const p = fakeProvider(outcome);
+    const orig = p.complete.bind(p);
+    p.complete = async (req: ProviderRequest, s?: AbortSignal) => {
+      seen.push(req);
+      return orig(req as never, s as never);
+    };
+    return { p, seen };
+  };
+  const withGuestText = (text: string) => {
+    const h = history();
+    if (h.status !== "available") throw new Error("histórico indisponível");
+    const last = h.entries[h.entries.length - 1]!;
+    return { ...h, entries: [...h.entries.slice(0, -1), { ...last, text }] };
+  };
+  const logs = () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, "info").mockImplementation((...a: unknown[]) => {
+      if (a[0] === "[guest-ai-router]") lines.push(String(a[1]));
+    });
+    return { lines: () => lines.map((l) => JSON.parse(l) as Record<string, unknown>), restore: () => spy.mockRestore() };
+  };
+  const openBreaker = async (...vendors: Array<"google" | "openai">) => {
+    const { CircuitBreaker } = await import("@/lib/ai-core/router/breaker");
+    const b = new CircuitBreaker({ onEvent: () => {} });
+    for (const v of vendors) for (let i = 0; i < 3; i++) b.acquire(v)!.settle("fail");
+    return b;
+  };
+
+  it("rotina ⇒ Gemini; incidente ⇒ Astra; log sem texto, com turnId e tentativa", async () => {
+    const l = logs();
+    try {
+      const a = capture();
+      const { CircuitBreaker } = await import("@/lib/ai-core/router/breaker");
+      await generateGuestAiTurn(REQ, deps(a.p, { env: ROUTER, breaker: new CircuitBreaker({ onEvent: () => {} }), ports: ports({ loadHistory: async () => withGuestText("Qual a senha do Wi-Fi?") }) as never }));
+      expect(a.seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
+      const b = capture();
+      const d = deps(b.p, { env: ROUTER, breaker: new CircuitBreaker({ onEvent: () => {} }), ports: ports({ loadHistory: async () => withGuestText("Deu curto-circuito na tomada e saiu fumaça") }) as never });
+      await generateGuestAiTurn(REQ, d);
+      expect(b.seen[0]!.spec.id).toBe(GUEST_AI_DEFAULT_MODEL);
+      expect(d.store.only().result!.gateway.modelId).toBe(GUEST_AI_DEFAULT_MODEL);
+      const [first, second] = l.lines();
+      expect(first).toMatchObject({ attempt: 1, policy: "c2.v1", kind: "inicial", model: GUEST_AI_RESERVE_MODEL, reasonCodes: ["padrao", "categoria:rotina"] });
+      expect(second).toMatchObject({ kind: "inicial", model: GUEST_AI_DEFAULT_MODEL, reasonCodes: ["forte", "categoria:incidente"] });
+      expect(typeof second!["turnId"]).toBe("string");
+      expect(JSON.stringify(l.lines())).not.toMatch(/curto|fumaça|Wi-Fi/);
+    } finally {
+      l.restore();
+    }
+  });
+
+  it("incidente com o circuito do Astra aberto ⇒ Gemini (breaker_open:openai)", async () => {
+    const l = logs();
+    try {
+      const { p, seen } = capture();
+      const breaker = await openBreaker("openai");
+      await generateGuestAiTurn(REQ, deps(p, { env: ROUTER, breaker, ports: ports({ loadHistory: async () => withGuestText("Cheiro de gás na cozinha") }) as never }));
+      expect(seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
+      expect(l.lines()[0]).toMatchObject({ reasonCodes: ["breaker_open:openai", "categoria:incidente"] });
+    } finally {
+      l.restore();
+    }
+  });
+
+  it("os dois circuitos abertos ⇒ falha técnica explícita, sem nenhum envio ao provedor", async () => {
+    const l = logs();
+    try {
+      const { p, seen } = capture();
+      const breaker = await openBreaker("google", "openai");
+      const d = deps(p, { env: ROUTER, breaker });
+      const r = await generateGuestAiTurn(REQ, d);
+      expect(r).toMatchObject({ status: "stored", state: "generation_failed" });
+      expect(seen).toHaveLength(0);
+      expect(l.lines()[0]).toMatchObject({ reasonCodes: ["ambos_indisponiveis", "categoria:rotina"] });
+    } finally {
+      l.restore();
+    }
+  });
+
+  it("bloqueio corrigível na 1ª tentativa (Gemini) ⇒ a nova tentativa vai ao Astra (AJ-04)", async () => {
+    const l = logs();
+    try {
+      const early = v6({ reply: "Pode entrar às 10h.", commitments: ["entrada às 10h"], commitmentKinds: ["early_checkin"], groundedOn: ["ctx:entrada_antecipada"] });
+      const { p, seen } = capture((n) => (n === 1 ? okJson(early) : okJson(v6())));
+      const { CircuitBreaker } = await import("@/lib/ai-core/router/breaker");
+      const d = deps(p, { env: ROUTER, breaker: new CircuitBreaker({ onEvent: () => {} }) });
+      await generateGuestAiTurn(REQ, d);
+      expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_RESERVE_MODEL, GUEST_AI_DEFAULT_MODEL]);
+      expect(l.lines()[1]).toMatchObject({ attempt: 2, kind: "nova_tentativa", model: GUEST_AI_DEFAULT_MODEL });
+      expect((l.lines()[1]!["reasonCodes"] as string[])[0]).toBe("bloqueio_corrigivel");
+    } finally {
+      l.restore();
+    }
+  });
+
+  it("a mesma recusa com a chave desligada repete no Gemini (comportamento anterior)", async () => {
+    const early = v6({ reply: "Pode entrar às 10h.", commitments: ["entrada às 10h"], commitmentKinds: ["early_checkin"], groundedOn: ["ctx:entrada_antecipada"] });
+    const { p, seen } = capture((n) => (n === 1 ? okJson(early) : okJson(v6())));
+    await generateGuestAiTurn(REQ, deps(p));
+    expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_RESERVE_MODEL, GUEST_AI_RESERVE_MODEL]);
+  });
+
+  it("credencial no contexto (D9) nunca escala: recusa antes do Gateway", async () => {
+    const { p, seen } = capture();
+    const { CircuitBreaker } = await import("@/lib/ai-core/router/breaker");
+    const leaky = ctx({ credentials: { lockCode: SECRET_CANARY } } as never);
+    await generateGuestAiTurn(REQ, deps(p, { env: ROUTER, breaker: new CircuitBreaker({ onEvent: () => {} }), ports: ports({ loadContext: async () => leaky }) as never }));
+    expect(seen).toHaveLength(0);
+  });
+
+  it("falha técnica do provedor não escala e conta no circuito do fornecedor, por envio", async () => {
+    const { CircuitBreaker } = await import("@/lib/ai-core/router/breaker");
+    const breaker = new CircuitBreaker({ onEvent: () => {} });
+    const { p, seen } = capture({ kind: "error", error: { code: "provider_unavailable", retryable: true, httpStatus: 503 }, usage: null, requestId: null } as never);
+    await generateGuestAiTurn(REQ, deps(p, { env: ROUTER, breaker }));
+    // falha técnica nunca escala: nenhum envio ao Astra
+    expect(seen.some((s) => s.spec.id === GUEST_AI_DEFAULT_MODEL)).toBe(false);
+    expect(seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
+    // cada envio ao Gemini contou; com 3 ou mais o circuito do Google abre e o do OpenAI fica como estava
+    const googleSends = seen.filter((s) => s.spec.vendor === "google").length;
+    expect(googleSends).toBeGreaterThan(0);
+    expect(breaker.state("openai")).toBe("closed");
+    if (googleSends >= 3) expect(breaker.state("google")).toBe("open");
+  });
+});
