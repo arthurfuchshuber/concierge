@@ -169,7 +169,7 @@ export const getAccessSetup = createServerFn({ method: "POST" })
     const [{ data: raw }, owner] = await Promise.all([
       db.from("property_listing_raw_data").select("normalized").eq("property_id", p.id).maybeSingle(),
       p.owner_contact_id
-        ? db.from("property_owners").select("name, trade_name").eq("id", p.owner_contact_id).maybeSingle()
+        ? db.from("property_owners").select("name, trade_name").eq("id", p.owner_contact_id).eq("account_owner_id", context.userId).maybeSingle()
         : Promise.resolve({ data: null }),
     ]);
     const { airbnbCategoryOf, methodFromAirbnbCategory, cityLabel } = await import("@/lib/onboarding.server");

@@ -296,7 +296,11 @@ export const updateMemberPermission = createServerFn({ method: "POST" })
       }
     }
 
-    const { error } = await supabase
+    // Gravação só pelo servidor, depois das conferências acima (membro ativo da conta, trava do plano):
+    // a escrita direta na tabela pulava a trava do plano. Continua valendo só para o titular.
+    if (userId !== ownerId) throw new Error("Somente o titular da conta pode alterar permissões da equipe.");
+    const { supabaseAdmin: permDb } = await import("@/integrations/supabase/client.server");
+    const { error } = await permDb
       .from("account_member_permissions")
       .upsert(rowsToUpsert as never, { onConflict: "owner_id,member_user_id,permission" });
     if (error) throw new Error(error.message);

@@ -23,7 +23,7 @@ export const getMyProfile = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     if (profile?.avatar_url) {
       const { freshAvatarUrl } = await import("@/lib/avatar-url.server");
-      profile.avatar_url = await freshAvatarUrl(supabaseAdmin as never, profile.avatar_url);
+      profile.avatar_url = await freshAvatarUrl(supabaseAdmin as never, profile.avatar_url, ownerId);
     }
     if (authError) throw new Error("Não foi possível carregar os dados de acesso desta conta.");
     // Titular de empresa = quem não entrou apenas como membro de outra conta
@@ -173,7 +173,7 @@ export const uploadMyAvatar = createServerFn({ method: "POST" })
     if (upErr) throw new Error(upErr.message);
     const { data: signed, error: signErr } = await supabaseAdmin.storage
       .from("avatars")
-      .createSignedUrl(path, 60 * 60); // curto: leitura sempre reassina (avatar-url.server.ts)
+      .createSignedUrl(path, 15 * 60); // curto: leitura sempre reassina (avatar-url.server.ts)
     if (signErr) throw new Error(signErr.message);
     const url = signed.signedUrl;
     const { error: profErr } = await supabaseAdmin

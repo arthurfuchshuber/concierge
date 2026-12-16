@@ -33,6 +33,9 @@ import { useRestorableState } from "@/lib/window-restore";
  *     "Movida para o checkout de dd/mm" (ou "· checkout do dia").
  */
 
+/** Links das fotos e vídeos do relato: 15 min (quem perde o acesso não segue vendo por uma hora). */
+const MEDIA_LINK_TTL_S = 15 * 60;
+
 const CAT_LABEL: Record<TaskCategory, string> = {
   maintenance: "Manutenção",
   financial: "Financeiro",
@@ -172,7 +175,7 @@ function CleaningPendenciesWindow({
       );
       const out: Array<{ url: string; video: boolean }> = [];
       for (const r of rows) {
-        const { data: signed } = await supabase.storage.from("reservation-records").createSignedUrl(r.storage_path!, 3600);
+        const { data: signed } = await supabase.storage.from("reservation-records").createSignedUrl(r.storage_path!, MEDIA_LINK_TTL_S);
         if (signed?.signedUrl) out.push({ url: signed.signedUrl, video: (r.mime ?? "").startsWith("video/") });
       }
       return out;
@@ -479,7 +482,7 @@ function useTaskOrigin(taskId: string) {
       const img = rows.find((r) => r.storage_path && (r.mime ?? "").startsWith("image/"));
       let photo: string | null = null;
       if (img?.storage_path) {
-        const { data: signed } = await supabase.storage.from("reservation-records").createSignedUrl(img.storage_path, 3600);
+        const { data: signed } = await supabase.storage.from("reservation-records").createSignedUrl(img.storage_path, MEDIA_LINK_TTL_S);
         photo = signed?.signedUrl ?? null;
       }
       return { author, photo, photoAt: (img as { created_at?: string | null } | undefined)?.created_at ?? null };

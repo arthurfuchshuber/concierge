@@ -4,7 +4,7 @@
  * e curta: um link repassado deixa de funcionar em pouco tempo, inclusive
  * depois que o acesso da pessoa é revogado.
  */
-export const AVATAR_LINK_TTL_S = 60 * 60; // 1 hora
+export const AVATAR_LINK_TTL_S = 15 * 60; // 15 minutos
 
 type StorageAdmin = {
   storage: { from: (b: string) => { createSignedUrl: (p: string, s: number) => Promise<{ data: { signedUrl: string } | null; error: unknown }> } };
@@ -16,9 +16,18 @@ export function avatarPathFromUrl(stored: string | null | undefined): string | n
   return m?.[1] ? decodeURIComponent(m[1]) : null;
 }
 
-export async function freshAvatarUrl(admin: StorageAdmin, stored: string | null | undefined): Promise<string | null> {
+/**
+ * `ownerId` = dono do perfil. A coluna `avatar_url` é gravável pela própria pessoa, então só se
+ * assina arquivo da pasta DELA (`<ownerId>/…`); caminho de outra pasta devolve `null`.
+ */
+export async function freshAvatarUrl(
+  admin: StorageAdmin,
+  stored: string | null | undefined,
+  ownerId: string,
+): Promise<string | null> {
   const path = avatarPathFromUrl(stored);
   if (!path) return stored ?? null;
+  if (!ownerId || path.includes("..") || !path.startsWith(`${ownerId}/`)) return null;
   const { data, error } = await admin.storage.from("avatars").createSignedUrl(path, AVATAR_LINK_TTL_S);
   return error || !data ? null : data.signedUrl;
 }

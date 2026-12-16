@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ACTION_BAR, ACTION_SEGMENT } from "@/components/dashboard/panel-chrome";
 import { supabase } from "@/integrations/supabase/client";
+import { mustChangePasswordFromMetadata } from "@/lib/password-change-gate";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Check, Eye, EyeOff, Loader2, Lock } from "lucide-react";
@@ -45,11 +46,11 @@ export function ForcePasswordChangeDialog() {
     void (async () => {
       const { data } = await supabase.auth.getUser();
       if (!active) return;
-      setRequired(data.user?.user_metadata?.["must_change_password"] === true);
+      setRequired(mustChangePasswordFromMetadata(data.user));
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") return setRequired(false);
-      setRequired(session?.user?.user_metadata?.["must_change_password"] === true);
+      setRequired(mustChangePasswordFromMetadata(session?.user));
     });
     return () => {
       active = false;
@@ -64,11 +65,20 @@ export function ForcePasswordChangeDialog() {
     if (pwd !== confirm) return setError("As senhas não são iguais.");
     setSaving(true);
     try {
-      const { error: err } = await supabase.auth.updateUser({
-        password: pwd,
-        data: { must_change_password: false },
+      // The flag lives where only the server writes: the server saves the new password and clears it.
+      const { data: sess } = await supabase.auth.getSession();
+      const res = await fetch("/api/complete-password-change", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${sess.session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({ password: pwd }),
       });
-      if (err) throw new Error(err.message);
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? "Tente de novo em instantes.");
+      }
       // The server refuses every call while the token still carries the flag: renew the token,
       // then reload what was refused behind this screen.
       await supabase.auth.refreshSession();
@@ -79,9 +89,7 @@ export function ForcePasswordChangeDialog() {
       setConfirm("");
     } catch (err) {
       setError(
-        (err as Error).message.includes("different from the old")
-          ? "A nova senha precisa ser diferente da senha provisória."
-          : `Não foi possível salvar a senha: ${(err as Error).message}`,
+        `Não foi possível salvar a senha: ${(err as Error).message}`,
       );
     } finally {
       setSaving(false);

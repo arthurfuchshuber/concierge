@@ -215,6 +215,9 @@ export async function writeSubjectPermission(
   ctx: Ctx & { targetUserId: string; slug: string; level: AccessLevel },
 ) {
   const tenantId = await resolveTenant(ctx);
+  if (ctx.targetUserId === ctx.userId && ctx.userId !== tenantId) {
+    throw new Error("Você não pode alterar as suas próprias permissões. Peça ao titular da conta.");
+  }
   const subject = await assertManageable(ctx, tenantId, ctx.targetUserId);
   const actor = await profilesFor([ctx.userId]);
   return setSubjectPermission({
@@ -367,6 +370,9 @@ export async function writeUserProperty(
   ctx: Ctx & { targetUserId: string; propertyId: string; assigned: boolean },
 ) {
   const tenantId = await resolveTenant(ctx);
+  if (ctx.targetUserId === ctx.userId && ctx.userId !== tenantId) {
+    throw new Error("Você não pode alterar as suas próprias permissões. Peça ao titular da conta.");
+  }
   const subject = await assertManageable(ctx, tenantId, ctx.targetUserId);
   if (subject.isOwner) {
     throw new Error("O titular da conta já possui acesso a todos os imóveis.");

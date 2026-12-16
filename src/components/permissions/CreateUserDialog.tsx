@@ -31,13 +31,11 @@ export function CreateUserDialog() {
   const mutation = useMutation({
     mutationFn: () => invite({ data: { email, role: "agent" as const } }),
     onSuccess: (res) => {
-      const r = res as { emailSent?: boolean; existingUser?: boolean };
+      const r = res as { emailSent?: boolean };
       toast.success(
-        r?.existingUser
-          ? "Convite criado. A pessoa verá o aviso para aceitar assim que entrar no painel."
-          : r?.emailSent
-            ? "Convite enviado por e-mail. Assim que a pessoa aceitar, você já pode liberar as áreas."
-            : "Convite criado, mas o e-mail não saiu. Use “Reenviar” para tentar de novo.",
+        r?.emailSent
+          ? "Convite enviado por e-mail. Assim que a pessoa aceitar, você já pode liberar as áreas."
+          : "Convite criado, mas o e-mail não saiu. Use “Reenviar” para tentar de novo.",
       );
       qc.invalidateQueries({ queryKey: ["permission-center-overview"] });
       qc.invalidateQueries({ queryKey: ["permission-center-audit"] });

@@ -74,6 +74,13 @@ async function assertCenterWrite(
   };
 }
 
+export const SELF_PERMISSION_MESSAGE = "Você não pode alterar as suas próprias permissões. Peça ao titular da conta.";
+
+/** Ninguém muda o próprio acesso (papel, permissão, imóveis, situação); o titular já tem tudo. */
+function assertNotSelf(ctx: CenterWriteContext, targetUserId: string) {
+  if (targetUserId === ctx.actorId && ctx.actorId !== ctx.tenantId) throw new Error(SELF_PERMISSION_MESSAGE);
+}
+
 /** O alvo precisa pertencer ao mesmo tenant do executor. */
 async function assertSameTenant(tenantId: string, targetUserId: string) {
   if (targetUserId === tenantId) return "owner";
@@ -170,6 +177,7 @@ export async function updateCenterUserRole(
   if (input.role === "owner" && ctx.actorId !== ctx.tenantId) {
     throw new Error("Somente o titular da conta pode conceder o papel de titular.");
   }
+  assertNotSelf(ctx, input.targetUserId);
   const previousRole = await assertSameTenant(ctx.tenantId, input.targetUserId);
 
 
@@ -196,6 +204,7 @@ export async function removeCenterUserRole(
 ): Promise<MutationResult> {
   const ctx = await assertCenterWrite(actorId);
   if (input.targetUserId === ctx.tenantId) throw new Error("O papel do titular da conta não pode ser removido.");
+  assertNotSelf(ctx, input.targetUserId);
   const previousRole = await assertSameTenant(ctx.tenantId, input.targetUserId);
 
   const client = await db();
@@ -221,6 +230,7 @@ export async function setCenterUserStatus(
 ): Promise<MutationResult> {
   const ctx = await assertCenterWrite(actorId);
   if (input.targetUserId === ctx.tenantId) throw new Error("O titular da conta não pode ser inativado.");
+  assertNotSelf(ctx, input.targetUserId);
   await assertSameTenant(ctx.tenantId, input.targetUserId);
 
   const client = await db();
@@ -249,6 +259,7 @@ export async function removeCenterUser(
 ): Promise<MutationResult> {
   const ctx = await assertCenterWrite(actorId);
   if (input.targetUserId === ctx.tenantId) throw new Error("O titular da conta não pode ser removido.");
+  assertNotSelf(ctx, input.targetUserId);
   await assertSameTenant(ctx.tenantId, input.targetUserId);
 
   const client = await db();
@@ -299,6 +310,7 @@ export async function grantCenterPermission(
   const scopeType = input.scopeType ?? "TENANT";
   if (!SCOPE_TYPES.includes(scopeType)) throw new Error("Escopo inválido.");
   const ctx = await assertCenterWrite(actorId, { scopeType, scopeId: input.scopeId ?? null });
+  assertNotSelf(ctx, input.targetUserId);
   await assertSameTenant(ctx.tenantId, input.targetUserId);
 
   const nodeId = await nodeIdOf(input.namespace);
@@ -342,6 +354,7 @@ export async function revokeCenterPermission(
   input: { targetUserId: string; assignmentId: string },
 ): Promise<MutationResult> {
   const ctx = await assertCenterWrite(actorId);
+  assertNotSelf(ctx, input.targetUserId);
   await assertSameTenant(ctx.tenantId, input.targetUserId);
 
   const assignments = await permissionRepository.listAssignments(ctx.tenantId, input.targetUserId);
@@ -407,6 +420,7 @@ export async function setCenterAllProperties(
   input: { targetUserId: string; all: boolean },
 ): Promise<MutationResult> {
   const ctx = await assertCenterWrite(actorId);
+  assertNotSelf(ctx, input.targetUserId);
   await assertSameTenant(ctx.tenantId, input.targetUserId);
   if (input.targetUserId === ctx.tenantId) {
     return { ok: true, message: "O titular da conta já atende todas as residências." };
@@ -445,6 +459,7 @@ export async function setCenterPropertyScope(
   input: { targetUserId: string; propertyId: string; assigned: boolean },
 ): Promise<MutationResult> {
   const ctx = await assertCenterWrite(actorId, { scopeType: "PROPERTY", scopeId: input.propertyId });
+  assertNotSelf(ctx, input.targetUserId);
   await assertSameTenant(ctx.tenantId, input.targetUserId);
 
   const client = await db();

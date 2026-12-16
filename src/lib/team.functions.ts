@@ -145,7 +145,6 @@ export const inviteTeamMember = createServerFn({ method: "POST" })
         id: inserted.id,
         emailSent: true,
         autoAccepted: false,
-        existingUser: !!existingUserId,
       };
 
     } catch (e) {
@@ -155,7 +154,6 @@ export const inviteTeamMember = createServerFn({ method: "POST" })
         id: inserted.id,
         emailSent: false,
         autoAccepted: false,
-        existingUser: !!existingUserId,
         emailError: (e as Error).message,
       };
     }
@@ -225,7 +223,7 @@ export const resendTeamInvite = createServerFn({ method: "POST" })
       expiresAt: newExpiry,
       inviteId: inv.id as string,
     });
-    return { ok: true, autoAccepted: false, existingUser: !!existingUserId, emailSent: true };
+    return { ok: true, autoAccepted: false, emailSent: true };
 
 
 

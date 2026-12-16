@@ -1,3 +1,4 @@
+import { mustChangePasswordFromMetadata, PASSWORD_CHANGE_REQUIRED_MESSAGE } from "@/lib/password-change-gate";
 import { createServerFn } from "@tanstack/react-start";
 import { carryServerRoutes, type StoredRouteRow } from "@/lib/route-distance";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -235,8 +236,8 @@ export const listMyProperties = createServerFn({ method: "GET" })
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "imoveis.read");
     {
-      const meta = (context as { claims?: { user_metadata?: Record<string, unknown> } }).claims?.user_metadata;
-      if (meta?.["must_change_password"] === true) throw new Error("Troque a senha temporária antes de continuar.");
+      const claims = (context as { claims?: { user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> } }).claims;
+      if (mustChangePasswordFromMetadata(claims)) throw new Error(PASSWORD_CHANGE_REQUIRED_MESSAGE);
     }
     // CRÍTICO: filtrar explicitamente por owner_id do próprio usuário.
     // Sem este filtro, a RLS `user_can_access_property` também autoriza
@@ -296,8 +297,8 @@ export const listMyPropertiesBrief = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { userId } = context;
     {
-      const meta = (context as { claims?: { user_metadata?: Record<string, unknown> } }).claims?.user_metadata;
-      if (meta?.["must_change_password"] === true) throw new Error("Troque a senha temporária antes de continuar.");
+      const claims = (context as { claims?: { user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> } }).claims;
+      if (mustChangePasswordFromMetadata(claims)) throw new Error(PASSWORD_CHANGE_REQUIRED_MESSAGE);
     }
     const { data, error } = await context.supabase
       .from("properties")

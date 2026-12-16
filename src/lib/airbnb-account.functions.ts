@@ -319,7 +319,9 @@ export const listAirbnbAccounts = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
     const { listAccounts } = await import("@/lib/airbnb-accounts.server");
-    return listAccounts(admin, accountId);
+    const { hasMemberPermission } = await import("@/lib/member-permissions.server");
+    const claim = await hasMemberPermission(context.supabase as never, context.userId, accountId, "clients_manage");
+    return listAccounts(admin, accountId, claim);
   });
 
 /** "Conectar conta": devolve o endereço do IFrame da Channex onde a pessoa autoriza o Airbnb. */
@@ -840,6 +842,12 @@ export const syncAirbnbPair = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
+    {
+      // A permissão precisa valer NA CONTA ESCOLHIDA: `enforce` abaixo resolve a conta da própria
+      // pessoa, então sozinho deixava usar a permissão de uma conta para gravar em outra.
+      const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+      await requireMemberPermission(context.supabase as never, context.userId, accountId, "clients_manage");
+    }
     if (data.propertyId) {
       const { enforce } = await import("@/lib/permissions/permission.enforce.server");
       await enforce(context.userId, "stakeholders.vinculo-imovel", { propertyId: data.propertyId });

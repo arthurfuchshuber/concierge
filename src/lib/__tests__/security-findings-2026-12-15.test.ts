@@ -17,6 +17,21 @@ describe("temporary password gate (server)", () => {
     expect(mustChangePasswordFromAuthHeader(null)).toBe(false);
     expect(mustChangePasswordFromAuthHeader("Bearer garbage")).toBe(false);
   });
+  it("the mark only the server writes is enough, and editing the personal one never opens the gate", () => {
+    expect(mustChangePasswordFromAuthHeader(token({ app_metadata: { must_change_password: true } }))).toBe(true);
+    expect(
+      mustChangePasswordFromAuthHeader(
+        token({ app_metadata: { must_change_password: true }, user_metadata: { must_change_password: false } }),
+      ),
+    ).toBe(true);
+  });
+  it("the dialog never clears the mark by itself", () => {
+    const dialog = read("src/components/admin/ForcePasswordChangeDialog.tsx");
+    expect(dialog).not.toContain("must_change_password: false");
+    expect(dialog).toContain("/api/complete-password-change");
+    const route = read("src/routes/api/complete-password-change.ts");
+    expect(route).toMatch(/updateUserById\(userId, \{\s*password,/);
+  });
   it("is mounted for every server function", () => {
     expect(read("src/start.ts")).toMatch(/functionMiddleware: \[[^\]]*requirePasswordChanged/);
   });
@@ -80,5 +95,63 @@ describe("only the host returns a task to the provider", () => {
     const body = src.slice(src.indexOf("export const returnTaskToProvider ="), src.indexOf("// ----- Criar -----"));
     expect(body).toContain('"operation_edit"');
     expect(body.indexOf("Sem permissão para esta ação.")).toBeLessThan(body.indexOf("provider_report_status: null"));
+  });
+});
+
+describe("security pass 3 (16/12/2026)", () => {
+  it("a reservation code never opens a PIN-protected guide without the PIN proof", () => {
+    const src = read("src/lib/guide.functions.ts");
+    const fn = src.slice(src.indexOf("export const revealGuideAccessCodes"));
+    expect(fn.indexOf('verifyPinCookie(\n          "pin"')).toBeGreaterThan(0);
+    expect(fn.indexOf('verifyPinCookie(\n          "pin"')).toBeLessThan(fn.indexOf("lookupReservationByCode"));
+  });
+  it("profile photos are signed only inside the profile owner's folder, for 15 minutes", async () => {
+    const { freshAvatarUrl, AVATAR_LINK_TTL_S } = await import("@/lib/avatar-url.server");
+    const asked: string[] = [];
+    const admin = {
+      storage: {
+        from: () => ({
+          createSignedUrl: async (p: string) => {
+            asked.push(p);
+            return { data: { signedUrl: `signed:${p}` }, error: null };
+          },
+        }),
+      },
+    };
+    const mine = "https://x/storage/v1/object/sign/avatars/u1/avatar-1.png?token=a";
+    const other = "https://x/storage/v1/object/sign/avatars/u2/avatar-9.png?token=a";
+    expect(await freshAvatarUrl(admin, mine, "u1")).toBe("signed:u1/avatar-1.png");
+    expect(await freshAvatarUrl(admin, other, "u1")).toBeNull();
+    expect(await freshAvatarUrl(admin, "https://x/storage/v1/object/sign/avatars/u1/../u2/a.png", "u1")).toBeNull();
+    expect(asked).toEqual(["u1/avatar-1.png"]);
+    expect(AVATAR_LINK_TTL_S).toBe(900);
+  });
+  it("nobody edits their own permissions in the permission center", () => {
+    const src = read("src/lib/permissions/permission.center.mutations.server.ts");
+    const calls = src.split("await assertSameTenant(ctx.tenantId, input.targetUserId);").length - 1;
+    expect(calls).toBeGreaterThan(0);
+    expect(src.split("assertNotSelf(ctx, input.targetUserId);").length - 1).toBe(calls);
+    expect(src).toContain("targetUserId === ctx.actorId && ctx.actorId !== ctx.tenantId");
+  });
+  it("team permissions are written by the server after the plan check, never straight by the browser session", () => {
+    const src = read("src/lib/member-permissions.functions.ts");
+    const fn = src.slice(src.indexOf("export const updateMemberPermission"), src.indexOf("export const getMyPermissions"));
+    expect(fn).toContain("await permDb");
+    expect(fn).not.toMatch(/await supabase\s*\.from\("account_member_permissions"\)\s*\.upsert/);
+  });
+  it("invites never tell the inviter whether the e-mail already has an account", () => {
+    const src = read("src/lib/team.functions.ts");
+    expect(src).not.toMatch(/return \{[^}]*existingUser:/);
+  });
+  it("importing a listing checks the permission in the chosen account, and only connection managers claim accounts", () => {
+    const src = read("src/lib/airbnb-account.functions.ts");
+    const pair = src.slice(src.indexOf("export const syncAirbnbPair"), src.indexOf("export const setAirbnbListingActive"));
+    expect(pair.indexOf('accountId, "clients_manage"')).toBeGreaterThan(0);
+    expect(pair.indexOf('accountId, "clients_manage"')).toBeLessThan(pair.indexOf("createFromListing("));
+    expect(src).toContain("listAccounts(admin, accountId, claim)");
+  });
+  it("private media links last 15 minutes", () => {
+    expect(read("src/components/dashboard/CleaningPendencies.tsx")).not.toMatch(/createSignedUrl\([^)]*3600\)/);
+    expect(read("src/lib/assistant/tools-readonly.server.ts")).not.toMatch(/createSignedUrls\(paths, 3600\)/);
   });
 });

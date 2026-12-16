@@ -26,6 +26,7 @@ import { Route as TermosRouteImport } from './routes/termos'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as ApiAssistantStreamRouteImport } from './routes/api/assistant-stream'
+import { Route as ApiCompletePasswordChangeRouteImport } from './routes/api/complete-password-change'
 import { Route as ApiFiscalConnectionRouteImport } from './routes/api/fiscal-connection'
 import { Route as GSlugRouteImport } from './routes/g.$slug'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -180,6 +181,12 @@ const ApiAssistantStreamRoute = ApiAssistantStreamRouteImport.update({
   path: '/api/assistant-stream',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCompletePasswordChangeRoute =
+  ApiCompletePasswordChangeRouteImport.update({
+    id: '/api/complete-password-change',
+    path: '/api/complete-password-change',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiFiscalConnectionRoute = ApiFiscalConnectionRouteImport.update({
   id: '/api/fiscal-connection',
   path: '/api/fiscal-connection',
@@ -582,6 +589,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
+  '/api/complete-password-change': typeof ApiCompletePasswordChangeRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
   '/g/$slug': typeof GSlugRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -667,6 +675,7 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
+  '/api/complete-password-change': typeof ApiCompletePasswordChangeRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/acomodacoes': typeof AuthenticatedAdminAcomodacoesRoute
@@ -753,6 +762,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
+  '/api/complete-password-change': typeof ApiCompletePasswordChangeRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
   '/g/$slug': typeof GSlugRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -841,6 +851,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin'
     | '/api/assistant-stream'
+    | '/api/complete-password-change'
     | '/api/fiscal-connection'
     | '/g/$slug'
     | '/.lovable/oauth/consent'
@@ -926,6 +937,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/.well-known/oauth-protected-resource'
     | '/api/assistant-stream'
+    | '/api/complete-password-change'
     | '/api/fiscal-connection'
     | '/.lovable/oauth/consent'
     | '/admin/acomodacoes'
@@ -1011,6 +1023,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/admin'
     | '/api/assistant-stream'
+    | '/api/complete-password-change'
     | '/api/fiscal-connection'
     | '/g/$slug'
     | '/.lovable/oauth/consent'
@@ -1098,6 +1111,7 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAssistantStreamRoute: typeof ApiAssistantStreamRoute
+  ApiCompletePasswordChangeRoute: typeof ApiCompletePasswordChangeRoute
   ApiFiscalConnectionRoute: typeof ApiFiscalConnectionRoute
   GSlugRoute: typeof GSlugRouteWithChildren
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -1260,6 +1274,13 @@ declare module '@tanstack/react-router' {
       path: '/api/assistant-stream'
       fullPath: '/api/assistant-stream'
       preLoaderRoute: typeof ApiAssistantStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/complete-password-change': {
+      id: '/api/complete-password-change'
+      path: '/api/complete-password-change'
+      fullPath: '/api/complete-password-change'
+      preLoaderRoute: typeof ApiCompletePasswordChangeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/fiscal-connection': {
@@ -1862,6 +1883,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAssistantStreamRoute: ApiAssistantStreamRoute,
+  ApiCompletePasswordChangeRoute: ApiCompletePasswordChangeRoute,
   ApiFiscalConnectionRoute: ApiFiscalConnectionRoute,
   GSlugRoute: GSlugRouteWithChildren,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

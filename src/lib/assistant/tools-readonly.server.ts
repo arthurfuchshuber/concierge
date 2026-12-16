@@ -639,7 +639,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           const storage = (ctx.supabase as any).storage;
           const { data: signed } = await storage
             .from("reservation-records")
-            .createSignedUrls(paths, 3600);
+            .createSignedUrls(paths, 15 * 60); // 15 min: link repassado expira logo
           for (const s of (signed ?? []) as Array<{
             path: string | null;
             signedUrl: string | null;

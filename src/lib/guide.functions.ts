@@ -472,7 +472,7 @@ export const revealGuideAccessCodes = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("properties")
-      .select("id, tagline, access_codes_pin, wifi_password, lock_code, gate_code, address, address_note, maps_url, garage_maps_url, lat, lng, apartment_number, apartment_floor, checkin_instructions, gate_instructions, gate_video_url, lock_instructions, lock_video_url")
+      .select("id, tagline, access_mode, pin_code, pin_expires_at, access_codes_pin, wifi_password, lock_code, gate_code, address, address_note, maps_url, garage_maps_url, lat, lng, apartment_number, apartment_floor, checkin_instructions, gate_instructions, gate_video_url, lock_instructions, lock_video_url")
       .eq("slug", data.slug)
       .eq("published", true);
     if (data.property_id) q = q.eq("id", data.property_id);
@@ -480,6 +480,21 @@ export const revealGuideAccessCodes = createServerFn({ method: "POST" })
     if (!prop) return empty;
 
     const guestAccess = await import("@/lib/guest-access.server");
+    // Guia protegido por PIN: o código de reserva sozinho não basta. Vale a mesma prova de
+    // `getPublicGuide` (cookie assinado do PIN, dentro da validade).
+    {
+      const g = prop as { access_mode?: string | null; pin_code?: string | null; pin_expires_at?: string | null };
+      if (g.access_mode === "pin") {
+        if (g.pin_expires_at && new Date(g.pin_expires_at) < new Date()) return empty;
+        const pinOk = await guestAccess.verifyPinCookie(
+          "pin",
+          prop.id as string,
+          g.pin_code ?? null,
+          getCookie(guestAccess.pinCookieName("pin", prop.id as string)) ?? null,
+        );
+        if (!pinOk) return empty;
+      }
+    }
     // Guia sem código de reserva: nada a liberar aqui (segue a regra antiga).
     if (!guestAccess.isReservationGated(prop as never)) return empty;
     const res = await guestAccess.lookupReservationByCode(data.slug, prop.id as string, data.code);
