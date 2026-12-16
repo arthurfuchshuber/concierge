@@ -4456,7 +4456,7 @@ sb3a_alcmp as (
   select coalesce(o.id, c.id) as id, coalesce(o.modo, c.modo) as modo,
          bool_and(o.ord is not null and c.ord is not null and o.assin collate "C" = c.assin collate "C" and o.tok collate "C" = c.tok collate "C") as iguais,
          bool_and(o.ord is not null and c.ord is not null and o.assin collate "C" = c.assin collate "C"
-                  and (o.tok collate "C" = c.tok collate "C" or c.tok collate "C" = case when o.tok like '--%' then '-- comentário omitido'
+                  and (o.tok collate "C" = c.tok collate "C" or c.tok collate "C" = case when o.tok collate "C" like '--%' then '-- comentário omitido'
                                                      else '/* comentário omitido */' end)) as r19
   from (select x.id, x.modo, x.ord, x.assin, x.tok from sb3a_alcm x where x.lado = 'o' offset 0) o
   full join (select x.id, x.modo, x.ord, x.assin, x.tok from sb3a_alcm x where x.lado = 'c' offset 0) c

@@ -109,7 +109,8 @@ def copia_alin():
     # cópia sb3a_*; o [A] da E2 não é tocado
     for x, y, n in (("o.assin = c.assin", 'o.assin collate "C" = c.assin collate "C"', 2),
                     ("o.tok = c.tok", 'o.tok collate "C" = c.tok collate "C"', 2),
-                    ("or c.tok = case when", 'or c.tok collate "C" = case when', 1)):
+                    ("or c.tok = case when", 'or c.tok collate "C" = case when', 1),
+                    ("case when o.tok like '--%'", "case when o.tok collate \"C\" like '--%'", 1)):
         assert al.count(x) == n, x
         al = al.replace(x, y)
     return ent + lx + al.rstrip().rstrip(',')
