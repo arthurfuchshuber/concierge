@@ -28,6 +28,9 @@ import {
   nearestBookableWindows,
   NEAREST_WINDOW_MAX_SHIFT_DAYS,
   parseStayRules,
+  buildDynamicRestrictions,
+  DYNAMIC_STALE_AFTER_HOURS,
+  type DynamicRestrictionRow,
   type CalendarRow,
   type PeriodAssessment,
   type PortfolioAlternative,
@@ -45,6 +48,7 @@ import {
   PORTFOLIO_PROPERTY_COLUMNS,
   RESERVATION_COLUMNS,
   cols,
+  CALENDAR_RESTRICTION_COLUMNS,
 } from "./projections";
 import { publicPropertyTitle } from "./public-title";
 
@@ -74,6 +78,57 @@ type ListingRuleRow = {
 function rulesFrom(rows: readonly ListingRuleRow[], propertyId: string): { rules: StayRules | null; listingId: string | null; channelId: string | null } {
   const row = rows.find((r) => r.property_id === propertyId && !r.sync_paused_at && !r.not_found_at);
   return { rules: row ? parseStayRules(row.availability_rule) : null, listingId: row?.airbnb_listing_id ?? null, channelId: row?.channex_channel_id ?? null };
+}
+
+/**
+ * Calendário DINÂMICO por data (M7.5.5): restrições de `channex_calendar_import` dos imóveis no intervalo, mais quais
+ * imóveis tiveram gravação recente (sincronização viva). Falha de leitura ⇒ mapa vazio: as regras do anúncio seguem
+ * valendo, identificadas como tal (nunca vira "sem restrição").
+ */
+async function loadDynamicRestrictions(
+  db: GuestAiDb,
+  propertyIds: readonly string[],
+  from: string,
+  to: string,
+  now: Date,
+): Promise<Map<string, NonNullable<ReturnType<typeof buildDynamicRestrictions>>>> {
+  const out = new Map<string, NonNullable<ReturnType<typeof buildDynamicRestrictions>>>();
+  if (propertyIds.length === 0) return out;
+  try {
+    const cutoff = new Date(now.getTime() - DYNAMIC_STALE_AFTER_HOURS * 3_600_000).toISOString();
+    const [rows, recent] = await Promise.all([
+      db
+        .from("channex_calendar_import")
+        .select(cols(CALENDAR_RESTRICTION_COLUMNS))
+        .in("property_id", propertyIds as string[])
+        .gte("date", from)
+        .lte("date", to)
+        .limit(5000),
+      db.from("channex_calendar_import").select("property_id").in("property_id", propertyIds as string[]).gte("synced_at", cutoff).limit(1000),
+    ]);
+    if (rows.error || !Array.isArray(rows.data)) return out;
+    const alive = new Set(recent.error || !Array.isArray(recent.data) ? [] : (recent.data as Array<{ property_id: string | null }>).map((r) => r.property_id));
+    const byProp = new Map<string, DynamicRestrictionRow[]>();
+    for (const r of rows.data as DynamicRestrictionRow[]) {
+      if (!r.property_id) continue;
+      const list = byProp.get(r.property_id) ?? [];
+      list.push(r);
+      byProp.set(r.property_id, list);
+    }
+    for (const [pid, list] of byProp) {
+      const dyn = buildDynamicRestrictions(list, now);
+      // sincronização viva = alguma gravação recente do imóvel (um valor antigo pode estar certo: não mudou)
+      if (dyn) out.set(pid, { ...dyn, fresh: alive.has(pid) });
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
+/** Regras do anúncio com o calendário dinâmico do intervalo (se houver). */
+function withDynamic(rules: StayRules | null, dyn: ReturnType<typeof buildDynamicRestrictions> | undefined): StayRules | null {
+  return rules && dyn ? { ...rules, dynamic: dyn } : rules;
 }
 
 /** Link oficial do anúncio: o cadastrado no imóvel ou o montado pelo id do Airbnb (só dígitos). */
@@ -141,7 +196,7 @@ async function fetchPortfolioAlternatives(
     const approx = opts.approximate !== false && !opts.allowBelowMinNights;
     const from = approx ? addDaysPure(period.checkin, -APPROX_SHIFT_DAYS) : period.checkin;
     const to = approx ? addDaysPure(period.checkout, APPROX_SHIFT_DAYS) : period.checkout;
-    const [listings, reservations] = await Promise.all([
+    const [listings, reservations, dynamic] = await Promise.all([
       db.from("property_listing_raw_data").select(cols(LISTING_STAY_RULE_COLUMNS)).in("property_id", ids).limit(400),
       db
         .from("property_reservations")
@@ -151,6 +206,7 @@ async function fetchPortfolioAlternatives(
         .gt("checkout_date", from)
         .lt("checkin_date", to)
         .limit(1000),
+      loadDynamicRestrictions(db, ids, from, to, new Date()),
     ]);
     if (listings.error || reservations.error) return null;
     const lrows = (listings.data ?? []) as ListingRuleRow[];
@@ -158,7 +214,8 @@ async function fetchPortfolioAlternatives(
     type Found = PortfolioAlternative & { channelId: string | null; listingId: string | null; guests: number | null; rooms: number | null };
     const found: Found[] = [];
     for (const p of candidates) {
-      const { rules, listingId, channelId } = rulesFrom(lrows, p.id);
+      const { rules: baseRules, listingId, channelId } = rulesFrom(lrows, p.id);
+      const rules = withDynamic(baseRules, dynamic.get(p.id));
       const url = listingUrl(p.airbnb_listing_url, listingId);
       const name = publicPropertyTitle(p.name);
       if (!rules || !url || !name) continue;
@@ -457,6 +514,17 @@ export async function fetchPropertyOccupancy(
     if (!lr.error) ownRules = rulesFrom((lr.data ?? []) as ListingRuleRow[], turn.propertyId).rules;
   } catch {
     ownRules = null;
+  }
+  // M7.5.5: calendário dinâmico da janela de busca deste imóvel (período pedido e datas próximas)
+  if (ownRules) {
+    const dyn = await loadDynamicRestrictions(
+      db,
+      [turn.propertyId],
+      addDaysSafe(period.checkin, -NEAREST_WINDOW_MAX_SHIFT_DAYS),
+      addDaysSafe(period.checkout, NEAREST_WINDOW_MAX_SHIFT_DAYS),
+      new Date(),
+    );
+    ownRules = withDynamic(ownRules, dyn.get(turn.propertyId));
   }
   // o período pode sair da janela consultada: avalia com as reservas do próprio período
   let periodOcc: Pick<PropertyCalendarOccupancy, "occupiedRanges" | "today"> = occ;

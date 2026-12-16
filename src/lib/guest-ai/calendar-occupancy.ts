@@ -60,6 +60,135 @@ export interface StayRules {
   dayOfWeekMin: readonly number[] | null;
   /** Até quantos dias à frente o anúncio aceita reserva. */
   maxDaysNotice: number | null;
+  /**
+   * Calendário DINÂMICO por data (M7.5.5, caso T.: o anúncio dizia 2 noites, o calendário do dia dizia 1). Quando a
+   * data está coberta e válida, prevalece sobre as regras estáticas acima.
+   */
+  dynamic?: DynamicRestrictions;
+}
+
+/** Restrições de uma data no calendário dinâmico (sinais separados, nunca condensados). */
+export interface DynamicDayRestriction {
+  minStay: number | null;
+  closedToArrival: boolean | null;
+  closedToDeparture: boolean | null;
+  stopSell: boolean | null;
+}
+
+/** Calendário dinâmico de um imóvel: por data, a restrição ou `"contraditoria"` (planos de tarifa divergentes). */
+export interface DynamicRestrictions {
+  days: ReadonlyMap<string, DynamicDayRestriction | "contraditoria">;
+  /** Última sincronização do imóvel (ISO). */
+  syncedAt: string | null;
+  /** A sincronização do imóvel está viva (última leitura dentro de `DYNAMIC_STALE_AFTER_HOURS`). */
+  fresh: boolean;
+}
+
+/**
+ * O calendário dinâmico é gravado por webhook a cada mudança e pela carga completa do anúncio: um valor antigo pode
+ * estar certo (não mudou). O que indica dado velho é o IMÓVEL inteiro sem nenhuma gravação recente.
+ */
+export const DYNAMIC_STALE_AFTER_HOURS = 72;
+
+export interface DynamicRestrictionRow {
+  property_id?: string | null;
+  rate_plan_id?: string | null;
+  date: string;
+  min_stay: number | null;
+  closed_to_arrival: boolean | null;
+  closed_to_departure: boolean | null;
+  stop_sell: boolean | null;
+  synced_at: string | null;
+}
+
+/** Monta o calendário dinâmico de UM imóvel. Planos de tarifa com valores diferentes na mesma data ⇒ contraditória. Pura. */
+export function buildDynamicRestrictions(rows: readonly DynamicRestrictionRow[], now: Date): DynamicRestrictions | undefined {
+  const days = new Map<string, DynamicDayRestriction | "contraditoria">();
+  let syncedAt: string | null = null;
+  for (const r of rows) {
+    if (!r || typeof r.date !== "string" || !ISO_DATE.test(r.date)) continue;
+    if (r.synced_at && (!syncedAt || r.synced_at > syncedAt)) syncedAt = r.synced_at;
+    const cur: DynamicDayRestriction = {
+      minStay: posInt(r.min_stay),
+      closedToArrival: typeof r.closed_to_arrival === "boolean" ? r.closed_to_arrival : null,
+      closedToDeparture: typeof r.closed_to_departure === "boolean" ? r.closed_to_departure : null,
+      stopSell: typeof r.stop_sell === "boolean" ? r.stop_sell : null,
+    };
+    const prev = days.get(r.date);
+    if (prev === undefined) days.set(r.date, cur);
+    else if (prev !== "contraditoria") {
+      const same =
+        prev.minStay === cur.minStay &&
+        prev.closedToArrival === cur.closedToArrival &&
+        prev.closedToDeparture === cur.closedToDeparture &&
+        prev.stopSell === cur.stopSell;
+      if (!same) days.set(r.date, "contraditoria");
+    }
+  }
+  if (days.size === 0) return undefined;
+  const age = syncedAt ? now.getTime() - Date.parse(syncedAt) : Number.POSITIVE_INFINITY;
+  return { days, syncedAt, fresh: Number.isFinite(age) && age <= DYNAMIC_STALE_AFTER_HOURS * 3_600_000 };
+}
+
+/** Situação do calendário dinâmico para a data consultada. */
+export type DynamicState = "valida" | "ausente" | "desatualizada" | "contraditoria";
+
+/** Restrição do calendário que impede o período (códigos estáveis; o texto vai em `periodFactValue`). */
+export type CalendarBlock = "fechado_para_chegada" | "fechado_para_saida" | "venda_fechada";
+
+export interface ResolvedStayRestrictions {
+  /** Mínimo de noites para a chegada (`null` = desconhecido). */
+  minNights: number | null;
+  minNightsOrigin: "calendario_dinamico" | "regra_do_anuncio" | null;
+  /** Situação do calendário dinâmico na data de chegada. */
+  dynamicState: DynamicState;
+  /** Mínimo da regra estática, quando diverge do dinâmico válido (rastreabilidade). */
+  staticMinNights?: number | null;
+  /** Restrições válidas do calendário que impedem o período. */
+  blocks: readonly CalendarBlock[];
+}
+
+/**
+ * Restrições do período (M7.5.5, parecer do GPT de 16/12): dinâmico VÁLIDO prevalece; ausente ou desatualizado cai
+ * na regra estática, identificada; contraditório nunca vira regra escolhida em silêncio (mínimo desconhecido).
+ * `closed_to_arrival` (chegada), `closed_to_departure` (saída) e `stop_sell` (qualquer noite) ficam separados. Pura.
+ */
+export function resolveStayRestrictions(rules: StayRules | null | undefined, period: RequestedPeriod): ResolvedStayRestrictions {
+  const staticMin = minNightsFor(rules, period.checkin);
+  const dyn = rules?.dynamic;
+  const day = (d: string) => (dyn && dyn.fresh ? dyn.days.get(d) : undefined);
+  const arrival = dyn ? dyn.days.get(period.checkin) : undefined;
+  let dynamicState: DynamicState = !dyn || arrival === undefined ? "ausente" : !dyn.fresh ? "desatualizada" : arrival === "contraditoria" ? "contraditoria" : "valida";
+  const blocks: CalendarBlock[] = [];
+  if (dyn?.fresh) {
+    const a = day(period.checkin);
+    if (a && a !== "contraditoria" && a.closedToArrival === true) blocks.push("fechado_para_chegada");
+    const dep = day(period.checkout);
+    if (dep && dep !== "contraditoria" && dep.closedToDeparture === true) blocks.push("fechado_para_saida");
+    for (let d = period.checkin; d < period.checkout; d = addDays(d, 1)) {
+      const n = day(d);
+      if (n && n !== "contraditoria" && n.stopSell === true) {
+        blocks.push("venda_fechada");
+        break;
+      }
+    }
+  }
+  if (dynamicState === "contraditoria") return { minNights: null, minNightsOrigin: null, dynamicState, blocks };
+  if (dynamicState === "valida") {
+    const dmin = (arrival as DynamicDayRestriction).minStay;
+    if (dmin !== null) {
+      return {
+        minNights: dmin,
+        minNightsOrigin: "calendario_dinamico",
+        dynamicState,
+        ...(staticMin !== null && staticMin !== dmin ? { staticMinNights: staticMin } : {}),
+        blocks,
+      };
+    }
+    // a data está no calendário, mas sem mínimo: para o mínimo, é como se não houvesse dado dinâmico
+    dynamicState = "ausente";
+  }
+  return { minNights: staticMin, minNightsOrigin: staticMin === null ? null : "regra_do_anuncio", dynamicState, blocks };
 }
 
 /** Período pedido pelo hóspede: [entrada, saída). */
@@ -77,6 +206,14 @@ export interface PeriodAssessment extends RequestedPeriod {
   allNightsFree: boolean;
   /** Mínimo de noites exigido pelo anúncio para essa chegada (`null` = regra desconhecida). */
   minNights: number | null;
+  /** De onde veio o mínimo (M7.5.5). */
+  minNightsOrigin?: ResolvedStayRestrictions["minNightsOrigin"];
+  /** Situação do calendário dinâmico na chegada (M7.5.5). */
+  dynamicState?: DynamicState;
+  /** Mínimo da regra do anúncio quando diverge do calendário dinâmico válido. */
+  staticMinNights?: number | null;
+  /** Restrições do calendário dinâmico que impedem o período. */
+  calendarBlocks?: readonly CalendarBlock[];
   meetsMinNights: boolean | null;
   /** Dentro do horizonte de reserva do anúncio (`null` = desconhecido). */
   withinBookingWindow: boolean | null;
@@ -177,18 +314,35 @@ export function assessPeriod(
   }
   const allNightsFree = nightStatus.every((n) => n.status === "livre");
   const accepted = opts.platformAccepted === true && period.checkin >= occ.today;
-  const ruleMin = minNightsFor(rules, period.checkin);
+  const resolved = resolveStayRestrictions(rules, period);
+  const ruleMin = resolved.minNights;
   const minNights = accepted && ruleMin !== null ? Math.min(ruleMin, period.nights) : ruleMin;
   const meetsMinNights = accepted ? true : minNights === null ? null : period.nights >= minNights;
   const withinBookingWindow = accepted
     ? true
     : rules?.maxDaysNotice == null ? null : daysBetween(occ.today, period.checkin) <= rules.maxDaysNotice && period.checkin >= occ.today;
-  const bookable: Bookable = !allNightsFree || meetsMinNights === false || withinBookingWindow === false || period.checkin < occ.today
-    ? "nao"
-    : meetsMinNights === true
-      ? "sim"
-      : "desconhecido";
-  return { ...period, nightStatus, allNightsFree, minNights, meetsMinNights, withinBookingWindow, bookable, ...(accepted ? { platformAccepted: true } : {}) };
+  // a consulta do Airbnb já passou pelas regras vigentes: só as restrições do calendário entram por cima dela se
+  // NÃO for a própria consulta (a plataforma tem a palavra final sobre o que ela mesma aceitou)
+  const calendarBlocks = accepted ? [] : resolved.blocks;
+  const bookable: Bookable =
+    !allNightsFree || meetsMinNights === false || withinBookingWindow === false || period.checkin < occ.today || calendarBlocks.length > 0
+      ? "nao"
+      : meetsMinNights === true && !(rules?.dynamic && !rules.dynamic.fresh && !accepted)
+        ? "sim"
+        : "desconhecido";
+  return {
+    ...period,
+    nightStatus,
+    allNightsFree,
+    minNights,
+    meetsMinNights,
+    withinBookingWindow,
+    bookable,
+    ...(accepted ? { platformAccepted: true } : {}),
+    ...(rules?.dynamic ? { minNightsOrigin: resolved.minNightsOrigin, dynamicState: resolved.dynamicState } : {}),
+    ...(resolved.staticMinNights !== undefined ? { staticMinNights: resolved.staticMinNights } : {}),
+    ...(calendarBlocks.length ? { calendarBlocks } : {}),
+  };
 }
 
 const NIGHT_WORDS: Record<string, number> = { uma: 1, um: 1, duas: 2, dois: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7 };
@@ -612,6 +766,12 @@ export function calendarFactValue(occ: PropertyCalendarOccupancy): Record<string
   };
 }
 
+const CALENDAR_BLOCK_TEXT: Record<CalendarBlock, string> = {
+  fechado_para_chegada: "o anúncio não aceita chegada nessa data",
+  fechado_para_saida: "o anúncio não aceita saída nessa data",
+  venda_fechada: "o anúncio está fechado para reserva em noite do período",
+};
+
 const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** Recorte do período pedido para o prompt: status claro por noite, mínimo de noites e se dá para reservar. */
@@ -634,6 +794,13 @@ export function periodFactValue(p: PeriodAssessment): Record<string, unknown> {
     minimo_noites_na_chegada: p.minNights ?? "desconhecido",
     cumpre_minimo: p.meetsMinNights ?? "desconhecido",
     reservavel_neste_anuncio: p.bookable,
+    ...(p.minNightsOrigin ? { origem_do_minimo: p.minNightsOrigin === "calendario_dinamico" ? "calendário do anúncio para essa data" : "regra geral do anúncio" } : {}),
+    ...(p.dynamicState === "contraditoria"
+      ? { regras_de_estadia_no_calendario: "o calendário traz regras diferentes para essa data: não afirme o mínimo de noites; confirme pela plataforma" }
+      : p.dynamicState === "desatualizada"
+        ? { regras_de_estadia_no_calendario: "calendário do anúncio sem sincronização recente: o mínimo vem da regra geral e a plataforma tem a palavra final" }
+        : {}),
+    ...(p.calendarBlocks?.length ? { motivo_nao_reservavel: p.calendarBlocks.map((b) => CALENDAR_BLOCK_TEXT[b]).join("; ") } : {}),
     ...(p.platformAccepted ? { regras_de_estadia: "datas da própria consulta: o Airbnb já as aceitou com as regras vigentes" } : {}),
   };
 }
