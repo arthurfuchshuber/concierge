@@ -80,7 +80,7 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 | 6 | Incidentes registrados | M7.5 | G+O | não iniciado | Oráculo determinístico por incidente |
 | 7 | Fatos comerciais nas duas IAs | M3.39, M3.46-X, M7.6 | G+O | parcial | Auditoria do writeback, contratos `listing.*.v1`, consumo |
 | 8 | Danos e preços no Painel | 7.2.5, 7.2.6 | O | não iniciado | Depois da Trilha C |
-| 9 | Trilha A: fechamento da H3-b | H3-b E3 → coleta | — | em andamento | G4, G5 e coleta controlada em produção |
+| 9 | Trilha A: fechamento da H3-b | H3-b.COL | — | em andamento | E0–E3 concluídas; falta a coleta controlada em produção (autorização do titular) |
 | 10 | Arquitetura conversacional e autonomia | F3, F4 | G+O | não iniciado | Pode começar em paralelo à M7.5 |
 | 11 | Produto SaaS 360° | P1–P10 | — | ver seção 6 | Decisões do titular |
 
@@ -245,13 +245,15 @@ Critério de suficiência acordado com o GPT em 16/12:
 
 Depois da coleta, E4–E6 vão para `backlog`, sem gates novos, salvo defeito material. A ressalva R7 da E2 continua registrada como ressalva formal.
 
+Ressalvas mantidas após a E3 (16/12): a duplicidade de anotações continua sendo violação de contrato e não pode gerar avaliação positiva de G6; o mutante M28 segue equivalente com ressalva de rastreabilidade da prova; os testes da E3 foram autorais, não independentes; a homologação da E3 não autoriza a coleta em produção.
+
 | Id | Item | Status | Evidência |
 |---|---|---|---|
 | H3-b.E1 | Lexer + portões em sombra | executado | Integração na `main`, em `tools/h3b-coleta/` |
 | H3-b.E2 | Anotação `sb2_anot` (L1, L2.1–L2.13, ALIN) | executado | Integração na `main`. R7 fica como ressalva formal |
-| H3-b.E3 | Decisão E3 em sombra | em andamento | Branch `h3b-r10-e3-impl` (G3 `dd7cb85a`). Modelo Python: medida A 186/188, matriz 99/99. Port SQL liberado pelo GPT |
-| H3-b.COL | Coleta em produção | não iniciado | Depende do G4, do G5 e da autorização do titular |
-| H3-b.E4–E6 | Integração final e etapas seguintes | backlog | Desenho da E4 guardado; reabre só se a coleta mostrar defeito |
+| H3-b.E3 | Decisão E3 em sombra | homologado | PR #439 mergeado por squash `b22c74f6ff640a26750bb59b67ba20f7a85de3c6`; implementação `af38f45f7887550d490139c1075ee10cbf61e3e1`; evidências `de6e7ae3b0bf2c70e2071a9ccf8d1eef5719e1a6` em `auditoria/h3b-r10-e3-impl/` (fora da `main`); homologação do titular em 16/12 22:59:50 UTC. G4 e G5 encerrados. Não reabrir E1–E3 sem defeito material concreto |
+| H3-b.COL | Coleta controlada em produção | não iniciado | Próxima etapa formal. E3 homologada; autorização específica do titular (ambiente, alvo, janela e limites) ainda não concedida. Só leitura. Preparar procedimento, limites, critérios de interrupção e evidências antes da execução |
+| H3-b.E4–E6 | Integração final e etapas seguintes | backlog | Desenho da E4 guardado; critério de suficiência de 16/12. Depende da H3-b.COL. Ficam em backlog sem gates novos, salvo defeito material demonstrado; se ativadas, no menor escopo tecnicamente suficiente, sem reabrir E1–E3 |
 
 ### M5 — Auditoria e rastreabilidade
 
