@@ -448,6 +448,9 @@ export async function runAssistantTurn(params: {
        * resposta é parcial e honesta (nunca encaminhamento humano).
        */
       engine,
+      onReserve: (sw) => {
+        if (trace.reserveSwitches.length < 4) trace.reserveSwitches.push({ ...sw });
+      },
       orchestration: {
         policy: stepPolicy(effort, { action: isAction }),
         budget: turnBudget,

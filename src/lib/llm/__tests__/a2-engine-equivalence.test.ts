@@ -225,7 +225,8 @@ describe("7.2.10-A2: erros iguais nos dois motores", () => {
     }
   }
 
-  it.each([429, 402, 400, 500])("HTTP %i vira o mesmo erro do gateway", async (status) => {
+  // 429 e 5xx: no ai-core acionam a reserva (7.2.10-A3, `a3-reserve.test.ts`); os demais seguem iguais
+  it.each([402, 400, 401, 404])("HTTP %i vira o mesmo erro do gateway", async (status) => {
     expect(await errorOf("ai-core", [{ kind: "status", status }])).toEqual(await errorOf("legacy", [{ kind: "status", status }]));
   });
 

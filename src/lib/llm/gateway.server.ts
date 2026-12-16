@@ -21,6 +21,7 @@ import type { LlmContentPart, LlmMessage } from "@/lib/ai-core/contracts";
 import { createLovableGatewayAgentProvider } from "@/lib/ai-core/providers/lovable-gateway.server";
 import type { FetchLike } from "@/lib/ai-core/providers/types";
 import { runToolAgent, ToolAgentProviderError } from "@/lib/ai-core/tool-agent";
+import type { ReserveSwitch } from "@/lib/ai-core/reserve";
 
 export type Usage = { inputTokens: number; outputTokens: number; costUsd: number };
 
@@ -388,6 +389,8 @@ export type AgentRun = {
   partial?: boolean;
   /** Só no turno orquestrado: síntese final feita, pulada por falta de tempo, ou não se aplica. */
   synthesis?: "done" | "skipped" | null;
+  /** Só no `ai-core` (7.2.10-A3): trocas para o modelo reserva neste turno. */
+  reserveSwitches?: ReserveSwitch[];
 };
 
 /**
@@ -434,6 +437,8 @@ async function runAgentOnce(params: {
    * `legacy` = este laço, sem nenhuma mudança. Só o Assistente do Painel escolhe, pela chave `ASSISTANT_AI_CORE`.
    */
   engine?: AgentEngine;
+  /** 7.2.10-A3 (só `ai-core`): cada troca para o modelo reserva, para o rastro do turno. */
+  onReserve?: (s: ReserveSwitch) => void;
 }): Promise<AgentRun> {
   const model = params.modelOverride ?? modelFor(params.task ?? "internal");
   const orch = params.orchestration;
@@ -854,6 +859,8 @@ export async function runAgent(params: Parameters<typeof runAgentOnce>[0]): Prom
     const primary = params.modelOverride ?? modelFor(params.task ?? "internal");
     const backup = fallbackModel(primary);
     if (err instanceof AiCostLedgerError) throw err;
+    // o caminho ai-core já faz a própria reserva por dentro (7.2.10-A3, `reserve.ts`): nunca uma segunda por fora
+    if (params.engine === "ai-core") throw err;
     if (!backup || !isResponsesModel(backup) || streamed || params.signal?.aborted || !shouldFallback(status)) throw err;
     console.error("[ai-gateway] agente principal falhou, usando reserva", primary, "→", backup);
     return runAgentOnce({ ...params, modelOverride: backup });
@@ -922,9 +929,17 @@ function usageFromRaw(raw: string, wire: "responses" | "chat") {
  * do evento final. Um erro que o transporte engoliria (livro de custos, rede depois da nova tentativa) fica guardado
  * em `thrown` para ser relançado igual ao caminho antigo.
  */
-function meteredAgentFetch(cost: AiCostContext, model: string, wire: "responses" | "chat", box: { thrown: unknown }): FetchLike {
+function meteredAgentFetch(cost: AiCostContext, box: { thrown: unknown }): FetchLike {
   return async (url, init) => {
     box.thrown = null;
+    // modelo e formato de CADA pedido (o reserva sai pelo mesmo transporte, com o próprio preço no livro)
+    const wire: "responses" | "chat" = url.endsWith("/chat/completions") ? "chat" : "responses";
+    let model = "";
+    try {
+      model = String((JSON.parse(String(init.body ?? "{}")) as { model?: unknown }).model ?? "");
+    } catch {
+      model = "";
+    }
     let opened: Awaited<ReturnType<typeof meteredFetch>>;
     try {
       opened = await meteredFetch(
@@ -991,9 +1006,11 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
   const provider = createLovableGatewayAgentProvider({
     getApiKey: () => process.env.LOVABLE_API_KEY ?? null,
     baseUrl: BASE,
-    fetch: meteredAgentFetch(params.cost, model, spec.wire === "chat" ? "chat" : "responses", box),
+    fetch: meteredAgentFetch(params.cost, box),
   });
-  const strict = spec.wire === "responses";
+  // 7.2.10-A3: reserva do catálogo (Astra <-> Flash), só se também tiver ferramentas.
+  const backup = fallbackModel(model);
+  const reserveSpec = backup ? catalogSpec(backup) : null;
   let usage = EMPTY_USAGE;
   try {
     const run = await runToolAgent({
@@ -1004,19 +1021,24 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
       tools: params.tools.map((t) => ({
         name: t.name,
         description: t.description,
-        parameters: strict ? (toStrictSchema(t.parameters) as Record<string, unknown>) : t.parameters,
+        parameters: t.parameters,
+        strictParameters: toStrictSchema(t.parameters) as Record<string, unknown>,
         execute: t.execute,
       })),
-      strictTools: strict,
+      strictTools: true,
+      ...(reserveSpec?.supportsTools ? { reserve: reserveSpec } : {}),
+      onReserve: params.onReserve,
+      // recusa do livro de custos não é falha do provedor: sobe igual ao caminho antigo, sem reserva
+      blockReserve: () => box.thrown instanceof AiCostLedgerError,
       maxSteps: params.maxSteps,
       reasoningEffort: params.reasoningEffort,
       signal: params.signal,
       onTextDelta: params.onTextDelta,
       onModelCall: params.onModelCall,
-      onUsage: (u) => {
+      onUsage: (u, servedBy) => {
         const inT = u?.inputTokens ?? 0;
         const outT = u?.outputTokens ?? 0;
-        usage = mergeUsage(usage, { inputTokens: inT, outputTokens: outT, costUsd: estimateCostUsd(model, inT, outT) });
+        usage = mergeUsage(usage, { inputTokens: inT, outputTokens: outT, costUsd: estimateCostUsd(servedBy, inT, outT) });
       },
       orchestration: params.orchestration,
     });

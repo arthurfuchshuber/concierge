@@ -73,7 +73,7 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 |---|---|---|---|---|---|
 | 0 | Proteção imediata | M4.P1–P6 | — | não iniciado | Dados de teste, CI, regra do Lovable, tetos de 01/01 |
 | 1 | Execução estável do Painel | 7.2.4 (+ parte da 7.2.2) | O | em andamento (PR #431 draft) | Parecer do GPT e merge pela GOV-1 |
-| 2 | Fundação comum das duas IAs (Trilha C) | C.1 = 7.2.10-A | G+O | desenho aprovado | Implementar a camada única de provedores |
+| 2 | Fundação comum das duas IAs (Trilha C) | C.1 = 7.2.10-A | G+O | executado | Medir na C.3 (chave `ASSISTANT_AI_CORE` desligada) |
 | 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | desenho aprovado | Router por complexidade e transferência entre modelos |
 | 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Comparar e homologar antes de trocar o padrão |
 | 5 | Remedição M7.1 | M7.1-R | G+O | não iniciado | 22/12 10:00 BRT: repetir a medição de 01–15/12 |
@@ -139,9 +139,11 @@ A Trilha C executa M1.7, M1.8, F5 e M7.3. Ela reaproveita os ids 7.2.10-A/B/C, q
 
 | Id | Item | IA | Status | Critério de pronto |
 |---|---|---|---|---|
-| C.1 (7.2.10-A) | Camada única de provedores: adaptadores Gemini e OpenAI e laço de ferramentas agnóstico | G+O | desenho aprovado | O mesmo contrato funcional passa nos dois provedores (ver a lista abaixo da tabela) |
+| C.1 (7.2.10-A) | Camada única de provedores: adaptadores Gemini e OpenAI e laço de ferramentas agnóstico | G+O | executado | O mesmo contrato funcional passa nos dois provedores (ver a lista abaixo da tabela) |
 | C.2 (7.2.10-B) | Router elástico por sinais estruturais, esforço adaptativo, prazo, repetição controlada, transferência com contexto e retorno ao Gemini | G+O | desenho aprovado | Telemetria com modelo, motivo da troca, custo e latência por turno. Decisão de troca explicável e auditável. Limite de trocas por turno e circuit breaker |
 | C.3 (7.2.10-C) | Comparação e homologação | G+O | desenho aprovado | As 16 perguntas reais do Painel e uma amostra representativa da Guest AI. Mede acerto, uso de ferramentas, permissões, vazamento, custo e latência, não semelhança de texto. O padrão só muda se a qualidade não cair |
+
+Evidência da C.1 (16/12/2026, pareceres do GPT favoráveis): A1 = PR #433 (merge 236e1cae), catálogo único, níveis L0–L4 e provedores em `src/lib/ai-core/`, Guest AI só importa. A2 = PR #435 (merge da6183d5), `runToolAgent` para a Operational AI atrás da chave `ASSISTANT_AI_CORE` (desligada), equivalência com o mesmo modelo. A3 = esquemas das ferramentas nos dois formatos e reserva Astra↔Flash só em falha recuperável do provedor (`ai-core/reserve.ts`), só no caminho `ai-core`. O laço da Guest AI não migrou (parecer do GPT). Ligar a chave em produção é decisão do titular; a compatibilidade real com o gateway e a qualidade são medidas na C.3.
 
 O contrato funcional da C.1 cobre:
 - ferramentas, argumentos, resultados e erros normalizados;
@@ -310,7 +312,7 @@ A coluna IA de cada linha diz se a entrega é da Guest AI ou da Operational AI.
 | 7.2.7 (A/B) | Ordem estável do histórico | O | executado | PR #430 |
 | 7.2.8 | Testes integrados e regressão | O | não iniciado | |
 | 7.2.9 | Homologação operacional com a pergunta real do titular | O | não iniciado | |
-| 7.2.10-A/B/C | Fundação comum | G+O | desenho aprovado | → Trilha C (C.1–C.3) |
+| 7.2.10-A/B/C | Fundação comum | G+O | absorvido | → Trilha C (C.1–C.3) |
 
 **7.3 — Inteligência elástica**
 

@@ -10,7 +10,7 @@ const sent: Array<Record<string, unknown>> = [];
 
 vi.mock("@/lib/ai-cost/metered-fetch.server", async (orig) => ({
   ...(await orig<object>()),
-  meteredFetch: async (_url: string, init: RequestInit) => {
+  meteredFetch: async (url: string, init: RequestInit) => {
     sent.push(JSON.parse(String(init.body)));
     const step = script.shift() ?? { kind: "text", text: "fim" };
     if (step.kind === "hang") {
@@ -19,6 +19,15 @@ vi.mock("@/lib/ai-cost/metered-fetch.server", async (orig) => ({
         if (init.signal?.aborted) fail();
         init.signal?.addEventListener("abort", fail);
       });
+    }
+    if (url.endsWith("/chat/completions")) {
+      // 7.2.10-A3: o reserva (Gemini) responde no formato de chat
+      const message =
+        step.kind === "tool"
+          ? { content: null, tool_calls: [{ id: `c${sent.length}`, type: "function", function: { name: step.name ?? "ler", arguments: "{}" } }] }
+          : { content: step.text };
+      const json = { choices: [{ message, finish_reason: step.kind === "tool" ? "tool_calls" : "stop" }], usage: { prompt_tokens: 10, completion_tokens: 2 } };
+      return { res: new Response(JSON.stringify(json), { status: 200 }), settle: async () => undefined };
     }
     const output =
       step.kind === "tool"
@@ -91,7 +100,11 @@ async function run(opts: {
   });
 }
 
-const efforts = () => sent.map((b) => (b["reasoning"] as { effort?: string }).effort);
+const efforts = () => sent.map((b) => (b["reasoning"] as { effort?: string } | undefined)?.effort ?? b["reasoning_effort"]);
+const models = () => sent.map((b) => b["model"]);
+/** Instruções do pedido nos dois formatos (Responses: `instructions`; chat do reserva: mensagem de sistema). */
+const instr = (b: Record<string, unknown>) =>
+  String(b["instructions"] ?? (b["messages"] as Array<{ role: string; content: unknown }> | undefined)?.find((m) => m.role === "system")?.content ?? "");
 const choices = () => sent.map((b) => b["tool_choice"]);
 
 beforeEach(() => {
@@ -166,7 +179,7 @@ describe.each(["legacy", "ai-core"] as const)("motor %s", (eng) => {
       // a última chamada é o fechamento parcial: sem ferramentas e em esforço baixo
       expect(choices().at(-1)).toBe("none");
       expect(efforts().at(-1)).toBe("low");
-      expect(String(sent.at(-1)!["instructions"])).toContain("Pendente:");
+      expect(instr(sent.at(-1)!)).toContain("Pendente:");
     });
 
     it("sem tempo para a próxima chamada: para sem chamar o modelo e sem texto (a parcial fixa fica com o caller)", async () => {
