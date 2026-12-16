@@ -156,10 +156,24 @@ describe("fonte única dos identificadores (parecer GPT, PR #433)", () => {
       if (statSync(full).isDirectory()) return n === "__tests__" || n === "generated" ? [] : walkAll(full);
       return /\.(ts|tsx)$/.test(n) && !/\.test\.tsx?$/.test(n) ? [full] : [];
     });
+  // Rodada 3 do parecer: qualquer aspa (dupla, simples ou crase), fora de comentário.
+  const MODEL_ID = /["'`](openai\/gpt-6-astra|google\/gemini-3\.8-flash|google\/gemini-embedding-2)["'`]/;
+  const withoutComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+  const writesModelId = (src: string) => MODEL_ID.test(withoutComments(src));
+
+  it("a varredura pega o identificador com qualquer aspa e ignora comentário", () => {
+    expect(writesModelId(`const a = "openai/gpt-6-astra";`)).toBe(true);
+    expect(writesModelId(`const a = 'google/gemini-3.8-flash';`)).toBe(true);
+    expect(writesModelId("const a = `google/gemini-embedding-2`;")).toBe(true);
+    expect(writesModelId("const a = { m: `openai/gpt-6-astra` };")).toBe(true);
+    expect(writesModelId("/** usa o `openai/gpt-6-astra` */\nconst a = MODEL_TITULAR;")).toBe(false);
+    expect(writesModelId("// reserva: `google/gemini-3.8-flash`\nconst b = 1;")).toBe(false);
+    expect(writesModelId(`const url = "https://x.y/z"; // 'openai/gpt-6-astra'`)).toBe(false);
+  });
+
   it("nenhum código fora do catálogo escreve o identificador de um modelo (o catálogo de PREÇOS é por id, por desenho)", () => {
-    const ids = /"(openai\/gpt-6-astra|google\/gemini-3\.8-flash|google\/gemini-embedding-2)"/;
     const offenders = walkAll(SRC)
-      .filter((f) => ids.test(readFileSync(f, "utf8")))
+      .filter((f) => writesModelId(readFileSync(f, "utf8")))
       .map((f) => path.relative(SRC, f).split(path.sep).join("/"))
       .sort();
     expect(offenders).toEqual(["lib/ai-core/catalog.ts", "lib/ai-pricing/price-catalog.ts", "lib/ai-pricing/sync.ts"]);
