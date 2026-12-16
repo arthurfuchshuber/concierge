@@ -1,0 +1,435 @@
+# ConciergeIA — Roadmap Mestre
+
+Versão 1, 16/12/2026. Mantenedor: Claude. Revisor de diffs: GPT. Decisor: titular.
+
+Este é o documento oficial do planejamento do ConciergeIA. Ele substitui as listas de fases trocadas nos chats e reúne tudo num só lugar: escopo, dependências, decisões e status.
+
+O que ele não faz é provar entregas. A prova continua nos commits, PRs, testes, logs e evidências de produção. Nenhum status de execução vale sem a evidência na coluna "Evidência".
+
+Base desta versão:
+- o Escopo Mestre de 12/12 (F1–F12, H1–H6, A1–A6, LVD, CSI);
+- a reestruturação M1–M8 de 14/12;
+- a M7.2 de 15/12;
+- as atualizações de 16/12 (Fase 39, Fase 46, "duas IAs sempre");
+- a auditoria geral de 16/12, com o contraponto do GPT;
+- a `main` em `a828ab1`.
+
+---
+
+## 0. Como manter este documento
+
+1. **Os ids são permanentes.** Um id nunca ganha outro significado. Quando uma fase é absorvida, substituída ou cancelada, o id continua aqui com o status `absorvido`, `substituído` ou `cancelado` e aponta para o destino.
+2. **Status, sempre um destes:**
+   - `não iniciado`
+   - `desenho aprovado`
+   - `implementação autorizada`
+   - `em andamento`
+   - `executado` (código na `main` ou execução feita)
+   - `homologado` (aceito pelo titular ou pelo critério de homologação da fase)
+   - `parcial`
+   - `bloqueado`
+   - `backlog`
+   - `absorvido`, `substituído` ou `cancelado`
+3. **Desenho aprovado ≠ implementação autorizada ≠ executado ≠ homologado.** Cada passo exige a sua própria evidência.
+4. **Toda linha diz qual IA é afetada:**
+   - **G** = Guest AI
+   - **O** = Operational AI (Assistente do Painel / Copiloto)
+   - **G+O** = as duas IAs ou a fundação compartilhada
+   - **—** = fora das IAs
+
+   Regra do titular (16/12): o projeto tem sempre duas IAs, e nenhuma evolução de arquitetura é planejada para uma só.
+5. **Toda mudança passa por PR.** O PR que conclui uma etapa atualiza este arquivo no mesmo commit. O GPT revisa o diff, sem reescrever o documento inteiro.
+6. **Diretriz nova do titular** entra no mesmo dia, na seção 9, com a data e as palavras dele.
+7. **Pareceres:** no máximo uma rodada por etapa, salvo defeito material concreto (regra de 15/12).
+8. **Merge:** segue a GOV-1 (seção 7). Deploy, produção, migrations e secrets ficam sempre com o titular.
+
+Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral de 16/12. A conversa 00 é "ConciergeIA: Arquitetura das IAs", de 05/12, e a 51 é "(31) (12) (7)".
+
+---
+
+## 1. Visão em uma página
+
+| Ordem | Frente | Id | IA | Status | Próximo passo |
+|---|---|---|---|---|---|
+| 0 | Proteção imediata | M4.P1–P6 | — | não iniciado | Dados de teste, CI, regra do Lovable, tetos de 01/01 |
+| 1 | Execução estável do Painel | 7.2.4 (+ parte da 7.2.2) | O | em andamento (PR #431 draft) | Parecer do GPT e merge pela GOV-1 |
+| 2 | Fundação comum das duas IAs (Trilha C) | C.1 = 7.2.10-A | G+O | desenho aprovado | Implementar a camada única de provedores |
+| 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | desenho aprovado | Router por complexidade e transferência entre modelos |
+| 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Comparar e homologar antes de trocar o padrão |
+| 5 | Remedição M7.1 | M7.1-R | G+O | não iniciado | 22/12 10:00 BRT: repetir a medição de 01–15/12 |
+| 6 | Incidentes registrados | M7.5 | G+O | não iniciado | Oráculo determinístico por incidente |
+| 7 | Fatos comerciais nas duas IAs | M3.39, M3.46-X, M7.6 | G+O | parcial | Auditoria do writeback, contratos `listing.*.v1`, consumo |
+| 8 | Danos e preços no Painel | 7.2.5, 7.2.6 | O | não iniciado | Depois da Trilha C |
+| 9 | Trilha A: fechamento da H3-b | H3-b E3 → coleta | — | em andamento | G4, G5 e coleta controlada em produção |
+| 10 | Arquitetura conversacional e autonomia | F3, F4 | G+O | não iniciado | Pode começar em paralelo à M7.5 |
+| 11 | Produto SaaS 360° | P1–P10 | — | ver seção 6 | Decisões do titular |
+
+Caminho crítico das IAs: 0 → 1 → C.1 → C.2 → C.3. M7.5 e F3/F4 correm em paralelo. A M7.5 é exigida para homologar F3/F4, mas não para começá-las (parecer do GPT de 16/12).
+
+---
+
+## 2. M1 — Arquitetura soberana das duas IAs
+
+Status do grupo: `em andamento`. Fonte: [45.90], atualizado em 16/12.
+
+| Id | Item | IA | Status | Evidência / observação |
+|---|---|---|---|---|
+| M1.1 | Duas IAs: Guest AI e Operational AI | G+O | homologado | Invariante do titular de 07/12; reforçado em 16/12 [51] |
+| M1.2 | Persona + Contexto + Princípios | G+O | desenho aprovado | [45.90] |
+| M1.3 | Autonomia ponta a ponta | G+O | desenho aprovado | Invariante de 07/12 |
+| M1.4 | Condução Infinita da Guest AI | G | desenho aprovado | [29.44], [30.28 F4.6] |
+| M1.5 | Autonomia operacional e visão 360° do tenant | O | desenho aprovado | [45.90] |
+| M1.6 | Autoridade específica por papel | G+O | desenho aprovado | Inteligência compartilhada, autoridades separadas |
+| M1.7 | Inteligência elástica (arquitetura) | G+O | desenho aprovado | Titular [00.17], [00.20], [01.1]; GPT [01.2], [01.4]. Executada pela Trilha C |
+| M1.8 | Seleção dinâmica de modelos por complexidade, risco, latência e custo | G+O | desenho aprovado | Executada pela Trilha C (C.2) |
+| M1.9 | Segurança, isolamento, autorização e auditoria como limites invioláveis | G+O | desenho aprovado | [45.90] |
+| M1.10 | Identidade operacional delegada (D-ARQ-1) | O | não iniciado | Decisão pendente do titular (seção 8) |
+| M1.11 | Context Engine compartilhado: as duas IAs leem os mesmos fatos canônicos, com autoridades distintas | G+O | desenho aprovado | GPT [51], 16/12. Equivale à F9.1 da mensagem de 16/12 |
+
+### Decisão de modelos (fonte única)
+
+O titular decidiu em 05–06/12, nas suas próprias palavras:
+- "elasticidade de inteligência entre low e o modelo mais inteligente possível" [00.17];
+- "transferir de uma para a outra (gemini to openai) e vice-versa" [00.20];
+- "o modelo principal precisa ser o gemini mais recente sempre … fazer fallback para o openia quando necessário e nao ao contrário" [01.1].
+
+Arquitetura-alvo, confirmada pelo GPT em [51] em 16/12:
+1. Gemini mais recente como principal nas duas IAs.
+2. GPT-Astra como escalonamento por complexidade, insuficiência ou necessidade real de mais capacidade. Ele não serve para detectar incidentes.
+3. Retorno ao Gemini quando a tarefa puder continuar nele.
+4. Transferência de mensagens relevantes, contexto autorizado, resultados de ferramentas, estado, decisões e pendências. O raciocínio interno de um provedor nunca é transportado para o outro.
+5. A troca de modelo não altera autoridade, permissão nem governança.
+
+Como está o código na `main` `a828ab1` (é isto que a Trilha C corrige):
+- O Assistente do Painel usa sempre `openai/gpt-6-astra` (`src/lib/llm/models.ts:36`).
+- A Guest AI usa Flash e sobe para o Astra quando uma regex detecta incidente (`src/lib/guest-ai/turn/contracts.ts:139-157`).
+- Não há transferência entre modelos.
+
+---
+
+## 3. Trilha C — Fundação comum das duas IAs
+
+Status do grupo: `desenho aprovado`. Dono: Trilha B (thread M7.2).
+
+Aprovação:
+- GPT: 7.2.10 em 15/12 e Trilha C no contraponto de 16/12;
+- titular: realinhamento aprovado em 16/12 19:29 UTC.
+
+A Trilha C executa M1.7, M1.8, F5 e M7.3. Ela reaproveita os ids 7.2.10-A/B/C, que continuam valendo.
+
+| Id | Item | IA | Status | Critério de pronto |
+|---|---|---|---|---|
+| C.1 (7.2.10-A) | Camada única de provedores: adaptadores Gemini e OpenAI e laço de ferramentas agnóstico | G+O | desenho aprovado | O mesmo contrato funcional passa nos dois provedores (ver a lista abaixo da tabela) |
+| C.2 (7.2.10-B) | Router elástico por sinais estruturais, esforço adaptativo, prazo, repetição controlada, transferência com contexto e retorno ao Gemini | G+O | desenho aprovado | Telemetria com modelo, motivo da troca, custo e latência por turno. Decisão de troca explicável e auditável. Limite de trocas por turno e circuit breaker |
+| C.3 (7.2.10-C) | Comparação e homologação | G+O | desenho aprovado | As 16 perguntas reais do Painel e uma amostra representativa da Guest AI. Mede acerto, uso de ferramentas, permissões, vazamento, custo e latência, não semelhança de texto. O padrão só muda se a qualidade não cair |
+
+O contrato funcional da C.1 cobre:
+- ferramentas, argumentos, resultados e erros normalizados;
+- estado e timeout/retry;
+- idempotência;
+- custo por provedor;
+- tradução do nível de esforço por adaptador.
+
+Requisitos da 7.2.2 preservados dentro da C.2: planejamento em esforço alto, leituras em médio, síntese no esforço original, preparação de ações em máximo, timeout por chamada com repetição controlada, prazo global de 150 s, oito passos e cache seguro.
+
+O router (C.2) separa os tipos de falha:
+- falha de planejamento pode justificar escalonamento;
+- falha técnica pede outra estratégia;
+- falha de autorização é respeitada;
+- dado ausente é comunicado;
+- provedor fora do ar aciona a contingência.
+
+Isso vem do GPT em [51].
+
+---
+
+## 4. M2 — Evolução funcional (F1–F12)
+
+Nomes oficiais do Escopo Mestre de 12/12 [30.28]. Status do grupo: `parcial`.
+
+| Id | Fase | IA | Status | Evidência / observação |
+|---|---|---|---|---|
+| F1 | Fundação e auditoria da Guest AI | G | homologado | Auditoria de 29/11 (326 turnos, 73 conversas, 13 imóveis) |
+| F2 | Auditoria e evolução das limitações da Guest AI | G | parcial | F2.1 executada; F2.2–F2.4 parciais |
+| F2.5 | Silêncio inteligente, percepção contextual e naturalidade | G | implementação autorizada | Execução não confirmada [45.90]. Conferir na `main` |
+| F2.6 | Método de acesso, soberania das fontes e evidências | G | implementação autorizada | Execução não confirmada [45.90] |
+| F2.7 | Continuidade de reservas, calendário, PriceLabs e governança comercial | G | não iniciado | O id teve três significados em 12/12 [29.38, 30.28, 31.2]; vale o de [45.90] |
+| F2.8 | Perguntas redundantes sobre checkout | G | não iniciado | [45.90] |
+| F2.9 | Continuidade entre reservas consecutivas | G | parcial | Guest F2 (PR #421, `6cd035e`) cobre reserva consecutiva do mesmo hóspede |
+| F3 | Arquitetura conversacional definitiva | G+O | não iniciado | Pode começar em paralelo à M7.5 |
+| F4 | Autonomia e condução ponta a ponta | G+O | não iniciado | Idem |
+| F5 | Inteligência adaptativa e seleção de modelos | G+O | absorvido | → Trilha C |
+| F6 | Memória, contexto e continuidade | G+O | não iniciado | Depende de M1.11 |
+| F7 | Permissões, autoridade e autonomia operacional | G+O | parcial | M7.1 Op F1–F3 (PRs #420, #422, #424) |
+| F8 | Desenvolvimento da Operational AI | O | parcial | M7.1 Op e M7.2 |
+| F9 | Visão operacional 360° multi-imóvel | O | não iniciado | 3.10 e 7.2.5 são os primeiros passos |
+| F10 | Segurança e isolamento multi-tenant | — | parcial | Fases 47/48 (PRs #368, #369) e blindagens do Lovable de 15–16/12 |
+| F11 | Observabilidade, auditoria e custos | G+O | parcial | PR #430 (medição do turno) e catálogo de preços |
+| F12 | Validação integrada das duas IAs | G+O | não iniciado | Vira M8.10–M8.12 |
+
+---
+
+## 5. Frentes por macrofase (M3–M8)
+
+### M3 — Infraestrutura e esteira oficial de dados
+
+| Id | Item | IA | Status | Evidência / observação |
+|---|---|---|---|---|
+| M3.45 | F45 Cofre de credenciais | — | executado | PR #362 |
+| M3.46 | F46 Esteira oficial de dados do anúncio (Channex `listing_details`, `normalized.host_listing`, backfill 14/14) | G+O | executado | PR #363 |
+| M3.46-X | Expansão: contratos `listing.pricing.v1` e `listing.booking_rules.v1` (taxas, modalidades, caução, pets, antecedência em horas, dado ausente ≠ zero) | G+O | parcial | Feito pelo Lovable em 15–16/12, direto na `main`. Validação técnica pendente (GPT [51]) |
+| M3.39 | Fase 39: integridade do writeback Channex/Airbnb (leitura ao vivo, mesclagem de `standard_fees`, validação antes do envio, readback, concorrência) | — | executado | Relato do titular de 16/12 (19 anúncios restaurados). Falta auditoria independente |
+| M3.1 | Consolidar os contratos D9, Dossiê e Context Engine | G+O | não iniciado | Base da M1.11 |
+| M3.10 | Agregação relacional transversal do portfólio | O | parcial | `consultar_danos_portfolio` executado na M7.1 Op F2 (PR #424). Hóspede e checkout ainda faltam (7.2.5) |
+
+### M4 — Hardening e segurança
+
+| Id | Item | IA | Status | Evidência / observação |
+|---|---|---|---|---|
+| M4.P1 | Retirar possível dado pessoal real de fixture pública e avaliar o histórico do Git | — | não iniciado | `src/lib/__tests__/handoff-stay.test.ts`. Tornar o repositório privado não apaga o histórico |
+| M4.P2 | CI de testes no GitHub (suíte inteira na `main` e nos PRs) | — | não iniciado | Hoje só existe `ai-price-catalog.yml` |
+| M4.P3 | Regra para os commits do Lovable na `main`: branch + PR + CI, ou uma regra alternativa explícita; proteção da `main` | — | não iniciado | Decisão do titular (seção 8) |
+| M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | não iniciado | `AGENTS.md:98`. Preço do Flash dobra no catálogo. Prazo: 31/12 |
+| M4.P5 | Corrigir o workflow do catálogo de preços (falhou em 15 e 16/12) | — | não iniciado | `.github/workflows/ai-price-catalog.yml` |
+| M4.P6 | Atualizar a documentação das IAs: o bloqueio por inatividade ainda está em `AGENTS.md` e em `src/generated/system-knowledge.ts` | O | não iniciado | O Assistente pode descrever uma função removida (PR #405) |
+| H1 | Hardening 1 | — | homologado | PR #292, `44d254c` |
+| H2 | Hardening 2 | — | parcial | PR #294. R3 executado. R1 residual. F4-02 decisão pendente |
+| H3-a | Hardening 3-a | — | homologado | PR #297, `5cadf37` |
+| H3-b | Coleta SQL com máscara de segredos (R10) | — | em andamento | Ver o detalhe da Trilha A abaixo |
+| H3-c | Datas do guia exigem `operation_edit` (D-H3-5) | — | não iniciado | [11.9] |
+| H4–H6 | Hardening complementar | — | não iniciado | Escopo ainda não recuperado [32.12] |
+| A1 | Auditoria 1 | — | executado | PR #317 |
+| A2–A6 | Persistência/autorização, rastreabilidade, ações das IAs, não repúdio, consolidação | G+O | não iniciado | Ver M5 |
+
+**Trilha A — fechamento da H3-b**
+
+Critério de suficiência acordado com o GPT em 16/12:
+1. **Implementação da E3 aprovada no Gate G4.** O G4 exige:
+   - matriz de 99 casos em PG16 e PG17, com `standard_conforming_strings` ON e OFF;
+   - as 6 injeções de falha detectadas;
+   - 100% dos 51 mutantes não equivalentes detectados;
+   - regressões preservadas;
+   - E1, E2 e R9 iguais byte a byte;
+   - fuzzing com 10.000 entradas ou mais por codificação;
+   - equivalência com o modelo Python;
+   - nenhum vazamento;
+   - menos de 30 s por bloco.
+2. **G5:** homologação do titular.
+3. **Coleta controlada em produção**, só leitura e com autorização expressa do titular.
+
+Depois da coleta, E4–E6 vão para `backlog`, sem gates novos, salvo defeito material. A ressalva R7 da E2 continua registrada como ressalva formal.
+
+| Id | Item | Status | Evidência |
+|---|---|---|---|
+| H3-b.E1 | Lexer + portões em sombra | executado | Integração na `main`, em `tools/h3b-coleta/` |
+| H3-b.E2 | Anotação `sb2_anot` (L1, L2.1–L2.13, ALIN) | executado | Integração na `main`. R7 fica como ressalva formal |
+| H3-b.E3 | Decisão E3 em sombra | em andamento | Branch `h3b-r10-e3-impl` (G3 `dd7cb85a`). Modelo Python: medida A 186/188, matriz 99/99. Port SQL liberado pelo GPT |
+| H3-b.COL | Coleta em produção | não iniciado | Depende do G4, do G5 e da autorização do titular |
+| H3-b.E4–E6 | Integração final e etapas seguintes | backlog | Desenho da E4 guardado; reabre só se a coleta mostrar defeito |
+
+### M5 — Auditoria e rastreabilidade
+
+| Id | Item | IA | Status |
+|---|---|---|---|
+| 5.1 | Auditoria do Assistente | O | em andamento |
+| 5.2 | Consolidação de `audit_logs` | — | parcial: o titular declarou resolvido em [32.26]; falta conferência |
+| 5.3 | RLS e gravação efetiva | — | não iniciado |
+| 5.4 | Não repúdio | G+O | não iniciado |
+| 5.5 | Trilha de ações | G+O | em andamento |
+| 5.6 | Auditoria de autorização | G+O | em andamento |
+| 5.7 | Auditoria das consultas analíticas do Copiloto | O | não iniciado |
+| 5.8 | Rastreabilidade das fontes de estimativas | O | não iniciado |
+
+### M6 — Governança
+
+| Id | Item | Status | Evidência |
+|---|---|---|---|
+| GOV-1 | Merge automático de fase concluída e aprovada | homologado | PR #352, `14a0eb1`. Confirmada pelo GPT em 16/12 |
+| GOV-2 | Limpeza completa ao concluir cada fase | homologado | PR #353 |
+| GOV-3..5 | Regras de operação estabelecidas | homologado | [45.90] |
+| GOV-6 | Auditoria e não repúdio | não iniciado | → M5 |
+| GOV-7 | Este documento como fonte única do planejamento | executado | Este PR |
+| CSI | Ciclo semanal de inteligência de incidentes | não iniciado | Criado em [30.12]; nenhuma consolidação produzida. A M7.5 é a primeira |
+| LVD-01..06 | Diretrizes do Lovable | parcial | 01 e 02 → Trilha C; 03 e 04 → M7.5; 05 → F3/F4; 06 → F9 |
+
+### M7 — Experiência e evolução das IAs
+
+Na estrutura de [45.90], o M7 tem 7.1 Guest AI, 7.2 Operational AI, 7.3 Inteligência Elástica e 7.4 Multicanal. Este documento mantém essa estrutura.
+
+Correção de ids:
+- Em [45.90], os rótulos 7.2.6–7.2.10 tinham outro significado. A M7.2 de 15/12 os redefiniu.
+- Valem os significados de 15/12, que são os da tabela abaixo.
+- A correspondência antiga está na seção 10.
+
+**7.1 — Evolução funcional das duas IAs (entregas da Trilha B)**
+
+A coluna IA de cada linha diz se a entrega é da Guest AI ou da Operational AI.
+
+| Id | Item | IA | Status | Evidência |
+|---|---|---|---|---|
+| M7.1-GF1 | Oferta de outro imóvel via `query_portfolio` (caso Rogério) | G | executado | PR #419, `1073786` |
+| M7.1-GF2 | Reserva consecutiva do mesmo hóspede (D-M71-2) | G | executado | PR #421, `6cd035e` |
+| M7.1-GF3 | Um alerta por incidente aberto (`handoff-alert`) | G | executado | PR #427, `8413d546` |
+| M7.1-OF1 | Erros de ferramenta explícitos | O | executado | PR #420, `08c55c3` |
+| M7.1-OF2 | Consulta de danos do portfólio | O | executado | PR #424, `9fa2dae` |
+| M7.1-OF3 | Pareamento do no-show | O | executado | PR #422, `4ee8dbe` |
+| M7.1-R | Remedição e homologação da M7.1 | G+O | não iniciado | Agendada para 22/12 10:00 BRT. O estado da flag `GUEST_AI_UNIT_REFS_V7` é fixado e registrado antes dela (D-FLAG-V7) |
+| M7.1-N | Naturalidade: menos repetição do nome do hóspede e de frases prontas | G | não iniciado | Requisito do titular de 06/12 |
+
+**7.2 — Operational AI (M7.2, confiabilidade e desempenho do Assistente do Painel)**
+
+| Id | Item | IA | Status | Evidência |
+|---|---|---|---|---|
+| 7.2.1 (A/B/C) | Diagnóstico e instrumentação do turno | O | executado | PR #430, `f3e09bcb` |
+| 7.2.2 | Orquestração e esforço adaptativo | O | absorvido | → C.2. Parte já entra no PR #431 |
+| 7.2.3 | Execução durável e retomada | O | bloqueado | Depende de medição e de D-M72-1 |
+| 7.2.4 | Resposta parcial e recuperação honesta | O | em andamento | PR #431 (draft). Contrato independente de provedor (GPT 16/12) |
+| 7.2.5 | Consulta agregada de danos (com hóspede, checkout, item) | O | não iniciado | Depois da Trilha C |
+| 7.2.6 | Pesquisa e consulta de preços de mercado | O | não iniciado | Depois da Trilha C |
+| 7.2.7 (A/B) | Ordem estável do histórico | O | executado | PR #430 |
+| 7.2.8 | Testes integrados e regressão | O | não iniciado | |
+| 7.2.9 | Homologação operacional com a pergunta real do titular | O | não iniciado | |
+| 7.2.10-A/B/C | Fundação comum | G+O | desenho aprovado | → Trilha C (C.1–C.3) |
+
+**7.3 — Inteligência elástica**
+
+Executada pela Trilha C. Os itens 7.3.5 (time-boxing cognitivo), 7.3.6 (limites por ferramenta) e 7.3.7 (falha sem silêncio) entram como critérios da C.2 e da 7.2.4.
+
+**7.4 — Multicanal (UX-1..8, DM-01..05)**
+
+| Id | Item | IA | Status |
+|---|---|---|---|
+| UX-1 | Entrega mínima estrita por intenção | G | desenho aprovado |
+| UX-2 | Seleção de informações pertinentes | G | desenho aprovado |
+| UX-3 | Resolução de autorização D9/D13 | G | desenho aprovado |
+| UX-4 | Contrato de saída por canal | G | desenho aprovado |
+| UX-5 | Renderização e validação da resposta | G | não iniciado |
+| UX-6 | Linguagem natural no Airbnb e no WhatsApp | G | desenho aprovado |
+| UX-7 | Tags interativas no Guia Digital | G | desenho aprovado |
+| UX-8 | Regressão do caso de informação sensível não pedida (caso T.) | G | não iniciado |
+| DM-01..05 | Menor privilégio da informação, fim da formatação cartorial, diferenciação por canal, espaçamento e concisão, check-in factual | G | desenho aprovado: faltam contratos técnicos e critérios de aceite [42.26] |
+
+**7.5 — Incidentes registrados ainda não executados (novo, 16/12)**
+
+O titular aprovou este lote no realinhamento de 16/12. Ele não usa o id "M7.3", que pertence à Inteligência Elástica.
+
+Regras do lote:
+- Cada incidente ganha um oráculo determinístico, com asserção de resultado e não só de texto.
+- Precede a homologação de F3/F4, não o início delas.
+- Cobre as duas IAs.
+
+| Id | Incidente | IA | Status |
+|---|---|---|---|
+| M7.5.1 | GUEST-BOOKING-CONFIRMATION-SILENCE-01 | G | não iniciado |
+| M7.5.2 | GUEST-ACCESS-METHOD-01 | G | não iniciado |
+| M7.5.3 | GUEST-OPS-ARRIVAL-01 e -02 (entrada reconhecida pelos fatos e check-in concluído automaticamente) | G+O | não iniciado |
+| M7.5.4 | ACK-NONANSWER-01 | G | não iniciado |
+| M7.5.5 | `min_stay` dinâmico (LVD-03) | G | não iniciado |
+| M7.5.6 | Busca de unidades adicionais (LVD-04) | G | parcial (M7.1-GF1) |
+| M7.5.7 | GUEST-MULTI-RESERVATION-CONTINUITY-01, GUEST-DATE-CHANGE-GOVERNANCE-01, GUEST-CALENDAR-OWNERSHIP-01, GUEST-UX-REPETITION, GUEST-CONVERSATION-CONTINUITY | G | não iniciado |
+| M7.5.8 | Caso F./Studio 101 (credenciais, alerta ativo depois de respondido, resposta rápida programada fora de hora) | G | não iniciado |
+| M7.5.9 | Operational AI: integridade de leituras, truncamento, permissões e continuidade | O | não iniciado |
+| M7.5.10 | OPS-AUTHORITY-360 e AUDIT-NONREPUDIATION | O | não iniciado |
+
+**7.6 — Consumo de fatos comerciais e políticas pelas duas IAs (novo, 16/12)**
+
+| Id | Item | IA | Status |
+|---|---|---|---|
+| M7.6.1 | Injetar `listing.pricing.v1` e `listing.booking_rules.v1` no contexto compartilhado (M1.11) | G+O | não iniciado |
+| M7.6.2 | Regra determinística `allows_pets` fora do prompt | G+O | não iniciado |
+| M7.6.3 | Taxa zero, ausente, desconhecida ou não sincronizada; modalidades exatas; antecedência em horas sem truncar | G+O | não iniciado |
+| M7.6.4 | Nenhuma IA compõe orçamento final fora da OTA nem substitui o precificador | G+O | não iniciado |
+| M7.6.5 | Testes cruzados de consistência entre Guest AI e Operational AI | G+O | não iniciado |
+
+### M8 — Maturidade e autonomia integral das IAs (marco final)
+
+| Id | Item | IA | Status |
+|---|---|---|---|
+| 8.1 / 8.2 | Maturidade da Guest AI / da Operational AI | G / O | não iniciado |
+| 8.3–8.7 | Autonomia ponta a ponta, inteligência adaptativa, situações inéditas, ações autorizadas, confiabilidade | G+O | não iniciado |
+| 8.8 / 8.9 | Segurança e governança homologadas; indicadores de qualidade, autonomia, custo e confiabilidade | G+O | não iniciado |
+| 8.10 / 8.11 / 8.12 | Homologação individual de cada IA e homologação conjunta | G+O | não iniciado |
+| 8.13–8.15 | Consultas analíticas complexas; timeout, recuperação e continuidade; precisão das estimativas | O | não iniciado |
+| 8.16 | As duas IAs interpretam os mesmos fatos, não inventam valores e respeitam a própria autoridade (16/12) | G+O | não iniciado |
+
+O M8 é o marco de chegada. A autonomia orienta a execução desde o M1 e não fica para o fim [44.10].
+
+---
+
+## 6. Produto SaaS 360° (fora das IAs)
+
+Prioridades do contraponto de 16/12. A P0 é exigida antes de F3/F4; o resto corre em paralelo ou depois.
+
+| Id | Frente | Prioridade | Status | Observação |
+|---|---|---|---|---|
+| P1 | Homologação comercial da cobrança (planos, assinatura, `activated_at`) | P0 | parcial | Jornada até a 9.2 (PR #378) |
+| P2 | Métricas de produto e Customer Success (ativação, uso, saúde da conta, retenção, churn) | P1 | não iniciado | |
+| P3 | Repasse e extrato do proprietário | P1 | bloqueado | Faltam as regras do titular (taxa de gestão, quem paga a limpeza) |
+| P4 | Canais além do Airbnb via Channex (Booking etc.) | P2 | não iniciado | |
+| P5 | WhatsApp oficial | P2 | bloqueado | Em espera desde 10/11 |
+| P6 | Fiscal | P3 | não iniciado | Revisar o que existe |
+| P7 | Aplicativos nas lojas | P3 | não iniciado | Branches `ios-app` e `ios-test-capacitor` paradas |
+| P8 | Jornada do novo assinante (Fase 43, mockups e implementação) | P1 | parcial | PR #358 em draft desde 11/12 |
+| P9 | Regras globais de interface: avisos em cascata no topo e busca em todo dropdown | P1 | parcial | Board ajustado. O código dos avisos aguarda a ordem do titular. 18 `SelectTrigger` sem busca |
+| P10 | Frente Lovable 15–16/12: modo Full, Dossiê elástico, achados de segurança | — | parcial | Itens abertos no `roadmap.md` (log de execução do Lovable) |
+
+O `roadmap.md` na raiz continua sendo o log de execução do Lovable. Ele não concorre com este documento: o que for de planejamento entra aqui.
+
+---
+
+## 7. Governança aplicada a este documento
+
+- **GOV-1:** fase concluída, com critérios, testes, parecer exigido e rastreabilidade comprovados, é mergeada pelo Claude sem pedir autorização individual. Isso não cobre deploy, produção, migrations nem secrets. Uma restrição explícita da etapa prevalece. Um parecer exigido não pode ser substituído pela revisão do próprio autor.
+- **Commits diretos do Lovable na `main`** não são fase concluída e aprovada pela GOV-1. Até a decisão da M4.P3, cada lote do Lovable entra na seção 6 (P10) ou na fase correspondente com o status `executado` e sem `homologado`.
+- **Papéis:** o Claude mantém este documento e o atualiza com evidências; o GPT revisa diffs, coerência, dependências, critérios e riscos; o titular decide prioridades, autorizações e exceções.
+
+---
+
+## 8. Decisões pendentes do titular
+
+| Id | Decisão | Recomendação (Claude + GPT) | Prazo |
+|---|---|---|---|
+| D-AUD-1 | Fixture com possível dado pessoal real e visibilidade do repositório | Trocar por dado sintético já e avaliar a reescrita do histórico. Decidir a visibilidade em seguida | Imediato |
+| D-AUD-2 | Lovable na `main` (M4.P3) | Branch + PR + CI, com o Claude integrando pela GOV-1. Se o Lovable não permitir, CI obrigatório na `main` | Imediato |
+| D-AUD-3 | Tetos de custo de 01/01/2027 (M4.P4) | Medir e recalibrar. Se não der tempo, limitar essas operações em vez de liberar o custo | 31/12 |
+| D-ARQ-1 | Identidade operacional delegada da Operational AI (M1.10) | Identidade própria com auditoria "em nome de" | Antes de habilitar operações que dependam dela. Não bloqueia a fundação comum nem o router (C.1/C.2) |
+| D-M72-1 | Quem continua um turno longo do Painel (7.2.3) | Opção (a), com o JWT do usuário | Depois da medição |
+| D-FLAG-V7 | Estado de `GUEST_AI_UNIT_REFS_V7` durante a remedição | Fixar e registrar o estado antes de 22/12. Uma comparação com a flag no outro estado exige outra execução, sem misturar as duas condições na mesma linha de base | Antes de 22/12 |
+| D-P3 | Regras de repasse do proprietário | — | — |
+| D-P9 | Implementar avisos em cascata e busca nos dropdowns | Autorizar | — |
+| D-LIMP | Apagar branches superadas (`m7.1/diagnostico`, 13 `h3b-r10-e2-*`, 15 `auditoria/h3b-*`) e decidir o PR #358 | Apagar pela página Branches, como em 11/12 | — |
+
+---
+
+## 9. Registro de diretrizes do titular (resumo; texto integral na memória do projeto)
+
+| Data | Diretriz |
+|---|---|
+| 06/12 | Gemini mais recente como principal; OpenAI como reserva quando necessário, "e nao ao contrário" |
+| 07/12 | Invariante: duas IAs altamente autônomas; intervenção humana só quando indispensável |
+| 11/12 | GOV-1 (merge automático de fase concluída e aprovada) e GOV-2 (limpeza completa) |
+| 11/12 | Todo texto da interface na língua do usuário, sem linguagem técnica |
+| 13/12 | Merge só de fase concluída e aprovada; material de auditoria da H3-b não vai para a `main` |
+| 15/12 | O Claude é colega do GPT e deve questioná-lo; auditorias não podem travar a evolução das IAs |
+| 15/12 | Regras globais de interface: títulos dentro dos campos, avisos em cascata no topo, busca em todo dropdown, clicar no dado copia |
+| 16/12 | "estamos falando de duas IAs, nunca somente de uma" |
+| 16/12 | Realinhamento aprovado: Trilha C, este documento mestre, H3-b fecha depois da E3 e da coleta |
+
+---
+
+## 10. Ids antigos e para onde foram
+
+| Id antigo | Onde apareceu | Significado antigo | Hoje |
+|---|---|---|---|
+| 7.2.6 | [45.90] | Consultas analíticas transversais | 7.2.5 / M3.10 |
+| 7.2.7 | [45.90] | Agregação antes do raciocínio | 7.2.5 / M3.10 |
+| 7.2.8 | [45.90] | Consultas complexas e respostas parciais | 7.2.4 |
+| 7.2.9 | [45.90] | Estimativas de reposição e avarias | 7.2.6 |
+| 7.2.10 | [45.90] | Pesquisa externa de preços e produtos | 7.2.6 (7.2.10 hoje é a fundação comum, C.1–C.3) |
+| F2.5 (correção) | [28.8] | Silêncio e percepção (F2.5.1–F2.5.8) | F2.5 |
+| F2.8–F2.10 | [28.6] | Silêncio, percepção e validação | F2.5 (de [45.90] em diante, F2.8 e F2.9 são outros itens) |
+| F2.7 | [29.38], [30.28], [31.2], [32.5] | Quatro definições diferentes | F2.7 de [45.90] |
+| M1–M7 nomeados | [41.21] | M5 = auditoria H3-b; M7 = experiência multicanal | M5 = auditoria e rastreabilidade; H3-b fica em M4; multicanal fica em 7.4 |
+| E3/E4 da H3-b | [20.40] × [25.87] | Dois significados | Vale o desenho congelado `228521c3` (E3 = decisão em sombra) |
+| "M7.3 incidentes" | Proposta da auditoria de 16/12 | Lote de incidentes | M7.5 (M7.3 é a Inteligência Elástica) |
+| F9.1 Context Engine | Mensagem do GPT de 16/12 | Context Engine compartilhado | M1.11 + M3.1 |
