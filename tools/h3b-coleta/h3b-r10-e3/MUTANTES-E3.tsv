@@ -1,0 +1,52 @@
+id	grupo	mutacao	casos_matadores_esperados
+M01	cessão G6	cede sem associação EXATA	Y16 Y05 Y09
+M02	cessão G6	cede com nome FRACO	Y18
+M03	cessão G6	cede por alias	Y08 RC17
+M04	cessão G6	aceita (f) em literal aninhado	Y13
+M05	cessão G6	aceita (b) em literal aninhado	AR01
+M06	cessão G6	cede sem conferir a projeção (C-G6-6)	K24 K25 (injeção)
+M07	cessão G6	cede com outro portão acionado	Y12
+M08	cessão G6	cede por segmento e não por campo	Y22 Y11
+M09	cessão G6	aceita máscara da camada [9] como prova	Y14
+M10	candidata	ignora candidata nula	K01 K21
+M11	candidata	ignora candidata vazia	K02 K03 K04
+M12	candidata	lista de espaços sem U+200B ou sem U+FEFF	K05 K06 K10
+M13	candidata	identidade de espaços tratada como vazia	K18 K19
+M14	candidata	aceita saída de outro registro	K11
+M15	candidata	aceita texto com [omitido	K12 K13
+M16	candidata	erro residual tratado como aprovação	K20 (injeção)
+M17	regras/E2	herança atravessa subconsulta	AR04 Y04
+M18	regras/E2	chave dinâmica preserva o valor	AR06 AR07 RC09
+M19	regras/E2	dobra contada como vários literais	RC10
+M20	regras/E2	G6c ignora format	RC14 RC15
+M21	regras/E2	G6c só reconhece pg_catalog.	RC13
+M22	regras/E2	G6c ignora EXECUTE	RC21
+M23	regras/E2	anotação ausente segue	AN01 (injeção)
+M24	regras/E2	anotação duplicada escolhe a primeira	AN03 (injeção)
+M25	regras/E2	INDETERMINADO tratado como EXATA	Y16 Y05
+M26	regras/E2	DESCONHECIDO preserva	AN08 AN10
+M27	regras/E2	separador de concat_ws preservado em posição sensível	RC03 RC18
+M28	regras/E2	grupo AND para no parêntese	AR03
+MR1	regra	R1 desligada (construtor chave/valor)	FN04 K17 Y02
+MR2	regra	R2 desligada (operando de nome sensível)	FN01 FN02 AN05
+MR3	regra	R3 desligada (tupla posicional)	oráculo v4: casos R3 da v3 §5.5 (L3a–c, L4a–g, T01–T05)
+MR4	regra	R4 desligada (grupo AND)	AR02 AR10 AR11
+MR5	regra	R5 desligada (CASE)	oráculo v4: O11
+MR6	regra	R6 sem G9 (lista sem evidência)	oráculo v4: E04–E07, L3d
+MR7	regra	R7 sem G9 (função desconhecida)	oráculo v4: L3e, T08
+MR8	regra	R8 desligada (propagação por ||/concat/format)	FN01 FN03 RC05 RC23
+MR9	regra	R9 desligada (search_path)	oráculo v4: G02
+MEa	evidência	(a) CLASSIFICADOR deixa de preservar	AN07 AN09 AN11
+MEb	evidência	(b) posição conhecida deixa de preservar	FN04 K17 AR08
+MEc	evidência	(c) CHAVE deixa de preservar	AR02 AR10
+MEd	evidência	(d) lista com E1–E3 deixa de preservar	oráculo v4: E01–E03, G04, G21
+MEe	evidência	(e) search_path deixa de preservar	oráculo v4: G02
+MEf	evidência	(f) FRACO/NENHUM sem gatilho deixa de preservar	RC11 RC22 AR05
+MP1	§2.1	passo 1 ignorado (portão da E1)	Y12 AN04 AN06
+MP2	§2.1	passo 2 ignorado (contrato das anotações)	AN01 AN02 AN03 (injeção)
+MP3	§2.1	passo 3 ignorado (contrato da candidata)	K01 K02 K11 K13
+MP4	§2.1	passo 4 ignorado (G9)	AR06 AR07 RC09
+MP5	§2.1	passo 5 ignorado (G6/G6c MANTEM)	Y06 RC01 RC14
+MP6	§2.1	passo 6 ignorado (projeção ausente/vazia/esqueleto)	K24 K25 (injeção)
+MP7	§2.1	passo 7 ignorado (MASCARADO)	FN01 AR02
+MP8	§2.1	passo 8 trocado (INALTERADO vira outra classe)	RC11 AN07 K18
