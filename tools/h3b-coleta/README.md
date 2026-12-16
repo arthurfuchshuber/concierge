@@ -7,7 +7,8 @@ Edge Functions nem de nenhum agendamento. Nada aqui roda sozinho: só o operador
 
 | Pasta / arquivo | O que é |
 | --- | --- |
-| `h3b-coleta/bloco1.sql` … `bloco4.sql` | Os 4 blocos da coleta R9 (só leitura), **imutáveis**: cópia exata da referência vigente, com os mesmos SHA-256 do ORACULO-A da etapa L2.12+L2.13. Não editar; qualquer mudança é uma etapa própria. |
+| `h3b-coleta/bloco1.sql` … `bloco4.sql` | Os 4 blocos da coleta R9 (só leitura). Blocos 2 e 4: cópia exata da revisão 9 (mesmos SHA-256 do ORACULO-A da L2.12+L2.13). Blocos 1 e 3: **revisão 9.1**, derivada da revisão 9 só pelas substituições de `revisao91.py`. Não editar; qualquer mudança é uma etapa própria. |
+| `h3b-coleta/revisao91.py` | Definição da revisão 9.1 (16/12/2026): tolerância a `public.reservation_events` ausente (bloco 1 Q3 por `to_regclass`; bloco 3 Q10/Q10b por `query_to_xml` com texto fixo). Onde a tabela existe, a saída é igual byte a byte à da revisão 9. |
 | `h3b-r10-e1/` | E1 aprovada: `sombra-e1.base.sql`, o gerador `gera-sombra-e1.py` e o `sombra-e1.sql` gerado. |
 | `h3b-r10-e2/` | E2 homologada: `lexico-e2.tsv`, o gerador `gera-sombra-e2.py` (com leitura estática CE14), `sombra-e2-impl.base.sql` e o `sombra-e2-impl.sql` gerado (contém a E1 byte a byte). |
 | `h3b-r10-e3/` | E3 em sombra: insumos congelados (`CONGELAMENTO-E3.*`, `MUTANTES-E3.tsv`), errata de 7 literais da matriz (`ERRATA-LITERAIS-E3.tsv`), o gerador (`gera-sombra-e3.py` + `gerador/`), `sombra-e3.base.sql` (só a E3) e `sombra-e3.sql` gerado (contém a E1+E2 byte a byte). |
@@ -23,6 +24,17 @@ Cada bloco é um único `SELECT` e roda sozinho, sem a sombra:
 ```sh
 psql -X -q --csv -v ON_ERROR_STOP=1 -d <banco> -f tools/h3b-coleta/h3b-coleta/bloco1.sql
 ```
+
+## Revisão 9.1 (16/12/2026)
+
+A primeira coleta em produção (H3-b.COL) parou com `relation "public.reservation_events" does not exist`: a migration
+dessa tabela existe no repositório mas não foi aplicada em produção. A revisão 9.1 muda só as consultas que exigiam a
+tabela: no bloco 1 (Q3) a tabela é resolvida por `to_regclass` e, ausente, sai com privilégios nulos e
+`"situacao": "tabela_ausente"`; no bloco 3 (Q10 e Q10b) a consulta da revisão 9, sem nenhuma mudança, roda por
+`query_to_xml` com texto fixo só quando a tabela existe, e sai em base64 para não depender de escape XML; ausente, a
+consulta devolve uma linha `{"situacao": "tabela_ausente"}`. `query_to_xml` é a única função VOLATILE dos blocos
+(o teste T3 confere) e exige servidor compilado com libxml. Os testes T1 e T5 provam que reverter a 9.1 devolve
+exatamente o texto aprovado e que, com a tabela presente, a saída é a mesma.
 
 ## Sombra R10 (opcional, só por invocação explícita)
 

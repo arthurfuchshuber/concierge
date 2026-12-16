@@ -20,6 +20,8 @@
 #   T5  reprodutibilidade: SHA256SUMS confere; regenerar sombra-e1.sql e sombra-e2-impl.sql dá os mesmos bytes;
 #       blocos R9 = hashes do ORACULO-A da L2.12+L2.13; sombra E2 = sha256_sombra da ALIN.
 #
+# Revisão 9.1 (16/12/2026, COL): blocos 1 e 3 derivados da revisão 9 por h3b-coleta/revisao91.py; T1 e T5 provam
+#   a derivação (reverter a 9.1 devolve exatamente o texto aprovado) e a saída da 9.1 = saída aprovada onde a tabela existe.
 # Uso: PSQL="runuser -u postgres -- psql" python3 -I -B testa-integracao.py --repo <clone git com as branches de
 #      auditoria> --saida <pasta>   (grava MATRIZ-TESTES.tsv e RESUMO.json na pasta; código de saída 0 = tudo atendido)
 import argparse, csv, hashlib, importlib.util, io, json, os, re, shlex, shutil, statistics, subprocess, sys, tempfile, time
@@ -28,6 +30,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 sys.path.insert(0, RAIZ)
 import sombra as S  # noqa: E402
+sys.path.insert(0, os.path.join(RAIZ, 'h3b-coleta'))
+import revisao91 as R91  # noqa: E402  (revisão 9.1: blocos 1 e 3 derivados da revisão 9 por substituição exata)
 
 SERVIDORES = {'16': {'socket': '/var/run/postgresql', 'porta': 5432, 'versao': 160016},
               '17': {'socket': '/tmp', 'porta': 5437, 'versao': 170006}}
@@ -103,8 +107,14 @@ def t5():
     oa = json.loads(git(COMMIT_L1213, 'auditoria/h3b-r10-e2-l2.1213/A/ORACULO-A.json'))
     for e in oa['entradas']:
         if not re.fullmatch(r'bloco[1-4]', e['papel']): continue
-        h = sha(open(os.path.join(RAIZ, 'h3b-coleta', e['papel'] + '.sql'), 'rb').read())
-        reg('T5', f"R9 {e['papel']} = ORACULO-A", 'ATENDIDO' if h == e['sha256'] else 'NAO_ATENDIDO', h[:16], f"oráculo {e['sha256'][:16]}")
+        n = int(e['papel'][-1]); atual = open(os.path.join(RAIZ, 'h3b-coleta', e['papel'] + '.sql'), encoding='utf-8').read()
+        try:
+            h = sha(R91.reverte(atual, n)); ida = R91.aplica(R91.reverte(atual, n), n) == atual
+        except ValueError as x:
+            h, ida = f'erro: {x}', False
+        rot = 'revisão 9.1 revertida' if R91.SUBST.get(n) else 'inalterado na 9.1'
+        reg('T5', f"R9 {e['papel']} ({rot}) = ORACULO-A", 'ATENDIDO' if h == e['sha256'] and ida else 'NAO_ATENDIDO', h[:16],
+            f"oráculo {e['sha256'][:16]}; aplica(reverte(atual)) = atual: {ida}")
     oal = json.loads(git(COMMIT_ALIN, 'auditoria/h3b-r10-e2-alin/ORACULO-ALIN.json'))
     h2 = sha(S.sombra())
     reg('T5', 'sombra E2 = sha256_sombra ALIN', 'ATENDIDO' if h2 == oal['sha256_sombra'] else 'NAO_ATENDIDO', h2[:16], f"oráculo {oal['sha256_sombra'][:16]}")
@@ -132,7 +142,8 @@ def t1():
     rep = list(csv.DictReader(io.StringIO(git(COMMIT_ALIN, 'auditoria/h3b-r10-e2-alin/MATRIZ-REPRODUTIBILIDADE.tsv').decode()), delimiter='\t'))
     final = oal['consulta_final']
     for n in (1, 2, 3, 4):
-        q = S.monta(n, final); hq = sha(q); p = arq(f't1-alin-{n}.sql', q)
+        q = S.monta(n, final); p = arq(f't1-alin-{n}.sql', q)
+        hq = sha(R91.reverte(q, n))   # texto: o da ALIN depois de desfazer só as substituições da revisão 9.1 (blocos 2 e 4: idêntico)
         for srv in SERVIDORES:
             for scs in ('on', 'off'):
                 ref = [r for r in rep if r['populacao'] == f'bloco{n}' and r['scs'] == scs and r['servidor'] == srv and r['estado'] == 'CONCLUIDA']
@@ -218,6 +229,27 @@ where p.proname in ({lista}) and (p.provolatile = 'v' or n.nspname <> 'pg_catalo
             achados = out.decode().strip()
             reg('T3', f'funções chamadas: nenhuma VOLATILE nem de usuário ({banco} PG{srv})', 'ATENDIDO' if not achados else 'NAO_ATENDIDO',
                 f'{len(nomes)} nomes conferidos', achados.replace('\n', '; ')[:400] or 'nenhuma')
+    # Revisão 9.1: a única função VOLATILE admitida nos blocos R9 é query_to_xml, só no bloco 3, só com texto fixo
+    # entre $r91$ (a consulta da revisão 9 sobre public.reservation_events) e só sob o guarda to_regclass.
+    vol = {}
+    for n in (1, 2, 3, 4):
+        cb = GS._sem_literais(re.sub(r'\$r91\$.*?\$r91\$', "''", S.bloco(n), flags=re.S))
+        vol[n] = sorted({m.group(1).lower() for m in re.finditer(r'\b([A-Za-z_][A-Za-z0-9_]*)\s*\(', cb)})
+    todos = sorted(set(sum(vol.values(), [])))
+    qv = arq('t3-vol-r9.sql', "select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname in ("
+             + ','.join("'" + x + "'" for x in todos) + ") and (p.provolatile = 'v' or n.nspname <> 'pg_catalog') group by 1 order by 1;\n")
+    b3 = S.bloco(3)
+    fixos = re.findall(r'query_to_xml\(\$r91\$(.*?)\$r91\$, false, true, \'\'\)', b3, flags=re.S)
+    guarda = b3.count("case when to_regclass('public.reservation_events') is null") == 2
+    for srv in SERVIDORES:
+        rc, out, err, _ = psql(srv, 'tpol', [qv], fmt='at'); ok(rc, err, 'T3 volatilidade R9')
+        achados = sorted(set(out.decode().split()))
+        por_bloco = {n: sorted(set(vol[n]) & set(achados)) for n in vol}
+        bom = (achados == ['query_to_xml'] and por_bloco == {1: [], 2: [], 3: ['query_to_xml'], 4: []}
+               and b3.count('query_to_xml(') == 2 and len(fixos) == 2 and guarda
+               and all('public.reservation_events' in f and '$' not in f for f in fixos))
+        reg('T3', f'R9 9.1: única VOLATILE = query_to_xml (bloco 3, 2 chamadas, texto fixo, sob to_regclass) PG{srv}',
+            'ATENDIDO' if bom else 'NAO_ATENDIDO', f'volateis={achados}', f'por bloco={por_bloco}; textos fixos={len(fixos)}; guarda={guarda}')
     for n in (1, 2, 3, 4):
         p = arq(f't3-xid-{n}.sql', 'begin transaction read only;\n' + S.monta(n, 'select count(*) from sb_resultado') +
                 "select 'XID:' || coalesce(pg_current_xact_id_if_assigned()::text, 'NULO');\nrollback;\n")
