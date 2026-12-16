@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { parseManualBlockInput } from "@/lib/manual-block-validation";
 
 const ISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -166,15 +167,7 @@ async function blockStep<T>(etapa: string, fn: () => Promise<T>): Promise<T> {
  */
 export const createManualBlockFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => {
-    const r = BlockInput.safeParse(i);
-    if (!r.success) {
-      const campo = r.error.issues[0]?.path.join(".") || "dados";
-      console.error("[manual-block] entrada inválida:", JSON.stringify(r.error.issues), "recebido:", JSON.stringify(i));
-      throw new Error(`Dados do bloqueio incompletos (campo: ${campo}). Atualize a página e tente de novo.`);
-    }
-    return r.data;
-  })
+  .inputValidator((i: unknown) => parseManualBlockInput(BlockInput, i, "create"))
   .handler(async ({ data, context }) => {
     const ids = await blockStep("permissão", () => editableProperties(context.supabase, context.userId, data.ownerId));
     if (!ids.includes(data.propertyId)) throw new Error("Sem permissão para bloquear este imóvel.");
@@ -199,15 +192,7 @@ const UpdateBlockInput = BlockInput.extend({ id: z.string().uuid() });
 /** Alterar período e motivo de um bloqueio manual (03/11/2026). Mesmas travas de `createManualBlockFn`. */
 export const updateManualBlockFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => {
-    const r = UpdateBlockInput.safeParse(i);
-    if (!r.success) {
-      const campo = r.error.issues[0]?.path.join(".") || "dados";
-      console.error("[manual-block] entrada inválida (alterar):", JSON.stringify(r.error.issues), "recebido:", JSON.stringify(i));
-      throw new Error(`Dados do bloqueio incompletos (campo: ${campo}). Atualize a página e tente de novo.`);
-    }
-    return r.data;
-  })
+  .inputValidator((i: unknown) => parseManualBlockInput(UpdateBlockInput, i, "update"))
   .handler(async ({ data, context }) => {
     const ids = await blockStep("permissão", () => editableProperties(context.supabase, context.userId, data.ownerId));
     if (!ids.includes(data.propertyId)) throw new Error("Sem permissão para alterar este bloqueio.");

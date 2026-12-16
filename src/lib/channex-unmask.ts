@@ -20,6 +20,33 @@ export const UNMASK_KEYS: ReadonlySet<string> = new Set(["notes", "raw_message"]
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v);
 
+const UNSAFE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
+
+/** Drop executable object keys, including fresh branches and retained historical values. */
+function safePayload(value: unknown, key = ""): unknown {
+  if (key === "raw_message" && typeof value === "string") {
+    const parsed = asJsonObject(value);
+    if (parsed) {
+      const clean = safePayload(parsed);
+      return clean === parsed ? value : JSON.stringify(clean);
+    }
+  }
+  if (Array.isArray(value)) {
+    const clean = value.map((item) => safePayload(item));
+    return clean.every((item, i) => item === value[i]) ? value : clean;
+  }
+  if (!isObj(value)) return value;
+  const out: Obj = {};
+  let changed = false;
+  for (const [k, v] of Object.entries(value)) {
+    if (UNSAFE_KEYS.has(k)) { changed = true; continue; }
+    const clean = safePayload(v, k);
+    out[k] = clean;
+    if (clean !== v) changed = true;
+  }
+  return changed ? out : value;
+}
+
 /** Sem dado útil: ausente, nulo, texto vazio, "***", lista ou objeto vazios. */
 export function isBlankOrMasked(v: unknown): boolean {
   if (v === undefined || v === null) return true;
@@ -65,7 +92,7 @@ function mergeObjects(current: Obj, incoming: Obj, inScope: boolean): Obj {
   for (const [k, v] of Object.entries(incoming)) out[k] = mergeValue(current[k], v, inScope || UNMASK_KEYS.has(k));
   // dentro do ramo protegido, chave que a máscara derrubou continua com o valor real
   for (const [k, v] of Object.entries(current)) {
-    if (k in incoming) continue;
+    if (Object.prototype.hasOwnProperty.call(incoming, k)) continue;
     if ((inScope || UNMASK_KEYS.has(k)) && !isBlankOrMasked(v)) out[k] = v;
   }
   return out;
@@ -76,8 +103,10 @@ function mergeObjects(current: Obj, incoming: Obj, inScope: boolean): Obj {
  * Sem nada guardado, devolve a revisão como veio. Idempotente: fundir de novo não muda o resultado.
  */
 export function mergeUnmaskedChannexPayload<T>(currentPayload: unknown, incomingPayload: T): T {
-  if (!isObj(currentPayload) || !isObj(incomingPayload)) return incomingPayload;
-  return mergeObjects(currentPayload, incomingPayload, false) as T;
+  const incoming = safePayload(incomingPayload);
+  const current = safePayload(currentPayload);
+  if (!isObj(current) || !isObj(incoming)) return incoming as T;
+  return mergeObjects(current, incoming, false) as T;
 }
 
 /** A revisão traz `notes`/`raw_message` mascarados ou vazios (em qualquer envelope)? Só então vale ler o guardado. */

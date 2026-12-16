@@ -7,6 +7,29 @@ const first = { status: "new", amount: "318.07", notes: NOTES, raw_message: RM, 
 const second = { status: "modified", amount: "320.00", notes: "***", raw_message: "***", rooms: [{ amount: "320.00" }] };
 
 describe("mergeUnmaskedChannexPayload", () => {
+  it.each(["__proto__", "constructor", "prototype"])("drops unsafe %s keys from incoming and historical branches", (key) => {
+    const unsafe = JSON.parse(`{"${key}":{"amount":999},"notes":"real","raw_message":{"reservation":{"${key}":{"amount":999},"status":"accept"}},"rooms":[{"${key}":{},"amount":250}]}`);
+    for (const current of [null, unsafe]) {
+      const out = mergeUnmaskedChannexPayload(current, unsafe);
+      expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+      expect(Object.hasOwn(out, key)).toBe(false);
+      expect(Object.hasOwn(out.raw_message.reservation, key)).toBe(false);
+      expect(Object.hasOwn(out.rooms[0], key)).toBe(false);
+      expect(out.amount).toBeUndefined();
+      expect(out.rooms[0].amount).toBe(250);
+      expect(mergeUnmaskedChannexPayload(out, unsafe)).toEqual(out);
+    }
+    const retained = mergeUnmaskedChannexPayload(unsafe, { notes: "***", raw_message: "***" });
+    expect(typeof retained.raw_message).toBe("object");
+    const raw = retained.raw_message as unknown as { reservation: Record<string, unknown> };
+    expect(Object.hasOwn(raw.reservation, key)).toBe(false);
+  });
+  it("sanitizes JSON-text raw messages and newly introduced branches", () => {
+    const incoming = JSON.parse('{"fresh":{"__proto__":{"amount":999}},"raw_message":"{\\"reservation\\":{\\"constructor\\":{},\\"status\\":\\"accept\\"}}"}');
+    const out = mergeUnmaskedChannexPayload({}, incoming);
+    expect(out.fresh).toEqual({});
+    expect(JSON.parse(out.raw_message)).toEqual({ reservation: { status: "accept" } });
+  });
   it("revisão mascarada não destrói notes/raw_message reais já guardados", () => {
     const out = mergeUnmaskedChannexPayload(first, second);
     expect(out.notes).toBe(NOTES);

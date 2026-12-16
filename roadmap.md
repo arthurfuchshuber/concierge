@@ -40,3 +40,8 @@
 - [ ] Ativação Full de anúncio inédito de ponta a ponta com envio real: aguarda o próximo imóvel novo do titular.
 - [ ] Primeira edição real de um campo dinâmico pelo painel: nenhuma foi enviada; o Airbnb pode recusar campos que só expõe para leitura (o Dossiê avisa e mostra o valor vigente).
 - [ ] Achados de segurança abertos (4 críticos, 19 avisos): não tratados nesta rodada por decisão do titular.
+
+## Selected security findings (16/12/2026, 11:07 UTC)
+- [x] Reject unsafe object keys in reservation merges, including new and retained branches; historical JSON inspection found no affected rows to repair.
+- [x] Remove rejected caller data from create/update manual-block diagnostics; regression tests added.
+- [x] Review guest daily-tip finding: signed property-scoped passes, verified reservation pass and active owner subscription already protect new paid generation; preserve guest access.
