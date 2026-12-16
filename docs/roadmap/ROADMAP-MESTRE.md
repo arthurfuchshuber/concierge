@@ -42,6 +42,26 @@ Base desta versão:
 6. **Diretriz nova do titular** entra no mesmo dia, na seção 9, com a data e as palavras dele.
 7. **Pareceres:** no máximo uma rodada por etapa, salvo defeito material concreto (regra de 15/12).
 8. **Merge:** segue a GOV-1 (seção 7). Deploy, produção, migrations e secrets ficam sempre com o titular.
+9. **Atualização vinda do GPT (GOV-8, 16/12):** quando o titular levar ao GPT um parecer do Lovable, um incidente ou uma diretriz nova, o GPT termina a resposta com o bloco abaixo, ou com "ATUALIZAÇÃO DO ESCOPO MESTRE: nenhuma". O titular repassa o bloco ao Claude (ou pede "atualize o escopo"). O Claude aplica o bloco literalmente num PR e confere os ids, as dependências e o vocabulário de status. Sem conflito, faz o merge pela GOV-1 sem nova rodada de parecer. Havendo conflito com o documento, devolve ao GPT só o conflito. Recomendação do GPT nunca vira decisão do titular sem manifestação expressa dele.
+
+```text
+=== ATUALIZAÇÃO DO ESCOPO MESTRE ===
+Origem: <Lovable / titular / incidente / auditoria>, <data e hora UTC ou "não informada">, <resumo de uma linha>
+Base: ROADMAP-MESTRE @ <commit consultado>
+Itens:
+- AÇÃO: NOVO | STATUS | ALTERA | ABSORVE | CANCELA | DECISÃO
+  ID: <id existente ou "novo: proposto X", seguindo a numeração do documento>
+  SEÇÃO: <seção ou macrofase>
+  IA: G | O | G+O | —   (G+O = impacto efetivo nas duas IAs)
+  TÍTULO: <nome curto>
+  STATUS: <vocabulário da seção 0>
+  EVIDÊNCIA: <PR/commit/log conferido; ou "relato do titular/Lovable, não conferido">
+  DEPENDE DE: <ids ou "—">
+  TEXTO: <1–3 frases com escopo, critério de aceite ou mudança de status>
+Decisões do titular necessárias: <lista ou "nenhuma">
+Ressalvas de governança: <limites, dependências, falta de autorização ou "nenhuma">
+=== FIM ===
+```
 
 Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral de 16/12. A conversa 00 é "ConciergeIA: Arquitetura das IAs", de 05/12, e a 51 é "(31) (12) (7)".
 
@@ -248,7 +268,8 @@ Depois da coleta, E4–E6 vão para `backlog`, sem gates novos, salvo defeito ma
 | GOV-2 | Limpeza completa ao concluir cada fase | homologado | PR #353 |
 | GOV-3..5 | Regras de operação estabelecidas | homologado | [45.90] |
 | GOV-6 | Auditoria e não repúdio | não iniciado | → M5 |
-| GOV-7 | Este documento como fonte única do planejamento | executado | Este PR |
+| GOV-7 | Este documento como fonte única do planejamento | executado | PR #432 |
+| GOV-8 | Protocolo de atualização do escopo pelo GPT (bloco padronizado, seção 0 item 9) | homologado | Pedido do titular de 16/12 19:51 UTC; GPT aceitou o protocolo em (31) (12) (7). O GPT propôs o id G-ESCOPO-01; foi registrado como GOV-8 para seguir a numeração existente |
 | CSI | Ciclo semanal de inteligência de incidentes | não iniciado | Criado em [30.12]; nenhuma consolidação produzida. A M7.5 é a primeira |
 | LVD-01..06 | Diretrizes do Lovable | parcial | 01 e 02 → Trilha C; 03 e 04 → M7.5; 05 → F3/F4; 06 → F9 |
 
@@ -414,6 +435,7 @@ O `roadmap.md` na raiz continua sendo o log de execução do Lovable. Ele não c
 | 15/12 | Regras globais de interface: títulos dentro dos campos, avisos em cascata no topo, busca em todo dropdown, clicar no dado copia |
 | 16/12 | "estamos falando de duas IAs, nunca somente de uma" |
 | 16/12 | Realinhamento aprovado: Trilha C, este documento mestre, H3-b fecha depois da E3 e da coleta |
+| 16/12 | O GPT reestrutura todo parecer do Lovable como adaptação ao escopo mestre e entrega ao Claude, que atualiza este documento (GOV-8) |
 
 ---
 
