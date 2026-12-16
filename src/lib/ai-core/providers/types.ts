@@ -15,6 +15,23 @@ export interface ProviderRequest {
   tools?: readonly LlmToolSpec[];
   /** Padrão `auto` (só com `tools`). */
   toolChoice?: LlmToolChoice;
+  /** Teto de chamadas de ferramenta lidas por resposta. Padrão `LIMITS.maxToolCalls`. */
+  maxToolCalls?: number;
+  /**
+   * Recebe cada pedaço de texto assim que chega (só no formato `responses`, que é em fluxo). Um erro dentro dele é
+   * engolido: quem escuta pode ter ido embora, e isso nunca derruba a geração.
+   */
+  onTextDelta?: (delta: string) => void;
+}
+
+/**
+ * Pedido do agente de ferramentas da Operational AI (7.2.10-A2): aceita o esforço nativo `xhigh`/`max` dos modelos
+ * OpenAI (já traduzido por `levels.ts`) e teto de saída ausente (`null` = não envia; o modelo usa o próprio padrão).
+ * O pedido da Guest AI continua sendo `ProviderRequest`, sem mudança.
+ */
+export interface AgentProviderRequest extends Omit<ProviderRequest, "reasoningEffort" | "maxOutputTokens"> {
+  reasoningEffort: ReasoningEffort | "xhigh" | "max";
+  maxOutputTokens: number | null;
 }
 
 /** Uso bruto informado pelo provedor (campos ausentes = não informado). */
@@ -56,4 +73,10 @@ export interface LlmProvider {
    * Pode lançar só quando o `signal` aborta (o gateway distingue timeout de cancelamento).
    */
   complete(req: ProviderRequest, signal: AbortSignal): Promise<ProviderOutcome>;
+}
+
+/** Provedor usado pelo agente de ferramentas da Operational AI (7.2.10-A2). Mesmo contrato, pedido mais largo. */
+export interface AgentLlmProvider {
+  readonly id: string;
+  complete(req: AgentProviderRequest, signal: AbortSignal): Promise<ProviderOutcome>;
 }

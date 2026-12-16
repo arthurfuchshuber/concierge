@@ -54,6 +54,8 @@ export interface LlmToolSpec {
   name: string;
   description: string;
   parameters: Readonly<Record<string, unknown>>;
+  /** Contrato estrito da OpenAI (`strict: true`; o esquema já vem fechado). Ausente = não envia. */
+  strict?: boolean;
 }
 
 /** Chamada de ferramenta pedida pelo modelo. `arguments` é o JSON cru (validado por quem executa). */

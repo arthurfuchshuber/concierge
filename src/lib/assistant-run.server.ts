@@ -31,6 +31,7 @@ import {
   budgetExhaustedMessage,
   propertyFromPath,
 } from "@/lib/assistant/budget";
+import { assistantAgentEngine } from "@/lib/assistant/ai-core-flag";
 import { looksLikeAction, maxStepsFor, reasoningFor } from "@/lib/assistant/reasoning";
 import {
   MAX_TURN_STEPS,
@@ -402,6 +403,8 @@ export async function runAssistantTurn(params: {
     const effort = reasoningFor(data.message, { isAction });
 
     trace.effort = effort;
+    const engine = assistantAgentEngine();
+    if (engine !== "legacy") trace.engine = engine;
     const run = await runAgent({
       task: "internal",
       cost: assistantCost,
@@ -444,6 +447,7 @@ export async function runAssistantTurn(params: {
        * fica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a
        * resposta é parcial e honesta (nunca encaminhamento humano).
        */
+      engine,
       orchestration: {
         policy: stepPolicy(effort, { action: isAction }),
         budget: turnBudget,
