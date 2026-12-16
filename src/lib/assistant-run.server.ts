@@ -32,7 +32,15 @@ import {
   propertyFromPath,
 } from "@/lib/assistant/budget";
 import { looksLikeAction, maxStepsFor, reasoningFor } from "@/lib/assistant/reasoning";
-import { runToolWithTimeout } from "@/lib/assistant/tool-timeout";
+import {
+  MAX_TURN_STEPS,
+  PARTIAL_INSTRUCTIONS,
+  SYNTHESIS_INSTRUCTIONS,
+  TurnBudget,
+  deterministicPartial,
+  stepPolicy,
+} from "@/lib/assistant/orchestration";
+import { runToolWithTimeout, toolSkippedForTime, toolTimeoutMs } from "@/lib/assistant/tool-timeout";
 import { normalizeToolResult } from "@/lib/assistant/tool-errors";
 
 /** Retomada pedida para uma pergunta que não existe, não é desta pessoa ou não é desta conversa. */
@@ -325,6 +333,8 @@ export async function runAssistantTurn(params: {
       );
     }
 
+    // 7.2.2: prazo único do turno, contado do início (inclui a busca na documentação e as ferramentas).
+    const turnBudget = new TurnBudget(trace.startedAt);
     const prepared: { current: PendingAction | null } = { current: null };
     // A ação preparada que vale é a deixada por uma ferramenta que respondeu NO PRAZO: uma que estourou o prazo e
     // terminou depois não pode pôr um cartão de confirmação na tela sem o modelo saber dele.
@@ -343,7 +353,13 @@ export async function runAssistantTurn(params: {
       execute: async (args: Record<string, unknown>) => {
         emit({ type: "stage", label: stageLabel(t.name) });
         const t0 = Date.now();
-        const out = await runToolWithTimeout(t.name, () => t.execute(args));
+        // 7.2.2 (parecer GPT, PR #431): o prazo da ferramenta também sai do orçamento do turno. Sem tempo útil a
+        // ferramenta nem começa; o modelo recebe "não deu tempo" e o turno fecha pelo fluxo parcial.
+        const limit = turnBudget.toolTimeoutMs(t.name, toolTimeoutMs(t.name));
+        const out =
+          limit === null
+            ? ({ timedOut: true, value: toolSkippedForTime(t.name) } as const)
+            : await runToolWithTimeout(t.name, () => t.execute(args), limit);
         if (out.timedOut) {
           console.warn("[assistant-run] ferramenta sem resposta no prazo", { tool: t.name });
         } else {
@@ -351,6 +367,8 @@ export async function runAssistantTurn(params: {
         }
         // Contrato único de erro (M7.1 Operational F1): todo `{ erro }` chega ao modelo com `codigo` e `orientacao`.
         const value = normalizeToolResult(out.value);
+        // Só ferramenta longa que TERMINOU empurra o prazo; a que estourou não ganha extensão.
+        if (!out.timedOut) turnBudget.noteTool(t.name, t0, Date.now());
         trace.tool({
           name: t.name,
           ms: Date.now() - t0,
@@ -380,9 +398,8 @@ export async function runAssistantTurn(params: {
      */
     // Mensagem com arquivo anexado é pedido de ação por definição: vai virar
     // registro no imóvel de alguém, então o raciocínio não desce.
-    const effort = reasoningFor(data.message, {
-      isAction: looksLikeAction(data.message) || Boolean(data.attachment),
-    });
+    const isAction = looksLikeAction(data.message) || Boolean(data.attachment);
+    const effort = reasoningFor(data.message, { isAction });
 
     trace.effort = effort;
     const run = await runAgent({
@@ -415,11 +432,24 @@ export async function runAssistantTurn(params: {
           : { type: "message", role: "user", content: data.message },
       ],
       tools,
-      maxSteps: maxStepsFor(effort),
+      // 7.2.2: no máximo 8 chamadas com ferramentas no turno inteiro (eram 12 no esforço max).
+      maxSteps: Math.min(maxStepsFor(effort), MAX_TURN_STEPS),
       reasoningEffort: effort,
       signal: params.signal,
       onTextDelta: params.onEvent ? (text, step) => emit({ type: "delta", text, step }) : undefined,
       onModelCall: (c) => trace.modelCall(c),
+      /**
+       * M7.2 · 7.2.2 + 7.2.4 (parecer do GPT, 15/12/2026): a 1ª chamada no esforço da pergunta, as leituras em
+       * medium, síntese final no esforço original só na pergunta de categoria máxima que usou ferramentas; ação
+       * fica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a
+       * resposta é parcial e honesta (nunca encaminhamento humano).
+       */
+      orchestration: {
+        policy: stepPolicy(effort, { action: isAction }),
+        budget: turnBudget,
+        synthesisInstructions: SYNTHESIS_INSTRUCTIONS,
+        partialInstructions: PARTIAL_INSTRUCTIONS,
+      },
     });
 
     // Fontes: os trechos que de fato entraram no prompt, mais as consultas de
@@ -438,9 +468,12 @@ export async function runAssistantTurn(params: {
       sources.push({ label: call.name.replace(/_/g, " "), kind: "consulta" });
     }
 
+    // 7.2.4: sem tempo nem para o fechamento parcial, a resposta lista só o que de fato aconteceu no turno.
     const answer =
       run.text.trim() ||
-      "Não achei o que você pediu com essas informações. Pode me dizer o nome do imóvel como está cadastrado, o bairro ou o nome do proprietário?";
+      (run.stop
+        ? deterministicPartial(run.toolCalls)
+        : "Não achei o que você pediu com essas informações. Pode me dizer o nome do imóvel como está cadastrado, o bairro ou o nome do proprietário?");
 
     await recordAssistantTurnCost({
       userId,
@@ -468,7 +501,12 @@ export async function runAssistantTurn(params: {
         tools: run.toolCalls.map((c) => c.name),
         usage: run.usage,
         turn: trace.toMeta(
-          !run.text.trim() ? "empty" : run.steps > maxStepsFor(effort) ? "partial" : "completed",
+          run.stop || run.partial ? "partial" : !run.text.trim() ? "empty" : "completed",
+          {
+            reason:
+              run.stop ??
+              (run.synthesis === "skipped" ? "sintese_sem_tempo" : run.synthesis === "done" ? "sintese" : null),
+          },
         ),
         ...(budgetStatus === "elastic" ? { budget: "elastic" } : {}),
       },

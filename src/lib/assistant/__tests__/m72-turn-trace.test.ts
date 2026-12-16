@@ -403,22 +403,26 @@ describe("A3: token desconhecido ≠ zero", () => {
 });
 
 describe("A5: estados do fim do turno", () => {
-  const run = (text: string, steps: number) => ({
+  // 7.2.4 (M7.2): "parcial" é o que o agente orquestrado declara (`stop`/`partial`), não mais a conta de passos.
+  const run = (text: string, steps: number, stop: string | null) => ({
     text,
     toolCalls: [],
     usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 },
     model: "m",
     steps,
+    stop,
+    partial: stop !== null,
+    synthesis: null,
   });
   it.each([
-    ["Resposta.", 3, "completed"],
-    ["Achei X; falta Y. Qual imóvel?", 13, "partial"],
-    ["", 12, "empty"],
-  ])("texto %j em %i passos ⇒ %s", async (text, steps, state) => {
-    runAgent.mockResolvedValue(run(text, steps));
+    ["Resposta.", 3, null, "completed"],
+    ["Confirmado: X. Pendente: Y. Indisponível: nada.", 9, "passos", "partial"],
+    ["Confirmado: X.", 4, "sem_tempo", "partial"],
+    ["", 8, null, "empty"],
+  ])("texto %j em %i passos (parada %s) ⇒ %s", async (text, steps, stop, state) => {
+    runAgent.mockResolvedValue(run(text, steps, stop));
     const { runAssistantTurn } = await import("@/lib/assistant-run.server");
     const { db, inserts } = fakeDb();
-    // "resumo detalhado" ⇒ esforço max ⇒ 12 passos; 13 = rodada final de resumo depois de esgotar
     await runAssistantTurn({
       supabase: db,
       userId: "u",

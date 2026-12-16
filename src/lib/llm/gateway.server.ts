@@ -377,6 +377,12 @@ export type AgentRun = {
   usage: Usage;
   model: string;
   steps: number;
+  /** Só no turno orquestrado: por que parou antes da resposta (`null` = terminou). */
+  stop?: AgentStop | null;
+  /** Só no turno orquestrado: o texto é um fechamento parcial (Confirmado / Pendente / Indisponível). */
+  partial?: boolean;
+  /** Só no turno orquestrado: síntese final feita, pulada por falta de tempo, ou não se aplica. */
+  synthesis?: "done" | "skipped" | null;
 };
 
 /**
@@ -412,9 +418,21 @@ async function runAgentOnce(params: {
    * fluxo, e um erro dentro dela é engolido.
    */
   onModelCall?: (call: ModelCallTiming) => void;
+  /**
+   * Orquestração do turno (M7.2 · 7.2.2 + 7.2.4). Ausente = comportamento anterior, idêntico. Presente: esforço
+   * por etapa, prazo por chamada dentro do orçamento do turno, repetição só da GERAÇÃO que estourou o prazo
+   * (ferramenta já executada nunca roda de novo), síntese final opcional e fechamento parcial quando o tempo acaba.
+   */
+  orchestration?: AgentOrchestration;
 }): Promise<AgentRun> {
   const model = params.modelOverride ?? modelFor(params.task ?? "internal");
-  const timed = async <T>(step: number, final: boolean, fn: () => Promise<T>): Promise<T> => {
+  const orch = params.orchestration;
+  const timed = async <T>(
+    step: number,
+    final: boolean,
+    fn: () => Promise<T>,
+    extra: { effort?: string; isTimedOut?: () => boolean } = {},
+  ): Promise<T> => {
     const t0 = Date.now();
     const report = (ok: boolean, u?: { input_tokens?: number; output_tokens?: number } | null) => {
       try {
@@ -426,6 +444,8 @@ async function runAgentOnce(params: {
           ok,
           inputTokens: u?.input_tokens ?? null,
           outputTokens: u?.output_tokens ?? null,
+          ...(extra.effort ? { effort: extra.effort } : {}),
+          ...(extra.isTimedOut?.() ? { timedOut: true } : {}),
         });
       } catch {
         /* medição nunca derruba o turno */
@@ -450,6 +470,10 @@ async function runAgentOnce(params: {
    * recebia "não consegui responder agora" (foi o que aconteceu com a Caroline
    * às 08:27 de 22/09). Só o caller cancela, e só quando alguém desiste de
    * verdade; a rota SSE mantém a conexão viva mostrando cada etapa.
+   *
+   * M7.2 (15/12/2026): o turno ORQUESTRADO (`orchestration`) volta a ter relógio, mas com outro desenho: o prazo
+   * de cada chamada sai do orçamento do turno inteiro, a chamada que estoura é repetida uma vez em esforço menor
+   * e, sem tempo, o turno fecha com uma resposta parcial honesta em vez de "não consegui".
    */
   const signal = params.signal;
 
@@ -471,27 +495,97 @@ async function runAgentOnce(params: {
   const readCache = new Map<string, unknown>();
   let lastEndedWithTools = false;
 
+  /**
+   * Índice do fluxo de texto entregue à tela: muda a cada chamada ao modelo (inclusive na repetição de uma
+   * chamada que estourou o prazo), para a tela descartar o texto da chamada anterior. Sem orquestração é o passo.
+   */
+  let streamSeq = 0;
+  let stop: AgentStop | null = null;
+  let textEffort: string | null = null;
+  let synthesis: "done" | "skipped" | null = null;
+
+  /**
+   * Uma chamada ao modelo sob orquestração: prazo = o menor entre o teto por chamada e o que resta do turno.
+   * Estourou: repete UMA vez só a geração, no esforço de repetição, se ainda houver tempo; senão `AgentBudgetStop`.
+   */
+  const orchestratedCall = async (
+    step: number,
+    final: boolean,
+    effort: string,
+    body: (effort: string) => Record<string, unknown> & { model: string },
+    allowRetry: boolean,
+  ): Promise<ResponsesPayload> => {
+    let current = effort;
+    for (let attempt = 0; ; attempt += 1) {
+      const limit = orch!.budget.callTimeoutMs();
+      if (limit === null) throw new AgentBudgetStop("sem_tempo");
+      const ctl = new AbortController();
+      const onAbort = () => ctl.abort();
+      if (signal?.aborted) ctl.abort();
+      signal?.addEventListener("abort", onAbort);
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        ctl.abort();
+      }, limit);
+      streamSeq += 1;
+      const seq = streamSeq;
+      try {
+        return await timed(
+          step,
+          final,
+          () => postResponses(body(current), params.cost, ctl.signal, params.onTextDelta ? (d) => params.onTextDelta?.(d, seq) : undefined),
+          { effort: current, isTimedOut: () => timedOut },
+        );
+      } catch (err) {
+        if (!timedOut || signal?.aborted) throw err;
+        if (!allowRetry || attempt >= 1) throw new AgentBudgetStop("chamada_lenta");
+        current = orch!.policy.retryEffort(current);
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+      }
+    }
+  };
+
+  const reasoningOf = (effort: string | undefined) =>
+    effort === "auto" ? { summary: "auto" } : { effort: effort ?? "max", summary: "auto" };
+
   for (let step = 0; step < maxSteps; step += 1) {
     steps = step + 1;
+    const afterTools = lastEndedWithTools;
     lastEndedWithTools = false;
-    const payload = await timed(steps, false, () => postResponses(
-      {
-        model,
-        instructions: params.instructions,
-        input,
-        stream: true,
-        store: false,
-        ...(toolDefs.length ? { tools: toolDefs, tool_choice: "auto" } : {}),
-        reasoning:
-          params.reasoningEffort === "auto"
-            ? { summary: "auto" }
-            : { effort: params.reasoningEffort ?? "max", summary: "auto" },
-        include: ["reasoning.encrypted_content"],
-      },
-      params.cost,
-      signal,
-      params.onTextDelta ? (d) => params.onTextDelta?.(d, steps) : undefined,
-    ));
+    const loopBody = (effort: string | undefined) => ({
+      model,
+      instructions: params.instructions,
+      input,
+      stream: true,
+      store: false,
+      ...(toolDefs.length ? { tools: toolDefs, tool_choice: "auto" } : {}),
+      reasoning: reasoningOf(effort),
+      include: ["reasoning.encrypted_content"],
+    });
+    let payload: ResponsesPayload;
+    let stepEffort: string | undefined = params.reasoningEffort;
+    if (orch) {
+      stepEffort = orch.policy.effortFor(steps, afterTools);
+      try {
+        payload = await orchestratedCall(steps, false, stepEffort, loopBody, true);
+      } catch (err) {
+        if (!(err instanceof AgentBudgetStop)) throw err;
+        stop = err.reason;
+        steps -= 1;
+        lastEndedWithTools = afterTools;
+        break;
+      }
+    } else {
+      payload = await timed(steps, false, () => postResponses(
+        loopBody(params.reasoningEffort),
+        params.cost,
+        signal,
+        params.onTextDelta ? (d) => params.onTextDelta?.(d, steps) : undefined,
+      ));
+    }
 
     const inputTokens = payload.usage?.input_tokens ?? 0;
     const outputTokens = payload.usage?.output_tokens ?? 0;
@@ -516,7 +610,10 @@ async function runAgentOnce(params: {
     if (messageText) text = messageText;
     else if (!functionCalls.length && payload.output_text) text = payload.output_text.trim();
 
-    if (!functionCalls.length) break;
+    if (!functionCalls.length) {
+      textEffort = stepEffort ?? null;
+      break;
+    }
 
     // Reenviamos os itens retornados (incluindo raciocínio, verbatim) seguidos
     // dos resultados das ferramentas — exigência do contrato stateless.
@@ -574,6 +671,71 @@ async function runAgentOnce(params: {
     lastEndedWithTools = true;
   }
 
+  const readText = (payload: ResponsesPayload): string =>
+    (payload.output ?? [])
+      .filter((item) => item.type === "message")
+      .flatMap((item) => (item as { content?: Array<{ type?: string; text?: string }> }).content ?? [])
+      .filter((c) => c.type === "output_text")
+      .map((c) => c.text ?? "")
+      .join("")
+      .trim() || (payload.output_text ?? "").trim();
+  const addUsage = (payload: ResponsesPayload) => {
+    const inT = payload.usage?.input_tokens ?? 0;
+    const outT = payload.usage?.output_tokens ?? 0;
+    usage = mergeUsage(usage, { inputTokens: inT, outputTokens: outT, costUsd: estimateCostUsd(model, inT, outT) });
+  };
+  /** Chamada final sem ferramentas (síntese ou fechamento parcial), sob o orçamento do turno, sem repetição. */
+  const closingCall = async (instructions: string, effort: string): Promise<string | null> => {
+    steps += 1;
+    const finalStep = steps;
+    try {
+      const payload = await orchestratedCall(
+        finalStep,
+        true,
+        effort,
+        (e) => ({
+          model,
+          instructions: params.instructions + instructions,
+          input,
+          stream: true,
+          store: false,
+          ...(toolDefs.length ? { tools: toolDefs, tool_choice: "none" } : {}),
+          reasoning: reasoningOf(e),
+          include: ["reasoning.encrypted_content"],
+        }),
+        false,
+      );
+      addUsage(payload);
+      return readText(payload) || null;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      if (!(err instanceof AgentBudgetStop)) {
+        console.warn("[ai-gateway] chamada final do turno falhou", err instanceof Error ? err.message : err);
+      }
+      return null;
+    }
+  };
+
+  if (orch && !signal?.aborted) {
+    if (stop || (!text && lastEndedWithTools)) {
+      // 7.2.4: o tempo (ou os passos) acabou antes da resposta. Fecha com o que foi confirmado, sem inventar.
+      stop ??= "passos";
+      text = (await closingCall(orch.partialInstructions, "low")) ?? "";
+      return { text, toolCalls, usage, model, steps, stop, partial: true, synthesis: null };
+    }
+    // 7.2.2: pergunta de categoria máxima que leu dados ganha a síntese no esforço original. Sem tempo para ela,
+    // fica a resposta já escrita (completa, num esforço menor) e o rastro registra que a síntese não coube.
+    const target = orch.policy.synthesisEffort;
+    if (text && target && toolCalls.length > 0 && textEffort !== target) {
+      const synthesized = await closingCall(orch.synthesisInstructions, target);
+      if (synthesized) {
+        text = synthesized;
+        synthesis = "done";
+      } else synthesis = "skipped";
+    }
+    return { text, toolCalls, usage, model, steps, stop: null, partial: false, synthesis };
+  }
+
   // Esgotou os passos ainda chamando ferramentas e sem texto: uma rodada final
   // curta, sem ferramentas, para resumir o que achou e perguntar o que falta —
   // em vez de "não consegui responder agora" (25/09/2026).
@@ -625,6 +787,28 @@ async function runAgentOnce(params: {
 
 export { isResponsesModel };
 
+/** Por que um turno orquestrado parou antes da resposta: tempo do turno, chamada lenta duas vezes, ou passos. */
+export type AgentStop = "sem_tempo" | "chamada_lenta" | "passos";
+
+/** Interrupção controlada do turno orquestrado (nunca sai do agente: vira fechamento parcial). */
+class AgentBudgetStop extends Error {
+  constructor(readonly reason: AgentStop) {
+    super(`turno sem tempo: ${reason}`);
+  }
+}
+
+/** Contrato da orquestração (ver `src/lib/assistant/orchestration.ts`). */
+export interface AgentOrchestration {
+  policy: {
+    effortFor(step: number, afterTools: boolean): NonNullable<Parameters<typeof runAgentOnce>[0]["reasoningEffort"]>;
+    retryEffort(effort: string): string;
+    synthesisEffort: string | null;
+  };
+  budget: { callTimeoutMs(): number | null };
+  synthesisInstructions: string;
+  partialInstructions: string;
+}
+
 /** Uma chamada ao modelo dentro do agente (só medição). */
 export interface ModelCallTiming {
   step: number;
@@ -635,6 +819,10 @@ export interface ModelCallTiming {
   ok: boolean;
   inputTokens: number | null;
   outputTokens: number | null;
+  /** Esforço pedido nesta chamada (só no turno orquestrado). */
+  effort?: string;
+  /** A chamada foi cortada pelo prazo do turno (só no turno orquestrado). */
+  timedOut?: boolean;
 }
 
 /**
