@@ -790,8 +790,10 @@ export async function syncAccountListing(args: {
         };
       }>(`/rate_plans/${rp.rate_plan_id}`).catch(() => null)
     : null;
-  const [pub, fresh] = await Promise.all([
+  const [pub, tasks, fresh] = await Promise.all([
     fetchPublicListing(args.listingId).catch(() => null),
+    // Tarefas de check-out oficiais já na importação (16/12/2026): antes só chegavam na rodada de 4x/dia.
+    fetchChannexCheckoutTasks(args.channelId, args.listingId).catch(() => null),
     // API oficial do anfitrião já no ato da vinculação/importação (19/11/2026).
     // Fase 46: ação `listing_details` da Channex primeiro (o imóvel já nasce com Wi-Fi, check-in e fotos); API direta só de reserva.
     fetchLiveListing(args.channelId, args.listingId).catch((e) => (console.warn("[syncAccountListing] dados do anfitrião", e), { host: null, live: null })),
@@ -800,6 +802,14 @@ export async function syncAccountListing(args: {
   // IMPORTAÇÃO JÁ COM O AIRBNB AO VIVO (16/12/2026): a mesma leitura traz taxas, disponibilidade e regras como estão
   // no anúncio agora. O imóvel nasce com elas (Dossiê, fatos e colunas), sem esperar a rodada de 4x/dia.
   const rawSettings = withLiveListing(rp.settings, fresh.live, prevRow?.raw_settings);
+  // Leitura nova das tarefas vale; sem ela, `withLiveListing` já manteve as guardadas (reimportar nunca apaga).
+  if (tasks) {
+    rawSettings["checkout_tasks"] = tasks.raw;
+    const { saveRawRecords } = await import("@/lib/channex-raw.server");
+    await saveRawRecords([{ entity_type: "channel_checkout_tasks", channex_id: args.listingId, parent_id: args.channelId, payload: tasks.payload, source: "import" }]).catch(
+      (e) => console.warn("[syncAccountListing] tarefas de check-out, bruto", e instanceof Error ? e.message : e),
+    );
+  }
   const effective = effectiveListingSettings(rawSettings);
   const facts = buildListingFacts(meta, rawSettings, pub, host);
   const { error } = await supabaseAdmin.from("property_listing_raw_data" as never).upsert(

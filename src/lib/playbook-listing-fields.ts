@@ -1,4 +1,4 @@
-import { effectiveListingSettings, LEAD_TIME_HOURS, MAX_DAYS_NOTICE, type FeeChargePeriod, type FeeChargeType, type ListingPatch } from "@/lib/listing-writeback";
+import { dynamicBlockOf, dynamicListingFields, effectiveListingSettings, isDynamicKey, LEAD_TIME_HOURS, MAX_DAYS_NOTICE, type DynamicBlock, type DynamicField, type FeeChargePeriod, type FeeChargeType, type ListingPatch } from "@/lib/listing-writeback";
 
 /** Editable projections of raw_settings, never independent property copies. */
 export const PLAYBOOK_LISTING_FIELDS = [
@@ -79,7 +79,95 @@ export const PLAYBOOK_LISTING_EXTRA_FIELDS: ListingExtraField[] = [
 export const LISTING_EXTRA_REPLACES = ["taxa_hospede_adicional"] as const;
 
 export function listingField(rowId: string) {
-  return PLAYBOOK_LISTING_FIELDS.find((f) => `f:${f.key}` === rowId) ?? listingExtraField(rowId);
+  return PLAYBOOK_LISTING_FIELDS.find((f) => `f:${f.key}` === rowId) ?? listingExtraField(rowId) ?? dynamicListingRow(rowId) ?? undefined;
+}
+
+/**
+ * LINHAS DINÂMICAS DO ANÚNCIO (16/12/2026): campo ou taxa que o Airbnb expõe e que não tem linha cadastrada vira
+ * linha editável sozinha, e some sozinha quando o Airbnb deixa de expor. O id carrega tudo o que o envio precisa:
+ * `f:anuncio_campo__<bloco>__<chave>` e `f:anuncio_taxa__<tipo em minúsculas>`. A regra do que entra vive em
+ * `dynamicListingFields` (`listing-writeback.ts`).
+ */
+const DYN_FIELD_PREFIX = "f:anuncio_campo__";
+const DYN_FEE_PREFIX = "f:anuncio_taxa__";
+const DYN_BLOCKS: readonly DynamicBlock[] = ["pricing", "availability", "booking", "guest"];
+export type DynamicRowRef = { kind: "dynamic"; block: DynamicBlock; key: string } | { kind: "dynamic_fee"; fee: string };
+
+export const dynamicFieldRowId = (f: { block: DynamicBlock; key: string }) => `${DYN_FIELD_PREFIX}${f.block}__${f.key}`;
+export const dynamicFeeRowId = (feeType: string) => `${DYN_FEE_PREFIX}${feeType.toLowerCase()}`;
+
+export function dynamicListingRow(rowId: string): DynamicRowRef | null {
+  if (rowId.startsWith(DYN_FEE_PREFIX)) {
+    const fee = rowId.slice(DYN_FEE_PREFIX.length).toUpperCase();
+    return /^[A-Z][A-Z0-9_]{2,60}$/.test(fee) ? { kind: "dynamic_fee", fee } : null;
+  }
+  if (!rowId.startsWith(DYN_FIELD_PREFIX)) return null;
+  const [block, ...rest] = rowId.slice(DYN_FIELD_PREFIX.length).split("__");
+  const key = rest.join("__");
+  return DYN_BLOCKS.includes(block as DynamicBlock) && /^[a-z][a-z0-9_]{1,60}$/.test(key) ? { kind: "dynamic", block: block as DynamicBlock, key } : null;
+}
+
+const CATALOGED_FEES = (): Set<string> => new Set(PLAYBOOK_LISTING_EXTRA_FIELDS.flatMap((f) => (f.source === "fee" ? [f.fee] : [])));
+
+/** Taxas que o anúncio tem e que não têm linha cadastrada (tipo novo do Airbnb). */
+export function dynamicListingFees(settings: unknown): Array<Record<string, unknown>> {
+  const fees = asObject(asObject(settings)?.["pricing_setting"])?.["standard_fees"];
+  const known = CATALOGED_FEES();
+  return (Array.isArray(fees) ? fees : []).flatMap((f) => {
+    const fee = asObject(f);
+    const type = fee?.["fee_type"];
+    return fee && typeof type === "string" && /^[A-Z][A-Z0-9_]{2,60}$/.test(type) && !known.has(type) && typeof fee["amount"] === "number" && fee["amount"] > 0 ? [fee] : [];
+  });
+}
+
+/** Rótulos em português dos campos que o Airbnb expõe hoje; campo novo sai com o próprio nome, legível. */
+const DYN_LABEL: Record<string, string> = {
+  allow_rtb_above_max_nights: "Aceitar pedidos acima da estadia máxima",
+  allow_rtb_below_booking_lead_time: "Aceitar pedidos abaixo da antecedência mínima",
+  allow_rtb_beyond_max_days_notice: "Aceitar pedidos além da janela de reservas",
+  weekly_price_factor: "Fator do preço semanal (0,9 = 10% de desconto)",
+  monthly_price_factor: "Fator do preço mensal (0,8 = 20% de desconto)",
+  children_not_allowed_details: "Por que crianças não são aceitas",
+  eligible_for_pass_through_taxes: "Pode repassar impostos",
+  pass_through_taxes_collection_type: "Forma de cobrança dos impostos repassados",
+  default_pass_through_taxes_collection_type: "Forma padrão de cobrança dos impostos repassados",
+};
+export function dynamicFieldLabel(key: string): string {
+  const txt = key.replace(/_/g, " ").trim();
+  return DYN_LABEL[key] ?? `${txt.charAt(0).toUpperCase()}${txt.slice(1)}`;
+}
+export function dynamicFeeLabel(feeType: string): string {
+  const words = feeType.replace(/^PASS_THROUGH_/, "").replace(/_?FEE$/, "").toLowerCase().split("_").filter(Boolean).join(" ");
+  return words ? `Taxa: ${words}` : "Taxa do anúncio";
+}
+
+export const DYN_FIELD_OBS = "Campo que o Airbnb expõe no anúncio, identificado automaticamente. Editar aqui altera o anúncio; o valor só vale depois de confirmado pelo Airbnb. A IA deve usar só como referência do que está configurado.";
+
+/** Linhas dinâmicas prontas para a tela: `raw` é o valor para o editor, `text` o que aparece na linha. */
+export function dynamicListingRows(settings: unknown): Array<{ id: string; label: string; raw: string; text: string; edit: "bool" | "int" | "text"; obs: string }> {
+  const out: Array<{ id: string; label: string; raw: string; text: string; edit: "bool" | "int" | "text"; obs: string }> = [];
+  for (const f of dynamicListingFields(settings) as DynamicField[]) {
+    const v = f.value;
+    const raw = v === null ? "" : String(v);
+    out.push({
+      id: dynamicFieldRowId(f), label: dynamicFieldLabel(f.key), raw,
+      text: typeof v === "boolean" ? (v ? "Sim" : "Não") : raw,
+      edit: typeof v === "boolean" ? "bool" : "text", obs: DYN_FIELD_OBS,
+    });
+  }
+  const pricing = asObject(asObject(settings)?.["pricing_setting"]);
+  const currency = pricing?.["listing_currency"] ?? pricing?.["currency"];
+  for (const fee of dynamicListingFees(settings)) {
+    const type = String(fee["fee_type"]);
+    const amount = Number(fee["amount"]);
+    const period = fee["charge_period"] === "PER_NIGHT" ? "por noite" : "por reserva";
+    out.push({
+      id: dynamicFeeRowId(type), label: dynamicFeeLabel(type), raw: String(amount),
+      text: fee["amount_type"] === "percent" ? `${amount}%` : `${brl(amount, currency)} ${period}`,
+      edit: "int", obs: FEE_OBS,
+    });
+  }
+  return out;
 }
 
 /**
@@ -187,6 +275,16 @@ export function dossierListingSettings(rawSettings: unknown) {
     else if (field.source === "availability") availability[field.setting] = Number(raw);
     else booking[field.setting] = raw;
   }
+  for (const fee of dynamicListingFees(settings)) {
+    fees.push({ fee_type: fee["fee_type"], amount: fee["amount"], amount_type: fee["amount_type"] ?? "flat", charge_period: fee["charge_period"] ?? "PER_BOOKING", charge_type: fee["charge_type"] ?? "PER_GROUP" });
+  }
+  // Campos descobertos sozinhos: só valores simples, de chaves não sensíveis (filtro de `isDynamicKey`).
+  for (const block of DYN_BLOCKS) {
+    const obj = dynamicBlockOf(settings, block);
+    if (!obj) continue;
+    const target = block === "pricing" ? pricing : block === "availability" ? availability : block === "booking" ? booking : guest;
+    for (const key of Object.keys(obj)) if (isDynamicKey(obj, block, key)) (target as Record<string, unknown>)[key] = obj[key];
+  }
   if (fees.length) pricing["standard_fees"] = fees;
   if (Object.keys(pricing).length) {
     const p = asObject(asObject(settings)?.["pricing_setting"]);
@@ -214,6 +312,14 @@ export function listingFieldValue(settings: unknown, rowId: string): boolean | n
 
 /** One explicitly chosen setting only: no interpretation of house-rule prose. */
 export function listingFieldPatch(rowId: string, draft: string): ListingPatch {
+  const dyn = dynamicListingRow(rowId);
+  if (dyn?.kind === "dynamic") return { dynamic: [{ block: dyn.block, key: dyn.key, value: draft }] };
+  if (dyn?.kind === "dynamic_fee") {
+    if (!/^\d+$/.test(draft)) throw new Error("Informe um número inteiro, sem centavos.");
+    const amount = Number(draft);
+    if (!Number.isSafeInteger(amount) || amount > 100000) throw new Error("Informe um número entre 0 e 100000.");
+    return { fees: [{ fee_type: dyn.fee, amount }] };
+  }
   const extra = listingExtraField(rowId);
   if (extra && !PLAYBOOK_LISTING_FIELDS.some((f) => `f:${f.key}` === rowId)) return extraFieldPatch(extra, draft);
   const field = PLAYBOOK_LISTING_FIELDS.find((f) => `f:${f.key}` === rowId);

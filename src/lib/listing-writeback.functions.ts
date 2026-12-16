@@ -36,6 +36,10 @@ const Patch = z.object({
   extra_guest: z.object({ guests_included: z.number().int().min(1).max(100).optional(), price_per_extra_person: z.number().int().min(0).max(100000).optional() }).optional(),
   welcome_message: z.string().max(2000).optional(),
   instant_booking_category: z.enum(["everyone", "well_reviewed_guests"]).optional(),
+  dynamic: z
+    .array(z.object({ block: z.enum(["pricing", "availability", "booking", "guest"]), key: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/), value: z.string().max(2000) }))
+    .max(10)
+    .optional(),
   published: z.boolean().optional(),
   unpublish_reason: z.string().optional(),
 });

@@ -32,3 +32,11 @@
 - [x] Airbnb → sistema: leitura ao vivo guardada nos 15 anúncios; Dossiê e fatos passaram a mostrar as taxas reais.
 - [ ] Primeira edição real pelo painel (taxa e preparação) ainda não enviada ao Airbnb: só simulação sobre o anúncio real e testes; conferir com o titular.
 - [ ] Ainda sem edição: promoções e oportunidades, descontos por estadia longa/última hora, impostos repassados, dias da semana de entrada/saída, avisos ao hóspede, política de longa estadia; regras e disponibilidade ainda não são espelhadas nos gêmeos.
+
+## Dossiê elástico, tarefas na importação e ensaio da ativação (16/12/2026)
+- [x] Tarefas de check-out lidas já na importação e preservadas na reimportação; os 3 anúncios sem tarefas guardadas não têm tarefas no Airbnb (conferido ao vivo), sem reparo a fazer.
+- [x] Campo ou taxa nova do Airbnb vira linha editável sozinha no Dossiê e some sozinha; envio só sobre a leitura ao vivo e com conferência no Airbnb depois.
+- [x] Ensaio da ativação Full por leitura nos 15 anúncios reais: mapeados, 30/30 dias, hoje sem tarifa de R$ 100, Preço Básico igual à menor diária, retrato ao vivo guardado.
+- [ ] Ativação Full de anúncio inédito de ponta a ponta com envio real: aguarda o próximo imóvel novo do titular.
+- [ ] Primeira edição real de um campo dinâmico pelo painel: nenhuma foi enviada; o Airbnb pode recusar campos que só expõe para leitura (o Dossiê avisa e mostra o valor vigente).
+- [ ] Achados de segurança abertos (4 críticos, 19 avisos): não tratados nesta rodada por decisão do titular.

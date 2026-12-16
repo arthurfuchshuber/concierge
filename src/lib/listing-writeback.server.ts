@@ -3,7 +3,7 @@
 // valida, confere o modo da conta, envia, registra (antes/depois) e reflete no banco na hora,
 // para o sistema e o Airbnb nunca divergirem. Pedido do anfitrião (17/10/2026): toda
 // informação precisa ser bidirecional, inclusive a gestão do calendário.
-import { buildWriteback, effectiveListingSettings, liveListingBlocks, mergeIntoSettings, type ListingPatch, type LiveListing } from "@/lib/listing-writeback";
+import { buildWriteback, coerceDynamic, dynamicBlockOf, effectiveListingSettings, liveListingBlocks, mergeIntoSettings, type ListingPatch, type LiveListing } from "@/lib/listing-writeback";
 import { structuredListing } from "@/lib/listing-structured";
 
 type Result = { ok: boolean; sent: string[]; errors: string[]; dryRun?: boolean; preview?: Record<string, any> };
@@ -125,12 +125,15 @@ export async function pushListingSettings(args: {
 
   // Taxas, hóspedes incluídos e disponibilidade vão como BLOCO INTEIRO: a base é sempre a leitura ao vivo do anúncio
   // no Airbnb, feita agora. Sem essa leitura nada é enviado (um bloco montado de cópia antiga apagaria o que falta).
-  const wantsPricing = Boolean(args.patch.fees?.length || (args.patch.extra_guest && Object.keys(args.patch.extra_guest).length));
-  const wantsAvailability = Boolean(args.patch.availability && Object.keys(args.patch.availability).length);
+  const dynamic = args.patch.dynamic ?? [];
+  const wantsPricing = Boolean(args.patch.fees?.length || (args.patch.extra_guest && Object.keys(args.patch.extra_guest).length) || dynamic.some((d) => d.block === "pricing"));
+  const wantsAvailability = Boolean((args.patch.availability && Object.keys(args.patch.availability).length) || dynamic.some((d) => d.block === "availability"));
+  // Campo descoberto sozinho só é enviado sobre a leitura ao vivo: a chave precisa existir no anúncio AGORA.
+  const wantsBooking = dynamic.some((d) => d.block === "booking" || d.block === "guest");
   let settings: Record<string, any> = t.raw_settings ?? {};
-  if (wantsPricing || wantsAvailability) {
+  if (wantsPricing || wantsAvailability || wantsBooking) {
     const live = t.airbnb_listing_id ? await readLive(t.channex_channel_id, t.airbnb_listing_id) : null;
-    if (!live || (wantsPricing && !Array.isArray(live.pricing_settings?.["standard_fees"])) || (wantsAvailability && !live.availability_rules)) {
+    if (!live || (wantsPricing && !Array.isArray(live.pricing_settings?.["standard_fees"])) || (wantsAvailability && !live.availability_rules) || (wantsBooking && !live.booking_settings)) {
       return { ok: false, sent: [], errors: [LIVE_UNAVAILABLE] };
     }
     settings = { ...settings, live_listing: live };
@@ -169,6 +172,21 @@ export async function pushListingSettings(args: {
     else if (!sameFees(wanted, got)) errors.push("O Airbnb não confirmou todas as taxas enviadas. O Dossiê mostra o que está valendo no anúncio.");
     // Anúncios gêmeos são o mesmo imóvel: recebem as mesmas taxas, cada um a partir da própria leitura ao vivo.
     errors.push(...(await mirrorFeesToTwins(args, t)));
+  }
+  if (dynamic.length && sent.length && t.airbnb_listing_id) {
+    // Campo descoberto sozinho não tem formato documentado: só vale o que o Airbnb mostrar depois do envio.
+    const after = await readLive(t.channex_channel_id, t.airbnb_listing_id);
+    if (!after) errors.push("O envio foi aceito, mas não consegui conferir o anúncio no Airbnb agora. Confira o anúncio.");
+    else {
+      settings = { ...settings, live_listing: { ...(settings["live_listing"] ?? {}), ...after } };
+      const now = effectiveListingSettings({ live_listing: after });
+      const unconfirmed = dynamic.some((d) => {
+        const obj = dynamicBlockOf(now, d.block);
+        const c = coerceDynamic(obj?.[d.key], d.value);
+        return !obj || !c.ok || obj[d.key] !== c.value;
+      });
+      if (unconfirmed) errors.push("O Airbnb não confirmou a alteração deste campo. O Dossiê mostra o que está valendo no anúncio.");
+    }
   }
   if (sent.length) {
     const failed = await saveSettings(args.propertyId, t, settings);
@@ -240,7 +258,8 @@ async function mirrorFeesToTwins(args: { propertyId: string; patch: ListingPatch
     .eq("status", "active");
   if (error) return ["Não consegui consultar os anúncios gêmeos; confira as taxas deles."];
   const out: string[] = [];
-  const patch: ListingPatch = { ...(args.patch.fees ? { fees: args.patch.fees } : {}), ...(args.patch.extra_guest ? { extra_guest: args.patch.extra_guest } : {}) };
+  const dynPricing = (args.patch.dynamic ?? []).filter((d) => d.block === "pricing");
+  const patch: ListingPatch = { ...(args.patch.fees ? { fees: args.patch.fees } : {}), ...(args.patch.extra_guest ? { extra_guest: args.patch.extra_guest } : {}), ...(dynPricing.length ? { dynamic: dynPricing } : {}) };
   const { channexRequest } = await import("@/lib/channex-ari.server");
   for (const tw of (twins ?? []) as Array<{ channel_id?: string | null; twin_listing_id?: string | null; twin_rate_plan_id?: string | null }>) {
     const fail = () => out.push("O anúncio gêmeo não recebeu as taxas; confira-o no Airbnb.");

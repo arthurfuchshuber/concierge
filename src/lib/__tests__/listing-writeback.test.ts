@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { buildWriteback, diffBidirectional, effectiveListingSettings, hourOf, mergeIntoSettings, withLiveListing, withLivePricing } from "@/lib/listing-writeback";
+import { buildWriteback, coerceDynamic, diffBidirectional, dynamicListingFields, effectiveListingSettings, hourOf, mergeIntoSettings, withLiveListing, withLivePricing } from "@/lib/listing-writeback";
 
 const current = {
   booking_setting: {
@@ -138,5 +138,81 @@ describe("importação já nasce com o Airbnb ao vivo (16/12/2026)", () => {
     expect(fn).toContain("raw_settings: rawSettings");
     expect(fn).toContain("settings: effective,");
     expect(fn).not.toContain("raw_settings: rp.settings");
+  });
+});
+
+describe("reimportar não apaga as tarefas de check-out (16/12/2026)", () => {
+  const TASKS = { return_keys: { is_present: true, task_detail: "No cofre" } };
+  it("a cópia do canal não traz tarefas: as guardadas são mantidas", () => {
+    expect(withLiveListing({ listing_id: "L1" }, null, { checkout_tasks: TASKS })["checkout_tasks"]).toEqual(TASKS);
+  });
+  it("sem tarefas guardadas, nada é inventado", () => {
+    expect(withLiveListing({ listing_id: "L1" }, null, {})).not.toHaveProperty("checkout_tasks");
+  });
+  it("a importação lê as tarefas oficiais no mesmo ato", () => {
+    const s = readFileSync(resolve(process.cwd(), "src/lib/channex-listing.server.ts"), "utf8");
+    const fn = s.slice(s.indexOf("export async function syncAccountListing"), s.indexOf("export async function scrapePublicListingForProperty"));
+    expect(fn).toContain("fetchChannexCheckoutTasks(args.channelId, args.listingId)");
+    expect(fn).toContain('rawSettings["checkout_tasks"] = tasks.raw');
+  });
+});
+
+describe("campos dinâmicos do anúncio (16/12/2026)", () => {
+  const cur = {
+    pricing_setting: { listing_currency: "BRL", default_daily_price: 290, weekend_price: 1000, guests_included: 4, price_per_extra_person: 90, standard_fees: [], weekly_price_factor: 0, novo_campo: null, host_token: "x" },
+    availability_rule: { booking_lead_time: 1, max_days_notice: 270, default_min_nights: 2, default_max_nights: 360, turnover_days: 0, allow_rtb_above_max_nights: false, seasonal_min_nights: [] },
+    booking_setting: { instant_booking_allowed_category: "everyone", regra_nova: "abc", guest_controls: { allows_pets_as_host: true, children_not_allowed_details: null } },
+  };
+  const keys = () => dynamicListingFields(cur).map((f) => `${f.block}.${f.key}`);
+
+  it("descobre só campos simples, sem os que já têm linha, os da ferramenta de preços e os sensíveis", () => {
+    expect(keys()).toEqual(["pricing.novo_campo", "pricing.weekly_price_factor", "availability.allow_rtb_above_max_nights", "booking.regra_nova", "guest.children_not_allowed_details"]);
+  });
+  it("campo novo entra sozinho e sai sozinho", () => {
+    const more = { ...cur, availability_rule: { ...cur.availability_rule, campo_inedito: 3 } };
+    expect(dynamicListingFields(more).some((f) => f.key === "campo_inedito")).toBe(true);
+    expect(dynamicListingFields(cur).some((f) => f.key === "campo_inedito")).toBe(false);
+  });
+  it("converte para o tipo que o campo tem no anúncio", () => {
+    expect(coerceDynamic(false, "true")).toEqual({ ok: true, value: true });
+    expect(coerceDynamic(false, "talvez").ok).toBe(false);
+    expect(coerceDynamic(0, "0.9")).toEqual({ ok: true, value: 0.9 });
+    expect(coerceDynamic(0, "abc").ok).toBe(false);
+    expect(coerceDynamic(null, "")).toEqual({ ok: true, value: null });
+    expect(coerceDynamic(null, "12")).toEqual({ ok: true, value: 12 });
+    expect(coerceDynamic("a", "12")).toEqual({ ok: true, value: "12" });
+  });
+  it("disponibilidade: o campo dinâmico vai com o bloco inteiro", () => {
+    const r = buildWriteback({ channelId: "c", mappingId: "m", current: cur, patch: { dynamic: [{ block: "availability", key: "allow_rtb_above_max_nights", value: "true" }] } });
+    expect(r.errors).toEqual([]);
+    expect((r.requests[0]!.body as any).availability_settings).toMatchObject({ allow_rtb_above_max_nights: true, booking_lead_time: 1, max_days_notice: 270, default_min_nights: 2, seasonal_min_nights: [] });
+  });
+  it("preços: o campo dinâmico vai junto do bloco inteiro, sem tocar o Preço Básico", () => {
+    const r = buildWriteback({ channelId: "c", mappingId: "m", current: cur, patch: { dynamic: [{ block: "pricing", key: "weekly_price_factor", value: "0.9" }] } });
+    expect(r.errors).toEqual([]);
+    expect(r.requests[0]!.operation).toBe("listing_fee_settings");
+    expect((r.requests[0]!.body as any).pricing_settings).toMatchObject({ weekly_price_factor: 0.9, default_daily_price: 290, guests_included: 4 });
+  });
+  it("regras e controles de hóspedes: só a chave editada muda", () => {
+    const r = buildWriteback({ channelId: "c", mappingId: "m", current: cur, patch: { dynamic: [{ block: "booking", key: "regra_nova", value: "xyz" }, { block: "guest", key: "children_not_allowed_details", value: "Escada sem proteção" }] } });
+    expect(r.errors).toEqual([]);
+    expect((r.requests[0]!.body as any).data).toEqual({ instant_booking_allowed_category: "everyone", regra_nova: "xyz", guest_controls: { allows_pets_as_host: true, children_not_allowed_details: "Escada sem proteção" } });
+  });
+  it("chave que o anúncio não expõe, reservada ou sensível é recusada", () => {
+    for (const d of [{ block: "pricing", key: "default_daily_price", value: "10" }, { block: "pricing", key: "inexistente", value: "1" }, { block: "pricing", key: "host_token", value: "y" }] as const) {
+      const r = buildWriteback({ channelId: "c", mappingId: "m", current: cur, patch: { dynamic: [d] } });
+      expect(r.requests, d.key).toEqual([]);
+      expect(r.errors.length, d.key).toBe(1);
+    }
+  });
+  it("valor igual não gera envio", () => {
+    expect(buildWriteback({ channelId: "c", mappingId: "m", current: cur, patch: { dynamic: [{ block: "availability", key: "allow_rtb_above_max_nights", value: "false" }] } })).toEqual({ requests: [], errors: [] });
+  });
+  it("taxa de tipo novo só é editável quando o anúncio já a tem", () => {
+    const withFee = { ...cur, pricing_setting: { ...cur.pricing_setting, standard_fees: [{ fee_type: "PASS_THROUGH_PARKING_FEE", amount: 40, amount_type: "flat", charge_type: "PER_GROUP", charge_period: "PER_BOOKING", offline: false }] } };
+    const ok = buildWriteback({ channelId: "c", mappingId: "m", current: withFee, patch: { fees: [{ fee_type: "PASS_THROUGH_PARKING_FEE", amount: 55 }] } });
+    expect(ok.errors).toEqual([]);
+    expect((ok.requests[0]!.body as any).pricing_settings.standard_fees[0]).toMatchObject({ fee_type: "PASS_THROUGH_PARKING_FEE", amount: 55 });
+    expect(buildWriteback({ channelId: "c", mappingId: "m", current: cur, patch: { fees: [{ fee_type: "PASS_THROUGH_PARKING_FEE", amount: 55 }] } }).errors[0]).toMatch(/desconhecida/);
   });
 });

@@ -69,6 +69,8 @@ export type ListingPatch = {
   welcome_message?: string;
   /** Quem pode reservar na hora (os demais enviam pedido de reserva). */
   instant_booking_category?: "everyone" | "well_reviewed_guests";
+  /** Campos que o Airbnb expõe e que não têm linha cadastrada (descobertos sozinhos). Ver `dynamicListingFields`. */
+  dynamic?: DynamicEdit[];
   published?: boolean;
   unpublish_reason?: string;
   /**
@@ -193,13 +195,18 @@ export function effectiveListingSettings(raw: unknown): Any {
 
 /**
  * Cópia da Channex + leitura ao vivo do Airbnb, pronta para gravar em `raw_settings` (pura). Sem leitura nova, a
- * guardada (`stored.live_listing`) é mantida: uma importação ou ressincronização nunca apaga a leitura ao vivo.
+ * guardada (`stored.live_listing`) é mantida: uma importação ou ressincronização nunca apaga a leitura ao vivo nem
+ * as tarefas de check-out guardadas (`stored.checkout_tasks`).
  */
 export function withLiveListing(channelCopy: unknown, live: LiveListing | null, stored?: unknown): Any {
   const out: Any = { ...(plain(channelCopy) ?? {}) };
   const keep = live ?? (plain(plain(stored)?.["live_listing"]) as LiveListing | null) ?? (plain(out["live_listing"]) as LiveListing | null);
   if (keep) out["live_listing"] = keep;
   else delete out["live_listing"];
+  // As tarefas de check-out vêm de outra leitura (`get_checkout_tasks`) e não existem na cópia do canal: sem elas
+  // aqui, reimportar um anúncio já conectado apagava as guardadas até a rodada seguinte (16/12/2026).
+  const tasks = plain(stored)?.["checkout_tasks"];
+  if (out["checkout_tasks"] == null && tasks != null) out["checkout_tasks"] = tasks;
   return out;
 }
 
@@ -209,6 +216,72 @@ export function withLivePricing(raw: unknown, pricing: Any): Any {
   out["live_listing"] = { ...(plain(out["live_listing"]) ?? {}), pricing_settings: pricing };
   return out;
 }
+
+/**
+ * CAMPOS DINÂMICOS DO ANÚNCIO (16/12/2026, decisão do titular): todo campo simples (sim/não, número, texto) que o
+ * Airbnb expõe nos blocos de preços, disponibilidade, regras e controles de hóspedes vira linha editável no Dossiê
+ * sozinho, sem cadastro; some sozinho quando o Airbnb deixa de expor. Ficam de fora: o que já tem linha própria, o
+ * que é da ferramenta de preços (Preço Básico, fim de semana), moeda, identificadores e qualquer chave sensível.
+ * O envio só aceita chave que EXISTE na leitura ao vivo do anúncio e é conferido no Airbnb depois (readback).
+ */
+export type DynamicBlock = "pricing" | "availability" | "booking" | "guest";
+export type DynamicEdit = { block: DynamicBlock; key: string; value: string };
+export type DynamicValue = boolean | number | string | null;
+export type DynamicField = { block: DynamicBlock; key: string; value: DynamicValue };
+
+const DYNAMIC_CLAIMED: Record<DynamicBlock, ReadonlySet<string>> = {
+  pricing: new Set(["default_daily_price", "weekend_price", "guests_included", "price_per_extra_person", "currency", "listing_currency", "security_deposit", "cleaning_fee"]),
+  availability: new Set(["default_min_nights", "default_max_nights", "booking_lead_time", "max_days_notice", "turnover_days"]),
+  booking: new Set(["check_in_time_start", "check_in_time_end", "check_out_time", "instant_booking_allowed_category", "instant_book_welcome_message", "guest_controls", "cancellation_policy_settings"]),
+  guest: new Set(["allows_children_as_host", "allows_infants_as_host", "allows_pets_as_host", "pet_capacity", "allows_events_as_host", "allows_smoking_as_host"]),
+};
+const DYNAMIC_KEY = /^[a-z][a-z0-9_]{1,60}$/;
+const DYNAMIC_SENSITIVE = /(^|_)(id|ids|uuid|token|secret|password|passwd|pin|code|key|credential|wifi|lock|url|email|phone)(_|$)/;
+
+/** Bloco de configurações (forma vigente: `pricing_setting`, `availability_rule`, `booking_setting`) de um bloco dinâmico. */
+export function dynamicBlockOf(settings: unknown, block: DynamicBlock): Any | null {
+  const root = plain(settings);
+  if (!root) return null;
+  if (block === "pricing") return plain(root["pricing_setting"]);
+  if (block === "availability") return plain(root["availability_rule"]);
+  const booking = plain(root["booking_setting"]);
+  return block === "booking" ? booking : plain(booking?.["guest_controls"]);
+}
+
+const isDynamicScalar = (v: unknown): v is DynamicValue => v === null || typeof v === "boolean" || typeof v === "string" || (typeof v === "number" && Number.isFinite(v));
+
+/** A chave pode ser editada como campo dinâmico deste bloco? (existe no anúncio, é simples e não é reservada) */
+export function isDynamicKey(blockObj: Any | null, block: DynamicBlock, key: string): boolean {
+  return !!blockObj && DYNAMIC_KEY.test(key) && !DYNAMIC_CLAIMED[block].has(key) && !DYNAMIC_SENSITIVE.test(key)
+    && Object.prototype.hasOwnProperty.call(blockObj, key) && isDynamicScalar(blockObj[key]);
+}
+
+/** Todos os campos dinâmicos do anúncio, na ordem dos blocos (pura). */
+export function dynamicListingFields(settings: unknown): DynamicField[] {
+  const out: DynamicField[] = [];
+  for (const block of ["pricing", "availability", "booking", "guest"] as const) {
+    const obj = dynamicBlockOf(settings, block);
+    if (!obj) continue;
+    for (const key of Object.keys(obj).sort()) if (isDynamicKey(obj, block, key)) out.push({ block, key, value: obj[key] as DynamicValue });
+  }
+  return out;
+}
+
+/** Converte o texto digitado para o tipo que o campo tem HOJE no anúncio; campo vazio no anúncio aceita o tipo que o texto indicar. */
+export function coerceDynamic(current: unknown, draft: string): { ok: true; value: DynamicValue } | { ok: false; error: string } {
+  const v = String(draft ?? "").trim();
+  const num = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : NaN;
+  const okNum = Number.isFinite(num) && Math.abs(num) <= 1_000_000;
+  if (typeof current === "boolean") return v === "true" || v === "false" ? { ok: true, value: v === "true" } : { ok: false, error: "Escolha Sim ou Não." };
+  if (typeof current === "number") return okNum ? { ok: true, value: num } : { ok: false, error: "Informe um número." };
+  if (v.length > 2000) return { ok: false, error: "Texto longo demais." };
+  if (typeof current === "string") return { ok: true, value: v };
+  if (v === "") return { ok: true, value: null };
+  if (v === "true" || v === "false") return { ok: true, value: v === "true" };
+  return { ok: true, value: okNum ? num : v };
+}
+
+const FEE_TYPE = /^[A-Z][A-Z0-9_]{2,60}$/;
 
 const FEE_NAME: Record<string, string> = {
   PASS_THROUGH_CLEANING_FEE: "taxa de limpeza",
@@ -230,9 +303,10 @@ export function applyFeeEdits(current: unknown, edits: FeeEdit[], petsAllowed: b
   const fees: Any[] = (Array.isArray(current) ? current : []).filter((f) => plain(f)).map((f) => ({ ...(f as Any) }));
   const errors: string[] = [];
   for (const e of edits) {
-    const name = FEE_NAME[e.fee_type];
-    if (!name) { errors.push(`Taxa desconhecida: ${e.fee_type}.`); continue; }
     const idx = fees.findIndex((f) => f["fee_type"] === e.fee_type);
+    // Taxa sem cadastro só é aceita quando o anúncio JÁ a tem (tipo novo do Airbnb, descoberto sozinho).
+    const name = FEE_NAME[e.fee_type] ?? (idx >= 0 && FEE_TYPE.test(e.fee_type) ? "taxa" : null);
+    if (!name) { errors.push(`Taxa desconhecida: ${e.fee_type}.`); continue; }
     const prev: Any | null = idx >= 0 ? fees[idx]! : null;
     if (e.amount === 0) { if (idx >= 0) fees.splice(idx, 1); continue; }
     if (!prev && e.amount === undefined) { errors.push(`Informe primeiro o valor da ${name}.`); continue; }
@@ -274,9 +348,19 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
   const cur = current ?? {};
   const bs: Any = cur.booking_setting ?? {};
 
+  // ---- campos dinâmicos: só chaves que o anúncio expõe, convertidas para o tipo que têm lá
+  const dyn: Record<DynamicBlock, Any> = { pricing: {}, availability: {}, booking: {}, guest: {} };
+  for (const e of patch.dynamic ?? []) {
+    const obj = dynamicBlockOf(cur, e.block);
+    if (!isDynamicKey(obj, e.block, e.key)) { errors.push("Este campo não existe mais no anúncio. Atualize a página."); continue; }
+    const c = coerceDynamic(obj![e.key], e.value);
+    if (!c.ok) { errors.push(c.error); continue; }
+    if (!sameValue(c.value, obj![e.key])) dyn[e.block][e.key] = c.value;
+  }
+
   // ---- booking settings
-  const data: Any = {};
-  const wants =
+  const data: Any = { ...dyn.booking };
+  const wants = Object.keys(dyn.booking).length > 0 || Object.keys(dyn.guest).length > 0 ||
     patch.checkin_time !== undefined || patch.checkin_time_max !== undefined || patch.checkout_time !== undefined ||
     patch.instant_booking !== undefined || patch.cancellation_category !== undefined || patch.guest_controls !== undefined ||
     patch.welcome_message !== undefined || patch.instant_booking_category !== undefined;
@@ -312,6 +396,7 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
       for (const k of GUEST_KEYS) if (patch.guest_controls[k] !== undefined && patch.guest_controls[k] !== bs.guest_controls?.[k]) gc[k] = patch.guest_controls[k];
       if (Object.keys(gc).length) data.guest_controls = { ...(bs.guest_controls ?? {}), ...gc };
     }
+    if (Object.keys(dyn.guest).length) data.guest_controls = { ...(bs.guest_controls ?? {}), ...(data.guest_controls ?? {}), ...dyn.guest };
     if (Object.keys(data).length) {
       const category = data.instant_booking_allowed_category ?? bs.instant_booking_allowed_category;
       if (!category) errors.push("Reserva instantânea: categoria atual desconhecida; sincronize o anúncio antes de enviar.");
@@ -329,11 +414,11 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
   }
 
   // ---- availability
-  if (patch.availability && Object.keys(patch.availability).length) {
+  if ((patch.availability && Object.keys(patch.availability).length) || Object.keys(dyn.availability).length) {
     // Security: only the known availability fields ever reach Channex or the saved listing.
     const EDIT_KEYS = ["default_min_nights", "default_max_nights", "booking_lead_time", "max_days_notice", "turnover_days"] as const;
     const a: Any = {};
-    for (const k of EDIT_KEYS) if ((patch.availability as Any)[k] !== undefined) a[k] = (patch.availability as Any)[k];
+    for (const k of EDIT_KEYS) if ((patch.availability as Any)?.[k] !== undefined) a[k] = (patch.availability as Any)[k];
     const oneOf = (v: unknown, list: readonly number[]) => typeof v === "number" && list.includes(v);
     const bad = [
       a.default_min_nights !== undefined && !inRange(a.default_min_nights, 1, 1125) && "estadia mínima",
@@ -347,13 +432,13 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
     const turnover = (v: unknown) => (typeof v === "number" ? v : Number((v as Any)?.days));
     const same = (k: string, v: unknown) => (k === "turnover_days" ? turnover(rule[k]) === v : sameValue(v, rule[k]));
     if (bad.length) errors.push(`Valor fora do limite: ${bad.join(", ")}.`);
-    else if (Object.keys(a).length && Object.entries(a).some(([k, v]) => !same(k, v))) {
+    else if ((Object.keys(a).length && Object.entries(a).some(([k, v]) => !same(k, v))) || Object.keys(dyn.availability).length) {
       // O pedido leva o bloco de disponibilidade INTEIRO do anúncio com só o campo editado trocado (a Channex exige
       // antecedência, janela, estadia máxima e preparação em todo envio; o que faltasse poderia ser zerado, como
       // aconteceu com as taxas em 15/12/2026). As noites mínimas por data voltam exatamente como estão.
       const full: Any = {};
       for (const k of AVAILABILITY_KEYS) if (rule[k] !== undefined && rule[k] !== null) full[k] = k === "turnover_days" ? turnover(rule[k]) : rule[k];
-      Object.assign(full, a);
+      Object.assign(full, a, dyn.availability);
       requests.push({
         operation: "listing_availability_settings",
         method: "PUT",
@@ -416,15 +501,17 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
     const v = patch.extra_guest?.[k];
     if (v !== undefined) guestEdit[k] = v;
   }
-  if (feeEdits.length || Object.keys(guestEdit).length) {
+  const dynPricing = Object.keys(dyn.pricing).length > 0;
+  if (feeEdits.length || Object.keys(guestEdit).length || dynPricing) {
     const applied = feeEdits.length ? applyFeeEdits(cp.standard_fees, feeEdits, bs?.guest_controls?.allows_pets_as_host === true) : null;
     const before = preservedPricing(cp, bs)["standard_fees"] ?? [];
     const { out, bad } = pricingBlock(guestEdit, applied?.fees);
+    Object.assign(out, dyn.pricing);
     const feesChanged = applied ? !sameValue(out.standard_fees ?? [], before) : false;
     const guestChanged = Object.entries(guestEdit).some(([k, v]) => Number(cp[k] ?? 0) !== v);
     if (applied?.errors.length) errors.push(...applied.errors);
     else if (bad.length) errors.push(`Valor fora do limite: ${bad.join(", ")}.`);
-    else if (feesChanged || guestChanged)
+    else if (feesChanged || guestChanged || dynPricing)
       requests.push({
         operation: "listing_fee_settings",
         method: "PUT",

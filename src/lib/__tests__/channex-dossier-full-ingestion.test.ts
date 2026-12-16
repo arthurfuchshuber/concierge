@@ -190,11 +190,15 @@ describe("Dossiê: projeção das taxas e tarefas do anúncio", () => {
   it("dados úteis descobertos do canal (extra_channex_*) entram somente leitura na seção 4; ruído fica de fora", () => {
     const extra = [
       { key: "extra_channex_availability_rule_min_price_mode", title: "Availability rule min price mode (Channex)", content: "smart" },
+      { key: "extra_channex_pricing_availability_model_fee_mode", title: "Pricing availability model fee mode (Channex)", content: "linked" },
       { key: "extra_channex_meta_picture_count", title: "Meta picture count (Channex)", content: "12" },
       { key: "extra_channex_pricing_setting_vazio", title: "Vazio (Channex)", content: "  " },
     ];
     const all = rows(src({ listingFacts: [...facts, ...extra] }));
-    const r = all.find((x) => x.id === "f:extra_channex_availability_rule_min_price_mode")!;
+    // Campo simples do bloco de disponibilidade virou linha EDITÁVEL própria (16/12/2026) e não se repete como leitura.
+    expect(all.some((x) => x.id === "f:extra_channex_availability_rule_min_price_mode")).toBe(false);
+    expect(all.find((x) => x.id === "f:anuncio_campo__availability__min_price_mode")).toMatchObject({ raw: "smart", edit: "text" });
+    const r = all.find((x) => x.id === "f:extra_channex_pricing_availability_model_fee_mode")!;
     expect(r.section).toBe(4);
     expect(r.edit).toBeNull();
     expect(r.deletable).toBe(false);

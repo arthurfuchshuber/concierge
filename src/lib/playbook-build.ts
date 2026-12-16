@@ -1,4 +1,4 @@
-import { LISTING_EXTRA_REPLACES, PLAYBOOK_LISTING_EXTRA_FIELDS, PLAYBOOK_LISTING_FIELDS, listingExtraRaw, listingExtraText, listingFieldValue } from "@/lib/playbook-listing-fields";
+import { LISTING_EXTRA_REPLACES, PLAYBOOK_LISTING_EXTRA_FIELDS, PLAYBOOK_LISTING_FIELDS, dynamicListingRows, listingExtraRaw, listingExtraText, listingFieldValue } from "@/lib/playbook-listing-fields";
 import {
   AUDIENCE_LABEL,
   CUSTOM_OBS,
@@ -10,6 +10,7 @@ import {
 import { partsFor, partsFromProperty } from "@/lib/playbook-parts";
 import { floorLabel, spotsLabel, cleanLocationText } from "@/lib/property-location";
 import { dynamicFactAudience } from "@/lib/airbnb-host-api";
+import { dynamicListingFields } from "@/lib/listing-writeback";
 
 /** Chaves `extra_channex_*` que viram linha do Dossiê: calendário, estadia, preços e taxas. O resto fica só nos fatos. */
 const USEFUL_CHANNEX_EXTRA = /day_of_week|turnover|nights|stay|lead_time|notice|availability|calendar|restriction|price|pricing|fee|discount|deposit|los_/i;
@@ -578,12 +579,26 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
       if (host) host.rows = host.rows.map((r) => (r.id === id ? { ...row, au: r.au } : r));
       else put(4, row);
     }
+    // Campos e taxas que o Airbnb expõe e que não têm linha cadastrada (16/12/2026): entram sozinhos, editáveis, e
+    // saem sozinhos quando o anúncio deixa de trazê-los. Nenhum cadastro novo é necessário.
+    for (const d of dynamicListingRows(src.listingSettings)) {
+      put(4, {
+        id: d.id, label: d.label, raw: d.raw, value: d.raw ? d.text : EMPTY_TEXT, empty: !d.raw, secret: false, copy: false,
+        au: (entryByKey.get(d.id)?.custom_audience as Audience | null | undefined) || "P", note: noteOf(d.id), obs: d.obs,
+        edit: src.listingEditable ? d.edit : null, deletable: false, removesRow: false, guideField: src.listingEditable === true,
+      });
+    }
   }
 
   // Dados do canal descobertos sozinhos (`extra_channex_*`) úteis à operação (restrições de calendário, preços e
   // taxas, estadia): linhas somente leitura na seção 4. Vazio não vira linha; credenciais já ficam fora na descoberta.
+  // O que já ganhou linha editável (campo dinâmico do anúncio) não se repete aqui como somente leitura.
+  const DYN_PATH = { pricing: "pricing_setting", availability: "availability_rule", booking: "booking_setting", guest: "booking_setting_guest_controls" } as const;
+  const dynCovered = new Set(
+    (src.listingSettings ? dynamicListingFields(src.listingSettings) : []).flatMap((d) => [`extra_channex_${DYN_PATH[d.block]}_${d.key}`, `extra_channex_live_listing_${DYN_PATH[d.block]}s_${d.key}`]),
+  );
   for (const f of src.listingFacts ?? []) {
-    if (!f.key.startsWith("extra_channex_") || !USEFUL_CHANNEX_EXTRA.test(f.key)) continue;
+    if (!f.key.startsWith("extra_channex_") || !USEFUL_CHANNEX_EXTRA.test(f.key) || dynCovered.has(f.key)) continue;
     const raw = f.content.trim();
     if (!raw) continue;
     const id = `f:${f.key}`;

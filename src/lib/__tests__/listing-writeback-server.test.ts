@@ -160,3 +160,31 @@ describe("taxas do anúncio pelo Dossiê (15/12/2026)", () => {
     expect(mocks.request).not.toHaveBeenCalled();
   });
 });
+
+describe("campo dinâmico do anúncio (16/12/2026)", () => {
+  const live = (flag: boolean) => ({
+    pricing_settings: { listing_currency: "BRL", default_daily_price: 290, guests_included: 4, price_per_extra_person: 90, standard_fees: [] },
+    availability_rules: { booking_lead_time: 1, max_days_notice: 270, default_min_nights: 2, default_max_nights: 360, turnover_days: 0, allow_rtb_above_max_nights: flag },
+    booking_settings: { guest_controls: { allows_pets_as_host: true } },
+  });
+  const patch = { dynamic: [{ block: "availability" as const, key: "allow_rtb_above_max_nights", value: "true" }] };
+
+  it("sem a leitura ao vivo, nada é enviado", async () => {
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch });
+    expect(r.ok).toBe(false);
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+  it("envia e só vale depois de o Airbnb confirmar", async () => {
+    mocks.details.mockResolvedValueOnce(live(false)).mockResolvedValueOnce(live(true));
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch });
+    expect(r).toMatchObject({ ok: true, sent: ["listing_availability_settings"] });
+    expect((mocks.request.mock.calls[0]![0].body as Record<string, any>)["availability_settings"]).toMatchObject({ allow_rtb_above_max_nights: true, default_min_nights: 2 });
+  });
+  it("Airbnb não refletiu o campo ⇒ não é sucesso, e o Dossiê guarda o que está valendo", async () => {
+    mocks.details.mockResolvedValueOnce(live(false)).mockResolvedValueOnce(live(false));
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch });
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(" ")).toMatch(/não confirmou/);
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ raw_settings: expect.objectContaining({ live_listing: expect.objectContaining({ availability_rules: expect.objectContaining({ allow_rtb_above_max_nights: false }) }) }) }));
+  });
+});

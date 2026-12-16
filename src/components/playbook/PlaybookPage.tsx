@@ -1513,6 +1513,15 @@ function EditField({ row, draft, onChange, placeholder }: { row: PlaybookRow; dr
       </select>
     );
   }
+  if (listingField(row.id)?.kind === "dynamic" && row.edit === "bool") {
+    return <div role="radiogroup" aria-label={row.label} className="flex min-w-0 gap-2">
+      {[{ value: "true", label: "Sim" }, { value: "false", label: "Não" }].map((option) => (
+        <Button key={option.value} type="button" role="radio" aria-checked={draft === option.value}
+          variant={draft === option.value ? "default" : "outline"} className="min-w-0 flex-1 whitespace-normal"
+          onClick={() => onChange(option.value)}>{option.label}</Button>
+      ))}
+    </div>;
+  }
   if (listingField(row.id)?.kind === "boolean") {
     return <div role="radiogroup" aria-label={row.label} className="flex min-w-0 gap-2">
       {[{ value: "true", label: "Permitido" }, { value: "false", label: "Não permitido" }].map((option) => (
