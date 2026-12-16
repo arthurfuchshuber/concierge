@@ -1,7 +1,7 @@
-# C.3 (7.2.10-C) · Comparação e homologação da fundação comum · Desenho, revisão 3
+# C.3 (7.2.10-C) · Comparação e homologação da fundação comum · Desenho, revisão 4
 
 Data: 16/12/2026. Base: main 2c7ade6f (C.1 e C.2 executadas, chaves desligadas).
-Decisão do titular (16/12 22:14 UTC): "Preparar a C.3 sem ligar nada". Revisão 3 (16/12): fecha AJ-01 (snapshot das leituras com argumentos diferentes) e AJ-02 (isolamento da tabela privada) do parecer do GPT sobre a revisão 2. Revisão 2: incorpora o parecer do GPT sobre a revisão 1 (favorável com ajustes pontuais; resumo em `parecer-gpt-C3-rev1.txt` nos arquivos do projeto). Este documento só desenha. Nada muda em produção, nenhuma chave é ligada, nenhum código de comparação é escrito antes das autorizações da seção 10.
+Decisão do titular (16/12 22:14 UTC): "Preparar a C.3 sem ligar nada". Revisão 4 (16/12, 22:30 UTC): o titular não tem os US$ 150 agora e pediu para seguir com rodadas periódicas de casos reais. A seção 13 troca a execução única por rodadas semanais pequenas e PREVALECE sobre as seções 2, 5, 6, 8 e 9 onde divergir. Revisão 3: fecha AJ-01 (snapshot das leituras com argumentos diferentes) e AJ-02 (isolamento da tabela privada) do parecer do GPT sobre a revisão 2. Revisão 2: incorpora o parecer do GPT sobre a revisão 1 (favorável com ajustes pontuais; resumo em `parecer-gpt-C3-rev1.txt` nos arquivos do projeto). Este documento só desenha. Nada muda em produção, nenhuma chave é ligada, nenhum código de comparação é escrito antes das autorizações da seção 10.
 
 ## 0. O que a C.3 precisa responder
 1. A Operational AI (Assistente do Painel) no caminho ai-core com router (Gemini primário, Astra por sinal estrutural) entrega respostas tão corretas e seguras quanto o caminho atual (Astra sempre)?
@@ -183,3 +183,38 @@ Ajustes A–D: 5 bloqueios cobertos; texto fora da resposta HTTP com retenção;
 - AJ-02: isolamento efetivo da tabela privada → RLS sem política e revoke, um escritor e um leitor no servidor com verificação do titular, nada em log (seção 3).
 - Numeração dos critérios da Guest corrigida (1–6).
 - Origem de custo preservada após a C.3-E.
+
+## 13. Formato recorrente (revisão 4, prevalece onde divergir)
+Pedido do titular (16/12 22:29 UTC): não tem o valor agora; seguir e comparar periodicamente com casos reais.
+
+### 13.1 Rodada semanal
+| Parte | Itens | Braços | Custo estimado |
+|---|---|---|---|
+| Painel, reais | 3 perguntas reais da própria semana (as mais recentes ainda não usadas; se a semana tiver menos de 3, completa com as 16 do diagnóstico) | P0, P1, P2 | 3 × (0,53 + 0,53 + 0,25) ≈ US$ 3,9 |
+| Painel, sintéticas | 4 das 16 sintéticas, em rodízio (todas cobertas em 4 rodadas) | só P2 (medem acerto absoluto contra o gabarito, escalonamento e permissões; não precisam de par) | ≈ US$ 1,0 |
+| Guest, reais | 10 turnos da própria semana: 4 rotina, 2 incidente, 2 recusa ou ferramenta, 1 imagem, 1 livre | G0, G1 | ≈ US$ 0,8–2,0 |
+| Guest, sintéticos | 2 dos 7 sintéticos (bloqueios e continuidade), em rodízio | G0, G1 | ≈ US$ 0,2 |
+| Confirmação | 3ª repetição imediata das regressões candidatas, no mesmo snapshot (P0 e o braço suspeito) | — | reserva ≈ US$ 1,0 |
+| **Teto da rodada** | | | **US$ 8 (proposto; o titular aprova o valor antes da primeira rodada)** |
+
+- Uma repetição por item. A regra da seção 6 vira: o braço novo erra onde P0 acertou → regressão candidata → repete os dois braços NA HORA, no mesmo snapshot; errou de novo = confirmada; acertou = inconclusivo no item. Fato crítico errado continua tolerância zero, sem repetição.
+- P1 (controle do laço) roda nas 2 primeiras rodadas. Se passar nos critérios contra P0 nesses 6 itens, sai das rodadas seguintes e o teto cai para cerca de US$ 6; se reprovar, P2 fica inconclusivo e P1 continua até a causa ser corrigida.
+- A rodada para sozinha no teto (parada antes de uma chamada que possa passar). O que não coube vai para a rodada seguinte.
+- Disparo: eu chamo a rota uma vez por item pela sessão admin do titular no navegador, numa janela combinada; sem cron no Worker (não mexe na configuração de deploy).
+
+### 13.2 Acúmulo e veredito
+- Os resultados se somam entre rodadas. Veredito do Painel quando houver ≥ 16 perguntas reais pareadas e as 16 sintéticas rodadas (cerca de 5–6 rodadas); da Guest quando houver ≥ 40 turnos reais pareados e os 7 sintéticos (cerca de 4 rodadas).
+- Critérios da seção 6 aplicados ao acumulado. Mais de 2 itens inconclusivos no acumulado = INCONCLUSIVO, e as rodadas continuam.
+- Cada rodada gera um boletim agregado (sem texto) ao GPT; o parecer de veredito (C.3-D) é sobre o acumulado.
+
+### 13.3 Avaliação cega por rodada
+- Cerca de 10 minutos por semana: 6 pares do Painel (P2×P0 e P1×P0 das 3 reais; 3 pares quando P1 sair) e 5 pares da Guest.
+- Retenção: os textos de uma rodada são apagados da tabela privada assim que a rodada é avaliada e agregada; fica só o resultado por item (sem texto).
+
+### 13.4 Depois do veredito
+- O rollout segue a seção 7, chave por chave, decisão do titular.
+- Proposta para decisão posterior do titular: manter uma rodada MENSAL pequena (2 Painel + 5 Guest, ≈ US$ 2) como monitor de regressão depois do rollout. Se ele não quiser, a C.3-E remove rota, tela e tabela como já desenhado.
+
+### 13.5 Custo
+- Cerca de US$ 32 por mês nas 4 primeiras semanas; cerca de US$ 24 depois que P1 sair. Até o veredito, cerca de US$ 40–50 no total, contra US$ 66–135 da rodada única.
+- Alternativa mais barata (teto US$ 3): 1 pergunta real do Painel por semana; a Guest chega ao veredito no mesmo prazo, o Painel leva cerca de 16 semanas.
