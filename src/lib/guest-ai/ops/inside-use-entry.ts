@@ -140,7 +140,6 @@ const NOT_INSIDE = W([
   "outro apartamento",
   "em casa",
   "na minha casa",
-  "lá em casa",
   "la em casa",
 ]);
 
