@@ -4,10 +4,13 @@ import { decode as decodeWebp, getWebpInfo, parseRiff } from "@stacksjs/ts-webp"
 
 export const AVATAR_MAX_BYTES = 3 * 1024 * 1024;
 const MAX_PIXELS = 4_000_000;
+class AvatarDimensionsError extends Error {
+  constructor() { super("Imagem muito grande. Reduza para até 4 milhões de pixels."); }
+}
 const invalid = () => new Error("Imagem inválida. Use um arquivo PNG, JPEG ou WebP completo.");
 function dimensions(width: number, height: number) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width * height > MAX_PIXELS) {
-    throw new Error("Imagem muito grande. Reduza para até 4 milhões de pixels.");
+    throw new AvatarDimensionsError();
   }
 }
 /** Decode actual pixels, never trust the supplied MIME; bound allocation before decoding. */
@@ -59,7 +62,12 @@ export function validateAvatarImage(fileBase64: string, contentType: string) {
       dimensions(image.width, image.height);
       if (image.data.length !== image.width * image.height * 4) throw invalid();
     } else throw invalid();
-  } catch { /* silent — decoder errors become a safe validation failure */ throw invalid(); }
+  } catch (error) {
+    /* silent — decoder details stay private; known dimension limits remain actionable */
+    if (error instanceof AvatarDimensionsError) throw error;
+    if (error instanceof Error && error.message.startsWith("maxResolutionInMP limit exceeded")) throw new AvatarDimensionsError();
+    throw invalid();
+  }
   if (mime !== contentType) throw invalid();
   return { bytes, contentType: mime, ext };
 }

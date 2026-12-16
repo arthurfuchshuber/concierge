@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Foto de perfil: redução automática acima de 4MP, validação real e mensagens de dimensão preservadas; 26 testes passaram, navegador reduziu PNG/JPEG/WebP de 12MP e o servidor aceitou os resultados. Nenhum perfil real alterado; envio autenticado completo não exercitado, publicação depende do titular.
 - [x] Corrigir filtro financeiro da Esther preservando o histórico sem vínculo fixo: R$ 300 da Casa do Éder confirmados na conta Sigma com Esther selecionada; 28 testes passaram; publicação solicitada com nova versão do worker e purga automática de caches.
 - [x] Sincronização Channex: envio sem reenvios iguais, consulta de canal com cache, pausa respeitada, falha local explícita e fatos recalculados; leitura pública por evento após 30 min, sem aumentar varreduras Channex; 39 testes passaram.
 - [x] Regras estruturadas no Dossiê: pets, crianças, bebês, fumo, festas, capacidade de pets e estadia mínima/máxima projetados de raw_settings; envio explícito, sem cópias paralelas; 77 testes passaram e controles verificados em 360/393/1280px.

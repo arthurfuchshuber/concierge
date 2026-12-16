@@ -36,4 +36,18 @@ describe("avatar actual byte validation", () => {
     const broken = new Uint8Array(fixtures[0][1]); broken[29] = (broken[29] ?? 0) ^ 255;
     expect(() => validateAvatarImage(base64(broken), "image/png")).toThrow();
   });
+  it("keeps oversized PNG dimension errors actionable before decoding", () => {
+    const oversized = new Uint8Array(fixtures[0][1]);
+    const view = new DataView(oversized.buffer);
+    view.setUint32(16, 4000); view.setUint32(20, 3000);
+    expect(() => validateAvatarImage(base64(oversized), "image/png")).toThrow("4 milhões de pixels");
+  });
+  it("keeps oversized JPEG dimension errors actionable before allocating pixels", () => {
+    const oversized = new Uint8Array(fixtures[1][1]);
+    const marker = oversized.findIndex((value, i) => value === 255 && oversized[i + 1] === 192);
+    expect(marker).toBeGreaterThan(0);
+    const view = new DataView(oversized.buffer);
+    view.setUint16(marker + 5, 3000); view.setUint16(marker + 7, 4000);
+    expect(() => validateAvatarImage(base64(oversized), "image/jpeg")).toThrow("4 milhões de pixels");
+  });
 });

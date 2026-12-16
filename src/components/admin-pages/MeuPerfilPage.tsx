@@ -24,6 +24,7 @@ import { CompanySection } from "@/components/admin-pages/CompanySection";
 import { DateField } from "@/components/dashboard/CalendarWindow";
 import { useMyPermissions } from "@/hooks/useMyPermissions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { prepareAvatarImage } from "@/lib/avatar-image";
 
 
 export function MeuPerfilPage() {
@@ -134,6 +135,7 @@ export function MeuPerfilPage() {
     }
     setUploading(true);
     try {
+      const prepared = await prepareAvatarImage(file);
       const b64 = await new Promise<string>((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => {
@@ -141,12 +143,12 @@ export function MeuPerfilPage() {
           resolve(s.split(",")[1] ?? "");
         };
         r.onerror = () => reject(r.error);
-        r.readAsDataURL(file);
+        r.readAsDataURL(prepared);
       });
       await uploadFn({
         data: {
           fileBase64: b64,
-          contentType: file.type as "image/png" | "image/jpeg" | "image/webp",
+          contentType: prepared.type as "image/png" | "image/jpeg" | "image/webp",
           ownerId: accountOwnerId,
         },
       });
