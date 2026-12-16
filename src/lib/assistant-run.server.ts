@@ -368,7 +368,7 @@ export async function runAssistantTurn(params: {
         // Contrato único de erro (M7.1 Operational F1): todo `{ erro }` chega ao modelo com `codigo` e `orientacao`.
         const value = normalizeToolResult(out.value);
         // Só ferramenta longa que TERMINOU empurra o prazo; a que estourou não ganha extensão.
-        if (!out.timedOut) turnBudget.noteTool(t.name, Date.now() - t0);
+        if (!out.timedOut) turnBudget.noteTool(t.name, t0, Date.now());
         trace.tool({
           name: t.name,
           ms: Date.now() - t0,

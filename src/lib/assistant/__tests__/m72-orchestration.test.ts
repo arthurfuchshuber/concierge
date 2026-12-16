@@ -42,11 +42,11 @@ describe("7.2.2: orçamento do turno", () => {
   it("ferramenta longa (imagem, exportação) empurra o prazo até o teto absoluto; ferramenta comum não", () => {
     const c = clock();
     const b = new TurnBudget(c.start, c.now);
-    b.noteTool("listar_pendencias", 30_000);
+    b.noteTool("listar_pendencias", c.start, c.start + 30_000);
     expect(b.remainingMs()).toBe(TURN_BUDGET_MS);
-    b.noteTool("gerar_imagem", 60_000);
+    b.noteTool("gerar_imagem", c.start, c.start + 60_000);
     expect(b.remainingMs()).toBe(TURN_BUDGET_MS + 60_000);
-    b.noteTool("exportar_relatorio_pdf", 500_000);
+    b.noteTool("exportar_relatorio_pdf", c.start + 60_000, c.start + 560_000);
     expect(b.remainingMs()).toBe(TURN_HARD_LIMIT_MS);
   });
 });
@@ -109,5 +109,24 @@ describe("7.2.2 (parecer PR #431): prazo das ferramentas dentro do orçamento", 
     expect(b.toolTimeoutMs("gerar_imagem", 90_000)).toBe(TURN_HARD_LIMIT_MS - TURN_BUDGET_MS - FINISH_RESERVE_MS);
     c.advance(TURN_HARD_LIMIT_MS);
     expect(b.toolTimeoutMs("gerar_imagem", 90_000)).toBeNull();
+  });
+});
+
+describe("7.2.2 (parecer PR #431, rodada 2): ferramentas longas em paralelo", () => {
+  it("duas de 60 s ao mesmo tempo estendem 60 s, não 120 s", () => {
+    const c = clock();
+    const b = new TurnBudget(c.start, c.now);
+    b.noteTool("gerar_imagem", c.start, c.start + 60_000);
+    b.noteTool("exportar_relatorio_pdf", c.start, c.start + 60_000);
+    expect(b.remainingMs()).toBe(TURN_BUDGET_MS + 60_000);
+  });
+  it("sobreposição parcial conta só a parte nova; em sequência acumula", () => {
+    const c = clock();
+    const b = new TurnBudget(c.start, c.now);
+    b.noteTool("gerar_imagem", c.start, c.start + 40_000);
+    b.noteTool("exportar_relatorio_excel", c.start + 10_000, c.start + 50_000); // +10 s novos
+    expect(b.remainingMs()).toBe(TURN_BUDGET_MS + 50_000);
+    b.noteTool("gerar_imagem", c.start + 50_000, c.start + 70_000); // sequência: +20 s
+    expect(b.remainingMs()).toBe(TURN_BUDGET_MS + 70_000);
   });
 });

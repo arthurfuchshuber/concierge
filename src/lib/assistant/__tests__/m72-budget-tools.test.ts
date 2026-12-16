@@ -193,3 +193,27 @@ describe("ferramenta longa: extensão só quando termina", () => {
     expect(after).toBeLessThan(0); // sem extensão: o prazo comum (150 s) já tinha passado
   });
 });
+
+describe("ferramentas longas em paralelo no turno real", () => {
+  it("duas imagens de 60 s ao mesmo tempo estendem o prazo em 60 s, não 120 s", async () => {
+    const slow = () => new Promise((r) => setTimeout(() => r({ ok: true }), 60_000));
+    buildAssistantTools.mockReturnValue([
+      { name: "gerar_imagem", description: "", parameters: {}, execute: slow },
+      { name: "exportar_relatorio_pdf", description: "", parameters: {}, execute: slow },
+    ]);
+    let before = 0;
+    let after = 0;
+    runAgent.mockImplementation(async (p: AgentParams) => {
+      vi.setSystemTime(T0 + 20_000);
+      before = p.orchestration.budget.remainingMs();
+      const both = Promise.all([p.tools[0]!.execute({}), p.tools[1]!.execute({})]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await both;
+      after = p.orchestration.budget.remainingMs();
+      return agentResult({ text: "pronto" });
+    });
+    await turn();
+    // passaram 60 s reais e o prazo ganhou 60 s: o restante não muda (com a soma dupla, subiria 60 s)
+    expect(after).toBe(before);
+  });
+});

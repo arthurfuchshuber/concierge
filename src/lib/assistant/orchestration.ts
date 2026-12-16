@@ -53,6 +53,8 @@ function lower(a: ReasoningEffort, b: ReasoningEffort): ReasoningEffort {
 /** Relógio do turno: prazo global único e monotônico (só anda para frente, só cresce por ferramenta longa). */
 export class TurnBudget {
   private deadline: number;
+  /** Até onde o tempo de ferramentas longas já foi contado na extensão (evita contar duas vezes o paralelo). */
+  private coveredUntil = Number.NEGATIVE_INFINITY;
   private readonly hardDeadline: number;
   constructor(
     readonly startedAt: number,
@@ -89,9 +91,13 @@ export class TurnBudget {
    * Ferramenta de prazo longo que TERMINOU empurra o prazo pelo tempo que levou, até o teto absoluto. Quem chama
    * não informa ferramenta que estourou o próprio prazo: ela não ganha extensão.
    */
-  noteTool(name: string, ms: number): void {
-    if (!LONG_TOOLS.test(name) || ms <= 0) return;
-    this.deadline = Math.min(this.deadline + ms, this.hardDeadline);
+  noteTool(name: string, startedAt: number, endedAt: number): void {
+    if (!LONG_TOOLS.test(name) || endedAt <= startedAt) return;
+    // Parecer GPT (rodada 2, PR #431): ferramentas longas em PARALELO não somam durações sobrepostas. Conta só o
+    // trecho do intervalo que ainda não foi contado (união dos intervalos); em sequência, acumula normalmente.
+    const from = Math.max(startedAt, this.coveredUntil);
+    if (endedAt > from) this.deadline = Math.min(this.deadline + (endedAt - from), this.hardDeadline);
+    this.coveredUntil = Math.max(this.coveredUntil, endedAt);
   }
 }
 
