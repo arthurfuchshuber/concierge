@@ -56,13 +56,13 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 | 2 | Fundação comum das duas IAs (Trilha C) | C.1 = 7.2.10-A | G+O | desenho aprovado | Implementar a camada única de provedores |
 | 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | desenho aprovado | Router por complexidade e transferência entre modelos |
 | 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Comparar e homologar antes de trocar o padrão |
-| 5 | Remedição M7.1 | M7.1-R | G+O | agendado 22/12 10:00 BRT | Repetir a medição de 01–15/12 |
+| 5 | Remedição M7.1 | M7.1-R | G+O | não iniciado | 22/12 10:00 BRT: repetir a medição de 01–15/12 |
 | 6 | Incidentes registrados | M7.5 | G+O | não iniciado | Oráculo determinístico por incidente |
 | 7 | Fatos comerciais nas duas IAs | M3.39, M3.46-X, M7.6 | G+O | parcial | Auditoria do writeback, contratos `listing.*.v1`, consumo |
 | 8 | Danos e preços no Painel | 7.2.5, 7.2.6 | O | não iniciado | Depois da Trilha C |
 | 9 | Trilha A: fechamento da H3-b | H3-b E3 → coleta | — | em andamento | G4, G5 e coleta controlada em produção |
 | 10 | Arquitetura conversacional e autonomia | F3, F4 | G+O | não iniciado | Pode começar em paralelo à M7.5 |
-| 11 | Produto SaaS 360° | P1–P8 | — | ver seção 6 | Decisões do titular |
+| 11 | Produto SaaS 360° | P1–P10 | — | ver seção 6 | Decisões do titular |
 
 Caminho crítico das IAs: 0 → 1 → C.1 → C.2 → C.3. M7.5 e F3/F4 correm em paralelo. A M7.5 é exigida para homologar F3/F4, mas não para começá-las (parecer do GPT de 16/12).
 
@@ -204,7 +204,7 @@ Nomes oficiais do Escopo Mestre de 12/12 [30.28]. Status do grupo: `parcial`.
 **Trilha A — fechamento da H3-b**
 
 Critério de suficiência acordado com o GPT em 16/12:
-1. **E3 aprovada no G4.** O G4 exige:
+1. **Implementação da E3 aprovada no Gate G4.** O G4 exige:
    - matriz de 99 casos em PG16 e PG17, com `standard_conforming_strings` ON e OFF;
    - as 6 injeções de falha detectadas;
    - 100% dos 51 mutantes não equivalentes detectados;
@@ -261,7 +261,9 @@ Correção de ids:
 - Valem os significados de 15/12, que são os da tabela abaixo.
 - A correspondência antiga está na seção 10.
 
-**7.1 — Guest AI (e o trabalho "M7.1" da Trilha B, que tratou da autonomia das duas IAs)**
+**7.1 — Evolução funcional das duas IAs (entregas da Trilha B)**
+
+A coluna IA de cada linha diz se a entrega é da Guest AI ou da Operational AI.
 
 | Id | Item | IA | Status | Evidência |
 |---|---|---|---|---|
@@ -271,7 +273,7 @@ Correção de ids:
 | M7.1-OF1 | Erros de ferramenta explícitos | O | executado | PR #420, `08c55c3` |
 | M7.1-OF2 | Consulta de danos do portfólio | O | executado | PR #424, `9fa2dae` |
 | M7.1-OF3 | Pareamento do no-show | O | executado | PR #422, `4ee8dbe` |
-| M7.1-R | Remedição e homologação da M7.1 | G+O | não iniciado | Agendada para 22/12 10:00 BRT. Antes disso, decidir a flag `GUEST_AI_UNIT_REFS_V7` |
+| M7.1-R | Remedição e homologação da M7.1 | G+O | não iniciado | Agendada para 22/12 10:00 BRT. O estado da flag `GUEST_AI_UNIT_REFS_V7` é fixado e registrado antes dela (D-FLAG-V7) |
 | M7.1-N | Naturalidade: menos repetição do nome do hóspede e de frases prontas | G | não iniciado | Requisito do titular de 06/12 |
 
 **7.2 — Operational AI (M7.2, confiabilidade e desempenho do Assistente do Painel)**
@@ -390,9 +392,9 @@ O `roadmap.md` na raiz continua sendo o log de execução do Lovable. Ele não c
 | D-AUD-1 | Fixture com possível dado pessoal real e visibilidade do repositório | Trocar por dado sintético já e avaliar a reescrita do histórico. Decidir a visibilidade em seguida | Imediato |
 | D-AUD-2 | Lovable na `main` (M4.P3) | Branch + PR + CI, com o Claude integrando pela GOV-1. Se o Lovable não permitir, CI obrigatório na `main` | Imediato |
 | D-AUD-3 | Tetos de custo de 01/01/2027 (M4.P4) | Medir e recalibrar. Se não der tempo, limitar essas operações em vez de liberar o custo | 31/12 |
-| D-ARQ-1 | Identidade operacional delegada da Operational AI (M1.10) | Identidade própria com auditoria "em nome de" | Antes da C.2 |
+| D-ARQ-1 | Identidade operacional delegada da Operational AI (M1.10) | Identidade própria com auditoria "em nome de" | Antes de habilitar operações que dependam dela. Não bloqueia a fundação comum nem o router (C.1/C.2) |
 | D-M72-1 | Quem continua um turno longo do Painel (7.2.3) | Opção (a), com o JWT do usuário | Depois da medição |
-| D-FLAG-V7 | Ligar `GUEST_AI_UNIT_REFS_V7` antes da remedição | A definir com os dados da remedição | 22/12 |
+| D-FLAG-V7 | Estado de `GUEST_AI_UNIT_REFS_V7` durante a remedição | Fixar e registrar o estado antes de 22/12. Uma comparação com a flag no outro estado exige outra execução, sem misturar as duas condições na mesma linha de base | Antes de 22/12 |
 | D-P3 | Regras de repasse do proprietário | — | — |
 | D-P9 | Implementar avisos em cascata e busca nos dropdowns | Autorizar | — |
 | D-LIMP | Apagar branches superadas (`m7.1/diagnostico`, 13 `h3b-r10-e2-*`, 15 `auditoria/h3b-*`) e decidir o PR #358 | Apagar pela página Branches, como em 11/12 | — |
