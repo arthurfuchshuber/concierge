@@ -191,6 +191,25 @@ export function effectiveListingSettings(raw: unknown): Any {
   return out;
 }
 
+/**
+ * Cópia da Channex + leitura ao vivo do Airbnb, pronta para gravar em `raw_settings` (pura). Sem leitura nova, a
+ * guardada (`stored.live_listing`) é mantida: uma importação ou ressincronização nunca apaga a leitura ao vivo.
+ */
+export function withLiveListing(channelCopy: unknown, live: LiveListing | null, stored?: unknown): Any {
+  const out: Any = { ...(plain(channelCopy) ?? {}) };
+  const keep = live ?? (plain(plain(stored)?.["live_listing"]) as LiveListing | null) ?? (plain(out["live_listing"]) as LiveListing | null);
+  if (keep) out["live_listing"] = keep;
+  else delete out["live_listing"];
+  return out;
+}
+
+/** Troca só o bloco de preços da leitura ao vivo guardada (pura); os outros blocos ficam como estavam. */
+export function withLivePricing(raw: unknown, pricing: Any): Any {
+  const out: Any = { ...(plain(raw) ?? {}) };
+  out["live_listing"] = { ...(plain(out["live_listing"]) ?? {}), pricing_settings: pricing };
+  return out;
+}
+
 const FEE_NAME: Record<string, string> = {
   PASS_THROUGH_CLEANING_FEE: "taxa de limpeza",
   PASS_THROUGH_SHORT_TERM_CLEANING_FEE: "taxa de limpeza para estadias curtas",

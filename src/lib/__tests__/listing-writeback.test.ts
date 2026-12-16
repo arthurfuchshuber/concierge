@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildWriteback, diffBidirectional, hourOf, mergeIntoSettings } from "@/lib/listing-writeback";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { buildWriteback, diffBidirectional, effectiveListingSettings, hourOf, mergeIntoSettings, withLiveListing, withLivePricing } from "@/lib/listing-writeback";
 
 const current = {
   booking_setting: {
@@ -103,5 +105,38 @@ describe("bloco de preços: o que o anúncio já tem volta no mesmo pedido (inci
     const taxes = [{ tax_type: "pass_through_hotel_tax", amount: 5 }];
     expect(build({ security_deposit: 500, weekly_price_factor: 0.9, monthly_price_factor: 0, pass_through_taxes: taxes }, true)).toMatchObject({ security_deposit: 500, weekly_price_factor: 0.9, pass_through_taxes: taxes });
     expect(build({ monthly_price_factor: 0 }, true)).not.toHaveProperty("monthly_price_factor");
+  });
+});
+
+describe("importação já nasce com o Airbnb ao vivo (16/12/2026)", () => {
+  const COPY = { listing_id: "L1", pricing_setting: { default_daily_price: 250, standard_fees: [] }, availability_rule: { booking_lead_time: 24 } };
+  const LIVE = { pricing_settings: { default_daily_price: 250, standard_fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 260 }] }, availability_rules: { booking_lead_time: 1 } };
+
+  it("a leitura ao vivo entra em raw_settings e vence a cópia da Channex", () => {
+    const raw = withLiveListing(COPY, LIVE);
+    expect(raw["live_listing"]).toEqual(LIVE);
+    const eff = effectiveListingSettings(raw);
+    expect(eff["pricing_setting"].standard_fees).toEqual(LIVE.pricing_settings.standard_fees);
+    expect(eff["availability_rule"].booking_lead_time).toBe(1);
+  });
+
+  it("sem leitura nova, a guardada é mantida; sem nenhuma, nada é inventado", () => {
+    expect(withLiveListing(COPY, null, { live_listing: LIVE })["live_listing"]).toEqual(LIVE);
+    expect(withLiveListing(COPY, null, null)).toEqual(COPY);
+    expect(withLiveListing(COPY, null, null)).not.toHaveProperty("live_listing");
+  });
+
+  it("withLivePricing troca só o bloco de preços", () => {
+    const raw = withLivePricing({ ...COPY, live_listing: LIVE }, { default_daily_price: 300 });
+    expect(raw["live_listing"]).toEqual({ pricing_settings: { default_daily_price: 300 }, availability_rules: LIVE.availability_rules });
+  });
+
+  it("a importação grava a leitura ao vivo e usa as configurações vigentes no imóvel", () => {
+    const s = readFileSync(resolve(process.cwd(), "src/lib/channex-listing.server.ts"), "utf8");
+    const fn = s.slice(s.indexOf("export async function syncAccountListing"), s.indexOf("export async function scrapePublicListingForProperty"));
+    expect(fn).toContain("withLiveListing(rp.settings, fresh.live, prevRow?.raw_settings)");
+    expect(fn).toContain("raw_settings: rawSettings");
+    expect(fn).toContain("settings: effective,");
+    expect(fn).not.toContain("raw_settings: rp.settings");
   });
 });

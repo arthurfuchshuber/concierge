@@ -239,7 +239,7 @@ describe("Fase 46 — Dossiê e esteira", () => {
 
   it("listing_details é a fonte primária no onboarding e no cron (lotes de 3); nada de guest-ai", () => {
     const cl = readFileSync(resolve(process.cwd(), "src/lib/channex-listing.server.ts"), "utf-8");
-    expect(cl).toMatch(/fetchHostListingPreferChannex\(args\.channelId, args\.listingId\)/);
+    expect(cl).toMatch(/fetchLiveListing\(args\.channelId, args\.listingId\)/);
     expect(cl).toMatch(/settleInChunks\(rows, opts\.concurrency \?\? 3/);
     expect(cl).toMatch(/fetchChannexListingDetails\(channelId, listingId\)[\s\S]{0,300}fetchAirbnbHostListingData/);
     for (const f of ["src/lib/channex-listing.server.ts", "src/lib/listing-writeback.server.ts", "src/lib/airbnb-host-api.ts"]) {

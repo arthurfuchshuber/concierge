@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   channel: null as any,
   rates: {} as Record<string, { rate?: number | string }>,
   inserts: [] as Array<{ table: string; values: any }>,
+  updates: [] as Array<{ table: string; values: any }>,
   propertyRows: [] as Array<{ property_id: string }>,
   recentAlerts: [] as any[],
   twins: [] as any[],
@@ -64,6 +65,10 @@ function fakeDb() {
         maybeSingle: async () => result(),
         single: async () => result(),
         then: (ok: any, ko: any) => Promise.resolve(result()).then(ok, ko),
+        update: (values: any) => {
+          state.updates.push({ table, values });
+          return b;
+        },
         insert: (values: any) => {
           state.inserts.push({ table, values });
           return Promise.resolve({ data: null, error: null });
@@ -139,6 +144,7 @@ beforeEach(() => {
   state.mode = "full";
   state.lastAlign = null;
   state.inserts = [];
+  state.updates = [];
   state.propertyRows = [{ property_id: "prop-1" }];
   state.recentAlerts = [];
   state.twins = [];
@@ -494,5 +500,30 @@ describe("Blindagem da ativação — confirmação e taxas", () => {
   it("conta as datas exigidas, não aceita dias extras nem a semente", () => {
     expect(pricingProgress({ "2026-12-16": { rate: 200 }, "2026-12-17": { rate: 100 }, "2026-12-20": { rate: 300 } }, "2026-12-16", 3)).toEqual({ priced: 1, required: 3, firstMissing: "2026-12-17" });
     expect(pricingProgress({ "2026-12-31": { rate: 200 }, "2027-01-01": { rate: 220 } }, "2026-12-31", 2)).toEqual({ priced: 2, required: 2, firstMissing: null });
+  });
+});
+
+describe("leitura ao vivo guardada acompanha o envio (16/12/2026)", () => {
+  const CLEAN = { fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 260, amount_type: "flat", charge_period: "PER_BOOKING" };
+  const saved = () => state.updates.find((u) => u.table === "property_listing_raw_data")?.values;
+
+  it("depois do envio confirmado, o bloco de preços guardado tem o Preço Básico novo e as taxas, e os fatos são refeitos", async () => {
+    setup(330, [300, 260, 410]);
+    state.liveFees = { L1: [CLEAN] };
+    state.row = { ...state.row, listing_meta: {}, normalized: { facts: [] }, raw_settings: { live_listing: { pricing_settings: { default_daily_price: 330, standard_fees: [CLEAN] }, availability_rules: { turnover_days: 1 } } } };
+    expect((await syncListingBasePriceToMinRate("prop-1")).updated).toBe(true);
+    const live = saved()?.raw_settings?.live_listing;
+    expect(live?.pricing_settings).toMatchObject({ default_daily_price: 260, standard_fees: [CLEAN] });
+    expect(live?.availability_rules).toEqual({ turnover_days: 1 });
+    const precos = (saved()?.normalized?.facts as Array<{ key: string; content: string }>).find((f) => f.key === "precos")?.content ?? "";
+    expect(precos).toContain("260");
+    expect(precos).not.toContain("330");
+  });
+
+  it("envio recusado não toca a leitura guardada", async () => {
+    setup(330, [300, 260, 410]);
+    channexRequest.mockResolvedValueOnce({ ok: false, status: 422, json: {}, error: "recusado" });
+    expect((await syncListingBasePriceToMinRate("prop-1")).updated).toBe(false);
+    expect(saved()).toBeUndefined();
   });
 });

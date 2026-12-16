@@ -191,17 +191,26 @@ export async function fetchChannexListingDetails(channelId: string, listingId: s
  * a API direta do Airbnb. Nunca lança.
  */
 export async function fetchHostListingPreferChannex(channelId: string, listingId: string): Promise<HostListing | null> {
+  return (await fetchLiveListing(channelId, listingId)).host;
+}
+
+/**
+ * UMA leitura de `listing_details` para os dois usos: dados do anfitrião (`host`) e os blocos de preços/taxas,
+ * disponibilidade e regras como estão no Airbnb agora (`live`, gravado em `raw_settings.live_listing`). Nunca lança.
+ */
+export async function fetchLiveListing(channelId: string, listingId: string): Promise<{ host: HostListing | null; live: LiveListing | null }> {
   const details = await fetchChannexListingDetails(channelId, listingId).catch(() => null);
   if (details) {
     const { hostListingFromChannexDetails } = await import("@/lib/airbnb-host-api");
     const h = hostListingFromChannexDetails(listingId, { data: { listing: details } });
-    if (h) return h;
+    if (h) return { host: h, live: liveListingBlocks(details) };
   }
   const { fetchAirbnbHostListingData } = await import("@/lib/airbnb-host-api.server");
-  return fetchAirbnbHostListingData(channelId, listingId).catch((e) => {
+  const host = await fetchAirbnbHostListingData(channelId, listingId).catch((e) => {
     console.warn("[host-listing] api do anfitrião", listingId, e instanceof Error ? e.message : e);
     return null;
   });
+  return { host, live: liveListingBlocks(details) };
 }
 
 /**
@@ -376,7 +385,9 @@ export async function syncPilotListings(): Promise<Array<{ listingId: string; pr
     // A Channex não entrega descrição nem comodidades: lê do anúncio público do Airbnb.
     const pub = await fetchPublicListing(listingId).catch(() => null);
     const prevHost = ((prev as { normalized?: { host_listing?: HostListing } } | null)?.normalized?.host_listing) ?? null;
-    const facts = buildListingFacts(meta, rp.settings, pub, prevHost);
+    // A leitura ao vivo guardada (taxas e regras do Airbnb) sobrevive à ressincronização.
+    const rawSettings = withLiveListing(rp.settings, null, prevRow?.raw_settings);
+    const facts = buildListingFacts(meta, rawSettings, pub, prevHost);
     const { error } = await supabaseAdmin.from("property_listing_raw_data" as never).upsert(
       {
         property_id: prop.id,
@@ -387,8 +398,8 @@ export async function syncPilotListings(): Promise<Array<{ listingId: string; pr
         channex_rate_plan_id: rp.rate_plan_id || null,
         airbnb_listing_id: listingId,
         listing_meta: meta,
-        raw_settings: rp.settings,
-        normalized: { ...(((prev as { normalized?: Record<string, unknown> } | null)?.normalized) ?? {}), facts, public_listing: pub, ...structuredListing(rp.settings, Boolean((((prev as { normalized?: Record<string, any> } | null)?.normalized) ?? {})["cohosts"]?.length)) },
+        raw_settings: rawSettings,
+        normalized: { ...(((prev as { normalized?: Record<string, unknown> } | null)?.normalized) ?? {}), facts, public_listing: pub, ...structuredListing(effectiveListingSettings(rawSettings), Boolean((((prev as { normalized?: Record<string, any> } | null)?.normalized) ?? {})["cohosts"]?.length)) },
         synced_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       } as never,
@@ -403,7 +414,7 @@ export async function syncPilotListings(): Promise<Array<{ listingId: string; pr
 
 export type { PublicListing } from "@/lib/airbnb-public-parse";
 import { parsePublicListingHtml, type PublicListing } from "@/lib/airbnb-public-parse";
-import { effectiveListingSettings, liveListingBlocks } from "@/lib/listing-writeback";
+import { effectiveListingSettings, liveListingBlocks, withLiveListing, type LiveListing } from "@/lib/listing-writeback";
 
 /** Lê a página pública do anúncio (descrição, comodidades, capacidade, cômodos, regras, segurança, capa). Somente leitura. */
 async function fetchPublicListing(listingId: string): Promise<PublicListing | null> {
@@ -779,14 +790,18 @@ export async function syncAccountListing(args: {
         };
       }>(`/rate_plans/${rp.rate_plan_id}`).catch(() => null)
     : null;
-  const [pub, freshHost] = await Promise.all([
+  const [pub, fresh] = await Promise.all([
     fetchPublicListing(args.listingId).catch(() => null),
     // API oficial do anfitrião já no ato da vinculação/importação (19/11/2026).
     // Fase 46: ação `listing_details` da Channex primeiro (o imóvel já nasce com Wi-Fi, check-in e fotos); API direta só de reserva.
-    fetchHostListingPreferChannex(args.channelId, args.listingId).catch((e) => (console.warn("[syncAccountListing] dados do anfitrião", e), null)),
+    fetchLiveListing(args.channelId, args.listingId).catch((e) => (console.warn("[syncAccountListing] dados do anfitrião", e), { host: null, live: null })),
   ]);
-  const host = freshHost ?? ((prevRow?.normalized as { host_listing?: HostListing } | undefined)?.host_listing ?? null);
-  const facts = buildListingFacts(meta, rp.settings, pub, host);
+  const host = fresh.host ?? ((prevRow?.normalized as { host_listing?: HostListing } | undefined)?.host_listing ?? null);
+  // IMPORTAÇÃO JÁ COM O AIRBNB AO VIVO (16/12/2026): a mesma leitura traz taxas, disponibilidade e regras como estão
+  // no anúncio agora. O imóvel nasce com elas (Dossiê, fatos e colunas), sem esperar a rodada de 4x/dia.
+  const rawSettings = withLiveListing(rp.settings, fresh.live, prevRow?.raw_settings);
+  const effective = effectiveListingSettings(rawSettings);
+  const facts = buildListingFacts(meta, rawSettings, pub, host);
   const { error } = await supabaseAdmin.from("property_listing_raw_data" as never).upsert(
     {
       property_id: args.propertyId,
@@ -802,8 +817,8 @@ export async function syncAccountListing(args: {
       channex_rate_plan_id: rp.rate_plan_id || null,
       airbnb_listing_id: args.listingId,
       listing_meta: meta,
-      raw_settings: rp.settings,
-      normalized: { ...(prevRow?.normalized ?? {}), facts, public_listing: pub, ...(host ? { host_listing: host } : {}), ...structuredListing(rp.settings, Boolean((prevRow?.normalized as any)?.cohosts?.length)) },
+      raw_settings: rawSettings,
+      normalized: { ...(prevRow?.normalized ?? {}), facts, public_listing: pub, ...(host ? { host_listing: host } : {}), ...structuredListing(effective, Boolean((prevRow?.normalized as any)?.cohosts?.length)) },
       sync_paused_at: null,
       paused_reason: null,
       not_found_at: null,
@@ -819,7 +834,7 @@ export async function syncAccountListing(args: {
     propertyId: args.propertyId,
     listingId: args.listingId,
     meta,
-    settings: rp.settings,
+    settings: effective,
     pub,
     host,
   });

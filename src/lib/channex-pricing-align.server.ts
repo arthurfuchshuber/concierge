@@ -233,8 +233,38 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
     console.warn("[pricing-align] taxas do anúncio não confirmadas após o envio", propertyId, t.listingId, lost.map((f) => f.fee_type).join(","));
     return { updated: false, oldPrice, newPrice, reason: "fees_not_confirmed" };
   }
+  await rememberLivePricing(d, propertyId, t.listingId, { ...fresh, ...req.merge.values });
   await markRun(propertyId, { stage: "updated", listing: t.listingId, oldPrice: oldPrice ?? null, newPrice }, source);
   return { updated: true, oldPrice, newPrice };
+}
+
+/**
+ * Depois de um envio confirmado, a leitura ao vivo guardada (`raw_settings.live_listing`) passa a refletir o bloco de
+ * preços enviado e os fatos do anúncio são refeitos. Sem isso o Dossiê e a IA mostrariam o Preço Básico antigo até a
+ * rodada de 4x/dia, porque a leitura ao vivo vence a cópia da Channex. Só o anúncio principal tem linha própria.
+ */
+async function rememberLivePricing(d: any, propertyId: string, listingId: string, pricing: Record<string, any>): Promise<void> {
+  try {
+    const { data: row } = await d
+      .from("property_listing_raw_data")
+      .select("airbnb_listing_id, listing_meta, raw_settings, normalized")
+      .eq("property_id", propertyId)
+      .maybeSingle();
+    if (!row || String(row.airbnb_listing_id ?? "") !== listingId) return;
+    const { withLivePricing } = await import("@/lib/listing-writeback");
+    const { buildListingFacts } = await import("@/lib/channex-listing.server");
+    const settings = withLivePricing(row.raw_settings, pricing);
+    const norm = (row.normalized ?? {}) as Record<string, any>;
+    const facts = buildListingFacts(row.listing_meta ?? {}, settings, norm["public_listing"] ?? null, norm["host_listing"] ?? null);
+    const { error } = await d
+      .from("property_listing_raw_data")
+      .update({ raw_settings: settings, normalized: { ...norm, facts }, updated_at: new Date().toISOString() } as never)
+      .eq("property_id", propertyId);
+    if (error) console.warn("[pricing-align] reflexo local do bloco de preços", propertyId, error.message);
+  } catch (e) {
+    /* silent — the Airbnb write is already confirmed; the 4x/day listing read repairs the local copy */
+    console.warn("[pricing-align] reflexo local do bloco de preços", propertyId, e instanceof Error ? e.message : String(e));
+  }
 }
 
 /**
