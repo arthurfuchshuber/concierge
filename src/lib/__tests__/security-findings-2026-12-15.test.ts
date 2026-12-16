@@ -187,3 +187,21 @@ describe("security pass 5 (16/12/2026)", () => {
     expect(read("src/components/dashboard/ReservationRecords.tsx")).toContain("refetchInterval: open ? 4 * 60_000 : false");
   });
 });
+
+describe("security pass 6 (16/12/2026)", () => {
+  it("a manually added place takes rating and review count from Google, never from the browser", () => {
+    const src = read("src/lib/city-references.functions.ts");
+    const fn = src.slice(src.indexOf("export const addManualCityReference"));
+    expect(fn).toContain("fetchPlaceDetails(data.place_id)");
+    expect(fn).not.toContain("data.rating");
+    expect(fn).not.toContain("data.user_ratings_total");
+  });
+  it("bulk invite resend has a per-invite cooldown and a cap per round", () => {
+    const src = read("src/lib/team.functions.ts");
+    const fn = src.slice(src.indexOf("export const resendAllPendingInvites"), src.indexOf("export const removeTeamMember"));
+    expect(src).toContain("const RESEND_COOLDOWN_MS = 60 * 60_000;");
+    expect(src).toContain("const RESEND_ALL_MAX = 50;");
+    expect(fn).toContain("due.slice(0, RESEND_ALL_MAX)");
+    expect(fn.indexOf("RESEND_COOLDOWN_MS")).toBeLessThan(fn.indexOf("sendAccountInviteEmail("));
+  });
+});

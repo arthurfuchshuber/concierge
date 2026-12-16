@@ -146,7 +146,7 @@ function EquipePage() {
   const resendAll = useMutation({
     mutationFn: async () => resendAllFn({ data: scope }),
     onSuccess: (res) => {
-      const r = res as { total: number; sent: number; failed: Array<{ email: string }> };
+      const r = res as { total: number; sent: number; failed: Array<{ email: string }>; skipped?: number };
       qc.invalidateQueries({ queryKey: ["my-team", acctId] });
       if (r.sent > 0) {
         toast.success(
@@ -155,6 +155,8 @@ function EquipePage() {
         );
       } else if (r.total === 0) {
         toast.info("Não há convites pendentes.");
+      } else if ((r.skipped ?? 0) > 0 && r.failed.length === 0) {
+        toast.info("Esses convites já receberam e-mail há menos de 1 hora. Tente de novo mais tarde.");
       } else {
         toast.error("Nenhum e-mail pôde ser enviado agora.");
       }

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { cityKey, normalizeState } from "@/lib/city-key";
-import { generateCityReferencesFromMaps, type CityReferenceRow } from "@/lib/maps.functions";
+import { generateCityReferencesFromMaps, fetchPlaceDetails, type CityReferenceRow } from "@/lib/maps.functions";
 
 const CityIdent = z.object({
   city_label: z.string().min(1).max(120),
@@ -538,6 +538,13 @@ export const addManualCityReference = createServerFn({ method: "POST" })
       throw new Error("Escolha o imóvel para adicionar o ponto.");
     }
 
+    // NOTA E Nº DE AVALIAÇÕES VÊM DO GOOGLE, NUNCA DO NAVEGADOR (16/12/2026, segurança):
+    // o guia público ordena os lugares por esses números. O que a tela envia é
+    // ignorado; sem resposta do Google ficam vazios até a próxima atualização.
+    const official = await fetchPlaceDetails(data.place_id).catch(() => null);
+    const officialRating = typeof official?.rating === "number" ? official.rating : null;
+    const officialTotal = typeof official?.userRatingCount === "number" ? official.userRatingCount : null;
+
     const key = cityKey(data.city_label);
     const st = normalizeState(data.state ?? null);
     const payload: Record<string, unknown> = {
@@ -551,8 +558,8 @@ export const addManualCityReference = createServerFn({ method: "POST" })
       name: data.name,
       note: data.note ?? null,
       address: data.address ?? null,
-      rating: data.rating ?? null,
-      user_ratings_total: data.user_ratings_total ?? null,
+      rating: officialRating,
+      user_ratings_total: officialTotal,
       primary_type: data.primary_type ?? null,
       lat: data.lat ?? null,
       lng: data.lng ?? null,

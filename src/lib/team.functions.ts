@@ -279,6 +279,11 @@ export const getTeamInviteLink = createServerFn({ method: "POST" })
  * Reenvia o e-mail de convite para TODOS os convites pendentes da conta,
  * renovando a validade de cada um.
  */
+/** Intervalo mínimo entre dois e-mails do mesmo convite no reenvio em massa. */
+const RESEND_COOLDOWN_MS = 60 * 60_000;
+/** Teto de e-mails por rodada do reenvio em massa. */
+const RESEND_ALL_MAX = 50;
+
 export const resendAllPendingInvites = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => ScopeInput.parse(i) ?? {})
@@ -293,14 +298,24 @@ export const resendAllPendingInvites = createServerFn({ method: "POST" })
 
     const { data: allInvites, error } = await supabase
       .from("account_member_invites")
-      .select("id, email, expires_at, invited_by")
+      .select("id, email, expires_at, invited_by, updated_at")
       .eq("owner_id", ownerId)
       .eq("status", "pending");
     if (error) throw new Error(error.message);
     // Só reenvia convites criados por quem responde pela conta (titular ou quem reenvia).
-    const invites = (allInvites ?? []).filter(
+    const eligible = (allInvites ?? []).filter(
       (inv) => !inv.invited_by || inv.invited_by === ownerId || inv.invited_by === userId,
     );
+    // FREIO DE REENVIO EM MASSA (16/12/2026, segurança): cada convite recebe no máximo
+    // um e-mail por hora (o envio e a criação atualizam `updated_at`) e uma rodada
+    // envia no máximo RESEND_ALL_MAX; o remetente da conta não vira disparador em laço.
+    const cutoff = Date.now() - RESEND_COOLDOWN_MS;
+    const due = eligible.filter((inv) => {
+      const t = Date.parse(String(inv.updated_at ?? ""));
+      return !Number.isFinite(t) || t <= cutoff;
+    });
+    const invites = due.slice(0, RESEND_ALL_MAX);
+    const skipped = eligible.length - invites.length;
 
     const { data: inviter } = await supabase
       .from("profiles")
@@ -334,7 +349,7 @@ export const resendAllPendingInvites = createServerFn({ method: "POST" })
       }
     }
 
-    return { ok: true, total: (invites ?? []).length, sent, failed };
+    return { ok: true, total: eligible.length, sent, failed, skipped };
   });
 
 
