@@ -47,6 +47,7 @@ import { addDaysIso } from "../policy/wall-clock";
 import { detectStaffLateCheckout } from "./late-checkout";
 import { detectStaffEarlyCheckin } from "./early-checkin";
 import { detectGuestArrivalEntry, detectStaffAssistedEntry } from "./assisted-entry";
+import { detectInsideUseEntry } from "./inside-use-entry";
 
 /** Entrada do histórico do turno (mesma origem do prompt; `ref` = id citável, `messageId` = id real). */
 export interface OpsHistoryEntry {
@@ -490,6 +491,16 @@ function evaluateGuestArrivalEntry(input: OpsPolicyInput): OpsEvaluation | null 
   return evaluateGuestStatedEntry(input, cand.messageId, false);
 }
 
+/**
+ * USO INTERNO = ENTRADA (M7.5.3, GUEST-OPS-ARRIVAL-02, caso Studio 102): quem relata, como fato presente, o estado
+ * de um item que só existe dentro do imóvel está dentro dele. Mesmas travas da chegada dita pelo hóspede.
+ */
+function evaluateInsideUseEntry(input: OpsPolicyInput): OpsEvaluation | null {
+  const cand = detectInsideUseEntry(input.history);
+  if (!cand) return null;
+  return evaluateGuestStatedEntry(input, cand.messageId, false);
+}
+
 /** Travas comuns da entrada dita pelo hóspede (acesso destravado ou chegada): `null` = nada a avaliar. */
 function evaluateGuestStatedEntry(
   input: OpsPolicyInput,
@@ -532,11 +543,12 @@ export function evaluateOpsSignals(input: OpsPolicyInput): OpsEvaluation[] {
   const m = input.decision.hospitalityMilestone;
   if (m) out.push(evaluateDone(input, m.kind === "checkin_confirmed" ? "checkin" : "checkout"));
   if (m?.kind !== "checkin_confirmed") {
-    // entrada pelo que aconteceu na conversa (sem o marco do modelo): equipe liberou, acesso destravado ou chegada.
+    // entrada pelo que aconteceu na conversa (sem o marco do modelo): equipe liberou, acesso destravado, chegada ou
+    // uso interno do imóvel.
     // Uma ação de entrada por turno: vale a primeira que dá a baixa; sem nenhuma, a primeira recusa vai à auditoria.
     let refusal: OpsEvaluation | null = null;
     let applied: OpsEvaluation | null = null;
-    for (const evaluate of [evaluateAssistedEntry, evaluateAccessResolvedEntry, evaluateGuestArrivalEntry]) {
+    for (const evaluate of [evaluateAssistedEntry, evaluateAccessResolvedEntry, evaluateGuestArrivalEntry, evaluateInsideUseEntry]) {
       const e = evaluate(input);
       if (!e) continue;
       if (e.outcome === "would_apply") {

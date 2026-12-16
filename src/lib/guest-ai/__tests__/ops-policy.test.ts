@@ -320,7 +320,12 @@ const one = (i: OpsPolicyInput) => {
 
 describe("G2 · política determinística", () => {
   it("sem sinal ⇒ nenhuma avaliação", () =>
-    expect(evaluateOpsSignals(input({ decision: decision() }))).toEqual([]));
+    expect(evaluateOpsSignals(input({ decision: decision() }, "Oi! Tudo lindo, obrigado."))).toEqual([]));
+
+  it("M7.5.3: 'Já entramos' sem o marco do modelo também dá a baixa (entrada dita com todas as letras)", () =>
+    expect(evaluateOpsSignals(input({ decision: decision() }))).toEqual([
+      expect.objectContaining({ action: "checkin_done", outcome: "would_apply", code: null, evidenceMessageId: MSG }),
+    ]));
 
   it("check-in confirmado na estadia em curso ⇒ would_apply com a mensagem de evidência e a foto do card", () => {
     const card = {

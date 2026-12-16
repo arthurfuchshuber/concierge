@@ -169,6 +169,8 @@ describe("G2 · executor: chave e piloto", () => {
       decision: decision({ hospitalityMilestone: null, milestoneQuote: null }),
     });
     (noSignal.history as { entries: unknown[] }).entries.shift();
+    // "Já entramos" é entrada dita com todas as letras (M7.5.3): sem sinal aqui é um turno neutro
+    for (const e of (noSignal.history as { entries: Array<{ text: string }> }).entries) e.text = "Tudo ótimo, obrigado!";
     expect(await runOps(noSignal, { env: LIVE, rpc: r.rpc, loadState, apply })).toEqual({
       status: "no_signal",
     });
