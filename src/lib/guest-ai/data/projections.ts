@@ -190,6 +190,11 @@ export const LISTING_STAY_RULE_COLUMNS = [
   "not_found_at",
   "availability_rule:raw_settings->availability_rule",
 ] as const;
+/**
+ * Restrições do calendário DINÂMICO por data (M7.5.5, caso T.): espelho do Channex/Airbnb/PriceLabs gravado por
+ * `calendar-import.server.ts`. Só as regras de estadia e o horário da sincronização: sem preço nem disponibilidade.
+ */
+export const CALENDAR_RESTRICTION_COLUMNS = ["property_id", "rate_plan_id", "date", "min_stay", "closed_to_arrival", "closed_to_departure", "stop_sell", "synced_at"] as const;
 export const CALENDAR_GUEST_TEXT_COLUMNS = ["id", "conversation_id", "role", "sender_type", "is_internal_note", "content", "created_at"] as const;
 /** Modalidade de cancelamento DA RESERVA (playbook de cancelamento, 10/11/2026). Sem valores nem contatos. */
 export const RESERVATION_CANCELLATION_COLUMNS = ["id", "property_id", "checkin_date", "checkout_date", "cancellation_policy_category", "is_non_refundable", "created_at", "occupancy", "ota_name", "guest_hint", "language:raw_payload->customer->>language", "platform_facts:ota_reservation_facts"] as const;

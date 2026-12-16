@@ -77,7 +77,7 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 | 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | desenho aprovado | Router por complexidade e transferência entre modelos |
 | 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Comparar e homologar antes de trocar o padrão |
 | 5 | Remedição M7.1 | M7.1-R | G+O | não iniciado | 22/12 10:00 BRT: repetir a medição de 01–15/12 |
-| 6 | Incidentes registrados | M7.5 | G+O | não iniciado | Oráculo determinístico por incidente |
+| 6 | Incidentes registrados | M7.5 | G+O | em andamento | Oráculo determinístico por incidente |
 | 7 | Fatos comerciais nas duas IAs | M3.39, M3.46-X, M7.6 | G+O | parcial | Auditoria do writeback, contratos `listing.*.v1`, consumo |
 | 8 | Danos e preços no Painel | 7.2.5, 7.2.6 | O | não iniciado | Depois da Trilha C |
 | 9 | Trilha A: fechamento da H3-b | H3-b.COL | — | em andamento | E0–E3 concluídas; falta a coleta controlada em produção (autorização do titular) |
@@ -353,7 +353,7 @@ Regras do lote:
 | M7.5.2 | GUEST-ACCESS-METHOD-01 | G | não iniciado |
 | M7.5.3 | GUEST-OPS-ARRIVAL-01 e -02 (entrada reconhecida pelos fatos e check-in concluído automaticamente) | G+O | não iniciado |
 | M7.5.4 | ACK-NONANSWER-01 | G | não iniciado |
-| M7.5.5 | `min_stay` dinâmico (LVD-03) | G | não iniciado |
+| M7.5.5 | `min_stay` dinâmico (LVD-03) | G | executado (PR #442: mínimo, fechado para chegada/saída e venda fechada do calendário dinâmico; recuo à regra do anúncio quando ausente ou desatualizado; falha de leitura, divergência entre planos e leitura incompleta nunca confirmam; parecer do GPT favorável em 16/12 após 2 rodadas; testes rodados pelo Claude, sem CI) |
 | M7.5.6 | Busca de unidades adicionais (LVD-04) | G | parcial (M7.1-GF1) |
 | M7.5.7 | GUEST-MULTI-RESERVATION-CONTINUITY-01, GUEST-DATE-CHANGE-GOVERNANCE-01, GUEST-CALENDAR-OWNERSHIP-01, GUEST-UX-REPETITION, GUEST-CONVERSATION-CONTINUITY | G | não iniciado |
 | M7.5.8 | Caso F./Studio 101 (credenciais, alerta ativo depois de respondido, resposta rápida programada fora de hora) | G | não iniciado |
