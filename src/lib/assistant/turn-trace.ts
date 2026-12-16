@@ -45,6 +45,8 @@ export interface ToolTrace {
 export class TurnTrace {
   readonly startedAt: number;
   effort: string | null = null;
+  /** 7.2.10-A2: laço que respondeu, só quando NÃO é o antigo (ausente no rastro = laço antigo). */
+  engine: string | null = null;
   model: string | null = null;
   knowledgeMs: number | null = null;
   readonly modelCalls: ModelCallTrace[] = [];
@@ -105,6 +107,7 @@ export class TurnTrace {
       startedAt: new Date(this.startedAt).toISOString(),
       totalMs: this.elapsedMs(),
       effort: this.effort,
+      ...(this.engine ? { engine: this.engine } : {}),
       model: this.model,
       knowledgeMs: this.knowledgeMs,
       modelCalls: this.modelCalls,

@@ -16,6 +16,11 @@ import { estimateCostUsd, fallbackModel, isResponsesModel, modelFor, shouldFallb
 import { cached, cacheKeyOf } from "./cache.server";
 import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import { AI_GATEWAY_BASE_URL as BASE, AiCostLedgerError, meteredFetch, readUsageFromBody, requestBytes } from "@/lib/ai-cost/metered-fetch.server";
+import { catalogSpec } from "@/lib/ai-core/catalog";
+import type { LlmContentPart, LlmMessage } from "@/lib/ai-core/contracts";
+import { createLovableGatewayAgentProvider } from "@/lib/ai-core/providers/lovable-gateway.server";
+import type { FetchLike } from "@/lib/ai-core/providers/types";
+import { runToolAgent, ToolAgentProviderError } from "@/lib/ai-core/tool-agent";
 
 export type Usage = { inputTokens: number; outputTokens: number; costUsd: number };
 
@@ -424,6 +429,11 @@ async function runAgentOnce(params: {
    * (ferramenta já executada nunca roda de novo), síntese final opcional e fechamento parcial quando o tempo acaba.
    */
   orchestration?: AgentOrchestration;
+  /**
+   * 7.2.10-A2: `ai-core` = laço da fundação comum (`runToolAgent`, estado neutro, transporte de `ai-core`); ausente ou
+   * `legacy` = este laço, sem nenhuma mudança. Só o Assistente do Painel escolhe, pela chave `ASSISTANT_AI_CORE`.
+   */
+  engine?: AgentEngine;
 }): Promise<AgentRun> {
   const model = params.modelOverride ?? modelFor(params.task ?? "internal");
   const orch = params.orchestration;
@@ -836,8 +846,9 @@ export async function runAgent(params: Parameters<typeof runAgentOnce>[0]): Prom
   const wrapped = params.onTextDelta
     ? { ...params, onTextDelta: (d: string, step: number) => { streamed = true; params.onTextDelta!(d, step); } }
     : params;
+  const once = params.engine === "ai-core" ? runAgentCore : runAgentOnce;
   try {
-    return await runAgentOnce(wrapped);
+    return await once(wrapped);
   } catch (err) {
     const status = err instanceof AiGatewayError ? err.status : undefined;
     const primary = params.modelOverride ?? modelFor(params.task ?? "internal");
@@ -846,5 +857,178 @@ export async function runAgent(params: Parameters<typeof runAgentOnce>[0]): Prom
     if (!backup || !isResponsesModel(backup) || streamed || params.signal?.aborted || !shouldFallback(status)) throw err;
     console.error("[ai-gateway] agente principal falhou, usando reserva", primary, "→", backup);
     return runAgentOnce({ ...params, modelOverride: backup });
+  }
+}
+
+// ───────────────────────── 7.2.10-A2: o mesmo agente sobre a fundação comum (ai-core) ─────────────────────────
+
+/** Qual laço executa o agente (ver `engine` em `runAgentOnce`). */
+export type AgentEngine = "legacy" | "ai-core";
+
+type AgentParams = Parameters<typeof runAgentOnce>[0];
+
+/** Itens de entrada do agente (formato Responses, só mensagens) → mensagens neutras do `ai-core`. */
+export function agentInputToMessages(input: readonly ResponsesItem[]): LlmMessage[] {
+  return input.map((item, i) => {
+    const role = item["role"];
+    if (item.type !== "message" || (role !== "user" && role !== "assistant" && role !== "system")) {
+      throw new Error(`Entrada do agente não suportada no ai-core (item ${i}: ${String(item.type)}).`);
+    }
+    const content = item["content"];
+    if (typeof content === "string") return { role, content };
+    if (!Array.isArray(content)) throw new Error(`Entrada do agente sem conteúdo (item ${i}).`);
+    const parts: LlmContentPart[] = content.map((raw) => {
+      const p = raw as { type?: string; text?: unknown; image_url?: unknown };
+      if ((p.type === "input_text" || p.type === "output_text" || p.type === "text") && typeof p.text === "string")
+        return { type: "text", text: p.text };
+      if (p.type === "input_image" && typeof p.image_url === "string") return { type: "image_url", image_url: { url: p.image_url } };
+      throw new Error(`Parte de conteúdo não suportada no ai-core (item ${i}: ${String(p.type)}).`);
+    });
+    return { role, content: parts };
+  });
+}
+
+/** Consumo do fluxo já lido inteiro (evento terminal da Responses API, ou o JSON de chat). */
+function usageFromRaw(raw: string, wire: "responses" | "chat") {
+  if (wire === "chat") {
+    try {
+      return readUsageFromBody(JSON.parse(raw), "chat");
+    } catch {
+      return null;
+    }
+  }
+  let terminal: unknown = null;
+  for (const line of raw.split("\n")) {
+    if (!line.startsWith("data:")) continue;
+    const data = line.slice(5).trim();
+    if (!data || data === "[DONE]") continue;
+    try {
+      const evt = JSON.parse(data) as { type?: string; response?: unknown };
+      if (
+        (evt.type === "response.completed" || evt.type === "response.incomplete" || evt.type === "response.failed") &&
+        evt.response
+      )
+        terminal = evt.response;
+    } catch {
+      /* linha parcial */
+    }
+  }
+  return terminal ? readUsageFromBody(terminal, "responses") : null;
+}
+
+/**
+ * `fetch` medido para o transporte do `ai-core`: cada tentativa abre no livro de custos ANTES da rede (como no
+ * caminho antigo, com a mesma nova tentativa curta) e é liquidada quando o corpo termina de ser lido, com o consumo
+ * do evento final. Um erro que o transporte engoliria (livro de custos, rede depois da nova tentativa) fica guardado
+ * em `thrown` para ser relançado igual ao caminho antigo.
+ */
+function meteredAgentFetch(cost: AiCostContext, model: string, wire: "responses" | "chat", box: { thrown: unknown }): FetchLike {
+  return async (url, init) => {
+    box.thrown = null;
+    let opened: Awaited<ReturnType<typeof meteredFetch>>;
+    try {
+      opened = await meteredFetch(
+        url,
+        init,
+        { cost, model, wire, inputTokenBound: requestBytes(String(init.body ?? "")) },
+        { ...RETRY, deferSettle: true },
+      );
+    } catch (err) {
+      box.thrown = err;
+      throw err;
+    }
+    const { res, settle } = opened;
+    if (!res.ok) return res; // já liquidada pelo meteredFetch
+    if (!res.body) {
+      await settle({ outcome: "error", consumption: "unknown", errorCode: "empty_body" });
+      return res;
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let raw = "";
+    const body = new ReadableStream<Uint8Array>({
+      async pull(ctrl) {
+        try {
+          const chunk = await reader.read();
+          if (chunk.done) {
+            raw += decoder.decode();
+            const read = usageFromRaw(raw, wire);
+            await settle(
+              read
+                ? { outcome: "ok", consumption: "measured", usageSource: "provider", usage: read.usage, providerCostUsd: read.providerCostUsd, providerCostSource: read.providerCostUsd ? "gateway_response_usage" : null }
+                : { outcome: "ok", consumption: "unknown", errorCode: "usage_not_reported" },
+            );
+            ctrl.close();
+            return;
+          }
+          raw += decoder.decode(chunk.value, { stream: true });
+          ctrl.enqueue(chunk.value);
+        } catch (err) {
+          const aborted = !!init.signal?.aborted;
+          await settle({ outcome: aborted ? "aborted" : "error", consumption: "unknown", errorCode: aborted ? "aborted" : "stream_failed" });
+          ctrl.error(err);
+        }
+      },
+      async cancel(reason) {
+        await settle({ outcome: "error", consumption: "unknown", errorCode: "stream_cancelled" });
+        await reader.cancel(reason).catch(() => undefined);
+      },
+    });
+    return new Response(body, { status: res.status, headers: res.headers });
+  };
+}
+
+/**
+ * O agente sobre a fundação comum: mesmo contrato de entrada e saída de `runAgentOnce`, laço `runToolAgent`,
+ * transporte do `ai-core` com `fetch` medido. Custo por chamada igual ao caminho antigo (`estimateCostUsd`).
+ */
+async function runAgentCore(params: AgentParams): Promise<AgentRun> {
+  apiKey(); // mesma falha de configuração do caminho antigo, antes de qualquer chamada
+  const model = params.modelOverride ?? modelFor(params.task ?? "internal");
+  const spec = catalogSpec(model);
+  if (!spec || !spec.supportsTools) throw new Error(`Modelo fora do catálogo de ferramentas: ${model}`);
+  const box: { thrown: unknown } = { thrown: null };
+  const provider = createLovableGatewayAgentProvider({
+    getApiKey: () => process.env.LOVABLE_API_KEY ?? null,
+    baseUrl: BASE,
+    fetch: meteredAgentFetch(params.cost, model, spec.wire === "chat" ? "chat" : "responses", box),
+  });
+  const strict = spec.wire === "responses";
+  let usage = EMPTY_USAGE;
+  try {
+    const run = await runToolAgent({
+      provider,
+      spec,
+      instructions: params.instructions,
+      messages: agentInputToMessages(params.input),
+      tools: params.tools.map((t) => ({
+        name: t.name,
+        description: t.description,
+        parameters: strict ? (toStrictSchema(t.parameters) as Record<string, unknown>) : t.parameters,
+        execute: t.execute,
+      })),
+      strictTools: strict,
+      maxSteps: params.maxSteps,
+      reasoningEffort: params.reasoningEffort,
+      signal: params.signal,
+      onTextDelta: params.onTextDelta,
+      onModelCall: params.onModelCall,
+      onUsage: (u) => {
+        const inT = u?.inputTokens ?? 0;
+        const outT = u?.outputTokens ?? 0;
+        usage = mergeUsage(usage, { inputTokens: inT, outputTokens: outT, costUsd: estimateCostUsd(model, inT, outT) });
+      },
+      orchestration: params.orchestration,
+    });
+    return { ...run, usage };
+  } catch (err) {
+    if (err instanceof ToolAgentProviderError) {
+      if (box.thrown) throw box.thrown;
+      const status = err.error.httpStatus;
+      if (status !== null) throwForStatus(status, err.error.code);
+      console.error("[ai-gateway] ai-core: falha do provedor", err.error.code);
+      throw new AiGatewayError(502, "Serviço de IA indisponível no momento.");
+    }
+    throw err;
   }
 }

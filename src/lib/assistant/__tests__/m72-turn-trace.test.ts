@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   TURN_STALE_MS,
   TurnTrace,
@@ -600,5 +600,50 @@ describe("A4 rodada 3: estado no histórico usa o mesmo pareamento da retomada",
       loadTie: async () => [],
     });
     expect([...built.turnStatusById.entries()]).toEqual([["Q1", "interrupted"]]);
+  });
+});
+
+describe("7.2.10-A2: chave ASSISTANT_AI_CORE no turno do Assistente", () => {
+  const answer = {
+    text: "ok",
+    toolCalls: [],
+    usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 },
+    model: "m",
+    steps: 1,
+  };
+  async function turnWith(flag: string | undefined) {
+    if (flag === undefined) vi.unstubAllEnvs();
+    else vi.stubEnv("ASSISTANT_AI_CORE", flag);
+    runAgent.mockReset();
+    runAgent.mockResolvedValue(answer);
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const { db, inserts } = fakeDb();
+    await runAssistantTurn({ supabase: db, userId: "u", data: { message: "quantas reservas hoje?", threadId: "th-a2" } as never });
+    const a = msgRows(inserts).find((r) => r["role"] === "assistant")!;
+    return { params: runAgent.mock.calls[0]![0] as Record<string, unknown>, turn: (a["meta"] as Row)["turn"] as Row };
+  }
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("desligada (padrão): laço antigo e nada novo no rastro", async () => {
+    const { params, turn } = await turnWith(undefined);
+    expect(params["engine"]).toBe("legacy");
+    expect(turn).not.toHaveProperty("engine");
+  });
+
+  it("ligada: mesmo pedido ao agente (instruções, entrada, ferramentas, esforço, orçamento), só o motor muda", async () => {
+    const off = await turnWith(undefined);
+    const on = await turnWith("on");
+    expect(on.params["engine"]).toBe("ai-core");
+    const same = (p: Record<string, unknown>) => ({
+      task: p["task"],
+      instructions: p["instructions"],
+      input: p["input"],
+      tools: (p["tools"] as Array<{ name: string }>).map((t) => t.name),
+      maxSteps: p["maxSteps"],
+      reasoningEffort: p["reasoningEffort"],
+      cost: p["cost"],
+    });
+    expect(same(on.params)).toEqual(same(off.params));
+    expect(on.turn).toMatchObject({ engine: "ai-core", state: "completed" });
   });
 });

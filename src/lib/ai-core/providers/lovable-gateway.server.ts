@@ -21,7 +21,7 @@ import {
   type LlmMessageContent,
   type LlmToolCall,
 } from "../contracts";
-import type { FetchLike, LlmProvider, ProviderOutcome, ProviderRequest, RawUsage } from "./types";
+import type { AgentLlmProvider, AgentProviderRequest, FetchLike, LlmProvider, ProviderOutcome, ProviderRequest, RawUsage } from "./types";
 
 export const LOVABLE_GATEWAY_BASE_URL = "https://ai.gateway.lovable.dev/v1";
 export const MAX_BODY_BYTES = 2_000_000;
@@ -43,13 +43,14 @@ function requestIdOf(res: Response): string | null {
   return id && /^[\w.:-]{1,128}$/.test(id) ? id : null;
 }
 
-/** Lê o corpo com teto de bytes. Lança `body_too_large` se passar do teto. */
-async function readCapped(res: Response): Promise<string> {
+/** Lê o corpo com teto de bytes. Lança `body_too_large` se passar do teto. `onLine` recebe cada linha completa. */
+async function readCapped(res: Response, onLine?: (line: string) => void): Promise<string> {
   if (!res.body) return "";
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let total = 0;
   let out = "";
+  let pending = "";
   for (;;) {
     const chunk = await reader.read();
     if (chunk.done) break;
@@ -58,9 +59,29 @@ async function readCapped(res: Response): Promise<string> {
       await reader.cancel().catch(() => undefined);
       throw new Error("body_too_large");
     }
-    out += decoder.decode(chunk.value, { stream: true });
+    const piece = decoder.decode(chunk.value, { stream: true });
+    out += piece;
+    if (onLine) {
+      pending += piece;
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) onLine(line);
+    }
   }
   return out + decoder.decode();
+}
+
+/** Linha SSE → pedaço de texto da resposta (`response.output_text.delta`), ou nada. Nunca lança. */
+export function textDeltaOf(line: string): string | null {
+  if (!line.startsWith("data:")) return null;
+  const data = line.slice(5).trim();
+  if (!data || data === "[DONE]") return null;
+  try {
+    const evt = obj(JSON.parse(data));
+    return evt?.["type"] === "response.output_text.delta" && typeof evt["delta"] === "string" ? (evt["delta"] as string) : null;
+  } catch {
+    return null;
+  }
 }
 
 // ───────────────────────── chat/completions ─────────────────────────
@@ -88,7 +109,11 @@ function chatMessage(m: LlmMessage): Json {
 }
 
 /** Lê as chamadas de ferramenta do modelo (descarta itens malformados; nunca lança). */
-function readToolCalls(list: unknown, pick: (it: Json) => { id: unknown; name: unknown; args: unknown }): LlmToolCall[] {
+function readToolCalls(
+  list: unknown,
+  pick: (it: Json) => { id: unknown; name: unknown; args: unknown },
+  max: number = LIMITS.maxToolCalls,
+): LlmToolCall[] {
   if (!Array.isArray(list)) return [];
   const out: LlmToolCall[] = [];
   for (const raw of list) {
@@ -98,7 +123,7 @@ function readToolCalls(list: unknown, pick: (it: Json) => { id: unknown; name: u
     if (typeof id !== "string" || !id || typeof name !== "string" || !name) continue;
     const a = typeof args === "string" ? args : args && typeof args === "object" ? JSON.stringify(args) : "{}";
     out.push({ id: id.slice(0, 128), name: name.slice(0, 64), arguments: a });
-    if (out.length >= LIMITS.maxToolCalls) break;
+    if (out.length >= max) break;
   }
   return out;
 }
@@ -130,13 +155,13 @@ export function ensureJsonWord(messages: readonly LlmMessage[], format: string):
   });
 }
 
-export function buildChatBody(req: ProviderRequest): Json {
+export function buildChatBody(req: ProviderRequest | AgentProviderRequest): Json {
   const body: Json = {
     model: req.spec.id,
     messages: ensureJsonWord(req.messages, req.responseFormat).map(chatMessage),
-    max_tokens: req.maxOutputTokens,
     stream: false,
   };
+  if (req.maxOutputTokens !== null) body["max_tokens"] = req.maxOutputTokens;
   // `none` e `auto` não enviam o parâmetro (em `auto` o modelo decide sozinho quanto raciocinar)
   if (req.reasoningEffort !== "none" && req.reasoningEffort !== "auto") body["reasoning_effort"] = req.reasoningEffort;
   if (req.temperature !== null && req.spec.supportsTemperature) body["temperature"] = req.temperature;
@@ -165,7 +190,10 @@ function chatText(content: unknown): string | null {
   return content == null ? "" : null;
 }
 
-export function parseChatPayload(payload: unknown): Omit<Extract<ProviderOutcome, { kind: "ok" }>, "requestId"> | null {
+export function parseChatPayload(
+  payload: unknown,
+  maxToolCalls: number = LIMITS.maxToolCalls,
+): Omit<Extract<ProviderOutcome, { kind: "ok" }>, "requestId"> | null {
   const root = obj(payload);
   const choice = obj(Array.isArray(root?.["choices"]) ? (root!["choices"] as unknown[])[0] : null);
   const message = obj(choice?.["message"]);
@@ -175,7 +203,7 @@ export function parseChatPayload(payload: unknown): Omit<Extract<ProviderOutcome
   const toolCalls = readToolCalls(message["tool_calls"], (it) => {
     const fn = obj(it["function"]);
     return { id: it["id"], name: fn?.["name"], args: fn?.["arguments"] };
-  });
+  }, maxToolCalls);
   const u = obj(root["usage"]);
   const details = obj(u?.["completion_tokens_details"]);
   const usage: RawUsage | null = u
@@ -216,33 +244,40 @@ function responsesItems(m: LlmMessage): Json[] {
   return [{ type: "message", role: m.role, content: responsesContent(m) }];
 }
 
-export function buildResponsesBody(req: ProviderRequest): Json {
+export function buildResponsesBody(req: ProviderRequest | AgentProviderRequest): Json {
   const system = req.messages.filter((m) => m.role === "system").map((m) => llmMessageText(m.content)).join("\n\n");
   const rest: LlmMessage[] = ensureJsonWord(req.messages, req.responseFormat).filter((m) => m.role !== "system");
   const body: Json = {
     model: req.spec.id,
     input: rest.flatMap(responsesItems),
-    max_output_tokens: req.maxOutputTokens,
     stream: true,
     store: false,
   };
+  if (req.maxOutputTokens !== null) body["max_output_tokens"] = req.maxOutputTokens;
   if (system) body["instructions"] = system;
   if (req.reasoningEffort !== "none" && req.reasoningEffort !== "auto") body["reasoning"] = { effort: req.reasoningEffort };
   if (req.temperature !== null && req.spec.supportsTemperature) body["temperature"] = req.temperature;
   if (req.responseFormat === "json") body["text"] = { format: { type: "json_object" } };
   if (req.tools && req.tools.length > 0) {
-    body["tools"] = req.tools.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: t.parameters }));
+    body["tools"] = req.tools.map((t) => ({
+      type: "function",
+      name: t.name,
+      description: t.description,
+      parameters: t.parameters,
+      ...(t.strict ? { strict: true } : {}),
+    }));
     body["tool_choice"] = req.toolChoice ?? "auto";
   }
   return body;
 }
 
 /** Chamadas de função do resultado final (`output[]` com `type: "function_call"`). */
-function responsesToolCalls(response: Json): LlmToolCall[] {
+function responsesToolCalls(response: Json, max: number = LIMITS.maxToolCalls): LlmToolCall[] {
   const output = Array.isArray(response["output"]) ? (response["output"] as unknown[]) : [];
   return readToolCalls(
     output.filter((x) => obj(x)?.["type"] === "function_call"),
     (it) => ({ id: it["call_id"], name: it["name"], args: it["arguments"] }),
+    max,
   );
 }
 
@@ -279,7 +314,7 @@ function responsesText(response: Json, deltas: string): string {
  * Interpreta o fluxo SSE inteiro (já lido). Terminal esperado: `response.completed`,
  * `response.incomplete` ou `response.failed`. Sem terminal ⇒ fluxo interrompido ⇒ truncado.
  */
-export function parseResponsesStream(raw: string): ProviderOutcome {
+export function parseResponsesStream(raw: string, maxToolCalls: number = LIMITS.maxToolCalls): ProviderOutcome {
   let deltas = "";
   let terminal: { type: string; response: Json | null } | null = null;
   for (const line of raw.split("\n")) {
@@ -309,7 +344,7 @@ export function parseResponsesStream(raw: string): ProviderOutcome {
     const finishReason: LlmFinishReason = reason === "content_filter" ? "content_filter" : reason === "max_output_tokens" ? "length" : "other";
     return { kind: "ok", text: responsesText(resp, deltas), finishReason, usage, requestId: null };
   }
-  const toolCalls = responsesToolCalls(resp);
+  const toolCalls = responsesToolCalls(resp, maxToolCalls);
   if (toolCalls.length > 0) return { kind: "ok", text: responsesText(resp, deltas), finishReason: "tool_calls", toolCalls, usage, requestId: null };
   return { kind: "ok", text: responsesText(resp, deltas), finishReason: "stop", usage, requestId: null };
 }
@@ -350,12 +385,12 @@ export function isJsonFormatRejection(snippet: string): boolean {
   return /must contain the word|text\.format|response_format|json_object/i.test(snippet);
 }
 
-export function createLovableGatewayProvider(opts: LovableGatewayOptions): LlmProvider {
+function makeProvider(opts: LovableGatewayOptions): LlmProvider & AgentLlmProvider {
   const doFetch: FetchLike = opts.fetch ?? ((input, init) => fetch(input, init));
   const base = opts.baseUrl ?? LOVABLE_GATEWAY_BASE_URL;
   return {
     id: "lovable-gateway",
-    async complete(req: ProviderRequest, signal: AbortSignal): Promise<ProviderOutcome> {
+    async complete(req: ProviderRequest | AgentProviderRequest, signal: AbortSignal): Promise<ProviderOutcome> {
       const key = opts.getApiKey();
       if (!key) return { kind: "error", error: failure("config_missing"), usage: null, requestId: null };
       const isChat = req.spec.wire === "chat";
@@ -389,13 +424,27 @@ export function createLovableGatewayProvider(opts: LovableGatewayOptions): LlmPr
       }
       let raw: string;
       try {
-        raw = await readCapped(res);
+        const onDelta = !isChat ? req.onTextDelta : undefined;
+        raw = await readCapped(
+          res,
+          onDelta
+            ? (line) => {
+                const d = textDeltaOf(line);
+                if (d === null) return;
+                try {
+                  onDelta(d);
+                } catch {
+                  /* quem escuta pode ter ido embora — nunca derruba a geração */
+                }
+              }
+            : undefined,
+        );
       } catch (err) {
         if (signal.aborted) throw err;
         const code = err instanceof Error && err.message === "body_too_large" ? "invalid_response" : "truncated_response";
         return { kind: "error", error: failure(code), usage: null, requestId };
       }
-      if (!isChat) return { ...parseResponsesStream(raw), requestId };
+      if (!isChat) return { ...parseResponsesStream(raw, req.maxToolCalls), requestId };
       let payload: unknown;
       try {
         payload = JSON.parse(raw);
@@ -404,9 +453,18 @@ export function createLovableGatewayProvider(opts: LovableGatewayOptions): LlmPr
         const code = raw.trim().startsWith("{") ? "truncated_response" : "invalid_response";
         return { kind: "error", error: failure(code), usage: null, requestId };
       }
-      const parsed = parseChatPayload(payload);
+      const parsed = parseChatPayload(payload, req.maxToolCalls);
       if (!parsed) return { kind: "error", error: failure("invalid_response"), usage: null, requestId };
       return { ...parsed, requestId };
     },
   };
+}
+
+export function createLovableGatewayProvider(opts: LovableGatewayOptions): LlmProvider {
+  return makeProvider(opts);
+}
+
+/** O mesmo transporte, para o agente de ferramentas da Operational AI (aceita `xhigh`/`max` e teto ausente). */
+export function createLovableGatewayAgentProvider(opts: LovableGatewayOptions): AgentLlmProvider {
+  return makeProvider(opts);
 }

@@ -39,6 +39,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
+/** 7.2.10-A2: o mesmo roteiro roda no laço antigo e no laço da fundação comum (ai-core). */
+let engine: "legacy" | "ai-core" = "legacy";
 const COST = { origin: "panel.assistant", tenantId: "t" } as never;
 let executed = 0;
 const tool = {
@@ -71,6 +73,7 @@ async function run(opts: {
   const o = await import("@/lib/assistant/orchestration");
   return runAgent({
     task: "internal",
+    engine,
     cost: COST,
     instructions: "BASE",
     input: [{ type: "message", role: "user", content: "pergunta" }],
@@ -95,130 +98,137 @@ beforeEach(() => {
   executed = 0;
 });
 
-describe("7.2.2: esforço por etapa", () => {
-  it("pergunta max com ferramentas: 1ª no max, leitura em medium, síntese no max sem ferramentas", async () => {
-    script.push({ kind: "tool" }, { kind: "text", text: "rascunho" }, { kind: "text", text: "final" });
-    const r = await run({ base: "max" });
-    expect(efforts()).toEqual(["max", "medium", "max"]);
-    expect(choices()).toEqual(["auto", "auto", "none"]);
-    expect(String(sent[2]["instructions"])).toContain("as consultas terminaram");
-    expect(r.text).toBe("final");
-    expect(r.synthesis).toBe("done");
-    expect(r.partial).toBe(false);
-    expect(executed).toBe(1);
+describe.each(["legacy", "ai-core"] as const)("motor %s", (eng) => {
+  beforeEach(() => {
+    engine = eng;
   });
 
-  it("pergunta max respondida direto, sem ferramentas: uma chamada só, no max (sem síntese)", async () => {
-    script.push({ kind: "text", text: "direto" });
-    const r = await run({ base: "max" });
-    expect(efforts()).toEqual(["max"]);
-    expect(r.text).toBe("direto");
-    expect(r.synthesis).toBeNull();
-  });
-
-  it("pergunta high: leitura em medium e nenhuma síntese", async () => {
-    script.push({ kind: "tool" }, { kind: "tool" }, { kind: "text", text: "ok" });
-    const r = await run({ base: "high" });
-    expect(efforts()).toEqual(["high", "medium", "medium"]);
-    expect(r.synthesis).toBeNull();
-  });
-
-  it("pedido de ação: esforço original em todas as etapas e sem síntese", async () => {
-    script.push({ kind: "tool", name: "preparar_x" }, { kind: "text", text: "cartão" });
-    const r = await run({ base: "max", action: true, tools: [prep] });
-    expect(efforts()).toEqual(["max", "max"]);
-    expect(r.synthesis).toBeNull();
-  });
-
-  it("pergunta low/medium não muda", async () => {
-    script.push({ kind: "tool" }, { kind: "text", text: "ok" });
-    await run({ base: "low" });
-    expect(efforts()).toEqual(["low", "low"]);
-  });
-});
-
-describe("7.2.2: prazo por chamada e repetição só da geração", () => {
-  it("1ª chamada estoura: repete UMA vez em medium e segue", async () => {
-    const calls: Array<Record<string, unknown>> = [];
-    script.push({ kind: "hang" }, { kind: "text", text: "veio" });
-    const r = await run({ base: "max", limits: [20, 2_000], calls });
-    expect(efforts()).toEqual(["max", "medium"]);
-    expect(r.text).toBe("veio");
-    expect(calls[0]).toMatchObject({ ok: false, timedOut: true, effort: "max" });
-    expect(calls[1]).toMatchObject({ ok: true, effort: "medium" });
-  });
-
-  it("leitura estoura duas vezes: a ferramenta NÃO roda de novo e o turno fecha parcial", async () => {
-    script.push({ kind: "tool" }, { kind: "hang" }, { kind: "hang" }, { kind: "text", text: "Confirmado: x" });
-    const r = await run({ base: "max", limits: [2_000, 20, 20, 2_000] });
-    expect(executed).toBe(1);
-    expect(r.stop).toBe("chamada_lenta");
-    expect(r.partial).toBe(true);
-    expect(r.text).toBe("Confirmado: x");
-    // a última chamada é o fechamento parcial: sem ferramentas e em esforço baixo
-    expect(choices().at(-1)).toBe("none");
-    expect(efforts().at(-1)).toBe("low");
-    expect(String(sent.at(-1)!["instructions"])).toContain("Pendente:");
-  });
-
-  it("sem tempo para a próxima chamada: para sem chamar o modelo e sem texto (a parcial fixa fica com o caller)", async () => {
-    script.push({ kind: "tool" });
-    const r = await run({ base: "max", limits: [2_000], fallback: null });
-    expect(sent).toHaveLength(1);
-    expect(r.stop).toBe("sem_tempo");
-    expect(r.partial).toBe(true);
-    expect(r.text).toBe("");
-    expect(r.toolCalls).toHaveLength(1);
-  });
-
-  it("síntese estoura: fica a resposta já escrita e o rastro diz que a síntese não coube", async () => {
-    script.push({ kind: "tool" }, { kind: "text", text: "resposta medium" }, { kind: "hang" });
-    const r = await run({ base: "max", limits: [2_000, 2_000, 20] });
-    expect(r.text).toBe("resposta medium");
-    expect(r.synthesis).toBe("skipped");
-    expect(r.partial).toBe(false);
-    // síntese não repete
-    expect(sent).toHaveLength(3);
-  });
-
-  it("passos esgotados chamando ferramentas: fechamento parcial com o motivo 'passos'", async () => {
-    script.push({ kind: "tool" }, { kind: "tool" }, { kind: "text", text: "parcial" });
-    const r = await run({ base: "max", maxSteps: 2 });
-    expect(r.stop).toBe("passos");
-    expect(r.partial).toBe(true);
-    expect(r.text).toBe("parcial");
-  });
-
-  it("cancelamento de quem chamou não vira repetição: o erro sobe", async () => {
-    const ctl = new AbortController();
-    script.push({ kind: "hang" });
-    setTimeout(() => ctl.abort(), 20);
-    await expect(run({ base: "max", signal: ctl.signal, limits: [5_000] })).rejects.toThrow();
-    expect(sent).toHaveLength(1);
-  });
-
-  it("o texto de cada chamada (inclusive a repetição) chega com um índice novo, para a tela descartar o anterior", async () => {
-    const { runAgent } = await import("@/lib/llm/gateway.server");
-    const o = await import("@/lib/assistant/orchestration");
-    const seqs: number[] = [];
-    script.push({ kind: "hang" }, { kind: "tool" }, { kind: "text", text: "x" }, { kind: "text", text: "y" });
-    await runAgent({
-      task: "internal",
-      cost: COST,
-      instructions: "",
-      input: [{ type: "message", role: "user", content: "p" }],
-      tools: [tool as never],
-      reasoningEffort: "max",
-      onTextDelta: (_d, s) => seqs.push(s),
-      orchestration: {
-        policy: o.stepPolicy("max", { action: false }),
-        budget: budget([20, 2_000]),
-        synthesisInstructions: "",
-        partialInstructions: "",
-      },
+  describe("7.2.2: esforço por etapa", () => {
+    it("pergunta max com ferramentas: 1ª no max, leitura em medium, síntese no max sem ferramentas", async () => {
+      script.push({ kind: "tool" }, { kind: "text", text: "rascunho" }, { kind: "text", text: "final" });
+      const r = await run({ base: "max" });
+      expect(efforts()).toEqual(["max", "medium", "max"]);
+      expect(choices()).toEqual(["auto", "auto", "none"]);
+      expect(String(sent[2]["instructions"])).toContain("as consultas terminaram");
+      expect(r.text).toBe("final");
+      expect(r.synthesis).toBe("done");
+      expect(r.partial).toBe(false);
+      expect(executed).toBe(1);
     });
-    // repetição (2ª), leitura (3ª) e síntese (4ª): cada uma com índice próprio, sempre crescente
-    expect(sent).toHaveLength(4);
-    expect(seqs).toEqual([3, 4]);
+
+    it("pergunta max respondida direto, sem ferramentas: uma chamada só, no max (sem síntese)", async () => {
+      script.push({ kind: "text", text: "direto" });
+      const r = await run({ base: "max" });
+      expect(efforts()).toEqual(["max"]);
+      expect(r.text).toBe("direto");
+      expect(r.synthesis).toBeNull();
+    });
+
+    it("pergunta high: leitura em medium e nenhuma síntese", async () => {
+      script.push({ kind: "tool" }, { kind: "tool" }, { kind: "text", text: "ok" });
+      const r = await run({ base: "high" });
+      expect(efforts()).toEqual(["high", "medium", "medium"]);
+      expect(r.synthesis).toBeNull();
+    });
+
+    it("pedido de ação: esforço original em todas as etapas e sem síntese", async () => {
+      script.push({ kind: "tool", name: "preparar_x" }, { kind: "text", text: "cartão" });
+      const r = await run({ base: "max", action: true, tools: [prep] });
+      expect(efforts()).toEqual(["max", "max"]);
+      expect(r.synthesis).toBeNull();
+    });
+
+    it("pergunta low/medium não muda", async () => {
+      script.push({ kind: "tool" }, { kind: "text", text: "ok" });
+      await run({ base: "low" });
+      expect(efforts()).toEqual(["low", "low"]);
+    });
+  });
+
+  describe("7.2.2: prazo por chamada e repetição só da geração", () => {
+    it("1ª chamada estoura: repete UMA vez em medium e segue", async () => {
+      const calls: Array<Record<string, unknown>> = [];
+      script.push({ kind: "hang" }, { kind: "text", text: "veio" });
+      const r = await run({ base: "max", limits: [20, 2_000], calls });
+      expect(efforts()).toEqual(["max", "medium"]);
+      expect(r.text).toBe("veio");
+      expect(calls[0]).toMatchObject({ ok: false, timedOut: true, effort: "max" });
+      expect(calls[1]).toMatchObject({ ok: true, effort: "medium" });
+    });
+
+    it("leitura estoura duas vezes: a ferramenta NÃO roda de novo e o turno fecha parcial", async () => {
+      script.push({ kind: "tool" }, { kind: "hang" }, { kind: "hang" }, { kind: "text", text: "Confirmado: x" });
+      const r = await run({ base: "max", limits: [2_000, 20, 20, 2_000] });
+      expect(executed).toBe(1);
+      expect(r.stop).toBe("chamada_lenta");
+      expect(r.partial).toBe(true);
+      expect(r.text).toBe("Confirmado: x");
+      // a última chamada é o fechamento parcial: sem ferramentas e em esforço baixo
+      expect(choices().at(-1)).toBe("none");
+      expect(efforts().at(-1)).toBe("low");
+      expect(String(sent.at(-1)!["instructions"])).toContain("Pendente:");
+    });
+
+    it("sem tempo para a próxima chamada: para sem chamar o modelo e sem texto (a parcial fixa fica com o caller)", async () => {
+      script.push({ kind: "tool" });
+      const r = await run({ base: "max", limits: [2_000], fallback: null });
+      expect(sent).toHaveLength(1);
+      expect(r.stop).toBe("sem_tempo");
+      expect(r.partial).toBe(true);
+      expect(r.text).toBe("");
+      expect(r.toolCalls).toHaveLength(1);
+    });
+
+    it("síntese estoura: fica a resposta já escrita e o rastro diz que a síntese não coube", async () => {
+      script.push({ kind: "tool" }, { kind: "text", text: "resposta medium" }, { kind: "hang" });
+      const r = await run({ base: "max", limits: [2_000, 2_000, 20] });
+      expect(r.text).toBe("resposta medium");
+      expect(r.synthesis).toBe("skipped");
+      expect(r.partial).toBe(false);
+      // síntese não repete
+      expect(sent).toHaveLength(3);
+    });
+
+    it("passos esgotados chamando ferramentas: fechamento parcial com o motivo 'passos'", async () => {
+      script.push({ kind: "tool" }, { kind: "tool" }, { kind: "text", text: "parcial" });
+      const r = await run({ base: "max", maxSteps: 2 });
+      expect(r.stop).toBe("passos");
+      expect(r.partial).toBe(true);
+      expect(r.text).toBe("parcial");
+    });
+
+    it("cancelamento de quem chamou não vira repetição: o erro sobe", async () => {
+      const ctl = new AbortController();
+      script.push({ kind: "hang" });
+      setTimeout(() => ctl.abort(), 20);
+      await expect(run({ base: "max", signal: ctl.signal, limits: [5_000] })).rejects.toThrow();
+      expect(sent).toHaveLength(1);
+    });
+
+    it("o texto de cada chamada (inclusive a repetição) chega com um índice novo, para a tela descartar o anterior", async () => {
+      const { runAgent } = await import("@/lib/llm/gateway.server");
+      const o = await import("@/lib/assistant/orchestration");
+      const seqs: number[] = [];
+      script.push({ kind: "hang" }, { kind: "tool" }, { kind: "text", text: "x" }, { kind: "text", text: "y" });
+      await runAgent({
+        task: "internal",
+      engine,
+        cost: COST,
+        instructions: "",
+        input: [{ type: "message", role: "user", content: "p" }],
+        tools: [tool as never],
+        reasoningEffort: "max",
+        onTextDelta: (_d, s) => seqs.push(s),
+        orchestration: {
+          policy: o.stepPolicy("max", { action: false }),
+          budget: budget([20, 2_000]),
+          synthesisInstructions: "",
+          partialInstructions: "",
+        },
+      });
+      // repetição (2ª), leitura (3ª) e síntese (4ª): cada uma com índice próprio, sempre crescente
+      expect(sent).toHaveLength(4);
+      expect(seqs).toEqual([3, 4]);
+    });
   });
 });
