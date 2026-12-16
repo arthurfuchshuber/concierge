@@ -82,6 +82,15 @@ export function listingField(rowId: string) {
   return PLAYBOOK_LISTING_FIELDS.find((f) => `f:${f.key}` === rowId) ?? listingExtraField(rowId);
 }
 
+/**
+ * Campo do anúncio que o Airbnb aceita receber e que está editável agora: fica SEMPRE na tela do Dossiê, mesmo vazio
+ * ou zerado (decisão do titular, 16/12/2026). Os demais campos vazios seguem ocultos. Anúncio pausado ou sem edição
+ * (`edit` nulo) não entra: uma linha vazia que não se pode preencher não ajuda ninguém.
+ */
+export function listingRowAlwaysVisible(row: { id: string; edit: unknown }): boolean {
+  return !!row.edit && !!listingField(row.id);
+}
+
 export function listingExtraField(rowId: string): ListingExtraField | undefined {
   return PLAYBOOK_LISTING_EXTRA_FIELDS.find((f) => `f:${f.key}` === rowId);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPlaybook, type PlaybookSource } from "@/lib/playbook-build";
-import { dossierListingSettings, listingFieldPatch, listingFieldValue, PLAYBOOK_LISTING_FIELDS } from "@/lib/playbook-listing-fields";
+import { dossierListingSettings, listingFieldPatch, listingFieldValue, listingRowAlwaysVisible, PLAYBOOK_LISTING_EXTRA_FIELDS, PLAYBOOK_LISTING_FIELDS } from "@/lib/playbook-listing-fields";
 import { buildWriteback, mergeIntoSettings } from "@/lib/listing-writeback";
 
 const source: PlaybookSource = { property: {}, entries: [], faqs: [], checkout: [], emergency: [], manuals: [], providers: [], listingEditable: true,
@@ -81,5 +81,33 @@ describe("payload incompleto ou inválido do anúncio (04/12/2026)", () => {
   });
   it("estadia máxima de 1125 noites (padrão do Airbnb) pode ser regravada", () => {
     expect(listingFieldPatch("f:estadia_maxima", "1125")).toEqual({ availability: { default_max_nights: 1125 } });
+  });
+});
+
+describe("campos editáveis do Airbnb ficam sempre à vista (16/12/2026)", () => {
+  const ids = [...PLAYBOOK_LISTING_FIELDS, ...PLAYBOOK_LISTING_EXTRA_FIELDS].map((f) => `f:${f.key}`);
+  it("anúncio sem nenhum valor: toda linha editável nasce vazia e mesmo assim fica na tela", () => {
+    const rows = buildPlaybook({ ...source, listingSettings: {} }).flatMap((s) => s.rows);
+    for (const id of ids) {
+      const row = rows.find((r) => r.id === id);
+      expect(row?.empty, id).toBe(true);
+      expect(row && listingRowAlwaysVisible(row), id).toBe(true);
+    }
+  });
+  it("taxa zerada conta como vazia e continua na tela", () => {
+    const settings = { pricing_setting: { standard_fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 0 }] } };
+    const row = buildPlaybook({ ...source, listingSettings: settings }).flatMap((s) => s.rows).find((r) => r.id === "f:taxa_de_limpeza");
+    expect(row?.empty).toBe(true);
+    expect(row && listingRowAlwaysVisible(row)).toBe(true);
+  });
+  it("anúncio sem edição (pausado): a linha vazia segue oculta", () => {
+    const rows = buildPlaybook({ ...source, listingEditable: false, listingSettings: {} }).flatMap((s) => s.rows);
+    for (const id of ids) expect(listingRowAlwaysVisible(rows.find((r) => r.id === id)!), id).toBe(false);
+  });
+  it("campo que não é do anúncio segue a regra de ocultar quando vazio", () => {
+    const rows = buildPlaybook({ ...source, listingSettings: {} }).flatMap((s) => s.rows);
+    const others = rows.filter((r) => r.empty && !ids.includes(r.id));
+    expect(others.length).toBeGreaterThan(0);
+    for (const r of others) expect(listingRowAlwaysVisible(r), r.id).toBe(false);
   });
 });

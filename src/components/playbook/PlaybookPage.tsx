@@ -1,4 +1,4 @@
-import { listingExtraField, listingField, listingFieldPatch } from "@/lib/playbook-listing-fields";
+import { listingExtraField, listingField, listingFieldPatch, listingRowAlwaysVisible } from "@/lib/playbook-listing-fields";
 import { pushListingSettingsFn } from "@/lib/listing-writeback.functions";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WindowTabs } from "@/components/ds/WindowTabs";
@@ -265,8 +265,8 @@ type EditState = { id: string; draft: string } | null;
 /** Acessos (nome + código + instruções) seguem no editor próprio. */
 const DOOR_ROW_IDS = new Set(["f:codigo_da_porta", "f:instrucoes_da_porta", "f:ponto_da_porta", "f:codigo_do_portao", "f:instrucoes_do_portao", "f:ponto_de_acesso"]);
 const STANDARD_MANUAL_FIELDS = new Set(["f:modo_de_acesso"]);
-// Vazio = oculto, venha do anúncio ou do cadastro manual: nenhuma linha mostra "não cadastrado".
-const isOptionalEmpty = (r: PlaybookRow) => r.empty && !STANDARD_MANUAL_FIELDS.has(r.id);
+// Vazio = oculto. Exceção (16/12/2026): campo editável do Airbnb fica sempre à vista, mesmo vazio ou zerado.
+const isOptionalEmpty = (r: PlaybookRow) => r.empty && !STANDARD_MANUAL_FIELDS.has(r.id) && !listingRowAlwaysVisible(r);
 /** Campos vazios que não existiam no antigo "Editar guia" nunca aparecem (nem no menu). */
 const isAddable = (r: PlaybookRow) => r.guideField === true;
 
@@ -573,7 +573,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
           {PLAYBOOK_SECTIONS.map((meta, idx) => {
             const sec = sections[idx];
             const all = (sec?.rows ?? []).filter(
-              (r) => !(narrow && r.empty && edit?.id === r.id) && (!isOptionalEmpty(r) || revealed.includes(r.id) || edit?.id === r.id),
+              (r) => !(narrow && isOptionalEmpty(r) && edit?.id === r.id) && (!isOptionalEmpty(r) || revealed.includes(r.id) || edit?.id === r.id),
             );
             const hidden = (sec?.rows ?? []).filter(
               (r) => isOptionalEmpty(r) && isAddable(r) && !revealed.includes(r.id) && edit?.id !== r.id,
