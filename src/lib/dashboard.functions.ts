@@ -1374,6 +1374,29 @@ export const updateGuestStayDates = createServerFn({ method: "POST" })
     if (data.checkinDate && data.checkoutDate && data.checkoutDate < data.checkinDate) {
       throw new Error("Data de saída não pode ser anterior à de entrada.");
     }
+    {
+      // Um "Não compareceu" é reconhecido pela data de entrada do registro: mudar a data soltaria o
+      // bloqueio das senhas. Com a marca presente, só quem pode desfazer o não comparecimento muda as datas.
+      const { data: log } = await context.supabase
+        .from("guide_access_logs")
+        .select("property_id")
+        .eq("id", data.logId)
+        .maybeSingle();
+      const propertyId = (log as { property_id?: string } | null)?.property_id ?? null;
+      if (!propertyId) throw new Error("Registro não encontrado.");
+      const { data: marks, error: markError } = await context.supabase
+        .from("guest_arrival_status")
+        .select("id")
+        .eq("log_id", data.logId)
+        .eq("kind", "checkin")
+        .eq("status", "no_show")
+        .limit(1);
+      if (markError) throw new Error("Não foi possível validar as permissões.");
+      if ((marks ?? []).length > 0) {
+        const { requireOperationEditForProperty } = await import("./operation-authz.server");
+        await requireOperationEditForProperty(context.supabase as never, context.userId, propertyId);
+      }
+    }
     const patch: { checkin_date?: string; checkout_date?: string | null } = {};
     if (typeof data.checkinDate !== "undefined") patch.checkin_date = data.checkinDate;
     if (typeof data.checkoutDate !== "undefined") patch.checkout_date = data.checkoutDate;

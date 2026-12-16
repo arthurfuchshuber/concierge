@@ -596,6 +596,12 @@ export const importAirbnbListings = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
+    {
+      // A permissão precisa valer NA CONTA ESCOLHIDA: `enforce` abaixo resolve a primeira conta da
+      // pessoa, então sozinho deixava usar a permissão de uma conta para criar imóveis em outra.
+      const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+      await requireMemberPermission(context.supabase as never, context.userId, accountId, "clients_manage");
+    }
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "stakeholders.vinculo-imovel");
     // Todo proprietário citado precisa ser da conta; anúncio repetido vale uma vez só.

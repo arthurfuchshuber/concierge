@@ -155,3 +155,21 @@ describe("security pass 3 (16/12/2026)", () => {
     expect(read("src/lib/assistant/tools-readonly.server.ts")).not.toMatch(/createSignedUrls\(paths, 3600\)/);
   });
 });
+
+describe("security pass 4 (16/12/2026)", () => {
+  it("importing listings requires the permission in the chosen account", () => {
+    const src = read("src/lib/airbnb-account.functions.ts");
+    const fn = src.slice(src.indexOf("export const importAirbnbListings"), src.indexOf("export type UnsyncedProperty"));
+    const guard = fn.indexOf('requireMemberPermission(context.supabase as never, context.userId, accountId, "clients_manage")');
+    expect(guard).toBeGreaterThan(0);
+    expect(guard).toBeLessThan(fn.indexOf("createFromListing("));
+  });
+  it("stay dates of a no-show record change only for who may undo the no-show", () => {
+    const src = read("src/lib/dashboard.functions.ts");
+    const fn = src.slice(src.indexOf("export const updateGuestStayDates"));
+    const guard = fn.indexOf("requireOperationEditForProperty(");
+    expect(fn.indexOf('.eq("status", "no_show")')).toBeGreaterThan(0);
+    expect(guard).toBeGreaterThan(0);
+    expect(guard).toBeLessThan(fn.indexOf(".update(patch)"));
+  });
+});
