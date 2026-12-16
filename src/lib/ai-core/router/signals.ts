@@ -9,8 +9,9 @@
  *
  * Execução (B2.2, só Operational, avaliados na fronteira segura depois de uma rodada de ferramentas):
  *  - resposta vazia com ferramentas já usadas (+3); passos ≥ metade de `maxSteps` sem resposta (+2);
- *  - `repeticao_efetiva` (+2): a MESMA chamada (nome + argumentos) pedida pela 3ª vez no turno; pedir de novo uma
- *    vez (acerto do cache) vale 0;
+ *  - `repeticao_efetiva` (+2): a MESMA chamada (nome + argumentos) pedida em 3 rodadas diferentes do turno (cada vez
+ *    depois de a anterior ter sido respondida); pedir de novo uma vez (acerto do cache) vale 0, e chamadas idênticas
+ *    na MESMA rodada contam uma vez só;
  *  - dependência COMPROVADA (+2): um argumento de rodada posterior traz um valor que veio no RESULTADO de rodada
  *    anterior e não estava na mensagem do usuário nem no contexto inicial; sem prova = `sequencia`, 0 ponto;
  *  - peso das ferramentas (0–2 cada, soma com teto 4); ambiguidade (+1); contexto > 60k tokens (+2);
@@ -147,9 +148,10 @@ export class ExecutionTracker {
   recordRound(calls: readonly RoundCall[]): void {
     this.rounds += 1;
     let provedHere = false;
+    // repetição conta ENTRE rodadas (pedida de novo depois de respondida): chamadas idênticas na mesma rodada são uma só
+    const keysHere = new Set(calls.map((c) => `${c.name}:${JSON.stringify(c.args)}`));
+    for (const key of keysHere) this.callCounts.set(key, (this.callCounts.get(key) ?? 0) + 1);
     for (const c of calls) {
-      const key = `${c.name}:${JSON.stringify(c.args)}`;
-      this.callCounts.set(key, (this.callCounts.get(key) ?? 0) + 1);
       if (this.rounds > 1 && !provedHere) {
         provedHere = argLeaves(c.args).some((v) => v.length > 0 && this.priorValues.has(v) && !this.initial.includes(v));
       }

@@ -156,6 +156,21 @@ describe("C.2 · rota inicial na Operational", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("sem orquestração (orçamento desconhecido = insuficiente, AJ-03): nenhuma chamada, fechamento sem_tempo", async () => {
+    const { runAgent } = await import("@/lib/llm/gateway.server");
+    const r = await runAgent({
+      task: "internal",
+      engine: "ai-core",
+      cost: COST,
+      instructions: "INSTR",
+      input: [{ type: "message", role: "user", content: "p" }],
+      tools: [],
+      router: { category: "analitica", strong: true, contextTokens: 1, initialContext: "p", breaker: new CircuitBreaker({ onEvent: () => {} }) },
+    });
+    expect(sent).toHaveLength(0);
+    expect(r).toMatchObject({ partial: true, stop: "sem_tempo", route: { initial: { model: null, reason: "sem_orcamento" } } });
+  });
+
   it("Gemini com circuito aberto: começa no Astra (breaker_open:google)", async () => {
     const breaker = new CircuitBreaker({ onEvent: () => {} });
     for (let i = 0; i < 3; i++) breaker.acquire("google")!.settle("fail");
@@ -215,6 +230,13 @@ describe("C.2 · escalonamento em fronteira segura", () => {
     );
     expect(r.model).toBe(ASTRA);
     expect(r.route!.decisions[0]).toMatchObject({ kind: "escalate", step: 2, reasonCodes: ["passos_metade", "dependencia"], score: 4 });
+  });
+
+  it("a mesma leitura pedida 3 vezes na mesma resposta não é repetição efetiva: não escala", async () => {
+    const same = { name: "agenda", args: { imovel: "a" } };
+    const { r } = await run([{ kind: "tools", calls: [same, same, same] }, { kind: "text", text: "fim" }], { maxSteps: 8 });
+    expect(r.model).toBe(FLASH);
+    expect(r.route!.decisions).toEqual([]);
   });
 
   it("resposta vazia depois de ferramentas ⇒ escala e o Astra responde", async () => {

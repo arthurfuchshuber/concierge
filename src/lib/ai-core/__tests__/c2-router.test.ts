@@ -68,6 +68,12 @@ describe("C.2 · B1: política e rota inicial (AJ-01 + AJ-03)", () => {
     expect(route(false, true, true, 0)).toEqual({ model: null, reason: "sem_orcamento" });
   });
 
+  it("AJ-03 (parecer final): orçamento nulo = insuficiente, nunca chamada sem prazo", () => {
+    expect(route(true, true, true, null)).toEqual({ model: null, reason: "sem_orcamento" });
+    expect(route(false, true, true, null)).toEqual({ model: null, reason: "sem_orcamento" });
+    expect(route(false, false, true, null)).toEqual({ model: null, reason: "sem_orcamento" });
+  });
+
   it("AJ-06: rastro com teto de 4 itens e 2 KB, corta e marca", () => {
     const d = { step: 1, from: "a", to: "b", kind: "escalate" as const, reasonCodes: ["x".repeat(300)], score: 4 };
     const t: RouteTrace = {
@@ -143,6 +149,17 @@ describe("C.2 · B2.2: sinais de execução sem falso positivo (AJ-02)", () => {
     t.recordRound([{ name: "listar_pendencias", args: { a: 1 }, result: { ok: 1 } }]);
     expect(ev(t).reasonCodes).not.toContain("repeticao_efetiva");
     t.recordRound([{ name: "listar_pendencias", args: { a: 1 }, result: { ok: 1 } }]);
+    expect(ev(t).reasonCodes).toContain("repeticao_efetiva");
+  });
+
+  it("três chamadas idênticas na MESMA rodada não são repetição efetiva (0 ponto)", () => {
+    const t = new ExecutionTracker("pergunta");
+    const same = { name: "listar_pendencias", args: { a: 1 }, result: { ok: 1 } };
+    t.recordRound([same, same, same]);
+    expect(ev(t).reasonCodes).not.toContain("repeticao_efetiva");
+    t.recordRound([same, same]);
+    expect(ev(t).reasonCodes).not.toContain("repeticao_efetiva");
+    t.recordRound([same]);
     expect(ev(t).reasonCodes).toContain("repeticao_efetiva");
   });
 

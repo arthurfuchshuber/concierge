@@ -436,6 +436,25 @@ export function retryReason(o: ChainOutcome): string | null {
   return null;
 }
 
+/**
+ * C.2 · AJ-04: bloqueios semânticos que NUNCA escalam ao Astra, mesmo sendo refeitos pela regra anterior: vazamento e
+ * guard da saída, assunto sob responsabilidade humana (autoridade da equipe) e emergência sem encaminhamento. A nova
+ * tentativa deles continua como era (mesmo modelo); o router não abre um modelo mais forte para contorná-los.
+ */
+export const GUEST_NEVER_ESCALATE_BLOCKS: ReadonlySet<string> = new Set([
+  "output_sensitive_content",
+  "output_guard_failed",
+  "protected_topic_second_action",
+  "ambiguous_topic_commitment",
+  "emergency_without_escalation",
+]);
+
+/** O desfecho autoriza a nova tentativa no Astra? Só bloqueio corrigível (`retryReason`) sem bloqueio de autoridade. */
+export function escalatableRefusal(o: ChainOutcome): boolean {
+  if (retryReason(o) === null || o.kind !== "refused") return false;
+  return !o.audit.semanticBlocks.some((b) => GUEST_NEVER_ESCALATE_BLOCKS.has(b as string));
+}
+
 /** Projeção do desfecho da cadeia para a linha do banco (só o texto final da sugestão é texto livre). */
 export function projectOutcome(
   outcome: ChainOutcome,
@@ -1063,7 +1082,7 @@ export async function generateGuestAiTurn(
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
       // C.2 · AJ-04: só a 1ª nova tentativa de bloqueio corrigível troca para o Astra (as seguintes ficam nele)
-      if (routerOn && i === 0 && turnModel === ROUTER_PRIMARY_MODEL && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
+      if (routerOn && i === 0 && turnModel === ROUTER_PRIMARY_MODEL && escalatableRefusal(outcome) && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
         turnModel = ROUTER_ESCALATION_MODEL;
         routeLog(chainRuns + 1, "nova_tentativa", turnModel, ["bloqueio_corrigivel", reason]);
       }

@@ -59,7 +59,7 @@ export interface InitialRouteInput {
   escalation: ModelSpec;
   /** Fornecedor disponível agora (circuito fechado, ou meio-aberto com a vaga de prova livre). Não reserva a vaga. */
   canUse: (vendor: Vendor) => boolean;
-  /** Orçamento para a 1ª chamada; `null` = sem relógio (sem limite conhecido). */
+  /** Orçamento para a 1ª chamada; `null` = orçamento desconhecido = INSUFICIENTE (AJ-03: nenhuma chamada sem prazo). */
   budgetMs: number | null;
 }
 
@@ -69,7 +69,8 @@ export interface InitialRoute {
   reason: InitialReason;
 }
 
-const fits = (budgetMs: number | null, min: number) => budgetMs === null || budgetMs >= min;
+/** AJ-03: orçamento nulo nunca é suficiente. */
+const fits = (budgetMs: number | null, min: number) => budgetMs !== null && budgetMs >= min;
 
 /** Rota inicial do turno: tabela do AJ-01 com o orçamento do AJ-03. Pura. */
 export function initialRoute(input: InitialRouteInput): InitialRoute {
@@ -77,7 +78,7 @@ export function initialRoute(input: InitialRouteInput): InitialRoute {
   const gOk = input.canUse(primary.vendor);
   const oOk = input.canUse(escalation.vendor);
   const astraFits = fits(budgetMs, ESCALATE_MIN_MS);
-  const anyFits = budgetMs === null || budgetMs > 0;
+  const anyFits = budgetMs !== null && budgetMs > 0;
   if (!gOk && !oOk) return { model: null, reason: "ambos_indisponiveis" };
   if (strong && oOk && astraFits) return { model: escalation, reason: "forte" };
   if (gOk && anyFits) {

@@ -435,10 +435,9 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     if (!esc || !tracker || escalated || active.vendor === esc.vendor) return false;
     const s = tracker.evaluate({ emptyAnswer, steps: step, maxSteps, contextTokens: router!.contextTokens });
     if (!scoreEscalates(s)) return false;
-    if (orch) {
-      const budget = orch.budget.callTimeoutMs();
-      if (budget === null || budget < ESCALATE_MIN_MS) return false;
-    }
+    // AJ-03: escalar exige orçamento CONHECIDO de 25 s ou mais; sem relógio (sem orquestração) nunca escala
+    const budget = orch ? orch.budget.callTimeoutMs() : null;
+    if (budget === null || budget < ESCALATE_MIN_MS) return false;
     if (!canUse(esc.vendor)) {
       if (!breakerNoted) {
         breakerNoted = true;

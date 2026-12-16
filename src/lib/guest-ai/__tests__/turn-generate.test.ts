@@ -1416,6 +1416,27 @@ describe("C.2 · Router Elástico na Guest AI (chave GUEST_AI_ROUTER)", () => {
     expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_RESERVE_MODEL, GUEST_AI_RESERVE_MODEL]);
   });
 
+  it("AJ-04: bloqueio de autoridade/segurança nunca escala; compromisso não autorizado é corrigível; D9/guard/escopo fora do retryReason", async () => {
+    const { escalatableRefusal, retryReason, GUEST_NEVER_ESCALATE_BLOCKS } = await import("@/lib/guest-ai/turn/generate.server");
+    const refused = (code: string, semanticBlocks: string[] = [], structuralBlocks: string[] = []) =>
+      ({ kind: "refused", code, stage: "semantic_validation", audit: { semanticBlocks, structuralBlocks } }) as never;
+    expect(escalatableRefusal(refused("semantic_block", ["unauthorized_commitment"]))).toBe(true);
+    expect(escalatableRefusal(refused("structural_block", [], ["x"]))).toBe(true);
+    expect(escalatableRefusal(refused("parse_invalid_json"))).toBe(true);
+    for (const b of GUEST_NEVER_ESCALATE_BLOCKS) {
+      expect(escalatableRefusal(refused("semantic_block", [b]))).toBe(false);
+      expect(escalatableRefusal(refused("semantic_block", ["unauthorized_commitment", b]))).toBe(false);
+    }
+    expect([...GUEST_NEVER_ESCALATE_BLOCKS].sort()).toEqual(
+      ["ambiguous_topic_commitment", "emergency_without_escalation", "output_guard_failed", "output_sensitive_content", "protected_topic_second_action"],
+    );
+    for (const c of ["credentials_present", "guard_blocked", "guard_failed", "guard_ambiguous", "guard_missing", "scope_refused", "ai_paused_by_team", "compose_over_budget"]) {
+      expect(retryReason(refused(c))).toBeNull();
+      expect(escalatableRefusal(refused(c))).toBe(false);
+    }
+    expect(escalatableRefusal({ kind: "technical_error", code: "model_call_failed", stage: "generate" } as never)).toBe(false);
+  });
+
   it("credencial no contexto (D9) nunca escala: recusa antes do Gateway", async () => {
     const { p, seen } = capture();
     const { CircuitBreaker } = await import("@/lib/ai-core/router/breaker");
