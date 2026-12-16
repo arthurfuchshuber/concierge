@@ -6,7 +6,8 @@
 # Nada aqui roda sozinho: sem agendamento, sem gatilho, sem uso pelo app ou pelo build. Só imprime SQL.
 #
 # Uso:
-#   python3 -I -B sombra.py monta <1|2|3|4> > /tmp/sombra-bloco<n>.sql
+#   python3 -I -B sombra.py monta <1|2|3|4> > /tmp/sombra-bloco<n>.sql          (E1 + E2)
+#   python3 -I -B sombra.py monta-e3 <1|2|3|4> > /tmp/sombra-e3-bloco<n>.sql    (E1 + E2 + E3)
 #   psql -X -q -A -t -v ON_ERROR_STOP=1 -d <banco> -f /tmp/sombra-bloco<n>.sql
 # A saída de "monta" já vem dentro de uma transação READ ONLY com statement_timeout e lock_timeout locais e termina
 # com ROLLBACK; qualquer erro (inclusive tempo esgotado) para o psql sem saída parcial da consulta.
@@ -15,6 +16,7 @@ import hashlib, os, re, sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 R9 = os.path.join(AQUI, 'h3b-coleta')
 SOMBRA = os.path.join(AQUI, 'h3b-r10-e2', 'sombra-e2-impl.sql')
+SOMBRA_E3 = os.path.join(AQUI, 'h3b-r10-e3', 'sombra-e3.sql')
 MARCA_MOTOR = '-- ===== MOTOR DE PROTEÇÃO'
 
 # Leitura das folhas SQL de b0: cópia literal de auditoria/h3b-r10-e1/mede-blocos-e1.py (E1 aprovada, 65cc4213).
@@ -48,6 +50,17 @@ FINAL_OPERADOR = """select z.motor, z.id, z.detalhe from (
 order by z.motor, z.id collate "C", z.detalhe collate "C"
 """
 
+# Consulta final do modo e3: decisão combinada da E3 por campo (só observação; nada é aplicado à R9). A projeção montada
+# só aparece quando a decisão das regras é MASCARADO; com candidata NULL (coleta integrada, §7.1 do desenho) a decisão
+# combinada fica OMITIDO por G8:candidata_ausente e decisao_regras mostra o que as regras R1–R9 decidiriam.
+FINAL_E3 = """select c.id, row_to_json(z)::text as detalhe from sb3_campo c
+cross join lateral (select c.decisao_e1, c.decisao_regras, c.decisao_e3, c.motivos,
+                           -- só o hash da projeção (nunca o texto): a saída da sombra não expõe conteúdo além do da R9
+                           case when c.decisao_regras = 'MASCARADO' then
+                             encode(sha256(convert_to(c.texto_proj, getdatabaseencoding())), 'hex') end as projecao_sha256) z
+order by c.id collate "C"
+"""
+
 # Política fixa da transação (únicas configurações que a ferramenta altera, sempre com SET LOCAL):
 #   statement_timeout: inteiro em milissegundos, de 1 a 900000 (padrão 900000 = 900 s; só pode ser REDUZIDO, nunca
 #                      desligado nem ampliado; o valor é validado como inteiro e escrito pela própria ferramenta);
@@ -74,6 +87,10 @@ def sombra():
     return open(SOMBRA, encoding='utf-8').read()
 
 
+def sombra_e3():
+    return open(SOMBRA_E3, encoding='utf-8').read()
+
+
 def monta(n, final=FINAL_OPERADOR, sb=None):
     """Consulta pura (sem transação): prefixo R9 + folhas + sombra + consulta final."""
     return prefixo(n) + FOLHAS + (sombra() if sb is None else sb) + '\n' + final + ';\n'
@@ -91,10 +108,15 @@ def envolve(consulta, statement_timeout_ms=TIMEOUT_MAX_MS):
             + consulta + 'rollback;\n')
 
 
+def monta_e3(n):
+    """Consulta pura do modo e3: prefixo R9 + folhas + sombra E1+E2+E3 + decisão combinada por campo."""
+    return monta(n, final=FINAL_E3, sb=sombra_e3())
+
+
 def main(argv):
-    if len(argv) != 3 or argv[1] != 'monta' or argv[2] not in ('1', '2', '3', '4'):
-        sys.exit('uso: python3 -I -B sombra.py monta <1|2|3|4>')
-    sys.stdout.write(envolve(monta(int(argv[2]))))
+    if len(argv) != 3 or argv[1] not in ('monta', 'monta-e3') or argv[2] not in ('1', '2', '3', '4'):
+        sys.exit('uso: python3 -I -B sombra.py monta|monta-e3 <1|2|3|4>')
+    sys.stdout.write(envolve((monta if argv[1] == 'monta' else monta_e3)(int(argv[2]))))
 
 
 if __name__ == '__main__':
