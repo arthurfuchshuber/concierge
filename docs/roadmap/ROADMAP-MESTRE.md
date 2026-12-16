@@ -351,7 +351,7 @@ Regras do lote:
 | M7.5.2 | GUEST-ACCESS-METHOD-01 | G | não iniciado |
 | M7.5.3 | GUEST-OPS-ARRIVAL-01 e -02 (entrada reconhecida pelos fatos e check-in concluído automaticamente) | G+O | não iniciado |
 | M7.5.4 | ACK-NONANSWER-01 | G | não iniciado |
-| M7.5.5 | `min_stay` dinâmico (LVD-03) | G | executado (branch m7.5/min-stay-dinamico; mínimo, fechado para chegada/saída e venda fechada do calendário dinâmico, com recuo à regra do anúncio quando ausente ou desatualizado) |
+| M7.5.5 | `min_stay` dinâmico (LVD-03) | G | executado (PR #442: mínimo, fechado para chegada/saída e venda fechada do calendário dinâmico; recuo à regra do anúncio quando ausente ou desatualizado; falha de leitura, divergência entre planos e leitura incompleta nunca confirmam; parecer do GPT favorável em 16/12 após 2 rodadas; testes rodados pelo Claude, sem CI) |
 | M7.5.6 | Busca de unidades adicionais (LVD-04) | G | parcial (M7.1-GF1) |
 | M7.5.7 | GUEST-MULTI-RESERVATION-CONTINUITY-01, GUEST-DATE-CHANGE-GOVERNANCE-01, GUEST-CALENDAR-OWNERSHIP-01, GUEST-UX-REPETITION, GUEST-CONVERSATION-CONTINUITY | G | não iniciado |
 | M7.5.8 | Caso F./Studio 101 (credenciais, alerta ativo depois de respondido, resposta rápida programada fora de hora) | G | não iniciado |
