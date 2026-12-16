@@ -105,6 +105,13 @@ def copia_alin():
   from sb3_proj p where p.cede
 ),
 """
+    # comparação dos comentários byte a byte, independente da collation do banco (parecer G4 do GPT, 3.1): só na
+    # cópia sb3a_*; o [A] da E2 não é tocado
+    for x, y, n in (("o.assin = c.assin", 'o.assin collate "C" = c.assin collate "C"', 2),
+                    ("o.tok = c.tok", 'o.tok collate "C" = c.tok collate "C"', 2),
+                    ("or c.tok = case when", 'or c.tok collate "C" = case when', 1)):
+        assert al.count(x) == n, x
+        al = al.replace(x, y)
     return ent + lx + al.rstrip().rstrip(',')
 
 # C-G6-6: a projeção montada, relexada e alinhada pela cópia do [A], não tem motivo (ou só comentario_nao_verificavel
