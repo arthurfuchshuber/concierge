@@ -58,3 +58,10 @@
 - [ ] Block direct ClickSign record changes: owner must apply the policy-removal SQL supplied in chat; no schema changes applied automatically.
 - [x] Verify the enabled billing trigger blocks owner activation-date changes; authorized admin invitations and verified, host-funded daily tips remain intentional.
 - [x] 125 targeted regressions passed; compilation OK; real-guide demo link, reload and 360px width checked. Scanner: guide fixed, billing protection verified, 2 intentional features dismissed, ClickSign remains pending manual SQL.
+
+## Blindagens autorizadas (16/12/2026, 16:06 UTC)
+- [x] Validar bytes reais de novos avatares PNG/JPEG/WebP, limite de 3MB e dimensões, sem modificar arquivos históricos.
+- [x] Isolar catálogo de checklist no servidor autenticado, preservando cálculos; navegador confirmou ausência dos itens nos módulos públicos e recusa da chamada anônima.
+- [x] Adicionar testes da função real de limpeza em PostgreSQL local isolado; trigger ativo confirmado por leitura, sem alteração de dados ou DDL na Cloud.
+- [x] 47 testes relacionados passaram; compilação automática OK; checklist público, reload e largura de 360px verificados.
+- [ ] Publicação das mudanças de código: depende do titular. Upload real e checklist com sessão real não foram exercitados; dados históricos não foram revalidados ou alterados.

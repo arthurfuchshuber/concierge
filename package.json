@@ -33,6 +33,7 @@
     "@radix-ui/react-tabs": "^1.1.13",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^2.1.0",
+    "@stacksjs/ts-webp": "^0.1.7",
     "@stripe/stripe-js": "^10.2.1",
     "@supabase/supabase-js": "^2.108.2",
     "@tailwindcss/vite": "^4.2.1",
@@ -47,8 +48,10 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
+    "fast-png": "^8.0.0",
     "framer-motion": "^12.40.0",
     "html-to-image": "^1.11.11",
+    "jpeg-js": "^0.4.4",
     "libphonenumber-js": "^1.13.7",
     "lucide-react": "^0.575.0",
     "mediabunny": "^1.61.4",
@@ -72,6 +75,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "2.28.0",
     "@testing-library/dom": "^10.4.1",

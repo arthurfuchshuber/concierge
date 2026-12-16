@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { INFO_PADRAO, infoValida, lugaresDeDormir, montarChecklist, progresso, saldoDeLugares } from "./catalog";
+import { INFO_PADRAO, infoValida, lugaresDeDormir, progresso, saldoDeLugares } from "./catalog";
+
+import { montarChecklist } from "./catalog.server";
 
 const nomes = (id: string, info = INFO_PADRAO) =>
   montarChecklist(info).find((c) => c.id === id)!.itens.map((x) => x.nome);

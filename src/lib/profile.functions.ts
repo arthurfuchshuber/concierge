@@ -145,7 +145,7 @@ export const uploadMyAvatar = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z.object({
       ownerId: z.string().uuid().nullable().optional(),
-      fileBase64: z.string().min(10),
+      fileBase64: z.string().min(10).max(4 * Math.ceil((3 * 1024 * 1024) / 3)),
       contentType: z.enum(["image/png", "image/jpeg", "image/webp"]),
     }).parse(input),
   )
@@ -161,15 +161,12 @@ export const uploadMyAvatar = createServerFn({ method: "POST" })
       if (roleError || !isAdmin) throw new Error("Apenas o titular ou um administrador pode alterar esta foto.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const ext = data.contentType === "image/png" ? "png" : data.contentType === "image/webp" ? "webp" : "jpg";
+    const { validateAvatarImage } = await import("@/lib/avatar-image.server");
+    const { bytes, ext, contentType } = validateAvatarImage(data.fileBase64, data.contentType);
     const path = `${ownerId}/avatar-${Date.now()}.${ext}`;
-    const bytes = Uint8Array.from(atob(data.fileBase64), (c) => c.charCodeAt(0));
-    if (bytes.byteLength > 3 * 1024 * 1024) {
-      throw new Error("Arquivo maior que 3MB. Use uma imagem menor.");
-    }
     const { error: upErr } = await supabaseAdmin.storage
       .from("avatars")
-      .upload(path, bytes, { contentType: data.contentType, upsert: false });
+      .upload(path, bytes, { contentType, upsert: false });
     if (upErr) throw new Error(upErr.message);
     const { data: signed, error: signErr } = await supabaseAdmin.storage
       .from("avatars")

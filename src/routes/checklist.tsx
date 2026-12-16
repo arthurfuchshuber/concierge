@@ -11,12 +11,14 @@ import {
   INFO_PADRAO,
   infoValida,
   lugaresDeDormir,
-  montarChecklist,
   progresso,
   saldoDeLugares,
   totalCamas,
   type Info,
 } from "@/lib/checklist/catalog";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { generateChecklist } from "@/lib/checklist.functions";
 import "./checklist.css";
 
 /**
@@ -264,7 +266,7 @@ function App({ session }: { session: Session }) {
   return (
     <>
       {dados.etapa === "lista" && infoValida(dados.info) ? (
-        <Lista dados={dados} salvar={salvar} email={email} />
+        <Lista dados={dados} salvar={salvar} email={email} viewerId={uid} />
       ) : (
         <Informacoes dados={dados} salvar={salvar} email={email} />
       )}
@@ -443,8 +445,15 @@ function Informacoes({ dados, salvar, email }: { dados: Saved; salvar: (d: Saved
 
 /* ─────────────────────── CheckList de Imóvel ─────────────────────── */
 
-function Lista({ dados, salvar, email }: { dados: Saved; salvar: (d: Saved) => void; email: string }) {
-  const cats = useMemo(() => montarChecklist(dados.info), [dados.info]);
+function Lista({ dados, salvar, email, viewerId }: { dados: Saved; salvar: (d: Saved) => void; email: string; viewerId: string }) {
+  const generate = useServerFn(generateChecklist);
+  const checklist = useQuery({
+    queryKey: ["protected-checklist", viewerId, dados.info],
+    queryFn: () => generate({ data: dados.info }),
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const cats = checklist.data ?? [];
   const marcados = useMemo(() => new Set(dados.marcados), [dados.marcados]);
   const [abertos, setAbertos] = useState<string[]>([]);
   const todosAbertos = abertos.length === cats.length;
@@ -469,6 +478,8 @@ function Lista({ dados, salvar, email }: { dados: Saved; salvar: (d: Saved) => v
           {todosAbertos ? "Recolher tudo" : "Expandir tudo"}
         </a>
       </div>
+      {checklist.isPending && <p role="status">Calculando checklist…</p>}
+      {checklist.isError && <div role="alert">Não foi possível carregar o checklist. <button type="button" onClick={() => void checklist.refetch()}>Tentar novamente</button></div>}
       <div className="acs">
         {cats.map((c) => {
           const o = abertos.includes(c.id);
