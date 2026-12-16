@@ -5,7 +5,7 @@
  * regra do anúncio, identificada; contraditório nunca vira regra escolhida em silêncio; `closed_to_arrival`,
  * `closed_to_departure` e `stop_sell` são sinais separados. Textos sintéticos, sem dado pessoal.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   assessPeriod,
   buildDynamicRestrictions,
@@ -16,7 +16,7 @@ import {
   type DynamicRestrictionRow,
   type StayRules,
 } from "@/lib/guest-ai/calendar-occupancy";
-import { fetchPropertyOccupancy } from "@/lib/guest-ai/data/property-calendar.server";
+import { DYNAMIC_MAX_PAGES, DYNAMIC_PAGE_SIZE, fetchPropertyOccupancy } from "@/lib/guest-ai/data/property-calendar.server";
 import { CALENDAR_RESTRICTION_COLUMNS } from "@/lib/guest-ai/data/projections";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -108,6 +108,27 @@ describe("M7.5.5 · oráculo do mínimo de noites dinâmico", () => {
     expect(assessPeriod(occ, one("2026-12-20", "2026-12-22"), withDyn(same)).dynamicState).toBe("valida");
   });
 
+  it("divergência num sinal não apaga os outros: bloqueio de um plano continua valendo; sinal divergente impede confirmar", () => {
+    // plano 2 diverge só no stop_sell de uma noite do meio: o período não pode sair "sim"
+    const divSs = [...days("2026-12-18", 10), row("2026-12-21", { rate_plan_id: "rp2", stop_sell: true })];
+    const a = assessPeriod(occ, one("2026-12-20", "2026-12-23"), withDyn(divSs));
+    expect(a).toMatchObject({ minNights: 1, dynamicState: "valida", bookable: "desconhecido", divergentCalendarBlocks: ["venda_fechada"] });
+    expect(String(periodFactValue(a).restricoes_incertas)).toContain("não confirme");
+    // mínimo divergente na chegada + chegada FECHADA nos dois planos ⇒ o bloqueio comum continua valendo ("nao")
+    const cta = [
+      ...days("2026-12-18", 10).map((r) => (r.date === "2026-12-20" ? { ...r, closed_to_arrival: true } : r)),
+      row("2026-12-20", { rate_plan_id: "rp2", min_stay: 3, closed_to_arrival: true }),
+    ];
+    expect(assessPeriod(occ, one("2026-12-20", "2026-12-23"), withDyn(cta))).toMatchObject({
+      dynamicState: "contraditoria",
+      minNights: null,
+      bookable: "nao",
+      calendarBlocks: ["fechado_para_chegada"],
+    });
+    // a plataforma já aceitou: divergência não rebaixa
+    expect(assessPeriod(occ, one("2026-12-20", "2026-12-23"), withDyn(divSs), { platformAccepted: true }).bookable).toBe("sim");
+  });
+
   it("fronteiras: mínimo é o da CHEGADA (noites seguintes com mínimos diferentes não contam), virada de mês e último dia sincronizado", () => {
     const rows = days("2026-12-28", 7).map((r, i) => ({ ...r, min_stay: i === 0 ? 3 : 1 }));
     expect(assessPeriod(occ, one("2026-12-28", "2026-12-30"), withDyn(rows))).toMatchObject({ minNights: 3, bookable: "nao" });
@@ -133,13 +154,13 @@ describe("M7.5.5 · oráculo do mínimo de noites dinâmico", () => {
 });
 
 /** Banco falso com os filtros do carregador (eq, is, in, gt, gte, lt, lte, order, limit, maybeSingle). */
-function fakeDb(tables: Record<string, Array<Record<string, unknown>>>) {
-  const calls: Array<{ table: string; select: string }> = [];
+function fakeDb(tables: Record<string, Array<Record<string, unknown>>>, opts: { failAlive?: boolean; failRows?: boolean } = {}) {
+  const calls: Array<{ table: string; select: string; range?: [number, number] }> = [];
   return {
     calls,
     db: {
       from(table: string) {
-        const call = { table, select: "" };
+        const call: { table: string; select: string; range?: [number, number] } = { table, select: "" };
         calls.push(call);
         const f: Array<(r: Record<string, unknown>) => boolean> = [];
         const rows = () => (tables[table] ?? []).filter((r) => f.every((x) => x(r)));
@@ -153,7 +174,12 @@ function fakeDb(tables: Record<string, Array<Record<string, unknown>>>) {
           lt: (k: string, v: string) => (f.push((r) => String(r[k]) < v), q),
           lte: (k: string, v: string) => (f.push((r) => String(r[k]) <= v), q),
           order: () => q,
-          limit: () => Promise.resolve({ data: rows(), error: null }),
+          limit: () =>
+            Promise.resolve(table === "channex_calendar_import" && opts.failAlive ? { data: null, error: { message: "x" } } : { data: rows(), error: null }),
+          range: (a: number, b: number) => (
+            (call.range = [a, b]),
+            Promise.resolve(opts.failRows ? { data: null, error: { message: "x" } } : { data: rows().slice(a, b + 1), error: null })
+          ),
           maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
         };
         return q;
@@ -176,7 +202,12 @@ const turn = issue("turn", {
 const RULE = { default_min_nights: 2, max_days_notice: 365 };
 
 describe("M7.5.5 · carregador lê o calendário dinâmico (projeção fechada)", () => {
-  const tables = (syncedAt = new Date().toISOString()) => ({
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+  const tables = (syncedAt = NOW.toISOString()) => ({
     property_chat_messages: [{ id: "g1", conversation_id: "conv", role: "user", sender_type: "guest", is_internal_note: false, content: "Tem disponibilidade só para uma noite, de 20/12 a 21/12?" }],
     property_reservations: [],
     property_listing_raw_data: [{ property_id: P, airbnb_listing_id: "111", channex_channel_id: "ch", sync_paused_at: null, not_found_at: null, availability_rule: RULE }],
@@ -185,13 +216,39 @@ describe("M7.5.5 · carregador lê o calendário dinâmico (projeção fechada)"
   });
 
   it("CASO T. de ponta a ponta: consulta de 1 noite com mínimo dinâmico 1 ⇒ reservável neste imóvel", async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    if (today > "2026-12-19") return; // o caso usa datas futuras fixas; depois delas, os testes puros acima cobrem
+    const today = TODAY;
     const { db, calls } = fakeDb(tables());
     const o = await fetchPropertyOccupancy(turn, { today }, { db, prices: null });
     expect(o.requested).toMatchObject({ checkin: "2026-12-20", checkout: "2026-12-21", minNights: 1, bookable: "sim", minNightsOrigin: "calendario_dinamico" });
     const dynCall = calls.find((c) => c.table === "channex_calendar_import" && c.select !== "property_id")!;
     expect(dynCall.select).toBe(CALENDAR_RESTRICTION_COLUMNS.join(", "));
+    expect(dynCall.range).toEqual([0, DYNAMIC_PAGE_SIZE - 1]);
+  });
+
+  it("paginação: lê todas as páginas até a incompleta (uma restrição na 2ª página continua valendo)", async () => {
+    const t = tables();
+    // 25 planos × 60 dias = 1.500 linhas (2 páginas); o plano de ordem mais alta fecha a venda da noite pedida
+    const plans = Array.from({ length: 25 }, (_, i) => `rp${String(i).padStart(2, "0")}`);
+    t.channex_calendar_import = plans.flatMap((rp) =>
+      days("2026-12-01", 60).map((r) => ({ ...r, rate_plan_id: rp, synced_at: NOW.toISOString(), stop_sell: rp === "rp24" && r.date === "2026-12-20" })),
+    );
+    const { db, calls } = fakeDb(t);
+    const o = await fetchPropertyOccupancy(turn, { today: TODAY }, { db, prices: null });
+    expect(calls.filter((c) => c.range).map((c) => c.range![0])).toEqual([0, DYNAMIC_PAGE_SIZE]);
+    expect(o.requested).toMatchObject({ checkin: "2026-12-20", bookable: "desconhecido", divergentCalendarBlocks: ["venda_fechada"] });
+  });
+
+  it("sem prova de completude (passa do teto de páginas) ⇒ falha de leitura: nunca 'sim'", async () => {
+    const t = tables();
+    t.channex_calendar_import = Array.from({ length: DYNAMIC_PAGE_SIZE * DYNAMIC_MAX_PAGES + 1 }, (_, i) => ({
+      ...row("2026-12-20", { rate_plan_id: `rp${i}` }),
+      synced_at: NOW.toISOString(),
+    }));
+    const rule1 = { ...t.property_listing_raw_data[0]!, availability_rule: { default_min_nights: 1, max_days_notice: 365 } };
+    t.property_listing_raw_data = [rule1];
+    const { db } = fakeDb(t);
+    const o = await fetchPropertyOccupancy(turn, { today: TODAY }, { db, prices: null });
+    expect(o.requested).toMatchObject({ minNights: 1, bookable: "desconhecido", dynamicState: "falha_de_leitura", minNightsOrigin: "regra_do_anuncio" });
   });
 
   it("projeção do calendário dinâmico: só regras de estadia e horário (sem preço nem disponibilidade)", () => {
@@ -200,16 +257,23 @@ describe("M7.5.5 · carregador lê o calendário dinâmico (projeção fechada)"
     expect(CALENDAR_RESTRICTION_COLUMNS as readonly string[]).not.toContain("availability");
   });
 
-  it("falha de leitura do calendário dinâmico ⇒ regra do anúncio (nunca 'sem restrição')", async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    if (today > "2026-12-19") return;
+  it("falha de leitura (exceção, erro na página, erro na prova de vida) ⇒ regra do anúncio só como referência, nunca 'sim'", async () => {
+    // regra do anúncio = 1 noite: SEM a correção, a falha viraria "sim" (o pedido cumpre o mínimo estático)
     const t = tables();
+    t.property_listing_raw_data = [{ ...t.property_listing_raw_data[0]!, availability_rule: { default_min_nights: 1, max_days_notice: 365 } }];
     const { db } = fakeDb(t);
-    const broken = {
+    const thrower = {
       from: (table: string) => (table === "channex_calendar_import" ? { select: () => { throw new Error("rls"); } } : (db as { from: (t: string) => unknown }).from(table)),
     } as never;
-    const o = await fetchPropertyOccupancy(turn, { today }, { db: broken, prices: null });
-    expect(o.requested).toMatchObject({ minNights: 2, bookable: "nao" });
-    expect(o.requested?.minNightsOrigin).toBeUndefined();
+    const variants = [thrower, fakeDb(t, { failRows: true }).db, fakeDb(t, { failAlive: true }).db];
+    for (const v of variants) {
+      const o = await fetchPropertyOccupancy(turn, { today: TODAY }, { db: v, prices: null });
+      expect(o.requested).toMatchObject({ minNights: 1, bookable: "desconhecido", dynamicState: "falha_de_leitura", minNightsOrigin: "regra_do_anuncio" });
+      expect(String(periodFactValue(o.requested!).regras_de_estadia_no_calendario)).toContain("não confirme");
+    }
+    // contrastivo: leitura bem-sucedida e SEM linhas = ausente ⇒ a regra do anúncio confirma
+    const empty = { ...t, channex_calendar_import: [] };
+    const ok = await fetchPropertyOccupancy(turn, { today: TODAY }, { db: fakeDb(empty).db, prices: null });
+    expect(ok.requested).toMatchObject({ minNights: 1, bookable: "sim" });
   });
 });

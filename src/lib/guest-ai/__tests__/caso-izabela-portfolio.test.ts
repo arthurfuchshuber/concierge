@@ -32,10 +32,12 @@ function fakeDb(tables: Record<string, Row[]>) {
         is: (k: string, v: unknown) => (f.push((r) => (r[k] ?? null) === v), q),
         in: (k: string, v: unknown[]) => (f.push((r) => v.includes(r[k])), q),
         gt: (k: string, v: string) => (f.push((r) => String(r[k]) > v), q),
+        gte: (k: string, v: string) => (f.push((r) => String(r[k]) >= v), q),
         lt: (k: string, v: string) => (f.push((r) => String(r[k]) < v), q),
         lte: (k: string, v: string) => (f.push((r) => String(r[k]) <= v), q),
         order: () => q,
         limit: () => Promise.resolve({ data: (tables[table] ?? []).filter((r) => f.every((x) => x(r))), error: null }),
+        range: (a: number, b: number) => Promise.resolve({ data: (tables[table] ?? []).filter((r) => f.every((x) => x(r))).slice(a, b + 1), error: null }),
         maybeSingle: () => Promise.resolve({ data: (tables[table] ?? []).filter((r) => f.every((x) => x(r)))[0] ?? null, error: null }),
       };
       return q;

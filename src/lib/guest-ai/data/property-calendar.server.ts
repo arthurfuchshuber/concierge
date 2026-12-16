@@ -30,7 +30,9 @@ import {
   parseStayRules,
   buildDynamicRestrictions,
   DYNAMIC_STALE_AFTER_HOURS,
+  DYNAMIC_READ_FAILED,
   type DynamicRestrictionRow,
+  type DynamicRestrictions,
   type CalendarRow,
   type PeriodAssessment,
   type PortfolioAlternative,
@@ -80,10 +82,15 @@ function rulesFrom(rows: readonly ListingRuleRow[], propertyId: string): { rules
   return { rules: row ? parseStayRules(row.availability_rule) : null, listingId: row?.airbnb_listing_id ?? null, channelId: row?.channex_channel_id ?? null };
 }
 
+/** Página da leitura do calendário dinâmico e teto de páginas (acima dele a leitura não se prova completa). */
+export const DYNAMIC_PAGE_SIZE = 1000;
+export const DYNAMIC_MAX_PAGES = 20;
+
 /**
- * Calendário DINÂMICO por data (M7.5.5): restrições de `channex_calendar_import` dos imóveis no intervalo, mais quais
- * imóveis tiveram gravação recente (sincronização viva). Falha de leitura ⇒ mapa vazio: as regras do anúncio seguem
- * valendo, identificadas como tal (nunca vira "sem restrição").
+ * Calendário DINÂMICO por data (M7.5.5): restrições de `channex_calendar_import` dos imóveis no intervalo, lidas por
+ * paginação determinística até a página incompleta, mais a prova de sincronização viva de CADA imóvel. Leitura que
+ * falha, ou que passa do teto sem se provar completa, marca os imóveis com `DYNAMIC_READ_FAILED`: o período nunca sai
+ * confirmado (parecer do GPT, PR 442). Leitura bem-sucedida sem linhas = ausente (regra do anúncio).
  */
 async function loadDynamicRestrictions(
   db: GuestAiDb,
@@ -91,43 +98,62 @@ async function loadDynamicRestrictions(
   from: string,
   to: string,
   now: Date,
-): Promise<Map<string, NonNullable<ReturnType<typeof buildDynamicRestrictions>>>> {
-  const out = new Map<string, NonNullable<ReturnType<typeof buildDynamicRestrictions>>>();
+): Promise<Map<string, DynamicRestrictions>> {
+  const out = new Map<string, DynamicRestrictions>();
   if (propertyIds.length === 0) return out;
+  const failAll = () => {
+    for (const pid of propertyIds) out.set(pid, DYNAMIC_READ_FAILED);
+    return out;
+  };
   try {
     const cutoff = new Date(now.getTime() - DYNAMIC_STALE_AFTER_HOURS * 3_600_000).toISOString();
-    const [rows, recent] = await Promise.all([
-      db
-        .from("channex_calendar_import")
-        .select(cols(CALENDAR_RESTRICTION_COLUMNS))
-        .in("property_id", propertyIds as string[])
-        .gte("date", from)
-        .lte("date", to)
-        .limit(5000),
-      db.from("channex_calendar_import").select("property_id").in("property_id", propertyIds as string[]).gte("synced_at", cutoff).limit(1000),
-    ]);
-    if (rows.error || !Array.isArray(rows.data)) return out;
-    const alive = new Set(recent.error || !Array.isArray(recent.data) ? [] : (recent.data as Array<{ property_id: string | null }>).map((r) => r.property_id));
+    const readAll = async (): Promise<DynamicRestrictionRow[] | null> => {
+      const all: DynamicRestrictionRow[] = [];
+      for (let page = 0; page < DYNAMIC_MAX_PAGES; page++) {
+        const res = await db
+          .from("channex_calendar_import")
+          .select(cols(CALENDAR_RESTRICTION_COLUMNS))
+          .in("property_id", propertyIds as string[])
+          .gte("date", from)
+          .lte("date", to)
+          .order("property_id", { ascending: true })
+          .order("date", { ascending: true })
+          .order("rate_plan_id", { ascending: true })
+          .range(page * DYNAMIC_PAGE_SIZE, (page + 1) * DYNAMIC_PAGE_SIZE - 1);
+        if (res.error || !Array.isArray(res.data)) return null;
+        all.push(...(res.data as DynamicRestrictionRow[]));
+        if (res.data.length < DYNAMIC_PAGE_SIZE) return all;
+      }
+      return null; // passou do teto: não se prova completa
+    };
+    // prova de vida por imóvel (uma linha basta), sem disputar um limite comum entre imóveis
+    const aliveOf = async (pid: string): Promise<boolean | null> => {
+      const res = await db.from("channex_calendar_import").select("property_id").eq("property_id", pid).gte("synced_at", cutoff).limit(1);
+      return res.error || !Array.isArray(res.data) ? null : res.data.length > 0;
+    };
+    const [rows, alive] = await Promise.all([readAll(), Promise.all(propertyIds.map(aliveOf))]);
+    if (rows === null) return failAll();
     const byProp = new Map<string, DynamicRestrictionRow[]>();
-    for (const r of rows.data as DynamicRestrictionRow[]) {
+    for (const r of rows) {
       if (!r.property_id) continue;
       const list = byProp.get(r.property_id) ?? [];
       list.push(r);
       byProp.set(r.property_id, list);
     }
-    for (const [pid, list] of byProp) {
-      const dyn = buildDynamicRestrictions(list, now);
+    propertyIds.forEach((pid, i) => {
+      const dyn = buildDynamicRestrictions(byProp.get(pid) ?? [], now);
+      if (!dyn) return; // leitura completa sem linhas: ausente
       // sincronização viva = alguma gravação recente do imóvel (um valor antigo pode estar certo: não mudou)
-      if (dyn) out.set(pid, { ...dyn, fresh: alive.has(pid) });
-    }
+      out.set(pid, alive[i] === null ? DYNAMIC_READ_FAILED : { ...dyn, fresh: alive[i] === true });
+    });
   } catch {
-    return out;
+    return failAll();
   }
   return out;
 }
 
 /** Regras do anúncio com o calendário dinâmico do intervalo (se houver). */
-function withDynamic(rules: StayRules | null, dyn: ReturnType<typeof buildDynamicRestrictions> | undefined): StayRules | null {
+function withDynamic(rules: StayRules | null, dyn: DynamicRestrictions | undefined): StayRules | null {
   return rules && dyn ? { ...rules, dynamic: dyn } : rules;
 }
 
