@@ -1,0 +1,149 @@
+/** M7.2 · 7.2.10-A1: fundação comum (catálogo, níveis, provedores) sem mudança de comportamento. */
+import { describe, expect, it } from "vitest";
+import {
+  AUTHORIZED_TEXT_MODELS,
+  CONVENTIONAL_FALLBACK_MODELS,
+  EMBEDDING_MODEL,
+  GUEST_AI_FALLBACK_MODELS,
+  MODEL_RESERVA,
+  MODEL_SPECS,
+  MODEL_TITULAR,
+  NATIVE_EFFORTS,
+  catalogSpec,
+} from "@/lib/ai-core/catalog";
+import { levelFromLegacyEffort, providerEffort, traceLevel } from "@/lib/ai-core/levels";
+import * as conventional from "@/lib/llm/models";
+import * as guest from "@/lib/guest-ai/llm/models";
+import { GUEST_AI_DEFAULT_MODEL, GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
+import * as coreProvider from "@/lib/ai-core/providers/lovable-gateway.server";
+import * as oldProvider from "@/lib/guest-ai/llm/providers/lovable-gateway.server";
+import * as coreErrors from "@/lib/ai-core/errors";
+import * as oldErrors from "@/lib/guest-ai/llm/errors";
+import * as coreContracts from "@/lib/ai-core/contracts";
+import * as oldContracts from "@/lib/guest-ai/llm/contracts";
+
+describe("catálogo único: os dois registros saem dele, com os mesmos valores de antes", () => {
+  it("titular, reserva e embeddings", () => {
+    expect(MODEL_TITULAR).toBe("openai/gpt-6-astra");
+    expect(MODEL_RESERVA).toBe("google/gemini-3.8-flash");
+    expect(EMBEDDING_MODEL).toBe("google/gemini-embedding-2");
+    expect([...AUTHORIZED_TEXT_MODELS]).toEqual(["openai/gpt-6-astra", "google/gemini-3.8-flash"]);
+    expect([...conventional.AUTHORIZED_TEXT_MODELS]).toEqual([...AUTHORIZED_TEXT_MODELS]);
+    expect(conventional.AUTHORIZED_EMBEDDING_MODEL).toBe(EMBEDDING_MODEL);
+    expect(GUEST_AI_DEFAULT_MODEL).toBe(MODEL_TITULAR);
+    expect(GUEST_AI_RESERVE_MODEL).toBe(MODEL_RESERVA);
+  });
+
+  it("a Guest AI enxerga exatamente as especificações do catálogo (mesmo objeto)", () => {
+    for (const s of MODEL_SPECS) expect(guest.modelSpec(s.id)).toBe(s);
+    expect(guest.GUEST_AI_MODELS.size).toBe(MODEL_SPECS.length);
+    expect(guest.modelSpec("x/y")).toBeNull();
+  });
+
+  it("especificações preservadas (valores dos registros anteriores)", () => {
+    expect(catalogSpec(MODEL_RESERVA)).toMatchObject({
+      vendor: "google",
+      wire: "chat",
+      reasoningEfforts: ["low", "medium", "high"],
+      supportsTemperature: true,
+      supportsImages: true,
+      supportsTools: true,
+      maxOutputTokens: 8_192,
+      contextWindowTokens: 128_000,
+    });
+    expect(catalogSpec(MODEL_TITULAR)).toMatchObject({
+      vendor: "openai",
+      wire: "responses",
+      supportsTemperature: false,
+      supportsTools: true,
+    });
+  });
+
+  it("reservas das duas IAs continuam diferentes, como antes", () => {
+    expect(conventional.fallbackModel(MODEL_TITULAR)).toBe(MODEL_RESERVA);
+    expect(conventional.fallbackModel(MODEL_RESERVA)).toBe(MODEL_TITULAR);
+    expect(guest.guestFallbackModel(MODEL_TITULAR)).toBe(MODEL_RESERVA);
+    expect(guest.guestFallbackModel(MODEL_RESERVA)).toBeNull();
+    expect(conventional.FALLBACK_MODELS).toEqual(CONVENTIONAL_FALLBACK_MODELS);
+    expect(guest.GUEST_AI_FALLBACK_MODELS).toBe(GUEST_AI_FALLBACK_MODELS);
+    expect(conventional.isResponsesModel(MODEL_TITULAR)).toBe(true);
+    expect(conventional.isResponsesModel(MODEL_RESERVA)).toBe(false);
+  });
+});
+
+describe("níveis abstratos L0–L4 (tradução proposta pelo GPT, registrada por chamada)", () => {
+  it("tabela inicial por fornecedor", () => {
+    expect((["L0", "L1", "L2", "L3", "L4"] as const).map((l) => providerEffort("google", l))).toEqual([
+      "low",
+      "low",
+      "medium",
+      "high",
+      "high",
+    ]);
+    expect((["L0", "L1", "L2", "L3", "L4"] as const).map((l) => providerEffort("openai", l))).toEqual([
+      "low",
+      "medium",
+      "medium",
+      "high",
+      "max",
+    ]);
+  });
+  it("auto não é L0: nenhum esforço é enviado", () => {
+    expect(providerEffort("google", "auto")).toBe("auto");
+    expect(traceLevel("openai", "L4")).toEqual({ requested: "L4", sent: "max", vendor: "openai" });
+  });
+  it("todo esforço traduzido é aceito pelo fornecedor", () => {
+    for (const v of ["google", "openai"] as const)
+      for (const l of ["L0", "L1", "L2", "L3", "L4"] as const)
+        expect(NATIVE_EFFORTS[v]).toContain(providerEffort(v, l));
+  });
+  it("leitura do esforço legado do Assistente", () => {
+    expect(["low", "medium", "high", "xhigh", "max"].map((e) => levelFromLegacyEffort(e as never))).toEqual([
+      "L0",
+      "L2",
+      "L3",
+      "L4",
+      "L4",
+    ]);
+  });
+});
+
+describe("provedores, contratos e erros movidos: os caminhos antigos entregam o mesmo código", () => {
+  it("reexportações idênticas", () => {
+    for (const [a, b] of [
+      [coreProvider, oldProvider],
+      [coreErrors, oldErrors],
+      [coreContracts, oldContracts],
+    ] as const) {
+      expect(Object.keys(b).sort()).toEqual(Object.keys(a).sort());
+      for (const k of Object.keys(a)) expect((b as Record<string, unknown>)[k]).toBe((a as Record<string, unknown>)[k]);
+    }
+  });
+});
+
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+
+describe("fronteira da fundação comum", () => {
+  const ROOT = path.resolve(__dirname, "..");
+  const walk = (d: string): string[] =>
+    readdirSync(d).flatMap((n) => {
+      const full = path.join(d, n);
+      if (statSync(full).isDirectory()) return n === "__tests__" ? [] : walk(full);
+      return /\.ts$/.test(n) ? [full] : [];
+    });
+  const files = walk(ROOT);
+  const rel = (f: string) => path.relative(ROOT, f).split(path.sep).join("/");
+
+  it("não importa nenhuma das duas IAs, nem banco, contexto ou credenciais", () => {
+    for (const f of files)
+      expect(readFileSync(f, "utf8"), rel(f)).not.toMatch(
+        /@\/lib\/llm\/|@\/lib\/guest-ai|@\/lib\/assistant|supabase|credentials|CredentialGrant/,
+      );
+  });
+  it("rede só no transporte do Lovable", () => {
+    expect(files.filter((f) => /\bfetch\(|ai\.gateway/.test(readFileSync(f, "utf8"))).map(rel)).toEqual([
+      "providers/lovable-gateway.server.ts",
+    ]);
+  });
+});

@@ -10,73 +10,29 @@
  *  - `responses` → POST /responses em streaming (OpenAI), `reasoning.effort`
  */
 import { calculatedCostUsd, pricingFor } from "@/lib/ai-cost/ledger";
-import type { ReasoningEffort } from "./contracts";
+import {
+  CONSERVATIVE_CONTEXT_WINDOW as CORE_CONTEXT_WINDOW,
+  GUEST_AI_FALLBACK_MODELS as CORE_GUEST_FALLBACK,
+  MODEL_SPECS,
+  type ModelSpec as CoreModelSpec,
+  type WireFormat as CoreWireFormat,
+} from "@/lib/ai-core/catalog";
 
-export type WireFormat = "chat" | "responses";
-
-export interface ModelSpec {
-  id: string;
-  provider: "lovable-gateway";
-  /** Família do modelo (para relatórios). */
-  vendor: "google" | "openai";
-  wire: WireFormat;
-  /** Esforços aceitos além de `none`. Vazio = modelo sem controle de raciocínio. */
-  reasoningEfforts: readonly Exclude<ReasoningEffort, "none">[];
-  supportsTemperature: boolean;
-  supportsJson: boolean;
-  /** Aceita partes de imagem (visão multimodal). Modelo sem visão + imagem ⇒ `invalid_request`. */
-  supportsImages: boolean;
-  /** Teto de saída do modelo neste gateway (o menor entre isto e `LIMITS.maxOutputTokens` vale). */
-  maxOutputTokens: number;
-  /**
-   * Janela de contexto (entrada + saída) usada no ORÇAMENTO de contexto do Guest AI.
-   * Valor CONSERVADOR PROVISÓRIO (piso comum aos modelos cadastrados), não o máximo anunciado
-   * pelo fornecedor: a sonda D14 confirma os limites reais antes de qualquer ajuste para cima.
-   */
-  contextWindowTokens: number;
-}
+/** M7.2 · 7.2.10-A1: o catálogo vive em `@/lib/ai-core/catalog`; aqui só a visão da Guest AI. */
+export type WireFormat = CoreWireFormat;
+export type ModelSpec = CoreModelSpec;
 
 /** Piso conservador provisório da janela de contexto (ver `contextWindowTokens`). */
-export const CONSERVATIVE_CONTEXT_WINDOW = 128_000;
+export const CONSERVATIVE_CONTEXT_WINDOW = CORE_CONTEXT_WINDOW;
 
-const SPECS: readonly ModelSpec[] = [
-  {
-    id: "google/gemini-3.8-flash",
-    provider: "lovable-gateway",
-    vendor: "google",
-    wire: "chat",
-    reasoningEfforts: ["low", "medium", "high"],
-    supportsTemperature: true,
-    supportsJson: true,
-    supportsImages: true,
-    maxOutputTokens: 8_192,
-    contextWindowTokens: CONSERVATIVE_CONTEXT_WINDOW,
-  },
-  {
-    id: "openai/gpt-6-astra",
-    provider: "lovable-gateway",
-    vendor: "openai",
-    wire: "responses",
-    reasoningEfforts: ["low", "medium", "high"],
-    // Modelos de raciocínio da OpenAI não aceitam temperatura.
-    supportsTemperature: false,
-    supportsJson: true,
-    supportsImages: true,
-    maxOutputTokens: 8_192,
-    contextWindowTokens: CONSERVATIVE_CONTEXT_WINDOW,
-  },
-];
-
-export const GUEST_AI_MODELS: ReadonlyMap<string, ModelSpec> = new Map(SPECS.map((s) => [s.id, Object.freeze(s)]));
+export const GUEST_AI_MODELS: ReadonlyMap<string, ModelSpec> = new Map(MODEL_SPECS.map((s) => [s.id, s]));
 
 /**
  * Reserva automática (Diretiva Global, 07/11/2026): o Titular (`openai/gpt-6-astra`) cai direto no Reserva
  * (`google/gemini-3.8-flash`) em falha de rede, 5xx ou modelo indisponível — na segunda tentativa, dentro do
  * mesmo prazo do turno. O Reserva não tem reserva (refaz nele mesmo, como antes).
  */
-export const GUEST_AI_FALLBACK_MODELS: Readonly<Record<string, string>> = Object.freeze({
-  "openai/gpt-6-astra": "google/gemini-3.8-flash",
-});
+export const GUEST_AI_FALLBACK_MODELS: Readonly<Record<string, string>> = CORE_GUEST_FALLBACK;
 
 export function guestFallbackModel(id: string): string | null {
   return GUEST_AI_FALLBACK_MODELS[id] ?? null;

@@ -11,6 +11,12 @@
  * modelo continua passando por aqui.
  */
 import { calculatedCostUsd, pricingFor } from "@/lib/ai-cost/ledger";
+import {
+  AUTHORIZED_TEXT_MODELS as CORE_AUTHORIZED_TEXT_MODELS,
+  CONVENTIONAL_FALLBACK_MODELS,
+  EMBEDDING_MODEL,
+  isResponsesModel as coreIsResponsesModel,
+} from "@/lib/ai-core/catalog";
 
 /** Rota de todas as chamadas das funcionalidades convencionais (quem atende e cobra). */
 export const AI_GATEWAY_ROUTE = "lovable-gateway";
@@ -51,20 +57,16 @@ export function modelFor(task: AiTask): string {
  *  - Titular: `openai/gpt-6-astra` (atendimento, IA, contratos, assistente do painel).
  *  - Reserva: `google/gemini-3.8-flash` (tarefas rápidas e reserva do titular).
  *  - Embeddings: `google/gemini-embedding-2` (sem reserva: trocar de modelo mudaria o espaço de busca).
- */
-export const AUTHORIZED_TEXT_MODELS = ["openai/gpt-6-astra", "google/gemini-3.8-flash"] as const;
-export const AUTHORIZED_EMBEDDING_MODEL = "google/gemini-embedding-2";
-
-/**
+ * M7.2 · 7.2.10-A1: a fonte é `@/lib/ai-core/catalog`; aqui só reexporta.
+ *
  * MODELOS RESERVA: se o principal estiver fora do ar (5xx, rede, modelo indisponível), a mesma tarefa
  * é refeita uma vez no outro modelo do catálogo. 429 (limite) e 402 (créditos) NÃO caem no reserva:
  * trocar de modelo não resolve e mascararia o problema. Caminhos com tool calling (`runAgent`) só aceitam
  * reserva servida pela Responses API (ver `isResponsesModel`).
  */
-export const FALLBACK_MODELS: Record<string, string> = {
-  "openai/gpt-6-astra": "google/gemini-3.8-flash",
-  "google/gemini-3.8-flash": "openai/gpt-6-astra",
-};
+export const AUTHORIZED_TEXT_MODELS = CORE_AUTHORIZED_TEXT_MODELS;
+export const AUTHORIZED_EMBEDDING_MODEL = EMBEDDING_MODEL;
+export const FALLBACK_MODELS: Record<string, string> = { ...CONVENTIONAL_FALLBACK_MODELS };
 
 /**
  * RACIOCÍNIO ELÁSTICO NATIVO (ajuste fino do PR #11): não há tabela de esforço por tarefa. Nenhuma chamada
@@ -83,7 +85,7 @@ export function shouldFallback(status: number | undefined): boolean {
 
 /** Modelos OpenAI são servidos pela Responses API do gateway. */
 export function isResponsesModel(model: string): boolean {
-  return model.startsWith("openai/");
+  return coreIsResponsesModel(model);
 }
 
 /**

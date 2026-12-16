@@ -137,7 +137,9 @@ describe("F0 · fronteira de dados (varredura estática do módulo guest-ai/)", 
       "llm/providers/types.ts",
       "llm/telemetry.ts",
     ]);
-    expect(llm.filter((f) => /\bfetch\(|ai\.gateway/.test(code(f))).map(rel)).toEqual(["llm/providers/lovable-gateway.server.ts"]);
+    // M7.2 · 7.2.10-A1: o transporte subiu para a fundação comum (`@/lib/ai-core`); em guest-ai/llm ficou só a
+    // reexportação, e nenhuma rede. A fronteira do transporte é conferida no teste da fundação (ai-core).
+    expect(llm.filter((f) => /\bfetch\(|ai\.gateway/.test(code(f))).map(rel)).toEqual([]);
     for (const f of llm) {
       const c = code(f);
       expect(c, rel(f)).not.toMatch(/@\/lib\/llm|lib\/llm\/|guest-ai\/(data|context|policy)|credentials|CredentialGrant|supabase|slot\.server|\.\.\/(data|context|policy)\//);
