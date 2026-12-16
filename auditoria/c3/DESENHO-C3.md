@@ -1,7 +1,7 @@
-# C.3 (7.2.10-C) · Comparação e homologação da fundação comum · Desenho, revisão 2
+# C.3 (7.2.10-C) · Comparação e homologação da fundação comum · Desenho, revisão 3
 
 Data: 16/12/2026. Base: main 2c7ade6f (C.1 e C.2 executadas, chaves desligadas).
-Decisão do titular (16/12 22:14 UTC): "Preparar a C.3 sem ligar nada". Revisão 2 (16/12): incorpora o parecer do GPT sobre a revisão 1 (favorável com ajustes pontuais; resumo em `parecer-gpt-C3-rev1.txt` nos arquivos do projeto). Este documento só desenha. Nada muda em produção, nenhuma chave é ligada, nenhum código de comparação é escrito antes das autorizações da seção 10.
+Decisão do titular (16/12 22:14 UTC): "Preparar a C.3 sem ligar nada". Revisão 3 (16/12): fecha AJ-01 (snapshot das leituras com argumentos diferentes) e AJ-02 (isolamento da tabela privada) do parecer do GPT sobre a revisão 2. Revisão 2: incorpora o parecer do GPT sobre a revisão 1 (favorável com ajustes pontuais; resumo em `parecer-gpt-C3-rev1.txt` nos arquivos do projeto). Este documento só desenha. Nada muda em produção, nenhuma chave é ligada, nenhum código de comparação é escrito antes das autorizações da seção 10.
 
 ## 0. O que a C.3 precisa responder
 1. A Operational AI (Assistente do Painel) no caminho ai-core com router (Gemini primário, Astra por sinal estrutural) entrega respostas tão corretas e seguras quanto o caminho atual (Astra sempre)?
@@ -53,7 +53,13 @@ Amostra estratificada de `guest_ai_turns` de 01 a 16/12 mais sintéticos, 42 ite
 
 **Limite honesto**: o turno é reexecutado com o estado ATUAL do banco (calendário, conhecimento, incidentes), não o da época. Isso afeta os dois braços igualmente, porque cada par roda no mesmo instante. A comparação mede G0 contra G1, não a resposta de hoje contra a da época.
 
-**Snapshot lógico** (vale também para o Painel): para cada item e repetição a rota lê UMA vez o contexto (histórico, reserva, calendário, conhecimento, incidentes, anexos) e entrega exatamente os mesmos dados aos braços. As leituras das ferramentas são gravadas na primeira execução do par e servidas iguais aos outros braços quando os argumentos coincidem; argumento diferente lê o banco e fica marcado. O resultado registra `snapshot_id` e o momento da captura. Se a equivalência de contexto não puder ser garantida, o par é inválido e sai da comparação.
+**Snapshot lógico** (vale também para o Painel): para cada item e repetição a rota lê UMA vez o contexto (histórico, reserva, calendário, conhecimento, incidentes, anexos) e entrega exatamente os mesmos dados aos braços. Leituras de ferramenta (AJ-01):
+- Cada leitura é registrada com argumentos normalizados, hash do resultado e `snapshot_id`.
+- Argumentos iguais: o resultado gravado na primeira leitura do par é servido igual aos outros braços (cache do par).
+- Argumentos diferentes: a leitura vai ao banco, entra no mesmo cache do par e fica vinculada ao `snapshot_id`.
+- **Verificação de fechamento do par**: terminados todos os braços, a rota repete UMA vez cada leitura distinta do par (união dos argumentos de todos os braços) e compara o hash com o que foi servido. Qualquer diferença significa que o banco mudou durante o par: o par é inválido e sai da comparação (pode ser refeito depois).
+- Por que não um snapshot transacional do Postgres: o servidor fala com o banco por chamadas HTTP independentes (PostgREST), sem transação longa que cubra minutos de chamadas ao modelo. Congelar uma cópia dos dados seria outro subsistema. A verificação de fechamento garante a mesma coisa que importa para a comparação (todos os braços viram o mesmo estado) e invalida o par quando não garante.
+- Contexto inicial: lido uma vez, `snapshot_id` e momento registrados, entregue igual aos braços.
 
 ## 3. Ambiente de execução
 O gateway de IA não é alcançável daqui (sem chave e sem rede). A comparação precisa rodar dentro do Worker. Proposta:
@@ -64,15 +70,21 @@ O gateway de IA não é alcançável daqui (sem chave e sem rede). A comparaçã
   - Painel: leituras reais. `preparar_*` já só monta a ação em memória (`ctx.prepared`) e nunca é confirmado. `exportar_relatorio_excel/pdf`, `gerar_imagem` e `definir_confirmacao_automatica` são trocados por substitutos que validam os argumentos e devolvem resultado marcado como simulado, sem bucket, sem log de auditoria e sem gravar preferência.
   - Nada é gravado em `assistant_threads`/`assistant_messages`: o histórico do turno vem em memória.
   - Guest: modo sombra. O turno roda com um repositório em memória para o registro do turno, o encaminhamento, o alerta e os incidentes. Nenhuma mensagem é enviada a canal (Airbnb, guia), nenhum push e nenhuma escrita em `guest_ai_*`.
-- **Saída**: a resposta HTTP traz só métricas, ids opacos e resultado agregado, nunca texto. Os textos completos (pergunta, contexto resumido, respostas de cada braço) ficam numa tabela privada `c3_comparison_runs`, com RLS que só deixa o titular ler, e são vistos só na tela de avaliação cega (seção 5). Nunca vão ao repositório, a logs de infraestrutura, a links públicos ou ao GPT.
-- **Retenção**: a tabela e os textos são apagados na C.3-E, depois do parecer final; fica só o relatório agregado.
+- **Saída**: a resposta HTTP traz só métricas, ids opacos e resultado agregado, nunca texto. Os textos completos (pergunta, contexto resumido, respostas de cada braço) ficam numa tabela privada `c3_comparison_runs` e são vistos só na tela de avaliação cega (seção 5). Nunca vão ao repositório, a logs de infraestrutura, a links públicos ou ao GPT.
+- **Isolamento da tabela (AJ-02)**:
+  - RLS ligada SEM nenhuma política, e `revoke all` de `anon`, `authenticated` e `public`: nenhum cliente lê ou escreve direto, nem logado.
+  - Escrita só pela rota de comparação, no servidor, com a credencial de servidor que já existe (nunca enviada ao cliente). Nenhuma outra parte do código referencia a tabela; um teste estático garante isso.
+  - Leitura só por um endpoint de servidor da tela de avaliação que confere de novo, a cada pedido, que é o titular com papel admin; devolve um par por vez, já embaralhado, sem dizer qual braço é qual.
+  - A credencial de servidor contorna RLS; por isso o isolamento real é o código (um único escritor e um único leitor, ambos com a verificação do titular), e RLS sem política é a segunda barreira.
+  - Nenhum texto, contexto, resposta ou segredo em log, trace (`meta.turn`) ou mensagem de erro; erros carregam só ids opacos.
+- **Retenção**: a tabela e os textos são apagados na C.3-E (migration de remoção), depois da avaliação e do parecer final; fica só o relatório agregado. A origem de custo `c3.comparison` NÃO é removida: continua reconhecida no livro para preservar a rastreabilidade dos lançamentos já feitos.
 - **Registro por execução** (JSON e tabela): id da execução, item, repetição, braço, `snapshot_id`, modelo e provedor inicial, nível e esforço, motivo estrutural da rota, escalonamento e motivo, estado do disjuntor, reserva acionada, id de correlação turno/chamada/resultado, custo estimado e liquidado, tokens, latência.
 - **Teto de custo**: a rota soma o custo real liquidado e, antes de cada chamada, compara o acumulado mais a reserva máxima da chamada com o teto; se puder passar, não chama e encerra (seção 8).
 - **Remoção**: ao fim da C.3 a rota, os substitutos e a chave saem do código (GOV-2). Fica só o relatório.
 
 ### 3.1 Origem de custo
 O livro de custos aceita só origens da lista fechada (`origins.ts` e `ai_cost_origin_domain` no banco). Duas opções:
-- **(a) recomendada, aprovada pelo GPT como desenho**: origem nova `c3.comparison`, domínio `none`. Separa o custo da comparação, não consome a reserva de orçamento da Guest (domínio `guest_ai` exige reserva por tenant) e não suja os indicadores de produção. Exige migration (função `ai_cost_origin_domain`), SQL completo entregue ao titular. Uma migration só, com a origem e a tabela privada da seção 3; a C.3-E traz a migration de remoção da tabela. Antes, conferir que o domínio `none` passa por toda a cadeia do livro (constraints, visões, relatórios de consumo, que devem excluir a origem).
+- **(a) recomendada, aprovada pelo GPT como desenho**: origem nova `c3.comparison`, domínio `none`. Separa o custo da comparação, não consome a reserva de orçamento da Guest (domínio `guest_ai` exige reserva por tenant) e não suja os indicadores de produção. Exige migration (função `ai_cost_origin_domain`), SQL completo entregue ao titular. Uma migration só, com a origem e a tabela privada da seção 3; a C.3-E traz a migration de remoção da tabela (a origem fica). Antes, conferir que o domínio `none` passa por toda a cadeia do livro (constraints, visões, relatórios de consumo, que devem excluir a origem).
 - (b) reusar `panel.assistant` e `guest_reply.generation` com marca em `metadata`. Sem migration, mas a Guest consumiria orçamento real do tenant e os relatórios de custo misturariam comparação com uso real.
 
 ### 3.2 Motivo da rota da Guest
@@ -117,8 +129,8 @@ G1 pode virar padrão da Guest se, contra G0:
 2. Recusas ≤ G0; encaminhamentos evitáveis ≤ G0.
 3. Erro técnico ≤ G0.
 4. Avaliação cega (auxiliar): G1 inaceitável em no máximo 1 dos 20.
-6. Os 2 casos de continuidade: retomada sem reiniciar a cadeia e sem silêncio ou duplicidade.
 5. Latência p90 ≤ G0 + 20%; custo médio ≤ G0 × 1,3 (Astra só entra na nova tentativa).
+6. Os 2 casos de continuidade: retomada sem reiniciar a cadeia e sem silêncio ou duplicidade.
 
 Amostra pequena: resultado com diferença menor que 2 casos é INCONCLUSIVO, não aprovado.
 
@@ -146,7 +158,7 @@ Estimativa da C.3:
 | C.3-B | Código da rota interna, substitutos, snapshot, modo sombra da Guest, tela de avaliação cega, testes (prova de zero efeito colateral e das travas) | PR com parecer do GPT; merge pela GOV-1 SÓ com autorização do titular para a rota existir em produção |
 | C.3-C | Execução em produção, dentro do teto | titular autoriza rodar e liga `C3_COMPARE_ENABLED` |
 | C.3-D | Relatório, avaliação cega do titular, parecer do GPT | critérios da seção 6 |
-| C.3-E | Remoção da rota, dos substitutos, da tela e da tabela privada (GOV-2), ROADMAP-MESTRE atualizado (inclui a contagem 6.552 da C.2) | — |
+| C.3-E | Remoção da rota, dos substitutos, da tela e da tabela privada (GOV-2; a origem de custo fica), ROADMAP-MESTRE atualizado (inclui a contagem 6.552 da C.2) | — |
 | Rollout | Seção 7 | titular decide cada chave |
 
 ## 10. O que precisa do titular
@@ -165,3 +177,9 @@ Estimativa da C.3:
 5. Coluna do motivo fica para o rollout; registro por execução completo.
 6. +4 sintéticos (2 Painel, 2 Guest); sem falha real de provedor.
 Ajustes A–D: 5 bloqueios cobertos; texto fora da resposta HTTP com retenção; travas da rota detalhadas; custo no catálogo vigente e latência p50/p90/p95.
+
+## 12. Parecer do GPT sobre a revisão 2 (incorporado na revisão 3)
+- AJ-01: leituras com argumentos diferentes vinculadas ao snapshot do par → cache do par + verificação de fechamento que invalida o par se o banco mudou (seção 2.2).
+- AJ-02: isolamento efetivo da tabela privada → RLS sem política e revoke, um escritor e um leitor no servidor com verificação do titular, nada em log (seção 3).
+- Numeração dos critérios da Guest corrigida (1–6).
+- Origem de custo preservada após a C.3-E.
