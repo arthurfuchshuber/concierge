@@ -32,8 +32,15 @@ export const CALL_CEILING_MS = 90_000;
 export const FINISH_RESERVE_MS = 10_000;
 /** Abaixo disso não vale começar uma chamada ao modelo: ela seria cortada antes de terminar. */
 export const MIN_CALL_MS = 15_000;
-/** Limite de chamadas com ferramentas no turno inteiro (era 12 no esforço max). */
+/**
+ * Limite do turno: até 8 chamadas ao modelo no laço com ferramentas (eram 12 no esforço max), mais no máximo UMA
+ * chamada de fechamento fora do laço (síntese OU fechamento parcial, nunca as duas). Total: até 9 chamadas
+ * distintas. A repetição de uma chamada que estourou o prazo não conta como passo novo (é a mesma etapa, medida
+ * à parte no rastro com `timedOut`); só cabe uma por chamada e sempre dentro do orçamento de tempo.
+ */
 export const MAX_TURN_STEPS = 8;
+/** Abaixo disso não vale começar uma ferramenta: ela seria cortada antes de responder. */
+export const MIN_TOOL_MS = 2_000;
 /** Ferramentas com prazo próprio maior que o normal (ver `tool-timeout.ts`). */
 const LONG_TOOLS = /^(gerar_imagem|exportar_)/;
 
@@ -67,7 +74,21 @@ export class TurnBudget {
     if (usable < MIN_CALL_MS) return null;
     return Math.min(CALL_CEILING_MS, usable);
   }
-  /** Ferramenta de prazo longo que rodou empurra o prazo pelo tempo que levou, até o teto absoluto. */
+  /**
+   * Prazo de uma ferramenta: o menor entre o prazo próprio dela e o que resta do turno menos a reserva. Ferramenta
+   * longa (imagem, exportação) conta até o teto absoluto, porque o prazo comum é empurrado quando ela termina.
+   * `null` = não há tempo útil: a ferramenta não começa.
+   */
+  toolTimeoutMs(name: string, ownMs: number): number | null {
+    const until = LONG_TOOLS.test(name) ? this.hardDeadline : this.deadline;
+    const usable = until - this.now() - FINISH_RESERVE_MS;
+    if (usable < MIN_TOOL_MS) return null;
+    return Math.min(ownMs, usable);
+  }
+  /**
+   * Ferramenta de prazo longo que TERMINOU empurra o prazo pelo tempo que levou, até o teto absoluto. Quem chama
+   * não informa ferramenta que estourou o próprio prazo: ela não ganha extensão.
+   */
   noteTool(name: string, ms: number): void {
     if (!LONG_TOOLS.test(name) || ms <= 0) return;
     this.deadline = Math.min(this.deadline + ms, this.hardDeadline);

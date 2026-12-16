@@ -91,3 +91,23 @@ describe("7.2.4: resposta parcial sem o modelo", () => {
     expect(toolTopic("consultar_status_channex")).toBe("status channex");
   });
 });
+
+describe("7.2.2 (parecer PR #431): prazo das ferramentas dentro do orçamento", () => {
+  it("ferramenta comum: menor entre o prazo dela e o que resta; sem tempo útil não começa", () => {
+    const c = clock();
+    const b = new TurnBudget(c.start, c.now);
+    expect(b.toolTimeoutMs("listar_pendencias", 15_000)).toBe(15_000);
+    c.advance(TURN_BUDGET_MS - FINISH_RESERVE_MS - 4_000);
+    expect(b.toolTimeoutMs("listar_pendencias", 15_000)).toBe(4_000);
+    c.advance(3_000);
+    expect(b.toolTimeoutMs("listar_pendencias", 15_000)).toBeNull();
+  });
+  it("ferramenta longa conta até o teto absoluto, nunca além", () => {
+    const c = clock();
+    const b = new TurnBudget(c.start, c.now);
+    c.advance(TURN_BUDGET_MS);
+    expect(b.toolTimeoutMs("gerar_imagem", 90_000)).toBe(TURN_HARD_LIMIT_MS - TURN_BUDGET_MS - FINISH_RESERVE_MS);
+    c.advance(TURN_HARD_LIMIT_MS);
+    expect(b.toolTimeoutMs("gerar_imagem", 90_000)).toBeNull();
+  });
+});

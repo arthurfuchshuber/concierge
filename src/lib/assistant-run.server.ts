@@ -40,7 +40,7 @@ import {
   deterministicPartial,
   stepPolicy,
 } from "@/lib/assistant/orchestration";
-import { runToolWithTimeout } from "@/lib/assistant/tool-timeout";
+import { runToolWithTimeout, toolSkippedForTime, toolTimeoutMs } from "@/lib/assistant/tool-timeout";
 import { normalizeToolResult } from "@/lib/assistant/tool-errors";
 
 /** Retomada pedida para uma pergunta que não existe, não é desta pessoa ou não é desta conversa. */
@@ -353,7 +353,13 @@ export async function runAssistantTurn(params: {
       execute: async (args: Record<string, unknown>) => {
         emit({ type: "stage", label: stageLabel(t.name) });
         const t0 = Date.now();
-        const out = await runToolWithTimeout(t.name, () => t.execute(args));
+        // 7.2.2 (parecer GPT, PR #431): o prazo da ferramenta também sai do orçamento do turno. Sem tempo útil a
+        // ferramenta nem começa; o modelo recebe "não deu tempo" e o turno fecha pelo fluxo parcial.
+        const limit = turnBudget.toolTimeoutMs(t.name, toolTimeoutMs(t.name));
+        const out =
+          limit === null
+            ? ({ timedOut: true, value: toolSkippedForTime(t.name) } as const)
+            : await runToolWithTimeout(t.name, () => t.execute(args), limit);
         if (out.timedOut) {
           console.warn("[assistant-run] ferramenta sem resposta no prazo", { tool: t.name });
         } else {
@@ -361,7 +367,8 @@ export async function runAssistantTurn(params: {
         }
         // Contrato único de erro (M7.1 Operational F1): todo `{ erro }` chega ao modelo com `codigo` e `orientacao`.
         const value = normalizeToolResult(out.value);
-        turnBudget.noteTool(t.name, Date.now() - t0);
+        // Só ferramenta longa que TERMINOU empurra o prazo; a que estourou não ganha extensão.
+        if (!out.timedOut) turnBudget.noteTool(t.name, Date.now() - t0);
         trace.tool({
           name: t.name,
           ms: Date.now() - t0,

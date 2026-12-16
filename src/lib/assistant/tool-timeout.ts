@@ -27,6 +27,16 @@ export type ToolTimeoutResult = {
   orientacao: string;
 };
 
+/** Ferramenta que nem começou porque o turno não tinha mais tempo útil (M7.2 · 7.2.2). */
+export function toolSkippedForTime(name: string): ToolTimeoutResult {
+  return {
+    erro: "tempo_esgotado",
+    ferramenta: name,
+    orientacao:
+      "Não deu tempo de fazer esta consulta nesta resposta. Responda com os dados que você já tem e diga, em linguagem simples, o que ficou pendente.",
+  };
+}
+
 export class ToolTimeoutError extends Error {
   constructor(readonly tool: string) {
     super(`tempo esgotado: ${tool}`);
