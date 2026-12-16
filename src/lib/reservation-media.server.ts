@@ -1,0 +1,64 @@
+import { signGuestPass, verifyGuestPass } from "./guest-pass.server";
+import { getRequestUrl } from "@tanstack/react-start/server";
+
+// The token names a record and the verified operator, never a storage path.
+export function reservationMediaUrl(recordId: string, userId: string, origin: string): string {
+  const token = signGuestPass(`reservation-media:${recordId}`, userId, 15 / 1440);
+  return `${origin}/api/public/reservation-media?id=${encodeURIComponent(recordId)}&token=${encodeURIComponent(token)}`;
+}
+
+type MediaClient = { from: (table: string) => any };
+export async function reservationMediaLinks(db: MediaClient, paths: string[], userId: string) {
+  const out = new Map<string, string>();
+  if (!paths.length) return out;
+  // Mint only from records the caller can currently read through RLS.
+  const { data, error } = await db.from("reservation_records")
+    .select("id, storage_path").in("storage_path", paths);
+  if (error) throw new Error("Não foi possível consultar os arquivos da reserva.");
+  const origin = getRequestUrl().origin;
+  for (const row of (data ?? []) as Array<{ id: string; storage_path: string | null }>) {
+    if (row.storage_path) out.set(row.storage_path, reservationMediaUrl(row.id, userId, origin));
+  }
+  return out;
+}
+
+type ServingClient = MediaClient & { rpc: any; storage: any };
+export async function serveReservationMedia(request: Request, db: ServingClient, fetcher: typeof fetch = fetch): Promise<Response> {
+  const url = new URL(request.url);
+  const id = url.searchParams.get("id") ?? "";
+  const denied = () => new Response("Acesso negado.", { status: 403 });
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return denied();
+  const userId = verifyGuestPass(url.searchParams.get("token"), `reservation-media:${id}`);
+  if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) return denied();
+  const { data: record, error } = await db.from("reservation_records")
+    .select("property_id, storage_path").eq("id", id).maybeSingle();
+  if (error || !record?.storage_path) return denied();
+  // Re-evaluate access on EVERY request. Never redirect to a signed storage URL.
+  const { data: allowed, error: accessError } = await db.rpc("user_can_access_property", {
+    _user_id: userId, _property_id: record.property_id,
+  });
+  if (accessError || allowed !== true) return denied();
+  // Keep large videos streaming and preserve seeking. The internal link is never returned.
+  const { data: signed, error: signError } = await db.storage
+    .from("reservation-records").createSignedUrl(record.storage_path, 30);
+  if (signError || !signed?.signedUrl) return new Response("Arquivo indisponível.", { status: 404 });
+  const range = request.headers.get("range");
+  const upstream = await fetcher(signed.signedUrl, {
+    headers: range ? { Range: range } : {}, signal: AbortSignal.timeout(15_000), redirect: "error",
+  });
+  if (!upstream.ok) return new Response("Arquivo indisponível.", { status: 404 });
+  const mime = upstream.headers.get("content-type") ?? "application/octet-stream";
+  const safeMedia = /^(image\/(jpeg|png|webp|gif|avif)|video\/(mp4|webm|quicktime)|audio\/(mpeg|mp4|ogg|webm|wav))(;|$)/i.test(mime);
+  const headers = new Headers({
+    "Content-Type": safeMedia ? mime : "application/octet-stream",
+    "Content-Disposition": safeMedia ? "inline" : "attachment",
+    "Cache-Control": "private, no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+  });
+  for (const name of ["content-range", "accept-ranges", "content-length"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new Response(upstream.body, { status: upstream.status, headers });
+}

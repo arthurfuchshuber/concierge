@@ -298,8 +298,8 @@ async function gatewayFetch(path: string, init: RequestInit = {}) {
     ? await (await import("@/lib/places-throttle.server")).throttledFetch(url, { ...init, headers }, cacheKey)
     : await fetch(url, { ...init, headers });
   if (!res.ok) {
-    const body = await res.clone().text().catch(() => "");
-    console.error(`[Maps Gateway] ${res.status} ${path}`, body.slice(0, 300));
+    // Provider bodies and query strings may contain private addresses.
+    console.error("[Maps Gateway] request failed", res.status);
   }
   return res;
 }

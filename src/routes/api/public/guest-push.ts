@@ -23,6 +23,7 @@ const SubscribeSchema = z.object({
 
 const UnsubscribeSchema = z.object({
   action: z.literal("unsubscribe"),
+  keys: z.object({ p256dh: z.string().min(1).max(500), auth: z.string().min(1).max(500) }),
   sessionId: z.string().min(1).max(200),
   endpoint: z.string().url().max(2000),
 });
@@ -94,7 +95,9 @@ export const Route = createFileRoute("/api/public/guest-push")({
             .from("guest_push_subscriptions")
             .delete()
             .eq("endpoint", parsed.data.endpoint)
-            .eq("guest_session_id", parsed.data.sessionId);
+            .eq("guest_session_id", parsed.data.sessionId)
+            .eq("p256dh", parsed.data.keys.p256dh)
+            .eq("auth", parsed.data.keys.auth);
           return jsonResponse({ ok: true });
         }
 

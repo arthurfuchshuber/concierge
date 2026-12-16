@@ -16,54 +16,10 @@ import { resolveReservationIdentity } from "@/lib/reservation-identity";
 type AnyClient = { from: (table: string) => any; storage: any; rpc: any };
 
 const BUCKET = "reservation-records";
-// 15 min (16/12/2026, segurança): o link é uma chave ao portador e sobrevive à remoção do membro, então dura pouco.
-// Com 60 s o Safari mostrava [?] (403); a tela aberta renova os links a cada 4 min (ReservationRecords).
-const SIGN_TTL_SECONDS = 900;
-
-/**
- * URLS ASSINADAS ESTÁVEIS (03/10/2026: "as imagens demoram, deveria ser
- * instantâneo").
- *
- * Cada leitura da aba assinava tudo de novo, e uma assinatura nova é uma URL
- * nova — o navegador não reconhece como a mesma imagem e baixa de novo. Como a
- * aba relê a cada minuto, ao voltar para a aba e a cada aviso ao vivo, os
- * quadradinhos recarregavam sem parar. Aqui a URL de um arquivo é reaproveitada
- * enquanto ainda tiver folga de validade: mesma URL ⇒ cache do navegador ⇒
- * imagem na hora (e uma ida a menos ao storage).
- *
- * O cache é do processo (cada instância tem o seu); só guarda caminhos que o
- * chamador já checou que a pessoa pode ver, e some sozinho ao vencer.
- */
-const SIGNED_URL_CACHE = new Map<string, { url: string; expiresAt: number }>();
-const SIGNED_URL_MIN_REMAINING_MS = 5 * 60_000; // folga antes de pedir nova assinatura ao Storage
-const SIGNED_URL_CACHE_MAX = 5000;
-
-async function signPathsCached(supabase: AnyClient, paths: string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  const now = Date.now();
-  const missing: string[] = [];
-  for (const p of paths) {
-    const hit = SIGNED_URL_CACHE.get(p);
-    if (hit && hit.expiresAt - now > SIGNED_URL_MIN_REMAINING_MS) out.set(p, hit.url);
-    else missing.push(p);
-  }
-  if (missing.length === 0) return out;
-  const { data: signed } = await supabase.storage.from(BUCKET).createSignedUrls(missing, SIGN_TTL_SECONDS);
-  const expiresAt = now + SIGN_TTL_SECONDS * 1000;
-  for (const s of (signed ?? []) as Array<{ path: string | null; signedUrl: string | null }>) {
-    if (!s.path || !s.signedUrl) continue;
-    out.set(s.path, s.signedUrl);
-    SIGNED_URL_CACHE.set(s.path, { url: s.signedUrl, expiresAt });
-  }
-  if (SIGNED_URL_CACHE.size > SIGNED_URL_CACHE_MAX) {
-    for (const [k, v] of SIGNED_URL_CACHE) if (v.expiresAt <= now) SIGNED_URL_CACHE.delete(k);
-    // Ainda grande: descarta as mais antigas (Map preserva a ordem de inserção).
-    for (const k of SIGNED_URL_CACHE.keys()) {
-      if (SIGNED_URL_CACHE.size <= SIGNED_URL_CACHE_MAX) break;
-      SIGNED_URL_CACHE.delete(k);
-    }
-  }
-  return out;
+// All record views share revocable links; the serving route checks current access.
+async function recordMediaPaths(supabase: AnyClient, paths: string[], userId: string) {
+  const { reservationMediaLinks } = await import("@/lib/reservation-media.server");
+  return reservationMediaLinks(supabase, paths, userId);
 }
 
 /**
@@ -257,15 +213,7 @@ export const listReservationRecords = createServerFn({ method: "GET" })
     // Assina, de uma vez só, os paths que têm arquivo — mesmo padrão de
     // signPropertyImages (storage.server.ts): um lote em vez de N chamadas.
     const paths = list.filter((r) => r.storage_path).map((r) => r.storage_path as string);
-    const urlByPath = new Map<string, string>();
-    if (paths.length > 0) {
-      const { data: signed } = await supabase.storage
-        .from(BUCKET)
-        .createSignedUrls(paths, SIGN_TTL_SECONDS);
-      for (const s of (signed ?? []) as Array<{ path: string | null; signedUrl: string | null }>) {
-        if (s.path && s.signedUrl) urlByPath.set(s.path, s.signedUrl);
-      }
-    }
+    const urlByPath = await recordMediaPaths(supabase, paths, context.userId);
 
     // Status ATUAL das pendências geradas — lido da própria tabela `tasks`,
     // nunca copiado pra cá: concluir a pendência no Kanban tem que refletir
@@ -1782,7 +1730,7 @@ export const listAccountRecords = createServerFn({ method: "GET" })
       }
     }
     const paths = Array.from(new Set([...coverPaths, ...extraPaths])).slice(0, MAX_SIGNED);
-    const urlByPath = await signPathsCached(supabase, paths);
+    const urlByPath = await recordMediaPaths(supabase, paths, context.userId);
 
     const providersByProp = new Map<string, string[]>();
     if (usedPropIds.length > 0) {

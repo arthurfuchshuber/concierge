@@ -571,7 +571,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "compilar_dossie_disputa",
       description:
-        "Compila (SÓ LEITURA) o dossiê de disputa de UMA estadia: fotos/vídeos do check-in e do check-out/limpeza (com link temporário de 1 hora), anotações da equipe, pendências, despesas do imóvel no período da estadia e um rascunho para a Central de Resolução do Airbnb. Aponta lacunas (ex.: sem foto de check-in). Não envia nada ao Airbnb. Use `reservas_do_imovel` para achar o id da reserva.",
+        "Compila (SÓ LEITURA) o dossiê de disputa de UMA estadia: fotos/vídeos do check-in e do check-out/limpeza (com link temporário que confere o acesso atual), anotações da equipe, pendências, despesas do imóvel no período da estadia e um rascunho para a Central de Resolução do Airbnb. Aponta lacunas (ex.: sem foto de check-in). Não envia nada ao Airbnb. Use `reservas_do_imovel` para achar o id da reserva.",
       parameters: schema(
         {
           reservationId: { type: "string", description: "Id da reserva." },
@@ -633,19 +633,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         const paths = rows
           .filter((r) => r.storage_path && (r.kind === "photo" || r.kind === "video"))
           .map((r) => r.storage_path as string);
-        const urlByPath = new Map<string, string>();
-        if (paths.length) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const storage = (ctx.supabase as any).storage;
-          const { data: signed } = await storage
-            .from("reservation-records")
-            .createSignedUrls(paths, 15 * 60); // 15 min: link repassado expira logo
-          for (const s of (signed ?? []) as Array<{
-            path: string | null;
-            signedUrl: string | null;
-          }>)
-            if (s.path && s.signedUrl) urlByPath.set(s.path, s.signedUrl);
-        }
+        const { reservationMediaLinks } = await import("@/lib/reservation-media.server");
+        const urlByPath = await reservationMediaLinks(db, paths, ctx.userId);
         const dossie = buildDisputeDossier({
           propertyName: (prop.data as { name: string | null } | null)?.name ?? "Imóvel",
           reservation: {

@@ -45,3 +45,9 @@
 - [x] Reject unsafe object keys in reservation merges, including new and retained branches; historical JSON inspection found no affected rows to repair.
 - [x] Remove rejected caller data from create/update manual-block diagnostics; regression tests added.
 - [x] Review guest daily-tip finding: signed property-scoped passes, verified reservation pass and active owner subscription already protect new paid generation; preserve guest access.
+
+## Selected security findings (16/12/2026, 13:57 UTC)
+- [x] Require push subscription keys for removal; omit Maps address queries and provider bodies from failure logs.
+- [x] Replace reservation/dispute media storage links with revocable links; every retrieval checks current property access.
+- [x] Claim single and bulk invitation resends atomically with a shared cooldown; preserve authorized team invitations.
+- [ ] Group-membership lookup and historical cleaning tampering: owner must apply the SQL supplied in chat; no schema changes applied automatically.

@@ -182,8 +182,10 @@ describe("security pass 5 (16/12/2026)", () => {
     expect(src).toContain("dono.p256dh !== b.keys.p256dh || dono.auth !== b.keys.auth");
     expect(guard).toBeLessThan(src.indexOf('{ onConflict: "endpoint" }'));
   });
-  it("reservation file links last 15 minutes and the open window renews them", () => {
-    expect(read("src/lib/reservation-records.functions.ts")).toContain("const SIGN_TTL_SECONDS = 900;");
+  it("reservation file links recheck access and the open window renews them", () => {
+    const src = read("src/lib/reservation-records.functions.ts");
+    expect(src).toContain("reservationMediaLinks(supabase, paths, userId)");
+    expect(src).not.toContain("createSignedUrls(");
     expect(read("src/components/dashboard/ReservationRecords.tsx")).toContain("refetchInterval: open ? 4 * 60_000 : false");
   });
 });

@@ -52,6 +52,7 @@ import { Route as ApiPublicGuideChatRouteImport } from './routes/api/public/guid
 import { Route as ApiPublicGuideChatUploadRouteImport } from './routes/api/public/guide-chat-upload'
 import { Route as ApiPublicGuideTranscribeRouteImport } from './routes/api/public/guide-transcribe'
 import { Route as ApiPublicPlacePhotoRouteImport } from './routes/api/public/place-photo'
+import { Route as ApiPublicReservationMediaRouteImport } from './routes/api/public/reservation-media'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
 import { Route as ApiPublicWebhookChannexReservasRouteImport } from './routes/api/public/webhook-channex-reservas'
 import { Route as GSlugIndexRouteImport } from './routes/g.$slug.index'
@@ -328,6 +329,12 @@ const ApiPublicPlacePhotoRoute = ApiPublicPlacePhotoRouteImport.update({
   path: '/api/public/place-photo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicReservationMediaRoute =
+  ApiPublicReservationMediaRouteImport.update({
+    id: '/api/public/reservation-media',
+    path: '/api/public/reservation-media',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicVersionRoute = ApiPublicVersionRouteImport.update({
   id: '/api/public/version',
   path: '/api/public/version',
@@ -614,6 +621,7 @@ export interface FileRoutesByFullPath {
   '/api/public/guide-chat-upload': typeof ApiPublicGuideChatUploadRoute
   '/api/public/guide-transcribe': typeof ApiPublicGuideTranscribeRoute
   '/api/public/place-photo': typeof ApiPublicPlacePhotoRoute
+  '/api/public/reservation-media': typeof ApiPublicReservationMediaRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/api/public/webhook-channex-reservas': typeof ApiPublicWebhookChannexReservasRoute
   '/g/$slug/app.webmanifest': typeof GSlugAppDotwebmanifestRoute
@@ -698,6 +706,7 @@ export interface FileRoutesByTo {
   '/api/public/guide-chat-upload': typeof ApiPublicGuideChatUploadRoute
   '/api/public/guide-transcribe': typeof ApiPublicGuideTranscribeRoute
   '/api/public/place-photo': typeof ApiPublicPlacePhotoRoute
+  '/api/public/reservation-media': typeof ApiPublicReservationMediaRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/api/public/webhook-channex-reservas': typeof ApiPublicWebhookChannexReservasRoute
   '/g/$slug/app.webmanifest': typeof GSlugAppDotwebmanifestRoute
@@ -787,6 +796,7 @@ export interface FileRoutesById {
   '/api/public/guide-chat-upload': typeof ApiPublicGuideChatUploadRoute
   '/api/public/guide-transcribe': typeof ApiPublicGuideTranscribeRoute
   '/api/public/place-photo': typeof ApiPublicPlacePhotoRoute
+  '/api/public/reservation-media': typeof ApiPublicReservationMediaRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/api/public/webhook-channex-reservas': typeof ApiPublicWebhookChannexReservasRoute
   '/g/$slug/app.webmanifest': typeof GSlugAppDotwebmanifestRoute
@@ -876,6 +886,7 @@ export interface FileRouteTypes {
     | '/api/public/guide-chat-upload'
     | '/api/public/guide-transcribe'
     | '/api/public/place-photo'
+    | '/api/public/reservation-media'
     | '/api/public/version'
     | '/api/public/webhook-channex-reservas'
     | '/g/$slug/app.webmanifest'
@@ -960,6 +971,7 @@ export interface FileRouteTypes {
     | '/api/public/guide-chat-upload'
     | '/api/public/guide-transcribe'
     | '/api/public/place-photo'
+    | '/api/public/reservation-media'
     | '/api/public/version'
     | '/api/public/webhook-channex-reservas'
     | '/g/$slug/app.webmanifest'
@@ -1048,6 +1060,7 @@ export interface FileRouteTypes {
     | '/api/public/guide-chat-upload'
     | '/api/public/guide-transcribe'
     | '/api/public/place-photo'
+    | '/api/public/reservation-media'
     | '/api/public/version'
     | '/api/public/webhook-channex-reservas'
     | '/g/$slug/app.webmanifest'
@@ -1123,6 +1136,7 @@ export interface RootRouteChildren {
   ApiPublicGuideChatUploadRoute: typeof ApiPublicGuideChatUploadRoute
   ApiPublicGuideTranscribeRoute: typeof ApiPublicGuideTranscribeRoute
   ApiPublicPlacePhotoRoute: typeof ApiPublicPlacePhotoRoute
+  ApiPublicReservationMediaRoute: typeof ApiPublicReservationMediaRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
   ApiPublicWebhookChannexReservasRoute: typeof ApiPublicWebhookChannexReservasRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
@@ -1456,6 +1470,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/place-photo'
       fullPath: '/api/public/place-photo'
       preLoaderRoute: typeof ApiPublicPlacePhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/reservation-media': {
+      id: '/api/public/reservation-media'
+      path: '/api/public/reservation-media'
+      fullPath: '/api/public/reservation-media'
+      preLoaderRoute: typeof ApiPublicReservationMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/version': {
@@ -1895,6 +1916,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicGuideChatUploadRoute: ApiPublicGuideChatUploadRoute,
   ApiPublicGuideTranscribeRoute: ApiPublicGuideTranscribeRoute,
   ApiPublicPlacePhotoRoute: ApiPublicPlacePhotoRoute,
+  ApiPublicReservationMediaRoute: ApiPublicReservationMediaRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,
   ApiPublicWebhookChannexReservasRoute: ApiPublicWebhookChannexReservasRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,

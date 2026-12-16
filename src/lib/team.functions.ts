@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { inviteResendDue } from "@/lib/invite-resend";
 
 // Members of my account (I'm the owner)
 const ScopeInput = z.object({ accountOwnerId: z.string().uuid().optional() }).optional();
@@ -111,7 +112,8 @@ export const inviteTeamMember = createServerFn({ method: "POST" })
       .select("id", { count: "exact", head: true })
       .eq("owner_id", ownerId)
       .gte("created_at", desde);
-    if ((recentes ?? 0) >= 20) {
+    if (recentes == null) throw new Error("Não foi possível validar o limite de convites.");
+    if (recentes >= 20) {
       throw new Error("Limite de 20 convites em 24 horas atingido. Tente novamente amanhã.");
     }
     // Assinatura ativa: atendentes ilimitados.
@@ -191,7 +193,7 @@ export const resendTeamInvite = createServerFn({ method: "POST" })
     await requireOutboundEmailAuthority(supabase, userId, ownerId);
     const { data: inv, error } = await supabase
       .from("account_member_invites")
-      .select("id, email, status, expires_at, invited_by")
+      .select("id, email, status, expires_at, invited_by, updated_at")
       .eq("id", data.inviteId)
       .eq("owner_id", ownerId)
       .maybeSingle();
@@ -201,13 +203,23 @@ export const resendTeamInvite = createServerFn({ method: "POST" })
       throw new Error("Somente quem criou o convite ou o titular pode reenviá-lo.");
     }
     if (inv.status !== "pending") throw new Error("Este convite não está mais pendente.");
+    // Claim atomically: simultaneous requests cannot both dispatch the invitation.
+    if (!inviteResendDue(inv.updated_at, Date.now())) {
+      throw new Error("Aguarde uma hora antes de reenviar este convite.");
+    }
+
     // Refresh expiration to give the recipient another 7 days
     const newExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    await supabase
+    const { data: claimed, error: claimError } = await supabase
       .from("account_member_invites")
-      .update({ expires_at: newExpiry })
+      .update({ expires_at: newExpiry, updated_at: new Date().toISOString() })
       .eq("id", inv.id)
-      .eq("owner_id", ownerId);
+      .eq("owner_id", ownerId)
+      .eq("status", "pending")
+      .eq("updated_at", inv.updated_at)
+      .select("id")
+      .maybeSingle();
+    if (claimError || !claimed) throw new Error("Este convite já foi reenviado. Tente mais tarde.");
     const { data: inviter } = await supabase
       .from("profiles")
       .select("full_name, trade_name")
@@ -310,10 +322,7 @@ export const resendAllPendingInvites = createServerFn({ method: "POST" })
     // um e-mail por hora (o envio e a criação atualizam `updated_at`) e uma rodada
     // envia no máximo RESEND_ALL_MAX; o remetente da conta não vira disparador em laço.
     const cutoff = Date.now() - RESEND_COOLDOWN_MS;
-    const due = eligible.filter((inv) => {
-      const t = Date.parse(String(inv.updated_at ?? ""));
-      return !Number.isFinite(t) || t <= cutoff;
-    });
+    const due = eligible.filter((inv) => inviteResendDue(inv.updated_at, cutoff + RESEND_COOLDOWN_MS));
     const invites = due.slice(0, RESEND_ALL_MAX);
     const skipped = eligible.length - invites.length;
 
@@ -332,11 +341,17 @@ export const resendAllPendingInvites = createServerFn({ method: "POST" })
     for (const inv of invites ?? []) {
       const email = inv.email as string;
       try {
-        await supabase
+        const { data: claimed, error: claimError } = await supabase
           .from("account_member_invites")
-          .update({ expires_at: newExpiry })
+          .update({ expires_at: newExpiry, updated_at: new Date().toISOString() })
           .eq("id", inv.id as string)
-          .eq("owner_id", ownerId);
+          .eq("owner_id", ownerId)
+          .eq("status", "pending")
+          .eq("updated_at", inv.updated_at)
+          .select("id")
+          .maybeSingle();
+        if (claimError) throw new Error("Não foi possível reservar o reenvio.");
+        if (!claimed) continue;
         const existingUserId = await findUserIdByEmail(email);
         await sendAccountInviteEmail(email, inviterName, {
           existingUser: !!existingUserId,
