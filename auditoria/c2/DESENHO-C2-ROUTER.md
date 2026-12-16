@@ -3,6 +3,8 @@
 16/12/2026. Base: main 3b252096 (C.1 executada). Decisões (a)–(d) do GPT: `parecer-gpt-C2-decisoes.txt`.
 Nada aqui liga em produção. Tudo fica atrás de chaves desligadas, sem migration e sem trocar o modelo efetivo.
 
+**Precedência (revisão 3).** As seções B1–B6 já estão alinhadas aos ajustes AJ-01 a AJ-08. Se sobrar qualquer divergência entre B1–B6 e a seção "Revisão 2", prevalece a Revisão 2; os critérios da revisão 1 que ela substitui estão revogados.
+
 ## 0. Onde o router entra
 
 | IA | Hoje | Com o router (chave ligada) |
@@ -38,13 +40,13 @@ Só números e categorias fechadas, nunca o texto da conversa no rastro.
 - **Forte** (Astra de saída): Guest `incidente|conflito` (comportamento atual preservado); Operational `analitica` com `contextTokens > 60k`. Pedido de ação (`acao`) **não** é forte sozinho: soma risco (ressalva do GPT).
 
 **B2.2 Sinais de execução (fronteira, só Operational)**, em pontos:
-- **Falha de planejamento**: resposta vazia com ferramentas já usadas (+3); passos ≥ metade de `maxSteps` sem resposta (+2); a mesma ferramenta com os mesmos argumentos pedida de novo, ou seja, acerto do cache (+2, sinal de laço).
-- **Dependência**: 3 rodadas seguidas de ferramentas em que cada uma usa resultado da anterior (+2; aproximação: rodadas consecutivas com ferramentas diferentes).
+- **Falha de planejamento**: resposta vazia com ferramentas já usadas (+3); passos ≥ metade de `maxSteps` sem resposta (+2); `repeticao_efetiva` (+2): a mesma chamada (nome + argumentos) pedida pela 3ª vez no turno depois de respondida. Pedir de novo uma vez (acerto do cache) vale 0, porque é reuso legítimo (AJ-02).
+- **Dependência comprovada** (+2): algum argumento de uma rodada posterior contém um valor que veio no RESULTADO de uma rodada anterior e não estava na mensagem do usuário nem no contexto inicial (comparação exata, critérios do AJ-02). Rodadas seguidas sem essa prova, mesmo com ferramentas diferentes, ficam registradas como `sequencia` com **0 pontos**. Não existe aproximação por rodadas consecutivas.
 - **Peso das ferramentas**: metadado `weight` (0–2) por ferramenta. Agregadas e analíticas valem 2 (`consultar_danos_portfolio`, `exportar_*`, consultas de portfólio inteiro); leitura simples 0; `preparar_*` 1 (risco). Soma por turno, teto de 4.
 - **Ambiguidade**: resultado normalizado com `codigo: "indeterminado"` ou mais de um candidato (`candidatos.length > 1`, convenção já usada pelo casamento de imóvel) (+1).
 - **Contexto**: `contextTokens > 60k` (+2).
 - **Falhas recuperáveis** já vistas no turno (+1 cada, teto 2).
-- **Escala** quando a soma for ≥ 4 E o orçamento restante for ≥ 25 s (a chamada do Astra precisa caber).
+- **Escala** quando a soma for ≥ 4 E `callTimeoutMs() ≥ 25 s` (a chamada do Astra precisa caber; AJ-03).
 
 Os pesos ficam numa tabela exportada (`ROUTER_WEIGHTS`) para a C.3 calibrar sem mudar código.
 
@@ -52,23 +54,23 @@ Os pesos ficam numa tabela exportada (`ROUTER_WEIGHTS`) para a C.3 calibrar sem 
 
 - O router devolve `{ model, level }`, nunca o esforço nativo. O adaptador traduz (`levels.ts`). `max` nunca chega ao Gemini.
 - Nível por categoria (Operational): `trivial`→L0, `lookup`→L2, `informativa`→L3, `analitica|acao`→L4 (a mesma escada de hoje, lida como nível). A política por etapa da 7.2.2 continua por cima (leituras em L2, síntese no nível original), agora expressa em níveis.
-- Guest: o nível continua `auto` (elasticidade nativa do Gemini, decisão de 02/12) e o Astra sobe com `auto` também. Nada muda no esforço da Guest.
-- Orçamento: escalonamento só se `remainingMs ≥ ESCALATE_MIN_MS` (25 s). O router nunca estende o prazo do turno.
+- Guest: o nível continua `auto` (elasticidade nativa do Gemini, decisão de 02/12): nenhum esforço é enviado, nem ao Gemini nem ao Astra (AJ-07). Nada muda no esforço da Guest.
+- Orçamento: o Astra, na rota inicial ou no escalonamento, só se `callTimeoutMs() ≥ ESCALATE_MIN_MS` (25 s); sem isso, o Gemini assume ou o turno fecha como no AJ-03. O router nunca estende o prazo do turno.
 
 ## B4 — Continuidade e transferência
 
 - **Operational**: a troca acontece entre chamadas, no mesmo estado neutro do `runToolAgent` (mensagens, chamadas e resultados). Ferramenta já executada nunca repete (o cache do turno continua valendo). O esquema de cada ferramenta segue o modelo da vez (`tool-schema.ts`).
 - **Guest**: a troca acontece entre tentativas da cadeia (a decisão inicial e a nova tentativa depois de bloqueio corrigível). O prompt composto é o mesmo, então não há estado de ferramenta a transferir entre tentativas, já que cada tentativa refaz a geração inteira, como hoje.
-- **Sinal de planejamento na Guest**: bloqueio corrigível da 1ª tentativa no Gemini, com orçamento restante, manda a 2ª ao Astra. Hoje a 2ª tentativa repete o mesmo modelo.
+- **Sinal de planejamento na Guest**: bloqueio corrigível da 1ª tentativa no Gemini, ou seja `retryReason(outcome)` não nulo, com orçamento `remainingMs() ≥ max(retryMinMs, 25 s)`, manda a 2ª ao Astra. D9, guard, escopo, autoridade, segurança, custo, cancelamento e falha técnica nunca escalam (AJ-04). Hoje a 2ª tentativa repete o mesmo modelo.
 
 ## B5 — Resiliência e proteção (`router/breaker.ts`)
 
 - Circuito em memória do Worker, por fornecedor (`google`, `openai`), com estados `closed`, `open` e `half_open`.
-- Abre com 3 falhas recuperáveis seguidas (A3: rede, 429, 5xx, prazo), ou com 50% de falha em pelo menos 6 chamadas na janela de 60 s.
-- Fica aberto 30 s e depois passa a `half_open`, que deixa passar UMA chamada de prova por vez (trava `probeInFlight` com validade de 20 s). Sucesso fecha o circuito; falha reabre.
+- Conta 1 evento por chamada ao provedor. Abre com 3 falhas elegíveis seguidas (A3: rede, 429, 5xx, prazo da chamada; não contam cancelamento, 400/422, autenticação, crédito, 404, resposta inválida ou truncada), ou com 50% de falha em pelo menos 6 chamadas na janela móvel de 60 s (AJ-05).
+- Fica aberto 30 s e depois passa a `half_open`, que deixa passar UMA chamada de prova por vez: a vaga é tomada de forma síncrona em `available()`, vale 20 s e é liberada no `finally` (cancelamento libera sem contar). Sucesso fecha o circuito; falha reabre.
 - Estado expira em 10 min sem uso (TTL).
 - Efeito:
-  - Primário aberto: o turno começa no outro modelo, registrado como `breaker_open`.
+  - Rota inicial: tabela do AJ-01 (os dois circuitos consultados; os dois indisponíveis = falha técnica explícita).
   - Escalonamento para um modelo aberto: não acontece.
   - Reserva da A3 para um modelo aberto: não acontece, e o erro original sobe.
 - Não é global, não é autorização e não é persistido. Cada evento de abrir, bloquear, provar ou fechar vai ao log `[ai-router]` sem conteúdo.
@@ -77,9 +79,9 @@ Os pesos ficam numa tabela exportada (`ROUTER_WEIGHTS`) para a C.3 calibrar sem 
 ## B6 — Telemetria e governança
 
 - **Operational**: `meta.turn.route` no histórico (jsonb já existente, sem migration):
-  - `{ v, primary, initial: { model, level, category, reason }, decisions: [{ step, from, to, kind: "escalate|return|reserve|breaker", reasonCodes, score }], breaker: [...] }`
+  - `{ v: "c2.v1", correlationId: questionId, primary, initial: { model, level, category, reason }, decisions: [{ step, from, to, kind: "escalate|return|reserve|breaker", reasonCodes, score }] (≤ 4), breaker: [...] (≤ 4) }`, mesclado em `meta.turn` sem apagar campos, teto de 2 KB (AJ-06).
   - O custo por modelo já vai ao livro de custos, chamada a chamada.
-- **Guest**: sem coluna jsonb em `guest_ai_turns`. A decisão vai ao log estruturado `[guest-ai-router]` (ids, modelo, motivo, sem texto) e o modelo de cada chamada já está no livro de custos. Coluna persistida exigiria migration: proponho como decisão do titular para a C.3, não agora.
+- **Guest**: sem coluna jsonb em `guest_ai_turns`. A decisão vai ao log estruturado `[guest-ai-router]` (`turnId` = `suggestionId`, `attempt`, modelo, motivo, sem texto; AJ-06) e o modelo de cada chamada já está no livro de custos. Coluna persistida exigiria migration: proponho como decisão do titular para a C.3, não agora.
 - Explicabilidade: cada decisão lista os códigos de sinal que somaram (por exemplo `["falha_planejamento","peso_ferramentas"]`) e a pontuação.
 
 ## Testes (aceite da C.2)
