@@ -47,6 +47,8 @@ export class TurnTrace {
   effort: string | null = null;
   /** 7.2.10-A2: laço que respondeu, só quando NÃO é o antigo (ausente no rastro = laço antigo). */
   engine: string | null = null;
+  /** 7.2.10-A3: trocas para o modelo reserva (de, para, motivo, passo); ausente no rastro quando não houve. */
+  readonly reserveSwitches: Array<{ from: string; to: string; reason: string; step: number }> = [];
   model: string | null = null;
   knowledgeMs: number | null = null;
   readonly modelCalls: ModelCallTrace[] = [];
@@ -108,6 +110,7 @@ export class TurnTrace {
       totalMs: this.elapsedMs(),
       effort: this.effort,
       ...(this.engine ? { engine: this.engine } : {}),
+      ...(this.reserveSwitches.length ? { reserveSwitches: this.reserveSwitches } : {}),
       model: this.model,
       knowledgeMs: this.knowledgeMs,
       modelCalls: this.modelCalls,

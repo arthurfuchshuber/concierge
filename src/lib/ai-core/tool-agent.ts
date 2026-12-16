@@ -16,14 +16,19 @@ import type { LlmMessage, LlmToolCall, LlmToolSpec } from "./contracts";
 import type { ModelSpec } from "./catalog";
 import type { ClassifiedError } from "./errors";
 import type { AgentLlmProvider, AgentProviderRequest, RawUsage } from "./providers/types";
+import { levelFromLegacyEffort, providerEffort } from "./levels";
+import { reserveReasonFor, type ReserveReason, type ReserveSwitch } from "./reserve";
+import { toGeminiToolSchema } from "./tool-schema";
 
 export type ToolAgentEffort = "auto" | "low" | "medium" | "high" | "xhigh" | "max";
 
 export interface ToolAgentTool {
   name: string;
   description: string;
-  /** Esquema já pronto para o provedor (o chamador aplica o contrato estrito quando `strictTools`). */
+  /** Esquema declarado pela ferramenta (o formato do Gemini é derivado dele, `tool-schema.ts`). */
   parameters: Record<string, unknown>;
+  /** Esquema já no contrato estrito da OpenAI (o chamador aplica `toStrictSchema`). Ausente = `parameters`. */
+  strictParameters?: Record<string, unknown>;
   execute: (args: Record<string, unknown>) => Promise<unknown>;
 }
 
@@ -66,23 +71,39 @@ export interface ToolAgentParams {
   instructions: string;
   messages: readonly LlmMessage[];
   tools: readonly ToolAgentTool[];
-  /** Envia as ferramentas no contrato estrito da OpenAI (`strict: true`). */
+  /** Envia as ferramentas no contrato estrito da OpenAI (`strict: true`) quando o modelo é servido por `responses`. */
   strictTools?: boolean;
+  /**
+   * 7.2.10-A3: modelo reserva (Astra <-> Flash). Só entra em falha recuperável do provedor (`reserve.ts`) ou prazo
+   * da chamada estourado com orçamento restante; a troca vale para o resto do turno e reaproveita o MESMO estado
+   * neutro (ferramenta já executada nunca roda de novo). Ausente = sem reserva (comportamento da A2).
+   */
+  reserve?: ModelSpec;
+  /** Cada troca para o reserva (rastro do turno). */
+  onReserve?: (s: ReserveSwitch) => void;
+  /**
+   * Falha que NÃO é do provedor mas chega ao transporte como erro de rede (ex.: o livro de custos recusou abrir a
+   * tentativa, orçamento diário esgotado). `true` = nunca trocar de modelo por ela.
+   */
+  blockReserve?: () => boolean;
   maxSteps?: number;
   /** Ausente = `max` (padrão do Assistente do Painel, igual ao agente antigo). */
   reasoningEffort?: ToolAgentEffort;
   signal?: AbortSignal;
   onTextDelta?: (delta: string, step: number) => void;
   onModelCall?: (call: ToolAgentCallTiming) => void;
-  /** Consumo de CADA chamada ao modelo, na ordem (quem chama soma e precifica). */
-  onUsage?: (usage: RawUsage | null) => void;
+  /** Consumo de CADA chamada ao modelo, na ordem, com o modelo que a atendeu (quem chama soma e precifica). */
+  onUsage?: (usage: RawUsage | null, model: string) => void;
   orchestration?: ToolAgentOrchestration;
 }
 
 export interface ToolAgentRun {
   text: string;
   toolCalls: ToolAgentToolCall[];
+  /** Modelo que deu a última resposta (o reserva, se houve troca). */
   model: string;
+  /** Trocas para o reserva neste turno (vazio = nenhuma). */
+  reserveSwitches?: ReserveSwitch[];
   steps: number;
   stop?: ToolAgentStop | null;
   partial?: boolean;
@@ -113,18 +134,58 @@ export const FINAL_SUMMARY_INSTRUCTIONS =
 
 type Effort = AgentProviderRequest["reasoningEffort"];
 const toProviderEffort = (e: string | undefined): Effort => (e === undefined ? "max" : (e as Effort));
+const NATIVE = new Set(["low", "medium", "high", "xhigh", "max"]);
+
+/**
+ * Esforço para o modelo que vai atender. No modelo titular vai o esforço pedido, sem tradução (igual à A2). No
+ * reserva de OUTRO fornecedor, o esforço é lido como nível abstrato (L0..L4) e traduzido para o que esse
+ * fornecedor aceita (`levels.ts`): `max`/`xhigh` nunca chegam ao Gemini.
+ */
+export function effortFor(target: ModelSpec, primary: ModelSpec, effort: Effort): Effort {
+  if (target.vendor === primary.vendor || effort === "auto" || effort === "none") return effort;
+  if (!NATIVE.has(effort)) return effort;
+  const native = effort === "xhigh" ? "max" : (effort as "low" | "medium" | "high" | "max");
+  return providerEffort(target.vendor, levelFromLegacyEffort(native)) as Effort;
+}
 
 export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRun> {
-  const model = params.spec.id;
+  const primary = params.spec;
+  let active = primary;
+  const reserveSwitches: ReserveSwitch[] = [];
   const orch = params.orchestration;
   const signal = params.signal;
   const toolMap = new Map(params.tools.map((t) => [t.name, t]));
-  const toolSpecs: LlmToolSpec[] = params.tools.map((t) => ({
-    name: t.name,
-    description: t.description,
-    parameters: t.parameters,
-    ...(params.strictTools ? { strict: true } : {}),
-  }));
+  const specsFor = (target: ModelSpec): LlmToolSpec[] =>
+    params.tools.map((t) =>
+      target.wire === "responses"
+        ? {
+            name: t.name,
+            description: t.description,
+            parameters: t.strictParameters ?? t.parameters,
+            ...(params.strictTools ? { strict: true } : {}),
+          }
+        : { name: t.name, description: t.description, parameters: toGeminiToolSchema(t.parameters) as Record<string, unknown> },
+    );
+  const toolSpecsBy = new Map<string, LlmToolSpec[]>();
+  const toolSpecs = (target: ModelSpec) => {
+    let v = toolSpecsBy.get(target.id);
+    if (!v) toolSpecsBy.set(target.id, (v = specsFor(target)));
+    return v;
+  };
+  /** Troca para o reserva (uma vez por turno). `false` = não há reserva disponível. */
+  const switchToReserve = (reason: ReserveReason, step: number): boolean => {
+    const r = params.reserve;
+    if (!r || active !== primary || r.id === primary.id || !r.supportsTools) return false;
+    const sw: ReserveSwitch = { from: primary.id, to: r.id, reason, step };
+    active = r;
+    reserveSwitches.push(sw);
+    try {
+      params.onReserve?.(sw);
+    } catch {
+      /* registro nunca derruba o turno */
+    }
+    return true;
+  };
   const system: LlmMessage = { role: "system", content: params.instructions };
   const conversation: LlmMessage[] = [...params.messages];
 
@@ -140,7 +201,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         params.onModelCall?.({
           step,
           final,
-          model,
+          model: active.id,
           ms: Date.now() - t0,
           ok,
           inputTokens: u?.inputTokens ?? null,
@@ -162,32 +223,59 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     }
   };
 
-  /** Uma chamada ao provedor. Erro classificado vira exceção; o consumo cobrado na falha também é informado. */
+  /**
+   * Uma chamada ao modelo ativo. Erro classificado vira exceção; o consumo cobrado na falha também é informado.
+   * Falha recuperável do provedor ANTES de qualquer texto chegar à tela troca para o reserva e repete a MESMA
+   * chamada (mesmo estado neutro, mesmo sinal: nunca alonga o prazo nem repete ferramenta).
+   */
   const call = async (
+    step: number,
     instructions: string,
     effort: Effort,
     toolChoice: "auto" | "none",
     callSignal: AbortSignal,
     onDelta?: (d: string) => void,
   ) => {
-    const req: AgentProviderRequest = {
-      spec: params.spec,
-      messages: [{ ...system, content: instructions }, ...conversation],
-      maxOutputTokens: null,
-      reasoningEffort: effort,
-      responseFormat: "text",
-      temperature: null,
-      ...(toolSpecs.length ? { tools: toolSpecs, toolChoice } : {}),
-      maxToolCalls: AGENT_MAX_TOOL_CALLS,
-      ...(onDelta ? { onTextDelta: onDelta } : {}),
-    };
-    const outcome = await params.provider.complete(req, callSignal);
-    if (outcome.kind === "error") {
-      if (outcome.usage) params.onUsage?.(outcome.usage);
-      throw new ToolAgentProviderError(outcome.error);
+    for (;;) {
+      const target = active;
+      let streamed = false;
+      const specs = toolSpecs(target);
+      const req: AgentProviderRequest = {
+        spec: target,
+        messages: [{ ...system, content: instructions }, ...conversation],
+        maxOutputTokens: null,
+        reasoningEffort: effortFor(target, primary, effort),
+        responseFormat: "text",
+        temperature: null,
+        ...(specs.length ? { tools: specs, toolChoice } : {}),
+        maxToolCalls: AGENT_MAX_TOOL_CALLS,
+        ...(onDelta
+          ? {
+              onTextDelta: (d: string) => {
+                streamed = true;
+                onDelta(d);
+              },
+            }
+          : {}),
+      };
+      const outcome = await params.provider.complete(req, callSignal);
+      if (outcome.kind === "error") {
+        if (outcome.usage) params.onUsage?.(outcome.usage, target.id);
+        const reason = reserveReasonFor(outcome.error.code);
+        if (reason && !streamed && !callSignal.aborted && !params.blockReserve?.() && switchToReserve(reason, step)) continue;
+        throw new ToolAgentProviderError(outcome.error);
+      }
+      params.onUsage?.(outcome.usage, target.id);
+      // formato sem fluxo (chat do Gemini): a tela recebe o texto inteiro de uma vez, no mesmo índice da chamada
+      if (onDelta && !streamed && outcome.text) {
+        try {
+          onDelta(outcome.text);
+        } catch {
+          /* quem escuta pode ter ido embora */
+        }
+      }
+      return outcome;
     }
-    params.onUsage?.(outcome.usage);
-    return outcome;
   };
 
   const maxSteps = params.maxSteps ?? 5;
@@ -210,9 +298,12 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     allowRetry: boolean,
   ) => {
     let current = effort;
+    let reserveOnRetry = false;
     for (let attempt = 0; ; attempt += 1) {
       const limit = orch!.budget.callTimeoutMs();
       if (limit === null) throw new BudgetStop("sem_tempo");
+      // A3 (ajuste do GPT): a troca por prazo só é efetivada quando há orçamento para a nova chamada de fato
+      if (reserveOnRetry) switchToReserve("timeout", step);
       const ctl = new AbortController();
       const onAbort = () => ctl.abort();
       if (signal?.aborted) ctl.abort();
@@ -224,17 +315,33 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
       }, limit);
       streamSeq += 1;
       const seq = streamSeq;
+      let streamed = false;
       try {
         return await timed(
           step,
           final,
           () =>
-            call(instructions, toProviderEffort(current), toolChoice, ctl.signal, params.onTextDelta ? (d) => params.onTextDelta?.(d, seq) : undefined),
+            call(
+              step,
+              instructions,
+              toProviderEffort(current),
+              toolChoice,
+              ctl.signal,
+              params.onTextDelta
+                ? (d) => {
+                    streamed = true;
+                    params.onTextDelta?.(d, seq);
+                  }
+                : undefined,
+            ),
           { effort: current, isTimedOut: () => timedOut },
         );
       } catch (err) {
         if (!timedOut || signal?.aborted) throw err;
         if (!allowRetry || attempt >= 1) throw new BudgetStop("chamada_lenta");
+        // A3: prazo estourado = a repetição vai ao reserva, no esforço de repetição, só se NENHUM texto chegou à tela
+        // nesta tentativa (senão a repetição fica no mesmo modelo, como na 7.2.2, e a tela descarta pelo índice novo).
+        reserveOnRetry = !streamed;
         current = orch!.policy.retryEffort(current);
       } finally {
         clearTimeout(timer);
@@ -265,7 +372,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     } else {
       const s = steps;
       outcome = await timed(s, false, () =>
-        call(params.instructions, toProviderEffort(params.reasoningEffort), "auto", signal ?? neverAbort, params.onTextDelta ? (d) => params.onTextDelta?.(d, s) : undefined),
+        call(s, params.instructions, toProviderEffort(params.reasoningEffort), "auto", signal ?? neverAbort, params.onTextDelta ? (d) => params.onTextDelta?.(d, s) : undefined),
       );
     }
 
@@ -339,7 +446,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     if (stop || (!text && lastEndedWithTools)) {
       stop ??= "passos";
       text = (await closingCall(orch.partialInstructions, "low")) ?? "";
-      return { text, toolCalls, model, steps, stop, partial: true, synthesis: null };
+      return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), steps, stop, partial: true, synthesis: null };
     }
     const target = orch.policy.synthesisEffort;
     if (text && target && toolCalls.length > 0 && textEffort !== target) {
@@ -349,7 +456,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         synthesis = "done";
       } else synthesis = "skipped";
     }
-    return { text, toolCalls, model, steps, stop: null, partial: false, synthesis };
+    return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), steps, stop: null, partial: false, synthesis };
   }
 
   if (!text && lastEndedWithTools && !signal?.aborted) {
@@ -357,7 +464,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
       steps += 1;
       const finalStep = steps;
       const outcome = await timed(finalStep, true, () =>
-        call(params.instructions + FINAL_SUMMARY_INSTRUCTIONS, "low", "none", signal ?? neverAbort, params.onTextDelta ? (d) => params.onTextDelta?.(d, finalStep) : undefined),
+        call(finalStep, params.instructions + FINAL_SUMMARY_INSTRUCTIONS, "low", "none", signal ?? neverAbort, params.onTextDelta ? (d) => params.onTextDelta?.(d, finalStep) : undefined),
       );
       text = outcome.text.trim();
     } catch {
@@ -365,5 +472,5 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     }
   }
 
-  return { text, toolCalls, model, steps };
+  return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), steps };
 }
