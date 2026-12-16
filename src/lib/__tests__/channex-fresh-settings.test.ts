@@ -38,7 +38,7 @@ describe("sincronização de entidades usa as configurações frescas do canal",
   });
   it("reaplica no imóvel e nos fatos com as frescas e regrava raw_settings", () => {
     expect(src).toContain("const settings = fresh ?? rr?.raw_settings ?? {};");
-    expect(src).toContain("applyListingToProperty({ propertyId, listingId: lid, meta, settings, pub: null })");
+    expect(src).toContain("applyListingToProperty({ propertyId, listingId: lid, meta, settings: vigentes, pub: null })");
     expect(src).toContain("...(fresh ? { raw_settings: fresh } : {}),");
   });
 });

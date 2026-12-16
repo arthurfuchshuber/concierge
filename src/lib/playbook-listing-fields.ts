@@ -1,4 +1,4 @@
-import type { ListingPatch } from "@/lib/listing-writeback";
+import { effectiveListingSettings, LEAD_TIME_HOURS, MAX_DAYS_NOTICE, type FeeChargePeriod, type FeeChargeType, type ListingPatch } from "@/lib/listing-writeback";
 
 /** Editable projections of raw_settings, never independent property copies. */
 export const PLAYBOOK_LISTING_FIELDS = [
@@ -12,12 +12,149 @@ export const PLAYBOOK_LISTING_FIELDS = [
   { key: "estadia_maxima", label: "Estadia máxima (noites)", group: "availability", setting: "default_max_nights", kind: "integer" },
 ] as const;
 
+type Option = { value: string; label: string };
+/**
+ * Demais dados do anúncio que o Airbnb aceita receber (15/12/2026): taxas, caução, hóspedes incluídos, preparação
+ * entre reservas, antecedência, janela e reserva instantânea. Preço Básico e diárias NÃO entram: são da ferramenta
+ * de preços. `money` e `integer` são números inteiros; `choice` tem lista fechada; `text` é texto livre.
+ */
+export type ListingExtraField = { key: string; label: string; obs: string } & (
+  | { kind: "money"; source: "fee"; fee: string }
+  | { kind: "choice"; source: "fee"; fee: string; attr: "charge_period" | "charge_type"; options: Option[] }
+  | { kind: "money" | "integer"; source: "pricing"; setting: "guests_included" | "price_per_extra_person" }
+  | { kind: "choice"; source: "availability"; setting: "turnover_days" | "booking_lead_time" | "max_days_notice"; options: Option[] }
+  | { kind: "choice"; source: "booking"; setting: "instant_booking_allowed_category"; options: Option[] }
+  | { kind: "text"; source: "booking"; setting: "instant_book_welcome_message" }
+);
+
+const FEE_OBS = "Valor cobrado pelo anúncio no Airbnb. Editar aqui altera o anúncio; 0 remove a taxa. A IA deve informar só o que está escrito.";
+const leadLabel = (h: number) => (h === 0 ? "Sem antecedência (mesmo dia)" : h < 24 ? `${h} hora${h > 1 ? "s" : ""}` : h === 24 ? "1 dia" : `${h / 24} dias`);
+const windowLabel = (d: number) => (d === -1 ? "Sem limite" : d === 0 ? "Fechado para novas reservas" : d === 365 ? "12 meses" : `${d / 30} ${d === 30 ? "mês" : "meses"}`);
+
+export const PLAYBOOK_LISTING_EXTRA_FIELDS: ListingExtraField[] = [
+  { key: "taxa_de_limpeza", label: "Taxa de limpeza", kind: "money", source: "fee", fee: "PASS_THROUGH_CLEANING_FEE", obs: FEE_OBS },
+  { key: "taxa_de_limpeza_curta", label: "Taxa de limpeza para estadias curtas", kind: "money", source: "fee", fee: "PASS_THROUGH_SHORT_TERM_CLEANING_FEE", obs: FEE_OBS },
+  { key: "taxa_pet", label: "Taxa de pet", kind: "money", source: "fee", fee: "PASS_THROUGH_PET_FEE", obs: `${FEE_OBS} Só pode ser cobrada com "Animais de estimação" permitidos.` },
+  {
+    key: "taxa_pet_periodo", label: "Taxa de pet: cobrança", kind: "choice", source: "fee", fee: "PASS_THROUGH_PET_FEE", attr: "charge_period",
+    options: [{ value: "PER_BOOKING", label: "Por reserva" }, { value: "PER_NIGHT", label: "Por noite" }],
+    obs: "Se a taxa de pet é cobrada uma vez na reserva ou a cada noite.",
+  },
+  {
+    key: "taxa_pet_base", label: "Taxa de pet: por animal ou por grupo", kind: "choice", source: "fee", fee: "PASS_THROUGH_PET_FEE", attr: "charge_type",
+    options: [{ value: "PER_PET", label: "Por animal" }, { value: "PER_GROUP", label: "Uma vez para todos os animais" }],
+    obs: "Se a taxa de pet é multiplicada pela quantidade de animais.",
+  },
+  { key: "taxa_de_gestao", label: "Taxa de gestão", kind: "money", source: "fee", fee: "PASS_THROUGH_MANAGEMENT_FEE", obs: FEE_OBS },
+  { key: "taxa_de_condominio", label: "Taxa comunitária / condomínio", kind: "money", source: "fee", fee: "PASS_THROUGH_COMMUNITY_FEE", obs: FEE_OBS },
+  { key: "taxa_de_resort", label: "Taxa de resort", kind: "money", source: "fee", fee: "PASS_THROUGH_RESORT_FEE", obs: FEE_OBS },
+  { key: "taxa_de_roupa_de_cama", label: "Taxa de roupa de cama", kind: "money", source: "fee", fee: "PASS_THROUGH_LINEN_FEE", obs: FEE_OBS },
+  { key: "caucao", label: "Caução", kind: "money", source: "fee", fee: "PASS_THROUGH_SECURITY_DEPOSIT", obs: "Caução (depósito de segurança) do anúncio. Editar aqui altera o anúncio; 0 remove." },
+  { key: "hospedes_incluidos", label: "Hóspedes incluídos na diária", kind: "integer", source: "pricing", setting: "guests_included", obs: "Quantos hóspedes cabem na diária sem cobrança adicional. Editar aqui altera o anúncio." },
+  { key: "valor_por_hospede_extra", label: "Valor por hóspede adicional (por noite)", kind: "money", source: "pricing", setting: "price_per_extra_person", obs: "Cobrado por noite para cada hóspede além dos incluídos; 0 = sem cobrança. Em reais, o Airbnb só aceita a partir de R$ 29." },
+  {
+    key: "preparacao_entre_reservas", label: "Dias de preparação entre reservas", kind: "choice", source: "availability", setting: "turnover_days",
+    options: [{ value: "0", label: "Nenhum" }, { value: "1", label: "1 dia antes e depois" }, { value: "2", label: "2 dias antes e depois" }],
+    obs: "Dias que o Airbnb bloqueia sozinho antes e depois de cada reserva.",
+  },
+  {
+    key: "antecedencia_minima", label: "Antecedência mínima para reservar", kind: "choice", source: "availability", setting: "booking_lead_time",
+    options: LEAD_TIME_HOURS.map((h) => ({ value: String(h), label: leadLabel(h) })),
+    obs: "Quanto tempo antes da chegada o hóspede precisa reservar.",
+  },
+  {
+    key: "janela_de_reservas", label: "Reservas abertas até", kind: "choice", source: "availability", setting: "max_days_notice",
+    options: MAX_DAYS_NOTICE.map((d) => ({ value: String(d), label: windowLabel(d) })),
+    obs: "Até quanto tempo no futuro o calendário aceita reservas.",
+  },
+  {
+    key: "reserva_instantanea_para", label: "Reserva instantânea", kind: "choice", source: "booking", setting: "instant_booking_allowed_category",
+    options: [{ value: "everyone", label: "Para todos os hóspedes" }, { value: "well_reviewed_guests", label: "Só hóspedes bem avaliados" }],
+    obs: "Quem pode reservar na hora; os demais enviam pedido de reserva.",
+  },
+  { key: "mensagem_de_reserva", label: "Mensagem de reserva", kind: "text", source: "booking", setting: "instant_book_welcome_message", obs: "Mensagem que o hóspede lê e responde antes de confirmar a reserva. Editar aqui altera o anúncio." },
+];
+
+/** Linhas antigas (somente leitura) que as linhas editáveis acima substituem na tela. */
+export const LISTING_EXTRA_REPLACES = ["taxa_hospede_adicional"] as const;
+
 export function listingField(rowId: string) {
-  return PLAYBOOK_LISTING_FIELDS.find((f) => `f:${f.key}` === rowId);
+  return PLAYBOOK_LISTING_FIELDS.find((f) => `f:${f.key}` === rowId) ?? listingExtraField(rowId);
+}
+
+export function listingExtraField(rowId: string): ListingExtraField | undefined {
+  return PLAYBOOK_LISTING_EXTRA_FIELDS.find((f) => `f:${f.key}` === rowId);
+}
+
+const feeOf = (settings: unknown, type: string): Record<string, unknown> | null => {
+  const fees = asObject(asObject(settings)?.["pricing_setting"])?.["standard_fees"];
+  const hit = Array.isArray(fees) ? fees.find((f) => asObject(f)?.["fee_type"] === type) : null;
+  const fee = asObject(hit);
+  return fee && typeof fee["amount"] === "number" && fee["amount"] > 0 ? fee : null;
+};
+
+/** Valor cru (para o editor) de uma linha extra: número em texto, código da opção ou o próprio texto. Sem dado ⇒ "". */
+export function listingExtraRaw(settings: unknown, field: ListingExtraField): string {
+  const root = asObject(settings);
+  if (field.source === "fee") {
+    const fee = feeOf(settings, field.fee);
+    if (!fee) return "";
+    if (field.kind === "money") return String(fee["amount"]);
+    const def = field.attr === "charge_period" ? "PER_BOOKING" : "PER_GROUP";
+    return typeof fee[field.attr] === "string" ? String(fee[field.attr]) : def;
+  }
+  const group = field.source === "pricing" ? "pricing_setting" : field.source === "availability" ? "availability_rule" : "booking_setting";
+  let v = asObject(root?.[group])?.[field.setting];
+  if (field.source === "availability" && field.setting === "turnover_days" && asObject(v)) v = asObject(v)?.["days"];
+  if (field.kind === "text") return typeof v === "string" ? v : "";
+  if (field.kind === "choice") return typeof v === "number" || typeof v === "string" ? String(v) : "";
+  return typeof v === "number" && Number.isInteger(v) ? String(v) : "";
+}
+
+const brl = (n: number, currency: unknown) => {
+  const txt = n.toFixed(2).replace(".", ",");
+  const code = typeof currency === "string" && /^[A-Za-z]{3}$/.test(currency) ? currency.toUpperCase() : "BRL";
+  return code === "BRL" ? `R$ ${txt}` : `${code} ${txt}`;
+};
+
+/** Texto mostrado na linha (o cru vira "R$ 160,00 por reserva", o rótulo da opção etc.). */
+export function listingExtraText(settings: unknown, field: ListingExtraField): string {
+  const raw = listingExtraRaw(settings, field);
+  if (!raw) return "";
+  if (field.kind === "choice") return field.options.find((o) => o.value === raw)?.label ?? raw;
+  if (field.kind === "text" || field.kind === "integer") return raw;
+  const pricing = asObject(asObject(settings)?.["pricing_setting"]);
+  const currency = pricing?.["listing_currency"] ?? pricing?.["currency"];
+  if (field.source !== "fee") return Number(raw) === 0 ? "Sem cobrança" : brl(Number(raw), currency);
+  const fee = feeOf(settings, field.fee);
+  if (fee?.["amount_type"] === "percent") return `${raw}%`;
+  const period = fee?.["charge_period"] === "PER_NIGHT" ? "por noite" : "por reserva";
+  const base = fee?.["charge_type"] === "PER_PET" ? ", por animal" : fee?.["charge_type"] === "PER_PERSON" ? ", por hóspede" : "";
+  return `${brl(Number(raw), currency)} ${period}${base}`;
+}
+
+function extraFieldPatch(field: ListingExtraField, draft: string): ListingPatch {
+  if (field.kind === "text") return { welcome_message: draft.trim() };
+  if (field.kind === "choice") {
+    if (!field.options.some((o) => o.value === draft)) throw new Error("Escolha uma das opções.");
+    if (field.source === "fee") {
+      return { fees: [field.attr === "charge_period" ? { fee_type: field.fee, charge_period: draft as FeeChargePeriod } : { fee_type: field.fee, charge_type: draft as FeeChargeType }] };
+    }
+    if (field.source === "booking") return { instant_booking_category: draft as "everyone" | "well_reviewed_guests" };
+    return { availability: { [field.setting]: Number(draft) } };
+  }
+  if (!/^\d+$/.test(draft)) throw new Error("Informe um número inteiro, sem centavos.");
+  const value = Number(draft);
+  if (!Number.isSafeInteger(value) || value > 100000) throw new Error("Informe um número entre 0 e 100000.");
+  if (field.source === "fee") return { fees: [{ fee_type: field.fee, amount: value }] };
+  if (field.setting === "guests_included" && value < 1) throw new Error("Informe pelo menos 1 hóspede.");
+  return { extra_guest: { [field.setting]: value } };
 }
 
 /** Only public structured rules reach the browser; raw settings may contain secrets. */
-export function dossierListingSettings(settings: unknown) {
+export function dossierListingSettings(rawSettings: unknown) {
+  // Configurações vigentes: a leitura ao vivo do Airbnb vale sobre a cópia da Channex.
+  const settings = effectiveListingSettings(rawSettings);
   const guest: Record<string, boolean | number> = {};
   const availability: Record<string, boolean | number> = {};
   for (const field of PLAYBOOK_LISTING_FIELDS) {
@@ -25,7 +162,29 @@ export function dossierListingSettings(settings: unknown) {
     if (value === null) continue;
     (field.group === "guest_controls" ? guest : availability)[field.setting] = value;
   }
-  return { booking_setting: { guest_controls: guest }, availability_rule: availability };
+  // Só as chaves que as linhas editáveis mostram; nada do bruto (tokens, ids, Preço Básico) vai ao navegador.
+  const booking: Record<string, unknown> = { guest_controls: guest };
+  const pricing: Record<string, unknown> = {};
+  const fees: Array<Record<string, unknown>> = [];
+  for (const field of PLAYBOOK_LISTING_EXTRA_FIELDS) {
+    const raw = listingExtraRaw(settings, field);
+    if (!raw) continue;
+    if (field.source === "fee") {
+      const fee = feeOf(settings, field.fee);
+      if (fee && !fees.some((f) => f["fee_type"] === field.fee)) {
+        fees.push({ fee_type: field.fee, amount: fee["amount"], amount_type: fee["amount_type"] ?? "flat", charge_period: fee["charge_period"] ?? "PER_BOOKING", charge_type: fee["charge_type"] ?? "PER_GROUP" });
+      }
+    } else if (field.source === "pricing") pricing[field.setting] = Number(raw);
+    else if (field.source === "availability") availability[field.setting] = Number(raw);
+    else booking[field.setting] = raw;
+  }
+  if (fees.length) pricing["standard_fees"] = fees;
+  if (Object.keys(pricing).length) {
+    const p = asObject(asObject(settings)?.["pricing_setting"]);
+    const currency = p?.["listing_currency"] ?? p?.["currency"];
+    if (typeof currency === "string") pricing["listing_currency"] = currency;
+  }
+  return { booking_setting: booking, availability_rule: availability, ...(Object.keys(pricing).length ? { pricing_setting: pricing } : {}) };
 }
 
 /** Objeto simples ou `null`: payload incompleto (ausente, nulo, texto, lista) nunca quebra a leitura do Dossiê. */
@@ -33,7 +192,7 @@ const asObject = (v: unknown): Record<string, unknown> | null =>
   v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
 export function listingFieldValue(settings: unknown, rowId: string): boolean | number | null {
-  const field = listingField(rowId);
+  const field = PLAYBOOK_LISTING_FIELDS.find((f) => `f:${f.key}` === rowId);
   if (!field) return null;
   const root = asObject(settings);
   if (!root) return null;
@@ -46,7 +205,9 @@ export function listingFieldValue(settings: unknown, rowId: string): boolean | n
 
 /** One explicitly chosen setting only: no interpretation of house-rule prose. */
 export function listingFieldPatch(rowId: string, draft: string): ListingPatch {
-  const field = listingField(rowId);
+  const extra = listingExtraField(rowId);
+  if (extra && !PLAYBOOK_LISTING_FIELDS.some((f) => `f:${f.key}` === rowId)) return extraFieldPatch(extra, draft);
+  const field = PLAYBOOK_LISTING_FIELDS.find((f) => `f:${f.key}` === rowId);
   if (!field) throw new Error("Campo do anúncio desconhecido.");
   let value: boolean | number;
   if (field.kind === "boolean") {

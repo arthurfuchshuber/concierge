@@ -21,6 +21,21 @@ const Patch = z.object({
   guest_controls: z.record(z.string(), z.union([z.boolean(), z.number()])).optional(),
   availability: z.record(z.string(), z.any()).optional(),
   pricing: z.record(z.string(), z.any()).optional(),
+  fees: z
+    .array(
+      z.object({
+        fee_type: z.string().max(60),
+        amount: z.number().int().min(0).max(100000).optional(),
+        amount_type: z.enum(["flat", "percent"]).optional(),
+        charge_period: z.enum(["PER_BOOKING", "PER_NIGHT"]).optional(),
+        charge_type: z.enum(["PER_GROUP", "PER_PERSON", "PER_PET"]).optional(),
+      }),
+    )
+    .max(10)
+    .optional(),
+  extra_guest: z.object({ guests_included: z.number().int().min(1).max(100).optional(), price_per_extra_person: z.number().int().min(0).max(100000).optional() }).optional(),
+  welcome_message: z.string().max(2000).optional(),
+  instant_booking_category: z.enum(["everyone", "well_reviewed_guests"]).optional(),
   published: z.boolean().optional(),
   unpublish_reason: z.string().optional(),
 });

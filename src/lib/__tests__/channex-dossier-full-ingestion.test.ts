@@ -114,21 +114,47 @@ const rows = (s: PlaybookSource) => buildPlaybook(s).flatMap((x) => x.rows.map((
 const row = (s: PlaybookSource, id: string) => rows(s).find((r) => r.id === id);
 
 describe("Dossiê: projeção das taxas e tarefas do anúncio", () => {
-  const LOCKED = ["taxa_de_limpeza", "taxa_de_limpeza_curta", "taxa_pet", "taxa_de_gestao", "taxa_hospede_adicional", "caucao", "outras_taxas_do_anuncio", "descontos_do_anuncio"];
+  // 15/12/2026: taxas, hóspedes incluídos e preparação passaram a ser editáveis (o Airbnb aceita a alteração).
+  const EDITABLE = ["taxa_de_limpeza", "taxa_de_limpeza_curta", "taxa_pet", "taxa_pet_periodo", "taxa_pet_base", "taxa_de_gestao", "taxa_de_condominio", "taxa_de_roupa_de_cama", "hospedes_incluidos", "valor_por_hospede_extra", "preparacao_entre_reservas"];
+  const READ_ONLY = ["caucao", "descontos_do_anuncio"];
 
-  it("taxas importadas: somente leitura, sem excluir, públicas", () => {
-    for (const k of LOCKED) {
+  it("taxas do anúncio: editáveis com o anúncio conectado, nunca excluíveis, públicas", () => {
+    for (const k of EDITABLE) {
       const r = row(src(), `f:${k}`)!;
       expect(r, k).toBeDefined();
       expect(r.empty, k).toBe(false);
+      expect(r.edit, k).not.toBeNull();
+      expect(r.deletable, k).toBe(false);
+      expect(r.au, k).toBe("P");
+      expect(row(src({ listingEditable: false }), `f:${k}`)!.edit, k).toBeNull();
+      expect(rows(src()).filter((x) => x.id === `f:${k}`), k).toHaveLength(1);
+    }
+    expect(row(src(), "f:taxa_de_limpeza")).toMatchObject({ raw: "120", value: "R$ 120,00 por reserva", edit: "int", section: 5 });
+    expect(row(src(), "f:taxa_pet")).toMatchObject({ raw: "50", value: "R$ 50,00 por reserva, por animal" });
+    expect(row(src(), "f:taxa_pet_base")).toMatchObject({ raw: "PER_PET", value: "Por animal", edit: "text" });
+    expect(row(src(), "f:preparacao_entre_reservas")).toMatchObject({ raw: "1", value: "1 dia antes e depois" });
+    expect(row(src(), "f:valor_por_hospede_extra")).toMatchObject({ raw: "40", value: "R$ 40,00" });
+    // A linha combinada antiga deu lugar às duas editáveis; nada aparece duas vezes.
+    expect(row(src(), "f:taxa_hospede_adicional")).toBeUndefined();
+    expect(row(src(), "f:outras_taxas_do_anuncio")!.empty).toBe(true);
+  });
+
+  it("o que o Airbnb não aceita receber continua somente leitura", () => {
+    for (const k of READ_ONLY) {
+      const r = row(src(), `f:${k}`)!;
+      expect(r.empty, k).toBe(false);
       expect(r.edit, k).toBeNull();
       expect(r.deletable, k).toBe(false);
-      expect(r.removesRow, k).toBe(false);
-      expect(r.au, k).toBe("P");
     }
-    expect(row(src(), "f:taxa_de_gestao")!.raw).toBe("Taxa de administração / gestão: R$ 35,50 por noite, por hóspede");
     expect(row(src(), "f:caucao")!.section).toBe(4);
-    expect(row(src(), "f:outras_taxas_do_anuncio")!.raw).toBe("Taxa comunitária / condomínio: R$ 20,00 por reserva, por grupo\nTaxa de roupa de cama: R$ 15,00 por reserva, por grupo");
+  });
+
+  it("sem os dados estruturados (tela antiga ou IA), as linhas de texto continuam como eram", () => {
+    const s0 = src({ listingSettings: undefined as never });
+    expect(row(s0, "f:taxa_de_gestao")!.raw).toBe("Taxa de administração / gestão: R$ 35,50 por noite, por hóspede");
+    expect(row(s0, "f:taxa_de_gestao")!.edit).toBeNull();
+    expect(row(s0, "f:taxa_hospede_adicional")!.edit).toBeNull();
+    expect(row(s0, "f:outras_taxas_do_anuncio")!.raw).toBe("Taxa comunitária / condomínio: R$ 20,00 por reserva, por grupo\nTaxa de roupa de cama: R$ 15,00 por reserva, por grupo");
   });
 
   it("tarefas de check-out do anúncio: linha própria, editável com anúncio conectado (Fase 46), nunca excluível", () => {
@@ -143,7 +169,7 @@ describe("Dossiê: projeção das taxas e tarefas do anúncio", () => {
   });
 
   it("sem dado do anúncio, as linhas ficam vazias (ocultas na tela)", () => {
-    const r = row(src({ listingFacts: [] }), "f:taxa_de_gestao")!;
+    const r = row(src({ listingFacts: [], listingSettings: {}, listingEditable: false }), "f:taxa_de_gestao")!;
     expect(r.empty).toBe(true);
     expect(r.edit).toBeNull();
   });

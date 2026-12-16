@@ -1,4 +1,4 @@
-import { PLAYBOOK_LISTING_FIELDS, listingFieldValue } from "@/lib/playbook-listing-fields";
+import { LISTING_EXTRA_REPLACES, PLAYBOOK_LISTING_EXTRA_FIELDS, PLAYBOOK_LISTING_FIELDS, listingExtraRaw, listingExtraText, listingFieldValue } from "@/lib/playbook-listing-fields";
 import {
   AUDIENCE_LABEL,
   CUSTOM_OBS,
@@ -544,6 +544,39 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
           deletable: false, removesRow: false, guideField: src.listingEditable === true,
         });
       }
+    }
+  }
+
+  // Taxas, caução, hóspedes incluídos, preparação, antecedência, janela e reserva instantânea (15/12/2026): mesma
+  // projeção das configurações do anúncio, editável quando o anúncio aceita alterações. A linha que já existia
+  // (somente leitura) é trocada NO LUGAR; as novas entram na seção 4. Só na tela: a IA não recebe `listingSettings`.
+  if (src.listingSettings) {
+    const dropped = new Set<string>(LISTING_EXTRA_REPLACES.map((k) => `f:${k}`));
+    for (const sec of sections) sec.rows = sec.rows.filter((r) => !dropped.has(r.id));
+    // "Outras taxas" deixa de repetir as que ganharam linha própria (condomínio, resort, roupa de cama).
+    const OWN_ROW = /^Taxa (comunit[aá]ria|de condom[ií]nio|de resort|de roupa de cama)/i;
+    for (const sec of sections) {
+      sec.rows = sec.rows.map((r) => {
+        if (r.id !== "f:outras_taxas_do_anuncio" || r.empty) return r;
+        const rest = r.raw.split("\n").filter((l) => !OWN_ROW.test(l)).join("\n");
+        return rest ? { ...r, raw: rest, value: rest } : { ...r, raw: "", value: EMPTY_TEXT, empty: true };
+      });
+    }
+    for (const field of PLAYBOOK_LISTING_EXTRA_FIELDS) {
+      const id = `f:${field.key}`;
+      const raw = listingExtraRaw(src.listingSettings, field);
+      const text = listingExtraText(src.listingSettings, field);
+      const row: PlaybookRow = {
+        id, label: field.label, raw, value: raw ? text : EMPTY_TEXT, empty: !raw, secret: false, copy: false,
+        au: (entryByKey.get(id)?.custom_audience as Audience | null | undefined) || "P", note: noteOf(id), obs: field.obs,
+        edit: src.listingEditable ? (field.kind === "text" ? "textarea" : field.kind === "choice" ? "text" : "int") : null,
+        deletable: false, removesRow: false, guideField: src.listingEditable === true,
+      };
+      const host = sections.find((sec) => sec.rows.some((r) => r.id === id));
+      // Sem o dado estruturado, a linha antiga (texto lido do anúncio) continua como estava.
+      if (host && !raw && host.rows.some((r) => r.id === id && !r.empty)) continue;
+      if (host) host.rows = host.rows.map((r) => (r.id === id ? { ...row, au: r.au } : r));
+      else put(4, row);
     }
   }
 

@@ -289,6 +289,10 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
         if (read) taskRecs.push({ entity_type: "channel_checkout_tasks", channex_id: lid, parent_id: String(r.channex_channel_id), payload: read.payload, source: opts.source ?? "sync" });
         const kept = read?.raw ?? (r.raw_settings as { checkout_tasks?: unknown } | null)?.checkout_tasks;
         if (kept != null) settingsByListing.set(lid, { ...base, checkout_tasks: kept });
+        // A leitura ao vivo do Airbnb (taxas, disponibilidade, regras) é gravada por outra rotina: a releitura da cópia
+        // da Channex nunca a apaga.
+        const live = (r.raw_settings as { live_listing?: unknown } | null)?.live_listing;
+        if (live != null) settingsByListing.set(lid, { ...(settingsByListing.get(lid) ?? base), live_listing: live });
       }
       const fresh = settingsByListing.get(lid);
       if (!fresh || stableStringify(fresh) === stableStringify(r.raw_settings ?? {})) continue;
@@ -340,7 +344,9 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
         const fresh = settingsByListing.get(lid);
         const settings = fresh ?? rr?.raw_settings ?? {};
         const pub = (rr?.normalized?.public_listing ?? null) as import("@/lib/channex-listing.server").PublicListing | null;
-        await applyListingToProperty({ propertyId, listingId: lid, meta, settings, pub: null });
+        const { effectiveListingSettings } = await import("@/lib/listing-writeback");
+        const vigentes = effectiveListingSettings(settings);
+        await applyListingToProperty({ propertyId, listingId: lid, meta, settings: vigentes, pub: null });
         const { buildListingFacts } = await import("@/lib/channex-listing.server");
         // Fatos da API do anfitrião (como chegar, tarefas de saída, cômodos) não se perdem na releitura.
         const facts = buildListingFacts(meta, settings, pub, rr?.normalized?.host_listing ?? null);
@@ -348,7 +354,7 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
           .from("property_listing_raw_data")
           .update({
             ...(fresh ? { raw_settings: fresh } : {}),
-            normalized: { ...(rr?.normalized ?? {}), facts, ...structuredListing(settings, Boolean(rr?.normalized?.cohosts?.length)) },
+            normalized: { ...(rr?.normalized ?? {}), facts, ...structuredListing(vigentes, Boolean(rr?.normalized?.cohosts?.length)) },
             updated_at: new Date().toISOString(),
           } as never)
           .eq("property_id", propertyId);

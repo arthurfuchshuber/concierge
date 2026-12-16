@@ -248,8 +248,21 @@ export function checkoutTasksNode(json: unknown): unknown {
   return pick(json, 0);
 }
 
+/** Antecedência mínima do Airbnb vem em HORAS (0 a 24, 48, 72 ou 168); dias inteiros são mostrados em dias. */
+export function leadTimeLine(v: unknown): string | null {
+  const h = typeof v === "number" ? v : NaN;
+  if (!Number.isFinite(h) || h < 0) return null;
+  if (h === 0) return "Antecedência mínima: nenhuma (aceita reserva para o mesmo dia)";
+  if (h >= 24 && h % 24 === 0) return `Antecedência mínima: ${h / 24} dia(s)`;
+  return `Antecedência mínima: ${h} hora(s)`;
+}
+
 /** Converte as configurações do anúncio em fatos legíveis para a IA. */
-export function normalizeListing(meta: Record<string, unknown>, s: Record<string, any>): Fact[] {
+export function normalizeListing(meta: Record<string, unknown>, rawSettings: Record<string, any>): Fact[] {
+  // Configurações vigentes: cópia da Channex com a leitura ao vivo do Airbnb por cima (taxas editadas direto no
+  // Airbnb só existem nessa leitura). A descoberta automática continua olhando só a cópia da Channex.
+  const s = effectiveListingSettings(rawSettings);
+  const { live_listing: _live, ...channexOnly } = rawSettings ?? {};
   const facts: Fact[] = [];
   const add = (key: string, title: string, lines: Array<string | null | undefined>) => {
     const content = lines.filter(Boolean).join("\n");
@@ -300,7 +313,7 @@ export function normalizeListing(meta: Record<string, unknown>, s: Record<string
   add("estadia", "Estadia mínima, máxima e antecedência", [
     a.default_min_nights ? `Mínimo padrão: ${a.default_min_nights} noite(s)` : null,
     a.default_max_nights ? `Máximo: ${a.default_max_nights} noites` : null,
-    a.booking_lead_time != null ? `Antecedência mínima: ${a.booking_lead_time} dia(s)` : null,
+    leadTimeLine(a.booking_lead_time),
     a.max_days_notice ? `Reservas abertas até ${a.max_days_notice} dias no futuro` : null,
     a.instant_booking_allowed_category ? `Reserva instantânea: ${a.instant_booking_allowed_category === "everyone" ? "para todos" : a.instant_booking_allowed_category}` : null,
     ...((a.seasonal_min_nights ?? []) as Array<{ start_date: string; end_date: string; min_nights: number }>)
@@ -313,7 +326,7 @@ export function normalizeListing(meta: Record<string, unknown>, s: Record<string
   add("tarefas_checkout", "Instruções de Check-out do Anúncio", checkoutTaskLines(s.checkout_tasks).map((t) => `• ${t}`));
   // Auto-descoberta: o que a Channex trouxer de novo vira fato `extra_channex_*` com etiqueta dinâmica.
   const known = new Set(facts.map((f) => f.key));
-  for (const f of discoverChannexFacts(meta, s)) if (!known.has(f.key)) facts.push(f);
+  for (const f of discoverChannexFacts(meta, channexOnly)) if (!known.has(f.key)) facts.push(f);
   return facts;
 }
 
@@ -390,6 +403,7 @@ export async function syncPilotListings(): Promise<Array<{ listingId: string; pr
 
 export type { PublicListing } from "@/lib/airbnb-public-parse";
 import { parsePublicListingHtml, type PublicListing } from "@/lib/airbnb-public-parse";
+import { effectiveListingSettings, liveListingBlocks } from "@/lib/listing-writeback";
 
 /** Lê a página pública do anúncio (descrição, comodidades, capacidade, cômodos, regras, segurança, capa). Somente leitura. */
 async function fetchPublicListing(listingId: string): Promise<PublicListing | null> {
@@ -883,19 +897,29 @@ export async function backfillHostListings(opts: { propertyIds?: string[]; concu
   // para proteger o limite de chamadas; cada anúncio é isolado e falha só conta.
   const { settleInChunks } = await import("@/lib/chunked-concurrency");
   const results = await settleInChunks(rows, opts.concurrency ?? 3, async (r) => {
-    const host = await fetchHostListingPreferChannex(r.channex_channel_id, String(r.airbnb_listing_id));
+    // AIRBNB → SISTEMA (15/12/2026): a mesma leitura traz preços/taxas, disponibilidade e regras como estão no Airbnb
+    // agora. Ficam em `raw_settings.live_listing`; mudou ⇒ os fatos do anúncio são refeitos a partir dela.
+    const details = await fetchChannexListingDetails(r.channex_channel_id, String(r.airbnb_listing_id)).catch(() => null);
+    const { hostListingFromChannexDetails } = await import("@/lib/airbnb-host-api");
+    const host = (details ? hostListingFromChannexDetails(String(r.airbnb_listing_id), { data: { listing: details } }) : null)
+      ?? (await fetchHostListingPreferChannex(r.channex_channel_id, String(r.airbnb_listing_id)));
     if (!host) return false;
     const norm = r.normalized ?? {};
-    const facts = mergeHostFacts((norm.facts ?? []) as Fact[], host);
+    const live = liveListingBlocks(details);
+    const liveChanged = !!live && JSON.stringify(live) !== JSON.stringify(r.raw_settings?.["live_listing"] ?? null);
+    if (liveChanged) r.raw_settings = { ...(r.raw_settings ?? {}), live_listing: live };
+    const facts = liveChanged
+      ? buildListingFacts(r.listing_meta ?? {}, r.raw_settings, (norm.public_listing as PublicListing | null) ?? null, host)
+      : mergeHostFacts((norm.facts ?? []) as Fact[], host);
     await supabaseAdmin
       .from("property_listing_raw_data" as never)
-      .update({ normalized: { ...norm, facts, host_listing: host }, updated_at: new Date().toISOString() } as never)
+      .update({ ...(liveChanged ? { raw_settings: r.raw_settings } : {}), normalized: { ...norm, facts, host_listing: host }, updated_at: new Date().toISOString() } as never)
       .eq("property_id", r.property_id);
     await applyListingToProperty({
       propertyId: r.property_id,
       listingId: String(r.airbnb_listing_id),
       meta: r.listing_meta ?? {},
-      settings: r.raw_settings ?? {},
+      settings: effectiveListingSettings(r.raw_settings ?? {}),
       pub: (norm.public_listing as PublicListing | null) ?? null,
       host,
     });

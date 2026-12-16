@@ -26,3 +26,9 @@
 - [x] Integridade do rate plan validada; healer existente de Messages preservado, sem novo polling ou mudança de decisões da IA.
 - [x] 82 testes relacionados passaram; compilação automática OK; regras técnicas registradas em src/lib/AGENTS.md.
 - [ ] Publicação e ativação inédita ponta a ponta em produção: aguardam publicação e novo imóvel do titular; nenhum imóvel foi remapeado para teste.
+
+## Edição completa do anúncio pelo Dossiê (15/12/2026)
+- [x] Taxas (limpeza, estadia curta, pet com cobrança e base, gestão, condomínio, resort, roupa de cama, caução), hóspedes incluídos, valor por hóspede extra, preparação, antecedência, janela, reserva instantânea e mensagem de reserva editáveis no Dossiê, com leitura ao vivo antes do envio e gêmeos espelhados nas taxas.
+- [x] Airbnb → sistema: leitura ao vivo guardada nos 15 anúncios; Dossiê e fatos passaram a mostrar as taxas reais.
+- [ ] Primeira edição real pelo painel (taxa e preparação) ainda não enviada ao Airbnb: só simulação sobre o anúncio real e testes; conferir com o titular.
+- [ ] Ainda sem edição: promoções e oportunidades, descontos por estadia longa/última hora, impostos repassados, dias da semana de entrada/saída, avisos ao hóspede, política de longa estadia; regras e disponibilidade ainda não são espelhadas nos gêmeos.

@@ -1,4 +1,4 @@
-import { listingField, listingFieldPatch } from "@/lib/playbook-listing-fields";
+import { listingExtraField, listingField, listingFieldPatch } from "@/lib/playbook-listing-fields";
 import { pushListingSettingsFn } from "@/lib/listing-writeback.functions";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WindowTabs } from "@/components/ds/WindowTabs";
@@ -1502,6 +1502,17 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
 
 function EditField({ row, draft, onChange, placeholder }: { row: PlaybookRow; draft: string; onChange: (v: string) => void; placeholder?: string }) {
   const base = FIELD_BOX;
+  const extra = listingExtraField(row.id);
+  if (extra?.kind === "choice") {
+    return (
+      <select aria-label={row.label} value={draft} onChange={(e) => onChange(e.target.value)} className={`h-10 ${base}`}>
+        {draft === "" ? <option value="">Escolha…</option> : null}
+        {extra.options.map((o) => (
+          <option key={o.value} value={o.value}>{o.label}</option>
+        ))}
+      </select>
+    );
+  }
   if (listingField(row.id)?.kind === "boolean") {
     return <div role="radiogroup" aria-label={row.label} className="flex min-w-0 gap-2">
       {[{ value: "true", label: "Permitido" }, { value: "false", label: "Não permitido" }].map((option) => (

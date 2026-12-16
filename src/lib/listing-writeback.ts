@@ -38,6 +38,17 @@ export type PricingPatch = Partial<{
   price_per_extra_person: number;
 }>;
 
+export type FeeChargePeriod = "PER_BOOKING" | "PER_NIGHT";
+export type FeeChargeType = "PER_GROUP" | "PER_PERSON" | "PER_PET";
+/** Edição de UMA taxa do anúncio: `amount: 0` remove a taxa; o que não vier fica como está no Airbnb. */
+export type FeeEdit = {
+  fee_type: string;
+  amount?: number;
+  amount_type?: "flat" | "percent";
+  charge_period?: FeeChargePeriod;
+  charge_type?: FeeChargeType;
+};
+
 export type ListingPatch = {
   checkin_time?: string | null;
   checkin_time_max?: string | null;
@@ -47,6 +58,17 @@ export type ListingPatch = {
   guest_controls?: GuestControlsPatch;
   availability?: AvailabilityPatch;
   pricing?: PricingPatch;
+  /**
+   * Taxas do anúncio (limpeza, estadia curta, pet, gestão, condomínio, resort, roupa de cama, caução) editadas no
+   * Dossiê. NÃO é o Preço Básico nem diária: esses continuam só com a ferramenta de preços (`pricing` segue recusado).
+   */
+  fees?: FeeEdit[];
+  /** Hóspedes incluídos na diária e valor por hóspede adicional. */
+  extra_guest?: Partial<{ guests_included: number; price_per_extra_person: number }>;
+  /** Mensagem que o hóspede lê e responde antes de confirmar a reserva. */
+  welcome_message?: string;
+  /** Quem pode reservar na hora (os demais enviam pedido de reserva). */
+  instant_booking_category?: "everyone" | "well_reviewed_guests";
   published?: boolean;
   unpublish_reason?: string;
   /**
@@ -112,6 +134,120 @@ export function preservedPricing(pricing: Any | null | undefined, booking: Any |
   return out;
 }
 
+/** Taxas que o Dossiê edita (tipos oficiais do Airbnb pela Channex; a caução é uma delas). */
+export const EDITABLE_FEE_TYPES = [
+  "PASS_THROUGH_CLEANING_FEE",
+  "PASS_THROUGH_SHORT_TERM_CLEANING_FEE",
+  "PASS_THROUGH_PET_FEE",
+  "PASS_THROUGH_MANAGEMENT_FEE",
+  "PASS_THROUGH_COMMUNITY_FEE",
+  "PASS_THROUGH_RESORT_FEE",
+  "PASS_THROUGH_LINEN_FEE",
+  "PASS_THROUGH_SECURITY_DEPOSIT",
+] as const;
+
+/** Valores aceitos pelo Airbnb (documentação da Channex, 15/12/2026). Antecedência em HORAS. */
+export const LEAD_TIME_HOURS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 48, 72, 168] as const;
+export const MAX_DAYS_NOTICE = [-1, 0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 365] as const;
+export const TURNOVER_DAYS = [0, 1, 2] as const;
+
+/** Blocos do anúncio lidos AO VIVO do Airbnb (ação `listing_details`), guardados em `raw_settings.live_listing`. */
+export type LiveListing = { pricing_settings?: Any; availability_rules?: Any; booking_settings?: Any };
+
+const plain = (v: unknown): Any | null => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Any) : null);
+
+/** Recorta da resposta de `listing_details` só os três blocos de configuração (pura). Sem nenhum ⇒ `null`. */
+export function liveListingBlocks(details: unknown): LiveListing | null {
+  const d = plain(details);
+  if (!d) return null;
+  const out: LiveListing = {};
+  const ps = plain(d["pricing_settings"]);
+  const av = plain(d["availability_rules"]);
+  const bs = plain(d["booking_settings"]);
+  if (ps) out.pricing_settings = ps;
+  if (av) out.availability_rules = av;
+  if (bs) out.booking_settings = bs;
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * Configurações VIGENTES do anúncio (pura): a cópia da Channex (`rate_plans[].settings`) com a leitura ao vivo do
+ * Airbnb por cima. A cópia da Channex não enxerga o que foi editado direto no Airbnb (taxas inclusive), então o
+ * Dossiê, os fatos e todo envio partem daqui. `live_listing` não aparece no resultado.
+ */
+export function effectiveListingSettings(raw: unknown): Any {
+  const r = plain(raw) ?? {};
+  const { live_listing: liveRaw, ...rest } = r;
+  const live = plain(liveRaw) as LiveListing | null;
+  if (!live) return rest;
+  const over = (base: unknown, top: unknown) => (plain(top) ? { ...(plain(base) ?? {}), ...(top as Any) } : base);
+  const out: Any = { ...rest };
+  const p = over(rest["pricing_setting"], live.pricing_settings);
+  const a = over(rest["availability_rule"], live.availability_rules);
+  const b = over(rest["booking_setting"], live.booking_settings);
+  if (p !== undefined) out["pricing_setting"] = p;
+  if (a !== undefined) out["availability_rule"] = a;
+  if (b !== undefined) out["booking_setting"] = b;
+  return out;
+}
+
+const FEE_NAME: Record<string, string> = {
+  PASS_THROUGH_CLEANING_FEE: "taxa de limpeza",
+  PASS_THROUGH_SHORT_TERM_CLEANING_FEE: "taxa de limpeza para estadias curtas",
+  PASS_THROUGH_PET_FEE: "taxa de pet",
+  PASS_THROUGH_MANAGEMENT_FEE: "taxa de gestão",
+  PASS_THROUGH_COMMUNITY_FEE: "taxa de condomínio",
+  PASS_THROUGH_RESORT_FEE: "taxa de resort",
+  PASS_THROUGH_LINEN_FEE: "taxa de roupa de cama",
+  PASS_THROUGH_SECURITY_DEPOSIT: "caução",
+};
+
+/**
+ * Aplica as edições sobre as taxas que o anúncio JÁ tem (pura). Só a taxa editada muda; as demais voltam idênticas.
+ * `amount: 0` remove. Taxa de pet exige pets aceitos (o Airbnb recusa o bloco inteiro sem isso) e "por animal" só
+ * existe para ela.
+ */
+export function applyFeeEdits(current: unknown, edits: FeeEdit[], petsAllowed: boolean): { fees: Any[]; errors: string[] } {
+  const fees: Any[] = (Array.isArray(current) ? current : []).filter((f) => plain(f)).map((f) => ({ ...(f as Any) }));
+  const errors: string[] = [];
+  for (const e of edits) {
+    const name = FEE_NAME[e.fee_type];
+    if (!name) { errors.push(`Taxa desconhecida: ${e.fee_type}.`); continue; }
+    const idx = fees.findIndex((f) => f["fee_type"] === e.fee_type);
+    const prev: Any | null = idx >= 0 ? fees[idx]! : null;
+    if (e.amount === 0) { if (idx >= 0) fees.splice(idx, 1); continue; }
+    if (!prev && e.amount === undefined) { errors.push(`Informe primeiro o valor da ${name}.`); continue; }
+    const next: Any = {
+      offline: false,
+      amount_type: "flat",
+      charge_type: e.fee_type === PET_FEE_TYPE ? "PER_PET" : "PER_GROUP",
+      charge_period: "PER_BOOKING",
+      ...(prev ?? {}),
+      fee_type: e.fee_type,
+    };
+    if (e.amount !== undefined) next["amount"] = e.amount;
+    if (e.amount_type) next["amount_type"] = e.amount_type;
+    if (e.charge_period) next["charge_period"] = e.charge_period;
+    if (e.charge_type) next["charge_type"] = e.charge_type;
+    const amount = next["amount"];
+    if (!Number.isInteger(amount) || amount < 1 || amount > (next["amount_type"] === "percent" ? 100 : 100000)) {
+      errors.push(`Valor inválido para a ${name}: use um número inteiro${next["amount_type"] === "percent" ? " de 1 a 100" : ""} (0 remove a taxa).`);
+      continue;
+    }
+    if (next["charge_type"] === "PER_PET" && e.fee_type !== PET_FEE_TYPE) { errors.push(`"Por animal" só vale para a taxa de pet.`); continue; }
+    if (e.fee_type === PET_FEE_TYPE && !petsAllowed) { errors.push("O anúncio não aceita animais: libere \"Animais de estimação\" antes de cobrar a taxa de pet."); continue; }
+    if (idx >= 0) fees[idx] = next;
+    else fees.push(next);
+  }
+  return { fees, errors };
+}
+
+const AVAILABILITY_KEYS = [
+  "booking_lead_time", "max_days_notice", "allow_rtb_beyond_max_days_notice", "allow_rtb_below_booking_lead_time",
+  "default_min_nights", "default_max_nights", "allow_rtb_above_max_nights", "day_of_week_check_in", "day_of_week_check_out",
+  "seasonal_min_nights", "turnover_days",
+] as const;
+
 export function buildWriteback(args: { channelId: string; mappingId: string; current: Any; patch: ListingPatch }): BuildResult {
   const { channelId, mappingId, current, patch } = args;
   const requests: WritebackRequest[] = [];
@@ -123,7 +259,8 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
   const data: Any = {};
   const wants =
     patch.checkin_time !== undefined || patch.checkin_time_max !== undefined || patch.checkout_time !== undefined ||
-    patch.instant_booking !== undefined || patch.cancellation_category !== undefined || patch.guest_controls !== undefined;
+    patch.instant_booking !== undefined || patch.cancellation_category !== undefined || patch.guest_controls !== undefined ||
+    patch.welcome_message !== undefined || patch.instant_booking_category !== undefined;
   if (wants) {
     for (const [key, field] of [["checkin_time", "check_in_time_start"], ["checkin_time_max", "check_in_time_end"], ["checkout_time", "check_out_time"]] as const) {
       const v = patch[key];
@@ -138,6 +275,15 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
     } else if (patch.instant_booking === true && !bs.instant_booking_allowed_category) {
       data.instant_booking_allowed_category = "everyone";
     }
+    if (patch.instant_booking_category !== undefined) {
+      if (patch.instant_booking_category !== "everyone" && patch.instant_booking_category !== "well_reviewed_guests") errors.push("Reserva instantânea: escolha \"todos\" ou \"hóspedes bem avaliados\".");
+      else if (bs.instant_booking_allowed_category !== patch.instant_booking_category) data.instant_booking_allowed_category = patch.instant_booking_category;
+    }
+    if (patch.welcome_message !== undefined) {
+      const msg = String(patch.welcome_message).trim();
+      if (msg.length > 2000) errors.push("Mensagem de reserva: texto longo demais.");
+      else if (msg !== String(bs.instant_book_welcome_message ?? "").trim()) data.instant_book_welcome_message = msg;
+    }
     if (patch.cancellation_category !== undefined) {
       if (!POLICY_LABEL[patch.cancellation_category]) errors.push(`Política de cancelamento desconhecida: ${patch.cancellation_category}.`);
       else if (bs.cancellation_policy_settings?.cancellation_policy_category !== patch.cancellation_category) data.cancellation_policy_settings = { ...(bs.cancellation_policy_settings ?? {}), cancellation_policy_category: patch.cancellation_category };
@@ -148,7 +294,7 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
       if (Object.keys(gc).length) data.guest_controls = { ...(bs.guest_controls ?? {}), ...gc };
     }
     if (Object.keys(data).length) {
-      const category = bs.instant_booking_allowed_category ?? data.instant_booking_allowed_category;
+      const category = data.instant_booking_allowed_category ?? bs.instant_booking_allowed_category;
       if (!category) errors.push("Reserva instantânea: categoria atual desconhecida; sincronize o anúncio antes de enviar.");
       else {
         const body = { channel_rate_plan_id: mappingId, data: { instant_booking_allowed_category: category, ...data } };
@@ -165,31 +311,45 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
 
   // ---- availability
   if (patch.availability && Object.keys(patch.availability).length) {
-    // Security: only the four known availability fields ever reach Channex or the saved listing.
-    const AVAIL_KEYS = ["default_min_nights", "default_max_nights", "booking_lead_time", "max_days_notice"] as const;
+    // Security: only the known availability fields ever reach Channex or the saved listing.
+    const EDIT_KEYS = ["default_min_nights", "default_max_nights", "booking_lead_time", "max_days_notice", "turnover_days"] as const;
     const a: Any = {};
-    for (const k of AVAIL_KEYS) if ((patch.availability as Any)[k] !== undefined) a[k] = (patch.availability as Any)[k];
+    for (const k of EDIT_KEYS) if ((patch.availability as Any)[k] !== undefined) a[k] = (patch.availability as Any)[k];
+    const oneOf = (v: unknown, list: readonly number[]) => typeof v === "number" && list.includes(v);
     const bad = [
-      a.default_min_nights !== undefined && !inRange(a.default_min_nights, 1, 1000) && "estadia mínima",
-      a.default_max_nights !== undefined && !inRange(a.default_max_nights, 1, 1000) && "estadia máxima",
-      a.booking_lead_time !== undefined && !inRange(a.booking_lead_time, 0, 365) && "antecedência",
-      a.max_days_notice !== undefined && !inRange(a.max_days_notice, 0, 1095) && "janela de reservas",
+      a.default_min_nights !== undefined && !inRange(a.default_min_nights, 1, 1125) && "estadia mínima",
+      a.default_max_nights !== undefined && !inRange(a.default_max_nights, 1, 1125) && "estadia máxima",
+      a.booking_lead_time !== undefined && !oneOf(a.booking_lead_time, LEAD_TIME_HOURS) && "antecedência",
+      a.max_days_notice !== undefined && !oneOf(a.max_days_notice, MAX_DAYS_NOTICE) && "janela de reservas",
+      a.turnover_days !== undefined && !oneOf(a.turnover_days, TURNOVER_DAYS) && "dias de preparação",
     ].filter(Boolean);
+    const rule: Any = cur.availability_rule ?? {};
+    // `turnover_days` às vezes vem como `{ days: n }`: compara e envia sempre o número.
+    const turnover = (v: unknown) => (typeof v === "number" ? v : Number((v as Any)?.days));
+    const same = (k: string, v: unknown) => (k === "turnover_days" ? turnover(rule[k]) === v : sameValue(v, rule[k]));
     if (bad.length) errors.push(`Valor fora do limite: ${bad.join(", ")}.`);
-    else if (Object.keys(a).length && Object.entries(a).some(([k, v]) => !sameValue(v, cur.availability_rule?.[k])))
+    else if (Object.keys(a).length && Object.entries(a).some(([k, v]) => !same(k, v))) {
+      // O pedido leva o bloco de disponibilidade INTEIRO do anúncio com só o campo editado trocado (a Channex exige
+      // antecedência, janela, estadia máxima e preparação em todo envio; o que faltasse poderia ser zerado, como
+      // aconteceu com as taxas em 15/12/2026). As noites mínimas por data voltam exatamente como estão.
+      const full: Any = {};
+      for (const k of AVAILABILITY_KEYS) if (rule[k] !== undefined && rule[k] !== null) full[k] = k === "turnover_days" ? turnover(rule[k]) : rule[k];
+      Object.assign(full, a);
       requests.push({
         operation: "listing_availability_settings",
         method: "PUT",
         path: `/channels/${channelId}/mappings/${mappingId}/availability_settings`,
-        body: { availability_settings: a },
-        merge: { group: "availability_rule", values: a as Any },
+        body: { availability_settings: full },
+        merge: { group: "availability_rule", values: full },
       });
+    }
   }
 
   // ---- pricing (exige o aval explícito de quem chama)
-  if (patch.pricing && Object.keys(patch.pricing).length) {
-    const cp: Any = cur.pricing_setting ?? {};
-    const p: Any = { ...cp, ...patch.pricing };
+  const cp: Any = cur.pricing_setting ?? {};
+  /** Bloco de preços INTEIRO do anúncio com as trocas pedidas (o PUT substitui tudo; o que faltar é apagado). */
+  const pricingBlock = (changes: Any, fees?: Any[]): { out: Any; bad: string[] } => {
+    const p: Any = { ...cp, ...changes };
     // A Channex devolve a moeda do anúncio em `listing_currency`, mas o envio pede `currency` (15/12/2026: sem
     // isto todo alinhamento do Preço Básico abortava com "moeda" e a Fase 39 nunca escreveu nada).
     const currency = p.currency ?? p.listing_currency;
@@ -205,13 +365,19 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
     // O PUT de `pricing_settings` SUBSTITUI o bloco inteiro no Airbnb: o que não for reenviado é apagado
     // (incidente de 15/12/2026: o alinhamento do Preço Básico zerou taxa de limpeza e de pet de todos os anúncios).
     // Tudo o que o anúncio já tem volta no mesmo pedido, sem alteração.
-    Object.assign(out, preservedPricing(cp, bs));
+    Object.assign(out, preservedPricing(fees ? { ...cp, standard_fees: fees } : cp, bs));
+    // Última taxa removida pelo usuário: a lista vai vazia, explícita.
+    if (fees && !out.standard_fees) out.standard_fees = [];
     const bad: string[] = [];
     if (!currency) bad.push("moeda");
     if (!inRange(out.default_daily_price, 10, 100000)) bad.push("diária base (10 a 100.000)");
     if (out.weekend_price != null && !inRange(out.weekend_price, 10, 100000)) bad.push("diária de fim de semana (10 a 100.000)");
     if (!inRange(out.guests_included, 1, 100)) bad.push("hóspedes incluídos (mínimo 1)");
     if (!(out.price_per_extra_person === 0 || inRange(out.price_per_extra_person, 5, 300))) bad.push("valor por hóspede extra (0 ou 5 a 300)");
+    return { out, bad };
+  };
+  if (patch.pricing && Object.keys(patch.pricing).length) {
+    const { out, bad } = pricingBlock(patch.pricing);
     if (bad.length) errors.push(`Preço fora do limite: ${bad.join(", ")}.`);
     else
       requests.push({
@@ -221,6 +387,31 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
         body: { pricing_settings: out },
         merge: { group: "pricing_setting", values: out },
         isPricing: true,
+      });
+  }
+
+  // ---- taxas e hóspedes incluídos (Dossiê): mesmo bloco, sem tocar em Preço Básico nem em diária
+  const feeEdits = patch.fees ?? [];
+  const guestEdit: Any = {};
+  for (const k of ["guests_included", "price_per_extra_person"] as const) {
+    const v = patch.extra_guest?.[k];
+    if (v !== undefined) guestEdit[k] = v;
+  }
+  if (feeEdits.length || Object.keys(guestEdit).length) {
+    const applied = feeEdits.length ? applyFeeEdits(cp.standard_fees, feeEdits, bs?.guest_controls?.allows_pets_as_host === true) : null;
+    const before = preservedPricing(cp, bs)["standard_fees"] ?? [];
+    const { out, bad } = pricingBlock(guestEdit, applied?.fees);
+    const feesChanged = applied ? !sameValue(out.standard_fees ?? [], before) : false;
+    const guestChanged = Object.entries(guestEdit).some(([k, v]) => Number(cp[k] ?? 0) !== v);
+    if (applied?.errors.length) errors.push(...applied.errors);
+    else if (bad.length) errors.push(`Valor fora do limite: ${bad.join(", ")}.`);
+    else if (feesChanged || guestChanged)
+      requests.push({
+        operation: "listing_fee_settings",
+        method: "PUT",
+        path: `/channels/${channelId}/mappings/${mappingId}/pricing_settings`,
+        body: { pricing_settings: out },
+        merge: { group: "pricing_setting", values: out },
       });
   }
 
@@ -251,11 +442,16 @@ export function diffBidirectional(before: Any | null | undefined, after: Any): L
   return patch;
 }
 
-/** Mescla o que foi enviado em `raw_settings` (reflexo imediato no banco). */
+const LIVE_GROUP = { booking_setting: "booking_settings", pricing_setting: "pricing_settings", availability_rule: "availability_rules" } as const;
+
+/** Mescla o que foi enviado em `raw_settings` (reflexo imediato no banco), inclusive na leitura ao vivo guardada. */
 export function mergeIntoSettings(settings: Any, req: WritebackRequest): Any {
   const g = req.merge.group;
   if (!g) return settings;
   const next = { ...(settings ?? {}) };
   next[g] = { ...(next[g] ?? {}), ...req.merge.values };
+  const live = plain(next["live_listing"]);
+  const lg = LIVE_GROUP[g];
+  if (live && plain(live[lg])) next["live_listing"] = { ...live, [lg]: { ...(live[lg] as Any), ...req.merge.values } };
   return next;
 }

@@ -3,7 +3,7 @@
 // valida, confere o modo da conta, envia, registra (antes/depois) e reflete no banco na hora,
 // para o sistema e o Airbnb nunca divergirem. Pedido do anfitrião (17/10/2026): toda
 // informação precisa ser bidirecional, inclusive a gestão do calendário.
-import { buildWriteback, mergeIntoSettings, type ListingPatch } from "@/lib/listing-writeback";
+import { buildWriteback, effectiveListingSettings, liveListingBlocks, mergeIntoSettings, type ListingPatch, type LiveListing } from "@/lib/listing-writeback";
 import { structuredListing } from "@/lib/listing-structured";
 
 type Result = { ok: boolean; sent: string[]; errors: string[]; dryRun?: boolean; preview?: Record<string, any> };
@@ -123,50 +123,150 @@ export async function pushListingSettings(args: {
   const mappingId = await mappingIdOf(t.channex_channel_id, t.channex_rate_plan_id).catch(() => null);
   if (!mappingId) return { ok: false, sent: [], errors: ["Não encontrei o mapeamento deste anúncio no canal."] };
 
-  const built = buildWriteback({ channelId: t.channex_channel_id, mappingId, current: t.raw_settings ?? {}, patch: args.patch });
+  // Taxas, hóspedes incluídos e disponibilidade vão como BLOCO INTEIRO: a base é sempre a leitura ao vivo do anúncio
+  // no Airbnb, feita agora. Sem essa leitura nada é enviado (um bloco montado de cópia antiga apagaria o que falta).
+  const wantsPricing = Boolean(args.patch.fees?.length || (args.patch.extra_guest && Object.keys(args.patch.extra_guest).length));
+  const wantsAvailability = Boolean(args.patch.availability && Object.keys(args.patch.availability).length);
+  let settings: Record<string, any> = t.raw_settings ?? {};
+  if (wantsPricing || wantsAvailability) {
+    const live = t.airbnb_listing_id ? await readLive(t.channex_channel_id, t.airbnb_listing_id) : null;
+    if (!live || (wantsPricing && !Array.isArray(live.pricing_settings?.["standard_fees"])) || (wantsAvailability && !live.availability_rules)) {
+      return { ok: false, sent: [], errors: [LIVE_UNAVAILABLE] };
+    }
+    settings = { ...settings, live_listing: live };
+  }
+
+  const built = buildWriteback({ channelId: t.channex_channel_id, mappingId, current: effectiveListingSettings(settings), patch: args.patch });
   if (args.dryRun) return { ok: built.errors.length === 0, sent: [], errors: built.errors, dryRun: true, preview: built.requests as unknown as Record<string, any> };
   if (built.errors.length) return { ok: false, sent: [], errors: built.errors };
-  if (!built.requests.length) return { ok: true, sent: [], errors: [] };
+  if (!built.requests.length) {
+    // Nada a enviar, mas a leitura ao vivo recém-feita fica guardada: o Dossiê passa a mostrar o que o Airbnb tem.
+    if (settings !== (t.raw_settings ?? {})) await saveSettings(args.propertyId, t, settings).catch(() => undefined);
+    return { ok: true, sent: [], errors: [] };
+  }
   const { channexRequest } = await import("@/lib/channex-ari.server");
   const errors = [...built.errors];
   const sent: string[] = [];
-  let settings = t.raw_settings ?? {};
   for (const req of built.requests) {
-    const before = req.merge.group ? (settings as any)[req.merge.group] ?? null : null;
+    const before = req.merge.group ? effectiveListingSettings(settings)[req.merge.group] ?? null : null;
     const res = await channexRequest({ operation: req.operation, method: req.method, path: req.path, body: req.body });
     await log({
       property_id: args.propertyId, owner_id: t.owner_id, user_id: args.userId, source: args.source ?? "system",
       operation: req.operation, request: req.body, before, after: req.merge.values,
       status: res.ok ? "sent" : "failed", http_status: res.status, response: res.json, error: res.error,
     });
-    if (!res.ok) { errors.push(`${req.operation}: ${res.error ?? "falhou"}`); continue; }
+    if (!res.ok) { errors.push(refusal(req.operation, res.error)); continue; }
     sent.push(req.operation);
     settings = mergeIntoSettings(settings, req);
   }
+  if (sent.includes("listing_fee_settings") && t.airbnb_listing_id) {
+    // Conferência no próprio Airbnb: o que ele mostra depois do envio passa a ser o retrato guardado.
+    const after = await readLive(t.channex_channel_id, t.airbnb_listing_id);
+    const wanted = (built.requests.find((r) => r.operation === "listing_fee_settings")?.merge.values["standard_fees"] ?? []) as Array<Record<string, any>>;
+    const got = (after?.pricing_settings?.["standard_fees"] ?? null) as Array<Record<string, any>> | null;
+    if (after) settings = { ...settings, live_listing: { ...(settings["live_listing"] ?? {}), ...after } };
+    if (!got) errors.push("O envio foi aceito, mas não consegui conferir as taxas no Airbnb agora. Confira o anúncio.");
+    else if (!sameFees(wanted, got)) errors.push("O Airbnb não confirmou todas as taxas enviadas. O Dossiê mostra o que está valendo no anúncio.");
+    // Anúncios gêmeos são o mesmo imóvel: recebem as mesmas taxas, cada um a partir da própria leitura ao vivo.
+    errors.push(...(await mirrorFeesToTwins(args, t)));
+  }
   if (sent.length) {
-    // Reflexo imediato: raw_settings, normalized e as colunas do imóvel.
-    const sb = await admin();
-    const hadCohost = Boolean(t.normalized?.["cohosts"]?.length);
-    const { normalizeListing, publicFacts } = await import("@/lib/channex-listing.server");
-    const { mergeHostFacts } = await import("@/lib/airbnb-host-api");
-    const pub = t.normalized?.public_listing;
-    const seen = new Set<string>(); // uma vez por chave: a Channex vence a página pública (mesma regra de `buildListingFacts`)
-    const base = [...normalizeListing(t.listing_meta ?? {}, settings), ...(pub ? publicFacts(pub) : [])].filter((f) => (seen.has(f.key) ? false : (seen.add(f.key), true)));
-    const facts = mergeHostFacts(base, t.normalized?.host_listing ?? null);
-    const { error } = await sb
-      .from("property_listing_raw_data")
-      .update({ raw_settings: settings, normalized: { ...(t.normalized ?? {}), facts, ...structuredListing(settings, hadCohost) }, updated_at: new Date().toISOString() } as never)
-      .eq("property_id", args.propertyId);
-    if (error) return { ok: false, sent, errors: [...errors, "O envio ocorreu, mas o reflexo local falhou; sincronize o anúncio antes de tentar novamente."] };
-    try {
-      const { applyListingToProperty } = await import("@/lib/channex-listing.server");
-      await applyListingToProperty({ propertyId: args.propertyId, listingId: t.airbnb_listing_id ?? "", meta: t.listing_meta ?? {}, settings, pub: null });
-    } catch (e) {
-      console.error("[writeback] reflexo no imóvel", e);
-      errors.push("O envio ocorreu, mas os campos do imóvel não foram atualizados.");
-    }
+    const failed = await saveSettings(args.propertyId, t, settings);
+    if (failed) return { ok: false, sent, errors: [...errors, failed] };
   }
   return { ok: errors.length === 0, sent, errors };
+}
+
+const LIVE_UNAVAILABLE = "Não consegui ler o anúncio no Airbnb agora, então nada foi alterado. Tente de novo em instantes.";
+
+/** Leitura ao vivo dos blocos de configuração do anúncio (preços/taxas, disponibilidade, regras). Nunca lança. */
+async function readLive(channelId: string, listingId: string): Promise<LiveListing | null> {
+  const { fetchChannexListingDetails } = await import("@/lib/channex-listing.server");
+  const details = await fetchChannexListingDetails(channelId, listingId).catch(() => null);
+  return liveListingBlocks(details);
+}
+
+const feeKey = (f: Record<string, any>) => `${f["fee_type"]}|${Number(f["amount"])}|${f["amount_type"] ?? "flat"}|${f["charge_period"] ?? "PER_BOOKING"}|${f["charge_type"] ?? "PER_GROUP"}`;
+function sameFees(a: Array<Record<string, any>>, b: Array<Record<string, any>>): boolean {
+  const x = a.map(feeKey).sort();
+  const y = b.filter((f) => Number(f?.["amount"]) > 0).map(feeKey).sort();
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
+/** Recusa do Airbnb em linguagem simples; o detalhe técnico fica só no registro do envio. */
+function refusal(operation: string, error: string | null | undefined): string {
+  const what =
+    operation === "listing_fee_settings" ? "as taxas" : operation === "listing_availability_settings" ? "as regras de estadia" : operation === "listing_booking_settings" ? "as regras do anúncio" : "a alteração";
+  console.warn("[writeback] recusa", operation, String(error ?? "").slice(0, 200));
+  return `O Airbnb não aceitou ${what}. Nada mudou no anúncio.`;
+}
+
+/** Grava `raw_settings`, os fatos e as colunas do imóvel a partir das configurações já enviadas. Devolve a falha, se houver. */
+async function saveSettings(propertyId: string, t: Target, settings: Record<string, any>): Promise<string | null> {
+  // Reflexo imediato: raw_settings, normalized e as colunas do imóvel.
+  const sb = await admin();
+  const hadCohost = Boolean(t.normalized?.["cohosts"]?.length);
+  const { normalizeListing, publicFacts } = await import("@/lib/channex-listing.server");
+  const { mergeHostFacts } = await import("@/lib/airbnb-host-api");
+  const pub = t.normalized?.public_listing;
+  const seen = new Set<string>(); // uma vez por chave: a Channex vence a página pública (mesma regra de `buildListingFacts`)
+  const base = [...normalizeListing(t.listing_meta ?? {}, settings), ...(pub ? publicFacts(pub) : [])].filter((f) => (seen.has(f.key) ? false : (seen.add(f.key), true)));
+  const facts = mergeHostFacts(base, t.normalized?.host_listing ?? null);
+  const { error } = await sb
+    .from("property_listing_raw_data")
+    .update({ raw_settings: settings, normalized: { ...(t.normalized ?? {}), facts, ...structuredListing(effectiveListingSettings(settings), hadCohost) }, updated_at: new Date().toISOString() } as never)
+    .eq("property_id", propertyId);
+  if (error) return "O envio ocorreu, mas o reflexo local falhou; sincronize o anúncio antes de tentar novamente.";
+  try {
+    const { applyListingToProperty } = await import("@/lib/channex-listing.server");
+    await applyListingToProperty({ propertyId, listingId: t.airbnb_listing_id ?? "", meta: t.listing_meta ?? {}, settings: effectiveListingSettings(settings), pub: null });
+  } catch (e) {
+    console.error("[writeback] reflexo no imóvel", e);
+    return "O envio ocorreu, mas os campos do imóvel não foram atualizados.";
+  }
+  return null;
+}
+
+/**
+ * Mesmas taxas nos anúncios gêmeos ativos do imóvel. Cada gêmeo parte da PRÓPRIA leitura ao vivo (bloco inteiro), tem
+ * o envio registrado e, se falhar, vira aviso para quem editou: o principal já está salvo.
+ */
+async function mirrorFeesToTwins(args: { propertyId: string; patch: ListingPatch; userId: string | null; source?: string }, t: Target): Promise<string[]> {
+  const sb = await admin();
+  const { data: twins, error } = await sb
+    .from("channex_twin_links")
+    .select("channel_id, twin_listing_id, twin_rate_plan_id")
+    .eq("property_id", args.propertyId)
+    .eq("status", "active");
+  if (error) return ["Não consegui consultar os anúncios gêmeos; confira as taxas deles."];
+  const out: string[] = [];
+  const patch: ListingPatch = { ...(args.patch.fees ? { fees: args.patch.fees } : {}), ...(args.patch.extra_guest ? { extra_guest: args.patch.extra_guest } : {}) };
+  const { channexRequest } = await import("@/lib/channex-ari.server");
+  for (const tw of (twins ?? []) as Array<{ channel_id?: string | null; twin_listing_id?: string | null; twin_rate_plan_id?: string | null }>) {
+    const fail = () => out.push("O anúncio gêmeo não recebeu as taxas; confira-o no Airbnb.");
+    if (!tw.twin_listing_id || !tw.twin_rate_plan_id) { fail(); continue; }
+    // O par pode ter sido gravado com o canal errado: o gêmeo vive na mesma conta do Airbnb do principal.
+    let channelId = String(tw.channel_id ?? t.channex_channel_id);
+    let mappingId = await mappingIdOf(channelId, tw.twin_rate_plan_id).catch(() => null);
+    if (!mappingId && t.channex_channel_id && channelId !== t.channex_channel_id) {
+      channelId = t.channex_channel_id;
+      mappingId = await mappingIdOf(channelId, tw.twin_rate_plan_id).catch(() => null);
+    }
+    const live = mappingId ? await readLive(channelId, tw.twin_listing_id) : null;
+    if (!mappingId || !live || !Array.isArray(live.pricing_settings?.["standard_fees"])) { fail(); continue; }
+    const built = buildWriteback({ channelId, mappingId, current: effectiveListingSettings({ live_listing: live }), patch });
+    if (built.errors.length) { fail(); continue; }
+    for (const req of built.requests) {
+      const res = await channexRequest({ operation: `${req.operation}:twin`, method: req.method, path: req.path, body: req.body });
+      await log({
+        property_id: args.propertyId, owner_id: t.owner_id, user_id: args.userId, source: `${args.source ?? "system"}:twin`,
+        operation: req.operation, request: req.body, before: live.pricing_settings ?? null, after: req.merge.values,
+        status: res.ok ? "sent" : "failed", http_status: res.status, response: res.json, error: res.error,
+      });
+      if (!res.ok) fail();
+    }
+  }
+  return [...new Set(out)];
 }
 
 /**

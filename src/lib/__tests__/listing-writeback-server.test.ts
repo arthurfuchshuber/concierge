@@ -8,10 +8,20 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   apply: vi.fn(),
   cache: vi.fn(),
+  details: vi.fn(),
+  twins: [] as Array<Record<string, unknown>>,
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
-  from: () => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.target, error: null }) }) }),
+  from: (table: string) => ({
+    select: () => {
+      // Consulta encadeável: `.eq().maybeSingle()` (anúncio) ou `.eq().eq()` aguardado (gêmeos).
+      const chain: Record<string, unknown> = {
+        eq: () => chain,
+        maybeSingle: async () => ({ data: mocks.target, error: null }),
+        then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: table === "channex_twin_links" ? mocks.twins : [], error: null }).then(ok),
+      };
+      return chain;
+    },
     insert: async () => ({ error: null }),
     update: (value: unknown) => { mocks.update(value); return { eq: async () => ({ error: mocks.updateError }) }; },
   }),
@@ -20,6 +30,7 @@ vi.mock("@/lib/channex-channel-cache.server", () => ({ getChannelCached: mocks.c
 vi.mock("@/lib/channex-ari.server", () => ({ channexRequest: mocks.request }));
 vi.mock("@/lib/channex-listing.server", () => ({
   applyListingToProperty: mocks.apply,
+  fetchChannexListingDetails: mocks.details,
   normalizeListing: (meta: Record<string, unknown>, settings: Record<string, any>) => [{ key: "identificacao", title: "Identificação", content: meta["title"] }, { key: "horarios", title: "Horários", content: settings["booking_setting"]?.check_in_time_start }],
   publicFacts: () => [],
 }));
@@ -31,6 +42,8 @@ beforeEach(() => {
   mocks.cache.mockResolvedValue({ data: { attributes: { rate_plans: [{ id: "mapping", rate_plan_id: "rate" }] } } });
   mocks.request.mockResolvedValue({ ok: true, status: 200, json: {}, error: null });
   mocks.apply.mockResolvedValue({ title: "Imóvel" });
+  mocks.details.mockResolvedValue(null);
+  mocks.twins = [];
 });
 
 describe("envio e reflexo local do anúncio", () => {
@@ -69,5 +82,81 @@ describe("envio e reflexo local do anúncio", () => {
     expect(r.ok).toBe(false);
     expect(r.sent).toEqual(["listing_booking_settings"]);
     expect(mocks.apply).not.toHaveBeenCalled();
+  });
+});
+describe("taxas do anúncio pelo Dossiê (15/12/2026)", () => {
+  const fee = (fee_type: string, amount: number, extra: Record<string, unknown> = {}) => ({ fee_type, amount, amount_type: "flat", offline: false, charge_type: "PER_GROUP", charge_period: "PER_BOOKING", ...extra });
+  const CLEAN = fee("PASS_THROUGH_CLEANING_FEE", 260);
+  const SHORT = fee("PASS_THROUGH_SHORT_TERM_CLEANING_FEE", 170);
+  const live = (fees: unknown[], pets = true) => ({
+    pricing_settings: { listing_currency: "BRL", default_daily_price: 290, guests_included: 4, price_per_extra_person: 90, standard_fees: fees },
+    availability_rules: { booking_lead_time: 1, max_days_notice: 270, default_min_nights: 2, default_max_nights: 360, turnover_days: 0, seasonal_min_nights: [{ start_date: "2026-12-23", end_date: "2026-12-28", min_nights: 4 }] },
+    booking_settings: { guest_controls: { allows_pets_as_host: pets } },
+  });
+  const sentBody = () => mocks.request.mock.calls[0]![0].body as Record<string, any>;
+
+  it("sem a leitura ao vivo do anúncio, nada é enviado", async () => {
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 300 }] } });
+    expect(r.ok).toBe(false);
+    expect(r.errors[0]).toMatch(/nada foi alterado/);
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it("troca só a taxa editada; as demais, o Preço Básico e os hóspedes voltam idênticos", async () => {
+    mocks.details.mockResolvedValueOnce(live([CLEAN, SHORT])).mockResolvedValueOnce(live([{ ...CLEAN, amount: 300 }, SHORT]));
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 300 }] } });
+    expect(r).toMatchObject({ ok: true, sent: ["listing_fee_settings"] });
+    expect(sentBody()).toEqual({ pricing_settings: { currency: "BRL", default_daily_price: 290, guests_included: 4, price_per_extra_person: 90, standard_fees: [{ ...CLEAN, amount: 300 }, SHORT] } });
+    // O que o Airbnb mostrou depois do envio é o que fica guardado para o Dossiê.
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ raw_settings: expect.objectContaining({ live_listing: expect.objectContaining({ pricing_settings: expect.objectContaining({ standard_fees: [{ ...CLEAN, amount: 300 }, SHORT] }) }) }) }));
+  });
+
+  it("zero remove só aquela taxa", async () => {
+    mocks.details.mockResolvedValueOnce(live([CLEAN, SHORT])).mockResolvedValueOnce(live([CLEAN]));
+    await pushListingSettings({ propertyId: "property", userId: "user", patch: { fees: [{ fee_type: "PASS_THROUGH_SHORT_TERM_CLEANING_FEE", amount: 0 }] } });
+    expect(sentBody().pricing_settings.standard_fees).toEqual([CLEAN]);
+  });
+
+  it("taxa de pet é recusada aqui quando o anúncio não aceita animais", async () => {
+    mocks.details.mockResolvedValue(live([CLEAN], false));
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { fees: [{ fee_type: "PASS_THROUGH_PET_FEE", amount: 90 }] } });
+    expect(r.ok).toBe(false);
+    expect(r.errors[0]).toMatch(/Animais de estimação/);
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it("Airbnb mostra outra coisa depois do envio ⇒ não é sucesso", async () => {
+    mocks.details.mockResolvedValueOnce(live([CLEAN])).mockResolvedValueOnce(live([CLEAN]));
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 300 }] } });
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(" ")).toMatch(/não confirmou/);
+  });
+
+  it("anúncio gêmeo recebe a mesma taxa a partir da própria leitura", async () => {
+    mocks.twins = [{ channel_id: "channel", twin_listing_id: "999999", twin_rate_plan_id: "twin-rate" }];
+    mocks.cache.mockResolvedValue({ data: { attributes: { rate_plans: [{ id: "mapping", rate_plan_id: "rate" }, { id: "twin-mapping", rate_plan_id: "twin-rate" }] } } });
+    mocks.details
+      .mockResolvedValueOnce(live([CLEAN, SHORT]))
+      .mockResolvedValueOnce(live([{ ...CLEAN, amount: 300 }, SHORT]))
+      .mockResolvedValueOnce({ ...live([{ ...CLEAN, amount: 160 }]), pricing_settings: { listing_currency: "BRL", default_daily_price: 220, guests_included: 2, price_per_extra_person: 29, standard_fees: [{ ...CLEAN, amount: 160 }] } });
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 300 }] } });
+    expect(r.ok).toBe(true);
+    const twin = mocks.request.mock.calls[1]![0];
+    expect(twin.path).toBe("/channels/channel/mappings/twin-mapping/pricing_settings");
+    expect(twin.body.pricing_settings).toEqual({ currency: "BRL", default_daily_price: 220, guests_included: 2, price_per_extra_person: 29, standard_fees: [{ ...CLEAN, amount: 300 }] });
+  });
+
+  it("regra de estadia vai com o bloco inteiro lido do Airbnb (noites mínimas por data intactas)", async () => {
+    mocks.details.mockResolvedValue(live([CLEAN]));
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { availability: { turnover_days: 1 } } });
+    expect(r.ok).toBe(true);
+    expect(sentBody()).toEqual({ availability_settings: { booking_lead_time: 1, max_days_notice: 270, default_min_nights: 2, default_max_nights: 360, turnover_days: 1, seasonal_min_nights: [{ start_date: "2026-12-23", end_date: "2026-12-28", min_nights: 4 }] } });
+  });
+
+  it("Preço Básico continua recusado mesmo junto de uma taxa", async () => {
+    mocks.details.mockResolvedValue(live([CLEAN]));
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { pricing: { default_daily_price: 350 }, fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 300 }] } });
+    expect(r.ok).toBe(false);
+    expect(mocks.request).not.toHaveBeenCalled();
   });
 });

@@ -854,9 +854,15 @@ const GROUP_BY_KEY = new Map(PLAYBOOK_FIELDS.map((f) => [f.key, f.group ?? "Outr
 /** Linhas de dados do canal descobertos sozinhos (`extra_channex_*`), só leitura, na seção 4. */
 export const CHANNEX_EXTRA_GROUP = "Outros dados do anúncio";
 
+/** Linhas editáveis do anúncio sem entrada no catálogo (taxas novas, preparação, antecedência, janela…). */
+const LISTING_POLICY_KEYS = new Set([
+  "taxa_pet_periodo", "taxa_pet_base", "taxa_de_condominio", "taxa_de_resort", "taxa_de_roupa_de_cama", "hospedes_incluidos",
+  "valor_por_hospede_extra", "preparacao_entre_reservas", "antecedencia_minima", "janela_de_reservas", "reserva_instantanea_para",
+]);
+
 export function groupOfRow(id: string): string {
   if (id.startsWith("f:extra_channex_")) return CHANNEX_EXTRA_GROUP;
-  if (id.startsWith("f:")) return GROUP_BY_KEY.get(id.slice(2)) ?? "Outros";
+  if (id.startsWith("f:")) return GROUP_BY_KEY.get(id.slice(2)) ?? (LISTING_POLICY_KEYS.has(id.slice(2)) ? "Políticas e taxas do anúncio" : "Outros");
   if (id.startsWith("faq:")) return "Perguntas frequentes";
   if (id.startsWith("prov")) return "Contatos de apoio";
   return "Outros";
