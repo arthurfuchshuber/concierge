@@ -22,6 +22,14 @@ import { createLovableGatewayAgentProvider } from "@/lib/ai-core/providers/lovab
 import type { FetchLike } from "@/lib/ai-core/providers/types";
 import { runToolAgent, ToolAgentProviderError } from "@/lib/ai-core/tool-agent";
 import type { ReserveSwitch } from "@/lib/ai-core/reserve";
+import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
+import {
+  initialRoute,
+  ROUTER_ESCALATION_MODEL,
+  ROUTER_PRIMARY_MODEL,
+  type InitialReason,
+  type RouteDecision,
+} from "@/lib/ai-core/router/policy";
 
 export type Usage = { inputTokens: number; outputTokens: number; costUsd: number };
 
@@ -391,7 +399,29 @@ export type AgentRun = {
   synthesis?: "done" | "skipped" | null;
   /** Só no `ai-core` (7.2.10-A3): trocas para o modelo reserva neste turno. */
   reserveSwitches?: ReserveSwitch[];
+  /** Só com o router (C.2): rota inicial e decisões do turno. */
+  route?: AgentRouteResult;
 };
+
+/** C.2: entrada do Router Elástico (só `ai-core`, só com a chave `ASSISTANT_AI_ROUTER`). */
+export interface AgentRouterInput {
+  /** Categoria de origem (`categoryOf` em `assistant/reasoning.ts`). */
+  category: string;
+  /** Sinal FORTE de entrada (B2.1). */
+  strong: boolean;
+  contextTokens: number;
+  /** O que já era conhecido antes das ferramentas (mensagem + contexto), só para a prova de dependência. */
+  initialContext: string;
+  /** Padrão: o circuito compartilhado da instância. */
+  breaker?: CircuitBreaker;
+  /** Rota inicial, assim que decidida (antes de qualquer chamada), e cada decisão do turno. */
+  onRoute?: (e: { kind: "initial"; model: string | null; reason: InitialReason } | { kind: "decision"; decision: RouteDecision }) => void;
+}
+
+export interface AgentRouteResult {
+  initial: { model: string | null; reason: InitialReason };
+  decisions: RouteDecision[];
+}
 
 /**
  * Executa o agente (Responses API) com round-trip completo de ferramentas.
@@ -439,6 +469,8 @@ async function runAgentOnce(params: {
   engine?: AgentEngine;
   /** 7.2.10-A3 (só `ai-core`): cada troca para o modelo reserva, para o rastro do turno. */
   onReserve?: (s: ReserveSwitch) => void;
+  /** C.2 (só `ai-core`): Router Elástico. Ausente = modelo fixo, igual à A3. */
+  router?: AgentRouterInput;
 }): Promise<AgentRun> {
   const model = params.modelOverride ?? modelFor(params.task ?? "internal");
   const orch = params.orchestration;
@@ -999,7 +1031,38 @@ function meteredAgentFetch(cost: AiCostContext, box: { thrown: unknown }): Fetch
  */
 async function runAgentCore(params: AgentParams): Promise<AgentRun> {
   apiKey(); // mesma falha de configuração do caminho antigo, antes de qualquer chamada
-  const model = params.modelOverride ?? modelFor(params.task ?? "internal");
+  // C.2: com o router, o modelo inicial sai da rota (Gemini primário; Astra só com sinal forte, orçamento e circuito)
+  const r = params.router;
+  let routed: { initial: AgentRouteResult["initial"]; reserve: string | null; escalation: string | null } | null = null;
+  if (r) {
+    const primarySpec = catalogSpec(ROUTER_PRIMARY_MODEL)!;
+    const escSpec = catalogSpec(ROUTER_ESCALATION_MODEL)!;
+    const breaker = r.breaker ?? sharedBreaker;
+    const init = initialRoute({
+      strong: r.strong,
+      primary: primarySpec,
+      escalation: escSpec,
+      canUse: (v) => breaker.canUse(v),
+      budgetMs: params.orchestration ? params.orchestration.budget.callTimeoutMs() : null,
+    });
+    const initial = { model: init.model?.id ?? null, reason: init.reason };
+    try {
+      r.onRoute?.({ kind: "initial", ...initial });
+    } catch {
+      /* registro nunca derruba o turno */
+    }
+    if (!init.model) {
+      if (init.reason === "ambos_indisponiveis") {
+        console.error("[ai-router] ambos_indisponiveis");
+        throw new AiGatewayError(503, "Serviço de IA indisponível no momento.");
+      }
+      // sem orçamento para nenhum modelo disponível: fechamento por falta de tempo (7.2.4), sem chamada
+      return { text: "", toolCalls: [], usage: EMPTY_USAGE, model: primarySpec.id, steps: 0, stop: "sem_tempo", partial: true, synthesis: null, route: { initial, decisions: [] } };
+    }
+    const onPrimary = init.model.id === primarySpec.id;
+    routed = { initial, reserve: onPrimary ? escSpec.id : primarySpec.id, escalation: onPrimary ? escSpec.id : null };
+  }
+  const model = routed?.initial.model ?? params.modelOverride ?? modelFor(params.task ?? "internal");
   const spec = catalogSpec(model);
   if (!spec || !spec.supportsTools) throw new Error(`Modelo fora do catálogo de ferramentas: ${model}`);
   const box: { thrown: unknown } = { thrown: null };
@@ -1009,8 +1072,9 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
     fetch: meteredAgentFetch(params.cost, box),
   });
   // 7.2.10-A3: reserva do catálogo (Astra <-> Flash), só se também tiver ferramentas.
-  const backup = fallbackModel(model);
+  const backup = routed ? routed.reserve : fallbackModel(model);
   const reserveSpec = backup ? catalogSpec(backup) : null;
+  const escalationSpec = routed?.escalation ? catalogSpec(routed.escalation) : null;
   let usage = EMPTY_USAGE;
   try {
     const run = await runToolAgent({
@@ -1041,8 +1105,20 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
         usage = mergeUsage(usage, { inputTokens: inT, outputTokens: outT, costUsd: estimateCostUsd(servedBy, inT, outT) });
       },
       orchestration: params.orchestration,
+      ...(r && routed
+        ? {
+            router: {
+              ...(escalationSpec ? { escalation: escalationSpec } : {}),
+              breaker: r.breaker ?? sharedBreaker,
+              initialContext: r.initialContext,
+              contextTokens: r.contextTokens,
+              onDecision: (decision: RouteDecision) => r.onRoute?.({ kind: "decision", decision }),
+            },
+          }
+        : {}),
     });
-    return { ...run, usage };
+    const { routeDecisions, ...rest } = run;
+    return { ...rest, usage, ...(routed ? { route: { initial: routed.initial, decisions: routeDecisions ?? [] } } : {}) };
   } catch (err) {
     if (err instanceof ToolAgentProviderError) {
       if (box.thrown) throw box.thrown;

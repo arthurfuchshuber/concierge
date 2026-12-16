@@ -31,8 +31,11 @@ import {
   budgetExhaustedMessage,
   propertyFromPath,
 } from "@/lib/assistant/budget";
-import { assistantAgentEngine } from "@/lib/assistant/ai-core-flag";
-import { looksLikeAction, maxStepsFor, reasoningFor } from "@/lib/assistant/reasoning";
+import { assistantAgentEngine, assistantRouterEnabled } from "@/lib/assistant/ai-core-flag";
+import { ROUTER_POLICY_VERSION, ROUTER_PRIMARY_MODEL } from "@/lib/ai-core/router/policy";
+import { estimateContextTokens, operationalStrong } from "@/lib/ai-core/router/signals";
+import { levelForEffort } from "@/lib/ai-core/router/select";
+import { categoryOf, looksLikeAction, maxStepsFor, reasoningFor } from "@/lib/assistant/reasoning";
 import {
   MAX_TURN_STEPS,
   PARTIAL_INSTRUCTIONS,
@@ -405,10 +408,7 @@ export async function runAssistantTurn(params: {
     trace.effort = effort;
     const engine = assistantAgentEngine();
     if (engine !== "legacy") trace.engine = engine;
-    const run = await runAgent({
-      task: "internal",
-      cost: assistantCost,
-      instructions: instructions({
+    const agentInstructions = instructions({
         knowledge: renderSystemDocs(knowledge.docs),
         contextBlock: renderAssistantContext({
           today,
@@ -416,8 +416,8 @@ export async function runAssistantTurn(params: {
           scope,
         }),
         attachment: data.attachment ?? null,
-      }),
-      input: [
+      });
+    const agentInput = [
         ...past.map((m) => ({ type: "message", role: m.role, content: m.content })),
         ...(() => {
           const ctx = userContext(data.currentPath ?? null, data.attachment ?? null);
@@ -433,7 +433,48 @@ export async function runAssistantTurn(params: {
               ],
             }
           : { type: "message", role: "user", content: data.message },
-      ],
+      ];
+    /**
+     * C.2 (Router Elástico, chave `ASSISTANT_AI_ROUTER`, só com `ASSISTANT_AI_CORE`): o turno começa no Gemini e
+     * escala ao Astra por sinais estruturais. A categoria vem da MESMA escada do esforço (`categoryOf`). Desligada =
+     * nada aqui roda e o turno é idêntico ao da A3.
+     */
+    const routerOn = assistantRouterEnabled();
+    const router = routerOn
+      ? (() => {
+          const category = categoryOf(data.message, { isAction });
+          const pastText = past.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
+          const initialContext = [data.message, pastText, agentInstructions].join("\n");
+          const contextTokens = estimateContextTokens(initialContext.length, data.imageDataUrl ? 1 : 0);
+          return {
+            category,
+            strong: operationalStrong(category, contextTokens),
+            contextTokens,
+            initialContext,
+            onRoute: (e: Parameters<NonNullable<NonNullable<Parameters<typeof runAgent>[0]["router"]>["onRoute"]>>[0]) => {
+              if (e.kind === "initial") {
+                trace.route = {
+                  v: ROUTER_POLICY_VERSION,
+                  correlationId: trace.questionId,
+                  primary: ROUTER_PRIMARY_MODEL,
+                  initial: { model: e.model, level: String(levelForEffort(effort)), category, reason: e.reason },
+                  decisions: [],
+                  breaker: [],
+                };
+              } else if (trace.route) {
+                trace.route.decisions.push({ ...e.decision, reasonCodes: [...e.decision.reasonCodes] });
+                if (e.decision.kind === "breaker") trace.route.breaker.push(...e.decision.reasonCodes.slice(0, 1));
+              }
+            },
+          };
+        })()
+      : null;
+    const run = await runAgent({
+      task: "internal",
+      cost: assistantCost,
+      instructions: agentInstructions,
+      input: agentInput,
+      ...(router ? { router } : {}),
       tools,
       // 7.2.2: no máximo 8 chamadas com ferramentas no turno inteiro (eram 12 no esforço max).
       maxSteps: Math.min(maxStepsFor(effort), MAX_TURN_STEPS),

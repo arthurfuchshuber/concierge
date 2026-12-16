@@ -138,11 +138,21 @@ const CRITICAL_INCIDENT =
 const CRITICAL_CONFLICT =
   /\b(processar|processo judicial|(entrar|abrir) com (um )?processo|advogad[oa]|procon|justica|inaceitavel|intragavel|imund[oa]|nojent[oa]|golpe|fraude|enganad[oa]s?|absurd[oa]|vergonh\w*|quero (o )?meu dinheiro|quero (o )?reembolso|reembolso imediato|devolucao do dinheiro|cancelar agora|vou cancelar|cancelar a reserva|denunci\w*|pessima experiencia|avaliacao negativa)\b/;
 
+/**
+ * C.2 (Router Elástico): o TIPO de criticidade, do mesmo léxico (uma fonte só). Incidente tem precedência sobre
+ * conflito. `null` = rotina. Pura.
+ */
+export function criticalKindOf(text: string | null | undefined): "incidente" | "conflito" | null {
+  if (!text) return null;
+  const t = fold(text);
+  if (CRITICAL_INCIDENT.test(t)) return "incidente";
+  if (CRITICAL_CONFLICT.test(t)) return "conflito";
+  return null;
+}
+
 /** A mensagem do hóspede pede o modelo de fronteira? Pura. */
 export function isCriticalGuestText(text: string | null | undefined): boolean {
-  if (!text) return false;
-  const t = fold(text);
-  return CRITICAL_INCIDENT.test(t) || CRITICAL_CONFLICT.test(t);
+  return criticalKindOf(text) !== null;
 }
 
 /**
