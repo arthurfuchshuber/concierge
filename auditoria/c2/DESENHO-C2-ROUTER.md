@@ -105,7 +105,76 @@ Os pesos ficam numa tabela exportada (`ROUTER_WEIGHTS`) para a C.3 calibrar sem 
 
 Ligar qualquer chave, comparar em produção (C.3, que exige autorização do titular), migration, prompt, persona, permissões, o laço da Guest AI, retorno dentro do turno (B1.4) e circuito persistido.
 
-## Perguntas ao GPT
+## Revisão 2: ajustes AJ-01 a AJ-08 do parecer do GPT (16/12/2026)
+
+As respostas às 4 perguntas foram aceitas: retorno só no turno seguinte; reaproveitar as classificações existentes; 4 pontos e 25 s como parâmetros iniciais; telemetria da Guest com ajuste. `maxReturns = 1` fica como contador preparado, NÃO como funcionalidade. `ROUTER_POLICY_VERSION = "c2.v1"`.
+
+**Categorias (condição de 1.2).** O router não reimplementa regra. Ele recebe a categoria já calculada pela IA de origem:
+- Operational: um `categoryOf(message, opts)` novo em `reasoning.ts` devolve a categoria, e `reasoningFor` passa a ser `effortOf(categoryOf(...))`, uma fonte só.
+- Guest: `isCriticalGuestText` passa a expor `criticalKindOf(text)` (`incidente | conflito | null`), e `isCriticalGuestText` = `criticalKindOf(text) !== null`.
+- Teste de paridade: para um corpus de mensagens, a categoria do router e o esforço/modelo de origem coincidem. Uma mudança futura no classificador muda os dois juntos.
+- Teste de autoridade: a categoria `acao` não muda ferramentas nem permissões (o conjunto de ferramentas é o mesmo em qualquer rota).
+
+**AJ-01: circuito × rota inicial (as duas IAs).** `available(v)` = circuito `closed`, ou `half_open` com a vaga de prova livre (a vaga é tomada na hora, de forma síncrona: o Worker é de uma thread só, então não há corrida dentro da instância). Antes de escolher, a rota consulta os DOIS circuitos:
+
+| Gemini | Astra | Sinal forte | Rota inicial | Registro |
+|---|---|---|---|---|
+| disponível | disponível | sim | Astra | `forte` |
+| disponível | indisponível | sim | Gemini | `breaker_open:openai` |
+| indisponível | disponível | qualquer | Astra | `breaker_open:google` |
+| disponível | qualquer | não | Gemini | `padrao` |
+| indisponível | indisponível | qualquer | nenhuma chamada | falha técnica explícita: Operational `AiGatewayError(503)` com `route.initial.reason = "ambos_indisponiveis"`; Guest `technical_error`/`model_call_failed` com log `[guest-ai-router] ambos_indisponiveis` |
+
+Em `half_open` com a vaga ocupada, o fornecedor conta como indisponível: a prova exclusiva nunca é contornada.
+
+**AJ-02: sinais de execução sem falso positivo.**
+- **Repetição**: pedir de novo a mesma chamada uma vez (acerto do cache) vale 0, porque é reuso legítimo. Só conta `repeticao_efetiva` (+2) quando a mesma chamada (nome + argumentos) é pedida pela 3ª vez no turno depois de respondida.
+- **Dependência comprovada** (+2): algum argumento de uma rodada posterior contém um valor que veio no RESULTADO de uma rodada anterior e não estava na mensagem do usuário nem no contexto inicial (ids, uuids, códigos de reserva e números com 4 ou mais dígitos; comparação exata de valores normalizados). Rodadas seguidas sem essa prova ficam registradas como `sequencia` com **0 pontos**.
+- Testes cobrem uma sequência legítima de ferramentas diferentes sem escalar e uma dependência comprovada que soma.
+
+**AJ-03: orçamento também na rota inicial.** Toda chamada só começa se `callTimeoutMs()` não for nulo (como hoje). O Astra (inicial ou escalonamento) exige `callTimeoutMs() ≥ 25 s`. Sem isso, o Gemini assume se estiver disponível, e nunca se estende o prazo. Nenhum disponível com orçamento leva ao fechamento parcial da 7.2.4 (`sem_tempo`) no Operational, e ao `technical_error` explícito na Guest. Na Guest, o Astra inicial ou na nova tentativa exige `remainingMs() ≥ max(retryMinMs, 25 s)`.
+
+**AJ-04: bloqueio corrigível na Guest.**
+- Escala só quando `retryReason(outcome)` (função existente) não é nulo, ou seja: `structural_block`, `semantic_block` ou `parse_*`.
+- Nunca escalam: credencial (D9), `guard`/vazamento, escopo, autoridade ou pressão por credencial (tripwire da Fase 47), recusa de segurança, custo/orçamento, cancelamento e falha técnica. Esses códigos já não passam por `retryReason`, e o teste confirma cada um.
+- Respeita `MAX_CORRECTIVE_RETRIES`. Só a 1ª nova tentativa troca para o Astra; as seguintes ficam nele (limite 1+1).
+- Exige orçamento (AJ-03).
+- Nada a repetir: a cadeia da Guest gera, valida e só então efetiva.
+- Com a chave desligada, `selectTurnModel` e o laço ficam idênticos (teste byte a byte da decisão).
+
+**AJ-05: circuito, contagem e concorrência.**
+- Conta 1 evento por chamada ao provedor (`provider.complete`), nunca por turno.
+- Elegíveis para falha: os códigos da A3 (`network`, `rate_limited`, `provider_unavailable`) e o prazo da chamada estourado. Não contam: cancelamento de quem chamou, erro de pedido (400/422), autenticação, crédito, 404, resposta inválida ou truncada.
+- Sucesso = `ok`. Janela móvel com os eventos dos últimos 60 s, com descarte dos mais antigos a cada registro. Taxa = falhas/total, avaliada só com 6 ou mais eventos.
+- Abre com 3 falhas seguidas, ou taxa ≥ 50%. Fica aberto 30 s, depois `half_open`.
+- A vaga de prova é tomada de forma síncrona no `available()`, que reserva a vaga, e tem validade de 20 s. Prova presa (timeout ou cancelamento sem desfecho) expira pela validade, e a vaga é liberada no `finally` da chamada. Cancelamento libera sem contar.
+- TTL de 10 min sem eventos volta ao `closed` limpo.
+- Ambos abertos: AJ-01.
+
+**AJ-06: telemetria.**
+- **Operational**: `meta.turn.route` dentro do objeto `turn` já gravado, mesclado sem apagar campos (`toMeta` acrescenta a chave; teste com meta preexistente). Conteúdo: `{ v: "c2.v1", correlationId: questionId, initial, decisions ≤ 4, breaker ≤ 4 }`, só códigos e números, sem prompt, texto, argumentos ou raciocínio, com teto de 2 KB (corta e marca `truncated`). O livro de custos já liga cada chamada ao modelo e à origem do turno.
+- **Guest**: log estruturado `[guest-ai-router]` com `turnId` (= `suggestionId`, o mesmo `turn_id` do livro de custos), `attempt` (1..n), `policy: "c2.v1"`, `kind` (`inicial`/`nova_tentativa`), `model`, `reasonCodes` e `score`. O livro de custos tem `turn_id` e modelo por chamada, com retenção permanente.
+- **Limite honesto**: o log do Worker tem retenção curta. O modelo por chamada fica para sempre no livro de custos, mas o motivo da decisão só fica no log. Se a C.3 precisar do motivo persistido, a decisão é do titular no início da C.3 (coluna ou tabela, com migration). Não é criada agora.
+
+**AJ-07: esforço por fornecedor** (tabela de `levels.ts`, sem mudança):
+
+| Nível | Gemini (Flash) | Astra |
+|---|---|---|
+| L0 | low | low |
+| L1 | low | medium |
+| L2 | medium | medium |
+| L3 | high | high |
+| L4 | high (teto do Gemini) | max |
+| auto (Guest) | não envia (o modelo dosa) | não envia |
+
+- Todo valor da tabela pertence aos esforços aceitos pelo fornecedor (teste contra `NATIVE_EFFORTS`/`reasoningEfforts` do catálogo).
+- Nível sem valor = erro de programação, porque o tipo fecha L0–L4 e nunca há tradução silenciosa.
+- O rastro registra `level` pedido e `effort` enviado por chamada (`LevelTrace`).
+- O mesmo nível NÃO tem a mesma semântica entre fornecedores. É capacidade desejada, e a C.3 mede.
+
+**AJ-08: testes adicionais.** Os dois circuitos abertos; sinal forte com Astra indisponível; falta de orçamento na rota inicial e no escalonamento; repetição legítima × efetiva; dependência comprovada × sequência; bloqueio corrigível × D9/guard/autoridade na Guest; timeout e cancelamento em `half_open`; meta preexistente preservado; correlação do log com o `turn_id` do livro de custos; isolamento (circuito por fornecedor e nunca por tenant; cache de ferramenta por turno, que não atravessa turno nem usuário; rastro sem dado de outro turno); chaves desligadas = legado; e a troca de modelo não muda ferramentas, papel, autoridade nem limites (mesmo conjunto de ferramentas e mesmo `maxSteps` em qualquer rota).
+
+## Perguntas ao GPT (revisão 1, respondidas)
 
 1. Concorda com o retorno só na fronteira do turno na v1 (B1.4), com o contador 1+1 já pronto para quando a C.3 mostrar um caso?
 2. Concorda em reaproveitar a escada de `reasoning.ts` e o léxico crítico da Guest como categorias (decisões já aprovadas), em vez de criar classificação nova?
