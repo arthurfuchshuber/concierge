@@ -165,7 +165,9 @@ describe("raciocínio 100% elástico (sem tabela de esforço por assunto)", () =
   it("funções convencionais: Responses API sem `effort` fixo; chat sem `reasoning_effort`", () => {
     const src = readFileSync("src/lib/llm/gateway.server.ts", "utf8");
     expect(src).toMatch(/reasoningEffort: "auto"/);
-    expect(src).toMatch(/params\.reasoningEffort === "auto"\s*\?\s*\{ summary: "auto" \}/);
+    // M7.2: o corpo da chamada sai de `reasoningOf(esforço)`; "auto" continua sem `effort` no corpo
+    expect(src).toMatch(/effort === "auto"\s*\?\s*\{ summary: "auto" \}/);
+    expect(src).toMatch(/loopBody\(params\.reasoningEffort\)/);
   });
 });
 

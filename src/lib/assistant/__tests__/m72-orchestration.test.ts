@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import {
+  CALL_CEILING_MS,
+  FINISH_RESERVE_MS,
+  MIN_CALL_MS,
+  TURN_BUDGET_MS,
+  TURN_HARD_LIMIT_MS,
+  TurnBudget,
+  deterministicPartial,
+  stepPolicy,
+  toolTopic,
+} from "@/lib/assistant/orchestration";
+
+function clock(start = 1_000_000) {
+  let t = start;
+  return { now: () => t, advance: (ms: number) => (t += ms), start };
+}
+
+describe("7.2.2: orçamento do turno", () => {
+  it("prazo da chamada = menor entre 90 s e o que resta menos a reserva", () => {
+    const c = clock();
+    const b = new TurnBudget(c.start, c.now);
+    expect(b.callTimeoutMs()).toBe(CALL_CEILING_MS);
+    c.advance(TURN_BUDGET_MS - FINISH_RESERVE_MS - 40_000);
+    expect(b.callTimeoutMs()).toBe(40_000);
+  });
+
+  it("sem tempo para uma chamada útil devolve null", () => {
+    const c = clock();
+    const b = new TurnBudget(c.start, c.now);
+    c.advance(TURN_BUDGET_MS - FINISH_RESERVE_MS - MIN_CALL_MS + 1);
+    expect(b.callTimeoutMs()).toBeNull();
+  });
+
+  it("duas chamadas de 90 s não cabem: a segunda recebe só o que resta", () => {
+    const c = clock();
+    const b = new TurnBudget(c.start, c.now);
+    c.advance(CALL_CEILING_MS);
+    expect(b.callTimeoutMs()).toBe(TURN_BUDGET_MS - CALL_CEILING_MS - FINISH_RESERVE_MS);
+  });
+
+  it("ferramenta longa (imagem, exportação) empurra o prazo até o teto absoluto; ferramenta comum não", () => {
+    const c = clock();
+    const b = new TurnBudget(c.start, c.now);
+    b.noteTool("listar_pendencias", 30_000);
+    expect(b.remainingMs()).toBe(TURN_BUDGET_MS);
+    b.noteTool("gerar_imagem", 60_000);
+    expect(b.remainingMs()).toBe(TURN_BUDGET_MS + 60_000);
+    b.noteTool("exportar_relatorio_pdf", 500_000);
+    expect(b.remainingMs()).toBe(TURN_HARD_LIMIT_MS);
+  });
+});
+
+describe("7.2.2: política de esforço", () => {
+  it("max: 1ª no max, leitura em medium, síntese no max; repetição em medium", () => {
+    const p = stepPolicy("max", { action: false });
+    expect(p.effortFor(1, false)).toBe("max");
+    expect(p.effortFor(2, true)).toBe("medium");
+    expect(p.synthesisEffort).toBe("max");
+    expect(p.retryEffort("max")).toBe("medium");
+    expect(p.retryEffort("low")).toBe("low");
+  });
+  it("ação mantém o esforço original e não tem síntese", () => {
+    const p = stepPolicy("max", { action: true });
+    expect(p.effortFor(3, true)).toBe("max");
+    expect(p.synthesisEffort).toBeNull();
+  });
+  it("high e abaixo não têm síntese; low nunca sobe", () => {
+    expect(stepPolicy("high", { action: false }).synthesisEffort).toBeNull();
+    expect(stepPolicy("low", { action: false }).effortFor(2, true)).toBe("low");
+  });
+});
+
+describe("7.2.4: resposta parcial sem o modelo", () => {
+  it("lista o que foi consultado, o que falhou e não inventa dados", () => {
+    const text = deterministicPartial([
+      { name: "consultar_danos_portfolio", result: { itens: [1] } },
+      { name: "listar_pendencias", result: { erro: "x", codigo: "falha_leitura" } },
+      { name: "preparar_criar_pendencia", result: { ok: true } },
+    ]);
+    expect(text).toContain("Confirmado: consegui consultar danos registrados");
+    expect(text).toContain("Indisponível: pendências");
+    expect(text).toContain("Pendente:");
+    expect(text).not.toMatch(/equipe|encaminh/i);
+    expect(text).not.toContain("preparar");
+  });
+  it("nada consultado ⇒ diz que nada foi confirmado", () => {
+    expect(deterministicPartial([])).toContain("Confirmado: nada ainda");
+  });
+  it("nome simples da ferramenta", () => {
+    expect(toolTopic("consultar_status_channex")).toBe("status channex");
+  });
+});

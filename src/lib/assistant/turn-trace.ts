@@ -15,7 +15,8 @@ export const TURN_STALE_MS = 360_000;
 const MAX_ITEMS = 40;
 
 /**
- * `completed` = o modelo escreveu a resposta; `partial` = esgotou os passos e entregou o resumo do que achou;
+ * `completed` = o modelo escreveu a resposta; `partial` = o tempo do turno ou os passos acabaram e a resposta é o fechamento parcial (Confirmado,
+ * Pendente, Indisponível, 7.2.4);
  * `empty` = o modelo não escreveu nada (a pessoa vê a frase de apoio, não uma resposta); `blocked` = orçamento;
  * `failed` = erro.
  */
@@ -29,6 +30,10 @@ export interface ModelCallTrace {
   ok: boolean;
   inputTokens: number | null;
   outputTokens: number | null;
+  /** Esforço pedido na chamada (turno orquestrado, 7.2.2). */
+  effort?: string;
+  /** Chamada cortada pelo prazo do turno (7.2.2). */
+  timedOut?: boolean;
 }
 export interface ToolTrace {
   name: string;
@@ -57,6 +62,8 @@ export class TurnTrace {
         ok: c.ok,
         inputTokens: c.inputTokens,
         outputTokens: c.outputTokens,
+        ...(c.effort ? { effort: c.effort } : {}),
+        ...(c.timedOut ? { timedOut: true } : {}),
       });
   }
   tool(t: ToolTrace): void {
