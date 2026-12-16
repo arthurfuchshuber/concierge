@@ -27,12 +27,13 @@ const using = (re: RegExp) =>
 
 describe("caminhos de chamada à IA", () => {
   it("o endereço do gateway de IA só existe no transporte da IA de atendimento e na chamada medida", () => {
+    // M7.2 · 7.2.10-A1: o transporte da IA de atendimento subiu para a fundação comum (ai-core)
     expect(using(/ai\.gateway\.lovable\.dev/)).toEqual([
+      "lib/ai-core/providers/lovable-gateway.server.ts",
       "lib/ai-cost/metered-fetch.server.ts",
-      "lib/guest-ai/llm/providers/lovable-gateway.server.ts",
     ]);
     expect(using(/\bLOVABLE_GATEWAY_BASE_URL\b/)).toEqual([
-      "lib/guest-ai/llm/providers/lovable-gateway.server.ts",
+      "lib/ai-core/providers/lovable-gateway.server.ts",
     ]);
     // endpoints de modelo só por esses dois caminhos (nenhum outro provedor de IA é chamado direto)
     expect(
