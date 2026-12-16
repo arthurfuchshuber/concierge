@@ -298,9 +298,12 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     allowRetry: boolean,
   ) => {
     let current = effort;
+    let reserveOnRetry = false;
     for (let attempt = 0; ; attempt += 1) {
       const limit = orch!.budget.callTimeoutMs();
       if (limit === null) throw new BudgetStop("sem_tempo");
+      // A3 (ajuste do GPT): a troca por prazo só é efetivada quando há orçamento para a nova chamada de fato
+      if (reserveOnRetry) switchToReserve("timeout", step);
       const ctl = new AbortController();
       const onAbort = () => ctl.abort();
       if (signal?.aborted) ctl.abort();
@@ -312,19 +315,33 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
       }, limit);
       streamSeq += 1;
       const seq = streamSeq;
+      let streamed = false;
       try {
         return await timed(
           step,
           final,
           () =>
-            call(step, instructions, toProviderEffort(current), toolChoice, ctl.signal, params.onTextDelta ? (d) => params.onTextDelta?.(d, seq) : undefined),
+            call(
+              step,
+              instructions,
+              toProviderEffort(current),
+              toolChoice,
+              ctl.signal,
+              params.onTextDelta
+                ? (d) => {
+                    streamed = true;
+                    params.onTextDelta?.(d, seq);
+                  }
+                : undefined,
+            ),
           { effort: current, isTimedOut: () => timedOut },
         );
       } catch (err) {
         if (!timedOut || signal?.aborted) throw err;
         if (!allowRetry || attempt >= 1) throw new BudgetStop("chamada_lenta");
-        // A3: prazo estourado com orçamento restante = a repetição vai ao reserva (se houver), no esforço de repetição.
-        switchToReserve("timeout", step);
+        // A3: prazo estourado = a repetição vai ao reserva, no esforço de repetição, só se NENHUM texto chegou à tela
+        // nesta tentativa (senão a repetição fica no mesmo modelo, como na 7.2.2, e a tela descarta pelo índice novo).
+        reserveOnRetry = !streamed;
         current = orch!.policy.retryEffort(current);
       } finally {
         clearTimeout(timer);

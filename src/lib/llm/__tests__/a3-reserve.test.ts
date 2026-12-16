@@ -13,7 +13,8 @@ type Step =
   | { kind: "status"; status: number }
   | { kind: "throw"; error: Error }
   | { kind: "raw"; body: string }
-  | { kind: "hang" };
+  | { kind: "hang" }
+  | { kind: "streamThenHang"; text: string };
 
 const script: Step[] = [];
 const sent: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -33,6 +34,18 @@ vi.mock("@/lib/ai-cost/metered-fetch.server", async (orig) => ({
         init.signal?.addEventListener("abort", fail);
       });
     if (step.kind === "status") return { res: new Response("erro", { status: step.status }), settle: async () => undefined };
+    if (step.kind === "streamThenHang") {
+      const enc = new TextEncoder();
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(enc.encode(`data: ${JSON.stringify({ type: "response.output_text.delta", delta: step.text })}\n\n`));
+          const fail = () => c.error(new DOMException("abortado", "AbortError"));
+          if (init.signal?.aborted) fail();
+          init.signal?.addEventListener("abort", fail);
+        },
+      });
+      return { res: new Response(body, { status: 200 }), settle: async () => undefined };
+    }
     if (step.kind === "raw") return { res: new Response(step.body, { status: 200 }), settle: async () => undefined };
     const n = sent.length;
     if (url.endsWith("/chat/completions")) {
@@ -198,6 +211,55 @@ describe("7.2.10-A3: falha recuperável do provedor troca para o reserva", () =>
     expect(switches).toEqual([{ from: ASTRA, to: FLASH, reason: "timeout", step: 1 }]);
     // esforço de repetição (medium) traduzido para o Gemini
     expect(sent[1]!.body).toMatchObject({ model: FLASH, reasoning_effort: "medium" });
+  });
+});
+
+describe("7.2.10-A3: prazo estourado (ajustes do parecer do GPT)", () => {
+  async function orchestrated(steps: Step[], limits: Array<number | null>) {
+    const o = await import("@/lib/assistant/orchestration");
+    const { runAgent } = await import("@/lib/llm/gateway.server");
+    script.push(...steps);
+    const switches: unknown[] = [];
+    const deltas: Array<[string, number]> = [];
+    const r = await runAgent({
+      task: "internal",
+      engine: "ai-core",
+      cost: COST,
+      instructions: "",
+      input: [{ type: "message", role: "user", content: "p" }],
+      tools: [],
+      reasoningEffort: "max",
+      onReserve: (sw) => switches.push(sw),
+      onTextDelta: (d, seq) => deltas.push([d, seq]),
+      orchestration: {
+        policy: o.stepPolicy("max", { action: false }),
+        budget: { callTimeoutMs: () => (limits.length ? limits.shift()! : null) },
+        synthesisInstructions: "",
+        partialInstructions: "",
+      },
+    });
+    return { r, switches, deltas };
+  }
+
+  it("texto parcial já na tela e depois o prazo estoura: NÃO vai ao Flash (repete no mesmo modelo, como na 7.2.2)", async () => {
+    const { r, switches, deltas } = await orchestrated(
+      [{ kind: "streamThenHang", text: "Começando a" }, { kind: "text", text: "resposta completa" }],
+      [30, 2_000],
+    );
+    expect(switches).toEqual([]);
+    expect(sent.map((x) => x.body["model"])).toEqual([ASTRA, ASTRA]);
+    expect(sent.some((x) => x.url.endsWith("/chat/completions"))).toBe(false);
+    expect(r.text).toBe("resposta completa");
+    // o texto parcial veio num índice e a repetição noutro (a tela descarta o anterior)
+    expect(deltas[0]![1]).toBeLessThan(deltas.at(-1)![1]);
+  });
+
+  it("prazo estoura sem orçamento para outra chamada: nenhuma troca registrada e nenhum pedido ao Flash", async () => {
+    const { r, switches } = await orchestrated([{ kind: "hang" }], [20]);
+    expect(switches).toEqual([]);
+    expect(r).not.toHaveProperty("reserveSwitches");
+    expect(sent.map((x) => x.body["model"])).toEqual([ASTRA]);
+    expect(r.stop).toBe("sem_tempo");
   });
 });
 
