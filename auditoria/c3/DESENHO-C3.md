@@ -218,3 +218,10 @@ Pedido do titular (16/12 22:29 UTC): não tem o valor agora; seguir e comparar p
 ### 13.5 Custo
 - Cerca de US$ 32 por mês nas 4 primeiras semanas; cerca de US$ 24 depois que P1 sair. Até o veredito, cerca de US$ 40–50 no total, contra US$ 66–135 da rodada única.
 - Alternativa mais barata (teto US$ 3): 1 pergunta real do Painel por semana; a Guest chega ao veredito no mesmo prazo, o Painel leva cerca de 16 semanas.
+
+## 14. Decisão do titular (16/12/2026 22:31 UTC): sem custo por enquanto
+"Eu quero apenas conferência periódica agendada, sem custos por enquanto, apenas validação com casos reais."
+- A execução da C.3 (rodada única ou semanal da seção 13) fica SUSPENSA até o titular liberar um valor. O desenho continua aprovado e pronto.
+- A rota de comparação NÃO é escrita agora: código que só serve a uma execução não autorizada ficaria morto em produção e exigiria uma migration sem uso (regra do titular contra artefato morto). Ela é escrita quando houver teto aprovado.
+- No lugar entra a conferência semanal sem custo de IA (terça, 09:47 de Brasília, desde 22/12): só SELECT agregado e código local; inclui a simulação SEM CUSTO das decisões do router (rota inicial do Painel por categoria; recusas da Guest que o modo novo tentaria salvar contra as travadas por autoridade) e a remedição M7.1. Especificação: /mnt/project-files/hardening/conferencia-semanal/ROTINA.md.
+- Limite honesto: a simulação sem custo não mede a qualidade das respostas do modo novo; isso só a C.3 paga mede.
