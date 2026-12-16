@@ -1,5 +1,5 @@
 import { readStayToken } from "@/lib/stay-token-client";
-import { createFileRoute, notFound, redirect, Link, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   useState,
@@ -166,15 +166,14 @@ function getGuideSessionId(slug: string): string {
 }
 
 export const Route = createFileRoute("/g/$slug/")({
-  validateSearch: (search: Record<string, unknown>): { preview?: string; t?: string; demo?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { preview?: string; t?: string } => ({
     ...(typeof search["preview"] === "string" ? { preview: search["preview"] as string } : {}),
     ...(typeof search["t"] === "string" ? { t: search["t"] as string } : {}),
-    ...(search["demo"] != null ? { demo: String(search["demo"]) } : {}),
   }),
-  loaderDeps: ({ search }) => ({ t: search.t, demo: search.demo }),
+  loaderDeps: ({ search }) => ({ t: search.t }),
   loader: async ({ params, deps }) => {
     const r = await getPublicGuide({
-      data: { slug: params.slug, previewToken: deps.t ?? null, demo: deps.demo === "1" },
+      data: { slug: params.slug, previewToken: deps.t ?? null },
     });
     if (r.status === "moved") {
       throw redirect({ to: "/g/$slug", params: { slug: r.slug }, replace: true });
@@ -398,6 +397,7 @@ function Lockable({ locked, children }: { locked: boolean; children: React.React
 }
 
 function Guide({ data }: { data: GuideOk }) {
+  const router = useRouter();
   const baseProp = data.property as Record<string, any>;
   const [revealedCodes, setRevealedCodes] = useState<{
     wifi_password?: string | null;
@@ -638,7 +638,8 @@ function Guide({ data }: { data: GuideOk }) {
       setGateReady(true);
       return;
     }
-    const rec = readAccessRecord(slug);
+    const rec = p.identificationRequired ? null : readAccessRecord(slug);
+    if (p.identificationRequired) clearAccessRecord(slug);
     if (rec) {
       setAccessRec(rec);
       // Onboarding pendente desta reserva (nunca concluído, ou a tela foi
@@ -1636,6 +1637,7 @@ function Guide({ data }: { data: GuideOk }) {
               "main",
           }}
           onUnlock={(rec) => {
+            void router.invalidate().catch((error) => { console.warn("[guide] identification reload failed", error instanceof Error ? error.message : "unknown"); });
             setAccessRec(rec);
             // Submissão nova de verdade (não um refresh que já reidratou o
             // accessRec no efeito de montagem) — dispara o onboarding aqui,
@@ -3599,10 +3601,6 @@ function HeroCompact({
       n.add(src);
       return n;
     });
-  // Vitrine da landing (?demo=1): o guia é só um espelho, sem troca de tema.
-  const isDemoView = useRouterState({
-    select: (st) => String((st.location.search as { demo?: unknown }).demo ?? "") === "1",
-  });
   const touchStartX = useRef<number | null>(null);
   const total = photos.length;
   const hasMany = total > 1;
@@ -3651,7 +3649,6 @@ function HeroCompact({
               {city}
             </span>
           )}
-          {!isDemoView && (
           <button
             type="button"
             onClick={onToggleTheme}
@@ -3668,7 +3665,6 @@ function HeroCompact({
               <Moon className="size-3.5" strokeWidth={1.8} />
             )}
           </button>
-          )}
         </div>
       </header>
 

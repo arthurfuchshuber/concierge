@@ -11,7 +11,7 @@ vi.mock("@tanstack/react-start", () => ({
     inputValidator: () => ({ handler: (handler: unknown) => handler }),
   }),
 }));
-vi.mock("@tanstack/react-start/server", () => ({ getCookie: vi.fn(), setCookie: vi.fn() }));
+vi.mock("@tanstack/react-start/server", () => ({ getCookie: vi.fn(), setCookie: vi.fn(), setResponseHeader: vi.fn() }));
 vi.mock("@/lib/guide-preview.server", () => ({ verifyGuidePreviewToken: async () => false }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {

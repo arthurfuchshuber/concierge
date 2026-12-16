@@ -121,12 +121,17 @@ export const Route = createFileRoute("/api/public/guide-chat-upload")({
         // Validate conversation ownership by (slug, session).
         const { data: prop } = await supabaseAdmin
           .from("properties")
-          .select("id, published, access_mode, pin_code")
+          .select("id, published, access_mode, pin_code, require_access_gate")
           .eq("slug", meta.slug)
           .eq("published", true)
           .maybeSingle();
         // ANTI-ENUMERAÇÃO (Fase 47): guia inexistente, bloqueado ou conversa alheia respondem igual.
         if (!prop) return guideAccessDeniedResponse();
+        if (prop.require_access_gate) {
+          const { getCookie } = await import("@tanstack/react-start/server");
+          const { hasGuideIdentification, guideIdentificationCookie } = await import("@/lib/guide-identification.server");
+          if (!(await hasGuideIdentification(supabaseAdmin, prop.id, meta.slug, getCookie(guideIdentificationCookie(prop.id))))) return guideAccessDeniedResponse();
+        }
         // Guia com PIN: só quem provou o PIN (cookie assinado e válido) envia arquivo.
         {
           const p = prop as { id: string; access_mode?: string | null; pin_code?: string | null };

@@ -67,8 +67,6 @@ const Body = z.object({
    * reserva oficial (16/09/2026).
    */
   reservationCode: z.string().trim().max(40).optional(),
-  /** Vitrine da landing: ninguém é notificado. */
-  demo: z.boolean().optional(),
   /**
    * Evento da página principal do guia tocado para abrir o chat (Pilar 4): só tipo + id. O servidor confere o
    * item na edição vigente da cidade do imóvel e grava nome/categoria oficiais em `guide_context`; inválido ⇒
@@ -97,6 +95,12 @@ async function runGuideChat(
 
     // ANTI-ENUMERAÇÃO (Fase 47): guia inexistente, despublicado ou bloqueado por PIN = mesma resposta.
     if (!prop) return guideAccessDeniedResponse();
+    if (prop.require_access_gate) {
+      const { hasGuideIdentification, guideIdentificationCookie } = await import("@/lib/guide-identification.server");
+      if (!(await hasGuideIdentification(supabaseAdmin, prop.id, body.slug, getCookie(guideIdentificationCookie(prop.id))))) {
+        return guideAccessDeniedResponse();
+      }
+    }
     const guestAccess = await import("@/lib/guest-access.server");
     if (prop.access_mode === "pin") {
       // Cookie assinado — o valor fixo "ok" podia ser forjado (16/09/2026).
@@ -165,7 +169,7 @@ async function runGuideChat(
       conversationId = created.id;
 
       // Avisa o anfitrião que um hóspede iniciou uma conversa.
-      if (!body.demo) try {
+      try {
         const { sendConversationStartedPush } = await import("@/lib/ops-push.server");
         await sendConversationStartedPush(supabaseAdmin, {
           propertyId: prop.id,
@@ -190,7 +194,7 @@ async function runGuideChat(
 
     /* A PAUSA EXPIRA SOZINHA (11/09/2026). Ver `lib/chat/pause.ts`. */
     // Código da reserva é soberano: liga a conversa à reserva oficial mesmo com a IA pausada.
-    if (!body.demo && body.reservationCode) {
+    if (body.reservationCode) {
       try {
         const link = await import("@/lib/chat/conversation-link.server");
         await link.linkConversationByCode(supabaseAdmin as SupabaseClient, { conversationId, propertyId: String(prop.id), code: body.reservationCode });
@@ -213,7 +217,7 @@ async function runGuideChat(
     // que revalida conversa + mensagem no backend (F0: o slot só recebe identificadores).
     // Pilar 4: contexto do item do guia, conferido contra os dados reais do imóvel (nunca o que o aparelho diz)
     let guideContext: Awaited<ReturnType<typeof import("@/lib/guide-context.server").resolveGuideContext>> = null;
-    if (body.guideContext && !body.demo) {
+    if (body.guideContext) {
       const gc = await import("@/lib/guide-context.server");
       const parsed = gc.parseGuideContextInput(body.guideContext);
       if (parsed) {
@@ -252,7 +256,7 @@ async function runGuideChat(
     // numa conversa já assumida: se há um responsável específico, só ele
     // recebe; sem isso, cai pra todo o time notificável da propriedade.
     if (humanoNoComando) {
-      if (!body.demo) try {
+      try {
         const { getPropertyNotifiableUsers, sendGuestReplyPush } =
           await import("@/lib/handoff.server");
         const userIds = convState?.assigned_to
@@ -298,7 +302,7 @@ async function runGuideChat(
         urgency,
         extra: { ai_paused: false },
       });
-      if (!body.demo && plan.push) try {
+      if (plan.push) try {
         const { getPropertyNotifiableUsers, sendHandoffPush } =
           await import("@/lib/handoff.server");
         const userIds = await getPropertyNotifiableUsers(supabaseAdmin, prop.id);

@@ -127,9 +127,10 @@ export const importClicksignStakeholders = createServerFn({ method: "POST" })
         });
       });
       if (targets.length) {
-        await supabase
+        await (await import("@/integrations/supabase/client.server")).supabaseAdmin
           .from("clicksign_documents")
           .update({ stakeholder_type: type, stakeholder_id: id })
+          .eq("account_owner_id", userId)
           .in("id", targets.map((t) => t.id));
       }
 

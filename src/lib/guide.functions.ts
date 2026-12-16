@@ -5,9 +5,6 @@ import { getCookie, setCookie } from "@tanstack/react-start/server";
 const SlugInput = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,64}$/),
   previewToken: z.string().max(300).optional().nullable(),
-  // Vitrine pública (landing): mostra o guia REAL, porém com todo dado
-  // sensível mascarado (senhas, códigos de fechadura/portão e telefones).
-  demo: z.boolean().optional(),
 });
 
 async function loadFullGuide(supabaseAdmin: typeof import("@/integrations/supabase/client.server").supabaseAdmin, propertyId: string) {
@@ -34,6 +31,8 @@ async function loadFullGuide(supabaseAdmin: typeof import("@/integrations/supaba
 export const getPublicGuide = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => SlugInput.parse(i))
   .handler(async ({ data }) => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "no-store");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Pré-visualização do anfitrião: token assinado libera o guia mesmo em rascunho.
     const { verifyGuidePreviewToken } = await import("@/lib/guide-preview.server");
@@ -91,6 +90,19 @@ export const getPublicGuide = createServerFn({ method: "POST" })
       }
     }
 
+    // A browser-only gate is not authorization: withhold all content until the form is verified.
+    if (!isPreview && prop.require_access_gate) {
+      const { hasGuideIdentification, guideIdentificationCookie, guideIdentificationShell } =
+        await import("@/lib/guide-identification.server");
+      if (!(await hasGuideIdentification(supabaseAdmin, prop.id, data.slug, getCookie(guideIdentificationCookie(prop.id))))) {
+        return { status: "ok" as const, property: { ...guideIdentificationShell(prop as Record<string, unknown>),
+            wifi_password: null, lock_code: null, gate_code: null, wifi_password_set: false,
+            lock_code_set: false, gate_code_set: false, hasAccessPin: false, accessUnlocked: false,
+            codesNeedReservation: true, identificationRequired: true },
+          manual: [], recommendations: [], emergency: [], faqs: [], checkout: [], aiEnabled: false, cityReferences: [] };
+      }
+    }
+
     // Access granted — now fetch credential fields in a separate query.
     // access_codes_pin NEVER leaves the server; we only expose whether one is set
     // and whether the current visitor has already unlocked it via cookie.
@@ -143,8 +155,6 @@ export const getPublicGuide = createServerFn({ method: "POST" })
       gate_code?: string | null;
     };
     // Only reveal protected codes when the visitor has unlocked them.
-    const isDemo = data.demo === true;
-    if (isDemo) accessUnlocked = true;
     /* SENHAS SÓ COM RESERVA COMPROVADA (16/09/2026).
      *
      * Nos guias com código de reserva, a exigência vivia só na tela: esta
@@ -154,13 +164,10 @@ export const getPublicGuide = createServerFn({ method: "POST" })
      * com o código da reserva que o hóspede já informou no formulário. Os
      * sinalizadores `*_set` continuam indo, então a tela não muda. */
     const codesNeedReservation =
-      !isPreview && !isDemo && guestAccess.isReservationGated(prop as never);
-    const protectedCodes = isDemo
-      ? { wifi_password: "demo-2026", lock_code: "0000", gate_code: "0000" }
-      : accessUnlocked && !codesNeedReservation
+      !isPreview && guestAccess.isReservationGated(prop as never);
+    const protectedCodes = accessUnlocked && !codesNeedReservation
         ? { wifi_password: wifi_password ?? null, lock_code: lock_code ?? null, gate_code: gate_code ?? null }
         : { wifi_password: null, lock_code: null, gate_code: null };
-    if (isDemo && credsPublic["host_phone"]) credsPublic["host_phone"] = "+55 (00) 00000-0000";
     // Booleans so the UI can render gated/masked slots even before unlock.
     const setFlags = {
       wifi_password_set: !!(wifi_password && String(wifi_password).trim()),
@@ -175,50 +182,15 @@ export const getPublicGuide = createServerFn({ method: "POST" })
       ...credsPublic,
       ...protectedCodes,
       ...setFlags,
+      identificationRequired: false,
       hasAccessPin,
       accessUnlocked,
       codesNeedReservation,
     };
-    // Vitrine (landing): é apenas um ESPELHO do guia. Nada que identifique ou
-    // dê acesso ao imóvel real pode sair daqui — endereço, mapa, coordenadas,
-    // rede de wi-fi e qualquer número longo dentro das instruções.
-    const demoProp = safeProp as Record<string, unknown>;
-    // ENDEREÇO E INSTRUÇÕES SÓ COM RESERVA COMPROVADA (05/12/2026): nos guias
-    // com código de reserva, endereço, mapa, coordenadas e instruções de
-    // chegada não saem no carregamento público; chegam por
-    // `revealGuideAccessCodes`, junto das senhas, em troca do código.
-    // `demo` vem do chamador: nunca pode liberar dados reais de chegada.
-    if (codesNeedReservation || isDemo) {
-      for (const k of ARRIVAL_PRIVATE_FIELDS) demoProp[k] = null;
-    }
-    if (isDemo) {
-      const secrets = [wifi_password, lock_code, gate_code, credsPublic["host_phone"]]
-        .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
-      const scrub = (value: unknown) => {
-        if (typeof value !== "string") return value;
-        return secrets.reduce((text, secret) => text.split(secret).join("0000"), value);
-      };
-      demoProp["address"] = "Endereço enviado ao hóspede no dia da chegada";
-      demoProp["address_note"] = null;
-      // Vitrine: o endereço real não sai, então o complemento (apto, andar, vagas) também não.
-      demoProp["in_condominium"] = false;
-      demoProp["maps_url"] = null;
-      demoProp["garage_maps_url"] = null;
-      demoProp["lat"] = null;
-      demoProp["lng"] = null;
-      demoProp["wifi_ssid"] = "Rede da casa";
-      demoProp["checkin_instructions"] = scrub(demoProp["checkin_instructions"]);
-      demoProp["checkout_instructions"] = scrub(demoProp["checkout_instructions"]);
-      demoProp["lock_instructions"] = scrub(demoProp["lock_instructions"]);
-      demoProp["gate_instructions"] = scrub(demoProp["gate_instructions"]);
+    if (codesNeedReservation) {
+      for (const key of ARRIVAL_PRIVATE_FIELDS) (safeProp as Record<string, unknown>)[key] = null;
     }
     const children = await loadFullGuide(supabaseAdmin, prop.id);
-    // No modo vitrine, nenhum telefone real de contato sai do servidor.
-    if (isDemo) {
-      for (const c of children.emergency as Array<{ phone?: string | null }>) {
-        if (c.phone) c.phone = "+55 (00) 00000-0000";
-      }
-    }
     const { signPropertyImages } = await import("@/lib/storage.server");
     // Só assina fotos guardadas na pasta do dono do imóvel (ou da equipe ativa
     // dele); links para arquivos de outras contas nunca viram link público.
@@ -472,12 +444,16 @@ export const revealGuideAccessCodes = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("properties")
-      .select("id, tagline, access_mode, pin_code, pin_expires_at, access_codes_pin, wifi_password, lock_code, gate_code, address, address_note, maps_url, garage_maps_url, lat, lng, apartment_number, apartment_floor, checkin_instructions, gate_instructions, gate_video_url, lock_instructions, lock_video_url")
+      .select("id, tagline, require_access_gate, access_mode, pin_code, pin_expires_at, access_codes_pin, wifi_password, lock_code, gate_code, address, address_note, maps_url, garage_maps_url, lat, lng, apartment_number, apartment_floor, checkin_instructions, gate_instructions, gate_video_url, lock_instructions, lock_video_url")
       .eq("slug", data.slug)
       .eq("published", true);
     if (data.property_id) q = q.eq("id", data.property_id);
     const { data: prop } = await q.maybeSingle();
     if (!prop) return empty;
+    if (prop.require_access_gate) {
+      const { hasGuideIdentification, guideIdentificationCookie } = await import("@/lib/guide-identification.server");
+      if (!(await hasGuideIdentification(supabaseAdmin, prop.id, data.slug, getCookie(guideIdentificationCookie(prop.id))))) return empty;
+    }
 
     const guestAccess = await import("@/lib/guest-access.server");
     // Guia protegido por PIN: o código de reserva sozinho não basta. Vale a mesma prova de

@@ -97,6 +97,9 @@ export const Route = createFileRoute("/g/$slug/explorar")({
       throw redirect({ to: "/g/$slug/explorar", params: { slug: r.slug }, replace: true });
     }
     if (r.status === "not_found") throw notFound();
+    if (r.status === "ok" && r.property.identificationRequired) {
+      throw redirect({ to: "/g/$slug", params: { slug: params.slug }, replace: true });
+    }
     return r;
   },
   head: ({ loaderData, params }) => {
@@ -870,8 +873,7 @@ function ExplorePage() {
               onSelect={(k: BottomNavKey) => {
                 if (k === "explore") return;
                 const hash = k === "home" ? "" : `#${k}`;
-                // Preserva ?preview=1&demo=1 (vitrine da landing) — sem isso a
-                // volta para o guia caía no formulário/onboarding real.
+                // Preserve the signed host preview on return to the guide.
                 const qs = typeof window !== "undefined" ? window.location.search : "";
                 window.location.href = `/g/${slug}${qs}${hash}`;
               }}

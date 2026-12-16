@@ -281,6 +281,11 @@ export const recordGuideAccess = createServerFn({ method: "POST" })
         l: logId,
         exp: Date.now() + 120 * 24 * 3600 * 1000,
       });
+      const { setCookie } = await import("@tanstack/react-start/server");
+      const { guideIdentificationCookie } = await import("@/lib/guide-identification.server");
+      setCookie(guideIdentificationCookie(prop.id), stay_token, {
+        httpOnly: true, secure: true, sameSite: "none", path: "/", maxAge: 30 * 24 * 3600,
+      });
     }
 
     return {

@@ -191,7 +191,8 @@ export const disconnectMyClicksign = createServerFn({ method: "POST" })
           .eq("account_owner_id", userId)
           .in("stakeholder_id", ids);
       }
-      await supabase.from("clicksign_documents").delete().eq("account_owner_id", userId);
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("clicksign_documents").delete().eq("account_owner_id", userId);
       if (owners?.length) {
         await supabase
           .from("property_owners")
@@ -396,10 +397,12 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
         .maybeSingle();
 
       if (existing) {
-        await supabase.from("clicksign_documents").update(payload).eq("id", existing.id);
+        await (await import("@/integrations/supabase/client.server")).supabaseAdmin
+          .from("clicksign_documents").update(payload).eq("id", existing.id).eq("account_owner_id", userId);
         updated++;
       } else {
-        await supabase.from("clicksign_documents").insert(payload);
+        await (await import("@/integrations/supabase/client.server")).supabaseAdmin
+          .from("clicksign_documents").insert(payload);
         inserted++;
       }
 
@@ -565,13 +568,13 @@ export const getClicksignDocumentUrl = createServerFn({ method: "POST" })
         (downloads["original_file_url"] as string) ??
         null;
       if (fresh) {
-        await supabase
+        await (await import("@/integrations/supabase/client.server")).supabaseAdmin
           .from("clicksign_documents")
           .update({
             url_signed: (downloads["signed_file_url"] as string) ?? null,
             url_original: (downloads["original_file_url"] as string) ?? null,
           })
-          .eq("id", data.id);
+          .eq("id", data.id).eq("account_owner_id", userId);
         return { url: fresh };
       }
     } catch {

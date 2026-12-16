@@ -700,8 +700,6 @@ export function GuideAiChat({
           checkoutDate: readAccessRecord(slug)?.checkoutDate ?? undefined,
           reservationCode: readAccessRecord(slug)?.code ?? undefined,
           guideContext: takeGuideContext(),
-          // Vitrine da landing (?demo=1): senhas fictícias e nenhum aviso à equipe.
-          demo: new URLSearchParams(window.location.search).get("demo") === "1" || undefined,
         }),
       });
 

@@ -51,3 +51,10 @@
 - [x] Replace reservation/dispute media storage links with revocable links; every retrieval checks current property access.
 - [x] Claim single and bulk invitation resends atomically with a shared cooldown; preserve authorized team invitations.
 - [ ] Group-membership lookup and historical cleaning tampering: owner must apply the SQL supplied in chat; no schema changes applied automatically.
+
+## Selected security findings (16/12/2026, 14:22 UTC)
+- [x] Enforce completed guide identification on public loads, exploration, code reveal, chat, attachments and transcription; remove public demo mode (owner confirmed).
+- [x] Preserve authorized ClickSign sync, relinking, purge and URL refresh with account-scoped server writes; historical inspection found 0 key mismatches among 29 documents.
+- [ ] Block direct ClickSign record changes: owner must apply the policy-removal SQL supplied in chat; no schema changes applied automatically.
+- [x] Verify the enabled billing trigger blocks owner activation-date changes; authorized admin invitations and verified, host-funded daily tips remain intentional.
+- [x] 125 targeted regressions passed; compilation OK; real-guide demo link, reload and 360px width checked. Scanner: guide fixed, billing protection verified, 2 intentional features dismissed, ClickSign remains pending manual SQL.
