@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T14:12:34.974Z";
+export const GENERATED_AT = "2026-12-17T15:23:06.260Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -681,6 +681,42 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "cb3807fe13e9b10d05d59ff7fa9bb001"
   },
   {
+    "doc_key": "rule:API_KEY_PREFIX",
+    "kind": "rule",
+    "title": "Regra — API_KEY_PREFIX",
+    "content": "Formato e resumo das chaves da API de leitura. O banco guarda só o resumo SHA-256 (`key_hash`) e o começo\nvisível (`key_prefix`); a chave inteira aparece UMA vez, na criação, e nunca mais pode ser lida.",
+    "source_path": "src/lib/public-api/key-format.ts",
+    "audience": [],
+    "content_hash": "30b329484be1c9d0c6aa49fd723ae75c"
+  },
+  {
+    "doc_key": "rule:API_SCOPES",
+    "kind": "rule",
+    "title": "Regra — API_SCOPES",
+    "content": "API DO CONCIERGEIA v1 (17/12/2026): lista FECHADA de escopos. Uma chave só lê (`:read`) ou altera (`:write`)\no que tem marcado aqui; escopo desconhecido nunca é aceito na criação nem conta como permissão.\nEscrita (decisão do titular, 17/12/2026): a chave age SÓ dentro da conta de quem a criou.\nValores (dinheiro) só mudam com `finance:write`, além do escopo de escrita do recurso.",
+    "source_path": "src/lib/public-api/scopes.ts",
+    "audience": [],
+    "content_hash": "63fde97760ef9eb9e4328bead2dd552d"
+  },
+  {
+    "doc_key": "rule:apiHandlers",
+    "kind": "rule",
+    "title": "Regra — apiHandlers",
+    "content": "Casca única de TODA rota v1: cada método declara o próprio escopo. Método não declarado responde 405.\nA identidade, o limite de uso, o escopo e o corte por imóvel acontecem antes de qualquer leitura ou escrita.",
+    "source_path": "src/lib/public-api/handler.server.ts",
+    "audience": [],
+    "content_hash": "5427e5e17741c84e5a3501427abe0b46"
+  },
+  {
+    "doc_key": "rule:ApiKeysPanel",
+    "kind": "rule",
+    "title": "Regra — ApiKeysPanel",
+    "content": "Janela \"API do ConciergeIA\" (17/12/2026): o titular gera chaves para outros sistemas lerem e, quando marcado,\nalterarem os dados da PRÓPRIA conta (permissões e imóveis por chave). A chave inteira aparece uma única vez, nesta\njanela, e nunca é guardada no navegador.",
+    "source_path": "src/components/admin-pages/ApiKeysPanel.tsx",
+    "audience": [],
+    "content_hash": "fc815b97d5816388ab8f161d56515f2a"
+  },
+  {
     "doc_key": "rule:aplicarPedidoDeReserva",
     "kind": "rule",
     "title": "Regra — aplicarPedidoDeReserva",
@@ -1120,6 +1156,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn-chain.ts",
     "audience": [],
     "content_hash": "009b5d8139f778b94c5ce8351e10d6c5"
+  },
+  {
+    "doc_key": "rule:bearerApiKey",
+    "kind": "rule",
+    "title": "Regra — bearerApiKey",
+    "content": "Lê a chave do pedido. Aceita `Authorization: Bearer <chave>`, `Authorization: <chave>` e `X-API-Key: <chave>`\n(cada ferramenta de integração manda de um jeito). A chave em si continua exata: prefixo + 64 dígitos.",
+    "source_path": "src/lib/public-api/key-format.ts",
+    "audience": [],
+    "content_hash": "689480ca55fc76403c3428cd62c8ad38"
   },
   {
     "doc_key": "rule:blobToBase64",
@@ -1842,6 +1887,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "31aac34c764ebb91b1d0895cf1499b86"
   },
   {
+    "doc_key": "rule:cleaningStatusOf",
+    "kind": "rule",
+    "title": "Regra — cleaningStatusOf",
+    "content": "Situação da limpeza, na mesma regra da Fila de Limpeza do painel:\n - sem cartão de saída, ou cartão ainda sem a saída confirmada: \"scheduled\";\n - saída confirmada e sem conclusão: aguardando limpeza (\"pending\");\n - concluída com tipo: limpeza feita (\"done\");\n - concluída sem tipo: \"Limpeza não será realizada\" (\"not_performed\").",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "fa2830315a4e4097017dcde0fe7b7e63"
+  },
+  {
     "doc_key": "rule:cleaningToday",
     "kind": "rule",
     "title": "Regra — cleaningToday",
@@ -1957,6 +2011,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-order.ts",
     "audience": [],
     "content_hash": "4538aec640637209f62327651cc3e48e"
+  },
+  {
+    "doc_key": "rule:completeCleaning",
+    "kind": "rule",
+    "title": "Regra — completeCleaning",
+    "content": "\"Finalizar Limpeza\" (`performed: true`, com o tipo) ou \"Limpeza não será realizada\" (`performed: false`), pela\nrotina da tela: o valor da limpeza é o do imóvel naquele momento e vai para o prestador vinculado, como no painel.\nSó vale para limpeza que já está na fila (saída confirmada).",
+    "source_path": "src/lib/public-api/write.server.ts",
+    "audience": [],
+    "content_hash": "9582b78b3274d82d14dd254c828888ad"
   },
   {
     "doc_key": "rule:COMPLEX_PROPERTY_COLUMNS",
@@ -3786,6 +3849,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9a52afe5d1984408192f8cc4fb37baa9"
   },
   {
+    "doc_key": "rule:healRatePlanDefaults",
+    "kind": "rule",
+    "title": "Regra — healRatePlanDefaults",
+    "content": "Confere e sobe a tarifa padrão das unidades do imóvel (a principal e as dos gêmeos) SEM tocar no Preço Básico do\nAirbnb. Só contas em Modo Full; cada unidade usa a menor diária do PRÓPRIO rate plan. Nunca lança.",
+    "source_path": "src/lib/channex-pricing-align.server.ts",
+    "audience": [],
+    "content_hash": "955848e1eeb212ebd3530e6dc223f821"
+  },
+  {
     "doc_key": "rule:healSameDaySeed",
     "kind": "rule",
     "title": "Regra — healSameDaySeed",
@@ -4920,6 +4992,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c30db3ed532cb22f421312c7d54420a0"
   },
   {
+    "doc_key": "rule:narrowToProperty",
+    "kind": "rule",
+    "title": "Regra — narrowToProperty",
+    "content": "Aplica o filtro `property_id` do pedido. Imóvel fora do que a chave vê (de outra conta, arquivado, não\nmarcado na chave ou inexistente) devolve `null`: o chamador responde o mesmo 403 para todos os casos.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "f15839c8b51f7060028a3e0f808b01ea"
+  },
+  {
     "doc_key": "rule:NEARBY_PROVIDER_RADIUS_KM",
     "kind": "rule",
     "title": "Regra — NEARBY_PROVIDER_RADIUS_KM",
@@ -6000,6 +6081,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ffad4ddc2a224400076bceab786424b5"
   },
   {
+    "doc_key": "rule:propertyIdByChannexProperty",
+    "kind": "rule",
+    "title": "Regra — propertyIdByChannexProperty",
+    "content": "Imóvel do sistema pela propriedade da Channex (só quando o vínculo é único). Um anúncio gêmeo tem unidade\nprópria na Channex, que não aparece em `property_listing_raw_data`: ela resolve pelo par ativo em\n`channex_twin_links` (17/12/2026: o erro `price_too_low` e o webhook ARI de um gêmeo ficavam sem imóvel).",
+    "source_path": "src/lib/channex-pricing-align.server.ts",
+    "audience": [],
+    "content_hash": "28c4a1d19870511863cd12e739b23cf4"
+  },
+  {
     "doc_key": "rule:PropertyIdInput",
     "kind": "rule",
     "title": "Regra — PropertyIdInput",
@@ -6198,6 +6288,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7165923d3017b91ea79fb6a16843344d"
   },
   {
+    "doc_key": "rule:ratePlanDefaultNeedsRaise",
+    "kind": "rule",
+    "title": "Regra — ratePlanDefaultNeedsRaise",
+    "content": "TARIFA PADRÃO DA UNIDADE (17/12/2026, caso \"Belíssima Casa\"). As datas que a ferramenta de preços ainda não\nprecificou (a borda da janela, que anda um dia por dia) saem para o Airbnb com a tarifa padrão do rate plan da\nChannex. Uma tarifa padrão residual abaixo da menor diária publicada (era R$ 3,60) é recusada todo dia com\n`price_too_low`, mesmo com o Preço Básico já alinhado. Regra: só SOBE até a menor diária publicada; nunca baixa,\ne tarifa padrão zerada (unidade nova, sem envio) fica como está.",
+    "source_path": "src/lib/channex-pricing-align.server.ts",
+    "audience": [],
+    "content_hash": "1b8852db7209d6962b5c49eac18cfd5c"
+  },
+  {
     "doc_key": "rule:RAW_MESSAGE_META_SELECT",
     "kind": "rule",
     "title": "Regra — RAW_MESSAGE_META_SELECT",
@@ -6223,6 +6322,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
     "audience": [],
     "content_hash": "b3b40bd696b38156b2c14fc149c35787"
+  },
+  {
+    "doc_key": "rule:readPropertyFields",
+    "kind": "rule",
+    "title": "Regra — readPropertyFields",
+    "content": "Campos do Dossiê que a API pode alterar, com o valor atual. Colunas de acesso não entram na consulta;\nvalor em dinheiro só aparece com `finance:read`.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "92e82096fe5811852cc8b78540fc2a9f"
   },
   {
     "doc_key": "rule:readSendBarrierState",
@@ -7017,6 +7125,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a0bed2e4d568ed10bf4f9437284cf8b4"
   },
   {
+    "doc_key": "rule:runCreateTask",
+    "kind": "rule",
+    "title": "Regra — runCreateTask",
+    "content": "Corpo de `createTask`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela.\n`context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,\nque confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.",
+    "source_path": "src/lib/tasks.functions.ts",
+    "audience": [],
+    "content_hash": "9e4113eced175b019ab1d207880284b9"
+  },
+  {
     "doc_key": "rule:runDeferredMaintenance",
     "kind": "rule",
     "title": "Regra — runDeferredMaintenance",
@@ -7062,6 +7179,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbe2c9fb410074cba440c77b00ac811a"
   },
   {
+    "doc_key": "rule:runSavePlaybookParts",
+    "kind": "rule",
+    "title": "Regra — runSavePlaybookParts",
+    "content": "Corpo de `savePlaybookParts`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela.\n`context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,\nque confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.",
+    "source_path": "src/lib/playbook.functions.ts",
+    "audience": [],
+    "content_hash": "d01ed970b992c9f3eaebc3a446ffbf33"
+  },
+  {
+    "doc_key": "rule:runSavePlaybookRow",
+    "kind": "rule",
+    "title": "Regra — runSavePlaybookRow",
+    "content": "Corpo de `savePlaybookRow`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela.\n`context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,\nque confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.",
+    "source_path": "src/lib/playbook.functions.ts",
+    "audience": [],
+    "content_hash": "82766f409e9b821b03a94b34efc1ddd2"
+  },
+  {
     "doc_key": "rule:runSendSequence",
     "kind": "rule",
     "title": "Regra — runSendSequence",
@@ -7069,6 +7204,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/send-sequence.ts",
     "audience": [],
     "content_hash": "90cedeffc43266ba99dfe46dfe180721"
+  },
+  {
+    "doc_key": "rule:runSetCleaningAssignment",
+    "kind": "rule",
+    "title": "Regra — runSetCleaningAssignment",
+    "content": "Corpo de `setCleaningAssignment`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela.\n`context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,\nque confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.",
+    "source_path": "src/lib/cleaning-assign.functions.ts",
+    "audience": [],
+    "content_hash": "fb40f643beed01942e93f1b1a71eee35"
+  },
+  {
+    "doc_key": "rule:runSetTaskStatus",
+    "kind": "rule",
+    "title": "Regra — runSetTaskStatus",
+    "content": "Corpo de `setTaskStatus`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela.\n`context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,\nque confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.",
+    "source_path": "src/lib/tasks.functions.ts",
+    "audience": [],
+    "content_hash": "d730720d7a2030f5332de1810b647022"
   },
   {
     "doc_key": "rule:runToolWithTimeout",
@@ -8853,6 +9006,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
   },
   {
+    "doc_key": "rule:src/lib/api-keys.functions.ts:336",
+    "kind": "rule",
+    "title": "Regra em api-keys.functions.ts",
+    "content": "CHAVES DA API DO CONCIERGEIA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda\nconsulta usa a sessão de quem está logado e a regra do banco (`owner_id = auth.uid()`), sem acesso\nadministrativo. A chave inteira é devolvida UMA vez, na criação; o banco guarda apenas o resumo.",
+    "source_path": "src/lib/api-keys.functions.ts",
+    "audience": [],
+    "content_hash": "d69b445f596e315acadc25678a57de55"
+  },
+  {
     "doc_key": "rule:src/lib/arrival-sorting.ts:195",
     "kind": "rule",
     "title": "Regra em arrival-sorting.ts",
@@ -9573,7 +9735,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c5d7c67ab36429e4ef7882a69012e930"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:102089",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:102285",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "Completa o identificador que faltou (pedido explícito, 08/09/2026: o\ncard marcado como \"não compareceu\" continuava espelhado na Fila de\nLimpeza).\n\nO card de chegada e o de saída da MESMA estadia nem sempre carregam o\nmesmo identificador — o casamento formulário↔reserva é mais exigente\ndo lado da chegada (ver `findLogsForReservation`). Gravando só o que o\ncard clicado tinha, o outro lado ficava sem chave em comum e escapava\ndo filtro. Aqui procuramos o par pela estadia e gravamos os DOIS, de\nmodo que qualquer consumidor — não só o quadro — reconheça o\nnão comparecimento por qualquer um dos lados.",
@@ -9582,7 +9744,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "47be47ef7e7c20587e5825edf22d4743"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:77527",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:77723",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "CORREÇÃO (16/09/2026): a trava não tinha recorte de data. Uma estadia\nantiga que ficou sem conclusão na esteira (ninguém arrastou o card até\n\"Concluído\") travava PARA SEMPRE todo check-in futuro do imóvel, sem\nforma de limpar pela tela. A regra só vale enquanto a estadia anterior\nainda está em curso: se a saída dela já passou, o imóvel está livre.",
@@ -9591,7 +9753,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f0dc32f8e039acbdce5c3d639d01aec7"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:80806",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:81002",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "\"Não Compareceu\" NÃO libera o imóvel (pedido explícito, 15/09/2026).\nA estadia continua ocupando o imóvel até que a reserva seja de fato\ncancelada no sistema — só então a próxima chegada é liberada. Como\nmarkNoShow grava concluded_at, essas linhas não aparecem na consulta\nacima; por isso olhamos para elas separadamente.\n\nCORREÇÃO (15/09/2026): a trava não tinha recorte de data. Um \"Não\nCompareceu\" do mês passado, cuja reserva importada por iCal continua\n\"confirmed\" para sempre, travava TODA chegada futura daquele imóvel,\nsem nenhuma forma de limpar. A regra só faz sentido enquanto a estadia\ndo no-show ainda está em curso: se a data de saída dela já passou, o\nimóvel está livre, independentemente do status da reserva.",
@@ -12003,6 +12165,51 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c6ee8ad88785b0fca22da9725efbc8a1"
   },
   {
+    "doc_key": "rule:src/lib/public-api/auth.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em auth.server.ts",
+    "content": "AUTENTICAÇÃO DA API v1 (17/12/2026).\n\nOrdem, fechada na primeira falha: limite por IP → chave bem formada (`Authorization: Bearer`, `Authorization` puro ou `X-API-Key`) → resumo\nSHA-256 encontrado em `account_api_keys` → não revogada → não vencida → limite por chave → escopo pedido.\nToda falha de identidade responde o MESMO 401 (chave inexistente, revogada, vencida ou mal formada), para\nque uma varredura não descubra quais chaves existem. Falta de escopo responde 403.\n\nA conta e os imóveis vêm SEMPRE da chave; nada do pedido escolhe a conta.",
+    "source_path": "src/lib/public-api/auth.server.ts",
+    "audience": [],
+    "content_hash": "1a31b3d6c505060926eb20828440b7c5"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/projections.ts:0",
+    "kind": "rule",
+    "title": "Regra em projections.ts",
+    "content": "PROJEÇÕES DA API DE LEITURA v1 (17/12/2026). Puras: recebem a linha lida do banco e devolvem só o que a chave\npode ver. Nenhuma função aqui conhece coluna de acesso (senhas de porta, portão, Wi-Fi, PIN): essas colunas\nnão entram nem na consulta (`*_COLUMNS`), então não há o que vazar.\n\nValores só saem com o escopo `finance:read`; sem ele o bloco `financial` nem existe na resposta.",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "b362dcb5a3de135e6bb97fed0ea5ba89"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/property-fields.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-fields.ts",
+    "content": "CAMPOS DO DOSSIÊ QUE A API PODE LER E ALTERAR (17/12/2026). Puro: decide só PELO CATÁLOGO do Dossiê\n(`playbook-catalog`, `playbook-build`, `playbook-parts`), sem lista paralela de campos, então um campo novo do\nDossiê aparece aqui sozinho.\n\nNunca entram: campos secretos do catálogo, qualquer coluna de acesso (senhas, códigos, instruções de porta e\nportão, Wi-Fi, modo e ponto de acesso, telefone do anfitrião) e chaves com \"senha\", \"código\", \"PIN\" ou\n\"fechadura\" no nome. Valor em dinheiro (limpeza do imóvel) só muda com `finance:write`.",
+    "source_path": "src/lib/public-api/property-fields.ts",
+    "audience": [],
+    "content_hash": "a107190e9c39b52288043c441a0645e8"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/read.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em read.server.ts",
+    "content": "LEITURAS DA API v1 (17/12/2026). Toda consulta parte dos imóveis que a chave pode ver\n(`visiblePropertyIds`: imóveis NÃO arquivados da conta da chave, cortados pela lista da chave quando existe)\ne filtra por `property_id IN (...)`; bancos e prestadores são da conta da chave. Só leitura: este arquivo não tem\n`insert`, `update`, `upsert` nem `delete`.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "1a2f212e2e044f9d2444b2cfca682818"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/write.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em write.server.ts",
+    "content": "ESCRITAS DA API v1 (17/12/2026, decisão do titular: a chave age dentro da conta de quem a criou).\n\nNenhuma regra nova mora aqui: cada escrita chama a MESMA função que a tela chama, com as mesmas travas\n(bloqueio nunca por cima de reserva, só no Modo Full, disponibilidade reenviada aos anúncios e gêmeos;\netapas da estadia e limpeza por `runAdvanceArrival`; prestador por `runSetCleaningAssignment`; pendências por\n`runCreateTask`/`runSetTaskStatus`; Dossiê por `runSavePlaybookRow`/`runSavePlaybookParts`). Este arquivo só\nconfere que o registro é da conta e dos imóveis da chave, e o estado mínimo para a ação fazer sentido.\nO imóvel vem sempre do que a chave pode ver; registro fora desse corte responde o mesmo 404.\nToda escrita vai para a trilha de auditoria com a chave que a fez.",
+    "source_path": "src/lib/public-api/write.server.ts",
+    "audience": [],
+    "content_hash": "ce6bcdd75e77d5fa55972011fe60ca2b"
+  },
+  {
     "doc_key": "rule:src/lib/realtime-auth.ts:60",
     "kind": "rule",
     "title": "Regra em realtime-auth.ts",
@@ -12165,7 +12372,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ed6b89b41faff137865671e57cb8069"
   },
   {
-    "doc_key": "rule:src/lib/tasks.functions.ts:25860",
+    "doc_key": "rule:src/lib/tasks.functions.ts:26268",
     "kind": "rule",
     "title": "Regra em tasks.functions.ts",
     "content": "RESPONSÁVEL PELA DESPESA (pedido explícito, 10/09/2026, renomeado de\n\"quem paga\" em 24/09/2026) — não é a mesma pergunta que \"quem resolveu\":\num dano pode ser consertado pelo prestador e cobrado do proprietário, ou\nabsorvido pela empresa. \"Hóspede\" (pedido explícito, 24/09/2026) também\npode ser o responsável — ex.: dano causado por ele.\n\n23/10/2026 (mockup 0k): o servidor agora IMPÕE as regras do seletor —\nproprietário = o dono do imóvel da pendência (não se escolhe outro),\nhóspede = o da reserva vinculada (sem reserva, não existe), anfitrião =\na própria conta, prestador = o único escolhido de uma lista.",
@@ -12174,7 +12381,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dd7c5944b5185be861772b4f779bd770"
   },
   {
-    "doc_key": "rule:src/lib/tasks.functions.ts:26635",
+    "doc_key": "rule:src/lib/tasks.functions.ts:27043",
     "kind": "rule",
     "title": "Regra em tasks.functions.ts",
     "content": "QUEM PAGOU DE FATO (pedido explícito, 24/09/2026) — pergunta nova,\nseparada do responsável: a empresa pode adiantar o pagamento e cobrar\ndepois do proprietário, por exemplo. `amountPaidCents` é o valor\nefetivamente pago, que pode ser menor que `amountSpentCents` (o \"Valor\nda Resolução\") em caso de pagamento parcial.",
