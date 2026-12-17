@@ -55,7 +55,8 @@ export function sanitizeCover(value: unknown, supabaseOrigin: string): ResolvedI
   if (v.kind === "signed") {
     const u = parseHttps(v.url);
     if (!u || u.origin !== supabaseOrigin) return null;
-    if (!u.pathname.startsWith(SIGNED_PREFIX) || u.pathname.length === SIGNED_PREFIX.length) return null;
+    if (!u.pathname.startsWith(SIGNED_PREFIX) || u.pathname.length === SIGNED_PREFIX.length)
+      return null;
     if (!u.searchParams.get("token")) return null;
     return v as ResolvedImage;
   }

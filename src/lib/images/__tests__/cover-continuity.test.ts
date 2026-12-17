@@ -41,7 +41,10 @@ function ports(over: Partial<ImageResolverPorts> = {}, log: string[] = []): Imag
     },
     async createSignedUrls(paths, ttl) {
       log.push(`sign:${paths.join("|")}`);
-      return paths.map((p) => ({ path: p, signedUrl: `${ORIGIN}/storage/v1/object/sign/property-images/${p}?token=T${ttl}` }));
+      return paths.map((p) => ({
+        path: p,
+        signedUrl: `${ORIGIN}/storage/v1/object/sign/property-images/${p}?token=T${ttl}`,
+      }));
     },
     ...over,
   };
@@ -50,22 +53,25 @@ function ports(over: Partial<ImageResolverPorts> = {}, log: string[] = []): Imag
 /** Uma "operação" de exemplo: autoriza, lê, e monta resposta com capa e galeria. */
 async function operation(p: ImageResolverPorts, log: string[], authorized = true) {
   const caller = callerFromSession("u1")!;
-  return runWithCover({
-    authorize: async () => {
-      log.push("authorize");
-      if (!authorized) throw new Error("DENIED");
-      return { userId: "u1" };
+  return runWithCover(
+    {
+      authorize: async () => {
+        log.push("authorize");
+        if (!authorized) throw new Error("DENIED");
+        return { userId: "u1" };
+      },
+      load: async () => {
+        log.push("load");
+        return { tasks: ["limpar", "checklist"], effect: "ok" };
+      },
+      cover: async () => {
+        log.push("cover");
+        return resolvePropertyImage({ propertyId: "p1", imageReference: COVER }, "team", caller, p);
+      },
+      assemble: (base, cover) => ({ ...base, cover }),
     },
-    load: async () => {
-      log.push("load");
-      return { tasks: ["limpar", "checklist"], effect: "ok" };
-    },
-    cover: async () => {
-      log.push("cover");
-      return resolvePropertyImage({ propertyId: "p1", imageReference: COVER }, "team", caller, p);
-    },
-    assemble: (base, cover) => ({ ...base, cover }),
-  }, OPTS);
+    OPTS,
+  );
 }
 
 describe("runWithCover", () => {
@@ -94,9 +100,21 @@ describe("runWithCover", () => {
 
   it("C3 falha de leitura da capa (imóvel, porta, rpc) é localizada: não vira erro nem autorização", async () => {
     for (const over of [
-      { loadProperty: async () => { throw new Error("db"); } },
-      { allowedImageOwners: async () => { throw new Error("db"); } },
-      { userCanAccessProperty: async () => { throw new Error("rpc"); } },
+      {
+        loadProperty: async () => {
+          throw new Error("db");
+        },
+      },
+      {
+        allowedImageOwners: async () => {
+          throw new Error("db");
+        },
+      },
+      {
+        userCanAccessProperty: async () => {
+          throw new Error("rpc");
+        },
+      },
     ] as Partial<ImageResolverPorts>[]) {
       const r = await operation(ports(over), []);
       expect(r.cover).toBeNull();
@@ -113,23 +131,27 @@ describe("runWithCover", () => {
   it("C5 erro da operação (leitura) propaga e a capa não roda", async () => {
     const log: string[] = [];
     await expect(
-      runWithCover({
-        authorize: async () => 1,
-        load: async () => {
-          throw new Error("LOAD");
+      runWithCover(
+        {
+          authorize: async () => 1,
+          load: async () => {
+            throw new Error("LOAD");
+          },
+          cover: async () => {
+            log.push("cover");
+            return null;
+          },
+          assemble: () => 0,
         },
-        cover: async () => {
-          log.push("cover");
-          return null;
-        },
-        assemble: () => 0,
-      }, OPTS),
+        OPTS,
+      ),
     ).rejects.toThrow("LOAD");
     expect(log).toEqual([]);
   });
 
   it("C6 sem URL crua nem token antigo quando a assinatura falha", async () => {
-    const stale = "https://x.supabase.co/storage/v1/object/sign/property-images/owner-a/cover.jpg?token=OLD";
+    const stale =
+      "https://x.supabase.co/storage/v1/object/sign/property-images/owner-a/cover.jpg?token=OLD";
     const p = ports({
       async loadProperty() {
         return { ...PROP, hero_image_url: stale };
@@ -142,31 +164,48 @@ describe("runWithCover", () => {
       },
     });
     const caller = callerFromSession("u1")!;
-    const r = await runWithCover({
-      authorize: async () => 1,
-      load: async () => ({}),
-      cover: async () => resolvePropertyImage({ propertyId: "p1", imageReference: stale }, "team", caller, p),
-      assemble: (_b, cover) => cover,
-    }, OPTS);
+    const r = await runWithCover(
+      {
+        authorize: async () => 1,
+        load: async () => ({}),
+        cover: async () =>
+          resolvePropertyImage({ propertyId: "p1", imageReference: stale }, "team", caller, p),
+        assemble: (_b, cover) => cover,
+      },
+      OPTS,
+    );
     expect(r).toBeNull();
     expect(JSON.stringify(r)).not.toContain("OLD");
   });
 
   it("C3b a função de capa lançando direto também é contida", async () => {
-    const r = await runWithCover({
-      authorize: async () => 1,
-      load: async () => ({ effect: "ok" }),
-      cover: async () => {
-        throw new Error("boom");
+    const r = await runWithCover(
+      {
+        authorize: async () => 1,
+        load: async () => ({ effect: "ok" }),
+        cover: async () => {
+          throw new Error("boom");
+        },
+        assemble: (b, cover) => ({ ...b, cover }),
       },
-      assemble: (b, cover) => ({ ...b, cover }),
-    }, OPTS);
+      OPTS,
+    );
     expect(r).toEqual({ effect: "ok", cover: null });
-    await expect(safeCover(async () => { throw new Error("x"); }, OPTS)).resolves.toBeNull();
+    await expect(
+      safeCover(async () => {
+        throw new Error("x");
+      }, OPTS),
+    ).resolves.toBeNull();
   });
 
   it("C7 resposta inválida da função de capa vira ausência (nunca repassada)", async () => {
-    for (const bad of ["https://cru/x.jpg", 42, { url: "" }, { url: "https://cru/x", kind: "raw" }, undefined]) {
+    for (const bad of [
+      "https://cru/x.jpg",
+      42,
+      { url: "" },
+      { url: "https://cru/x", kind: "raw" },
+      undefined,
+    ]) {
       expect(await safeCover(async () => bad, OPTS)).toBeNull();
     }
   });
@@ -187,8 +226,15 @@ describe("validação estrutural da capa", () => {
       expect(await safeCover(async () => mk("signed", url), OPTS)).toBeNull();
   });
   it("C9b signed de outra origem ou http → null; signed válido passa", async () => {
-    expect(await safeCover(async () => mk("signed", SIGNED_OK.replace("x.supabase.co", "evil.example")), OPTS)).toBeNull();
-    expect(await safeCover(async () => mk("signed", SIGNED_OK.replace("https:", "http:")), OPTS)).toBeNull();
+    expect(
+      await safeCover(
+        async () => mk("signed", SIGNED_OK.replace("x.supabase.co", "evil.example")),
+        OPTS,
+      ),
+    ).toBeNull();
+    expect(
+      await safeCover(async () => mk("signed", SIGNED_OK.replace("https:", "http:")), OPTS),
+    ).toBeNull();
     expect((await safeCover(async () => mk("signed", SIGNED_OK), OPTS))?.url).toBe(SIGNED_OK);
   });
   it("C10 kind external com HTTP, credenciais ou endereço de storage → null; https externo passa", async () => {
@@ -203,16 +249,25 @@ describe("validação estrutural da capa", () => {
     expect((await safeCover(async () => mk("external", EXT), OPTS))?.kind).toBe("external");
   });
   it("C11 kind app_route com URL externa ou rota diferente → null; rota válida passa", async () => {
-    for (const url of ["https://evil.example/api/public/place-photo?ref=x", "//evil.example/x", "/api/outra", "/api/public/place-photox"])
+    for (const url of [
+      "https://evil.example/api/public/place-photo?ref=x",
+      "//evil.example/x",
+      "/api/outra",
+      "/api/public/place-photox",
+    ])
       expect(await safeCover(async () => mk("app_route", url), OPTS)).toBeNull();
-    expect((await safeCover(async () => mk("app_route", "/api/public/place-photo?ref=xyz"), OPTS))?.kind).toBe("app_route");
+    expect(
+      (await safeCover(async () => mk("app_route", "/api/public/place-photo?ref=xyz"), OPTS))?.kind,
+    ).toBe("app_route");
   });
   it("C12 token antigo: URL de storage com token mas sem caminho do bucket / formato inválido → null", async () => {
     expect(await safeCover(async () => mk("signed", `${ORIGIN}/x?token=OLD`), OPTS)).toBeNull();
     expect(await safeCover(async () => mk("signed", "não é url"), OPTS)).toBeNull();
   });
   it("C12b expiresAt inválido → null", async () => {
-    expect(await safeCover(async () => ({ url: EXT, kind: "external", expiresAt: 5 }), OPTS)).toBeNull();
+    expect(
+      await safeCover(async () => ({ url: EXT, kind: "external", expiresAt: 5 }), OPTS),
+    ).toBeNull();
   });
 });
 
@@ -274,16 +329,31 @@ describe("capa independente da galeria", () => {
   it("G3 capa inválida em lote: a galeria externa válida é preservada", async () => {
     const out = await safeCovers(
       2,
-      async () => [mk("signed", `${ORIGIN}/storage/v1/object/public/property-images/owner-a/cover.jpg`), mk("external", EXT)],
+      async () => [
+        mk("signed", `${ORIGIN}/storage/v1/object/public/property-images/owner-a/cover.jpg`),
+        mk("external", EXT),
+      ],
       OPTS,
     );
     expect(out[0]).toBeNull();
     expect(out[1]?.url).toBe(EXT);
   });
   it("G2 safeCovers: falha geral vira N ausências; item inválido vira null e os demais ficam", async () => {
-    expect(await safeCovers(3, async () => { throw new Error("x"); }, OPTS)).toEqual([null, null, null]);
+    expect(
+      await safeCovers(
+        3,
+        async () => {
+          throw new Error("x");
+        },
+        OPTS,
+      ),
+    ).toEqual([null, null, null]);
     const good = { url: "https://a0.muscache.com/g.jpg", expiresAt: null, kind: "external" };
-    expect(await safeCovers(3, async () => [good, "cru", undefined], OPTS)).toEqual([good, null, null]);
+    expect(await safeCovers(3, async () => [good, "cru", undefined], OPTS)).toEqual([
+      good,
+      null,
+      null,
+    ]);
     expect(await safeCovers(2, async () => null as any, OPTS)).toEqual([null, null]);
   });
 });

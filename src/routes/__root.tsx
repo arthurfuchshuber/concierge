@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { activeAccountIdSync } from "@/lib/active-account-sync";
+import { shouldPersistQuery } from "@/lib/images/cover-persistence";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import {
@@ -44,20 +46,6 @@ const CACHE_PREFIX = "cia-cache-v2:";
 
 
 /** Apaga todo cache offline guardado no aparelho (qualquer usuário). */
-/** Empresa ativa no painel (impersonação) — participa da chave do cache. */
-function activeAccountIdSync(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem("sg-impersonate");
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { userId?: string } | null;
-    return parsed?.userId ? String(parsed.userId) : null;
-  } catch {
-    /* silent — browser storage may be restricted or corrupt */
-    return null;
-  }
-}
-
 /** Tira do retrato restaurado TODOS os dados do servidor quando há internet (ver comentário do persister). */
 export function semDadosVelhos<
   T extends { clientState: { queries: Array<{ queryKey: readonly unknown[] }> } },
@@ -693,7 +681,8 @@ function RootComponent() {
         // 24/09/2026: forçar o refresh de todos os usuários a cada deploy).
         buster: CLIENT_BUILD_ID,
         dehydrateOptions: {
-          shouldDehydrateQuery: (query) => query.state.status === "success",
+          // Capas assinadas (["property-covers"]) vivem só em memória: nunca vão ao localStorage (H5.2, PR 1C).
+        shouldDehydrateQuery: shouldPersistQuery,
         },
       }}
     >
