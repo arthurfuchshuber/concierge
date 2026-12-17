@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALTERATION_STATES,
   deriveAlterationState,
+  validDate,
   reservationAlterationFactValue,
   type AlterationRequestEvent,
   type BookingRevisionStamp,
@@ -139,6 +140,24 @@ describe("M7.5.7.2 A4 · coerência", () => {
     expect(deriveAlterationState(res(), [req({ arrival: null })], [], false)).toMatchObject({ state: "nenhum_pedido" });
     expect(deriveAlterationState(res(), [req({ arrival: "2026-12-24", departure: "2026-12-21" })], [], false)).toMatchObject({ state: "nenhum_pedido" });
     expect(deriveAlterationState(res({ checkin: "x" }), [req()], [], false)).toEqual({ status: "unavailable" });
+  });
+
+  it("validação gregoriana estrita e intervalo da reserva (parecer do GPT, rodada 1)", () => {
+    for (const bad of ["2026-02-31", "2026-04-31", "2026-13-01", "2026-00-10", "2026-12-00", "2027-02-29", "2026-2-01"]) {
+      expect(validDate(bad), bad).toBe(false);
+      // pedido com data impossível não é associado
+      expect(deriveAlterationState(res(), [req({ arrival: bad })], [], false), bad).toMatchObject({ state: "nenhum_pedido" });
+    }
+    for (const ok of ["2028-02-29", "2026-12-31", "2026-01-01"]) expect(validDate(ok), ok).toBe(true);
+    // reserva com data impossível, saída igual ou anterior à entrada ⇒ indisponível, nunca nenhum_pedido nem aplicada
+    for (const r of [
+      res({ checkin: "2026-02-30", checkout: "2026-03-02" }),
+      res({ checkin: "2026-12-20", checkout: "2026-12-20" }),
+      res({ checkin: "2026-12-23", checkout: "2026-12-20" }),
+    ]) {
+      expect(deriveAlterationState(r, [], [], false)).toEqual({ status: "unavailable" });
+      expect(deriveAlterationState(r, [req({ arrival: r.checkin, departure: r.checkout })], [rev("2026-12-11T00:00:00Z")], false)).toEqual({ status: "unavailable" });
+    }
   });
 
   it("revisão no MESMO instante do pedido não conta como posterior", () => {

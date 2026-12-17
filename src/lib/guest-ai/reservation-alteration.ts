@@ -69,7 +69,13 @@ export type ReservationAlteration =
     };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const validDate = (s: unknown): s is string => typeof s === "string" && ISO.test(s) && Number.isFinite(Date.parse(`${s}T00:00:00Z`));
+/** Data gregoriana estrita: a data montada tem de devolver o MESMO ano, mês e dia (sem normalizar 31/02 em março). */
+export const validDate = (s: unknown): s is string => {
+  if (typeof s !== "string" || !ISO.test(s)) return false;
+  const [y, m, d] = s.split("-").map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
 const instant = (s: unknown): number | null => {
   if (typeof s !== "string" || !s) return null;
   const t = Date.parse(s);
@@ -87,7 +93,9 @@ export function deriveAlterationState(
   stayEnded: boolean | null,
 ): ReservationAlteration {
   const bid = typeof reservation.bookingId === "string" ? reservation.bookingId.trim() : "";
-  if (!bid || !validDate(reservation.checkin) || !validDate(reservation.checkout)) return { status: "unavailable" };
+  if (!bid || !validDate(reservation.checkin) || !validDate(reservation.checkout) || reservation.checkout <= reservation.checkin) {
+    return { status: "unavailable" };
+  }
 
   // só pedidos da MESMA reserva, com datas válidas e instante válido; mesmo evento conta uma vez
   const seen = new Set<string>();
