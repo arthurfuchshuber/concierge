@@ -75,7 +75,10 @@
 - [x] Autocura de `price_too_low` e alinhamento pós-ARI resolvem a unidade do anúncio gêmeo (`channex_twin_links`).
 - [x] Chave aceita em `Authorization: Bearer`, `Authorization` puro e `X-API-Key`, com espaços e aspas removidos.
 - [x] Escrita na API: base (`apiHandlers`, escopos `:write`) e bloqueios do calendário (`/blocks`).
-- [ ] Escrita na API: limpezas (concluir, prestador), pela mesma função da tela.
-- [ ] Escrita na API: dados do imóvel (Dossiê, sem campos de acesso).
-- [ ] Escrita na API: pendências e situações.
-- [ ] Diária padrão de R$ 3,60 na unidade do gêmeo "Belíssima Casa" na Channex (origem dos alertas diários): aguarda decisão do titular.
+- [x] Escrita na API: limpezas (concluir, não realizar, prestador), pela mesma função da tela.
+- [x] Escrita na API: dados do imóvel (Dossiê, um campo por chamada, sem campos de acesso).
+- [x] Escrita na API: pendências (criar, concluir, reabrir, cancelar) e check-in/check-out.
+- [x] Leitura na API: bancos conectados (Open Finance e Asaas), saldos e extrato; pendências; prestadores.
+- [x] Tarifa padrão de R$ 3,60 da unidade do gêmeo "Belíssima Casa" corrigida para R$ 330 na Channex (conferida por leitura); a autocura passa a subir a tarifa padrão e a unidade nova do gêmeo copia o valor como texto.
+- [ ] API: limpeza criada manualmente, ajuste do valor de uma limpeza, lançamentos do financeiro do proprietário e taxas do anúncio ainda não têm escrita.
+- [ ] Publicação: as rotas novas só valem no site publicado depois de publicar. Nenhuma escrita real foi feita pela API nos testes (só leituras e recusas).

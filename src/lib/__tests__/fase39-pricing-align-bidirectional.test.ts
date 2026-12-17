@@ -85,7 +85,7 @@ vi.mock("@/lib/channex-ari.server", () => ({ channexRequest }));
 vi.mock("@/lib/channex-raw.server", () => ({ saveRawRecords, channexPropertyOf: () => null }));
 vi.mock("@/lib/saas-admin-push.server", () => ({ notifySaasAdmins }));
 
-import { alignmentSucceeded, minPublishedRate, syncListingBasePriceToMinRate } from "@/lib/channex-pricing-align.server";
+import { alignmentSucceeded, healRatePlanDefaults, minPublishedRate, ratePlanDefaultNeedsRaise, syncListingBasePriceToMinRate } from "@/lib/channex-pricing-align.server";
 import { alertRateError } from "@/lib/channex-platform-events.server";
 import { SAME_DAY_HEAL_SOURCE, SEED_BASE_RATE, pricingProgress, sameDaySeedDecision } from "@/lib/channex-full-connect.server";
 
@@ -542,5 +542,70 @@ describe("leitura ao vivo guardada acompanha o envio (16/12/2026)", () => {
     channexRequest.mockResolvedValueOnce({ ok: false, status: 422, json: {}, error: "recusado" });
     expect((await syncListingBasePriceToMinRate("prop-1")).updated).toBe(false);
     expect(saved()).toBeUndefined();
+  });
+});
+
+describe("Tarifa padrão da unidade acompanha a menor diária do precificador (17/12/2026, caso Belíssima Casa)", () => {
+  /** Rede falsa com o rate plan da Channex (tarifa padrão em `options`) além das diárias. */
+  function stubWithDefault(defaultRate: string) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown) => {
+        const u = String(url);
+        if (u.includes("/rate_plans/")) {
+          return new Response(JSON.stringify({ data: { attributes: { options: [{ occupancy: 7, is_primary: true, rate: defaultRate }] } } }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ data: { [RP]: state.rates } }), { status: 200 });
+      }),
+    );
+  }
+  const sentDefault = () => channexRequest.mock.calls.map((c) => c[0] as any).find((r) => r.operation === "rate_plan_default_rate");
+
+  it("só sobe: abaixo da menor diária sobe, zerada ou já acima fica como está", () => {
+    expect(ratePlanDefaultNeedsRaise("3.60", 330)).toBe(true);
+    expect(ratePlanDefaultNeedsRaise("3.30", 330)).toBe(true);
+    expect(ratePlanDefaultNeedsRaise("0.00", 330)).toBe(false);
+    expect(ratePlanDefaultNeedsRaise("330.00", 330)).toBe(false);
+    expect(ratePlanDefaultNeedsRaise("1000.00", 330)).toBe(false);
+    expect(ratePlanDefaultNeedsRaise(undefined, 330)).toBe(false);
+    expect(ratePlanDefaultNeedsRaise("3.60", 20)).toBe(false);
+  });
+
+  it("tarifa padrão de R$ 3,60 sobe para a menor diária, enviada como texto em reais (número viraria centavos)", async () => {
+    setup(330, [385, 330, 424]);
+    stubWithDefault("3.60");
+    const out = await healRatePlanDefaults("prop-1");
+    expect(out).toEqual([{ listingId: "L1", raised: true, oldRate: 3.6, newRate: 330 }]);
+    const req = sentDefault();
+    expect(req).toMatchObject({ method: "PUT", path: `/rate_plans/${RP}` });
+    expect(req.body).toEqual({ rate_plan: { options: [{ occupancy: 7, is_primary: true, rate: "330.00" }] } });
+    expect(state.inserts.find((i) => i.table === "channex_writeback_log")?.values).toMatchObject({ operation: "rate_plan_default_rate", before: { rate: 3.6 }, after: { rate: "330.00" } });
+    // Não toca o Preço Básico do Airbnb.
+    expect(channexRequest.mock.calls.every((c) => (c[0] as any).operation !== "listing_base_price_align")).toBe(true);
+  });
+
+  it("tarifa padrão já acima da menor diária, ou zerada, não é enviada; Modo Leve nunca", async () => {
+    setup(330, [385, 330]);
+    stubWithDefault("1000.00");
+    expect(await healRatePlanDefaults("prop-1")).toEqual([{ listingId: "L1", raised: false, oldRate: 1000, reason: "default_ok" }]);
+    stubWithDefault("0.00");
+    expect((await healRatePlanDefaults("prop-1"))[0]).toMatchObject({ raised: false, reason: "default_ok" });
+    state.mode = "light";
+    stubWithDefault("3.60");
+    expect(await healRatePlanDefaults("prop-1")).toEqual([]);
+    expect(sentDefault()).toBeUndefined();
+  });
+
+  it("a autocura do erro de tarifa abaixo do mínimo também sobe a tarifa padrão", async () => {
+    setup(330, [385, 330]);
+    stubWithDefault("3.60");
+    await syncListingBasePriceToMinRate("prop-1", { force: true, source: "rate_error:price_too_low" });
+    expect(sentDefault()?.body?.rate_plan?.options?.[0]?.rate).toBe("330.00");
+  });
+
+  it("a unidade nova do gêmeo copia a tarifa padrão como texto, nunca como número", () => {
+    const code = src("channex-twins.server.ts");
+    expect(code).toContain("oldRate.toFixed(2)");
+    expect(code).not.toMatch(/options\?\.\[0\]\?\.rate \?\? 0\) \|\| 1/);
   });
 });
