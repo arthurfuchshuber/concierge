@@ -76,3 +76,16 @@ Desenho (nova audiência `admin_audit`, separada de `team` e de `admin_panel`):
 7. Cache: a chave do hook já inclui a conta ativa; o `accountOwnerId` enviado ao servidor é o mesmo valor usado na chave. Trocar ou encerrar a impersonação cancela e remove a consulta anterior (herda o 1C).
 Oráculo adicional: O-ADM-1 admin + conta alvo válida + imóvel da conta: resolve; O-ADM-2 admin + imóvel de OUTRA conta: negado; O-ADM-3 não-admin enviando accountOwnerId alheio: negado e sem erro que vaze; O-ADM-4 admin sem accountOwnerId: team (negado para conta alheia); O-ADM-5 accountOwnerId inválido/forjado: ausência de capa; O-ADM-6 has_role consultado a cada chamada (mutante: confiar no contexto); O-ADM-7 audiência team inalterada (O-PERF-4b passa a "team nega admin; admin_audit autoriza"); O-ADM-8 auditoria por lote sem URL; O-ADM-9 chave do hook inclui a conta e troca de contexto não vaza. O-PERF-4 deixa de ser it.fails e vira teste verdadeiro.
 Fora do escopo: admin_panel, demais leitores, qualquer migration.
+
+## 9. Rev 4 (ajustes do parecer do GPT à rev 3)
+Ajuste bloqueante: os itens 2 e 4 da seção 8 se contradiziam (exigir has_role(admin) sempre que `accountOwnerId` vem preenchido barraria o dono e o membro que enviam a própria conta). Regra corrigida, decidida só no servidor:
+1. `accountOwnerId` ausente, ou igual ao usuário: audiência `team` (como hoje).
+2. Presente e diferente do usuário: o servidor valida a conta pela regra do leitor (`resolveAuthorizedAccountOwnerId`). Se o usuário é MEMBRO ATIVO dessa conta: `team`, sem escalar (nunca vira admin_audit). Se NÃO é membro: exige `has_role(admin)` e só então `callerFromAdminAudit`. Sem papel admin: sem capa, sem erro que revele a existência da conta.
+3. Admin vendo a PRÓPRIA conta, ou admin que é membro: `team`.
+Complementos incorporados:
+- Fábrica: só em módulo `.server`, não reexportada ao cliente, chamada só pelo ponto único de `getPropertyCovers` depois de autenticação, papel e conta; o cliente nunca informa `kind` nem atributos privilegiados. Teste de fonte: nenhum import da fábrica fora do `.server`.
+- `has_role` reconsultado em CADA decisão de autorização do lote (por imóvel), não só na entrada.
+- Revogação: URL já emitida vale até expirar (900 s, propriedade DECLARADA, não é revogação imediata); emissão futura é bloqueada após perder o papel; trocar ou encerrar a auditoria cancela e remove a consulta local; nenhuma URL privilegiada é reutilizada em outro contexto (chave com usuário, conta e ids).
+- Auditoria: uma entrada por lote com administrador, conta-alvo, quantidade, resultado, finalidade e horário; sem URL, token, caminho do arquivo nem referência da imagem; falha ao gravar a auditoria NÃO derruba a capa (melhor esforço) mas é contada; taxa limitada.
+Oráculo extra: O-ADM-10 dono/membro enviando a própria conta ou conta onde é membro: team; O-ADM-11 não-admin e não-membro com conta alheia: sem capa e resposta indistinguível de imóvel sem foto; O-ADM-12 a fábrica não é alcançável pelo cliente (teste de fonte); O-ADM-13 perda do papel entre dois lotes bloqueia a emissão do segundo; O-ADM-14 a auditoria nunca contém a URL.
+Implementação exige novo cartão ao titular (superfície nova de autorização).
