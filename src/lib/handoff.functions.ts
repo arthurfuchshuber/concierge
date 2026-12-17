@@ -70,6 +70,7 @@ export const listHandoffConversations = createServerFn({ method: "POST" })
       );
       const { assertFeature } = await import("@/lib/plan-guard.server");
       await assertFeature(supabase, userId, "humanHandoff", { ownerId: accountId });
+      await requireMemberPermission(supabase, userId, accountId, "chat_view");
       const { data: scopedProps } = await supabase
         .from("properties")
         .select("id")
@@ -674,7 +675,7 @@ export const getHandoffConversationStay = createServerFn({ method: "POST" })
     const { supabase } = context;
     const { data: conv } = await supabase
       .from("property_chat_conversations")
-      .select("id, property_id, guest_session_id, guest_name, reservation_id")
+      .select("id, property_id, guest_session_id, guest_name, reservation_id, properties:property_id(owner_id)")
       .eq("id", data.conversationId)
       .maybeSingle();
     if (!conv) throw new Error("Conversa não encontrada.");
@@ -682,6 +683,9 @@ export const getHandoffConversationStay = createServerFn({ method: "POST" })
     if (!conv.property_id) return missing;
     const { assertFeature } = await import("@/lib/plan-guard.server");
     await assertFeature(supabase, context.userId, "humanHandoff", { propertyId: conv.property_id });
+    const ownerId = ownerIdOfJoin(conv.properties);
+    if (!ownerId) throw new Error("Conversa não encontrada.");
+    await requireMemberPermission(supabase, context.userId, ownerId, "chat_view");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { pickConversationReservation, stayMatchFromReservation } = await import("@/lib/handoff-stay");
     const { data: rows } = await supabaseAdmin
@@ -719,10 +723,12 @@ export const getHandoffConversation = createServerFn({ method: "POST" })
     if (!conv.property_id) throw new Error("Conversa não encontrada.");
     const { assertFeature } = await import("@/lib/plan-guard.server");
     await assertFeature(supabase, context.userId, "humanHandoff", { propertyId: conv.property_id });
+    const ownerId = ownerIdOfJoin(conv.properties);
+    if (!ownerId) throw new Error("Conversa não encontrada.");
+    await requireMemberPermission(supabase, context.userId, ownerId, "chat_view");
 
     // Busca o registro de acesso mais recente (nome, telefone, checkin) via service-role
-    // — a RLS de guide_access_logs só permite owner; usamos admin porque a RLS de
-    // property_chat_conversations já confirmou que o usuário pode ver esta conversa.
+    // — somente após a RLS da conversa, o plano e chat_view da conta do imóvel.
     let guestDetails: {
       name: string | null;
       phone: string | null;
