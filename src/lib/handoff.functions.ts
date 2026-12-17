@@ -1373,7 +1373,13 @@ export const reopenHandoffConversation = createServerFn({ method: "POST" })
 export const sendHandoffMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(parseHandoffSendInput)
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => runSendHandoffMessage(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSendHandoffMessage(
+  data: ReturnType<typeof parseHandoffSendInput>,
+  context: { supabase: SupabaseClient; userId: string },
+) {
     const { supabase, userId } = context;
     // núcleo único de envio humano (servidor)
     const { sendHumanMessageToConversation } = await import("@/lib/handoff-send.server");
@@ -1400,8 +1406,8 @@ export const sendHandoffMessage = createServerFn({ method: "POST" })
         await learnFromTeamMessage(input);
       });
     }
-    return { ok: true };
-  });
+    return { ok: true, messageId: sent?.messageId ?? null, channel: sent?.channel ?? null };
+}
 
 // -------- Edit / delete a staff message --------
 

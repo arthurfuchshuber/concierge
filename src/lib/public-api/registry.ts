@@ -56,6 +56,23 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "POST", path: "/finance/entries", scope: "finance:write", what: "Cria um lançamento a receber ou a pagar", params: "owner_id, direction, description, amount, due_date, property_id, paid" },
   { method: "PATCH", path: "/finance/entries/{id}", scope: "finance:write", what: "Altera o lançamento ou marca como pago", params: "direction, description, amount, due_date, property_id, paid" },
   { method: "DELETE", path: "/finance/entries/{id}", scope: "finance:write", what: "Exclui o lançamento", params: "nenhum" },
+  { method: "GET", path: "/documents", scope: "documents:read", what: "PDFs guardados na ficha dos proprietários", params: "owner_id, limit, offset" },
+  { method: "POST", path: "/documents", scope: "documents:write", what: "Envia um PDF (até 15 MB) para a ficha de um proprietário", params: "owner_id, name, content_base64" },
+  { method: "GET", path: "/documents/{id}", scope: "documents:read", what: "Um documento; com include=file traz o PDF em base64", params: "include" },
+  { method: "DELETE", path: "/documents/{id}", scope: "documents:write", what: "Exclui o documento", params: "nenhum" },
+  { method: "GET", path: "/contracts", scope: "contracts:read", what: "Contratos do ClickSign, com situação e signatários", params: "status, limit, offset, property_id" },
+  { method: "GET", path: "/contracts/{id}", scope: "contracts:read", what: "Um contrato; com include=file traz o PDF em base64", params: "include" },
+  { method: "POST", path: "/contracts/sync", scope: "contracts:write", what: "Busca os contratos da conta no ClickSign agora", params: "nenhum" },
+  { method: "GET", path: "/integrations", scope: "integrations:read", what: "O que está conectado na conta e a situação de cada conexão", params: "nenhum" },
+  { method: "GET", path: "/stakeholders", scope: "stakeholders:read", what: "Cadastro de proprietários ou prestadores", params: "kind" },
+  { method: "POST", path: "/stakeholders", scope: "stakeholders:write", what: "Cria um proprietário ou prestador", params: "kind, name, doc_type, doc, email, phone, cep, address, district, city, state, notes, categories" },
+  { method: "GET", path: "/stakeholders/{id}", scope: "stakeholders:read", what: "Um cadastro", params: "kind" },
+  { method: "PATCH", path: "/stakeholders/{id}", scope: "stakeholders:write", what: "Altera o cadastro; o que não for enviado fica como está", params: "kind, e os campos do cadastro" },
+  { method: "GET", path: "/conversations", scope: "chat:read", what: "Conversas do Atendimento", params: "status, limit, offset, property_id" },
+  { method: "GET", path: "/conversations/{id}/messages", scope: "chat:read", what: "Mensagens de uma conversa", params: "limit, offset" },
+  { method: "POST", path: "/conversations/{id}/messages", scope: "chat:write", what: "Envia mensagem ao hóspede ou nota interna, como a equipe", params: "text, internal_note" },
+  { method: "GET", path: "/properties/{id}/access", scope: "access:read", what: "Senhas, códigos, Wi-Fi e instruções de entrada do imóvel", params: "nenhum" },
+  { method: "PATCH", path: "/properties/{id}/access", scope: "access:write", what: "Altera um dado de acesso do imóvel", params: "field, value" },
 ];
 
 /** Nome do arquivo de rota de um caminho do registro (`/blocks/{id}` → `v1.blocks.$id.ts`). */

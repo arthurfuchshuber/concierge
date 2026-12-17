@@ -99,14 +99,22 @@ export type ApiCallContext = ApiReadContext & {
   /** Parâmetros do caminho (ex.: `id`). */
   pathParams: Record<string, string>;
 };
-export type ApiOperation = { scope: ApiScope | null; run: (ctx: ApiCallContext) => Promise<unknown>; status?: number };
+export type ApiOperation = {
+  scope: ApiScope | null;
+  run: (ctx: ApiCallContext) => Promise<unknown>;
+  status?: number;
+  /** Tamanho máximo do corpo; só o envio de arquivo pede mais que o padrão. */
+  maxBodyBytes?: number;
+};
 
 const MAX_BODY_BYTES = 16_384;
 
-async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
+async function readJsonBody(request: Request, max = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > max) throw new ApiInputError("O corpo do pedido é grande demais.");
   const text = await request.text();
   if (!text.trim()) return {};
-  if (text.length > MAX_BODY_BYTES) throw new ApiInputError("O corpo do pedido é grande demais.");
+  if (text.length > max) throw new ApiInputError("O corpo do pedido é grande demais.");
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -194,7 +202,7 @@ export function apiHandlers(ops: Partial<Record<ApiMethod, ApiOperation>>, getDb
       const propertyIds = narrowToProperty(await visiblePropertyIds(db, caller), requested || null);
       if (!propertyIds) return apiError(403, "property_denied", "Esta chave não tem acesso a este imóvel.");
       try {
-        const body = method === "GET" ? {} : await readJsonBody(request);
+        const body = method === "GET" ? {} : await readJsonBody(request, op.maxBodyBytes);
         const result = await op.run({ caller, db, params, propertyIds, finance: caller.scopes.includes("finance:read"), body, pathParams: routeParams ?? {} });
         return new Response(JSON.stringify(result), { status: op.status ?? 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
       } catch (e) {

@@ -84,7 +84,7 @@ async function requireFullMode(ownerId: string) {
  * As funções de bloqueio recusam com uma frase pronta para a pessoa (em português). Só essas viram resposta;
  * qualquer outra falha (banco, rede) segue como erro genérico, sem detalhe interno.
  */
-async function guarded<T>(fn: () => Promise<T>): Promise<T> {
+export async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
@@ -95,7 +95,7 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-async function audit(caller: ApiCaller, action: string, recordId: string, extra: Record<string, unknown>, table = "property_reservations") {
+export async function audit(caller: ApiCaller, action: string, recordId: string, extra: Record<string, unknown>, table = "property_reservations") {
   const { writeAuditLog } = await import("@/lib/audit-log.server");
   await writeAuditLog("public-api", {
     action,
@@ -428,7 +428,8 @@ export async function updateTaskViaKey(
 
 // ============================== Dados do imóvel (Dossiê) ==============================
 
-const PROTECTED_FIELD = "Senhas, códigos e dados de acesso do imóvel não são alterados pela API.";
+const PROTECTED_FIELD = "Senhas, códigos e dados de acesso do imóvel não são alterados pela API por aqui: use /properties/{id}/access, com a permissão Alterar Acessos.";
+const SECRET_ROW = "Senhas, códigos e dados de acesso do imóvel não são alterados pela API em linhas criadas à mão.";
 const MAX_FIELD_TEXT = 8000;
 
 function textValue(value: unknown, valueType: "text" | "bool" | "int" | undefined): string {
@@ -563,7 +564,7 @@ export async function addPropertyField(
   input: { label: string; value: string; section: number; audience: "G" | "P" | "I" },
 ) {
   if (!visible.includes(propertyId)) throw new ApiNotFoundError("Imóvel não encontrado.");
-  if (isSecretLabel(input.label)) throw new ApiRuleError(PROTECTED_FIELD);
+  if (isSecretLabel(input.label)) throw new ApiRuleError(SECRET_ROW);
   const { runAddPlaybookRow } = await import("@/lib/playbook.functions");
   const res = await guarded(() => runAddPlaybookRow({ propertyId, ...input }, { supabase: db, userId: caller.ownerId }));
   await audit(caller, "property_field_create", propertyId, { metadata: { propertyId, field: res.rowId } }, "properties");

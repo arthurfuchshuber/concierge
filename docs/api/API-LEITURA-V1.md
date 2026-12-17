@@ -37,12 +37,23 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `tasks:read` | `GET /tasks` |
 | `banks:read` | `GET /banks`, `GET /banks/transactions` |
 | `finance:read` | Valores em reservas, limpezas, pendências e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries` |
+| `documents:read` | `GET /documents`, `GET /documents/{id}` |
+| `contracts:read` | `GET /contracts`, `GET /contracts/{id}` |
+| `stakeholders:read` | `GET /stakeholders`, `GET /stakeholders/{id}` |
+| `chat:read` | `GET /conversations`, `GET /conversations/{id}/messages` |
+| `integrations:read` | `GET /integrations` |
+| `access:read` | `GET /properties/{id}/access` |
 | `calendar:write` | `POST /blocks`, `PATCH /blocks/{id}`, `DELETE /blocks/{id}` |
 | `reservations:write` | `POST /reservations/{id}/checkin`, `POST /reservations/{id}/checkout` |
 | `cleanings:write` | `POST /cleanings`, `POST /cleanings/complete`, `POST /cleanings/assign` |
 | `tasks:write` | `POST /tasks`, `PATCH /tasks/{id}` |
 | `properties:write` | `PATCH`, `POST` e `DELETE /properties/{id}/fields` |
 | `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}` (sem ela, valores nunca mudam) |
+| `documents:write` | `POST /documents`, `DELETE /documents/{id}` |
+| `contracts:write` | `POST /contracts/sync` |
+| `stakeholders:write` | `POST /stakeholders`, `PATCH /stakeholders/{id}` |
+| `chat:write` | `POST /conversations/{id}/messages` |
+| `access:write` | `PATCH /properties/{id}/access` |
 
 Toda alteração segue as mesmas regras das telas do ConciergeIA e fica registrada com a chave que a fez.
 
@@ -51,9 +62,11 @@ chave responde `403`.
 
 ## O que nunca é devolvido
 
-Senhas e códigos de porta, portão e Wi-Fi, instruções de acesso, telefone, e-mail, documento e sobrenome
-do hóspede, mensagens e anotações internas. Dos bancos, nunca saem o documento, o titular nem o número
-inteiro da conta. Dados de acesso do imóvel também não são alterados pela API.
+Sem a permissão própria, nunca saem: senhas e códigos de porta, portão e Wi-Fi e instruções de acesso (só com
+`access:read`, em `/properties/{id}/access`), mensagens das conversas (só com `chat:read`) e documento e contato de
+proprietários e prestadores (só com `stakeholders:read`). Em nenhuma permissão saem: telefone, e-mail, documento e
+sobrenome do hóspede nas reservas, chaves e tokens das integrações. Dos bancos, nunca saem o documento, o titular
+nem o número inteiro da conta.
 
 ## Rotas
 
@@ -293,6 +306,37 @@ Filtros: `owner_id`, `status` (`open`, `paid`, `all`), `from`, `to` (vencimento)
 
 #### PATCH /finance/entries/{id} e DELETE /finance/entries/{id}
 PATCH altera só o que for enviado (`direction`, `description`, `amount`, `due_date`, `property_id`, `paid`). DELETE exclui o lançamento.
+
+## Tudo que é da conta (17/12/2026)
+
+### Documentos em PDF dos proprietários
+- `GET /documents?owner_id=&limit=&offset=`: lista (`id`, `owner_id`, `name`, `size_bytes`, `created_at`).
+- `GET /documents/{id}`: os dados; com `?include=file` vem também `content_type` e `content_base64` (o PDF).
+- `POST /documents` com `{ "owner_id", "name", "content_base64" }`: envia um PDF de até 15 MB para a ficha do proprietário. Só PDF.
+- `DELETE /documents/{id}`: exclui.
+
+### Contratos (ClickSign)
+- `GET /contracts?status=signed|pending|canceled`: contratos sincronizados, com `status`, `party` (proprietário, prestador ou hóspede), `signers` (nome e e-mail) e `property_id`.
+- `GET /contracts/{id}?include=file`: o contrato com o PDF em `content_base64`, baixado do ClickSign na hora.
+- `POST /contracts/sync`: busca no ClickSign os contratos da conta (o mesmo botão "Sincronizar"). Só para chave da conta inteira.
+
+### Integrações
+- `GET /integrations`: o que está conectado (ClickSign, Airbnb com o modo da conta, bancos) e a situação de cada conexão. Nunca devolve chave, token ou segredo.
+
+### Proprietários e prestadores
+- `GET /stakeholders?kind=owner|provider` e `GET /stakeholders/{id}?kind=`: cadastro completo (documento, contato, endereço, contrato).
+- `POST /stakeholders` com `{ "kind", "name", ... }` cria; `PATCH /stakeholders/{id}?kind=` altera só o que for enviado (`null` limpa). CPF/CNPJ são validados.
+- A situação (ativo, pausado, cancelado) não muda pela API. Chave restrita a imóveis lê os proprietários desses imóveis e não altera cadastros.
+
+### Atendimento
+- `GET /conversations?status=ai|needs_human|assigned|resolved`: conversas dos imóveis da chave, com canal e situação.
+- `GET /conversations/{id}/messages`: mensagens, da mais recente para a mais antiga. O texto é o que foi dito na conversa, inclusive códigos que tenham sido enviados ao hóspede.
+- `POST /conversations/{id}/messages` com `{ "text", "internal_note": false }`: envia ao hóspede pelo canal da conversa, como uma resposta da equipe (a IA pausa nessa conversa, como quando alguém da equipe responde). Com `internal_note: true` grava só uma nota interna.
+
+### Acessos do imóvel (senhas, códigos, Wi-Fi)
+- `GET /properties/{id}/access`: os dados de acesso que o Dossiê edita (código da porta e do portão, instruções de entrada, rede e senha do Wi-Fi, modo de acesso, telefone do anfitrião…). A lista está em `access_fields` do `/capabilities`.
+- `PATCH /properties/{id}/access` com `{ "field", "value" }`: altera um deles. O registro de auditoria guarda só o nome do campo.
+- Esses dados só saem por estas rotas, com as permissões `access:read` / `access:write`; nunca em `/properties` nem em `/properties/{id}/fields`.
 
 ## Erros
 

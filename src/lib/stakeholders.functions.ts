@@ -331,7 +331,11 @@ function diffPayload(before: Record<string, unknown>, after: Record<string, unkn
 export const saveStakeholder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => SaveInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => runSaveStakeholder(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function runSaveStakeholder(data: z.infer<typeof SaveInput>, context: { supabase: any; userId: string }) {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "stakeholders.write", { resource: data.id ?? null });
@@ -496,7 +500,7 @@ export const saveStakeholder = createServerFn({ method: "POST" })
       created_by: userId,
     });
     return { ok: true, id: inserted.id as string };
-  });
+}
 
 const IdInput = z.object({
   kind: Kind,

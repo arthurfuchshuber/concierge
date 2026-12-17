@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { apiHandlers } from "@/lib/public-api/handler.server";
-import { apiEditableFields } from "@/lib/public-api/property-fields";
+import { apiAccessFields, apiEditableFields } from "@/lib/public-api/property-fields";
 import { resourcesFor } from "@/lib/public-api/registry";
 import { API_SCOPES, API_SCOPE_LABELS } from "@/lib/public-api/scopes";
 
@@ -27,6 +27,11 @@ export const Route = createFileRoute("/api/public/v1/capabilities")({
               type: d.kind,
               ...(d.parts ? { parts: d.parts.map((p) => ({ id: p.id, label: p.label, kind: p.kind })) } : {}),
             })),
+          },
+          access_fields: {
+            how: "GET /properties/{id}/access traz senhas, códigos e Wi-Fi de cada imóvel; exige a permissão Acessos.",
+            granted: caller.scopes.includes("access:read"),
+            catalog: apiAccessFields().map((d) => ({ field: d.key, label: d.label, section: d.section })),
           },
         }),
       },

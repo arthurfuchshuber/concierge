@@ -285,3 +285,108 @@ export function projectLedgerEntry(row: Row) {
 export function projectOwner(row: Row) {
   return { id: String(row["id"]), name: str(row["trade_name"]) ?? str(row["name"]) };
 }
+
+// ---- Documentos, contratos, cadastros e atendimento (17/12/2026: tudo que é da conta entra na API).
+export const DOCUMENT_COLUMNS = "id, stakeholder_id, name, size_bytes, created_at";
+
+export function projectDocument(row: Row) {
+  return { id: String(row["id"]), owner_id: str(row["stakeholder_id"]), name: str(row["name"]), size_bytes: num(row["size_bytes"]), created_at: str(row["created_at"]) };
+}
+
+/** Sem `raw` nem os links salvos (expiram e são de uso do servidor): o arquivo sai por `/contracts/{id}?include=file`. */
+export const CONTRACT_COLUMNS =
+  "id, document_key, name, status, signers, finished_at, stakeholder_type, stakeholder_id, guest_name, property_id, synced_at, created_at";
+
+export function projectContract(row: Row) {
+  const signers = Array.isArray(row["signers"]) ? (row["signers"] as unknown[]) : [];
+  const status = str(row["status"]);
+  return {
+    id: String(row["id"]),
+    name: str(row["name"]),
+    status: status === "closed" ? ("signed" as const) : status === "canceled" ? ("canceled" as const) : ("pending" as const),
+    property_id: str(row["property_id"]),
+    party: { type: str(row["stakeholder_type"]), id: str(row["stakeholder_id"]), guest_name: str(row["guest_name"]) },
+    signers: signers.map((s) => {
+      const o = obj(s);
+      return { name: str(o["name"]), email: str(o["email"]) };
+    }),
+    finished_at: str(row["finished_at"]),
+    synced_at: str(row["synced_at"]),
+  };
+}
+
+export const STAKEHOLDER_COLUMNS =
+  "id, name, trade_name, person_type, doc_type, doc, birth_date, email, phone, phone_country, cep, address, district, city, state, notes, status, contract_start, contract_end, is_company, company, created_at, updated_at";
+export const PROVIDER_EXTRA_COLUMNS = "category, categories";
+
+export function projectStakeholder(row: Row, kind: "owner" | "provider") {
+  return {
+    id: String(row["id"]),
+    kind,
+    name: str(row["name"]),
+    trade_name: str(row["trade_name"]),
+    person_type: str(row["person_type"]),
+    doc_type: str(row["doc_type"]),
+    doc: str(row["doc"]),
+    birth_date: str(row["birth_date"]),
+    email: str(row["email"]),
+    phone: str(row["phone"]),
+    phone_country: str(row["phone_country"]),
+    cep: str(row["cep"]),
+    address: str(row["address"]),
+    district: str(row["district"]),
+    city: str(row["city"]),
+    state: str(row["state"]),
+    notes: str(row["notes"]),
+    status: str(row["status"]),
+    contract_start: str(row["contract_start"]),
+    contract_end: str(row["contract_end"]),
+    is_company: row["is_company"] === true,
+    ...(kind === "provider" ? { categories: Array.isArray(row["categories"]) ? (row["categories"] as unknown[]).filter((c): c is string => typeof c === "string") : [] } : {}),
+    created_at: str(row["created_at"]),
+    updated_at: str(row["updated_at"]),
+  };
+}
+
+export const CONVERSATION_COLUMNS =
+  "id, property_id, reservation_id, guest_name, guest_session_id, status, ai_paused, assigned_to, handoff_reason, handoff_urgency, last_message_at, created_at";
+
+export function conversationChannel(sessionId: unknown): "whatsapp" | "airbnb" | "guide" {
+  const s = typeof sessionId === "string" ? sessionId : "";
+  return s.startsWith("wa:") ? "whatsapp" : s.startsWith("airbnb:") ? "airbnb" : "guide";
+}
+
+export function projectConversation(row: Row) {
+  return {
+    id: String(row["id"]),
+    property_id: str(row["property_id"]),
+    reservation_id: str(row["reservation_id"]),
+    guest_name: str(row["guest_name"]),
+    channel: conversationChannel(row["guest_session_id"]),
+    status: str(row["status"]),
+    ai_paused: row["ai_paused"] === true,
+    assigned: row["assigned_to"] != null,
+    handoff_reason: str(row["handoff_reason"]),
+    handoff_urgency: str(row["handoff_urgency"]),
+    last_message_at: str(row["last_message_at"]),
+    created_at: str(row["created_at"]),
+  };
+}
+
+export const MESSAGE_COLUMNS =
+  "id, conversation_id, created_at, sender_type, channel, content, is_internal_note, delivery_status, attachment_type, attachment_name, edited_at";
+
+export function projectMessage(row: Row) {
+  return {
+    id: String(row["id"]),
+    conversation_id: str(row["conversation_id"]),
+    sent_at: str(row["created_at"]),
+    from: str(row["sender_type"]),
+    channel: str(row["channel"]),
+    text: str(row["content"]),
+    internal_note: row["is_internal_note"] === true,
+    delivery_status: str(row["delivery_status"]),
+    attachment: row["attachment_type"] ? { type: str(row["attachment_type"]), name: str(row["attachment_name"]) } : null,
+    edited_at: str(row["edited_at"]),
+  };
+}

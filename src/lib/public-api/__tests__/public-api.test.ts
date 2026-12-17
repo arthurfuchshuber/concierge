@@ -40,7 +40,25 @@ vi.mock("@/lib/playbook.functions", () => ({ runSavePlaybookRow: screen.saveRow,
 vi.mock("@/lib/listing-writeback.functions", () => ({ runPushListingSettings: screen.pushListing }));
 vi.mock("@/lib/manual-cleaning.functions", () => ({ runCreateManualCleaning: screen.createManual, runConcludeManualCleaning: screen.concludeManual }));
 vi.mock("@/lib/cleaning-price.functions", () => ({ runSetCleaningPriceOverride: screen.setPrice }));
-vi.mock("@/lib/owner-finance.functions", () => ({ runSaveOwnerLedgerEntry: screen.saveLedger, runDeleteOwnerLedgerEntry: screen.deleteLedger }));
+const acct = vi.hoisted(() => ({
+  uploadDoc: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd9" })),
+  deleteDoc: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
+  docFile: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ base64: "JVBERi0x" })),
+  syncContracts: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ inserted: 2, updated: 1, total: 3 })),
+  contractFile: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ base64: "JVBERi0x", contentType: "application/pdf" })),
+  saveStakeholder: vi.fn(async (data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true, id: String(data["id"] ?? "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee9") })),
+  sendMessage: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true, messageId: "m-new", channel: "airbnb" })),
+}));
+vi.mock("@/lib/owner-finance.functions", () => ({
+  runSaveOwnerLedgerEntry: screen.saveLedger,
+  runDeleteOwnerLedgerEntry: screen.deleteLedger,
+  runUploadOwnerLooseDoc: acct.uploadDoc,
+  runDeleteOwnerLooseDoc: acct.deleteDoc,
+  runGetOwnerLooseDocFile: acct.docFile,
+}));
+vi.mock("@/lib/clicksign.functions", () => ({ runSyncClicksignDocuments: acct.syncContracts, runGetClicksignDocumentFile: acct.contractFile }));
+vi.mock("@/lib/stakeholders.functions", () => ({ runSaveStakeholder: acct.saveStakeholder }));
+vi.mock("@/lib/handoff.functions", () => ({ runSendHandoffMessage: acct.sendMessage }));
 
 import { __resetPublicRateForTests } from "@/lib/public-rate-limit.server";
 import { API_FAILED_AUTH_PER_IP, API_RATE_PER_KEY, authenticateApiRequest, type ApiDb } from "../auth.server";
@@ -1198,5 +1216,193 @@ describe("financeiro do proprietário", () => {
     await expect(createLedgerEntry(db, c, [P1], { ownerId: OWNER_A, direction: "payable", description: "x", amount: 1, dueDate: "2026-12-20", propertyId: P_OTHER, paid: false })).rejects.toThrow("Imóvel não encontrado.");
     expect(screen.saveLedger).not.toHaveBeenCalled();
     expect(screen.deleteLedger).not.toHaveBeenCalled();
+  });
+});
+
+
+// ============================== 17/12/2026: tudo que a conta permite (documentos, contratos, cadastros, atendimento, acessos) ==============================
+import { apiAccessFieldDef, apiAccessFields } from "../property-fields";
+import { contractById, readAccessFields, readContracts, readConversations, readDocumentFile, readDocuments, readMessages, readStakeholders } from "../read-account.server";
+import { removeDocument, saveStakeholderViaKey, sendConversationMessage, stakeholderPatchOf, syncContracts, updateAccessField, uploadDocument } from "../write-account.server";
+
+describe("tudo que a conta permite: documentos, contratos, cadastros, atendimento e acessos", () => {
+  const OWN1 = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1"; // proprietário do imóvel P1
+  const OWN2 = "dddddddd-dddd-4ddd-8ddd-ddddddddddd2"; // proprietário do imóvel P2
+  const OWN_OTHER = "dddddddd-dddd-4ddd-8ddd-ddddddddddd3";
+  const DOC1 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1";
+  const DOC_OTHER = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3";
+  const CONV1 = "ffffffff-ffff-4fff-8fff-fffffffffff1";
+  const CONV_OTHER = "ffffffff-ffff-4fff-8fff-fffffffffff3";
+  const caller = (scopes: string[], propertyIds: string[] | null = null) => ({ keyId: "key-1", ownerId: OWNER, scopes: scopes as never, propertyIds });
+  const world = () =>
+    fakeDb({
+      properties: [
+        { id: P1, owner_id: OWNER, owner_contact_id: OWN1, lock_code: "4321", wifi_password: "casa123", wifi_ssid: "Studio", gate_code: "77", lock_instructions: "Gire a maçaneta" },
+        { id: P2, owner_id: OWNER, owner_contact_id: OWN2 },
+        { id: P_OTHER, owner_id: OTHER, owner_contact_id: OWN_OTHER, lock_code: "0000" },
+      ],
+      property_owners: [
+        { id: OWN1, account_owner_id: OWNER, name: "Carla Dias", doc: "52998224725", doc_type: "cpf", person_type: "pf", email: "carla@x.com", status: "paused", city: "Foz", is_company: false, company: null },
+        { id: OWN2, account_owner_id: OWNER, name: "Bruno Sá", status: "active" },
+        { id: OWN_OTHER, account_owner_id: OTHER, name: "Alheio", status: "active" },
+      ],
+      service_providers: [{ id: "p-1", account_owner_id: OWNER, name: "Ana Limpezas", status: "active", categories: ["limpeza"], category: "limpeza" }],
+      owner_loose_documents: [
+        { id: DOC1, account_owner_id: OWNER, stakeholder_id: OWN1, name: "Contrato", size_bytes: 1200, created_at: "2026-12-01T10:00:00Z", storage_path: "x/y/z.pdf" },
+        { id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2", account_owner_id: OWNER, stakeholder_id: OWN2, name: "Procuração", size_bytes: 800, created_at: "2026-12-02T10:00:00Z" },
+        { id: DOC_OTHER, account_owner_id: OTHER, stakeholder_id: OWN_OTHER, name: "De outra conta", size_bytes: 1, created_at: "2026-12-03T10:00:00Z" },
+      ],
+      clicksign_documents: [
+        { id: "c-1", account_owner_id: OWNER, property_id: P1, name: "Gestão Studio 101", status: "closed", signers: [{ name: "Carla Dias", email: "carla@x.com", key: "k1", phone_number: "45999" }], url_signed: "https://s3/x", raw: { a: 1 }, stakeholder_type: "owner", stakeholder_id: OWN1 },
+        { id: "c-2", account_owner_id: OWNER, property_id: P2, name: "Gestão Studio 102", status: "draft", signers: [] },
+        { id: "c-3", account_owner_id: OTHER, property_id: P_OTHER, name: "Alheio", status: "closed", signers: [] },
+      ],
+      property_chat_conversations: [
+        { id: CONV1, property_id: P1, guest_name: "Maria", guest_session_id: "airbnb:abc", status: "needs_human", ai_paused: true, assigned_to: null, last_message_at: "2026-12-10T10:00:00Z" },
+        { id: CONV_OTHER, property_id: P_OTHER, guest_name: "Alheia", guest_session_id: "wa:1", status: "ai", ai_paused: false, last_message_at: "2026-12-10T11:00:00Z" },
+      ],
+      property_chat_messages: [
+        { id: "m1", conversation_id: CONV1, created_at: "2026-12-10T09:59:00Z", sender_type: "guest", channel: "airbnb", content: "Posso entrar mais cedo?", is_internal_note: false, sender_user_id: "u-1", ai_cost_usd: 0.01 },
+        { id: "m2", conversation_id: CONV_OTHER, created_at: "2026-12-10T10:59:00Z", sender_type: "guest", channel: "whatsapp", content: "de outra conta", is_internal_note: false },
+      ],
+      property_playbook_entries: [{ property_id: P1, field_key: "f:fechadura_eletronica", value: "Sim, na porta principal" }],
+    });
+  const lastAudit = () => (audit.write.mock.calls.at(-1) as unknown as [string, Record<string, unknown>])[1];
+  beforeEach(() => Object.values(acct).forEach((f) => f.mockClear()));
+
+  it("documentos: só os da própria conta; chave restrita a um imóvel só vê os do proprietário desse imóvel", async () => {
+    const { db } = world();
+    const all = await readDocuments(db, caller(["documents:read"]), [P1, P2], { ownerId: null, limit: 50, offset: 0 });
+    expect(all.data.map((d) => d.name).sort()).toEqual(["Contrato", "Procuração"]);
+    expect(JSON.stringify(all.data)).not.toContain("storage_path");
+    const one = await readDocuments(db, caller(["documents:read"], [P1]), [P1], { ownerId: null, limit: 50, offset: 0 });
+    expect(one.data.map((d) => d.name)).toEqual(["Contrato"]);
+    await expect(readDocumentFile(db, caller(["documents:read"]), [P1, P2], DOC_OTHER)).rejects.toThrow("Documento não encontrado.");
+    expect(acct.docFile).not.toHaveBeenCalled();
+    const file = await readDocumentFile(db, caller(["documents:read"]), [P1, P2], DOC1);
+    expect(file).toMatchObject({ id: DOC1, content_type: "application/pdf", content_base64: "JVBERi0x" });
+    expect(acct.docFile).toHaveBeenCalledWith({ id: DOC1 }, expect.objectContaining({ userId: OWNER }));
+  });
+
+  it("documentos: envia e exclui pela rotina da Ficha, na conta da chave; proprietário alheio nunca; a trilha não guarda o arquivo", async () => {
+    const { db, writes } = world();
+    await expect(uploadDocument(db, caller(["documents:write"]), [P1, P2], { ownerId: OWN_OTHER, name: "x", base64: "JVBERi0x" })).rejects.toThrow("Proprietário não encontrado.");
+    await expect(uploadDocument(db, caller(["documents:write"], [P1]), [P1], { ownerId: OWN2, name: "x", base64: "JVBERi0x" })).rejects.toThrow("Proprietário não encontrado.");
+    await expect(uploadDocument(db, caller(["documents:write"]), [P1, P2], { ownerId: OWN1, name: "x", base64: "não é base64!" })).rejects.toThrow("base64");
+    expect(acct.uploadDoc).not.toHaveBeenCalled();
+    await uploadDocument(db, caller(["documents:write"]), [P1, P2], { ownerId: OWN1, name: "Laudo", base64: "JVBERi0x" }).catch(() => undefined); // o falso banco não tem a linha nova
+    expect(acct.uploadDoc).toHaveBeenCalledWith({ ownerId: OWN1, accountOwnerId: OWNER, name: "Laudo", base64: "JVBERi0x" }, expect.objectContaining({ userId: OWNER }));
+    expect(JSON.stringify(lastAudit())).not.toContain("JVBERi0x");
+    expect(lastAudit()).toMatchObject({ action: "owner_loose_doc_upload", metadata: { via: "api_key", key_id: "key-1" } });
+    await expect(removeDocument(db, caller(["documents:write"]), [P1, P2], DOC_OTHER)).rejects.toThrow("Documento não encontrado.");
+    expect(acct.deleteDoc).not.toHaveBeenCalled();
+    expect(await removeDocument(db, caller(["documents:write"]), [P1, P2], DOC1)).toEqual({ id: DOC1, removed: true });
+    expect(writes).toEqual([]);
+  });
+
+  it("contratos: situação e signatários, sem link salvo, telefone nem dado bruto; sincronizar é da conta inteira", async () => {
+    const { db } = world();
+    const page = await readContracts(db, caller(["contracts:read"]), [P1, P2], false, { status: null, limit: 50, offset: 0 });
+    expect(page.data.map((c) => c.name).sort()).toEqual(["Gestão Studio 101", "Gestão Studio 102"]);
+    const signed = page.data.find((c) => c.id === "c-1")!;
+    expect(signed).toMatchObject({ status: "signed", signers: [{ name: "Carla Dias", email: "carla@x.com" }] });
+    expect(JSON.stringify(page.data)).not.toMatch(/s3|45999|"raw"|"key"/);
+    const restricted = await readContracts(db, caller(["contracts:read"], [P1]), [P1], true, { status: null, limit: 50, offset: 0 });
+    expect(restricted.data.map((c) => c.id)).toEqual(["c-1"]);
+    await expect(contractById(db, caller(["contracts:read"]), [P1, P2], "c-3")).rejects.toThrow("Contrato não encontrado.");
+    await expect(syncContracts(db, caller(["contracts:write"], [P1]))).rejects.toThrow("conta inteira");
+    expect(acct.syncContracts).not.toHaveBeenCalled();
+    expect(await syncContracts(db, caller(["contracts:write"]))).toEqual({ synced: true, total: 3, new: 2, updated: 1 });
+    expect(acct.syncContracts).toHaveBeenCalledWith({ overwriteContractStart: false }, expect.objectContaining({ userId: OWNER }));
+  });
+
+  it("cadastros: lê só os da conta; a alteração mescla com o que já existe e nunca muda a situação", async () => {
+    const { db, writes } = world();
+    expect((await readStakeholders(db, caller(["stakeholders:read"]), [P1, P2], "owner")).map((o) => o.name).sort()).toEqual(["Bruno Sá", "Carla Dias"]);
+    expect((await readStakeholders(db, caller(["stakeholders:read"], [P1]), [P1], "owner")).map((o) => o.name)).toEqual(["Carla Dias"]);
+    expect((await readStakeholders(db, caller(["stakeholders:read"]), [P1, P2], "provider"))[0]).toMatchObject({ name: "Ana Limpezas", categories: ["limpeza"] });
+    await saveStakeholderViaKey(db, caller(["stakeholders:write"]), [P1, P2], "owner", OWN1, { phone: "45999990000" });
+    const [sent, ctx] = acct.saveStakeholder.mock.calls[0]!;
+    expect(sent).toMatchObject({ kind: "owner", id: OWN1, accountOwnerId: OWNER, name: "Carla Dias", doc: "52998224725", email: "carla@x.com", phone: "45999990000", status: "paused" });
+    expect(ctx).toMatchObject({ userId: OWNER });
+    expect(lastAudit()).toMatchObject({ action: "stakeholder_update", metadata: { via: "api_key", changed: ["phone"] } });
+    await expect(saveStakeholderViaKey(db, caller(["stakeholders:write"]), [P1, P2], "owner", OWN_OTHER, { phone: "1" })).rejects.toThrow("Cadastro não encontrado.");
+    await expect(saveStakeholderViaKey(db, caller(["stakeholders:write"], [P1]), [P1], "owner", OWN1, { phone: "1" })).rejects.toThrow("conta inteira");
+    await expect(saveStakeholderViaKey(db, caller(["stakeholders:write"]), [P1, P2], "provider", null, {})).rejects.toThrow("name");
+    expect(acct.saveStakeholder).toHaveBeenCalledTimes(1);
+    expect(() => stakeholderPatchOf({ status: "canceled", name: 5 })).toThrow('"name"');
+    expect(stakeholderPatchOf({ status: "canceled", email: "a@b.c", notes: null })).toEqual({ email: "a@b.c", notes: null });
+    expect(writes).toEqual([]);
+  });
+
+  it("atendimento: só conversas dos imóveis da chave; a mensagem sai pela rotina de envio humano, como o titular", async () => {
+    const { db, writes } = world();
+    const list = await readConversations(db, [P1, P2], { status: null, limit: 50, offset: 0 });
+    expect(list.data).toHaveLength(1);
+    expect(list.data[0]).toMatchObject({ id: CONV1, channel: "airbnb", status: "needs_human", ai_paused: true });
+    const msgs = await readMessages(db, [P1, P2], CONV1, { limit: 50, offset: 0 });
+    expect(msgs.data[0]).toMatchObject({ from: "guest", text: "Posso entrar mais cedo?" });
+    expect(JSON.stringify(msgs.data)).not.toMatch(/sender_user_id|ai_cost/);
+    await expect(readMessages(db, [P1, P2], CONV_OTHER, { limit: 50, offset: 0 })).rejects.toThrow("Conversa não encontrada.");
+    await expect(sendConversationMessage(db, caller(["chat:write"]), [P1, P2], CONV_OTHER, { content: "oi", internalNote: false })).rejects.toThrow("Conversa não encontrada.");
+    expect(acct.sendMessage).not.toHaveBeenCalled();
+    const sent = await sendConversationMessage(db, caller(["chat:write"]), [P1, P2], CONV1, { content: "Pode sim, a partir das 13h.", internalNote: false });
+    expect(sent).toMatchObject({ sent: true, message_id: "m-new", channel: "airbnb" });
+    expect(acct.sendMessage).toHaveBeenCalledWith({ conversationId: CONV1, content: "Pode sim, a partir das 13h.", internalNote: false }, expect.objectContaining({ userId: OWNER }));
+    expect(JSON.stringify(lastAudit())).not.toContain("13h");
+    acct.sendMessage.mockRejectedValueOnce(new Error("Esta conversa está com outro atendente."));
+    await expect(sendConversationMessage(db, caller(["chat:write"]), [P1, P2], CONV1, { content: "x", internalNote: false })).rejects.toThrow("outro atendente");
+    expect(writes).toEqual([]);
+  });
+
+  it("acessos: os campos de acesso do Dossiê ficam fora dos campos comuns e só saem pela rota própria", async () => {
+    const access = apiAccessFields().map((d) => d.key);
+    const common = apiEditableFields().map((d) => d.key);
+    expect(access).toEqual(expect.arrayContaining(["codigo_da_porta", "codigo_do_portao", "senha_do_wi_fi", "nome_da_rede_wi_fi", "instrucoes_da_porta"]));
+    expect(access.filter((k) => common.includes(k))).toEqual([]);
+    for (const col of apiAccessFields().map((d) => d.column).filter(Boolean)) expect(apiFieldColumns()).not.toContain(col);
+    const { db } = world();
+    const fields = await readAccessFields(db, P1);
+    const value = (k: string) => fields.find((f) => f.field === k)?.value;
+    expect(value("codigo_da_porta")).toBe("4321");
+    expect(value("senha_do_wi_fi")).toBe("casa123");
+    expect(value("fechadura_eletronica")).toBe("Sim, na porta principal");
+  });
+
+  it("acessos: altera um dado pela rotina do Dossiê; a trilha guarda só o nome do campo; campo comum e imóvel alheio são recusados", async () => {
+    const { db, writes } = world();
+    screen.saveRow.mockClear();
+    const c = caller(["access:write"]);
+    await updateAccessField(db, c, [P1, P2], P1, { field: "codigo_da_porta", value: "9911" });
+    expect(screen.saveRow).toHaveBeenCalledWith({ propertyId: P1, rowId: "f:codigo_da_porta", value: "9911" }, expect.objectContaining({ userId: OWNER }));
+    expect(lastAudit()).toMatchObject({ action: "property_access_update", metadata: { via: "api_key", field: "codigo_da_porta" } });
+    expect(JSON.stringify(lastAudit())).not.toContain("9911");
+    screen.saveRow.mockClear();
+    await expect(updateAccessField(db, c, [P1, P2], P_OTHER, { field: "codigo_da_porta", value: "1" })).rejects.toThrow("Imóvel não encontrado.");
+    await expect(updateAccessField(db, c, [P1, P2], P1, { field: "como_chegar", value: "x" })).rejects.toThrow("não é um dado de acesso");
+    await expect(updateAccessField(db, c, [P1, P2], P1, { field: "codigo_da_porta", value: 1234 })).rejects.toThrow('"value"');
+    expect(screen.saveRow).not.toHaveBeenCalled();
+    expect(apiAccessFieldDef("como_chegar")).toBeNull();
+    expect(writes).toEqual([]);
+  });
+
+  it("acessos e atendimento exigem a permissão própria: a chave comum recebe 403 e nada é lido", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: ["properties:read", "properties:write", "finance:read"] });
+    const read = vi.fn(async () => ({ data: [] }));
+    for (const scope of ["access:read", "chat:read", "documents:read", "stakeholders:read", "contracts:read"] as const) {
+      const h = apiHandlers({ GET: { scope, run: read } }, async () => db);
+      expect((await h.GET({ request: req(key) })).status).toBe(403);
+    }
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("as leituras e escritas da conta não gravam por conta própria: só chamam as rotinas da tela", () => {
+    const dir = join(process.cwd(), "src/lib/public-api");
+    const read = readFileSync(join(dir, "read-account.server.ts"), "utf8");
+    const write = readFileSync(join(dir, "write-account.server.ts"), "utf8");
+    for (const code of [read, write]) expect(code).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/);
+    for (const mod of ["owner-finance.functions", "clicksign.functions", "stakeholders.functions", "handoff.functions", "playbook.functions"]) expect(write, mod).toContain(`import("@/lib/${mod}")`);
+    expect(read).not.toMatch(/api_token_encrypted|webhook_secret/);
   });
 });

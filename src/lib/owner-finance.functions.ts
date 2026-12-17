@@ -316,7 +316,13 @@ export const uploadOwnerLooseDoc = createServerFn({ method: "POST" })
       base64: z.string().min(8),
     }).parse(i),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => runUploadOwnerLooseDoc(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUploadOwnerLooseDoc(
+  data: z.infer<typeof Scope> & { name: string; base64: string },
+  context: { supabase: Parameters<typeof scope>[0]; userId: string },
+) {
     const { supabase, userId } = context;
     // H2 (F4-01): exige clients_manage ANTES de qualquer gravação no storage.
     const accountId = await writeScope(supabase, userId, data);
@@ -350,12 +356,18 @@ export const uploadOwnerLooseDoc = createServerFn({ method: "POST" })
       throw new Error(error.message);
     }
     return { id: ins.id as string };
-  });
+}
 
 export const getOwnerLooseDocFile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => runGetOwnerLooseDocFile(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runGetOwnerLooseDocFile(
+  data: { id: string },
+  context: { supabase: Parameters<typeof scope>[0]; userId: string },
+) {
     const { supabase } = context;
     // RLS garante que só a conta (ou membro) enxerga o registro.
     const { data: doc } = await supabase
@@ -377,12 +389,18 @@ export const getOwnerLooseDocFile = createServerFn({ method: "POST" })
     if (dl.error || !dl.data) throw new Error("Arquivo indisponível.");
     const base64 = Buffer.from(await dl.data.arrayBuffer()).toString("base64");
     return { base64 };
-  });
+}
 
 export const deleteOwnerLooseDoc = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => runDeleteOwnerLooseDoc(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeleteOwnerLooseDoc(
+  data: { id: string },
+  context: { supabase: Parameters<typeof scope>[0]; userId: string },
+) {
     const { supabase, userId } = context;
     const { data: doc } = await supabase
       .from("owner_loose_documents")
@@ -418,4 +436,4 @@ export const deleteOwnerLooseDoc = createServerFn({ method: "POST" })
       metadata: { account_owner_id: doc.account_owner_id, stakeholder_id: doc.stakeholder_id },
     });
     return { ok: true };
-  });
+}

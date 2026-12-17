@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T15:52:45.440Z";
+export const GENERATED_AT = "2026-12-17T16:16:34.848Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1264,6 +1264,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-photos.server.ts",
     "audience": [],
     "content_hash": "168b9b23da6f58de79f4e884aa81e61d"
+  },
+  {
+    "doc_key": "rule:buildAccess",
+    "kind": "rule",
+    "title": "Regra — buildAccess",
+    "content": "DADOS DE ACESSO (decisão do titular, 17/12/2026: \"sim, tudo, desde que seja cabível a escrita pelo ConciergeIA\").\nSão exatamente os campos do Dossiê que ficaram FORA da lista comum acima por serem de acesso ou segredo e que o\nDossiê edita (coluna do imóvel ou linha própria). Saem só por `/properties/{id}/access`, com as permissões\n`access:read` / `access:write`, nunca junto dos campos comuns. Derivado do catálogo: campo novo entra sozinho.",
+    "source_path": "src/lib/public-api/property-fields.ts",
+    "audience": [],
+    "content_hash": "21b36860ef10e6c7621adeec260c4685"
   },
   {
     "doc_key": "rule:buildCheckoutTasksPayload",
@@ -6360,6 +6369,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "65ab4c04a2f2aa81981089932643064d"
   },
   {
+    "doc_key": "rule:readIntegrations",
+    "kind": "rule",
+    "title": "Regra — readIntegrations",
+    "content": "O que está conectado na conta. As integrações com credencial própria são lidas da própria tabela (uma nova aparece\nsozinha); chave, token e segredo de webhook nunca são selecionados.",
+    "source_path": "src/lib/public-api/read-account.server.ts",
+    "audience": [],
+    "content_hash": "8e567513d04df5e43c01b447f503e8fa"
+  },
+  {
     "doc_key": "rule:readOpsSignals",
     "kind": "rule",
     "title": "Regra — readOpsSignals",
@@ -7395,6 +7413,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bc70eb3dd7978052b74f9cfecc5a9c09"
   },
   {
+    "doc_key": "rule:saveStakeholderViaKey",
+    "kind": "rule",
+    "title": "Regra — saveStakeholderViaKey",
+    "content": "Cria ou altera o cadastro pela rotina da Ficha (valida CPF/CNPJ, completa cidade e coordenadas, registra a linha do\ntempo). Na alteração, o que não foi enviado fica como está. A situação (ativo, pausado, cancelado) não muda por\naqui: tem fluxo próprio na tela, com prazos e confirmações.",
+    "source_path": "src/lib/public-api/write-account.server.ts",
+    "audience": [],
+    "content_hash": "9639948970fabed0a4417a169ccf278f"
+  },
+  {
     "doc_key": "rule:sawPasswords",
     "kind": "rule",
     "title": "Regra — sawPasswords",
@@ -7582,6 +7609,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/team-invite-email.server.ts",
     "audience": [],
     "content_hash": "c359bacdda8b28734325434cf24f7d95"
+  },
+  {
+    "doc_key": "rule:sendConversationMessage",
+    "kind": "rule",
+    "title": "Regra — sendConversationMessage",
+    "content": "Envia a mensagem pela rotina de envio humano do Atendimento, em nome do titular da chave: mesmo canal da conversa,\nmesma trava de responsável e a mesma pausa da IA que uma resposta da equipe provoca. Nota interna não vai ao hóspede.",
+    "source_path": "src/lib/public-api/write-account.server.ts",
+    "audience": [],
+    "content_hash": "90226bc217361048aa6e4d4c386b62b6"
   },
   {
     "doc_key": "rule:sendGuestReplyPush",
@@ -12291,6 +12327,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a107190e9c39b52288043c441a0645e8"
   },
   {
+    "doc_key": "rule:src/lib/public-api/read-account.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em read-account.server.ts",
+    "content": "LEITURAS DA CONTA NA API v1 (17/12/2026, titular: tudo que a conta permite entra na API): documentos em PDF,\ncontratos do ClickSign, cadastros de proprietários e prestadores, atendimento, integrações e dados de acesso.\nTudo parte da conta da chave (`caller.ownerId`) e, quando o dado é de imóvel, dos imóveis que a chave vê.\nSó leitura: este arquivo não tem `insert`, `update`, `upsert` nem `delete`. O ARQUIVO de um documento ou\ncontrato é baixado pela mesma rotina da tela, depois de conferida a posse aqui.",
+    "source_path": "src/lib/public-api/read-account.server.ts",
+    "audience": [],
+    "content_hash": "b88f45a5802e31b78e12590533fd1e92"
+  },
+  {
     "doc_key": "rule:src/lib/public-api/read.server.ts:0",
     "kind": "rule",
     "title": "Regra em read.server.ts",
@@ -12307,6 +12352,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/registry.ts",
     "audience": [],
     "content_hash": "a1cb23f3dd22d8100cace5020edb0bd6"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/write-account.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em write-account.server.ts",
+    "content": "ESCRITAS DA CONTA NA API v1 (17/12/2026, titular: tudo que a conta permite, ler e escrever). Como em\n`write.server.ts`, nenhuma regra nova mora aqui e este arquivo não grava em tabela: cada escrita chama a MESMA\nrotina da tela (documentos por `runUploadOwnerLooseDoc`/`runDeleteOwnerLooseDoc`; contratos por\n`runSyncClicksignDocuments`; cadastros por `runSaveStakeholder`; mensagem por `runSendHandoffMessage`, o envio\nhumano do Atendimento; dados de acesso por `runSavePlaybookRow`, a rotina do Dossiê). Aqui só se confere que o\nregistro é da conta e do alcance da chave. Toda escrita vai para a trilha de auditoria, sem conteúdo.",
+    "source_path": "src/lib/public-api/write-account.server.ts",
+    "audience": [],
+    "content_hash": "f2f5ef75b821dfa86a55ebf805e116d1"
   },
   {
     "doc_key": "rule:src/lib/public-api/write.server.ts:0",

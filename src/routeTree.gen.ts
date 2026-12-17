@@ -93,9 +93,14 @@ import { Route as ApiPublicV1BlocksRouteImport } from './routes/api/public/v1.bl
 import { Route as ApiPublicV1CalendarRouteImport } from './routes/api/public/v1.calendar'
 import { Route as ApiPublicV1CapabilitiesRouteImport } from './routes/api/public/v1.capabilities'
 import { Route as ApiPublicV1CleaningsRouteImport } from './routes/api/public/v1.cleanings'
+import { Route as ApiPublicV1ContractsRouteImport } from './routes/api/public/v1.contracts'
+import { Route as ApiPublicV1ConversationsRouteImport } from './routes/api/public/v1.conversations'
+import { Route as ApiPublicV1DocumentsRouteImport } from './routes/api/public/v1.documents'
+import { Route as ApiPublicV1IntegrationsRouteImport } from './routes/api/public/v1.integrations'
 import { Route as ApiPublicV1PropertiesRouteImport } from './routes/api/public/v1.properties'
 import { Route as ApiPublicV1ProvidersRouteImport } from './routes/api/public/v1.providers'
 import { Route as ApiPublicV1ReservationsRouteImport } from './routes/api/public/v1.reservations'
+import { Route as ApiPublicV1StakeholdersRouteImport } from './routes/api/public/v1.stakeholders'
 import { Route as ApiPublicV1TasksRouteImport } from './routes/api/public/v1.tasks'
 import { Route as ApiPublicWebhooksAsaasRouteImport } from './routes/api/public/webhooks.asaas'
 import { Route as ApiPublicWebhooksMalvoRouteImport } from './routes/api/public/webhooks.malvo'
@@ -109,10 +114,16 @@ import { Route as ApiPublicV1BlocksIdRouteImport } from './routes/api/public/v1.
 import { Route as ApiPublicV1CleaningsAssignRouteImport } from './routes/api/public/v1.cleanings.assign'
 import { Route as ApiPublicV1CleaningsCompleteRouteImport } from './routes/api/public/v1.cleanings.complete'
 import { Route as ApiPublicV1CleaningsPriceRouteImport } from './routes/api/public/v1.cleanings.price'
+import { Route as ApiPublicV1ContractsIdRouteImport } from './routes/api/public/v1.contracts.$id'
+import { Route as ApiPublicV1ContractsSyncRouteImport } from './routes/api/public/v1.contracts.sync'
+import { Route as ApiPublicV1DocumentsIdRouteImport } from './routes/api/public/v1.documents.$id'
 import { Route as ApiPublicV1FinanceEntriesRouteImport } from './routes/api/public/v1.finance.entries'
 import { Route as ApiPublicV1FinanceOwnersRouteImport } from './routes/api/public/v1.finance.owners'
+import { Route as ApiPublicV1StakeholdersIdRouteImport } from './routes/api/public/v1.stakeholders.$id'
 import { Route as ApiPublicV1TasksIdRouteImport } from './routes/api/public/v1.tasks.$id'
+import { Route as ApiPublicV1ConversationsIdMessagesRouteImport } from './routes/api/public/v1.conversations.$id.messages'
 import { Route as ApiPublicV1FinanceEntriesIdRouteImport } from './routes/api/public/v1.finance.entries.$id'
+import { Route as ApiPublicV1PropertiesIdAccessRouteImport } from './routes/api/public/v1.properties.$id.access'
 import { Route as ApiPublicV1PropertiesIdFieldsRouteImport } from './routes/api/public/v1.properties.$id.fields'
 import { Route as ApiPublicV1ReservationsIdCheckinRouteImport } from './routes/api/public/v1.reservations.$id.checkin'
 import { Route as ApiPublicV1ReservationsIdCheckoutRouteImport } from './routes/api/public/v1.reservations.$id.checkout'
@@ -581,6 +592,27 @@ const ApiPublicV1CleaningsRoute = ApiPublicV1CleaningsRouteImport.update({
   path: '/api/public/v1/cleanings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1ContractsRoute = ApiPublicV1ContractsRouteImport.update({
+  id: '/api/public/v1/contracts',
+  path: '/api/public/v1/contracts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1ConversationsRoute =
+  ApiPublicV1ConversationsRouteImport.update({
+    id: '/api/public/v1/conversations',
+    path: '/api/public/v1/conversations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicV1DocumentsRoute = ApiPublicV1DocumentsRouteImport.update({
+  id: '/api/public/v1/documents',
+  path: '/api/public/v1/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1IntegrationsRoute = ApiPublicV1IntegrationsRouteImport.update({
+  id: '/api/public/v1/integrations',
+  path: '/api/public/v1/integrations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1PropertiesRoute = ApiPublicV1PropertiesRouteImport.update({
   id: '/api/public/v1/properties',
   path: '/api/public/v1/properties',
@@ -594,6 +626,11 @@ const ApiPublicV1ProvidersRoute = ApiPublicV1ProvidersRouteImport.update({
 const ApiPublicV1ReservationsRoute = ApiPublicV1ReservationsRouteImport.update({
   id: '/api/public/v1/reservations',
   path: '/api/public/v1/reservations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1StakeholdersRoute = ApiPublicV1StakeholdersRouteImport.update({
+  id: '/api/public/v1/stakeholders',
+  path: '/api/public/v1/stakeholders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicV1TasksRoute = ApiPublicV1TasksRouteImport.update({
@@ -667,6 +704,22 @@ const ApiPublicV1CleaningsPriceRoute =
     path: '/price',
     getParentRoute: () => ApiPublicV1CleaningsRoute,
   } as any)
+const ApiPublicV1ContractsIdRoute = ApiPublicV1ContractsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiPublicV1ContractsRoute,
+} as any)
+const ApiPublicV1ContractsSyncRoute =
+  ApiPublicV1ContractsSyncRouteImport.update({
+    id: '/sync',
+    path: '/sync',
+    getParentRoute: () => ApiPublicV1ContractsRoute,
+  } as any)
+const ApiPublicV1DocumentsIdRoute = ApiPublicV1DocumentsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiPublicV1DocumentsRoute,
+} as any)
 const ApiPublicV1FinanceEntriesRoute =
   ApiPublicV1FinanceEntriesRouteImport.update({
     id: '/api/public/v1/finance/entries',
@@ -679,16 +732,34 @@ const ApiPublicV1FinanceOwnersRoute =
     path: '/api/public/v1/finance/owners',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1StakeholdersIdRoute =
+  ApiPublicV1StakeholdersIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => ApiPublicV1StakeholdersRoute,
+  } as any)
 const ApiPublicV1TasksIdRoute = ApiPublicV1TasksIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => ApiPublicV1TasksRoute,
 } as any)
+const ApiPublicV1ConversationsIdMessagesRoute =
+  ApiPublicV1ConversationsIdMessagesRouteImport.update({
+    id: '/$id/messages',
+    path: '/$id/messages',
+    getParentRoute: () => ApiPublicV1ConversationsRoute,
+  } as any)
 const ApiPublicV1FinanceEntriesIdRoute =
   ApiPublicV1FinanceEntriesIdRouteImport.update({
     id: '/$id',
     path: '/$id',
     getParentRoute: () => ApiPublicV1FinanceEntriesRoute,
+  } as any)
+const ApiPublicV1PropertiesIdAccessRoute =
+  ApiPublicV1PropertiesIdAccessRouteImport.update({
+    id: '/$id/access',
+    path: '/$id/access',
+    getParentRoute: () => ApiPublicV1PropertiesRoute,
   } as any)
 const ApiPublicV1PropertiesIdFieldsRoute =
   ApiPublicV1PropertiesIdFieldsRouteImport.update({
@@ -797,9 +868,14 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
   '/api/public/v1/capabilities': typeof ApiPublicV1CapabilitiesRoute
   '/api/public/v1/cleanings': typeof ApiPublicV1CleaningsRouteWithChildren
+  '/api/public/v1/contracts': typeof ApiPublicV1ContractsRouteWithChildren
+  '/api/public/v1/conversations': typeof ApiPublicV1ConversationsRouteWithChildren
+  '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
+  '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
+  '/api/public/v1/stakeholders': typeof ApiPublicV1StakeholdersRouteWithChildren
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
@@ -815,10 +891,16 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/cleanings/assign': typeof ApiPublicV1CleaningsAssignRoute
   '/api/public/v1/cleanings/complete': typeof ApiPublicV1CleaningsCompleteRoute
   '/api/public/v1/cleanings/price': typeof ApiPublicV1CleaningsPriceRoute
+  '/api/public/v1/contracts/$id': typeof ApiPublicV1ContractsIdRoute
+  '/api/public/v1/contracts/sync': typeof ApiPublicV1ContractsSyncRoute
+  '/api/public/v1/documents/$id': typeof ApiPublicV1DocumentsIdRoute
   '/api/public/v1/finance/entries': typeof ApiPublicV1FinanceEntriesRouteWithChildren
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
+  '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/tasks/$id': typeof ApiPublicV1TasksIdRoute
+  '/api/public/v1/conversations/$id/messages': typeof ApiPublicV1ConversationsIdMessagesRoute
   '/api/public/v1/finance/entries/$id': typeof ApiPublicV1FinanceEntriesIdRoute
+  '/api/public/v1/properties/$id/access': typeof ApiPublicV1PropertiesIdAccessRoute
   '/api/public/v1/properties/$id/fields': typeof ApiPublicV1PropertiesIdFieldsRoute
   '/api/public/v1/reservations/$id/checkin': typeof ApiPublicV1ReservationsIdCheckinRoute
   '/api/public/v1/reservations/$id/checkout': typeof ApiPublicV1ReservationsIdCheckoutRoute
@@ -903,9 +985,14 @@ export interface FileRoutesByTo {
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
   '/api/public/v1/capabilities': typeof ApiPublicV1CapabilitiesRoute
   '/api/public/v1/cleanings': typeof ApiPublicV1CleaningsRouteWithChildren
+  '/api/public/v1/contracts': typeof ApiPublicV1ContractsRouteWithChildren
+  '/api/public/v1/conversations': typeof ApiPublicV1ConversationsRouteWithChildren
+  '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
+  '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
+  '/api/public/v1/stakeholders': typeof ApiPublicV1StakeholdersRouteWithChildren
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
@@ -921,10 +1008,16 @@ export interface FileRoutesByTo {
   '/api/public/v1/cleanings/assign': typeof ApiPublicV1CleaningsAssignRoute
   '/api/public/v1/cleanings/complete': typeof ApiPublicV1CleaningsCompleteRoute
   '/api/public/v1/cleanings/price': typeof ApiPublicV1CleaningsPriceRoute
+  '/api/public/v1/contracts/$id': typeof ApiPublicV1ContractsIdRoute
+  '/api/public/v1/contracts/sync': typeof ApiPublicV1ContractsSyncRoute
+  '/api/public/v1/documents/$id': typeof ApiPublicV1DocumentsIdRoute
   '/api/public/v1/finance/entries': typeof ApiPublicV1FinanceEntriesRouteWithChildren
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
+  '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/tasks/$id': typeof ApiPublicV1TasksIdRoute
+  '/api/public/v1/conversations/$id/messages': typeof ApiPublicV1ConversationsIdMessagesRoute
   '/api/public/v1/finance/entries/$id': typeof ApiPublicV1FinanceEntriesIdRoute
+  '/api/public/v1/properties/$id/access': typeof ApiPublicV1PropertiesIdAccessRoute
   '/api/public/v1/properties/$id/fields': typeof ApiPublicV1PropertiesIdFieldsRoute
   '/api/public/v1/reservations/$id/checkin': typeof ApiPublicV1ReservationsIdCheckinRoute
   '/api/public/v1/reservations/$id/checkout': typeof ApiPublicV1ReservationsIdCheckoutRoute
@@ -1014,9 +1107,14 @@ export interface FileRoutesById {
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
   '/api/public/v1/capabilities': typeof ApiPublicV1CapabilitiesRoute
   '/api/public/v1/cleanings': typeof ApiPublicV1CleaningsRouteWithChildren
+  '/api/public/v1/contracts': typeof ApiPublicV1ContractsRouteWithChildren
+  '/api/public/v1/conversations': typeof ApiPublicV1ConversationsRouteWithChildren
+  '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
+  '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
+  '/api/public/v1/stakeholders': typeof ApiPublicV1StakeholdersRouteWithChildren
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
@@ -1032,10 +1130,16 @@ export interface FileRoutesById {
   '/api/public/v1/cleanings/assign': typeof ApiPublicV1CleaningsAssignRoute
   '/api/public/v1/cleanings/complete': typeof ApiPublicV1CleaningsCompleteRoute
   '/api/public/v1/cleanings/price': typeof ApiPublicV1CleaningsPriceRoute
+  '/api/public/v1/contracts/$id': typeof ApiPublicV1ContractsIdRoute
+  '/api/public/v1/contracts/sync': typeof ApiPublicV1ContractsSyncRoute
+  '/api/public/v1/documents/$id': typeof ApiPublicV1DocumentsIdRoute
   '/api/public/v1/finance/entries': typeof ApiPublicV1FinanceEntriesRouteWithChildren
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
+  '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/tasks/$id': typeof ApiPublicV1TasksIdRoute
+  '/api/public/v1/conversations/$id/messages': typeof ApiPublicV1ConversationsIdMessagesRoute
   '/api/public/v1/finance/entries/$id': typeof ApiPublicV1FinanceEntriesIdRoute
+  '/api/public/v1/properties/$id/access': typeof ApiPublicV1PropertiesIdAccessRoute
   '/api/public/v1/properties/$id/fields': typeof ApiPublicV1PropertiesIdFieldsRoute
   '/api/public/v1/reservations/$id/checkin': typeof ApiPublicV1ReservationsIdCheckinRoute
   '/api/public/v1/reservations/$id/checkout': typeof ApiPublicV1ReservationsIdCheckoutRoute
@@ -1125,9 +1229,14 @@ export interface FileRouteTypes {
     | '/api/public/v1/calendar'
     | '/api/public/v1/capabilities'
     | '/api/public/v1/cleanings'
+    | '/api/public/v1/contracts'
+    | '/api/public/v1/conversations'
+    | '/api/public/v1/documents'
+    | '/api/public/v1/integrations'
     | '/api/public/v1/properties'
     | '/api/public/v1/providers'
     | '/api/public/v1/reservations'
+    | '/api/public/v1/stakeholders'
     | '/api/public/v1/tasks'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
@@ -1143,10 +1252,16 @@ export interface FileRouteTypes {
     | '/api/public/v1/cleanings/assign'
     | '/api/public/v1/cleanings/complete'
     | '/api/public/v1/cleanings/price'
+    | '/api/public/v1/contracts/$id'
+    | '/api/public/v1/contracts/sync'
+    | '/api/public/v1/documents/$id'
     | '/api/public/v1/finance/entries'
     | '/api/public/v1/finance/owners'
+    | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/tasks/$id'
+    | '/api/public/v1/conversations/$id/messages'
     | '/api/public/v1/finance/entries/$id'
+    | '/api/public/v1/properties/$id/access'
     | '/api/public/v1/properties/$id/fields'
     | '/api/public/v1/reservations/$id/checkin'
     | '/api/public/v1/reservations/$id/checkout'
@@ -1231,9 +1346,14 @@ export interface FileRouteTypes {
     | '/api/public/v1/calendar'
     | '/api/public/v1/capabilities'
     | '/api/public/v1/cleanings'
+    | '/api/public/v1/contracts'
+    | '/api/public/v1/conversations'
+    | '/api/public/v1/documents'
+    | '/api/public/v1/integrations'
     | '/api/public/v1/properties'
     | '/api/public/v1/providers'
     | '/api/public/v1/reservations'
+    | '/api/public/v1/stakeholders'
     | '/api/public/v1/tasks'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
@@ -1249,10 +1369,16 @@ export interface FileRouteTypes {
     | '/api/public/v1/cleanings/assign'
     | '/api/public/v1/cleanings/complete'
     | '/api/public/v1/cleanings/price'
+    | '/api/public/v1/contracts/$id'
+    | '/api/public/v1/contracts/sync'
+    | '/api/public/v1/documents/$id'
     | '/api/public/v1/finance/entries'
     | '/api/public/v1/finance/owners'
+    | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/tasks/$id'
+    | '/api/public/v1/conversations/$id/messages'
     | '/api/public/v1/finance/entries/$id'
+    | '/api/public/v1/properties/$id/access'
     | '/api/public/v1/properties/$id/fields'
     | '/api/public/v1/reservations/$id/checkin'
     | '/api/public/v1/reservations/$id/checkout'
@@ -1341,9 +1467,14 @@ export interface FileRouteTypes {
     | '/api/public/v1/calendar'
     | '/api/public/v1/capabilities'
     | '/api/public/v1/cleanings'
+    | '/api/public/v1/contracts'
+    | '/api/public/v1/conversations'
+    | '/api/public/v1/documents'
+    | '/api/public/v1/integrations'
     | '/api/public/v1/properties'
     | '/api/public/v1/providers'
     | '/api/public/v1/reservations'
+    | '/api/public/v1/stakeholders'
     | '/api/public/v1/tasks'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
@@ -1359,10 +1490,16 @@ export interface FileRouteTypes {
     | '/api/public/v1/cleanings/assign'
     | '/api/public/v1/cleanings/complete'
     | '/api/public/v1/cleanings/price'
+    | '/api/public/v1/contracts/$id'
+    | '/api/public/v1/contracts/sync'
+    | '/api/public/v1/documents/$id'
     | '/api/public/v1/finance/entries'
     | '/api/public/v1/finance/owners'
+    | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/tasks/$id'
+    | '/api/public/v1/conversations/$id/messages'
     | '/api/public/v1/finance/entries/$id'
+    | '/api/public/v1/properties/$id/access'
     | '/api/public/v1/properties/$id/fields'
     | '/api/public/v1/reservations/$id/checkin'
     | '/api/public/v1/reservations/$id/checkout'
@@ -1426,9 +1563,14 @@ export interface RootRouteChildren {
   ApiPublicV1CalendarRoute: typeof ApiPublicV1CalendarRoute
   ApiPublicV1CapabilitiesRoute: typeof ApiPublicV1CapabilitiesRoute
   ApiPublicV1CleaningsRoute: typeof ApiPublicV1CleaningsRouteWithChildren
+  ApiPublicV1ContractsRoute: typeof ApiPublicV1ContractsRouteWithChildren
+  ApiPublicV1ConversationsRoute: typeof ApiPublicV1ConversationsRouteWithChildren
+  ApiPublicV1DocumentsRoute: typeof ApiPublicV1DocumentsRouteWithChildren
+  ApiPublicV1IntegrationsRoute: typeof ApiPublicV1IntegrationsRoute
   ApiPublicV1PropertiesRoute: typeof ApiPublicV1PropertiesRouteWithChildren
   ApiPublicV1ProvidersRoute: typeof ApiPublicV1ProvidersRoute
   ApiPublicV1ReservationsRoute: typeof ApiPublicV1ReservationsRouteWithChildren
+  ApiPublicV1StakeholdersRoute: typeof ApiPublicV1StakeholdersRouteWithChildren
   ApiPublicV1TasksRoute: typeof ApiPublicV1TasksRouteWithChildren
   ApiPublicWebhooksAsaasRoute: typeof ApiPublicWebhooksAsaasRoute
   ApiPublicWebhooksMalvoRoute: typeof ApiPublicWebhooksMalvoRoute
@@ -2032,6 +2174,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1CleaningsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/contracts': {
+      id: '/api/public/v1/contracts'
+      path: '/api/public/v1/contracts'
+      fullPath: '/api/public/v1/contracts'
+      preLoaderRoute: typeof ApiPublicV1ContractsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/conversations': {
+      id: '/api/public/v1/conversations'
+      path: '/api/public/v1/conversations'
+      fullPath: '/api/public/v1/conversations'
+      preLoaderRoute: typeof ApiPublicV1ConversationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/documents': {
+      id: '/api/public/v1/documents'
+      path: '/api/public/v1/documents'
+      fullPath: '/api/public/v1/documents'
+      preLoaderRoute: typeof ApiPublicV1DocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/integrations': {
+      id: '/api/public/v1/integrations'
+      path: '/api/public/v1/integrations'
+      fullPath: '/api/public/v1/integrations'
+      preLoaderRoute: typeof ApiPublicV1IntegrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/properties': {
       id: '/api/public/v1/properties'
       path: '/api/public/v1/properties'
@@ -2051,6 +2221,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/reservations'
       fullPath: '/api/public/v1/reservations'
       preLoaderRoute: typeof ApiPublicV1ReservationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/stakeholders': {
+      id: '/api/public/v1/stakeholders'
+      path: '/api/public/v1/stakeholders'
+      fullPath: '/api/public/v1/stakeholders'
+      preLoaderRoute: typeof ApiPublicV1StakeholdersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/tasks': {
@@ -2144,6 +2321,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1CleaningsPriceRouteImport
       parentRoute: typeof ApiPublicV1CleaningsRoute
     }
+    '/api/public/v1/contracts/$id': {
+      id: '/api/public/v1/contracts/$id'
+      path: '/$id'
+      fullPath: '/api/public/v1/contracts/$id'
+      preLoaderRoute: typeof ApiPublicV1ContractsIdRouteImport
+      parentRoute: typeof ApiPublicV1ContractsRoute
+    }
+    '/api/public/v1/contracts/sync': {
+      id: '/api/public/v1/contracts/sync'
+      path: '/sync'
+      fullPath: '/api/public/v1/contracts/sync'
+      preLoaderRoute: typeof ApiPublicV1ContractsSyncRouteImport
+      parentRoute: typeof ApiPublicV1ContractsRoute
+    }
+    '/api/public/v1/documents/$id': {
+      id: '/api/public/v1/documents/$id'
+      path: '/$id'
+      fullPath: '/api/public/v1/documents/$id'
+      preLoaderRoute: typeof ApiPublicV1DocumentsIdRouteImport
+      parentRoute: typeof ApiPublicV1DocumentsRoute
+    }
     '/api/public/v1/finance/entries': {
       id: '/api/public/v1/finance/entries'
       path: '/api/public/v1/finance/entries'
@@ -2158,6 +2356,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1FinanceOwnersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/stakeholders/$id': {
+      id: '/api/public/v1/stakeholders/$id'
+      path: '/$id'
+      fullPath: '/api/public/v1/stakeholders/$id'
+      preLoaderRoute: typeof ApiPublicV1StakeholdersIdRouteImport
+      parentRoute: typeof ApiPublicV1StakeholdersRoute
+    }
     '/api/public/v1/tasks/$id': {
       id: '/api/public/v1/tasks/$id'
       path: '/$id'
@@ -2165,12 +2370,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1TasksIdRouteImport
       parentRoute: typeof ApiPublicV1TasksRoute
     }
+    '/api/public/v1/conversations/$id/messages': {
+      id: '/api/public/v1/conversations/$id/messages'
+      path: '/$id/messages'
+      fullPath: '/api/public/v1/conversations/$id/messages'
+      preLoaderRoute: typeof ApiPublicV1ConversationsIdMessagesRouteImport
+      parentRoute: typeof ApiPublicV1ConversationsRoute
+    }
     '/api/public/v1/finance/entries/$id': {
       id: '/api/public/v1/finance/entries/$id'
       path: '/$id'
       fullPath: '/api/public/v1/finance/entries/$id'
       preLoaderRoute: typeof ApiPublicV1FinanceEntriesIdRouteImport
       parentRoute: typeof ApiPublicV1FinanceEntriesRoute
+    }
+    '/api/public/v1/properties/$id/access': {
+      id: '/api/public/v1/properties/$id/access'
+      path: '/$id/access'
+      fullPath: '/api/public/v1/properties/$id/access'
+      preLoaderRoute: typeof ApiPublicV1PropertiesIdAccessRouteImport
+      parentRoute: typeof ApiPublicV1PropertiesRoute
     }
     '/api/public/v1/properties/$id/fields': {
       id: '/api/public/v1/properties/$id/fields'
@@ -2343,11 +2562,52 @@ const ApiPublicV1CleaningsRouteChildren: ApiPublicV1CleaningsRouteChildren = {
 const ApiPublicV1CleaningsRouteWithChildren =
   ApiPublicV1CleaningsRoute._addFileChildren(ApiPublicV1CleaningsRouteChildren)
 
+interface ApiPublicV1ContractsRouteChildren {
+  ApiPublicV1ContractsIdRoute: typeof ApiPublicV1ContractsIdRoute
+  ApiPublicV1ContractsSyncRoute: typeof ApiPublicV1ContractsSyncRoute
+}
+
+const ApiPublicV1ContractsRouteChildren: ApiPublicV1ContractsRouteChildren = {
+  ApiPublicV1ContractsIdRoute: ApiPublicV1ContractsIdRoute,
+  ApiPublicV1ContractsSyncRoute: ApiPublicV1ContractsSyncRoute,
+}
+
+const ApiPublicV1ContractsRouteWithChildren =
+  ApiPublicV1ContractsRoute._addFileChildren(ApiPublicV1ContractsRouteChildren)
+
+interface ApiPublicV1ConversationsRouteChildren {
+  ApiPublicV1ConversationsIdMessagesRoute: typeof ApiPublicV1ConversationsIdMessagesRoute
+}
+
+const ApiPublicV1ConversationsRouteChildren: ApiPublicV1ConversationsRouteChildren =
+  {
+    ApiPublicV1ConversationsIdMessagesRoute:
+      ApiPublicV1ConversationsIdMessagesRoute,
+  }
+
+const ApiPublicV1ConversationsRouteWithChildren =
+  ApiPublicV1ConversationsRoute._addFileChildren(
+    ApiPublicV1ConversationsRouteChildren,
+  )
+
+interface ApiPublicV1DocumentsRouteChildren {
+  ApiPublicV1DocumentsIdRoute: typeof ApiPublicV1DocumentsIdRoute
+}
+
+const ApiPublicV1DocumentsRouteChildren: ApiPublicV1DocumentsRouteChildren = {
+  ApiPublicV1DocumentsIdRoute: ApiPublicV1DocumentsIdRoute,
+}
+
+const ApiPublicV1DocumentsRouteWithChildren =
+  ApiPublicV1DocumentsRoute._addFileChildren(ApiPublicV1DocumentsRouteChildren)
+
 interface ApiPublicV1PropertiesRouteChildren {
+  ApiPublicV1PropertiesIdAccessRoute: typeof ApiPublicV1PropertiesIdAccessRoute
   ApiPublicV1PropertiesIdFieldsRoute: typeof ApiPublicV1PropertiesIdFieldsRoute
 }
 
 const ApiPublicV1PropertiesRouteChildren: ApiPublicV1PropertiesRouteChildren = {
+  ApiPublicV1PropertiesIdAccessRoute: ApiPublicV1PropertiesIdAccessRoute,
   ApiPublicV1PropertiesIdFieldsRoute: ApiPublicV1PropertiesIdFieldsRoute,
 }
 
@@ -2372,6 +2632,20 @@ const ApiPublicV1ReservationsRouteChildren: ApiPublicV1ReservationsRouteChildren
 const ApiPublicV1ReservationsRouteWithChildren =
   ApiPublicV1ReservationsRoute._addFileChildren(
     ApiPublicV1ReservationsRouteChildren,
+  )
+
+interface ApiPublicV1StakeholdersRouteChildren {
+  ApiPublicV1StakeholdersIdRoute: typeof ApiPublicV1StakeholdersIdRoute
+}
+
+const ApiPublicV1StakeholdersRouteChildren: ApiPublicV1StakeholdersRouteChildren =
+  {
+    ApiPublicV1StakeholdersIdRoute: ApiPublicV1StakeholdersIdRoute,
+  }
+
+const ApiPublicV1StakeholdersRouteWithChildren =
+  ApiPublicV1StakeholdersRoute._addFileChildren(
+    ApiPublicV1StakeholdersRouteChildren,
   )
 
 interface ApiPublicV1TasksRouteChildren {
@@ -2461,9 +2735,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1CalendarRoute: ApiPublicV1CalendarRoute,
   ApiPublicV1CapabilitiesRoute: ApiPublicV1CapabilitiesRoute,
   ApiPublicV1CleaningsRoute: ApiPublicV1CleaningsRouteWithChildren,
+  ApiPublicV1ContractsRoute: ApiPublicV1ContractsRouteWithChildren,
+  ApiPublicV1ConversationsRoute: ApiPublicV1ConversationsRouteWithChildren,
+  ApiPublicV1DocumentsRoute: ApiPublicV1DocumentsRouteWithChildren,
+  ApiPublicV1IntegrationsRoute: ApiPublicV1IntegrationsRoute,
   ApiPublicV1PropertiesRoute: ApiPublicV1PropertiesRouteWithChildren,
   ApiPublicV1ProvidersRoute: ApiPublicV1ProvidersRoute,
   ApiPublicV1ReservationsRoute: ApiPublicV1ReservationsRouteWithChildren,
+  ApiPublicV1StakeholdersRoute: ApiPublicV1StakeholdersRouteWithChildren,
   ApiPublicV1TasksRoute: ApiPublicV1TasksRouteWithChildren,
   ApiPublicWebhooksAsaasRoute: ApiPublicWebhooksAsaasRoute,
   ApiPublicWebhooksMalvoRoute: ApiPublicWebhooksMalvoRoute,

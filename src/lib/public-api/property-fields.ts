@@ -80,3 +80,39 @@ export function apiFieldColumns(): string[] {
   }
   return [...cols].sort();
 }
+
+/**
+ * DADOS DE ACESSO (decisão do titular, 17/12/2026: "sim, tudo, desde que seja cabível a escrita pelo ConciergeIA").
+ * São exatamente os campos do Dossiê que ficaram FORA da lista comum acima por serem de acesso ou segredo e que o
+ * Dossiê edita (coluna do imóvel ou linha própria). Saem só por `/properties/{id}/access`, com as permissões
+ * `access:read` / `access:write`, nunca junto dos campos comuns. Derivado do catálogo: campo novo entra sozinho.
+ */
+function buildAccess(): Map<string, ApiFieldDef> {
+  const meta = new Map(PLAYBOOK_FIELDS.map((f) => [f.key, f]));
+  const out = new Map<string, ApiFieldDef>();
+  for (const key of [...Object.keys(COLUMN_FIELDS), ...ENTRY_FIELDS]) {
+    if (defs().has(key) || PLAYBOOK_PARTS[key]) continue;
+    const m = meta.get(key);
+    const col = COLUMN_FIELDS[key];
+    out.set(key, {
+      key,
+      label: m?.label ?? key,
+      section: m?.section ?? null,
+      kind: "text",
+      ...(col ? { column: col.column } : {}),
+      valueType: col?.kind === "bool" ? "bool" : col?.kind === "int" ? "int" : "text",
+    });
+  }
+  return out;
+}
+
+let accessCache: Map<string, ApiFieldDef> | null = null;
+const accessDefs = () => (accessCache ??= buildAccess());
+
+export function apiAccessFields(): ApiFieldDef[] {
+  return [...accessDefs().values()].sort((a, b) => (a.section ?? 99) - (b.section ?? 99) || a.key.localeCompare(b.key));
+}
+
+export function apiAccessFieldDef(key: string): ApiFieldDef | null {
+  return accessDefs().get(key) ?? null;
+}

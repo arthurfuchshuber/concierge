@@ -237,7 +237,11 @@ const SYNC_INPUT = z.object({
 export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw) => SYNC_INPUT.parse(raw ?? {}))
-  .handler(async ({ context, data }) => {
+  .handler(async ({ context, data }) => runSyncClicksignDocuments(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function runSyncClicksignDocuments(data: z.infer<typeof SYNC_INPUT>, context: { supabase: any; userId: string }) {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "integracoes.write", {});
@@ -290,6 +294,10 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
       if (list.length < 50) break;
     }
 
+    // Hóspedes só dos imóveis DESTA conta, filtrados aqui e não só pela RLS: a rotina também roda com o cliente de
+    // serviço (API do ConciergeIA, 17/12/2026), que enxerga todas as contas.
+    const { data: ownProps } = await supabase.from("properties").select("id").eq("owner_id", userId).limit(1000);
+    const ownPropertyIds = ((ownProps ?? []) as Array<{ id: string }>).map((r) => r.id);
     // 2. Base de stakeholders da conta + vínculos aprendidos.
     const [{ data: owners }, { data: providers }, { data: guests }, { data: aliases }] =
       await Promise.all([
@@ -304,6 +312,7 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
         supabase
           .from("guide_access_logs")
           .select("guest_name, property_id")
+          .in("property_id", ownPropertyIds.length ? ownPropertyIds : ["00000000-0000-0000-0000-000000000000"])
           .not("guest_name", "is", null)
           .limit(1000),
         supabase
@@ -356,7 +365,7 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
         stakeholderId = hit.id;
       } else if (signer) {
         const sName = cs.normalize(signer["name"]);
-        const g = (guests ?? []).find((row) => sName && cs.normalize(row.guest_name) === sName);
+        const g = ((guests ?? []) as Array<{ guest_name: string | null; property_id?: string | null }>).find((row) => sName && cs.normalize(row.guest_name) === sName);
         if (g) {
           stakeholderType = "guest";
           guestName = g.guest_name as string;
@@ -503,7 +512,7 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
       contractStartOverwritten,
       contractStartConflicts,
     };
-  });
+}
 
 export const listMyClicksignDocuments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -592,7 +601,11 @@ export const getClicksignDocumentUrl = createServerFn({ method: "POST" })
 export const getClicksignDocumentFile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw) => z.object({ id: z.string().uuid() }).parse(raw))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => runGetClicksignDocumentFile(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function runGetClicksignDocumentFile(data: { id: string }, context: { supabase: any; userId: string }) {
     const { supabase, userId } = context;
     const { data: doc } = await supabase
       .from("clicksign_documents")
@@ -657,7 +670,7 @@ export const getClicksignDocumentFile = createServerFn({ method: "POST" })
       base64: btoa(binary),
       contentType: res.headers.get("content-type") ?? "application/pdf",
     };
-  });
+}
 
 /**
  * Lê o contrato mais recente vinculado ao cadastro e preenche os campos que

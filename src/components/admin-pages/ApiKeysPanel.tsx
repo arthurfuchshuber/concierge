@@ -351,7 +351,7 @@ export function ApiKeysPanel({
               ))}
             </div>
             <p className="rounded-[10px] border border-border bg-[var(--card-surface)] px-3 py-2.5 text-[11.5px] leading-[1.45] text-foreground/85">
-              Cada chave só lê e altera o que foi marcado nela, dentro da sua conta, pelas mesmas regras das telas. Valores só mudam com a permissão Alterar Valores. Campo, taxa ou recurso novo passa a valer na API sozinho; o endereço /capabilities mostra o que a chave pode fazer agora. Senhas e códigos de porta, portão e Wi-Fi nunca saem nem são alterados pela API. Limite de 120 chamadas por minuto por chave.
+              Cada chave só lê e altera o que foi marcado nela, dentro da sua conta, pelas mesmas regras das telas. Valores só mudam com a permissão Alterar Valores. Campo, taxa ou recurso novo passa a valer na API sozinho; o endereço /capabilities mostra o que a chave pode fazer agora. Senhas e códigos de porta, portão e Wi-Fi só saem e só mudam com as permissões Acessos e Alterar Acessos. Limite de 120 chamadas por minuto por chave.
             </p>
           </div>
         ) : list.isLoading ? (

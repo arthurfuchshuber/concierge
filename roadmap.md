@@ -83,3 +83,13 @@
 - [x] API: limpeza criada manualmente, ajuste do valor de uma limpeza, lançamentos do financeiro do proprietário, taxas e regras do anúncio e linhas manuais do Dossiê têm escrita, pelas rotinas das telas.
 - [x] API elástica: registro único de rotas (`registry.ts`), `GET /capabilities` e campos do imóvel lidos do Dossiê e do anúncio a cada chamada.
 - [ ] Publicação: as rotas novas só valem no site publicado depois de publicar. Nenhuma escrita real foi feita pela API nos testes (só leituras e recusas).
+
+## API do ConciergeIA: tudo que a conta permite (17/12/2026, 15:57 UTC)
+- [x] Documentos em PDF dos proprietários: listar, baixar, enviar e excluir.
+- [x] ClickSign: contratos, arquivo e sincronização; situação das integrações da conta.
+- [x] Proprietários e prestadores: ler, criar e alterar o cadastro.
+- [x] Atendimento: ler conversas e mensagens e enviar mensagem.
+- [x] Senhas, códigos e Wi-Fi dos imóveis (decisão do titular 17/12/2026: entram, só os campos que o ConciergeIA edita), com permissão própria.
+- [ ] Arquivo do contrato do ClickSign pela API: no teste o armazenamento do ClickSign respondeu 403; não confirmado no site publicado.
+- [ ] Ainda fora da API: equipe e permissões, Guia Digital (recomendações e textos), notas fiscais, formulários e documentos de hóspedes, exclusão e situação de cadastros, vínculo imóvel × proprietário/prestador, assumir/encerrar conversa, comprovantes de lançamentos.
+- [ ] Publicação: as rotas novas só valem no site publicado depois de publicar. Nenhum envio, alteração ou exclusão real foi feito pela API nos testes.
