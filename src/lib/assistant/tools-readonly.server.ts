@@ -179,7 +179,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           db
             .from("property_reservations")
             .select(
-              "id, checkin_date, checkout_date, status, source, amount, net_total, ota_commission, cleaning_fee, cohost_payout, host_net_payout",
+              "id, checkin_date, checkout_date, status, source, amount, net_total, ota_commission, cleaning_fee, cohost_payout, cohost_payout_estimate, host_net_payout",
             )
             .eq("property_id", id)
             .gte("checkin_date", de)
@@ -406,7 +406,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           db
             .from("property_reservations")
             .select(
-              "id, property_id, checkin_date, checkout_date, status, source, amount, net_total, ota_commission, cleaning_fee, cohost_payout, host_net_payout",
+              "id, property_id, checkin_date, checkout_date, status, source, amount, net_total, ota_commission, cleaning_fee, cohost_payout, cohost_payout_estimate, host_net_payout",
             )
             .in("property_id", ids)
             .gte("checkin_date", de)

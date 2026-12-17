@@ -194,3 +194,31 @@ describe("resolveReservationIdentity", () => {
     expect(byLabel(r, "Repasse por cancelamento")).toBe("R$\u00a0449,84");
   });
 });
+
+describe("divisão estimada no card (decisão do titular, 17/12/2026)", () => {
+  const base = { source: "channex", status: "confirmed", net_total: 1000, cleaning_fee: 100 };
+  const fin = (r: Record<string, unknown>) =>
+    resolveReservationIdentity(r as never).platformDetails.filter((d) => d.label.startsWith("Repasse do"));
+
+  it("etiquetas iguais às da divisão real; só o hint marca a estimativa", () => {
+    const rows = fin({ ...base, cohost_payout: null, cohost_payout_estimate: 307 });
+    expect(rows.map((d) => d.label)).toEqual(["Repasse do Anfitrião", "Repasse do Coanfitrião"]);
+    expect(rows.every((d) => typeof d.hint === "string" && d.hint.includes("estimado"))).toBe(true);
+    expect(rows.map((d) => d.value)).toEqual(["R$\u00a0693,00", "R$\u00a0307,00"]);
+    expect(JSON.stringify(rows)).not.toMatch(/"label":"[^"]*Estimativa/i);
+  });
+
+  it("anúncio sem divisão registrada: só o anfitrião com o total, marcado", () => {
+    const rows = fin({ ...base, cohost_payout: null, cohost_payout_estimate: 0 });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ label: "Repasse do Anfitrião", value: "R$\u00a01.000,00" });
+    expect(rows[0].hint).toMatch(/ainda não tem divisão registrada/);
+  });
+
+  it("valor real vence: sem hint; sem estimativa nem real: nada aparece; cancelada: nada estimado", () => {
+    const real = fin({ ...base, cohost_payout: 250, cohost_payout_estimate: 307 });
+    expect(real.map((d) => [d.value, d.hint])).toEqual([["R$\u00a0750,00", undefined], ["R$\u00a0250,00", undefined]]);
+    expect(fin({ ...base, cohost_payout: null })).toEqual([]);
+    expect(fin({ ...base, status: "cancelled", cohost_payout: null, cohost_payout_estimate: 307 })).toEqual([]);
+  });
+});

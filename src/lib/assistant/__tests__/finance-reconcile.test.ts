@@ -54,6 +54,18 @@ describe("conciliação financeira", () => {
     expect(out.totais.faturamentoBruto).toBe(449.84);
     expect(out.totais.liquidoDoAnfitriao).toBe(246.28);
   });
+  it("estimativa do coanfitrião (17/12/2026) sai separada e nunca entra no total real", () => {
+    const base = { checkout_date: "2026-12-03", status: "confirmed", source: "channex", amount: 1000, net_total: 1000, ota_commission: 0, cleaning_fee: 100 };
+    const out = reconcileProperty([
+      { ...base, id: "a", checkin_date: "2026-12-01", cohost_payout: 250, host_net_payout: 750, cohost_payout_estimate: null },
+      { ...base, id: "b", checkin_date: "2026-12-04", cohost_payout: null, host_net_payout: 1000, cohost_payout_estimate: 307 },
+      // Real chegou: a estimativa antiga (se existisse) é ignorada.
+      { ...base, id: "c", checkin_date: "2026-12-06", cohost_payout: 200, host_net_payout: 800, cohost_payout_estimate: 999 },
+    ]);
+    expect(out.totais.repasseCoAnfitriao).toBe(450);
+    expect(out.totais.repasseCoAnfitriaoEstimado).toBe(307);
+    expect(out.totais.reservasComDivisaoEstimada).toBe(1);
+  });
   it("totais dos lançamentos locais separam aberto de quitado", () => {
     expect(
       ledgerTotals([
