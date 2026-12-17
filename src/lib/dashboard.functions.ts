@@ -1424,7 +1424,7 @@ export const listStayDateEditablePropertyIds = createServerFn({ method: "POST" }
         await requireOperationEditForProperty(context.supabase as never, context.userId, id);
         allowed.push(id);
       } catch {
-        // sem permissão ou validação indisponível: não mostra o controle
+        /* silent — sem permissão ou validação indisponível: o controle não aparece (falha fechada) */
       }
     }
     return { propertyIds: allowed };
