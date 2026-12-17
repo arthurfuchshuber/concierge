@@ -90,16 +90,18 @@ export async function fetchAirbnbNightlyPrices(
 }
 
 /**
- * M7.6.4-F2 (diagnóstico): descreve SÓ a forma da resposta do calendário (nomes de campos, tipos, contagens e códigos
- * de moeda ISO). Nunca devolve valores de preço, datas, textos nem identificadores. Pura.
+ * M7.6.4-F2 (diagnóstico): descreve SÓ a forma da resposta do calendário (nomes de campos CONHECIDOS, tipos, contagens e
+ * códigos com padrão de três letras maiúsculas achados sob chaves que contêm "currency", sem validação contra a lista
+ * ISO 4217). Nunca devolve valores de preço, datas, textos nem identificadores; nome de campo fora da lista conhecida
+ * é só contado (`keysIgnored`), nunca gravado. Pura.
  */
 export function describeCalendarShape(raw: unknown): Record<string, unknown> | null {
   if (!raw || typeof raw !== "object") return null;
-  // Nomes de campo vêm da origem: só entram se parecem NOME de esquema (letras minúsculas e "_", sem dígitos, ≤32).
-  // Chave dinâmica (data, identificador, número) nunca é gravada: só entra na contagem `keysIgnored`.
+  // Nomes de campo vêm da origem: SÓ entram os de uma lista fechada de nomes de esquema esperados. Qualquer outro
+  // (texto livre, data, identificador) nunca é gravado: só entra na contagem `keysIgnored`.
   let keysIgnored = 0;
   const safe = (k: string): string | null => {
-    if (/^[a-z]+(?:_[a-z]+){0,3}$/.test(k) && k.length <= 32) return k;
+    if (SHAPE_KNOWN_KEYS.has(k)) return k;
     keysIgnored += 1;
     return null;
   };
@@ -156,6 +158,13 @@ export function describeCalendarShape(raw: unknown): Record<string, unknown> | n
   };
 }
 const SHAPE_SAMPLE_DAYS = 400;
+const SHAPE_KNOWN_KEYS: ReadonlySet<string> = new Set([
+  "calendar", "calendars", "days", "calendar_days", "date", "day", "available", "availability", "bookable", "status", "type",
+  "price", "daily_price", "local_price", "native_price", "nightly_price", "base_price", "smart_price", "host_price", "total_price",
+  "weekly_price", "monthly_price", "amount", "native_amount", "local_amount", "rate", "currency", "currency_code", "native_currency",
+  "local_currency", "listing_currency", "currency_symbol", "min_nights", "max_nights", "minimum_nights", "maximum_nights",
+  "price_type", "source", "listing_id", "formatted_price", "price_formatted", "cleaning_fee", "extra_guest_fee",
+]);
 
 let lastShapeAt = 0;
 /** Grava UM evento de forma por hora por processo (melhor esforço; nunca atrapalha a leitura). */

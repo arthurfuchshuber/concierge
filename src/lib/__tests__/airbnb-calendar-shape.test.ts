@@ -30,7 +30,7 @@ describe("describeCalendarShape · só a forma, nunca valores", () => {
   it("resposta inesperada: nulo ou só as chaves de topo", () => {
     expect(describeCalendarShape(null)).toBeNull();
     expect(describeCalendarShape("x")).toBeNull();
-    expect(describeCalendarShape({ foo: 1 })).toEqual({ topKeys: ["foo"], container: null, days: null, keysIgnored: 0 });
+    expect(describeCalendarShape({ foo: 1 })).toEqual({ topKeys: [], container: null, days: null, keysIgnored: 1 });
   });
   it("chaves dinâmicas (data, identificador, número, maiúsculas) NUNCA são gravadas; só contadas", () => {
     const dyn = {
@@ -46,7 +46,19 @@ describe("describeCalendarShape · só a forma, nunca valores", () => {
     for (const v of ["CANARIO", "2031", "998877", "ZZ-4242", "Price"]) expect(j).not.toContain(v);
     expect(y["keysIgnored"] as number).toBeGreaterThanOrEqual(5);
     expect(y["topKeys"]).toEqual(["calendar"]);
-    expect(Object.keys(y["dayKeys"] as object).sort()).toEqual(["date", "nightly_price", "ok_key"]);
+    expect(Object.keys(y["dayKeys"] as object).sort()).toEqual(["date", "nightly_price"]);
+  });
+  it("chave de texto livre SEM dígitos (nome de pessoa, cliente, apartamento) também NUNCA é gravada: só campos conhecidos", () => {
+    const o = describeCalendarShape({
+      arthur: 1,
+      cliente: 2,
+      calendar: { days: [{ date: "x", apartamento: 3, hospede: { identificador: 4 }, price: 5, currency: "BRL" }] },
+    })!;
+    const j = JSON.stringify(o);
+    for (const v of ["arthur", "cliente", "apartamento", "hospede", "identificador"]) expect(j).not.toContain(v);
+    expect(o["topKeys"]).toEqual(["calendar"]);
+    expect(Object.keys(o["dayKeys"] as object).sort()).toEqual(["currency", "date", "price"]);
+    expect(o["keysIgnored"]).toBe(4); // filhos de objeto ignorado nem são inspecionados
   });
   it("amostra: dayCount conta o array inteiro e sampledDays é no máximo 400", () => {
     const many = { days: Array.from({ length: 450 }, () => ({ price: 1 })) };
