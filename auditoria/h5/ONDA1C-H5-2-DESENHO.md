@@ -1,4 +1,4 @@
-# H5.2 Onda 1, PR 1C — renovação das URLs assinadas das capas (desenho e oráculo, sem código) — rev 2
+# H5.2 Onda 1, PR 1C — renovação das URLs assinadas das capas (desenho e oráculo, sem código) — rev 3
 
 Base: main após PR 494 (1B). Sem migration, sem leitor ligado, sem produção.
 
@@ -16,15 +16,15 @@ A capa NÃO viaja dentro do resultado dos leitores de dados. Ela tem consulta pr
 1. Servidor: `getPropertyCovers({ propertyIds })` (sessão, audiência `team`): lote de até 50 ids; para cada id autoriza pelo resolvedor central e resolve a capa de `hero_image_url` com `safeCovers` (prazo 2 s, validação estrutural). Devolve `[{ propertyId, cover: ResolvedImage | null }]`. Recebe só ids; a referência vem do banco.
 2. Cliente: `usePropertyCovers(propertyIds)`: chave `["property-covers", userId, accountId, <ids ordenados>]`.
    - `staleTime`/`gcTime` = menor `imageCacheTiming` entre os itens com `expiresAt`.
-   - `refetchInterval(query)` = função pura `nextRenewalDelayMs(data, now)`; `refetchOnWindowFocus(query)` = verdadeiro se qualquer capa já está na margem de renovação ou vencida (a opção global `false` não vale para esta consulta); também reavalia em `visibilitychange`/`online`.
+   - A renovação é feita SÓ pelo agendador explícito da seção 8 (nenhum `refetchInterval`, nenhum `refetchOnWindowFocus`); a função pura `nextRenewalDelayMs(data, now)` apenas calcula o próximo vencimento.
    - `shouldDehydrateQuery` exclui a chave `property-covers`: nunca vai ao localStorage.
    - Troca de usuário ou conta muda a chave; no logout `removeQueries(["property-covers"])`.
-3. Guarda de exibição `usableCover(image, now)`: devolve `null` se `expiresAt` já passou (ou falta margem zero); a tela nunca mostra URL vencida como válida; falha ou vencida = marcador de lugar, sem URL crua.
+3. Descarte: uma única regra para logout e para QUALQUER troca de userId ou accountId (seção 8). 4. Guarda de exibição `usableCover(image, now)`: devolve `null` se `expiresAt` já passou (ou falta margem zero); a tela nunca mostra URL vencida como válida; falha ou vencida = marcador de lugar, sem URL crua.
 
 ## 3. Função pura e política
 
 - `nextRenewalDelayMs(images, now)`: `T = min(Date.parse(expiresAt)) − now − 60 000`; `T ≤ 0` → 0 (renovar já); sem nenhuma `expiresAt` (só externas) → `false` (não agenda; nunca inventa TTL); `expiresAt` inválido → 0 com teto de tentativas.
-- Falha temporária: o `retry` global (até 3 com espera crescente) vale; depois da falha o intervalo de nova tentativa é no mínimo 30 s (sem laço agressivo); durante a falha a capa vencida some (marcador de lugar).
+- Falha temporária: ver máquina de tentativas da seção 8 (a consulta usa `retry: false`; o agendador é o dono das tentativas); durante a falha a capa vencida some (marcador de lugar).
 - Concorrência: o react-query deduplica a mesma chave; duas telas com os mesmos ids = 1 chamada ao servidor.
 
 ## 4. Oráculo (relógio simulado, sem espera real)
@@ -44,7 +44,7 @@ A capa NÃO viaja dentro do resultado dos leitores de dados. Ela tem consulta pr
 | R11 | só capas externas | sem agendamento (false); nenhum TTL inventado |
 | R12 | `expiresAt` inválido/ausente em item `signed` | tratado como vencido (renova já, com teto de tentativas) |
 | R13 | 2 imóveis, vencimentos diferentes | agenda pelo MENOR vencimento; ao renovar, o lote todo é relido |
-| R14 | lote > 50 ids | servidor recusa o excesso (itens além do teto = null), sem erro geral |
+| R14 | pedido com até 50 ids processa; com mais de 50 | erro de validação, nada é processado; o cliente divide em lotes de até 50; falha de um lote = erro explícito daquele lote, nunca ausência de capa nem falta de autorização |
 | R15 | autorização por item | imóvel sem acesso = null; não vaza para os demais |
 
 Mutantes previstos (mínimo): margem 60 s → 0 e → 120 s; `>` por `>=` na fronteira; agendar por `max` em vez de `min`; sem `usableCover`; manter a URL antiga na falha; chave sem userId; sem exclusão do dehydrate; sem teto de tentativas; sem dedup; ignorar `visibilitychange`.
@@ -70,3 +70,34 @@ Aprovar este desenho (capa em consulta própria, não persistida, em vez de embu
 - **Regra explícita registrada:** dados do imóvel seguem o ciclo de cache de dados; URLs assinadas têm ciclo de vida próprio, exclusivamente em memória, sem persistência local. Esta fundação atende as telas operacionais; não cria autorização nem capacidade nova para a Guest AI (separação G e O).
 - **Mutantes:** os 10 previstos mais os do mecanismo (sem agendador, refetchInterval 0 no lugar do agendador, sem removeQueries na troca de identidade, truncar em 50 em vez de recusar, sem teto de tentativas, sem intervalo mínimo de 30 s); sem inflar o número artificialmente.
 - **Cartão ao titular (recomendação do GPT):** só a direção arquitetural e a revisão da Onda 1 rev 1 (leitores informam ids; consulta própria, não persistida, resolve e renova as capas). A autorização de implementação do PR 1C fica para depois do GOV-1 do desenho rev 2.
+
+## 8. Revisão 3 (consolida as seções 2, 3, 4 e 7 conforme o GOV-1 do desenho rev 2)
+
+Esta seção PREVALECE sobre qualquer texto anterior em contrário.
+
+**C1.** `refetchInterval` e `refetchOnWindowFocus` não existem neste desenho. A função pura calcula o próximo vencimento; o agendador explícito é o único que programa e dispara a consulta.
+
+**C2.** R14 único: até 50 ids processa normalmente; mais de 50 = erro de validação, nada processado; o cliente divide em lotes de até 50; falha de um lote é erro explícito daquele lote.
+
+**C3.** Regra única de descarte (logout e qualquer troca de userId ou accountId): cancelar consultas antigas; remover do cache em memória as consultas da identidade anterior; impedir que resposta atrasada de consulta antiga seja gravada ou exibida para a identidade atual.
+
+**C4.** Máquina de tentativas (a consulta usa `retry: false`; o retry global de 3 tentativas NÃO vale aqui, para não haver dois contadores):
+- 5 tentativas no TOTAL por ciclo, contando a inicial; contador único compartilhado por agendador, `visibilitychange` e `online`.
+- 1ª tentativa imediata quando vencida ou `expiresAt` inválido; após qualquer falha, intervalo mínimo de 30 s entre TODAS as tentativas seguintes.
+- Ao atingir o teto o ciclo para; um evento de retomada (`visibilitychange` visível ou `online`) ou nova montagem reinicia o contador UMA vez, e ainda respeita os 30 s desde a última tentativa.
+- Sucesso zera o contador. Falha nunca mantém URL vencida em exibição.
+
+**C5.** Agendador (um por consulta): `setTimeout` único; cancelar o anterior antes de agendar o próximo; recalcular o vencimento depois de cada resposta bem-sucedida; cancelar quando a consulta fica sem observadores ou a identidade muda; um temporizador antigo nunca dispara consulta com identidade nova; disparos simultâneos de temporizador, `visibilitychange` e `online` são deduplicados (uma consulta em voo por chave).
+
+**C6.** Validação antes da exibição: a resposta só é exibida depois de `sanitizeCover`; item assinado com `expiresAt` ausente ou inválido = vencido; resposta inválida não recupera nem exibe a URL anterior; falha, vencimento ou resposta inválida = marcador de lugar, nunca URL crua.
+
+**Oráculo complementar (R16 a R20):**
+| Id | Cenário | Esperado |
+|---|---|---|
+| R16 | agendar de novo, desmontar a consulta, trocar identidade | temporizador anterior cancelado; nenhum disparo depois |
+| R17 | temporizador, `visibilitychange` e `online` ao mesmo tempo | 1 consulta ao servidor |
+| R18 | retry interno desligado; agendador e eventos de retomada | um único contador; teto 5 total; 30 s entre tentativas; reinício por retomada 1 vez |
+| R19 | resposta atrasada de consulta antiga após troca de identidade | não substitui nem aparece para a identidade atual |
+| R20 | resposta estruturalmente inválida ou `expiresAt` inválido | nunca exibida como capa válida; marcador de lugar |
+
+Mutantes adicionais: retry global ligado junto com o agendador (dois contadores); sem dedup de disparos simultâneos; temporizador não cancelado na troca de identidade; resposta atrasada aceita; exibir antes de `sanitizeCover`.
