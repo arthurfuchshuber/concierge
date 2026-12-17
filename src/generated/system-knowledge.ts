@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T14:00:02.935Z";
+export const GENERATED_AT = "2026-12-17T14:00:07.320Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7089,6 +7089,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0fce28af2b8206f692ca55a35b7dd550"
   },
   {
+    "doc_key": "rule:runWithCover",
+    "kind": "rule",
+    "title": "Regra — runWithCover",
+    "content": "Executa uma operação de leitura com capa opcional.\n`authorize` e `load` propagam seus erros (a operação continua falhando como antes);\n`cover` roda depois deles, tem prazo e nunca derruba nem atrasa a resposta além dele.",
+    "source_path": "src/lib/images/cover-continuity.server.ts",
+    "audience": [],
+    "content_hash": "f56938f9920946200767da2d621b6cd2"
+  },
+  {
     "doc_key": "rule:SAC_JARGON",
     "kind": "rule",
     "title": "Regra — SAC_JARGON",
@@ -7114,6 +7123,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-full-connect.server.ts",
     "audience": [],
     "content_hash": "af2d730cc3f01bbccf32d922652bfbf9"
+  },
+  {
+    "doc_key": "rule:sanitizeCover",
+    "kind": "rule",
+    "title": "Regra — sanitizeCover",
+    "content": "Aceita só o que o resolvedor devolve, com a URL compatível com o tipo declarado:\n- signed: https, origem do Supabase, caminho de URL assinada do bucket de imagens e token não vazio;\n- external: https, sem credenciais, e nunca endereço do storage (nem do nosso, nem imitação);\n- app_route: só a rota interna de foto de lugar, nunca endereço externo.\nQualquer inconsistência vira null; a URL original nunca é recuperada.",
+    "source_path": "src/lib/images/cover-continuity.server.ts",
+    "audience": [],
+    "content_hash": "786f1a68d391138949dd29586ce8d1ea"
   },
   {
     "doc_key": "rule:sanitizeGuestDocuments",
@@ -11470,6 +11488,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ical-blocks.server.ts",
     "audience": [],
     "content_hash": "ec058cac913865a09fce1f4479d96bf5"
+  },
+  {
+    "doc_key": "rule:src/lib/images/cover-continuity.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em cover-continuity.server.ts",
+    "content": "H5.2 Onda 1 — PR 1B: continuidade da capa.\n\nA foto de capa é enfeite da tela operacional. Ela nunca pode bloquear, atrasar o resultado nem\nmudar a autorização de uma operação (finalizar limpeza, checklist, reserva, credenciais).\n\nRegras:\n- a OPERAÇÃO é autorizada primeiro; só depois a capa é resolvida (a ordem é estrutural: a função de\n capa só é chamada depois que `authorize` e `load` terminaram);\n- erro de autorização ou de leitura da operação continua propagando como antes;\n- qualquer falha da capa (lançamento, resposta inválida) vira `null` (ausência de capa); nunca a URL crua;\n- a capa não altera o que a operação já devolveu: só entra no passo final de montagem;\n- a capa tem PRAZO: se o resolvedor demorar mais que `timeoutMs`, a operação segue sem capa\n (a resposta nunca fica condicionada à latência do resolvedor de imagens).\n\nSó servidor. Nenhum leitor usa este módulo ainda.",
+    "source_path": "src/lib/images/cover-continuity.server.ts",
+    "audience": [],
+    "content_hash": "b730db07dec193049e4c301602128f41"
   },
   {
     "doc_key": "rule:src/lib/images/property-image-ports.server.ts:0",
