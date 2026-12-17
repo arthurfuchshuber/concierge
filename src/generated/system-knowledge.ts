@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T17:15:02.505Z";
+export const GENERATED_AT = "2026-12-17T17:17:16.843Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3534,15 +3534,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2b8df4d1c9fba58293297d3049815e90"
   },
   {
-    "doc_key": "rule:getTeamInviteLink",
-    "kind": "rule",
-    "title": "Regra — getTeamInviteLink",
-    "content": "Gera um link direto de acesso para o convidado — usado quando o e-mail não\nchega (filtro de spam do provedor do destinatário). O titular copia e envia\npelo canal que preferir (WhatsApp, etc).",
-    "source_path": "src/lib/team.functions.ts",
-    "audience": [],
-    "content_hash": "4dea2f26097fe9d43ecd94ee106f5d8c"
-  },
-  {
     "doc_key": "rule:GlobalOverlayScrim",
     "kind": "rule",
     "title": "Regra — GlobalOverlayScrim",
@@ -5530,6 +5521,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/manual-cleaning.functions.ts",
     "audience": [],
     "content_hash": "4d3d74759f29257d9d2efd550268cb23"
+  },
+  {
+    "doc_key": "rule:parseGetTeamInviteLink",
+    "kind": "rule",
+    "title": "Regra — parseGetTeamInviteLink",
+    "content": "Gera um link direto de acesso para o convidado — usado quando o e-mail não\nchega (filtro de spam do provedor do destinatário). O titular copia e envia\npelo canal que preferir (WhatsApp, etc).",
+    "source_path": "src/lib/team.functions.ts",
+    "audience": [],
+    "content_hash": "afaa655d73250cb57adb4f5dc778065b"
   },
   {
     "doc_key": "rule:parseGuestSummary",

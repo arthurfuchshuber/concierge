@@ -387,6 +387,8 @@ Regras que valem para toda ação:
 | `listConversationAccountProperties` | leitura | `chat:read` | Imóveis da conta da conversa (conta inteira) |
 | `listAtendimentoProperties` | leitura | `chat:read` | Imóveis que aparecem no atendimento (conta inteira) |
 | `getTagItemsForConversation` | leitura | `chat:read` + `access:read` | Itens do guia que podem ser citados na conversa |
+| `countHandoffQueues` | leitura | `chat:read` | Quantas conversas há em cada fila (conta inteira) |
+| `countPendingHandoffs` | leitura | `chat:read` | Conversas aguardando uma pessoa (conta inteira) |
 
 ### Cadastros
 
@@ -410,6 +412,8 @@ Regras que valem para toda ação:
 | `listNearbyProviders` | leitura | `stakeholders:read` | Prestadores próximos de um imóvel |
 | `getStakeholderSystemTrail` | leitura | `stakeholders:read` | O que a pessoa do cadastro fez no sistema (conta inteira) |
 | `listStakeholderOptions` | leitura | `stakeholders:read` | Proprietários e prestadores para vincular (conta inteira) |
+| `getStakeholderIntegrationFeed` | leitura | `stakeholders:read` + `contracts:read` | Contratos e eventos ligados a um cadastro (conta inteira) |
+| `getStakeholderAccess` | leitura | `stakeholders:read` + `team:read` | Se a pessoa do cadastro já tem acesso ao sistema (conta inteira) |
 
 ### Contratos
 
@@ -456,6 +460,7 @@ Regras que valem para toda ação:
 | `previewPermissionCascade` | leitura | `team:read` | O que muda junto ao alterar uma permissão (conta inteira) |
 | `setSubjectPermissionLevel` | escrita | `team:write` | Define o nível de uma permissão para uma pessoa (conta inteira) |
 | `setSubjectProperty` | escrita | `team:write` | Vincula ou desvincula um imóvel de uma pessoa (conta inteira) |
+| `getTeamInviteLink` | escrita | `team:write` | Gera o link de um convite pendente (conta inteira) |
 
 ### Hóspedes
 
@@ -554,6 +559,8 @@ Regras que valem para toda ação:
 | `getPropertyCovers` | leitura | `properties:read` | Foto de capa dos imóveis |
 | `listBulkTargets` | leitura | `properties:read` | Imóveis que podem receber a réplica de uma linha do Dossiê (conta inteira) |
 | `listPropertiesMissingCredentials` | leitura | `properties:read` | Imóveis ainda sem senhas e códigos de acesso (conta inteira) |
+| `getAccessSetup` | leitura | `access:read` | Forma de acesso do hóspede configurada no imóvel |
+| `saveAccessSetup` | escrita | `access:write` | Define a forma de acesso do hóspede e os códigos |
 
 ### Guia Digital
 
@@ -631,6 +638,9 @@ Regras que valem para toda ação:
 | `getAccountBilling` | leitura | `account:read` | Plano, unidades cobradas e situação da assinatura (conta inteira) |
 | `listMyPayments` | leitura | `account:read` | Pagamentos da assinatura (conta inteira) |
 | `activateProperties` | escrita | `account:write` + `finance:write` | Ativa imóveis prontos (passa a cobrar a unidade no cartão da conta) |
+| `listSetupItems` | leitura | `account:read` | Checklist de cada imóvel antes de ativar (conta inteira) |
+| `getOnboardingState` | leitura | `account:read` | Em que etapa da entrada a conta está (conta inteira) |
+| `getAccountPaymentMethod` | leitura | `account:read` | Cartão salvo da conta (bandeira e final) (conta inteira) |
 
 ### Notas Fiscais
 
@@ -651,6 +661,7 @@ Regras que valem para toda ação:
 | `fiscalPreferencesSave` | escrita | `fiscal:write` | Altera as preferências de emissão (conta inteira) |
 | `fiscalDeactivate` | escrita | `fiscal:write` | Desativa a empresa emissora (conta inteira) |
 | `fiscalCaptureFiles` | escrita | `fiscal:write` | Busca e guarda os arquivos (XML e PDF) de uma nota (conta inteira) |
+| `fiscalTestConnection` | escrita | `fiscal:write` | Testa a conexão com o provedor fiscal (conta inteira) |
 
 ### Calendário
 
@@ -695,10 +706,10 @@ As telas sobem o arquivo e depois registram o anexo. A API faz os mesmos dois pa
 
 Nada que a conta edita pelas telas fica fora (isto é travado por teste). O que não é ação da API:
 
-- **Da pessoa logada ou do aparelho dela** (49): perfil, senha, notificações do aparelho, convites para ela mesma, as próprias chaves de API.
+- **Da pessoa logada ou do aparelho dela** (41): perfil, senha, notificações do aparelho, convites para ela mesma, as próprias chaves de API.
 - **Do hóspede** (26): o guia público e o que o hóspede faz nele.
 - **Do administrador da plataforma ConciergeIA** (49): clientes, pacotes de recomendação, sincronização piloto de anúncios e a lista geral de anúncios gêmeos.
-- **Precisam de uma tela do navegador** (22): login no Airbnb e no banco, cartão, certificado digital, segredo digitado do ClickSign e a chave da ferramenta de preços.
+- **Precisam de uma tela do navegador** (19): login no Airbnb e no banco, cartão, certificado digital, segredo digitado do ClickSign e a chave da ferramenta de preços.
 - **Buscas de apoio sem dado da conta** (7): CEP, Receita, lugares do Google.
 - **Assistente do painel, tradução pública e ensino da IA** (8): o Assistente é a conversa da própria pessoa, isolada pela sessão dela; aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra dependem de uma função do banco que hoje só aceita a sessão da pessoa.
 
