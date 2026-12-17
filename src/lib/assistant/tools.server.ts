@@ -30,12 +30,7 @@ import {
 } from "./tool-errors";
 
 /** Fase 48: ferramentas de leitura deste arquivo cujo resultado passa pela sanitização de dados pessoais. */
-export const PII_REDACTED_TOOLS = new Set([
-  "listar_imoveis",
-  "reservas_do_imovel",
-  "agenda",
-  "listar_pendencias",
-]);
+export const PII_REDACTED_TOOLS = new Set(["listar_imoveis", "reservas_do_imovel", "agenda", "listar_pendencias"]);
 import { buildWriteAssistantTools } from "./tools-write.server";
 import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
