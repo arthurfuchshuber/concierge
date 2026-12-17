@@ -218,10 +218,21 @@ describe("item 4: tradução e dica diária seguem abertas ao hóspede com passe
 
 // ───────────────────────── Fase 49 ampliada (17/12, 19:37) ─────────────────────────
 describe("item 5: calendário público do guia", () => {
-  it("freio por IP de 15 por minuto, sem mudar o que o hóspede vê (janela de 14 dias, só chegadas)", () => {
+  it("freio por IP de 15 por minuto", () => {
     const src = read("src/lib/guide-access.functions.ts");
     expect(src).toContain("allowPublicRate(`guide-availability:${clientIpFrom(getRequest())}`, 15, 60_000)");
-    expect(src).toContain('.lte("checkin_date", addDaysISO(today, 14))');
+  });
+  it("decisão do titular (17/12): antes do código só sai 'tem reservas', nenhuma data de reserva", () => {
+    const src = read("src/lib/guide-access.functions.ts");
+    const fn = src.slice(
+      src.indexOf("export const getGuideCalendarAvailability"),
+      src.indexOf("const StayStatusInput"),
+    );
+    expect(fn).toContain("return { hasFeed: await propertyHasReservationFeed(prop.id as string) };");
+    expect(fn).not.toContain("property_reservations");
+    expect(fn).not.toMatch(/checkin|checkout|periods/);
+    const gate = read("src/components/GuideAccessGate.tsx");
+    expect(gate).not.toMatch(/\.periods\b|reservationMap/);
   });
 });
 
