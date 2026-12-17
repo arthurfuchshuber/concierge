@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T03:17:32.757Z";
+export const GENERATED_AT = "2026-12-17T03:21:49.709Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2992,15 +2992,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-listing.server.ts",
     "audience": [],
     "content_hash": "85fb62fea22bfebc32d196686f3e2844"
-  },
-  {
-    "doc_key": "rule:fetchLinkedStayHistory",
-    "kind": "rule",
-    "title": "Regra — fetchLinkedStayHistory",
-    "content": "M7.5.7.1 (parecer do GPT, 17/12/2026): conversa da reserva CONSECUTIVA ANTERIOR do mesmo hóspede, só no MESMO imóvel\ndo turno (`reservationId` vem de `linkedStayReservationId`, calculado pelo código puro). Lê as conversas dessa reserva\nno imóvel do turno (nunca a do turno) e as últimas `LINKED_STAY_MAX_MESSAGES` mensagens, sem notas internas. Qualquer\nfalha ⇒ `null` (o bloco não entra; o turno segue). Cancelamento interrompe o turno, como no histórico principal.",
-    "source_path": "src/lib/guest-ai/data/history.server.ts",
-    "audience": [],
-    "content_hash": "02411480fc4c6b18dcbf5ceeb20427dc"
   },
   {
     "doc_key": "rule:fetchLiveListing",
@@ -9994,6 +9985,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/history.server.ts",
     "audience": [],
     "content_hash": "ba25651acf0133fa7496e12f256530e6"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/data/history.server.ts:4572",
+    "kind": "rule",
+    "title": "Regra em history.server.ts",
+    "content": "M7.5.7.1 (parecer do GPT, 17/12/2026): conversa da reserva CONSECUTIVA ANTERIOR do mesmo hóspede, só no MESMO imóvel\ndo turno (`reservationId` vem de `linkedStayReservationId`, calculado pelo código puro). Lê as conversas dessa reserva\nno imóvel do turno (nunca a do turno) e as últimas `LINKED_STAY_MAX_MESSAGES` mensagens, sem notas internas. Qualquer\nfalha ⇒ `null` (o bloco não entra; o turno segue). Cancelamento interrompe o turno, como no histórico principal.",
+    "source_path": "src/lib/guest-ai/data/history.server.ts",
+    "audience": [],
+    "content_hash": "b659f19b445a0c7003316d351767ab88"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/listing-normalized.ts:0",

@@ -104,6 +104,9 @@ export async function fetchConversationHistory(
  * no imóvel do turno (nunca a do turno) e as últimas `LINKED_STAY_MAX_MESSAGES` mensagens, sem notas internas. Qualquer
  * falha ⇒ `null` (o bloco não entra; o turno segue). Cancelamento interrompe o turno, como no histórico principal.
  */
+/** Teto de conversas da reserva emendada; atingido ⇒ o bloco não entra. */
+export const LINKED_STAY_MAX_CONVERSATIONS = 12;
+
 export async function fetchLinkedStayHistory(
   turn: ValidatedTurn,
   reservationId: string,
@@ -119,8 +122,10 @@ export async function fetchLinkedStayHistory(
       .select("id")
       .eq("reservation_id", reservationId)
       .eq("property_id", turn.propertyId)
-      .limit(12);
-    if (conv.error || !Array.isArray(conv.data)) return null;
+      .order("id", { ascending: true })
+      .limit(LINKED_STAY_MAX_CONVERSATIONS);
+    // parecer do GPT (17/12): chegar ao teto não prova o conjunto inteiro ⇒ sem memória parcial (bloco não entra)
+    if (conv.error || !Array.isArray(conv.data) || conv.data.length >= LINKED_STAY_MAX_CONVERSATIONS) return null;
     const ids = (conv.data as Array<{ id?: unknown }>).map((r) => String(r?.id ?? "")).filter((id) => id && id !== turn.conversationId);
     if (ids.length === 0) return null;
     throwIfAborted(deps.signal);

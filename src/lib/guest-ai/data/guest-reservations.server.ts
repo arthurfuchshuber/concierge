@@ -76,10 +76,25 @@ export async function fetchGuestReservationLinks(
     }
     if (!names.has(turn.propertyId)) return { status: "unavailable" };
 
+    const propertyIds = [...names.keys()];
+    // parecer do GPT (17/12): linha elegível com data NULA sumiria nos filtros de janela e viraria ausência falsa ⇒
+    // qualquer reserva confirmada do mesmo hóspede com data nula torna o conjunto indisponível.
+    for (const col of ["checkin_date", "checkout_date"] as const) {
+      const nul = await db
+        .from("property_reservations")
+        .select("id")
+        .in("property_id", propertyIds)
+        .eq("status", "confirmed")
+        .eq("source", source)
+        .eq("guest_contacts->>ota_guest_id", gid)
+        .is(col, null)
+        .limit(1);
+      if (nul.error || !Array.isArray(nul.data) || nul.data.length > 0) return { status: "unavailable" };
+    }
     const res = await db
       .from("property_reservations")
       .select(`${cols(RESERVATION_COLUMNS)}, ${GUEST_ID_COLUMN}`)
-      .in("property_id", [...names.keys()])
+      .in("property_id", propertyIds)
       .eq("status", "confirmed")
       .eq("source", source)
       .eq("guest_contacts->>ota_guest_id", gid)

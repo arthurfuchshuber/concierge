@@ -18,7 +18,7 @@ import {
   type StayDates,
 } from "@/lib/guest-ai/reservation-relation";
 import { fetchGuestReservationLinks, GUEST_RESERVATION_READ_LIMITS } from "@/lib/guest-ai/data/guest-reservations.server";
-import { fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
+import { fetchLinkedStayHistory, LINKED_STAY_MAX_CONVERSATIONS } from "@/lib/guest-ai/data/history.server";
 import { normalizeHistory, normalizeLinkedStayHistory, LINKED_STAY_MAX_MESSAGES } from "@/lib/guest-ai/history";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { trimHistoryForBudget } from "@/lib/guest-ai/turn-chain";
@@ -132,7 +132,7 @@ function fakeDb(tables: Record<string, Row[]>, fail: Record<string, boolean> = {
         const match = () =>
           (tables[table] ?? []).filter((r) =>
             filters.every(([op, k, v]) =>
-              op === "eq" ? val(r, k) === v : op === "in" ? (v as unknown[]).includes(val(r, k)) : op === "gte" ? String(val(r, k)) >= String(v) : op === "lte" ? String(val(r, k)) <= String(v) : true,
+              op === "eq" ? val(r, k) === v : op === "is" ? (val(r, k) ?? null) === v : op === "in" ? (v as unknown[]).includes(val(r, k)) : op === "gte" ? String(val(r, k)) >= String(v) : op === "lte" ? String(val(r, k)) <= String(v) : true,
             ),
           );
         const done = (rows: () => unknown) => Promise.resolve(fail[table] ? { data: null, error: { message: "x" } } : { data: rows(), error: null });
@@ -143,6 +143,7 @@ function fakeDb(tables: Record<string, Row[]>, fail: Record<string, boolean> = {
           in: (k: string, v: unknown) => (filters.push(["in", k, v]), q),
           gte: (k: string, v: unknown) => (filters.push(["gte", k, v]), q),
           lte: (k: string, v: unknown) => (filters.push(["lte", k, v]), q),
+          is: (k: string, v: unknown) => (filters.push(["is", k, v]), q),
           order: () => q,
           limit: (n: number) => ((lim = n), done(() => match().slice(0, lim))),
           maybeSingle: () => done(() => match()[0] ?? null),
@@ -218,6 +219,18 @@ describe("leitura das outras reservas (identidade, filtros, falhas)", () => {
     expect(keys).toContain("guest_contacts->>ota_guest_id");
   });
 
+  it("reserva elegível com data nula ⇒ indisponível (nunca some nos filtros de janela)", async () => {
+    for (const over of [{ checkin_date: null }, { checkout_date: null }, { checkin_date: null, checkout_date: null }]) {
+      const t = base();
+      t.property_reservations.push(res("nula", Q, "2027-01-01", "2027-01-02", over));
+      expect(await fetchGuestReservationLinks(turn(), { db: fakeDb(t).db })).toEqual({ status: "unavailable" });
+    }
+    // data nula de OUTRO hóspede não interfere
+    const t = base();
+    t.property_reservations.push(res("nula-alheia", Q, "2027-01-01", "2027-01-02", { checkin_date: null, ota_guest_id: "G9" }));
+    expect((await fetchGuestReservationLinks(turn(), { db: fakeDb(t).db }))?.status).toBe("available");
+  });
+
   it("falha de leitura ⇒ indisponível", async () => {
     expect(await fetchGuestReservationLinks(turn(), { db: fakeDb(base(), { properties: true }).db })).toEqual({ status: "unavailable" });
   });
@@ -274,6 +287,16 @@ describe("conversa da reserva emendada (bloco separado)", () => {
     expect(msgQuery.filters.find((f) => f[0] === "in")?.[2]).toEqual([OTHER_CONV]);
     expect(await fetchLinkedStayHistory(turn(), "prev", { db: fakeDb(tables, { property_chat_messages: true }).db })).toBeNull();
     expect(await fetchLinkedStayHistory(turn(), "cur", { db })).toBeNull();
+  });
+
+  it("teto de conversas atingido ⇒ bloco não entra (sem memória parcial); o histórico do turno não depende dele", async () => {
+    const convs = Array.from({ length: LINKED_STAY_MAX_CONVERSATIONS }, (_, i) => ({ id: `c${String(i).padStart(2, "0")}`, reservation_id: "prev", property_id: P }));
+    const tables = { property_chat_conversations: convs, property_chat_messages: [row({ conversation_id: "c00", content: "x" })] as unknown as Row[] };
+    expect(await fetchLinkedStayHistory(turn(), "prev", { db: fakeDb(tables).db })).toBeNull();
+    const fewer = { ...tables, property_chat_conversations: convs.slice(1) };
+    expect(await fetchLinkedStayHistory(turn(), "prev", { db: fakeDb(fewer).db })).toBeNull(); // c00 fora ⇒ mensagem dela não lida
+    const ok = { ...tables, property_chat_conversations: convs.slice(0, LINKED_STAY_MAX_CONVERSATIONS - 1) };
+    expect((await fetchLinkedStayHistory(turn(), "prev", { db: fakeDb(ok).db }))?.entries.map((e) => e.text)).toEqual(["x"]);
   });
 });
 
