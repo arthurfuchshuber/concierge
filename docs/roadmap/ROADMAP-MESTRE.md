@@ -71,7 +71,7 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 
 | Ordem | Frente | Id | IA | Status | Próximo passo |
 |---|---|---|---|---|---|
-| 0 | Proteção imediata | M4.P1–P6 | — | em andamento | M4.P4 e M4.P5 executados; M4.P1 em andamento (PRs #448 e #450). Seguem M4.P6, M4.P2, M4.P3 |
+| 0 | Proteção imediata | M4.P1–P6 | — | em andamento | M4.P4, M4.P5 e M4.P6 executados; M4.P1 em andamento (PRs #448 e #450). Seguem M4.P2, M4.P3 |
 | 1 | Execução estável do Painel | 7.2.4 (+ parte da 7.2.2) | O | executado (PR #431, `ca9f3968`) | Medir na conferência semanal e na C.3 |
 | 2 | Fundação comum das duas IAs (Trilha C) | C.1 = 7.2.10-A | G+O | executado | Medir na C.3 (chave `ASSISTANT_AI_CORE` desligada) |
 | 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | executado (PR #437, `2c7ade6f`) | Chaves `ASSISTANT_AI_ROUTER` e `GUEST_AI_ROUTER` desligadas até a C.3 |
@@ -217,7 +217,7 @@ Nomes oficiais do Escopo Mestre de 12/12 [30.28]. Status do grupo: `parcial`.
 | M4.P3 | Regra para os commits do Lovable na `main`: branch + PR + CI, ou uma regra alternativa explícita; proteção da `main` | — | não iniciado | Decisão do titular (seção 8) |
 | M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | executado | PR #449. Leitor de sinais e aprendizado: teto de tamanho (9.833 e 8.213 tokens estimados = a janela de hoje), que não depende do preço; modelo sem preço continua recusado. Titular escolheu recalibrar (cartão, 17/12 00:59 UTC) e determinou que mudança de fornecedor seja absorvida sozinha pelo código (17/12 00:59 UTC). Medido em 30 dias: máximo US$ 0,0018 e 0,0026. Oráculo `m4p4-tetos-2027.test.ts` |
 | M4.P5 | Corrigir o workflow do catálogo de preços (falhou em 15 e 16/12) | — | executado | PR #451 (`6516ed71`): a página de preços do Google trocou de Markdoc para HTML em 15/12; parecer do GPT favorável; execução manual de 17/12 01:04 UTC verde (run 49947227187) |
-| M4.P6 | Atualizar a documentação das IAs: o bloqueio por inatividade ainda está em `AGENTS.md` e em `src/generated/system-knowledge.ts` | O | não iniciado | O Assistente pode descrever uma função removida (PR #405) |
+| M4.P6 | Atualizar a documentação das IAs: o bloqueio por inatividade ainda está em `AGENTS.md` e em `src/generated/system-knowledge.ts` | O | executado | PR #452. Base do Assistente regenerada (sem o bloqueio removido no PR #405); `AGENTS.md` marca a função como removida; guarda `system-knowledge-fresh.test.ts` falha se a cópia versionada ficar diferente das fontes |
 | H1 | Hardening 1 | — | homologado | PR #292, `44d254c` |
 | H2 | Hardening 2 | — | parcial | PR #294. R3 executado. R1 residual. F4-02 decisão pendente |
 | H3-a | Hardening 3-a | — | homologado | PR #297, `5cadf37` |
