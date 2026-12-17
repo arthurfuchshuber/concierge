@@ -12,7 +12,12 @@ export type CoverImage = {
   expiresAt: string | null;
   kind: "signed" | "external" | "app_route";
 };
-export type CoverRow = { propertyId: string; cover: CoverImage | null };
+export type CoverRow = {
+  propertyId: string;
+  cover: CoverImage | null;
+  /** Fotos de reserva (galeria), na ordem do banco. Ausente = nenhuma (formato antigo). */
+  alternatives?: CoverImage[];
+};
 
 /** Folga antes do vencimento (mesma do resolvedor). */
 export const RENEWAL_MARGIN_MS = 60_000;
@@ -35,10 +40,12 @@ function expiryOf(cover: CoverImage | null): number | null {
 export function nextRenewalDelayMs(rows: readonly CoverRow[], now: number): number | false {
   let min: number | null = null;
   for (const r of rows) {
-    const e = expiryOf(r.cover);
-    if (e === null) continue;
-    if (!Number.isFinite(e)) return 0;
-    if (min === null || e < min) min = e;
+    for (const c of [r.cover, ...(r.alternatives ?? [])]) {
+      const e = expiryOf(c);
+      if (e === null) continue;
+      if (!Number.isFinite(e)) return 0;
+      if (min === null || e < min) min = e;
+    }
   }
   if (min === null) return false;
   const delay = min - now - RENEWAL_MARGIN_MS;
@@ -52,6 +59,16 @@ export function usableCover(cover: CoverImage | null, now: number): CoverImage |
   const e = expiryOf(cover);
   if (e === null || !Number.isFinite(e) || e <= now) return null;
   return cover;
+}
+
+/** Conjunto exibível agora: a principal e as alternativas ainda válidas, nessa ordem (vencida ou ilegível some). */
+export function usableCoverSet(row: CoverRow, now: number): CoverImage[] {
+  const out: CoverImage[] = [];
+  for (const c of [row.cover, ...(row.alternatives ?? [])]) {
+    const u = usableCover(c, now);
+    if (u) out.push(u);
+  }
+  return out;
 }
 
 /** Pausa mínima entre dois reinícios do contador depois do teto (evita tentativas ilimitadas por retomadas repetidas). */
@@ -101,7 +118,13 @@ export class CoverRenewal {
   /** Linhas atuais com a guarda de exibição aplicada. */
   current(): CoverRow[] {
     const now = this.deps.now();
-    return this.rows.map((r) => ({ propertyId: r.propertyId, cover: usableCover(r.cover, now) }));
+    return this.rows.map((r) => ({
+      propertyId: r.propertyId,
+      cover: usableCover(r.cover, now),
+      alternatives: (r.alternatives ?? [])
+        .map((c) => usableCover(c, now))
+        .filter((c): c is CoverImage => c !== null),
+    }));
   }
 
   /** Primeira montagem (ou remontagem): busca agora se não há dados; senão só (re)agenda. */

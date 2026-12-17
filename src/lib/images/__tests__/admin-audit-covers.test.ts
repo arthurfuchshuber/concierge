@@ -86,7 +86,7 @@ describe("O-ADM: admin_audit no resolvedor", () => {
   });
   it("O-ADM-3/11 não-admin e não-membro com conta alheia: sem capa, igual a imóvel sem foto (sem erro)", async () => {
     const r = await resolvePropertyCovers(["px"], "intruso", makePorts(), {}, scope(OWNER_X));
-    expect(r).toEqual([{ propertyId: "px", cover: null }]);
+    expect(r).toEqual([{ propertyId: "px", cover: null, alternatives: [] }]);
   });
   it("O-ADM-4 sem accountOwnerId: team; admin sem conta informada não vê conta alheia", async () => {
     const r = await resolvePropertyCovers(["px"], ADMIN, makePorts(), {}, scope(null));
