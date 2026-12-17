@@ -68,6 +68,8 @@ export const listHandoffConversations = createServerFn({ method: "POST" })
         userId,
         data.accountOwnerId,
       );
+      const { assertFeature } = await import("@/lib/plan-guard.server");
+      await assertFeature(supabase, userId, "humanHandoff", { ownerId: accountId });
       const { data: scopedProps } = await supabase
         .from("properties")
         .select("id")
@@ -678,6 +680,8 @@ export const getHandoffConversationStay = createServerFn({ method: "POST" })
     if (!conv) throw new Error("Conversa não encontrada.");
     const missing = { res: { status: "missing", checkin: null, checkout: null } as const, code: null };
     if (!conv.property_id) return missing;
+    const { assertFeature } = await import("@/lib/plan-guard.server");
+    await assertFeature(supabase, context.userId, "humanHandoff", { propertyId: conv.property_id });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { pickConversationReservation, stayMatchFromReservation } = await import("@/lib/handoff-stay");
     const { data: rows } = await supabaseAdmin
@@ -712,6 +716,9 @@ export const getHandoffConversation = createServerFn({ method: "POST" })
       .maybeSingle();
     if (cErr) throw new Error(cErr.message);
     if (!conv) throw new Error("Conversa não encontrada.");
+    if (!conv.property_id) throw new Error("Conversa não encontrada.");
+    const { assertFeature } = await import("@/lib/plan-guard.server");
+    await assertFeature(supabase, context.userId, "humanHandoff", { propertyId: conv.property_id });
 
     // Busca o registro de acesso mais recente (nome, telefone, checkin) via service-role
     // — a RLS de guide_access_logs só permite owner; usamos admin porque a RLS de
