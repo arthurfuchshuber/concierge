@@ -298,7 +298,9 @@ export interface GuestContext {
      * Como se entra no imóvel (14/11/2026): `autonomous` = há credencial de acesso cadastrada; `in_person` = nenhuma
      * (entrega presencial de chaves é o padrão); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.
      */
-    accessMethod?: "autonomous" | "in_person" | "unknown";
+    accessMethod?: "autonomous" | "autonomous_unconfigured" | "in_person" | "unknown";
+    /** M7.5.2: detalhe (configuração do código, origem, conflito oficial × cadastro). Só modalidade, nunca valor. */
+    accessDetail?: import("@/lib/guest-ai/data/credentials.server").AccessMethodResolution;
   };
   /** `null` quando não há autorização positiva e atualizada. Nunca contém chaves de senha quando nulo. */
   credentials: GuestCredentials | null;
