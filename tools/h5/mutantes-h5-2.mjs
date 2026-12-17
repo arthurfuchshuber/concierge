@@ -208,8 +208,8 @@ const MUTANTES = [
     "aceita contexto mcp montado pelo chamador",
     [
       [
-        'return typeof caller === "object" && caller !== null && trustedCallers.has(caller);',
-        'return typeof caller === "object" && caller !== null && (trustedCallers.has(caller) || (caller as CallerData).kind === "mcp");',
+        "return trustedCallers.get(caller) ?? null;",
+        'return trustedCallers.get(caller) ?? ((caller as CallerData).kind === "mcp" ? (caller as CallerData) : null);',
       ],
     ],
   ],
@@ -227,6 +227,30 @@ const MUTANTES = [
     "MH-28",
     "relógio real em vez do injetado",
     [["const issuedAt = ports.now();", "const issuedAt = Date.now();"]],
+  ],
+  [
+    "MH-29",
+    "volta ao congelamento raso e à leitura do objeto entregue (comportamento anterior)",
+    [
+      [
+        'onBehalfOf: Object.freeze({ kind: "user", userId: data.onBehalfOf.userId }),',
+        'onBehalfOf: { kind: "user", userId: data.onBehalfOf.userId },',
+      ],
+      [
+        "return trustedCallers.get(caller) ?? null;",
+        "return trustedCallers.has(caller) ? (caller as CallerData) : null;",
+      ],
+    ],
+  ],
+  [
+    "MH-30",
+    "congelamento raso do onBehalfOf (identidade registrada continua protegida)",
+    [
+      [
+        'onBehalfOf: Object.freeze({ kind: "user", userId: data.onBehalfOf.userId }),',
+        'onBehalfOf: { kind: "user", userId: data.onBehalfOf.userId },',
+      ],
+    ],
   ],
 ];
 

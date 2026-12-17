@@ -347,6 +347,74 @@ describe("O-AUT — autorização por audiência", () => {
       ),
     ).toBeNull();
   });
+  it("O-AUT-19 contexto confiável não pode ser alterado depois de criado (nem o onBehalfOf aninhado)", async () => {
+    const tentar = (f: () => void) => {
+      try {
+        f();
+      } catch {
+        /* silent — objeto congelado: atribuição lança em modo estrito, e isso é o esperado */
+      }
+    };
+    // MCP: credencial de quem NÃO tem acesso; tenta trocar o usuário aninhado pelo dono.
+    const mcp = callerFromMcpCredential("zz")!;
+    tentar(() => {
+      (mcp as unknown as { onBehalfOf: { userId: string } }).onBehalfOf.userId = OWNER_A;
+    });
+    tentar(() => {
+      (mcp as unknown as { onBehalfOf: unknown }).onBehalfOf = { kind: "user", userId: OWNER_A };
+    });
+    expect(Object.isFrozen(mcp)).toBe(true);
+    expect(Object.isFrozen((mcp as unknown as { onBehalfOf: object }).onBehalfOf)).toBe(true);
+    expect((mcp as unknown as { onBehalfOf: { userId: string } }).onBehalfOf.userId).toBe("zz");
+    expect(
+      await resolvePropertyImage(
+        req("pa", canon(OWNER_A, "hero.jpg")),
+        "integration",
+        mcp,
+        ports(world()),
+      ),
+    ).toBeNull();
+    // Sessão e guia: mesma garantia nos campos de primeiro nível.
+    const user = team("zz");
+    tentar(() => {
+      (user as unknown as { userId: string }).userId = OWNER_A;
+    });
+    expect(
+      await resolvePropertyImage(
+        req("pa", canon(OWNER_A, "hero.jpg")),
+        "team",
+        user,
+        ports(world()),
+      ),
+    ).toBeNull();
+    const guia = callerFromGuestGuide("nao-existe")!;
+    tentar(() => {
+      (guia as unknown as { slug: string }).slug = "casa-a";
+    });
+    expect(
+      await resolvePropertyImage(
+        req("pa", canon(OWNER_A, "hero.jpg")),
+        "public_guide",
+        guia,
+        ports(world()),
+      ),
+    ).toBeNull();
+    // A autorização usa a identidade registrada na criação, mesmo que o objeto entregue mude.
+    const dono = callerFromMcpCredential(OWNER_A)!;
+    tentar(() => {
+      (dono as unknown as { onBehalfOf: { userId: string } }).onBehalfOf.userId = "zz";
+    });
+    expect(
+      (
+        await resolvePropertyImage(
+          req("pa", canon(OWNER_A, "hero.jpg")),
+          "integration",
+          dono,
+          ports(world()),
+        )
+      )?.kind,
+    ).toBe("signed");
+  });
   it("audiência e tipo de contexto precisam combinar", async () => {
     expect(
       await resolvePropertyImage(

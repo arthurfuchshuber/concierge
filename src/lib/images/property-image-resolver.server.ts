@@ -34,20 +34,42 @@ export const IMAGE_TTL_SECONDS: Readonly<Record<Exclude<ImageAudience, "og_image
 export const CACHE_SAFETY_MS = 60_000;
 
 type CallerData =
-  | { kind: "user"; userId: string }
-  | { kind: "guest_guide"; slug: string }
-  | { kind: "mcp"; onBehalfOf: { kind: "user"; userId: string } };
+  | { readonly kind: "user"; readonly userId: string }
+  | { readonly kind: "guest_guide"; readonly slug: string }
+  | {
+      readonly kind: "mcp";
+      readonly onBehalfOf: { readonly kind: "user"; readonly userId: string };
+    };
 
 declare const callerBrand: unique symbol;
 export type CallerContext = CallerData & { readonly [callerBrand]: true };
 
-/** Contextos criados pelo servidor. Objetos fora deste conjunto não são aceitos. */
-const trustedCallers = new WeakSet<object>();
+/**
+ * Contextos criados pelo servidor → identidade registrada no momento da criação.
+ * Objetos fora deste mapa não são aceitos. A autorização lê SÓ a identidade registrada
+ * (cópia privada e congelada), nunca os campos do objeto entregue ao chamador.
+ */
+const trustedCallers = new WeakMap<object, CallerData>();
+
+/** Cópia profunda e congelada (inclusive `onBehalfOf`). */
+function snapshot(data: CallerData): CallerData {
+  switch (data.kind) {
+    case "user":
+      return Object.freeze({ kind: "user", userId: data.userId });
+    case "guest_guide":
+      return Object.freeze({ kind: "guest_guide", slug: data.slug });
+    case "mcp":
+      return Object.freeze({
+        kind: "mcp",
+        onBehalfOf: Object.freeze({ kind: "user", userId: data.onBehalfOf.userId }),
+      });
+  }
+}
 
 function trust(data: CallerData): CallerContext {
-  const frozen = Object.freeze(data) as CallerContext;
-  trustedCallers.add(frozen);
-  return frozen;
+  const handle = snapshot(data) as CallerContext;
+  trustedCallers.set(handle, snapshot(data));
+  return handle;
 }
 
 /** Identidade da sessão autenticada (equipe ou admin). Nunca use valor vindo do corpo da requisição. */
@@ -205,8 +227,10 @@ function referenceBelongsToProperty(
   return false;
 }
 
-function isTrustedCaller(caller: unknown): caller is CallerContext {
-  return typeof caller === "object" && caller !== null && trustedCallers.has(caller);
+/** Identidade registrada pelo servidor para o contexto, ou null se o objeto não foi criado aqui. */
+function trustedIdentity(caller: unknown): CallerData | null {
+  if (typeof caller !== "object" || caller === null) return null;
+  return trustedCallers.get(caller) ?? null;
 }
 
 const SUPPORTED: ReadonlySet<ImageAudience> = new Set([
@@ -219,7 +243,7 @@ const SUPPORTED: ReadonlySet<ImageAudience> = new Set([
 /** Autoriza o chamador para o imóvel na audiência. Erro de RPC propaga (o chamador converte em null). */
 async function authorize(
   audience: ImageAudience,
-  caller: CallerContext,
+  caller: CallerData,
   property: PropertyImageRecord,
   ports: ImageResolverPorts,
 ): Promise<boolean> {
@@ -267,7 +291,8 @@ export async function resolvePropertyImages(
   ports: ImageResolverPorts,
 ): Promise<(ResolvedImage | null)[]> {
   const results: (ResolvedImage | null)[] = requests.map(() => null);
-  if (!SUPPORTED.has(audience) || !isTrustedCaller(caller)) return results;
+  const identity = trustedIdentity(caller);
+  if (!SUPPORTED.has(audience) || identity === null) return results;
   const ttl = IMAGE_TTL_SECONDS[audience as Exclude<ImageAudience, "og_image">];
 
   const properties = new Map<string, Promise<PropertyImageRecord | null>>();
@@ -284,7 +309,7 @@ export async function resolvePropertyImages(
       const property = await properties.get(req.propertyId)!;
       if (!property || property.id !== req.propertyId) continue;
       if (!authorizations.has(req.propertyId))
-        authorizations.set(req.propertyId, authorize(audience, caller, property, ports));
+        authorizations.set(req.propertyId, authorize(audience, identity, property, ports));
       if (!(await authorizations.get(req.propertyId)!)) continue;
       if (!referenceBelongsToProperty(parsed, property, ports.supabaseOrigin)) continue;
       if (parsed.kind === "storage") {
