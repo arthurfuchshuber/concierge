@@ -188,6 +188,15 @@ describe("usePropertyCovers", () => {
     expect(serverCalls.map((c) => c.length)).toEqual([50, 50, 20]);
   });
 
+  it("O-UI-6 (L8) 51 imóveis: duas consultas (50 + 1), sem repetir nem perder nenhum id", async () => {
+    const { wrapper } = setup();
+    const ids = Array.from({ length: 51 }, (_, i) => `q${String(i).padStart(3, "0")}`);
+    renderHook(() => usePropertyCovers(ids), { wrapper });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(serverCalls.map((c) => c.length)).toEqual([50, 1]);
+    expect(serverCalls.flat().sort()).toEqual([...ids].sort());
+  });
+
   it("O-UI-4 (L7) falha global do lote nunca derruba a tela: o hook devolve um mapa vazio, sem lançar", async () => {
     responder = async () => {
       throw new Error("down");
