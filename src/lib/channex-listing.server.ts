@@ -1,4 +1,5 @@
 import { structuredListing, houseRulesText } from "@/lib/listing-structured";
+import { leadTimeText } from "@/lib/listing-commercial-facts";
 /**
  * Ingestão do anúncio oficial do Airbnb (via Channex) para o repositório
  * central do imóvel (`property_listing_raw_data`). Somente leitura na Channex:
@@ -259,11 +260,7 @@ export function checkoutTasksNode(json: unknown): unknown {
 
 /** Antecedência mínima do Airbnb vem em HORAS (0 a 24, 48, 72 ou 168); dias inteiros são mostrados em dias. */
 export function leadTimeLine(v: unknown): string | null {
-  const h = typeof v === "number" ? v : NaN;
-  if (!Number.isFinite(h) || h < 0) return null;
-  if (h === 0) return "Antecedência mínima: nenhuma (aceita reserva para o mesmo dia)";
-  if (h >= 24 && h % 24 === 0) return `Antecedência mínima: ${h / 24} dia(s)`;
-  return `Antecedência mínima: ${h} hora(s)`;
+  return leadTimeText(v);
 }
 
 /** Converte as configurações do anúncio em fatos legíveis para a IA. */

@@ -640,3 +640,8 @@ Continuidade = preservar e reconstruir o contexto relevante quando há relação
 - Só `pedido_na_plataforma` bifurca o fato `ctx:alteracao_reserva`: `iniciativa` anfitriao (quem decide: o hóspede, no aplicativo; aceite do hóspede no app) | hospede (texto anterior preservado) | desconhecida (neutro, sem atribuir autoria nem autorização). Os demais estados não mudam.
 - Autoria desconhecida nunca vira "sem pedido". Sem migration, sem escrita; leitura que falha continua `indisponivel`.
 - Oráculo `m7572-a4r1-autoria.test.ts` (A4R1-01 a 16).
+
+## M7.6.2 / M7.6.3 · fatos comerciais do anúncio (17/12/2026, sem mudança de comportamento das IAs)
+- `src/lib/listing-commercial-facts.ts` é domínio COMPARTILHADO e puro (nada de Guest AI, Operational AI, prompt, modelo, banco, rede nem relógio global; recebe `now`). `petPolicy` (yes/no/unknown; só o booleano estrito decide; conflito flag × taxa de pet = unknown) e `feeFacts` (por modalidade exata: declared_zero, declared_value, absent, unknown, not_synced). Ausência, falha de leitura, moeda ausente e dado fora da janela NUNCA viram "não" nem zero; `cleaning_fee` e `security_deposit` legados (null) não alimentam o contrato.
+- `SYNC_STALE_AFTER_HOURS` (72 h) e `isSyncFresh` têm UMA definição, usada também pelo calendário dinâmico (`DYNAMIC_STALE_AFTER_HOURS`). `leadTimeLine` delega a `leadTimeText` (antecedência em horas, nunca truncada).
+- Nenhuma IA consome o módulo ainda: a injeção é a M7.6.1, e a barreira de orçamento (M7.6.4) vem ANTES de qualquer consumo. Texto novo da IA sobre pets ou taxas só entra com decisão do titular. Oráculo: `src/lib/__tests__/m76-fatos-comerciais.test.ts`.
