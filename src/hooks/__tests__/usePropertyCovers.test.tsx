@@ -188,6 +188,27 @@ describe("usePropertyCovers", () => {
     expect(serverCalls.map((c) => c.length)).toEqual([50, 50, 20]);
   });
 
+  it("O-UI-4 (L7) falha global do lote nunca derruba a tela: o hook devolve um mapa vazio, sem lançar", async () => {
+    responder = async () => {
+      throw new Error("down");
+    };
+    const { wrapper } = setup();
+    const seen: number[] = [];
+    const { result } = renderHook(
+      () => {
+        const m = usePropertyCovers(["a", "b"]);
+        seen.push(m.size);
+        return m;
+      },
+      { wrapper },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    await flush();
+    expect(result.current.get("a") ?? null).toBeNull();
+    expect(result.current.get("b") ?? null).toBeNull();
+    expect(Math.max(...seen)).toBe(0);
+  });
+
   describe("isolamento no primeiro render da nova chave", () => {
     const tagged = (tag: string) => async (ids: string[]) =>
       ids.map((id) => ({

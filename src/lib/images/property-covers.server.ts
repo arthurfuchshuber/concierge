@@ -10,7 +10,9 @@
  */
 import { CoverBatchFailure, strictCovers, type CoverOptions } from "./cover-continuity.server";
 import {
+  callerFromAdminAudit,
   callerFromSession,
+  type CallerContext,
   resolvePropertyImages,
   type ImageResolverPorts,
   type ResolvedImage,
@@ -27,6 +29,62 @@ export class CoverRequestError extends Error {
 }
 
 export type PropertyCover = { propertyId: string; cover: ResolvedImage | null };
+
+/**
+ * L7: contexto da conta pedida pelo painel (`accountOwnerId`). O servidor decide a audiência; o cliente só sugere a conta.
+ *  - ausente ou igual ao usuário → `team` (como sempre);
+ *  - conta de outra pessoa onde o usuário é MEMBRO ATIVO → `team` (nunca escala);
+ *  - conta de outra pessoa, usuário NÃO é membro: exige papel admin do SaaS → `admin_audit`; sem papel → `deny`.
+ * Erro em qualquer verificação lança (falha GLOBAL, não vira sucesso de nulos).
+ */
+export type CoverScope = {
+  requestedOwnerId: string | null | undefined;
+  isActiveMember(ownerId: string, userId: string): Promise<boolean>;
+  /**
+   * Limite de frequência NO SERVIDOR da audiência admin_audit, por administrador + conta auditada.
+   * Obrigatório: sem esta porta, o pedido de admin_audit é negado (fail-closed). Excedido = capas nulas,
+   * sem assinar URL e sem gravar auditoria.
+   */
+  allowAdminAudit(adminUserId: string, accountOwnerId: string): boolean;
+  /** Uma linha por lote; melhor esforço. Nunca recebe URL, token nem caminho de arquivo. */
+  audit?(entry: AuditCoverEntry): Promise<void>;
+};
+
+export type AuditCoverEntry = {
+  adminUserId: string;
+  accountOwnerId: string;
+  count: number;
+  resolved: number;
+  result: "ok" | "partial" | "failed";
+  purpose: "calendario_ocupacao";
+};
+
+export type CoverAudience =
+  | { audience: "team"; caller: CallerContext | null }
+  | { audience: "admin_audit"; caller: CallerContext | null; accountOwnerId: string }
+  | { audience: "deny" };
+
+export async function resolveCoverAudience(
+  userId: string,
+  scope: CoverScope | undefined,
+  ports: Pick<ImageResolverPorts, "hasAdminRole">,
+): Promise<CoverAudience> {
+  const requested = scope?.requestedOwnerId;
+  if (!scope || !requested || requested === userId)
+    return { audience: "team", caller: callerFromSession(userId) };
+  try {
+    if (await scope.isActiveMember(requested, userId))
+      return { audience: "team", caller: callerFromSession(userId) };
+    if ((await ports.hasAdminRole(userId)) !== true) return { audience: "deny" };
+  } catch {
+    throw new CoverBatchFailure("validação da conta falhou");
+  }
+  return {
+    audience: "admin_audit",
+    caller: callerFromAdminAudit(userId, requested),
+    accountOwnerId: requested,
+  };
+}
 
 /** Valida o pedido: lista de textos não vazios, no máximo 50; repetidos são unificados, mantendo a ordem. */
 export function validateCoverIds(ids: unknown): string[] {
@@ -46,9 +104,21 @@ export async function resolvePropertyCovers(
   userId: string,
   ports: ImageResolverPorts,
   opts: Pick<CoverOptions, "timeoutMs"> = {},
+  scope?: CoverScope,
 ): Promise<PropertyCover[]> {
   const ids = validateCoverIds(rawIds);
-  const caller = callerFromSession(userId);
+  const decided = await resolveCoverAudience(userId, scope, ports);
+  if (decided.audience === "deny") return ids.map((propertyId) => ({ propertyId, cover: null }));
+  if (decided.audience === "admin_audit") {
+    let allowed = false;
+    try {
+      allowed = scope?.allowAdminAudit?.(userId, decided.accountOwnerId) === true;
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) return ids.map((propertyId) => ({ propertyId, cover: null }));
+  }
+  const caller = decided.caller;
   const cover = (resolve: () => Promise<readonly unknown[]>) =>
     strictCovers(ids.length, resolve, { supabaseOrigin: ports.supabaseOrigin, ...opts });
   if (caller === null) return ids.map((propertyId) => ({ propertyId, cover: null }));
@@ -73,24 +143,50 @@ export async function resolvePropertyCovers(
     },
   };
 
-  const covers = await cover(async () => {
-    let loadFailures = 0;
-    const heroes = await Promise.all(
-      ids.map(async (id) => {
-        try {
-          return (await memo.loadProperty(id))?.hero_image_url ?? null;
-        } catch {
-          loadFailures += 1;
-          return null;
-        }
-      }),
-    );
-    if (ids.length > 0 && loadFailures === ids.length)
-      throw new CoverBatchFailure("leitura dos imóveis falhou");
-    const requests = ids.map((id, i) => ({ propertyId: id, imageReference: heroes[i] ?? null }));
-    const out = await resolvePropertyImages(requests, "team", caller, memo);
-    if (signFailed) throw new CoverBatchFailure("assinatura das capas falhou");
-    return out;
-  });
-  return ids.map((propertyId, i) => ({ propertyId, cover: covers[i] ?? null }));
+  const writeAudit = async (resolved: number, result: AuditCoverEntry["result"]) => {
+    if (decided.audience !== "admin_audit" || !scope?.audit) return;
+    try {
+      await scope.audit({
+        adminUserId: userId,
+        accountOwnerId: decided.accountOwnerId,
+        count: ids.length,
+        resolved,
+        result,
+        purpose: "calendario_ocupacao",
+      });
+    } catch {
+      /* silent — a auditoria é melhor esforço e nunca derruba a capa */
+      console.warn("[property-covers] falha ao gravar a auditoria do lote admin_audit");
+    }
+  };
+
+  let covers: (ResolvedImage | null)[];
+  try {
+    covers = await cover(async () => {
+      let loadFailures = 0;
+      const heroes = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            return (await memo.loadProperty(id))?.hero_image_url ?? null;
+          } catch {
+            loadFailures += 1;
+            return null;
+          }
+        }),
+      );
+      if (ids.length > 0 && loadFailures === ids.length)
+        throw new CoverBatchFailure("leitura dos imóveis falhou");
+      const requests = ids.map((id, i) => ({ propertyId: id, imageReference: heroes[i] ?? null }));
+      const out = await resolvePropertyImages(requests, decided.audience, caller, memo);
+      if (signFailed) throw new CoverBatchFailure("assinatura das capas falhou");
+      return out;
+    });
+  } catch (e) {
+    await writeAudit(0, "failed");
+    throw e;
+  }
+  const result = ids.map((propertyId, i) => ({ propertyId, cover: covers[i] ?? null }));
+  const resolved = result.filter((r) => r.cover !== null).length;
+  await writeAudit(resolved, resolved === result.length ? "ok" : "partial");
+  return result;
 }
