@@ -49,14 +49,15 @@ function deps(opts: { approve?: boolean; owned?: string[] } = {}) {
       eq: () => b,
       in: () => b,
       maybeSingle: async () => ({ data: table === "guest_ai_human_decisions" ? decision : table === "properties" ? { id: "p1", owner_id: "dono", city: "Foz" } : null }),
-      insert: async (r: Record<string, unknown>) => (audits.push(r), { error: null }),
+      // M7.5.10: como no banco real, a sessão não tem INSERT em audit_logs (RLS) e o supabase-js devolve { error }
+      insert: async () => ({ error: { message: "new row violates row-level security policy for table \"audit_logs\"" } }),
       then: (res: (v: unknown) => unknown) => res({ data: (opts.owned ?? []).map((id) => ({ id })), error: null }),
     };
     return b;
   };
   const d: ConsolidateDeps = {
     db: { from: q },
-    admin: {},
+    admin: { from: (t: string) => ({ insert: async (r: Record<string, unknown>) => (t === "audit_logs" && audits.push(r), { error: null }) }) },
     requireChat: async () => undefined,
     canApprove: async () => opts.approve !== false,
     propose: async (c) => (proposed.push(c.propertyId), { ok: true, id: `e-${c.propertyId}` }),

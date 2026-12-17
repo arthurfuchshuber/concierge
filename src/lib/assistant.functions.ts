@@ -211,17 +211,16 @@ export const recordAssistantAction = createServerFn({ method: "POST" })
       .update({ updated_at: new Date().toISOString() })
       .eq("id", data.threadId);
     // Não-repúdio (GOVERNANCE.md, Pilar 2): ação confirmada pela pessoa fica na trilha com o usuário logado.
-    try {
-      await db.from("audit_logs").insert({
-        user_id: context.userId,
-        action: "assistant_action_executed",
-        entity_type: "assistant_thread",
-        entity_id: data.threadId,
-        metadata: { label: data.label },
-      });
-    } catch {
-      /* auditoria nunca derruba a conversa */
-    }
+    // M7.5.10: `audit_logs` só aceita INSERT do service role (RLS); com a sessão da pessoa a linha era recusada em
+    // silêncio. O gravador central grava pelo service role DEPOIS da ação autorizada e nunca derruba a conversa.
+    const { writeAuditLog } = await import("@/lib/audit-log.server");
+    await writeAuditLog("assistente", {
+      user_id: context.userId,
+      action: "assistant_action_executed",
+      table_name: "assistant_thread",
+      record_id: data.threadId,
+      metadata: { label: data.label },
+    });
     return { ok: true };
   });
 

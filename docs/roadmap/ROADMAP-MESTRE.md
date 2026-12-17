@@ -360,7 +360,7 @@ Regras do lote:
 | M7.5.7 | GUEST-MULTI-RESERVATION-CONTINUITY-01, GUEST-DATE-CHANGE-GOVERNANCE-01, GUEST-CALENDAR-OWNERSHIP-01, GUEST-UX-REPETITION, GUEST-CONVERSATION-CONTINUITY | G | não iniciado |
 | M7.5.8 | Caso F./Studio 101 (credenciais, alerta ativo depois de respondido, resposta rápida programada fora de hora) | G | não iniciado |
 | M7.5.9 | Operational AI: integridade de leituras, truncamento, permissões e continuidade | O | não iniciado |
-| M7.5.10 | OPS-AUTHORITY-360 e AUDIT-NONREPUDIATION | O | não iniciado |
+| M7.5.10 | OPS-AUTHORITY-360 e AUDIT-NONREPUDIATION | O | em andamento (AUDIT-NONREPUDIATION: as 5 gravações em `audit_logs` que usavam a sessão da pessoa, recusadas em silêncio pela RLS, passam pelo gravador central no service role; limite diário de imagens passa a contar pelo service role, falha = recusa; PR #__PR__. OPS-AUTHORITY-360 em seguida) |
 
 **7.6 — Consumo de fatos comerciais e políticas pelas duas IAs (novo, 16/12)**
 

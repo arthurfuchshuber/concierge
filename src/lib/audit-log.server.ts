@@ -83,3 +83,34 @@ export async function writeAuditLog(
     return false;
   }
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type CountClient = { from: (t: string) => any };
+
+/**
+ * Quantas linhas de uma ação a PRÓPRIA pessoa tem na trilha numa janela recente (M7.5.10, 17/12/2026). Lê pelo
+ * service role porque a política de leitura de `audit_logs` é só de admin: com a sessão de quem não é admin a
+ * contagem seria sempre 0. `userId` vem sempre do servidor. Erro, contagem ausente ou exceção ⇒ `null` (quem usa
+ * para limitar deve recusar). Uso: limite diário de imagens do Assistente.
+ */
+export async function countRecentAuditActions(
+  userId: string,
+  action: string,
+  windowMs: number,
+  client?: CountClient,
+  nowMs: number = Date.now(),
+): Promise<number | null> {
+  try {
+    const db: CountClient =
+      client ?? ((await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as CountClient);
+    const { count, error } = await db
+      .from("audit_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("action", action)
+      .gte("created_at", new Date(nowMs - windowMs).toISOString());
+    return error || typeof count !== "number" ? null : count;
+  } catch {
+    return null;
+  }
+}

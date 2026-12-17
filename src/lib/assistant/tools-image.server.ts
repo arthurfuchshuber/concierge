@@ -11,6 +11,12 @@ import type { AssistantToolContext } from "./tools.server";
 
 export const DEFAULT_IMAGE_MODEL = "openai/gpt-image-2.5-sunburst";
 export const IMAGE_DAILY_LIMIT = 20;
+export const IMAGE_AUDIT_ACTION = "assistant_image_generated";
+
+// LIMITE DIÁRIO DE IMAGENS (M7.5.10, 17/12/2026): a contagem lê `audit_logs` pelo gravador central
+// (`countRecentAuditActions`, service role, `user_id` do servidor). Com a sessão da pessoa a contagem era sempre 0 (a
+// política de leitura é só de admin) e a gravação era recusada (sem INSERT para a sessão): o limite nunca disparava.
+// Contagem indisponível ⇒ a ferramenta recusa (fail-closed): o limite protege custo.
 
 const SIZES = { quadrada: "1024x1024", paisagem: "1536x1024", retrato: "1024x1536" } as const;
 
@@ -87,15 +93,12 @@ export function buildImageAssistantTools(ctx: AssistantToolContext): AgentTool[]
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const sb = ctx.supabase as any;
 
-        // limite diário por pessoa (a trilha de auditoria é a contagem)
-        const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-        const { count } = await sb
-          .from("audit_logs")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", ctx.userId)
-          .eq("action", "assistant_image_generated")
-          .gte("created_at", since);
-        if ((count ?? 0) >= IMAGE_DAILY_LIMIT)
+        // limite diário por pessoa (a trilha de auditoria é a contagem, lida pelo service role)
+        const { countRecentAuditActions } = await import("@/lib/audit-log.server");
+        const used = await countRecentAuditActions(ctx.userId, IMAGE_AUDIT_ACTION, 24 * 3600_000);
+        if (used === null)
+          return { erro: "Não consegui consultar o limite diário de imagens agora. Tente de novo em instantes." };
+        if (used >= IMAGE_DAILY_LIMIT)
           return {
             erro: `Limite de ${IMAGE_DAILY_LIMIT} imagens por dia atingido para este acesso. Tente de novo amanhã.`,
           };
@@ -186,17 +189,15 @@ export function buildImageAssistantTools(ctx: AssistantToolContext): AgentTool[]
         const { data: signed } = await st.createSignedUrl(path, 7 * 24 * 3600);
         if (!signed?.signedUrl)
           return { erro: "A imagem foi gerada, mas não consegui criar o link." };
-        try {
-          await sb.from("audit_logs").insert({
-            user_id: ctx.userId,
-            action: "assistant_image_generated",
-            entity_type: "assistant_image",
-            entity_id: path,
-            metadata: { model, prompt: prompt.slice(0, 200) },
-          });
-        } catch {
-          /* auditoria nunca derruba a entrega */
-        }
+        // gravador central (service role): a sessão da pessoa não tem INSERT em `audit_logs` (M7.5.10)
+        const { writeAuditLog } = await import("@/lib/audit-log.server");
+        await writeAuditLog("assistente-imagem", {
+          user_id: ctx.userId,
+          action: IMAGE_AUDIT_ACTION,
+          table_name: "assistant_image",
+          record_id: path,
+          metadata: { model, prompt: prompt.slice(0, 200) },
+        });
         return { link: signed.signedUrl, validoPor: "7 dias", modelo: model };
       },
     },

@@ -1,0 +1,101 @@
+/**
+ * M7.5.10 · AUDIT-NONREPUDIATION (17/12/2026). Em produção `audit_logs` tem RLS ligada e só a política de SELECT de
+ * admin: INSERT com a sessão da pessoa é recusado, e o supabase-js devolve `{ error }` sem lançar. Quatro lugares
+ * gravavam com a sessão dentro de `try/catch` e perdiam a trilha sempre, em silêncio; o limite diário de imagens
+ * contava essas linhas (com a sessão) e por isso nunca disparava. Oráculo:
+ *  1. nenhuma gravação em `audit_logs` fora do gravador central (service role) e do dossiê (já no service role);
+ *  2. a consolidação de decisão grava pelo admin mesmo com a sessão recusando (teste em guest-ai-decision-rule.test.ts);
+ *  3. a contagem do limite de imagens lê pelo gravador central (service role), filtra pessoa e ação, e falha ⇒ null;
+ *  4. a gravação do gravador central confere `{ error }` e nunca lança.
+ */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+import { countRecentAuditActions, writeAuditLog } from "@/lib/audit-log.server";
+import { IMAGE_AUDIT_ACTION, IMAGE_DAILY_LIMIT } from "@/lib/assistant/tools-image.server";
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (name === "node_modules" || name === "__tests__" || name === "generated") continue;
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p);
+  }
+  return out;
+}
+
+describe("1) gravações em audit_logs só pelo service role", () => {
+  it("nenhum INSERT direto em audit_logs fora do gravador central e do dossiê", () => {
+    const allowed = new Set(["src/lib/audit-log.server.ts", "src/lib/guest-ai-learning/dossier.server.ts"]);
+    const offenders = walk("src").filter((f) => {
+      const rel = relative(".", f);
+      if (allowed.has(rel)) return false;
+      return /from\(\s*["']audit_logs["']\s*\)\s*\.(insert|upsert|update|delete)\(/.test(readFileSync(f, "utf8"));
+    });
+    expect(offenders).toEqual([]);
+  });
+  it("os 4 lugares corrigidos usam o gravador central", () => {
+    for (const f of ["src/lib/assistant.functions.ts", "src/lib/assistant-run.server.ts", "src/lib/guest-ai-decision-rule.server.ts", "src/lib/assistant/tools-image.server.ts"])
+      expect(readFileSync(f, "utf8"), f).toMatch(/writeAuditLog\(/);
+    expect(readFileSync("src/lib/guest-ai-decision-rule.server.ts", "utf8")).toMatch(/await audit\(deps\.admin, /);
+  });
+});
+
+// cliente falso de contagem: registra os filtros e devolve o que o teste mandar
+function countClient(result: { count?: number | null; error?: unknown } | "throw") {
+  const seen: Array<[string, unknown]> = [];
+  const b: Record<string, unknown> = {
+    select: (_c: string, o: unknown) => (seen.push(["select", o]), b),
+    eq: (k: string, v: unknown) => (seen.push([k, v]), b),
+    gte: (k: string, v: unknown) => {
+      seen.push([k, v]);
+      if (result === "throw") throw new Error("rede");
+      return Promise.resolve({ count: result.count ?? null, error: result.error ?? null });
+    },
+  };
+  return { seen, client: { from: (t: string) => (seen.push(["from", t]), b) } };
+}
+
+describe("3) limite diário de imagens", () => {
+  const NOW = Date.parse("2026-12-17T12:00:00Z");
+  it("conta só as imagens da própria pessoa nas últimas 24 h, pelo cliente do servidor", async () => {
+    const c = countClient({ count: IMAGE_DAILY_LIMIT });
+    expect(await countRecentAuditActions("u1", IMAGE_AUDIT_ACTION, 24 * 3600_000, c.client, NOW)).toBe(IMAGE_DAILY_LIMIT);
+    expect(c.seen).toEqual([
+      ["from", "audit_logs"],
+      ["select", { count: "exact", head: true }],
+      ["user_id", "u1"],
+      ["action", IMAGE_AUDIT_ACTION],
+      ["created_at", "2026-12-16T12:00:00.000Z"],
+    ]);
+  });
+  it("erro do banco, contagem ausente ou exceção ⇒ null (a ferramenta recusa)", async () => {
+    expect(await countRecentAuditActions("u1", IMAGE_AUDIT_ACTION, 24 * 3600_000, countClient({ error: { message: "x" } }).client, NOW)).toBeNull();
+    expect(await countRecentAuditActions("u1", IMAGE_AUDIT_ACTION, 24 * 3600_000, countClient({ count: null }).client, NOW)).toBeNull();
+    expect(await countRecentAuditActions("u1", IMAGE_AUDIT_ACTION, 24 * 3600_000, countClient("throw").client, NOW)).toBeNull();
+  });
+  it("a ferramenta recusa quando a contagem falha e quando chega ao limite", () => {
+    const src = readFileSync("src/lib/assistant/tools-image.server.ts", "utf8");
+    expect(src).toMatch(/if \(used === null\)\s*return \{ erro:/);
+    expect(src).toMatch(/if \(used >= IMAGE_DAILY_LIMIT\)/);
+    expect(src).not.toMatch(/sb\s*\.from\("audit_logs"\)/);
+  });
+});
+
+describe("4) gravador central", () => {
+  it("recusa do banco ({ error }) vira false, sem lançar; sucesso vira true com as colunas reais", async () => {
+    const rows: unknown[] = [];
+    const rls = { from: () => ({ insert: async () => ({ error: { message: "row-level security" } }) }) };
+    const ok = { from: () => ({ insert: async (r: unknown) => (rows.push(r), { error: null }) }) };
+    const row = { action: "assistant_action_executed", user_id: "u1", table_name: "assistant_thread", record_id: "t1", metadata: { label: "x" } };
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      expect(await writeAuditLog("t", row, rls)).toBe(false);
+    } finally {
+      console.warn = warn;
+    }
+    expect(await writeAuditLog("t", row, ok)).toBe(true);
+    expect(rows).toEqual([{ action: "assistant_action_executed", user_id: "u1", entity_type: "assistant_thread", entity_id: "t1", metadata: { label: "x" } }]);
+  });
+});
