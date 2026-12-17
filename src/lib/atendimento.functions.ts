@@ -74,6 +74,10 @@ export const runCountHandoffQueues = createServerOnlyFn(async (data: ReturnType<
     try {
       const { supabase, userId } = context;
       const accountId = await accountScope(supabase, userId, data.accountOwnerId);
+      const { assertFeature } = await import("@/lib/plan-guard.server");
+      const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+      await assertFeature(supabase, userId, "humanHandoff", { ownerId: accountId });
+      await requireMemberPermission(supabase, userId, accountId, "chat_view");
       const { data: props } = await supabase.from("properties").select("id").eq("owner_id", accountId);
       const ids = ((props ?? []) as Array<{ id: string }>).map((p) => String(p.id));
       if (ids.length === 0) return empty;

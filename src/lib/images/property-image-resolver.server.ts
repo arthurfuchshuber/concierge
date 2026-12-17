@@ -17,7 +17,8 @@
  * - `og_image` é rejeitada neste PR (a rota OG terá PR próprio).
  */
 
-export type ImageAudience = "team" | "admin_panel" | "public_guide" | "og_image" | "integration";
+export type ImageAudience =
+  "team" | "admin_panel" | "admin_audit" | "public_guide" | "og_image" | "integration";
 
 export const IMAGE_BUCKET = "property-images";
 export const MAX_PATH_BYTES = 1024;
@@ -27,6 +28,7 @@ export const IMAGE_TTL_SECONDS: Readonly<Record<Exclude<ImageAudience, "og_image
   Object.freeze({
     team: 900,
     admin_panel: 900,
+    admin_audit: 900,
     public_guide: 3600,
     integration: 900,
   });
@@ -37,6 +39,7 @@ export const CACHE_SAFETY_MS = 60_000;
 type CallerData =
   | { readonly kind: "user"; readonly userId: string }
   | { readonly kind: "guest_guide"; readonly slug: string }
+  | { readonly kind: "admin_audit"; readonly userId: string; readonly accountOwnerId: string }
   | {
       readonly kind: "mcp";
       readonly onBehalfOf: { readonly kind: "user"; readonly userId: string };
@@ -59,6 +62,12 @@ function snapshot(data: CallerData): CallerData {
       return Object.freeze({ kind: "user", userId: data.userId });
     case "guest_guide":
       return Object.freeze({ kind: "guest_guide", slug: data.slug });
+    case "admin_audit":
+      return Object.freeze({
+        kind: "admin_audit",
+        userId: data.userId,
+        accountOwnerId: data.accountOwnerId,
+      });
     case "mcp":
       return Object.freeze({
         kind: "mcp",
@@ -77,6 +86,17 @@ function trust(data: CallerData): CallerContext {
 export function callerFromSession(userId: string): CallerContext | null {
   if (typeof userId !== "string" || userId.length === 0) return null;
   return trust({ kind: "user", userId });
+}
+
+/**
+ * Administrador do SaaS AUDITANDO uma conta (modo auditoria, L7). Só pode ser criada no servidor, DEPOIS de
+ * autenticar, confirmar o papel administrativo e validar a conta-alvo (`resolveCoverAudience`). A audiência
+ * `admin_audit` só autoriza imóveis cujo dono é exatamente `accountOwnerId` e reconsulta o papel a cada decisão.
+ */
+export function callerFromAdminAudit(userId: string, accountOwnerId: string): CallerContext | null {
+  if (typeof userId !== "string" || userId.length === 0) return null;
+  if (typeof accountOwnerId !== "string" || accountOwnerId.length === 0) return null;
+  return trust({ kind: "admin_audit", userId, accountOwnerId });
 }
 
 /** Hóspede no guia público: o slug vem da rota do servidor. */
@@ -243,6 +263,7 @@ function trustedIdentity(caller: unknown): CallerData | null {
 const SUPPORTED: ReadonlySet<ImageAudience> = new Set([
   "team",
   "admin_panel",
+  "admin_audit",
   "public_guide",
   "integration",
 ]);
@@ -276,6 +297,12 @@ async function authorize(
     }
     case "admin_panel": {
       if (caller.kind !== "user") return false;
+      return (await ports.hasAdminRole(caller.userId)) === true;
+    }
+    case "admin_audit": {
+      if (caller.kind !== "admin_audit") return false;
+      if (property.owner_id !== caller.accountOwnerId) return false;
+      // O papel é reconsultado a cada decisão (por imóvel), nunca herdado do contexto.
       return (await ports.hasAdminRole(caller.userId)) === true;
     }
     case "public_guide": {

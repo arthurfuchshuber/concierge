@@ -245,6 +245,8 @@ import type {
 } from "@/lib/tasks-types";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { useHasSession } from "@/hooks/useHasSession";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
+import { baseCoverId, coverIdsOf } from "@/lib/images/cover-ids";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { ConfirmActionDialog } from "@/components/permissions/ConfirmActionDialog";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
@@ -6569,8 +6571,6 @@ function OccupancyPanel({
     ownerName?: string | null;
     ownerPhone?: string | null;
     ownerPhoneCountry?: string | null;
-    /** Foto de capa do imóvel — a prévia que abre no nome. */
-    heroImageUrl?: string | null;
   }>;
   stays: Array<{
     reservationId?: string | null;
@@ -7760,6 +7760,11 @@ function OccupancyPanel({
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownProperties, byProperty, textTokens]);
+  /* CAPAS (H5.2, Onda 1, PR 1D): a prévia do nome pede as capas à consulta própria, só dos imóveis exibidos
+     (linha de anúncio gêmeo usa a capa do imóvel base). Sem capa (ausente, falha, vencida, ainda carregando) a
+     prévia não abre e o resto do calendário não muda. */
+  const coverIds = useMemo(() => coverIdsOf(shownProperties), [shownProperties]);
+  const covers = usePropertyCovers(coverIds);
   const list = useWholeCardsMaxHeight(`${shownProperties.length}:${loading}:${dayW}`, 8);
 
   // ROLAGEM EM UM EIXO SÓ (pedido explícito, 17/10/2026: "o calendário não
@@ -8306,7 +8311,7 @@ function OccupancyPanel({
                                   <PropertyPhotoPeek
                                     id={p.id}
                                     name={p.name}
-                                    photo={p.heroImageUrl ?? null}
+                                    photo={covers.get(baseCoverId(p.id))?.url ?? null}
                                     activeId={activePhotoPeekId}
                                     onActiveChange={setActivePhotoPeekId}
                                   >
