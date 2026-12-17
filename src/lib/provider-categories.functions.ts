@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { ProviderCategory } from "@/lib/provider-categories.server";
@@ -9,7 +10,10 @@ export type { ProviderCategory };
  * partir daí o usuário pode renomear, excluir ou criar novas livremente. */
 export const listProviderCategories = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<ProviderCategory[]> => {
+  .handler(async ({ context }) => runListProviderCategories(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListProviderCategories(_data: undefined, context: ScreenContext): Promise<ProviderCategory[]> {
     const { DEFAULT_PROVIDER_CATEGORIES, resolveAccountOwnerId } = await import(
       "@/lib/provider-categories.server"
     );
@@ -33,20 +37,24 @@ export const listProviderCategories = createServerFn({ method: "GET" })
       .eq("account_owner_id", accountId)
       .order("label");
     return (seeded ?? []) as ProviderCategory[];
-  });
+  }
+
 
 /** Cria ou renomeia uma categoria de serviço. */
-export const saveProviderCategory = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseSaveProviderCategory = (i: unknown) =>
     z
       .object({
         id: z.string().uuid().optional().nullable(),
         label: z.string().trim().min(2).max(60),
       })
-      .parse(i),
-  )
-  .handler(async ({ data, context }): Promise<ProviderCategory> => {
+      .parse(i);
+export const saveProviderCategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseSaveProviderCategory)
+  .handler(async ({ data, context }) => runSaveProviderCategory(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSaveProviderCategory(data: ReturnType<typeof parseSaveProviderCategory>, context: ScreenContext): Promise<ProviderCategory> {
     const { resolveAccountOwnerId, slugifyCategory } = await import(
       "@/lib/provider-categories.server"
     );
@@ -74,13 +82,18 @@ export const saveProviderCategory = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error("Já existe uma categoria com esse nome.");
     return row as ProviderCategory;
-  });
+  }
+
 
 /** Exclui uma categoria de serviço da conta. */
+export const parseDeleteProviderCategory = (i: unknown) => z.object({ id: z.string().uuid() }).parse(i);
 export const deleteProviderCategory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseDeleteProviderCategory)
+  .handler(async ({ data, context }) => runDeleteProviderCategory(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeleteProviderCategory(data: ReturnType<typeof parseDeleteProviderCategory>, context: ScreenContext) {
     const { resolveAccountOwnerId } = await import("@/lib/provider-categories.server");
     const { supabase, userId } = context;
     const accountId = await resolveAccountOwnerId(supabase, userId);
@@ -91,4 +104,5 @@ export const deleteProviderCategory = createServerFn({ method: "POST" })
       .eq("account_owner_id", accountId);
     if (error) throw new Error("Não foi possível excluir a categoria.");
     return { ok: true };
-  });
+  }
+

@@ -1,4 +1,5 @@
 import { mustChangePasswordFromMetadata, PASSWORD_CHANGE_REQUIRED_MESSAGE } from "@/lib/password-change-gate";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { createServerFn } from "@tanstack/react-start";
 import { carryServerRoutes, type StoredRouteRow } from "@/lib/route-distance";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -692,10 +693,14 @@ export const bulkUpdateProperties = createServerFn({ method: "POST" })
     return { updated: updatedSet.size };
   });
 
+export const parseGetMyProperty = (i: unknown) => z.object({ id: z.string().uuid() }).parse(i);
 export const getMyProperty = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetMyProperty)
+  .handler(async ({ data, context }) => runGetMyProperty(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runGetMyProperty(data: ReturnType<typeof parseGetMyProperty>, context: ScreenContext) {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "imoveis.editor.read", { propertyId: data.id });
     const { retryDbResult, safeDbError } = await import("@/lib/db-errors.server");
@@ -725,7 +730,8 @@ export const getMyProperty = createServerFn({ method: "POST" })
       faqs: faqs.data ?? [],
       checkout: checkout.data ?? [],
     };
-  });
+  }
+
 
 const SavePropertyInput = z.object({
   // Imóveis só nascem pela conexão com o Airbnb (já com o guia digital):
@@ -766,9 +772,7 @@ const SavePropertyInput = z.object({
   }).optional().nullable(),
 });
 
-export const upsertProperty = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => {
+export const parseUpsertProperty = (i: unknown) => {
     const r = SavePropertyInput.safeParse(i);
     if (r.success) return r.data;
     const issue = r.error.issues[0];
@@ -780,8 +784,14 @@ export const upsertProperty = createServerFn({ method: "POST" })
       : path[0] === "manual" && typeof path[1] === "number" ? `no item nº ${path[1] + 1} do manual`
       : "em um dos campos";
     throw new Error(`Não foi possível salvar: há um valor inválido ${where}. Confira e tente de novo.`);
-  })
-  .handler(async ({ data, context }) => {
+  };
+export const upsertProperty = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseUpsertProperty)
+  .handler(async ({ data, context }) => runUpsertProperty(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUpsertProperty(data: ReturnType<typeof parseUpsertProperty>, context: ScreenContext) {
     const { supabase, userId } = context;
     // Resultado do envio ao Airbnb (o Airbnb é a fonte da verdade do anúncio).
     let airbnbSync: { ok: boolean; errors: string[] } | undefined;
@@ -1074,7 +1084,8 @@ export const upsertProperty = createServerFn({ method: "POST" })
     if (want("checkout")) await replaceChild("property_checkout_items", data.checkout as unknown as Record<string, unknown>[]);
 
     return { id, airbnb: airbnbSync };
-  });
+  }
+
 
 /**
  * Transferência DELIBERADA do proprietário (property_owners) de um imóvel —
@@ -1083,15 +1094,18 @@ export const upsertProperty = createServerFn({ method: "POST" })
  * normal (tela do imóvel, popup de edição rápida) — só este endpoint, com
  * confirmação explícita, pode mudar o vínculo. Registra em audit_logs.
  */
-export const transferPropertyOwner = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseTransferPropertyOwner = (i: unknown) =>
     z.object({
       propertyId: z.string().uuid(),
       newOwnerContactId: z.string().uuid(),
-    }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+    }).parse(i);
+export const transferPropertyOwner = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseTransferPropertyOwner)
+  .handler(async ({ data, context }) => runTransferPropertyOwner(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runTransferPropertyOwner(data: ReturnType<typeof parseTransferPropertyOwner>, context: ScreenContext) {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "imoveis.editor.write", { propertyId: data.propertyId });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1161,21 +1175,25 @@ export const transferPropertyOwner = createServerFn({ method: "POST" })
     }
 
     return { ok: true };
-  });
+  }
+
 
 // ---- COPY CITY RECS TO OTHER PROPERTIES --------------------------------
 // Copia recomendações "Pela cidade" (scope=city) de um imóvel para outros
 // imóveis do mesmo usuário. Substitui apenas as recs de scope "city" nos
 // destinos, mantendo as "nearby" intactas.
-export const copyCityRecsToProperties = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseCopyCityRecsToProperties = (i: unknown) =>
     z.object({
       sourcePropertyId: z.string().uuid(),
       targetPropertyIds: z.array(z.string().uuid()).min(1).max(50),
-    }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+    }).parse(i);
+export const copyCityRecsToProperties = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseCopyCityRecsToProperties)
+  .handler(async ({ data, context }) => runCopyCityRecsToProperties(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runCopyCityRecsToProperties(data: ReturnType<typeof parseCopyCityRecsToProperties>, context: ScreenContext) {
     // Usa supabaseAdmin para garantir permissão de leitura/escrita
     // em property_recommendations de outros imóveis do mesmo dono.
     // O cliente RLS do usuário (context.supabase) pode não ter acesso
@@ -1252,4 +1270,5 @@ export const copyCityRecsToProperties = createServerFn({ method: "POST" })
     }
 
     return { copied, total: targets.length };
-  });
+  }
+

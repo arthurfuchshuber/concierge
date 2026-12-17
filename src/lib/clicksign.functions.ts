@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -160,10 +161,14 @@ export const saveMyClicksignConfig = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const parseDisconnectMyClicksign = (raw: unknown) => z.object({ purge: z.boolean().default(false) }).parse(raw ?? {});
 export const disconnectMyClicksign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) => z.object({ purge: z.boolean().default(false) }).parse(raw ?? {}))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseDisconnectMyClicksign)
+  .handler(async ({ data, context }) => runDisconnectMyClicksign(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDisconnectMyClicksign(data: ReturnType<typeof parseDisconnectMyClicksign>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "integracoes.write", {});
@@ -225,7 +230,8 @@ export const disconnectMyClicksign = createServerFn({ method: "POST" })
       metadata: { purge: data.purge },
     });
     return { ok: true, purged: data.purge };
-  });
+  }
+
 
 const SYNC_INPUT = z.object({
   // Quando true, aplica a data do ClickSign mesmo em cadastros cuja "Início
@@ -844,10 +850,14 @@ const REFRESH_STAKEHOLDER_DATA_INPUT = z.object({
   overwriteContractStart: z.boolean().default(false),
 });
 
+export const parseRefreshClicksignStakeholderData = (raw: unknown) => REFRESH_STAKEHOLDER_DATA_INPUT.parse(raw ?? {});
 export const refreshClicksignStakeholderData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) => REFRESH_STAKEHOLDER_DATA_INPUT.parse(raw ?? {}))
-  .handler(async ({ context, data }) => {
+  .inputValidator(parseRefreshClicksignStakeholderData)
+  .handler(async ({ data, context }) => runRefreshClicksignStakeholderData(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runRefreshClicksignStakeholderData(data: ReturnType<typeof parseRefreshClicksignStakeholderData>, context: ScreenContext) {
     const { supabase, userId } = context;
 
     const { data: docs } = await supabase
@@ -936,7 +946,8 @@ export const refreshClicksignStakeholderData = createServerFn({ method: "POST" }
       contractStartConflicts,
       withAnySignedDoc,
     };
-  });
+  }
+
 
 /** Security: ClickSign document keys are UUIDs; anything else never reaches the ClickSign API. */
 function safeClicksignKey(key: unknown): string {

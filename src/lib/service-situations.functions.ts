@@ -7,6 +7,7 @@
 //  2) prestador: quem entra como prestador (e não é o dono da conta) só vê os
 //     serviços em que ele consta como "quem resolveu".
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
@@ -53,10 +54,14 @@ function toSituation(r: { id: string; name: string; detail: string | null }): Se
 
 // ----- Lista (para o "+" e para resolver nomes) -----
 
+export const parseListServiceSituations = (i: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {});
 export const listServiceSituations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {}))
-  .handler(async ({ data, context }): Promise<{ situations: ServiceSituation[] }> => {
+  .inputValidator(parseListServiceSituations)
+  .handler(async ({ data, context }) => runListServiceSituations(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListServiceSituations(data: ReturnType<typeof parseListServiceSituations>, context: ScreenContext): Promise<{ situations: ServiceSituation[] }> {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
     const { data: rows, error } = await db
@@ -75,7 +80,8 @@ export const listServiceSituations = createServerFn({ method: "GET" })
     return {
       situations: [...system, ...((rows ?? []) as Array<{ id: string; name: string; detail: string | null }>).map(toSituation)],
     };
-  });
+  }
+
 
 // ----- Criar / editar / excluir (só as do usuário) -----
 
@@ -100,10 +106,14 @@ async function assertNameFree(db: AnyClient, owner: string, name: string, except
   if (clash) throw new Error("Já existe uma situação com esse nome.");
 }
 
+export const parseCreateServiceSituation = (i: unknown) => SituationInput.parse(i);
 export const createServiceSituation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => SituationInput.parse(i))
-  .handler(async ({ data, context }): Promise<ServiceSituation> => {
+  .inputValidator(parseCreateServiceSituation)
+  .handler(async ({ data, context }) => runCreateServiceSituation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runCreateServiceSituation(data: ReturnType<typeof parseCreateServiceSituation>, context: ScreenContext): Promise<ServiceSituation> {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
     const name = titleCaseSituation(data.name);
@@ -120,12 +130,17 @@ export const createServiceSituation = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
     return toSituation(row as { id: string; name: string; detail: string | null });
-  });
+  }
 
+
+export const parseUpdateServiceSituation = (i: unknown) => SituationInput.extend({ id: z.string().uuid() }).parse(i);
 export const updateServiceSituation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => SituationInput.extend({ id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }): Promise<ServiceSituation> => {
+  .inputValidator(parseUpdateServiceSituation)
+  .handler(async ({ data, context }) => runUpdateServiceSituation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUpdateServiceSituation(data: ReturnType<typeof parseUpdateServiceSituation>, context: ScreenContext): Promise<ServiceSituation> {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
     const name = titleCaseSituation(data.name);
@@ -140,18 +155,22 @@ export const updateServiceSituation = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
     return toSituation(row as { id: string; name: string; detail: string | null });
-  });
+  }
+
 
 /**
  * Exclusão "mole": a linha fica (deleted_at) para o histórico continuar
  * mostrando o nome nos serviços já registrados; só some das listas.
  */
+export const parseDeleteServiceSituation = (i: unknown) =>
+    z.object({ ownerId: z.string().uuid().nullable().optional(), id: z.string().uuid() }).parse(i);
 export const deleteServiceSituation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ ownerId: z.string().uuid().nullable().optional(), id: z.string().uuid() }).parse(i),
-  )
-  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+  .inputValidator(parseDeleteServiceSituation)
+  .handler(async ({ data, context }) => runDeleteServiceSituation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeleteServiceSituation(data: ReturnType<typeof parseDeleteServiceSituation>, context: ScreenContext): Promise<{ ok: true }> {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
     const { error } = await db
@@ -161,7 +180,8 @@ export const deleteServiceSituation = createServerFn({ method: "POST" })
       .eq("account_owner_id", owner);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+
 
 // ----- Estatísticas dos Serviços Extras -----
 
@@ -196,10 +216,14 @@ export type ExtrasStats = {
   names: Record<string, string>;
 };
 
+export const parseGetServiceExtras = (i: unknown) => ExtrasInput.parse(i ?? {});
 export const getServiceExtras = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ExtrasInput.parse(i ?? {}))
-  .handler(async ({ data, context }): Promise<ExtrasStats> => {
+  .inputValidator(parseGetServiceExtras)
+  .handler(async ({ data, context }) => runGetServiceExtras(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runGetServiceExtras(data: ReturnType<typeof parseGetServiceExtras>, context: ScreenContext): Promise<ExtrasStats> {
     const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
     const db = context.supabase as unknown as AnyClient;
     let propIds = await accessiblePropertyIds(context.supabase as never, data.ownerId ?? null, context.userId);
@@ -414,7 +438,8 @@ export const getServiceExtras = createServerFn({ method: "GET" })
       })
       .sort((a, b) => (b.concludedAt ?? "").localeCompare(a.concludedAt ?? ""));
     return { items, names };
-  });
+  }
+
 
 // ----- Novo serviço (trilha completa do "+", 23/10/2026) -----
 
@@ -446,10 +471,14 @@ const CreateServiceInput = z.object({
  * recebeu "Aprovar limpeza completa") — quem faz o serviço não cria a própria
  * cobrança. Quem não tem a permissão continua com o registro simples.
  */
+export const parseCreateServiceRecord = (i: unknown) => CreateServiceInput.parse(i);
 export const createServiceRecord = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => CreateServiceInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ id: string; situationName: string; groupId: string | null }> => {
+  .inputValidator(parseCreateServiceRecord)
+  .handler(async ({ data, context }) => runCreateServiceRecord(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runCreateServiceRecord(data: ReturnType<typeof parseCreateServiceRecord>, context: ScreenContext): Promise<{ id: string; situationName: string; groupId: string | null }> {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
 
@@ -577,7 +606,8 @@ export const createServiceRecord = createServerFn({ method: "POST" })
       new_data: data as Record<string, unknown>,
     });
     return { id: taskId, situationName, groupId };
-  });
+  }
+
 
 const ROLE_LABELS: Record<string, string> = {
   limpeza: "Limpeza",

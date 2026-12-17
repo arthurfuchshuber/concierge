@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { PlanFeatures } from "@/lib/billing/plan";
@@ -169,10 +170,14 @@ export const PERMISSION_FEATURE: Record<MemberPermission, keyof PlanFeatures | n
 // Owner lists team members + full permission matrix
 const ScopeInput = z.object({ accountOwnerId: z.string().uuid().optional() }).optional();
 
+export const parseListMemberPermissions = (i: unknown) => ScopeInput.parse(i) ?? {};
 export const listMemberPermissions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ScopeInput.parse(i) ?? {})
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListMemberPermissions)
+  .handler(async ({ data, context }) => runListMemberPermissions(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListMemberPermissions(data: ReturnType<typeof parseListMemberPermissions>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -215,7 +220,8 @@ export const listMemberPermissions = createServerFn({ method: "GET" })
     }
 
     return { members: members ?? [], profiles, matrix, defaults: DEFAULTS };
-  });
+  }
+
 
 const UpdateInput = z.object({
   accountOwnerId: z.string().uuid().optional(),
@@ -224,10 +230,14 @@ const UpdateInput = z.object({
   granted: z.boolean(),
 });
 
+export const parseUpdateMemberPermission = (i: unknown) => UpdateInput.parse(i);
 export const updateMemberPermission = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => UpdateInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseUpdateMemberPermission)
+  .handler(async ({ data, context }) => runUpdateMemberPermission(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUpdateMemberPermission(data: ReturnType<typeof parseUpdateMemberPermission>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data.accountOwnerId ?? null);
@@ -332,7 +342,8 @@ export const updateMemberPermission = createServerFn({ method: "POST" })
     }
 
     return { ok: true };
-  });
+  }
+
 
 // Any signed-in user: what can I do inside a given account?
 const MyPermsInput = z.object({ ownerId: z.string().uuid() });

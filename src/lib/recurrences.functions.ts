@@ -2,6 +2,7 @@
 // A série (`task_recurrences`) gera UMA pendência por vez em `tasks` (recurrence_id); concluída ou
 // pulada, a próxima nasce na leitura seguinte. Sem cron: toda leitura de série "materializa" o que venceu.
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import {
@@ -241,10 +242,14 @@ const CreateInput = z.object({
   seriesKey: z.string().uuid().optional(),
 });
 
+export const parseCreateRecurrences = (i: unknown) => CreateInput.parse(i);
 export const createRecurrences = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => CreateInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ ids: string[] }> => {
+  .inputValidator(parseCreateRecurrences)
+  .handler(async ({ data, context }) => runCreateRecurrences(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runCreateRecurrences(data: ReturnType<typeof parseCreateRecurrences>, context: ScreenContext): Promise<{ ids: string[] }> {
     const db = context.supabase as unknown as AnyClient;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountOwnerId = await resolveAuthorizedAccountOwnerId(context.supabase as never, context.userId, null);
@@ -274,7 +279,8 @@ export const createRecurrences = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     await materializeDue(db, context.userId, data.propertyIds);
     return { ids: ((ins ?? []) as Array<{ id: string }>).map((r) => r.id) };
-  });
+  }
+
 
 export type RecurrenceOccurrence = {
   /** task id; null quando é só a previsão da série. */
@@ -312,10 +318,14 @@ const ListInput = z.object({
   includeEnded: z.boolean().optional(),
 });
 
+export const parseListRecurrences = (i: unknown) => ListInput.parse(i ?? {});
 export const listRecurrences = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ListInput.parse(i ?? {}))
-  .handler(async ({ data, context }): Promise<{ series: RecurrenceSummary[] }> => {
+  .inputValidator(parseListRecurrences)
+  .handler(async ({ data, context }) => runListRecurrences(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListRecurrences(data: ReturnType<typeof parseListRecurrences>, context: ScreenContext): Promise<{ series: RecurrenceSummary[] }> {
     const db = context.supabase as unknown as AnyClient;
     const ids = data.propertyIds ?? (data.propertyId ? [data.propertyId] : undefined);
     await materializeDue(db, context.userId, ids);
@@ -394,7 +404,8 @@ export const listRecurrences = createServerFn({ method: "GET" })
       };
     });
     return { series: out };
-  });
+  }
+
 
 const UpdateInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("pause"), id: z.string().uuid() }),
@@ -412,10 +423,14 @@ const UpdateInput = z.discriminatedUnion("action", [
   }),
 ]);
 
+export const parseUpdateRecurrence = (i: unknown) => UpdateInput.parse(i);
 export const updateRecurrence = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => UpdateInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+  .inputValidator(parseUpdateRecurrence)
+  .handler(async ({ data, context }) => runUpdateRecurrence(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUpdateRecurrence(data: ReturnType<typeof parseUpdateRecurrence>, context: ScreenContext): Promise<{ ok: true }> {
     const db = context.supabase as unknown as AnyClient;
     const today = todayISO();
     const { data: cur, error: e0 } = await db.from("task_recurrences").select(COLS).eq("id", data.id).single();
@@ -455,15 +470,20 @@ export const updateRecurrence = createServerFn({ method: "POST" })
     }
     await materializeDue(db, context.userId, [s.property_id]);
     return { ok: true };
-  });
+  }
+
 
 const SkipInput = z.object({ taskId: z.string().uuid(), reason: z.string().trim().max(200).optional() });
 
 /** "Pular" uma ocorrência: sai da fila, vira "Pulada" no histórico e a próxima nasce na janela. */
+export const parseSkipRecurrenceOccurrence = (i: unknown) => SkipInput.parse(i);
 export const skipRecurrenceOccurrence = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => SkipInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+  .inputValidator(parseSkipRecurrenceOccurrence)
+  .handler(async ({ data, context }) => runSkipRecurrenceOccurrence(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSkipRecurrenceOccurrence(data: ReturnType<typeof parseSkipRecurrenceOccurrence>, context: ScreenContext): Promise<{ ok: true }> {
     const db = context.supabase as unknown as AnyClient;
     const { data: t, error: e0 } = await db.from("tasks").select("id, recurrence_id, property_id").eq("id", data.taskId).single();
     const row = t as { recurrence_id: string | null; property_id: string | null } | null;
@@ -475,7 +495,8 @@ export const skipRecurrenceOccurrence = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (row.property_id) await materializeDue(db, context.userId, [row.property_id]);
     return { ok: true };
-  });
+  }
+
 
 const CheckoutDaysInput = z.object({
   propertyIds: z.array(z.string().uuid()).min(1).max(100),

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { createClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
@@ -662,10 +663,14 @@ export const deleteSigmaFaq = createServerFn({ method: "POST" })
   });
 
 // ============== USER — ACTIVATE/DEACTIVATE on own property ==============
+export const parseGetMyPropertySigmaState = (i: unknown) => z.object({ property_id: z.string().uuid() }).parse(i);
 export const getMyPropertySigmaState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ property_id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetMyPropertySigmaState)
+  .handler(async ({ data, context }) => runGetMyPropertySigmaState(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runGetMyPropertySigmaState(data: ReturnType<typeof parseGetMyPropertySigmaState>, context: ScreenContext) {
     const { data: prop } = await context.supabase
       .from("properties")
       .select("id, city, sigma_pack_city_key, sigma_pack_activated_at")
@@ -700,14 +705,18 @@ export const getMyPropertySigmaState = createServerFn({ method: "POST" })
       available_pack: pack ?? null,
       counts,
     };
-  });
+  }
 
+
+export const parseActivateSigmaPackOnProperty = (i: unknown) =>
+    z.object({ property_id: z.string().uuid(), city_key: z.string() }).parse(i);
 export const activateSigmaPackOnProperty = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ property_id: z.string().uuid(), city_key: z.string() }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseActivateSigmaPackOnProperty)
+  .handler(async ({ data, context }) => runActivateSigmaPackOnProperty(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runActivateSigmaPackOnProperty(data: ReturnType<typeof parseActivateSigmaPackOnProperty>, context: ScreenContext) {
     // Verifica permissão de EDIÇÃO via RLS (update sem efeito como usuário),
     // não só leitura, antes da escrita privilegiada.
     const { data: prop, error: propErr } = await context.supabase
@@ -724,12 +733,17 @@ export const activateSigmaPackOnProperty = createServerFn({ method: "POST" })
     if (editErr || !editable || editable.length === 0) throw new Error("Sem permissão para editar este imóvel.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return applySigmaPackToPropertyInternal(supabaseAdmin, data.property_id, data.city_key);
-  });
+  }
 
+
+export const parseDeactivateSigmaPackOnProperty = (i: unknown) => z.object({ property_id: z.string().uuid() }).parse(i);
 export const deactivateSigmaPackOnProperty = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ property_id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseDeactivateSigmaPackOnProperty)
+  .handler(async ({ data, context }) => runDeactivateSigmaPackOnProperty(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeactivateSigmaPackOnProperty(data: ReturnType<typeof parseDeactivateSigmaPackOnProperty>, context: ScreenContext) {
     const { data: prop } = await context.supabase
       .from("properties")
       .select("id, sigma_pack_snapshot")
@@ -767,7 +781,8 @@ export const deactivateSigmaPackOnProperty = createServerFn({ method: "POST" })
 
 
     return { ok: true };
-  });
+  }
+
 
 // ============== ADMIN — SAVE CURRENT GUIDE AS A SIGMA PACK ==============
 // Snapshots the property's city_references (city scope) + marketplace_links + property_faqs

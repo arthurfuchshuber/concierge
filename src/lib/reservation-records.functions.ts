@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isPendingCategory } from "@/lib/record-pending";
@@ -174,10 +175,14 @@ export type ReservationRecord = {
  * Lista, em ordem cronológica, TODOS os registros de uma reserva — não
  * importa em qual card/status cada um foi criado.
  */
+export const parseListReservationRecords = (i: unknown) => TargetInput.parse(i);
 export const listReservationRecords = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => TargetInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListReservationRecords)
+  .handler(async ({ data, context }) => runListReservationRecords(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListReservationRecords(data: ReturnType<typeof parseListReservationRecords>, context: ScreenContext) {
     const supabase = context.supabase as unknown as AnyClient;
     const orParts: string[] = [];
     if (data.logId) orParts.push(`log_id.eq.${data.logId}`);
@@ -252,7 +257,8 @@ export const listReservationRecords = createServerFn({ method: "GET" })
       taskStatus: r.task_id ? (taskStatusById.get(r.task_id) ?? null) : null,
     }));
     return { records: out };
-  });
+  }
+
 
 /**
  * NOME DO REGISTRO (pedido explícito, 10/09/2026): as 10 primeiras letras do
@@ -484,9 +490,7 @@ const SituationMedia = z.object({
   durationMs: z.number().int().nonnegative().optional().nullable(),
 });
 
-export const createRecordSituation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+export const parseCreateRecordSituation = (input: unknown) =>
     z
       .object({
         propertyId: z.string().uuid(),
@@ -540,9 +544,14 @@ export const createRecordSituation = createServerFn({ method: "POST" })
         }
         return v;
       })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(input);
+export const createRecordSituation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseCreateRecordSituation)
+  .handler(async ({ data, context }) => runCreateRecordSituation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runCreateRecordSituation(data: ReturnType<typeof parseCreateRecordSituation>, context: ScreenContext) {
     const supabase = context.supabase as unknown as AnyClient;
 
     // Mesma checagem de caminho do anexo avulso, para cada mídia.
@@ -664,7 +673,8 @@ export const createRecordSituation = createServerFn({ method: "POST" })
       throw new Error(error.message);
     }
     return { ok: true, taskCreated: !!taskId, taskId, fileName, groupId };
-  });
+  }
+
 
 /**
  * "DESFAZER" de uma situação registrada (17/09/2026): tira a situação
@@ -817,18 +827,21 @@ export const appendSituationMedia = createServerFn({ method: "POST" })
  * está no banco. O título da pendência acompanha, senão o Kanban continua
  * dizendo "Dano/incidente registrado" para sempre.
  */
-export const updateRecordText = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+export const parseUpdateRecordText = (input: unknown) =>
     z
       .object({
         id: z.string().uuid(),
         title: z.string().trim().max(RECORD_TITLE_MAX),
         description: z.string().trim().max(4000).optional().nullable(),
       })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(input);
+export const updateRecordText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseUpdateRecordText)
+  .handler(async ({ data, context }) => runUpdateRecordText(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUpdateRecordText(data: ReturnType<typeof parseUpdateRecordText>, context: ScreenContext) {
     const supabase = context.supabase as unknown as AnyClient;
     const { data: row, error: readErr } = await supabase
       .from("reservation_records")
@@ -866,7 +879,8 @@ export const updateRecordText = createServerFn({ method: "POST" })
         .eq("id", r.task_id);
     }
     return { ok: true };
-  });
+  }
+
 
 /**
  * DITADO nos campos de título e descrição — o prestador fala, vira texto.
@@ -1068,9 +1082,7 @@ type RemovedTask = Record<string, string | number | boolean | null>;
  * política de RLS que barre em silêncio vira erro na tela, não um registro
  * que "volta sozinho".
  */
-export const deleteReservationRecord = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id?: string; ids?: string[]; keepFile?: boolean }) =>
+export const parseDeleteReservationRecord = (input: { id?: string; ids?: string[]; keepFile?: boolean }) =>
     z
       .object({
         id: z.string().uuid().optional(),
@@ -1079,9 +1091,14 @@ export const deleteReservationRecord = createServerFn({ method: "POST" })
         keepFile: z.boolean().optional(),
       })
       .refine((v) => !!v.id || (v.ids?.length ?? 0) > 0, "Informe o registro.")
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(input);
+export const deleteReservationRecord = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseDeleteReservationRecord)
+  .handler(async ({ data, context }) => runDeleteReservationRecord(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeleteReservationRecord(data: ReturnType<typeof parseDeleteReservationRecord>, context: ScreenContext) {
     const supabase = context.supabase as unknown as AnyClient;
     const wanted = Array.from(new Set([...(data.id ? [data.id] : []), ...(data.ids ?? [])]));
 
@@ -1217,7 +1234,8 @@ export const deleteReservationRecord = createServerFn({ method: "POST" })
       removed,
       removedTasks,
     };
-  });
+  }
+
 
 /** "Desfazer" da exclusão: as mesmas linhas, com os mesmos ids, de volta — e,
  *  se a pendência tiver ido junto, ela volta antes (o registro aponta para
@@ -1395,10 +1413,7 @@ function emptyCounts(): Record<RecordCategory, number> {
   return { forgotten: 0, cleaning: 0, damage: 0, incident: 0, cleaning_audit: 0, maintenance: 0, other: 0 };
 }
 
-export const listAccountRecords = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (i: unknown) =>
+export const parseListAccountRecords = (i: unknown) =>
       z
         .object({
           ownerId: z.string().uuid().nullable().optional(),
@@ -1420,9 +1435,14 @@ export const listAccountRecords = createServerFn({ method: "GET" })
           propertyIds: z.array(z.string().uuid()).max(500).nullable().optional(),
         })
         .optional()
-        .parse(i) ?? {},
-  )
-  .handler(async ({ data, context }): Promise<AccountRecordsResult> => {
+        .parse(i) ?? {};
+export const listAccountRecords = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseListAccountRecords)
+  .handler(async ({ data, context }) => runListAccountRecords(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListAccountRecords(data: ReturnType<typeof parseListAccountRecords>, context: ScreenContext): Promise<AccountRecordsResult> {
     const supabase = context.supabase as unknown as AnyClient;
     const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
     const accessible = await accessiblePropertyIds(
@@ -1836,7 +1856,8 @@ export const listAccountRecords = createServerFn({ method: "GET" })
       truncated: all.length >= ACCOUNT_RECORDS_SCAN_LIMIT,
       bounds,
     };
-  });
+  }
+
 
 /* ───────────────────────── "+ REGISTRO" (05/10/2026) ─────────────────────────
  *

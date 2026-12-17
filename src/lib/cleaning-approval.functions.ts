@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -80,10 +81,14 @@ const ListInput = z.object({
   propertyIds: z.array(z.string().uuid()).optional(),
 });
 
+export const parseListCleaningApprovals = (i: unknown) => ListInput.parse(i ?? {});
 export const listCleaningApprovals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ListInput.parse(i ?? {}))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListCleaningApprovals)
+  .handler(async ({ data, context }) => runListCleaningApprovals(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListCleaningApprovals(data: ReturnType<typeof parseListCleaningApprovals>, context: ScreenContext) {
     const tenantId = await resolveTenantId(context.supabase, context.userId, data.ownerId);
     const canApprove = await userCanApproveCleaning(context.userId, tenantId);
 
@@ -201,7 +206,8 @@ export const listCleaningApprovals = createServerFn({ method: "GET" })
       };
     });
     return { canApprove, items };
-  });
+  }
+
 
 const DecideInput = z.object({
   id: z.string().uuid(),
@@ -249,10 +255,14 @@ async function loadDecisionRow(
   return r;
 }
 
+export const parseDecideCleaningApproval = (i: unknown) => DecideInput.parse(i);
 export const decideCleaningApproval = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => DecideInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseDecideCleaningApproval)
+  .handler(async ({ data, context }) => runDecideCleaningApproval(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDecideCleaningApproval(data: ReturnType<typeof parseDecideCleaningApproval>, context: ScreenContext) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const r = await loadDecisionRow(context, data.id, data.ownerId);
     if (r.cleaning_approval_status !== "pending" || r.cleaning_type !== "completa") {
@@ -295,7 +305,8 @@ export const decideCleaningApproval = createServerFn({ method: "POST" })
       .eq("cleaning_approval_status", "pending");
     if (upErr) throw new Error(upErr.message);
     return { ok: true, status: "rejected" as const };
-  });
+  }
+
 
 /**
  * DESFAZER a decisão (botão "Desfazer", 5s — pedido explícito, 17/09/2026).
@@ -307,10 +318,14 @@ const UndoInput = z.object({
   ownerId: z.string().uuid().nullable().optional(),
 });
 
+export const parseUndoCleaningDecision = (i: unknown) => UndoInput.parse(i);
 export const undoCleaningDecision = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => UndoInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseUndoCleaningDecision)
+  .handler(async ({ data, context }) => runUndoCleaningDecision(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUndoCleaningDecision(data: ReturnType<typeof parseUndoCleaningDecision>, context: ScreenContext) {
     const r = await loadDecisionRow(context, data.id, data.ownerId);
     if (r.cleaning_approval_status === "pending") return { ok: true };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -336,4 +351,5 @@ export const undoCleaningDecision = createServerFn({ method: "POST" })
       .in("cleaning_approval_status", ["approved", "rejected"]);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+

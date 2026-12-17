@@ -7,6 +7,7 @@
  * registro é da conta e do alcance da chave. Toda escrita vai para a trilha de auditoria, sem conteúdo.
  */
 import type { ApiCaller, ApiDb } from "./auth.server";
+import { isSecretLabel } from "./listing-fields";
 import { ApiInputError, ApiNotFoundError, ApiRuleError } from "./handler.server";
 import { apiAccessFieldDef } from "./property-fields";
 import {
@@ -150,10 +151,33 @@ export async function sendConversationMessage(db: ApiDb, caller: ApiCaller, visi
 
 // ---------------------------------- Dados de acesso do imóvel ----------------------------------
 
+const MANUAL_ACCESS_ONLY = "Por aqui só entram linhas de acesso (senha, código, fechadura, PIN, Wi-Fi, cofre ou alarme). Para as demais, use /properties/{id}/fields.";
+
+function accessText(value: unknown): string {
+  if (value != null && (typeof value !== "string" || value.length > 4000)) throw new ApiInputError('O campo "value" deve ser um texto de até 4000 caracteres.');
+  return (value as string | null) ?? "";
+}
+
+/** A linha de acesso criada à mão existe neste imóvel? (o mesmo 404 para o que não existe e o que não é de acesso) */
+async function manualAccessRow(db: ApiDb, propertyId: string, field: string) {
+  const [row] = (await readAccessFields(db, propertyId, field)).filter((f) => f.field === field && "custom" in f);
+  if (!row) throw new ApiNotFoundError("Dado de acesso não encontrado.");
+  return row;
+}
+
 /** Altera UM dado de acesso pela rotina do Dossiê. A trilha guarda só o nome do campo, nunca a senha ou o código. */
 export async function updateAccessField(db: ApiDb, caller: ApiCaller, visible: string[], propertyId: string, input: { field: unknown; value: unknown }) {
   if (!visible.includes(propertyId)) throw new ApiNotFoundError("Imóvel não encontrado.");
   if (typeof input.field !== "string" || !input.field) throw new ApiInputError('Informe o campo em "field".');
+  const { runSavePlaybookRow } = await import("@/lib/playbook.functions");
+  if (input.field.startsWith("custom:")) {
+    const field = input.field;
+    await manualAccessRow(db, propertyId, field);
+    const value = accessText(input.value);
+    await guarded(() => runSavePlaybookRow({ propertyId, rowId: field, value }, { supabase: db, userId: caller.ownerId }));
+    await audit(caller, "property_access_update", propertyId, { metadata: { propertyId, field } }, "properties");
+    return manualAccessRow(db, propertyId, field);
+  }
   const def = apiAccessFieldDef(input.field);
   if (!def) throw new ApiInputError(`O campo "${input.field}" não é um dado de acesso editável.`);
   let value: string;
@@ -161,14 +185,34 @@ export async function updateAccessField(db: ApiDb, caller: ApiCaller, visible: s
     if (typeof input.value !== "boolean") throw new ApiInputError('O campo "value" deve ser true ou false.');
     value = input.value ? "true" : "false";
   } else {
-    if (input.value != null && (typeof input.value !== "string" || input.value.length > 4000)) throw new ApiInputError('O campo "value" deve ser um texto de até 4000 caracteres.');
-    value = (input.value as string | null) ?? "";
+    value = accessText(input.value);
   }
-  const { runSavePlaybookRow } = await import("@/lib/playbook.functions");
   await guarded(() => runSavePlaybookRow({ propertyId, rowId: `f:${def.key}`, value }, { supabase: db, userId: caller.ownerId }));
   await audit(caller, "property_access_update", propertyId, { metadata: { propertyId, field: def.key } }, "properties");
   const [field] = await readAccessFields(db, propertyId, def.key);
   return field;
+}
+
+/** Cria uma linha de acesso à mão no Dossiê ("Adicionar campo" da tela), sempre restrita a quem tem reserva ativa. */
+export async function addAccessField(db: ApiDb, caller: ApiCaller, visible: string[], propertyId: string, input: { label: string; value: unknown; section: number }) {
+  if (!visible.includes(propertyId)) throw new ApiNotFoundError("Imóvel não encontrado.");
+  if (!isSecretLabel(input.label)) throw new ApiRuleError(MANUAL_ACCESS_ONLY);
+  const { runAddPlaybookRow } = await import("@/lib/playbook.functions");
+  const res = await guarded(() => runAddPlaybookRow({ propertyId, section: input.section, label: input.label, value: accessText(input.value), audience: "G" }, { supabase: db, userId: caller.ownerId }));
+  await audit(caller, "property_access_create", propertyId, { metadata: { propertyId, field: res.rowId } }, "properties");
+  return manualAccessRow(db, propertyId, res.rowId);
+}
+
+/** Exclui uma linha de acesso criada à mão. Os campos de acesso do catálogo não se excluem: limpe o valor. */
+export async function removeAccessField(db: ApiDb, caller: ApiCaller, visible: string[], propertyId: string, field: unknown) {
+  if (!visible.includes(propertyId)) throw new ApiNotFoundError("Imóvel não encontrado.");
+  if (typeof field !== "string" || !field) throw new ApiInputError('Informe o campo em "field".');
+  if (!field.startsWith("custom:")) throw new ApiRuleError("Este campo de acesso não é excluído: envie o valor vazio para limpar.");
+  await manualAccessRow(db, propertyId, field);
+  const { runDeletePlaybookRow } = await import("@/lib/playbook.functions");
+  await guarded(() => runDeletePlaybookRow({ propertyId, rowId: field }, { supabase: db, userId: caller.ownerId }));
+  await audit(caller, "property_access_delete", propertyId, { metadata: { propertyId, field } }, "properties");
+  return { field, removed: true };
 }
 
 /** Lê do corpo do pedido só os campos de cadastro conhecidos; `null` limpa o campo, ausente mantém. */

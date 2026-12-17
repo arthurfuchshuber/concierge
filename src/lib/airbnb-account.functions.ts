@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { isSyncAlertAccount } from "@/lib/sync-alert-accounts";
@@ -291,10 +292,14 @@ async function loadInventory(
   return { connected: true, listings: out };
 }
 
+export const parseListAirbnbAccountListings = (i: unknown) => WithChannel.parse(i);
 export const listAirbnbAccountListings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => WithChannel.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListAirbnbAccountListings)
+  .handler(async ({ data, context }) => runListAirbnbAccountListings(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListAirbnbAccountListings(data: ReturnType<typeof parseListAirbnbAccountListings>, context: ScreenContext) {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
     const inv = await loadInventory(admin, accountId, data.channelId, data.live === true);
     // Membro com imóveis atribuídos só vê os anúncios desses imóveis.
@@ -310,19 +315,25 @@ export const listAirbnbAccountListings = createServerFn({ method: "GET" })
         l.propertyId ? visible.has(l.propertyId) : seesAll,
       ),
     };
-  });
+  }
+
 
 /** Contas do Airbnb conectadas à conta do sistema (com quantos anúncios têm e quantos já foram importados). */
+export const parseListAirbnbAccounts = (i: unknown) => Base.parse(i);
 export const listAirbnbAccounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Base.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListAirbnbAccounts)
+  .handler(async ({ data, context }) => runListAirbnbAccounts(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListAirbnbAccounts(data: ReturnType<typeof parseListAirbnbAccounts>, context: ScreenContext) {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
     const { listAccounts } = await import("@/lib/airbnb-accounts.server");
     const { hasMemberPermission } = await import("@/lib/member-permissions.server");
     const claim = await hasMemberPermission(context.supabase as never, context.userId, accountId, "clients_manage");
     return listAccounts(admin, accountId, claim);
-  });
+  }
+
 
 /** "Conectar conta": devolve o endereço do IFrame da Channex onde a pessoa autoriza o Airbnb. */
 export const startAirbnbConnect = createServerFn({ method: "POST" })
@@ -790,12 +801,15 @@ export const listSyncDismissedProperties = createServerFn({ method: "GET" })
  * "Não sincronizar este imóvel" (e Desfazer): dispensa o imóvel do aviso obrigatório e do alerta de
  * imóveis sem sincronização. Não arquiva nem apaga nada; `dismissed: false` volta ao normal.
  */
+export const parseSetPropertySyncDismissed = (i: unknown) =>
+    Base.extend({ propertyId: z.string().uuid(), dismissed: z.boolean() }).parse(i);
 export const setPropertySyncDismissed = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    Base.extend({ propertyId: z.string().uuid(), dismissed: z.boolean() }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSetPropertySyncDismissed)
+  .handler(async ({ data, context }) => runSetPropertySyncDismissed(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSetPropertySyncDismissed(data: ReturnType<typeof parseSetPropertySyncDismissed>, context: ScreenContext) {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "stakeholders.vinculo-imovel", { propertyId: data.propertyId });
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
@@ -806,7 +820,8 @@ export const setPropertySyncDismissed = createServerFn({ method: "POST" })
       .eq("owner_id", accountId);
     if (error) throw new Error(error.message);
     return { ok: true as const };
-  });
+  }
+
 
 /**
  * Sincroniza um imóvel JÁ EXISTENTE (sem integração) com um anúncio do Airbnb.
@@ -890,12 +905,15 @@ export const syncAirbnbPair = createServerFn({ method: "POST" })
   });
 
 /** Chavinha: ativar (volta a sincronizar e liga o chat) ou desativar (para de sincronizar, desliga o chat, mantém os dados). */
+export const parseSetAirbnbListingActive = (i: unknown) =>
+    Base.extend({ propertyId: z.string().uuid(), active: z.boolean() }).parse(i);
 export const setAirbnbListingActive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    Base.extend({ propertyId: z.string().uuid(), active: z.boolean() }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSetAirbnbListingActive)
+  .handler(async ({ data, context }) => runSetAirbnbListingActive(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSetAirbnbListingActive(data: ReturnType<typeof parseSetAirbnbListingActive>, context: ScreenContext) {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
     const visible = await visiblePropertyIds(context.supabase as never, accountId);
     if (!visible.has(data.propertyId)) throw new Error("Acesso negado a este imóvel.");
@@ -933,7 +951,8 @@ export const setAirbnbListingActive = createServerFn({ method: "POST" })
     });
     const chat = await enableChat(admin, data.propertyId);
     return { ok: true, chatPending: !chat.ok };
-  });
+  }
+
 
 /** "Tentar ativar o chat de novo": repete a ativação do app Messages de um anúncio pendente. */
 export const retryAirbnbChat = createServerFn({ method: "POST" })
@@ -962,10 +981,14 @@ export const retryAirbnbChat = createServerFn({ method: "POST" })
  * integralmente nome, horários, capacidade, descrição, comodidades e fatos da IA do imóvel.
  * Nunca envia ARI/preço.
  */
+export const parseRefreshListingFromAirbnb = (i: unknown) => Base.extend({ propertyId: z.string().uuid() }).parse(i);
 export const refreshListingFromAirbnb = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Base.extend({ propertyId: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseRefreshListingFromAirbnb)
+  .handler(async ({ data, context }) => runRefreshListingFromAirbnb(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runRefreshListingFromAirbnb(data: ReturnType<typeof parseRefreshListingFromAirbnb>, context: ScreenContext) {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "imoveis.editor.write", { propertyId: data.propertyId });
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
@@ -986,4 +1009,5 @@ export const refreshListingFromAirbnb = createServerFn({ method: "POST" })
       ownerId: accountId,
     });
     return { ok: true as const, title: r.title, facts: r.facts };
-  });
+  }
+

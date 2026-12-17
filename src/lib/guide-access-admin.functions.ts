@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -60,10 +61,14 @@ async function signGuestDocs<T extends { guest_documents: unknown; property_id?:
   });
 }
 
+export const parseListGuideAccessLogs = (i: unknown) => ListInput.parse(i);
 export const listGuideAccessLogs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ListInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListGuideAccessLogs)
+  .handler(async ({ data, context }) => runListGuideAccessLogs(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListGuideAccessLogs(data: ReturnType<typeof parseListGuideAccessLogs>, context: ScreenContext) {
     const { data: prop, error: propErr } = await context.supabase
       .from("properties")
       .select("id, name, owner_id, portaria_email")
@@ -105,7 +110,8 @@ export const listGuideAccessLogs = createServerFn({ method: "GET" })
       },
       logs: signedLogs,
     };
-  });
+  }
+
 
 /** Acima disto a leitura dos formulários de hóspedes vira `data.bulk_read` na auditoria (Fase 48). */
 export const GUEST_FORMS_BULK_READ_THRESHOLD = 50;
@@ -124,12 +130,15 @@ async function requireGuestFormsReader(supabase: unknown, userId: string, accoun
 
 // Lista todos os formulários de acesso preenchidos por hóspedes,
 // agregando todas as propriedades do anfitrião (owner) atual.
+export const parseListOwnerGuestForms = (i: unknown) =>
+    z.object({ accountOwnerId: z.string().uuid().optional().nullable() }).parse(i ?? {});
 export const listOwnerGuestForms = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ accountOwnerId: z.string().uuid().optional().nullable() }).parse(i ?? {}),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListOwnerGuestForms)
+  .handler(async ({ data, context }) => runListOwnerGuestForms(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListOwnerGuestForms(data: ReturnType<typeof parseListOwnerGuestForms>, context: ScreenContext) {
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(
       context.supabase,
@@ -235,17 +244,22 @@ export const listOwnerGuestForms = createServerFn({ method: "GET" })
         portaria_email: (p as { portaria_email: string | null }).portaria_email ?? null,
       })),
     };
-  });
+  }
+
 
 const SavePortariaEmail = z.object({
   propertyId: z.string().uuid(),
   email: z.string().trim().email().max(320).or(z.literal("")),
 });
 
+export const parseSavePortariaEmail = (i: unknown) => SavePortariaEmail.parse(i);
 export const savePortariaEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => SavePortariaEmail.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSavePortariaEmail)
+  .handler(async ({ data, context }) => runSavePortariaEmail(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSavePortariaEmail(data: ReturnType<typeof parseSavePortariaEmail>, context: ScreenContext) {
     const { data: prop, error: propErr } = await context.supabase
       .from("properties")
       .select("id, owner_id")
@@ -260,4 +274,5 @@ export const savePortariaEmail = createServerFn({ method: "POST" })
       .eq("id", data.propertyId);
     if (error) throw error;
     return { ok: true as const };
-  });
+  }
+

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -44,10 +45,14 @@ const ALIAS_INPUT = z.object({
  * todo evento/documento com esse e-mail, domínio, documento ou nome cai
  * automaticamente na timeline do proprietário/prestador escolhido.
  */
+export const parseSaveStakeholderAlias = (raw: unknown) => ALIAS_INPUT.parse(raw);
 export const saveStakeholderAlias = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) => ALIAS_INPUT.parse(raw))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSaveStakeholderAlias)
+  .handler(async ({ data, context }) => runSaveStakeholderAlias(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSaveStakeholderAlias(data: ReturnType<typeof parseSaveStakeholderAlias>, context: ScreenContext) {
     const { supabase, userId } = context;
     const value = data.aliasValue.toLowerCase().trim();
     const { error } = await supabase.from("stakeholder_link_aliases").upsert(
@@ -64,13 +69,18 @@ export const saveStakeholderAlias = createServerFn({ method: "POST" })
     );
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+
 
 /** Remove um vínculo aprendido. */
+export const parseDeleteStakeholderAlias = (raw: unknown) => z.object({ aliasKind: z.string(), aliasValue: z.string() }).parse(raw);
 export const deleteStakeholderAlias = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) => z.object({ aliasKind: z.string(), aliasValue: z.string() }).parse(raw))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseDeleteStakeholderAlias)
+  .handler(async ({ data, context }) => runDeleteStakeholderAlias(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeleteStakeholderAlias(data: ReturnType<typeof parseDeleteStakeholderAlias>, context: ScreenContext) {
     const { supabase, userId } = context;
     await supabase
       .from("stakeholder_link_aliases")
@@ -79,4 +89,5 @@ export const deleteStakeholderAlias = createServerFn({ method: "POST" })
       .eq("alias_kind", data.aliasKind)
       .eq("alias_value", data.aliasValue.toLowerCase().trim());
     return { ok: true };
-  });
+  }
+

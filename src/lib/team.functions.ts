@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { inviteResendDue } from "@/lib/invite-resend";
@@ -6,10 +7,14 @@ import { inviteResendDue } from "@/lib/invite-resend";
 // Members of my account (I'm the owner)
 const ScopeInput = z.object({ accountOwnerId: z.string().uuid().optional() }).optional();
 
+export const parseListMyTeam = (i: unknown) => ScopeInput.parse(i) ?? {};
 export const listMyTeam = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ScopeInput.parse(i) ?? {})
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListMyTeam)
+  .handler(async ({ data, context }) => runListMyTeam(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListMyTeam(data: ReturnType<typeof parseListMyTeam>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -43,7 +48,8 @@ export const listMyTeam = createServerFn({ method: "GET" })
       }
     }
     return { members: members ?? [], invites: invites ?? [], profiles: emails };
-  });
+  }
+
 
 const InviteInput = z.object({
   accountOwnerId: z.string().uuid().optional(),
@@ -79,10 +85,14 @@ async function sendAccountInviteEmail(
 
 
 
+export const parseInviteTeamMember = (i: unknown) => InviteInput.parse(i);
 export const inviteTeamMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => InviteInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseInviteTeamMember)
+  .handler(async ({ data, context }) => runInviteTeamMember(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runInviteTeamMember(data: ReturnType<typeof parseInviteTeamMember>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -160,15 +170,20 @@ export const inviteTeamMember = createServerFn({ method: "POST" })
       };
     }
 
-  });
+  }
+
 
 
 const RevokeInput = z.object({ accountOwnerId: z.string().uuid().optional(), inviteId: z.string().uuid() });
 
+export const parseRevokeTeamInvite = (i: unknown) => RevokeInput.parse(i);
 export const revokeTeamInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => RevokeInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseRevokeTeamInvite)
+  .handler(async ({ data, context }) => runRevokeTeamInvite(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runRevokeTeamInvite(data: ReturnType<typeof parseRevokeTeamInvite>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -179,12 +194,17 @@ export const revokeTeamInvite = createServerFn({ method: "POST" })
       .eq("owner_id", ownerId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
 
+
+export const parseResendTeamInvite = (i: unknown) => RevokeInput.parse(i);
 export const resendTeamInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => RevokeInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseResendTeamInvite)
+  .handler(async ({ data, context }) => runResendTeamInvite(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runResendTeamInvite(data: ReturnType<typeof parseResendTeamInvite>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -240,7 +260,8 @@ export const resendTeamInvite = createServerFn({ method: "POST" })
 
 
 
-  });
+  }
+
 
 /**
  * Gera um link direto de acesso para o convidado — usado quando o e-mail não
@@ -296,10 +317,14 @@ const RESEND_COOLDOWN_MS = 60 * 60_000;
 /** Teto de e-mails por rodada do reenvio em massa. */
 const RESEND_ALL_MAX = 50;
 
+export const parseResendAllPendingInvites = (i: unknown) => ScopeInput.parse(i) ?? {};
 export const resendAllPendingInvites = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ScopeInput.parse(i) ?? {})
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseResendAllPendingInvites)
+  .handler(async ({ data, context }) => runResendAllPendingInvites(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runResendAllPendingInvites(data: ReturnType<typeof parseResendAllPendingInvites>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -365,16 +390,21 @@ export const resendAllPendingInvites = createServerFn({ method: "POST" })
     }
 
     return { ok: true, total: eligible.length, sent, failed, skipped };
-  });
+  }
+
 
 
 
 const MemberOpInput = z.object({ accountOwnerId: z.string().uuid().optional(), memberId: z.string().uuid() });
 
+export const parseRemoveTeamMember = (i: unknown) => MemberOpInput.parse(i);
 export const removeTeamMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => MemberOpInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseRemoveTeamMember)
+  .handler(async ({ data, context }) => runRemoveTeamMember(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runRemoveTeamMember(data: ReturnType<typeof parseRemoveTeamMember>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -415,14 +445,19 @@ export const removeTeamMember = createServerFn({ method: "POST" })
       console.error("[access-notice] falha no envio", e instanceof Error ? e.message : e);
     }
     return { ok: true };
-  });
+  }
+
 
 const UpdateRoleInput = z.object({ accountOwnerId: z.string().uuid().optional(), memberId: z.string().uuid(), role: z.enum(["owner", "agent", "viewer"]) });
 
+export const parseUpdateTeamMemberRole = (i: unknown) => UpdateRoleInput.parse(i);
 export const updateTeamMemberRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => UpdateRoleInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseUpdateTeamMemberRole)
+  .handler(async ({ data, context }) => runUpdateTeamMemberRole(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUpdateTeamMemberRole(data: ReturnType<typeof parseUpdateTeamMemberRole>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -440,4 +475,5 @@ export const updateTeamMemberRole = createServerFn({ method: "POST" })
       .eq("owner_id", ownerId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+

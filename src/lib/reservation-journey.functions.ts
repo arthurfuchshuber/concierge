@@ -39,6 +39,7 @@
  * histórico pelo card de Limpeza mostre o mesmo que abrir pelo de Check-in.
  */
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -211,10 +212,14 @@ function fmtDateBR(iso: string | null): string | null {
   return d ? `${d}/${m}/${y}` : iso;
 }
 
+export const parseGetReservationJourney = (i: unknown) => TargetInput.parse(i);
 export const getReservationJourney = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => TargetInput.parse(i))
-  .handler(async ({ data, context }): Promise<ReservationJourney> => {
+  .inputValidator(parseGetReservationJourney)
+  .handler(async ({ data, context }) => runGetReservationJourney(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runGetReservationJourney(data: ReturnType<typeof parseGetReservationJourney>, context: ScreenContext): Promise<ReservationJourney> {
     const db = context.supabase as unknown as AnyClient;
 
     // ---- 1. A estadia: formulário do hóspede e/ou reserva do iCal ----
@@ -789,4 +794,5 @@ export const getReservationJourney = createServerFn({ method: "GET" })
           ? "Em estadia"
           : "Aguardando chegada";
     return { ...base, steps, statusLabel };
-  });
+  }
+

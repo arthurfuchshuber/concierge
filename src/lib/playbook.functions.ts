@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mergeHostFacts, type HostListing } from "@/lib/airbnb-host-api";
@@ -419,10 +420,14 @@ export async function runSavePlaybookParts(
  * janela do campo é editável sem mexer no valor. Vale para campos do catálogo (menos os secretos — código e senha
  * ficam só na reserva ativa), linhas criadas à mão e FAQ. Prestadores de apoio são sempre Equipe Interna.
  */
+export const parseSavePlaybookAudience = (i: unknown) => RowInput.extend({ audience: z.enum(["G", "P", "I"]) }).parse(i);
 export const savePlaybookAudience = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => RowInput.extend({ audience: z.enum(["G", "P", "I"]) }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSavePlaybookAudience)
+  .handler(async ({ data, context }) => runSavePlaybookAudience(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSavePlaybookAudience(data: ReturnType<typeof parseSavePlaybookAudience>, context: ScreenContext) {
     const sb = context.supabase as AnySb;
     await assertAccess(sb, context.userId, data.propertyId);
     const [kind, ...rest] = data.rowId.split(":");
@@ -436,7 +441,8 @@ export const savePlaybookAudience = createServerFn({ method: "POST" })
     }
     await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
     return { ok: true };
-  });
+  }
+
 
 export const deletePlaybookRow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -475,15 +481,20 @@ export async function runDeletePlaybookRow(data: { propertyId: string; rowId: st
   return { ok: true };
 }
 
+export const parseSavePlaybookNote = (i: unknown) => RowInput.extend({ note: z.string().max(4000) }).parse(i);
 export const savePlaybookNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => RowInput.extend({ note: z.string().max(4000) }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSavePlaybookNote)
+  .handler(async ({ data, context }) => runSavePlaybookNote(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSavePlaybookNote(data: ReturnType<typeof parseSavePlaybookNote>, context: ScreenContext) {
     const sb = context.supabase as AnySb;
     await assertAccess(sb, context.userId, data.propertyId);
     await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { note: data.note.trim() || null });
     return { ok: true };
-  });
+  }
+
 
 export const addPlaybookRow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -659,10 +670,14 @@ async function applyBulkToProperty(
   return { propertyId, result: "created" };
 }
 
+export const parseBulkUpdatePlaybookEntries = (i: unknown) => BulkInput.parse(i);
 export const bulkUpdatePlaybookEntries = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => BulkInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseBulkUpdatePlaybookEntries)
+  .handler(async ({ data, context }) => runBulkUpdatePlaybookEntries(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runBulkUpdatePlaybookEntries(data: ReturnType<typeof parseBulkUpdatePlaybookEntries>, context: ScreenContext) {
     const { classifyBulkRow, assertBulkContentSafe } = await import("@/lib/playbook-bulk");
     const sb = context.supabase as AnySb;
     const targets = Array.from(new Set(data.targetPropertyIds)).filter((id) => id !== data.sourcePropertyId);
@@ -763,7 +778,8 @@ export const bulkUpdatePlaybookEntries = createServerFn({ method: "POST" })
       skipped: applied.filter((a) => a.result === "skipped").map((a) => ({ propertyId: a.propertyId, reason: a.reason ?? "" })),
       failed,
     };
-  });
+  }
+
 
 /** Imóveis da mesma conta que o usuário pode receber numa replicação (exclui a origem). */
 export const listBulkTargets = createServerFn({ method: "POST" })

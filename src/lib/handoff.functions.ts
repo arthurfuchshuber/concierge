@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireMemberPermission } from "@/lib/member-permissions.server";
 import { pausePatch, resumePatch } from "@/lib/chat/pause";
@@ -1098,10 +1099,14 @@ export const getHandoffConversation = createServerFn({ method: "POST" })
 
 // -------- Claim / assign to me (bloqueia se já está com outro atendente) --------
 
+export const parseClaimHandoffConversation = parseHandoffConversationInput;
 export const claimHandoffConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseHandoffConversationInput)
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseClaimHandoffConversation)
+  .handler(async ({ data, context }) => runClaimHandoffConversation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runClaimHandoffConversation(data: ReturnType<typeof parseClaimHandoffConversation>, context: ScreenContext) {
     const { supabase, userId } = context;
     await requireChatRespondForConversation(supabase, userId, data.conversationId);
 
@@ -1152,7 +1157,8 @@ export const claimHandoffConversation = createServerFn({ method: "POST" })
       });
     }
     return { ok: true };
-  });
+  }
+
 
 // -------- Solicitar acesso a uma conversa já assumida por outro --------
 
@@ -1199,10 +1205,14 @@ export const requestHandoffClaim = createServerFn({ method: "POST" })
 
 // -------- Transferir a conversa para outro membro (só quem está atendendo) --------
 
+export const parseTransferHandoffConversation = parseHandoffTransferInput;
 export const transferHandoffConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseHandoffTransferInput)
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseTransferHandoffConversation)
+  .handler(async ({ data, context }) => runTransferHandoffConversation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runTransferHandoffConversation(data: ReturnType<typeof parseTransferHandoffConversation>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { data: cur, error: readErr } = await supabase
       .from("property_chat_conversations")
@@ -1258,7 +1268,8 @@ export const transferHandoffConversation = createServerFn({ method: "POST" })
       is_internal_note: true,
     });
     return { ok: true };
-  });
+  }
+
 
 // -------- Cancelar solicitação de acesso pendente (quem solicitou) --------
 
@@ -1280,10 +1291,14 @@ export const cancelHandoffClaimRequest = createServerFn({ method: "POST" })
 
 // -------- Release back to AI --------
 
+export const parseReleaseHandoffConversation = parseHandoffConversationInput;
 export const releaseHandoffConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseHandoffConversationInput)
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseReleaseHandoffConversation)
+  .handler(async ({ data, context }) => runReleaseHandoffConversation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runReleaseHandoffConversation(data: ReturnType<typeof parseReleaseHandoffConversation>, context: ScreenContext) {
     const { supabase, userId } = context;
     await requireChatRespondForConversation(supabase, userId, data.conversationId);
     const { error } = await supabase
@@ -1301,14 +1316,19 @@ export const releaseHandoffConversation = createServerFn({ method: "POST" })
       .eq("id", data.conversationId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+
 
 // -------- Resolve --------
 
+export const parseResolveHandoffConversation = parseHandoffConversationInput;
 export const resolveHandoffConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseHandoffConversationInput)
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseResolveHandoffConversation)
+  .handler(async ({ data, context }) => runResolveHandoffConversation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runResolveHandoffConversation(data: ReturnType<typeof parseResolveHandoffConversation>, context: ScreenContext) {
     const { supabase, userId } = context;
 
     /* PERMISSÃO (11/09/2026). Esta era a ÚNICA função de conversa sem a
@@ -1344,14 +1364,19 @@ export const resolveHandoffConversation = createServerFn({ method: "POST" })
       });
     }
     return { ok: true };
-  });
+  }
+
 
 // -------- Reabrir conversa resolvida --------
 
+export const parseReopenHandoffConversation = parseHandoffConversationInput;
 export const reopenHandoffConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseHandoffConversationInput)
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseReopenHandoffConversation)
+  .handler(async ({ data, context }) => runReopenHandoffConversation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runReopenHandoffConversation(data: ReturnType<typeof parseReopenHandoffConversation>, context: ScreenContext) {
     const { supabase, userId } = context;
     await requireChatRespondForConversation(supabase, userId, data.conversationId);
     const { error } = await supabase
@@ -1366,7 +1391,8 @@ export const reopenHandoffConversation = createServerFn({ method: "POST" })
       .eq("id", data.conversationId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+
 
 // -------- Send a human/agent message --------
 
@@ -1426,8 +1452,7 @@ async function conversationSessionId(
   return ((data as { guest_session_id?: string | null } | null)?.guest_session_id ?? null) || null;
 }
 
-export const editHandoffMessage = createServerFn({ method: "POST" })
-  .inputValidator((d: { conversationId: string; messageId: string; content: string }) => {
+export const parseEditHandoffMessage = (d: { conversationId: string; messageId: string; content: string }) => {
     if (!d?.conversationId || !d?.messageId) throw new Error("Mensagem inválida.");
     const content = (d.content ?? "").trim();
     if (!content) throw new Error("A mensagem não pode ficar vazia.");
@@ -1436,9 +1461,14 @@ export const editHandoffMessage = createServerFn({ method: "POST" })
       messageId: d.messageId,
       content: content.slice(0, 4000),
     };
-  })
+  };
+export const editHandoffMessage = createServerFn({ method: "POST" })
+  .inputValidator(parseEditHandoffMessage)
   .middleware([requireSupabaseAuth])
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => runEditHandoffMessage(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runEditHandoffMessage(data: ReturnType<typeof parseEditHandoffMessage>, context: ScreenContext) {
     const { supabase, userId } = context;
     await requireChatRespondForConversation(supabase, userId, data.conversationId);
 
@@ -1495,15 +1525,20 @@ export const editHandoffMessage = createServerFn({ method: "POST" })
       .eq("conversation_id", data.conversationId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
 
-export const deleteHandoffMessage = createServerFn({ method: "POST" })
-  .inputValidator((d: { conversationId: string; messageId: string }) => {
+
+export const parseDeleteHandoffMessage = (d: { conversationId: string; messageId: string }) => {
     if (!d?.conversationId || !d?.messageId) throw new Error("Mensagem inválida.");
     return { conversationId: d.conversationId, messageId: d.messageId };
-  })
+  };
+export const deleteHandoffMessage = createServerFn({ method: "POST" })
+  .inputValidator(parseDeleteHandoffMessage)
   .middleware([requireSupabaseAuth])
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => runDeleteHandoffMessage(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeleteHandoffMessage(data: ReturnType<typeof parseDeleteHandoffMessage>, context: ScreenContext) {
     const { supabase, userId } = context;
     await requireChatRespondForConversation(supabase, userId, data.conversationId);
     const { data: msg } = await supabase
@@ -1568,7 +1603,8 @@ export const deleteHandoffMessage = createServerFn({ method: "POST" })
       }
     }
     return { ok: true };
-  });
+  }
+
 
 /** Evento de auditoria da exclusão de mensagem da IA (sem conteúdo da mensagem). */
 export function aiMessageDeletedEvent(i: {

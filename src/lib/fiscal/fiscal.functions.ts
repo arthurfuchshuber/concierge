@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -25,10 +26,14 @@ export type FiscalOverview =
 
 async function svc() { return import("./service.server"); }
 
+export const parseFiscalOverview = (i: unknown) => Owner.parse(i ?? {});
 export const fiscalOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Owner.parse(i ?? {}))
-  .handler(async ({ data, context }): Promise<FiscalOverview> => {
+  .inputValidator(parseFiscalOverview)
+  .handler(async ({ data, context }) => runFiscalOverview(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalOverview(data: ReturnType<typeof parseFiscalOverview>, context: ScreenContext): Promise<FiscalOverview> {
     const s = await svc();
     try {
       const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "empresas.ver");
@@ -38,7 +43,8 @@ export const fiscalOverview = createServerFn({ method: "GET" })
       if ((e as { code?: string }).code === "module_disabled") return { enabled: false };
       throw e;
     }
-  });
+  }
+
 
 export const fiscalSaveConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -69,56 +75,81 @@ export const fiscalCreateCompany = createServerFn({ method: "POST" })
     return s.createCompany(db, ownerId, data);
   });
 
+export const parseFiscalPrepareOperation = (i: unknown) =>
+    Owner.extend({ companyId: uuid, kind: z.enum(["issue", "cancel"]), documentKind: z.enum(["nfe", "nfse", "nfsen", "cte"]).optional(), documentId: uuid.optional(), payload: z.record(z.string(), z.unknown()) }).parse(i);
 export const fiscalPrepareOperation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    Owner.extend({ companyId: uuid, kind: z.enum(["issue", "cancel"]), documentKind: z.enum(["nfe", "nfse", "nfsen", "cte"]).optional(), documentId: uuid.optional(), payload: z.record(z.string(), z.unknown()) }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalPrepareOperation)
+  .handler(async ({ data, context }) => runFiscalPrepareOperation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalPrepareOperation(data: ReturnType<typeof parseFiscalPrepareOperation>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, data.kind === "issue" ? "documentos.preparar" : "documentos.cancelar-preparar");
     return s.prepareOperation(db, ownerId, context.userId, data);
-  });
+  }
+
 
 /** Autoriza (ato humano, uso único) e envia no mesmo passo — `immediate` é o único modo. */
+export const parseFiscalAuthorizeAndSend = (i: unknown) => Owner.extend({ operationId: uuid }).parse(i);
 export const fiscalAuthorizeAndSend = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Owner.extend({ operationId: uuid }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalAuthorizeAndSend)
+  .handler(async ({ data, context }) => runFiscalAuthorizeAndSend(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalAuthorizeAndSend(data: ReturnType<typeof parseFiscalAuthorizeAndSend>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "autorizacoes.autorizar");
     const { authorizationId } = await s.authorizeOperation(db, ownerId, context.userId, data.operationId);
     const outcome = await s.dispatchOperation(db, ownerId, data.operationId, authorizationId);
     return { outcome };
-  });
+  }
 
+
+export const parseFiscalRejectOperation = (i: unknown) => Owner.extend({ operationId: uuid }).parse(i);
 export const fiscalRejectOperation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Owner.extend({ operationId: uuid }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalRejectOperation)
+  .handler(async ({ data, context }) => runFiscalRejectOperation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalRejectOperation(data: ReturnType<typeof parseFiscalRejectOperation>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "autorizacoes.rejeitar");
     await s.rejectOperation(db, ownerId, context.userId, data.operationId);
     return { ok: true as const };
-  });
+  }
 
+
+export const parseFiscalAudit = (i: unknown) => Owner.parse(i ?? {});
 export const fiscalAudit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Owner.parse(i ?? {}))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalAudit)
+  .handler(async ({ data, context }) => runFiscalAudit(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalAudit(data: ReturnType<typeof parseFiscalAudit>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "auditoria");
     return { items: await s.listAudit(db, ownerId) };
-  });
+  }
+
 
 /** Projeção segura: só metadados públicos (status, razão social, fantasia, CNPJ, validade do certificado). */
+export const parseFiscalStatus = (i: unknown) => Owner.parse(i ?? {});
 export const fiscalStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Owner.parse(i ?? {}))
-  .handler(async ({ data, context }): Promise<Service.FiscalStatusPublic> => {
+  .inputValidator(parseFiscalStatus)
+  .handler(async ({ data, context }) => runFiscalStatus(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalStatus(data: ReturnType<typeof parseFiscalStatus>, context: ScreenContext): Promise<Service.FiscalStatusPublic> {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "empresas.ver");
     return s.getFiscalStatusPublic(db, ownerId);
-  });
+  }
+
 
 /** Upload write-only do certificado A1 (também "Substituir Certificado"). Não existe rota de leitura/download. */
 export const fiscalSubmitCertificate = createServerFn({ method: "POST" })
@@ -158,54 +189,84 @@ export const fiscalSetupCompanyWithCertificate = createServerFn({ method: "POST"
 
 /** Janelas Fiscal/Serviços/Preferências (mockups A–R). Todas `owner_only` pelo guarda; empresa sempre conferida contra a conta. */
 const Co = Owner.extend({ companyId: uuid });
+export const parseFiscalCompanyUpdate = (i: unknown) => Co.extend({ data: z.record(z.string(), z.unknown()) }).parse(i);
 export const fiscalCompanyUpdate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Co.extend({ data: z.record(z.string(), z.unknown()) }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalCompanyUpdate)
+  .handler(async ({ data, context }) => runFiscalCompanyUpdate(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalCompanyUpdate(data: ReturnType<typeof parseFiscalCompanyUpdate>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "empresas.cadastrar");
     return s.updateCompanyData(db, ownerId, context.userId, data.companyId, data.data);
-  });
+  }
+
+export const parseFiscalPreferencesSave = (i: unknown) => Co.extend({ data: z.record(z.string(), z.unknown()) }).parse(i);
 export const fiscalPreferencesSave = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Co.extend({ data: z.record(z.string(), z.unknown()) }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalPreferencesSave)
+  .handler(async ({ data, context }) => runFiscalPreferencesSave(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalPreferencesSave(data: ReturnType<typeof parseFiscalPreferencesSave>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "empresas.cadastrar");
     return s.savePreferences(db, ownerId, context.userId, data.companyId, data.data);
-  });
+  }
+
+export const parseFiscalServicesList = (i: unknown) => Co.parse(i);
 export const fiscalServicesList = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Co.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalServicesList)
+  .handler(async ({ data, context }) => runFiscalServicesList(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalServicesList(data: ReturnType<typeof parseFiscalServicesList>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "empresas.ver");
     return s.listServices(db, ownerId, data.companyId);
-  });
+  }
+
+export const parseFiscalServiceSave = (i: unknown) => Co.extend({ serviceId: uuid.nullish(), data: z.record(z.string(), z.unknown()) }).parse(i);
 export const fiscalServiceSave = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Co.extend({ serviceId: uuid.nullish(), data: z.record(z.string(), z.unknown()) }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalServiceSave)
+  .handler(async ({ data, context }) => runFiscalServiceSave(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalServiceSave(data: ReturnType<typeof parseFiscalServiceSave>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "empresas.cadastrar");
     return data.serviceId ? s.updateService(db, ownerId, context.userId, data.companyId, data.serviceId, data.data) : s.createService(db, ownerId, context.userId, data.companyId, data.data);
-  });
+  }
+
+export const parseFiscalServiceDelete = (i: unknown) => Co.extend({ serviceId: uuid }).parse(i);
 export const fiscalServiceDelete = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Co.extend({ serviceId: uuid }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalServiceDelete)
+  .handler(async ({ data, context }) => runFiscalServiceDelete(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalServiceDelete(data: ReturnType<typeof parseFiscalServiceDelete>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "empresas.cadastrar");
     return s.deleteService(db, ownerId, context.userId, data.companyId, data.serviceId);
-  });
+  }
+
+export const parseFiscalDeactivate = (i: unknown) => Co.parse(i);
 export const fiscalDeactivate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Co.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalDeactivate)
+  .handler(async ({ data, context }) => runFiscalDeactivate(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalDeactivate(data: ReturnType<typeof parseFiscalDeactivate>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "empresas.desativar");
     return s.deactivateCompany(db, ownerId, context.userId, data.companyId);
-  });
+  }
+
 /** Busca do código de tributação nacional (lupa): catálogo local, sem rede. */
 export const fiscalSearchServiceCodes = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -240,14 +301,19 @@ export const fiscalCompanyPrefill = createServerFn({ method: "GET" })
   });
 
 /** Arquivos (XML/PDF) de um documento: só metadados. */
+export const parseFiscalDocumentFiles = (i: unknown) => Owner.extend({ documentId: uuid }).parse(i);
 export const fiscalDocumentFiles = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Owner.extend({ documentId: uuid }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalDocumentFiles)
+  .handler(async ({ data, context }) => runFiscalDocumentFiles(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalDocumentFiles(data: ReturnType<typeof parseFiscalDocumentFiles>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "documentos.ver");
     return { files: await s.listDocumentFiles(db, ownerId, data.documentId) };
-  });
+  }
+
 
 /** Busca no provedor e guarda XML/PDF de uma nota autorizada (idempotente). */
 export const fiscalCaptureFiles = createServerFn({ method: "POST" })
@@ -260,14 +326,19 @@ export const fiscalCaptureFiles = createServerFn({ method: "POST" })
   });
 
 /** Link assinado curto (60 s) do XML/PDF da nota, só para o titular. */
+export const parseFiscalDocumentFileUrl = (i: unknown) => Owner.extend({ fileId: uuid }).parse(i);
 export const fiscalDocumentFileUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Owner.extend({ fileId: uuid }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalDocumentFileUrl)
+  .handler(async ({ data, context }) => runFiscalDocumentFileUrl(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runFiscalDocumentFileUrl(data: ReturnType<typeof parseFiscalDocumentFileUrl>, context: ScreenContext) {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "documentos.baixar");
     return s.documentFileSignedUrl(db, ownerId, context.userId, data.fileId);
-  });
+  }
+
 
 /** Leve: o menu só mostra "Fiscal" quando o módulo está habilitado E a pessoa tem acesso. Nunca lança. */
 export const fiscalMenuVisible = createServerFn({ method: "GET" })

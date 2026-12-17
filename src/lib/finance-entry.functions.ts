@@ -3,6 +3,7 @@
 // Tudo lido com o cliente do usuário (RLS): quem não enxerga o imóvel não enxerga o detalhe. Desde a Fase 47 o escopo
 // também é conferido em código antes da leitura (`assertFinanceEntryReadable`).
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { RESERVATION_IDENTITY_COLUMNS, resolveReservationIdentity } from "@/lib/reservation-identity";
@@ -68,10 +69,14 @@ export function uniqueStoragePaths(files: Array<{ storage_path: string | null }>
   return Array.from(new Set(rawPaths));
 }
 
+export const parseGetFinanceEntryDetail = (i: unknown) => Input.parse(i);
 export const getFinanceEntryDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Input.parse(i))
-  .handler(async ({ data, context }): Promise<FinanceEntryDetail> => {
+  .inputValidator(parseGetFinanceEntryDetail)
+  .handler(async ({ data, context }) => runGetFinanceEntryDetail(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runGetFinanceEntryDetail(data: ReturnType<typeof parseGetFinanceEntryDetail>, context: ScreenContext): Promise<FinanceEntryDetail> {
     // ISOLAMENTO MULTI-TENANT (Fase 47, 13/12/2026): antes de ler qualquer detalhe, a tarefa/conclusão e TODA
     // reserva ou acesso do guia citados (inclusive os ids mandados pelo navegador) precisam ser de imóveis que o
     // usuário enxerga. Prestador ou membro de uma conta nunca lê lançamento de outro anfitrião pelo UUID.
@@ -269,4 +274,5 @@ export const getFinanceEntryDetail = createServerFn({ method: "GET" })
         createdAt: r.created_at,
       })),
     };
-  });
+  }
+

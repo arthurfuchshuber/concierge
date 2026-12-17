@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { parseManualBlockInput } from "@/lib/manual-block-validation";
@@ -241,12 +242,17 @@ export const removeManualBlockFn = createServerFn({ method: "POST" })
  * disponibilidade do imóvel e de TODOS os anúncios ligados a ele (inclusive o gêmeo) na Channex, que
  * propaga ao Airbnb. Devolve `{ connected, ok }` — nunca lança por falha de envio.
  */
+export const parseSyncBlockAvailabilityFn = (i: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional(), propertyId: z.string().uuid() }).parse(i);
 export const syncBlockAvailabilityFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional(), propertyId: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSyncBlockAvailabilityFn)
+  .handler(async ({ data, context }) => runSyncBlockAvailabilityFn(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSyncBlockAvailabilityFn(data: ReturnType<typeof parseSyncBlockAvailabilityFn>, context: ScreenContext) {
     const ids = await editableProperties(context.supabase, context.userId, data.ownerId);
     if (!ids.includes(data.propertyId)) throw new Error("Sem permissão para este imóvel.");
     const { safePush } = await import("@/lib/manual-blocks.server");
     return safePush(data.propertyId, context.userId);
-  });
+  }
+

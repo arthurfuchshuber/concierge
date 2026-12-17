@@ -5,6 +5,7 @@
 // "solto" (AnyClient) pras tabelas que ainda não estão no types.ts gerado —
 // igual arrival-board.server.ts já faz.
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { defaultShowInCleaning } from "@/lib/tasks-types";
@@ -466,10 +467,14 @@ export const reportTaskAsProvider = createServerFn({ method: "POST" })
   });
 
 /** O ANFITRIÃO devolve ao prestador: o relato sai e a pendência volta a ficar só aberta. */
+export const parseReturnTaskToProvider = (i: unknown) => z.object({ taskId: z.string().uuid() }).parse(i);
 export const returnTaskToProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ taskId: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseReturnTaskToProvider)
+  .handler(async ({ data, context }) => runReturnTaskToProvider(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runReturnTaskToProvider(data: ReturnType<typeof parseReturnTaskToProvider>, context: ScreenContext) {
     const db = context.supabase as unknown as AnyClient;
     // Só o ANFITRIÃO devolve (15/12/2026): titular, membro com "Agir na operação" ou admin SaaS.
     // Um prestador da conta nunca apaga o relato de outro. Falha fechada.
@@ -496,7 +501,8 @@ export const returnTaskToProvider = createServerFn({ method: "POST" })
       .eq("status", "pending");
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+
 
 // ----- Criar -----
 
@@ -991,10 +997,14 @@ export const toggleCleaningCompletion = createServerFn({ method: "POST" })
 // prazo registrado, hoje é o ponto de partida — é o melhor palpite disponível.
 const SkipTaskOccurrenceInput = z.object({ taskId: z.string().uuid() });
 
+export const parseSkipTaskOccurrence = (i: unknown) => SkipTaskOccurrenceInput.parse(i);
 export const skipTaskOccurrence = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => SkipTaskOccurrenceInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ dueDate: string; before: TaskSnapshot }> => {
+  .inputValidator(parseSkipTaskOccurrence)
+  .handler(async ({ data, context }) => runSkipTaskOccurrence(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSkipTaskOccurrence(data: ReturnType<typeof parseSkipTaskOccurrence>, context: ScreenContext): Promise<{ dueDate: string; before: TaskSnapshot }> {
     {
       const { mod, deps } = await tenantScope(context);
       await mod.assertTasksWritable(deps, [data.taskId]);
@@ -1023,7 +1033,8 @@ export const skipTaskOccurrence = createServerFn({ method: "POST" })
       .eq("id", data.taskId);
     if (error) throw new Error(error.message);
     return { dueDate: next, before };
-  });
+  }
+
 
 // ----- Excluir DEFINITIVAMENTE (não é arquivar) -----
 //
@@ -1047,10 +1058,14 @@ export const skipTaskOccurrence = createServerFn({ method: "POST" })
 // nenhuma linha.
 const DeleteTasksInput = z.object({ taskIds: z.array(z.string().uuid()).min(1).max(200) });
 
+export const parseDeleteTasks = (i: unknown) => DeleteTasksInput.parse(i);
 export const deleteTasks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => DeleteTasksInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ deleted: number }> => {
+  .inputValidator(parseDeleteTasks)
+  .handler(async ({ data, context }) => runDeleteTasks(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeleteTasks(data: ReturnType<typeof parseDeleteTasks>, context: ScreenContext): Promise<{ deleted: number }> {
     // Lote inteiro recusado se UM id for de outra conta (antes, o RLS só pulava a linha em silêncio).
     {
       const { mod, deps } = await tenantScope(context);
@@ -1064,7 +1079,8 @@ export const deleteTasks = createServerFn({ method: "POST" })
       .select("id");
     if (error) throw new Error(error.message);
     return { deleted: (rows ?? []).length };
-  });
+  }
+
 
 // ----- Arquivar VÁRIAS de uma vez -----
 //
@@ -1076,10 +1092,14 @@ const SetTasksStatusInput = z.object({
   status: z.enum(["pending", "canceled"]),
 });
 
+export const parseSetTasksStatusBulk = (i: unknown) => SetTasksStatusInput.parse(i);
 export const setTasksStatusBulk = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => SetTasksStatusInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ updated: number }> => {
+  .inputValidator(parseSetTasksStatusBulk)
+  .handler(async ({ data, context }) => runSetTasksStatusBulk(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSetTasksStatusBulk(data: ReturnType<typeof parseSetTasksStatusBulk>, context: ScreenContext): Promise<{ updated: number }> {
     {
       const { mod, deps } = await tenantScope(context);
       await mod.assertTasksWritable(deps, data.taskIds);
@@ -1092,7 +1112,8 @@ export const setTasksStatusBulk = createServerFn({ method: "POST" })
       .select("id");
     if (error) throw new Error(error.message);
     return { updated: (rows ?? []).length };
-  });
+  }
+
 
 /* ------------------------------------------------------------------------ *
  * DESFAZER (pedido explícito, 17/09/2026: "mostrar o botão 'Desfazer' sobre

@@ -5,6 +5,7 @@
  * SaaS). Contratar e gerenciar o cartão são ações do titular (ou admin SaaS), nunca de membro.
  */
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { PlanFeatures } from "@/lib/billing/plan";
@@ -106,10 +107,14 @@ async function canSeeBillingDetails(context: any, ownerId: string): Promise<bool
 }
 
 /** Assinatura efetiva da conta + o que ela libera. */
+export const parseGetAccountBilling = (d: { ownerId?: string | null } | undefined) => OwnerInput.parse(d);
 export const getAccountBilling = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { ownerId?: string | null } | undefined) => OwnerInput.parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetAccountBilling)
+  .handler(async ({ data, context }) => runGetAccountBilling(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runGetAccountBilling(data: ReturnType<typeof parseGetAccountBilling>, context: ScreenContext) {
     const ownerId = await ownerFor(context, data?.ownerId);
     const seesDetails = await canSeeBillingDetails(context, ownerId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -243,7 +248,8 @@ export const getAccountBilling = createServerFn({ method: "POST" })
         },
       },
     };
-  });
+  }
+
 
 /** Garante um cliente na Stripe para a conta (reaproveita o existente; leva CPF/CNPJ e e-mail). */
 async function ensureStripeCustomer(ownerId: string): Promise<string> {
@@ -495,10 +501,14 @@ async function customerOf(
 }
 
 /** Extrato da conta: faturas da Stripe (anuladas por pausa de cobrança ficam de fora). */
+export const parseListMyPayments = (d: { ownerId?: string | null } | undefined) => OwnerInput.parse(d);
 export const listMyPayments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { ownerId?: string | null } | undefined) => OwnerInput.parse(d))
-  .handler(async ({ data, context }): Promise<{ payments: PaymentRow[] }> => {
+  .inputValidator(parseListMyPayments)
+  .handler(async ({ data, context }) => runListMyPayments(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListMyPayments(data: ReturnType<typeof parseListMyPayments>, context: ScreenContext): Promise<{ payments: PaymentRow[] }> {
     const ownerId = await ownerFor(context, data?.ownerId);
     // Invoices are billing details: titular, co-titular or SaaS admin only (15/12/2026).
     if (!(await canSeeBillingDetails(context, ownerId))) return { payments: [] };
@@ -531,7 +541,8 @@ export const listMyPayments = createServerFn({ method: "POST" })
     } catch {
       return { payments: [] };
     }
-  });
+  }
+
 
 /** Cartão em uso na assinatura (só bandeira, final e validade). */
 export const getAccountPaymentMethod = createServerFn({ method: "POST" })

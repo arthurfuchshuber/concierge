@@ -18,6 +18,11 @@ export const API_SCOPES = [
   "chat:read",
   "integrations:read",
   "access:read",
+  "records:read",
+  "guests:read",
+  "team:read",
+  "account:read",
+  "fiscal:read",
   "calendar:write",
   "reservations:write",
   "cleanings:write",
@@ -29,6 +34,13 @@ export const API_SCOPES = [
   "stakeholders:write",
   "chat:write",
   "access:write",
+  "records:write",
+  "guests:write",
+  "team:write",
+  "account:write",
+  "fiscal:write",
+  "banks:write",
+  "integrations:write",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -47,6 +59,11 @@ export const API_SCOPE_LABELS: Record<ApiScope, { title: string; hint: string }>
   "chat:read": { title: "Atendimento", hint: "Conversas e mensagens com os hóspedes" },
   "integrations:read": { title: "Integrações", hint: "O que está conectado na conta e a situação de cada conexão" },
   "access:read": { title: "Acessos", hint: "Senhas, códigos e Wi-Fi dos imóveis" },
+  "records:read": { title: "Registros", hint: "Situações e registros das reservas e dos imóveis" },
+  "guests:read": { title: "Hóspedes", hint: "Cadastro dos hóspedes: nome, telefone, documentos e placas" },
+  "team:read": { title: "Equipe", hint: "Pessoas da equipe, convites e permissões" },
+  "account:read": { title: "Empresa e Assinatura", hint: "Dados da empresa, plano, cobrança e pagamentos" },
+  "fiscal:read": { title: "Notas Fiscais", hint: "Empresas, notas emitidas, serviços e os arquivos das notas" },
   "calendar:write": { title: "Bloquear Datas", hint: "Cria, altera e libera bloqueios do calendário" },
   "reservations:write": { title: "Check-in e Check-out", hint: "Confirma a entrada e a saída do hóspede" },
   "cleanings:write": { title: "Limpezas", hint: "Cria, conclui a limpeza e define o prestador" },
@@ -58,6 +75,13 @@ export const API_SCOPE_LABELS: Record<ApiScope, { title: string; hint: string }>
   "stakeholders:write": { title: "Proprietários e Prestadores", hint: "Cria e altera cadastros" },
   "chat:write": { title: "Responder Hóspedes", hint: "Envia mensagem ao hóspede ou nota interna na conversa" },
   "access:write": { title: "Alterar Acessos", hint: "Altera senhas, códigos e Wi-Fi dos imóveis" },
+  "records:write": { title: "Registros", hint: "Cria, edita e exclui situações e registros" },
+  "guests:write": { title: "Hóspedes", hint: "Altera o e-mail da portaria dos imóveis" },
+  "team:write": { title: "Gerir Equipe", hint: "Convida, remove, muda o papel e as permissões da equipe" },
+  "account:write": { title: "Alterar Empresa", hint: "Altera os dados da empresa da conta" },
+  "fiscal:write": { title: "Emitir Notas Fiscais", hint: "Prepara, autoriza e cancela notas e cadastra serviços" },
+  "banks:write": { title: "Bancos", hint: "Atualiza e desconecta bancos conectados" },
+  "integrations:write": { title: "Integrações", hint: "Liga, desliga e atualiza anúncios do Airbnb" },
 };
 
 /** Escopos que alteram dados da conta. */

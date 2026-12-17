@@ -6,6 +6,8 @@
  * contrato é baixado pela mesma rotina da tela, depois de conferida a posse aqui.
  */
 import type { ApiCaller, ApiDb } from "./auth.server";
+import { CREDENTIAL_ENTRY_KEY_PREFIX } from "@/lib/playbook-build";
+import { isSecretLabel } from "./listing-fields";
 import { ApiNotFoundError, ApiRuleError } from "./handler.server";
 import {
   CONTRACT_COLUMNS,
@@ -219,13 +221,25 @@ function accessValue(def: ApiFieldDef, property: Row, entries: Map<string, strin
   return { ...base, value: typeof v === "string" && v.trim() ? v : null };
 }
 
-/** Senhas, códigos, Wi-Fi e instruções de entrada do imóvel: os campos de acesso que o Dossiê edita. */
+/** Linha criada à mão no Dossiê que guarda dado de acesso: credencial personalizada ou nome que fala de senha, código, Wi-Fi… */
+export function isManualAccessRow(key: string, label: string): boolean {
+  return key.startsWith("custom:") && !!label && (key.startsWith(CREDENTIAL_ENTRY_KEY_PREFIX) || isSecretLabel(label));
+}
+
+/**
+ * Senhas, códigos, Wi-Fi e instruções de entrada do imóvel: os campos de acesso que o Dossiê edita, mais as linhas
+ * de acesso criadas à mão (`custom: true`), que ficam fora de `/properties/{id}/fields`.
+ */
 export async function readAccessFields(db: ApiDb, propertyId: string, only?: string) {
   const defs = apiAccessFields().filter((d) => !only || d.key === only);
   const columns = [...new Set(defs.map((d) => d.column).filter((c): c is string => !!c))].sort();
   const prop = await db.from("properties").select(["id", ...columns].join(", ")).eq("id", propertyId).maybeSingle();
   if (prop.error || !prop.data) throw new Error("public-api read failed");
-  const entryRows = await rows(db.from("property_playbook_entries").select("field_key, value").eq("property_id", propertyId).order("field_key").range(0, 999));
+  const entryRows = await rows(db.from("property_playbook_entries").select("field_key, value, custom_label, section_num").eq("property_id", propertyId).order("field_key").range(0, 999));
   const entries = new Map(entryRows.map((r) => [String(r["field_key"]), typeof r["value"] === "string" && r["value"].trim() ? r["value"] : null]));
-  return defs.map((d) => accessValue(d, prop.data as Row, entries));
+  const manual = entryRows
+    .map((r) => ({ key: String(r["field_key"] ?? ""), label: typeof r["custom_label"] === "string" ? r["custom_label"].trim() : "", row: r }))
+    .filter((m) => isManualAccessRow(m.key, m.label) && (!only || m.key === only))
+    .map((m) => ({ field: m.key, label: m.label, section: typeof m.row["section_num"] === "number" ? m.row["section_num"] : null, custom: true, value: entries.get(m.key) ?? null }));
+  return [...defs.map((d) => accessValue(d, prop.data as Row, entries)), ...manual];
 }

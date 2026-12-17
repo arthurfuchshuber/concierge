@@ -10,6 +10,7 @@
 // (`operation_edit`), a mesma regra do ajuste de valor. A escrita usa a sessão da
 // pessoa (RLS), então o servidor nunca escreve onde ela não poderia.
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -49,14 +50,17 @@ async function audit(_db: AnyClient, row: import("@/lib/audit-log.server").Audit
 }
 
 /** Data e hora da conclusão de uma LIMPEZA (linha de saída em `guest_arrival_status`). */
-export const setCleaningConcludedAt = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseSetCleaningConcludedAt = (i: unknown) =>
     z
       .object({ statusId: z.string().uuid(), concludedAt: z.string().datetime({ offset: true }) })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(i);
+export const setCleaningConcludedAt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseSetCleaningConcludedAt)
+  .handler(async ({ data, context }) => runSetCleaningConcludedAt(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSetCleaningConcludedAt(data: ReturnType<typeof parseSetCleaningConcludedAt>, context: ScreenContext) {
     const db = context.supabase as unknown as AnyClient;
     const { data: row } = await db
       .from("guest_arrival_status")
@@ -87,7 +91,8 @@ export const setCleaningConcludedAt = createServerFn({ method: "POST" })
       new_data: { concluded_at: iso },
     });
     return { ok: true };
-  });
+  }
+
 
 type ExtraRow = {
   table: "tasks" | "task_completions";
@@ -152,9 +157,7 @@ async function findExtra(db: AnyClient, id: string): Promise<ExtraRow | null> {
  * Altera um SERVIÇO EXTRA: valor, data e hora da conclusão, prestador que executou,
  * título e descrição da situação. Só os campos enviados mudam.
  */
-export const updateExtraService = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseUpdateExtraService = (i: unknown) =>
     z
       .object({
         id: z.string().uuid(),
@@ -164,9 +167,14 @@ export const updateExtraService = createServerFn({ method: "POST" })
         title: z.string().trim().min(1).max(200).optional(),
         description: z.string().trim().max(4000).nullable().optional(),
       })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(i);
+export const updateExtraService = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseUpdateExtraService)
+  .handler(async ({ data, context }) => runUpdateExtraService(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUpdateExtraService(data: ReturnType<typeof parseUpdateExtraService>, context: ScreenContext) {
     const db = context.supabase as unknown as AnyClient;
     const r = await findExtra(db, data.id);
     if (!r) throw new Error("Serviço não encontrado.");
@@ -230,7 +238,8 @@ export const updateExtraService = createServerFn({ method: "POST" })
       new_data: { ...own, ...text },
     });
     return { ok: true };
-  });
+  }
+
 
 /**
  * Anexa uma foto/vídeo já enviado ao armazenamento à conferência de uma LIMPEZA

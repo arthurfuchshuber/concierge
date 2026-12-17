@@ -88,6 +88,7 @@ import { Route as ApiPublicCronRefreshCityNewsRouteImport } from './routes/api/p
 import { Route as ApiPublicCronRefreshRecommendationsRouteImport } from './routes/api/public/cron.refresh-recommendations'
 import { Route as ApiPublicCronReindexSystemKnowledgeRouteImport } from './routes/api/public/cron.reindex-system-knowledge'
 import { Route as ApiPublicIaTurnoRouteImport } from './routes/api/public/ia.turno'
+import { Route as ApiPublicV1ActionsRouteImport } from './routes/api/public/v1.actions'
 import { Route as ApiPublicV1BanksRouteImport } from './routes/api/public/v1.banks'
 import { Route as ApiPublicV1BlocksRouteImport } from './routes/api/public/v1.blocks'
 import { Route as ApiPublicV1CalendarRouteImport } from './routes/api/public/v1.calendar'
@@ -109,6 +110,7 @@ import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/publi
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
+import { Route as ApiPublicV1ActionsNameRouteImport } from './routes/api/public/v1.actions.$name'
 import { Route as ApiPublicV1BanksTransactionsRouteImport } from './routes/api/public/v1.banks.transactions'
 import { Route as ApiPublicV1BlocksIdRouteImport } from './routes/api/public/v1.blocks.$id'
 import { Route as ApiPublicV1CleaningsAssignRouteImport } from './routes/api/public/v1.cleanings.assign'
@@ -567,6 +569,11 @@ const ApiPublicIaTurnoRoute = ApiPublicIaTurnoRouteImport.update({
   path: '/api/public/ia/turno',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1ActionsRoute = ApiPublicV1ActionsRouteImport.update({
+  id: '/api/public/v1/actions',
+  path: '/api/public/v1/actions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1BanksRoute = ApiPublicV1BanksRouteImport.update({
   id: '/api/public/v1/banks',
   path: '/api/public/v1/banks',
@@ -675,6 +682,11 @@ const LovableEmailTransactionalPreviewRoute =
     path: '/lovable/email/transactional/preview',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1ActionsNameRoute = ApiPublicV1ActionsNameRouteImport.update({
+  id: '/$name',
+  path: '/$name',
+  getParentRoute: () => ApiPublicV1ActionsRoute,
+} as any)
 const ApiPublicV1BanksTransactionsRoute =
   ApiPublicV1BanksTransactionsRouteImport.update({
     id: '/transactions',
@@ -863,6 +875,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
   '/api/public/v1/banks': typeof ApiPublicV1BanksRouteWithChildren
   '/api/public/v1/blocks': typeof ApiPublicV1BlocksRouteWithChildren
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
@@ -886,6 +899,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/dashboard/': typeof AuthenticatedAdminDashboardIndexRoute
   '/admin/recomendacoes-sigma/': typeof AuthenticatedAdminRecomendacoesSigmaIndexRoute
+  '/api/public/v1/actions/$name': typeof ApiPublicV1ActionsNameRoute
   '/api/public/v1/banks/transactions': typeof ApiPublicV1BanksTransactionsRoute
   '/api/public/v1/blocks/$id': typeof ApiPublicV1BlocksIdRoute
   '/api/public/v1/cleanings/assign': typeof ApiPublicV1CleaningsAssignRoute
@@ -980,6 +994,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
   '/api/public/v1/banks': typeof ApiPublicV1BanksRouteWithChildren
   '/api/public/v1/blocks': typeof ApiPublicV1BlocksRouteWithChildren
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
@@ -1003,6 +1018,7 @@ export interface FileRoutesByTo {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/dashboard': typeof AuthenticatedAdminDashboardIndexRoute
   '/admin/recomendacoes-sigma': typeof AuthenticatedAdminRecomendacoesSigmaIndexRoute
+  '/api/public/v1/actions/$name': typeof ApiPublicV1ActionsNameRoute
   '/api/public/v1/banks/transactions': typeof ApiPublicV1BanksTransactionsRoute
   '/api/public/v1/blocks/$id': typeof ApiPublicV1BlocksIdRoute
   '/api/public/v1/cleanings/assign': typeof ApiPublicV1CleaningsAssignRoute
@@ -1102,6 +1118,7 @@ export interface FileRoutesById {
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
   '/api/public/v1/banks': typeof ApiPublicV1BanksRouteWithChildren
   '/api/public/v1/blocks': typeof ApiPublicV1BlocksRouteWithChildren
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
@@ -1125,6 +1142,7 @@ export interface FileRoutesById {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/admin/dashboard/': typeof AuthenticatedAdminDashboardIndexRoute
   '/_authenticated/admin/recomendacoes-sigma/': typeof AuthenticatedAdminRecomendacoesSigmaIndexRoute
+  '/api/public/v1/actions/$name': typeof ApiPublicV1ActionsNameRoute
   '/api/public/v1/banks/transactions': typeof ApiPublicV1BanksTransactionsRoute
   '/api/public/v1/blocks/$id': typeof ApiPublicV1BlocksIdRoute
   '/api/public/v1/cleanings/assign': typeof ApiPublicV1CleaningsAssignRoute
@@ -1224,6 +1242,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
+    | '/api/public/v1/actions'
     | '/api/public/v1/banks'
     | '/api/public/v1/blocks'
     | '/api/public/v1/calendar'
@@ -1247,6 +1266,7 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/admin/dashboard/'
     | '/admin/recomendacoes-sigma/'
+    | '/api/public/v1/actions/$name'
     | '/api/public/v1/banks/transactions'
     | '/api/public/v1/blocks/$id'
     | '/api/public/v1/cleanings/assign'
@@ -1341,6 +1361,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
+    | '/api/public/v1/actions'
     | '/api/public/v1/banks'
     | '/api/public/v1/blocks'
     | '/api/public/v1/calendar'
@@ -1364,6 +1385,7 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/admin/dashboard'
     | '/admin/recomendacoes-sigma'
+    | '/api/public/v1/actions/$name'
     | '/api/public/v1/banks/transactions'
     | '/api/public/v1/blocks/$id'
     | '/api/public/v1/cleanings/assign'
@@ -1462,6 +1484,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
+    | '/api/public/v1/actions'
     | '/api/public/v1/banks'
     | '/api/public/v1/blocks'
     | '/api/public/v1/calendar'
@@ -1485,6 +1508,7 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/_authenticated/admin/dashboard/'
     | '/_authenticated/admin/recomendacoes-sigma/'
+    | '/api/public/v1/actions/$name'
     | '/api/public/v1/banks/transactions'
     | '/api/public/v1/blocks/$id'
     | '/api/public/v1/cleanings/assign'
@@ -1558,6 +1582,7 @@ export interface RootRouteChildren {
   ApiPublicCronRefreshRecommendationsRoute: typeof ApiPublicCronRefreshRecommendationsRoute
   ApiPublicCronReindexSystemKnowledgeRoute: typeof ApiPublicCronReindexSystemKnowledgeRoute
   ApiPublicIaTurnoRoute: typeof ApiPublicIaTurnoRoute
+  ApiPublicV1ActionsRoute: typeof ApiPublicV1ActionsRouteWithChildren
   ApiPublicV1BanksRoute: typeof ApiPublicV1BanksRouteWithChildren
   ApiPublicV1BlocksRoute: typeof ApiPublicV1BlocksRouteWithChildren
   ApiPublicV1CalendarRoute: typeof ApiPublicV1CalendarRoute
@@ -2139,6 +2164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicIaTurnoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/actions': {
+      id: '/api/public/v1/actions'
+      path: '/api/public/v1/actions'
+      fullPath: '/api/public/v1/actions'
+      preLoaderRoute: typeof ApiPublicV1ActionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/banks': {
       id: '/api/public/v1/banks'
       path: '/api/public/v1/banks'
@@ -2285,6 +2317,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/lovable/email/transactional/preview'
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/actions/$name': {
+      id: '/api/public/v1/actions/$name'
+      path: '/$name'
+      fullPath: '/api/public/v1/actions/$name'
+      preLoaderRoute: typeof ApiPublicV1ActionsNameRouteImport
+      parentRoute: typeof ApiPublicV1ActionsRoute
     }
     '/api/public/v1/banks/transactions': {
       id: '/api/public/v1/banks/transactions'
@@ -2525,6 +2564,17 @@ const GSlugRouteChildren: GSlugRouteChildren = {
 
 const GSlugRouteWithChildren = GSlugRoute._addFileChildren(GSlugRouteChildren)
 
+interface ApiPublicV1ActionsRouteChildren {
+  ApiPublicV1ActionsNameRoute: typeof ApiPublicV1ActionsNameRoute
+}
+
+const ApiPublicV1ActionsRouteChildren: ApiPublicV1ActionsRouteChildren = {
+  ApiPublicV1ActionsNameRoute: ApiPublicV1ActionsNameRoute,
+}
+
+const ApiPublicV1ActionsRouteWithChildren =
+  ApiPublicV1ActionsRoute._addFileChildren(ApiPublicV1ActionsRouteChildren)
+
 interface ApiPublicV1BanksRouteChildren {
   ApiPublicV1BanksTransactionsRoute: typeof ApiPublicV1BanksTransactionsRoute
 }
@@ -2730,6 +2780,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronReindexSystemKnowledgeRoute:
     ApiPublicCronReindexSystemKnowledgeRoute,
   ApiPublicIaTurnoRoute: ApiPublicIaTurnoRoute,
+  ApiPublicV1ActionsRoute: ApiPublicV1ActionsRouteWithChildren,
   ApiPublicV1BanksRoute: ApiPublicV1BanksRouteWithChildren,
   ApiPublicV1BlocksRoute: ApiPublicV1BlocksRouteWithChildren,
   ApiPublicV1CalendarRoute: ApiPublicV1CalendarRoute,

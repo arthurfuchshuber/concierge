@@ -1,4 +1,5 @@
 import { resolveReservationIdentity, RESERVATION_IDENTITY_COLUMNS } from "@/lib/reservation-identity";
+import type { ScreenContext } from "@/lib/screen-routine";
 import {
   isDeadReservationStatus,
   MSG_NO_SHOW_NOT_LIVE,
@@ -577,10 +578,14 @@ const EngagementInput = z.object({
   range: z.enum(["today", "tomorrow", "7d", "30d"]).default("today"),
 });
 
+export const parseGetGuideEngagement = (i: unknown) => EngagementInput.merge(ScopeInput.unwrap()).parse(i);
 export const getGuideEngagement = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => EngagementInput.merge(ScopeInput.unwrap()).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetGuideEngagement)
+  .handler(async ({ data, context }) => runGetGuideEngagement(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runGetGuideEngagement(data: ReturnType<typeof parseGetGuideEngagement>, context: ScreenContext) {
     const propIds = await accessiblePropertyIds(
       context.supabase as never,
       data.ownerId ?? null,
@@ -1048,7 +1053,8 @@ export const getGuideEngagement = createServerFn({ method: "GET" })
       checkinBreakdown,
       codesBreakdown,
     };
-  });
+  }
+
 
 // ----- Arrivals list -----
 
@@ -1364,10 +1370,14 @@ const UpdateStayDatesInput = z.object({
     .optional(),
 });
 
+export const parseUpdateGuestStayDates = (i: unknown) => UpdateStayDatesInput.parse(i);
 export const updateGuestStayDates = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => UpdateStayDatesInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseUpdateGuestStayDates)
+  .handler(async ({ data, context }) => runUpdateGuestStayDates(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUpdateGuestStayDates(data: ReturnType<typeof parseUpdateGuestStayDates>, context: ScreenContext) {
     if (typeof data.checkinDate === "undefined" && typeof data.checkoutDate === "undefined") {
       return { ok: true };
     }
@@ -1404,7 +1414,8 @@ export const updateGuestStayDates = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível salvar as datas. Tente de novo.");
     if ((updated ?? []).length !== 1) throw new Error("Registro não encontrado.");
     return { ok: true };
-  });
+  }
+
 
 // ----- H3-c S3: imóveis em que a pessoa pode corrigir as datas oficiais do guia -----
 // Só orienta a tela (esconde "Usar Airbnb" de quem não pode); quem decide é `updateGuestStayDates`,
@@ -1440,10 +1451,14 @@ const UpdateArrivalTimeInput = z.object({
     .nullable(),
 });
 
+export const parseUpdateGuestArrivalTime = (i: unknown) => UpdateArrivalTimeInput.parse(i);
 export const updateGuestArrivalTime = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => UpdateArrivalTimeInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseUpdateGuestArrivalTime)
+  .handler(async ({ data, context }) => runUpdateGuestArrivalTime(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runUpdateGuestArrivalTime(data: ReturnType<typeof parseUpdateGuestArrivalTime>, context: ScreenContext) {
     // H3-c (D-H3b-2, titular 17/12): o horário previsto de chegada é execução. Toda a equipe que vê o
     // imóvel pode alterá-lo; a sessão (RLS `user_can_access_property`) decide quem vê. Nada de serviço
     // aqui: a gravação continua pela sessão, e a H3-c S2 deixa `authenticated` com UPDATE só nesta coluna.
@@ -1455,7 +1470,8 @@ export const updateGuestArrivalTime = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível salvar o horário. Tente de novo.");
     if ((updated ?? []).length !== 1) throw new Error("Registro não encontrado.");
     return { ok: true };
-  });
+  }
+
 
 // ----- Advance an arrival card through the funnel -----
 // Funnel: Checkin -> Em Estadia -> Checkout -> Em Limpeza -> Concluído
@@ -2110,10 +2126,14 @@ const RevertInput = z
     message: "Informe a reserva ou o registro do hóspede.",
   });
 
+export const parseRevertArrival = (i: unknown) => RevertInput.parse(i);
 export const revertArrival = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => RevertInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseRevertArrival)
+  .handler(async ({ data, context }) => runRevertArrival(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runRevertArrival(data: ReturnType<typeof parseRevertArrival>, context: ScreenContext) {
     {
       const { requireOperationEditForProperty, propertyOfStay } = await import("./operation-authz.server");
       const pid = await propertyOfStay(context.supabase as never, data);
@@ -2242,7 +2262,8 @@ export const revertArrival = createServerFn({ method: "POST" })
       }
     }
     return { ok: true };
-  });
+  }
+
 
 // ----- "Não Compareceu" (no-show) -----
 // Pedido explícito, 05/09/2026: um card de Check-ins pode ser marcado como
@@ -2262,10 +2283,14 @@ const NoShowInput = z
     message: "Informe a reserva ou o registro do hóspede.",
   });
 
+export const parseMarkNoShow = (i: unknown) => NoShowInput.parse(i);
 export const markNoShow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => NoShowInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseMarkNoShow)
+  .handler(async ({ data, context }) => runMarkNoShow(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runMarkNoShow(data: ReturnType<typeof parseMarkNoShow>, context: ScreenContext) {
     let propertyId: string | null = null;
     // A ESTADIA (imóvel + data de entrada) é resolvida junto: é ela que
     // permite completar o identificador que faltar, logo abaixo.
@@ -2406,7 +2431,8 @@ export const markNoShow = createServerFn({ method: "POST" })
     }
 
     return { ok: true };
-  });
+  }
+
 
 // ----- Agenda macro de ocupação (visão de todos os imóveis) -----
 

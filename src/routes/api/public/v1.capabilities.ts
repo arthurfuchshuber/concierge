@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { actionsFor } from "@/lib/public-api/actions";
 import { apiHandlers } from "@/lib/public-api/handler.server";
 import { apiAccessFields, apiEditableFields } from "@/lib/public-api/property-fields";
 import { resourcesFor } from "@/lib/public-api/registry";
@@ -18,6 +19,10 @@ export const Route = createFileRoute("/api/public/v1/capabilities")({
           key: { properties: caller.propertyIds === null ? "all" : "selected", property_count: propertyIds.length },
           permissions: API_SCOPES.map((s) => ({ permission: s, title: API_SCOPE_LABELS[s].title, description: API_SCOPE_LABELS[s].hint, granted: caller.scopes.includes(s) })),
           resources: resourcesFor(caller.scopes),
+          actions: {
+            how: "POST /actions/{action} roda a mesma rotina da tela, com os mesmos campos. GET /actions traz a lista.",
+            catalog: actionsFor(caller.scopes),
+          },
           property_fields: {
             how: "GET /properties/{id}/fields traz os campos de cada imóvel com o valor atual: Dossiê, taxas e regras do anúncio e linhas criadas à mão.",
             catalog: apiEditableFields().map((d) => ({

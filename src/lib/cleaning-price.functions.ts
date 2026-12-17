@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -175,12 +176,15 @@ export async function runSetCleaningPriceOverride(
  * janela. O valor passa a ser o preço cadastrado do imóvel para o novo tipo
  * (quando existir); a troca feita pelo gestor já vale como aprovada.
  */
+export const parseSetCleaningType = (i: unknown) =>
+    z.object({ statusId: z.string().uuid(), type: z.enum(["normal", "completa"]) }).parse(i);
 export const setCleaningType = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ statusId: z.string().uuid(), type: z.enum(["normal", "completa"]) }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSetCleaningType)
+  .handler(async ({ data, context }) => runSetCleaningType(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSetCleaningType(data: ReturnType<typeof parseSetCleaningType>, context: ScreenContext) {
     const { data: row } = await context.supabase
       .from("guest_arrival_status")
       .select("id, property_id, cleaning_type, cleaning_price_cents")
@@ -229,4 +233,5 @@ export const setCleaningType = createServerFn({ method: "POST" })
       console.warn("[cleaning-price-audit] falha ao gravar log de auditoria", err);
     }
     return { ok: true };
-  });
+  }
+

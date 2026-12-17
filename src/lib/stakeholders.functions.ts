@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -508,10 +509,14 @@ const IdInput = z.object({
   accountOwnerId: z.string().uuid().optional().nullable(),
 });
 
+export const parseDeleteStakeholder = (i: unknown) => IdInput.parse(i);
 export const deleteStakeholder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => IdInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseDeleteStakeholder)
+  .handler(async ({ data, context }) => runDeleteStakeholder(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeleteStakeholder(data: ReturnType<typeof parseDeleteStakeholder>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "stakeholders.delete", { resource: data.id });
@@ -524,7 +529,8 @@ export const deleteStakeholder = createServerFn({ method: "POST" })
       .eq("account_owner_id", accountId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+
 
 export const getStakeholderDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -698,10 +704,14 @@ const LinkInput = z.object({
 });
 
 // Vincula (ou desvincula) uma residência ao proprietário.
+export const parseLinkPropertyToOwner = (i: unknown) => LinkInput.parse(i);
 export const linkPropertyToOwner = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => LinkInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseLinkPropertyToOwner)
+  .handler(async ({ data, context }) => runLinkPropertyToOwner(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runLinkPropertyToOwner(data: ReturnType<typeof parseLinkPropertyToOwner>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "stakeholders.vinculo-imovel", {
@@ -743,7 +753,8 @@ export const linkPropertyToOwner = createServerFn({ method: "POST" })
       created_by: userId,
     });
     return { ok: true };
-  });
+  }
+
 
 const ProviderLinkInput = z.object({
   providerId: z.string().uuid(),
@@ -756,10 +767,14 @@ const ProviderLinkInput = z.object({
 // vários prestadores (limpeza, manutenção...) e um prestador pode atender
 // vários imóveis, por isso não existe "transferir" aqui como em proprietário:
 // desvincular é sempre permitido, sem exigir substituto.
+export const parseLinkPropertyToProvider = (i: unknown) => ProviderLinkInput.parse(i);
 export const linkPropertyToProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ProviderLinkInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseLinkPropertyToProvider)
+  .handler(async ({ data, context }) => runLinkPropertyToProvider(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runLinkPropertyToProvider(data: ReturnType<typeof parseLinkPropertyToProvider>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "stakeholders.vinculo-imovel-prestador", {
@@ -854,7 +869,8 @@ export const linkPropertyToProvider = createServerFn({ method: "POST" })
       created_by: userId,
     });
     return { ok: true };
-  });
+  }
+
 
 const NoteInput = z.object({
   kind: Kind,
@@ -863,10 +879,14 @@ const NoteInput = z.object({
   accountOwnerId: z.string().uuid().optional().nullable(),
 });
 
+export const parseAddStakeholderNote = (i: unknown) => NoteInput.parse(i);
 export const addStakeholderNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => NoteInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseAddStakeholderNote)
+  .handler(async ({ data, context }) => runAddStakeholderNote(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runAddStakeholderNote(data: ReturnType<typeof parseAddStakeholderNote>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId, data.accountOwnerId);
@@ -880,7 +900,8 @@ export const addStakeholderNote = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+
 
 const ActivityInput = z.object({
   kind: Kind,
@@ -893,10 +914,14 @@ const ActivityInput = z.object({
   due_date: z.string().trim().max(20).optional().nullable(),
 });
 
+export const parseSaveStakeholderActivity = (i: unknown) => ActivityInput.parse(i);
 export const saveStakeholderActivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ActivityInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSaveStakeholderActivity)
+  .handler(async ({ data, context }) => runSaveStakeholderActivity(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSaveStakeholderActivity(data: ReturnType<typeof parseSaveStakeholderActivity>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
@@ -934,17 +959,22 @@ export const saveStakeholderActivity = createServerFn({ method: "POST" })
       created_by: userId,
     });
     return { ok: true, id: ins.id as string };
-  });
+  }
+
 
 const ActivityStatusInput = z.object({
   id: z.string().uuid(),
   status: z.enum(["todo", "doing", "done"]),
 });
 
+export const parseSetStakeholderActivityStatus = (i: unknown) => ActivityStatusInput.parse(i);
 export const setStakeholderActivityStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ActivityStatusInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSetStakeholderActivityStatus)
+  .handler(async ({ data, context }) => runSetStakeholderActivityStatus(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSetStakeholderActivityStatus(data: ReturnType<typeof parseSetStakeholderActivityStatus>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
@@ -955,12 +985,17 @@ export const setStakeholderActivityStatus = createServerFn({ method: "POST" })
       .eq("account_owner_id", accountId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
 
+
+export const parseDeleteStakeholderActivity = (i: unknown) => z.object({ id: z.string().uuid() }).parse(i);
 export const deleteStakeholderActivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseDeleteStakeholderActivity)
+  .handler(async ({ data, context }) => runDeleteStakeholderActivity(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runDeleteStakeholderActivity(data: ReturnType<typeof parseDeleteStakeholderActivity>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
@@ -971,7 +1006,8 @@ export const deleteStakeholderActivity = createServerFn({ method: "POST" })
       .eq("account_owner_id", accountId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
+
 
 // Lista enxuta de proprietários ativos, para o seletor obrigatório na
 // edição de imóvel (sem imóvel vinculado a um proprietário, sem guia).
@@ -1044,12 +1080,15 @@ export const listProvidersForProperty = createServerFn({ method: "POST" })
 
 // Prestadores de uma categoria (padrão: limpeza) com endereço a até 10 km do imóvel, em ordem alfabética.
 // Quem ainda não tem coordenadas é geocodificado aqui mesmo (até 10 por chamada) e gravado para as próximas.
+export const parseListNearbyProviders = (i: unknown) =>
+    z.object({ propertyId: z.string().uuid(), category: z.string().trim().max(60).default("limpeza") }).parse(i);
 export const listNearbyProviders = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ propertyId: z.string().uuid(), category: z.string().trim().max(60).default("limpeza") }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListNearbyProviders)
+  .handler(async ({ data, context }) => runListNearbyProviders(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListNearbyProviders(data: ReturnType<typeof parseListNearbyProviders>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
@@ -1122,16 +1161,15 @@ export const listNearbyProviders = createServerFn({ method: "POST" })
       propertyHasCoords: true,
       providers: filterNearbyProviders(origin, geo).map(({ id, name, phone, taxId, distanceKm }) => ({ id, name, phone, taxId, distanceKm })),
     };
-  });
+  }
+
 
 /**
  * Situação do cadastro com a data informada pelo usuário.
  * - "canceled" com data futura vira "canceling" (amarelo) e só é confirmado depois.
  * - Estágios intermediários (documentation/contract/signature) viram "active" na data.
  */
-export const setStakeholderStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseSetStakeholderStatus = (i: unknown) =>
     z
       .object({
         kind: Kind,
@@ -1140,9 +1178,14 @@ export const setStakeholderStatus = createServerFn({ method: "POST" })
         changed_at: z.string().trim().min(4).max(40),
         accountOwnerId: z.string().uuid().optional().nullable(),
       })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(i);
+export const setStakeholderStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseSetStakeholderStatus)
+  .handler(async ({ data, context }) => runSetStakeholderStatus(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSetStakeholderStatus(data: ReturnType<typeof parseSetStakeholderStatus>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "stakeholders.write", { resource: data.id });
@@ -1219,7 +1262,8 @@ export const setStakeholderStatus = createServerFn({ method: "POST" })
       created_by: userId,
     });
     return { ok: true };
-  });
+  }
+
 
 /** Promove estágios intermediários vencidos para "Ativo" (a data chegou). */
 async function promoteDueStages(supabase: SupabaseClient, accountId: string) {
@@ -1257,7 +1301,10 @@ async function promoteDueStages(supabase: SupabaseClient, accountId: string) {
 /** Cancelamentos agendados cuja data já chegou e ainda aguardam confirmação humana. */
 export const listPendingCancellations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) => runListPendingCancellations(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runListPendingCancellations(_data: undefined, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
@@ -1281,21 +1328,25 @@ export const listPendingCancellations = createServerFn({ method: "GET" })
         scheduled_at: r.status_changed_at as string,
       }));
     return { pending: [...map("owner", owners.data), ...map("provider", providers.data)] };
-  });
+  }
+
 
 /** Resposta do popup: confirma o cancelamento ou reverte o cliente para ativo. */
-export const resolveScheduledCancellation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseResolveScheduledCancellation = (i: unknown) =>
     z
       .object({
         kind: Kind,
         id: z.string().uuid(),
         outcome: z.enum(["canceled", "active"]),
       })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(i);
+export const resolveScheduledCancellation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseResolveScheduledCancellation)
+  .handler(async ({ data, context }) => runResolveScheduledCancellation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runResolveScheduledCancellation(data: ReturnType<typeof parseResolveScheduledCancellation>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "stakeholders.write", { resource: data.id });
@@ -1333,4 +1384,5 @@ export const resolveScheduledCancellation = createServerFn({ method: "POST" })
       created_by: userId,
     });
     return { ok: true };
-  });
+  }
+

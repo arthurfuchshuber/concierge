@@ -73,6 +73,10 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "POST", path: "/conversations/{id}/messages", scope: "chat:write", what: "Envia mensagem ao hóspede ou nota interna, como a equipe", params: "text, internal_note" },
   { method: "GET", path: "/properties/{id}/access", scope: "access:read", what: "Senhas, códigos, Wi-Fi e instruções de entrada do imóvel", params: "nenhum" },
   { method: "PATCH", path: "/properties/{id}/access", scope: "access:write", what: "Altera um dado de acesso do imóvel", params: "field, value" },
+  { method: "POST", path: "/properties/{id}/access", scope: "access:write", what: "Cria uma linha de acesso nova (senha, código, Wi-Fi…) no Dossiê", params: "label, value, section" },
+  { method: "DELETE", path: "/properties/{id}/access", scope: "access:write", what: "Exclui uma linha de acesso criada à mão", params: "field" },
+  { method: "GET", path: "/actions", scope: null, what: "Ações das telas que esta chave pode acionar (equipe, hóspedes, registros, guia, notas fiscais, atendimento…)", params: "nenhum" },
+  { method: "POST", path: "/actions/{name}", scope: null, what: "Aciona uma rotina das telas pelo nome; a permissão é a da própria ação", params: "os mesmos campos que a tela usa" },
 ];
 
 /** Nome do arquivo de rota de um caminho do registro (`/blocks/{id}` → `v1.blocks.$id.ts`). */

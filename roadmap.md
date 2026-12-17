@@ -93,3 +93,7 @@
 - [ ] Arquivo do contrato do ClickSign pela API: no teste o armazenamento do ClickSign respondeu 403; não confirmado no site publicado.
 - [ ] Ainda fora da API: equipe e permissões, Guia Digital (recomendações e textos), notas fiscais, formulários e documentos de hóspedes, exclusão e situação de cadastros, vínculo imóvel × proprietário/prestador, assumir/encerrar conversa, comprovantes de lançamentos.
 - [ ] Publicação: as rotas novas só valem no site publicado depois de publicar. Nenhum envio, alteração ou exclusão real foi feito pela API nos testes.
+
+## API do ConciergeIA: tudo em leitura e escrita + regra de elasticidade (17/12/2026, 16:20 UTC)
+- [ ] Inventário de todas as ações das telas e classificação obrigatória (teste quebra com ação nova sem decisão de API).
+- [ ] Levar à API o que falta: atendimento (assumir, devolver, encerrar, reabrir, editar/apagar mensagem), cadastros (excluir, vínculos, notas, situação), comprovantes, senhas criadas à mão, equipe, hóspedes, guia, situações/registros, recorrências, aprovações de limpeza, fiscal.

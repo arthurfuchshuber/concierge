@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
@@ -115,10 +116,14 @@ function rowToData(r: Row): CompanyData {
   };
 }
 
+export const parseGetMyCompany = (input: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(input ?? {});
 export const getMyCompany = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(input ?? {}))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetMyCompany)
+  .handler(async ({ data, context }) => runGetMyCompany(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runGetMyCompany(data: ReturnType<typeof parseGetMyCompany>, context: ScreenContext) {
     const { supabase, userId } = context;
     const { resolveProfileOwnerId } = await import("@/lib/account-scope.server");
     const ownerId: string = await resolveProfileOwnerId(supabase, userId, data.ownerId ?? null);
@@ -139,15 +144,19 @@ export const getMyCompany = createServerFn({ method: "GET" })
       checkedAt: (row.receita_checked_at ?? null) as string | null,
       complete: !!company && missingCompanyFields(company).length === 0,
     };
-  });
+  }
+
 
 /** "Somos uma Empresa (CNPJ)": opcional. Depois que o CNPJ foi gravado, só o suporte desliga. */
+export const parseSetMyCompanyChoice = (input: unknown) =>
+    z.object({ isCompany: z.boolean(), ownerId: z.string().uuid().nullable().optional() }).parse(input);
 export const setMyCompanyChoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ isCompany: z.boolean(), ownerId: z.string().uuid().nullable().optional() }).parse(input),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSetMyCompanyChoice)
+  .handler(async ({ data, context }) => runSetMyCompanyChoice(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSetMyCompanyChoice(data: ReturnType<typeof parseSetMyCompanyChoice>, context: ScreenContext) {
     const ownerId = await authorizeOwner(context, data.ownerId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
@@ -158,11 +167,10 @@ export const setMyCompanyChoice = createServerFn({ method: "POST" })
       .upsert({ owner_id: ownerId, is_company: data.isCompany, answered_at: new Date().toISOString(), updated_at: new Date().toISOString() }, { onConflict: "owner_id" });
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }
 
-export const saveMyCompany = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+
+export const parseSaveMyCompany = (input: unknown) =>
     z
       .object({
         ownerId: z.string().uuid().nullable().optional(),
@@ -178,9 +186,14 @@ export const saveMyCompany = createServerFn({ method: "POST" })
         taxRegime: z.enum(["simples_nacional", "mei", "lucro_presumido", "lucro_real"]).nullable().optional(),
         municipalRegistration: z.string().trim().max(30).default(""),
       })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(input);
+export const saveMyCompany = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseSaveMyCompany)
+  .handler(async ({ data, context }) => runSaveMyCompany(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export async function runSaveMyCompany(data: ReturnType<typeof parseSaveMyCompany>, context: ScreenContext) {
     const ownerId = await authorizeOwner(context, data.ownerId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
@@ -270,4 +283,5 @@ export const saveMyCompany = createServerFn({ method: "POST" })
     // O nome fantasia da empresa é o que o cabeçalho do sistema usa no lugar do nome completo.
     await admin.from("profiles").update({ trade_name: merged.tradeName }).eq("id", ownerId);
     return { ok: true, company: merged, locked: lockedNow, checkedAt: look.checkedAt };
-  });
+  }
+
