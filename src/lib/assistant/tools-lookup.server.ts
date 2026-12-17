@@ -9,6 +9,7 @@ import { getFlightStatus } from "@/lib/guest-ai/tools/flights";
 import { calculatePropertyDistance, validPoint } from "@/lib/guest-ai/tools/google-routes";
 import { searchCityPlaces } from "@/lib/guest-ai/tools/google-places";
 import type { AssistantToolContext } from "./tools.server";
+import { propertyInScope } from "./scope";
 
 export const CREDENTIAL_COLUMNS =
   "id, name, lock_code, gate_code, pin_code, wifi_password, access_mode, lock_instructions, gate_instructions";
@@ -74,7 +75,7 @@ export function buildLookupAssistantTools(
       },
       execute: async (args) => {
         const id = typeof args.imovel_id === "string" ? args.imovel_id.trim() : "";
-        if (!id) return { ok: false, erro: MSG_NO_ACCESS };
+        if (!propertyInScope(ctx, id)) return { ok: false, erro: MSG_NO_ACCESS };
         // sem log nem auditoria com o conteúdo: o resultado só volta ao turno
         const row = await propertyRow(id, CREDENTIAL_COLUMNS);
         if (!row) return { ok: false, erro: MSG_NO_ACCESS };
@@ -172,7 +173,7 @@ export function buildLookupAssistantTools(
         const consulta = typeof args.consulta === "string" ? args.consulta : "";
         if (args.tipo !== "distancia" && args.tipo !== "locais")
           return { ok: false, erro: "Use tipo 'distancia' ou 'locais'." };
-        const row = id ? await propertyRow(id, "id, name, lat, lng, city") : null;
+        const row = propertyInScope(ctx, id) ? await propertyRow(id, "id, name, lat, lng, city") : null;
         if (!row) return { ok: false, erro: MSG_NO_ACCESS };
         const g = guestCtx(row);
         if (!g.origin) return { ok: false, erro: MSG_NO_COORDS };

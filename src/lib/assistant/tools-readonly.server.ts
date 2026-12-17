@@ -738,9 +738,22 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
       ),
       execute: async (args) => {
         const lim = Math.min(50, Math.max(1, Number(args.limite) || 20));
+        // OPS-AUTHORITY-360 (G2/G3): só as notas da conta fixada no turno (a dona dos imóveis do escopo). O RLS
+        // sozinho deixaria o admin do SaaS ou quem participa de várias contas ver notas de outra conta.
+        if (!ctx.propertyIds.length) return { notas: [], total: 0, naoAutorizadas: 0, orientacao: NO_ACCESS_HINT };
+        const { data: donos, error: donoErr } = await db
+          .from("properties")
+          .select("owner_id")
+          .in("id", ctx.propertyIds);
+        if (donoErr) return { erro: "Não consegui ler as notas agora." };
+        const contas = [
+          ...new Set(((donos ?? []) as Array<{ owner_id: string | null }>).map((d) => d.owner_id).filter(Boolean)),
+        ] as string[];
+        if (!contas.length) return { notas: [], total: 0, naoAutorizadas: 0, orientacao: NO_ACCESS_HINT };
         const { data, error } = await db
           .from("fiscal_documents")
           .select("ref, document_kind, direction, status, authorized_at, created_at")
+          .in("owner_id", contas)
           .order("created_at", { ascending: false })
           .limit(lim);
         if (error) return { erro: "Não consegui ler as notas agora." };
