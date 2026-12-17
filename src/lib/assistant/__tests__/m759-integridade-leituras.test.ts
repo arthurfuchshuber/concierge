@@ -566,3 +566,62 @@ describe("M7.5.9 · T259-07 comparativo com os dois cortes ao mesmo tempo", () =
     expect(r.devolvidas).toBe(100);
   });
 });
+
+describe("M7.5.9 · T259-08 a 10: resposta nula sem erro em leituras internas (com controle positivo [] real)", () => {
+  const arg = {
+    cidade: null,
+    bairro: null,
+    endereco: null,
+    capacidade_minima: null,
+    comodidades: null,
+    ids: null,
+    periodo: null,
+  };
+  it("T259-08 comparativo: reservas null sem erro = ocupação desconhecida e lacuna; [] real = ocupação conhecida", async () => {
+    const nulo = await run(
+      ctx({ properties: props(2) }, ids(2), {}, ["property_reservations"]),
+      "consultar_portfolico_comparativo",
+      arg,
+    );
+    expect(nulo.lacunas).toEqual(["não consegui ler a ocupação"]);
+    const real = await run(
+      ctx({ properties: props(2), property_reservations: [] }, ids(2)),
+      "consultar_portfolico_comparativo",
+      arg,
+    );
+    expect(real.lacunas).toEqual([]);
+    expect(JSON.stringify(nulo.imoveis)).not.toEqual(JSON.stringify(real.imoveis));
+  });
+  const lote = {
+    titulo: "R",
+    descricao: null,
+    categoria: "other",
+    prioridade: "medium",
+    prazo: null,
+    recorrenciaDias: null,
+    mostrarNaLimpeza: null,
+    busca: null,
+    incluirDuplicados: false,
+  };
+  it("T259-09 criação em lote: pendências abertas null sem erro = falha_leitura, sem prévia; [] real = prévia", async () => {
+    const c = ctx({ properties: props(2) }, ids(2), {}, ["tasks"]);
+    const r = await run(c, "preparar_criar_pendencia_em_lote", lote);
+    expect(r.codigo).toBe("falha_leitura");
+    expect(c.prepared.current).toBeNull();
+    const c2 = ctx({ properties: props(2), tasks: [] }, ids(2));
+    const ok = await run(c2, "preparar_criar_pendencia_em_lote", lote);
+    expect(ok.codigo).toBeUndefined();
+    expect(c2.prepared.current).not.toBeNull();
+  });
+  it("T259-10 ação em lote: leitura inicial de pendências null sem erro = falha_leitura, sem prévia; [] real = resultado vazio válido", async () => {
+    const a = { acao: "arquivar", busca: null, imovel: null };
+    const c = ctx({ properties: props(2) }, ids(2), {}, ["tasks"]);
+    const r = await run(c, "preparar_acao_em_lote_pendencias", a);
+    expect(r.codigo).toBe("falha_leitura");
+    expect(c.prepared.current).toBeNull();
+    const c2 = ctx({ properties: props(2), tasks: [] }, ids(2));
+    const ok = await run(c2, "preparar_acao_em_lote_pendencias", a);
+    expect(ok.codigo).toBeUndefined();
+    expect(c2.prepared.current).toBeNull();
+  });
+});

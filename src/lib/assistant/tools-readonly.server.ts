@@ -336,9 +336,10 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .lte("checkin_date", ate)
             .gte("checkout_date", de)
             .limit(3000);
-          if (r.error) lacunas.push("não consegui ler a ocupação");
+          // M7.5.9: resposta sem lista e sem erro também é ocupação não comprovada (nunca "sem reservas")
+          if (r.error || !Array.isArray(r.data)) lacunas.push("não consegui ler a ocupação");
           else {
-            stays = r.data ?? [];
+            stays = r.data;
             if (hitLimit(stays, 3000))
               lacunas.push("muitas reservas: a ocupação pode estar incompleta");
           }

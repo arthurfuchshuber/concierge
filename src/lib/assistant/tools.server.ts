@@ -648,13 +648,16 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           .limit(2000);
         // Sem ler as pendências abertas não dá para conferir duplicata: criar às cegas repetiria a rotina em lote.
         if (abertasErr) return fromDbError(abertasErr, "leitura", "as pendências abertas");
+        // M7.5.9: resposta sem lista e sem erro não prova "nenhuma pendência aberta": sem checar duplicata não há prévia.
+        if (!Array.isArray(abertas))
+          return toolError("falha_leitura", "Não consegui ler as pendências abertas agora.");
         if (hitLimit(abertas, 2000))
           return toolError(
             "indeterminado",
             "Há pendências abertas demais para conferir duplicatas com segurança. Peça para escolher menos imóveis.",
           );
         const jaTem = new Map<string, string>();
-        for (const t of (abertas ?? []) as Array<{ title: string; property_id: string | null }>) {
+        for (const t of abertas as Array<{ title: string; property_id: string | null }>) {
           if (!t.property_id) continue;
           if (norm(t.title) === norm(title) && !jaTem.has(t.property_id))
             jaTem.set(t.property_id, t.title);
@@ -783,6 +786,9 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           .in("status", statusAlvo)
           .limit(500);
         if (rowsErr) return fromDbError(rowsErr, "leitura", "as pendências");
+        // M7.5.9: resposta sem lista e sem erro não é "nenhuma pendência": sem prévia.
+        if (!Array.isArray(rows))
+          return toolError("falha_leitura", "Não consegui ler as pendências agora.");
         const cortado = hitLimit(rows, 500);
         const norm = (v: string) =>
           v
@@ -790,9 +796,9 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .trim();
-        let alvos = (
-          (rows ?? []) as Array<{ id: string; title: string; property_id: string | null }>
-        ).map((t) => ({ id: t.id, title: t.title, propertyId: t.property_id }));
+        let alvos = (rows as Array<{ id: string; title: string; property_id: string | null }>).map(
+          (t) => ({ id: t.id, title: t.title, propertyId: t.property_id }),
+        );
         const termo =
           typeof args.busca === "string" && args.busca.trim() ? args.busca.trim() : null;
         if (termo) alvos = alvos.filter((t) => norm(t.title).includes(norm(termo)));
