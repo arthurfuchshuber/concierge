@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T02:36:24.922Z";
+export const GENERATED_AT = "2026-12-17T02:59:14.946Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4920,6 +4920,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b1b662337d31aebdc6b8f4b5864a48e5"
   },
   {
+    "doc_key": "rule:noOptionReason",
+    "kind": "rule",
+    "title": "Regra — noOptionReason",
+    "content": "Motivo da busca sem opção. `null` quando há resultado (nunca motivo com opção), quando o funil é incoerente\n(nunca inventar motivo) ou quando nenhuma etapa zerou (ex.: a projeção descartou itens por outro critério).",
+    "source_path": "src/lib/guest-ai/portfolio-funnel.ts",
+    "audience": [],
+    "content_hash": "c86846616f563307a769be67fd5a9151"
+  },
+  {
     "doc_key": "rule:normalize",
     "kind": "rule",
     "title": "Regra — normalize",
@@ -5658,6 +5667,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3166bd506559ba2cc156302efad8211d"
   },
   {
+    "doc_key": "rule:PORTFOLIO_READ_LIMITS",
+    "kind": "rule",
+    "title": "Regra — PORTFOLIO_READ_LIMITS",
+    "content": "M7.5.6 (parecer do GPT, 17/12): tetos das leituras do portfólio. Leitura que CHEGA ao teto não prova que o conjunto\nterminou ⇒ o portfólio inteiro vira indisponível (`null`), nunca um funil ou motivo publicado como completo.",
+    "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
+    "audience": [],
+    "content_hash": "10e94a6b50448e0e4eb2e4cd58e205df"
+  },
+  {
     "doc_key": "rule:PortfolioEvidence",
     "kind": "rule",
     "title": "Regra — PortfolioEvidence",
@@ -5674,6 +5692,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/tools/executor.ts",
     "audience": [],
     "content_hash": "d4c695c3dacf96b53822e64f3a9e9520"
+  },
+  {
+    "doc_key": "rule:PortfolioSearchResult",
+    "kind": "rule",
+    "title": "Regra — PortfolioSearchResult",
+    "content": "M7.5.6: resultado da porta com o FUNIL (contagens por etapa, sem nome, id ou reserva). `funnel: null` = a leitura\nnão mediu as etapas (porta antiga ou falsa de teste); nesse caso nenhum motivo de ausência é dado.",
+    "source_path": "src/lib/guest-ai/tools/contracts.ts",
+    "audience": [],
+    "content_hash": "d0e75334fa619dff39597221011127cd"
   },
   {
     "doc_key": "rule:postResponses",
@@ -9996,6 +10023,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ffb252cd3957a4517b164107ea4fe92"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:9793",
+    "kind": "rule",
+    "title": "Regra em property-calendar.server.ts",
+    "content": "M7.5.6: o que a pessoa pediu além de datas e grupo (quartos, comodidade), filtrado ANTES da disponibilidade,\npara o funil ser cumulativo e o teto por camada não esconder a unidade que tem o pedido.",
+    "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
+    "audience": [],
+    "content_hash": "96fcd8f6257eb5cd18f002f08ee0c248"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/data/property-complex.server.ts:0",
     "kind": "rule",
     "title": "Regra em property-complex.server.ts",
@@ -10419,6 +10455,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "cd417e41be24d7fb2c84ddd6648730f4"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/portfolio-funnel.ts:0",
+    "kind": "rule",
+    "title": "Regra em portfolio-funnel.ts",
+    "content": "M7.5.6 (LVD-04, 17/12/2026) — FUNIL DO PORTFÓLIO: por que a busca de outra acomodação voltou vazia.\n\nAntes, `query_portfolio` só devolvia a lista de opções; lista vazia não dizia se não havia outra unidade na cidade,\nse nenhuma comportava o grupo, se nenhuma tinha anúncio ativo, se nenhuma atendia ao pedido (quartos, comodidade)\nou se todas estavam ocupadas. Sem isso a IA não sabia conduzir (dividir o grupo, abrir mão de um requisito, mudar\nas datas, considerar outra cidade). O funil conta UNIDADES CANÔNICAS (imóveis do ConciergeIA; anúncios gêmeos não\ntêm imóvel próprio e nunca somam), de forma CUMULATIVA (cada etapa é o que sobrou da anterior), sem nome, id,\nreserva ou dado de hóspede. O motivo é fechado e vem da PRIMEIRA etapa que zerou; resultado não vazio nunca tem\nmotivo. Falha de leitura não é funil: a ferramenta devolve `indisponivel` (nunca um falso motivo de ausência).\n\nDisponibilidade em duas contagens (refinamento do GPT): `livres_periodo_exato` (as datas pedidas) e\n`livres_janela_2d` (entrada/saída até 2 dias diferente, incluindo as exatas). A janela enriquece a condução e não\ncria motivo novo: só há `todas_ocupadas_no_periodo` quando nem a janela tem unidade livre.\n\nPuro: sem banco, sem relógio, sem rede.",
+    "source_path": "src/lib/guest-ai/portfolio-funnel.ts",
+    "audience": [],
+    "content_hash": "107b1afeb84e60435ccc5f1fb1b3cad1"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/property-complex.ts:0",
     "kind": "rule",
     "title": "Regra em property-complex.ts",
@@ -10491,7 +10536,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c6829211601af59cc9a2fa87383803a5"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:2011",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:2083",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Termos privados do turno que NUNCA saem numa busca externa (nome do hóspede, por exemplo). Comparação sem\nacento e sem caixa; a consulta que contém algum é recusada (`argumentos_invalidos`).",
@@ -10500,7 +10545,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8a2d73937308e4a2116d28a4da992a4a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:2395",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:2467",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Etapa 2.1B (Fase 1): escopo da EVIDÊNCIA de unidades — conta (tenant) do turno validado. Só carimba a\nevidência que o executor extrai do retorno de `query_portfolio`; nunca vai ao modelo nem a ferramenta\nalguma. Ausente ⇒ nenhuma evidência é produzida (o registro do turno fica sem unidades do portfólio).",
@@ -10509,7 +10554,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "593cf29e5fa407e313d23f7230cfb0b5"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:3576",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:3648",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Etapa 2.1B · Fase 2: `properties.id` do item, só quando o retorno ENTREGUE trazia o handle carimbado pelo\nsistema (v7). Ausente/`null` ⇒ item só com o link (`rooms:<id>`, sem handle e sem papel na v7).",

@@ -17,6 +17,7 @@
  *    sistema não tem como estimá-lo com segurança).
  */
 import type { LlmToolSpec } from "@/lib/guest-ai/llm/contracts";
+import type { PortfolioFunnel } from "@/lib/guest-ai/portfolio-funnel";
 import type { UnitHandleTableLike } from "@/lib/guest-ai/orchestrator/contracts";
 
 /** Origem e localidade do imóvel do turno (derivadas do turno validado, nunca do modelo). */
@@ -78,6 +79,8 @@ export interface PortfolioQuery {
   checkout: string;
   guests: number | null;
   minBedrooms: number | null;
+  /** Comodidade pedida (M7.5.6: filtrada na leitura, antes da disponibilidade); ausente/`null` = sem filtro. */
+  amenity?: string | null;
 }
 
 /** Imóvel do portfólio livre no período: só dado público do anúncio (nada de hóspede, valor de repasse ou acesso). */
@@ -103,8 +106,17 @@ export interface PortfolioListing {
   complex?: { units: number; outdoorAreas: "compartilhada" | "privativa_declarada" | "multiplas_unidades" } | null;
 }
 
-/** `null` = leitura falhou (a IA não nega alternativa por causa disso). */
-export type PortfolioPort = (q: PortfolioQuery, signal: AbortSignal) => Promise<PortfolioListing[] | null>;
+/**
+ * M7.5.6: resultado da porta com o FUNIL (contagens por etapa, sem nome, id ou reserva). `funnel: null` = a leitura
+ * não mediu as etapas (porta antiga ou falsa de teste); nesse caso nenhum motivo de ausência é dado.
+ */
+export interface PortfolioSearchResult {
+  listings: PortfolioListing[];
+  funnel: PortfolioFunnel | null;
+}
+
+/** `null` = leitura falhou (a IA não nega alternativa por causa disso). Lista solta = porta sem funil (compatível). */
+export type PortfolioPort = (q: PortfolioQuery, signal: AbortSignal) => Promise<PortfolioSearchResult | PortfolioListing[] | null>;
 
 /** Transporte HTTP injetável (produção: gateway do Google Maps; testes: falso, sem rede). */
 export type MapsHttp = (
