@@ -97,6 +97,60 @@ describe("usePropertyCovers", () => {
     expect(keys()).toEqual([]);
   });
 
+  it("isolamento: ao trocar de usuário a capa do anterior NÃO é devolvida nem por uma renderização", async () => {
+    const { wrapper } = setup();
+    const renders: string[] = [];
+    const { result, rerender } = renderHook(
+      () => {
+        const m = usePropertyCovers(["a"]);
+        renders.push(`${uid}|${m.get("a")?.url ?? "-"}`);
+        return m;
+      },
+      { wrapper },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    await flush();
+    expect(result.current.get("a")?.url).toContain("token=T");
+    uid = "u2";
+    responder = async (ids) =>
+      ids.map((id) => ({
+        ...cover(id),
+        cover: { ...cover(id).cover, url: `${cover(id).cover.url}-u2` },
+      }));
+    renders.length = 0;
+    rerender();
+    await vi.advanceTimersByTimeAsync(0);
+    await flush();
+    // nenhuma renderização da identidade u2 expôs a capa da u1
+    expect(
+      renders.filter(
+        (r) =>
+          r.startsWith("u2|") && r.includes("token=T") && !r.endsWith("-u2") && !r.endsWith("|-"),
+      ),
+    ).toEqual([]);
+    expect(renders.some((r) => r.startsWith("u2|") && r.endsWith("-u2"))).toBe(true);
+  });
+
+  it("falha global do servidor chega ao agendador: 30 s entre tentativas, teto 5 e recuperação", async () => {
+    let fails = 4;
+    responder = async (ids) => {
+      if (fails-- > 0) throw new Error("global");
+      return ids.map(cover);
+    };
+    const { wrapper } = setup();
+    const { result } = renderHook(() => usePropertyCovers(["a"]), { wrapper });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(serverCalls.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(serverCalls.length).toBe(1); // 30 s ainda não passaram
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(serverCalls.length).toBe(2);
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(serverCalls.length).toBe(5); // 4 falhas e a 5ª tentativa dá certo
+    await flush();
+    expect(result.current.get("a")?.kind).toBe("signed");
+  });
+
   it("R16 desmontar cancela o agendador: nenhuma chamada depois", async () => {
     const { wrapper } = setup();
     const { unmount } = renderHook(() => usePropertyCovers(["a"]), { wrapper });

@@ -5,7 +5,7 @@
  * Recebe só ids; a referência vem do banco; cada imóvel é autorizado individualmente pelo resolvedor
  * central; falha, prazo vencido ou resposta inválida viram `null` (marcador de lugar), nunca URL crua.
  */
-import { safeCovers, type CoverOptions } from "./cover-continuity.server";
+import { CoverBatchFailure, strictCovers, type CoverOptions } from "./cover-continuity.server";
 import {
   callerFromSession,
   resolvePropertyImages,
@@ -47,31 +47,47 @@ export async function resolvePropertyCovers(
   const ids = validateCoverIds(rawIds);
   const caller = callerFromSession(userId);
   const cover = (resolve: () => Promise<readonly unknown[]>) =>
-    safeCovers(ids.length, resolve, { supabaseOrigin: ports.supabaseOrigin, ...opts });
+    strictCovers(ids.length, resolve, { supabaseOrigin: ports.supabaseOrigin, ...opts });
   if (caller === null) return ids.map((propertyId) => ({ propertyId, cover: null }));
 
-  // Cada imóvel é lido uma vez neste pedido (o resolvedor reutiliza a leitura).
+  // Cada imóvel é lido uma vez neste pedido (o resolvedor reutiliza a leitura). Falhas são contadas para
+  // distinguir degradação LOCALIZADA (um imóvel: capa nula) de falha GLOBAL (todos, ou a assinatura inteira: erro).
   const loaded = new Map<string, ReturnType<ImageResolverPorts["loadProperty"]>>();
+  let signFailed = false;
   const memo: ImageResolverPorts = {
     ...ports,
     loadProperty(id) {
       if (!loaded.has(id)) loaded.set(id, ports.loadProperty(id));
       return loaded.get(id)!;
     },
+    async createSignedUrls(paths, ttl) {
+      try {
+        return await ports.createSignedUrls(paths, ttl);
+      } catch (e) {
+        signFailed = true;
+        throw e;
+      }
+    },
   };
 
   const covers = await cover(async () => {
+    let loadFailures = 0;
     const heroes = await Promise.all(
       ids.map(async (id) => {
         try {
           return (await memo.loadProperty(id))?.hero_image_url ?? null;
         } catch {
+          loadFailures += 1;
           return null;
         }
       }),
     );
+    if (ids.length > 0 && loadFailures === ids.length)
+      throw new CoverBatchFailure("leitura dos imóveis falhou");
     const requests = ids.map((id, i) => ({ propertyId: id, imageReference: heroes[i] ?? null }));
-    return resolvePropertyImages(requests, "team", caller, memo);
+    const out = await resolvePropertyImages(requests, "team", caller, memo);
+    if (signFailed) throw new CoverBatchFailure("assinatura das capas falhou");
+    return out;
   });
   return ids.map((propertyId, i) => ({ propertyId, cover: covers[i] ?? null }));
 }

@@ -47,13 +47,15 @@ export function usePropertyCovers(propertyIds: readonly string[]): Map<string, C
     () => [PROPERTY_COVERS_KEY, userId, accountId, idsKey] as const,
     [userId, accountId, idsKey],
   );
-  const [rows, setRows] = useState<CoverRow[]>([]);
+  // As linhas guardam a chave COMPLETA (usuário, conta, ids): nunca são devolvidas a outra identidade.
+  const keyId = key.join("|");
+  const [state, setState] = useState<{ keyId: string; rows: CoverRow[] }>({ keyId: "", rows: [] });
   const fnRef = useRef(fn);
   fnRef.current = fn;
 
   useEffect(() => {
     if (ids.length === 0) {
-      setRows([]);
+      setState({ keyId, rows: [] });
       return;
     }
     const controller = new CoverRenewal({
@@ -76,7 +78,7 @@ export function usePropertyCovers(propertyIds: readonly string[]): Map<string, C
             return out;
           },
         }),
-      onRows: setRows,
+      onRows: (rows) => setState({ keyId, rows }),
     });
     const resume = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
@@ -93,10 +95,12 @@ export function usePropertyCovers(propertyIds: readonly string[]): Map<string, C
       qc.cancelQueries({ queryKey: key, exact: true });
       qc.removeQueries({ queryKey: key, exact: true });
     };
-  }, [qc, key, ids, userId, accountId]);
+  }, [qc, key, keyId, ids, userId, accountId]);
 
   return useMemo(() => {
     const now = Date.now();
+    // Linhas de outra identidade (ou de outros ids) nunca saem do hook, nem por uma renderização.
+    const rows = state.keyId === keyId ? state.rows : [];
     return new Map(rows.map((r) => [r.propertyId, usableCover(r.cover, now)]));
-  }, [rows]);
+  }, [state, keyId]);
 }

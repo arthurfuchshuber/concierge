@@ -1,3 +1,4 @@
+import { CoverBatchFailure } from "../cover-continuity.server";
 import { describe, expect, it } from "vitest";
 import {
   MAX_COVER_IDS,
@@ -120,7 +121,7 @@ describe("resolvePropertyCovers (R15 e continuidade)", () => {
     expect(log.filter((l) => l === "load:c").length).toBe(1);
   });
 
-  it("falha de leitura de um imóvel é localizada", async () => {
+  it("falha de leitura de UM imóvel é localizada (capa nula só dele)", async () => {
     const out = await resolvePropertyCovers(
       ["a", "c"],
       "u1",
@@ -130,27 +131,54 @@ describe("resolvePropertyCovers (R15 e continuidade)", () => {
     expect(out[1]!.cover?.url).toBe(EXT);
   });
 
-  it("falha de assinatura: capas assinadas viram null, a externa continua; sem URL crua", async () => {
-    const out = await resolvePropertyCovers(
-      ["a", "c"],
-      "u1",
-      ports({ props: P, access: { u1: ["a", "c"] }, failSign: true }),
-    );
-    expect(out[0]!.cover).toBeNull();
-    expect(out[1]!.cover?.url).toBe(EXT);
-    expect(JSON.stringify(out)).not.toContain("hero.jpg");
+  it("falha de leitura de TODOS os imóveis é falha global: o pedido falha (para o cliente tentar de novo)", async () => {
+    await expect(
+      resolvePropertyCovers(
+        ["a", "c"],
+        "u1",
+        ports({ props: P, access: { u1: ["a", "c"] }, failLoad: new Set(["a", "c"]) }),
+      ),
+    ).rejects.toThrow(CoverBatchFailure);
   });
 
-  it("resolvedor que não responde: o pedido termina no prazo, tudo null (nunca trava a tela)", async () => {
+  it("falha GLOBAL de assinatura: o pedido falha; nunca uma resposta de sucesso feita só de nulos", async () => {
+    await expect(
+      resolvePropertyCovers(
+        ["a", "c"],
+        "u1",
+        ports({ props: P, access: { u1: ["a", "c"] }, failSign: true }),
+      ),
+    ).rejects.toThrow(CoverBatchFailure);
+  });
+
+  it("assinatura que não encontra UM objeto é localizada (null só dele)", async () => {
+    const w = ports({ props: P, access: { u1: ["a", "c"] } });
+    w.createSignedUrls = async (paths) => paths.map((p) => ({ path: p, signedUrl: null }));
+    const out = await resolvePropertyCovers(["a", "c"], "u1", w);
+    expect(out[0]!.cover).toBeNull();
+    expect(out[1]!.cover?.url).toBe(EXT);
+  });
+
+  it("resolvedor que não responde: o pedido falha dentro do prazo (global), nunca trava a tela", async () => {
     const t0 = Date.now();
-    const out = await resolvePropertyCovers(
-      ["a", "c"],
-      "u1",
-      ports({ props: P, access: { u1: ["a", "c"] }, hang: true }),
-      { timeoutMs: 40 },
-    );
+    await expect(
+      resolvePropertyCovers(
+        ["a", "c"],
+        "u1",
+        ports({ props: P, access: { u1: ["a", "c"] }, hang: true }),
+        { timeoutMs: 40 },
+      ),
+    ).rejects.toThrow(CoverBatchFailure);
     expect(Date.now() - t0).toBeLessThan(400);
-    expect(out.every((r) => r.cover === null)).toBe(true);
+  });
+
+  it("sem imóvel que precise de assinatura, falha de assinatura não existe: externas passam", async () => {
+    const out = await resolvePropertyCovers(
+      ["c"],
+      "u1",
+      ports({ props: P, access: { u1: ["c"] }, failSign: true }),
+    );
+    expect(out[0]!.cover?.url).toBe(EXT);
   });
 
   it("usuário inválido: tudo null, nada é lido", async () => {
