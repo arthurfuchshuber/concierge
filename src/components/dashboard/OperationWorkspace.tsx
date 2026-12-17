@@ -131,6 +131,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { StatHead } from "@/components/ds/StatCard";
+import { InfoTip } from "@/components/ds/InfoTitle";
 import { toast } from "sonner";
 import { CleaningApprovalPanel, CLEANING_APPROVALS_KEY } from "@/components/dashboard/CleaningApprovalPanel";
 import { aplicarPendentes, cancelarEtapa, enfileirarEtapa, semPendentes } from "@/lib/offline/stage-outbox";
@@ -10224,6 +10225,14 @@ function ArrivalCard({
                 }`}
               >
                 <span className="truncate">{d.value}</span>
+                {/* Divisão ESTIMADA (17/12/2026): etiqueta igual; só um "i" discreto ao lado do valor explica. */}
+                {d.hint && (
+                  <span className="inline-flex" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                    <InfoTip label="Valor estimado" className="ml-0 size-4" iconClassName="size-3.5" side="top">
+                      {d.hint}
+                    </InfoTip>
+                  </span>
+                )}
               </span>
             </div>
           ))}
