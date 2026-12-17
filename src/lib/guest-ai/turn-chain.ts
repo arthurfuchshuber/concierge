@@ -1451,8 +1451,15 @@ export function unitPromptItems(
 
 /** Mantém as últimas mensagens de um histórico longo (a atual é sempre a última e continua marcada). */
 export const BUDGET_HISTORY_KEEP = 40;
-export function trimHistoryForBudget<T extends { status: string; entries?: readonly unknown[] }>(h: T): T {
-  if (h.status !== "available" || !h.entries || h.entries.length <= BUDGET_HISTORY_KEEP) return h;
-  return { ...h, entries: h.entries.slice(-BUDGET_HISTORY_KEEP) } as T;
+export function trimHistoryForBudget<T extends { status: string; entries?: readonly unknown[]; linkedStay?: unknown }>(h: T): T {
+  if (h.status !== "available") return h;
+  // M7.5.7.1: a conversa da reserva emendada é acessória; sai antes de qualquer corte do histórico do turno.
+  let out: T = h;
+  if (out.linkedStay !== undefined) {
+    const { linkedStay: _drop, ...rest } = out;
+    out = rest as T;
+  }
+  if (!out.entries || out.entries.length <= BUDGET_HISTORY_KEEP) return out;
+  return { ...out, entries: out.entries.slice(-BUDGET_HISTORY_KEEP) } as T;
 }
 

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T02:59:14.946Z";
+export const GENERATED_AT = "2026-12-17T03:21:49.709Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2976,6 +2976,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "935803d2864c1bb2099b18c17b23bfba"
   },
   {
+    "doc_key": "rule:fetchGuestReservationLinks",
+    "kind": "rule",
+    "title": "Regra — fetchGuestReservationLinks",
+    "content": "`null` = não se aplica (sem reserva, reserva de outro imóvel, não confirmada, sem origem ou sem id no canal):\nnada é dito. `{ status: \"unavailable\" }` = não foi possível ler: a IA não afirma ausência.",
+    "source_path": "src/lib/guest-ai/data/guest-reservations.server.ts",
+    "audience": [],
+    "content_hash": "31ed16bbb6c878b0fef05d36886861c4"
+  },
+  {
     "doc_key": "rule:fetchHostListingPreferChannex",
     "kind": "rule",
     "title": "Regra — fetchHostListingPreferChannex",
@@ -4956,6 +4965,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "eccd71bfc6a4f0aeade29e3642caea60"
   },
   {
+    "doc_key": "rule:normalizeLinkedStayHistory",
+    "kind": "rule",
+    "title": "Regra — normalizeLinkedStayHistory",
+    "content": "M7.5.7.1: normaliza a conversa da reserva emendada (PURA). Linha de conversa fora do conjunto, instante não\ncomprovável ou nada utilizável ⇒ `null` (o bloco não entra). Nota interna nunca entra; duplicata entra uma vez.\n`rows` vem em ordem decrescente do banco (as mais recentes); aqui volta à ordem cronológica.",
+    "source_path": "src/lib/guest-ai/history.ts",
+    "audience": [],
+    "content_hash": "81b2a21a9c109ee311a65b28bf5ce93d"
+  },
+  {
     "doc_key": "rule:normalizeLivingRows",
     "kind": "rule",
     "title": "Regra — normalizeLivingRows",
@@ -6520,6 +6538,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/projections.ts",
     "audience": [],
     "content_hash": "9271c10f8ec78fbc826dc8873b55356a"
+  },
+  {
+    "doc_key": "rule:RESERVATION_RELATIONS",
+    "kind": "rule",
+    "title": "Regra — RESERVATION_RELATIONS",
+    "content": "M7.5.7 · subtema 1 (MULTI-RESERVATION-CONTINUITY, 17/12/2026) — relação entre a reserva da conversa e as outras\nreservas confirmadas do MESMO hóspede (código PURO: nada de banco, rede ou relógio).\n\nContrato aprovado pelo GPT (parecer do diagnóstico, 17/12):\n - identidade = mesma conta, mesma origem e mesmo id do hóspede no canal (conferido pelo carregador; nunca nome,\n telefone ou e-mail);\n - só a anterior IMEDIATA, a PRÓXIMA e as sobreposições (anomalias); nunca a cadeia inteira;\n - a relação é sempre calculada contra a reserva da conversa (3 consecutivas: cada uma só vê as vizinhas);\n - sobreposição nunca é continuidade;\n - linha com data inválida ⇒ o conjunto inteiro fica indisponível (nunca \"não há outra reserva\" por omissão).\nO fato é CONTEXTO, não autoridade: a reserva da conversa continua sendo a única que a IA atende, e a D9 não muda.",
+    "source_path": "src/lib/guest-ai/reservation-relation.ts",
+    "audience": [],
+    "content_hash": "8bdb9b5bb1dea8654b99984d4b0936d1"
   },
   {
     "doc_key": "rule:RESERVATION_WAIT_MAX_MS",
@@ -9753,7 +9780,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:5842",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:5940",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -9762,7 +9789,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6363",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6461",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -9771,7 +9798,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6706",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6804",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -9780,7 +9807,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6960",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7058",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -9789,7 +9816,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7203",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7301",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -9807,7 +9834,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:4456",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:4757",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
@@ -9942,6 +9969,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0d25b50155d3ee3717d694dd13c0167e"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/data/guest-reservations.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-reservations.server.ts",
+    "content": "M7.5.7 · subtema 1 (MULTI-RESERVATION-CONTINUITY, 17/12/2026) — outras reservas confirmadas do MESMO hóspede.\n\nSomente leitura, projeções fechadas (`RESERVATION_COLUMNS` + só o id do hóspede no canal; nada de nome, telefone,\ne-mail ou valor). Identidade (parecer do GPT): mesma conta (imóveis de `turn.tenantId`), mesma origem e mesmo\n`ota_guest_id`; origem ou id ausente ⇒ nenhum vínculo (`null`, sem fato). Só confirmadas. Janela relativa à reserva\nda conversa (-30/+180 dias). Leitura que falha ou chega ao teto ⇒ `unavailable` (nunca \"não há outra reserva\").\nA relação é calculada pelo código puro (`reservation-relation.ts`).",
+    "source_path": "src/lib/guest-ai/data/guest-reservations.server.ts",
+    "audience": [],
+    "content_hash": "3b283854ecbf609d4f0c0c5405ae42eb"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/data/history.server.ts:0",
     "kind": "rule",
     "title": "Regra em history.server.ts",
@@ -9949,6 +9985,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/history.server.ts",
     "audience": [],
     "content_hash": "ba25651acf0133fa7496e12f256530e6"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/data/history.server.ts:4572",
+    "kind": "rule",
+    "title": "Regra em history.server.ts",
+    "content": "M7.5.7.1 (parecer do GPT, 17/12/2026): conversa da reserva CONSECUTIVA ANTERIOR do mesmo hóspede, só no MESMO imóvel\ndo turno (`reservationId` vem de `linkedStayReservationId`, calculado pelo código puro). Lê as conversas dessa reserva\nno imóvel do turno (nunca a do turno) e as últimas `LINKED_STAY_MAX_MESSAGES` mensagens, sem notas internas. Qualquer\nfalha ⇒ `null` (o bloco não entra; o turno segue). Cancelamento interrompe o turno, como no histórico principal.",
+    "source_path": "src/lib/guest-ai/data/history.server.ts",
+    "audience": [],
+    "content_hash": "b659f19b445a0c7003316d351767ab88"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/listing-normalized.ts:0",
@@ -10156,6 +10201,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/history.ts",
     "audience": [],
     "content_hash": "9a87b81b2548336723df0def8b3a938b"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/history.ts:5244",
+    "kind": "rule",
+    "title": "Regra em history.ts",
+    "content": "M7.5.7.1 (17/12/2026): conversa da reserva CONSECUTIVA ANTERIOR do mesmo hóspede no MESMO imóvel, em bloco\npróprio e rotulado (refs `emendada:<falante>:e<n>`). Nunca entra em `entries`: não muda a mensagem atual, o lote,\nas checagens da cadeia nem as associações de mensagens. Ausente = não se aplica ou leitura falhou.",
+    "source_path": "src/lib/guest-ai/history.ts",
+    "audience": [],
+    "content_hash": "1f5527ec2b24e6070066b0076bcf60d6"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/learning/learning.ts:0",
@@ -10761,7 +10815,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8513",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10056",
+    "kind": "rule",
+    "title": "Regra em generate.server.ts",
+    "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "32785530bdc57ba815c5138c10882e76"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8616",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -10770,7 +10833,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9007",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9110",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -10779,22 +10842,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9647",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9750",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
     "source_path": "src/lib/guest-ai/turn/generate.server.ts",
     "audience": [],
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9953",
-    "kind": "rule",
-    "title": "Regra em generate.server.ts",
-    "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
-    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
-    "audience": [],
-    "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:0",
@@ -10869,7 +10923,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:12424",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12309",
+    "kind": "rule",
+    "title": "Regra em types.ts",
+    "content": "M7.5.7.1 (17/12/2026): outras reservas confirmadas do MESMO hóspede (mesma conta, origem e id no canal): só a\nanterior imediata, a próxima e as sobreposições. Ausente/`null` = não se aplica; `unavailable` = leitura falhou\n(nunca \"não há outra reserva\"). Contexto, não autoridade: a IA atende só a reserva da conversa e a D9 não muda.",
+    "source_path": "src/lib/guest-ai/types.ts",
+    "audience": [],
+    "content_hash": "c2684820509242c9163b7594b457b3df"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12883",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
