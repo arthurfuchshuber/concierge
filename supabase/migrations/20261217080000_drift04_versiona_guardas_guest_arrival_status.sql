@@ -11,7 +11,8 @@
 -- Regras (parecer do GPT, 17/12/2026; mesmo padrão da H4.1b):
 --  * Idempotente. Função ou gatilho existente NÃO é recriado: só conferido.
 --  * Função: linguagem plpgsql, retorno trigger, sem argumentos, SECURITY INVOKER, search_path = public, pg_temp,
---    volátil, dono `postgres` (ou superusuário, no banco de teste) e corpo IGUAL BYTE A BYTE. Qualquer diferença,
+--    volátil, dono `postgres` (ou superusuário, no banco de teste; conferido também logo depois de CRIAR, então um
+--    executor sem esse papel aborta tudo) e corpo IGUAL BYTE A BYTE. Qualquer diferença,
 --    inclusive só de espaços, ABORTA tudo sem mudar nada.
 --  * ACL de EXECUTE exatamente {PUBLIC, dono, anon, authenticated, service_role}, sem repasse (como em produção).
 --    Diferente = ABORTA. (Restringir EXECUTE ou trocar para SECURITY DEFINER é decisão da H4.2, não daqui.)
@@ -247,12 +248,10 @@ $c2$, '5c1d25f0b285661b0a70f1a5d289b28c', 'trg_cleaning_override_integrity', 23:
       v_fn := to_regprocedure(format('public.%I()', f.nome));
       RAISE NOTICE 'DRIFT-04: função % criada', f.nome;
     ELSE
-      SELECT l.lanname, p0.prorettype, p0.pronargs, p0.prosecdef, p0.proconfig, p0.provolatile, p0.prosrc,
-             r.rolname AS dono, r.rolsuper AS dono_super
+      SELECT l.lanname, p0.prorettype, p0.pronargs, p0.prosecdef, p0.proconfig, p0.provolatile, p0.prosrc
         INTO p
         FROM pg_proc p0
         JOIN pg_language l ON l.oid = p0.prolang
-        JOIN pg_roles r ON r.oid = p0.proowner
        WHERE p0.oid = v_fn;
       IF p.lanname <> 'plpgsql' OR p.prorettype <> 'trigger'::regtype OR p.pronargs <> 0
          OR p.prosecdef OR p.proconfig IS DISTINCT FROM ARRAY['search_path=public, pg_temp']::text[]
@@ -260,13 +259,18 @@ $c2$, '5c1d25f0b285661b0a70f1a5d289b28c', 'trg_cleaning_override_integrity', 23:
         RAISE EXCEPTION 'DRIFT-04: atributos divergentes em % (lang=%, secdef=%, config=%, volatil=%); nada alterado',
           f.nome, p.lanname, p.prosecdef, p.proconfig, p.provolatile;
       END IF;
-      IF p.dono <> 'postgres' AND NOT p.dono_super THEN
-        RAISE EXCEPTION 'DRIFT-04: dono de % é % (esperado postgres); nada alterado', f.nome, p.dono;
-      END IF;
       IF p.prosrc IS DISTINCT FROM f.corpo THEN
         RAISE EXCEPTION 'DRIFT-04: corpo de % diverge da fotografia de produção (md5 atual %, esperado %); nada alterado',
           f.nome, md5(p.prosrc), f.md5_esperado;
       END IF;
+    END IF;
+
+    -- Dono conferido nos DOIS caminhos (função já existente ou recém-criada pelo executor): só postgres ou superusuário.
+    SELECT r.rolname, r.rolsuper INTO p
+      FROM pg_proc p0 JOIN pg_roles r ON r.oid = p0.proowner
+     WHERE p0.oid = v_fn;
+    IF p.rolname <> 'postgres' AND NOT p.rolsuper THEN
+      RAISE EXCEPTION 'DRIFT-04: dono de % é % (esperado postgres); nada alterado', f.nome, p.rolname;
     END IF;
 
     SELECT string_agg(x.item, ',' ORDER BY x.item)

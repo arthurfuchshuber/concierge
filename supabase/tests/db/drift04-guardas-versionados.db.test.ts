@@ -135,6 +135,44 @@ describe("DRIFT-04 · banco sem os guardas (ex.: ambiente novo)", () => {
   });
 });
 
+describe("DRIFT-04 · dono conferido também na criação (ressalva do GPT, 17/12)", () => {
+  const ROLE = `CREATE ROLE drift_exec NOLOGIN; GRANT USAGE, CREATE ON SCHEMA public TO drift_exec;`;
+  const UNROLE = `REVOKE USAGE, CREATE ON SCHEMA public FROM drift_exec; DROP ROLE drift_exec;`;
+  const OWNER_CHECK =
+    /    -- Dono conferido nos DOIS caminhos[\s\S]*?RAISE EXCEPTION 'DRIFT-04: dono de % é %[^\n]*\n    END IF;\n/;
+  const runAs = (sql: string) => migrate(`SET ROLE drift_exec;\n${sql}\nRESET ROLE;`);
+
+  it("executor sem papel privilegiado: cria, confere o dono e ABORTA tudo (nada fica criado)", () => {
+    dropAll();
+    psql(ROLE);
+    try {
+      expect(runAs(MIGRATION)).toMatch(/DRIFT-04: dono de guard_no_show_mark é drift_exec/);
+      expect(psql(sig(false))).toBe("");
+    } finally {
+      psql(UNROLE);
+      restore();
+    }
+  });
+
+  it("mutante morto: sem a conferência de dono depois de criar", () => {
+    const m = MIGRATION.replace(OWNER_CHECK, "");
+    expect(m).not.toBe(MIGRATION);
+    dropAll();
+    psql(ROLE);
+    try {
+      // sem a conferência, o executor comum consegue criar as funções com ele mesmo como dono
+      // (o gatilho falha por falta de privilégio na tabela, mas a ausência do aborto de dono já fica provada)
+      expect(runAs(m)).not.toMatch(/dono de guard_no_show_mark/);
+    } finally {
+      psql(
+        `DROP FUNCTION IF EXISTS public.guard_no_show_mark(); DROP FUNCTION IF EXISTS public.guard_cleaning_completion_integrity(); DROP FUNCTION IF EXISTS public.guard_cleaning_override_integrity();`,
+      );
+      psql(UNROLE);
+      restore();
+    }
+  });
+});
+
 describe("DRIFT-04 · divergência ABORTA sem mudar nada", () => {
   const cases: Array<[string, string, RegExp]> = [
     [
