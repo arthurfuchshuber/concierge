@@ -65,7 +65,6 @@ export type QuickCredentialsProperty = {
   id: string;
   name: string;
   city: string | null;
-  coverUrl: string | null;
   owner: { name: string | null; phone: string | null; country: string | null } | null;
   method: AccessMethodId | null;
   lockInstructions: string;
@@ -86,7 +85,7 @@ export const getQuickCredentialsData = createServerFn({ method: "POST" })
     const [propsRes, rawRes] = await Promise.all([
       sb
         .from("properties")
-        .select("id, name, city, hero_image_url, owner_contact_id, access_mode, lock_label, lock_instructions, lock_code, wifi_ssid, wifi_password")
+        .select("id, name, city, owner_contact_id, access_mode, lock_label, lock_instructions, lock_code, wifi_ssid, wifi_password")
         .in("id", ids),
       sb.from("property_listing_raw_data").select("property_id, normalized").in("property_id", ids),
     ]);
@@ -116,7 +115,6 @@ export const getQuickCredentialsData = createServerFn({ method: "POST" })
           id: String(p.id),
           name: String(p.name ?? ""),
           city: (p.city as string | null) ?? null,
-          coverUrl: blank(p.hero_image_url) ? null : String(p.hero_image_url),
           owner: o
             ? {
                 name: ((o.trade_name || o.name) as string | null) ?? null,

@@ -396,6 +396,7 @@ PATCH altera só o que for enviado (`direction`, `description`, `amount`, `due_d
 - `GET /properties/{id}/access`: os dados de acesso que o Dossiê edita (código da porta e do portão, instruções de entrada, rede e senha do Wi-Fi, modo de acesso, telefone do anfitrião…). A lista está em `access_fields` do `/capabilities`.
 - `PATCH /properties/{id}/access` com `{ "field", "value" }`: altera um deles. O registro de auditoria guarda só o nome do campo.
 - Esses dados só saem por estas rotas, com as permissões `access:read` / `access:write`; nunca em `/properties` nem em `/properties/{id}/fields`.
+- `GET /properties/{id}/access` (leitor `getQuickCredentialsData`) não traz mais a foto do imóvel (`coverUrl` removido em 17/12/2026): a foto vem de `getPropertyCovers`, que exige `properties:read`.
 
 ## Ações das telas (17/12/2026)
 

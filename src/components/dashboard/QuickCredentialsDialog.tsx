@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Eye, EyeOff, Home, KeyRound, ShieldCheck, Wifi } from "lucide-react";
@@ -15,6 +15,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OwnerLine } from "@/components/dashboard/OwnerLine";
 import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { ACCESS_METHODS, type AccessMethodId } from "@/lib/property-credentials";
 import {
   getQuickCredentialsData,
@@ -93,10 +94,13 @@ function SecretInput({
 
 function PropertyCredentialsCard({
   p,
+  coverUrl,
   draft,
   onChange,
 }: {
   p: QuickCredentialsProperty;
+  /** Foto já resolvida pelo diálogo (null = sem foto ou falha: mostra o ícone da casa). */
+  coverUrl: string | null;
   draft: Draft;
   onChange: (patch: Partial<Draft>) => void;
 }) {
@@ -107,8 +111,8 @@ function PropertyCredentialsCard({
       className="grid min-w-0 gap-3 rounded-[var(--win-radius)] border border-border bg-card p-3.5"
     >
       <header className="flex min-w-0 flex-wrap items-center gap-3">
-        {p.coverUrl ? (
-          <img src={p.coverUrl} alt="" className="h-14 w-20 shrink-0 rounded-[10px] object-cover" loading="lazy" />
+        {coverUrl ? (
+          <img src={coverUrl} alt="" className="h-14 w-20 shrink-0 rounded-[10px] object-cover" loading="lazy" />
         ) : (
           <span className="grid h-14 w-20 shrink-0 place-items-center rounded-[10px] bg-muted text-muted-foreground">
             <Home className="size-5" aria-hidden />
@@ -230,6 +234,10 @@ export function QuickCredentialsDialog({
   });
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [saving, setSaving] = useState(false);
+  // Fotos (H5.2 Onda 1I): UMA consulta com os imóveis exibidos, só com o diálogo aberto. A foto nunca
+  // bloqueia abrir, editar nem salvar: sem foto ou com falha, o cabeçalho mostra o ícone da casa.
+  const coverIdsKey = open ? Array.from(new Set((q.data ?? []).map((p) => p.id))).sort().join(",") : "";
+  const covers = usePropertyCovers(useMemo(() => (coverIdsKey ? coverIdsKey.split(",") : []), [coverIdsKey]));
 
   useEffect(() => {
     if (!q.data) return;
@@ -317,6 +325,7 @@ export function QuickCredentialsDialog({
                 <PropertyCredentialsCard
                   key={p.id}
                   p={p}
+                  coverUrl={covers.get(p.id)?.url ?? null}
                   draft={drafts[p.id]}
                   onChange={(patch) => setDrafts((all) => ({ ...all, [p.id]: { ...all[p.id], ...patch } }))}
                 />
