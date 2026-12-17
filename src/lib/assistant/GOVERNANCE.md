@@ -60,7 +60,9 @@ do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGEN
    nenhuma importação por namespace, default ou `import()` sem desestruturar de módulo com service role; o escritor de
    serviço da reconciliação de estadias inalcançável e nenhum `viewerId` em código alcançável; e os pontos de chamada
    da interface estreita, cada um com a identidade do contexto do servidor (`ctx`, `context`, ou o `p` de
-   `finishTurn`, que vem de `params.userId` do turno). Testes negativos cobrem cada forma de contorno. A leitura da
+   `finishTurn`, que vem de `params.userId` do turno), provada pela AST como PARÂMETRO da função que chama, nunca
+   variável local (que poderia ser fabricada). Os módulos restritos à importação nomeada são derivados do grafo
+   (exceções e trânsito). Testes negativos cobrem cada forma de contorno. A leitura da
    agenda reconcilia com a sessão (definição técnica de escopo G5, aceita na revisão do GPT; não é decisão do
    titular). Mudar qualquer lista exige decisão do titular registrada aqui antes.
 

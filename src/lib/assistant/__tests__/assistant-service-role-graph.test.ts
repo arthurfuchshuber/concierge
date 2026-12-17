@@ -127,7 +127,32 @@ function parse(file: string, text: string): Mod {
 
 // ─────────────────────────────────────────────────────────────── análise (grafo de símbolos)
 type Edge = { from: string; to: string; via: string }; // "arquivo#nome"
-type Call = { file: string; fn: string; arg0: string; key: string };
+type Call = { file: string; fn: string; arg0: string; origin: "parametro" | "local" | "expressao" | "desconhecida"; key: string };
+
+/**
+ * De onde vem o identificador passado como identidade: parâmetro da função que chama (o contexto autenticado que o
+ * servidor entregou) ou variável local (pode ter sido fabricada: `const ctx = { userId: alvo }`). O escopo mais
+ * interno vence: bloco/arquivo com declaração local do nome ⇒ "local"; função com parâmetro do nome ⇒ "parametro".
+ */
+function originOf(arg: ts.Expression): Call["origin"] {
+  if (!ts.isIdentifier(arg)) return "expressao";
+  const name = arg.text;
+  const declares = (b: ts.BindingName): boolean => bindingNames(b).includes(name);
+  for (let n: ts.Node | undefined = arg.parent; n; n = n.parent) {
+    if (ts.isBlock(n) || ts.isSourceFile(n) || ts.isModuleBlock(n) || ts.isCaseClause(n) || ts.isDefaultClause(n)) {
+      const stmts = (n as ts.Block).statements ?? [];
+      for (const st of stmts) {
+        if (ts.isVariableStatement(st) && st.declarationList.declarations.some((d) => declares(d.name))) return "local";
+        if ((ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) && st.name?.text === name) return "local";
+      }
+    }
+    if ((ts.isForOfStatement(n) || ts.isForInStatement(n) || ts.isForStatement(n)) && n.initializer && ts.isVariableDeclarationList(n.initializer))
+      if (n.initializer.declarations.some((d) => declares(d.name))) return "local";
+    if (ts.isCatchClause(n) && n.variableDeclaration && declares(n.variableDeclaration.name)) return "local";
+    if (ts.isFunctionLike(n) && (n as ts.SignatureDeclaration).parameters.some((p) => declares(p.name))) return "parametro";
+  }
+  return "desconhecida";
+}
 
 function analyze(overrides: Record<string, string> = {}) {
   const mods = new Map<string, Mod>();
@@ -229,7 +254,7 @@ function analyze(overrides: Record<string, string> = {}) {
       }
       if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && WATCHED_CALLS.has(n.expression.text)) {
         const a0 = n.arguments[0];
-        calls.push({ file, fn: n.expression.text, arg0: a0 ? a0.getText() : "", key });
+        calls.push({ file, fn: n.expression.text, arg0: a0 ? a0.getText() : "", origin: a0 ? originOf(a0) : "expressao", key });
       }
       ts.forEachChild(n, visit);
     };
@@ -353,15 +378,17 @@ const ALLOWED_ADMIN_REACHED: string[] = [
 ];
 
 /** Pontos de chamada da interface estreita (d)/(e) e o contexto autenticado que cada um passa. */
-const IDENTITY_CALL_SITES: Array<[file: string, fn: string, arg0: string]> = [
-  ["src/lib/assistant-run.server.ts", "writeAssistantAudit", "p"], // p.userId = params.userId do turno (servidor)
-  ["src/lib/assistant.functions.ts", "writeAssistantAudit", "context"],
-  ["src/lib/assistant/tools-image.server.ts", "countOwnGeneratedImagesLast24h", "ctx"],
-  ["src/lib/assistant/tools-image.server.ts", "writeAssistantAudit", "ctx"],
-  ["src/lib/assistant/tools-write.server.ts", "writeAssistantAudit", "ctx"],
+/** Pontos de chamada da interface estreita: o identificador e a sua origem (sempre PARÂMETRO, nunca local). */
+const IDENTITY_CALL_SITES: Array<[file: string, fn: string, arg0: string, origin: Call["origin"]]> = [
+  ["src/lib/assistant-run.server.ts", "writeAssistantAudit", "p", "parametro"], // finishTurn(p): p.userId = params.userId do turno
+  ["src/lib/assistant.functions.ts", "writeAssistantAudit", "context", "parametro"], // handler({ data, context })
+  ["src/lib/assistant/tools-image.server.ts", "countOwnGeneratedImagesLast24h", "ctx", "parametro"], // buildImageAssistantTools(ctx)
+  ["src/lib/assistant/tools-image.server.ts", "writeAssistantAudit", "ctx", "parametro"],
+  ["src/lib/assistant/tools-write.server.ts", "writeAssistantAudit", "ctx", "parametro"], // storeExport(ctx, …)
 ];
 
-const RESTRICTED = new Set([ADMIN_CLIENT, ...Object.keys(EXCEPTIONS)]);
+/** Módulos que citam o cliente administrativo (texto ou import), além do próprio cliente. */
+const citesAdmin = (text: string) => /supabaseAdmin|integrations\/supabase\/client\.server/.test(text);
 
 function violations(a: ReturnType<typeof analyze>) {
   const out: string[] = [];
@@ -374,14 +401,16 @@ function violations(a: ReturnType<typeof analyze>) {
     const ff = e.from.slice(0, e.from.lastIndexOf("#"));
     if (EXCEPTIONS[tf] && ff !== tf && !EXCEPTIONS[tf].entry.includes(tn)) out.push(`4:${e.from}→${e.to}`);
   }
-  // 5
+  // 5 — RESTRITO = cliente administrativo + todo módulo alcançado que o cita (exceções E trânsito, derivado do grafo)
+  const restricted = new Set([ADMIN_CLIENT, ...Object.keys(EXCEPTIONS), ...TRANSIT]);
+  for (const f of a.filesReached) if (citesAdmin(a.mods.get(f)?.text ?? "")) restricted.add(f);
   for (const f of a.filesReached)
-    for (const i of a.mods.get(f)?.importForms ?? []) if (RESTRICTED.has(i.target)) out.push(`5:${f}→${i.target}:${i.form}`);
+    for (const i of a.mods.get(f)?.importForms ?? []) if (restricted.has(i.target)) out.push(`5:${f}→${i.target}:${i.form}`);
   // 6
   if (a.reached.has("src/lib/stay-reconciliation.server.ts#reconciliationWriter")) out.push("6:reconciliationWriter");
   for (const k of a.viewerIdHits) out.push(`6:viewerId@${k}`);
   // 7
-  const sites = a.calls.map((c) => `${c.file}|${c.fn}|${c.arg0}`).sort();
+  const sites = a.calls.map((c) => `${c.file}|${c.fn}|${c.arg0}|${c.origin}`).sort();
   const allowedSites = IDENTITY_CALL_SITES.map((s) => s.join("|")).sort();
   for (const s of sites) if (!allowedSites.includes(s)) out.push(`7:${s}`);
   return [...new Set(out)].sort();
@@ -393,7 +422,7 @@ describe("Pilar 3: service role alcançável pelo Assistente (guarda transitiva 
 
   it("1. só módulos conhecidos com service role são alcançáveis", () => {
     const adminModules = [...a.filesReached]
-      .filter((f) => f !== ADMIN_CLIENT && /supabaseAdmin|integrations\/supabase\/client\.server/.test(a.mods.get(f)!.text))
+      .filter((f) => f !== ADMIN_CLIENT && citesAdmin(a.mods.get(f)!.text))
       .sort();
     expect(adminModules.filter((f) => !EXCEPTIONS[f])).toEqual([...TRANSIT].sort());
   });
@@ -411,7 +440,7 @@ describe("Pilar 3: service role alcançável pelo Assistente (guarda transitiva 
   });
 
   it("7. todos os pontos de chamada da interface estreita existem (lista fechada, sem sobra)", () => {
-    const sites = [...new Set(a.calls.map((c) => `${c.file}|${c.fn}|${c.arg0}`))].sort();
+    const sites = [...new Set(a.calls.map((c) => `${c.file}|${c.fn}|${c.arg0}|${c.origin}`))].sort();
     expect(sites).toEqual(IDENTITY_CALL_SITES.map((s) => s.join("|")).sort());
   });
 });
@@ -465,7 +494,23 @@ describe("8. testes negativos: cada forma de contorno é pega", () => {
   });
   it("G6.4 interface estreita chamada com identidade fabricada", () => {
     const v = withRoot(`import { writeAssistantAudit } from "@/lib/audit-log.server";\nexport const x = (alvo: string) => writeAssistantAudit({ userId: alvo }, "t", { action: "data.export", table_name: "x", record_id: null });`);
-    expect(v).toEqual(expect.arrayContaining([expect.stringMatching(/^7:src\/lib\/assistant\/scope\.ts\|writeAssistantAudit\|\{ userId: alvo \}$/)]));
+    expect(v).toEqual(expect.arrayContaining([expect.stringMatching(/^7:src\/lib\/assistant\/scope\.ts\|writeAssistantAudit\|\{ userId: alvo \}\|expressao$/)]));
+  });
+  it("G6.4 identidade fabricada numa variável local com o nome esperado (`const ctx = { userId: alvo }`)", () => {
+    const v = withRoot(`import { writeAssistantAudit } from "@/lib/audit-log.server";\nexport function x(alvo: string) { const ctx = { userId: alvo }; return writeAssistantAudit(ctx, "t", { action: "data.export", table_name: "x", record_id: null }); }`);
+    expect(v).toEqual(expect.arrayContaining([expect.stringMatching(/^7:src\/lib\/assistant\/scope\.ts\|writeAssistantAudit\|ctx\|local$/)]));
+  });
+  it("G6.4 identidade fabricada em bloco interno, sombreando o parâmetro", () => {
+    const v = withRoot(`import { countOwnGeneratedImagesLast24h } from "@/lib/audit-log.server";\nexport function x(ctx: { userId: string }, alvo: string) { if (alvo) { const ctx = { userId: alvo }; return countOwnGeneratedImagesLast24h(ctx); } return null; }`);
+    expect(v).toEqual(expect.arrayContaining([expect.stringMatching(/\|countOwnGeneratedImagesLast24h\|ctx\|local$/)]));
+  });
+  it("G6.1 namespace de módulo de TRÂNSITO com service role", () => {
+    const v = withRoot(`import * as R from "@/lib/stay-reconciliation.server";\nexport const x = () => R.reconcileSupersededStays;`);
+    expect(v).toEqual(expect.arrayContaining([expect.stringMatching(/^5:src\/lib\/assistant\/scope\.ts→src\/lib\/stay-reconciliation\.server\.ts:namespace$/)]));
+  });
+  it("G6.1 import() sem desestruturar de módulo de TRÂNSITO", () => {
+    const v = withRoot(`export async function x() { const m = await import("@/lib/plan-guard.server"); return m; }`);
+    expect(v).toEqual(expect.arrayContaining([expect.stringMatching(/plan-guard\.server\.ts:dinamico-sem-desestruturar$/)]));
   });
   it("G6.4 gravador genérico alcançado por auxiliar fora do Assistente", () => {
     const helper = `\nexport async function gravaQualquer(u: string) { const { writeAuditLog } = await import("@/lib/audit-log.server"); return writeAuditLog("x", { action: "a", user_id: u }); }\n`;
