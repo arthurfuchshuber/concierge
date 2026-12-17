@@ -60,3 +60,19 @@ PR 1D exclusivo: dashboard.functions.ts (remoção do campo), OperationWorkspace
 - O-PERF separado em duas propriedades: (autorização) todo imóvel visível COM imagem de teste cadastrada é autorizado; (disponibilidade) imóvel sem imagem devolve sem capa. `null` nunca é aceito indistintamente como ausência de foto ou negativa.
 - O-LEI-2 compara os campos operacionais (ids/identificação, nome, cidade, proprietário, prestador, estadias, livres, twinRows com id/twinOf/listing), não igualdade integral dos objetos; a remoção de heroImageUrl é intencional.
 - Autorização de código: NÃO concedida. Próximo: cartão ao titular.
+
+## 8. Decisão do titular (17/12 17:16 UTC) e desenho do O-PERF-4 (rev 3)
+Decisão: "Sim, manter como hoje": o admin do SaaS em modo auditoria continua vendo a foto do imóvel no calendário. Regra atual preservada; nada muda para ele.
+
+Estado do código: o leitor aceita `ownerId` (conta alvo) e o valida no servidor por `resolveAuthorizedAccountOwnerId` (dono, membro ativo OU admin SaaS via `has_role`). O hook de capas já inclui a conta ativa (impersonação) na chave da consulta, mas NÃO a envia ao servidor, e `getPropertyCovers` só autoriza por `callerFromSession` (audiência team).
+
+Desenho (nova audiência `admin_audit`, separada de `team` e de `admin_panel`):
+1. `getPropertyCovers` ganha `accountOwnerId` opcional (uuid). Ausente = comportamento atual, inalterado.
+2. Presente: o servidor (a) exige `has_role(admin)` para o usuário autenticado; (b) valida a conta com `resolveAuthorizedAccountOwnerId` (a mesma regra do leitor); (c) só então cria o contexto confiável por uma fábrica nova `callerFromAdminAudit(userId, accountOwnerId)` (WeakMap privado, snapshot congelado, como as demais). O frontend nunca fabrica o contexto.
+3. Audiência `admin_audit` no resolvedor: caller.kind = "admin_audit" E `property.owner_id === caller.accountOwnerId` E `hasAdminRole` consultado a cada chamada (não confiar no valor do contexto). Referência da imagem continua exigindo prefixo = dono ∪ membros ativos (A1). Qualquer falha = sem capa.
+4. Dono/membro com `accountOwnerId` = a própria conta continuam pela audiência team (não escalam). Admin vendo a PRÓPRIA conta: team.
+5. TTL 900 s (igual a team). Nunca registrar URL nem token.
+6. Auditoria: uma entrada por lote (admin, conta alvo, quantidade, resultado ok/parcial/falha, finalidade "calendario_ocupacao"), nunca por imóvel nem com URL; limitada em taxa. Sem leitura de nada novo além do que o leitor já mostra ao admin.
+7. Cache: a chave do hook já inclui a conta ativa; o `accountOwnerId` enviado ao servidor é o mesmo valor usado na chave. Trocar ou encerrar a impersonação cancela e remove a consulta anterior (herda o 1C).
+Oráculo adicional: O-ADM-1 admin + conta alvo válida + imóvel da conta: resolve; O-ADM-2 admin + imóvel de OUTRA conta: negado; O-ADM-3 não-admin enviando accountOwnerId alheio: negado e sem erro que vaze; O-ADM-4 admin sem accountOwnerId: team (negado para conta alheia); O-ADM-5 accountOwnerId inválido/forjado: ausência de capa; O-ADM-6 has_role consultado a cada chamada (mutante: confiar no contexto); O-ADM-7 audiência team inalterada (O-PERF-4b passa a "team nega admin; admin_audit autoriza"); O-ADM-8 auditoria por lote sem URL; O-ADM-9 chave do hook inclui a conta e troca de contexto não vaza. O-PERF-4 deixa de ser it.fails e vira teste verdadeiro.
+Fora do escopo: admin_panel, demais leitores, qualquer migration.
