@@ -53,3 +53,18 @@ export function normalizeScopes(values: unknown): ApiScope[] {
   const set = new Set(values.filter(isApiScope));
   return API_SCOPES.filter((s) => set.has(s));
 }
+
+/**
+ * As permissões de valores não fazem nada sozinhas: ler valores precisa de um recurso que os tenha, e alterar
+ * valores precisa de um recurso de escrita com dinheiro. Devolve a frase do problema, ou `null`.
+ */
+export function financeScopeProblem(scopes: readonly string[]): string | null {
+  const has = (s: ApiScope) => scopes.includes(s);
+  if (has("finance:read") && !has("reservations:read") && !has("cleanings:read") && !has("tasks:read") && !has("properties:read")) {
+    return "Valores só valem junto com Reservas, Limpezas, Pendências ou Imóveis.";
+  }
+  if (has("finance:write") && !has("tasks:write") && !has("properties:write")) {
+    return "Alterar Valores só vale junto com Pendências ou Dados do Imóvel.";
+  }
+  return null;
+}
