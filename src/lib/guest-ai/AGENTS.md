@@ -579,3 +579,8 @@ idade; prevalece sobre `ctx:retomada_de_contato`), o roteiro (system.2026-12-17.
 nome e sem repetir a pergunta inteira, e `projectOutcome` tira o cumprimento de abertura. Até 30 min continua o
 silêncio de `shouldSilenceBareAck`; "ok"/"sim" no turno pode ser a resposta e encerra; nova solicitação segue o fluxo
 normal; expirada = conversa normal. Não é resolver aumentando a janela (pedido do GPT).
+
+## Outras reservas do mesmo hóspede (M7.5.7 subtema 1, 17/12/2026 — `system.2026-12-17.3`)
+- `data/guest-reservations.server.ts` (`fetchGuestReservationLinks`): identidade = imóveis da conta do turno + mesma origem + mesmo `ota_guest_id` (só o id do canal sai de `guest_contacts`); origem ou id ausente ⇒ `null` (sem fato). Só confirmadas, janela -30/+180 dias da reserva da conversa, tetos `GUEST_RESERVATION_READ_LIMITS` (chegar ao teto ou falhar ⇒ `unavailable`). Relação pura em `reservation-relation.ts` (anterior, consecutiva_antes/depois, futura, sobreposta): só a anterior imediata, a próxima e até 3 sobreposições (anomalias).
+- Fato `ctx:outras_reservas_do_hospede` (sem ids; nome público só de outro imóvel, pelo guard; `autoridade: so_a_reserva_desta_conversa`). Indisponível manda não afirmar ausência.
+- Conversa emendada: só a consecutiva ANTERIOR no MESMO imóvel (`linkedStayReservationId`), lida por `fetchLinkedStayHistory` (últimas `LINKED_STAY_MAX_MESSAGES`, sem nota interna, nunca a conversa do turno) e posta em `HistoryResult.linkedStay`, FORA de `entries`: bloco `<conversa_da_reserva_emendada>` com refs `emendada:<falante>:e<n>`, pelo mesmo guard; `trimHistoryForBudget` o tira primeiro. D9 e autoridade continuam só na reserva da conversa. Oráculo: `__tests__/m7571-continuidade-reservas.test.ts`.

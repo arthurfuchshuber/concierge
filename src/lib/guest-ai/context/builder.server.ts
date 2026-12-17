@@ -48,6 +48,8 @@ import {
   type AccessMethodResolution,
 } from "@/lib/guest-ai/data/credentials.server";
 import { fetchPropertyComplex } from "@/lib/guest-ai/data/property-complex.server";
+import { fetchGuestReservationLinks } from "@/lib/guest-ai/data/guest-reservations.server";
+import type { GuestReservationLinks } from "@/lib/guest-ai/reservation-relation";
 import type { PropertyComplex } from "@/lib/guest-ai/property-complex";
 import { PROPERTY_SCOPE_COLUMNS, cols } from "@/lib/guest-ai/data/projections";
 import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
@@ -70,6 +72,8 @@ export interface BuilderDeps {
   fetchReservationState?: typeof fetchReservationState;
   fetchCancellationTerms?: typeof fetchCancellationTerms;
   fetchPropertyOccupancy?: typeof fetchPropertyOccupancy;
+  /** M7.5.7.1: outras reservas do mesmo hóspede (teste). */
+  fetchGuestReservationLinks?: typeof fetchGuestReservationLinks;
   fetchListingFacts?: typeof fetchListingFacts;
   fetchDossierKnowledge?: typeof fetchDossierKnowledge;
   fetchSensitiveCredentials?: (grant: CredentialGrant) => Promise<GuestCredentials | null>;
@@ -264,6 +268,16 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     }
     throwIfAborted(signal);
   }
+  // M7.5.7.1 (17/12/2026): outras reservas do mesmo hóspede, só com reserva comprovada; falha ⇒ indisponível.
+  let otherReservations: GuestReservationLinks | null = null;
+  if (state.exists) {
+    try {
+      otherReservations = await (deps.fetchGuestReservationLinks ?? fetchGuestReservationLinks)(turn, { db });
+    } catch {
+      otherReservations = { status: "unavailable" };
+    }
+    throwIfAborted(signal);
+  }
   // Chamados de ocorrência abertos (15/11/2026): leitura de melhor esforço, nunca derruba o contexto.
   let incidents: IncidentView[] = [];
   try {
@@ -372,6 +386,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
         }
       : null,
     calendar,
+    ...(otherReservations ? { otherReservations } : {}),
     audiences,
     access: {
       credentialsAllowed: policy.allowed && credentials !== null,

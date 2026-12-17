@@ -290,6 +290,12 @@ export interface GuestContext {
    * sem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.
    */
   calendar?: import("@/lib/guest-ai/calendar-occupancy").CalendarFact;
+  /**
+   * M7.5.7.1 (17/12/2026): outras reservas confirmadas do MESMO hóspede (mesma conta, origem e id no canal): só a
+   * anterior imediata, a próxima e as sobreposições. Ausente/`null` = não se aplica; `unavailable` = leitura falhou
+   * (nunca "não há outra reserva"). Contexto, não autoridade: a IA atende só a reserva da conversa e a D9 não muda.
+   */
+  otherReservations?: import("@/lib/guest-ai/reservation-relation").GuestReservationLinks | null;
   audiences: GuestAudience[];
   access: {
     credentialsAllowed: boolean;

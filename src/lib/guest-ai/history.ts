@@ -122,9 +122,25 @@ export type HistoryResult =
        * para não repetir o conteúdo. Mensagens do hóspede depois da atual nunca entram aqui (são de outro turno/lote).
        */
       sentAfter?: HistoryEntry[];
+      /**
+       * M7.5.7.1 (17/12/2026): conversa da reserva CONSECUTIVA ANTERIOR do mesmo hóspede no MESMO imóvel, em bloco
+       * próprio e rotulado (refs `emendada:<falante>:e<n>`). Nunca entra em `entries`: não muda a mensagem atual, o lote,
+       * as checagens da cadeia nem as associações de mensagens. Ausente = não se aplica ou leitura falhou.
+       */
+      linkedStay?: LinkedStayHistory;
       counts: HistoryCounts;
     }
   | { status: "unavailable"; reason: HistoryUnavailableReason };
+
+/** Últimas mensagens da reserva emendada (recorte explícito, rotulado no prompt). */
+export const LINKED_STAY_MAX_MESSAGES = 20;
+
+export interface LinkedStayHistory {
+  relation: "consecutiva_antes";
+  entries: HistoryEntry[];
+  /** `true` = a conversa anterior tinha mais que `LINKED_STAY_MAX_MESSAGES` mensagens (só as últimas vieram). */
+  clipped: boolean;
+}
 
 const SPEAKER_BY_ROLE: Readonly<Record<string, HistorySpeaker>> = Object.freeze({
   "user|guest": "guest",
@@ -283,5 +299,51 @@ export function normalizeHistory(
       afterCurrentExcluded: kept.length - upTo.length,
       duplicatesRemoved,
     },
+  };
+}
+
+/**
+ * M7.5.7.1: normaliza a conversa da reserva emendada (PURA). Linha de conversa fora do conjunto, instante não
+ * comprovável ou nada utilizável ⇒ `null` (o bloco não entra). Nota interna nunca entra; duplicata entra uma vez.
+ * `rows` vem em ordem decrescente do banco (as mais recentes); aqui volta à ordem cronológica.
+ */
+export function normalizeLinkedStayHistory(
+  rows: readonly HistoryRow[],
+  conversationIds: readonly string[],
+  opts: { max?: number } = {},
+): LinkedStayHistory | null {
+  if (!Array.isArray(rows) || conversationIds.length === 0) return null;
+  const max = opts.max ?? LINKED_STAY_MAX_MESSAGES;
+  const allowed = new Set(conversationIds);
+  if (rows.some((r) => !r || !allowed.has(r.conversation_id))) return null;
+  const seen = new Set<string>();
+  const kept: Array<{ row: HistoryRow; key: number }> = [];
+  for (const row of rows) {
+    if (row.is_internal_note !== false || seen.has(row.id)) continue;
+    seen.add(row.id);
+    const key = instantKey(row.created_at);
+    if (key === null) return null;
+    kept.push({ row, key });
+  }
+  kept.sort((a, b) => (a.key !== b.key ? a.key - b.key : a.row.id < b.row.id ? -1 : a.row.id > b.row.id ? 1 : 0));
+  const tail = kept.slice(-max);
+  if (tail.length === 0) return null;
+  return {
+    relation: "consecutiva_antes",
+    clipped: kept.length > max,
+    entries: tail.map(({ row }, i) => {
+      const speaker = classifySpeaker(row.role, row.sender_type);
+      return {
+        ref: `emendada:${speaker}:e${i + 1}`,
+        messageId: row.id,
+        speaker,
+        channel: classifyChannel(row.channel),
+        at: String(row.created_at),
+        text: typeof row.content === "string" ? row.content : "",
+        media: mediaOf(row),
+        delivery: classifyDelivery(row.delivery_status),
+        current: false,
+      };
+    }),
   };
 }

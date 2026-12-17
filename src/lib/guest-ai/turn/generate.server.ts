@@ -33,7 +33,8 @@ import {
   type GuestAiDb,
 } from "@/lib/guest-ai/data/client.server";
 import { loadConversationContext } from "@/lib/guest-ai/context/conversation-context.server";
-import { fetchConversationHistory } from "@/lib/guest-ai/data/history.server";
+import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
+import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
@@ -290,6 +291,8 @@ function productionPorts(
 ): TurnPorts {
   let audiences: readonly string[] | null = null;
   let calendar: CalendarFact | null = null;
+  // M7.5.7.1: reserva consecutiva anterior no MESMO imóvel (só ela empresta a conversa), calculada pelo código puro.
+  let linkedReservationId: string | null = null;
   return {
     loadContext: async (t, s) => {
       const ctx = await loadConversationContext(
@@ -311,10 +314,15 @@ function productionPorts(
       );
       audiences = ctx.guest.audiences;
       calendar = ctx.guest.calendar ?? null;
+      linkedReservationId = linkedStayReservationId(ctx.guest.otherReservations);
       return ctx;
     },
     loadHistory: async (t, s) => {
-      const h = await fetchConversationHistory(t, { db, signal: s });
+      let h = await fetchConversationHistory(t, { db, signal: s });
+      if (h.status === "available" && linkedReservationId) {
+        const linked = await fetchLinkedStayHistory(t, linkedReservationId, { db, signal: s });
+        if (linked) h = { ...h, linkedStay: linked };
+      }
       meta.onHistoryMessages(h.status === "available" ? h.entries.length : 0);
       return h;
     },
