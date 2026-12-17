@@ -606,3 +606,18 @@ normal; expirada = conversa normal. Não é resolver aumentando a janela (pedido
 - `buildOccupancy` agrupa linhas por `entrada|saida|status`; o grupo só ganha `ownGuest` se TODAS as linhas forem reservas confirmadas comprovadas do mesmo hóspede (`sameGuestReservationIds`). Grupo misto ou sem prova = sem marca (fail-closed). `sameGuest` (encadeada) exige `ownGuest`.
 - `ctx:calendario_ocupacao`: tipo `outra_reserva_do_mesmo_hospede` (dele, não colada); `datas_citadas[].noite_do_proprio_hospede` só quando todas as faixas que cobrem a noite são encadeadas. A noite continua `ocupada`; nada vira disponível.
 - Oráculo: `__tests__/m7573-titularidade-calendario.test.ts` (S01–S23; S14 = suíte existente sem mudança de expectativa).
+
+## M7.5.7.5 · GUEST-CONVERSATION-CONTINUITY (17/12/2026, contrato sem mudança de comportamento)
+
+Continuidade = preservar e reconstruir o contexto relevante quando há relação SEGURA entre os registros; não é fundir conversas porque "parecem do mesmo hóspede". Só Guest AI. Sem memória global por hóspede, sem nova camada de identidade, sem migration.
+| Camada | Regra (mecanismo existente) |
+|---|---|
+| Conversas irmãs | Mesma reserva E mesmo imóvel (Airbnb, WhatsApp, guia) formam um histórico só (`fetchConversationHistory`; até 12 irmãs; mensagem de conversa fora do conjunto ⇒ `scope_mismatch`). Falha ao achar irmãs ⇒ segue só com a conversa do turno. Atenção: o teto de 12 irmãs do histórico principal corta, não falha fechado (volume real: reservas com mais de uma conversa = 8 em 30 dias, todas com 2). Histórico acima de 500 linhas ⇒ `over_limit`; erro de leitura ⇒ `lookup_failed` (indisponível, nunca lista parcial). |
+| Consulta → reserva | Quando a conversa de consulta recebe o vínculo da reserva, o histórico segue o mesmo. Consulta e reserva em conversas diferentes só se ligam por chave estável da plataforma; nunca por nome, telefone, semelhança ou coincidência de datas (identidade da D-M71-2). |
+| Reservas emendadas | Regra do subtema 1: conversa da reserva consecutiva anterior no MESMO imóvel, bloco próprio e rotulado, teto de 12 conversas (atingido ⇒ o bloco não entra); autoridade presa à reserva atual. |
+| Retomada após a equipe | Reconstrói o que ficou em aberto e responde só isso (pendência com validade, M7.5.4; `<ja_enviadas_apos_a_atual>`); sem reiniciar o atendimento nem repetir pergunta já respondida. |
+| Reserva sem estado comprovado | Não inferir confirmação, cancelamento, expiração ou ausência. |
+| Autoridade e privacidade | O contexto ajuda a compreender; não concede decisão comercial (datas, cancelamento) nem acesso. Isolamento por tenant e audiência, contexto mínimo, sem PII de terceiros. Ausência de decisão humana pendente não é autorização. |
+- Critérios do GPT consolidados: F3.6, F4.6, F4.9, F6.2–F6.11.
+- Oráculo: `m7575-continuidade-conversa.test.ts` (C1–C5: consulta de irmãs, sem reserva, falha, escopo, fail-closed); cobertura existente referenciada no cabeçalho do teste.
+- Indicadores (conferência semanal sem custo, item 7 da ROTINA.md): reservas com mais de uma conversa e quantas unidas pelo Chat Central (esperado: todas); consultas sem reserva cujo mesmo fio tenha conversa de reserva separada (esperado 0; qualquer caso investiga, sem associação automática). Linha de base 30 d até 17/12: 8 reservas multi-conversa, 8 unidas; 0 consultas com fio de reserva separado; 12 consultas viraram reserva na mesma conversa.
