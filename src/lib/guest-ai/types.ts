@@ -302,6 +302,12 @@ export interface GuestContext {
    * Contexto: não autoriza nem diz que alterar é possível (Pilar 4.5).
    */
   reservationAlteration?: import("@/lib/guest-ai/reservation-alteration").ReservationAlteration | null;
+  /**
+   * M7.6.4-F1: valores comerciais AUTORIZADOS pelo código (taxas), só com a chave GUEST_AI_MONETARY ligada. Ausente = chave
+   * desligada (nada muda). Presente com `authorized: []` = a leitura rodou e não há valor autorizado (ou falhou): o
+   * validador recebe lista vazia e bloqueia qualquer valor. Os objetos NÃO podem ser clonados (a prova é a identidade).
+   */
+  monetary?: import("@/lib/guest-ai/data/fee-facts.server").FeeAuthorization;
   audiences: GuestAudience[];
   access: {
     credentialsAllowed: boolean;

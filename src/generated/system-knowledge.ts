@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T21:21:42.757Z";
+export const GENERATED_AT = "2026-12-17T22:42:18.744Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3721,6 +3721,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/policy/human-pause.ts",
     "audience": [],
     "content_hash": "0d8a05ea0a6e87c71a6e40845465afc9"
+  },
+  {
+    "doc_key": "rule:guestMonetaryEnabled",
+    "kind": "rule",
+    "title": "Regra — guestMonetaryEnabled",
+    "content": "M7.6.4-F1: chave dos valores autorizados da Guest AI. DESLIGADA por padrão: SÓ o valor exato `on` liga\n(`ON`, ` on `, `1`, `true`, vazio ou qualquer outro = desligada). Só o servidor lê. Criar o segredo é decisão\ndo titular, depois de merge, homologação e parecer: esta chave não concede leitura nem autorização por si.",
+    "source_path": "src/lib/guest-ai/turn/monetary-flag.ts",
+    "audience": [],
+    "content_hash": "22482d235f62ac53627c49025a174890"
   },
   {
     "doc_key": "rule:guestPushBody",
@@ -8691,7 +8700,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "97b6f9784d7da10988b59a2e367b62d3"
   },
   {
-    "doc_key": "rule:src/components/dashboard/ServiceSituationUi.tsx:1818",
+    "doc_key": "rule:src/components/dashboard/ServiceSituationUi.tsx:1881",
     "kind": "rule",
     "title": "Regra em ServiceSituationUi.tsx",
     "content": "ABA SERVIÇOS — as peças de \"situação\" (mockups aprovados, 23/10/2026).\n\n · `NewServiceButton` o \"+\" da aba: abre \"Sobre o que é a situação?\".\n Limpeza cai no passo 1 de \"Nova limpeza\"; as demais abrem a trilha de\n duas perguntas (imóvel/reserva) e depois a folha de registro de sempre,\n já com a situação escolhida.\n · `SituationPickerDialog` a janela da lista: casca grafite quente de 280px\n (a dos quadrantes de Filtros), 16px de folga da borda no celular,\n nunca mais alta que a tela. Título e busca fixos; a lista rola com\n barra fina; \"Adicionar situação\" fica fixo no pé.\n · `SituationForm` (dentro da mesma janela da lista) \"Nova situação\": só título (Title Case automático,\n menos de/da/do/das/dos/e) e Detalhamento, que vira a descrição da\n situação na lista.\n · `SituationFilterSegment` / `SituationOptionRow` o filtro de situação\n (escolha única, com contagem, só das situações COM dado no período).",
@@ -10392,7 +10401,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:5093",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:5431",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
@@ -10507,6 +10516,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/dossier.server.ts",
     "audience": [],
     "content_hash": "be67b26987e2f7971f0e63223dc62819"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/data/fee-facts.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em fee-facts.server.ts",
+    "content": "M7.6.4-F1 (17/12/2026) — leitor ESTREITO das taxas do anúncio (limpeza e animal) para os valores autorizados.\nFonte única: `property_listing_raw_data` do imóvel do turno validado. Colunas lidas: SÓ os caminhos\n`standard_fees` e `listing_currency` de `raw_settings->pricing_setting`, mais `synced_at`, `sync_paused_at` e\n`not_found_at`. Nunca `raw_settings` inteiro; nunca outro imóvel; nenhum fallback.\n\nFail-closed: erro de leitura, mais de uma linha, anúncio removido, pausa, dado vencido ou documento inválido ⇒\n`authorized: []` (nunca exceção para o turno). Quem decide o que é valor é o contrato `authorized-values.ts`\n(allowlist de duas taxas, base exata `charge_type|charge_period`, moeda ISO 4217, frescor de 72 h).",
+    "source_path": "src/lib/guest-ai/data/fee-facts.server.ts",
+    "audience": [],
+    "content_hash": "80204956a4593c7e53ca69e0da88e542"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/guest-images.server.ts:0",
@@ -11346,7 +11364,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:66148",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:66529",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -11526,7 +11544,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76b379f774605114d737683c5f436a53"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13295",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13180",
+    "kind": "rule",
+    "title": "Regra em types.ts",
+    "content": "M7.6.4-F1: valores comerciais AUTORIZADOS pelo código (taxas), só com a chave GUEST_AI_MONETARY ligada. Ausente = chave\ndesligada (nada muda). Presente com `authorized: []` = a leitura rodou e não há valor autorizado (ou falhou): o\nvalidador recebe lista vazia e bloqueia qualquer valor. Os objetos NÃO podem ser clonados (a prova é a identidade).",
+    "source_path": "src/lib/guest-ai/types.ts",
+    "audience": [],
+    "content_hash": "b5135f5f067a4e633ca25fdf27771276"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13748",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",

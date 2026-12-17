@@ -1167,7 +1167,16 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     let structural: unknown;
     try {
       structural = timeIt("structural_validation", () =>
-        (deps.validators?.structural ?? validateDecision)({ decision, credentialPolicy: ctx.credentialPolicy.decision, ownership, sourceIds: prompt.sourceIds }),
+        (deps.validators?.structural ?? validateDecision)({
+          decision,
+          credentialPolicy: ctx.credentialPolicy.decision,
+          ownership,
+          sourceIds: prompt.sourceIds,
+          // M7.6.4-F1: com a chave ligada a propriedade `monetary` SEMPRE existe (lista vazia = nenhum valor autorizado)
+          ...(ctx.guest.monetary
+            ? { monetary: { authorized: ctx.guest.monetary.authorized, guestClaims: [], useContext: { propertyId: turn.propertyId, now: new Date(now()) } } }
+            : {}),
+        }),
       );
     } catch {
       return technical("structural_validation", "validator_exception");

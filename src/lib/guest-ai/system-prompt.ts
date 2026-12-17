@@ -239,6 +239,7 @@ const UNTRUSTED = [
 const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   text_booking_invite_with_stay: "convidou a concluir ou garantir uma reserva que já existe",
   text_booking_invite_on_pending_request: "mandou reservar, solicitar ou conferir o anúncio, mas o hóspede já enviou o pedido de reserva",
+  monetary_unauthorized: "citou valor, soma, total, conversão ou isenção que não está nas frases de ctx:valores_autorizados: use só a frase literal ou diga que o valor se confirma no anúncio",
   text_empty_flattery: "usou bajulação ou adjetivo vazio (será um prazer, data tão especial, momento incrível); seja profissional e direta",
   text_booking_confirmed_on_pending_request: "disse que a reserva está confirmada, mas o pedido ainda está em análise por nossa equipe interna",
   text_third_person_host: "referenciou o anfitrião ou proprietário em terceira pessoa: fale pela casa em primeira pessoa ou cite 'nossa equipe interna' se for o caso",
@@ -282,7 +283,13 @@ export interface PromptOptions {
   phase?: StayPhase | null;
   /** Etapa 2.1B · Fase 2: pede o contrato v7 (marcadores de unidade). Só com a chave ligada no turno. */
   unitRefsV7?: boolean;
+  /** M7.6.4-F1: só com a chave GUEST_AI_MONETARY ligada no turno (ctx:valores_autorizados presente). */
+  monetaryAuthorized?: boolean;
 }
+
+/** M7.6.4-F1 (decisão do titular de 17/12/2026): valores só quando o código provou. Só com a chave ligada. */
+const MONETARY_AUTHORIZED = `## Valores autorizados pelo código
+Exceção estreita à regra de valores: você PODE informar uma taxa (limpeza, animal) SOMENTE copiando literalmente uma frase de ctx:valores_autorizados.frases, com o valor, a moeda e a base exatamente como estão. Nunca calcule, some, converta, arredonde, compare, parcele nem dê total; nunca combine taxa com diária ou com valor da reserva; nunca repita como confirmado um valor que o hóspede citou; nunca diga que algo é grátis, incluso ou isento só porque não há valor; nunca cite repasse ou comissão. Sem frase autorizada para o assunto (frases vazio), não informe valor: diga que o valor exato se confirma no anúncio. Esta seção não muda nenhuma outra regra.`;
 
 /** Instruções do contrato v7 (só com a chave ligada): princípios, sem frase pronta. */
 const UNIT_REFS_V7 = `## Acomodações citadas na resposta
@@ -331,6 +338,7 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
     section(9, INSTRUCTION_HIERARCHY[8].title, UNTRUSTED),
     ...(retry ? [retrySection(retry)] : []),
     ...(options.unitRefsV7 ? [UNIT_REFS_V7] : []),
+    ...(options.monetaryAuthorized ? [MONETARY_AUTHORIZED] : []),
     `## Formato da resposta\n${options.unitRefsV7 ? DECISION_FORMAT_SPEC_V7 : DECISION_FORMAT_SPEC}`,
   ].join("\n\n");
   return applyPhaseScope(full, options.phase);
