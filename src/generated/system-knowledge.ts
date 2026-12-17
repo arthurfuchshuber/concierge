@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T11:57:21.597Z";
+export const GENERATED_AT = "2026-12-17T12:02:27.381Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -9825,7 +9825,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "047f4c2ec33625e160a247c90ef543d8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:12270",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:12848",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período da própria consulta do Airbnb (16/11/2026): a plataforma só deixa consultar datas que cumprem as regras de\nestadia vigentes, inclusive as condicionais (última hora, intervalos entre reservas) que a configuração sincronizada\nnão mostra. Nesse caso o mínimo e a antecedência já estão cumpridos.",
@@ -9834,7 +9834,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c57bf9f119109d3f8ba2e9c1395c2cc0"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:13321",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:13899",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Camada da busca (26/11/2026, caso Izabela): primeiro os imóveis do MESMO proprietário; os de outros proprietários\nda mesma conta só entram na conversa se não houver opção do mesmo proprietário ou se o hóspede recusar.",
@@ -9843,7 +9843,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3370c7098e7b3d24057e900eda0e9151"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:21849",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:1427",
+    "kind": "rule",
+    "title": "Regra em calendar-occupancy.ts",
+    "content": "M7.5.7.3 (GUEST-CALENDAR-OWNERSHIP-01): TODAS as linhas que formam este intervalo são comprovadamente do hóspede da\nconversa (mesma identidade da D-M71-2), encadeadas ou não. Titularidade ≠ continuidade: `sameGuest` ⇒ `ownGuest`,\nnunca o inverso. Ausência = não comprovado, nunca \"é de terceiro\". Não muda ocupação, viradas, prorrogação nem\ncolisão (essas olham só `sameGuest`).",
+    "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
+    "audience": [],
+    "content_hash": "fbe39ddf134209dd4e0b08bf593f1361"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22427",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período pedido que não cabe aqui: as janelas do MESMO tamanho mais próximas, reserváveis NESTE imóvel pelas regras\ndo anúncio (mínimo de noites, horizonte de reserva). Vazio = nenhuma em ±21 dias; ausente = não calculado.",
@@ -9852,7 +9861,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5669bde5f1593afc0812ba5149b38542"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22900",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:23478",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "M7.5.7.2 (A2): com reserva ATIVA, o período novo que o hóspede citou (entrada e saída), avaliado pelas mesmas regras\nda consulta (noites livres sem contar a própria reserva, mínimo de noites, horizonte, calendário dinâmico).\nSimulação: não aprova nem confirma a alteração; quem decide é o anfitrião na plataforma.",
@@ -9861,7 +9870,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6e3c774e5e044c2666849afd6251bf1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:23613",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24191",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Elegibilidade pela regra da casa (Pilar 4.5, mantido pelo titular em 17/12/2026: prazo de cancelamento sem custo\nencerrado = não dá para alterar). Separada da disponibilidade do calendário e posta pelo builder a partir do\n`ctx:cancelamento_sem_custo`; ausente = não conferida (tratada como desconhecida).",
@@ -9870,7 +9879,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7da374a563fae669154f96dbe8ddff86"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:3004",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:3582",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Calendário DINÂMICO por data (M7.5.5, caso T.: o anúncio dizia 2 noites, o calendário do dia dizia 1). Quando a\ndata está coberta e válida, prevalece sobre as regras estáticas acima.",
@@ -9879,7 +9888,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e7841e298cec1dbe7fe7f4dde159c97a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:4137",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:4715",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "A leitura falhou ou não se pôde provar completa (erro, exceção, página além do teto). Nada do calendário vale, e\no período nunca sai como reservável com certeza: a regra do anúncio fica só como referência.",
