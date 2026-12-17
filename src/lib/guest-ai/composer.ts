@@ -33,6 +33,7 @@
  *
  * Não é instalado em lugar nenhum: o padrão de produção do Orchestrator continua `NO_COMPOSER`.
  */
+import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
 import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
 import type { ComposedPrompt, ConversationContext, UnitHandleTableLike } from "@/lib/guest-ai/orchestrator/contracts";
@@ -40,7 +41,7 @@ import type { HistoryEntry, HistoryResult, HistoryUnavailableReason } from "./hi
 import { contactResumptionHours } from "./ack-silence";
 import { greetingDuringPending, type PendingInteraction } from "./pending-interaction";
 import { PERSONA_VERSION } from "./persona";
-import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, SYSTEM_PROMPT_V7_VERSION, buildSystemPrompt } from "./system-prompt";
+import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LINKED_STAY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, SYSTEM_PROMPT_V7_VERSION, buildSystemPrompt } from "./system-prompt";
 import { LEARNING_AUDIENCE, type LivingDocumentLoad } from "./learning/learning";
 import type { GuestProfileContext } from "./context/guest-profile";
 import { defaultBudgetConfig, evaluateBudget, type BudgetConfig, type BudgetMetrics, type BudgetOverReason } from "./budget";
@@ -559,6 +560,16 @@ function buildContextData(
     // correspondência explícita (parecer do GPT): sem fonte comprovada nunca vira "cadastro do imóvel"
     origem: detail?.source === "official" ? "anuncio_oficial" : detail?.source === "credential" ? "cadastro_do_imovel" : "nao_comprovada",
   });
+  // M7.5.7.1 (17/12/2026): outras reservas do MESMO hóspede (anterior imediata, próxima, sobreposições). Sem ids;
+  // nome do imóvel de outra reserva pelo guard. Indisponível ⇒ a IA não afirma que não há outra reserva.
+  const links = g.otherReservations ?? null;
+  if (links) {
+    facts.push({
+      id: "ctx:outras_reservas_do_hospede",
+      valor: reservationLinksFactValue(links, (n) => guarded(n, "context.other_reservations")),
+      origem: "reservas_confirmadas_do_mesmo_hospede",
+    });
+  }
   // Visão de complexo (03/12/2026, caso Murilo): outras unidades da conta no mesmo endereço e a natureza das áreas
   // externas do local. Só nomes públicos; o endereço nunca entra.
   const complex = g.property?.complex ?? null;
@@ -834,6 +845,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let contextJson: string;
   let historyJson: string;
   let sentAfterJson: string | null = null;
+  let linkedJson: string | null = null;
   let dossierJson: string | null = null;
   let profileJson: string | null = null;
   const profileIds: string[] = [];
@@ -872,6 +884,17 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
     historyJson = encodeDataBlock(items);
     const after = history.sentAfter ?? [];
     if (after.length) sentAfterJson = encodeDataBlock(after.map((e, i) => historyItem(e, guarded, i > 0 ? after[i - 1]!.text : last.text)));
+    // M7.5.7.1: conversa da reserva emendada, em bloco próprio; cada texto passa pelo mesmo guard.
+    const linked = history.linkedStay?.entries ?? [];
+    if (linked.length) {
+      linkedJson = encodeDataBlock(
+        linked.map((e, i) => {
+          const item = historyItem(e, guarded, i > 0 ? linked[i - 1]!.text : null);
+          delete item["atual"];
+          return item;
+        }),
+      );
+    }
     const gp = input.guestProfile ?? null;
     if (gp) {
       profileJson = encodeDataBlock({
@@ -930,6 +953,10 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   const livingBlock = livingJson === null ? null : `<${LIVING_DOCUMENT_TAG} total="${livingIds.length}">\n${livingJson}\n</${LIVING_DOCUMENT_TAG}>`;
   const unitsBlock = unitsJson === null ? null : `<${UNITS_V7_TAG}>\n${unitsJson}\n</${UNITS_V7_TAG}>`;
   const sentAfterBlock = sentAfterJson === null ? null : `<${SENT_AFTER_TAG} total="${(history.sentAfter ?? []).length}">\n${sentAfterJson}\n</${SENT_AFTER_TAG}>`;
+  const linkedBlock =
+    linkedJson === null
+      ? null
+      : `<${LINKED_STAY_TAG} relacao="consecutiva_antes" mesmo_imovel="sim" total="${history.linkedStay!.entries.length}"${history.linkedStay!.clipped ? ' recorte="ultimas_mensagens"' : ""}>\n${linkedJson}\n</${LINKED_STAY_TAG}>`;
   const historyBlock = `<${HISTORY_TAG} mensagem_atual="${last.ref}" total="${history.entries.length}">\n${historyJson}\n</${HISTORY_TAG}>`;
   const lotIds = new Set(input.batch ? input.batch.messages.map((m) => m.id) : (() => {
     const t: string[] = [];
@@ -956,6 +983,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
     ...(profileBlock ? [profileBlock] : []),
     contextBlock,
     ...(unitsBlock ? [unitsBlock] : []),
+    ...(linkedBlock ? [linkedBlock] : []),
     historyBlock,
     ...(sentAfterBlock ? [sentAfterBlock] : []),
     closing,
@@ -973,6 +1001,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
       ...(livingBlock ? [{ name: "living_document", chars: livingBlock.length }] : []),
       ...(eventsBlock ? [{ name: "city_events", chars: eventsBlock.length }] : []),
       ...(unitsBlock ? [{ name: "units_v7", chars: unitsBlock.length }] : []),
+      ...(linkedBlock ? [{ name: "linked_stay", chars: linkedBlock.length }] : []),
       { name: "history", chars: historyBlock.length },
       ...(sentAfterBlock ? [{ name: "sent_after", chars: sentAfterBlock.length }] : []),
       { name: "closing", chars: closing.length },
@@ -986,6 +1015,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
     ...contextData.chamados_abertos.map((c) => String(c["id"])),
     ...history.entries.map((e) => e.ref),
     ...(history.sentAfter ?? []).map((e) => e.ref),
+    ...(linkedBlock ? (history.linkedStay?.entries ?? []).map((e) => e.ref) : []),
     ...dossierIds,
     ...profileIds,
     ...livingIds,

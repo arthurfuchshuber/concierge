@@ -1,17 +1,22 @@
--- H4.1 (F1-05 / DRIFT-02): versiona o gatilho de preço da limpeza que JÁ EXISTE em produção.
+-- H4.1 (F1-05 / DRIFT-02): versiona em supabase/migrations o gatilho de preço da limpeza que JÁ EXISTE em produção.
 --
--- `guard_cleaning_price_change` foi criado direto em produção e nunca entrou numa migration (DRIFT-02, H1 de 07/12/2026).
--- Esta migration reproduz a definição lida em produção em 07/12/2026 (consulta Q3, pg_get_functiondef; fixture
--- supabase/tests/db/fixtures/guard-cleaning-price-change.production-snapshot-2026-12-07.sql) e o gatilho
--- BEFORE UPDATE OF cleaning_price_cents ... FOR EACH ROW (Q2).
+-- Fonte (H4.1b, 17/12/2026): fotografia de catálogo de PRODUÇÃO de 17/12 (H4.2-DIAG-PROD), igual a
+-- drizzle/migrations/0027 + 0030 (caminho do Lovable, 08/12): função com o ramo de INSERT (md5(prosrc)
+-- 894dca0005dd2f5b634e6531b57a6c3f), EXECUTE revogado de PUBLIC/anon/authenticated e DOIS gatilhos:
+--   guard_cleaning_price_change  BEFORE UPDATE OF cleaning_price_cents ... FOR EACH ROW
+--   guard_cleaning_price_insert  BEFORE INSERT ... FOR EACH ROW
+-- Fixture: supabase/tests/db/fixtures/guard-cleaning-price-change.production-snapshot-2026-12-17.sql.
+-- (A 1ª versão deste arquivo, PR #466, usava o corpo de 07/12 sem o ramo de INSERT e não tinha o gatilho de INSERT:
+-- em produção ela ABORTARIA na pré-checagem sem mudar nada. Nunca foi aplicada em banco nenhum.)
 --
 -- Regras (parecer do GPT, 17/12/2026):
---  * Idempotente. Se a função ou o gatilho já existem, NADA é recriado: só se confere a definição.
---  * Pré-checagem de função: linguagem, retorno, argumentos, SECURITY DEFINER, search_path, volatilidade e corpo.
---    Corpo igual byte a byte = convergente. Corpo que só difere em espaços/quebras de linha = convergente (aviso,
---    sem alterar). Qualquer outra diferença = ABORTA sem mudar nada (nunca força convergência em silêncio).
---  * Pré-checagem do gatilho: tabela, função chamada, BEFORE, por linha, só UPDATE, só OF cleaning_price_cents,
---    sem condição WHEN e habilitado. Diferença = ABORTA.
+--  * Idempotente. Se a função ou um gatilho já existem, NADA é recriado: só se confere a definição.
+--  * Pré-checagem de função: linguagem, retorno, argumentos, SECURITY DEFINER, search_path, volatilidade, corpo
+--    e ACL de EXECUTE. Corpo igual byte a byte = convergente; QUALQUER diferença, inclusive só de espaços, ABORTA
+--    sem mudar nada (parecer do GPT de 17/12 na H4.1b). A ACL de EXECUTE tem de ser exatamente {dono, service_role},
+--    sem opção de repasse e sem nenhum outro papel (como em produção); diferente = ABORTA.
+--  * Pré-checagem de cada gatilho: função chamada, BEFORE, por linha, evento, colunas, sem WHEN e habilitado.
+--    Diferença = ABORTA.
 --  * Efeito esperado em produção: nenhum (a definição existente é mantida). Comprovado pelos testes de
 --    equivalência em supabase/tests/db/h4-1-gatilho-preco-versionado.db.test.ts.
 --
@@ -25,14 +30,15 @@ DECLARE
   v_normal integer;
   v_full integer;
 BEGIN
-  IF NEW.cleaning_price_cents IS NOT DISTINCT FROM OLD.cleaning_price_cents THEN
+  IF TG_OP = 'UPDATE' AND NEW.cleaning_price_cents IS NOT DISTINCT FROM OLD.cleaning_price_cents THEN
     RETURN NEW;
   END IF;
-
+  IF TG_OP = 'INSERT' AND NEW.cleaning_price_cents IS NULL THEN
+    RETURN NEW;
+  END IF;
   IF auth.uid() IS NULL THEN
     RETURN NEW;
   END IF;
-
   IF public.has_role(auth.uid(), 'admin'::public.app_role) THEN
     RETURN NEW;
   END IF;
@@ -46,16 +52,20 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF (OLD.concluded_at IS NULL OR OLD.cleaning_price_cents IS NULL) THEN
+  IF TG_OP = 'INSERT' THEN
+    -- Criação direta: só a tarifa oficial do imóvel (override do próprio insert não é confiável).
+    IF NEW.cleaning_price_cents IS NOT DISTINCT FROM v_normal
+       OR NEW.cleaning_price_cents IS NOT DISTINCT FROM v_full THEN
+      RETURN NEW;
+    END IF;
+  ELSIF (OLD.concluded_at IS NULL OR OLD.cleaning_price_cents IS NULL) THEN
     IF NEW.cleaning_price_cents IS NULL THEN
       RETURN NEW;
     END IF;
-
     IF OLD.cleaning_price_override_cents IS NOT NULL
        AND NEW.cleaning_price_cents = OLD.cleaning_price_override_cents THEN
       RETURN NEW;
     END IF;
-
     IF NEW.cleaning_price_cents IS NOT DISTINCT FROM v_normal
        OR NEW.cleaning_price_cents IS NOT DISTINCT FROM v_full THEN
       RETURN NEW;
@@ -73,7 +83,9 @@ $corpo$;
   v_col smallint;
   p record;
   t record;
+  g record;
   v_qtd int;
+  v_publico text;
 BEGIN
   IF v_tabela IS NULL THEN
     RAISE EXCEPTION 'H4.1: tabela public.guest_arrival_status não existe';
@@ -87,6 +99,8 @@ BEGIN
   -- 1) Função
   IF v_fn IS NULL THEN
     EXECUTE v_ddl_funcao;
+    EXECUTE 'REVOKE ALL ON FUNCTION public.guard_cleaning_price_change() FROM PUBLIC, anon, authenticated';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.guard_cleaning_price_change() TO service_role';
     v_fn := to_regprocedure('public.guard_cleaning_price_change()');
     RAISE NOTICE 'H4.1: função guard_cleaning_price_change criada';
   ELSE
@@ -102,32 +116,53 @@ BEGIN
     END IF;
     IF p.prosrc = v_corpo THEN
       RAISE NOTICE 'H4.1: função já convergente (corpo idêntico)';
-    ELSIF btrim(regexp_replace(p.prosrc, '\s+', ' ', 'g')) = btrim(regexp_replace(v_corpo, '\s+', ' ', 'g')) THEN
-      RAISE NOTICE 'H4.1: função difere só em espaços; mantida como está';
     ELSE
       RAISE EXCEPTION 'H4.1: corpo de guard_cleaning_price_change diverge da definição versionada (md5 atual %, esperado %); nada alterado',
         md5(p.prosrc), md5(v_corpo);
     END IF;
   END IF;
 
-  -- 2) Gatilho
-  SELECT count(*) INTO v_qtd FROM pg_trigger
-   WHERE tgrelid = v_tabela AND tgname = 'guard_cleaning_price_change' AND NOT tgisinternal;
-  IF v_qtd = 0 THEN
-    EXECUTE 'CREATE TRIGGER guard_cleaning_price_change BEFORE UPDATE OF cleaning_price_cents '
-         || 'ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.guard_cleaning_price_change()';
-    RAISE NOTICE 'H4.1: gatilho guard_cleaning_price_change criado';
-  ELSE
-    SELECT tgfoid, tgtype, tgattr::text AS colunas, tgqual, tgenabled
-      INTO t
-      FROM pg_trigger
-     WHERE tgrelid = v_tabela AND tgname = 'guard_cleaning_price_change' AND NOT tgisinternal;
-    -- tgtype: ROW=1, BEFORE=2, UPDATE=16 => 19 (sem INSERT/DELETE/TRUNCATE/INSTEAD)
-    IF t.tgfoid <> v_fn OR t.tgtype <> 19 OR t.colunas <> v_col::text OR t.tgqual IS NOT NULL OR t.tgenabled <> 'O' THEN
-      RAISE EXCEPTION 'H4.1: gatilho guard_cleaning_price_change diverge (tipo=%, colunas=%, condicao=%, habilitado=%); nada alterado',
-        t.tgtype, t.colunas, (t.tgqual IS NOT NULL), t.tgenabled;
-    END IF;
-    RAISE NOTICE 'H4.1: gatilho já convergente';
+  -- 1b) ACL de EXECUTE como conjunto exato: {dono, service_role}, sem repasse (produção de 17/12; drizzle 0027/0030).
+  SELECT string_agg(x.item, ',' ORDER BY x.item)
+    INTO v_publico
+    FROM (SELECT DISTINCT
+                 CASE WHEN a.grantee = 0 THEN 'PUBLIC'
+                      WHEN a.grantee = p0.proowner THEN '<dono>'
+                      ELSE pg_get_userbyid(a.grantee) END
+                 || ':' || a.privilege_type || CASE WHEN a.is_grantable THEN '+repasse' ELSE '' END AS item
+            FROM pg_proc p0, aclexplode(coalesce(p0.proacl, acldefault('f', p0.proowner))) a
+           WHERE p0.oid = v_fn) x;
+  IF v_publico IS DISTINCT FROM '<dono>:EXECUTE,service_role:EXECUTE' THEN
+    RAISE EXCEPTION 'H4.1: ACL de EXECUTE de guard_cleaning_price_change diverge (atual %, esperado <dono>:EXECUTE,service_role:EXECUTE); nada alterado', v_publico;
   END IF;
+
+  -- 2) Gatilhos. tgtype: ROW=1, BEFORE=2, INSERT=4, UPDATE=16.
+  FOR g IN
+    SELECT * FROM (VALUES
+      ('guard_cleaning_price_change', 19::smallint, v_col::text,
+       'CREATE TRIGGER guard_cleaning_price_change BEFORE UPDATE OF cleaning_price_cents '
+       || 'ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.guard_cleaning_price_change()'),
+      ('guard_cleaning_price_insert', 7::smallint, '',
+       'CREATE TRIGGER guard_cleaning_price_insert BEFORE INSERT '
+       || 'ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.guard_cleaning_price_change()')
+    ) AS x(nome, tipo, colunas, ddl)
+  LOOP
+    SELECT count(*) INTO v_qtd FROM pg_trigger
+     WHERE tgrelid = v_tabela AND tgname = g.nome AND NOT tgisinternal;
+    IF v_qtd = 0 THEN
+      EXECUTE g.ddl;
+      RAISE NOTICE 'H4.1: gatilho % criado', g.nome;
+    ELSE
+      SELECT tgfoid, tgtype, tgattr::text AS colunas, tgqual, tgenabled
+        INTO t
+        FROM pg_trigger
+       WHERE tgrelid = v_tabela AND tgname = g.nome AND NOT tgisinternal;
+      IF t.tgfoid <> v_fn OR t.tgtype <> g.tipo OR t.colunas <> g.colunas OR t.tgqual IS NOT NULL OR t.tgenabled <> 'O' THEN
+        RAISE EXCEPTION 'H4.1: gatilho % diverge (tipo=%, colunas=%, condicao=%, habilitado=%); nada alterado',
+          g.nome, t.tgtype, t.colunas, (t.tgqual IS NOT NULL), t.tgenabled;
+      END IF;
+      RAISE NOTICE 'H4.1: gatilho % já convergente', g.nome;
+    END IF;
+  END LOOP;
 END
 $h41$;

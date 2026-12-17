@@ -18,7 +18,7 @@
  */
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { assertIssued } from "@/lib/guest-ai/trust";
-import { normalizeHistory, type HistoryResult, type HistoryRow } from "@/lib/guest-ai/history";
+import { LINKED_STAY_MAX_MESSAGES, normalizeHistory, normalizeLinkedStayHistory, type HistoryResult, type HistoryRow, type LinkedStayHistory } from "@/lib/guest-ai/history";
 import { GuestAiAbortedError, abortableDb, getGuestAiDb, throwIfAborted, type GuestAiDb } from "./client.server";
 import { cols } from "./projections";
 
@@ -96,4 +96,51 @@ export async function fetchConversationHistory(
   if (!rows) return { status: "unavailable", reason: "lookup_failed" };
   if (rows.length > HISTORY_MAX_ROWS) return { status: "unavailable", reason: "over_limit" };
   return normalizeHistory(rows, { conversationId: turn.conversationId, currentMessageId: turn.messageId, siblingConversationIds: siblings });
+}
+
+/**
+ * M7.5.7.1 (parecer do GPT, 17/12/2026): conversa da reserva CONSECUTIVA ANTERIOR do mesmo hóspede, só no MESMO imóvel
+ * do turno (`reservationId` vem de `linkedStayReservationId`, calculado pelo código puro). Lê as conversas dessa reserva
+ * no imóvel do turno (nunca a do turno) e as últimas `LINKED_STAY_MAX_MESSAGES` mensagens, sem notas internas. Qualquer
+ * falha ⇒ `null` (o bloco não entra; o turno segue). Cancelamento interrompe o turno, como no histórico principal.
+ */
+/** Teto de conversas da reserva emendada; atingido ⇒ o bloco não entra. */
+export const LINKED_STAY_MAX_CONVERSATIONS = 12;
+
+export async function fetchLinkedStayHistory(
+  turn: ValidatedTurn,
+  reservationId: string,
+  deps: { db?: GuestAiDb; signal?: AbortSignal } = {},
+): Promise<LinkedStayHistory | null> {
+  assertIssued("turn", turn, "data_requires_validated_turn");
+  if (!reservationId || reservationId === turn.reservationId) return null;
+  throwIfAborted(deps.signal);
+  const db = abortableDb(deps.db ?? (await getGuestAiDb()), deps.signal);
+  try {
+    const conv = await db
+      .from("property_chat_conversations")
+      .select("id")
+      .eq("reservation_id", reservationId)
+      .eq("property_id", turn.propertyId)
+      .order("id", { ascending: true })
+      .limit(LINKED_STAY_MAX_CONVERSATIONS);
+    // parecer do GPT (17/12): chegar ao teto não prova o conjunto inteiro ⇒ sem memória parcial (bloco não entra)
+    if (conv.error || !Array.isArray(conv.data) || conv.data.length >= LINKED_STAY_MAX_CONVERSATIONS) return null;
+    const ids = (conv.data as Array<{ id?: unknown }>).map((r) => String(r?.id ?? "")).filter((id) => id && id !== turn.conversationId);
+    if (ids.length === 0) return null;
+    throwIfAborted(deps.signal);
+    const res = await db
+      .from("property_chat_messages")
+      .select(cols(HISTORY_MESSAGE_COLUMNS))
+      .in("conversation_id", ids)
+      .eq("is_internal_note", false)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(LINKED_STAY_MAX_MESSAGES + 1);
+    if (res.error || !Array.isArray(res.data)) return null;
+    return normalizeLinkedStayHistory(res.data as HistoryRow[], ids);
+  } catch (e) {
+    if (e instanceof GuestAiAbortedError || deps.signal?.aborted) throw new GuestAiAbortedError();
+    return null;
+  }
 }
