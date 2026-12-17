@@ -36,7 +36,7 @@ import { fetchDossierKnowledge } from "@/lib/guest-ai/data/dossier.server";
 import { fetchReservationState, type ReservationLookup } from "@/lib/guest-ai/data/reservation.server";
 import { fetchCancellationTerms } from "@/lib/guest-ai/data/cancellation-terms.server";
 import { fetchPropertyOccupancy } from "@/lib/guest-ai/data/property-calendar.server";
-import { localDate, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy";
+import { localDate, withHouseRule, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy";
 import { timeAnchor } from "@/lib/guest-ai/time-anchor";
 import { freeCancellationStatus } from "@/lib/guest-ai/playbooks/airbnb-cancellation";
 import { emptyReservationState, type ReservationState } from "@/lib/guest-ai/data/reservation-facts";
@@ -266,7 +266,8 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
   if (today) {
     try {
       const occ = await (deps.fetchPropertyOccupancy ?? fetchPropertyOccupancy)(turn, { today, partySize: partySizeOf(inquiry, guests), inquiryPeriod: inquiry ? { checkin: inquiry.checkinDate, checkout: inquiry.checkoutDate, nights: Math.round((Date.parse(inquiry.checkoutDate) - Date.parse(inquiry.checkinDate)) / 86_400_000) } : null }, { db });
-      calendar = { status: "available", ...occ };
+      // M7.5.7.2: a simulação de alteração leva a regra da casa (Pilar 4.5) calculada do prazo de cancelamento
+      calendar = { status: "available", ...occ, ...(occ.dateChange ? { dateChange: withHouseRule(occ.dateChange, freeCancellation.status) } : {}) };
     } catch {
       /* indisponível */
     }

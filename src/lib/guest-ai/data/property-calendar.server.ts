@@ -20,6 +20,8 @@ import {
   approximateBookableWindow,
   APPROX_SHIFT_DAYS,
   assessPeriod,
+  assessDateChange,
+  type DateChangeSimulation,
   averageNightly,
   buildOccupancy,
   calendarWindow,
@@ -575,6 +577,42 @@ export async function fetchPropertyOccupancy(
   //     anterior à entrada e a noite da saída. Se aqui estiver ocupada, os imóveis do anfitrião livres nessa noite
   //     entram como alternativa (inclusive abaixo do mínimo de noites, sinalizado: a liberação fica com a equipe).
   if (stay) {
+    // M7.5.7.2 (A2): período novo com entrada e saída explícitas, de quem tem reserva ativa: mesma avaliação da consulta,
+    // sem contar a própria reserva. Falha, leitura no teto ou exceção ⇒ desconhecido (nunca "livre").
+    const changePeriod = !stayCancelled && askedText ? extractRequestedPeriod(askedText, opts.today, { requireBothEnds: true }) : null;
+    const currentStay = stay;
+    const simulateChange = async (): Promise<DateChangeSimulation | null> => {
+      if (!changePeriod) return null;
+      if (changePeriod.checkin === currentStay.checkin && changePeriod.checkout === currentStay.checkout) return null;
+      if (changePeriod.checkout <= opts.today) return null;
+      try {
+        const [rules, pr] = await Promise.all([
+          loadOwnStayRules(db, turn.propertyId, changePeriod),
+          db
+            .from("property_reservations")
+            .select(cols(RESERVATION_COLUMNS))
+            .eq("property_id", turn.propertyId)
+            .in("status", ["confirmed", "blocked"])
+            .gt("checkout_date", changePeriod.checkin)
+            .lt("checkin_date", changePeriod.checkout)
+            .limit(DATE_CHANGE_READ_LIMIT),
+        ]);
+        if (pr.error) throw new Error("property_calendar_lookup_failed");
+        const rows = (pr.data ?? []) as CalendarRow[];
+        if (rows.length >= DATE_CHANGE_READ_LIMIT) throw new Error("date_change_read_limit");
+        const periodOcc = buildOccupancy(rows, {
+          propertyId: turn.propertyId,
+          today: opts.today,
+          windowStart: changePeriod.checkin,
+          windowEnd: changePeriod.checkout,
+          excludeReservationId: turn.reservationId,
+        });
+        return assessDateChange(periodOcc, changePeriod, rules, currentStay);
+      } catch {
+        return { status: "desconhecido", ...changePeriod };
+      }
+    };
+    const dateChangePromise = simulateChange();
     const edge = async (checkin: string): Promise<StayEdgeNight | null> => {
       if (checkin < opts.today) return null;
       const night: RequestedPeriod = { checkin, checkout: addDaysSafe(checkin, 1), nights: 1 };
@@ -587,9 +625,11 @@ export async function fetchPropertyOccupancy(
       const from = occ.stay?.continuousFrom ?? stay.checkin;
       const until = occ.stay?.continuousUntil ?? stay.checkout;
       const [before, after] = await Promise.all([edge(addDaysSafe(from, -1)), edge(until)]);
-      return { ...occ, stayEdges: { before, after } };
+      const dateChange = await dateChangePromise;
+      return { ...occ, stayEdges: { before, after }, ...(dateChange ? { dateChange } : {}) };
     } catch {
-      return occ;
+      const dateChange = await dateChangePromise;
+      return dateChange ? { ...occ, dateChange } : occ;
     }
   }
 
@@ -598,24 +638,7 @@ export async function fetchPropertyOccupancy(
   if (stay) return occ;
   const period = asked ?? inquiryPeriod;
   if (!period) return newInquiry ? { ...occ, newInquiry: true } : occ;
-  let ownRules: StayRules | null = null;
-  try {
-    const lr = await db.from("property_listing_raw_data").select(cols(LISTING_STAY_RULE_COLUMNS)).eq("property_id", turn.propertyId).limit(5);
-    if (!lr.error) ownRules = rulesFrom((lr.data ?? []) as ListingRuleRow[], turn.propertyId).rules;
-  } catch {
-    ownRules = null;
-  }
-  // M7.5.5: calendário dinâmico da janela de busca deste imóvel (período pedido e datas próximas)
-  if (ownRules) {
-    const dyn = await loadDynamicRestrictions(
-      db,
-      [turn.propertyId],
-      addDaysSafe(period.checkin, -NEAREST_WINDOW_MAX_SHIFT_DAYS),
-      addDaysSafe(period.checkout, NEAREST_WINDOW_MAX_SHIFT_DAYS),
-      new Date(),
-    );
-    ownRules = withDynamic(ownRules, dyn.get(turn.propertyId));
-  }
+  const ownRules = await loadOwnStayRules(db, turn.propertyId, period);
   // o período pode sair da janela consultada: avalia com as reservas do próprio período
   let periodOcc: Pick<PropertyCalendarOccupancy, "occupiedRanges" | "today"> = occ;
   if (period.checkin < occ.windowStart || addDaysSafe(period.checkout, -1) > occ.windowEnd) {
@@ -689,6 +712,34 @@ export async function fetchPropertyOccupancy(
     ...(newInquiry ? { newInquiry: true } : {}),
   };
 }
+
+/**
+ * Regras de estadia do anúncio do imóvel da conversa, com o calendário dinâmico (M7.5.5) da janela do período e das
+ * datas próximas. Regra ilegível ⇒ `null` (a avaliação fica "desconhecido", nunca "sim").
+ */
+async function loadOwnStayRules(db: GuestAiDb, propertyId: string, period: RequestedPeriod): Promise<StayRules | null> {
+  let ownRules: StayRules | null = null;
+  try {
+    const lr = await db.from("property_listing_raw_data").select(cols(LISTING_STAY_RULE_COLUMNS)).eq("property_id", propertyId).limit(5);
+    if (!lr.error) ownRules = rulesFrom((lr.data ?? []) as ListingRuleRow[], propertyId).rules;
+  } catch {
+    ownRules = null;
+  }
+  if (ownRules) {
+    const dyn = await loadDynamicRestrictions(
+      db,
+      [propertyId],
+      addDaysSafe(period.checkin, -NEAREST_WINDOW_MAX_SHIFT_DAYS),
+      addDaysSafe(period.checkout, NEAREST_WINDOW_MAX_SHIFT_DAYS),
+      new Date(),
+    );
+    ownRules = withDynamic(ownRules, dyn.get(propertyId));
+  }
+  return ownRules;
+}
+
+/** Teto da leitura de reservas do período simulado: no teto, a leitura não é completa (resultado desconhecido). */
+export const DATE_CHANGE_READ_LIMIT = 300;
 
 /** Anúncio ativo do imóvel da conversa (para ler as diárias reais). */
 async function ownListingIds(db: GuestAiDb, propertyId: string): Promise<{ channelId: string; listingId: string } | null> {

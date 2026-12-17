@@ -400,7 +400,7 @@ const DAY_RANGE = /\b(?:dias?|de|do|entre)\s+(?:dia\s+)?(\d{1,2})(?:\/(\d{1,2}))
  * Período pedido na MENSAGEM mais recente do hóspede que cita datas: duas datas ⇒ [primeira, última); uma data ⇒
  * a quantidade de noites citada ("uma noite", "2 noites") ou uma noite. Mais de 30 noites ou nada ⇒ `null`.
  */
-export function extractRequestedPeriod(text: string, today: string): RequestedPeriod | null {
+export function extractRequestedPeriod(text: string, today: string, opts: { requireBothEnds?: boolean } = {}): RequestedPeriod | null {
   const n = norm(text ?? "");
   const dates = new Set(extractMentionedDates(text, today));
   const range = DAY_RANGE.exec(n);
@@ -414,6 +414,8 @@ export function extractRequestedPeriod(text: string, today: string): RequestedPe
   }
   const sorted = [...dates].sort();
   if (sorted.length === 0) return null;
+  // simulação de alteração (M7.5.7.2): só com entrada E saída explícitas (uma data só não diz qual ponta muda)
+  if (opts.requireBothEnds && sorted.length < 2) return null;
   let checkin = sorted[0]!;
   let checkout = sorted.length > 1 ? sorted[sorted.length - 1]! : "";
   if (!checkout) {
@@ -460,6 +462,56 @@ export interface PropertyCalendarOccupancy {
   approximateHere?: RequestedPeriod | null;
   /** Diária média REAL do período pedido neste imóvel (calendário do anúncio); `null` = não lida. */
   ownAvgNightly?: number | null;
+  /**
+   * M7.5.7.2 (A2): com reserva ATIVA, o período novo que o hóspede citou (entrada e saída), avaliado pelas mesmas regras
+   * da consulta (noites livres sem contar a própria reserva, mínimo de noites, horizonte, calendário dinâmico).
+   * Simulação: não aprova nem confirma a alteração; quem decide é o anfitrião na plataforma.
+   */
+  dateChange?: DateChangeSimulation | null;
+}
+
+/** Simulação do período novo de quem tem reserva ativa (M7.5.7.2). Falha de leitura ⇒ `desconhecido`, nunca "livre". */
+export type DateChangeSimulation = (
+  | { status: "avaliado"; assessment: PeriodAssessment; ongoingStay: boolean }
+  | { status: "desconhecido"; checkin: string; checkout: string; nights: number }
+) & {
+  /**
+   * Elegibilidade pela regra da casa (Pilar 4.5, mantido pelo titular em 17/12/2026: prazo de cancelamento sem custo
+   * encerrado = não dá para alterar). Separada da disponibilidade do calendário e posta pelo builder a partir do
+   * `ctx:cancelamento_sem_custo`; ausente = não conferida (tratada como desconhecida).
+   */
+  houseRule?: DateChangeHouseRule;
+};
+
+/** `permitida` = prazo aberto; `bloqueada` = prazo encerrado; `desconhecida` = prazo não comprovado. */
+export type DateChangeHouseRule = "permitida" | "bloqueada" | "desconhecida";
+
+/** Regra da casa sobre a simulação (pura): o prazo do cancelamento sem custo decide se alterar é possível. */
+export function withHouseRule(d: DateChangeSimulation, freeCancellation: "open" | "closed" | "unknown" | null | undefined): DateChangeSimulation {
+  const houseRule: DateChangeHouseRule = freeCancellation === "open" ? "permitida" : freeCancellation === "closed" ? "bloqueada" : "desconhecida";
+  return { ...d, houseRule };
+}
+
+/** A simulação libera dizer que as datas novas cabem? Só com calendário "sim" E regra da casa permitindo. */
+export function dateChangeShowsAvailability(d: DateChangeSimulation | null | undefined): boolean {
+  return !!d && d.status === "avaliado" && d.assessment.bookable === "sim" && d.houseRule === "permitida";
+}
+
+/**
+ * Avalia o período novo pedido por quem tem estadia (pura). `occ` deve vir SEM a própria reserva. Estadia em curso que
+ * mantém a entrada original: a entrada no passado não impede (a alteração é da reserva já iniciada).
+ */
+export function assessDateChange(
+  occ: Pick<PropertyCalendarOccupancy, "occupiedRanges" | "today">,
+  period: RequestedPeriod,
+  rules: StayRules | null | undefined,
+  stay: { checkin: string; checkout: string },
+): DateChangeSimulation | null {
+  if (period.checkin === stay.checkin && period.checkout === stay.checkout) return null;
+  if (period.checkout <= occ.today) return null;
+  const ongoingStay = period.checkin === stay.checkin && stay.checkin < occ.today;
+  const assessment = assessPeriod(ongoingStay ? { occupiedRanges: occ.occupiedRanges, today: stay.checkin } : occ, period, rules);
+  return { status: "avaliado", assessment, ongoingStay };
 }
 
 export type CalendarFact = ({ status: "available" } & PropertyCalendarOccupancy) | { status: "unavailable" };
@@ -741,6 +793,7 @@ export function calendarFactValue(occ: PropertyCalendarOccupancy): Record<string
       ? { datas_citadas: occ.mentionedDates.map((m) => ({ data: m.date, noite_ocupada: m.nightOccupied, outro_checkin_no_dia: m.otherCheckinOnDay })) }
       : {}),
     ...(occ.requested ? { periodo_consultado: periodFactValue(occ.requested) } : {}),
+    ...(occ.dateChange ? { alteracao_de_datas_simulada: dateChangeFactValue(occ.dateChange) } : {}),
     ...(occ.nearestWindows
       ? {
           datas_livres_mais_proximas_neste_imovel: occ.nearestWindows.map((w) => ({ entrada: w.checkin, saida: w.checkout, noites: w.nights })),
@@ -854,6 +907,48 @@ export function periodFactValue(p: PeriodAssessment): Record<string, unknown> {
       : {}),
     ...(p.calendarBlocks?.length ? { motivo_nao_reservavel: p.calendarBlocks.map((b) => CALENDAR_BLOCK_TEXT[b]).join("; ") } : {}),
     ...(p.platformAccepted ? { regras_de_estadia: "datas da própria consulta: o Airbnb já as aceitou com as regras vigentes" } : {}),
+  };
+}
+
+/** Fato da simulação de alteração (M7.5.7.2): o resultado e a autoridade, nunca uma aprovação. */
+export function dateChangeFactValue(d: DateChangeSimulation): Record<string, unknown> {
+  const rule = d.houseRule ?? "desconhecida";
+  // regra da casa (Pilar 4.5, mantida pelo titular em 17/12/2026): prazo de cancelamento encerrado = não dá para alterar
+  const base = {
+    natureza: "simulacao_de_alteracao_da_reserva_atual",
+    quem_decide: "o anfitriao, na plataforma",
+    alteracao_permitida_pela_regra_da_casa: rule === "permitida" ? "sim" : rule === "bloqueada" ? "nao" : "desconhecido",
+    regra_da_casa:
+      rule === "bloqueada"
+        ? "o prazo de cancelamento sem custo está encerrado: alterar as datas não é possível; não diga que dá para mudar nem que as datas novas cabem"
+        : rule === "permitida"
+          ? "o prazo de cancelamento sem custo está aberto: a alteração pode ser pedida pela plataforma"
+          : "não foi possível confirmar o prazo de cancelamento sem custo: não diga que dá para mudar as datas",
+  };
+  if (rule === "bloqueada") return { ...base, entrada: d.status === "avaliado" ? d.assessment.checkin : d.checkin, saida: d.status === "avaliado" ? d.assessment.checkout : d.checkout };
+  if (d.status === "desconhecido")
+    return {
+      ...base,
+      entrada: d.checkin,
+      saida: d.checkout,
+      noites: d.nights,
+      reservavel_neste_anuncio: "desconhecido",
+      observacao: "não foi possível avaliar essas datas agora: não diga que estão livres nem que não cabem",
+    };
+  const a = d.assessment;
+  return {
+    ...base,
+    ...periodFactValue(a),
+    noites_da_reserva_atual: "desconsideradas (são do próprio hóspede)",
+    ...(d.ongoingStay ? { estadia_em_curso: "mantém a entrada original" } : {}),
+    observacao:
+      a.bookable === "sim" && rule === "permitida"
+        ? "pelas regras do anúncio essas datas cabem; isso não aprova nem confirma a alteração"
+        : a.bookable === "sim"
+          ? "o calendário não impede, mas a regra da casa não está confirmada: não diga que dá para mudar"
+        : a.bookable === "nao"
+          ? "pelas regras do anúncio essas datas não cabem como estão (veja o motivo); não diga que estão livres"
+          : "não dá para concluir pelas regras do anúncio; não diga que as datas estão livres",
   };
 }
 
