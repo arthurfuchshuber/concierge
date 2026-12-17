@@ -77,7 +77,7 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 | 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | executado (PR #437, `2c7ade6f`) | Chaves `ASSISTANT_AI_ROUTER` e `GUEST_AI_ROUTER` desligadas até a C.3 |
 | 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Execução suspensa pelo titular em 16/12 (sem custo de IA); conferência semanal sem custo às terças |
 | 5 | Remedição M7.1 | M7.1-R | G+O | não iniciado | 22/12 10:00 BRT: repetir a medição de 01–15/12 |
-| 6 | Incidentes registrados | M7.5 | G+O | em andamento | M7.5.1, .3, .4 e .5 executados; late checkout do caso L. conferido sem defeito (decisão humana com 1 clique). Seguem M7.5.10, .2, .6–.9 |
+| 6 | Incidentes registrados | M7.5 | G+O | em andamento | M7.5.1, .3, .4, .5 e .10 executados; late checkout do caso L. conferido sem defeito (decisão humana com 1 clique). Seguem M7.5.2, .6–.9 |
 | 7 | Fatos comerciais nas duas IAs | M3.39, M3.46-X, M7.6 | G+O | parcial | Auditoria do writeback, contratos `listing.*.v1`, consumo |
 | 8 | Danos e preços no Painel | 7.2.5, 7.2.6 | O | não iniciado | Depois da Trilha C |
 | 9 | Trilha A: fechamento da H3-b | H3-b | — | homologado | Encerrada em 17/12 (COL feita, sem defeito material, com ressalvas). E4–E6 em backlog |
@@ -361,7 +361,7 @@ Regras do lote:
 | M7.5.7 | GUEST-MULTI-RESERVATION-CONTINUITY-01, GUEST-DATE-CHANGE-GOVERNANCE-01, GUEST-CALENDAR-OWNERSHIP-01, GUEST-UX-REPETITION, GUEST-CONVERSATION-CONTINUITY | G | não iniciado |
 | M7.5.8 | Caso F./Studio 101 (credenciais, alerta ativo depois de respondido, resposta rápida programada fora de hora) | G | não iniciado |
 | M7.5.9 | Operational AI: integridade de leituras, truncamento, permissões e continuidade | O | não iniciado |
-| M7.5.10 | OPS-AUTHORITY-360 e AUDIT-NONREPUDIATION | O | em andamento (AUDIT-NONREPUDIATION: as 5 gravações em `audit_logs` que usavam a sessão da pessoa, recusadas em silêncio pela RLS, passam pelo gravador central no service role; limite diário de imagens passa a contar pelo service role, falha = recusa; PR #454. OPS-AUTHORITY-360 em seguida) |
+| M7.5.10 | OPS-AUTHORITY-360 e AUDIT-NONREPUDIATION | O | executado (AUDIT-NONREPUDIATION, PR #454: as 5 gravações em `audit_logs` que usavam a sessão, recusadas em silêncio pela RLS, passam pelo gravador central; cota diária de imagens conta pelo service role, falha = recusa, consumo registrado logo após a geração. OPS-AUTHORITY-360 recorte 1 (mapa de autoridade, só leitura): G2/G3 consultas por id presas à conta do turno (PR #456), G4 NF-e sem permissão deixa de parecer falha passageira (PR #457), G5 leitura da agenda segue reconciliando com a sessão (decisão), G1 + exceções d/e/f do Pilar 3 decididas pelo titular em 17/12 e G6 guarda transitiva do service role em lista fechada (PR #454). Pareceres do GPT favoráveis) |
 
 **7.6 — Consumo de fatos comerciais e políticas pelas duas IAs (novo, 16/12)**
 

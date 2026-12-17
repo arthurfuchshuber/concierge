@@ -34,9 +34,23 @@ do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGEN
    com naturalidade em vez de afirmar que o dado não existe (consulta vazia pode ser falta de acesso).
 2. Exceções fechadas, nenhuma de negócio: (a) atribuição do custo à conta (`tenantOfUser`, só ids); (b) gravação do
    livro de custos (RPC `service_role`, só acréscimo); (c) leitura da credencial da conexão do PRÓPRIO usuário na
-   agenda pessoal (`getConnectionKeyForUser(ctx.userId)`).
+   agenda pessoal (`getConnectionKeyForUser(ctx.userId)`); (d) gravação da trilha de auditoria pelo escritor central
+   (`writeAuditLog` em `audit-log.server.ts`, só acréscimo, `user_id` vindo do servidor, depois de a ação ter sido
+   autorizada com a sessão); (e) contagem dos registros `assistant_image_generated` da PRÓPRIA pessoa para a cota
+   diária de imagens (`countRecentAuditActions`, só contagem, nenhum outro dado; falha = recusa); (f) resolução do
+   recorte de escopo da PRÓPRIA pessoa (`accessiblePropertyIds` → `filterVisiblePropertyIds` →
+   `resolveSubjectSnapshot`): lê só o vínculo, os papéis e as residências de quem pergunta, e o resultado só RESTRINGE
+   a lista de imóveis já lida com a sessão, nunca amplia acesso. Nenhuma delas autoriza outra decisão do Assistente
+   nem vale para outra ferramenta ou para a IA de atendimento.
+   - Decisão do titular, 17/12/2026 01:53 UTC (cartões no chat do projeto): "Permitir as duas exceções" (d e e,
+     M7.5.10 AUDIT-NONREPUDIATION, PR #454) e "Permitir (só estreita o acesso)" (f, OPS-AUTHORITY-360 G1). Registrado
+     antes do merge do código, como exige este pilar.
 3. Teste de arquitetura (`__tests__/assistant-governance.test.ts`) quebra o build se um arquivo do assistente importar
-   o cliente administrativo fora dessas exceções.
+   o cliente administrativo fora dessas exceções. A guarda transitiva (`__tests__/assistant-service-role-graph.test.ts`,
+   OPS-AUTHORITY-360 G6) percorre o grafo de importações a partir do Assistente e exige, em lista fechada: os módulos
+   alcançáveis que usam o cliente administrativo, as funções com service role de cada módulo de exceção, os nomes que
+   o Assistente importa deles, e que o escritor de serviço da reconciliação de estadias nunca seja ligado (a leitura
+   da agenda reconcilia com a sessão, decisão G5). Mudar qualquer lista exige decisão do titular registrada aqui antes.
 
 ## Pilar 4 — Credenciais e dados pessoais (D9/D13 no painel)
 
