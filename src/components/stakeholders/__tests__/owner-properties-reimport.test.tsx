@@ -37,7 +37,7 @@ const base = {
 };
 
 const LISTINGS = [
-  { ...base, listingId: "NEW1", title: "21980332542 Alexandre Andrade · Studio Vista Lago", imported: false, propertyId: null },
+  { ...base, listingId: "NEW1", title: "21999990542 Alexandre Exemplo · Studio Vista Lago", imported: false, propertyId: null },
   { ...base, listingId: "OLD1", title: "Casa Charmosa", imported: true, propertyId: "p-1" },
 ];
 
@@ -72,7 +72,7 @@ describe("ReImportar anúncios (Ficha do Proprietário)", () => {
   it("mostra o nome do imóvel em destaque e o prefixo interno como texto secundário", async () => {
     renderWindow();
     expect(await screen.findByText("Studio Vista Lago")).toBeTruthy();
-    expect(screen.getByText("21980332542 Alexandre Andrade")).toBeTruthy();
+    expect(screen.getByText("21999990542 Alexandre Exemplo")).toBeTruthy();
     expect(screen.queryByText("Eder Exemplo")).toBeNull();
   });
 

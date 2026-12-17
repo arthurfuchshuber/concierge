@@ -59,7 +59,7 @@ describe("suggestPairs", () => {
         { listingId: "L1", title: "45999990269 Lívia Exemplo · Casa Completa em Bairro Residencial" },
         {
           listingId: "L2",
-          title: "45999200738 Camila Menezes · Casa Aconchego a 5 min do Shopping",
+          title: "45999990738 Camila Exemplo · Casa Aconchego a 5 min do Shopping",
         },
       ],
     );
