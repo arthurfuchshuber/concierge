@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T20:24:50.806Z";
+export const GENERATED_AT = "2026-12-17T20:34:56.851Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11587,6 +11587,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
     "audience": [],
     "content_hash": "e5d2d5de791e2b45821e4c06fde898b2"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/monetary-output.ts:0",
+    "kind": "rule",
+    "title": "Regra em monetary-output.ts",
+    "content": "M7.6.4-D — VALIDADOR DE SAÍDA MONETÁRIA (puro, determinístico, sem IA, sem banco, sem rede).\n\nNão AUTORIZA nada: só confere se a resposta respeita as autorizações produzidas pelo código\n(`AuthorizedValue`, contrato M7.6.4-C). Falha fechada: dúvida = bloqueia.\nEstá DESLIGADO por padrão: `validateDecision` só o chama quando `input.monetary` existe (ativação = etapa F,\ncom cartão do titular). Nenhum prompt, IA ou produção usa isto ainda.\n\nMétodo: (1) a resposta normalizada tem os trechos autorizados (frase do valor, verbatim) mascarados;\n(2) o que sobra não pode conter menção monetária (símbolo/moeda, número por extenso, número com âncora\nmonetária), operação derivada (soma, total, multiplicação, desconto, fração, parcela), aproximação,\nfaixa, comparação, gratuidade, repasse/comissão; (3) valor dito pelo hóspede só com atribuição\n(\"você mencionou\") e nunca confirmado.",
+    "source_path": "src/lib/guest-ai/validation/monetary-output.ts",
+    "audience": [],
+    "content_hash": "9a91e881b18d246cd3bb2a208334905b"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/validation/output-validator.ts:0",

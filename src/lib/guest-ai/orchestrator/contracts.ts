@@ -385,7 +385,9 @@ export type ValidationBlock =
   | "handoff_fields_without_need"
   | "commitment_kinds_inconsistent"
   // B2.5 (estruturais, v4)
-  | "promised_time_kind_undeclared";
+  | "promised_time_kind_undeclared"
+  // M7.6.4-D (valores monetários; só roda quando a composição fornece `monetary`)
+  | "monetary_unauthorized";
 
 export interface ValidationReport {
   verdict: "pass" | "block";
