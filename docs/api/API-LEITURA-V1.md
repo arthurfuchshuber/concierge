@@ -416,6 +416,20 @@ Regras que valem para toda ação:
 | `listMemberPermissions` | leitura | `team:read` | Permissões de cada pessoa da equipe (conta inteira) |
 | `updateMemberPermission` | escrita | `team:write` | Concede ou retira uma permissão de uma pessoa (conta inteira) |
 | `resendAllPendingInvites` | escrita | `team:write` | Reenvia todos os convites pendentes (envia e-mails) (conta inteira) |
+| `getPermissionCenterOverview` | leitura | `team:read` | Central de permissões: pessoas, papéis e resumo (conta inteira) |
+| `getPermissionCenterUser` | leitura | `team:read` | Permissões detalhadas de uma pessoa (conta inteira) |
+| `getPermissionCenterRegistry` | leitura | `team:read` | Lista de permissões que existem no sistema (conta inteira) |
+| `getPermissionCenterScopes` | leitura | `team:read` | Imóveis e escopos que cada pessoa atende (conta inteira) |
+| `getPermissionCenterAudit` | leitura | `team:read` | Histórico de mudanças de permissão (conta inteira) |
+| `createPermissionCenterUser` | escrita | `team:write` | Cria o acesso de uma pessoa com um papel (envia e-mail) (conta inteira) |
+| `assignPermissionCenterRole` | escrita | `team:write` | Atribui um papel a uma pessoa (conta inteira) |
+| `removePermissionCenterRole` | escrita | `team:write` | Remove o papel (vira Visualizador) (conta inteira) |
+| `setPermissionCenterUserStatus` | escrita | `team:write` | Ativa ou inativa uma pessoa (conta inteira) |
+| `removePermissionCenterUser` | escrita | `team:write` | Remove todo o acesso de uma pessoa (conta inteira) |
+| `grantPermissionCenterPermission` | escrita | `team:write` | Concede uma permissão direta a uma pessoa (conta inteira) |
+| `revokePermissionCenterPermission` | escrita | `team:write` | Retira uma permissão direta (conta inteira) |
+| `setPermissionCenterAllProperties` | escrita | `team:write` | Liga ou desliga o modo em que a pessoa atende todos os imóveis (conta inteira) |
+| `setPermissionCenterPropertyScope` | escrita | `team:write` | Vincula ou desvincula um imóvel de uma pessoa (conta inteira) |
 
 ### Hóspedes
 
@@ -586,7 +600,7 @@ Regras que valem para toda ação:
 - **Desfazer por foto do estado anterior (botão Desfazer das telas)** (4)
 - **Gerar recomendações com o Google, edição em massa de guias e contagens de cliques** (5)
 - **Marcar pendência como feita numa limpeza, ajustes finos do cartão de chegada e envio direto por WhatsApp** (3)
-- **Central de permissões detalhada (papéis, escopos por imóvel, auditoria)** (22)
+- **Tela antiga de permissões (a central nova já está na API)** (8)
 
 
 ### Senhas e códigos criados à mão

@@ -119,7 +119,7 @@ describe("cobertura: o que a tela faz, a API faz (ou diz por que não)", () => {
   it("a dívida é conhecida e só pode diminuir", () => {
     const pending = pendingCoverage();
     expect(Object.keys(pending).sort()).toEqual(["airbnb", "arquivos", "assinatura", "clicksign", "desfazer", "guia", "operacao", "permissoes"]);
-    expect(Object.values(pending).flat().length).toBeLessThanOrEqual(58);
+    expect(Object.values(pending).flat().length).toBeLessThanOrEqual(44);
   });
 
   it("cada ação aponta para a rotina e o validador da própria tela, com permissões e tipos válidos", () => {

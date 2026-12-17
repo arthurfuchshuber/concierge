@@ -189,6 +189,22 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   { name: "fiscalCompanyUpdate", module: "fiscal/fiscal", kind: "write", scope: "fiscal:write", area: "Notas Fiscais", what: "Altera os dados fiscais da empresa emissora", ids: { ...own, companyId: "routine", data: "free" }, wide: true },
   { name: "fiscalPreferencesSave", module: "fiscal/fiscal", kind: "write", scope: "fiscal:write", area: "Notas Fiscais", what: "Altera as preferências de emissão", ids: { ...own, companyId: "routine", data: "free" }, wide: true },
   { name: "fiscalDeactivate", module: "fiscal/fiscal", kind: "write", scope: "fiscal:write", area: "Notas Fiscais", what: "Desativa a empresa emissora", ids: { ...own, companyId: "routine" }, wide: true },
+
+  // ---- Central de permissões ----
+  { name: "getPermissionCenterOverview", module: "permission-center", kind: "read", scope: "team:read", area: "Equipe", what: "Central de permissões: pessoas, papéis e resumo", ids: own, wide: true },
+  { name: "getPermissionCenterUser", module: "permission-center", kind: "read", scope: "team:read", area: "Equipe", what: "Permissões detalhadas de uma pessoa", ids: { targetUserId: "member_user", ...own }, wide: true },
+  { name: "getPermissionCenterRegistry", module: "permission-center", kind: "read", scope: "team:read", area: "Equipe", what: "Lista de permissões que existem no sistema", wide: true },
+  { name: "getPermissionCenterScopes", module: "permission-center", kind: "read", scope: "team:read", area: "Equipe", what: "Imóveis e escopos que cada pessoa atende", ids: { targetUserId: "member_user", ...own }, wide: true },
+  { name: "getPermissionCenterAudit", module: "permission-center", kind: "read", scope: "team:read", area: "Equipe", what: "Histórico de mudanças de permissão", wide: true },
+  { name: "createPermissionCenterUser", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Cria o acesso de uma pessoa com um papel (envia e-mail)", wide: true },
+  { name: "assignPermissionCenterRole", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Atribui um papel a uma pessoa", ids: { targetUserId: "member_user" }, wide: true },
+  { name: "removePermissionCenterRole", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Remove o papel (vira Visualizador)", ids: { targetUserId: "member_user", ...own }, wide: true },
+  { name: "setPermissionCenterUserStatus", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Ativa ou inativa uma pessoa", ids: { targetUserId: "member_user" }, wide: true },
+  { name: "removePermissionCenterUser", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Remove todo o acesso de uma pessoa", ids: { targetUserId: "member_user", ...own }, wide: true },
+  { name: "grantPermissionCenterPermission", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Concede uma permissão direta a uma pessoa", ids: { targetUserId: "member_user", scopeId: "routine" }, wide: true },
+  { name: "revokePermissionCenterPermission", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Retira uma permissão direta", ids: { targetUserId: "member_user", assignmentId: "routine" }, wide: true },
+  { name: "setPermissionCenterAllProperties", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Liga ou desliga o modo em que a pessoa atende todos os imóveis", ids: { targetUserId: "member_user" }, wide: true },
+  { name: "setPermissionCenterPropertyScope", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Vincula ou desvincula um imóvel de uma pessoa", ids: { targetUserId: "member_user", propertyId: "property" }, wide: true },
 ];
 
 export const actionByName = (name: string): ApiActionDef | undefined => API_ACTIONS.find((a) => a.name === name);

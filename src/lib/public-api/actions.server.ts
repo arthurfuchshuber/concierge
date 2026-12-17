@@ -48,6 +48,7 @@ export const ACTION_MODULES: Record<string, () => Promise<ScreenModule>> = {
   "city-reference-groups": () => import("@/lib/city-reference-groups.functions"),
   "sigma-recommendations": () => import("@/lib/sigma-recommendations.functions"),
   "manual-blocks": () => import("@/lib/manual-blocks.functions"),
+  "permission-center": () => import("@/lib/permission-center.functions"),
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
