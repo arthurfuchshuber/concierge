@@ -297,13 +297,6 @@ export const recordGuideAccess = createServerFn({ method: "POST" })
     };
   });
 
-const CheckReservationInput = z.object({
-  slug: z.string().regex(/^[a-z0-9-]{1,64}$/),
-  property_id: z.string().uuid().optional(),
-  checkin_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  checkout_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
-
 const AvailabilityInput = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,64}$/),
   property_id: z.string().uuid().optional(),
@@ -374,58 +367,6 @@ export const getGuideCalendarAvailability = createServerFn({ method: "POST" })
     }
 
     return { hasFeed: true as const, periods };
-  });
-
-/**
- * Public reservation match check for the guest access gate.
- * Returns only booleans + a single hint date — never guest names or codes.
- */
-export const checkReservationBySlug = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) => CheckReservationInput.parse(i))
-  .handler(async ({ data }) => {
-    const { allowPublicRate, clientIpFrom } = await import("@/lib/public-rate-limit.server");
-    const { getRequest } = await import("@tanstack/react-start/server");
-    if (!allowPublicRate(`guide-reservation-check:${clientIpFrom(getRequest())}`, 10, 60_000)) {
-      throw new Error("Muitas tentativas. Aguarde um instante e tente novamente.");
-    }
-    // Só consulta estadias próximas (janela real de uso do guia) e de duração
-    // plausível — impede varrer o calendário de reservas de qualquer imóvel.
-    const DAY = 86_400_000;
-    const ci = Date.parse(`${data.checkin_date}T00:00:00Z`);
-    const co = Date.parse(`${data.checkout_date}T00:00:00Z`);
-    const nights = (co - ci) / DAY;
-    const offset = (ci - Date.now()) / DAY;
-    if (!(nights >= 1 && nights <= 60) || offset < -60 || offset > 30) {
-      return { hasFeed: true as const, matched: false as const };
-    }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const propQuery = supabaseAdmin
-      .from("properties")
-      .select("id")
-      .eq("slug", data.slug)
-      .eq("published", true);
-    const { data: prop } = data.property_id
-      ? await propQuery.eq("id", data.property_id).maybeSingle()
-      : await propQuery.maybeSingle();
-    if (!prop) return { hasFeed: false as const, matched: false as const };
-    const { propertyHasReservationFeed } = await import("@/lib/guest-access.server");
-    if (!(await propertyHasReservationFeed(prop.id as string)))
-      return { hasFeed: false as const, matched: false as const };
-
-    const { isAllowedGuidePeriod } = await import("@/lib/reservations.server");
-    const { data: exact } = await supabaseAdmin
-      .from("property_reservations")
-      .select("id, checkin_date, checkout_date, raw_summary, status")
-      .eq("property_id", prop.id)
-      .in("source", ["airbnb", "channex"])
-      .eq("checkin_date", data.checkin_date)
-      .eq("checkout_date", data.checkout_date)
-      .limit(50);
-    const allowed = isAllowedGuidePeriod(exact as never, data.checkin_date, data.checkout_date);
-    if (allowed.matched) {
-      return { hasFeed: true as const, matched: true as const, matchType: allowed.type };
-    }
-    return { hasFeed: true as const, matched: false as const };
   });
 
 const StayStatusInput = z.object({
