@@ -123,6 +123,12 @@ export const translateMessage = createServerFn({ method: "POST" })
       if (!allowPublicRate(`translate:session:${guest.sessionId}`, 15, 60_000)) {
         throw new Error("Muitas traduções em pouco tempo. Tente novamente em instantes.");
       }
+      // Fase 49 (lov_finding_47e5effa952fcd4e_38b700d6, pedido do titular): também no máximo 15 traduções por hora
+      // por sessão do hóspede. A equipe logada não entra neste teto. O chat do guia guarda o que falhou e tenta de
+      // novo sozinho mais tarde. Login NÃO é exigido do hóspede: o passe assinado do guia continua sendo a chave.
+      if (!allowPublicRate(`translate:session:h:${guest.sessionId}`, 15, 60 * 60_000)) {
+        throw new Error("Muitas traduções em pouco tempo. Tente novamente em instantes.");
+      }
       if (
         !allowPaidGuestUse({
           scope: "translate",

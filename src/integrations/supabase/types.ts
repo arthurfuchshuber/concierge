@@ -7005,6 +7005,48 @@ export type Database = {
           },
         ]
       }
+      reservation_payout_events: {
+        Row: {
+          detail: Json | null
+          id: number
+          kind: string
+          new_value: number | null
+          occurred_at: string
+          old_value: number | null
+          property_id: string
+          reservation_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          detail?: Json | null
+          id?: number
+          kind: string
+          new_value?: number | null
+          occurred_at?: string
+          old_value?: number | null
+          property_id: string
+          reservation_id: string
+        }
+        Update: {
+          detail?: Json | null
+          id?: number
+          kind?: string
+          new_value?: number | null
+          occurred_at?: string
+          old_value?: number | null
+          property_id?: string
+          reservation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_payout_events_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "property_reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reservation_records: {
         Row: {
           body: string | null
@@ -8213,6 +8255,14 @@ export type Database = {
           owner_id: string
           requested_at: string
         }[]
+      }
+      cohost_estimate_apply: {
+        Args: { p_cleaning: number; p_net: number; p_rule: Json }
+        Returns: number
+      }
+      cohost_rule_for_property: {
+        Args: { p_exclude?: string; p_property: string }
+        Returns: Json
       }
       current_verified_email: {
         Args: Record<PropertyKey, never>
