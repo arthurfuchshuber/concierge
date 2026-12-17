@@ -313,7 +313,9 @@ export const getGuideCalendarAvailability = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { allowPublicRate, clientIpFrom } = await import("@/lib/public-rate-limit.server");
     const { getRequest } = await import("@tanstack/react-start/server");
-    if (!allowPublicRate(`guide-availability:${clientIpFrom(getRequest())}`, 40, 60_000)) {
+    // Fase 49 (lov_finding_60ce9a865ebc9df6_5379f09f): freio por IP de 40 para 15 por minuto. O guia chama uma vez
+    // por abertura da tela de acesso; a varredura de muitos imóveis fica mais lenta sem tirar nada do hóspede.
+    if (!allowPublicRate(`guide-availability:${clientIpFrom(getRequest())}`, 15, 60_000)) {
       throw new Error("Muitas tentativas. Aguarde um instante e tente novamente.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

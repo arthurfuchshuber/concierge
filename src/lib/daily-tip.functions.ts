@@ -120,7 +120,9 @@ export const getDailyTip = createServerFn({ method: "POST" })
     const { allowPublicRate, clientIpFrom, allowPaidGuestUse } =
       await import("@/lib/public-rate-limit.server");
     const { getRequest } = await import("@tanstack/react-start/server");
-    if (!allowPublicRate(`daily-tip:${clientIpFrom(getRequest())}`, 20, 60_000)) return null;
+    // Fase 49 (lov_finding_600c3aaf6b3b194f_115edb53): freio por IP de 20 para 10 por minuto. A dica do dia já vem
+    // do cache (property_daily_tips) antes de qualquer chamada à IA; login NÃO é exigido do hóspede.
+    if (!allowPublicRate(`daily-tip:${clientIpFrom(getRequest())}`, 10, 60_000)) return null;
     // Só hóspede identificado no guia aciona a IA paga (25/09/2026).
     const { verifyGuestPassInfo } = await import("@/lib/guest-pass.server");
     const passInfo = verifyGuestPassInfo(data.pass, `guide:${data.propertyId}`);
