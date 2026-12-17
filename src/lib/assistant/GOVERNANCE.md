@@ -34,9 +34,37 @@ do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGEN
    com naturalidade em vez de afirmar que o dado não existe (consulta vazia pode ser falta de acesso).
 2. Exceções fechadas, nenhuma de negócio: (a) atribuição do custo à conta (`tenantOfUser`, só ids); (b) gravação do
    livro de custos (RPC `service_role`, só acréscimo); (c) leitura da credencial da conexão do PRÓPRIO usuário na
-   agenda pessoal (`getConnectionKeyForUser(ctx.userId)`).
+   agenda pessoal (`getConnectionKeyForUser(ctx.userId)`); (d) gravação da trilha de auditoria pelo escritor central
+   (`audit-log.server.ts`, só acréscimo, depois de a ação ter sido autorizada com a sessão), alcançada pelo Assistente
+   SÓ pela interface estreita `writeAssistantAudit(ctx, …)`: a identidade vem do contexto autenticado do servidor (o
+   chamador não escolhe `user_id`) e a ação é uma da lista fechada `ASSISTANT_AUDIT_ACTIONS`; (e) contagem dos
+   registros `assistant_image_generated` da PRÓPRIA pessoa para a cota diária de imagens, SÓ por
+   `countOwnGeneratedImagesLast24h(ctx)` (ação e janela fixas, identidade do contexto; só contagem; falha = recusa).
+   O Assistente nunca alcança `writeAuditLog` nem `countRecentAuditActions` direto (parecer do GPT de 17/12/2026,
+   G6.4: estreita as exceções, não cria outra); (f) resolução do
+   recorte de escopo da PRÓPRIA pessoa (`accessiblePropertyIds` → `filterVisiblePropertyIds` →
+   `resolveSubjectSnapshot`): lê só o vínculo, os papéis e as residências de quem pergunta, e o resultado só RESTRINGE
+   a lista de imóveis já lida com a sessão, nunca amplia acesso. Nenhuma delas autoriza outra decisão do Assistente
+   nem vale para outra ferramenta ou para a IA de atendimento.
+   - Decisão do titular, 17/12/2026 01:53 UTC (cartões no chat do projeto): "Permitir as duas exceções" (d e e,
+     M7.5.10 AUDIT-NONREPUDIATION, PR #454) e "Permitir (só estreita o acesso)" (f, OPS-AUTHORITY-360 G1). Registrado
+     antes do merge do código, como exige este pilar.
 3. Teste de arquitetura (`__tests__/assistant-governance.test.ts`) quebra o build se um arquivo do assistente importar
-   o cliente administrativo fora dessas exceções.
+   o cliente administrativo fora dessas exceções. A guarda transitiva (`__tests__/assistant-service-role-graph.test.ts`,
+   OPS-AUTHORITY-360 G6) lê o código pela AST do TypeScript e monta o grafo de SÍMBOLOS alcançáveis a partir do
+   Assistente (toda forma de importação: nomeada, default, namespace, `import()` desestruturado ou não, reexportação;
+   toda forma de declaração: `function`, `const x = function`, arrow, classe e métodos, objeto e métodos). Exige, em
+   lista fechada: os módulos alcançáveis que citam o cliente administrativo; as declarações com service role de cada
+   módulo de exceção; os símbolos com service role alcançáveis por qualquer caminho (inclusive funções auxiliares de
+   módulos intermediários); as portas de entrada de cada módulo de exceção (de (d)/(e), só a interface estreita);
+   nenhuma importação por namespace, default ou `import()` sem desestruturar de módulo com service role; o escritor de
+   serviço da reconciliação de estadias inalcançável e nenhum `viewerId` em código alcançável; e os pontos de chamada
+   da interface estreita, cada um com a identidade do contexto do servidor (`ctx`, `context`, ou o `p` de
+   `finishTurn`, que vem de `params.userId` do turno), provada pela AST como PARÂMETRO da função que chama, nunca
+   variável local (que poderia ser fabricada). Os módulos restritos à importação nomeada são derivados do grafo
+   (exceções e trânsito). Testes negativos cobrem cada forma de contorno. A leitura da
+   agenda reconcilia com a sessão (definição técnica de escopo G5, aceita na revisão do GPT; não é decisão do
+   titular). Mudar qualquer lista exige decisão do titular registrada aqui antes.
 
 ## Pilar 4 — Credenciais e dados pessoais (D9/D13 no painel)
 

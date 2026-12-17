@@ -684,7 +684,7 @@ describe("H3-a · C. reconciliação do painel", () => {
     await expect(R.reconcileSupersededStays(admin, ALL, TODAY)).resolves.toBe(3);
   });
 
-  it("o painel (listDashboardArrivalsBatch) e o quadro (buildArrivalRows com viewerId) passam o client de serviço como writer", async () => {
+  it("o painel (listDashboardArrivalsBatch) passa o client de serviço como writer; o quadro nunca liga o escritor de serviço", async () => {
     const { readFileSync } = await import("node:fs");
     const dash = readFileSync("src/lib/dashboard.functions.ts", "utf8");
     const board = readFileSync("src/lib/arrival-board.server.ts", "utf8");
@@ -694,11 +694,10 @@ describe("H3-a · C. reconciliação do painel", () => {
           `recon\\.${fn}\\(context\\.supabase as never, propIds, today, \\{\\s*writer,\\s*viewerId: context\\.userId,`,
         ),
       );
-      expect(board).toMatch(
-        new RegExp(
-          `${fn}\\(\\s*supabase,\\s*propIds,\\s*today,\\s*opts\\.viewerId \\? \\{ writer: await reconciliationWriter\\(\\), viewerId: opts\\.viewerId \\} : \\{\\},`,
-        ),
-      );
+      // M7.5.10 G6: o ramo `viewerId` do quadro não tinha chamador (o painel reconcilia antes, com `skipReconcile`)
+      // e deixava o escritor de serviço alcançável pelo Assistente. O quadro reconcilia só no client recebido.
+      expect(board).toContain(`await ${fn}(supabase, propIds, today);`);
     }
+    expect(board).not.toMatch(/reconciliationWriter|viewerId:/);
   });
 });

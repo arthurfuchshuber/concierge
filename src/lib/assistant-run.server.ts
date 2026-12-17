@@ -702,17 +702,16 @@ async function finishTurn(p: {
   }
   await db.from("assistant_threads").update({ updated_at: nowIso }).eq("id", threadId);
   if (p.pendingAction) {
-    try {
-      await db.from("audit_logs").insert({
-        user_id: userId,
-        action: "assistant_action_prepared",
-        entity_type: "assistant_thread",
-        entity_id: threadId,
-        metadata: { kind: p.pendingAction.action.kind },
-      });
-    } catch {
-      /* auditoria nunca derruba a conversa */
-    }
+    // M7.5.10: gravador central (service role; a sessão da pessoa não tem INSERT em `audit_logs`).
+    // Interface estreita (Pilar 3.2 (d)): `p.userId` = `params.userId` do turno, que vem do servidor
+    // (`context.userId` da server function ou `sub` do token validado na rota de streaming).
+    const { writeAssistantAudit } = await import("@/lib/audit-log.server");
+    await writeAssistantAudit(p, "assistente", {
+      action: "assistant_action_prepared",
+      table_name: "assistant_thread",
+      record_id: threadId,
+      metadata: { kind: p.pendingAction.action.kind },
+    });
   }
 
   // A preferência é lida DEPOIS do run, de propósito: a própria conversa pode ter acabado de ligá-la (ver

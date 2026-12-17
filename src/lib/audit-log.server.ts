@@ -83,3 +83,96 @@ export async function writeAuditLog(
     return false;
   }
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type CountClient = { from: (t: string) => any };
+
+/**
+ * Quantas linhas de uma ação a PRÓPRIA pessoa tem na trilha numa janela recente (M7.5.10, 17/12/2026). Lê pelo
+ * service role porque a política de leitura de `audit_logs` é só de admin: com a sessão de quem não é admin a
+ * contagem seria sempre 0. `userId` vem sempre do servidor. Erro, contagem ausente ou exceção ⇒ `null` (quem usa
+ * para limitar deve recusar). Uso: limite diário de imagens do Assistente.
+ */
+export async function countRecentAuditActions(
+  userId: string,
+  action: string,
+  windowMs: number,
+  client?: CountClient,
+  nowMs: number = Date.now(),
+): Promise<number | null> {
+  try {
+    const db: CountClient =
+      client ?? ((await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as CountClient);
+    const { count, error } = await db
+      .from("audit_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("action", action)
+      .gte("created_at", new Date(nowMs - windowMs).toISOString());
+    return error || typeof count !== "number" ? null : count;
+  } catch {
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// INTERFACE ESTREITA DO ASSISTENTE (Pilar 3.2, exceções (d) e (e); parecer do GPT de 17/12/2026, G6.4).
+//
+// O Assistente do Painel NÃO importa `writeAuditLog` nem `countRecentAuditActions` (a guarda transitiva
+// `assistant-service-role-graph.test.ts` recusa). Ele só usa as duas funções abaixo, que:
+//  - tiram a identidade do contexto autenticado do servidor (`who.userId`; o chamador não escolhe `user_id`);
+//  - gravam só as ações do Assistente (lista fechada) e contam só as imagens geradas pela própria pessoa.
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Ações que o Assistente do Painel grava na trilha (exceção (d)). */
+export const ASSISTANT_AUDIT_ACTIONS = [
+  "assistant_action_prepared",
+  "assistant_action_executed",
+  "assistant_image_generated",
+  "data.export",
+] as const;
+export type AssistantAuditAction = (typeof ASSISTANT_AUDIT_ACTIONS)[number];
+/** Contexto autenticado do servidor (`ctx` das ferramentas, `context` das server functions). */
+export type AssistantAuditIdentity = { readonly userId: string };
+export type AssistantAuditEntry = {
+  action: AssistantAuditAction;
+  table_name: string;
+  record_id: string | null;
+  metadata?: Record<string, unknown> | null;
+};
+
+/** Exceção (d): grava uma ação do Assistente em nome de quem está logado. Ação fora da lista ⇒ não grava. */
+export async function writeAssistantAudit(
+  who: AssistantAuditIdentity,
+  tag: string,
+  entry: AssistantAuditEntry,
+  client?: AuditClient,
+): Promise<boolean> {
+  const userId = typeof who?.userId === "string" ? who.userId : "";
+  if (!userId || !(ASSISTANT_AUDIT_ACTIONS as readonly string[]).includes(entry.action)) {
+    console.warn(`[${tag}] auditoria do Assistente recusada`, { action: entry.action, motivo: userId ? "acao" : "identidade" });
+    return false;
+  }
+  return writeAuditLog(
+    tag,
+    {
+      action: entry.action,
+      table_name: entry.table_name,
+      record_id: entry.record_id,
+      metadata: entry.metadata ?? null,
+      user_id: userId,
+    },
+    client,
+  );
+}
+
+/** Exceção (e): imagens geradas pela PRÓPRIA pessoa nas últimas 24 h (cota). Falha ⇒ `null` (quem usa recusa). */
+export async function countOwnGeneratedImagesLast24h(
+  who: AssistantAuditIdentity,
+  client?: CountClient,
+  nowMs: number = Date.now(),
+): Promise<number | null> {
+  const userId = typeof who?.userId === "string" ? who.userId : "";
+  if (!userId) return null;
+  return countRecentAuditActions(userId, "assistant_image_generated", 24 * 3600_000, client, nowMs);
+}

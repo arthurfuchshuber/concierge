@@ -231,12 +231,6 @@ export async function buildArrivalRows(
     propIds: string[];
     /** Lote do painel já reconciliou as estadias uma vez antes das listas. */
     skipReconcile?: boolean;
-    /**
-     * H3-a (H3-N2): quem pediu, quando `supabase` é a SESSÃO de uma pessoa. Com ele, a reconciliação lê com a sessão
-     * e grava com o client de serviço, só nos imóveis que essa pessoa alcança. Sem ele (cron, já com o client de
-     * serviço), tudo roda no client recebido, como antes.
-     */
-    viewerId?: string | null;
     /** Cache compartilhado entre as listas do mesmo lote (consultas idênticas rodam 1x). */
     shared?: Map<string, Promise<any>>;
   },
@@ -284,29 +278,19 @@ export async function buildArrivalRows(
     // checkout/limpeza operacional. Reconcilia antes das consultas para que
     // estados antigos não reapareçam no mesmo carregamento do painel.
     if (!opts.skipReconcile) try {
-      // H3-a (H3-N2): `supabase` só lê as reservas (escopo); o client de serviço grava, restrito a esses imóveis.
-      const { reconcileSupersededStays, reconciliationWriter } =
-        await import("@/lib/stay-reconciliation.server");
-      await reconcileSupersededStays(
-        supabase,
-        propIds,
-        today,
-        opts.viewerId ? { writer: await reconciliationWriter(), viewerId: opts.viewerId } : {},
-      );
+      // Reconcilia SEMPRE com o client recebido (cron: o de serviço; Assistente: a sessão da pessoa). O painel com
+      // escritor de serviço + `viewerId` (H3-a, H3-N2) reconcilia antes, em `dashboard.functions.ts`, e chama esta
+      // função com `skipReconcile`; nenhum caminho daqui liga o escritor de serviço (M7.5.10 G6, guarda transitiva).
+      const { reconcileSupersededStays } = await import("@/lib/stay-reconciliation.server");
+      await reconcileSupersededStays(supabase, propIds, today);
     } catch (error) {
       console.error("[arrival-board] falha ao reconciliar estadias consecutivas", error);
     }
     // Saída adiada pelo calendário com previsão de data já velha: devolve o
     // card para "Em estadia" antes de qualquer consulta (ver o comentário da função).
     if (!opts.skipReconcile) try {
-      const { reconcilePostponedCheckouts, reconciliationWriter } =
-        await import("@/lib/stay-reconciliation.server");
-      await reconcilePostponedCheckouts(
-        supabase,
-        propIds,
-        today,
-        opts.viewerId ? { writer: await reconciliationWriter(), viewerId: opts.viewerId } : {},
-      );
+      const { reconcilePostponedCheckouts } = await import("@/lib/stay-reconciliation.server");
+      await reconcilePostponedCheckouts(supabase, propIds, today);
     } catch (error) {
       console.error("[arrival-board] falha ao reconciliar saídas adiadas", error);
     }
