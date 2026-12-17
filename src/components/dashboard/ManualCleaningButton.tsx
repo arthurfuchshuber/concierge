@@ -32,6 +32,8 @@ import {
   lerRascunhoServico,
 } from "@/lib/offline/service-draft";
 import { useImpersonation } from "@/hooks/useImpersonation";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
+import { coverIdsOf } from "@/lib/images/cover-ids";
 import { cn } from "@/lib/utils";
 import {
   Choice,
@@ -241,6 +243,8 @@ function ManualCleaningPanel({
   const today = useMemo(() => todaySP(), [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const properties = q.data?.properties ?? [];
+  // H5.2 (L8): a foto vem do mecanismo central, só com o quadrante aberto; sem capa o cartão fica sem foto.
+  const covers = usePropertyCovers(useMemo(() => (open ? coverIdsOf(properties) : []), [open, properties]));
   const providers = q.data?.providers ?? [];
   const reservations = q.data?.reservations ?? [];
   const property = properties.find((p) => p.id === propertyId) ?? null;
@@ -756,7 +760,7 @@ function ManualCleaningPanel({
                         <PropertyPickRow
                           key={r.id}
                           name={propName(r.propertyId)}
-                          photoUrl={p?.photoUrl}
+                          photoUrl={p ? (covers.get(p.id)?.url ?? null) : null}
                           ownerName={p?.ownerName}
                           ownerPhone={p?.ownerPhone}
                           ownerPhoneCountry={p?.ownerPhoneCountry}
@@ -795,7 +799,7 @@ function ManualCleaningPanel({
                       <PropertyPickRow
                         key={p.id}
                         name={p.name}
-                        photoUrl={p.photoUrl}
+                        photoUrl={covers.get(p.id)?.url ?? null}
                         ownerName={p.ownerName}
                         ownerPhone={p.ownerPhone}
                         ownerPhoneCountry={p.ownerPhoneCountry}

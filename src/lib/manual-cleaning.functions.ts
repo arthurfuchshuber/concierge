@@ -90,7 +90,6 @@ type ManualCleaningProperty = {
   /** Telefone do proprietário — alimenta o ícone verde de chat do cartão. */
   ownerPhone: string | null;
   ownerPhoneCountry: string | null;
-  photoUrl: string | null;
   city: string | null;
   /** Endereço e links do Maps — alimentam o MESMO botão do Maps dos demais cartões. */
   address: string | null;
@@ -167,7 +166,7 @@ export const runGetManualCleaningOptions = createServerOnlyFn(async (data: Retur
       sb
         .from("properties")
         .select(
-          "id, name, owner_contact_id, cleaning_price_normal_cents, cleaning_price_full_cents, hero_image_url, city, address, maps_url, garage_maps_url",
+          "id, name, owner_contact_id, cleaning_price_normal_cents, cleaning_price_full_cents, city, address, maps_url, garage_maps_url",
         )
         .in("id", propIds)
         .order("name"),
@@ -197,7 +196,6 @@ export const runGetManualCleaningOptions = createServerOnlyFn(async (data: Retur
       id: string;
       name: string | null;
       owner_contact_id: string | null;
-      hero_image_url: string | null;
       city: string | null;
       cleaning_price_normal_cents: number | null;
       cleaning_price_full_cents: number | null;
@@ -310,7 +308,6 @@ export const runGetManualCleaningOptions = createServerOnlyFn(async (data: Retur
         ownerPhoneCountry: p.owner_contact_id
           ? (ownerPhone.get(p.owner_contact_id)?.country ?? null)
           : null,
-        photoUrl: p.hero_image_url ?? null,
         city: p.city ?? null,
         address: p.address ?? null,
         mapsUrl: p.maps_url ?? null,

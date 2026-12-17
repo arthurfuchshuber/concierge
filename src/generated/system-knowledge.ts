@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T19:01:37.045Z";
+export const GENERATED_AT = "2026-12-17T19:18:29.330Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11994,7 +11994,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "225394af9ed4856a6502e0a46770f3b4"
   },
   {
-    "doc_key": "rule:src/lib/manual-cleaning.functions.ts:14927",
+    "doc_key": "rule:src/lib/manual-cleaning.functions.ts:14803",
     "kind": "rule",
     "title": "Regra em manual-cleaning.functions.ts",
     "content": "`ask` (padrão): se a reserva já tem limpeza, não grava e devolve o aviso.\n`add`: soma (cria a extra). `replace`: troca prestador e valor da que existe.",
@@ -12003,7 +12003,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2ec5e158cabeaba04d6528f5aa34628b"
   },
   {
-    "doc_key": "rule:src/lib/manual-cleaning.functions.ts:5705",
+    "doc_key": "rule:src/lib/manual-cleaning.functions.ts:5678",
     "kind": "rule",
     "title": "Regra em manual-cleaning.functions.ts",
     "content": "Trilha de SERVIÇO (Manutenção, Danos, Outro e as criadas pelo\nusuário): a lista de reservas não se limita ao check-out até hoje —\nserviço pode ser de uma estadia em curso ou próxima (ex.: check-in\npresencial).",
