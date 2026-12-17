@@ -235,7 +235,7 @@ export function LandingDesktop() {
                         Marina · Casa da Praia 02
                       </p>
                       <p className="mu" style={{ fontSize: "12px" }}>
-                        Chat do guia · conduz o hóspede em segundos
+                        IA de Atendimento conduz o hóspede em segundos!
                       </p>
                     </div>
                   </div>
@@ -530,7 +530,7 @@ export function LandingDesktop() {
                     <div>
                       <p style={{ fontSize: "14px", fontWeight: "700" }}>Sistema ConciergeIA</p>
                       <p className="mu" style={{ fontSize: "12px" }}>
-                        Telas reais · tudo interligado
+                        Telas reais · equipes interligadas!
                       </p>
                     </div>
                     <span
