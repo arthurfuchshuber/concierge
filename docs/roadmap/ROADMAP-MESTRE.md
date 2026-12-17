@@ -215,7 +215,7 @@ Nomes oficiais do Escopo Mestre de 12/12 [30.28]. Status do grupo: `parcial`.
 | M4.P1 | Retirar possível dado pessoal real de fixture pública e avaliar o histórico do Git | — | não iniciado | `src/lib/__tests__/handoff-stay.test.ts`. Tornar o repositório privado não apaga o histórico |
 | M4.P2 | CI de testes no GitHub (suíte inteira na `main` e nos PRs) | — | não iniciado | Hoje só existe `ai-price-catalog.yml` |
 | M4.P3 | Regra para os commits do Lovable na `main`: branch + PR + CI, ou uma regra alternativa explícita; proteção da `main` | — | não iniciado | Decisão do titular (seção 8) |
-| M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | executado | PR #449. Leitor de sinais e aprendizado: US$ 0,01 → 0,02 (mesma janela de hoje ao preço de 2027); preço conferido no instante da chamada, como o Gateway. Medido em 30 dias: máximo US$ 0,0018 e 0,0026. Oráculo `m4p4-tetos-2027.test.ts` |
+| M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | executado | PR #449. Leitor de sinais e aprendizado: teto de tamanho (9.833 e 8.213 tokens estimados = a janela de hoje), que não depende do preço; modelo sem preço continua recusado. Titular escolheu recalibrar (cartão, 17/12 00:59 UTC) e determinou que mudança de fornecedor seja absorvida sozinha pelo código (17/12 00:59 UTC). Medido em 30 dias: máximo US$ 0,0018 e 0,0026. Oráculo `m4p4-tetos-2027.test.ts` |
 | M4.P5 | Corrigir o workflow do catálogo de preços (falhou em 15 e 16/12) | — | não iniciado | `.github/workflows/ai-price-catalog.yml` |
 | M4.P6 | Atualizar a documentação das IAs: o bloqueio por inatividade ainda está em `AGENTS.md` e em `src/generated/system-knowledge.ts` | O | não iniciado | O Assistente pode descrever uma função removida (PR #405) |
 | H1 | Hardening 1 | — | homologado | PR #292, `44d254c` |
@@ -420,7 +420,7 @@ O `roadmap.md` na raiz continua sendo o log de execução do Lovable. Ele não c
 |---|---|---|---|
 | D-AUD-1 | Fixture com possível dado pessoal real e visibilidade do repositório | Trocar por dado sintético já e avaliar a reescrita do histórico. Decidir a visibilidade em seguida | Imediato |
 | D-AUD-2 | Lovable na `main` (M4.P3) | Branch + PR + CI, com o Claude integrando pela GOV-1. Se o Lovable não permitir, CI obrigatório na `main` | Imediato |
-| D-AUD-3 | Tetos de custo de 01/01/2027 (M4.P4) | Medir e recalibrar. Se não der tempo, limitar essas operações em vez de liberar o custo | 31/12 |
+| D-AUD-3 | Tetos de custo de 01/01/2027 (M4.P4) | DECIDIDO pelo titular em 17/12: recalibrar; e o código deve absorver sozinho mudanças de fornecedor (teto de tamanho, executado no PR #449) | 31/12 |
 | D-ARQ-1 | Identidade operacional delegada da Operational AI (M1.10) | Identidade própria com auditoria "em nome de" | Antes de habilitar operações que dependam dela. Não bloqueia a fundação comum nem o router (C.1/C.2) |
 | D-M72-1 | Quem continua um turno longo do Painel (7.2.3) | Opção (a), com o JWT do usuário | Depois da medição |
 | D-FLAG-V7 | Estado de `GUEST_AI_UNIT_REFS_V7` durante a remedição | Fixar e registrar o estado antes de 22/12. Uma comparação com a flag no outro estado exige outra execução, sem misturar as duas condições na mesma linha de base | Antes de 22/12 |
@@ -444,6 +444,7 @@ O `roadmap.md` na raiz continua sendo o log de execução do Lovable. Ele não c
 | 16/12 | "estamos falando de duas IAs, nunca somente de uma" |
 | 16/12 | Realinhamento aprovado: Trilha C, este documento mestre, H3-b fecha depois da E3 e da coleta |
 | 16/12 | O GPT reestrutura todo parecer do Lovable como adaptação ao escopo mestre e entrega ao Claude, que atualiza este documento (GOV-8) |
+| 17/12 | Qualquer alteração de qualquer fornecedor (preço, modelo) tem de ser recebida, compreendida e absorvida dinamicamente pelo código, "sem que um humano da nossa equipe precise procurar informação e fazer o lovable mudar de forma humana" |
 
 ---
 

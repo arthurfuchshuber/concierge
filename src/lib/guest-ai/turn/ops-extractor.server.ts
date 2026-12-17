@@ -42,14 +42,15 @@ export const OPS_EXTRACTOR_MAX_OUTPUT_TOKENS = 700;
 /** Prazo próprio do extrator (limitado ao que resta da geração). */
 export const OPS_EXTRACTOR_TIMEOUT_MS = 8_000;
 /**
- * Teto de custo por extração (pior caso, conferido antes da rede, ao preço do catálogo no relógio do processo, o mesmo
- * relógio com que o Gateway reserva o custo).
- * M4.P4 (17/12/2026): era US$ 0,01; o Flash dobra de preço em 01/01/2027 (entrada e saída) e, com o teto antigo, a
- * janela aceita cairia de 9.833 para 3.166 "tokens" estimados (só o prompt fixo já ocupa 2.907): TODA leitura viraria
- * `reader_budget` e o check-in/check-out/ETA automáticos parariam. US$ 0,02 mantém exatamente a janela de hoje ao preço
- * novo. Custo real medido (30 dias, 41 leituras): máximo US$ 0,0018 (≈ US$ 0,0036 ao preço de 2027).
+ * Teto POR LEITURA em tamanho (tokens de entrada estimados como bytes UTF-8 do prompt + 200), não em dólar.
+ * M4.P4 (17/12/2026): o teto era US$ 0,01 fixo; quando o Flash dobrou de preço no catálogo (01/01/2027) a janela
+ * cairia de 9.833 para 3.166 (só o prompt fixo ocupa 2.907) e o leitor pararia. Diretriz do titular (17/12): mudança
+ * de fornecedor (preço, modelo) tem de ser absorvida sozinha pelo código, sem pessoa da equipe ajustando constante.
+ * Por isso o limite é de TAMANHO: o custo acompanha o catálogo automaticamente e o gasto em dólar fica com o
+ * orçamento diário do anúncio. 9.833 = a janela que valia com US$ 0,01 ao preço de dezembro/2026 (comportamento de
+ * hoje preservado). Modelo sem preço no catálogo continua recusado antes da rede (`reader_budget`).
  */
-export const OPS_EXTRACTOR_MAX_COST_USD = 0.02;
+export const OPS_EXTRACTOR_MAX_INPUT_TOKENS = 9_833;
 
 export type OpsSignals = Pick<ModelDecision, "hospitalityMilestone" | "milestoneQuote" | "guestEtas"> & {
   /** Motivo fechado dado pelo próprio leitor quando não declarou marco (só auditoria). */
@@ -247,8 +248,8 @@ export async function readOpsSignals(
     const spec = modelSpec(modelId);
     if (!spec) return none("reader_budget");
     const inputTokens = new TextEncoder().encode(OPS_EXTRACTOR_SYSTEM + built.user).length + 200;
-    if (estimateCostUsd(spec, inputTokens, OPS_EXTRACTOR_MAX_OUTPUT_TOKENS) > OPS_EXTRACTOR_MAX_COST_USD)
-      return none("reader_budget");
+    if (inputTokens > OPS_EXTRACTOR_MAX_INPUT_TOKENS) return none("reader_budget");
+    if (!Number.isFinite(estimateCostUsd(spec, inputTokens, OPS_EXTRACTOR_MAX_OUTPUT_TOKENS))) return none("reader_budget");
     const timeoutMs = opsExtractorTimeoutMs(input.remainingMs());
     if (timeoutMs < 1_500 || input.signal.aborted) return none("reader_deadline");
     const r = await generateGuestLlm(

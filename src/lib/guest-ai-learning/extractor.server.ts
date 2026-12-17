@@ -28,12 +28,14 @@ import {
 } from "./extractor";
 
 /**
- * Teto do pior caso POR TENTATIVA (o Gateway pode tentar 2 vezes no mesmo modelo), ao preço do catálogo no instante.
- * M4.P4 (17/12/2026): era US$ 0,01; com o Flash a preço dobrado (01/01/2027) a janela cairia de 8.213 para 1.546
- * "tokens" estimados, abaixo do menor prompt possível (1.580): o aprendizado pararia por completo. US$ 0,02 mantém
- * exatamente a janela de hoje. Custo real medido (30 dias, 161 chamadas): máximo US$ 0,0026 (≈ US$ 0,0052 em 2027).
+ * Teto POR TENTATIVA em tamanho (tokens de entrada estimados como bytes UTF-8 do prompt + 16), não em dólar.
+ * M4.P4 (17/12/2026): o teto era US$ 0,01 fixo; com o Flash a preço dobrado (01/01/2027) a janela cairia de 8.213 para
+ * 1.546, abaixo do menor prompt possível (1.580), e o aprendizado pararia. Diretriz do titular (17/12): mudança de
+ * fornecedor tem de ser absorvida sozinha pelo código. O custo acompanha o catálogo e o gasto em dólar fica com o
+ * orçamento diário do anúncio. 8.213 = a janela de hoje (US$ 0,01 ao preço de dezembro/2026). Modelo sem preço no
+ * catálogo continua recusado antes da rede.
  */
-export const LEARNING_EXTRACT_MAX_ATTEMPT_COST_USD = 0.02;
+export const LEARNING_EXTRACT_MAX_INPUT_TOKENS = 8_213;
 
 export function learningExtractorEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env["GUEST_AI_LEARNING_EXTRACTOR"] === "on";
@@ -91,8 +93,9 @@ export async function extractAndProposeLearnings(input: ExtractInput, deps: Extr
 
     const spec = modelSpec(GUEST_AI_RESERVE_MODEL);
     if (!spec) return end("failed", "model_missing");
-    const worst = estimateCostUsd(spec, bound(prompt.messages), LEARNING_EXTRACT_MAX_OUTPUT_TOKENS);
-    if (worst > LEARNING_EXTRACT_MAX_ATTEMPT_COST_USD) return end("skipped", "budget_call_exceeded");
+    const inputBound = bound(prompt.messages);
+    if (inputBound > LEARNING_EXTRACT_MAX_INPUT_TOKENS) return end("skipped", "budget_call_exceeded");
+    if (!Number.isFinite(estimateCostUsd(spec, inputBound, LEARNING_EXTRACT_MAX_OUTPUT_TOKENS))) return end("skipped", "budget_call_exceeded");
 
     const llm = await generateGuestLlm(
       {
