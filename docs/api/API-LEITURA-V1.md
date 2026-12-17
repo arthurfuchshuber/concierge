@@ -530,7 +530,7 @@ Regras que valem para toda ação:
 | `markNoShow` | escrita | `reservations:write` | Marca a reserva como Não Compareceu |
 | `updateGuestStayDates` | escrita | `reservations:write` | Corrige as datas de entrada e saída do cadastro do hóspede |
 | `updateGuestArrivalTime` | escrita | `reservations:write` | Define o horário previsto de chegada |
-| `getReservationJourney` | leitura | `reservations:read` + `finance:read` | Jornada completa da reserva |
+| `getReservationJourney` | leitura | `reservations:read` + `finance:read` | Jornada completa da reserva. Traz `propertyId`; a foto (antes `propertyCoverUrls`, removido em 17/12/2026) vem de `getPropertyCovers` (`properties:read`) |
 | `upsertArrivalStatus` | escrita | `reservations:write` | Grava previsão de horário, nota e silenciar no cartão de chegada ou saída |
 | `listStayDateEditablePropertyIds` | leitura | `reservations:read` | Imóveis em que a chave pode corrigir datas de estadia (conta inteira) |
 
