@@ -31,7 +31,7 @@ function Harness({ readOnly = false }: { readOnly?: boolean }) {
   );
 }
 
-describe("janela API de Leitura", () => {
+describe("janela API do ConciergeIA", () => {
   beforeEach(() => {
     cleanup();
     sessionStorage.clear();
