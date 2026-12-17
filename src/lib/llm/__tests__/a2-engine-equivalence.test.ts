@@ -88,6 +88,22 @@ function toolkit() {
 
 type Engine = "legacy" | "ai-core";
 
+/**
+ * `durationMs` de cada ferramenta é tempo de relógio (Date.now): oscila 0/1 ms entre os motores e fazia o `toEqual`
+ * falhar de vez em quando na CI. A equivalência compara o comportamento; a duração só precisa existir e ser um número.
+ */
+function withoutDurations(run: unknown): unknown {
+  const r = run as { toolCalls?: Array<Record<string, unknown>> } | null;
+  if (!r || !Array.isArray(r.toolCalls)) return run;
+  return {
+    ...r,
+    toolCalls: r.toolCalls.map((c) => {
+      const { durationMs, ...rest } = c;
+      return { ...rest, durationMs: typeof durationMs === "number" && durationMs >= 0 ? "número" : durationMs };
+    }),
+  };
+}
+
 async function runBoth(steps: Step[], extra: Record<string, unknown> = {}) {
   const { runAgent } = await import("@/lib/llm/gateway.server");
   const out: Record<Engine, { run: unknown; log: string[]; deltas: Array<[string, number]>; calls: unknown[]; bodies: Array<Record<string, unknown>>; opened: unknown[] }> = {} as never;
@@ -116,7 +132,7 @@ async function runBoth(steps: Step[], extra: Record<string, unknown> = {}) {
       onModelCall: (c) => calls.push({ ...c, ms: 0 }),
       ...extra,
     });
-    out[engine] = { run, log: kit.log, deltas, calls, bodies: [...sent], opened: [...opened] };
+    out[engine] = { run: withoutDurations(run), log: kit.log, deltas, calls, bodies: [...sent], opened: [...opened] };
   }
   return out;
 }
