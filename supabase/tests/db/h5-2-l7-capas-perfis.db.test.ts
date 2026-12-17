@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  callerFromAdminAudit,
   callerFromSession,
   resolvePropertyImages,
   type ImageResolverPorts,
@@ -149,17 +150,38 @@ describe("O-PERF-prop (visibilidade do leitor = FIXTURE MANUAL espelhando visibl
       for (const id of withImage) expect(signed(m, id), `${name} ${id}`).toBe(true);
     });
 
-  // O-PERF-4: DIVERGÊNCIA CONHECIDA, bloqueada para decisão do titular. O leitor mostra TODA a conta ao admin do
-  // SaaS em modo auditoria (leitura total), mas a audiência `team` não o autoriza (não é dono nem membro; o
-  // `hasAdminRole` só vale em `admin_panel`). Quando o titular decidir, este `it.fails` vira `it` (ou some).
-  it.fails(
-    "O-PERF-4 admin do SaaS vendo a conta (auditoria): a capa acompanha o calendário",
-    async () => {
-      const m = await covers(SAAS_ADMIN, [A1, A2]);
-      expect(signed(m, A1)).toBe(true);
-      expect(signed(m, A2)).toBe(true);
-    },
-  );
+  // O-PERF-4 (decisão do titular, 17/12 17:16 UTC: o admin do SaaS em auditoria continua vendo a foto): a audiência
+  // `admin_audit` autoriza SÓ os imóveis da conta auditada, com has_role real do banco.
+  it("O-PERF-4 admin do SaaS auditando a conta: a capa acompanha o calendário (só dessa conta)", async () => {
+    const caller = callerFromAdminAudit(SAAS_ADMIN, OWNER)!;
+    const req = (id: string) => ({
+      propertyId: id,
+      imageReference: JSON.parse(
+        q(
+          `SELECT coalesce(to_json(hero_image_url), 'null'::json) FROM public.properties WHERE id = '${id}';`,
+        ),
+      ),
+    });
+    const out = await resolvePropertyImages(
+      [req(A1), req(A2), req(B1)],
+      "admin_audit",
+      caller,
+      ports,
+    );
+    expect(out[0]).not.toBeNull();
+    expect(out[1]).not.toBeNull();
+    expect(out[2]).toBeNull(); // imóvel de OUTRA conta: negado
+  });
+  it("O-PERF-4c quem NÃO é admin não vira admin_audit só por montar o contexto: has_role do banco nega", async () => {
+    const caller = callerFromAdminAudit(OUTSIDER, OWNER)!;
+    const out = await resolvePropertyImages(
+      [{ propertyId: A1, imageReference: `storage://property-images/${OWNER}/a1.jpg` }],
+      "admin_audit",
+      caller,
+      ports,
+    );
+    expect(out[0]).toBeNull();
+  });
   it("O-PERF-4b hoje a audiência team NÃO concede capa ao admin do SaaS (não há exceção administrativa)", async () => {
     const m = await covers(SAAS_ADMIN, [A1, A2]);
     expect(signed(m, A1)).toBe(false);

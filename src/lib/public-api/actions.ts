@@ -336,6 +336,19 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   A("listStakeholderOptions", "stakeholder-links", "read", "stakeholders:read", "Cadastros", "Proprietários e prestadores para vincular", { wide: true }),
   A("listStayDateEditablePropertyIds", "dashboard", "read", "reservations:read", "Operação", "Imóveis em que a chave pode corrigir datas de estadia", { ids: own, wide: true }),
   A("listTaskLinkOptions", "tasks", "read", "tasks:read", "Pendências", "Imóveis, proprietários e prestadores para vincular a uma pendência", { also: ["stakeholders:read"], ids: own, wide: true }),
+
+  // Quarto lote (17/12/2026): rotinas da conta que estavam classificadas como "da pessoa logada"
+  A("countHandoffQueues", "atendimento", "read", "chat:read", "Atendimento", "Quantas conversas há em cada fila", { ids: acct, wide: true }),
+  A("countPendingHandoffs", "handoff", "read", "chat:read", "Atendimento", "Conversas aguardando uma pessoa", { ids: acct, wide: true }),
+  A("getStakeholderIntegrationFeed", "stakeholder-feed", "read", "stakeholders:read", "Cadastros", "Contratos e eventos ligados a um cadastro", { also: ["contracts:read"], ids: { id: "stakeholder" }, wide: true }),
+  A("getStakeholderAccess", "stakeholder-access", "read", "stakeholders:read", "Cadastros", "Se a pessoa do cadastro já tem acesso ao sistema", { also: ["team:read"], ids: acct, wide: true }),
+  A("getTeamInviteLink", "team", "write", "team:write", "Equipe", "Gera o link de um convite pendente", { ids: { inviteId: "invite", ...acct }, wide: true }),
+  A("listSetupItems", "onboarding", "read", "account:read", "Assinatura", "Checklist de cada imóvel antes de ativar", { wide: true }),
+  A("getOnboardingState", "onboarding", "read", "account:read", "Assinatura", "Em que etapa da entrada a conta está", { wide: true }),
+  A("getAccountPaymentMethod", "billing/billing", "read", "account:read", "Assinatura", "Cartão salvo da conta (bandeira e final)", { ids: own, wide: true }),
+  A("getAccessSetup", "onboarding", "read", "access:read", "Imóvel", "Forma de acesso do hóspede configurada no imóvel", { ids: { propertyId: "property" } }),
+  A("saveAccessSetup", "onboarding", "write", "access:write", "Imóvel", "Define a forma de acesso do hóspede e os códigos", { ids: { propertyId: "property" } }),
+  A("fiscalTestConnection", "fiscal/fiscal", "write", "fiscal:write", "Notas Fiscais", "Testa a conexão com o provedor fiscal", { ids: { ...own, connectionId: "routine" }, wide: true }),
 ];
 
 export const actionByName = (name: string): ApiActionDef | undefined => API_ACTIONS.find((a) => a.name === name);

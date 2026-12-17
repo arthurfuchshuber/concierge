@@ -247,7 +247,7 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function runSyncClicksignDocuments(data: z.infer<typeof SYNC_INPUT>, context: { supabase: any; userId: string }) {
+export const runSyncClicksignDocuments = createServerOnlyFn(async (data: z.infer<typeof SYNC_INPUT>, context: { supabase: any; userId: string }) => {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "integracoes.write", {});
@@ -518,7 +518,7 @@ export async function runSyncClicksignDocuments(data: z.infer<typeof SYNC_INPUT>
       contractStartOverwritten,
       contractStartConflicts,
     };
-}
+});
 
 export const listMyClicksignDocuments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -611,7 +611,7 @@ export const getClicksignDocumentFile = createServerFn({ method: "POST" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function runGetClicksignDocumentFile(data: { id: string }, context: { supabase: any; userId: string }) {
+export const runGetClicksignDocumentFile = createServerOnlyFn(async (data: { id: string }, context: { supabase: any; userId: string }) => {
     const { supabase, userId } = context;
     const { data: doc } = await supabase
       .from("clicksign_documents")
@@ -676,7 +676,7 @@ export async function runGetClicksignDocumentFile(data: { id: string }, context:
       base64: btoa(binary),
       contentType: res.headers.get("content-type") ?? "application/pdf",
     };
-}
+});
 
 /**
  * Lê o contrato mais recente vinculado ao cadastro e preenche os campos que

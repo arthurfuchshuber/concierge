@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Compilação 17/12 (17:51): sincronização/download do ClickSign isolados com createServerOnlyFn, sem levar a criptografia de whatsapp.server.ts ao navegador; autenticação, formatos e API preservados. 180 testes passaram e compilação automática OK; nenhum envio, documento ou dado real alterado; sem publicação.
+- [x] Segurança selecionada 17/12 (17:42): as duas contagens de Atendimento exigem plano e chat_view antes de consultar imóveis/conversas, nas telas e na API; 102 testes passaram, compilação OK, achado marcado corrigido. Sessão real não exercitada; nenhuma escrita de dados ou publicação.
+- [ ] Tradução e dica diária (seleção 17/12 17:42): exigir login retiraria o acesso intencional de hóspedes com passe válido. Aguarda confirmação do titular; ambos os achados seguem ativos, sem ignorar ou tratar outros.
 - [x] API de leitura v1 (17/12): chaves por conta com permissões e imóveis, quatro rotas GET e janela em Integrações. Chave temporária conferiu as quatro rotas com dados reais (sem duplicidade, sem dado sensível) e foi apagada; 368 testes passaram. Não exercitado: janela com sessão real e permissão de valores com dados reais. Publicação depende do titular.
 - [x] Segurança selecionada 17/12 (12:01): exigir chat_view da conta do imóvel na fila, detalhes e reserva do Atendimento antes de enriquecimento administrativo. 96 testes passaram; compilação OK; achado marcado corrigido. Sem escrita operacional ou alteração de regras da IA; sessão real não exercitada e publicação pendente do titular.
 - [ ] Consulta pública de reserva por datas: exigir código válido altera a conferência dos guias sem exigência de código; aguarda confirmação do titular, achado mantido ativo. Dois achados de reenvio dispensados como não aplicáveis: convites intencionais com autoridade do titular, destinatário do convite e claim por hora, não envio público livre.
@@ -108,3 +111,4 @@
 - [x] Listas de apoio das telas viraram leitura da API (não existe mais o motivo "internal").
 - [ ] Aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra: dependem do titular rodar o SQL entregue no chat (a função do banco só aceita a sessão da pessoa).
 - [ ] Publicação: nada vale no site até o titular publicar. Nenhuma escrita real foi feita pela API nos testes.
+- [x] Mais 11 rotinas da conta que estavam como "da pessoa logada" entraram (filas do atendimento, checklist e etapa da entrada, cartão salvo, forma de acesso do imóvel, link de convite, teste do provedor fiscal). Total: 227 ações.

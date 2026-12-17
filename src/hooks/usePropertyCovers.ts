@@ -74,7 +74,13 @@ export function usePropertyCovers(propertyIds: readonly string[]): Map<string, C
             const out: CoverRow[] = [];
             for (let i = 0; i < ids.length; i += CHUNK)
               out.push(
-                ...(await fnRef.current({ data: { propertyIds: ids.slice(i, i + CHUNK) } })),
+                ...(await fnRef.current({
+                  data: {
+                    propertyIds: ids.slice(i, i + CHUNK),
+                    // Só uma SUGESTÃO da conta aberta no painel; o servidor valida e decide a audiência.
+                    accountOwnerId: accountId === "own" ? null : accountId,
+                  },
+                })),
               );
             return out;
           },

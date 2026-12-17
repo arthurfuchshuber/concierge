@@ -62,14 +62,22 @@ async function requireRespond(supabase: Db, userId: string, conversationId: stri
 export type QueueCounts = { mine: number; human: number; ai: number; resolved: number };
 
 /** Contagem das quatro filas, com o mesmo isolamento por conta da listagem. */
+export const parseCountHandoffQueues = (d: unknown) => z.object({ accountOwnerId: uuid.nullish() }).parse(d ?? {});
 export const countHandoffQueues = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ accountOwnerId: uuid.nullish() }).parse(d ?? {}))
-  .handler(async ({ data, context }): Promise<QueueCounts> => {
+  .inputValidator(parseCountHandoffQueues)
+  .handler(async ({ data, context }) => runCountHandoffQueues(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runCountHandoffQueues = createServerOnlyFn(async (data: ReturnType<typeof parseCountHandoffQueues>, context: ScreenContext): Promise<QueueCounts> => {
     const empty = { mine: 0, human: 0, ai: 0, resolved: 0 };
     try {
       const { supabase, userId } = context;
       const accountId = await accountScope(supabase, userId, data.accountOwnerId);
+      const { assertFeature } = await import("@/lib/plan-guard.server");
+      const { requireMemberPermission } = await import("@/lib/member-permissions.server");
+      await assertFeature(supabase, userId, "humanHandoff", { ownerId: accountId });
+      await requireMemberPermission(supabase, userId, accountId, "chat_view");
       const { data: props } = await supabase.from("properties").select("id").eq("owner_id", accountId);
       const ids = ((props ?? []) as Array<{ id: string }>).map((p) => String(p.id));
       if (ids.length === 0) return empty;
@@ -85,6 +93,7 @@ export const countHandoffQueues = createServerFn({ method: "POST" })
       return empty;
     }
   });
+
 
 // ─────────────────────────── Instruir a IA ───────────────────────────
 

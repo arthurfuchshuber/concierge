@@ -36,7 +36,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `cleanings:read` | `GET /cleanings`, `GET /providers` |
 | `tasks:read` | `GET /tasks` |
 | `banks:read` | `GET /banks`, `GET /banks/transactions` |
-| `finance:read` | Valores em reservas, limpezas, pendências e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries` |
+| `finance:read` | Valores em reservas (inclusive o repasse), limpezas, pendências e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries`, `GET /payouts/summary` |
 | `documents:read` | `GET /documents`, `GET /documents/{id}` |
 | `contracts:read` | `GET /contracts`, `GET /contracts/{id}` |
 | `stakeholders:read` | `GET /stakeholders`, `GET /stakeholders/{id}` |
@@ -85,8 +85,13 @@ Filtros: `property_id`.
 ```json
 { "data": [ { "id": "…", "name": "Studio 101", "city": "Foz do Iguaçu", "state": "PR", "country": "BR",
   "checkin_time": "15:00", "checkout_time": "11:00", "max_guests": 4, "bedrooms": 1, "beds": 2,
-  "bathrooms": 1, "active": true, "updated_at": "2026-12-17T12:00:00+00:00" } ] }
+  "bathrooms": 1, "active": true, "host_label": "Anfitrião Sigma", "cohost_label": null,
+  "updated_at": "2026-12-17T12:00:00+00:00" } ] }
 ```
+
+`host_label` é o nome da conta do Airbnb conectada ao anúncio (o perfil do anfitrião, como chega pela Channex).
+`cohost_label` é o nome do coanfitrião quando o sistema tem esse nome guardado; a Channex hoje informa só o valor
+do repasse do coanfitrião, não o nome, então costuma vir `null`. Nenhum dos dois traz e-mail, telefone ou documento.
 
 ### GET /calendar
 Filtros: `start`, `end` (AAAA-MM-DD; padrão hoje + 30 dias; máximo 366 dias), `property_id`.
@@ -106,11 +111,29 @@ Filtros: `status` (`confirmed` padrão, `cancelled`, `all`), `from`, `to` (estad
   "checkin_date": "2026-12-10", "checkout_date": "2026-12-13", "nights": 3,
   "guests": { "adults": 2, "children": 1, "infants": 0, "total": 3 }, "guest_first_name": "Maria",
   "created_at": "…", "updated_at": "…",
-  "financial": { "currency": "BRL", "total_amount": 900, "net_payout_total": 700, "cleaning_fee": 120, "channel_commission": 80 } } ],
+  "financial": { "currency": "BRL", "total_amount": 900, "net_payout_total": 700, "cleaning_fee": 120, "channel_commission": 80,
+    "payout": { "destination_type": "unknown", "destination_label": null, "company_amount": null, "owner_amount": null,
+      "company_percent": null, "expected_date": null, "status": "paid",
+      "recipients": [
+        { "role": "host", "label": "Anfitrião Sigma", "amount": 496.44, "percent": 70.92, "destination_label": null },
+        { "role": "cohost", "label": null, "amount": 203.56, "percent": 29.08, "destination_label": null } ],
+      "amounts_reconciled": true } } } ],
   "pagination": { "limit": 50, "offset": 0, "has_more": false } }
 ```
 
 `financial` só aparece com `finance:read`. `net_payout_total` é o repasse líquido total (anfitrião + coanfitrião).
+
+`payout` mostra para onde vai o repasse, só com o que a Channex já entregou ao sistema. Nada é estimado:
+
+| Campo | O que é |
+| --- | --- |
+| `destination_type` | `company`, `owner`, `split` ou `unknown`. A Channex não informa o destino bancário nem a divisão entre empresa e proprietário, então hoje vem sempre `unknown`. |
+| `destination_label` | Banco e últimos 4 dígitos, ou um rótulo interno. Nunca o número completo da conta, documento, titular completo ou chave Pix. Hoje `null` (sem dado na Channex). |
+| `company_amount`, `owner_amount`, `company_percent` | Divisão entre empresa e proprietário. Quando conhecida, `company_amount` + `owner_amount` = `net_payout_total`. Hoje `null`. |
+| `expected_date` | Data prevista do repasse. Hoje `null` (a Channex não informa). |
+| `status` | `paid` quando o Airbnb já avisou o repasse com o valor pago; `scheduled` fica reservado para quando houver data prevista; nos demais casos `unknown`. |
+| `recipients` | Valor a valor, quem recebe: `role` `host` (anfitrião) ou `cohost` (coanfitrião), `label`, `amount`, `percent` e `destination_label`. O valor do coanfitrião é o que a Channex informa; o do anfitrião é o total menos o do coanfitrião (a mesma conta do painel). Quando a Channex não informa o valor do coanfitrião, a lista vem vazia. |
+| `amounts_reconciled` | `true` quando a soma de `recipients[].amount` fecha com `net_payout_total`; `false` quando não fecha (aí o valor que não dá para comprovar vem `null`, sem forçar a conta); `null` sem divisão conhecida. |
 
 ### GET /cleanings
 Filtros: `from`, `to` (data da saída; padrão hoje + 14 dias; máximo 92 dias),
@@ -302,6 +325,25 @@ Cria uma limpeza manual (rotina "Nova limpeza"): `property_id`, `provider_id` (d
 #### POST /cleanings/price
 `reservation_id` ou `cleaning_id`, `price` (reais), `reason` (opcional). Ajusta o valor só daquela limpeza; o valor cadastrado do imóvel não muda. Limpeza que ainda não está na fila responde 422.
 
+### Repasses
+
+#### GET /payouts/summary
+Filtros: `from`, `to` (AAAA-MM-DD, check-in dentro do período, `to` inclusivo; padrão últimos 30 dias; máximo 366 dias),
+`property_id`. Permissão `finance:read`. Soma o repasse líquido total (`net_payout_total`) das reservas confirmadas
+com check-in no período, agrupado por destino, e mostra à parte quanto foi para anfitriões e para coanfitriões.
+
+```json
+{ "range": { "from": "2026-11-17", "to": "2026-12-17" },
+  "data": [ { "destination_type": "unknown", "destination_label": null, "reservations": 42, "total_amount": 31240.55 } ],
+  "by_role": [ { "role": "host", "reservations": 30, "total_amount": 20110.30 },
+               { "role": "cohost", "reservations": 12, "total_amount": 2480.10 } ],
+  "reservations_without_amount": 1, "reservations_without_split": 12 }
+```
+
+Enquanto a Channex não informar o destino bancário, `data` traz um grupo só, com `destination_label: null`.
+`by_role` soma só as reservas com divisão comprovada (`amounts_reconciled: true`); as demais entram em
+`reservations_without_split`. Reserva sem valor gravado não entra na soma e é contada em `reservations_without_amount`.
+
 ### Financeiro dos proprietários
 
 #### GET /finance/owners
@@ -387,6 +429,8 @@ Regras que valem para toda ação:
 | `listConversationAccountProperties` | leitura | `chat:read` | Imóveis da conta da conversa (conta inteira) |
 | `listAtendimentoProperties` | leitura | `chat:read` | Imóveis que aparecem no atendimento (conta inteira) |
 | `getTagItemsForConversation` | leitura | `chat:read` + `access:read` | Itens do guia que podem ser citados na conversa |
+| `countHandoffQueues` | leitura | `chat:read` | Quantas conversas há em cada fila (conta inteira) |
+| `countPendingHandoffs` | leitura | `chat:read` | Conversas aguardando uma pessoa (conta inteira) |
 
 ### Cadastros
 
@@ -410,6 +454,8 @@ Regras que valem para toda ação:
 | `listNearbyProviders` | leitura | `stakeholders:read` | Prestadores próximos de um imóvel |
 | `getStakeholderSystemTrail` | leitura | `stakeholders:read` | O que a pessoa do cadastro fez no sistema (conta inteira) |
 | `listStakeholderOptions` | leitura | `stakeholders:read` | Proprietários e prestadores para vincular (conta inteira) |
+| `getStakeholderIntegrationFeed` | leitura | `stakeholders:read` + `contracts:read` | Contratos e eventos ligados a um cadastro (conta inteira) |
+| `getStakeholderAccess` | leitura | `stakeholders:read` + `team:read` | Se a pessoa do cadastro já tem acesso ao sistema (conta inteira) |
 
 ### Contratos
 
@@ -456,6 +502,7 @@ Regras que valem para toda ação:
 | `previewPermissionCascade` | leitura | `team:read` | O que muda junto ao alterar uma permissão (conta inteira) |
 | `setSubjectPermissionLevel` | escrita | `team:write` | Define o nível de uma permissão para uma pessoa (conta inteira) |
 | `setSubjectProperty` | escrita | `team:write` | Vincula ou desvincula um imóvel de uma pessoa (conta inteira) |
+| `getTeamInviteLink` | escrita | `team:write` | Gera o link de um convite pendente (conta inteira) |
 
 ### Hóspedes
 
@@ -554,6 +601,8 @@ Regras que valem para toda ação:
 | `getPropertyCovers` | leitura | `properties:read` | Foto de capa dos imóveis |
 | `listBulkTargets` | leitura | `properties:read` | Imóveis que podem receber a réplica de uma linha do Dossiê (conta inteira) |
 | `listPropertiesMissingCredentials` | leitura | `properties:read` | Imóveis ainda sem senhas e códigos de acesso (conta inteira) |
+| `getAccessSetup` | leitura | `access:read` | Forma de acesso do hóspede configurada no imóvel |
+| `saveAccessSetup` | escrita | `access:write` | Define a forma de acesso do hóspede e os códigos |
 
 ### Guia Digital
 
@@ -631,6 +680,9 @@ Regras que valem para toda ação:
 | `getAccountBilling` | leitura | `account:read` | Plano, unidades cobradas e situação da assinatura (conta inteira) |
 | `listMyPayments` | leitura | `account:read` | Pagamentos da assinatura (conta inteira) |
 | `activateProperties` | escrita | `account:write` + `finance:write` | Ativa imóveis prontos (passa a cobrar a unidade no cartão da conta) |
+| `listSetupItems` | leitura | `account:read` | Checklist de cada imóvel antes de ativar (conta inteira) |
+| `getOnboardingState` | leitura | `account:read` | Em que etapa da entrada a conta está (conta inteira) |
+| `getAccountPaymentMethod` | leitura | `account:read` | Cartão salvo da conta (bandeira e final) (conta inteira) |
 
 ### Notas Fiscais
 
@@ -651,6 +703,7 @@ Regras que valem para toda ação:
 | `fiscalPreferencesSave` | escrita | `fiscal:write` | Altera as preferências de emissão (conta inteira) |
 | `fiscalDeactivate` | escrita | `fiscal:write` | Desativa a empresa emissora (conta inteira) |
 | `fiscalCaptureFiles` | escrita | `fiscal:write` | Busca e guarda os arquivos (XML e PDF) de uma nota (conta inteira) |
+| `fiscalTestConnection` | escrita | `fiscal:write` | Testa a conexão com o provedor fiscal (conta inteira) |
 
 ### Calendário
 
@@ -695,10 +748,10 @@ As telas sobem o arquivo e depois registram o anexo. A API faz os mesmos dois pa
 
 Nada que a conta edita pelas telas fica fora (isto é travado por teste). O que não é ação da API:
 
-- **Da pessoa logada ou do aparelho dela** (49): perfil, senha, notificações do aparelho, convites para ela mesma, as próprias chaves de API.
+- **Da pessoa logada ou do aparelho dela** (41): perfil, senha, notificações do aparelho, convites para ela mesma, as próprias chaves de API.
 - **Do hóspede** (26): o guia público e o que o hóspede faz nele.
 - **Do administrador da plataforma ConciergeIA** (49): clientes, pacotes de recomendação, sincronização piloto de anúncios e a lista geral de anúncios gêmeos.
-- **Precisam de uma tela do navegador** (22): login no Airbnb e no banco, cartão, certificado digital, segredo digitado do ClickSign e a chave da ferramenta de preços.
+- **Precisam de uma tela do navegador** (19): login no Airbnb e no banco, cartão, certificado digital, segredo digitado do ClickSign e a chave da ferramenta de preços.
 - **Buscas de apoio sem dado da conta** (7): CEP, Receita, lugares do Google.
 - **Assistente do painel, tradução pública e ensino da IA** (8): o Assistente é a conversa da própria pessoa, isolada pela sessão dela; aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra dependem de uma função do banco que hoje só aceita a sessão da pessoa.
 

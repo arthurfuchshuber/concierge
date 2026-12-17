@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -21,10 +22,14 @@ async function findUserIdByEmail(email: string): Promise<string | null> {
 }
 
 /** Situação de acesso do e-mail dentro da conta atual. */
+export const parseGetStakeholderAccess = (i: unknown) => EmailInput.parse(i);
 export const getStakeholderAccess = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => EmailInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetStakeholderAccess)
+  .handler(async ({ data, context }) => runGetStakeholderAccess(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetStakeholderAccess = createServerOnlyFn(async (data: ReturnType<typeof parseGetStakeholderAccess>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data.accountOwnerId);
@@ -58,3 +63,4 @@ export const getStakeholderAccess = createServerFn({ method: "GET" })
       inviteId: (invite?.id as string) ?? null,
     };
   });
+

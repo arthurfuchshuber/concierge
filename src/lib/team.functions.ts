@@ -268,10 +268,14 @@ export const runResendTeamInvite = createServerOnlyFn(async (data: ReturnType<ty
  * chega (filtro de spam do provedor do destinatário). O titular copia e envia
  * pelo canal que preferir (WhatsApp, etc).
  */
+export const parseGetTeamInviteLink = (i: unknown) => RevokeInput.parse(i);
 export const getTeamInviteLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => RevokeInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetTeamInviteLink)
+  .handler(async ({ data, context }) => runGetTeamInviteLink(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetTeamInviteLink = createServerOnlyFn(async (data: ReturnType<typeof parseGetTeamInviteLink>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -307,6 +311,7 @@ export const getTeamInviteLink = createServerFn({ method: "POST" })
     if (!url) throw new Error("Não foi possível gerar o link de acesso.");
     return { ok: true, url, email };
   });
+
 
 /**
  * Reenvia o e-mail de convite para TODOS os convites pendentes da conta,

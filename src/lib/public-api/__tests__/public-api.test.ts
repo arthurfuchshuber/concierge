@@ -62,7 +62,7 @@ vi.mock("@/lib/handoff.functions", () => ({ runSendHandoffMessage: acct.sendMess
 
 import { __resetPublicRateForTests } from "@/lib/public-rate-limit.server";
 import { API_FAILED_AUTH_PER_IP, API_RATE_PER_KEY, authenticateApiRequest, type ApiDb } from "../auth.server";
-import { apiHandlers, apiReadHandlers } from "../handler.server";
+import { apiHandlers, apiReadHandlers, payoutSummaryRange } from "../handler.server";
 import {
   addPropertyField,
   createLedgerEntry,
@@ -91,9 +91,10 @@ import {
   RESERVATION_COLUMNS,
   cleaningStatusOf,
   guestFirstName,
+  projectPayout,
   projectReservation,
 } from "../projections";
-import { readBankTransactions, readBanks, readCalendar, readCleanings, readLedger, readOwners, readProperties, readPropertyFields, readProviders, readReservations, readTasks } from "../read.server";
+import { readBankTransactions, readBanks, readCalendar, readCleanings, readLedger, readOwners, readPayoutSummary, readProperties, readPropertyFields, readProviders, readReservations, readTasks } from "../read.server";
 import { API_RESOURCES, resourcesFor, routeFileOf } from "../registry";
 import { API_SCOPES, normalizeScopes } from "../scopes";
 
@@ -106,7 +107,15 @@ function fakeDb(tables: Record<string, Row[]>) {
     from(table: string) {
       let rows = [...(tables[table] ?? [])];
       let columns: string[] | null = null;
-      const pick = (r: Row) => (columns ? Object.fromEntries(columns.map((c) => [c, r[c]])) : r);
+      // Aceita também o apelido com caminho JSON do PostgREST (`apelido:coluna->a->b`).
+      const value = (r: Row, c: string): [string, unknown] => {
+        const m = /^(\w+):(\w+)((?:->\w+)+)$/.exec(c);
+        if (!m) return [c, r[c]];
+        let v: unknown = r[m[2]!];
+        for (const k of m[3]!.split("->").filter(Boolean)) v = v && typeof v === "object" ? (v as Row)[k] ?? null : null;
+        return [m[1]!, v ?? null];
+      };
+      const pick = (r: Row) => (columns ? Object.fromEntries(columns.map((c) => value(r, c))) : r);
       const q: Record<string, unknown> = {
         select(cols: string) {
           columns = cols.split(",").map((c) => c.trim());
@@ -294,7 +303,7 @@ describe("rotas: só o que a chave pode ver", () => {
   it("lista só imóveis ativos da própria conta, sem nenhum dado de acesso", async () => {
     const key = generateApiKey();
     const { db } = await seed(key);
-    const res = await call(db, "properties:read", async ({ db: d, propertyIds }) => ({ data: await readProperties(d, propertyIds) }), key, "/api/public/v1/properties");
+    const res = await call(db, "properties:read", async ({ db: d, propertyIds }) => ({ data: await readProperties(d, propertyIds, OWNER) }), key, "/api/public/v1/properties");
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("no-store");
     const text = await res.text();
@@ -306,7 +315,7 @@ describe("rotas: só o que a chave pode ver", () => {
   it("chave restrita a um imóvel não enxerga os outros, nem pedindo pelo id", async () => {
     const key = generateApiKey();
     const { db } = await seed(key, { property_ids: [P1, P_OTHER] });
-    const read = async ({ db: d, propertyIds }: { db: ApiDb; propertyIds: string[] }) => ({ data: await readProperties(d, propertyIds) });
+    const read = async ({ db: d, propertyIds }: { db: ApiDb; propertyIds: string[] }) => ({ data: await readProperties(d, propertyIds, OWNER) });
     const all = await call(db, "properties:read", read, key, "/api/public/v1/properties");
     expect(((await all.json()) as { data: Array<{ id: string }> }).data.map((p) => p.id)).toEqual([P1]);
     const statuses = [];
@@ -321,7 +330,7 @@ describe("rotas: só o que a chave pode ver", () => {
   it("lista vazia de imóveis na chave significa nenhum imóvel", async () => {
     const key = generateApiKey();
     const { db } = await seed(key, { property_ids: [] });
-    const res = await call(db, "properties:read", async ({ db: d, propertyIds }) => ({ data: await readProperties(d, propertyIds) }), key, "/api/public/v1/properties");
+    const res = await call(db, "properties:read", async ({ db: d, propertyIds }) => ({ data: await readProperties(d, propertyIds, OWNER) }), key, "/api/public/v1/properties");
     expect(await res.json()).toEqual({ data: [] });
   });
 
@@ -345,21 +354,21 @@ describe("leituras", () => {
   it("reservas: valores só com a permissão de valores; contato do hóspede nunca sai", async () => {
     const { db } = await seed(generateApiKey());
     const q = { status: "confirmed" as const, from: null, to: null, limit: 50, offset: 0 };
-    const semValores = JSON.stringify(await readReservations(db, [P1, P2], q, false));
+    const semValores = JSON.stringify(await readReservations(db, [P1, P2], q, false, OWNER));
     expect(semValores).toContain("HMABC12345");
     expect(semValores).toContain('"guest_first_name":"Maria"');
     for (const hidden of ["financial", "900", "700", "Souza", "+5545999990000", "m@x.com", "Alheio"]) expect(semValores).not.toContain(hidden);
-    const comValores = await readReservations(db, [P1], q, true);
+    const comValores = await readReservations(db, [P1], q, true, OWNER);
     expect(comValores.data[0]).toMatchObject({ financial: { total_amount: 900, net_payout_total: 700, currency: "BRL" } });
     expect(RESERVATION_COLUMNS).not.toMatch(/amount|net_total|raw_payload|ota_reservation/);
   });
 
   it("reservas: bloqueio manual não é reserva e a paginação avisa quando há mais", async () => {
     const { db } = await seed(generateApiKey());
-    const page = await readReservations(db, [P1, P2], { status: "confirmed", from: null, to: null, limit: 1, offset: 0 }, false);
+    const page = await readReservations(db, [P1, P2], { status: "confirmed", from: null, to: null, limit: 1, offset: 0 }, false, OWNER);
     expect(page.data).toHaveLength(1);
     expect(page.hasMore).toBe(true);
-    const all = await readReservations(db, [P1, P2], { status: "all", from: null, to: null, limit: 100, offset: 0 }, false);
+    const all = await readReservations(db, [P1, P2], { status: "all", from: null, to: null, limit: 100, offset: 0 }, false, OWNER);
     expect(all.data.map((r) => r.id).sort()).toEqual(["r1", "r4"]);
   });
 
@@ -1407,5 +1416,166 @@ describe("tudo que a conta permite: documentos, contratos, cadastros, atendiment
     for (const code of [read, write]) expect(code).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/);
     for (const mod of ["owner-finance.functions", "clicksign.functions", "stakeholders.functions", "handoff.functions", "playbook.functions"]) expect(write, mod).toContain(`import("@/lib/${mod}")`);
     expect(read).not.toMatch(/api_token_encrypted|webhook_secret/);
+  });
+});
+
+describe("repasses: destino e divisão anfitrião/coanfitrião, só do que a Channex guardou", () => {
+  const HOST = "Anfitrião Sigma";
+  const base = { id: "x", property_id: P1, status: "confirmed" };
+
+  it("divisão conhecida: anfitrião + coanfitrião fecham com o repasse líquido total", () => {
+    const p = projectPayout({ ...base, net_total: 449.84, cohost_payout: 203.56 }, HOST, null);
+    expect(p.recipients).toEqual([
+      { role: "host", label: HOST, amount: 246.28, percent: 54.75, destination_label: null },
+      { role: "cohost", label: null, amount: 203.56, percent: 45.25, destination_label: null },
+    ]);
+    expect(p.recipients.reduce((s, r) => s + (r.amount ?? 0), 0)).toBeCloseTo(449.84, 2);
+    expect(p.amounts_reconciled).toBe(true);
+  });
+
+  it("coanfitrião zero: tudo para o anfitrião", () => {
+    const p = projectPayout({ ...base, net_total: 700, cohost_payout: 0 }, HOST, null);
+    expect(p.recipients).toEqual([{ role: "host", label: HOST, amount: 700, percent: 100, destination_label: null }]);
+    expect(p.amounts_reconciled).toBe(true);
+  });
+
+  it("Channex sem o valor do coanfitrião: divisão desconhecida, nada é presumido", () => {
+    for (const row of [{ ...base, net_total: 700, cohost_payout: null }, { ...base, net_total: null, cohost_payout: 50 }, { ...base }]) {
+      const p = projectPayout(row, HOST, null);
+      expect(p.recipients).toEqual([]);
+      expect(p.amounts_reconciled).toBeNull();
+    }
+  });
+
+  it("quando não fecha, não força a conta: devolve só o que está gravado", () => {
+    const p = projectPayout({ ...base, net_total: 100, cohost_payout: 150 }, HOST, null);
+    expect(p.recipients).toEqual([
+      { role: "host", label: HOST, amount: null, percent: null, destination_label: null },
+      { role: "cohost", label: null, amount: 150, percent: null, destination_label: null },
+    ]);
+    expect(p.amounts_reconciled).toBe(false);
+  });
+
+  it("destino, divisão empresa/proprietário e data prevista: a Channex não informa, então unknown e null", () => {
+    const p = projectPayout({ ...base, net_total: 449.84, cohost_payout: 203.56, payout_meta: { paid_out_amount: "246.28", payout_notification: true } }, HOST, null);
+    expect(p).toMatchObject({ destination_type: "unknown", destination_label: null, company_amount: null, owner_amount: null, company_percent: null, expected_date: null, status: "paid" });
+    // Só o aviso, sem o valor pago, não prova o repasse.
+    expect(projectPayout({ ...base, net_total: 10, payout_meta: { payout_notification: true } }, HOST, null).status).toBe("unknown");
+    expect(projectPayout({ ...base, net_total: 10, payout_meta_attrs: { paid_out_amount: "10" } }, HOST, null).status).toBe("paid");
+  });
+
+  async function payoutDb(key: string, scopes: string[]) {
+    const seeded = await seed(key, { scopes });
+    const tables: Record<string, Row[]> = {
+      property_listing_raw_data: [
+        { property_id: P1, channex_channel_id: "ch-1", normalized: { cohosts: [{ name: null, role: "co-anfitrião" }] } },
+        { property_id: P2, channex_channel_id: "ch-2", normalized: { cohosts: [{ name: "Carla", role: "co-anfitrião" }] } },
+        { property_id: P_OTHER, channex_channel_id: "ch-9", normalized: {} },
+      ],
+      airbnb_accounts: [
+        { owner_id: OWNER, channex_channel_id: "ch-1", title: HOST, status: "active" },
+        // Mesmo canal registrado por OUTRA conta: nunca vira rótulo desta.
+        { owner_id: OTHER, channex_channel_id: "ch-2", title: "Conta Alheia", status: "active" },
+        { owner_id: OTHER, channex_channel_id: "ch-9", title: "Conta Alheia", status: "active" },
+      ],
+      property_reservations: [
+        { id: "p1", property_id: P1, source: "channex", status: "confirmed", checkin_date: "2026-12-01", checkout_date: "2026-12-03", guest_contacts: {}, net_total: 449.84, cohost_payout: 203.56, raw_payload: { meta: { paid_out_amount: "246.28" }, customer: { mail: "h@x.com" } } },
+        { id: "p2", property_id: P1, source: "channex", status: "confirmed", checkin_date: "2026-12-05", checkout_date: "2026-12-07", guest_contacts: {}, net_total: 300, cohost_payout: 0 },
+        { id: "p3", property_id: P2, source: "channex", status: "confirmed", checkin_date: "2026-12-06", checkout_date: "2026-12-08", guest_contacts: {}, net_total: 200, cohost_payout: null },
+        { id: "p4", property_id: P2, source: "channex", status: "confirmed", checkin_date: "2026-12-07", checkout_date: "2026-12-08", guest_contacts: {}, net_total: null },
+        { id: "p5", property_id: P1, source: "channex", status: "cancelled", checkin_date: "2026-12-08", checkout_date: "2026-12-09", guest_contacts: {}, net_total: 999 },
+        { id: "p6", property_id: P1, source: "channex", status: "confirmed", checkin_date: "2027-03-01", checkout_date: "2027-03-02", guest_contacts: {}, net_total: 888 },
+        { id: "p9", property_id: P_OTHER, source: "channex", status: "confirmed", checkin_date: "2026-12-02", checkout_date: "2026-12-03", guest_contacts: {}, net_total: 5000, cohost_payout: 0 },
+      ],
+    };
+    const extra = fakeDb(tables);
+    const db: ApiDb = { from: (t: string) => (t in tables ? extra.db.from(t) : seeded.db.from(t)) };
+    return db;
+  }
+
+  it("imóveis: rótulo do anfitrião vem da conta do Airbnb da própria conta; coanfitrião só com nome guardado", async () => {
+    const key = generateApiKey();
+    const db = await payoutDb(key, ["properties:read"]);
+    const list = await readProperties(db, [P1, P2], OWNER);
+    expect(list.find((p) => p.id === P1)).toMatchObject({ host_label: HOST, cohost_label: null });
+    expect(list.find((p) => p.id === P2)).toMatchObject({ host_label: null, cohost_label: "Carla" });
+    expect(JSON.stringify(list)).not.toMatch(/Conta Alheia|@|ch-1/);
+  });
+
+  it("reservas: payout só com finance:read e com o rótulo do anfitrião em cada valor", async () => {
+    const db = await payoutDb(generateApiKey(), []);
+    const q = { status: "confirmed" as const, from: "2026-12-01", to: "2026-12-31", limit: 50, offset: 0 };
+    const sem = await readReservations(db, [P1, P2], q, false, OWNER);
+    expect(JSON.stringify(sem)).not.toMatch(/payout|recipients/);
+    const com = await readReservations(db, [P1, P2], q, true, OWNER);
+    const p1 = com.data.find((r) => r.id === "p1") as { financial: { net_payout_total: number; payout: ReturnType<typeof projectPayout> } };
+    expect(p1.financial.net_payout_total).toBe(449.84);
+    expect(p1.financial.payout).toMatchObject({ status: "paid", destination_type: "unknown", recipients: [{ role: "host", label: HOST, amount: 246.28 }, { role: "cohost", amount: 203.56 }] });
+    expect(JSON.stringify(com)).not.toMatch(/h@x\.com|customer|Conta Alheia/);
+  });
+
+  it("resumo: agrupa por destino e por papel, só reservas confirmadas com check-in no período e dos imóveis da chave", async () => {
+    const db = await payoutDb(generateApiKey(), []);
+    const out = await readPayoutSummary(db, OWNER, [P1, P2], { from: "2026-12-01", to: "2026-12-31" });
+    expect(out.data).toEqual([{ destination_type: "unknown", destination_label: null, reservations: 3, total_amount: 949.84 }]);
+    expect(out.by_role).toEqual([
+      { role: "host", reservations: 2, total_amount: 546.28 },
+      { role: "cohost", reservations: 1, total_amount: 203.56 },
+    ]);
+    expect(out.reservations_without_amount).toBe(1);
+    expect(out.reservations_without_split).toBe(1);
+    expect(await readPayoutSummary(db, OWNER, [], { from: "2026-12-01", to: "2026-12-31" })).toMatchObject({ data: [], reservations_without_amount: 0 });
+  });
+
+  it("período do resumo: padrão 30 dias, máximo 366, datas inválidas recusadas", () => {
+    const now = Date.parse("2026-12-17T15:00:00Z");
+    expect(payoutSummaryRange(new URLSearchParams(), now)).toEqual({ from: "2026-11-17", to: "2026-12-17" });
+    expect(payoutSummaryRange(new URLSearchParams("from=2026-01-01&to=2027-01-02"), now)).toEqual({ from: "2026-01-01", to: "2027-01-02" });
+    expect(() => payoutSummaryRange(new URLSearchParams("from=2026-01-01&to=2027-01-03"), now)).toThrow(/366/);
+    expect(() => payoutSummaryRange(new URLSearchParams("from=2026-12-10&to=2026-12-01"), now)).toThrow();
+    expect(() => payoutSummaryRange(new URLSearchParams("from=2026-02-30"), now)).toThrow(/AAAA-MM-DD/);
+  });
+
+  it("rota do resumo: Bearer, finance:read, no-store; chave sem a permissão recebe 403 e chave de outra conta não vê nada daqui", async () => {
+    const route = (db: ApiDb) =>
+      apiReadHandlers("finance:read", async ({ db: d, caller, propertyIds, params }) => {
+        const range = payoutSummaryRange(params);
+        return { range, ...(await readPayoutSummary(d, caller.ownerId, propertyIds, range)) };
+      }, async () => db);
+    const path = "/api/public/v1/payouts/summary?from=2026-12-01&to=2026-12-31";
+
+    const okKey = generateApiKey();
+    const ok = await route(await payoutDb(okKey, ["finance:read"])).GET({ request: req(okKey, path) });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("Cache-Control")).toContain("no-store");
+    const body = (await ok.json()) as { range: unknown; data: Array<{ total_amount: number }> };
+    expect(body.range).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(body.data[0]?.total_amount).toBe(949.84);
+
+    const noFinance = generateApiKey();
+    const denied = await route(await payoutDb(noFinance, ["reservations:read"])).GET({ request: req(noFinance, path, "2.2.2.2") });
+    expect(denied.status).toBe(403);
+
+    const noKey = await route(await payoutDb(generateApiKey(), ["finance:read"])).GET({ request: req(null, path, "3.3.3.3") });
+    expect(noKey.status).toBe(401);
+
+    const otherKey = generateApiKey();
+    const otherDb = await payoutDb(otherKey, ["finance:read"]);
+    // Chave de outra conta: o hash correto aponta para OTHER.
+    const otherHash = await hashApiKey(otherKey);
+    const asOther2: ApiDb = {
+      from: (t: string) =>
+        t === "account_api_keys"
+          ? fakeDb({ account_api_keys: [{ id: "k-o", owner_id: OTHER, key_hash: otherHash, scopes: ["finance:read"], property_ids: null, expires_at: null, revoked_at: null, last_used_at: null }] }).db.from(t)
+          : otherDb.from(t),
+    };
+    const other = await route(asOther2).GET({ request: req(otherKey, path, "4.4.4.4") });
+    expect(other.status).toBe(200);
+    const otherBody = (await other.json()) as { data: Array<{ total_amount: number }> };
+    // Só a reserva do imóvel de OTHER (5000); nada dos imóveis desta conta.
+    expect(otherBody.data).toEqual([{ destination_type: "unknown", destination_label: null, reservations: 1, total_amount: 5000 }]);
+
+    const tooLong = await route(await payoutDb(okKey, ["finance:read"])).GET({ request: req(okKey, "/api/public/v1/payouts/summary?from=2025-01-01&to=2026-12-31", "5.5.5.5") });
+    expect(tooLong.status).toBe(400);
   });
 });
