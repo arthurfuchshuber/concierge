@@ -49,7 +49,7 @@ const ctx = (over: Partial<GuestToolContext> = {}): GuestToolContext => ({
   country: "Brasil",
   surface: "airbnb",
   today: TODAY,
-  privateTerms: guestPrivateTerms("Izabela Santana"),
+  privateTerms: guestPrivateTerms("Izabela Exemplo"),
   portfolio: null,
   ...over,
 });
@@ -91,11 +91,11 @@ describe("1 · search_web", () => {
   });
 
   it("privacidade: nome do hóspede, telefone, e-mail, código, link e segredo nunca saem para o buscador", () => {
-    const terms = guestPrivateTerms("Izabela Santana");
+    const terms = guestPrivateTerms("Izabela Exemplo");
     expect(refuseWebQuery("trânsito BR-277 Foz do Iguaçu hoje", terms)).toBeNull();
-    expect(refuseWebQuery("Izabela Santana Foz do Iguaçu", terms)).toBe("private_term");
-    expect(refuseWebQuery("hóspede santana check-in", terms)).toBe("private_term");
-    expect(refuseWebQuery("contato 45 99988-7766", terms)).toBe("long_number");
+    expect(refuseWebQuery("Izabela Exemplo Foz do Iguaçu", terms)).toBe("private_term");
+    expect(refuseWebQuery("hóspede exemplo check-in", terms)).toBe("private_term");
+    expect(refuseWebQuery("contato 45 99999-0003", terms)).toBe("long_number");
     expect(refuseWebQuery("reserva HMXK4821935", terms)).toBe("long_number");
     expect(refuseWebQuery("enviar para ana@gmail.com", terms)).toBe("email");
     expect(refuseWebQuery("site www.exemplo.com.br", terms)).toBe("link");
@@ -106,7 +106,7 @@ describe("1 · search_web", () => {
 
   it("consulta recusada não vai à rede", async () => {
     const ext = fakeExternal(FIRECRAWL_BODY);
-    const r = await searchWeb.execute({ query: "Izabela Santana Foz", recency: "dia" }, ctx(), { http: null as never, external: ext.http, signal: signal() });
+    const r = await searchWeb.execute({ query: "Izabela Exemplo Foz", recency: "dia" }, ctx(), { http: null as never, external: ext.http, signal: signal() });
     expect(r).toEqual({ ok: false, erro: "argumentos_invalidos" });
     expect(ext.calls).toHaveLength(0);
   });
@@ -304,7 +304,7 @@ const turn = () =>
     guestSessionId: "airbnb:1",
     conversationStatus: "ai",
     reservationId: null,
-    guestName: "Izabela Santana",
+    guestName: "Izabela Exemplo",
     messageCreatedAt: null,
   }) as ValidatedTurn;
 
@@ -424,7 +424,7 @@ describe("6 · tool calling integrado", () => {
   it("consulta web com dado do hóspede ⇒ recusada no executor, nada sai para a rede, o turno segue", async () => {
     const ext = fakeExternal(FIRECRAWL_BODY);
     const out = await executeToolCalls(
-      [{ id: "c1", name: "search_web", arguments: JSON.stringify({ query: "Izabela Santana 45 99988-7766", recency: "dia" }) }],
+      [{ id: "c1", name: "search_web", arguments: JSON.stringify({ query: "Izabela Exemplo 45 99999-0003", recency: "dia" }) }],
       ctx(),
       { http: null as never, external: ext.http, signal: signal(), remainingMs: () => 10_000 },
     );
@@ -435,7 +435,7 @@ describe("6 · tool calling integrado", () => {
 
 describe("termos privados do hóspede", () => {
   it("nome completo e partes com 3+ letras", () => {
-    expect(guestPrivateTerms("Izabela  Santana")).toEqual(["Izabela Santana", "Izabela", "Santana"]);
+    expect(guestPrivateTerms("Izabela  Exemplo")).toEqual(["Izabela Exemplo", "Izabela", "Exemplo"]);
     expect(guestPrivateTerms("Li Wu")).toEqual(["Li Wu"]);
     expect(guestPrivateTerms(null)).toEqual([]);
   });

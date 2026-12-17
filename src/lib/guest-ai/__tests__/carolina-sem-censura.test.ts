@@ -1,5 +1,5 @@
 /**
- * DIRETIVA CRÍTICA DO TITULAR (02/12/2026) — caso Carolina Procath (Studio 105, pré-estadia): "É 110w ou 220?" veio
+ * DIRETIVA CRÍTICA DO TITULAR (02/12/2026) — caso Carolina Exemplo (Studio 105, pré-estadia): "É 110w ou 220?" veio
  * logo depois de uma mensagem que terminava em "Código da Reserva:". O guard leu a pergunta como PIN dividido, o
  * turno foi recusado (`guard_ambiguous`), a contingência de tempo jogou a conversa para a equipe e o push saiu
  * duplicado. Esta bateria prova:
@@ -36,7 +36,7 @@ const GUEST_MESSAGES = [
   "15 min de Uber?",
   "Somos 4",
   "HMABC12345",
-  "HM4KX9P2QZ ok?",
+  "HMTESTE010 ok?",
   "Quarto 3?",
 ];
 
