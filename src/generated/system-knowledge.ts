@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T01:44:29.937Z";
+export const GENERATED_AT = "2026-12-17T02:05:08.915Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -333,10 +333,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:AccessMethod",
     "kind": "rule",
     "title": "Regra — AccessMethod",
-    "content": "MÉTODO DE ACESSO (14/11/2026, caso Jayr) — o imóvel tem alguma credencial de acesso AUTÔNOMO cadastrada?\n\nSó EXISTÊNCIA, nunca valor: o filtro roda no banco (`or(and(col não nulo, col não vazio), …)`) e a consulta\nseleciona apenas `id`, então nenhum segredo chega à memória do servidor, ao modelo ou a log. Isto não é uma\nliberação de credencial (não depende da D9, não emite nem exige `CredentialGrant`): responde \"como se entra neste\nimóvel?\" para que a IA não presuma portaria/fechadura onde a entrega é presencial.\n - `autonomous`: há código de fechadura/cofre/portão, PIN ou instruções de acesso cadastrados;\n - `in_person`: nenhum desses — o padrão é entrega presencial de chaves pelo anfitrião/equipe;\n - `unknown`: leitura falhou (a IA não presume nenhuma modalidade).",
+    "content": "MÉTODO DE ACESSO (14/11/2026, caso Jayr; refeito na M7.5.2 GUEST-ACCESS-METHOD-01, 17/12/2026).\n\nTrês perguntas separadas, nunca misturadas:\n 1. MODALIDADE (como se entra): vem da fonte OFICIAL, a categoria `check_in_option.category` do anúncio do Airbnb.\n 2. CONFIGURAÇÃO (o código está cadastrado?): só a EXISTÊNCIA de credencial no imóvel, nunca o valor. O filtro roda\n no banco e a consulta seleciona apenas `id`, então nenhum segredo chega ao servidor, ao modelo ou a log.\n 3. AUTORIZAÇÃO (pode revelar?): continua só na D9/D13. Nada aqui libera credencial nem emite `CredentialGrant`.\n\nEstados: `autonomous` (entrada autônoma), `autonomous_unconfigured` (entrada autônoma oficial, código ainda não\ncadastrado: fechadura inteligente sem PIN NÃO é presencial), `in_person` (entrega presencial pela fonte oficial) e\n`unknown` (não comprovado). Ausência de dado nunca vira certeza: categoria `other_checkin` ou ausente sem credencial\né `unknown`, nunca `in_person`. As duas leituras falham de forma independente: falha do cadastro não apaga a\nmodalidade oficial, e falha da categoria deixa a modalidade `unknown`.",
     "source_path": "src/lib/guest-ai/data/credentials.server.ts",
     "audience": [],
-    "content_hash": "6d6c3ea1829bd4d28813afc375b62531"
+    "content_hash": "d623a947a44a9288483454f77d8483bc"
   },
   {
     "doc_key": "rule:accessResolvedBlock",
@@ -9753,7 +9753,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:4389",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:4456",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
