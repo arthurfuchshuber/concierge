@@ -53,12 +53,32 @@ const CLAIM_TOKEN = " [[claim]] ";
 const NEUTRAL = " [[x]] ";
 
 /** Datas, horários e sequências longas de dígitos (telefone, código) não são dinheiro. */
+const MONEY_BEFORE = /(?:r\$|us\$|\$|€|usd|brl|eur)\s?$/;
+const MONEY_WORD_BEFORE = new RegExp(
+  `\\b(?:taxa|taxas|diaria|diarias|valor|valores|preco|precos|custo|custos|custa|custam|cobra|cobram|cobramos|cobrado|cobrada|cobranca|tarifa|tarifas|limpeza|pet|pets|caucao|deposito|pagar|pagamento|pago|saldo|reembolso|orcamento)\\b\\W+(?:\\w+\\W+){0,3}$`,
+);
+const isRealDayMonth = (d: string, m: string) => {
+  const dd = Number(d);
+  const mm = Number(m);
+  return dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12;
+};
+
+/** Datas, horários e sequências longas de dígitos (telefone, código) não são dinheiro. */
 function maskNonMoney(s: string): string {
   return s
     .replace(
-      /\b\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?\b(?!\s?(?:reais|real|r\$))/g,
-      (m, off: number, all: string) =>
-        /^\d\/\d$/.test(m) && /^\s?d[aeo]s?\b/.test(all.slice(off + m.length)) ? m : NEUTRAL,
+      /\b(\d{1,2})([/.-])(\d{1,2})(?:[/.-]\d{2,4})?\b(?!\s?(?:reais|real|r\$))/g,
+      (m, d: string, sep: string, mo: string, off: number, all: string) => {
+        const before = all.slice(Math.max(0, off - 40), off);
+        // Fração "1/2 da taxa" nunca é data.
+        if (/^\d\/\d$/.test(m) && /^\s?d[aeo]s?\b/.test(all.slice(off + m.length))) return m;
+        // Precisa ser dia/mês reais; "1.50" ou "R$ 1.50" não são datas.
+        if (!isRealDayMonth(d, mo)) return m;
+        // Com ponto (ambíguo com decimal), moeda ou âncora monetária antes mantém o número como possível valor.
+        if (sep === "." && (MONEY_BEFORE.test(before) || MONEY_WORD_BEFORE.test(before))) return m;
+        if (MONEY_BEFORE.test(before)) return m;
+        return NEUTRAL;
+      },
     )
     .replace(/\b\d{1,2}\s?(?:h|hs|horas?)\s?\d{0,2}\b/g, NEUTRAL)
     .replace(/\b\d{1,2}:\d{2}\b/g, NEUTRAL)

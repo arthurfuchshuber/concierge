@@ -386,3 +386,58 @@ describe("D30–D36 operações derivadas em linguagem natural (com frase autori
     good(`A taxa de limpeza é ${C}. Qualquer dúvida, é só chamar.`);
   });
 });
+
+describe("D37 datas x decimais (parecer do GPT, 2ª rodada)", () => {
+  it("R$ 1,50 / R$ 1.50 / 1,5 / 1,2 não autorizados bloqueiam", () => {
+    bad("A taxa é R$ 1,50.");
+    bad("A taxa é R$ 1.50.");
+    bad("A taxa é R$1.5.");
+    bad("A diária custa 1,5.");
+    bad("A taxa é 1,2.");
+    bad("A taxa é 1.2 por reserva.");
+    bad("O valor é 3.10 reais.");
+  });
+  it("faixas com / ou - que não são datas reais, e moeda colada, bloqueiam", () => {
+    bad("A taxa fica 50-60 por reserva.");
+    bad("A taxa fica 150/200 por reserva.");
+    bad("A taxa é R$ 10/12.");
+    bad("A diária é R$ 5-8.");
+  });
+  it("R$ 1,50 autorizado passa", () => {
+    const f = feeFacts({
+      rawSettings: {
+        pricing_setting: {
+          listing_currency: "BRL",
+          standard_fees: [
+            {
+              fee_type: "PASS_THROUGH_CLEANING_FEE",
+              amount: 1.5,
+              amount_type: "flat",
+              charge_type: "PER_GROUP",
+              charge_period: "PER_BOOKING",
+            },
+          ],
+        },
+      },
+      syncedAt: FRESH,
+      now: NOW,
+    });
+    const v = ok(
+      emitFeeValue({
+        propertyId: P,
+        facts: f,
+        feeType: "PASS_THROUGH_CLEANING_FEE",
+        syncedAt: FRESH,
+        now: NOW,
+      }),
+    );
+    good(`A taxa de limpeza é ${v.phrase}.`, mon([v]));
+  });
+  it("datas e medidas continuam sem falso positivo", () => {
+    good("Reserva de 01/02/2027 a 05-02-2027.");
+    good("O check-in é em 20.12 e a saída em 23.12.");
+    good("Ficam 1,5 noites? Não: são 2 noites.");
+    good("O quarto 1.2 fica no térreo.");
+    good(`Em 20/12 a taxa é ${cleaning.phrase}.`);
+  });
+});
