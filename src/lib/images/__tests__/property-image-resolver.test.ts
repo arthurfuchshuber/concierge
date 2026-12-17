@@ -53,6 +53,10 @@ type World = {
   failLoad?: boolean;
   failSign?: boolean;
   signMissing?: Set<string>;
+  /** account_members: dono da conta → membros (status). */
+  members?: Array<{ owner: string; member: string; status: string }>;
+  failOwnersRpc?: boolean;
+  badOwners?: unknown;
 };
 
 function ports(world: World, log: Log = []): ImageResolverPorts {
@@ -73,6 +77,15 @@ function ports(world: World, log: Log = []): ImageResolverPorts {
       log.push(`admin:${userId}`);
       if (world.failAdminRpc) throw new Error("rpc error");
       return world.admins?.has(userId) ?? false;
+    },
+    async allowedImageOwners(propertyId) {
+      log.push(`owners:${propertyId}`);
+      if (world.failOwnersRpc) throw new Error("rpc error");
+      if (world.badOwners !== undefined) return world.badOwners as string[];
+      const owner = world.properties[propertyId]?.owner_id;
+      return (world.members ?? [])
+        .filter((m) => m.owner === owner && m.status === "active")
+        .map((m) => m.member);
     },
     async createSignedUrls(paths, ttl) {
       log.push(`sign:${ttl}:${paths.join("|")}`);
@@ -708,6 +721,168 @@ describe("O-ISO — pertencimento ao imóvel e isolamento", () => {
     expect(
       await resolvePropertyImage(req("pa", resent), "team", team(OWNER_B), ports(world())),
     ).toBeNull();
+  });
+});
+
+describe("O-PFX — pastas permitidas: dono ∪ membros ativos da conta do dono (rev 2.4)", () => {
+  const MEMBER = "membro-a";
+  const PM = prop({
+    id: "pm",
+    owner_id: OWNER_A,
+    slug: "casa-m",
+    published: true,
+    hero_image_url: canon(MEMBER, "airbnb/pm/1.jpg"),
+    gallery_images: [pub(OWNER_A, "dono.jpg"), sign("intruso", "x.jpg")],
+  });
+  const PN = prop({
+    id: "pn",
+    owner_id: OWNER_B,
+    hero_image_url: canon(MEMBER, "airbnb/pn/1.jpg"),
+  });
+  const w = (extra: Partial<World> = {}): World => ({
+    properties: { pm: PM, pn: PN },
+    members: [{ owner: OWNER_A, member: MEMBER, status: "active" }],
+    ...extra,
+  });
+  const ok = (r: unknown) => (r as { kind?: string } | null)?.kind === "signed";
+
+  it("O-PFX-01 pasta do dono → assina", async () => {
+    expect(
+      ok(
+        await resolvePropertyImage(
+          req("pm", pub(OWNER_A, "dono.jpg")),
+          "team",
+          team(OWNER_A),
+          ports(w()),
+        ),
+      ),
+    ).toBe(true);
+  });
+  it("O-PFX-02 pasta de membro ATIVO da conta do dono → assina (todas as audiências)", async () => {
+    const r = req("pm", canon(MEMBER, "airbnb/pm/1.jpg"));
+    expect(ok(await resolvePropertyImage(r, "team", team(OWNER_A), ports(w())))).toBe(true);
+    expect(
+      ok(
+        await resolvePropertyImage(r, "public_guide", callerFromGuestGuide("casa-m")!, ports(w())),
+      ),
+    ).toBe(true);
+    expect(
+      ok(
+        await resolvePropertyImage(r, "integration", callerFromMcpCredential(OWNER_A)!, ports(w())),
+      ),
+    ).toBe(true);
+    expect(
+      ok(
+        await resolvePropertyImage(
+          r,
+          "admin_panel",
+          team("adm"),
+          ports(w({ admins: new Set(["adm"]) })),
+        ),
+      ),
+    ).toBe(true);
+  });
+  it("O-PFX-03 membro não ativo (removido/pendente) → null, sem assinar", async () => {
+    for (const status of ["removed", "pending", "inactive"]) {
+      const log: Log = [];
+      const r = await resolvePropertyImage(
+        req("pm", canon(MEMBER, "airbnb/pm/1.jpg")),
+        "team",
+        team(OWNER_A),
+        ports(w({ members: [{ owner: OWNER_A, member: MEMBER, status }] }), log),
+      );
+      expect(r).toBeNull();
+      expect(signs(log)).toEqual([]);
+    }
+  });
+  it("O-PFX-04 membro ativo de OUTRA conta → null", async () => {
+    const r = await resolvePropertyImage(
+      req("pm", canon(MEMBER, "airbnb/pm/1.jpg")),
+      "team",
+      team(OWNER_A),
+      ports(w({ members: [{ owner: OWNER_B, member: MEMBER, status: "active" }] })),
+    );
+    expect(r).toBeNull();
+    expect(
+      await resolvePropertyImage(
+        req("pm", sign("intruso", "x.jpg")),
+        "team",
+        team(OWNER_A),
+        ports(w()),
+      ),
+    ).toBeNull();
+  });
+  it("O-PFX-05 lote com dois donos: a lista de um imóvel não vale para o outro", async () => {
+    const log: Log = [];
+    const r = await resolvePropertyImages(
+      [req("pm", canon(MEMBER, "airbnb/pm/1.jpg")), req("pn", canon(MEMBER, "airbnb/pn/1.jpg"))],
+      "team",
+      team("equipe"),
+      ports(w({ access: { equipe: ["pm", "pn"] } }), log),
+    );
+    expect(ok(r[0])).toBe(true);
+    expect(r[1]).toBeNull();
+    expect(signs(log)).toEqual([`sign:900:${MEMBER}/airbnb/pm/1.jpg`]);
+  });
+  it("O-PFX-06 porta com erro → null, sem assinar (erro nunca vira permissão)", async () => {
+    const log: Log = [];
+    const r = await resolvePropertyImages(
+      [
+        req("pm", canon(MEMBER, "airbnb/pm/1.jpg")),
+        req("pm", pub(OWNER_A, "dono.jpg")),
+        req("pm", EXTERNAL),
+      ],
+      "team",
+      team(OWNER_A),
+      ports(
+        w({
+          failOwnersRpc: true,
+          properties: { pm: { ...PM, gallery_images: [...PM.gallery_images, EXTERNAL] }, pn: PN },
+        }),
+        log,
+      ),
+    );
+    expect(r[0]).toBeNull();
+    expect(r[1]).toBeNull();
+    expect(r[2]?.kind).toBe("external");
+    expect(signs(log)).toEqual([]);
+  });
+  it("O-PFX-07 porta devolve valor inválido → null", async () => {
+    for (const bad of [null, "membro-a", [MEMBER, 7], [""], { 0: MEMBER }]) {
+      expect(
+        await resolvePropertyImage(
+          req("pm", canon(MEMBER, "airbnb/pm/1.jpg")),
+          "team",
+          team(OWNER_A),
+          ports(w({ badOwners: bad })),
+        ),
+      ).toBeNull();
+    }
+  });
+  it("O-PFX-08 porta consultada com o imóvel do item, uma vez por imóvel, nunca com quem pede", async () => {
+    const log: Log = [];
+    await resolvePropertyImages(
+      [
+        req("pm", canon(MEMBER, "airbnb/pm/1.jpg")),
+        req("pm", pub(OWNER_A, "dono.jpg")),
+        req("pn", canon(MEMBER, "airbnb/pn/1.jpg")),
+      ],
+      "team",
+      team("equipe"),
+      ports(w({ access: { equipe: ["pm", "pn"] } }), log),
+    );
+    expect(log.filter((l) => l.startsWith("owners:"))).toEqual(["owners:pm", "owners:pn"]);
+  });
+  it("O-PFX-09 sem referência do bucket a porta nem é consultada", async () => {
+    const log: Log = [];
+    const r = await resolvePropertyImage(
+      req("pm", EXTERNAL),
+      "team",
+      team(OWNER_A),
+      ports(w({ properties: { pm: { ...PM, gallery_images: [EXTERNAL] }, pn: PN } }), log),
+    );
+    expect(r?.kind).toBe("external");
+    expect(log.filter((l) => l.startsWith("owners:"))).toEqual([]);
   });
 });
 

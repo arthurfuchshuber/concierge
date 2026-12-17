@@ -229,6 +229,60 @@ const MUTANTES = [
     [["const issuedAt = ports.now();", "const issuedAt = Date.now();"]],
   ],
   [
+    "MH-31",
+    "reaproveita a lista de pastas do 1º imóvel para os demais do lote",
+    [
+      [
+        "        if (!ownersByProperty.has(property.id))",
+        "        if (ownersByProperty.size === 0)",
+      ],
+      [
+        "const owners = await ownersByProperty.get(property.id)!;",
+        "const owners = await [...ownersByProperty.values()][0];",
+      ],
+    ],
+  ],
+  [
+    "MH-32",
+    "erro da porta vira permissão para o prefixo pedido",
+    [
+      [
+        "const owners = await ownersByProperty.get(property.id)!;",
+        'const owners = await ownersByProperty.get(property.id)!.catch(() => new Set([parsed.path.split("/")[0]]));',
+      ],
+    ],
+  ],
+  [
+    "MH-33",
+    "aceita resposta inválida da porta",
+    [
+      [
+        'if (!Array.isArray(members) || members.some((m) => typeof m !== "string" || m.length === 0))',
+        "if (false)",
+      ],
+    ],
+  ],
+  [
+    "MH-34",
+    "volta à regra só do dono (ignora membros ativos)",
+    [
+      [
+        "return new Set<string>([property.owner_id, ...members]);",
+        "return new Set<string>([property.owner_id]);",
+      ],
+    ],
+  ],
+  [
+    "MH-35",
+    "dono não somado (depende só da porta)",
+    [
+      [
+        "return new Set<string>([property.owner_id, ...members]);",
+        "return new Set<string>([...members]);",
+      ],
+    ],
+  ],
+  [
     "MH-29",
     "volta ao congelamento raso e à leitura do objeto entregue (comportamento anterior)",
     [

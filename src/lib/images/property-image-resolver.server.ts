@@ -1,8 +1,8 @@
 /**
  * H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).
  *
- * Contrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.3 (branch auditoria/h5-2-contrato).
- * Oráculo:  auditoria/h5/ORACULO-H5-2.md rev 2.
+ * Contrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.4 (branch auditoria/h5-2-contrato).
+ * Oráculo:  auditoria/h5/ORACULO-H5-2.md rev 3.
  *
  * Regras centrais:
  * - quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver
@@ -10,7 +10,8 @@
  *   `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);
  * - a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos
  *   de itens já autorizados;
- * - o caminho tem de começar pelo `owner_id` atual do imóvel E a referência tem de estar nas
+ * - o caminho tem de começar pela pasta do dono atual do imóvel OU de membro ATIVO da conta dele
+ *   (porta `allowedImageOwners`, por imóvel, erro = null) E a referência tem de estar nas
  *   colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);
  * - qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;
  * - `og_image` é rejeitada neste PR (a rota OG terá PR próprio).
@@ -116,6 +117,12 @@ export type ImageResolverPorts = {
   userCanAccessProperty(userId: string, propertyId: string): Promise<boolean>;
   /** RPC has_role(admin), consultada a cada chamada. Deve lançar em erro. */
   hasAdminRole(userId: string): Promise<boolean>;
+  /**
+   * Contrato rev 2.4 (A1): usuários cujas pastas podem guardar fotos deste imóvel = membros com
+   * `status = 'active'` da conta do DONO do imóvel (o dono é somado pelo resolvedor). Só servidor,
+   * consultada no momento da leitura e por imóvel. Deve lançar em erro.
+   */
+  allowedImageOwners(propertyId: string): Promise<readonly string[]>;
   /** createSignedUrls do bucket property-images. Deve lançar em erro geral. */
   createSignedUrls(paths: string[], ttlSeconds: number): Promise<SignedUrlResult[]>;
   /** Relógio injetável (ms). */
@@ -240,6 +247,20 @@ const SUPPORTED: ReadonlySet<ImageAudience> = new Set([
   "integration",
 ]);
 
+/**
+ * Pastas permitidas para as fotos DESTE imóvel: dono ∪ membros ativos da conta do dono (rev 2.4).
+ * Resposta inválida da porta lança (o item fica null); a lista nunca vem do chamador.
+ */
+async function allowedOwners(
+  property: PropertyImageRecord,
+  ports: ImageResolverPorts,
+): Promise<ReadonlySet<string>> {
+  const members = await ports.allowedImageOwners(property.id);
+  if (!Array.isArray(members) || members.some((m) => typeof m !== "string" || m.length === 0))
+    throw new Error("allowedImageOwners: resposta inválida");
+  return new Set<string>([property.owner_id, ...members]);
+}
+
 /** Autoriza o chamador para o imóvel na audiência. Erro de RPC propaga (o chamador converte em null). */
 async function authorize(
   audience: ImageAudience,
@@ -297,6 +318,7 @@ export async function resolvePropertyImages(
 
   const properties = new Map<string, Promise<PropertyImageRecord | null>>();
   const authorizations = new Map<string, Promise<boolean>>();
+  const ownersByProperty = new Map<string, Promise<ReadonlySet<string>>>();
   const pending: Pending[] = [];
 
   for (let index = 0; index < requests.length; index++) {
@@ -313,7 +335,10 @@ export async function resolvePropertyImages(
       if (!(await authorizations.get(req.propertyId)!)) continue;
       if (!referenceBelongsToProperty(parsed, property, ports.supabaseOrigin)) continue;
       if (parsed.kind === "storage") {
-        if (parsed.path.split("/")[0] !== property.owner_id) continue;
+        if (!ownersByProperty.has(property.id))
+          ownersByProperty.set(property.id, allowedOwners(property, ports));
+        const owners = await ownersByProperty.get(property.id)!;
+        if (!owners.has(parsed.path.split("/")[0])) continue;
         pending.push({ index, path: parsed.path });
       } else {
         results[index] = { url: parsed.url, expiresAt: null, kind: parsed.kind };
