@@ -135,7 +135,7 @@ describe("O-PERF: autorização da capa (imóveis com imagem)", () => {
   });
 });
 
-describe("O-PERF-prop: o que o leitor mostra ⊆ o que a capa autoriza (com imagem)", () => {
+describe("O-PERF-prop (visibilidade do leitor = FIXTURE MANUAL espelhando visiblePropertyIds, não o leitor real): o que o leitor mostra ⊆ o que a capa autoriza (com imagem)", () => {
   /** Regra de visibilidade do leitor (visiblePropertyIds), por perfil. */
   const visibleToReader: Array<[string, string, string[]]> = [
     ["titular", OWNER, [A1, A2, A3]],
