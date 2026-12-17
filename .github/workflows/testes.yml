@@ -9,13 +9,24 @@
 #       falha logo no início, sem escrever nada;
 #     * mexem só no arquivo gerado; mudança só de `GENERATED_AT` é descartada (sem commit vazio nem PR duplicado);
 #     * nunca fazem merge nem publicam nada.
+# M4.P3 (17/12/2026), preparação da proteção da `main` (PR + checks `testes` e `testes-banco` obrigatórios):
+#   - Ramo do Lovable (`lovable-sync` ou `lovable-sync-<data>`, onde o Lovable empurra quando a `main` recusa o push):
+#     roda os testes no HEAD empurrado, com a base de conhecimento regenerada SÓ no espaço de trabalho (nenhum commit
+#     no ramo do Lovable: um commit nosso faria o Lovable abrir outro ramo), e abre o PR ramo -> `main` se não houver
+#     (nunca mergeia; o merge é por merge commit). Falha de criação do PR falha o job, sem caminho alternativo.
+#   - Commit do bot (GITHUB_TOKEN) não dispara execução nova: depois do commit de regeneração no ramo do PR e depois de
+#     abrir/atualizar o PR automático, o bot dispara `workflow_dispatch` deste workflow no ramo (a exceção documentada),
+#     para os checks existirem no último HEAD.
+#   - Execução manual fora da `main`: só testes (o job da `main` fica pulado). Execução manual ou push em ramo do
+#     Lovable confere no fim que o SHA testado ainda é o HEAD do ramo; se não for, falha (o HEAD novo tem a própria
+#     execução).
 # A instalação não usa o package-lock.json: parte dele aponta para o cache privado do Lovable, inacessível fora de lá.
 # Executores hospedados padrão em repositório público: sem custo.
 name: Testes
 
 on:
   push:
-    branches: [main]
+    branches: [main, lovable-sync, "lovable-sync-*"]
   pull_request:
   workflow_dispatch:
 
@@ -37,10 +48,13 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: write
     outputs:
       sha: ${{ steps.publicar.outputs.sha }}
     env:
       MESMO_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      RAMO: ${{ github.event.pull_request.head.ref }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -75,22 +89,30 @@ jobs:
           if [ "$MESMO_REPO" != "true" ]; then
             echo "::warning::Pull request de fork: rode \`npm run conhecimento\` e versione $ARQUIVO."; exit 0
           fi
+          case "$RAMO" in
+            lovable-sync|lovable-sync-*)
+              # Ramo do Lovable: sem commit nosso. Os testes regeneram no espaço de trabalho; a `main` recebe a
+              # regeneração depois do merge, pelo PR automático.
+              echo "::notice::Ramo do Lovable: base de conhecimento regenerada só para os testes."; exit 0 ;;
+          esac
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$ARQUIVO"
           git commit -m "chore(conhecimento): regenera $ARQUIVO a partir das fontes"
-          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+          git push origin "HEAD:$RAMO"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # O push do bot não dispara execução: os checks do novo HEAD vêm desta execução manual.
+          gh workflow run testes.yml --repo "${{ github.repository }}" --ref "$RAMO"
 
   # Push na main ou execução manual na main: proposta por pull request, nunca commit direto.
   conhecimento-main:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
-      issues: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       RAMO_AUTO: automacao/conhecimento-sistema
@@ -138,9 +160,37 @@ jobs:
             "Só este arquivo muda. Revise e faça o merge; nada é mergeado nem publicado sozinho." > /tmp/corpo.md
           if gh pr view "$RAMO_AUTO" --json state --jq .state 2>/dev/null | grep -q OPEN; then
             gh pr edit "$RAMO_AUTO" --body-file /tmp/corpo.md
-          elif ! gh pr create --base "${{ github.event.repository.default_branch }}" --head "$RAMO_AUTO" \
+          elif ! gh pr create --base main --head "$RAMO_AUTO" \
                  --title "Base de conhecimento do Assistente regenerada" --body-file /tmp/corpo.md; then
-            gh issue create --title "Base de conhecimento do Assistente: regeneração no ramo $RAMO_AUTO" --body-file /tmp/corpo.md
+            echo "::error::Não foi possível abrir o PR automático. Ligue em Settings > Actions > General > Workflow permissions a opção 'Allow GitHub Actions to create and approve pull requests'."
+            exit 1
+          fi
+          # PR aberto pelo bot não dispara execução: os checks do HEAD do ramo vêm desta execução manual.
+          gh workflow run testes.yml --repo "${{ github.repository }}" --ref "$RAMO_AUTO"
+
+  # Push do Lovable no ramo de contingência: abre o PR para a `main` (nunca mergeia).
+  lovable-pr:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/lovable-sync' || startsWith(github.ref, 'refs/heads/lovable-sync-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RAMO: ${{ github.ref_name }}
+    steps:
+      - name: Abrir o PR do ramo do Lovable
+        run: |
+          set -euo pipefail
+          aberto=$(gh pr list --repo "${{ github.repository }}" --head "$RAMO" --base main --state open --json number --jq 'length')
+          if [ "$aberto" != "0" ]; then echo "PR já aberto para $RAMO."; exit 0; fi
+          printf '%s\n\n%s\n' \
+            "Alterações do Lovable que a \`main\` protegida recusou (ramo \`$RAMO\`)." \
+            "Integrar só com MERGE COMMIT (nunca squash/rebase: os rascunhos do Lovable dependem dos commits originais), depois dos checks \`testes\` e \`testes-banco\` verdes no último HEAD." > /tmp/corpo.md
+          if ! gh pr create --repo "${{ github.repository }}" --base main --head "$RAMO" \
+                 --title "Lovable: alterações do ramo $RAMO" --body-file /tmp/corpo.md; then
+            echo "::error::Não foi possível abrir o PR do ramo do Lovable. Ligue em Settings > Actions > General > Workflow permissions a opção 'Allow GitHub Actions to create and approve pull requests'."
+            exit 1
           fi
 
   testes:
@@ -148,6 +198,8 @@ jobs:
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      RAMO_TESTADO: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -157,10 +209,26 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+      - name: SHA testado
+        run: echo "Testando $(git rev-parse HEAD) (ramo $RAMO_TESTADO, evento ${{ github.event_name }})."
+      - name: Base de conhecimento regenerada só no espaço de trabalho (ramo do Lovable)
+        if: startsWith(env.RAMO_TESTADO, 'lovable-sync')
+        run: node scripts/extract-system-knowledge.mjs
       - name: Instalar dependências
         run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
       - name: Suíte inteira
         run: npx vitest run
+      - name: O SHA testado ainda é o HEAD do ramo
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main')
+        run: |
+          set -euo pipefail
+          testado=$(git rev-parse HEAD)
+          atual=$(git ls-remote "https://github.com/${{ github.repository }}.git" "refs/heads/$RAMO_TESTADO" | cut -f1)
+          echo "SHA testado: $testado; HEAD atual de $RAMO_TESTADO: $atual"
+          if [ "$atual" != "$testado" ]; then
+            echo "::error::O ramo andou durante a execução; este resultado não vale para o HEAD atual (ele tem a própria execução)."
+            exit 1
+          fi
 
   testes-banco:
     needs: [conhecimento-pr, conhecimento-main]
@@ -170,6 +238,7 @@ jobs:
     timeout-minutes: 15
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
+      RAMO_TESTADO: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -179,6 +248,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+      - name: SHA testado
+        run: echo "Testando $(git rev-parse HEAD) (ramo $RAMO_TESTADO, evento ${{ github.event_name }})."
+      - name: Base de conhecimento regenerada só no espaço de trabalho (ramo do Lovable)
+        if: startsWith(env.RAMO_TESTADO, 'lovable-sync')
+        run: node scripts/extract-system-knowledge.mjs
       - name: Preparar o PostgreSQL 16
         run: |
           set -euo pipefail
@@ -191,3 +265,14 @@ jobs:
         run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
       - name: Suíte com Postgres real
         run: npx vitest run -c vitest.db.config.ts
+      - name: O SHA testado ainda é o HEAD do ramo
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main')
+        run: |
+          set -euo pipefail
+          testado=$(git rev-parse HEAD)
+          atual=$(git ls-remote "https://github.com/${{ github.repository }}.git" "refs/heads/$RAMO_TESTADO" | cut -f1)
+          echo "SHA testado: $testado; HEAD atual de $RAMO_TESTADO: $atual"
+          if [ "$atual" != "$testado" ]; then
+            echo "::error::O ramo andou durante a execução; este resultado não vale para o HEAD atual (ele tem a própria execução)."
+            exit 1
+          fi
