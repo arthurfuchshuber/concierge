@@ -607,6 +607,7 @@ normal; expirada = conversa normal. Não é resolver aumentando a janela (pedido
 - `ctx:calendario_ocupacao`: tipo `outra_reserva_do_mesmo_hospede` (dele, não colada); `datas_citadas[].noite_do_proprio_hospede` só quando todas as faixas que cobrem a noite são encadeadas. A noite continua `ocupada`; nada vira disponível.
 - Oráculo: `__tests__/m7573-titularidade-calendario.test.ts` (S01–S23; S14 = suíte existente sem mudança de expectativa).
 
+<<<<<<< HEAD
 ## M7.5.7.5 · GUEST-CONVERSATION-CONTINUITY (17/12/2026, contrato sem mudança de comportamento)
 
 Continuidade = preservar e reconstruir o contexto relevante quando há relação SEGURA entre os registros; não é fundir conversas porque "parecem do mesmo hóspede". Só Guest AI. Sem memória global por hóspede, sem nova camada de identidade, sem migration.
@@ -621,3 +622,16 @@ Continuidade = preservar e reconstruir o contexto relevante quando há relação
 - Critérios do GPT consolidados: F3.6, F4.6, F4.9, F6.2–F6.11.
 - Oráculo: `m7575-continuidade-conversa.test.ts` (C1–C5: consulta de irmãs, sem reserva, falha, escopo, fail-closed); cobertura existente referenciada no cabeçalho do teste.
 - Indicadores (conferência semanal sem custo, item 7 da ROTINA.md, que é arquivo do projeto fora deste repositório, não deste PR): reservas com mais de uma conversa e quantas unidas pelo Chat Central (esperado: todas); consultas sem reserva cujo mesmo fio tenha conversa de reserva separada (esperado 0; qualquer caso investiga, sem associação automática). Linha de base 30 d até 17/12: 8 reservas multi-conversa, 8 unidas; 0 consultas com fio de reserva separado; 12 consultas viraram reserva na mesma conversa.
+=======
+## M7.5.7.4 · GUEST-UX-REPETITION (17/12/2026, contrato sem mudança de comportamento)
+
+Consolida mecanismos que já existem; não cria regra nova nem frase pronta, e vale só para a Guest AI.
+- **Consultar antes de perguntar e reutilizar**: o prompt manda perguntar só o indispensável e nunca o que o contexto ou o histórico já respondem. Fatos que dispensam pergunta: `ctx:card_entrada`/`ctx:card_saida` (previsão e quem informou), `ctx:consulta_periodo`/`ctx:consulta_hospedes`, perfil do hóspede recorrente, `<ja_enviadas_apos_a_atual>`.
+- **Esclarecer só em conflito**: pedir esclarecimento quando a informação for conflitante, ambígua ou insuficiente ("se não der para saber, pergunte").
+- **Isolamento de reserva**: atende só a reserva desta conversa; outra reserva é contexto, nunca autoridade (subtema 1).
+- **Continuidade**: pendência com validade retoma o assunto sem repetir saudação, nome e pergunta (M7.5.4); a conversa da reserva emendada entra no contexto (subtema 1).
+- **Cumprimento e fecho**: cumprimenta quando o hóspede cumprimenta ou há retomada; em conversa ativa, sem saudação nova a cada turno; sem bordões de fecho (persona `no_support_catchphrases`).
+- **Não é repetição indevida**: pergunta-chave de diagnóstico em etapas; cortesia em outro dia ou contexto; pergunta para resolver conflito ou ambiguidade; assunto novo; retomada legítima após interrupção.
+- Oráculo de regressão: `prompt-principios.test.ts` (bloco M7.5.7.4, três superfícies) e `b21-composer.test.ts` (R01, previsão no `ctx:card_entrada`); cobertura existente: `m75-pendencia-validade.test.ts`, `m7571-continuidade-reservas.test.ts`.
+- Indicadores (numerador, denominador, janela, critério de reabertura): conferência semanal sem custo, item 6 (`/mnt/project-files/hardening/conferencia-semanal/ROTINA.md`). Linha de base 30 d até 17/12: saudação indevida em conversa ativa 2,9% (4 de 137 mensagens elegíveis, todas antes da M7.5.4; uma delas é a resposta da decisão humana com 1 clique do caso L., não um turno livre da Guest AI), pergunta operacional repetida após resposta 0.
+>>>>>>> origin/main

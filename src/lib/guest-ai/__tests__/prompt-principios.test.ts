@@ -299,3 +299,39 @@ describe("M7.5.7.3 S23: titularidade do calendário no prompt (três superfície
     });
   }
 });
+
+/**
+ * M7.5.7.4 GUEST-UX-REPETITION (17/12/2026): oráculo de REGRESSÃO, sem mudança de comportamento. Trava no prompt os
+ * princípios que já cobrem a repetição (contrato no AGENTS.md da Guest AI). Cobertura existente referenciada, não
+ * copiada: pendência retomada = m75-pendencia-validade.test.ts; reserva emendada e outra reserva =
+ * m7571-continuidade-reservas.test.ts; chegada já informada como fato = b21-composer.test.ts (R01).
+ */
+describe("M7.5.7.4 GUEST-UX-REPETITION: princípios que evitam repetição (três superfícies)", () => {
+  for (const s of SURFACES) {
+    it(`${s}: consulta ao histórico, reutilização, esclarecimento só em conflito, isolamento e cumprimento`, () => {
+      const p = buildSystemPrompt(s);
+      // R02 consultar antes de perguntar / reutilizar o que já foi dito
+      expect(p).toMatch(/Pergunte só o indispensável, uma coisa por vez, e nunca o que o contexto ou o histórico já respondem/);
+      // R03 consulta: período e hóspedes conhecidos
+      expect(p).toMatch(/nunca peça, confirme nem repita datas ou número de pessoas/);
+      // R04 perfil recorrente
+      expect(p).toMatch(/preferências respeitadas sem perguntar de novo/);
+      // R05 já enviado depois da mensagem atual; R10 esclarecer só quando não der para saber
+      expect(p).toMatch(/<ja_enviadas_apos_a_atual> é o que o hóspede já recebeu depois da mensagem atual: não repita/);
+      expect(p).toMatch(/sem refazer o que foi tratado; se não der para saber, pergunte/);
+      // R06/R07 cumprimento: responde ao cumprimento; conversa ativa sem saudação nova; pendência sem novo cumprimento
+      expect(p).toMatch(/quando o hóspede abre com saudação .* comece com um cumprimento breve/);
+      expect(p).toMatch(/Em conversa ativa, sem saudação nova a cada turno/);
+      expect(p).toMatch(/com ctx:pendencia_aberta .* sem novo cumprimento e sem o nome/);
+      // R09 diagnóstico em etapas é legítimo (não é repetição)
+      expect(p).toMatch(/uma pergunta-chave quando o bloqueio não está claro, depois um passo por vez/);
+      // R12 isolamento de reserva
+      expect(p).toMatch(/você atende só a reserva desta conversa/);
+      // R13 previsão informada pelo hóspede: agradecer sem repetir
+      expect(p).toMatch(/Previsão de chegada ou de saída informada pelo próprio hóspede: agradeça em uma frase e pare \(sem repetir o horário/);
+    });
+  }
+  it("fechos de cortesia repetidos: a persona proíbe bordões como 'estou à disposição'", () => {
+    expect(renderPersona(GUEST_PERSONA)).toMatch(/Sem bordões, frases de efeito, clichês de SAC/);
+  });
+});

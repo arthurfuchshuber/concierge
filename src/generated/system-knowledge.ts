@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T12:38:54.852Z";
+export const GENERATED_AT = "2026-12-17T12:45:39.300Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -571,6 +571,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-pricing-align.server.ts",
     "audience": [],
     "content_hash": "8df2d27fa5953d0d99a16998e9399fef"
+  },
+  {
+    "doc_key": "rule:allowedOwners",
+    "kind": "rule",
+    "title": "Regra — allowedOwners",
+    "content": "Pastas permitidas para as fotos DESTE imóvel: dono ∪ membros ativos da conta do dono (rev 2.4).\nResposta inválida da porta lança (o item fica null); a lista nunca vem do chamador.",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "644aed548983292a9000931c49d47954"
   },
   {
     "doc_key": "rule:allowedWindowPhrase",
@@ -3870,10 +3879,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ImageAudience",
     "kind": "rule",
     "title": "Regra — ImageAudience",
-    "content": "H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).\n\nContrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.3 (branch auditoria/h5-2-contrato).\nOráculo: auditoria/h5/ORACULO-H5-2.md rev 2.\n\nRegras centrais:\n- quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver\n sido criado pelas fábricas `callerFromSession`, `callerFromGuestGuide` ou\n `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);\n- a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos\n de itens já autorizados;\n- o caminho tem de começar pelo `owner_id` atual do imóvel E a referência tem de estar nas\n colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);\n- qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;\n- `og_image` é rejeitada neste PR (a rota OG terá PR próprio).",
+    "content": "H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).\n\nContrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.4 (branch auditoria/h5-2-contrato).\nOráculo: auditoria/h5/ORACULO-H5-2.md rev 3.\n\nRegras centrais:\n- quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver\n sido criado pelas fábricas `callerFromSession`, `callerFromGuestGuide` ou\n `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);\n- a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos\n de itens já autorizados;\n- o caminho tem de começar pela pasta do dono atual do imóvel OU de membro ATIVO da conta dele\n (porta `allowedImageOwners`, por imóvel, erro = null) E a referência tem de estar nas\n colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);\n- qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;\n- `og_image` é rejeitada neste PR (a rota OG terá PR próprio).",
     "source_path": "src/lib/images/property-image-resolver.server.ts",
     "audience": [],
-    "content_hash": "fdb5415a3333930039e49f1063c772fc"
+    "content_hash": "9942c2bf74937d4c25dac6b65e5a0bb3"
   },
   {
     "doc_key": "rule:ImageFormat",
