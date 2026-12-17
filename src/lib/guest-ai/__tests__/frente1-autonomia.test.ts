@@ -203,7 +203,7 @@ describe("B · chegada tardia com acesso autônomo nunca é encaminhada (Pilar 4
       REQ,
       slotDeps({ generate: async () => stored({ text: "ok", formalChangeRequests: ["other_conditions", "dates"] }), openDecision }) as never,
     );
-    expect(r).toEqual({ reply: "ok", handoff: true, handoffReason: "Pedido de alteração formal: datas", handoffUrgency: "normal" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply: "ok", handoff: true, handoffReason: "Pedido de alteração formal: datas", handoffUrgency: "normal" });  // A3: rastro conferido no oráculo m7572-a3
   });
 });
 
@@ -236,7 +236,7 @@ describe("D · pedido real de alteração ou cancelamento: fatos, caminho no app
       "Pela política da sua reserva, o cancelamento sem custo vale até 10/12. Se decidir seguir, é pelo aplicativo, em Viagens, na reserva, em Alterar ou cancelar.";
     const openDecision = vi.fn(async () => ({ opened: false, code: "not_an_exception" }));
     const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored({ text: reply, formalChangeRequests: ["cancellation"] }), openDecision }) as never);
-    expect(r).toEqual({ reply, handoff: true, handoffReason: "Pedido de alteração formal: cancelamento", handoffUrgency: "normal" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply, handoff: true, handoffReason: "Pedido de alteração formal: cancelamento", handoffUrgency: "normal" });  // A3: rastro conferido no oráculo m7572-a3
   });
 
   it("não reembolsável ⇒ a resposta diz que nenhuma alternativa é possível e a equipe é notificada", async () => {

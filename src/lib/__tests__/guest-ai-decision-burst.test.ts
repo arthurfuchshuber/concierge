@@ -148,7 +148,7 @@ describe("slot · fallback determinístico (sem modelo)", () => {
       base({ generate: () => new Promise(() => {}), generationTimeoutMs: 20, openDecision }) as never,
     );
     expect(openDecision).toHaveBeenCalledWith(expect.objectContaining({ formalChangeRequests: ["late_checkout", "early_checkin"] }));
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · pedido de exceção", handoffUrgency: "high" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · pedido de exceção", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
   });
   it("geração que falha (erro/resultado inválido) ⇒ mesmo fallback", async () => {
     for (const generate of [async () => { throw new Error("gateway"); }, async () => ({ status: "failed" })]) {

@@ -28,14 +28,14 @@ describe("mensagem mista: comodidade + late check-out", () => {
     const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · late check-out às 14h" }));
     const r = await requestGuestAiReply(REQ, deps({ generate: async () => stored(), openDecision }) as never);
     expect(openDecision).toHaveBeenCalledTimes(1);
-    expect(r).toEqual({ reply: MODEL_TEXT, handoff: true, handoffReason: "Decisão pendente · late check-out às 14h", handoffUrgency: "high" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply: MODEL_TEXT, handoff: true, handoffReason: "Decisão pendente · late check-out às 14h", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
     expect(r?.reply).toMatch(/220V/);
   });
 
   it("sem texto do modelo ⇒ encaminhamento silencioso: nenhum texto fixo ao hóspede (diretiva 11/11/2026, caso Ary)", async () => {
     const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · late check-out às 14h" }));
     const r = await requestGuestAiReply(REQ, deps({ generate: async () => stored({ text: null }), openDecision }) as never);
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · late check-out às 14h", handoffUrgency: "high" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · late check-out às 14h", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
   });
 
   it("virada no mesmo dia: nada a decidir; o texto do modelo segue e a equipe só é avisada (urgência normal)", async () => {

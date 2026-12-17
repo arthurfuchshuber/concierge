@@ -844,6 +844,37 @@ async function waitForBookingLink(admin: any, convId: string, threadId: string, 
   }
 }
 
+/** M7.5.7.2 A3: rastro do pedido formal deste turno (só INSERT; nunca lança nem muda a decisão). */
+async function auditFormalChange(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  admin: any,
+  p: AirbnbAiTurn,
+  ai: import("@/lib/guest-ai/slot.server").GuestAiReply | null,
+  o: {
+    barred: boolean;
+    plan: import("@/lib/handoff-alert").HandoffAlertPlan | null;
+    push: import("@/lib/audit/formal-change-handoff").PushAttempt;
+  },
+): Promise<void> {
+  if (!ai?.formalChange) return;
+  try {
+    const { auditFormalChangeTurn } = await import("@/lib/audit/formal-change-handoff.server");
+    await auditFormalChangeTurn(admin, {
+      channel: "airbnb",
+      tenantId: p.ownerId,
+      propertyId: p.propertyId,
+      conversationId: p.convId,
+      messageId: p.guestMessageId,
+      reply: ai,
+      barred: o.barred,
+      plan: o.plan,
+      push: o.push,
+    });
+  } catch (e) {
+    console.warn("[a3-audit] falhou chamada", e instanceof Error ? e.name : "erro");
+  }
+}
+
 export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean } = {}): Promise<void> {
   const guestRow = { id: p.guestMessageId, created_at: p.guestCreatedAt };
   // ─── MENSAGEM QUE CHEGA ANTES DA RESERVA (17/11/2026, caso Simone; antes, Karen): na reserva instantânea a
@@ -880,6 +911,8 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
   if (barrier.abort && HUMAN_BARRIER_REASONS.has(barrier.reason)) {
     // Há (ou houve) um humano na conversa: nada de resposta, nenhuma troca de status/pausa e nenhum push duplicado.
     console.log("[channex-messages] resposta da IA descartada: humano na conversa", barrier.reason, p.convId);
+    // M7.5.7.2 A3: pedido formal barrado por humano também deixa rastro (antes do retorno; nunca lança)
+    await auditFormalChange(admin, p, ai, { barred: true, plan: null, push: { kind: "not_attempted" } });
     return;
   }
   const unknownState = barrier.abort && barrier.reason === "unknown_state";
@@ -893,10 +926,11 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
     // problema diferente ou urgência maior ⇒ avisa. Nunca rebaixa uma conversa que um atendente acabou de assumir.
     const { applyHandoffAlert } = await import("@/lib/handoff-alert");
     const plan = await applyHandoffAlert(admin, { conversationId: p.convId, reason, urgency, excludeAssigned: true });
+    let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = { kind: "not_attempted" };
     if (plan.push) try {
       const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
       const userIds = await getPropertyNotifiableUsers(admin, p.propertyId);
-      await sendHandoffPush(admin, {
+      const sent = await sendHandoffPush(admin, {
         userIds,
         conversationId: p.convId,
         propertyName: p.propertyName,
@@ -906,9 +940,12 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
         reason,
         urgency: plan.urgency,
       });
+      pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
     } catch (e) {
+      pushAttempt = { kind: "threw" };
       console.error("[channex-messages] push de handoff falhou", e);
     }
+    await auditFormalChange(admin, p, ai, { barred: false, plan, push: pushAttempt });
   }
   if (barrier.abort) return; // hóspede escreveu de novo, outro turno já respondeu ou estado incerto: não entrega
   const finalReply = (ai?.reply ?? "").trim();

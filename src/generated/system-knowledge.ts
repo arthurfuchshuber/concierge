@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T10:36:14.067Z";
+export const GENERATED_AT = "2026-12-17T11:09:01.706Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -895,6 +895,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/manual-blocks.functions.ts",
     "audience": [],
     "content_hash": "bb23f6268c22bf95ead0030fa243bb3c"
+  },
+  {
+    "doc_key": "rule:auditFormalChangeTurn",
+    "kind": "rule",
+    "title": "Regra — auditFormalChangeTurn",
+    "content": "Ponto único dos canais: monta e grava o evento do turno, se houver pedido formal encaminhado. Nunca lança e não\ndevolve nada que o canal use para decidir (a decisão já foi tomada).",
+    "source_path": "src/lib/audit/formal-change-handoff.server.ts",
+    "audience": [],
+    "content_hash": "823526ff5e0f6919767b6d997ca4c9ca"
   },
   {
     "doc_key": "rule:auditLedger",
@@ -3307,6 +3316,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-order.ts",
     "audience": [],
     "content_hash": "b42d5ffdaaedb982eed8e393fa86a624"
+  },
+  {
+    "doc_key": "rule:FORMAL_CHANGE_EVENT_TYPE",
+    "kind": "rule",
+    "title": "Regra — FORMAL_CHANGE_EVENT_TYPE",
+    "content": "M7.5.7.2 A3 · rastro individual de cada encaminhamento de pedido formal (alteração/cancelamento) — parte pura.\n\nUm evento `guest_ai.formal_change_handoff` em `ai_system_events` por mensagem do hóspede que gerou encaminhamento\ncom tipos formais. Registra O QUE o sistema fez (tipos, origens, desfecho real do canal, push), nunca texto.\nContrato do GPT (17/12/2026, 2 rodadas): lista fechada validada em runtime (o banco não tem CHECK), metadata\nconstruída como objeto NOVO só com campos permitidos, `result` = falha técnica (nunca a barreira ou o assumido),\nprimeiro desfecho terminal prevalece (sem atualização). A auditoria não decide nada: é montada depois da decisão.",
+    "source_path": "src/lib/audit/formal-change-handoff.ts",
+    "audience": [],
+    "content_hash": "a63e6a5a630f72f865bbda480e91b16c"
   },
   {
     "doc_key": "rule:freeProperties",
@@ -9150,6 +9168,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5eccbe5fbb591ffefc1ba818481afcd1"
   },
   {
+    "doc_key": "rule:src/lib/audit/formal-change-handoff.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em formal-change-handoff.server.ts",
+    "content": "M7.5.7.2 A3 · gravador do rastro de encaminhamento de pedido formal (`ai_system_events`).\n\nSó INSERT (imutabilidade operacional por privilégio e disciplina de escrita: nenhum update/delete/upsert aqui; o\nservice_role ainda pode alterar a tabela, limitação conhecida). Lê o `{ error }` do supabase-js, que não lança:\numa recusa do banco nunca passa por gravada. Nunca lança: a auditoria não derruba a entrega, o encaminhamento nem\no push. Idempotência de melhor esforço por (`entity_id`, `event_type`): o primeiro desfecho terminal prevalece;\num reprocesso com outro desfecho só vai ao log técnico. Logs com enumerações e ids, nunca texto do hóspede.",
+    "source_path": "src/lib/audit/formal-change-handoff.server.ts",
+    "audience": [],
+    "content_hash": "9c8906e8afefd36fb453aa12b4c6526c"
+  },
+  {
     "doc_key": "rule:src/lib/audit/platform.server.ts:0",
     "kind": "rule",
     "title": "Regra em platform.server.ts",
@@ -10617,7 +10644,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:24169",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2168",
+    "kind": "rule",
+    "title": "Regra em slot.server.ts",
+    "content": "M7.5.7.2 A3: só dado estruturado para o rastro do canal (tipos formais finais e origens que contribuíram).\nPresente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.",
+    "source_path": "src/lib/guest-ai/slot.server.ts",
+    "audience": [],
+    "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:26307",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -10626,7 +10662,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:7240",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:8448",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -11317,6 +11353,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/handoff-alert.ts",
     "audience": [],
     "content_hash": "d4415f028f921d966f29580d0a9a76d4"
+  },
+  {
+    "doc_key": "rule:src/lib/handoff-alert.ts:2521",
+    "kind": "rule",
+    "title": "Regra em handoff-alert.ts",
+    "content": "Só em `applyHandoffAlert` (M7.5.7.2 A3, aditivo): o que a gravação fez de fato. `gravado` = linha atualizada;\n`assumido_sem_gravar` = conversa já assumida (`excludeAssigned`); falhas = não comprovado.",
+    "source_path": "src/lib/handoff-alert.ts",
+    "audience": [],
+    "content_hash": "e1a68a44885fa8c1fee72b68a0cd27a4"
   },
   {
     "doc_key": "rule:src/lib/handoff-authz.server.ts:0",
