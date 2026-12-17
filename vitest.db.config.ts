@@ -7,7 +7,7 @@ import path from "node:path";
  * Rodar: npx vitest run -c vitest.db.config.ts
  *
  * CI (M4.P2, 17/12/2026): o job `testes-banco` de .github/workflows/testes.yml roda esta suíte na `main` e em todo
- * pull request, com o PostgreSQL 16 que já vem no executor (PG_BIN=/usr/lib/postgresql/16/bin). Ela não baixa
+ * pull request, com o PostgreSQL 16 (instalado pelo apt se faltar; PG_BIN=/usr/lib/postgresql/16/bin). Ela não baixa
  * Postgres sozinha: fora da CI, defina PG_BIN ou instale o 16 nesse caminho.
  */
 export default defineConfig({

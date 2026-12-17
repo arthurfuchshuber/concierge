@@ -1,6 +1,6 @@
 # M4.P2 (17/12/2026): CI de testes na `main` e em todo pull request.
 # - testes: a suíte inteira (`vitest run`, ~2 min) numa instalação limpa.
-# - testes-banco: a suíte com Postgres real (`vitest.db.config.ts`), usando o PostgreSQL 16 que já vem no executor.
+# - testes-banco: a suíte com Postgres real (`vitest.db.config.ts`), com o PostgreSQL 16 (instalado pelo apt se faltar).
 # - conhecimento: mantém `src/generated/system-knowledge.ts` em dia com as fontes (guarda da M4.P6):
 #     * em pull request do próprio repositório, regenera e, se o conteúdo mudou, faz commit no próprio ramo do PR;
 #     * em push na `main` (inclusive commits do Lovable), regenera e, se mudou, abre ou atualiza UM pull request
@@ -130,6 +130,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+      - name: Preparar o PostgreSQL 16
+        run: |
+          set -euo pipefail
+          if [ ! -x "$PG_BIN/initdb" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-16
+          fi
+          "$PG_BIN/initdb" --version
       - name: Instalar dependências
         run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
       - name: Suíte com Postgres real
