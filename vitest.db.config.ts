@@ -6,9 +6,9 @@ import path from "node:path";
  * Fora da suíte padrão (vitest.config.ts só inclui src/**): exige initdb/pg_ctl/psql instalados.
  * Rodar: npx vitest run -c vitest.db.config.ts
  *
- * CI (07/12/2026): NENHUM workflow do repositório roda esta suíte (o único em .github/workflows é
- * ai-price-catalog.yml, e nenhum roda vitest). Ela depende de binários do PostgreSQL (PG_BIN ou
- * /usr/lib/postgresql/16/bin) e não baixa Postgres sozinha: hoje só há execução local, sem aprovação de CI.
+ * CI (M4.P2, 17/12/2026): o job `testes-banco` de .github/workflows/testes.yml roda esta suíte na `main` e em todo
+ * pull request, com o PostgreSQL 16 (instalado pelo apt se faltar; PG_BIN=/usr/lib/postgresql/16/bin). Ela não baixa
+ * Postgres sozinha: fora da CI, defina PG_BIN ou instale o 16 nesse caminho.
  */
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },

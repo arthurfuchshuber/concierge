@@ -23,7 +23,8 @@ function fakeCtx(rows: Record<string, Row>, error = false): AssistantToolContext
       }),
     }),
   };
-  return { supabase, userId: "u1" } as unknown as AssistantToolContext;
+  // escopo do turno = imóveis da conta fixada (aqui, os que o banco falso conhece)
+  return { supabase, userId: "u1", propertyIds: Object.keys(rows) } as unknown as AssistantToolContext;
 }
 const tool = (name: string, ctx: AssistantToolContext, deps = {}) =>
   buildLookupAssistantTools(ctx, deps).find((t) => t.name === name)!;

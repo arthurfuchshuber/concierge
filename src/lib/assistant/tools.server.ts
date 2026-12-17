@@ -28,6 +28,7 @@ import { buildWriteAssistantTools } from "./tools-write.server";
 import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
 import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/lib/tasks-types";
+import { propertyInScope } from "./scope";
 
 type AnyClient = { from: (t: string) => any };
 
@@ -858,12 +859,13 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         const taskId = String(args.taskId);
         const { data: task, error: taskErr } = await db
           .from("tasks")
-          .select("id, title, status")
+          .select("id, title, status, property_id")
           .eq("id", taskId)
           .maybeSingle();
         if (taskErr) return fromDbError(taskErr, "leitura", "a pendência");
-        const row = task as { id: string; title: string; status: string } | null;
-        if (!row) return { erro: "Pendência não encontrada ou sem acesso." };
+        const row = task as { id: string; title: string; status: string; property_id: string | null } | null;
+        if (!row || !propertyInScope(ctx, row.property_id))
+          return { erro: "Pendência não encontrada ou sem acesso." };
         const arquivar = args.acao !== "reabrir";
         if (arquivar && row.status === "canceled")
           return { erro: "Essa pendência já está arquivada." };
@@ -1063,7 +1065,8 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           status: string;
           property_id: string | null;
         } | null;
-        if (!row) return { erro: "Pendência não encontrada ou sem acesso." };
+        if (!row || !propertyInScope(ctx, row.property_id))
+          return { erro: "Pendência não encontrada ou sem acesso." };
         if (row.status === "done") return { erro: "Essa pendência já está concluída." };
 
         const note =

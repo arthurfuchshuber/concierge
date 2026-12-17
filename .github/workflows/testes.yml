@@ -1,0 +1,193 @@
+# M4.P2 (17/12/2026): CI de testes na `main` e em todo pull request.
+# - testes: a suíte inteira (`vitest run`, ~2 min) numa instalação limpa.
+# - testes-banco: a suíte com Postgres real (`vitest.db.config.ts`), com o PostgreSQL 16 do ubuntu-24.04.
+# - conhecimento-pr / conhecimento-main: mantêm `src/generated/system-knowledge.ts` em dia com as fontes (guarda da M4.P6):
+#     * em pull request do próprio repositório, regenera e, se o conteúdo mudou, faz commit no próprio ramo do PR
+#       (só `contents: write`);
+#     * em push na `main` (inclusive commits do Lovable) ou execução manual NA `main`, regenera e, se mudou, abre ou
+#       atualiza UM pull request automático no ramo `automacao/conhecimento-sistema`. Execução manual fora da `main`
+#       falha logo no início, sem escrever nada;
+#     * mexem só no arquivo gerado; mudança só de `GENERATED_AT` é descartada (sem commit vazio nem PR duplicado);
+#     * nunca fazem merge nem publicam nada.
+# A instalação não usa o package-lock.json: parte dele aponta para o cache privado do Lovable, inacessível fora de lá.
+# Executores hospedados padrão em repositório público: sem custo.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ARQUIVO: src/generated/system-knowledge.ts
+
+jobs:
+  # Pull request: só escreve no ramo do próprio PR (fork: só avisa, o token é de leitura).
+  conhecimento-pr:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.publicar.outputs.sha }}
+    env:
+      MESMO_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          persist-credentials: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Regenerar a base de conhecimento
+        id: gerar
+        run: |
+          set -euo pipefail
+          node scripts/extract-system-knowledge.mjs
+          tira() { sed -E '/^export const GENERATED_AT = /d' "$1"; }
+          git show "HEAD:$ARQUIVO" > /tmp/versionado.ts
+          if diff -q <(tira /tmp/versionado.ts) <(tira "$ARQUIVO") > /dev/null; then
+            git checkout -- "$ARQUIVO"
+            echo "mudou=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "mudou=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$(git status --porcelain -- . ":(exclude)$ARQUIVO")" ]; then
+            echo "::error::O extrator mexeu em outro arquivo além de $ARQUIVO."; exit 1
+          fi
+      - name: Commit no ramo do PR
+        id: publicar
+        run: |
+          set -euo pipefail
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          [ "${{ steps.gerar.outputs.mudou }}" = "true" ] || exit 0
+          if [ "$MESMO_REPO" != "true" ]; then
+            echo "::warning::Pull request de fork: rode \`npm run conhecimento\` e versione $ARQUIVO."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$ARQUIVO"
+          git commit -m "chore(conhecimento): regenera $ARQUIVO a partir das fontes"
+          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # Push na main ou execução manual na main: proposta por pull request, nunca commit direto.
+  conhecimento-main:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RAMO_AUTO: automacao/conhecimento-sistema
+    steps:
+      - name: Só na main
+        run: |
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::A regeneração automática só roda na main (recebido: ${{ github.ref }})."; exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/heads/main
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Regenerar a base de conhecimento
+        id: gerar
+        run: |
+          set -euo pipefail
+          node scripts/extract-system-knowledge.mjs
+          tira() { sed -E '/^export const GENERATED_AT = /d' "$1"; }
+          git show "HEAD:$ARQUIVO" > /tmp/versionado.ts
+          if diff -q <(tira /tmp/versionado.ts) <(tira "$ARQUIVO") > /dev/null; then
+            git checkout -- "$ARQUIVO"
+            echo "mudou=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "mudou=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$(git status --porcelain -- . ":(exclude)$ARQUIVO")" ]; then
+            echo "::error::O extrator mexeu em outro arquivo além de $ARQUIVO."; exit 1
+          fi
+      - name: Abrir ou atualizar o PR automático
+        if: steps.gerar.outputs.mudou == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          origem=$(git rev-parse --short HEAD)
+          git checkout -B "$RAMO_AUTO"
+          git add "$ARQUIVO"
+          git commit -m "chore(conhecimento): regenera $ARQUIVO (main em $origem)"
+          git push --force origin "$RAMO_AUTO"
+          printf '%s\n\n%s\n' \
+            "Regeneração automática de \`$ARQUIVO\` a partir das fontes da \`main\` em \`$origem\`." \
+            "Só este arquivo muda. Revise e faça o merge; nada é mergeado nem publicado sozinho." > /tmp/corpo.md
+          if gh pr view "$RAMO_AUTO" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$RAMO_AUTO" --body-file /tmp/corpo.md
+          elif ! gh pr create --base "${{ github.event.repository.default_branch }}" --head "$RAMO_AUTO" \
+                 --title "Base de conhecimento do Assistente regenerada" --body-file /tmp/corpo.md; then
+            gh issue create --title "Base de conhecimento do Assistente: regeneração no ramo $RAMO_AUTO" --body-file /tmp/corpo.md
+          fi
+
+  testes:
+    needs: [conhecimento-pr, conhecimento-main]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.conhecimento-pr.outputs.sha || github.sha }}
+          repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Instalar dependências
+        run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
+      - name: Suíte inteira
+        run: npx vitest run
+
+  testes-banco:
+    needs: [conhecimento-pr, conhecimento-main]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    # fixo no 24.04: o ubuntu-latest passou a ser o 26.04, que não tem o pacote postgresql-16
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PG_BIN: /usr/lib/postgresql/16/bin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.conhecimento-pr.outputs.sha || github.sha }}
+          repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Preparar o PostgreSQL 16
+        run: |
+          set -euo pipefail
+          if [ ! -x "$PG_BIN/initdb" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-16
+          fi
+          "$PG_BIN/initdb" --version
+      - name: Instalar dependências
+        run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
+      - name: Suíte com Postgres real
+        run: npx vitest run -c vitest.db.config.ts

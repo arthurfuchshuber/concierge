@@ -104,8 +104,8 @@ describe("busca e abertura", () => {
 
 describe("nome interno e título público", () => {
   it("separa pelo título público já cadastrado, mesmo com hífen ou ponto médio nele", () => {
-    expect(splitListingTitle("45999990006 Arthur Exemplo · Casa Charmosa Próx. a Avenida das Cataratas", "Casa Charmosa Próx. a Avenida das Cataratas")).toEqual({
-      internal: "45999990006 Arthur Exemplo",
+    expect(splitListingTitle("45999990006 Anfitrião Exemplo · Casa Charmosa Próx. a Avenida das Cataratas", "Casa Charmosa Próx. a Avenida das Cataratas")).toEqual({
+      internal: "45999990006 Anfitrião Exemplo",
       publicTitle: "Casa Charmosa Próx. a Avenida das Cataratas",
     });
     expect(splitListingTitle("Ana Silva · Studio - Centro · Vista", "Studio - Centro · Vista").internal).toBe("Ana Silva");
@@ -115,8 +115,8 @@ describe("nome interno e título público", () => {
     expect(splitListingTitle("Studio - Centro", "").internal).toBe("");
   });
   it("monta as linhas com o título bruto da Channex", () => {
-    const s = buildPlaybook(src({ listingTitle: "45999990006 Arthur Exemplo · Casa Charmosa" , property: { ...src().property, name: "Casa Charmosa" } }));
-    expect(find(s, "f:nome_interno").value).toBe("45999990006 Arthur Exemplo");
+    const s = buildPlaybook(src({ listingTitle: "45999990006 Anfitrião Exemplo · Casa Charmosa" , property: { ...src().property, name: "Casa Charmosa" } }));
+    expect(find(s, "f:nome_interno").value).toBe("45999990006 Anfitrião Exemplo");
     expect(find(s, "f:nome_interno").edit).toBeNull();
     expect(find(s, "f:titulo_publico").value).toBe("Casa Charmosa");
   });

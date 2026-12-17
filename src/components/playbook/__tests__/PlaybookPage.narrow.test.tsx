@@ -12,7 +12,7 @@ vi.mock("@/lib/playbook.functions", () => ({
   getPlaybook: async () => ({
     propertyId: "p1",
     propertyName: "Casa Charmosa",
-    owner: { name: "Arthur Exemplo", phone: null, country: null },
+    owner: { name: "Anfitrião Exemplo", phone: null, country: null },
     source: {
       property: { name: "Casa Charmosa", gate_code: "9999", maps_url: "https://maps.app.goo.gl/x", short_description: "Espaço inteiro: casa", city: "Foz do Iguaçu", cleaning_price_normal_cents: 15000, cleaning_duration_normal_minutes: 180, cleaning_price_full_cents: 25000, cleaning_duration_full_minutes: 300, checkin_time: "15:00", in_condominium: true, apartment_number: "302" },
       faqs: [],
@@ -67,7 +67,7 @@ beforeAll(() => {
 describe("PlaybookPage (celular)", () => {
   it("a escolha explícita no Dossiê envia só a permissão de pets", async () => {
     mount();
-    await screen.findByText("Arthur Exemplo");
+    await screen.findByText("Anfitrião Exemplo");
     fireEvent.change(screen.getByPlaceholderText("Buscar campo, valor ou observação"), { target: { value: "Animais de estimação" } });
     fireEvent.click(screen.getByText("Animais de estimação"));
     const dialog = await screen.findByRole("dialog");
@@ -77,7 +77,7 @@ describe("PlaybookPage (celular)", () => {
   });
   it("lista plana: (quantidade) ao lado do título, sem legenda, abre uma seção com campos em linhas", async () => {
     mount();
-    expect(await screen.findByText("Arthur Exemplo")).toBeTruthy();
+    expect(await screen.findByText("Anfitrião Exemplo")).toBeTruthy();
     expect(screen.queryByText("Hóspede Ativo")).toBeNull(); // nome antigo não volta (o público se chama "Reserva Ativa")
     const heads = screen.getAllByRole("button", { name: /, \d+ campos$/ });
     expect(heads).toHaveLength(6);
