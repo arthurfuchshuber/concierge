@@ -568,3 +568,14 @@ Testes: `__tests__/m75-chegada-reconhecida.test.ts` (oráculo do parecer do GPT 
 - RESPOSTA À NOSSA PERGUNTA DE ACESSO (ARRIVAL-01, caso D.): `accessSupportContext` também é verdadeiro quando a evidência responde à pergunta de acesso da equipe ou da IA (`answersAccessCheck`): a última fala de outro falante antes dela é uma pergunta sobre entrar/abrir (`accessCheckQuestion`: "conseguiram abrir/entrar?", "abriu?"; "deu certo?"/"funcionou?" só com o assunto de acesso na mesma frase; "conseguiu ver a senha?" não conta), até 6 h antes, e entre as duas só há mensagens do hóspede sem dificuldade. A resposta continua precisando de marca de acesso destravado ("conseguimos", "deu certo"): "sim" ou "obrigada" soltos não dão baixa.
 - USO INTERNO = ENTRADA (ARRIVAL-02, Studio 102): `ops/inside-use-entry.ts` (puro, `detectInsideUseEntry`): no turno corrente do hóspede, frase afirmativa com item que só existe dentro do imóvel + estado observado ("o sofá-cama está afundado", "o chuveiro não esquenta", "faltou toalha"), ou entrada dita com todas as letras ("já entramos", "estou dentro"). Fora: pergunta, plano/futuro/condição, anúncio/fotos, outra estadia/ontem/"em casa", frase sobre acesso (porta, senha, chave) e dificuldade de acesso ou "ainda do lado de fora" no turno. `evaluateInsideUseEntry` (`ops/policy.ts`) usa as mesmas travas da chegada (dia da entrada ou madrugada seguinte, `in_stay` ou antecipada combinada, reserva ativa, card pendente), uma ação de entrada por turno. O executor deixa o turno passar do filtro `no_signal` com essa candidata.
 - Entrada não significa todos os acessos bem: "entramos, mas o portão da garagem não abre" segue sem baixa (resíduo conhecido, conservador). `reader_deadline` é medido à parte (não muda aqui). Reparo retroativo: em 17/12/2026 nenhum card de entrada de reserva confirmada dos últimos 30 dias estava pendente (75 reservas).
+
+## Pendência com validade (M7.5.4, 17/12/2026 — GUEST-ACK-NONANSWER-01)
+
+Caso L.: pergunta nossa às 19:04, "Oiii" às 20:24; a IA repetiu cumprimento, nome e pergunta. `pending-interaction.ts`
+(puro): pendência = última pergunta de verdade (fora cortesia) no bloco de falas nossas antes do turno; válida de 0 a
+`PENDING_VALIDITY_MS` (12 h), horário inválido ou fora de ordem = nenhuma. `greetingDuringPending`: turno só de
+cumprimento, sem mídia, fora da janela anti-eco de 30 min ⇒ o compositor manda `ctx:pendencia_aberta` (pergunta e
+idade; prevalece sobre `ctx:retomada_de_contato`), o roteiro (system.2026-12-17.1) manda retomar sem cumprimento nem
+nome e sem repetir a pergunta inteira, e `projectOutcome` tira o cumprimento de abertura. Até 30 min continua o
+silêncio de `shouldSilenceBareAck`; "ok"/"sim" no turno pode ser a resposta e encerra; nova solicitação segue o fluxo
+normal; expirada = conversa normal. Não é resolver aumentando a janela (pedido do GPT).

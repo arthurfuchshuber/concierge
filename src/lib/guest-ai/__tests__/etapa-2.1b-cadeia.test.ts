@@ -395,7 +395,7 @@ describe("Etapa 2.1B · D15–D17 — evidência do query_portfolio entregue ao 
       const { g, seen } = portfolioGenerator({
         askTools: true,
         firstInputTokens: tokens,
-        ceiling: 0.08,
+        ceiling: 0.085,
       });
       const { r } = await chainWith(g);
       const tool = seen[1]?.messages.find((m) => m.role === "tool");

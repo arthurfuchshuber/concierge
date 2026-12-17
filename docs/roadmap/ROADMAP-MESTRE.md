@@ -352,7 +352,7 @@ Regras do lote:
 | M7.5.1 | GUEST-BOOKING-CONFIRMATION-SILENCE-01 | G | executado (silêncio da nota no ato da reserva independe do rótulo do modelo: o texto concede, sem `?`, mídia nem marcador léxico de pedido, pergunta, alteração, problema, emergência ou credencial; o modelo só pode impedir) |
 | M7.5.2 | GUEST-ACCESS-METHOD-01 | G | não iniciado |
 | M7.5.3 | GUEST-OPS-ARRIVAL-01 e -02 (entrada reconhecida pelos fatos e check-in concluído automaticamente) | G+O | executado (resposta afirmativa à nossa pergunta de acesso vale como contexto; uso interno do imóvel e entrada dita com todas as letras dão a baixa sem o modelo, com as travas de sempre; reader_deadline medido à parte) |
-| M7.5.4 | ACK-NONANSWER-01 | G | não iniciado |
+| M7.5.4 | ACK-NONANSWER-01 | G | executado (pendência nossa com validade de 12 h em código; cumprimento solto até 30 min = silêncio anti-eco; depois, dentro da validade, a resposta retoma o assunto sem novo cumprimento, nome nem a pergunta inteira; expirada = conversa normal) |
 | M7.5.5 | `min_stay` dinâmico (LVD-03) | G | executado (PR #442: mínimo, fechado para chegada/saída e venda fechada do calendário dinâmico; recuo à regra do anúncio quando ausente ou desatualizado; falha de leitura, divergência entre planos e leitura incompleta nunca confirmam; parecer do GPT favorável em 16/12 após 2 rodadas; testes rodados pelo Claude, sem CI) |
 | M7.5.6 | Busca de unidades adicionais (LVD-04) | G | parcial (M7.1-GF1) |
 | M7.5.7 | GUEST-MULTI-RESERVATION-CONTINUITY-01, GUEST-DATE-CHANGE-GOVERNANCE-01, GUEST-CALENDAR-OWNERSHIP-01, GUEST-UX-REPETITION, GUEST-CONVERSATION-CONTINUITY | G | não iniciado |
