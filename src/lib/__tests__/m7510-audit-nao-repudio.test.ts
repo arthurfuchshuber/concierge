@@ -12,7 +12,14 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { countRecentAuditActions, writeAuditLog } from "@/lib/audit-log.server";
-import { IMAGE_AUDIT_ACTION, IMAGE_DAILY_LIMIT, IMAGE_QUOTA_UNAVAILABLE, imageQuotaRefusal } from "@/lib/assistant/tools-image.server";
+import {
+  deliverGeneratedImage,
+  IMAGE_AUDIT_ACTION,
+  IMAGE_DAILY_LIMIT,
+  IMAGE_QUOTA_UNAVAILABLE,
+  IMAGE_USE_NOT_RECORDED,
+  imageQuotaRefusal,
+} from "@/lib/assistant/tools-image.server";
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -82,10 +89,10 @@ describe("3) limite diário de imagens", () => {
     expect(imageQuotaRefusal(null)).toBe(IMAGE_QUOTA_UNAVAILABLE);
     expect(imageQuotaRefusal(Number.NaN)).toBe(IMAGE_QUOTA_UNAVAILABLE);
   });
-  it("a ferramenta usa a contagem do servidor, decide pela regra acima e grava só depois da imagem guardada", () => {
+  it("a ferramenta usa a contagem do servidor, decide pela regra acima e entrega por deliverGeneratedImage", () => {
     const src = readFileSync("src/lib/assistant/tools-image.server.ts", "utf8");
     expect(src).toMatch(/const refusal = imageQuotaRefusal\(used\);\s*if \(refusal\) return \{ erro: refusal \};/);
-    expect(src.indexOf("writeAuditLog(")).toBeGreaterThan(src.indexOf("createSignedUrl("));
+    expect(src).toMatch(/return deliverGeneratedImage\(/);
     expect(src).toMatch(/LIMITAÇÃO CONHECIDA/);
     expect(src).not.toMatch(/sb\s*\.from\("audit_logs"\)/);
   });
@@ -119,5 +126,83 @@ describe("4) gravador central", () => {
     }
     expect(await writeAuditLog("t", row, ok)).toBe(true);
     expect(rows).toEqual([{ action: "assistant_action_executed", user_id: "u1", entity_type: "assistant_thread", entity_id: "t1", metadata: { label: "x" } }]);
+  });
+});
+
+// ---------------------------------------------------------------- consumo da cota depois da geração (parecer do GPT)
+describe("3b) o consumo da cota é registrado logo depois da geração", () => {
+  const NOW = Date.parse("2026-12-17T12:00:00Z");
+  const IMG = { mime: "image/png", base64: "iVBORw0KGgoAAAANSUhEUg==" };
+  /** Trilha em memória + contagem pelo mesmo caminho do servidor (countRecentAuditActions sobre ela). */
+  function world(opts: { record?: "ok" | "fail" | "throw"; upload?: "ok" | "fail"; link?: "ok" | "fail" } = {}) {
+    const trail: Array<{ user_id: string; action: string; created_at: string }> = [];
+    const order: string[] = [];
+    const recordUse = async (row: { user_id: string; action: string }) => {
+      order.push("record");
+      if (opts.record === "throw") throw new Error("rede");
+      if (opts.record === "fail") return false;
+      trail.push({ user_id: row.user_id, action: row.action, created_at: new Date(NOW).toISOString() });
+      return true;
+    };
+    const storage = {
+      upload: async () => (order.push("upload"), { error: opts.upload === "fail" ? { message: "x" } : null }),
+      createSignedUrl: async () => (order.push("link"), { data: opts.link === "fail" ? null : { signedUrl: "https://assinado/x" } }),
+    };
+    const counter = {
+      from: () => {
+        const f: Record<string, unknown> = {};
+        const q = {
+          select: () => q,
+          eq: (k: string, v: unknown) => ((f[k] = v), q),
+          gte: async (_k: string, since: string) => ({
+            count: trail.filter((r) => r.user_id === f["user_id"] && r.action === f["action"] && r.created_at >= since).length,
+            error: null,
+          }),
+        };
+        return q;
+      },
+    };
+    const count = () => countRecentAuditActions("u1", IMAGE_AUDIT_ACTION, 24 * 3600_000, counter, NOW);
+    const deliver = () => deliverGeneratedImage({ userId: "u1", image: IMG, model: "m", prompt: "uma casa", nowMs: NOW }, { storage, recordUse });
+    return { trail, order, count, deliver };
+  }
+  it("tudo certo: registra ANTES de guardar e criar o link, entrega o link e a contagem sobe 1", async () => {
+    const w = world();
+    expect(await w.count()).toBe(0);
+    expect(await w.deliver()).toEqual({ link: "https://assinado/x", validoPor: "7 dias", modelo: "m" });
+    expect(w.order).toEqual(["record", "upload", "link"]);
+    expect(await w.count()).toBe(1);
+  });
+  it("gerou e falhou ao guardar: erro explícito, consumo registrado, contagem sobe 1", async () => {
+    const w = world({ upload: "fail" });
+    expect(await w.deliver()).toEqual({ erro: "A imagem foi gerada, mas não consegui guardá-la. Tente de novo." });
+    expect(w.order).toEqual(["record", "upload"]);
+    expect(await w.count()).toBe(1);
+  });
+  it("gerou, guardou e falhou ao criar o link: erro explícito, consumo registrado, contagem sobe 1", async () => {
+    const w = world({ link: "fail" });
+    expect(await w.deliver()).toEqual({ erro: "A imagem foi gerada, mas não consegui criar o link." });
+    expect(await w.count()).toBe(1);
+  });
+  it.each(["fail", "throw"] as const)("registro do consumo falhou (%s): não entrega como sucesso, não guarda nem cria link", async (mode) => {
+    const w = world({ record: mode });
+    const r = await w.deliver();
+    expect(r).toEqual({ erro: IMAGE_USE_NOT_RECORDED });
+    expect(w.order).toEqual(["record"]);
+    expect(await w.count()).toBe(0);
+  });
+  it("20 entregas seguidas: a contagem chega a 20 e a regra recusa a 21ª", async () => {
+    const w = world();
+    for (let i = 0; i < 20; i += 1) {
+      expect(imageQuotaRefusal(await w.count())).toBeNull();
+      await w.deliver();
+    }
+    expect(await w.count()).toBe(20);
+    expect(imageQuotaRefusal(await w.count())).toMatch(/^Limite de 20 imagens por dia/);
+  });
+  it("as frases de erro novas caem numa família conhecida de erro de ferramenta", async () => {
+    const { classifyToolErrorMessage } = await import("@/lib/assistant/tool-errors");
+    expect(classifyToolErrorMessage(IMAGE_USE_NOT_RECORDED)).toBe("falha_gravacao");
+    expect(classifyToolErrorMessage(IMAGE_QUOTA_UNAVAILABLE)).toBe("falha_leitura");
   });
 });

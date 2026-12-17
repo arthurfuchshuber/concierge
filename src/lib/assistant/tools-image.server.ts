@@ -22,6 +22,42 @@ export const IMAGE_AUDIT_ACTION = "assistant_image_generated";
 // pelo número de pedidos em paralelo). Limite estrito sob concorrência exige reserva atômica no banco (função com trava
 // por pessoa), que pede migration e fica para etapa própria. A gravação de `assistant_image_generated` só acontece
 // depois que a imagem foi gerada e guardada.
+// CONSUMO DA COTA DE IMAGENS (M7.5.10, parecer do revisor): o uso é registrado LOGO DEPOIS da geração, antes de
+// guardar a imagem e criar o link, porque o custo já ocorreu e o contador do limite é a própria trilha. Se o registro
+// falhar, a imagem não é entregue como se nada tivesse acontecido: volta um erro explícito (o gravador central já deixa
+// o sinal técnico no log). Falha ao guardar ou ao criar o link não apaga o consumo já registrado.
+type ImageStorage = {
+  upload: (path: string, body: Uint8Array, opts: { contentType: string; upsert: boolean }) => PromiseLike<{ error: unknown }>;
+  createSignedUrl: (path: string, expiresIn: number) => PromiseLike<{ data: { signedUrl?: string } | null }>;
+};
+export type ImageUseRow = { user_id: string; action: string; table_name: string; record_id: string; metadata: Record<string, unknown> };
+export const IMAGE_USE_NOT_RECORDED =
+  "A imagem foi gerada, mas não consegui registrar o uso no limite diário, então ela não foi entregue. Tente de novo em instantes.";
+export async function deliverGeneratedImage(
+  input: { userId: string; image: Img; model: string; prompt: string; nowMs?: number },
+  deps: { storage: ImageStorage; recordUse: (row: ImageUseRow) => Promise<boolean> },
+): Promise<{ erro: string } | { link: string; validoPor: string; modelo: string }> {
+  const now = input.nowMs ?? Date.now();
+  const data = input.image;
+  const ext = data.mime === "image/jpeg" ? "jpg" : data.mime === "image/webp" ? "webp" : "png";
+  const path = `${input.userId}/imagens/${new Date(now).toISOString().slice(0, 10)}-${now.toString(36)}.${ext}`;
+  const recorded = await deps
+    .recordUse({
+      user_id: input.userId,
+      action: IMAGE_AUDIT_ACTION,
+      table_name: "assistant_image",
+      record_id: path,
+      metadata: { model: input.model, prompt: input.prompt.slice(0, 200) },
+    })
+    .catch(() => false);
+  if (!recorded) return { erro: IMAGE_USE_NOT_RECORDED };
+  const up = await deps.storage.upload(path, b64ToBytes(data.base64), { contentType: data.mime, upsert: false });
+  if (up.error) return { erro: "A imagem foi gerada, mas não consegui guardá-la. Tente de novo." };
+  const { data: signed } = await deps.storage.createSignedUrl(path, 7 * 24 * 3600);
+  if (!signed?.signedUrl) return { erro: "A imagem foi gerada, mas não consegui criar o link." };
+  return { link: signed.signedUrl, validoPor: "7 dias", modelo: input.model };
+}
+
 export const IMAGE_QUOTA_UNAVAILABLE = "Não consegui consultar o limite diário de imagens agora. Tente de novo em instantes.";
 export function imageQuotaRefusal(used: number | null): string | null {
   if (used === null || !Number.isFinite(used)) return IMAGE_QUOTA_UNAVAILABLE;
@@ -184,29 +220,15 @@ export function buildImageAssistantTools(ctx: AssistantToolContext): AgentTool[]
             erro: "O gerador não devolveu uma imagem para esse pedido (pode ter sido recusado). Reescreva a descrição.",
           };
 
-        const ext =
-          data.mime === "image/jpeg" ? "jpg" : data.mime === "image/webp" ? "webp" : "png";
-        const path = `${ctx.userId}/imagens/${new Date().toISOString().slice(0, 10)}-${Date.now().toString(36)}.${ext}`;
-        const st = sb.storage.from("assistant-exports");
-        const up = await st.upload(path, b64ToBytes(data.base64), {
-          contentType: data.mime,
-          upsert: false,
-        });
-        if (up.error)
-          return { erro: "A imagem foi gerada, mas não consegui guardá-la. Tente de novo." };
-        const { data: signed } = await st.createSignedUrl(path, 7 * 24 * 3600);
-        if (!signed?.signedUrl)
-          return { erro: "A imagem foi gerada, mas não consegui criar o link." };
-        // gravador central (service role): a sessão da pessoa não tem INSERT em `audit_logs` (M7.5.10)
         const { writeAuditLog } = await import("@/lib/audit-log.server");
-        await writeAuditLog("assistente-imagem", {
-          user_id: ctx.userId,
-          action: IMAGE_AUDIT_ACTION,
-          table_name: "assistant_image",
-          record_id: path,
-          metadata: { model, prompt: prompt.slice(0, 200) },
-        });
-        return { link: signed.signedUrl, validoPor: "7 dias", modelo: model };
+        return deliverGeneratedImage(
+          { userId: ctx.userId, image: data, model, prompt },
+          {
+            storage: sb.storage.from("assistant-exports"),
+            // gravador central (service role): a sessão da pessoa não tem INSERT em `audit_logs` (M7.5.10)
+            recordUse: (row) => writeAuditLog("assistente-imagem", row),
+          },
+        );
       },
     },
   ];
