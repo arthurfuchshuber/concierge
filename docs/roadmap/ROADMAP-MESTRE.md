@@ -349,7 +349,7 @@ Regras do lote:
 
 | Id | Incidente | IA | Status |
 |---|---|---|---|
-| M7.5.1 | GUEST-BOOKING-CONFIRMATION-SILENCE-01 | G | não iniciado |
+| M7.5.1 | GUEST-BOOKING-CONFIRMATION-SILENCE-01 | G | executado (silêncio da nota no ato da reserva independe do rótulo do modelo: o texto concede, sem `?`, mídia nem marcador léxico de pedido, pergunta, alteração, problema, emergência ou credencial; o modelo só pode impedir) |
 | M7.5.2 | GUEST-ACCESS-METHOD-01 | G | não iniciado |
 | M7.5.3 | GUEST-OPS-ARRIVAL-01 e -02 (entrada reconhecida pelos fatos e check-in concluído automaticamente) | G+O | executado (resposta afirmativa à nossa pergunta de acesso vale como contexto; uso interno do imóvel e entrada dita com todas as letras dão a baixa sem o modelo, com as travas de sempre; reader_deadline medido à parte) |
 | M7.5.4 | ACK-NONANSWER-01 | G | não iniciado |

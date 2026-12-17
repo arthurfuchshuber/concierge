@@ -46,41 +46,44 @@ const NOTA = "Boa noite. Somos três funcionários públicos indo a trabalho. Po
 
 describe("nota no ato da reserva vira silêncio (casos Simone e Felipe, 17/11/2026)", () => {
   it("afirmação sem pergunta, reserva recém-feita ⇒ silêncio", () => {
-    const d = bookingNoteSilence(reply(), { bookedMinutesAgo: 1, history: hist(NOTA) });
+    const d = bookingNoteSilence(reply(), { bookedMinutesAgo: 1, history: hist(NOTA), phase: "pre_stay" });
     expect(d.strategy).toBe("silence");
     expect(d.reply).toBe("");
     expect(d.shouldReply).toBe(false);
   });
 
   it("'tudo bem?' é pergunta: a nota do Felipe segue para resposta breve (titular, 17/11/2026)", () => {
-    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 1, history: hist(FELIPE) }).strategy).toBe("answer");
+    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 1, history: hist(FELIPE), phase: "pre_stay" }).strategy).toBe("answer");
   });
 
   it("pergunta de verdade segue para o modelo decidir", () => {
-    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 1, history: hist("Boa noite, tudo bem? Que horas é o check-in?") }).strategy).toBe("answer");
+    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 1, history: hist("Boa noite, tudo bem? Que horas é o check-in?"), phase: "pre_stay" }).strategy).toBe("answer");
   });
 
   it("fora da janela da reserva recém-feita não age", () => {
-    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: null, history: hist(NOTA) }).strategy).toBe("answer");
+    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: null, history: hist(NOTA), phase: "pre_stay" }).strategy).toBe("answer");
   });
 
   it.each([
-    ["pergunta informativa", { intents: ["informational_query"] }],
     ["pedido", { intents: ["operational_request"] }],
     ["alteração (pet, mais pessoas)", { intents: ["formal_change_request"], formalChangeRequests: ["guest_count"] }],
     ["encaminhamento", { handoff: { needed: true, question: "?", urgency: "normal" } }],
     ["compromisso", { commitments: ["x"] }],
     ["credencial", { credentialIntent: "would_deliver" }],
   ])("nunca silencia %s", (_n, over) => {
-    expect(bookingNoteSilence(reply(over as Partial<ModelDecision>), { bookedMinutesAgo: 1, history: hist(NOTA) }).strategy).not.toBe("silence");
+    expect(bookingNoteSilence(reply(over as Partial<ModelDecision>), { bookedMinutesAgo: 1, history: hist(NOTA), phase: "pre_stay" }).strategy).not.toBe("silence");
+  });
+
+  it("M7.5.1: rótulo 'informational_query' numa nota sem pergunta não impede mais o silêncio (o texto decide)", () => {
+    expect(bookingNoteSilence(reply({ intents: ["informational_query"] } as Partial<ModelDecision>), { bookedMinutesAgo: 1, history: hist(NOTA), phase: "pre_stay" }).strategy).toBe("silence");
   });
 
   it("mensagem com foto não é silenciada", () => {
-    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 1, history: hist({ text: NOTA, media: true }) }).strategy).toBe("answer");
+    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 1, history: hist({ text: NOTA, media: true }), phase: "pre_stay" }).strategy).toBe("answer");
   });
 
   it("rajada: qualquer mensagem do turno com pergunta mantém a resposta", () => {
-    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 2, history: hist(NOTA, "Tem garagem?") }).strategy).toBe("answer");
+    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 2, history: hist(NOTA, "Tem garagem?"), phase: "pre_stay" }).strategy).toBe("answer");
   });
 });
 
