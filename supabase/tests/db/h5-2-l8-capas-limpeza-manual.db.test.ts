@@ -64,3 +64,78 @@ describe("O-PERF (L8): lista do leitor ⊆ capa autorizada, por perfil", () => {
     expect(canCover(OWNER, B1)).toBe(false);
   });
 });
+
+/**
+ * Fluxo REAL do repositório (GPT, parecer 1E): `filterVisiblePropertyIds` + `resolveSubjectSnapshot` +
+ * `permissionRepository.listPropertyAssignments` de verdade, lendo as tabelas do Postgres efêmero por um adaptador
+ * mínimo no lugar do cliente administrativo (só `from/select/eq/in/order/limit/maybeSingle`, traduzidos para SQL).
+ * O resultado do recorte é comparado a `user_can_access_property` (a autorização da capa). Não executa o motor de
+ * permissões do botão (can/assignment): ele só decide `canCreate`.
+ */
+import { vi } from "vitest";
+
+type Filter = [string, string, unknown];
+function builder(table: string) {
+  const f: Filter[] = [];
+  let limit: number | null = null;
+  const lit = (v: unknown) => `'${String(v).replace(/'/g, "''")}'`;
+  const run = () => {
+    if (!["account_members", "property_assignments", "user_roles"].includes(table))
+      return { data: [], error: null };
+    const where = f
+      .map(([op, c, v]) =>
+        op === "eq" ? `${c} = ${lit(v)}` : `${c} IN (${(v as unknown[]).map(lit).join(",")})`,
+      )
+      .join(" AND ");
+    const sql = `SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb)::text FROM (SELECT * FROM public.${table}${where ? ` WHERE ${where}` : ""}${limit ? ` LIMIT ${limit}` : ""}) t;`;
+    return { data: JSON.parse(q(sql)) as unknown[], error: null };
+  };
+  const b: Record<string, unknown> = {
+    select: () => b,
+    eq: (c: string, v: unknown) => (f.push(["eq", c, v]), b),
+    in: (c: string, v: unknown[]) => (f.push(["in", c, v]), b),
+    order: () => b,
+    limit: (n: number) => ((limit = n), b),
+    maybeSingle: async () => {
+      const r = run();
+      return { data: (r.data as unknown[])[0] ?? null, error: null };
+    },
+    then: (res: (v: unknown) => unknown) => res(run()),
+  };
+  return b;
+}
+// O cliente administrativo real é criado por createClient: trocamos esse ponto (e só ele) pelo adaptador de SQL,
+// assim TODOS os módulos de permissão (resolvedor e repositório) leem o Postgres efêmero.
+vi.hoisted(() => {
+  process.env.SUPABASE_URL = "http://localhost:0";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "teste-local";
+});
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({ from: (t: string) => builder(t) }),
+}));
+
+describe("O-PERF-REAL (L8): recorte real (filterVisiblePropertyIds + resolveSubjectSnapshot) ⊆ user_can_access_property", () => {
+  const cases: Array<[string, string, string[]]> = [
+    ["titular, sem recorte", OWNER, [A1, A2]],
+    ["membro ativo com todos os imóveis", MEMBER_ALL, [A1, A2]],
+    ["membro ativo com recorte e atribuição explícita ao A1 (A2 sem atribuição)", MEMBER_SCOPED, [A1]],
+    ["membro inativo", INACTIVE, []],
+    ["usuário sem vínculo", OUTSIDER, []],
+  ];
+  for (const [name, u, expected] of cases)
+    it(`${name}: lista real = esperada e cada imóvel listado tem capa autorizada`, async () => {
+      const { filterVisiblePropertyIds } = await import("@/lib/permissions/property-scope.server");
+      // Entrada = TODOS os imóveis da conta (pior caso, sem RLS): o recorte real é que decide o que sobra.
+      const real = await filterVisiblePropertyIds(u, [A1, A2], OWNER);
+      expect(real.sort(), "lista real").toEqual([...expected].sort());
+      for (const p of real) expect(canCover(u, p), `capa autorizada ${p}`).toBe(true);
+      for (const p of [A1, A2].filter((x) => !real.includes(x)))
+        expect(canCover(u, p), `capa negada ${p}`).toBe(false);
+    });
+  it("usuário de outra conta: nada da conta OWNER na lista e capa negada", async () => {
+    const { filterVisiblePropertyIds } = await import("@/lib/permissions/property-scope.server");
+    const real = await filterVisiblePropertyIds(OTHER_OWNER, [A1, A2], OWNER);
+    expect(real).toEqual([]);
+    for (const p of [A1, A2]) expect(canCover(OTHER_OWNER, p)).toBe(false);
+  });
+});
