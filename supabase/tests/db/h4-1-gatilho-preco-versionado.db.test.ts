@@ -7,7 +7,8 @@ import { applyFixture, as, psql, startDb, stopDb, type Actor } from "./harness";
 /**
  * H4.1 (F1-05 / DRIFT-02): a migration `20261217060000_h4_1_versiona_gatilho_preco_limpeza.sql` versiona o gatilho de
  * preço da limpeza que já existe em produção. Parecer do GPT (17/12/2026): equivalência com a fixture de produção,
- * idempotência, definição divergente aborta sem mudar nada, diferença só de espaços não força convergência.
+ * idempotência, definição divergente aborta sem mudar nada. H4.1b (2º parecer do GPT): corpo comparado byte a byte
+ * (diferença só de espaços também aborta) e ACL de EXECUTE como conjunto exato {dono, service_role}.
  *
  * H4.1b: a fixture é a fotografia de catálogo de PRODUÇÃO de 17/12 (H4.2-DIAG-PROD,
  * `fixtures/guard-cleaning-price-change.production-snapshot-2026-12-17.sql`): corpo com o ramo de INSERT, EXECUTE só
@@ -156,8 +157,9 @@ describe("H4.1 · banco sem o gatilho: a migration recria exatamente a definiç�
     const livre = insertPrice(P.AGENT_EDIT, 12345);
     expect(livre.ok ? "" : livre.error).toBe("");
   });
-  it("EXECUTE da função criada: só dono/serviço (PUBLIC, anon e authenticated sem acesso, como em produção)", () => {
+  it("EXECUTE da função criada: exatamente dono + service_role (como em produção)", () => {
     expect(psql(SNAPSHOT)).not.toMatch(/~ [^#]*(PUBLIC|anon|authenticated)/);
+    expect(psql(SNAPSHOT)).toMatch(/~ [^#]*service_role/);
   });
 });
 
@@ -183,7 +185,7 @@ describe("H4.1 · definição divergente: aborta e não muda nada", () => {
     expect(tryMigrate()).toMatch(/H4\.1: corpo de guard_cleaning_price_change diverge/);
     expect(psql(SNAPSHOT)).toBe(before);
   });
-  it("só espaços/quebras de linha diferentes ⇒ aceito SEM reescrever a função", () => {
+  it("só espaços/quebras de linha diferentes ⇒ também aborta (byte a byte), nada alterado", () => {
     restore();
     psql(`DO $d$ DECLARE s text; BEGIN
             SELECT prosrc INTO s FROM pg_proc WHERE oid = to_regprocedure('public.guard_cleaning_price_change()');
@@ -193,7 +195,7 @@ describe("H4.1 · definição divergente: aborta e não muda nada", () => {
           END $d$`);
     const before = psql(SNAPSHOT);
     expect(semOid(before)).not.toBe(semOid(FIXTURE_SIG)); // o corpo mudou de fato (md5)
-    expect(tryMigrate()).toBe("");
+    expect(tryMigrate()).toMatch(/H4\.1: corpo de guard_cleaning_price_change diverge/);
     expect(psql(SNAPSHOT)).toBe(before);
   });
   for (const [nome, sql, erro] of [
@@ -210,12 +212,27 @@ describe("H4.1 · definição divergente: aborta e não muda nada", () => {
     [
       "EXECUTE concedido a authenticated",
       `GRANT EXECUTE ON FUNCTION public.guard_cleaning_price_change() TO authenticated`,
-      /EXECUTE de guard_cleaning_price_change concedido a authenticated/,
+      /ACL de EXECUTE de guard_cleaning_price_change diverge \(atual <dono>:EXECUTE,authenticated:EXECUTE,service_role:EXECUTE/,
     ],
     [
       "EXECUTE concedido a PUBLIC",
       `GRANT EXECUTE ON FUNCTION public.guard_cleaning_price_change() TO PUBLIC`,
-      /EXECUTE de guard_cleaning_price_change concedido a PUBLIC/,
+      /ACL de EXECUTE de guard_cleaning_price_change diverge \(atual <dono>:EXECUTE,PUBLIC:EXECUTE,service_role:EXECUTE/,
+    ],
+    [
+      "EXECUTE concedido a outro papel (anon)",
+      `GRANT EXECUTE ON FUNCTION public.guard_cleaning_price_change() TO anon`,
+      /ACL de EXECUTE de guard_cleaning_price_change diverge/,
+    ],
+    [
+      "service_role sem EXECUTE",
+      `REVOKE EXECUTE ON FUNCTION public.guard_cleaning_price_change() FROM service_role`,
+      /ACL de EXECUTE de guard_cleaning_price_change diverge \(atual <dono>:EXECUTE, esperado/,
+    ],
+    [
+      "service_role com opção de repasse",
+      `GRANT EXECUTE ON FUNCTION public.guard_cleaning_price_change() TO service_role WITH GRANT OPTION`,
+      /ACL de EXECUTE de guard_cleaning_price_change diverge \(atual <dono>:EXECUTE,service_role:EXECUTE\+repasse/,
     ],
     [
       "gatilho de INSERT também em UPDATE",

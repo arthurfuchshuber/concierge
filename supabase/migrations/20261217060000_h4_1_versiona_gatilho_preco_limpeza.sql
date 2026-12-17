@@ -12,9 +12,9 @@
 -- Regras (parecer do GPT, 17/12/2026):
 --  * Idempotente. Se a função ou um gatilho já existem, NADA é recriado: só se confere a definição.
 --  * Pré-checagem de função: linguagem, retorno, argumentos, SECURITY DEFINER, search_path, volatilidade, corpo
---    e privilégio de EXECUTE (PUBLIC, anon e authenticated não podem ter). Corpo igual byte a byte = convergente.
---    Corpo que só difere em espaços/quebras de linha = convergente (aviso, sem alterar). Qualquer outra diferença =
---    ABORTA sem mudar nada (nunca força convergência em silêncio).
+--    e ACL de EXECUTE. Corpo igual byte a byte = convergente; QUALQUER diferença, inclusive só de espaços, ABORTA
+--    sem mudar nada (parecer do GPT de 17/12 na H4.1b). A ACL de EXECUTE tem de ser exatamente {dono, service_role},
+--    sem opção de repasse e sem nenhum outro papel (como em produção); diferente = ABORTA.
 --  * Pré-checagem de cada gatilho: função chamada, BEFORE, por linha, evento, colunas, sem WHEN e habilitado.
 --    Diferença = ABORTA.
 --  * Efeito esperado em produção: nenhum (a definição existente é mantida). Comprovado pelos testes de
@@ -99,7 +99,8 @@ BEGIN
   -- 1) Função
   IF v_fn IS NULL THEN
     EXECUTE v_ddl_funcao;
-    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.guard_cleaning_price_change() FROM PUBLIC, anon, authenticated';
+    EXECUTE 'REVOKE ALL ON FUNCTION public.guard_cleaning_price_change() FROM PUBLIC, anon, authenticated';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.guard_cleaning_price_change() TO service_role';
     v_fn := to_regprocedure('public.guard_cleaning_price_change()');
     RAISE NOTICE 'H4.1: função guard_cleaning_price_change criada';
   ELSE
@@ -115,22 +116,24 @@ BEGIN
     END IF;
     IF p.prosrc = v_corpo THEN
       RAISE NOTICE 'H4.1: função já convergente (corpo idêntico)';
-    ELSIF btrim(regexp_replace(p.prosrc, '\s+', ' ', 'g')) = btrim(regexp_replace(v_corpo, '\s+', ' ', 'g')) THEN
-      RAISE NOTICE 'H4.1: função difere só em espaços; mantida como está';
     ELSE
       RAISE EXCEPTION 'H4.1: corpo de guard_cleaning_price_change diverge da definição versionada (md5 atual %, esperado %); nada alterado',
         md5(p.prosrc), md5(v_corpo);
     END IF;
   END IF;
 
-  -- 1b) Privilégio de EXECUTE: só o dono e papéis de serviço (como em produção e no drizzle 0027/0030).
-  SELECT string_agg(DISTINCT CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END, ',')
+  -- 1b) ACL de EXECUTE como conjunto exato: {dono, service_role}, sem repasse (produção de 17/12; drizzle 0027/0030).
+  SELECT string_agg(x.item, ',' ORDER BY x.item)
     INTO v_publico
-    FROM pg_proc p0, aclexplode(coalesce(p0.proacl, acldefault('f', p0.proowner))) a
-   WHERE p0.oid = v_fn AND a.privilege_type = 'EXECUTE'
-     AND (a.grantee = 0 OR pg_get_userbyid(a.grantee) IN ('anon', 'authenticated'));
-  IF v_publico IS NOT NULL THEN
-    RAISE EXCEPTION 'H4.1: EXECUTE de guard_cleaning_price_change concedido a % (esperado só dono/serviço); nada alterado', v_publico;
+    FROM (SELECT DISTINCT
+                 CASE WHEN a.grantee = 0 THEN 'PUBLIC'
+                      WHEN a.grantee = p0.proowner THEN '<dono>'
+                      ELSE pg_get_userbyid(a.grantee) END
+                 || ':' || a.privilege_type || CASE WHEN a.is_grantable THEN '+repasse' ELSE '' END AS item
+            FROM pg_proc p0, aclexplode(coalesce(p0.proacl, acldefault('f', p0.proowner))) a
+           WHERE p0.oid = v_fn) x;
+  IF v_publico IS DISTINCT FROM '<dono>:EXECUTE,service_role:EXECUTE' THEN
+    RAISE EXCEPTION 'H4.1: ACL de EXECUTE de guard_cleaning_price_change diverge (atual %, esperado <dono>:EXECUTE,service_role:EXECUTE); nada alterado', v_publico;
   END IF;
 
   -- 2) Gatilhos. tgtype: ROW=1, BEFORE=2, INSERT=4, UPDATE=16.

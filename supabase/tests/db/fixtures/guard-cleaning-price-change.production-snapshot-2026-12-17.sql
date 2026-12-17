@@ -64,7 +64,9 @@ BEGIN
   RAISE EXCEPTION 'Sem permissão para alterar o valor da limpeza' USING ERRCODE = '42501';
 END;
 $function$;
-REVOKE EXECUTE ON FUNCTION public.guard_cleaning_price_change() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.guard_cleaning_price_change() FROM PUBLIC, anon, authenticated;
+-- Em produção o EXECUTE de service_role vem dos privilégios padrão do Supabase; o banco de teste não os tem.
+GRANT EXECUTE ON FUNCTION public.guard_cleaning_price_change() TO service_role;
 
 DROP TRIGGER IF EXISTS guard_cleaning_price_change ON public.guest_arrival_status;
 CREATE TRIGGER guard_cleaning_price_change BEFORE UPDATE OF cleaning_price_cents ON public.guest_arrival_status
