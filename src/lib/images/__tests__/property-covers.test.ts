@@ -184,7 +184,7 @@ describe("resolvePropertyCovers (R15 e continuidade)", () => {
   it("usuário inválido: tudo null, nada é lido", async () => {
     const log: string[] = [];
     const out = await resolvePropertyCovers(["a"], "", ports({ props: P, log }));
-    expect(out).toEqual([{ propertyId: "a", cover: null }]);
+    expect(out).toEqual([{ propertyId: "a", cover: null, alternatives: [] }]);
     expect(log).toEqual([]);
   });
 });

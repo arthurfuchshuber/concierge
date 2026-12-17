@@ -15,6 +15,7 @@ import {
   type CallerContext,
   resolvePropertyImages,
   type ImageResolverPorts,
+  parseImageReference,
   type ResolvedImage,
 } from "./property-image-resolver.server";
 
@@ -28,7 +29,44 @@ export class CoverRequestError extends Error {
   }
 }
 
-export type PropertyCover = { propertyId: string; cover: ResolvedImage | null };
+/** Fotos de reserva (galeria) por imóvel: no máximo 4, sem repetir a principal nem entre si (regra de 05/10/2026). */
+export const MAX_COVER_ALTERNATIVES = 4;
+
+export type PropertyCover = {
+  propertyId: string;
+  cover: ResolvedImage | null;
+  /** Galeria resolvida (mesma autorização do imóvel), na ordem do banco; vazia quando não há. A tela tenta uma a uma. */
+  alternatives: ResolvedImage[];
+};
+
+/** Identidade canônica de uma referência (caminho do bucket ou URL), para remover repetidas ANTES de assinar. */
+function referenceKey(ref: unknown, origin: string): string | null {
+  const p = parseImageReference(ref, origin);
+  if (!p) return null;
+  return p.kind === "storage" ? `s:${p.path}` : `u:${p.url}`;
+}
+
+/** Referências de galeria a resolver: bem formadas, sem a principal, sem repetidas, na ordem original, até o teto. */
+export function selectAlternativeReferences(
+  hero: unknown,
+  gallery: unknown,
+  origin: string,
+): string[] {
+  if (!Array.isArray(gallery)) return [];
+  const seen = new Set<string>();
+  const heroKey = referenceKey(hero, origin);
+  if (heroKey) seen.add(heroKey);
+  const out: string[] = [];
+  for (const ref of gallery) {
+    if (typeof ref !== "string") continue;
+    const key = referenceKey(ref, origin);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(ref);
+    if (out.length >= MAX_COVER_ALTERNATIVES) break;
+  }
+  return out;
+}
 
 /**
  * L7: contexto da conta pedida pelo painel (`accountOwnerId`). O servidor decide a audiência; o cliente só sugere a conta.
@@ -108,7 +146,8 @@ export async function resolvePropertyCovers(
 ): Promise<PropertyCover[]> {
   const ids = validateCoverIds(rawIds);
   const decided = await resolveCoverAudience(userId, scope, ports);
-  if (decided.audience === "deny") return ids.map((propertyId) => ({ propertyId, cover: null }));
+  if (decided.audience === "deny")
+    return ids.map((propertyId) => ({ propertyId, cover: null, alternatives: [] }));
   if (decided.audience === "admin_audit") {
     let allowed = false;
     try {
@@ -116,12 +155,12 @@ export async function resolvePropertyCovers(
     } catch {
       allowed = false;
     }
-    if (!allowed) return ids.map((propertyId) => ({ propertyId, cover: null }));
+    if (!allowed) return ids.map((propertyId) => ({ propertyId, cover: null, alternatives: [] }));
   }
   const caller = decided.caller;
   const cover = (resolve: () => Promise<readonly unknown[]>) =>
-    strictCovers(ids.length, resolve, { supabaseOrigin: ports.supabaseOrigin, ...opts });
-  if (caller === null) return ids.map((propertyId) => ({ propertyId, cover: null }));
+    strictCovers(ids.length * (1 + MAX_COVER_ALTERNATIVES), resolve, { supabaseOrigin: ports.supabaseOrigin, ...opts });
+  if (caller === null) return ids.map((propertyId) => ({ propertyId, cover: null, alternatives: [] }));
 
   // Cada imóvel é lido uma vez neste pedido (o resolvedor reutiliza a leitura). Falhas são contadas para
   // distinguir degradação LOCALIZADA (um imóvel: capa nula) de falha GLOBAL (todos, ou a assinatura inteira: erro).
@@ -164,10 +203,10 @@ export async function resolvePropertyCovers(
   try {
     covers = await cover(async () => {
       let loadFailures = 0;
-      const heroes = await Promise.all(
+      const records = await Promise.all(
         ids.map(async (id) => {
           try {
-            return (await memo.loadProperty(id))?.hero_image_url ?? null;
+            return (await memo.loadProperty(id)) ?? null;
           } catch {
             loadFailures += 1;
             return null;
@@ -176,16 +215,41 @@ export async function resolvePropertyCovers(
       );
       if (ids.length > 0 && loadFailures === ids.length)
         throw new CoverBatchFailure("leitura dos imóveis falhou");
-      const requests = ids.map((id, i) => ({ propertyId: id, imageReference: heroes[i] ?? null }));
+      // Posição fixa no resultado: [principais (n)] + [4 vagas de alternativas por imóvel].
+      const n = ids.length;
+      const slots: number[] = [];
+      const requests: { propertyId: string; imageReference: unknown }[] = [];
+      ids.forEach((id, i) => {
+        slots.push(i);
+        requests.push({ propertyId: id, imageReference: records[i]?.hero_image_url ?? null });
+        selectAlternativeReferences(
+          records[i]?.hero_image_url,
+          records[i]?.gallery_images,
+          ports.supabaseOrigin,
+        ).forEach((ref, k) => {
+          slots.push(n + i * MAX_COVER_ALTERNATIVES + k);
+          requests.push({ propertyId: id, imageReference: ref });
+        });
+      });
       const out = await resolvePropertyImages(requests, decided.audience, caller, memo);
       if (signFailed) throw new CoverBatchFailure("assinatura das capas falhou");
-      return out;
+      const flat: (ResolvedImage | null)[] = new Array(n * (1 + MAX_COVER_ALTERNATIVES)).fill(null);
+      out.forEach((img, r) => {
+        flat[slots[r]!] = img;
+      });
+      return flat;
     });
   } catch (e) {
     await writeAudit(0, "failed");
     throw e;
   }
-  const result = ids.map((propertyId, i) => ({ propertyId, cover: covers[i] ?? null }));
+  const result: PropertyCover[] = ids.map((propertyId, i) => ({
+    propertyId,
+    cover: covers[i] ?? null,
+    alternatives: covers
+      .slice(ids.length + i * MAX_COVER_ALTERNATIVES, ids.length + (i + 1) * MAX_COVER_ALTERNATIVES)
+      .filter((c): c is ResolvedImage => c !== null),
+  }));
   const resolved = result.filter((r) => r.cover !== null).length;
   await writeAudit(resolved, resolved === result.length ? "ok" : "partial");
   return result;

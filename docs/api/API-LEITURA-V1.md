@@ -606,7 +606,7 @@ Regras que valem para toda ação:
 | `savePlaybookNote` | escrita | `properties:write` | Grava a nota do anfitrião numa linha do Dossiê |
 | `transferPropertyOwner` | escrita | `properties:write` + `stakeholders:write` | Troca o proprietário do imóvel |
 | `bulkUpdatePlaybookEntries` | escrita | `properties:write` | Replica uma linha do Dossiê (conteúdo ou público) em vários imóveis |
-| `getPropertyCovers` | leitura | `properties:read` | Foto de capa dos imóveis |
+| `getPropertyCovers` | leitura | `properties:read` | Foto de capa dos imóveis; cada item traz `cover` (principal) e `alternatives` (até 4 fotos de reserva da galeria, na ordem) |
 | `listBulkTargets` | leitura | `properties:read` | Imóveis que podem receber a réplica de uma linha do Dossiê (conta inteira) |
 | `listPropertiesMissingCredentials` | leitura | `properties:read` | Imóveis ainda sem senhas e códigos de acesso (conta inteira) |
 | `getAccessSetup` | leitura | `access:read` | Forma de acesso do hóspede configurada no imóvel |
