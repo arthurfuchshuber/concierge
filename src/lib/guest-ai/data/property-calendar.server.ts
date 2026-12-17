@@ -57,6 +57,13 @@ import { publicPropertyTitle } from "./public-title";
 
 /** Quantas alternativas do portfólio vão ao modelo, no máximo, POR CAMADA (mesmo proprietário · outros). */
 export const PORTFOLIO_MAX_ALTERNATIVES = 3;
+/**
+ * M7.5.6 (parecer do GPT, 17/12): tetos das leituras do portfólio. Leitura que CHEGA ao teto não prova que o conjunto
+ * terminou ⇒ o portfólio inteiro vira indisponível (`null`), nunca um funil ou motivo publicado como completo.
+ */
+export const PORTFOLIO_READ_LIMITS = { properties: 200, listings: 400, reservations: 1000, details: 200 } as const;
+/** A leitura devolveu menos linhas que o teto (prova de que terminou)? */
+const readComplete = (rows: unknown, limit: number): boolean => Array.isArray(rows) && rows.length < limit;
 
 /** Diárias reais por noite de um anúncio (calendário do Airbnb). `null` = não lidas (nada é estimado). */
 export type NightlyPriceFetcher = (
@@ -204,8 +211,8 @@ async function fetchPortfolioAlternatives(
       .select(cols(PORTFOLIO_PROPERTY_COLUMNS))
       .eq("owner_id", turn.tenantId)
       .is("archived_at", null)
-      .limit(200);
-    if (props.error || !Array.isArray(props.data)) return null;
+      .limit(PORTFOLIO_READ_LIMITS.properties);
+    if (props.error || !readComplete(props.data, PORTFOLIO_READ_LIMITS.properties)) return null;
     const all = props.data as Array<{
       id: string;
       name: string | null;
@@ -224,8 +231,10 @@ async function fetchPortfolioAlternatives(
     const funnel = emptyFunnel();
     const inCity = all.filter((p) => p.id !== turn.propertyId && city && (p.city ?? "").trim().toLowerCase() === city);
     funnel.na_cidade = inCity.length;
+    // capacidade CONHECIDA e suficiente (parecer do GPT, 17/12): sabendo o grupo, unidade sem capacidade cadastrada
+    // não comprova que comporta e não entra (em 17/12 nenhum imóvel ativo estava sem capacidade)
     const candidates = inCity.filter(
-      (p) => !(party !== null && typeof p.airbnb_guest_count === "number" && p.airbnb_guest_count > 0 && p.airbnb_guest_count < party),
+      (p) => party === null || (typeof p.airbnb_guest_count === "number" && p.airbnb_guest_count >= party),
     );
     funnel.comportam_o_grupo = candidates.length;
     if (candidates.length === 0) {
@@ -237,7 +246,7 @@ async function fetchPortfolioAlternatives(
     const from = approx ? addDaysPure(period.checkin, -APPROX_SHIFT_DAYS) : period.checkin;
     const to = approx ? addDaysPure(period.checkout, APPROX_SHIFT_DAYS) : period.checkout;
     const [listings, reservations, dynamic] = await Promise.all([
-      db.from("property_listing_raw_data").select(cols(LISTING_STAY_RULE_COLUMNS)).in("property_id", ids).limit(400),
+      db.from("property_listing_raw_data").select(cols(LISTING_STAY_RULE_COLUMNS)).in("property_id", ids).limit(PORTFOLIO_READ_LIMITS.listings),
       db
         .from("property_reservations")
         .select(cols(RESERVATION_COLUMNS))
@@ -245,10 +254,11 @@ async function fetchPortfolioAlternatives(
         .in("status", ["confirmed", "blocked"])
         .gt("checkout_date", from)
         .lt("checkin_date", to)
-        .limit(1000),
+        .limit(PORTFOLIO_READ_LIMITS.reservations),
       loadDynamicRestrictions(db, ids, from, to, new Date()),
     ]);
     if (listings.error || reservations.error) return null;
+    if (!readComplete(listings.data ?? [], PORTFOLIO_READ_LIMITS.listings) || !readComplete(reservations.data ?? [], PORTFOLIO_READ_LIMITS.reservations)) return null;
     const lrows = (listings.data ?? []) as ListingRuleRow[];
     const rrows = (reservations.data ?? []) as CalendarRow[];
     type Found = PortfolioAlternative & { channelId: string | null; listingId: string | null; guests: number | null; rooms: number | null };
@@ -276,8 +286,8 @@ async function fetchPortfolioAlternatives(
         .select(cols(PORTFOLIO_DETAIL_COLUMNS))
         .eq("owner_id", turn.tenantId)
         .in("id", listed.map((l) => l.p.id))
-        .limit(200);
-      if (det.error || !Array.isArray(det.data)) return null;
+        .limit(PORTFOLIO_READ_LIMITS.details);
+      if (det.error || !readComplete(det.data, PORTFOLIO_READ_LIMITS.details)) return null;
       amenitiesById = new Map(
         (det.data as Array<{ id: string; owner_id?: string | null; airbnb_amenities?: unknown }>)
           .filter((r) => r.owner_id === turn.tenantId)

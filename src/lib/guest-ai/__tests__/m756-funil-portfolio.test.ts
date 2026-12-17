@@ -14,7 +14,9 @@
  *  F10 segunda consulta não vira falsa promessa de acomodação conjunta;
  *  F11 vazio não provoca encaminhamento (a ferramenta responde `ok`, sem campo de handoff);
  *  F12 a reserva ativa é preservada (só leitura; o roteiro mantém "sem mexer na reserva");
- *  F13 o pedido (quartos, comodidade) é filtrado ANTES da disponibilidade e do teto por camada.
+ *  F13 o pedido (quartos, comodidade) é filtrado ANTES da disponibilidade e do teto por camada;
+ *  F14 leitura que chega ao teto não prova o fim do conjunto ⇒ indisponível (2ª rodada do GPT);
+ *  F15 sabendo o grupo, só capacidade CONHECIDA e suficiente comporta (2ª rodada do GPT).
  * Reparo retroativo: não se aplica (nada é gravado; o funil existe só no retorno da ferramenta).
  */
 import { describe, expect, it } from "vitest";
@@ -26,7 +28,7 @@ import {
   noOptionReason,
   type PortfolioFunnel,
 } from "@/lib/guest-ai/portfolio-funnel";
-import { fetchPortfolioListings } from "@/lib/guest-ai/data/property-calendar.server";
+import { PORTFOLIO_READ_LIMITS, fetchPortfolioListings } from "@/lib/guest-ai/data/property-calendar.server";
 import { queryPortfolio } from "@/lib/guest-ai/tools/portfolio-search";
 import type { GuestToolContext, PortfolioListing, PortfolioSearchResult } from "@/lib/guest-ai/tools/contracts";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
@@ -315,5 +317,50 @@ describe("F13 · o pedido é filtrado antes da disponibilidade e do teto por cam
     expect(amenityMatches(["Piscina Aquecida"], "piscína")).toBe(true);
     expect(amenityMatches(["Cozinha"], "piscina")).toBe(false);
     expect(amenityMatches([], "")).toBe(true);
+  });
+});
+
+describe("F14 · leitura no teto não é leitura completa", () => {
+  const many = (n: number, f: (i: number) => Row) => Array.from({ length: n }, (_, i) => f(i));
+  it("imóveis no teto ⇒ null", async () => {
+    const props = many(PORTFOLIO_READ_LIMITS.properties - 1, (i) => prop(`p${i}`));
+    expect(await read(base(props, []))).toBeNull();
+    // um a menos que o teto (aqui + teto−2) ⇒ conjunto provado, funil publicado
+    expect((await read(base(props.slice(1), [])))?.funnel?.na_cidade).toBe(PORTFOLIO_READ_LIMITS.properties - 2);
+  });
+  it("anúncios no teto ⇒ null", async () => {
+    expect(await read(base([prop("a")], many(PORTFOLIO_READ_LIMITS.listings, () => lst("a"))))).toBeNull();
+  });
+  it("reservas no teto ⇒ null", async () => {
+    const res = many(PORTFOLIO_READ_LIMITS.reservations, (i) => ({ ...busy("a", "2026-12-10", "2026-12-11"), id: `r${i}` }));
+    expect(await read(base([prop("a")], [lst("a")], res))).toBeNull();
+  });
+  it("comodidades pedidas no teto ⇒ null", async () => {
+    const props = many(PORTFOLIO_READ_LIMITS.details, (i) => prop(`d${i}`));
+    const tables = { properties: [prop("aqui"), ...props], property_listing_raw_data: props.map((p) => lst(String(p["id"]))), property_reservations: [] };
+    // a leitura base também chega ao teto aqui; o teste prova o conjunto: nada é publicado como completo
+    expect(await read(tables, { amenity: "cozinha" })).toBeNull();
+  });
+  it("na ferramenta, teto = indisponivel, nunca motivo", async () => {
+    const props = many(PORTFOLIO_READ_LIMITS.properties, (i) => prop(`p${i}`, { city: "Curitiba" }));
+    const raw = await read(base(props, []));
+    expect(raw).toBeNull();
+    expect(await run(async () => raw)).toEqual({ ok: false, erro: "indisponivel" });
+  });
+});
+
+describe("F15 · capacidade conhecida e suficiente", () => {
+  it("com grupo: capacidade ausente ou zero não comporta; sem grupo, não filtra", async () => {
+    const tables = base([prop("sem", { airbnb_guest_count: null }), prop("zero", { airbnb_guest_count: 0 }), prop("ok", { airbnb_guest_count: 6 })], [lst("sem"), lst("zero"), lst("ok")]);
+    const comGrupo = await read(tables, { guests: 5 });
+    expect(comGrupo?.funnel?.na_cidade).toBe(3);
+    expect(comGrupo?.funnel?.comportam_o_grupo).toBe(1);
+    expect(comGrupo?.listings.map((l) => l.propertyId)).toEqual(["ok"]);
+    const semGrupo = await read(tables);
+    expect(semGrupo?.funnel?.comportam_o_grupo).toBe(3);
+  });
+  it("só unidades sem capacidade e grupo informado ⇒ nenhuma_comporta_o_grupo", async () => {
+    const raw = await read(base([prop("sem", { airbnb_guest_count: null })], [lst("sem")]), { guests: 2 });
+    expect((await run(async () => raw, { guests: 2 }))["motivo_sem_opcao"]).toBe("nenhuma_comporta_o_grupo");
   });
 });

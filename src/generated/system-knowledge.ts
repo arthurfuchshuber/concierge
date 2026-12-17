@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T02:52:32.915Z";
+export const GENERATED_AT = "2026-12-17T02:59:14.946Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5667,6 +5667,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3166bd506559ba2cc156302efad8211d"
   },
   {
+    "doc_key": "rule:PORTFOLIO_READ_LIMITS",
+    "kind": "rule",
+    "title": "Regra — PORTFOLIO_READ_LIMITS",
+    "content": "M7.5.6 (parecer do GPT, 17/12): tetos das leituras do portfólio. Leitura que CHEGA ao teto não prova que o conjunto\nterminou ⇒ o portfólio inteiro vira indisponível (`null`), nunca um funil ou motivo publicado como completo.",
+    "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
+    "audience": [],
+    "content_hash": "10e94a6b50448e0e4eb2e4cd58e205df"
+  },
+  {
     "doc_key": "rule:PortfolioEvidence",
     "kind": "rule",
     "title": "Regra — PortfolioEvidence",
@@ -10014,7 +10023,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ffb252cd3957a4517b164107ea4fe92"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:9255",
+    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:9793",
     "kind": "rule",
     "title": "Regra em property-calendar.server.ts",
     "content": "M7.5.6: o que a pessoa pediu além de datas e grupo (quartos, comodidade), filtrado ANTES da disponibilidade,\npara o funil ser cumulativo e o teto por camada não esconder a unidade que tem o pedido.",
