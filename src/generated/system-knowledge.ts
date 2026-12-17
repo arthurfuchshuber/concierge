@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T12:18:55.506Z";
+export const GENERATED_AT = "2026-12-17T12:22:09.434Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1984,15 +1984,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/title-case.ts",
     "audience": [],
     "content_hash": "04ada248cc880255f14de6a3d65b305b"
-  },
-  {
-    "doc_key": "rule:CONSTELACAO",
-    "kind": "rule",
-    "title": "Regra — CONSTELACAO",
-    "content": "Os 4 destaques em telas menores que 1280 px (17/09/2026, opção C aprovada):\numa esfera \"IA\" no centro, ligada aos 4 recursos por linhas tracejadas em\nmovimento. Espaçamentos no celular (17/09/2026, pedido do cliente: \"um pouco\nmais\" que os 72 px anteriores): 96 px do celular até a constelação, da\nconstelação até a faixa de capacidades e da faixa até \"Como funciona\"\n(88 px da seção + `mb-2` da faixa). Títulos com iniciais maiúsculas, como o\ncliente editou no canvas.",
-    "source_path": "src/components/landing/sections.tsx",
-    "audience": [],
-    "content_hash": "ff49de903a1737c38d77d65557d57636"
   },
   {
     "doc_key": "rule:CONTINGENCY_REASON",
@@ -4299,6 +4290,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5ab973f38d9c00f3116a60bf8c5d4699"
   },
   {
+    "doc_key": "rule:LeadFormFields",
+    "kind": "rule",
+    "title": "Regra — LeadFormFields",
+    "content": "Formulário de demonstração (mockup da landing): o título de cada campo fica DENTRO do campo\n(placeholder; nos seletores, a primeira opção). A lógica é a de sempre: máscaras, validação,\nenvio do contato e código de confirmação por e-mail.\n\n`layout`: \"d\" = computador (2 colunas), \"c\" = celular (campos em pares).",
+    "source_path": "src/components/landing/LeadForm.tsx",
+    "audience": [],
+    "content_hash": "16508c3bd403b35ea423fd4c1fa9c331"
+  },
+  {
     "doc_key": "rule:learnFromResolvedConversation",
     "kind": "rule",
     "title": "Regra — learnFromResolvedConversation",
@@ -4828,15 +4828,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
     "audience": [],
     "content_hash": "a7707a451c9950ca8a691cbbfde7a970"
-  },
-  {
-    "doc_key": "rule:MobileTimeline",
-    "kind": "rule",
-    "title": "Regra — MobileTimeline",
-    "content": "A linha liga o centro do 01 ao centro do 04. Os cartões têm alturas\ndiferentes, então a distância é medida depois de montar (e ao redimensionar).",
-    "source_path": "src/components/landing/sections.tsx",
-    "audience": [],
-    "content_hash": "53addeb3d83e742c75ac60e0b4641fad"
   },
   {
     "doc_key": "rule:monthBounds",
