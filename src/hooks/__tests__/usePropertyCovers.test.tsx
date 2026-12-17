@@ -16,6 +16,8 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 let uid: string | null = "u1";
 vi.mock("@/lib/auth-user-sync", () => ({ currentAuthUserIdSync: () => uid }));
+let acct: string | null = null;
+vi.mock("@/lib/active-account-sync", () => ({ activeAccountIdSync: () => acct }));
 
 import { resetCoverRenewalStates, usePropertyCovers } from "../usePropertyCovers";
 import { PROPERTY_COVERS_KEY } from "@/lib/images/cover-persistence";
@@ -49,6 +51,7 @@ beforeEach(() => {
   serverCalls.length = 0;
   resetCoverRenewalStates();
   uid = "u1";
+  acct = null;
   responder = async (ids) => ids.map(cover);
 });
 afterEach(() => {
@@ -183,5 +186,66 @@ describe("usePropertyCovers", () => {
     renderHook(() => usePropertyCovers(ids), { wrapper });
     await vi.advanceTimersByTimeAsync(0);
     expect(serverCalls.map((c) => c.length)).toEqual([50, 50, 20]);
+  });
+
+  describe("isolamento no primeiro render da nova chave", () => {
+    const tagged = (tag: string) => async (ids: string[]) =>
+      ids.map((id) => ({
+        ...cover(id),
+        cover: { ...cover(id).cover, url: `${cover(id).cover.url}&who=${tag}` },
+      }));
+
+    async function run(
+      first: { acct: string | null; ids: string[]; tag: string },
+      second: { acct: string | null; ids: string[]; tag: string },
+      watch: string,
+    ) {
+      const { wrapper } = setup();
+      const renders: string[] = [];
+      let cur = first;
+      responder = tagged(first.tag);
+      acct = first.acct;
+      const { result, rerender } = renderHook(
+        () => {
+          const m = usePropertyCovers(cur.ids);
+          renders.push(`${acct}|${m.get(watch)?.url ?? "-"}`);
+          return m;
+        },
+        { wrapper },
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      await flush();
+      expect(result.current.get(watch)?.url).toContain(`who=${first.tag}`);
+      cur = second;
+      acct = second.acct;
+      responder = tagged(second.tag);
+      renders.length = 0;
+      rerender();
+      await vi.advanceTimersByTimeAsync(0);
+      await flush();
+      // nenhuma renderização depois da troca expôs a capa da chave anterior (nem no 1º render)
+      expect(renders.filter((r) => r.includes(`who=${first.tag}`))).toEqual([]);
+      expect(renders.some((r) => r.includes(`who=${second.tag}`))).toBe(true);
+    }
+
+    it("troca de conta, mantendo usuário e ids", async () => {
+      await run({ acct: "c1", ids: ["a"], tag: "A" }, { acct: "c2", ids: ["a"], tag: "B" }, "a");
+    });
+
+    it("troca de ids, mantendo usuário e conta (o id comum não herda a capa antiga)", async () => {
+      await run(
+        { acct: "c1", ids: ["a"], tag: "A" },
+        { acct: "c1", ids: ["a", "b"], tag: "B" },
+        "a",
+      );
+    });
+
+    it("mesmo id de imóvel em duas contas diferentes", async () => {
+      await run(
+        { acct: "c1", ids: ["same"], tag: "A" },
+        { acct: "c2", ids: ["same"], tag: "B" },
+        "same",
+      );
+    });
   });
 });

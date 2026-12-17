@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T14:48:32.869Z";
+export const GENERATED_AT = "2026-12-17T15:09:10.681Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11565,10 +11565,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/images/property-covers.server.ts:0",
     "kind": "rule",
     "title": "Regra em property-covers.server.ts",
-    "content": "H5.2 Onda 1 — PR 1C: núcleo servidor da consulta própria de capas (`getPropertyCovers`).\n\nA capa NÃO viaja dentro dos leitores de dados do imóvel (eles só informam os ids exibidos).\nRecebe só ids; a referência vem do banco; cada imóvel é autorizado individualmente pelo resolvedor\ncentral; falha, prazo vencido ou resposta inválida viram `null` (marcador de lugar), nunca URL crua.",
+    "content": "H5.2 Onda 1 — PR 1C: núcleo servidor da consulta própria de capas (`getPropertyCovers`).\n\nA capa NÃO viaja dentro dos leitores de dados do imóvel (eles só informam os ids exibidos).\nRecebe só ids; a referência vem do banco; cada imóvel é autorizado individualmente pelo resolvedor\ncentral. Falha LOCALIZADA (um imóvel sem leitura, sem referência ou resposta inválida) vira `null`\n(marcador de lugar), nunca URL crua. Falha GLOBAL (prazo do lote vencido, leitura de todos os imóveis\nfalhou ou assinatura do lote falhou) NÃO vira sucesso de nulos: lança `CoverBatchFailure`, para o\ncliente aplicar intervalo mínimo e teto de tentativas.",
     "source_path": "src/lib/images/property-covers.server.ts",
     "audience": [],
-    "content_hash": "aeb6e8fab108405f4e398cd89b253444"
+    "content_hash": "b6d53badc8e522aecaef4546620b5ef3"
   },
   {
     "doc_key": "rule:src/lib/images/property-image-ports.server.ts:0",

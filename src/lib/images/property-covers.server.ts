@@ -3,7 +3,10 @@
  *
  * A capa NÃO viaja dentro dos leitores de dados do imóvel (eles só informam os ids exibidos).
  * Recebe só ids; a referência vem do banco; cada imóvel é autorizado individualmente pelo resolvedor
- * central; falha, prazo vencido ou resposta inválida viram `null` (marcador de lugar), nunca URL crua.
+ * central. Falha LOCALIZADA (um imóvel sem leitura, sem referência ou resposta inválida) vira `null`
+ * (marcador de lugar), nunca URL crua. Falha GLOBAL (prazo do lote vencido, leitura de todos os imóveis
+ * falhou ou assinatura do lote falhou) NÃO vira sucesso de nulos: lança `CoverBatchFailure`, para o
+ * cliente aplicar intervalo mínimo e teto de tentativas.
  */
 import { CoverBatchFailure, strictCovers, type CoverOptions } from "./cover-continuity.server";
 import {

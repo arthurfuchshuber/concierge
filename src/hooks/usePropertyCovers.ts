@@ -33,7 +33,8 @@ function stateFor(key: string, identityPrefix: string): RenewalState {
 /**
  * Capas dos imóveis exibidos (H5.2, Onda 1, PR 1C). Consulta própria, só em memória (nunca persistida),
  * com renovação por agendador explícito. Nenhuma tela usa este hook ainda.
- * A capa nunca bloqueia a operação: falha, vencimento ou resposta inválida = `null` (marcador de lugar).
+ * A capa nunca bloqueia a operação. Falha localizada de um imóvel ou vencimento = `null` (marcador de lugar).
+ * Falha GLOBAL do lote é erro da consulta: o agendador tenta de novo com 30 s de intervalo e teto de 5.
  */
 export function usePropertyCovers(propertyIds: readonly string[]): Map<string, CoverImage | null> {
   const qc = useQueryClient();
