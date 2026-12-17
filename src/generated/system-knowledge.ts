@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T01:44:29.937Z";
+export const GENERATED_AT = "2026-12-17T02:25:12.419Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -333,10 +333,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:AccessMethod",
     "kind": "rule",
     "title": "Regra — AccessMethod",
-    "content": "MÉTODO DE ACESSO (14/11/2026, caso Jayr) — o imóvel tem alguma credencial de acesso AUTÔNOMO cadastrada?\n\nSó EXISTÊNCIA, nunca valor: o filtro roda no banco (`or(and(col não nulo, col não vazio), …)`) e a consulta\nseleciona apenas `id`, então nenhum segredo chega à memória do servidor, ao modelo ou a log. Isto não é uma\nliberação de credencial (não depende da D9, não emite nem exige `CredentialGrant`): responde \"como se entra neste\nimóvel?\" para que a IA não presuma portaria/fechadura onde a entrega é presencial.\n - `autonomous`: há código de fechadura/cofre/portão, PIN ou instruções de acesso cadastrados;\n - `in_person`: nenhum desses — o padrão é entrega presencial de chaves pelo anfitrião/equipe;\n - `unknown`: leitura falhou (a IA não presume nenhuma modalidade).",
+    "content": "MÉTODO DE ACESSO (14/11/2026, caso Jayr; refeito na M7.5.2 GUEST-ACCESS-METHOD-01, 17/12/2026).\n\nTrês perguntas separadas, nunca misturadas:\n 1. MODALIDADE (como se entra): vem da fonte OFICIAL, a categoria `check_in_option.category` do anúncio do Airbnb.\n 2. CONFIGURAÇÃO (o código está cadastrado?): só a EXISTÊNCIA de credencial no imóvel, nunca o valor. O filtro roda\n no banco e a consulta seleciona apenas `id`, então nenhum segredo chega ao servidor, ao modelo ou a log.\n 3. AUTORIZAÇÃO (pode revelar?): continua só na D9/D13. Nada aqui libera credencial nem emite `CredentialGrant`.\n\nEstados: `autonomous` (entrada autônoma), `autonomous_unconfigured` (entrada autônoma oficial, código ainda não\ncadastrado: fechadura inteligente sem PIN NÃO é presencial), `in_person` (entrega presencial pela fonte oficial) e\n`unknown` (não comprovado). Ausência de dado nunca vira certeza: categoria `other_checkin` ou ausente sem credencial\né `unknown`, nunca `in_person`. As duas leituras falham de forma independente: falha do cadastro não apaga a\nmodalidade oficial, e falha da categoria deixa a modalidade `unknown`.",
     "source_path": "src/lib/guest-ai/data/credentials.server.ts",
     "audience": [],
-    "content_hash": "6d6c3ea1829bd4d28813afc375b62531"
+    "content_hash": "d623a947a44a9288483454f77d8483bc"
   },
   {
     "doc_key": "rule:accessResolvedBlock",
@@ -6837,6 +6837,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "974b67a5d0b63fc5221089127fb72174"
   },
   {
+    "doc_key": "rule:runAccessSetupPending",
+    "kind": "rule",
+    "title": "Regra — runAccessSetupPending",
+    "content": "Entrada autônoma sem código cadastrado a até 24 h do check-in ⇒ UMA pendência de prioridade alta para a equipe\n(idempotente por reserva). Sem handoff, sem push, sem texto ao hóspede; a IA segue na conversa. Segue o modo dos\nbastidores (`GUEST_AI_OPS_MODE`): só escreve em `live`. Nunca lança; a escrita é FORA deste módulo (porta `write`).",
+    "source_path": "src/lib/guest-ai/ops/executor.server.ts",
+    "audience": [],
+    "content_hash": "306998f5bd75647786bf24b7b7ba25ca"
+  },
+  {
     "doc_key": "rule:runAgent",
     "kind": "rule",
     "title": "Regra — runAgent",
@@ -9447,6 +9456,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2e2c4d8adcf0eadafe03b37de31e0050"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai-access-setup-task.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-ai-access-setup-task.server.ts",
+    "content": "M7.5.2 ACCESS-METHOD · ESCRITA da pendência \"cadastrar o código de acesso\" (17/12/2026). Só servidor; nunca lança.\n\nFica FORA de `src/lib/guest-ai/` de propósito (aquele módulo é somente leitura); a decisão é da política pura\n`guest-ai/ops/access-setup.ts`. Grava na mesma tabela das pendências do painel (`tasks`), prioridade ALTA, presa à\nreserva, com prazo na data do check-in. Nada de push, prestador ou texto ao hóspede.\nIdempotente por reserva: já existindo a pendência com o mesmo título para esta reserva, em QUALQUER estado\n(pendente, feita ou cancelada pela equipe), não cria outra ⇒ `exists`. Assim a equipe que concluiu ou dispensou\na pendência não a vê renascer a cada mensagem do hóspede.",
+    "source_path": "src/lib/guest-ai-access-setup-task.server.ts",
+    "audience": [],
+    "content_hash": "8f760cea458acc11c6493da64f86b9ae"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai-decision-reply.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-decision-reply.server.ts",
@@ -9753,7 +9771,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:4389",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:4456",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
@@ -10129,6 +10147,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/llm/telemetry.ts",
     "audience": [],
     "content_hash": "95d499ae0ddeb3ec7cf18e32a5b3d08b"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/ops/access-setup.ts:0",
+    "kind": "rule",
+    "title": "Regra em access-setup.ts",
+    "content": "M7.5.2 ACCESS-METHOD, ajuste 4 do parecer do GPT (17/12/2026). Política PURA.\n\nImóvel com entrada AUTÔNOMA no anúncio oficial (fechadura eletrônica, teclado, cofre, portaria) e SEM código\ncadastrado (`autonomous_unconfigured`) a até 24 h do check-in: a equipe precisa cadastrar o código antes da chegada.\nOs bastidores abrem UMA pendência para a equipe (idempotente por reserva), sem handoff do hóspede e sem tirar a IA\nda conversa (invariante de autonomia: a IA segue respondendo; o que falta é ação física da equipe).\n\nNada aqui libera credencial nem muda a D9/D13: só decide se a pendência deve existir. Vetos: reserva ausente,\ncancelada ou no-show, fase fora da pré-estadia (o hóspede já entrou ou já saiu) e o corte temporal (mais de 24 h\nantes do check-in oficial, ou check-in sem horário comprovado).",
+    "source_path": "src/lib/guest-ai/ops/access-setup.ts",
+    "audience": [],
+    "content_hash": "ea914672649a5413b17bdc35d252ea77"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/assisted-entry.ts:0",
@@ -10680,7 +10707,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8460",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8513",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -10689,7 +10716,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8954",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9007",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -10698,7 +10725,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9419",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9647",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -10707,7 +10734,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9725",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9953",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -10791,10 +10818,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/types.ts:12424",
     "kind": "rule",
     "title": "Regra em types.ts",
-    "content": "Como se entra no imóvel (14/11/2026): `autonomous` = há credencial de acesso cadastrada; `in_person` = nenhuma\n(entrega presencial de chaves é o padrão); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
+    "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
     "source_path": "src/lib/guest-ai/types.ts",
     "audience": [],
-    "content_hash": "dc25e5066dd38ac24cb1593589006b78"
+    "content_hash": "c4ec708140d04aec69de9dbb0ac58c8e"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/types.ts:4110",

@@ -32,6 +32,12 @@ import {
 import { accessResolvedCandidate } from "@/lib/guest-ai/ops/lexical";
 import { detectGuestArrivalEntry } from "./assisted-entry";
 import { detectInsideUseEntry } from "./inside-use-entry";
+import {
+  evaluateAccessSetupPending,
+  type AccessSetupInput,
+  type AccessSetupRefusal,
+  type AccessSetupTask,
+} from "./access-setup";
 import { evaluateOpsSignals, type OpsHistoryEntry } from "./policy";
 import {
   evaluateDeferredMaintenance,
@@ -380,6 +386,66 @@ export async function runDeferredMaintenance(
     return { status: "written", result };
   } catch {
     console.error("[guest-ai:ops] manutenção adiável falhou");
+    return { status: "error" };
+  }
+}
+
+// ───────────── M7.5.2 (17/12/2026): pendência à equipe para cadastrar o código de acesso antes da chegada ─────────────
+
+export interface AccessSetupWriteRequest {
+  /** Conta dona do imóvel (`properties.owner_id`, derivada do turno validado). */
+  accountOwnerId: string;
+  propertyId: string;
+  task: AccessSetupTask;
+}
+export type AccessSetupWriteResult = { ok: true; status: "created" | "exists" } | { ok: false; code: string };
+export type AccessSetupWritePort = (req: AccessSetupWriteRequest) => Promise<AccessSetupWriteResult>;
+
+export interface AccessSetupRunInput {
+  turn: ValidatedTurn;
+  access: AccessSetupInput["access"];
+  phase: StayPhase | null;
+  stay: AccessSetupInput["stay"];
+  nowMs?: number;
+}
+export type AccessSetupRunResult =
+  | { status: "off" | "shadow" | "property_not_in_pilot" }
+  | { status: "refused"; code: AccessSetupRefusal }
+  | { status: "written"; result: AccessSetupWriteResult }
+  | { status: "error" };
+
+async function defaultAccessSetupWrite(req: AccessSetupWriteRequest): Promise<AccessSetupWriteResult> {
+  const { writeAccessSetupTask } = await import("@/lib/guest-ai-access-setup-task.server");
+  return await writeAccessSetupTask(req);
+}
+
+/**
+ * Entrada autônoma sem código cadastrado a até 24 h do check-in ⇒ UMA pendência de prioridade alta para a equipe
+ * (idempotente por reserva). Sem handoff, sem push, sem texto ao hóspede; a IA segue na conversa. Segue o modo dos
+ * bastidores (`GUEST_AI_OPS_MODE`): só escreve em `live`. Nunca lança; a escrita é FORA deste módulo (porta `write`).
+ */
+export async function runAccessSetupPending(
+  input: AccessSetupRunInput,
+  deps: { env?: Env; write?: AccessSetupWritePort } = {},
+): Promise<AccessSetupRunResult> {
+  try {
+    const env = deps.env ?? process.env;
+    const mode = opsMode(env);
+    if (mode === "off") return { status: "off" };
+    if (!opsPropertyAllowed(input.turn.propertyId, env)) return { status: "property_not_in_pilot" };
+    const ev = evaluateAccessSetupPending({
+      access: input.access,
+      phase: input.phase,
+      stay: input.stay,
+      nowMs: input.nowMs ?? Date.now(),
+    });
+    if (!ev.ok) return { status: "refused", code: ev.code };
+    if (mode === "shadow") return { status: "shadow" };
+    const write = deps.write ?? defaultAccessSetupWrite;
+    const result = await write({ accountOwnerId: input.turn.tenantId, propertyId: input.turn.propertyId, task: ev.task });
+    return { status: "written", result };
+  } catch {
+    console.error("[guest-ai:ops] pendência de código de acesso falhou");
     return { status: "error" };
   }
 }

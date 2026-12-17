@@ -40,7 +40,13 @@ import { localDate, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy"
 import { timeAnchor } from "@/lib/guest-ai/time-anchor";
 import { freeCancellationStatus } from "@/lib/guest-ai/playbooks/airbnb-cancellation";
 import { emptyReservationState, type ReservationState } from "@/lib/guest-ai/data/reservation-facts";
-import { fetchSensitiveCredentials, fetchAccessMethod, type AccessMethod } from "@/lib/guest-ai/data/credentials.server";
+import {
+  fetchSensitiveCredentials,
+  fetchAccessMethodDetail,
+  resolveAccessMethod,
+  type AccessMethod,
+  type AccessMethodResolution,
+} from "@/lib/guest-ai/data/credentials.server";
 import { fetchPropertyComplex } from "@/lib/guest-ai/data/property-complex.server";
 import type { PropertyComplex } from "@/lib/guest-ai/property-complex";
 import { PROPERTY_SCOPE_COLUMNS, cols } from "@/lib/guest-ai/data/projections";
@@ -310,8 +316,12 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
   const [listing, dossier, accessMethod, complex] = await Promise.all([
     getListing(turn, { includeAddress }, { db }),
     getDossier(turn, audienceSet, { db }),
-    // como se entra no imóvel (só existência de credencial, nunca valor); falha ⇒ `unknown`, nunca presume
-    (deps.fetchAccessMethod ?? fetchAccessMethod)(turn, { db }).catch((): AccessMethod => "unknown"),
+    // M7.5.2: modalidade pela categoria OFICIAL do anúncio + configuração pela existência de credencial (nunca valor);
+    // leituras independentes; falha ⇒ `unknown`, nunca presume. Um `fetchAccessMethod` injetado (testes) dá só o método.
+    (deps.fetchAccessMethod
+      ? deps.fetchAccessMethod(turn, { db }).then((method): AccessMethodResolution | AccessMethod => method)
+      : fetchAccessMethodDetail(turn, { db })
+    ).catch((): AccessMethodResolution => resolveAccessMethod({ official: { read: "failed" }, credential: "unknown" })),
     // outras unidades no mesmo endereço (áreas comuns do local); falha ⇒ `null`, nunca presume
     (deps.fetchPropertyComplex ?? fetchPropertyComplex)(turn, { db }).catch(() => null),
   ]);
@@ -363,7 +373,12 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       : null,
     calendar,
     audiences,
-    access: { credentialsAllowed: policy.allowed && credentials !== null, policyResult: policy, accessMethod },
+    access: {
+      credentialsAllowed: policy.allowed && credentials !== null,
+      policyResult: policy,
+      accessMethod: typeof accessMethod === "string" ? accessMethod : accessMethod.method,
+      ...(typeof accessMethod === "string" ? {} : { accessDetail: accessMethod }),
+    },
     credentials,
     openCases: openCasesOf(turn, incidents, pendingDecisions),
     uncertainties,
