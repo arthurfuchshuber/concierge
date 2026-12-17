@@ -50,7 +50,6 @@ const PROP = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Studio Vista Mar",
   city: "Florianópolis",
-  coverUrl: null,
   owner: { name: "Maria Souza", phone: null, country: null },
   method: null,
   lockInstructions: "",
