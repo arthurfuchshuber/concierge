@@ -77,7 +77,7 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 | 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | executado (PR #437, `2c7ade6f`) | Chaves `ASSISTANT_AI_ROUTER` e `GUEST_AI_ROUTER` desligadas até a C.3 |
 | 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Execução suspensa pelo titular em 16/12 (sem custo de IA); conferência semanal sem custo às terças |
 | 5 | Remedição M7.1 | M7.1-R | G+O | não iniciado | 22/12 10:00 BRT: repetir a medição de 01–15/12 |
-| 6 | Incidentes registrados | M7.5 | G+O | em andamento | M7.5.1, .3, .4 e .5 executados; late checkout do caso L. conferido sem defeito (decisão humana com 1 clique). Seguem M7.5.10, .2, .6–.9 |
+| 6 | Incidentes registrados | M7.5 | G+O | em andamento | M7.5.1, .3, .4 e .5 executados; late checkout do caso L. conferido sem defeito (decisão humana com 1 clique). M7.5.2 executado (PR #461). Seguem M7.5.10, .6–.9 |
 | 7 | Fatos comerciais nas duas IAs | M3.39, M3.46-X, M7.6 | G+O | parcial | Auditoria do writeback, contratos `listing.*.v1`, consumo |
 | 8 | Danos e preços no Painel | 7.2.5, 7.2.6 | O | não iniciado | Depois da Trilha C |
 | 9 | Trilha A: fechamento da H3-b | H3-b | — | homologado | Encerrada em 17/12 (COL feita, sem defeito material, com ressalvas). E4–E6 em backlog |
@@ -353,7 +353,7 @@ Regras do lote:
 | Id | Incidente | IA | Status |
 |---|---|---|---|
 | M7.5.1 | GUEST-BOOKING-CONFIRMATION-SILENCE-01 | G | executado (silêncio da nota no ato da reserva independe do rótulo do modelo: o texto concede, sem `?`, mídia nem marcador léxico de pedido, pergunta, alteração, problema, emergência ou credencial; o modelo só pode impedir) |
-| M7.5.2 | GUEST-ACCESS-METHOD-01 | G | não iniciado |
+| M7.5.2 | GUEST-ACCESS-METHOD-01 | G | executado (PR #461: modalidade pelo anúncio oficial × credencial cadastrada, lidas à parte; `host_checkin` vence credencial com conflito registrado, nunca libera; fechadura/teclado/cofre/portaria sem código = autônomo não configurado, nunca presencial; ausência de dado = não comprovado; D9/D13 intocadas; pendência alta e idempotente à equipe a até 24 h do check-in, sem handoff. Posterior: incluir a verificação na varredura operacional de 30 min para reservas sem mensagem. Pareceres do GPT favoráveis) |
 | M7.5.3 | GUEST-OPS-ARRIVAL-01 e -02 (entrada reconhecida pelos fatos e check-in concluído automaticamente) | G+O | executado (resposta afirmativa à nossa pergunta de acesso vale como contexto; uso interno do imóvel e entrada dita com todas as letras dão a baixa sem o modelo, com as travas de sempre; reader_deadline medido à parte) |
 | M7.5.4 | ACK-NONANSWER-01 | G | executado (pendência nossa com validade de 12 h em código; cumprimento solto até 30 min = silêncio anti-eco; depois, dentro da validade, a resposta retoma o assunto sem novo cumprimento, nome nem a pergunta inteira; expirada = conversa normal) |
 | M7.5.5 | `min_stay` dinâmico (LVD-03) | G | executado (PR #442: mínimo, fechado para chegada/saída e venda fechada do calendário dinâmico; recuo à regra do anúncio quando ausente ou desatualizado; falha de leitura, divergência entre planos e leitura incompleta nunca confirmam; parecer do GPT favorável em 16/12 após 2 rodadas; testes rodados pelo Claude, sem CI) |

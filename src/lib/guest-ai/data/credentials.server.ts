@@ -67,30 +67,126 @@ export async function fetchSensitiveCredentials(
 }
 
 /**
- * MÉTODO DE ACESSO (14/11/2026, caso Jayr) — o imóvel tem alguma credencial de acesso AUTÔNOMO cadastrada?
+ * MÉTODO DE ACESSO (14/11/2026, caso Jayr; refeito na M7.5.2 GUEST-ACCESS-METHOD-01, 17/12/2026).
  *
- * Só EXISTÊNCIA, nunca valor: o filtro roda no banco (`or(and(col não nulo, col não vazio), …)`) e a consulta
- * seleciona apenas `id`, então nenhum segredo chega à memória do servidor, ao modelo ou a log. Isto não é uma
- * liberação de credencial (não depende da D9, não emite nem exige `CredentialGrant`): responde "como se entra neste
- * imóvel?" para que a IA não presuma portaria/fechadura onde a entrega é presencial.
- *  - `autonomous`: há código de fechadura/cofre/portão, PIN ou instruções de acesso cadastrados;
- *  - `in_person`: nenhum desses — o padrão é entrega presencial de chaves pelo anfitrião/equipe;
- *  - `unknown`: leitura falhou (a IA não presume nenhuma modalidade).
+ * Três perguntas separadas, nunca misturadas:
+ *  1. MODALIDADE (como se entra): vem da fonte OFICIAL, a categoria `check_in_option.category` do anúncio do Airbnb.
+ *  2. CONFIGURAÇÃO (o código está cadastrado?): só a EXISTÊNCIA de credencial no imóvel, nunca o valor. O filtro roda
+ *     no banco e a consulta seleciona apenas `id`, então nenhum segredo chega ao servidor, ao modelo ou a log.
+ *  3. AUTORIZAÇÃO (pode revelar?): continua só na D9/D13. Nada aqui libera credencial nem emite `CredentialGrant`.
+ *
+ * Estados: `autonomous` (entrada autônoma), `autonomous_unconfigured` (entrada autônoma oficial, código ainda não
+ * cadastrado: fechadura inteligente sem PIN NÃO é presencial), `in_person` (entrega presencial pela fonte oficial) e
+ * `unknown` (não comprovado). Ausência de dado nunca vira certeza: categoria `other_checkin` ou ausente sem credencial
+ * é `unknown`, nunca `in_person`. As duas leituras falham de forma independente: falha do cadastro não apaga a
+ * modalidade oficial, e falha da categoria deixa a modalidade `unknown`.
  */
-export type AccessMethod = "autonomous" | "in_person" | "unknown";
+export type AccessMethod = "autonomous" | "autonomous_unconfigured" | "in_person" | "unknown";
+export type AccessConfiguration = "configured" | "unconfigured" | "unknown";
+export interface AccessMethodResolution {
+  method: AccessMethod;
+  configuration: AccessConfiguration;
+  /** De onde veio a modalidade: categoria oficial do anúncio, cadastro de credencial do imóvel, ou nenhuma. */
+  source: "official" | "credential" | "none";
+  officialCategory: string | null;
+  /** `host_checkin` com credencial cadastrada: vale a fonte oficial (presencial); `null` = não deu para saber. */
+  conflict: boolean | null;
+}
 
+/** Categorias oficiais de entrada autônoma (mesmo mapa do onboarding, `methodFromAirbnbCategory`). */
+export const AUTONOMOUS_CHECKIN_CATEGORIES: ReadonlySet<string> = new Set([
+  "smartlock",
+  "keypad",
+  "lockbox",
+  "doorman_entry",
+  "building_staff",
+]);
+export const IN_PERSON_CHECKIN_CATEGORY = "host_checkin";
+
+export type OfficialCategoryRead = { read: "ok"; category: string | null } | { read: "failed" };
+export type CredentialPresence = "present" | "absent" | "unknown";
+
+/** Decisão pura (oráculo: `__tests__/m752-metodo-acesso.test.ts`). */
+export function resolveAccessMethod(input: {
+  official: OfficialCategoryRead;
+  credential: CredentialPresence;
+}): AccessMethodResolution {
+  const { official, credential } = input;
+  const configuration: AccessConfiguration =
+    credential === "present" ? "configured" : credential === "absent" ? "unconfigured" : "unknown";
+  if (official.read === "failed")
+    return { method: "unknown", configuration, source: "none", officialCategory: null, conflict: null };
+  const cat = official.category;
+  if (cat === IN_PERSON_CHECKIN_CATEGORY)
+    return {
+      method: "in_person",
+      configuration,
+      source: "official",
+      officialCategory: cat,
+      conflict: credential === "present" ? true : credential === "absent" ? false : null,
+    };
+  if (cat && AUTONOMOUS_CHECKIN_CATEGORIES.has(cat))
+    return {
+      method: credential === "absent" ? "autonomous_unconfigured" : "autonomous",
+      configuration,
+      source: "official",
+      officialCategory: cat,
+      conflict: false,
+    };
+  // `other_checkin`, categoria desconhecida ou ausente: só o cadastro comprova entrada autônoma.
+  return credential === "present"
+    ? { method: "autonomous", configuration, source: "credential", officialCategory: cat, conflict: false }
+    : { method: "unknown", configuration, source: "none", officialCategory: cat, conflict: null };
+}
+
+async function readOfficialCategory(db: GuestAiDb, propertyId: string): Promise<OfficialCategoryRead> {
+  // Só o campo `category`: as instruções do mesmo objeto podem trazer código e nunca são lidas aqui.
+  const { data, error } = await db
+    .from("property_listing_raw_data")
+    .select(
+      "c1:normalized->host_listing->raw->listing->check_in_option->>category,c2:normalized->host_listing->raw->listing->listing->check_in_option->>category",
+    )
+    .eq("property_id", propertyId)
+    .order("synced_at", { ascending: false })
+    .limit(1);
+  if (error || !Array.isArray(data)) return { read: "failed" };
+  const row = (data[0] ?? null) as Record<string, unknown> | null;
+  const raw = row ? (row["c1"] ?? row["c2"]) : null;
+  return { read: "ok", category: typeof raw === "string" && raw.trim() ? raw.trim() : null };
+}
+
+async function readCredentialPresence(db: GuestAiDb, propertyId: string): Promise<CredentialPresence> {
+  const present = ACCESS_EXISTENCE_COLUMNS.map((c) => `and(${c}.not.is.null,${c}.neq.)`).join(",");
+  const { data, error } = await db.from("properties").select("id").eq("id", propertyId).or(present).limit(1);
+  if (error || !Array.isArray(data)) return "unknown";
+  if (data.length > 0) return "present";
+  // Zero linhas com o filtro de existência pode ser "imóvel sem credencial" OU "imóvel não encontrado/visível".
+  // Só a primeira é ausência comprovada; a segunda vira `unknown` (nunca `autonomous_unconfigured` sem prova).
+  const seen = await db.from("properties").select("id").eq("id", propertyId).limit(1);
+  if (seen.error || !Array.isArray(seen.data)) return "unknown";
+  return seen.data.length > 0 ? "absent" : "unknown";
+}
+
+export async function fetchAccessMethodDetail(
+  turn: { propertyId: string },
+  deps?: { db?: GuestAiDb },
+): Promise<AccessMethodResolution> {
+  let db: GuestAiDb;
+  try {
+    db = deps?.db ?? (await getGuestAiDb());
+  } catch {
+    return resolveAccessMethod({ official: { read: "failed" }, credential: "unknown" });
+  }
+  const [official, credential] = await Promise.all([
+    readOfficialCategory(db, turn.propertyId).catch((): OfficialCategoryRead => ({ read: "failed" })),
+    readCredentialPresence(db, turn.propertyId).catch((): CredentialPresence => "unknown"),
+  ]);
+  return resolveAccessMethod({ official, credential });
+}
 
 export async function fetchAccessMethod(
   turn: { propertyId: string },
   deps?: { db?: GuestAiDb },
 ): Promise<AccessMethod> {
-  try {
-    const db = deps?.db ?? (await getGuestAiDb());
-    const present = ACCESS_EXISTENCE_COLUMNS.map((c) => `and(${c}.not.is.null,${c}.neq.)`).join(",");
-    const { data, error } = await db.from("properties").select("id").eq("id", turn.propertyId).or(present).limit(1);
-    if (error || !Array.isArray(data)) return "unknown";
-    return data.length > 0 ? "autonomous" : "in_person";
-  } catch {
-    return "unknown";
-  }
+  return (await fetchAccessMethodDetail(turn, deps)).method;
 }

@@ -65,6 +65,8 @@ import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import {
   recordOpsNoAdvance,
   runDeferredMaintenance,
+  runAccessSetupPending,
+  type AccessSetupRunInput,
   runOps,
   type DeferredMaintenanceRunInput,
   type OpsNoAdvanceInput,
@@ -182,6 +184,8 @@ export interface TurnGenerateDeps {
   ops?: (input: OpsRunInput) => Promise<unknown>;
   /** Manutenção adiável (01/12/2026): pendência baixa para o próximo checkout. Padrão: `runDeferredMaintenance`. */
   deferredMaintenance?: (input: DeferredMaintenanceRunInput) => Promise<unknown>;
+  /** M7.5.2: pendência "cadastrar o código de acesso" antes da chegada. Padrão: `runAccessSetupPending`. */
+  accessSetup?: (input: AccessSetupRunInput) => Promise<unknown>;
   /**
    * Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).
    * Roda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.
@@ -735,6 +739,9 @@ export async function generateGuestAiTurn(
     let reservationLinked: boolean | null = null;
     let stayPhase: string | null = null;
     let opsPhase: StayPhase | null = null;
+    // M7.5.2: método de acesso e estadia do turno (pendência "cadastrar o código" antes da chegada)
+    let opsAccess: AccessSetupRunInput["access"] = null;
+    let opsStay: AccessSetupRunInput["stay"] = null;
     let opsTimezone: string | null = null;
     let opsCheckInAt: string | null = null;
     let opsCheckOutAt: string | null = null;
@@ -967,6 +974,15 @@ export async function generateGuestAiTurn(
         opsTimezone = ctx.guest.stay?.timezone ?? ctx.guest.property.timezone ?? null;
         opsCheckInAt = ctx.guest.stay?.checkInAt ?? null;
         opsCheckOutAt = ctx.guest.stay?.checkOutAt ?? null;
+        opsAccess = ctx.guest.access?.accessDetail ?? null;
+        opsStay = ctx.guest.stay
+          ? {
+              reservationId: ctx.guest.stay.reservationId,
+              status: ctx.guest.stay.status,
+              checkInAt: ctx.guest.stay.checkInAt,
+              timezone: ctx.guest.stay.timezone ?? ctx.guest.property.timezone ?? null,
+            }
+          : null;
         return ctx;
       },
       loadHistory: async (t, sg) => {
@@ -1240,6 +1256,18 @@ export async function generateGuestAiTurn(
       if (!opsEvaluated && opsReadPhase) noAdvanceReason = "response_no_signal";
     } else {
       await runReaderFallback();
+    }
+    // M7.5.2: entrada autônoma sem código cadastrado a até 24 h do check-in ⇒ pendência à equipe (sem handoff),
+    // com ou sem decisão do modelo (depende só do contexto do turno).
+    const accessSetup = deps.accessSetup ?? (deps.ops ? null : (i: AccessSetupRunInput) => runAccessSetupPending(i, { env }));
+    // (variáveis preenchidas dentro de `loadContext`: o TypeScript não enxerga a atribuição no fechamento)
+    const access = opsAccess as AccessSetupRunInput["access"];
+    if (accessSetup && access?.method === "autonomous_unconfigured") {
+      try {
+        await accessSetup({ turn, access, phase: opsPhase, stay: opsStay as AccessSetupRunInput["stay"] });
+      } catch {
+        console.error("[ia-turno] pendência de código de acesso falhou");
+      }
     }
     // Nenhum sinal chegou à política ⇒ o motivo exato fica na auditoria (sem buraco negro).
     const record = deps.opsNoAdvance ?? (deps.ops ? null : (i: OpsNoAdvanceInput) => recordOpsNoAdvance(i, { env }));
