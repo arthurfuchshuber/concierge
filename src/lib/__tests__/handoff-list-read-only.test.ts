@@ -88,6 +88,7 @@ let handler: (a: { data: unknown; context: unknown }) => Promise<{
   error?: string;
 }>;
 const requireMemberPermission = vi.fn();
+const assertFeature = vi.fn();
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -105,8 +106,9 @@ vi.mock("@/lib/account-scope.server", () => ({
   resolveAuthorizedAccountOwnerId: () => state.scope(),
 }));
 vi.mock("@/lib/member-permissions.server", () => ({ requireMemberPermission }));
+vi.mock("@/lib/plan-guard.server", () => ({ assertFeature }));
 
-const { listHandoffConversations } = await import("@/lib/handoff.functions");
+const { listHandoffConversations, getHandoffConversation, getHandoffConversationStay } = await import("@/lib/handoff.functions");
 const { parseHandoffListInput } = await import("@/lib/handoff.schemas");
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
@@ -192,6 +194,7 @@ describe("listHandoffConversations é somente leitura (Handoff Lifecycle, Fase 1
     state.writes = [];
     state.scope = async () => OWNER;
     requireMemberPermission.mockReset();
+    assertFeature.mockReset();
   });
 
   it.each(QUEUES)("abrir a fila %s não grava nada em nenhuma tabela", async (queue) => {
@@ -270,6 +273,23 @@ describe("listHandoffConversations é somente leitura (Handoff Lifecycle, Fase 1
     state.tables.properties = [];
     const r = await open("all");
     expect(r.conversations).toEqual([]);
+    expect(state.writes).toEqual([]);
+  });
+
+  it("plano sem Atendimento não devolve a fila nem dados do hóspede", async () => {
+    assertFeature.mockRejectedValue(new Error("Assinatura necessária."));
+    const r = await open("all", MEMBER);
+    expect(r.conversations).toEqual([]);
+    expect(r.error).toBeTruthy();
+    expect(assertFeature).toHaveBeenCalledWith(expect.anything(), MEMBER, "humanHandoff", { ownerId: OWNER });
+    expect(state.writes).toEqual([]);
+  });
+
+  it.each([getHandoffConversation, getHandoffConversationStay])("plano sem Atendimento não devolve detalhes por acesso direto", async (fn) => {
+    assertFeature.mockRejectedValue(new Error("Assinatura necessária."));
+    const call = fn as unknown as (input: { data: unknown; context: unknown }) => Promise<unknown>;
+    await expect(call({ data: { conversationId: "c-human" }, context: { supabase: client("user"), userId: MEMBER } })).rejects.toThrow("Assinatura necessária.");
+    expect(assertFeature).toHaveBeenCalledWith(expect.anything(), MEMBER, "humanHandoff", { propertyId: PROP });
     expect(state.writes).toEqual([]);
   });
 });
