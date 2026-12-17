@@ -14,7 +14,10 @@
  *  - NÃO existe estado "recusada": não há fonte explícita de recusa;
  *  - a ocupação proposta nunca é apresentada como atual;
  *  - falha de leitura ⇒ `indisponivel` (o carregador devolve), nunca `nenhum_pedido`.
- * O fato é CONTEXTO: não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo).
+ * O fato é CONTEXTO: em regra não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo
+ * e só o anfitrião decide). ÚNICA exceção (A4-R1, decisão do titular em 17/12/2026): `pedido_na_plataforma` com
+ * iniciador `host` é proposta formal da casa, autorização prévia e específica SÓ para as datas propostas; o próximo
+ * passo é o aceite do hóspede no aplicativo, e isso não prova que a reserva mudou (isso é `alteracao_aplicada`).
  */
 
 export const ALTERATION_STATES = [
@@ -240,8 +243,9 @@ const ORIENTATION: Record<AlterationState, string> = {
 };
 
 /**
- * Valor do fato `ctx:alteracao_reserva` (sem ids). Nunca diz que a alteração é possível: a regra da casa continua
- * valendo (Pilar 4.5) e só o anfitrião decide, na plataforma.
+ * Valor do fato `ctx:alteracao_reserva` (sem ids). Em regra não diz que a alteração é possível: a regra da casa continua
+ * valendo (Pilar 4.5) e só o anfitrião decide, na plataforma. Exceção A4-R1: proposta iniciada pelo anfitrião
+ * (`pedido_na_plataforma` + `host`), que vale como autorização só para as datas propostas e depende do aceite do hóspede.
  */
 // A4-R1: só em `pedido_na_plataforma` a autoria muda quem decide e a orientação (decisão do titular, 17/12/2026: a
 // proposta formal iniciada pelo anfitrião é autorização prévia e específica da casa SÓ para as datas propostas).
