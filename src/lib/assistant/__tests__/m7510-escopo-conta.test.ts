@@ -160,3 +160,24 @@ describe("guarda estática: leitura por id passa pelo escopo", () => {
     });
   }
 });
+
+describe("consultar_fiscal_nfe sem leitura na sessão (G4)", () => {
+  it("permissão negada vira sem_permissao, nunca 'nenhuma nota' nem falha passageira", async () => {
+    const { db } = wideDb(TABLES);
+    const negado = {
+      from: (table: string) => {
+        if (table !== "fiscal_documents") return db.from(table);
+        const chain: Record<string, unknown> = {};
+        for (const op of ["select", "in", "order", "limit"]) chain[op] = () => chain;
+        chain.then = (ok: (v: unknown) => unknown) =>
+          Promise.resolve({ data: null, error: { code: "42501", message: "permission denied" } }).then(ok);
+        return chain;
+      },
+    };
+    const ctx = { supabase: negado, userId: "u1", propertyIds: ["p-a"], prepared: { current: null } };
+    const t = buildAssistantTools(ctx as unknown as AssistantToolContext).find((x) => x.name === "consultar_fiscal_nfe")!;
+    const out = (await t.execute({ limite: null })) as Record<string, unknown>;
+    expect(JSON.stringify(out)).toContain("sem_permissao");
+    expect(out.notas).toBeUndefined();
+  });
+});
