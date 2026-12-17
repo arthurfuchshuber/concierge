@@ -2,7 +2,31 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { inviteResendDue } from "@/lib/invite-resend";
+import { INVITE_QUOTA_MESSAGE, inviteResendDue, inviteSendsLeft } from "@/lib/invite-resend";
+
+
+/**
+ * E-mails de convite enviados pela conta na última hora (Fase 49). Cada convite manda no máximo um e-mail por hora,
+ * e o envio (criação ou reenvio) grava `created_at`/`updated_at`; por isso, contar os convites criados OU tocados na
+ * última hora dá o número de envios (revogar/aceitar também tocam `updated_at`: a conta erra para o lado seguro).
+ * Lido com o cliente do servidor para não depender da RLS de quem chama.
+ */
+async function invitesSentLastHour(ownerId: string): Promise<number | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - 60 * 60_000).toISOString();
+  const { count, error } = await supabaseAdmin
+    .from("account_member_invites")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", ownerId)
+    .or(`created_at.gte.${since},updated_at.gte.${since}`);
+  return error ? null : (count ?? null);
+}
+
+async function assertInviteSendQuota(ownerId: string): Promise<number> {
+  const left = inviteSendsLeft(await invitesSentLastHour(ownerId));
+  if (left <= 0) throw new Error(INVITE_QUOTA_MESSAGE);
+  return left;
+}
 
 // Members of my account (I'm the owner)
 const ScopeInput = z.object({ accountOwnerId: z.string().uuid().optional() }).optional();
@@ -126,6 +150,7 @@ export const runInviteTeamMember = createServerOnlyFn(async (data: ReturnType<ty
     if (recentes >= 20) {
       throw new Error("Limite de 20 convites em 24 horas atingido. Tente novamente amanhã.");
     }
+    await assertInviteSendQuota(ownerId);
     // Assinatura ativa: atendentes ilimitados.
     const { data: inserted, error } = await supabase
       .from("account_member_invites")
@@ -227,6 +252,7 @@ export const runResendTeamInvite = createServerOnlyFn(async (data: ReturnType<ty
     if (!inviteResendDue(inv.updated_at, Date.now())) {
       throw new Error("Aguarde uma hora antes de reenviar este convite.");
     }
+    await assertInviteSendQuota(ownerId);
 
     // Refresh expiration to give the recipient another 7 days
     const newExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -353,7 +379,9 @@ export const runResendAllPendingInvites = createServerOnlyFn(async (data: Return
     // envia no máximo RESEND_ALL_MAX; o remetente da conta não vira disparador em laço.
     const cutoff = Date.now() - RESEND_COOLDOWN_MS;
     const due = eligible.filter((inv) => inviteResendDue(inv.updated_at, cutoff + RESEND_COOLDOWN_MS));
-    const invites = due.slice(0, RESEND_ALL_MAX);
+    // Fase 49: a rodada também respeita o teto de e-mails de convite por hora da conta.
+    const left = due.length ? await assertInviteSendQuota(ownerId) : 0;
+    const invites = due.slice(0, Math.min(RESEND_ALL_MAX, left));
     const skipped = eligible.length - invites.length;
 
     const { data: inviter } = await supabase
