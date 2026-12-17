@@ -144,7 +144,7 @@ describe("T2 panorama, complexo e lotes", () => {
   });
   it("complexo por endereço: 501 = sem total; 3 = com total", async () => {
     const few = await run(ctx({ properties: props(3) }, ids(3)), "consultar_complexo_endereco", {
-      endereco: "Rua",
+      consulta: "Rua",
     });
     expect(few.truncado).toBeUndefined();
     expect(few.devolvidas).toBeGreaterThan(0);
