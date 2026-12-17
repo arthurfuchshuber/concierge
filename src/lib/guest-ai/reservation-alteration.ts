@@ -25,7 +25,8 @@ export type AlterationIndeterminateReason =
   | "revisao_com_datas_diferentes"
   | "datas_iguais_sem_revisao"
   | "estadia_encerrada_sem_desfecho"
-  | "termino_nao_comprovado";
+  | "termino_nao_comprovado"
+  | "pedido_com_dados_invalidos";
 
 /** Reserva da conversa (datas atuais, saída exclusiva). */
 export interface AlterationReservation {
@@ -93,26 +94,39 @@ export function deriveAlterationState(
   stayEnded: boolean | null,
 ): ReservationAlteration {
   const bid = typeof reservation.bookingId === "string" ? reservation.bookingId.trim() : "";
-  if (!bid || !validDate(reservation.checkin) || !validDate(reservation.checkout) || reservation.checkout <= reservation.checkin) {
+  if (!bid) return { status: "unavailable" };
+
+  // eventos VINCULADOS a esta reserva (mesmo booking_id); o mesmo evento conta uma vez. Evento de outra reserva ou
+  // sem booking_id não é associado (fica fora). Evento vinculado com dado essencial inválido (id, instante, datas) NÃO
+  // some: ausência de dado válido não é ausência de pedido (parecer do GPT, rodada 2).
+  const seen = new Set<string>();
+  const linked: AlterationRequestEvent[] = [];
+  for (const r of requests) {
+    if (!r || r.bookingId !== bid) continue;
+    const id = typeof r.eventId === "string" ? r.eventId : "";
+    if (id) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
+    linked.push(r);
+  }
+  const usable = (r: AlterationRequestEvent) =>
+    typeof r.eventId === "string" && !!r.eventId && instant(r.seenAt) !== null && validDate(r.arrival) && validDate(r.departure) && r.departure > r.arrival;
+  // o mais recente só é conhecido se todos os vinculados têm id e instante válidos
+  const ordered = linked.every((r) => typeof r.eventId === "string" && !!r.eventId && instant(r.seenAt) !== null);
+  const newest = ordered && linked.length ? latest(linked.map((r) => ({ ...r, t: instant(r.seenAt) as number }))) : null;
+  const mine = newest && usable(newest) ? [{ ...newest, arrival: newest.arrival as string, departure: newest.departure as string }] : [];
+  const invalidRequest = linked.length > 0 && mine.length === 0;
+
+  // reserva cancelada prevalece, inclusive sobre datas inválidas da própria reserva
+  if (reservation.cancelled) {
+    return { status: "available", state: "estado_indeterminado", reason: "reserva_cancelada", ...(mine.length ? { request: view(mine[0]!) } : {}) };
+  }
+  if (!validDate(reservation.checkin) || !validDate(reservation.checkout) || reservation.checkout <= reservation.checkin) {
     return { status: "unavailable" };
   }
-
-  // só pedidos da MESMA reserva, com datas válidas e instante válido; mesmo evento conta uma vez
-  const seen = new Set<string>();
-  const mine: Array<AlterationRequestEvent & { t: number; arrival: string; departure: string }> = [];
-  for (const r of requests) {
-    if (!r || typeof r.eventId !== "string" || !r.eventId || seen.has(r.eventId)) continue;
-    if (r.bookingId !== bid) continue;
-    const t = instant(r.seenAt);
-    if (t === null || !validDate(r.arrival) || !validDate(r.departure) || r.departure <= r.arrival) continue;
-    seen.add(r.eventId);
-    mine.push({ ...r, t, arrival: r.arrival, departure: r.departure });
-  }
-
-  if (reservation.cancelled) {
-    return { status: "available", state: "estado_indeterminado", reason: "reserva_cancelada", ...(mine.length ? { request: view(latest(mine)) } : {}) };
-  }
-  if (mine.length === 0) return { status: "available", state: "nenhum_pedido" };
+  if (linked.length === 0) return { status: "available", state: "nenhum_pedido" };
+  if (invalidRequest) return { status: "available", state: "estado_indeterminado", reason: "pedido_com_dados_invalidos" };
 
   const req = latest(mine);
   const revisionAfter = revisions.some((v) => {

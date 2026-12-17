@@ -136,17 +136,49 @@ describe("M7.5.7.2 A4 · oráculo dos 14 cenários", () => {
 });
 
 describe("M7.5.7.2 A4 · coerência", () => {
-  it("datas inválidas no pedido não são associadas; data de reserva inválida ⇒ indisponível", () => {
-    expect(deriveAlterationState(res(), [req({ arrival: null })], [], false)).toMatchObject({ state: "nenhum_pedido" });
-    expect(deriveAlterationState(res(), [req({ arrival: "2026-12-24", departure: "2026-12-21" })], [], false)).toMatchObject({ state: "nenhum_pedido" });
-    expect(deriveAlterationState(res({ checkin: "x" }), [req()], [], false)).toEqual({ status: "unavailable" });
+  it("pedido VINCULADO com dado inválido ⇒ indeterminado pedido_com_dados_invalidos, nunca nenhum_pedido (rodada 2)", () => {
+    const bad: Array<Partial<AlterationRequestEvent>> = [
+      { arrival: null },
+      { departure: null },
+      { arrival: "2026-02-31" },
+      { departure: "2026-13-01" },
+      { arrival: "2026-12-24", departure: "2026-12-21" },
+      { arrival: "2026-12-21", departure: "2026-12-21" },
+      { seenAt: "ontem" },
+      { eventId: "" },
+    ];
+    for (const b of bad) {
+      const r = deriveAlterationState(res(), [req(b)], [rev("2026-12-11T00:00:00Z")], false);
+      expect(r, JSON.stringify(b)).toEqual({ status: "available", state: "estado_indeterminado", reason: "pedido_com_dados_invalidos" });
+    }
+    // o mais recente inválido não é trocado por um antigo válido (nunca misturar pedidos)
+    const oldValid = req({ eventId: "ev-a", seenAt: "2026-12-01T00:00:00Z" });
+    const newBad = req({ eventId: "ev-b", seenAt: "2026-12-10T12:00:00Z", arrival: "2026-02-30" });
+    expect(deriveAlterationState(res({ checkin: "2026-12-21", checkout: "2026-12-24" }), [oldValid, newBad], [rev("2026-12-05T00:00:00Z")], false)).toMatchObject({
+      state: "estado_indeterminado",
+      reason: "pedido_com_dados_invalidos",
+    });
+    // antigo inválido + mais recente válido ⇒ vale o mais recente
+    const oldBad = req({ eventId: "ev-a", seenAt: "2026-12-01T00:00:00Z", arrival: null });
+    expect(deriveAlterationState(res(), [oldBad, req({ eventId: "ev-b" })], [], false)).toMatchObject({ state: "pedido_na_plataforma" });
+  });
+
+  it("reserva cancelada prevalece sobre datas inválidas ou ausentes da própria reserva (rodada 2)", () => {
+    for (const r of [
+      res({ cancelled: true, checkin: "2026-02-30", checkout: "2026-03-02" }),
+      res({ cancelled: true, checkin: "", checkout: "" }),
+      res({ cancelled: true, checkin: "2026-12-23", checkout: "2026-12-20" }),
+    ]) {
+      expect(deriveAlterationState(r, [], [], false)).toMatchObject({ state: "estado_indeterminado", reason: "reserva_cancelada" });
+      expect(deriveAlterationState(r, [req()], [rev("2026-12-11T00:00:00Z")], false)).toMatchObject({ state: "estado_indeterminado", reason: "reserva_cancelada" });
+    }
   });
 
   it("validação gregoriana estrita e intervalo da reserva (parecer do GPT, rodada 1)", () => {
     for (const bad of ["2026-02-31", "2026-04-31", "2026-13-01", "2026-00-10", "2026-12-00", "2027-02-29", "2026-2-01"]) {
       expect(validDate(bad), bad).toBe(false);
-      // pedido com data impossível não é associado
-      expect(deriveAlterationState(res(), [req({ arrival: bad })], [], false), bad).toMatchObject({ state: "nenhum_pedido" });
+      // pedido vinculado com data impossível nunca vira nenhum_pedido
+      expect(deriveAlterationState(res(), [req({ arrival: bad })], [], false), bad).toMatchObject({ state: "estado_indeterminado", reason: "pedido_com_dados_invalidos" });
     }
     for (const ok of ["2028-02-29", "2026-12-31", "2026-01-01"]) expect(validDate(ok), ok).toBe(true);
     // reserva com data impossível, saída igual ou anterior à entrada ⇒ indisponível, nunca nenhum_pedido nem aplicada
