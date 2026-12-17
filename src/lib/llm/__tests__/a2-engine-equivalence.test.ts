@@ -59,6 +59,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
+describe("normalização de durationMs (só para a comparação entre motores)", () => {
+  it("aceita duração válida e recusa ausente, negativa, NaN ou texto", () => {
+    expect(withoutDurations({ toolCalls: [{ name: "a", durationMs: 0 }, { name: "b", durationMs: 3 }] })).toEqual({
+      toolCalls: [{ name: "a", durationMs: "medido" }, { name: "b", durationMs: "medido" }],
+    });
+    for (const bad of [undefined, -1, Number.NaN, "1", Number.POSITIVE_INFINITY])
+      expect(() => withoutDurations({ toolCalls: [{ name: "a", durationMs: bad }] })).toThrow(/durationMs inválido/);
+  });
+});
+
 const COST = { origin: "panel.assistant", tenantId: "t" } as never;
 
 /** Ferramentas com registro de execução: a autorização mora dentro delas (fechamento do caller). */
@@ -90,7 +100,8 @@ type Engine = "legacy" | "ai-core";
 
 /**
  * `durationMs` de cada ferramenta é tempo de relógio (Date.now): oscila 0/1 ms entre os motores e fazia o `toEqual`
- * falhar de vez em quando na CI. A equivalência compara o comportamento; a duração só precisa existir e ser um número.
+ * falhar de vez em quando na CI. Primeiro EXIGE que toda chamada tenha duração numérica, finita e ≥ 0 (valor inválido
+ * igual nos dois motores não passa); depois troca o valor por um marcador fixo para não comparar o relógio.
  */
 function withoutDurations(run: unknown): unknown {
   const r = run as { toolCalls?: Array<Record<string, unknown>> } | null;
@@ -99,7 +110,8 @@ function withoutDurations(run: unknown): unknown {
     ...r,
     toolCalls: r.toolCalls.map((c) => {
       const { durationMs, ...rest } = c;
-      return { ...rest, durationMs: typeof durationMs === "number" && durationMs >= 0 ? "número" : durationMs };
+      expect(typeof durationMs === "number" && Number.isFinite(durationMs) && durationMs >= 0, `durationMs inválido: ${String(durationMs)}`).toBe(true);
+      return { ...rest, durationMs: "medido" };
     }),
   };
 }
