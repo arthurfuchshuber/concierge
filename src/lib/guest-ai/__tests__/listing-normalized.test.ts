@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pickNormalized, publicReviewText, publicReviews, sanitizeIdentificacao } from "@/lib/guest-ai/data/listing-normalized";
 
 describe("identificacao: prefixo interno isolado com splitListingTitle", () => {
-  const content = "Título do anúncio: 45999990001 Arthur Exemplo · Casa Charmosa Próx. a Avenida das Cataratas\nCidade: Foz do Iguaçu\nCapacidade máxima: 7 hóspedes";
+  const content = "Título do anúncio: 45999990001 Anfitrião Exemplo · Casa Charmosa Próx. a Avenida das Cataratas\nCidade: Foz do Iguaçu\nCapacidade máxima: 7 hóspedes";
   it("com o título público cadastrado: fica só o público + cidade + capacidade", () => {
     expect(sanitizeIdentificacao(content, "Casa Charmosa Próx. a Avenida das Cataratas")).toBe(
       "Título do anúncio: Casa Charmosa Próx. a Avenida das Cataratas\nCidade: Foz do Iguaçu\nCapacidade máxima: 7 hóspedes",
@@ -13,10 +13,10 @@ describe("identificacao: prefixo interno isolado com splitListingTitle", () => {
     expect(sanitizeIdentificacao(content, null)).not.toContain("Arthur");
   });
   it("título que não se separa com segurança e sem título público: a linha do título sai inteira", () => {
-    expect(sanitizeIdentificacao("Título do anúncio: 45999990001 Arthur Exemplo Casa\nCidade: Foz", null)).toBe("Cidade: Foz");
+    expect(sanitizeIdentificacao("Título do anúncio: 45999990001 Anfitrião Exemplo Casa\nCidade: Foz", null)).toBe("Cidade: Foz");
   });
   it("título sem separador e sem título público cadastrado (mesmo sem números): não comprovado, sai inteiro", () => {
-    expect(sanitizeIdentificacao("Título do anúncio: Arthur Exemplo Casa Charmosa\nCidade: Foz", null)).toBe("Cidade: Foz");
+    expect(sanitizeIdentificacao("Título do anúncio: Anfitrião Exemplo Casa Charmosa\nCidade: Foz", null)).toBe("Cidade: Foz");
   });
   it("título já público (sem prefixo) é mantido; números longos nunca passam", () => {
     expect(sanitizeIdentificacao("Título do anúncio: Casa X", "Casa X")).toBe("Título do anúncio: Casa X");
