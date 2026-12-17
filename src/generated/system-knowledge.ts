@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T14:12:34.974Z";
+export const GENERATED_AT = "2026-12-17T14:37:35.715Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -679,6 +679,33 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/global-overlay-store.ts",
     "audience": [],
     "content_hash": "cb3807fe13e9b10d05d59ff7fa9bb001"
+  },
+  {
+    "doc_key": "rule:API_KEY_PREFIX",
+    "kind": "rule",
+    "title": "Regra — API_KEY_PREFIX",
+    "content": "Formato e resumo das chaves da API de leitura. O banco guarda só o resumo SHA-256 (`key_hash`) e o começo\nvisível (`key_prefix`); a chave inteira aparece UMA vez, na criação, e nunca mais pode ser lida.",
+    "source_path": "src/lib/public-api/key-format.ts",
+    "audience": [],
+    "content_hash": "30b329484be1c9d0c6aa49fd723ae75c"
+  },
+  {
+    "doc_key": "rule:API_SCOPES",
+    "kind": "rule",
+    "title": "Regra — API_SCOPES",
+    "content": "API DE LEITURA v1 (17/12/2026): lista FECHADA de escopos. Uma chave só lê o que tem marcado aqui; escopo\ndesconhecido nunca é aceito na criação nem conta como permissão na leitura.",
+    "source_path": "src/lib/public-api/scopes.ts",
+    "audience": [],
+    "content_hash": "85094767d24d09f746086c992041eeaf"
+  },
+  {
+    "doc_key": "rule:ApiKeysPanel",
+    "kind": "rule",
+    "title": "Regra — ApiKeysPanel",
+    "content": "Janela \"API do ConciergeIA\" (17/12/2026): o titular gera chaves para outros sistemas LEREM os dados da conta,\nmarcando o que cada chave pode ver (permissões e imóveis). A chave inteira aparece uma única vez, nesta\njanela, e nunca é guardada no navegador.",
+    "source_path": "src/components/admin-pages/ApiKeysPanel.tsx",
+    "audience": [],
+    "content_hash": "2011e7ad12caccdd141d41854730ad26"
   },
   {
     "doc_key": "rule:aplicarPedidoDeReserva",
@@ -1842,6 +1869,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "31aac34c764ebb91b1d0895cf1499b86"
   },
   {
+    "doc_key": "rule:cleaningStatusOf",
+    "kind": "rule",
+    "title": "Regra — cleaningStatusOf",
+    "content": "Situação da limpeza, na mesma regra da Fila de Limpeza do painel:\n - sem cartão de saída: a saída ainda não foi confirmada (\"scheduled\");\n - saída confirmada e sem conclusão: aguardando limpeza (\"pending\");\n - concluída com tipo: limpeza feita (\"done\");\n - concluída sem tipo: \"Limpeza não será realizada\" (\"not_performed\").",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "68154d9b0dccd651e950fa65884b60f9"
+  },
+  {
     "doc_key": "rule:cleaningToday",
     "kind": "rule",
     "title": "Regra — cleaningToday",
@@ -2124,10 +2160,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:CoverImage",
     "kind": "rule",
     "title": "Regra — CoverImage",
-    "content": "FOTO DE CAPA À PROVA DE LINK QUEBRADO (05/10/2026).\n\nAs capas dos imóveis vêm do Airbnb (`a0.muscache.com`). Quando o anfitrião\ntroca ou apaga a foto lá, o endereço salvo passa a devolver 404 — e a tela\nficava com um quadrado escuro, sem explicação (caso \"Casa Completa Próx. a\nAvenida Turística\": a 1ª foto saiu do ar, as outras três seguiam ótimas).\n\nAgora recebe a lista de candidatas (capa + galeria) e tenta uma a uma; só\nquando TODAS falham aparece \"Sem foto\", e nunca um vazio.",
-    "source_path": "src/components/ui/cover-image.tsx",
+    "content": "H5.2 Onda 1 — PR 1C: ciclo de vida das capas assinadas no navegador (só em memória, nunca persistidas).\n\n- `nextRenewalDelayMs`: função pura; calcula o atraso até (vencimento − 60 s); não agenda nada.\n- `usableCover`: guarda de exibição; capa vencida (ou sem prazo confiável) nunca é exibida como válida.\n- `CoverRenewal`: agendador explícito (um `setTimeout` por consulta) com máquina de tentativas.\n Não usa `refetchInterval` nem `refetchOnWindowFocus`: o agendador é o único dono das tentativas.",
+    "source_path": "src/lib/images/cover-renewal.ts",
     "audience": [],
-    "content_hash": "23b4eae676a74dab3cfcdc91a7773b47"
+    "content_hash": "f129044abb9347c490cd3e59388f4675"
   },
   {
     "doc_key": "rule:createCardSetupIntent",
@@ -4920,6 +4956,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c30db3ed532cb22f421312c7d54420a0"
   },
   {
+    "doc_key": "rule:narrowToProperty",
+    "kind": "rule",
+    "title": "Regra — narrowToProperty",
+    "content": "Aplica o filtro `property_id` do pedido. Imóvel fora do que a chave vê (de outra conta, arquivado, não\nmarcado na chave ou inexistente) devolve `null`: o chamador responde o mesmo 403 para todos os casos.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "f15839c8b51f7060028a3e0f808b01ea"
+  },
+  {
     "doc_key": "rule:NEARBY_PROVIDER_RADIUS_KM",
     "kind": "rule",
     "title": "Regra — NEARBY_PROVIDER_RADIUS_KM",
@@ -4981,6 +5026,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/reservation-records.functions.ts",
     "audience": [],
     "content_hash": "567222989a93b127cef6109bb24609dd"
+  },
+  {
+    "doc_key": "rule:nextRenewalDelayMs",
+    "kind": "rule",
+    "title": "Regra — nextRenewalDelayMs",
+    "content": "Atraso (ms) até a próxima renovação, pelo MENOR vencimento entre as capas assinadas.\n`false` quando não há capa assinada (nunca inventa TTL); 0 quando já está na margem, vencida ou ilegível.",
+    "source_path": "src/lib/images/cover-renewal.ts",
+    "audience": [],
+    "content_hash": "e82700cf0274ef30d0afad68759df6da"
   },
   {
     "doc_key": "rule:nextStep",
@@ -8853,6 +8907,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
   },
   {
+    "doc_key": "rule:src/lib/api-keys.functions.ts:336",
+    "kind": "rule",
+    "title": "Regra em api-keys.functions.ts",
+    "content": "CHAVES DA API DE LEITURA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda\nconsulta usa a sessão de quem está logado e a regra do banco (`owner_id = auth.uid()`), sem acesso\nadministrativo. A chave inteira é devolvida UMA vez, na criação; o banco guarda apenas o resumo.",
+    "source_path": "src/lib/api-keys.functions.ts",
+    "audience": [],
+    "content_hash": "e69f6ba8027f20a1e477fc02ccdbcda9"
+  },
+  {
     "doc_key": "rule:src/lib/arrival-sorting.ts:195",
     "kind": "rule",
     "title": "Regra em arrival-sorting.ts",
@@ -11499,6 +11562,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b730db07dec193049e4c301602128f41"
   },
   {
+    "doc_key": "rule:src/lib/images/property-covers.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-covers.server.ts",
+    "content": "H5.2 Onda 1 — PR 1C: núcleo servidor da consulta própria de capas (`getPropertyCovers`).\n\nA capa NÃO viaja dentro dos leitores de dados do imóvel (eles só informam os ids exibidos).\nRecebe só ids; a referência vem do banco; cada imóvel é autorizado individualmente pelo resolvedor\ncentral; falha, prazo vencido ou resposta inválida viram `null` (marcador de lugar), nunca URL crua.",
+    "source_path": "src/lib/images/property-covers.server.ts",
+    "audience": [],
+    "content_hash": "aeb6e8fab108405f4e398cd89b253444"
+  },
+  {
     "doc_key": "rule:src/lib/images/property-image-ports.server.ts:0",
     "kind": "rule",
     "title": "Regra em property-image-ports.server.ts",
@@ -12001,6 +12073,33 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/property-sync-pipeline.server.ts",
     "audience": [],
     "content_hash": "c6ee8ad88785b0fca22da9725efbc8a1"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/auth.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em auth.server.ts",
+    "content": "AUTENTICAÇÃO DA API DE LEITURA v1 (17/12/2026).\n\nOrdem, fechada na primeira falha: limite por IP → chave bem formada no `Authorization: Bearer` → resumo\nSHA-256 encontrado em `account_api_keys` → não revogada → não vencida → limite por chave → escopo pedido.\nToda falha de identidade responde o MESMO 401 (chave inexistente, revogada, vencida ou mal formada), para\nque uma varredura não descubra quais chaves existem. Falta de escopo responde 403.\n\nA conta e os imóveis vêm SEMPRE da chave; nada do pedido escolhe a conta.",
+    "source_path": "src/lib/public-api/auth.server.ts",
+    "audience": [],
+    "content_hash": "076d9c8b94a201536e2badb68cdeed4f"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/projections.ts:0",
+    "kind": "rule",
+    "title": "Regra em projections.ts",
+    "content": "PROJEÇÕES DA API DE LEITURA v1 (17/12/2026). Puras: recebem a linha lida do banco e devolvem só o que a chave\npode ver. Nenhuma função aqui conhece coluna de acesso (senhas de porta, portão, Wi-Fi, PIN): essas colunas\nnão entram nem na consulta (`*_COLUMNS`), então não há o que vazar.\n\nValores só saem com o escopo `finance:read`; sem ele o bloco `financial` nem existe na resposta.",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "b362dcb5a3de135e6bb97fed0ea5ba89"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/read.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em read.server.ts",
+    "content": "LEITURAS DA API v1 (17/12/2026). Toda consulta parte dos imóveis que a chave pode ver\n(`visiblePropertyIds`: imóveis NÃO arquivados da conta da chave, cortados pela lista da chave quando existe)\ne filtra por `property_id IN (...)`. Só leitura: este arquivo não tem `insert`, `update`, `upsert` nem `delete`.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "17ac3056f4a063ca1b7f224294943729"
   },
   {
     "doc_key": "rule:src/lib/realtime-auth.ts:60",
