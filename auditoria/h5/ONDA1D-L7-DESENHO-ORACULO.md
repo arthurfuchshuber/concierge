@@ -1,4 +1,4 @@
-# H5.2 Onda 1, PR 1D — L7 getOccupancyBoard (calendário de ocupação): desenho + oráculo (rev 1)
+# H5.2 Onda 1, PR 1D — L7 getOccupancyBoard (calendário de ocupação): desenho + oráculo (rev 2, ajustes do GPT)
 
 Estado de base (main 4f936376): 1A (portas), 1B (continuidade), 1C (consulta de capas `getPropertyCovers` + `usePropertyCovers`) mergeados. Nenhuma tela usa o hook ainda. Este é o primeiro consumidor.
 
@@ -52,3 +52,11 @@ L8–L19, ondas 1b/2/3, /checklist, fotos de evidência de reservation_records, 
 
 ## 6. Plano de PR
 PR 1D exclusivo: dashboard.functions.ts (remoção do campo), OperationWorkspace.tsx (hook + mapa), testes do oráculo, roadmap no mesmo PR. Depende de: parecer do GPT ao desenho+oráculo; cartão do titular; GOV-1; homologação funcional pelo titular na tela com os perfis (separada da aprovação técnica).
+
+## 7. Ajustes do parecer do GPT (rev 2)
+- Achado de código: `user_can_access_property` (migration 20260830213102) = dono OU `member_can_see_property(usuário, dono, imóvel)`; ou seja, JÁ respeita o recorte de residências do membro. O oráculo prova isso em banco; se falhar, é divergência para o titular, sem afrouxar.
+- O-PERF-3 reforçado: (a) imóvel fora do recorte não aparece no leitor; (b) tentativa DIRETA de resolver a capa desse id (enviado à mão ao endpoint de capas) é negada no servidor. Só o painel não enviar o id NÃO basta.
+- O-PERF-4 estrito: capa autorizada ⇒ provar que a autorização é legítima no contexto da impersonação; capa negada com calendário mostrando ⇒ resultado BLOQUEADO para decisão do titular (sem exceção administrativa, sem alterar a audiência team, não homologa).
+- O-PERF separado em duas propriedades: (autorização) todo imóvel visível COM imagem de teste cadastrada é autorizado; (disponibilidade) imóvel sem imagem devolve sem capa. `null` nunca é aceito indistintamente como ausência de foto ou negativa.
+- O-LEI-2 compara os campos operacionais (ids/identificação, nome, cidade, proprietário, prestador, estadias, livres, twinRows com id/twinOf/listing), não igualdade integral dos objetos; a remoção de heroImageUrl é intencional.
+- Autorização de código: NÃO concedida. Próximo: cartão ao titular.
