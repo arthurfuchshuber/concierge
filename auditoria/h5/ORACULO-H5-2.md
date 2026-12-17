@@ -141,3 +141,17 @@ Regra: mutante sobrevivente reprova o PR; mutante declarado equivalente precisa 
 1. todos os casos do oráculo passam; 2. 28/28 mutantes mortos (ou equivalência aceita); 3. CI verde no mesmo HEAD (testes, testes-banco, conhecimento-pr); 4. nenhum arquivo fora da lista "Entra" alterado (O-NR-01/02); 5. parecer favorável do GPT → merge pela GOV-1.
 
 **Observação para o titular**: o TTL da equipe passa de 60 s para 15 min só quando os leitores migrarem (decisão D-F2-A já tomada); o 1º PR não muda nada do que o usuário vê.
+
+## Rev 3 (17/12) — pré-requisito A1 (contrato rev 2.4): prefixos permitidos
+| ID | Caso | Esperado |
+|---|---|---|
+| O-PFX-01 | caminho na pasta do dono | assina |
+| O-PFX-02 | caminho na pasta de membro ATIVO da conta do dono | assina |
+| O-PFX-03 | membro com status não ativo (removido/pendente) | null, sem assinar |
+| O-PFX-04 | membro ativo de OUTRA conta | null |
+| O-PFX-05 | lote com dois imóveis de donos diferentes, membro ativo só da conta A, foto do membro em ambos | A assina, B null (lista não vaza entre imóveis) |
+| O-PFX-06 | porta `allowedImageOwners` lança erro | null, sem assinar |
+| O-PFX-07 | porta devolve valor inválido (não lista / itens não texto) | null |
+| O-PFX-08 | porta consultada com o propertyId do item (nunca com identidade de quem pede) e uma vez por imóvel do lote | conferido pelo registro da porta |
+| O-PFX-09 | todas as audiências usam a mesma regra (team, admin_panel, public_guide, integration) | idem |
+Mutantes: MH-31 aceita membro não ativo; MH-32 reaproveita a lista do 1º imóvel para os demais; MH-33 erro da porta vira lista com o prefixo pedido; MH-34 aceita prefixo de lista vinda do chamador (parâmetro); MH-35 volta à regra só do dono (mata O-PFX-02).
