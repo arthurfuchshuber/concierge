@@ -122,9 +122,7 @@ type ManualCleaningReservation = {
  * que ela enxerga (com o preço de cada tipo e o prestador padrão), os
  * prestadores da conta e as reservas em curso/próximas.
  */
-export const getManualCleaningOptions = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseGetManualCleaningOptions = (i: unknown) =>
     z
       .object({
         ownerId: z.string().uuid().nullable().optional(),
@@ -136,9 +134,14 @@ export const getManualCleaningOptions = createServerFn({ method: "POST" })
          */
         forService: z.boolean().optional(),
       })
-      .parse(i ?? {}),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(i ?? {});
+export const getManualCleaningOptions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseGetManualCleaningOptions)
+  .handler(async ({ data, context }) => runGetManualCleaningOptions(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetManualCleaningOptions = createServerOnlyFn(async (data: ReturnType<typeof parseGetManualCleaningOptions>, context: ScreenContext) => {
     const sb = context.supabase as unknown as Sb;
     const empty = {
       canCreate: false,
@@ -332,6 +335,7 @@ export const getManualCleaningOptions = createServerFn({ method: "POST" })
       })),
     };
   });
+
 
 /** O que já existe para a reserva escolhida — é o que o aviso mostra. */
 export type ManualCleaningConflict = {

@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { ConnectedListing } from "@/lib/billing/connected-listings.server";
 
@@ -121,7 +122,10 @@ export type AirbnbAiToggle = {
  */
 export const getAirbnbAiToggles = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<AirbnbAiToggle[]> => {
+  .handler(async ({ context }) => runGetAirbnbAiToggles(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetAirbnbAiToggles = createServerOnlyFn(async (_data: undefined, context: ScreenContext): Promise<AirbnbAiToggle[]> => {
     await requireAdmin(context as never);
     const userId = (context as { userId: string }).userId;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -210,17 +214,22 @@ export const getAirbnbAiToggles = createServerFn({ method: "GET" })
     );
   });
 
+
 /**
  * Liga/desliga a IA no chat do Airbnb para um imóvel. A chave controla SÓ se a IA responde
  * sozinha (padrão: desligada). O app Messages da Channex segue o anúncio ativo, não esta chave.
  */
-export const setAirbnbAiToggle = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { propertyId: string; enabled: boolean }) => {
+export const parseSetAirbnbAiToggle = (d: { propertyId: string; enabled: boolean }) => {
     if (typeof d?.propertyId !== "string" || typeof d?.enabled !== "boolean") throw new Error("Dados inválidos.");
     return d;
-  })
-  .handler(async ({ data, context }) => {
+  };
+export const setAirbnbAiToggle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseSetAirbnbAiToggle)
+  .handler(async ({ data, context }) => runSetAirbnbAiToggle(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runSetAirbnbAiToggle = createServerOnlyFn(async (data: ReturnType<typeof parseSetAirbnbAiToggle>, context: ScreenContext) => {
     await requireAdmin(context as never);
     const userId = (context as { userId: string }).userId;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -244,28 +253,38 @@ export const setAirbnbAiToggle = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+
 /** Conta remetente ("carimbo") da IA por anúncio. */
 export const getListingSenders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) => runGetListingSenders(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetListingSenders = createServerOnlyFn(async (_data: undefined, context: ScreenContext) => {
     await requireAdmin(context as never);
     const userId = (context as { userId: string }).userId;
     const { listListingSenders } = await import("@/lib/channex-sender.server");
     return listListingSenders(userId);
   });
 
+
 /** Define a conta que assina as respostas do anúncio e dos gêmeos (envio direto). */
-export const setListingSender = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { listingId?: string; listingIds?: string[]; channelId: string }) => {
+export const parseSetListingSender = (d: { listingId?: string; listingIds?: string[]; channelId: string }) => {
     const ids = d?.listingIds ?? (d?.listingId ? [d.listingId] : []);
     if (typeof d?.channelId !== "string" || !ids.length || ids.length > 200 || ids.some((x) => typeof x !== "string"))
       throw new Error("Dados inválidos.");
     return { listingIds: ids, channelId: d.channelId };
-  })
-  .handler(async ({ data, context }) => {
+  };
+export const setListingSender = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseSetListingSender)
+  .handler(async ({ data, context }) => runSetListingSender(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runSetListingSender = createServerOnlyFn(async (data: ReturnType<typeof parseSetListingSender>, context: ScreenContext) => {
     await requireAdmin(context as never);
     const userId = (context as { userId: string }).userId;
     const { switchListingSender } = await import("@/lib/channex-sender.server");
     return switchListingSender(userId, data.listingIds, data.channelId);
   });
+

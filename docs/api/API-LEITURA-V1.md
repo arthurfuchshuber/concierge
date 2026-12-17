@@ -60,7 +60,9 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `account:read` / `account:write` | Ações de Empresa e Assinatura |
 | `fiscal:read` / `fiscal:write` | Ações de Notas Fiscais |
 | `banks:write` | Ações de Bancos (atualizar e desconectar) |
-| `integrations:write` | Ações de Integrações (anúncios do Airbnb, ClickSign) |
+| `integrations:write` | Ações de Integrações (importar e vincular anúncios do Airbnb, modo de operação, anúncios gêmeos, ClickSign) |
+| `ai:read` / `ai:write` | Ações de Inteligência Artificial (IA por anúncio, quem assina, aprendizados, situações regionais, decisões pendentes) |
+| `records:write` ou `chat:write` | `POST /files` (a permissão é a do destino do arquivo) |
 
 Toda alteração segue as mesmas regras das telas do ConciergeIA e fica registrada com a chave que a fez.
 
@@ -362,6 +364,9 @@ Regras que valem para toda ação:
 - Recusa da tela (regra de negócio) responde `422` com a mesma frase da tela.
 - Ações que mexem em valor pedem também `finance:write`; as do guia que tocam dados de acesso pedem também `access:read`/`access:write`.
 - `upsertProperty` grava o que for enviado: use `sections` para gravar só as partes do guia que você mandou.
+- A tela antiga de permissões (`getPermissionWorkspace`, `setSubjectPermissionLevel`…) roda sempre com `context: "account"`.
+- Ações que mudam o modo de operação do Airbnb, unem anúncios gêmeos ou ligam a IA por anúncio seguem a regra da tela: só o administrador pode; para os demais respondem `422` com a frase da tela.
+- `activateProperties` ativa imóveis prontos e passa a cobrar a unidade no cartão da conta: pede `account:write` + `finance:write`.
 
 ### Atendimento
 
@@ -374,6 +379,14 @@ Regras que valem para toda ação:
 | `transferHandoffConversation` | escrita | `chat:write` | Transfere a conversa para outra pessoa da equipe |
 | `editHandoffMessage` | escrita | `chat:write` | Edita uma mensagem da equipe (onde o canal permite) |
 | `deleteHandoffMessage` | escrita | `chat:write` | Apaga uma mensagem da equipe (onde o canal permite) |
+| `attachStaffMessage` | escrita | `chat:write` | Envia um anexo ao hóspede ou como nota interna |
+| `signChatAttachmentUrl` | leitura | `chat:read` | Endereço temporário para baixar um anexo da conversa |
+| `sendWhatsappFromConversation` | escrita | `chat:write` | Envio pelo WhatsApp (hoje em espera: responde a situação, sem enviar) |
+| `getHandoffConversationStay` | leitura | `chat:read` + `reservations:read` | Estadia ligada à conversa |
+| `listConversationTransferTargets` | leitura | `chat:read` | Pessoas para quem a conversa pode ser transferida |
+| `listConversationAccountProperties` | leitura | `chat:read` | Imóveis da conta da conversa (conta inteira) |
+| `listAtendimentoProperties` | leitura | `chat:read` | Imóveis que aparecem no atendimento (conta inteira) |
+| `getTagItemsForConversation` | leitura | `chat:read` + `access:read` | Itens do guia que podem ser citados na conversa |
 
 ### Cadastros
 
@@ -396,12 +409,17 @@ Regras que valem para toda ação:
 | `listPendingCancellations` | leitura | `stakeholders:read` | Cancelamentos agendados que venceram e pedem decisão (conta inteira) |
 | `listNearbyProviders` | leitura | `stakeholders:read` | Prestadores próximos de um imóvel |
 | `getStakeholderSystemTrail` | leitura | `stakeholders:read` | O que a pessoa do cadastro fez no sistema (conta inteira) |
+| `listStakeholderOptions` | leitura | `stakeholders:read` | Proprietários e prestadores para vincular (conta inteira) |
 
 ### Contratos
 
 | Ação | Tipo | Permissões | O que faz |
 | --- | --- | --- | --- |
 | `refreshClicksignStakeholderData` | escrita | `contracts:write` + `stakeholders:write` | Atualiza as fichas com os dados dos contratos assinados (conta inteira) |
+| `previewClicksignStakeholders` | leitura | `contracts:read` + `stakeholders:read` | Pessoas dos contratos que podem virar cadastro (conta inteira) |
+| `getClicksignPurgePreview` | leitura | `contracts:read` | Quantos contratos e cadastros vieram do ClickSign (conta inteira) |
+| `importClicksignStakeholders` | escrita | `contracts:write` + `stakeholders:write` | Cria ou vincula cadastros a partir dos contratos (conta inteira) |
+| `extractClicksignPartyData` | escrita | `contracts:write` + `stakeholders:write` | Preenche a ficha com os dados do contrato assinado (conta inteira) |
 
 ### Equipe
 
@@ -430,6 +448,14 @@ Regras que valem para toda ação:
 | `revokePermissionCenterPermission` | escrita | `team:write` | Retira uma permissão direta (conta inteira) |
 | `setPermissionCenterAllProperties` | escrita | `team:write` | Liga ou desliga o modo em que a pessoa atende todos os imóveis (conta inteira) |
 | `setPermissionCenterPropertyScope` | escrita | `team:write` | Vincula ou desvincula um imóvel de uma pessoa (conta inteira) |
+| `getPermissionWorkspace` | leitura | `team:read` | Árvore de permissões e pessoas gerenciáveis (conta inteira) |
+| `getSubjectPermissions` | leitura | `team:read` | Permissões de uma pessoa, item a item (conta inteira) |
+| `getSubjectProperties` | leitura | `team:read` | Imóveis que uma pessoa atende (conta inteira) |
+| `comparePermissionSubjects` | leitura | `team:read` | Compara as permissões de duas pessoas (conta inteira) |
+| `listPermissionAudit` | leitura | `team:read` | Histórico de alterações de permissão (conta inteira) |
+| `previewPermissionCascade` | leitura | `team:read` | O que muda junto ao alterar uma permissão (conta inteira) |
+| `setSubjectPermissionLevel` | escrita | `team:write` | Define o nível de uma permissão para uma pessoa (conta inteira) |
+| `setSubjectProperty` | escrita | `team:write` | Vincula ou desvincula um imóvel de uma pessoa (conta inteira) |
 
 ### Hóspedes
 
@@ -439,6 +465,7 @@ Regras que valem para toda ação:
 | `listGuideAccessLogs` | leitura | `guests:read` | Cadastros dos hóspedes de um imóvel |
 | `savePortariaEmail` | escrita | `guests:write` | Define o e-mail da portaria do imóvel |
 | `getGuideEngagement` | leitura | `guests:read` | Uso do guia pelos hóspedes no período (conta inteira) |
+| `getLivePresence` | leitura | `guests:read` | Hóspedes com o guia aberto agora (conta inteira) |
 
 ### Operação
 
@@ -449,6 +476,8 @@ Regras que valem para toda ação:
 | `updateGuestStayDates` | escrita | `reservations:write` | Corrige as datas de entrada e saída do cadastro do hóspede |
 | `updateGuestArrivalTime` | escrita | `reservations:write` | Define o horário previsto de chegada |
 | `getReservationJourney` | leitura | `reservations:read` + `finance:read` | Jornada completa da reserva |
+| `upsertArrivalStatus` | escrita | `reservations:write` | Grava previsão de horário, nota e silenciar no cartão de chegada ou saída |
+| `listStayDateEditablePropertyIds` | leitura | `reservations:read` | Imóveis em que a chave pode corrigir datas de estadia (conta inteira) |
 
 ### Limpezas
 
@@ -460,6 +489,8 @@ Regras que valem para toda ação:
 | `setCleaningType` | escrita | `cleanings:write` + `finance:write` | Troca o tipo da limpeza concluída (normal ou completa) |
 | `setCleaningConcludedAt` | escrita | `cleanings:write` | Corrige a data e a hora da conclusão da limpeza |
 | `reopenManualCleaning` | escrita | `cleanings:write` | Reabre uma limpeza manual concluída |
+| `attachCleaningRecord` | escrita | `cleanings:write` + `records:write` | Anexa foto ou vídeo a uma limpeza |
+| `getManualCleaningOptions` | leitura | `cleanings:read` | Imóveis, prestadores e reservas para criar uma limpeza (conta inteira) |
 
 ### Pendências
 
@@ -473,6 +504,10 @@ Regras que valem para toda ação:
 | `createRecurrences` | escrita | `tasks:write` | Cria uma série que se repete nos imóveis |
 | `updateRecurrence` | escrita | `tasks:write` | Pausa, retoma, encerra ou edita uma série |
 | `skipRecurrenceOccurrence` | escrita | `tasks:write` | Pula uma ocorrência da série |
+| `restoreTask` | escrita | `tasks:write` + `finance:write` | Desfaz a última alteração de uma pendência |
+| `restoreTaskCompletion` | escrita | `tasks:write` + `finance:write` | Desfaz a retirada da baixa de uma pendência |
+| `toggleCleaningCompletion` | escrita | `tasks:write` + `finance:write` | Marca ou desmarca a pendência como feita naquela limpeza |
+| `listTaskLinkOptions` | leitura | `tasks:read` + `stakeholders:read` | Imóveis, proprietários e prestadores para vincular a uma pendência (conta inteira) |
 
 ### Serviços
 
@@ -501,6 +536,12 @@ Regras que valem para toda ação:
 | `createRecordSituation` | escrita | `records:write` | Registra uma situação (texto) no imóvel ou na reserva |
 | `updateRecordText` | escrita | `records:write` | Edita o título e a descrição de um registro |
 | `deleteReservationRecord` | escrita | `records:write` | Exclui registros (vão para a lixeira) |
+| `appendSituationMedia` | escrita | `records:write` | Anexa foto, vídeo, áudio ou arquivo a uma situação |
+| `attachTaskRecord` | escrita | `records:write` + `tasks:write` | Anexa foto ou vídeo a uma pendência |
+| `transcribeRecordAudio` | escrita | `records:write` | Transcreve um áudio para texto |
+| `restoreReservationRecord` | escrita | `records:write` + `tasks:write` | Desfaz a exclusão de registros |
+| `undoRecordSituation` | escrita | `records:write` | Desfaz o registro de uma situação recém-criada |
+| `getNewRecordOptions` | leitura | `records:read` | Imóveis e reservas para criar um registro (conta inteira) |
 
 ### Imóvel
 
@@ -510,6 +551,9 @@ Regras que valem para toda ação:
 | `savePlaybookNote` | escrita | `properties:write` | Grava a nota do anfitrião numa linha do Dossiê |
 | `transferPropertyOwner` | escrita | `properties:write` + `stakeholders:write` | Troca o proprietário do imóvel |
 | `bulkUpdatePlaybookEntries` | escrita | `properties:write` | Replica uma linha do Dossiê (conteúdo ou público) em vários imóveis |
+| `getPropertyCovers` | leitura | `properties:read` | Foto de capa dos imóveis |
+| `listBulkTargets` | leitura | `properties:read` | Imóveis que podem receber a réplica de uma linha do Dossiê (conta inteira) |
+| `listPropertiesMissingCredentials` | leitura | `properties:read` | Imóveis ainda sem senhas e códigos de acesso (conta inteira) |
 
 ### Guia Digital
 
@@ -530,6 +574,14 @@ Regras que valem para toda ação:
 | `getMyPropertySigmaState` | leitura | `properties:read` | Pacote de recomendações da cidade ativo no imóvel |
 | `activateSigmaPackOnProperty` | escrita | `properties:write` | Ativa o pacote de recomendações da cidade no imóvel |
 | `deactivateSigmaPackOnProperty` | escrita | `properties:write` | Desativa o pacote de recomendações da cidade no imóvel |
+| `importFromAirbnb` | escrita | `properties:write` | Lê um anúncio público do Airbnb pelo link e guarda as fotos |
+| `bulkUpdateProperties` | escrita | `properties:write` + `access:write` | Edita vários guias de uma vez |
+| `generateCityReferences` | escrita | `properties:write` | Gera as recomendações de lugares do guia pelo Google |
+| `refreshRecommendationsFromGoogle` | escrita | `properties:write` | Atualiza no Google os lugares recomendados do guia |
+| `getPropertyPoiCounts` | leitura | `properties:read` | Visualizações e reações de cada lugar do guia |
+| `getMarketplaceClicks` | leitura | `properties:read` | Cliques nos parceiros do guia |
+| `getTagItemsForProperty` | leitura | `properties:read` + `access:read` | Itens do guia que podem ser citados |
+| `listLinkableProperties` | leitura | `properties:read` | Imóveis que podem entrar no mesmo grupo de guias (conta inteira) |
 
 ### Integrações
 
@@ -541,6 +593,21 @@ Regras que valem para toda ação:
 | `refreshListingFromAirbnb` | escrita | `integrations:write` | Busca agora os dados do anúncio no Airbnb |
 | `setPropertySyncDismissed` | escrita | `integrations:write` | Marca o imóvel como fora da sincronização com o Airbnb |
 | `disconnectMyClicksign` | escrita | `integrations:write` + `contracts:write` | Desconecta o ClickSign da conta (conta inteira) |
+| `activateFullMode` | escrita | `integrations:write` | Liga o Modo Full da conta (exige a ferramenta de preços validada) (conta inteira) |
+| `chooseLightMode` | escrita | `integrations:write` | Volta a conta para o Modo Leve (conta inteira) |
+| `answerTwinPrompt` | escrita | `integrations:write` | Marca como respondida a pergunta sobre anúncios gêmeos (conta inteira) |
+| `validatePricingFn` | escrita | `integrations:write` | Confere se a ferramenta de preços está enviando diárias (conta inteira) |
+| `getTwinSuggestions` | leitura | `integrations:read` | Anúncios que parecem ser gêmeos (conta inteira) |
+| `confirmFullConnectionFn` | escrita | `integrations:write` | Confirma a conexão do anúncio no Modo Full ("Já conectei") |
+| `importIcalBlocksFn` | escrita | `integrations:write` + `calendar:write` | Importa os bloqueios manuais do calendário do Airbnb (Modo Full) |
+| `disconnectAirbnbAccount` | escrita | `integrations:write` | Desconecta uma conta do Airbnb (conta inteira) |
+| `importAirbnbListings` | escrita | `integrations:write` + `properties:write` | Importa anúncios do Airbnb como imóveis (conta inteira) |
+| `syncAirbnbPair` | escrita | `integrations:write` + `properties:write` | Liga um anúncio a um imóvel existente ou cria o imóvel |
+| `syncExistingProperty` | escrita | `integrations:write` | Liga um imóvel existente a um anúncio do Airbnb |
+| `listSyncDismissedProperties` | leitura | `integrations:read` | Imóveis marcados como fora da sincronização (conta inteira) |
+| `listUnsyncedProperties` | leitura | `integrations:read` | Imóveis ainda sem anúncio do Airbnb ligado (conta inteira) |
+| `retryAirbnbChat` | escrita | `integrations:write` | Tenta de novo ativar o chat do Airbnb no imóvel |
+| `linkTwin` | escrita | `integrations:write` | Une um anúncio gêmeo ao anúncio principal (conta inteira) |
 
 ### Bancos
 
@@ -563,6 +630,7 @@ Regras que valem para toda ação:
 | --- | --- | --- | --- |
 | `getAccountBilling` | leitura | `account:read` | Plano, unidades cobradas e situação da assinatura (conta inteira) |
 | `listMyPayments` | leitura | `account:read` | Pagamentos da assinatura (conta inteira) |
+| `activateProperties` | escrita | `account:write` + `finance:write` | Ativa imóveis prontos (passa a cobrar a unidade no cartão da conta) |
 
 ### Notas Fiscais
 
@@ -582,26 +650,57 @@ Regras que valem para toda ação:
 | `fiscalCompanyUpdate` | escrita | `fiscal:write` | Altera os dados fiscais da empresa emissora (conta inteira) |
 | `fiscalPreferencesSave` | escrita | `fiscal:write` | Altera as preferências de emissão (conta inteira) |
 | `fiscalDeactivate` | escrita | `fiscal:write` | Desativa a empresa emissora (conta inteira) |
+| `fiscalCaptureFiles` | escrita | `fiscal:write` | Busca e guarda os arquivos (XML e PDF) de uma nota (conta inteira) |
 
 ### Calendário
 
 | Ação | Tipo | Permissões | O que faz |
 | --- | --- | --- | --- |
 | `syncBlockAvailabilityFn` | escrita | `calendar:write` | Reenvia agora a disponibilidade do imóvel ao Airbnb |
+| `pushCalendarFn` | escrita | `calendar:write` + `finance:write` | Envia ao Airbnb regras e preços por data do calendário |
+| `listCheckoutDays` | leitura | `calendar:read` | Dias com check-out nos imóveis |
 
-### O que a tela faz e a API ainda não faz
+### Inteligência Artificial
 
-É dívida conhecida, travada por teste (só pode diminuir):
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `getAirbnbAiToggles` | leitura | `ai:read` | Em quais anúncios a IA responde (conta inteira) |
+| `setAirbnbAiToggle` | escrita | `ai:write` | Liga ou desliga a IA em um anúncio |
+| `getListingSenders` | leitura | `ai:read` | Quem assina as mensagens em cada anúncio (conta inteira) |
+| `setListingSender` | escrita | `ai:write` | Escolhe a conta do Airbnb que assina as mensagens dos anúncios (conta inteira) |
+| `listLearnings` | leitura | `ai:read` | Aprendizados da IA: pendentes, aprovados e recusados (conta inteira) |
+| `editLearning` | escrita | `ai:write` | Edita o texto de um aprendizado pendente (conta inteira) |
+| `setLearningScopeFn` | escrita | `ai:write` | Define onde o aprendizado vale: imóvel, cidade ou conta (conta inteira) |
+| `updateLearningEntryScope` | escrita | `ai:write` | Ajusta onde vale um aprendizado feito na conversa (conta inteira) |
+| `undoLearningEntry` | escrita | `ai:write` | Desfaz um aprendizado (conta inteira) |
+| `getConversationLearnings` | leitura | `ai:read` + `chat:read` | Aprendizados que nasceram de uma conversa |
+| `getLearningApprovalRight` | leitura | `ai:read` | Se a chave pode aprovar aprendizados nesta conversa |
+| `getConversationAiQuestion` | leitura | `ai:read` + `chat:read` | Pergunta que a IA deixou para a equipe na conversa |
+| `reviewInstructionScope` | leitura | `ai:read` | Avisa se uma instrução física não serve a todos os imóveis marcados |
+| `listRegionalSituations` | leitura | `ai:read` | Situações regionais ativas (queda de luz, chuva forte…) (conta inteira) |
+| `getConversationRegional` | leitura | `ai:read` + `chat:read` | Situação regional ligada a uma conversa |
+| `saveRegionalSituation` | escrita | `ai:write` | Cria ou altera uma situação regional |
+| `closeRegionalSituation` | escrita | `ai:write` | Encerra ou descarta uma situação regional (conta inteira) |
+| `listConversationDecisions` | leitura | `ai:read` + `chat:read` | Decisões que a IA pediu à equipe numa conversa |
+| `decideHumanDecisionFn` | escrita | `ai:write` + `chat:write` | Responde uma decisão pendente (a resposta segue ao hóspede) |
 
-- **Conectar, importar e trocar o modo do Airbnb, anúncios gêmeos e envio do calendário de preços** (14)
-- **Enviar fotos, vídeos e anexos (registros, pendências, conversas, notas)** (5)
-- **Ativar imóvel na assinatura (cobra o cartão)** (1)
-- **Importar cadastros a partir dos contratos do ClickSign** (4)
-- **Desfazer por foto do estado anterior (botão Desfazer das telas)** (4)
-- **Gerar recomendações com o Google, edição em massa de guias e contagens de cliques** (5)
-- **Marcar pendência como feita numa limpeza, ajustes finos do cartão de chegada e envio direto por WhatsApp** (3)
-- **Tela antiga de permissões (a central nova já está na API)** (8)
+### Fotos, vídeos, áudios e anexos
 
+As telas sobem o arquivo e depois registram o anexo. A API faz os mesmos dois passos:
+
+1. `POST /files` com `{ "purpose": "record", "property_id", "mime", "content_base64" }` (registros, pendências e limpezas; exige `records:write`) ou `{ "purpose": "chat", "conversation_id", "mime", "content_base64" }` (atendimento; exige `chat:write`). Até 15 MB. Tipos aceitos: JPEG, PNG, WebP, MP4, MOV, WebM, M4A, MP3, OGG e PDF; o conteúdo tem de corresponder ao tipo. Resposta `201`: `{ "data": { "path", "mime", "size_bytes", "kind", "use_in" } }`.
+2. A ação que registra o anexo recebe o `path` devolvido: `appendSituationMedia`, `attachTaskRecord`, `attachCleaningRecord`, `attachStaffMessage` ou `createRecordSituation` (campo `media`). Caminho fora da pasta de um imóvel da chave responde `404`.
+
+### O que fica fora da API, e por quê
+
+Nada que a conta edita pelas telas fica fora (isto é travado por teste). O que não é ação da API:
+
+- **Da pessoa logada ou do aparelho dela** (49): perfil, senha, notificações do aparelho, convites para ela mesma, as próprias chaves de API.
+- **Do hóspede** (26): o guia público e o que o hóspede faz nele.
+- **Do administrador da plataforma ConciergeIA** (49): clientes, pacotes de recomendação, sincronização piloto de anúncios e a lista geral de anúncios gêmeos.
+- **Precisam de uma tela do navegador** (22): login no Airbnb e no banco, cartão, certificado digital, segredo digitado do ClickSign e a chave da ferramenta de preços.
+- **Buscas de apoio sem dado da conta** (7): CEP, Receita, lugares do Google.
+- **Assistente do painel, tradução pública e ensino da IA** (8): o Assistente é a conversa da própria pessoa, isolada pela sessão dela; aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra dependem de uma função do banco que hoje só aceita a sessão da pessoa.
 
 ### Senhas e códigos criados à mão
 - `GET /properties/{id}/access` traz também as linhas de acesso criadas à mão (`custom: true`).

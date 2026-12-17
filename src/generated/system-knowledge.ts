@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T17:09:42.013Z";
+export const GENERATED_AT = "2026-12-17T17:16:50.088Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -429,15 +429,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1fc32c5904de6132878c683f1a0130e2"
   },
   {
-    "doc_key": "rule:activateProperties",
-    "kind": "rule",
-    "title": "Regra — activateProperties",
-    "content": "ATIVAÇÃO DE IMÓVEIS (jornada do novo assinante, quadros 9.1 e 10.1; decisão do titular, 11/12/2026).\n\nImportar não cobra nada: o imóvel só entra na cobrança quando é ATIVADO (`properties.activated_at`).\n - 1ª ativação da conta (sem assinatura): cria a assinatura na Stripe com o cartão já validado no\n passo a passo (`account_card_checks`), vencimento no dia 25 e o proporcional de hoje até lá.\n - Conta que já tem assinatura: marca a ativação e a fila de cobrança ajusta a quantidade\n (`syncListingBilling`, com o livro de ativações e o estorno de 7 dias).\nO servidor confere de novo se cada imóvel está pronto; nada vindo do navegador é aceito sem conferir.",
-    "source_path": "src/lib/billing/billing.functions.ts",
-    "audience": [],
-    "content_hash": "e090caa0dc542c51f4d111c0b603b69f"
-  },
-  {
     "doc_key": "rule:activeStays",
     "kind": "rule",
     "title": "Regra — activeStays",
@@ -744,15 +735,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c9caea033e9713ebd59f75a28c2f17b"
   },
   {
-    "doc_key": "rule:appendSituationMedia",
-    "kind": "rule",
-    "title": "Regra — appendSituationMedia",
-    "content": "ANEXA UMA MÍDIA A UMA SITUAÇÃO QUE JÁ EXISTE (11/09/2026).\n\nÉ a segunda metade da correção descrita em `pendingMedia`: a tela grava a\nsituação primeiro e chama esta função UMA VEZ POR ARQUIVO, conforme cada\nupload termina. Se o celular matar a aba no terceiro vídeo, os dois\nprimeiros já estão registrados e visíveis — em vez de tudo evaporar.\n\nNão cria pendência: a tarefa, quando existe, já nasceu com a situação. Herda\ncategoria, reserva e modo do cartão da linha principal, para que um anexo\nnunca possa cair num lugar diferente do resto do grupo.",
-    "source_path": "src/lib/reservation-records.functions.ts",
-    "audience": [],
-    "content_hash": "a9e26dae0c2ca4bd8fa88b024cfa4de9"
-  },
-  {
     "doc_key": "rule:applyCalendarChanges",
     "kind": "rule",
     "title": "Regra — applyCalendarChanges",
@@ -895,15 +877,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/ai-core-flag.ts",
     "audience": [],
     "content_hash": "493a5ae7ecc2603ec43b3851ac5047b7"
-  },
-  {
-    "doc_key": "rule:attachTaskRecord",
-    "kind": "rule",
-    "title": "Regra — attachTaskRecord",
-    "content": "Anexo preso a uma PENDÊNCIA (não a uma reserva) — usado pela comprovação\nda resolução e pelos anexos da criação de pendência (07/09/2026).\n\nMesma mecânica do anexo de reserva: o navegador sobe o arquivo pro bucket\ne aqui só gravamos os metadados. Quando a pendência tem reserva vinculada,\n`logId`/`reservationId` vêm junto — assim a comprovação também aparece na\nlinha do tempo daquela reserva, fechando o ciclo \"problema → conserto\" no\nmesmo lugar. Sem reserva (pendência só do imóvel), o registro fica preso\napenas à pendência, e `cardMode` fica vazio: não nasceu em coluna nenhuma\ndo Kanban.",
-    "source_path": "src/lib/reservation-records.functions.ts",
-    "audience": [],
-    "content_hash": "a68f0fbf497293a3e7408cea2dda1249"
   },
   {
     "doc_key": "rule:attachVision",
@@ -3543,15 +3516,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6cdbe3f22363885039b1eedc032f2c14"
   },
   {
-    "doc_key": "rule:getManualCleaningOptions",
-    "kind": "rule",
-    "title": "Regra — getManualCleaningOptions",
-    "content": "Tudo que o quadrante precisa para abrir: se a pessoa pode criar, os imóveis\nque ela enxerga (com o preço de cada tipo e o prestador padrão), os\nprestadores da conta e as reservas em curso/próximas.",
-    "source_path": "src/lib/manual-cleaning.functions.ts",
-    "audience": [],
-    "content_hash": "18c3e8ac57eb27ffb74e2ef4e6b89b78"
-  },
-  {
     "doc_key": "rule:getPropertyLinkedUsers",
     "kind": "rule",
     "title": "Regra — getPropertyLinkedUsers",
@@ -4560,24 +4524,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a84336379100405a5011631cdd53957d"
   },
   {
-    "doc_key": "rule:listSyncDismissedProperties",
-    "kind": "rule",
-    "title": "Regra — listSyncDismissedProperties",
-    "content": "Imóveis da conta que foram dispensados do aviso (\"Não sincronizar\"). A lista de Imóveis usa isto\npara mostrar a marca e o item \"Voltar a sincronizar\". Qualquer falha (ex.: coluna ainda não\ncriada) vira lista vazia — nunca derruba a tela.",
-    "source_path": "src/lib/airbnb-account.functions.ts",
-    "audience": [],
-    "content_hash": "1e4a7830611fbbb304f1bb2aecbefc5b"
-  },
-  {
-    "doc_key": "rule:listUnsyncedProperties",
-    "kind": "rule",
-    "title": "Regra — listUnsyncedProperties",
-    "content": "\"Sincronizar imóvel existente\": quais imóveis estão sem integração e se existe anúncio\ndisponível para ligar. `blocking` só é true quando dá para sincronizar de verdade (há conta\ndo Airbnb conectada E anúncio livre) — assim o aviso obrigatório nunca prende quem não tem o que fazer.",
-    "source_path": "src/lib/airbnb-account.functions.ts",
-    "audience": [],
-    "content_hash": "0ac5c71636eae85f8f5ab20bd75b798e"
-  },
-  {
     "doc_key": "rule:liveDateOverride",
     "kind": "rule",
     "title": "Regra — liveDateOverride",
@@ -5505,6 +5451,33 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fe64d0bcbc30268cdf76e8f27884cf7b"
   },
   {
+    "doc_key": "rule:parseActivateProperties",
+    "kind": "rule",
+    "title": "Regra — parseActivateProperties",
+    "content": "ATIVAÇÃO DE IMÓVEIS (jornada do novo assinante, quadros 9.1 e 10.1; decisão do titular, 11/12/2026).\n\nImportar não cobra nada: o imóvel só entra na cobrança quando é ATIVADO (`properties.activated_at`).\n - 1ª ativação da conta (sem assinatura): cria a assinatura na Stripe com o cartão já validado no\n passo a passo (`account_card_checks`), vencimento no dia 25 e o proporcional de hoje até lá.\n - Conta que já tem assinatura: marca a ativação e a fila de cobrança ajusta a quantidade\n (`syncListingBilling`, com o livro de ativações e o estorno de 7 dias).\nO servidor confere de novo se cada imóvel está pronto; nada vindo do navegador é aceito sem conferir.",
+    "source_path": "src/lib/billing/billing.functions.ts",
+    "audience": [],
+    "content_hash": "05c726b66f595bc348e2e9a539e703e5"
+  },
+  {
+    "doc_key": "rule:parseAppendSituationMedia",
+    "kind": "rule",
+    "title": "Regra — parseAppendSituationMedia",
+    "content": "ANEXA UMA MÍDIA A UMA SITUAÇÃO QUE JÁ EXISTE (11/09/2026).\n\nÉ a segunda metade da correção descrita em `pendingMedia`: a tela grava a\nsituação primeiro e chama esta função UMA VEZ POR ARQUIVO, conforme cada\nupload termina. Se o celular matar a aba no terceiro vídeo, os dois\nprimeiros já estão registrados e visíveis — em vez de tudo evaporar.\n\nNão cria pendência: a tarefa, quando existe, já nasceu com a situação. Herda\ncategoria, reserva e modo do cartão da linha principal, para que um anexo\nnunca possa cair num lugar diferente do resto do grupo.",
+    "source_path": "src/lib/reservation-records.functions.ts",
+    "audience": [],
+    "content_hash": "10ac31c2608f2d9b6b00797033e998b2"
+  },
+  {
+    "doc_key": "rule:parseAttachTaskRecord",
+    "kind": "rule",
+    "title": "Regra — parseAttachTaskRecord",
+    "content": "Anexo preso a uma PENDÊNCIA (não a uma reserva) — usado pela comprovação\nda resolução e pelos anexos da criação de pendência (07/09/2026).\n\nMesma mecânica do anexo de reserva: o navegador sobe o arquivo pro bucket\ne aqui só gravamos os metadados. Quando a pendência tem reserva vinculada,\n`logId`/`reservationId` vêm junto — assim a comprovação também aparece na\nlinha do tempo daquela reserva, fechando o ciclo \"problema → conserto\" no\nmesmo lugar. Sem reserva (pendência só do imóvel), o registro fica preso\napenas à pendência, e `cardMode` fica vazio: não nasceu em coluna nenhuma\ndo Kanban.",
+    "source_path": "src/lib/reservation-records.functions.ts",
+    "audience": [],
+    "content_hash": "79c37be622bb47bdb856efef53f2b30b"
+  },
+  {
     "doc_key": "rule:parseCreateServiceRecord",
     "kind": "rule",
     "title": "Regra — parseCreateServiceRecord",
@@ -5550,6 +5523,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "74c8b24a8e4c1ff23247a1e8b4b858f7"
   },
   {
+    "doc_key": "rule:parseGetManualCleaningOptions",
+    "kind": "rule",
+    "title": "Regra — parseGetManualCleaningOptions",
+    "content": "Tudo que o quadrante precisa para abrir: se a pessoa pode criar, os imóveis\nque ela enxerga (com o preço de cada tipo e o prestador padrão), os\nprestadores da conta e as reservas em curso/próximas.",
+    "source_path": "src/lib/manual-cleaning.functions.ts",
+    "audience": [],
+    "content_hash": "4d3d74759f29257d9d2efd550268cb23"
+  },
+  {
     "doc_key": "rule:parseGuestSummary",
     "kind": "rule",
     "title": "Regra — parseGuestSummary",
@@ -5575,6 +5557,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/safe-json.ts",
     "audience": [],
     "content_hash": "231f9f19374a35ced82c5c955b6c7c9c"
+  },
+  {
+    "doc_key": "rule:parseListSyncDismissedProperties",
+    "kind": "rule",
+    "title": "Regra — parseListSyncDismissedProperties",
+    "content": "Imóveis da conta que foram dispensados do aviso (\"Não sincronizar\"). A lista de Imóveis usa isto\npara mostrar a marca e o item \"Voltar a sincronizar\". Qualquer falha (ex.: coluna ainda não\ncriada) vira lista vazia — nunca derruba a tela.",
+    "source_path": "src/lib/airbnb-account.functions.ts",
+    "audience": [],
+    "content_hash": "3d1270a9c93fb502232c8adf810f96a5"
+  },
+  {
+    "doc_key": "rule:parseListUnsyncedProperties",
+    "kind": "rule",
+    "title": "Regra — parseListUnsyncedProperties",
+    "content": "\"Sincronizar imóvel existente\": quais imóveis estão sem integração e se existe anúncio\ndisponível para ligar. `blocking` só é true quando dá para sincronizar de verdade (há conta\ndo Airbnb conectada E anúncio livre) — assim o aviso obrigatório nunca prende quem não tem o que fazer.",
+    "source_path": "src/lib/airbnb-account.functions.ts",
+    "audience": [],
+    "content_hash": "7d31dfa16b824b8759a64c7814de12f5"
   },
   {
     "doc_key": "rule:parseRefreshListingFromAirbnb",
@@ -5604,6 +5604,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "749c543708b1c0962a3d987c3d38c0c1"
   },
   {
+    "doc_key": "rule:parseSetAirbnbAiToggle",
+    "kind": "rule",
+    "title": "Regra — parseSetAirbnbAiToggle",
+    "content": "Liga/desliga a IA no chat do Airbnb para um imóvel. A chave controla SÓ se a IA responde\nsozinha (padrão: desligada). O app Messages da Channex segue o anúncio ativo, não esta chave.",
+    "source_path": "src/lib/channex.functions.ts",
+    "audience": [],
+    "content_hash": "2d6202e4c323c275c6541fc97ffcfaa7"
+  },
+  {
     "doc_key": "rule:parseSetCleaningType",
     "kind": "rule",
     "title": "Regra — parseSetCleaningType",
@@ -5622,6 +5631,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3d9043cfa44173e31fb1dca120fa85b6"
   },
   {
+    "doc_key": "rule:parseSyncAirbnbPair",
+    "kind": "rule",
+    "title": "Regra — parseSyncAirbnbPair",
+    "content": "Sincronização em massa (\"de → para\"): o cliente chama uma vez por PAR, assim a janela mostra o progresso\nreal e uma falha não derruba os demais. Cada par é OU um imóvel existente (`propertyId`) OU um anúncio\nsem imóvel que vira imóvel novo (`ownerId`). Escolher imóvel existente só vale para imóvel ainda sem\nintegração (clientes anteriores à obrigatoriedade); imóvel novo segue a importação de sempre.",
+    "source_path": "src/lib/airbnb-account.functions.ts",
+    "audience": [],
+    "content_hash": "f228abb86435909162ee17020e3c48b2"
+  },
+  {
     "doc_key": "rule:parseSyncBlockAvailabilityFn",
     "kind": "rule",
     "title": "Regra — parseSyncBlockAvailabilityFn",
@@ -5638,6 +5656,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-learning/team-learning.ts",
     "audience": [],
     "content_hash": "4714fe38b4567223c8e9d595a6c40e7c"
+  },
+  {
+    "doc_key": "rule:parseTranscribeRecordAudio",
+    "kind": "rule",
+    "title": "Regra — parseTranscribeRecordAudio",
+    "content": "DITADO nos campos de título e descrição — o prestador fala, vira texto.\n\nUsa a MESMA transcrição das duas IAs (src/lib/llm/transcribe.server.ts), pelo\nmesmo motivo de sempre: falar tem que valer o mesmo que digitar. O áudio do\nditado é usado e descartado; áudio que a pessoa queira GUARDAR entra como\nmídia da situação, pelo botão \"+\".",
+    "source_path": "src/lib/reservation-records.functions.ts",
+    "audience": [],
+    "content_hash": "3f44c4ed63ee20e36c2e28807bf33ef2"
   },
   {
     "doc_key": "rule:parseUnitRefs",
@@ -7524,10 +7551,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:SCREEN_COVERAGE",
     "kind": "rule",
     "title": "Regra — SCREEN_COVERAGE",
-    "content": "COBERTURA DA API (17/12/2026, regra do titular: a API é dinâmica e elástica; o que a tela faz, a API faz).\n\nTODA rotina de tela do sistema (cada `createServerFn` fora dos módulos de IA de atendimento) tem de estar em um\ndestes lugares: no catálogo de ações (`actions.ts`), aqui com a rota própria que a cobre, ou aqui fora da API\ncom o motivo. Um teste lê o código e quebra com rotina nova sem classificação, ou com linha que sobrou de\nrotina que saiu. Então nada entra no sistema sem a decisão de como chega à API, e nada sai sem sair daqui.\n\nMotivos para ficar fora (lista fechada):\n - session: é da pessoa logada ou do aparelho dela (perfil, notificações, convites para si, chaves de API,\n jornada de entrada), não da conta;\n - guest: é do hóspede ou do visitante (guia público, cadastro no site);\n - platform: só o administrador da plataforma ConciergeIA usa;\n - interactive: precisa de uma tela do navegador (login de terceiro, cartão, certificado, segredo digitado);\n - ai: decisão, ensino ou chave da IA: quem define é a arquitetura das IAs;\n - utility: busca de apoio sem dado da conta (CEP, mapas, Receita);\n - internal: lista de apoio de uma tela, cujo dado já sai por outro recurso da API;\n - pending:<assunto>: a conta edita pela tela e a API AINDA NÃO faz. É dívida, não decisão.\nPuro e seguro para o navegador.",
+    "content": "COBERTURA DA API (17/12/2026, regra do titular: a API é dinâmica e elástica; o que a tela faz, a API faz).\n\nTODA rotina de tela do sistema (cada `createServerFn` fora dos módulos de IA de atendimento) tem de estar em um\ndestes lugares: no catálogo de ações (`actions.ts`), aqui com a rota própria que a cobre, ou aqui fora da API\ncom o motivo. Um teste lê o código e quebra com rotina nova sem classificação, ou com linha que sobrou de\nrotina que saiu. Então nada entra no sistema sem a decisão de como chega à API, e nada sai sem sair daqui.\n\nMotivos para ficar fora (lista fechada):\n - session: é da pessoa logada ou do aparelho dela (perfil, notificações, convites para si, chaves de API,\n jornada de entrada), não da conta;\n - guest: é do hóspede ou do visitante (guia público, cadastro no site);\n - platform: só o administrador da plataforma ConciergeIA usa;\n - interactive: precisa de uma tela do navegador (login de terceiro, cartão, certificado, segredo digitado);\n - ai: o Assistente do painel (conversa da própria pessoa, isolada pela sessão dela), a tradução pública e as\n três rotinas de ensino que o banco só aceita com a sessão da pessoa (`guest_ai_learning_review`);\n - utility: busca de apoio sem dado da conta (CEP, mapas, Receita);\n - internal: lista de apoio de uma tela, cujo dado já sai por outro recurso da API;\n - pending:<assunto>: a conta edita pela tela e a API AINDA NÃO faz. É dívida, não decisão. Hoje: nenhuma.\nPuro e seguro para o navegador.",
     "source_path": "src/lib/public-api/coverage.ts",
     "audience": [],
-    "content_hash": "9364d78de27a8bff93ac4a1ecc6fe4a0"
+    "content_hash": "2efb784007648d527b209f7d65dc7344"
   },
   {
     "doc_key": "rule:ScreenshotTarget",
@@ -7726,15 +7753,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/ServiceSituationUi.tsx",
     "audience": [],
     "content_hash": "fee0c773cee59427860981a180e19a1b"
-  },
-  {
-    "doc_key": "rule:setAirbnbAiToggle",
-    "kind": "rule",
-    "title": "Regra — setAirbnbAiToggle",
-    "content": "Liga/desliga a IA no chat do Airbnb para um imóvel. A chave controla SÓ se a IA responde\nsozinha (padrão: desligada). O app Messages da Channex segue o anúncio ativo, não esta chave.",
-    "source_path": "src/lib/channex.functions.ts",
-    "audience": [],
-    "content_hash": "f2be0b377dae43301eb47f0bf2f592a4"
   },
   {
     "doc_key": "rule:settleInChunks",
@@ -9132,7 +9150,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ecea8144112a5d7fc4f55072b618a8f8"
   },
   {
-    "doc_key": "rule:src/lib/airbnb.functions.ts:1169",
+    "doc_key": "rule:src/lib/airbnb.functions.ts:1248",
     "kind": "rule",
     "title": "Regra em airbnb.functions.ts",
     "content": "Descrição curta em texto livre. Grava em `properties.short_description`\n— NUNCA em `properties.tagline`, que é um seletor fixo de \"Tipo do\nguia\" (3 opções) e não texto livre; escrever a descrição ali deixava o\ncampo \"sem seleção\" na tela (bug encontrado em 03/09/2026).",
@@ -9141,7 +9159,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6d4da53872e2d063d01a89de0ea2c51f"
   },
   {
-    "doc_key": "rule:src/lib/airbnb.functions.ts:2702",
+    "doc_key": "rule:src/lib/airbnb.functions.ts:2781",
     "kind": "rule",
     "title": "Regra em airbnb.functions.ts",
     "content": "SÓ a parte \"Regras adicionais\" do cartão de regras, uma por linha e sem\nmarcador — é o que preenche \"Regras do espaço\" (`properties.house_rules`)\nao importar. Pedido explícito, 01/10/2026. Ver `airbnb-rules.ts`.",
@@ -9492,7 +9510,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "89582b0771b7d33afa3c0c311412c330"
   },
   {
-    "doc_key": "rule:src/lib/atendimento.functions.ts:354",
+    "doc_key": "rule:src/lib/atendimento.functions.ts:433",
     "kind": "rule",
     "title": "Regra em atendimento.functions.ts",
     "content": "ATENDIMENTO REFATORADO (mockups ATD/REG/APR aprovados em 23–26/11/2026) — server functions da tela.\n - contagem das quatro filas (Meus · Precisa Humano · Com a IA · Resolvidas);\n - pergunta da IA à equipe (janela Instruir a IA) e o fluxo \"Enviar à IA\";\n - imóveis da conta para o seletor e o aviso específico de escopo;\n - situação regional: sugestão, marcar/editar/encerrar, \"Agora Não\", faixa da situação ativa;\n - Aprendizados: lista, aprovar, \"Só Desta Vez\", editar e escopo.\nLeituras de conversa passam pela RLS do usuário; escritas exigem `chat_respond` (ou a permissão de treino da\nIA, nos aprendizados) e rodam com o cliente de serviço só depois da checagem.",
@@ -9879,7 +9897,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c5d7c67ab36429e4ef7882a69012e930"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:104173",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:104977",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "Completa o identificador que faltou (pedido explícito, 08/09/2026: o\ncard marcado como \"não compareceu\" continuava espelhado na Fila de\nLimpeza).\n\nO card de chegada e o de saída da MESMA estadia nem sempre carregam o\nmesmo identificador — o casamento formulário↔reserva é mais exigente\ndo lado da chegada (ver `findLogsForReservation`). Gravando só o que o\ncard clicado tinha, o outro lado ficava sem chave em comum e escapava\ndo filtro. Aqui procuramos o par pela estadia e gravamos os DOIS, de\nmodo que qualquer consumidor — não só o quadro — reconheça o\nnão comparecimento por qualquer um dos lados.",
@@ -9888,7 +9906,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "47be47ef7e7c20587e5825edf22d4743"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:78939",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:79743",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "CORREÇÃO (16/09/2026): a trava não tinha recorte de data. Uma estadia\nantiga que ficou sem conclusão na esteira (ninguém arrastou o card até\n\"Concluído\") travava PARA SEMPRE todo check-in futuro do imóvel, sem\nforma de limpar pela tela. A regra só vale enquanto a estadia anterior\nainda está em curso: se a saída dela já passou, o imóvel está livre.",
@@ -9897,7 +9915,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f0dc32f8e039acbdce5c3d639d01aec7"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:82218",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:83022",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "\"Não Compareceu\" NÃO libera o imóvel (pedido explícito, 15/09/2026).\nA estadia continua ocupando o imóvel até que a reserva seja de fato\ncancelada no sistema — só então a próxima chegada é liberada. Como\nmarkNoShow grava concluded_at, essas linhas não aparecem na consulta\nacima; por isso olhamos para elas separadamente.\n\nCORREÇÃO (15/09/2026): a trava não tinha recorte de data. Um \"Não\nCompareceu\" do mês passado, cuja reserva importada por iCal continua\n\"confirmed\" para sempre, travava TODA chegada futura daquele imóvel,\nsem nenhuma forma de limpar. A regra só faz sentido enquanto a estadia\ndo no-show ainda está em curso: se a data de saída dela já passou, o\nimóvel está livre, independentemente do status da reserva.",
@@ -10041,7 +10059,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3f0f04440a0ff4258221280e2d02073c"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-learning.functions.ts:161",
+    "doc_key": "rule:src/lib/guest-ai-learning.functions.ts:240",
     "kind": "rule",
     "title": "Regra em guest-ai-learning.functions.ts",
     "content": "APRENDIZADO CONTÍNUO — governança por EXCEÇÃO (10/11/2026). Todo aprendizado entra aprovado na hora; não há\nfila nem aprovação manual. A equipe só intervém se discordar: Desfazer (aprovado ⇒ revogado) e ajustar escopo,\ncom a mesma regra de permissão da RPC de revisão (dono, admin ou `ai_train`).",
@@ -11913,7 +11931,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "225394af9ed4856a6502e0a46770f3b4"
   },
   {
-    "doc_key": "rule:src/lib/manual-cleaning.functions.ts:14532",
+    "doc_key": "rule:src/lib/manual-cleaning.functions.ts:14927",
     "kind": "rule",
     "title": "Regra em manual-cleaning.functions.ts",
     "content": "`ask` (padrão): se a reserva já tem limpeza, não grava e devolve o aviso.\n`add`: soma (cria a extra). `replace`: troca prestador e valor da que existe.",
@@ -11922,7 +11940,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2ec5e158cabeaba04d6528f5aa34628b"
   },
   {
-    "doc_key": "rule:src/lib/manual-cleaning.functions.ts:5790",
+    "doc_key": "rule:src/lib/manual-cleaning.functions.ts:5705",
     "kind": "rule",
     "title": "Regra em manual-cleaning.functions.ts",
     "content": "Trilha de SERVIÇO (Manutenção, Danos, Outro e as criadas pelo\nusuário): a lista de reservas não se limita ao check-out até hoje —\nserviço pode ser de uma estadia em curso ou próxima (ex.: check-in\npresencial).",
@@ -12282,7 +12300,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ef0416a9933f77e873b1a5befa505947"
   },
   {
-    "doc_key": "rule:src/lib/property-credentials.functions.ts:345",
+    "doc_key": "rule:src/lib/property-credentials.functions.ts:424",
     "kind": "rule",
     "title": "Regra em property-credentials.functions.ts",
     "content": "COFRE DE CREDENCIAIS NO ONBOARDING (Fase 45, 12/12/2026).\n\nTrês funções, todas com a sessão da pessoa (RLS) e conferência de acesso ao imóvel:\n - `listPropertiesMissingCredentials`: imóveis ativos da conta sem NENHUM dos três dados de chegada\n (código da porta, código do portão, senha do Wi-Fi). Só ids e contagem: nenhum valor secreto sai daqui.\n - `getQuickCredentialsData`: o que a janela \"Credenciais rápidas\" mostra por imóvel. Os códigos já\n cadastrados NUNCA voltam ao navegador; só a indicação de que existem (regra de 16/09/2026).\n - `savePropertyAccess`: grava nas MESMAS colunas do imóvel que o Dossiê, o Guia e a IA já leem\n (`lock_code`, `lock_instructions`, `lock_label`, `access_mode`, `wifi_ssid`, `wifi_password`).\n Campo vazio = mantém o que já existe. Auditoria sem valores (só nomes dos campos).",
@@ -12471,7 +12489,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d4f15feb0a45a65b7b85dc098d3339a8"
   },
   {
-    "doc_key": "rule:src/lib/reservation-records.functions.ts:55169",
+    "doc_key": "rule:src/lib/reservation-records.functions.ts:57044",
     "kind": "rule",
     "title": "Regra em reservation-records.functions.ts",
     "content": "Capa do imóvel (`properties.hero_image_url`), a MESMA foto do cartão de\nGuias. Dado de exibição para o cartão de Registros (04/10/2026, proposta\nA: \"foto à esquerda como em Guias\"); não entra em nenhuma regra.",
@@ -12480,7 +12498,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "61ee6bbe150b038d235f8ba1ded4f08c"
   },
   {
-    "doc_key": "rule:src/lib/reservation-records.functions.ts:55705",
+    "doc_key": "rule:src/lib/reservation-records.functions.ts:57580",
     "kind": "rule",
     "title": "Regra em reservation-records.functions.ts",
     "content": "IDENTIDADE DA RESERVA — é por ela que a aba agrupa os registros no filtro\n\"Todos\". Vem de `guide_access_logs` (formulário do hóspede: nome, código\ne as duas datas) e, quando o registro só tem `reservation_id`, do próprio\n`property_reservations` (iCal: só a dica de nome e as datas).\n\n`reservationKey` vazio = registro preso apenas ao imóvel ou a uma\npendência. Esses caem no grupo \"Sem reserva\" — nada some.",
@@ -12489,7 +12507,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "23b7afe5ab85d98754e9b12e37d1bd4a"
   },
   {
-    "doc_key": "rule:src/lib/reservation-records.functions.ts:56382",
+    "doc_key": "rule:src/lib/reservation-records.functions.ts:58257",
     "kind": "rule",
     "title": "Regra em reservation-records.functions.ts",
     "content": "TODAS as mídias da situação, em ordem cronológica — a própria incluída.\nUma situação com quatro fotos é UMA linha na tela com quatro mídias\ndentro, não quatro linhas (ver `createRecordSituation`).",
@@ -12498,7 +12516,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9107dae32eda662cf6cded7aa55ac39c"
   },
   {
-    "doc_key": "rule:src/lib/reservation-records.functions.ts:57779",
+    "doc_key": "rule:src/lib/reservation-records.functions.ts:59654",
     "kind": "rule",
     "title": "Regra em reservation-records.functions.ts",
     "content": "PENDÊNCIAS EM ABERTO (dano + manutenção + incidente, ver `record-pending`)\ne em quantos imóveis. É o número da faixa de alerta da tela — sai da MESMA\nleitura dos contadores, sem depender do que coube na lista (teto de 300\nlinhas, categoria selecionada ou busca) e, por isso, sempre fecha com a\nsoma das \"em aberto\" dos cartões.",
@@ -12579,7 +12597,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ed6b89b41faff137865671e57cb8069"
   },
   {
-    "doc_key": "rule:src/lib/tasks.functions.ts:26726",
+    "doc_key": "rule:src/lib/tasks.functions.ts:27074",
     "kind": "rule",
     "title": "Regra em tasks.functions.ts",
     "content": "RESPONSÁVEL PELA DESPESA (pedido explícito, 10/09/2026, renomeado de\n\"quem paga\" em 24/09/2026) — não é a mesma pergunta que \"quem resolveu\":\num dano pode ser consertado pelo prestador e cobrado do proprietário, ou\nabsorvido pela empresa. \"Hóspede\" (pedido explícito, 24/09/2026) também\npode ser o responsável — ex.: dano causado por ele.\n\n23/10/2026 (mockup 0k): o servidor agora IMPÕE as regras do seletor —\nproprietário = o dono do imóvel da pendência (não se escolhe outro),\nhóspede = o da reserva vinculada (sem reserva, não existe), anfitrião =\na própria conta, prestador = o único escolhido de uma lista.",
@@ -12588,7 +12606,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dd7c5944b5185be861772b4f779bd770"
   },
   {
-    "doc_key": "rule:src/lib/tasks.functions.ts:27501",
+    "doc_key": "rule:src/lib/tasks.functions.ts:27849",
     "kind": "rule",
     "title": "Regra em tasks.functions.ts",
     "content": "QUEM PAGOU DE FATO (pedido explícito, 24/09/2026) — pergunta nova,\nseparada do responsável: a empresa pode adiantar o pagamento e cobrar\ndepois do proprietário, por exemplo. `amountPaidCents` é o valor\nefetivamente pago, que pode ser menor que `amountSpentCents` (o \"Valor\nda Resolução\") em caso de pagamento parcial.",
@@ -12822,6 +12840,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2c23771c4ca8e53b45c13e2e1150946"
   },
   {
+    "doc_key": "rule:StringProof",
+    "kind": "rule",
+    "title": "Regra — StringProof",
+    "content": "`listing`: anúncio do Airbnb de imóvel da chave; `storage_path`: arquivo guardado na pasta de um imóvel da chave;\n`property`: imóvel da chave quando o validador da tela aceita texto livre (o banco aceita UUID em outros formatos).",
+    "source_path": "src/lib/public-api/actions.ts",
+    "audience": [],
+    "content_hash": "7c275398df3592a7572a3d7800524f9c"
+  },
+  {
     "doc_key": "rule:stripArrivalFinancials",
     "kind": "rule",
     "title": "Regra — stripArrivalFinancials",
@@ -12865,15 +12892,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-listing.server.ts",
     "audience": [],
     "content_hash": "87bce06f0ca628097d568d08bc58fc49"
-  },
-  {
-    "doc_key": "rule:syncAirbnbPair",
-    "kind": "rule",
-    "title": "Regra — syncAirbnbPair",
-    "content": "Sincronização em massa (\"de → para\"): o cliente chama uma vez por PAR, assim a janela mostra o progresso\nreal e uma falha não derruba os demais. Cada par é OU um imóvel existente (`propertyId`) OU um anúncio\nsem imóvel que vira imóvel novo (`ownerId`). Escolher imóvel existente só vale para imóvel ainda sem\nintegração (clientes anteriores à obrigatoriedade); imóvel novo segue a importação de sempre.",
-    "source_path": "src/lib/airbnb-account.functions.ts",
-    "audience": [],
-    "content_hash": "903fc815df8b6f1fa469ec187419da7e"
   },
   {
     "doc_key": "rule:SyncedDot",
@@ -13198,15 +13216,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/llm/transcribe.server.ts",
     "audience": [],
     "content_hash": "02b59ad68787e9d1c1e603b6c263328d"
-  },
-  {
-    "doc_key": "rule:transcribeRecordAudio",
-    "kind": "rule",
-    "title": "Regra — transcribeRecordAudio",
-    "content": "DITADO nos campos de título e descrição — o prestador fala, vira texto.\n\nUsa a MESMA transcrição das duas IAs (src/lib/llm/transcribe.server.ts), pelo\nmesmo motivo de sempre: falar tem que valer o mesmo que digitar. O áudio do\nditado é usado e descartado; áudio que a pessoa queira GUARDAR entra como\nmídia da situação, pelo botão \"+\".",
-    "source_path": "src/lib/reservation-records.functions.ts",
-    "audience": [],
-    "content_hash": "5466f9ea3e08cdabbfbabcc320fb53aa"
   },
   {
     "doc_key": "rule:TRAVEL_CONTEXT",

@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -26,10 +27,14 @@ export const getOperationMode = createServerFn({ method: "GET" })
     return getAccountMode(ownerId);
   });
 
+export const parseGetTwinSuggestions = (d: unknown) => Owner.parse(d);
 export const getTwinSuggestions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => Owner.parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetTwinSuggestions)
+  .handler(async ({ data, context }) => runGetTwinSuggestions(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetTwinSuggestions = createServerOnlyFn(async (data: ReturnType<typeof parseGetTwinSuggestions>, context: ScreenContext) => {
     const ctx = context as any;
     await requireAdmin(ctx);
     const ownerId = await targetOwner(ctx, data.ownerId);
@@ -37,10 +42,15 @@ export const getTwinSuggestions = createServerFn({ method: "GET" })
     return detectTwinCandidates(ownerId);
   });
 
+
+export const parseValidatePricingFn = (d: unknown) => Owner.parse(d);
 export const validatePricingFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => Owner.parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseValidatePricingFn)
+  .handler(async ({ data, context }) => runValidatePricingFn(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runValidatePricingFn = createServerOnlyFn(async (data: ReturnType<typeof parseValidatePricingFn>, context: ScreenContext) => {
     const ctx = context as any;
     await requireAdmin(ctx);
     const ownerId = await targetOwner(ctx, data.ownerId);
@@ -51,11 +61,16 @@ export const validatePricingFn = createServerFn({ method: "POST" })
     return r;
   });
 
+
 /** Ativa o Modo Full para a conta inteira; exige preços validados. */
+export const parseActivateFullMode = (d: unknown) => Owner.parse(d);
 export const activateFullMode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => Owner.parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseActivateFullMode)
+  .handler(async ({ data, context }) => runActivateFullMode(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runActivateFullMode = createServerOnlyFn(async (data: ReturnType<typeof parseActivateFullMode>, context: ScreenContext) => {
     const ctx = context as any;
     await requireAdmin(ctx);
     const ownerId = await targetOwner(ctx, data.ownerId);
@@ -66,11 +81,16 @@ export const activateFullMode = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+
 /** Passo "Modo": conta fica (ou volta) em Leve e o passo não é mais oferecido nas próximas conexões. */
+export const parseChooseLightMode = (d: unknown) => Owner.parse(d);
 export const chooseLightMode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => Owner.parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseChooseLightMode)
+  .handler(async ({ data, context }) => runChooseLightMode(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runChooseLightMode = createServerOnlyFn(async (data: ReturnType<typeof parseChooseLightMode>, context: ScreenContext) => {
     const ctx = context as any;
     await requireAdmin(ctx);
     const ownerId = await targetOwner(ctx, data.ownerId);
@@ -79,10 +99,15 @@ export const chooseLightMode = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+
+export const parseAnswerTwinPrompt = (d: unknown) => Owner.parse(d);
 export const answerTwinPrompt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => Owner.parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseAnswerTwinPrompt)
+  .handler(async ({ data, context }) => runAnswerTwinPrompt(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runAnswerTwinPrompt = createServerOnlyFn(async (data: ReturnType<typeof parseAnswerTwinPrompt>, context: ScreenContext) => {
     const ctx = context as any;
     await requireAdmin(ctx);
     const ownerId = await targetOwner(ctx, data.ownerId);
@@ -90,3 +115,4 @@ export const answerTwinPrompt = createServerFn({ method: "POST" })
     await saveAccountMode(ownerId, { twin_prompt_answered_at: new Date().toISOString() }, ctx.userId);
     return { ok: true };
   });
+

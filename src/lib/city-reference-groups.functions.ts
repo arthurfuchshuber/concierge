@@ -75,10 +75,14 @@ export const runGetPropertyGroup = createServerOnlyFn(async (data: ReturnType<ty
 
 
 // Lista properties do usuário disponíveis para vincular (mesma cidade, sem grupo).
+export const parseListLinkableProperties = (i: unknown) => z.object({ propertyId: z.string().uuid() }).parse(i);
 export const listLinkableProperties = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ propertyId: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListLinkableProperties)
+  .handler(async ({ data, context }) => runListLinkableProperties(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListLinkableProperties = createServerOnlyFn(async (data: ReturnType<typeof parseListLinkableProperties>, context: ScreenContext) => {
     const { prop } = await getMembershipForProperty(context, data.propertyId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const key = cityKey(prop.city ?? "");
@@ -106,6 +110,7 @@ export const listLinkableProperties = createServerFn({ method: "POST" })
       .filter((p) => !taken.has(p.id))
       .map((p) => ({ id: p.id, name: p.name, slug: p.slug, city: p.city }));
   });
+
 
 // ============ MUTATIONS ============
 // Move TODAS as refs com escopo individual desta property (property_id=X, sem group)

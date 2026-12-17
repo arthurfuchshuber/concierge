@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -17,13 +18,17 @@ export const listTwinCandidates = createServerFn({ method: "GET" })
     return { listings, links };
   });
 
+export const parseLinkTwin = (d: unknown) =>
+    z.object({ channelId: z.string().uuid(), primaryListingId: z.string().min(1), twinListingId: z.string().min(1) }).parse(d);
 export const linkTwin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ channelId: z.string().uuid(), primaryListingId: z.string().min(1), twinListingId: z.string().min(1) }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseLinkTwin)
+  .handler(async ({ data, context }) => runLinkTwin(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runLinkTwin = createServerOnlyFn(async (data: ReturnType<typeof parseLinkTwin>, context: ScreenContext) => {
     await requireAdmin(context as never);
     const { linkTwinListing } = await import("@/lib/channex-twins.server");
     return linkTwinListing({ ...data, userId: (context as any).userId });
   });
+

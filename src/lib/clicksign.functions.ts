@@ -683,12 +683,15 @@ export async function runGetClicksignDocumentFile(data: { id: string }, context:
  * ainda estão vazios (nascimento, telefone, CEP e endereço completo) a partir
  * do quadro "CONTRATANTE" da primeira página do documento.
  */
+export const parseExtractClicksignPartyData = (raw: unknown) =>
+    z.object({ kind: z.enum(["owner", "provider"]), id: z.string().uuid() }).parse(raw);
 export const extractClicksignPartyData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) =>
-    z.object({ kind: z.enum(["owner", "provider"]), id: z.string().uuid() }).parse(raw),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseExtractClicksignPartyData)
+  .handler(async ({ data, context }) => runExtractClicksignPartyData(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runExtractClicksignPartyData = createServerOnlyFn(async (data: ReturnType<typeof parseExtractClicksignPartyData>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const table = data.kind === "provider" ? "service_providers" : "property_owners";
 
@@ -838,6 +841,7 @@ export const extractClicksignPartyData = createServerFn({ method: "POST" })
 
     return { updated: filled.length, fields: filled, found: party, contractStart };
   });
+
 
 /**
  * "Atualizar Dados": varre todos os cadastros vinculados a contratos ClickSign

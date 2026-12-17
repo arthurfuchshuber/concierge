@@ -75,6 +75,7 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "PATCH", path: "/properties/{id}/access", scope: "access:write", what: "Altera um dado de acesso do imóvel", params: "field, value" },
   { method: "POST", path: "/properties/{id}/access", scope: "access:write", what: "Cria uma linha de acesso nova (senha, código, Wi-Fi…) no Dossiê", params: "label, value, section" },
   { method: "DELETE", path: "/properties/{id}/access", scope: "access:write", what: "Exclui uma linha de acesso criada à mão", params: "field" },
+  { method: "POST", path: "/files", scope: null, what: "Guarda uma foto, vídeo, áudio ou PDF (até 15 MB) para anexar depois por uma ação de registro, limpeza, pendência ou atendimento", params: "purpose (record ou chat), property_id ou conversation_id, mime, content_base64" },
   { method: "GET", path: "/actions", scope: null, what: "Ações das telas que esta chave pode acionar (equipe, hóspedes, registros, guia, notas fiscais, atendimento…)", params: "nenhum" },
   { method: "POST", path: "/actions/{name}", scope: null, what: "Aciona uma rotina das telas pelo nome; a permissão é a da própria ação", params: "os mesmos campos que a tela usa" },
 ];

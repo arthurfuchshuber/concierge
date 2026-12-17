@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { actionByName } from "@/lib/public-api/actions";
 import { runAction } from "@/lib/public-api/actions.server";
 import { apiHandlers } from "@/lib/public-api/handler.server";
 
@@ -13,7 +14,8 @@ export const Route = createFileRoute("/api/public/v1/actions/$name")({
     handlers: apiHandlers({
       POST: {
         scope: null,
-        maxBodyBytes: MAX_ACTION_BODY_BYTES,
+        // Só a ação que leva arquivo (áudio) aceita pedido maior; o limite vem do catálogo.
+        maxBodyBytes: (pathParams) => actionByName(String(pathParams["name"] ?? ""))?.maxBodyBytes ?? MAX_ACTION_BODY_BYTES,
         run: async ({ db, caller, propertyIds, body, pathParams }) => runAction({ db, caller, propertyIds, name: String(pathParams["name"] ?? ""), body }),
       },
     }),

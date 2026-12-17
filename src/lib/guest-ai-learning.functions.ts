@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -21,10 +22,14 @@ const silentError = (e: unknown) => {
 };
 
 /** Desfazer com 1 clique: a entrada (e as réplicas) saem do Documento Vivo na hora. */
+export const parseUndoLearningEntry = (d: unknown) => z.object({ id: z.string().uuid() }).parse(d);
 export const undoLearningEntry = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }): Promise<{ closed: number }> => {
+  .inputValidator(parseUndoLearningEntry)
+  .handler(async ({ data, context }) => runUndoLearningEntry(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runUndoLearningEntry = createServerOnlyFn(async (data: ReturnType<typeof parseUndoLearningEntry>, context: ScreenContext): Promise<{ closed: number }> => {
     const { undoLearning } = await import("@/lib/guest-ai-learning/silent.server");
     try {
       return { closed: await undoLearning({ entryId: data.id, userId: context.userId }) };
@@ -33,13 +38,17 @@ export const undoLearningEntry = createServerFn({ method: "POST" })
     }
   });
 
+
 /** Ajustar escopo: imóvel, cidade (mesma conta) ou todos os imóveis da conta. */
+export const parseUpdateLearningEntryScope = (d: unknown) =>
+    z.object({ id: z.string().uuid(), scope: z.enum(["property", "city", "account"]) }).parse(d);
 export const updateLearningEntryScope = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ id: z.string().uuid(), scope: z.enum(["property", "city", "account"]) }).parse(d),
-  )
-  .handler(async ({ data, context }): Promise<{ removed: number; replicated: number }> => {
+  .inputValidator(parseUpdateLearningEntryScope)
+  .handler(async ({ data, context }) => runUpdateLearningEntryScope(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runUpdateLearningEntryScope = createServerOnlyFn(async (data: ReturnType<typeof parseUpdateLearningEntryScope>, context: ScreenContext): Promise<{ removed: number; replicated: number }> => {
     const { setLearningScope } = await import("@/lib/guest-ai-learning/silent.server");
     try {
       return await setLearningScope({ entryId: data.id, userId: context.userId, scope: data.scope });
@@ -47,6 +56,7 @@ export const updateLearningEntryScope = createServerFn({ method: "POST" })
       throw silentError(e);
     }
   });
+
 
 // -------- Selo "IA aprendeu" no chat (10/11/2026) --------
 
@@ -58,10 +68,14 @@ export interface ConversationLearning {
 }
 
 /** Aprendizados ATIVOS gerados por mensagens desta conversa (leitura com a sessão: respeita RLS). */
+export const parseGetConversationLearnings = (d: unknown) => z.object({ conversationId: z.string().uuid() }).parse(d);
 export const getConversationLearnings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ conversationId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }): Promise<ConversationLearning[]> => {
+  .inputValidator(parseGetConversationLearnings)
+  .handler(async ({ data, context }) => runGetConversationLearnings(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetConversationLearnings = createServerOnlyFn(async (data: ReturnType<typeof parseGetConversationLearnings>, context: ScreenContext): Promise<ConversationLearning[]> => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = context.supabase as any;
     const { data: conv } = await db
@@ -96,6 +110,7 @@ export const getConversationLearnings = createServerFn({ method: "GET" })
     }
     return out;
   });
+
 
 const isReplicaRefs = (refs: unknown) =>
   Array.isArray(refs) && refs.some((x) => typeof x === "string" && x.startsWith("replica:"));

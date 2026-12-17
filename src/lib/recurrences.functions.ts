@@ -505,10 +505,14 @@ const CheckoutDaysInput = z.object({
 });
 
 /** Dias (AAAA-MM-DD) com checkout confirmado em QUALQUER dos imóveis: alimenta as bolinhas do calendário. */
+export const parseListCheckoutDays = (i: unknown) => CheckoutDaysInput.parse(i);
 export const listCheckoutDays = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => CheckoutDaysInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ days: string[] }> => {
+  .inputValidator(parseListCheckoutDays)
+  .handler(async ({ data, context }) => runListCheckoutDays(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListCheckoutDays = createServerOnlyFn(async (data: ReturnType<typeof parseListCheckoutDays>, context: ScreenContext): Promise<{ days: string[] }> => {
     const db = context.supabase as unknown as AnyClient;
     const { data: rows } = await db
       .from("property_reservations")
@@ -523,3 +527,4 @@ export const listCheckoutDays = createServerFn({ method: "GET" })
     ).sort();
     return { days };
   });
+

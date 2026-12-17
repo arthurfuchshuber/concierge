@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -27,10 +28,14 @@ export const getPendingFullConnections = createServerFn({ method: "POST" })
   });
 
 /** "Já conectei": confere as diárias e só então liga o anúncio ao Airbnb. */
+export const parseConfirmFullConnectionFn = (i: unknown) => z.object({ propertyId: z.string().uuid() }).parse(i);
 export const confirmFullConnectionFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ propertyId: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseConfirmFullConnectionFn)
+  .handler(async ({ data, context }) => runConfirmFullConnectionFn(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runConfirmFullConnectionFn = createServerOnlyFn(async (data: ReturnType<typeof parseConfirmFullConnectionFn>, context: ScreenContext) => {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "stakeholders.vinculo-imovel", { propertyId: data.propertyId });
     const accountId = await accountOf(context.supabase, context.userId);
@@ -38,13 +43,19 @@ export const confirmFullConnectionFn = createServerFn({ method: "POST" })
     return confirmFullConnection(accountId, data.propertyId, context.userId);
   });
 
+
 /** "Importar agora!": importa os bloqueios manuais do iCal do anúncio antes do "Já conectei". */
+export const parseImportIcalBlocksFn = (i: unknown) => z.object({ propertyId: z.string().uuid(), url: z.string().url().max(2000) }).parse(i);
 export const importIcalBlocksFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ propertyId: z.string().uuid(), url: z.string().url().max(2000) }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseImportIcalBlocksFn)
+  .handler(async ({ data, context }) => runImportIcalBlocksFn(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runImportIcalBlocksFn = createServerOnlyFn(async (data: ReturnType<typeof parseImportIcalBlocksFn>, context: ScreenContext) => {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "stakeholders.vinculo-imovel", { propertyId: data.propertyId });
     const { importIcalBlocks } = await import("@/lib/ical-blocks.server");
     return importIcalBlocks(data.propertyId, data.url, context.userId);
   });
+

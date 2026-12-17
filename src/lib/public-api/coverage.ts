@@ -12,10 +12,11 @@
  *  - guest: é do hóspede ou do visitante (guia público, cadastro no site);
  *  - platform: só o administrador da plataforma ConciergeIA usa;
  *  - interactive: precisa de uma tela do navegador (login de terceiro, cartão, certificado, segredo digitado);
- *  - ai: decisão, ensino ou chave da IA: quem define é a arquitetura das IAs;
+ *  - ai: o Assistente do painel (conversa da própria pessoa, isolada pela sessão dela), a tradução pública e as
+ *    três rotinas de ensino que o banco só aceita com a sessão da pessoa (`guest_ai_learning_review`);
  *  - utility: busca de apoio sem dado da conta (CEP, mapas, Receita);
  *  - internal: lista de apoio de uma tela, cujo dado já sai por outro recurso da API;
- *  - pending:<assunto>: a conta edita pela tela e a API AINDA NÃO faz. É dívida, não decisão.
+ *  - pending:<assunto>: a conta edita pela tela e a API AINDA NÃO faz. É dívida, não decisão. Hoje: nenhuma.
  * Puro e seguro para o navegador.
  */
 export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
@@ -106,34 +107,13 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   setTaskStatus: "route:/tasks/{id}",
   // ai
   askAssistant: "ai",
-  closeRegionalSituation: "ai",
   consolidateDecisionFn: "ai",
-  decideHumanDecisionFn: "ai",
-  editLearning: "ai",
-  getAirbnbAiToggles: "ai",
-  getConversationAiQuestion: "ai",
-  getConversationLearnings: "ai",
-  getConversationRegional: "ai",
-  getLearningApprovalRight: "ai",
-  getListingSenders: "ai",
   instructAi: "ai",
   listAssistantThread: "ai",
-  listConversationDecisions: "ai",
-  listLearnings: "ai",
-  listRegionalSituations: "ai",
   recordAssistantAction: "ai",
-  retryAirbnbChat: "ai",
-  reviewInstructionScope: "ai",
   reviewLearning: "ai",
-  saveRegionalSituation: "ai",
-  setAirbnbAiToggle: "ai",
-  setLearningScopeFn: "ai",
-  setListingSender: "ai",
   transcribeAssistantAudio: "ai",
-  transcribeRecordAudio: "ai",
   translateMessage: "ai",
-  undoLearningEntry: "ai",
-  updateLearningEntryScope: "ai",
   // guest
   generateChecklist: "guest",
   getCityNews: "guest",
@@ -162,6 +142,7 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   validateGuideReservationCode: "guest",
   verifyLandingCode: "guest",
   // interactive
+  getPendingFullConnections: "interactive",
   checkAirbnbReconnection: "interactive",
   createCardSetupIntent: "interactive",
   createCheckoutSession: "interactive",
@@ -183,83 +164,9 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   saveMyClicksignConfig: "interactive",
   startAirbnbConnect: "interactive",
   startCardSetup: "interactive",
-  // internal
-  getHandoffConversationStay: "internal",
-  getLivePresence: "internal",
-  getManualCleaningOptions: "internal",
-  getNewRecordOptions: "internal",
-  getPendingFullConnections: "internal",
-  getPropertyCovers: "internal",
-  getTagItemsForConversation: "internal",
-  getTagItemsForProperty: "internal",
-  getTwinSuggestions: "internal",
-  listAtendimentoProperties: "internal",
-  listBulkTargets: "internal",
-  listCheckoutDays: "internal",
-  listConversationAccountProperties: "internal",
-  listConversationTransferTargets: "internal",
-  listLinkableProperties: "internal",
-  listPropertiesMissingCredentials: "internal",
-  listStakeholderOptions: "internal",
-  listStayDateEditablePropertyIds: "internal",
-  listSyncDismissedProperties: "internal",
-  listTaskLinkOptions: "internal",
-  listTwinCandidates: "internal",
-  listUnsyncedProperties: "internal",
-  signChatAttachmentUrl: "internal",
-  // pending:airbnb
-  activateFullMode: "pending:airbnb",
-  answerTwinPrompt: "pending:airbnb",
-  chooseLightMode: "pending:airbnb",
-  confirmFullConnectionFn: "pending:airbnb",
-  disconnectAirbnbAccount: "pending:airbnb",
-  importAirbnbListings: "pending:airbnb",
-  importFromAirbnb: "pending:airbnb",
-  importIcalBlocksFn: "pending:airbnb",
-  importarAnunciosAirbnb: "pending:airbnb",
-  linkTwin: "pending:airbnb",
-  pushCalendarFn: "pending:airbnb",
-  syncAirbnbPair: "pending:airbnb",
-  syncExistingProperty: "pending:airbnb",
-  validatePricingFn: "pending:airbnb",
-  // pending:arquivos
-  appendSituationMedia: "pending:arquivos",
-  attachCleaningRecord: "pending:arquivos",
-  attachStaffMessage: "pending:arquivos",
-  attachTaskRecord: "pending:arquivos",
-  fiscalCaptureFiles: "pending:arquivos",
-  // pending:assinatura
-  activateProperties: "pending:assinatura",
-  // pending:clicksign
-  extractClicksignPartyData: "pending:clicksign",
-  getClicksignPurgePreview: "pending:clicksign",
-  importClicksignStakeholders: "pending:clicksign",
-  previewClicksignStakeholders: "pending:clicksign",
-  // pending:desfazer
-  restoreReservationRecord: "pending:desfazer",
-  restoreTask: "pending:desfazer",
-  restoreTaskCompletion: "pending:desfazer",
-  undoRecordSituation: "pending:desfazer",
-  // pending:guia
-  bulkUpdateProperties: "pending:guia",
-  generateCityReferences: "pending:guia",
-  getMarketplaceClicks: "pending:guia",
-  getPropertyPoiCounts: "pending:guia",
-  refreshRecommendationsFromGoogle: "pending:guia",
-  // pending:operacao
-  sendWhatsappFromConversation: "pending:operacao",
-  toggleCleaningCompletion: "pending:operacao",
-  upsertArrivalStatus: "pending:operacao",
-  // pending:permissoes
-  comparePermissionSubjects: "pending:permissoes",
-  getPermissionWorkspace: "pending:permissoes",
-  getSubjectPermissions: "pending:permissoes",
-  getSubjectProperties: "pending:permissoes",
-  listPermissionAudit: "pending:permissoes",
-  previewPermissionCascade: "pending:permissoes",
-  setSubjectPermissionLevel: "pending:permissoes",
-  setSubjectProperty: "pending:permissoes",
   // platform
+  importarAnunciosAirbnb: "platform",
+  listTwinCandidates: "platform",
   addSigmaFaq: "platform",
   addSigmaMarketplace: "platform",
   addSigmaRec: "platform",

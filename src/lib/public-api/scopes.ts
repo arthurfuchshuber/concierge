@@ -23,6 +23,7 @@ export const API_SCOPES = [
   "team:read",
   "account:read",
   "fiscal:read",
+  "ai:read",
   "calendar:write",
   "reservations:write",
   "cleanings:write",
@@ -41,6 +42,7 @@ export const API_SCOPES = [
   "fiscal:write",
   "banks:write",
   "integrations:write",
+  "ai:write",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -64,6 +66,7 @@ export const API_SCOPE_LABELS: Record<ApiScope, { title: string; hint: string }>
   "team:read": { title: "Equipe", hint: "Pessoas da equipe, convites e permissões" },
   "account:read": { title: "Empresa e Assinatura", hint: "Dados da empresa, plano, cobrança e pagamentos" },
   "fiscal:read": { title: "Notas Fiscais", hint: "Empresas, notas emitidas, serviços e os arquivos das notas" },
+  "ai:read": { title: "Inteligência Artificial", hint: "Aprendizados, situações regionais, decisões pendentes e a chave da IA de cada anúncio" },
   "calendar:write": { title: "Bloquear Datas", hint: "Cria, altera e libera bloqueios do calendário" },
   "reservations:write": { title: "Check-in e Check-out", hint: "Confirma a entrada e a saída do hóspede" },
   "cleanings:write": { title: "Limpezas", hint: "Cria, conclui a limpeza e define o prestador" },
@@ -81,7 +84,8 @@ export const API_SCOPE_LABELS: Record<ApiScope, { title: string; hint: string }>
   "account:write": { title: "Alterar Empresa", hint: "Altera os dados da empresa da conta" },
   "fiscal:write": { title: "Emitir Notas Fiscais", hint: "Prepara, autoriza e cancela notas e cadastra serviços" },
   "banks:write": { title: "Bancos", hint: "Atualiza e desconecta bancos conectados" },
-  "integrations:write": { title: "Integrações", hint: "Liga, desliga e atualiza anúncios do Airbnb" },
+  "integrations:write": { title: "Integrações", hint: "Importa, liga, desliga e atualiza anúncios do Airbnb, modo de operação e anúncios gêmeos" },
+  "ai:write": { title: "Gerir a IA", hint: "Liga a IA por anúncio, escolhe quem assina, edita aprendizados e responde decisões pendentes" },
 };
 
 /** Escopos que alteram dados da conta. */

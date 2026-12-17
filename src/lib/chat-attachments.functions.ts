@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { pausePatch } from "@/lib/chat/pause";
@@ -12,12 +13,15 @@ const MAX_AUDIO_MS = 60_000;
 /**
  * Creates a signed URL so the browser can read a private chat attachment.
  */
+export const parseSignChatAttachmentUrl = (input: { path: string }) =>
+    z.object({ path: z.string().min(3).max(500) }).parse(input);
 export const signChatAttachmentUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { path: string }) =>
-    z.object({ path: z.string().min(3).max(500) }).parse(input),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSignChatAttachmentUrl)
+  .handler(async ({ data, context }) => runSignChatAttachmentUrl(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runSignChatAttachmentUrl = createServerOnlyFn(async (data: ReturnType<typeof parseSignChatAttachmentUrl>, context: ScreenContext) => {
     // Confere o acesso ao imóvel na hora (RLS do usuário) antes de assinar.
     const propertyId = data.path.split("/")[0] ?? "";
     if (!/^[0-9a-f-]{36}$/i.test(propertyId)) throw new Error("Caminho de anexo inválido.");
@@ -41,16 +45,14 @@ export const signChatAttachmentUrl = createServerFn({ method: "POST" })
     return { base64: btoa(bin), mime: blob.type || "application/octet-stream" };
   });
 
+
 /**
  * Persists a chat message row that points at an already-uploaded storage object.
  * The client uploads directly to storage under
  *   <property_id>/<conversation_id>/<uuid>.<ext>
  * (RLS lets any member of the property write there), then calls this fn.
  */
-export const attachStaffMessage = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: {
+export const parseAttachStaffMessage = (input: {
       conversationId: string;
       path: string;
       attachmentType: "image" | "audio" | "video" | "document";
@@ -79,9 +81,14 @@ export const attachStaffMessage = createServerFn({ method: "POST" })
           caption: z.string().max(2000).optional().nullable(),
           internalNote: z.boolean().optional(),
         })
-        .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+        .parse(input);
+export const attachStaffMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseAttachStaffMessage)
+  .handler(async ({ data, context }) => runAttachStaffMessage(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runAttachStaffMessage = createServerOnlyFn(async (data: ReturnType<typeof parseAttachStaffMessage>, context: ScreenContext) => {
     if (data.attachmentType === "audio" && (data.durationMs ?? 0) > MAX_AUDIO_MS) {
       throw new Error("Áudio acima do limite de 60 segundos.");
     }
@@ -170,3 +177,4 @@ export const attachStaffMessage = createServerFn({ method: "POST" })
 
     return { id: inserted.id };
   });
+

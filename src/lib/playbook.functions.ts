@@ -782,10 +782,14 @@ export const runBulkUpdatePlaybookEntries = createServerOnlyFn(async (data: Retu
 
 
 /** Imóveis da mesma conta que o usuário pode receber numa replicação (exclui a origem). */
+export const parseListBulkTargets = (i: unknown) => z.object({ propertyId: z.string().uuid() }).parse(i);
 export const listBulkTargets = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ propertyId: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListBulkTargets)
+  .handler(async ({ data, context }) => runListBulkTargets(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListBulkTargets = createServerOnlyFn(async (data: ReturnType<typeof parseListBulkTargets>, context: ScreenContext) => {
     const sb = context.supabase as AnySb;
     await assertAccess(sb, context.userId, data.propertyId);
     const { data: src } = await sb.from("properties").select("owner_id").eq("id", data.propertyId).maybeSingle();
@@ -802,3 +806,4 @@ export const listBulkTargets = createServerFn({ method: "POST" })
       .filter((r) => !r.archived_at)
       .map((r) => ({ id: r.id, name: r.name ?? "Imóvel" }));
   });
+

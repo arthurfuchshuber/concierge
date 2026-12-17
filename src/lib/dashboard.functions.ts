@@ -1189,10 +1189,14 @@ export function parseUpsertArrivalInput(i: unknown) {
   return UpsertInput.parse(i);
 }
 
+export const parseUpsertArrivalStatus = parseUpsertArrivalInput;
 export const upsertArrivalStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseUpsertArrivalInput)
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseUpsertArrivalStatus)
+  .handler(async ({ data, context }) => runUpsertArrivalStatus(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runUpsertArrivalStatus = createServerOnlyFn(async (data: ReturnType<typeof parseUpsertArrivalStatus>, context: ScreenContext) => {
     let propertyId: string | null = null;
     // Datas confirmadas da estadia (reserva quando disponível, senão o
     // registro do guia) — usadas abaixo pra validar a previsão no servidor,
@@ -1355,6 +1359,7 @@ export const upsertArrivalStatus = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+
 // ----- Inline edit: correct stay dates on a guest access log -----
 
 const UpdateStayDatesInput = z.object({
@@ -1421,12 +1426,15 @@ export const runUpdateGuestStayDates = createServerOnlyFn(async (data: ReturnTyp
 // Só orienta a tela (esconde "Usar Airbnb" de quem não pode); quem decide é `updateGuestStayDates`,
 // pela mesma `requireOperationEditForProperty`. Erro de validação conta como "não pode" (falha fechada).
 
+export const parseListStayDateEditablePropertyIds = (i: unknown) =>
+    z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {});
 export const listStayDateEditablePropertyIds = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {}),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListStayDateEditablePropertyIds)
+  .handler(async ({ data, context }) => runListStayDateEditablePropertyIds(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListStayDateEditablePropertyIds = createServerOnlyFn(async (data: ReturnType<typeof parseListStayDateEditablePropertyIds>, context: ScreenContext) => {
     const ids = await accessiblePropertyIds(context.supabase, data.ownerId ?? null, context.userId);
     const { requireOperationEditForProperty } = await import("./operation-authz.server");
     const allowed: string[] = [];
@@ -1440,6 +1448,7 @@ export const listStayDateEditablePropertyIds = createServerFn({ method: "POST" }
     }
     return { propertyIds: allowed };
   });
+
 
 // ----- Inline edit: correct arrival time on the guide access log -----
 

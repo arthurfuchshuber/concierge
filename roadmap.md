@@ -98,5 +98,13 @@
 - [x] Inventário de todas as rotinas das telas (433) e classificação obrigatória: teste quebra com rotina nova sem decisão de API, com linha que sobrou e se a dívida crescer.
 - [x] Motor de ações (`POST /actions/{nome}`): 132 rotinas das telas abertas pela mesma rotina e validador, com prova de dono antes de rodar. Atendimento (assumir, devolver, encerrar, reabrir, transferir, editar/apagar mensagem), cadastros (excluir, situação, vínculos, notas, atividades), equipe e permissões, hóspedes, operação (desfazer etapa, não compareceu, datas, horário), limpezas (aprovação, tipo, data), pendências e recorrências, serviços, registros, guia e recomendações, bancos, empresa, assinatura (leitura), integrações e notas fiscais.
 - [x] Senhas e códigos criados à mão no Dossiê: ler, criar, alterar e excluir por `/properties/{id}/access`.
-- [ ] Dívida (44 rotinas, lista em `coverage.ts`): envio de fotos/vídeos/anexos, botões Desfazer por foto, conectar/importar/trocar modo do Airbnb e gêmeos, envio do calendário de preços, importar cadastros do ClickSign, ativar imóvel na assinatura, tela antiga de permissões (a central nova já está na API), gerar recomendações pelo Google. Módulos de IA (29 rotinas) aguardam o arquiteto das IAs.
+- [x] (zerada às 17:10 UTC, ver bloco abaixo) Dívida (44 rotinas, lista em `coverage.ts`): envio de fotos/vídeos/anexos, botões Desfazer por foto, conectar/importar/trocar modo do Airbnb e gêmeos, envio do calendário de preços, importar cadastros do ClickSign, ativar imóvel na assinatura, tela antiga de permissões (a central nova já está na API), gerar recomendações pelo Google. Módulos de IA (29 rotinas) aguardam o arquiteto das IAs.
 - [ ] Publicação: nada disso vale no site até o titular publicar.
+
+## API do ConciergeIA: absolutamente tudo (17/12/2026, 17:10 UTC, ordem do titular)
+- [x] Dívida zerada: as 44 rotinas pendentes entraram (Airbnb importar/vincular/modo/gêmeos/calendário de preços, anexos, desfazer, ClickSign, ativar imóvel, guia, operação, tela antiga de permissões). Teste quebra se voltar a existir pendência.
+- [x] `POST /files`: foto, vídeo, áudio e PDF sobem pela API e são anexados pela rotina da tela.
+- [x] IA que a equipe controla nas telas (IA por anúncio, quem assina, aprendizados, situações regionais, decisões pendentes) na API com `ai:read`/`ai:write`.
+- [x] Listas de apoio das telas viraram leitura da API (não existe mais o motivo "internal").
+- [ ] Aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra: dependem do titular rodar o SQL entregue no chat (a função do banco só aceita a sessão da pessoa).
+- [ ] Publicação: nada vale no site até o titular publicar. Nenhuma escrita real foi feita pela API nos testes.

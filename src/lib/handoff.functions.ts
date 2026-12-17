@@ -669,10 +669,14 @@ export const listHandoffConversations = createServerFn({ method: "POST" })
  * CABEÇALHO DA CONVERSA: situação da reserva da PRÓPRIA conversa, sem depender da lista (fila, limite, cache).
  * Acesso provado pela RLS da conversa; a reserva é lida com o cliente administrativo, só do imóvel dela.
  */
+export const parseGetHandoffConversationStay = parseHandoffConversationInput;
 export const getHandoffConversationStay = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseHandoffConversationInput)
-  .handler(async ({ data, context }): Promise<import("@/lib/handoff.schemas").HandoffConversationStay> => {
+  .inputValidator(parseGetHandoffConversationStay)
+  .handler(async ({ data, context }) => runGetHandoffConversationStay(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetHandoffConversationStay = createServerOnlyFn(async (data: ReturnType<typeof parseGetHandoffConversationStay>, context: ScreenContext): Promise<import("@/lib/handoff.schemas").HandoffConversationStay> => {
     const { supabase } = context;
     const { data: conv } = await supabase
       .from("property_chat_conversations")
@@ -704,6 +708,7 @@ export const getHandoffConversationStay = createServerFn({ method: "POST" })
     const res = stayMatchFromReservation(hit);
     return { res, code: res.code ?? null };
   });
+
 
 export const getHandoffConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1738,10 +1743,14 @@ export const getAtendimentoAccess = createServerFn({ method: "GET" })
 
 // -------- List transfer targets for a conversation (owner + active members) --------
 
+export const parseListConversationTransferTargets = parseHandoffConversationInput;
 export const listConversationTransferTargets = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseHandoffConversationInput)
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListConversationTransferTargets)
+  .handler(async ({ data, context }) => runListConversationTransferTargets(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListConversationTransferTargets = createServerOnlyFn(async (data: ReturnType<typeof parseListConversationTransferTargets>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { data: conv } = await supabase
       .from("property_chat_conversations")
@@ -1799,6 +1808,7 @@ export const listConversationTransferTargets = createServerFn({ method: "POST" }
       })),
     };
   });
+
 
 // -------- Resolve conversation for proactive contact from cards --------
 // Given a property + optional phone/name/reservation, returns the most recent

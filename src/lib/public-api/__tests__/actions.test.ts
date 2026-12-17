@@ -20,6 +20,18 @@ const CONV_X = "cccccccc-cccc-4ccc-8ccc-ccccccccccc2";
 const OWNER_ROW = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
 const OWNER_ROW_X = "dddddddd-dddd-4ddd-8ddd-ddddddddddd2";
 const USER_B = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1";
+const TASK = "f0000000-0000-4000-8000-000000000001";
+const TASK_X = "f0000000-0000-4000-8000-000000000002";
+const TASK_GONE = "f0000000-0000-4000-8000-000000000003";
+const PROVIDER = "f1000000-0000-4000-8000-000000000001";
+const PROVIDER_X = "f1000000-0000-4000-8000-000000000002";
+const DECISION = "f2000000-0000-4000-8000-000000000001";
+const DECISION_X = "f2000000-0000-4000-8000-000000000002";
+const LEARNING = "f3000000-0000-4000-8000-000000000001";
+const LEARNING_X = "f3000000-0000-4000-8000-000000000002";
+const CHANNEL = "f4000000-0000-4000-8000-000000000001";
+const CHANNEL_X = "f4000000-0000-4000-8000-000000000002";
+const memberships = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown>> }));
 
 const audit = vi.hoisted(() => ({ write: vi.fn(async () => true) }));
 vi.mock("@/lib/audit-log.server", () => ({ writeAuditLog: audit.write }));
@@ -38,10 +50,20 @@ vi.mock("@/lib/handoff.functions", () => ({
 vi.mock("@/lib/stakeholders.functions", () => ({ parseDeleteStakeholder: screen.parse, runDeleteStakeholder: screen.run }));
 vi.mock("@/lib/recurrences.functions", () => ({ parseListRecurrences: screen.parse, runListRecurrences: screen.run }));
 vi.mock("@/lib/team.functions", () => ({ parseListMyTeam: screen.parse, runListMyTeam: screen.run }));
+vi.mock("@/lib/chat-attachments.functions", () => ({ parseSignChatAttachmentUrl: screen.parse, runSignChatAttachmentUrl: screen.run }));
+vi.mock("@/lib/permissions.functions", () => ({ parseGetPermissionWorkspace: screen.parse, runGetPermissionWorkspace: screen.run }));
+vi.mock("@/lib/channex.functions", () => ({ parseSetListingSender: screen.parse, runSetListingSender: screen.run }));
+vi.mock("@/lib/tasks.functions", () => ({ parseRestoreTask: screen.parse, runRestoreTask: screen.run }));
+vi.mock("@/lib/guest-ai-decision.functions", () => ({ parseDecideHumanDecisionFn: screen.parse, runDecideHumanDecisionFn: screen.run }));
+vi.mock("@/lib/atendimento.functions", () => ({ parseEditLearning: screen.parse, runEditLearning: screen.run }));
+vi.mock("@/lib/property-covers.functions", () => ({ parseGetPropertyCovers: screen.parse, runGetPropertyCovers: screen.run }));
+vi.mock("@/lib/reservation-records.functions", () => ({ parseRestoreReservationRecord: screen.parse, runRestoreReservationRecord: screen.run }));
+const channels = vi.hoisted(() => ({ scope: null as Set<string> | null }));
+vi.mock("@/lib/airbnb-accounts.server", () => ({ accountChannelScope: async () => channels.scope }));
 
 import type { ApiCaller, ApiDb } from "../auth.server";
 import { API_ACTIONS, actionsFor } from "../actions";
-import { ACTION_MODULES, collectIds, kindOfPath, runAction } from "../actions.server";
+import { ACTION_MODULES, collectIds, kindOfPath, runAction, valuesAt } from "../actions.server";
 import { SCREEN_COVERAGE, pendingCoverage } from "../coverage";
 import { ApiInputError, ApiNotFoundError, ApiRuleError, ApiScopeError } from "../handler.server";
 import { API_RESOURCES } from "../registry";
@@ -72,6 +94,31 @@ const db = () =>
       { id: OWNER_ROW, account_owner_id: OWNER },
       { id: OWNER_ROW_X, account_owner_id: OTHER },
     ],
+    service_providers: [
+      { id: PROVIDER, account_owner_id: OWNER },
+      { id: PROVIDER_X, account_owner_id: OTHER },
+    ],
+    tasks: [
+      { id: TASK, account_owner_id: OWNER, property_id: P1 },
+      { id: TASK_X, account_owner_id: OTHER, property_id: PX },
+    ],
+    guest_ai_human_decisions: [
+      { id: DECISION, conversation_id: CONV },
+      { id: DECISION_X, conversation_id: CONV_X },
+    ],
+    guest_ai_learning_entries: [
+      { id: LEARNING, owner_id: OWNER },
+      { id: LEARNING_X, owner_id: OTHER },
+    ],
+    property_listing_raw_data: [
+      { airbnb_listing_id: "111", property_id: P1 },
+      { airbnb_listing_id: "999", property_id: PX },
+    ],
+    channex_twin_links: [
+      { twin_listing_id: "222", owner_id: OWNER, status: "active" },
+      { twin_listing_id: "888", owner_id: OTHER, status: "active" },
+    ],
+    account_members: memberships.rows,
   });
 const ALL = [...API_SCOPES] as ApiScope[];
 const caller = (over: Partial<ApiCaller> = {}): ApiCaller => ({ keyId: "k1", ownerId: OWNER, scopes: ALL, propertyIds: null, ...over });
@@ -82,6 +129,8 @@ beforeEach(() => {
   screen.parse.mockClear();
   audit.write.mockClear();
   scope.resolved = OWNER;
+  channels.scope = new Set([CHANNEL]);
+  memberships.rows = [];
 });
 
 describe("cobertura: o que a tela faz, a API faz (ou diz por que não)", () => {
@@ -116,10 +165,14 @@ describe("cobertura: o que a tela faz, a API faz (ou diz por que não)", () => {
     }
   });
 
-  it("a dívida é conhecida e só pode diminuir", () => {
-    const pending = pendingCoverage();
-    expect(Object.keys(pending).sort()).toEqual(["airbnb", "arquivos", "assinatura", "clicksign", "desfazer", "guia", "operacao", "permissoes"]);
-    expect(Object.values(pending).flat().length).toBeLessThanOrEqual(44);
+  it("não há dívida: nada que a conta edita pela tela fica fora da API (ordem do titular, 17/12/2026)", () => {
+    expect(pendingCoverage()).toEqual({});
+    // Fora por motivo, as rotinas ligadas à IA são só estas: o Assistente do painel (isolado pela sessão da
+    // própria pessoa), a tradução pública e as três de ensino que o banco só aceita com a sessão da pessoa.
+    const ai = Object.entries(SCREEN_COVERAGE).filter(([, why]) => why === "ai").map(([n]) => n).sort();
+    expect(ai).toEqual(["askAssistant", "consolidateDecisionFn", "instructAi", "listAssistantThread", "recordAssistantAction", "reviewLearning", "transcribeAssistantAudio", "translateMessage"]);
+    // Lista de apoio de tela não é motivo para ficar fora: todas viraram leitura da API.
+    expect(Object.values(SCREEN_COVERAGE)).not.toContain("internal");
   });
 
   it("cada ação aponta para a rotina e o validador da própria tela, com permissões e tipos válidos", () => {
@@ -137,6 +190,10 @@ describe("cobertura: o que a tela faz, a API faz (ou diz por que não)", () => {
       for (const s of a.also ?? []) expect(API_SCOPES).toContain(s);
       expect(a.scope.endsWith(a.kind === "read" ? ":read" : ":write"), `${a.name}: ${a.scope}`).toBe(true);
       if (a.propertyScope) expect(a.ids?.[a.propertyScope], a.name).toBe("property");
+      // Rotina que recebe caminho de arquivo tem de provar a pasta do imóvel.
+      if (/\bpath: z\.string\(\)/.test(code?.slice(code.indexOf(`export const parse${P} = `), code.indexOf(`export const ${a.name} = createServerFn`)) ?? "")) {
+        expect(Object.values(a.strings ?? {}), a.name).toContain("storage_path");
+      }
     }
   });
 
@@ -216,6 +273,77 @@ describe("motor das ações: prova antes de rodar", () => {
     expect(audit.write).not.toHaveBeenCalled();
     screen.run.mockRejectedValueOnce(new Error("Somente o titular da conta pode conceder o papel de titular."));
     await expect(call("claimHandoffConversation", { conversationId: CONV })).rejects.toBeInstanceOf(ApiRuleError);
+  });
+
+  it("arquivo: só da pasta de um imóvel da chave, sem subir de pasta", async () => {
+    await call("signChatAttachmentUrl", { path: `${P1}/${CONV}/staff-a.jpg` });
+    expect(screen.run).toHaveBeenCalledTimes(1);
+    for (const path of [`${PX}/x/a.jpg`, `${P1}/../${PX}/a.jpg`, "a.jpg", `${P1}//a.jpg`]) {
+      await expect(call("signChatAttachmentUrl", { path })).rejects.toBeInstanceOf(ApiNotFoundError);
+    }
+    await expect(call("signChatAttachmentUrl", { path: `${P1}/a.jpg` }, { propertyIds: [P2] }, [P2])).rejects.toBeInstanceOf(ApiNotFoundError);
+    expect(screen.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("imóvel escrito em outro formato de UUID não escapa da prova, e arquivo de registro restaurado tem de ser do imóvel", async () => {
+    await call("getPropertyCovers", { propertyIds: [P1] });
+    expect(screen.run).toHaveBeenCalledTimes(1);
+    await expect(call("getPropertyCovers", { propertyIds: [PX.replaceAll("-", "")] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("getPropertyCovers", { propertyIds: [`{${PX}}`] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    const removed = { id: TASK_GONE, property_id: P1, storage_path: `${PX}/api/a.jpg` };
+    await expect(call("restoreReservationRecord", { removed: [removed] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    expect(screen.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("anúncio e conta do Airbnb: só os da conta da chave (gêmeo ativo conta, anúncio alheio não)", async () => {
+    await call("setListingSender", { listingIds: ["111", "222"], channelId: CHANNEL });
+    expect(screen.run).toHaveBeenCalledTimes(1);
+    await expect(call("setListingSender", { listingIds: ["111", "999"], channelId: CHANNEL })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("setListingSender", { listingIds: ["888"], channelId: CHANNEL })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("setListingSender", { listingIds: ["111"], channelId: CHANNEL_X })).rejects.toBeInstanceOf(ApiNotFoundError);
+    expect(screen.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("tela antiga de permissões: sempre no contexto da conta, e só para quem não é membro de outra conta", async () => {
+    await call("getPermissionWorkspace", {});
+    expect(screen.parse).toHaveBeenLastCalledWith({ context: "account" });
+    await expect(call("getPermissionWorkspace", { context: "saas" })).rejects.toBeInstanceOf(ApiInputError);
+    memberships.rows = [{ member_user_id: OWNER, owner_id: OTHER, status: "active" }];
+    await expect(call("getPermissionWorkspace", {})).rejects.toBeInstanceOf(ApiRuleError);
+    expect(screen.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("desfazer: pendência, prestador e quem paga têm de ser da conta; pendência apagada pode voltar", async () => {
+    await call("restoreTask", { before: { id: TASK, resolved_by_provider_id: PROVIDER, cost_payer_id: OWNER_ROW } });
+    expect(screen.run).toHaveBeenCalledTimes(1);
+    await expect(call("restoreTask", { before: { id: TASK_X } })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("restoreTask", { before: { id: TASK, resolved_by_provider_id: PROVIDER_X } })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("restoreTask", { before: { id: TASK, cost_payer_id: OWNER_ROW_X } })).rejects.toBeInstanceOf(ApiNotFoundError);
+    expect(screen.run).toHaveBeenCalledTimes(1);
+    const removed = { id: TASK_GONE, property_id: P1, task_id: TASK_GONE };
+    await call("restoreReservationRecord", { removed: [removed], removedTasks: [{ id: TASK_GONE, account_owner_id: OWNER, property_id: P1 }] });
+    expect(screen.run).toHaveBeenCalledTimes(2);
+    // Pendência que existe em outra conta não é sobrescrita, e o registro não volta para imóvel alheio.
+    await expect(call("restoreReservationRecord", { removed: [removed], removedTasks: [{ id: TASK_X, property_id: P1 }] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("restoreReservationRecord", { removed: [{ ...removed, property_id: PX }] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("restoreReservationRecord", { removed: [removed], removedTasks: [{ id: TASK_GONE, account_owner_id: OTHER }] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    expect(screen.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("IA: decisão pendente e aprendizado só da conta da chave", async () => {
+    await call("decideHumanDecisionFn", { decisionId: DECISION, optionId: "approve" });
+    await call("editLearning", { id: LEARNING, statement: "texto" });
+    expect(screen.run).toHaveBeenCalledTimes(2);
+    await expect(call("decideHumanDecisionFn", { decisionId: DECISION_X, optionId: "approve" })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("editLearning", { id: LEARNING_X, statement: "texto" })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("decideHumanDecisionFn", { decisionId: DECISION, optionId: "approve" }, { scopes: ["chat:write"] })).rejects.toBeInstanceOf(ApiScopeError);
+    expect(screen.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("valores de um caminho declarado são lidos atravessando listas", () => {
+    expect(valuesAt({ items: [{ listingId: "1" }, { listingId: "2" }], path: "a/b" }, "items.listingId")).toEqual(["1", "2"]);
+    expect(valuesAt({ listingIds: ["1", "2"] }, "listingIds")).toEqual(["1", "2"]);
+    expect(valuesAt({}, "media.path")).toEqual([]);
   });
 
   it("os identificadores do pedido são achados em qualquer profundidade", () => {

@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DECISION_COLUMNS, type HumanDecisionRow } from "@/lib/guest-ai-decision";
@@ -15,10 +16,14 @@ const nameOf = (p: { trade_name?: string | null; full_name?: string | null } | u
   ((p?.full_name || p?.trade_name) ?? "").trim().split(/\s+/)[0] || null;
 
 /** Decisões da conversa (mais antigas primeiro). Tabela ausente ou erro de leitura ⇒ lista vazia. */
+export const parseListConversationDecisions = (d: unknown) => z.object({ conversationId: z.string().uuid() }).parse(d);
 export const listConversationDecisions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ conversationId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }): Promise<ConversationDecision[]> => {
+  .inputValidator(parseListConversationDecisions)
+  .handler(async ({ data, context }) => runListConversationDecisions(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListConversationDecisions = createServerOnlyFn(async (data: ReturnType<typeof parseListConversationDecisions>, context: ScreenContext): Promise<ConversationDecision[]> => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = context.supabase as any;
     const { data: rows, error } = await db
@@ -51,6 +56,7 @@ export const listConversationDecisions = createServerFn({ method: "GET" })
     }));
   });
 
+
 const ERRORS: Record<string, string> = {
   not_found: "Decisão não encontrada.",
   forbidden: "Você não tem acesso a este imóvel.",
@@ -66,12 +72,15 @@ export type DecideResponse =
   | { ok: false; alreadyDecided: { by: string | null; at: string | null } | null; message: string };
 
 /** O clique (1 toque). Duplo clique e clique simultâneo de outra pessoa são barrados pelo banco. */
+export const parseDecideHumanDecisionFn = (d: unknown) =>
+    z.object({ decisionId: z.string().uuid(), optionId: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/) }).parse(d);
 export const decideHumanDecisionFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ decisionId: z.string().uuid(), optionId: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/) }).parse(d),
-  )
-  .handler(async ({ data, context }): Promise<DecideResponse> => {
+  .inputValidator(parseDecideHumanDecisionFn)
+  .handler(async ({ data, context }) => runDecideHumanDecisionFn(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runDecideHumanDecisionFn = createServerOnlyFn(async (data: ReturnType<typeof parseDecideHumanDecisionFn>, context: ScreenContext): Promise<DecideResponse> => {
     const { supabase, userId } = context;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = supabase as any;
@@ -113,3 +122,4 @@ export const decideHumanDecisionFn = createServerFn({ method: "POST" })
     }
     return { ok: false, alreadyDecided: null, message: ERRORS[r.code] ?? ERRORS.error! };
   });
+

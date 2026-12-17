@@ -23,6 +23,14 @@ export type ProofKind =
   | "property" | "conversation" | "message" | "task" | "extra" | "reservation" | "arrival" | "guest_form"
   | "record" | "record_group" | "recurrence" | "series_key" | "owner" | "provider" | "stakeholder" | "activity"
   | "situation" | "situation_ref" | "category" | "member" | "member_user" | "invite"
+  /** Pendência que pode ainda não existir (desfazer uma exclusão): se existir, tem de ser da conta. */
+  | "task_new"
+  /** Proprietário ou prestador da conta (quem paga, quem recebe). */
+  | "party"
+  /** Aprendizado, situação regional e decisão pendente da IA, sempre da conta da chave. */
+  | "learning" | "regional" | "decision"
+  /** Conta do Airbnb (canal) conectada à conta da chave. */
+  | "channel"
   /** Conta do titular da chave: sempre preenchida pela API, nunca escolhida pelo pedido. */
   | "account"
   /** A própria rotina confere este identificador contra a conta (lido e confirmado no código dela). */
@@ -42,11 +50,28 @@ export type ApiActionDef = {
   ids?: Readonly<Record<string, ProofKind>>;
   propertyScope?: string;
   wide?: true;
+  /** Identificadores que não são UUID, provados pelo caminho declarado: anúncio do Airbnb e caminho de arquivo. */
+  strings?: Readonly<Record<string, StringProof>>;
+  /** Campos que a API fixa, porque a chave age só dentro da própria conta. */
+  fixed?: Readonly<Record<string, string>>;
+  /** A rotina descobre a conta pela pessoa: a API recusa titular que também é membro de outra conta. */
+  soleAccount?: true;
+  /** Tamanho máximo do pedido quando ele leva um arquivo (áudio). */
+  maxBodyBytes?: number;
 };
+
+/**
+ * `listing`: anúncio do Airbnb de imóvel da chave; `storage_path`: arquivo guardado na pasta de um imóvel da chave;
+ * `property`: imóvel da chave quando o validador da tela aceita texto livre (o banco aceita UUID em outros formatos).
+ */
+export type StringProof = "listing" | "storage_path" | "property";
 
 const acct = { accountOwnerId: "account" } as const;
 const own = { ownerId: "account" } as const;
 const stay = { logId: "guest_form", reservationId: "reservation" } as const;
+const file = { path: "storage_path" } as const;
+const oldPerm = { fixed: { context: "account" }, soleAccount: true, wide: true } as const;
+const A = (name: string, module: string, kind: "read" | "write", scope: ApiScope, area: string, what: string, rest: Partial<ApiActionDef> = {}): ApiActionDef => ({ name, module, kind, scope, area, what, ...rest });
 
 export const API_ACTIONS: readonly ApiActionDef[] = [
   // ---- Atendimento ----
@@ -126,7 +151,7 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   // ---- Registros ----
   { name: "listReservationRecords", module: "reservation-records", kind: "read", scope: "records:read", area: "Registros", what: "Registros de uma reserva", ids: stay },
   { name: "listAccountRecords", module: "reservation-records", kind: "read", scope: "records:read", area: "Registros", what: "Registros da conta, com filtros", ids: { ...own, propertyIds: "property" }, propertyScope: "propertyIds" },
-  { name: "createRecordSituation", module: "reservation-records", kind: "write", scope: "records:write", area: "Registros", what: "Registra uma situação (texto) no imóvel ou na reserva", ids: { propertyId: "property", ...stay, groupId: "record_group", situationId: "situation_ref", media: "free", schedule: "free" } },
+  { name: "createRecordSituation", module: "reservation-records", kind: "write", scope: "records:write", area: "Registros", what: "Registra uma situação (texto) no imóvel ou na reserva", ids: { propertyId: "property", ...stay, groupId: "record_group", situationId: "situation_ref", media: "free", schedule: "free" }, strings: { "media.path": "storage_path" } },
   { name: "updateRecordText", module: "reservation-records", kind: "write", scope: "records:write", area: "Registros", what: "Edita o título e a descrição de um registro", ids: { id: "record" } },
   { name: "deleteReservationRecord", module: "reservation-records", kind: "write", scope: "records:write", area: "Registros", what: "Exclui registros (vão para a lixeira)", ids: { id: "record", ids: "record" } },
 
@@ -205,6 +230,112 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   { name: "revokePermissionCenterPermission", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Retira uma permissão direta", ids: { targetUserId: "member_user", assignmentId: "routine" }, wide: true },
   { name: "setPermissionCenterAllProperties", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Liga ou desliga o modo em que a pessoa atende todos os imóveis", ids: { targetUserId: "member_user" }, wide: true },
   { name: "setPermissionCenterPropertyScope", module: "permission-center", kind: "write", scope: "team:write", area: "Equipe", what: "Vincula ou desvincula um imóvel de uma pessoa", ids: { targetUserId: "member_user", propertyId: "property" }, wide: true },
+
+  // ---- Terceiro lote (17/12/2026): tudo o que restava. A dívida da cobertura é zero. ----
+  // Airbnb: importar, vincular, modo de operação, gêmeos e calendário de preços
+  A("activateFullMode", "channex-mode", "write", "integrations:write", "Integrações", "Liga o Modo Full da conta (exige a ferramenta de preços validada)", { ids: own, wide: true }),
+  A("chooseLightMode", "channex-mode", "write", "integrations:write", "Integrações", "Volta a conta para o Modo Leve", { ids: own, wide: true }),
+  A("answerTwinPrompt", "channex-mode", "write", "integrations:write", "Integrações", "Marca como respondida a pergunta sobre anúncios gêmeos", { ids: own, wide: true }),
+  A("validatePricingFn", "channex-mode", "write", "integrations:write", "Integrações", "Confere se a ferramenta de preços está enviando diárias", { ids: own, wide: true }),
+  A("getTwinSuggestions", "channex-mode", "read", "integrations:read", "Integrações", "Anúncios que parecem ser gêmeos", { ids: own, wide: true }),
+  A("confirmFullConnectionFn", "channex-full-connect", "write", "integrations:write", "Integrações", "Confirma a conexão do anúncio no Modo Full (\"Já conectei\")", { ids: { propertyId: "property" } }),
+  A("importIcalBlocksFn", "channex-full-connect", "write", "integrations:write", "Integrações", "Importa os bloqueios manuais do calendário do Airbnb (Modo Full)", { also: ["calendar:write"], ids: { propertyId: "property" } }),
+  A("disconnectAirbnbAccount", "airbnb-account", "write", "integrations:write", "Integrações", "Desconecta uma conta do Airbnb", { ids: acct, wide: true }),
+  A("importAirbnbListings", "airbnb-account", "write", "integrations:write", "Integrações", "Importa anúncios do Airbnb como imóveis", { also: ["properties:write"], ids: { ...acct, "items.ownerId": "owner" }, wide: true }),
+  A("syncAirbnbPair", "airbnb-account", "write", "integrations:write", "Integrações", "Liga um anúncio a um imóvel existente ou cria o imóvel", { also: ["properties:write"], ids: { ...acct, propertyId: "property", ownerId: "owner" } }),
+  A("syncExistingProperty", "airbnb-account", "write", "integrations:write", "Integrações", "Liga um imóvel existente a um anúncio do Airbnb", { ids: { ...acct, propertyId: "property" } }),
+  A("listSyncDismissedProperties", "airbnb-account", "read", "integrations:read", "Integrações", "Imóveis marcados como fora da sincronização", { ids: acct, wide: true }),
+  A("listUnsyncedProperties", "airbnb-account", "read", "integrations:read", "Integrações", "Imóveis ainda sem anúncio do Airbnb ligado", { ids: acct, wide: true }),
+  A("retryAirbnbChat", "airbnb-account", "write", "integrations:write", "Integrações", "Tenta de novo ativar o chat do Airbnb no imóvel", { ids: { ...acct, propertyId: "property" } }),
+  A("linkTwin", "channex-twins", "write", "integrations:write", "Integrações", "Une um anúncio gêmeo ao anúncio principal", { ids: { channelId: "channel" }, strings: { primaryListingId: "listing" }, wide: true }),
+  A("importFromAirbnb", "airbnb", "write", "properties:write", "Guia Digital", "Lê um anúncio público do Airbnb pelo link e guarda as fotos", { ids: { propertyId: "property" } }),
+  A("pushCalendarFn", "listing-writeback", "write", "calendar:write", "Calendário", "Envia ao Airbnb regras e preços por data do calendário", { also: ["finance:write"], ids: { propertyId: "property" } }),
+
+  // Fotos, vídeos e anexos (o arquivo sobe antes por POST /files)
+  A("appendSituationMedia", "reservation-records", "write", "records:write", "Registros", "Anexa foto, vídeo, áudio ou arquivo a uma situação", { ids: { groupId: "record", propertyId: "property" }, strings: file }),
+  A("attachTaskRecord", "reservation-records", "write", "records:write", "Registros", "Anexa foto ou vídeo a uma pendência", { also: ["tasks:write"], ids: { propertyId: "property", taskId: "task", ...stay }, strings: file }),
+  A("attachCleaningRecord", "finance-edit", "write", "cleanings:write", "Limpezas", "Anexa foto ou vídeo a uma limpeza", { also: ["records:write"], ids: { statusId: "arrival" }, strings: file }),
+  A("attachStaffMessage", "chat-attachments", "write", "chat:write", "Atendimento", "Envia um anexo ao hóspede ou como nota interna", { ids: { conversationId: "conversation" }, strings: file }),
+  A("signChatAttachmentUrl", "chat-attachments", "read", "chat:read", "Atendimento", "Endereço temporário para baixar um anexo da conversa", { strings: file }),
+  A("transcribeRecordAudio", "reservation-records", "write", "records:write", "Registros", "Transcreve um áudio para texto", { ids: { propertyId: "property" }, maxBodyBytes: 8_000_000 }),
+  A("fiscalCaptureFiles", "fiscal/fiscal", "write", "fiscal:write", "Notas Fiscais", "Busca e guarda os arquivos (XML e PDF) de uma nota", { ids: { ...own, documentId: "routine" }, wide: true }),
+
+  // Assinatura
+  A("activateProperties", "billing/billing", "write", "account:write", "Assinatura", "Ativa imóveis prontos (passa a cobrar a unidade no cartão da conta)", { also: ["finance:write"], ids: { propertyIds: "property" } }),
+
+  // ClickSign: cadastros a partir dos contratos
+  A("previewClicksignStakeholders", "clicksign-import", "read", "contracts:read", "Contratos", "Pessoas dos contratos que podem virar cadastro", { also: ["stakeholders:read"], wide: true }),
+  A("getClicksignPurgePreview", "clicksign-import", "read", "contracts:read", "Contratos", "Quantos contratos e cadastros vieram do ClickSign", { wide: true }),
+  A("importClicksignStakeholders", "clicksign-import", "write", "contracts:write", "Contratos", "Cria ou vincula cadastros a partir dos contratos", { also: ["stakeholders:write"], ids: { "decisions.targetId": "party" }, wide: true }),
+  A("extractClicksignPartyData", "clicksign", "write", "contracts:write", "Contratos", "Preenche a ficha com os dados do contrato assinado", { also: ["stakeholders:write"], ids: { id: "stakeholder" }, wide: true }),
+
+  // Desfazer
+  A("restoreReservationRecord", "reservation-records", "write", "records:write", "Registros", "Desfaz a exclusão de registros", { also: ["tasks:write"], ids: { trashId: "routine", "removed.id": "record_group", "removed.property_id": "property", "removed.log_id": "guest_form", "removed.reservation_id": "reservation", "removed.created_by": "routine", "removed.task_id": "task_new", "removed.group_id": "record_group", "removedTasks.id": "task_new", "removedTasks.account_owner_id": "account", "removedTasks.property_id": "property", "removedTasks.log_id": "guest_form", "removedTasks.reservation_id": "reservation", "removedTasks.owner_contact_id": "owner", "removedTasks.cost_payer_id": "party", "removedTasks.paid_by_id": "party", "removedTasks.resolved_by_provider_id": "provider", "removedTasks.created_by": "routine" }, strings: { "removed.storage_path": "storage_path" } }),
+  A("undoRecordSituation", "reservation-records", "write", "records:write", "Registros", "Desfaz o registro de uma situação recém-criada", { ids: { groupId: "record_group", taskId: "task" } }),
+  A("restoreTask", "tasks", "write", "tasks:write", "Pendências", "Desfaz a última alteração de uma pendência", { also: ["finance:write"], ids: { "before.id": "task", "before.resolved_by_provider_id": "provider", "before.cost_payer_id": "party", "before.paid_by_id": "party", "before.difference_to_id": "party" } }),
+  A("restoreTaskCompletion", "tasks", "write", "tasks:write", "Pendências", "Desfaz a retirada da baixa de uma pendência", { also: ["finance:write"], ids: { "removed.id": "routine", "removed.task_id": "task", "removed.log_id": "guest_form", "removed.reservation_id": "reservation", "removed.completed_by": "routine", "removed.resolved_by_provider_id": "provider", "removed.cost_payer_id": "party", "removed.paid_by_id": "party", "removed.difference_to_id": "party" } }),
+
+  // Operação
+  A("toggleCleaningCompletion", "tasks", "write", "tasks:write", "Pendências", "Marca ou desmarca a pendência como feita naquela limpeza", { also: ["finance:write"], ids: { taskId: "task", ...stay, resolvedByProviderId: "provider", costPayerId: "routine", paidById: "routine", differenceToId: "routine" } }),
+  A("upsertArrivalStatus", "dashboard", "write", "reservations:write", "Operação", "Grava previsão de horário, nota e silenciar no cartão de chegada ou saída", { ids: stay }),
+  A("sendWhatsappFromConversation", "whatsapp", "write", "chat:write", "Atendimento", "Envio pelo WhatsApp (hoje em espera: responde a situação, sem enviar)", { ids: { conversationId: "conversation" } }),
+
+  // Guia Digital
+  A("bulkUpdateProperties", "properties", "write", "properties:write", "Guia Digital", "Edita vários guias de uma vez", { also: ["access:write"], ids: { ids: "property", "patch.owner_contact_id": "owner", "patch.property_type_id": "routine", patch: "free", lists: "free" } }),
+  A("generateCityReferences", "city-references", "write", "properties:write", "Guia Digital", "Gera as recomendações de lugares do guia pelo Google", { ids: { propertyId: "property" } }),
+  A("refreshRecommendationsFromGoogle", "maps", "write", "properties:write", "Guia Digital", "Atualiza no Google os lugares recomendados do guia", { ids: { propertyId: "property" } }),
+  A("getPropertyPoiCounts", "poi-engagement", "read", "properties:read", "Guia Digital", "Visualizações e reações de cada lugar do guia", { ids: { property_id: "property" } }),
+  A("getMarketplaceClicks", "poi-engagement", "read", "properties:read", "Guia Digital", "Cliques nos parceiros do guia", { ids: { property_id: "property" } }),
+
+  // Tela antiga de permissões (sempre no contexto da conta)
+  A("getPermissionWorkspace", "permissions", "read", "team:read", "Equipe", "Árvore de permissões e pessoas gerenciáveis", oldPerm),
+  A("getSubjectPermissions", "permissions", "read", "team:read", "Equipe", "Permissões de uma pessoa, item a item", { ...oldPerm, ids: { targetUserId: "routine" } }),
+  A("getSubjectProperties", "permissions", "read", "team:read", "Equipe", "Imóveis que uma pessoa atende", { ...oldPerm, ids: { targetUserId: "routine" } }),
+  A("comparePermissionSubjects", "permissions", "read", "team:read", "Equipe", "Compara as permissões de duas pessoas", { ...oldPerm, ids: { userA: "routine", userB: "routine" } }),
+  A("listPermissionAudit", "permissions", "read", "team:read", "Equipe", "Histórico de alterações de permissão", oldPerm),
+  A("previewPermissionCascade", "permissions", "read", "team:read", "Equipe", "O que muda junto ao alterar uma permissão", { ...oldPerm, ids: { targetUserId: "routine" } }),
+  A("setSubjectPermissionLevel", "permissions", "write", "team:write", "Equipe", "Define o nível de uma permissão para uma pessoa", { ...oldPerm, ids: { targetUserId: "routine" } }),
+  A("setSubjectProperty", "permissions", "write", "team:write", "Equipe", "Vincula ou desvincula um imóvel de uma pessoa", { ...oldPerm, ids: { targetUserId: "routine", propertyId: "property" } }),
+
+  // Inteligência Artificial: o que a equipe controla nas telas
+  A("getAirbnbAiToggles", "channex", "read", "ai:read", "Inteligência Artificial", "Em quais anúncios a IA responde", { wide: true }),
+  A("setAirbnbAiToggle", "channex", "write", "ai:write", "Inteligência Artificial", "Liga ou desliga a IA em um anúncio", { ids: { propertyId: "property" } }),
+  A("getListingSenders", "channex", "read", "ai:read", "Inteligência Artificial", "Quem assina as mensagens em cada anúncio", { wide: true }),
+  A("setListingSender", "channex", "write", "ai:write", "Inteligência Artificial", "Escolhe a conta do Airbnb que assina as mensagens dos anúncios", { ids: { channelId: "channel" }, strings: { listingIds: "listing" }, wide: true }),
+  A("listLearnings", "atendimento", "read", "ai:read", "Inteligência Artificial", "Aprendizados da IA: pendentes, aprovados e recusados", { ids: acct, wide: true }),
+  A("editLearning", "atendimento", "write", "ai:write", "Inteligência Artificial", "Edita o texto de um aprendizado pendente", { ids: { id: "learning" }, wide: true }),
+  A("setLearningScopeFn", "atendimento", "write", "ai:write", "Inteligência Artificial", "Define onde o aprendizado vale: imóvel, cidade ou conta", { ids: { id: "learning" }, wide: true }),
+  A("updateLearningEntryScope", "guest-ai-learning", "write", "ai:write", "Inteligência Artificial", "Ajusta onde vale um aprendizado feito na conversa", { ids: { id: "learning" }, wide: true }),
+  A("undoLearningEntry", "guest-ai-learning", "write", "ai:write", "Inteligência Artificial", "Desfaz um aprendizado", { ids: { id: "learning" }, wide: true }),
+  A("getConversationLearnings", "guest-ai-learning", "read", "ai:read", "Inteligência Artificial", "Aprendizados que nasceram de uma conversa", { also: ["chat:read"], ids: { conversationId: "conversation" } }),
+  A("getLearningApprovalRight", "atendimento", "read", "ai:read", "Inteligência Artificial", "Se a chave pode aprovar aprendizados nesta conversa", { ids: { conversationId: "conversation" } }),
+  A("getConversationAiQuestion", "atendimento", "read", "ai:read", "Inteligência Artificial", "Pergunta que a IA deixou para a equipe na conversa", { also: ["chat:read"], ids: { conversationId: "conversation" } }),
+  A("reviewInstructionScope", "atendimento", "read", "ai:read", "Inteligência Artificial", "Avisa se uma instrução física não serve a todos os imóveis marcados", { ids: { conversationId: "conversation", propertyIds: "property" } }),
+  A("listRegionalSituations", "atendimento", "read", "ai:read", "Inteligência Artificial", "Situações regionais ativas (queda de luz, chuva forte…)", { ids: acct, wide: true }),
+  A("getConversationRegional", "atendimento", "read", "ai:read", "Inteligência Artificial", "Situação regional ligada a uma conversa", { also: ["chat:read"], ids: { conversationId: "conversation" } }),
+  A("saveRegionalSituation", "atendimento", "write", "ai:write", "Inteligência Artificial", "Cria ou altera uma situação regional", { ids: { conversationId: "conversation", id: "regional" } }),
+  A("closeRegionalSituation", "atendimento", "write", "ai:write", "Inteligência Artificial", "Encerra ou descarta uma situação regional", { ids: { id: "regional" }, wide: true }),
+  A("listConversationDecisions", "guest-ai-decision", "read", "ai:read", "Inteligência Artificial", "Decisões que a IA pediu à equipe numa conversa", { also: ["chat:read"], ids: { conversationId: "conversation" } }),
+  A("decideHumanDecisionFn", "guest-ai-decision", "write", "ai:write", "Inteligência Artificial", "Responde uma decisão pendente (a resposta segue ao hóspede)", { also: ["chat:write"], ids: { decisionId: "decision" } }),
+
+  // Listas de apoio das telas
+  A("getHandoffConversationStay", "handoff", "read", "chat:read", "Atendimento", "Estadia ligada à conversa", { also: ["reservations:read"], ids: { conversationId: "conversation" } }),
+  A("listConversationTransferTargets", "handoff", "read", "chat:read", "Atendimento", "Pessoas para quem a conversa pode ser transferida", { ids: { conversationId: "conversation" } }),
+  A("listConversationAccountProperties", "atendimento", "read", "chat:read", "Atendimento", "Imóveis da conta da conversa", { ids: { conversationId: "conversation" }, wide: true }),
+  A("listAtendimentoProperties", "atendimento", "read", "chat:read", "Atendimento", "Imóveis que aparecem no atendimento", { ids: acct, wide: true }),
+  A("getTagItemsForConversation", "guide-tag-items", "read", "chat:read", "Atendimento", "Itens do guia que podem ser citados na conversa", { also: ["access:read"], ids: { conversationId: "conversation" } }),
+  A("getTagItemsForProperty", "guide-tag-items", "read", "properties:read", "Guia Digital", "Itens do guia que podem ser citados", { also: ["access:read"], ids: { propertyId: "property" } }),
+  A("getLivePresence", "guide-analytics", "read", "guests:read", "Hóspedes", "Hóspedes com o guia aberto agora", { wide: true }),
+  A("getManualCleaningOptions", "manual-cleaning", "read", "cleanings:read", "Limpezas", "Imóveis, prestadores e reservas para criar uma limpeza", { ids: own, wide: true }),
+  A("getNewRecordOptions", "reservation-records", "read", "records:read", "Registros", "Imóveis e reservas para criar um registro", { ids: own, wide: true }),
+  A("getPropertyCovers", "property-covers", "read", "properties:read", "Imóvel", "Foto de capa dos imóveis", { ids: { propertyIds: "property" }, strings: { propertyIds: "property" } }),
+  A("listBulkTargets", "playbook", "read", "properties:read", "Imóvel", "Imóveis que podem receber a réplica de uma linha do Dossiê", { ids: { propertyId: "property" }, wide: true }),
+  A("listCheckoutDays", "recurrences", "read", "calendar:read", "Calendário", "Dias com check-out nos imóveis", { ids: { propertyIds: "property" }, propertyScope: "propertyIds" }),
+  A("listLinkableProperties", "city-reference-groups", "read", "properties:read", "Guia Digital", "Imóveis que podem entrar no mesmo grupo de guias", { ids: { propertyId: "property" }, wide: true }),
+  A("listPropertiesMissingCredentials", "property-credentials", "read", "properties:read", "Imóvel", "Imóveis ainda sem senhas e códigos de acesso", { ids: own, wide: true }),
+  A("listStakeholderOptions", "stakeholder-links", "read", "stakeholders:read", "Cadastros", "Proprietários e prestadores para vincular", { wide: true }),
+  A("listStayDateEditablePropertyIds", "dashboard", "read", "reservations:read", "Operação", "Imóveis em que a chave pode corrigir datas de estadia", { ids: own, wide: true }),
+  A("listTaskLinkOptions", "tasks", "read", "tasks:read", "Pendências", "Imóveis, proprietários e prestadores para vincular a uma pendência", { also: ["stakeholders:read"], ids: own, wide: true }),
 ];
 
 export const actionByName = (name: string): ApiActionDef | undefined => API_ACTIONS.find((a) => a.name === name);
