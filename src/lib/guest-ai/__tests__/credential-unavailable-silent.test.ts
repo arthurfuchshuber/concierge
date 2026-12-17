@@ -39,20 +39,32 @@ describe("T-CRED-02 · caso Jayr · credencial indisponível não vira texto fur
 });
 
 describe("método de acesso (só existência, nunca valor)", () => {
-  const dbWith = (data: unknown, error: unknown = null) => ({
-    from: () => ({ select: () => ({ eq: () => ({ or: () => ({ limit: async () => ({ data, error }) }) }) }) }),
+  // `properties`: existência de credencial; `property_listing_raw_data`: categoria oficial do anúncio (M7.5.2).
+  const dbWith = (data: unknown, error: unknown = null, category: string | null = null) => ({
+    from: (table: string) =>
+      table === "property_listing_raw_data"
+        ? { select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: [{ c1: category }], error: null }) }) }) }) }
+        : { select: () => ({ eq: () => ({ or: () => ({ limit: async () => ({ data, error }) }) }) }) },
   });
-  it("com credencial cadastrada ⇒ autonomous; sem nenhuma ⇒ in_person", async () => {
+  it("com credencial cadastrada ⇒ autonomous; sem nenhuma e sem categoria oficial ⇒ unknown (M7.5.2: ausência ≠ presencial)", async () => {
     expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith([{ id: "p1" }]) as never })).toBe("autonomous");
-    expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith([]) as never })).toBe("in_person");
+    expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith([]) as never })).toBe("unknown");
+    expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith([], null, "host_checkin") as never })).toBe("in_person");
   });
   it("erro de leitura ⇒ unknown (não presume modalidade)", async () => {
     expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith(null, { message: "x" }) as never })).toBe("unknown");
     expect(await fetchAccessMethod({ propertyId: "p1" }, { db: { from: () => { throw new Error("x"); } } as never })).toBe("unknown");
   });
-  it("só seleciona `id` (nenhum segredo trafega)", async () => {
+  it("só seleciona `id` de properties e só a categoria do anúncio (nenhum segredo trafega)", async () => {
     const select = vi.fn(() => ({ eq: () => ({ or: () => ({ limit: async () => ({ data: [], error: null }) }) }) }));
-    await fetchAccessMethod({ propertyId: "p1" }, { db: { from: () => ({ select }) } as never });
+    const selectListing = vi.fn(() => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: [], error: null }) }) }) }));
+    await fetchAccessMethod(
+      { propertyId: "p1" },
+      { db: { from: (t: string) => (t === "properties" ? { select } : { select: selectListing }) } as never },
+    );
     expect(select).toHaveBeenCalledWith("id");
+    const cols = String((selectListing.mock.calls[0] as unknown[])[0]);
+    expect(cols).toMatch(/check_in_option->>category/);
+    expect(cols).not.toMatch(/instruction|lock|code|password/);
   });
 });

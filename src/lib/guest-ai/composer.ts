@@ -530,16 +530,33 @@ function buildContextData(
   // Modalidade de entrada do imóvel (14/11/2026, caso Jayr): só a modalidade, nunca valor. `presencial` = nenhuma
   // credencial autônoma cadastrada: o padrão é a entrega de chaves pelo anfitrião/equipe, e menção a portaria,
   // fechadura ou cofre vinda do texto do anúncio/condomínio NÃO é método de acesso.
+  // M7.5.2 (GUEST-ACCESS-METHOD-01): MODALIDADE (categoria oficial do anúncio) separada da CONFIGURAÇÃO (credencial
+  // cadastrada, só existência) e da AUTORIZAÇÃO (D9/D13, `ctx:liberacao_credenciais`). Ausência de dado nunca vira
+  // "presencial"; fechadura inteligente sem código é autônoma não configurada.
   const accessMethod = g.access?.accessMethod ?? "unknown";
+  const detail = g.access?.accessDetail;
   facts.push({
     id: "ctx:metodo_de_acesso",
-    valor:
-      accessMethod === "autonomous"
-        ? { metodo: "autonomo", observacao: "ha_credencial_de_acesso_cadastrada_entrega_so_pelo_marcador_quando_a_d9_permitir" }
-        : accessMethod === "in_person"
-          ? { metodo: "presencial", observacao: "nenhuma_credencial_autonoma_cadastrada_entrega_presencial_de_chaves_pelo_anfitriao_ou_equipe" }
-          : { metodo: "nao_comprovado", observacao: "nao_presuma_portaria_fechadura_ou_cofre" },
-    origem: "cadastro_do_imovel",
+    valor: {
+      ...(accessMethod === "autonomous"
+        ? { metodo: "autonomo", observacao: "entrada_autonoma_credencial_so_pelo_marcador_quando_a_d9_permitir" }
+        : accessMethod === "autonomous_unconfigured"
+          ? {
+              metodo: "autonomo_nao_configurado",
+              observacao: "entrada_autonoma_pelo_anuncio_mas_codigo_ainda_nao_cadastrado_nao_presuma_presencial_nao_invente_codigo",
+            }
+          : accessMethod === "in_person"
+            ? { metodo: "presencial", observacao: "entrega_presencial_pelo_anfitriao_ou_equipe_segundo_o_anuncio" }
+            : { metodo: "nao_comprovado", observacao: "nao_presuma_portaria_fechadura_cofre_nem_entrega_presencial" }),
+      ...(detail
+        ? {
+            configuracao_credencial:
+              detail.configuration === "configured" ? "cadastrada" : detail.configuration === "unconfigured" ? "nao_cadastrada" : "nao_comprovada",
+            ...(detail.conflict === true ? { conflito: "anuncio_diz_presencial_e_ha_credencial_cadastrada_vale_o_anuncio" } : {}),
+          }
+        : {}),
+    },
+    origem: detail?.source === "official" ? "anuncio_oficial" : "cadastro_do_imovel",
   });
   // Visão de complexo (03/12/2026, caso Murilo): outras unidades da conta no mesmo endereço e a natureza das áreas
   // externas do local. Só nomes públicos; o endereço nunca entra.

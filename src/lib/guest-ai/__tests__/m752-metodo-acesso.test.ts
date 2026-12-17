@@ -1,0 +1,120 @@
+/**
+ * M7.5.2 GUEST-ACCESS-METHOD-01, oráculo.
+ *
+ * Modalidade (categoria oficial `check_in_option.category`) × configuração (credencial cadastrada, só existência) ×
+ * autorização (D9/D13). Ausência de dado nunca vira "presencial"; fechadura inteligente sem código é autônoma não
+ * configurada; `host_checkin` vence a credencial (conflito registrado, nunca liberação); as duas leituras falham de
+ * forma independente.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { composeTurnPrompt } from "@/lib/guest-ai/composer";
+import {
+  AUTONOMOUS_CHECKIN_CATEGORIES,
+  resolveAccessMethod,
+  type AccessMethodResolution,
+  type CredentialPresence,
+  type OfficialCategoryRead,
+} from "@/lib/guest-ai/data/credentials.server";
+import { normalizeHistory } from "@/lib/guest-ai/history";
+import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
+import { CONV, MSG, TEST_GUARD, conversationContext, row } from "./helpers/b21-fixtures";
+
+const ok = (category: string | null): OfficialCategoryRead => ({ read: "ok", category });
+const FAILED: OfficialCategoryRead = { read: "failed" };
+const r = (official: OfficialCategoryRead, credential: CredentialPresence) => resolveAccessMethod({ official, credential });
+
+describe("tabela de decisão (leituras independentes)", () => {
+  const cases: Array<[string, OfficialCategoryRead, CredentialPresence, Partial<AccessMethodResolution>]> = [
+    ["host_checkin + credencial ⇒ presencial com conflito", ok("host_checkin"), "present", { method: "in_person", conflict: true, source: "official" }],
+    ["host_checkin sem credencial ⇒ presencial", ok("host_checkin"), "absent", { method: "in_person", conflict: false }],
+    ["host_checkin + falha do cadastro ⇒ presencial, conflito indeterminado", ok("host_checkin"), "unknown", { method: "in_person", conflict: null, configuration: "unknown" }],
+    ["smartlock + credencial ⇒ autônomo", ok("smartlock"), "present", { method: "autonomous", configuration: "configured", source: "official" }],
+    ["smartlock SEM PIN ⇒ autônomo não configurado (nunca presencial)", ok("smartlock"), "absent", { method: "autonomous_unconfigured", configuration: "unconfigured" }],
+    ["lockbox sem credencial ⇒ autônomo não configurado", ok("lockbox"), "absent", { method: "autonomous_unconfigured" }],
+    ["categoria autônoma + falha do cadastro ⇒ modalidade mantida, configuração desconhecida", ok("keypad"), "unknown", { method: "autonomous", configuration: "unknown", source: "official" }],
+    ["other_checkin + credencial ⇒ autônomo pelo cadastro", ok("other_checkin"), "present", { method: "autonomous", source: "credential" }],
+    ["other_checkin SEM credencial ⇒ não comprovado (nunca presencial)", ok("other_checkin"), "absent", { method: "unknown", source: "none" }],
+    ["sem categoria + credencial ⇒ autônomo pelo cadastro", ok(null), "present", { method: "autonomous", source: "credential" }],
+    ["sem categoria e sem credencial ⇒ não comprovado", ok(null), "absent", { method: "unknown" }],
+    ["categoria desconhecida sem credencial ⇒ não comprovado", ok("teleport"), "absent", { method: "unknown", officialCategory: "teleport" }],
+    ["falha da categoria + credencial ⇒ não comprovado", FAILED, "present", { method: "unknown", source: "none" }],
+    ["falha das duas leituras ⇒ não comprovado", FAILED, "unknown", { method: "unknown", configuration: "unknown" }],
+  ];
+  it.each(cases)("%s", (_n, official, credential, expected) => {
+    expect(r(official, credential)).toMatchObject(expected);
+  });
+
+  it("toda categoria autônoma oficial sem credencial vira autonomous_unconfigured", () => {
+    for (const c of AUTONOMOUS_CHECKIN_CATEGORIES) expect(r(ok(c), "absent").method).toBe("autonomous_unconfigured");
+  });
+
+  it("ausência de dado NUNCA produz in_person: só host_checkin oficial produz", () => {
+    const officials = [ok(null), ok("other_checkin"), ok("teleport"), FAILED, ...[...AUTONOMOUS_CHECKIN_CATEGORIES].map(ok)];
+    for (const o of officials)
+      for (const c of ["present", "absent", "unknown"] as const) expect(r(o, c).method).not.toBe("in_person");
+  });
+});
+
+describe("autorização continua só na D9/D13", () => {
+  it("a política de liberação não recebe nem lê o método de acesso", () => {
+    const policy = readFileSync(path.join(__dirname, "..", "policy", "credential-policy.ts"), "utf8");
+    expect(policy).not.toMatch(/accessMethod|AccessMethod|check_in_option|autonomous/);
+  });
+  it("o método nunca vira credencial no contexto: liberação negada ⇒ nenhum segredo, qualquer que seja o método", () => {
+    for (const method of ["autonomous", "autonomous_unconfigured", "in_person", "unknown"] as const) {
+      const u = compose(method, r(ok("smartlock"), "present"));
+      expect(u).toContain('"id":"ctx:liberacao_credenciais"');
+      expect(u).toContain('"decisao":"deny"');
+      expect(u).not.toMatch(/lock_code|pin_code|wifi_password/);
+    }
+  });
+});
+
+function compose(method: AccessMethodResolution["method"], detail?: AccessMethodResolution): string {
+  const context = conversationContext({ phase: "pre_stay" as never });
+  context.guest = {
+    ...context.guest,
+    access: { ...context.guest.access, accessMethod: method, ...(detail ? { accessDetail: { ...detail, method } } : {}) },
+  } as never;
+  const history = normalizeHistory(
+    [row({ id: MSG, created_at: "2026-11-03T10:00:00.000000+00:00", content: "Como eu entro?" })],
+    { conversationId: CONV, currentMessageId: MSG },
+  );
+  const out = composeTurnPrompt({ context, history }, { guard: TEST_GUARD });
+  if (out.kind !== "prompt") throw new Error(out.kind);
+  return out.prompt.messages[0]!.content as string;
+}
+
+describe("fato ctx:metodo_de_acesso", () => {
+  it("smart lock sem código ⇒ autonomo_nao_configurado, configuração não cadastrada, origem oficial", () => {
+    const u = compose("autonomous_unconfigured", r(ok("smartlock"), "absent"));
+    expect(u).toContain('"metodo":"autonomo_nao_configurado"');
+    expect(u).toContain('"configuracao_credencial":"nao_cadastrada"');
+    expect(u).toContain('"origem":"anuncio_oficial"');
+    expect(u).not.toContain('"metodo":"presencial"');
+  });
+  it("host_checkin com credencial ⇒ presencial e conflito explícito (vale o anúncio)", () => {
+    const u = compose("in_person", r(ok("host_checkin"), "present"));
+    expect(u).toContain('"metodo":"presencial"');
+    expect(u).toContain("anuncio_diz_presencial_e_ha_credencial_cadastrada_vale_o_anuncio");
+  });
+  it("não comprovado orienta a não presumir entrega presencial", () => {
+    const u = compose("unknown", r(ok("other_checkin"), "absent"));
+    expect(u).toContain('"metodo":"nao_comprovado"');
+    expect(u).toContain("nem_entrega_presencial");
+  });
+  it("sem detalhe (chamador antigo) continua funcionando", () => {
+    expect(compose("autonomous")).toContain('"metodo":"autonomo"');
+  });
+});
+
+describe("roteiro", () => {
+  for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const)
+    it(`${surface}: autonomo_nao_configurado nunca é presencial nem inventa código`, () => {
+      const p = buildSystemPrompt(surface);
+      expect(p).toMatch(/autonomo_nao_configurado ⇒ a entrada é autônoma, nunca diga que é presencial/);
+      expect(p).toMatch(/nada de marcador nem código inventado/);
+    });
+});
