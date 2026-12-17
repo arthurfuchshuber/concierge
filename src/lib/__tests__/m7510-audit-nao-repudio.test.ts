@@ -10,9 +10,9 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { countRecentAuditActions, writeAuditLog } from "@/lib/audit-log.server";
-import { IMAGE_AUDIT_ACTION, IMAGE_DAILY_LIMIT } from "@/lib/assistant/tools-image.server";
+import { IMAGE_AUDIT_ACTION, IMAGE_DAILY_LIMIT, IMAGE_QUOTA_UNAVAILABLE, imageQuotaRefusal } from "@/lib/assistant/tools-image.server";
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -74,15 +74,37 @@ describe("3) limite diário de imagens", () => {
     expect(await countRecentAuditActions("u1", IMAGE_AUDIT_ACTION, 24 * 3600_000, countClient({ count: null }).client, NOW)).toBeNull();
     expect(await countRecentAuditActions("u1", IMAGE_AUDIT_ACTION, 24 * 3600_000, countClient("throw").client, NOW)).toBeNull();
   });
-  it("a ferramenta recusa quando a contagem falha e quando chega ao limite", () => {
+  it("20ª imagem permitida, 21ª recusada; contagem indisponível ⇒ recusa (nunca conta como zero)", () => {
+    expect(IMAGE_DAILY_LIMIT).toBe(20);
+    expect(imageQuotaRefusal(0)).toBeNull();
+    expect(imageQuotaRefusal(19)).toBeNull(); // 19 já feitas ⇒ a 20ª passa
+    expect(imageQuotaRefusal(20)).toMatch(/^Limite de 20 imagens por dia/); // 20 feitas ⇒ a 21ª é recusada
+    expect(imageQuotaRefusal(null)).toBe(IMAGE_QUOTA_UNAVAILABLE);
+    expect(imageQuotaRefusal(Number.NaN)).toBe(IMAGE_QUOTA_UNAVAILABLE);
+  });
+  it("a ferramenta usa a contagem do servidor, decide pela regra acima e grava só depois da imagem guardada", () => {
     const src = readFileSync("src/lib/assistant/tools-image.server.ts", "utf8");
-    expect(src).toMatch(/if \(used === null\)\s*return \{ erro:/);
-    expect(src).toMatch(/if \(used >= IMAGE_DAILY_LIMIT\)/);
+    expect(src).toMatch(/const refusal = imageQuotaRefusal\(used\);\s*if \(refusal\) return \{ erro: refusal \};/);
+    expect(src.indexOf("writeAuditLog(")).toBeGreaterThan(src.indexOf("createSignedUrl("));
+    expect(src).toMatch(/LIMITAÇÃO CONHECIDA/);
     expect(src).not.toMatch(/sb\s*\.from\("audit_logs"\)/);
   });
 });
 
 describe("4) gravador central", () => {
+  it("falha de gravação deixa sinal técnico (log estruturado com etiqueta, ação, tabela e id; sem conteúdo)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const rls = { from: () => ({ insert: async () => ({ error: { message: "row-level security" } }) }) };
+      await writeAuditLog("decisao-humana", { action: "guest_ai_rule_promoted", user_id: "u1", table_name: "guest_ai_human_decision", record_id: "d1", metadata: { segredo: "não loga" } }, rls);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const [msg, info] = warn.mock.calls[0]!;
+      expect(msg).toBe("[decisao-humana] falha ao registrar auditoria");
+      expect(info).toEqual({ action: "guest_ai_rule_promoted", table: "guest_ai_human_decision", recordId: "d1", error: "row-level security" });
+    } finally {
+      warn.mockRestore();
+    }
+  });
   it("recusa do banco ({ error }) vira false, sem lançar; sucesso vira true com as colunas reais", async () => {
     const rows: unknown[] = [];
     const rls = { from: () => ({ insert: async () => ({ error: { message: "row-level security" } }) }) };

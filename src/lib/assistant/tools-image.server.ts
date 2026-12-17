@@ -17,6 +17,18 @@ export const IMAGE_AUDIT_ACTION = "assistant_image_generated";
 // (`countRecentAuditActions`, service role, `user_id` do servidor). Com a sessão da pessoa a contagem era sempre 0 (a
 // política de leitura é só de admin) e a gravação era recusada (sem INSERT para a sessão): o limite nunca disparava.
 // Contagem indisponível ⇒ a ferramenta recusa (fail-closed): o limite protege custo.
+// LIMITAÇÃO CONHECIDA (documentada a pedido do revisor): a contagem e a gravação não são atômicas. Pedidos
+// SIMULTÂNEOS da mesma pessoa, todos lidos antes de qualquer imagem terminar, podem passar juntos do limite (no máximo
+// pelo número de pedidos em paralelo). Limite estrito sob concorrência exige reserva atômica no banco (função com trava
+// por pessoa), que pede migration e fica para etapa própria. A gravação de `assistant_image_generated` só acontece
+// depois que a imagem foi gerada e guardada.
+export const IMAGE_QUOTA_UNAVAILABLE = "Não consegui consultar o limite diário de imagens agora. Tente de novo em instantes.";
+export function imageQuotaRefusal(used: number | null): string | null {
+  if (used === null || !Number.isFinite(used)) return IMAGE_QUOTA_UNAVAILABLE;
+  if (used >= IMAGE_DAILY_LIMIT)
+    return `Limite de ${IMAGE_DAILY_LIMIT} imagens por dia atingido para este acesso. Tente de novo amanhã.`;
+  return null;
+}
 
 const SIZES = { quadrada: "1024x1024", paisagem: "1536x1024", retrato: "1024x1536" } as const;
 
@@ -96,12 +108,8 @@ export function buildImageAssistantTools(ctx: AssistantToolContext): AgentTool[]
         // limite diário por pessoa (a trilha de auditoria é a contagem, lida pelo service role)
         const { countRecentAuditActions } = await import("@/lib/audit-log.server");
         const used = await countRecentAuditActions(ctx.userId, IMAGE_AUDIT_ACTION, 24 * 3600_000);
-        if (used === null)
-          return { erro: "Não consegui consultar o limite diário de imagens agora. Tente de novo em instantes." };
-        if (used >= IMAGE_DAILY_LIMIT)
-          return {
-            erro: `Limite de ${IMAGE_DAILY_LIMIT} imagens por dia atingido para este acesso. Tente de novo amanhã.`,
-          };
+        const refusal = imageQuotaRefusal(used);
+        if (refusal) return { erro: refusal };
 
         const model = process.env.ASSISTANT_IMAGE_MODEL?.trim() || DEFAULT_IMAGE_MODEL;
         const shape =
