@@ -210,7 +210,7 @@ describe("fonte única dos identificadores (parecer GPT, PR #433)", () => {
       .map((f) => path.relative(SRC, f).split(path.sep).join("/"))
       .sort();
     expect(offenders).toEqual(["lib/ai-core/catalog.ts", "lib/ai-pricing/price-catalog.ts", "lib/ai-pricing/sync.ts"]);
-  });
+  }, 30_000); // varre todo o src: na CI carregada passava de 5 s (timeout falso, 17/12/2026)
   it("as seleções por tarefa e as constantes da Guest AI apontam para as constantes do catálogo", () => {
     expect(new Set(Object.values(conventional.AI_MODELS))).toEqual(new Set([MODEL_TITULAR, MODEL_RESERVA, EMBEDDING_MODEL]));
     const g = readFileSync(path.resolve(SRC, "lib/guest-ai/orchestrator/contracts.ts"), "utf8");

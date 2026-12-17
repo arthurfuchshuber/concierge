@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T02:49:48.125Z";
+export const GENERATED_AT = "2026-12-17T02:52:32.915Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2047,6 +2047,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/ui/corner-close.ts",
     "audience": [],
     "content_hash": "318a89189982f033b02d66ac95c60b11"
+  },
+  {
+    "doc_key": "rule:countRecentAuditActions",
+    "kind": "rule",
+    "title": "Regra — countRecentAuditActions",
+    "content": "Quantas linhas de uma ação a PRÓPRIA pessoa tem na trilha numa janela recente (M7.5.10, 17/12/2026). Lê pelo\nservice role porque a política de leitura de `audit_logs` é só de admin: com a sessão de quem não é admin a\ncontagem seria sempre 0. `userId` vem sempre do servidor. Erro, contagem ausente ou exceção ⇒ `null` (quem usa\npara limitar deve recusar). Uso: limite diário de imagens do Assistente.",
+    "source_path": "src/lib/audit-log.server.ts",
+    "audience": [],
+    "content_hash": "3ad85790792292e3bcfe5b3540992810"
   },
   {
     "doc_key": "rule:COUNTRIES",
@@ -8691,15 +8700,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
   },
   {
-    "doc_key": "rule:src/lib/arrival-board.server.ts:10225",
-    "kind": "rule",
-    "title": "Regra em arrival-board.server.ts",
-    "content": "H3-a (H3-N2): quem pediu, quando `supabase` é a SESSÃO de uma pessoa. Com ele, a reconciliação lê com a sessão\ne grava com o client de serviço, só nos imóveis que essa pessoa alcança. Sem ele (cron, já com o client de\nserviço), tudo roda no client recebido, como antes.",
-    "source_path": "src/lib/arrival-board.server.ts",
-    "audience": [],
-    "content_hash": "60895c342fe9467475a42576628feabc"
-  },
-  {
     "doc_key": "rule:src/lib/arrival-sorting.ts:195",
     "kind": "rule",
     "title": "Regra em arrival-sorting.ts",
@@ -9490,6 +9490,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-decision-reply.server.ts",
     "audience": [],
     "content_hash": "30d0a7dd452e4201def229b11fc27cfe"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai-decision-rule.server.ts:2492",
+    "kind": "rule",
+    "title": "Regra em guest-ai-decision-rule.server.ts",
+    "content": "Trilha da consolidação (M7.5.10): grava pelo SERVICE ROLE (`admin`), depois que a ação já foi autorizada pela\nsessão da pessoa. `audit_logs` não aceita INSERT da sessão (RLS só tem SELECT de admin) e o supabase-js devolve\n`{ error }` sem lançar: com a sessão, a linha era recusada sempre, em silêncio. Melhor esforço: nunca derruba a ação.",
+    "source_path": "src/lib/guest-ai-decision-rule.server.ts",
+    "audience": [],
+    "content_hash": "9ac93d1664148e0fb655bcee9ede9354"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-decision-topic.server.ts:0",

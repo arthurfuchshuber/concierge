@@ -5,6 +5,7 @@
 // gravação de regra deixa `guest_ai_rule_promoted` em `audit_logs` (autor = a sessão).
 // (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 import { DECISION_COLUMNS, type HumanDecisionRow } from "@/lib/guest-ai-decision";
+import { writeAuditLog } from "@/lib/audit-log.server";
 import { decisionRuleStatement, type RuleScope } from "@/lib/guest-ai-decision-rule";
 import type { LearningCandidateInput } from "@/lib/guest-ai/learning/learning";
 
@@ -41,13 +42,14 @@ export interface ConsolidateDeps {
 
 const RULE_DONE = { property: "neste imóvel", multiple: "nos imóveis escolhidos", city: "em todos da cidade", account: "em toda a conta" } as const;
 
+/**
+ * Trilha da consolidação (M7.5.10): grava pelo SERVICE ROLE (`admin`), depois que a ação já foi autorizada pela
+ * sessão da pessoa. `audit_logs` não aceita INSERT da sessão (RLS só tem SELECT de admin) e o supabase-js devolve
+ * `{ error }` sem lançar: com a sessão, a linha era recusada sempre, em silêncio. Melhor esforço: nunca derruba a ação.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function audit(db: any, userId: string, decisionId: string, action: string, metadata: Record<string, unknown>) {
-  try {
-    await db.from("audit_logs").insert({ user_id: userId, action, entity_type: "guest_ai_human_decision", entity_id: decisionId, metadata });
-  } catch {
-    /* auditoria nunca derruba a ação */
-  }
+async function audit(admin: any, userId: string, decisionId: string, action: string, metadata: Record<string, unknown>) {
+  await writeAuditLog("decisao-humana", { user_id: userId, action, table_name: "guest_ai_human_decision", record_id: decisionId, metadata }, admin);
 }
 
 export async function consolidateDecision(input: ConsolidateInput, deps: ConsolidateDeps): Promise<ConsolidateResponse> {
@@ -64,7 +66,7 @@ export async function consolidateDecision(input: ConsolidateInput, deps: Consoli
   };
 
   if (input.choice === "once") {
-    await audit(db, userId, d.id, "decision_consolidated_once", { kind: d.kind });
+    await audit(deps.admin, userId, d.id, "decision_consolidated_once", { kind: d.kind });
     return { ok: true, message: "Mantido só para esta reserva." };
   }
 
@@ -116,7 +118,7 @@ export async function consolidateDecision(input: ConsolidateInput, deps: Consoli
       }
     }
   }
-  await audit(db, userId, d.id, "guest_ai_rule_promoted", { kind: d.kind, scope, properties: targets.length, learned, pending });
+  await audit(deps.admin, userId, d.id, "guest_ai_rule_promoted", { kind: d.kind, scope, properties: targets.length, learned, pending });
   if (!learned && !pending) {
     await release();
     return { ok: false, message: "Não foi possível salvar a regra (já existe uma igual ou o texto foi recusado)." };

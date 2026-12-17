@@ -9,13 +9,26 @@
 #       falha logo no início, sem escrever nada;
 #     * mexem só no arquivo gerado; mudança só de `GENERATED_AT` é descartada (sem commit vazio nem PR duplicado);
 #     * nunca fazem merge nem publicam nada.
+# M4.P3 (17/12/2026), preparação da proteção da `main` (PR + checks `testes` e `testes-banco` obrigatórios):
+#   - Ramo do Lovable (`lovable-sync` ou `lovable-sync-<data>`, onde o Lovable empurra quando a `main` recusa o push):
+#     roda os testes no HEAD empurrado, com a base de conhecimento regenerada SÓ no espaço de trabalho (nenhum commit
+#     no ramo do Lovable: um commit nosso faria o Lovable abrir outro ramo). O PR ramo -> `main` é aberto por
+#     `lovable-pr.yml` (workflow_run, definição da `main`, sem checkout), nunca aqui.
+#   - Separação de privilégio: todo job que executa código do ramo tem token só de leitura; o commit de regeneração
+#     em PR é feito por um job com escrita que NÃO executa código do PR (só copia o artefato conferido).
+#   - Commit do bot (GITHUB_TOKEN) não dispara execução nova: depois do commit de regeneração no ramo do PR e depois de
+#     abrir/atualizar o PR automático, o bot dispara `workflow_dispatch` deste workflow no ramo (a exceção documentada),
+#     para os checks existirem no último HEAD.
+#   - Execução manual fora da `main`: só testes (o job da `main` fica pulado). Execução manual ou push em ramo do
+#     Lovable confere no fim que o SHA testado ainda é o HEAD do ramo; se não for, falha (o HEAD novo tem a própria
+#     execução).
 # A instalação não usa o package-lock.json: parte dele aponta para o cache privado do Lovable, inacessível fora de lá.
 # Executores hospedados padrão em repositório público: sem custo.
 name: Testes
 
 on:
   push:
-    branches: [main]
+    branches: [main, lovable-sync, "lovable-sync-*"]
   pull_request:
   workflow_dispatch:
 
@@ -30,23 +43,23 @@ env:
   ARQUIVO: src/generated/system-knowledge.ts
 
 jobs:
-  # Pull request: só escreve no ramo do próprio PR (fork: só avisa, o token é de leitura).
+  # Pull request, passo 1 (SEM privilégio): roda o extrator (código do PR) com token só de leitura e entrega o
+  # arquivo regenerado como artefato.
   conhecimento-pr:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
     outputs:
-      sha: ${{ steps.publicar.outputs.sha }}
-    env:
-      MESMO_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      sha: ${{ steps.gerar.outputs.sha }}
+      mudou: ${{ steps.gerar.outputs.mudou }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name }}
-          persist-credentials: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
@@ -54,6 +67,7 @@ jobs:
         id: gerar
         run: |
           set -euo pipefail
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           node scripts/extract-system-knowledge.mjs
           tira() { sed -E '/^export const GENERATED_AT = /d' "$1"; }
           git show "HEAD:$ARQUIVO" > /tmp/versionado.ts
@@ -66,31 +80,70 @@ jobs:
           if [ -n "$(git status --porcelain -- . ":(exclude)$ARQUIVO")" ]; then
             echo "::error::O extrator mexeu em outro arquivo além de $ARQUIVO."; exit 1
           fi
-      - name: Commit no ramo do PR
+      - name: Entregar o arquivo regenerado
+        if: steps.gerar.outputs.mudou == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: conhecimento-regenerado
+          path: src/generated/system-knowledge.ts
+          if-no-files-found: error
+          retention-days: 1
+
+  # Pull request, passo 2 (COM escrita, sem executar código do PR): só ramo do próprio repositório, nunca ramo do
+  # Lovable. Baixa o artefato, confere que é UM arquivo TypeScript no caminho esperado, comita só ele e dispara a
+  # execução manual dos testes no ramo (o push do GITHUB_TOKEN não dispara execução).
+  conhecimento-pr-publicar:
+    needs: conhecimento-pr
+    if: >-
+      github.event_name == 'pull_request' && needs.conhecimento-pr.outputs.mudou == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.ref != 'lovable-sync' && !startsWith(github.event.pull_request.head.ref, 'lovable-sync-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      sha: ${{ steps.publicar.outputs.sha }}
+    env:
+      RAMO: ${{ github.event.pull_request.head.ref }}
+      SHA_TESTADO: ${{ needs.conhecimento-pr.outputs.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: conhecimento-regenerado
+          path: /tmp/regenerado
+      - name: Commit no ramo do PR (só o arquivo gerado)
         id: publicar
         run: |
           set -euo pipefail
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          [ "${{ steps.gerar.outputs.mudou }}" = "true" ] || exit 0
-          if [ "$MESMO_REPO" != "true" ]; then
-            echo "::warning::Pull request de fork: rode \`npm run conhecimento\` e versione $ARQUIVO."; exit 0
-          fi
+          [ "$(git rev-parse HEAD)" = "$SHA_TESTADO" ] || { echo "::error::O ramo andou depois da regeneração; a próxima execução cuida dele."; exit 1; }
+          [ "$(find /tmp/regenerado -type f | wc -l)" = "1" ] && [ -f /tmp/regenerado/system-knowledge.ts ] \
+            || { echo "::error::Artefato inesperado."; exit 1; }
+          cp /tmp/regenerado/system-knowledge.ts "$ARQUIVO"
+          [ "$(git status --porcelain | wc -l)" = "1" ] || { echo "::error::Mudança fora de $ARQUIVO."; exit 1; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$ARQUIVO"
+          git add -- "$ARQUIVO"
           git commit -m "chore(conhecimento): regenera $ARQUIVO a partir das fontes"
-          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+          git push origin "HEAD:refs/heads/$RAMO"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          gh workflow run testes.yml --repo "${{ github.repository }}" --ref "$RAMO"
 
   # Push na main ou execução manual na main: proposta por pull request, nunca commit direto.
   conhecimento-main:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
-      issues: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       RAMO_AUTO: automacao/conhecimento-sistema
@@ -138,47 +191,74 @@ jobs:
             "Só este arquivo muda. Revise e faça o merge; nada é mergeado nem publicado sozinho." > /tmp/corpo.md
           if gh pr view "$RAMO_AUTO" --json state --jq .state 2>/dev/null | grep -q OPEN; then
             gh pr edit "$RAMO_AUTO" --body-file /tmp/corpo.md
-          elif ! gh pr create --base "${{ github.event.repository.default_branch }}" --head "$RAMO_AUTO" \
+          elif ! gh pr create --base main --head "$RAMO_AUTO" \
                  --title "Base de conhecimento do Assistente regenerada" --body-file /tmp/corpo.md; then
-            gh issue create --title "Base de conhecimento do Assistente: regeneração no ramo $RAMO_AUTO" --body-file /tmp/corpo.md
+            echo "::error::Não foi possível abrir o PR automático. Ligue em Settings > Actions > General > Workflow permissions a opção 'Allow GitHub Actions to create and approve pull requests'."
+            exit 1
           fi
+          # PR aberto pelo bot não dispara execução: os checks do HEAD do ramo vêm desta execução manual.
+          gh workflow run testes.yml --repo "${{ github.repository }}" --ref "$RAMO_AUTO"
 
   testes:
-    needs: [conhecimento-pr, conhecimento-main]
+    needs: [conhecimento-pr, conhecimento-pr-publicar, conhecimento-main]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      RAMO_TESTADO: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ needs.conhecimento-pr.outputs.sha || github.sha }}
+          ref: ${{ needs.conhecimento-pr-publicar.outputs.sha || needs.conhecimento-pr.outputs.sha || github.sha }}
           repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+      - name: SHA testado
+        run: echo "Testando $(git rev-parse HEAD) (ramo $RAMO_TESTADO, evento ${{ github.event_name }})."
+      - name: Base de conhecimento regenerada só no espaço de trabalho (ramo do Lovable)
+        if: startsWith(env.RAMO_TESTADO, 'lovable-sync')
+        run: node scripts/extract-system-knowledge.mjs
       - name: Instalar dependências
         run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
       - name: Suíte inteira
         run: npx vitest run
+      - name: O SHA testado ainda é o HEAD do ramo
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main')
+        run: |
+          set -euo pipefail
+          testado=$(git rev-parse HEAD)
+          atual=$(git ls-remote "https://github.com/${{ github.repository }}.git" "refs/heads/$RAMO_TESTADO" | cut -f1)
+          echo "SHA testado: $testado; HEAD atual de $RAMO_TESTADO: $atual"
+          if [ "$atual" != "$testado" ]; then
+            echo "::error::O ramo andou durante a execução; este resultado não vale para o HEAD atual (ele tem a própria execução)."
+            exit 1
+          fi
 
   testes-banco:
-    needs: [conhecimento-pr, conhecimento-main]
+    needs: [conhecimento-pr, conhecimento-pr-publicar, conhecimento-main]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     # fixo no 24.04: o ubuntu-latest passou a ser o 26.04, que não tem o pacote postgresql-16
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
+      RAMO_TESTADO: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ needs.conhecimento-pr.outputs.sha || github.sha }}
+          ref: ${{ needs.conhecimento-pr-publicar.outputs.sha || needs.conhecimento-pr.outputs.sha || github.sha }}
           repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+      - name: SHA testado
+        run: echo "Testando $(git rev-parse HEAD) (ramo $RAMO_TESTADO, evento ${{ github.event_name }})."
+      - name: Base de conhecimento regenerada só no espaço de trabalho (ramo do Lovable)
+        if: startsWith(env.RAMO_TESTADO, 'lovable-sync')
+        run: node scripts/extract-system-knowledge.mjs
       - name: Preparar o PostgreSQL 16
         run: |
           set -euo pipefail
@@ -191,3 +271,14 @@ jobs:
         run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
       - name: Suíte com Postgres real
         run: npx vitest run -c vitest.db.config.ts
+      - name: O SHA testado ainda é o HEAD do ramo
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main')
+        run: |
+          set -euo pipefail
+          testado=$(git rev-parse HEAD)
+          atual=$(git ls-remote "https://github.com/${{ github.repository }}.git" "refs/heads/$RAMO_TESTADO" | cut -f1)
+          echo "SHA testado: $testado; HEAD atual de $RAMO_TESTADO: $atual"
+          if [ "$atual" != "$testado" ]; then
+            echo "::error::O ramo andou durante a execução; este resultado não vale para o HEAD atual (ele tem a própria execução)."
+            exit 1
+          fi
