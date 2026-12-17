@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T12:57:21.124Z";
+export const GENERATED_AT = "2026-12-17T13:04:35.745Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4504,6 +4504,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-mapping.server.ts",
     "audience": [],
     "content_hash": "cbba110214d3be7828b0bea9cc959efa"
+  },
+  {
+    "doc_key": "rule:loadAllowedImageOwners",
+    "kind": "rule",
+    "title": "Regra — loadAllowedImageOwners",
+    "content": "Pastas (ids de usuário) que podem guardar fotos do imóvel: membros ATIVOS da conta do dono atual.\nO dono é somado pelo resolvedor; aqui NÃO entra. Imóvel inexistente → lista vazia. Erro → lança.",
+    "source_path": "src/lib/images/property-image-ports.server.ts",
+    "audience": [],
+    "content_hash": "5e794f88f56caf5b40884f77e6ba1757"
   },
   {
     "doc_key": "rule:loadDecisionRow",
@@ -11452,6 +11461,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ical-blocks.server.ts",
     "audience": [],
     "content_hash": "ec058cac913865a09fce1f4479d96bf5"
+  },
+  {
+    "doc_key": "rule:src/lib/images/property-image-ports.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-image-ports.server.ts",
+    "content": "H5.2 Onda 1 — PR 1A: portas concretas do resolvedor central de imagens (`property-image-resolver.server.ts`).\n\nSó servidor. Nenhum leitor usa este módulo ainda: ele só entrega as portas reais, com o cliente de banco\ninjetado, para que os leitores das próximas ondas as liguem um por vez.\n\nRegras (contrato rev 2.4 e desenho da Onda 1):\n- toda porta lança em erro (o resolvedor transforma em `null`, nunca em URL crua);\n- `allowedImageOwners` recebe SÓ o id do imóvel, lê o dono por conta própria e devolve apenas membros\n com `status = 'active'` da conta DESSE dono; não guarda nada entre chamadas.",
+    "source_path": "src/lib/images/property-image-ports.server.ts",
+    "audience": [],
+    "content_hash": "bcd40d037f14a5f508034b6effe77ecf"
   },
   {
     "doc_key": "rule:src/lib/listing-writeback.ts:2183",
