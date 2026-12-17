@@ -5,20 +5,20 @@ describe("resolveReservationIdentity", () => {
   it("API reservation: name is never used as code", () => {
     const r = resolveReservationIdentity({
       source: "channex",
-      guest_hint: "José Kauê Bunde Martins",
-      guest_contacts: { code: "HMHA3MYK4E", names: ["José Kauê Bunde Martins"], phones: ["5547991333980"] },
+      guest_hint: "José Exemplo Teste Martins",
+      guest_contacts: { code: "HMTESTE002", names: ["José Exemplo Teste Martins"], phones: ["5547999990077"] },
       occupancy: { adults: 2, children: 0, infants: 0 },
       ota_name: "AirBNB",
     });
-    expect(r.guestName).toBe("José Kauê Bunde Martins");
-    expect(r.reservationCode).toBe("HMHA3MYK4E");
-    expect(r.guestPhone).toBe("+5547991333980");
+    expect(r.guestName).toBe("José Exemplo Teste Martins");
+    expect(r.reservationCode).toBe("HMTESTE002");
+    expect(r.guestPhone).toBe("+5547999990077");
     expect(r.channel).toBe("Airbnb");
     expect(r.adults).toBe(2);
   });
   it("iCal reservation: hint is the code, no name", () => {
-    const r = resolveReservationIdentity({ source: "airbnb", guest_hint: "HMFKFBK9TC" });
-    expect(r.reservationCode).toBe("HMFKFBK9TC");
+    const r = resolveReservationIdentity({ source: "airbnb", guest_hint: "HMTESTE003" });
+    expect(r.reservationCode).toBe("HMTESTE003");
     expect(r.guestName).toBeNull();
   });
 

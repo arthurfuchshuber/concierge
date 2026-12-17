@@ -48,7 +48,7 @@ describe("extração da rajada (determinística)", () => {
   it("o cartão lista os dois pedidos com precisão", () => {
     const q = buildDecisionQuestion({
       kind: "operational_concession",
-      guestName: "Clarisse Stuckert",
+      guestName: "Clarisse Exemplo",
       time: null,
       officialCheckout: "11:00",
       officialCheckin: "15:00",
@@ -93,7 +93,7 @@ function fakeDb(rows: Rows, rpc: (fn: string, args: Record<string, unknown>) => 
   return { db, calls };
 }
 const ROWS = (): Rows => ({
-  property_chat_conversations: [{ id: "c1", property_id: "p1", guest_name: "Clarisse Stuckert", reservation_id: null }],
+  property_chat_conversations: [{ id: "c1", property_id: "p1", guest_name: "Clarisse Exemplo", reservation_id: null }],
   properties: [{ id: "p1", name: "Studio 105", owner_id: "t1", checkout_time: "11:00", checkin_time: "15:00" }],
   // ordem decrescente (como a consulta pede): mais nova primeiro; a resposta da IA/equipe encerra a rajada
   property_chat_messages: [

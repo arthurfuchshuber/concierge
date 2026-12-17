@@ -9,8 +9,8 @@ describe("channex entity sync", () => {
     expect(listingTitle("Conforto no centro de Foz - 3 Quartos")).toBe("Conforto no centro de Foz - 3 Quartos");
   });
   it("nomeia o quarto como [Nome interno] - [Título do anúncio]", () => {
-    expect(roomTypeName("45998276006 Arthur Tenório · Casa Charmosa Próx. a Avenida das Cataratas")).toBe(
-      "45998276006 Arthur Tenório - Casa Charmosa Próx. a Avenida das Cataratas",
+    expect(roomTypeName("45999990006 Arthur Exemplo · Casa Charmosa Próx. a Avenida das Cataratas")).toBe(
+      "45999990006 Arthur Exemplo - Casa Charmosa Próx. a Avenida das Cataratas",
     );
     expect(roomTypeName("Conforto no centro de Foz - 3 Quartos")).toBe("Conforto no centro de Foz - 3 Quartos");
   });
@@ -22,11 +22,11 @@ describe("channex entity sync", () => {
 
 import { namingFor } from "./channex-entity-sync.server";
 describe("namingFor", () => {
-  const raw = "45998276006 Arthur Tenório · Casa Charmosa Próx. a Avenida das Cataratas";
+  const raw = "45999990006 Arthur Exemplo · Casa Charmosa Próx. a Avenida das Cataratas";
   it("propriedade exclusiva: propriedade = nome interno, quarto = título público", () => {
-    expect(namingFor(raw, true)).toEqual({ property: "45998276006 Arthur Tenório", room: "Casa Charmosa Próx. a Avenida das Cataratas" });
+    expect(namingFor(raw, true)).toEqual({ property: "45999990006 Arthur Exemplo", room: "Casa Charmosa Próx. a Avenida das Cataratas" });
   });
   it("propriedade compartilhada: não renomeia propriedade, quarto composto", () => {
-    expect(namingFor(raw, false)).toEqual({ property: null, room: "45998276006 Arthur Tenório - Casa Charmosa Próx. a Avenida das Cataratas" });
+    expect(namingFor(raw, false)).toEqual({ property: null, room: "45999990006 Arthur Exemplo - Casa Charmosa Próx. a Avenida das Cataratas" });
   });
 });

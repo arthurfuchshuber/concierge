@@ -1,4 +1,5 @@
-// Estrutura reduzida das páginas oficiais em markdown, como conferidas em 29/11/2026. Os modelos "example-*" são
+// Estrutura reduzida das páginas oficiais em markdown, como conferidas em 29/11/2026 (Google em Markdoc) e em
+// 17/12/2026 (Google em HTML, leiaute atual: é o padrão; `layout: "markdoc"` gera o antigo). Os modelos "example-*" são
 // fictícios (só exercitam a vizinhança); as linhas do Gemini 3.8 Flash, do Gemini Embedding 2 e do GPT-6 Astra
 // reproduzem as tabelas oficiais.
 const row = (label: string, free: string, paid: string) =>
@@ -25,7 +26,7 @@ export const FLASH_DATED: FlashPrices = {
 
 export function googleMarkdown(
   flash: FlashPrices = FLASH_DATED,
-  opts: { embedding?: string; flashTabs?: string[]; paidHeader?: boolean } = {},
+  opts: { embedding?: string; flashTabs?: string[]; paidHeader?: boolean; layout?: "html" | "markdoc" } = {},
 ): string {
   const std = (free: string, p: FlashPrices) => [
     row("Input price", free, p.input),
@@ -56,9 +57,42 @@ export function googleMarkdown(
   md += `## Gemini 3.8 Flash TTS  {% id="gemini-3.8-flash-tts" %}\n\n{% tabs %}\n${tab("Standard", [row("Input price", "Not available", "$77")])}{% /tabs %}\n\n`;
   md += `## Gemini Embedding 2  {% id="gemini-embedding-2" %}\n\n{% tabs %}\n${tab("Standard", [row("Text input price", "Free of charge", opts.embedding ?? "$0.20"), row("Image input price", "Free of charge", "$0.45 ($0.00012 per image)")])}\n${tab("Batch", [row("Text input price", "Not available", "$0.10")])}{% /tabs %}\n\n`;
   md += `## Pricing for tools\n\nTexto sem tabela de modelo.\n`;
-  return opts.paidHeader === false
-    ? md.replaceAll("Paid Tier, per 1M tokens in USD", "Paid Tier, per 1K tokens in USD")
-    : md;
+  const out =
+    opts.paidHeader === false ? md.replaceAll("Paid Tier, per 1M tokens in USD", "Paid Tier, per 1K tokens in USD") : md;
+  return opts.layout === "markdoc" ? out : googleHtmlLayout(out);
+}
+
+/**
+ * Converte a página reduzida do leiaute Markdoc para o leiaute HTML que o Google publica desde 15/12/2026:
+ * `{#id}` no título, o nome da aba numa linha solta antes da tabela, e tabela HTML (a 1ª linha do corpo em `<th>`,
+ * como na página real; quebras de linha da célula com dois espaços no fim).
+ */
+function googleHtmlLayout(md: string): string {
+  const cell = (tag: "th" | "td", c: string) =>
+    `<${tag}>\n\n${c.replace(/\{% sup %\}([\s\S]*?)\{% \/sup %\}/g, "<sup>$1</sup>")}\n\n</${tag}>`;
+  const htmlTable = (body: string) => {
+    const rows = body
+      .split(/^\s*---\s*$/m)
+      .map((row) => {
+        const cells: string[] = [];
+        for (const raw of row.split("\n")) {
+          const line = raw.trim();
+          if (!line) continue;
+          if (line.startsWith("* ")) cells.push(line.slice(2).trim());
+          else if (cells.length) cells[cells.length - 1] += `   \n${line}`;
+        }
+        return cells;
+      })
+      .filter((c) => c.length > 0);
+    const [head, ...rest] = rows;
+    const tr = (tag: "th" | "td", cells: string[]) => `<tr>\n${cells.map((c) => cell(tag, c)).join("\n")}\n</tr>`;
+    return `<table>\n<thead>\n${tr("th", head!)}\n</thead>\n<tbody>\n${rest.map((r, i) => tr(i === 0 ? "th" : "td", r)).join("\n")}\n</tbody>\n</table>`;
+  };
+  return md
+    .replace(/^(## .*?)\s*\{% id="([^"]+)" %\}\s*$/gm, "$1 {#$2}")
+    .replace(/\{% tab title="([^"]+)" %\}\s*\{% table %\}([\s\S]*?)\{% \/table %\}\s*\{% \/tab %\}/g, (_m, t: string, b: string) => `${t}\n\n${htmlTable(b)}\n`)
+    .replace(/\{% \/?(tabs|two-column-layout) %\}\n?/g, "")
+    .replace(/\{% hr \/%\}\n?/g, "");
 }
 
 export function openAiMarkdown(

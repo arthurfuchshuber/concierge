@@ -16,8 +16,8 @@ const CLARISSE: StayReservationRow = {
   checkout_date: "2026-11-23",
   source: "channex",
   status: "confirmed",
-  guest_hint: "Clarisse Stuckert",
-  guest_contacts: { names: ["Clarisse Stuckert"], ota_thread_id: "2703324258", code: "HMJBBHF9ZQ" },
+  guest_hint: "Clarisse Exemplo",
+  guest_contacts: { names: ["Clarisse Exemplo"], ota_thread_id: "1000000001", code: "HMTESTE001" },
   occupancy: { adults: 4, children: 0 },
 };
 const OTHER: StayReservationRow = { ...CLARISSE, id: "res-x", checkin_date: "2026-11-12", checkout_date: "2026-11-18", guest_hint: "Carlos", guest_contacts: { names: ["Carlos"], ota_thread_id: "1" } };
@@ -28,9 +28,9 @@ describe("reserva da conversa", () => {
     expect(hit?.id).toBe("res-clarisse");
   });
   it("sem vínculo: thread do Airbnb, depois nome único; nome ambíguo ou ausente ⇒ nada", () => {
-    expect(pickConversationReservation({ property_id: "p105", guest_session_id: "airbnb:2703324258", guest_name: "Clarisse" }, [OTHER, CLARISSE], "2026-11-11")?.id).toBe("res-clarisse");
-    expect(pickConversationReservation({ property_id: "p105", guest_session_id: "g", guest_name: "Clarisse Stuckert" }, [OTHER, CLARISSE], "2026-11-11")?.id).toBe("res-clarisse");
-    expect(pickConversationReservation({ property_id: "p105", guest_session_id: "g", guest_name: "Clarisse Stuckert" }, [CLARISSE, { ...CLARISSE, id: "dup" }], "2026-11-11")).toBeNull();
+    expect(pickConversationReservation({ property_id: "p105", guest_session_id: "airbnb:1000000001", guest_name: "Clarisse" }, [OTHER, CLARISSE], "2026-11-11")?.id).toBe("res-clarisse");
+    expect(pickConversationReservation({ property_id: "p105", guest_session_id: "g", guest_name: "Clarisse Exemplo" }, [OTHER, CLARISSE], "2026-11-11")?.id).toBe("res-clarisse");
+    expect(pickConversationReservation({ property_id: "p105", guest_session_id: "g", guest_name: "Clarisse Exemplo" }, [CLARISSE, { ...CLARISSE, id: "dup" }], "2026-11-11")).toBeNull();
     expect(pickConversationReservation({ property_id: "p105", guest_session_id: "g", guest_name: null }, [CLARISSE], "2026-11-11")).toBeNull();
   });
   it("não cruza imóvel: vínculo de outro imóvel é ignorado", () => {
@@ -41,7 +41,7 @@ describe("reserva da conversa", () => {
 describe("cabeçalho com os dados da reserva", () => {
   const view = buildStayView({ detail: null, res: stayMatchFromReservation(CLARISSE), viewers: 0 });
   it("período, noites, hóspedes e código corretos; nunca 'Consulta'", () => {
-    expect(view).toMatchObject({ kind: "reservation", checkin: "2026-11-19", checkout: "2026-11-23", nights: 4, guests: 4, code: "HMJBBHF9ZQ" });
+    expect(view).toMatchObject({ kind: "reservation", checkin: "2026-11-19", checkout: "2026-11-23", nights: 4, guests: 4, code: "HMTESTE001" });
     expect(view.tagLabel).not.toBe("Consulta");
   });
   it("cancelada continua cancelada; o código do guia (quando há) prevalece sobre o da reserva", () => {

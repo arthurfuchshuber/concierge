@@ -8,18 +8,18 @@ const line1 = (body: string) => body.split("\n")[0]!;
 
 describe("pushes de reserva — formato", () => {
   it("Nova Reserva: título, imóvel em 34 caracteres, hóspede • datas • valor, tag e destino", () => {
-    const p = bookingPush(LONG, { kind: "new", reservationId: "r1", guest: "Vivianne Simões", checkin: "2026-12-04", checkout: "2026-12-06", amount: 544.7, currency: "BRL" });
+    const p = bookingPush(LONG, { kind: "new", reservationId: "r1", guest: "Viviane Exemplo", checkin: "2026-12-04", checkout: "2026-12-06", amount: 544.7, currency: "BRL" });
     expect(p.title).toBe("Nova Reserva no Airbnb");
     expect(line1(p.body).length).toBeLessThanOrEqual(PUSH_LINE_MAX);
     expect(line1(p.body).endsWith("…")).toBe(true);
-    expect(p.body.split("\n")[1]).toBe("Hóspede: Vivianne Simões • 4–6 de dez. • R$ 544,70");
+    expect(p.body.split("\n")[1]).toBe("Hóspede: Viviane Exemplo • 4–6 de dez. • R$ 544,70");
     expect(p.data).toEqual({ url: "/admin/dashboard?janela=checkins", tag: "booking:new:r1" });
   });
   it("Pedido Pendente: aguarda aprovação, abre a conversa", () => {
-    const p = bookingPush("Suíte", { kind: "request", code: "HM4JNBSP3K", conversationId: "c1", guest: "Marcelo", checkin: "2026-12-09", checkout: "2026-12-11" });
+    const p = bookingPush("Suíte", { kind: "request", code: "HMTESTE006", conversationId: "c1", guest: "Marcelo", checkin: "2026-12-09", checkout: "2026-12-11" });
     expect(p.title).toBe("Pedido de Reserva Pendente");
     expect(p.body).toBe("Suíte\nMarcelo • 9–11 de dez. • Aguarda aprovação");
-    expect(p.data).toEqual({ url: "/admin/atendimento?conv=c1", tag: "booking:request:HM4JNBSP3K", conversationId: "c1" });
+    expect(p.data).toEqual({ url: "/admin/atendimento?conv=c1", tag: "booking:request:HMTESTE006", conversationId: "c1" });
   });
   it("Pedido Aceito e Recusado", () => {
     const a = bookingPush("Suíte", { kind: "accepted", code: "X", guest: "Marcelo", checkin: "2026-12-09", checkout: "2026-12-11" });

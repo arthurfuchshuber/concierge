@@ -7,7 +7,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/hooks/useImpersonation", () => ({ useImpersonation: () => ({ impersonation: null }) }));
 vi.mock("@/lib/cleaning-assign.functions", () => ({
   getCleaningProviderBoard: async () => ({
-    providers: [{ id: "e", name: "Esther Villar", avatarUrl: null }],
+    providers: [{ id: "e", name: "Esther Exemplo", avatarUrl: null }],
     defaults: { p1: "e" } as Record<string, string>,
     assigned: {} as Record<string, string>,
   }),
@@ -25,9 +25,9 @@ afterEach(cleanup);
 describe("CleaningProviderAvatar — moldura editável padrão", () => {
   it('look="raised": iniciais justas na mesma moldura do valor, sem lápis nem padding extra', async () => {
     wrap(<CleaningProviderAvatar propertyId="p1" logId={LOG} reservationId={null} look="raised" />);
-    const btn = await screen.findByRole("button", { name: "Responsável: Esther Villar. Trocar" });
+    const btn = await screen.findByRole("button", { name: "Responsável: Esther Exemplo. Trocar" });
     expect(btn.className).toBe(EDIT_BTN);
-    expect(btn.textContent).toBe("EV");
+    expect(btn.textContent).toBe("EE");
     expect(btn.querySelector("svg")).toBeNull();
     const face = btn.querySelector("span[title]") as HTMLElement;
     expect(face.style.paddingInline).toBe("");
@@ -43,10 +43,10 @@ describe("CleaningProviderAvatar — moldura editável padrão", () => {
 
   it("rowStyle (card do Kanban): nome do prestador dentro da moldura, com reticências", async () => {
     wrap(<CleaningProviderAvatar propertyId="p1" logId={LOG} reservationId={null} rowStyle />);
-    const btn = await screen.findByRole("button", { name: "Responsável: Esther Villar. Trocar" });
+    const btn = await screen.findByRole("button", { name: "Responsável: Esther Exemplo. Trocar" });
     expect(btn.className).toContain(EDIT_BTN);
     expect(btn.className).toContain("min-w-0");
-    expect(btn.textContent).toBe("Esther Villar");
+    expect(btn.textContent).toBe("Esther Exemplo");
     expect(btn.querySelector(".truncate")).not.toBeNull();
     expect(btn.querySelector("svg")).toBeNull();
   });

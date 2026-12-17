@@ -672,7 +672,7 @@ export function ReimportWindow({
   );
   const all = inv.data?.listings ?? [];
   const term = q.trim().toLowerCase();
-  // Título do Airbnb com prefixo interno ("21980332542 Alexandre Andrade · Studio…"): o nome do imóvel é o
+  // Título do Airbnb com prefixo interno ("21999990542 Alexandre Exemplo · Studio…"): o nome do imóvel é o
   // destaque e o prefixo vira texto secundário — nunca o contrário (antes vários anúncios pareciam iguais).
   // O proprietário só aparece nos já importados; um anúncio novo ainda não pertence a ninguém da conta.
   const rows = all

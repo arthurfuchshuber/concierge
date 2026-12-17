@@ -80,7 +80,7 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 | 6 | Incidentes registrados | M7.5 | G+O | em andamento | M7.5.1, .3, .4 e .5 executados; late checkout do caso L. conferido sem defeito (decisão humana com 1 clique). Seguem M7.5.10, .2, .6–.9 |
 | 7 | Fatos comerciais nas duas IAs | M3.39, M3.46-X, M7.6 | G+O | parcial | Auditoria do writeback, contratos `listing.*.v1`, consumo |
 | 8 | Danos e preços no Painel | 7.2.5, 7.2.6 | O | não iniciado | Depois da Trilha C |
-| 9 | Trilha A: fechamento da H3-b | H3-b.COL | — | em andamento | E0–E3 concluídas; falta a coleta controlada em produção (autorização do titular) |
+| 9 | Trilha A: fechamento da H3-b | H3-b | — | homologado | Encerrada em 17/12 (COL feita, sem defeito material, com ressalvas). E4–E6 em backlog |
 | 10 | Arquitetura conversacional e autonomia | F3, F4 | G+O | não iniciado | Pode começar em paralelo à M7.5 |
 | 11 | Produto SaaS 360° | P1–P10 | — | ver seção 6 | Decisões do titular |
 
@@ -221,7 +221,7 @@ Nomes oficiais do Escopo Mestre de 12/12 [30.28]. Status do grupo: `parcial`.
 | H1 | Hardening 1 | — | homologado | PR #292, `44d254c` |
 | H2 | Hardening 2 | — | parcial | PR #294. R3 executado. R1 residual. F4-02 decisão pendente |
 | H3-a | Hardening 3-a | — | homologado | PR #297, `5cadf37` |
-| H3-b | Coleta SQL com máscara de segredos (R10) | — | em andamento | Ver o detalhe da Trilha A abaixo |
+| H3-b | Coleta SQL com máscara de segredos (R10) | — | homologado | Depende de E1, E2, E3 e COL. PR #444 `868bddcbc21d9d8c202770b45ac37a408f1440ae`; COL-0 e COL-1 em 17/12 00:40–00:44 UTC (relatório do titular, não conferido independentemente). Ver o detalhe da Trilha A abaixo |
 | H3-c | Datas do guia exigem `operation_edit` (D-H3-5) | — | não iniciado | [11.9] |
 | H4–H6 | Hardening complementar | — | não iniciado | Escopo ainda não recuperado [32.12] |
 | A1 | Auditoria 1 | — | executado | PR #317 |
@@ -247,13 +247,15 @@ Depois da coleta, E4–E6 vão para `backlog`, sem gates novos, salvo defeito ma
 
 Ressalvas mantidas após a E3 (16/12): a duplicidade de anotações continua sendo violação de contrato e não pode gerar avaliação positiva de G6; o mutante M28 segue equivalente com ressalva de rastreabilidade da prova; os testes da E3 foram autorais, não independentes; a homologação da E3 não autoriza a coleta em produção.
 
+Fechamento da H3-b (17/12, parecer do GPT: sem defeito material, com ressalvas): ficam preservadas a R7, a duplicidade, o M28, o caráter autoral dos testes da E3, o falso positivo `b64_40`, as 2 diferenças R9 × R10 (famílias U e R5) e o achado F-COL-1. O fechamento da H3-b não autoriza H3-c, H4–H6, migrations, novas execuções em produção nem secrets. A saída integral da coleta não vai ao GitHub (repositório público): só contagens, hashes e classes.
+
 | Id | Item | Status | Evidência |
 |---|---|---|---|
 | H3-b.E1 | Lexer + portões em sombra | executado | Integração na `main`, em `tools/h3b-coleta/` |
 | H3-b.E2 | Anotação `sb2_anot` (L1, L2.1–L2.13, ALIN) | executado | Integração na `main`. R7 fica como ressalva formal |
 | H3-b.E3 | Decisão E3 em sombra | homologado | PR #439 mergeado por squash `b22c74f6ff640a26750bb59b67ba20f7a85de3c6`; implementação `af38f45f7887550d490139c1075ee10cbf61e3e1`; evidências `de6e7ae3b0bf2c70e2071a9ccf8d1eef5719e1a6` em `auditoria/h3b-r10-e3-impl/` (fora da `main`); homologação do titular em 16/12 22:59:50 UTC. G4 e G5 encerrados. Não reabrir E1–E3 sem defeito material concreto |
-| H3-b.COL | Coleta controlada em produção | não iniciado | Próxima etapa formal. E3 homologada; autorização específica do titular (ambiente, alvo, janela e limites) ainda não concedida. Só leitura. Preparar procedimento, limites, critérios de interrupção e evidências antes da execução |
-| H3-b.E4–E6 | Integração final e etapas seguintes | backlog | Desenho da E4 guardado; critério de suficiência de 16/12. Depende da H3-b.COL. Ficam em backlog sem gates novos, salvo defeito material demonstrado; se ativadas, no menor escopo tecnicamente suficiente, sem reabrir E1–E3 |
+| H3-b.COL | Coleta controlada em produção | homologado | Autorizada pelo titular (16/12 23:23 UTC; editor SQL do Lovable; 17/12 00:40 UTC para a revisão 9.1). Revisão 9.1 da R9 no PR #444 `868bddcbc21d9d8c202770b45ac37a408f1440ae` (tolera `public.reservation_events` ausente). COL-0 passou por inteiro; COL-1 concluída: 8 execuções únicas, 0 erros, só saída agregada. Ressalvas: falso positivo `b64_40` na Q6 do bloco 2 da R9; 2 diferenças R9 × regras do R10 nas famílias U e R5, sem vazamento constatado; tabela `reservation_events` ausente em produção, classificada como F-COL-1 de produto. Não reabrir a coleta sem defeito material concreto |
+| H3-b.E4–E6 | Integração final e etapas seguintes | backlog | Desenho da E4 guardado; critério de suficiência de 16/12. Depende da H3-b. Reativação só com defeito material demonstrado, no menor escopo tecnicamente suficiente; não reabrir E1–E3 nem a COL por diferenças já classificadas como ressalva |
 
 ### M5 — Auditoria e rastreabilidade
 
