@@ -1120,6 +1120,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     const decision = bookingNoteSilence(reconcileDecision(modelDecision, reconcileContext), {
       bookedMinutesAgo: ctx.guest.phase === "pre_stay" ? ctx.guest.stay?.bookedMinutesAgo : null,
       history,
+      phase: ctx.guest.phase ?? null,
     });
     const sig0 = decisionSignals(decision);
     summary = {

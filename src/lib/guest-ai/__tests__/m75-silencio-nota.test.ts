@@ -108,8 +108,32 @@ describe("M7.5.1 · nota da reserva silencia sem depender do rótulo do modelo",
     expect(run(hist(P1), over as Partial<ModelDecision>)).toBe("answer");
   });
 
-  it("fora da janela da reserva recém-feita nada muda", () => {
-    expect(run(hist(P1), {}, null)).toBe("answer");
+  it("janela: 0 a 180 min elegível; fora, negativo, NaN, infinito ou ausente ⇒ responde", () => {
+    expect(run(hist(P1), {}, 0)).toBe("silence");
+    expect(run(hist(P1), {}, 180)).toBe("silence");
+    for (const m of [180.5, 181, 600, -1, Number.NaN, Number.POSITIVE_INFINITY, null]) expect(run(hist(P1), {}, m)).toBe("answer");
+  });
+
+  it("fase: só pre_stay; in_stay, post_stay ou fase nula ⇒ responde", () => {
+    const h = hist(P1);
+    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 5, history: h, phase: "pre_stay" }).strategy).toBe("silence");
+    for (const phase of ["in_stay", "post_stay", "inquiry", null]) {
+      expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 5, history: h, phase }).strategy).toBe("answer");
+    }
+  });
+
+  it.each([
+    "Quem vai nos receber",
+    "Por que precisamos enviar os documentos",
+    "Aonde devemos ir",
+    "Quanto fica a diária",
+    "De quem é o contato",
+    "Cadê o endereço",
+    "O que tem perto",
+  ])("pergunta sem ponto não silencia (com e sem ?): %j", (t) => {
+    expect(run(hist(t))).toBe("answer");
+    expect(run(hist(t + "?"))).toBe("answer");
+    expect(run(hist(t), { intents: ["acknowledgment"] })).toBe("answer");
   });
 
   it("peça pura", () => {

@@ -25,6 +25,9 @@ import { normalizeText } from "@/lib/guest-ai/ops/lexical";
  * mídia e sem nenhum marcador léxico de pedido, alteração, problema, emergência, credencial ou pergunta sem ponto
  * (lista conservadora abaixo; na dúvida, responde).
  */
+/** Janela da reserva recém-feita (as 3 primeiras horas). */
+export const BOOKING_NOTE_WINDOW_MINUTES = 180;
+
 const MODEL_BLOCKING_INTENTS = new Set(["operational_request", "problem_report", "emergency", "formal_change_request"]);
 
 const W = (words: string[]) => new RegExp(`(?:^|[^a-z0-9'])(?:${words.join("|")})(?=$|[^a-z0-9'])`);
@@ -66,6 +69,14 @@ export const BOOKING_NOTE_BLOCKERS = W([
   "que horas",
   "quant[oa]s?",
   "sera que",
+  "quem",
+  "de quem",
+  "aonde",
+  "por que",
+  "pra que",
+  "o que",
+  "cade",
+  "qual(?:is)?",
   // alteração / o que muda as condições
   "alter[a-z]*",
   "mud[a-z]*",
@@ -150,9 +161,13 @@ function currentGuestEntries(history: HistoryResult) {
 
 export function bookingNoteSilence(
   d: ModelDecision,
-  p: { bookedMinutesAgo: number | null | undefined; history: HistoryResult },
+  p: { bookedMinutesAgo: number | null | undefined; history: HistoryResult; phase?: string | null },
 ): ModelDecision {
-  if (typeof p.bookedMinutesAgo !== "number") return d;
+  // a janela já vem recortada do construtor do contexto (builder.server.ts: 0..180 min) e só em pre_stay
+  // (turn-chain.ts); a trava repete o limite aqui para não depender só do chamador (parecer do GPT, M7.5.1)
+  if (p.phase !== undefined && p.phase !== "pre_stay") return d;
+  const m = p.bookedMinutesAgo;
+  if (typeof m !== "number" || !Number.isFinite(m) || m < 0 || m > BOOKING_NOTE_WINDOW_MINUTES) return d;
   // contrato sem `shouldReply` (v1) não admite silêncio
   if (d.shouldReply === undefined || d.strategy === "silence" || d.reply.trim().length === 0) return d;
   const sig = decisionSignals(d);
