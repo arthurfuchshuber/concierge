@@ -545,7 +545,7 @@ Regras que valem para toda ação:
 | `setCleaningConcludedAt` | escrita | `cleanings:write` | Corrige a data e a hora da conclusão da limpeza |
 | `reopenManualCleaning` | escrita | `cleanings:write` | Reabre uma limpeza manual concluída |
 | `attachCleaningRecord` | escrita | `cleanings:write` + `records:write` | Anexa foto ou vídeo a uma limpeza |
-| `getManualCleaningOptions` | leitura | `cleanings:read` | Imóveis, prestadores e reservas para criar uma limpeza (conta inteira) |
+| `getManualCleaningOptions` | leitura | `cleanings:read` | Imóveis, prestadores e reservas para criar uma limpeza (conta inteira). Não traz mais a foto (`photoUrl` removido em 17/12/2026): a foto vem de `getPropertyCovers`, que exige `properties:read` |
 
 ### Pendências
 
