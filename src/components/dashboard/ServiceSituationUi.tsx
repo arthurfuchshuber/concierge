@@ -37,6 +37,7 @@ import {
   type ServiceSituation,
 } from "@/lib/service-situations";
 import { getNewRecordOptions, type RecordCategory } from "@/lib/reservation-records.functions";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { armarSituacao, desarmarSituacao } from "@/lib/offline/situation-outbox";
 import { markDialogHandoff } from "@/lib/global-overlay-store";
 import { useImpersonation } from "@/hooks/useImpersonation";
@@ -652,7 +653,7 @@ export function NewServiceButton() {
  * "Nova situação" de sempre — mídias, título, descrição, ditado e fila de envio
  * em segundo plano são os mesmos.
  */
-function ServiceRecordTrail({
+export function ServiceRecordTrail({
   situation,
   ownerId,
   onClose,
@@ -691,6 +692,19 @@ function ServiceRecordTrail({
   const shownRes = sq
     ? reservations.filter((r) => norm(`${r.label} ${propName(r.propertyId)}`).includes(sq))
     : reservations;
+
+  // Fotos (H5.2 Onda 1H): UMA consulta com os imóveis da lista do passo 2 já filtrada pela busca.
+  const coverIdsKey = (() => {
+    const ids = new Set<string>();
+    // Com a folha aberta o painel fecha (open={!sheet}): a lista não precisa mais de foto.
+    if (step === 2 && !sheet) {
+      if (link === "imovel") for (const p of shownProps) ids.add(p.id);
+      if (link === "reserva") for (const r of shownRes) ids.add(r.propertyId);
+    }
+    return Array.from(ids).sort().join(",");
+  })();
+  const covers = usePropertyCovers(useMemo(() => (coverIdsKey ? coverIdsKey.split(",") : []), [coverIdsKey]));
+  const photoOf = (id: string | null | undefined) => (id ? (covers.get(id)?.url ?? null) : null);
 
   const answered = [!!link, link === "reserva" ? !!reservation : !!property];
   const answers = [
@@ -786,7 +800,7 @@ function ServiceRecordTrail({
                     <PropertyPickRow
                       key={r.id}
                       name={propName(r.propertyId)}
-                      photoUrl={p?.photoUrl}
+                      photoUrl={photoOf(p?.id)}
                       ownerName={p?.ownerName}
                       ownerPhone={p?.ownerPhone}
                       ownerPhoneCountry={p?.ownerPhoneCountry}
@@ -817,7 +831,7 @@ function ServiceRecordTrail({
                   <PropertyPickRow
                     key={p.id}
                     name={p.name}
-                    photoUrl={p.photoUrl}
+                    photoUrl={photoOf(p.id)}
                     ownerName={p.ownerName}
                     ownerPhone={p.ownerPhone}
                     ownerPhoneCountry={p.ownerPhoneCountry}

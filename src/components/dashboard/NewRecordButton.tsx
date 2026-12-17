@@ -19,6 +19,7 @@ import { SelectionBar } from "@/components/ui/selection-bar";
 import { RecordSituationSheet } from "@/components/dashboard/RecordSituationSheet";
 import { CATEGORIES, SELECTABLE_CATEGORIES } from "@/components/dashboard/record-categories";
 import { getNewRecordOptions, type RecordCategory } from "@/lib/reservation-records.functions";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { markDialogHandoff } from "@/lib/global-overlay-store";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { cn } from "@/lib/utils";
@@ -130,6 +131,20 @@ export function NewRecordButton() {
 
   const multiSel = link === "imovel" ? properties.filter((p) => propertyIds.includes(p.id)) : [];
   const many = multiSel.length > 1;
+  // Fotos (H5.2 Onda 1H): UMA consulta com os imóveis que estão na tela (lista do passo 2 já filtrada pela
+  // busca, selecionados e os da folha). Painel fechado e sem folha = nenhum pedido.
+  const coverIdsKey = (() => {
+    const ids = new Set<string>();
+    if (open && step === 2) {
+      if (link === "imovel") for (const p of shownProps) ids.add(p.id);
+      if (link === "reserva") for (const r of shownRes) ids.add(r.propertyId);
+    }
+    if (open) for (const p of multiSel) ids.add(p.id);
+    if (sheet) for (const id of [sheet.propertyId, ...sheet.propertyIds]) ids.add(id);
+    return Array.from(ids).sort().join(",");
+  })();
+  const covers = usePropertyCovers(useMemo(() => (coverIdsKey ? coverIdsKey.split(",") : []), [coverIdsKey]));
+  const photoOf = (id: string | null | undefined) => (id ? (covers.get(id)?.url ?? null) : null);
   const step2Done = link === "reserva" ? !!reservation : step > 2 && multiSel.length > 0;
   const answered = [!!link, step2Done, !!category];
   const answers = [
@@ -163,7 +178,7 @@ export function NewRecordButton() {
                 key={p.id}
                 className="relative size-6 overflow-hidden rounded-full bg-foreground/[0.08] ring-2 ring-[var(--panel)]"
               >
-                <CoverImage urls={[p.photoUrl]} empty={false} />
+                <CoverImage urls={[photoOf(p.id)]} empty={false} />
               </span>
             ))}
           </span>
@@ -357,7 +372,7 @@ export function NewRecordButton() {
                       <PropertyPickRow
                         key={r.id}
                         name={propName(r.propertyId)}
-                        photoUrl={p?.photoUrl}
+                        photoUrl={photoOf(p?.id)}
                         ownerName={p?.ownerName}
                         ownerPhone={p?.ownerPhone}
                         ownerPhoneCountry={p?.ownerPhoneCountry}
@@ -412,7 +427,7 @@ export function NewRecordButton() {
                     <PropertyPickRow
                       key={p.id}
                       name={p.name}
-                      photoUrl={p.photoUrl}
+                      photoUrl={photoOf(p.id)}
                       ownerName={p.ownerName}
                       ownerPhone={p.ownerPhone}
                       ownerPhoneCountry={p.ownerPhoneCountry}
@@ -499,10 +514,10 @@ export function NewRecordButton() {
             .map((p) => ({
               id: p.id,
               name: p.name,
-              photoUrl: p.photoUrl,
+              photoUrl: photoOf(p.id),
               owner: { name: p.ownerName, phone: p.ownerPhone, country: p.ownerPhoneCountry },
             }))}
-          propertyPhotoUrl={sheetProperty?.photoUrl ?? null}
+          propertyPhotoUrl={photoOf(sheetProperty?.id)}
           propertyLabel={sheetProperty?.name ?? "Imóvel"}
           owner={
             sheetProperty

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T21:55:29.509Z";
+export const GENERATED_AT = "2026-12-17T22:42:18.744Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8700,7 +8700,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "97b6f9784d7da10988b59a2e367b62d3"
   },
   {
-    "doc_key": "rule:src/components/dashboard/ServiceSituationUi.tsx:1818",
+    "doc_key": "rule:src/components/dashboard/ServiceSituationUi.tsx:1881",
     "kind": "rule",
     "title": "Regra em ServiceSituationUi.tsx",
     "content": "ABA SERVIÇOS — as peças de \"situação\" (mockups aprovados, 23/10/2026).\n\n · `NewServiceButton` o \"+\" da aba: abre \"Sobre o que é a situação?\".\n Limpeza cai no passo 1 de \"Nova limpeza\"; as demais abrem a trilha de\n duas perguntas (imóvel/reserva) e depois a folha de registro de sempre,\n já com a situação escolhida.\n · `SituationPickerDialog` a janela da lista: casca grafite quente de 280px\n (a dos quadrantes de Filtros), 16px de folga da borda no celular,\n nunca mais alta que a tela. Título e busca fixos; a lista rola com\n barra fina; \"Adicionar situação\" fica fixo no pé.\n · `SituationForm` (dentro da mesma janela da lista) \"Nova situação\": só título (Title Case automático,\n menos de/da/do/das/dos/e) e Detalhamento, que vira a descrição da\n situação na lista.\n · `SituationFilterSegment` / `SituationOptionRow` o filtro de situação\n (escolha única, com contagem, só das situações COM dado no período).",
