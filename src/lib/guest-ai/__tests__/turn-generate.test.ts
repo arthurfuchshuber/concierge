@@ -1460,3 +1460,102 @@ describe("C.2 · Router Elástico na Guest AI (chave GUEST_AI_ROUTER)", () => {
     if (googleSends >= 3) expect(breaker.state("google")).toBe("open");
   });
 });
+
+// M7.6.4-F1 · retentativa corretiva do orquestrador com bloqueio monetário (parecer GOV-1 do GPT: prova no fluxo real)
+import { fetchFeeAuthorization } from "@/lib/guest-ai/data/fee-facts.server";
+describe("M7.6.4-F1 · monetary_unauthorized no orquestrador real (generate.server)", () => {
+  const feeDb = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          limit: async () => ({
+            data: [
+              {
+                property_id: "p1",
+                synced_at: new Date(Date.now() - 3_600_000).toISOString(),
+                sync_paused_at: null,
+                not_found_at: null,
+                standard_fees: [
+                  { fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 150, amount_type: "flat", charge_type: "PER_GROUP", charge_period: "PER_BOOKING" },
+                ],
+                listing_currency: "BRL",
+              },
+            ],
+            error: null,
+          }),
+        }),
+      }),
+    }),
+  };
+  const setup = async () => {
+    const monetary = await fetchFeeAuthorization(
+      turn(),
+      { now: new Date() },
+      { db: feeDb as never },
+    );
+    const phrase = monetary.authorized[0]!.phrase;
+    const seen: unknown[] = [];
+    const withMoney = ports({
+      loadContext: async () => {
+        const c = ctx({ monetary } as never);
+        seen.push(c.guest.monetary);
+        return c;
+      },
+    });
+    return { monetary, phrase, seen, withMoney };
+  };
+  const reply = (text: string) => okJson(v6({ reply: text, groundedOn: [] }));
+  const storedReply = (store: MemoryTurnStore) => JSON.stringify([...store.rows.values()].map((r) => r.result ?? null));
+
+  it("1ª recusa monetária ⇒ nova tentativa com a MESMA autorização ⇒ só a frase autorizada é enviada", async () => {
+    const { phrase, seen, withMoney } = await setup();
+    const p = fakeProvider((n) => (n === 1 ? reply("A taxa de limpeza é R$ 90,00.") : reply(`A taxa de limpeza é ${phrase}.`)));
+    const d = deps(p, { ports: withMoney });
+    const r = await generateGuestAiTurn(REQ, d);
+    expect(r.status).toBe("stored");
+    expect(p.calls).toBe(2);
+    const out = storedReply(d.store);
+    expect(out).toContain(phrase);
+    expect(out).not.toContain("90,00");
+    // a autorização é o MESMO objeto nas duas execuções da cadeia
+    expect(seen.length).toBe(2);
+    expect(seen[0]).toBe(seen[1]);
+  });
+  it("recusa em TODAS as tentativas (1 + 2 retentativas) ⇒ nenhum valor não autorizado é enviado", async () => {
+    const { seen, withMoney } = await setup();
+    const p = fakeProvider(() => reply("A taxa de limpeza é R$ 90,00."));
+    const d = deps(p, { ports: withMoney });
+    const r = await generateGuestAiTurn(REQ, d);
+    expect(r.status).toBe("stored");
+    expect(p.calls).toBe(3); // o validador recusou em cada tentativa; limite de 2 retentativas
+    expect(storedReply(d.store)).not.toContain("90,00");
+    expect(seen.length).toBe(3);
+    expect(seen[0]).toBe(seen[2]);
+  });
+  it("o rastro registra o código fechado monetary_unauthorized e a última tentativa; a dica chega ao prompt da retentativa", async () => {
+    const { withMoney } = await setup();
+    const prompts: string[] = [];
+    const base = fakeProvider(() => reply("A taxa de limpeza é R$ 90,00."));
+    const p = {
+      ...base,
+      async complete(req: ProviderRequest) {
+        prompts.push(JSON.stringify(req));
+        return base.complete(req as never);
+      },
+    };
+    const traces: GenerationTrace[] = [];
+    await generateGuestAiTurn(REQ, deps(p as never, { ports: withMoney, recordTrace: async (r) => void traces.push(r) }));
+    expect(prompts.length).toBe(3);
+    expect(traces[0]!.attempts).toBe(3);
+    expect(traces[0]!.retry_reason).toContain("monetary_unauthorized");
+    expect(traces[0]!.retry_reason).toMatch(/ultima_tentativa$/);
+    expect(traces[0]!.final_kind).toBe("refused");
+    expect(prompts[0]).not.toContain("monetary_unauthorized");
+    expect(prompts[1]).toContain("monetary_unauthorized");
+  });
+  it("sem a chave (ctx sem monetary) a mesma resposta NÃO é recusada: sem retentativa (comportamento anterior)", async () => {
+    const p = fakeProvider(() => reply("A taxa de limpeza é R$ 90,00."));
+    await generateGuestAiTurn(REQ, deps(p));
+    expect(p.calls).toBe(1);
+  });
+});
