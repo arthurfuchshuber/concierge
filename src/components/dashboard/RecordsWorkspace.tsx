@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { TELA_CHEIA_CLASS } from "@/lib/tela-cheia";
 import { SearchActionRow } from "./SearchActionRow";
 import { searchScore } from "@/lib/search-score";
-import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, forwardRef, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -109,6 +109,7 @@ import { AudioPlayer } from "@/components/dashboard/ReservationRecords";
 import { MediaLightbox } from "@/components/dashboard/MediaLightbox";
 import { DictationField } from "@/components/dashboard/RecordSituationSheet";
 import { CoverImage } from "@/components/ui/cover-image";
+import { usePropertyCoverSets } from "@/hooks/usePropertyCovers";
 import { NewRecordButton } from "@/components/dashboard/NewRecordButton";
 import { CATEGORY_BY_KEY, MODE_LABEL, fmtDayLabel } from "@/components/dashboard/record-categories";
 import { PENDING_CATEGORIES } from "@/lib/record-pending";
@@ -181,6 +182,16 @@ const KIND_ICON = {
   file: FileText,
   note: StickyNote,
 } as const;
+
+/**
+ * Fotos do imóvel (H5.2, Onda 1G): UMA consulta no componente raiz (ids únicos dos registros
+ * visíveis) e todos os cartões leem daqui pelo propertyId. Imóvel fora do conjunto = sem foto.
+ */
+const PropertyCoversContext = createContext<(propertyId: string) => string[]>(() => []);
+function usePropertyCoverUrls(propertyId: string | null | undefined): string[] {
+  const urlsOf = useContext(PropertyCoversContext);
+  return propertyId ? urlsOf(propertyId) : [];
+}
 
 function RecordCover({ record, size }: { record: AccountRecord; size: "xs" | "sm" }) {
   const Icon = KIND_ICON[record.kind] ?? StickyNote;
@@ -344,12 +355,11 @@ type Group = {
   ownerPhone: string | null;
   ownerPhoneCountry: string | null;
   /**
-   * Capa do imóvel (04/10/2026, proposta A). `undefined` = "Por data": o
-   * cartão reúne vários imóveis e não mostra foto. `null` = imóvel sem capa.
+   * Capa do imóvel (04/10/2026, proposta A). `false` = "Por data": o
+   * cartão reúne vários imóveis e não mostra foto. As fotos vêm do
+   * conjunto único de capas (PropertyCoversContext), por propertyId.
    */
-  coverUrl?: string | null;
-  /** Capa + galeria, em ordem de tentativa. */
-  coverUrls?: string[];
+  showsCover: boolean;
   propertyId: string;
   /** Registros com pendência AINDA EM ABERTO — o que há para executar. */
   pending: AccountRecord[];
@@ -553,8 +563,7 @@ export function RecordsWorkspace() {
           sublabel: groupBy === "property" ? r.ownerName : null,
           ownerPhone: groupBy === "property" ? r.ownerPhone : null,
           ownerPhoneCountry: groupBy === "property" ? r.ownerPhoneCountry : null,
-          coverUrl: groupBy === "property" ? (r.propertyCoverUrl ?? null) : undefined,
-          coverUrls: groupBy === "property" ? (r.propertyCoverUrls ?? []) : undefined,
+          showsCover: groupBy === "property",
           propertyId: r.propertyId,
           pending: [],
           rest: [],
@@ -664,7 +673,7 @@ export function RecordsWorkspace() {
       onToggleStrip={() => setOpenStrip((cur) => (cur === g.key ? null : g.key))}
       pendingOpen={openPending === g.key}
       onTogglePending={() => setOpenPending((cur) => (cur === g.key ? null : g.key))}
-      recCount={g.coverUrl !== undefined ? (recCountByProperty.get(g.propertyId) ?? 0) : 0}
+      recCount={g.showsCover ? (recCountByProperty.get(g.propertyId) ?? 0) : 0}
       category={category}
       hideHistory={strictPending}
     />
@@ -744,7 +753,24 @@ export function RecordsWorkspace() {
     </>
   );
 
-  return (
+  // Fotos dos imóveis: UMA consulta com os ids únicos dos cartões que estão na tela (depois de busca,
+  // filtros e agrupamento) mais o imóvel do registro aberto no visualizador. Pendências e "mais
+  // registros" saem do mesmo conjunto.
+  // A chave (ids ordenados) é uma string: re-renderizar sem mudar os imóveis não muda a lista pedida.
+  const coverIdsKey = (() => {
+    const ids = new Set<string>();
+    for (const g of [...attentionGroups, ...calmGroups]) ids.add(g.propertyId);
+    if (opened) ids.add(opened.propertyId);
+    return Array.from(ids).sort().join(",");
+  })();
+  const coverPropertyIds = useMemo(() => (coverIdsKey ? coverIdsKey.split(",") : []), [coverIdsKey]);
+  const coverSets = usePropertyCoverSets(coverPropertyIds);
+  const coverUrlsOf = useMemo(
+    () => (propertyId: string) => coverSets.get(propertyId)?.map((c) => c.url) ?? [],
+    [coverSets],
+  );
+
+  const content = (
     /* MESMA MOLDURA DE PÁGINA das outras três telas (Operacional / Kanban /
        Limpeza) — este wrapper é o que dá o respiro lateral, o teto de
        largura e o alinhamento do título com o conteúdo. Sem ele a tela
@@ -888,6 +914,8 @@ export function RecordsWorkspace() {
       />
     </div>
   );
+
+  return <PropertyCoversContext.Provider value={coverUrlsOf}>{content}</PropertyCoversContext.Provider>;
 }
 
 /**
@@ -1002,7 +1030,6 @@ function CategoryPendingDialog({
     id: string;
     name: string;
     ownerName: string | null;
-    coverUrls: string[];
     items: AccountRecord[];
   };
   const allGroups = useMemo<PropGroup[]>(() => {
@@ -1023,7 +1050,6 @@ function CategoryPendingDialog({
           id: r.propertyId,
           name: r.propertyName,
           ownerName: r.ownerName,
-          coverUrls: [r.propertyCoverUrl, ...(r.propertyCoverUrls ?? [])].filter((u): u is string => !!u),
           items: [],
         };
         map.set(r.propertyId, g);
@@ -1047,6 +1073,9 @@ function CategoryPendingDialog({
         ]) > 0,
     );
   }, [allGroups, search]);
+  // Fotos dos imóveis desta janela (H5.2 Onda 1G): uma consulta só, com os ids únicos dos cartões visíveis.
+  const dialogCoverIds = useMemo(() => (category ? groups.map((g) => g.id) : []), [category, groups]);
+  const dialogCovers = usePropertyCoverSets(dialogCoverIds);
 
   const total = allGroups.reduce((n, g) => n + g.items.length, 0);
   const ownerCount = new Set(allGroups.map((g) => g.ownerName).filter(Boolean)).size;
@@ -1153,7 +1182,7 @@ function CategoryPendingDialog({
                       className="mx-0.5 flex w-[calc(100%-4px)] min-w-0 items-center gap-2.5 text-left"
                     >
                       <span className="relative size-[34px] shrink-0 overflow-hidden rounded-[9px] bg-foreground/[0.055]">
-                        <CoverImage urls={g.coverUrls} empty={false} />
+                        <CoverImage urls={dialogCovers.get(g.id)?.map((c) => c.url) ?? []} empty={false} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 items-center gap-2">
@@ -1918,6 +1947,7 @@ function PropertyCard({
   // QUANTOS QUADRADOS CABEM NA LINHA (05/10/2026): antes eram sempre 6, mas a
   // grade tem 7 colunas na largura do celular — o "+N" ficava na 6ª e a última
   // coluna sobrava vazia, em vez de o "+N" ocupar o último espaço. Agora a
+  const propertyCovers = usePropertyCoverUrls(group.propertyId);
   // largura real decide, e o "+N" é sempre o ÚLTIMO quadrado da linha.
   const gridRef = useRef<HTMLDivElement>(null);
   const [thumbCap, setThumbCap] = useState(6);
@@ -1983,9 +2013,9 @@ function PropertyCard({
         {/* A FOTO É A CAPA DO IMÓVEL, como em Guias (escolha do cliente,
             04/10/2026). `coverUrl` só existe em "Por imóvel": em "Por data" o
             cartão reúne vários imóveis e não há uma capa que o represente. */}
-        {group.coverUrl !== undefined && (
+        {group.showsCover && (
           <div className="relative w-24 shrink-0 overflow-hidden bg-secondary">
-            <CoverImage urls={[...(group.coverUrls ?? []), group.coverUrl]} />
+            <CoverImage urls={propertyCovers} />
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5 py-2.5 pl-3.5 pr-2.5">
@@ -2065,7 +2095,7 @@ function PropertyCard({
                   initialTab={recOpen ? "rec" : "pend"}
                   propertyId={group.propertyId}
                   name={group.label}
-                  covers={[...(group.coverUrls ?? []), group.coverUrl]}
+                  covers={propertyCovers}
                   owner={group.sublabel ? { name: group.sublabel, phone: group.ownerPhone, country: group.ownerPhoneCountry } : null}
                   pending={group.pending.map((r) => {
                     const t = recordText(r);
@@ -2211,10 +2241,7 @@ function MoreRecordsBody({
   onOpen: (r: AccountRecord) => void;
 }) {
   const first = records[0];
-  const covers = [
-    ...(group.coverUrls ?? first?.propertyCoverUrls ?? []),
-    group.coverUrl ?? first?.propertyCoverUrl,
-  ];
+  const covers = usePropertyCoverUrls(group.propertyId);
   const [view, setView] = useRestorableState<"list" | "grid">("RecordsWorkspace:MoreRecords:view", "list");
   const [q, setQ] = useState("");
   const [cats, setCats] = useState<string[]>([]);
@@ -2498,10 +2525,7 @@ function PendingPopoverBody({
 }) {
   const first = group.pending[0];
   const name = first?.propertyName ?? group.label;
-  const covers = [
-    ...(group.coverUrls ?? first?.propertyCoverUrls ?? []),
-    group.coverUrl ?? first?.propertyCoverUrl,
-  ];
+  const covers = usePropertyCoverUrls(group.propertyId);
   // Seções por categoria, na ordem em que aparecem.
   const sections: { key: string; label: string; items: AccountRecord[] }[] = [];
   for (const r of group.pending) {
@@ -3024,7 +3048,7 @@ function RecordViewerBody({
         : "var(--muted-foreground)";
   // Miolo rolável do quadrante (limite de 75% da tela + anti-corte vertical).
   const bodyRef = useAntiClipRows<HTMLDivElement>([editing, record]);
-  const covers = [...(record.propertyCoverUrls ?? []), record.propertyCoverUrl];
+  const covers = usePropertyCoverUrls(record.propertyId);
   const pending = record.taskId && record.taskStatus === "pending" && onResolve;
 
   const reservaRows = (

@@ -1338,14 +1338,6 @@ export type AccountRecord = ReservationRecord & {
   propertyProviderIds?: string[];
   ownerPhone: string | null;
   ownerPhoneCountry: string | null;
-  /**
-   * Capa do imóvel (`properties.hero_image_url`), a MESMA foto do cartão de
-   * Guias. Dado de exibição para o cartão de Registros (04/10/2026, proposta
-   * A: "foto à esquerda como em Guias"); não entra em nenhuma regra.
-   */
-  propertyCoverUrl?: string | null;
-  /** Capa + galeria, em ordem de tentativa (ver `CoverImage`). */
-  propertyCoverUrls?: string[];
   /** Comprovação de resolução anexada a uma pendência. */
   isResolution: boolean;
   /** Título da pendência gerada, quando houver. */
@@ -1701,26 +1693,20 @@ export const runListAccountRecords = createServerOnlyFn(async (data: ReturnType<
     const usedPropIds = Array.from(
       new Set([...selected.map((r) => r.property_id), ...pendingRows.map((r) => r.property_id)]),
     );
-    const propById = new Map<string, { name: string; ownerContactId: string | null; coverUrl: string | null; coverUrls: string[] }>();
+    const propById = new Map<string, { name: string; ownerContactId: string | null }>();
     if (usedPropIds.length > 0) {
       const { data: props } = await supabase
         .from("properties")
-        .select("id, name, owner_contact_id, hero_image_url, gallery_images")
+        .select("id, name, owner_contact_id")
         .in("id", usedPropIds);
       for (const p of (props ?? []) as Array<{
         id: string;
         name: string | null;
         owner_contact_id: string | null;
-        hero_image_url: string | null;
-        gallery_images: string[] | null;
       }>) {
         propById.set(p.id, {
           name: p.name ?? "Sem nome",
           ownerContactId: p.owner_contact_id,
-          coverUrl: p.hero_image_url ?? null,
-          // Capa primeiro, depois a galeria: se a capa sair do ar no Airbnb, a tela
-          // cai na próxima foto em vez de ficar em branco.
-          coverUrls: [p.hero_image_url, ...(p.gallery_images ?? [])].filter((u): u is string => !!u),
         });
       }
     }
@@ -1818,8 +1804,6 @@ export const runListAccountRecords = createServerOnlyFn(async (data: ReturnType<
         taskStatus: task?.status ?? null,
         propertyId: r.property_id,
         propertyName: prop?.name ?? "Sem nome",
-        propertyCoverUrl: prop?.coverUrl ?? null,
-        propertyCoverUrls: prop?.coverUrls ?? [],
         ownerName: prop?.ownerContactId ? (ownerNameById.get(prop.ownerContactId) ?? null) : null,
         ownerContactId: prop?.ownerContactId ?? null,
         propertyProviderIds: providersByProp.get(r.property_id) ?? [],
