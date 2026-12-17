@@ -302,6 +302,7 @@ async function runGuideChat(
         urgency,
         extra: { ai_paused: false },
       });
+      let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = { kind: "not_attempted" };
       if (plan.push) try {
         const { getPropertyNotifiableUsers, sendHandoffPush } =
           await import("@/lib/handoff.server");
@@ -317,7 +318,7 @@ async function runGuideChat(
               .limit(1)
               .maybeSingle()
           : { data: null as { guest_name: string; checkin_date: string } | null };
-        await sendHandoffPush(supabaseAdmin, {
+        const sent = await sendHandoffPush(supabaseAdmin, {
           userIds,
           conversationId,
           propertyName: prop.name,
@@ -327,8 +328,29 @@ async function runGuideChat(
           reason,
           urgency: plan.urgency,
         });
+        pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
       } catch (e) {
+        pushAttempt = { kind: "threw" };
         console.error("Handoff push failed", e);
+      }
+      // M7.5.7.2 A3: rastro do pedido formal (só INSERT; nunca lança nem muda a decisão)
+      if (ai?.formalChange) {
+        try {
+          const { auditFormalChangeTurn } = await import("@/lib/audit/formal-change-handoff.server");
+          await auditFormalChangeTurn(supabaseAdmin, {
+            channel: "guide_chat",
+            tenantId: prop.owner_id ? String(prop.owner_id) : null,
+            propertyId: prop.id,
+            conversationId,
+            messageId: guestMsg?.id ?? null,
+            reply: ai,
+            barred: false,
+            plan,
+            push: pushAttempt,
+          });
+        } catch (e) {
+          console.warn("[a3-audit] falhou chamada", e instanceof Error ? e.name : "erro");
+        }
       }
     }
 

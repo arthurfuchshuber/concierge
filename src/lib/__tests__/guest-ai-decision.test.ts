@@ -191,13 +191,13 @@ describe("Decisão · slot (silêncio absoluto da IA)", () => {
     const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · late check-out às 13h" }));
     const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored(), openDecision }) as never);
     expect(openDecision).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "c1", triggerMessageId: "m1", formalChangeRequests: ["late_checkout"] }));
-    expect(r).toEqual({ reply: "Vou verificar com a equipe!", handoff: true, handoffReason: "Decisão pendente · late check-out às 13h", handoffUrgency: "high" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply: "Vou verificar com a equipe!", handoff: true, handoffReason: "Decisão pendente · late check-out às 13h", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
   });
 
   it("pedido de exceção sem texto do modelo ⇒ encaminhamento silencioso, sem texto fixo (diretiva 11/11/2026)", async () => {
     const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · late check-out às 13h" }));
     const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored({ text: "" }), openDecision }) as never);
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · late check-out às 13h", handoffUrgency: "high" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · late check-out às 13h", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
   });
 
   it("já havia decisão aberta para o assunto ⇒ o texto validado (demais assuntos) segue; sem texto, encaminhamento silencioso", async () => {
@@ -211,7 +211,7 @@ describe("Decisão · slot (silêncio absoluto da IA)", () => {
   it("late check-out já autorizado ou falha ao abrir (tabela ausente) ⇒ responde e AINDA avisa a equipe (alteração formal)", async () => {
     for (const code of ["already_authorized", "error", "not_an_exception"]) {
       const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored(), openDecision: async () => ({ opened: false, code }) }) as never);
-      expect(r, code).toEqual({ reply: "Vou verificar com a equipe!", handoff: true, handoffReason: "Pedido de alteração formal: late check-out", handoffUrgency: "normal" });
+      expect({ ...r, formalChange: undefined }, code).toEqual({ reply: "Vou verificar com a equipe!", handoff: true, handoffReason: "Pedido de alteração formal: late check-out", handoffUrgency: "normal" });  // A3: rastro conferido no oráculo m7572-a3
     }
   });
 
@@ -222,12 +222,12 @@ describe("Decisão · slot (silêncio absoluto da IA)", () => {
       REQ,
       slotDeps({ generate: async () => stored({ text: reply, formalChangeRequests: ["cancellation"], handoffNeeded: false }), openDecision }) as never,
     );
-    expect(r).toEqual({ reply, handoff: true, handoffReason: "Pedido de alteração formal: cancelamento", handoffUrgency: "normal" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply, handoff: true, handoffReason: "Pedido de alteração formal: cancelamento", handoffUrgency: "normal" });  // A3: rastro conferido no oráculo m7572-a3
     const multi = await requestGuestAiReply(
       REQ,
       slotDeps({ generate: async () => stored({ text: "ok", formalChangeRequests: ["dates", "price"], handoffNeeded: true, handoffUrgency: "high", internalQuestion: "Hóspede quer mudar as datas; aceitar?" }), openDecision }) as never,
     );
-    expect(multi).toEqual({ reply: "ok", handoff: true, handoffReason: "Hóspede quer mudar as datas; aceitar?", handoffUrgency: "high" });
+    expect({ ...multi, formalChange: undefined }).toEqual({ reply: "ok", handoff: true, handoffReason: "Hóspede quer mudar as datas; aceitar?", handoffUrgency: "high" });
     // sem texto (falha/silêncio) com alteração formal ⇒ encaminha mesmo assim
     const silent = await requestGuestAiReply(
       REQ,
