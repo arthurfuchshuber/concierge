@@ -756,7 +756,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           .in("owner_id", contas)
           .order("created_at", { ascending: false })
           .limit(lim);
-        if (error) return { erro: "Não consegui ler as notas agora." };
+        // OPS-AUTHORITY-360 (G4): a sessão não tem leitura em `fiscal_documents` (só o servidor). Sem permissão vira
+        // "sem_permissao", nunca "nenhuma nota" nem falha passageira.
+        if (error) return fromDbError(error, "leitura", "as notas fiscais");
         const rows = (data ?? []) as Array<{ status: string }>;
         const pendentes = rows.filter(
           (r) => r.status !== "authorized" && r.status !== "autorizado" && r.status !== "cancelled",
