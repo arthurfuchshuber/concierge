@@ -55,7 +55,8 @@ export function sanitizeCover(value: unknown, supabaseOrigin: string): ResolvedI
   if (v.kind === "signed") {
     const u = parseHttps(v.url);
     if (!u || u.origin !== supabaseOrigin) return null;
-    if (!u.pathname.startsWith(SIGNED_PREFIX) || u.pathname.length === SIGNED_PREFIX.length) return null;
+    if (!u.pathname.startsWith(SIGNED_PREFIX) || u.pathname.length === SIGNED_PREFIX.length)
+      return null;
     if (!u.searchParams.get("token")) return null;
     return v as ResolvedImage;
   }
@@ -83,6 +84,39 @@ async function withDeadline<T>(work: () => Promise<T>, ms: number): Promise<T | 
     .catch(() => null);
   try {
     return await Promise.race([run, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Falha GLOBAL do lote de capas (prazo estourado, resolvedor ou assinatura fora do ar): chega ao cliente como erro. */
+export class CoverBatchFailure extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CoverBatchFailure";
+  }
+}
+
+/**
+ * Versão ESTRITA do lote, para a consulta própria de capas: falha global ou prazo estourado LANÇA
+ * (para o cliente aplicar contador, 30 s e teto de tentativas); só item inválido vira null.
+ */
+export async function strictCovers(
+  count: number,
+  resolve: () => Promise<readonly unknown[]>,
+  opts: CoverOptions,
+): Promise<(ResolvedImage | null)[]> {
+  const ms = opts.timeoutMs ?? COVER_DEADLINE_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new CoverBatchFailure("prazo das capas estourado")), ms);
+  });
+  const run = Promise.resolve().then(resolve);
+  run.catch(() => undefined); // resultado tardio depois do prazo não vira rejeição solta
+  try {
+    const out = await Promise.race([run, deadline]);
+    if (!Array.isArray(out)) throw new CoverBatchFailure("resposta de capas inválida");
+    return Array.from({ length: count }, (_, i) => sanitizeCover(out[i], opts.supabaseOrigin));
   } finally {
     clearTimeout(timer);
   }

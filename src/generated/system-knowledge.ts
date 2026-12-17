@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T15:24:49.733Z";
+export const GENERATED_AT = "2026-12-17T15:38:14.895Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2187,10 +2187,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:CoverImage",
     "kind": "rule",
     "title": "Regra — CoverImage",
-    "content": "FOTO DE CAPA À PROVA DE LINK QUEBRADO (05/10/2026).\n\nAs capas dos imóveis vêm do Airbnb (`a0.muscache.com`). Quando o anfitrião\ntroca ou apaga a foto lá, o endereço salvo passa a devolver 404 — e a tela\nficava com um quadrado escuro, sem explicação (caso \"Casa Completa Próx. a\nAvenida Turística\": a 1ª foto saiu do ar, as outras três seguiam ótimas).\n\nAgora recebe a lista de candidatas (capa + galeria) e tenta uma a uma; só\nquando TODAS falham aparece \"Sem foto\", e nunca um vazio.",
-    "source_path": "src/components/ui/cover-image.tsx",
+    "content": "H5.2 Onda 1 — PR 1C: ciclo de vida das capas assinadas no navegador (só em memória, nunca persistidas).\n\n- `nextRenewalDelayMs`: função pura; calcula o atraso até (vencimento − 60 s); não agenda nada.\n- `usableCover`: guarda de exibição; capa vencida (ou sem prazo confiável) nunca é exibida como válida.\n- `CoverRenewal`: agendador explícito (um `setTimeout` por consulta) com máquina de tentativas.\n Não usa `refetchInterval` nem `refetchOnWindowFocus`: o agendador é o único dono das tentativas.",
+    "source_path": "src/lib/images/cover-renewal.ts",
     "audience": [],
-    "content_hash": "23b4eae676a74dab3cfcdc91a7773b47"
+    "content_hash": "f129044abb9347c490cd3e59388f4675"
   },
   {
     "doc_key": "rule:createCardSetupIntent",
@@ -5071,6 +5071,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/reservation-records.functions.ts",
     "audience": [],
     "content_hash": "567222989a93b127cef6109bb24609dd"
+  },
+  {
+    "doc_key": "rule:nextRenewalDelayMs",
+    "kind": "rule",
+    "title": "Regra — nextRenewalDelayMs",
+    "content": "Atraso (ms) até a próxima renovação, pelo MENOR vencimento entre as capas assinadas.\n`false` quando não há capa assinada (nunca inventa TTL); 0 quando já está na margem, vencida ou ilegível.",
+    "source_path": "src/lib/images/cover-renewal.ts",
+    "audience": [],
+    "content_hash": "e82700cf0274ef30d0afad68759df6da"
   },
   {
     "doc_key": "rule:nextStep",
@@ -11668,6 +11677,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/cover-continuity.server.ts",
     "audience": [],
     "content_hash": "b730db07dec193049e4c301602128f41"
+  },
+  {
+    "doc_key": "rule:src/lib/images/property-covers.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-covers.server.ts",
+    "content": "H5.2 Onda 1 — PR 1C: núcleo servidor da consulta própria de capas (`getPropertyCovers`).\n\nA capa NÃO viaja dentro dos leitores de dados do imóvel (eles só informam os ids exibidos).\nRecebe só ids; a referência vem do banco; cada imóvel é autorizado individualmente pelo resolvedor\ncentral. Falha LOCALIZADA (um imóvel sem leitura, sem referência ou resposta inválida) vira `null`\n(marcador de lugar), nunca URL crua. Falha GLOBAL (prazo do lote vencido, leitura de todos os imóveis\nfalhou ou assinatura do lote falhou) NÃO vira sucesso de nulos: lança `CoverBatchFailure`, para o\ncliente aplicar intervalo mínimo e teto de tentativas.",
+    "source_path": "src/lib/images/property-covers.server.ts",
+    "audience": [],
+    "content_hash": "b6d53badc8e522aecaef4546620b5ef3"
   },
   {
     "doc_key": "rule:src/lib/images/property-image-ports.server.ts:0",

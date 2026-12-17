@@ -53,7 +53,10 @@ describe("Fase 27: JSON protegido em rota pública e no Channex", () => {
     expect(unguardedJsonParse(src)).toBe(0);
   });
   it("__root: catch do storage com comentário explicativo", () => {
-    expect(read("routes/__root.tsx")).toContain("/* silent — browser storage may be restricted or corrupt */");
+    // H5.2 PR 1C: a leitura da empresa ativa saiu do __root para `lib/active-account-sync.ts` (mesma regra, mesmo comentário).
+    expect(read("routes/__root.tsx") + read("lib/active-account-sync.ts")).toContain(
+      "/* silent — browser storage may be restricted or corrupt */",
+    );
   });
 });
 
