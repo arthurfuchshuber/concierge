@@ -4,7 +4,14 @@
 // selecionadas. Nenhuma importa o cliente administrativo (`assistant-governance.test.ts` confere).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import { withPiiRedaction } from "./pii-redaction";
-import { fromDbError, hitLimit, TRUNCATION_NOTE } from "./tool-errors";
+import {
+  fromDbError,
+  hitLimit,
+  limitedRows,
+  PARTIAL_READ_NOTE,
+  toolError,
+  TRUNCATION_NOTE,
+} from "./tool-errors";
 import {
   buildDamageOccurrences,
   DAMAGE_LIST_MAX,
@@ -251,13 +258,17 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           .from("properties")
           .select("id, name")
           .in("id", ctx.propertyIds)
-          .limit(500);
+          .limit(501);
         if (error) return { erro: "Não consegui ler os imóveis agora." };
-        const props = ((data ?? []) as Array<{ id: string; name: string | null }>).map((p) => ({
+        const lidos = limitedRows(data as Array<{ id: string; name: string | null }>, 500);
+        if (lidos.invalida) return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
+        const props = lidos.rows.map((p) => ({
           id: p.id,
           name: p.name ?? "(sem nome)",
         }));
-        return loadPanorama({ db, properties: props, periodo });
+        const panorama = await loadPanorama({ db, properties: props, periodo });
+        // M7.5.9 (T2): imóveis cortados na leitura = panorama parcial, nunca "a operação inteira".
+        return lidos.cortado ? { ...panorama, truncado: true, aviso: PARTIAL_READ_NOTE } : panorama;
       },
     },
     {
@@ -286,14 +297,16 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           .from("properties")
           .select(PORTFOLIO_COLUMNS)
           .in("id", ctx.propertyIds)
-          .limit(500);
+          .limit(501);
         if (error) return { erro: "Não consegui ler os imóveis agora." };
-        const todos = (data ?? []) as PropertyRow[];
+        const lidos = limitedRows(data as PropertyRow[], 500);
+        if (lidos.invalida) return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
+        const todos = lidos.rows;
         const periodo = (PERIODOS as string[]).includes(String(args.periodo))
           ? (String(args.periodo) as Periodo)
           : "7dias";
         const { de, ate } = periodWindow(periodo, todayInSaoPaulo());
-        const filtrados = filterProperties(todos, {
+        const filtradosTodos = filterProperties(todos, {
           cidade: typeof args.cidade === "string" ? args.cidade : null,
           bairro: typeof args.bairro === "string" ? args.bairro : null,
           endereco: typeof args.endereco === "string" ? args.endereco : null,
@@ -301,7 +314,11 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             typeof args.capacidade_minima === "number" ? args.capacidade_minima : null,
           comodidades: Array.isArray(args.comodidades) ? args.comodidades.map(String) : null,
           ids: Array.isArray(args.ids) ? args.ids.map(String) : null,
-        }).slice(0, 100);
+        });
+        // M7.5.9 (T1): dois cortes independentes (leitura de 500 imóveis e lista de 100). Cortado = sem total.
+        const listaCortada = filtradosTodos.length > 100;
+        const filtrados = filtradosTodos.slice(0, 100);
+        const parcial = lidos.cortado || listaCortada;
         const alvo = filtrados.map((p) => p.id);
         let stays: Array<{
           property_id: string;
@@ -319,9 +336,10 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .lte("checkin_date", ate)
             .gte("checkout_date", de)
             .limit(3000);
-          if (r.error) lacunas.push("não consegui ler a ocupação");
+          // M7.5.9: resposta sem lista e sem erro também é ocupação não comprovada (nunca "sem reservas")
+          if (r.error || !Array.isArray(r.data)) lacunas.push("não consegui ler a ocupação");
           else {
-            stays = r.data ?? [];
+            stays = r.data;
             if (hitLimit(stays, 3000))
               lacunas.push("muitas reservas: a ocupação pode estar incompleta");
           }
@@ -334,7 +352,15 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         }
         return {
           periodo: { de, ate },
-          total: filtrados.length,
+          devolvidas: filtrados.length,
+          total: parcial ? null : filtrados.length,
+          ...(parcial
+            ? {
+                truncado: true,
+                aviso: PARTIAL_READ_NOTE,
+                cortes: { leituraDeImoveis: lidos.cortado, listaDevolvida: listaCortada },
+              }
+            : {}),
           imoveis: filtrados.map((p) =>
             describeProperty(
               p,
@@ -546,9 +572,11 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           .from("properties")
           .select(PORTFOLIO_COLUMNS)
           .in("id", ctx.propertyIds)
-          .limit(500);
+          .limit(501);
         if (error) return { erro: "Não consegui ler os imóveis agora." };
-        const todos = (data ?? []) as PropertyRow[];
+        const lidos = limitedRows(data as PropertyRow[], 500);
+        if (lidos.invalida) return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
+        const todos = lidos.rows;
         const casados = new Set(
           todos
             .filter((p) =>
@@ -562,7 +590,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           todos.filter((p) => casados.has(complexKey(p) ?? `sem-endereco:${p.id}`)),
         );
         return {
-          total: grupos.length,
+          devolvidas: grupos.length,
+          total: lidos.cortado ? null : grupos.length,
+          ...(lidos.cortado ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {}),
           complexos: grupos,
           orientacao: grupos.length ? undefined : NO_ACCESS_HINT,
         };
@@ -604,32 +634,49 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             )
             .eq("reservation_id", rid)
             .order("created_at", { ascending: true })
-            .limit(200),
+            .limit(201),
           db
             .from("tasks")
             .select("id, title, status, category, due_date")
             .eq("reservation_id", rid)
-            .limit(50),
+            .limit(51),
           db
             .from("owner_ledger_entries")
             .select("description, amount, due_date, direction")
             .eq("property_id", res.property_id)
             .gte("due_date", res.checkin_date)
             .lte("due_date", res.checkout_date)
-            .limit(100),
+            .limit(101),
         ]);
         // Sem os registros não há dossiê: fotos ausentes por falha de leitura virariam "estado não comprovado".
         if (recs.error) return fromDbError(recs.error, "leitura", "os registros da estadia");
-        const rows = (recs.data ?? []) as Array<{
-          id: string;
-          kind: string;
-          card_mode: string;
-          file_name: string | null;
-          body: string | null;
-          storage_path: string | null;
-          created_at: string;
-          created_by_name: string | null;
-        }>;
+        const recsLidos = limitedRows(
+          recs.data as Array<{
+            id: string;
+            kind: string;
+            card_mode: string;
+            file_name: string | null;
+            body: string | null;
+            storage_path: string | null;
+            created_at: string;
+            created_by_name: string | null;
+          }>,
+          200,
+        );
+        if (recsLidos.invalida)
+          return toolError("falha_leitura", "Não consegui ler os registros da estadia agora.");
+        const rows = recsLidos.rows;
+        // M7.5.9 (T3): cada conjunto tem o seu corte; o dossiê diz QUAL parte está incompleta.
+        const tksLidos = limitedRows(tks.data as unknown[], 50);
+        const expsLidos = limitedRows(exps.data as unknown[], 100);
+        // resposta sem lista e sem erro também é leitura não comprovada (nunca "sem pendências" nem "sem despesa")
+        const tksFalha = Boolean(tks.error) || tksLidos.invalida;
+        const expsFalha = Boolean(exps.error) || expsLidos.invalida;
+        const cortes = {
+          registros: recsLidos.cortado,
+          pendencias: tksLidos.cortado,
+          razao: expsLidos.cortado,
+        };
         const paths = rows
           .filter((r) => r.storage_path && (r.kind === "photo" || r.kind === "video"))
           .map((r) => r.storage_path as string);
@@ -646,9 +693,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             ...r,
             url: r.storage_path ? (urlByPath.get(r.storage_path) ?? null) : null,
           })),
-          tasks: (tks.data ?? []) as never,
+          tasks: tksLidos.rows as never,
           expenses: (
-            (exps.data ?? []) as Array<{
+            expsLidos.rows as Array<{
               description: string;
               amount: number | string;
               due_date: string;
@@ -663,18 +710,29 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         });
         // Seção que não pôde ser lida vira lacuna de leitura, nunca "não existe".
         const falhas = [
-          ...(tks.error ? ["não consegui ler as pendências da estadia: seção não confirmada"] : []),
-          ...(exps.error ? ["não consegui ler as despesas do período: seção não confirmada"] : []),
+          ...(tksFalha ? ["não consegui ler as pendências da estadia: seção não confirmada"] : []),
+          ...(expsFalha ? ["não consegui ler as despesas do período: seção não confirmada"] : []),
           ...(prop.error ? ["não consegui ler o nome do imóvel"] : []),
+        ];
+        const cortados = [
+          ...(cortes.registros
+            ? [
+                "registros da estadia cortados no limite de leitura: fotos/vídeos e anotações podem estar incompletos",
+              ]
+            : []),
+          ...(cortes.pendencias ? ["pendências da estadia cortadas no limite de leitura"] : []),
+          ...(cortes.razao ? ["despesas do período cortadas no limite de leitura"] : []),
         ];
         const lacunas = [
           ...falhas,
-          ...dossie.lacunas.filter((l) => !(exps.error && l.startsWith("sem despesa"))),
+          ...cortados,
+          ...dossie.lacunas.filter((l) => !(expsFalha && l.startsWith("sem despesa"))),
         ];
         return {
           ...dossie,
           lacunas,
-          ...(falhas.length ? { completo: false } : {}),
+          ...(falhas.length || cortados.length ? { completo: false } : {}),
+          ...(cortados.length ? { truncado: true, cortes } : {}),
           orientacao:
             "Apresente as lacunas antes do rascunho. O envio é feito pela pessoa na Central de Resolução do Airbnb.",
         };
@@ -690,33 +748,55 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           db
             .from("airbnb_accounts")
             .select("id, title, status, connected_at, disconnected_at")
-            .limit(50),
+            .limit(51),
           ctx.propertyIds.length
             ? db
                 .from("property_listing_raw_data")
                 .select("property_id, airbnb_ai_enabled")
                 .in("property_id", ctx.propertyIds)
-                .limit(500)
+                .limit(501)
             : Promise.resolve({ data: [] }),
         ]);
         if (accounts.error) return fromDbError(accounts.error, "leitura", "as contas do Airbnb");
         const listingsError = "error" in listings ? listings.error : null;
-        const acc = (accounts.data ?? []) as Array<{
-          status: string;
-          disconnected_at: string | null;
-        }>;
-        const lst = (listings.data ?? []) as Array<{ airbnb_ai_enabled: boolean | null }>;
+        // M7.5.9 (T5): teto de contas (50) e de anúncios (500) é parcialidade, não "fim do conjunto".
+        const accLidas = limitedRows(
+          accounts.data as Array<{
+            status: string;
+            disconnected_at: string | null;
+          }>,
+          50,
+        );
+        const lstLidos = limitedRows(
+          listings.data as Array<{ airbnb_ai_enabled: boolean | null }>,
+          500,
+        );
+        if (accLidas.invalida)
+          return toolError("falha_leitura", "Não consegui ler as contas do Airbnb agora.");
+        const acc = accLidas.rows;
+        const lst = lstLidos.rows;
+        const anunciosFalha = Boolean(listingsError) || lstLidos.invalida;
+        const anunciosIncertos = anunciosFalha || lstLidos.cortado;
         return {
-          contas: accounts.data ?? [],
+          contas: accLidas.rows,
           resumo: {
-            contasAtivas: acc.filter((a) => !a.disconnected_at).length,
-            contasDesconectadas: acc.filter((a) => a.disconnected_at).length,
-            anuncios: listingsError ? null : lst.length,
-            anunciosComIaLigada: listingsError
+            contasAtivas: accLidas.cortado ? null : acc.filter((a) => !a.disconnected_at).length,
+            contasDesconectadas: accLidas.cortado
+              ? null
+              : acc.filter((a) => a.disconnected_at).length,
+            anuncios: anunciosIncertos ? null : lst.length,
+            anunciosComIaLigada: anunciosIncertos
               ? null
               : lst.filter((l) => l.airbnb_ai_enabled).length,
           },
-          ...(listingsError
+          ...(accLidas.cortado || lstLidos.cortado
+            ? {
+                truncado: true,
+                aviso: PARTIAL_READ_NOTE,
+                cortes: { contas: accLidas.cortado, anuncios: lstLidos.cortado },
+              }
+            : {}),
+          ...(anunciosFalha
             ? { lacunas: ["não consegui ler os anúncios: contagem de anúncios não confirmada"] }
             : {}),
           orientacao: acc.length ? undefined : NO_ACCESS_HINT,
@@ -740,33 +820,45 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         const lim = Math.min(50, Math.max(1, Number(args.limite) || 20));
         // OPS-AUTHORITY-360 (G2/G3): só as notas da conta fixada no turno (a dona dos imóveis do escopo). O RLS
         // sozinho deixaria o admin do SaaS ou quem participa de várias contas ver notas de outra conta.
-        if (!ctx.propertyIds.length) return { notas: [], total: 0, naoAutorizadas: 0, orientacao: NO_ACCESS_HINT };
+        if (!ctx.propertyIds.length)
+          return { notas: [], total: 0, naoAutorizadas: 0, orientacao: NO_ACCESS_HINT };
         const { data: donos, error: donoErr } = await db
           .from("properties")
           .select("owner_id")
           .in("id", ctx.propertyIds);
         if (donoErr) return { erro: "Não consegui ler as notas agora." };
         const contas = [
-          ...new Set(((donos ?? []) as Array<{ owner_id: string | null }>).map((d) => d.owner_id).filter(Boolean)),
+          ...new Set(
+            ((donos ?? []) as Array<{ owner_id: string | null }>)
+              .map((d) => d.owner_id)
+              .filter(Boolean),
+          ),
         ] as string[];
-        if (!contas.length) return { notas: [], total: 0, naoAutorizadas: 0, orientacao: NO_ACCESS_HINT };
+        if (!contas.length)
+          return { notas: [], total: 0, naoAutorizadas: 0, orientacao: NO_ACCESS_HINT };
         const { data, error } = await db
           .from("fiscal_documents")
           .select("ref, document_kind, direction, status, authorized_at, created_at")
           .in("owner_id", contas)
           .order("created_at", { ascending: false })
-          .limit(lim);
+          .limit(lim + 1);
         // OPS-AUTHORITY-360 (G4): a sessão não tem leitura em `fiscal_documents` (só o servidor). Sem permissão vira
         // "sem_permissao", nunca "nenhuma nota" nem falha passageira.
         if (error) return fromDbError(error, "leitura", "as notas fiscais");
-        const rows = (data ?? []) as Array<{ status: string }>;
+        // M7.5.9 (T4): `total` só existe com leitura completa; cortada, o que veio são `devolvidas`.
+        const lidas = limitedRows(data as Array<{ status: string }>, lim);
+        if (lidas.invalida)
+          return toolError("falha_leitura", "Não consegui ler as notas fiscais agora.");
+        const rows = lidas.rows;
         const pendentes = rows.filter(
           (r) => r.status !== "authorized" && r.status !== "autorizado" && r.status !== "cancelled",
         );
         return {
           notas: rows,
-          total: rows.length,
-          naoAutorizadas: pendentes.length,
+          devolvidas: rows.length,
+          total: lidas.cortado ? null : rows.length,
+          naoAutorizadas: lidas.cortado ? null : pendentes.length,
+          ...(lidas.cortado ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {}),
           orientacao: rows.length ? undefined : NO_ACCESS_HINT,
         };
       },

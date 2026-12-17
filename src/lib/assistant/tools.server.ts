@@ -20,7 +20,14 @@ import { scorePropertyMatch } from "@/lib/fuzzy-match";
 import type { AssistantAction, PendingAction } from "@/lib/assistant-types";
 import { buildReadOnlyAssistantTools } from "./tools-readonly.server";
 import { withPiiRedaction } from "./pii-redaction";
-import { fromDbError, hitLimit, toolError, TRUNCATION_NOTE } from "./tool-errors";
+import {
+  fromDbError,
+  hitLimit,
+  limitedRows,
+  PARTIAL_READ_NOTE,
+  toolError,
+  TRUNCATION_NOTE,
+} from "./tool-errors";
 
 /** Fase 48: ferramentas de leitura deste arquivo cujo resultado passa pela sanitização de dados pessoais. */
 export const PII_REDACTED_TOOLS = new Set(["listar_imoveis", "reservas_do_imovel", "agenda", "listar_pendencias"]);
@@ -232,18 +239,25 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
    * endereço e cidade. Sempre dentro de `ctx.propertyIds` — não amplia acesso.
    */
   async function matchProperties(term: string) {
-    if (!ctx.propertyIds.length) return { hits: [], sugestoes: [], falhou: false };
+    if (!ctx.propertyIds.length) return { hits: [], sugestoes: [], falhou: false, parcial: false };
     const { data, error } = await db
       .from("properties")
       .select(
         `${PROP_COLS}, owner:property_owners!properties_owner_contact_id_fkey(name, trade_name)`,
       )
       .in("id", ctx.propertyIds)
-      .limit(300);
-    if (error) return { hits: [], sugestoes: [], falhou: true };
-    const rows = (data ?? []) as Array<
-      PropRow & { owner?: { name?: string | null; trade_name?: string | null } | null }
-    >;
+      .limit(301);
+    if (error) return { hits: [], sugestoes: [], falhou: true, parcial: false };
+    const lidos = limitedRows(
+      data as Array<
+        PropRow & { owner?: { name?: string | null; trade_name?: string | null } | null }
+      >,
+      300,
+    );
+    if (lidos.invalida) return { hits: [], sugestoes: [], falhou: true, parcial: false };
+    const rows = lidos.rows;
+    // M7.5.9 (T2): leitura cortada = a busca pode não ter visto o imóvel certo.
+    const parcial = lidos.cortado;
     const scored = rows
       .map((r) => {
         const owner = [r.owner?.name, r.owner?.trade_name].filter(Boolean).join(" ");
@@ -263,8 +277,9 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       motivo: x.motivo,
     });
     const strong = scored.filter((x) => x.score >= 2);
-    if (strong.length) return { hits: strong.slice(0, 8).map(out), sugestoes: [], falhou: false };
-    return { hits: [], sugestoes: scored.slice(0, 5).map(out), falhou: false };
+    if (strong.length)
+      return { hits: strong.slice(0, 8).map(out), sugestoes: [], falhou: false, parcial };
+    return { hits: [], sugestoes: scored.slice(0, 5).map(out), falhou: false, parcial };
   }
 
   const tools: AgentTool[] = [
@@ -286,13 +301,16 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       execute: async (args) => {
         const term = typeof args.busca === "string" ? args.busca : "";
         if (term) {
-          const { hits, sugestoes, falhou } = await matchProperties(term);
+          const { hits, sugestoes, falhou, parcial } = await matchProperties(term);
           if (falhou) return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
+          // M7.5.9 (T2): leitura cortada em 300 = a busca pode não ter visto o imóvel certo; sem total.
+          const aviso = parcial ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {};
           return hits.length
-            ? { imoveis: hits, total: hits.length }
+            ? { imoveis: hits, total: parcial ? null : hits.length, ...aviso }
             : {
                 imoveis: [],
-                total: 0,
+                total: parcial ? null : 0,
+                ...aviso,
                 sugestoes,
                 orientacao: sugestoes.length
                   ? "Nada exato. Pergunte à pessoa se é um destes."
@@ -551,15 +569,24 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           .select("id, name")
           .in("id", ctx.propertyIds)
           .order("name")
-          .limit(500);
+          .limit(501);
         if (propErr) return fromDbError(propErr, "leitura", "os imóveis");
+        // M7.5.9 (T2): em lote que ESCREVE, lista de imóveis cortada = alvo incerto; recusa em vez de agir pela metade.
+        const propsLidos = limitedRows(propRows as Array<{ id: string; name: string | null }>, 500);
+        if (propsLidos.invalida)
+          return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
+        if (propsLidos.cortado)
+          return toolError(
+            "indeterminado",
+            "Há imóveis demais para conferir o alvo do lote com segurança. Peça para escolher um imóvel ou grupo menor.",
+          );
         const norm = (v: string) =>
           v
             .toLowerCase()
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .trim();
-        let alvos = ((propRows ?? []) as Array<{ id: string; name: string | null }>).map((p) => ({
+        let alvos = propsLidos.rows.map((p) => ({
           id: p.id,
           name: p.name ?? "(sem nome)",
         }));
@@ -616,13 +643,16 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           .limit(2000);
         // Sem ler as pendências abertas não dá para conferir duplicata: criar às cegas repetiria a rotina em lote.
         if (abertasErr) return fromDbError(abertasErr, "leitura", "as pendências abertas");
+        // M7.5.9: resposta sem lista e sem erro não prova "nenhuma pendência aberta": sem checar duplicata não há prévia.
+        if (!Array.isArray(abertas))
+          return toolError("falha_leitura", "Não consegui ler as pendências abertas agora.");
         if (hitLimit(abertas, 2000))
           return toolError(
             "indeterminado",
             "Há pendências abertas demais para conferir duplicatas com segurança. Peça para escolher menos imóveis.",
           );
         const jaTem = new Map<string, string>();
-        for (const t of (abertas ?? []) as Array<{ title: string; property_id: string | null }>) {
+        for (const t of abertas as Array<{ title: string; property_id: string | null }>) {
           if (!t.property_id) continue;
           if (norm(t.title) === norm(title) && !jaTem.has(t.property_id))
             jaTem.set(t.property_id, t.title);
@@ -751,6 +781,9 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           .in("status", statusAlvo)
           .limit(500);
         if (rowsErr) return fromDbError(rowsErr, "leitura", "as pendências");
+        // M7.5.9: resposta sem lista e sem erro não é "nenhuma pendência": sem prévia.
+        if (!Array.isArray(rows))
+          return toolError("falha_leitura", "Não consegui ler as pendências agora.");
         const cortado = hitLimit(rows, 500);
         const norm = (v: string) =>
           v
@@ -758,9 +791,9 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .trim();
-        let alvos = (
-          (rows ?? []) as Array<{ id: string; title: string; property_id: string | null }>
-        ).map((t) => ({ id: t.id, title: t.title, propertyId: t.property_id }));
+        let alvos = (rows as Array<{ id: string; title: string; property_id: string | null }>).map(
+          (t) => ({ id: t.id, title: t.title, propertyId: t.property_id }),
+        );
         const termo =
           typeof args.busca === "string" && args.busca.trim() ? args.busca.trim() : null;
         if (termo) alvos = alvos.filter((t) => norm(t.title).includes(norm(termo)));
@@ -771,10 +804,19 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
             .from("properties")
             .select("id, name")
             .in("id", ctx.propertyIds)
-            .limit(500);
+            .limit(501);
           if (propsErr) return fromDbError(propsErr, "leitura", "os imóveis");
+          const propsLidos = limitedRows(props as Array<{ id: string; name: string | null }>, 500);
+          if (propsLidos.invalida)
+            return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
+          // M7.5.9 (T2): filtro por imóvel com lista cortada = alvo incerto em ação em lote.
+          if (propsLidos.cortado)
+            return toolError(
+              "indeterminado",
+              "Há imóveis demais para conferir o filtro por imóvel com segurança. Peça um imóvel mais específico.",
+            );
           const ids = new Set(
-            ((props ?? []) as Array<{ id: string; name: string | null }>)
+            propsLidos.rows
               .filter((p) => norm(p.name ?? "").includes(norm(imovel)))
               .map((p) => p.id),
           );
@@ -863,7 +905,12 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           .eq("id", taskId)
           .maybeSingle();
         if (taskErr) return fromDbError(taskErr, "leitura", "a pendência");
-        const row = task as { id: string; title: string; status: string; property_id: string | null } | null;
+        const row = task as {
+          id: string;
+          title: string;
+          status: string;
+          property_id: string | null;
+        } | null;
         if (!row || !propertyInScope(ctx, row.property_id))
           return { erro: "Pendência não encontrada ou sem acesso." };
         const arquivar = args.acao !== "reabrir";
@@ -1022,7 +1069,8 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         if (cleaningType) {
           preview.push({
             label: "Tipo de limpeza",
-            value: cleaningType === "completa" ? "Completa (vai para aprovação do gestor)" : "Normal",
+            value:
+              cleaningType === "completa" ? "Completa (vai para aprovação do gestor)" : "Normal",
           });
         }
         ctx.prepared.current = {
@@ -1282,7 +1330,15 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           },
           categoria: {
             type: "string",
-            enum: ["cleaning", "cleaning_audit", "damage", "incident", "maintenance", "forgotten", "other"],
+            enum: [
+              "cleaning",
+              "cleaning_audit",
+              "damage",
+              "incident",
+              "maintenance",
+              "forgotten",
+              "other",
+            ],
           },
           titulo: { type: ["string", "null"], description: "Máx. 120 caracteres." },
           descricao: { type: ["string", "null"] },
@@ -1314,7 +1370,9 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
 
         const categoria = String(args.categoria);
         const titulo =
-          typeof args.titulo === "string" && args.titulo.trim() ? args.titulo.trim().slice(0, 120) : null;
+          typeof args.titulo === "string" && args.titulo.trim()
+            ? args.titulo.trim().slice(0, 120)
+            : null;
         const descricao =
           typeof args.descricao === "string" && args.descricao.trim()
             ? args.descricao.trim().slice(0, 2000)
@@ -1396,7 +1454,12 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         ];
         if (titulo) preview.push({ label: "Título", value: titulo });
         if (descricao) preview.push({ label: "Descrição", value: descricao });
-        if (categoria === "damage" || categoria === "maintenance" || categoria === "forgotten" || categoria === "cleaning") {
+        if (
+          categoria === "damage" ||
+          categoria === "maintenance" ||
+          categoria === "forgotten" ||
+          categoria === "cleaning"
+        ) {
           preview.push({ label: "Efeito", value: "Também abre uma pendência no Kanban" });
         }
 
@@ -1416,8 +1479,14 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           checkinDe: { type: ["string", "null"], description: "HH:MM (hora cheia)." },
           checkinAte: { type: ["string", "null"], description: "HH:MM (hora cheia)." },
           checkout: { type: ["string", "null"], description: "HH:MM (hora cheia)." },
-          politicaCancelamento: { type: ["string", "null"], description: "flexible, moderate, firm, strict..." },
-          reservaInstantanea: { type: ["boolean", "null"], description: "true liga; desligar só no Airbnb." },
+          politicaCancelamento: {
+            type: ["string", "null"],
+            description: "flexible, moderate, firm, strict...",
+          },
+          reservaInstantanea: {
+            type: ["boolean", "null"],
+            description: "true liga; desligar só no Airbnb.",
+          },
           aceitaCriancas: { type: ["boolean", "null"] },
           aceitaBebes: { type: ["boolean", "null"] },
           aceitaPets: { type: ["boolean", "null"] },
@@ -1429,37 +1498,93 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           janelaReservasDias: { type: ["integer", "null"] },
           publicado: { type: ["boolean", "null"], description: "true publica; false despublica." },
         },
-        ["propertyId", "checkinDe", "checkinAte", "checkout", "politicaCancelamento", "reservaInstantanea", "aceitaCriancas", "aceitaBebes", "aceitaPets", "aceitaFestas", "aceitaFumar", "estadiaMinima", "estadiaMaxima", "antecedenciaDias", "janelaReservasDias", "publicado"],
+        [
+          "propertyId",
+          "checkinDe",
+          "checkinAte",
+          "checkout",
+          "politicaCancelamento",
+          "reservaInstantanea",
+          "aceitaCriancas",
+          "aceitaBebes",
+          "aceitaPets",
+          "aceitaFestas",
+          "aceitaFumar",
+          "estadiaMinima",
+          "estadiaMaxima",
+          "antecedenciaDias",
+          "janelaReservasDias",
+          "publicado",
+        ],
       ),
       execute: async (args) => {
         const propertyId = String(args.propertyId);
-        if (!ctx.propertyIds.includes(propertyId)) return { erro: "Você não tem acesso a esse imóvel." };
-        const { data: prop } = await db.from("properties").select("name").eq("id", propertyId).maybeSingle();
+        if (!ctx.propertyIds.includes(propertyId))
+          return { erro: "Você não tem acesso a esse imóvel." };
+        const { data: prop } = await db
+          .from("properties")
+          .select("name")
+          .eq("id", propertyId)
+          .maybeSingle();
         const patch: Record<string, unknown> = {};
-        const preview: Array<{ label: string; value: string }> = [{ label: "Imóvel", value: (prop as { name?: string } | null)?.name ?? "—" }];
+        const preview: Array<{ label: string; value: string }> = [
+          { label: "Imóvel", value: (prop as { name?: string } | null)?.name ?? "—" },
+        ];
         const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
         const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-        if (str(args.checkinDe)) { patch["checkin_time"] = str(args.checkinDe); preview.push({ label: "Check-in a partir de", value: str(args.checkinDe)! }); }
-        if (str(args.checkinAte)) { patch["checkin_time_max"] = str(args.checkinAte); preview.push({ label: "Check-in até", value: str(args.checkinAte)! }); }
-        if (str(args.checkout)) { patch["checkout_time"] = str(args.checkout); preview.push({ label: "Check-out até", value: str(args.checkout)! }); }
-        if (str(args.politicaCancelamento)) { patch["cancellation_category"] = str(args.politicaCancelamento); preview.push({ label: "Cancelamento", value: str(args.politicaCancelamento)! }); }
-        if (args.reservaInstantanea === true) { patch["instant_booking"] = true; preview.push({ label: "Reserva instantânea", value: "Ligar" }); }
-        if (args.reservaInstantanea === false) return { erro: "Desligar a reserva instantânea só é possível no Airbnb." };
+        if (str(args.checkinDe)) {
+          patch["checkin_time"] = str(args.checkinDe);
+          preview.push({ label: "Check-in a partir de", value: str(args.checkinDe)! });
+        }
+        if (str(args.checkinAte)) {
+          patch["checkin_time_max"] = str(args.checkinAte);
+          preview.push({ label: "Check-in até", value: str(args.checkinAte)! });
+        }
+        if (str(args.checkout)) {
+          patch["checkout_time"] = str(args.checkout);
+          preview.push({ label: "Check-out até", value: str(args.checkout)! });
+        }
+        if (str(args.politicaCancelamento)) {
+          patch["cancellation_category"] = str(args.politicaCancelamento);
+          preview.push({ label: "Cancelamento", value: str(args.politicaCancelamento)! });
+        }
+        if (args.reservaInstantanea === true) {
+          patch["instant_booking"] = true;
+          preview.push({ label: "Reserva instantânea", value: "Ligar" });
+        }
+        if (args.reservaInstantanea === false)
+          return { erro: "Desligar a reserva instantânea só é possível no Airbnb." };
         const gc: Record<string, boolean> = {};
         const gcRows: Array<[string, unknown, string]> = [
-          ["allows_children_as_host", args.aceitaCriancas, "Crianças"], ["allows_infants_as_host", args.aceitaBebes, "Bebês"],
-          ["allows_pets_as_host", args.aceitaPets, "Pets"], ["allows_events_as_host", args.aceitaFestas, "Festas e eventos"], ["allows_smoking_as_host", args.aceitaFumar, "Fumar"],
+          ["allows_children_as_host", args.aceitaCriancas, "Crianças"],
+          ["allows_infants_as_host", args.aceitaBebes, "Bebês"],
+          ["allows_pets_as_host", args.aceitaPets, "Pets"],
+          ["allows_events_as_host", args.aceitaFestas, "Festas e eventos"],
+          ["allows_smoking_as_host", args.aceitaFumar, "Fumar"],
         ];
-        for (const [k, v, label] of gcRows) if (typeof v === "boolean") { gc[k] = v; preview.push({ label, value: v ? "Permitido" : "Não permitido" }); }
+        for (const [k, v, label] of gcRows)
+          if (typeof v === "boolean") {
+            gc[k] = v;
+            preview.push({ label, value: v ? "Permitido" : "Não permitido" });
+          }
         if (Object.keys(gc).length) patch["guest_controls"] = gc;
         const av: Record<string, number> = {};
         const avRows: Array<[string, unknown, string]> = [
-          ["default_min_nights", args.estadiaMinima, "Estadia mínima"], ["default_max_nights", args.estadiaMaxima, "Estadia máxima"],
-          ["booking_lead_time", args.antecedenciaDias, "Antecedência (dias)"], ["max_days_notice", args.janelaReservasDias, "Janela de reservas (dias)"],
+          ["default_min_nights", args.estadiaMinima, "Estadia mínima"],
+          ["default_max_nights", args.estadiaMaxima, "Estadia máxima"],
+          ["booking_lead_time", args.antecedenciaDias, "Antecedência (dias)"],
+          ["max_days_notice", args.janelaReservasDias, "Janela de reservas (dias)"],
         ];
-        for (const [k, v, label] of avRows) if (num(v) !== null) { av[k] = num(v)!; preview.push({ label, value: String(num(v)) }); }
+        for (const [k, v, label] of avRows)
+          if (num(v) !== null) {
+            av[k] = num(v)!;
+            preview.push({ label, value: String(num(v)) });
+          }
         if (Object.keys(av).length) patch["availability"] = av;
-        if (typeof args.publicado === "boolean") { patch["published"] = args.publicado; preview.push({ label: "Anúncio", value: args.publicado ? "Publicar" : "Despublicar" }); }
+        if (typeof args.publicado === "boolean") {
+          patch["published"] = args.publicado;
+          preview.push({ label: "Anúncio", value: args.publicado ? "Publicar" : "Despublicar" });
+        }
         if (preview.length === 1) return { erro: "Nenhuma alteração informada." };
         const action: AssistantAction = {
           kind: "listing_settings",
