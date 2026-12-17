@@ -321,7 +321,56 @@ export interface AccessContextEntry {
   at?: string;
 }
 /**
- * Houve suporte de acesso antes da mensagem de evidência? Nas 12 mensagens anteriores (até 6 h antes, quando há
+ * Pergunta NOSSA sobre o acesso ("Conseguiram abrir tranquilamente?", "Deu certo com a senha?", "Conseguiu
+ * entrar?"): frase com "?" que pergunta se entraram/abriram (ou "deu certo"/"funcionou" com o assunto de acesso
+ * na mesma frase; "conseguiu ver a senha?" NÃO é pergunta de entrada). M7.5.3 (GUEST-OPS-ARRIVAL-01, caso D., 11/12/2026): a
+ * IA perguntou se tinham conseguido abrir e a hóspede respondeu "Conseguimos, obrigada"; sem dificuldade relatada
+ * antes, a política recusava (`access_context_missing`).
+ */
+const ACCESS_CHECK_ENTRY = W([
+  "consegu[a-z]* (?:abrir|entrar|acessar|destravar|pegar a chave|pegar as chaves)",
+  "abriu",
+  "abriram",
+  "entraram",
+  "entrou",
+  "acessaram",
+  "acessou",
+]);
+/** "Deu certo?"/"Funcionou?" só valem como pergunta de acesso com o assunto na mesma frase ("deu certo a senha?"). */
+const ACCESS_CHECK_GENERIC = W(["deu certo", "deu tudo certo", "funcionou"]);
+export function accessCheckQuestion(text: string): boolean {
+  return normalizeText(text)
+    .split(/(?<=[.!?\n])/)
+    .some((x) => x.includes("?") && (ACCESS_CHECK_ENTRY.test(x) || (ACCESS_CHECK_GENERIC.test(x) && ACCESS_TOPIC.test(x))));
+}
+
+/**
+ * A mensagem de evidência é a RESPOSTA do hóspede à nossa pergunta de acesso? A última fala de outro falante antes
+ * dela (equipe ou IA) é uma pergunta de acesso, feita até 6 h antes, e entre as duas só há mensagens do hóspede,
+ * nenhuma com dificuldade de acesso. Vínculo direto: afirmativa solta, sem a pergunta logo antes, não conta.
+ */
+function answersAccessCheck(before: readonly AccessContextEntry[], evidenceAt: string | null): boolean {
+  let i = before.length - 1;
+  while (i >= 0 && before[i]!.speaker === "guest") {
+    if (ACCESS_TROUBLE.test(normalizeText(before[i]!.text))) return false;
+    i -= 1;
+  }
+  if (i < 0) return false;
+  const q = before[i]!;
+  if (q.speaker !== "team" && q.speaker !== "legacy_ai") return false;
+  // limite de 6 h fail-closed (parecer do GPT, 1ª rodada): sem os dois horários válidos, ou com a pergunta depois da
+  // evidência, não há associação
+  const ref = evidenceAt ? Date.parse(evidenceAt) : NaN;
+  const t = q.at ? Date.parse(q.at) : NaN;
+  if (!Number.isFinite(ref) || !Number.isFinite(t)) return false;
+  const gap = ref - t;
+  if (gap < 0 || gap > 6 * 3_600_000) return false;
+  return accessCheckQuestion(q.text);
+}
+
+/**
+ * Houve suporte de acesso antes da mensagem de evidência? (a) A evidência responde à nossa pergunta de acesso
+ * (`answersAccessCheck`, M7.5.3); ou (b) nas 12 mensagens anteriores (até 6 h antes, quando há
  * horário): o HÓSPEDE relatou dificuldade (senha errada, não funcionou, não abre…) E o assunto é acesso (senha,
  * cadeado, cofre, chave, porta…) no que ele, a equipe ou a IA disseram. Saudação da equipe ou da IA com o código, sem
  * dificuldade relatada, não é suporte.
@@ -330,6 +379,7 @@ export function accessSupportContext(
   before: readonly AccessContextEntry[],
   evidenceAt: string | null,
 ): boolean {
+  if (answersAccessCheck(before, evidenceAt)) return true;
   const ref = evidenceAt ? Date.parse(evidenceAt) : NaN;
   let trouble = false;
   let topic = false;

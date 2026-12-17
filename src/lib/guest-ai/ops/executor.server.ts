@@ -31,6 +31,7 @@ import {
 } from "./contracts";
 import { accessResolvedCandidate } from "@/lib/guest-ai/ops/lexical";
 import { detectGuestArrivalEntry } from "./assisted-entry";
+import { detectInsideUseEntry } from "./inside-use-entry";
 import { evaluateOpsSignals, type OpsHistoryEntry } from "./policy";
 import {
   evaluateDeferredMaintenance,
@@ -169,7 +170,8 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
       !(d.guestEtas ?? []).length &&
       !history.some((e) => e.speaker === "team") &&
       accessResolvedCandidate(history) === null &&
-      detectGuestArrivalEntry(history) === null
+      detectGuestArrivalEntry(history) === null &&
+      detectInsideUseEntry(history) === null
     )
       return { status: "no_signal" };
     if (!opsPropertyAllowed(input.turn.propertyId, env)) return { status: "property_not_in_pilot" };
