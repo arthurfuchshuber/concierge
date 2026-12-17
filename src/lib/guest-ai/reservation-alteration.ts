@@ -17,7 +17,12 @@
  * O fato é CONTEXTO: não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo).
  */
 
-export const ALTERATION_STATES = ["nenhum_pedido", "pedido_na_plataforma", "alteracao_aplicada", "estado_indeterminado"] as const;
+export const ALTERATION_STATES = [
+  "nenhum_pedido",
+  "pedido_na_plataforma",
+  "alteracao_aplicada",
+  "estado_indeterminado",
+] as const;
 export type AlterationState = (typeof ALTERATION_STATES)[number];
 
 export type AlterationIndeterminateReason =
@@ -27,6 +32,12 @@ export type AlterationIndeterminateReason =
   | "estadia_encerrada_sem_desfecho"
   | "termino_nao_comprovado"
   | "pedido_com_dados_invalidos";
+
+/**
+ * A4-R1 (17/12/2026): quem iniciou o pedido na plataforma, lido SÓ de `initiated_by` do registro (nunca do texto da
+ * conversa nem do remetente). Ausente, nulo, vazio ou estranho = `unknown`.
+ */
+export type AlterationInitiator = "host" | "guest" | "unknown";
 
 /** Reserva da conversa (datas atuais, saída exclusiva). */
 export interface AlterationReservation {
@@ -46,6 +57,7 @@ export interface AlterationRequestEvent {
   adults: number | null;
   children: number | null;
   infants: number | null;
+  initiatedBy: AlterationInitiator;
 }
 
 /** Revisão de reserva recebida (só a marca: de qual reserva e quando). */
@@ -63,9 +75,14 @@ export type ReservationAlteration =
       /** Pedido considerado (o mais recente); ausente em `nenhum_pedido`. */
       request?: {
         seenAt: string;
+        initiatedBy: AlterationInitiator;
         proposedCheckin: string;
         proposedCheckout: string;
-        proposedOccupancy: { adults: number | null; children: number | null; infants: number | null };
+        proposedOccupancy: {
+          adults: number | null;
+          children: number | null;
+          infants: number | null;
+        };
       };
     };
 
@@ -111,22 +128,49 @@ export function deriveAlterationState(
     linked.push(r);
   }
   const usable = (r: AlterationRequestEvent) =>
-    typeof r.eventId === "string" && !!r.eventId && instant(r.seenAt) !== null && validDate(r.arrival) && validDate(r.departure) && r.departure > r.arrival;
+    typeof r.eventId === "string" &&
+    !!r.eventId &&
+    instant(r.seenAt) !== null &&
+    validDate(r.arrival) &&
+    validDate(r.departure) &&
+    r.departure > r.arrival;
   // o mais recente só é conhecido se todos os vinculados têm id e instante válidos
-  const ordered = linked.every((r) => typeof r.eventId === "string" && !!r.eventId && instant(r.seenAt) !== null);
-  const newest = ordered && linked.length ? latest(linked.map((r) => ({ ...r, t: instant(r.seenAt) as number }))) : null;
-  const mine = newest && usable(newest) ? [{ ...newest, arrival: newest.arrival as string, departure: newest.departure as string }] : [];
+  const ordered = linked.every(
+    (r) => typeof r.eventId === "string" && !!r.eventId && instant(r.seenAt) !== null,
+  );
+  const newest =
+    ordered && linked.length
+      ? latest(linked.map((r) => ({ ...r, t: instant(r.seenAt) as number })))
+      : null;
+  const mine =
+    newest && usable(newest)
+      ? [{ ...newest, arrival: newest.arrival as string, departure: newest.departure as string }]
+      : [];
   const invalidRequest = linked.length > 0 && mine.length === 0;
 
   // reserva cancelada prevalece, inclusive sobre datas inválidas da própria reserva
   if (reservation.cancelled) {
-    return { status: "available", state: "estado_indeterminado", reason: "reserva_cancelada", ...(mine.length ? { request: view(mine[0]!) } : {}) };
+    return {
+      status: "available",
+      state: "estado_indeterminado",
+      reason: "reserva_cancelada",
+      ...(mine.length ? { request: view(mine[0]!) } : {}),
+    };
   }
-  if (!validDate(reservation.checkin) || !validDate(reservation.checkout) || reservation.checkout <= reservation.checkin) {
+  if (
+    !validDate(reservation.checkin) ||
+    !validDate(reservation.checkout) ||
+    reservation.checkout <= reservation.checkin
+  ) {
     return { status: "unavailable" };
   }
   if (linked.length === 0) return { status: "available", state: "nenhum_pedido" };
-  if (invalidRequest) return { status: "available", state: "estado_indeterminado", reason: "pedido_com_dados_invalidos" };
+  if (invalidRequest)
+    return {
+      status: "available",
+      state: "estado_indeterminado",
+      reason: "pedido_com_dados_invalidos",
+    };
 
   const req = latest(mine);
   const revisionAfter = revisions.some((v) => {
@@ -137,12 +181,36 @@ export function deriveAlterationState(
   const datesEqual = reservation.checkin === req.arrival && reservation.checkout === req.departure;
   const request = view(req);
 
-  if (revisionAfter && datesEqual) return { status: "available", state: "alteracao_aplicada", request };
-  if (revisionAfter) return { status: "available", state: "estado_indeterminado", reason: "revisao_com_datas_diferentes", request };
-  if (datesEqual) return { status: "available", state: "estado_indeterminado", reason: "datas_iguais_sem_revisao", request };
+  if (revisionAfter && datesEqual)
+    return { status: "available", state: "alteracao_aplicada", request };
+  if (revisionAfter)
+    return {
+      status: "available",
+      state: "estado_indeterminado",
+      reason: "revisao_com_datas_diferentes",
+      request,
+    };
+  if (datesEqual)
+    return {
+      status: "available",
+      state: "estado_indeterminado",
+      reason: "datas_iguais_sem_revisao",
+      request,
+    };
   if (stayEnded === false) return { status: "available", state: "pedido_na_plataforma", request };
-  if (stayEnded === true) return { status: "available", state: "estado_indeterminado", reason: "estadia_encerrada_sem_desfecho", request };
-  return { status: "available", state: "estado_indeterminado", reason: "termino_nao_comprovado", request };
+  if (stayEnded === true)
+    return {
+      status: "available",
+      state: "estado_indeterminado",
+      reason: "estadia_encerrada_sem_desfecho",
+      request,
+    };
+  return {
+    status: "available",
+    state: "estado_indeterminado",
+    reason: "termino_nao_comprovado",
+    request,
+  };
 }
 
 /** Mais recente por instante; empate ⇒ maior id do evento (ordem de texto, determinística). */
@@ -153,6 +221,8 @@ function latest<T extends { t: number; eventId: string }>(xs: readonly T[]): T {
 function view(r: AlterationRequestEvent & { arrival: string; departure: string }) {
   return {
     seenAt: r.seenAt,
+    initiatedBy:
+      r.initiatedBy === "host" || r.initiatedBy === "guest" ? r.initiatedBy : ("unknown" as const),
     proposedCheckin: r.arrival,
     proposedCheckout: r.departure,
     proposedOccupancy: { adults: r.adults, children: r.children, infants: r.infants },
@@ -163,7 +233,8 @@ const ORIENTATION: Record<AlterationState, string> = {
   nenhum_pedido: "nao ha pedido de alteracao registrado para esta reserva",
   pedido_na_plataforma:
     "o hospede enviou um pedido de alteracao pela plataforma; ainda nao ha evidencia de que foi aplicado: nao diga que foi aceito, recusado ou que as datas mudaram",
-  alteracao_aplicada: "a reserva foi revisada e as datas atuais sao as do pedido: as datas da reserva sao as atuais",
+  alteracao_aplicada:
+    "a reserva foi revisada e as datas atuais sao as do pedido: as datas da reserva sao as atuais",
   estado_indeterminado:
     "nao e possivel afirmar o desfecho do pedido: nao diga que foi aceito, recusado nem aplicado; quem decide e o anfitriao, na plataforma",
 };
@@ -172,16 +243,54 @@ const ORIENTATION: Record<AlterationState, string> = {
  * Valor do fato `ctx:alteracao_reserva` (sem ids). Nunca diz que a alteração é possível: a regra da casa continua
  * valendo (Pilar 4.5) e só o anfitrião decide, na plataforma.
  */
+// A4-R1: só em `pedido_na_plataforma` a autoria muda quem decide e a orientação (decisão do titular, 17/12/2026: a
+// proposta formal iniciada pelo anfitrião é autorização prévia e específica da casa SÓ para as datas propostas).
+const BY_INITIATOR: Record<
+  AlterationInitiator,
+  { iniciativa: string; quem_decide: string; orientacao: string; limite?: string }
+> = {
+  host: {
+    iniciativa: "anfitriao",
+    quem_decide: "o hospede, no aplicativo da plataforma",
+    orientacao:
+      "a equipe do anfitriao ja enviou a solicitacao de alteracao ao hospede pela plataforma com as novas datas propostas; a alteracao depende apenas do aceite do hospede no aplicativo do Airbnb. Oriente o hospede com clareza a aceitar a solicitacao no app para confirmar a extensao.",
+    limite:
+      "a proposta foi emitida pela equipe do anfitriao: vale como autorizacao previa e especifica da casa SO para as datas propostas; nao autoriza alteracoes adicionais nem comprova que a reserva ja foi modificada",
+  },
+  guest: {
+    iniciativa: "hospede",
+    quem_decide: "o anfitriao, na plataforma",
+    orientacao: ORIENTATION.pedido_na_plataforma,
+  },
+  unknown: {
+    iniciativa: "desconhecida",
+    quem_decide: "nao identificado nos dados da plataforma",
+    orientacao:
+      "ha um pedido de alteracao registrado na plataforma, mas nao foi possivel confirmar quem o iniciou; nao atribua a iniciativa ao hospede ou ao anfitriao, nao afirme quem deve decidir e nao diga que a alteracao foi aceita, recusada ou aplicada.",
+  },
+};
+
 export function reservationAlterationFactValue(a: ReservationAlteration): Record<string, unknown> {
   if (a.status !== "available") {
-    return { status: "indisponivel", observacao: "nao foi possivel ler os pedidos de alteracao: nao afirme que nao ha pedido" };
+    return {
+      status: "indisponivel",
+      observacao: "nao foi possivel ler os pedidos de alteracao: nao afirme que nao ha pedido",
+    };
   }
   const out: Record<string, unknown> = {
     status: a.state,
     quem_decide: "o anfitriao, na plataforma",
     orientacao: ORIENTATION[a.state],
-    limite: "este fato nao diz que alterar e possivel nem permitido; vale a regra da casa sobre alteracao",
+    limite:
+      "este fato nao diz que alterar e possivel nem permitido; vale a regra da casa sobre alteracao",
   };
+  if (a.state === "pedido_na_plataforma" && a.request) {
+    const b = BY_INITIATOR[a.request.initiatedBy];
+    out.iniciativa = b.iniciativa;
+    out.quem_decide = b.quem_decide;
+    out.orientacao = b.orientacao;
+    if (b.limite) out.limite = b.limite;
+  }
   if (a.reason) out.motivo = a.reason;
   if (a.request) {
     out.pedido_recebido_em = a.request.seenAt;
@@ -190,7 +299,8 @@ export function reservationAlterationFactValue(a: ReservationAlteration): Record
       adultos: a.request.proposedOccupancy.adults,
       criancas: a.request.proposedOccupancy.children,
       bebes: a.request.proposedOccupancy.infants,
-      aplicacao: a.state === "alteracao_aplicada" ? "nao_comprovada_pela_revisao" : "nao_comprovada",
+      aplicacao:
+        a.state === "alteracao_aplicada" ? "nao_comprovada_pela_revisao" : "nao_comprovada",
       observacao: "ocupacao PEDIDA, nao a atual da reserva",
     };
   }
