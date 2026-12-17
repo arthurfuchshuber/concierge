@@ -304,8 +304,8 @@ describe("B2.1 · composer — interlocutor × titular (§8)", () => {
 
 describe("Nome e gênero do hóspede no contexto (11/11/2026)", () => {
   it("inferGuestIdentity: primeiro nome, nome completo e gênero sugerido (neutro na dúvida)", () => {
-    expect(inferGuestIdentity("Jenifer Souza")).toEqual({ primeiro_nome: "Jenifer", nome_completo: "Jenifer Souza", genero_sugerido: "feminino" });
-    expect(inferGuestIdentity("Karen Stuckert").genero_sugerido).toBe("feminino");
+    expect(inferGuestIdentity("Jenifer Exemplo")).toEqual({ primeiro_nome: "Jenifer", nome_completo: "Jenifer Exemplo", genero_sugerido: "feminino" });
+    expect(inferGuestIdentity("Karen Exemplo").genero_sugerido).toBe("feminino");
     expect(inferGuestIdentity("Mariana").genero_sugerido).toBe("feminino");
     expect(inferGuestIdentity("Carlos Alberto").genero_sugerido).toBe("masculino");
     expect(inferGuestIdentity("Pedro").genero_sugerido).toBe("masculino");
@@ -363,10 +363,10 @@ describe("Nome e gênero do hóspede no contexto (11/11/2026)", () => {
   });
 
   it("ctx:hospede_nome vai ao modelo com origem do cadastro; sem nome, tudo nulo e gênero indeterminado", () => {
-    const withName = prompt(compose({ interlocutor: { guestId: "s", conversationId: CONV, messageId: MSG, surface: "airbnb", guestName: "Jenifer Souza" } }));
+    const withName = prompt(compose({ interlocutor: { guestId: "s", conversationId: CONV, messageId: MSG, surface: "airbnb", guestName: "Jenifer Exemplo" } }));
     const d = JSON.parse(block(withName.prompt.messages[0]!.content, CONTEXT_TAG));
     const fact = d.fatos.find((x: { id: string }) => x.id === "ctx:hospede_nome");
-    expect(fact.valor).toEqual({ primeiro_nome: "Jenifer", nome_completo: "Jenifer Souza", genero_sugerido: "feminino" });
+    expect(fact.valor).toEqual({ primeiro_nome: "Jenifer", nome_completo: "Jenifer Exemplo", genero_sugerido: "feminino" });
     expect(fact.origem).toBe("cadastro_da_conversa");
     const without = prompt(compose());
     const d2 = JSON.parse(block(without.prompt.messages[0]!.content, CONTEXT_TAG));
@@ -376,8 +376,8 @@ describe("Nome e gênero do hóspede no contexto (11/11/2026)", () => {
   it("o nome é texto livre: passa pela varredura de segredos (nunca contorna o guard)", () => {
     const seen: string[] = [];
     const guard: FreeTextGuard = { ...TEST_GUARD, scan: (t: string) => (seen.push(t), TEST_GUARD.scan(t)) };
-    prompt(compose({ interlocutor: { guestId: "s", conversationId: CONV, messageId: MSG, surface: "airbnb", guestName: "Karen Stuckert" } }, basicHistory(), guard));
+    prompt(compose({ interlocutor: { guestId: "s", conversationId: CONV, messageId: MSG, surface: "airbnb", guestName: "Karen Exemplo" } }, basicHistory(), guard));
     expect(seen).toContain("Karen");
-    expect(seen).toContain("Karen Stuckert");
+    expect(seen).toContain("Karen Exemplo");
   });
 });

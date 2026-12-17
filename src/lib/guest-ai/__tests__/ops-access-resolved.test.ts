@@ -1,5 +1,5 @@
 /**
- * BASTIDORES · caso real de 10/11/2026 (Renan Siqueira, Studio 103): problema de senha/cadeado resolvido pela
+ * BASTIDORES · caso real de 10/11/2026 (Renan Exemplo, Studio 103): problema de senha/cadeado resolvido pela
  * equipe, o hóspede disse "Agora consegui" e o card de check-in ficou pendente. Cobre, sem tocar a produção:
  *  1. o leitor NUNCA perde a mensagem inteira por causa de número/código (só o segredo é trocado);
  *  2. acesso destravado ("agora consegui", "abriu", "deu certo", "já peguei a chave") com suporte de acesso antes,
@@ -390,7 +390,7 @@ describe("auditoria: o 'não avançou' fica registrado com o motivo exato", () =
 
 /** Conversa real (UTC; em São Paulo = 15:58 a 16:01 de 03/12; check-in 15:00). Código trocado por um fictício. */
 const CAROLINA: Array<{ speaker: "guest" | "team" | "legacy_ai" | "system"; text: string; at: string }> = [
-  { speaker: "system", text: "Código da Reserva: HMW93DMYER", at: "2026-11-30T15:13:38Z" },
+  { speaker: "system", text: "Código da Reserva: HMTESTE011", at: "2026-11-30T15:13:38Z" },
   { speaker: "system", text: "Olá, Carolina! Sua entrada estará liberada a partir de 15:00 horas.", at: "2026-12-03T11:02:31Z" },
   { speaker: "guest", text: "Não estou conseguindo abrir o portãozinho ", at: "2026-12-03T18:58:31Z" },
   {

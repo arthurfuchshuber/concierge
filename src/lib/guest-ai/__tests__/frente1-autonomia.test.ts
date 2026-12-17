@@ -133,7 +133,7 @@ describe("B · chegada tardia com acesso autônomo nunca é encaminhada (Pilar 4
   function decisionDb(accessRows: Array<{ id: string }> | "error") {
     const calls: Array<{ fn: string }> = [];
     const rows: Record<string, Array<Record<string, unknown>>> = {
-      property_chat_conversations: [{ id: "c1", property_id: "p1", guest_name: "Ary Souza", reservation_id: null }],
+      property_chat_conversations: [{ id: "c1", property_id: "p1", guest_name: "Ary Exemplo", reservation_id: null }],
       properties: [{ id: "p1", owner_id: "o1", checkin_time: "15:00", checkin_time_max: "23:00", checkout_time: "11:00" }],
       property_chat_messages: [
         { id: "m1", conversation_id: "c1", content: "Por causa do voo, vamos chegar às 00h30", sender_type: "guest", is_internal_note: false, created_at: "2026-11-12T02:00:00Z" },

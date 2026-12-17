@@ -18,7 +18,7 @@ import {
 } from "@/lib/guest-ai/validation/commitment-text";
 import { conversationContext, CONV, MSG, row, TEST_GUARD } from "./helpers/b21-fixtures";
 
-const THREAD = "829d4c80-c825-4680-a0bb-513940724a39";
+const THREAD = "10000000-0000-4000-8000-000000000001";
 /** Webhook real reduzido (sem valores além do necessário). */
 const request = (over: { resolved?: boolean; status_type?: string; instant_booked?: boolean } = {}) => ({
   event: "reservation_request",
@@ -29,14 +29,14 @@ const request = (over: { resolved?: boolean; status_type?: string; instant_booke
       amount: "318.07",
       currency: "BRL",
       status: "new",
-      channel_reservation_code: "HM4JNBSP3K",
+      channel_reservation_code: "HMTESTE012",
       rooms: [{ checkin_date: "2026-12-09", checkout_date: "2026-12-11", occ_adults: 2, occ_children: 2, occ_infants: 0 }],
       raw_message: {
         reservation: {
           nights: 2,
           status_type: over.status_type ?? "pending",
           instant_booked: over.instant_booked ?? false,
-          confirmation_code: "HM4JNBSP3K",
+          confirmation_code: "HMTESTE012",
           guest_details: { number_of_pets: 0, number_of_adults: 2, number_of_infants: 0, number_of_children: 2 },
         },
       },
@@ -56,7 +56,7 @@ describe("leitura do pedido de reserva", () => {
       infants: 0,
       pets: 0,
       kind: "reservation_request",
-      confirmationCode: "HM4JNBSP3K",
+      confirmationCode: "HMTESTE012",
       isPendingApproval: true,
       status: "pending",
     });
@@ -108,7 +108,7 @@ describe("leitura do pedido de reserva", () => {
 const PENDING: InquiryDetails = {
   checkinDate: "2026-12-09", checkoutDate: "2026-12-11", nights: 2, guests: 4, adults: 2, children: 2, infants: 0, pets: 0,
   payoutAmount: 318.07, currency: "BRL", status: "pending", receivedAt: null,
-  kind: "reservation_request", confirmationCode: "HM4JNBSP3K", isPendingApproval: true,
+  kind: "reservation_request", confirmationCode: "HMTESTE012", isPendingApproval: true,
 };
 const compose = (inquiry: InquiryDetails) => {
   const context = conversationContext({ phase: "inquiry", stay: null, audiences: ["P"] });
@@ -124,7 +124,7 @@ describe("contexto e prompt", () => {
     const u = compose(PENDING);
     expect(u).toContain('"id":"ctx:pedido_reserva_pendente"');
     expect(u).toContain('"status":"aguardando_aprovacao_do_anfitriao"');
-    expect(u).toContain("HM4JNBSP3K");
+    expect(u).toContain("HMTESTE012");
     expect(u).not.toContain("318");
   });
   it("pedido aceito ⇒ ctx:pedido_reserva_aceito; recusado ⇒ ctx:pedido_reserva_recusado; nenhum é pendente", () => {

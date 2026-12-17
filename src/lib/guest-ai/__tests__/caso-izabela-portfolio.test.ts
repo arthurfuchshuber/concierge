@@ -96,7 +96,7 @@ const turn = () =>
     guestSessionId: "airbnb:1",
     conversationStatus: "ai",
     reservationId: "izabela-out",
-    guestName: "Izabela Santana",
+    guestName: "Izabela Exemplo",
     messageCreatedAt: null,
   }) as ValidatedTurn;
 const PRICES: Record<string, number> = { "1668252578084352769": 230, "1668251215421954022": 230, "1795797728603849455": 153 };
