@@ -10,7 +10,7 @@
  *    em algo mais?") no bloco de falas nossas (IA ou equipe) logo antes do turno atual do hóspede. Duas perguntas no
  *    bloco: vale a última.
  *  - Válida de 0 a `PENDING_VALIDITY_MS` entre a pergunta e a última mensagem do turno; horário ausente, inválido ou
- *    fora de ordem ⇒ sem pendência (fail-closed: cai no fluxo normal).
+ *    fora de ordem em QUALQUER mensagem nossa ou do hóspede desde a pergunta ⇒ sem pendência (fail-closed).
  *  - Nova solicitação ou qualquer conteúdo além de cumprimento encerra a pendência (o turno vai ao modelo como sempre);
  *    a resposta do hóspede, por definição, também (ele não respondeu se só cumprimentou).
  *  - Cumprimento solto DURANTE a pendência válida: até 30 min continua o silêncio anti-eco (`shouldSilenceBareAck`);
@@ -48,6 +48,21 @@ function questionsOf(text: string): string[] {
 }
 
 /**
+ * Da pergunta até a última mensagem do turno, todo horário relevante (nosso e do hóspede; sistema fica de fora) existe,
+ * é válido e não volta no tempo (parecer do GPT, M7.5.4). Qualquer inversão invalida a pendência.
+ */
+function chronological(span: readonly HistoryEntry[]): boolean {
+  let prev = -Infinity;
+  for (const e of span) {
+    if (e.speaker !== "legacy_ai" && e.speaker !== "team" && e.speaker !== "guest") continue;
+    const t = Date.parse(e.at ?? "");
+    if (!Number.isFinite(t) || t < prev) return false;
+    prev = t;
+  }
+  return true;
+}
+
+/**
  * A pendência nossa ainda válida quando o turno atual do hóspede chegou (`null` = nenhuma, expirada ou horários
  * inválidos). Não olha o conteúdo do turno: quem decide o efeito é `greetingDuringPending`.
  */
@@ -68,6 +83,7 @@ export function pendingInteraction(entries: readonly HistoryEntry[]): PendingInt
     if (!Number.isFinite(askedAt)) return null;
     const ageMs = lastAt - askedAt;
     if (ageMs < 0 || ageMs > PENDING_VALIDITY_MS) return null;
+    if (!chronological(entries.slice(k))) return null;
     return { question: qs[qs.length - 1]!, askedAt: e.at, ageMs, messageId: e.messageId };
   }
   return null;

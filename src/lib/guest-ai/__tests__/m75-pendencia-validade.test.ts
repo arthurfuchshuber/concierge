@@ -88,6 +88,19 @@ describe("M7.5.4 · cumprimento solto durante pendência nossa", () => {
     expect(pendingInteraction([e("legacy_ai", Q, 100), e("guest", "Oi", 80)])).toBeNull();
   });
 
+  it("sequência fora de ordem entre a pergunta e o turno invalida a pendência (sistema fica de fora)", () => {
+    // pergunta às 10h, outra fala nossa às 9h, hóspede às 11h: inversão no meio
+    expect(pendingInteraction([e("guest", "Oi", -120), e("legacy_ai", Q, 60), e("team", "Estou por aqui.", 0), e("guest", "Oi", 120)])).toBeNull();
+    // hóspede com duas mensagens fora de ordem no turno
+    expect(pendingInteraction([...base(), e("guest", "Oi", 90), e("guest", "Oiii", 80)])).toBeNull();
+    // horário ausente numa mensagem do hóspede no meio do turno
+    const h = [...base(), e("guest", "Oi", 79), e("guest", "Oiii", 80)];
+    (h[2] as { at: string }).at = "x";
+    expect(pendingInteraction(h)).toBeNull();
+    // mensagem de sistema com horário fora de ordem não conta
+    expect(pendingInteraction([...base(), e("system", "Reserva alterada", -500), e("guest", "Oi", 80)])).not.toBeNull();
+  });
+
   it("foto ou áudio junto do cumprimento nunca é retomada automática", () => {
     expect(greetingDuringPending([...base(), e("guest", "Oi", 80, true)])).toBeNull();
   });
