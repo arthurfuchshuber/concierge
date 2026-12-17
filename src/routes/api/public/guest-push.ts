@@ -135,8 +135,10 @@ export const Route = createFileRoute("/api/public/guest-push")({
           .eq("guest_session_id", b.sessionId)
           .limit(10);
         const existentes = (donos ?? []) as Array<{ property_id: string; endpoint: string }>;
+        // ANTI-ENUMERAÇÃO (Fase 49, lov_finding_6912e4130b098e0e): sessão já presa a OUTRO imóvel recebe a
+        // mesma recusa de imóvel inexistente ou guia não publicado; uma mensagem própria revelaria o vínculo.
         if (existentes.some((r) => r.property_id !== propertyId)) {
-          return jsonResponse({ error: "Sessão inválida" }, 403);
+          return guideAccessDeniedResponse();
         }
         // 4) Teto de aparelhos por sessão (um hóspede não tem 20 celulares).
         const novosEndpoints = existentes.filter((r) => r.endpoint !== b.endpoint).length;

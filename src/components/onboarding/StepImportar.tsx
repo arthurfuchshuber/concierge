@@ -26,6 +26,7 @@ import {
 import { importAirbnbListings, listAirbnbAccountListings, retryAirbnbChat } from "@/lib/airbnb-account.functions";
 import { linkTwin } from "@/lib/channex-twins.functions";
 import { confirmFullConnectionFn, getPendingFullConnections, importIcalBlocksFn } from "@/lib/channex-full-connect.functions";
+import { isValidAirbnbIcalUrl } from "@/lib/airbnb-ical-url";
 import { activationNotice } from "@/lib/full-connect-status";
 import { listStakeholders } from "@/lib/stakeholders.functions";
 import { listSetupItems, type OnboardingState } from "@/lib/onboarding.functions";
@@ -623,7 +624,8 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
   if (view === "links") {
     const marked = pendingItems.filter((p) => blockMarked.includes(p.propertyId));
     const shown = marked.filter((p) => match(p.propertyName));
-    const valid = (u: string) => /^https:\/\/[^\s]*airbnb\.[^\s]*\/calendar\/ical\/[^\s]+\.ics(\?.*)?$/i.test(u.trim());
+    // Fase 49: validação determinística (sem ReDoS); o servidor revalida com isAllowedIcalUrl.
+    const valid = (u: string) => isValidAirbnbIcalUrl(u);
     async function importar() {
       const errs: Record<string, boolean> = {};
       for (const p of marked) if (!valid(links[p.propertyId] ?? "")) errs[p.propertyId] = true;
