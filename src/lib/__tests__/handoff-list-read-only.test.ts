@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
 type Write = { client: string; table: string; op: string; payload?: unknown };
+const reads: Array<{ client: string; table: string }> = [];
 
 const OWNER = "00000000-0000-4000-8000-000000000001";
 const MEMBER = "00000000-0000-4000-8000-000000000002";
@@ -78,6 +79,7 @@ function builder(clientName: string, table: string) {
       return { data: null, error: null, count: hit.length };
     }
     const data = hit.slice(0, limit).map((r) => ({ ...r }));
+    reads.push({ client: clientName, table });
     return { data: single ? (data[0] ?? null) : data, error: null, count: data.length };
   }
   return b;
@@ -88,6 +90,7 @@ let handler: (a: { data: unknown; context: unknown }) => Promise<{
   error?: string;
 }>;
 const requireMemberPermission = vi.fn();
+const assertFeature = vi.fn();
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -105,8 +108,9 @@ vi.mock("@/lib/account-scope.server", () => ({
   resolveAuthorizedAccountOwnerId: () => state.scope(),
 }));
 vi.mock("@/lib/member-permissions.server", () => ({ requireMemberPermission }));
+vi.mock("@/lib/plan-guard.server", () => ({ assertFeature }));
 
-const { listHandoffConversations } = await import("@/lib/handoff.functions");
+const { listHandoffConversations, getHandoffConversation, getHandoffConversationStay } = await import("@/lib/handoff.functions");
 const { parseHandoffListInput } = await import("@/lib/handoff.schemas");
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
@@ -190,8 +194,10 @@ describe("listHandoffConversations é somente leitura (Handoff Lifecycle, Fase 1
     handler = listHandoffConversations as unknown as typeof handler;
     seed();
     state.writes = [];
+    reads.length = 0;
     state.scope = async () => OWNER;
     requireMemberPermission.mockReset();
+    assertFeature.mockReset();
   });
 
   it.each(QUEUES)("abrir a fila %s não grava nada em nenhuma tabela", async (queue) => {
@@ -248,11 +254,14 @@ describe("listHandoffConversations é somente leitura (Handoff Lifecycle, Fase 1
   });
 
   it("leitura não depende de chat_respond (como antes) e não consulta a permissão de escrita", async () => {
-    requireMemberPermission.mockRejectedValue(new Error("Sem permissão para esta ação."));
+    requireMemberPermission.mockImplementation(async (_client, _user, _owner, permission) => {
+      if (permission === "chat_respond") throw new Error("Sem permissão para esta ação.");
+    });
     const r = await open("all", MEMBER);
     expect(r.error).toBeUndefined();
     expect(r.conversations).toHaveLength(4);
-    expect(requireMemberPermission).not.toHaveBeenCalled();
+    expect(requireMemberPermission).toHaveBeenCalledWith(expect.anything(), MEMBER, OWNER, "chat_view");
+    expect(requireMemberPermission).not.toHaveBeenCalledWith(expect.anything(), MEMBER, OWNER, "chat_respond");
     expect(state.writes).toEqual([]);
   });
 
@@ -271,5 +280,47 @@ describe("listHandoffConversations é somente leitura (Handoff Lifecycle, Fase 1
     const r = await open("all");
     expect(r.conversations).toEqual([]);
     expect(state.writes).toEqual([]);
+  });
+
+  it("plano sem Atendimento não devolve a fila nem dados do hóspede", async () => {
+    assertFeature.mockRejectedValue(new Error("Assinatura necessária."));
+    const r = await open("all", MEMBER);
+    expect(r.conversations).toEqual([]);
+    expect(r.error).toBeTruthy();
+    expect(assertFeature).toHaveBeenCalledWith(expect.anything(), MEMBER, "humanHandoff", { ownerId: OWNER });
+    expect(state.writes).toEqual([]);
+  });
+
+  it.each([getHandoffConversation, getHandoffConversationStay])("plano sem Atendimento não devolve detalhes por acesso direto", async (fn) => {
+    assertFeature.mockRejectedValue(new Error("Assinatura necessária."));
+    const call = fn as unknown as (input: { data: unknown; context: unknown }) => Promise<unknown>;
+    await expect(call({ data: { conversationId: "c-human" }, context: { supabase: client("user"), userId: MEMBER } })).rejects.toThrow("Assinatura necessária.");
+    expect(assertFeature).toHaveBeenCalledWith(expect.anything(), MEMBER, "humanHandoff", { propertyId: PROP });
+    expect(state.writes).toEqual([]);
+  });
+
+  it("chat_view negado impede fila e qualquer enriquecimento administrativo", async () => {
+    requireMemberPermission.mockRejectedValue(new Error("Sem permissão para esta ação."));
+    const r = await open("all", MEMBER);
+    expect(r.conversations).toEqual([]);
+    expect(r.error).toBeTruthy();
+    expect(reads.filter((r) => r.client === "admin")).toEqual([]);
+    expect(state.writes).toEqual([]);
+  });
+
+  it.each([getHandoffConversation, getHandoffConversationStay])("chat_view negado impede detalhes e reserva antes das leituras administrativas", async (fn) => {
+    requireMemberPermission.mockRejectedValue(new Error("Sem permissão para esta ação."));
+    const call = fn as unknown as (input: { data: unknown; context: unknown }) => Promise<unknown>;
+    await expect(call({ data: { conversationId: "c-human" }, context: { supabase: client("user"), userId: MEMBER } })).rejects.toThrow("Sem permissão para esta ação.");
+    expect(requireMemberPermission).toHaveBeenCalledWith(expect.anything(), MEMBER, OWNER, "chat_view");
+    expect(reads.filter((r) => r.client === "admin")).toEqual([]);
+    expect(state.writes).toEqual([]);
+  });
+
+  it.each([getHandoffConversation, getHandoffConversationStay])("conversa sem titular comprovado falha fechada", async (fn) => {
+    state.tables.property_chat_conversations![1]!.properties = null;
+    const call = fn as unknown as (input: { data: unknown; context: unknown }) => Promise<unknown>;
+    await expect(call({ data: { conversationId: "c-human" }, context: { supabase: client("user"), userId: MEMBER } })).rejects.toThrow("Conversa não encontrada.");
+    expect(reads.filter((r) => r.client === "admin")).toEqual([]);
   });
 });

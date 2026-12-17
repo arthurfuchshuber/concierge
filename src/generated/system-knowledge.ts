@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T12:07:21.818Z";
+export const GENERATED_AT = "2026-12-17T12:11:07.442Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1336,6 +1336,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ai-core/tool-agent.ts",
     "audience": [],
     "content_hash": "cc4b26f8c47d5a1e94a20d4186cd3478"
+  },
+  {
+    "doc_key": "rule:callerFromMcpCredential",
+    "kind": "rule",
+    "title": "Regra — callerFromMcpCredential",
+    "content": "Integração (MCP): `credentialUserId` é o usuário dono da credencial já validada pelo servidor.\nQualquer `onBehalfOf` informado pelo chamador é ignorado por construção (não há parâmetro).",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "ad2ed0e87d0ef51f3df6d39bebe943db"
   },
   {
     "doc_key": "rule:CAMINHO",
@@ -3856,6 +3865,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/offline/idb.ts",
     "audience": [],
     "content_hash": "a7f8dff20477a30fd7b9fba13939be27"
+  },
+  {
+    "doc_key": "rule:ImageAudience",
+    "kind": "rule",
+    "title": "Regra — ImageAudience",
+    "content": "H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).\n\nContrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.3 (branch auditoria/h5-2-contrato).\nOráculo: auditoria/h5/ORACULO-H5-2.md rev 2.\n\nRegras centrais:\n- quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver\n sido criado pelas fábricas `callerFromSession`, `callerFromGuestGuide` ou\n `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);\n- a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos\n de itens já autorizados;\n- o caminho tem de começar pelo `owner_id` atual do imóvel E a referência tem de estar nas\n colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);\n- qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;\n- `og_image` é rejeitada neste PR (a rota OG terá PR próprio).",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "fdb5415a3333930039e49f1063c772fc"
   },
   {
     "doc_key": "rule:ImageFormat",
@@ -6727,6 +6745,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/account-scope.server.ts",
     "audience": [],
     "content_hash": "278ccadef654cab57bea75a8bba7c7eb"
+  },
+  {
+    "doc_key": "rule:resolvePropertyImages",
+    "kind": "rule",
+    "title": "Regra — resolvePropertyImages",
+    "content": "Resolve um lote. Cada item é autorizado com o SEU propertyId; falha de um item não libera\nnem derruba outro; não há deduplicação de caminho entre imóveis.",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "ef25ae24205ae9e9e23d423184525579"
   },
   {
     "doc_key": "rule:resolvePropertyTimezone",
@@ -9789,7 +9816,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "047f4c2ec33625e160a247c90ef543d8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:12270",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:12848",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período da própria consulta do Airbnb (16/11/2026): a plataforma só deixa consultar datas que cumprem as regras de\nestadia vigentes, inclusive as condicionais (última hora, intervalos entre reservas) que a configuração sincronizada\nnão mostra. Nesse caso o mínimo e a antecedência já estão cumpridos.",
@@ -9798,7 +9825,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c57bf9f119109d3f8ba2e9c1395c2cc0"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:13321",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:13899",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Camada da busca (26/11/2026, caso Izabela): primeiro os imóveis do MESMO proprietário; os de outros proprietários\nda mesma conta só entram na conversa se não houver opção do mesmo proprietário ou se o hóspede recusar.",
@@ -9807,7 +9834,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3370c7098e7b3d24057e900eda0e9151"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:21849",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:1427",
+    "kind": "rule",
+    "title": "Regra em calendar-occupancy.ts",
+    "content": "M7.5.7.3 (GUEST-CALENDAR-OWNERSHIP-01): TODAS as linhas que formam este intervalo são comprovadamente do hóspede da\nconversa (mesma identidade da D-M71-2), encadeadas ou não. Titularidade ≠ continuidade: `sameGuest` ⇒ `ownGuest`,\nnunca o inverso. Ausência = não comprovado, nunca \"é de terceiro\". Não muda ocupação, viradas, prorrogação nem\ncolisão (essas olham só `sameGuest`).",
+    "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
+    "audience": [],
+    "content_hash": "fbe39ddf134209dd4e0b08bf593f1361"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22427",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período pedido que não cabe aqui: as janelas do MESMO tamanho mais próximas, reserváveis NESTE imóvel pelas regras\ndo anúncio (mínimo de noites, horizonte de reserva). Vazio = nenhuma em ±21 dias; ausente = não calculado.",
@@ -9816,7 +9852,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5669bde5f1593afc0812ba5149b38542"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22900",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:23478",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "M7.5.7.2 (A2): com reserva ATIVA, o período novo que o hóspede citou (entrada e saída), avaliado pelas mesmas regras\nda consulta (noites livres sem contar a própria reserva, mínimo de noites, horizonte, calendário dinâmico).\nSimulação: não aprova nem confirma a alteração; quem decide é o anfitrião na plataforma.",
@@ -9825,7 +9861,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6e3c774e5e044c2666849afd6251bf1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:23613",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24191",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Elegibilidade pela regra da casa (Pilar 4.5, mantido pelo titular em 17/12/2026: prazo de cancelamento sem custo\nencerrado = não dá para alterar). Separada da disponibilidade do calendário e posta pelo builder a partir do\n`ctx:cancelamento_sem_custo`; ausente = não conferida (tratada como desconhecida).",
@@ -9834,7 +9870,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7da374a563fae669154f96dbe8ddff86"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:3004",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:3582",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Calendário DINÂMICO por data (M7.5.5, caso T.: o anúncio dizia 2 noites, o calendário do dia dizia 1). Quando a\ndata está coberta e válida, prevalece sobre as regras estáticas acima.",
@@ -9843,7 +9879,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e7841e298cec1dbe7fe7f4dde159c97a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:4137",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:4715",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "A leitura falhou ou não se pôde provar completa (erro, exceção, página além do teto). Nada do calendário vale, e\no período nunca sai como reservável com certeza: a regra do anúncio fica só como referência.",
@@ -12721,6 +12757,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/trim-series.ts",
     "audience": [],
     "content_hash": "443ba6bfbef19f3a74586192e3dc9034"
+  },
+  {
+    "doc_key": "rule:trustedCallers",
+    "kind": "rule",
+    "title": "Regra — trustedCallers",
+    "content": "Contextos criados pelo servidor → identidade registrada no momento da criação.\nObjetos fora deste mapa não são aceitos. A autorização lê SÓ a identidade registrada\n(cópia privada e congelada), nunca os campos do objeto entregue ao chamador.",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "853ffbf2929021b66a90265fc8e03b24"
   },
   {
     "doc_key": "rule:trySendAsPreferredSender",

@@ -20,7 +20,7 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-17.3");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-17.4");
     expect(PERSONA_VERSION).toBe("persona.2026-12-05.1");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
@@ -284,4 +284,18 @@ describe("Investigação e ferramentas (02/12/2026)", () => {
         expect(p, `${s} ${re}`).toMatch(re);
     }
   });
+});
+
+describe("M7.5.7.3 S23: titularidade do calendário no prompt (três superfícies)", () => {
+  for (const s of SURFACES) {
+    it(`${s}: própria não encadeada, titularidade ≠ continuidade e ausência de prova ≠ terceiro`, () => {
+      const p = buildSystemPrompt(s);
+      expect(p).toMatch(/outra_reserva_do_mesmo_hospede também é DESTE hóspede, mas não é colado à estadia/);
+      expect(p).toMatch(/sem afirmar que as reservas são seguidas/);
+      expect(p).toMatch(/Titularidade e continuidade são coisas diferentes/);
+      expect(p).toMatch(/noite_do_proprio_hospede indica noite ocupada só por reserva dele encadeada/);
+      expect(p).toMatch(/reserva_confirmada ou bloqueio não diz de quem é: a titularidade não está comprovada, então não afirme que é dele nem que é de outra pessoa/);
+      expect(p).toMatch(/sem essa marca, ocupada continua ocupada/);
+    });
+  }
 });
