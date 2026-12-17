@@ -226,7 +226,7 @@ describe("formato da chave", () => {
   });
 
   it("escopo desconhecido nunca vira permissão", () => {
-    expect(normalizeScopes(["finance:read", "admin:*", "guests:write", "properties:read", "properties:read"])).toEqual(["properties:read", "finance:read"]);
+    expect(normalizeScopes(["finance:read", "admin:*", "invented:write", "properties:read", "properties:read"])).toEqual(["properties:read", "finance:read"]);
   });
 });
 
@@ -577,7 +577,9 @@ describe("travas de arquitetura", () => {
       expect(declared.sort(), f).toEqual(registered.sort());
     }
     for (const r of API_RESOURCES) {
-      if (r.method !== "GET") expect(r.scope, `${r.method} ${r.path}`).toMatch(/:write$/);
+      // `/actions/{name}` é a única escrita sem permissão na entrada: a permissão é a de cada ação (ver actions.test.ts).
+      if (r.path === "/actions/{name}") expect(r.scope).toBeNull();
+      else if (r.method !== "GET") expect(r.scope, `${r.method} ${r.path}`).toMatch(/:write$/);
       else expect(r.scope === null || r.scope.endsWith(":read"), r.path).toBe(true);
       if (r.scope) expect(API_SCOPES).toContain(r.scope);
     }

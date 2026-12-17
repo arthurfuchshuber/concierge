@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 /** Pulso (08/12/2026): sem COUNT exato a cada rodada; contagem só no pulso profundo. */
 vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn,
   createServerFn: () => {
     const b: Record<string, unknown> = {};
     let validate: (i: unknown) => unknown = (i) => i;

@@ -4,7 +4,8 @@ import { INFO_PADRAO } from "../checklist/catalog";
 const auth = vi.hoisted(() => ({ guard: () => {} }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: auth.guard }));
 vi.mock("@tanstack/react-start/server", () => ({ setResponseHeader: vi.fn() }));
-vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
+vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn, createServerFn: () => {
   let validate: (x: unknown) => unknown;
   const chain = {
     middleware: (guards: unknown[]) => { if (!guards.includes(auth.guard)) throw new Error("missing auth"); return chain; },

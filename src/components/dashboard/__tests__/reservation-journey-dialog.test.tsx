@@ -9,7 +9,8 @@ globalThis.ResizeObserver ??= class {
 } as unknown as typeof ResizeObserver;
 
 let journey: Record<string, unknown> = {};
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => journey, createServerFn: () => ({}) }));
+vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn, useServerFn: () => async () => journey, createServerFn: () => ({}) }));
 vi.mock("@/lib/reservation-journey.functions", () => ({ getReservationJourney: () => journey }));
 
 import { ReservationJourneyDialog } from "@/components/dashboard/ReservationJourneyDialog";

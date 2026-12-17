@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 const fns = vi.hoisted(() => ({ get: vi.fn(), undo: vi.fn(), scope: vi.fn() }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f, createServerFn: () => ({}) }));
+vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn, useServerFn: (f: unknown) => f, createServerFn: () => ({}) }));
 vi.mock("@/lib/guest-ai-learning.functions", () => ({
   getConversationLearnings: fns.get,
   undoLearningEntry: fns.undo,

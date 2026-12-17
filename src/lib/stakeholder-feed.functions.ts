@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -59,7 +59,7 @@ export const getStakeholderIntegrationFeed = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runGetStakeholderIntegrationFeed(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runGetStakeholderIntegrationFeed(data: ReturnType<typeof parseGetStakeholderIntegrationFeed>, context: ScreenContext): Promise<StakeholderFeed> {
+export const runGetStakeholderIntegrationFeed = createServerOnlyFn(async (data: ReturnType<typeof parseGetStakeholderIntegrationFeed>, context: ScreenContext): Promise<StakeholderFeed> => {
     const { supabase, userId } = context;
 
     const docsPromise = supabase
@@ -121,5 +121,5 @@ export async function runGetStakeholderIntegrationFeed(data: ReturnType<typeof p
     }));
 
     return { events, documents, calendarError, accountEmail };
-  }
+  });
 

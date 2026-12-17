@@ -13,7 +13,7 @@ vi.mock("@tanstack/react-start", () => {
       h({ data: (b.validator as (i: unknown) => unknown)(input.data), context: ctx });
     return b;
   };
-  return { createServerFn: () => make() };
+  return { createServerFn: () => make(), createServerOnlyFn: <T,>(fn: T) => fn };
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 // O enriquecimento de endereço grava com o cliente de servidor: no teste, o mesmo banco falso.

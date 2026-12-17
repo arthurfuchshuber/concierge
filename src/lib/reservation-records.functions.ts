@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -182,7 +182,7 @@ export const listReservationRecords = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => runListReservationRecords(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runListReservationRecords(data: ReturnType<typeof parseListReservationRecords>, context: ScreenContext) {
+export const runListReservationRecords = createServerOnlyFn(async (data: ReturnType<typeof parseListReservationRecords>, context: ScreenContext) => {
     const supabase = context.supabase as unknown as AnyClient;
     const orParts: string[] = [];
     if (data.logId) orParts.push(`log_id.eq.${data.logId}`);
@@ -257,7 +257,7 @@ export async function runListReservationRecords(data: ReturnType<typeof parseLis
       taskStatus: r.task_id ? (taskStatusById.get(r.task_id) ?? null) : null,
     }));
     return { records: out };
-  }
+  });
 
 
 /**
@@ -551,7 +551,7 @@ export const createRecordSituation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runCreateRecordSituation(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runCreateRecordSituation(data: ReturnType<typeof parseCreateRecordSituation>, context: ScreenContext) {
+export const runCreateRecordSituation = createServerOnlyFn(async (data: ReturnType<typeof parseCreateRecordSituation>, context: ScreenContext) => {
     const supabase = context.supabase as unknown as AnyClient;
 
     // Mesma checagem de caminho do anexo avulso, para cada mídia.
@@ -673,7 +673,7 @@ export async function runCreateRecordSituation(data: ReturnType<typeof parseCrea
       throw new Error(error.message);
     }
     return { ok: true, taskCreated: !!taskId, taskId, fileName, groupId };
-  }
+  });
 
 
 /**
@@ -841,7 +841,7 @@ export const updateRecordText = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runUpdateRecordText(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runUpdateRecordText(data: ReturnType<typeof parseUpdateRecordText>, context: ScreenContext) {
+export const runUpdateRecordText = createServerOnlyFn(async (data: ReturnType<typeof parseUpdateRecordText>, context: ScreenContext) => {
     const supabase = context.supabase as unknown as AnyClient;
     const { data: row, error: readErr } = await supabase
       .from("reservation_records")
@@ -879,7 +879,7 @@ export async function runUpdateRecordText(data: ReturnType<typeof parseUpdateRec
         .eq("id", r.task_id);
     }
     return { ok: true };
-  }
+  });
 
 
 /**
@@ -1098,7 +1098,7 @@ export const deleteReservationRecord = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runDeleteReservationRecord(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runDeleteReservationRecord(data: ReturnType<typeof parseDeleteReservationRecord>, context: ScreenContext) {
+export const runDeleteReservationRecord = createServerOnlyFn(async (data: ReturnType<typeof parseDeleteReservationRecord>, context: ScreenContext) => {
     const supabase = context.supabase as unknown as AnyClient;
     const wanted = Array.from(new Set([...(data.id ? [data.id] : []), ...(data.ids ?? [])]));
 
@@ -1234,7 +1234,7 @@ export async function runDeleteReservationRecord(data: ReturnType<typeof parseDe
       removed,
       removedTasks,
     };
-  }
+  });
 
 
 /** "Desfazer" da exclusão: as mesmas linhas, com os mesmos ids, de volta — e,
@@ -1442,7 +1442,7 @@ export const listAccountRecords = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => runListAccountRecords(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runListAccountRecords(data: ReturnType<typeof parseListAccountRecords>, context: ScreenContext): Promise<AccountRecordsResult> {
+export const runListAccountRecords = createServerOnlyFn(async (data: ReturnType<typeof parseListAccountRecords>, context: ScreenContext): Promise<AccountRecordsResult> => {
     const supabase = context.supabase as unknown as AnyClient;
     const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
     const accessible = await accessiblePropertyIds(
@@ -1856,7 +1856,7 @@ export async function runListAccountRecords(data: ReturnType<typeof parseListAcc
       truncated: all.length >= ACCOUNT_RECORDS_SCAN_LIMIT,
       bounds,
     };
-  }
+  });
 
 
 /* ───────────────────────── "+ REGISTRO" (05/10/2026) ─────────────────────────

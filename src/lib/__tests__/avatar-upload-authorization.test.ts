@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { encode } from "fast-png";
 const state = vi.hoisted(() => ({ admin: false, uploads: 0, changes: 0, uploadedMime: "" }));
-vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
+vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn, createServerFn: () => {
   let validate: (input: unknown) => unknown;
   const chain = { middleware: () => chain, inputValidator: (v: (input: unknown) => unknown) => { validate=v; return chain; },
     handler: (h: (input: unknown) => unknown) => (input: {data: unknown}) => h({...input, data: validate(input.data)}) };

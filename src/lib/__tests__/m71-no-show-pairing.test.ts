@@ -54,7 +54,7 @@ describe("uniqueLiveReservationId", () => {
 
 describe("markNoShow usa a regra (trava de regressão)", () => {
   const src = readFileSync(join(__dirname, "..", "dashboard.functions.ts"), "utf8");
-  const start = src.indexOf("export const markNoShow");
+  const start = src.indexOf("export const runMarkNoShow");
   const body = src.slice(start, src.indexOf("export const", start + 10));
   const pairing = body.slice(
     body.indexOf('.from("property_reservations")\n          .select("id, status")'),
@@ -85,7 +85,7 @@ describe("reserva escolhida explicitamente (ajuste do parecer de 15/12)", () => 
 
   it("markNoShow confere a situação da reserva explícita antes de gravar, com mensagem simples", () => {
     const src = readFileSync(join(__dirname, "..", "dashboard.functions.ts"), "utf8");
-    const start = src.indexOf("export const markNoShow");
+    const start = src.indexOf("export const runMarkNoShow");
     const body = src.slice(start, src.indexOf("export const", start + 10));
     const explicit = body.slice(
       body.indexOf("if (data.reservationId) {"),

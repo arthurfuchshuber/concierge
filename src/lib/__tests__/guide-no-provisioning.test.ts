@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn,
   createServerFn: () => ({
     inputValidator: () => ({ handler: (handler: unknown) => handler }),
   }),

@@ -95,5 +95,8 @@
 - [ ] Publicação: as rotas novas só valem no site publicado depois de publicar. Nenhum envio, alteração ou exclusão real foi feito pela API nos testes.
 
 ## API do ConciergeIA: tudo em leitura e escrita + regra de elasticidade (17/12/2026, 16:20 UTC)
-- [ ] Inventário de todas as ações das telas e classificação obrigatória (teste quebra com ação nova sem decisão de API).
-- [ ] Levar à API o que falta: atendimento (assumir, devolver, encerrar, reabrir, editar/apagar mensagem), cadastros (excluir, vínculos, notas, situação), comprovantes, senhas criadas à mão, equipe, hóspedes, guia, situações/registros, recorrências, aprovações de limpeza, fiscal.
+- [x] Inventário de todas as rotinas das telas (433) e classificação obrigatória: teste quebra com rotina nova sem decisão de API, com linha que sobrou e se a dívida crescer.
+- [x] Motor de ações (`POST /actions/{nome}`): 118 rotinas das telas abertas pela mesma rotina e validador, com prova de dono antes de rodar. Atendimento (assumir, devolver, encerrar, reabrir, transferir, editar/apagar mensagem), cadastros (excluir, situação, vínculos, notas, atividades), equipe e permissões, hóspedes, operação (desfazer etapa, não compareceu, datas, horário), limpezas (aprovação, tipo, data), pendências e recorrências, serviços, registros, guia e recomendações, bancos, empresa, assinatura (leitura), integrações e notas fiscais.
+- [x] Senhas e códigos criados à mão no Dossiê: ler, criar, alterar e excluir por `/properties/{id}/access`.
+- [ ] Dívida (58 rotinas, lista em `coverage.ts`): envio de fotos/vídeos/anexos, botões Desfazer por foto, conectar/importar/trocar modo do Airbnb e gêmeos, envio do calendário de preços, importar cadastros do ClickSign, ativar imóvel na assinatura, central de permissões detalhada, gerar recomendações pelo Google. Módulos de IA (29 rotinas) aguardam o arquiteto das IAs.
+- [ ] Publicação: nada disso vale no site até o titular publicar.

@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -52,7 +52,7 @@ export const saveStakeholderAlias = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runSaveStakeholderAlias(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runSaveStakeholderAlias(data: ReturnType<typeof parseSaveStakeholderAlias>, context: ScreenContext) {
+export const runSaveStakeholderAlias = createServerOnlyFn(async (data: ReturnType<typeof parseSaveStakeholderAlias>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const value = data.aliasValue.toLowerCase().trim();
     const { error } = await supabase.from("stakeholder_link_aliases").upsert(
@@ -69,7 +69,7 @@ export async function runSaveStakeholderAlias(data: ReturnType<typeof parseSaveS
     );
     if (error) throw new Error(error.message);
     return { ok: true };
-  }
+  });
 
 
 /** Remove um vínculo aprendido. */
@@ -80,7 +80,7 @@ export const deleteStakeholderAlias = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runDeleteStakeholderAlias(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runDeleteStakeholderAlias(data: ReturnType<typeof parseDeleteStakeholderAlias>, context: ScreenContext) {
+export const runDeleteStakeholderAlias = createServerOnlyFn(async (data: ReturnType<typeof parseDeleteStakeholderAlias>, context: ScreenContext) => {
     const { supabase, userId } = context;
     await supabase
       .from("stakeholder_link_aliases")
@@ -89,5 +89,5 @@ export async function runDeleteStakeholderAlias(data: ReturnType<typeof parseDel
       .eq("alias_kind", data.aliasKind)
       .eq("alias_value", data.aliasValue.toLowerCase().trim());
     return { ok: true };
-  }
+  });
 

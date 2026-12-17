@@ -8,7 +8,7 @@ vi.mock("@tanstack/react-start", () => {
     b.handler = () => async () => null;
     return b;
   };
-  return { createServerFn: () => make() };
+  return { createServerFn: () => make(), createServerOnlyFn: <T,>(fn: T) => fn };
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));

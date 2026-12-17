@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -44,7 +44,7 @@ export const getPropertyGroup = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runGetPropertyGroup(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runGetPropertyGroup(data: ReturnType<typeof parseGetPropertyGroup>, context: ScreenContext): Promise<GroupSummary | null> {
+export const runGetPropertyGroup = createServerOnlyFn(async (data: ReturnType<typeof parseGetPropertyGroup>, context: ScreenContext): Promise<GroupSummary | null> => {
     await getMembershipForProperty(context, data.propertyId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: m } = await supabaseAdmin
@@ -71,7 +71,7 @@ export async function runGetPropertyGroup(data: ReturnType<typeof parseGetProper
       city: row.properties?.city ?? null,
     }));
     return { id: g.id, name: g.name, city_key: g.city_key, member_count: list.length, members: list };
-  }
+  });
 
 
 // Lista properties do usuário disponíveis para vincular (mesma cidade, sem grupo).
@@ -152,7 +152,7 @@ export const linkPropertiesToGroup = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runLinkPropertiesToGroup(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runLinkPropertiesToGroup(data: ReturnType<typeof parseLinkPropertiesToGroup>, context: ScreenContext) {
+export const runLinkPropertiesToGroup = createServerOnlyFn(async (data: ReturnType<typeof parseLinkPropertiesToGroup>, context: ScreenContext) => {
     const { prop } = await getMembershipForProperty(context, data.propertyId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const key = cityKey(prop.city ?? "");
@@ -208,7 +208,7 @@ export async function runLinkPropertiesToGroup(data: ReturnType<typeof parseLink
       return { ok: true, group_id: groupId, added: allowed.length };
     }
     return { ok: true, group_id: groupId, added: 0 };
-  }
+  });
 
 
 
@@ -220,7 +220,7 @@ export const unlinkPropertyFromGroup = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runUnlinkPropertyFromGroup(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runUnlinkPropertyFromGroup(data: ReturnType<typeof parseUnlinkPropertyFromGroup>, context: ScreenContext) {
+export const runUnlinkPropertyFromGroup = createServerOnlyFn(async (data: ReturnType<typeof parseUnlinkPropertyFromGroup>, context: ScreenContext) => {
     await getMembershipForProperty(context, data.propertyId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const requested = data.removeIds && data.removeIds.length > 0 ? data.removeIds : [data.propertyId];
@@ -250,7 +250,7 @@ export async function runUnlinkPropertyFromGroup(data: ReturnType<typeof parseUn
     if (allowedTargets.length === 0) return { ok: true, removed: 0 };
     await supabaseAdmin.from("city_reference_group_members").delete().in("property_id", allowedTargets);
     return { ok: true, removed: allowedTargets.length };
-  }
+  });
 
 
 
@@ -262,7 +262,7 @@ export const renameCityGroup = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runRenameCityGroup(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runRenameCityGroup(data: ReturnType<typeof parseRenameCityGroup>, context: ScreenContext) {
+export const runRenameCityGroup = createServerOnlyFn(async (data: ReturnType<typeof parseRenameCityGroup>, context: ScreenContext) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Permite se o usuário é membro do grupo (ou admin)
     const { data: ok } = await context.supabase.rpc("user_is_group_member", {
@@ -273,5 +273,5 @@ export async function runRenameCityGroup(data: ReturnType<typeof parseRenameCity
     if (!ok && !isAdmin) throw new Error("Sem permissão");
     await supabaseAdmin.from("city_reference_groups").update({ name: data.name.trim() }).eq("id", data.groupId);
     return { ok: true };
-  }
+  });
 

@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -184,7 +184,7 @@ export const setCleaningType = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runSetCleaningType(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runSetCleaningType(data: ReturnType<typeof parseSetCleaningType>, context: ScreenContext) {
+export const runSetCleaningType = createServerOnlyFn(async (data: ReturnType<typeof parseSetCleaningType>, context: ScreenContext) => {
     const { data: row } = await context.supabase
       .from("guest_arrival_status")
       .select("id, property_id, cleaning_type, cleaning_price_cents")
@@ -233,5 +233,5 @@ export async function runSetCleaningType(data: ReturnType<typeof parseSetCleanin
       console.warn("[cleaning-price-audit] falha ao gravar log de auditoria", err);
     }
     return { ok: true };
-  }
+  });
 

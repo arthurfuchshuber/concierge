@@ -8,6 +8,7 @@ const fns = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn,
   useServerFn: (f: unknown) => f,
   createMiddleware: () => ({ server: () => ({}), client: () => ({}) }),
   createServerFn: () => ({

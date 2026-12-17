@@ -4,7 +4,7 @@
 // createServerFn + requireSupabaseAuth + zod, com o cliente Supabase
 // "solto" (AnyClient) pras tabelas que ainda não estão no types.ts gerado —
 // igual arrival-board.server.ts já faz.
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -474,7 +474,7 @@ export const returnTaskToProvider = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runReturnTaskToProvider(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runReturnTaskToProvider(data: ReturnType<typeof parseReturnTaskToProvider>, context: ScreenContext) {
+export const runReturnTaskToProvider = createServerOnlyFn(async (data: ReturnType<typeof parseReturnTaskToProvider>, context: ScreenContext) => {
     const db = context.supabase as unknown as AnyClient;
     // Só o ANFITRIÃO devolve (15/12/2026): titular, membro com "Agir na operação" ou admin SaaS.
     // Um prestador da conta nunca apaga o relato de outro. Falha fechada.
@@ -501,7 +501,7 @@ export async function runReturnTaskToProvider(data: ReturnType<typeof parseRetur
       .eq("status", "pending");
     if (error) throw new Error(error.message);
     return { ok: true };
-  }
+  });
 
 
 // ----- Criar -----
@@ -1004,7 +1004,7 @@ export const skipTaskOccurrence = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runSkipTaskOccurrence(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runSkipTaskOccurrence(data: ReturnType<typeof parseSkipTaskOccurrence>, context: ScreenContext): Promise<{ dueDate: string; before: TaskSnapshot }> {
+export const runSkipTaskOccurrence = createServerOnlyFn(async (data: ReturnType<typeof parseSkipTaskOccurrence>, context: ScreenContext): Promise<{ dueDate: string; before: TaskSnapshot }> => {
     {
       const { mod, deps } = await tenantScope(context);
       await mod.assertTasksWritable(deps, [data.taskId]);
@@ -1033,7 +1033,7 @@ export async function runSkipTaskOccurrence(data: ReturnType<typeof parseSkipTas
       .eq("id", data.taskId);
     if (error) throw new Error(error.message);
     return { dueDate: next, before };
-  }
+  });
 
 
 // ----- Excluir DEFINITIVAMENTE (não é arquivar) -----
@@ -1065,7 +1065,7 @@ export const deleteTasks = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runDeleteTasks(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runDeleteTasks(data: ReturnType<typeof parseDeleteTasks>, context: ScreenContext): Promise<{ deleted: number }> {
+export const runDeleteTasks = createServerOnlyFn(async (data: ReturnType<typeof parseDeleteTasks>, context: ScreenContext): Promise<{ deleted: number }> => {
     // Lote inteiro recusado se UM id for de outra conta (antes, o RLS só pulava a linha em silêncio).
     {
       const { mod, deps } = await tenantScope(context);
@@ -1079,7 +1079,7 @@ export async function runDeleteTasks(data: ReturnType<typeof parseDeleteTasks>, 
       .select("id");
     if (error) throw new Error(error.message);
     return { deleted: (rows ?? []).length };
-  }
+  });
 
 
 // ----- Arquivar VÁRIAS de uma vez -----
@@ -1099,7 +1099,7 @@ export const setTasksStatusBulk = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runSetTasksStatusBulk(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runSetTasksStatusBulk(data: ReturnType<typeof parseSetTasksStatusBulk>, context: ScreenContext): Promise<{ updated: number }> {
+export const runSetTasksStatusBulk = createServerOnlyFn(async (data: ReturnType<typeof parseSetTasksStatusBulk>, context: ScreenContext): Promise<{ updated: number }> => {
     {
       const { mod, deps } = await tenantScope(context);
       await mod.assertTasksWritable(deps, data.taskIds);
@@ -1112,7 +1112,7 @@ export async function runSetTasksStatusBulk(data: ReturnType<typeof parseSetTask
       .select("id");
     if (error) throw new Error(error.message);
     return { updated: (rows ?? []).length };
-  }
+  });
 
 
 /* ------------------------------------------------------------------------ *

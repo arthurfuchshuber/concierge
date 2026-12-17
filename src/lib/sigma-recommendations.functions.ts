@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { createClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -670,7 +670,7 @@ export const getMyPropertySigmaState = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runGetMyPropertySigmaState(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runGetMyPropertySigmaState(data: ReturnType<typeof parseGetMyPropertySigmaState>, context: ScreenContext) {
+export const runGetMyPropertySigmaState = createServerOnlyFn(async (data: ReturnType<typeof parseGetMyPropertySigmaState>, context: ScreenContext) => {
     const { data: prop } = await context.supabase
       .from("properties")
       .select("id, city, sigma_pack_city_key, sigma_pack_activated_at")
@@ -705,7 +705,7 @@ export async function runGetMyPropertySigmaState(data: ReturnType<typeof parseGe
       available_pack: pack ?? null,
       counts,
     };
-  }
+  });
 
 
 export const parseActivateSigmaPackOnProperty = (i: unknown) =>
@@ -716,7 +716,7 @@ export const activateSigmaPackOnProperty = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runActivateSigmaPackOnProperty(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runActivateSigmaPackOnProperty(data: ReturnType<typeof parseActivateSigmaPackOnProperty>, context: ScreenContext) {
+export const runActivateSigmaPackOnProperty = createServerOnlyFn(async (data: ReturnType<typeof parseActivateSigmaPackOnProperty>, context: ScreenContext) => {
     // Verifica permissão de EDIÇÃO via RLS (update sem efeito como usuário),
     // não só leitura, antes da escrita privilegiada.
     const { data: prop, error: propErr } = await context.supabase
@@ -733,7 +733,7 @@ export async function runActivateSigmaPackOnProperty(data: ReturnType<typeof par
     if (editErr || !editable || editable.length === 0) throw new Error("Sem permissão para editar este imóvel.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return applySigmaPackToPropertyInternal(supabaseAdmin, data.property_id, data.city_key);
-  }
+  });
 
 
 export const parseDeactivateSigmaPackOnProperty = (i: unknown) => z.object({ property_id: z.string().uuid() }).parse(i);
@@ -743,7 +743,7 @@ export const deactivateSigmaPackOnProperty = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runDeactivateSigmaPackOnProperty(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runDeactivateSigmaPackOnProperty(data: ReturnType<typeof parseDeactivateSigmaPackOnProperty>, context: ScreenContext) {
+export const runDeactivateSigmaPackOnProperty = createServerOnlyFn(async (data: ReturnType<typeof parseDeactivateSigmaPackOnProperty>, context: ScreenContext) => {
     const { data: prop } = await context.supabase
       .from("properties")
       .select("id, sigma_pack_snapshot")
@@ -781,7 +781,7 @@ export async function runDeactivateSigmaPackOnProperty(data: ReturnType<typeof p
 
 
     return { ok: true };
-  }
+  });
 
 
 // ============== ADMIN — SAVE CURRENT GUIDE AS A SIGMA PACK ==============

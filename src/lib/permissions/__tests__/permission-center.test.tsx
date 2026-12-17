@@ -35,6 +35,7 @@ vi.mock("@/lib/team.functions", () => ({
 }));
 
 vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn,
   createMiddleware: () => ({ server: () => ({}), client: () => ({}) }),
   createServerFn: () => ({
     middleware: () => ({

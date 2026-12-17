@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -427,7 +427,7 @@ export const savePlaybookAudience = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runSavePlaybookAudience(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runSavePlaybookAudience(data: ReturnType<typeof parseSavePlaybookAudience>, context: ScreenContext) {
+export const runSavePlaybookAudience = createServerOnlyFn(async (data: ReturnType<typeof parseSavePlaybookAudience>, context: ScreenContext) => {
     const sb = context.supabase as AnySb;
     await assertAccess(sb, context.userId, data.propertyId);
     const [kind, ...rest] = data.rowId.split(":");
@@ -441,7 +441,7 @@ export async function runSavePlaybookAudience(data: ReturnType<typeof parseSaveP
     }
     await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
     return { ok: true };
-  }
+  });
 
 
 export const deletePlaybookRow = createServerFn({ method: "POST" })
@@ -488,12 +488,12 @@ export const savePlaybookNote = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runSavePlaybookNote(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runSavePlaybookNote(data: ReturnType<typeof parseSavePlaybookNote>, context: ScreenContext) {
+export const runSavePlaybookNote = createServerOnlyFn(async (data: ReturnType<typeof parseSavePlaybookNote>, context: ScreenContext) => {
     const sb = context.supabase as AnySb;
     await assertAccess(sb, context.userId, data.propertyId);
     await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { note: data.note.trim() || null });
     return { ok: true };
-  }
+  });
 
 
 export const addPlaybookRow = createServerFn({ method: "POST" })
@@ -677,7 +677,7 @@ export const bulkUpdatePlaybookEntries = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runBulkUpdatePlaybookEntries(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runBulkUpdatePlaybookEntries(data: ReturnType<typeof parseBulkUpdatePlaybookEntries>, context: ScreenContext) {
+export const runBulkUpdatePlaybookEntries = createServerOnlyFn(async (data: ReturnType<typeof parseBulkUpdatePlaybookEntries>, context: ScreenContext) => {
     const { classifyBulkRow, assertBulkContentSafe } = await import("@/lib/playbook-bulk");
     const sb = context.supabase as AnySb;
     const targets = Array.from(new Set(data.targetPropertyIds)).filter((id) => id !== data.sourcePropertyId);
@@ -778,7 +778,7 @@ export async function runBulkUpdatePlaybookEntries(data: ReturnType<typeof parse
       skipped: applied.filter((a) => a.result === "skipped").map((a) => ({ propertyId: a.propertyId, reason: a.reason ?? "" })),
       failed,
     };
-  }
+  });
 
 
 /** Imóveis da mesma conta que o usuário pode receber numa replicação (exclui a origem). */

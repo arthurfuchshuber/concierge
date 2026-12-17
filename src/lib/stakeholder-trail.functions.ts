@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -171,7 +171,7 @@ export const getStakeholderSystemTrail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runGetStakeholderSystemTrail(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runGetStakeholderSystemTrail(data: ReturnType<typeof parseGetStakeholderSystemTrail>, context: ScreenContext): Promise<{ items: StakeholderTrailItem[]; linked: boolean }> {
+export const runGetStakeholderSystemTrail = createServerOnlyFn(async (data: ReturnType<typeof parseGetStakeholderSystemTrail>, context: ScreenContext): Promise<{ items: StakeholderTrailItem[]; linked: boolean }> => {
     const { supabase, userId } = context;
 
     const { data: row } = await supabase
@@ -253,5 +253,5 @@ export async function runGetStakeholderSystemTrail(data: ReturnType<typeof parse
 
 
     return { items, linked: true };
-  }
+  });
 

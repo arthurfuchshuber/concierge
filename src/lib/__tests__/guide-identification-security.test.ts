@@ -5,7 +5,8 @@ import { guideIdentificationShell, hasGuideIdentification } from "../guide-ident
 
 const mocks = vi.hoisted(() => ({ verify: vi.fn(), lookup: vi.fn(), cookie: vi.fn(), header: vi.fn(), tables: [] as string[] }));
 vi.mock("@/lib/guest-access.server", () => ({ verifyGuestToken: mocks.verify, lookupReservationByCode: mocks.lookup }));
-vi.mock("@tanstack/react-start", () => ({ createServerFn: () => ({ inputValidator: () => ({ handler: (h: unknown) => h }) }) }));
+vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn, createServerFn: () => ({ inputValidator: () => ({ handler: (h: unknown) => h }) }) }));
 vi.mock("@tanstack/react-start/server", () => ({ getCookie: mocks.cookie, setCookie: vi.fn(), setResponseHeader: mocks.header }));
 vi.mock("@/lib/guide-preview.server", () => ({ verifyGuidePreviewToken: async () => false }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {

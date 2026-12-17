@@ -29,7 +29,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 
 | Permissão | Libera |
 | --- | --- |
-| qualquer chave | `GET /capabilities` |
+| qualquer chave | `GET /capabilities`, `GET /actions` (a lista); `POST /actions/{ação}` exige as permissões da própria ação |
 | `properties:read` | `GET /properties`, `GET /properties/{id}/fields` |
 | `calendar:read` | `GET /calendar`, `GET /blocks` |
 | `reservations:read` | `GET /reservations` |
@@ -53,7 +53,14 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `contracts:write` | `POST /contracts/sync` |
 | `stakeholders:write` | `POST /stakeholders`, `PATCH /stakeholders/{id}` |
 | `chat:write` | `POST /conversations/{id}/messages` |
-| `access:write` | `PATCH /properties/{id}/access` |
+| `access:write` | `PATCH`, `POST` e `DELETE /properties/{id}/access` |
+| `records:read` / `records:write` | Ações de Registros |
+| `guests:read` / `guests:write` | Ações de Hóspedes |
+| `team:read` / `team:write` | Ações de Equipe |
+| `account:read` / `account:write` | Ações de Empresa e Assinatura |
+| `fiscal:read` / `fiscal:write` | Ações de Notas Fiscais |
+| `banks:write` | Ações de Bancos (atualizar e desconectar) |
+| `integrations:write` | Ações de Integrações (anúncios do Airbnb, ClickSign) |
 
 Toda alteração segue as mesmas regras das telas do ConciergeIA e fica registrada com a chave que a fez.
 
@@ -326,7 +333,7 @@ PATCH altera só o que for enviado (`direction`, `description`, `amount`, `due_d
 ### Proprietários e prestadores
 - `GET /stakeholders?kind=owner|provider` e `GET /stakeholders/{id}?kind=`: cadastro completo (documento, contato, endereço, contrato).
 - `POST /stakeholders` com `{ "kind", "name", ... }` cria; `PATCH /stakeholders/{id}?kind=` altera só o que for enviado (`null` limpa). CPF/CNPJ são validados.
-- A situação (ativo, pausado, cancelado) não muda pela API. Chave restrita a imóveis lê os proprietários desses imóveis e não altera cadastros.
+- Situação, exclusão, vínculo com imóvel, notas e atividades do cadastro: pelas ações (`setStakeholderStatus`, `deleteStakeholder`, `linkPropertyToOwner`…). Chave restrita a imóveis lê os proprietários desses imóveis e não altera cadastros.
 
 ### Atendimento
 - `GET /conversations?status=ai|needs_human|assigned|resolved`: conversas dos imóveis da chave, com canal e situação.
@@ -337,6 +344,255 @@ PATCH altera só o que for enviado (`direction`, `description`, `amount`, `due_d
 - `GET /properties/{id}/access`: os dados de acesso que o Dossiê edita (código da porta e do portão, instruções de entrada, rede e senha do Wi-Fi, modo de acesso, telefone do anfitrião…). A lista está em `access_fields` do `/capabilities`.
 - `PATCH /properties/{id}/access` com `{ "field", "value" }`: altera um deles. O registro de auditoria guarda só o nome do campo.
 - Esses dados só saem por estas rotas, com as permissões `access:read` / `access:write`; nunca em `/properties` nem em `/properties/{id}/fields`.
+
+## Ações das telas (17/12/2026)
+
+Tudo o que as telas do ConciergeIA fazem e que não tem endereço próprio acima chega pela API como **ação**, pelo
+nome que a rotina tem no sistema. A API não copia regra: o pedido passa pelo mesmo validador da tela e roda a
+mesma rotina, com o titular da chave como autor. Por isso os campos são os mesmos que a tela usa (em
+`camelCase`), e regra nova da tela vale na API sem mudança aqui.
+
+- `GET /actions`: as ações, com `permissions`, `allowed` (esta chave pode?) e `account_wide`.
+- `POST /actions/{ação}` com o corpo em JSON. Leituras também são `POST`. Resposta: `{ "action", "data" }`.
+
+Regras que valem para toda ação:
+- A conta é sempre a do titular da chave: `accountOwnerId`/`ownerId` de conta é preenchido pela API, e outro valor responde `404`.
+- Cada identificador do pedido é conferido antes de a rotina rodar: registro de outra conta ou de imóvel fora da chave responde `404`; identificador que a ação não conhece responde `400`.
+- Ação marcada "conta inteira" não roda com chave restrita a alguns imóveis (`422`).
+- Recusa da tela (regra de negócio) responde `422` com a mesma frase da tela.
+- Ações que mexem em valor pedem também `finance:write`; as do guia que tocam dados de acesso pedem também `access:read`/`access:write`.
+- `upsertProperty` grava o que for enviado: use `sections` para gravar só as partes do guia que você mandou.
+
+### Atendimento
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `claimHandoffConversation` | escrita | `chat:write` | Assume a conversa |
+| `releaseHandoffConversation` | escrita | `chat:write` | Devolve a conversa para a IA |
+| `resolveHandoffConversation` | escrita | `chat:write` | Encerra a conversa |
+| `reopenHandoffConversation` | escrita | `chat:write` | Reabre uma conversa encerrada |
+| `transferHandoffConversation` | escrita | `chat:write` | Transfere a conversa para outra pessoa da equipe |
+| `editHandoffMessage` | escrita | `chat:write` | Edita uma mensagem da equipe (onde o canal permite) |
+| `deleteHandoffMessage` | escrita | `chat:write` | Apaga uma mensagem da equipe (onde o canal permite) |
+
+### Cadastros
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `deleteStakeholder` | escrita | `stakeholders:write` | Exclui um proprietário ou prestador (conta inteira) |
+| `setStakeholderStatus` | escrita | `stakeholders:write` | Muda a situação do cadastro (ativo, pausado, cancelado…) (conta inteira) |
+| `resolveScheduledCancellation` | escrita | `stakeholders:write` | Confirma ou reverte um cancelamento agendado (conta inteira) |
+| `linkPropertyToOwner` | escrita | `stakeholders:write` | Vincula ou desvincula um imóvel de um proprietário |
+| `linkPropertyToProvider` | escrita | `stakeholders:write` | Vincula ou desvincula um imóvel de um prestador |
+| `addStakeholderNote` | escrita | `stakeholders:write` | Anota uma observação na ficha (conta inteira) |
+| `saveStakeholderActivity` | escrita | `stakeholders:write` | Cria ou altera uma atividade da ficha (conta inteira) |
+| `setStakeholderActivityStatus` | escrita | `stakeholders:write` | Muda a situação de uma atividade (conta inteira) |
+| `deleteStakeholderActivity` | escrita | `stakeholders:write` | Exclui uma atividade (conta inteira) |
+| `saveStakeholderAlias` | escrita | `stakeholders:write` | Ensina um vínculo (e-mail, nome, documento) de um cadastro (conta inteira) |
+| `deleteStakeholderAlias` | escrita | `stakeholders:write` | Remove um vínculo aprendido (conta inteira) |
+| `listProviderCategories` | leitura | `stakeholders:read` | Categorias de serviço dos prestadores (conta inteira) |
+| `saveProviderCategory` | escrita | `stakeholders:write` | Cria ou renomeia uma categoria de serviço (conta inteira) |
+| `deleteProviderCategory` | escrita | `stakeholders:write` | Exclui uma categoria de serviço (conta inteira) |
+| `listPendingCancellations` | leitura | `stakeholders:read` | Cancelamentos agendados que venceram e pedem decisão (conta inteira) |
+| `listNearbyProviders` | leitura | `stakeholders:read` | Prestadores próximos de um imóvel |
+| `getStakeholderSystemTrail` | leitura | `stakeholders:read` | O que a pessoa do cadastro fez no sistema (conta inteira) |
+
+### Contratos
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `refreshClicksignStakeholderData` | escrita | `contracts:write` + `stakeholders:write` | Atualiza as fichas com os dados dos contratos assinados (conta inteira) |
+
+### Equipe
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `listMyTeam` | leitura | `team:read` | Pessoas da equipe e convites (conta inteira) |
+| `inviteTeamMember` | escrita | `team:write` | Convida uma pessoa para a equipe (envia e-mail) (conta inteira) |
+| `revokeTeamInvite` | escrita | `team:write` | Cancela um convite (conta inteira) |
+| `resendTeamInvite` | escrita | `team:write` | Reenvia um convite (envia e-mail) (conta inteira) |
+| `removeTeamMember` | escrita | `team:write` | Remove uma pessoa da equipe (conta inteira) |
+| `updateTeamMemberRole` | escrita | `team:write` | Muda o papel de uma pessoa da equipe (conta inteira) |
+| `listMemberPermissions` | leitura | `team:read` | Permissões de cada pessoa da equipe (conta inteira) |
+| `updateMemberPermission` | escrita | `team:write` | Concede ou retira uma permissão de uma pessoa (conta inteira) |
+| `resendAllPendingInvites` | escrita | `team:write` | Reenvia todos os convites pendentes (envia e-mails) (conta inteira) |
+
+### Hóspedes
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `listOwnerGuestForms` | leitura | `guests:read` | Cadastro dos hóspedes da conta (conta inteira) |
+| `listGuideAccessLogs` | leitura | `guests:read` | Cadastros dos hóspedes de um imóvel |
+| `savePortariaEmail` | escrita | `guests:write` | Define o e-mail da portaria do imóvel |
+| `getGuideEngagement` | leitura | `guests:read` | Uso do guia pelos hóspedes no período (conta inteira) |
+
+### Operação
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `revertArrival` | escrita | `reservations:write` | Desfaz uma etapa da estadia (check-in, check-out, limpeza, não compareceu) |
+| `markNoShow` | escrita | `reservations:write` | Marca a reserva como Não Compareceu |
+| `updateGuestStayDates` | escrita | `reservations:write` | Corrige as datas de entrada e saída do cadastro do hóspede |
+| `updateGuestArrivalTime` | escrita | `reservations:write` | Define o horário previsto de chegada |
+| `getReservationJourney` | leitura | `reservations:read` + `finance:read` | Jornada completa da reserva |
+
+### Limpezas
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `listCleaningApprovals` | leitura | `cleanings:read` + `finance:read` | Limpezas completas aguardando aprovação |
+| `decideCleaningApproval` | escrita | `cleanings:write` + `finance:write` | Aprova a limpeza completa ou paga como normal |
+| `undoCleaningDecision` | escrita | `cleanings:write` + `finance:write` | Desfaz a decisão da limpeza completa |
+| `setCleaningType` | escrita | `cleanings:write` + `finance:write` | Troca o tipo da limpeza concluída (normal ou completa) |
+| `setCleaningConcludedAt` | escrita | `cleanings:write` | Corrige a data e a hora da conclusão da limpeza |
+| `reopenManualCleaning` | escrita | `cleanings:write` | Reabre uma limpeza manual concluída |
+
+### Pendências
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `deleteTasks` | escrita | `tasks:write` | Exclui pendências definitivamente |
+| `setTasksStatusBulk` | escrita | `tasks:write` | Arquiva ou reabre várias pendências |
+| `skipTaskOccurrence` | escrita | `tasks:write` | Pula a ocorrência atual de uma pendência recorrente |
+| `returnTaskToProvider` | escrita | `tasks:write` | Devolve ao prestador a pendência relatada |
+| `listRecurrences` | leitura | `tasks:read` | Séries de manutenção e limpeza que se repetem |
+| `createRecurrences` | escrita | `tasks:write` | Cria uma série que se repete nos imóveis |
+| `updateRecurrence` | escrita | `tasks:write` | Pausa, retoma, encerra ou edita uma série |
+| `skipRecurrenceOccurrence` | escrita | `tasks:write` | Pula uma ocorrência da série |
+
+### Serviços
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `listServiceSituations` | leitura | `tasks:read` | Situações de serviço da conta (conta inteira) |
+| `createServiceSituation` | escrita | `tasks:write` | Cria uma situação de serviço (conta inteira) |
+| `updateServiceSituation` | escrita | `tasks:write` | Altera uma situação de serviço (conta inteira) |
+| `deleteServiceSituation` | escrita | `tasks:write` | Exclui uma situação de serviço (conta inteira) |
+| `getServiceExtras` | leitura | `tasks:read` + `finance:read` | Serviços extras do período, com valores |
+| `createServiceRecord` | escrita | `tasks:write` + `finance:write` | Lança um serviço extra já realizado, com valor e prestador |
+| `updateExtraService` | escrita | `tasks:write` + `finance:write` | Altera valor, data, prestador ou texto de um serviço extra |
+
+### Financeiro
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `getFinanceEntryDetail` | leitura | `finance:read` | Detalhe completo de um lançamento de limpeza ou serviço |
+
+### Registros
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `listReservationRecords` | leitura | `records:read` | Registros de uma reserva |
+| `listAccountRecords` | leitura | `records:read` | Registros da conta, com filtros |
+| `createRecordSituation` | escrita | `records:write` | Registra uma situação (texto) no imóvel ou na reserva |
+| `updateRecordText` | escrita | `records:write` | Edita o título e a descrição de um registro |
+| `deleteReservationRecord` | escrita | `records:write` | Exclui registros (vão para a lixeira) |
+
+### Imóvel
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `savePlaybookAudience` | escrita | `properties:write` | Define quem pode saber de uma linha do Dossiê (público, reserva ativa, equipe) |
+| `savePlaybookNote` | escrita | `properties:write` | Grava a nota do anfitrião numa linha do Dossiê |
+| `transferPropertyOwner` | escrita | `properties:write` + `stakeholders:write` | Troca o proprietário do imóvel |
+| `bulkUpdatePlaybookEntries` | escrita | `properties:write` | Replica uma linha do Dossiê (conteúdo ou público) em vários imóveis |
+
+### Guia Digital
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `getMyProperty` | leitura | `properties:read` + `access:read` | Tudo do imóvel e do guia: textos, recomendações, manual, emergência, perguntas e check-out |
+| `upsertProperty` | escrita | `properties:write` + `access:write` | Grava o imóvel e o guia; use sections para gravar só as partes enviadas |
+| `listCityReferences` | leitura | `properties:read` | Recomendações de lugares do guia de um imóvel |
+| `addManualCityReference` | escrita | `properties:write` | Adiciona um lugar do Google às recomendações do guia |
+| `renameCityReferenceCategory` | escrita | `properties:write` | Move recomendações para outra categoria |
+| `updateCityReference` | escrita | `properties:write` | Edita uma recomendação do guia (conta inteira) |
+| `bulkDeleteCityReferences` | escrita | `properties:write` | Oculta ou exclui recomendações do guia (conta inteira) |
+| `copyCityRecsToProperties` | escrita | `properties:write` | Copia as recomendações de um guia para outros imóveis |
+| `getPropertyGroup` | leitura | `properties:read` | Grupo de guias a que o imóvel pertence |
+| `linkPropertiesToGroup` | escrita | `properties:write` | Junta imóveis no mesmo grupo de guias |
+| `unlinkPropertyFromGroup` | escrita | `properties:write` | Tira imóveis do grupo de guias |
+| `renameCityGroup` | escrita | `properties:write` | Renomeia um grupo de guias (conta inteira) |
+| `getMyPropertySigmaState` | leitura | `properties:read` | Pacote de recomendações da cidade ativo no imóvel |
+| `activateSigmaPackOnProperty` | escrita | `properties:write` | Ativa o pacote de recomendações da cidade no imóvel |
+| `deactivateSigmaPackOnProperty` | escrita | `properties:write` | Desativa o pacote de recomendações da cidade no imóvel |
+
+### Integrações
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `listAirbnbAccounts` | leitura | `integrations:read` | Contas do Airbnb conectadas (conta inteira) |
+| `listAirbnbAccountListings` | leitura | `integrations:read` | Anúncios de cada conta do Airbnb (conta inteira) |
+| `setAirbnbListingActive` | escrita | `integrations:write` | Liga ou desliga a sincronização do anúncio |
+| `refreshListingFromAirbnb` | escrita | `integrations:write` | Busca agora os dados do anúncio no Airbnb |
+| `setPropertySyncDismissed` | escrita | `integrations:write` | Marca o imóvel como fora da sincronização com o Airbnb |
+| `disconnectMyClicksign` | escrita | `integrations:write` + `contracts:write` | Desconecta o ClickSign da conta (conta inteira) |
+
+### Bancos
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `syncBankConnection` | escrita | `banks:write` | Atualiza agora um banco conectado (conta inteira) |
+| `disconnectBank` | escrita | `banks:write` | Desconecta um banco (conta inteira) |
+
+### Empresa
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `getMyCompany` | leitura | `account:read` | Dados da empresa da conta (conta inteira) |
+| `saveMyCompany` | escrita | `account:write` | Altera os dados da empresa (CNPJ validado na Receita) (conta inteira) |
+| `setMyCompanyChoice` | escrita | `account:write` | Define se a conta é empresa ou pessoa física (conta inteira) |
+
+### Assinatura
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `getAccountBilling` | leitura | `account:read` | Plano, unidades cobradas e situação da assinatura (conta inteira) |
+| `listMyPayments` | leitura | `account:read` | Pagamentos da assinatura (conta inteira) |
+
+### Notas Fiscais
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `fiscalOverview` | leitura | `fiscal:read` | Empresas, notas e operações fiscais (conta inteira) |
+| `fiscalStatus` | leitura | `fiscal:read` | Situação do módulo fiscal da conta (conta inteira) |
+| `fiscalDocumentFiles` | leitura | `fiscal:read` | Arquivos (XML e PDF) de uma nota (conta inteira) |
+| `fiscalDocumentFileUrl` | leitura | `fiscal:read` | Endereço temporário (60 s) para baixar o arquivo de uma nota (conta inteira) |
+| `fiscalServicesList` | leitura | `fiscal:read` | Serviços cadastrados para emissão (conta inteira) |
+| `fiscalServiceSave` | escrita | `fiscal:write` | Cria ou altera um serviço de emissão (conta inteira) |
+| `fiscalServiceDelete` | escrita | `fiscal:write` | Exclui um serviço de emissão (conta inteira) |
+| `fiscalPrepareOperation` | escrita | `fiscal:write` | Prepara a emissão ou o cancelamento de uma nota (conta inteira) |
+| `fiscalAuthorizeAndSend` | escrita | `fiscal:write` | Autoriza e envia a operação preparada (conta inteira) |
+| `fiscalRejectOperation` | escrita | `fiscal:write` | Rejeita a operação preparada (conta inteira) |
+| `fiscalAudit` | leitura | `fiscal:read` | Trilha de auditoria fiscal (conta inteira) |
+| `fiscalCompanyUpdate` | escrita | `fiscal:write` | Altera os dados fiscais da empresa emissora (conta inteira) |
+| `fiscalPreferencesSave` | escrita | `fiscal:write` | Altera as preferências de emissão (conta inteira) |
+| `fiscalDeactivate` | escrita | `fiscal:write` | Desativa a empresa emissora (conta inteira) |
+
+### Calendário
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `syncBlockAvailabilityFn` | escrita | `calendar:write` | Reenvia agora a disponibilidade do imóvel ao Airbnb |
+
+### O que a tela faz e a API ainda não faz
+
+É dívida conhecida, travada por teste (só pode diminuir):
+
+- **Conectar, importar e trocar o modo do Airbnb, anúncios gêmeos e envio do calendário de preços** (14)
+- **Enviar fotos, vídeos e anexos (registros, pendências, conversas, notas)** (5)
+- **Ativar imóvel na assinatura (cobra o cartão)** (1)
+- **Importar cadastros a partir dos contratos do ClickSign** (4)
+- **Desfazer por foto do estado anterior (botão Desfazer das telas)** (4)
+- **Gerar recomendações com o Google, edição em massa de guias e contagens de cliques** (5)
+- **Marcar pendência como feita numa limpeza, ajustes finos do cartão de chegada e envio direto por WhatsApp** (3)
+- **Central de permissões detalhada (papéis, escopos por imóvel, auditoria)** (22)
+
+
+### Senhas e códigos criados à mão
+- `GET /properties/{id}/access` traz também as linhas de acesso criadas à mão (`custom: true`).
+- `POST /properties/{id}/access` com `{ "label", "value", "section" }` cria uma (o nome precisa falar de senha, código, fechadura, PIN, Wi-Fi, cofre ou alarme); nasce restrita a quem tem reserva ativa.
+- `PATCH` com `{ "field": "custom:…", "value" }` altera; `DELETE` com `{ "field": "custom:…" }` exclui.
 
 ## Erros
 

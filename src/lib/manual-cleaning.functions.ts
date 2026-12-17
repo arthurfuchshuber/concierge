@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -776,7 +776,7 @@ export const reopenManualCleaning = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runReopenManualCleaning(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runReopenManualCleaning(data: ReturnType<typeof parseReopenManualCleaning>, context: ScreenContext) {
+export const runReopenManualCleaning = createServerOnlyFn(async (data: ReturnType<typeof parseReopenManualCleaning>, context: ScreenContext) => {
     const sb = context.supabase as unknown as Sb;
     const row = await loadManual(sb, data.statusId);
     {
@@ -796,5 +796,5 @@ export async function runReopenManualCleaning(data: ReturnType<typeof parseReope
       .eq("id", row.id);
     if (error) throw new Error("Você não tem permissão para alterar esta limpeza.");
     return { ok: true };
-  }
+  });
 

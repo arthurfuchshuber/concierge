@@ -9,7 +9,7 @@ vi.mock("@tanstack/react-start", () => {
       h({ data: (b.validator as (i: unknown) => unknown)(input.data), context: ctx });
     return b;
   };
-  return { createServerFn: () => make() };
+  return { createServerFn: () => make(), createServerOnlyFn: <T,>(fn: T) => fn };
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));

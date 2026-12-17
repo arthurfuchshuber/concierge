@@ -318,5 +318,6 @@ export function serverFnMock() {
       b.handler = (fn: unknown) => fn;
       return b;
     },
+    createServerOnlyFn: <T,>(fn: T) => fn,
   };
 }

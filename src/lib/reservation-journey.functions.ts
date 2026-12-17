@@ -38,7 +38,7 @@
  * através da estadia (imóvel + data de entrada), é o que garante que abrir o
  * histórico pelo card de Limpeza mostre o mesmo que abrir pelo de Check-in.
  */
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -219,7 +219,7 @@ export const getReservationJourney = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => runGetReservationJourney(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runGetReservationJourney(data: ReturnType<typeof parseGetReservationJourney>, context: ScreenContext): Promise<ReservationJourney> {
+export const runGetReservationJourney = createServerOnlyFn(async (data: ReturnType<typeof parseGetReservationJourney>, context: ScreenContext): Promise<ReservationJourney> => {
     const db = context.supabase as unknown as AnyClient;
 
     // ---- 1. A estadia: formulário do hóspede e/ou reserva do iCal ----
@@ -794,5 +794,5 @@ export async function runGetReservationJourney(data: ReturnType<typeof parseGetR
           ? "Em estadia"
           : "Aguardando chegada";
     return { ...base, steps, statusLabel };
-  }
+  });
 

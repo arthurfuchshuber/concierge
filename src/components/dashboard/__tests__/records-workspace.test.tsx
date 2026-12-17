@@ -31,6 +31,7 @@ vi.mock("@/lib/tasks.functions", () => ({
   restoreTask: "restoreTask",
 }));
 vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn,
   createMiddleware: () => ({ server: () => ({}), middleware: () => ({ server: () => ({}) }) }),
   createServerFn: () => ({
     middleware: () => ({ inputValidator: () => ({ handler: () => async () => ({}) }) }),

@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -177,7 +177,7 @@ export const listMemberPermissions = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => runListMemberPermissions(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runListMemberPermissions(data: ReturnType<typeof parseListMemberPermissions>, context: ScreenContext) {
+export const runListMemberPermissions = createServerOnlyFn(async (data: ReturnType<typeof parseListMemberPermissions>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data?.accountOwnerId ?? null);
@@ -220,7 +220,7 @@ export async function runListMemberPermissions(data: ReturnType<typeof parseList
     }
 
     return { members: members ?? [], profiles, matrix, defaults: DEFAULTS };
-  }
+  });
 
 
 const UpdateInput = z.object({
@@ -237,7 +237,7 @@ export const updateMemberPermission = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runUpdateMemberPermission(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runUpdateMemberPermission(data: ReturnType<typeof parseUpdateMemberPermission>, context: ScreenContext) {
+export const runUpdateMemberPermission = createServerOnlyFn(async (data: ReturnType<typeof parseUpdateMemberPermission>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, data.accountOwnerId ?? null);
@@ -342,7 +342,7 @@ export async function runUpdateMemberPermission(data: ReturnType<typeof parseUpd
     }
 
     return { ok: true };
-  }
+  });
 
 
 // Any signed-in user: what can I do inside a given account?

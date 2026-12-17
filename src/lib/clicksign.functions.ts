@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -168,7 +168,7 @@ export const disconnectMyClicksign = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runDisconnectMyClicksign(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runDisconnectMyClicksign(data: ReturnType<typeof parseDisconnectMyClicksign>, context: ScreenContext) {
+export const runDisconnectMyClicksign = createServerOnlyFn(async (data: ReturnType<typeof parseDisconnectMyClicksign>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "integracoes.write", {});
@@ -230,7 +230,7 @@ export async function runDisconnectMyClicksign(data: ReturnType<typeof parseDisc
       metadata: { purge: data.purge },
     });
     return { ok: true, purged: data.purge };
-  }
+  });
 
 
 const SYNC_INPUT = z.object({
@@ -857,7 +857,7 @@ export const refreshClicksignStakeholderData = createServerFn({ method: "POST" }
   .handler(async ({ data, context }) => runRefreshClicksignStakeholderData(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runRefreshClicksignStakeholderData(data: ReturnType<typeof parseRefreshClicksignStakeholderData>, context: ScreenContext) {
+export const runRefreshClicksignStakeholderData = createServerOnlyFn(async (data: ReturnType<typeof parseRefreshClicksignStakeholderData>, context: ScreenContext) => {
     const { supabase, userId } = context;
 
     const { data: docs } = await supabase
@@ -946,7 +946,7 @@ export async function runRefreshClicksignStakeholderData(data: ReturnType<typeof
       contractStartConflicts,
       withAnySignedDoc,
     };
-  }
+  });
 
 
 /** Security: ClickSign document keys are UUIDs; anything else never reaches the ClickSign API. */

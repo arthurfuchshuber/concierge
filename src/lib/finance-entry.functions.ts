@@ -2,7 +2,7 @@
 // o que o lançamento da lista não carrega — descrição, reserva ligada e fotos/vídeos/áudios.
 // Tudo lido com o cliente do usuário (RLS): quem não enxerga o imóvel não enxerga o detalhe. Desde a Fase 47 o escopo
 // também é conferido em código antes da leitura (`assertFinanceEntryReadable`).
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -76,7 +76,7 @@ export const getFinanceEntryDetail = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => runGetFinanceEntryDetail(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runGetFinanceEntryDetail(data: ReturnType<typeof parseGetFinanceEntryDetail>, context: ScreenContext): Promise<FinanceEntryDetail> {
+export const runGetFinanceEntryDetail = createServerOnlyFn(async (data: ReturnType<typeof parseGetFinanceEntryDetail>, context: ScreenContext): Promise<FinanceEntryDetail> => {
     // ISOLAMENTO MULTI-TENANT (Fase 47, 13/12/2026): antes de ler qualquer detalhe, a tarefa/conclusão e TODA
     // reserva ou acesso do guia citados (inclusive os ids mandados pelo navegador) precisam ser de imóveis que o
     // usuário enxerga. Prestador ou membro de uma conta nunca lê lançamento de outro anfitrião pelo UUID.
@@ -274,5 +274,5 @@ export async function runGetFinanceEntryDetail(data: ReturnType<typeof parseGetF
         createdAt: r.created_at,
       })),
     };
-  }
+  });
 

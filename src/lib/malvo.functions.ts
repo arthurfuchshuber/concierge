@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -73,7 +73,7 @@ export const syncBankConnection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runSyncBankConnection(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runSyncBankConnection(data: ReturnType<typeof parseSyncBankConnection>, context: ScreenContext) {
+export const runSyncBankConnection = createServerOnlyFn(async (data: ReturnType<typeof parseSyncBankConnection>, context: ScreenContext) => {
     const { malvoFetch, syncMalvoItem } = await import("@/lib/malvo.server");
     const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");
     const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
@@ -93,7 +93,7 @@ export async function runSyncBankConnection(data: ReturnType<typeof parseSyncBan
       if (!item || item.clientUserId !== owner) throw new Error("Conexão bancária não encontrada.");
     }
     return syncMalvoItem(data.itemId, owner);
-  }
+  });
 
 
 export const parseDisconnectBank = (i: unknown) =>
@@ -104,7 +104,7 @@ export const disconnectBank = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runDisconnectBank(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runDisconnectBank(data: ReturnType<typeof parseDisconnectBank>, context: ScreenContext) {
+export const runDisconnectBank = createServerOnlyFn(async (data: ReturnType<typeof parseDisconnectBank>, context: ScreenContext) => {
     const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");
     const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
     await assertOwnItem(owner, data.itemId);
@@ -117,5 +117,5 @@ export async function runDisconnectBank(data: ReturnType<typeof parseDisconnectB
       .eq("malvo_item_id", data.itemId)
       .eq("account_owner_id", owner);
     return { ok: true };
-  }
+  });
 

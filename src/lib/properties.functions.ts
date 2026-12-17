@@ -1,6 +1,6 @@
 import { mustChangePasswordFromMetadata, PASSWORD_CHANGE_REQUIRED_MESSAGE } from "@/lib/password-change-gate";
 import type { ScreenContext } from "@/lib/screen-routine";
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { carryServerRoutes, type StoredRouteRow } from "@/lib/route-distance";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -700,7 +700,7 @@ export const getMyProperty = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runGetMyProperty(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runGetMyProperty(data: ReturnType<typeof parseGetMyProperty>, context: ScreenContext) {
+export const runGetMyProperty = createServerOnlyFn(async (data: ReturnType<typeof parseGetMyProperty>, context: ScreenContext) => {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "imoveis.editor.read", { propertyId: data.id });
     const { retryDbResult, safeDbError } = await import("@/lib/db-errors.server");
@@ -730,7 +730,7 @@ export async function runGetMyProperty(data: ReturnType<typeof parseGetMyPropert
       faqs: faqs.data ?? [],
       checkout: checkout.data ?? [],
     };
-  }
+  });
 
 
 const SavePropertyInput = z.object({
@@ -791,7 +791,7 @@ export const upsertProperty = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runUpsertProperty(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runUpsertProperty(data: ReturnType<typeof parseUpsertProperty>, context: ScreenContext) {
+export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<typeof parseUpsertProperty>, context: ScreenContext) => {
     const { supabase, userId } = context;
     // Resultado do envio ao Airbnb (o Airbnb é a fonte da verdade do anúncio).
     let airbnbSync: { ok: boolean; errors: string[] } | undefined;
@@ -1084,7 +1084,7 @@ export async function runUpsertProperty(data: ReturnType<typeof parseUpsertPrope
     if (want("checkout")) await replaceChild("property_checkout_items", data.checkout as unknown as Record<string, unknown>[]);
 
     return { id, airbnb: airbnbSync };
-  }
+  });
 
 
 /**
@@ -1105,7 +1105,7 @@ export const transferPropertyOwner = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runTransferPropertyOwner(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runTransferPropertyOwner(data: ReturnType<typeof parseTransferPropertyOwner>, context: ScreenContext) {
+export const runTransferPropertyOwner = createServerOnlyFn(async (data: ReturnType<typeof parseTransferPropertyOwner>, context: ScreenContext) => {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "imoveis.editor.write", { propertyId: data.propertyId });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1175,7 +1175,7 @@ export async function runTransferPropertyOwner(data: ReturnType<typeof parseTran
     }
 
     return { ok: true };
-  }
+  });
 
 
 // ---- COPY CITY RECS TO OTHER PROPERTIES --------------------------------
@@ -1193,7 +1193,7 @@ export const copyCityRecsToProperties = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runCopyCityRecsToProperties(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runCopyCityRecsToProperties(data: ReturnType<typeof parseCopyCityRecsToProperties>, context: ScreenContext) {
+export const runCopyCityRecsToProperties = createServerOnlyFn(async (data: ReturnType<typeof parseCopyCityRecsToProperties>, context: ScreenContext) => {
     // Usa supabaseAdmin para garantir permissão de leitura/escrita
     // em property_recommendations de outros imóveis do mesmo dono.
     // O cliente RLS do usuário (context.supabase) pode não ter acesso
@@ -1270,5 +1270,5 @@ export async function runCopyCityRecsToProperties(data: ReturnType<typeof parseC
     }
 
     return { copied, total: targets.length };
-  }
+  });
 

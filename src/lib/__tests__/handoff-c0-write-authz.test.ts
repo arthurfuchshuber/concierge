@@ -148,6 +148,7 @@ function builder(clientName: string, uid: string | null, table: string) {
 }
 
 vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: <T,>(fn: T) => fn,
   createServerFn: () => {
     const b: Record<string, unknown> = {};
     b.middleware = () => b;

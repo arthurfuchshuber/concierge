@@ -6,7 +6,7 @@
 //  1) imóveis: `accessiblePropertyIds` (RLS + residências atendidas);
 //  2) prestador: quem entra como prestador (e não é o dono da conta) só vê os
 //     serviços em que ele consta como "quem resolveu".
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -61,7 +61,7 @@ export const listServiceSituations = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => runListServiceSituations(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runListServiceSituations(data: ReturnType<typeof parseListServiceSituations>, context: ScreenContext): Promise<{ situations: ServiceSituation[] }> {
+export const runListServiceSituations = createServerOnlyFn(async (data: ReturnType<typeof parseListServiceSituations>, context: ScreenContext): Promise<{ situations: ServiceSituation[] }> => {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
     const { data: rows, error } = await db
@@ -80,7 +80,7 @@ export async function runListServiceSituations(data: ReturnType<typeof parseList
     return {
       situations: [...system, ...((rows ?? []) as Array<{ id: string; name: string; detail: string | null }>).map(toSituation)],
     };
-  }
+  });
 
 
 // ----- Criar / editar / excluir (só as do usuário) -----
@@ -113,7 +113,7 @@ export const createServiceSituation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runCreateServiceSituation(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runCreateServiceSituation(data: ReturnType<typeof parseCreateServiceSituation>, context: ScreenContext): Promise<ServiceSituation> {
+export const runCreateServiceSituation = createServerOnlyFn(async (data: ReturnType<typeof parseCreateServiceSituation>, context: ScreenContext): Promise<ServiceSituation> => {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
     const name = titleCaseSituation(data.name);
@@ -130,7 +130,7 @@ export async function runCreateServiceSituation(data: ReturnType<typeof parseCre
       .single();
     if (error) throw new Error(error.message);
     return toSituation(row as { id: string; name: string; detail: string | null });
-  }
+  });
 
 
 export const parseUpdateServiceSituation = (i: unknown) => SituationInput.extend({ id: z.string().uuid() }).parse(i);
@@ -140,7 +140,7 @@ export const updateServiceSituation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runUpdateServiceSituation(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runUpdateServiceSituation(data: ReturnType<typeof parseUpdateServiceSituation>, context: ScreenContext): Promise<ServiceSituation> {
+export const runUpdateServiceSituation = createServerOnlyFn(async (data: ReturnType<typeof parseUpdateServiceSituation>, context: ScreenContext): Promise<ServiceSituation> => {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
     const name = titleCaseSituation(data.name);
@@ -155,7 +155,7 @@ export async function runUpdateServiceSituation(data: ReturnType<typeof parseUpd
       .single();
     if (error) throw new Error(error.message);
     return toSituation(row as { id: string; name: string; detail: string | null });
-  }
+  });
 
 
 /**
@@ -170,7 +170,7 @@ export const deleteServiceSituation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runDeleteServiceSituation(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runDeleteServiceSituation(data: ReturnType<typeof parseDeleteServiceSituation>, context: ScreenContext): Promise<{ ok: true }> {
+export const runDeleteServiceSituation = createServerOnlyFn(async (data: ReturnType<typeof parseDeleteServiceSituation>, context: ScreenContext): Promise<{ ok: true }> => {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
     const { error } = await db
@@ -180,7 +180,7 @@ export async function runDeleteServiceSituation(data: ReturnType<typeof parseDel
       .eq("account_owner_id", owner);
     if (error) throw new Error(error.message);
     return { ok: true };
-  }
+  });
 
 
 // ----- Estatísticas dos Serviços Extras -----
@@ -223,7 +223,7 @@ export const getServiceExtras = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => runGetServiceExtras(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runGetServiceExtras(data: ReturnType<typeof parseGetServiceExtras>, context: ScreenContext): Promise<ExtrasStats> {
+export const runGetServiceExtras = createServerOnlyFn(async (data: ReturnType<typeof parseGetServiceExtras>, context: ScreenContext): Promise<ExtrasStats> => {
     const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
     const db = context.supabase as unknown as AnyClient;
     let propIds = await accessiblePropertyIds(context.supabase as never, data.ownerId ?? null, context.userId);
@@ -438,7 +438,7 @@ export async function runGetServiceExtras(data: ReturnType<typeof parseGetServic
       })
       .sort((a, b) => (b.concludedAt ?? "").localeCompare(a.concludedAt ?? ""));
     return { items, names };
-  }
+  });
 
 
 // ----- Novo serviço (trilha completa do "+", 23/10/2026) -----
@@ -478,7 +478,7 @@ export const createServiceRecord = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runCreateServiceRecord(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runCreateServiceRecord(data: ReturnType<typeof parseCreateServiceRecord>, context: ScreenContext): Promise<{ id: string; situationName: string; groupId: string | null }> {
+export const runCreateServiceRecord = createServerOnlyFn(async (data: ReturnType<typeof parseCreateServiceRecord>, context: ScreenContext): Promise<{ id: string; situationName: string; groupId: string | null }> => {
     const owner = await accountOwner(context, data.ownerId);
     const db = context.supabase as unknown as AnyClient;
 
@@ -606,7 +606,7 @@ export async function runCreateServiceRecord(data: ReturnType<typeof parseCreate
       new_data: data as Record<string, unknown>,
     });
     return { id: taskId, situationName, groupId };
-  }
+  });
 
 
 const ROLE_LABELS: Record<string, string> = {

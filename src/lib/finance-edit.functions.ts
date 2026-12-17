@@ -9,7 +9,7 @@
 // Autorização: o dono da conta do imóvel ou um membro ativo com "Agir na operação"
 // (`operation_edit`), a mesma regra do ajuste de valor. A escrita usa a sessão da
 // pessoa (RLS), então o servidor nunca escreve onde ela não poderia.
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -60,7 +60,7 @@ export const setCleaningConcludedAt = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runSetCleaningConcludedAt(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runSetCleaningConcludedAt(data: ReturnType<typeof parseSetCleaningConcludedAt>, context: ScreenContext) {
+export const runSetCleaningConcludedAt = createServerOnlyFn(async (data: ReturnType<typeof parseSetCleaningConcludedAt>, context: ScreenContext) => {
     const db = context.supabase as unknown as AnyClient;
     const { data: row } = await db
       .from("guest_arrival_status")
@@ -91,7 +91,7 @@ export async function runSetCleaningConcludedAt(data: ReturnType<typeof parseSet
       new_data: { concluded_at: iso },
     });
     return { ok: true };
-  }
+  });
 
 
 type ExtraRow = {
@@ -174,7 +174,7 @@ export const updateExtraService = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runUpdateExtraService(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runUpdateExtraService(data: ReturnType<typeof parseUpdateExtraService>, context: ScreenContext) {
+export const runUpdateExtraService = createServerOnlyFn(async (data: ReturnType<typeof parseUpdateExtraService>, context: ScreenContext) => {
     const db = context.supabase as unknown as AnyClient;
     const r = await findExtra(db, data.id);
     if (!r) throw new Error("Serviço não encontrado.");
@@ -238,7 +238,7 @@ export async function runUpdateExtraService(data: ReturnType<typeof parseUpdateE
       new_data: { ...own, ...text },
     });
     return { ok: true };
-  }
+  });
 
 
 /**

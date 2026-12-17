@@ -1,4 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -170,7 +170,7 @@ export const listCityReferences = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runListCityReferences(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runListCityReferences(data: ReturnType<typeof parseListCityReferences>, context: ScreenContext) {
+export const runListCityReferences = createServerOnlyFn(async (data: ReturnType<typeof parseListCityReferences>, context: ScreenContext) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     if (data.propertyId) {
@@ -211,7 +211,7 @@ export async function runListCityReferences(data: ReturnType<typeof parseListCit
     // (ou grupo de guias da mesma conta). O modo antigo "por cidade" servia a
     // página "Na Cidade", desativada na limpeza de 24/09/2026.
     throw new Error("Escolha o imóvel para ver as recomendações.");
-  }
+  });
 
 
 const GenerateInput = CityIdent.extend({
@@ -432,7 +432,7 @@ export const bulkDeleteCityReferences = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runBulkDeleteCityReferences(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runBulkDeleteCityReferences(data: ReturnType<typeof parseBulkDeleteCityReferences>, context: ScreenContext) {
+export const runBulkDeleteCityReferences = createServerOnlyFn(async (data: ReturnType<typeof parseBulkDeleteCityReferences>, context: ScreenContext) => {
     // Verifica permissão para cada referência antes de excluir.
     for (const id of data.ids) {
       await assertCanManageRefById(context, id);
@@ -446,7 +446,7 @@ export async function runBulkDeleteCityReferences(data: ReturnType<typeof parseB
           .in("id", data.ids);
     if (error) throw new Error(error.message);
     return { ok: true, deleted: data.ids.length };
-  }
+  });
 
 
 // ---- UPDATE -----------------------------------------------------------
@@ -457,7 +457,7 @@ export const updateCityReference = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runUpdateCityReference(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runUpdateCityReference(data: ReturnType<typeof parseUpdateCityReference>, context: ScreenContext) {
+export const runUpdateCityReference = createServerOnlyFn(async (data: ReturnType<typeof parseUpdateCityReference>, context: ScreenContext) => {
     await assertCanManageRefById(context, data.id);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const patch: Partial<{
@@ -478,7 +478,7 @@ export async function runUpdateCityReference(data: ReturnType<typeof parseUpdate
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
-  }
+  });
 
 
 
@@ -505,7 +505,7 @@ export const renameCityReferenceCategory = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runRenameCityReferenceCategory(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runRenameCityReferenceCategory(data: ReturnType<typeof parseRenameCityReferenceCategory>, context: ScreenContext) {
+export const runRenameCityReferenceCategory = createServerOnlyFn(async (data: ReturnType<typeof parseRenameCityReferenceCategory>, context: ScreenContext) => {
     const { data: canAccess } = await context.supabase.rpc("user_can_access_property", {
       _user_id: context.userId,
       _property_id: data.propertyId,
@@ -525,7 +525,7 @@ export async function runRenameCityReferenceCategory(data: ReturnType<typeof par
     const { error } = await q;
     if (error) throw new Error(error.message);
     return { ok: true };
-  }
+  });
 
 
 // ---- MANUAL ADD -------------------------------------------------------
@@ -537,7 +537,7 @@ export const addManualCityReference = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => runAddManualCityReference(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export async function runAddManualCityReference(data: ReturnType<typeof parseAddManualCityReference>, context: ScreenContext) {
+export const runAddManualCityReference = createServerOnlyFn(async (data: ReturnType<typeof parseAddManualCityReference>, context: ScreenContext) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     let scopeGroup: string | null = null;
@@ -630,5 +630,5 @@ export async function runAddManualCityReference(data: ReturnType<typeof parseAdd
       .maybeSingle();
     if (error) throw new Error(error.message);
     return { id: (row as { id: string } | null)?.id ?? null };
-  }
+  });
 

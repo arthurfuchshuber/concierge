@@ -86,7 +86,8 @@ describe("guardas do servidor e da interface (estático)", () => {
   const ui = readFileSync("src/components/handoff/ConversationView.tsx", "utf8");
 
   const handler = (name: string) => {
-    const start = server.indexOf(`export const ${name}`);
+    // O corpo da rotina mora em `run<Nome>` (a mesma que a API do ConciergeIA chama).
+    const start = server.indexOf(`export const run${name.charAt(0).toUpperCase()}${name.slice(1)} = `);
     const next = server.indexOf("export const ", start + 10);
     return server.slice(start, next);
   };
