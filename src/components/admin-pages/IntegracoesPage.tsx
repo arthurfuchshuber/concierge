@@ -126,7 +126,7 @@ const INTEGRATIONS: IntegrationConfig[] = [
     categoria: "Operação",
     icon: KeyRound,
     detalhe:
-      "Crie chaves de acesso escolhendo o que cada uma pode ler (imóveis, calendário, reservas, limpezas e valores), o que pode alterar (bloqueio de datas) e em quais imóveis.",
+      "Crie chaves de acesso escolhendo o que cada uma pode ler (imóveis, calendário, reservas, limpezas, pendências, bancos e valores), o que pode alterar (bloqueios, check-in e check-out, limpezas, pendências e dados do imóvel) e em quais imóveis.",
   },
 ];
 

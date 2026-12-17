@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { API_SCOPES, normalizeScopes, type ApiScope } from "@/lib/public-api/scopes";
+import { API_SCOPES, financeScopeProblem, normalizeScopes, type ApiScope } from "@/lib/public-api/scopes";
 import { generateApiKey, hashApiKey, visiblePrefix } from "@/lib/public-api/key-format";
 
 /**
@@ -74,8 +74,9 @@ const CreateInput = z
     propertyIds: z.array(z.string().uuid()).min(1, "Marque ao menos um imóvel.").max(500).nullable(),
     expiresInDays: z.number().int().min(1).max(730).nullable(),
   })
-  .refine((v) => !v.scopes.includes("finance:read") || v.scopes.includes("reservations:read") || v.scopes.includes("cleanings:read"), {
-    message: "Valores só valem junto com Reservas ou Limpezas.",
+  .superRefine((v, ctx) => {
+    const problem = financeScopeProblem(v.scopes);
+    if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["scopes"] });
   });
 
 export const createApiKey = createServerFn({ method: "POST" })

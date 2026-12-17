@@ -23,7 +23,7 @@ import {
   StatusTag,
 } from "@/components/admin-pages/integration-window";
 import { createApiKey, listApiKeys, revokeApiKey, type ApiKeyListItem } from "@/lib/api-keys.functions";
-import { API_SCOPES, API_SCOPE_LABELS, isWriteScope, type ApiScope } from "@/lib/public-api/scopes";
+import { API_SCOPES, API_SCOPE_LABELS, financeScopeProblem, isWriteScope, type ApiScope } from "@/lib/public-api/scopes";
 import { useRestorableState } from "@/lib/window-restore";
 import { cn } from "@/lib/utils";
 
@@ -51,13 +51,25 @@ function keyState(k: ApiKeyListItem): { label: string; tone: "ok" | "bad" | "neu
 
 const ENDPOINTS: Array<{ method: "GET" | "POST" | "PATCH" | "DELETE"; path: string; scope: ApiScope; what: string; params: string }> = [
   { method: "GET", path: "/properties", scope: "properties:read", what: "Imóveis", params: "property_id" },
+  { method: "GET", path: "/properties/{id}/fields", scope: "properties:read", what: "Campos do Dossiê do imóvel, sem dados de acesso", params: "nenhum" },
+  { method: "PATCH", path: "/properties/{id}/fields", scope: "properties:write", what: "Altera um campo do Dossiê", params: "field, value ou parts" },
   { method: "GET", path: "/calendar", scope: "calendar:read", what: "Períodos ocupados e bloqueados", params: "start, end, property_id" },
-  { method: "GET", path: "/reservations", scope: "reservations:read", what: "Reservas", params: "status, from, to, limit, offset, property_id" },
-  { method: "GET", path: "/cleanings", scope: "cleanings:read", what: "Limpezas", params: "from, to, status, property_id" },
   { method: "GET", path: "/blocks", scope: "calendar:read", what: "Bloqueios do calendário, com o id de cada um", params: "start, end, property_id" },
   { method: "POST", path: "/blocks", scope: "calendar:write", what: "Bloqueia datas de um imóvel", params: "property_id, start, end, note" },
   { method: "PATCH", path: "/blocks/{id}", scope: "calendar:write", what: "Altera o período ou o motivo do bloqueio", params: "start, end, note" },
   { method: "DELETE", path: "/blocks/{id}", scope: "calendar:write", what: "Libera as datas do bloqueio", params: "nenhum" },
+  { method: "GET", path: "/reservations", scope: "reservations:read", what: "Reservas", params: "status, from, to, limit, offset, property_id" },
+  { method: "POST", path: "/reservations/{id}/checkin", scope: "reservations:write", what: "Confirma o check-in do hóspede", params: "nenhum" },
+  { method: "POST", path: "/reservations/{id}/checkout", scope: "reservations:write", what: "Confirma o check-out do hóspede", params: "nenhum" },
+  { method: "GET", path: "/cleanings", scope: "cleanings:read", what: "Limpezas", params: "from, to, status, property_id" },
+  { method: "GET", path: "/providers", scope: "cleanings:read", what: "Prestadores da conta", params: "nenhum" },
+  { method: "POST", path: "/cleanings/complete", scope: "cleanings:write", what: "Conclui a limpeza ou marca que não será realizada", params: "reservation_id ou cleaning_id, cleaning_type, performed" },
+  { method: "POST", path: "/cleanings/assign", scope: "cleanings:write", what: "Define ou retira o prestador da limpeza", params: "reservation_id ou cleaning_id, provider_id" },
+  { method: "GET", path: "/tasks", scope: "tasks:read", what: "Pendências", params: "status, limit, offset, property_id" },
+  { method: "POST", path: "/tasks", scope: "tasks:write", what: "Cria uma pendência", params: "property_id, title, description, category, priority, due_date" },
+  { method: "PATCH", path: "/tasks/{id}", scope: "tasks:write", what: "Conclui, reabre ou cancela a pendência", params: "status, resolution_note, amount_spent" },
+  { method: "GET", path: "/banks", scope: "banks:read", what: "Bancos conectados, contas e saldos", params: "nenhum" },
+  { method: "GET", path: "/banks/transactions", scope: "banks:read", what: "Extrato das contas conectadas", params: "from, to, account_id, limit, offset" },
 ];
 
 const READ_SCOPES = API_SCOPES.filter((s) => !isWriteScope(s));
@@ -140,7 +152,8 @@ export function ApiKeysPanel({
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const financeAlone = scopes.includes("finance:read") && !scopes.includes("reservations:read") && !scopes.includes("cleanings:read");
+  const financeProblem = financeScopeProblem(scopes);
+  const financeAlone = financeProblem !== null;
   const canCreate =
     name.trim().length >= 2 && scopes.length > 0 && !financeAlone && (allProperties || propertyIds.length > 0) && !create.isPending;
 
@@ -196,7 +209,7 @@ export function ApiKeysPanel({
       <IntegrationShell
         inWindow
         title="Nova Chave de API"
-        subtitle="Escolha o que esta chave pode ler"
+        subtitle="Escolha o que esta chave pode ler e alterar"
         bodyDeps={[shownProperties.length, allProperties, scopes.length]}
         footer={
           <PrimaryAction icon={create.isPending ? <Loader2 className="animate-spin" /> : <KeyRound />} onClick={() => create.mutate()} disabled={!canCreate}>
@@ -229,7 +242,7 @@ export function ApiKeysPanel({
                 </label>
               ))}
             </div>
-            {financeAlone && <p className="text-[11.5px] leading-[1.4] text-destructive">Valores só valem junto com Reservas ou Limpezas.</p>}
+            {financeProblem && !financeProblem.startsWith("Alterar") && <p className="text-[11.5px] leading-[1.4] text-destructive">{financeProblem}</p>}
           </fieldset>
           <fieldset className="grid min-w-0 gap-1.5">
             <legend className="mb-1.5 text-[12px] text-muted-foreground">O que a chave pode alterar</legend>
@@ -244,6 +257,7 @@ export function ApiKeysPanel({
                 </label>
               ))}
             </div>
+            {financeProblem?.startsWith("Alterar") && <p className="text-[11.5px] leading-[1.4] text-destructive">{financeProblem}</p>}
             <p className="text-[11.5px] leading-[1.4] text-muted-foreground">Marque só para sistemas de confiança: a chave age na sua conta, nos imóveis marcados.</p>
           </fieldset>
 
@@ -359,7 +373,7 @@ export function ApiKeysPanel({
               ))}
             </div>
             <p className="rounded-[10px] border border-border bg-[var(--card-surface)] px-3 py-2.5 text-[11.5px] leading-[1.45] text-foreground/85">
-              Cada chave só lê e altera o que foi marcado nela, dentro da sua conta. Bloqueios seguem as regras da tela: só no Modo Full e nunca por cima de reserva. Senhas de porta, portão e Wi-Fi nunca saem pela API. Limite de 120 chamadas por minuto por chave.
+              Cada chave só lê e altera o que foi marcado nela, dentro da sua conta, pelas mesmas regras das telas. Valores só mudam com a permissão Alterar Valores. Senhas e códigos de porta, portão e Wi-Fi nunca saem nem são alterados pela API. Limite de 120 chamadas por minuto por chave.
             </p>
           </div>
         ) : list.isLoading ? (

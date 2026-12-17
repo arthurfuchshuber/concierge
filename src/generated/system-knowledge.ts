@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T15:16:42.725Z";
+export const GENERATED_AT = "2026-12-17T15:24:56.773Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3244,6 +3244,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/wide-window.ts",
     "audience": [],
     "content_hash": "c3fa117bc43dfa4a0c076eb1f1518ac3"
+  },
+  {
+    "doc_key": "rule:financeScopeProblem",
+    "kind": "rule",
+    "title": "Regra — financeScopeProblem",
+    "content": "As permissões de valores não fazem nada sozinhas: ler valores precisa de um recurso que os tenha, e alterar\nvalores precisa de um recurso de escrita com dinheiro. Devolve a frase do problema, ou `null`.",
+    "source_path": "src/lib/public-api/scopes.ts",
+    "audience": [],
+    "content_hash": "55ffdaa1fb3d9a9b37ae22a8a9d7e3fc"
   },
   {
     "doc_key": "rule:FINANCIAL_TEXT",
@@ -9015,7 +9024,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
   },
   {
-    "doc_key": "rule:src/lib/api-keys.functions.ts:336",
+    "doc_key": "rule:src/lib/api-keys.functions.ts:357",
     "kind": "rule",
     "title": "Regra em api-keys.functions.ts",
     "content": "CHAVES DA API DO CONCIERGEIA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda\nconsulta usa a sessão de quem está logado e a regra do banco (`owner_id = auth.uid()`), sem acesso\nadministrativo. A chave inteira é devolvida UMA vez, na criação; o banco guarda apenas o resumo.",
