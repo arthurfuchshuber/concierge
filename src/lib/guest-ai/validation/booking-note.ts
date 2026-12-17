@@ -161,11 +161,11 @@ function currentGuestEntries(history: HistoryResult) {
 
 export function bookingNoteSilence(
   d: ModelDecision,
-  p: { bookedMinutesAgo: number | null | undefined; history: HistoryResult; phase?: string | null },
+  p: { bookedMinutesAgo: number | null | undefined; history: HistoryResult; phase: string | null | undefined },
 ): ModelDecision {
   // a janela já vem recortada do construtor do contexto (builder.server.ts: 0..180 min) e só em pre_stay
   // (turn-chain.ts); a trava repete o limite aqui para não depender só do chamador (parecer do GPT, M7.5.1)
-  if (p.phase !== undefined && p.phase !== "pre_stay") return d;
+  if (p.phase !== "pre_stay") return d; // fail-closed: fase ausente não concede silêncio
   const m = p.bookedMinutesAgo;
   if (typeof m !== "number" || !Number.isFinite(m) || m < 0 || m > BOOKING_NOTE_WINDOW_MINUTES) return d;
   // contrato sem `shouldReply` (v1) não admite silêncio

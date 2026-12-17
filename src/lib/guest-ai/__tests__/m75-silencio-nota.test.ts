@@ -46,7 +46,7 @@ const hist = (...guest: Array<string | { text: string; media: true }>): HistoryR
   }) as unknown as HistoryResult;
 
 const run = (h: HistoryResult, over: Partial<ModelDecision> = {}, bookedMinutesAgo: number | null = 5) =>
-  bookingNoteSilence(reply(over), { bookedMinutesAgo, history: h }).strategy;
+  bookingNoteSilence(reply(over), { bookedMinutesAgo, history: h, phase: "pre_stay" }).strategy;
 
 const P1 = "Boa noite! Chegamos na sexta, eu e minha esposa. Obrigado";
 
@@ -114,10 +114,10 @@ describe("M7.5.1 · nota da reserva silencia sem depender do rótulo do modelo",
     for (const m of [180.5, 181, 600, -1, Number.NaN, Number.POSITIVE_INFINITY, null]) expect(run(hist(P1), {}, m)).toBe("answer");
   });
 
-  it("fase: só pre_stay; in_stay, post_stay ou fase nula ⇒ responde", () => {
+  it("fase: só pre_stay; in_stay, post_stay, fase nula ou ausente ⇒ responde", () => {
     const h = hist(P1);
     expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 5, history: h, phase: "pre_stay" }).strategy).toBe("silence");
-    for (const phase of ["in_stay", "post_stay", "inquiry", null]) {
+    for (const phase of ["in_stay", "post_stay", "inquiry", null, undefined]) {
       expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 5, history: h, phase }).strategy).toBe("answer");
     }
   });
