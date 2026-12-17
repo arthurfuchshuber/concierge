@@ -302,12 +302,6 @@ const AvailabilityInput = z.object({
   property_id: z.string().uuid().optional(),
 });
 
-function addDaysISO(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 export const getGuideCalendarAvailability = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => AvailabilityInput.parse(i))
   .handler(async ({ data }) => {
@@ -319,8 +313,6 @@ export const getGuideCalendarAvailability = createServerFn({ method: "POST" })
       throw new Error("Muitas tentativas. Aguarde um instante e tente novamente.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { classifyCalendarPeriod, operationalTodayISO } =
-      await import("@/lib/reservations.server");
     const propQuery = supabaseAdmin
       .from("properties")
       .select("id")
@@ -329,46 +321,11 @@ export const getGuideCalendarAvailability = createServerFn({ method: "POST" })
     const { data: prop } = data.property_id
       ? await propQuery.eq("id", data.property_id).maybeSingle()
       : await propQuery.maybeSingle();
-    if (!prop)
-      return {
-        hasFeed: false as const,
-        periods: [] as Array<{ checkin: string; checkout: string; type: "reservation" | "block" }>,
-      };
+    if (!prop) return { hasFeed: false };
+    // Fase 49 (17/12, decisão do titular): o guia é acessado só com o código da reserva. Antes do código, o servidor
+    // diz apenas se o imóvel tem reservas ligadas (para mostrar o campo do código); nenhuma data de reserva sai daqui.
     const { propertyHasReservationFeed } = await import("@/lib/guest-access.server");
-    if (!(await propertyHasReservationFeed(prop.id as string)))
-      return {
-        hasFeed: false as const,
-        periods: [] as Array<{ checkin: string; checkout: string; type: "reservation" | "block" }>,
-      };
-
-    const today = operationalTodayISO();
-    const { data: rows } = await supabaseAdmin
-      .from("property_reservations")
-      .select("checkin_date, checkout_date, raw_summary, status")
-      .eq("property_id", prop.id)
-      .in("source", ["airbnb", "channex"])
-      // Estadias em andamento também ocupam o calendário: filtramos pelo
-      // checkout, não pelo checkin.
-      .gte("checkout_date", today)
-      // Segurança: só expõe chegadas próximas (até 14 dias), para que o
-      // calendário público não revele a ocupação futura do imóvel.
-      .lte("checkin_date", addDaysISO(today, 14))
-      .order("checkin_date", { ascending: true })
-      .limit(50);
-
-    const periods: Array<{ checkin: string; checkout: string; type: "reservation" | "block" }> = [];
-    for (const row of (rows ?? []) as Array<{
-      checkin_date: string;
-      checkout_date: string;
-      raw_summary: string | null;
-      status: string | null;
-    }>) {
-      const type = classifyCalendarPeriod(row);
-      if (type === "reservation")
-        periods.push({ checkin: row.checkin_date, checkout: row.checkout_date, type });
-    }
-
-    return { hasFeed: true as const, periods };
+    return { hasFeed: await propertyHasReservationFeed(prop.id as string) };
   });
 
 const StayStatusInput = z.object({
