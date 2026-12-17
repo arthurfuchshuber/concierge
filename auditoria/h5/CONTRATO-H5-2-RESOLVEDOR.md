@@ -3,7 +3,7 @@
 Trilha A, 17/12/2026, main 049b8946. Autoral, não independente. Autorização do GPT: estritamente documental.
 Não altera código, schema, migrations, URLs persistidas, permissões, backfill, TTL público nem audiência.
 Decisões do titular (17/12 10:35 UTC, cartões): Q1–Q4 APROVADAS (storage://property-images/<caminho>; rota estável de OG por slug só com guia publicado; theme_images no contrato e brand_logo_url com política própria; H5.2 antes de H5.1) e D1–D4 + P6 em etapas APROVADOS. Pendentes: TTL do admin SaaS (L22) e L19 no servidor.
-Revisão 2 incorpora os 10 ajustes do parecer do GPT (17/12): seções 1, 2.2, 2.3, 2.4, 3, 4, 5 e 7.
+Revisão 2.1 (17/12): corrige a linha L22 para leitura administrativa (parecer do GPT). Revisão 2 incorpora os 10 ajustes do parecer do GPT (17/12): seções 1, 2.2, 2.3, 2.4, 3, 4, 5 e 7.
 
 ## 1. Assinatura conceitual (exemplo para discussão)
 ```ts
@@ -94,7 +94,7 @@ Categorias (coluna Destino): ENTREGA (entrega imagem → resolvedor), APRESENTA�
 | L20f | ConversationView.tsx:580-581 | L6 | — | — | APRESENTAÇÃO | placeholder | — | — |
 | L20g | admin.properties.$id.tsx:604-605, 1454 | L3 (formulário de edição) | — | — | APRESENTAÇÃO; e ESCRITA (847-850, 1017, 1111 → contrato H5.1) | placeholder | — | — |
 | L21 | guide.functions.ts:43/194-210 (guia público) | properties por slug | A | sim, prefixo do dono, 1 h | resolvedor public_guide | null | 1 h (inalterado) | — |
-| L22 | admin-subs.functions.ts:771 | properties | A | sim, 1 h | resolvedor team com regra de admin ativo | null | 15 min (a confirmar: hoje 1 h) | — |
+| L22 | admin-subs.functions.ts:771 | properties | A | sim, 1 h | ENTREGA → resolvedor de LEITURA ADMINISTRATIVA: `has_role(admin)` no servidor a cada chamada, SEM exigir vínculo ativo à conta (seção 3; audiência atual preservada) | null | 1 h até decisão do titular (recomendado 15 min) | — |
 | L23a | admin-subs.functions.ts:41 (lista admin) | properties | A | não | ENTREGA → resolvedor admin | null | 15 min | — |
 | L23b | admin-subs.functions.ts:120/150 (pontuação) | properties | A | — | PRESENÇA (não entrega URL) | — | — | — |
 | L24 | admin.guias.tsx:126-136 | lista admin | — | — | só presença (`!!hero`) | — | — | — |
