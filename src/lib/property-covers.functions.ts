@@ -6,24 +6,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { PropertyCover } from "@/lib/images/property-covers.server";
 
-export const parseGetPropertyCovers = (i: unknown) =>
-  z
-    .object({
-      propertyIds: z.array(z.string()).max(50),
-      accountOwnerId: z.string().uuid().nullable().optional(),
-    })
-    .parse(i);
+export const parseGetPropertyCovers = (i: unknown) => z.object({ propertyIds: z.array(z.string()).max(50), accountOwnerId: z.string().uuid().nullable().optional() }).parse(i);
 export const getPropertyCovers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(parseGetPropertyCovers)
   .handler(async ({ data, context }) => runGetPropertyCovers(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export const runGetPropertyCovers = createServerOnlyFn(
-  async (
-    data: ReturnType<typeof parseGetPropertyCovers>,
-    context: ScreenContext,
-  ): Promise<PropertyCover[]> => {
+export const runGetPropertyCovers = createServerOnlyFn(async (data: ReturnType<typeof parseGetPropertyCovers>, context: ScreenContext): Promise<PropertyCover[]> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
     const { resolvePropertyCovers } = await import("@/lib/images/property-covers.server");
@@ -62,5 +52,5 @@ export const runGetPropertyCovers = createServerOnlyFn(
       },
     };
     return resolvePropertyCovers(data.propertyIds, context.userId, ports, {}, scope);
-  },
-);
+  });
+
