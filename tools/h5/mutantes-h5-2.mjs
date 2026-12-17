@@ -82,11 +82,7 @@ const MUTANTES = [
       ],
     ],
   ],
-  [
-    "MH-08",
-    "aceita guia não publicado",
-    [["        property.published === true &&\n", ""]],
-  ],
+  ["MH-08", "aceita guia não publicado", [["        property.published === true &&\n", ""]]],
   [
     "MH-09",
     "origem por sufixo em vez de igualdade",
@@ -203,10 +199,7 @@ const MUTANTES = [
     "MH-25",
     "aceita og_image (como guia)",
     [
-      [
-        '  "integration",\n]);',
-        '  "integration",\n  "og_image",\n]);',
-      ],
+      ['  "integration",\n]);', '  "integration",\n  "og_image",\n]);'],
       ['    case "public_guide": {', '    case "og_image":\n    case "public_guide": {'],
     ],
   ],
