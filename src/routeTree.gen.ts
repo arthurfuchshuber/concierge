@@ -88,6 +88,10 @@ import { Route as ApiPublicCronRefreshCityNewsRouteImport } from './routes/api/p
 import { Route as ApiPublicCronRefreshRecommendationsRouteImport } from './routes/api/public/cron.refresh-recommendations'
 import { Route as ApiPublicCronReindexSystemKnowledgeRouteImport } from './routes/api/public/cron.reindex-system-knowledge'
 import { Route as ApiPublicIaTurnoRouteImport } from './routes/api/public/ia.turno'
+import { Route as ApiPublicV1CalendarRouteImport } from './routes/api/public/v1.calendar'
+import { Route as ApiPublicV1CleaningsRouteImport } from './routes/api/public/v1.cleanings'
+import { Route as ApiPublicV1PropertiesRouteImport } from './routes/api/public/v1.properties'
+import { Route as ApiPublicV1ReservationsRouteImport } from './routes/api/public/v1.reservations'
 import { Route as ApiPublicWebhooksAsaasRouteImport } from './routes/api/public/webhooks.asaas'
 import { Route as ApiPublicWebhooksMalvoRouteImport } from './routes/api/public/webhooks.malvo'
 import { Route as ApiPublicWebhooksStripeRouteImport } from './routes/api/public/webhooks.stripe'
@@ -535,6 +539,26 @@ const ApiPublicIaTurnoRoute = ApiPublicIaTurnoRouteImport.update({
   path: '/api/public/ia/turno',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1CalendarRoute = ApiPublicV1CalendarRouteImport.update({
+  id: '/api/public/v1/calendar',
+  path: '/api/public/v1/calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1CleaningsRoute = ApiPublicV1CleaningsRouteImport.update({
+  id: '/api/public/v1/cleanings',
+  path: '/api/public/v1/cleanings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1PropertiesRoute = ApiPublicV1PropertiesRouteImport.update({
+  id: '/api/public/v1/properties',
+  path: '/api/public/v1/properties',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1ReservationsRoute = ApiPublicV1ReservationsRouteImport.update({
+  id: '/api/public/v1/reservations',
+  path: '/api/public/v1/reservations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksAsaasRoute = ApiPublicWebhooksAsaasRouteImport.update({
   id: '/api/public/webhooks/asaas',
   path: '/api/public/webhooks/asaas',
@@ -656,6 +680,10 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
+  '/api/public/v1/cleanings': typeof ApiPublicV1CleaningsRoute
+  '/api/public/v1/properties': typeof ApiPublicV1PropertiesRoute
+  '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
@@ -741,6 +769,10 @@ export interface FileRoutesByTo {
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
+  '/api/public/v1/cleanings': typeof ApiPublicV1CleaningsRoute
+  '/api/public/v1/properties': typeof ApiPublicV1PropertiesRoute
+  '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
@@ -831,6 +863,10 @@ export interface FileRoutesById {
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
+  '/api/public/v1/cleanings': typeof ApiPublicV1CleaningsRoute
+  '/api/public/v1/properties': typeof ApiPublicV1PropertiesRoute
+  '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
@@ -921,6 +957,10 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
+    | '/api/public/v1/calendar'
+    | '/api/public/v1/cleanings'
+    | '/api/public/v1/properties'
+    | '/api/public/v1/reservations'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
     | '/api/public/webhooks/stripe'
@@ -1006,6 +1046,10 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
+    | '/api/public/v1/calendar'
+    | '/api/public/v1/cleanings'
+    | '/api/public/v1/properties'
+    | '/api/public/v1/reservations'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
     | '/api/public/webhooks/stripe'
@@ -1095,6 +1139,10 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
+    | '/api/public/v1/calendar'
+    | '/api/public/v1/cleanings'
+    | '/api/public/v1/properties'
+    | '/api/public/v1/reservations'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
     | '/api/public/webhooks/stripe'
@@ -1159,6 +1207,10 @@ export interface RootRouteChildren {
   ApiPublicCronRefreshRecommendationsRoute: typeof ApiPublicCronRefreshRecommendationsRoute
   ApiPublicCronReindexSystemKnowledgeRoute: typeof ApiPublicCronReindexSystemKnowledgeRoute
   ApiPublicIaTurnoRoute: typeof ApiPublicIaTurnoRoute
+  ApiPublicV1CalendarRoute: typeof ApiPublicV1CalendarRoute
+  ApiPublicV1CleaningsRoute: typeof ApiPublicV1CleaningsRoute
+  ApiPublicV1PropertiesRoute: typeof ApiPublicV1PropertiesRoute
+  ApiPublicV1ReservationsRoute: typeof ApiPublicV1ReservationsRoute
   ApiPublicWebhooksAsaasRoute: typeof ApiPublicWebhooksAsaasRoute
   ApiPublicWebhooksMalvoRoute: typeof ApiPublicWebhooksMalvoRoute
   ApiPublicWebhooksStripeRoute: typeof ApiPublicWebhooksStripeRoute
@@ -1724,6 +1776,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicIaTurnoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/calendar': {
+      id: '/api/public/v1/calendar'
+      path: '/api/public/v1/calendar'
+      fullPath: '/api/public/v1/calendar'
+      preLoaderRoute: typeof ApiPublicV1CalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/cleanings': {
+      id: '/api/public/v1/cleanings'
+      path: '/api/public/v1/cleanings'
+      fullPath: '/api/public/v1/cleanings'
+      preLoaderRoute: typeof ApiPublicV1CleaningsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/properties': {
+      id: '/api/public/v1/properties'
+      path: '/api/public/v1/properties'
+      fullPath: '/api/public/v1/properties'
+      preLoaderRoute: typeof ApiPublicV1PropertiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/reservations': {
+      id: '/api/public/v1/reservations'
+      path: '/api/public/v1/reservations'
+      fullPath: '/api/public/v1/reservations'
+      preLoaderRoute: typeof ApiPublicV1ReservationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/asaas': {
       id: '/api/public/webhooks/asaas'
       path: '/api/public/webhooks/asaas'
@@ -1943,6 +2023,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronReindexSystemKnowledgeRoute:
     ApiPublicCronReindexSystemKnowledgeRoute,
   ApiPublicIaTurnoRoute: ApiPublicIaTurnoRoute,
+  ApiPublicV1CalendarRoute: ApiPublicV1CalendarRoute,
+  ApiPublicV1CleaningsRoute: ApiPublicV1CleaningsRoute,
+  ApiPublicV1PropertiesRoute: ApiPublicV1PropertiesRoute,
+  ApiPublicV1ReservationsRoute: ApiPublicV1ReservationsRoute,
   ApiPublicWebhooksAsaasRoute: ApiPublicWebhooksAsaasRoute,
   ApiPublicWebhooksMalvoRoute: ApiPublicWebhooksMalvoRoute,
   ApiPublicWebhooksStripeRoute: ApiPublicWebhooksStripeRoute,

@@ -32,6 +32,8 @@ vi.mock("@/lib/malvo.functions", () => ({
   syncBankConnection: vi.fn(),
   disconnectBank: vi.fn(),
 }));
+vi.mock("@/lib/api-keys.functions", () => ({ listApiKeys: () => Promise.resolve({ keys: [], properties: [] }) }));
+vi.mock("@/components/admin-pages/ApiKeysPanel", () => ({ ApiKeysPanel: () => null, API_KEYS_QUERY_KEY: ["api-keys"] }));
 vi.mock("@/hooks/useImpersonation", () => ({
   useImpersonation: () => ({ impersonation: state.impersonating ? { userId: "other", name: "Outra", email: null } : null }),
 }));

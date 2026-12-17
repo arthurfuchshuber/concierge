@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+
+const api = vi.hoisted(() => ({
+  list: vi.fn(),
+  create: vi.fn(),
+  revoke: vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/api-keys.functions", () => ({ listApiKeys: api.list, createApiKey: api.create, revokeApiKey: api.revoke }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ApiKeysPanel, type ApiKeysView } from "../ApiKeysPanel";
+
+const KEY = `cia_live_${"a".repeat(64)}`;
+
+function Harness({ readOnly = false }: { readOnly?: boolean }) {
+  const [view, setView] = useState<ApiKeysView>("list");
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <Dialog open>
+        <DialogContent aria-describedby={undefined}>
+          <ApiKeysPanel view={view} setView={setView} readOnly={readOnly} />
+        </DialogContent>
+      </Dialog>
+    </QueryClientProvider>
+  );
+}
+
+describe("janela API de Leitura", () => {
+  beforeEach(() => {
+    cleanup();
+    sessionStorage.clear();
+    api.list.mockReset().mockResolvedValue({ keys: [], properties: [{ id: "p1", name: "Studio 101" }] });
+    api.create.mockReset().mockResolvedValue({ id: "k1", key: KEY });
+    api.revoke.mockReset().mockResolvedValue({ ok: true });
+  });
+
+  it("só gera a chave com nome, permissão e imóveis; a chave aparece uma vez e não vai para o navegador", async () => {
+    render(<Harness />);
+    fireEvent.click(await screen.findByText("Nova Chave"));
+    const gerar = screen.getByText("Gerar Chave").closest("button")!;
+    expect(gerar.disabled).toBe(true);
+    fireEvent.change(screen.getByPlaceholderText("Ex.: Contabilidade"), { target: { value: "Contabilidade" } });
+    expect(gerar.disabled).toBe(true);
+    fireEvent.click(screen.getByText("Valores"));
+    expect(gerar.disabled).toBe(true); // valores sozinho não vale
+    fireEvent.click(screen.getByText("Reservas"));
+    expect(gerar.disabled).toBe(false);
+    fireEvent.click(gerar);
+    await screen.findByText("Chave Criada");
+    expect(api.create).toHaveBeenCalledWith({
+      data: { name: "Contabilidade", scopes: ["finance:read", "reservations:read"], propertyIds: null, expiresInDays: null },
+    });
+    expect(screen.getByText(KEY)).toBeTruthy();
+    expect(JSON.stringify(Object.entries(sessionStorage))).not.toContain(KEY);
+    expect(JSON.stringify(Object.entries(localStorage))).not.toContain(KEY);
+    fireEvent.click(screen.getByText("Já Copiei"));
+    await waitFor(() => expect(screen.queryByText(KEY)).toBeNull());
+  });
+
+  it("chave ativa pode ser revogada com confirmação; revogada não mostra o botão", async () => {
+    api.list.mockResolvedValue({
+      properties: [],
+      keys: [
+        { id: "k1", name: "BI", keyPrefix: "cia_live_abc123", scopes: ["calendar:read"], propertyIds: null, lastUsedAt: null, expiresAt: null, revokedAt: null, createdAt: "2026-12-17T00:00:00Z" },
+        { id: "k2", name: "Antiga", keyPrefix: "cia_live_def456", scopes: ["calendar:read"], propertyIds: ["p1"], lastUsedAt: null, expiresAt: null, revokedAt: "2026-12-01T00:00:00Z", createdAt: "2026-11-01T00:00:00Z" },
+      ],
+    });
+    render(<Harness />);
+    await screen.findByText("BI");
+    expect(screen.getByText("1 imóvel")).toBeTruthy();
+    expect(screen.getAllByText("Revogar")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Revogar"));
+    await screen.findByText("Revogar Chave?");
+    fireEvent.click(screen.getAllByText("Revogar").at(-1)!);
+    await waitFor(() => expect(api.revoke).toHaveBeenCalledWith({ data: { id: "k1" } }));
+  });
+
+  it("quem não é o titular não lê nem cria chaves", () => {
+    render(<Harness readOnly />);
+    expect(screen.getByText("Somente o titular da conta cria e revoga chaves de API.")).toBeTruthy();
+    expect(api.list).not.toHaveBeenCalled();
+    expect(screen.queryByText("Nova Chave")).toBeNull();
+  });
+});

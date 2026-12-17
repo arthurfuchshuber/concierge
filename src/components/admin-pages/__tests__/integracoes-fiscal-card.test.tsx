@@ -15,6 +15,8 @@ vi.mock("@/lib/channex.functions", () => ({ getChannexStatus: async () => ({ imp
 vi.mock("@/lib/clicksign.functions", () => ({ getMyClicksignConfig: async () => ({ hasToken: true }) }));
 vi.mock("@/lib/google-calendar.functions", () => ({ getMyGoogleCalendarStatus: async () => ({ connected: true }) }));
 vi.mock("@/lib/malvo.functions", () => ({ listBankConnections: async () => ({ items: [], accounts: [], transactions: 0 }), getBankConnectToken: vi.fn(), syncBankConnection: vi.fn(), disconnectBank: vi.fn() }));
+vi.mock("@/lib/api-keys.functions", () => ({ listApiKeys: () => Promise.resolve({ keys: [], properties: [] }) }));
+vi.mock("@/components/admin-pages/ApiKeysPanel", () => ({ ApiKeysPanel: () => null, API_KEYS_QUERY_KEY: ["api-keys"] }));
 vi.mock("@/hooks/useImpersonation", () => ({ useImpersonation: () => ({ impersonation: h.impersonation }) }));
 vi.mock("@/hooks/useMyPermissions", () => ({ useMyPermissions: () => ({ isOwner: h.isOwner, can: () => true, loading: false, myUserId: h.me }) }));
 vi.mock("@/hooks/useIsAdmin", () => ({ useIsAdmin: () => ({ isAdmin: false }) }));

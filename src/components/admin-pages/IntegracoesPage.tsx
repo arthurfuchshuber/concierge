@@ -15,11 +15,14 @@ import {
   Wallet,
   Bot,
   ReceiptText,
+  KeyRound,
 } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AirbnbAiPanel } from "@/components/admin-pages/AirbnbAiPanel";
 import { FiscalPanel, FISCAL_STATUS_KEY, type FiscalView } from "@/components/admin-pages/FiscalPanel";
 import { fiscalStatus } from "@/lib/fiscal/fiscal.functions";
+import { ApiKeysPanel, API_KEYS_QUERY_KEY, type ApiKeysView } from "@/components/admin-pages/ApiKeysPanel";
+import { listApiKeys } from "@/lib/api-keys.functions";
 import { ClicksignPanel } from "@/components/admin-pages/ClicksignPanel";
 import { GoogleCalendarPanel } from "@/components/admin-pages/GoogleCalendarPanel";
 import { INTEGRATION_WINDOW_CLASS } from "@/components/admin-pages/integration-window";
@@ -115,6 +118,16 @@ const INTEGRATIONS: IntegrationConfig[] = [
     icon: ReceiptText,
     detalhe: "Ative o módulo fiscal com o certificado digital A1 da empresa para emitir NFS-e pelo sistema.",
   },
+  {
+    key: "api_leitura",
+    nome: "API de Leitura",
+    descricao: "Gere chaves para outros sistemas lerem os dados que você liberar.",
+    subtitulo: "Acesso para parceiros",
+    categoria: "Operação",
+    icon: KeyRound,
+    detalhe:
+      "Crie chaves de acesso somente leitura, escolhendo o que cada uma pode ver (imóveis, calendário, reservas, limpezas e valores) e em quais imóveis.",
+  },
 ];
 
 const COMING_SOON = new Set<string>([]);
@@ -196,6 +209,18 @@ export function IntegracoesPage() {
   const [fiscalView, setFiscalView] = useRestorableState<FiscalView>("IntegracoesPage:IntegracoesPage:fiscalView", "main", { perInstance: true });
   // Titular da própria conta (inclui o admin que está na sua conta). Os demais VEEM o card, em modo informativo.
   const fiscalTitular = isOwner && (!accountOwnerId || accountOwnerId === myUserId);
+  // API de leitura: só o titular da própria conta gera e vê chaves.
+  const [apiView, setApiView] = useRestorableState<ApiKeysView>("IntegracoesPage:IntegracoesPage:apiView", "list", { perInstance: true });
+  const apiKeysFn = useServerFn(listApiKeys);
+  const apiKeys = useQuery({
+    queryKey: API_KEYS_QUERY_KEY,
+    queryFn: () => apiKeysFn(),
+    enabled: fiscalTitular,
+    retry: false,
+    staleTime: QUERY_STALE_MS,
+    gcTime: QUERY_GC_MS,
+  });
+  const apiActive = !!apiKeys.data?.keys.some((k) => !k.revokedAt && (!k.expiresAt || Date.parse(k.expiresAt) > Date.now()));
   const bankRows = bankSummaryRows(banks.data?.items ?? [], banks.data?.accounts ?? []);
   // Todos os cards abrem recolhidos (pedido 10/11/2026): a lista de bancos só aparece ao tocar na seta.
   const [bancosOpen, setBancosOpen] = useRestorableState("IntegracoesPage:IntegracoesPage:bancosOpen", false, { perInstance: true });
@@ -216,13 +241,14 @@ export function IntegracoesPage() {
         else if (cfg.key === "airbnb_ai") statusKey = (channex.data?.imported ?? 0) > 0 ? "ativa" : "inativa";
         else if (cfg.key === "asaas") statusKey = asaasActive ? "ativa" : "inativa";
         else if (cfg.key === "fiscal") statusKey = fiscalActive ? "ativa" : "inativa";
+        else if (cfg.key === "api_leitura") statusKey = apiActive ? "ativa" : "inativa";
         return { cfg, statusKey };
       })
         .sort(
           (a, b) =>
             STATUS_ORDER[a.statusKey] - STATUS_ORDER[b.statusKey] || a.cfg.nome.localeCompare(b.cfg.nome, "pt-BR"),
         ),
-    [csActive, gcalActive, bancosActive, asaasActive, fiscalActive],
+    [csActive, gcalActive, bancosActive, asaasActive, fiscalActive, apiActive],
   );
 
   // CELULAR — mockup "Proposta · Integrações" (05/11/2026): quadradinhos compactos, sem rótulos de seção;
@@ -318,11 +344,17 @@ export function IntegracoesPage() {
       </div>
       {/* Janelas das integrações (mockups aprovados, 08/11/2026): o próprio painel monta cabeçalho,
           botões suaves, lista com anticorte e rodapé. */}
-      <Dialog open={!!panelCfg} onOpenChange={(v) => { if (!v) { setPanel(null); setFiscalView("main"); } }}>
+      <Dialog open={!!panelCfg} onOpenChange={(v) => { if (!v) { setPanel(null); setFiscalView("main"); setApiView("list"); } }}>
         <DialogContent
           aria-describedby={undefined}
           className={INTEGRATION_WINDOW_CLASS}
-          onBack={panelCfg?.key === "fiscal" && fiscalView !== "main" ? () => setFiscalView("main") : undefined}
+          onBack={
+            panelCfg?.key === "fiscal" && fiscalView !== "main"
+              ? () => setFiscalView("main")
+              : panelCfg?.key === "api_leitura" && apiView !== "list"
+                ? () => setApiView("list")
+                : undefined
+          }
         >
           {panelCfg?.key === "gcal" ? (
             <GoogleCalendarPanel accountOwnerId={accountOwnerId} readOnly={!!accountOwnerId || !canManage} inWindow />
@@ -334,6 +366,8 @@ export function IntegracoesPage() {
             <AirbnbAiPanel readOnly={!canManage} />
           ) : panelCfg?.key === "fiscal" ? (
             <FiscalPanel view={fiscalView} setView={setFiscalView} readOnly={!fiscalTitular} />
+          ) : panelCfg?.key === "api_leitura" ? (
+            <ApiKeysPanel view={apiView} setView={setApiView} readOnly={!fiscalTitular} />
           ) : panelCfg?.key === "asaas" ? (
             <AsaasPanel inWindow readOnly={!canManage} ownerId={accountOwnerId} />
           ) : null}
