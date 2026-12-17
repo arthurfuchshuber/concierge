@@ -77,7 +77,9 @@ export async function fetchAirbnbNightlyPrices(
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) continue;
-      const prices = parseAirbnbCalendarPrices(await res.json());
+      const body = await res.json();
+      recordCalendarShape(path, body);
+      const prices = parseAirbnbCalendarPrices(body);
       if (prices && prices.size) return prices;
     } catch {
       /* silent — format lookup failure tries next format */
@@ -85,6 +87,84 @@ export async function fetchAirbnbNightlyPrices(
   }
   console.warn("[airbnb-host-api] diárias não lidas", listingId);
   return null;
+}
+
+/**
+ * M7.6.4-F2 (diagnóstico): descreve SÓ a forma da resposta do calendário (nomes de campos, tipos, contagens e códigos
+ * de moeda ISO). Nunca devolve valores de preço, datas, textos nem identificadores. Pura.
+ */
+export function describeCalendarShape(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const cal = r["calendar"] && typeof r["calendar"] === "object" ? (r["calendar"] as Record<string, unknown>) : null;
+  const where = cal?.["days"] ? "calendar.days" : cal?.["calendar_days"] ? "calendar.calendar_days" : r["calendar_days"] ? "calendar_days" : r["days"] ? "days" : null;
+  const days = (cal?.["days"] ?? cal?.["calendar_days"] ?? r["calendar_days"] ?? r["days"]) as unknown;
+  const topKeys = Object.keys(r).slice(0, 20);
+  if (!Array.isArray(days)) return { topKeys, container: where, days: null };
+  const keyShape = (o: unknown, depth = 0): Record<string, string> => {
+    const out: Record<string, string> = {};
+    if (!o || typeof o !== "object" || depth > 3) return out;
+    for (const [k, v] of Object.entries(o as Record<string, unknown>).slice(0, 40)) {
+      if (v && typeof v === "object" && !Array.isArray(v)) {
+        out[k] = "object";
+        for (const [ik, it] of Object.entries(keyShape(v, depth + 1))) out[`${k}.${ik}`] = it;
+      } else out[k] = Array.isArray(v) ? "array" : v === null ? "null" : typeof v;
+    }
+    return out;
+  };
+  const presence: Record<string, number> = {};
+  const types: Record<string, string> = {};
+  const currencies = new Set<string>();
+  const walkCurrency = (o: unknown, depth = 0) => {
+    if (!o || typeof o !== "object" || depth > 3) return;
+    for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+      if (/currency/i.test(k) && typeof v === "string" && /^[A-Z]{3}$/.test(v)) currencies.add(v);
+      else if (v && typeof v === "object") walkCurrency(v, depth + 1);
+    }
+  };
+  for (const d of days.slice(0, 400)) {
+    for (const [k, t] of Object.entries(keyShape(d))) {
+      presence[k] = (presence[k] ?? 0) + 1;
+      types[k] = t;
+    }
+    walkCurrency(d);
+  }
+  return {
+    topKeys,
+    container: where,
+    dayCount: days.length,
+    dayKeys: Object.fromEntries(Object.entries(presence).map(([k, n]) => [k, { n, type: types[k] }])),
+    currencyCodes: [...currencies].slice(0, 5),
+    priceKeysPresent: PRICE_KEYS.filter((k) => Object.keys(presence).some((p) => p === k || p.endsWith(`.${k}`))),
+  };
+}
+
+let lastShapeAt = 0;
+/** Grava UM evento de forma por hora por processo (melhor esforço; nunca atrapalha a leitura). */
+function recordCalendarShape(path: string, body: unknown): void {
+  const now = Date.now();
+  if (now - lastShapeAt < 3_600_000) return;
+  const shape = describeCalendarShape(body);
+  if (!shape) return;
+  lastShapeAt = now;
+  void (async () => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { logSystemEvent } = await import("@/lib/audit/events.server");
+      await logSystemEvent(supabaseAdmin as never, {
+        actorType: "SYSTEM",
+        eventType: "airbnb_calendar_shape",
+        eventCategory: "INTEGRATIONS",
+        source: "airbnb-host-api",
+        description: "forma da resposta do calendário de diárias (sem valores)",
+        metadata: { endpoint: path.startsWith("/calendars/") ? "calendars" : "calendar_days", shape },
+        severity: "info",
+        result: "success",
+      });
+    } catch {
+      /* silent — diagnóstico não pode atrapalhar a leitura */
+    }
+  })();
 }
 
 const PRICE_KEYS = ["daily_price", "local_price", "native_price", "price", "amount", "nightly_price"] as const;
