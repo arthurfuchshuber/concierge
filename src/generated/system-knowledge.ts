@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T01:08:18.057Z";
+export const GENERATED_AT = "2026-12-17T01:12:23.857Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -10263,7 +10263,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content": "ESCOPO DO HANDOFF (diretiva do titular, 02/12/2026, caso Carolina Exemplo: \"É 110w ou 220?\" foi parar na equipe).\n\nA IA do hóspede é 100% autônoma para dúvidas da acomodação, da estadia e da cidade: comodidade, detalhe do\nimóvel, voltagem, eletrodoméstico, horário, distância, conhecimento geral e busca externa são resolvidos por ela.\nDúvida de informação NUNCA gera handoff, nunca aciona a equipe e nunca vai para needs_human.\n\nHandoff à equipe só existe para INTERVENÇÃO FÍSICA NO IMÓVEL (reparo, manutenção presencial, conferir algo no\nlocal) ou RISCO à segurança. Exceção comercial usa exclusivamente a Decisão em 1 Toque (formalChangeRequests).\n\nEsta é a rede determinística por trás do prompt: um encaminhamento que o modelo marcou para um turno só de\ninformação (sem relato de problema, pedido operacional, emergência, alteração formal ou compromisso com a equipe)\né descartado antes de chegar ao slot. A resposta ao hóspede segue intacta.",
     "source_path": "src/lib/guest-ai/orchestrator/handoff-scope.ts",
     "audience": [],
-    "content_hash": "1ef9f0f72db40f2eb5bbc77cd274e75c"
+    "content_hash": "8bcd23d6435a77dc235062f914f13b50"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/pending-interaction.ts:0",
