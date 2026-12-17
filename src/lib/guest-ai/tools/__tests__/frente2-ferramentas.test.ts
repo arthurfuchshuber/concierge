@@ -322,7 +322,9 @@ describe("5 · porta de dados do portfólio", () => {
       property_reservations: [],
     });
     const r = await fetchPortfolioListings(turn(), { checkin: "2026-12-10", checkout: "2026-12-13", guests: 6, minBedrooms: null }, { today: TODAY }, { db, prices: null });
-    expect(r).toEqual([
+    // M7.5.6: a porta devolve também o funil (só contagens; a outra conta nunca entra)
+    expect(r?.funnel).toEqual({ na_cidade: 2, comportam_o_grupo: 1, com_anuncio_ativo: 1, com_o_pedido: 1, livres_periodo_exato: 1, livres_janela_2d: 1 });
+    expect(r?.listings).toEqual([
       {
         // Etapa 2.1B · Fase 2: id canônico interno (nunca projetado ao modelo; ver projectPortfolio)
         propertyId: "grande",

@@ -11,7 +11,8 @@
  * (`airbnb.com/rooms/<id>`) e a diária real quando o calendário do anúncio a informa. Nada de hóspede, reserva
  * alheia, repasse ou acesso.
  */
-import type { GuestTool, PortfolioListing, ToolResult } from "./contracts";
+import type { GuestTool, PortfolioListing, PortfolioSearchResult, ToolResult } from "./contracts";
+import { amenityMatches, isCoherentFunnel, noOptionReason } from "@/lib/guest-ai/portfolio-funnel";
 
 export const PORTFOLIO_MAX_NIGHTS = 60;
 export const PORTFOLIO_MAX_GUESTS = 30;
@@ -28,12 +29,14 @@ export interface PortfolioArgs {
   amenity?: string | null;
 }
 
-const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 /** A alternativa tem a comodidade pedida? Busca sem acento em todas as comodidades disponíveis do anúncio. */
 export function hasAmenity(l: PortfolioListing, wanted: string): boolean {
-  const w = fold(wanted);
-  if (!w) return true;
-  return (l.allAmenities ?? l.amenities).some((a) => fold(a).includes(w));
+  return amenityMatches(l.allAmenities ?? l.amenities, wanted);
+}
+
+/** Porta nova (`{ listings, funnel }`) ou antiga (lista solta, sem funil). */
+function normalizePortfolio(r: PortfolioSearchResult | readonly PortfolioListing[]): PortfolioSearchResult {
+  return Array.isArray(r) ? { listings: [...r], funnel: null } : (r as PortfolioSearchResult);
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -81,7 +84,7 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
   spec: {
     name: "query_portfolio",
     description:
-      "Consulta outros imóveis da mesma administração, na mesma cidade, livres no período pedido (exato ou com entrada/saída até 2 dias diferente). Use ativamente sempre que este imóvel não atender o que a pessoa quer: indisponível nas datas, grupo maior que a capacidade, mais quartos ou banheiros, ou uma comodidade que ele não tem ou não tem do jeito pedido (piscina só para o grupo, banheira, churrasqueira, vaga coberta). Devolve nome, capacidade, quartos, banheiros, comodidades principais, áreas externas (natureza: compartilhada ou multiplas_unidades = uso comum entre as unidades do local; unidade_unica_no_endereco = só da reserva), mínimo de noites, link oficial do Airbnb e a diária real quando conhecida. Ofereça primeiro os de camada mesmo_proprietario; descreva a alternativa só com os dados dela que vieram aqui, diga por que ela atende o desejo da pessoa, cite nome, datas e link exatamente como vieram e nunca prometa disponibilidade além do retorno.",
+      "Consulta outros imóveis da mesma administração, na mesma cidade, livres no período pedido (exato ou com entrada/saída até 2 dias diferente). Use ativamente sempre que este imóvel não atender o que a pessoa quer: indisponível nas datas, grupo maior que a capacidade, mais quartos ou banheiros, ou uma comodidade que ele não tem ou não tem do jeito pedido (piscina só para o grupo, banheira, churrasqueira, vaga coberta). Devolve nome, capacidade, quartos, banheiros, comodidades principais, áreas externas (natureza: compartilhada ou multiplas_unidades = uso comum entre as unidades do local; unidade_unica_no_endereco = só da reserva), mínimo de noites, link oficial do Airbnb e a diária real quando conhecida. Se nada servir, motivo_sem_opcao diz onde a busca zerou. Ofereça primeiro os de camada mesmo_proprietario; descreva a alternativa só com os dados dela que vieram aqui, diga por que ela atende o desejo da pessoa, cite nome, datas e link exatamente como vieram e nunca prometa disponibilidade além do retorno.",
     parameters: {
       type: "object",
       properties: {
@@ -120,8 +123,9 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
     if (today === null || start === null) return { ok: false, erro: "indisponivel" };
     // passado ou longe demais: nada a consultar
     if (start < today || start > today + PORTFOLIO_MAX_DAYS_AHEAD * dayMs) return { ok: false, erro: "argumentos_invalidos" };
-    const list = await ctx.portfolio(args, deps.signal);
-    if (list === null) return { ok: false, erro: "indisponivel" };
+    const raw = await ctx.portfolio(args, deps.signal);
+    if (raw === null) return { ok: false, erro: "indisponivel" };
+    const { listings: list, funnel } = normalizePortfolio(raw);
     // v7: handle só para item com `propertyId` (chave canônica); só link ⇒ sem handle (isolado, sem papel)
     const table = ctx.unitHandles ?? null;
     const tenant = ctx.evidenceScope?.tenantId ?? null;
@@ -133,7 +137,17 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
       list.filter((l) => (args.minBedrooms === null || (l.bedrooms ?? 0) >= args.minBedrooms) && (!args.amenity || hasAmenity(l, args.amenity))),
       handleOf,
     );
-    // lista vazia é resposta (consultado, nada livre): a IA pode dizer que não há outra opção no período
-    return { ok: true, fonte: "portfolio", portfolio_consultado: "sim", resultados };
+    // lista vazia é resposta (consultado, nada livre). M7.5.6: o funil (só contagens) diz ONDE a busca zerou e o
+    // motivo fechado guia a condução; resultado não vazio nunca leva motivo; funil incoerente não é mostrado.
+    const funil = isCoherentFunnel(funnel) ? funnel : null;
+    const motivo = noOptionReason(funil, resultados.length);
+    return {
+      ok: true,
+      fonte: "portfolio",
+      portfolio_consultado: "sim",
+      resultados,
+      ...(funil ? { funil } : {}),
+      ...(motivo ? { motivo_sem_opcao: motivo } : {}),
+    };
   },
 };

@@ -13,6 +13,7 @@
 import { buildPropertyComplex } from "@/lib/guest-ai/property-complex";
 import { loadAccountUnits } from "./property-complex.server";
 import { assertIssued } from "@/lib/guest-ai/trust";
+import { amenityMatches, emptyFunnel, type PortfolioFunnel } from "@/lib/guest-ai/portfolio-funnel";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import {
   addDays as addDaysPure,
@@ -42,7 +43,7 @@ import {
   type StayRules,
 } from "@/lib/guest-ai/calendar-occupancy";
 import { abortableDb, getGuestAiDb, type GuestAiDb } from "./client.server";
-import type { PortfolioListing, PortfolioQuery } from "@/lib/guest-ai/tools/contracts";
+import type { PortfolioListing, PortfolioQuery, PortfolioSearchResult } from "@/lib/guest-ai/tools/contracts";
 import {
   CALENDAR_GUEST_TEXT_COLUMNS,
   LISTING_STAY_RULE_COLUMNS,
@@ -188,6 +189,13 @@ async function fetchPortfolioAlternatives(
     prices?: NightlyPriceFetcher | null;
     /** Diária real do imóvel da conversa (referência de preço); lida em paralelo. */
     ownAvgNightly?: number | null | Promise<number | null>;
+    /**
+     * M7.5.6: o que a pessoa pediu além de datas e grupo (quartos, comodidade), filtrado ANTES da disponibilidade,
+     * para o funil ser cumulativo e o teto por camada não esconder a unidade que tem o pedido.
+     */
+    request?: { minBedrooms: number | null; amenity: string | null } | null;
+    /** M7.5.6: recebe as contagens do funil (unidades canônicas). Só é preenchido quando a leitura termina. */
+    funnelOut?: (f: PortfolioFunnel) => void;
   } = {},
 ): Promise<PortfolioAlternative[] | null> {
   try {
@@ -212,14 +220,18 @@ async function fetchPortfolioAlternatives(
     const ownOwner = own?.owner_contact_id ?? null;
     // mesma cidade e, sabendo o tamanho do grupo, com capacidade para ele (16/11/2026: imóvel similar)
     const party = typeof opts.partySize === "number" && opts.partySize > 0 ? opts.partySize : null;
-    const candidates = all.filter(
-      (p) =>
-        p.id !== turn.propertyId &&
-        city &&
-        (p.city ?? "").trim().toLowerCase() === city &&
-        !(party !== null && typeof p.airbnb_guest_count === "number" && p.airbnb_guest_count > 0 && p.airbnb_guest_count < party),
+    // M7.5.6: funil cumulativo em unidades canônicas (imóveis; gêmeos não têm imóvel próprio e nunca somam)
+    const funnel = emptyFunnel();
+    const inCity = all.filter((p) => p.id !== turn.propertyId && city && (p.city ?? "").trim().toLowerCase() === city);
+    funnel.na_cidade = inCity.length;
+    const candidates = inCity.filter(
+      (p) => !(party !== null && typeof p.airbnb_guest_count === "number" && p.airbnb_guest_count > 0 && p.airbnb_guest_count < party),
     );
-    if (candidates.length === 0) return [];
+    funnel.comportam_o_grupo = candidates.length;
+    if (candidates.length === 0) {
+      opts.funnelOut?.({ ...funnel });
+      return [];
+    }
     const ids = candidates.map((p) => p.id);
     const approx = opts.approximate !== false && !opts.allowBelowMinNights;
     const from = approx ? addDaysPure(period.checkin, -APPROX_SHIFT_DAYS) : period.checkin;
@@ -240,7 +252,9 @@ async function fetchPortfolioAlternatives(
     const lrows = (listings.data ?? []) as ListingRuleRow[];
     const rrows = (reservations.data ?? []) as CalendarRow[];
     type Found = PortfolioAlternative & { channelId: string | null; listingId: string | null; guests: number | null; rooms: number | null };
-    const found: Found[] = [];
+    // etapa "com anúncio ativo": regra de estadia conhecida (com mínimo de noites), link oficial e nome público
+    type Listed = { p: (typeof candidates)[number]; rules: StayRules; url: string; name: string; listingId: string | null; channelId: string | null; occ: ReturnType<typeof buildOccupancy>; a: ReturnType<typeof assessPeriod>; minNights: number };
+    const listed: Listed[] = [];
     for (const p of candidates) {
       const { rules: baseRules, listingId, channelId } = rulesFrom(lrows, p.id);
       const rules = withDynamic(baseRules, dynamic.get(p.id));
@@ -250,10 +264,38 @@ async function fetchPortfolioAlternatives(
       const occ = buildOccupancy(rrows, { propertyId: p.id, today, windowStart: from, windowEnd: to });
       const a = assessPeriod(occ, period, rules);
       if (a.minNights === null) continue;
+      listed.push({ p, rules, url, name, listingId, channelId, occ, a, minNights: a.minNights });
+    }
+    funnel.com_anuncio_ativo = listed.length;
+    // etapa "com o pedido": quartos e comodidade pedidos (comodidades lidas só quando pedidas; falha = indisponível)
+    const req = opts.request ?? null;
+    let amenitiesById: Map<string, string[]> | null = null;
+    if (req?.amenity && listed.length) {
+      const det = await db
+        .from("properties")
+        .select(cols(PORTFOLIO_DETAIL_COLUMNS))
+        .eq("owner_id", turn.tenantId)
+        .in("id", listed.map((l) => l.p.id))
+        .limit(200);
+      if (det.error || !Array.isArray(det.data)) return null;
+      amenitiesById = new Map(
+        (det.data as Array<{ id: string; owner_id?: string | null; airbnb_amenities?: unknown }>)
+          .filter((r) => r.owner_id === turn.tenantId)
+          .map((r) => [r.id, availableAmenities(r.airbnb_amenities, 120)]),
+      );
+    }
+    const wanted = listed.filter(
+      ({ p }) =>
+        (req?.minBedrooms == null || (typeof p.airbnb_bedroom_count === "number" ? p.airbnb_bedroom_count : 0) >= req.minBedrooms) &&
+        (!req?.amenity || amenityMatches(amenitiesById?.get(p.id) ?? [], req.amenity)),
+    );
+    funnel.com_o_pedido = wanted.length;
+    const found: Found[] = [];
+    for (const { p, rules, url, name, listingId, channelId, occ, a, minNights: listedMin } of wanted) {
       const belowMinOnly = a.allNightsFree && a.meetsMinNights === false && a.withinBookingWindow !== false && period.checkin >= today;
       let win: RequestedPeriod | null = null;
       let exact = true;
-      let minNights = a.minNights;
+      let minNights = listedMin;
       let meetsMin = a.meetsMinNights !== false;
       if (a.bookable === "sim" || (opts.allowBelowMinNights && belowMinOnly)) win = period;
       else if (approx) {
@@ -266,6 +308,8 @@ async function fetchPortfolioAlternatives(
         }
       }
       if (!win) continue;
+      if (exact) funnel.livres_periodo_exato += 1;
+      funnel.livres_janela_2d += 1;
       found.push({
         propertyId: p.id,
         name,
@@ -311,6 +355,7 @@ async function fetchPortfolioAlternatives(
       .filter((f) => f.tier === "outro_proprietario")
       .sort((x, y) => priceGap(x) - priceGap(y) || Number(!x.exact) - Number(!y.exact) || shift(x) - shift(y) || sizeGap(x) - sizeGap(y));
     const strip = ({ channelId: _c, listingId: _l, guests: _g, rooms: _r, ...alt }: Found): PortfolioAlternative => alt;
+    opts.funnelOut?.({ ...funnel });
     return [...sameOwner.slice(0, PORTFOLIO_MAX_ALTERNATIVES), ...others.slice(0, PORTFOLIO_MAX_ALTERNATIVES)].map(strip);
   } catch {
     return null;
@@ -346,16 +391,22 @@ export async function fetchPortfolioListings(
   q: PortfolioQuery,
   opts: { today: string },
   deps?: { db?: GuestAiDb; prices?: NightlyPriceFetcher | null; signal?: AbortSignal },
-): Promise<PortfolioListing[] | null> {
+): Promise<PortfolioSearchResult | null> {
   assertIssued("turn", turn, "data_requires_validated_turn");
   try {
     const base = deps?.db ?? (await getGuestAiDb());
     const db = deps?.signal ? abortableDb(base, deps.signal) : base;
     const prices: NightlyPriceFetcher | null = deps?.prices !== undefined ? deps.prices : deps?.db ? null : defaultPrices;
     const nights = Math.round((Date.parse(q.checkout) - Date.parse(q.checkin)) / 86_400_000);
-    const alts = await fetchPortfolioAlternatives(db, turn, { checkin: q.checkin, checkout: q.checkout, nights }, opts.today, { partySize: q.guests, prices });
+    let funnel: PortfolioFunnel | null = null;
+    const alts = await fetchPortfolioAlternatives(db, turn, { checkin: q.checkin, checkout: q.checkout, nights }, opts.today, {
+      partySize: q.guests,
+      prices,
+      request: { minBedrooms: q.minBedrooms ?? null, amenity: q.amenity?.trim() ? q.amenity.trim() : null },
+      funnelOut: (f) => (funnel = f),
+    });
     if (alts === null) return null;
-    if (alts.length === 0) return [];
+    if (alts.length === 0) return { listings: [], funnel };
     const det = await db
       .from("properties")
       .select(cols(PORTFOLIO_DETAIL_COLUMNS))
@@ -371,7 +422,7 @@ export async function fetchPortfolioListings(
       const c = self && units ? buildPropertyComplex(self, units) : null;
       return c ? { units: c.units, outdoorAreas: c.outdoorAreas } : null;
     };
-    return alts.map((a) => {
+    const listings = alts.map((a): PortfolioListing => {
       const d = a.propertyId ? byId.get(a.propertyId) : undefined;
       return {
         // Etapa 2.1B · Fase 2: id canônico (interno; `projectPortfolio` nunca o projeta ao modelo)
@@ -393,6 +444,7 @@ export async function fetchPortfolioListings(
         complex: complexOf(a.propertyId),
       };
     });
+    return { listings, funnel };
   } catch {
     return null;
   }
