@@ -279,6 +279,16 @@ export function stopDb() {
 
 /** Executa SQL como superusuário. Lança em erro. Retorna a saída sem alinhamento (-A -t). */
 export function psql(sql: string): string {
+  return psqlFull(sql).stdout;
+}
+
+/** Igual a psql(), mas devolve também os avisos (NOTICE) que o psql escreve na saída de erro. */
+export function psqlNotices(sql: string): string {
+  const r = psqlFull(sql);
+  return `${r.stdout}\n${r.stderr}`.trim();
+}
+
+function psqlFull(sql: string): { stdout: string; stderr: string } {
   if (!cluster) throw new Error("Banco não iniciado.");
   const file = join(cluster.dir, `q-${Date.now()}-${Math.random().toString(36).slice(2)}.sql`);
   writeFileSync(file, sql);
@@ -310,7 +320,7 @@ export function psql(sql: string): string {
   );
   rmSync(file, { force: true });
   if (r.status !== 0) throw new Error((r.stderr || r.stdout).trim());
-  return r.stdout.trim();
+  return { stdout: r.stdout.trim(), stderr: r.stderr.trim() };
 }
 
 export type Actor = { kind: "user"; uid: string } | { kind: "service_role" } | { kind: "anon" };
