@@ -80,6 +80,17 @@ async function adminDb(): Promise<ApiDb> {
 export class ApiRuleError extends Error {}
 /** Registro que a chave não alcança (de outra conta, de outro imóvel ou inexistente): o mesmo 404. */
 export class ApiNotFoundError extends Error {}
+/** A ação pede uma permissão a mais que a chave não tem (ex.: alterar valores sem `finance:write`): 403. */
+export class ApiScopeError extends Error {
+  constructor(readonly scope: ApiScope) {
+    super(`Esta chave não tem a permissão "${scope}".`);
+  }
+}
+
+/** Exige uma permissão adicional dentro de uma rota (a principal já foi conferida na entrada). */
+export function requireScope(caller: ApiCaller, scope: ApiScope): void {
+  if (!caller.scopes.includes(scope)) throw new ApiScopeError(scope);
+}
 
 export type ApiMethod = "GET" | "POST" | "PATCH" | "DELETE";
 export type ApiCallContext = ApiReadContext & {
@@ -110,6 +121,36 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown>> 
 export function uuidField(value: unknown, name: string): string {
   if (typeof value !== "string" || !UUID.test(value)) throw new ApiInputError(`O campo "${name}" é inválido.`);
   return value;
+}
+
+/** Texto obrigatório (aparado), com tamanho máximo. */
+export function textField(value: unknown, name: string, max: number): string {
+  if (typeof value !== "string" || !value.trim() || value.length > max) {
+    throw new ApiInputError(`O campo "${name}" deve ser um texto de até ${max} caracteres.`);
+  }
+  return value.trim();
+}
+
+/** Texto opcional: ausente, nulo ou vazio viram `null`. */
+export function optionalTextField(value: unknown, name: string, max: number): string | null {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || value.length > max) throw new ApiInputError(`O campo "${name}" deve ser um texto de até ${max} caracteres.`);
+  return value.trim() || null;
+}
+
+export function enumField<T extends string>(value: unknown, name: string, allowed: readonly T[]): T {
+  if (typeof value !== "string" || !(allowed as readonly string[]).includes(value)) {
+    throw new ApiInputError(`O campo "${name}" aceita: ${allowed.join(", ")}.`);
+  }
+  return value as T;
+}
+
+/** Valor em reais (ex.: 150 ou 150.5) convertido para centavos; negativo, texto ou acima de R$ 100 mil é recusado. */
+export function moneyFieldCents(value: unknown, name: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 100_000) {
+    throw new ApiInputError(`O campo "${name}" deve ser um valor em reais entre 0 e 100000.`);
+  }
+  return Math.round(value * 100);
 }
 
 export function isoDateField(value: unknown, name: string): string {
@@ -147,6 +188,7 @@ export function apiHandlers(ops: Partial<Record<ApiMethod, ApiOperation>>, getDb
         if (e instanceof ApiInputError) return apiError(400, "invalid_request", e.message);
         if (e instanceof ApiNotFoundError) return apiError(404, "not_found", e.message);
         if (e instanceof ApiRuleError) return apiError(422, "rule_denied", e.message);
+        if (e instanceof ApiScopeError) return apiError(403, "scope_denied", e.message);
         throw e;
       }
     });
