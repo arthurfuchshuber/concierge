@@ -78,12 +78,15 @@ const NEW_FKS = [
   "property_owners_id_account_owner_id_key",
   "properties_id_owner_id_key",
 ];
+/** Nome + definição efetiva de todas as constraints das 4 tabelas (prova de "nada mudou" compara as definições). */
 const constraints = () =>
   psql(
-    `SELECT conname FROM pg_constraint WHERE conrelid IN ('public.owner_ledger_entries'::regclass,
-       'public.owner_loose_documents'::regclass, 'public.property_owners'::regclass, 'public.properties'::regclass)
-     ORDER BY conname`,
+    `SELECT conname || ' ' || pg_get_constraintdef(oid) FROM pg_constraint
+      WHERE conrelid IN ('public.owner_ledger_entries'::regclass, 'public.owner_loose_documents'::regclass,
+                         'public.property_owners'::regclass, 'public.properties'::regclass)
+      ORDER BY conname`,
   ).split("\n");
+const names = (list: string[]) => list.map((l) => l.split(" ")[0]);
 const insLedger = (acc: string, stake: string, prop: string | null) =>
   `INSERT INTO public.owner_ledger_entries (account_owner_id, stakeholder_id, property_id, direction, description, amount, due_date)
    VALUES ('${acc}', '${stake}', ${prop ? `'${prop}'` : "NULL"}, 'payable', 'Material', 50, '2026-12-10')`;
@@ -115,20 +118,31 @@ describe("H2-R1 · O7 migration atômica, com pré-checagem e idempotente", () =
       /H2-R1: vínculos de outra conta encontrados \(lançamento x ficha: 1, lançamento x imóvel: 0, documento x ficha: 0\)/,
     );
     expect(constraints()).toEqual(before);
-    for (const c of NEW_FKS) expect(before).not.toContain(c);
-    expect(before).toContain("owner_ledger_entries_stakeholder_id_fkey");
+    for (const c of NEW_FKS) expect(names(before)).not.toContain(c);
+    expect(names(before)).toContain("owner_ledger_entries_stakeholder_id_fkey");
     psql(`DELETE FROM public.owner_ledger_entries WHERE id = '${BAD}'`);
+  });
+  it("constraint de mesmo nome com outra definição: aborta sem aplicar nada", () => {
+    psql(
+      `ALTER TABLE public.properties ADD CONSTRAINT properties_id_owner_id_key UNIQUE (owner_id, id)`,
+    );
+    const before = constraints();
+    expect(() => psql(MIGRATION)).toThrow(
+      /H2-R1: a constraint properties_id_owner_id_key já existe com outra definição \(UNIQUE \(owner_id, id\)\)/,
+    );
+    expect(constraints()).toEqual(before);
+    psql(`ALTER TABLE public.properties DROP CONSTRAINT properties_id_owner_id_key`);
   });
   it("base consistente: aplica; reaplicar não muda nada", () => {
     psql(MIGRATION);
     const after = constraints();
-    for (const c of NEW_FKS) expect(after).toContain(c);
+    for (const c of NEW_FKS) expect(names(after)).toContain(c);
     for (const old of [
       "owner_ledger_entries_stakeholder_id_fkey",
       "owner_ledger_entries_property_id_fkey",
       "owner_loose_documents_stakeholder_id_fkey",
     ])
-      expect(after).not.toContain(old);
+      expect(names(after)).not.toContain(old);
     psql(MIGRATION);
     expect(constraints()).toEqual(after);
     const defs = psql(
