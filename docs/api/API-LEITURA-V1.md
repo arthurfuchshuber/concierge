@@ -596,7 +596,7 @@ Regras que valem para toda ação:
 | `transcribeRecordAudio` | escrita | `records:write` | Transcreve um áudio para texto |
 | `restoreReservationRecord` | escrita | `records:write` + `tasks:write` | Desfaz a exclusão de registros |
 | `undoRecordSituation` | escrita | `records:write` | Desfaz o registro de uma situação recém-criada |
-| `getNewRecordOptions` | leitura | `records:read` | Imóveis e reservas para criar um registro (conta inteira) |
+| `getNewRecordOptions` | leitura | `records:read` | Imóveis e reservas para criar um registro (conta inteira). Não traz mais a foto (`photoUrl` removido em 17/12/2026): a foto vem de `getPropertyCovers`, que exige `properties:read` |
 
 ### Imóvel
 

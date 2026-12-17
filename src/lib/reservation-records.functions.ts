@@ -1880,7 +1880,6 @@ type NewRecordProperty = {
   ownerName: string | null;
   ownerPhone: string | null;
   ownerPhoneCountry: string | null;
-  photoUrl: string | null;
   city: string | null;
   address?: string | null;
   mapsUrl?: string | null;
@@ -1921,7 +1920,7 @@ export const runGetNewRecordOptions = createServerOnlyFn(async (data: ReturnType
     const [{ data: props }, { data: res }] = await Promise.all([
       sb
         .from("properties")
-        .select("id, name, owner_contact_id, hero_image_url, city, address, maps_url, garage_maps_url")
+        .select("id, name, owner_contact_id, city, address, maps_url, garage_maps_url")
         .in("id", propIds)
         .order("name"),
       sb
@@ -1938,7 +1937,6 @@ export const runGetNewRecordOptions = createServerOnlyFn(async (data: ReturnType
       id: string;
       name: string | null;
       owner_contact_id: string | null;
-      hero_image_url: string | null;
       city: string | null;
       address: string | null;
       maps_url: string | null;
@@ -2016,7 +2014,6 @@ export const runGetNewRecordOptions = createServerOnlyFn(async (data: ReturnType
           ownerName: o?.name ?? null,
           ownerPhone: o?.phone ?? null,
           ownerPhoneCountry: o?.country ?? null,
-          photoUrl: p.hero_image_url ?? null,
           city: p.city ?? null,
           address: p.address ?? null,
           mapsUrl: p.maps_url ?? null,

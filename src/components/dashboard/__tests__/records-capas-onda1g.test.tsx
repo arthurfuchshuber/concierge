@@ -13,6 +13,8 @@ globalThis.ResizeObserver ??= class {
 const coverIdsAsked: string[][] = [];
 let coverSets = new Map<string, { url: string; expiresAt: number }[]>();
 vi.mock("@/hooks/usePropertyCovers", () => ({
+  // O botão "Novo registro" (dentro de Registros) também usa as capas; este teste só mede a lista.
+  usePropertyCovers: () => new Map(),
   usePropertyCoverSets: (ids: readonly string[]) => {
     coverIdsAsked.push([...ids]);
     return coverSets;
