@@ -120,7 +120,7 @@ const INTEGRATIONS: IntegrationConfig[] = [
   },
   {
     key: "api_leitura",
-    nome: "API de Leitura",
+    nome: "API do ConciergeIA",
     descricao: "Gere chaves para outros sistemas lerem os dados que você liberar.",
     subtitulo: "Acesso para parceiros",
     categoria: "Operação",

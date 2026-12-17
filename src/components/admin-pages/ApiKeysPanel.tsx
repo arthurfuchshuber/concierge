@@ -57,7 +57,7 @@ const ENDPOINTS: Array<{ path: string; scope: ApiScope; what: string; params: st
 ];
 
 /**
- * Janela "API de Leitura" (17/12/2026): o titular gera chaves para outros sistemas LEREM os dados da conta,
+ * Janela "API do ConciergeIA" (17/12/2026): o titular gera chaves para outros sistemas LEREM os dados da conta,
  * marcando o que cada chave pode ver (permissões e imóveis). A chave inteira aparece uma única vez, nesta
  * janela, e nunca é guardada no navegador.
  */
@@ -144,7 +144,7 @@ export function ApiKeysPanel({
 
   if (readOnly) {
     return (
-      <IntegrationShell inWindow title="API de Leitura" subtitle="Acesso para outros sistemas" bodyDeps={[readOnly]}>
+      <IntegrationShell inWindow title="API do ConciergeIA" subtitle="Acesso para outros sistemas" bodyDeps={[readOnly]}>
         <p className="rounded-[10px] border border-border bg-[var(--card-surface)] px-3 py-2.5 text-[12px] leading-[1.45] text-foreground/85">
           Somente o titular da conta cria e revoga chaves de API.
         </p>
@@ -289,7 +289,7 @@ export function ApiKeysPanel({
     <>
       <IntegrationShell
         inWindow
-        title="API de Leitura"
+        title="API do ConciergeIA"
         subtitle={active > 0 ? `${active} ${active === 1 ? "chave ativa" : "chaves ativas"}` : "Acesso para outros sistemas"}
         bodyDeps={[tab, keys.length, list.isLoading]}
         toggles={

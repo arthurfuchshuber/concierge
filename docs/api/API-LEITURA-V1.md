@@ -1,4 +1,4 @@
-# ConciergeIA — API de Leitura v1
+# ConciergeIA — API do ConciergeIA v1
 
 API somente leitura para outros sistemas consultarem os dados de uma conta do ConciergeIA. Cada chave lê
 apenas o que o titular da conta marcou ao criá-la (permissões e imóveis). Nenhuma chave altera dados.
@@ -18,7 +18,7 @@ curl -H "Authorization: Bearer cia_live_SUA_CHAVE" \
   "https://conciergeia.app/api/public/v1/properties"
 ```
 
-A chave é criada pelo titular em **Integrações › API de Leitura › Nova Chave** e aparece uma única vez.
+A chave é criada pelo titular em **Integrações › API do ConciergeIA › Nova Chave** e aparece uma única vez.
 Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao público.
 
 ## Permissões
