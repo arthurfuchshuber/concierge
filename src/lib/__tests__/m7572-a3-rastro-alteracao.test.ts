@@ -129,6 +129,16 @@ describe("A3 · construtor do evento", () => {
     expect(buildFormalChangeEvent(base({ kinds: "dates" }))).toBeNull();
     expect(finalFormalKinds(["dates", "foo", "dates"])).toEqual(["dates"]);
   });
+  it("O05b origens vazias ou todas fora da lista ⇒ evento continua (o encaminhamento aconteceu) com origins []", () => {
+    // Contrato: a elegibilidade é tipo formal final + encaminhamento. Origem ausente é defeito do chamador, não motivo
+    // para apagar o rastro de um encaminhamento real; o evento sai com origins [] (detectável em consulta), sem inventar origem.
+    for (const origins of [[], ["foo", "aprovado"], "modelo", null]) {
+      const ev = buildFormalChangeEvent(base({ origins }))!;
+      expect(ev).not.toBeNull();
+      expect(ev.metadata.origins).toEqual([]);
+    }
+    expect(buildFormalChangeEvent(base({ origins: ["foo", "slot_4b"] }))!.metadata.origins).toEqual(["slot_4b"]);
+  });
   it("O06 sem encaminhamento ⇒ sem evento", () => {
     expect(buildFormalChangeEvent(base({ handoff: false }))).toBeNull();
   });
@@ -321,7 +331,11 @@ describe("A3 · gravador (só INSERT, lê o erro, melhor esforço)", () => {
     expect(warn.mock.calls.some((c) => /divergencia .*primeiro=falha_encaminhamento agora=encaminhamento_registrado/.test(String(c[0])))).toBe(true);
     warn.mockRestore();
   });
-  it("O23 corrida: no máximo duplicata detectável com a mesma chave, nunca perda", async () => {
+  // O23: idempotência de MELHOR ESFORÇO (ler antes de inserir), sem unicidade transacional no banco (sem índice
+  // único nem migration nesta entrega). Em concorrência arbitrária pode haver duplicata; o que se garante é que ela é
+  // detectável numa leitura posterior e que nenhum evento existente é atualizado ou apagado. O limite de 2 linhas abaixo
+  // vale só para ESTE cenário controlado (duas execuções), não é garantia geral.
+  it("O23 corrida (melhor esforço): duplicata possível e detectável depois; nada é perdido, alterado ou apagado", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const f = fakeDb();
     const [a, b] = await Promise.all([recordFormalChangeHandoff(f.db, ev()), recordFormalChangeHandoff(f.db, ev())]);
@@ -329,6 +343,8 @@ describe("A3 · gravador (só INSERT, lê o erro, melhor esforço)", () => {
     expect(f.inserts.length).toBeGreaterThanOrEqual(1);
     expect(f.inserts.length).toBeLessThanOrEqual(2);
     expect(new Set(f.inserts.map((r) => `${r.entity_id}|${r.event_type}`)).size).toBe(1);
+    // o gravador só insere: nenhuma escrita além de INSERT
+    expect(f.writes.every((w) => w === "insert:ai_system_events")).toBe(true);
     // uma terceira execução enxerga a duplicata e sinaliza
     if (f.inserts.length === 2) {
       await recordFormalChangeHandoff(f.db, ev());

@@ -74,7 +74,13 @@ describe("A3 · O30 ai_system_events: escrita só do servidor, leitura pela cont
     expect(upd).toMatchObject({ ok: true });
     if (upd.ok) expect(upd.out.split("\n").pop()).toBe("0");
     const del = as({ kind: "user", uid: P.OWNER_A }, `WITH w AS (DELETE FROM public.ai_system_events RETURNING 1) SELECT count(*) FROM w`);
+    // DELETE negado de um dos dois jeitos aceitos: erro de permissão/RLS OU zero linhas; nunca linha apagada.
     if (del.ok) expect(del.out.split("\n").pop()).toBe("0");
+    else expect(del.error).toMatch(/permission denied|row-level security/);
+    // prova pelo estado: o evento da conta A continua lá, inalterado
+    const still = as({ kind: "service_role" }, `SELECT result FROM public.ai_system_events WHERE id = '${EV_A}'`);
+    expect(still).toMatchObject({ ok: true });
+    if (still.ok) expect(still.out.split("\n").pop()).toBe("success");
     expect(as({ kind: "anon" }, insertSql("a0000000-0000-4000-8000-0000000a3e0a", P.OWNER_A)).ok).toBe(false);
   });
   it("o servidor (service_role) grava", () => {
