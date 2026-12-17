@@ -108,6 +108,18 @@ describe("fato ctx:metodo_de_acesso", () => {
   it("sem detalhe (chamador antigo) continua funcionando", () => {
     expect(compose("autonomous")).toContain('"metodo":"autonomo"');
   });
+  it("origem em correspondência explícita (parecer do GPT): oficial, cadastro, ou não comprovada", () => {
+    const origem = (u: string) => {
+      const i = u.indexOf('"id":"ctx:metodo_de_acesso"');
+      const j = u.indexOf('"id":"ctx:', i + 5);
+      return /"origem":"([a-z_]+)"/.exec(u.slice(i, j < 0 ? undefined : j))?.[1];
+    };
+    expect(origem(compose("autonomous", r(ok("smartlock"), "present")))).toBe("anuncio_oficial");
+    expect(origem(compose("autonomous", r(ok("other_checkin"), "present")))).toBe("cadastro_do_imovel");
+    expect(origem(compose("unknown", r(ok("other_checkin"), "absent")))).toBe("nao_comprovada");
+    expect(origem(compose("unknown", r({ read: "failed" }, "unknown")))).toBe("nao_comprovada");
+    expect(origem(compose("autonomous"))).toBe("nao_comprovada"); // sem detalhe: nunca inventa procedência
+  });
 });
 
 describe("roteiro", () => {

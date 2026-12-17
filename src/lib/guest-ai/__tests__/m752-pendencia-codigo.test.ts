@@ -16,7 +16,7 @@ import type { AccessMethodResolution } from "@/lib/guest-ai/data/credentials.ser
 
 const UNCONF: AccessMethodResolution = {
   method: "autonomous_unconfigured",
-  configuration: "missing",
+  configuration: "unconfigured",
   source: "official",
   officialCategory: "smartlock",
   conflict: null,

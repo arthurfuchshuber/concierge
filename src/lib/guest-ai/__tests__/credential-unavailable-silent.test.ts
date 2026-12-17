@@ -40,29 +40,47 @@ describe("T-CRED-02 · caso Jayr · credencial indisponível não vira texto fur
 
 describe("método de acesso (só existência, nunca valor)", () => {
   // `properties`: existência de credencial; `property_listing_raw_data`: categoria oficial do anúncio (M7.5.2).
-  const dbWith = (data: unknown, error: unknown = null, category: string | null = null) => ({
+  // `exists`: a 2ª leitura (só `id`, sem filtro de credencial) que prova que o imóvel existe antes de chamar de ausência.
+  const dbWith = (data: unknown, error: unknown = null, category: string | null = null, exists = true) => ({
     from: (table: string) =>
       table === "property_listing_raw_data"
         ? { select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: [{ c1: category }], error: null }) }) }) }) }
-        : { select: () => ({ eq: () => ({ or: () => ({ limit: async () => ({ data, error }) }) }) }) },
+        : {
+            select: () => ({
+              eq: () => ({
+                or: () => ({ limit: async () => ({ data, error }) }),
+                limit: async () => ({ data: exists ? [{ id: "p1" }] : [], error: null }),
+              }),
+            }),
+          },
   });
   it("com credencial cadastrada ⇒ autonomous; sem nenhuma e sem categoria oficial ⇒ unknown (M7.5.2: ausência ≠ presencial)", async () => {
     expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith([{ id: "p1" }]) as never })).toBe("autonomous");
     expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith([]) as never })).toBe("unknown");
     expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith([], null, "host_checkin") as never })).toBe("in_person");
   });
+  it("ausência de credencial só com o imóvel comprovado (parecer do GPT): imóvel não encontrado ⇒ configuração não comprovada", async () => {
+    const { fetchAccessMethodDetail } = await import("@/lib/guest-ai/data/credentials.server");
+    expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith([], null, "smartlock") as never })).toBe("autonomous_unconfigured");
+    const ghost = await fetchAccessMethodDetail({ propertyId: "p1" }, { db: dbWith([], null, "smartlock", false) as never });
+    expect(ghost.method).toBe("autonomous");
+    expect(ghost.configuration).toBe("unknown");
+  });
   it("erro de leitura ⇒ unknown (não presume modalidade)", async () => {
     expect(await fetchAccessMethod({ propertyId: "p1" }, { db: dbWith(null, { message: "x" }) as never })).toBe("unknown");
     expect(await fetchAccessMethod({ propertyId: "p1" }, { db: { from: () => { throw new Error("x"); } } as never })).toBe("unknown");
   });
   it("só seleciona `id` de properties e só a categoria do anúncio (nenhum segredo trafega)", async () => {
-    const select = vi.fn(() => ({ eq: () => ({ or: () => ({ limit: async () => ({ data: [], error: null }) }) }) }));
+    const select = vi.fn(() => ({
+      eq: () => ({ or: () => ({ limit: async () => ({ data: [], error: null }) }), limit: async () => ({ data: [{ id: "p1" }], error: null }) }),
+    }));
     const selectListing = vi.fn(() => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: [], error: null }) }) }) }));
     await fetchAccessMethod(
       { propertyId: "p1" },
       { db: { from: (t: string) => (t === "properties" ? { select } : { select: selectListing }) } as never },
     );
     expect(select).toHaveBeenCalledWith("id");
+    expect(select.mock.calls.every((c) => (c as unknown[])[0] === "id")).toBe(true);
     const cols = String((selectListing.mock.calls[0] as unknown[])[0]);
     expect(cols).toMatch(/check_in_option->>category/);
     expect(cols).not.toMatch(/instruction|lock|code|password/);

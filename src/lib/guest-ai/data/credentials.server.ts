@@ -159,7 +159,12 @@ async function readCredentialPresence(db: GuestAiDb, propertyId: string): Promis
   const present = ACCESS_EXISTENCE_COLUMNS.map((c) => `and(${c}.not.is.null,${c}.neq.)`).join(",");
   const { data, error } = await db.from("properties").select("id").eq("id", propertyId).or(present).limit(1);
   if (error || !Array.isArray(data)) return "unknown";
-  return data.length > 0 ? "present" : "absent";
+  if (data.length > 0) return "present";
+  // Zero linhas com o filtro de existência pode ser "imóvel sem credencial" OU "imóvel não encontrado/visível".
+  // Só a primeira é ausência comprovada; a segunda vira `unknown` (nunca `autonomous_unconfigured` sem prova).
+  const seen = await db.from("properties").select("id").eq("id", propertyId).limit(1);
+  if (seen.error || !Array.isArray(seen.data)) return "unknown";
+  return seen.data.length > 0 ? "absent" : "unknown";
 }
 
 export async function fetchAccessMethodDetail(

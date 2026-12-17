@@ -556,7 +556,8 @@ function buildContextData(
           }
         : {}),
     },
-    origem: detail?.source === "official" ? "anuncio_oficial" : "cadastro_do_imovel",
+    // correspondência explícita (parecer do GPT): sem fonte comprovada nunca vira "cadastro do imóvel"
+    origem: detail?.source === "official" ? "anuncio_oficial" : detail?.source === "credential" ? "cadastro_do_imovel" : "nao_comprovada",
   });
   // Visão de complexo (03/12/2026, caso Murilo): outras unidades da conta no mesmo endereço e a natureza das áreas
   // externas do local. Só nomes públicos; o endereço nunca entra.
