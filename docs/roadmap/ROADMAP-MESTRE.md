@@ -397,8 +397,8 @@ Regras do lote:
 | Id | Item | IA | Status |
 |---|---|---|---|
 | M7.6.1 | Injetar `listing.pricing.v1` e `listing.booking_rules.v1` no contexto compartilhado (M1.11) | G+O | não iniciado |
-| M7.6.2 | Regra determinística `allows_pets` fora do prompt | G+O | em revisão (módulo puro `listing-commercial-facts.ts`, `petPolicy` yes/no/unknown, conflito flag × taxa = unknown; sem prompt, sem consumo pelas IAs; desenho e oráculo aprovados pelo GPT em 17/12; M3.46-X reclassificada como NÃO executada funcionalmente: os contratos `listing.*.v1` não existem no código) |
-| M7.6.3 | Taxa zero, ausente, desconhecida ou não sincronizada; modalidades exatas; antecedência em horas sem truncar | G+O | em revisão (`feeFacts` com 5 estados declared_zero/declared_value/absent/unknown/not_synced por modalidade exata; moeda ausente = unknown; campos legados `cleaning_fee`/`security_deposit` fora do contrato; janela de 72 h única, compartilhada com o calendário dinâmico; antecedência em horas sem truncar) |
+| M7.6.2 | Regra determinística `allows_pets` fora do prompt | G+O | executada em 17/12 (PR 498; módulo puro `listing-commercial-facts.ts`, `petPolicy` yes/no/unknown, conflito flag × taxa = unknown; sem prompt, sem consumo pelas IAs; desenho e oráculo aprovados pelo GPT em 17/12; M3.46-X reclassificada como NÃO executada funcionalmente: os contratos `listing.*.v1` não existem no código) |
+| M7.6.3 | Taxa zero, ausente, desconhecida ou não sincronizada; modalidades exatas; antecedência em horas sem truncar | G+O | executada em 17/12 (PR 498; `feeFacts` com 5 estados declared_zero/declared_value/absent/unknown/not_synced por modalidade exata; moeda ausente = unknown; campos legados `cleaning_fee`/`security_deposit` fora do contrato; janela de 72 h única, compartilhada com o calendário dinâmico; antecedência em horas sem truncar) |
 | M7.6.4 | Nenhuma IA compõe orçamento final fora da OTA nem substitui o precificador | G+O | não iniciado |
 | M7.6.5 | Testes cruzados de consistência entre Guest AI e Operational AI | G+O | não iniciado |
 
