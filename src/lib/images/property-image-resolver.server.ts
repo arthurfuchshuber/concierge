@@ -22,12 +22,13 @@ export const IMAGE_BUCKET = "property-images";
 export const MAX_PATH_BYTES = 1024;
 
 /** TTL (s) da URL assinada por audiência. D-F2-A (equipe), L22 (admin), guia inalterado. */
-export const IMAGE_TTL_SECONDS: Readonly<Record<Exclude<ImageAudience, "og_image">, number>> = Object.freeze({
-  team: 900,
-  admin_panel: 900,
-  public_guide: 3600,
-  integration: 900,
-});
+export const IMAGE_TTL_SECONDS: Readonly<Record<Exclude<ImageAudience, "og_image">, number>> =
+  Object.freeze({
+    team: 900,
+    admin_panel: 900,
+    public_guide: 3600,
+    integration: 900,
+  });
 
 /** Folga antes da expiração para o cache de tela renovar a URL. */
 export const CACHE_SAFETY_MS = 60_000;
@@ -65,7 +66,9 @@ export function callerFromGuestGuide(slug: string): CallerContext | null {
  * Integração (MCP): `credentialUserId` é o usuário dono da credencial já validada pelo servidor.
  * Qualquer `onBehalfOf` informado pelo chamador é ignorado por construção (não há parâmetro).
  */
-export function callerFromMcpCredential(credentialUserId: string | null | undefined): CallerContext | null {
+export function callerFromMcpCredential(
+  credentialUserId: string | null | undefined,
+): CallerContext | null {
   if (typeof credentialUserId !== "string" || credentialUserId.length === 0) return null;
   return trust({ kind: "mcp", onBehalfOf: { kind: "user", userId: credentialUserId } });
 }
@@ -171,18 +174,24 @@ export function parseImageReference(ref: unknown, supabaseOrigin: string): Parse
     return path ? { kind: "storage", path } : null;
   }
   // Host diferente imitando o storage: nunca tratado como interno nem repassado.
-  if (rawPath.includes("/storage/v1/object/") || url.pathname.includes("/storage/v1/object/")) return null;
+  if (rawPath.includes("/storage/v1/object/") || url.pathname.includes("/storage/v1/object/"))
+    return null;
   return { kind: "external", url: value };
 }
 
 function collectStrings(value: unknown, out: string[]): void {
   if (typeof value === "string") out.push(value);
   else if (Array.isArray(value)) value.forEach((v) => collectStrings(v, out));
-  else if (value && typeof value === "object") Object.values(value as Record<string, unknown>).forEach((v) => collectStrings(v, out));
+  else if (value && typeof value === "object")
+    Object.values(value as Record<string, unknown>).forEach((v) => collectStrings(v, out));
 }
 
 /** A referência está nas colunas de imagem do próprio imóvel? (compara pelo alvo classificado) */
-function referenceBelongsToProperty(parsed: ParsedReference, property: PropertyImageRecord, origin: string): boolean {
+function referenceBelongsToProperty(
+  parsed: ParsedReference,
+  property: PropertyImageRecord,
+  origin: string,
+): boolean {
   const values: string[] = [];
   collectStrings(property.hero_image_url, values);
   collectStrings(property.gallery_images, values);
@@ -200,7 +209,12 @@ function isTrustedCaller(caller: unknown): caller is CallerContext {
   return typeof caller === "object" && caller !== null && trustedCallers.has(caller);
 }
 
-const SUPPORTED: ReadonlySet<ImageAudience> = new Set(["team", "admin_panel", "public_guide", "integration"]);
+const SUPPORTED: ReadonlySet<ImageAudience> = new Set([
+  "team",
+  "admin_panel",
+  "public_guide",
+  "integration",
+]);
 
 /** Autoriza o chamador para o imóvel na audiência. Erro de RPC propaga (o chamador converte em null). */
 async function authorize(
@@ -221,7 +235,11 @@ async function authorize(
     }
     case "public_guide": {
       if (caller.kind !== "guest_guide") return false;
-      return property.published === true && typeof property.slug === "string" && property.slug === caller.slug;
+      return (
+        property.published === true &&
+        typeof property.slug === "string" &&
+        property.slug === caller.slug
+      );
     }
     case "integration": {
       if (caller.kind !== "mcp") return false;
@@ -261,10 +279,12 @@ export async function resolvePropertyImages(
     try {
       const parsed = parseImageReference(req?.imageReference, ports.supabaseOrigin);
       if (!parsed || typeof req.propertyId !== "string" || req.propertyId.length === 0) continue;
-      if (!properties.has(req.propertyId)) properties.set(req.propertyId, ports.loadProperty(req.propertyId));
+      if (!properties.has(req.propertyId))
+        properties.set(req.propertyId, ports.loadProperty(req.propertyId));
       const property = await properties.get(req.propertyId)!;
       if (!property || property.id !== req.propertyId) continue;
-      if (!authorizations.has(req.propertyId)) authorizations.set(req.propertyId, authorize(audience, caller, property, ports));
+      if (!authorizations.has(req.propertyId))
+        authorizations.set(req.propertyId, authorize(audience, caller, property, ports));
       if (!(await authorizations.get(req.propertyId)!)) continue;
       if (!referenceBelongsToProperty(parsed, property, ports.supabaseOrigin)) continue;
       if (parsed.kind === "storage") {
@@ -314,7 +334,10 @@ export async function resolvePropertyImage(
  * Tempos de cache para a tela (react-query), sempre menores que a validade da URL.
  * Função pura: nada é persistido.
  */
-export function imageCacheTiming(image: ResolvedImage | null, now: number): { staleTime: number; gcTime: number } {
+export function imageCacheTiming(
+  image: ResolvedImage | null,
+  now: number,
+): { staleTime: number; gcTime: number } {
   if (!image || image.expiresAt === null) return { staleTime: 0, gcTime: 0 };
   const left = Date.parse(image.expiresAt) - now - CACHE_SAFETY_MS;
   const ms = Number.isFinite(left) && left > 0 ? left : 0;
