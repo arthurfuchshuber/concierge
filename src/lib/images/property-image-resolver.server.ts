@@ -1,0 +1,370 @@
+/**
+ * H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).
+ *
+ * Contrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.3 (branch auditoria/h5-2-contrato).
+ * Oráculo:  auditoria/h5/ORACULO-H5-2.md rev 2.
+ *
+ * Regras centrais:
+ * - quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver
+ *   sido criado pelas fábricas `callerFromSession`, `callerFromGuestGuide` ou
+ *   `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);
+ * - a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos
+ *   de itens já autorizados;
+ * - o caminho tem de começar pelo `owner_id` atual do imóvel E a referência tem de estar nas
+ *   colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);
+ * - qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;
+ * - `og_image` é rejeitada neste PR (a rota OG terá PR próprio).
+ */
+
+export type ImageAudience = "team" | "admin_panel" | "public_guide" | "og_image" | "integration";
+
+export const IMAGE_BUCKET = "property-images";
+export const MAX_PATH_BYTES = 1024;
+
+/** TTL (s) da URL assinada por audiência. D-F2-A (equipe), L22 (admin), guia inalterado. */
+export const IMAGE_TTL_SECONDS: Readonly<Record<Exclude<ImageAudience, "og_image">, number>> =
+  Object.freeze({
+    team: 900,
+    admin_panel: 900,
+    public_guide: 3600,
+    integration: 900,
+  });
+
+/** Folga antes da expiração para o cache de tela renovar a URL. */
+export const CACHE_SAFETY_MS = 60_000;
+
+type CallerData =
+  | { readonly kind: "user"; readonly userId: string }
+  | { readonly kind: "guest_guide"; readonly slug: string }
+  | {
+      readonly kind: "mcp";
+      readonly onBehalfOf: { readonly kind: "user"; readonly userId: string };
+    };
+
+declare const callerBrand: unique symbol;
+export type CallerContext = CallerData & { readonly [callerBrand]: true };
+
+/**
+ * Contextos criados pelo servidor → identidade registrada no momento da criação.
+ * Objetos fora deste mapa não são aceitos. A autorização lê SÓ a identidade registrada
+ * (cópia privada e congelada), nunca os campos do objeto entregue ao chamador.
+ */
+const trustedCallers = new WeakMap<object, CallerData>();
+
+/** Cópia profunda e congelada (inclusive `onBehalfOf`). */
+function snapshot(data: CallerData): CallerData {
+  switch (data.kind) {
+    case "user":
+      return Object.freeze({ kind: "user", userId: data.userId });
+    case "guest_guide":
+      return Object.freeze({ kind: "guest_guide", slug: data.slug });
+    case "mcp":
+      return Object.freeze({
+        kind: "mcp",
+        onBehalfOf: Object.freeze({ kind: "user", userId: data.onBehalfOf.userId }),
+      });
+  }
+}
+
+function trust(data: CallerData): CallerContext {
+  const handle = snapshot(data) as CallerContext;
+  trustedCallers.set(handle, snapshot(data));
+  return handle;
+}
+
+/** Identidade da sessão autenticada (equipe ou admin). Nunca use valor vindo do corpo da requisição. */
+export function callerFromSession(userId: string): CallerContext | null {
+  if (typeof userId !== "string" || userId.length === 0) return null;
+  return trust({ kind: "user", userId });
+}
+
+/** Hóspede no guia público: o slug vem da rota do servidor. */
+export function callerFromGuestGuide(slug: string): CallerContext | null {
+  if (typeof slug !== "string" || slug.length === 0) return null;
+  return trust({ kind: "guest_guide", slug });
+}
+
+/**
+ * Integração (MCP): `credentialUserId` é o usuário dono da credencial já validada pelo servidor.
+ * Qualquer `onBehalfOf` informado pelo chamador é ignorado por construção (não há parâmetro).
+ */
+export function callerFromMcpCredential(
+  credentialUserId: string | null | undefined,
+): CallerContext | null {
+  if (typeof credentialUserId !== "string" || credentialUserId.length === 0) return null;
+  return trust({ kind: "mcp", onBehalfOf: { kind: "user", userId: credentialUserId } });
+}
+
+export type PropertyImageRecord = {
+  id: string;
+  owner_id: string;
+  slug: string | null;
+  published: boolean | null;
+  hero_image_url: string | null;
+  gallery_images: unknown;
+  theme_images: unknown;
+};
+
+export type SignedUrlResult = { path: string; signedUrl: string | null };
+
+export type ImageResolverPorts = {
+  /** Origem exata de SUPABASE_URL (ex.: https://xyz.supabase.co). */
+  supabaseOrigin: string;
+  /** Lê o imóvel no servidor. Deve lançar em erro de leitura; `null` = não existe. */
+  loadProperty(propertyId: string): Promise<PropertyImageRecord | null>;
+  /** RPC user_can_access_property. Deve lançar em erro. */
+  userCanAccessProperty(userId: string, propertyId: string): Promise<boolean>;
+  /** RPC has_role(admin), consultada a cada chamada. Deve lançar em erro. */
+  hasAdminRole(userId: string): Promise<boolean>;
+  /** createSignedUrls do bucket property-images. Deve lançar em erro geral. */
+  createSignedUrls(paths: string[], ttlSeconds: number): Promise<SignedUrlResult[]>;
+  /** Relógio injetável (ms). */
+  now(): number;
+};
+
+export type ResolvedImage = {
+  url: string;
+  expiresAt: string | null;
+  kind: "signed" | "external" | "app_route";
+};
+
+export type ParsedReference =
+  | { kind: "storage"; path: string }
+  | { kind: "external"; url: string }
+  | { kind: "app_route"; url: string };
+
+const APP_PHOTO_ROUTE = "/api/public/place-photo";
+const STORAGE_PATH_RE = /^\/storage\/v1\/object\/(?:public|sign|authenticated)\/([^/]+)\/(.+)$/;
+// eslint-disable-next-line no-control-regex
+const CONTROL_RE = /[\u0000-\u001f\u007f]/;
+
+/** Valida e decodifica (uma vez) o caminho do objeto. */
+export function validateObjectPath(raw: string): string | null {
+  if (typeof raw !== "string" || raw.length === 0) return null;
+  if (new TextEncoder().encode(raw).length > MAX_PATH_BYTES) return null;
+  if (raw.includes("\\") || /%2f|%5c/i.test(raw)) return null;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  if (decoded.includes("%") || decoded.includes("\\") || CONTROL_RE.test(decoded)) return null;
+  if (new TextEncoder().encode(decoded).length > MAX_PATH_BYTES) return null;
+  const segments = decoded.split("/");
+  if (segments.some((s) => s === "" || s === "." || s === "..")) return null;
+  return decoded;
+}
+
+/** Classifica a referência. Não faz requisição de rede. */
+export function parseImageReference(ref: unknown, supabaseOrigin: string): ParsedReference | null {
+  if (typeof ref !== "string") return null;
+  const value = ref.trim();
+  if (value.length === 0 || value !== ref) return null;
+
+  if (value.startsWith("storage://")) {
+    const rest = value.slice("storage://".length);
+    if (rest.includes("?") || rest.includes("#")) return null;
+    const slash = rest.indexOf("/");
+    if (slash <= 0) return null;
+    if (rest.slice(0, slash) !== IMAGE_BUCKET) return null;
+    const path = validateObjectPath(rest.slice(slash + 1));
+    return path ? { kind: "storage", path } : null;
+  }
+
+  if (value.startsWith(APP_PHOTO_ROUTE + "?") || value === APP_PHOTO_ROUTE) {
+    return { kind: "app_route", url: value };
+  }
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  if (url.username !== "" || url.password !== "") return null;
+
+  // Caminho CRU (o parser de URL normaliza %2e%2e e "..": nunca usar url.pathname aqui).
+  if (!value.startsWith(url.origin + "/")) return null;
+  const rawPath = value.slice(url.origin.length).split(/[?#]/, 1)[0];
+  const storageMatch = STORAGE_PATH_RE.exec(rawPath);
+  if (url.origin === supabaseOrigin) {
+    if (!storageMatch || storageMatch[1] !== IMAGE_BUCKET) return null;
+    const path = validateObjectPath(storageMatch[2]);
+    // O token de uma URL `sign` antiga é descartado: nunca é prova de autorização.
+    return path ? { kind: "storage", path } : null;
+  }
+  // Host diferente imitando o storage: nunca tratado como interno nem repassado.
+  if (rawPath.includes("/storage/v1/object/") || url.pathname.includes("/storage/v1/object/"))
+    return null;
+  return { kind: "external", url: value };
+}
+
+function collectStrings(value: unknown, out: string[]): void {
+  if (typeof value === "string") out.push(value);
+  else if (Array.isArray(value)) value.forEach((v) => collectStrings(v, out));
+  else if (value && typeof value === "object")
+    Object.values(value as Record<string, unknown>).forEach((v) => collectStrings(v, out));
+}
+
+/** A referência está nas colunas de imagem do próprio imóvel? (compara pelo alvo classificado) */
+function referenceBelongsToProperty(
+  parsed: ParsedReference,
+  property: PropertyImageRecord,
+  origin: string,
+): boolean {
+  const values: string[] = [];
+  collectStrings(property.hero_image_url, values);
+  collectStrings(property.gallery_images, values);
+  collectStrings(property.theme_images, values);
+  for (const v of values) {
+    const p = parseImageReference(v, origin);
+    if (!p || p.kind !== parsed.kind) continue;
+    if (p.kind === "storage" && parsed.kind === "storage" && p.path === parsed.path) return true;
+    if (p.kind !== "storage" && parsed.kind !== "storage" && p.url === parsed.url) return true;
+  }
+  return false;
+}
+
+/** Identidade registrada pelo servidor para o contexto, ou null se o objeto não foi criado aqui. */
+function trustedIdentity(caller: unknown): CallerData | null {
+  if (typeof caller !== "object" || caller === null) return null;
+  return trustedCallers.get(caller) ?? null;
+}
+
+const SUPPORTED: ReadonlySet<ImageAudience> = new Set([
+  "team",
+  "admin_panel",
+  "public_guide",
+  "integration",
+]);
+
+/** Autoriza o chamador para o imóvel na audiência. Erro de RPC propaga (o chamador converte em null). */
+async function authorize(
+  audience: ImageAudience,
+  caller: CallerData,
+  property: PropertyImageRecord,
+  ports: ImageResolverPorts,
+): Promise<boolean> {
+  switch (audience) {
+    case "team": {
+      if (caller.kind !== "user") return false;
+      if (property.owner_id === caller.userId) return true;
+      return (await ports.userCanAccessProperty(caller.userId, property.id)) === true;
+    }
+    case "admin_panel": {
+      if (caller.kind !== "user") return false;
+      return (await ports.hasAdminRole(caller.userId)) === true;
+    }
+    case "public_guide": {
+      if (caller.kind !== "guest_guide") return false;
+      return (
+        property.published === true &&
+        typeof property.slug === "string" &&
+        property.slug === caller.slug
+      );
+    }
+    case "integration": {
+      if (caller.kind !== "mcp") return false;
+      const userId = caller.onBehalfOf.userId;
+      if (property.owner_id === userId) return true;
+      return (await ports.userCanAccessProperty(userId, property.id)) === true;
+    }
+    default:
+      return false;
+  }
+}
+
+export type ImageRequest = { propertyId: string; imageReference: unknown };
+
+type Pending = { index: number; path: string };
+
+/**
+ * Resolve um lote. Cada item é autorizado com o SEU propertyId; falha de um item não libera
+ * nem derruba outro; não há deduplicação de caminho entre imóveis.
+ */
+export async function resolvePropertyImages(
+  requests: ImageRequest[],
+  audience: ImageAudience,
+  caller: CallerContext,
+  ports: ImageResolverPorts,
+): Promise<(ResolvedImage | null)[]> {
+  const results: (ResolvedImage | null)[] = requests.map(() => null);
+  const identity = trustedIdentity(caller);
+  if (!SUPPORTED.has(audience) || identity === null) return results;
+  const ttl = IMAGE_TTL_SECONDS[audience as Exclude<ImageAudience, "og_image">];
+
+  const properties = new Map<string, Promise<PropertyImageRecord | null>>();
+  const authorizations = new Map<string, Promise<boolean>>();
+  const pending: Pending[] = [];
+
+  for (let index = 0; index < requests.length; index++) {
+    const req = requests[index];
+    try {
+      const parsed = parseImageReference(req?.imageReference, ports.supabaseOrigin);
+      if (!parsed || typeof req.propertyId !== "string" || req.propertyId.length === 0) continue;
+      if (!properties.has(req.propertyId))
+        properties.set(req.propertyId, ports.loadProperty(req.propertyId));
+      const property = await properties.get(req.propertyId)!;
+      if (!property || property.id !== req.propertyId) continue;
+      if (!authorizations.has(req.propertyId))
+        authorizations.set(req.propertyId, authorize(audience, identity, property, ports));
+      if (!(await authorizations.get(req.propertyId)!)) continue;
+      if (!referenceBelongsToProperty(parsed, property, ports.supabaseOrigin)) continue;
+      if (parsed.kind === "storage") {
+        if (parsed.path.split("/")[0] !== property.owner_id) continue;
+        pending.push({ index, path: parsed.path });
+      } else {
+        results[index] = { url: parsed.url, expiresAt: null, kind: parsed.kind };
+      }
+    } catch {
+      results[index] = null; // falha fechada só para este item
+    }
+  }
+
+  if (pending.length === 0) return results;
+  let signed: SignedUrlResult[];
+  const issuedAt = ports.now();
+  try {
+    signed = await ports.createSignedUrls(
+      pending.map((p) => p.path),
+      ttl,
+    );
+  } catch {
+    return results; // storage fora do ar: itens de storage ficam null
+  }
+  const expiresAt = new Date(issuedAt + ttl * 1000).toISOString();
+  pending.forEach((p, i) => {
+    const s = signed?.[i];
+    if (s && s.path === p.path && typeof s.signedUrl === "string" && s.signedUrl.length > 0) {
+      results[p.index] = { url: s.signedUrl, expiresAt, kind: "signed" };
+    }
+  });
+  return results;
+}
+
+/** Resolve uma imagem. `null` para não autorizado, inválido ou indisponível. */
+export async function resolvePropertyImage(
+  request: ImageRequest,
+  audience: ImageAudience,
+  caller: CallerContext,
+  ports: ImageResolverPorts,
+): Promise<ResolvedImage | null> {
+  const [result] = await resolvePropertyImages([request], audience, caller, ports);
+  return result ?? null;
+}
+
+/**
+ * Tempos de cache para a tela (react-query), sempre menores que a validade da URL.
+ * Função pura: nada é persistido.
+ */
+export function imageCacheTiming(
+  image: ResolvedImage | null,
+  now: number,
+): { staleTime: number; gcTime: number } {
+  if (!image || image.expiresAt === null) return { staleTime: 0, gcTime: 0 };
+  const left = Date.parse(image.expiresAt) - now - CACHE_SAFETY_MS;
+  const ms = Number.isFinite(left) && left > 0 ? left : 0;
+  return { staleTime: ms, gcTime: ms };
+}
