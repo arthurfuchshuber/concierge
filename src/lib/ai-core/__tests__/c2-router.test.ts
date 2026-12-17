@@ -178,16 +178,16 @@ describe("C.2 · B2.2: sinais de execução sem falso positivo (AJ-02)", () => {
   it("dependência comprovada: argumento posterior traz valor que veio do resultado anterior (+2)", () => {
     const t = new ExecutionTracker("danos do 105");
     t.recordRound([{ name: "listar_imoveis", args: {}, result: { itens: [{ propertyId: "3f1c2a9e-1111-4222-8333-944455556666", nome: "105" }] } }]);
-    t.recordRound([{ name: "reservas_do_imovel", args: { imovel: "3f1c2a9e-1111-4222-8333-944455556666" }, result: { codigo_reserva: "HMTCYXQAYE" } }]);
+    t.recordRound([{ name: "reservas_do_imovel", args: { imovel: "3f1c2a9e-1111-4222-8333-944455556666" }, result: { codigo_reserva: "HMTESTE007" } }]);
     const s = ev(t);
     expect(s.reasonCodes).toContain("dependencia");
     expect(s.sequencia).toBe(false);
   });
 
   it("valor que já estava na mensagem do usuário não prova dependência", () => {
-    const t = new ExecutionTracker("reserva HMTCYXQAYE");
-    t.recordRound([{ name: "listar_imoveis", args: {}, result: { codigo: "HMTCYXQAYE" } }]);
-    t.recordRound([{ name: "reservas_do_imovel", args: { codigo: "HMTCYXQAYE" }, result: {} }]);
+    const t = new ExecutionTracker("reserva HMTESTE007");
+    t.recordRound([{ name: "listar_imoveis", args: {}, result: { codigo: "HMTESTE007" } }]);
+    t.recordRound([{ name: "reservas_do_imovel", args: { codigo: "HMTESTE007" }, result: {} }]);
     expect(ev(t).reasonCodes).not.toContain("dependencia");
   });
 
@@ -221,10 +221,10 @@ describe("C.2 · B2.2: sinais de execução sem falso positivo (AJ-02)", () => {
   });
 
   it("identificadores: uuid, código de reserva, número com 4+ dígitos e campos *id", () => {
-    const v = identifierValues({ id: 7, propertyId: "abc12", nested: [{ texto: "reserva HMK55YBRJX no valor 12345" }], curto: 12 });
+    const v = identifierValues({ id: 7, propertyId: "abc12", nested: [{ texto: "reserva HMTESTE008 no valor 12345" }], curto: 12 });
     expect(v.has("7")).toBe(true);
     expect(v.has("abc12")).toBe(true);
-    expect(v.has("hmk55ybrjx")).toBe(true);
+    expect(v.has("hmteste008")).toBe(true);
     expect(v.has("12345")).toBe(true);
     expect(v.has("12")).toBe(false);
   });

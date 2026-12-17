@@ -66,7 +66,7 @@ describe("Reserva que chega depois da mensagem", () => {
   it("espera a reserva chegar (relê o banco) e devolve o código; desiste no limite", async () => {
     const sleep = vi.fn(async () => {});
     let n = 0;
-    expect(await waitForReservationCode(async () => (++n >= 3 ? "HMMAXCFSYA" : null), { sleep })).toBe("HMMAXCFSYA");
+    expect(await waitForReservationCode(async () => (++n >= 3 ? "HMTESTE009" : null), { sleep })).toBe("HMTESTE009");
     expect(sleep).toHaveBeenCalledTimes(3);
     const never = vi.fn(async () => null);
     expect(await waitForReservationCode(never, { sleep, maxMs: 10_000, stepMs: 2_500 })).toBeNull();

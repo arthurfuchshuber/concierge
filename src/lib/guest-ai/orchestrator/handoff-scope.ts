@@ -1,5 +1,5 @@
 /**
- * ESCOPO DO HANDOFF (diretiva do titular, 02/12/2026, caso Carolina Procath: "É 110w ou 220?" foi parar na equipe).
+ * ESCOPO DO HANDOFF (diretiva do titular, 02/12/2026, caso Carolina Exemplo: "É 110w ou 220?" foi parar na equipe).
  *
  * A IA do hóspede é 100% autônoma para dúvidas da acomodação, da estadia e da cidade: comodidade, detalhe do
  * imóvel, voltagem, eletrodoméstico, horário, distância, conhecimento geral e busca externa são resolvidos por ela.
