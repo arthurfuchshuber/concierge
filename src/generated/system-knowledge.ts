@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T03:21:49.709Z";
+export const GENERATED_AT = "2026-12-17T03:57:36.017Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -607,6 +607,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/dashboard.functions.ts",
     "audience": [],
     "content_hash": "1d55e9a1a9530b8f795f100ead60fc4d"
+  },
+  {
+    "doc_key": "rule:ALTERATION_STATES",
+    "kind": "rule",
+    "title": "Regra — ALTERATION_STATES",
+    "content": "M7.5.7 · subtema 2 · A4 (DATE-CHANGE-GOVERNANCE, 17/12/2026) — estado do PEDIDO DE ALTERAÇÃO feito na plataforma\npara a reserva da conversa (código PURO: nada de banco, rede ou relógio).\n\nContrato aprovado pelo GPT (parecer do diagnóstico A4, 17/12):\n - vínculo SÓ por `bms.booking_id` = `external_uid` da reserva da conversa (nunca hóspede, nome ou imóvel);\n - vale só o pedido MAIS RECENTE (first_seen_at; empate desfeito pelo id do evento, determinístico); pedidos nunca\n se misturam; o mesmo evento reprocessado conta uma vez (id);\n - `alteracao_aplicada` exige as DUAS provas: revisão da MESMA reserva depois do pedido escolhido E datas atuais\n iguais às propostas; uma prova sozinha ⇒ `estado_indeterminado` (nunca aplicada, nunca recusada);\n - sem revisão e com datas diferentes: estadia não encerrada ⇒ `pedido_na_plataforma`; encerrada (saída oficial,\n fuso do imóvel) ⇒ `estado_indeterminado`; término não comprovado ⇒ `estado_indeterminado`;\n - reserva cancelada ⇒ `estado_indeterminado` com motivo `reserva_cancelada` (prevalece);\n - NÃO existe estado \"recusada\": não há fonte explícita de recusa;\n - a ocupação proposta nunca é apresentada como atual;\n - falha de leitura ⇒ `indisponivel` (o carregador devolve), nunca `nenhum_pedido`.\nO fato é CONTEXTO: não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo).",
+    "source_path": "src/lib/guest-ai/reservation-alteration.ts",
+    "audience": [],
+    "content_hash": "ab83709c62ebc1f0dfbd05742a5691a3"
   },
   {
     "doc_key": "rule:alterationRequestNote",
@@ -3019,6 +3028,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
     "audience": [],
     "content_hash": "b97326f9d33d97e10d5566fc11a2dc74"
+  },
+  {
+    "doc_key": "rule:fetchReservationAlteration",
+    "kind": "rule",
+    "title": "Regra — fetchReservationAlteration",
+    "content": "`null` = não se aplica (sem reserva, reserva de outro imóvel, reserva sem id da plataforma ou estado inválido).\n`stayEnded`: a saída oficial (fuso do imóvel) já passou; `null` = não comprovado.",
+    "source_path": "src/lib/guest-ai/data/reservation-alteration.server.ts",
+    "audience": [],
+    "content_hash": "a8394f5ff2b04e3212e65cdaddf6a6e2"
   },
   {
     "doc_key": "rule:fetchThreadRawMeta",
@@ -6558,6 +6576,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3cddfa35c845cc78f6d619af13008426"
   },
   {
+    "doc_key": "rule:reservationAlterationFactValue",
+    "kind": "rule",
+    "title": "Regra — reservationAlterationFactValue",
+    "content": "Valor do fato `ctx:alteracao_reserva` (sem ids). Nunca diz que a alteração é possível: a regra da casa continua\nvalendo (Pilar 4.5) e só o anfitrião decide, na plataforma.",
+    "source_path": "src/lib/guest-ai/reservation-alteration.ts",
+    "audience": [],
+    "content_hash": "34f90a16f9c06991f8643c8d00ac2ba8"
+  },
+  {
     "doc_key": "rule:ReservationFactSource",
     "kind": "rule",
     "title": "Regra — ReservationFactSource",
@@ -9780,7 +9807,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:5940",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6028",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -9789,7 +9816,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6461",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6549",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -9798,7 +9825,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6804",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6892",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -9807,7 +9834,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7058",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7146",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -9816,7 +9843,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7301",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7389",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -9834,7 +9861,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:4757",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:5078",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
@@ -10102,6 +10129,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/property-origin.server.ts",
     "audience": [],
     "content_hash": "598424b589dc52f552d3002a7939fa2a"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/data/reservation-alteration.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em reservation-alteration.server.ts",
+    "content": "M7.5.7 · subtema 2 · A4 (17/12/2026) — leitura dos pedidos de alteração feitos na plataforma para a reserva da\nconversa (somente leitura; a regra é o código puro `reservation-alteration.ts`).\n\nFonte: `channex_raw_records`. Pedido = `webhook:alteration_request` (datas e ocupação PROPOSTAS em\n`payload.payload.bms`); revisão = `webhook:booking` / `webhook:booking_modification` (`payload.payload.booking_id`).\nVínculo SÓ por `bms.booking_id` = `property_reservations.external_uid` da reserva do turno validado (mesmo imóvel).\nProjeção mínima por caminho JSON (nunca o `bms` inteiro, nunca nome, telefone ou valor). Leitura que falha ou chega\nao teto ⇒ `unavailable` (nunca \"nenhum pedido\"). Nenhuma escrita.",
+    "source_path": "src/lib/guest-ai/data/reservation-alteration.server.ts",
+    "audience": [],
+    "content_hash": "670786d049575af6854b0cdd87067da8"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/reservation-facts.ts:0",
@@ -10932,7 +10968,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c2684820509242c9163b7594b457b3df"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:12883",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12768",
+    "kind": "rule",
+    "title": "Regra em types.ts",
+    "content": "M7.5.7.2 A4 (17/12/2026): estado do pedido de alteração feito na plataforma para ESTA reserva (só pelo id da\nreserva na plataforma). Ausente = não se aplica; `unavailable` = leitura falhou (nunca \"nenhum pedido\").\nContexto: não autoriza nem diz que alterar é possível (Pilar 4.5).",
+    "source_path": "src/lib/guest-ai/types.ts",
+    "audience": [],
+    "content_hash": "76b379f774605114d737683c5f436a53"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13295",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
