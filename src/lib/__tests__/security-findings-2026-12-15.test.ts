@@ -203,7 +203,8 @@ describe("security pass 6 (16/12/2026)", () => {
     const fn = src.slice(src.indexOf("export const resendAllPendingInvites"), src.indexOf("export const removeTeamMember"));
     expect(src).toContain("const RESEND_COOLDOWN_MS = 60 * 60_000;");
     expect(src).toContain("const RESEND_ALL_MAX = 50;");
-    expect(fn).toContain("due.slice(0, RESEND_ALL_MAX)");
+    expect(fn).toContain("due.slice(0, Math.min(RESEND_ALL_MAX, left))");
+    expect(fn).toContain("assertInviteSendQuota(ownerId)");
     expect(fn.indexOf("RESEND_COOLDOWN_MS")).toBeLessThan(fn.indexOf("sendAccountInviteEmail("));
   });
 });

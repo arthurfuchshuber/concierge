@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mustChangePasswordFromAuthHeader, PASSWORD_CHANGE_REQUIRED_MESSAGE } from "@/lib/password-change-gate";
 
 /**
  * Cadastro do token da Focus SEM interface (ordem do proprietário, 14/11/2026: front fechado por enquanto).
@@ -16,6 +17,11 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 export async function handleSaveConnection(request: Request, deps: ConnectionEndpointDeps): Promise<Response> {
   const auth = request.headers.get("authorization") ?? "";
   if (!auth.startsWith("Bearer ")) return json(401, { error: "unauthorized" });
+  // Fase 49: rotas de API não passam pelo `requirePasswordChanged` das server functions; quem ainda está com a
+  // senha provisória não grava conexão fiscal. O gate só NEGA; o token forjado cai na validação real logo abaixo.
+  if (mustChangePasswordFromAuthHeader(auth)) {
+    return json(403, { error: "password_change_required", message: PASSWORD_CHANGE_REQUIRED_MESSAGE });
+  }
   const userId = await deps.userIdFromBearer(auth.slice(7).trim()).catch(() => null);
   if (!userId) return json(401, { error: "unauthorized" });
   let body: z.infer<typeof Body>;

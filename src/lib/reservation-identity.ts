@@ -17,6 +17,8 @@ export type ReservationIdentitySource = {
   /** Colunas financeiras nativas (o webhook regrava a cada alteração da reserva): têm prioridade sobre o texto das notas. */
   net_total?: number | string | null;
   cohost_payout?: number | string | null;
+  /** ESTIMATIVA da parte do coanfitrião (17/12/2026), só quando a plataforma ainda não informou a divisão. */
+  cohost_payout_estimate?: number | string | null;
   cleaning_fee?: number | string | null;
   listing_base_price?: number | string | null;
   channel_host_fee?: number | string | null;
@@ -36,7 +38,7 @@ export type ReservationIdentity = {
   /** Mensagem/observação que o hóspede deixou na reserva (só leitura). */
   guestMessage: string | null;
   /** Dados informados pela plataforma no campo de notas ("Rótulo: valor"), já em português e sem os vazios (N/A). */
-  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }>;
+  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info"; hint?: string }>;
 };
 
 const CODE_RE = /^[A-Z0-9]{6,14}$/;
@@ -133,7 +135,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   // Notas da reserva: a plataforma grava texto livre do hóspede e/ou linhas "Rótulo: valor" (valores da reserva).
   // As linhas viram campos (rótulo + valor) e só entram os preenchidos; o resto é a mensagem. Texto mascarado (***) fica de fora.
   const notesRaw = [str(raw["notes"]), str(raw["raw_message"]), str(rawAttrs["notes"])].filter((t): t is string => !!t && !t.includes("***"));
-  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }> = [];
+  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info"; hint?: string }> = [];
   // Valores em dinheiro no formato do sistema (R$ 1.137,60), na moeda da reserva quando ela vem no payload.
   const currency = (str(raw["currency"]) ?? str(rawAttrs["currency"]) ?? "BRL").toUpperCase();
   const money = (v: string): string => {
@@ -206,7 +208,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   }, null);
   const pos = (n: number | null): n is number => n != null && n > 0;
   const cohost = col(r.cohost_payout) ?? fromNotes(COHOST_KEY);
-  // Repasse Líquido Total = SOMA de todos os repasses (anfitrião + coanfitrião), regra do titular (16/12/2026).
+  // Repasse Total = SOMA de todos os repasses (anfitrião + coanfitrião), regra do titular (16/12/2026).
   // Linha gravada antes da correção de `richReservationFields` pode ter só a parte do anfitrião em `net_total`
   // (o Airbnb já notificou o repasse e a Channex trocou `amount` pela parte dele): as notas ou o
   // `meta.paid_out_amount` do payload denunciam isso, e aí vale o consolidado.
@@ -227,7 +229,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   const channelFee = col(r.channel_host_fee);
   const taxes = payloadNum("pass_through_tax_amount") ?? payloadNum("airbnb_collected_tax_amount") ?? roomTaxes;
   // Quadrante financeiro (titular, 14/12/2026): SÓ campos de certeza absoluta da Channex, nesta ordem, e linha com valor zero fica oculta.
-  // Estilo DRE: só o VALOR muda de cor: verde "+" entradas, vermelho "−" deduções e azul (sem sinal) para Repasse Líquido Total e Repasse do Coanfitrião.
+  // Estilo DRE: só o VALOR muda de cor: verde "+" entradas, vermelho "−" deduções e azul (sem sinal) para Repasse do Anfitrião e do Coanfitrião; o Repasse Total fecha em verde "+".
   const plus = (n: number) => `+ ${money(n.toFixed(2))}`;
   const minus = (n: number) => `− ${money(n.toFixed(2))}`;
   const grossDays = col(r.listing_base_price) ?? fromNotes(BASE_KEY);
@@ -242,14 +244,28 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   if (pos(channelFee)) platformDetails.push({ label: `Comissão do ${channelName}`, value: minus(channelFee), tone: "neg" });
   if (pos(taxes)) platformDetails.push({ label: "Impostos ou Retenções", value: minus(taxes), tone: "neg" });
   if (pos(total)) {
-    platformDetails.push({ label: "Repasse Líquido Total", value: money(total.toFixed(2)), tone: "info" });
     if (pos(cohost) && cohost < total) {
-      // Anfitrião + Coanfitrião fecham no Repasse Líquido Total.
+      // Anfitrião + Coanfitrião fecham no Repasse Total (linha logo abaixo).
       const host = Math.round((total - cohost) * 100) / 100;
       platformDetails.push({ label: "Repasse do Anfitrião", value: money(host.toFixed(2)), tone: "info" });
       platformDetails.push({ label: "Repasse do Coanfitrião", value: money(cohost.toFixed(2)), tone: "info" });
+    } else if (cohost == null && !cancelled) {
+      // DIVISÃO ESTIMADA (decisão do titular, 17/12/2026): sem divisão do Airbnb, o banco estima pela última divisão real
+      // do anúncio (sem nenhuma, 100% anfitrião). As ETIQUETAS ficam as mesmas (titular: nunca trocar por "Estimativa");
+      // a marcação é só o "i" ao lado do valor, e some quando o valor real chega.
+      const est = col(r.cohost_payout_estimate);
+      if (est === 0) {
+        platformDetails.push({ label: "Repasse do Anfitrião", value: money(total.toFixed(2)), tone: "info", hint: ESTIMATE_HINT_NO_RECORD });
+      } else if (pos(est) && est < total) {
+        const host = Math.round((total - est) * 100) / 100;
+        platformDetails.push({ label: "Repasse do Anfitrião", value: money(host.toFixed(2)), tone: "info", hint: ESTIMATE_HINT });
+        platformDetails.push({ label: "Repasse do Coanfitrião", value: money(est.toFixed(2)), tone: "info", hint: ESTIMATE_HINT });
+      }
     }
   }
+  // Fase 49 (titular, 17/12/2026): "Repasse Total" (= anfitrião + coanfitrião, regra de 16/12 inalterada) fecha o DRE,
+  // em verde com "+", DEPOIS das parcelas de Anfitrião e Coanfitrião.
+  if (pos(total)) platformDetails.push({ label: "Repasse Total", value: plus(total), tone: "pos" });
   // A linha "Repasse" (abaixo da linha de hóspedes) é o mesmo total e abre este quadrante.
   if (total != null) platformDetails.push({ label: cancelled ? "Repasse por cancelamento" : "Repasse", value: money(total.toFixed(2)) });
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
@@ -271,8 +287,14 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   };
 }
 
+/** Balões do "i" das divisões estimadas (17/12/2026): linguagem simples, sem termo técnico. */
+export const ESTIMATE_HINT =
+  "Valor estimado pela divisão da última reserva deste anúncio. Será substituído pelo valor do Airbnb quando ele informar.";
+export const ESTIMATE_HINT_NO_RECORD =
+  "Este anúncio ainda não tem divisão registrada. Será substituído pelo valor do Airbnb quando ele informar.";
+
 /** Colunas extras a selecionar em `property_reservations` para o resolvedor. */
 // As colunas nativas `occupancy` e `ota_name` (preenchidas pela sincronização) NÃO podem ser apelidadas aqui:
 // um apelido com o mesmo nome as encobria com um caminho do payload que a API não preenche.
 export const RESERVATION_IDENTITY_COLUMNS =
-  "source, guest_contacts, occupancy, ota_name, raw_payload, net_total, cohost_payout, cleaning_fee, channel_host_fee, listing_base_price";
+  "source, guest_contacts, occupancy, ota_name, raw_payload, net_total, cohost_payout, cohost_payout_estimate, cleaning_fee, channel_host_fee, listing_base_price";

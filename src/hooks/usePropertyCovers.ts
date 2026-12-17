@@ -6,6 +6,7 @@ import {
   CoverRenewal,
   newRenewalState,
   usableCover,
+  usableCoverSet,
   type RenewalState,
   type CoverImage,
   type CoverRow,
@@ -36,7 +37,8 @@ function stateFor(key: string, identityPrefix: string): RenewalState {
  * A capa nunca bloqueia a operação. Falha localizada de um imóvel ou vencimento = `null` (marcador de lugar).
  * Falha GLOBAL do lote é erro da consulta: o agendador tenta de novo com 30 s de intervalo e teto de 5.
  */
-export function usePropertyCovers(propertyIds: readonly string[]): Map<string, CoverImage | null> {
+/** Consulta, renovação e isolamento COMPARTILHADOS pelos dois hooks (uma única implementação). */
+function useCoverRows(propertyIds: readonly string[]): CoverRow[] {
   const qc = useQueryClient();
   const fn = useServerFn(getPropertyCovers);
   const userId = currentAuthUserIdSync() ?? "anon";
@@ -104,10 +106,26 @@ export function usePropertyCovers(propertyIds: readonly string[]): Map<string, C
     };
   }, [qc, key, keyId, ids, userId, accountId]);
 
+  // Linhas de outra identidade (ou de outros ids) nunca saem do hook, nem por uma renderização.
+  return useMemo(() => (state.keyId === keyId ? state.rows : []), [state, keyId]);
+}
+
+export function usePropertyCovers(propertyIds: readonly string[]): Map<string, CoverImage | null> {
+  const rows = useCoverRows(propertyIds);
   return useMemo(() => {
     const now = Date.now();
-    // Linhas de outra identidade (ou de outros ids) nunca saem do hook, nem por uma renderização.
-    const rows = state.keyId === keyId ? state.rows : [];
     return new Map(rows.map((r) => [r.propertyId, usableCover(r.cover, now)]));
-  }, [state, keyId]);
+  }, [rows]);
+}
+
+/**
+ * Fotos de reserva (regra de 05/10/2026): principal + alternativas ainda válidas, na ordem. A tela tenta uma a
+ * uma (`CoverImage`). Mesma consulta, renovação e isolamento do `usePropertyCovers`; só em memória.
+ */
+export function usePropertyCoverSets(propertyIds: readonly string[]): Map<string, CoverImage[]> {
+  const rows = useCoverRows(propertyIds);
+  return useMemo(() => {
+    const now = Date.now();
+    return new Map(rows.map((r) => [r.propertyId, usableCoverSet(r, now)]));
+  }, [rows]);
 }

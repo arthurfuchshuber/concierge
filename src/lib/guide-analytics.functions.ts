@@ -3,10 +3,15 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const EventInput = z.object({
+/** Seção do guia: nomes internos ("checkin-lido", "senhas:wifi", "explorar/restaurantes"); nada de marcação. */
+const SECTION_RE = /^[\p{L}\p{N}_][\p{L}\p{N}:_./-]{0,39}$/u;
+/** Sessão anônima do guia ("anon-…", uuid): só letras, números, hífen e sublinhado. */
+const SESSION_RE = /^[A-Za-z0-9_-]{8,80}$/;
+
+export const GuideEventInput = z.object({
   slug: z.string().regex(/^[a-z0-9-]{1,64}$/),
-  section: z.string().min(1).max(40),
-  sessionId: z.string().min(8).max(80),
+  section: z.string().min(1).max(40).regex(SECTION_RE),
+  sessionId: z.string().min(8).max(80).regex(SESSION_RE),
   guestName: z.string().max(120).optional().nullable(),
   guestPhone: z.string().max(40).optional().nullable(),
   pagePath: z.string().max(200).optional().nullable(),
@@ -14,9 +19,14 @@ const EventInput = z.object({
 });
 
 export const trackGuideEvent = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) => EventInput.parse(i))
+  .inputValidator((i: unknown) => GuideEventInput.parse(i))
   .handler(async ({ data }) => {
     try {
+      // Fase 49 (lov_finding_6c901e3f9c4170d6): no máximo 30 eventos por minuto por IP; o excedente é descartado em
+      // silêncio (a navegação do hóspede nunca espera nem falha por causa da estatística).
+      const { allowPublicRate, clientIpFrom } = await import("@/lib/public-rate-limit.server");
+      const { getRequest } = await import("@tanstack/react-start/server");
+      if (!allowPublicRate(`track-event:${clientIpFrom(getRequest())}`, 30, 60_000)) return { ok: true };
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: prop } = await supabaseAdmin
         .from("properties")

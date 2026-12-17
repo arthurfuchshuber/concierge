@@ -1419,15 +1419,15 @@ describe("tudo que a conta permite: documentos, contratos, cadastros, atendiment
   });
 });
 
-describe("repasses: destino e divisão anfitrião/coanfitrião, só do que a Channex guardou", () => {
+describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex guardou e da estimativa marcada", () => {
   const HOST = "Anfitrião Sigma";
   const base = { id: "x", property_id: P1, status: "confirmed" };
 
   it("divisão conhecida: anfitrião + coanfitrião fecham com o repasse líquido total", () => {
     const p = projectPayout({ ...base, net_total: 449.84, cohost_payout: 203.56 }, HOST, null);
     expect(p.recipients).toEqual([
-      { role: "host", label: HOST, amount: 246.28, percent: 54.75, destination_label: null },
-      { role: "cohost", label: null, amount: 203.56, percent: 45.25, destination_label: null },
+      { role: "host", label: HOST, amount: 246.28, percent: 54.75, destination_label: null, estimated: false },
+      { role: "cohost", label: null, amount: 203.56, percent: 45.25, destination_label: null, estimated: false },
     ]);
     expect(p.recipients.reduce((s, r) => s + (r.amount ?? 0), 0)).toBeCloseTo(449.84, 2);
     expect(p.amounts_reconciled).toBe(true);
@@ -1435,7 +1435,7 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, só do que a Cha
 
   it("coanfitrião zero: tudo para o anfitrião", () => {
     const p = projectPayout({ ...base, net_total: 700, cohost_payout: 0 }, HOST, null);
-    expect(p.recipients).toEqual([{ role: "host", label: HOST, amount: 700, percent: 100, destination_label: null }]);
+    expect(p.recipients).toEqual([{ role: "host", label: HOST, amount: 700, percent: 100, destination_label: null, estimated: false }]);
     expect(p.amounts_reconciled).toBe(true);
   });
 
@@ -1447,11 +1447,34 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, só do que a Cha
     }
   });
 
+  it("estimativa (decisão do titular, 17/12): sem divisão real, usa a estimativa do banco, sempre marcada e separada", () => {
+    const basis = { rule: "limpeza_mais_pct", pct: 23, base_reservation_id: "r-base" };
+    const p = projectPayout({ ...base, net_total: 1000, cohost_payout: null, cohost_payout_estimate: 307, cohost_estimate_basis: basis }, HOST, null);
+    expect(p.split_source).toBe("estimate");
+    expect(p.estimate_basis).toEqual({ rule: "limpeza_mais_pct", percent: 23, base_reservation_id: "r-base" });
+    expect(p.recipients).toEqual([
+      { role: "host", label: HOST, amount: 693, percent: 69.3, destination_label: null, estimated: true },
+      { role: "cohost", label: null, amount: 307, percent: 30.7, destination_label: null, estimated: true },
+    ]);
+    expect(p.amounts_reconciled).toBe(true);
+    // Anúncio sem nenhuma divisão registrada: 100% anfitrião, também estimado.
+    const unico = projectPayout({ ...base, net_total: 500, cohost_payout_estimate: 0, cohost_estimate_basis: { rule: "sem_registro_100_anfitriao", pct: 0, base_reservation_id: null } }, HOST, null);
+    expect(unico.recipients).toEqual([{ role: "host", label: HOST, amount: 500, percent: 100, destination_label: null, estimated: true }]);
+    expect(unico.estimate_basis).toEqual({ rule: "sem_registro_100_anfitriao", percent: 0, base_reservation_id: null });
+    // A divisão real sempre vence a estimativa.
+    const real = projectPayout({ ...base, net_total: 1000, cohost_payout: 250, cohost_payout_estimate: 307 }, HOST, null);
+    expect(real.split_source).toBe("platform");
+    expect(real.estimate_basis).toBeNull();
+    expect(real.recipients.map((r) => [r.amount, r.estimated])).toEqual([[750, false], [250, false]]);
+    // Sem nada: desconhecida.
+    expect(projectPayout({ ...base, net_total: 700 }, HOST, null)).toMatchObject({ split_source: "unknown", estimate_basis: null, recipients: [] });
+  });
+
   it("quando não fecha, não força a conta: devolve só o que está gravado", () => {
     const p = projectPayout({ ...base, net_total: 100, cohost_payout: 150 }, HOST, null);
     expect(p.recipients).toEqual([
-      { role: "host", label: HOST, amount: null, percent: null, destination_label: null },
-      { role: "cohost", label: null, amount: 150, percent: null, destination_label: null },
+      { role: "host", label: HOST, amount: null, percent: null, destination_label: null, estimated: false },
+      { role: "cohost", label: null, amount: 150, percent: null, destination_label: null, estimated: false },
     ]);
     expect(p.amounts_reconciled).toBe(false);
   });
@@ -1484,6 +1507,7 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, só do que a Cha
         { id: "p3", property_id: P2, source: "channex", status: "confirmed", checkin_date: "2026-12-06", checkout_date: "2026-12-08", guest_contacts: {}, net_total: 200, cohost_payout: null },
         { id: "p4", property_id: P2, source: "channex", status: "confirmed", checkin_date: "2026-12-07", checkout_date: "2026-12-08", guest_contacts: {}, net_total: null },
         { id: "p5", property_id: P1, source: "channex", status: "cancelled", checkin_date: "2026-12-08", checkout_date: "2026-12-09", guest_contacts: {}, net_total: 999 },
+        { id: "p7", property_id: P2, source: "channex", status: "confirmed", checkin_date: "2026-12-09", checkout_date: "2026-12-10", guest_contacts: {}, net_total: 400, cohost_payout: null, cohost_payout_estimate: 100, cohost_estimate_basis: { rule: "pct_com_limpeza", pct: 25, base_reservation_id: "p-base" } },
         { id: "p6", property_id: P1, source: "channex", status: "confirmed", checkin_date: "2027-03-01", checkout_date: "2027-03-02", guest_contacts: {}, net_total: 888 },
         { id: "p9", property_id: P_OTHER, source: "channex", status: "confirmed", checkin_date: "2026-12-02", checkout_date: "2026-12-03", guest_contacts: {}, net_total: 5000, cohost_payout: 0 },
       ],
@@ -1517,13 +1541,19 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, só do que a Cha
   it("resumo: agrupa por destino e por papel, só reservas confirmadas com check-in no período e dos imóveis da chave", async () => {
     const db = await payoutDb(generateApiKey(), []);
     const out = await readPayoutSummary(db, OWNER, [P1, P2], { from: "2026-12-01", to: "2026-12-31" });
-    expect(out.data).toEqual([{ destination_type: "unknown", destination_label: null, reservations: 3, total_amount: 949.84 }]);
+    expect(out.data).toEqual([{ destination_type: "unknown", destination_label: null, reservations: 4, total_amount: 1349.84 }]);
     expect(out.by_role).toEqual([
       { role: "host", reservations: 2, total_amount: 546.28 },
       { role: "cohost", reservations: 1, total_amount: 203.56 },
     ]);
     expect(out.reservations_without_amount).toBe(1);
     expect(out.reservations_without_split).toBe(1);
+    // Estimativas somam à parte, nunca no total real por papel.
+    expect(out.by_role_estimated).toEqual([
+      { role: "host", reservations: 1, total_amount: 300 },
+      { role: "cohost", reservations: 1, total_amount: 100 },
+    ]);
+    expect(out.reservations_with_estimated_split).toBe(1);
     expect(await readPayoutSummary(db, OWNER, [], { from: "2026-12-01", to: "2026-12-31" })).toMatchObject({ data: [], reservations_without_amount: 0 });
   });
 
@@ -1550,7 +1580,7 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, só do que a Cha
     expect(ok.headers.get("Cache-Control")).toContain("no-store");
     const body = (await ok.json()) as { range: unknown; data: Array<{ total_amount: number }> };
     expect(body.range).toEqual({ from: "2026-12-01", to: "2026-12-31" });
-    expect(body.data[0]?.total_amount).toBe(949.84);
+    expect(body.data[0]?.total_amount).toBe(1349.84);
 
     const noFinance = generateApiKey();
     const denied = await route(await payoutDb(noFinance, ["reservations:read"])).GET({ request: req(noFinance, path, "2.2.2.2") });
