@@ -1540,7 +1540,7 @@ describe("M7.6.4-F1 · monetary_unauthorized no orquestrador real (generate.serv
       ...base,
       async complete(req: ProviderRequest) {
         prompts.push(JSON.stringify(req));
-        return base.complete(req as never);
+        return (base as unknown as { complete: (r: unknown) => Promise<ProviderOutcome> }).complete(req);
       },
     };
     const traces: GenerationTrace[] = [];
