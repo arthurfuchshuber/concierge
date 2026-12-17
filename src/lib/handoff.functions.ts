@@ -1664,6 +1664,9 @@ export const runCountPendingHandoffs = createServerOnlyFn(async (data: ReturnTyp
         userId,
         data.accountOwnerId,
       );
+      const { assertFeature } = await import("@/lib/plan-guard.server");
+      await assertFeature(supabase, userId, "humanHandoff", { ownerId: accountId });
+      await requireMemberPermission(supabase, userId, accountId, "chat_view");
       const { data: scopedProps } = await supabase
         .from("properties")
         .select("id")
