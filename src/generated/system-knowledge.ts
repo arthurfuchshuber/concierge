@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T18:10:07.240Z";
+export const GENERATED_AT = "2026-12-17T18:25:27.655Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11866,6 +11866,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/property-covers.server.ts",
     "audience": [],
     "content_hash": "b6d53badc8e522aecaef4546620b5ef3"
+  },
+  {
+    "doc_key": "rule:src/lib/images/property-covers.server.ts:1923",
+    "kind": "rule",
+    "title": "Regra em property-covers.server.ts",
+    "content": "Limite de frequência NO SERVIDOR da audiência admin_audit, por administrador + conta auditada.\nObrigatório: sem esta porta, o pedido de admin_audit é negado (fail-closed). Excedido = capas nulas,\nsem assinar URL e sem gravar auditoria.",
+    "source_path": "src/lib/images/property-covers.server.ts",
+    "audience": [],
+    "content_hash": "4db422083c4a9b106f80be04ec9ba04c"
   },
   {
     "doc_key": "rule:src/lib/images/property-image-ports.server.ts:0",
