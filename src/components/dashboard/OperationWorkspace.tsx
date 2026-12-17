@@ -213,6 +213,7 @@ import {
   upsertArrivalStatus,
   updateGuestStayDates,
   updateGuestArrivalTime,
+  listStayDateEditablePropertyIds,
   revertArrival,
   listConcludedArrivals,
   markNoShow,
@@ -720,6 +721,15 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
   const qc = useQueryClient();
   const { impersonation } = useImpersonation();
   const activeOwnerId = impersonation?.userId ?? null;
+  // H3-c S3 (D-H3-5): corrigir as datas oficiais do guia é gestão (`operation_edit`). A tela só mostra
+  // "Usar Airbnb" nos imóveis em que o servidor aceitaria; sem resposta, não mostra (falha fechada).
+  const stayDatesEditableFn = useServerFn(listStayDateEditablePropertyIds);
+  const stayDatesEditableQ = useQuery({
+    queryKey: ["stay-dates-editable", activeOwnerId],
+    queryFn: () => stayDatesEditableFn({ data: { ownerId: activeOwnerId } }),
+    staleTime: 60_000,
+  });
+  const stayDatesEditableIds = new Set(stayDatesEditableQ.data?.propertyIds ?? []);
 
   const concludedFn = useServerFn(listConcludedArrivals);
   const noShowFn = useServerFn(listNoShowArrivals);
@@ -2953,6 +2963,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
           upsert.mutate({ ...statusTarget(row), kind: colKind, note: prev });
         });
       },
+      canEditDatesFor: (propertyId: string) => stayDatesEditableIds.has(propertyId),
       onEditDates: (row: ArrivalRow, dates: { checkinDate?: string; checkoutDate?: string | null }) => {
         const prev = { checkinDate: row.guestCheckin, checkoutDate: row.guestCheckout ?? null };
         setBusyRowId(row.logId);
@@ -9097,6 +9108,7 @@ function ArrivalGroup({
   onAlignTime,
   onNote,
   onEditDates,
+  canEditDatesFor,
   onEditTime,
   getPrediction,
   onEditPredictedDate,
@@ -9123,6 +9135,8 @@ function ArrivalGroup({
   onAlignTime: (r: ArrivalRow) => void;
   onNote: (r: ArrivalRow, note: string | null) => void;
   onEditDates: (r: ArrivalRow, dates: { checkinDate?: string; checkoutDate?: string | null }) => void;
+  /** H3-c S3: imóveis em que a pessoa pode corrigir as datas oficiais (sem isso, o controle some). */
+  canEditDatesFor?: (propertyId: string) => boolean;
   onEditTime: (r: ArrivalRow, time: string | null) => void;
   getPrediction?: (r: ArrivalRow) => CardPrediction | null;
   onEditPredictedDate?: (r: ArrivalRow, date: string | null) => void;
@@ -9203,6 +9217,7 @@ function ArrivalGroup({
       onAlignTime={onAlignTime}
       onNote={onNote}
       onEditDates={onEditDates}
+      canEditDates={canEditDatesFor ? canEditDatesFor(r.propertyId) : false}
       onEditTime={onEditTime}
       prediction={getPrediction ? getPrediction(r) : null}
       onEditPredictedDate={onEditPredictedDate}
@@ -9245,6 +9260,7 @@ function ArrivalCard({
   onAlignTime,
   onNote,
   onEditDates,
+  canEditDates = false,
   onEditTime,
   prediction,
   onEditPredictedDate,
@@ -9269,6 +9285,8 @@ function ArrivalCard({
   onAlignTime: (r: ArrivalRow) => void;
   onNote: (r: ArrivalRow, note: string | null) => void;
   onEditDates: (r: ArrivalRow, dates: { checkinDate?: string; checkoutDate?: string | null }) => void;
+  /** H3-c S3: só quem tem `operation_edit` no imóvel vê "Usar Airbnb" (o servidor revalida). */
+  canEditDates?: boolean;
   onEditTime: (r: ArrivalRow, time: string | null) => void;
   /** A previsão que este card exibe/edita — ver CardPrediction. */
   prediction?: CardPrediction | null;
@@ -10265,19 +10283,21 @@ function ArrivalCard({
                     Informada: <RelPeriod checkin={row.guestCheckin} checkout={row.guestCheckout} layout="inline" /> · Correta:{" "}
                     <RelPeriod checkin={iIn} checkout={iOut} layout="inline" />
                   </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      onEditDates(row, {
-                        checkinDate: iIn,
-                        ...(iOut ? { checkoutDate: iOut } : {}),
-                      })
-                    }
-                    className="ml-auto rounded-md border border-warning/40 px-2 py-0.5 font-semibold hover:bg-warning/20 disabled:opacity-50"
-                  >
-                    Usar Airbnb
-                  </button>
+                  {canEditDates && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        onEditDates(row, {
+                          checkinDate: iIn,
+                          ...(iOut ? { checkoutDate: iOut } : {}),
+                        })
+                      }
+                      className="ml-auto rounded-md border border-warning/40 px-2 py-0.5 font-semibold hover:bg-warning/20 disabled:opacity-50"
+                    >
+                      Usar Airbnb
+                    </button>
+                  )}
                 </div>
               ) : null}
 
