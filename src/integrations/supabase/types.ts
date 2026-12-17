@@ -8679,6 +8679,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      internal_guest_ai_learning_review: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_id: string
+          p_note?: string
+        }
+        Returns: string
+      }
       internal_set_checkin_credentials_release: {
         Args: { _actor: string; _arrival_status_id: string; _release: boolean }
         Returns: undefined
