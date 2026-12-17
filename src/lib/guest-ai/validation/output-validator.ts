@@ -148,7 +148,7 @@ export function validateDecision(input: ValidationInput): ValidationReport {
   // 9) B2.5 (v4) — todo horário prometido corresponde a um tipo de compromisso declarado.
   if (d.promisedTimes && d.promisedTimes.some((p) => !(kinds ?? []).includes(p.kind))) add("promised_time_kind_undeclared");
   // 10) M7.6.4-D — valores monetários só se autorizados (propriedade ausente = sem checagem)
-  if ("monetary" in input && input.monetary !== undefined) {
+  if (Object.prototype.hasOwnProperty.call(input, "monetary")) {
     if (!validateMonetaryOutput({ reply: d.reply, monetary: input.monetary }).ok) add("monetary_unauthorized");
   }
   return { verdict: blocks.length ? "block" : "pass", blocks };

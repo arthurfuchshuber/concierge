@@ -329,7 +329,7 @@ const hasMoneySignal = (sentence: string) =>
   MONEY_ANCHOR_RE.test(sentence);
 
 const DERIVED =
-  /\b(?:total|totaliza\w*|soma|somad\w*|somando|somar|tudo junto|ficaria|ficam|ficar[aã]o|multiplic\w*|vezes|desconto\w*|por cento|parcel\w*|dividid\w*|dividir|rateio|rateado|acrescid\w*|acrescent\w*|incluindo|mais a taxa|mais as taxas)\b|%|\bx\s?\d|\d\s?x\b|\bmetade (?:d[aeo]s? )?(?:taxa|valor|preco|diaria)|\bmeio real\b|\bmeia diaria\b|\bum quarto d[aeo] (?:valor|taxa|preco|diaria)|\b\d\/\d\b/;
+  /\b(?:total|totaliza\w*|soma|somad\w*|somando|somar|tudo junto|ficaria|ficam|ficar[aã]o|multiplic\w*|vezes|descont\w*|dobro|triplo|quadruplo|quintuplo|arredond\w*|convert\w*|conversao|equivalen\w*|cambio|cotacao|subtra\w*|diminu\w*|reduz\w*|reduc\w*|aument\w*|abat\w*|deduz\w*|deduc\w*|adicion\w*|acresc\w*|por cento|parcel\w*|dividid\w*|dividir|rateio|rateado|acrescid\w*|acrescent\w*|incluindo|mais a taxa|mais as taxas)\b|%|\b(?:mais|menos)\s+(?:\[\[auth\]\]|\d)|\bx\s?\d|\d\s?x\b|\bmetade (?:d[aeo]s? )?(?:taxa|valor|preco|diaria)|\bmeio real\b|\bmeia diaria\b|\bum quarto d[aeo] (?:valor|taxa|preco|diaria)|\b\d\/\d\b/;
 const GRATIS =
   /\b(?:gratis|gratuit[oa]s?|sem custo|sem taxa|sem cobranca|cortesia|taxa inclus[ao]|inclus[ao] no preco|nao cobramos|nao cobra|isent[oa]s?|cobranca dispensada|de graca)\b/;
 const PAYOUT =

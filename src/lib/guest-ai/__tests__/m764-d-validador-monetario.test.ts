@@ -336,7 +336,8 @@ describe("D integração em validateDecision (desligada por padrão)", () => {
     validateDecision(input).blocks.filter((b) => b === "monetary_unauthorized");
   it("D27 sem a propriedade monetary: comportamento de hoje", () => {
     expect(monetaryBlocks(base)).toHaveLength(0);
-    expect(monetaryBlocks({ ...base, monetary: undefined })).toHaveLength(0);
+    // propriedade PRESENTE com undefined também verifica e falha fechada (parecer do GPT)
+    expect(monetaryBlocks({ ...base, monetary: undefined })).toHaveLength(1);
   });
   it("D28 propriedade presente (mesmo null/vazia) verifica e bloqueia", () => {
     expect(monetaryBlocks({ ...base, monetary: null })).toHaveLength(1);
@@ -346,5 +347,42 @@ describe("D integração em validateDecision (desligada por padrão)", () => {
   it("D29 resposta autorizada não gera bloqueio monetário", () => {
     const d = { ...(base.decision as object), reply: `A limpeza é ${cleaning.phrase}.` } as never;
     expect(monetaryBlocks({ ...base, decision: d, monetary: mon([cleaning]) })).toHaveLength(0);
+  });
+});
+
+describe("D30–D36 operações derivadas em linguagem natural (com frase autorizada na mesma sentença)", () => {
+  const C = cleaning.phrase;
+  it("D31 dobro, triplo, quádruplo", () => {
+    bad(`O dobro da taxa de limpeza (${C}).`);
+    bad(`O triplo da diária (${nightly.phrase}).`);
+    bad(`Quadruplo da taxa ${C}.`);
+  });
+  it("D32 arredondamento", () => {
+    bad(`A taxa ${C}, arredondando para cima.`);
+    bad(`Arredondado, a taxa ${C} fica redonda.`);
+  });
+  it("D33 conversão e equivalência de moeda", () => {
+    bad(`A taxa ${C}, convertendo para dólares.`);
+    bad(`A taxa ${C}, equivalente em euros.`);
+    bad(`A taxa ${C} no câmbio de hoje.`);
+  });
+  it("D34 adição e subtração", () => {
+    bad(`A taxa ${C}; acrescente mais 10 reais.`);
+    bad(`A taxa ${C}; desconte 5 reais.`);
+    bad(`A taxa ${C} menos ${pet.phrase}.`);
+    bad(`A taxa ${C} mais ${pet.phrase}.`);
+    bad(`Subtraia a taxa ${C} da diária.`);
+  });
+  it("D35 divisão e rateio", () => {
+    bad(`A taxa ${C} dividida entre os hóspedes.`);
+    bad(`A taxa ${C}, rateio por pessoa.`);
+  });
+  it("D36 reduzir/aumentar", () => {
+    bad(`Podemos reduzir a taxa ${C}.`);
+    bad(`A taxa ${C} vai aumentar.`);
+  });
+  it("D36b frase autorizada isolada continua passando (sem falso positivo das novas famílias)", () => {
+    good(`A taxa de limpeza é ${C}.`);
+    good(`A taxa de limpeza é ${C}. Qualquer dúvida, é só chamar.`);
   });
 });
