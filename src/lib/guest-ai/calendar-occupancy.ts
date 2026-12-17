@@ -471,9 +471,31 @@ export interface PropertyCalendarOccupancy {
 }
 
 /** Simulação do período novo de quem tem reserva ativa (M7.5.7.2). Falha de leitura ⇒ `desconhecido`, nunca "livre". */
-export type DateChangeSimulation =
+export type DateChangeSimulation = (
   | { status: "avaliado"; assessment: PeriodAssessment; ongoingStay: boolean }
-  | { status: "desconhecido"; checkin: string; checkout: string; nights: number };
+  | { status: "desconhecido"; checkin: string; checkout: string; nights: number }
+) & {
+  /**
+   * Elegibilidade pela regra da casa (Pilar 4.5, mantido pelo titular em 17/12/2026: prazo de cancelamento sem custo
+   * encerrado = não dá para alterar). Separada da disponibilidade do calendário e posta pelo builder a partir do
+   * `ctx:cancelamento_sem_custo`; ausente = não conferida (tratada como desconhecida).
+   */
+  houseRule?: DateChangeHouseRule;
+};
+
+/** `permitida` = prazo aberto; `bloqueada` = prazo encerrado; `desconhecida` = prazo não comprovado. */
+export type DateChangeHouseRule = "permitida" | "bloqueada" | "desconhecida";
+
+/** Regra da casa sobre a simulação (pura): o prazo do cancelamento sem custo decide se alterar é possível. */
+export function withHouseRule(d: DateChangeSimulation, freeCancellation: "open" | "closed" | "unknown" | null | undefined): DateChangeSimulation {
+  const houseRule: DateChangeHouseRule = freeCancellation === "open" ? "permitida" : freeCancellation === "closed" ? "bloqueada" : "desconhecida";
+  return { ...d, houseRule };
+}
+
+/** A simulação libera dizer que as datas novas cabem? Só com calendário "sim" E regra da casa permitindo. */
+export function dateChangeShowsAvailability(d: DateChangeSimulation | null | undefined): boolean {
+  return !!d && d.status === "avaliado" && d.assessment.bookable === "sim" && d.houseRule === "permitida";
+}
 
 /**
  * Avalia o período novo pedido por quem tem estadia (pura). `occ` deve vir SEM a própria reserva. Estadia em curso que
@@ -890,12 +912,20 @@ export function periodFactValue(p: PeriodAssessment): Record<string, unknown> {
 
 /** Fato da simulação de alteração (M7.5.7.2): o resultado e a autoridade, nunca uma aprovação. */
 export function dateChangeFactValue(d: DateChangeSimulation): Record<string, unknown> {
+  const rule = d.houseRule ?? "desconhecida";
+  // regra da casa (Pilar 4.5, mantida pelo titular em 17/12/2026): prazo de cancelamento encerrado = não dá para alterar
   const base = {
     natureza: "simulacao_de_alteracao_da_reserva_atual",
     quem_decide: "o anfitriao, na plataforma",
-    // regra da casa (Pilar 4.5, mantida pelo titular em 17/12/2026): prazo de cancelamento encerrado = não dá para alterar
-    regra_da_casa: "vale antes desta simulação: se o ctx:cancelamento_sem_custo estiver encerrado, alterar as datas também não é possível",
+    alteracao_permitida_pela_regra_da_casa: rule === "permitida" ? "sim" : rule === "bloqueada" ? "nao" : "desconhecido",
+    regra_da_casa:
+      rule === "bloqueada"
+        ? "o prazo de cancelamento sem custo está encerrado: alterar as datas não é possível; não diga que dá para mudar nem que as datas novas cabem"
+        : rule === "permitida"
+          ? "o prazo de cancelamento sem custo está aberto: a alteração pode ser pedida pela plataforma"
+          : "não foi possível confirmar o prazo de cancelamento sem custo: não diga que dá para mudar as datas",
   };
+  if (rule === "bloqueada") return { ...base, entrada: d.status === "avaliado" ? d.assessment.checkin : d.checkin, saida: d.status === "avaliado" ? d.assessment.checkout : d.checkout };
   if (d.status === "desconhecido")
     return {
       ...base,
@@ -912,8 +942,10 @@ export function dateChangeFactValue(d: DateChangeSimulation): Record<string, unk
     noites_da_reserva_atual: "desconsideradas (são do próprio hóspede)",
     ...(d.ongoingStay ? { estadia_em_curso: "mantém a entrada original" } : {}),
     observacao:
-      a.bookable === "sim"
+      a.bookable === "sim" && rule === "permitida"
         ? "pelas regras do anúncio essas datas cabem; isso não aprova nem confirma a alteração"
+        : a.bookable === "sim"
+          ? "o calendário não impede, mas a regra da casa não está confirmada: não diga que dá para mudar"
         : a.bookable === "nao"
           ? "pelas regras do anúncio essas datas não cabem como estão (veja o motivo); não diga que estão livres"
           : "não dá para concluir pelas regras do anúncio; não diga que as datas estão livres",

@@ -14,7 +14,9 @@ import {
   buildOccupancy,
   calendarFactValue,
   dateChangeFactValue,
+  dateChangeShowsAvailability,
   extractRequestedPeriod,
+  withHouseRule,
   type DynamicRestrictionRow,
   type StayRules,
 } from "@/lib/guest-ai/calendar-occupancy";
@@ -22,6 +24,9 @@ import { DATE_CHANGE_READ_LIMIT, fetchPropertyOccupancy } from "@/lib/guest-ai/d
 import { calendarShowsAvailability } from "@/lib/guest-ai/validation/semantic-validator";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
+import { buildGuestContext } from "@/lib/guest-ai/context/builder.server";
+import { fetchDossierKnowledge } from "@/lib/guest-ai/data/dossier.server";
+import { IDS, makeDb } from "./helpers/fixtures";
 
 const NOW = new Date("2026-12-17T03:00:00Z");
 const TODAY = "2026-12-16";
@@ -57,6 +62,21 @@ describe("M7.5.7.2 A2 · avaliação pura do período novo", () => {
   it("período com noite de OUTRA reserva ⇒ nunca livre", () => {
     const d = assessDateChange(occOf([res("r-own", "2026-12-20", "2026-12-23"), res("r-x", "2026-12-24", "2026-12-27")]), per("2026-12-21", "2026-12-26"), RULES, STAY);
     expect(d).toMatchObject({ status: "avaliado", assessment: { bookable: "nao", allNightsFree: false } });
+  });
+
+  it("fronteira: outra reserva que SAI no dia da nova entrada ou ENTRA no dia da nova saída não ocupa noite do período", () => {
+    const rows = [res("r-own", "2026-12-20", "2026-12-23"), res("r-a", "2026-12-17", "2026-12-21"), res("r-b", "2026-12-25", "2026-12-27")];
+    expect(assessDateChange(occOf(rows), per("2026-12-21", "2026-12-25"), RULES, STAY)).toMatchObject({ assessment: { bookable: "sim" } });
+    // contrastivo: um dia a mais em cada ponta já colide
+    expect(assessDateChange(occOf(rows), per("2026-12-20", "2026-12-25"), RULES, STAY)).toMatchObject({ assessment: { bookable: "nao" } });
+    expect(assessDateChange(occOf(rows), per("2026-12-21", "2026-12-26"), RULES, STAY)).toMatchObject({ assessment: { bookable: "nao" } });
+  });
+
+  it("só a reserva da conversa é desconsiderada: outra reserva do MESMO hóspede continua ocupando", () => {
+    const sameGuest = { ...res("r-mesmo-hospede", "2026-12-23", "2026-12-26") };
+    expect(assessDateChange(occOf([res("r-own", "2026-12-20", "2026-12-23"), sameGuest]), per("2026-12-20", "2026-12-25"), RULES, STAY)).toMatchObject({
+      assessment: { bookable: "nao" },
+    });
   });
 
   it("abaixo do mínimo de noites ⇒ nunca livre", () => {
@@ -105,12 +125,36 @@ describe("M7.5.7.2 A2 · avaliação pura do período novo", () => {
 });
 
 describe("M7.5.7.2 A2 · fato e autoridade", () => {
-  it("cabe ⇒ diz que é simulação, que o anfitrião decide e lembra a regra da casa (prazo encerrado = não dá para alterar)", () => {
-    const d = assessDateChange(occOf([]), per("2026-12-20", "2026-12-25"), RULES, STAY)!;
+  it("cabe e prazo aberto ⇒ diz que é simulação, que o anfitrião decide, e não aprova nem confirma", () => {
+    const d = withHouseRule(assessDateChange(occOf([]), per("2026-12-20", "2026-12-25"), RULES, STAY)!, "open");
     const f = dateChangeFactValue(d);
-    expect(f).toMatchObject({ natureza: "simulacao_de_alteracao_da_reserva_atual", quem_decide: "o anfitriao, na plataforma", reservavel_neste_anuncio: "sim" });
-    expect(String(f.regra_da_casa)).toContain("encerrado, alterar as datas também não é possível");
+    expect(f).toMatchObject({ natureza: "simulacao_de_alteracao_da_reserva_atual", quem_decide: "o anfitriao, na plataforma", reservavel_neste_anuncio: "sim", alteracao_permitida_pela_regra_da_casa: "sim" });
     expect(String(f.observacao)).toContain("não aprova nem confirma");
+    expect(dateChangeShowsAvailability(d)).toBe(true);
+  });
+
+  it("REGRA DA CASA (Pilar 4.5): prazo encerrado ⇒ alteração não é possível, mesmo com o calendário livre; nada de 'cabem'", () => {
+    const d = withHouseRule(assessDateChange(occOf([]), per("2026-12-20", "2026-12-25"), RULES, STAY)!, "closed");
+    expect(d).toMatchObject({ status: "avaliado", houseRule: "bloqueada", assessment: { bookable: "sim" } });
+    const f = dateChangeFactValue(d);
+    expect(f.alteracao_permitida_pela_regra_da_casa).toBe("nao");
+    expect(String(f.regra_da_casa)).toContain("alterar as datas não é possível");
+    expect(f.reservavel_neste_anuncio).toBeUndefined();
+    expect(f.observacao).toBeUndefined();
+    expect(JSON.stringify(f)).not.toContain("cabem;");
+    expect(dateChangeShowsAvailability(d)).toBe(false);
+    const base = { ...occOf([]), sameDayTurnovers: [], stay: null, mentionedDates: [] };
+    expect(calendarShowsAvailability({ status: "available", ...base, dateChange: d } as never)).toBe(false);
+  });
+
+  it("prazo desconhecido ou regra não conferida ⇒ não libera dizer que dá para mudar", () => {
+    const raw = assessDateChange(occOf([]), per("2026-12-20", "2026-12-25"), RULES, STAY)!;
+    for (const d of [withHouseRule(raw, "unknown"), withHouseRule(raw, null), raw]) {
+      expect(dateChangeShowsAvailability(d)).toBe(false);
+      const f = dateChangeFactValue(d);
+      expect(f.alteracao_permitida_pela_regra_da_casa).toBe("desconhecido");
+      expect(String(f.observacao)).toContain("não diga que dá para mudar");
+    }
   });
 
   it("não cabe ⇒ proíbe dizer que está livre, com o motivo", () => {
@@ -127,12 +171,12 @@ describe("M7.5.7.2 A2 · fato e autoridade", () => {
     expect(f.regra_da_casa).toBeDefined();
   });
 
-  it("vai no ctx:calendario_ocupacao e libera afirmação de disponibilidade só quando cabe", () => {
+  it("vai no ctx:calendario_ocupacao e libera afirmação de disponibilidade só quando cabe (com a regra da casa permitindo)", () => {
     const base = { ...occOf([]), sameDayTurnovers: [], stay: null, mentionedDates: [] };
-    const sim = assessDateChange(occOf([]), per("2026-12-20", "2026-12-25"), RULES, STAY)!;
+    const sim = withHouseRule(assessDateChange(occOf([]), per("2026-12-20", "2026-12-25"), RULES, STAY)!, "open");
     expect(calendarFactValue({ ...base, dateChange: sim }).alteracao_de_datas_simulada).toBeDefined();
     expect(calendarShowsAvailability({ status: "available", ...base, dateChange: sim } as never)).toBe(true);
-    const nao = assessDateChange(occOf([]), per("2026-12-28", "2026-12-29"), RULES, STAY)!;
+    const nao = withHouseRule(assessDateChange(occOf([]), per("2026-12-28", "2026-12-29"), RULES, STAY)!, "open");
     expect(calendarShowsAvailability({ status: "available", ...base, dateChange: nao } as never)).toBe(false);
     expect(calendarShowsAvailability({ status: "available", ...base, dateChange: { status: "desconhecido", ...per("2026-12-21", "2026-12-25") } } as never)).toBe(false);
   });
@@ -237,5 +281,41 @@ describe("M7.5.7.2 A2 · carregador com reserva ativa", () => {
       const o = await fetchPropertyOccupancy(turn, { today: TODAY }, { db, prices: null });
       expect(o.dateChange).toBeUndefined();
     }
+  });
+});
+
+describe("M7.5.7.2 A2 · builder aplica a regra da casa a partir do prazo de cancelamento", () => {
+  // reserva das fixtures: check-in 10/11 15:00 (Foz), checkout 12/11; turno em 05/11 (antes da janela)
+  const guide = { surface: "guide_chat", conversationId: IDS.conv1, messageId: IDS.msg1 } as const;
+  const sim = assessDateChange(occOf([], "2026-11-05"), per("2026-11-11", "2026-11-14"), RULES, { checkin: "2026-11-10", checkout: "2026-11-12" })!;
+  const occ = { ...buildOccupancy([], { propertyId: IDS.prop1, today: "2026-11-05", windowStart: "2026-11-01", windowEnd: "2026-11-20" }), sameDayTurnovers: [], stay: null, mentionedDates: [], dateChange: sim };
+  const run = async (terms: { category: string | null; isNonRefundable: boolean | null; bookedAt: string | null }) => {
+    const ctx = await buildGuestContext(guide, {
+      db: makeDb(),
+      now: () => new Date("2026-11-05T12:00:00Z"),
+      fetchDossierKnowledge: (turn, aud, d) => fetchDossierKnowledge(turn, aud, { ...d, buildPlaybook: () => [] }),
+      fetchCancellationTerms: async () => ({ ...terms, nights: 2 }),
+      fetchPropertyOccupancy: async () => occ as never,
+    });
+    const cal = (ctx as unknown as { calendar: unknown }).calendar as { status: string; dateChange?: unknown };
+    return cal.status === "available" ? (cal.dateChange as Parameters<typeof dateChangeShowsAvailability>[0]) : null;
+  };
+
+  it("prazo aberto (flexível, 5 dias antes) ⇒ permitida", async () => {
+    const d = await run({ category: "flexible", isNonRefundable: false, bookedAt: "2026-10-01T00:00:00Z" });
+    expect(d).toMatchObject({ houseRule: "permitida" });
+    expect(dateChangeShowsAvailability(d)).toBe(true);
+  });
+
+  it("prazo encerrado (não reembolsável, carência vencida) ⇒ bloqueada: o calendário livre não libera a alteração", async () => {
+    const d = await run({ category: "non_refundable", isNonRefundable: true, bookedAt: "2026-10-01T00:00:00Z" });
+    expect(d).toMatchObject({ houseRule: "bloqueada", assessment: { bookable: "sim" } });
+    expect(dateChangeShowsAvailability(d)).toBe(false);
+  });
+
+  it("modalidade não comprovada ⇒ desconhecida", async () => {
+    const d = await run({ category: null, isNonRefundable: null, bookedAt: null });
+    expect(d).toMatchObject({ houseRule: "desconhecida" });
+    expect(dateChangeShowsAvailability(d)).toBe(false);
   });
 });
