@@ -295,8 +295,9 @@ export interface GuestContext {
     credentialsAllowed: boolean;
     policyResult: AccessPolicyResult;
     /**
-     * Como se entra no imóvel (14/11/2026): `autonomous` = há credencial de acesso cadastrada; `in_person` = nenhuma
-     * (entrega presencial de chaves é o padrão); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.
+     * Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte
+     * (`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo
+     * anúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.
      */
     accessMethod?: "autonomous" | "autonomous_unconfigured" | "in_person" | "unknown";
     /** M7.5.2: detalhe (configuração do código, origem, conflito oficial × cadastro). Só modalidade, nunca valor. */
