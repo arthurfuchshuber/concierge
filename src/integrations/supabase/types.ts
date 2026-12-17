@@ -4740,18 +4740,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "owner_ledger_entries_property_id_fkey"
-            columns: ["property_id"]
-            isOneToOne: false
-            referencedRelation: "properties"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "owner_ledger_entries_stakeholder_id_fkey"
-            columns: ["stakeholder_id"]
+            foreignKeyName: "owner_ledger_entries_ficha_mesma_conta_fkey"
+            columns: ["stakeholder_id", "account_owner_id"]
             isOneToOne: false
             referencedRelation: "property_owners"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "account_owner_id"]
+          },
+          {
+            foreignKeyName: "owner_ledger_entries_imovel_mesma_conta_fkey"
+            columns: ["property_id", "account_owner_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id", "owner_id"]
           },
         ]
       }
@@ -4789,11 +4789,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "owner_loose_documents_stakeholder_id_fkey"
-            columns: ["stakeholder_id"]
+            foreignKeyName: "owner_loose_documents_ficha_mesma_conta_fkey"
+            columns: ["stakeholder_id", "account_owner_id"]
             isOneToOne: false
             referencedRelation: "property_owners"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "account_owner_id"]
           },
         ]
       }
