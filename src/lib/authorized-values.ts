@@ -72,6 +72,8 @@ export type ValueScope = {
   /** Noites cobertas (YYYY-MM-DD, ordenadas) quando o valor depende de datas. */
   dates?: string[];
   reservationId?: string;
+  /** Versão da reserva na fonte no momento da emissão. */
+  reservationVersion?: string;
 };
 
 export type ValueValidity = {
@@ -84,8 +86,8 @@ export type ValueValidity = {
 export type AuthorizedValue = {
   kind: "authorized_value";
   contractVersion: number;
-  /** Identificador único e estável do registro autorizado. */
-  id: string;
+  /** Impressão digital determinística do CONTEÚDO (origem, uso, base, escopo, valor, moeda, sincronização e evidência). Não é id único de registro. */
+  fingerprint: string;
   /** Decimal CANÔNICO em texto (nunca number IEEE 754): "150" ou "150.5" ou "150.25". */
   value: string;
   currency: string;
@@ -126,13 +128,27 @@ const refuse = (reason: string): Emission => ({ ok: false, reason });
 
 // ───────────────────────────── decimais exatos ─────────────────────────────
 
-const CURRENCY = /^[A-Z]{3}$/;
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** ISO 4217 (códigos ativos). Formato certo mas código inexistente (ex.: "ZZZ") NÃO passa. */
+const ISO_4217 = new Set(
+  "AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL".split(
+    " ",
+  ),
+);
+const isCurrency = (c: unknown): c is string => typeof c === "string" && ISO_4217.has(c);
+
+/** Data gregoriana REAL (rejeita 2026-02-30). */
+export function isRealDay(d: unknown): d is string {
+  if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const [y, m, day] = d.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, day));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === day;
+}
 
 /** Centavos inteiros a partir de number finito, não negativo, com no máximo 2 casas. Senão null (ambíguo). */
 export function toCents(n: unknown): number | null {
   if (typeof n !== "number" || !Number.isFinite(n) || n < 0) return null;
   const c = Math.round(n * 100);
+  if (!Number.isSafeInteger(c)) return null;
   return Math.abs(n * 100 - c) < 1e-6 ? c : null;
 }
 
@@ -181,16 +197,16 @@ function validityOf(
   };
 }
 
-function seal(v: Omit<AuthorizedValue, "kind" | "contractVersion" | "id">): Emission {
+function seal(v: Omit<AuthorizedValue, "kind" | "contractVersion" | "fingerprint">): Emission {
   const combo = ALLOWED.find(
     (a) => a.source === v.source && a.category === v.category && a.usage === v.usage,
   );
   if (!combo || !combo.bases.includes(v.basis)) return refuse("combination_not_allowed");
-  if (!CURRENCY.test(v.currency)) return refuse("invalid_currency");
+  if (!isCurrency(v.currency)) return refuse("invalid_currency");
   if (!/^\d+(\.\d{1,2})?$/.test(v.value)) return refuse("invalid_value");
   if (!v.scope.propertyId) return refuse("scope_missing_property");
   if (v.evidence.length === 0) return refuse("evidence_missing");
-  const id = [
+  const fingerprint = [
     v.source,
     v.usage,
     v.basis,
@@ -201,16 +217,21 @@ function seal(v: Omit<AuthorizedValue, "kind" | "contractVersion" | "id">): Emis
     v.value,
     v.currency,
     v.validity.syncedAt,
+    v.evidence.join(";"),
   ].join("|");
-  return {
-    ok: true,
-    value: {
-      kind: "authorized_value",
-      contractVersion: AUTHORIZED_VALUE_CONTRACT_VERSION,
-      id,
-      ...v,
-    },
+  const value: AuthorizedValue = {
+    kind: "authorized_value",
+    contractVersion: AUTHORIZED_VALUE_CONTRACT_VERSION,
+    fingerprint,
+    ...v,
+    scope: Object.freeze({
+      ...v.scope,
+      dates: v.scope.dates ? Object.freeze([...v.scope.dates]) : undefined,
+    }) as ValueScope,
+    validity: Object.freeze({ ...v.validity }),
+    evidence: Object.freeze([...v.evidence]) as string[],
   };
+  return { ok: true, value: Object.freeze(value) };
 }
 
 // ───────────────────────────── C1: taxa individual do anúncio ─────────────────────────────
@@ -249,7 +270,7 @@ export function emitFeeValue(input: FeeEmissionInput): Emission {
   if (matches.length !== 1) return refuse("fee_not_unique");
   const fee = matches[0];
   if (fee.state !== "declared_value") return refuse(`fee_state_${fee.state}`);
-  if (!fee.currency || !CURRENCY.test(fee.currency)) return refuse("invalid_currency");
+  if (!isCurrency(fee.currency)) return refuse("invalid_currency");
   if (input.listingCurrency && input.listingCurrency !== fee.currency)
     return refuse("currency_mismatch");
   if (!fee.amountType || !FLAT_AMOUNT_TYPES.has(fee.amountType.toUpperCase()))
@@ -294,7 +315,7 @@ export type NightlyEmissionInput = {
 
 export function emitNightlyValue(input: NightlyEmissionInput): Emission {
   const nights = input.nights;
-  if (nights.length === 0 || nights.some((d) => !ISO_DAY.test(d))) return refuse("nights_invalid");
+  if (nights.length === 0 || nights.some((d) => !isRealDay(d))) return refuse("nights_invalid");
   if (new Set(nights).size !== nights.length) return refuse("nights_duplicate");
   const validity = validityOf(input.syncedAt, input.syncPaused, input.readComplete, input.now);
   if (!validity) return refuse("sync_not_fresh_or_incomplete");
@@ -305,7 +326,7 @@ export function emitNightlyValue(input: NightlyEmissionInput): Emission {
     if (!r) return refuse("night_without_rate");
     const c = toCents(r.amount);
     if (c === null || c <= 0) return refuse("night_rate_invalid");
-    if (!CURRENCY.test(r.currency)) return refuse("invalid_currency");
+    if (!isCurrency(r.currency)) return refuse("invalid_currency");
     if (currency && currency !== r.currency) return refuse("currency_mixed");
     currency = r.currency;
     cents.push(c);
@@ -329,6 +350,7 @@ export function emitNightlyValue(input: NightlyEmissionInput): Emission {
   }
   // Média só quando exata em centavos (sem arredondar); senão nada é emitido.
   const sum = cents.reduce((a, b) => a + b, 0);
+  if (!Number.isSafeInteger(sum)) return refuse("average_not_safe");
   if (sum % cents.length !== 0) return refuse("average_not_exact");
   const avg = sum / cents.length;
   return seal({
@@ -382,6 +404,8 @@ export type ReservationSnapshotInput = {
   syncPaused?: boolean;
   readComplete: boolean;
   recordId: string;
+  /** Versão/revisão da reserva na fonte (ex.: id da revisão ou updated_at). Prova de atualidade no uso. */
+  reservationVersion: string;
   now: Date;
 };
 
@@ -391,11 +415,16 @@ export function emitReservationSnapshot(input: ReservationSnapshotInput): Emissi
   if (!input.reservationId || input.reservationId !== input.conversationReservationId)
     return refuse("reservation_mismatch");
   if (!CURRENT_RESERVATION_STATUS.has(input.status)) return refuse("reservation_not_current");
-  if (!ISO_DAY.test(input.dates.checkIn) || !ISO_DAY.test(input.dates.checkOut))
+  if (
+    !isRealDay(input.dates.checkIn) ||
+    !isRealDay(input.dates.checkOut) ||
+    input.dates.checkOut <= input.dates.checkIn
+  )
     return refuse("dates_invalid");
+  if (!input.reservationVersion) return refuse("reservation_version_missing");
   const validity = validityOf(input.syncedAt, input.syncPaused, input.readComplete, input.now);
   if (!validity) return refuse("sync_not_fresh_or_incomplete");
-  if (!CURRENCY.test(input.currency)) return refuse("invalid_currency");
+  if (!isCurrency(input.currency)) return refuse("invalid_currency");
   const cents = toCents(input.amount);
   if (cents === null) return refuse("amount_invalid");
   const dates: string[] = [input.dates.checkIn, input.dates.checkOut];
@@ -411,7 +440,12 @@ export function emitReservationSnapshot(input: ReservationSnapshotInput): Emissi
     source: "reservation_snapshot",
     category: "reservation",
     basis: "none",
-    scope: { propertyId: input.propertyId, reservationId: input.reservationId, dates },
+    scope: {
+      propertyId: input.propertyId,
+      reservationId: input.reservationId,
+      reservationVersion: input.reservationVersion,
+      dates,
+    },
     validity,
     usage: "reservation_amount",
     amountKind: input.amountKind as AmountKind,
@@ -420,6 +454,7 @@ export function emitReservationSnapshot(input: ReservationSnapshotInput): Emissi
       `reservation:${input.reservationId}`,
       `record:${input.recordId}`,
       `status:${input.status}`,
+      `version:${input.reservationVersion}`,
     ],
   });
 }
@@ -433,6 +468,8 @@ export type UseContext = {
   reservationId?: string;
   /** Tipo de valor sobre o qual se fala (reserva). */
   amountKind?: AmountKind;
+  /** Estado ATUAL da reserva lido agora (prova de atualidade); obrigatório para valor de reserva. */
+  reservationNow?: { status: string; version: string; checkIn: string; checkOut: string };
   now: Date;
 };
 
@@ -441,6 +478,15 @@ export function isUsableIn(value: AuthorizedValue, ctx: UseContext): boolean {
   if (
     value.kind !== "authorized_value" ||
     value.contractVersion !== AUTHORIZED_VALUE_CONTRACT_VERSION
+  )
+    return false;
+  // Objeto adulterado ou recriado (cópia) não vale: só o emitido (congelado) é aceito.
+  if (
+    !Object.isFrozen(value) ||
+    !Object.isFrozen(value.scope) ||
+    !Object.isFrozen(value.validity) ||
+    !Object.isFrozen(value.evidence) ||
+    (value.scope.dates && !Object.isFrozen(value.scope.dates))
   )
     return false;
   if (value.validity.syncPaused || !value.validity.readComplete) return false;
@@ -453,6 +499,12 @@ export function isUsableIn(value: AuthorizedValue, ctx: UseContext): boolean {
   if (value.category === "reservation") {
     if (!ctx.reservationId || ctx.reservationId !== value.scope.reservationId) return false;
     if (!ctx.amountKind || ctx.amountKind !== value.amountKind) return false;
+    const now = ctx.reservationNow;
+    if (!now || !CURRENT_RESERVATION_STATUS.has(now.status)) return false;
+    if (!value.scope.reservationVersion || now.version !== value.scope.reservationVersion)
+      return false;
+    const d = value.scope.dates ?? [];
+    if (now.checkIn !== d[0] || now.checkOut !== d[1]) return false;
   }
   return true;
 }

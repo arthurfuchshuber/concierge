@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T18:37:05.885Z";
+export const GENERATED_AT = "2026-12-17T18:40:53.770Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -9607,6 +9607,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/audit/platform.server.ts",
     "audience": [],
     "content_hash": "5c4af37b492d3fcb3ccec39e03e3fbb4"
+  },
+  {
+    "doc_key": "rule:src/lib/authorized-values.ts:2852",
+    "kind": "rule",
+    "title": "Regra em authorized-values.ts",
+    "content": "Impressão digital determinística do CONTEÚDO (origem, uso, base, escopo, valor, moeda, sincronização e evidência). Não é id único de registro.",
+    "source_path": "src/lib/authorized-values.ts",
+    "audience": [],
+    "content_hash": "6ea53069bfc424f0c9df1634321fb752"
   },
   {
     "doc_key": "rule:src/lib/auto-checkout.server.ts:1668",

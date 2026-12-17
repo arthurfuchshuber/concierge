@@ -72,6 +72,7 @@ const snap = (over: Partial<Parameters<typeof emitReservationSnapshot>[0]> = {})
     syncedAt: FRESH,
     readComplete: true,
     recordId: "rec-1",
+    reservationVersion: "v1",
     now: NOW,
     ...over,
   });
@@ -107,7 +108,7 @@ describe("C1 taxa individual", () => {
     expect(v.phrase).toBe("R$ 150,00 por reserva");
     expect(v.contractVersion).toBe(AUTHORIZED_VALUE_CONTRACT_VERSION);
     expect(v.validity.expiresAt).toBe("2026-12-19T12:00:00.000Z");
-    expect(v.id).toContain("listing_fee");
+    expect(v.fingerprint).toContain("listing_fee");
   });
   it("V01b pet é por animal POR NOITE (não só por animal)", () => {
     const v = val(fee(facts([cleaning(), pet(40.5)]), "PASS_THROUGH_PET_FEE"));
@@ -310,28 +311,77 @@ describe("uso no contexto (isUsableIn)", () => {
       ),
     ).toBe(false);
   });
+  const RN = { status: "confirmed", version: "v1", checkIn: "2026-12-20", checkOut: "2026-12-23" };
+  const rctx = (over: Record<string, unknown> = {}) => ({
+    propertyId: P,
+    reservationId: "R1",
+    amountKind: "reservation_total" as const,
+    reservationNow: RN,
+    now: NOW,
+    ...over,
+  });
   it("snapshot só vale na MESMA reserva e com o MESMO amountKind", () => {
     const v = val(snap());
-    expect(
-      isUsableIn(v, {
-        propertyId: P,
-        reservationId: "R1",
-        amountKind: "reservation_total",
-        now: NOW,
-      }),
-    ).toBe(true);
-    expect(
-      isUsableIn(v, {
-        propertyId: P,
-        reservationId: "R2",
-        amountKind: "reservation_total",
-        now: NOW,
-      }),
-    ).toBe(false);
-    expect(
-      isUsableIn(v, { propertyId: P, reservationId: "R1", amountKind: "paid_amount", now: NOW }),
-    ).toBe(false);
+    expect(isUsableIn(v, rctx())).toBe(true);
+    expect(isUsableIn(v, rctx({ reservationId: "R2" }))).toBe(false);
+    expect(isUsableIn(v, rctx({ amountKind: "paid_amount" }))).toBe(false);
     expect(isUsableIn(v, { propertyId: P, now: NOW })).toBe(false);
+  });
+  it("V25 snapshot da mesma reserva com DATAS alteradas não vale", () => {
+    const v = val(snap());
+    expect(isUsableIn(v, rctx({ reservationNow: { ...RN, checkOut: "2026-12-24" } }))).toBe(false);
+    expect(isUsableIn(v, rctx({ reservationNow: { ...RN, checkIn: "2026-12-21" } }))).toBe(false);
+  });
+  it("V26 reserva cancelada/alterada DEPOIS da emissão (prova de atualidade no uso)", () => {
+    const v = val(snap());
+    expect(isUsableIn(v, rctx({ reservationNow: { ...RN, status: "cancelled" } }))).toBe(false);
+    expect(isUsableIn(v, rctx({ reservationNow: { ...RN, version: "v2" } }))).toBe(false);
+    expect(isUsableIn(v, rctx({ reservationNow: undefined }))).toBe(false);
+    expect(reason(snap({ reservationVersion: "" }))).toBe("reservation_version_missing");
+  });
+  it("V30 objeto copiado ou alterado depois da emissão não vale (imutável)", () => {
+    const v = val(fee());
+    expect(() => {
+      (v as { value: string }).value = "1";
+    }).toThrow();
+    expect(() => {
+      (v.scope as { propertyId: string }).propertyId = "x";
+    }).toThrow();
+    expect(() => (v.evidence as string[]).push("x")).toThrow();
+    expect(isUsableIn({ ...v }, { propertyId: P, now: NOW })).toBe(false);
+    expect(isUsableIn({ ...v, phrase: "R$ 1,00 por reserva" }, { propertyId: P, now: NOW })).toBe(
+      false,
+    );
+    expect(isUsableIn(v, { propertyId: P, now: NOW })).toBe(true);
+  });
+});
+
+describe("robustez numérica, moeda e datas (parecer GPT)", () => {
+  it("V27 centavos fora do inteiro seguro: rejeita", () => {
+    expect(toCents(1e20)).toBeNull();
+    expect(toCents(Number.MAX_SAFE_INTEGER)).toBeNull();
+    expect(reason(fee(facts([cleaning(1e17)])))).toBe("amount_invalid");
+    expect(reason(night({ rates: rates(9e13, 9e13, 9e13 + 0.01) }))).toBe("average_not_safe");
+  });
+  it("V28 moeda com formato certo mas inexistente na ISO 4217: rejeita", () => {
+    const f = feeFacts({ rawSettings: raw([cleaning()], "ZZZ"), syncedAt: FRESH, now: NOW });
+    expect(reason(fee(f))).toBe("invalid_currency");
+    expect(
+      reason(night({ rates: { ...rates(300), "2026-12-21": { amount: 300, currency: "ZZZ" } } })),
+    ).toBe("invalid_currency");
+    expect(reason(snap({ currency: "ZZZ" }))).toBe("invalid_currency");
+  });
+  it("V29 data inexistente e check-out <= check-in: rejeita", () => {
+    expect(reason(night({ nights: ["2026-02-30"] }))).toBe("nights_invalid");
+    expect(reason(snap({ dates: { checkIn: "2026-02-30", checkOut: "2026-03-02" } }))).toBe(
+      "dates_invalid",
+    );
+    expect(reason(snap({ dates: { checkIn: "2026-12-23", checkOut: "2026-12-23" } }))).toBe(
+      "dates_invalid",
+    );
+    expect(reason(snap({ dates: { checkIn: "2026-12-24", checkOut: "2026-12-23" } }))).toBe(
+      "dates_invalid",
+    );
   });
 });
 
