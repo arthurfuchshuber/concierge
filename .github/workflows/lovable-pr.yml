@@ -1,0 +1,49 @@
+# M4.P3 (17/12/2026): abre o PR do ramo de contingência do Lovable para a `main` protegida.
+# Quando a `main` recusa o push, o Lovable empurra para `lovable-sync` (ou `lovable-sync-<data>`); o workflow Testes
+# roda nesse push com token só de leitura. Este workflow roda DEPOIS, por `workflow_run`: a definição vem sempre da
+# `main`, não faz checkout nem executa código do ramo, e só abre o PR (nunca mergeia; o merge é por merge commit,
+# depois dos checks `testes` e `testes-banco` verdes no último HEAD).
+name: PR do ramo do Lovable
+
+on:
+  workflow_run:
+    workflows: [Testes]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  abrir:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.head_branch == 'lovable-sync' || startsWith(github.event.workflow_run.head_branch, 'lovable-sync-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RAMO: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      RESULTADO: ${{ github.event.workflow_run.conclusion }}
+    steps:
+      - name: Abrir o PR (sem checkout)
+        run: |
+          set -euo pipefail
+          # Nome do ramo vem do evento: confere o formato antes de usar.
+          if ! [[ "$RAMO" =~ ^lovable-sync(-[A-Za-z0-9._-]+)?$ ]]; then
+            echo "::error::Nome de ramo inesperado."; exit 1
+          fi
+          aberto=$(gh pr list --repo "$REPO" --head "$RAMO" --base main --state open --json number --jq 'length')
+          if [ "$aberto" != "0" ]; then echo "PR já aberto para $RAMO."; exit 0; fi
+          printf '%s\n\n%s\n\n%s\n' \
+            "Alterações do Lovable que a \`main\` protegida recusou (ramo \`$RAMO\`, HEAD \`$SHA\`; testes: $RESULTADO)." \
+            "Integrar só com MERGE COMMIT (nunca squash/rebase: os rascunhos do Lovable dependem dos commits originais), depois dos checks \`testes\` e \`testes-banco\` verdes no último HEAD." \
+            "Aberto automaticamente; nada é mergeado sozinho." > /tmp/corpo.md
+          if ! gh pr create --repo "$REPO" --base main --head "$RAMO" \
+                 --title "Lovable: alterações do ramo $RAMO" --body-file /tmp/corpo.md; then
+            echo "::error::Não foi possível abrir o PR. Ligue em Settings > Actions > General > Workflow permissions a opção 'Allow GitHub Actions to create and approve pull requests'."
+            exit 1
+          fi
