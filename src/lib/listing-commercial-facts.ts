@@ -73,6 +73,12 @@ export function petPolicy(input: PetPolicyInput): PetPolicy {
   }
   const petItems = fees.filter((f) => isObj(f) && f.fee_type === PET_FEE_TYPE);
   const evidence = [`flag_${flag}`];
+  // Item ilegível no array: a AUSÊNCIA da taxa de pet não se prova (só um PET_FEE legível é avaliado).
+  const complete = fees.every(
+    (f) => isObj(f) && typeof f.fee_type === "string" && f.fee_type.trim() !== "",
+  );
+  if (petItems.length === 0 && !complete)
+    return { state: "unknown", source: FLAG_PATH, evidence: [...evidence, "incomplete_read"] };
   if (petItems.length > 1)
     return {
       state: "unknown",
@@ -141,7 +147,7 @@ export type FeeFactsInput = {
 };
 
 export type FeeFacts = {
-  /** unknown/not_synced quando NENHUMA modalidade pode ser afirmada; ok quando a leitura é completa e atual. */
+  /** ok = leitura completa e atual; unknown = leitura incompleta (os fatos provados seguem individualmente) ou inválida; not_synced = pausa ou fora da janela. */
   overall: "ok" | "unknown" | "not_synced";
   evidence: string[];
   fees: FeeFact[];
@@ -218,7 +224,7 @@ export function feeFacts(input: FeeFactsInput): FeeFacts {
     .filter((t) => !(KNOWN_FEE_TYPES as readonly string[]).includes(t))
     .map((feeType): FeeFact => ({ feeType, state: "unknown", evidence: ["unknown_modality"] }));
   return {
-    overall: "ok",
+    overall: complete ? "ok" : "unknown",
     evidence: complete ? [] : ["incomplete_read"],
     fees: [...known, ...extra],
   };

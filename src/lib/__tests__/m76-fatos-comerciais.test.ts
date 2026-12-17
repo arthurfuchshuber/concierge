@@ -103,6 +103,39 @@ describe("M7.6.2 · petPolicy", () => {
   });
 });
 
+describe("M7.6.2 · petPolicy com lista de taxas ilegível (parecer do GPT, ajuste A)", () => {
+  it("P11 flag false + item ilegível e sem PET identificável ⇒ unknown (ausência não provada)", () => {
+    const r = petPolicy({ rawSettings: raw({ pets: false, fees: [null] }) });
+    expect(r.state).toBe("unknown");
+    expect(r.evidence).toContain("incomplete_read");
+  });
+  it("P12 flag true + item ilegível e sem PET identificável ⇒ unknown", () => {
+    expect(
+      petPolicy({ rawSettings: raw({ pets: true, fees: ["lixo", { amount: 1 }] }) }).state,
+    ).toBe("unknown");
+  });
+  it("P13 flag false + PET positivo, mesmo com outro item ilegível ⇒ unknown por conflito", () => {
+    const r = petPolicy({ rawSettings: raw({ pets: false, fees: [null, fee(PET_FEE_TYPE, 50)] }) });
+    expect(r.state).toBe("unknown");
+    expect(r.evidence).toContain("conflict");
+  });
+  it("P14 flag true + PET positivo, mesmo com outro item ilegível ⇒ yes", () => {
+    expect(
+      petPolicy({ rawSettings: raw({ pets: true, fees: [null, fee(PET_FEE_TYPE, 50)] }) }).state,
+    ).toBe("yes");
+  });
+  it("P15 lista completa sem PET: flag false segue no; flag true segue unknown por conflito", () => {
+    expect(
+      petPolicy({ rawSettings: raw({ pets: false, fees: [fee("PASS_THROUGH_CLEANING_FEE", 90)] }) })
+        .state,
+    ).toBe("no");
+    expect(
+      petPolicy({ rawSettings: raw({ pets: true, fees: [fee("PASS_THROUGH_CLEANING_FEE", 90)] }) })
+        .state,
+    ).toBe("unknown");
+  });
+});
+
 describe("M7.6.3 · feeFacts", () => {
   it("T01 valor positivo ⇒ declared_value com tudo preservado, sem arredondar (centavos incluídos)", () => {
     const f = get(
@@ -124,6 +157,9 @@ describe("M7.6.3 · feeFacts", () => {
     expect(
       get(facts(raw({ fees: [fee("PASS_THROUGH_LINEN_FEE", 0)] })), "PASS_THROUGH_LINEN_FEE").state,
     ).toBe("declared_zero");
+  });
+  it("T03b leitura completa ⇒ overall ok (e só ela)", () => {
+    expect(facts(raw({ fees: [fee("PASS_THROUGH_CLEANING_FEE", 100)] })).overall).toBe("ok");
   });
   it("T03 array vazio lido com sucesso ⇒ todas as modalidades conhecidas absent", () => {
     const f = facts(raw({ fees: [] }));
@@ -223,6 +259,7 @@ describe("M7.6.3 · feeFacts", () => {
       evidence: ["incomplete_read"],
     });
     expect(f.evidence).toContain("incomplete_read");
+    expect(f.overall).toBe("unknown");
   });
   it("T15 modalidade repetida ⇒ unknown (conflito), nunca soma nem escolhe uma", () => {
     const f = facts(
