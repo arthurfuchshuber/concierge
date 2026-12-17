@@ -185,14 +185,17 @@ export const TRUNCATION_NOTE =
 
 // M7.5.9: leitura limitada com prova de corte. Quem lê pede `limite + 1` linhas; a linha a mais só prova que
 // existe mais (nunca é devolvida). Exatamente `limite` linhas = leitura completa; `limite + 1` = cortada.
+// Resposta que não é lista (null, undefined, objeto) NUNCA é "leitura vazia e completa": volta `invalida: true` e quem
+// chamou responde com falha de leitura. Lista vazia real `[]` é leitura completa.
 export function limitedRows<T>(
   rows: readonly T[] | null | undefined,
   limit: number,
-): { rows: T[]; cortado: boolean } {
-  const all = [...(rows ?? [])];
+): { rows: T[]; cortado: boolean; invalida: boolean } {
+  if (!Array.isArray(rows)) return { rows: [], cortado: false, invalida: true };
+  const all = [...rows];
   return all.length > limit
-    ? { rows: all.slice(0, limit), cortado: true }
-    : { rows: all, cortado: false };
+    ? { rows: all.slice(0, limit), cortado: true, invalida: false }
+    : { rows: all, cortado: false, invalida: false };
 }
 
 export const PARTIAL_READ_NOTE =

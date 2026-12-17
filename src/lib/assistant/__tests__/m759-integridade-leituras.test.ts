@@ -9,11 +9,20 @@ import { limitedRows, PARTIAL_READ_NOTE } from "../tool-errors";
 type Row = Record<string, unknown>;
 type Fail = { code?: string; message: string };
 
-function fakeDb(tables: Record<string, Row[]>, fail: Record<string, Fail> = {}) {
+function fakeDb(
+  tables: Record<string, Row[]>,
+  fail: Record<string, Fail> = {},
+  nulls: string[] = [],
+) {
   return {
     from(t: string) {
       let rows = [...(tables[t] ?? [])];
-      const result = () => (fail[t] ? { data: null, error: fail[t] } : { data: rows, error: null });
+      const result = () =>
+        fail[t]
+          ? { data: null, error: fail[t] }
+          : nulls.includes(t)
+            ? { data: null, error: null }
+            : { data: rows, error: null };
       const q: Record<string, unknown> = {
         select: () => q,
         order: () => q,
@@ -38,9 +47,10 @@ const ctx = (
   tables: Record<string, Row[]>,
   propertyIds: string[],
   fail: Record<string, Fail> = {},
+  nulls: string[] = [],
 ) =>
   ({
-    supabase: fakeDb(tables, fail),
+    supabase: fakeDb(tables, fail, nulls),
     userId: "u1",
     propertyIds,
     prepared: { current: null },
@@ -62,9 +72,13 @@ const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
 
 describe("limitedRows", () => {
   it("exatamente o limite = completa; limite + 1 = cortada e devolve só o limite", () => {
-    expect(limitedRows([1, 2, 3], 3)).toEqual({ rows: [1, 2, 3], cortado: false });
-    expect(limitedRows([1, 2, 3, 4], 3)).toEqual({ rows: [1, 2, 3], cortado: true });
-    expect(limitedRows(null, 3)).toEqual({ rows: [], cortado: false });
+    expect(limitedRows([1, 2, 3], 3)).toEqual({ rows: [1, 2, 3], cortado: false, invalida: false });
+    expect(limitedRows([1, 2, 3, 4], 3)).toEqual({
+      rows: [1, 2, 3],
+      cortado: true,
+      invalida: false,
+    });
+    expect(limitedRows([], 3)).toEqual({ rows: [], cortado: false, invalida: false });
   });
 });
 
@@ -370,5 +384,185 @@ describe("T5 status do Airbnb: teto vira parcialidade", () => {
       {},
     );
     expect(r.codigo).toBe("sem_permissao");
+  });
+});
+
+describe("M7.5.9 · resposta que não é lista nunca vira leitura vazia e completa", () => {
+  it("T259-04 limitedRows: null, undefined e objeto são inválidos (não completos)", () => {
+    for (const v of [null, undefined, {}, "x", 3]) {
+      expect(limitedRows(v as never, 3)).toEqual({ rows: [], cortado: false, invalida: true });
+    }
+  });
+  const arg = {
+    cidade: null,
+    bairro: null,
+    endereco: null,
+    capacidade_minima: null,
+    comodidades: null,
+    ids: null,
+    periodo: null,
+  };
+  it("T259-04 comparativo, panorama, complexo, fiscal, dossiê e status: data nulo sem erro = falha de leitura", async () => {
+    const c1 = ctx({}, ids(2), {}, ["properties"]);
+    expect((await run(c1, "consultar_portfolico_comparativo", arg)).codigo).toBe("falha_leitura");
+    expect((await run(c1, "panorama_geral_operacao", { periodo: "hoje" })).codigo).toBe(
+      "falha_leitura",
+    );
+    expect((await run(c1, "consultar_complexo_endereco", { consulta: "Rua" })).codigo).toBe(
+      "falha_leitura",
+    );
+    const f = await run(
+      ctx({ properties: [{ id: "p1", owner_id: "o1" }] }, ["p1"], {}, ["fiscal_documents"]),
+      "consultar_fiscal_nfe",
+      { limite: 5 },
+    );
+    expect(f.codigo).toBe("falha_leitura");
+    expect(f.notas).toBeUndefined();
+    const st = await run(ctx({}, ["p1"], {}, ["airbnb_accounts"]), "consultar_status_channex", {});
+    expect(st.codigo).toBe("falha_leitura");
+    expect(st.contas).toBeUndefined();
+  });
+  it("T259-04 lote que escreve e listagem por busca: data nulo = falha, sem prévia", async () => {
+    const lote = {
+      titulo: "R",
+      descricao: null,
+      categoria: "other",
+      prioridade: "medium",
+      prazo: null,
+      recorrenciaDias: null,
+      mostrarNaLimpeza: null,
+      busca: null,
+      incluirDuplicados: false,
+    };
+    const c = ctx({ tasks: [] }, ids(2), {}, ["properties"]);
+    expect((await run(c, "preparar_criar_pendencia_em_lote", lote)).codigo).toBe("falha_leitura");
+    expect(c.prepared.current).toBeNull();
+    expect(
+      (await run(ctx({}, ids(2), {}, ["properties"]), "listar_imoveis", { busca: "Imóvel" }))
+        .codigo,
+    ).toBe("falha_leitura");
+  });
+  const reserva = [
+    {
+      id: "r1",
+      property_id: "p1",
+      checkin_date: "2026-12-02",
+      checkout_date: "2026-12-04",
+      guest_hint: "Ana",
+    },
+  ];
+  const dossie = (nulls: string[]) =>
+    run(
+      ctx(
+        {
+          property_reservations: reserva,
+          properties: [{ id: "p1", name: "S" }],
+          reservation_records: [],
+          tasks: [],
+          owner_ledger_entries: [],
+        },
+        ["p1"],
+        {},
+        nulls,
+      ),
+      "compilar_dossie_disputa",
+      { reservationId: "r1", motivo: "sofá", valorReivindicado: null },
+    );
+  it("dossiê: registros nulos = falha; pendências ou despesas nulas = lacuna de leitura (nunca 'sem despesa')", async () => {
+    expect((await dossie(["reservation_records"])).codigo).toBe("falha_leitura");
+    const t = await dossie(["tasks"]);
+    expect(t.completo).toBe(false);
+    expect(t.lacunas).toContain("não consegui ler as pendências da estadia: seção não confirmada");
+    const e = await dossie(["owner_ledger_entries"]);
+    expect(e.completo).toBe(false);
+    expect((e.lacunas as string[]).some((l: string) => l.startsWith("sem despesa"))).toBe(false);
+  });
+  it("T259-05 status do Airbnb: anúncios nulos ou com erro = contagem nula e lacuna; nunca zero", async () => {
+    for (const r of [
+      await run(
+        ctx(
+          { airbnb_accounts: [{ id: "a", status: "active", disconnected_at: null }] },
+          ["p1"],
+          {},
+          ["property_listing_raw_data"],
+        ),
+        "consultar_status_channex",
+        {},
+      ),
+      await run(
+        ctx({ airbnb_accounts: [{ id: "a", status: "active", disconnected_at: null }] }, ["p1"], {
+          property_listing_raw_data: { message: "x" },
+        }),
+        "consultar_status_channex",
+        {},
+      ),
+    ]) {
+      expect(r.resumo.anuncios).toBeNull();
+      expect(r.resumo.anunciosComIaLigada).toBeNull();
+      expect(r.lacunas).toEqual([
+        "não consegui ler os anúncios: contagem de anúncios não confirmada",
+      ]);
+    }
+  });
+  it("T259-06 status do Airbnb: erro na leitura de contas = erro, nunca contas vazias válidas", async () => {
+    const r = await run(
+      ctx({}, ["p1"], { airbnb_accounts: { code: "42501", message: "x" } }),
+      "consultar_status_channex",
+      {},
+    );
+    expect(r.codigo).toBe("sem_permissao");
+    expect(r.contas).toBeUndefined();
+    expect(r.resumo).toBeUndefined();
+  });
+});
+
+describe("M7.5.9 · busca de imóvel (listar_imoveis com texto): fronteira 300/301", () => {
+  const go = (n: number) =>
+    run(ctx({ properties: props(n) }, ids(n)), "listar_imoveis", { busca: "Imóvel 1" });
+  it("T259-01 exatamente 300 imóveis: completa, sem truncado e com total", async () => {
+    const r = await go(300);
+    expect(r.truncado).toBeUndefined();
+    expect(r.total).toBe(r.imoveis.length);
+  });
+  it("T259-02 301 imóveis: parcial, truncado, aviso e total nulo", async () => {
+    const r = await go(301);
+    expect(r.truncado).toBe(true);
+    expect(r.aviso).toBe(PARTIAL_READ_NOTE);
+    expect(r.total).toBeNull();
+  });
+  it("T259-02 301 imóveis sem resultado: também parcial (a busca pode não ter visto o certo)", async () => {
+    const r = await run(ctx({ properties: props(301) }, ids(301)), "listar_imoveis", {
+      busca: "zzzzzzzz",
+    });
+    expect(r.truncado).toBe(true);
+    expect(r.total).toBeNull();
+  });
+  it("T259-03 erro de leitura da busca: erro, nunca resultado vazio válido", async () => {
+    const r = await run(ctx({}, ids(2), { properties: { message: "x" } }), "listar_imoveis", {
+      busca: "Imóvel",
+    });
+    expect(r.codigo).toBe("falha_leitura");
+    expect(r.imoveis).toBeUndefined();
+  });
+});
+
+describe("M7.5.9 · T259-07 comparativo com os dois cortes ao mesmo tempo", () => {
+  it("501 imóveis lidos e lista de 100 cortada: os dois indicadores verdadeiros, sem total", async () => {
+    const r = await run(
+      ctx({ properties: props(501), property_reservations: [] }, ids(501)),
+      "consultar_portfolico_comparativo",
+      {
+        cidade: null,
+        bairro: null,
+        endereco: null,
+        capacidade_minima: null,
+        comodidades: null,
+        ids: null,
+        periodo: null,
+      },
+    );
+    expect(r.cortes).toEqual({ leituraDeImoveis: true, listaDevolvida: true });
+    expect(r.total).toBeNull();
+    expect(r.devolvidas).toBe(100);
   });
 });

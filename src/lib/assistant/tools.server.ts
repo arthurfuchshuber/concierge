@@ -244,7 +244,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
    * endereço e cidade. Sempre dentro de `ctx.propertyIds` — não amplia acesso.
    */
   async function matchProperties(term: string) {
-    if (!ctx.propertyIds.length) return { hits: [], sugestoes: [], falhou: false };
+    if (!ctx.propertyIds.length) return { hits: [], sugestoes: [], falhou: false, parcial: false };
     const { data, error } = await db
       .from("properties")
       .select(
@@ -252,16 +252,17 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       )
       .in("id", ctx.propertyIds)
       .limit(301);
-    if (error) return { hits: [], sugestoes: [], falhou: true };
+    if (error) return { hits: [], sugestoes: [], falhou: true, parcial: false };
     const lidos = limitedRows(
-      (data ?? []) as Array<
+      data as Array<
         PropRow & { owner?: { name?: string | null; trade_name?: string | null } | null }
       >,
       300,
     );
+    if (lidos.invalida) return { hits: [], sugestoes: [], falhou: true, parcial: false };
     const rows = lidos.rows;
     // M7.5.9 (T2): leitura cortada = a busca pode não ter visto o imóvel certo.
-    const parcial = lidos.cortado ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {};
+    const parcial = lidos.cortado;
     const scored = rows
       .map((r) => {
         const owner = [r.owner?.name, r.owner?.trade_name].filter(Boolean).join(" ");
@@ -282,8 +283,8 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     });
     const strong = scored.filter((x) => x.score >= 2);
     if (strong.length)
-      return { hits: strong.slice(0, 8).map(out), sugestoes: [], falhou: false, ...parcial };
-    return { hits: [], sugestoes: scored.slice(0, 5).map(out), falhou: false, ...parcial };
+      return { hits: strong.slice(0, 8).map(out), sugestoes: [], falhou: false, parcial };
+    return { hits: [], sugestoes: scored.slice(0, 5).map(out), falhou: false, parcial };
   }
 
   const tools: AgentTool[] = [
@@ -305,13 +306,16 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       execute: async (args) => {
         const term = typeof args.busca === "string" ? args.busca : "";
         if (term) {
-          const { hits, sugestoes, falhou } = await matchProperties(term);
+          const { hits, sugestoes, falhou, parcial } = await matchProperties(term);
           if (falhou) return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
+          // M7.5.9 (T2): leitura cortada em 300 = a busca pode não ter visto o imóvel certo; sem total.
+          const aviso = parcial ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {};
           return hits.length
-            ? { imoveis: hits, total: hits.length }
+            ? { imoveis: hits, total: parcial ? null : hits.length, ...aviso }
             : {
                 imoveis: [],
-                total: 0,
+                total: parcial ? null : 0,
+                ...aviso,
                 sugestoes,
                 orientacao: sugestoes.length
                   ? "Nada exato. Pergunte à pessoa se é um destes."
@@ -573,10 +577,9 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           .limit(501);
         if (propErr) return fromDbError(propErr, "leitura", "os imóveis");
         // M7.5.9 (T2): em lote que ESCREVE, lista de imóveis cortada = alvo incerto; recusa em vez de agir pela metade.
-        const propsLidos = limitedRows(
-          (propRows ?? []) as Array<{ id: string; name: string | null }>,
-          500,
-        );
+        const propsLidos = limitedRows(propRows as Array<{ id: string; name: string | null }>, 500);
+        if (propsLidos.invalida)
+          return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
         if (propsLidos.cortado)
           return toolError(
             "indeterminado",
@@ -802,10 +805,9 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
             .in("id", ctx.propertyIds)
             .limit(501);
           if (propsErr) return fromDbError(propsErr, "leitura", "os imóveis");
-          const propsLidos = limitedRows(
-            (props ?? []) as Array<{ id: string; name: string | null }>,
-            500,
-          );
+          const propsLidos = limitedRows(props as Array<{ id: string; name: string | null }>, 500);
+          if (propsLidos.invalida)
+            return toolError("falha_leitura", "Não consegui ler os imóveis agora.");
           // M7.5.9 (T2): filtro por imóvel com lista cortada = alvo incerto em ação em lote.
           if (propsLidos.cortado)
             return toolError(
