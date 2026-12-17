@@ -2511,7 +2511,6 @@ export const getOccupancyBoard = createServerFn({ method: "GET" })
           name: string;
           city: string | null;
           ownerName: string | null;
-          heroImageUrl: string | null;
           providerName: string | null;
           twinOf: string;
           twinListingId?: string;
@@ -2554,12 +2553,12 @@ export const getOccupancyBoard = createServerFn({ method: "GET" })
       { data: checkinStatuses },
       { data: checkoutStatuses },
     ] = await Promise.all([
-      // `hero_image_url`: a foto de capa do imóvel. Serve só para a prévia que
-      // abre ao passar o mouse (ou tocar) no nome, no calendário de ocupação.
+      // A foto de capa NÃO viaja neste leitor (H5.2, Onda 1, PR 1D): a prévia do nome no calendário pede as
+      // capas à consulta própria (`getPropertyCovers`), com autorização por imóvel e URL só em memória.
       context.supabase
         .from("properties")
         .select(
-          "id, name, city, owner_contact_id, hero_image_url, address, maps_url, garage_maps_url",
+          "id, name, city, owner_contact_id, address, maps_url, garage_maps_url",
         )
         .in("id", propIds)
         .order("name"),
@@ -2749,7 +2748,6 @@ export const getOccupancyBoard = createServerFn({ method: "GET" })
       name: string | null;
       city: string | null;
       owner_contact_id?: string | null;
-      hero_image_url?: string | null;
       address?: string | null;
       maps_url?: string | null;
       garage_maps_url?: string | null;
@@ -2821,7 +2819,6 @@ export const getOccupancyBoard = createServerFn({ method: "GET" })
         ownerName: p.owner_contact_id ? (occOwnerName.get(p.owner_contact_id) ?? null) : null,
         ownerPhone: p.owner_contact_id ? (occOwnerPhone.get(p.owner_contact_id)?.phone ?? null) : null,
         ownerPhoneCountry: p.owner_contact_id ? (occOwnerPhone.get(p.owner_contact_id)?.country ?? null) : null,
-        heroImageUrl: p.hero_image_url ?? null,
         providerName: providerId ? (occProviderName.get(providerId) ?? null) : null,
       };
     });
