@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T03:21:49.709Z";
+export const GENERATED_AT = "2026-12-17T03:39:10.747Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -805,6 +805,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/tenant-scope.server.ts",
     "audience": [],
     "content_hash": "520f75130245808a68a85272d0880075"
+  },
+  {
+    "doc_key": "rule:assessDateChange",
+    "kind": "rule",
+    "title": "Regra — assessDateChange",
+    "content": "Avalia o período novo pedido por quem tem estadia (pura). `occ` deve vir SEM a própria reserva. Estadia em curso que\nmantém a entrada original: a entrada no passado não impede (a alteração é da reserva já iniciada).",
+    "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
+    "audience": [],
+    "content_hash": "12e2cc188dfadceb85c475040f14520b"
   },
   {
     "doc_key": "rule:assistantRouterEnabled",
@@ -4459,6 +4468,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/auto-checkout.server.ts",
     "audience": [],
     "content_hash": "91a6bce5c04be3356ecf7335758a1628"
+  },
+  {
+    "doc_key": "rule:loadOwnStayRules",
+    "kind": "rule",
+    "title": "Regra — loadOwnStayRules",
+    "content": "Regras de estadia do anúncio do imóvel da conversa, com o calendário dinâmico (M7.5.5) da janela do período e das\ndatas próximas. Regra ilegível ⇒ `null` (a avaliação fica \"desconhecido\", nunca \"sim\").",
+    "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
+    "audience": [],
+    "content_hash": "6b4ff528f1586ef523dba99319a63f14"
   },
   {
     "doc_key": "rule:loadRecentGuestText",
@@ -9744,13 +9762,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3370c7098e7b3d24057e900eda0e9151"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:21633",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:21849",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período pedido que não cabe aqui: as janelas do MESMO tamanho mais próximas, reserváveis NESTE imóvel pelas regras\ndo anúncio (mínimo de noites, horizonte de reserva). Vazio = nenhuma em ±21 dias; ausente = não calculado.",
     "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
     "audience": [],
     "content_hash": "5669bde5f1593afc0812ba5149b38542"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22900",
+    "kind": "rule",
+    "title": "Regra em calendar-occupancy.ts",
+    "content": "M7.5.7.2 (A2): com reserva ATIVA, o período novo que o hóspede citou (entrada e saída), avaliado pelas mesmas regras\nda consulta (noites livres sem contar a própria reserva, mínimo de noites, horizonte, calendário dinâmico).\nSimulação: não aprova nem confirma a alteração; quem decide é o anfitrião na plataforma.",
+    "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
+    "audience": [],
+    "content_hash": "6e3c774e5e044c2666849afd6251bf1a"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:3004",
@@ -10068,7 +10095,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ffb252cd3957a4517b164107ea4fe92"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:9793",
+    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:9842",
     "kind": "rule",
     "title": "Regra em property-calendar.server.ts",
     "content": "M7.5.6: o que a pessoa pediu além de datas e grupo (quartos, comodidade), filtrado ANTES da disponibilidade,\npara o funil ser cumulativo e o teto por camada não esconder a unidade que tem o pedido.",

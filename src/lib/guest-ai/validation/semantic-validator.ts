@@ -171,6 +171,7 @@ export function calendarShowsAvailability(cal: ConversationContext["guest"]["cal
     !!e && (e.freeHere === true || (e.alternatives?.length ?? 0) > 0);
   return (
     cal.requested?.bookable === "sim" ||
+    (cal.dateChange?.status === "avaliado" && cal.dateChange.assessment.bookable === "sim") ||
     (cal.nearestWindows?.length ?? 0) > 0 ||
     (cal.alternatives?.length ?? 0) > 0 ||
     edgeFree(cal.stayEdges?.before) ||
