@@ -95,7 +95,7 @@ describe("H1 · desvio repositório × produção nas regras de banco", () => {
     .join("\n");
 
   // Q2/Q3 (07/12/2026): o gatilho existe em produção e protege cleaning_price_cents (src/lib/AGENTS.md, 05/12).
-  it.fails("DRIFT-02 · guard_cleaning_price_change está versionado numa migration", () => {
+  it("DRIFT-02 · guard_cleaning_price_change está versionado numa migration (H4.1)", () => {
     expect(migrations).toMatch(
       /create\s+(or\s+replace\s+)?function\s+public\.guard_cleaning_price_change/i,
     );

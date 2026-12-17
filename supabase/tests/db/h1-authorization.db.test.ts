@@ -204,26 +204,21 @@ describe("H1 · regras extraídas das migrations (o que o teste realmente roda)"
     return [...live].sort();
   };
 
-  it("MIGRATIONS: 5 gatilhos em guest_arrival_status; PRODUÇÃO: 6 (Q2) — a diferença é o de preço (DRIFT-02)", () => {
+  it("MIGRATIONS: 6 gatilhos em guest_arrival_status, os mesmos 6 de PRODUÇÃO (Q2): o de preço entrou na H4.1 (DRIFT-02)", () => {
     expect(repoTriggers()).toEqual([
+      "guard_cleaning_price_change",
       "guest_arrival_status_guard_cleaning_approval",
       "guest_arrival_status_guard_stay_authorizations",
       "guest_arrival_status_log_stay_authorizations",
       "guest_arrival_status_touch",
       "trg_log_reservation_event",
     ]);
-    expect(
-      PRODUCTION_SNAPSHOT_2026_12_07.guestArrivalStatusTriggers.count - repoTriggers().length,
-    ).toBe(1);
   });
-  it.fails(
-    "DRIFT-02 · paridade de gatilhos: as migrations criam todos os gatilhos de produção",
-    () => {
-      expect(repoTriggers().length).toBe(
-        PRODUCTION_SNAPSHOT_2026_12_07.guestArrivalStatusTriggers.count,
-      );
-    },
-  );
+  it("DRIFT-02 · paridade de gatilhos: as migrations criam todos os gatilhos de produção (H4.1)", () => {
+    expect(repoTriggers().length).toBe(
+      PRODUCTION_SNAPSHOT_2026_12_07.guestArrivalStatusTriggers.count,
+    );
+  });
 });
 
 describe("H1 · has_member_permission (Q5)", () => {
@@ -460,8 +455,8 @@ describe("H1 · guest_arrival_status — gaps conhecidos (F1-01 / F1-07)", () =>
   });
 });
 
-describe("H1 · guard_cleaning_price_change (Q2/Q3: existe em produção, NÃO está no repositório)", () => {
-  it("as regras extraídas das migrations não criam gatilho de preço (DRIFT-02)", () => {
+describe("H1 · guard_cleaning_price_change (Q2/Q3; versionado na H4.1 por bloco DO, fora das regras extraídas)", () => {
+  it("as regras extraídas das migrations não criam gatilho de preço (a migration da H4.1 é testada em h4-1-gatilho-preco-versionado.db.test.ts)", () => {
     const n = psql(`SELECT count(*) FROM pg_trigger WHERE tgname ILIKE '%cleaning_price%'`);
     expect(n).toBe("0");
   });
