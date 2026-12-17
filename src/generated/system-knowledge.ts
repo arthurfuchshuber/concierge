@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T19:27:10.286Z";
+export const GENERATED_AT = "2026-12-17T20:00:42.661Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3723,6 +3723,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0d8a05ea0a6e87c71a6e40845465afc9"
   },
   {
+    "doc_key": "rule:guestPushBody",
+    "kind": "rule",
+    "title": "Regra — guestPushBody",
+    "content": "Corpo do push ao hóspede. Fase 49 (lov_finding_9b757f9156fe4a77_05e43b58): o texto livre da equipe passa por\n`sanitizeGuestMessage` (sem caracteres de controle, marcas invisíveis nem marcadores de papel) antes do corte de\n`GUEST_MESSAGE_MAX` (90, abaixo do teto de 140 pedido; mockup aprovado de 07/11/2026). Só o push muda: a mensagem\ngravada e enviada ao hóspede no chat continua igual.",
+    "source_path": "src/lib/push-format.ts",
+    "audience": [],
+    "content_hash": "33faf7547120058cf0cb136f82ba0c39"
+  },
+  {
     "doc_key": "rule:GuestPushState",
     "kind": "rule",
     "title": "Regra — GuestPushState",
@@ -4099,6 +4108,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/secret-scrub.ts",
     "audience": [],
     "content_hash": "7f2819a66f4e3bb1537f793955b9d2ad"
+  },
+  {
+    "doc_key": "rule:INVITE_SENDS_PER_HOUR",
+    "kind": "rule",
+    "title": "Regra — INVITE_SENDS_PER_HOUR",
+    "content": "Fase 49 (17/12/2026, pedido do titular; lov_finding_0adc812fee4d83ba_e91aa2ca, …889f72e422dedc07_fe9faded,\n…d197b3b49cbefcf1_3bc3ccd6): no máximo 10 e-mails de convite por hora por conta, somando convite novo, reenvio e\nreenvio em massa. Soma-se aos freios que já existiam (20 convites novos em 24 h; cada convite no máximo 1 e-mail\npor hora; reenvio em massa com até 50 por rodada).",
+    "source_path": "src/lib/invite-resend.ts",
+    "audience": [],
+    "content_hash": "916c1388db78507bd701a475eaf6e417"
+  },
+  {
+    "doc_key": "rule:invitesSentLastHour",
+    "kind": "rule",
+    "title": "Regra — invitesSentLastHour",
+    "content": "E-mails de convite enviados pela conta na última hora (Fase 49). Cada convite manda no máximo um e-mail por hora,\ne o envio (criação ou reenvio) grava `created_at`/`updated_at`; por isso, contar os convites criados OU tocados na\núltima hora dá o número de envios (revogar/aceitar também tocam `updated_at`: a conta erra para o lado seguro).\nLido com o cliente do servidor para não depender da RLS de quem chama.",
+    "source_path": "src/lib/team.functions.ts",
+    "audience": [],
+    "content_hash": "43d3533699aefe02c121ad48656a9fbb"
   },
   {
     "doc_key": "rule:isAffirmativeStatement",
@@ -11886,7 +11913,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b6d53badc8e522aecaef4546620b5ef3"
   },
   {
-    "doc_key": "rule:src/lib/images/property-covers.server.ts:1923",
+    "doc_key": "rule:src/lib/images/property-covers.server.ts:3271",
     "kind": "rule",
     "title": "Regra em property-covers.server.ts",
     "content": "Limite de frequência NO SERVIDOR da audiência admin_audit, por administrador + conta auditada.\nObrigatório: sem esta porta, o pedido de admin_audit é negado (fail-closed). Excedido = capas nulas,\nsem assinar URL e sem gravar auditoria.",

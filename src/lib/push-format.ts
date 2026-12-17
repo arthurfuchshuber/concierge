@@ -9,6 +9,8 @@
 //    iPhone, 40 ainda quebrava);
 //  · proprietário nunca aparece no push (nem "Pr:", nem "Proprietário(a):").
 
+import { sanitizeGuestMessage } from "@/lib/guest-input-sanitizer";
+
 /** Largura que cabe em 1 linha do corpo no iPhone (validado no mockup). */
 export const PUSH_LINE_MAX = 34;
 
@@ -108,8 +110,14 @@ export function conversationBody(property: string | null | undefined, message: s
 
 /** Push ao hóspede: "📍 cidade" + mensagem curta (máx. ~2 linhas). */
 export const GUEST_MESSAGE_MAX = 90;
+/**
+ * Corpo do push ao hóspede. Fase 49 (lov_finding_9b757f9156fe4a77_05e43b58): o texto livre da equipe passa por
+ * `sanitizeGuestMessage` (sem caracteres de controle, marcas invisíveis nem marcadores de papel) antes do corte de
+ * `GUEST_MESSAGE_MAX` (90, abaixo do teto de 140 pedido; mockup aprovado de 07/11/2026). Só o push muda: a mensagem
+ * gravada e enviada ao hóspede no chat continua igual.
+ */
 export function guestPushBody(city: string | null | undefined, message: string): string {
-  const msg = truncateText(message, GUEST_MESSAGE_MAX);
+  const msg = truncateText(sanitizeGuestMessage(String(message ?? "")), GUEST_MESSAGE_MAX);
   return city?.trim() ? `📍 ${city.trim()}\n${msg}` : msg;
 }
 

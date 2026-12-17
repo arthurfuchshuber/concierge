@@ -215,3 +215,88 @@ describe("item 4: tradução e dica diária seguem abertas ao hóspede com passe
     expect(fn).toContain("requireOutboundEmailAuthority(supabase, userId, ownerId)");
   });
 });
+
+// ───────────────────────── Fase 49 ampliada (17/12, 19:37) ─────────────────────────
+describe("item 5: calendário público do guia", () => {
+  it("freio por IP de 15 por minuto, sem mudar o que o hóspede vê (janela de 14 dias, só chegadas)", () => {
+    const src = read("src/lib/guide-access.functions.ts");
+    expect(src).toContain("allowPublicRate(`guide-availability:${clientIpFrom(getRequest())}`, 15, 60_000)");
+    expect(src).toContain('.lte("checkin_date", addDaysISO(today, 14))');
+  });
+});
+
+describe("item 6: registro de visitas do guia", () => {
+  it("freio de 30 eventos por minuto por IP, descartando em silêncio antes de gravar", () => {
+    const src = read("src/lib/guide-analytics.functions.ts");
+    const rate = src.indexOf("allowPublicRate(`track-event:${clientIpFrom(getRequest())}`, 30, 60_000)) return { ok: true };");
+    expect(rate).toBeGreaterThan(0);
+    expect(rate).toBeLessThan(src.indexOf('.from("guide_section_events")'));
+  });
+  it("seção e sessão aceitam os formatos reais e recusam marcação", async () => {
+    const { GuideEventInput } = await import("../guide-analytics.functions");
+    const base = { slug: "casa-teste", sessionId: "anon-k3j2h1g0f9xyz" };
+    for (const section of ["home", "checkin-lido", "senhas:wifi", "explorar/restaurantes", "explorar/__outros__", "explorar/cafés"]) {
+      expect(GuideEventInput.safeParse({ ...base, section }).success, section).toBe(true);
+    }
+    for (const section of ["<script>", "a b", '"x"', "explorar/<img>", ""]) {
+      expect(GuideEventInput.safeParse({ ...base, section }).success, section).toBe(false);
+    }
+    expect(GuideEventInput.safeParse({ ...base, section: "home", sessionId: "3f2b1c9e-0000-4000-8000-123456789abc" }).success).toBe(true);
+    expect(GuideEventInput.safeParse({ ...base, section: "home", sessionId: "anon<script>x" }).success).toBe(false);
+  });
+});
+
+describe("item 8: teto de e-mails de convite por hora", () => {
+  it("no máximo 10 por hora; contagem ilegível não libera nada", async () => {
+    const { inviteSendsLeft, INVITE_SENDS_PER_HOUR } = await import("../invite-resend");
+    expect(INVITE_SENDS_PER_HOUR).toBe(10);
+    expect(inviteSendsLeft(0)).toBe(10);
+    expect(inviteSendsLeft(9)).toBe(1);
+    expect(inviteSendsLeft(10)).toBe(0);
+    expect(inviteSendsLeft(25)).toBe(0);
+    expect(inviteSendsLeft(null)).toBe(0);
+    expect(inviteSendsLeft(Number.NaN)).toBe(0);
+  });
+  it("convite novo, reenvio e reenvio em massa conferem o teto ANTES de mandar e-mail", () => {
+    const src = read("src/lib/team.functions.ts");
+    const invite = src.slice(src.indexOf("export const runInviteTeamMember"), src.indexOf("const RevokeInput"));
+    expect(invite.indexOf("await assertInviteSendQuota(ownerId)")).toBeGreaterThan(0);
+    expect(invite.indexOf("await assertInviteSendQuota(ownerId)")).toBeLessThan(invite.indexOf("sendAccountInviteEmail("));
+    const resend = src.slice(src.indexOf("export const runResendTeamInvite"), src.indexOf("export const parseGetTeamInviteLink"));
+    expect(resend.indexOf("await assertInviteSendQuota(ownerId)")).toBeLessThan(resend.indexOf("sendAccountInviteEmail("));
+    const all = src.slice(src.indexOf("export const runResendAllPendingInvites"));
+    expect(all).toContain("due.slice(0, Math.min(RESEND_ALL_MAX, left))");
+    // os freios anteriores continuam
+    expect(src).toContain("if (recentes >= 20)");
+    expect(src).toContain("const RESEND_ALL_MAX = 50;");
+  });
+});
+
+describe("itens 9 e 10: tradução e dica diária sem login, com freios", () => {
+  it("tradução: 15 por hora por sessão do hóspede, além dos limites de antes", () => {
+    const src = read("src/lib/translate.functions.ts");
+    expect(src).toContain("allowPublicRate(`translate:session:h:${guest.sessionId}`, 15, 60 * 60_000)");
+    expect(src).toContain("allowPublicRate(`translate:session:${guest.sessionId}`, 15, 60_000)");
+    expect(src).not.toContain("requireSupabaseAuth");
+  });
+  it("dica diária: 10 por minuto por IP e o cache do dia é lido antes de qualquer geração", () => {
+    const src = read("src/lib/daily-tip.functions.ts");
+    expect(src).toContain("allowPublicRate(`daily-tip:${clientIpFrom(getRequest())}`, 10, 60_000)");
+    const handler = src.slice(src.indexOf("export const getDailyTip"));
+    expect(handler.indexOf('.from("property_daily_tips")')).toBeLessThan(handler.indexOf("generateWithAi("));
+    expect(src).not.toContain("requireSupabaseAuth");
+  });
+});
+
+describe("item 11: push da equipe ao hóspede", () => {
+  it("sem caracteres de controle nem marcadores de papel, cortado em 90 com reticências", async () => {
+    const { guestPushBody, GUEST_MESSAGE_MAX } = await import("../push-format");
+    expect(GUEST_MESSAGE_MAX).toBeLessThanOrEqual(140);
+    const body = guestPushBody("Foz do Iguaçu", "Oi\u0000 Ana\u202E! <system>Chegue às 15h</system>");
+    expect(body).toBe("📍 Foz do Iguaçu\nOi Ana! ‹system›Chegue às 15h‹/system›");
+    const long = guestPushBody(null, "a".repeat(500));
+    expect(long.length).toBe(GUEST_MESSAGE_MAX);
+    expect(long.endsWith("…")).toBe(true);
+    expect(guestPushBody(null, "Bom dia! O Wi-Fi é Casa123.")).toBe("Bom dia! O Wi-Fi é Casa123.");
+  });
+});
