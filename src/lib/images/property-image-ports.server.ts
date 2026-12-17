@@ -9,7 +9,11 @@
  * - `allowedImageOwners` recebe SÓ o id do imóvel, lê o dono por conta própria e devolve apenas membros
  *   com `status = 'active'` da conta DESSE dono; não guarda nada entre chamadas.
  */
-import type { ImageResolverPorts, PropertyImageRecord, SignedUrlResult } from "./property-image-resolver.server";
+import type {
+  ImageResolverPorts,
+  PropertyImageRecord,
+  SignedUrlResult,
+} from "./property-image-resolver.server";
 
 type DbError = { message?: string } | null;
 type Result<T> = PromiseLike<{ data: T; error: DbError }>;
@@ -18,7 +22,10 @@ type Result<T> = PromiseLike<{ data: T; error: DbError }>;
 export type ImagePortsClient = {
   from(table: string): {
     select(columns: string): {
-      eq(column: string, value: string): {
+      eq(
+        column: string,
+        value: string,
+      ): {
         maybeSingle(): Result<Record<string, unknown> | null>;
         eq(column: string, value: string): Result<Array<Record<string, unknown>> | null>;
       };
@@ -30,7 +37,11 @@ export type ImagePortsClient = {
       createSignedUrls(
         paths: string[],
         expiresIn: number,
-      ): Result<Array<{ path: string | null; signedUrl: string | null; error?: string | null }> | null>;
+      ): Result<Array<{
+        path: string | null;
+        signedUrl: string | null;
+        error?: string | null;
+      }> | null>;
     };
   };
 };
@@ -53,7 +64,11 @@ export async function loadAllowedImageOwners(
   client: ImagePortsClient,
   propertyId: string,
 ): Promise<string[]> {
-  const prop = await client.from("properties").select("owner_id").eq("id", propertyId).maybeSingle();
+  const prop = await client
+    .from("properties")
+    .select("owner_id")
+    .eq("id", propertyId)
+    .maybeSingle();
   if (prop.error) fail("allowedImageOwners/properties", prop.error);
   const ownerId = prop.data?.owner_id;
   if (prop.data == null) return [];
@@ -92,7 +107,10 @@ export function createImageResolverPorts(
       return (r.data as PropertyImageRecord | null) ?? null;
     },
     async userCanAccessProperty(userId, propertyId) {
-      const r = await client.rpc("user_can_access_property", { _user_id: userId, _property_id: propertyId });
+      const r = await client.rpc("user_can_access_property", {
+        _user_id: userId,
+        _property_id: propertyId,
+      });
       if (r.error) fail("userCanAccessProperty", r.error);
       return r.data === true;
     },
@@ -108,7 +126,8 @@ export function createImageResolverPorts(
       if (r.error) fail("createSignedUrls", r.error);
       if (!Array.isArray(r.data)) throw new Error("createSignedUrls: resposta inválida");
       return r.data.map((x) => {
-        if (x == null || !isNonEmptyString(x.path)) throw new Error("createSignedUrls: item sem caminho");
+        if (x == null || !isNonEmptyString(x.path))
+          throw new Error("createSignedUrls: item sem caminho");
         return { path: x.path, signedUrl: x.error ? null : (x.signedUrl ?? null) };
       });
     },

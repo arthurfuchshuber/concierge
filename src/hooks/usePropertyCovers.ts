@@ -1,0 +1,107 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getPropertyCovers } from "@/lib/property-covers.functions";
+import {
+  CoverRenewal,
+  newRenewalState,
+  usableCover,
+  type RenewalState,
+  type CoverImage,
+  type CoverRow,
+} from "@/lib/images/cover-renewal";
+import { PROPERTY_COVERS_KEY } from "@/lib/images/cover-persistence";
+import { currentAuthUserIdSync } from "@/lib/auth-user-sync";
+import { activeAccountIdSync } from "@/lib/active-account-sync";
+
+const CHUNK = 50;
+
+/** Estado das tentativas por chave, FORA do componente (remontar não zera o contador). Limpo ao trocar de identidade. */
+const renewalStates = new Map<string, RenewalState>();
+/** Só para testes: zera o registro de tentativas. */
+export function resetCoverRenewalStates(): void {
+  renewalStates.clear();
+}
+
+function stateFor(key: string, identityPrefix: string): RenewalState {
+  for (const k of renewalStates.keys()) if (!k.startsWith(identityPrefix)) renewalStates.delete(k);
+  let st = renewalStates.get(key);
+  if (!st) renewalStates.set(key, (st = newRenewalState()));
+  return st;
+}
+
+/**
+ * Capas dos imóveis exibidos (H5.2, Onda 1, PR 1C). Consulta própria, só em memória (nunca persistida),
+ * com renovação por agendador explícito. Nenhuma tela usa este hook ainda.
+ * A capa nunca bloqueia a operação. Falha localizada de um imóvel ou vencimento = `null` (marcador de lugar).
+ * Falha GLOBAL do lote é erro da consulta: o agendador tenta de novo com 30 s de intervalo e teto de 5.
+ */
+export function usePropertyCovers(propertyIds: readonly string[]): Map<string, CoverImage | null> {
+  const qc = useQueryClient();
+  const fn = useServerFn(getPropertyCovers);
+  const userId = currentAuthUserIdSync() ?? "anon";
+  const accountId = activeAccountIdSync() ?? "own";
+  // Chave estável por conteúdo: um novo array com os mesmos ids NÃO reinicia a consulta nem o agendador.
+  const idsKey = [...new Set(propertyIds)].sort().join(",");
+  const ids = useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
+  const key = useMemo(
+    () => [PROPERTY_COVERS_KEY, userId, accountId, idsKey] as const,
+    [userId, accountId, idsKey],
+  );
+  // As linhas guardam a chave COMPLETA (usuário, conta, ids): nunca são devolvidas a outra identidade.
+  const keyId = key.join("|");
+  const [state, setState] = useState<{ keyId: string; rows: CoverRow[] }>({ keyId: "", rows: [] });
+  const fnRef = useRef(fn);
+  fnRef.current = fn;
+
+  useEffect(() => {
+    if (ids.length === 0) {
+      setState({ keyId, rows: [] });
+      return;
+    }
+    const controller = new CoverRenewal({
+      state: stateFor(key.join("|"), `${PROPERTY_COVERS_KEY}|${userId}|${accountId}|`),
+      now: () => Date.now(),
+      setTimer: (f, ms) => setTimeout(f, ms),
+      clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+      // Uma consulta em voo por chave (react-query deduplica); lotes de até 50 ids.
+      fetch: () =>
+        qc.fetchQuery({
+          queryKey: key,
+          staleTime: 0,
+          retry: false,
+          queryFn: async () => {
+            const out: CoverRow[] = [];
+            for (let i = 0; i < ids.length; i += CHUNK)
+              out.push(
+                ...(await fnRef.current({ data: { propertyIds: ids.slice(i, i + CHUNK) } })),
+              );
+            return out;
+          },
+        }),
+      onRows: (rows) => setState({ keyId, rows }),
+    });
+    const resume = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      controller.onResume();
+    };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    controller.start();
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
+      controller.dispose();
+      // Troca de usuário, de conta ou de ids: cancela e remove as consultas desta chave (nada fica em memória).
+      qc.cancelQueries({ queryKey: key, exact: true });
+      qc.removeQueries({ queryKey: key, exact: true });
+    };
+  }, [qc, key, keyId, ids, userId, accountId]);
+
+  return useMemo(() => {
+    const now = Date.now();
+    // Linhas de outra identidade (ou de outros ids) nunca saem do hook, nem por uma renderização.
+    const rows = state.keyId === keyId ? state.rows : [];
+    return new Map(rows.map((r) => [r.propertyId, usableCover(r.cover, now)]));
+  }, [state, keyId]);
+}
