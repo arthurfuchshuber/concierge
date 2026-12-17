@@ -15,7 +15,11 @@
  *  - INSUFICIENTE: pergunta sobre item ("o sofá é de casal?"), plano/futuro/condição ("quando chegar vou ver o
  *    chuveiro"), referência ao anúncio ou às fotos ("vi nas fotos que o sofá…"), passado de outra estadia ("da outra
  *    vez", "ontem"), frase que fala de acesso (senha, porta, chave: é assunto da entrada, não do uso interno) e
- *    dificuldade de acesso em qualquer mensagem do turno.
+ *    dificuldade de acesso no turno, salvo a do ponto A abaixo.
+ *  - Ponto A (parecer do GPT, 1ª rodada): "Entramos, mas o portão da garagem não abre" reconhece a entrada e mantém
+ *    o problema como fato à parte. A frase é dividida em orações ("mas", "porém", "só que"…); a dificuldade só deixa
+ *    de vetar quando TODA oração com dificuldade fala de um acesso secundário (garagem, piscina, academia…) e não
+ *    da unidade; a oração de entrada não pode falar de área comum ("entramos no prédio" não é entrar no imóvel).
  * Dia da entrada, fase da estadia, reserva ativa e card pendente ficam com `policy.ts` (as mesmas travas da
  * chegada dita pelo hóspede). Entrada não significa que todos os acessos estão bem: só baixa o card de entrada.
  */
@@ -175,6 +179,77 @@ const ACCESS_TROUBLE_TURN = W([
 /** Ainda do lado de fora: derruba a entrada mesmo sem palavra de acesso. */
 const OUTSIDE = W(["do lado de fora", "aqui fora", "ainda nao entr[a-z]*", "nao conseguimos entrar", "nao consegui entrar"]);
 
+/** Acessos que não são a barreira de entrada da unidade: dificuldade neles não nega que o hóspede entrou. */
+const SECONDARY_ACCESS = W([
+  "garagem",
+  "estacionamento",
+  "vagas?",
+  "piscina",
+  "academia",
+  "area de lazer",
+  "churrasqueira",
+  "salao de festas",
+  "lavanderia",
+  "bicicletario",
+  "deposito",
+  "terraco",
+  "rooftop",
+]);
+/** A oração fala da própria unidade (ou de onde se entra nela): dificuldade aqui é na barreira de entrada. */
+const UNIT_WORDS = W([
+  "apartamento",
+  "apto",
+  "ap",
+  "studio",
+  "estudio",
+  "flat",
+  "loft",
+  "kitnet",
+  "casa",
+  "unidade",
+  "imovel",
+  "suite",
+  "quarto",
+]);
+/** Área comum: "entramos no prédio" não é ter entrado no imóvel. */
+const COMMON_AREA = W([
+  "predio",
+  "edificio",
+  "condominio",
+  "portaria",
+  "recepcao",
+  "hall",
+  "lobby",
+  "elevador",
+  "garagem",
+  "estacionamento",
+  "portao[a-z]*",
+]);
+const CLAUSE_SPLIT = /,?\s+(?:mas|porem|so que|entretanto|contudo|no entanto)\s+|[,;]\s*/;
+
+function clausesOf(sentence: string): string[] {
+  return sentence
+    .split(CLAUSE_SPLIT)
+    .map((c) => c.trim())
+    .filter(Boolean);
+}
+
+/** A dificuldade da mensagem fica toda em acessos secundários (ponto A)? */
+function onlySecondaryTrouble(text: string): boolean {
+  const t = normalizeText(text);
+  if (OUTSIDE.test(t)) return false;
+  const troubled = sentencesOf(text)
+    .flatMap(clausesOf)
+    .filter((c) => ACCESS_TROUBLE_TURN.test(c));
+  if (troubled.length === 0) return false;
+  return troubled.every((c) => SECONDARY_ACCESS.test(c) && !UNIT_WORDS.test(c));
+}
+
+/** Oração de entrada dita com todas as letras, sem barreira léxica e fora de área comum. */
+function explicitEntryClause(clause: string): boolean {
+  return explicitEntryMarker(clause) && lexicalGuard(clause, "checkin_done") === null && !COMMON_AREA.test(clause);
+}
+
 function sentencesOf(text: string): string[] {
   return normalizeText(text)
     .split(/(?<=[.!?;\n])/)
@@ -206,15 +281,18 @@ export function detectInsideUseEntry(
   let start = history.length;
   while (start > 0 && history[start - 1]!.speaker === "guest") start -= 1;
   const turn = history.slice(start);
-  if (turn.some((e) => accessTroubleIn(e.text))) return null;
+  // dificuldade de acesso veta, salvo quando fica toda em acesso secundário (ponto A)
+  if (turn.some((e) => accessTroubleIn(e.text) && !onlySecondaryTrouble(e.text))) return null;
   for (let i = turn.length - 1; i >= 0; i -= 1) {
     const e = turn[i]!;
     if (!e.messageId) continue;
-    // entrada dita com todas as letras ("já entramos", "estamos instalados") também é uso interno consumado
-    const sentence = sentencesOf(e.text).find(
-      (x) => insideUseSentence(x) || (explicitEntryMarker(x) && lexicalGuard(x, "checkin_done") === null),
-    );
-    if (sentence) return { messageId: e.messageId, sentence };
+    // entrada dita com todas as letras ("já entramos", "estamos instalados") também é uso interno consumado; vale a
+    // oração, para que o problema separado na mesma frase ("…, mas o portão da garagem não abre") não a apague
+    for (const x of sentencesOf(e.text)) {
+      if (insideUseSentence(x)) return { messageId: e.messageId, sentence: x };
+      const clause = clausesOf(x).find((c) => insideUseSentence(c) || explicitEntryClause(c));
+      if (clause) return { messageId: e.messageId, sentence: clause };
+    }
   }
   return null;
 }

@@ -358,11 +358,13 @@ function answersAccessCheck(before: readonly AccessContextEntry[], evidenceAt: s
   if (i < 0) return false;
   const q = before[i]!;
   if (q.speaker !== "team" && q.speaker !== "legacy_ai") return false;
+  // limite de 6 h fail-closed (parecer do GPT, 1ª rodada): sem os dois horários válidos, ou com a pergunta depois da
+  // evidência, não há associação
   const ref = evidenceAt ? Date.parse(evidenceAt) : NaN;
-  if (Number.isFinite(ref) && q.at) {
-    const t = Date.parse(q.at);
-    if (Number.isFinite(t) && ref - t > 6 * 3_600_000) return false;
-  }
+  const t = q.at ? Date.parse(q.at) : NaN;
+  if (!Number.isFinite(ref) || !Number.isFinite(t)) return false;
+  const gap = ref - t;
+  if (gap < 0 || gap > 6 * 3_600_000) return false;
   return accessCheckQuestion(q.text);
 }
 

@@ -71,6 +71,9 @@ describe("M7.5.3 · ARRIVAL-01: resposta afirmativa à NOSSA pergunta de acesso 
     ["a pergunta foi sobre VER a senha, não sobre entrar", [ai("Conseguiu ver a senha que te mandei?"), g("Consegui, obrigado")]],
     ["'deu certo?' sem assunto de acesso (pode ser qualquer coisa)", [ai("Deu certo a compra dos ingressos?"), g("Deu certo, obrigado")]],
     ["pergunta de acesso há mais de 6 h", [ai("Conseguiram abrir?", "16:00"), g("Conseguimos, obrigada", "23:10")]],
+    ["horário da pergunta ausente (limite de 6 h fail-closed)", [{ speaker: "legacy_ai", text: "Conseguiram abrir?", at: "" }, g("Conseguimos, obrigada")]],
+    ["horário da pergunta inválido", [{ speaker: "legacy_ai", text: "Conseguiram abrir?", at: "ontem" }, g("Conseguimos, obrigada")]],
+    ["pergunta registrada DEPOIS da resposta (cronologia inconsistente)", [ai("Conseguiram abrir?", "23:20"), g("Conseguimos, obrigada", "23:10")]],
     ["entre a pergunta e a resposta, outra fala da IA sobre outro assunto", [ai("Conseguiram abrir?", "22:00"), ai("O Wi-Fi está na etiqueta da TV.", "22:30"), g("Conseguimos")]],
   ])("sem baixa: %s", (_n, rows) => {
     const r = evaluateOpsSignals(input(rows));
@@ -91,6 +94,12 @@ describe("M7.5.3 · ARRIVAL-01: resposta afirmativa à NOSSA pergunta de acesso 
     expect(accessCheckQuestion("Conseguiu ver a senha?")).toBe(false);
     const before = [{ speaker: "legacy_ai", text: "Conseguiram abrir?", at: at("23:00") }];
     expect(accessSupportContext(before, at("23:10"))).toBe(true);
+    expect(accessSupportContext(before, null)).toBe(false);
+    expect(accessSupportContext([{ speaker: "legacy_ai", text: "Conseguiram abrir?", at: null as never }], at("23:10"))).toBe(false);
+    expect(accessSupportContext(before, at("22:59"))).toBe(false);
+    expect(accessSupportContext(before, at("23:00"))).toBe(true);
+    expect(accessSupportContext(before, new Date(Date.parse(at("23:00")) + 6 * 3_600_000).toISOString())).toBe(true);
+    expect(accessSupportContext(before, new Date(Date.parse(at("23:00")) + 6 * 3_600_000 + 1).toISOString())).toBe(false);
     expect(accessResolvedCandidate(entries([ai("Conseguiram abrir?"), g("Conseguimos, obrigada")]))).toMatchObject({ messageId: "m2" });
   });
 });
@@ -135,6 +144,28 @@ describe("M7.5.3 · ARRIVAL-02: uso interno do imóvel é evidência de entrada 
     const rows = [ai("Qualquer coisa estou por aqui."), g("A senha do portão não funciona", "23:08"), g("O chuveiro não esquenta")];
     expect(evaluateOpsSignals(input(rows)).filter((e) => e.outcome === "would_apply")).toEqual([]);
     expect(detectInsideUseEntry(entries([g("Ainda não entramos"), g("A TV não liga")]))).toBeNull();
+  });
+
+  it.each([
+    "Entramos, mas o portão da garagem não abre",
+    "Já entramos! Só que a senha da garagem não funciona",
+    "Estamos instalados, porém o controle do portão da garagem não abre",
+    "O chuveiro não esquenta e a piscina está trancada",
+  ])("ponto A: entrada/uso interno + dificuldade só em acesso secundário %j ⇒ check-in", (t) => {
+    expect(evaluateOpsSignals(input([ai("Qualquer coisa estou por aqui."), g(t)]))).toEqual(APPLIED("m2"));
+  });
+
+  it.each([
+    ["dificuldade na porta da unidade", "Entramos, mas a porta do apartamento não abre"],
+    ["entrou só na área comum", "Entramos no prédio, mas a senha não funciona"],
+    ["entrou só na garagem", "Já entramos na garagem"],
+    ["dificuldade sem assunto secundário", "Entramos, mas a fechadura travou"],
+    ["dificuldade em outra mensagem do turno", "Já entramos|A senha da porta não funciona"],
+    ["garagem citada, mas a unidade também", "Entramos, mas a chave do apto e da garagem não abre"],
+    ["ainda do lado de fora", "Estamos aqui fora, o portão da garagem não abre"],
+  ])("ponto A sem baixa: %s", (_n, t) => {
+    const rows = [ai("Qualquer coisa estou por aqui."), ...t.split("|").map((x, i, a) => g(x, `23:${String(10 - a.length + 1 + i).padStart(2, "0")}`))];
+    expect(evaluateOpsSignals(input(rows)).filter((e) => e.outcome === "would_apply")).toEqual([]);
   });
 
   it("travas de sempre: fora do dia ⇒ nada; antes do horário ⇒ not_in_stay; card concluído ⇒ nada; reserva cancelada ⇒ recusa", () => {
