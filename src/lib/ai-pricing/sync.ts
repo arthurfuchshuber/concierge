@@ -1,4 +1,4 @@
-// CONSULTA ÀS FONTES OFICIAIS DE PREÇO — parte PURA (sem rede nem banco). Etapa Financeira 1.
+// CONSULTA ÀS FONTES OFICIAIS DE PREÇO — parte PURA (sem rede nem banco). Etapa Financeira 1. (teste temporário da CI M4.P2)
 //
 // Nenhum dos dois provedores publica API de preços; ambos publicam a página oficial em MARKDOWN (formato próprio
 // para leitura por máquina), que é o que se consulta aqui:
