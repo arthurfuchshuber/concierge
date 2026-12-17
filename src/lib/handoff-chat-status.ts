@@ -13,7 +13,6 @@
  *  - Cancelada    → reserva cancelada.
  *
  * "Pendente de pagamento" não existe nos dados da Channex, por isso não há essa etiqueta.
- * Teste temporário da M4.P3 (regeneração da base de conhecimento pelo bot); será revertido.
  */
 
 export type ChatStatusLabel =
