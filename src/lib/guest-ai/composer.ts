@@ -582,6 +582,17 @@ function buildContextData(
       origem: "pedidos_de_alteracao_da_plataforma",
     });
   }
+  // M7.6.4-F1: valores autorizados pelo código (só com a chave ligada). Só frases literais completas ou a ausência.
+  const monetary = g.monetary ?? null;
+  if (monetary) {
+    const list = Array.isArray(monetary.authorized) ? monetary.authorized : [];
+    const phrases = list.map((v) => (v && typeof v.phrase === "string" ? v.phrase : null)).filter((x): x is string => x !== null);
+    facts.push({
+      id: "ctx:valores_autorizados",
+      valor: phrases.length ? { frases: phrases } : { frases: [], aviso: "nenhum valor autorizado agora" },
+      origem: "valores_autorizados_pelo_codigo",
+    });
+  }
   // Visão de complexo (03/12/2026, caso Murilo): outras unidades da conta no mesmo endereço e a natureza das áreas
   // externas do local. Só nomes públicos; o endereço nunca entra.
   const complex = g.property?.complex ?? null;
@@ -829,7 +840,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }

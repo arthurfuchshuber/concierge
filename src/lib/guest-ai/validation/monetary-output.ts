@@ -382,6 +382,8 @@ const hasMoneySignal = (sentence: string) =>
 
 const DERIVED =
   /\b(?:total|totaliza\w*|soma|somad\w*|somando|somar|tudo junto|ficaria|ficam|ficar[aã]o|multiplic\w*|vezes|descont\w*|dobro|triplo|quadruplo|quintuplo|arredond\w*|convert\w*|conversao|equivalen\w*|cambio|cotacao|subtra\w*|diminu\w*|reduz\w*|reduc\w*|aument\w*|abat\w*|deduz\w*|deduc\w*|adicion\w*|acresc\w*|por cento|parcel\w*|dividid\w*|dividir|rateio|rateado|acrescid\w*|acrescent\w*|incluindo|mais a taxa|mais as taxas)\b|%|\b(?:mais|menos)\s+(?:\[\[auth\]\]|\d)|\bx\s?\d|\d\s?x\b|\bmetade (?:d[aeo]s? )?(?:taxa|valor|preco|diaria)|\bmeio real\b|\bmeia diaria\b|\bum quarto d[aeo] (?:valor|taxa|preco|diaria)|\b\d\/\d\b/;
+const STRONG_DERIVED =
+  /\b(?:dobro|triplo|quadruplo|quintuplo|arredond\w*|convert\w*|conversao|cambio|parcel\w*|dividid\w*|rateio|rateado|descont\w*|metade|multiplic\w*)\b|%/;
 const GRATIS =
   /\b(?:gratis|gratuit[oa]s?|sem custo|sem taxa|sem cobranca|cortesia|taxa inclus[ao]|inclus[ao] no preco|nao cobramos|nao cobra|isent[oa]s?|cobranca dispensada|de graca)\b/;
 const PAYOUT =
@@ -462,8 +464,11 @@ export function validateMonetaryOutput(args: { reply: string; monetary: unknown 
   }
 
   // 3) Linguagem monetária sem número (sobre o que restou, com as frases autorizadas mascaradas).
+  // Operação derivada em outra frase da MESMA resposta que cita valor (ex.: "o dobro disso"): vale o vocabulário forte.
+  const replyHasMoney = sentencesOf(text).some(hasMoneySignal);
   for (const sent of sentencesOf(text)) {
     const signal = hasMoneySignal(sent);
+    if (!signal && replyHasMoney && STRONG_DERIVED.test(sent)) fail("R3_derived_operation");
     if (GRATIS.test(sent)) fail("R11_free_or_included_claim");
     if (PAYOUT.test(sent)) fail("R8_payout_or_platform_fee");
     if (!signal) continue;
