@@ -587,7 +587,7 @@ Regras que valem para toda ação:
 | Ação | Tipo | Permissões | O que faz |
 | --- | --- | --- | --- |
 | `listReservationRecords` | leitura | `records:read` | Registros de uma reserva |
-| `listAccountRecords` | leitura | `records:read` | Registros da conta, com filtros |
+| `listAccountRecords` | leitura | `records:read` | Registros da conta, com filtros. Traz `propertyId`; a foto (antes `propertyCoverUrl` e `propertyCoverUrls`, removidos em 17/12/2026) vem de `getPropertyCovers` (`properties:read`) |
 | `createRecordSituation` | escrita | `records:write` | Registra uma situação (texto) no imóvel ou na reserva |
 | `updateRecordText` | escrita | `records:write` | Edita o título e a descrição de um registro |
 | `deleteReservationRecord` | escrita | `records:write` | Exclui registros (vão para a lixeira) |
