@@ -198,8 +198,11 @@ export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds:
   type Group = { destination_type: string; destination_label: string | null; reservations: number; total_amount: number };
   const groups = new Map<string, Group>();
   const roles = { host: { role: "host" as const, reservations: 0, total_amount: 0 }, cohost: { role: "cohost" as const, reservations: 0, total_amount: 0 } };
+  // Estimativas (17/12/2026) somam à parte: nunca se misturam com a divisão real informada pela plataforma.
+  const estRoles = { host: { role: "host" as const, reservations: 0, total_amount: 0 }, cohost: { role: "cohost" as const, reservations: 0, total_amount: 0 } };
   let withoutAmount = 0;
   let unsplit = 0;
+  let estimatedCount = 0;
   if (propertyIds.length > 0) {
     const rows: Row[] = [];
     for (const part of chunks(propertyIds)) {
@@ -207,7 +210,7 @@ export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds:
         ...(await readAll(() =>
           db
             .from("property_reservations")
-            .select("id, property_id, checkin_date, net_total, cohost_payout, payout_meta:raw_payload->meta, payout_meta_attrs:raw_payload->attributes->meta")
+            .select("id, property_id, checkin_date, net_total, cohost_payout, cohost_payout_estimate, cohost_estimate_basis, payout_meta:raw_payload->meta, payout_meta_attrs:raw_payload->attributes->meta")
             .in("property_id", part)
             .in("source", ["airbnb", "channex"])
             .eq("status", "confirmed")
@@ -234,10 +237,12 @@ export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds:
         unsplit += 1;
         continue;
       }
+      const target = payout.split_source === "estimate" ? estRoles : roles;
+      if (payout.split_source === "estimate") estimatedCount += 1;
       for (const rc of payout.recipients) {
         if (rc.amount == null || rc.amount <= 0) continue;
-        roles[rc.role].reservations += 1;
-        roles[rc.role].total_amount += rc.amount;
+        target[rc.role].reservations += 1;
+        target[rc.role].total_amount += rc.amount;
       }
     }
   }
@@ -249,6 +254,8 @@ export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds:
     by_role: [roles.host, roles.cohost].map((r) => ({ ...r, total_amount: money(r.total_amount) })),
     reservations_without_amount: withoutAmount,
     reservations_without_split: unsplit,
+    by_role_estimated: [estRoles.host, estRoles.cohost].map((r) => ({ ...r, total_amount: money(r.total_amount) })),
+    reservations_with_estimated_split: estimatedCount,
   };
 }
 

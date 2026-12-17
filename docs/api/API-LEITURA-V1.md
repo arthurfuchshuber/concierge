@@ -115,15 +115,17 @@ Filtros: `status` (`confirmed` padrão, `cancelled`, `all`), `from`, `to` (estad
     "payout": { "destination_type": "unknown", "destination_label": null, "company_amount": null, "owner_amount": null,
       "company_percent": null, "expected_date": null, "status": "paid",
       "recipients": [
-        { "role": "host", "label": "Anfitrião Sigma", "amount": 496.44, "percent": 70.92, "destination_label": null },
-        { "role": "cohost", "label": null, "amount": 203.56, "percent": 29.08, "destination_label": null } ],
+        { "role": "host", "label": "Anfitrião Sigma", "amount": 496.44, "percent": 70.92, "destination_label": null, "estimated": false },
+        { "role": "cohost", "label": null, "amount": 203.56, "percent": 29.08, "destination_label": null, "estimated": false } ],
+      "split_source": "platform", "estimate_basis": null,
       "amounts_reconciled": true } } } ],
   "pagination": { "limit": 50, "offset": 0, "has_more": false } }
 ```
 
 `financial` só aparece com `finance:read`. `net_payout_total` é o repasse líquido total (anfitrião + coanfitrião).
 
-`payout` mostra para onde vai o repasse, só com o que a Channex já entregou ao sistema. Nada é estimado:
+`payout` mostra para onde vai o repasse com o que a Channex já entregou ao sistema. Quando a divisão entre anfitrião e
+coanfitrião ainda não chegou, ela vem ESTIMADA, sempre marcada (`estimated: true` e `split_source: "estimate"`):
 
 | Campo | O que é |
 | --- | --- |
@@ -132,7 +134,9 @@ Filtros: `status` (`confirmed` padrão, `cancelled`, `all`), `from`, `to` (estad
 | `company_amount`, `owner_amount`, `company_percent` | Divisão entre empresa e proprietário. Quando conhecida, `company_amount` + `owner_amount` = `net_payout_total`. Hoje `null`. |
 | `expected_date` | Data prevista do repasse. Hoje `null` (a Channex não informa). |
 | `status` | `paid` quando o Airbnb já avisou o repasse com o valor pago; `scheduled` fica reservado para quando houver data prevista; nos demais casos `unknown`. |
-| `recipients` | Valor a valor, quem recebe: `role` `host` (anfitrião) ou `cohost` (coanfitrião), `label`, `amount`, `percent` e `destination_label`. O valor do coanfitrião é o que a Channex informa; o do anfitrião é o total menos o do coanfitrião (a mesma conta do painel). Quando a Channex não informa o valor do coanfitrião, a lista vem vazia. |
+| `recipients` | Valor a valor, quem recebe: `role` `host` (anfitrião) ou `cohost` (coanfitrião), `label`, `amount`, `percent` e `destination_label`. O valor do coanfitrião é o que a Channex informa; o do anfitrião é o total menos o do coanfitrião (a mesma conta do painel). Quando a Channex ainda não informou o valor do coanfitrião, a lista traz a estimativa (`estimated: true`); sem estimativa, vem vazia. `estimated` diz se o valor é real (`false`) ou estimado (`true`). |
+| `split_source` | De onde veio a divisão: `platform` (informada pelo Airbnb), `estimate` (estimada pelo sistema) ou `unknown` (sem divisão). |
+| `estimate_basis` | Só com `split_source: "estimate"`: `rule` (regra reconhecida na última divisão real do mesmo anúncio: `somente_limpeza`, `limpeza_mais_pct`, `pct_sem_limpeza`, `pct_com_limpeza`, `proporcional`; ou `sem_registro_100_anfitriao` quando o anúncio ainda não tem nenhuma divisão real, caso em que 100% vai para o anfitrião), `percent` e `base_reservation_id`. A divisão real substitui a estimativa assim que chega. |
 | `amounts_reconciled` | `true` quando a soma de `recipients[].amount` fecha com `net_payout_total`; `false` quando não fecha (aí o valor que não dá para comprovar vem `null`, sem forçar a conta); `null` sem divisão conhecida. |
 
 ### GET /cleanings
@@ -337,12 +341,16 @@ com check-in no período, agrupado por destino, e mostra à parte quanto foi par
   "data": [ { "destination_type": "unknown", "destination_label": null, "reservations": 42, "total_amount": 31240.55 } ],
   "by_role": [ { "role": "host", "reservations": 30, "total_amount": 20110.30 },
                { "role": "cohost", "reservations": 12, "total_amount": 2480.10 } ],
-  "reservations_without_amount": 1, "reservations_without_split": 12 }
+  "reservations_without_amount": 1, "reservations_without_split": 12,
+  "by_role_estimated": [ { "role": "host", "reservations": 5, "total_amount": 3100.00 },
+                         { "role": "cohost", "reservations": 4, "total_amount": 610.40 } ],
+  "reservations_with_estimated_split": 5 }
 ```
 
 Enquanto a Channex não informar o destino bancário, `data` traz um grupo só, com `destination_label: null`.
 `by_role` soma só as reservas com divisão comprovada (`amounts_reconciled: true`); as demais entram em
-`reservations_without_split`. Reserva sem valor gravado não entra na soma e é contada em `reservations_without_amount`.
+`reservations_without_split`. Divisões estimadas nunca entram em `by_role`: somam à parte em `by_role_estimated`, e a
+quantidade vem em `reservations_with_estimated_split`. Reserva sem valor gravado não entra na soma e é contada em `reservations_without_amount`.
 
 ### Financeiro dos proprietários
 

@@ -28,7 +28,7 @@ export const FORBIDDEN_PROPERTY_COLUMNS = [
 export const RESERVATION_COLUMNS =
   "id, property_id, source, status, checkin_date, checkout_date, ota_name, occupancy, guest_contacts, created_at, updated_at";
 export const RESERVATION_FINANCE_COLUMNS =
-  "amount, currency, net_total, cleaning_fee, ota_commission, cohost_payout, payout_meta:raw_payload->meta, payout_meta_attrs:raw_payload->attributes->meta";
+  "amount, currency, net_total, cleaning_fee, ota_commission, cohost_payout, cohost_payout_estimate, cohost_estimate_basis, payout_meta:raw_payload->meta, payout_meta_attrs:raw_payload->attributes->meta";
 
 export const CLEANING_COLUMNS =
   "id, property_id, reservation_id, kind, status, done_at, concluded_at, cleaning_type, assigned_provider_id, manual, manual_date, manual_cleaning_type, updated_at";
@@ -89,9 +89,25 @@ export function reservationChannel(row: Row): string {
   return source === "airbnb" || source === "channex" ? "Airbnb" : (source ?? "outro");
 }
 
-// ---- Repasse da reserva (17/12/2026): SÓ o que a Channex guardou. Nada é estimado.
+// ---- Repasse da reserva (17/12/2026): o que a Channex guardou e, separada e marcada, a estimativa do sistema.
 export type PayoutRole = "host" | "cohost";
-export type PayoutRecipient = { role: PayoutRole; label: string | null; amount: number | null; percent: number | null; destination_label: string | null };
+export type PayoutRecipient = {
+  role: PayoutRole;
+  label: string | null;
+  amount: number | null;
+  percent: number | null;
+  destination_label: string | null;
+  /** `true` quando o valor é ESTIMATIVA (divisão ainda não informada pela plataforma); `false` quando é o valor real. */
+  estimated: boolean;
+};
+/** De onde veio a divisão: `platform` = informada pelo Airbnb/Channex; `estimate` = estimada pelo sistema; `unknown` = sem divisão. */
+export type PayoutSplitSource = "platform" | "estimate" | "unknown";
+export type PayoutEstimateBasis = {
+  /** Regra reconhecida na última divisão real do anúncio, ou `sem_registro_100_anfitriao` quando o anúncio ainda não tem nenhuma. */
+  rule: string;
+  percent: number | null;
+  base_reservation_id: string | null;
+};
 export type Payout = {
   destination_type: "company" | "owner" | "split" | "unknown";
   destination_label: string | null;
@@ -101,6 +117,9 @@ export type Payout = {
   expected_date: string | null;
   status: "scheduled" | "paid" | "unknown";
   recipients: PayoutRecipient[];
+  split_source: PayoutSplitSource;
+  /** Só com `split_source = "estimate"`: como a estimativa foi calculada. */
+  estimate_basis: PayoutEstimateBasis | null;
   /** `true` quando a soma de `recipients[].amount` fecha com `net_payout_total`; `false` quando não fecha; `null` sem divisão conhecida. */
   amounts_reconciled: boolean | null;
 };
@@ -114,7 +133,10 @@ const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
  *  - `cohost_payout` (`meta.cohost_payout` da Channex): parte do coanfitrião; o anfitrião é o total menos ela,
  *    a mesma conta do quadrante financeiro da reserva no painel. Coluna vazia = divisão desconhecida (não presume);
  *    zero = tudo para o anfitrião;
- *  - `meta.paid_out_amount` (aviso de repasse do Airbnb): status "paid". Só `payout_notification` não basta.
+ *  - `meta.paid_out_amount` (aviso de repasse do Airbnb): status "paid". Só `payout_notification` não basta;
+ *  - `cohost_payout_estimate` (decisão do titular, 17/12/2026): sem divisão real, a divisão ESTIMADA pelo banco
+ *    (regra da última divisão real do anúncio; sem nenhuma, 100% anfitrião), sempre com `estimated: true` e
+ *    `split_source = "estimate"`. A divisão real substitui a estimativa quando chega (o banco limpa a coluna).
  * A Channex não informa banco, conta, data prevista nem divisão empresa/proprietário: esses campos saem `null`
  * e `destination_type` sai "unknown".
  */
@@ -122,7 +144,11 @@ export function projectPayout(row: Row, hostLabel: string | null, cohostLabel: s
   const netRaw = num(row["net_total"]);
   const net = netRaw != null && netRaw > 0 ? round2(netRaw) : null;
   const cohostRaw = num(row["cohost_payout"]);
-  const cohost = cohostRaw != null && cohostRaw >= 0 ? round2(cohostRaw) : null;
+  const realCohost = cohostRaw != null && cohostRaw >= 0 ? round2(cohostRaw) : null;
+  const estRaw = num(row["cohost_payout_estimate"]);
+  const estimated = realCohost == null && estRaw != null && estRaw >= 0;
+  const cohost = realCohost ?? (estimated ? round2(estRaw as number) : null);
+  const basisRaw = obj(row["cohost_estimate_basis"]);
   const meta = { ...obj(row["payout_meta_attrs"]), ...obj(row["payout_meta"]) };
   const paidOut = num(meta["paid_out_amount"]);
   const pct = (amount: number | null) => (amount != null && net != null ? round2((amount / net) * 100) : null);
@@ -132,6 +158,7 @@ export function projectPayout(row: Row, hostLabel: string | null, cohostLabel: s
     amount,
     percent: pct(amount),
     destination_label: null,
+    estimated,
   });
 
   let recipients: PayoutRecipient[] = [];
@@ -154,6 +181,11 @@ export function projectPayout(row: Row, hostLabel: string | null, cohostLabel: s
     expected_date: null,
     status: paidOut != null && paidOut > 0 ? "paid" : "unknown",
     recipients,
+    split_source: recipients.length === 0 ? "unknown" : estimated ? "estimate" : "platform",
+    estimate_basis:
+      estimated && recipients.length > 0
+        ? { rule: str(basisRaw["rule"]) ?? "desconhecida", percent: num(basisRaw["pct"]), base_reservation_id: str(basisRaw["base_reservation_id"]) }
+        : null,
     amounts_reconciled: reconciled,
   };
 }

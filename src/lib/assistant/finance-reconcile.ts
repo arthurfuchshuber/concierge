@@ -17,6 +17,9 @@ export type ReconcileReservation = {
   cleaning_fee: number | null;
   cohost_payout: number | null;
   host_net_payout: number | null;
+  // ESTIMATIVA da parte do coanfitrião (decisão do titular, 17/12/2026): só existe quando a plataforma ainda não informou
+  // a divisão; nunca entra nos totais reais, sai em campos próprios com "Estimado" no nome.
+  cohost_payout_estimate?: number | null;
 };
 
 export type Discrepancy = { reservaId: string; checkin: string; tipo: string; detalhe: string };
@@ -71,6 +74,8 @@ export function reconcileProperty(rows: ReconcileReservation[]) {
       taxaLimpeza: sum((r) => r.cleaning_fee),
       repasseCoAnfitriao: sum((r) => r.cohost_payout),
       liquidoDoAnfitriao: sum((r) => r.host_net_payout),
+      repasseCoAnfitriaoEstimado: sum((r) => (r.cohost_payout == null ? (r.cohost_payout_estimate ?? null) : null)),
+      reservasComDivisaoEstimada: stays.filter((r) => r.cohost_payout == null && r.cohost_payout_estimate != null).length,
     },
     discrepancias,
   };

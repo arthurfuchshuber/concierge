@@ -6606,6 +6606,9 @@ export type Database = {
           checkout_date: string
           cleaning_fee: number | null
           cohost_payout: number | null
+          cohost_estimate_basis: Json | null
+          cohost_payout_estimate: number | null
+          cohost_payout_first_seen_at: string | null
           created_at: string
           currency: string | null
           daily_rates: Json | null
@@ -6620,6 +6623,7 @@ export type Database = {
           is_non_refundable: boolean
           listing_base_price: number | null
           net_total: number | null
+          net_total_pre_payout: number | null
           occupancy: Json | null
           ota_commission: number | null
           ota_name: string | null
@@ -6650,6 +6654,9 @@ export type Database = {
           checkout_date: string
           cleaning_fee?: number | null
           cohost_payout?: number | null
+          cohost_estimate_basis?: Json | null
+          cohost_payout_estimate?: number | null
+          cohost_payout_first_seen_at?: string | null
           created_at?: string
           currency?: string | null
           daily_rates?: Json | null
@@ -6664,6 +6671,7 @@ export type Database = {
           is_non_refundable?: boolean
           listing_base_price?: number | null
           net_total?: number | null
+          net_total_pre_payout?: number | null
           occupancy?: Json | null
           ota_commission?: number | null
           ota_name?: string | null
@@ -6693,6 +6701,9 @@ export type Database = {
           checkout_date?: string
           cleaning_fee?: number | null
           cohost_payout?: number | null
+          cohost_estimate_basis?: Json | null
+          cohost_payout_estimate?: number | null
+          cohost_payout_first_seen_at?: string | null
           created_at?: string
           currency?: string | null
           daily_rates?: Json | null
@@ -6707,6 +6718,7 @@ export type Database = {
           is_non_refundable?: boolean
           listing_base_price?: number | null
           net_total?: number | null
+          net_total_pre_payout?: number | null
           occupancy?: Json | null
           ota_commission?: number | null
           ota_name?: string | null
