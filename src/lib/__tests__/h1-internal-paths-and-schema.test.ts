@@ -44,6 +44,26 @@ describe("H1 · núcleo do funil: quem chama runAdvanceArrival", () => {
       "src/lib/guest-ai-ops-apply.server.ts",
       "src/lib/guide-access.functions.ts",
       "src/lib/host-milestone/standby.server.ts",
+      "src/lib/public-api/write.server.ts",
+    ]);
+  });
+
+  it('API v1 (revisado 17/12): o único caminho com origin "api" só age sob chave com escopo, dentro dos imóveis da chave, e audita', () => {
+    const w = code("src/lib/public-api/write.server.ts");
+    // identidade: sem usuário e origem própria (aparece no histórico da reserva)
+    expect(w).toMatch(/runAdvanceArrival\(db as never, input as never, \{ byUserId: null, origin: "api" \}\)/);
+    // a reserva vem sempre do corte de imóveis da chave (nunca de id solto)
+    expect(w).toMatch(/\.in\("property_id", visible\)/);
+    // cada avanço gravado deixa rastro com a chave
+    expect(w).toMatch(/audit\(caller, step === "checkin" \? "stay_checkin_confirm" : "stay_checkout_confirm"/);
+    // as rotas que levam a ele exigem escopo de escrita
+    for (const r of [
+      "src/routes/api/public/v1.reservations.$id.checkin.ts",
+      "src/routes/api/public/v1.reservations.$id.checkout.ts",
+    ])
+      expect(code(r), r).toMatch(/scope: "reservations:write"/);
+    expect(callers.filter((f) => /origin: "api"/.test(code(f)))).toEqual([
+      "src/lib/public-api/write.server.ts",
     ]);
   });
 
