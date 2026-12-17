@@ -2924,7 +2924,7 @@ export function LandingDesktop() {
           </div>
         </div>
       </section>
-      <div className="wrap" style={{ marginTop: "168px" }}>
+      <div className="wrap" style={{ marginTop: "48px" }}>
         <div className="strip" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
           <div className="line"></div>
           <div className="" style={{ padding: "28px 24px" }}>
@@ -2961,7 +2961,7 @@ export function LandingDesktop() {
           </div>
         </div>
       </div>
-      <section id="gargalo" style={{ position: "relative", paddingTop: "0px" }}>
+      <section id="gargalo" style={{ position: "relative", paddingTop: "144px" }}>
         <div className="wrap" style={{ padding: "0 0" }}>
           <div className="sh"></div>
           <div
