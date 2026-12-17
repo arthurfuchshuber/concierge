@@ -1,4 +1,4 @@
-# H5.2 Onda 1, PR 1C — renovação das URLs assinadas das capas (desenho e oráculo, sem código)
+# H5.2 Onda 1, PR 1C — renovação das URLs assinadas das capas (desenho e oráculo, sem código) — rev 2
 
 Base: main após PR 494 (1B). Sem migration, sem leitor ligado, sem produção.
 
@@ -59,3 +59,14 @@ Mutantes previstos (mínimo): margem 60 s → 0 e → 120 s; `>` por `>=` na fro
 ## 6. Pergunta ao GPT
 
 Aprovar este desenho (capa em consulta própria, não persistida, em vez de embutida nos leitores)? Isso muda o desenho da Onda 1 rev 1, em que cada leitor devolvia a capa resolvida; os leitores passam a só informar os ids que a tela mostra.
+
+## 7. Revisão 2 (ajustes obrigatórios do parecer do GPT de 17/12)
+
+- **A. Renovação em prazo zero (R2).** `refetchInterval: 0` desativa o temporizador; por isso a renovação NÃO depende de `refetchInterval`. Mecanismo explícito: um agendador por consulta (`setTimeout` único, recalculado a cada resposta) que, no vencimento menos 60 s, chama `queryClient.refetchQueries({ queryKey })`; delay 0 chama na hora. Nada de polling de 1 ms. O teste prova pelo CONTADOR DO SERVIDOR (1 para 2) com relógio simulado, não pelo valor de `nextRenewalDelayMs`.
+- **B. Aba suspensa (R7).** Sequência testada: aba suspensa, URL vence na suspensão, aba volta (`visibilitychange` e `online`), `usableCover` já devolve null (nenhuma capa vencida é exibida), o servidor recebe nova consulta, a nova capa só é exibida depois de validada por `sanitizeCover`.
+- **C. Troca de identidade (R8).** Chave com userId e accountId, MAIS cancelamento e `removeQueries(["property-covers"])` das chaves antigas na troca de usuário ou conta. O teste verifica isolamento (a nova identidade não lê nada da antiga) e descarte (consultas antigas não existem mais no cache em memória).
+- **D. Limite de 50 ids (R14).** Contrato único: o servidor RECUSA o pedido com mais de 50 ids (erro de validação, nada é processado). O cliente divide em lotes de até 50. Nunca truncamento silencioso, nem item excedente tratado como "sem capa" ou "sem autorização".
+- **E. Máquina de tentativas (R5, R12).** Estados: `ok` (agenda pelo menor vencimento); `vencida_ou_invalida` (tentativa imediata); `falha` (a capa vencida some; próxima tentativa só após 30 s); teto de 5 tentativas seguidas, depois para até `visibilitychange`, `online` ou nova montagem; `expiresAt` ausente ou ilegível em item assinado nunca significa validade indefinida (tratado como vencido).
+- **Regra explícita registrada:** dados do imóvel seguem o ciclo de cache de dados; URLs assinadas têm ciclo de vida próprio, exclusivamente em memória, sem persistência local. Esta fundação atende as telas operacionais; não cria autorização nem capacidade nova para a Guest AI (separação G e O).
+- **Mutantes:** os 10 previstos mais os do mecanismo (sem agendador, refetchInterval 0 no lugar do agendador, sem removeQueries na troca de identidade, truncar em 50 em vez de recusar, sem teto de tentativas, sem intervalo mínimo de 30 s); sem inflar o número artificialmente.
+- **Cartão ao titular (recomendação do GPT):** só a direção arquitetural e a revisão da Onda 1 rev 1 (leitores informam ids; consulta própria, não persistida, resolve e renova as capas). A autorização de implementação do PR 1C fica para depois do GOV-1 do desenho rev 2.
