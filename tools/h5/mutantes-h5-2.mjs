@@ -37,8 +37,8 @@ const MUTANTES = [
     "aceita contexto não criado pelo servidor",
     [
       [
-        "if (!SUPPORTED.has(audience) || !isTrustedCaller(caller)) return results;",
-        "if (!SUPPORTED.has(audience)) return results;",
+        "const identity = trustedIdentity(caller);",
+        "const identity = trustedIdentity(caller) ?? (caller as unknown as CallerData);",
       ],
     ],
   ],
@@ -77,8 +77,8 @@ const MUTANTES = [
     "erro de RPC vira autorizado",
     [
       [
-        "authorizations.set(req.propertyId, authorize(audience, caller, property, ports));",
-        "authorizations.set(req.propertyId, authorize(audience, caller, property, ports).catch(() => true));",
+        "authorizations.set(req.propertyId, authorize(audience, identity, property, ports));",
+        "authorizations.set(req.propertyId, authorize(audience, identity, property, ports).catch(() => true));",
       ],
     ],
   ],
