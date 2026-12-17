@@ -243,6 +243,31 @@ describe("H4-TRUNCATE-REVOKE — idempotência", () => {
     expect(applyMigration()).toBe("");
   });
 
+  it("pós-condição: TRUNCATE concedido direto a PUBLIC aborta o bloco inteiro (nada parcial)", () => {
+    // TRUNCATE a PUBLIC numa tabela de public + TRUNCATE de anon noutra tabela (que o bloco revogaria).
+    psql(`GRANT TRUNCATE ON public.h4tr_sem_truncate TO PUBLIC;
+          GRANT TRUNCATE ON public.h4tr_so_auth TO anon;`);
+    const viaPublic = toMap(snap());
+    expect(viaPublic.get("public.h4tr_sem_truncate|anon|TRUNCATE")).toBe("true");
+    expect(viaPublic.get("public.h4tr_sem_truncate|authenticated|TRUNCATE")).toBe("true");
+    const err = applyMigration();
+    // a pós-condição detecta o privilégio efetivo vindo de PUBLIC
+    expect(err).toMatch(/H4-TRUNCATE-REVOKE: \d+ concessões de TRUNCATE efetivo restaram/);
+    // atomicidade: o REVOKE da outra tabela e o ALTER DEFAULT PRIVILEGES não ficaram aplicados
+    const depois = toMap(snap());
+    expect(depois.get("public.h4tr_so_auth|anon|TRUNCATE")).toBe("true");
+    expect(depois.get("public.h4tr_sem_truncate|anon|TRUNCATE")).toBe("true");
+    expect(depois.get("public.h4tr_sem_truncate|PUBLIC|TRUNCATE")).toBe("true");
+    // retirada a concessão de teste, a migration passa e revoga o que faltava
+    psql("REVOKE TRUNCATE ON public.h4tr_sem_truncate FROM PUBLIC");
+    expect(applyMigration()).toBe("");
+    const fim = toMap(snap());
+    expect(fim.get("public.h4tr_so_auth|anon|TRUNCATE")).toBe("false");
+    expect(fim.get("public.h4tr_sem_truncate|anon|TRUNCATE")).toBe("false");
+    expect(fim.get("public.h4tr_sem_truncate|authenticated|TRUNCATE")).toBe("false");
+    expect(fim.get("public.h4tr_sem_truncate|PUBLIC|TRUNCATE")).toBe("false");
+  });
+
   it("C2: tabela de public do supabase_admin gera aviso (não aborta)", () => {
     psql("SET ROLE supabase_admin; CREATE TABLE public.h4tr_plataforma2 (id int); RESET ROLE;");
     psql("REVOKE TRUNCATE ON public.h4tr_plataforma2 FROM anon, authenticated");
