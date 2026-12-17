@@ -13,7 +13,7 @@ const body = {
 describe("describeCalendarShape · só a forma, nunca valores", () => {
   const s = describeCalendarShape(body)!;
   const json = JSON.stringify(s);
-  it("descreve contêiner, contagem, campos e moeda ISO", () => {
+  it("descreve contêiner, contagem, campos e códigos de moeda (padrão de três letras)", () => {
     expect(s["container"]).toBe("calendar.days");
     expect(s["dayCount"]).toBe(2);
     expect(s["currencyLikeCodes"]).toEqual(["BRL"]);
@@ -23,7 +23,7 @@ describe("describeCalendarShape · só a forma, nunca valores", () => {
   it("não vaza preço, data, identificador nem texto", () => {
     for (const v of ["777123", "777124", "999881", "999882", "2031-03-01", "2031-03-02", "LST-CANARIO-55"]) expect(json).not.toContain(v);
   });
-  it("só aceita código de moeda ISO em maiúsculas; outro texto é ignorado", () => {
+  it("só aceita padrão de três letras maiúsculas; outro texto é ignorado", () => {
     const x = describeCalendarShape({ days: [{ date: "2031-03-01", price: 1, currency: "real brasileiro" }, { date: "2031-03-02", price: 2, currency_code: "usd" }] })!;
     expect(x["currencyLikeCodes"]).toEqual([]);
   });
@@ -59,6 +59,17 @@ describe("describeCalendarShape · só a forma, nunca valores", () => {
     expect(o["topKeys"]).toEqual(["calendar"]);
     expect(Object.keys(o["dayKeys"] as object).sort()).toEqual(["currency", "date", "price"]);
     expect(o["keysIgnored"]).toBe(4); // filhos de objeto ignorado nem são inspecionados
+  });
+  it("moeda: chave desconhecida (customer_currency) e objeto desconhecido NÃO geram código", () => {
+    const o = describeCalendarShape({
+      days: [{ date: "x", customer_currency: "ABC", profile: { currency: "XYZ" }, hospede: { currency: "QQQ" }, price: 1 }],
+    })!;
+    expect(o["currencyLikeCodes"]).toEqual([]);
+    expect(JSON.stringify(o)).not.toMatch(/ABC|XYZ|QQQ/);
+  });
+  it("moeda: campo conhecido (inclusive dentro de objeto de preço conhecido) gera código", () => {
+    const o = describeCalendarShape({ days: [{ date: "x", daily_price: { amount: 1, currency: "BRL" }, native_currency: "USD" }] })!;
+    expect((o["currencyLikeCodes"] as string[]).sort()).toEqual(["BRL", "USD"]);
   });
   it("amostra: dayCount conta o array inteiro e sampledDays é no máximo 400", () => {
     const many = { days: Array.from({ length: 450 }, () => ({ price: 1 })) };

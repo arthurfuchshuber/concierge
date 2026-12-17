@@ -91,7 +91,7 @@ export async function fetchAirbnbNightlyPrices(
 
 /**
  * M7.6.4-F2 (diagnóstico): descreve SÓ a forma da resposta do calendário (nomes de campos CONHECIDOS, tipos, contagens e
- * códigos com padrão de três letras maiúsculas achados sob chaves que contêm "currency", sem validação contra a lista
+ * códigos com padrão de três letras maiúsculas achados só em campos de moeda de lista fechada, sem validação contra a lista
  * ISO 4217). Nunca devolve valores de preço, datas, textos nem identificadores; nome de campo fora da lista conhecida
  * é só contado (`keysIgnored`), nunca gravado. Pura.
  */
@@ -130,11 +130,12 @@ export function describeCalendarShape(raw: unknown): Record<string, unknown> | n
   const presence: Record<string, number> = {};
   const types: Record<string, string> = {};
   const codes = new Set<string>();
+  // Só campos de moeda de lista fechada; só desce em objetos cujo nome é conhecido (nunca em estrutura arbitrária).
   const walkCurrency = (o: unknown, depth = 0) => {
     if (!o || typeof o !== "object" || depth > 3) return;
     for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
-      if (/currency/i.test(k) && typeof v === "string" && /^[A-Z]{3}$/.test(v)) codes.add(v);
-      else if (v && typeof v === "object") walkCurrency(v, depth + 1);
+      if (SHAPE_CURRENCY_KEYS.has(k) && typeof v === "string" && /^[A-Z]{3}$/.test(v)) codes.add(v);
+      else if (v && typeof v === "object" && !Array.isArray(v) && SHAPE_KNOWN_KEYS.has(k)) walkCurrency(v, depth + 1);
     }
   };
   const sample = days.slice(0, SHAPE_SAMPLE_DAYS);
@@ -151,13 +152,14 @@ export function describeCalendarShape(raw: unknown): Record<string, unknown> | n
     dayCount: days.length,
     sampledDays: sample.length,
     dayKeys: Object.fromEntries(Object.entries(presence).map(([k, n]) => [k, { n, type: types[k] }])),
-    // padrão de três letras maiúsculas sob chave com "currency": NÃO é validado contra a lista ISO 4217
+    // padrão de três letras maiúsculas em campo de moeda conhecido: NÃO é validado contra a lista ISO 4217
     currencyLikeCodes: [...codes].slice(0, 5),
     keysIgnored,
     priceKeysPresent: PRICE_KEYS.filter((k) => Object.keys(presence).some((p) => p === k || p.endsWith(`.${k}`))),
   };
 }
 const SHAPE_SAMPLE_DAYS = 400;
+const SHAPE_CURRENCY_KEYS: ReadonlySet<string> = new Set(["currency", "currency_code", "native_currency", "local_currency", "listing_currency"]);
 const SHAPE_KNOWN_KEYS: ReadonlySet<string> = new Set([
   "calendar", "calendars", "days", "calendar_days", "date", "day", "available", "availability", "bookable", "status", "type",
   "price", "daily_price", "local_price", "native_price", "nightly_price", "base_price", "smart_price", "host_price", "total_price",
