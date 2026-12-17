@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T14:12:34.974Z";
+export const GENERATED_AT = "2026-12-17T15:01:24.475Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -681,6 +681,42 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "cb3807fe13e9b10d05d59ff7fa9bb001"
   },
   {
+    "doc_key": "rule:API_KEY_PREFIX",
+    "kind": "rule",
+    "title": "Regra — API_KEY_PREFIX",
+    "content": "Formato e resumo das chaves da API de leitura. O banco guarda só o resumo SHA-256 (`key_hash`) e o começo\nvisível (`key_prefix`); a chave inteira aparece UMA vez, na criação, e nunca mais pode ser lida.",
+    "source_path": "src/lib/public-api/key-format.ts",
+    "audience": [],
+    "content_hash": "30b329484be1c9d0c6aa49fd723ae75c"
+  },
+  {
+    "doc_key": "rule:API_SCOPES",
+    "kind": "rule",
+    "title": "Regra — API_SCOPES",
+    "content": "API DO CONCIERGEIA v1 (17/12/2026): lista FECHADA de escopos. Uma chave só lê (`:read`) ou altera (`:write`)\no que tem marcado aqui; escopo desconhecido nunca é aceito na criação nem conta como permissão.\nEscrita (decisão do titular, 17/12/2026): a chave age SÓ dentro da conta de quem a criou.",
+    "source_path": "src/lib/public-api/scopes.ts",
+    "audience": [],
+    "content_hash": "25f16163734d588c363deacfe807c47c"
+  },
+  {
+    "doc_key": "rule:apiHandlers",
+    "kind": "rule",
+    "title": "Regra — apiHandlers",
+    "content": "Casca única de TODA rota v1: cada método declara o próprio escopo. Método não declarado responde 405.\nA identidade, o limite de uso, o escopo e o corte por imóvel acontecem antes de qualquer leitura ou escrita.",
+    "source_path": "src/lib/public-api/handler.server.ts",
+    "audience": [],
+    "content_hash": "5427e5e17741c84e5a3501427abe0b46"
+  },
+  {
+    "doc_key": "rule:ApiKeysPanel",
+    "kind": "rule",
+    "title": "Regra — ApiKeysPanel",
+    "content": "Janela \"API do ConciergeIA\" (17/12/2026): o titular gera chaves para outros sistemas lerem e, quando marcado,\nalterarem os dados da PRÓPRIA conta (permissões e imóveis por chave). A chave inteira aparece uma única vez, nesta\njanela, e nunca é guardada no navegador.",
+    "source_path": "src/components/admin-pages/ApiKeysPanel.tsx",
+    "audience": [],
+    "content_hash": "fc815b97d5816388ab8f161d56515f2a"
+  },
+  {
     "doc_key": "rule:aplicarPedidoDeReserva",
     "kind": "rule",
     "title": "Regra — aplicarPedidoDeReserva",
@@ -1120,6 +1156,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn-chain.ts",
     "audience": [],
     "content_hash": "009b5d8139f778b94c5ce8351e10d6c5"
+  },
+  {
+    "doc_key": "rule:bearerApiKey",
+    "kind": "rule",
+    "title": "Regra — bearerApiKey",
+    "content": "Lê a chave do pedido. Aceita `Authorization: Bearer <chave>`, `Authorization: <chave>` e `X-API-Key: <chave>`\n(cada ferramenta de integração manda de um jeito). A chave em si continua exata: prefixo + 64 dígitos.",
+    "source_path": "src/lib/public-api/key-format.ts",
+    "audience": [],
+    "content_hash": "689480ca55fc76403c3428cd62c8ad38"
   },
   {
     "doc_key": "rule:blobToBase64",
@@ -1840,6 +1885,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/CleaningDailyCharts.tsx",
     "audience": [],
     "content_hash": "31aac34c764ebb91b1d0895cf1499b86"
+  },
+  {
+    "doc_key": "rule:cleaningStatusOf",
+    "kind": "rule",
+    "title": "Regra — cleaningStatusOf",
+    "content": "Situação da limpeza, na mesma regra da Fila de Limpeza do painel:\n - sem cartão de saída: a saída ainda não foi confirmada (\"scheduled\");\n - saída confirmada e sem conclusão: aguardando limpeza (\"pending\");\n - concluída com tipo: limpeza feita (\"done\");\n - concluída sem tipo: \"Limpeza não será realizada\" (\"not_performed\").",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "68154d9b0dccd651e950fa65884b60f9"
   },
   {
     "doc_key": "rule:cleaningToday",
@@ -2992,6 +3046,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/llm/models.ts",
     "audience": [],
     "content_hash": "bf9ca227701fce71ab98e02419dab7ab"
+  },
+  {
+    "doc_key": "rule:feeFacts",
+    "kind": "rule",
+    "title": "Regra — feeFacts",
+    "content": "Taxas do anúncio por modalidade exata. Lê SÓ `pricing_setting.standard_fees` (os campos legados `cleaning_fee` e\n`security_deposit` ficam fora: null ali é \"não informado nesse campo\", nunca zero nem ausência).",
+    "source_path": "src/lib/listing-commercial-facts.ts",
+    "audience": [],
+    "content_hash": "44a7b0cc25a1bcbc58863b57665bcc74"
   },
   {
     "doc_key": "rule:fetchAirbnbNightlyPrices",
@@ -4920,6 +4983,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c30db3ed532cb22f421312c7d54420a0"
   },
   {
+    "doc_key": "rule:narrowToProperty",
+    "kind": "rule",
+    "title": "Regra — narrowToProperty",
+    "content": "Aplica o filtro `property_id` do pedido. Imóvel fora do que a chave vê (de outra conta, arquivado, não\nmarcado na chave ou inexistente) devolve `null`: o chamador responde o mesmo 403 para todos os casos.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "f15839c8b51f7060028a3e0f808b01ea"
+  },
+  {
     "doc_key": "rule:NEARBY_PROVIDER_RADIUS_KM",
     "kind": "rule",
     "title": "Regra — NEARBY_PROVIDER_RADIUS_KM",
@@ -5667,6 +5739,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7f1622f405afba87e3ced128638ec733"
   },
   {
+    "doc_key": "rule:petPolicy",
+    "kind": "rule",
+    "title": "Regra — petPolicy",
+    "content": "O anúncio aceita animais? Só o booleano estrito decide. A taxa de pet é sinal SECUNDÁRIO, usado só para detectar\nconflito (nunca resolve a divergência por precedência). Desconhecido nunca vira \"não aceita\".",
+    "source_path": "src/lib/listing-commercial-facts.ts",
+    "audience": [],
+    "content_hash": "a4c36cdbd6b2b45126dacb361aaec7df"
+  },
+  {
     "doc_key": "rule:PhoneActionButton",
     "kind": "rule",
     "title": "Regra — PhoneActionButton",
@@ -5998,6 +6079,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/ds/PropertyCover.tsx",
     "audience": [],
     "content_hash": "ffad4ddc2a224400076bceab786424b5"
+  },
+  {
+    "doc_key": "rule:propertyIdByChannexProperty",
+    "kind": "rule",
+    "title": "Regra — propertyIdByChannexProperty",
+    "content": "Imóvel do sistema pela propriedade da Channex (só quando o vínculo é único). Um anúncio gêmeo tem unidade\nprópria na Channex, que não aparece em `property_listing_raw_data`: ela resolve pelo par ativo em\n`channex_twin_links` (17/12/2026: o erro `price_too_low` e o webhook ARI de um gêmeo ficavam sem imóvel).",
+    "source_path": "src/lib/channex-pricing-align.server.ts",
+    "audience": [],
+    "content_hash": "28c4a1d19870511863cd12e739b23cf4"
   },
   {
     "doc_key": "rule:PropertyIdInput",
@@ -8853,6 +8943,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
   },
   {
+    "doc_key": "rule:src/lib/api-keys.functions.ts:336",
+    "kind": "rule",
+    "title": "Regra em api-keys.functions.ts",
+    "content": "CHAVES DA API DO CONCIERGEIA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda\nconsulta usa a sessão de quem está logado e a regra do banco (`owner_id = auth.uid()`), sem acesso\nadministrativo. A chave inteira é devolvida UMA vez, na criação; o banco guarda apenas o resumo.",
+    "source_path": "src/lib/api-keys.functions.ts",
+    "audience": [],
+    "content_hash": "d69b445f596e315acadc25678a57de55"
+  },
+  {
     "doc_key": "rule:src/lib/arrival-sorting.ts:195",
     "kind": "rule",
     "title": "Regra em arrival-sorting.ts",
@@ -9375,7 +9474,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "643932bd1ede09874bf4424f6fb9f7a6"
   },
   {
-    "doc_key": "rule:src/lib/channex-listing.server.ts:78",
+    "doc_key": "rule:src/lib/channex-listing.server.ts:141",
     "kind": "rule",
     "title": "Regra em channex-listing.server.ts",
     "content": "Ingestão do anúncio oficial do Airbnb (via Channex) para o repositório\ncentral do imóvel (`property_listing_raw_data`). Somente leitura na Channex:\nnunca envia ARI. Restrito a uma allowlist de anúncios em validação.",
@@ -9843,7 +9942,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "35562d3d28e86fb67d90967ca080f1c2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:1055",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:1142",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Reserva confirmada do MESMO hóspede da conversa, colada à estadia (M7.1 Guest F2, D-M71-2): mesmo imóvel, mesma\nidentidade interna do hóspede no canal, ambas confirmadas, datas encadeadas. Continua ocupando o calendário para\nterceiros, mas não é \"outro hóspede\": não gera virada nem colisão quando a IA fala da continuidade.",
@@ -9852,7 +9951,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "047f4c2ec33625e160a247c90ef543d8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:12848",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:12823",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período da própria consulta do Airbnb (16/11/2026): a plataforma só deixa consultar datas que cumprem as regras de\nestadia vigentes, inclusive as condicionais (última hora, intervalos entre reservas) que a configuração sincronizada\nnão mostra. Nesse caso o mínimo e a antecedência já estão cumpridos.",
@@ -9861,7 +9960,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c57bf9f119109d3f8ba2e9c1395c2cc0"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:13899",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:13874",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Camada da busca (26/11/2026, caso Izabela): primeiro os imóveis do MESMO proprietário; os de outros proprietários\nda mesma conta só entram na conversa se não houver opção do mesmo proprietário ou se o hóspede recusar.",
@@ -9870,7 +9969,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3370c7098e7b3d24057e900eda0e9151"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:1427",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:1514",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "M7.5.7.3 (GUEST-CALENDAR-OWNERSHIP-01): TODAS as linhas que formam este intervalo são comprovadamente do hóspede da\nconversa (mesma identidade da D-M71-2), encadeadas ou não. Titularidade ≠ continuidade: `sameGuest` ⇒ `ownGuest`,\nnunca o inverso. Ausência = não comprovado, nunca \"é de terceiro\". Não muda ocupação, viradas, prorrogação nem\ncolisão (essas olham só `sameGuest`).",
@@ -9879,7 +9978,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fbe39ddf134209dd4e0b08bf593f1361"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22427",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22402",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período pedido que não cabe aqui: as janelas do MESMO tamanho mais próximas, reserváveis NESTE imóvel pelas regras\ndo anúncio (mínimo de noites, horizonte de reserva). Vazio = nenhuma em ±21 dias; ausente = não calculado.",
@@ -9888,7 +9987,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5669bde5f1593afc0812ba5149b38542"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:23478",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:23453",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "M7.5.7.2 (A2): com reserva ATIVA, o período novo que o hóspede citou (entrada e saída), avaliado pelas mesmas regras\nda consulta (noites livres sem contar a própria reserva, mínimo de noites, horizonte, calendário dinâmico).\nSimulação: não aprova nem confirma a alteração; quem decide é o anfitrião na plataforma.",
@@ -9897,7 +9996,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6e3c774e5e044c2666849afd6251bf1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24191",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24166",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Elegibilidade pela regra da casa (Pilar 4.5, mantido pelo titular em 17/12/2026: prazo de cancelamento sem custo\nencerrado = não dá para alterar). Separada da disponibilidade do calendário e posta pelo builder a partir do\n`ctx:cancelamento_sem_custo`; ausente = não conferida (tratada como desconhecida).",
@@ -9906,7 +10005,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7da374a563fae669154f96dbe8ddff86"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:3582",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:3669",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Calendário DINÂMICO por data (M7.5.5, caso T.: o anúncio dizia 2 noites, o calendário do dia dizia 1). Quando a\ndata está coberta e válida, prevalece sobre as regras estáticas acima.",
@@ -9915,7 +10014,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e7841e298cec1dbe7fe7f4dde159c97a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:4715",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:4802",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "A leitura falhou ou não se pôde provar completa (erro, exceção, página além do teto). Nada do calendário vale, e\no período nunca sai como reservável com certeza: a regra do anúncio fica só como referência.",
@@ -12001,6 +12100,42 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/property-sync-pipeline.server.ts",
     "audience": [],
     "content_hash": "c6ee8ad88785b0fca22da9725efbc8a1"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/auth.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em auth.server.ts",
+    "content": "AUTENTICAÇÃO DA API v1 (17/12/2026).\n\nOrdem, fechada na primeira falha: limite por IP → chave bem formada (`Authorization: Bearer`, `Authorization` puro ou `X-API-Key`) → resumo\nSHA-256 encontrado em `account_api_keys` → não revogada → não vencida → limite por chave → escopo pedido.\nToda falha de identidade responde o MESMO 401 (chave inexistente, revogada, vencida ou mal formada), para\nque uma varredura não descubra quais chaves existem. Falta de escopo responde 403.\n\nA conta e os imóveis vêm SEMPRE da chave; nada do pedido escolhe a conta.",
+    "source_path": "src/lib/public-api/auth.server.ts",
+    "audience": [],
+    "content_hash": "1a31b3d6c505060926eb20828440b7c5"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/projections.ts:0",
+    "kind": "rule",
+    "title": "Regra em projections.ts",
+    "content": "PROJEÇÕES DA API DE LEITURA v1 (17/12/2026). Puras: recebem a linha lida do banco e devolvem só o que a chave\npode ver. Nenhuma função aqui conhece coluna de acesso (senhas de porta, portão, Wi-Fi, PIN): essas colunas\nnão entram nem na consulta (`*_COLUMNS`), então não há o que vazar.\n\nValores só saem com o escopo `finance:read`; sem ele o bloco `financial` nem existe na resposta.",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "b362dcb5a3de135e6bb97fed0ea5ba89"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/read.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em read.server.ts",
+    "content": "LEITURAS DA API v1 (17/12/2026). Toda consulta parte dos imóveis que a chave pode ver\n(`visiblePropertyIds`: imóveis NÃO arquivados da conta da chave, cortados pela lista da chave quando existe)\ne filtra por `property_id IN (...)`. Só leitura: este arquivo não tem `insert`, `update`, `upsert` nem `delete`.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "17ac3056f4a063ca1b7f224294943729"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/write.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em write.server.ts",
+    "content": "ESCRITAS DA API v1 (17/12/2026, decisão do titular: a chave age dentro da conta de quem a criou).\n\nNenhuma regra nova mora aqui: cada escrita chama a MESMA função que a tela chama, com as mesmas travas\n(bloqueio nunca por cima de reserva, só no Modo Full, disponibilidade reenviada aos anúncios e gêmeos).\nO imóvel vem sempre do que a chave pode ver; registro fora desse corte responde o mesmo 404.\nToda escrita vai para a trilha de auditoria com a chave que a fez.",
+    "source_path": "src/lib/public-api/write.server.ts",
+    "audience": [],
+    "content_hash": "5093c7db15b0b457792917cbd2b47fd0"
   },
   {
     "doc_key": "rule:src/lib/realtime-auth.ts:60",

@@ -7,6 +7,8 @@
  * Convenção de hotelaria: a reserva [entrada, saída) ocupa as NOITES de `entrada` até a véspera de `saida`; no dia
  * da saída a casa fica livre a partir do horário de check-out (por isso uma entrada no mesmo dia é possível).
  */
+import { SYNC_STALE_AFTER_HOURS, isSyncFresh } from "@/lib/listing-commercial-facts";
+
 
 /** Sem estadia e sem datas citadas: os próximos 14 dias. */
 export const DEFAULT_LOOKAHEAD_DAYS = 14;
@@ -112,7 +114,7 @@ export const DYNAMIC_READ_FAILED: DynamicRestrictions = Object.freeze({ days: ne
  * O calendário dinâmico é gravado por webhook a cada mudança e pela carga completa do anúncio: um valor antigo pode
  * estar certo (não mudou). O que indica dado velho é o IMÓVEL inteiro sem nenhuma gravação recente.
  */
-export const DYNAMIC_STALE_AFTER_HOURS = 72;
+export const DYNAMIC_STALE_AFTER_HOURS = SYNC_STALE_AFTER_HOURS;
 
 export interface DynamicRestrictionRow {
   property_id?: string | null;
@@ -156,8 +158,7 @@ export function buildDynamicRestrictions(rows: readonly DynamicRestrictionRow[],
     );
   }
   if (days.size === 0) return undefined;
-  const age = syncedAt ? now.getTime() - Date.parse(syncedAt) : Number.POSITIVE_INFINITY;
-  return { days, syncedAt, fresh: Number.isFinite(age) && age <= DYNAMIC_STALE_AFTER_HOURS * 3_600_000 };
+  return { days, syncedAt, fresh: isSyncFresh(syncedAt, now) };
 }
 
 /** Situação do calendário dinâmico para a data consultada. */
