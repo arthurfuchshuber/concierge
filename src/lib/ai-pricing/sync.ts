@@ -286,7 +286,7 @@ function htmlCell(inner: string): string {
 
 /**
  * Tabela do Google em um dos dois leiautes. Markdoc: linhas separadas por `---`, cada célula começa com `* ` e pode
- * continuar nas linhas seguintes. HTML: cada `<tr>` é uma linha e cada `<th>`/`<td>` uma célula. (teste temporário da CI M4.P2)
+ * continuar nas linhas seguintes. HTML: cada `<tr>` é uma linha e cada `<th>`/`<td>` uma célula.
  */
 function googleTableRows(tab: string): string[][] {
   const table = /\{% table %\}([\s\S]*?)\{% \/table %\}/.exec(tab);
