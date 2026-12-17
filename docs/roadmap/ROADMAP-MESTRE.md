@@ -215,7 +215,7 @@ Nomes oficiais do Escopo Mestre de 12/12 [30.28]. Status do grupo: `parcial`.
 | M4.P1 | Retirar possível dado pessoal real de fixture pública e avaliar o histórico do Git | — | não iniciado | `src/lib/__tests__/handoff-stay.test.ts`. Tornar o repositório privado não apaga o histórico |
 | M4.P2 | CI de testes no GitHub (suíte inteira na `main` e nos PRs) | — | não iniciado | Hoje só existe `ai-price-catalog.yml` |
 | M4.P3 | Regra para os commits do Lovable na `main`: branch + PR + CI, ou uma regra alternativa explícita; proteção da `main` | — | não iniciado | Decisão do titular (seção 8) |
-| M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | executado | PR #__PR__. Leitor de sinais e aprendizado: US$ 0,01 → 0,02 (mesma janela de hoje ao preço de 2027); preço conferido no instante da chamada, como o Gateway. Medido em 30 dias: máximo US$ 0,0018 e 0,0026. Oráculo `m4p4-tetos-2027.test.ts` |
+| M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | executado | PR #449. Leitor de sinais e aprendizado: US$ 0,01 → 0,02 (mesma janela de hoje ao preço de 2027); preço conferido no instante da chamada, como o Gateway. Medido em 30 dias: máximo US$ 0,0018 e 0,0026. Oráculo `m4p4-tetos-2027.test.ts` |
 | M4.P5 | Corrigir o workflow do catálogo de preços (falhou em 15 e 16/12) | — | não iniciado | `.github/workflows/ai-price-catalog.yml` |
 | M4.P6 | Atualizar a documentação das IAs: o bloqueio por inatividade ainda está em `AGENTS.md` e em `src/generated/system-knowledge.ts` | O | não iniciado | O Assistente pode descrever uma função removida (PR #405) |
 | H1 | Hardening 1 | — | homologado | PR #292, `44d254c` |
