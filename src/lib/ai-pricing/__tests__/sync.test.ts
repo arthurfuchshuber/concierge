@@ -81,6 +81,22 @@ describe("leitura da página do Google", () => {
     ]);
   });
 
+  it("lê os dois leiautes da página (HTML, desde 15/12, e Markdoc, o antigo) com o mesmo resultado", () => {
+    for (const target of [FLASH, EMBED])
+      expect(rates(observeGoogleTarget(googleMarkdown(FLASH_DATED, { layout: "markdoc" }), target))).toEqual(
+        rates(observeGoogleTarget(googleMarkdown(), target)),
+      );
+    expect(googleMarkdown()).toContain("## Gemini 3.8 Flash {#gemini-3.8-flash}");
+    expect(googleMarkdown()).not.toContain("{%");
+    expect(googleMarkdown(FLASH_DATED, { layout: "markdoc" })).toContain('{% id="gemini-3.8-flash" %}');
+  });
+
+  it("no leiaute HTML, a aba é a linha solta logo antes da tabela: sem ela, a modalidade não é achada", () => {
+    const semTitulo = googleMarkdown().replace(/^\s*Standard\n\n<table>/gm, "\n<table>");
+    expect(failure(observeGoogleTarget(semTitulo, FLASH))).toBe("modality_not_found");
+    expect(failure(observeGoogleTarget(googleMarkdown(), FLASH))).toBe("ok");
+  });
+
   it("lê preço sem data (como a página fica depois da virada)", () => {
     const md = googleMarkdown({
       input: "$1.50",

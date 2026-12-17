@@ -2,7 +2,7 @@
 //
 // Nenhum dos dois provedores publica API de preços; ambos publicam a página oficial em MARKDOWN (formato próprio
 // para leitura por máquina), que é o que se consulta aqui:
-//  - Google:  https://aistudio.google.com/docs/pricing.md  (seção por modelo, abas por modalidade, tabela em lista)
+//  - Google:  https://aistudio.google.com/docs/pricing.md  (seção por modelo, abas por modalidade; leiaute Markdoc ou HTML)
 //  - OpenAI:  https://developers.openai.com/api/docs/models/<modelo>.md  (tabela "Text tokens")
 //
 // A leitura é ESTRITA: modelo pelo identificador exato, modalidade pelo nome exato, unidade e moeda conferidas no
@@ -226,15 +226,21 @@ interface GoogleSection {
   body: string;
 }
 
+// A página do Google já teve dois leiautes, e os dois são aceitos (M4.P5, 17/12/2026):
+//  - Markdoc (até 14/12): `## Título {% id="x" %}`, abas `{% tab title="T" %}` e tabela em lista `{% table %}`;
+//  - HTML (desde 15/12): `## Título {#x}`, o nome da aba numa linha solta logo antes de cada `<table>`, e a tabela
+//    em HTML (`<tr>` com células `<th>`/`<td>`).
+// A leitura continua estrita: o que não se encaixa em nenhum dos dois vira falha, nunca preço presumido.
+
 function googleSections(md: string): GoogleSection[] {
   const heads = [...md.matchAll(/^## .*$/gm)];
   const out: GoogleSection[] = [];
   heads.forEach((h, i) => {
-    const id = /\{% id="([^"]+)" %\}\s*$/.exec(h[0]);
+    const id = /(?:\{% id="([^"]+)" %\}|\{#([^}\s]+)\})\s*$/.exec(h[0]);
     if (!id) return;
     const start = h.index! + h[0].length;
     out.push({
-      id: id[1]!,
+      id: (id[1] ?? id[2])!,
       body: md.slice(start, i + 1 < heads.length ? heads[i + 1]!.index : md.length),
     });
   });
@@ -243,15 +249,54 @@ function googleSections(md: string): GoogleSection[] {
 
 function googleTabs(body: string): Map<string, string> {
   const tabs = new Map<string, string>();
-  for (const m of body.matchAll(/\{% tab title="([^"]+)" %\}([\s\S]*?)\{% \/tab %\}/g))
-    if (!tabs.has(m[1]!)) tabs.set(m[1]!, m[2]!);
+  if (body.includes("{% tab title=")) {
+    for (const m of body.matchAll(/\{% tab title="([^"]+)" %\}([\s\S]*?)\{% \/tab %\}/g))
+      if (!tabs.has(m[1]!)) tabs.set(m[1]!, m[2]!);
+    return tabs;
+  }
+  let prev = 0;
+  for (const m of body.matchAll(/<table>[\s\S]*?<\/table>/g)) {
+    const before = body.slice(prev, m.index).split("\n").map((l) => l.trim()).filter(Boolean);
+    prev = m.index! + m[0].length;
+    const title = before[before.length - 1];
+    if (!title || title.includes("<") || title.includes("{%")) continue;
+    if (!tabs.has(title)) tabs.set(title, m[0]);
+  }
   return tabs;
 }
 
-/** Tabela em lista do Google: linhas separadas por `---`, cada célula começa com `* ` e pode continuar nas linhas seguintes. */
+const decodeHtml = (t: string) =>
+  t
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&");
+
+/** Célula HTML: sem nota sobrescrita nem marcação; uma linha por linha não vazia do texto. */
+function htmlCell(inner: string): string {
+  const text = decodeHtml(inner.replace(/<sup>[\s\S]*?<\/sup>/g, "").replace(/<[^>]+>/g, ""));
+  return text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
+/**
+ * Tabela do Google em um dos dois leiautes. Markdoc: linhas separadas por `---`, cada célula começa com `* ` e pode
+ * continuar nas linhas seguintes. HTML: cada `<tr>` é uma linha e cada `<th>`/`<td>` uma célula.
+ */
 function googleTableRows(tab: string): string[][] {
   const table = /\{% table %\}([\s\S]*?)\{% \/table %\}/.exec(tab);
-  if (!table) return [];
+  if (!table) {
+    const html = /<table>([\s\S]*?)<\/table>/.exec(tab);
+    if (!html) return [];
+    return [...html[1]!.matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
+      .map((tr) => [...tr[1]!.matchAll(/<(th|td)>([\s\S]*?)<\/\1>/g)].map((c) => htmlCell(c[2]!)))
+      .filter((cells) => cells.length > 0);
+  }
   return table[1]!
     .split(/^\s*---\s*$/m)
     .map((row) => {

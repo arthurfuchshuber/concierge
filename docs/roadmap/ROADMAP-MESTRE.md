@@ -71,13 +71,13 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 
 | Ordem | Frente | Id | IA | Status | Próximo passo |
 |---|---|---|---|---|---|
-| 0 | Proteção imediata | M4.P1–P6 | — | não iniciado | Dados de teste, CI, regra do Lovable, tetos de 01/01 |
-| 1 | Execução estável do Painel | 7.2.4 (+ parte da 7.2.2) | O | em andamento (PR #431 draft) | Parecer do GPT e merge pela GOV-1 |
+| 0 | Proteção imediata | M4.P1–P6 | — | em andamento | M4.P4 e M4.P5 executados; M4.P1 em andamento (PRs #448 e #450). Seguem M4.P6, M4.P2, M4.P3 |
+| 1 | Execução estável do Painel | 7.2.4 (+ parte da 7.2.2) | O | executado (PR #431, `ca9f3968`) | Medir na conferência semanal e na C.3 |
 | 2 | Fundação comum das duas IAs (Trilha C) | C.1 = 7.2.10-A | G+O | executado | Medir na C.3 (chave `ASSISTANT_AI_CORE` desligada) |
-| 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | desenho aprovado | Router por complexidade e transferência entre modelos |
-| 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Comparar e homologar antes de trocar o padrão |
+| 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | executado (PR #437, `2c7ade6f`) | Chaves `ASSISTANT_AI_ROUTER` e `GUEST_AI_ROUTER` desligadas até a C.3 |
+| 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Execução suspensa pelo titular em 16/12 (sem custo de IA); conferência semanal sem custo às terças |
 | 5 | Remedição M7.1 | M7.1-R | G+O | não iniciado | 22/12 10:00 BRT: repetir a medição de 01–15/12 |
-| 6 | Incidentes registrados | M7.5 | G+O | em andamento | Oráculo determinístico por incidente |
+| 6 | Incidentes registrados | M7.5 | G+O | em andamento | M7.5.1, .3, .4 e .5 executados; late checkout do caso L. conferido sem defeito (decisão humana com 1 clique). Seguem M7.5.10, .2, .6–.9 |
 | 7 | Fatos comerciais nas duas IAs | M3.39, M3.46-X, M7.6 | G+O | parcial | Auditoria do writeback, contratos `listing.*.v1`, consumo |
 | 8 | Danos e preços no Painel | 7.2.5, 7.2.6 | O | não iniciado | Depois da Trilha C |
 | 9 | Trilha A: fechamento da H3-b | H3-b | — | homologado | Encerrada em 17/12 (COL feita, sem defeito material, com ressalvas). E4–E6 em backlog |
@@ -212,11 +212,11 @@ Nomes oficiais do Escopo Mestre de 12/12 [30.28]. Status do grupo: `parcial`.
 
 | Id | Item | IA | Status | Evidência / observação |
 |---|---|---|---|---|
-| M4.P1 | Retirar possível dado pessoal real de fixture pública e avaliar o histórico do Git | — | não iniciado | `src/lib/__tests__/handoff-stay.test.ts`. Tornar o repositório privado não apaga o histórico |
+| M4.P1 | Retirar possível dado pessoal real de fixture pública e avaliar o histórico do Git | — | em andamento | Área A no PR #448 (`f0f005ad`); área das IAs no PR #450; histórico do Git aguardando decisão do titular. Tornar o repositório privado não apaga o histórico |
 | M4.P2 | CI de testes no GitHub (suíte inteira na `main` e nos PRs) | — | não iniciado | Hoje só existe `ai-price-catalog.yml` |
 | M4.P3 | Regra para os commits do Lovable na `main`: branch + PR + CI, ou uma regra alternativa explícita; proteção da `main` | — | não iniciado | Decisão do titular (seção 8) |
-| M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | não iniciado | `AGENTS.md:98`. Preço do Flash dobra no catálogo. Prazo: 31/12 |
-| M4.P5 | Corrigir o workflow do catálogo de preços (falhou em 15 e 16/12) | — | não iniciado | `.github/workflows/ai-price-catalog.yml` |
+| M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | executado | PR #449. Leitor de sinais e aprendizado: teto de tamanho (9.833 e 8.213 tokens estimados = a janela de hoje), que não depende do preço; modelo sem preço continua recusado. Titular escolheu recalibrar (cartão, 17/12 00:59 UTC) e determinou que mudança de fornecedor seja absorvida sozinha pelo código (17/12 00:59 UTC). Medido em 30 dias: máximo US$ 0,0018 e 0,0026. Oráculo `m4p4-tetos-2027.test.ts` |
+| M4.P5 | Corrigir o workflow do catálogo de preços (falhou em 15 e 16/12) | — | executado | PR #451 (`6516ed71`): a página de preços do Google trocou de Markdoc para HTML em 15/12; parecer do GPT favorável; execução manual de 17/12 01:04 UTC verde (run 49947227187) |
 | M4.P6 | Atualizar a documentação das IAs: o bloqueio por inatividade ainda está em `AGENTS.md` e em `src/generated/system-knowledge.ts` | O | não iniciado | O Assistente pode descrever uma função removida (PR #405) |
 | H1 | Hardening 1 | — | homologado | PR #292, `44d254c` |
 | H2 | Hardening 2 | — | parcial | PR #294. R3 executado. R1 residual. F4-02 decisão pendente |
@@ -314,7 +314,7 @@ A coluna IA de cada linha diz se a entrega é da Guest AI ou da Operational AI.
 | 7.2.1 (A/B/C) | Diagnóstico e instrumentação do turno | O | executado | PR #430, `f3e09bcb` |
 | 7.2.2 | Orquestração e esforço adaptativo | O | absorvido | → C.2. Parte já entra no PR #431 |
 | 7.2.3 | Execução durável e retomada | O | bloqueado | Depende de medição e de D-M72-1 |
-| 7.2.4 | Resposta parcial e recuperação honesta | O | em andamento | PR #431 (draft). Contrato independente de provedor (GPT 16/12) |
+| 7.2.4 | Resposta parcial e recuperação honesta | O | executado | PR #431, merge `ca9f3968`. Contrato independente de provedor (GPT 16/12) |
 | 7.2.5 | Consulta agregada de danos (com hóspede, checkout, item) | O | não iniciado | Depois da Trilha C |
 | 7.2.6 | Pesquisa e consulta de preços de mercado | O | não iniciado | Depois da Trilha C |
 | 7.2.7 (A/B) | Ordem estável do histórico | O | executado | PR #430 |
@@ -422,7 +422,7 @@ O `roadmap.md` na raiz continua sendo o log de execução do Lovable. Ele não c
 |---|---|---|---|
 | D-AUD-1 | Fixture com possível dado pessoal real e visibilidade do repositório | Trocar por dado sintético já e avaliar a reescrita do histórico. Decidir a visibilidade em seguida | Imediato |
 | D-AUD-2 | Lovable na `main` (M4.P3) | Branch + PR + CI, com o Claude integrando pela GOV-1. Se o Lovable não permitir, CI obrigatório na `main` | Imediato |
-| D-AUD-3 | Tetos de custo de 01/01/2027 (M4.P4) | Medir e recalibrar. Se não der tempo, limitar essas operações em vez de liberar o custo | 31/12 |
+| D-AUD-3 | Tetos de custo de 01/01/2027 (M4.P4) | DECIDIDO pelo titular em 17/12: recalibrar; e o código deve absorver sozinho mudanças de fornecedor (teto de tamanho, executado no PR #449) | 31/12 |
 | D-ARQ-1 | Identidade operacional delegada da Operational AI (M1.10) | Identidade própria com auditoria "em nome de" | Antes de habilitar operações que dependam dela. Não bloqueia a fundação comum nem o router (C.1/C.2) |
 | D-M72-1 | Quem continua um turno longo do Painel (7.2.3) | Opção (a), com o JWT do usuário | Depois da medição |
 | D-FLAG-V7 | Estado de `GUEST_AI_UNIT_REFS_V7` durante a remedição | Fixar e registrar o estado antes de 22/12. Uma comparação com a flag no outro estado exige outra execução, sem misturar as duas condições na mesma linha de base | Antes de 22/12 |
@@ -446,6 +446,7 @@ O `roadmap.md` na raiz continua sendo o log de execução do Lovable. Ele não c
 | 16/12 | "estamos falando de duas IAs, nunca somente de uma" |
 | 16/12 | Realinhamento aprovado: Trilha C, este documento mestre, H3-b fecha depois da E3 e da coleta |
 | 16/12 | O GPT reestrutura todo parecer do Lovable como adaptação ao escopo mestre e entrega ao Claude, que atualiza este documento (GOV-8) |
+| 17/12 | Qualquer alteração de qualquer fornecedor (preço, modelo) tem de ser recebida, compreendida e absorvida dinamicamente pelo código, "sem que um humano da nossa equipe precise procurar informação e fazer o lovable mudar de forma humana" |
 
 ---
 
