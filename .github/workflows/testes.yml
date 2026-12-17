@@ -117,7 +117,8 @@ jobs:
 
   testes-banco:
     needs: conhecimento
-    runs-on: ubuntu-latest
+    # fixo no 24.04: o ubuntu-latest passou a ser o 26.04, que não tem o pacote postgresql-16
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
