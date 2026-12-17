@@ -1,6 +1,6 @@
 # H5.2 — Oráculo, mutantes e escopo do 1º PR (resolvedor central de imagens)
 
-Trilha A, 17/12/2026. Base: contrato H5.2 rev 2.2 (`auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md`, commit 2a17befe), `main` 61c6850d. Autoral, não independente. Documento de preparação: nenhuma linha de código de produção foi escrita. A implementação só começa com o cartão do titular aprovado.
+Trilha A, 17/12/2026. Base: contrato H5.2 rev 2.3 (`auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md`). Revisão 2 do oráculo: 4 ajustes do parecer do GPT (admin_panel no contrato, og_image, onBehalfOf, executor determinístico + relógio injetável), `main` 61c6850d. Autoral, não independente. Documento de preparação: nenhuma linha de código de produção foi escrita. A implementação só começa com o cartão do titular aprovado.
 
 ## 0. Ponto de partida no código (o que existe hoje)
 `src/lib/storage.server.ts` (`signPropertyImages`), usado por `properties.functions.ts`, `guide.functions.ts`, `admin-subs.functions.ts` e `reservation-records.functions.ts`. Hoje:
@@ -32,6 +32,10 @@ Convenção: ✓ = devolve `ResolvedImage`; ✗ = `null`; "sem assinatura" = o p
 | O-AUT-13 | integration `onBehalfOf` usuário sem acesso | ✗ |
 | O-AUT-14 | RPC de autorização devolve erro / lança exceção | ✗ (falha fechada), sem assinatura |
 | O-AUT-15 | `audience` não reconhecida / ausente | ✗ |
+| O-AUT-17 | integration; o corpo/parâmetro da requisição traz `onBehalfOf` = dono, mas a credencial MCP autenticada é de usuário sem acesso | ✗ (vale a identidade da credencial; o valor do chamador é ignorado) |
+| O-AUT-18 | integration sem credencial MCP válida (contexto não construído pelo servidor) | ✗, sem assinatura |
+| O-OG-01 | og_image no 1º PR (guia publicado, capa válida) | ✗ (audiência rejeitada explicitamente até o PR da rota OG), sem assinatura |
+| O-OG-02 | og_image: guia não publicado | ✗ (vale também depois do PR da rota) |
 | O-AUT-16 | a API recebe `audience`, `imageReference` ou `userId` no corpo vindo do navegador | ignorados: audiência fixa do endpoint, referência lida do banco, identidade da sessão (teste de tipo + teste de chamada) |
 
 ### 1.2 Referência e validação estrita (O-REF)
@@ -113,14 +117,20 @@ Convenção: ✓ = devolve `ResolvedImage`; ✗ = `null`; "sem assinatura" = o p
 | MH-22 | `staleTime` ≥ `expiresAt` (cache além da validade) | O-TTL-04 |
 | MH-23 | converter URL externa em assinatura/requisição | O-REF-15 |
 | MH-24 | tratar `javascript:`/`data:`/`http:` como externa | O-REF-17 |
+| MH-25 | aceitar `og_image` no 1º PR | O-OG-01 |
+| MH-26 | usar `onBehalfOf` vindo da requisição | O-AUT-17 |
+| MH-27 | aceitar integration sem contexto montado pelo servidor | O-AUT-18 |
+| MH-28 | ler o relógio real (`Date.now`) em vez do relógio injetado | O-TTL-04 (relógio fixo: expiresAt exato) |
+Executor determinístico (`tools/h5/mutantes-h5-2.mjs`): cada mutante é um par (trecho original, trecho mutado) com ocorrência ÚNICA exigida no arquivo-alvo; zero ou mais de uma ocorrência ABORTA a rodada (mutante não aplicado nunca conta como morto); aplica um por vez sobre cópia limpa, roda só a suíte do resolvedor, exige falha por asserção (erro de compilação/sintaxe é registrado à parte e não conta como morte), restaura e confere por hash que o arquivo voltou ao original; ao fim, `git status` limpo é verificado. Saída: TSV com id, ocorrências encontradas, resultado, testes que falharam.
+Relógio: o resolvedor e o helper de cache recebem `now()` injetável; os testes usam relógio fixo (sem temporização real).
 Regra: mutante sobrevivente reprova o PR; mutante declarado equivalente precisa de justificativa escrita e aceite do GPT. Os mutantes rodam por script (substituição de texto no arquivo do resolvedor, um por vez, suíte do resolvedor deve falhar), como nas fases anteriores.
 
 ## 3. Escopo do 1º PR (para o cartão do titular)
 **Entra**
 - `src/lib/images/property-image-resolver.server.ts`: `parseImageReference`, `authorizeImageAudience`, `resolvePropertyImage`, `resolvePropertyImages` (lote), constantes de TTL por audiência e helper de cache; portos injetáveis (leitura do imóvel, RPCs de autorização, assinatura) para teste sem banco.
 - `src/lib/images/__tests__/property-image-resolver.test.ts`: todos os casos O-AUT, O-REF, O-ISO, O-SIG, O-FAIL, O-TTL.
-- `tools/h5/mutantes-h5-2.mjs` + registro dos 24 mutantes (todos mortos).
-- Interfaces: as da seção 1 do contrato (audiência `team | admin_panel | public_guide | og_image | integration`; `CallerContext` da sessão).
+- `tools/h5/mutantes-h5-2.mjs` + registro dos 28 mutantes (todos mortos), executor determinístico.
+- Interfaces: as da seção 1 do contrato rev 2.3 (audiência `team | admin_panel | public_guide | og_image | integration`, com `og_image` rejeitada no 1º PR; `CallerContext` montado pelo servidor).
 
 **Fica fora**
 - migrar qualquer leitor L1–L31 (inclusive `storage.server.ts` e seus chamadores) — PRs seguintes, um grupo por vez;
@@ -128,6 +138,6 @@ Regra: mutante sobrevivente reprova o PR; mutante declarado equivalente precisa 
 - qualquer migration, RLS, política de storage, produção ou dado real.
 
 **Critérios de aceite**
-1. todos os casos do oráculo passam; 2. 24/24 mutantes mortos (ou equivalência aceita); 3. CI verde no mesmo HEAD (testes, testes-banco, conhecimento-pr); 4. nenhum arquivo fora da lista "Entra" alterado (O-NR-01/02); 5. parecer favorável do GPT → merge pela GOV-1.
+1. todos os casos do oráculo passam; 2. 28/28 mutantes mortos (ou equivalência aceita); 3. CI verde no mesmo HEAD (testes, testes-banco, conhecimento-pr); 4. nenhum arquivo fora da lista "Entra" alterado (O-NR-01/02); 5. parecer favorável do GPT → merge pela GOV-1.
 
 **Observação para o titular**: o TTL da equipe passa de 60 s para 15 min só quando os leitores migrarem (decisão D-F2-A já tomada); o 1º PR não muda nada do que o usuário vê.
