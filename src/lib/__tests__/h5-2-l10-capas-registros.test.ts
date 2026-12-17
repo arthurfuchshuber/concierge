@@ -19,9 +19,21 @@ describe("H5.2 Onda 1G: L10 listAccountRecords sem URL de capa", () => {
   });
 
   it("O-UI-3 a tela pede as capas num único usePropertyCoverSets na raiz, com ids únicos", () => {
-    expect(ui).toMatch(/new Set\(records\.map\(\(r\) => r\.propertyId\)\)/);
+    expect(ui).toMatch(/for \(const g of \[\.\.\.attentionGroups, \.\.\.calmGroups\]\) ids\.add\(g\.propertyId\)/);
+    expect(ui).not.toMatch(/new Set\(records\.map\(\(r\) => r\.propertyId\)\)/);
     expect(ui).toMatch(/usePropertyCoverSets\(coverPropertyIds\)/);
     expect(ui).toMatch(/PropertyCoversContext\.Provider/);
+  });
+
+  it("P1 o imóvel do registro aberto no visualizador entra no conjunto", () => {
+    expect(ui).toMatch(/if \(opened\) ids\.add\(opened\.propertyId\);/);
+  });
+
+  it("P4 a tela usa só o resolver existente (hook de capas), sem ler URL de imagem de properties nem cair em outro imóvel", () => {
+    expect(ui).toMatch(/import \{ usePropertyCoverSets \} from "@\/hooks\/usePropertyCovers";/);
+    expect(ui).not.toMatch(/hero_image_url|gallery_images/);
+    // imóvel fora do conjunto devolve lista vazia (sem foto), nunca a de outro imóvel
+    expect(ui).toMatch(/coverSets\.get\(propertyId\)\?\.map\(\(c\) => c\.url\) \?\? \[\]/);
   });
 
   it("O-UI-4 nenhum cartão usa mais listas de URL do registro nem pede capa por conta própria", () => {

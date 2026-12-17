@@ -753,8 +753,17 @@ export function RecordsWorkspace() {
     </>
   );
 
-  // Fotos dos imóveis: UMA consulta com os ids únicos dos registros e pendências visíveis.
-  const coverPropertyIds = useMemo(() => Array.from(new Set(records.map((r) => r.propertyId))), [records]);
+  // Fotos dos imóveis: UMA consulta com os ids únicos dos cartões que estão na tela (depois de busca,
+  // filtros e agrupamento) mais o imóvel do registro aberto no visualizador. Pendências e "mais
+  // registros" saem do mesmo conjunto.
+  // A chave (ids ordenados) é uma string: re-renderizar sem mudar os imóveis não muda a lista pedida.
+  const coverIdsKey = (() => {
+    const ids = new Set<string>();
+    for (const g of [...attentionGroups, ...calmGroups]) ids.add(g.propertyId);
+    if (opened) ids.add(opened.propertyId);
+    return Array.from(ids).sort().join(",");
+  })();
+  const coverPropertyIds = useMemo(() => (coverIdsKey ? coverIdsKey.split(",") : []), [coverIdsKey]);
   const coverSets = usePropertyCoverSets(coverPropertyIds);
   const coverUrlsOf = useMemo(
     () => (propertyId: string) => coverSets.get(propertyId)?.map((c) => c.url) ?? [],
