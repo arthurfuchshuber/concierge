@@ -123,7 +123,8 @@ export type ReservationJourney = {
   activity: JourneyActivity[];
   /** Status em uma palavra, para a pílula do cabeçalho. */
   statusLabel: string;
-  propertyCoverUrls: string[];
+  /** Id do imóvel da reserva (não é referência de imagem): a janela pede as fotos à consulta própria de capas. */
+  propertyId: string;
   ownerPhone: string | null;
   ownerPhoneCountry: string | null;
   /** Quantos registros (fotos, áudios, notas) a reserva acumulou. */
@@ -305,15 +306,13 @@ export const runGetReservationJourney = createServerOnlyFn(async (data: ReturnTy
     // ---- 2. Imóvel e proprietário ----
     const { data: prop } = await db
       .from("properties")
-      .select("id, name, owner_id, owner_contact_id, hero_image_url, gallery_images")
+      .select("id, name, owner_id, owner_contact_id")
       .eq("id", propertyId)
       .maybeSingle();
     const property = prop as {
       name: string | null;
       owner_id: string | null;
       owner_contact_id: string | null;
-      hero_image_url: string | null;
-      gallery_images: string[] | null;
     } | null;
     let ownerName: string | null = null;
     let ownerPhone: string | null = null;
@@ -676,9 +675,7 @@ export const runGetReservationJourney = createServerOnlyFn(async (data: ReturnTy
       ownerName,
       ownerPhone,
       ownerPhoneCountry,
-      propertyCoverUrls: [property?.hero_image_url, ...(property?.gallery_images ?? [])].filter(
-        (u): u is string => !!u,
-      ),
+      propertyId,
       reservationCode: log?.reservation_code ?? reservation?.guest_hint ?? null,
       ...pickResult(),
       tasks,
