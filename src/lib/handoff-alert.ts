@@ -50,6 +50,11 @@ export interface HandoffAlertPlan {
   sameOpenHandoff: boolean;
   /** `true` = o motivo novo é o mesmo problema de um já em aberto. */
   sameProblem: boolean;
+  /**
+   * Só em `applyHandoffAlert` (M7.5.7.2 A3, aditivo): o que a gravação fez de fato. `gravado` = linha atualizada;
+   * `assumido_sem_gravar` = conversa já assumida (`excludeAssigned`); falhas = não comprovado.
+   */
+  persistence?: "gravado" | "assumido_sem_gravar" | "gravacao_falhou" | "nao_confirmado" | "disputa_esgotada";
 }
 
 /* ─────────── identidade do problema pelo motivo ─────────── */
@@ -236,6 +241,7 @@ export async function applyHandoffAlert(
     const plan = planHandoffAlert(prev, input.reason, input.urgency, now());
     if (!prev) {
       let outcome: string;
+      let persistence: HandoffAlertPlan["persistence"] = "gravacao_falhou";
       try {
         const { data, error } = await base(plan).neq("status", "needs_human").select("id");
         outcome = error
@@ -243,15 +249,16 @@ export async function applyHandoffAlert(
           : Array.isArray(data) && data.length > 0
             ? "chamado aberto"
             : "nenhuma linha atualizada (chamado já aberto, conversa assumida ou inexistente); chamado não confirmado";
+        persistence = error ? "gravacao_falhou" : Array.isArray(data) && data.length > 0 ? "gravado" : "nao_confirmado";
       } catch (e) {
         outcome = `gravação falhou: ${String(e)}; a conversa pode estar fora da fila`;
       }
       log(
         `[handoff-alert] leitura do chamado falhou (${input.conversationId}); alerta enviado; ${outcome}`,
       );
-      return { ...plan, push: true };
+      return { ...plan, push: true, persistence };
     }
-    if (input.excludeAssigned && prev.status === "assigned") return plan; // atendente já assumiu: nada a gravar
+    if (input.excludeAssigned && prev.status === "assigned") return { ...plan, persistence: "assumido_sem_gravar" }; // atendente já assumiu: nada a gravar
     try {
       let q = base(plan);
       for (const col of ["status", "handoff_at", "handoff_urgency", "handoff_reason"] as const) {
@@ -263,18 +270,18 @@ export async function applyHandoffAlert(
         log(
           `[handoff-alert] gravação do chamado falhou (${input.conversationId}): ${String(error.message ?? error)}`,
         );
-        return { ...plan, push: true };
+        return { ...plan, push: true, persistence: "gravacao_falhou" };
       }
-      if (Array.isArray(data) && data.length > 0) return plan;
+      if (Array.isArray(data) && data.length > 0) return { ...plan, persistence: "gravado" };
       // 0 linhas: outro turno gravou entre a leitura e a gravação ⇒ relê e replaneja
     } catch (e) {
       log(`[handoff-alert] gravação do chamado falhou (${input.conversationId}): ${String(e)}`);
-      return { ...plan, push: true };
+      return { ...plan, push: true, persistence: "gravacao_falhou" };
     }
   }
   log(
     `[handoff-alert] ${MAX_HANDOFF_CAS_ATTEMPTS} disputas seguidas no chamado (${input.conversationId}); estado preservado, alerta enviado`,
   );
   const prev = await readOpenHandoff(client, input.conversationId);
-  return { ...planHandoffAlert(prev, input.reason, input.urgency, now()), push: true };
+  return { ...planHandoffAlert(prev, input.reason, input.urgency, now()), push: true, persistence: "disputa_esgotada" };
 }

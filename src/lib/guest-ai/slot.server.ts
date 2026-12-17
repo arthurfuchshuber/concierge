@@ -47,7 +47,35 @@ export type GuestAiReply = {
   handoff: boolean;
   handoffReason?: string | null;
   handoffUrgency?: string | null;
+  /**
+   * M7.5.7.2 A3: só dado estruturado para o rastro do canal (tipos formais finais e origens que contribuíram).
+   * Presente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.
+   */
+  formalChange?: { kinds: string[]; origins: string[]; turnId: string | null };
 };
+
+/** Origem do 4a por código de `openHumanDecision` (mapeamento explícito; o resto não contribui). */
+function decisionOriginOf(open: { opened?: boolean; code?: string } | null | undefined): string | null {
+  if (!open) return null;
+  if (open.opened) return "decisao_1_clique";
+  if (open.code === "pending_exists" || open.code === "exists") return "decisao_1_clique_pendente";
+  if (open.code === "same_day_turnover") return "virada_mesmo_dia";
+  return null;
+}
+
+/** Anexa o rastro do pedido formal só a encaminhamento com tipos. */
+function withFormal(
+  reply: GuestAiReply,
+  kinds: readonly string[],
+  origins: readonly (string | null | false)[],
+  turnId: string | null,
+): GuestAiReply {
+  if (!reply.handoff || kinds.length === 0) return reply;
+  return {
+    ...reply,
+    formalChange: { kinds: [...kinds], origins: origins.filter((o): o is string => typeof o === "string"), turnId },
+  };
+}
 
 /** Motivo padrão registrado na conversa quando não há IA instalada. */
 export const NO_AI_HANDOFF_REASON = "Atendimento automático indisponível — responder ao hóspede.";
@@ -333,6 +361,12 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     let decisionUrgency: string = DECISION_HANDOFF_URGENCY;
     // Pilar 4.4 (01/12/2026): chegada tardia com acesso autônomo não é pedido à equipe; `other_conditions` sai.
     let autonomousLateArrival = false;
+    const turnId = typeof r.suggestionId === "string" ? r.suggestionId : null;
+    const modelKinds = Array.isArray(res.formalChangeRequests) ? res.formalChangeRequests : [];
+    let decisionOrigin: string | null = null;
+    // 4a: retorno antecipado (o 4b não roda) ⇒ origens do modelo e da decisão
+    const early = (rep: GuestAiReply) =>
+      withFormal(rep, modelKinds, ["modelo", res.handoffNeeded && "modelo_handoff", decisionOrigin], turnId);
     if ((res.formalChangeRequests ?? []).length > 0) {
       const open = deps.openDecision
         ? await deps.openDecision({
@@ -347,21 +381,22 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
             formalChangeRequests: res.formalChangeRequests ?? [],
             internalQuestion: res.internalQuestion,
           });
+      decisionOrigin = decisionOriginOf(open);
       if (open.opened) {
         decisionReason = open.reason ?? null;
         // sem texto validado do modelo ⇒ encaminhamento SILENCIOSO (nenhum texto fixo inventado; diretiva 11/11/2026)
-        if (!(r.state === "available" && (res.text ?? "").trim())) return toHandoff("", decisionReason, DECISION_HANDOFF_URGENCY);
+        if (!(r.state === "available" && (res.text ?? "").trim())) return early(toHandoff("", decisionReason, DECISION_HANDOFF_URGENCY));
       } else if (open.code === "same_day_turnover") {
         // virada no mesmo dia: nada a decidir; a saída é pontual e a equipe só é avisada (urgência normal)
         decisionReason = open.reason ?? null;
         decisionUrgency = "normal";
-        if (!(r.state === "available" && (res.text ?? "").trim())) return toHandoff("", decisionReason, decisionUrgency);
+        if (!(r.state === "available" && (res.text ?? "").trim())) return early(toHandoff("", decisionReason, decisionUrgency));
       } else if (open.code === "autonomous_late_arrival") {
         autonomousLateArrival = true;
       } else if (open.code === "pending_exists" || open.code === "exists") {
         // já há decisão aberta para este assunto: o texto validado (as demais respostas) segue ao hóspede
         decisionReason = open.reason ?? null;
-        if (!(r.state === "available" && (res.text ?? "").trim())) return toHandoff("", open.reason, DECISION_HANDOFF_URGENCY);
+        if (!(r.state === "available" && (res.text ?? "").trim())) return early(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
       }
     }
     // 4a') CONFIRMAÇÃO DE FATO (03/12/2026): dúvida física do imóvel que a IA não resolve sozinha ⇒ UMA decisão com as
@@ -387,6 +422,14 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     const mustHandoff = res.handoffNeeded || formal.length > 0 || decisionReason !== null;
     const reason = decisionReason ?? (res.internalQuestion?.trim() || (formal.length > 0 ? formalChangeReason(formal) : null));
     const urgency = decisionReason !== null ? decisionUrgency : res.handoffUrgency;
+    // A3: retorno pelo 4b ⇒ a regra do Pilar 4.5 contribuiu (com tipos finais), mesmo que o modelo também tenha marcado
+    const formalOf = (rep: GuestAiReply) =>
+      withFormal(
+        rep,
+        formal,
+        ["modelo", res.handoffNeeded && "modelo_handoff", decisionReason !== null && decisionOrigin, formal.length > 0 && "slot_4b"],
+        turnId,
+      );
     // 4c) SILÊNCIO GARANTIDO (titular, 10/11/2026): "Sim"/"Ok"/"Obrigado" sem pergunta nossa pendente não recebe
     //     resposta, mesmo que o modelo tenha escrito uma. Encaminhamento/alteração formal nunca são calados.
     if (res.bareAckWithoutQuestion && !mustHandoff) return SILENT;
@@ -410,19 +453,19 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       tagHandoff = o.needsHandoff;
     }
     // credencial indisponível ⇒ silêncio + equipe com urgência alta, MESMO que o texto tenha esvaziado ao tirar o marcador
-    if (r.state === "available" && tagHandoff) return toHandoff("", reason ?? CREDENTIAL_UNAVAILABLE_REASON, "high");
+    if (r.state === "available" && tagHandoff) return formalOf(toHandoff("", reason ?? CREDENTIAL_UNAVAILABLE_REASON, "high"));
     if (r.state === "available" && text) {
       // CREDENCIAL INDISPONÍVEL (14/11/2026, caso Jayr): o texto do modelo foi escrito presumindo uma entrega que o
       // sistema não pode fazer (imóvel sem código cadastrado, D9 negou agora, falha de leitura). Mandar o que sobrou
       // ("Seguem as informações de acesso: Os dados eu te passo por aqui") é uma promessa vazia e, pior, pode trazer
       // afirmações sem lastro. A IA não fala: a equipe recebe o aviso prioritário e responde com o dado real.
       return mustHandoff
-        ? toHandoff(text, reason, urgency)
+        ? formalOf(toHandoff(text, reason, urgency))
         : { reply: sanitizeResidualTags(text), handoff: false };
     }
-    if (decisionReason !== null) return toHandoff("", reason, decisionUrgency);
+    if (decisionReason !== null) return formalOf(toHandoff("", reason, decisionUrgency));
     if (r.state === "no_suggestion" && !mustHandoff) return SILENT; // silêncio legítimo
-    return toHandoff(text, reason, urgency);
+    return formalOf(toHandoff(text, reason, urgency));
   } catch {
     return toHandoff("", undefined, "normal");
   }
@@ -480,10 +523,13 @@ async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: 
       ? await deps.openDecision(input)
       : await (await import("@/lib/guest-ai-decision.server")).openHumanDecision(input);
     // fallback sem modelo: decisão aberta para a equipe, hóspede sem texto fixo (encaminhamento silencioso)
-    if (open.opened) return toHandoff("", open.reason, DECISION_HANDOFF_URGENCY);
-    if (open.code === "same_day_turnover") return toHandoff("", open.reason, "normal");
-    if (open.code === "pending_exists" || open.code === "exists") return toHandoff("", open.reason, DECISION_HANDOFF_URGENCY);
-    return toHandoff("", undefined, "normal");
+    // A3: pedido achado pelo fallback (sem modelo); chegada tardia autônoma tira `other_conditions`
+    const fbKinds = requests.filter((k: string) => !(!open.opened && "code" in open && open.code === "autonomous_late_arrival" && k === "other_conditions"));
+    const fb = (rep: GuestAiReply) => withFormal(rep, fbKinds, ["fallback_sem_modelo", decisionOriginOf(open)], null);
+    if (open.opened) return fb(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
+    if (open.code === "same_day_turnover") return fb(toHandoff("", open.reason, "normal"));
+    if (open.code === "pending_exists" || open.code === "exists") return fb(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
+    return fb(toHandoff("", undefined, "normal"));
   } catch {
     // nem a leitura da rajada deu certo: ainda assim o hóspede não fica sem resposta (consulta ⇒ só a equipe)
     if (opts.inquiry) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_URGENCY);

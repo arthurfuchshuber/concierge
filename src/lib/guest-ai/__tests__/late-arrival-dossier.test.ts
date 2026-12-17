@@ -104,14 +104,14 @@ describe("slot: só o texto validado do modelo; nunca texto fixo", () => {
       REQ,
       deps({ generate: async () => ({ status: "stored", state: "available", result: { text: ARY_REPLY, handoffNeeded: true, handoffUrgency: "high", internalQuestion: null, formalChangeRequests: ["other_conditions"] } }), openDecision }) as never,
     );
-    expect(r).toEqual({ reply: ARY_REPLY, handoff: true, handoffReason: "Decisão pendente · concessão", handoffUrgency: "high" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply: ARY_REPLY, handoff: true, handoffReason: "Decisão pendente · concessão", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
     expect(r?.reply).not.toMatch(/não se preocupe|pode vir com calma|sem problema|limpeza/i);
   });
   it("geração travada (o que aconteceu com o Ary): cartão para a equipe e NENHUM texto ao hóspede", async () => {
     const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · concessão" }));
     const r = await requestGuestAiReply(REQ, deps({ generate: () => new Promise(() => {}), generationTimeoutMs: 20, loadBurst: async () => [ARY], openDecision }) as never);
     expect(openDecision).toHaveBeenCalledWith(expect.objectContaining({ formalChangeRequests: ["other_conditions"] }));
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · concessão", handoffUrgency: "high" });
+    expect({ ...r, formalChange: undefined }).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · concessão", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
   });
 });
 
