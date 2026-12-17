@@ -3,11 +3,11 @@
 Trilha A, 17/12/2026, main 049b8946. Autoral, não independente. Autorização do GPT: estritamente documental.
 Não altera código, schema, migrations, URLs persistidas, permissões, backfill, TTL público nem audiência.
 Decisões do titular (17/12 10:35 UTC, cartões): Q1–Q4 APROVADAS (storage://property-images/<caminho>; rota estável de OG por slug só com guia publicado; theme_images no contrato e brand_logo_url com política própria; H5.2 antes de H5.1) e D1–D4 + P6 em etapas APROVADOS. 17/12 10:55 UTC o titular CONFIRMOU (cartão): L22 com TTL de 15 min e L19 resolvida no servidor. Nenhuma decisão pendente neste contrato.
-Revisão 2.2 (17/12): registra as decisões do titular sobre L22 (15 min) e L19 (servidor); desenho FECHADO pelo parecer do GPT. Revisão 2.1 (17/12): corrige a linha L22 para leitura administrativa (parecer do GPT). Revisão 2 incorpora os 10 ajustes do parecer do GPT (17/12): seções 1, 2.2, 2.3, 2.4, 3, 4, 5 e 7.
+Revisão 2.3 (17/12): formaliza a audiência `admin_panel`, a política de `og_image` e a origem confiável de `onBehalfOf` (ajustes do parecer do GPT ao oráculo). Revisão 2.2 (17/12): registra as decisões do titular sobre L22 (15 min) e L19 (servidor); desenho FECHADO pelo parecer do GPT. Revisão 2.1 (17/12): corrige a linha L22 para leitura administrativa (parecer do GPT). Revisão 2 incorpora os 10 ajustes do parecer do GPT (17/12): seções 1, 2.2, 2.3, 2.4, 3, 4, 5 e 7.
 
 ## 1. Assinatura conceitual (exemplo para discussão)
 ```ts
-type Audience = "team" | "public_guide" | "og_image" | "integration";
+type Audience = "team" | "admin_panel" | "public_guide" | "og_image" | "integration";
 type CallerContext =
   | { kind: "user"; userId: string }            // equipe e admin SaaS (identidade da sessão, nunca do corpo)
   | { kind: "guest_guide"; slug: string }       // hóspede no guia público
@@ -17,6 +17,8 @@ type ResolvedImage = { url: string; expiresAt: string | null; kind: "signed" | "
 resolvePropertyImage({ propertyId, imageReference, audience, callerContext }): Promise<ResolvedImage | null>;
 resolvePropertyImages(...) // mesma regra, em lote (createSignedUrls), para listas
 ```
+Audiências (rev 2.3, parecer do GPT 17/12): `team` = dono ou membro com `user_can_access_property`, TTL 900 s; `admin_panel` = fixada SÓ pelos endpoints do painel administrativo, `has_role(admin)` checado no servidor a cada chamada, sem vínculo ativo à conta, só leitura, TTL 900 s (L22, decisão do titular); `public_guide` = guia publicado e referência do próprio imóvel, TTL 3600 s (inalterado); `og_image` = política da seção 3 (linha OG); no 1º PR de implementação o resolvedor REJEITA `og_image` (devolve null) até a rota OG ter PR próprio; `integration` = contexto MCP construído pelo servidor a partir da credencial autenticada da integração; `onBehalfOf` nunca vem do corpo/parâmetros da requisição (valor vindo do chamador é ignorado).
+
 Regras: (R1) `propertyId`, `callerContext` E `imageReference` vêm do servidor: a referência é lida pelo servidor do registro do imóvel já autorizado (colunas hero/gallery/theme), nunca recebida do cliente; a API exposta ao navegador recebe no máximo `propertyId` (ou slug) e devolve URLs resolvidas; (R1b) `audience` é FIXADA pelo endpoint/rota e pelo contexto autenticado, nunca escolhida pelo chamador; (R2) a autorização (seção 3) roda ANTES de qualquer assinatura; `supabaseAdmin` só assina depois dela; (R3) o caminho do objeto tem de pertencer ao imóvel pedido (ver 2.3) — o resolvedor nunca assina caminho arbitrário; (R4) saída `null` para não autorizado, inválido ou indisponível; erro técnico controlado só para distinguir falha operacional (storage fora do ar) de negação, e mesmo assim a tela recebe `null`; (R5) nunca devolve a referência crua do bucket nem um token antigo.
 
 ## 2. Formatos aceitos na transição
@@ -56,7 +58,7 @@ Lote: cada item é validado e autorizado com o SEU propertyId; o resultado mant�
 | Admin SaaS inativo | — | `null` | — |
 | Hóspede, guia publicado | `properties.published = true` para o slug, caminho do dono | assina | atual (1 h), inalterado |
 | Hóspede, guia não publicado | — | `null` | — |
-| OG image (Q2) | rota estável por slug; guia publicado; imagem do próprio imóvel | entrega a imagem (redirect curto ou proxy, a decidir) | cache próprio, sem expor caminho |
+| OG image (Q2) | rota estável por slug; guia publicado; só a capa do próprio imóvel (`hero_image_url`, senão a 1ª de `gallery_images`); referência canônica ou legada válida; externa ou rota do Google seguem a regra da seção 2.2 | entrega a imagem (redirect curto ou proxy, a decidir no PR da rota) | URL assinada 3600 s; `Cache-Control: max-age` ≤ 600 s (sempre menor que a validade); no 1º PR: audiência rejeitada (null) |
 | MCP/integração | herda `onBehalfOf` | conforme quem chama | conforme quem chama |
 | Falha de checagem (RPC/consulta com erro) | falha fechada | `null` | — |
 
