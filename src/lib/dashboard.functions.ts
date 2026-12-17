@@ -1374,39 +1374,60 @@ export const updateGuestStayDates = createServerFn({ method: "POST" })
     if (data.checkinDate && data.checkoutDate && data.checkoutDate < data.checkinDate) {
       throw new Error("Data de saída não pode ser anterior à de entrada.");
     }
-    {
-      // Um "Não compareceu" é reconhecido pela data de entrada do registro: mudar a data soltaria o
-      // bloqueio das senhas. Com a marca presente, só quem pode desfazer o não comparecimento muda as datas.
-      const { data: log } = await context.supabase
-        .from("guide_access_logs")
-        .select("property_id")
-        .eq("id", data.logId)
-        .maybeSingle();
-      const propertyId = (log as { property_id?: string } | null)?.property_id ?? null;
-      if (!propertyId) throw new Error("Registro não encontrado.");
-      const { data: marks, error: markError } = await context.supabase
-        .from("guest_arrival_status")
-        .select("id")
-        .eq("log_id", data.logId)
-        .eq("kind", "checkin")
-        .eq("status", "no_show")
-        .limit(1);
-      if (markError) throw new Error("Não foi possível validar as permissões.");
-      if ((marks ?? []).length > 0) {
-        const { requireOperationEditForProperty } = await import("./operation-authz.server");
-        await requireOperationEditForProperty(context.supabase as never, context.userId, propertyId);
-      }
-    }
+    // H3-c (D-H3-5, titular 07/12): as datas oficiais do guia são gestão. Mudar a entrada ou a saída
+    // muda o dia do cartão, a saída e a janela das senhas, então exige `operation_edit` no imóvel
+    // (titular, membro com operation_edit ou admin SaaS membro ativo da conta), com ou sem "Não compareceu".
+    // O imóvel vem da leitura pela sessão (RLS): quem não vê o registro recebe "Registro não encontrado.".
+    const { data: log } = await context.supabase
+      .from("guide_access_logs")
+      .select("property_id")
+      .eq("id", data.logId)
+      .maybeSingle();
+    const propertyId = (log as { property_id?: string } | null)?.property_id ?? null;
+    if (!propertyId) throw new Error("Registro não encontrado.");
+    const { requireOperationEditForProperty } = await import("./operation-authz.server");
+    await requireOperationEditForProperty(context.supabase as never, context.userId, propertyId);
+
     const patch: { checkin_date?: string; checkout_date?: string | null } = {};
     if (typeof data.checkinDate !== "undefined") patch.checkin_date = data.checkinDate;
     if (typeof data.checkoutDate !== "undefined") patch.checkout_date = data.checkoutDate;
 
-    const { error } = await context.supabase
+    // Gravação pelo servidor só DEPOIS da autorização acima (H3-c S2 retira o UPDATE das datas do
+    // papel `authenticated`), presa ao registro e ao imóvel autorizados.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: updated, error } = await supabaseAdmin
       .from("guide_access_logs")
       .update(patch)
-      .eq("id", data.logId);
-    if (error) throw new Error(error.message);
+      .eq("id", data.logId)
+      .eq("property_id", propertyId)
+      .select("id");
+    if (error) throw new Error("Não foi possível salvar as datas. Tente de novo.");
+    if ((updated ?? []).length !== 1) throw new Error("Registro não encontrado.");
     return { ok: true };
+  });
+
+// ----- H3-c S3: imóveis em que a pessoa pode corrigir as datas oficiais do guia -----
+// Só orienta a tela (esconde "Usar Airbnb" de quem não pode); quem decide é `updateGuestStayDates`,
+// pela mesma `requireOperationEditForProperty`. Erro de validação conta como "não pode" (falha fechada).
+
+export const listStayDateEditablePropertyIds = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const ids = await accessiblePropertyIds(context.supabase, data.ownerId ?? null, context.userId);
+    const { requireOperationEditForProperty } = await import("./operation-authz.server");
+    const allowed: string[] = [];
+    for (const id of ids) {
+      try {
+        await requireOperationEditForProperty(context.supabase as never, context.userId, id);
+        allowed.push(id);
+      } catch {
+        // sem permissão ou validação indisponível: não mostra o controle
+      }
+    }
+    return { propertyIds: allowed };
   });
 
 // ----- Inline edit: correct arrival time on the guide access log -----
@@ -1423,11 +1444,16 @@ export const updateGuestArrivalTime = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => UpdateArrivalTimeInput.parse(i))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    // H3-c (D-H3b-2, titular 17/12): o horário previsto de chegada é execução. Toda a equipe que vê o
+    // imóvel pode alterá-lo; a sessão (RLS `user_can_access_property`) decide quem vê. Nada de serviço
+    // aqui: a gravação continua pela sessão, e a H3-c S2 deixa `authenticated` com UPDATE só nesta coluna.
+    const { data: updated, error } = await context.supabase
       .from("guide_access_logs")
       .update({ guest_arrival_time: data.time })
-      .eq("id", data.logId);
-    if (error) throw new Error(error.message);
+      .eq("id", data.logId)
+      .select("id");
+    if (error) throw new Error("Não foi possível salvar o horário. Tente de novo.");
+    if ((updated ?? []).length !== 1) throw new Error("Registro não encontrado.");
     return { ok: true };
   });
 
