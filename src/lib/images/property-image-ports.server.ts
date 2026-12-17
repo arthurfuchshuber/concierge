@@ -42,7 +42,7 @@ function fail(what: string, error: DbError): never {
 }
 
 function isNonEmptyString(v: unknown): v is string {
-  return typeof v === "string" && v.length > 0;
+  return typeof v === "string" && v.trim().length > 0;
 }
 
 /**
@@ -64,7 +64,8 @@ export async function loadAllowedImageOwners(
     .eq("owner_id", ownerId)
     .eq("status", "active");
   if (members.error) fail("allowedImageOwners/account_members", members.error);
-  const rows = members.data ?? [];
+  if (!Array.isArray(members.data)) throw new Error("allowedImageOwners: resposta inválida");
+  const rows = members.data;
   const out = new Set<string>();
   for (const r of rows) {
     const id = r.member_user_id;
@@ -105,10 +106,11 @@ export function createImageResolverPorts(
       if (paths.length === 0) return [];
       const r = await client.storage.from(BUCKET).createSignedUrls(paths, ttlSeconds);
       if (r.error) fail("createSignedUrls", r.error);
-      return (r.data ?? []).map((x) => ({
-        path: x.path ?? "",
-        signedUrl: x.error ? null : (x.signedUrl ?? null),
-      }));
+      if (!Array.isArray(r.data)) throw new Error("createSignedUrls: resposta inválida");
+      return r.data.map((x) => {
+        if (x == null || !isNonEmptyString(x.path)) throw new Error("createSignedUrls: item sem caminho");
+        return { path: x.path, signedUrl: x.error ? null : (x.signedUrl ?? null) };
+      });
     },
     now: env.now ?? (() => Date.now()),
   };

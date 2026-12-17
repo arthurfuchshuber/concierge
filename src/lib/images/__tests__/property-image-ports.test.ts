@@ -107,6 +107,24 @@ describe("loadAllowedImageOwners", () => {
     const bad = { ...T, account_members: [{ owner_id: "oA", member_user_id: 42, status: "active" }] };
     await expect(loadAllowedImageOwners(fakeClient({ tables: bad }), "p1")).rejects.toThrow();
   });
+  it("lista de membros nula (resposta inválida) lança; lista vazia válida devolve []", async () => {
+    const nullMembers: ImagePortsClient = fakeClient({ tables: T });
+    const orig = nullMembers.from.bind(nullMembers);
+    (nullMembers as any).from = (t: string) =>
+      t === "account_members"
+        ? { select: () => ({ eq: () => ({ eq: async () => ({ data: null, error: null }) }) }) }
+        : orig(t);
+    await expect(loadAllowedImageOwners(nullMembers, "p1")).rejects.toThrow();
+    const empty = { ...T, account_members: [] };
+    expect(await loadAllowedImageOwners(fakeClient({ tables: empty }), "p1")).toEqual([]);
+  });
+  it("identificador só com espaços (dono ou membro) lança", async () => {
+    await expect(
+      loadAllowedImageOwners(fakeClient({ tables: { ...T, properties: [{ id: "p1", owner_id: "   " }] } }), "p1"),
+    ).rejects.toThrow();
+    const bad = { ...T, account_members: [{ owner_id: "oA", member_user_id: "  ", status: "active" }] };
+    await expect(loadAllowedImageOwners(fakeClient({ tables: bad }), "p1")).rejects.toThrow();
+  });
   it("não guarda cache entre chamadas", async () => {
     const log: string[] = [];
     const c = fakeClient({ tables: T, log });
@@ -161,6 +179,23 @@ describe("createImageResolverPorts", () => {
     expect(await one.createSignedUrls(["a"], 60)).toEqual([{ path: "a", signedUrl: null }]);
     const bad = createImageResolverPorts(fakeClient({ sign: () => ({ data: null, error: { message: "x" } }) }), env);
     await expect(bad.createSignedUrls(["a"], 60)).rejects.toThrow();
+  });
+  it("createSignedUrls: resposta nula, não lista ou item sem caminho lança; erro de um item não derruba os outros", async () => {
+    const mk = (data: unknown) => createImageResolverPorts(fakeClient({ sign: () => ({ data, error: null }) }), env);
+    await expect(mk(null).createSignedUrls(["a"], 60)).rejects.toThrow();
+    await expect(mk({}).createSignedUrls(["a"], 60)).rejects.toThrow();
+    await expect(mk([{ path: null, signedUrl: "u" }]).createSignedUrls(["a"], 60)).rejects.toThrow();
+    await expect(mk([{ path: "  ", signedUrl: "u" }]).createSignedUrls(["a"], 60)).rejects.toThrow();
+    await expect(mk([null]).createSignedUrls(["a"], 60)).rejects.toThrow();
+    expect(
+      await mk([
+        { path: "a", signedUrl: null, error: "nf" },
+        { path: "b", signedUrl: "ub" },
+      ]).createSignedUrls(["a", "b"], 60),
+    ).toEqual([
+      { path: "a", signedUrl: null },
+      { path: "b", signedUrl: "ub" },
+    ]);
   });
   it("origem e relógio são os informados", () => {
     const p = createImageResolverPorts(fakeClient({}), env);
