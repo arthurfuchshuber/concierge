@@ -17,6 +17,7 @@ export const runGetPropertyCovers = createServerOnlyFn(async (data: ReturnType<t
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
     const { resolvePropertyCovers } = await import("@/lib/images/property-covers.server");
+    const { allowPublicRate } = await import("@/lib/public-rate-limit.server");
     const origin = process.env.SUPABASE_URL ?? "";
     const ports = createImageResolverPorts(supabaseAdmin as never, {
       supabaseOrigin: new URL(origin).origin,
@@ -34,6 +35,9 @@ export const runGetPropertyCovers = createServerOnlyFn(async (data: ReturnType<t
           .maybeSingle();
         if (r.error) throw new Error("account_members");
         return r.data != null;
+      },
+      allowAdminAudit(adminUserId: string, accountOwnerId: string) {
+        return allowPublicRate(`covers-admin-audit:${adminUserId}:${accountOwnerId}`, 10, 60_000);
       },
       async audit(e: import("@/lib/images/property-covers.server").AuditCoverEntry) {
         const { writeAuditLog } = await import("@/lib/audit-log.server");

@@ -63,7 +63,9 @@ const scope = (
   requested: string | null,
   members: string[] = [],
   audit?: CoverScope["audit"],
+  allow: CoverScope["allowAdminAudit"] = () => true,
 ): CoverScope => ({
+  allowAdminAudit: allow,
   requestedOwnerId: requested,
   async isActiveMember(owner, user) {
     return members.includes(`${owner}:${user}`);
@@ -145,6 +147,7 @@ describe("O-ADM: admin_audit no resolvedor", () => {
   it("erro na validação da conta é falha GLOBAL (não vira sucesso de nulos)", async () => {
     const bad: CoverScope = {
       requestedOwnerId: OWNER_X,
+      allowAdminAudit: () => true,
       async isActiveMember() {
         throw new Error("db");
       },
@@ -243,5 +246,54 @@ describe("O-ADM-12: a fábrica não é alcançável pelo cliente", () => {
     const hook = readFileSync("src/hooks/usePropertyCovers.ts", "utf8");
     expect(hook).not.toMatch(/admin_audit|callerFromAdminAudit|kind:/);
     expect(hook).toMatch(/accountOwnerId: accountId === "own" \? null : accountId/);
+  });
+
+  it("O-ADM-RATE: após o limite, admin_audit devolve capas nulas, sem assinar e sem auditar", async () => {
+    let n = 0;
+    const allow: CoverScope["allowAdminAudit"] = () => ++n <= 2;
+    const entries: unknown[] = [];
+    let signed = 0;
+    const base = makePorts();
+    const ports = {
+      ...base,
+      async createSignedUrls(paths: string[], ttl: number) {
+        signed += 1;
+        return base.createSignedUrls(paths, ttl);
+      },
+    };
+    const sc = scope(OWNER_X, [], async (e) => void entries.push(e), allow);
+    const r1 = await resolvePropertyCovers(["px"], ADMIN, ports, {}, sc);
+    const r2 = await resolvePropertyCovers(["px"], ADMIN, ports, {}, sc);
+    expect(ok(r1[0]!) && ok(r2[0]!)).toBe(true);
+    const signedBefore = signed;
+    const auditedBefore = entries.length;
+    const r3 = await resolvePropertyCovers(["px", "py"], ADMIN, ports, {}, sc);
+    expect(r3.every((c) => c.cover === null)).toBe(true);
+    expect(signed).toBe(signedBefore);
+    expect(entries.length).toBe(auditedBefore);
+  });
+
+  it("O-ADM-RATE: sem a porta de limite (ou ela lançando) admin_audit é negado", async () => {
+    const semPorta = { ...scope(OWNER_X), allowAdminAudit: undefined } as unknown as CoverScope;
+    const lanca = scope(OWNER_X, [], undefined, () => {
+      throw new Error("x");
+    });
+    for (const sc of [semPorta, lanca]) {
+      const r = await resolvePropertyCovers(["px"], ADMIN, makePorts(), {}, sc);
+      expect(r[0]!.cover).toBeNull();
+    }
+  });
+
+  it("O-ADM-RATE: o limite não afeta a audiência team (dono e membro)", async () => {
+    const never: CoverScope["allowAdminAudit"] = () => false;
+    const r = await resolvePropertyCovers(["px"], OWNER_X, makePorts(), {}, scope(OWNER_X, [], undefined, never));
+    expect(ok(r[0]!)).toBe(true);
+    const aud = await resolveCoverAudience(MEMBER, scope(OWNER_X, [`${OWNER_X}:${MEMBER}`], undefined, never), makePorts());
+    expect(aud.audience).toBe("team");
+  });
+
+  it("O-ADM-RATE: a rotina do servidor usa limite por administrador + conta auditada", () => {
+    const src = readFileSync("src/lib/property-covers.functions.ts", "utf8");
+    expect(src).toMatch(/allowPublicRate\(`covers-admin-audit:\$\{adminUserId\}:\$\{accountOwnerId\}`/);
   });
 });

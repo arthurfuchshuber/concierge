@@ -40,6 +40,12 @@ export type PropertyCover = { propertyId: string; cover: ResolvedImage | null };
 export type CoverScope = {
   requestedOwnerId: string | null | undefined;
   isActiveMember(ownerId: string, userId: string): Promise<boolean>;
+  /**
+   * Limite de frequência NO SERVIDOR da audiência admin_audit, por administrador + conta auditada.
+   * Obrigatório: sem esta porta, o pedido de admin_audit é negado (fail-closed). Excedido = capas nulas,
+   * sem assinar URL e sem gravar auditoria.
+   */
+  allowAdminAudit(adminUserId: string, accountOwnerId: string): boolean;
   /** Uma linha por lote; melhor esforço. Nunca recebe URL, token nem caminho de arquivo. */
   audit?(entry: AuditCoverEntry): Promise<void>;
 };
@@ -103,6 +109,15 @@ export async function resolvePropertyCovers(
   const ids = validateCoverIds(rawIds);
   const decided = await resolveCoverAudience(userId, scope, ports);
   if (decided.audience === "deny") return ids.map((propertyId) => ({ propertyId, cover: null }));
+  if (decided.audience === "admin_audit") {
+    let allowed = false;
+    try {
+      allowed = scope?.allowAdminAudit?.(userId, decided.accountOwnerId) === true;
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) return ids.map((propertyId) => ({ propertyId, cover: null }));
+  }
   const caller = decided.caller;
   const cover = (resolve: () => Promise<readonly unknown[]>) =>
     strictCovers(ids.length, resolve, { supabaseOrigin: ports.supabaseOrigin, ...opts });
@@ -141,6 +156,7 @@ export async function resolvePropertyCovers(
       });
     } catch {
       /* silent — a auditoria é melhor esforço e nunca derruba a capa */
+      console.warn("[property-covers] falha ao gravar a auditoria do lote admin_audit");
     }
   };
 
