@@ -572,7 +572,8 @@ function buildContextData(
     });
   }
   // M7.5.7.2 A4 (17/12/2026): pedido de alteração feito na plataforma (estado, datas e ocupação PEDIDAS). Sem ids;
-  // nunca diz que alterar é possível. Indisponível ⇒ a IA não afirma que não há pedido.
+  // em regra não diz que alterar é possível (exceção A4-R1: proposta do anfitrião, só para as datas propostas, com o
+  // aceite do hóspede no app). Indisponível ⇒ a IA não afirma que não há pedido.
   const alteration = g.reservationAlteration ?? null;
   if (alteration) {
     facts.push({

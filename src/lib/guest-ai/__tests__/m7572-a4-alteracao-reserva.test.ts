@@ -29,6 +29,7 @@ const req = (o: Partial<AlterationRequestEvent> = {}): AlterationRequestEvent =>
   adults: 2,
   children: 0,
   infants: 0,
+  initiatedBy: "guest",
   ...o,
 });
 const rev = (seenAt: string, bookingId: string | null = BID): BookingRevisionStamp => ({ bookingId, seenAt });
