@@ -146,7 +146,10 @@ export async function linkTwinListing(input: { channelId: string; primaryListing
       body: JSON.stringify({ room_type: { property_id: prop.data.id, title: twinTitle, count_of_rooms: 1, occ_adults: occ, occ_children: 0, occ_infants: 0, default_occupancy: occ } }),
     });
     const oldRp = (await cx<{ data: any }>(`/rate_plans/${twin.ratePlanId}`).catch(() => null))?.data?.attributes;
-    const rate = Number(oldRp?.options?.[0]?.rate ?? 0) || 1;
+    // A Channex lê número inteiro como CENTAVOS e texto decimal como reais: copiar "360.00" como número 360 criou a
+    // unidade do gêmeo com tarifa padrão de R$ 3,60 (17/12/2026, alertas diários `price_too_low`). Sempre texto.
+    const oldRate = Number(oldRp?.options?.[0]?.rate ?? 0);
+    const rate = Number.isFinite(oldRate) && oldRate > 0 ? oldRate.toFixed(2) : "0.00";
     const rp = await cx<{ data: { id: string } }>("/rate_plans", {
       method: "POST",
       body: JSON.stringify({ rate_plan: { title: twinTitle, property_id: prop.data.id, room_type_id: rt.data.id, currency: ba.currency ?? "BRL", sell_mode: "per_room", rate_mode: "manual", options: [{ occupancy: occ, is_primary: true, rate }] } }),

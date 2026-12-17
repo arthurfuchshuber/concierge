@@ -289,50 +289,60 @@ export const savePlaybookRow = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     RowInput.extend({ value: z.string().max(20000), audience: z.enum(["G", "P", "I"]).optional() }).parse(i),
   )
-  .handler(async ({ data, context }) => {
-    const sb = context.supabase as AnySb;
-    await assertAccess(sb, context.userId, data.propertyId);
-    const [kind, ...rest] = data.rowId.split(":");
-    const key = rest.join(":");
-    // Visibilidade escolhida pelo usuário (nunca para campos secretos: códigos ficam só na reserva ativa).
-    if (data.audience && (kind === "f" || kind === "custom")) {
-      const meta = kind === "f" ? PLAYBOOK_FIELDS.find((f) => f.key === key) : null;
-      const secretCustom = kind === "custom" && data.rowId.startsWith(CREDENTIAL_ENTRY_KEY_PREFIX);
-      if (!meta?.secret && !secretCustom) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
-    }
-    if (kind === "f" && COLUMN_FIELDS[key]) {
-      const { column, kind: type } = COLUMN_FIELDS[key];
-      const { error } = await sb
-        .from("properties")
-        .update({ [column]: coerce(type, data.value) })
-        .eq("id", data.propertyId);
-      if (error) throw new Error(error.message);
-    } else if (kind === "f" && key === "checklist_de_saida") {
-      await replaceList(sb, "property_checkout_items", data.propertyId, data.value);
-    } else if (kind === "f" && key === "contatos_de_emergencia") {
-      await replaceList(sb, "property_emergency_contacts", data.propertyId, data.value);
-    } else if (kind === "f" && key === LISTING_CHECKOUT_TASKS_KEY) {
-      // Fase 46: tarefas de check-out do anúncio vão ao Airbnb (Channex `update_checkout_tasks`); recusa ⇒ o sistema
-      // volta ao valor do anúncio e a pessoa vê o motivo em linguagem simples.
-      const { pushOrRestore } = await import("@/lib/listing-writeback.server");
-      const r = await pushOrRestore({ propertyId: data.propertyId, patch: { checkout_tasks: cleanLines(data.value) }, userId: context.userId, source: "dossie" });
-      if (!r.ok) throw new Error(r.errors[0] ?? "Não conseguimos enviar as tarefas de check-out ao Airbnb agora.");
-    } else if (kind === "f" && ENTRY_FIELDS.has(key)) {
-      await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
-    } else if (kind === "faq") {
-      const { error } = await sb
-        .from("property_faqs")
-        .update({ answer: data.value.trim() })
-        .eq("id", key)
-        .eq("property_id", data.propertyId);
-      if (error) throw new Error(error.message);
-    } else if (kind === "custom") {
-      await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
-    } else {
-      throw new Error("Este campo não é editável aqui.");
-    }
-    return { ok: true };
-  });
+  .handler(async ({ data, context }) => runSavePlaybookRow(data, context));
+
+/**
+ * Corpo de `savePlaybookRow`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela.
+ * `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,
+ * que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.
+ */
+export async function runSavePlaybookRow(
+  data: { propertyId: string; rowId: string; value: string; audience?: "G" | "P" | "I" | undefined },
+  context: { supabase: unknown; userId: string },
+) {
+  const sb = context.supabase as AnySb;
+  await assertAccess(sb, context.userId, data.propertyId);
+  const [kind, ...rest] = data.rowId.split(":");
+  const key = rest.join(":");
+  // Visibilidade escolhida pelo usuário (nunca para campos secretos: códigos ficam só na reserva ativa).
+  if (data.audience && (kind === "f" || kind === "custom")) {
+    const meta = kind === "f" ? PLAYBOOK_FIELDS.find((f) => f.key === key) : null;
+    const secretCustom = kind === "custom" && data.rowId.startsWith(CREDENTIAL_ENTRY_KEY_PREFIX);
+    if (!meta?.secret && !secretCustom) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
+  }
+  if (kind === "f" && COLUMN_FIELDS[key]) {
+    const { column, kind: type } = COLUMN_FIELDS[key];
+    const { error } = await sb
+      .from("properties")
+      .update({ [column]: coerce(type, data.value) })
+      .eq("id", data.propertyId);
+    if (error) throw new Error(error.message);
+  } else if (kind === "f" && key === "checklist_de_saida") {
+    await replaceList(sb, "property_checkout_items", data.propertyId, data.value);
+  } else if (kind === "f" && key === "contatos_de_emergencia") {
+    await replaceList(sb, "property_emergency_contacts", data.propertyId, data.value);
+  } else if (kind === "f" && key === LISTING_CHECKOUT_TASKS_KEY) {
+    // Fase 46: tarefas de check-out do anúncio vão ao Airbnb (Channex `update_checkout_tasks`); recusa ⇒ o sistema
+    // volta ao valor do anúncio e a pessoa vê o motivo em linguagem simples.
+    const { pushOrRestore } = await import("@/lib/listing-writeback.server");
+    const r = await pushOrRestore({ propertyId: data.propertyId, patch: { checkout_tasks: cleanLines(data.value) }, userId: context.userId, source: "dossie" });
+    if (!r.ok) throw new Error(r.errors[0] ?? "Não conseguimos enviar as tarefas de check-out ao Airbnb agora.");
+  } else if (kind === "f" && ENTRY_FIELDS.has(key)) {
+    await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
+  } else if (kind === "faq") {
+    const { error } = await sb
+      .from("property_faqs")
+      .update({ answer: data.value.trim() })
+      .eq("id", key)
+      .eq("property_id", data.propertyId);
+    if (error) throw new Error(error.message);
+  } else if (kind === "custom") {
+    await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
+  } else {
+    throw new Error("Este campo não é editável aqui.");
+  }
+  return { ok: true };
+}
 
 /**
  * CAMPOS COMPOSTOS (opção B, 01/11/2026): grava de uma vez todas as partes de uma linha do Dossiê
@@ -370,29 +380,39 @@ export const savePlaybookParts = createServerFn({ method: "POST" })
       audience: z.enum(["G", "P", "I"]).optional(),
     }).parse(i),
   )
-  .handler(async ({ data, context }) => {
-    const sb = context.supabase as AnySb;
-    await assertAccess(sb, context.userId, data.propertyId);
-    const [kind, ...rest] = data.rowId.split(":");
-    const key = rest.join(":");
-    if (kind !== "f" || !partsFor(key)) throw new Error("Este campo não é editável aqui.");
-    const columns = partsToColumns(key, data.parts);
-    if (data.audience) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
-    const bidiKeys = Object.keys(columns).filter((c) => BIDI_COLUMNS.includes(c as (typeof BIDI_COLUMNS)[number]));
-    let before: Record<string, unknown> | null = null;
-    if (bidiKeys.length) {
-      const { data: b } = await sb.from("properties").select(BIDI_COLUMNS.join(", ")).eq("id", data.propertyId).maybeSingle();
-      before = (b as Record<string, unknown> | null) ?? null;
-    }
-    const { error } = await sb.from("properties").update(columns).eq("id", data.propertyId);
-    if (error) throw new Error(error.message);
-    // BIDIRECIONAL (03/12/2026): horário de check-in/out editado no Dossiê segue para o anúncio, como no editor do
-    // imóvel. Sem isso o Airbnb (soberano) desfazia a edição na sincronização seguinte. Só envia o que mudou
-    // (sem loop); melhor esforço: a gravação local nunca é desfeita por falha de rede.
-    let airbnb: { ok: boolean; errors: string[] } | undefined;
-    if (before) airbnb = await writebackToListing(data.propertyId, before, columns, context.userId);
-    return { ok: true, airbnb };
-  });
+  .handler(async ({ data, context }) => runSavePlaybookParts(data, context));
+
+/**
+ * Corpo de `savePlaybookParts`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela.
+ * `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,
+ * que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.
+ */
+export async function runSavePlaybookParts(
+  data: { propertyId: string; rowId: string; parts: Record<string, string>; audience?: "G" | "P" | "I" | undefined },
+  context: { supabase: unknown; userId: string },
+) {
+  const sb = context.supabase as AnySb;
+  await assertAccess(sb, context.userId, data.propertyId);
+  const [kind, ...rest] = data.rowId.split(":");
+  const key = rest.join(":");
+  if (kind !== "f" || !partsFor(key)) throw new Error("Este campo não é editável aqui.");
+  const columns = partsToColumns(key, data.parts);
+  if (data.audience) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
+  const bidiKeys = Object.keys(columns).filter((c) => BIDI_COLUMNS.includes(c as (typeof BIDI_COLUMNS)[number]));
+  let before: Record<string, unknown> | null = null;
+  if (bidiKeys.length) {
+    const { data: b } = await sb.from("properties").select(BIDI_COLUMNS.join(", ")).eq("id", data.propertyId).maybeSingle();
+    before = (b as Record<string, unknown> | null) ?? null;
+  }
+  const { error } = await sb.from("properties").update(columns).eq("id", data.propertyId);
+  if (error) throw new Error(error.message);
+  // BIDIRECIONAL (03/12/2026): horário de check-in/out editado no Dossiê segue para o anúncio, como no editor do
+  // imóvel. Sem isso o Airbnb (soberano) desfazia a edição na sincronização seguinte. Só envia o que mudou
+  // (sem loop); melhor esforço: a gravação local nunca é desfeita por falha de rede.
+  let airbnb: { ok: boolean; errors: string[] } | undefined;
+  if (before) airbnb = await writebackToListing(data.propertyId, before, columns, context.userId);
+  return { ok: true, airbnb };
+}
 
 /**
  * TROCAR SÓ O PÚBLICO de uma linha do Dossiê (01/11/2026): a etiqueta "Equipe Interna / Reserva Ativa / Público" da

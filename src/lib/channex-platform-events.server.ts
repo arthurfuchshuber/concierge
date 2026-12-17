@@ -201,7 +201,9 @@ export async function alertRateError(admin: Admin, payload: unknown, now = new D
     const title = (prop as { payload?: { attributes?: { title?: string } } } | null)?.payload?.attributes?.title ?? null;
     const text =
       type === "price_too_low"
-        ? heal?.updated
+        ? heal?.updated && heal.oldPrice === heal.newPrice
+          ? `O Airbnb recusou uma tarifa por estar abaixo do mínimo${title ? ` (${title})` : ""}. O Preço Básico (${brl(heal.newPrice)}) já acompanha a menor diária da ferramenta de precificação: a diária recusada está fora do período que ela precifica.`
+          : heal?.updated
           ? `O Airbnb recusou uma tarifa por estar abaixo do mínimo${title ? ` (${title})` : ""}. Autocura: Preço Básico ajustado de ${brl(heal.oldPrice)} para ${brl(heal.newPrice)} (menor diária da ferramenta de precificação) para destravar as próximas diárias.`
           : `O Airbnb recusou uma tarifa por estar abaixo do mínimo${title ? ` (${title})` : ""}. Confira os preços na ferramenta de precificação.`
         : `O canal recusou uma atualização de tarifa ou calendário (${type})${title ? ` em ${title}` : ""}.`;

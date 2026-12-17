@@ -70,3 +70,12 @@
 - [x] Adicionar testes da função real de limpeza em PostgreSQL local isolado; trigger ativo confirmado por leitura, sem alteração de dados ou DDL na Cloud.
 - [x] 47 testes relacionados passaram; compilação automática OK; checklist público, reload e largura de 360px verificados.
 - [ ] Publicação das mudanças de código: depende do titular. Upload real e checklist com sessão real não foram exercitados; dados históricos não foram revalidados ou alterados.
+
+## API do ConciergeIA: escrita e correções (17/12/2026, 14:40 UTC)
+- [x] Autocura de `price_too_low` e alinhamento pós-ARI resolvem a unidade do anúncio gêmeo (`channex_twin_links`).
+- [x] Chave aceita em `Authorization: Bearer`, `Authorization` puro e `X-API-Key`, com espaços e aspas removidos.
+- [x] Escrita na API: base (`apiHandlers`, escopos `:write`) e bloqueios do calendário (`/blocks`).
+- [ ] Escrita na API: limpezas (concluir, prestador), pela mesma função da tela.
+- [ ] Escrita na API: dados do imóvel (Dossiê, sem campos de acesso).
+- [ ] Escrita na API: pendências e situações.
+- [ ] Diária padrão de R$ 3,60 na unidade do gêmeo "Belíssima Casa" na Channex (origem dos alertas diários): aguarda decisão do titular.

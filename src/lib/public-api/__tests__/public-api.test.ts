@@ -9,10 +9,44 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const audit = vi.hoisted(() => ({ write: vi.fn(async () => true) }));
 vi.mock("@/lib/audit-log.server", () => ({ writeAuditLog: audit.write }));
+const blocks = vi.hoisted(() => ({
+  mode: "full" as "full" | "light",
+  create: vi.fn(async (_i: Record<string, unknown>) => ({ id: "r2", merged: false, ariQueued: true })),
+  update: vi.fn(async (i: Record<string, unknown>) => ({ id: String(i["id"]), merged: false, ariQueued: true })),
+  remove: vi.fn(async (_i: Record<string, unknown>) => ({ ariQueued: true })),
+}));
+vi.mock("@/lib/manual-blocks.server", () => ({ createManualBlock: blocks.create, updateManualBlock: blocks.update, removeManualBlock: blocks.remove }));
+vi.mock("@/lib/channex-mode.server", () => ({ getAccountMode: async () => ({ mode: blocks.mode }) }));
+const screen = vi.hoisted(() => ({
+  advance: vi.fn(async (_db: unknown, _input: Record<string, unknown>, _opts: Record<string, unknown>) => ({ ok: true }) as { ok: boolean; alreadyDone?: boolean }),
+  assign: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
+  createTask: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ id: "t-new" })),
+  setTaskStatus: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
+  saveRow: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
+  saveParts: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true, airbnb: { ok: true, errors: [] as string[] } })),
+}));
+vi.mock("@/lib/dashboard.functions", () => ({ runAdvanceArrival: screen.advance }));
+vi.mock("@/lib/cleaning-assign.functions", () => ({ runSetCleaningAssignment: screen.assign }));
+vi.mock("@/lib/tasks.functions", () => ({ runCreateTask: screen.createTask, runSetTaskStatus: screen.setTaskStatus }));
+vi.mock("@/lib/playbook.functions", () => ({ runSavePlaybookRow: screen.saveRow, runSavePlaybookParts: screen.saveParts }));
 
 import { __resetPublicRateForTests } from "@/lib/public-rate-limit.server";
 import { API_FAILED_AUTH_PER_IP, API_RATE_PER_KEY, authenticateApiRequest, type ApiDb } from "../auth.server";
-import { apiReadHandlers } from "../handler.server";
+import { apiHandlers, apiReadHandlers } from "../handler.server";
+import {
+  assignCleaning,
+  completeCleaning,
+  confirmStayStep,
+  createBlock,
+  createTaskViaKey,
+  noteField,
+  readBlocks,
+  removeBlock,
+  updateBlock,
+  updatePropertyField,
+  updateTaskViaKey,
+} from "../write.server";
+import { apiEditableFields, apiFieldColumns, apiFieldDef, isProtectedField } from "../property-fields";
 import { bearerApiKey, generateApiKey, hashApiKey, isWellFormedApiKey, visiblePrefix } from "../key-format";
 import {
   FORBIDDEN_PROPERTY_COLUMNS,
@@ -22,7 +56,7 @@ import {
   guestFirstName,
   projectReservation,
 } from "../projections";
-import { readCalendar, readCleanings, readProperties, readReservations } from "../read.server";
+import { readBankTransactions, readBanks, readCalendar, readCleanings, readProperties, readPropertyFields, readProviders, readReservations, readTasks } from "../read.server";
 import { normalizeScopes } from "../scopes";
 
 type Row = Record<string, unknown>;
@@ -114,6 +148,10 @@ const req = (key: string | null, path = "/api/public/v1/properties", ip = "1.1.1
 beforeEach(() => {
   __resetPublicRateForTests();
   audit.write.mockClear();
+  blocks.mode = "full";
+  blocks.create.mockClear();
+  blocks.update.mockClear();
+  blocks.remove.mockClear();
 });
 
 describe("formato da chave", () => {
@@ -128,14 +166,28 @@ describe("formato da chave", () => {
     expect(visiblePrefix(a).length).toBeLessThan(20);
   });
 
-  it("só aceita Bearer com chave bem formada", () => {
+  it("aceita a chave nos formatos que as ferramentas mandam, e só chave bem formada", () => {
     const k = generateApiKey();
-    expect(bearerApiKey(`Bearer ${k}`)).toBe(k);
-    for (const bad of [null, "", k, `Basic ${k}`, "Bearer abc", "Bearer cia_live_xyz", `Bearer ${k}0`]) expect(bearerApiKey(bad)).toBeNull();
+    for (const ok of [`Bearer ${k}`, `bearer   ${k}`, k, `  ${k}  `, `Bearer "${k}"`, `'${k}'`]) expect(bearerApiKey(ok)).toBe(k);
+    expect(bearerApiKey(null, k)).toBe(k);
+    expect(bearerApiKey("", ` "${k}" `)).toBe(k);
+    for (const bad of [null, "", `Basic ${k}`, "Bearer abc", "Bearer cia_live_xyz", `Bearer ${k}0`, k.slice(0, 15), `Bearer ${k} extra`]) {
+      expect(bearerApiKey(bad)).toBeNull();
+    }
+    // Cabeçalho Authorization presente e errado nunca cai para o X-API-Key.
+    expect(bearerApiKey("Bearer errada", k)).toBeNull();
+    expect(bearerApiKey(null, "cia_live_a1e01f")).toBeNull();
+  });
+
+  it("X-API-Key identifica a chave como o Bearer", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key);
+    const res = await authenticateApiRequest(new Request("https://x/api/public/v1/properties", { headers: { "X-API-Key": key } }), "properties:read", db);
+    expect(res.ok && res.caller.ownerId).toBe(OWNER);
   });
 
   it("escopo desconhecido nunca vira permissão", () => {
-    expect(normalizeScopes(["finance:read", "admin:*", "properties:write", "properties:read", "properties:read"])).toEqual(["properties:read", "finance:read"]);
+    expect(normalizeScopes(["finance:read", "admin:*", "guests:write", "properties:read", "properties:read"])).toEqual(["properties:read", "finance:read"]);
   });
 });
 
@@ -294,7 +346,10 @@ describe("leituras", () => {
 
   it("situação da limpeza segue a Fila de Limpeza", () => {
     expect(cleaningStatusOf(null)).toBe("scheduled");
-    expect(cleaningStatusOf({ concluded_at: null })).toBe("pending");
+    expect(cleaningStatusOf({ status: "done", concluded_at: null })).toBe("pending");
+    expect(cleaningStatusOf({ manual: true, status: "pending", concluded_at: null })).toBe("pending");
+    // Cartão que só guarda o prestador escolhido antes da saída: a limpeza ainda não está na fila.
+    expect(cleaningStatusOf({ status: "pending", concluded_at: null })).toBe("scheduled");
     expect(cleaningStatusOf({ concluded_at: "x", cleaning_type: "completa" })).toBe("done");
     expect(cleaningStatusOf({ concluded_at: "x", cleaning_type: null })).toBe("not_performed");
   });
@@ -303,6 +358,146 @@ describe("leituras", () => {
     expect(guestFirstName(null)).toBeNull();
     expect(guestFirstName({ names: [] })).toBeNull();
     expect(projectReservation({ id: "x", property_id: "p", status: "cancelled_duplicate" }, { finance: false })).toMatchObject({ status: "cancelled", guests: { total: 0 }, nights: null });
+  });
+});
+
+describe("escrita: bloqueios do calendário", () => {
+  const WRITE = ["calendar:read", "calendar:write"];
+  const routes = (db: ApiDb) => ({
+    list: apiHandlers(
+      {
+        GET: { scope: "calendar:read", run: async ({ db: d, propertyIds }) => ({ data: await readBlocks(d, propertyIds, { start: "2026-12-01", end: "2026-12-31" }) }) },
+        POST: {
+          scope: "calendar:write",
+          status: 201,
+          run: async ({ db: d, caller, propertyIds, body }) => ({
+            data: await createBlock(d, caller, propertyIds, { propertyId: String(body["property_id"]), start: String(body["start"]), end: String(body["end"]), note: noteField(body["note"]) }),
+          }),
+        },
+      },
+      async () => db,
+    ),
+    item: apiHandlers(
+      {
+        PATCH: { scope: "calendar:write", run: async ({ db: d, caller, propertyIds, body, pathParams }) => ({ data: await updateBlock(d, caller, propertyIds, pathParams["id"]!, { end: String(body["end"]) }) }) },
+        DELETE: { scope: "calendar:write", run: async ({ db: d, caller, propertyIds, pathParams }) => ({ data: await removeBlock(d, caller, propertyIds, pathParams["id"]!) }) },
+      },
+      async () => db,
+    ),
+  });
+  const send = (key: string, method: string, body?: unknown) =>
+    new Request("https://x/api/public/v1/blocks", {
+      method,
+      headers: { Authorization: `Bearer ${key}`, "cf-connecting-ip": "1.1.1.1" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+  it("chave só de leitura não bloqueia, não altera e não libera", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key);
+    const r = routes(db);
+    expect((await r.list.POST({ request: send(key, "POST", { property_id: P1, start: "2026-12-20", end: "2026-12-22" }) })).status).toBe(403);
+    expect((await r.item.PATCH({ request: send(key, "PATCH", { end: "2026-12-14" }), params: { id: "r2" } })).status).toBe(403);
+    expect((await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "r2" } })).status).toBe(403);
+    expect(blocks.create).not.toHaveBeenCalled();
+    expect(blocks.update).not.toHaveBeenCalled();
+    expect(blocks.remove).not.toHaveBeenCalled();
+    expect(audit.write).toHaveBeenCalledWith("public-api", expect.objectContaining({ action: "api.write.denied" }));
+  });
+
+  it("cria o bloqueio pela mesma função da tela, na conta da chave, e registra quem fez", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const res = await routes(db).list.POST({ request: send(key, "POST", { property_id: P2, start: "2026-12-11", end: "2026-12-12", note: "Reforma" }) });
+    expect(res.status).toBe(201);
+    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    expect(blocks.create).toHaveBeenCalledWith({ propertyId: P2, from: "2026-12-11", to: "2026-12-12", note: "Reforma", userId: OWNER, push: false });
+    expect(((await res.json()) as { data: { id: string; property_id: string } }).data).toMatchObject({ id: "r2", property_id: P2, start: "2026-12-11", end: "2026-12-12" });
+    expect(audit.write).toHaveBeenCalledWith(
+      "public-api",
+      expect.objectContaining({ action: "manual_block_create", user_id: OWNER, metadata: expect.objectContaining({ via: "api_key", key_id: "key-1" }) }),
+    );
+    expect(JSON.stringify(audit.write.mock.calls)).not.toContain(key);
+  });
+
+  it("imóvel de outra conta, arquivado ou fora da chave nunca é bloqueado", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE, property_ids: [P1, P_OTHER] });
+    const r = routes(db);
+    for (const id of [P2, P_OTHER, P_ARCHIVED]) {
+      const res = await r.list.POST({ request: send(key, "POST", { property_id: id, start: "2026-12-20", end: "2026-12-22" }) });
+      expect(res.status).toBe(404);
+    }
+    // r2 é bloqueio do imóvel P2, que esta chave não alcança: mesma resposta de um id inexistente.
+    const a = await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "r2" } });
+    const b = await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "nao-existe" } });
+    expect([a.status, await a.text()]).toEqual([404, await b.text()]);
+    expect(blocks.create).not.toHaveBeenCalled();
+    expect(blocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("reserva de hóspede nunca é alterada nem liberada como se fosse bloqueio", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const r = routes(db);
+    expect((await r.item.PATCH({ request: send(key, "PATCH", { end: "2026-12-20" }), params: { id: "r1" } })).status).toBe(404);
+    expect((await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "r1" } })).status).toBe(404);
+    expect(blocks.update).not.toHaveBeenCalled();
+    expect(blocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("altera e libera só o bloqueio do próprio imóvel", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const r = routes(db);
+    expect((await r.item.PATCH({ request: send(key, "PATCH", { end: "2026-12-14" }), params: { id: "r2" } })).status).toBe(200);
+    expect(blocks.update).toHaveBeenCalledWith({ id: "r2", propertyId: P2, from: "2026-12-11", to: "2026-12-14", note: null, userId: OWNER, push: false });
+    const del = await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "r2" } });
+    expect(await del.json()).toEqual({ data: { id: "r2", released: true } });
+    expect(blocks.remove).toHaveBeenCalledWith({ id: "r2", propertyId: P2, userId: OWNER, push: false });
+  });
+
+  it("conta no Modo Leve e data com reserva respondem 422 com o motivo; falha interna não vaza", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const r = routes(db);
+    const body = { property_id: P1, start: "2026-12-20", end: "2026-12-22" };
+    blocks.mode = "light";
+    const light = await r.list.POST({ request: send(key, "POST", body) });
+    expect(light.status).toBe(422);
+    expect(blocks.create).not.toHaveBeenCalled();
+    blocks.mode = "full";
+    blocks.create.mockRejectedValueOnce(new Error("Não é possível bloquear — O dia 20/12 já tem reserva ativa."));
+    const clash = await r.list.POST({ request: send(key, "POST", body) });
+    expect([clash.status, ((await clash.json()) as { error: { message: string } }).error.message]).toEqual([422, "Não é possível bloquear — O dia 20/12 já tem reserva ativa."]);
+    blocks.create.mockRejectedValueOnce(new Error("Escolha uma data a partir de hoje."));
+    expect((await r.list.POST({ request: send(key, "POST", body) })).status).toBe(422);
+    blocks.create.mockRejectedValueOnce(new Error("Cannot read properties of undefined (reading 'id')"));
+    expect((await r.list.POST({ request: send(key, "POST", body) })).status).toBe(500);
+    blocks.create.mockRejectedValueOnce(new Error('relation "property_reservations" violates check constraint'));
+    const boom = await r.list.POST({ request: send(key, "POST", body) });
+    expect(boom.status).toBe(500);
+    expect(await boom.text()).not.toContain("constraint");
+  });
+
+  it("corpo inválido responde 400 e método não declarado responde 405", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const r = routes(db);
+    const bad = new Request("https://x/api/public/v1/blocks", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: "{nao json" });
+    expect((await r.list.POST({ request: bad })).status).toBe(400);
+    expect((await r.list.POST({ request: send(key, "POST", [1, 2]) })).status).toBe(400);
+    expect(() => noteField("x".repeat(201))).toThrow();
+    expect((await r.list.DELETE({ request: send(key, "DELETE") })).status).toBe(405);
+    expect((await r.item.GET({ request: send(key, "GET"), params: { id: "r2" } })).status).toBe(405);
+    expect((await r.item.PUT({ request: send(key, "PUT", {}), params: { id: "r2" } })).status).toBe(405);
+  });
+
+  it("lista os bloqueios manuais com o id, sem reservas de hóspede", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key);
+    const res = await routes(db).list.GET({ request: send(key, "GET") });
+    expect(await res.json()).toEqual({ data: [{ id: "r2", property_id: P2, start: "2026-12-11", end: "2026-12-12", note: null }] });
   });
 });
 
@@ -327,13 +522,368 @@ describe("travas de arquitetura", () => {
     expect(auth).toContain("last_used_at");
   });
 
-  it("toda rota v1 passa pela casca única e só declara GET por ela", () => {
+  it("toda rota v1 passa pela casca única; quem escreve exige escopo de escrita", () => {
     const routes = readdirSync(join(process.cwd(), "src/routes/api/public")).filter((f) => f.startsWith("v1."));
-    expect(routes.sort()).toEqual(["v1.calendar.ts", "v1.cleanings.ts", "v1.properties.ts", "v1.reservations.ts"]);
+    const WRITERS = [
+      "v1.blocks.$id.ts",
+      "v1.blocks.ts",
+      "v1.cleanings.assign.ts",
+      "v1.cleanings.complete.ts",
+      "v1.properties.$id.fields.ts",
+      "v1.reservations.$id.checkin.ts",
+      "v1.reservations.$id.checkout.ts",
+      "v1.tasks.$id.ts",
+      "v1.tasks.ts",
+    ];
+    const READERS = ["v1.banks.transactions.ts", "v1.banks.ts", "v1.calendar.ts", "v1.cleanings.ts", "v1.properties.ts", "v1.providers.ts", "v1.reservations.ts"];
+    expect(routes.sort()).toEqual([...WRITERS, ...READERS].sort());
     for (const f of routes) {
       const code = readFileSync(join(process.cwd(), "src/routes/api/public", f), "utf8");
-      expect(code, f).toContain("handlers: apiReadHandlers(");
+      expect(code, f).toMatch(/handlers: api(Read)?Handlers\(/);
       expect(code, f).not.toContain("supabaseAdmin");
+      const writes = /\b(POST|PATCH|DELETE): \{/.test(code);
+      expect(writes, f).toBe(WRITERS.includes(f));
+      for (const m of code.matchAll(/\b(POST|PATCH|DELETE): \{\s*scope: "([^"]+)"/g)) expect(m[2], f).toMatch(/:write$/);
     }
+  });
+
+  it("as escritas não gravam por conta própria: só chamam as rotinas da tela", () => {
+    const write = sources.find(([n]) => n === "write.server.ts")![1];
+    expect(write).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/);
+    for (const mod of ["manual-blocks.server", "dashboard.functions", "cleaning-assign.functions", "tasks.functions", "playbook.functions"]) {
+      expect(write, mod).toContain(`import("@/lib/${mod}")`);
+    }
+  });
+
+  it("os bancos só são lidos: nenhuma rota de banco escreve e a consulta não traz documento nem titular", () => {
+    const proj = sources.find(([n]) => n === "projections.ts")![1];
+    const bankColumns = proj.split("\n").filter((l) => l.includes("BANK_") && l.includes('"')).join(" ");
+    for (const col of ["tax_number", "owner_name", "payload", "identity", "payment_data", "bank_data"]) expect(bankColumns).not.toContain(col);
+  });
+});
+
+// ============================== 17/12/2026: bancos e escrita em tudo que é da conta ==============================
+
+const RES_OK = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1"; // saída confirmada, limpeza na fila
+const RES_STAY = "cccccccc-cccc-4ccc-8ccc-ccccccccccc2"; // estadia em curso, sem saída
+const RES_FUTURE = "cccccccc-cccc-4ccc-8ccc-ccccccccccc3";
+const RES_NOSHOW = "cccccccc-cccc-4ccc-8ccc-ccccccccccc4";
+const RES_DONE = "cccccccc-cccc-4ccc-8ccc-ccccccccccc5";
+const RES_CANCELLED = "cccccccc-cccc-4ccc-8ccc-ccccccccccc6";
+const RES_OTHER = "cccccccc-cccc-4ccc-8ccc-ccccccccccc9";
+const BLOCK = "cccccccc-cccc-4ccc-8ccc-ccccccccccc8";
+const T1 = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
+const T_OTHER = "dddddddd-dddd-4ddd-8ddd-ddddddddddd9";
+const PROV = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1";
+
+function opsDb() {
+  const stay = (id: string, property: string, extra: Row = {}) => ({
+    id, property_id: property, source: "channex", status: "confirmed", checkin_date: "2020-01-01", checkout_date: "2020-01-05", ...extra,
+  });
+  return fakeDb({
+    properties: [
+      { id: P1, owner_id: OWNER, archived_at: null, checkin_time: "15:00", checkin_time_max: "22:00", checkout_time: "11:00", cleaning_price_normal_cents: 15000, cleaning_price_full_cents: 30000, cleaning_duration_normal_minutes: 120, cleaning_duration_full_minutes: 240, maps_url: "https://maps.example/x", lock_code: "1234", wifi_password: "segredo" },
+      { id: P2, owner_id: OWNER, archived_at: null },
+      { id: P_OTHER, owner_id: OTHER, archived_at: null },
+    ],
+    property_reservations: [
+      stay(RES_OK, P1),
+      stay(RES_STAY, P1),
+      stay(RES_FUTURE, P1, { checkin_date: "2999-01-01", checkout_date: "2999-01-05" }),
+      stay(RES_NOSHOW, P1),
+      stay(RES_DONE, P1),
+      stay(RES_CANCELLED, P1, { status: "cancelled" }),
+      stay(RES_OTHER, P_OTHER),
+      { id: BLOCK, property_id: P1, source: "manual", status: "blocked", checkin_date: "2020-01-01", checkout_date: "2020-01-05" },
+    ],
+    guest_arrival_status: [
+      { id: "ci-ok", property_id: P1, reservation_id: RES_OK, kind: "checkin", status: "done", done_at: "2020-01-01T18:00:00Z", concluded_at: "2020-01-05T14:00:00Z", manual: false },
+      { id: "co-ok", property_id: P1, reservation_id: RES_OK, log_id: "log-1", kind: "checkout", status: "done", done_at: "2020-01-05T14:00:00Z", concluded_at: null, manual: false },
+      { id: "ci-stay", property_id: P1, reservation_id: RES_STAY, kind: "checkin", status: "done", done_at: "2020-01-01T18:00:00Z", concluded_at: null, manual: false },
+      // Prestador escolhido antes da saída: o cartão existe, mas a saída NÃO foi confirmada.
+      { id: "co-stay", property_id: P1, reservation_id: RES_STAY, kind: "checkout", status: "pending", done_at: null, concluded_at: null, manual: false, assigned_provider_id: PROV },
+      { id: "ci-ns", property_id: P1, reservation_id: RES_NOSHOW, kind: "checkin", status: "no_show", manual: false },
+      { id: "co-done", property_id: P1, reservation_id: RES_DONE, kind: "checkout", status: "done", done_at: "2020-01-05T14:00:00Z", concluded_at: "2020-01-05T17:00:00Z", cleaning_type: "normal", manual: false },
+      { id: "ffffffff-ffff-4fff-8fff-fffffffffff1", property_id: P1, reservation_id: null, kind: "checkout", status: "pending", concluded_at: null, manual: true },
+      { id: "co-other", property_id: P_OTHER, reservation_id: RES_OTHER, kind: "checkout", status: "done", done_at: "2020-01-05T14:00:00Z", concluded_at: null, manual: false },
+    ],
+    tasks: [
+      { id: T1, account_owner_id: OWNER, property_id: P1, title: "Trocar lâmpada", status: "pending", category: "maintenance", priority: "medium", show_in_cleaning: true, amount_spent_cents: 4500, created_at: "2026-12-01T00:00:00Z" },
+      { id: "t-p2", account_owner_id: OWNER, property_id: P2, title: "Pintura", status: "done", created_at: "2026-12-02T00:00:00Z" },
+      { id: T_OTHER, account_owner_id: OTHER, property_id: P_OTHER, title: "De outra conta", status: "pending" },
+    ],
+    service_providers: [
+      { id: PROV, account_owner_id: OWNER, name: "Maria Limpeza", trade_name: null, status: "active", doc: "12345678900", phone: "+5545999990000" },
+      { id: "sp-other", account_owner_id: OTHER, name: "De outra conta", status: "active" },
+    ],
+    malvo_items: [
+      { malvo_item_id: "btg", account_owner_id: OWNER, connector_name: "BTG Empresas", status: "UPDATED", environment: "PRODUCTION", last_synced_at: "2026-12-17T14:18:24Z", deleted_at: null, identity: { document: "57.851.613/0001-50" } },
+      { malvo_item_id: "nu-old", account_owner_id: OWNER, connector_name: "Nubank Empresas", status: "OUTDATED", environment: "PRODUCTION", deleted_at: "2026-10-27T22:04:52Z" },
+      { malvo_item_id: "asaas", account_owner_id: OWNER, connector_name: "Asaas", status: "UPDATED", environment: "asaas_api", deleted_at: null },
+      { malvo_item_id: "itau-b", account_owner_id: OTHER, connector_name: "Itaú", status: "UPDATED", environment: "PRODUCTION", deleted_at: null },
+    ],
+    malvo_accounts: [
+      { malvo_account_id: "a1", malvo_item_id: "btg", account_owner_id: OWNER, type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Conta Corrente", number: "0050/00877408-7", currency_code: "BRL", balance: 912.95, tax_number: "57.851.613/0001-50", owner_name: "EMPRESA LTDA" },
+      { malvo_account_id: "a2", malvo_item_id: "btg", account_owner_id: OWNER, type: "CREDIT", subtype: "CREDIT_CARD", name: "Cartão PME GOLD", number: "xxxx9366", currency_code: "BRL", balance: -1770.38, credit_data: { creditLimit: 47000, availableCreditLimit: 41828.96 } },
+      { malvo_account_id: "b1", malvo_item_id: "itau-b", account_owner_id: OTHER, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/2", balance: 5 },
+    ],
+    malvo_transactions: [
+      { malvo_transaction_id: "x1", malvo_account_id: "a1", account_owner_id: OWNER, date: "2026-12-16T12:00:00+00:00", amount: -150, type: "DEBIT", status: "POSTED", description: "PIX ENVIADO", category: "Transfer", currency_code: "BRL", deleted_at: null, payment_data: { receiver: { documentNumber: "x" } } },
+      { malvo_transaction_id: "x2", malvo_account_id: "a1", account_owner_id: OWNER, date: "2026-11-01T12:00:00+00:00", amount: 900, type: "CREDIT", status: "POSTED", description: "AIRBNB", currency_code: "BRL", deleted_at: null },
+      { malvo_transaction_id: "x3", malvo_account_id: "a1", account_owner_id: OWNER, date: "2026-12-15T12:00:00+00:00", amount: 10, type: "CREDIT", deleted_at: "2026-12-16T00:00:00Z" },
+      { malvo_transaction_id: "y1", malvo_account_id: "b1", account_owner_id: OTHER, date: "2026-12-16T12:00:00+00:00", amount: 1, type: "CREDIT", deleted_at: null },
+    ],
+    property_playbook_entries: [{ property_id: P1, field_key: "f:descarte_de_lixo", value: "Lixeira azul" }],
+    property_checkout_items: [],
+    property_emergency_contacts: [],
+  });
+}
+
+const lastAudit = () => (audit.write.mock.calls.at(-1) as unknown as [string, Row])[1];
+const caller = (scopes: string[], propertyIds: string[] | null = null) => ({ keyId: "key-1", ownerId: OWNER, scopes: normalizeScopes(scopes), propertyIds });
+const ALL_WRITE = ["finance:read", "finance:write", "cleanings:write", "tasks:write", "properties:write", "reservations:write"];
+
+describe("bancos: a API reconhece o que está conectado na conta", () => {
+  beforeEach(() => __resetPublicRateForTests());
+
+  it("lista só os bancos ativos da própria conta, com saldo e só o final da conta", async () => {
+    const { db } = opsDb();
+    const banks = await readBanks(db, caller(["banks:read"]));
+    expect(banks.map((b) => [b.id, b.source, b.status])).toEqual([
+      ["btg", "open_finance", "connected"],
+      ["asaas", "asaas", "connected"],
+    ]);
+    expect(banks[0]!.accounts).toEqual([
+      { id: "a1", type: "checking", name: "Conta Corrente", number_last4: "4087", currency: "BRL", balance: 912.95, balance_updated_at: null },
+      { id: "a2", type: "credit_card", name: "Cartão PME GOLD", number_last4: "9366", currency: "BRL", balance: -1770.38, balance_updated_at: null, credit_limit: 47000, available_credit_limit: 41828.96 },
+    ]);
+    const text = JSON.stringify(banks);
+    for (const leak of ["57.851", "EMPRESA LTDA", "00877408-7", "Itaú", "nu-old"]) expect(text).not.toContain(leak);
+  });
+
+  it("extrato: só da própria conta, no período, sem lançamento apagado e sem dados de pagamento", async () => {
+    const { db } = opsDb();
+    const page = await readBankTransactions(db, caller(["banks:read"]), { from: "2026-12-01", to: "2026-12-17", accountId: null, limit: 100, offset: 0 });
+    expect(page.data).toEqual([
+      { id: "x1", account_id: "a1", date: "2026-12-16T12:00:00+00:00", amount: -150, direction: "debit", status: "posted", description: "PIX ENVIADO", category: "Transfer", currency: "BRL" },
+    ]);
+  });
+
+  it("chave sem a permissão de bancos recebe 403; com ela, a rota responde", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: ["properties:read"] });
+    const denied = await apiReadHandlers("banks:read", async () => ({ data: [] }), async () => db).GET({ request: req(key, "/api/public/v1/banks") });
+    expect(denied.status).toBe(403);
+  });
+});
+
+describe("escrita: check-in, check-out e limpeza pela rotina da tela", () => {
+  beforeEach(() => {
+    for (const f of Object.values(screen)) f.mockClear();
+    audit.write.mockClear();
+  });
+
+  it("conclui a limpeza que está na fila, em nome da API, e registra a chave", async () => {
+    const { db, writes } = opsDb();
+    const out = await completeCleaning(db, caller(ALL_WRITE), [P1], { reservationId: RES_OK, cleaningId: null, cleaningType: "completa", performed: true });
+    expect(screen.advance).toHaveBeenCalledTimes(1);
+    expect(screen.advance.mock.calls[0]![1]).toEqual({ reservationId: RES_OK, logId: "log-1", from: "cleaning", cleaningType: "completa" });
+    expect(screen.advance.mock.calls[0]![2]).toEqual({ byUserId: null, origin: "api" });
+    expect(out.reservation_id).toBe(RES_OK);
+    expect(writes).toEqual([]);
+    expect(lastAudit()).toMatchObject({ action: "cleaning_complete", user_id: OWNER, metadata: { via: "api_key", key_id: "key-1" } });
+  });
+
+  it('"Limpeza não será realizada" sai sem tipo nem valor', async () => {
+    const { db } = opsDb();
+    await completeCleaning(db, caller(ALL_WRITE), [P1], { reservationId: RES_OK, cleaningId: null, cleaningType: "normal", performed: false });
+    expect(screen.advance.mock.calls[0]![1]).toEqual({ reservationId: RES_OK, logId: "log-1", from: "cleaning", skipCleaning: true });
+  });
+
+  it("não conclui limpeza sem a saída confirmada, de não comparecimento, manual, de reserva cancelada, bloqueio ou outra conta", async () => {
+    const { db } = opsDb();
+    const run = (reservationId: string | null, cleaningId: string | null = null, visible = [P1]) =>
+      completeCleaning(db, caller(ALL_WRITE), visible, { reservationId, cleaningId, cleaningType: "normal", performed: true });
+    await expect(run(RES_STAY)).rejects.toThrow(/saída desta reserva ainda não foi confirmada/);
+    await expect(run(RES_NOSHOW)).rejects.toThrow(/Não Compareceu/);
+    await expect(run(null, "ffffffff-ffff-4fff-8fff-fffffffffff1")).rejects.toThrow(/pelo painel/);
+    await expect(run(RES_CANCELLED)).rejects.toThrow(/cancelada/);
+    await expect(run(BLOCK)).rejects.toThrow("Limpeza não encontrada.");
+    await expect(run(RES_OTHER)).rejects.toThrow("Limpeza não encontrada.");
+    await expect(run(RES_OK, null, [P2])).rejects.toThrow("Limpeza não encontrada.");
+    await expect(run(null, null)).rejects.toThrow(/reservation_id/);
+    expect(screen.advance).not.toHaveBeenCalled();
+  });
+
+  it("limpeza já concluída não é refeita", async () => {
+    const { db } = opsDb();
+    const out = await completeCleaning(db, caller(ALL_WRITE), [P1], { reservationId: RES_DONE, cleaningId: null, cleaningType: "completa", performed: true });
+    expect(out).toMatchObject({ status: "done", cleaning_type: "normal", already_done: true });
+    expect(screen.advance).not.toHaveBeenCalled();
+  });
+
+  it("direciona e retira o prestador pela rotina da tela, como o titular da chave", async () => {
+    const { db } = opsDb();
+    await assignCleaning(db, caller(ALL_WRITE), [P1], { reservationId: RES_OK, cleaningId: null, providerId: PROV });
+    expect(screen.assign.mock.calls[0]![0]).toEqual({ propertyId: P1, providerId: PROV, reservationId: RES_OK, logId: "log-1" });
+    expect((screen.assign.mock.calls[0]![1] as { userId: string }).userId).toBe(OWNER);
+    await assignCleaning(db, caller(ALL_WRITE), [P1], { reservationId: null, cleaningId: "ffffffff-ffff-4fff-8fff-fffffffffff1", providerId: null });
+    expect(screen.assign.mock.calls[1]![0]).toEqual({ propertyId: P1, providerId: null, statusId: "ffffffff-ffff-4fff-8fff-fffffffffff1" });
+    await expect(assignCleaning(db, caller(ALL_WRITE), [P1], { reservationId: RES_OTHER, cleaningId: null, providerId: PROV })).rejects.toThrow("Limpeza não encontrada.");
+    expect(screen.assign).toHaveBeenCalledTimes(2);
+  });
+
+  it("confirma check-in e check-out só de estadia que já começou, e não repete etapa feita", async () => {
+    const { db } = opsDb();
+    await expect(confirmStayStep(db, caller(ALL_WRITE), [P1], RES_FUTURE, "checkin")).rejects.toThrow(/a partir da data de entrada/);
+    await expect(confirmStayStep(db, caller(ALL_WRITE), [P1], RES_NOSHOW, "checkin")).rejects.toThrow(/Não Compareceu/);
+    await expect(confirmStayStep(db, caller(ALL_WRITE), [P1], RES_OTHER, "checkout")).rejects.toThrow("Reserva não encontrada.");
+    await expect(confirmStayStep(db, caller(ALL_WRITE), [P1], BLOCK, "checkin")).rejects.toThrow("Reserva não encontrada.");
+    expect(screen.advance).not.toHaveBeenCalled();
+
+    const again = await confirmStayStep(db, caller(ALL_WRITE), [P1], RES_STAY, "checkin");
+    expect(again).toMatchObject({ checkin_confirmed: true, checkout_confirmed: false, already_done: true });
+    expect(screen.advance).not.toHaveBeenCalled();
+
+    await confirmStayStep(db, caller(ALL_WRITE), [P1], RES_STAY, "checkout");
+    expect(screen.advance.mock.calls[0]![1]).toEqual({ reservationId: RES_STAY, from: "stay" });
+    expect(screen.advance.mock.calls[0]![2]).toEqual({ byUserId: null, origin: "api" });
+  });
+
+  it("recusa da rotina da tela vira 422 com o motivo", async () => {
+    const ops = opsDb().db;
+    const key = generateApiKey();
+    const keys = (await seed(key, { scopes: ["reservations:write"] })).db;
+    const db: ApiDb = { from: (t: string) => (t === "account_api_keys" || t === "properties" ? keys.from(t) : ops.from(t)) };
+    screen.advance.mockRejectedValueOnce(new Error("Este imóvel ainda está em limpeza. Conclua a limpeza da estadia anterior antes de liberar o check-in."));
+    const res = await apiHandlers(
+      { POST: { scope: "reservations:write", run: ({ db: d, caller: c }) => confirmStayStep(d, c, [P1], RES_STAY, "checkout") } },
+      async () => db,
+    ).POST({ request: new Request("https://x/api/public/v1/reservations/x/checkout", { method: "POST", headers: { authorization: `Bearer ${key}` } }) });
+    expect(res.status).toBe(422);
+    expect(JSON.stringify(await res.json())).toContain("ainda está em limpeza");
+  });
+});
+
+describe("escrita: pendências", () => {
+  beforeEach(() => {
+    for (const f of Object.values(screen)) f.mockClear();
+  });
+
+  it("lista só pendências dos imóveis da chave; valor só com a permissão de valores", async () => {
+    const { db } = opsDb();
+    const all = await readTasks(db, caller(["tasks:read"]), [P1, P2], { status: "all", limit: 50, offset: 0 }, false);
+    expect(all.data.map((t) => t.id).sort()).toEqual([T1, "t-p2"].sort());
+    expect(JSON.stringify(all.data)).not.toContain("amount");
+    const one = await readTasks(db, caller(["tasks:read"]), [P1], { status: "pending", limit: 50, offset: 0 }, true);
+    expect(one.data).toHaveLength(1);
+    expect(one.data[0]).toMatchObject({ id: T1, in_cleaning_checklist: true, financial: { amount_spent: 45 } });
+  });
+
+  it("cria a pendência na conta da chave pela rotina da tela; imóvel alheio nunca", async () => {
+    const { db, writes } = opsDb();
+    screen.createTask.mockResolvedValueOnce({ id: T1 });
+    const input = { propertyId: P1, title: "Trocar lâmpada", description: null, category: "maintenance" as const, priority: "high" as const, dueDate: "2026-12-20" };
+    const out = await createTaskViaKey(db, caller(ALL_WRITE), [P1], input);
+    expect(screen.createTask.mock.calls[0]![0]).toEqual({ ownerId: OWNER, ...input });
+    expect((screen.createTask.mock.calls[0]![1] as { userId: string }).userId).toBe(OWNER);
+    expect(out.id).toBe(T1);
+    expect(writes).toEqual([]);
+    await expect(createTaskViaKey(db, caller(ALL_WRITE), [P1], { ...input, propertyId: P_OTHER })).rejects.toThrow("Imóvel não encontrado.");
+    await expect(createTaskViaKey(db, caller(ALL_WRITE), [P1], { ...input, propertyId: P2 })).rejects.toThrow("Imóvel não encontrado.");
+    expect(screen.createTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("conclui só pendência da própria conta; gasto só com a permissão de alterar valores", async () => {
+    const { db } = opsDb();
+    await updateTaskViaKey(db, caller(["tasks:write"]), [P1], T1, { status: "done", resolutionNote: "Feito" });
+    expect(screen.setTaskStatus.mock.calls[0]![0]).toEqual({ taskId: T1, status: "done", resolutionNote: "Feito" });
+    await expect(updateTaskViaKey(db, caller(["tasks:write"]), [P1], T1, { status: "done", amountSpent: 80 })).rejects.toThrow(/finance:write/);
+    await updateTaskViaKey(db, caller(["tasks:write", "finance:write"]), [P1], T1, { status: "done", amountSpent: 80.5 });
+    expect(screen.setTaskStatus.mock.calls[1]![0]).toEqual({ taskId: T1, status: "done", amountSpentCents: 8050 });
+    await expect(updateTaskViaKey(db, caller(ALL_WRITE), [P1], T_OTHER, { status: "canceled" })).rejects.toThrow("Pendência não encontrada.");
+    await expect(updateTaskViaKey(db, caller(ALL_WRITE), [P1], "t-p2", { status: "canceled" })).rejects.toThrow("Pendência não encontrada.");
+    expect(screen.setTaskStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it("prestadores: só id, nome e situação, só da conta", async () => {
+    const { db } = opsDb();
+    expect(await readProviders(db, caller(["cleanings:read"]))).toEqual([{ id: PROV, name: "Maria Limpeza", status: "active" }]);
+  });
+});
+
+describe("escrita: dados do imóvel (Dossiê), sem dados de acesso", () => {
+  beforeEach(() => {
+    for (const f of Object.values(screen)) f.mockClear();
+    audit.write.mockClear();
+  });
+
+  it("nenhum campo de acesso ou segredo é oferecido, nem a coluna dele é lida", () => {
+    const keys = apiEditableFields().map((f) => f.key);
+    for (const k of ["codigo_da_porta", "codigo_do_portao", "senha_do_wi_fi", "nome_da_rede_wi_fi", "instrucoes_da_porta", "instrucoes_do_portao", "instrucoes_de_check_in", "modo_de_acesso", "ponto_da_porta", "ponto_de_acesso", "telefone_do_anfitriao", "senhas_temporarias_por_reserva"]) {
+      expect(keys, k).not.toContain(k);
+      expect(apiFieldDef(k), k).toBeNull();
+      expect(isProtectedField(k), k).toBe(true);
+    }
+    for (const col of [...FORBIDDEN_PROPERTY_COLUMNS, "access_mode", "lock_label", "gate_label"]) expect(apiFieldColumns()).not.toContain(col);
+    expect(keys).toEqual(expect.arrayContaining(["horario_de_check_in", "horario_de_check_out", "limpeza_operacional", "descarte_de_lixo", "link_do_mapa", "regras_adicionais_da_casa"]));
+  });
+
+  it("lê os campos sem segredo; valor em dinheiro só com a permissão de valores", async () => {
+    const { db } = opsDb();
+    const plain = await readPropertyFields(db, P1, false);
+    const text = JSON.stringify(plain);
+    expect(text).not.toContain("1234");
+    expect(text).not.toContain("segredo");
+    expect(plain.find((f) => f.field === "descarte_de_lixo")).toMatchObject({ type: "text", value: "Lixeira azul" });
+    const money = (rows: typeof plain) => (rows.find((f) => f.field === "limpeza_operacional") as { parts: Array<{ id: string; value?: unknown }> }).parts.find((p) => p.id === "price_normal");
+    expect(money(plain)).not.toHaveProperty("value");
+    expect(money(await readPropertyFields(db, P1, true))).toMatchObject({ value: 150 });
+  });
+
+  it("campo de acesso responde a regra, campo desconhecido é inválido, e nada é gravado", async () => {
+    const { db } = opsDb();
+    const run = (field: unknown, extra: Row = { value: "x" }) => updatePropertyField(db, caller(ALL_WRITE), [P1], P1, { field, ...extra });
+    for (const k of ["codigo_da_porta", "senha_do_wi_fi", "modo_de_acesso", "instrucoes_do_portao"]) await expect(run(k)).rejects.toThrow(/não são alterados pela API/);
+    await expect(run("campo_inventado")).rejects.toThrow(/não existe ou não pode ser alterado/);
+    await expect(run("link_do_mapa", {})).rejects.toThrow(/"value"/);
+    await expect(updatePropertyField(db, caller(ALL_WRITE), [P1], P_OTHER, { field: "link_do_mapa", value: "x" })).rejects.toThrow("Imóvel não encontrado.");
+    expect(screen.saveRow).not.toHaveBeenCalled();
+    expect(screen.saveParts).not.toHaveBeenCalled();
+  });
+
+  it("grava texto pela rotina do Dossiê, como o titular, e a trilha guarda só o nome do campo", async () => {
+    const { db, writes } = opsDb();
+    await updatePropertyField(db, caller(ALL_WRITE), [P1], P1, { field: "descarte_de_lixo", value: "Lixeira verde" });
+    expect(screen.saveRow.mock.calls[0]![0]).toEqual({ propertyId: P1, rowId: "f:descarte_de_lixo", value: "Lixeira verde" });
+    expect((screen.saveRow.mock.calls[0]![1] as { userId: string }).userId).toBe(OWNER);
+    expect(writes).toEqual([]);
+    const logged = lastAudit();
+    expect(logged).toMatchObject({ action: "property_field_update", metadata: { via: "api_key", key_id: "key-1", field: "descarte_de_lixo" } });
+    expect(JSON.stringify(logged)).not.toContain("Lixeira verde");
+  });
+
+  it("horário: muda só a parte enviada e devolve o resultado do envio ao Airbnb", async () => {
+    const { db } = opsDb();
+    const out = await updatePropertyField(db, caller(["properties:write"]), [P1], P1, { field: "horario_de_check_in", parts: { checkin_time: "16:00" } });
+    expect(screen.saveParts.mock.calls[0]![0]).toEqual({ propertyId: P1, rowId: "f:horario_de_check_in", parts: { checkin_time: "16:00", checkin_time_max: "22:00" } });
+    expect(out).toMatchObject({ field: "horario_de_check_in", airbnb: { sent: true, errors: [] } });
+    await expect(updatePropertyField(db, caller(["properties:write"]), [P1], P1, { field: "horario_de_check_in", parts: { outra: "x" } })).rejects.toThrow(/não existe neste campo/);
+  });
+
+  it("valor da limpeza do imóvel só muda com a permissão de alterar valores", async () => {
+    const { db } = opsDb();
+    const patch = { field: "limpeza_operacional", parts: { price_normal: 180 } };
+    await expect(updatePropertyField(db, caller(["properties:write", "finance:read"]), [P1], P1, patch)).rejects.toThrow(/finance:write/);
+    expect(screen.saveParts).not.toHaveBeenCalled();
+    await updatePropertyField(db, caller(["properties:write", "finance:write"]), [P1], P1, patch);
+    expect(screen.saveParts.mock.calls[0]![0]).toEqual({
+      propertyId: P1,
+      rowId: "f:limpeza_operacional",
+      parts: { price_normal: "18000", dur_normal: "120", price_full: "30000", dur_full: "240" },
+    });
+    // Sem a permissão de valores, a duração ainda pode mudar e o valor fica como está.
+    await updatePropertyField(db, caller(["properties:write"]), [P1], P1, { field: "limpeza_operacional", parts: { dur_normal: 150 } });
+    expect(screen.saveParts.mock.calls[1]![0]).toMatchObject({ parts: { price_normal: "15000", dur_normal: "150" } });
   });
 });

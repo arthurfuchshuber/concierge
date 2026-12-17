@@ -539,66 +539,76 @@ const CreateTaskInput = z
 export const createTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => CreateTaskInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ id: string }> => {
-    const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
-    const accountOwnerId = await resolveAuthorizedAccountOwnerId(
-      context.supabase as never,
-      context.userId,
-      data.ownerId ?? null,
-    );
-    {
-      const { mod, deps } = await tenantScope(context);
-      await mod.assertTaskLinksInScope(deps, {
-        accountOwnerId,
-        propertyId: data.propertyId ?? null,
-        ownerContactId: data.ownerContactId ?? null,
-        reservationId: data.reservationId ?? null,
-        logId: data.logId ?? null,
-      });
-    }
-    const db = context.supabase as unknown as AnyClient;
-    const showInCleaning = data.showInCleaning ?? defaultShowInCleaning(data.category);
-    // Toda pendência que entra no checklist precisa estar presa a um card de checkout (13/11/2026):
-    // sem reserva escolhida, vale o checkout mais próximo (mesma regra das recorrências).
-    const autoLink = showInCleaning && !!data.propertyId && !data.reservationId && !data.logId;
-    const autoReservationId = autoLink
-      ? await (await import("@/lib/recurrences.functions")).autoLinkReservationId(
-          db,
-          data.propertyId as string,
-          data.dueDate ?? null,
-        )
-      : null;
-    const { data: inserted, error } = await db
-      .from("tasks")
-      .insert({
-        account_owner_id: accountOwnerId,
-        property_id: data.propertyId ?? null,
-        owner_contact_id: data.ownerContactId ?? null,
-        log_id: data.logId ?? null,
-        reservation_id: data.reservationId ?? autoReservationId,
-        auto_link_checkout: autoLink,
-        title: data.title,
-        description: data.description ?? null,
-        category: data.category,
-        // Situação (aba Serviços): manutenção→Manutenção, limpeza→Limpeza, resto→Outro.
-        situation:
-          data.category === "maintenance"
-            ? "maintenance"
-            : data.category === "cleaning"
-              ? "cleaning"
-              : "other",
-        priority: data.priority,
-        due_date: data.dueDate ?? null,
-        show_in_cleaning: showInCleaning,
-        amount_spent_cents: data.amountSpentCents ?? null,
-        recurrence_days: data.recurrenceDays ?? null,
-        created_by: context.userId,
-      })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-    return { id: (inserted as { id: string }).id };
-  });
+  .handler(async ({ data, context }): Promise<{ id: string }> => runCreateTask(data, context));
+
+/**
+ * Corpo de `createTask`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela.
+ * `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,
+ * que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.
+ */
+export async function runCreateTask(
+  data: z.infer<typeof CreateTaskInput>,
+  context: { supabase: unknown; userId: string },
+): Promise<{ id: string }> {
+  const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
+  const accountOwnerId = await resolveAuthorizedAccountOwnerId(
+    context.supabase as never,
+    context.userId,
+    data.ownerId ?? null,
+  );
+  {
+    const { mod, deps } = await tenantScope(context);
+    await mod.assertTaskLinksInScope(deps, {
+      accountOwnerId,
+      propertyId: data.propertyId ?? null,
+      ownerContactId: data.ownerContactId ?? null,
+      reservationId: data.reservationId ?? null,
+      logId: data.logId ?? null,
+    });
+  }
+  const db = context.supabase as unknown as AnyClient;
+  const showInCleaning = data.showInCleaning ?? defaultShowInCleaning(data.category);
+  // Toda pendência que entra no checklist precisa estar presa a um card de checkout (13/11/2026):
+  // sem reserva escolhida, vale o checkout mais próximo (mesma regra das recorrências).
+  const autoLink = showInCleaning && !!data.propertyId && !data.reservationId && !data.logId;
+  const autoReservationId = autoLink
+    ? await (await import("@/lib/recurrences.functions")).autoLinkReservationId(
+        db,
+        data.propertyId as string,
+        data.dueDate ?? null,
+      )
+    : null;
+  const { data: inserted, error } = await db
+    .from("tasks")
+    .insert({
+      account_owner_id: accountOwnerId,
+      property_id: data.propertyId ?? null,
+      owner_contact_id: data.ownerContactId ?? null,
+      log_id: data.logId ?? null,
+      reservation_id: data.reservationId ?? autoReservationId,
+      auto_link_checkout: autoLink,
+      title: data.title,
+      description: data.description ?? null,
+      category: data.category,
+      // Situação (aba Serviços): manutenção→Manutenção, limpeza→Limpeza, resto→Outro.
+      situation:
+        data.category === "maintenance"
+          ? "maintenance"
+          : data.category === "cleaning"
+            ? "cleaning"
+            : "other",
+      priority: data.priority,
+      due_date: data.dueDate ?? null,
+      show_in_cleaning: showInCleaning,
+      amount_spent_cents: data.amountSpentCents ?? null,
+      recurrence_days: data.recurrenceDays ?? null,
+      created_by: context.userId,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return { id: (inserted as { id: string }).id };
+}
 
 // ----- Concluir / reabrir / arquivar (pendências pontuais e gestão geral) -----
 
@@ -716,132 +726,142 @@ async function loadPartyContext(
 export const setTaskStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => SetTaskStatusInput.parse(i))
-  .handler(async ({ data, context }) => {
-    {
-      const { mod, deps } = await tenantScope(context);
-      await mod.assertTasksWritable(deps, [data.taskId]);
-    }
-    const db = context.supabase as unknown as AnyClient;
-    // Foto de antes, para o "Desfazer" (17/09/2026) devolver exatamente o
-    // que havia — inclusive o prazo de uma recorrente que andou sozinho.
-    const before = await readTaskSnapshot(db, data.taskId);
-    const patch: Record<string, unknown> = {
-      status: data.status,
-      completed_at: data.status === "done" ? new Date().toISOString() : null,
-    };
-    if (data.amountSpentCents !== undefined) patch.amount_spent_cents = data.amountSpentCents;
-    if (data.resolvedByProviderId !== undefined)
-      patch.resolved_by_provider_id = data.resolvedByProviderId;
-    if (data.resolutionNote !== undefined) patch.resolution_note = data.resolutionNote || null;
+  .handler(async ({ data, context }) => runSetTaskStatus(data, context));
 
-    // Contexto para validar as partes: dono efetivo e se há estadia.
-    const needsParties =
-      data.status === "done" &&
-      (data.costPayer !== undefined || data.paidBy !== undefined || data.differenceTo !== undefined);
-    if (needsParties) {
-      const ctx = await loadPartyContext(db, data.taskId);
-      if (data.costPayer !== undefined) {
-        patch.cost_payer = data.costPayer;
-        patch.cost_payer_id = await resolveParty(db, data.costPayer, data.costPayerId, ctx, "Quem deve pagar");
-      }
-      if (data.paidBy !== undefined) {
-        patch.paid_by = data.paidBy;
-        patch.paid_by_id = await resolveParty(db, data.paidBy, data.paidById, ctx, "Quem pagou");
-      }
-      if (data.differenceTo !== undefined) {
-        patch.difference_to = data.differenceTo;
-        patch.difference_to_id = await resolveParty(
-          db,
-          data.differenceTo,
-          data.differenceToId,
-          ctx,
-          "Destino da diferença",
-        );
-      }
-    } else {
-      // Fluxos antigos (sem as novas regras) seguem exatamente como antes.
-    if (data.costPayer !== undefined) patch.cost_payer = data.costPayer;
-    if (data.costPayerId !== undefined) patch.cost_payer_id = data.costPayerId;
-    // "A empresa"/"Hóspede" não têm id pra guardar — só proprietário e
-    // prestador (cadastros próprios) têm um id pra selecionar.
-    if (data.costPayer === "company" || data.costPayer === "guest") patch.cost_payer_id = null;
-    if (data.paidBy !== undefined) patch.paid_by = data.paidBy;
-    if (data.paidById !== undefined) patch.paid_by_id = data.paidById;
-    if (data.paidBy === "company" || data.paidBy === "guest") patch.paid_by_id = null;
+/**
+ * Corpo de `setTaskStatus`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela.
+ * `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,
+ * que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.
+ */
+export async function runSetTaskStatus(
+  data: z.infer<typeof SetTaskStatusInput>,
+  context: { supabase: unknown; userId: string },
+) {
+  {
+    const { mod, deps } = await tenantScope(context);
+    await mod.assertTasksWritable(deps, [data.taskId]);
+  }
+  const db = context.supabase as unknown as AnyClient;
+  // Foto de antes, para o "Desfazer" (17/09/2026) devolver exatamente o
+  // que havia — inclusive o prazo de uma recorrente que andou sozinho.
+  const before = await readTaskSnapshot(db, data.taskId);
+  const patch: Record<string, unknown> = {
+    status: data.status,
+    completed_at: data.status === "done" ? new Date().toISOString() : null,
+  };
+  if (data.amountSpentCents !== undefined) patch.amount_spent_cents = data.amountSpentCents;
+  if (data.resolvedByProviderId !== undefined)
+    patch.resolved_by_provider_id = data.resolvedByProviderId;
+  if (data.resolutionNote !== undefined) patch.resolution_note = data.resolutionNote || null;
+
+  // Contexto para validar as partes: dono efetivo e se há estadia.
+  const needsParties =
+    data.status === "done" &&
+    (data.costPayer !== undefined || data.paidBy !== undefined || data.differenceTo !== undefined);
+  if (needsParties) {
+    const ctx = await loadPartyContext(db, data.taskId);
+    if (data.costPayer !== undefined) {
+      patch.cost_payer = data.costPayer;
+      patch.cost_payer_id = await resolveParty(db, data.costPayer, data.costPayerId, ctx, "Quem deve pagar");
     }
-    if (data.amountPaidCents !== undefined) patch.amount_paid_cents = data.amountPaidCents;
-    if (data.amountDueCents !== undefined) patch.amount_due_cents = data.amountDueCents;
-    if (data.resolutionReceived !== undefined) patch.resolution_received = data.resolutionReceived;
-    if (data.differenceCents !== undefined) {
-      // A diferença é SEMPRE derivada: valor a pagar − valor da resolução.
-      // O que o cliente manda só vale se bater com a conta (evita número
-      // inventado), e sem diferença não há destino.
-      const spent = data.amountSpentCents ?? 0;
-      const due = data.amountDueCents ?? 0;
-      const expected = due - spent;
-      if (data.differenceCents !== null && data.differenceCents !== expected) {
-        throw new Error("A diferença informada não confere com os valores.");
-      }
-      patch.difference_cents = data.differenceCents === 0 ? null : data.differenceCents;
-      if (!data.differenceCents) {
-        patch.difference_to = null;
-        patch.difference_to_id = null;
-      }
+    if (data.paidBy !== undefined) {
+      patch.paid_by = data.paidBy;
+      patch.paid_by_id = await resolveParty(db, data.paidBy, data.paidById, ctx, "Quem pagou");
     }
-    // Reabrir limpa a prestação de contas da conclusão anterior — senão a
-    // pendência volta pendente ainda exibindo "resolvida por Fulano".
-    if (data.status === "pending") {
-      patch.resolved_by_provider_id = null;
-      patch.resolution_note = null;
-      patch.cost_payer = null;
-      patch.cost_payer_id = null;
-      patch.paid_by = null;
-      patch.paid_by_id = null;
-      patch.amount_paid_cents = null;
-      patch.amount_due_cents = null;
-      patch.resolution_received = false;
-      patch.difference_cents = null;
+    if (data.differenceTo !== undefined) {
+      patch.difference_to = data.differenceTo;
+      patch.difference_to_id = await resolveParty(
+        db,
+        data.differenceTo,
+        data.differenceToId,
+        ctx,
+        "Destino da diferença",
+      );
+    }
+  } else {
+    // Fluxos antigos (sem as novas regras) seguem exatamente como antes.
+  if (data.costPayer !== undefined) patch.cost_payer = data.costPayer;
+  if (data.costPayerId !== undefined) patch.cost_payer_id = data.costPayerId;
+  // "A empresa"/"Hóspede" não têm id pra guardar — só proprietário e
+  // prestador (cadastros próprios) têm um id pra selecionar.
+  if (data.costPayer === "company" || data.costPayer === "guest") patch.cost_payer_id = null;
+  if (data.paidBy !== undefined) patch.paid_by = data.paidBy;
+  if (data.paidById !== undefined) patch.paid_by_id = data.paidById;
+  if (data.paidBy === "company" || data.paidBy === "guest") patch.paid_by_id = null;
+  }
+  if (data.amountPaidCents !== undefined) patch.amount_paid_cents = data.amountPaidCents;
+  if (data.amountDueCents !== undefined) patch.amount_due_cents = data.amountDueCents;
+  if (data.resolutionReceived !== undefined) patch.resolution_received = data.resolutionReceived;
+  if (data.differenceCents !== undefined) {
+    // A diferença é SEMPRE derivada: valor a pagar − valor da resolução.
+    // O que o cliente manda só vale se bater com a conta (evita número
+    // inventado), e sem diferença não há destino.
+    const spent = data.amountSpentCents ?? 0;
+    const due = data.amountDueCents ?? 0;
+    const expected = due - spent;
+    if (data.differenceCents !== null && data.differenceCents !== expected) {
+      throw new Error("A diferença informada não confere com os valores.");
+    }
+    patch.difference_cents = data.differenceCents === 0 ? null : data.differenceCents;
+    if (!data.differenceCents) {
       patch.difference_to = null;
       patch.difference_to_id = null;
     }
+  }
+  // Reabrir limpa a prestação de contas da conclusão anterior — senão a
+  // pendência volta pendente ainda exibindo "resolvida por Fulano".
+  if (data.status === "pending") {
+    patch.resolved_by_provider_id = null;
+    patch.resolution_note = null;
+    patch.cost_payer = null;
+    patch.cost_payer_id = null;
+    patch.paid_by = null;
+    patch.paid_by_id = null;
+    patch.amount_paid_cents = null;
+    patch.amount_due_cents = null;
+    patch.resolution_received = false;
+    patch.difference_cents = null;
+    patch.difference_to = null;
+    patch.difference_to_id = null;
+  }
 
-    if (data.status === "done") {
-      // Pendência com recorrência em dias: o ciclo não "fecha pra sempre" —
-      // volta pendente sozinha com um novo prazo N dias à frente (pedido
-      // explícito, ex.: "trocar filtro a cada 90 dias").
-      const { data: row, error: readErr } = await db
-        .from("tasks")
-        .select("recurrence_days")
-        .eq("id", data.taskId)
-        .single();
-      if (readErr) throw new Error("Pendência não encontrada ou sem acesso.");
-      const recurrenceDays =
-        (row as { recurrence_days: number | null } | null)?.recurrence_days ?? null;
-      if (recurrenceDays) {
-        const next = new Date();
-        next.setDate(next.getDate() + recurrenceDays);
-        patch.status = "pending";
-        patch.due_date = next.toISOString().slice(0, 10);
-        // completed_at continua marcado (registra a última conclusão), só o
-        // status/prazo é que avançam pro próximo ciclo automaticamente.
-      }
-    }
-
-    // GRAVAÇÃO CONFIRMADA: sem `.select()` um UPDATE bloqueado (0 linhas)
-    // voltava "ok" e a tela revertia depois, sem aviso. Agora confere a linha
-    // gravada e falha alto se o status não persistiu.
-    const { data: saved, error } = await db
+  if (data.status === "done") {
+    // Pendência com recorrência em dias: o ciclo não "fecha pra sempre" —
+    // volta pendente sozinha com um novo prazo N dias à frente (pedido
+    // explícito, ex.: "trocar filtro a cada 90 dias").
+    const { data: row, error: readErr } = await db
       .from("tasks")
-      .update(patch)
+      .select("recurrence_days")
       .eq("id", data.taskId)
-      .select("id, status")
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!saved || (saved as { status: string }).status !== patch.status) {
-      throw new Error("A alteração não foi salva (sem permissão ou pendência indisponível). Tente novamente.");
+      .single();
+    if (readErr) throw new Error("Pendência não encontrada ou sem acesso.");
+    const recurrenceDays =
+      (row as { recurrence_days: number | null } | null)?.recurrence_days ?? null;
+    if (recurrenceDays) {
+      const next = new Date();
+      next.setDate(next.getDate() + recurrenceDays);
+      patch.status = "pending";
+      patch.due_date = next.toISOString().slice(0, 10);
+      // completed_at continua marcado (registra a última conclusão), só o
+      // status/prazo é que avançam pro próximo ciclo automaticamente.
     }
-    return { ok: true, before };
-  });
+  }
+
+  // GRAVAÇÃO CONFIRMADA: sem `.select()` um UPDATE bloqueado (0 linhas)
+  // voltava "ok" e a tela revertia depois, sem aviso. Agora confere a linha
+  // gravada e falha alto se o status não persistiu.
+  const { data: saved, error } = await db
+    .from("tasks")
+    .update(patch)
+    .eq("id", data.taskId)
+    .select("id, status")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!saved || (saved as { status: string }).status !== patch.status) {
+    throw new Error("A alteração não foi salva (sem permissão ou pendência indisponível). Tente novamente.");
+  }
+  return { ok: true, before };
+}
 
 // ----- Checklist da Limpeza: marcar/desmarcar uma pendência RECORRENTE só
 // para esta ocorrência (não fecha a pendência — ela volta pendente na

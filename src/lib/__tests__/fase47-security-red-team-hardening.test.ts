@@ -279,7 +279,7 @@ describe("b) tasks.functions recusa UUID de outra conta (defesa em profundidade)
   it("as server functions conferem o escopo ANTES de gravar", () => {
     const code = src("src/lib/tasks.functions.ts");
     const checks: Array<[string, string, string]> = [
-      ["export const createTask", "assertTaskLinksInScope", '.from("tasks")\n      .insert('],
+      ["export const createTask", "assertTaskLinksInScope", '.from("tasks")\n    .insert('],
       ["export const setTaskStatus", "assertTasksWritable", ".update(patch)"],
       ["export const toggleCleaningCompletion", "assertTasksWritable", '.from("task_completions")'],
       ["export const deleteTasks", "assertTasksWritable", ".delete()"],

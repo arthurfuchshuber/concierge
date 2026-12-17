@@ -132,14 +132,16 @@ export type CleaningStatus = "scheduled" | "pending" | "done" | "not_performed";
 
 /**
  * Situação da limpeza, na mesma regra da Fila de Limpeza do painel:
- *  - sem cartão de saída: a saída ainda não foi confirmada ("scheduled");
+ *  - sem cartão de saída, ou cartão ainda sem a saída confirmada: "scheduled";
  *  - saída confirmada e sem conclusão: aguardando limpeza ("pending");
  *  - concluída com tipo: limpeza feita ("done");
  *  - concluída sem tipo: "Limpeza não será realizada" ("not_performed").
  */
 export function cleaningStatusOf(row: Row | null): CleaningStatus {
   if (!row) return "scheduled";
-  if (row["concluded_at"] == null) return "pending";
+  // O cartão de saída pode existir só para guardar o prestador escolhido antes do check-out (situação "pending"
+  // do cartão): a limpeza só entra na fila quando a saída é confirmada ("done") ou quando foi criada à mão.
+  if (row["concluded_at"] == null) return row["status"] === "done" || row["manual"] === true ? "pending" : "scheduled";
   const type = str(row["cleaning_type"]) ?? str(row["manual_cleaning_type"]);
   return type ? "done" : "not_performed";
 }
@@ -164,4 +166,98 @@ export function projectCleaning(
   if (!opts.finance) return base;
   const cents = row ? (num(row["cleaning_price_override_cents"]) ?? num(row["cleaning_price_cents"])) : null;
   return { ...base, financial: { currency: "BRL", provider_price: cents == null ? null : cents / 100 } };
+}
+
+export const TASK_COLUMNS =
+  "id, property_id, reservation_id, title, description, category, priority, status, due_date, completed_at, show_in_cleaning, resolution_note, created_at, updated_at";
+export const TASK_FINANCE_COLUMNS = "amount_spent_cents";
+
+export function projectTask(row: Row, opts: { finance: boolean }) {
+  const status = str(row["status"]);
+  const base = {
+    id: String(row["id"]),
+    property_id: str(row["property_id"]),
+    reservation_id: str(row["reservation_id"]),
+    title: str(row["title"]),
+    description: str(row["description"]),
+    category: str(row["category"]),
+    priority: str(row["priority"]),
+    status: status === "done" || status === "canceled" ? status : ("pending" as const),
+    due_date: str(row["due_date"]),
+    completed_at: str(row["completed_at"]),
+    in_cleaning_checklist: row["show_in_cleaning"] === true,
+    resolution_note: str(row["resolution_note"]),
+    created_at: str(row["created_at"]),
+    updated_at: str(row["updated_at"]),
+  };
+  if (!opts.finance) return base;
+  const cents = num(row["amount_spent_cents"]);
+  return { ...base, financial: { currency: "BRL", amount_spent: cents == null ? null : cents / 100 } };
+}
+
+export const PROVIDER_COLUMNS = "id, name, trade_name, status";
+
+export function projectProvider(row: Row) {
+  return { id: String(row["id"]), name: str(row["trade_name"]) ?? str(row["name"]), status: str(row["status"]) };
+}
+
+// ---- Bancos (Open Finance e Asaas): só leitura. Documento, titular e número inteiro da conta nunca saem.
+export const BANK_ITEM_COLUMNS = "malvo_item_id, connector_name, status, environment, last_synced_at";
+export const BANK_ACCOUNT_COLUMNS =
+  "malvo_account_id, malvo_item_id, type, subtype, name, marketing_name, number, currency_code, balance, balance_updated_at, credit_data";
+export const BANK_TRANSACTION_COLUMNS = "malvo_transaction_id, malvo_account_id, date, amount, type, status, description, category, currency_code";
+
+export function bankAccountType(row: Row): "checking" | "savings" | "credit_card" | "other" {
+  const type = (str(row["type"]) ?? "").toUpperCase();
+  const sub = (str(row["subtype"]) ?? "").toUpperCase();
+  if (type === "CREDIT" || sub === "CREDIT_CARD") return "credit_card";
+  if (sub === "SAVINGS_ACCOUNT") return "savings";
+  if (sub === "CHECKING_ACCOUNT" || type === "BANK") return "checking";
+  return "other";
+}
+
+export function projectBankAccount(row: Row) {
+  const type = bankAccountType(row);
+  const digits = (str(row["number"]) ?? "").replace(/\D/g, "");
+  const credit = obj(row["credit_data"]);
+  return {
+    id: String(row["malvo_account_id"]),
+    type,
+    name: str(row["marketing_name"]) ?? str(row["name"]),
+    number_last4: digits ? digits.slice(-4) : null,
+    currency: str(row["currency_code"]) ?? "BRL",
+    balance: num(row["balance"]),
+    balance_updated_at: str(row["balance_updated_at"]),
+    ...(type === "credit_card"
+      ? { credit_limit: num(credit["creditLimit"]), available_credit_limit: num(credit["availableCreditLimit"]) }
+      : {}),
+  };
+}
+
+export function projectBank(item: Row, accounts: Row[]) {
+  const status = (str(item["status"]) ?? "").toUpperCase();
+  return {
+    id: String(item["malvo_item_id"]),
+    name: str(item["connector_name"]),
+    source: str(item["environment"]) === "asaas_api" ? ("asaas" as const) : ("open_finance" as const),
+    status: status === "UPDATED" ? ("connected" as const) : status === "UPDATING" ? ("updating" as const) : ("attention" as const),
+    last_synced_at: str(item["last_synced_at"]),
+    accounts: accounts.map(projectBankAccount),
+  };
+}
+
+export function projectBankTransaction(row: Row) {
+  const amount = num(row["amount"]);
+  const type = (str(row["type"]) ?? "").toUpperCase();
+  return {
+    id: String(row["malvo_transaction_id"]),
+    account_id: str(row["malvo_account_id"]),
+    date: str(row["date"]),
+    amount,
+    direction: type === "CREDIT" || (type !== "DEBIT" && (amount ?? 0) > 0) ? ("credit" as const) : ("debit" as const),
+    status: (str(row["status"]) ?? "").toLowerCase() || null,
+    description: str(row["description"]),
+    category: str(row["category"]),
+    currency: str(row["currency_code"]) ?? "BRL",
+  };
 }
