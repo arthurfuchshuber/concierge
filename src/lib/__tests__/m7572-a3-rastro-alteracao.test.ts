@@ -352,6 +352,16 @@ describe("A3 · gravador (só INSERT, lê o erro, melhor esforço)", () => {
     }
     warn.mockRestore();
   });
+  it("O23b duplicata já existente (2 linhas) ⇒ ja_existia, nenhum insert, log duplicidade (determinístico)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const row = { entity_id: M, event_type: FORMAL_CHANGE_EVENT_TYPE, metadata: { channel_outcome: "encaminhamento_registrado" } };
+    const f = fakeDb({ existing: [row, { ...row }] });
+    expect(await recordFormalChangeHandoff(f.db, ev())).toBe("ja_existia");
+    expect(f.inserts).toHaveLength(0);
+    expect(f.writes).toHaveLength(0);
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("duplicidade"))).toBe(true);
+    warn.mockRestore();
+  });
   it("O24 mensagem de outra conversa, conversa de outro imóvel, dono diferente ⇒ rejeitado, nada gravado", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     for (const o of [{ msgConv: OTHER }, { convProp: OTHER }, { propOwner: OTHER }]) {
