@@ -362,143 +362,148 @@ const CreateInput = z.object({
 export const createManualCleaning = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => CreateInput.parse(i))
-  .handler(
-    async ({
-      data,
-      context,
-    }): Promise<
-      | { ok: true; mode: "created" | "replaced"; scheduledFor: string; notified: boolean }
-      | { ok: false; conflict: ManualCleaningConflict }
-    > => {
-      const sb = context.supabase as unknown as Sb;
-      const { allowed } = await canCreate(sb, context.userId, data.ownerId);
-      if (!allowed) throw new Error("Você não tem permissão para criar limpezas.");
+  .handler(async ({ data, context }) => runCreateManualCleaning(data, context));
 
-      const today = todaySP();
-      // Mockup 4 (nota do canvas): "qualquer dia do calendário pode ser
-      // escolhido, inclusive dias passados" — a trava de "só hoje ou futuro"
-      // (02/10/2026) foi retirada por decisão posterior do cliente.
+/**
+ * Corpo de `createManualCleaning`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA
+ * rotina da tela. `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da
+ * chave (API, que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.
+ */
+export async function runCreateManualCleaning(
+  data: z.infer<typeof CreateInput>,
+  context: { supabase: unknown; userId: string },
+): Promise<
+  | { ok: true; id: string | null; mode: "created" | "replaced"; scheduledFor: string; notified: boolean }
+  | { ok: false; conflict: ManualCleaningConflict }
+> {
+  const sb = context.supabase as unknown as Sb;
+  const { allowed } = await canCreate(sb, context.userId, data.ownerId);
+  if (!allowed) throw new Error("Você não tem permissão para criar limpezas.");
 
-      const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
-      const propIds = await accessiblePropertyIds(
-        sb as never,
-        data.ownerId ?? null,
-        context.userId,
-      );
-      if (!propIds.includes(data.propertyId)) throw new Error("Você não tem acesso a este imóvel.");
+  const today = todaySP();
+  // Mockup 4 (nota do canvas): "qualquer dia do calendário pode ser
+  // escolhido, inclusive dias passados" — a trava de "só hoje ou futuro"
+  // (02/10/2026) foi retirada por decisão posterior do cliente.
 
-      const [{ data: prop }, { data: prov }] = await Promise.all([
-        sb
-          .from("properties")
-          .select("owner_id, cleaning_price_normal_cents, cleaning_price_full_cents")
-          .eq("id", data.propertyId)
-          .maybeSingle(),
-        sb
-          .from("service_providers")
-          .select("account_owner_id, name, trade_name")
-          .eq("id", data.providerId)
-          .maybeSingle(),
-      ]);
-      // Prestador precisa ser da MESMA conta do imóvel — nunca cruza contas
-      // (mesma trava de `setCleaningAssignment`).
-      if (!prop?.owner_id || !prov || prov.account_owner_id !== prop.owner_id) {
-        throw new Error("Este prestador não pertence à conta deste imóvel.");
+  const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
+  const propIds = await accessiblePropertyIds(
+    sb as never,
+    data.ownerId ?? null,
+    context.userId,
+  );
+  if (!propIds.includes(data.propertyId)) throw new Error("Você não tem acesso a este imóvel.");
+
+  const [{ data: prop }, { data: prov }] = await Promise.all([
+    sb
+      .from("properties")
+      .select("owner_id, cleaning_price_normal_cents, cleaning_price_full_cents")
+      .eq("id", data.propertyId)
+      .maybeSingle(),
+    sb
+      .from("service_providers")
+      .select("account_owner_id, name, trade_name")
+      .eq("id", data.providerId)
+      .maybeSingle(),
+  ]);
+  // Prestador precisa ser da MESMA conta do imóvel — nunca cruza contas
+  // (mesma trava de `setCleaningAssignment`).
+  if (!prop?.owner_id || !prov || prov.account_owner_id !== prop.owner_id) {
+    throw new Error("Este prestador não pertence à conta deste imóvel.");
+  }
+  const standardCents: number | null =
+    data.cleaningType === "completa"
+      ? (prop.cleaning_price_full_cents ?? null)
+      : (prop.cleaning_price_normal_cents ?? null);
+  const nowIso = new Date().toISOString();
+  // Só marca como "valor ajustado" quando difere do preço cadastrado.
+  const adjusted = data.cents !== standardCents;
+  const overrideMeta = adjusted
+    ? {
+        cleaning_price_override_by: context.userId,
+        cleaning_price_override_at: nowIso,
+        cleaning_price_override_reason: "Valor definido na criação manual",
       }
-      const standardCents: number | null =
-        data.cleaningType === "completa"
-          ? (prop.cleaning_price_full_cents ?? null)
-          : (prop.cleaning_price_normal_cents ?? null);
-      const nowIso = new Date().toISOString();
-      // Só marca como "valor ajustado" quando difere do preço cadastrado.
-      const adjusted = data.cents !== standardCents;
-      const overrideMeta = adjusted
+    : {};
+
+  if (data.reservationId) {
+    const { data: resv } = await sb
+      .from("property_reservations")
+      .select("id, property_id")
+      .eq("id", data.reservationId)
+      .maybeSingle();
+    if (!resv || resv.property_id !== data.propertyId) {
+      throw new Error("Esta reserva não é deste imóvel.");
+    }
+    const existing = await findReservationCleaning(sb, data.reservationId, data.propertyId);
+    if (existing && data.onConflict === "ask") return { ok: false, conflict: existing.view };
+    if (existing && data.onConflict === "replace") {
+      const r = existing.row;
+      const patch = r.cleaning_type
         ? {
+            assigned_provider_id: data.providerId,
+            cleaning_price_original_cents:
+              r.cleaning_price_original_cents ?? r.cleaning_price_cents,
+            cleaning_price_cents: data.cents,
+            cleaning_price_override_cents: data.cents,
             cleaning_price_override_by: context.userId,
             cleaning_price_override_at: nowIso,
-            cleaning_price_override_reason: "Valor definido na criação manual",
+            cleaning_price_override_reason: "Substituída por limpeza criada manualmente",
           }
-        : {};
-
-      if (data.reservationId) {
-        const { data: resv } = await sb
-          .from("property_reservations")
-          .select("id, property_id")
-          .eq("id", data.reservationId)
-          .maybeSingle();
-        if (!resv || resv.property_id !== data.propertyId) {
-          throw new Error("Esta reserva não é deste imóvel.");
-        }
-        const existing = await findReservationCleaning(sb, data.reservationId, data.propertyId);
-        if (existing && data.onConflict === "ask") return { ok: false, conflict: existing.view };
-        if (existing && data.onConflict === "replace") {
-          const r = existing.row;
-          const patch = r.cleaning_type
-            ? {
-                assigned_provider_id: data.providerId,
-                cleaning_price_original_cents:
-                  r.cleaning_price_original_cents ?? r.cleaning_price_cents,
-                cleaning_price_cents: data.cents,
-                cleaning_price_override_cents: data.cents,
-                cleaning_price_override_by: context.userId,
-                cleaning_price_override_at: nowIso,
-                cleaning_price_override_reason: "Substituída por limpeza criada manualmente",
-              }
-            : {
-                assigned_provider_id: data.providerId,
-                cleaning_price_override_cents: data.cents,
-                cleaning_price_override_by: context.userId,
-                cleaning_price_override_at: nowIso,
-                cleaning_price_override_reason: "Substituída por limpeza criada manualmente",
-                // Tipo combinado na criação: é o que "Finalizar Limpeza" usa
-                // nas manuais; na limpeza da saída o tipo continua sendo
-                // perguntado na hora de finalizar, como sempre.
-                manual_cleaning_type: data.cleaningType,
-              };
-          const { error } = await sb.from("guest_arrival_status").update(patch).eq("id", r.id);
-          if (error) throw new Error("Você não tem permissão para alterar esta limpeza.");
-          await audit(sb, context.userId, "manual_cleaning_replace", r.id, data);
-          const notified = await pushToProvider(
-            data.propertyId,
-            data.providerId,
-            r.id,
-            today,
-            today,
-          );
-          return { ok: true, mode: "replaced", scheduledFor: data.date, notified };
-        }
-      }
-
-      const { data: created, error } = await sb
-        .from("guest_arrival_status")
-        .insert({
-          property_id: data.propertyId,
-          kind: "checkout",
-          status: "done",
-          done_at: nowIso,
-          manual: true,
-          manual_date: data.date,
-          manual_cleaning_type: data.cleaningType,
-          manual_reservation_id: data.reservationId ?? null,
-          manual_created_by: context.userId,
-          assigned_provider_id: data.providerId,
-          cleaning_price_override_cents: data.cents,
-          note: data.note ? data.note : null,
-          ...overrideMeta,
-        })
-        .select("id")
-        .maybeSingle();
-      if (error) throw new Error("Não foi possível criar a limpeza.");
-      await audit(sb, context.userId, "manual_cleaning_create", created?.id ?? null, data);
+        : {
+            assigned_provider_id: data.providerId,
+            cleaning_price_override_cents: data.cents,
+            cleaning_price_override_by: context.userId,
+            cleaning_price_override_at: nowIso,
+            cleaning_price_override_reason: "Substituída por limpeza criada manualmente",
+            // Tipo combinado na criação: é o que "Finalizar Limpeza" usa
+            // nas manuais; na limpeza da saída o tipo continua sendo
+            // perguntado na hora de finalizar, como sempre.
+            manual_cleaning_type: data.cleaningType,
+          };
+      const { error } = await sb.from("guest_arrival_status").update(patch).eq("id", r.id);
+      if (error) throw new Error("Você não tem permissão para alterar esta limpeza.");
+      await audit(sb, context.userId, "manual_cleaning_replace", r.id, data);
       const notified = await pushToProvider(
         data.propertyId,
         data.providerId,
-        created?.id ?? `${data.propertyId}:${nowIso}`,
-        data.date,
+        r.id,
+        today,
         today,
       );
-      return { ok: true, mode: "created", scheduledFor: data.date, notified };
-    },
+      return { ok: true, id: r.id, mode: "replaced", scheduledFor: data.date, notified };
+    }
+  }
+
+  const { data: created, error } = await sb
+    .from("guest_arrival_status")
+    .insert({
+      property_id: data.propertyId,
+      kind: "checkout",
+      status: "done",
+      done_at: nowIso,
+      manual: true,
+      manual_date: data.date,
+      manual_cleaning_type: data.cleaningType,
+      manual_reservation_id: data.reservationId ?? null,
+      manual_created_by: context.userId,
+      assigned_provider_id: data.providerId,
+      cleaning_price_override_cents: data.cents,
+      note: data.note ? data.note : null,
+      ...overrideMeta,
+    })
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error("Não foi possível criar a limpeza.");
+  await audit(sb, context.userId, "manual_cleaning_create", created?.id ?? null, data);
+  const notified = await pushToProvider(
+    data.propertyId,
+    data.providerId,
+    created?.id ?? `${data.propertyId}:${nowIso}`,
+    data.date,
+    today,
   );
+  return { ok: true, id: (created?.id as string | undefined) ?? null, mode: "created", scheduledFor: data.date, notified };
+}
 
 /**
  * Aviso por push ao prestador escolhido (02/10/2026: "tem que ir para os
@@ -680,77 +685,87 @@ export const concludeManualCleaning = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z.object({ statusId: z.string().uuid(), skip: z.boolean().optional() }).parse(i),
   )
-  .handler(async ({ data, context }) => {
-    const sb = context.supabase as unknown as Sb;
-    const row = await loadManual(sb, data.statusId);
-    // H3-a (F1-02, 07/12/2026): "Limpeza não será realizada" é gestão (tira a limpeza da fila sem tipo/preço), não
-    // execução. Exige a autoridade de gestão do imóvel ANTES de qualquer resposta, inclusive a idempotente.
-    // Concluir a limpeza feita (sem `skip`) segue aberto a quem vê o imóvel, prestador incluído.
-    if (data.skip) {
-      const { requireOperationEditForProperty } = await import("./operation-authz.server");
-      await requireOperationEditForProperty(
-        context.supabase as never,
-        context.userId,
-        row.property_id,
-      );
-    }
-    if (row.concluded_at) return { ok: true };
-    const nowIso = new Date().toISOString();
-    if (data.skip) {
-      const { error } = await sb
-        .from("guest_arrival_status")
-        .update({ concluded_at: nowIso, cleaning_type: null, cleaning_price_cents: null })
-        .eq("id", row.id);
-      if (error) throw new Error("Você não tem permissão para alterar esta limpeza.");
-      return { ok: true };
-    }
-    const type = row.manual_cleaning_type === "completa" ? "completa" : "normal";
-    const { data: prop } = await sb
-      .from("properties")
-      .select("cleaning_price_normal_cents, cleaning_price_full_cents")
-      .eq("id", row.property_id)
-      .maybeSingle();
-    const standard: number | null =
-      type === "completa"
-        ? (prop?.cleaning_price_full_cents ?? null)
-        : (prop?.cleaning_price_normal_cents ?? null);
-    const price = row.cleaning_price_override_cents ?? standard;
+  .handler(async ({ data, context }) => runConcludeManualCleaning(data, context));
+
+/**
+ * Corpo de `concludeManualCleaning`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA
+ * rotina da tela. Pela API quem conclui não é uma pessoa: `doneBy: null` (a limpeza segue do prestador vinculado).
+ */
+export async function runConcludeManualCleaning(
+  data: { statusId: string; skip?: boolean | undefined },
+  context: { supabase: unknown; userId: string; doneBy?: string | null },
+) {
+  const doneBy = context.doneBy === undefined ? context.userId : context.doneBy;
+  const sb = context.supabase as unknown as Sb;
+  const row = await loadManual(sb, data.statusId);
+  // H3-a (F1-02, 07/12/2026): "Limpeza não será realizada" é gestão (tira a limpeza da fila sem tipo/preço), não
+  // execução. Exige a autoridade de gestão do imóvel ANTES de qualquer resposta, inclusive a idempotente.
+  // Concluir a limpeza feita (sem `skip`) segue aberto a quem vê o imóvel, prestador incluído.
+  if (data.skip) {
+    const { requireOperationEditForProperty } = await import("./operation-authz.server");
+    await requireOperationEditForProperty(
+      context.supabase as never,
+      context.userId,
+      row.property_id,
+    );
+  }
+  if (row.concluded_at) return { ok: true };
+  const nowIso = new Date().toISOString();
+  if (data.skip) {
     const { error } = await sb
       .from("guest_arrival_status")
-      .update({
-        concluded_at: nowIso,
-        cleaning_type: type,
-        cleaning_price_cents: price,
-        ...(row.cleaning_price_override_cents != null && price !== standard
-          ? { cleaning_price_original_cents: standard }
-          : {}),
-        cleaning_approval_status: type === "completa" ? "pending" : null,
-        cleaning_done_by: context.userId,
-      })
+      .update({ concluded_at: nowIso, cleaning_type: null, cleaning_price_cents: null })
       .eq("id", row.id);
-    if (error) throw new Error("Você não tem permissão para finalizar esta limpeza.");
-    try {
-      const { releaseStandbyCheckins } = await import("@/lib/host-milestone/standby.server");
-      await releaseStandbyCheckins(row.property_id);
-    } catch (err) {
-      console.error("[manual-cleaning] falha ao liberar check-in em espera:", err);
-    }
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { notifyCleaningDone } = await import("@/lib/ops-push.server");
-      // Só o aviso de "limpeza concluída". O aviso ao hóspede de "check-in
-      // liberado" NÃO sai daqui: uma limpeza avulsa não diz nada sobre a
-      // estadia de ninguém.
-      await notifyCleaningDone(supabaseAdmin as never, {
-        propertyId: row.property_id,
-        refKey: row.id,
-        byUserId: context.userId,
-      });
-    } catch (err) {
-      console.error("[manual-cleaning] falha ao enviar push de limpeza:", err);
-    }
+    if (error) throw new Error("Você não tem permissão para alterar esta limpeza.");
     return { ok: true };
-  });
+  }
+  const type = row.manual_cleaning_type === "completa" ? "completa" : "normal";
+  const { data: prop } = await sb
+    .from("properties")
+    .select("cleaning_price_normal_cents, cleaning_price_full_cents")
+    .eq("id", row.property_id)
+    .maybeSingle();
+  const standard: number | null =
+    type === "completa"
+      ? (prop?.cleaning_price_full_cents ?? null)
+      : (prop?.cleaning_price_normal_cents ?? null);
+  const price = row.cleaning_price_override_cents ?? standard;
+  const { error } = await sb
+    .from("guest_arrival_status")
+    .update({
+      concluded_at: nowIso,
+      cleaning_type: type,
+      cleaning_price_cents: price,
+      ...(row.cleaning_price_override_cents != null && price !== standard
+        ? { cleaning_price_original_cents: standard }
+        : {}),
+      cleaning_approval_status: type === "completa" ? "pending" : null,
+      cleaning_done_by: doneBy,
+    })
+    .eq("id", row.id);
+  if (error) throw new Error("Você não tem permissão para finalizar esta limpeza.");
+  try {
+    const { releaseStandbyCheckins } = await import("@/lib/host-milestone/standby.server");
+    await releaseStandbyCheckins(row.property_id);
+  } catch (err) {
+    console.error("[manual-cleaning] falha ao liberar check-in em espera:", err);
+  }
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { notifyCleaningDone } = await import("@/lib/ops-push.server");
+    // Só o aviso de "limpeza concluída". O aviso ao hóspede de "check-in
+    // liberado" NÃO sai daqui: uma limpeza avulsa não diz nada sobre a
+    // estadia de ninguém.
+    await notifyCleaningDone(supabaseAdmin as never, {
+      propertyId: row.property_id,
+      refKey: row.id,
+      byUserId: doneBy,
+    });
+  } catch (err) {
+    console.error("[manual-cleaning] falha ao enviar push de limpeza:", err);
+  }
+  return { ok: true };
+}
 
 /** "Desfazer" de uma finalização/cancelamento: a limpeza volta para a fila. */
 export const reopenManualCleaning = createServerFn({ method: "POST" })

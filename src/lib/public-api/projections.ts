@@ -261,3 +261,27 @@ export function projectBankTransaction(row: Row) {
     currency: str(row["currency_code"]) ?? "BRL",
   };
 }
+
+export const LEDGER_COLUMNS = "id, stakeholder_id, direction, description, amount, due_date, paid_at, property_id, created_at";
+
+/** Lançamento do financeiro do proprietário (a receber / a pagar), em reais. */
+export function projectLedgerEntry(row: Row) {
+  return {
+    id: String(row["id"]),
+    owner_id: str(row["stakeholder_id"]),
+    property_id: str(row["property_id"]),
+    direction: row["direction"] === "payable" ? ("payable" as const) : ("receivable" as const),
+    description: str(row["description"]),
+    amount: num(row["amount"]),
+    currency: "BRL",
+    due_date: str(row["due_date"]),
+    paid: row["paid_at"] != null,
+    paid_at: str(row["paid_at"]),
+    created_at: str(row["created_at"]),
+  };
+}
+
+/** Proprietário (para os lançamentos): só o id e o nome. Documento, telefone, banco e Pix nunca saem. */
+export function projectOwner(row: Row) {
+  return { id: String(row["id"]), name: str(row["trade_name"]) ?? str(row["name"]) };
+}

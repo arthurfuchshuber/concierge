@@ -4,16 +4,20 @@
  * Nenhuma regra nova mora aqui: cada escrita chama a MESMA função que a tela chama, com as mesmas travas
  * (bloqueio nunca por cima de reserva, só no Modo Full, disponibilidade reenviada aos anúncios e gêmeos;
  * etapas da estadia e limpeza por `runAdvanceArrival`; prestador por `runSetCleaningAssignment`; pendências por
- * `runCreateTask`/`runSetTaskStatus`; Dossiê por `runSavePlaybookRow`/`runSavePlaybookParts`). Este arquivo só
+ * `runCreateTask`/`runSetTaskStatus`; Dossiê por `runSavePlaybookRow`/`runSavePlaybookParts`; taxas e regras do
+ * anúncio por `runPushListingSettings`; limpeza manual por `runCreateManualCleaning`/`runConcludeManualCleaning`;
+ * valor da limpeza por `runSetCleaningPriceOverride`; financeiro do proprietário por
+ * `runSaveOwnerLedgerEntry`/`runDeleteOwnerLedgerEntry`). Este arquivo só
  * confere que o registro é da conta e dos imóveis da chave, e o estado mínimo para a ação fazer sentido.
  * O imóvel vem sempre do que a chave pode ver; registro fora desse corte responde o mesmo 404.
  * Toda escrita vai para a trilha de auditoria com a chave que a fez.
  */
 import type { ApiCaller, ApiDb } from "./auth.server";
 import { ApiInputError, ApiNotFoundError, ApiRuleError, moneyFieldCents, requireScope, todayIso } from "./handler.server";
-import { cleaningStatusOf, projectTask, TASK_COLUMNS, TASK_FINANCE_COLUMNS } from "./projections";
+import { isSecretLabel, listingDraft } from "./listing-fields";
+import { cleaningStatusOf, LEDGER_COLUMNS, projectLedgerEntry, projectTask, TASK_COLUMNS, TASK_FINANCE_COLUMNS } from "./projections";
 import { apiFieldDef, isProtectedField } from "./property-fields";
-import { readPropertyFields } from "./read.server";
+import { readListingFields, readPropertyFields } from "./read.server";
 
 type Row = Record<string, unknown>;
 
@@ -286,7 +290,14 @@ export async function completeCleaning(
   input: { reservationId: string | null; cleaningId: string | null; cleaningType: "normal" | "completa"; performed: boolean },
 ) {
   const stay = await stayOfCleaning(db, visible, input);
-  if (stay.manual) throw new ApiRuleError("Limpeza criada manualmente é concluída pelo painel.");
+  if (stay.manual) {
+    // Limpeza criada à mão: tipo e valor foram combinados na criação; conclui pela rotina própria da tela.
+    if (stay.checkout?.["concluded_at"] != null) return cleaningSummary(stay, true);
+    const { runConcludeManualCleaning } = await import("@/lib/manual-cleaning.functions");
+    await guarded(() => runConcludeManualCleaning({ statusId: String(stay.checkout?.["id"]), ...(input.performed ? {} : { skip: true }) }, { supabase: db, userId: caller.ownerId, doneBy: null }));
+    await audit(caller, input.performed ? "cleaning_complete" : "cleaning_skip", String(stay.checkout?.["id"]), { new_data: { performed: input.performed, manual: true }, metadata: { propertyId: stay.propertyId } }, "guest_arrival_status");
+    return cleaningSummary(await stayOfCleaning(db, visible, input), false);
+  }
   if (stay.checkin?.["status"] === "no_show") throw new ApiRuleError(NO_SHOW);
   if (stay.checkout?.["concluded_at"] != null) return cleaningSummary(stay, true);
   if (!stageDone(stay.checkout)) {
@@ -444,16 +455,59 @@ export async function updatePropertyField(
   caller: ApiCaller,
   visible: string[],
   propertyId: string,
-  input: { field: unknown; value?: unknown; parts?: unknown },
+  input: { field: unknown; value?: unknown; parts?: unknown; dryRun?: boolean },
 ) {
   if (!visible.includes(propertyId)) throw new ApiNotFoundError("Imóvel não encontrado.");
   if (typeof input.field !== "string" || !input.field) throw new ApiInputError('Informe o campo em "field".');
+  const ctx = { supabase: db, userId: caller.ownerId };
+  const finance = caller.scopes.includes("finance:read");
+  // Campo do anúncio (taxa, regra, campo que o Airbnb passou a expor): vale o que o anúncio tem AGORA.
+  const listing = (await readListingFields(db, propertyId)).find((l) => l.field === input.field);
+  if (listing) {
+    if (!listing.editable) throw new ApiRuleError("Este anúncio não está conectado para receber alterações agora.");
+    if (input.value === undefined) throw new ApiInputError('Informe o novo valor em "value".');
+    if (listing.money) requireScope(caller, "finance:write");
+    let draft: string;
+    try {
+      draft = listingDraft(listing, input.value);
+    } catch (e) {
+      throw new ApiInputError(e instanceof Error ? e.message : 'O campo "value" é inválido.');
+    }
+    const rowId = `f:${listing.field}`;
+    if (listing.kind === "list") {
+      if (input.dryRun) throw new ApiRuleError("A simulação não está disponível para as tarefas de check-out.");
+      const { runSavePlaybookRow } = await import("@/lib/playbook.functions");
+      await guarded(() => runSavePlaybookRow({ propertyId, rowId, value: draft }, ctx));
+    } else {
+      const { listingFieldPatch } = await import("@/lib/playbook-listing-fields");
+      const patch = await guarded(async () => listingFieldPatch(rowId, draft));
+      const { runPushListingSettings } = await import("@/lib/listing-writeback.functions");
+      const res = await guarded(() => runPushListingSettings({ propertyId, patch, ...(input.dryRun ? { dryRun: true } : {}) }, ctx, "api"));
+      if (!res.ok) throw new ApiRuleError(res.errors[0] ?? "O Airbnb não aceitou a alteração.");
+      if (input.dryRun) return { ...listing, dry_run: true, would_send: res.errors.length === 0 };
+    }
+    await audit(caller, "listing_field_update", propertyId, { metadata: { propertyId, field: listing.field } }, "property_listing_raw_data");
+    const [after] = await readPropertyFields(db, propertyId, finance, listing.field);
+    return { ...(after ?? listing), airbnb: { sent: true, errors: [] as string[] } };
+  }
+  if (input.dryRun) throw new ApiRuleError("A simulação só existe para campos do anúncio.");
+  // Linha criada à mão ou pergunta frequente: só as que a leitura oferece (as de acesso ficam de fora).
+  if (/^(custom|faq):/.test(input.field)) {
+    const [manual] = (await readPropertyFields(db, propertyId, finance, input.field)).filter((f) => f.field === input.field);
+    if (!manual) throw new ApiInputError(`O campo "${input.field}" não existe ou não pode ser alterado pela API.`);
+    if (input.value === undefined) throw new ApiInputError('Informe o novo valor em "value".');
+    const value = textValue(input.value, "text");
+    const { runSavePlaybookRow } = await import("@/lib/playbook.functions");
+    await guarded(() => runSavePlaybookRow({ propertyId, rowId: input.field as string, value }, ctx));
+    await audit(caller, "property_field_update", propertyId, { metadata: { propertyId, field: input.field, changed: [input.field] } }, "properties");
+    const [after] = await readPropertyFields(db, propertyId, finance, input.field);
+    return after;
+  }
   const def = apiFieldDef(input.field);
   if (!def) {
     if (isProtectedField(input.field)) throw new ApiRuleError(PROTECTED_FIELD);
     throw new ApiInputError(`O campo "${input.field}" não existe ou não pode ser alterado pela API.`);
   }
-  const ctx = { supabase: db, userId: caller.ownerId };
   const rowId = `f:${def.key}`;
   let airbnb: { ok: boolean; errors: string[] } | undefined;
   let changed: string[] = [def.key];
@@ -498,4 +552,166 @@ export async function updatePropertyField(
   await audit(caller, "property_field_update", propertyId, { metadata: { propertyId, field: def.key, changed } }, "properties");
   const [field] = await readPropertyFields(db, propertyId, caller.scopes.includes("finance:read"), def.key);
   return { ...field, ...(airbnb ? { airbnb: { sent: airbnb.ok, errors: airbnb.errors } } : {}) };
+}
+
+/** Cria uma linha nova no Dossiê do imóvel (rotina "Adicionar campo" da tela). Nome de dado de acesso é recusado. */
+export async function addPropertyField(
+  db: ApiDb,
+  caller: ApiCaller,
+  visible: string[],
+  propertyId: string,
+  input: { label: string; value: string; section: number; audience: "G" | "P" | "I" },
+) {
+  if (!visible.includes(propertyId)) throw new ApiNotFoundError("Imóvel não encontrado.");
+  if (isSecretLabel(input.label)) throw new ApiRuleError(PROTECTED_FIELD);
+  const { runAddPlaybookRow } = await import("@/lib/playbook.functions");
+  const res = await guarded(() => runAddPlaybookRow({ propertyId, ...input }, { supabase: db, userId: caller.ownerId }));
+  await audit(caller, "property_field_create", propertyId, { metadata: { propertyId, field: res.rowId } }, "properties");
+  const [field] = await readPropertyFields(db, propertyId, caller.scopes.includes("finance:read"), res.rowId);
+  return field ?? { field: res.rowId, label: input.label, section: input.section, type: "custom", value: input.value.trim() || null };
+}
+
+/** Exclui uma linha criada à mão ou limpa um campo manual do Dossiê (rotina "Excluir" da tela). Nunca o que vem do anúncio. */
+export async function removePropertyField(db: ApiDb, caller: ApiCaller, visible: string[], propertyId: string, field: unknown) {
+  if (!visible.includes(propertyId)) throw new ApiNotFoundError("Imóvel não encontrado.");
+  if (typeof field !== "string" || !field) throw new ApiInputError('Informe o campo em "field".');
+  const offered = (await readPropertyFields(db, propertyId, false, field)).find((f) => f.field === field);
+  if (!offered) {
+    if (isProtectedField(field)) throw new ApiRuleError(PROTECTED_FIELD);
+    throw new ApiInputError(`O campo "${field}" não existe ou não pode ser alterado pela API.`);
+  }
+  if (offered.type === "listing") throw new ApiRuleError("Campo do anúncio não é excluído: altere o valor.");
+  const rowId = /^(custom|faq):/.test(field) ? field : `f:${field}`;
+  const { runDeletePlaybookRow } = await import("@/lib/playbook.functions");
+  await guarded(() => runDeletePlaybookRow({ propertyId, rowId }, { supabase: db, userId: caller.ownerId }));
+  await audit(caller, "property_field_delete", propertyId, { metadata: { propertyId, field } }, "properties");
+  return { field, removed: true };
+}
+
+// ============================== Limpeza manual e valor da limpeza ==============================
+
+/**
+ * Cria uma limpeza manual pela rotina da tela ("Nova limpeza"). Sem `price`, vale o valor cadastrado no imóvel
+ * para o tipo; informar `price` (ou substituir uma limpeza existente) é mexer em valor: exige `finance:write`.
+ */
+export async function createManualCleaningViaKey(
+  db: ApiDb,
+  caller: ApiCaller,
+  visible: string[],
+  input: {
+    propertyId: string;
+    providerId: string;
+    date: string;
+    cleaningType: "normal" | "completa";
+    price?: unknown;
+    note: string | null;
+    reservationId: string | null;
+    onConflict: "ask" | "add" | "replace";
+  },
+) {
+  if (!visible.includes(input.propertyId)) throw new ApiNotFoundError("Imóvel não encontrado.");
+  let cents: number;
+  if (input.price !== undefined) {
+    requireScope(caller, "finance:write");
+    cents = moneyFieldCents(input.price, "price");
+  } else {
+    const { data, error } = await db.from("properties").select("id, cleaning_price_normal_cents, cleaning_price_full_cents").eq("id", input.propertyId).maybeSingle();
+    if (error || !data) throw new Error("public-api read failed");
+    const standard = (data as Row)[input.cleaningType === "completa" ? "cleaning_price_full_cents" : "cleaning_price_normal_cents"];
+    if (typeof standard !== "number") throw new ApiRuleError('Este imóvel não tem valor de limpeza cadastrado para este tipo. Informe "price".');
+    cents = standard;
+  }
+  if (input.onConflict === "replace") requireScope(caller, "finance:write");
+  const { runCreateManualCleaning } = await import("@/lib/manual-cleaning.functions");
+  const res = await guarded(() =>
+    runCreateManualCleaning(
+      { ownerId: caller.ownerId, propertyId: input.propertyId, reservationId: input.reservationId, providerId: input.providerId, date: input.date, cleaningType: input.cleaningType, cents, note: input.note, onConflict: input.onConflict },
+      { supabase: db, userId: caller.ownerId },
+    ),
+  );
+  if (!res.ok) throw new ApiRuleError('Esta reserva já tem limpeza. Envie "on_conflict": "add" para somar outra ou "replace" para substituir.');
+  if (!res.id) throw new Error("public-api write failed");
+  await audit(caller, res.mode === "replaced" ? "manual_cleaning_replace" : "manual_cleaning_create", res.id, { new_data: { date: input.date, cleaningType: input.cleaningType, providerId: input.providerId, priceInformed: input.price !== undefined }, metadata: { propertyId: input.propertyId, reservationId: input.reservationId } }, "guest_arrival_status");
+  return { ...cleaningSummary(await stayOfCleaning(db, visible, { reservationId: null, cleaningId: res.id }), false), mode: res.mode, scheduled_for: res.scheduledFor };
+}
+
+/** "Ajustar valor desta limpeza", pela rotina da tela: vale só para aquela limpeza, nunca muda o valor do imóvel. */
+export async function setCleaningPrice(
+  db: ApiDb,
+  caller: ApiCaller,
+  visible: string[],
+  input: { reservationId: string | null; cleaningId: string | null; price: unknown; reason: string | null },
+) {
+  const cents = moneyFieldCents(input.price, "price");
+  const stay = await stayOfCleaning(db, visible, input);
+  if (stay.checkin?.["status"] === "no_show") throw new ApiRuleError(NO_SHOW);
+  const statusId = stay.checkout ? String(stay.checkout["id"]) : null;
+  if (!statusId) throw new ApiRuleError("Esta limpeza ainda não está na fila.");
+  const { runSetCleaningPriceOverride } = await import("@/lib/cleaning-price.functions");
+  await guarded(() => runSetCleaningPriceOverride({ statusId, cents, reason: input.reason }, { supabase: db as never, userId: caller.ownerId }));
+  await audit(caller, "cleaning_price_override", statusId, { new_data: { cents }, metadata: { propertyId: stay.propertyId, reservationId: stay.reservationId } }, "guest_arrival_status");
+  return { ...cleaningSummary(await stayOfCleaning(db, visible, input), false), provider_price: cents / 100 };
+}
+
+// ============================== Financeiro do proprietário ==============================
+
+const ENTRY_NOT_FOUND = "Lançamento não encontrado.";
+export const LEDGER_DIRECTIONS = ["receivable", "payable"] as const;
+
+/** Lançamento da conta da chave; chave restrita a imóveis só alcança os lançamentos desses imóveis. */
+async function ledgerEntryById(db: ApiDb, caller: ApiCaller, visible: string[], id: string) {
+  const { data, error } = await db.from("owner_ledger_entries").select(LEDGER_COLUMNS).eq("id", id).eq("account_owner_id", caller.ownerId).maybeSingle();
+  if (error) throw new Error("public-api read failed");
+  const row = data as Row | null;
+  if (!row) throw new ApiNotFoundError(ENTRY_NOT_FOUND);
+  if (caller.propertyIds !== null && !(typeof row["property_id"] === "string" && visible.includes(row["property_id"]))) throw new ApiNotFoundError(ENTRY_NOT_FOUND);
+  return projectLedgerEntry(row);
+}
+
+function requireLedgerProperty(caller: ApiCaller, visible: string[], propertyId: string | null) {
+  if (propertyId && !visible.includes(propertyId)) throw new ApiNotFoundError("Imóvel não encontrado.");
+  if (!propertyId && caller.propertyIds !== null) throw new ApiRuleError('Esta chave é restrita a imóveis: informe "property_id".');
+}
+
+export type LedgerInput = { ownerId: string; direction: (typeof LEDGER_DIRECTIONS)[number]; description: string; amount: number; dueDate: string; propertyId: string | null; paid: boolean };
+
+/** Cria um lançamento a receber ou a pagar pela rotina da Ficha do Proprietário. */
+export async function createLedgerEntry(db: ApiDb, caller: ApiCaller, visible: string[], input: LedgerInput) {
+  requireLedgerProperty(caller, visible, input.propertyId);
+  const { runSaveOwnerLedgerEntry } = await import("@/lib/owner-finance.functions");
+  const res = await guarded(() => runSaveOwnerLedgerEntry({ ...input, accountOwnerId: caller.ownerId }, { supabase: db as never, userId: caller.ownerId }));
+  await audit(caller, "owner_ledger_entry_create", res.id, { new_data: { direction: input.direction, amount: input.amount, dueDate: input.dueDate, paid: input.paid }, metadata: { stakeholder_id: input.ownerId, propertyId: input.propertyId } }, "owner_ledger_entries");
+  return ledgerEntryById(db, caller, visible, res.id);
+}
+
+/** Altera o lançamento (o que não for enviado fica como está) ou marca como pago, pela rotina da tela. */
+export async function updateLedgerEntry(db: ApiDb, caller: ApiCaller, visible: string[], id: string, patch: Partial<Omit<LedgerInput, "ownerId">>) {
+  const before = await ledgerEntryById(db, caller, visible, id);
+  if (!before.owner_id || !before.due_date || before.amount == null) throw new ApiNotFoundError(ENTRY_NOT_FOUND);
+  const propertyId = patch.propertyId === undefined ? before.property_id : patch.propertyId;
+  requireLedgerProperty(caller, visible, propertyId);
+  const next = {
+    id,
+    ownerId: before.owner_id,
+    accountOwnerId: caller.ownerId,
+    direction: patch.direction ?? before.direction,
+    description: patch.description ?? before.description ?? "",
+    amount: patch.amount ?? before.amount,
+    dueDate: patch.dueDate ?? before.due_date,
+    propertyId,
+    paid: patch.paid ?? before.paid,
+  };
+  const { runSaveOwnerLedgerEntry } = await import("@/lib/owner-finance.functions");
+  await guarded(() => runSaveOwnerLedgerEntry(next, { supabase: db as never, userId: caller.ownerId }));
+  await audit(caller, "owner_ledger_entry_update", id, { old_data: { amount: before.amount, paid: before.paid }, new_data: { amount: next.amount, paid: next.paid }, metadata: { stakeholder_id: before.owner_id, propertyId } }, "owner_ledger_entries");
+  return ledgerEntryById(db, caller, visible, id);
+}
+
+export async function removeLedgerEntry(db: ApiDb, caller: ApiCaller, visible: string[], id: string) {
+  const before = await ledgerEntryById(db, caller, visible, id);
+  if (!before.owner_id) throw new ApiNotFoundError(ENTRY_NOT_FOUND);
+  const { runDeleteOwnerLedgerEntry } = await import("@/lib/owner-finance.functions");
+  await guarded(() => runDeleteOwnerLedgerEntry({ id, ownerId: before.owner_id as string, accountOwnerId: caller.ownerId }, { supabase: db as never, userId: caller.ownerId }));
+  await audit(caller, "owner_ledger_entry_delete", id, { old_data: { amount: before.amount, direction: before.direction }, metadata: { stakeholder_id: before.owner_id, propertyId: before.property_id } }, "owner_ledger_entries");
+  return { id, removed: true };
 }

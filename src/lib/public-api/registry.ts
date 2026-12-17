@@ -1,0 +1,77 @@
+/**
+ * REGISTRO ÚNICO DA API DO CONCIERGEIA v1 (17/12/2026, diretriz do titular: a API é dinâmica e elástica).
+ *
+ * Tudo o que a API oferece está listado AQUI, uma vez: a janela de chaves, o endereço `/capabilities` (que diz a
+ * cada chave o que ela pode fazer agora) e os testes leem desta lista. Um teste quebra se existir rota sem
+ * registro, registro sem rota, ou método/permissão diferente do que a rota declara; então recurso ou ação nova
+ * entra em todos os lugares de uma vez, e o que sai, sai de todos.
+ *
+ * Os CAMPOS do imóvel não ficam aqui: vêm do catálogo do Dossiê, das configurações do anúncio no Airbnb e das
+ * linhas criadas à mão (`property-fields.ts`, `listing-fields.ts`), lidos a cada chamada. Puro e seguro para o
+ * navegador.
+ */
+import type { ApiScope } from "./scopes";
+
+export type ApiResourceMethod = "GET" | "POST" | "PATCH" | "DELETE";
+export type ApiResource = {
+  method: ApiResourceMethod;
+  /** Caminho depois de `/api/public/v1`, com `{id}` nos parâmetros. */
+  path: string;
+  /** Permissão exigida na entrada; `null` = qualquer chave válida. */
+  scope: ApiScope | null;
+  /** Permissão a mais exigida só quando a chamada mexe em valores. */
+  needs?: ApiScope;
+  what: string;
+  params: string;
+};
+
+export const API_RESOURCES: readonly ApiResource[] = [
+  { method: "GET", path: "/capabilities", scope: null, what: "O que esta chave pode fazer agora: endereços, permissões e campos", params: "nenhum" },
+  { method: "GET", path: "/properties", scope: "properties:read", what: "Imóveis", params: "property_id" },
+  { method: "GET", path: "/properties/{id}/fields", scope: "properties:read", what: "Campos do imóvel: Dossiê, taxas e regras do anúncio e linhas criadas à mão, sem dados de acesso", params: "nenhum" },
+  { method: "PATCH", path: "/properties/{id}/fields", scope: "properties:write", needs: "finance:write", what: "Altera um campo; taxas e regras do anúncio seguem para o Airbnb", params: "field, value ou parts, dry_run" },
+  { method: "POST", path: "/properties/{id}/fields", scope: "properties:write", what: "Cria uma linha nova no Dossiê do imóvel", params: "label, value, section, audience" },
+  { method: "DELETE", path: "/properties/{id}/fields", scope: "properties:write", what: "Exclui uma linha criada à mão ou limpa um campo manual", params: "field" },
+  { method: "GET", path: "/calendar", scope: "calendar:read", what: "Períodos ocupados e bloqueados", params: "start, end, property_id" },
+  { method: "GET", path: "/blocks", scope: "calendar:read", what: "Bloqueios do calendário, com o id de cada um", params: "start, end, property_id" },
+  { method: "POST", path: "/blocks", scope: "calendar:write", what: "Bloqueia datas de um imóvel", params: "property_id, start, end, note" },
+  { method: "PATCH", path: "/blocks/{id}", scope: "calendar:write", what: "Altera o período ou o motivo do bloqueio", params: "start, end, note" },
+  { method: "DELETE", path: "/blocks/{id}", scope: "calendar:write", what: "Libera as datas do bloqueio", params: "nenhum" },
+  { method: "GET", path: "/reservations", scope: "reservations:read", what: "Reservas", params: "status, from, to, limit, offset, property_id" },
+  { method: "POST", path: "/reservations/{id}/checkin", scope: "reservations:write", what: "Confirma o check-in do hóspede", params: "nenhum" },
+  { method: "POST", path: "/reservations/{id}/checkout", scope: "reservations:write", what: "Confirma o check-out do hóspede", params: "nenhum" },
+  { method: "GET", path: "/cleanings", scope: "cleanings:read", what: "Limpezas", params: "from, to, status, property_id" },
+  { method: "POST", path: "/cleanings", scope: "cleanings:write", needs: "finance:write", what: "Cria uma limpeza manual para um prestador", params: "property_id, provider_id, date, cleaning_type, price, note, reservation_id, on_conflict" },
+  { method: "POST", path: "/cleanings/complete", scope: "cleanings:write", what: "Conclui a limpeza ou marca que não será realizada", params: "reservation_id ou cleaning_id, cleaning_type, performed" },
+  { method: "POST", path: "/cleanings/assign", scope: "cleanings:write", what: "Define ou retira o prestador da limpeza", params: "reservation_id ou cleaning_id, provider_id" },
+  { method: "POST", path: "/cleanings/price", scope: "finance:write", what: "Ajusta o valor de uma limpeza específica", params: "reservation_id ou cleaning_id, price, reason" },
+  { method: "GET", path: "/providers", scope: "cleanings:read", what: "Prestadores da conta", params: "nenhum" },
+  { method: "GET", path: "/tasks", scope: "tasks:read", what: "Pendências", params: "status, limit, offset, property_id" },
+  { method: "POST", path: "/tasks", scope: "tasks:write", what: "Cria uma pendência", params: "property_id, title, description, category, priority, due_date" },
+  { method: "PATCH", path: "/tasks/{id}", scope: "tasks:write", needs: "finance:write", what: "Conclui, reabre ou cancela a pendência", params: "status, resolution_note, amount_spent" },
+  { method: "GET", path: "/banks", scope: "banks:read", what: "Bancos conectados, contas e saldos", params: "nenhum" },
+  { method: "GET", path: "/banks/transactions", scope: "banks:read", what: "Extrato das contas conectadas", params: "from, to, account_id, limit, offset" },
+  { method: "GET", path: "/finance/owners", scope: "finance:read", what: "Proprietários da conta, para os lançamentos", params: "nenhum" },
+  { method: "GET", path: "/finance/entries", scope: "finance:read", what: "Lançamentos do financeiro dos proprietários", params: "owner_id, status, from, to, limit, offset, property_id" },
+  { method: "POST", path: "/finance/entries", scope: "finance:write", what: "Cria um lançamento a receber ou a pagar", params: "owner_id, direction, description, amount, due_date, property_id, paid" },
+  { method: "PATCH", path: "/finance/entries/{id}", scope: "finance:write", what: "Altera o lançamento ou marca como pago", params: "direction, description, amount, due_date, property_id, paid" },
+  { method: "DELETE", path: "/finance/entries/{id}", scope: "finance:write", what: "Exclui o lançamento", params: "nenhum" },
+];
+
+/** Nome do arquivo de rota de um caminho do registro (`/blocks/{id}` → `v1.blocks.$id.ts`). */
+export function routeFileOf(path: string): string {
+  return `v1${path.replace(/\{(\w+)\}/g, "$$$1").replace(/\//g, ".")}.ts`;
+}
+
+/** O que uma chave com estas permissões pode chamar. Valores a mais (`needs`) aparecem como aviso, não como bloqueio. */
+export function resourcesFor(scopes: readonly string[]) {
+  return API_RESOURCES.map((r) => ({
+    method: r.method,
+    path: r.path,
+    permission: r.scope,
+    allowed: r.scope === null || scopes.includes(r.scope),
+    ...(r.needs ? { values_permission: r.needs, values_allowed: scopes.includes(r.needs) } : {}),
+    summary: r.what,
+    fields: r.params,
+  }));
+}

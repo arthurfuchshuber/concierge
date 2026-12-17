@@ -99,7 +99,7 @@ export type ApiCallContext = ApiReadContext & {
   /** Parâmetros do caminho (ex.: `id`). */
   pathParams: Record<string, string>;
 };
-export type ApiOperation = { scope: ApiScope; run: (ctx: ApiCallContext) => Promise<unknown>; status?: number };
+export type ApiOperation = { scope: ApiScope | null; run: (ctx: ApiCallContext) => Promise<unknown>; status?: number };
 
 const MAX_BODY_BYTES = 16_384;
 
@@ -151,6 +151,19 @@ export function moneyFieldCents(value: unknown, name: string): number {
     throw new ApiInputError(`O campo "${name}" deve ser um valor em reais entre 0 e 100000.`);
   }
   return Math.round(value * 100);
+}
+
+/** Valor em reais com centavos (lançamentos do financeiro), devolvido em reais. */
+export function amountField(value: unknown, name: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 999_999_999) {
+    throw new ApiInputError(`O campo "${name}" deve ser um valor em reais, de 0 a 999999999.`);
+  }
+  return Math.round(value * 100) / 100;
+}
+
+export function boolField(value: unknown, name: string): boolean {
+  if (typeof value !== "boolean") throw new ApiInputError(`O campo "${name}" deve ser true ou false.`);
+  return value;
 }
 
 export function isoDateField(value: unknown, name: string): string {
