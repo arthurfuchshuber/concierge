@@ -2,8 +2,8 @@
 
 Trilha A, 17/12/2026, main 049b8946. Autoral, não independente. Autorização do GPT: estritamente documental.
 Não altera código, schema, migrations, URLs persistidas, permissões, backfill, TTL público nem audiência.
-Decisões do titular (17/12 10:35 UTC, cartões): Q1–Q4 APROVADAS (storage://property-images/<caminho>; rota estável de OG por slug só com guia publicado; theme_images no contrato e brand_logo_url com política própria; H5.2 antes de H5.1) e D1–D4 + P6 em etapas APROVADOS. Pendentes: TTL do admin SaaS (L22) e L19 no servidor.
-Revisão 2.1 (17/12): corrige a linha L22 para leitura administrativa (parecer do GPT). Revisão 2 incorpora os 10 ajustes do parecer do GPT (17/12): seções 1, 2.2, 2.3, 2.4, 3, 4, 5 e 7.
+Decisões do titular (17/12 10:35 UTC, cartões): Q1–Q4 APROVADAS (storage://property-images/<caminho>; rota estável de OG por slug só com guia publicado; theme_images no contrato e brand_logo_url com política própria; H5.2 antes de H5.1) e D1–D4 + P6 em etapas APROVADOS. 17/12 10:55 UTC o titular CONFIRMOU (cartão): L22 com TTL de 15 min e L19 resolvida no servidor. Nenhuma decisão pendente neste contrato.
+Revisão 2.2 (17/12): registra as decisões do titular sobre L22 (15 min) e L19 (servidor); desenho FECHADO pelo parecer do GPT. Revisão 2.1 (17/12): corrige a linha L22 para leitura administrativa (parecer do GPT). Revisão 2 incorpora os 10 ajustes do parecer do GPT (17/12): seções 1, 2.2, 2.3, 2.4, 3, 4, 5 e 7.
 
 ## 1. Assinatura conceitual (exemplo para discussão)
 ```ts
@@ -51,7 +51,7 @@ Lote: cada item é validado e autorizado com o SEU propertyId; o resultado mant�
 | Dono do imóvel | `properties.owner_id = userId` | assina | 15 min (D-F2-A) |
 | Membro com acesso | `user_can_access_property(userId, propertyId)` | assina | 15 min |
 | Membro sem acesso / outra conta | — | `null` | — |
-| Admin SaaS no painel administrativo (L22, L23a, L25) | `has_role(admin)` checado no servidor a cada chamada (é a audiência ATUAL desses leitores e da política "SaaS admin reads all"; NÃO reutilizar `requireOperationEditForProperty`, que exige ser membro ativo da conta (D-H3-4) e cortaria a leitura que o painel admin já tem hoje — isso seria mudança de regra, só com decisão do titular) | assina, só leitura | 15 min (pendente do titular) |
+| Admin SaaS no painel administrativo (L22, L23a, L25) | `has_role(admin)` checado no servidor a cada chamada (é a audiência ATUAL desses leitores e da política "SaaS admin reads all"; NÃO reutilizar `requireOperationEditForProperty`, que exige ser membro ativo da conta (D-H3-4) e cortaria a leitura que o painel admin já tem hoje — isso seria mudança de regra, só com decisão do titular) | assina, só leitura | 15 min (decisão do titular 17/12 10:55 UTC) |
 | Admin SaaS nas telas da equipe | igual a membro: dono/`user_can_access_property` | assina | 15 min |
 | Admin SaaS inativo | — | `null` | — |
 | Hóspede, guia publicado | `properties.published = true` para o slug, caminho do dono | assina | atual (1 h), inalterado |
@@ -85,7 +85,7 @@ Categorias (coluna Destino): ENTREGA (entrega imagem → resolvedor), APRESENTA�
 | L16 | airbnb-account.functions.ts:248 | properties | A | não | resolvedor team (após checar conta) | null | 15 min | react-query |
 | L17 | airbnb-account.functions.ts:673 | properties | A/S | não | resolvedor team | null | 15 min | react-query |
 | L18 | channex-full-connect.server.ts:314 | properties | ? (d) | não | resolvedor team | null | 15 min | — |
-| L19 | CleaningPendencies.tsx:154 (TELA, client do navegador) | properties | navegador (RLS) | não | mover para servidor + resolvedor team | null | 15 min | react-query |
+| L19 | CleaningPendencies.tsx:154 (TELA, client do navegador) | properties | navegador (RLS) | não | mover para servidor + resolvedor team (decisão do titular 17/12 10:55 UTC) | null | 15 min | react-query |
 | L20a | OwnerPropertiesList.tsx:567 | L4/L5 | — | — | APRESENTAÇÃO | placeholder | — | — |
 | L20b | OwnerPropertiesPanel.tsx:357, 514, 764 | L4/L5, L16 | — | — | APRESENTAÇÃO | placeholder | — | — |
 | L20c | PropertyInfoDialog.tsx:112 | L4/L5 | — | — | APRESENTAÇÃO | placeholder | — | — |
@@ -94,7 +94,7 @@ Categorias (coluna Destino): ENTREGA (entrega imagem → resolvedor), APRESENTA�
 | L20f | ConversationView.tsx:580-581 | L6 | — | — | APRESENTAÇÃO | placeholder | — | — |
 | L20g | admin.properties.$id.tsx:604-605, 1454 | L3 (formulário de edição) | — | — | APRESENTAÇÃO; e ESCRITA (847-850, 1017, 1111 → contrato H5.1) | placeholder | — | — |
 | L21 | guide.functions.ts:43/194-210 (guia público) | properties por slug | A | sim, prefixo do dono, 1 h | resolvedor public_guide | null | 1 h (inalterado) | — |
-| L22 | admin-subs.functions.ts:771 | properties | A | sim, 1 h | ENTREGA → resolvedor de LEITURA ADMINISTRATIVA: `has_role(admin)` no servidor a cada chamada, SEM exigir vínculo ativo à conta (seção 3; audiência atual preservada) | null | 1 h até decisão do titular (recomendado 15 min) | — |
+| L22 | admin-subs.functions.ts:771 | properties | A | sim, 1 h | ENTREGA → resolvedor de LEITURA ADMINISTRATIVA: `has_role(admin)` no servidor a cada chamada, SEM exigir vínculo ativo à conta (seção 3; audiência atual preservada) | null | 15 min (decisão do titular 17/12 10:55 UTC; hoje 1 h) | — |
 | L23a | admin-subs.functions.ts:41 (lista admin) | properties | A | não | ENTREGA → resolvedor admin | null | 15 min | — |
 | L23b | admin-subs.functions.ts:120/150 (pontuação) | properties | A | — | PRESENÇA (não entrega URL) | — | — | — |
 | L24 | admin.guias.tsx:126-136 | lista admin | — | — | só presença (`!!hero`) | — | — | — |
@@ -116,6 +116,6 @@ Mutantes previstos: tirar a autorização antes da assinatura; aceitar host por 
 
 ## 6. Dependências e pendências
 - Q1–Q4: aprovadas pelo titular em 17/12.
-- L22 TTL admin: hoje 1 h; recomendação (GPT favorável) 15 min; aguarda o titular. A audiência do admin no painel NÃO muda (seção 3).
-- L19: leitura direta pelo navegador precisa ir para o servidor (ou ser só presença).
+- L22 TTL admin: hoje 1 h; DECIDIDO pelo titular (17/12 10:55 UTC): 15 min. A audiência do admin no painel NÃO muda (seção 3).
+- L19: DECIDIDO pelo titular (17/12 10:55 UTC): a leitura direta pelo navegador vai para o servidor (resolvedor team).
 - Identidades marcadas "?" serão confirmadas no início da implementação, linha a linha.
