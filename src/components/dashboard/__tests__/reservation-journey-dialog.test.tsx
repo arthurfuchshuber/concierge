@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 globalThis.ResizeObserver ??= class {
@@ -12,6 +12,14 @@ let journey: Record<string, unknown> = {};
 vi.mock("@tanstack/react-start", () => ({
   createServerOnlyFn: <T,>(fn: T) => fn, useServerFn: () => async () => journey, createServerFn: () => ({}) }));
 vi.mock("@/lib/reservation-journey.functions", () => ({ getReservationJourney: () => journey }));
+const coverIdsAsked: string[][] = [];
+let coverSets = new Map<string, Array<{ url: string }>>();
+vi.mock("@/hooks/usePropertyCovers", () => ({
+  usePropertyCoverSets: (ids: string[]) => {
+    coverIdsAsked.push([...ids]);
+    return coverSets;
+  },
+}));
 
 import { ReservationJourneyDialog } from "@/components/dashboard/ReservationJourneyDialog";
 
@@ -24,7 +32,7 @@ const base = {
   checkoutDate: "2026-11-04",
   tasks: [],
   activity: [],
-  propertyCoverUrls: [],
+  propertyId: "p1",
   ownerPhone: null,
   ownerPhoneCountry: null,
   recordsCount: 0,
@@ -130,5 +138,40 @@ describe("Histórico da Reserva — opção C", () => {
     });
     expect(await screen.findByText("Registro anterior a 14/10")).toBeTruthy();
     expect(screen.queryByText(/Feito por Registro/)).toBeNull();
+  });
+
+  it("O-UI-1/2/3 (L9) as fotos vêm da consulta própria: ids só do imóvel da reserva, principal quebrada tenta a próxima, falha das capas não altera a jornada", async () => {
+    coverIdsAsked.length = 0;
+    coverSets = new Map([
+      ["p1", [{ url: "https://exemplo.test/quebrada.jpg" }, { url: "https://exemplo.test/boa.jpg" }]],
+    ]);
+    show({
+      ...base,
+      statusLabel: "Em estadia",
+      steps: [step("reserva", "Reserva registrada", "done", "2026-10-07T06:07:00Z")],
+    });
+    expect(await screen.findByText("Histórico")).toBeTruthy();
+    const cover = document.querySelector("[data-property-cover] img") as HTMLImageElement;
+    expect(cover.src).toContain("quebrada.jpg");
+    cover.dispatchEvent(new Event("error")); // principal quebrada → CoverImage segue a cadeia
+    const next = await vi.waitFor(() => {
+      const el = document.querySelector("[data-property-cover] img") as HTMLImageElement | null;
+      expect(el?.src ?? "").toContain("boa.jpg");
+      return el;
+    });
+    expect(next).toBeTruthy();
+    expect(coverIdsAsked.some((ids) => ids.length === 1 && ids[0] === "p1")).toBe(true);
+    expect(coverIdsAsked.every((ids) => ids.length <= 1)).toBe(true);
+    // Sem nenhuma capa (carregando, falha global): a jornada inteira aparece igual, só sem foto.
+    coverSets = new Map();
+    cleanup();
+    show({
+      ...base,
+      statusLabel: "Em estadia",
+      steps: [step("reserva", "Reserva registrada", "done", "2026-10-07T06:07:00Z")],
+    });
+    expect(await screen.findByText("Histórico")).toBeTruthy();
+    expect(screen.getByText("Comissão")).toBeTruthy();
+    expect(document.querySelector("[data-property-cover] img")).toBeNull();
   });
 });

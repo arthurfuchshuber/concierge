@@ -22,6 +22,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, Loader2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
 import { PropertyCover } from "@/components/ds/PropertyCover";
+import { usePropertyCoverSets } from "@/hooks/usePropertyCovers";
 import { OwnerLine } from "@/components/dashboard/OwnerLine";
 import {
   getReservationJourney,
@@ -325,6 +326,13 @@ export function ReservationJourneyDialog({
     retryDelay: 800,
   });
 
+  // H5.2 (L9): as fotos (principal + reservas da galeria) vêm da consulta própria, só com a janela aberta.
+  const covers = usePropertyCoverSets(useMemo(() => (open && data?.propertyId ? [data.propertyId] : []), [open, data?.propertyId]));
+  const coverUrls = useMemo(
+    () => (data?.propertyId ? (covers.get(data.propertyId) ?? []).map((c) => c.url) : []),
+    [covers, data?.propertyId],
+  );
+
   const timeline = useMemo(() => mergeTimeline(data?.steps ?? [], data?.activity ?? []), [data]);
   const history = useMemo(() => historyRows(timeline), [timeline]);
 
@@ -391,7 +399,7 @@ export function ReservationJourneyDialog({
         {/* Capa do imóvel no padrão global (`PropertyCover`, 02/12/2026): no celular a data e o "‹ Voltar" ficam sobre
             a foto; antes a data ficava acima da capa e ela cobria o "‹ Voltar" (05/12/2026). */}
         <PropertyCover
-          urls={data?.propertyCoverUrls ?? []}
+          urls={coverUrls}
           eyebrow={title}
           title={data?.propertyName ?? (isLoading ? "Carregando…" : "Reserva")}
           sub={
