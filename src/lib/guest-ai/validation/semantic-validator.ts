@@ -46,6 +46,7 @@ import type { HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ow
 import { checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
 import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type TextCheck, type TextContext } from "./commitment-text";
 import { canReconcileAvailabilityLabel } from "./reconcile";
+import { dateChangeShowsAvailability } from "@/lib/guest-ai/calendar-occupancy";
 import { checkUnitMentions, normalizeUnitName, UNIT_BLOCKS, type UnitCheckResult, type UnitCheckSummary } from "./unit-mentions";
 import type { TurnUnitRegistry } from "./unit-registry";
 
@@ -171,6 +172,7 @@ export function calendarShowsAvailability(cal: ConversationContext["guest"]["cal
     !!e && (e.freeHere === true || (e.alternatives?.length ?? 0) > 0);
   return (
     cal.requested?.bookable === "sim" ||
+    dateChangeShowsAvailability(cal.dateChange) ||
     (cal.nearestWindows?.length ?? 0) > 0 ||
     (cal.alternatives?.length ?? 0) > 0 ||
     edgeFree(cal.stayEdges?.before) ||
