@@ -71,13 +71,13 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 
 | Ordem | Frente | Id | IA | Status | Próximo passo |
 |---|---|---|---|---|---|
-| 0 | Proteção imediata | M4.P1–P6 | — | não iniciado | Dados de teste, CI, regra do Lovable, tetos de 01/01 |
-| 1 | Execução estável do Painel | 7.2.4 (+ parte da 7.2.2) | O | em andamento (PR #431 draft) | Parecer do GPT e merge pela GOV-1 |
+| 0 | Proteção imediata | M4.P1–P6 | — | em andamento | M4.P4 (tetos de 01/01) executado. Seguem M4.P6, M4.P5, depois M4.P1–P3 |
+| 1 | Execução estável do Painel | 7.2.4 (+ parte da 7.2.2) | O | executado (PR #431, `ca9f3968`) | Medir na conferência semanal e na C.3 |
 | 2 | Fundação comum das duas IAs (Trilha C) | C.1 = 7.2.10-A | G+O | executado | Medir na C.3 (chave `ASSISTANT_AI_CORE` desligada) |
-| 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | desenho aprovado | Router por complexidade e transferência entre modelos |
-| 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Comparar e homologar antes de trocar o padrão |
+| 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | executado (PR #437, `2c7ade6f`) | Chaves `ASSISTANT_AI_ROUTER` e `GUEST_AI_ROUTER` desligadas até a C.3 |
+| 4 | Trilha C | C.3 = 7.2.10-C | G+O | desenho aprovado | Execução suspensa pelo titular em 16/12 (sem custo de IA); conferência semanal sem custo às terças |
 | 5 | Remedição M7.1 | M7.1-R | G+O | não iniciado | 22/12 10:00 BRT: repetir a medição de 01–15/12 |
-| 6 | Incidentes registrados | M7.5 | G+O | em andamento | Oráculo determinístico por incidente |
+| 6 | Incidentes registrados | M7.5 | G+O | em andamento | M7.5.1, .3, .4 e .5 executados; late checkout do caso L. conferido sem defeito (decisão humana com 1 clique). Seguem M7.5.10, .2, .6–.9 |
 | 7 | Fatos comerciais nas duas IAs | M3.39, M3.46-X, M7.6 | G+O | parcial | Auditoria do writeback, contratos `listing.*.v1`, consumo |
 | 8 | Danos e preços no Painel | 7.2.5, 7.2.6 | O | não iniciado | Depois da Trilha C |
 | 9 | Trilha A: fechamento da H3-b | H3-b.COL | — | em andamento | E0–E3 concluídas; falta a coleta controlada em produção (autorização do titular) |
@@ -215,7 +215,7 @@ Nomes oficiais do Escopo Mestre de 12/12 [30.28]. Status do grupo: `parcial`.
 | M4.P1 | Retirar possível dado pessoal real de fixture pública e avaliar o histórico do Git | — | não iniciado | `src/lib/__tests__/handoff-stay.test.ts`. Tornar o repositório privado não apaga o histórico |
 | M4.P2 | CI de testes no GitHub (suíte inteira na `main` e nos PRs) | — | não iniciado | Hoje só existe `ai-price-catalog.yml` |
 | M4.P3 | Regra para os commits do Lovable na `main`: branch + PR + CI, ou uma regra alternativa explícita; proteção da `main` | — | não iniciado | Decisão do titular (seção 8) |
-| M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | não iniciado | `AGENTS.md:98`. Preço do Flash dobra no catálogo. Prazo: 31/12 |
+| M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | executado | PR #__PR__. Leitor de sinais e aprendizado: US$ 0,01 → 0,02 (mesma janela de hoje ao preço de 2027); preço conferido no instante da chamada, como o Gateway. Medido em 30 dias: máximo US$ 0,0018 e 0,0026. Oráculo `m4p4-tetos-2027.test.ts` |
 | M4.P5 | Corrigir o workflow do catálogo de preços (falhou em 15 e 16/12) | — | não iniciado | `.github/workflows/ai-price-catalog.yml` |
 | M4.P6 | Atualizar a documentação das IAs: o bloqueio por inatividade ainda está em `AGENTS.md` e em `src/generated/system-knowledge.ts` | O | não iniciado | O Assistente pode descrever uma função removida (PR #405) |
 | H1 | Hardening 1 | — | homologado | PR #292, `44d254c` |
@@ -312,7 +312,7 @@ A coluna IA de cada linha diz se a entrega é da Guest AI ou da Operational AI.
 | 7.2.1 (A/B/C) | Diagnóstico e instrumentação do turno | O | executado | PR #430, `f3e09bcb` |
 | 7.2.2 | Orquestração e esforço adaptativo | O | absorvido | → C.2. Parte já entra no PR #431 |
 | 7.2.3 | Execução durável e retomada | O | bloqueado | Depende de medição e de D-M72-1 |
-| 7.2.4 | Resposta parcial e recuperação honesta | O | em andamento | PR #431 (draft). Contrato independente de provedor (GPT 16/12) |
+| 7.2.4 | Resposta parcial e recuperação honesta | O | executado | PR #431, merge `ca9f3968`. Contrato independente de provedor (GPT 16/12) |
 | 7.2.5 | Consulta agregada de danos (com hóspede, checkout, item) | O | não iniciado | Depois da Trilha C |
 | 7.2.6 | Pesquisa e consulta de preços de mercado | O | não iniciado | Depois da Trilha C |
 | 7.2.7 (A/B) | Ordem estável do histórico | O | executado | PR #430 |

@@ -27,8 +27,13 @@ import {
   type TranscriptSpeaker,
 } from "./extractor";
 
-/** Teto do pior caso POR TENTATIVA (o Gateway pode tentar 2 vezes no mesmo modelo). */
-export const LEARNING_EXTRACT_MAX_ATTEMPT_COST_USD = 0.01;
+/**
+ * Teto do pior caso POR TENTATIVA (o Gateway pode tentar 2 vezes no mesmo modelo), ao preço do catálogo no instante.
+ * M4.P4 (17/12/2026): era US$ 0,01; com o Flash a preço dobrado (01/01/2027) a janela cairia de 8.213 para 1.546
+ * "tokens" estimados, abaixo do menor prompt possível (1.580): o aprendizado pararia por completo. US$ 0,02 mantém
+ * exatamente a janela de hoje. Custo real medido (30 dias, 161 chamadas): máximo US$ 0,0026 (≈ US$ 0,0052 em 2027).
+ */
+export const LEARNING_EXTRACT_MAX_ATTEMPT_COST_USD = 0.02;
 
 export function learningExtractorEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env["GUEST_AI_LEARNING_EXTRACTOR"] === "on";
