@@ -49,6 +49,64 @@ describe("H1 · núcleo do funil: quem chama runAdvanceArrival", () => {
     ]);
   });
 
+  describe("API v1 (revisado 17/12): único caminho com origin api", () => {
+    const w = code("src/lib/public-api/write.server.ts");
+    /** Recorta o corpo de uma função de nível de módulo (até a próxima declaração de nível de módulo). */
+    const block = (name: string) => {
+      const at = w.search(new RegExp(`(?:async )?function ${name}\\(`));
+      expect(at, name).toBeGreaterThanOrEqual(0);
+      const rest = w.slice(at + 1);
+      const next = rest.search(/\n(?:export )?(?:async )?function |\nconst |\ntype /);
+      return w.slice(at, next < 0 ? undefined : at + 1 + next);
+    };
+
+    it("identidade técnica: sem usuário, origem própria, e só este arquivo usa origin api", () => {
+      expect(block("advance")).toMatch(
+        /runAdvanceArrival\(db as never, input as never, \{ byUserId: null, origin: "api" \}\)/,
+      );
+      expect(callers.filter((f) => /origin: "api"/.test(code(f)))).toEqual([
+        "src/lib/public-api/write.server.ts",
+      ]);
+    });
+
+    it("as duas rotas exigem o escopo de escrita de reservas e chamam confirmStayStep", () => {
+      for (const [r, step] of [
+        ["src/routes/api/public/v1.reservations.$id.checkin.ts", "checkin"],
+        ["src/routes/api/public/v1.reservations.$id.checkout.ts", "checkout"],
+      ] as const) {
+        expect(code(r), r).toMatch(/scope: "reservations:write"/);
+        expect(code(r), r).toMatch(new RegExp(`confirmStayStep\\([\\s\\S]*?, "${step}"\\)`));
+      }
+    });
+
+    it("a reserva é lida dentro dos imóveis da chave, só airbnb/channex e só confirmada", () => {
+      const b = block("stayOfReservation");
+      expect(b).toMatch(/\.eq\("id", reservationId\)\s*\.in\("property_id", visible\)/);
+      expect(b).toMatch(/\.in\("source", \["airbnb", "channex"\]\)/);
+      expect(b).toMatch(/res\["status"\] !== "confirmed"/);
+      expect(b).toMatch(/if \(visible\.length === 0\) throw new ApiNotFoundError/);
+    });
+
+    it("as chaves do avanço vêm do estado lido no servidor, nunca do corpo", () => {
+      const k = block("stayKeys");
+      expect(k).toMatch(/reservationId: stay\.reservationId as string/);
+      expect(k).toMatch(/card\?\.\["log_id"\]/);
+      const c = block("confirmStayStep");
+      expect(c).toMatch(/advance\(db, \{ \.\.\.stayKeys\(stay, card \?\? stay\.checkin\), from:/);
+      // o único dado do chamador no avanço é o id, que stayOfReservation já conferiu contra os imóveis da chave
+      expect(c).toMatch(/const stay = await stayOfReservation\(db, visible, reservationId\)/);
+    });
+
+    it("auditoria só quando o avanço realmente aconteceu (não com alreadyDone)", () => {
+      const c = block("confirmStayStep");
+      expect(c).toMatch(
+        /alreadyDone = res\.alreadyDone === true;\s*if \(!alreadyDone\) \{\s*await audit\(caller, step === "checkin" \? "stay_checkin_confirm" : "stay_checkout_confirm"/,
+      );
+      // avanço só se a etapa ainda não estava concluída
+      expect(c).toMatch(/if \(!alreadyDone\) \{\s*const res = \(await advance/);
+    });
+  });
+
   it("cada caminho interno se identifica pela origem e roda com service role", () => {
     expect(code("src/lib/guide-access.functions.ts")).toMatch(
       /runAdvanceArrival\(supabaseAdmin as never,[\s\S]{0,200}origin: "guest"/,
