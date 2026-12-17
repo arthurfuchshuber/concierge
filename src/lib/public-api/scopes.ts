@@ -1,6 +1,7 @@
 /**
- * API DE LEITURA v1 (17/12/2026): lista FECHADA de escopos. Uma chave só lê o que tem marcado aqui; escopo
- * desconhecido nunca é aceito na criação nem conta como permissão na leitura.
+ * API DO CONCIERGEIA v1 (17/12/2026): lista FECHADA de escopos. Uma chave só lê (`:read`) ou altera (`:write`)
+ * o que tem marcado aqui; escopo desconhecido nunca é aceito na criação nem conta como permissão.
+ * Escrita (decisão do titular, 17/12/2026): a chave age SÓ dentro da conta de quem a criou.
  */
 export const API_SCOPES = [
   "properties:read",
@@ -8,6 +9,7 @@ export const API_SCOPES = [
   "reservations:read",
   "cleanings:read",
   "finance:read",
+  "calendar:write",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -18,7 +20,13 @@ export const API_SCOPE_LABELS: Record<ApiScope, { title: string; hint: string }>
   "reservations:read": { title: "Reservas", hint: "Datas, canal, hóspedes e primeiro nome" },
   "cleanings:read": { title: "Limpezas", hint: "Data, situação e tipo da limpeza" },
   "finance:read": { title: "Valores", hint: "Libera valores nas reservas e limpezas" },
+  "calendar:write": { title: "Bloquear Datas", hint: "Cria, altera e libera bloqueios do calendário" },
 };
+
+/** Escopos que alteram dados da conta. */
+export function isWriteScope(scope: ApiScope): boolean {
+  return scope.endsWith(":write");
+}
 
 export function isApiScope(value: unknown): value is ApiScope {
   return typeof value === "string" && (API_SCOPES as readonly string[]).includes(value);

@@ -5,7 +5,7 @@ import { API_SCOPES, normalizeScopes, type ApiScope } from "@/lib/public-api/sco
 import { generateApiKey, hashApiKey, visiblePrefix } from "@/lib/public-api/key-format";
 
 /**
- * CHAVES DA API DE LEITURA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda
+ * CHAVES DA API DO CONCIERGEIA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda
  * consulta usa a sessão de quem está logado e a regra do banco (`owner_id = auth.uid()`), sem acesso
  * administrativo. A chave inteira é devolvida UMA vez, na criação; o banco guarda apenas o resumo.
  */
@@ -129,7 +129,7 @@ export const createApiKey = createServerFn({ method: "POST" })
       user_id: userId,
       table_name: "account_api_keys",
       record_id: id,
-      // Nunca a chave nem o resumo: só o que ela pode ler.
+      // Nunca a chave nem o resumo: só o que ela pode ler e alterar.
       metadata: { name: data.name, scopes, properties: propertyIds ? propertyIds.length : "all", expires_at: expiresAt },
     });
     return { id, key };

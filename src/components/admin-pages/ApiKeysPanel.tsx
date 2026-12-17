@@ -23,7 +23,7 @@ import {
   StatusTag,
 } from "@/components/admin-pages/integration-window";
 import { createApiKey, listApiKeys, revokeApiKey, type ApiKeyListItem } from "@/lib/api-keys.functions";
-import { API_SCOPES, API_SCOPE_LABELS, type ApiScope } from "@/lib/public-api/scopes";
+import { API_SCOPES, API_SCOPE_LABELS, isWriteScope, type ApiScope } from "@/lib/public-api/scopes";
 import { useRestorableState } from "@/lib/window-restore";
 import { cn } from "@/lib/utils";
 
@@ -49,16 +49,23 @@ function keyState(k: ApiKeyListItem): { label: string; tone: "ok" | "bad" | "neu
   return { label: "Ativa", tone: "ok" };
 }
 
-const ENDPOINTS: Array<{ path: string; scope: ApiScope; what: string; params: string }> = [
-  { path: "/properties", scope: "properties:read", what: "Imóveis", params: "property_id" },
-  { path: "/calendar", scope: "calendar:read", what: "Períodos ocupados e bloqueados", params: "start, end, property_id" },
-  { path: "/reservations", scope: "reservations:read", what: "Reservas", params: "status, from, to, limit, offset, property_id" },
-  { path: "/cleanings", scope: "cleanings:read", what: "Limpezas", params: "from, to, status, property_id" },
+const ENDPOINTS: Array<{ method: "GET" | "POST" | "PATCH" | "DELETE"; path: string; scope: ApiScope; what: string; params: string }> = [
+  { method: "GET", path: "/properties", scope: "properties:read", what: "Imóveis", params: "property_id" },
+  { method: "GET", path: "/calendar", scope: "calendar:read", what: "Períodos ocupados e bloqueados", params: "start, end, property_id" },
+  { method: "GET", path: "/reservations", scope: "reservations:read", what: "Reservas", params: "status, from, to, limit, offset, property_id" },
+  { method: "GET", path: "/cleanings", scope: "cleanings:read", what: "Limpezas", params: "from, to, status, property_id" },
+  { method: "GET", path: "/blocks", scope: "calendar:read", what: "Bloqueios do calendário, com o id de cada um", params: "start, end, property_id" },
+  { method: "POST", path: "/blocks", scope: "calendar:write", what: "Bloqueia datas de um imóvel", params: "property_id, start, end, note" },
+  { method: "PATCH", path: "/blocks/{id}", scope: "calendar:write", what: "Altera o período ou o motivo do bloqueio", params: "start, end, note" },
+  { method: "DELETE", path: "/blocks/{id}", scope: "calendar:write", what: "Libera as datas do bloqueio", params: "nenhum" },
 ];
 
+const READ_SCOPES = API_SCOPES.filter((s) => !isWriteScope(s));
+const WRITE_SCOPES = API_SCOPES.filter(isWriteScope);
+
 /**
- * Janela "API do ConciergeIA" (17/12/2026): o titular gera chaves para outros sistemas LEREM os dados da conta,
- * marcando o que cada chave pode ver (permissões e imóveis). A chave inteira aparece uma única vez, nesta
+ * Janela "API do ConciergeIA" (17/12/2026): o titular gera chaves para outros sistemas lerem e, quando marcado,
+ * alterarem os dados da PRÓPRIA conta (permissões e imóveis por chave). A chave inteira aparece uma única vez, nesta
  * janela, e nunca é guardada no navegador.
  */
 export function ApiKeysPanel({
@@ -212,7 +219,7 @@ export function ApiKeysPanel({
           <fieldset className="grid min-w-0 gap-1.5">
             <legend className="mb-1.5 text-[12px] text-muted-foreground">O que a chave pode ler</legend>
             <div className="overflow-hidden rounded-[12px] border border-border bg-[var(--card-surface)]">
-              {API_SCOPES.map((s, i) => (
+              {READ_SCOPES.map((s, i) => (
                 <label key={s} className={cn("flex min-w-0 cursor-pointer items-center gap-2.5 px-3 py-2.5", i > 0 && "border-t border-border/60")}>
                   <Checkbox checked={scopes.includes(s)} onCheckedChange={() => toggleScope(s)} />
                   <span className="min-w-0">
@@ -223,6 +230,21 @@ export function ApiKeysPanel({
               ))}
             </div>
             {financeAlone && <p className="text-[11.5px] leading-[1.4] text-destructive">Valores só valem junto com Reservas ou Limpezas.</p>}
+          </fieldset>
+          <fieldset className="grid min-w-0 gap-1.5">
+            <legend className="mb-1.5 text-[12px] text-muted-foreground">O que a chave pode alterar</legend>
+            <div className="overflow-hidden rounded-[12px] border border-border bg-[var(--card-surface)]">
+              {WRITE_SCOPES.map((s, i) => (
+                <label key={s} className={cn("flex min-w-0 cursor-pointer items-center gap-2.5 px-3 py-2.5", i > 0 && "border-t border-border/60")}>
+                  <Checkbox checked={scopes.includes(s)} onCheckedChange={() => toggleScope(s)} />
+                  <span className="min-w-0">
+                    <span className="block text-[12.5px] font-semibold leading-[17px] text-foreground">{API_SCOPE_LABELS[s].title}</span>
+                    <span className="block text-[11px] leading-[15px] text-muted-foreground">{API_SCOPE_LABELS[s].hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p className="text-[11.5px] leading-[1.4] text-muted-foreground">Marque só para sistemas de confiança: a chave age na sua conta, nos imóveis marcados.</p>
           </fieldset>
 
           <fieldset className="grid min-w-0 gap-1.5">
@@ -320,21 +342,24 @@ export function ApiKeysPanel({
               <div className="min-w-0 rounded-[10px] border border-border bg-[color-mix(in_oklab,var(--card),var(--background)_55%)] px-3 py-2.5 font-mono text-[11.5px] leading-[1.5] break-all">
                 Authorization: Bearer SUA_CHAVE
               </div>
+              <span className="text-[11px] leading-[1.4] text-muted-foreground">Também aceita o cabeçalho X-API-Key: SUA_CHAVE. A chave tem 73 caracteres.</span>
             </div>
             <div className="overflow-hidden rounded-[12px] border border-border bg-[var(--card-surface)]">
               {ENDPOINTS.map((e, i) => (
-                <div key={e.path} data-clip-row className={cn("min-w-0 px-3 py-2.5", i > 0 && "border-t border-border/60")}>
+                <div key={`${e.method} ${e.path}`} data-clip-row className={cn("min-w-0 px-3 py-2.5", i > 0 && "border-t border-border/60")}>
                   <div className="flex min-w-0 items-center justify-between gap-2">
-                    <span className="min-w-0 truncate font-mono text-[12px] font-semibold text-foreground">GET {e.path}</span>
+                    <span className="min-w-0 truncate font-mono text-[12px] font-semibold text-foreground">
+                      {e.method} {e.path}
+                    </span>
                     <StatusTag tone="neutral">{API_SCOPE_LABELS[e.scope].title}</StatusTag>
                   </div>
                   <div className="mt-0.5 text-[11.5px] leading-[1.4] text-muted-foreground">{e.what}</div>
-                  <div className="mt-0.5 break-words text-[11px] leading-[1.4] text-muted-foreground">Filtros: {e.params}</div>
+                  <div className="mt-0.5 break-words text-[11px] leading-[1.4] text-muted-foreground">Campos: {e.params}</div>
                 </div>
               ))}
             </div>
             <p className="rounded-[10px] border border-border bg-[var(--card-surface)] px-3 py-2.5 text-[11.5px] leading-[1.45] text-foreground/85">
-              A API só lê. Nenhuma chave altera dados, e senhas de porta, portão e Wi-Fi nunca saem por ela. Limite de 120 chamadas por minuto por chave.
+              Cada chave só lê e altera o que foi marcado nela, dentro da sua conta. Bloqueios seguem as regras da tela: só no Modo Full e nunca por cima de reserva. Senhas de porta, portão e Wi-Fi nunca saem pela API. Limite de 120 chamadas por minuto por chave.
             </p>
           </div>
         ) : list.isLoading ? (
@@ -347,7 +372,7 @@ export function ApiKeysPanel({
           </p>
         ) : keys.length === 0 ? (
           <p className="rounded-[10px] border border-border bg-[var(--card-surface)] px-3 py-2.5 text-[12px] leading-[1.45] text-foreground/85">
-            Nenhuma chave criada. Toque em <b className="font-semibold text-foreground">Nova Chave</b> para liberar a leitura a outro sistema.
+            Nenhuma chave criada. Toque em <b className="font-semibold text-foreground">Nova Chave</b> para liberar o acesso a outro sistema.
           </p>
         ) : (
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">

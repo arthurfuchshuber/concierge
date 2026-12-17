@@ -9,10 +9,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const audit = vi.hoisted(() => ({ write: vi.fn(async () => true) }));
 vi.mock("@/lib/audit-log.server", () => ({ writeAuditLog: audit.write }));
+const blocks = vi.hoisted(() => ({
+  mode: "full" as "full" | "light",
+  create: vi.fn(async (_i: Record<string, unknown>) => ({ id: "r2", merged: false, ariQueued: true })),
+  update: vi.fn(async (i: Record<string, unknown>) => ({ id: String(i["id"]), merged: false, ariQueued: true })),
+  remove: vi.fn(async (_i: Record<string, unknown>) => ({ ariQueued: true })),
+}));
+vi.mock("@/lib/manual-blocks.server", () => ({ createManualBlock: blocks.create, updateManualBlock: blocks.update, removeManualBlock: blocks.remove }));
+vi.mock("@/lib/channex-mode.server", () => ({ getAccountMode: async () => ({ mode: blocks.mode }) }));
 
 import { __resetPublicRateForTests } from "@/lib/public-rate-limit.server";
 import { API_FAILED_AUTH_PER_IP, API_RATE_PER_KEY, authenticateApiRequest, type ApiDb } from "../auth.server";
-import { apiReadHandlers } from "../handler.server";
+import { apiHandlers, apiReadHandlers } from "../handler.server";
+import { createBlock, noteField, readBlocks, removeBlock, updateBlock } from "../write.server";
 import { bearerApiKey, generateApiKey, hashApiKey, isWellFormedApiKey, visiblePrefix } from "../key-format";
 import {
   FORBIDDEN_PROPERTY_COLUMNS,
@@ -114,6 +123,10 @@ const req = (key: string | null, path = "/api/public/v1/properties", ip = "1.1.1
 beforeEach(() => {
   __resetPublicRateForTests();
   audit.write.mockClear();
+  blocks.mode = "full";
+  blocks.create.mockClear();
+  blocks.update.mockClear();
+  blocks.remove.mockClear();
 });
 
 describe("formato da chave", () => {
@@ -128,10 +141,24 @@ describe("formato da chave", () => {
     expect(visiblePrefix(a).length).toBeLessThan(20);
   });
 
-  it("só aceita Bearer com chave bem formada", () => {
+  it("aceita a chave nos formatos que as ferramentas mandam, e só chave bem formada", () => {
     const k = generateApiKey();
-    expect(bearerApiKey(`Bearer ${k}`)).toBe(k);
-    for (const bad of [null, "", k, `Basic ${k}`, "Bearer abc", "Bearer cia_live_xyz", `Bearer ${k}0`]) expect(bearerApiKey(bad)).toBeNull();
+    for (const ok of [`Bearer ${k}`, `bearer   ${k}`, k, `  ${k}  `, `Bearer "${k}"`, `'${k}'`]) expect(bearerApiKey(ok)).toBe(k);
+    expect(bearerApiKey(null, k)).toBe(k);
+    expect(bearerApiKey("", ` "${k}" `)).toBe(k);
+    for (const bad of [null, "", `Basic ${k}`, "Bearer abc", "Bearer cia_live_xyz", `Bearer ${k}0`, k.slice(0, 15), `Bearer ${k} extra`]) {
+      expect(bearerApiKey(bad)).toBeNull();
+    }
+    // Cabeçalho Authorization presente e errado nunca cai para o X-API-Key.
+    expect(bearerApiKey("Bearer errada", k)).toBeNull();
+    expect(bearerApiKey(null, "cia_live_a1e01f")).toBeNull();
+  });
+
+  it("X-API-Key identifica a chave como o Bearer", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key);
+    const res = await authenticateApiRequest(new Request("https://x/api/public/v1/properties", { headers: { "X-API-Key": key } }), "properties:read", db);
+    expect(res.ok && res.caller.ownerId).toBe(OWNER);
   });
 
   it("escopo desconhecido nunca vira permissão", () => {
@@ -306,6 +333,146 @@ describe("leituras", () => {
   });
 });
 
+describe("escrita: bloqueios do calendário", () => {
+  const WRITE = ["calendar:read", "calendar:write"];
+  const routes = (db: ApiDb) => ({
+    list: apiHandlers(
+      {
+        GET: { scope: "calendar:read", run: async ({ db: d, propertyIds }) => ({ data: await readBlocks(d, propertyIds, { start: "2026-12-01", end: "2026-12-31" }) }) },
+        POST: {
+          scope: "calendar:write",
+          status: 201,
+          run: async ({ db: d, caller, propertyIds, body }) => ({
+            data: await createBlock(d, caller, propertyIds, { propertyId: String(body["property_id"]), start: String(body["start"]), end: String(body["end"]), note: noteField(body["note"]) }),
+          }),
+        },
+      },
+      async () => db,
+    ),
+    item: apiHandlers(
+      {
+        PATCH: { scope: "calendar:write", run: async ({ db: d, caller, propertyIds, body, pathParams }) => ({ data: await updateBlock(d, caller, propertyIds, pathParams["id"]!, { end: String(body["end"]) }) }) },
+        DELETE: { scope: "calendar:write", run: async ({ db: d, caller, propertyIds, pathParams }) => ({ data: await removeBlock(d, caller, propertyIds, pathParams["id"]!) }) },
+      },
+      async () => db,
+    ),
+  });
+  const send = (key: string, method: string, body?: unknown) =>
+    new Request("https://x/api/public/v1/blocks", {
+      method,
+      headers: { Authorization: `Bearer ${key}`, "cf-connecting-ip": "1.1.1.1" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+  it("chave só de leitura não bloqueia, não altera e não libera", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key);
+    const r = routes(db);
+    expect((await r.list.POST({ request: send(key, "POST", { property_id: P1, start: "2026-12-20", end: "2026-12-22" }) })).status).toBe(403);
+    expect((await r.item.PATCH({ request: send(key, "PATCH", { end: "2026-12-14" }), params: { id: "r2" } })).status).toBe(403);
+    expect((await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "r2" } })).status).toBe(403);
+    expect(blocks.create).not.toHaveBeenCalled();
+    expect(blocks.update).not.toHaveBeenCalled();
+    expect(blocks.remove).not.toHaveBeenCalled();
+    expect(audit.write).toHaveBeenCalledWith("public-api", expect.objectContaining({ action: "api.write.denied" }));
+  });
+
+  it("cria o bloqueio pela mesma função da tela, na conta da chave, e registra quem fez", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const res = await routes(db).list.POST({ request: send(key, "POST", { property_id: P2, start: "2026-12-11", end: "2026-12-12", note: "Reforma" }) });
+    expect(res.status).toBe(201);
+    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    expect(blocks.create).toHaveBeenCalledWith({ propertyId: P2, from: "2026-12-11", to: "2026-12-12", note: "Reforma", userId: OWNER, push: false });
+    expect(((await res.json()) as { data: { id: string; property_id: string } }).data).toMatchObject({ id: "r2", property_id: P2, start: "2026-12-11", end: "2026-12-12" });
+    expect(audit.write).toHaveBeenCalledWith(
+      "public-api",
+      expect.objectContaining({ action: "manual_block_create", user_id: OWNER, metadata: expect.objectContaining({ via: "api_key", key_id: "key-1" }) }),
+    );
+    expect(JSON.stringify(audit.write.mock.calls)).not.toContain(key);
+  });
+
+  it("imóvel de outra conta, arquivado ou fora da chave nunca é bloqueado", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE, property_ids: [P1, P_OTHER] });
+    const r = routes(db);
+    for (const id of [P2, P_OTHER, P_ARCHIVED]) {
+      const res = await r.list.POST({ request: send(key, "POST", { property_id: id, start: "2026-12-20", end: "2026-12-22" }) });
+      expect(res.status).toBe(404);
+    }
+    // r2 é bloqueio do imóvel P2, que esta chave não alcança: mesma resposta de um id inexistente.
+    const a = await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "r2" } });
+    const b = await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "nao-existe" } });
+    expect([a.status, await a.text()]).toEqual([404, await b.text()]);
+    expect(blocks.create).not.toHaveBeenCalled();
+    expect(blocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("reserva de hóspede nunca é alterada nem liberada como se fosse bloqueio", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const r = routes(db);
+    expect((await r.item.PATCH({ request: send(key, "PATCH", { end: "2026-12-20" }), params: { id: "r1" } })).status).toBe(404);
+    expect((await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "r1" } })).status).toBe(404);
+    expect(blocks.update).not.toHaveBeenCalled();
+    expect(blocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("altera e libera só o bloqueio do próprio imóvel", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const r = routes(db);
+    expect((await r.item.PATCH({ request: send(key, "PATCH", { end: "2026-12-14" }), params: { id: "r2" } })).status).toBe(200);
+    expect(blocks.update).toHaveBeenCalledWith({ id: "r2", propertyId: P2, from: "2026-12-11", to: "2026-12-14", note: null, userId: OWNER, push: false });
+    const del = await r.item.DELETE({ request: send(key, "DELETE"), params: { id: "r2" } });
+    expect(await del.json()).toEqual({ data: { id: "r2", released: true } });
+    expect(blocks.remove).toHaveBeenCalledWith({ id: "r2", propertyId: P2, userId: OWNER, push: false });
+  });
+
+  it("conta no Modo Leve e data com reserva respondem 422 com o motivo; falha interna não vaza", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const r = routes(db);
+    const body = { property_id: P1, start: "2026-12-20", end: "2026-12-22" };
+    blocks.mode = "light";
+    const light = await r.list.POST({ request: send(key, "POST", body) });
+    expect(light.status).toBe(422);
+    expect(blocks.create).not.toHaveBeenCalled();
+    blocks.mode = "full";
+    blocks.create.mockRejectedValueOnce(new Error("Não é possível bloquear — O dia 20/12 já tem reserva ativa."));
+    const clash = await r.list.POST({ request: send(key, "POST", body) });
+    expect([clash.status, ((await clash.json()) as { error: { message: string } }).error.message]).toEqual([422, "Não é possível bloquear — O dia 20/12 já tem reserva ativa."]);
+    blocks.create.mockRejectedValueOnce(new Error("Escolha uma data a partir de hoje."));
+    expect((await r.list.POST({ request: send(key, "POST", body) })).status).toBe(422);
+    blocks.create.mockRejectedValueOnce(new Error("Cannot read properties of undefined (reading 'id')"));
+    expect((await r.list.POST({ request: send(key, "POST", body) })).status).toBe(500);
+    blocks.create.mockRejectedValueOnce(new Error('relation "property_reservations" violates check constraint'));
+    const boom = await r.list.POST({ request: send(key, "POST", body) });
+    expect(boom.status).toBe(500);
+    expect(await boom.text()).not.toContain("constraint");
+  });
+
+  it("corpo inválido responde 400 e método não declarado responde 405", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key, { scopes: WRITE });
+    const r = routes(db);
+    const bad = new Request("https://x/api/public/v1/blocks", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: "{nao json" });
+    expect((await r.list.POST({ request: bad })).status).toBe(400);
+    expect((await r.list.POST({ request: send(key, "POST", [1, 2]) })).status).toBe(400);
+    expect(() => noteField("x".repeat(201))).toThrow();
+    expect((await r.list.DELETE({ request: send(key, "DELETE") })).status).toBe(405);
+    expect((await r.item.GET({ request: send(key, "GET"), params: { id: "r2" } })).status).toBe(405);
+    expect((await r.item.PUT({ request: send(key, "PUT", {}), params: { id: "r2" } })).status).toBe(405);
+  });
+
+  it("lista os bloqueios manuais com o id, sem reservas de hóspede", async () => {
+    const key = generateApiKey();
+    const { db } = await seed(key);
+    const res = await routes(db).list.GET({ request: send(key, "GET") });
+    expect(await res.json()).toEqual({ data: [{ id: "r2", property_id: P2, start: "2026-12-11", end: "2026-12-12", note: null }] });
+  });
+});
+
 describe("travas de arquitetura", () => {
   const dir = join(process.cwd(), "src/lib/public-api");
   const sources = readdirSync(dir).filter((f) => f.endsWith(".ts")).map((f) => [f, readFileSync(join(dir, f), "utf8")] as const);
@@ -327,13 +494,22 @@ describe("travas de arquitetura", () => {
     expect(auth).toContain("last_used_at");
   });
 
-  it("toda rota v1 passa pela casca única e só declara GET por ela", () => {
+  it("toda rota v1 passa pela casca única; escrita só nas rotas de bloqueio e com escopo de escrita", () => {
     const routes = readdirSync(join(process.cwd(), "src/routes/api/public")).filter((f) => f.startsWith("v1."));
-    expect(routes.sort()).toEqual(["v1.calendar.ts", "v1.cleanings.ts", "v1.properties.ts", "v1.reservations.ts"]);
+    expect(routes.sort()).toEqual(["v1.blocks.$id.ts", "v1.blocks.ts", "v1.calendar.ts", "v1.cleanings.ts", "v1.properties.ts", "v1.reservations.ts"]);
     for (const f of routes) {
       const code = readFileSync(join(process.cwd(), "src/routes/api/public", f), "utf8");
-      expect(code, f).toContain("handlers: apiReadHandlers(");
+      expect(code, f).toMatch(/handlers: api(Read)?Handlers\(/);
       expect(code, f).not.toContain("supabaseAdmin");
+      const writes = /\b(POST|PATCH|DELETE): \{/.test(code);
+      expect(writes, f).toBe(f.startsWith("v1.blocks"));
+      for (const m of code.matchAll(/\b(POST|PATCH|DELETE): \{\s*scope: "([^"]+)"/g)) expect(m[2], f).toMatch(/:write$/);
     }
+  });
+
+  it("as escritas não gravam por conta própria: só chamam as funções de bloqueio da tela", () => {
+    const write = sources.find(([n]) => n === "write.server.ts")![1];
+    expect(write).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/);
+    expect(write).toContain('import("@/lib/manual-blocks.server")');
   });
 });

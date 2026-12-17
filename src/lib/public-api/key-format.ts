@@ -33,10 +33,20 @@ export function visiblePrefix(key: string): string {
   return key.slice(0, API_KEY_VISIBLE_CHARS);
 }
 
-/** Lê `Authorization: Bearer <chave>`; qualquer outro formato devolve `null`. */
-export function bearerApiKey(header: string | null | undefined): string | null {
-  if (typeof header !== "string") return null;
-  const m = /^Bearer\s+(\S+)$/i.exec(header.trim());
-  const key = m?.[1];
+/** Tira espaços e aspas que sobram quando a chave é colada em outra ferramenta. */
+function cleanKey(raw: string): string | null {
+  const key = raw.trim().replace(/^["'`]+|["'`]+$/g, "").trim();
   return isWellFormedApiKey(key) ? key : null;
+}
+
+/**
+ * Lê a chave do pedido. Aceita `Authorization: Bearer <chave>`, `Authorization: <chave>` e `X-API-Key: <chave>`
+ * (cada ferramenta de integração manda de um jeito). A chave em si continua exata: prefixo + 64 dígitos.
+ */
+export function bearerApiKey(header: string | null | undefined, apiKeyHeader?: string | null): string | null {
+  if (typeof header === "string" && header.trim()) {
+    const m = /^Bearer\s+(.+)$/i.exec(header.trim());
+    return cleanKey(m?.[1] ?? header);
+  }
+  return typeof apiKeyHeader === "string" ? cleanKey(apiKeyHeader) : null;
 }

@@ -88,6 +88,7 @@ import { Route as ApiPublicCronRefreshCityNewsRouteImport } from './routes/api/p
 import { Route as ApiPublicCronRefreshRecommendationsRouteImport } from './routes/api/public/cron.refresh-recommendations'
 import { Route as ApiPublicCronReindexSystemKnowledgeRouteImport } from './routes/api/public/cron.reindex-system-knowledge'
 import { Route as ApiPublicIaTurnoRouteImport } from './routes/api/public/ia.turno'
+import { Route as ApiPublicV1BlocksRouteImport } from './routes/api/public/v1.blocks'
 import { Route as ApiPublicV1CalendarRouteImport } from './routes/api/public/v1.calendar'
 import { Route as ApiPublicV1CleaningsRouteImport } from './routes/api/public/v1.cleanings'
 import { Route as ApiPublicV1PropertiesRouteImport } from './routes/api/public/v1.properties'
@@ -99,6 +100,7 @@ import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/publi
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
+import { Route as ApiPublicV1BlocksIdRouteImport } from './routes/api/public/v1.blocks.$id'
 import { Route as ApiPublicWebhooksFiscalConnectionIdSecretRouteImport } from './routes/api/public/webhooks.fiscal.$connectionId.$secret'
 
 const IndexRoute = IndexRouteImport.update({
@@ -539,6 +541,11 @@ const ApiPublicIaTurnoRoute = ApiPublicIaTurnoRouteImport.update({
   path: '/api/public/ia/turno',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1BlocksRoute = ApiPublicV1BlocksRouteImport.update({
+  id: '/api/public/v1/blocks',
+  path: '/api/public/v1/blocks',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1CalendarRoute = ApiPublicV1CalendarRouteImport.update({
   id: '/api/public/v1/calendar',
   path: '/api/public/v1/calendar',
@@ -596,6 +603,11 @@ const LovableEmailTransactionalPreviewRoute =
     path: '/lovable/email/transactional/preview',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1BlocksIdRoute = ApiPublicV1BlocksIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiPublicV1BlocksRoute,
+} as any)
 const ApiPublicWebhooksFiscalConnectionIdSecretRoute =
   ApiPublicWebhooksFiscalConnectionIdSecretRouteImport.update({
     id: '/api/public/webhooks/fiscal/$connectionId/$secret',
@@ -680,6 +692,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/blocks': typeof ApiPublicV1BlocksRouteWithChildren
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
   '/api/public/v1/cleanings': typeof ApiPublicV1CleaningsRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRoute
@@ -693,6 +706,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/dashboard/': typeof AuthenticatedAdminDashboardIndexRoute
   '/admin/recomendacoes-sigma/': typeof AuthenticatedAdminRecomendacoesSigmaIndexRoute
+  '/api/public/v1/blocks/$id': typeof ApiPublicV1BlocksIdRoute
   '/api/public/webhooks/fiscal/$connectionId/$secret': typeof ApiPublicWebhooksFiscalConnectionIdSecretRoute
 }
 export interface FileRoutesByTo {
@@ -769,6 +783,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/blocks': typeof ApiPublicV1BlocksRouteWithChildren
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
   '/api/public/v1/cleanings': typeof ApiPublicV1CleaningsRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRoute
@@ -782,6 +797,7 @@ export interface FileRoutesByTo {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/admin/dashboard': typeof AuthenticatedAdminDashboardIndexRoute
   '/admin/recomendacoes-sigma': typeof AuthenticatedAdminRecomendacoesSigmaIndexRoute
+  '/api/public/v1/blocks/$id': typeof ApiPublicV1BlocksIdRoute
   '/api/public/webhooks/fiscal/$connectionId/$secret': typeof ApiPublicWebhooksFiscalConnectionIdSecretRoute
 }
 export interface FileRoutesById {
@@ -863,6 +879,7 @@ export interface FileRoutesById {
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/blocks': typeof ApiPublicV1BlocksRouteWithChildren
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
   '/api/public/v1/cleanings': typeof ApiPublicV1CleaningsRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRoute
@@ -876,6 +893,7 @@ export interface FileRoutesById {
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/admin/dashboard/': typeof AuthenticatedAdminDashboardIndexRoute
   '/_authenticated/admin/recomendacoes-sigma/': typeof AuthenticatedAdminRecomendacoesSigmaIndexRoute
+  '/api/public/v1/blocks/$id': typeof ApiPublicV1BlocksIdRoute
   '/api/public/webhooks/fiscal/$connectionId/$secret': typeof ApiPublicWebhooksFiscalConnectionIdSecretRoute
 }
 export interface FileRouteTypes {
@@ -957,6 +975,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
+    | '/api/public/v1/blocks'
     | '/api/public/v1/calendar'
     | '/api/public/v1/cleanings'
     | '/api/public/v1/properties'
@@ -970,6 +989,7 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/admin/dashboard/'
     | '/admin/recomendacoes-sigma/'
+    | '/api/public/v1/blocks/$id'
     | '/api/public/webhooks/fiscal/$connectionId/$secret'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1046,6 +1066,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
+    | '/api/public/v1/blocks'
     | '/api/public/v1/calendar'
     | '/api/public/v1/cleanings'
     | '/api/public/v1/properties'
@@ -1059,6 +1080,7 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/admin/dashboard'
     | '/admin/recomendacoes-sigma'
+    | '/api/public/v1/blocks/$id'
     | '/api/public/webhooks/fiscal/$connectionId/$secret'
   id:
     | '__root__'
@@ -1139,6 +1161,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
+    | '/api/public/v1/blocks'
     | '/api/public/v1/calendar'
     | '/api/public/v1/cleanings'
     | '/api/public/v1/properties'
@@ -1152,6 +1175,7 @@ export interface FileRouteTypes {
     | '/lovable/email/transactional/preview'
     | '/_authenticated/admin/dashboard/'
     | '/_authenticated/admin/recomendacoes-sigma/'
+    | '/api/public/v1/blocks/$id'
     | '/api/public/webhooks/fiscal/$connectionId/$secret'
   fileRoutesById: FileRoutesById
 }
@@ -1207,6 +1231,7 @@ export interface RootRouteChildren {
   ApiPublicCronRefreshRecommendationsRoute: typeof ApiPublicCronRefreshRecommendationsRoute
   ApiPublicCronReindexSystemKnowledgeRoute: typeof ApiPublicCronReindexSystemKnowledgeRoute
   ApiPublicIaTurnoRoute: typeof ApiPublicIaTurnoRoute
+  ApiPublicV1BlocksRoute: typeof ApiPublicV1BlocksRouteWithChildren
   ApiPublicV1CalendarRoute: typeof ApiPublicV1CalendarRoute
   ApiPublicV1CleaningsRoute: typeof ApiPublicV1CleaningsRoute
   ApiPublicV1PropertiesRoute: typeof ApiPublicV1PropertiesRoute
@@ -1776,6 +1801,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicIaTurnoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/blocks': {
+      id: '/api/public/v1/blocks'
+      path: '/api/public/v1/blocks'
+      fullPath: '/api/public/v1/blocks'
+      preLoaderRoute: typeof ApiPublicV1BlocksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/calendar': {
       id: '/api/public/v1/calendar'
       path: '/api/public/v1/calendar'
@@ -1852,6 +1884,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/lovable/email/transactional/preview'
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/blocks/$id': {
+      id: '/api/public/v1/blocks/$id'
+      path: '/$id'
+      fullPath: '/api/public/v1/blocks/$id'
+      preLoaderRoute: typeof ApiPublicV1BlocksIdRouteImport
+      parentRoute: typeof ApiPublicV1BlocksRoute
     }
     '/api/public/webhooks/fiscal/$connectionId/$secret': {
       id: '/api/public/webhooks/fiscal/$connectionId/$secret'
@@ -1966,6 +2005,17 @@ const GSlugRouteChildren: GSlugRouteChildren = {
 
 const GSlugRouteWithChildren = GSlugRoute._addFileChildren(GSlugRouteChildren)
 
+interface ApiPublicV1BlocksRouteChildren {
+  ApiPublicV1BlocksIdRoute: typeof ApiPublicV1BlocksIdRoute
+}
+
+const ApiPublicV1BlocksRouteChildren: ApiPublicV1BlocksRouteChildren = {
+  ApiPublicV1BlocksIdRoute: ApiPublicV1BlocksIdRoute,
+}
+
+const ApiPublicV1BlocksRouteWithChildren =
+  ApiPublicV1BlocksRoute._addFileChildren(ApiPublicV1BlocksRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -2023,6 +2073,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronReindexSystemKnowledgeRoute:
     ApiPublicCronReindexSystemKnowledgeRoute,
   ApiPublicIaTurnoRoute: ApiPublicIaTurnoRoute,
+  ApiPublicV1BlocksRoute: ApiPublicV1BlocksRouteWithChildren,
   ApiPublicV1CalendarRoute: ApiPublicV1CalendarRoute,
   ApiPublicV1CleaningsRoute: ApiPublicV1CleaningsRoute,
   ApiPublicV1PropertiesRoute: ApiPublicV1PropertiesRoute,

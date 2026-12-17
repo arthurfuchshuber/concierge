@@ -121,12 +121,12 @@ const INTEGRATIONS: IntegrationConfig[] = [
   {
     key: "api_leitura",
     nome: "API do ConciergeIA",
-    descricao: "Gere chaves para outros sistemas lerem os dados que você liberar.",
+    descricao: "Gere chaves para outros sistemas lerem e alterarem o que você liberar.",
     subtitulo: "Acesso para parceiros",
     categoria: "Operação",
     icon: KeyRound,
     detalhe:
-      "Crie chaves de acesso somente leitura, escolhendo o que cada uma pode ver (imóveis, calendário, reservas, limpezas e valores) e em quais imóveis.",
+      "Crie chaves de acesso escolhendo o que cada uma pode ler (imóveis, calendário, reservas, limpezas e valores), o que pode alterar (bloqueio de datas) e em quais imóveis.",
   },
 ];
 

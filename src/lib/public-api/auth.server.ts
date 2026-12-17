@@ -1,7 +1,7 @@
 /**
- * AUTENTICAÇÃO DA API DE LEITURA v1 (17/12/2026).
+ * AUTENTICAÇÃO DA API v1 (17/12/2026).
  *
- * Ordem, fechada na primeira falha: limite por IP → chave bem formada no `Authorization: Bearer` → resumo
+ * Ordem, fechada na primeira falha: limite por IP → chave bem formada (`Authorization: Bearer`, `Authorization` puro ou `X-API-Key`) → resumo
  * SHA-256 encontrado em `account_api_keys` → não revogada → não vencida → limite por chave → escopo pedido.
  * Toda falha de identidade responde o MESMO 401 (chave inexistente, revogada, vencida ou mal formada), para
  * que uma varredura não descubra quais chaves existem. Falta de escopo responde 403.
@@ -10,7 +10,7 @@
  */
 import { allowPublicRate, clientIpFrom } from "@/lib/public-rate-limit.server";
 import { bearerApiKey, hashApiKey } from "./key-format";
-import { isApiScope, type ApiScope } from "./scopes";
+import { isApiScope, isWriteScope, type ApiScope } from "./scopes";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ApiDb = { from: (table: string) => any };
@@ -71,7 +71,7 @@ export async function authenticateApiRequest(
     return { ok: false, response: unauthorized() };
   };
 
-  const key = bearerApiKey(request.headers.get("authorization"));
+  const key = bearerApiKey(request.headers.get("authorization"), request.headers.get("x-api-key"));
   if (!key) return deny();
 
   const { data, error } = await db
@@ -99,7 +99,7 @@ export async function authenticateApiRequest(
 
   const path = new URL(request.url).pathname;
   if (!scopes.includes(scope)) {
-    await auditApi(caller, "api.read.denied", path, scope);
+    await auditApi(caller, isWriteScope(scope) ? "api.write.denied" : "api.read.denied", path, scope);
     return { ok: false, response: forbiddenScope(scope) };
   }
 
@@ -112,7 +112,7 @@ export async function authenticateApiRequest(
     }
   }
   // Trilha: um registro por chave e rota a cada 15 min (não por chamada, para não inflar a trilha).
-  if (allowPublicRate(`api-v1:audit:${row.id}:${path}`, 1, AUDIT_EVERY_MS)) await auditApi(caller, "api.read", path, scope);
+  if (allowPublicRate(`api-v1:audit:${row.id}:${path}`, 1, AUDIT_EVERY_MS)) await auditApi(caller, isWriteScope(scope) ? "api.write" : "api.read", path, scope);
 
   return { ok: true, caller };
 }

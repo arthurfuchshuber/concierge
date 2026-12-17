@@ -354,12 +354,24 @@ export async function syncListingBasePriceToMinRate(propertyId: string, options:
   }
 }
 
-/** Imóvel do sistema pela propriedade da Channex (só quando o vínculo é único). */
+/**
+ * Imóvel do sistema pela propriedade da Channex (só quando o vínculo é único). Um anúncio gêmeo tem unidade
+ * própria na Channex, que não aparece em `property_listing_raw_data`: ela resolve pelo par ativo em
+ * `channex_twin_links` (17/12/2026: o erro `price_too_low` e o webhook ARI de um gêmeo ficavam sem imóvel).
+ */
 export async function propertyIdByChannexProperty(channexPropertyId: string | null | undefined): Promise<string | null> {
   if (!channexPropertyId) return null;
   const d = await db();
   const { data } = await d.from("property_listing_raw_data").select("property_id").eq("channex_property_id", channexPropertyId);
-  return Array.isArray(data) && data.length === 1 ? String(data[0].property_id) : null;
+  if (Array.isArray(data) && data.length === 1) return String(data[0].property_id);
+  if (Array.isArray(data) && data.length > 1) return null;
+  const { data: twins } = await d
+    .from("channex_twin_links")
+    .select("property_id")
+    .eq("twin_channex_property_id", channexPropertyId)
+    .eq("status", "active");
+  const ids = [...new Set(((twins ?? []) as Array<{ property_id: string | null }>).map((t) => t.property_id).filter(Boolean))];
+  return ids.length === 1 ? String(ids[0]) : null;
 }
 
 /**

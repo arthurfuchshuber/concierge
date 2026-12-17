@@ -416,6 +416,23 @@ describe("Noite de hoje nunca vai ao Airbnb com a tarifa-semente (15/12/2026)", 
   });
 });
 
+describe("Unidade do anúncio gêmeo resolve o imóvel (17/12/2026)", () => {
+  it("unidade que só existe no par ativo de gêmeos devolve o imóvel do par", async () => {
+    const { propertyIdByChannexProperty } = await import("@/lib/channex-pricing-align.server");
+    setup(330, [330]);
+    state.propertyRows = [];
+    state.twins = [{ property_id: "prop-1" }];
+    expect(await propertyIdByChannexProperty("cp-twin")).toBe("prop-1");
+    state.twins = [{ property_id: "prop-1" }, { property_id: "prop-2" }];
+    expect(await propertyIdByChannexProperty("cp-twin")).toBeNull();
+    state.twins = [];
+    expect(await propertyIdByChannexProperty("cp-twin")).toBeNull();
+    state.propertyRows = [{ property_id: "prop-9" }];
+    state.twins = [{ property_id: "prop-1" }];
+    expect(await propertyIdByChannexProperty("cp-main")).toBe("prop-9");
+  });
+});
+
 describe("Anúncio gêmeo acompanha a menor diária do próprio rate plan (15/12/2026)", () => {
   it("alinha o principal e o gêmeo, cada um com as suas diárias", async () => {
     setup(1000, [260, 300]);
