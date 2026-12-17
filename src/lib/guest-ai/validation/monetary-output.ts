@@ -42,6 +42,7 @@ export type MonetaryReport = { ok: boolean; findings: MonetaryRule[] };
 
 const strip = (s: string) =>
   s
+    .normalize("NFKC")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -135,6 +136,37 @@ const WORD_NUM = [
   "mil",
   "milhao",
   "milhoes",
+  // inglês (valor por extenso em outro idioma continua valor)
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+  "twenty",
+  "thirty",
+  "forty",
+  "fifty",
+  "sixty",
+  "seventy",
+  "eighty",
+  "ninety",
+  "hundred",
+  "thousand",
+  "million",
 ];
 const WORD_VAL: Record<string, number> = {
   zero: 0,
