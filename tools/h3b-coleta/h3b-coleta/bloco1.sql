@@ -40,19 +40,21 @@ from (
 ) x
 union all
 select 'Q3', 'Privilégios de tabela por papel',
-       coalesce(jsonb_agg(to_jsonb(x) order by x.tabela, x.papel), '[]'::jsonb)
+       coalesce(jsonb_agg(case when x.rel is null then (to_jsonb(x) - 'rel') || '{"situacao": "tabela_ausente"}'::jsonb
+                               else to_jsonb(x) - 'rel' end order by x.tabela, x.papel), '[]'::jsonb)
 from (
-  select t.tbl as tabela, r.papel,
-         has_table_privilege(r.papel, format('public.%I', t.tbl), 'SELECT')     as sel,
-         has_table_privilege(r.papel, format('public.%I', t.tbl), 'INSERT')     as ins,
-         has_table_privilege(r.papel, format('public.%I', t.tbl), 'UPDATE')     as upd,
-         has_table_privilege(r.papel, format('public.%I', t.tbl), 'DELETE')     as del,
-         has_table_privilege(r.papel, format('public.%I', t.tbl), 'TRUNCATE')   as trunc,
-         has_table_privilege(r.papel, format('public.%I', t.tbl), 'REFERENCES') as refs,
-         has_table_privilege(r.papel, format('public.%I', t.tbl), 'TRIGGER')    as trig
+  select t.tbl as tabela, r.papel, o.rel,
+         case when o.rel is not null then has_table_privilege(r.papel, o.rel, 'SELECT')     end as sel,
+         case when o.rel is not null then has_table_privilege(r.papel, o.rel, 'INSERT')     end as ins,
+         case when o.rel is not null then has_table_privilege(r.papel, o.rel, 'UPDATE')     end as upd,
+         case when o.rel is not null then has_table_privilege(r.papel, o.rel, 'DELETE')     end as del,
+         case when o.rel is not null then has_table_privilege(r.papel, o.rel, 'TRUNCATE')   end as trunc,
+         case when o.rel is not null then has_table_privilege(r.papel, o.rel, 'REFERENCES') end as refs,
+         case when o.rel is not null then has_table_privilege(r.papel, o.rel, 'TRIGGER')    end as trig
   from (values ('guest_arrival_status'), ('guide_access_logs'), ('service_providers'),
                ('property_providers'), ('reservation_events')) as t(tbl)
   cross join (values ('anon'), ('authenticated'), ('service_role')) as r(papel)
+  cross join lateral (select to_regclass(format('public.%I', t.tbl)) as rel) o
 ) x
 union all
 select 'Q4', 'Privilégios por coluna de authenticated',

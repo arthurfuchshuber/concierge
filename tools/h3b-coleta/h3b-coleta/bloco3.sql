@@ -87,16 +87,20 @@ b0 as (
   select u.consulta as id, u.consulta, u.descricao, u.resultado
   from (
   select 'Q10' as consulta, 'Eventos de reserva dos últimos 30 dias por tipo e autoria' as descricao,
-         coalesce(jsonb_agg(to_jsonb(x) order by x.kind, x.sem_autor), '[]'::jsonb) as resultado
+         case when to_regclass('public.reservation_events') is null
+              then jsonb_build_array(jsonb_build_object('situacao', 'tabela_ausente', 'tabela', 'public.reservation_events'))
+              else convert_from(decode((xpath('/row/j/text()', query_to_xml($r91$select encode(convert_to((coalesce(jsonb_agg(to_jsonb(x) order by x.kind, x.sem_autor), '[]'::jsonb))::text, 'UTF8'), 'base64') as j
   from (
     select kind, (actor_id is null) as sem_autor, count(*) as eventos, max(created_at) as ultimo
     from public.reservation_events
     where created_at >= now() - interval '30 days'
     group by 1, 2
-  ) x
+  ) x$r91$, false, true, '')))[1]::text, 'base64'), 'UTF8')::jsonb end as resultado
   union all
   select 'Q10b', 'Eventos de atores que não são gestão hoje (30 dias), por categoria do ator',
-         coalesce(jsonb_agg(to_jsonb(x) order by x.eventos desc, x.kind), '[]'::jsonb)
+         case when to_regclass('public.reservation_events') is null
+              then jsonb_build_array(jsonb_build_object('situacao', 'tabela_ausente', 'tabela', 'public.reservation_events'))
+              else convert_from(decode((xpath('/row/j/text()', query_to_xml($r91$select encode(convert_to((coalesce(jsonb_agg(to_jsonb(x) order by x.eventos desc, x.kind), '[]'::jsonb))::text, 'UTF8'), 'base64') as j
   from (
     select e.kind,
            e.detail ->> 'side' as lado,
@@ -122,7 +126,7 @@ b0 as (
       and e.actor_id <> p.owner_id
       and not (coalesce(am.status::text, '') = 'active' and coalesce(mp.granted, false))
     group by 1, 2, 3, 4, 5, 6
-  ) x
+  ) x$r91$, false, true, '')))[1]::text, 'base64'), 'UTF8')::jsonb end
   union all
   select 'Q11', 'Quem tem operation_edit: titulares (implícito) e membros por situação da concessão',
          coalesce(jsonb_agg(to_jsonb(x) order by x.ordem, x.papel), '[]'::jsonb)
