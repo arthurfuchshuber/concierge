@@ -381,3 +381,14 @@ describe("Nome e gênero do hóspede no contexto (11/11/2026)", () => {
     expect(seen).toContain("Karen Exemplo");
   });
 });
+
+describe("M7.5.7.4 GUEST-UX-REPETITION · R01 chegada já informada chega ao modelo como fato", () => {
+  it("ctx:card_entrada leva a previsão de horário e quem informou (base para não perguntar de novo)", () => {
+    const stay = { reservationId: "r1", phase: "pre_stay" as const, status: "confirmed", checkInAt: "2026-11-04T18:00:00.000Z", checkOutAt: "2026-11-07T14:00:00.000Z", timezone: "America/Sao_Paulo" };
+    const card = { kind: "checkin", status: "pending", time: "21:30", date: "2026-11-04", source: "guest", lateCheckout: null };
+    const out = prompt(compose({ stay: { ...stay, cards: [card] } } as Parameters<typeof conversationContext>[0]));
+    const d = JSON.parse(block(out.prompt.messages[0]!.content, CONTEXT_TAG));
+    const f = d.fatos.find((x: { id: string }) => x.id === "ctx:card_entrada");
+    expect(f.valor).toMatchObject({ previsao_horario: "21:30", previsao_data: "2026-11-04", previsao_informada_por: "guest" });
+  });
+});

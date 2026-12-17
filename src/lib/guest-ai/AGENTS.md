@@ -606,3 +606,15 @@ normal; expirada = conversa normal. Não é resolver aumentando a janela (pedido
 - `buildOccupancy` agrupa linhas por `entrada|saida|status`; o grupo só ganha `ownGuest` se TODAS as linhas forem reservas confirmadas comprovadas do mesmo hóspede (`sameGuestReservationIds`). Grupo misto ou sem prova = sem marca (fail-closed). `sameGuest` (encadeada) exige `ownGuest`.
 - `ctx:calendario_ocupacao`: tipo `outra_reserva_do_mesmo_hospede` (dele, não colada); `datas_citadas[].noite_do_proprio_hospede` só quando todas as faixas que cobrem a noite são encadeadas. A noite continua `ocupada`; nada vira disponível.
 - Oráculo: `__tests__/m7573-titularidade-calendario.test.ts` (S01–S23; S14 = suíte existente sem mudança de expectativa).
+
+## M7.5.7.4 · GUEST-UX-REPETITION (17/12/2026, contrato sem mudança de comportamento)
+
+Consolida mecanismos que já existem; não cria regra nova nem frase pronta, e vale só para a Guest AI.
+- **Consultar antes de perguntar e reutilizar**: o prompt manda perguntar só o indispensável e nunca o que o contexto ou o histórico já respondem. Fatos que dispensam pergunta: `ctx:card_entrada`/`ctx:card_saida` (previsão e quem informou), `ctx:consulta_periodo`/`ctx:consulta_hospedes`, perfil do hóspede recorrente, `<ja_enviadas_apos_a_atual>`.
+- **Esclarecer só em conflito**: pedir esclarecimento quando a informação for conflitante, ambígua ou insuficiente ("se não der para saber, pergunte").
+- **Isolamento de reserva**: atende só a reserva desta conversa; outra reserva é contexto, nunca autoridade (subtema 1).
+- **Continuidade**: pendência com validade retoma o assunto sem repetir saudação, nome e pergunta (M7.5.4); a conversa da reserva emendada entra no contexto (subtema 1).
+- **Cumprimento e fecho**: cumprimenta quando o hóspede cumprimenta ou há retomada; em conversa ativa, sem saudação nova a cada turno; sem bordões de fecho (persona `no_support_catchphrases`).
+- **Não é repetição indevida**: pergunta-chave de diagnóstico em etapas; cortesia em outro dia ou contexto; pergunta para resolver conflito ou ambiguidade; assunto novo; retomada legítima após interrupção.
+- Oráculo de regressão: `prompt-principios.test.ts` (bloco M7.5.7.4, três superfícies) e `b21-composer.test.ts` (R01, previsão no `ctx:card_entrada`); cobertura existente: `m75-pendencia-validade.test.ts`, `m7571-continuidade-reservas.test.ts`.
+- Indicadores (numerador, denominador, janela, critério de reabertura): conferência semanal sem custo, item 6 (`/mnt/project-files/hardening/conferencia-semanal/ROTINA.md`). Linha de base 30 d até 17/12: saudação indevida em conversa ativa 1,2% (4/340, todas antes da M7.5.4), pergunta operacional repetida após resposta 0.
