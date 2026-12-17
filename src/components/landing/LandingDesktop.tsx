@@ -2961,7 +2961,7 @@ export function LandingDesktop() {
           </div>
         </div>
       </div>
-      <section id="gargalo" style={{ position: "relative", paddingTop: "144px" }}>
+      <section id="gargalo" style={{ position: "relative", paddingTop: "0px" }}>
         <div className="wrap" style={{ padding: "0 0" }}>
           <div className="sh"></div>
           <div
