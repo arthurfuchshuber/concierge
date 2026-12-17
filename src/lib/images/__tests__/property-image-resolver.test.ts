@@ -837,7 +837,10 @@ describe("O-PFX — pastas permitidas: dono ∪ membros ativos da conta do dono 
       ports(
         w({
           failOwnersRpc: true,
-          properties: { pm: { ...PM, gallery_images: [...PM.gallery_images, EXTERNAL] }, pn: PN },
+          properties: {
+            pm: { ...PM, gallery_images: [...(PM.gallery_images as string[]), EXTERNAL] },
+            pn: PN,
+          },
         }),
         log,
       ),

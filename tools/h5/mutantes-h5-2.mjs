@@ -135,8 +135,8 @@ const MUTANTES = [
   ],
   [
     "MH-15",
-    "esquece o prefixo do dono",
-    [['if (parsed.path.split("/")[0] !== property.owner_id) continue;', ""]],
+    "esquece o prefixo (dono ou membro ativo)",
+    [['if (!owners.has(parsed.path.split("/")[0])) continue;', ""]],
   ],
   [
     "MH-16",
