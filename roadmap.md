@@ -108,3 +108,4 @@
 - [x] Listas de apoio das telas viraram leitura da API (não existe mais o motivo "internal").
 - [ ] Aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra: dependem do titular rodar o SQL entregue no chat (a função do banco só aceita a sessão da pessoa).
 - [ ] Publicação: nada vale no site até o titular publicar. Nenhuma escrita real foi feita pela API nos testes.
+- [x] Mais 11 rotinas da conta que estavam como "da pessoa logada" entraram (filas do atendimento, checklist e etapa da entrada, cartão salvo, forma de acesso do imóvel, link de convite, teste do provedor fiscal). Total: 227 ações.

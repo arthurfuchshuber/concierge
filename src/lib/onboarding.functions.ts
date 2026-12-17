@@ -5,7 +5,8 @@
  * Funções de servidor da jornada. Todas agem só na conta do PRÓPRIO titular: a jornada existe enquanto a
  * conta não tem assinatura (sem anúncio ativo), e membros de equipe nunca passam por ela.
  */
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ACCESS_METHODS, accessModeForMethod, methodFromLockLabel, type AccessMethodId } from "@/lib/property-credentials";
@@ -40,7 +41,10 @@ export type OnboardingState = {
 /** Onde a pessoa está na jornada: tudo lido do estado real da conta. */
 export const getOnboardingState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<OnboardingState> => {
+  .handler(async ({ context }) => runGetOnboardingState(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetOnboardingState = createServerOnlyFn(async (_data: undefined, context: ScreenContext): Promise<OnboardingState> => {
     const ownerId = context.userId;
     const db = await admin();
     const [{ data: profile }, { data: company }, { data: card }] = await Promise.all([
@@ -102,6 +106,7 @@ export const getOnboardingState = createServerFn({ method: "POST" })
     };
   });
 
+
 /** 7.5: Modo Leve ou Full, escolhido UMA vez (1ª conta do Airbnb) e válido para a conta inteira. O Full é gravado
  * já aqui (titular, 13/12): a conferência das diárias acontece anúncio a anúncio na 8.7, antes de ligar cada um. */
 export const chooseOnboardingMode = createServerFn({ method: "POST" })
@@ -121,10 +126,14 @@ export const chooseOnboardingMode = createServerFn({ method: "POST" })
 /** 9.0a / 9.1: imóveis importados com o checklist de ativação de cada um. */
 export const listSetupItems = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) => runListSetupItems(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListSetupItems = createServerOnlyFn(async (_data: undefined, context: ScreenContext) => {
     const { loadSetupItems } = await import("@/lib/onboarding.server");
     return { items: await loadSetupItems(await admin(), context.userId) };
   });
+
 
 async function ownProperty(db: any, ownerId: string, propertyId: string) {
   const { data, error } = await db
@@ -160,10 +169,14 @@ export type AccessSetup = {
 };
 
 /** 9.0 / 9.2: o que veio do Airbnb para o imóvel e os códigos de acesso (só para o titular do imóvel). */
+export const parseGetAccessSetup = (d: unknown) => z.object({ propertyId: z.string().uuid() }).parse(d);
 export const getAccessSetup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ propertyId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }): Promise<AccessSetup> => {
+  .inputValidator(parseGetAccessSetup)
+  .handler(async ({ data, context }) => runGetAccessSetup(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetAccessSetup = createServerOnlyFn(async (data: ReturnType<typeof parseGetAccessSetup>, context: ScreenContext): Promise<AccessSetup> => {
     const db = await admin();
     const p = await ownProperty(db, context.userId, data.propertyId);
     const [{ data: raw }, owner] = await Promise.all([
@@ -197,10 +210,9 @@ export const getAccessSetup = createServerFn({ method: "POST" })
     };
   });
 
+
 /** 9.0 "Salvar e continuar": método de entrada + códigos opcionais (portão e porta). Campo vazio = mantém. */
-export const saveAccessSetup = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+export const parseSaveAccessSetup = (d: unknown) =>
     z
       .object({
         propertyId: z.string().uuid(),
@@ -208,9 +220,14 @@ export const saveAccessSetup = createServerFn({ method: "POST" })
         lockCode: z.string().max(200).optional(),
         gateCode: z.string().max(200).optional(),
       })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(d);
+export const saveAccessSetup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseSaveAccessSetup)
+  .handler(async ({ data, context }) => runSaveAccessSetup(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runSaveAccessSetup = createServerOnlyFn(async (data: ReturnType<typeof parseSaveAccessSetup>, context: ScreenContext) => {
     const db = await admin();
     const p = await ownProperty(db, context.userId, data.propertyId);
     const usesCode = ACCESS_METHODS.find((m) => m.id === data.method)!.usesCode;
@@ -238,6 +255,7 @@ export const saveAccessSetup = createServerFn({ method: "POST" })
     });
     return { ok: true as const };
   });
+
 
 /**
  * 2.5 "Cancelar e excluir conta": só enquanto a conta está no passo a passo (sem assinatura). Desconecta as

@@ -57,14 +57,19 @@ export const fiscalSaveConnection = createServerFn({ method: "POST" })
     return { id: r.id, fingerprint: r.fingerprint, webhookPath: `/api/public/webhooks/fiscal/${r.id}/${r.webhookSecret}` };
   });
 
+export const parseFiscalTestConnection = (i: unknown) => Owner.extend({ connectionId: uuid }).parse(i);
 export const fiscalTestConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Owner.extend({ connectionId: uuid }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalTestConnection)
+  .handler(async ({ data, context }) => runFiscalTestConnection(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runFiscalTestConnection = createServerOnlyFn(async (data: ReturnType<typeof parseFiscalTestConnection>, context: ScreenContext) => {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "provedor.testar");
     return s.testConnection(db, ownerId, data.connectionId);
   });
+
 
 export const fiscalCreateCompany = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

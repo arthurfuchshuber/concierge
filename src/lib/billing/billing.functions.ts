@@ -545,10 +545,14 @@ export const runListMyPayments = createServerOnlyFn(async (data: ReturnType<type
 
 
 /** Cartão em uso na assinatura (só bandeira, final e validade). */
+export const parseGetAccountPaymentMethod = (d: { ownerId?: string | null } | undefined) => OwnerInput.parse(d);
 export const getAccountPaymentMethod = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { ownerId?: string | null } | undefined) => OwnerInput.parse(d))
-  .handler(async ({ data, context }): Promise<{ paymentMethod: PaymentMethodSummary | null }> => {
+  .inputValidator(parseGetAccountPaymentMethod)
+  .handler(async ({ data, context }) => runGetAccountPaymentMethod(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetAccountPaymentMethod = createServerOnlyFn(async (data: ReturnType<typeof parseGetAccountPaymentMethod>, context: ScreenContext): Promise<{ paymentMethod: PaymentMethodSummary | null }> => {
     const ownerId = await ownerFor(context, data?.ownerId);
     // The saved card is a billing detail: titular, co-titular or SaaS admin only (15/12/2026).
     if (!(await canSeeBillingDetails(context, ownerId))) return { paymentMethod: null };
@@ -588,6 +592,7 @@ export const getAccountPaymentMethod = createServerFn({ method: "POST" })
       return { paymentMethod: null };
     }
   });
+
 
 /**
  * Cadastro ou troca do cartão de uma conta SEM assinatura na Stripe (conta isenta): abre a página

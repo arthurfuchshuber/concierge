@@ -28,7 +28,9 @@ import {
   projectCleaning,
   projectProperty,
   projectReservation,
+  projectPayout,
   type CalendarPeriod,
+  type PropertyHosts,
   type CleaningStatus,
 } from "./projections";
 
@@ -80,10 +82,55 @@ export function narrowToProperty(visible: string[], requested: string | null): s
   return visible.includes(requested) ? [requested] : null;
 }
 
-export async function readProperties(db: ApiDb, propertyIds: string[]) {
+/**
+ * Anfitrião e coanfitrião de cada imóvel, pelos dados que vieram da Channex:
+ *  - anfitrião: título da conta do Airbnb conectada (canal da Channex do anúncio, `airbnb_accounts.title`, que é o
+ *    nome do perfil do Airbnb), só das contas da própria conta da chave;
+ *  - coanfitrião: nome em `property_listing_raw_data.normalized.cohosts[].name`. A Channex não informa o nome do
+ *    coanfitrião hoje (só o valor do repasse), então sai `null` até existir um nome guardado.
+ * Nunca lê e-mail, telefone ou documento.
+ */
+export async function readPropertyHosts(db: ApiDb, ownerId: string, propertyIds: string[]): Promise<Map<string, PropertyHosts>> {
+  const out = new Map<string, PropertyHosts>(propertyIds.map((id) => [id, { host_label: null, cohost_label: null }]));
+  if (propertyIds.length === 0) return out;
+  const listings: Row[] = [];
+  for (const part of chunks(propertyIds)) {
+    listings.push(
+      ...(await readAll(() =>
+        db.from("property_listing_raw_data").select("property_id, channex_channel_id, normalized").in("property_id", part).order("property_id"),
+      )),
+    );
+  }
+  const channelIds = [...new Set(listings.map((l) => l["channex_channel_id"]).filter((v): v is string => typeof v === "string" && v.length > 0))];
+  const titleOf = new Map<string, string>();
+  for (const part of chunks(channelIds)) {
+    const rows = await readAll(() =>
+      db.from("airbnb_accounts").select("channex_channel_id, title").eq("owner_id", ownerId).in("channex_channel_id", part).order("channex_channel_id"),
+    );
+    for (const r of rows) if (typeof r["title"] === "string" && r["title"].trim()) titleOf.set(String(r["channex_channel_id"]), r["title"].trim());
+  }
+  const join = (names: Set<string>) => (names.size ? [...names].sort((a, b) => a.localeCompare(b, "pt-BR")).join(" / ") : null);
+  const hosts = new Map<string, Set<string>>();
+  const cohosts = new Map<string, Set<string>>();
+  for (const l of listings) {
+    const pid = String(l["property_id"]);
+    const title = titleOf.get(String(l["channex_channel_id"] ?? ""));
+    if (title) (hosts.get(pid) ?? hosts.set(pid, new Set()).get(pid)!).add(title);
+    const list = (l["normalized"] as { cohosts?: unknown } | null)?.cohosts;
+    for (const c of Array.isArray(list) ? list : []) {
+      const name = c && typeof c === "object" ? (c as Row)["name"] : null;
+      if (typeof name === "string" && name.trim()) (cohosts.get(pid) ?? cohosts.set(pid, new Set()).get(pid)!).add(name.trim());
+    }
+  }
+  for (const id of propertyIds) out.set(id, { host_label: join(hosts.get(id) ?? new Set()), cohost_label: join(cohosts.get(id) ?? new Set()) });
+  return out;
+}
+
+export async function readProperties(db: ApiDb, propertyIds: string[], ownerId: string) {
   if (propertyIds.length === 0) return [];
   const rows = await readAll(() => db.from("properties").select(PROPERTY_COLUMNS).in("id", propertyIds).order("name").order("id"));
-  return rows.map(projectProperty);
+  const hosts = await readPropertyHosts(db, ownerId, rows.map((r) => String(r["id"])));
+  return rows.map((r) => projectProperty(r, hosts.get(String(r["id"]))));
 }
 
 export async function readCalendar(db: ApiDb, propertyIds: string[], range: { start: string; end: string }) {
@@ -116,7 +163,7 @@ export type ReservationQuery = {
   offset: number;
 };
 
-export async function readReservations(db: ApiDb, propertyIds: string[], q: ReservationQuery, finance: boolean) {
+export async function readReservations(db: ApiDb, propertyIds: string[], q: ReservationQuery, finance: boolean, ownerId: string) {
   if (propertyIds.length === 0) return { data: [], hasMore: false };
   const columns = finance ? `${RESERVATION_COLUMNS}, ${RESERVATION_FINANCE_COLUMNS}` : RESERVATION_COLUMNS;
   let query = db
@@ -134,7 +181,75 @@ export async function readReservations(db: ApiDb, propertyIds: string[], q: Rese
     .range(q.offset, q.offset + q.limit);
   if (error) throw new Error("public-api read failed");
   const rows = (data ?? []) as Row[];
-  return { data: rows.slice(0, q.limit).map((r) => projectReservation(r, { finance })), hasMore: rows.length > q.limit };
+  const page = rows.slice(0, q.limit);
+  const hosts = finance ? await readPropertyHosts(db, ownerId, [...new Set(page.map((r) => String(r["property_id"])))]) : null;
+  return {
+    data: page.map((r) => projectReservation(r, { finance, hosts: hosts?.get(String(r["property_id"])) })),
+    hasMore: rows.length > q.limit,
+  };
+}
+
+/**
+ * Resumo dos repasses (17/12/2026): reservas CONFIRMADAS com check-in entre `from` e `to` (inclusivo), dos imóveis
+ * da chave. Soma o Repasse Líquido Total (`net_total`) por destino e, à parte, o que foi para anfitriões e para
+ * coanfitriões. Reserva sem valor gravado não entra na soma; é contada em `reservations_without_amount`.
+ */
+export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds: string[], range: { from: string; to: string }) {
+  type Group = { destination_type: string; destination_label: string | null; reservations: number; total_amount: number };
+  const groups = new Map<string, Group>();
+  const roles = { host: { role: "host" as const, reservations: 0, total_amount: 0 }, cohost: { role: "cohost" as const, reservations: 0, total_amount: 0 } };
+  let withoutAmount = 0;
+  let unsplit = 0;
+  if (propertyIds.length > 0) {
+    const rows: Row[] = [];
+    for (const part of chunks(propertyIds)) {
+      rows.push(
+        ...(await readAll(() =>
+          db
+            .from("property_reservations")
+            .select("id, property_id, checkin_date, net_total, cohost_payout, payout_meta:raw_payload->meta, payout_meta_attrs:raw_payload->attributes->meta")
+            .in("property_id", part)
+            .in("source", ["airbnb", "channex"])
+            .eq("status", "confirmed")
+            .gte("checkin_date", range.from)
+            .lte("checkin_date", range.to)
+            .order("checkin_date")
+            .order("id"),
+        )),
+      );
+    }
+    for (const r of rows) {
+      const payout = projectPayout(r, null, null);
+      const net = typeof r["net_total"] === "number" || typeof r["net_total"] === "string" ? Number(r["net_total"]) : NaN;
+      if (!Number.isFinite(net) || net <= 0) {
+        withoutAmount += 1;
+        continue;
+      }
+      const key = `${payout.destination_type}|${payout.destination_label ?? ""}`;
+      const g = groups.get(key) ?? { destination_type: payout.destination_type, destination_label: payout.destination_label, reservations: 0, total_amount: 0 };
+      g.reservations += 1;
+      g.total_amount += net;
+      groups.set(key, g);
+      if (payout.amounts_reconciled !== true) {
+        unsplit += 1;
+        continue;
+      }
+      for (const rc of payout.recipients) {
+        if (rc.amount == null || rc.amount <= 0) continue;
+        roles[rc.role].reservations += 1;
+        roles[rc.role].total_amount += rc.amount;
+      }
+    }
+  }
+  const money = (n: number) => Math.round(n * 100) / 100;
+  return {
+    data: [...groups.values()]
+      .map((g) => ({ ...g, total_amount: money(g.total_amount) }))
+      .sort((a, b) => b.total_amount - a.total_amount),
+    by_role: [roles.host, roles.cohost].map((r) => ({ ...r, total_amount: money(r.total_amount) })),
+    reservations_without_amount: withoutAmount,
+    reservations_without_split: unsplit,
+  };
 }
 
 export async function readCleanings(

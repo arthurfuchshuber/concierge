@@ -1642,15 +1642,19 @@ export const AI_MESSAGE_DELETED_EVENT = "ai_message_deleted_by_team";
 
 // -------- Count of pending handoffs (for badge/dock) --------
 
-export const countPendingHandoffs = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ({
+export const parseCountPendingHandoffs = (i: unknown) => ({
     accountOwnerId:
       typeof (i as { accountOwnerId?: unknown })?.accountOwnerId === "string"
         ? (i as { accountOwnerId: string }).accountOwnerId
         : undefined,
-  }))
-  .handler(async ({ data, context }) => {
+  });
+export const countPendingHandoffs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseCountPendingHandoffs)
+  .handler(async ({ data, context }) => runCountPendingHandoffs(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runCountPendingHandoffs = createServerOnlyFn(async (data: ReturnType<typeof parseCountPendingHandoffs>, context: ScreenContext) => {
     try {
       const { supabase, userId } = context;
       // Mesmo isolamento da listagem: só imóveis da conta ativa.
@@ -1684,6 +1688,7 @@ export const countPendingHandoffs = createServerFn({ method: "GET" })
       return { count: 0, ids: [] as string[], error: "Não foi possível carregar o contador agora." };
     }
   });
+
 
 // -------- Check whether current user has access to central de atendimento --------
 // (Owner com assinatura ativa, ou membro ativo de tal owner)

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T17:25:35.501Z";
+export const GENERATED_AT = "2026-12-17T17:37:51.220Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3543,15 +3543,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2b8df4d1c9fba58293297d3049815e90"
   },
   {
-    "doc_key": "rule:getTeamInviteLink",
-    "kind": "rule",
-    "title": "Regra — getTeamInviteLink",
-    "content": "Gera um link direto de acesso para o convidado — usado quando o e-mail não\nchega (filtro de spam do provedor do destinatário). O titular copia e envia\npelo canal que preferir (WhatsApp, etc).",
-    "source_path": "src/lib/team.functions.ts",
-    "audience": [],
-    "content_hash": "4dea2f26097fe9d43ecd94ee106f5d8c"
-  },
-  {
     "doc_key": "rule:GlobalOverlayScrim",
     "kind": "rule",
     "title": "Regra — GlobalOverlayScrim",
@@ -5541,6 +5532,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d3d74759f29257d9d2efd550268cb23"
   },
   {
+    "doc_key": "rule:parseGetTeamInviteLink",
+    "kind": "rule",
+    "title": "Regra — parseGetTeamInviteLink",
+    "content": "Gera um link direto de acesso para o convidado — usado quando o e-mail não\nchega (filtro de spam do provedor do destinatário). O titular copia e envia\npelo canal que preferir (WhatsApp, etc).",
+    "source_path": "src/lib/team.functions.ts",
+    "audience": [],
+    "content_hash": "afaa655d73250cb57adb4f5dc778065b"
+  },
+  {
     "doc_key": "rule:parseGuestSummary",
     "kind": "rule",
     "title": "Regra — parseGuestSummary",
@@ -6162,6 +6162,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d0fde98753e25059bb7f6afccc600b78"
   },
   {
+    "doc_key": "rule:projectPayout",
+    "kind": "rule",
+    "title": "Regra — projectPayout",
+    "content": "Repasse de uma reserva a partir do que a Channex guardou:\n - `net_total` (Repasse Líquido Total = anfitrião + coanfitrião, regra do titular de 16/12/2026);\n - `cohost_payout` (`meta.cohost_payout` da Channex): parte do coanfitrião; o anfitrião é o total menos ela,\n a mesma conta do quadrante financeiro da reserva no painel. Coluna vazia = divisão desconhecida (não presume);\n zero = tudo para o anfitrião;\n - `meta.paid_out_amount` (aviso de repasse do Airbnb): status \"paid\". Só `payout_notification` não basta.\nA Channex não informa banco, conta, data prevista nem divisão empresa/proprietário: esses campos saem `null`\ne `destination_type` sai \"unknown\".",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "1d8fbd4855d8f8d1d10a635bc8748ee6"
+  },
+  {
     "doc_key": "rule:projectPortfolio",
     "kind": "rule",
     "title": "Regra — projectPortfolio",
@@ -6477,6 +6486,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b3b40bd696b38156b2c14fc149c35787"
   },
   {
+    "doc_key": "rule:readPayoutSummary",
+    "kind": "rule",
+    "title": "Regra — readPayoutSummary",
+    "content": "Resumo dos repasses (17/12/2026): reservas CONFIRMADAS com check-in entre `from` e `to` (inclusivo), dos imóveis\nda chave. Soma o Repasse Líquido Total (`net_total`) por destino e, à parte, o que foi para anfitriões e para\ncoanfitriões. Reserva sem valor gravado não entra na soma; é contada em `reservations_without_amount`.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "ec531f6547b83c2843dfac4941ea0fb1"
+  },
+  {
     "doc_key": "rule:readPropertyFields",
     "kind": "rule",
     "title": "Regra — readPropertyFields",
@@ -6484,6 +6502,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
     "content_hash": "0727ca31017871f6d51747eb18477ac2"
+  },
+  {
+    "doc_key": "rule:readPropertyHosts",
+    "kind": "rule",
+    "title": "Regra — readPropertyHosts",
+    "content": "Anfitrião e coanfitrião de cada imóvel, pelos dados que vieram da Channex:\n - anfitrião: título da conta do Airbnb conectada (canal da Channex do anúncio, `airbnb_accounts.title`, que é o\n nome do perfil do Airbnb), só das contas da própria conta da chave;\n - coanfitrião: nome em `property_listing_raw_data.normalized.cohosts[].name`. A Channex não informa o nome do\n coanfitrião hoje (só o valor do repasse), então sai `null` até existir um nome guardado.\nNunca lê e-mail, telefone ou documento.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "6e87c2d4febdd54fc586ad9b348e72db"
   },
   {
     "doc_key": "rule:readSendBarrierState",
