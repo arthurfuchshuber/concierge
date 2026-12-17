@@ -29,19 +29,20 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 
 | Permissão | Libera |
 | --- | --- |
+| qualquer chave | `GET /capabilities` |
 | `properties:read` | `GET /properties`, `GET /properties/{id}/fields` |
 | `calendar:read` | `GET /calendar`, `GET /blocks` |
 | `reservations:read` | `GET /reservations` |
 | `cleanings:read` | `GET /cleanings`, `GET /providers` |
 | `tasks:read` | `GET /tasks` |
 | `banks:read` | `GET /banks`, `GET /banks/transactions` |
-| `finance:read` | Valores em reservas, limpezas, pendências e campos do imóvel (sem ela, nenhum valor é devolvido) |
+| `finance:read` | Valores em reservas, limpezas, pendências e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries` |
 | `calendar:write` | `POST /blocks`, `PATCH /blocks/{id}`, `DELETE /blocks/{id}` |
 | `reservations:write` | `POST /reservations/{id}/checkin`, `POST /reservations/{id}/checkout` |
-| `cleanings:write` | `POST /cleanings/complete`, `POST /cleanings/assign` |
+| `cleanings:write` | `POST /cleanings`, `POST /cleanings/complete`, `POST /cleanings/assign` |
 | `tasks:write` | `POST /tasks`, `PATCH /tasks/{id}` |
-| `properties:write` | `PATCH /properties/{id}/fields` |
-| `finance:write` | Alterar valores: gasto de uma pendência e valor da limpeza do imóvel (sem ela, valores nunca mudam) |
+| `properties:write` | `PATCH`, `POST` e `DELETE /properties/{id}/fields` |
+| `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}` (sem ela, valores nunca mudam) |
 
 Toda alteração segue as mesmas regras das telas do ConciergeIA e fica registrada com a chave que a fez.
 
@@ -249,6 +250,49 @@ Do mais novo para o mais antigo.
     "status": "posted", "description": "PIX ENVIADO", "category": "Transfer", "currency": "BRL" } ],
   "pagination": { "limit": 100, "offset": 0, "has_more": false } }
 ```
+
+## A API se descreve sozinha
+
+### GET /capabilities
+Vale para qualquer chave. Devolve o que ESTA chave pode fazer agora: `permissions` (cada permissão e se a chave a tem), `resources` (todo endereço da API, com `allowed`, e `values_permission`/`values_allowed` quando a chamada pode mexer em valores) e `property_fields.catalog` (campos do Dossiê). Recurso, ação ou campo novo aparece aqui sem aviso prévio, e some quando deixa de existir: leia este endereço em vez de fixar a lista no seu sistema.
+
+Os campos de cada imóvel vêm de `GET /properties/{id}/fields`, montados a cada chamada:
+
+| `type` | Origem | Como alterar |
+| --- | --- | --- |
+| `text`, `list`, `parts` | Dossiê do imóvel | `value` ou `parts` |
+| `listing` | Taxas e regras do anúncio no Airbnb, inclusive as que o Airbnb passa a expor sozinho (`anuncio_campo__…`, `anuncio_taxa__…`) | `value` conforme `kind` (`bool`, `int`, `money` inteiro em reais, `choice` com `options`, `text`, `list`); segue para o Airbnb na mesma chamada |
+| `custom`, `faq` | Linhas criadas à mão e perguntas frequentes | `value` (texto) |
+
+Em campo `listing`: `editable: false` = o anúncio não aceita alteração agora (pausado ou sem conexão, 422); `money: true` = mexe no que o hóspede paga e exige `finance:write`; `"dry_run": true` valida e monta o envio sem enviar nada ao Airbnb. Recusa do Airbnb responde 422 com o motivo e nada muda. Preço Básico e diárias não são campos: pertencem à ferramenta de preços.
+
+#### POST /properties/{id}/fields
+Cria uma linha no Dossiê: `label` (obrigatório), `value`, `section` (1 a 6, padrão 6), `audience` (`G` reserva ativa, `P` público, `I` equipe interna; padrão `I`). Nome que fale de senha, código, fechadura, PIN, Wi-Fi, cofre ou alarme é recusado (422).
+
+#### DELETE /properties/{id}/fields
+Corpo `{ "field": "custom:…" }`. Exclui linha criada à mão ou pergunta frequente, ou limpa um campo manual do Dossiê. Campo do anúncio não é excluído.
+
+### Limpeza manual e valor da limpeza
+
+#### POST /cleanings
+Cria uma limpeza manual (rotina "Nova limpeza"): `property_id`, `provider_id` (de `GET /providers`), `date`, `cleaning_type` (`normal` padrão ou `completa`), `note`, `reservation_id` (opcional), `on_conflict` (`ask` padrão, `add`, `replace`). Sem `price`, vale o valor cadastrado no imóvel para o tipo (sem valor cadastrado: 422). Informar `price` (reais) ou usar `replace` exige `finance:write`. Reserva que já tem limpeza com `on_conflict: ask` responde 422. A limpeza manual é concluída por `POST /cleanings/complete` com `cleaning_id`.
+
+#### POST /cleanings/price
+`reservation_id` ou `cleaning_id`, `price` (reais), `reason` (opcional). Ajusta o valor só daquela limpeza; o valor cadastrado do imóvel não muda. Limpeza que ainda não está na fila responde 422.
+
+### Financeiro dos proprietários
+
+#### GET /finance/owners
+`{ "data": [{ "id", "name" }] }`. Documento, telefone, banco e Pix nunca saem.
+
+#### GET /finance/entries
+Filtros: `owner_id`, `status` (`open`, `paid`, `all`), `from`, `to` (vencimento), `limit`, `offset`, `property_id`. Cada item: `id`, `owner_id`, `property_id`, `direction` (`receivable` a receber, `payable` a pagar), `description`, `amount` (reais), `currency`, `due_date`, `paid`, `paid_at`, `created_at`. Chave restrita a imóveis lê só os lançamentos ligados a esses imóveis.
+
+#### POST /finance/entries
+`owner_id`, `direction`, `description` (até 160), `amount`, `due_date`, `property_id` (opcional; obrigatório em chave restrita a imóveis), `paid` (padrão `false`).
+
+#### PATCH /finance/entries/{id} e DELETE /finance/entries/{id}
+PATCH altera só o que for enviado (`direction`, `description`, `amount`, `due_date`, `property_id`, `paid`). DELETE exclui o lançamento.
 
 ## Erros
 

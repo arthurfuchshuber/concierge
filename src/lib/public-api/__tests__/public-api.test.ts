@@ -24,16 +24,35 @@ const screen = vi.hoisted(() => ({
   setTaskStatus: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
   saveRow: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
   saveParts: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true, airbnb: { ok: true, errors: [] as string[] } })),
+  addRow: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true, rowId: "custom:new" })),
+  deleteRow: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
+  pushListing: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>, _source?: string) => ({ ok: true, sent: ["listing_fee_settings"], errors: [] as string[] })),
+  createManual: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true, id: "ffffffff-ffff-4fff-8fff-fffffffffff1", mode: "created", scheduledFor: "2026-12-20", notified: false }) as Record<string, unknown>),
+  concludeManual: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
+  setPrice: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
+  saveLedger: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ id: "99999999-9999-4999-8999-999999999991" })),
+  deleteLedger: vi.fn(async (_data: Record<string, unknown>, _ctx: Record<string, unknown>) => ({ ok: true })),
 }));
 vi.mock("@/lib/dashboard.functions", () => ({ runAdvanceArrival: screen.advance }));
 vi.mock("@/lib/cleaning-assign.functions", () => ({ runSetCleaningAssignment: screen.assign }));
 vi.mock("@/lib/tasks.functions", () => ({ runCreateTask: screen.createTask, runSetTaskStatus: screen.setTaskStatus }));
-vi.mock("@/lib/playbook.functions", () => ({ runSavePlaybookRow: screen.saveRow, runSavePlaybookParts: screen.saveParts }));
+vi.mock("@/lib/playbook.functions", () => ({ runSavePlaybookRow: screen.saveRow, runSavePlaybookParts: screen.saveParts, runAddPlaybookRow: screen.addRow, runDeletePlaybookRow: screen.deleteRow }));
+vi.mock("@/lib/listing-writeback.functions", () => ({ runPushListingSettings: screen.pushListing }));
+vi.mock("@/lib/manual-cleaning.functions", () => ({ runCreateManualCleaning: screen.createManual, runConcludeManualCleaning: screen.concludeManual }));
+vi.mock("@/lib/cleaning-price.functions", () => ({ runSetCleaningPriceOverride: screen.setPrice }));
+vi.mock("@/lib/owner-finance.functions", () => ({ runSaveOwnerLedgerEntry: screen.saveLedger, runDeleteOwnerLedgerEntry: screen.deleteLedger }));
 
 import { __resetPublicRateForTests } from "@/lib/public-rate-limit.server";
 import { API_FAILED_AUTH_PER_IP, API_RATE_PER_KEY, authenticateApiRequest, type ApiDb } from "../auth.server";
 import { apiHandlers, apiReadHandlers } from "../handler.server";
 import {
+  addPropertyField,
+  createLedgerEntry,
+  createManualCleaningViaKey,
+  removeLedgerEntry,
+  removePropertyField,
+  setCleaningPrice,
+  updateLedgerEntry,
   assignCleaning,
   completeCleaning,
   confirmStayStep,
@@ -56,8 +75,9 @@ import {
   guestFirstName,
   projectReservation,
 } from "../projections";
-import { readBankTransactions, readBanks, readCalendar, readCleanings, readProperties, readPropertyFields, readProviders, readReservations, readTasks } from "../read.server";
-import { normalizeScopes } from "../scopes";
+import { readBankTransactions, readBanks, readCalendar, readCleanings, readLedger, readOwners, readProperties, readPropertyFields, readProviders, readReservations, readTasks } from "../read.server";
+import { API_RESOURCES, resourcesFor, routeFileOf } from "../registry";
+import { API_SCOPES, normalizeScopes } from "../scopes";
 
 type Row = Record<string, unknown>;
 
@@ -77,6 +97,7 @@ function fakeDb(tables: Record<string, Row[]>) {
         eq: (c: string, v: unknown) => ((rows = rows.filter((r) => r[c] === v)), q),
         in: (c: string, vs: unknown[]) => ((rows = rows.filter((r) => vs.includes(r[c]))), q),
         is: (c: string, v: unknown) => ((rows = rows.filter((r) => (r[c] ?? null) === v)), q),
+        not: (c: string, _op: string, v: unknown) => ((rows = rows.filter((r) => (r[c] ?? null) !== v)), q),
         lt: (c: string, v: string) => ((rows = rows.filter((r) => String(r[c]) < v)), q),
         gt: (c: string, v: string) => ((rows = rows.filter((r) => String(r[c]) > v)), q),
         lte: (c: string, v: string) => ((rows = rows.filter((r) => String(r[c]) <= v)), q),
@@ -522,35 +543,43 @@ describe("travas de arquitetura", () => {
     expect(auth).toContain("last_used_at");
   });
 
-  it("toda rota v1 passa pela casca única; quem escreve exige escopo de escrita", () => {
-    const routes = readdirSync(join(process.cwd(), "src/routes/api/public")).filter((f) => f.startsWith("v1."));
-    const WRITERS = [
-      "v1.blocks.$id.ts",
-      "v1.blocks.ts",
-      "v1.cleanings.assign.ts",
-      "v1.cleanings.complete.ts",
-      "v1.properties.$id.fields.ts",
-      "v1.reservations.$id.checkin.ts",
-      "v1.reservations.$id.checkout.ts",
-      "v1.tasks.$id.ts",
-      "v1.tasks.ts",
-    ];
-    const READERS = ["v1.banks.transactions.ts", "v1.banks.ts", "v1.calendar.ts", "v1.cleanings.ts", "v1.properties.ts", "v1.providers.ts", "v1.reservations.ts"];
-    expect(routes.sort()).toEqual([...WRITERS, ...READERS].sort());
+  it("toda rota v1 passa pela casca única e está no registro único, com o mesmo método e a mesma permissão", () => {
+    const dirRoutes = join(process.cwd(), "src/routes/api/public");
+    const routes = readdirSync(dirRoutes).filter((f) => f.startsWith("v1."));
+    // Elástico: rota sem registro, ou registro sem rota, quebra aqui. Não há lista escrita à mão neste teste.
+    expect(routes.sort()).toEqual([...new Set(API_RESOURCES.map((r) => routeFileOf(r.path)))].sort());
     for (const f of routes) {
-      const code = readFileSync(join(process.cwd(), "src/routes/api/public", f), "utf8");
+      const code = readFileSync(join(dirRoutes, f), "utf8");
       expect(code, f).toMatch(/handlers: api(Read)?Handlers\(/);
       expect(code, f).not.toContain("supabaseAdmin");
-      const writes = /\b(POST|PATCH|DELETE): \{/.test(code);
-      expect(writes, f).toBe(WRITERS.includes(f));
-      for (const m of code.matchAll(/\b(POST|PATCH|DELETE): \{\s*scope: "([^"]+)"/g)) expect(m[2], f).toMatch(/:write$/);
+      const declared = [...code.matchAll(/\b(GET|POST|PATCH|DELETE): \{\s*scope: (?:"([^"]+)"|null)/g)].map((m) => `${m[1]} ${m[2] ?? "null"}`);
+      const legacy = code.match(/apiReadHandlers\("([^"]+)"/);
+      if (legacy) declared.push(`GET ${legacy[1]}`);
+      const registered = API_RESOURCES.filter((r) => routeFileOf(r.path) === f).map((r) => `${r.method} ${r.scope ?? "null"}`);
+      expect(declared.sort(), f).toEqual(registered.sort());
     }
+    for (const r of API_RESOURCES) {
+      if (r.method !== "GET") expect(r.scope, `${r.method} ${r.path}`).toMatch(/:write$/);
+      else expect(r.scope === null || r.scope.endsWith(":read"), r.path).toBe(true);
+      if (r.scope) expect(API_SCOPES).toContain(r.scope);
+    }
+  });
+
+  it("o endereço de capacidades diz a cada chave o que ela pode fazer, a partir do mesmo registro", () => {
+    const list = resourcesFor(["properties:read", "cleanings:write"]);
+    expect(list).toHaveLength(API_RESOURCES.length);
+    const find = (m: string, p: string) => list.find((r) => r.method === m && r.path === p)!;
+    expect(find("GET", "/capabilities").allowed).toBe(true);
+    expect(find("GET", "/properties").allowed).toBe(true);
+    expect(find("GET", "/banks").allowed).toBe(false);
+    expect(find("POST", "/cleanings")).toMatchObject({ allowed: true, values_permission: "finance:write", values_allowed: false });
+    expect(find("POST", "/finance/entries").allowed).toBe(false);
   });
 
   it("as escritas não gravam por conta própria: só chamam as rotinas da tela", () => {
     const write = sources.find(([n]) => n === "write.server.ts")![1];
     expect(write).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/);
-    for (const mod of ["manual-blocks.server", "dashboard.functions", "cleaning-assign.functions", "tasks.functions", "playbook.functions"]) {
+    for (const mod of ["manual-blocks.server", "dashboard.functions", "cleaning-assign.functions", "tasks.functions", "playbook.functions", "listing-writeback.functions", "manual-cleaning.functions", "cleaning-price.functions", "owner-finance.functions"]) {
       expect(write, mod).toContain(`import("@/lib/${mod}")`);
     }
   });
@@ -700,13 +729,12 @@ describe("escrita: check-in, check-out e limpeza pela rotina da tela", () => {
     expect(screen.advance.mock.calls[0]![1]).toEqual({ reservationId: RES_OK, logId: "log-1", from: "cleaning", skipCleaning: true });
   });
 
-  it("não conclui limpeza sem a saída confirmada, de não comparecimento, manual, de reserva cancelada, bloqueio ou outra conta", async () => {
+  it("não conclui limpeza sem a saída confirmada, de não comparecimento, de reserva cancelada, bloqueio ou outra conta", async () => {
     const { db } = opsDb();
     const run = (reservationId: string | null, cleaningId: string | null = null, visible = [P1]) =>
       completeCleaning(db, caller(ALL_WRITE), visible, { reservationId, cleaningId, cleaningType: "normal", performed: true });
     await expect(run(RES_STAY)).rejects.toThrow(/saída desta reserva ainda não foi confirmada/);
     await expect(run(RES_NOSHOW)).rejects.toThrow(/Não Compareceu/);
-    await expect(run(null, "ffffffff-ffff-4fff-8fff-fffffffffff1")).rejects.toThrow(/pelo painel/);
     await expect(run(RES_CANCELLED)).rejects.toThrow(/cancelada/);
     await expect(run(BLOCK)).rejects.toThrow("Limpeza não encontrada.");
     await expect(run(RES_OTHER)).rejects.toThrow("Limpeza não encontrada.");
@@ -885,5 +913,290 @@ describe("escrita: dados do imóvel (Dossiê), sem dados de acesso", () => {
     // Sem a permissão de valores, a duração ainda pode mudar e o valor fica como está.
     await updatePropertyField(db, caller(["properties:write"]), [P1], P1, { field: "limpeza_operacional", parts: { dur_normal: 150 } });
     expect(screen.saveParts.mock.calls[1]![0]).toMatchObject({ parts: { price_normal: "15000", dur_normal: "150" } });
+  });
+});
+
+// ============================== 17/12/2026: API elástica e as escritas que faltavam ==============================
+
+const OWNER_A = "12121212-1212-4212-8212-121212121211";
+const OWNER_B = "12121212-1212-4212-8212-121212121212";
+const E1 = "99999999-9999-4999-8999-999999999991";
+const E_NOPROP = "99999999-9999-4999-8999-999999999992";
+const E_OTHER = "99999999-9999-4999-8999-999999999999";
+const MANUAL = "ffffffff-ffff-4fff-8fff-fffffffffff1";
+
+function elasticDb(listing: Row | null = {}) {
+  const base = opsDb();
+  const extra = fakeDb({
+    property_listing_raw_data: listing
+      ? [
+          {
+            property_id: P1,
+            channex_channel_id: "ch",
+            channex_rate_plan_id: "rp",
+            sync_paused_at: null,
+            normalized: { facts: [{ key: "tarefas_checkout", title: "Check-out", content: "Tirar o lixo" }] },
+            raw_settings: {
+              access_token: "TOKEN-SECRETO",
+              booking_setting: { guest_controls: { allows_pets_as_host: true } },
+              availability_rule: { default_min_nights: 2 },
+              pricing_setting: {
+                listing_currency: "BRL",
+                default_daily_price: 777,
+                standard_fees: [
+                  { fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 160, amount_type: "flat" },
+                  { fee_type: "PASS_THROUGH_TAXA_NOVA_FEE", amount: 40, amount_type: "flat" },
+                ],
+              },
+            },
+            ...listing,
+          },
+        ]
+      : [],
+    property_faqs: [{ id: "q1", property_id: P1, question: "Tem berço?", answer: "Sim", position: 0 }, { id: "q2", property_id: P1, question: "Qual a senha do cofre?", answer: "4321", position: 1 }],
+    property_owners: [
+      { id: OWNER_A, account_owner_id: OWNER, name: "Ana Proprietária", trade_name: null, doc: "11122233344", phone: "+5545988887777", pix_key: "ana@pix" },
+      { id: OWNER_B, account_owner_id: OWNER, name: "Bruno", trade_name: "Bruno Imóveis" },
+      { id: "owner-x", account_owner_id: OTHER, name: "De outra conta" },
+    ],
+    owner_ledger_entries: [
+      { id: E1, account_owner_id: OWNER, stakeholder_id: OWNER_A, direction: "payable", description: "Repasse", amount: "1200.50", due_date: "2026-12-20", paid_at: null, property_id: P1, created_at: "2026-12-01T00:00:00Z" },
+      { id: E_NOPROP, account_owner_id: OWNER, stakeholder_id: OWNER_B, direction: "receivable", description: "Taxa", amount: 80, due_date: "2026-12-10", paid_at: "2026-12-11T00:00:00Z", property_id: null, created_at: "2026-12-02T00:00:00Z" },
+      { id: E_OTHER, account_owner_id: OTHER, stakeholder_id: "owner-x", direction: "payable", description: "Alheio", amount: 5, due_date: "2026-12-20", paid_at: null, property_id: P_OTHER },
+    ],
+  });
+  const db: ApiDb = {
+    from(table: string) {
+      if (["property_listing_raw_data", "property_faqs", "property_owners", "owner_ledger_entries"].includes(table)) return extra.db.from(table);
+      if (table === "property_playbook_entries") {
+        return fakeDb({
+          property_playbook_entries: [
+            { property_id: P1, field_key: "f:descarte_de_lixo", value: "Lixeira azul" },
+            { property_id: P1, field_key: "custom:abc", value: "Vaga 12", custom_label: "Vaga da garagem", section_num: 1 },
+            { property_id: P1, field_key: "custom:cred:1", value: "9999", custom_label: "Interfone", section_num: 2 },
+            { property_id: P1, field_key: "custom:sec", value: "0000", custom_label: "Senha do alarme", section_num: 2 },
+          ],
+        }).db.from(table);
+      }
+      if (table === "properties") {
+        return fakeDb({
+          properties: [
+            { id: P1, owner_id: OWNER, archived_at: null, owner_contact_id: OWNER_A, cleaning_price_normal_cents: 15000, cleaning_price_full_cents: null, checkin_time: "15:00", lock_code: "1234" },
+            { id: P2, owner_id: OWNER, archived_at: null, owner_contact_id: OWNER_B },
+          ],
+        }).db.from(table);
+      }
+      return base.db.from(table);
+    },
+  };
+  return { db, writes: base.writes };
+}
+
+describe("campos elásticos: o que entra ou sai do Dossiê e do anúncio entra ou sai da API", () => {
+  beforeEach(() => {
+    for (const f of Object.values(screen)) f.mockClear();
+    audit.write.mockClear();
+  });
+
+  it("lê taxas e regras do anúncio, taxa nova que o Airbnb passou a expor e linhas criadas à mão, sem segredo", async () => {
+    const { db } = elasticDb();
+    const fields = await readPropertyFields(db, P1, false);
+    const by = (k: string) => fields.find((f) => f.field === k) as Row | undefined;
+    expect(by("taxa_de_limpeza")).toMatchObject({ type: "listing", kind: "money", value: 160, editable: true, money: true });
+    expect(by("animais_de_estimacao")).toMatchObject({ kind: "bool", value: true, money: false });
+    expect(by("estadia_minima")).toMatchObject({ kind: "int", value: 2 });
+    // Taxa que não tem linha cadastrada: aparece sozinha.
+    expect(by("anuncio_taxa__pass_through_taxa_nova_fee")).toMatchObject({ type: "listing", value: 40, money: true });
+    expect(by("checklist_de_saida_anuncio")).toMatchObject({ kind: "list", value: "Tirar o lixo" });
+    expect(by("custom:abc")).toMatchObject({ type: "custom", label: "Vaga da garagem", value: "Vaga 12" });
+    expect(by("faq:q1")).toMatchObject({ type: "faq", value: "Sim" });
+    expect(by("custom:cred:1")).toBeUndefined();
+    expect(by("custom:sec")).toBeUndefined();
+    expect(by("faq:q2")).toBeUndefined();
+    const text = JSON.stringify(fields);
+    for (const leak of ["TOKEN-SECRETO", "9999", "0000", "4321", "1234", "777"]) expect(text, leak).not.toContain(leak);
+  });
+
+  it("quando o Airbnb deixa de expor a taxa, o campo some; imóvel sem anúncio não tem campos de anúncio", async () => {
+    const gone = await readPropertyFields(elasticDb({ raw_settings: { pricing_setting: { standard_fees: [] } } }).db, P1, false);
+    expect(gone.find((f) => f.field === "anuncio_taxa__pass_through_taxa_nova_fee")).toBeUndefined();
+    const none = await readPropertyFields(elasticDb(null).db, P1, false);
+    expect(none.some((f) => (f as Row)["type"] === "listing")).toBe(false);
+    expect(none.find((f) => f.field === "custom:abc")).toBeDefined();
+  });
+
+  it("taxa do anúncio só muda com a permissão de alterar valores e vai pela rotina do Dossiê que envia ao Airbnb", async () => {
+    const { db, writes } = elasticDb();
+    const patch = { field: "taxa_de_limpeza", value: 180 };
+    await expect(updatePropertyField(db, caller(["properties:write"]), [P1], P1, patch)).rejects.toThrow(/finance:write/);
+    expect(screen.pushListing).not.toHaveBeenCalled();
+    const out = await updatePropertyField(db, caller(["properties:write", "finance:write"]), [P1], P1, patch);
+    expect(screen.pushListing.mock.calls[0]![0]).toEqual({ propertyId: P1, patch: { fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 180 }] } });
+    expect(screen.pushListing.mock.calls[0]![1]).toMatchObject({ userId: OWNER });
+    expect(screen.pushListing.mock.calls[0]![2]).toBe("api");
+    expect(out).toMatchObject({ field: "taxa_de_limpeza", airbnb: { sent: true } });
+    expect(writes).toEqual([]);
+    expect(lastAudit()).toMatchObject({ action: "listing_field_update", metadata: { via: "api_key", field: "taxa_de_limpeza" } });
+  });
+
+  it("regra do anúncio muda sem a permissão de valores; taxa nova usa o mesmo caminho; simulação não registra", async () => {
+    const { db } = elasticDb();
+    await updatePropertyField(db, caller(["properties:write"]), [P1], P1, { field: "animais_de_estimacao", value: false });
+    expect(screen.pushListing.mock.calls[0]![0]).toEqual({ propertyId: P1, patch: { guest_controls: { allows_pets_as_host: false } } });
+    await updatePropertyField(db, caller(["properties:write", "finance:write"]), [P1], P1, { field: "anuncio_taxa__pass_through_taxa_nova_fee", value: 55 });
+    expect(screen.pushListing.mock.calls[1]![0]).toEqual({ propertyId: P1, patch: { fees: [{ fee_type: "PASS_THROUGH_TAXA_NOVA_FEE", amount: 55 }] } });
+    audit.write.mockClear();
+    const sim = await updatePropertyField(db, caller(["properties:write"]), [P1], P1, { field: "estadia_minima", value: 3, dryRun: true });
+    expect(screen.pushListing.mock.calls[2]![0]).toEqual({ propertyId: P1, patch: { availability: { default_min_nights: 3 } }, dryRun: true });
+    expect(sim).toMatchObject({ dry_run: true });
+    expect(audit.write).not.toHaveBeenCalled();
+  });
+
+  it("recusa do Airbnb, valor inválido e anúncio pausado respondem com o motivo e nada é enviado a mais", async () => {
+    const { db } = elasticDb();
+    screen.pushListing.mockResolvedValueOnce({ ok: false, sent: [], errors: ["O Airbnb não aceitou a taxa."] });
+    await expect(updatePropertyField(db, caller(ALL_WRITE), [P1], P1, { field: "taxa_de_limpeza", value: 10 })).rejects.toThrow("O Airbnb não aceitou a taxa.");
+    await expect(updatePropertyField(db, caller(ALL_WRITE), [P1], P1, { field: "taxa_de_limpeza", value: "cem" })).rejects.toThrow(/número inteiro/);
+    await expect(updatePropertyField(db, caller(ALL_WRITE), [P1], P1, { field: "animais_de_estimacao", value: "sim" })).rejects.toThrow(/true ou false/);
+    const paused = elasticDb({ sync_paused_at: "2026-12-01T00:00:00Z" }).db;
+    await expect(updatePropertyField(paused, caller(ALL_WRITE), [P1], P1, { field: "taxa_de_limpeza", value: 10 })).rejects.toThrow(/não está conectado/);
+    expect(screen.pushListing).toHaveBeenCalledTimes(1);
+  });
+
+  it("tarefas de check-out do anúncio vão pela linha do Dossiê; linha manual é alterada, criada e excluída pela rotina da tela", async () => {
+    const { db } = elasticDb();
+    await updatePropertyField(db, caller(["properties:write"]), [P1], P1, { field: "checklist_de_saida_anuncio", value: ["Tirar o lixo", "Fechar as janelas"] });
+    expect(screen.saveRow.mock.calls[0]![0]).toEqual({ propertyId: P1, rowId: "f:checklist_de_saida_anuncio", value: "Tirar o lixo\nFechar as janelas" });
+    await updatePropertyField(db, caller(["properties:write"]), [P1], P1, { field: "custom:abc", value: "Vaga 14" });
+    expect(screen.saveRow.mock.calls[1]![0]).toEqual({ propertyId: P1, rowId: "custom:abc", value: "Vaga 14" });
+    await expect(updatePropertyField(db, caller(ALL_WRITE), [P1], P1, { field: "custom:cred:1", value: "x" })).rejects.toThrow(/não existe ou não pode/);
+    await expect(updatePropertyField(db, caller(ALL_WRITE), [P1], P1, { field: "custom:sec", value: "x" })).rejects.toThrow(/não existe ou não pode/);
+
+    await addPropertyField(db, caller(["properties:write"]), [P1], P1, { label: "Lixeira", value: "No térreo", section: 3, audience: "P" });
+    expect(screen.addRow.mock.calls[0]![0]).toEqual({ propertyId: P1, label: "Lixeira", value: "No térreo", section: 3, audience: "P" });
+    await expect(addPropertyField(db, caller(ALL_WRITE), [P1], P1, { label: "Senha do Wi-Fi", value: "x", section: 3, audience: "I" })).rejects.toThrow(/não são alterados pela API/);
+    await expect(addPropertyField(db, caller(ALL_WRITE), [P1], P_OTHER, { label: "Lixeira", value: "x", section: 3, audience: "I" })).rejects.toThrow("Imóvel não encontrado.");
+    expect(screen.addRow).toHaveBeenCalledTimes(1);
+
+    await removePropertyField(db, caller(["properties:write"]), [P1], P1, "custom:abc");
+    expect(screen.deleteRow.mock.calls[0]![0]).toEqual({ propertyId: P1, rowId: "custom:abc" });
+    await removePropertyField(db, caller(["properties:write"]), [P1], P1, "descarte_de_lixo");
+    expect(screen.deleteRow.mock.calls[1]![0]).toEqual({ propertyId: P1, rowId: "f:descarte_de_lixo" });
+    await expect(removePropertyField(db, caller(ALL_WRITE), [P1], P1, "taxa_de_limpeza")).rejects.toThrow(/não é excluído/);
+    await expect(removePropertyField(db, caller(ALL_WRITE), [P1], P1, "codigo_da_porta")).rejects.toThrow(/não são alterados pela API/);
+    await expect(removePropertyField(db, caller(ALL_WRITE), [P1], P1, "custom:cred:1")).rejects.toThrow(/não existe ou não pode/);
+    expect(screen.deleteRow).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("escrita: limpeza manual e valor de uma limpeza", () => {
+  beforeEach(() => {
+    for (const f of Object.values(screen)) f.mockClear();
+    audit.write.mockClear();
+  });
+  const input = { propertyId: P1, providerId: PROV, date: "2026-12-20", cleaningType: "normal" as const, note: null, reservationId: null, onConflict: "ask" as const };
+
+  it("sem valor informado usa o valor cadastrado do imóvel; informar valor exige a permissão de alterar valores", async () => {
+    const { db, writes } = elasticDb();
+    const out = await createManualCleaningViaKey(db, caller(["cleanings:write"]), [P1], input);
+    expect(screen.createManual.mock.calls[0]![0]).toMatchObject({ ownerId: OWNER, propertyId: P1, providerId: PROV, date: "2026-12-20", cleaningType: "normal", cents: 15000, onConflict: "ask" });
+    expect((screen.createManual.mock.calls[0]![1] as { userId: string }).userId).toBe(OWNER);
+    expect(out).toMatchObject({ id: MANUAL, property_id: P1, mode: "created", scheduled_for: "2026-12-20" });
+    expect(writes).toEqual([]);
+    expect(lastAudit()).toMatchObject({ action: "manual_cleaning_create", metadata: { via: "api_key", key_id: "key-1" } });
+
+    await expect(createManualCleaningViaKey(db, caller(["cleanings:write"]), [P1], { ...input, price: 200 })).rejects.toThrow(/finance:write/);
+    await createManualCleaningViaKey(db, caller(["cleanings:write", "finance:write"]), [P1], { ...input, price: 200 });
+    expect(screen.createManual.mock.calls[1]![0]).toMatchObject({ cents: 20000 });
+  });
+
+  it("tipo sem valor cadastrado, imóvel alheio, reserva que já tem limpeza e substituição sem permissão são recusados", async () => {
+    const { db } = elasticDb();
+    await expect(createManualCleaningViaKey(db, caller(["cleanings:write"]), [P1], { ...input, cleaningType: "completa" })).rejects.toThrow(/não tem valor de limpeza cadastrado/);
+    await expect(createManualCleaningViaKey(db, caller(ALL_WRITE), [P1], { ...input, propertyId: P_OTHER })).rejects.toThrow("Imóvel não encontrado.");
+    await expect(createManualCleaningViaKey(db, caller(["cleanings:write"]), [P1], { ...input, onConflict: "replace" })).rejects.toThrow(/finance:write/);
+    expect(screen.createManual).not.toHaveBeenCalled();
+    screen.createManual.mockResolvedValueOnce({ ok: false, conflict: { statusId: "x" } });
+    await expect(createManualCleaningViaKey(db, caller(["cleanings:write"]), [P1], input)).rejects.toThrow(/já tem limpeza/);
+    screen.createManual.mockRejectedValueOnce(new Error("Este prestador não pertence à conta deste imóvel."));
+    await expect(createManualCleaningViaKey(db, caller(["cleanings:write"]), [P1], input)).rejects.toThrow(/não pertence à conta/);
+  });
+
+  it("limpeza criada à mão é concluída pela rotina própria, sem pessoa como autora", async () => {
+    const { db } = elasticDb();
+    await completeCleaning(db, caller(["cleanings:write"]), [P1], { reservationId: null, cleaningId: MANUAL, cleaningType: "normal", performed: true });
+    expect(screen.concludeManual.mock.calls[0]).toEqual([{ statusId: MANUAL }, { supabase: db, userId: OWNER, doneBy: null }]);
+    await completeCleaning(db, caller(["cleanings:write"]), [P1], { reservationId: null, cleaningId: MANUAL, cleaningType: "normal", performed: false });
+    expect(screen.concludeManual.mock.calls[1]![0]).toEqual({ statusId: MANUAL, skip: true });
+    expect(screen.advance).not.toHaveBeenCalled();
+  });
+
+  it("ajusta o valor só daquela limpeza, pela rotina da tela; limpeza alheia ou fora da fila não", async () => {
+    const { db, writes } = elasticDb();
+    const out = await setCleaningPrice(db, caller(["finance:write"]), [P1], { reservationId: RES_OK, cleaningId: null, price: 175.5, reason: "Sujeira extra" });
+    expect(screen.setPrice.mock.calls[0]![0]).toEqual({ statusId: "co-ok", cents: 17550, reason: "Sujeira extra" });
+    expect((screen.setPrice.mock.calls[0]![1] as { userId: string }).userId).toBe(OWNER);
+    expect(out).toMatchObject({ reservation_id: RES_OK, provider_price: 175.5 });
+    expect(writes).toEqual([]);
+    await expect(setCleaningPrice(db, caller(["finance:write"]), [P1], { reservationId: RES_OTHER, cleaningId: null, price: 10, reason: null })).rejects.toThrow("Limpeza não encontrada.");
+    await expect(setCleaningPrice(db, caller(["finance:write"]), [P1], { reservationId: RES_FUTURE, cleaningId: null, price: 10, reason: null })).rejects.toThrow(/ainda não está na fila/);
+    await expect(setCleaningPrice(db, caller(["finance:write"]), [P1], { reservationId: RES_NOSHOW, cleaningId: null, price: 10, reason: null })).rejects.toThrow(/Não Compareceu/);
+    await expect(setCleaningPrice(db, caller(["finance:write"]), [P1], { reservationId: RES_OK, cleaningId: null, price: -1, reason: null })).rejects.toThrow(/valor em reais/);
+    expect(screen.setPrice).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("financeiro do proprietário", () => {
+  beforeEach(() => {
+    for (const f of Object.values(screen)) f.mockClear();
+    audit.write.mockClear();
+  });
+  const q = { ownerId: null, status: "all" as const, from: null, to: null, limit: 50, offset: 0 };
+
+  it("lê só os lançamentos e proprietários da própria conta; documento, telefone e Pix nunca saem", async () => {
+    const { db } = elasticDb();
+    const page = await readLedger(db, caller(["finance:read"]), [P1, P2], false, q);
+    expect(page.data.map((e) => e.id).sort()).toEqual([E1, E_NOPROP].sort());
+    expect(page.data.find((e) => e.id === E1)).toEqual({ id: E1, owner_id: OWNER_A, property_id: P1, direction: "payable", description: "Repasse", amount: 1200.5, currency: "BRL", due_date: "2026-12-20", paid: false, paid_at: null, created_at: "2026-12-01T00:00:00Z" });
+    expect((await readLedger(db, caller(["finance:read"]), [P1, P2], false, { ...q, status: "paid" })).data.map((e) => e.id)).toEqual([E_NOPROP]);
+    const owners = await readOwners(db, caller(["finance:read"]), [P1, P2]);
+    expect(owners).toEqual([{ id: OWNER_A, name: "Ana Proprietária" }, { id: OWNER_B, name: "Bruno Imóveis" }]);
+  });
+
+  it("chave restrita a um imóvel só vê os lançamentos e o proprietário desse imóvel", async () => {
+    const { db } = elasticDb();
+    const restricted = caller(["finance:read", "finance:write"], [P1]);
+    expect((await readLedger(db, restricted, [P1], true, q)).data.map((e) => e.id)).toEqual([E1]);
+    expect(await readOwners(db, restricted, [P1])).toEqual([{ id: OWNER_A, name: "Ana Proprietária" }]);
+    await expect(updateLedgerEntry(db, restricted, [P1], E_NOPROP, { paid: true })).rejects.toThrow("Lançamento não encontrado.");
+    await expect(createLedgerEntry(db, restricted, [P1], { ownerId: OWNER_A, direction: "payable", description: "x", amount: 1, dueDate: "2026-12-20", propertyId: null, paid: false })).rejects.toThrow(/restrita a imóveis/);
+    expect(screen.saveLedger).not.toHaveBeenCalled();
+  });
+
+  it("cria, altera e exclui pela rotina da Ficha do Proprietário, na conta da chave", async () => {
+    const { db, writes } = elasticDb();
+    const c = caller(["finance:read", "finance:write"]);
+    await createLedgerEntry(db, c, [P1, P2], { ownerId: OWNER_A, direction: "payable", description: "Repasse", amount: 300, dueDate: "2026-12-22", propertyId: P1, paid: false });
+    expect(screen.saveLedger.mock.calls[0]![0]).toEqual({ ownerId: OWNER_A, accountOwnerId: OWNER, direction: "payable", description: "Repasse", amount: 300, dueDate: "2026-12-22", propertyId: P1, paid: false });
+    expect((screen.saveLedger.mock.calls[0]![1] as { userId: string }).userId).toBe(OWNER);
+    expect(lastAudit()).toMatchObject({ action: "owner_ledger_entry_create", metadata: { via: "api_key", key_id: "key-1" } });
+
+    // Só o que foi enviado muda: o resto vem do lançamento guardado.
+    await updateLedgerEntry(db, c, [P1, P2], E1, { paid: true });
+    expect(screen.saveLedger.mock.calls[1]![0]).toEqual({ id: E1, ownerId: OWNER_A, accountOwnerId: OWNER, direction: "payable", description: "Repasse", amount: 1200.5, dueDate: "2026-12-20", propertyId: P1, paid: true });
+
+    await removeLedgerEntry(db, c, [P1, P2], E1);
+    expect(screen.deleteLedger.mock.calls[0]![0]).toEqual({ id: E1, ownerId: OWNER_A, accountOwnerId: OWNER });
+    expect(writes).toEqual([]);
+  });
+
+  it("lançamento de outra conta e imóvel alheio respondem não encontrado, sem chamar a rotina", async () => {
+    const { db } = elasticDb();
+    const c = caller(["finance:read", "finance:write"]);
+    await expect(updateLedgerEntry(db, c, [P1], E_OTHER, { paid: true })).rejects.toThrow("Lançamento não encontrado.");
+    await expect(removeLedgerEntry(db, c, [P1], E_OTHER)).rejects.toThrow("Lançamento não encontrado.");
+    await expect(createLedgerEntry(db, c, [P1], { ownerId: OWNER_A, direction: "payable", description: "x", amount: 1, dueDate: "2026-12-20", propertyId: P_OTHER, paid: false })).rejects.toThrow("Imóvel não encontrado.");
+    expect(screen.saveLedger).not.toHaveBeenCalled();
+    expect(screen.deleteLedger).not.toHaveBeenCalled();
   });
 });

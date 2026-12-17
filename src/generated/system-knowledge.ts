@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T15:38:14.895Z";
+export const GENERATED_AT = "2026-12-17T15:47:03.839Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -715,6 +715,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/admin-pages/ApiKeysPanel.tsx",
     "audience": [],
     "content_hash": "fc815b97d5816388ab8f161d56515f2a"
+  },
+  {
+    "doc_key": "rule:apiManualFields",
+    "kind": "rule",
+    "title": "Regra — apiManualFields",
+    "content": "Linhas criadas à mão no Dossiê e perguntas frequentes. Ficam fora as linhas de credencial e qualquer linha cujo\nnome fale de senha, código, fechadura, PIN, Wi-Fi, cofre ou alarme: dado de acesso nunca passa pela API.",
+    "source_path": "src/lib/public-api/listing-fields.ts",
+    "audience": [],
+    "content_hash": "852389fb1b404a50db9e0576c3dbf778"
   },
   {
     "doc_key": "rule:aplicarPedidoDeReserva",
@@ -2238,6 +2247,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "90eb8fef01ebb93f3ff05c2085daa55c"
   },
   {
+    "doc_key": "rule:createManualCleaningViaKey",
+    "kind": "rule",
+    "title": "Regra — createManualCleaningViaKey",
+    "content": "Cria uma limpeza manual pela rotina da tela (\"Nova limpeza\"). Sem `price`, vale o valor cadastrado no imóvel\npara o tipo; informar `price` (ou substituir uma limpeza existente) é mexer em valor: exige `finance:write`.",
+    "source_path": "src/lib/public-api/write.server.ts",
+    "audience": [],
+    "content_hash": "81dd8bc961563d85fec7913464b3cfe1"
+  },
+  {
     "doc_key": "rule:createServiceRecord",
     "kind": "rule",
     "title": "Regra — createServiceRecord",
@@ -3244,15 +3262,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/wide-window.ts",
     "audience": [],
     "content_hash": "c3fa117bc43dfa4a0c076eb1f1518ac3"
-  },
-  {
-    "doc_key": "rule:financeScopeProblem",
-    "kind": "rule",
-    "title": "Regra — financeScopeProblem",
-    "content": "As permissões de valores não fazem nada sozinhas: ler valores precisa de um recurso que os tenha, e alterar\nvalores precisa de um recurso de escrita com dinheiro. Devolve a frase do problema, ou `null`.",
-    "source_path": "src/lib/public-api/scopes.ts",
-    "audience": [],
-    "content_hash": "55ffdaa1fb3d9a9b37ae22a8a9d7e3fc"
   },
   {
     "doc_key": "rule:FINANCIAL_TEXT",
@@ -6345,10 +6354,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:readPropertyFields",
     "kind": "rule",
     "title": "Regra — readPropertyFields",
-    "content": "Campos do Dossiê que a API pode alterar, com o valor atual. Colunas de acesso não entram na consulta;\nvalor em dinheiro só aparece com `finance:read`.",
+    "content": "Campos do imóvel que a API pode ler e alterar, com o valor atual: Dossiê (catálogo), anúncio (taxas e regras,\ninclusive as que o Airbnb passa a expor sozinho) e linhas criadas à mão. Colunas de acesso não entram na consulta;\nvalor em dinheiro do Dossiê só aparece com `finance:read`. Um campo do anúncio substitui o do Dossiê de mesmo nome.",
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
-    "content_hash": "92e82096fe5811852cc8b78540fc2a9f"
+    "content_hash": "0727ca31017871f6d51747eb18477ac2"
   },
   {
     "doc_key": "rule:readSendBarrierState",
@@ -7143,6 +7152,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a0bed2e4d568ed10bf4f9437284cf8b4"
   },
   {
+    "doc_key": "rule:runConcludeManualCleaning",
+    "kind": "rule",
+    "title": "Regra — runConcludeManualCleaning",
+    "content": "Corpo de `concludeManualCleaning`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA\nrotina da tela. Pela API quem conclui não é uma pessoa: `doneBy: null` (a limpeza segue do prestador vinculado).",
+    "source_path": "src/lib/manual-cleaning.functions.ts",
+    "audience": [],
+    "content_hash": "1568310c4cfc95101b5a39ecf9dda603"
+  },
+  {
+    "doc_key": "rule:runCreateManualCleaning",
+    "kind": "rule",
+    "title": "Regra — runCreateManualCleaning",
+    "content": "Corpo de `createManualCleaning`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA\nrotina da tela. `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da\nchave (API, que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.",
+    "source_path": "src/lib/manual-cleaning.functions.ts",
+    "audience": [],
+    "content_hash": "292ffad73d4b96d959c9aa84324124c7"
+  },
+  {
     "doc_key": "rule:runCreateTask",
     "kind": "rule",
     "title": "Regra — runCreateTask",
@@ -7197,6 +7224,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbe2c9fb410074cba440c77b00ac811a"
   },
   {
+    "doc_key": "rule:runSaveOwnerLedgerEntry",
+    "kind": "rule",
+    "title": "Regra — runSaveOwnerLedgerEntry",
+    "content": "Corpo de `saveOwnerLedgerEntry`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA\nrotina da tela. `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da\nchave (API, que confere a conta e o proprietário antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.",
+    "source_path": "src/lib/owner-finance.functions.ts",
+    "audience": [],
+    "content_hash": "7cefa21c50d5fff080f689f297ecfcaf"
+  },
+  {
     "doc_key": "rule:runSavePlaybookParts",
     "kind": "rule",
     "title": "Regra — runSavePlaybookParts",
@@ -7231,6 +7267,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/cleaning-assign.functions.ts",
     "audience": [],
     "content_hash": "fb40f643beed01942e93f1b1a71eee35"
+  },
+  {
+    "doc_key": "rule:runSetCleaningPriceOverride",
+    "kind": "rule",
+    "title": "Regra — runSetCleaningPriceOverride",
+    "content": "Corpo de `setCleaningPriceOverride`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA\nrotina da tela. `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da\nchave (API, que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.",
+    "source_path": "src/lib/cleaning-price.functions.ts",
+    "audience": [],
+    "content_hash": "deba3d487c0b1f8cc41782c256b2d38f"
   },
   {
     "doc_key": "rule:runSetTaskStatus",
@@ -9024,7 +9069,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
   },
   {
-    "doc_key": "rule:src/lib/api-keys.functions.ts:357",
+    "doc_key": "rule:src/lib/api-keys.functions.ts:336",
     "kind": "rule",
     "title": "Regra em api-keys.functions.ts",
     "content": "CHAVES DA API DO CONCIERGEIA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda\nconsulta usa a sessão de quem está logado e a regra do banco (`owner_id = auth.uid()`), sem acesso\nadministrativo. A chave inteira é devolvida UMA vez, na criação; o banco guarda apenas o resumo.",
@@ -12201,6 +12246,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1a31b3d6c505060926eb20828440b7c5"
   },
   {
+    "doc_key": "rule:src/lib/public-api/listing-fields.ts:0",
+    "kind": "rule",
+    "title": "Regra em listing-fields.ts",
+    "content": "CAMPOS DO ANÚNCIO E LINHAS MANUAIS NA API (17/12/2026, diretriz do titular: a API é dinâmica e elástica).\nPuro. Nenhuma lista própria de campos: tudo vem das MESMAS fontes do Dossiê, lidas a cada chamada.\n - regras e taxas do anúncio: `playbook-listing-fields` (cadastradas + as que o Airbnb passa a expor sozinho);\n campo ou taxa nova aparece aqui sem código novo, e some quando o Airbnb deixa de expor;\n - linhas criadas à mão no Dossiê e perguntas frequentes: as próprias linhas do imóvel.\nAs configurações cruas do anúncio passam antes por `dossierListingSettings`, que deixa só o que a tela mostra\n(nada de token, id interno ou Preço Básico). Taxa e preço do anúncio só MUDAM com `finance:write`.",
+    "source_path": "src/lib/public-api/listing-fields.ts",
+    "audience": [],
+    "content_hash": "1ff1bd78bbc9deb5f1649aeff213f405"
+  },
+  {
     "doc_key": "rule:src/lib/public-api/projections.ts:0",
     "kind": "rule",
     "title": "Regra em projections.ts",
@@ -12228,13 +12282,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1a2f212e2e044f9d2444b2cfca682818"
   },
   {
+    "doc_key": "rule:src/lib/public-api/registry.ts:0",
+    "kind": "rule",
+    "title": "Regra em registry.ts",
+    "content": "REGISTRO ÚNICO DA API DO CONCIERGEIA v1 (17/12/2026, diretriz do titular: a API é dinâmica e elástica).\n\nTudo o que a API oferece está listado AQUI, uma vez: a janela de chaves, o endereço `/capabilities` (que diz a\ncada chave o que ela pode fazer agora) e os testes leem desta lista. Um teste quebra se existir rota sem\nregistro, registro sem rota, ou método/permissão diferente do que a rota declara; então recurso ou ação nova\nentra em todos os lugares de uma vez, e o que sai, sai de todos.\n\nOs CAMPOS do imóvel não ficam aqui: vêm do catálogo do Dossiê, das configurações do anúncio no Airbnb e das\nlinhas criadas à mão (`property-fields.ts`, `listing-fields.ts`), lidos a cada chamada. Puro e seguro para o\nnavegador.",
+    "source_path": "src/lib/public-api/registry.ts",
+    "audience": [],
+    "content_hash": "a1cb23f3dd22d8100cace5020edb0bd6"
+  },
+  {
     "doc_key": "rule:src/lib/public-api/write.server.ts:0",
     "kind": "rule",
     "title": "Regra em write.server.ts",
-    "content": "ESCRITAS DA API v1 (17/12/2026, decisão do titular: a chave age dentro da conta de quem a criou).\n\nNenhuma regra nova mora aqui: cada escrita chama a MESMA função que a tela chama, com as mesmas travas\n(bloqueio nunca por cima de reserva, só no Modo Full, disponibilidade reenviada aos anúncios e gêmeos;\netapas da estadia e limpeza por `runAdvanceArrival`; prestador por `runSetCleaningAssignment`; pendências por\n`runCreateTask`/`runSetTaskStatus`; Dossiê por `runSavePlaybookRow`/`runSavePlaybookParts`). Este arquivo só\nconfere que o registro é da conta e dos imóveis da chave, e o estado mínimo para a ação fazer sentido.\nO imóvel vem sempre do que a chave pode ver; registro fora desse corte responde o mesmo 404.\nToda escrita vai para a trilha de auditoria com a chave que a fez.",
+    "content": "ESCRITAS DA API v1 (17/12/2026, decisão do titular: a chave age dentro da conta de quem a criou).\n\nNenhuma regra nova mora aqui: cada escrita chama a MESMA função que a tela chama, com as mesmas travas\n(bloqueio nunca por cima de reserva, só no Modo Full, disponibilidade reenviada aos anúncios e gêmeos;\netapas da estadia e limpeza por `runAdvanceArrival`; prestador por `runSetCleaningAssignment`; pendências por\n`runCreateTask`/`runSetTaskStatus`; Dossiê por `runSavePlaybookRow`/`runSavePlaybookParts`; taxas e regras do\nanúncio por `runPushListingSettings`; limpeza manual por `runCreateManualCleaning`/`runConcludeManualCleaning`;\nvalor da limpeza por `runSetCleaningPriceOverride`; financeiro do proprietário por\n`runSaveOwnerLedgerEntry`/`runDeleteOwnerLedgerEntry`). Este arquivo só\nconfere que o registro é da conta e dos imóveis da chave, e o estado mínimo para a ação fazer sentido.\nO imóvel vem sempre do que a chave pode ver; registro fora desse corte responde o mesmo 404.\nToda escrita vai para a trilha de auditoria com a chave que a fez.",
     "source_path": "src/lib/public-api/write.server.ts",
     "audience": [],
-    "content_hash": "ce6bcdd75e77d5fa55972011fe60ca2b"
+    "content_hash": "bb7b429be152fc5bc8634c224566fd88"
   },
   {
     "doc_key": "rule:src/lib/realtime-auth.ts:60",

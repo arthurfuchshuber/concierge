@@ -9,6 +9,9 @@ import {
   BANK_ACCOUNT_COLUMNS,
   BANK_ITEM_COLUMNS,
   BANK_TRANSACTION_COLUMNS,
+  LEDGER_COLUMNS,
+  projectLedgerEntry,
+  projectOwner,
   PROVIDER_COLUMNS,
   TASK_COLUMNS,
   TASK_FINANCE_COLUMNS,
@@ -29,6 +32,7 @@ import {
   type CleaningStatus,
 } from "./projections";
 
+import { apiListingFields, apiManualFields, type ApiListingField } from "./listing-fields";
 import { apiEditableFields, apiFieldColumns, type ApiFieldDef } from "./property-fields";
 
 type Row = Record<string, unknown>;
@@ -296,18 +300,42 @@ function fieldValue(def: ApiFieldDef, property: Row, entries: Map<string, string
   return { ...base, value: typeof v === "string" && v.trim() ? v : null };
 }
 
+/** Anúncio do imóvel: configurações (já reduzidas ao que a tela mostra) e se aceita alteração agora. */
+export async function readListingFields(db: ApiDb, propertyId: string): Promise<ApiListingField[]> {
+  const { data, error } = await db
+    .from("property_listing_raw_data")
+    .select("raw_settings, normalized, channex_channel_id, channex_rate_plan_id, sync_paused_at")
+    .eq("property_id", propertyId)
+    .maybeSingle();
+  if (error) throw new Error("public-api read failed");
+  const row = data as Row | null;
+  if (!row?.["raw_settings"]) return [];
+  const editable = Boolean(row["channex_channel_id"] && row["channex_rate_plan_id"] && !row["sync_paused_at"]);
+  const normalized = (row["normalized"] ?? {}) as { facts?: Array<{ key: string; content?: string }>; host_listing?: unknown };
+  const { mergeHostFacts } = await import("@/lib/airbnb-host-api");
+  const facts = mergeHostFacts((normalized.facts ?? []) as never, (normalized.host_listing ?? null) as never) as Array<{ key: string; content?: string }>;
+  const tasks = facts.find((f) => f.key === "tarefas_checkout")?.content;
+  return apiListingFields(row["raw_settings"], editable, typeof tasks === "string" && tasks.trim() ? tasks : null);
+}
+
 /**
- * Campos do Dossiê que a API pode alterar, com o valor atual. Colunas de acesso não entram na consulta;
- * valor em dinheiro só aparece com `finance:read`.
+ * Campos do imóvel que a API pode ler e alterar, com o valor atual: Dossiê (catálogo), anúncio (taxas e regras,
+ * inclusive as que o Airbnb passa a expor sozinho) e linhas criadas à mão. Colunas de acesso não entram na consulta;
+ * valor em dinheiro do Dossiê só aparece com `finance:read`. Um campo do anúncio substitui o do Dossiê de mesmo nome.
  */
 export async function readPropertyFields(db: ApiDb, propertyId: string, finance: boolean, only?: string) {
-  const defs = apiEditableFields().filter((d) => !only || d.key === only);
+  const listing = (await readListingFields(db, propertyId)).filter((d) => !only || d.field === only);
+  const taken = new Set(listing.map((l) => l.field));
+  const defs = apiEditableFields().filter((d) => (!only || d.key === only) && !taken.has(d.key));
   const prop = await db.from("properties").select(["id", ...apiFieldColumns()].join(", ")).eq("id", propertyId).maybeSingle();
   if (prop.error || !prop.data) throw new Error("public-api read failed");
-  const entryRows = await readAll(() => db.from("property_playbook_entries").select("field_key, value").eq("property_id", propertyId).order("field_key"));
+  const entryRows = await readAll(() =>
+    db.from("property_playbook_entries").select("field_key, value, custom_label, section_num").eq("property_id", propertyId).order("field_key"),
+  );
   const entries = new Map(entryRows.map((r) => [String(r["field_key"]), typeof r["value"] === "string" && r["value"].trim() ? r["value"] : null]));
   const checkout = await readAll(() => db.from("property_checkout_items").select("label, position").eq("property_id", propertyId).order("position"));
   const emergency = await readAll(() => db.from("property_emergency_contacts").select("label, number, position").eq("property_id", propertyId).order("position"));
+  const faqs = await readAll(() => db.from("property_faqs").select("id, question, answer, position").eq("property_id", propertyId).order("position"));
   const lists: Record<string, string> = {
     checklist_de_saida: checkout.map((r) => String(r["label"] ?? "")).filter(Boolean).join("\n"),
     contatos_de_emergencia: emergency
@@ -315,5 +343,40 @@ export async function readPropertyFields(db: ApiDb, propertyId: string, finance:
       .filter(Boolean)
       .join("\n"),
   };
-  return defs.map((d) => fieldValue(d, prop.data as Row, entries, lists, finance));
+  const manual = apiManualFields(entryRows, faqs).filter((m) => !only || m.field === only);
+  return [...defs.map((d) => fieldValue(d, prop.data as Row, entries, lists, finance)), ...listing, ...manual];
+}
+
+/** Proprietários da conta. Chave restrita a imóveis vê só os proprietários desses imóveis. */
+export async function readOwners(db: ApiDb, caller: ApiCaller, propertyIds: string[]) {
+  let query = () => db.from("property_owners").select("id, name, trade_name").eq("account_owner_id", caller.ownerId).order("name").order("id");
+  if (caller.propertyIds !== null) {
+    if (propertyIds.length === 0) return [];
+    const props = await readAll(() => db.from("properties").select("id, owner_contact_id").in("id", propertyIds).order("id"));
+    const ids = [...new Set(props.map((p) => p["owner_contact_id"]).filter((v): v is string => typeof v === "string"))];
+    if (ids.length === 0) return [];
+    query = () => db.from("property_owners").select("id, name, trade_name").eq("account_owner_id", caller.ownerId).in("id", ids).order("name").order("id");
+  }
+  return (await readAll(query)).map(projectOwner);
+}
+
+export type LedgerQuery = { ownerId: string | null; status: "open" | "paid" | "all"; from: string | null; to: string | null; limit: number; offset: number };
+
+/**
+ * Lançamentos do financeiro dos proprietários da conta da chave. Chave restrita a imóveis lê só os lançamentos
+ * ligados a esses imóveis (lançamento sem imóvel é da conta inteira e só sai para chave sem restrição).
+ */
+export async function readLedger(db: ApiDb, caller: ApiCaller, propertyIds: string[], restricted: boolean, q: LedgerQuery) {
+  if (restricted && propertyIds.length === 0) return { data: [], hasMore: false };
+  let query = db.from("owner_ledger_entries").select(LEDGER_COLUMNS).eq("account_owner_id", caller.ownerId);
+  if (restricted) query = query.in("property_id", propertyIds);
+  if (q.ownerId) query = query.eq("stakeholder_id", q.ownerId);
+  if (q.status === "open") query = query.is("paid_at", null);
+  if (q.status === "paid") query = query.not("paid_at", "is", null);
+  if (q.from) query = query.gte("due_date", q.from);
+  if (q.to) query = query.lte("due_date", q.to);
+  const { data, error } = await query.order("due_date", { ascending: false }).order("id", { ascending: true }).range(q.offset, q.offset + q.limit);
+  if (error) throw new Error("public-api read failed");
+  const rows = (data ?? []) as Row[];
+  return { data: rows.slice(0, q.limit).map(projectLedgerEntry), hasMore: rows.length > q.limit };
 }

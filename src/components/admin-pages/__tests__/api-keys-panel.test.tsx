@@ -48,7 +48,7 @@ describe("janela API do ConciergeIA", () => {
     fireEvent.change(screen.getByPlaceholderText("Ex.: Contabilidade"), { target: { value: "Contabilidade" } });
     expect(gerar.disabled).toBe(true);
     fireEvent.click(screen.getByText("Valores"));
-    expect(gerar.disabled).toBe(true); // valores sozinho não vale
+    expect(gerar.disabled).toBe(false); // valores sozinho já vale: lê o financeiro dos proprietários
     fireEvent.click(screen.getByText("Reservas"));
     expect(gerar.disabled).toBe(false);
     fireEvent.click(gerar);

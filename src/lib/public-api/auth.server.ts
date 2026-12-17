@@ -58,7 +58,8 @@ export type AuthResult = { ok: true; caller: ApiCaller } | { ok: false; response
 
 export async function authenticateApiRequest(
   request: Request,
-  scope: ApiScope,
+  /** `null` = qualquer chave válida (só a rota que descreve a API). */
+  scope: ApiScope | null,
   db: ApiDb,
   nowMs: number = Date.now(),
 ): Promise<AuthResult> {
@@ -98,7 +99,7 @@ export async function authenticateApiRequest(
   };
 
   const path = new URL(request.url).pathname;
-  if (!scopes.includes(scope)) {
+  if (scope && !scopes.includes(scope)) {
     await auditApi(caller, isWriteScope(scope) ? "api.write.denied" : "api.read.denied", path, scope);
     return { ok: false, response: forbiddenScope(scope) };
   }
@@ -112,12 +113,12 @@ export async function authenticateApiRequest(
     }
   }
   // Trilha: um registro por chave e rota a cada 15 min (não por chamada, para não inflar a trilha).
-  if (allowPublicRate(`api-v1:audit:${row.id}:${path}`, 1, AUDIT_EVERY_MS)) await auditApi(caller, isWriteScope(scope) ? "api.write" : "api.read", path, scope);
+  if (allowPublicRate(`api-v1:audit:${row.id}:${path}`, 1, AUDIT_EVERY_MS)) await auditApi(caller, scope && isWriteScope(scope) ? "api.write" : "api.read", path, scope);
 
   return { ok: true, caller };
 }
 
-async function auditApi(caller: ApiCaller, action: string, path: string, scope: ApiScope) {
+async function auditApi(caller: ApiCaller, action: string, path: string, scope: ApiScope | null) {
   const { writeAuditLog } = await import("@/lib/audit-log.server");
   await writeAuditLog("public-api", {
     action,

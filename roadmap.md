@@ -80,5 +80,6 @@
 - [x] Escrita na API: pendências (criar, concluir, reabrir, cancelar) e check-in/check-out.
 - [x] Leitura na API: bancos conectados (Open Finance e Asaas), saldos e extrato; pendências; prestadores.
 - [x] Tarifa padrão de R$ 3,60 da unidade do gêmeo "Belíssima Casa" corrigida para R$ 330 na Channex (conferida por leitura); a autocura passa a subir a tarifa padrão e a unidade nova do gêmeo copia o valor como texto.
-- [ ] API: limpeza criada manualmente, ajuste do valor de uma limpeza, lançamentos do financeiro do proprietário e taxas do anúncio ainda não têm escrita.
+- [x] API: limpeza criada manualmente, ajuste do valor de uma limpeza, lançamentos do financeiro do proprietário, taxas e regras do anúncio e linhas manuais do Dossiê têm escrita, pelas rotinas das telas.
+- [x] API elástica: registro único de rotas (`registry.ts`), `GET /capabilities` e campos do imóvel lidos do Dossiê e do anúncio a cada chamada.
 - [ ] Publicação: as rotas novas só valem no site publicado depois de publicar. Nenhuma escrita real foi feita pela API nos testes (só leituras e recusas).

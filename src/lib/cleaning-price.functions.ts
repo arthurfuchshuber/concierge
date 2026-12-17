@@ -102,63 +102,73 @@ export const setCleaningPriceOverride = createServerFn({ method: "POST" })
       .refine((v) => !!v.logId || !!v.reservationId || !!v.statusId)
       .parse(i),
   )
-  .handler(async ({ data, context }) => {
-    const r = await findCheckoutRow(context.supabase, data);
-    if (!r) throw new Error("Esta limpeza ainda não está na fila.");
-    // Autorização no servidor: só o dono da conta do imóvel, um membro ativo
-    // com permissão "Agir na operação" pode ajustar o valor.
-    // Ter acesso ao card (RLS) não basta — prestadores também enxergam a linha.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: st } = await supabaseAdmin
-      .from("guest_arrival_status")
-      .select("property_id")
-      .eq("id", r.id)
-      .maybeSingle();
-    const propertyId = (st as { property_id?: string | null } | null)?.property_id;
-    if (!propertyId) throw new Error("Sem permissão para esta ação.");
-    const { data: prop } = await supabaseAdmin
-      .from("properties")
-      .select("owner_id")
-      .eq("id", propertyId)
-      .maybeSingle();
-    const ownerId = (prop as { owner_id?: string | null } | null)?.owner_id;
-    if (!ownerId) throw new Error("Sem permissão para esta ação.");
-    const { requireMemberPermission } = await import("./member-permissions.server");
-    await requireMemberPermission(context.supabase, context.userId, ownerId, "operation_edit");
-    const nowIso = new Date().toISOString();
-    const base = {
-      cleaning_price_override_reason: data.reason || null,
-      cleaning_price_override_by: context.userId,
-      cleaning_price_override_at: nowIso,
-    };
-    const patch = r.cleaning_type
-      ? {
-          ...base,
-          cleaning_price_original_cents: r.cleaning_price_original_cents ?? r.cleaning_price_cents,
-          cleaning_price_cents: data.cents,
-          cleaning_price_override_cents: data.cents,
-        }
-      : { ...base, cleaning_price_override_cents: data.cents };
-    const { error } = await context.supabase
-      .from("guest_arrival_status")
-      .update(patch as never)
-      .eq("id", r.id);
-    if (error) throw new Error("Você não tem permissão para ajustar esta limpeza.");
-    try {
-      const { writeAuditLog } = await import("@/lib/audit-log.server");
-      await writeAuditLog("cleaning-price-audit", {
-        user_id: context.userId,
-        action: "cleaning_price_override",
-        table_name: "guest_arrival_status",
-        record_id: r.id,
-        old_data: { cents: r.cleaning_type ? r.cleaning_price_cents : r.cleaning_price_override_cents },
-        new_data: { cents: data.cents, reason: data.reason ?? null },
-      });
-    } catch (err) {
-      console.warn("[cleaning-price-audit] falha ao gravar log de auditoria", err);
-    }
-    return { ok: true };
-  });
+  .handler(async ({ data, context }) => runSetCleaningPriceOverride(data, context));
+
+/**
+ * Corpo de `setCleaningPriceOverride`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA
+ * rotina da tela. `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da
+ * chave (API, que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.
+ */
+export async function runSetCleaningPriceOverride(
+  data: { logId?: string | null | undefined; reservationId?: string | null | undefined; statusId?: string | null | undefined; cents: number; reason?: string | null | undefined },
+  context: { supabase: SupabaseClient<Database>; userId: string },
+) {
+  const r = await findCheckoutRow(context.supabase, data);
+  if (!r) throw new Error("Esta limpeza ainda não está na fila.");
+  // Autorização no servidor: só o dono da conta do imóvel, um membro ativo
+  // com permissão "Agir na operação" pode ajustar o valor.
+  // Ter acesso ao card (RLS) não basta — prestadores também enxergam a linha.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: st } = await supabaseAdmin
+    .from("guest_arrival_status")
+    .select("property_id")
+    .eq("id", r.id)
+    .maybeSingle();
+  const propertyId = (st as { property_id?: string | null } | null)?.property_id;
+  if (!propertyId) throw new Error("Sem permissão para esta ação.");
+  const { data: prop } = await supabaseAdmin
+    .from("properties")
+    .select("owner_id")
+    .eq("id", propertyId)
+    .maybeSingle();
+  const ownerId = (prop as { owner_id?: string | null } | null)?.owner_id;
+  if (!ownerId) throw new Error("Sem permissão para esta ação.");
+  const { requireMemberPermission } = await import("./member-permissions.server");
+  await requireMemberPermission(context.supabase, context.userId, ownerId, "operation_edit");
+  const nowIso = new Date().toISOString();
+  const base = {
+    cleaning_price_override_reason: data.reason || null,
+    cleaning_price_override_by: context.userId,
+    cleaning_price_override_at: nowIso,
+  };
+  const patch = r.cleaning_type
+    ? {
+        ...base,
+        cleaning_price_original_cents: r.cleaning_price_original_cents ?? r.cleaning_price_cents,
+        cleaning_price_cents: data.cents,
+        cleaning_price_override_cents: data.cents,
+      }
+    : { ...base, cleaning_price_override_cents: data.cents };
+  const { error } = await context.supabase
+    .from("guest_arrival_status")
+    .update(patch as never)
+    .eq("id", r.id);
+  if (error) throw new Error("Você não tem permissão para ajustar esta limpeza.");
+  try {
+    const { writeAuditLog } = await import("@/lib/audit-log.server");
+    await writeAuditLog("cleaning-price-audit", {
+      user_id: context.userId,
+      action: "cleaning_price_override",
+      table_name: "guest_arrival_status",
+      record_id: r.id,
+      old_data: { cents: r.cleaning_type ? r.cleaning_price_cents : r.cleaning_price_override_cents },
+      new_data: { cents: data.cents, reason: data.reason ?? null },
+    });
+  } catch (err) {
+    console.warn("[cleaning-price-audit] falha ao gravar log de auditoria", err);
+  }
+  return { ok: true };
+}
 
 /**
  * Troca o tipo (normal ↔ completa) de uma limpeza JÁ concluída, direto pela

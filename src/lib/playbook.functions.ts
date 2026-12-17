@@ -441,36 +441,39 @@ export const savePlaybookAudience = createServerFn({ method: "POST" })
 export const deletePlaybookRow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => RowInput.parse(i))
-  .handler(async ({ data, context }) => {
-    const sb = context.supabase as AnySb;
-    await assertAccess(sb, context.userId, data.propertyId);
-    const [kind, ...rest] = data.rowId.split(":");
-    const key = rest.join(":");
-    // Só se exclui o que é cadastro MANUAL — nunca o que vem do anúncio.
-    if (kind === "f" && (key === "telefone_do_anfitriao" || key === "regras_adicionais_da_casa")) {
-      const column = COLUMN_FIELDS[key].column;
-      const { error } = await sb.from("properties").update({ [column]: null }).eq("id", data.propertyId);
-      if (error) throw new Error(error.message);
-    } else if (kind === "f" && LIST_FIELDS.has(key)) {
-      await replaceList(sb, key === "checklist_de_saida" ? "property_checkout_items" : "property_emergency_contacts", data.propertyId, "");
-    } else if (kind === "f" && ENTRY_FIELDS.has(key)) {
-      await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: null });
-    } else if (kind === "faq") {
-      const { error } = await sb.from("property_faqs").delete().eq("id", key).eq("property_id", data.propertyId);
-      if (error) throw new Error(error.message);
-      await sb.from("property_playbook_entries").delete().eq("property_id", data.propertyId).eq("field_key", data.rowId);
-    } else if (kind === "prov") {
-      const { error } = await sb.from("property_providers").delete().eq("id", key).eq("property_id", data.propertyId);
-      if (error) throw new Error(error.message);
-      await sb.from("property_playbook_entries").delete().eq("property_id", data.propertyId).eq("field_key", data.rowId);
-    } else if (kind === "custom") {
-      const { error } = await sb.from("property_playbook_entries").delete().eq("property_id", data.propertyId).eq("field_key", data.rowId);
-      if (error) throw new Error(error.message);
-    } else {
-      throw new Error("Este campo não pode ser excluído.");
-    }
-    return { ok: true };
-  });
+  .handler(async ({ data, context }) => runDeletePlaybookRow(data, context));
+
+/** Corpo de `deletePlaybookRow`, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export async function runDeletePlaybookRow(data: { propertyId: string; rowId: string }, context: { supabase: unknown; userId: string }) {
+  const sb = context.supabase as AnySb;
+  await assertAccess(sb, context.userId, data.propertyId);
+  const [kind, ...rest] = data.rowId.split(":");
+  const key = rest.join(":");
+  // Só se exclui o que é cadastro MANUAL — nunca o que vem do anúncio.
+  if (kind === "f" && (key === "telefone_do_anfitriao" || key === "regras_adicionais_da_casa")) {
+    const column = COLUMN_FIELDS[key].column;
+    const { error } = await sb.from("properties").update({ [column]: null }).eq("id", data.propertyId);
+    if (error) throw new Error(error.message);
+  } else if (kind === "f" && LIST_FIELDS.has(key)) {
+    await replaceList(sb, key === "checklist_de_saida" ? "property_checkout_items" : "property_emergency_contacts", data.propertyId, "");
+  } else if (kind === "f" && ENTRY_FIELDS.has(key)) {
+    await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: null });
+  } else if (kind === "faq") {
+    const { error } = await sb.from("property_faqs").delete().eq("id", key).eq("property_id", data.propertyId);
+    if (error) throw new Error(error.message);
+    await sb.from("property_playbook_entries").delete().eq("property_id", data.propertyId).eq("field_key", data.rowId);
+  } else if (kind === "prov") {
+    const { error } = await sb.from("property_providers").delete().eq("id", key).eq("property_id", data.propertyId);
+    if (error) throw new Error(error.message);
+    await sb.from("property_playbook_entries").delete().eq("property_id", data.propertyId).eq("field_key", data.rowId);
+  } else if (kind === "custom") {
+    const { error } = await sb.from("property_playbook_entries").delete().eq("property_id", data.propertyId).eq("field_key", data.rowId);
+    if (error) throw new Error(error.message);
+  } else {
+    throw new Error("Este campo não pode ser excluído.");
+  }
+  return { ok: true };
+}
 
 export const savePlaybookNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -492,18 +495,24 @@ export const addPlaybookRow = createServerFn({ method: "POST" })
       audience: z.enum(["G", "P", "I"]),
     }).parse(i),
   )
-  .handler(async ({ data, context }) => {
-    const sb = context.supabase as AnySb;
-    await assertAccess(sb, context.userId, data.propertyId);
-    const key = `custom:${crypto.randomUUID()}`;
-    await upsertEntry(sb, context.userId, data.propertyId, key, {
-      value: data.value.trim() || null,
-      custom_label: data.label,
-      custom_audience: data.audience,
-      section_num: data.section,
-    });
-    return { ok: true, rowId: key };
+  .handler(async ({ data, context }) => runAddPlaybookRow(data, context));
+
+/** Corpo de `addPlaybookRow`, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export async function runAddPlaybookRow(
+  data: { propertyId: string; section: number; label: string; value: string; audience: "G" | "P" | "I" },
+  context: { supabase: unknown; userId: string },
+) {
+  const sb = context.supabase as AnySb;
+  await assertAccess(sb, context.userId, data.propertyId);
+  const key = `custom:${crypto.randomUUID()}`;
+  await upsertEntry(sb, context.userId, data.propertyId, key, {
+    value: data.value.trim() || null,
+    custom_label: data.label,
+    custom_audience: data.audience,
+    section_num: data.section,
   });
+  return { ok: true, rowId: key };
+}
 
 /* ───────────────────────── EDIÇÃO EM MASSA / REPLICAÇÃO ─────────────────────────
  * Replica (ou muda a audiência de) uma linha do Playbook em vários imóveis da mesma conta.

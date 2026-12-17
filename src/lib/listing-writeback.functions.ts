@@ -52,16 +52,23 @@ async function assertCanEdit(supabase: any, userId: string, propertyId: string) 
   await enforce(userId, "imoveis.editor.write", { propertyId });
 }
 
+const PushInput = z.object({ propertyId: z.string().uuid(), patch: Patch, allowPricing: z.boolean().optional(), dryRun: z.boolean().optional() });
+
 export const pushListingSettingsFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ propertyId: z.string().uuid(), patch: Patch, allowPricing: z.boolean().optional(), dryRun: z.boolean().optional() }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
-    await assertCanEdit(context.supabase, context.userId, data.propertyId);
-    const { pushListingSettings } = await import("@/lib/listing-writeback.server");
-    return pushListingSettings({ ...data, patch: data.patch as never, userId: context.userId, source: "painel" });
-  });
+  .inputValidator((i: unknown) => PushInput.parse(i))
+  .handler(async ({ data, context }) => runPushListingSettings(data, context));
+
+/**
+ * Corpo de `pushListingSettingsFn`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA
+ * rotina do Dossiê (mesma conferência de permissão, mesmo envio ao Airbnb). `input` passa pelo mesmo validador da tela.
+ */
+export async function runPushListingSettings(input: unknown, context: { supabase: unknown; userId: string }, source = "painel") {
+  const data = PushInput.parse(input);
+  await assertCanEdit(context.supabase, context.userId, data.propertyId);
+  const { pushListingSettings } = await import("@/lib/listing-writeback.server");
+  return pushListingSettings({ ...data, patch: data.patch as never, userId: context.userId, source });
+}
 
 export const pushCalendarFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

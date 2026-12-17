@@ -104,87 +104,68 @@ const EntryInput = Scope.extend({
 export const saveOwnerLedgerEntry = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => EntryInput.parse(i))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const accountId = await writeScope(supabase, userId, data);
-    if (data.propertyId) {
-      const { data: p } = await supabase
-        .from("properties")
-        .select("id")
-        .eq("id", data.propertyId)
-        .eq("owner_id", accountId)
-        .maybeSingle();
-      if (!p) throw new Error("Imóvel não encontrado.");
-    }
-    const base = {
-      direction: data.direction,
-      description: data.description,
-      amount: data.amount,
-      due_date: data.dueDate,
-      property_id: data.propertyId ?? null,
-    };
-    if (data.id) {
-      // Preserva a data de pagamento original se já estava pago e continua pago.
-      const { data: cur } = await supabase
-        .from("owner_ledger_entries")
-        .select("paid_at, direction, description, amount, due_date, property_id")
-        .eq("id", data.id)
-        .eq("account_owner_id", accountId)
-        .maybeSingle();
-      const paid_at = data.paid ? (cur?.paid_at ?? new Date().toISOString()) : null;
-      const { data: upd, error } = await supabase
-        .from("owner_ledger_entries")
-        .update({ ...base, paid_at })
-        .eq("id", data.id)
-        .eq("account_owner_id", accountId)
-        .eq("stakeholder_id", data.ownerId)
-        .select("id");
-      if (error) throw new Error(error.message);
-      requireOneRow(upd, "Lançamento");
-      await auditLedger({
-        action: "owner_ledger_entry_update",
-        user_id: userId,
-        table_name: "owner_ledger_entries",
-        record_id: data.id,
-        old_data: cur
-          ? {
-              direction: cur.direction,
-              description: cur.description,
-              amount: Number(cur.amount),
-              due_date: cur.due_date,
-              property_id: cur.property_id,
-              paid: !!cur.paid_at,
-            }
-          : null,
-        new_data: {
-          direction: data.direction,
-          description: data.description,
-          amount: data.amount,
-          dueDate: data.dueDate,
-          propertyId: data.propertyId ?? null,
-          paid: data.paid,
-        },
-        metadata: { account_owner_id: accountId, stakeholder_id: data.ownerId },
-      });
-      return { id: data.id };
-    }
-    const { data: ins, error } = await supabase
-      .from("owner_ledger_entries")
-      .insert({
-        ...base,
-        account_owner_id: accountId,
-        stakeholder_id: data.ownerId,
-        paid_at: data.paid ? new Date().toISOString() : null,
-        created_by: userId,
-      })
+  .handler(async ({ data, context }) => runSaveOwnerLedgerEntry(data, context));
+
+/**
+ * Corpo de `saveOwnerLedgerEntry`, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA
+ * rotina da tela. `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da
+ * chave (API, que confere a conta e o proprietário antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.
+ */
+export async function runSaveOwnerLedgerEntry(
+  data: z.infer<typeof EntryInput>,
+  context: { supabase: Parameters<typeof scope>[0]; userId: string },
+) {
+  const { supabase, userId } = context;
+  const accountId = await writeScope(supabase, userId, data);
+  if (data.propertyId) {
+    const { data: p } = await supabase
+      .from("properties")
       .select("id")
-      .single();
+      .eq("id", data.propertyId)
+      .eq("owner_id", accountId)
+      .maybeSingle();
+    if (!p) throw new Error("Imóvel não encontrado.");
+  }
+  const base = {
+    direction: data.direction,
+    description: data.description,
+    amount: data.amount,
+    due_date: data.dueDate,
+    property_id: data.propertyId ?? null,
+  };
+  if (data.id) {
+    // Preserva a data de pagamento original se já estava pago e continua pago.
+    const { data: cur } = await supabase
+      .from("owner_ledger_entries")
+      .select("paid_at, direction, description, amount, due_date, property_id")
+      .eq("id", data.id)
+      .eq("account_owner_id", accountId)
+      .maybeSingle();
+    const paid_at = data.paid ? (cur?.paid_at ?? new Date().toISOString()) : null;
+    const { data: upd, error } = await supabase
+      .from("owner_ledger_entries")
+      .update({ ...base, paid_at })
+      .eq("id", data.id)
+      .eq("account_owner_id", accountId)
+      .eq("stakeholder_id", data.ownerId)
+      .select("id");
     if (error) throw new Error(error.message);
+    requireOneRow(upd, "Lançamento");
     await auditLedger({
-      action: "owner_ledger_entry_create",
+      action: "owner_ledger_entry_update",
       user_id: userId,
       table_name: "owner_ledger_entries",
-      record_id: ins.id as string,
+      record_id: data.id,
+      old_data: cur
+        ? {
+            direction: cur.direction,
+            description: cur.description,
+            amount: Number(cur.amount),
+            due_date: cur.due_date,
+            property_id: cur.property_id,
+            paid: !!cur.paid_at,
+          }
+        : null,
       new_data: {
         direction: data.direction,
         description: data.description,
@@ -195,8 +176,37 @@ export const saveOwnerLedgerEntry = createServerFn({ method: "POST" })
       },
       metadata: { account_owner_id: accountId, stakeholder_id: data.ownerId },
     });
-    return { id: ins.id as string };
+    return { id: data.id };
+  }
+  const { data: ins, error } = await supabase
+    .from("owner_ledger_entries")
+    .insert({
+      ...base,
+      account_owner_id: accountId,
+      stakeholder_id: data.ownerId,
+      paid_at: data.paid ? new Date().toISOString() : null,
+      created_by: userId,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  await auditLedger({
+    action: "owner_ledger_entry_create",
+    user_id: userId,
+    table_name: "owner_ledger_entries",
+    record_id: ins.id as string,
+    new_data: {
+      direction: data.direction,
+      description: data.description,
+      amount: data.amount,
+      dueDate: data.dueDate,
+      propertyId: data.propertyId ?? null,
+      paid: data.paid,
+    },
+    metadata: { account_owner_id: accountId, stakeholder_id: data.ownerId },
   });
+  return { id: ins.id as string };
+}
 
 export const setOwnerLedgerPaid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -229,45 +239,51 @@ export const setOwnerLedgerPaid = createServerFn({ method: "POST" })
 export const deleteOwnerLedgerEntry = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => Scope.extend({ id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const accountId = await writeScope(supabase, userId, data);
-    // Retrato do lançamento ANTES de apagar, para a trilha de auditoria.
-    const { data: cur } = await supabase
-      .from("owner_ledger_entries")
-      .select("direction, description, amount, due_date, property_id, paid_at")
-      .eq("id", data.id)
-      .eq("account_owner_id", accountId)
-      .eq("stakeholder_id", data.ownerId)
-      .maybeSingle();
-    const { data: del, error } = await supabase
-      .from("owner_ledger_entries")
-      .delete()
-      .eq("id", data.id)
-      .eq("account_owner_id", accountId)
-      .eq("stakeholder_id", data.ownerId)
-      .select("id");
-    if (error) throw new Error(error.message);
-    requireOneRow(del, "Lançamento");
-    await auditLedger({
-      action: "owner_ledger_entry_delete",
-      user_id: userId,
-      table_name: "owner_ledger_entries",
-      record_id: data.id,
-      old_data: cur
-        ? {
-            direction: cur.direction,
-            description: cur.description,
-            amount: Number(cur.amount),
-            due_date: cur.due_date,
-            property_id: cur.property_id,
-            paid: !!cur.paid_at,
-          }
-        : null,
-      metadata: { account_owner_id: accountId, stakeholder_id: data.ownerId },
-    });
-    return { ok: true };
+  .handler(async ({ data, context }) => runDeleteOwnerLedgerEntry(data, context));
+
+/** Corpo de `deleteOwnerLedgerEntry`, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export async function runDeleteOwnerLedgerEntry(
+  data: z.infer<typeof Scope> & { id: string },
+  context: { supabase: Parameters<typeof scope>[0]; userId: string },
+) {
+  const { supabase, userId } = context;
+  const accountId = await writeScope(supabase, userId, data);
+  // Retrato do lançamento ANTES de apagar, para a trilha de auditoria.
+  const { data: cur } = await supabase
+    .from("owner_ledger_entries")
+    .select("direction, description, amount, due_date, property_id, paid_at")
+    .eq("id", data.id)
+    .eq("account_owner_id", accountId)
+    .eq("stakeholder_id", data.ownerId)
+    .maybeSingle();
+  const { data: del, error } = await supabase
+    .from("owner_ledger_entries")
+    .delete()
+    .eq("id", data.id)
+    .eq("account_owner_id", accountId)
+    .eq("stakeholder_id", data.ownerId)
+    .select("id");
+  if (error) throw new Error(error.message);
+  requireOneRow(del, "Lançamento");
+  await auditLedger({
+    action: "owner_ledger_entry_delete",
+    user_id: userId,
+    table_name: "owner_ledger_entries",
+    record_id: data.id,
+    old_data: cur
+      ? {
+          direction: cur.direction,
+          description: cur.description,
+          amount: Number(cur.amount),
+          due_date: cur.due_date,
+          property_id: cur.property_id,
+          paid: !!cur.paid_at,
+        }
+      : null,
+    metadata: { account_owner_id: accountId, stakeholder_id: data.ownerId },
   });
+  return { ok: true };
+}
 
 // ------------------------- documentos avulsos -------------------------
 

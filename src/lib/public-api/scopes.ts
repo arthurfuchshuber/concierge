@@ -29,13 +29,13 @@ export const API_SCOPE_LABELS: Record<ApiScope, { title: string; hint: string }>
   "cleanings:read": { title: "Limpezas", hint: "Data, situação, tipo e prestadores" },
   "tasks:read": { title: "Pendências", hint: "Título, situação, prazo e imóvel" },
   "banks:read": { title: "Bancos", hint: "Contas conectadas, saldos e extrato" },
-  "finance:read": { title: "Valores", hint: "Libera valores nas reservas, limpezas e pendências" },
+  "finance:read": { title: "Valores", hint: "Valores de reservas, limpezas e pendências, e o financeiro dos proprietários" },
   "calendar:write": { title: "Bloquear Datas", hint: "Cria, altera e libera bloqueios do calendário" },
   "reservations:write": { title: "Check-in e Check-out", hint: "Confirma a entrada e a saída do hóspede" },
-  "cleanings:write": { title: "Limpezas", hint: "Conclui a limpeza e define o prestador" },
+  "cleanings:write": { title: "Limpezas", hint: "Cria, conclui a limpeza e define o prestador" },
   "tasks:write": { title: "Pendências", hint: "Cria, conclui, reabre e cancela pendências" },
-  "properties:write": { title: "Dados do Imóvel", hint: "Edita o Dossiê, sem senhas nem códigos de acesso" },
-  "finance:write": { title: "Alterar Valores", hint: "Valor da limpeza do imóvel e gasto das pendências" },
+  "properties:write": { title: "Dados do Imóvel", hint: "Edita o Dossiê e as regras do anúncio, sem senhas nem códigos" },
+  "finance:write": { title: "Alterar Valores", hint: "Valor de limpezas, pendências, taxas do anúncio e lançamentos dos proprietários" },
 };
 
 /** Escopos que alteram dados da conta. */
@@ -52,19 +52,4 @@ export function normalizeScopes(values: unknown): ApiScope[] {
   if (!Array.isArray(values)) return [];
   const set = new Set(values.filter(isApiScope));
   return API_SCOPES.filter((s) => set.has(s));
-}
-
-/**
- * As permissões de valores não fazem nada sozinhas: ler valores precisa de um recurso que os tenha, e alterar
- * valores precisa de um recurso de escrita com dinheiro. Devolve a frase do problema, ou `null`.
- */
-export function financeScopeProblem(scopes: readonly string[]): string | null {
-  const has = (s: ApiScope) => scopes.includes(s);
-  if (has("finance:read") && !has("reservations:read") && !has("cleanings:read") && !has("tasks:read") && !has("properties:read")) {
-    return "Valores só valem junto com Reservas, Limpezas, Pendências ou Imóveis.";
-  }
-  if (has("finance:write") && !has("tasks:write") && !has("properties:write")) {
-    return "Alterar Valores só vale junto com Pendências ou Dados do Imóvel.";
-  }
-  return null;
 }
