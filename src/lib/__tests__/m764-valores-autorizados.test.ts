@@ -311,7 +311,13 @@ describe("uso no contexto (isUsableIn)", () => {
       ),
     ).toBe(false);
   });
-  const RN = { status: "confirmed", version: "v1", checkIn: "2026-12-20", checkOut: "2026-12-23" };
+  const RN = {
+    reservationId: "R1",
+    status: "confirmed",
+    version: "v1",
+    checkIn: "2026-12-20",
+    checkOut: "2026-12-23",
+  };
   const rctx = (over: Record<string, unknown> = {}) => ({
     propertyId: P,
     reservationId: "R1",
@@ -352,6 +358,56 @@ describe("uso no contexto (isUsableIn)", () => {
     expect(isUsableIn({ ...v, phrase: "R$ 1,00 por reserva" }, { propertyId: P, now: NOW })).toBe(
       false,
     );
+    expect(isUsableIn(v, { propertyId: P, now: NOW })).toBe(true);
+  });
+});
+
+describe("procedência, identidade da leitura atual e relógio (parecer GPT, rodada 2)", () => {
+  const deepFreeze = <T extends object>(o: T): T => {
+    for (const v of Object.values(o)) if (v && typeof v === "object") deepFreeze(v as object);
+    return Object.freeze(o);
+  };
+  it("V31 objeto FALSO, estruturalmente válido e congelado em profundidade, é recusado", () => {
+    const real = val(fee());
+    const fake = deepFreeze(JSON.parse(JSON.stringify(real)) as AuthorizedValue);
+    expect(isUsableIn(fake, { propertyId: P, now: NOW })).toBe(false);
+    expect(isConfirmedValue(fake)).toBe(false);
+    expect(isConfirmedValue(real)).toBe(true);
+    const invented = deepFreeze({
+      ...JSON.parse(JSON.stringify(real)),
+      value: "1",
+      phrase: "R$ 1,00 por reserva",
+    });
+    expect(isUsableIn(invented as AuthorizedValue, { propertyId: P, now: NOW })).toBe(false);
+  });
+  it("V32 leitura atual de OUTRA reserva (versão, status e datas compatíveis) não vale", () => {
+    const v = val(snap());
+    const RN2 = {
+      reservationId: "R1",
+      status: "confirmed",
+      version: "v1",
+      checkIn: "2026-12-20",
+      checkOut: "2026-12-23",
+    };
+    const ctx = {
+      propertyId: P,
+      reservationId: "R1",
+      amountKind: "reservation_total" as const,
+      now: NOW,
+    };
+    expect(isUsableIn(v, { ...ctx, reservationNow: RN2 })).toBe(true);
+    expect(isUsableIn(v, { ...ctx, reservationNow: { ...RN2, reservationId: "R2" } })).toBe(false);
+    expect(isUsableIn(v, { ...ctx, reservationNow: { ...RN2, reservationId: "" } })).toBe(false);
+  });
+  it("V33 recordId ausente, vazio ou só espaços: não emite snapshot", () => {
+    expect(reason(snap({ recordId: "" }))).toBe("record_id_missing");
+    expect(reason(snap({ recordId: "   " }))).toBe("record_id_missing");
+    expect(reason(snap({ recordId: undefined as unknown as string }))).toBe("record_id_missing");
+  });
+  it("V34 relógio inválido no uso: recusa (nunca autoriza)", () => {
+    const v = val(fee());
+    expect(isUsableIn(v, { propertyId: P, now: new Date("invalid") })).toBe(false);
+    expect(isUsableIn(v, { propertyId: P, now: undefined as unknown as Date })).toBe(false);
     expect(isUsableIn(v, { propertyId: P, now: NOW })).toBe(true);
   });
 });

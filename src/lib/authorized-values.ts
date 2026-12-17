@@ -119,9 +119,12 @@ export const guestClaim = (text: string, amount?: string, currency?: string): Gu
   currency,
 });
 
+/** Marca PRIVADA de procedência: só os objetos produzidos por `seal` entram. Não é exportada. */
+const ISSUED = new WeakSet<object>();
+
 export const isConfirmedValue = (
   x: AuthorizedValue | GuestClaim | null | undefined,
-): x is AuthorizedValue => !!x && x.kind === "authorized_value";
+): x is AuthorizedValue => !!x && x.kind === "authorized_value" && ISSUED.has(x);
 
 export type Emission = { ok: true; value: AuthorizedValue } | { ok: false; reason: string };
 const refuse = (reason: string): Emission => ({ ok: false, reason });
@@ -231,7 +234,9 @@ function seal(v: Omit<AuthorizedValue, "kind" | "contractVersion" | "fingerprint
     validity: Object.freeze({ ...v.validity }),
     evidence: Object.freeze([...v.evidence]) as string[],
   };
-  return { ok: true, value: Object.freeze(value) };
+  const issued = Object.freeze(value);
+  ISSUED.add(issued);
+  return { ok: true, value: issued };
 }
 
 // ───────────────────────────── C1: taxa individual do anúncio ─────────────────────────────
@@ -422,6 +427,8 @@ export function emitReservationSnapshot(input: ReservationSnapshotInput): Emissi
   )
     return refuse("dates_invalid");
   if (!input.reservationVersion) return refuse("reservation_version_missing");
+  if (typeof input.recordId !== "string" || !input.recordId.trim())
+    return refuse("record_id_missing");
   const validity = validityOf(input.syncedAt, input.syncPaused, input.readComplete, input.now);
   if (!validity) return refuse("sync_not_fresh_or_incomplete");
   if (!isCurrency(input.currency)) return refuse("invalid_currency");
@@ -469,7 +476,13 @@ export type UseContext = {
   /** Tipo de valor sobre o qual se fala (reserva). */
   amountKind?: AmountKind;
   /** Estado ATUAL da reserva lido agora (prova de atualidade); obrigatório para valor de reserva. */
-  reservationNow?: { status: string; version: string; checkIn: string; checkOut: string };
+  reservationNow?: {
+    reservationId: string;
+    status: string;
+    version: string;
+    checkIn: string;
+    checkOut: string;
+  };
   now: Date;
 };
 
@@ -489,8 +502,12 @@ export function isUsableIn(value: AuthorizedValue, ctx: UseContext): boolean {
     (value.scope.dates && !Object.isFrozen(value.scope.dates))
   )
     return false;
+  if (!ISSUED.has(value)) return false;
   if (value.validity.syncPaused || !value.validity.readComplete) return false;
-  if (ctx.now.getTime() > Date.parse(value.validity.expiresAt)) return false;
+  const nowMs = ctx.now instanceof Date ? ctx.now.getTime() : Number.NaN;
+  const expiresMs = Date.parse(value.validity.expiresAt);
+  if (!Number.isFinite(nowMs) || !Number.isFinite(expiresMs)) return false;
+  if (nowMs > expiresMs) return false;
   if (value.scope.propertyId !== ctx.propertyId) return false;
   if (value.category === "nightly") {
     const asked = [...(ctx.dates ?? [])].sort().join(",");
@@ -500,6 +517,7 @@ export function isUsableIn(value: AuthorizedValue, ctx: UseContext): boolean {
     if (!ctx.reservationId || ctx.reservationId !== value.scope.reservationId) return false;
     if (!ctx.amountKind || ctx.amountKind !== value.amountKind) return false;
     const now = ctx.reservationNow;
+    if (!now || !now.reservationId || now.reservationId !== value.scope.reservationId) return false;
     if (!now || !CURRENT_RESERVATION_STATUS.has(now.status)) return false;
     if (!value.scope.reservationVersion || now.version !== value.scope.reservationVersion)
       return false;
