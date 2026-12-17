@@ -95,7 +95,6 @@ export type AccessRecord = {
   phoneCountry: string | null;
 };
 
-type CalendarPeriod = { checkin: string; checkout: string; type: "reservation" | "block" };
 
 /**
  * O acesso vale até as 15h do dia de checkout no fuso do imóvel. Quando o fuso
@@ -265,7 +264,7 @@ export function GuideAccessGate({
   const [loading, setLoading] = useState(false);
   const [calendarAvailability, setCalendarAvailability] = useState<
     | { state: "loading" }
-    | { state: "ready"; hasFeed: boolean; periods: CalendarPeriod[] }
+    | { state: "ready"; hasFeed: boolean }
     | { state: "unavailable" }
   >({ state: "loading" });
 
@@ -312,7 +311,7 @@ export function GuideAccessGate({
     loadAvailability({ data: { slug, property_id: propertyId } })
       .then((r) => {
         if (cancelled) return;
-        setCalendarAvailability({ state: "ready", hasFeed: r.hasFeed, periods: r.periods });
+        setCalendarAvailability({ state: "ready", hasFeed: r.hasFeed });
       })
       .catch(() => {
         if (!cancelled) setCalendarAvailability({ state: "unavailable" });
@@ -363,58 +362,16 @@ export function GuideAccessGate({
     };
   }, [code, codeGateActive, slug, propertyId, validateCode]);
 
-  // Map every real reservation check-in date → its check-out date. Blocks,
-  // checkout dates and intermediate dates are ignored on purpose: the guest
-  // chooses only the arrival day, and the reservation pair fills the departure.
-  const reservationMap = useMemo(() => {
-    const map = new Map<string, string>();
-    if (calendarAvailability.state !== "ready" || !calendarAvailability.hasFeed) return map;
-    for (const p of calendarAvailability.periods) {
-      if (p.type !== "reservation") continue;
-      if (p.checkout <= p.checkin) continue;
-      map.set(p.checkin, p.checkout);
-    }
-    return map;
-  }, [calendarAvailability]);
-
-  // Only the check-in dates of real reservations are selectable. The paired
-  // check-out is filled automatically by handleRangeSelect, so exposing
-  // check-out days here would let guests pick a day that isn't a real arrival.
-  const selectableDateSet = useMemo(() => {
-    if (calendarAvailability.state !== "ready" || !calendarAvailability.hasFeed) return null;
-    // Sem chegadas próximas na janela pública: seleção livre, validada depois.
-    if (reservationMap.size === 0) return null;
-    const set = new Set<string>();
-    for (const checkin of reservationMap.keys()) set.add(checkin);
-    return set;
-  }, [calendarAvailability, reservationMap]);
-
-  const availableCheckinDates = useMemo(() => {
-    const dates: Date[] = [];
-    for (const checkin of reservationMap.keys()) {
-      const date = dateFromISODate(checkin);
-      if (date) dates.push(date);
-    }
-    return dates;
-  }, [reservationMap]);
-
   const isDateDisabled = (date: Date): boolean => {
     const iso = format(date, "yyyy-MM-dd");
     // "Hoje" é o dia do imóvel (fuso da cidade), não o do aparelho do hóspede.
     const today = todayInTZ(timeZone);
     if (iso < today) return true;
-    // O servidor só revela chegadas dos próximos 14 dias (privacidade). Dentro
-    // dessa janela, só chegadas reais; depois dela, seleção livre — o código
-    // de reserva valida o período em seguida.
-    if (selectableDateSet) {
-      const [y, m, d] = today.split("-").map(Number);
-      const limit = new Date(Date.UTC(y, m - 1, d + 14)).toISOString().slice(0, 10);
-      if (iso <= limit) return !selectableDateSet.has(iso);
-    }
+    // Fase 49 (17/12): o servidor não revela mais datas de reservas antes do código; a escolha é livre e o
+    // período é conferido depois.
     return false;
   };
 
-  // Auto-pair check-out when the user picks a known reservation check-in.
   const [checkinPopoverOpen, setCheckinPopoverOpen] = useRestorableState("GuideAccessGate:GuideAccessGate:checkinPopoverOpen", false, { perInstance: true });
   const [checkoutCalOpen, setCheckoutCalOpen] = useRestorableState("GuideAccessGate:GuideAccessGate:checkoutCalOpen", false, { perInstance: true });
   const handleCheckinSelect = (selected: Date | undefined) => {
@@ -422,14 +379,7 @@ export function GuideAccessGate({
       setRange(undefined);
       return;
     }
-    const key = format(selected, "yyyy-MM-dd");
-    const pairedCheckout = reservationMap.get(key);
-    const checkoutDate = pairedCheckout ? dateFromISODate(pairedCheckout) : null;
-    if (checkoutDate) {
-      setRange({ from: selected, to: checkoutDate });
-    } else {
-      setRange({ from: selected });
-    }
+    setRange({ from: selected });
     setCheckinPopoverOpen(false);
   };
 
