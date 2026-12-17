@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ID, P } from "@/lib/__tests__/support/h1-profiles";
 // @ts-expect-error módulo .mjs sem tipos
 import { buildPackage, cliStatements, topLevelStatementCount } from "../../../tools/migrations/pacote-aplicacao.mjs";
-import { applyFixture, psql, startDb, stopDb } from "./harness";
+import { applyFixture, psql, psqlNotices, startDb, stopDb } from "./harness";
 
 /**
  * GOV-MIGRATIONS-01.3 (P2): o pacote de aplicação aplica a migration e registra a versão no histórico do Supabase
@@ -17,6 +17,7 @@ import { applyFixture, psql, startDb, stopDb } from "./harness";
 const CLI_MD5: Record<string, string> = {
   "20261217060000_h4_1_versiona_gatilho_preco_limpeza.sql": "c9221a16554c6fc049a88fca3064de56",
   "20261217070000_h3c_s2_guide_access_logs_update_por_coluna.sql": "0e1cd8ba4936119ae6ba6b834b0039d8",
+  "20261217080000_drift04_versiona_guardas_guest_arrival_status.sql": "ac93bbe9d5964b8f6ddf77117cdf2b08",
 };
 const S2 = join(process.cwd(), "supabase/migrations/20261217070000_h3c_s2_guide_access_logs_update_por_coluna.sql");
 
@@ -101,9 +102,18 @@ describe("GOV-MIGRATIONS-01.3 · pacote atômico (H3-c S2 como exemplo)", () => 
     );
   });
 
-  it("segunda aplicação (já registrada, mesmo conteúdo): reexecuta como prova e não duplica", () => {
-    expect(run(pkg())).toBe("");
+  it("segunda aplicação (já registrada, mesmo conteúdo): NÃO executa de novo, avisa e não duplica", () => {
+    // Prova observável de não-reexecução: devolve o UPDATE da tabela inteira; se a migration rodasse de novo, ela o
+    // retiraria (REVOKE). O pacote tem de deixar tudo como está e só avisar "já registrada e compatível".
+    psql(`GRANT UPDATE ON public.guide_access_logs TO authenticated;`);
+    const before = psql(ROW);
+    const out = psqlNotices(pkg());
+    expect(out).toMatch(/já registrada e compatível/);
+    expect(out).not.toMatch(/aplicada e registrada/);
+    expect(psql(PRIVS)).toBe("TABELA");
+    expect(psql(ROW)).toBe(before);
     expect(psql(`SELECT count(*) FROM supabase_migrations.schema_migrations`)).toBe("1");
+    psql(`REVOKE UPDATE ON public.guide_access_logs FROM authenticated; GRANT UPDATE (guest_arrival_time) ON public.guide_access_logs TO authenticated;`);
     expect(psql(PRIVS)).toBe("guest_arrival_time");
   });
 

@@ -7,7 +7,8 @@
 // applied` grava (comprovado com o CLI 3.6.0 contra a mesma estrutura de produção: version, name, statements;
 // created_by, idempotency_key e rollback ficam nulos). Conflito de versão:
 //   - ausente: aplica e registra;
-//   - presente com name e statements IGUAIS: aplica de novo (a migration é idempotente; serve de prova) e não duplica;
+//   - presente com name e statements IGUAIS: NÃO executa a migration de novo nem duplica; só avisa "já registrada e
+//     compatível" (reexecutar seria outra operação, com autorização explícita à parte);
 //   - presente com QUALQUER diferença: aborta tudo, nada muda.
 // Só aceita arquivo de UM comando (padrão das migrations autocomprovadas: um bloco DO), porque aí `statements` é o
 // arquivo inteiro sem o ";" final, igual ao CLI. Arquivo com vários comandos ou com BEGIN/COMMIT é recusado.
@@ -118,14 +119,14 @@ BEGIN
       v_version, v_hist.name, md5(array_to_string(v_hist.statements, E'\\n'));
   END IF;
 
-  EXECUTE v_statements[1];
-
-  IF NOT v_registrada THEN
-    INSERT INTO supabase_migrations.schema_migrations (version, name, statements) VALUES (v_version, v_name, v_statements);
-    RAISE NOTICE 'GOV-MIGRATIONS: % aplicada e registrada', v_version;
-  ELSE
-    RAISE NOTICE 'GOV-MIGRATIONS: % já registrada; migration reexecutada como prova (idempotente)', v_version;
+  IF v_registrada THEN
+    RAISE NOTICE 'GOV-MIGRATIONS: % já registrada e compatível; migration NÃO executada de novo, nada alterado', v_version;
+    RETURN;
   END IF;
+
+  EXECUTE v_statements[1];
+  INSERT INTO supabase_migrations.schema_migrations (version, name, statements) VALUES (v_version, v_name, v_statements);
+  RAISE NOTICE 'GOV-MIGRATIONS: % aplicada e registrada', v_version;
 END
 ${tp};
 `;
