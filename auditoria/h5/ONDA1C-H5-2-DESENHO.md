@@ -101,3 +101,11 @@ Esta seção PREVALECE sobre qualquer texto anterior em contrário.
 | R20 | resposta estruturalmente inválida ou `expiresAt` inválido | nunca exibida como capa válida; marcador de lugar |
 
 Mutantes adicionais: retry global ligado junto com o agendador (dois contadores); sem dedup de disparos simultâneos; temporizador não cancelado na troca de identidade; resposta atrasada aceita; exibir antes de `sanitizeCover`.
+
+## 9. Revisão 4 (precisão pedida no GOV-1 da rev 3, sobre o reinício do contador)
+
+- O contador de tentativas e o instante da última tentativa vivem em um registro por chave FORA do componente (mesmo ciclo de vida da consulta em memória); desmontar e montar de novo não os zera.
+- Depois de atingir o teto (5 no total), o contador é reiniciado no MÁXIMO UMA vez por ciclo de retomada. Um ciclo de retomada começa no primeiro evento de retomada (`visibilitychange` visível ou `online`) ou na primeira montagem depois do teto e termina no próximo sucesso ou quando o teto é atingido de novo. Eventos repetidos dentro do mesmo ciclo NÃO reiniciam outra vez; remontagens sucessivas também não.
+- Os 30 s desde a última tentativa continuam obrigatórios, qualquer que seja a origem do disparo.
+- Oráculo R21: depois do teto, 10 eventos `online`/`visibilitychange` e 10 desmontagens e montagens seguidas geram no máximo 1 reinício e no máximo 5 novas tentativas, todas com 30 s entre si.
+- Mutantes adicionais: contador guardado no componente (zera na remontagem); reinício a cada evento; sem os 30 s na retomada.
