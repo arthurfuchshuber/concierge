@@ -103,8 +103,8 @@ export type ApiOperation = {
   scope: ApiScope | null;
   run: (ctx: ApiCallContext) => Promise<unknown>;
   status?: number;
-  /** Tamanho máximo do corpo; só o envio de arquivo pede mais que o padrão. */
-  maxBodyBytes?: number;
+  /** Tamanho máximo do corpo; só o envio de arquivo pede mais que o padrão (pode depender do caminho, como nas ações). */
+  maxBodyBytes?: number | ((pathParams: Record<string, string>) => number);
 };
 
 const MAX_BODY_BYTES = 16_384;
@@ -202,7 +202,8 @@ export function apiHandlers(ops: Partial<Record<ApiMethod, ApiOperation>>, getDb
       const propertyIds = narrowToProperty(await visiblePropertyIds(db, caller), requested || null);
       if (!propertyIds) return apiError(403, "property_denied", "Esta chave não tem acesso a este imóvel.");
       try {
-        const body = method === "GET" ? {} : await readJsonBody(request, op.maxBodyBytes);
+        const maxBody = typeof op.maxBodyBytes === "function" ? op.maxBodyBytes(routeParams ?? {}) : op.maxBodyBytes;
+        const body = method === "GET" ? {} : await readJsonBody(request, maxBody);
         const result = await op.run({ caller, db, params, propertyIds, finance: caller.scopes.includes("finance:read"), body, pathParams: routeParams ?? {} });
         return new Response(JSON.stringify(result), { status: op.status ?? 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
       } catch (e) {

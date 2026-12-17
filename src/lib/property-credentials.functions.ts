@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
@@ -36,10 +37,14 @@ const blank = (v: unknown) => typeof v !== "string" || v.trim() === "";
 
 export type MissingCredentialsSummary = { count: number; propertyIds: string[] };
 
+export const parseListPropertiesMissingCredentials = (i: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {});
 export const listPropertiesMissingCredentials = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {}))
-  .handler(async ({ data, context }): Promise<MissingCredentialsSummary> => {
+  .inputValidator(parseListPropertiesMissingCredentials)
+  .handler(async ({ data, context }) => runListPropertiesMissingCredentials(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListPropertiesMissingCredentials = createServerOnlyFn(async (data: ReturnType<typeof parseListPropertiesMissingCredentials>, context: ScreenContext): Promise<MissingCredentialsSummary> => {
     const sb = context.supabase as AnySb;
     const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
     const ids = await accessiblePropertyIds(sb as never, data.ownerId ?? null, context.userId);
@@ -54,6 +59,7 @@ export const listPropertiesMissingCredentials = createServerFn({ method: "POST" 
       .map((r) => String(r.id));
     return { count: missing.length, propertyIds: missing };
   });
+
 
 export type QuickCredentialsProperty = {
   id: string;

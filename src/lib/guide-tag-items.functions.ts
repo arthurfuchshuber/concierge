@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { slugForTag } from "@/lib/guide-tags";
@@ -76,10 +77,14 @@ async function loadItemsForProperty(
 }
 
 /** Itens de tag (FAQs, recomendações) para um imóvel específico. */
+export const parseGetTagItemsForProperty = (d: unknown) => z.object({ propertyId: z.string().uuid() }).parse(d);
 export const getTagItemsForProperty = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ propertyId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetTagItemsForProperty)
+  .handler(async ({ data, context }) => runGetTagItemsForProperty(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetTagItemsForProperty = createServerOnlyFn(async (data: ReturnType<typeof parseGetTagItemsForProperty>, context: ScreenContext) => {
     const { supabase, userId } = context;
     // Confirma acesso (owner ou membro)
     const { data: prop } = await supabase
@@ -93,11 +98,16 @@ export const getTagItemsForProperty = createServerFn({ method: "GET" })
     return { items };
   });
 
+
 /** Itens de tag inferidos a partir da conversa (via property_id). */
+export const parseGetTagItemsForConversation = (d: unknown) => z.object({ conversationId: z.string().uuid() }).parse(d);
 export const getTagItemsForConversation = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ conversationId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetTagItemsForConversation)
+  .handler(async ({ data, context }) => runGetTagItemsForConversation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetTagItemsForConversation = createServerOnlyFn(async (data: ReturnType<typeof parseGetTagItemsForConversation>, context: ScreenContext) => {
     const { supabase } = context;
     const { data: conv } = await supabase
       .from("property_chat_conversations")
@@ -109,3 +119,4 @@ export const getTagItemsForConversation = createServerFn({ method: "GET" })
     const items = await loadItemsForProperty(supabase, propertyId);
     return { items };
   });
+

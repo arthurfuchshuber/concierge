@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -170,10 +171,14 @@ export const getMyPoiReactions = createServerFn({ method: "GET" })
     return { reactions: out };
   });
 
+export const parseGetMarketplaceClicks = (i: unknown) => z.object({ property_id: z.string().uuid() }).parse(i);
 export const getMarketplaceClicks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ property_id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetMarketplaceClicks)
+  .handler(async ({ data, context }) => runGetMarketplaceClicks(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetMarketplaceClicks = createServerOnlyFn(async (data: ReturnType<typeof parseGetMarketplaceClicks>, context: ScreenContext) => {
     const { supabase } = context;
     const { data: rows } = await supabase
       .from("poi_engagement_events")
@@ -189,11 +194,16 @@ export const getMarketplaceClicks = createServerFn({ method: "GET" })
     return { counts };
   });
 
+
 /** Admin readout: aggregated counts per poi_key for a property. */
+export const parseGetPropertyPoiCounts = (i: unknown) => z.object({ property_id: z.string().uuid() }).parse(i);
 export const getPropertyPoiCounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ property_id: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }): Promise<{ counts: PoiCounts }> => {
+  .inputValidator(parseGetPropertyPoiCounts)
+  .handler(async ({ data, context }) => runGetPropertyPoiCounts(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetPropertyPoiCounts = createServerOnlyFn(async (data: ReturnType<typeof parseGetPropertyPoiCounts>, context: ScreenContext): Promise<{ counts: PoiCounts }> => {
     const { supabase } = context;
     const { data: rows } = await supabase
       .from("poi_engagement_events")
@@ -212,4 +222,5 @@ export const getPropertyPoiCounts = createServerFn({ method: "GET" })
     }
     return { counts };
   });
+
 

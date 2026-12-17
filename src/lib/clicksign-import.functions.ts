@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { ImportCandidate } from "@/lib/clicksign-import.server";
@@ -8,7 +9,10 @@ export type { ImportCandidate, DuplicateMatch } from "@/lib/clicksign-import.ser
 /** Lista os cadastros que a integração consegue criar a partir dos contratos. */
 export const previewClicksignStakeholders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ candidates: ImportCandidate[] }> => {
+  .handler(async ({ context }) => runPreviewClicksignStakeholders(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runPreviewClicksignStakeholders = createServerOnlyFn(async (_data: undefined, context: ScreenContext): Promise<{ candidates: ImportCandidate[] }> => {
     const { supabase, userId } = context;
     const [{ data: docs }, { data: owners }, { data: providers }] = await Promise.all([
       supabase
@@ -29,6 +33,7 @@ export const previewClicksignStakeholders = createServerFn({ method: "GET" })
     return { candidates };
   });
 
+
 const DECISION = z.object({
   key: z.string().min(1),
   name: z.string().trim().min(1).max(200),
@@ -43,10 +48,14 @@ const DECISION = z.object({
   targetId: z.string().uuid().optional(),
 });
 
+export const parseImportClicksignStakeholders = (raw: unknown) => z.object({ decisions: z.array(DECISION).max(500) }).parse(raw);
 export const importClicksignStakeholders = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) => z.object({ decisions: z.array(DECISION).max(500) }).parse(raw))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseImportClicksignStakeholders)
+  .handler(async ({ data, context }) => runImportClicksignStakeholders(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runImportClicksignStakeholders = createServerOnlyFn(async (data: ReturnType<typeof parseImportClicksignStakeholders>, context: ScreenContext) => {
     const { supabase, userId } = context;
     let created = 0;
     let linked = 0;
@@ -170,10 +179,14 @@ export const importClicksignStakeholders = createServerFn({ method: "POST" })
     return { created, linked };
   });
 
+
 /** Quantos registros seriam apagados se a integração for desativada. */
 export const getClicksignPurgePreview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) => runGetClicksignPurgePreview(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetClicksignPurgePreview = createServerOnlyFn(async (_data: undefined, context: ScreenContext) => {
     const { supabase, userId } = context;
     const [docs, owners, providers] = await Promise.all([
       supabase.from("clicksign_documents").select("id", { count: "exact", head: true }).eq("account_owner_id", userId),
@@ -188,3 +201,4 @@ export const getClicksignPurgePreview = createServerFn({ method: "GET" })
       providers: providers.count ?? 0,
     };
   });
+

@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -70,13 +71,17 @@ export async function runPushListingSettings(input: unknown, context: { supabase
   return pushListingSettings({ ...data, patch: data.patch as never, userId: context.userId, source });
 }
 
+export const parsePushCalendarFn = (i: unknown) =>
+    z.object({ propertyId: z.string().uuid(), dateFrom: z.string(), dateTo: z.string(), fields: Fields, allowPricing: z.boolean().optional() }).parse(i);
 export const pushCalendarFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ propertyId: z.string().uuid(), dateFrom: z.string(), dateTo: z.string(), fields: Fields, allowPricing: z.boolean().optional() }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parsePushCalendarFn)
+  .handler(async ({ data, context }) => runPushCalendarFn(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runPushCalendarFn = createServerOnlyFn(async (data: ReturnType<typeof parsePushCalendarFn>, context: ScreenContext) => {
     await assertCanEdit(context.supabase, context.userId, data.propertyId);
     const { pushCalendar } = await import("@/lib/listing-writeback.server");
     return pushCalendar({ ...data, fields: data.fields as never, userId: context.userId, source: "painel" });
   });
+

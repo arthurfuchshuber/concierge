@@ -9,7 +9,7 @@
  */
 import type { ApiCaller, ApiDb } from "./auth.server";
 import { ApiInputError, ApiNotFoundError, ApiRuleError, requireScope } from "./handler.server";
-import { actionByName, type ApiActionDef, type ProofKind } from "./actions";
+import { actionByName, type ApiActionDef, type ProofKind, type StringProof } from "./actions";
 import { audit, guarded } from "./write.server";
 
 type Row = Record<string, unknown>;
@@ -49,6 +49,25 @@ export const ACTION_MODULES: Record<string, () => Promise<ScreenModule>> = {
   "sigma-recommendations": () => import("@/lib/sigma-recommendations.functions"),
   "manual-blocks": () => import("@/lib/manual-blocks.functions"),
   "permission-center": () => import("@/lib/permission-center.functions"),
+  "channex-mode": () => import("@/lib/channex-mode.functions"),
+  "channex-full-connect": () => import("@/lib/channex-full-connect.functions"),
+  "channex-twins": () => import("@/lib/channex-twins.functions"),
+  channex: () => import("@/lib/channex.functions"),
+  airbnb: () => import("@/lib/airbnb.functions"),
+  "listing-writeback": () => import("@/lib/listing-writeback.functions"),
+  "chat-attachments": () => import("@/lib/chat-attachments.functions"),
+  "clicksign-import": () => import("@/lib/clicksign-import.functions"),
+  "poi-engagement": () => import("@/lib/poi-engagement.functions"),
+  maps: () => import("@/lib/maps.functions"),
+  whatsapp: () => import("@/lib/whatsapp.functions"),
+  permissions: () => import("@/lib/permissions.functions"),
+  atendimento: () => import("@/lib/atendimento.functions"),
+  "guest-ai-decision": () => import("@/lib/guest-ai-decision.functions"),
+  "guest-ai-learning": () => import("@/lib/guest-ai-learning.functions"),
+  "guide-analytics": () => import("@/lib/guide-analytics.functions"),
+  "property-covers": () => import("@/lib/property-covers.functions"),
+  "guide-tag-items": () => import("@/lib/guide-tag-items.functions"),
+  "property-credentials": () => import("@/lib/property-credentials.functions"),
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -74,6 +93,8 @@ const BY_ACCOUNT: Partial<Record<ProofKind, { table: string; col: string; idCol?
   member: { table: "account_members", col: "owner_id" },
   member_user: { table: "account_members", col: "owner_id", idCol: "member_user_id" },
   invite: { table: "account_member_invites", col: "owner_id" },
+  learning: { table: "guest_ai_learning_entries", col: "owner_id" },
+  regional: { table: "guest_ai_regional_situations", col: "owner_id" },
 };
 
 type ProofCtx = { db: ApiDb; caller: ApiCaller; visible: Set<string>; data: Row };
@@ -146,6 +167,33 @@ async function prove(ctx: ProofCtx, kind: ProofKind, ids: string[]): Promise<voi
     if (completions.length !== rest.length) deny();
     return proveTasks(ctx, [...new Set([...found, ...completions.map((r) => String(r["task_id"]))])]);
   }
+  if (kind === "task_new") {
+    // Desfazer uma exclusão: a pendência pode não existir mais; se existir, tem de ser da conta e dos imóveis da chave.
+    const rows = await select(ctx.db, "tasks", "id", "id", ids);
+    return rows.length ? proveTasks(ctx, rows.map((r) => String(r["id"]))) : undefined;
+  }
+  if (kind === "party") {
+    if (ctx.caller.propertyIds !== null) throw new ApiRuleError(ACCOUNT_WIDE);
+    const mine = new Set<string>();
+    for (const table of ["property_owners", "service_providers"]) {
+      const rows = await select(ctx.db, table, "id, account_owner_id", "id", ids);
+      for (const r of rows) if (r["account_owner_id"] === ctx.caller.ownerId) mine.add(String(r["id"]));
+    }
+    for (const id of ids) if (!mine.has(id)) deny();
+    return;
+  }
+  if (kind === "decision") {
+    const rows = await select(ctx.db, "guest_ai_human_decisions", "id, conversation_id", "id", ids);
+    if (rows.length !== ids.length || rows.some((r) => !r["conversation_id"])) deny();
+    return proveByProperty(ctx, "property_chat_conversations", [...new Set(rows.map((r) => String(r["conversation_id"])))]);
+  }
+  if (kind === "channel") {
+    if (ctx.caller.propertyIds !== null) throw new ApiRuleError(ACCOUNT_WIDE);
+    const { accountChannelScope } = await import("@/lib/airbnb-accounts.server");
+    const mine = await accountChannelScope(ctx.caller.ownerId);
+    if (mine) for (const id of ids) if (!mine.has(id)) deny();
+    return;
+  }
   if (kind === "situation_ref") return proveByAccount(ctx, BY_ACCOUNT["situation"] as { table: string; col: string }, ids);
   if (kind === "record_group") {
     // Id gerado por quem chama (idempotência): se já existir registro com ele, tem de ser de imóvel da chave.
@@ -161,6 +209,42 @@ async function prove(ctx: ProofCtx, kind: ProofKind, ids: string[]): Promise<voi
     return;
   }
   deny();
+}
+
+/** Valores (texto) de um caminho declarado, atravessando listas: "items.listingId" lê o campo de cada item. */
+export function valuesAt(value: unknown, path: string): string[] {
+  let level: unknown[] = [value];
+  for (const key of path.split(".")) {
+    level = level.flatMap((v) => (Array.isArray(v) ? v : [v])).map((v) => (v && typeof v === "object" ? (v as Row)[key] : undefined));
+  }
+  return level.flatMap((v) => (Array.isArray(v) ? v : [v])).filter((v): v is string => typeof v === "string" && v.length > 0);
+}
+
+/** Identificadores que não são UUID: anúncio do Airbnb e arquivo guardado na pasta de um imóvel. */
+async function proveString(ctx: ProofCtx, kind: StringProof, values: string[]): Promise<void> {
+  if (values.length === 0) return;
+  if (kind === "storage_path") {
+    for (const path of values) {
+      const parts = path.split("/");
+      if (parts.length < 2 || parts.some((seg) => seg === "" || seg === "." || seg === "..")) deny();
+      if (!UUID.test(parts[0] ?? "") || !ctx.visible.has(parts[0] ?? "")) deny();
+    }
+    return;
+  }
+  if (kind === "property") {
+    for (const id of values) if (!ctx.visible.has(id)) deny();
+    return;
+  }
+  // Anúncio: importado em imóvel da chave, ou gêmeo ativo da conta (gêmeo não tem imóvel próprio).
+  const ids = [...new Set(values)];
+  const raw = await select(ctx.db, "property_listing_raw_data", "airbnb_listing_id, property_id", "airbnb_listing_id", ids);
+  const mine = new Set(raw.filter((r) => ctx.visible.has(String(r["property_id"] ?? ""))).map((r) => String(r["airbnb_listing_id"])));
+  const rest = ids.filter((id) => !mine.has(id));
+  if (rest.length && ctx.caller.propertyIds === null) {
+    const twins = await select(ctx.db, "channex_twin_links", "twin_listing_id, owner_id, status", "twin_listing_id", rest);
+    for (const t of twins) if (t["owner_id"] === ctx.caller.ownerId && t["status"] === "active") mine.add(String(t["twin_listing_id"]));
+  }
+  for (const id of ids) if (!mine.has(id)) deny();
 }
 
 /** Todos os identificadores (UUID) do pedido, com o caminho de cada um (índices de lista não contam). */
@@ -209,7 +293,19 @@ export async function runAction(input: { db: ApiDb; caller: ApiCaller; propertyI
     throw new ApiRuleError("Esta conta ainda não tem imóveis próprios.");
   }
 
+  if (def.soleAccount) {
+    // A rotina descobre a conta pela pessoa: titular que também é membro de outra conta poderia cair na conta alheia.
+    const memberships = await select(db, "account_members", "owner_id, status", "member_user_id", [caller.ownerId]);
+    if (memberships.some((m) => m["status"] === "active" && m["owner_id"] !== caller.ownerId)) {
+      throw new ApiRuleError("Esta ação pela API vale só para quem não é membro de outra conta.");
+    }
+  }
+
   const body: Row = { ...input.body };
+  for (const [key, value] of Object.entries(def.fixed ?? {})) {
+    if (body[key] != null && body[key] !== value) throw new ApiInputError(`O campo "${key}" só aceita "${value}" pela API.`);
+    body[key] = value;
+  }
   for (const [key, kind] of Object.entries(def.ids ?? {})) {
     if (kind !== "account") continue;
     if (body[key] != null && body[key] !== caller.ownerId) throw new ApiNotFoundError(NOT_FOUND);
@@ -250,6 +346,7 @@ export async function runAction(input: { db: ApiDb; caller: ApiCaller; propertyI
   }
   const ctx: ProofCtx = { db, caller, visible, data: (data ?? {}) as Row };
   for (const [kind, ids] of groups) await prove(ctx, kind, [...ids]);
+  for (const [path, kind] of Object.entries(def.strings ?? {})) await proveString(ctx, kind, valuesAt(data, path));
 
   const result = await guarded(() => run(data, { supabase: db, userId: caller.ownerId }));
   if (def.kind === "write") {

@@ -316,14 +316,19 @@ export const runFiscalDocumentFiles = createServerOnlyFn(async (data: ReturnType
 
 
 /** Busca no provedor e guarda XML/PDF de uma nota autorizada (idempotente). */
+export const parseFiscalCaptureFiles = (i: unknown) => Owner.extend({ documentId: uuid }).parse(i);
 export const fiscalCaptureFiles = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Owner.extend({ documentId: uuid }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseFiscalCaptureFiles)
+  .handler(async ({ data, context }) => runFiscalCaptureFiles(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runFiscalCaptureFiles = createServerOnlyFn(async (data: ReturnType<typeof parseFiscalCaptureFiles>, context: ScreenContext) => {
     const s = await svc();
     const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "documentos.consultar");
     return s.captureDocumentFiles(db, ownerId, data.documentId);
   });
+
 
 /** Link assinado curto (60 s) do XML/PDF da nota, só para o titular. */
 export const parseFiscalDocumentFileUrl = (i: unknown) => Owner.extend({ fileId: uuid }).parse(i);

@@ -14,7 +14,10 @@ export type StakeholderOption = {
 /** Lista proprietários e prestadores da conta para o seletor de vínculo manual. */
 export const listStakeholderOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<StakeholderOption[]> => {
+  .handler(async ({ context }) => runListStakeholderOptions(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListStakeholderOptions = createServerOnlyFn(async (_data: undefined, context: ScreenContext): Promise<StakeholderOption[]> => {
     const { supabase, userId } = context;
     const [{ data: owners }, { data: providers }] = await Promise.all([
       supabase.from("property_owners").select("id, name, trade_name, email, doc").eq("account_owner_id", userId),
@@ -32,6 +35,7 @@ export const listStakeholderOptions = createServerFn({ method: "GET" })
       a.label.localeCompare(b.label, "pt-BR"),
     );
   });
+
 
 const ALIAS_INPUT = z.object({
   aliasKind: z.enum(["email", "domain", "doc", "name", "event", "title", "keyword"]),

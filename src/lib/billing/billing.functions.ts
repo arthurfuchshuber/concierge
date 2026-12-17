@@ -751,12 +751,15 @@ export const finishCardSetup = createServerFn({ method: "POST" })
  *    (`syncListingBilling`, com o livro de ativações e o estorno de 7 dias).
  * O servidor confere de novo se cada imóvel está pronto; nada vindo do navegador é aceito sem conferir.
  */
+export const parseActivateProperties = (d: unknown) =>
+    z.object({ propertyIds: z.array(z.string().uuid()).min(1).max(100) }).parse(d);
 export const activateProperties = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ propertyIds: z.array(z.string().uuid()).min(1).max(100) }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseActivateProperties)
+  .handler(async ({ data, context }) => runActivateProperties(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runActivateProperties = createServerOnlyFn(async (data: ReturnType<typeof parseActivateProperties>, context: ScreenContext) => {
     const ownerId = await ownerFor(context, null);
     await assertTitularOrAdmin(context, ownerId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -853,3 +856,4 @@ export const activateProperties = createServerFn({ method: "POST" })
       throw new Error(friendlyErrorMessage(e, "Não conseguimos ativar agora. Tente de novo em instantes."));
     }
   });
+

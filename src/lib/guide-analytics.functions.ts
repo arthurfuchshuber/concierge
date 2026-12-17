@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -50,7 +51,10 @@ export const trackGuideEvent = createServerFn({ method: "POST" })
  */
 export const getLivePresence = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) => runGetLivePresence(undefined, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetLivePresence = createServerOnlyFn(async (_data: undefined, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { data: props } = await supabase
       .from("properties")
@@ -131,3 +135,4 @@ export const getLivePresence = createServerFn({ method: "GET" })
     const sessions = Array.from(map.values()).sort((a, b) => b.last_seen.localeCompare(a.last_seen));
     return { sessions };
   });
+

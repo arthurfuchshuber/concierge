@@ -54,14 +54,14 @@ const ScopeInput = z.object({ ownerId: z.string().uuid().nullable().optional() }
 
 // ----- Opções pra vincular uma pendência (imóveis + proprietários) -----
 
+export const parseListTaskLinkOptions = (i: unknown) => ScopeInput.parse(i) ?? {};
 export const listTaskLinkOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ScopeInput.parse(i) ?? {})
-  .handler(
-    async ({
-      data,
-      context,
-    }): Promise<{
+  .inputValidator(parseListTaskLinkOptions)
+  .handler(async ({ data, context }) => runListTaskLinkOptions(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListTaskLinkOptions = createServerOnlyFn(async (data: ReturnType<typeof parseListTaskLinkOptions>, context: ScreenContext): Promise<{
       properties: TaskLinkProperty[];
       owners: TaskLinkOwner[];
       providers: TaskLinkProvider[];
@@ -161,8 +161,8 @@ export const listTaskLinkOptions = createServerFn({ method: "GET" })
         ((companyRow as { trade_name: string | null } | null)?.trade_name ?? "").trim() || null;
 
       return { properties, owners, providers, companyName };
-    },
-  );
+    });
+
 
 // ----- Listagem (dialog "PENDÊNCIAS" + checklist da Limpeza) -----
 
@@ -902,14 +902,14 @@ const ToggleCleaningInput = z
     message: "Informe a estadia (log ou reserva).",
   });
 
+export const parseToggleCleaningCompletion = (i: unknown) => ToggleCleaningInput.parse(i);
 export const toggleCleaningCompletion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ToggleCleaningInput.parse(i))
-  .handler(
-    async ({
-      data,
-      context,
-    }): Promise<{ checked: boolean; removed: CompletionSnapshot | null }> => {
+  .inputValidator(parseToggleCleaningCompletion)
+  .handler(async ({ data, context }) => runToggleCleaningCompletion(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runToggleCleaningCompletion = createServerOnlyFn(async (data: ReturnType<typeof parseToggleCleaningCompletion>, context: ScreenContext): Promise<{ checked: boolean; removed: CompletionSnapshot | null }> => {
       {
         const { mod, deps } = await tenantScope(context);
         await mod.assertTasksWritable(deps, [data.taskId]);
@@ -972,8 +972,8 @@ export const toggleCleaningCompletion = createServerFn({ method: "POST" })
       });
       if (error) throw new Error(error.message);
       return { checked: true, removed: null };
-    },
-  );
+    });
+
 
 // ----- Excluir UMA ocorrência de uma pendência recorrente -----
 //
@@ -1167,10 +1167,14 @@ const TaskSnapshotSchema = z.object({
   difference_to_id: z.string().uuid().nullable().optional(),
 });
 
+export const parseRestoreTask = (i: unknown) => z.object({ before: TaskSnapshotSchema }).parse(i);
 export const restoreTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ before: TaskSnapshotSchema }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseRestoreTask)
+  .handler(async ({ data, context }) => runRestoreTask(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runRestoreTask = createServerOnlyFn(async (data: ReturnType<typeof parseRestoreTask>, context: ScreenContext) => {
     const db = context.supabase as unknown as AnyClient;
     const b = data.before;
     // Confere acesso à pendência e valida referências antes de restaurar.
@@ -1206,6 +1210,7 @@ export const restoreTask = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+
 const COMPLETION_COLUMNS =
   "id, task_id, log_id, reservation_id, amount_spent_cents, completed_by, completed_at, resolved_by_provider_id, resolution_note, amount_due_cents, resolution_received, cost_payer, cost_payer_id, paid_by, paid_by_id, amount_paid_cents, difference_cents, difference_to, difference_to_id";
 
@@ -1232,9 +1237,7 @@ export type CompletionSnapshot = {
   difference_to_id?: string | null;
 };
 
-export const restoreTaskCompletion = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseRestoreTaskCompletion = (i: unknown) =>
     z
       .object({
         removed: z.object({
@@ -1259,9 +1262,14 @@ export const restoreTaskCompletion = createServerFn({ method: "POST" })
           difference_to_id: z.string().uuid().nullable().optional(),
         }),
       })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(i);
+export const restoreTaskCompletion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseRestoreTaskCompletion)
+  .handler(async ({ data, context }) => runRestoreTaskCompletion(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runRestoreTaskCompletion = createServerOnlyFn(async (data: ReturnType<typeof parseRestoreTaskCompletion>, context: ScreenContext) => {
     const db = context.supabase as unknown as AnyClient;
     const r = data.removed;
     // A pendência precisa ser visível ao usuário (RLS) e a baixa não pode já existir:
@@ -1312,3 +1320,4 @@ export const restoreTaskCompletion = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível desfazer.");
     return { ok: true };
   });
+

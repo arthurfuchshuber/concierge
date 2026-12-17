@@ -1,6 +1,7 @@
 import { placePhotoUrl } from "@/lib/place-photo-sign";
 import { parseJsonObject } from "@/lib/safe-json";
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { crossBorderCategory } from "@/lib/poi-country";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -1207,10 +1208,14 @@ async function refreshRecommendationsForProperty(
 
 const RefreshInput = z.object({ propertyId: z.string().uuid() });
 
+export const parseRefreshRecommendationsFromGoogle = (i: unknown) => RefreshInput.parse(i);
 export const refreshRecommendationsFromGoogle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => RefreshInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseRefreshRecommendationsFromGoogle)
+  .handler(async ({ data, context }) => runRefreshRecommendationsFromGoogle(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runRefreshRecommendationsFromGoogle = createServerOnlyFn(async (data: ReturnType<typeof parseRefreshRecommendationsFromGoogle>, context: ScreenContext) => {
     await hydrateTypeMap();
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1251,6 +1256,7 @@ export const refreshRecommendationsFromGoogle = createServerFn({ method: "POST" 
     );
     return { ...result, total: list.length };
   });
+
 
 // Usado pelo cron público — não exige auth de usuário.
 export async function refreshStaleRecommendations(limit: number) {

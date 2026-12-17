@@ -224,10 +224,14 @@ const GenerateInput = CityIdent.extend({
 });
 
 // ---- GENERATE ---------------------------------------------------------
+export const parseGenerateCityReferences = (i: unknown) => GenerateInput.parse(i);
 export const generateCityReferences = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => GenerateInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGenerateCityReferences)
+  .handler(async ({ data, context }) => runGenerateCityReferences(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGenerateCityReferences = createServerOnlyFn(async (data: ReturnType<typeof parseGenerateCityReferences>, context: ScreenContext) => {
     await assertCanManageCity(context, { city_label: data.city_label, state: normalizeState(data.state ?? null), country: data.country });
     // Sem imóvel, a geração gravaria linhas "da cidade", sem dono, que
     // nenhum guia mostra (isolamento por conta + limpeza, 24/09/2026).
@@ -250,6 +254,7 @@ export const generateCityReferences = createServerFn({ method: "POST" })
         : null;
     return runCityGeneration({ ...data, type: data.type ?? null, propertyId: data.propertyId ?? null, origin });
   });
+
 
 
 

@@ -577,8 +577,9 @@ describe("travas de arquitetura", () => {
       expect(declared.sort(), f).toEqual(registered.sort());
     }
     for (const r of API_RESOURCES) {
-      // `/actions/{name}` é a única escrita sem permissão na entrada: a permissão é a de cada ação (ver actions.test.ts).
-      if (r.path === "/actions/{name}") expect(r.scope).toBeNull();
+      // `/actions/{name}` e `/files` são as únicas escritas sem permissão na entrada: a permissão é a de cada ação
+      // (actions.test.ts) e, no arquivo, a do destino (files.test.ts), conferida antes de ler o conteúdo.
+      if (r.path === "/actions/{name}" || r.path === "/files") expect(r.scope).toBeNull();
       else if (r.method !== "GET") expect(r.scope, `${r.method} ${r.path}`).toMatch(/:write$/);
       else expect(r.scope === null || r.scope.endsWith(":read"), r.path).toBe(true);
       if (r.scope) expect(API_SCOPES).toContain(r.scope);

@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cityKey } from "@/lib/city-key";
@@ -88,10 +89,14 @@ export const countHandoffQueues = createServerFn({ method: "POST" })
 // ─────────────────────────── Instruir a IA ───────────────────────────
 
 /** Pergunta que a IA fez à equipe ao encaminhar (última do turno com encaminhamento). */
+export const parseGetConversationAiQuestion = (d: unknown) => z.object({ conversationId: uuid }).parse(d);
 export const getConversationAiQuestion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ conversationId: uuid }).parse(d))
-  .handler(async ({ data, context }): Promise<{ question: string | null }> => {
+  .inputValidator(parseGetConversationAiQuestion)
+  .handler(async ({ data, context }) => runGetConversationAiQuestion(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetConversationAiQuestion = createServerOnlyFn(async (data: ReturnType<typeof parseGetConversationAiQuestion>, context: ScreenContext): Promise<{ question: string | null }> => {
     await convOf(context.supabase, data.conversationId);
     const db = await admin();
     const { data: rows } = await db
@@ -106,13 +111,18 @@ export const getConversationAiQuestion = createServerFn({ method: "POST" })
     return { question: q && q.trim() ? q.trim() : null };
   });
 
+
 export type AccountProperty = { id: string; name: string; owner: string | null; city: string | null };
 
 /** Imóveis da conta da conversa (seletor "Imóveis" da janela Instruir a IA). */
+export const parseListConversationAccountProperties = (d: unknown) => z.object({ conversationId: uuid }).parse(d);
 export const listConversationAccountProperties = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ conversationId: uuid }).parse(d))
-  .handler(async ({ data, context }): Promise<AccountProperty[]> => {
+  .inputValidator(parseListConversationAccountProperties)
+  .handler(async ({ data, context }) => runListConversationAccountProperties(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListConversationAccountProperties = createServerOnlyFn(async (data: ReturnType<typeof parseListConversationAccountProperties>, context: ScreenContext): Promise<AccountProperty[]> => {
     const { prop } = await convOf(context.supabase, data.conversationId);
     if (!prop?.owner_id) return [];
     const all = await accountProperties(prop.owner_id);
@@ -127,11 +137,16 @@ export const listConversationAccountProperties = createServerFn({ method: "POST"
     return all.filter((p) => ok.has(p.id));
   });
 
+
 /** Imóveis da conta ativa (filtro "Imóveis" da busca do Atendimento). */
+export const parseListAtendimentoProperties = (d: unknown) => z.object({ accountOwnerId: uuid.nullish() }).parse(d ?? {});
 export const listAtendimentoProperties = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ accountOwnerId: uuid.nullish() }).parse(d ?? {}))
-  .handler(async ({ data, context }): Promise<AccountProperty[]> => {
+  .inputValidator(parseListAtendimentoProperties)
+  .handler(async ({ data, context }) => runListAtendimentoProperties(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListAtendimentoProperties = createServerOnlyFn(async (data: ReturnType<typeof parseListAtendimentoProperties>, context: ScreenContext): Promise<AccountProperty[]> => {
     try {
       const ownerId = await accountScope(context.supabase, context.userId, data.accountOwnerId);
       const visible = await visibleIds(context.supabase as never, ownerId);
@@ -140,6 +155,7 @@ export const listAtendimentoProperties = createServerFn({ method: "POST" })
       return [];
     }
   });
+
 
 async function accountProperties(ownerId: string): Promise<AccountProperty[]> {
   const db = await admin();
@@ -179,12 +195,15 @@ async function visibleIds(supabase: { from: (t: "properties") => any }, ownerId:
 }
 
 /** Aviso específico quando a instrução é sobre algo físico e os imóveis marcados diferem (25/11/2026). */
+export const parseReviewInstructionScope = (d: unknown) =>
+    z.object({ conversationId: uuid, instruction: z.string().max(2000), propertyIds: z.array(uuid).max(50) }).parse(d);
 export const reviewInstructionScope = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ conversationId: uuid, instruction: z.string().max(2000), propertyIds: z.array(uuid).max(50) }).parse(d),
-  )
-  .handler(async ({ data, context }): Promise<{ warning: string | null }> => {
+  .inputValidator(parseReviewInstructionScope)
+  .handler(async ({ data, context }) => runReviewInstructionScope(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runReviewInstructionScope = createServerOnlyFn(async (data: ReturnType<typeof parseReviewInstructionScope>, context: ScreenContext): Promise<{ warning: string | null }> => {
     const { prop } = await convOf(context.supabase, data.conversationId);
     if (!prop?.owner_id || data.propertyIds.length < 2) return { warning: null };
     const visible = await visibleIds(context.supabase, prop.owner_id);
@@ -208,15 +227,21 @@ export const reviewInstructionScope = createServerFn({ method: "POST" })
     return { warning: await instructionScopeWarning({ conversationId: data.conversationId, instruction: data.instruction, properties }) };
   });
 
+
 /** Pode aprovar aprendizado direto (dono, admin do SaaS ou membro com `ai_train`). */
+export const parseGetLearningApprovalRight = (d: unknown) => z.object({ conversationId: uuid }).parse(d);
 export const getLearningApprovalRight = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ conversationId: uuid }).parse(d))
-  .handler(async ({ data, context }): Promise<{ canApprove: boolean }> => {
+  .inputValidator(parseGetLearningApprovalRight)
+  .handler(async ({ data, context }) => runGetLearningApprovalRight(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetLearningApprovalRight = createServerOnlyFn(async (data: ReturnType<typeof parseGetLearningApprovalRight>, context: ScreenContext): Promise<{ canApprove: boolean }> => {
     const { prop } = await convOf(context.supabase, data.conversationId);
     const { canApprove } = await import("@/lib/guest-ai-learning/silent.server");
     return { canApprove: await canApprove(await admin(), context.userId, prop?.owner_id ?? null) };
   });
+
 
 const SENDER_WHO: Record<string, "hóspede" | "equipe" | "ia" | "automática"> = { guest: "hóspede", human: "equipe", ai: "ia", system: "automática" };
 
@@ -457,10 +482,14 @@ async function affectedConversations(db: Db, ownerId: string, s: Row): Promise<A
 }
 
 /** Situações regionais ativas da conta (faixa acima da lista). */
+export const parseListRegionalSituations = (d: unknown) => z.object({ accountOwnerId: uuid.nullish() }).parse(d ?? {});
 export const listRegionalSituations = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ accountOwnerId: uuid.nullish() }).parse(d ?? {}))
-  .handler(async ({ data, context }): Promise<RegionalSituation[]> => {
+  .inputValidator(parseListRegionalSituations)
+  .handler(async ({ data, context }) => runListRegionalSituations(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListRegionalSituations = createServerOnlyFn(async (data: ReturnType<typeof parseListRegionalSituations>, context: ScreenContext): Promise<RegionalSituation[]> => {
     try {
       const ownerId = await accountScope(context.supabase, context.userId, data.accountOwnerId);
       const db = await admin();
@@ -471,15 +500,16 @@ export const listRegionalSituations = createServerFn({ method: "POST" })
     }
   });
 
+
 /** Situação ativa da cidade desta conversa, conversas afetadas e sugestão pendente de marcar. */
+export const parseGetConversationRegional = (d: unknown) => z.object({ conversationId: uuid }).parse(d);
 export const getConversationRegional = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ conversationId: uuid }).parse(d))
-  .handler(
-    async ({
-      data,
-      context,
-    }): Promise<{
+  .inputValidator(parseGetConversationRegional)
+  .handler(async ({ data, context }) => runGetConversationRegional(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetConversationRegional = createServerOnlyFn(async (data: ReturnType<typeof parseGetConversationRegional>, context: ScreenContext): Promise<{
       city: string | null;
       active: RegionalSituation | null;
       affected: AffectedConversation[];
@@ -515,13 +545,11 @@ export const getConversationRegional = createServerFn({ method: "POST" })
       } catch {
         return none;
       }
-    },
-  );
+    });
+
 
 /** Marcar (ou editar) a situação regional. A cidade é SEMPRE a do imóvel da conversa (campo travado). */
-export const saveRegionalSituation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+export const parseSaveRegionalSituation = (d: unknown) =>
     z
       .object({
         conversationId: uuid.nullish(),
@@ -531,9 +559,14 @@ export const saveRegionalSituation = createServerFn({ method: "POST" })
         aiText: z.string().trim().min(1).max(600),
         hours: z.number().refine((h) => (REGIONAL_VALIDITY_HOURS as readonly number[]).includes(h)),
       })
-      .parse(d),
-  )
-  .handler(async ({ data, context }): Promise<{ id: string }> => {
+      .parse(d);
+export const saveRegionalSituation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseSaveRegionalSituation)
+  .handler(async ({ data, context }) => runSaveRegionalSituation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runSaveRegionalSituation = createServerOnlyFn(async (data: ReturnType<typeof parseSaveRegionalSituation>, context: ScreenContext): Promise<{ id: string }> => {
     const { supabase, userId } = context;
     const db = await admin();
     const now = new Date();
@@ -594,11 +627,16 @@ export const saveRegionalSituation = createServerFn({ method: "POST" })
     return { id: String(ins.id) };
   });
 
+
 /** Encerrar a situação ativa ou dispensar a sugestão ("Agora Não"). */
+export const parseCloseRegionalSituation = (d: unknown) => z.object({ id: uuid, action: z.enum(["end", "dismiss"]) }).parse(d);
 export const closeRegionalSituation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: uuid, action: z.enum(["end", "dismiss"]) }).parse(d))
-  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+  .inputValidator(parseCloseRegionalSituation)
+  .handler(async ({ data, context }) => runCloseRegionalSituation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runCloseRegionalSituation = createServerOnlyFn(async (data: ReturnType<typeof parseCloseRegionalSituation>, context: ScreenContext): Promise<{ ok: true }> => {
     const { supabase, userId } = context;
     const db = await admin();
     const { data: cur } = await db.from("guest_ai_regional_situations").select("id, owner_id, status").eq("id", data.id).maybeSingle();
@@ -615,6 +653,7 @@ export const closeRegionalSituation = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível concluir.");
     return { ok: true };
   });
+
 
 // ─────────────────────────── Aprendizados ───────────────────────────
 
@@ -640,12 +679,15 @@ export type LearningItem = {
 export type LearningCounts = { pending: number; approved: number; rejected: number };
 
 /** Aprendizados da conta por situação (Pendentes · Aprovados · Recusados), réplicas de escopo fora. */
+export const parseListLearnings = (d: unknown) =>
+    z.object({ status: z.enum(["pending", "approved", "rejected"]), accountOwnerId: uuid.nullish() }).parse(d);
 export const listLearnings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ status: z.enum(["pending", "approved", "rejected"]), accountOwnerId: uuid.nullish() }).parse(d),
-  )
-  .handler(async ({ data, context }): Promise<{ items: LearningItem[]; counts: LearningCounts }> => {
+  .inputValidator(parseListLearnings)
+  .handler(async ({ data, context }) => runListLearnings(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runListLearnings = createServerOnlyFn(async (data: ReturnType<typeof parseListLearnings>, context: ScreenContext): Promise<{ items: LearningItem[]; counts: LearningCounts }> => {
     const { supabase, userId } = context;
     const empty = { items: [], counts: { pending: 0, approved: 0, rejected: 0 } };
     try {
@@ -701,6 +743,7 @@ export const listLearnings = createServerFn({ method: "POST" })
       return empty;
     }
   });
+
 
 const SOURCE_ORIGIN: Record<string, string> = {
   team_instruction: "Aprendido com uma instrução da equipe",
@@ -791,10 +834,14 @@ export const reviewLearning = createServerFn({ method: "POST" })
   });
 
 /** Editar o texto de um aprendizado ainda pendente (mesma permissão de aprovar). */
+export const parseEditLearning = (d: unknown) => z.object({ id: uuid, statement: z.string().trim().min(15).max(400) }).parse(d);
 export const editLearning = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: uuid, statement: z.string().trim().min(15).max(400) }).parse(d))
-  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+  .inputValidator(parseEditLearning)
+  .handler(async ({ data, context }) => runEditLearning(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runEditLearning = createServerOnlyFn(async (data: ReturnType<typeof parseEditLearning>, context: ScreenContext): Promise<{ ok: true }> => {
     const db = await admin();
     const { data: e } = await db.from("guest_ai_learning_entries").select("id, owner_id, status, property_id, category").eq("id", data.id).maybeSingle();
     if (!e) throw new Error("Aprendizado não encontrado.");
@@ -814,11 +861,16 @@ export const editLearning = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+
 /** Vale Para (Imóvel · Cidade · Conta): só para aprendizado aprovado (réplicas nos imóveis do escopo). */
+export const parseSetLearningScopeFn = (d: unknown) => z.object({ id: uuid, scope: z.enum(["property", "city", "account"]) }).parse(d);
 export const setLearningScopeFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: uuid, scope: z.enum(["property", "city", "account"]) }).parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseSetLearningScopeFn)
+  .handler(async ({ data, context }) => runSetLearningScopeFn(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runSetLearningScopeFn = createServerOnlyFn(async (data: ReturnType<typeof parseSetLearningScopeFn>, context: ScreenContext) => {
     const { setLearningScope } = await import("@/lib/guest-ai-learning/silent.server");
     try {
       return await setLearningScope({ entryId: data.id, userId: context.userId, scope: data.scope });
@@ -827,3 +879,4 @@ export const setLearningScopeFn = createServerFn({ method: "POST" })
       throw new Error(m === "invalid_transition" ? "Aprove o aprendizado antes de mudar onde ele vale." : m === "not_authorized" ? "Sem permissão para ajustar aprendizados." : "Não foi possível ajustar.");
     }
   });
+

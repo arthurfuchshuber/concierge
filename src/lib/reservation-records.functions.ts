@@ -682,14 +682,17 @@ export const runCreateRecordSituation = createServerOnlyFn(async (data: ReturnTy
  * abriu. A pendência só sai se foi esta pessoa que a criou; o RLS das duas
  * tabelas decide o resto.
  */
-export const undoRecordSituation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+export const parseUndoRecordSituation = (input: unknown) =>
     z
       .object({ groupId: z.string().uuid(), taskId: z.string().uuid().nullable().optional() })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(input);
+export const undoRecordSituation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseUndoRecordSituation)
+  .handler(async ({ data, context }) => runUndoRecordSituation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runUndoRecordSituation = createServerOnlyFn(async (data: ReturnType<typeof parseUndoRecordSituation>, context: ScreenContext) => {
     const supabase = context.supabase as unknown as AnyClient;
     const { data: rows, error } = await supabase
       .from("reservation_records")
@@ -721,6 +724,7 @@ export const undoRecordSituation = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+
 /**
  * ANEXA UMA MÍDIA A UMA SITUAÇÃO QUE JÁ EXISTE (11/09/2026).
  *
@@ -733,9 +737,7 @@ export const undoRecordSituation = createServerFn({ method: "POST" })
  * categoria, reserva e modo do cartão da linha principal, para que um anexo
  * nunca possa cair num lugar diferente do resto do grupo.
  */
-export const appendSituationMedia = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+export const parseAppendSituationMedia = (input: unknown) =>
     z
       .object({
         groupId: z.string().uuid(),
@@ -746,9 +748,14 @@ export const appendSituationMedia = createServerFn({ method: "POST" })
         sizeBytes: z.number().int().nonnegative(),
         durationMs: z.number().int().nonnegative().optional().nullable(),
       })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(input);
+export const appendSituationMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseAppendSituationMedia)
+  .handler(async ({ data, context }) => runAppendSituationMedia(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runAppendSituationMedia = createServerOnlyFn(async (data: ReturnType<typeof parseAppendSituationMedia>, context: ScreenContext) => {
     const supabase = context.supabase as unknown as AnyClient;
     if (!data.path.startsWith(`${data.propertyId}/`)) {
       throw new Error("Caminho de anexo inválido.");
@@ -816,6 +823,7 @@ export const appendSituationMedia = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
 
 /**
  * EDITAR o texto de uma situação já gravada (decisão do cliente, 10/09/2026:
@@ -890,18 +898,21 @@ export const runUpdateRecordText = createServerOnlyFn(async (data: ReturnType<ty
  * ditado é usado e descartado; áudio que a pessoa queira GUARDAR entra como
  * mídia da situação, pelo botão "+".
  */
-export const transcribeRecordAudio = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+export const parseTranscribeRecordAudio = (input: unknown) =>
     z
       .object({
         propertyId: z.string().uuid(),
         audioBase64: z.string().min(100).max(20_000_000),
         mimeType: z.string().max(120).default("audio/webm"),
       })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(input);
+export const transcribeRecordAudio = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseTranscribeRecordAudio)
+  .handler(async ({ data, context }) => runTranscribeRecordAudio(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runTranscribeRecordAudio = createServerOnlyFn(async (data: ReturnType<typeof parseTranscribeRecordAudio>, context: ScreenContext) => {
     // Acesso ao imóvel pelo mesmo helper que recorta a aba Registros.
     const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
     const allowed = await accessiblePropertyIds(context.supabase as never, null, context.userId);
@@ -911,6 +922,7 @@ export const transcribeRecordAudio = createServerFn({ method: "POST" })
       text: await transcribeAudioBase64(data.audioBase64, data.mimeType, { origin: "audio.transcription", propertyId: data.propertyId }),
     };
   });
+
 
 /**
  * Anexo preso a uma PENDÊNCIA (não a uma reserva) — usado pela comprovação
@@ -924,9 +936,7 @@ export const transcribeRecordAudio = createServerFn({ method: "POST" })
  * apenas à pendência, e `cardMode` fica vazio: não nasceu em coluna nenhuma
  * do Kanban.
  */
-export const attachTaskRecord = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+export const parseAttachTaskRecord = (input: unknown) =>
     z
       .object({
         propertyId: z.string().uuid(),
@@ -943,9 +953,14 @@ export const attachTaskRecord = createServerFn({ method: "POST" })
         fileName: z.string().max(200).optional().nullable(),
         caption: z.string().max(2000).optional().nullable(),
       })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(input);
+export const attachTaskRecord = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseAttachTaskRecord)
+  .handler(async ({ data, context }) => runAttachTaskRecord(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runAttachTaskRecord = createServerOnlyFn(async (data: ReturnType<typeof parseAttachTaskRecord>, context: ScreenContext) => {
     const supabase = context.supabase as unknown as AnyClient;
     if (!data.path.startsWith(`${data.propertyId}/`)) {
       throw new Error("Caminho de anexo inválido.");
@@ -977,6 +992,7 @@ export const attachTaskRecord = createServerFn({ method: "POST" })
     // O id volta para o "Desfazer" da conclusão conseguir retirar o anexo.
     return { ok: true, id: (inserted as { id: string }).id };
   });
+
 
 /**
  * Remove um registro (e o arquivo do storage, se houver). A pendência
@@ -1240,9 +1256,7 @@ export const runDeleteReservationRecord = createServerOnlyFn(async (data: Return
 /** "Desfazer" da exclusão: as mesmas linhas, com os mesmos ids, de volta — e,
  *  se a pendência tiver ido junto, ela volta antes (o registro aponta para
  *  ela). Tira também a cópia da lixeira. */
-export const restoreReservationRecord = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+export const parseRestoreReservationRecord = (input: unknown) =>
     z
       .object({
         trashId: z.string().uuid().nullish(),
@@ -1252,9 +1266,14 @@ export const restoreReservationRecord = createServerFn({ method: "POST" })
           .max(100)
           .nullish(),
       })
-      .parse(input),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(input);
+export const restoreReservationRecord = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseRestoreReservationRecord)
+  .handler(async ({ data, context }) => runRestoreReservationRecord(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runRestoreReservationRecord = createServerOnlyFn(async (data: ReturnType<typeof parseRestoreReservationRecord>, context: ScreenContext) => {
     const supabase = context.supabase as unknown as AnyClient;
     for (const task of data.removedTasks ?? []) {
       // Só as colunas conhecidas da tabela — nada que venha do navegador
@@ -1281,6 +1300,7 @@ export const restoreReservationRecord = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
 
 /* ---------------------------------------------------------------------- *
  * ABA "REGISTROS" (09/09/2026) — a mesma tabela, vista de fora da reserva.
@@ -1890,12 +1910,15 @@ type NewRecordReservation = {
   checkout: string | null;
 };
 
+export const parseGetNewRecordOptions = (i: unknown) =>
+    z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {});
 export const getNewRecordOptions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {}),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetNewRecordOptions)
+  .handler(async ({ data, context }) => runGetNewRecordOptions(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runGetNewRecordOptions = createServerOnlyFn(async (data: ReturnType<typeof parseGetNewRecordOptions>, context: ScreenContext) => {
     const sb = context.supabase as unknown as AnyClient;
     const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
     const propIds = await accessiblePropertyIds(
@@ -2025,3 +2048,4 @@ export const getNewRecordOptions = createServerFn({ method: "POST" })
       })),
     };
   });
+

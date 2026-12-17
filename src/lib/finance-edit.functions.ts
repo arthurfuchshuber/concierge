@@ -245,9 +245,7 @@ export const runUpdateExtraService = createServerOnlyFn(async (data: ReturnType<
  * Anexa uma foto/vídeo já enviado ao armazenamento à conferência de uma LIMPEZA
  * (registros com `card_mode = "cleaning"`, os mesmos que o detalhe lê).
  */
-export const attachCleaningRecord = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseAttachCleaningRecord = (i: unknown) =>
     z
       .object({
         statusId: z.string().uuid(),
@@ -257,9 +255,14 @@ export const attachCleaningRecord = createServerFn({ method: "POST" })
         sizeBytes: z.number().int().nonnegative(),
         fileName: z.string().max(200).nullable().optional(),
       })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(i);
+export const attachCleaningRecord = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseAttachCleaningRecord)
+  .handler(async ({ data, context }) => runAttachCleaningRecord(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runAttachCleaningRecord = createServerOnlyFn(async (data: ReturnType<typeof parseAttachCleaningRecord>, context: ScreenContext) => {
     const db = context.supabase as unknown as AnyClient;
     const { data: row } = await db
       .from("guest_arrival_status")
@@ -307,3 +310,4 @@ export const attachCleaningRecord = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true, id: (inserted as { id?: string } | null)?.id ?? null };
   });
+

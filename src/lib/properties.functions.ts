@@ -472,17 +472,20 @@ export const bulkFetchProperties = createServerFn({ method: "POST" })
     };
   });
 
-export const bulkUpdateProperties = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseBulkUpdateProperties = (i: unknown) =>
     z.object({
       ids: z.array(z.string().uuid()).min(1).max(200),
       patch: BulkPatch,
       lists: BulkListsInput.optional(),
       mode: z.enum(["overwrite", "fill-empty"]).default("overwrite"),
-    }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+    }).parse(i);
+export const bulkUpdateProperties = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseBulkUpdateProperties)
+  .handler(async ({ data, context }) => runBulkUpdateProperties(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnType<typeof parseBulkUpdateProperties>, context: ScreenContext) => {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "imoveis.bulk-edit", { resource: null });
     const sb = context.supabase;
@@ -692,6 +695,7 @@ export const bulkUpdateProperties = createServerFn({ method: "POST" })
     }
     return { updated: updatedSet.size };
   });
+
 
 export const parseGetMyProperty = (i: unknown) => z.object({ id: z.string().uuid() }).parse(i);
 export const getMyProperty = createServerFn({ method: "POST" })

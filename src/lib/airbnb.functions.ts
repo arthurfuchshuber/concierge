@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { cleanRuleLines, extractAdditionalRules } from "@/lib/airbnb-rules";
@@ -577,10 +578,14 @@ async function scrapeAirbnbListing(apiKey: string, url: string): Promise<AirbnbI
   };
 }
 
+export const parseImportFromAirbnb = (i: unknown) => AirbnbInput.parse(i);
 export const importFromAirbnb = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => AirbnbInput.parse(i))
-  .handler(async ({ data, context }): Promise<AirbnbImportResult> => {
+  .inputValidator(parseImportFromAirbnb)
+  .handler(async ({ data, context }) => runImportFromAirbnb(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runImportFromAirbnb = createServerOnlyFn(async (data: ReturnType<typeof parseImportFromAirbnb>, context: ScreenContext): Promise<AirbnbImportResult> => {
     const { assertFeature } = await import("@/lib/plan-guard.server");
     await assertFeature(context.supabase, context.userId, "autoImport", { propertyId: data.propertyId ?? null });
     const apiKey = process.env.FIRECRAWL_API_KEY;
@@ -596,6 +601,7 @@ export const importFromAirbnb = createServerFn({ method: "POST" })
     );
     return { ...r, gallery_images: saved, hero_image_url: saved[0] ?? null };
   });
+
 
 const FIELD_LABELS_AIRBNB: Record<string, string> = {
   name: "Nome",

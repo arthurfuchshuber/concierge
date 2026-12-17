@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { SITE_ORIGIN } from "@/lib/site-url";
@@ -32,7 +33,13 @@ const SEND_INPUT = z.object({
 });
 
 /** Envio pelo WhatsApp: resultado controlado de standby (nunca lança). */
+export const parseSendWhatsappFromConversation = (raw: unknown) => SEND_INPUT.parse(raw);
 export const sendWhatsappFromConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) => SEND_INPUT.parse(raw))
-  .handler(async (): Promise<WhatsappStandbyResult> => WHATSAPP_STANDBY_RESULT);
+  .inputValidator(parseSendWhatsappFromConversation)
+  .handler(async ({ data, context }) => runSendWhatsappFromConversation(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
+export const runSendWhatsappFromConversation = createServerOnlyFn(async (_data: ReturnType<typeof parseSendWhatsappFromConversation>, _context: ScreenContext): Promise<WhatsappStandbyResult> => {
+  return WHATSAPP_STANDBY_RESULT;
+});
