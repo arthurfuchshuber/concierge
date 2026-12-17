@@ -71,7 +71,7 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 
 | Ordem | Frente | Id | IA | Status | Próximo passo |
 |---|---|---|---|---|---|
-| 0 | Proteção imediata | M4.P1–P6 | — | em andamento | M4.P4 (tetos de 01/01) executado. Seguem M4.P6, M4.P5, depois M4.P1–P3 |
+| 0 | Proteção imediata | M4.P1–P6 | — | em andamento | M4.P4 e M4.P5 executados; M4.P1 em andamento (PRs #448 e #450). Seguem M4.P6, M4.P2, M4.P3 |
 | 1 | Execução estável do Painel | 7.2.4 (+ parte da 7.2.2) | O | executado (PR #431, `ca9f3968`) | Medir na conferência semanal e na C.3 |
 | 2 | Fundação comum das duas IAs (Trilha C) | C.1 = 7.2.10-A | G+O | executado | Medir na C.3 (chave `ASSISTANT_AI_CORE` desligada) |
 | 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | executado (PR #437, `2c7ade6f`) | Chaves `ASSISTANT_AI_ROUTER` e `GUEST_AI_ROUTER` desligadas até a C.3 |
@@ -212,11 +212,11 @@ Nomes oficiais do Escopo Mestre de 12/12 [30.28]. Status do grupo: `parcial`.
 
 | Id | Item | IA | Status | Evidência / observação |
 |---|---|---|---|---|
-| M4.P1 | Retirar possível dado pessoal real de fixture pública e avaliar o histórico do Git | — | não iniciado | `src/lib/__tests__/handoff-stay.test.ts`. Tornar o repositório privado não apaga o histórico |
+| M4.P1 | Retirar possível dado pessoal real de fixture pública e avaliar o histórico do Git | — | em andamento | Área A no PR #448 (`f0f005ad`); área das IAs no PR #450; histórico do Git aguardando decisão do titular. Tornar o repositório privado não apaga o histórico |
 | M4.P2 | CI de testes no GitHub (suíte inteira na `main` e nos PRs) | — | não iniciado | Hoje só existe `ai-price-catalog.yml` |
 | M4.P3 | Regra para os commits do Lovable na `main`: branch + PR + CI, ou uma regra alternativa explícita; proteção da `main` | — | não iniciado | Decisão do titular (seção 8) |
 | M4.P4 | Tetos de custo por chamada (US$ 0,01) depois de 01/01/2027: medir o custo real e recalibrar, sem remover | G+O | executado | PR #449. Leitor de sinais e aprendizado: teto de tamanho (9.833 e 8.213 tokens estimados = a janela de hoje), que não depende do preço; modelo sem preço continua recusado. Titular escolheu recalibrar (cartão, 17/12 00:59 UTC) e determinou que mudança de fornecedor seja absorvida sozinha pelo código (17/12 00:59 UTC). Medido em 30 dias: máximo US$ 0,0018 e 0,0026. Oráculo `m4p4-tetos-2027.test.ts` |
-| M4.P5 | Corrigir o workflow do catálogo de preços (falhou em 15 e 16/12) | — | não iniciado | `.github/workflows/ai-price-catalog.yml` |
+| M4.P5 | Corrigir o workflow do catálogo de preços (falhou em 15 e 16/12) | — | executado | PR #451 (`6516ed71`): a página de preços do Google trocou de Markdoc para HTML em 15/12; parecer do GPT favorável; execução manual de 17/12 01:04 UTC verde (run 49947227187) |
 | M4.P6 | Atualizar a documentação das IAs: o bloqueio por inatividade ainda está em `AGENTS.md` e em `src/generated/system-knowledge.ts` | O | não iniciado | O Assistente pode descrever uma função removida (PR #405) |
 | H1 | Hardening 1 | — | homologado | PR #292, `44d254c` |
 | H2 | Hardening 2 | — | parcial | PR #294. R3 executado. R1 residual. F4-02 decisão pendente |
